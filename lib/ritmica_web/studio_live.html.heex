@@ -669,7 +669,7 @@
                 <.schedule_fields rule={rule} day={nil} values={values} errors={errors} />
               </.editor>
             </details>
-            <details class="admin-detail" id="detail-rule-new">
+            <details class="admin-detail" id="detail-rule-new" open={@params["add_shift"] == "1"}>
               <summary>Добавить смену, перерыв или исключение</summary>
               <.editor
                 :let={{values, errors}}

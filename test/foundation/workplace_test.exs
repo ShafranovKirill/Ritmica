@@ -274,6 +274,43 @@ defmodule Ritmica.WorkplaceTest do
     assert id == customer.id
   end
 
+  test "choosing a single employee opens their Monday to Sunday calendar and clearing restores the day" do
+    s = studio("weekly-employee-calendar")
+    trainer = performer(s, "Анна Белова")
+    other = performer(s, "Олег Смирнов")
+    day = Date.add(Date.beginning_of_week(s.day), 4)
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
+
+    {:ok, view, _} =
+      live(staff_conn(s.owner, "weekly-employee@example.test"), "#{path}?day=#{day}")
+
+    read_grid = fn ->
+      view
+      |> render()
+      |> LazyHTML.from_document()
+      |> LazyHTML.query("#journal-calendar")
+      |> LazyHTML.attribute("data-calendar")
+      |> List.first()
+      |> Jason.decode!()
+    end
+
+    assert %{"day" => anchor, "resources" => people, "view" => "day"} = read_grid.()
+    assert anchor == Date.to_iso8601(day)
+
+    assert MapSet.new(people, & &1["id"]) ==
+             MapSet.new([to_string(trainer.id), to_string(other.id)])
+
+    view |> element("#journal-staff-filter a", trainer.name) |> render_click()
+    assert assert_patch(view) =~ "view=week"
+    assert %{"view" => "week", "resources" => [%{"id" => id}], "day" => monday} = read_grid.()
+    assert id == to_string(trainer.id)
+    assert monday == Date.to_iso8601(Date.beginning_of_week(day))
+
+    render_hook(view, "journal-filters", %{"day" => to_string(day), "view" => "week"})
+    assert assert_patch(view) =~ "view=day"
+    assert %{"day" => ^anchor, "view" => "day", "resources" => ^people} = read_grid.()
+  end
+
   test "journal creation keeps the losing draft and relocation uses the visit revision" do
     s = studio("journal-stage-three")
     trainer = performer(s)
@@ -507,6 +544,30 @@ defmodule Ritmica.WorkplaceTest do
              Ritmica.Notes.create_booking_note(visitor.id, s.org.id, id, "Чужая", key)
   end
 
+  test "journal quick actions issue a pass and certificate for the selected customer" do
+    s = studio("journal-issue")
+    conn = staff_conn(s.owner, "issue-owner@example.test")
+
+    assert {:ok, view, _} =
+             live(conn, "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal")
+
+    for {kind, terms, label} <- [
+          {"pass", %{visits: 5}, "Абонемент"},
+          {"certificate", %{rubles: 250}, "Подарочный сертификат"}
+        ] do
+      view |> element(".journal-sales [phx-value-kind='#{kind}']") |> render_click()
+      view |> element("#journal-sale-dialog [phx-click=prepare]") |> render_click()
+      assert has_element?(view, "#journal-sale-dialog[open] option[value='#{s.customer.id}']")
+
+      view
+      |> form("#journal-sale-dialog form", Map.put(terms, :customer, s.customer.id))
+      |> render_submit()
+
+      assert has_element?(view, "#journal-sale-dialog [role=status]", label)
+      view |> element("#journal-sale-dialog [data-group-close]") |> render_click()
+    end
+  end
+
   test "the sidebar keeps authorized destinations and the selected branch across workspaces" do
     alias RitmicaWeb.{GroupsLive, OperationsLive, StudioLive}
 
@@ -522,6 +583,14 @@ defmodule Ritmica.WorkplaceTest do
 
     for path <- [journal, clients, settings, groups] do
       assert {:ok, view, _} = live(conn, path)
+
+      if path == journal do
+        assert has_element?(view, ".journal-profile", s.owner.name)
+        assert has_element?(view, ".journal-profile form[action='/admin/sign-out']")
+        assert has_element?(view, ".journal-add-person[href*='add_shift=1']")
+      else
+        refute has_element?(view, ".journal-topline")
+      end
 
       assert has_element?(view, ".work-sidebar-context summary", branch.name)
       assert has_element?(view, ".work-sidebar [data-theme-toggle]")
@@ -553,6 +622,9 @@ defmodule Ritmica.WorkplaceTest do
     assert {:ok, view, html} = live(conn, path)
     assert html =~ "Мой график"
     assert html =~ "На этот день визитов нет"
+    assert has_element?(view, ".journal-profile", user.name)
+    refute has_element?(view, ".journal-add-person")
+    refute has_element?(view, ".journal-settings a", "Лист ожидания")
     refute has_element?(view, "nav[aria-label='Вид журнала']")
     refute has_element?(view, "select[name=payment_status]")
   end

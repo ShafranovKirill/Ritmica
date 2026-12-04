@@ -284,10 +284,12 @@ const workplace = {
     this.el.addEventListener("submit", this.submit);
     guardPopState = this.pop;
     window.addEventListener("phx:navigate", this.rememberLocation);
+    syncJournalRail(this.el.querySelector(".work-shell"));
     this.syncPanel();
   },
 
   updated() {
+    syncJournalRail(this.el.querySelector(".work-shell"));
     this.syncPanel();
   },
 
@@ -583,8 +585,8 @@ const journalCalendar = {
       extendedProps: {windowStart: interval.start, windowEnd: interval.end}
     }));
     const hours = calendarHours(data);
-    const selectedDates = {date, firstDay: new Date(date).getUTCDay()};
-    const columnWidth = data.view === "week" ? "124px" : data.resources.length > 4 ? "188px" : undefined;
+    const selectedDates = {date, firstDay: 1};
+    const columnWidth = data.view === "week" ? "minmax(116px, 1fr)" : data.resources.length > 4 ? "188px" : undefined;
 
     const previous = this.data;
     this.data = data;
@@ -598,7 +600,20 @@ const journalCalendar = {
         locale: "ru-RU",
         headerToolbar: false,
         allDaySlot: false,
-        height: view === "listDay" ? "auto" : "min(63vh, 47rem)",
+        height: view === "listDay" ? "auto" : "var(--journal-calendar-height, calc(100dvh - 60px))",
+        datesAboveResources: data.view === "week",
+        dayHeaderFormat: {weekday: "short", day: "numeric", month: "short"},
+        resourceLabelContent: ({resource}) => {
+          const label = document.createElement("span");
+          label.className = "journal-staff-heading";
+          const badge = document.createElement("span");
+          badge.className = "journal-staff-initials";
+          badge.style.setProperty("--staff-color", resourceColors[Number(resource.id) % resourceColors.length]);
+          badge.setAttribute("aria-hidden", "true");
+          badge.textContent = resource.title.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("");
+          label.append(badge, document.createTextNode(resource.title));
+          return {domNodes: [label]};
+        },
         columnWidth,
         slotDuration: {minutes: step},
         slotLabelInterval: "01:00",
@@ -988,13 +1003,39 @@ class SidebarCalendar extends HTMLElement {
 }
 customElements.define("ritmica-calendar", SidebarCalendar);
 
+function syncJournalRail(shell) {
+  const button = shell?.querySelector("[data-journal-rail]");
+  if (!button) return;
+  const mobile = window.matchMedia("(max-width:760px)").matches;
+  const expanded = mobile ? shell.classList.contains("sidebar-expanded") : !shell.classList.contains("journal-rail-compact");
+  button.setAttribute("aria-expanded", String(expanded));
+}
+
 function toggleRail(shell, expanded) {
   shell.classList.toggle("sidebar-expanded", expanded);
   shell.querySelector("[data-sidebar-toggle]")?.setAttribute("aria-expanded", String(expanded));
+  syncJournalRail(shell);
 }
 document.addEventListener("click", event => {
   const button = event.target.closest("[data-sidebar-toggle]");
   const shell = event.target.closest(".work-shell");
+  if (shell && event.target.closest("[data-journal-rail]")) {
+    if (window.matchMedia("(max-width:760px)").matches) {
+      toggleRail(shell, !shell.classList.contains("sidebar-expanded"));
+    } else {
+      shell.classList.toggle("journal-rail-compact");
+      syncJournalRail(shell);
+    }
+    return;
+  }
+  if (shell?.classList.contains("journal-rail-compact") && event.target.closest("summary.work-nav-item") &&
+      !window.matchMedia("(max-width:760px)").matches) {
+    event.preventDefault();
+    shell.classList.remove("journal-rail-compact");
+    event.target.closest("details").open = true;
+    syncJournalRail(shell);
+    return;
+  }
   if (button && shell) toggleRail(shell, !shell.classList.contains("sidebar-expanded"));
   else if (shell && !shell.classList.contains("sidebar-expanded") &&
       window.matchMedia("(max-width:760px)").matches && event.target.closest("summary.work-nav-item")) {
@@ -1012,3 +1053,22 @@ document.addEventListener("keydown", event => {
     shell.querySelector("[data-sidebar-toggle]")?.focus();
   }
 });
+
+document.addEventListener("click", event => {
+  for (const menu of document.querySelectorAll(".journal-topline details.journal-pop[open]")) {
+    if (!menu.contains(event.target) || event.target.closest("a[href]")) menu.open = false;
+  }
+});
+document.addEventListener("submit", event => {
+  const menu = event.target.closest(".journal-topline details.journal-pop");
+  if (menu) menu.open = false;
+});
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape") return;
+  const menu = document.querySelector(".journal-topline details.journal-pop[open]");
+  if (menu) {
+    menu.open = false;
+    menu.querySelector("summary").focus();
+  }
+});
+window.matchMedia("(max-width:760px)").addEventListener("change", () => syncJournalRail(document.querySelector(".work-shell")));

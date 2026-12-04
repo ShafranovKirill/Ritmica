@@ -20,8 +20,8 @@ defmodule RitmicaWeb.JournalMove do
          day = DateTime.to_date(start),
          true <-
            day in Date.range(
-             assigns.day,
-             Date.add(assigns.day, if(assigns.view == "week", do: 6, else: 0))
+             assigns.period_start,
+             Date.add(assigns.period_start, if(assigns.view == "week", do: 6, else: 0))
            ),
          {:ok, %{slots: options}} <-
            Scheduling.reschedule_availability(actor, org.id, branch.id, id, day, performer),

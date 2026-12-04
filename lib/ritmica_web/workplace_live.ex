@@ -22,6 +22,7 @@ defmodule RitmicaWeb.WorkplaceLive do
   def mount(_params, session, socket) do
     {:ok,
      assign(socket,
+       account_name: Identity.account_name(socket.assigns.actor),
        topic: nil,
        params: %{},
        organizations: [],
@@ -85,10 +86,21 @@ defmodule RitmicaWeb.WorkplaceLive do
         %{assigns: %{branch: %{id: branch}, organization: org}} = socket
       ) do
     staff =
-      params |> Map.get("staff", []) |> List.wrap() |> Enum.filter(&is_binary/1) |> Enum.join(",")
+      params |> Map.get("staff", []) |> List.wrap() |> Enum.filter(&is_binary/1)
 
-    {:noreply,
-     push_patch(socket, to: journal_path(org.id, branch, Map.put(params, "staff", staff)))}
+    previous =
+      socket.assigns.filters[:performer_ids] || List.wrap(socket.assigns.filters[:performer_id])
+
+    view =
+      cond do
+        params["view"] == "list" or Enum.map(previous, &to_string/1) == staff -> params["view"]
+        length(staff) == 1 -> "week"
+        true -> "day"
+      end
+
+    params = Map.merge(params, %{"staff" => Enum.join(staff, ","), "view" => view})
+
+    {:noreply, push_patch(socket, to: journal_path(org.id, branch, params))}
   end
 
   def handle_event("calendar-open", %{"id" => "group-" <> raw_id}, socket) do
@@ -279,8 +291,9 @@ defmodule RitmicaWeb.WorkplaceLive do
   end
 
   defp return_to_saved_day(socket, saved_day, result) do
-    %{organization: org, branch: branch, day: first, view: view} = socket.assigns
-    day = selected_day(saved_day, first)
+    %{organization: org, branch: branch, day: anchor, view: view} = socket.assigns
+    first = period_start(view, anchor)
+    day = selected_day(saved_day, anchor)
     current_period = Date.range(first, Date.add(first, period_size(view) - 1))
     params = journal_params(socket.assigns)
     params = if day in current_period, do: params, else: Map.put(params, "day", day)
@@ -454,6 +467,7 @@ defmodule RitmicaWeb.WorkplaceLive do
         do: params["view"],
         else: "day"
 
+    first = period_start(view, day)
     payments? = Journal.payment_filter_available?(actor, org.id)
 
     socket =
@@ -463,6 +477,7 @@ defmodule RitmicaWeb.WorkplaceLive do
         branch: branch,
         day: day,
         today: today,
+        period_start: first,
         view: view,
         payment_filter_available?: payments?,
         rows: [],
@@ -483,10 +498,10 @@ defmodule RitmicaWeb.WorkplaceLive do
     with {:ok, filters} <- journal_filters(params, payments?),
          {:ok, performers} <- journal_performers(actor, org, branch),
          {:ok, services} <- Catalog.branch_services(actor, org.id, branch.id),
-         {:ok, rows} <- Journal.list(actor, org.id, branch.id, day, @views[view], filters),
-         {:ok, group_rows} <- journal_groups(actor, org, branch, day, view, filters),
+         {:ok, rows} <- Journal.list(actor, org.id, branch.id, first, @views[view], filters),
+         {:ok, group_rows} <- journal_groups(actor, org, branch, first, view, filters),
          {:ok, calendar} <-
-           calendar_data(actor, org, branch, day, view, filters, rows, group_rows) do
+           calendar_data(actor, org, branch, first, view, filters, rows, group_rows) do
       assign(socket,
         filters: filters,
         rows: rows,
@@ -502,6 +517,9 @@ defmodule RitmicaWeb.WorkplaceLive do
       _ -> assign(socket, filters: %{}, error: :read)
     end
   end
+
+  defp period_start("week", day), do: Date.beginning_of_week(day)
+  defp period_start(_, day), do: day
 
   defp journal_performers(_actor, %{role: :performer}, _branch), do: {:ok, []}
   defp journal_performers(actor, org, branch), do: Journal.performers(actor, org.id, branch.id)
@@ -918,10 +936,48 @@ defmodule RitmicaWeb.WorkplaceLive do
   defp local(time, zone, format),
     do: time |> DateTime.shift_zone!(zone) |> Calendar.strftime(format)
 
-  defp period_label("week", day),
-    do: "#{Calendar.strftime(day, "%d.%m")} – #{Calendar.strftime(Date.add(day, 6), "%d.%m.%Y")}"
+  @month_names ~w(января февраля марта апреля мая июня июля августа сентября октября ноября декабря)
+  @weekday_names ~w(понедельник вторник среда четверг пятница суббота воскресенье)
 
-  defp period_label(_, day), do: Calendar.strftime(day, "%d.%m.%Y")
+  defp period_label("week", day) do
+    first = period_start("week", day)
+    last = Date.add(first, 6)
+    from = if first.month == last.month, do: first.day, else: date_caption(first)
+    "#{from} – #{date_caption(last)}"
+  end
+
+  defp period_label(_, day),
+    do: "#{date_caption(day)}, #{Enum.at(@weekday_names, Date.day_of_week(day) - 1)}"
+
+  defp date_caption(day), do: "#{day.day} #{Enum.at(@month_names, day.month - 1)}"
+
+  defp compact_period_label("week", day) do
+    first = period_start("week", day)
+    "#{Calendar.strftime(first, "%d.%m")}–#{Calendar.strftime(Date.add(first, 6), "%d.%m")}"
+  end
+
+  defp compact_period_label(_, day), do: Calendar.strftime(day, "%d.%m")
+
+  defp shift_path(org, branch, day, selected_staff) do
+    params = %{"day" => day, "add_shift" => "1"}
+
+    params =
+      case selected_staff do
+        [id] -> Map.put(params, "performer", id)
+        _ -> params
+      end
+
+    RitmicaWeb.StudioLive.path(org, "schedule", branch, params)
+  end
+
+  defp journal_icon(assigns) do
+    ~H"""
+    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <use href={"/work-assets/vendor/lucide.svg#" <> @name} />
+    </svg>
+    """
+  end
+
   defp period_size("week"), do: 7
   defp period_size(_), do: 1
 
