@@ -51,6 +51,17 @@ defmodule Ritmica.CRMTest do
     assert Enum.map(audience_b, & &1.id) == [b.customer.id]
     assert {:error, :not_found} = CRM.segment_members(a.owner.id, a.org.id, seg_b.id)
 
+    assert {:ok, %{rows: [%{id: ^accepted}], next: ^accepted}} =
+             CRM.segment_members(a.owner.id, a.org.id, seg_a.id, 1, 0)
+
+    assert {:ok, %{rows: [%{id: id}], next: nil}} =
+             CRM.segment_members(a.owner.id, a.org.id, seg_a.id, 1, accepted)
+
+    assert id == blocked.id
+
+    assert {:error, :invalid_filters} =
+             CRM.segment_members(a.owner.id, a.org.id, seg_a.id, 101, 0)
+
     {:ok, category} = CRM.save_category(a.owner.id, a.org.id, "Trial")
 
     assert {:ok, ^accepted} =
@@ -100,6 +111,9 @@ defmodule Ritmica.CRMTest do
 
     assert {:ok, [%{status: :delivered}, %{status: :skipped}]} =
              Campaigns.results(a.owner.id, a.org.id, id)
+
+    assert {:ok, %{rows: [%{status: :delivered}], next: nil}} =
+             Campaigns.results(a.owner.id, a.org.id, id, :delivered, 10, 0)
   end
 
   test "discount priority and compatibility, immutable snapshots and idempotent bonus" do

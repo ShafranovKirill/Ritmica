@@ -112,4 +112,56 @@ defmodule Ritmica.AdminVisitTest do
 
     assert id_from_history == s.owner.id
   end
+
+  test "a group participant cannot be restored into a seat assigned to another customer" do
+    s = studio("correction-group")
+    trainer = performer(s)
+    shift(s, trainer)
+    start = moment(s, ~T[10:00:00])
+    %{sessions: [session]} = series(s, trainer, [start], 1)
+    selection = %{branch_id: s.branch.id, session_id: session.id}
+    actor = s.owner.id
+    org = s.org.id
+
+    assert {:ok, [id]} =
+             Bookings.book(actor, org, "first-participant", s.customer.id, [selection])
+
+    booking = Repo.get!(Booking, id)
+    now = DateTime.utc_now()
+
+    assert {:ok, _} =
+             Repo.update(
+               Ecto.Changeset.change(booking, starts_at: DateTime.add(now, -60, :second))
+             )
+
+    assert {:ok, [^id]} = Bookings.no_show(actor, org, "participant-absent", id, "Absent")
+
+    assert {:ok, new_customer} =
+             Ritmica.Customers.create(actor, org, s.branch.id, %{
+               name: "Replacement",
+               phone: "+79991234568"
+             })
+
+    assert {:ok, [_]} =
+             Bookings.book(actor, org, "replacement-participant", new_customer.id, [selection])
+
+    revision = Repo.get!(Booking, id).revision
+
+    assert {:ok, %{token: token}} =
+             Bookings.preview_correction(actor, org, id, revision, :confirmed)
+
+    assert {:error, :unavailable} =
+             Bookings.correct(
+               actor,
+               org,
+               id,
+               revision,
+               :confirmed,
+               "Arrived late",
+               "restore-participant",
+               token
+             )
+
+    assert %Booking{status: :no_show, revision: ^revision} = Repo.get!(Booking, id)
+  end
 end

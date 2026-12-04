@@ -44,16 +44,54 @@ defmodule Ritmica.Campaigns do
   end
 
   def results(actor, org, id) when is_integer(id) do
+    with_recipients(actor, org, id, fn query ->
+      {:ok, Repo.all(from(r in query, select: %{customer_id: r.customer_id, status: r.status}))}
+    end)
+  end
+
+  def results(actor, org, id, status, limit, after_id)
+      when is_integer(id) and is_integer(limit) and limit in 1..100 and is_integer(after_id) and
+             after_id in 0..9_223_372_036_854_775_807 and
+             status in [
+               nil,
+               :pending,
+               :sending,
+               :accepted,
+               :delivered,
+               :failed,
+               :skipped,
+               :unknown
+             ] do
+    with_recipients(actor, org, id, fn query ->
+      query = if status, do: where(query, [r], r.status == ^status), else: query
+
+      rows =
+        Repo.all(
+          from(r in query,
+            where: r.id > ^after_id,
+            limit: ^(limit + 1),
+            select: map(r, [:id, :customer_id, :status, :updated_at])
+          )
+        )
+
+      entries = Enum.take(rows, limit)
+      next = if length(rows) > limit, do: List.last(entries).id
+      {:ok, %{rows: entries, next: next, order: :id, filters: %{status: status}}}
+    end)
+  end
+
+  def results(_, _, _, _, _, _), do: {:error, :invalid_filters}
+
+  defp with_recipients(actor, org, id, fun) do
     Access.run_in_block(actor, org, :manage, :crm, fn _ ->
       with {:ok, _} <- Access.found(Repo.get_by(Campaign, organization_id: org, id: id)) do
-        {:ok,
-         Repo.all(
-           from(r in Recipient,
-             where: r.organization_id == ^org and r.campaign_id == ^id,
-             order_by: r.id,
-             select: %{customer_id: r.customer_id, status: r.status}
-           )
-         )}
+        query =
+          from(r in Recipient,
+            where: r.organization_id == ^org and r.campaign_id == ^id,
+            order_by: r.id
+          )
+
+        fun.(query)
       end
     end)
   end

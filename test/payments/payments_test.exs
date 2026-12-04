@@ -555,6 +555,54 @@ defmodule Ritmica.PaymentsTest do
     assert %Booking{status: :no_show} = Repo.get!(Booking, id)
   end
 
+  test "an already spent certificate cannot be debited again when correcting a no-show", %{
+    s: s,
+    trainer: trainer
+  } do
+    org = s.org.id
+    actor = s.owner.id
+    assert {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:passes_and_gift_cards])
+    [first] = staff_book(s, trainer, "first-certificate-visit", ~T[10:00:00])
+    [second] = staff_book(s, trainer, "second-certificate-visit", ~T[12:00:00])
+
+    assert {:ok, card} =
+             Certificates.issue(
+               actor,
+               org,
+               "correction-certificate",
+               s.customer.id,
+               150_000,
+               "RUB",
+               %{expires_on: nil, partial: true, combine: true, restore_no_show: true}
+             )
+
+    assert {:ok, _} = Certificates.redeem(actor, org, "redeem-first", card.id, first, 150_000)
+    move_time(first)
+    assert {:ok, [^first]} = Bookings.no_show(actor, org, "certificate-absence", first, "Absent")
+    assert {:ok, _} = Certificates.redeem(actor, org, "redeem-second", card.id, second, 150_000)
+    revision = Repo.get!(Booking, first).revision
+
+    assert {:ok, %{token: token}} =
+             Bookings.preview_correction(actor, org, first, revision, :completed)
+
+    assert {:error, :certificate_adjustment_required} =
+             Bookings.correct(
+               actor,
+               org,
+               first,
+               revision,
+               :completed,
+               "Arrival verified",
+               "certificate-correction",
+               token
+             )
+
+    assert %Booking{status: :no_show, revision: ^revision} = Repo.get!(Booking, first)
+
+    assert {:ok, %{certificate: %{available_minor: 0}}} =
+             Certificates.history(actor, org, card.id)
+  end
+
   defp register(s, id \\ "123", fiscal \\ nil) do
     Payments.register_store(s.operator.id, s.org.id, %{
       provider: "fixture",

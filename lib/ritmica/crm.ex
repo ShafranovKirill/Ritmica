@@ -74,11 +74,37 @@ defmodule Ritmica.CRM do
   end
 
   def segment_members(actor, org, segment_id) when is_integer(segment_id) do
+    with_segment(actor, org, segment_id, fn member, _, query ->
+      {:ok, Enum.map(Repo.all(query), &Customers.visible_customer(&1, member))}
+    end)
+  end
+
+  def segment_members(actor, org, segment_id, limit, after_id)
+      when is_integer(segment_id) and is_integer(limit) and limit in 1..100 and
+             is_integer(after_id) and after_id in 0..9_223_372_036_854_775_807 do
+    with_segment(actor, org, segment_id, fn member, segment, query ->
+      rows = Repo.all(from(c in query, where: c.id > ^after_id, limit: ^(limit + 1)))
+      entries = Enum.take(rows, limit)
+      next = if length(rows) > limit, do: List.last(entries).id
+
+      {:ok,
+       %{
+         rows: Enum.map(entries, &Customers.visible_customer(&1, member)),
+         next: next,
+         order: :id,
+         filters: segment.criteria
+       }}
+    end)
+  end
+
+  def segment_members(_, _, _, _, _), do: {:error, :invalid_filters}
+
+  defp with_segment(actor, org, segment_id, fun) do
     Access.run_in_block(actor, org, :member, :crm, fn member ->
       with {:ok, segment} <-
              Access.found(Repo.get_by(Segment, organization_id: org, id: segment_id)),
            {:ok, query} <- audience(member, segment.criteria) do
-        {:ok, Enum.map(Repo.all(query), &Customers.visible_customer(&1, member))}
+        fun.(member, segment, query)
       end
     end)
   end
