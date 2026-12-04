@@ -290,7 +290,8 @@ defmodule Ritmica.Passes do
     with {:ok, pass} <- lock_pass(visit.organization_id, visit.pass_id),
          {:ok, _} <- Repo.update(change(pass, available: pass.available + delta)),
          {:ok, _} <- Repo.update(change(visit, status: status)),
-         {:ok, _} <- entry(pass, booking.id, actor, "#{status}:#{booking.id}", delta),
+         {:ok, _} <-
+           entry(pass, booking.id, actor, "#{status}:#{booking.revision}:#{booking.id}", delta),
          do: :ok
   end
 

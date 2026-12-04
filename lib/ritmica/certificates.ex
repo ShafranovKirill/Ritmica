@@ -155,7 +155,7 @@ defmodule Ritmica.Certificates do
         end
 
       with {:ok, _} <-
-             if(restore?, do: restore(card, booking.id, actor, amount), else: {:ok, nil}) do
+             if(restore?, do: restore(card, booking, actor, amount), else: {:ok, nil}) do
         {:cont, :ok}
       else
         error -> {:halt, error}
@@ -225,7 +225,14 @@ defmodule Ritmica.Certificates do
 
   defp restore(card, booking, actor, amount) do
     with {:ok, _} <- Repo.update(change(card, available_minor: card.available_minor + amount)),
-         do: entry(card, booking, actor || card.actor_id, "restore:#{booking}", amount)
+         do:
+           entry(
+             card,
+             booking.id,
+             actor || card.actor_id,
+             "restore:#{booking.revision}:#{booking.id}",
+             amount
+           )
   end
 
   defp scoped(member, id) do
