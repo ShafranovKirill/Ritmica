@@ -41,6 +41,8 @@ docker build -t ritmica:local .
 
 Для прогона других групп используйте `catalog`, `scheduling`, `channels`, `payments` или `growth` вместо `foundation`. Карта групп находится в [scripts/test_groups.exs](scripts/test_groups.exs), состав каждой группы и seed выводятся в CI.
 
+Настройки сервисных писем, клиентского входа по email и Postbox описаны в [инструкции по эксплуатации почты](docs/email-operations.md).
+
 ## Mix release
 
 Образ получает настройки при запуске. Для миграций в уже созданной БД передайте `DATABASE_URL` и установите `PHX_SERVER=false`. Обычный запуск контейнера включает HTTP и требует также `SECRET_KEY_BASE` и `PHX_HOST`. По умолчанию приложение слушает порт 4000. `PORT` и `POOL_SIZE` задаются при запуске.

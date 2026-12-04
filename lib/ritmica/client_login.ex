@@ -7,6 +7,7 @@ defmodule Ritmica.ClientLogin do
   alias Ritmica.Channels.Tokens
   alias Ritmica.ClientLogin.{Attempt, Credential, Flow, Providers}
   alias Ritmica.Customers.Phone
+  alias Ritmica.Identity.Account
   alias Ritmica.Organizations.Organization
 
   @flow_seconds 1800
@@ -72,6 +73,12 @@ defmodule Ritmica.ClientLogin do
 
   def with_flow(slug, token, callback, mode \\ :active)
 
+  def with_flow(slug, token, callback, :recovery) do
+    Publication.with_form(slug, fn org, _, content ->
+      with {:ok, flow} <- load(org.id, token, "email_recovery"), do: callback.(flow, org, content)
+    end)
+  end
+
   def with_flow(slug, token, callback, :active) do
     Publication.with_form(slug, fn org, _, content ->
       with {:ok, flow} <- load(org.id, token), do: callback.(flow, org, content)
@@ -100,7 +107,7 @@ defmodule Ritmica.ClientLogin do
            hash = Tokens.hash(ticket),
            {:ok, attempt} <- Access.found(Repo.get_by(Attempt, launch_hash: hash)),
            {:ok, flow} <- lock_flow(attempt.flow_id),
-           false <- expired?(flow),
+           true <- usable?(flow, "booking"),
            {:ok, %{status: :pending} = attempt} <-
              Access.found(Repo.get_by(Attempt, id: attempt.id, launch_hash: hash)),
            false <- expired?(attempt),
@@ -124,7 +131,7 @@ defmodule Ritmica.ClientLogin do
       with true <- Tokens.valid?(token),
            {:ok, attempt} <- Access.found(Repo.get_by(Attempt, state: state, provider: provider)),
            {:ok, flow} <- lock_flow(attempt.flow_id),
-           false <- expired?(flow),
+           true <- usable?(flow, "booking"),
            {:ok, attempt} <- attempt(flow, provider, state),
            expected when is_binary(expected) <- attempt.callback_hash,
            true <- Plug.Crypto.secure_compare(expected, Tokens.hash(token)),
@@ -161,7 +168,7 @@ defmodule Ritmica.ClientLogin do
     Access.found(Repo.one(from(f in Flow, where: f.id == ^id, lock: "FOR NO KEY UPDATE")))
   end
 
-  defp load(org, token) do
+  defp load(org, token, purpose \\ "booking") do
     if Tokens.valid?(token) do
       token_hash = Tokens.hash(token)
 
@@ -169,7 +176,7 @@ defmodule Ritmica.ClientLogin do
              from(f in Flow,
                where:
                  f.organization_id == ^org and f.token_hash == ^token_hash and
-                   f.purpose == "booking",
+                   f.purpose == ^purpose,
                lock: "FOR NO KEY UPDATE"
              )
            ) do
@@ -177,10 +184,62 @@ defmodule Ritmica.ClientLogin do
           {:error, :not_found}
 
         flow ->
-          if expired?(flow), do: {:error, :expired}, else: {:ok, flow}
+          cond do
+            expired?(flow) -> {:error, :expired}
+            not current_session?(flow) -> {:error, :not_found}
+            true -> {:ok, flow}
+          end
       end
     else
       {:error, :not_found}
+    end
+  end
+
+  defp usable?(flow, purpose) do
+    flow.purpose == purpose and not expired?(flow) and current_session?(flow)
+  end
+
+  defp current_session?(%Flow{account_id: nil}), do: true
+
+  defp current_session?(flow) do
+    Repo.one(
+      from(a in Account, where: a.id == ^flow.account_id, select: a.client_session_version)
+    ) == flow.session_version
+  end
+
+  @doc false
+  def rotate_client_session(flow, %Account{} = account, purpose, method \\ :email) do
+    token = Tokens.generate()
+    preserve_phone = flow.account_id == account.id
+
+    with {:ok, flow} <-
+           Repo.update(
+             change(flow,
+               account_id: account.id,
+               session_version: account.client_session_version,
+               token_hash: Tokens.hash(token),
+               return_to: flow.return_to,
+               purpose: purpose,
+               authenticated_at:
+                 if(method == :email, do: DateTime.utc_now(), else: flow.authenticated_at),
+               authentication_method: method,
+               expires_at: expires_in(@flow_seconds),
+               phone: if(preserve_phone, do: flow.phone),
+               contact_source: if(preserve_phone, do: flow.contact_source),
+               social_provider: if(preserve_phone, do: flow.social_provider)
+             )
+           ) do
+      Repo.update_all(from(a in Attempt, where: a.flow_id == ^flow.id and a.status == :pending),
+        set: [
+          status: :superseded,
+          provider_data: %{},
+          code_digest: nil,
+          launch_hash: nil,
+          callback_hash: nil
+        ]
+      )
+
+      {:ok, Map.put(summary(flow), :token, token)}
     end
   end
 
@@ -205,18 +264,8 @@ defmodule Ritmica.ClientLogin do
     cutoff = DateTime.add(DateTime.utc_now(), -600, :second)
     recent = from(a in Attempt, where: a.inserted_at > ^cutoff)
 
-    org_cutoff = DateTime.add(DateTime.utc_now(), -60)
-    advisory_lock("client-login:organization:" <> Integer.to_string(flow.organization_id))
-
-    org_count =
-      Repo.aggregate(
-        from(a in Attempt,
-          join: f in Flow,
-          on: a.flow_id == f.id,
-          where: f.organization_id == ^flow.organization_id and a.inserted_at > ^org_cutoff
-        ),
-        :count
-      )
+    org_retry =
+      Ritmica.EmailChallenges.organization_budget(flow.organization_id, DateTime.utc_now())
 
     phone_count =
       if phone do
@@ -227,7 +276,7 @@ defmodule Ritmica.ClientLogin do
         0
       end
 
-    if org_count < 30 and phone_count < 4 and
+    if org_retry == 0 and phone_count < 4 and
          Repo.aggregate(from(a in recent, where: a.flow_id == ^flow.id), :count) < 6,
        do: :ok,
        else: {:error, :rate_limited}
@@ -385,11 +434,15 @@ defmodule Ritmica.ClientLogin do
       end
 
     with {:ok, account} <-
-           account(flow, provider, subject, if(name == "", do: "Клиент", else: name)) do
+           account(flow, provider, subject, if(name == "", do: "Клиент", else: name)),
+         true <- is_nil(flow.account_id) or flow.account_id == account do
       case normalize_phone(identity[:verified_phone]) do
         {:ok, phone} -> finish(flow, attempt, account, phone, :verified, provider)
         _ -> finish(flow, attempt, account, nil, :manual, provider)
       end
+    else
+      false -> {:error, :invalid_proof}
+      error -> error
     end
   end
 
@@ -424,7 +477,11 @@ defmodule Ritmica.ClientLogin do
   end
 
   defp finish(flow, attempt, account, phone, source, social) do
-    with {:ok, _} <-
+    with %Account{} = actor <-
+           Repo.one(from(a in Account, where: a.id == ^account, lock: "FOR NO KEY UPDATE")),
+         true <- is_nil(flow.account_id) or actor.client_session_version == flow.session_version,
+         method = verified_method(flow, attempt, account, phone),
+         {:ok, _} <-
            Repo.update(
              change(attempt,
                status: :verified,
@@ -440,12 +497,32 @@ defmodule Ritmica.ClientLogin do
                account_id: account,
                phone: phone,
                contact_source: source,
-               social_provider: social
+               social_provider: social,
+               session_version: actor.client_session_version,
+               authenticated_at: if(method, do: DateTime.utc_now(), else: flow.authenticated_at),
+               authentication_method: method || flow.authentication_method
              )
            ),
          {:ok, _} <- Audit.record(account, flow.organization_id, "identity.client_login") do
       {:ok, summary(flow)}
+    else
+      result when result in [nil, false] -> {:error, :not_found}
+      error -> error
     end
+  end
+
+  defp verified_method(_, %Attempt{provider: provider}, _, _) when provider in [:vk, :telegram],
+    do: provider
+
+  defp verified_method(flow, _, account, phone) do
+    if Repo.get_by(Credential,
+         organization_id: flow.organization_id,
+         provider: :phone,
+         subject: phone,
+         account_id: account
+       ),
+       do: :phone,
+       else: nil
   end
 
   defp terminal(attempt, status, reason) do
@@ -467,7 +544,7 @@ defmodule Ritmica.ClientLogin do
     %{
       authenticated: not is_nil(flow.account_id),
       contact_verified: flow.contact_source == :verified,
-      provider: flow.social_provider,
+      provider: flow.social_provider || (flow.authentication_method == :email && :email) || nil,
       selection: flow.selection,
       return_to: flow.return_to
     }

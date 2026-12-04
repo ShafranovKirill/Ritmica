@@ -12,6 +12,24 @@ if config_env() == :prod do
     config :ritmica, :client_code_secret, secret
   end
 
+  config :ritmica, :email_secret, System.get_env("RITMICA_EMAIL_SECRET")
+
+  if username = System.get_env("POSTBOX_SMTP_USERNAME") do
+    config :ritmica, :postbox, %{
+      username: username,
+      password: System.fetch_env!("POSTBOX_SMTP_PASSWORD")
+    }
+  end
+
+  config :ritmica, :postbox_reports, %{
+    token: System.get_env("RITMICA_POSTBOX_REPORT_TOKEN"),
+    identity_id: System.get_env("RITMICA_POSTBOX_IDENTITY_ID")
+  }
+
+  if url = System.get_env("RITMICA_STAFF_INVITATION_URL") do
+    config :ritmica, :staff_invitation_url, url
+  end
+
   providers =
     [
       {:call, %{api_id: System.get_env("SMS_RU_API_ID")}},

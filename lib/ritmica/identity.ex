@@ -6,7 +6,7 @@ defmodule Ritmica.Identity do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, Organizations, Repo}
+  alias Ritmica.{Access, Audit, EmailIdentity, Organizations, Repo}
   alias Ritmica.Identity.{Account, Invitation, Membership}
   alias Ritmica.Organizations.Branch
 
@@ -47,12 +47,12 @@ defmodule Ritmica.Identity do
   def invite(actor, organization_id, account_id, role, branch_ids, opts)
       when is_integer(account_id) and role in [:owner, :admin, :performer] and is_list(branch_ids) do
     Repo.transact(fn ->
-      with {:ok, _} <- Organizations.lock(organization_id),
+      with {:ok, organization} <- Organizations.lock(organization_id),
            :ok <- can_invite(actor, organization_id, role),
            {:ok, _} <- Access.found(Repo.get(Account, account_id)),
            :ok <- validate_grants(organization_id, role, branch_ids),
            :ok <- active_member_absent(organization_id, account_id) do
-        issue_invitation(actor, organization_id, account_id, role, Enum.uniq(branch_ids), opts)
+        issue_invitation(actor, organization, account_id, role, Enum.uniq(branch_ids), opts)
       end
     end)
   end
@@ -162,7 +162,8 @@ defmodule Ritmica.Identity do
     if active_membership(organization_id, account_id), do: {:error, :already_member}, else: :ok
   end
 
-  defp issue_invitation(actor, organization_id, account_id, role, branch_ids, opts) do
+  defp issue_invitation(actor, organization, account_id, role, branch_ids, opts) do
+    organization_id = organization.id
     token = :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false)
 
     invite = %Invitation{
@@ -178,7 +179,8 @@ defmodule Ritmica.Identity do
     revoke_pending_invitations(organization_id, account_id)
 
     with {:ok, invite} <- Repo.insert(invite),
-         {:ok, _} <- Audit.record(actor, organization_id, "invitation.issued", invite.id) do
+         {:ok, _} <- Audit.record(actor, organization_id, "invitation.issued", invite.id),
+         {:ok, _} <- EmailIdentity.invite(invite, token, organization) do
       Repo.insert_all(
         "invitation_branches",
         Enum.map(

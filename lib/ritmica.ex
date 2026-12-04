@@ -12,6 +12,10 @@ defmodule Ritmica do
        AND to_regclass('public.shift_cancellation_items') IS NOT NULL
        AND to_regclass('public.payroll_statements') IS NOT NULL
        AND to_regclass('public.data_exchange_files') IS NOT NULL
+       AND to_regclass('public.email_challenges') IS NOT NULL
+       AND to_regclass('public.customer_email_contacts') IS NOT NULL
+       AND to_regclass('public.client_email_credentials') IS NOT NULL
+       AND to_regclass('public.email_delivery_transitions') IS NOT NULL
     """
 
     case Ritmica.Repo.query(sql, [], timeout: 1_000) do

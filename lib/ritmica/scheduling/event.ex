@@ -24,10 +24,20 @@ defmodule Ritmica.Scheduling.Event do
     )
 
     field(:reason, :string)
+    field(:refund_id, :id)
+    field(:refund_amount_minor, :integer)
     timestamps(type: :utc_datetime_usec, updated_at: false)
   end
 
-  def record(booking, {initiative, actor}, kind, reason \\ nil, related_id \\ nil) do
+  def record(
+        booking,
+        {initiative, actor},
+        kind,
+        reason \\ nil,
+        related_id \\ nil,
+        refund_id \\ nil,
+        refund_amount_minor \\ nil
+      ) do
     with {:ok, event} <-
            Repo.insert(%__MODULE__{
              organization_id: booking.organization_id,
@@ -36,7 +46,9 @@ defmodule Ritmica.Scheduling.Event do
              actor_id: actor,
              initiative: initiative,
              kind: kind,
-             reason: reason
+             reason: reason,
+             refund_id: refund_id,
+             refund_amount_minor: refund_amount_minor
            }),
          {:ok, _} <- Notifications.record(event, booking) do
       Analytics.record(event)

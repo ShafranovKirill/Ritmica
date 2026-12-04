@@ -83,6 +83,7 @@ defmodule Ritmica.PublicBooking do
                ),
              {:ok, consents} <- consents(content, answers),
              contact = Map.put(contact, :consents, consents),
+             contact = Map.put(contact, :email_contact_flow_id, flow && flow.id),
              contact = if(tracking, do: Map.put(contact, :attribution, tracking), else: contact),
              {:ok, ids} <-
                book_contact(
@@ -148,7 +149,7 @@ defmodule Ritmica.PublicBooking do
 
   defp own(slug, token, fun, opts \\ []) do
     ClientLogin.with_flow(slug, token, fn flow, org, content ->
-      if authorized?(flow, content) do
+      if flow.authentication_method == :email or authorized?(flow, content) do
         case Repo.get_by(Customer, organization_id: org.id, account_id: flow.account_id) do
           nil -> if opts[:allow_empty], do: {:ok, []}, else: {:error, :not_found}
           customer -> fun.({:customer, flow.account_id}, org.id, customer)

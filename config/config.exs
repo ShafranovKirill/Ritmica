@@ -2,6 +2,10 @@ import Config
 
 config :ritmica, :client_code_secret, "local-client-code-secret"
 
+if config_env() in [:dev, :test] do
+  config :ritmica, :email_secret, "local-only-email-secret-do-not-use-in-production"
+end
+
 config :ritmica, ecto_repos: [Ritmica.Repo]
 
 config :ritmica, RitmicaWeb.Endpoint,
@@ -21,6 +25,9 @@ config :phoenix, :json_library, Jason
 
 config :phoenix, :filter_parameters, [
   "password",
+  "email",
+  "address",
+  "authorization",
   "phone",
   "code",
   "state",

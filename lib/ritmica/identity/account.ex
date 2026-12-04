@@ -5,6 +5,7 @@ defmodule Ritmica.Identity.Account do
   schema "accounts" do
     field(:name, :string)
     field(:operator, :boolean, default: false)
+    field(:client_session_version, :integer, default: 0, redact: true)
     timestamps(type: :utc_datetime_usec)
   end
 

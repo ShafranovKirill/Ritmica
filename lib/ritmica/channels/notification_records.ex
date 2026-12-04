@@ -17,7 +17,7 @@ defmodule Ritmica.Notifications.Rule do
       ]
     )
 
-    field(:channel, Ecto.Enum, values: [:sms, :push])
+    field(:channel, Ecto.Enum, values: [:sms, :push, :email])
     field(:enabled, :boolean)
     field(:lead_minutes, :integer)
   end
@@ -36,6 +36,11 @@ defmodule Ritmica.Notifications.Delivery do
     )
 
     field(:provider_id, :string)
+    field(:email_recipient, :string)
+    field(:email_attempts, :integer, default: 0)
+    field(:email_result, :string)
+    field(:recipient_version, :string)
+    field(:email_template_version, :string)
     field(:due_at, :utc_datetime_usec)
     timestamps(type: :utc_datetime_usec)
   end

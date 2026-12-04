@@ -1,7 +1,14 @@
 defmodule RitmicaWeb.FormController do
   use Phoenix.Controller, formats: [:json]
 
-  alias Ritmica.{CalendarFeed, ClientLogin, Publication, PublicBooking}
+  alias Ritmica.{
+    CalendarFeed,
+    ClientLogin,
+    EmailContacts,
+    EmailIdentity,
+    Publication,
+    PublicBooking
+  }
 
   @selection ~w(branch_id service_id performer_id session_id starts_at)
   @preselection_headers "authorization, content-type, idempotency-key"
@@ -38,6 +45,58 @@ defmodule RitmicaWeb.FormController do
         error -> response(conn, error)
       end
     end)
+  end
+
+  def request_email_login(conn, params) do
+    serve(conn, params, fn conn, form ->
+      accepted(conn, EmailIdentity.request(form, token(conn), params, conn.remote_ip))
+    end)
+  end
+
+  def confirm_email_login(conn, params) do
+    serve(conn, params, &response(&1, EmailIdentity.confirm(&2, token(&1), params)))
+  end
+
+  def email_profile(conn, params) do
+    serve(conn, params, &response(&1, EmailIdentity.profile(&2, token(&1))))
+  end
+
+  def email_recovery_profile(conn, params) do
+    serve(conn, params, &response(&1, EmailIdentity.recovery_profile(&2, token(&1))))
+  end
+
+  def complete_email_recovery(conn, params) do
+    serve(conn, params, &response(&1, EmailIdentity.complete_recovery(&2, token(&1))))
+  end
+
+  def revoke_email(conn, params) do
+    serve(conn, params, &response(&1, EmailIdentity.revoke(&2, token(&1))))
+  end
+
+  def remove_client_method(conn, params) do
+    serve(conn, params, &response(&1, EmailIdentity.remove_method(&2, token(&1), params["id"])))
+  end
+
+  def contact_email(conn, params) do
+    serve(conn, params, &response(&1, EmailContacts.status(&2, token(&1))))
+  end
+
+  def request_contact_email(conn, params) do
+    serve(conn, params, fn conn, form ->
+      accepted(conn, EmailContacts.request(form, token(conn), params, conn.remote_ip))
+    end)
+  end
+
+  def confirm_contact_email(conn, params) do
+    serve(conn, params, &response(&1, EmailContacts.confirm(&2, token(&1), params)))
+  end
+
+  def use_account_email(conn, params) do
+    serve(conn, params, &response(&1, EmailContacts.use_account(&2, token(&1), params)))
+  end
+
+  def disable_contact_email(conn, params) do
+    serve(conn, params, &response(&1, EmailContacts.disable(&2, token(&1))))
   end
 
   def launch_login(conn, %{"ticket" => ticket}) do
@@ -242,10 +301,21 @@ defmodule RitmicaWeb.FormController do
   defp provider("sms"), do: {:ok, :sms}
   defp provider(_), do: {:error, :not_found}
 
+  defp accepted(conn, {:ok, result}), do: conn |> put_status(202) |> json(%{data: result})
+  defp accepted(conn, error), do: response(conn, error)
+
   defp response(conn, {:ok, result}), do: json(conn, %{data: result})
 
   defp response(conn, {:error, {:unavailable, selections}}),
     do: conn |> put_status(409) |> json(%{error: :unavailable, selections: selections})
+
+  defp response(conn, {:error, {:rate_limited, seconds}}) do
+    conn
+    |> put_status(429)
+    |> put_resp_header("retry-after", to_string(seconds))
+    |> put_resp_header("access-control-expose-headers", "retry-after")
+    |> json(%{error: :rate_limited})
+  end
 
   defp response(conn, {:error, %Ecto.Changeset{}}), do: response(conn, {:error, :invalid_input})
 

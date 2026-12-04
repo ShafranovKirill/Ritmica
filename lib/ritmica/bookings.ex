@@ -265,10 +265,12 @@ defmodule Ritmica.Bookings do
 
   defp book_as(scope, org, key, customer_ref, requests, funding \\ :none) do
     with {:ok, requests} <- normalize_requests(requests) do
+      payload_customer = without_contact_flow(customer_ref)
+
       payload =
         if match?({:pass, _}, funding),
-          do: {identity(scope), customer_ref, requests, funding},
-          else: {identity(scope), customer_ref, requests}
+          do: {identity(scope), payload_customer, requests, funding},
+          else: {identity(scope), payload_customer, requests}
 
       Command.run(
         org,
@@ -290,6 +292,7 @@ defmodule Ritmica.Bookings do
          {:ok, context} <- lock_resources(scope, org, requests),
          {:ok, customer} <-
            resolve_customer(scope, org, customer_ref, context.branches[hd(requests).branch_id]),
+         :ok <- Ritmica.EmailContacts.attach_draft(customer, contact_flow_id(customer_ref)),
          :ok <- Customers.store_public_consents(customer, contact_consents(customer_ref)) do
       tracking =
         case customer_ref do
@@ -429,6 +432,14 @@ defmodule Ritmica.Bookings do
   end
 
   defp admission(_, org), do: Scope.allow_public(org)
+
+  defp without_contact_flow({:contact, attrs}), do: {:contact, without_contact_flow(attrs)}
+  defp without_contact_flow(%{} = attrs), do: Map.delete(attrs, :email_contact_flow_id)
+  defp without_contact_flow(other), do: other
+
+  defp contact_flow_id({:contact, attrs}), do: contact_flow_id(attrs)
+  defp contact_flow_id(%{} = attrs), do: Map.get(attrs, :email_contact_flow_id)
+  defp contact_flow_id(_), do: nil
 
   defp contact_consents({:contact, attrs}), do: Map.get(attrs, :consents, [])
   defp contact_consents(%{} = attrs), do: Map.get(attrs, :consents, [])

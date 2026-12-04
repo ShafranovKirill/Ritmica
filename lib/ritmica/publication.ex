@@ -17,7 +17,8 @@ defmodule Ritmica.Publication do
     "paths" => @paths,
     "branding" => true,
     "contact_required" => false,
-    "telegram" => false
+    "telegram" => false,
+    "email_login" => false
   }
 
   defmodule Page do
@@ -43,7 +44,7 @@ defmodule Ritmica.Publication do
   def save_draft(actor, org, attrs) when is_map(attrs) do
     manage(actor, org, fn organization ->
       page = Repo.get(Page, org) || %Page{organization_id: org}
-      content = Map.merge(page.draft || @defaults, attrs)
+      content = @defaults |> Map.merge(page.draft || %{}) |> Map.merge(attrs)
 
       with {:ok, content} <- validate(content),
            {:ok, page} <- Repo.insert_or_update(change(page, draft: content)),
@@ -282,7 +283,7 @@ defmodule Ritmica.Publication do
          Enum.all?(Map.values(blocks), &is_map/1) and is_map(content["theme"]) and
          is_list(content["fields"]) and Enum.all?(content["fields"], &is_map/1) and
          is_list(content["consents"]) and valid_consents?(content["consents"]) and
-         Enum.all?(~w(branding contact_required telegram), &is_boolean(content[&1])) do
+         Enum.all?(~w(branding contact_required telegram email_login), &is_boolean(content[&1])) do
       case Jason.encode(content) do
         {:ok, json} when byte_size(json) <= 32_768 -> {:ok, Jason.decode!(json)}
         _ -> {:error, :invalid_publication}
@@ -320,7 +321,8 @@ defmodule Ritmica.Publication do
   defp login_methods(content) do
     guest = if content["contact_required"], do: [], else: ["guest"]
     telegram = if content["telegram"], do: ["telegram"], else: []
-    guest ++ ~w(vk call sms) ++ telegram
+    email = if content["email_login"], do: ["email"], else: []
+    guest ++ ~w(vk call sms) ++ telegram ++ email
   end
 
   defp preselection_time(_, nil), do: {:ok, nil}

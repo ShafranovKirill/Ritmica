@@ -276,22 +276,44 @@ defmodule Ritmica.Payments.Refunds do
   end
 
   defp refund_event(refund, kind) do
-    ids =
-      if refund.share_id,
-        do: [Repo.get!(Share, refund.share_id).booking_id],
-        else:
-          Repo.all(
-            from(s in Share, where: s.attempt_id == ^refund.attempt_id, select: s.booking_id)
-          )
+    shares =
+      if refund.share_id do
+        [Repo.get!(Share, refund.share_id)]
+      else
+        Repo.all(from(s in Share, where: s.attempt_id == ^refund.attempt_id, order_by: s.id))
+      end
 
-    Enum.reduce_while(ids, :ok, fn id, :ok ->
-      booking = Repo.get!(Booking, id)
+    allocations = refund_allocations(refund, shares)
 
-      case Event.record(booking, {:staff, refund.actor_id}, kind, nil) do
+    Enum.reduce_while(shares, :ok, fn share, :ok ->
+      booking = Repo.get!(Booking, share.booking_id)
+
+      case Event.record(
+             booking,
+             {:staff, refund.actor_id},
+             kind,
+             nil,
+             nil,
+             refund.id,
+             Map.fetch!(allocations, share.id)
+           ) do
         {:ok, _} -> {:cont, :ok}
         error -> {:halt, error}
       end
     end)
+  end
+
+  defp refund_allocations(%Refund{share_id: share_id, amount_minor: amount}, [share])
+       when not is_nil(share_id),
+       do: %{share.id => amount}
+
+  defp refund_allocations(refund, shares) do
+    total = Enum.sum(Enum.map(shares, & &1.amount_minor))
+    attempt = Repo.get!(Attempt, refund.attempt_id)
+
+    if total > 0 and total == attempt.amount_minor and total == refund.amount_minor,
+      do: Map.new(shares, &{&1.id, &1.amount_minor}),
+      else: Map.new(shares, &{&1.id, nil})
   end
 
   def move(original, replacement) do
