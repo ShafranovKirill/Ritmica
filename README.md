@@ -23,6 +23,16 @@ mix phx.server
 
 `GET /health/ready` на порту 4000 возвращает 200, когда PostgreSQL доступен и схема приложения и Oban установлена. При проблемах с подключением или схемой отвечает 503. Базы по умолчанию — `ritmica_dev` и `ritmica_test`. Подключение можно задать через `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD` и `POSTGRES_DB`.
 
+## Демо для просмотра
+
+Из корня проекта выполните `./scripts/demo.sh`. Нужны Docker, Elixir и Erlang версий из `.tool-versions`, Hex, Rebar и `flock`. Скрипт запускает PostgreSQL 17 в контейнере `ritmica-demo-postgres`, применяет миграции и запускает сервер на `127.0.0.1:4000`. При первом запуске создаёт студию с двумя специалистами, услугами, ежедневными сменами, шестью клиентами, шестью записями на ближайшие три дня и двумя групповыми занятиями на завтра.
+
+- [Гостевая запись](http://127.0.0.1:4000/public/ritmica-demo/form) открывается без входа.
+- [Кабинет владельца](http://127.0.0.1:4000/admin/sign-in) — `owner@example.test`. После запроса кода откройте `tmp/demo-mail/owner@example.test.txt`.
+- [Кабинет оператора](http://127.0.0.1:4000/operator/sign-in) — `operator@example.test`. Письмо сохраняется в `tmp/demo-mail/operator@example.test.txt`.
+
+Остановите сервер через Ctrl+C. База `ritmica_demo` сохраняется в Docker-томе `ritmica-demo-data`. Та же команда поднимет студию с вашими изменениями. Даты демонстрационных записей отсчитываются от первого запуска.
+
 ## Локальные проверки
 
 ```sh
