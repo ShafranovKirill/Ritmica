@@ -22,7 +22,7 @@ defmodule Ritmica.Scheduling.Session do
   def with_seat_count(query) do
     from(s in query,
       left_join: b in Ritmica.Scheduling.Booking,
-      on: b.session_id == s.id and b.status != :cancelled,
+      on: b.session_id == s.id and b.status in [:confirmed, :completed],
       group_by: s.id,
       order_by: [s.starts_at, s.id],
       select: {s, count(b.id)}

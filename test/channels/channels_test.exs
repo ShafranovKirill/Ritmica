@@ -115,7 +115,7 @@ defmodule Ritmica.ChannelsTest do
     assert {:error, :forbidden} = Publication.preview(other.owner.id, main.org.id)
     assert response(get(site("main-studio.ritmica.local"), "/form"), 404)
 
-    assert {:ok, first} = Publication.publish(main.operator.id, main.org.id)
+    assert {:ok, first} = Ritmica.TestFixtures.publish_site(main.operator, main.owner, main.org)
     publish(other)
     first_id = first.version
     first_url = first.url
@@ -152,7 +152,7 @@ defmodule Ritmica.ChannelsTest do
              })
 
     assert {:ok, %{content: %{"theme" => %{}}}} = Publication.form(main.org.slug, "page", nil)
-    assert {:ok, second} = Publication.publish(main.operator.id, main.org.id)
+    assert {:ok, second} = Ritmica.TestFixtures.publish_site(main.operator, main.owner, main.org)
     assert second.url == first_url and second.version != first_id
 
     assert {:ok, %{version: ^first_id, url: ^first_url}} =
@@ -466,11 +466,27 @@ defmodule Ritmica.ChannelsTest do
                %{branch_id: s.branch.id, session_id: session.id}
              ])
 
-    assert {:ok, [^p1, ^p2]} =
+    assert {:error, :strong_confirmation_required} =
              Bookings.cancel_session(s.owner.id, s.org.id, "sess-cancel", session.id, "Closed")
 
-    assert {:ok, [^p1, ^p2]} =
-             Bookings.cancel_session(s.owner.id, s.org.id, "sess-cancel", session.id, "Closed")
+    alias Ritmica.ShiftCancellations
+
+    assert {:ok, preview} =
+             ShiftCancellations.preview_session(s.owner.id, s.org.id, session.id, "Closed")
+
+    assert preview.summary["bookings"] == [p1, p2]
+    scope = {:bulk_cancel, s.org.id, preview.id, preview.digest}
+    hash = :crypto.hash(:sha256, :erlang.term_to_binary({s.owner.id, scope}, [:deterministic]))
+    purpose = "confirm:" <> Base.url_encode64(hash, padding: false)
+    proof = Phoenix.Token.sign(RitmicaWeb.Endpoint, "workplace operation", {s.owner.id, purpose})
+
+    assert {:ok, %{id: operation_id}} =
+             ShiftCancellations.confirm(s.owner.id, s.org.id, preview.id, preview.digest, proof)
+
+    assert {:ok, %{id: ^operation_id}} =
+             ShiftCancellations.confirm(s.owner.id, s.org.id, preview.id, preview.digest, proof)
+
+    assert {:ok, _} = ShiftCancellations.process(operation_id)
 
     assert {:error, {:unavailable, [_]}} =
              Bookings.public_book(s.org.slug, "p3", second, [
@@ -622,7 +638,7 @@ defmodule Ritmica.ChannelsTest do
 
   defp publish(studio, content \\ %{}) do
     assert {:ok, _} = Publication.save_draft(studio.owner.id, studio.org.id, content)
-    assert {:ok, _} = Publication.publish(studio.operator.id, studio.org.id)
+    assert {:ok, _} = Ritmica.TestFixtures.publish_site(studio.operator, studio.owner, studio.org)
   end
 
   defp request(studio, performer, starts_at) do

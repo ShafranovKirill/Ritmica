@@ -218,7 +218,7 @@ defmodule Ritmica.AnalyticsTest do
         "consents" => [%{"purpose" => "analytics", "version" => "1", "required" => false}]
       })
 
-    {:ok, _} = Publication.publish(s.operator.id, s.org.id)
+    {:ok, _} = Ritmica.TestFixtures.publish_site(s.operator, s.owner, s.org)
 
     {:ok, connection} =
       Analytics.configure(s.owner.id, s.org.id, %{

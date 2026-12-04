@@ -55,6 +55,17 @@ defmodule Ritmica.TestFixtures do
     membership
   end
 
+  def publish_site(operator, owner, org) do
+    alias Ritmica.{Publication, SiteAddresses}
+
+    {:ok, page} = Publication.preview(owner.id, org.id)
+    {:ok, address} = SiteAddresses.claim(operator.id, org.id, :subdomain, org.slug)
+    {:ok, _} = SiteAddresses.verify(operator.id, org.id, address.id)
+    {:ok, _} = SiteAddresses.set_primary(operator.id, org.id, address.id)
+    {:ok, _} = Publication.mark_ready(owner.id, org.id, page.revision)
+    Publication.publish(operator.id, org.id, page.revision, "test-release:#{page.revision}")
+  end
+
   def add_branch(%{owner: owner, org: organization}, name \\ "Second") do
     {:ok, branch} =
       Organizations.create_branch(owner.id, organization.id, %{
@@ -63,5 +74,13 @@ defmodule Ritmica.TestFixtures do
       })
 
     branch
+  end
+end
+
+defmodule Ritmica.TestSiteAddressVerifier do
+  def verify(address) do
+    if String.starts_with?(address.host, "unavailable."),
+      do: {:error, :provider_unavailable},
+      else: {:ok, %{ownership: :verified, dns: :verified, https: :verified}}
   end
 end

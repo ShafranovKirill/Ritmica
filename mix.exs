@@ -27,6 +27,9 @@ defmodule Ritmica.MixProject do
   defp deps do
     [
       {:phoenix, "~> 1.8.0"},
+      {:phoenix_live_view, "~> 1.1.0"},
+      {:phoenix_html, "~> 4.0"},
+      {:lazy_html, ">= 0.1.0", only: :test},
       {:bandit, "~> 1.11"},
       {:jason, "~> 1.4"},
       {:ecto_sql, "~> 3.14"},

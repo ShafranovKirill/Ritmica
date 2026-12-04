@@ -10,6 +10,28 @@ defmodule Ritmica.Scheduling.Journal do
 
   def list(actor, org, branch_id, %Date{} = day, view, filters \\ %{})
       when view in [:day, :week, :list] do
+    book_rows(actor, org, branch_id, day, view, filters, nil)
+  end
+
+  def page(actor, org, branch_id, %Date{} = day, filters, limit, cursor)
+      when is_integer(limit) and limit in 1..100 do
+    with :ok <- validate_cursor(cursor),
+         {:ok, rows} <- book_rows(actor, org, branch_id, day, :list, filters, {limit, cursor}) do
+      entries = Enum.take(rows, limit)
+
+      next =
+        if length(rows) > limit do
+          %{booking: booking} = List.last(entries)
+          {booking.starts_at, booking.id}
+        end
+
+      {:ok, %{rows: entries, filters: filters, order: [:starts_at, :id], next: next}}
+    end
+  end
+
+  def page(_, _, _, _, _, _, _), do: {:error, :invalid_filters}
+
+  defp book_rows(actor, org, branch_id, day, view, filters, page) do
     Access.run(actor, org, :member, fn member ->
       with {:ok, branch} <- Access.branch(member, branch_id),
            {:ok, filters} <- validate_filters(filters) do
@@ -21,6 +43,7 @@ defmodule Ritmica.Scheduling.Journal do
           |> scoped_bookings()
           |> where([b], b.branch_id == ^branch.id and b.starts_at < ^to and b.ends_at > ^from)
           |> filter(filters)
+          |> page_query(page)
 
         cards =
           Repo.all(
@@ -71,6 +94,7 @@ defmodule Ritmica.Scheduling.Journal do
         query =
           Enum.reduce(filters, query, fn
             {:days, _}, q -> q
+            {:performer_ids, ids}, q -> from(s in q, where: s.performer_id in ^ids)
             {field, value}, q -> from(s in q, where: field(s, ^field) == ^value)
           end)
 
@@ -132,13 +156,19 @@ defmodule Ritmica.Scheduling.Journal do
   def booking_history(actor, org, booking_id) do
     Access.run(actor, org, :member, fn member ->
       with {:ok, booking} <- note_target(member, booking_id) do
-        {:ok,
-         Repo.all(
-           from(e in Event,
-             where: e.organization_id == ^org and e.booking_id == ^booking.id,
-             order_by: e.id
-           )
-         )}
+        events =
+          Repo.all(
+            from(e in Event,
+              where: e.organization_id == ^org and e.booking_id == ^booking.id,
+              order_by: e.id
+            )
+          )
+
+        if member.role == :owner or member.refund_payments do
+          {:ok, events}
+        else
+          {:ok, Enum.map(events, &%{&1 | refund_id: nil, refund_amount_minor: nil})}
+        end
       end
     end)
   end
@@ -185,7 +215,7 @@ defmodule Ritmica.Scheduling.Journal do
   end
 
   defp validate_session_filters(filters) when is_map(filters) do
-    if Map.keys(filters) -- [:performer_id, :service_id, :days] == [],
+    if Map.keys(filters) -- [:performer_id, :performer_ids, :service_id, :days] == [],
       do: validate_filters(filters),
       else: {:error, :invalid_filters}
   end
@@ -195,6 +225,12 @@ defmodule Ritmica.Scheduling.Journal do
   defp validate_filters(filters) when is_map(filters) do
     valid =
       Enum.all?(filters, fn
+        {:performer_ids, ids} ->
+          is_list(ids) and length(ids) in 1..100 and Enum.all?(ids, &is_integer/1)
+
+        {:attendance, attendance} ->
+          attendance in [:waiting, :acknowledged, :arrived]
+
         {:status, status} ->
           status in Booking.statuses()
 
@@ -213,10 +249,35 @@ defmodule Ritmica.Scheduling.Journal do
 
   defp validate_filters(_), do: {:error, :invalid_filters}
 
+  defp validate_cursor(nil), do: :ok
+
+  defp validate_cursor({%DateTime{}, id})
+       when is_integer(id) and id in 1..9_223_372_036_854_775_807, do: :ok
+
+  defp validate_cursor(_), do: {:error, :invalid_filters}
+
+  defp page_query(query, nil), do: query
+  defp page_query(query, {limit, nil}), do: from(q in query, limit: ^(limit + 1))
+
+  defp page_query(query, {limit, {time, id}}) do
+    from(b in query,
+      where: b.starts_at > ^time or (b.starts_at == ^time and b.id > ^id),
+      limit: ^(limit + 1)
+    )
+  end
+
   defp filter(query, filters) do
     Enum.reduce(filters, query, fn
       {:days, _}, q ->
         q
+
+      {:performer_ids, ids}, q ->
+        from([b, s] in q, where: coalesce(s.performer_id, b.performer_id) in ^ids)
+
+      {:attendance, value}, q ->
+        from(b in q,
+          where: b.status == :confirmed and not b.payment_hold and b.attendance == ^value
+        )
 
       {:performer_id, id}, q ->
         from([b, s] in q, where: coalesce(s.performer_id, b.performer_id) == ^id)

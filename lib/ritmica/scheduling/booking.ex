@@ -23,6 +23,10 @@ defmodule Ritmica.Scheduling.Booking do
     field(:currency, :string)
     field(:terms, :map)
     field(:comment, :string, redact: true)
+    field(:revision, :integer, read_after_writes: true, default: 1)
+    field(:attendance, Ecto.Enum, values: [:waiting, :acknowledged, :arrived], default: :waiting)
+    field(:attendance_actor_id, :id)
+    field(:attendance_changed_at, :utc_datetime_usec)
     timestamps(type: :utc_datetime_usec)
   end
 end

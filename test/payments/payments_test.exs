@@ -127,7 +127,7 @@ defmodule Ritmica.PaymentsTest do
     %{s: s, trainer: trainer, store: store} = ctx
     activate(ctx)
     {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, %{})
-    {:ok, _} = Publication.publish(s.operator.id, s.org.id)
+    {:ok, _} = Ritmica.TestFixtures.publish_site(s.operator, s.owner, s.org)
     form = conn(:get, "/public/#{s.org.slug}/form") |> RitmicaWeb.Endpoint.call([])
     assert form.status == 200
 
@@ -481,6 +481,78 @@ defmodule Ritmica.PaymentsTest do
 
     assert {:ok, %{certificate: %{available_minor: 200_000}}} =
              Certificates.history(s.owner.id, s.org.id, card.id)
+  end
+
+  test "a paid no-show correction preserves a completed refund", %{s: s, trainer: trainer} do
+    [id] = staff_book(s, trainer, "correction-cash", ~T[10:00:00])
+    org = s.org.id
+    actor = s.owner.id
+    assert {:ok, _} = Payments.charge(actor, org, "correction-charge", [id], :cash)
+    move_time(id)
+    assert {:ok, [^id]} = Bookings.no_show(actor, org, "correction-absence", id, "Absent")
+    assert {:ok, _} = Refunds.decide(actor, org, "correction-refund", id, 5_000, "Cash returned")
+    assert %Refund{id: refund, status: :succeeded} = Repo.one!(Refund)
+    revision = Repo.get!(Booking, id).revision
+
+    assert {:ok, %{token: token, financial: %{discrepancy_minor: 5_000}}} =
+             Bookings.preview_correction(actor, org, id, revision, :completed)
+
+    assert {:ok, %{"status" => "completed"} = result} =
+             Bookings.correct(
+               actor,
+               org,
+               id,
+               revision,
+               :completed,
+               "Arrival verified",
+               "correct-cash",
+               token
+             )
+
+    assert {:ok, ^result} =
+             Bookings.correct(
+               actor,
+               org,
+               id,
+               revision,
+               :completed,
+               "Arrival verified",
+               "correct-cash",
+               token
+             )
+
+    assert [%Refund{id: ^refund, status: :succeeded}] = Repo.all(Refund)
+    assert [%Attempt{kind: :cash}] = Repo.all(Attempt)
+    assert %Decision{status: :superseded} = Repo.one!(Decision)
+    assert Repo.aggregate(from(e in Event, where: e.kind == :attendance_corrected), :count) == 1
+  end
+
+  test "an unresolved provider refund blocks visit correction", ctx do
+    %{s: s, trainer: trainer, store: store} = ctx
+    activate(ctx)
+
+    assert {:ok, ready} =
+             public(s, "correct-remote", [selection(s, moment(s, ~T[10:00:00]), trainer)])
+
+    attempt = get_attempt(ready)
+    assert {:ok, _} = Payments.settle(attempt, success(attempt, store))
+    [share] = Payments.shares(attempt)
+    id = share.booking_id
+    actor = s.owner.id
+    org = s.org.id
+    move_time(id)
+    assert {:ok, [^id]} = Bookings.no_show(actor, org, "external-absence", id, "Absent")
+
+    assert {:ok, _} =
+             Refunds.decide(actor, org, "correction-pending", id, 5_000, "Provider refund")
+
+    assert %Refund{status: :pending} = Repo.one!(Refund)
+    revision = Repo.get!(Booking, id).revision
+
+    assert {:error, :reconciliation_required} =
+             Bookings.preview_correction(actor, org, id, revision, :completed)
+
+    assert %Booking{status: :no_show} = Repo.get!(Booking, id)
   end
 
   defp register(s, id \\ "123", fiscal \\ nil) do

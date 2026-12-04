@@ -165,6 +165,64 @@ defmodule Ritmica.Certificates do
 
   def transition(_, _, _, _), do: :ok
 
+  @doc false
+  def correction_state(booking_id) do
+    entries =
+      Repo.all(from(e in CertificateEntry, where: e.booking_id == ^booking_id, order_by: e.id))
+
+    entries
+    |> Enum.group_by(& &1.certificate_id)
+    |> Enum.sort()
+    |> Enum.map(fn {id, entries} ->
+      card = Repo.get!(Certificate, id)
+
+      original =
+        entries
+        |> Enum.reject(&String.starts_with?(&1.operation, ["restore:", "correction:"]))
+        |> Enum.map(& &1.delta_minor)
+        |> Enum.sum()
+
+      %{
+        id: id,
+        available: card.available_minor,
+        policy: card.policy,
+        original: original,
+        current: Enum.sum(Enum.map(entries, & &1.delta_minor))
+      }
+    end)
+  end
+
+  @doc false
+  def correct(states, booking, target, actor) do
+    Enum.reduce_while(states, :ok, fn state, :ok ->
+      desired =
+        if target == :no_show and state.policy["restore_no_show"], do: 0, else: state.original
+
+      delta = desired - state.current
+
+      case correct_credit(state.id, booking, actor, delta) do
+        :ok -> {:cont, :ok}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp correct_credit(_, _, _, 0), do: :ok
+
+  defp correct_credit(id, booking, actor, delta) do
+    card = Repo.get!(Certificate, id)
+
+    with true <- card.available_minor + delta >= 0,
+         {:ok, _} <- Repo.update(change(card, available_minor: card.available_minor + delta)),
+         {:ok, _} <-
+           entry(card, booking.id, actor, "correction:#{booking.revision}:#{booking.id}", delta) do
+      :ok
+    else
+      false -> {:error, :certificate_adjustment_required}
+      error -> error
+    end
+  end
+
   defp restore(card, booking, actor, amount) do
     with {:ok, _} <- Repo.update(change(card, available_minor: card.available_minor + amount)),
          do: entry(card, booking, actor || card.actor_id, "restore:#{booking}", amount)

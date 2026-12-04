@@ -8,6 +8,12 @@ if config_env() == :prod do
       branding_url: System.get_env("RITMICA_BRANDING_URL", "https://" <> host)
   end
 
+  if target = System.get_env("RITMICA_SITE_DNS_TARGET") do
+    config :ritmica,
+      site_dns_target: target,
+      site_address_verifier: Ritmica.SiteAddresses.DNSVerifier
+  end
+
   if secret = System.get_env("SECRET_KEY_BASE") do
     config :ritmica, :client_code_secret, secret
   end

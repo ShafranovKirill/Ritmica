@@ -1,8 +1,49 @@
 defmodule RitmicaWeb.Router do
   use Phoenix.Router
+  import Phoenix.LiveView.Router
 
   pipeline :form_api do
     plug(Plug.Parsers, parsers: [:json], json_decoder: Jason, length: 131_072)
+  end
+
+  pipeline :workplace_browser do
+    plug(Plug.Parsers, parsers: [:urlencoded], length: 64_000)
+    plug(:fetch_session)
+    plug(:protect_from_forgery)
+    plug(:put_secure_browser_headers)
+    plug(:put_root_layout, html: {RitmicaWeb.WorkplaceLayout, :root})
+  end
+
+  scope "/admin", RitmicaWeb do
+    pipe_through(:workplace_browser)
+    get("/sign-in", WorkplaceController, :sign_in)
+    post("/sign-in", WorkplaceController, :issue, log: false)
+    post("/verify", WorkplaceController, :verify, log: false)
+    post("/sign-out", WorkplaceController, :sign_out)
+    get("/invite", WorkplaceController, :invitation_link, log: false)
+    post("/invitation", WorkplaceController, :accept_invitation, log: false)
+    get("/organizations/:org/exports/:id", WorkplaceController, :download, log: false)
+
+    live_session :staff, on_mount: {RitmicaWeb.WorkplaceAuth, :staff} do
+      live("/", WorkplaceLive, :organizations)
+      live("/organizations/:org", WorkplaceLive, :branches)
+      live("/organizations/:org/branches/:branch/journal", WorkplaceLive, :journal)
+      live("/organizations/:org/visits/:id", WorkplaceLive, :visit)
+    end
+  end
+
+  scope "/operator", RitmicaWeb do
+    pipe_through(:workplace_browser)
+    get("/sign-in", WorkplaceController, :sign_in)
+    post("/sign-in", WorkplaceController, :issue, log: false)
+    post("/verify", WorkplaceController, :verify, log: false)
+    post("/sign-out", WorkplaceController, :sign_out)
+
+    live_session :operator, on_mount: {RitmicaWeb.WorkplaceAuth, :operator} do
+      live("/", OperatorLive, :organizations)
+      live("/drafts/:id", OperatorLive, :draft)
+      live("/organizations/:id/site", OperatorLive, :site)
+    end
   end
 
   get("/health/ready", RitmicaWeb.HealthController, :ready)

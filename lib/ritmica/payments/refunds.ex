@@ -167,6 +167,9 @@ defmodule Ritmica.Payments.Refunds do
             error -> {:halt, error}
           end
 
+        %Decision{status: :superseded} ->
+          {:cont, :ok}
+
         decision ->
           case automatic_refund(attempt, share, decision) do
             :ok -> {:cont, :ok}
@@ -379,6 +382,65 @@ defmodule Ritmica.Payments.Refunds do
       end
     end)
   end
+
+  @doc false
+  def correction_state(booking_id) do
+    case allocation(booking_id) do
+      {share, attempt} ->
+        refunds =
+          Repo.all(
+            from(r in Refund,
+              where:
+                r.attempt_id == ^attempt.id and
+                  (r.share_id == ^share.id or is_nil(r.share_id)),
+              order_by: r.id
+            )
+          )
+
+        %{
+          share: share,
+          attempt: attempt,
+          refunds: refunds,
+          decision: Repo.get_by(Decision, share_id: share.id),
+          remaining: remaining(attempt, share)
+        }
+
+      nil ->
+        nil
+    end
+  end
+
+  @doc false
+  def correction_available?(nil), do: true
+
+  def correction_available?(state) do
+    state.attempt.status not in [:pending, :review] and
+      Enum.all?(state.refunds, &(&1.status not in [:pending, :review]))
+  end
+
+  @doc false
+  def correct(nil, _, _, _, _), do: :ok
+
+  def correct(_state, booking, :no_show, actor, reason),
+    do: transition(booking, :no_show, :studio, actor, reason)
+
+  def correct(state, booking, target, actor, reason) do
+    with :ok <- supersede(state.decision, actor, reason) do
+      if target == :completed and not Enum.any?(state.refunds, &(&1.status == :succeeded)),
+        do: transition(booking, :completed, :studio, actor, reason),
+        else: :ok
+    end
+  end
+
+  defp supersede(%Decision{initiative: :no_show} = decision, actor, reason) do
+    with {:ok, _} <-
+           Repo.update(change(decision, status: :superseded, actor_id: actor, reason: reason),
+             log: false
+           ),
+         do: :ok
+  end
+
+  defp supersede(_, _, _), do: :ok
 
   def allocation(booking_id) do
     Repo.one(

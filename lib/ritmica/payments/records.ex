@@ -100,7 +100,7 @@ defmodule Ritmica.Payments.Decision do
     field(:booking_id, :id)
     field(:actor_id, :id)
     field(:initiative, Ecto.Enum, values: [:studio, :customer, :no_show])
-    field(:status, Ecto.Enum, values: [:automatic, :review, :approved])
+    field(:status, Ecto.Enum, values: [:automatic, :review, :approved, :superseded])
     field(:suggested_minor, :integer)
     field(:approved_minor, :integer)
     field(:reason, :string)
@@ -244,6 +244,8 @@ defmodule Ritmica.Payments.ShiftCancellation do
   use Ecto.Schema
 
   schema "shift_cancellations" do
+    field(:session_id, :id)
+    field(:reason, :string, redact: true)
     field(:organization_id, :id)
     field(:branch_id, :id)
     field(:performer_id, :id)
