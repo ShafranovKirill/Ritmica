@@ -1,7 +1,8 @@
 <div id="workplace" phx-hook="Workplace">
   <div class="work-shell">
     <RitmicaWeb.WorkplaceSidebar.sidebar organization={@organization} branch={@branch} branches={@branches}
-      day={@day} section={if @live_action == :visit, do: :journal, else: @live_action} />
+      day={@day} week_start={if @view == "week" && @day, do: period_start("week", @day)}
+      section={if @live_action == :visit, do: :journal, else: @live_action} />
     <div class="work-workspace">
       <main class="work-main" id="work-main">
         <div class="work-loading" role="status">Загружаем данные…</div>

@@ -953,7 +953,7 @@ if (csrf) {
 }
 
 class SidebarCalendar extends HTMLElement {
-  static observedAttributes = ["data-day", "data-journal"];
+  static observedAttributes = ["data-day", "data-journal", "data-week-start"];
 
   connectedCallback() {
     if (!this.shadowRoot) {
@@ -969,7 +969,7 @@ class SidebarCalendar extends HTMLElement {
           span {font-size:.67rem; color:var(--muted); line-height:1.75}
           a {display:grid; place-items:center; height:1.55rem; text-decoration:none; line-height:1}
           button:hover, a:hover {background:var(--hover)}
-          a[aria-current] {background:var(--primary); color:var(--on-primary); font-weight:700}
+          a[aria-current], a.in-week {background:var(--primary); color:var(--on-primary); font-weight:700}
           :focus-visible {outline:2px solid var(--focus); outline-offset:-2px}
         </style>
         <header><button type="button" aria-label="Предыдущий месяц"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10 3-5 5 5 5"/></svg></button>
@@ -1004,16 +1004,29 @@ class SidebarCalendar extends HTMLElement {
     const days = this.shadowRoot.querySelector(".days");
     days.replaceChildren();
     const date = new Date(this.month);
-    while (date.getUTCMonth() === this.month.getUTCMonth()) {
+    const end = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1));
+    const weekStart = this.dataset.weekStart;
+    let weekEnd;
+    if (weekStart) {
+      const sunday = new Date(weekStart + "T00:00:00Z");
+      sunday.setUTCDate(sunday.getUTCDate() + 6);
+      weekEnd = sunday.toISOString().slice(0, 10);
+      // Complete the first and last rows so a week can span two months.
+      date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
+      end.setUTCDate(end.getUTCDate() + (8 - end.getUTCDay()) % 7);
+    }
+    while (date < end) {
       const iso = date.toISOString().slice(0,10);
       const link = document.createElement("a");
       const url = new URL(this.dataset.journal, location.origin);
       url.searchParams.set("day", iso);
+      if (weekStart) url.searchParams.set("view", "week");
       link.href = url.href;
       link.textContent = date.getUTCDate();
       link.setAttribute("aria-label", date.toLocaleDateString("ru", {dateStyle:"full", timeZone:"UTC"}));
       if (iso === this.selected.toISOString().slice(0,10)) link.setAttribute("aria-current", "date");
-      if (date.getUTCDate() === 1) link.style.gridColumnStart = (date.getUTCDay()+6)%7+1;
+      if (weekStart && iso >= weekStart && iso <= weekEnd) link.classList.add("in-week");
+      if (!weekStart && date.getUTCDate() === 1) link.style.gridColumnStart = (date.getUTCDay()+6)%7+1;
       days.append(link);
       date.setUTCDate(date.getUTCDate()+1);
     }
