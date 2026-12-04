@@ -15,6 +15,7 @@ defmodule Ritmica.Payments.Worker do
     Refund,
     Refunds,
     Store,
+    Transaction,
     YooKassa
   }
 
@@ -73,7 +74,7 @@ defmodule Ritmica.Payments.Worker do
   end
 
   defp claim(kind, row, attempt) do
-    Payments.transact(attempt.organization_id, fn ->
+    Transaction.transact(attempt.organization_id, fn ->
       current = Repo.get!(row.__struct__, row.id)
       now = DateTime.utc_now()
 

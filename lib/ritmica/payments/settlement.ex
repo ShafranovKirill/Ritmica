@@ -4,13 +4,13 @@ defmodule Ritmica.Payments.Settlement do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Bookings, Passes, Payments, Repo}
-  alias Ritmica.Payments.{Attempt, Fiscal, Queries, Refunds, Share, Store, YooKassa}
+  alias Ritmica.{Bookings, Passes, Repo}
+  alias Ritmica.Payments.{Attempt, Fiscal, Queries, Refunds, Share, Store, Transaction, YooKassa}
   alias Ritmica.Scheduling.Booking
 
   @doc false
   def settle(attempt, payload) do
-    Payments.transact(attempt.organization_id, fn ->
+    Transaction.transact(attempt.organization_id, fn ->
       current = Repo.get!(Attempt, attempt.id)
       with :ok <- verify_payment(current, payload), do: reconcile_payment(current, payload)
     end)
@@ -70,7 +70,7 @@ defmodule Ritmica.Payments.Settlement do
   end
 
   def expire(attempt) do
-    Payments.transact(attempt.organization_id, fn ->
+    Transaction.transact(attempt.organization_id, fn ->
       current = Repo.get!(Attempt, attempt.id)
       now = DateTime.utc_now()
 
@@ -94,7 +94,7 @@ defmodule Ritmica.Payments.Settlement do
 
   def succeed(attempt) do
     with {:ok, attempt} <- Repo.update(change(attempt, status: :succeeded)),
-         {:ok, _} <- Payments.cash_entry(attempt, nil),
+         {:ok, _} <- Transaction.cash_entry(attempt, nil),
          {:ok, _} <- Fiscal.charge(attempt),
          :ok <- fulfill(attempt) do
       {:ok, attempt}

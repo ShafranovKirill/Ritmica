@@ -3,9 +3,9 @@ defmodule Ritmica.Payments.Fiscal do
   import Ecto.Query
   import Ecto.Changeset, only: [change: 2]
 
-  alias Ritmica.{Access, Payments, Repo}
+  alias Ritmica.{Access, Repo}
   alias Ritmica.Customers.Customer
-  alias Ritmica.Payments.{Attempt, Receipt, Share, Store, Worker, YooKassa}
+  alias Ritmica.Payments.{Attempt, Queries, Receipt, Share, Store, Transaction, Worker, YooKassa}
   alias Ritmica.Scheduling.{Booking, Journal}
 
   def validate_settings(nil), do: {:ok, %{"mode" => "manual"}}
@@ -146,11 +146,11 @@ defmodule Ritmica.Payments.Fiscal do
   end
 
   defp mixed_certificate?(attempt) do
-    Enum.any?(Payments.shares(attempt), &(Ritmica.Certificates.credit(&1.booking_id) > 0))
+    Enum.any?(Queries.shares(attempt), &(Ritmica.Certificates.credit(&1.booking_id) > 0))
   end
 
   def settle(receipt, attempt, payload) do
-    Payments.transact(attempt.organization_id, fn ->
+    Transaction.transact(attempt.organization_id, fn ->
       current = Repo.get!(Receipt, receipt.id)
       id = payload["id"]
       link_key = if current.kind == :refund, do: "refund_id", else: "payment_id"
@@ -188,7 +188,7 @@ defmodule Ritmica.Payments.Fiscal do
   defp normalize_quantity(value), do: value
 
   def register_manual(actor, org, receipt_id, external_id) when is_integer(receipt_id) do
-    Payments.managed(actor, org, fn member ->
+    Transaction.managed(actor, org, fn member ->
       with true <- YooKassa.valid_id?(external_id),
            {:ok, receipt} <-
              Access.found(Repo.get_by(Receipt, organization_id: org, id: receipt_id)),

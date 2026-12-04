@@ -4,12 +4,25 @@ defmodule Ritmica.Payments.Refunds do
   import Ecto.Changeset, only: [change: 2]
 
   alias Ritmica.{Payments, Repo}
-  alias Ritmica.Payments.{Attempt, Decision, Fiscal, Policy, Refund, Share, Worker, YooKassa}
+
+  alias Ritmica.Payments.{
+    Attempt,
+    Decision,
+    Fiscal,
+    Policy,
+    Queries,
+    Refund,
+    Share,
+    Transaction,
+    Worker,
+    YooKassa
+  }
+
   alias Ritmica.Scheduling.{Booking, Command, Event, Journal}
 
   def decide(actor, org, key, booking_id, amount, reason)
       when is_integer(amount) and amount >= 0 and is_binary(reason) do
-    Payments.managed(actor, org, fn member ->
+    Transaction.managed(actor, org, fn member ->
       with true <- member.role == :owner or member.refund_payments,
            true <- valid_reason?(reason),
            {:ok, booking} <- Journal.note_target(member, booking_id),
@@ -152,7 +165,7 @@ defmodule Ritmica.Payments.Refunds do
   end
 
   def settle_cancelled_link(%Attempt{kind: :link} = attempt) do
-    Enum.reduce_while(Payments.shares(attempt), :ok, fn share, :ok ->
+    Enum.reduce_while(Queries.shares(attempt), :ok, fn share, :ok ->
       case Repo.get_by(Decision, share_id: share.id) do
         nil ->
           booking = Repo.get!(Booking, share.booking_id)
@@ -234,7 +247,7 @@ defmodule Ritmica.Payments.Refunds do
   end
 
   def settle(refund, attempt, payload) do
-    Payments.transact(attempt.organization_id, fn ->
+    Transaction.transact(attempt.organization_id, fn ->
       current = Repo.get!(Refund, refund.id)
       external = payload["id"]
 
@@ -272,7 +285,7 @@ defmodule Ritmica.Payments.Refunds do
 
   defp succeed(refund, attempt) do
     with {:ok, refund} <- Repo.update(change(refund, status: :succeeded)),
-         {:ok, _} <- Payments.cash_entry(attempt, refund),
+         {:ok, _} <- Transaction.cash_entry(attempt, refund),
          {:ok, _} <- Fiscal.refund(attempt, refund),
          :ok <- refund_event(refund, :refund_completed),
          do: {:ok, refund}

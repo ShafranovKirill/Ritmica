@@ -104,8 +104,9 @@ defmodule Ritmica.PaymentsTest do
       {:create, :payment, _, key, data} ->
         assert key == attempt.reference
         assert data["amount"] == payload["amount"]
-        assert {:ok, _} = Payments.webhook(store.webhook_token, event(payload))
-        assert :ok = job(:inbox, Repo.one!(Inbox).id)
+        assert webhook(store.webhook_token, payload).status == 200
+        assert [inbox_job] = queued_jobs("inbox", Repo.one!(Inbox).id)
+        assert :ok = Worker.perform(inbox_job)
         {:ok, Map.put(payload, "status", "pending")}
 
       {:fetch, :payment, _, id} ->
@@ -113,9 +114,12 @@ defmodule Ritmica.PaymentsTest do
         {:ok, payload}
     end)
 
-    assert :ok = job(:payment, attempt.id)
-    assert {:ok, :duplicate} = Payments.webhook(store.webhook_token, event(payload))
-    assert :ok = job(:payment, attempt.id)
+    assert [payment_job, retry_job] = queued_jobs("payment", attempt.id)
+    assert :ok = Worker.perform(payment_job)
+    assert webhook(store.webhook_token, payload).status == 200
+    assert [inbox_job] = queued_jobs("inbox", Repo.one!(Inbox).id)
+    assert :ok = Worker.perform(inbox_job)
+    assert :ok = Worker.perform(retry_job)
     assert {:ok, %{status: :succeeded}} = Payments.status(checkout.payment_reference)
     assert Repo.aggregate(CashEntry, :count) == 1
     assert Repo.aggregate(Receipt, :count) == 1
@@ -149,6 +153,8 @@ defmodule Ritmica.PaymentsTest do
     assert conn.status == 200
     %{"data" => %{"payment_reference" => reference}} = Jason.decode!(conn.resp_body)
     attempt = Repo.get_by!(Attempt, reference: reference)
+    assert [expiry_job] = queued_jobs("expire", attempt.id)
+    assert DateTime.compare(expiry_job.scheduled_at, attempt.release_at) == :eq
     assert DateTime.diff(attempt.release_at, attempt.expires_at) == 300
 
     assert DateTime.diff(attempt.expires_at, attempt.inserted_at) == 599 or
@@ -168,7 +174,7 @@ defmodule Ritmica.PaymentsTest do
              Bookings.book(s.owner.id, s.org.id, "still-held", s.customer.id, [selection])
 
     update_times(attempt, DateTime.add(now, -302), DateTime.add(now, -2))
-    assert :ok = job(:expire, attempt.id)
+    assert :ok = Worker.perform(expiry_job)
     released = Repo.get!(Attempt, attempt.id)
     assert released.released_at
 
@@ -191,8 +197,11 @@ defmodule Ritmica.PaymentsTest do
     payload = success(attempt, store)
     assert {:ok, _} = Payments.settle(attempt, payload)
     assert {:ok, _} = Payments.settle(attempt, payload)
-    assert [%{amount_minor: amount, operation: "late"}] = Repo.all(Refund)
+    assert [%{id: refund_id, amount_minor: amount, operation: "late"}] = Repo.all(Refund)
     assert amount == attempt.amount_minor
+    assert [_] = queued_jobs("refund", refund_id)
+    assert Repo.aggregate(CashEntry, :count) == 1
+    assert Repo.aggregate(Receipt, :count) == 1
     assert Repo.get!(Booking, next).status == :confirmed
     assert {:ok, %{status: :refund_due}} = Payments.status(reference)
 
@@ -275,15 +284,21 @@ defmodule Ritmica.PaymentsTest do
         {:ok, Map.merge(link, %{"id" => "receipt-" <> data["type"], "status" => "succeeded"})}
     end)
 
-    assert :ok = job(:refund, refund.id)
-    assert :ok = job(:refund, refund.id)
-    assert Repo.aggregate(CashEntry, :count) == 2
+    assert [refund_job] = queued_jobs("refund", refund.id)
+    assert :ok = Worker.perform(refund_job)
+    assert :ok = Worker.perform(refund_job)
+
+    assert [{:charge, attempt.amount_minor}, {:refund, amount}] ==
+             Repo.all(from(e in CashEntry, order_by: e.id, select: {e.kind, e.amount_minor}))
+
+    assert amount < attempt.amount_minor
     receipts = Repo.all(Receipt)
     assert Enum.sort(Enum.map(receipts, & &1.kind)) == [:advance, :refund]
 
     Enum.each(receipts, fn receipt ->
-      assert :ok = job(:receipt, receipt.id)
-      assert :ok = job(:receipt, receipt.id)
+      assert [receipt_job] = queued_jobs("receipt", receipt.id)
+      assert :ok = Worker.perform(receipt_job)
+      assert :ok = Worker.perform(receipt_job)
     end)
 
     assert Enum.all?(Repo.all(Receipt), &(&1.status == :succeeded))
@@ -677,6 +692,24 @@ defmodule Ritmica.PaymentsTest do
 
   defp job(kind, id),
     do: Worker.perform(%Oban.Job{args: %{"kind" => Atom.to_string(kind), "id" => id}})
+
+  defp queued_jobs(kind, id) do
+    args = %{"kind" => kind, "id" => id}
+
+    Repo.all(
+      from(j in Oban.Job,
+        where:
+          j.worker == "Ritmica.Payments.Worker" and j.queue == "payments" and j.args == ^args,
+        order_by: j.id
+      )
+    )
+  end
+
+  defp webhook(token, payload) do
+    conn(:post, "/payments/webhooks/#{token}", Jason.encode!(event(payload)))
+    |> Plug.Conn.put_req_header("content-type", "application/json")
+    |> RitmicaWeb.Endpoint.call([])
+  end
 
   defp event(data),
     do: %{"type" => "notification", "event" => "payment.succeeded", "object" => data}

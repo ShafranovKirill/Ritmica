@@ -8,7 +8,6 @@ defmodule Ritmica.Payments do
 
   alias Ritmica.Payments.{
     Attempt,
-    CashEntry,
     Inbox,
     Policy,
     Provider,
@@ -17,10 +16,9 @@ defmodule Ritmica.Payments do
     Store,
     Worker,
     Settlement,
-    Settings
+    Settings,
+    Transaction
   }
-
-  @write "FOR NO KEY UPDATE"
 
   defdelegate register_store(operator, org, attrs), to: Settings
   defdelegate set_store_active(operator, org, id, active), to: Settings
@@ -96,7 +94,7 @@ defmodule Ritmica.Payments do
 
   def charge(actor, org, key, booking_ids, kind, store_id \\ nil)
       when kind in [:cash, :link] and is_list(booking_ids) and length(booking_ids) in 1..104 do
-    managed(actor, org, fn member ->
+    Transaction.managed(actor, org, fn member ->
       Command.run(
         org,
         "payment." <> Atom.to_string(kind),
@@ -145,7 +143,7 @@ defmodule Ritmica.Payments do
 
   def start_pass_sale(actor, org, key, customer_id, store_id, price_minor, terms)
       when is_integer(price_minor) and price_minor in 1..999_999_999_999 do
-    managed(actor, org, fn member ->
+    Transaction.managed(actor, org, fn member ->
       Command.run(
         org,
         "payment.package",
@@ -324,20 +322,7 @@ defmodule Ritmica.Payments do
 
   defp enqueue_deadlines(_), do: {:ok, :no_deadline}
 
-  def cash_entry(attempt, refund) do
-    amount = if refund, do: refund.amount_minor, else: attempt.amount_minor
-
-    Repo.insert(%CashEntry{
-      organization_id: attempt.organization_id,
-      attempt_id: attempt.id,
-      refund_id: refund && refund.id,
-      actor_id: (refund && refund.actor_id) || attempt.actor_id,
-      kind: if(refund, do: :refund, else: :charge),
-      amount_minor: amount,
-      currency: attempt.currency,
-      reference: if(refund, do: refund.reference, else: attempt.reference)
-    })
-  end
+  defdelegate cash_entry(attempt, refund), to: Transaction
 
   defdelegate shares(attempt), to: Queries
 
@@ -377,17 +362,8 @@ defmodule Ritmica.Payments do
     end
   end
 
-  def managed(actor, org, fun) do
-    Access.run_locked(actor, org, :member, @write, fn member ->
-      if member.role in [:owner, :admin], do: fun.(member), else: {:error, :forbidden}
-    end)
-  end
-
-  def transact(org, fun) do
-    Repo.transact(fn ->
-      with {:ok, _} <- Access.found(Blocks.lock_organization(org, @write)), do: fun.()
-    end)
-  end
+  defdelegate managed(actor, org, fun), to: Transaction
+  defdelegate transact(org, fun), to: Transaction
 
   defp scoped_bookings(member, ids) do
     bookings = Enum.map(ids, &Journal.note_target(member, &1))
