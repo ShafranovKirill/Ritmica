@@ -1,0 +1,249 @@
+<div id="reports-screen" class="admin-screen" phx-hook="AdminForms">
+  <div class="work-shell">
+    <RitmicaWeb.WorkplaceSidebar.sidebar
+      actor={@actor}
+      work_token={@work_token}
+      organization={@data && @data.org}
+      branch={@data && @data.branch}
+      branches={if @data, do: @data.branches, else: []}
+      section={if @data, do: @data.section, else: :organizations}
+    />
+    <div class="work-workspace">
+      <main class="work-main admin-main admin-stack report-main">
+        <div class="work-loading" role="status">Загружаем данные…</div>
+        <p :if={@load_error || @error} class="work-alert" role="alert">{@load_error || @error}</p>
+        <.link :if={!@data} navigate="/admin" class="work-inline-link">К организациям</.link>
+        <div :if={@data} class="admin-stack">
+          <% %{section: section, org: org, branch: branch} = @data %>
+          <AdminFields.page_header title={@data.title} context={org.name}>
+            <:action :if={section == :payroll_rules}>
+              <.link id="payroll-add-rule" patch={target(@data, %{"new" => "1"})} class="work-button work-primary">
+                Добавить правило
+              </.link>
+            </:action>
+          </AdminFields.page_header>
+
+          <nav class="work-tabs" aria-label="Отчёты и зарплаты">
+            <.link :for={{item, title} <- sections(org)} patch={path(org.id, item, branch && branch.id)}
+              aria-current={if item == section, do: "page"}>{title}</.link>
+          </nav>
+
+          <p :if={!branch && section != :payroll_rules} class="work-empty">Нет доступных филиалов.</p>
+          <form :if={branch && section != :payroll_rules} id="report-filters" phx-submit="filters" class="work-card admin-card admin-stack">
+            <% filters = if section == :payroll_calculation, do: @data.filters, else: Map.merge(@data.filters, @draft) %>
+            <div class="report-filters">
+              <.field :if={section != :network_report} name="branch" label="Филиал" type="select"
+                value={filters["branch"] || branch.id} options={options(@data.branches)} required />
+              <.field :if={section != :payroll_calculation} label="С" name="starts_on" type="date" value={filters["starts_on"]} required />
+              <.field :if={section != :payroll_calculation} label="По" name="ends_on" type="date" value={filters["ends_on"]} required />
+              <input :for={key <- (if section == :payroll_calculation, do: ["starts_on", "ends_on"], else: [])}
+                type="hidden" name={key} value={filters[key]} />
+              <button class="work-button work-primary" phx-disable-with="Загружаем…">
+                {if section == :payroll_calculation, do: "Выбрать филиал", else: "Показать"}
+              </button>
+            </div>
+            <fieldset :if={section == :network_report} class="report-branches">
+              <legend>Филиалы</legend>
+              <label :for={item <- @data.branches} class="report-branch-option">
+                <input type="checkbox" name="branches[]" value={item.id}
+                  checked={item.id in selected_ids(@data, Map.merge(@params, @draft))} />
+                {item.name}
+              </label>
+            </fieldset>
+            <p class="work-hint">
+              {if section == :network_report, do: "Период считается по местному времени каждого филиала.", else: "Часовой пояс филиала · #{branch.time_zone}"}
+            </p>
+          </form>
+
+          <div :if={section in [:branch_report, :network_report] && @data.content} class="admin-stack" id="report-results">
+            <% network = section == :network_report %>
+            <% report = if network, do: @data.content.totals, else: @data.content %>
+            <div class="report-heading">
+              <h2>{if network, do: "Филиалы в сводке: #{length(@data.content.branches)}", else: branch.name}</h2>
+              <span class="work-hint">{@data.filters["starts_on"]} — {@data.filters["ends_on"]}</span>
+            </div>
+            <div class="report-metrics">
+              <.metric title="Визиты" value={total_visits(report)} />
+              <.metric title="Отмены" value={Map.get(report.visits, :cancelled, 0)} />
+              <.metric title="Загрузка" value={percent(report.utilization)} hint={"#{report.occupied_minutes} из #{report.scheduled_minutes} мин"} />
+              <.metric title="Выручка" value={net(report.revenue)} hint="Платежи за визиты периода за вычетом возвратов" />
+            </div>
+            <section :if={network} class="work-card admin-card admin-stack">
+              <h2>По филиалам</h2>
+              <div class="report-table">
+                <table id="report-network">
+                  <thead><tr><th scope="col">Филиал</th><th scope="col">Визиты</th><th scope="col">Отмены</th><th scope="col">Загрузка</th><th scope="col">Выручка</th></tr></thead>
+                  <tbody>
+                    <tr :for={row <- @data.content.branches} id={"report-branch-#{row.branch_id}"}>
+                      <th scope="row">
+                        <.link patch={path(org.id, :branch_report, row.branch_id, period_link(@data))} class="work-inline-link">{label_branch(@data, row.branch_id)}</.link>
+                        <small class="report-zone work-hint">{row.time_zone}</small>
+                      </th>
+                      <td>{total_visits(row)}</td><td>{Map.get(row.visits, :cancelled, 0)}</td>
+                      <td>{percent(row.utilization)}</td><td>{net(row.revenue)}</td>
+                    </tr>
+                  </tbody>
+                  <tfoot><tr><th scope="row">Итого по выбранным филиалам</th><td>{total_visits(report)}</td><td>{Map.get(report.visits, :cancelled, 0)}</td>
+                    <td>{percent(report.utilization)}</td><td>{net(report.revenue)}</td></tr></tfoot>
+                </table>
+              </div>
+            </section>
+            <div class="report-details">
+              <section class="work-card admin-card admin-stack">
+                <h2>Визиты по статусам</h2>
+                <dl class="report-breakdown">
+                  <div :for={{key, label} <- statuses()}><dt>{label}</dt><dd>{Map.get(report.visits, key, 0)}</dd></div>
+                </dl>
+              </section>
+              <section class="work-card admin-card admin-stack">
+                <h2>Платежи и возвраты</h2>
+                <p :if={map_size(report.revenue) == 0} class="work-empty">Нет данных об оплатах за визиты выбранного периода.</p>
+                <div :if={map_size(report.revenue) != 0} class="report-table">
+                  <table id="report-revenue">
+                    <thead><tr><th scope="col">Валюта</th><th scope="col">Получено</th><th scope="col">Возвращено</th><th scope="col">Итого</th></tr></thead>
+                    <tbody>
+                      <tr :for={{currency, funds} <- Enum.sort(report.revenue)}>
+                        <th scope="row">{currency}</th><td>{money(funds.charged_minor, currency)}</td>
+                        <td>{money(funds.refunded_minor, currency)}</td><td>{money(funds.net_minor, currency)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <div :if={section == :payroll_calculation && @data.content} class="admin-stack">
+            <p :if={@data.content.performers == []} class="work-empty">В филиале пока нет сотрудников для расчёта.</p>
+            <form :if={@data.content.performers != []} id="payroll-calculation" phx-change="edit-payroll"
+              phx-submit="calculate" class="payroll-workspace">
+              <% draft = calculation_draft(assigns) %>
+              <div class="admin-stack">
+                <section class="work-card admin-card admin-stack">
+                  <h2>Данные для расчёта</h2>
+                  <div class="report-filters">
+                    <.field name="performer" label="Сотрудник" type="select" value={draft["performer"]} error={@errors["performer"]}
+                      options={[{"Выберите сотрудника", ""} | options(@data.content.performers)]} required />
+                    <.field name="starts_on" label="С" type="date" value={draft["starts_on"]} required />
+                    <.field name="ends_on" label="По" type="date" value={draft["ends_on"]} error={@errors["ends_on"]} required />
+                  </div>
+                  <div class="report-filters">
+                    <.field name="rule" label="Правило" type="select" value={draft["rule"]} error={@errors["rule"]}
+                      options={[{"Ручная база без шаблона", ""} | options(@data.content.rules)]} />
+                    <.field name="base" label="Исходная сумма" value={draft["base"]} error={@errors["base"]} inputmode="decimal" maxlength="14" required />
+                    <.field name="currency" label="Валюта" value={draft["currency"]} error={@errors["currency"]} maxlength="3" required />
+                  </div>
+                </section>
+                <section class="work-card admin-card admin-stack">
+                  <div class="report-heading">
+                    <h2>Премии и штрафы</h2>
+                    <div class="admin-actions">
+                      <button type="button" class="work-button work-outline" phx-click="adjustment" phx-value-kind="bonus">Добавить премию</button>
+                      <button type="button" class="work-button work-outline" phx-click="adjustment" phx-value-kind="penalty">Добавить штраф</button>
+                    </div>
+                  </div>
+                  <p :if={adjustment_rows(draft["adjustments"]) == []} class="work-hint">Поправок пока нет.</p>
+                  <div :for={{index, row} <- adjustment_rows(draft["adjustments"])} id={"payroll-adjustment-#{index}"} class="report-filters">
+                    <.field name={"adjustments[#{index}][kind]"} label="Вид" type="select" options={adjustment_kinds()}
+                      value={row["kind"]} error={@errors[index]["kind"]} required />
+                    <.field name={"adjustments[#{index}][amount]"} label="Сумма" value={row["amount"]}
+                      error={@errors[index]["amount"]} inputmode="decimal" maxlength="14" required />
+                    <.field name={"adjustments[#{index}][reason]"} label="Причина" value={row["reason"]}
+                      error={@errors[index]["reason"]} maxlength="200" required />
+                    <button type="button" class="work-button work-outline" phx-click="remove-adjustment" phx-value-index={index}>Убрать</button>
+                  </div>
+                </section>
+              </div>
+              <section class="work-card admin-card admin-stack" aria-label="Итог расчёта">
+                <h2>Итог расчёта</h2>
+                <p :if={!@preview} class="work-hint">Рассчитайте итог перед фиксацией.</p>
+                <.payroll_breakdown :if={@preview} base={@preview.base} total={@preview.total}
+                  currency={@preview.currency} items={@preview.items} />
+                <p :if={@notice} class="work-alert" role="status">{@notice}</p>
+                <button class="work-button work-outline" name="action" value="preview" phx-disable-with="Рассчитываем…">Рассчитать</button>
+                <button :if={@preview} class="work-button work-primary" name="action" value="record" phx-disable-with="Сохраняем…">Зафиксировать расчёт</button>
+                <.link :if={@notice && @preview} patch={path(org.id, :payroll_history, branch.id, %{"starts_on" => @preview.start, "ends_on" => @preview.stop})}
+                  class="work-inline-link">Открыть историю расчётов</.link>
+              </section>
+            </form>
+          </div>
+
+          <section :if={section == :payroll_rules} class="work-card admin-card admin-stack">
+            <p :if={@data.rules == []} class="work-empty">Правил пока нет.</p>
+            <div :if={@data.rules != []} class="report-table">
+              <table id="payroll-rules">
+                <thead><tr><th scope="col">Правило</th><th scope="col">База</th><th scope="col">Действует с</th><th scope="col">Действует по</th><th scope="col">Описание</th></tr></thead>
+                <tbody>
+                  <tr :for={rule <- @data.rules}>
+                    <th scope="row">{rule.name}</th><td>Ручная сумма</td><td>{rule.starts_on}</td>
+                    <td>{rule.ends_on || "Бессрочно"}</td><td>{rule.description || "—"}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section :if={section == :payroll_history && @data.content} class="work-card admin-card admin-stack">
+            <p class="work-hint">Здесь хранятся расчёты. Выплаты проводятся отдельно.</p>
+            <p :if={@data.content.statements == []} class="work-empty">За этот расчётный период ревизий пока нет.</p>
+            <div :if={@data.content.statements != []} class="report-table">
+              <table id="payroll-history">
+                <thead><tr><th scope="col">Сотрудник</th><th scope="col">Ревизия</th><th scope="col">Итог</th><th scope="col">Валюта</th></tr></thead>
+                <tbody>
+                  <tr :for={row <- @data.content.statements} id={"payroll-revision-#{row.id}"}>
+                    <th scope="row">
+                      <.link id={"payroll-open-#{row.id}"} patch={target(@data, Map.put(period_link(@data), "revision", row.id))} class="work-inline-link">
+                        {performer_name(@data.content, row.performer_id)}
+                      </.link>
+                    </th>
+                    <td>{row.revision}</td><td>{money(row.total_minor, row.currency)}</td><td>{row.currency}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <% rule_open = section == :payroll_rules && @params["new"] == "1" %>
+          <% revision = if section == :payroll_history && @data.content, do: Enum.find(@data.content.statements, &(&1.id == id(@params["revision"]))) %>
+          <dialog :if={rule_open || revision} id="payroll-sheet" class="work-sheet report-sheet" phx-hook="GroupSheet"
+            phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")} aria-labelledby="payroll-sheet-title"
+            data-return-focus={if rule_open, do: "payroll-add-rule", else: "payroll-open-#{revision.id}"}>
+            <header class="work-sheet-heading">
+              <h2 id="payroll-sheet-title">{if rule_open, do: "Новое правило", else: "Ревизия #{revision.revision}"}</h2>
+              <.link data-group-close="true" patch={target(@data, if(rule_open, do: %{}, else: period_link(@data)))}
+                class="journal-control journal-icon-control" aria-label="Закрыть">×</.link>
+            </header>
+            <div class="work-sheet-body admin-stack">
+              <p :if={@error && rule_open} class="work-alert" role="alert">{@error}</p>
+              <form :if={rule_open} id="payroll-rule-form" phx-submit="save-rule" class="admin-stack">
+                <.field name="name" label="Название" value={@draft["name"]} error={@errors["name"]} maxlength="120" required />
+                <.field name="basis" label="База расчёта" type="select" options={[{"Ручная сумма", "manual"}]} value="manual" />
+                <div class="report-filters">
+                  <.field name="starts_on" label="Действует с" type="date" value={@draft["starts_on"] || to_string(local_today(branch))}
+                    error={@errors["starts_on"]} required />
+                  <.field name="ends_on" label="Действует по" type="date" value={@draft["ends_on"]} error={@errors["ends_on"]} />
+                </div>
+                <.field name="description" label="Описание" type="textarea" value={@draft["description"]} error={@errors["description"]} maxlength="1000" />
+                <button class="work-button work-primary" phx-disable-with="Сохраняем…">Сохранить правило</button>
+              </form>
+              <div :if={revision} class="admin-stack">
+                <p>{performer_name(@data.content, revision.performer_id)} · {revision.starts_on} — {revision.ends_on}</p>
+                <p class="work-hint">
+                  {get_in(revision.adjustments, ["rule", "name"]) || "Ручная база"} · версия формулы {revision.rule_version}
+                </p>
+                <.payroll_breakdown base={revision.base_minor} total={revision.total_minor} currency={revision.currency}
+                  items={Map.get(revision.adjustments, "items", [])} />
+                <ul :if={revision.adjustments["items"] != []} class="payroll-reasons">
+                  <li :for={item <- revision.adjustments["items"]}>
+                    <strong>{if item["kind"] == "bonus", do: "Премия", else: "Штраф"} · {money(item["amount_minor"], revision.currency)}</strong>
+                    <span>{item["reason"]}</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </dialog>
+        </div>
+      </main>
+    </div>
+  </div>
+</div>

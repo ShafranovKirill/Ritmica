@@ -28,6 +28,7 @@ defmodule RitmicaWeb.Router do
     live_session :staff, on_mount: {RitmicaWeb.WorkplaceAuth, :staff} do
       live("/", WorkplaceLive, :organizations)
       live("/organizations/:org", WorkplaceLive, :branches)
+      live("/organizations/:org/reports/:section", ReportsLive, :reports)
       live("/organizations/:org/settings/:section", StudioLive, :settings)
       live("/organizations/:org/operations/:section", OperationsLive, :operations)
       live("/organizations/:org/branches/:branch/staff/:performer", StaffProfileLive, :profile)

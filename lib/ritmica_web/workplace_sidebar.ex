@@ -2,7 +2,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   @moduledoc false
   use Phoenix.Component
 
-  alias RitmicaWeb.{GroupsLive, OperationsLive, StudioLive, WorkplaceLayout}
+  alias RitmicaWeb.{GroupsLive, OperationsLive, ReportsLive, StudioLive, WorkplaceLayout}
 
   attr(:actor, :any, default: nil)
   attr(:work_token, :any, default: nil)
@@ -166,6 +166,10 @@ defmodule RitmicaWeb.WorkplaceSidebar do
        )},
       {"calendar-range", "Курсы и серии", group_links},
       {"users-round", "Клиенты", clients},
+      {"list-checks", "Отчёты и зарплаты",
+       Enum.map(ReportsLive.sections(org), fn {key, name} ->
+         {key, name, ReportsLive.path(org.id, key, bid)}
+       end)},
       {"list-checks", "Операции", operations},
       {"settings-2", if(length(settings) == 1, do: "Расписание", else: "Настройки"), settings}
     ]
@@ -179,6 +183,9 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     cond do
       is_binary(section) ->
         StudioLive.path(org.id, section, branch.id)
+
+      Keyword.has_key?(ReportsLive.sections(org), section) ->
+        ReportsLive.path(org.id, section, branch.id)
 
       section == :work_schedule ->
         "/admin/organizations/#{org.id}/branches/#{branch.id}/work-schedule"

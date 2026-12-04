@@ -1421,6 +1421,167 @@ defmodule Ritmica.WorkplaceTest do
     refute Repo.reload!(next).cancelled_at
   end
 
+  test "reports reconcile closed visits and refunds and payroll preserves reviewed revisions" do
+    alias Ritmica.{Bookings, Organizations, Payroll, Payments, Reports}
+    alias RitmicaWeb.ReportsLive
+
+    s = studio("reports-workplace")
+    actor = s.owner.id
+    org = s.org.id
+    branch = s.branch.id
+    day = Date.to_iso8601(s.day)
+    period = %{"starts_on" => day, "ends_on" => day}
+
+    assert {:ok, _} =
+             Organizations.set_blocks(s.operator.id, org, [:payments, :reports_and_payroll])
+
+    trainer = performer(s, "Тренер")
+    shift(s, trainer)
+    other = add_branch(s)
+    other_trainer = performer(s, "Другой тренер", other)
+    shift(s, other_trainer, %{starts_at: ~T[08:00:00], ends_at: ~T[10:00:00]}, other)
+
+    assert {:ok, [completed, cancelled]} =
+             Bookings.book(actor, org, "reports-visits", s.customer.id, [
+               selection(s, moment(s, ~T[10:00:00]), trainer),
+               selection(s, moment(s, ~T[11:00:00]), trainer)
+             ])
+
+    assert {:ok, _} = Payments.charge(actor, org, "reports-cash", [completed, cancelled], :cash)
+    # Mark the paid visit closed in the fixture while keeping its original report cohort and slot.
+    Ritmica.Repo.get!(Ritmica.Scheduling.Booking, completed)
+    |> Ecto.Changeset.change(status: :completed)
+    |> Ritmica.Repo.update!()
+
+    assert {:ok, _} = Bookings.cancel(actor, org, "reports-cancel", cancelled, "cancelled")
+
+    conn = staff_conn(s.owner, "reports-owner@example.test")
+    assert {:ok, report, _} = live(conn, ReportsLive.path(org, :branch_report, branch, period))
+    assert render(element(report, "#report-revenue tbody")) =~ "3 000 ₽"
+    assert render(element(report, "#report-revenue tbody")) =~ "1 500 ₽"
+    assert render(element(report, ".report-metrics")) =~ "8,3 %"
+    assert has_element?(report, ".report-breakdown div", "Завершённые")
+
+    assert {:ok, network, _} = live(conn, ReportsLive.path(org, :network_report, branch, period))
+    assert render(element(network, "#report-network tfoot")) =~ "7,1 %"
+    assert render(element(network, "#report-branch-#{other.id}")) =~ "0 %"
+    assert render(element(network, "#report-branch-#{other.id}")) =~ "Нет данных"
+    render_submit(network, "filters", Map.put(period, "branches", [to_string(branch)]))
+    refute has_element?(network, "#report-branch-#{other.id}")
+    assert render(element(network, "#report-network tfoot")) =~ "8,3 %"
+    assert render_submit(network, "filters", period) =~ "Выберите хотя бы один доступный филиал"
+    assert has_element?(network, "#report-network tfoot", "8,3 %")
+
+    assert {:error, :not_found} =
+             Reports.network(actor, org, s.day, s.day, [branch, other.id + 100_000])
+
+    other_studio = %{s | branch: other}
+
+    assert {:ok, [zero_visit]} =
+             Bookings.book(actor, org, "reports-zero", s.customer.id, [
+               selection(other_studio, moment(other_studio, ~T[09:00:00]), other_trainer)
+             ])
+
+    assert {:ok, _} = Payments.charge(actor, org, "reports-zero-charge", [zero_visit], :cash)
+    assert {:ok, _} = Bookings.cancel(actor, org, "reports-zero-refund", zero_visit, "cancelled")
+    assert {:ok, zero, _} = live(conn, ReportsLive.path(org, :branch_report, other.id, period))
+    assert has_element?(zero, ".report-metric strong", "0 ₽")
+    assert has_element?(zero, "#report-revenue tbody td", "0 ₽")
+
+    assert {:ok, rules, _} = live(conn, ReportsLive.path(org, :payroll_rules, branch))
+    render_click(element(rules, "#payroll-add-rule"))
+
+    params = %{
+      "name" => "Ставка тренера",
+      "starts_on" => day,
+      "ends_on" => day,
+      "description" => "Сумма за период"
+    }
+
+    assert render_submit(form(rules, "#payroll-rule-form", params)) =~ "Ставка тренера"
+    assert {:ok, [rule]} = Payroll.rules(actor, org)
+    assert {:ok, ^rule} = Payroll.create_rule(actor, org, params)
+
+    assert {:ok, payroll, _} =
+             live(conn, ReportsLive.path(org, :payroll_calculation, branch, period))
+
+    refute has_element?(payroll, "option", "Другой тренер")
+    render_click(element(payroll, "button[phx-value-kind=bonus]"))
+    render_click(element(payroll, "button[phx-value-kind=penalty]"))
+
+    inputs =
+      Map.merge(period, %{
+        "rule" => to_string(rule.id),
+        "performer" => to_string(trainer.id),
+        "currency" => "RUB",
+        "base" => "5000,05",
+        "adjustments" => %{
+          "0" => %{"kind" => "bonus", "amount" => "700,10", "reason" => "Подмена"},
+          "1" => %{"kind" => "penalty", "amount" => "300,05", "reason" => "Корректировка"}
+        }
+      })
+
+    assert render_submit(form(payroll, "#payroll-calculation", inputs)) =~ "5 400,10 ₽"
+    assert {:ok, []} = Payroll.history(actor, org, branch, s.day, s.day)
+
+    changed = Map.put(inputs, "base", "6000")
+    render_change(form(payroll, "#payroll-calculation", changed))
+    refute has_element?(payroll, "button[value=record]")
+
+    assert render_submit(payroll, "calculate", Map.put(changed, "action", "record")) =~
+             "рассчитайте итог заново"
+
+    assert {:ok, []} = Payroll.history(actor, org, branch, s.day, s.day)
+
+    render_submit(form(payroll, "#payroll-calculation", inputs))
+    assert render_submit(payroll, "calculate", Map.put(inputs, "action", "record")) =~ "Ревизия 1"
+    assert render_submit(payroll, "calculate", Map.put(inputs, "action", "record")) =~ "Ревизия 1"
+    assert {:ok, [revision]} = Payroll.history(actor, org, branch, s.day, s.day)
+
+    render_submit(form(payroll, "#payroll-calculation", changed))
+
+    assert render_submit(payroll, "calculate", Map.put(changed, "action", "record")) =~
+             "Ревизия 2"
+
+    render_click(element(payroll, "a", "Открыть историю расчётов"))
+    assert has_element?(payroll, "#payroll-history")
+    render_click(element(payroll, "#payroll-open-#{revision.id}"))
+    assert render(element(payroll, "#payroll-sheet")) =~ "Подмена"
+    assert render(element(payroll, "#payroll-sheet")) =~ "Ставка тренера"
+
+    admin = account("Reports administrator")
+    grant(s.owner, s.org, admin, :admin, [s.branch])
+    admin_conn = staff_conn(admin, "reports-admin@example.test")
+
+    assert {:ok, _, html} =
+             live(admin_conn, ReportsLive.path(org, :branch_report, branch, period))
+
+    assert html =~ "Отчёт по филиалу"
+    refute html =~ "История расчётов"
+
+    for {section, bid} <- [
+          network_report: branch,
+          payroll_history: branch,
+          branch_report: other.id
+        ] do
+      assert {:ok, _, denied} = live(admin_conn, ReportsLive.path(org, section, bid, period))
+      assert denied =~ "Раздел или филиал недоступен"
+    end
+
+    executor = account("Reports executor")
+    grant(s.owner, s.org, executor, :performer, [s.branch])
+    executor_conn = staff_conn(executor, "reports-executor@example.test")
+
+    assert {:ok, _, denied} =
+             live(executor_conn, ReportsLive.path(org, :branch_report, branch, period))
+
+    assert denied =~ "Раздел или филиал недоступен"
+    operator_conn = work_conn(s.operator, "reports-operator@example.test", "operator")
+
+    assert {:error, {:redirect, %{to: "/admin/sign-in"}}} =
+             live(operator_conn, ReportsLive.path(org, :branch_report, branch, period))
+  end
+
   defp staff_conn(account, email, extra_session \\ %{}) do
     work_conn(account, email, "staff", extra_session)
   end

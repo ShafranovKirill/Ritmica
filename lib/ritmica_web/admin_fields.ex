@@ -67,6 +67,21 @@ defmodule RitmicaWeb.AdminFields do
     rubles <> fraction <> " " <> unit
   end
 
+  def amount_minor(value) when is_binary(value) and byte_size(value) <= 14 do
+    case Regex.run(~r/\A(\d{1,10})(?:[.,](\d{1,2}))?\z/, String.trim(value)) do
+      [_, whole, cents] ->
+        String.to_integer(whole) * 100 + String.to_integer(String.pad_trailing(cents, 2, "0"))
+
+      [_, whole] ->
+        String.to_integer(whole) * 100
+
+      _ ->
+        nil
+    end
+  end
+
+  def amount_minor(_), do: nil
+
   def id(value) when is_binary(value) and byte_size(value) <= 19 do
     case Integer.parse(value) do
       {id, ""} when id in 1..9_223_372_036_854_775_807 -> id

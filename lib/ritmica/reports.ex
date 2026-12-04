@@ -16,14 +16,27 @@ defmodule Ritmica.Reports do
     end)
   end
 
-  def network(actor, org, %Date{} = start, %Date{} = stop) do
+  def network(actor, org, %Date{} = start, %Date{} = stop, branch_ids \\ :all) do
     Access.run_in_block(actor, org, :manage, :reports_and_payroll, fn member ->
-      with {:ok, days} <- validate_period(start, stop) do
-        branches = Enum.map(Repo.all(Access.branches(member)), &branch_report(&1, days))
+      with {:ok, days} <- validate_period(start, stop),
+           {:ok, selected} <- select_branches(Repo.all(Access.branches(member)), branch_ids) do
+        branches = Enum.map(selected, &branch_report(&1, days))
         {:ok, %{branches: branches, totals: totals(branches)}}
       end
     end)
   end
+
+  defp select_branches(branches, :all), do: {:ok, branches}
+
+  defp select_branches(branches, [_ | _] = ids) do
+    selected = Enum.filter(branches, &(&1.id in ids))
+
+    if MapSet.new(selected, & &1.id) == MapSet.new(ids),
+      do: {:ok, selected},
+      else: {:error, :not_found}
+  end
+
+  defp select_branches(_, _), do: {:error, :branches_required}
 
   def cash_journal(actor, org, %Date{} = start, %Date{} = stop, time_zone)
       when is_binary(time_zone) do

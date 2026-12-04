@@ -5,6 +5,7 @@ defmodule Ritmica.Payroll do
 
   alias Ritmica.{Access, Audit, CRM, Reports, Repo}
   alias Ritmica.Catalog.Performer
+  alias Ritmica.Payroll.Rule
 
   @rule_version 1
   @max_minor 999_999_999_999
@@ -34,9 +35,9 @@ defmodule Ritmica.Payroll do
         %Date{} = stop,
         base,
         currency,
-        adjustments
-      )
-      when is_integer(performer_id) and is_integer(base) and base in 0..@max_minor do
+        adjustments,
+        rule_id \\ nil
+      ) do
     Access.run_in_block(
       actor,
       org,
@@ -45,20 +46,9 @@ defmodule Ritmica.Payroll do
       fn member ->
         with {:ok, _} <- Reports.validate_period(start, stop),
              {:ok, branch} <- Access.branch(member, branch_id),
-             true <- valid_currency?(currency),
-             {:ok, performer} <-
-               Access.found(
-                 Repo.one(
-                   from(p in Performer,
-                     join: b in "performer_branches",
-                     on: b.performer_id == p.id and b.organization_id == p.organization_id,
-                     where:
-                       p.id == ^performer_id and p.organization_id == ^org and
-                         b.branch_id == ^branch.id
-                   )
-                 )
-               ),
-             {:ok, items, total} <- calculate(base, adjustments),
+             {:ok, performer} <- performer(org, branch.id, performer_id),
+             {:ok, rule} <- applicable_rule(org, rule_id, start, stop),
+             {:ok, items, total} <- preview(base, currency, adjustments),
              {:ok, statement} <-
                persist(
                  actor,
@@ -69,18 +59,75 @@ defmodule Ritmica.Payroll do
                  stop,
                  base,
                  currency,
-                 items,
+                 include_rule(items, rule),
                  total
                ) do
           {:ok, statement}
-        else
-          false -> {:error, :invalid_currency}
-          error -> error
         end
       end,
       "FOR NO KEY UPDATE"
     )
   end
+
+  def rules(actor, org) do
+    Access.run_in_block(actor, org, :manage, :reports_and_payroll, fn _ ->
+      {:ok, Repo.all(from(r in Rule, where: r.organization_id == ^org, order_by: r.id))}
+    end)
+  end
+
+  def create_rule(actor, org, attrs) do
+    Access.run_in_block(
+      actor,
+      org,
+      :manage,
+      :reports_and_payroll,
+      fn _ ->
+        Rule.create(org, attrs)
+      end,
+      "FOR NO KEY UPDATE"
+    )
+  end
+
+  def preview(base, currency, adjustments) do
+    cond do
+      not (is_integer(base) and base in 0..@max_minor) -> {:error, :invalid_base}
+      not valid_currency?(currency) -> {:error, :invalid_currency}
+      true -> calculate(base, adjustments)
+    end
+  end
+
+  def rule_applies?(rule, start, stop) do
+    Date.compare(rule.starts_on, start) != :gt and
+      (is_nil(rule.ends_on) or Date.compare(rule.ends_on, stop) != :lt)
+  end
+
+  defp performer(org, branch, id) when is_integer(id) do
+    Access.found(
+      Repo.one(
+        from(p in Performer,
+          join: b in "performer_branches",
+          on: b.performer_id == p.id and b.organization_id == p.organization_id,
+          where: p.id == ^id and p.organization_id == ^org and b.branch_id == ^branch
+        )
+      )
+    )
+  end
+
+  defp performer(_, _, _), do: {:error, :not_found}
+
+  defp applicable_rule(_, nil, _, _), do: {:ok, nil}
+
+  defp applicable_rule(org, id, start, stop) do
+    case Repo.get_by(Rule, id: id, organization_id: org) do
+      nil -> {:error, :invalid_rule}
+      rule -> if rule_applies?(rule, start, stop), do: {:ok, rule}, else: {:error, :invalid_rule}
+    end
+  end
+
+  defp include_rule(items, nil), do: items
+
+  defp include_rule(items, rule),
+    do: Map.put(items, "rule", %{"id" => rule.id, "name" => rule.name, "basis" => "manual"})
 
   def history(actor, org, branch_id, %Date{} = start, %Date{} = stop) do
     Access.run_in_block(actor, org, :manage, :reports_and_payroll, fn member ->
