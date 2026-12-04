@@ -468,6 +468,15 @@
               </details>
             </div>
           </header>
+          <nav :if={@view == "week" && @calendar_data} class="journal-week-nav" aria-label="Переключение недели">
+            <.link
+              :for={{offset, label, icon} <- [{-7, "Предыдущая неделя", "‹"}, {7, "Следующая неделя", "›"}]}
+              class="journal-week-arrow"
+              patch={journal_path(@organization.id, @branch.id, Map.put(params, "day", Date.add(@day, offset)))}
+              aria-label={label}
+              title={label}
+            >{icon}</.link>
+          </nav>
           <SaladUI.Card.card
             :if={@calendar_data && (@view != "list" || @rows != [] || @group_rows != [])}
             id="journal-calendar"

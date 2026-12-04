@@ -848,3 +848,22 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
   .journal-calendar .ec-week-view .journal-grid-entry .journal-event-time { font-size: 9px; letter-spacing: -.03em; }
   .journal-calendar .ec-week-view .journal-event-end { display: none; }
 }
+
+.journal-week-nav {
+  position: relative; z-index: 3; height: 0; margin-inline: var(--journal-inset);
+  --week-arrow-size: 22px;
+}
+.journal-week-arrow {
+  position: absolute; top: 2px; display: grid; place-items: center;
+  inline-size: var(--week-arrow-size); block-size: 34px;
+  color: var(--muted); font-size: 19px; line-height: 1; text-decoration: none; border-radius: 4px;
+}
+.journal-week-arrow:first-child { inset-inline-start: 2px; }
+.journal-week-arrow:last-child { inset-inline-end: 1px; }
+.journal-week-arrow:hover, .journal-week-arrow:focus-visible { color: var(--ink); background: var(--hover); }
+.journal-week-nav + .journal-calendar .ec-week-view { padding-inline-end: 22px; }
+@media (max-width:660px) {
+  .journal-week-nav { --week-arrow-size: 18px; }
+  .journal-week-arrow { block-size: 24px; }
+  .journal-week-nav + .journal-calendar .ec-week-view { padding-inline-end: 18px; }
+}
