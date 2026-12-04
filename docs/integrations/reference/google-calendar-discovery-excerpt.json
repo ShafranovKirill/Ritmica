@@ -1,0 +1,181 @@
+{
+  "source": "https://www.googleapis.com/discovery/v1/apis/calendar/v3/rest",
+  "retrieved": "2026-12-04",
+  "name": "calendar",
+  "version": "v3",
+  "revision": "20261130",
+  "baseUrl": "https://www.googleapis.com/calendar/v3/",
+  "methods": {
+    "freebusy": {
+      "query": {
+        "path": "freeBusy",
+        "httpMethod": "POST",
+        "request": {
+          "$ref": "FreeBusyRequest"
+        },
+        "id": "calendar.freebusy.query",
+        "response": {
+          "$ref": "FreeBusyResponse"
+        },
+        "scopes": [
+          "https://www.googleapis.com/auth/calendar",
+          "https://www.googleapis.com/auth/calendar.events.freebusy",
+          "https://www.googleapis.com/auth/calendar.freebusy",
+          "https://www.googleapis.com/auth/calendar.readonly"
+        ]
+      }
+    },
+    "calendars": {
+      "insert": {
+        "httpMethod": "POST",
+        "id": "calendar.calendars.insert",
+        "path": "calendars",
+        "scopes": [
+          "https://www.googleapis.com/auth/calendar",
+          "https://www.googleapis.com/auth/calendar.app.created",
+          "https://www.googleapis.com/auth/calendar.calendars"
+        ],
+        "request": {
+          "$ref": "Calendar"
+        },
+        "response": {
+          "$ref": "Calendar"
+        }
+      }
+    },
+    "events": {
+      "insert": {
+        "scopes": [
+          "https://www.googleapis.com/auth/calendar",
+          "https://www.googleapis.com/auth/calendar.app.created",
+          "https://www.googleapis.com/auth/calendar.events",
+          "https://www.googleapis.com/auth/calendar.events.owned"
+        ],
+        "path": "calendars/{calendarId}/events",
+        "id": "calendar.events.insert",
+        "request": {
+          "$ref": "Event"
+        },
+        "httpMethod": "POST",
+        "response": {
+          "$ref": "Event"
+        }
+      },
+      "patch": {
+        "response": {
+          "$ref": "Event"
+        },
+        "path": "calendars/{calendarId}/events/{eventId}",
+        "httpMethod": "PATCH",
+        "scopes": [
+          "https://www.googleapis.com/auth/calendar",
+          "https://www.googleapis.com/auth/calendar.app.created",
+          "https://www.googleapis.com/auth/calendar.events",
+          "https://www.googleapis.com/auth/calendar.events.owned"
+        ],
+        "id": "calendar.events.patch",
+        "request": {
+          "$ref": "Event"
+        }
+      },
+      "delete": {
+        "path": "calendars/{calendarId}/events/{eventId}",
+        "scopes": [
+          "https://www.googleapis.com/auth/calendar",
+          "https://www.googleapis.com/auth/calendar.app.created",
+          "https://www.googleapis.com/auth/calendar.events",
+          "https://www.googleapis.com/auth/calendar.events.owned"
+        ],
+        "httpMethod": "DELETE",
+        "id": "calendar.events.delete"
+      }
+    }
+  },
+  "schemaProperties": {
+    "FreeBusyRequest": {
+      "groupExpansionMax": {
+        "format": "int32",
+        "type": "integer"
+      },
+      "timeMin": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "timeMax": {
+        "format": "date-time",
+        "type": "string"
+      },
+      "timeZone": {
+        "type": "string",
+        "default": "UTC"
+      },
+      "items": {
+        "items": {
+          "$ref": "FreeBusyRequestItem"
+        },
+        "type": "array"
+      },
+      "calendarExpansionMax": {
+        "format": "int32",
+        "type": "integer"
+      }
+    },
+    "FreeBusyResponse": {
+      "timeMin": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "timeMax": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "calendars": {
+        "type": "object",
+        "additionalProperties": {
+          "description": "Free/busy expansions for a single calendar.",
+          "$ref": "FreeBusyCalendar"
+        }
+      },
+      "groups": {
+        "additionalProperties": {
+          "description": "List of calendars that are members of this group.",
+          "$ref": "FreeBusyGroup"
+        },
+        "type": "object"
+      },
+      "kind": {
+        "type": "string",
+        "default": "calendar#freeBusy"
+      }
+    },
+    "FreeBusyRequestItem": {
+      "id": {
+        "type": "string"
+      }
+    },
+    "FreeBusyCalendar": {
+      "busy": {
+        "type": "array",
+        "items": {
+          "$ref": "TimePeriod"
+        }
+      },
+      "errors": {
+        "type": "array",
+        "items": {
+          "$ref": "Error"
+        }
+      }
+    },
+    "TimePeriod": {
+      "end": {
+        "format": "date-time",
+        "type": "string"
+      },
+      "start": {
+        "type": "string",
+        "format": "date-time"
+      }
+    }
+  }
+}

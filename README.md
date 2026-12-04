@@ -2,6 +2,8 @@
 
 Бэкенд для отдельных кабинетов организаций, филиалов и публичной записи. Версии Elixir и Erlang/OTP зафиксированы в [.tool-versions](.tool-versions), зависимости — в [mix.lock](mix.lock).
 
+[Документация проекта](docs/README.md) · [Материалы этапа разработки](development/README.md)
+
 ## Локальный запуск
 
 Нужен PostgreSQL с расширением `btree_gist`. Миграция подключает его, если у пользователя миграций есть право `CREATE` на базу. Для отдельной локальной БД можно использовать контейнер.
@@ -56,4 +58,4 @@ curl --fail http://127.0.0.1:4000/health/ready
 
 После первого прогона GitHub Actions добавьте проверку `Backend required` в защиту `develop` и `main`. Успешный push публикует SHA-тег в GHCR. Тег ветки продвигается по digest с проверкой истории коммитов.
 
-[Результат и операции этапа 01](docs/backend-stages/01-result.md) · [Результат и операции этапа 02](docs/backend-stages/02-result.md) · [Результат и операции этапа 03](docs/backend-stages/03-result.md) · [Результат и операции этапа 04](docs/backend-stages/04-result.md) · [Результат и операции этапа 05](docs/backend-stages/05-result.md) · [Этапы разработки](docs/backend-stages/README.md) · [CI и тестирование](docs/ci.md) · [ТЗ](docs/backend-spec.md)
+[Результат и операции этапа 01](development/backend-stages/01-result.md) · [Результат и операции этапа 02](development/backend-stages/02-result.md) · [Результат и операции этапа 03](development/backend-stages/03-result.md) · [Результат и операции этапа 04](development/backend-stages/04-result.md) · [Результат и операции этапа 05](development/backend-stages/05-result.md) · [Этапы разработки](development/backend-stages/README.md) · [CI и тестирование](docs/ci.md) · [ТЗ](docs/backend-spec.md)
