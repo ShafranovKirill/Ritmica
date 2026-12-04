@@ -149,6 +149,25 @@ defmodule Ritmica.WorkplaceTest do
            |> form("form#visit-comment-#{id}", %{"comment" => "Сохранено в LiveView"})
            |> render_submit() =~ "Комментарий сохранён"
 
+    assert_push_event(view, "visit:saved", %{
+      key: first_key,
+      next_key: next_key,
+      revision: revision
+    })
+
+    refute first_key == next_key
+
+    assert render_submit(view, "save-comment", %{
+             "revision" => Integer.to_string(revision),
+             "key" => next_key,
+             "comment" => "Уточнение"
+           }) =~ "Комментарий сохранён"
+
+    assert {:ok, %{comment: "Уточнение", revision: latest}} =
+             Ritmica.Scheduling.Visit.get(admin.id, org, id)
+
+    assert latest == revision + 1
+
     assert {:ok, _} = Identity.revoke_member(studio.owner.id, org, admin.id)
     assert_redirect(view, "/admin/sign-in")
   end

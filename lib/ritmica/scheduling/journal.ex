@@ -6,6 +6,7 @@ defmodule Ritmica.Scheduling.Journal do
   alias Ritmica.Catalog.Performer
   alias Ritmica.Customers.Customer
   alias Ritmica.Identity.Membership
+  alias Ritmica.Payments.{Attempt, CertificateEntry, Share, Visit}
   alias Ritmica.Scheduling.{Booking, Calendar, Event, Scope, Session}
 
   def list(actor, org, branch_id, %Date{} = day, view, filters \\ %{})
@@ -31,8 +32,25 @@ defmodule Ritmica.Scheduling.Journal do
 
   def page(_, _, _, _, _, _, _), do: {:error, :invalid_filters}
 
+  def payment_filter_available?(actor, org) do
+    with_payment_access(actor, org, fn _member -> {:ok, true} end) == {:ok, true}
+  end
+
+  defp with_payment_access(actor, org, fun) do
+    Access.run_in_block(actor, org, :member, :payments, fn member ->
+      if member.role == :owner or (member.role == :admin and member.refund_payments),
+        do: fun.(member),
+        else: {:error, :forbidden}
+    end)
+  end
+
+  defp read_bookings(actor, org, %{payment_status: _}, fun),
+    do: with_payment_access(actor, org, fun)
+
+  defp read_bookings(actor, org, _, fun), do: Access.run(actor, org, :member, fun)
+
   defp book_rows(actor, org, branch_id, day, view, filters, page) do
-    Access.run(actor, org, :member, fn member ->
+    read_bookings(actor, org, filters, fn member ->
       with {:ok, branch} <- Access.branch(member, branch_id),
            {:ok, filters} <- validate_filters(filters) do
         {from, to} = window(day, branch, view, filters)
@@ -231,6 +249,9 @@ defmodule Ritmica.Scheduling.Journal do
         {:attendance, attendance} ->
           attendance in [:waiting, :acknowledged, :arrived]
 
+        {:payment_status, status} ->
+          status in [:paid, :pending, :unpaid]
+
         {:status, status} ->
           status in Booking.statuses()
 
@@ -274,6 +295,9 @@ defmodule Ritmica.Scheduling.Journal do
       {:performer_ids, ids}, q ->
         from([b, s] in q, where: coalesce(s.performer_id, b.performer_id) in ^ids)
 
+      {:payment_status, value}, q ->
+        payment_filter(q, value)
+
       {:attendance, value}, q ->
         from(b in q,
           where: b.status == :confirmed and not b.payment_hold and b.attendance == ^value
@@ -285,5 +309,58 @@ defmodule Ritmica.Scheduling.Journal do
       {field, value}, q ->
         from(b in q, where: field(b, ^field) == ^value)
     end)
+  end
+
+  defp payment_filter(query, status) do
+    query = from(b in query, as: :journal_booking)
+
+    shares =
+      from(s in Share,
+        join: a in Attempt,
+        on: a.id == s.attempt_id and a.organization_id == s.organization_id,
+        where: s.active and s.booking_id == parent_as(:journal_booking).id
+      )
+
+    received = from([_, a] in shares, where: a.status == :succeeded, select: 1)
+    processing = from([_, a] in shares, where: a.status in [:pending, :review], select: 1)
+
+    pass =
+      from(v in Visit,
+        where: v.booking_id == parent_as(:journal_booking).id and v.status in [:reserved, :spent],
+        select: 1
+      )
+
+    certificate =
+      from(e in CertificateEntry,
+        where: e.booking_id == parent_as(:journal_booking).id,
+        having: 0 - sum(e.delta_minor) >= parent_as(:journal_booking).price_minor,
+        select: 1
+      )
+
+    covered =
+      dynamic(
+        [b],
+        b.price_minor == 0 or exists(subquery(received)) or
+          exists(subquery(pass)) or exists(subquery(certificate))
+      )
+
+    pending = dynamic(exists(subquery(processing)))
+
+    case status do
+      :paid ->
+        where(query, ^covered)
+
+      :pending ->
+        where(query, ^dynamic(not (^covered) and ^pending))
+
+      :unpaid ->
+        where(
+          query,
+          ^dynamic(
+            [b],
+            b.status in [:confirmed, :completed] and not (^covered) and not (^pending)
+          )
+        )
+    end
   end
 end

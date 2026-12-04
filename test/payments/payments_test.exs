@@ -12,6 +12,7 @@ defmodule Ritmica.PaymentsTest do
     Passes,
     Payments,
     Publication,
+    Registries,
     Repo,
     ShiftCancellations
   }
@@ -168,6 +169,21 @@ defmodule Ritmica.PaymentsTest do
 
     update_times(attempt, DateTime.add(now, -302), DateTime.add(now, -2))
     assert :ok = job(:expire, attempt.id)
+    released = Repo.get!(Attempt, attempt.id)
+    assert released.released_at
+
+    assert {:ok, %{rows: [row]}} =
+             Registries.list(s.owner.id, s.org.id, :payments, %{
+               branch_id: s.branch.id,
+               status: released.status
+             })
+
+    assert {row.id, row.amount_minor} == {attempt.id, attempt.amount_minor}
+
+    other_branch = add_branch(s)
+
+    assert {:ok, %{rows: []}} =
+             Registries.list(s.owner.id, s.org.id, :payments, %{branch_id: other_branch.id})
 
     assert {:ok, [next]} =
              Bookings.book(s.owner.id, s.org.id, "after-release", s.customer.id, [selection])
@@ -327,6 +343,9 @@ defmodule Ritmica.PaymentsTest do
     replacement = selection(s, moment(s, ~T[14:00:00]), trainer)
     assert {:ok, [new_id]} = Bookings.reschedule(s.owner.id, s.org.id, "move", id, replacement)
     assert [%Share{booking_id: ^new_id}] = Payments.shares(attempt)
+    assert {:ok, %{rows: [row]}} = Registries.list(s.owner.id, s.org.id, :payments)
+    assert {row.id, row.amount_minor} == {attempt.id, attempt.amount_minor}
+
     assert Repo.get!(Booking, id).status == :cancelled
     assert Repo.aggregate(Refund, :count) == 0
   end
