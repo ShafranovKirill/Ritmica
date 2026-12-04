@@ -1,0 +1,46 @@
+.work-schedule-main {max-width:none; padding:clamp(1rem,2vw,2rem)}
+.work-schedule-header {display:flex; align-items:start; justify-content:space-between; gap:1rem}
+.work-schedule-header h1 {margin:.2rem 0 0}
+.work-schedule-filters {margin:.8rem 0}
+.work-schedule-filters summary {display:flex; align-items:center; width:fit-content; cursor:pointer; list-style:none}
+.work-schedule-filters summary::-webkit-details-marker {display:none}
+.work-schedule-filter-form {display:flex; align-items:end; flex-wrap:wrap; gap:.75rem; margin-top:.6rem; padding:.75rem; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface)}
+.work-schedule-filter-form > label,.work-schedule-filter-form fieldset > label {display:grid; gap:.25rem; min-width:10rem; color:var(--muted); font-size:.85rem}
+.work-schedule-filter-form :is(select,input) {accent-color:#484848}
+.work-schedule-filter-form select {min-height:2.35rem; padding:.3rem .6rem; border:1px solid var(--border); border-radius:.4rem; background:var(--surface); color:var(--ink)}
+.work-schedule-filter-form fieldset {display:grid; gap:.5rem; margin:0; padding:.5rem .7rem; border:1px solid var(--border); border-radius:.4rem}
+.work-schedule-filter-form legend {font-weight:600; color:var(--ink)}
+.work-schedule-people {display:flex; gap:.6rem; flex-wrap:wrap}
+.work-schedule-people label {display:flex; gap:.3rem; align-items:center; color:var(--ink); font-size:.84rem}
+.work-schedule-toolbar {display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; margin:1.2rem 0 .7rem}
+.work-schedule-toolbar strong {min-width:9rem; text-align:center; text-transform:capitalize}
+.work-schedule-toolbar .work-button {min-width:2.3rem; min-height:2.3rem; display:inline-grid; place-items:center; border-radius:.4rem; color:var(--ink)}
+.work-schedule-toolbar .is-current {background:#484848; color:#fff}
+.work-schedule-date input {min-height:2.3rem; padding:.2rem .45rem; border:1px solid var(--border); border-radius:.4rem; background:var(--surface); color:var(--ink)}
+.work-schedule-table-wrap {overflow:auto; max-height:calc(100dvh - 13rem); border:1px solid var(--border); border-radius:.6rem; background:var(--surface)}
+.work-schedule-table {width:100%; min-width:max-content; border-collapse:separate; border-spacing:0; font-size:.81rem}
+.work-schedule-table :is(th,td) {width:37px; min-width:37px; height:2.8rem; padding:.2rem; border-bottom:1px solid var(--border); border-right:1px solid var(--border); text-align:center}
+.work-schedule-table :is(th,td):last-child {border-right:0}
+.work-schedule-table thead th {position:sticky; top:0; z-index:2; height:2.3rem; background:var(--surface); box-shadow:0 1px var(--border); font-weight:650}
+.work-schedule-table thead tr:nth-child(2) th {top:2.3rem}
+.work-schedule-table thead th :is(span,small) {display:block; color:var(--muted); font-weight:400}
+.work-schedule-table thead th small {font-size:.72rem}
+.work-schedule-table thead th b {font-size:.9rem}
+.work-schedule-table thead tr:first-child th:first-child {min-width:12rem}
+.work-schedule-table tbody th {min-width:12rem; padding:.35rem .6rem; text-align:left; background:var(--surface)}
+.work-schedule-table tbody th a {display:block; color:var(--ink)}
+.work-schedule-table tbody th small {display:block; color:var(--muted); font-weight:400}
+.work-schedule-table tbody tr > :first-child {position:sticky; left:0; z-index:1; background:var(--surface)}
+.work-schedule-table thead tr:first-child > :first-child {left:0; z-index:3}
+.work-schedule-table tbody td {padding:0}
+.work-schedule-table tbody td a {display:flex; align-items:center; justify-content:center; width:100%; min-height:2.8rem; padding:.2rem; color:var(--ink)}
+.work-schedule-table tbody td a:hover {background:var(--hover)}
+.work-schedule-shift-mark {display:block; width:24px; height:15px; border-radius:3px; background:#484848}
+html[data-theme=dark] .work-schedule-shift-mark {background:#aaa}
+.work-schedule-empty {opacity:.36}
+.work-schedule-person-total {min-width:6rem!important; width:6rem!important; background:var(--background)}
+.work-schedule-total-heading {min-width:6rem!important; width:6rem!important}
+.work-schedule-person-total :is(b,span) {display:block}
+.work-schedule-person-total span {color:var(--muted)}
+.work-schedule-none {padding:2rem!important; color:var(--muted)}
+@media (max-width:760px) {.work-schedule-table-wrap {max-height:calc(100dvh - 11rem)}}
