@@ -30,6 +30,8 @@ defmodule RitmicaWeb.Router do
       live("/organizations/:org", WorkplaceLive, :branches)
       live("/organizations/:org/settings/:section", StudioLive, :settings)
       live("/organizations/:org/operations/:section", OperationsLive, :operations)
+      live("/organizations/:org/branches/:branch/staff/:performer", StaffProfileLive, :profile)
+      live("/organizations/:org/branches/:branch/work-schedule", WorkScheduleLive, :work_schedule)
       live("/organizations/:org/branches/:branch/groups", GroupsLive, :groups)
       live("/organizations/:org/branches/:branch/journal", WorkplaceLive, :journal)
       live("/organizations/:org/visits/:id", WorkplaceLive, :visit)

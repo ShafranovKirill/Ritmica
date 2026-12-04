@@ -28,8 +28,8 @@ defmodule RitmicaWeb.SidebarStaff do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="work-nav-group">
-      <details id={@id} phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}>
+    <div class={["work-nav-group", @active && "is-active"]}>
+      <details open={@active} id={@id} phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}>
         <summary class="work-nav-item" data-tooltip="Сотрудники" aria-label="Сотрудники">
           <.icon name="users-round" /><span class="work-nav-label">Сотрудники</span><.icon name="chevron-down" />
         </summary>
@@ -37,6 +37,9 @@ defmodule RitmicaWeb.SidebarStaff do
           <span :if={@people == []} class="work-hint">Нет сотрудников</span>
           <div :for={person <- @people} class="sidebar-person">
             <.link navigate={week_path(@journal, person.id, @day)}>{person.name}</.link>
+            <.link navigate={"/admin/organizations/#{@org}/branches/#{@branch.id}/staff/#{person.id}"}
+              class="sidebar-person-profile" aria-label={"Карточка сотрудника · " <> person.name}
+              data-tooltip="Карточка сотрудника"><.icon name="clipboard-list" /></.link>
             <button type="button" class="journal-control journal-icon-control" id={"workdays-#{person.id}"}
               aria-label={"Добавить рабочие дни · " <> person.name} data-tooltip="Добавить рабочие дни"
               phx-click="open" phx-target={@myself} phx-value-id={person.id}><.icon name="calendar-days" /></button>

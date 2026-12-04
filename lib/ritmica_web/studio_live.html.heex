@@ -130,10 +130,11 @@
               :if={@data.branch && @data.branch.id in (@data.assignments[performer.id] || [])}
               class="admin-actions"
             >
+              <.link navigate={"/admin/organizations/#{@data.org.id}/branches/#{@data.branch.id}/staff/#{performer.id}"} class="work-inline-link">
+                Карточка сотрудника
+              </.link>
               <.link
-                navigate={
-                  path(@data.org.id, "schedule", @data.branch.id, %{"performer" => performer.id})
-                }
+                navigate={"/admin/organizations/#{@data.org.id}/branches/#{@data.branch.id}/work-schedule?staff=#{performer.id}"}
                 class="work-inline-link"
               >
                 Открыть график
@@ -639,6 +640,10 @@
           />
           <.field name="day" label="Дата" type="date" value={@data.day} />
         </form>
+        <div class="admin-actions">
+          <.link navigate={"/admin/organizations/#{@data.org.id}/branches/#{@data.branch.id}/work-schedule?date=#{@data.day}"} class="work-inline-link">График работы филиала</.link>
+          <.link :if={@data.performer} navigate={"/admin/organizations/#{@data.org.id}/branches/#{@data.branch.id}/staff/#{@data.performer.id}"} class="work-inline-link">Карточка сотрудника</.link>
+        </div>
         <p class="work-hint">Часовой пояс {@data.branch.time_zone}</p>
         <p :if={!@data.performer} class="work-card admin-card">
           В филиале пока нет назначенных исполнителей.

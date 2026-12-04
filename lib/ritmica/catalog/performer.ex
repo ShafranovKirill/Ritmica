@@ -6,14 +6,23 @@ defmodule Ritmica.Catalog.Performer do
     field(:organization_id, :id)
     field(:account_id, :id)
     field(:name, :string)
+    field(:position, :string)
+    field(:specialization, :string)
+    field(:photo_data, :string, load_in_query: false)
+    field(:dismissed, :boolean, default: false)
+    field(:archived, :boolean, default: false)
     timestamps(type: :utc_datetime_usec)
   end
 
   def changeset(performer, attrs) do
     performer
-    |> cast(attrs, [:name])
+    |> cast(attrs, [:name, :position, :specialization, :photo_data, :dismissed, :archived])
     |> update_change(:name, &String.trim/1)
     |> validate_required(:name)
     |> validate_length(:name, max: 160)
+    |> validate_length(:position, max: 160)
+    |> validate_length(:specialization, max: 160)
+    |> validate_length(:photo_data, max: 700_000)
+    |> validate_format(:photo_data, ~r/\Adata:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+\/=]+\z/)
   end
 end

@@ -27,7 +27,14 @@ defmodule RitmicaWeb.Endpoint do
   plug(Plug.Static,
     at: "/work-assets",
     from: :ritmica,
-    only: ["workplace.js", "workplace.css", "brand", "vendor"]
+    only: [
+      "workplace.js",
+      "workplace.css",
+      "staff_profile.css",
+      "work_schedule.css",
+      "brand",
+      "vendor"
+    ]
   )
 
   plug(Plug.RequestId)

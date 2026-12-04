@@ -78,6 +78,26 @@ defmodule Ritmica.Catalog do
     end)
   end
 
+  def performer_photo(actor, organization_id, branch_id, performer_id) do
+    Access.run(actor, organization_id, :member, fn membership ->
+      with {:ok, branch} <- Access.branch(membership, branch_id) do
+        query =
+          from(p in Ritmica.Scheduling.Scope.performers(membership),
+            join: assignment in "performer_branches",
+            on:
+              assignment.organization_id == p.organization_id and assignment.performer_id == p.id,
+            where: assignment.branch_id == ^branch.id and p.id == ^performer_id,
+            select: {p.id, p.photo_data}
+          )
+
+        case Repo.one(query) do
+          {_, photo} -> {:ok, photo}
+          nil -> {:error, :not_found}
+        end
+      end
+    end)
+  end
+
   def list_performers(actor, organization_id) do
     Access.run(actor, organization_id, :manage, fn _ ->
       {:ok,

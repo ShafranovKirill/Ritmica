@@ -70,7 +70,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         <.live_component :if={@branch && @organization && @organization.role in [:owner, :admin]}
           module={RitmicaWeb.SidebarStaff} id={"sidebar-staff-#{@organization.id}-#{@branch.id}"}
           actor={@actor} work_token={@work_token} org={@organization.id} branch={@branch}
-          day={@calendar_date} performers={@performers} journal={@calendar_path || journal(@organization, @branch)} />
+          active={@section == :team} day={@calendar_date} performers={@performers} journal={@calendar_path || journal(@organization, @branch)} />
         <div :for={{icon, title, links} <- @groups} class={["work-nav-group", active?(links, @current) && "is-active"]}>
           <%= case links do %>
             <% [{key, _name, target}] -> %>
@@ -156,6 +156,14 @@ defmodule RitmicaWeb.WorkplaceSidebar do
 
     [
       {"calendar-days", journal_title, [{:journal, journal_title, journal(org, branch)}]},
+      {"calendar-range", "График работы",
+       if(branch && org.role in [:owner, :admin],
+         do: [
+           {:work_schedule, "График работы",
+            "/admin/organizations/#{org.id}/branches/#{bid}/work-schedule"}
+         ],
+         else: []
+       )},
       {"calendar-range", "Курсы и серии", group_links},
       {"users-round", "Клиенты", clients},
       {"list-checks", "Операции", operations},
@@ -171,6 +179,9 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     cond do
       is_binary(section) ->
         StudioLive.path(org.id, section, branch.id)
+
+      section == :work_schedule ->
+        "/admin/organizations/#{org.id}/branches/#{branch.id}/work-schedule"
 
       section == :groups && GroupsLive.manager?(org) ->
         GroupsLive.path(org.id, branch.id)

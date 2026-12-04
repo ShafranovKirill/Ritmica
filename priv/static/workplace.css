@@ -217,6 +217,7 @@ body:has(.admin-screen) { margin: 0; background: var(--background); color: var(-
 .admin-screen :is(h1, h2, p, ul, ol) { margin: 0; }
 .admin-screen h1 { font-size: clamp(1.65rem, 3.4vw, 2.3rem); letter-spacing: -.035em; line-height: 1.15; }
 .admin-screen h2 { font-size: 1.25rem; letter-spacing: -.02em; }
+:where(.admin-screen, .work-shell) a { color:inherit; }
 .admin-screen a:not(.work-inline-link) { text-decoration: none; }
 .admin-screen .work-inline-link { overflow-wrap: anywhere; }
 .admin-main { max-width: 75rem; }
@@ -929,7 +930,8 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 
 .sidebar-person { display:flex; align-items:center; gap:.3rem; }
 .sidebar-person a { flex:1; min-width:0; }
-.sidebar-person button { flex:none; }
+.sidebar-person button,.sidebar-person .sidebar-person-profile { flex:none; }
+.sidebar-person .sidebar-person-profile { min-height:2rem; padding:.25rem; }
 .workdays-dialog > strong { display:block; margin:.4rem 0 1rem; }
 .workdays-month,.workdays-hours { display:flex; align-items:center; justify-content:space-between; gap:.6rem; }
 .workdays-hours > label { flex:1; min-width:0; }

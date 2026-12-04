@@ -14,6 +14,8 @@ defmodule RitmicaWeb.WorkplaceLayout do
         <script src="/work-assets/vendor/theme.js"></script>
         <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-icon.svg" />
         <link rel="stylesheet" href="/work-assets/workplace.css" />
+        <link rel="stylesheet" href="/work-assets/staff_profile.css" />
+        <link rel="stylesheet" href="/work-assets/work_schedule.css" />
         <script defer src="/work-assets/phoenix.min.js"></script>
         <script defer src="/work-assets/phoenix_live_view.min.js"></script>
         <link rel="stylesheet" href="/work-assets/vendor/event-calendar/event-calendar.min.css" />
