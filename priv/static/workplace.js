@@ -367,8 +367,70 @@ const journalColors = {
 };
 const resourceColors = ["#175e86", "#61428f", "#1e684d", "#8a4d27", "#8c3b64", "#405780"];
 
+// EventCalendar exposes branch wall time through the local fields of its public Date.
+function slotWallTime(date) {
+  const part = value => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${part(date.getMonth()+1)}-${part(date.getDate())}T${part(date.getHours())}:${part(date.getMinutes())}:00`;
+}
+
+function calendarTick(step) {
+  if (step <= 60) return step;
+  // Keep the grid readable for long booking steps (e.g. 90 min -> 30 min rows).
+  let divisor = 60;
+  while (step % divisor || 60 % divisor) divisor--;
+  return divisor;
+}
+
+function freeWindowAt(data, staff, starts) {
+  const minutes = Number(starts.slice(11, 13)) * 60 + Number(starts.slice(14, 16));
+  if (minutes % data.step !== 0) return null;
+  return data.windows.find(interval => String(interval.resourceId) === String(staff) &&
+    interval.start.slice(0, 19) <= starts && starts < interval.end.slice(0, 19));
+}
+
+function bookableStart(data, starts) {
+  return (!data.earliest || starts >= data.earliest.slice(0, 19)) &&
+    (!data.lastDay || starts.slice(0, 10) <= data.lastDay);
+}
+
+function calendarHours(data) {
+  const intervals = [...data.windows, ...data.events];
+  if (!intervals.length) return {slotMinTime: "00:00", slotMaxTime: "24:00"};
+  const hour = value => Number(value.slice(11, 13));
+  let first = 24, last = 0;
+  for (const {start, end} of intervals) {
+    if (start.slice(0, 10) !== end.slice(0, 10)) {
+      last = 24;
+      if (end.slice(11, 19) !== "00:00:00") first = 0;
+    }
+    first = Math.min(first, hour(start));
+    last = Math.max(last, hour(end) + (end.slice(14, 19) === "00:00" ? 0 : 1));
+  }
+  const clock = value => String(value).padStart(2, "0") + ":00";
+  return {slotMinTime: clock(first), slotMaxTime: clock(Math.max(first + 1, last))};
+}
+
 const journalCalendar = {
   mounted() {
+    this.onSlotPress = event => {
+      this.slotPress = event.isPrimary && event.button === 0 &&
+        !event.target.closest(".ec-event:not(.ec-pointer), button, a, select, [popover]") ?
+        {x: event.clientX, y: event.clientY} : null;
+    };
+    this.onSlotClick = event => {
+      const press = this.slotPress;
+      this.slotPress = null;
+      if (!press || Math.hypot(event.clientX - press.x, event.clientY - press.y) > 5 ||
+          event.target.closest(".ec-event:not(.ec-pointer), button, a, select, [popover]")) return;
+      const slot = this.calendar?.dateFromPoint(event.clientX, event.clientY);
+      if (slot?.resource && !slot.disabled && !slot.allDay && this.el.contains(slot.dayEl)) {
+        this.showSlotMenu(String(slot.resource.id), slotWallTime(slot.date), slot.dayEl, event);
+      }
+    };
+    this.el.addEventListener("pointerdown", this.onSlotPress, true);
+    // Open on the completed click. Showing an auto popover inside EventCalendar's
+    // pointerup callback lets the same gesture light-dismiss it in Chromium.
+    this.el.addEventListener("click", this.onSlotClick, true);
     this.updateCalendar();
   },
 
@@ -377,6 +439,9 @@ const journalCalendar = {
   },
 
   destroyed() {
+    this.el.removeEventListener("pointerdown", this.onSlotPress, true);
+    this.el.removeEventListener("click", this.onSlotClick, true);
+    this.slotMenu?.remove();
     if (this.calendar) window.EventCalendar.destroy(this.calendar);
   },
 
@@ -387,6 +452,89 @@ const journalCalendar = {
   openEvent(id) {
     this.remember(`journal-event-${id}`);
     this.pushEvent("calendar-open", {id});
+  },
+
+  showSlotMenu(staff, starts, anchor, point, choices = []) {
+    if (!freeWindowAt(this.data, staff, starts)) return;
+    this.slotMenu?.remove();
+
+    const resource = this.data.resources.find(item => String(item.id) === String(staff));
+    const menu = document.createElement("section");
+    menu.className = "journal-slot-menu";
+    menu.popover = "auto";
+    menu.setAttribute("role", "dialog");
+    menu.setAttribute("aria-label", "Действия свободного времени");
+    const context = document.createElement("strong");
+    context.textContent = resource.title;
+    const time = document.createElement(choices.length ? "select" : "span");
+    if (choices.length) {
+      time.setAttribute("aria-label", "Время начала");
+      for (const value of choices) time.add(new Option(value.slice(11, 16), value));
+      time.value = starts;
+    } else {
+      time.textContent = starts.slice(11, 16);
+    }
+    menu.append(context, time);
+    for (const [kind, label] of [["booking", "Запись"], ["break", "Перерыв"]]) {
+      const action = document.createElement("button");
+      action.type = "button";
+      action.dataset.slotAction = kind;
+      action.textContent = label;
+      action.onclick = () => {
+        const selected = choices.length ? time.value : starts;
+        if (!freeWindowAt(this.data, staff, selected)) return;
+        menu.hidePopover();
+        this.remember("journal-new-booking");
+        this.pushEvent("calendar-new", {starts: selected, staff_id: String(staff), kind});
+      };
+      menu.append(action);
+    }
+    const updateBooking = () => {
+      const booking = menu.querySelector('[data-slot-action="booking"]');
+      booking.disabled = !bookableStart(this.data, choices.length ? time.value : starts);
+      booking.title = booking.disabled ? "Время вне доступного периода записи" : "";
+    };
+    updateBooking();
+    if (choices.length) time.addEventListener("change", updateBooking);
+    menu.addEventListener("toggle", event => {
+      if (event.newState === "closed") menu.remove();
+    });
+    this.el.append(menu);
+    this.slotMenu = menu;
+    menu.showPopover();
+    const rect = anchor.getBoundingClientRect();
+    const x = point?.clientX ?? rect.left;
+    const y = point?.clientY ?? rect.top;
+    menu.style.left = `${Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8))}px`;
+    menu.style.top = `${Math.max(8, Math.min(y + 8, innerHeight - menu.offsetHeight - 8))}px`;
+    (choices.length ? time : menu.querySelector("button:enabled")).focus({preventScroll: true});
+  },
+
+  windowControl(event) {
+    const staff = String(event.resourceIds[0]);
+    const start = event.extendedProps.windowStart;
+    const end = event.extendedProps.windowEnd;
+    // Snap to the same midnight-aligned grid as EventCalendar, including a shift
+    // starting between two ticks or a window opening immediately after a visit.
+    const dayStart = Date.parse(start.slice(0, 10) + "T00:00:00Z");
+    const step = this.data.step * 60000;
+    const first = dayStart + Math.ceil((Date.parse(start) - dayStart) / step) * step;
+    const choices = [];
+    const limit = Date.parse(end);
+    for (let tick = first; tick < limit; tick += step) {
+      choices.push(new Date(tick).toISOString().slice(0, 19));
+    }
+    if (!choices.length) return {domNodes: []};
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "journal-window-control";
+    const person = this.data.resources.find(item => String(item.id) === staff);
+    button.textContent = `Выбрать время · ${person?.title ?? ""} · ${start.slice(8,10)}.${start.slice(5,7)} · ${choices[0].slice(11,16)}–${end.slice(11,16)}`;
+    button.onclick = event => {
+      event.stopPropagation();
+      this.showSlotMenu(staff, choices[0], button, null, choices);
+    };
+    return {domNodes: [button]};
   },
 
   updateCalendar() {
@@ -401,17 +549,30 @@ const journalCalendar = {
     const data = JSON.parse(signature);
     const date = `${data.day}T00:00:00Z`;
     const view = {day: "resourceTimeGridDay", week: "resourceTimeGridWeek", list: "listDay"}[data.view];
-    const step = Math.min(data.step, 60);
+    const step = calendarTick(data.step);
     const events = data.events.map(event => {
       const props = event.extendedProps;
       const backgroundColor = color === "status" ? journalColors[props.status] :
         resourceColors[Number(props[color + "_id"]) % resourceColors.length];
-      return {...event, backgroundColor};
+      return {
+        ...event,
+        backgroundColor: `color-mix(in srgb, ${backgroundColor} 18%, var(--surface))`,
+        textColor: "var(--ink)",
+        extendedProps: {...props, stripe: backgroundColor, end: event.end}
+      };
     });
+    const windows = data.windows.map(interval => ({
+      ...interval,
+      extendedProps: {windowStart: interval.start, windowEnd: interval.end}
+    }));
+    const hours = calendarHours(data);
     const selectedDates = {date, firstDay: new Date(date).getUTCDay()};
     const columnWidth = data.view === "week" ? "124px" : data.resources.length > 4 ? "188px" : undefined;
 
-    if (!this.calendar || this.data.branch !== data.branch || this.data.view !== data.view) {
+    const previous = this.data;
+    this.data = data;
+    this.slotMenu?.remove();
+    if (!this.calendar || previous.branch !== data.branch || previous.view !== data.view) {
       if (this.calendar) window.EventCalendar.destroy(this.calendar);
       this.calendar = window.EventCalendar.create(this.el, {
         ...selectedDates,
@@ -424,30 +585,35 @@ const journalCalendar = {
         columnWidth,
         slotDuration: {minutes: step},
         slotLabelInterval: "01:00",
-        scrollTime: "08:00",
+        ...hours,
+        scrollTime: hours.slotMinTime,
+        pointer: data.view !== "list",
         editable: true,
         eventDurationEditable: false,
         eventStartEditable: true,
         resources: data.resources,
-        events: [...data.windows, ...events],
-        dateClick: info => {
-          if (!info.resource) return;
-          const starts = info.dateStr;
-          const staff = String(info.resource.id);
-          if (!this.data.windows.some(window => window.resourceId === staff &&
-              starts >= window.start.slice(0, 19) && starts < window.end.slice(0, 19))) return;
-          this.remember("journal-new-booking");
-          this.pushEvent("calendar-new", {starts, staff_id: staff});
+        events: [...windows, ...events],
+        eventClassNames: ({event}) => {
+          if (event.display !== "pointer") return [];
+          return freeWindowAt(this.data, event.resourceIds[0], slotWallTime(event.start))
+            ? ["journal-free-pointer"] : ["journal-hidden-pointer"];
         },
-        displayEventTime: data.view !== "list",
+        displayEventTime: false,
         eventContent: ({event}) => {
+          if (event.display === "background") return this.windowControl(event);
+          if (event.display === "pointer") {
+            const starts = slotWallTime(event.start);
+            return starts.slice(11, 16) + (bookableStart(this.data, starts) ? "  ＋ Новый сеанс" : "  · Перерыв");
+          }
           const props = event.extendedProps;
           const content = document.createElement("span");
           content.className = data.view === "list" ? "journal-list-entry" : "journal-grid-entry";
           const parts = data.view === "list"
             ? [["time", props.start.slice(11, 16)], ["title", props.customer],
                ["service", props.service], ["performer", props.performer], ["status", props.label]]
-            : [["title", event.title], ["status", props.label]];
+            : [["time", `${props.start.slice(11, 16)}–${props.end.slice(11, 16)}`],
+               ["title", props.service], ["customer", props.customer], ["status", props.label]];
+          content.style.setProperty("--entry-color", props.stripe);
           for (const [kind, text] of parts) {
             const part = document.createElement("span");
             part.className = `journal-event-${kind}`;
@@ -457,17 +623,15 @@ const journalCalendar = {
           return {domNodes: [content]};
         },
         eventDidMount: ({el, event}) => {
-          if (event.display === "background") return;
+          if (event.display === "background" || event.display === "pointer") return;
           el.id = `journal-event-${event.id}`;
           el.tabIndex = 0;
+          if (document.querySelector(".journal-save-result")?.dataset.visitId === String(event.id)) {
+            requestAnimationFrame(() => el.scrollIntoView({block: "nearest", inline: "nearest"}));
+          }
           el.setAttribute("role", "button");
           const time = event.extendedProps.start.slice(11, 16);
           el.setAttribute("aria-label", `${time} · ${event.title} · ${event.extendedProps.performer} · ${event.extendedProps.label}`);
-          el.addEventListener("keydown", key => {
-            if (!["Enter", " "].includes(key.key)) return;
-            key.preventDefault();
-            this.openEvent(event.id);
-          });
         },
         eventClick: ({event}) => { if (event.display !== "background") this.openEvent(event.id); },
         eventDrop: ({event, delta, oldResource, newResource, revert}) => {
@@ -482,16 +646,20 @@ const journalCalendar = {
         }
       });
     } else {
-      for (const [option, value] of Object.entries(selectedDates)) {
-        if (this.data.day !== data.day) this.calendar.setOption(option, value);
+      if (previous.step !== data.step) this.calendar.setOption("slotDuration", {minutes: step});
+      for (const [option, value] of Object.entries(hours)) {
+        if (this.hours[option] !== value) this.calendar.setOption(option, value);
       }
-      if (JSON.stringify(this.data.resources) !== JSON.stringify(data.resources)) {
+      for (const [option, value] of Object.entries(selectedDates)) {
+        if (previous.day !== data.day) this.calendar.setOption(option, value);
+      }
+      if (JSON.stringify(previous.resources) !== JSON.stringify(data.resources)) {
         this.calendar.setOption("resources", data.resources);
         this.calendar.setOption("columnWidth", columnWidth);
       }
-      this.calendar.setOption("events", [...data.windows, ...events]);
+      this.calendar.setOption("events", [...windows, ...events]);
     }
-    this.data = data;
+    this.hours = hours;
     this.signature = signature;
     this.color = color;
     this.el.classList.add("journal-calendar-ready");
@@ -606,6 +774,106 @@ const groupSheet = {
   }
 };
 
+const bookingEditor = {
+  mounted() {
+    this.onClick = event => {
+      const tab = event.target.closest("[data-booking-tab]");
+      if (tab) this.selectPanel(tab.dataset.bookingTab);
+      if (event.target.closest("[data-booking-submit]")) this.checkBooking(event);
+    };
+    this.onKeydown = event => {
+      const tab = event.target.closest("[data-booking-tab]");
+      if (!tab || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      const tabs = [...this.el.querySelectorAll("[data-booking-tab]")];
+      let index = tabs.indexOf(tab) + (event.key === "ArrowLeft" ? -1 : 1);
+      if (event.key === "Home") index = 0;
+      if (event.key === "End") index = tabs.length - 1;
+      const next = tabs[(index + tabs.length) % tabs.length];
+      event.preventDefault();
+      this.selectPanel(next.dataset.bookingTab);
+      next.focus();
+    };
+    this.onSubmit = event => {
+      if (event.target.matches(".booking-fields")) this.checkBooking(event);
+    };
+    this.onInvalid = event => {
+      // A native submit can validate several hidden panels in the same pass.
+      if (!event.target.closest(".booking-fields")) return;
+      event.preventDefault();
+      if (this.showingInvalid) return;
+      this.showingInvalid = true;
+      queueMicrotask(() => { this.showingInvalid = false; });
+      this.showIssue(event.target.closest("[data-booking-panel]").dataset.bookingPanel,
+        event.target.validationMessage, event.target);
+    };
+    this.onInput = () => {
+      this.el.querySelector("[data-booking-validation]").hidden = true;
+    };
+    this.el.addEventListener("click", this.onClick, true);
+    this.el.addEventListener("keydown", this.onKeydown);
+    this.el.addEventListener("submit", this.onSubmit, true);
+    this.el.addEventListener("invalid", this.onInvalid, true);
+    this.el.addEventListener("input", this.onInput);
+    this.updated();
+  },
+
+  updated() {
+    if (this.source !== this.el.dataset.source) {
+      this.source = this.el.dataset.source;
+      this.panel = this.el.dataset.initialPanel;
+    }
+    this.selectPanel(this.panel);
+  },
+
+  selectPanel(panel) {
+    if (this.panel !== panel) this.el.querySelector(".booking-workspace").scrollTop = 0;
+    this.panel = this.el.dataset.panel = panel;
+    for (const tab of this.el.querySelectorAll("[data-booking-tab]")) {
+      const active = tab.dataset.bookingTab === panel;
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+    }
+  },
+
+  showIssue(panel, text, field) {
+    this.selectPanel(panel);
+    const message = this.el.querySelector("[data-booking-validation]");
+    message.textContent = text;
+    message.hidden = false;
+    field?.focus();
+  },
+
+  checkBooking(event) {
+    const form = this.el.querySelector(".booking-fields");
+    // Run in workflow order, including empty search results with no radio inputs.
+    for (const [panel, name, message] of [
+      ["time", "performer", "Выберите сотрудника."],
+      ["time", "day", "Укажите дату записи."],
+      ["time", "time", "Укажите время начала."],
+      ["service", "service", "Выберите услугу."],
+      ["customer", "customer", "Выберите клиента или создайте нового."]
+    ]) {
+      const section = this.el.querySelector(`[data-booking-panel="${panel}"]`);
+      if (!section) continue;
+      const field = form.querySelector(`[name="entry[${name}]"]`);
+      const radio = panel !== "time";
+      if (radio ? form.querySelector(`input[name="entry[${name}]"]:checked`) : field?.validity.valid) continue;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.showIssue(panel, message, (field?.type !== "hidden" && field) || section.querySelector("input,button"));
+      return;
+    }
+  },
+
+  destroyed() {
+    this.el.removeEventListener("click", this.onClick, true);
+    this.el.removeEventListener("keydown", this.onKeydown);
+    this.el.removeEventListener("submit", this.onSubmit, true);
+    this.el.removeEventListener("invalid", this.onInvalid, true);
+    this.el.removeEventListener("input", this.onInput);
+  }
+};
+
 if (csrf) {
   // LiveView handles history traversal after the workplace has checked for an unsaved draft.
   window.addEventListener("popstate", (event) => guardPopState?.(event), true);
@@ -631,7 +899,7 @@ if (csrf) {
         if (from.matches("details.admin-detail[id]") && from.id === to.id) to.open = from.open;
       }
     },
-    hooks: {CommentDraft: commentDraft, Workplace: workplace, AdminForms: adminForms, JournalCalendar: journalCalendar, GroupSheet: groupSheet}
+    hooks: {BookingEditor: bookingEditor, CommentDraft: commentDraft, Workplace: workplace, AdminForms: adminForms, JournalCalendar: journalCalendar, GroupSheet: groupSheet}
   });
   socket.connect();
 }

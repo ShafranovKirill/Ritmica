@@ -36,20 +36,10 @@
     </ol>
   </section>
 
-  <nav :if={@kind == :new} class="work-tabs" aria-label="Действия со временем">
-    <SaladUI.Button.button variant="outline"
-      :for={{mode, label} <- [{"book", "Запись"}, {"break", "Перерыв"}]}
-      type="button"
-      class="work-button work-outline"
-      phx-click="action"
-      phx-target={@myself}
-      phx-value-mode={mode}
-      aria-pressed={@mode == mode}
-    >
-      {label}
-    </SaladUI.Button.button>
-  </nav>
-  <div :if={@mode} class="work-stack">
+  <%= if @kind == :new do %>
+    {journal_editor_new(assigns)}
+  <% end %>
+  <div :if={@mode && @kind != :new} class="work-stack">
     <h3 :if={@kind == :visit}>{action_label(@mode)}</h3>
     <form
       id={"#{@id}-form"}
@@ -59,7 +49,7 @@
       class="work-stack"
     >
       <input type="hidden" name="key" value={@key} />
-      <div :if={@mode in ["book", "move", "repeat", "break"]} class="journal-fields">
+      <div :if={@mode in ["move", "repeat"]} class="journal-fields">
         <label class="work-field">
           <span>{if @mode == "repeat", do: "Дата первого повторения", else: "Дата"}</span>
           <input type="date" name="entry[day]" value={@form["day"]} required />
@@ -77,10 +67,6 @@
         <datalist :if={@mode != "repeat"} id={"#{@id}-times"}>
           <option :for={slot <- @slots} value={clock(slot.starts_at, @context.branch)}></option>
         </datalist>
-        <label :if={@mode == "break"} class="work-field">
-          <span>Окончание</span>
-          <input type="time" name="entry[end]" value={@form["end"]} required />
-        </label>
         <label :if={@mode != "repeat"} class="work-field">
           <span>Исполнитель</span>
           <select name="entry[performer]" required>
@@ -91,19 +77,6 @@
               selected={@form["performer"] == to_string(person.id)}
             >
               {person.name}
-            </option>
-          </select>
-        </label>
-        <label :if={@mode == "book"} class="work-field">
-          <span>Услуга</span>
-          <select name="entry[service]" required>
-            <option value="">Выберите услугу</option>
-            <option
-              :for={service <- @context.services}
-              value={service.id}
-              selected={@form["service"] == to_string(service.id)}
-            >
-              {service.name}
             </option>
           </select>
         </label>
@@ -131,7 +104,7 @@
         </label>
       </div>
 
-      <div :if={@mode in ["book", "move"]} class="work-stack">
+      <div :if={@mode == "move"} class="work-stack">
         <% matching = selected_slots(assigns) %>
         <% offsets = offset_options(assigns) %>
         <label :if={offsets != []} class="work-field">
@@ -182,39 +155,6 @@
         >
           Для этого начала нет свободного окна в текущей выборке.
         </p>
-      </div>
-
-      <div :if={@mode == "book"} class="work-stack">
-        <label class="work-field">
-          <span>Поиск клиента по имени</span>
-          <input
-            type="search"
-            name="entry[query]"
-            value={@form["query"]}
-            maxlength="160"
-            phx-debounce="250"
-          />
-        </label>
-        <label class="work-field">
-          <span>Клиент</span>
-          <select name="entry[customer]" required>
-            <option value="">Выберите клиента</option>
-            <% clients =
-              Enum.uniq_by(Enum.reject([@selected_customer | @customers], &is_nil/1), & &1.id) %>
-            <option
-              :for={client <- clients}
-              value={client.id}
-              selected={@form["customer"] == to_string(client.id)}
-            >
-              {client.name} {Map.get(client, :phone)}
-            </option>
-          </select>
-        </label>
-        <p :if={@customers == []} class="work-hint">По этому запросу клиентов нет.</p>
-        <label class="work-field">
-          <span>Комментарий к записи</span>
-          <textarea name="entry[comment]" rows="3" maxlength="5000">{@form["comment"]}</textarea>
-        </label>
       </div>
 
       <fieldset :if={@mode == "attendance"} class="work-stack journal-fieldset">
@@ -332,25 +272,5 @@
       </div>
     </form>
 
-    <details :if={@mode == "book"} class="work-card admin-detail" id={"#{@id}-customer"}>
-      <summary>Новый клиент</summary>
-      <form phx-submit="create-customer" phx-target={@myself} class="work-stack">
-        <label class="work-field">
-          <span>Имя</span>
-          <input name="customer[name]" required maxlength="160" />
-        </label>
-        <label class="work-field">
-          <span>Телефон</span>
-          <input name="customer[phone]" type="tel" required maxlength="32" />
-        </label>
-        <p :if={@customer_error} class="work-alert" role="alert">{@customer_error}</p>
-        <p :if={@selected_customer} class="work-hint" role="status">
-          Выбран клиент {@selected_customer.name}.
-        </p>
-        <SaladUI.Button.button variant="outline" class="work-button work-outline" phx-disable-with="Создаём…">
-          Создать и выбрать
-        </SaladUI.Button.button>
-      </form>
-    </details>
   </div>
 </div>

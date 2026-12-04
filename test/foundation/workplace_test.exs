@@ -242,6 +242,33 @@ defmodule Ritmica.WorkplaceTest do
     assert has_element?(view, "#open-visit-#{id}")
   end
 
+  test "the booking editor can create and keep one customer before staff selection" do
+    s = studio("booking-quick-customer")
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?new=1"
+    {:ok, view, _} = live(staff_conn(s.owner, "quick-customer@example.test"), path)
+    assert has_element?(view, "#new-journal-entry-editor[data-initial-panel=time]")
+    render_click(element(view, "#new-journal-entry button", "Новый клиент"))
+
+    [key] =
+      view
+      |> render()
+      |> LazyHTML.from_document()
+      |> LazyHTML.query("input[name=customer_key]")
+      |> LazyHTML.attribute("value")
+
+    attrs = %{"name" => "Тестовый клиент", "phone" => "+79990002211"}
+    view |> form("#new-journal-entry-customer", customer: attrs) |> render_submit()
+
+    assert {:ok, customer} =
+             Ritmica.Customers.create(s.owner.id, s.org.id, s.branch.id, attrs, key)
+
+    assert is_nil(customer.performer_id)
+    assert has_element?(view, "input[name='entry[customer]'][value='#{customer.id}'][checked]")
+
+    %{id: id} = Repo.get_by!(Ritmica.Customers.Customer, phone: attrs["phone"])
+    assert id == customer.id
+  end
+
   test "journal creation keeps the losing draft and relocation uses the visit revision" do
     s = studio("journal-stage-three")
     trainer = performer(s)
@@ -276,6 +303,10 @@ defmodule Ritmica.WorkplaceTest do
     }
 
     a |> form("#new-journal-entry-form", entry: entry) |> render_submit()
+    assert_patch(a, journal)
+    assert has_element?(a, ".journal-save-result", "Запись создана")
+    refute has_element?(a, "#new-booking-sheet")
+    a |> element(".journal-save-result a", "Открыть визит") |> render_click()
     visit_path = assert_patch(a)
     assert visit_path =~ "&staff=#{trainer.id}&view=week"
     assert visit_path =~ "/visits/"
@@ -315,6 +346,43 @@ defmodule Ritmica.WorkplaceTest do
     assert DateTime.compare(starts_at, moment(s, ~T[12:00:00])) == :eq
     a |> element("#visit-sheet a", "Вернуться в журнал") |> render_click()
     assert_patch(a, journal)
+  end
+
+  test "a break selected in a free slot returns to the journal and splits the free window" do
+    s = studio("journal-slot-break")
+    trainer = performer(s)
+    shift(s, trainer)
+    day = Date.to_iso8601(s.day)
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{day}&view=day"
+    {:ok, view, _} = live(staff_conn(s.owner, "slot-break@example.test"), path)
+
+    render_hook(view, "calendar-new", %{
+      "starts" => "#{day}T11:00:00",
+      "staff_id" => to_string(trainer.id),
+      "kind" => "break"
+    })
+
+    assert assert_patch(view) =~ "kind=break"
+    assert has_element?(view, "input[name='entry[end]'][value='11:30']")
+    view |> form("#new-journal-entry-form") |> render_submit()
+    assert_patch(view, path)
+    assert has_element?(view, ".journal-save-result", "Перерыв добавлен")
+    refute has_element?(view, "#new-booking-sheet")
+
+    assert {:ok, %{windows: windows}} =
+             Ritmica.Scheduling.Journal.free_windows(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               s.day,
+               1,
+               %{}
+             )
+
+    refute Enum.any?(windows, fn window ->
+             DateTime.compare(window.from, moment(s, ~T[11:00:00])) != :gt &&
+               DateTime.compare(window.to, moment(s, ~T[11:00:00])) == :gt
+           end)
   end
 
   test "visit actions preview and save repeats, add notes once, and enforce the performer scope" do

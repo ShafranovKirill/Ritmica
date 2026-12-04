@@ -15,7 +15,7 @@ defmodule RitmicaWeb.WorkplaceLive do
   @payment_filters Map.new(@payment_options, fn {value, _} -> {value, String.to_atom(value)} end)
   @statuses ~w(waiting acknowledged arrived completed cancelled no_show payment_hold)a
   @journal_params ~w(day view performer staff service status payment_status color)
-  @new_params ~w(new starts staff_id)
+  @new_params ~w(new starts staff_id kind)
   @colors ~w(status service performer)
 
   @impl true
@@ -40,6 +40,8 @@ defmodule RitmicaWeb.WorkplaceLive do
        feed_url: nil,
        feed_active?: false,
        feed_notice: nil,
+       journal_result: nil,
+       pending_result: nil,
        new_booking: nil,
        dropped_slot: nil,
        dropped_visit: nil,
@@ -67,7 +69,15 @@ defmodule RitmicaWeb.WorkplaceLive do
 
   @impl true
   def handle_params(params, _uri, socket),
-    do: {:noreply, socket |> assign(params: params) |> refresh()}
+    do:
+      {:noreply,
+       socket
+       |> assign(
+         params: params,
+         journal_result: socket.assigns.pending_result,
+         pending_result: nil
+       )
+       |> refresh()}
 
   @impl true
   def handle_event(
@@ -107,7 +117,7 @@ defmodule RitmicaWeb.WorkplaceLive do
     end
   end
 
-  def handle_event("calendar-new", %{"starts" => starts, "staff_id" => performer}, socket) do
+  def handle_event("calendar-new", %{"starts" => starts, "staff_id" => performer} = slot, socket) do
     %{organization: org, branch: branch, visit: visit} = socket.assigns
 
     if authenticated?(socket) && org && org.role != :performer && branch && !visit &&
@@ -115,7 +125,7 @@ defmodule RitmicaWeb.WorkplaceLive do
       params =
         Map.merge(
           journal_params(socket.assigns),
-          %{"new" => "1", "starts" => starts, "staff_id" => performer}
+          %{"new" => "1", "starts" => starts, "staff_id" => performer, "kind" => slot["kind"]}
         )
 
       {:noreply, push_patch(socket, to: journal_path(org.id, branch.id, params))}
@@ -222,11 +232,20 @@ defmodule RitmicaWeb.WorkplaceLive do
     end
   end
 
+  def handle_event("dismiss-journal-result", _, socket),
+    do: {:noreply, assign(socket, journal_result: nil)}
+
   def handle_event(_, _, socket), do: {:noreply, refresh(socket)}
 
   @impl true
   def handle_info(message, socket) when message in [:visit_changed, :workplace_access_changed],
     do: {:noreply, refresh(socket)}
+
+  def handle_info({:journal_created, id, day}, socket),
+    do: {:noreply, return_to_saved_day(socket, day, {:booking, id})}
+
+  def handle_info({:journal_break_saved, day}, socket),
+    do: {:noreply, return_to_saved_day(socket, day, :break)}
 
   def handle_info({:journal_saved, id}, socket) do
     %{organization: org} = socket.assigns
@@ -240,6 +259,18 @@ defmodule RitmicaWeb.WorkplaceLive do
     else
       {:noreply, refresh(socket)}
     end
+  end
+
+  defp return_to_saved_day(socket, saved_day, result) do
+    %{organization: org, branch: branch, day: first, view: view} = socket.assigns
+    day = selected_day(saved_day, first)
+    current_period = Date.range(first, Date.add(first, period_size(view) - 1))
+    params = journal_params(socket.assigns)
+    params = if day in current_period, do: params, else: Map.put(params, "day", day)
+
+    socket
+    |> assign(pending_result: result)
+    |> push_patch(to: journal_path(org.id, branch.id, params), replace: true)
   end
 
   defp journal_title(:performer), do: "Мой график"
@@ -715,7 +746,11 @@ defmodule RitmicaWeb.WorkplaceLive do
   end
 
   defp new_booking(%{role: role}, %{"new" => "1"} = params) when role != :performer,
-    do: %{"local" => params["starts"], "performer" => params["staff_id"]}
+    do: %{
+      "local" => params["starts"],
+      "performer" => params["staff_id"],
+      "kind" => params["kind"]
+    }
 
   defp new_booking(_, _), do: nil
 
@@ -751,12 +786,18 @@ defmodule RitmicaWeb.WorkplaceLive do
               & &1.id
             )
 
+      now = DateTime.utc_now()
+      today = now |> DateTime.shift_zone!(branch.time_zone) |> DateTime.to_date()
+
       {:ok,
        %{
          branch: branch.id,
          day: Date.to_iso8601(day),
          view: view,
          step: branch.booking_step_minutes,
+         earliest:
+           calendar_time(DateTime.add(now, branch.booking_notice_minutes, :minute), branch),
+         lastDay: Date.to_iso8601(Date.add(today, branch.booking_horizon_days)),
          resources: Enum.map(people, &%{id: to_string(&1.id), title: &1.name}),
          windows:
            Enum.map(windows, fn window ->

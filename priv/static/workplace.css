@@ -313,6 +313,90 @@ body:has(.admin-screen) { margin: 0; background: var(--background); color: var(-
   .journal-list-entry .journal-event-performer { grid-column: 2; grid-row: 3; }
   .journal-list-entry .journal-event-status { grid-column: 3; grid-row: 1; }
 }
+/* The appointment editor follows the time / service / customer workflow. */
+#new-booking-sheet.booking-dialog {
+  width:min(78rem,calc(100vw - 3rem)); height:min(46rem,calc(100dvh - 3rem));
+  margin:auto; border:1px solid var(--border); border-radius:1rem;
+  background:var(--background); box-shadow:0 20px 90px #120f173d; overflow:hidden;
+}
+.booking-dialog .work-sheet-heading { background:var(--surface); border-bottom:1px solid var(--border); padding:1rem 1.25rem; align-items:center; }
+.booking-editor-container, .booking-editor-container .work-journal-editor, .booking-editor {
+  display:flex; flex:1; flex-direction:column; min-height:0;
+}
+.booking-editor-container .work-journal-editor { margin:0; }
+.booking-editor .booking-modes { margin:.75rem 1rem; flex:none; }
+.booking-modes .work-button { min-height:2rem; padding:.25rem .85rem; border:0; box-shadow:none; background:transparent; color:var(--muted); }
+.booking-modes .work-button[aria-pressed=true] { color:var(--ink); background:var(--surface); box-shadow:0 1px 3px #0001; }
+.booking-panel-tabs { display:none; }
+@media (max-width:760px) {
+  .booking-panel-tabs {
+    display:flex; flex:none; gap:.3rem; padding:.3rem .75rem .65rem;
+    border-bottom:1px solid var(--border); margin-bottom:.65rem;
+  }
+  .booking-panel-tabs button {
+    flex:1; min-height:2.45rem; border:0; border-radius:.45rem;
+    color:var(--muted); background:transparent; font:inherit; font-weight:580; cursor:pointer;
+  }
+  .booking-panel-tabs button[aria-selected="true"] { color:var(--primary-hover); background:var(--accent); }
+  .booking-editor[data-panel] .booking-workspace { display:block; }
+  .booking-editor[data-panel] [data-booking-panel] { display:none; }
+  .booking-editor[data-panel=time] [data-booking-panel=time],
+  .booking-editor[data-panel=service] [data-booking-panel=service],
+  .booking-editor[data-panel=customer] [data-booking-panel=customer] { display:flex; }
+  .booking-editor[data-panel] .booking-options { max-height:none; overflow:visible; }
+}
+.booking-workspace {
+  display:grid; grid-template-columns:minmax(13rem,.85fr) minmax(17rem,1.3fr) minmax(15rem,1fr);
+  flex:1; min-height:0; overflow:auto; gap:.65rem; padding:0 1rem 1rem;
+}
+.booking-fields { display:contents; }
+.booking-section {
+  display:flex; flex-direction:column; align-items:stretch; align-self:stretch; gap:.85rem; min-width:0;
+  background:var(--surface); border:1px solid var(--border); border-radius:.75rem; padding:1rem;
+}
+.booking-section h3 { font-size:1.04rem; line-height:1.3; }
+.booking-section-header { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:.45rem; }
+.booking-section-header .work-button { font-size:.8rem; min-height:1.95rem; padding:.25rem .5rem; }
+.booking-time { grid-column:1; grid-row:1; }
+.booking-services { grid-column:2; grid-row:1; }
+.booking-customer { grid-column:3; grid-row:1; }
+.booking-clock { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
+.booking-end output { display:grid; align-items:center; min-height:2.55rem; padding:.43rem .62rem; border-radius:.5rem; background:var(--background); font-variant-numeric:tabular-nums; }
+.booking-options { display:grid; align-content:start; }
+.booking-option { display:flex; gap:.65rem; align-items:center; padding:.65rem .5rem; cursor:pointer; border-bottom:1px solid var(--border); }
+.booking-option:last-child { border-bottom-color:transparent; }
+.booking-option:hover { background:var(--background); }
+.booking-option:has(input:checked) { border-radius:.45rem; background:var(--accent); }
+.booking-option input { margin:0; flex:none; width:1rem; height:1rem; accent-color:var(--primary-hover); }
+.booking-option strong { font-weight:580; font-size:.9rem; }
+.booking-option small { display:block; font-size:.78rem; color:var(--muted); }
+.booking-price { font-size:.83rem; white-space:nowrap; margin-left:auto; }
+.booking-unavailable { color:var(--error); font-size:.85rem; }
+.booking-footer { flex:none; display:flex; align-items:center; justify-content:space-between; gap:.6rem; padding:.8rem 1.25rem max(.8rem,env(safe-area-inset-bottom)); border-top:1px solid var(--border); background:var(--surface); }
+.booking-footer > div { min-width:0; }
+.booking-break { grid-template-columns:minmax(0,32rem); }
+#new-booking-sheet.booking-dialog:has(.booking-break) {
+  width:min(30rem,calc(100vw - 1rem)); height:auto; max-height:calc(100dvh - 1rem);
+}
+.booking-break .booking-time { overflow:auto; }
+@media (min-width:901px) {
+  .booking-workspace { grid-template-rows:minmax(0,1fr); }
+  .booking-section { overflow:auto; }
+}
+@media (max-width:900px) {
+  #new-booking-sheet.booking-dialog { width:calc(100vw - 1rem); height:calc(100dvh - 1rem); }
+  .booking-workspace { grid-template-columns:repeat(2,minmax(0,1fr)); align-content:start; }
+  .booking-customer { grid-column:1/-1; grid-row:2; }
+}
+@media (max-width:600px) {
+  #new-booking-sheet.booking-dialog { width:100vw; height:100dvh; border:0; border-radius:0; }
+  .booking-workspace { display:flex; flex-direction:column; padding:0 .75rem .75rem; }
+  .booking-section { padding:.85rem; }
+  .booking-options { max-height:13rem; overflow-y:auto; }
+  .booking-footer { flex-wrap:wrap; padding-inline:.75rem; }
+  .booking-footer .work-button { margin-left:auto; }
+}
+
 .work-journal-editor { margin-top: 1.15rem; }
 .work-journal-editor h3 { margin: .25rem 0; }
 .work-journal-editor details { padding: .75rem; }
@@ -479,4 +563,48 @@ html[data-theme=dark] .work-danger { background:#9a3244; }
   .ops-clients td { padding:0; border:0; }
   .ops-clients td[data-label] { display:flex; justify-content:space-between; gap:.5rem; font-size:.8rem; }
   .ops-clients td[data-label]::before { content:attr(data-label); color:var(--muted); }
+}
+
+.journal-calendar .ec-pointer.journal-hidden-pointer { display:none; }
+.journal-calendar .ec-pointer.journal-free-pointer {
+  inline-size:100%; min-width:0; border:1px dashed var(--focus); border-radius:4px;
+  background:var(--accent) !important; color:var(--primary-hover); font-size:.8rem; font-weight:650;
+  display:flex; align-items:center; padding-inline:.55rem; overflow:hidden; white-space:nowrap;
+}
+.journal-free-pointer .ec-event-body { overflow:hidden; text-overflow:ellipsis; }
+.journal-window-control:not(:focus-visible) { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+.journal-window-control:focus-visible { background:var(--accent); color:var(--ink); border:0; padding:.25rem .4rem; }
+.journal-slot-menu {
+  position:fixed; inset:auto; margin:0; width:min(15rem,calc(100vw - 1rem)); padding:.65rem;
+  border:1px solid var(--border); border-radius:.65rem; background:var(--surface);
+  color:var(--ink); box-shadow:0 6px 24px #15151929; font-size:.87rem;
+}
+.journal-slot-menu:popover-open { display:grid; grid-template-columns:1fr auto; align-items:center; gap:.65rem; }
+.journal-slot-menu strong { min-width:0; overflow-wrap:anywhere; font-weight:600; }
+.journal-slot-menu span { font-variant-numeric:tabular-nums; color:var(--muted); }
+.journal-slot-menu select { background:var(--surface); color:var(--ink); border:1px solid var(--border); border-radius:.4rem; }
+.journal-slot-menu button { grid-column:1/-1; background:var(--accent); color:var(--primary-hover); font:inherit; font-weight:650; border:0; border-radius:.4rem; min-height:2.4rem; cursor:pointer; }
+.journal-slot-menu button:hover { background:var(--primary); color:var(--on-primary); }
+
+.journal-save-result {
+  position:fixed; z-index:12; left:50%; transform:translateX(-50%); top:1rem;
+  display:flex; align-items:center; gap:.9rem; padding:.6rem .65rem .6rem 1rem;
+  border:1px solid var(--border); border-radius:.6rem; background:var(--ink); color:var(--surface);
+  box-shadow:0 6px 24px #0003; white-space:nowrap; font-size:.88rem;
+}
+.journal-save-result .work-inline-link { color:inherit; text-decoration:underline; }
+.journal-save-result button { border:0; color:inherit; background:none; font-size:1.2rem; }
+.journal-slot-menu button[data-slot-action="break"] { background:var(--surface); color:var(--ink); border:1px solid var(--border); }
+.journal-slot-menu button[data-slot-action="break"]:hover { background:var(--hover); }
+.journal-calendar .ec-time-grid .ec-event:has(.journal-grid-entry) { padding:0; border-radius:.3rem; }
+.journal-grid-entry { display:grid; align-content:start; gap:.1rem; height:100%; overflow:hidden; padding:.22rem .45rem; border-inline-start:3px solid var(--entry-color); color:var(--ink); }
+.journal-grid-entry > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.15; }
+.journal-grid-entry .journal-event-time { font-size:.72rem; font-weight:650; font-variant-numeric:tabular-nums; }
+.journal-grid-entry .journal-event-title { font-size:.85rem; }
+.journal-grid-entry .journal-event-status { font-size:.7rem; }
+.journal-calendar .ec-bg-event:has(.journal-window-control) {
+  background-image:repeating-linear-gradient(to bottom,transparent 0 calc(var(--ec-slot-height,24px) - 1px),var(--border) calc(var(--ec-slot-height,24px) - 1px) var(--ec-slot-height,24px));
+}
+.journal-calendar .ec-time-grid .ec-day {
+  background:repeating-linear-gradient(135deg,var(--background) 0 4px,var(--hover) 4px 5px);
 }

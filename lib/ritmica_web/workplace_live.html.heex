@@ -95,6 +95,12 @@
 
         <section :if={@branch && !@error} id="work-journal">
           <% params = journal_params(assigns) %>
+          <div :if={@journal_result} class="journal-save-result" role="status"
+            data-visit-id={if match?({:booking, _}, @journal_result), do: elem(@journal_result, 1)}>
+            <span>{if @journal_result == :break, do: "Перерыв добавлен", else: "Запись создана"}</span>
+            <.link :if={match?({:booking, _}, @journal_result)} patch={visit_path(@organization.id, elem(@journal_result, 1), params)} class="work-inline-link">Открыть визит</.link>
+            <button type="button" phx-click="dismiss-journal-result" aria-label="Скрыть сообщение">×</button>
+          </div>
           <div class="work-journal-header">
             <div>
               <h1 id="journal-heading" tabindex="-1">{journal_title(@organization.role)}</h1>
@@ -487,26 +493,26 @@
     :if={@new_booking && @branch && !@error}
     id="new-booking-sheet"
     phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
-    class="work-sheet work-visit-sheet"
+    class="work-sheet booking-dialog"
     aria-labelledby="new-booking-title"
   >
     <% return_to = journal_path(@organization.id, @branch.id, journal_params(assigns)) %>
     <div class="work-sheet-heading">
       <div>
         <h2 id="new-booking-title">Новая запись</h2>
-        <p class="work-hint">{@branch.name} · {@branch.time_zone}</p>
+        <p class="work-hint">{@organization.name} · {@branch.name}</p>
       </div>
       <.link
         patch={return_to}
         replace
         data-close-visit
         aria-label="Закрыть новую запись"
-        class="work-button work-outline"
+        class="work-button work-outline work-close"
       >
         ×
       </.link>
     </div>
-    <div class="work-sheet-body">
+    <div class="booking-editor-container">
       <.live_component
         module={RitmicaWeb.JournalEditor}
         id="new-journal-entry"

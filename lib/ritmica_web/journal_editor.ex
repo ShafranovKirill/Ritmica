@@ -2,19 +2,27 @@ defmodule RitmicaWeb.JournalEditor do
   @moduledoc false
   use Phoenix.LiveComponent
 
-  alias Ritmica.{Bookings, Customers, Notes, Scheduling, Workplace}
+  alias Ritmica.{Bookings, Catalog, Customers, Notes, Scheduling, Workplace}
+
+  embed_templates("journal_editor_new.html")
   alias Ritmica.Scheduling.{Calendar, Recurrence, Visit}
 
   @attendance %{"waiting" => :waiting, "acknowledged" => :acknowledged, "arrived" => :arrived}
 
   @impl true
   def update(assigns, socket) do
-    first? = !Map.has_key?(socket.assigns, :context)
+    reset? =
+      !Map.has_key?(socket.assigns, :context) ||
+        (assigns.kind == :new &&
+           (assigns.initial != socket.assigns.initial ||
+              assigns.context.branch.id != socket.assigns.context.branch.id))
+
     socket = assign(socket, assigns)
 
-    if first? do
+    if reset? do
       mode =
         cond do
+          assigns.kind == :new && assigns.initial["kind"] == "break" -> "break"
           assigns.kind == :new -> "book"
           assigns.kind == :notes -> "note"
           assigns.initial -> "move"
@@ -49,7 +57,7 @@ defmodule RitmicaWeb.JournalEditor do
     allowed =
       if socket.assigns.kind == :new, do: ["book", "break"], else: actions(socket.assigns.context)
 
-    if mode in allowed, do: reset(socket, mode), else: socket
+    if mode in allowed and mode != socket.assigns.mode, do: reset(socket, mode), else: socket
   end
 
   defp dispatch("dismiss", _, socket), do: reset(socket, nil)
@@ -108,7 +116,12 @@ defmodule RitmicaWeb.JournalEditor do
             )
           end
 
-          send(self(), {:journal_saved, id})
+          case mode do
+            "book" -> send(self(), {:journal_created, id, attrs["day"]})
+            "break" -> send(self(), {:journal_break_saved, attrs["day"]})
+            _ -> send(self(), {:journal_saved, id})
+          end
+
           socket |> reset(if(mode in ["note", "break"], do: mode)) |> assign(notice: notice)
 
         {:error, reason} ->
@@ -121,23 +134,25 @@ defmodule RitmicaWeb.JournalEditor do
     end
   end
 
-  defp dispatch("create-customer", %{"customer" => attrs}, %{assigns: %{mode: "book"}} = socket) do
+  defp dispatch(
+         "create-customer",
+         %{"customer" => attrs, "customer_key" => key},
+         %{assigns: %{mode: "book", adding_customer: true, customer_key: key}} = socket
+       )
+       when is_map(attrs) do
     %{context: ctx, form: form} = socket.assigns
+    attrs = Map.take(attrs, ["name", "phone"])
 
     attrs =
       case positive_id(form["performer"]) do
         {:ok, id} -> Map.put(attrs, "performer_id", id)
-        error -> error
+        _ -> attrs
       end
 
-    result =
-      if is_map(attrs),
-        do: Customers.create(ctx.actor, ctx.organization.id, ctx.branch.id, attrs),
-        else: {:error, :invalid_performer}
-
-    case result do
+    case Customers.create(ctx.actor, ctx.organization.id, ctx.branch.id, attrs, key) do
       {:ok, customer} ->
         assign(socket,
+          adding_customer: false,
           selected_customer: customer,
           form: Map.put(form, "customer", to_string(customer.id)),
           customer_error: nil
@@ -147,6 +162,17 @@ defmodule RitmicaWeb.JournalEditor do
         assign(socket, customer_error: error_message(reason, ctx.branch))
     end
   end
+
+  defp dispatch("new-customer", _, %{assigns: %{mode: "book"}} = socket),
+    do:
+      assign(socket,
+        adding_customer: true,
+        customer_error: nil,
+        customer_key: Workplace.random_token()
+      )
+
+  defp dispatch("existing-customer", _, %{assigns: %{mode: "book"}} = socket),
+    do: assign(socket, adding_customer: false, customer_error: nil)
 
   defp dispatch(_, _, socket), do: socket
 
@@ -191,6 +217,9 @@ defmodule RitmicaWeb.JournalEditor do
       customers: [],
       notes: [],
       selected_customer: nil,
+      adding_customer: false,
+      customer_key: nil,
+      offerings: if(mode == "book", do: offerings(ctx), else: []),
       customer_error: nil,
       choice_error: nil
     )
@@ -216,11 +245,22 @@ defmodule RitmicaWeb.JournalEditor do
         _ -> []
       end
 
+    selected =
+      Enum.find([socket.assigns.selected_customer | socket.assigns.customers], fn
+        nil -> false
+        client -> to_string(client.id) == form["customer"]
+      end)
+
     customers = if mode == "book", do: search_customers(ctx, form["query"] || ""), else: {:ok, []}
 
     case customers do
       {:ok, rows} ->
-        assign(socket, slots: slots, customers: rows, choice_error: nil)
+        assign(socket,
+          slots: slots,
+          customers: rows,
+          selected_customer: selected,
+          choice_error: nil
+        )
 
       {:error, _} ->
         assign(socket,
@@ -232,6 +272,33 @@ defmodule RitmicaWeb.JournalEditor do
   end
 
   defp load_choices(socket), do: socket
+
+  defp offerings(ctx) do
+    case Catalog.list_offerings(ctx.actor, ctx.organization.id, ctx.branch.id) do
+      {:ok, rows} -> rows
+      _ -> []
+    end
+  end
+
+  defp service_matches?(service, query) do
+    String.contains?(String.downcase(service.name), String.downcase(String.trim(query || "")))
+  end
+
+  defp booking_services(assigns) do
+    services = Map.new(assigns.context.services, &{&1.id, &1})
+    staff = assigns.form["performer"]
+
+    assigns.offerings
+    |> Enum.filter(&(staff in [nil, ""] || to_string(&1.performer_id) == staff))
+    |> Enum.uniq_by(& &1.service_id)
+    |> Enum.flat_map(fn offer ->
+      case services[offer.service_id] do
+        nil -> []
+        service -> [{service, offer}]
+      end
+    end)
+    |> Enum.sort_by(fn {service, _} -> service.name end)
+  end
 
   defp available_slots(%{visit: %{id: id}} = ctx, day, staff, _service),
     do:
@@ -249,13 +316,19 @@ defmodule RitmicaWeb.JournalEditor do
       Scheduling.availability(ctx.actor, ctx.organization.id, ctx.branch.id, service, day, staff)
 
   defp search_customers(ctx, value) when is_binary(value) do
-    case Customers.search(ctx.actor, ctx.organization.id, ctx.branch.id, {:name, value}) do
+    phone? = contact_access?(ctx.organization) && Regex.match?(~r/^\+?[0-9][0-9 ().-]*$/u, value)
+    criteria = if phone?, do: {:phone, value}, else: {:name, value}
+
+    case Customers.search(ctx.actor, ctx.organization.id, ctx.branch.id, criteria) do
       {:ok, %{rows: rows}} -> {:ok, rows}
+      {:error, :invalid_phone} -> {:ok, []}
       error -> error
     end
   end
 
   defp search_customers(_, _), do: {:error, :invalid_input}
+
+  defp contact_access?(org), do: org.role == :owner || org.view_contacts
 
   defp execute("book", form, ctx, _revision, key, _) when ctx.organization.role != :performer do
     with {:ok, customer} <- positive_id(form["customer"]),
@@ -516,6 +589,19 @@ defmodule RitmicaWeb.JournalEditor do
   defp submit_label("correct"), do: "Подтвердить исправление"
   defp submit_label("note"), do: "Добавить заметку"
   defp submit_label(_), do: "Сохранить отметку"
+
+  defp booking_price(minor, currency) do
+    rubles =
+      minor
+      |> div(100)
+      |> Integer.to_string()
+      |> String.replace(~r/\B(?=(\d{3})+(?!\d))/, " ")
+
+    cents = rem(minor, 100)
+    fraction = if cents == 0, do: "", else: "," <> String.pad_leading(to_string(cents), 2, "0")
+    unit = if currency == "RUB", do: "₽", else: currency
+    rubles <> fraction <> " " <> unit
+  end
 
   defp money(minor), do: :erlang.float_to_binary(minor / 100, decimals: 2)
 
