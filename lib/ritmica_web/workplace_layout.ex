@@ -12,6 +12,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
         <meta name="csrf-token" content={Plug.CSRFProtection.get_csrf_token()} />
         <title>Рабочий кабинет · Ritmica</title>
         <script src="/work-assets/vendor/theme.js"></script>
+        <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-icon.svg" />
         <link rel="stylesheet" href="/work-assets/workplace.css" />
         <script defer src="/work-assets/phoenix.min.js"></script>
         <script defer src="/work-assets/phoenix_live_view.min.js"></script>
@@ -116,11 +117,12 @@ defmodule RitmicaWeb.WorkplaceLayout do
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="referrer" content="no-referrer" />
         <title>Рабочий вход · Ritmica</title>
+        <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-icon.svg" />
         <link rel="stylesheet" href="/work-assets/workplace.css" />
       </head>
       <body class="work-auth">
         <main class="work-auth-main">
-          <a class="work-brand" href="/admin"><span aria-hidden="true">R</span> Ritmica</a>
+          <a class="work-brand" href="/admin"><img src="/work-assets/brand/ritmica.svg" alt="Ritmica" height="32" /></a>
           {render_slot(@inner_block)}
         </main>
       </body>

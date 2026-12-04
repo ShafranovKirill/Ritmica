@@ -633,7 +633,9 @@ defmodule Ritmica.WorkplaceTest do
         refute has_element?(view, ".journal-topline")
       end
 
-      assert has_element?(view, ".work-sidebar-context summary", branch.name)
+      assert has_element?(view, "#work-branch-menu a[href*='add_branch=1']", "Добавить")
+      assert has_element?(view, "#work-branch-menu form[action='/admin/sign-out']")
+      assert has_element?(view, ".work-branch-trigger", branch.name)
       assert has_element?(view, ".work-sidebar [data-theme-toggle]")
       assert has_element?(view, "#work-sidebar-nav a[aria-current=page][href='#{path}']")
 
@@ -647,7 +649,7 @@ defmodule Ritmica.WorkplaceTest do
     trainer_conn = staff_conn(user, "trainer-navigation@example.test")
     assert {:ok, view, _} = live(trainer_conn, clients)
     assert has_element?(view, "#work-sidebar-nav a[href='#{journal}']", "Мой график")
-    refute has_element?(view, ".work-sidebar-context a", s.branch.name)
+    refute has_element?(view, "#work-branch-menu a", s.branch.name)
     refute has_element?(view, "#work-sidebar-nav a[href='#{settings}']")
     refute has_element?(view, "#work-sidebar-nav a[href='#{groups}']")
   end

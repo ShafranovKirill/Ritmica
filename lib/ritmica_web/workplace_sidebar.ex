@@ -25,26 +25,43 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     ~H"""
     <aside class="work-sidebar" aria-label="Боковая панель">
       <div class="work-sidebar-brand">
-        <.link navigate={@home} class="work-brand" aria-label="Ritmica">
-          <span aria-hidden="true">R</span><strong class="work-nav-label">Ritmica</strong>
+        <button :if={@organization} type="button" class="work-branch-trigger"
+          popovertarget="work-branch-menu" aria-label={"Выбор филиала · " <> ((@branch && @branch.name) || @organization.name)}>
+          <img src="/work-assets/brand/ritmica-graphite.svg" alt="" width="32" height="32" />
+          <span class="work-nav-label">{(@branch && @branch.name) || "Выбор филиала"}</span>
+          <.icon name="chevrons-up-down" />
+        </button>
+        <.link :if={!@organization} navigate={@home} class="work-brand" aria-label="Ritmica">
+          <img src="/work-assets/brand/ritmica-graphite.svg" alt="" width="32" height="32" />
         </.link>
         <button type="button" class="work-sidebar-toggle" data-sidebar-toggle aria-controls="work-sidebar-nav"
           aria-label="Развернуть или свернуть меню" aria-expanded="false" title="Развернуть или свернуть меню">
           <.icon name="panel-left" />
         </button>
       </div>
-      <details :if={@organization} class="work-sidebar-context">
-        <summary title={"#{@organization.name} · Выбор филиала"}>
-          <.icon name="map-pin" />
-          <span class="work-nav-label"><strong>{@branch && @branch.name || "Выбор филиала"}</strong><small>{@organization.name}</small></span>
-          <.icon name="chevrons-up-down" />
-        </summary>
-        <div class="work-nav-children">
-          <.link :for={item <- @branches} navigate={branch_target(assigns, item)} class="work-nav-item"
-            aria-current={if @branch && @branch.id == item.id, do: "true"}>{item.name}</.link>
-          <.link navigate="/admin" class="work-nav-item">Сменить организацию</.link>
+      <div :if={@organization} id="work-branch-menu" class="work-branch-menu" popover="auto"
+        aria-label="Организация и филиалы">
+        <div class="work-branch-org">
+          <.link navigate="/admin" title="Сменить организацию">{@organization.name}</.link>
+          <form method="post" action={@home <> "/sign-out"} data-work-signout>
+            <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
+            <button type="submit">Выйти</button>
+          </form>
         </div>
-      </details>
+        <div class="work-branch-heading">
+          <strong>Филиалы</strong>
+          <.link :if={@organization.role == :owner}
+            navigate={StudioLive.path(@organization.id, "branches", @branch && @branch.id, %{"add_branch" => "1"}) <> "#detail-branch-new"}>
+            Добавить
+          </.link>
+        </div>
+        <nav aria-label="Филиалы">
+          <.link :for={item <- @branches} navigate={branch_target(assigns, item)} class="work-nav-item"
+            aria-current={if @branch && @branch.id == item.id, do: "true"}>
+            {item.name}<span :if={@branch && @branch.id == item.id} aria-hidden="true">✓</span>
+          </.link>
+        </nav>
+      </div>
       <ritmica-calendar :if={@branch} data-journal={@calendar_path || journal(@organization, @branch)} data-day={@calendar_date} data-week-start={@week_start}></ritmica-calendar>
       <nav class="work-sidebar-nav" id="work-sidebar-nav" aria-label="Рабочие разделы">
         <div :for={{icon, title, links} <- @groups} class={["work-nav-group", active?(links, @current) && "is-active"]}>
@@ -71,7 +88,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         <button type="button" class="work-nav-item" aria-label="Тёмная тема" aria-pressed="false" title="Тёмная тема" data-theme-toggle>
           <.icon name="moon" /><span class="work-nav-label">Тёмная тема</span>
         </button>
-        <form method="post" action={@home <> "/sign-out"} data-work-signout>
+        <form :if={!@organization} method="post" action={@home <> "/sign-out"} data-work-signout>
           <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
           <button type="submit" class="work-nav-item" title="Выйти" aria-label="Выйти"><.icon name="log-out" /><span class="work-nav-label">Выйти</span></button>
         </form>
