@@ -1,0 +1,127 @@
+defmodule RitmicaWeb.OperationsLive.CustomerEditor do
+  @moduledoc false
+  use Phoenix.LiveComponent
+
+  import RitmicaWeb.AdminFields, only: [field: 1, options: 1]
+  import RitmicaWeb.WorkplaceScope, only: [authenticated?: 1]
+  alias Ritmica.Customers
+  alias RitmicaWeb.AdminFields
+
+  @impl true
+  def mount(socket) do
+    {:ok,
+     assign(socket,
+       purpose: "staff",
+       draft: %{},
+       errors: %{},
+       notice: nil,
+       stale?: false,
+       key: Ecto.UUID.generate()
+     )}
+  end
+
+  @impl true
+  def update(%{data: data} = assigns, socket) do
+    client = data[:client]
+    socket = assign_new(socket, :expected, fn -> client && client.updated_at end)
+    {:ok, socket |> assign(assigns) |> assign(client: client)}
+  end
+
+  @impl true
+  def handle_event("save-client", params, socket) do
+    if authenticated?(socket) do
+      {:noreply, save(socket, params)}
+    else
+      {:noreply, redirect(socket, to: "/admin/sign-in")}
+    end
+  end
+
+  def handle_event(_, _, socket), do: {:noreply, socket}
+
+  defp save(socket, %{"key" => key} = params) when key == socket.assigns.key do
+    %{actor: actor, data: %{org: org, branch: branch}, client: client, expected: expected} =
+      socket.assigns
+
+    attrs = Map.take(params, ~w(name phone performer_id))
+
+    result =
+      if client,
+        do: Customers.update(actor, org.id, client.id, attrs, expected, key),
+        else: Customers.create(actor, org.id, branch.id, attrs, key)
+
+    case result do
+      {:ok, saved} ->
+        send(self(), {:customer_saved, socket.assigns.id, saved.id})
+        push_event(socket, "admin:saved", %{id: "customer-editor"})
+
+      {:error, :stale_customer} ->
+        case Customers.get(actor, org.id, client.id) do
+          {:ok, %{branch_id: branch_id} = current} when branch_id == branch.id ->
+            socket
+            |> assign(
+              client: current,
+              expected: current.updated_at,
+              stale?: true,
+              key: Ecto.UUID.generate()
+            )
+            |> invalid({:error, :stale_customer}, attrs)
+
+          _ ->
+            send(self(), :workplace_access_changed)
+            socket
+        end
+
+      {:error, reason} when reason in [:forbidden, :not_found] ->
+        send(self(), :workplace_access_changed)
+        socket
+
+      error ->
+        invalid(socket, error, attrs)
+    end
+  rescue
+    DBConnection.ConnectionError ->
+      invalid(socket, {:error, :offline}, Map.take(params, ~w(name phone performer_id)))
+  end
+
+  defp save(socket, _), do: socket
+
+  defp invalid(socket, {:error, reason} = error, attrs) do
+    socket
+    |> assign(notice: message(reason), errors: AdminFields.errors(error), draft: attrs)
+    |> push_event("admin:invalid", %{id: "customer-editor"})
+  end
+
+  defp message(:stale_customer),
+    do: "Карточку изменили в другом окне. Сверьте текущие данные перед сохранением."
+
+  defp message(:offline), do: "Не удалось подтвердить сохранение. Повторите попытку."
+  defp message(%Ecto.Changeset{}), do: "Проверьте выделенные поля."
+  defp message(_), do: "Операцию не удалось выполнить. Повторите попытку."
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <div id={"customer-editor-#{@id}"} class="admin-stack">
+      <p :if={@notice} class="work-alert" role="status">{@notice}</p>
+      <p :if={@stale?} class="work-hint">
+        Текущие данные: {@client.name}<span :if={@client.phone}> · {@client.phone}</span> · {person_name(@data.people, @client.performer_id)}
+      </p>
+      <form id="customer-editor" data-admin-editor phx-submit="save-client" phx-target={@myself} class="work-card admin-card admin-stack">
+        <input type="hidden" name="key" value={@key} />
+        <h3>{if @client, do: "Изменить клиента", else: "Добавить клиента"}</h3>
+        <.field name="name" label="Имя" maxlength="160" required value={Map.get(@draft, "name", @client && @client.name)} error={@errors["name"]} />
+        <.field :if={is_nil(@client) || @data.org.role == :owner || @data.org.view_contacts} name="phone" label="Телефон" type="tel" required maxlength="35" placeholder="+7 900 123-45-67" value={Map.get(@draft, "phone", @client && @client.phone)} error={@errors["phone"]} />
+        <.field name="performer_id" label="Исполнитель" type="select" options={[{"Без назначения", ""} | options(@data.people)]} value={Map.get(@draft, "performer_id", @client && @client.performer_id)} error={@errors["performer_id"]} />
+        <div class="admin-actions">
+          <SaladUI.Button.button class="work-button work-primary">Сохранить</SaladUI.Button.button>
+          <.link patch={@cancel_path} class="work-button work-outline">Отмена</.link>
+        </div>
+      </form>
+    </div>
+    """
+  end
+
+  defp person_name(people, id) do
+    Enum.find_value(people, "—", fn person -> if person.id == id, do: person.name end)
+  end
+end

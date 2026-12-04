@@ -563,7 +563,12 @@ defmodule RitmicaWeb.WorkplaceLive do
     |> maybe_param("payment_status", assigns.filters[:payment_status])
     |> maybe_param("from_client", assigns.params["from_client"])
     |> maybe_param("from_group", assigns.params["from_group"])
-    |> Map.merge(Map.take(assigns.params, ~w(from_conversion connection from to before)))
+    |> Map.merge(
+      Map.take(
+        assigns.params,
+        ~w(from_conversion connection from to before client_q client_cursor client_tab client_before)
+      )
+    )
   end
 
   defp maybe_param(params, _, nil), do: params
@@ -600,7 +605,16 @@ defmodule RitmicaWeb.WorkplaceLive do
         client_path =
           OperationsLive.path(org, :clients, customer.branch_id, %{"client" => customer_id})
 
-        return_path = if id_param(params["from_client"]) == {:ok, customer_id}, do: client_path
+        return_path =
+          if id_param(params["from_client"]) == {:ok, customer_id} do
+            OperationsLive.path(
+              org,
+              :clients,
+              customer.branch_id,
+              OperationsLive.CustomerCard.return_params(params, customer_id)
+            )
+          end
+
         assign(socket, client_path: client_path, client_return: return_path)
 
       _ ->

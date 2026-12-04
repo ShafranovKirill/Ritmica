@@ -10,7 +10,6 @@ defmodule RitmicaWeb.OperationsLive do
     CRM,
     Customers,
     DataExchange,
-    EmailContacts,
     Notes,
     Notifications
   }
@@ -19,7 +18,7 @@ defmodule RitmicaWeb.OperationsLive do
   alias Ritmica.Channels.SMSAero
   alias Ritmica.Scheduling.{Calendar, Journal}
   alias RitmicaWeb.{AdminFields, GrowthLive}
-  alias RitmicaWeb.OperationsLive.Exchange
+  alias RitmicaWeb.OperationsLive.{CustomerCard, CustomerEditor, Exchange}
 
   @sections [
     {:clients, "Клиенты"},
@@ -47,7 +46,6 @@ defmodule RitmicaWeb.OperationsLive do
     unknown: "Результат неизвестен"
   ]
   @post_templates [classic: "Светлый", high_contrast: "Тёмный"]
-  @first_cursor 9_223_372_036_854_775_807
 
   def sections(nil), do: []
 
@@ -80,7 +78,7 @@ defmodule RitmicaWeb.OperationsLive do
      |> assign(
        data: nil,
        notice: nil,
-       stale_client?: false,
+       editor_id: Ecto.UUID.generate(),
        next_notice: nil,
        errors: %{},
        draft: %{},
@@ -112,8 +110,9 @@ defmodule RitmicaWeb.OperationsLive do
      socket
      |> assign(
        params: params,
+       client_filters: client_filters(params),
        notice: socket.assigns.next_notice,
-       stale_client?: false,
+       editor_id: Ecto.UUID.generate(),
        next_notice: nil,
        errors: %{},
        draft: window_filters(params),
@@ -138,9 +137,25 @@ defmodule RitmicaWeb.OperationsLive do
        post: nil,
        draft: %{},
        errors: %{},
-       exchange_key: Ecto.UUID.generate()
+       exchange_key: Ecto.UUID.generate(),
+       editor_id: Ecto.UUID.generate()
      )
      |> refresh()}
+  end
+
+  def handle_info({:customer_saved, editor, customer}, socket) do
+    case socket.assigns do
+      %{editor_id: ^editor, data: %{section: :clients, org: org, branch: branch}} ->
+        params = Map.put(socket.assigns.client_filters, "client", customer)
+
+        {:noreply,
+         socket
+         |> assign(next_notice: "Клиент сохранён.")
+         |> push_patch(to: path(org.id, :clients, branch.id, params))}
+
+      _ ->
+        {:noreply, socket}
+    end
   end
 
   @impl true
@@ -223,49 +238,19 @@ defmodule RitmicaWeb.OperationsLive do
   defp load_section(%{section: :visit_exchange} = data, assigns),
     do: load_exchange(data, assigns, :bookings)
 
-  defp load_section(%{section: :clients} = data, %{params: %{"client" => raw}} = assigns) do
-    %{actor: actor, params: params} = assigns
-    %{org: org, branch: branch} = data
-    customer_id = id(raw)
-
-    with {:ok, %{branch_id: branch_id} = customer} when branch_id == branch.id <-
-           Customers.get(actor, org.id, customer_id),
-         {:ok, people} <- Journal.performers(actor, org.id, branch.id),
-         {:ok, page} <-
-           Journal.customer_visits(
-             actor,
-             org.id,
-             customer_id,
-             id(params["before"]) || @first_cursor
-           ),
-         {:ok, notes} <- Notes.customer_notes(actor, org.id, customer_id),
-         {:ok, consents} <- customer_consents(actor, org, customer) do
-      email =
-        case EmailContacts.staff_status(actor, org.id, customer_id) do
-          {:ok, contact} -> contact
-          _ -> nil
-        end
-
-      {:ok,
-       %{
-         client: customer,
-         people: people,
-         visits: page,
-         notes: notes,
-         consents: consents,
-         email: email,
-         loyalty: client_loyalty(actor, org, customer, params)
-       }}
-    else
-      {:ok, _} -> {:error, :not_found}
-      error -> error
-    end
-  end
+  defp load_section(%{section: :clients} = data, %{params: %{"client" => _} = params} = assigns),
+    do: CustomerCard.load(data, assigns.actor, params)
 
   defp load_section(%{section: :clients} = data, assigns) do
     %{org: org, branch: branch} = data
 
-    with {:ok, page} <- customers(data, assigns.actor, assigns.search, assigns.cursor),
+    with {:ok, page} <-
+           customers(
+             data,
+             assigns.actor,
+             assigns.client_filters["q"] || "",
+             id(assigns.client_filters["cursor"])
+           ),
          {:ok, people} <- Journal.performers(assigns.actor, org.id, branch.id) do
       {:ok,
        %{
@@ -351,6 +336,16 @@ defmodule RitmicaWeb.OperationsLive do
     end
   end
 
+  defp client_filters(params) do
+    params = Map.take(params, ~w(q cursor))
+    query = text_filter(params["q"], 640)
+    cursor = id(params["cursor"])
+
+    %{}
+    |> put_filter("q", if(query != "", do: query))
+    |> put_filter("cursor", cursor)
+  end
+
   defp phone_query?(term), do: Regex.match?(~r/^\+?[0-9][0-9 ().-]*$/u, term)
 
   defp catalog(%{org: org, branch: branch}, actor) do
@@ -368,14 +363,19 @@ defmodule RitmicaWeb.OperationsLive do
     end
   end
 
-  defp customer_consents(actor, org, customer) do
-    if contacts?(org), do: Customers.list_consents(actor, org.id, customer.id), else: {:ok, []}
-  end
-
   defp command("search", %{"query" => term}, %{assigns: %{data: %{section: section}}} = socket)
        when section in [:clients, :waitlist] and is_binary(term) and byte_size(term) <= 640 do
     if String.valid?(term) and not String.contains?(term, <<0>>) do
-      socket |> assign(search: String.trim(term), cursor: nil, notice: nil) |> refresh()
+      case socket.assigns.data do
+        %{section: :clients, org: org, branch: branch} ->
+          push_patch(socket,
+            to: path(org.id, :clients, branch.id, client_filters(%{"q" => term})),
+            replace: true
+          )
+
+        _ ->
+          socket |> assign(search: String.trim(term), cursor: nil, notice: nil) |> refresh()
+      end
     else
       failure(socket, {:error, :invalid_selection})
     end
@@ -392,41 +392,6 @@ defmodule RitmicaWeb.OperationsLive do
   defp command("filter", filters, socket) do
     filters = Map.take(filters, ~w(branch actor action from to event channel status))
     socket |> assign(filters: filters, cursor: nil, notice: nil) |> refresh()
-  end
-
-  defp command(
-         "save-client",
-         params,
-         %{assigns: %{actor: actor, data: %{section: :clients} = data}} = socket
-       ) do
-    %{org: org, branch: branch} = data
-    attrs = Map.take(params, ~w(name phone performer_id))
-
-    result =
-      case data[:client] do
-        nil ->
-          Customers.create(actor, org.id, branch.id, attrs, params["key"])
-
-        client ->
-          Customers.update(actor, org.id, client.id, attrs, client.updated_at, params["key"])
-      end
-
-    case result do
-      {:ok, client} ->
-        socket
-        |> push_event("admin:saved", %{id: "customer-editor"})
-        |> assign(next_notice: "Клиент сохранён.")
-        |> push_patch(to: path(org.id, :clients, branch.id, %{"client" => client.id}))
-
-      {:error, :stale_customer} = error ->
-        socket
-        |> failure(error, attrs)
-        |> assign(stale_client?: true, form_key: Ecto.UUID.generate())
-        |> refresh()
-
-      error ->
-        socket |> failure(error, attrs) |> push_event("admin:invalid", %{id: "customer-editor"})
-    end
   end
 
   defp command(
@@ -799,58 +764,7 @@ defmodule RitmicaWeb.OperationsLive do
       end
   end
 
-  defp booking_status(%{status: status, attendance: attendance, payment_hold: hold}) do
-    case {status, attendance, hold} do
-      {:confirmed, _, true} -> "Ожидает оплаты"
-      {:confirmed, :arrived, _} -> "Пришёл"
-      {:confirmed, :acknowledged, _} -> "Подтвердил"
-      {:confirmed, _, _} -> "Подтверждён"
-      {:cancelled, _, _} -> "Отменён"
-      {:completed, _, _} -> "Завершён"
-      {:no_show, _, _} -> "Неявка"
-      _ -> to_string(status)
-    end
-  end
-
-  defp client_form(assigns) do
-    ~H"""
-    <% client = @data[:client] %>
-    <form id="customer-editor" data-admin-editor phx-submit="save-client" class="work-card admin-card admin-stack">
-      <input type="hidden" name="key" value={@form_key} />
-      <h3>{if client, do: "Изменить клиента", else: "Добавить клиента"}</h3>
-      <.field name="name" label="Имя" maxlength="160" required value={Map.get(@draft, "name", client && client.name)} error={@errors["name"]} />
-      <.field :if={is_nil(client) || contacts?(@data.org)} name="phone" label="Телефон" type="tel" required maxlength="35" placeholder="+7 900 123-45-67" value={Map.get(@draft, "phone", client && client.phone)} error={@errors["phone"]} />
-      <.field name="performer_id" label="Исполнитель" type="select" options={[{"Без назначения", ""} | options(@data.people)]} value={Map.get(@draft, "performer_id", client && client.performer_id)} error={@errors["performer_id"]} />
-      <div class="admin-actions">
-        <SaladUI.Button.button class="work-button work-primary">Сохранить</SaladUI.Button.button>
-        <.link patch={path(@data.org.id, :clients, @data.branch.id, if(client, do: %{"client" => client.id}, else: %{}))} class="work-button work-outline">Отмена</.link>
-      </div>
-    </form>
-    """
-  end
-
   defp image_url(post), do: "data:#{post.media_type};base64," <> Base.encode64(post.image)
-
-  defp client_loyalty(actor, org, customer, %{"tab" => "loyalty"}) do
-    with [_ | _] <- GrowthLive.crm_sections(org),
-         {:ok, categories} <- CRM.categories(actor, org.id),
-         {:ok, balance} <- CRM.bonus_balance(actor, org.id, customer.id) do
-      Map.put(balance, :categories, categories)
-    else
-      _ -> nil
-    end
-  end
-
-  defp client_loyalty(_, _, _, _), do: nil
-
-  defp client_tabs(org) do
-    [{"visits", "Визиты"}, {"notes", "Заметки"}] ++
-      if(contacts?(org), do: [{"contacts", "Контакты и согласия"}], else: []) ++
-      if(manager?(org), do: [{"edit", "Данные клиента"}], else: []) ++
-      if(GrowthLive.crm_sections(org) != [], do: [{"loyalty", "CRM и бонусы"}], else: [])
-  end
-
-  defp client_tab(params), do: params["tab"] || "visits"
 
   defp customer_options(rows) do
     Enum.map(rows, fn client ->
@@ -865,10 +779,6 @@ defmodule RitmicaWeb.OperationsLive do
       _ -> "—"
     end
   end
-
-  defp consent_label("marketing"), do: "Маркетинг"
-  defp consent_label("service_contact"), do: "Сервисные сообщения"
-  defp consent_label(purpose), do: purpose
 
   defp channels, do: @channels
   defp states, do: @states
@@ -927,9 +837,6 @@ defmodule RitmicaWeb.OperationsLive do
   defp message(:not_found), do: "Объект недоступен."
   defp message(:branch_missing), do: "Выберите доступный филиал."
   defp message(:offline), do: "Не удалось загрузить данные. Повторите попытку."
-
-  defp message(:stale_customer),
-    do: "Карточку изменили в другом окне. Сверьте текущие данные перед сохранением."
 
   defp message(:outside_period), do: "Выберите день в пределах периода запроса."
   defp message(:select_windows), do: "Выберите от 1 до 20 окон."

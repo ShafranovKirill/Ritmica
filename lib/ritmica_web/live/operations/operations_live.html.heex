@@ -21,7 +21,7 @@
         end}
       >
         <:action :if={section == :clients && !@data[:client] && !@data[:exchange_kind] && manager?(org)}>
-          <.link patch={path(org.id, :clients, branch.id, %{"new" => "1"})} class="work-button work-primary">
+          <.link patch={path(org.id, :clients, branch.id, Map.put(@client_filters, "new", "1"))} class="work-button work-primary">
             Добавить клиента
           </.link>
         </:action>
@@ -40,7 +40,7 @@
               label="Найти клиента"
               type="search"
               maxlength="160"
-              value={@search}
+              value={@client_filters["q"]}
               placeholder={if contacts?(org), do: "Имя или полный телефон", else: "Имя"}
               phx-debounce="300"
             />
@@ -55,12 +55,14 @@
             </.link>
           </div>
         </div>
-        <.client_form
+        <.live_component
           :if={@params["new"] == "1" && manager?(org)}
+          module={CustomerEditor}
+          id={@editor_id}
           data={@data}
-          draft={@draft}
-          errors={@errors}
-          form_key={@form_key}
+          actor={@actor}
+          work_token={@work_token}
+          cancel_path={path(org.id, :clients, branch.id, @client_filters)}
         />
         <p :if={@data.page.rows == []} class="work-card work-empty">Клиенты не найдены.</p>
         <SaladUI.Card.card :if={@data.page.rows != []} class="work-card ops-table ops-clients">
@@ -77,7 +79,7 @@
               <tr :for={client <- @data.page.rows} id={"client-#{client.id}"}>
                 <td>
                   <.link
-                    patch={path(org.id, :clients, branch.id, %{"client" => client.id})}
+                    patch={path(org.id, :clients, branch.id, Map.put(@client_filters, "client", client.id))}
                     class="ops-client-link"
                   >
                     <SaladUI.Avatar.avatar class="ops-avatar" aria-hidden="true">{initials(client.name)}</SaladUI.Avatar.avatar>
@@ -91,194 +93,30 @@
             </tbody>
           </SaladUI.Table.table>
         </SaladUI.Card.card>
-        <div :if={@cursor || @data.page.next} class="admin-actions">
-          <SaladUI.Button.button variant="outline"
-            :if={@cursor}
-            phx-click="page"
-            phx-value-cursor=""
+        <div :if={@client_filters["cursor"] || @data.page.next} class="admin-actions">
+          <.link :if={@client_filters["cursor"]}
+            patch={path(org.id, :clients, branch.id, Map.delete(@client_filters, "cursor"))}
             class="work-button work-outline"
-          >
-            К началу
-          </SaladUI.Button.button>
-          <SaladUI.Button.button variant="outline"
-            :if={@data.page.next}
-            phx-click="page"
-            phx-value-cursor={@data.page.next}
+          >К началу</.link>
+          <.link :if={@data.page.next}
+            patch={path(org.id, :clients, branch.id, Map.put(@client_filters, "cursor", @data.page.next))}
             class="work-button work-outline"
-          >
-            Далее
-          </SaladUI.Button.button>
+          >Далее</.link>
         </div>
       </section>
 
-      <section :if={client = @data[:client]} class="admin-stack" id="customer-card">
-        <.link patch={path(org.id, :clients, branch.id)} class="work-inline-link">
-          К клиентской базе
-        </.link>
-        <nav class="admin-tabs" aria-label="Карточка клиента">
-          <.link
-            :for={{tab, label} <- client_tabs(org)}
-            patch={path(org.id, :clients, branch.id, %{"client" => client.id, "tab" => tab})}
-            aria-current={if client_tab(@params) == tab, do: "page"}
-          >
-            {label}
-          </.link>
-        </nav>
-        <section :if={client_tab(@params) == "visits"} class="work-card admin-card admin-stack">
-          <h3>История визитов</h3>
-          <p :if={@data.visits.rows == []}>Записей пока нет.</p>
-          <ul :if={@data.visits.rows != []} class="ops-items">
-            <li :for={%{booking: visit, performer: performer, zone: zone} <- @data.visits.rows}>
-              <div>
-                <strong>{visit.terms["service_name"]}</strong>
-                <br />{time(visit.starts_at, zone)} · {performer} · {booking_status(visit)}
-              </div>
-              <.link
-                navigate={"/admin/organizations/#{org.id}/visits/#{visit.id}?from_client=#{client.id}"}
-                class="work-button work-outline"
-              >
-                Открыть визит
-              </.link>
-            </li>
-          </ul>
-          <.link
-            :if={@data.visits.more?}
-            patch={
-              path(org.id, :clients, branch.id, %{
-                "client" => client.id,
-                "before" => List.last(@data.visits.rows).booking.id
-              })
-            }
-            class="work-inline-link"
-          >
-            Более ранние записи
-          </.link>
-        </section>
-        <section :if={client_tab(@params) == "notes"} class="work-card admin-card admin-stack">
-          <h3>Заметки</h3>
-          <p :if={@data.notes == []}>Заметок пока нет.</p>
-          <ul :if={@data.notes != []} class="ops-items">
-            <li :for={note <- @data.notes}>
-              <div>
-                <strong>{note.author || "Сотрудник №#{note.author_id}"}</strong>
-                · {time(note.inserted_at, branch.time_zone)}
-                <p class="work-note-text">{note.body}</p>
-              </div>
-            </li>
-          </ul>
-          <form id="customer-note" data-admin-editor phx-submit="save-note" class="admin-stack">
-            <input type="hidden" name="key" value={@form_key} />
-            <.field
-              type="textarea"
-              name="body"
-              label="Внутренняя заметка"
-              value={@draft["body"]}
-              error={@errors["body"]}
-              maxlength="5000"
-              required
-            />
-            <SaladUI.Button.button class="work-button work-primary">Добавить заметку</SaladUI.Button.button>
-          </form>
-        </section>
-        <div :if={client_tab(@params) == "loyalty" && @data.loyalty} class="admin-stack">
-          <section class="work-card admin-card admin-stack">
-            <h3>Категория и этап клиента</h3>
-            <form id="customer-classification" phx-submit="classify-customer" class="finance-filters">
-              <.field name="category" label="Категория" type="select" value={@draft["category"] || client.category_id}
-                options={[{"Без категории", ""} | AdminFields.options(@data.loyalty.categories)]} />
-              <.field name="stage" label="Этап" type="select" value={@draft["stage"] || client.stage} options={GrowthLive.stages()} />
-              <button class="work-button work-primary">Сохранить</button>
-            </form>
-          </section>
-          <section class="work-card admin-card admin-stack" id="customer-bonus-balance">
-            <h3>Баланс бонусов</h3>
-            <p><strong>{@data.loyalty.balance}</strong> баллов</p>
-            <p :if={@data.loyalty.entries == []} class="work-empty">Начислений пока нет.</p>
-            <ul class="ops-items">
-              <li :for={entry <- Enum.reverse(@data.loyalty.entries)}>
-                <div><strong>+{entry.points}</strong> · {entry.reason}<br />{time(entry.inserted_at, branch.time_zone)}</div>
-                <.link navigate={"/admin/organizations/#{org.id}/visits/#{entry.booking_id}?from_client=#{client.id}"} class="work-inline-link">Открыть визит</.link>
-              </li>
-            </ul>
-          </section>
-        </div>
-        <p :if={@stale_client? && client_tab(@params) == "edit"} class="work-hint">
-          Текущие данные: {client.name}<span :if={client.phone}> · {client.phone}</span> · {person_name(
-            @data.people,
-            client.performer_id
-          )}
-        </p>
-        <.client_form
-          :if={client_tab(@params) == "edit" && manager?(org)}
-          data={@data}
-          draft={@draft}
-          errors={@errors}
-          form_key={@form_key}
-        />
-        <section
-          :if={client_tab(@params) == "contacts" && contacts?(org)}
-          class="work-card admin-card admin-stack"
-        >
-          <h3>Контакты для сообщений</h3>
-          <dl class="ops-facts">
-            <dt>Телефон</dt>
-            <dd>
-              {client.phone} · {if client.phone_source == :verified,
-                do: "Подтверждён",
-                else: "Введён вручную"}
-            </dd>
-            <dt>Сервисный email</dt>
-            <dd>
-              {if @data.email, do: @data.email.address <> " · Подтверждён", else: "Не подключён"}
-            </dd>
-            <dt>Согласие на сервисный email</dt>
-            <dd>{if @data.email, do: "Действует", else: "Нет действующего согласия"}</dd>
-          </dl>
-          <h3>История согласий</h3>
-          <p :if={@data.consents == []}>Согласия пока не зарегистрированы.</p>
-          <ul :if={@data.consents != []} class="ops-items">
-            <li :for={consent <- Enum.reverse(@data.consents)}>
-              <span>{consent_label(consent.purpose)} · {consent.policy_version}</span>
-              <span>
-                {if consent.granted, do: "Предоставлено", else: "Отозвано"} · {time(
-                  consent.inserted_at,
-                  branch.time_zone
-                )}
-              </span>
-            </li>
-          </ul>
-          <form
-            :if={manager?(org)}
-            id="customer-consent"
-            data-admin-editor
-            phx-submit="save-consent"
-            class="admin-filters"
-          >
-            <.field
-              type="select"
-              name="purpose"
-              label="Согласие"
-              options={[{"Маркетинг", "marketing"}]}
-            />
-            <.field
-              name="policy_version"
-              label="Версия документа"
-              value={@draft["policy_version"]}
-              maxlength="80"
-              error={@errors["policy_version"]}
-              required
-            />
-            <.field
-              type="select"
-              name="granted"
-              label="Решение клиента"
-              options={[{"Предоставлено", "true"}, {"Отозвано", "false"}]}
-              value={@draft["granted"]}
-            />
-            <SaladUI.Button.button class="work-button work-primary">Зафиксировать</SaladUI.Button.button>
-          </form>
-        </section>
-      </section>
+      <CustomerCard.customer_card
+        :if={@data[:client]}
+        data={@data}
+        actor={@actor}
+        work_token={@work_token}
+        params={Map.merge(Map.take(@params, ~w(tab before)), @client_filters)}
+        list_params={@client_filters}
+        draft={@draft}
+        errors={@errors}
+        form_key={@form_key}
+        editor_id={@editor_id}
+      />
 
       <section :if={section == :waitlist} class="admin-stack">
         <details class="work-card admin-card admin-detail" id="add-wait-entry">

@@ -30,7 +30,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
     grant(s.owner, s.org, admin, :admin, [s.branch])
     alternate = add_branch(s, "Other branch")
 
-    {:ok, _} =
+    {:ok, hidden} =
       Customers.create(s.owner.id, s.org.id, alternate.id, %{
         name: "Hidden client",
         phone: "+79991111111"
@@ -48,6 +48,16 @@ defmodule Ritmica.OperationsWorkplaceTest do
     refute html =~ s.customer.phone
     refute html =~ "Hidden client"
     refute has_element?(view, "a", "Обмен с Excel")
+
+    assert {:ok, _, denied} =
+             live(
+               conn,
+               OperationsLive.path(s.org.id, :clients, alternate.id, %{"client" => hidden.id})
+             )
+
+    assert denied =~ "Выберите доступный филиал"
+    refute denied =~ hidden.name
+    refute denied =~ hidden.phone
 
     assert render_change(element(view, "#customer-search"), %{"query" => s.customer.phone}) =~
              "Клиенты не найдены"
@@ -93,6 +103,76 @@ defmodule Ritmica.OperationsWorkplaceTest do
 
     assert {:ok, _view, denied} = live(conn, "#{base}&exchange=1")
     assert denied =~ "Операция недоступна"
+  end
+
+  test "customer editor keeps invalid input and restores the filtered list through a visit" do
+    alias Ritmica.{Bookings, Customers}
+    alias RitmicaWeb.OperationsLive
+
+    s = studio("customer-card-context")
+    trainer = performer(s)
+    shift(s, trainer)
+
+    {:ok, other} =
+      Customers.create(s.owner.id, s.org.id, s.branch.id, %{
+        name: "Client Two",
+        phone: "+79991234567"
+      })
+
+    {:ok, [visit]} =
+      Bookings.book(s.owner.id, s.org.id, "customer-card-context", s.customer.id, [
+        selection(s, moment(s, ~T[10:00:00]), trainer)
+      ])
+
+    scope = %{"q" => "Client"}
+
+    path = fn params ->
+      OperationsLive.path(s.org.id, :clients, s.branch.id, Map.merge(scope, params))
+    end
+
+    conn = staff_conn(s.owner, "customer-card-context@example.test")
+    {:ok, view, _} = live(conn, path.(%{}))
+    render_click(element(view, "#client-#{s.customer.id} a"))
+    card_path = path.(%{"client" => s.customer.id})
+    assert_patch(view, card_path)
+
+    assert {:error, {:live_redirect, %{to: visit_path}}} =
+             render_click(element(view, "#customer-card a", "Открыть визит"))
+
+    assert visit_path =~ "/visits/#{visit}?"
+    {:ok, journal, _} = live(conn, visit_path)
+
+    assert has_element?(
+             journal,
+             "#visit-sheet a[aria-label='Закрыть визит'][href='#{card_path}']"
+           )
+
+    {:ok, view, _} = live(conn, card_path)
+    render_click(element(view, "#customer-card a", "Данные клиента"))
+    assert has_element?(view, "#customer-editor input[name=phone][value='#{s.customer.phone}']")
+
+    render_submit(element(view, "#customer-editor"), %{
+      "name" => "Abandoned draft",
+      "phone" => "invalid phone"
+    })
+
+    assert has_element?(view, "#customer-editor input[name=name][value='Abandoned draft']")
+    assert has_element?(view, "#customer-editor input[name=phone][aria-invalid=true]")
+
+    render_patch(view, path.(%{"client" => other.id, "tab" => "edit"}))
+    assert has_element?(view, "#customer-editor input[name=name][value='Client Two']")
+    refute has_element?(view, "#customer-editor input[aria-invalid=true]")
+
+    render_patch(view, path.(%{"client" => s.customer.id, "tab" => "edit"}))
+    render_submit(element(view, "#customer-editor"), %{"name" => "Client Updated"})
+    assert_patch(view, card_path)
+    assert has_element?(view, "h1", "Client Updated")
+
+    render_click(element(view, "#customer-card a", "К клиентской базе"))
+    assert_patch(view, path.(%{}))
+    assert has_element?(view, "#customer-search input[value=Client]")
+    assert has_element?(view, "#client-#{s.customer.id}", "Client Updated")
+    assert has_element?(view, "#client-#{other.id}", "Client Two")
   end
 
   test "Excel import restores mixed row results and repeats the same operation" do

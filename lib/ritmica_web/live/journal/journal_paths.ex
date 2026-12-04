@@ -19,6 +19,10 @@ defmodule RitmicaWeb.JournalPaths do
       path("/admin/organizations/#{org}/visits/#{id}", params, [
         "tab",
         "from_client",
+        "client_q",
+        "client_cursor",
+        "client_tab",
+        "client_before",
         "from_group",
         "from_conversion",
         "connection",
