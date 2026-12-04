@@ -1,0 +1,281 @@
+defmodule RitmicaWeb.OperationsLive.Availability do
+  @moduledoc false
+  use Phoenix.LiveComponent
+
+  import RitmicaWeb.AdminFields, only: [field: 1, id: 1, options: 1]
+  import RitmicaWeb.WorkplaceScope, only: [authenticated?: 1]
+  alias Ritmica.{Scheduling, SlotPost, Waitlist}
+  alias Ritmica.Scheduling.Calendar
+  alias RitmicaWeb.OperationsLive
+
+  @post_templates [classic: "Светлый", high_contrast: "Тёмный"]
+
+  @impl true
+  def mount(socket) do
+    {:ok,
+     assign(socket,
+       purpose: "staff",
+       filters: %{},
+       draft: %{},
+       notice: nil,
+       slots: [],
+       searched?: false,
+       template: :classic,
+       selection: [],
+       post: nil
+     )}
+  end
+
+  @impl true
+  def update(%{params: params, data: data} = assigns, socket) do
+    socket = assign(socket, assigns)
+    filters = window_filters(params)
+
+    socket =
+      if data.section == :windows and filters != socket.assigns.filters do
+        socket
+        |> assign(
+          filters: filters,
+          slots: [],
+          searched?: false,
+          selection: [],
+          post: nil,
+          notice: nil
+        )
+        |> search_windows(filters)
+      else
+        socket
+      end
+
+    {:ok, socket}
+  end
+
+  @impl true
+  def handle_event(event, params, socket) do
+    if authenticated?(socket),
+      do: {:noreply, command(event, params, socket)},
+      else: {:noreply, redirect(socket, to: "/admin/sign-in")}
+  end
+
+  defp window_filters(%{"section" => "windows"} = params) do
+    with {:ok, day} <- date(params["day"]) do
+      %{"day" => day, "service" => id(params["service"]), "performer" => id(params["performer"])}
+      |> Map.reject(fn {_, value} -> is_nil(value) end)
+    else
+      _ -> %{}
+    end
+  end
+
+  defp window_filters(_), do: %{}
+
+  defp search_windows(socket, filters) do
+    draft = %{
+      "day" => filters["day"],
+      "service_id" => filters["service"],
+      "performer_id" => filters["performer"]
+    }
+
+    case filters do
+      %{"day" => day, "service" => service} ->
+        find_slots(
+          socket,
+          socket.assigns.data,
+          Date.beginning_of_week(day),
+          7,
+          service,
+          filters["performer"] || :any,
+          draft
+        )
+
+      _ ->
+        assign(socket, draft: draft)
+    end
+  end
+
+  defp command(
+         "find-entry-slots",
+         %{"day" => raw_day},
+         %{assigns: %{data: %{entry: %{} = entry} = data}} = socket
+       ) do
+    with {:ok, day} <- date(raw_day),
+         true <-
+           Date.compare(day, entry.from_date) != :lt and Date.compare(day, entry.to_date) != :gt do
+      find_slots(socket, data, day, 1, entry.service_id, entry.performer_id || :any, %{
+        "day" => raw_day
+      })
+    else
+      _ -> failure(socket, {:error, :outside_period})
+    end
+  end
+
+  defp command("find-windows", attrs, %{assigns: %{data: %{section: :windows} = data}} = socket) do
+    with {:ok, day} <- date(attrs["day"]),
+         service when is_integer(service) <- id(attrs["service_id"]) do
+      params = %{"day" => day, "service" => service}
+      performer = id(attrs["performer_id"])
+      params = if performer, do: Map.put(params, "performer", performer), else: params
+
+      if params == socket.assigns.filters do
+        search_windows(socket, params)
+      else
+        push_patch(socket, to: OperationsLive.path(data.org.id, :windows, data.branch.id, params))
+      end
+    else
+      _ -> failure(socket, {:error, :invalid_selection})
+    end
+  end
+
+  defp command(
+         "invite-sms",
+         %{"slot" => raw},
+         %{assigns: %{actor: actor, data: %{entry: %{} = entry, org: org}, slots: slots}} = socket
+       ) do
+    case slot_at(slots, raw) do
+      %{performer_id: performer, starts_at: time} ->
+        case Waitlist.invite_sms(actor, org.id, entry.id, performer, time) do
+          {:ok, _} ->
+            send(self(), {:waitlist_delivery_changed, org.id, socket.assigns.data.branch.id})
+            assign(socket, notice: "Приглашение поставлено в очередь.")
+
+          error ->
+            slot_failure(socket, error)
+        end
+
+      nil ->
+        failure(socket, {:error, :invalid_selection})
+    end
+  end
+
+  defp command("select-windows", params, %{assigns: %{data: %{section: :windows}}} = socket) do
+    assign(socket, selection: selected_slots(params), template: post_template(params), post: nil)
+  end
+
+  defp command(
+         "create-post",
+         params,
+         %{
+           assigns: %{
+             actor: actor,
+             data: %{section: :windows, org: org, branch: branch},
+             slots: slots
+           }
+         } = socket
+       ) do
+    picks = selected_slots(params)
+    selected = Enum.map(picks, &slot_at(slots, &1))
+
+    if length(selected) in 1..20 and Enum.all?(selected, &is_map/1) do
+      payload = Enum.map(selected, &Map.put(&1, :branch_id, branch.id))
+
+      case SlotPost.create(actor, org.id, payload, post_template(params)) do
+        {:ok, post} -> assign(socket, post: post, selection: picks, notice: nil)
+        error -> slot_failure(socket, error)
+      end
+    else
+      failure(socket, {:error, :select_windows})
+    end
+  end
+
+  defp command(_, _, socket), do: socket
+
+  defp find_slots(socket, data, day, days, service, performer, draft) do
+    %{actor: actor} = socket.assigns
+    %{org: org, branch: branch} = data
+
+    result =
+      Enum.reduce_while(0..(days - 1), {:ok, []}, fn offset, {:ok, found} ->
+        case Scheduling.availability(
+               actor,
+               org.id,
+               branch.id,
+               service,
+               Date.add(day, offset),
+               performer
+             ) do
+          {:ok, result} -> {:cont, {:ok, [result.slots | found]}}
+          error -> {:halt, error}
+        end
+      end)
+
+    case result do
+      {:ok, slots} ->
+        assign(socket,
+          slots: slots |> Enum.reverse() |> List.flatten(),
+          searched?: true,
+          selection: [],
+          post: nil,
+          draft: draft,
+          notice: nil
+        )
+
+      error ->
+        socket
+        |> assign(slots: [], searched?: false, selection: [], post: nil)
+        |> failure(error, draft)
+    end
+  end
+
+  defp selected_slots(params) do
+    params
+    |> Map.get("slots", [])
+    |> List.wrap()
+    |> Enum.take(21)
+    |> Enum.filter(&is_binary/1)
+    |> Enum.uniq()
+  end
+
+  defp slot_at(slots, raw), do: Enum.find(slots, &(slot_key(&1) == raw))
+
+  defp slot_key(slot),
+    do:
+      "#{slot.performer_id}:#{slot.service_id}:#{DateTime.to_unix(slot.starts_at, :microsecond)}"
+
+  defp slot_failure(socket, {:error, reason}) when reason in [:not_found, :unavailable] do
+    %{draft: draft, data: data} = socket.assigns
+
+    refreshed =
+      if data.section == :waitlist,
+        do: command("find-entry-slots", draft, socket),
+        else: search_windows(socket, socket.assigns.filters)
+
+    assign(refreshed, notice: "Окно уже занято или недоступно. Выберите другое время.")
+  end
+
+  defp slot_failure(socket, error), do: failure(socket, error)
+
+  defp today(branch), do: Calendar.local_date(DateTime.utc_now(), branch)
+
+  defp date(raw) when is_binary(raw) and byte_size(raw) == 10 do
+    case Date.from_iso8601(raw) do
+      {:ok, %{year: year}} = value when year in 1900..9998 -> value
+      _ -> {:error, :invalid_date}
+    end
+  end
+
+  defp date(_), do: {:error, :invalid_date}
+
+  defp choice(raw, options),
+    do: Enum.find_value(options, fn {key, _} -> if to_string(key) == raw, do: key end)
+
+  defp post_templates, do: @post_templates
+  defp post_template(params), do: choice(params["template"], @post_templates) || :classic
+
+  defp choices(options), do: Enum.map(options, fn {key, label} -> {label, key} end)
+
+  defp time(value, zone),
+    do: value |> DateTime.shift_zone!(zone) |> Elixir.Calendar.strftime("%d.%m.%Y %H:%M")
+
+  defp image_url(post), do: "data:#{post.media_type};base64," <> Base.encode64(post.image)
+
+  defp failure(socket, {:error, reason}, draft \\ nil),
+    do: assign(socket, notice: message(reason), draft: draft || socket.assigns.draft)
+
+  defp message(:outside_period), do: "Выберите день в пределах периода запроса."
+  defp message(:select_windows), do: "Выберите от 1 до 20 окон."
+  defp message(:invalid_selection), do: "Проверьте выбранные значения и диапазон дат."
+  defp message(:form_unpublished), do: "Для приглашения требуется опубликованная форма записи."
+  defp message(:channel_unavailable), do: "SMS-канал или телефон клиента недоступен."
+  defp message(:forbidden), do: "Операция недоступна для вашей роли."
+  defp message(:offline), do: "Не удалось загрузить данные. Повторите попытку."
+  defp message(_), do: "Операцию не удалось выполнить. Повторите попытку."
+end

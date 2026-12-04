@@ -272,6 +272,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
     alias RitmicaWeb.OperationsLive
 
     s = studio("stage-four-windows")
+    other_branch = add_branch(s)
     trainer = performer(s)
     shift(s, trainer)
     conn = staff_conn(s.owner, "windows-owner@example.test")
@@ -284,6 +285,15 @@ defmodule Ritmica.OperationsWorkplaceTest do
     }
 
     render_submit(element(view, "#window-filters"), opts)
+
+    filtered =
+      OperationsLive.path(s.org.id, :windows, s.branch.id, %{
+        "day" => opts["day"],
+        "service" => s.service.id,
+        "performer" => trainer.id
+      })
+
+    assert_patch(view, filtered)
 
     starts = moment(s, ~T[10:00:00])
     selected = "#{trainer.id}:#{s.service.id}:#{DateTime.to_unix(starts, :microsecond)}"
@@ -302,6 +312,13 @@ defmodule Ritmica.OperationsWorkplaceTest do
              "Окно уже занято"
 
     refute has_element?(view, "input[type=checkbox][value='#{selected}']")
+
+    render_patch(view, OperationsLive.path(s.org.id, :windows, other_branch.id))
+    refute has_element?(view, "#window-selection")
+    refute has_element?(view, "#window-post-text")
+    {:ok, restored, _} = live(conn, filtered)
+    assert has_element?(restored, "#window-selection")
+    refute has_element?(restored, "input[type=checkbox][value='#{selected}']")
   end
 
   test "waitlist checks a slot again before sending and tracks an accepted SMS to delivery" do
@@ -353,6 +370,17 @@ defmodule Ritmica.OperationsWorkplaceTest do
 
     assert render_submit(element(view, "#find-entry-slots"), %{"day" => Date.to_iso8601(s.day)}) =~
              "••••4567"
+
+    desk = account("Waitlist desk")
+    grant(s.owner, s.org, desk, :admin, [s.branch])
+    {:ok, limited, _} = live(staff_conn(desk, "wait-desk@example.test"), path)
+
+    limited_html =
+      render_submit(element(limited, "#find-entry-slots"), %{"day" => Date.to_iso8601(s.day)})
+
+    refute limited_html =~ s.customer.phone
+    refute limited_html =~ "••••4567"
+    refute has_element?(limited, "#invite-sms button")
 
     assert {:ok, [_]} =
              Bookings.book(s.owner.id, s.org.id, "filled-wait-slot", s.customer.id, [

@@ -14,11 +14,11 @@ defmodule RitmicaWeb.OperationsLive do
     Notifications
   }
 
-  alias Ritmica.{Organizations, Scheduling, SlotPost, Waitlist, Workplace}
+  alias Ritmica.{Organizations, Waitlist, Workplace}
   alias Ritmica.Channels.SMSAero
   alias Ritmica.Scheduling.{Calendar, Journal}
   alias RitmicaWeb.{AdminFields, GrowthLive}
-  alias RitmicaWeb.OperationsLive.{CustomerCard, CustomerEditor, Exchange}
+  alias RitmicaWeb.OperationsLive.{Availability, CustomerCard, CustomerEditor, Exchange}
 
   @sections [
     {:clients, "Клиенты"},
@@ -45,7 +45,6 @@ defmodule RitmicaWeb.OperationsLive do
     failed: "Ошибка",
     unknown: "Результат неизвестен"
   ]
-  @post_templates [classic: "Светлый", high_contrast: "Тёмный"]
 
   def sections(nil), do: []
 
@@ -84,13 +83,7 @@ defmodule RitmicaWeb.OperationsLive do
        draft: %{},
        form_key: Ecto.UUID.generate(),
        filters: %{},
-       search: "",
        cursor: nil,
-       slots: [],
-       searched?: false,
-       template: :classic,
-       selection: [],
-       post: nil,
        exchange_key: Ecto.UUID.generate()
      )}
   end
@@ -104,7 +97,7 @@ defmodule RitmicaWeb.OperationsLive do
     socket =
       if same_scope?,
         do: socket,
-        else: assign(socket, search: "", filters: %{}, cursor: nil)
+        else: assign(socket, filters: %{}, cursor: nil)
 
     {:noreply,
      socket
@@ -115,13 +108,8 @@ defmodule RitmicaWeb.OperationsLive do
        editor_id: Ecto.UUID.generate(),
        next_notice: nil,
        errors: %{},
-       draft: window_filters(params),
-       form_key: Ecto.UUID.generate(),
-       slots: [],
-       searched?: false,
-       template: :classic,
-       selection: [],
-       post: nil
+       draft: %{},
+       form_key: Ecto.UUID.generate()
      )
      |> refresh()}
   end
@@ -131,10 +119,6 @@ defmodule RitmicaWeb.OperationsLive do
     {:noreply,
      socket
      |> assign(
-       slots: [],
-       searched?: false,
-       selection: [],
-       post: nil,
        draft: %{},
        errors: %{},
        exchange_key: Ecto.UUID.generate(),
@@ -152,6 +136,16 @@ defmodule RitmicaWeb.OperationsLive do
          socket
          |> assign(next_notice: "Клиент сохранён.")
          |> push_patch(to: path(org.id, :clients, branch.id, params))}
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_info({:waitlist_delivery_changed, org, branch}, socket) do
+    case socket.assigns.data do
+      %{section: :waitlist, org: %{id: ^org}, branch: %{id: ^branch}} ->
+        {:noreply, refresh(socket)}
 
       _ ->
         {:noreply, socket}
@@ -268,7 +262,7 @@ defmodule RitmicaWeb.OperationsLive do
     with {:ok, entries} <- Waitlist.overview(actor, org.id, branch.id),
          {:ok, deliveries} <- Waitlist.sms_deliveries(actor, org.id, branch.id),
          {:ok, catalog} <- catalog(data, actor),
-         {:ok, page} <- customers(data, actor, assigns.search, nil) do
+         {:ok, page} <- customers(data, actor, assigns.client_filters["q"] || "", nil) do
       selected = Enum.find(entries, &(&1.id == id(params["entry"])))
       recipient = if selected, do: Waitlist.sms_recipient(actor, org.id, selected.id)
 
@@ -373,8 +367,11 @@ defmodule RitmicaWeb.OperationsLive do
             replace: true
           )
 
-        _ ->
-          socket |> assign(search: String.trim(term), cursor: nil, notice: nil) |> refresh()
+        %{section: :waitlist, org: org, branch: branch} ->
+          params =
+            Map.merge(Map.take(socket.assigns.params, ["entry"]), client_filters(%{"q" => term}))
+
+          push_patch(socket, to: path(org.id, :waitlist, branch.id, params), replace: true)
       end
     else
       failure(socket, {:error, :invalid_selection})
@@ -458,83 +455,12 @@ defmodule RitmicaWeb.OperationsLive do
       {:ok, _} ->
         socket
         |> assign(next_notice: "Запрос закрыт.")
-        |> push_patch(to: path(org.id, :waitlist, branch.id))
+        |> push_patch(
+          to: path(org.id, :waitlist, branch.id, Map.take(socket.assigns.client_filters, ["q"]))
+        )
 
       error ->
         failure(socket, error)
-    end
-  end
-
-  defp command(
-         "find-entry-slots",
-         %{"day" => raw_day},
-         %{assigns: %{data: %{entry: %{} = entry} = data}} = socket
-       ) do
-    with {:ok, day} <- date(raw_day),
-         true <-
-           Date.compare(day, entry.from_date) != :lt and Date.compare(day, entry.to_date) != :gt do
-      find_slots(socket, data, day, 1, entry.service_id, entry.performer_id || :any, %{
-        "day" => raw_day
-      })
-    else
-      _ -> failure(socket, {:error, :outside_period})
-    end
-  end
-
-  defp command("find-windows", attrs, %{assigns: %{data: %{section: :windows} = data}} = socket) do
-    with {:ok, day} <- date(attrs["day"]),
-         service when is_integer(service) <- id(attrs["service_id"]) do
-      monday = Date.beginning_of_week(day)
-      find_slots(socket, data, monday, 7, service, id(attrs["performer_id"]) || :any, attrs)
-    else
-      _ -> failure(socket, {:error, :invalid_selection})
-    end
-  end
-
-  defp command(
-         "invite-sms",
-         %{"slot" => raw},
-         %{assigns: %{actor: actor, data: %{entry: %{} = entry, org: org}, slots: slots}} = socket
-       ) do
-    case slot_at(slots, raw) do
-      %{performer_id: performer, starts_at: time} ->
-        case Waitlist.invite_sms(actor, org.id, entry.id, performer, time) do
-          {:ok, _} -> socket |> assign(notice: "Приглашение поставлено в очередь.") |> refresh()
-          error -> slot_failure(socket, error)
-        end
-
-      nil ->
-        failure(socket, {:error, :invalid_selection})
-    end
-  end
-
-  defp command("select-windows", params, %{assigns: %{data: %{section: :windows}}} = socket) do
-    assign(socket, selection: selected_slots(params), template: post_template(params), post: nil)
-  end
-
-  defp command(
-         "create-post",
-         params,
-         %{
-           assigns: %{
-             actor: actor,
-             data: %{section: :windows, org: org, branch: branch},
-             slots: slots
-           }
-         } = socket
-       ) do
-    picks = selected_slots(params)
-    selected = Enum.map(picks, &slot_at(slots, &1))
-
-    if length(selected) in 1..20 and Enum.all?(selected, &is_map/1) do
-      payload = Enum.map(selected, &Map.put(&1, :branch_id, branch.id))
-
-      case SlotPost.create(actor, org.id, payload, post_template(params)) do
-        {:ok, post} -> assign(socket, post: post, selection: picks, notice: nil)
-        error -> slot_failure(socket, error)
-      end
-    else
-      failure(socket, {:error, :select_windows})
     end
   end
 
@@ -562,72 +488,6 @@ defmodule RitmicaWeb.OperationsLive do
   end
 
   defp command(_, _, socket), do: socket
-
-  defp find_slots(socket, data, day, days, service, performer, draft) do
-    %{actor: actor} = socket.assigns
-    %{org: org, branch: branch} = data
-
-    result =
-      Enum.reduce_while(0..(days - 1), {:ok, []}, fn offset, {:ok, found} ->
-        case Scheduling.availability(
-               actor,
-               org.id,
-               branch.id,
-               service,
-               Date.add(day, offset),
-               performer
-             ) do
-          {:ok, result} -> {:cont, {:ok, [result.slots | found]}}
-          error -> {:halt, error}
-        end
-      end)
-
-    case result do
-      {:ok, slots} ->
-        assign(socket,
-          slots: slots |> Enum.reverse() |> List.flatten(),
-          searched?: true,
-          selection: [],
-          post: nil,
-          draft: draft,
-          notice: nil,
-          errors: %{}
-        )
-
-      error ->
-        socket
-        |> assign(slots: [], searched?: false, selection: [], post: nil)
-        |> failure(error, draft)
-    end
-  end
-
-  defp selected_slots(params) do
-    params
-    |> Map.get("slots", [])
-    |> List.wrap()
-    |> Enum.take(21)
-    |> Enum.filter(&is_binary/1)
-    |> Enum.uniq()
-  end
-
-  defp slot_at(slots, raw), do: Enum.find(slots, &(slot_key(&1) == raw))
-
-  defp slot_key(slot),
-    do:
-      "#{slot.performer_id}:#{slot.service_id}:#{DateTime.to_unix(slot.starts_at, :microsecond)}"
-
-  defp slot_failure(socket, {:error, reason}) when reason in [:not_found, :unavailable] do
-    %{draft: draft, data: data} = socket.assigns
-
-    refreshed =
-      if data.section == :waitlist,
-        do: command("find-entry-slots", draft, socket),
-        else: command("find-windows", draft, socket)
-
-    assign(refreshed, notice: "Окно уже занято или недоступно. Выберите другое время.")
-  end
-
-  defp slot_failure(socket, error), do: failure(socket, error)
 
   defp complete(socket, {:ok, _}, notice, _draft, form) do
     socket
@@ -709,9 +569,6 @@ defmodule RitmicaWeb.OperationsLive do
   defp choice(raw, options),
     do: Enum.find_value(options, fn {key, _} -> if to_string(key) == raw, do: key end)
 
-  defp post_templates, do: @post_templates
-  defp post_template(params), do: choice(params["template"], @post_templates) || :classic
-
   defp choices(options), do: Enum.map(options, fn {key, label} -> {label, key} end)
 
   defp exchange_path(data, params) do
@@ -726,16 +583,6 @@ defmodule RitmicaWeb.OperationsLive do
 
     path(data.org.id, data.section, data.branch.id, params)
   end
-
-  defp window_filters(%{"section" => "windows"} = params) do
-    %{
-      "day" => params["day"],
-      "service_id" => id(params["service"]),
-      "performer_id" => id(params["performer"])
-    }
-  end
-
-  defp window_filters(_), do: %{}
 
   defp journal_return(data, params) do
     query =
@@ -763,8 +610,6 @@ defmodule RitmicaWeb.OperationsLive do
         _ -> "Состояние не определено"
       end
   end
-
-  defp image_url(post), do: "data:#{post.media_type};base64," <> Base.encode64(post.image)
 
   defp customer_options(rows) do
     Enum.map(rows, fn client ->
@@ -838,12 +683,8 @@ defmodule RitmicaWeb.OperationsLive do
   defp message(:branch_missing), do: "Выберите доступный филиал."
   defp message(:offline), do: "Не удалось загрузить данные. Повторите попытку."
 
-  defp message(:outside_period), do: "Выберите день в пределах периода запроса."
-  defp message(:select_windows), do: "Выберите от 1 до 20 окон."
   defp message(:invalid_selection), do: "Проверьте выбранные значения и диапазон дат."
   defp message(:invalid_hours), do: "Укажите целое число часов от 0 до 720."
-  defp message(:form_unpublished), do: "Для приглашения требуется опубликованная форма записи."
-  defp message(:channel_unavailable), do: "SMS-канал или телефон клиента недоступен."
   defp message(%Ecto.Changeset{}), do: "Проверьте выделенные поля."
   defp message(_), do: "Операцию не удалось выполнить. Повторите попытку."
 end
