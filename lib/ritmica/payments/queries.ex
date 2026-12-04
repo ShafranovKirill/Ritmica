@@ -2,7 +2,7 @@ defmodule Ritmica.Payments.Queries do
   @moduledoc false
   import Ecto.Query
 
-  alias Ritmica.{Access, Certificates, Passes, Payments, Repo}
+  alias Ritmica.{Access, Certificates, Passes, Repo}
   alias Ritmica.Payments.{Attempt, CashEntry, Decision, Receipt, Refund, Refunds, Share}
   alias Ritmica.Scheduling.{Booking, Journal}
 
@@ -87,7 +87,7 @@ defmodule Ritmica.Payments.Queries do
   end
 
   def visit_finance(actor, org, booking_id) do
-    Payments.managed(actor, org, fn member ->
+    financial_read(actor, org, fn member ->
       with {:ok, booking} <- Journal.note_target(member, booking_id) do
         shares = Repo.all(from(s in Share, where: s.booking_id == ^booking.id, order_by: s.id))
 
@@ -138,7 +138,7 @@ defmodule Ritmica.Payments.Queries do
   end
 
   def booking_details(actor, org, booking_id) do
-    Payments.managed(actor, org, fn member ->
+    financial_read(actor, org, fn member ->
       with {:ok, booking} <- Journal.note_target(member, booking_id) do
         shares = Repo.all(from(s in Share, where: s.booking_id == ^booking.id, order_by: s.id))
         {:ok, Enum.map(shares, &share_details/1)}
@@ -186,10 +186,17 @@ defmodule Ritmica.Payments.Queries do
   end
 
   def journal(actor, org, branch_id) do
-    Payments.managed(actor, org, fn member ->
+    financial_read(actor, org, fn member ->
       with {:ok, _} <- Access.branch(member, branch_id) do
         {:ok, Repo.all(cash_journal(member, branch_id))}
       end
+    end)
+  end
+
+  defp financial_read(actor, org, fun) do
+    # Allow simultaneous readers while serializing against financial commands.
+    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+      if member.role in [:owner, :admin], do: fun.(member), else: {:error, :forbidden}
     end)
   end
 

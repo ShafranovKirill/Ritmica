@@ -500,6 +500,41 @@ defmodule Ritmica.PaymentsTest do
 
     assert Enum.count(entries, &String.starts_with?(&1.operation, "spent:")) == 1
     assert Enum.sum(Enum.map(entries, & &1.delta)) == 1
+
+    revision = Repo.get!(Booking, new_id).revision
+    actor = s.owner.id
+    org = s.org.id
+
+    assert {:ok, %{token: token}} =
+             Bookings.preview_correction(actor, org, new_id, revision, :completed)
+
+    assert {:ok, result} =
+             Bookings.correct(
+               actor,
+               org,
+               new_id,
+               revision,
+               :completed,
+               "Attended",
+               "pass-fix",
+               token
+             )
+
+    assert {:ok, ^result} =
+             Bookings.correct(
+               actor,
+               org,
+               new_id,
+               revision,
+               :completed,
+               "Attended",
+               "pass-fix",
+               token
+             )
+
+    assert {:ok, %{pass: %{available: 0}, entries: entries}} = Passes.history(actor, org, pass.id)
+    assert Enum.count(entries, &String.starts_with?(&1.operation, "correction:")) == 1
+    assert %Visit{booking_id: ^new_id, status: :spent} = Repo.one!(Visit)
   end
 
   test "configurable certificate ledger tracks restricted partial spend, cash remainder and cancellation",
@@ -556,6 +591,9 @@ defmodule Ritmica.PaymentsTest do
     assert {:ok, %{token: token, financial: %{discrepancy_minor: 5_000}}} =
              Bookings.preview_correction(actor, org, id, revision, :completed)
 
+    topic = Ritmica.Scheduling.Visit.topic(org, id)
+    :ok = Phoenix.PubSub.subscribe(Ritmica.PubSub, topic)
+
     assert {:ok, %{"status" => "completed"} = result} =
              Bookings.correct(
                actor,
@@ -568,6 +606,8 @@ defmodule Ritmica.PaymentsTest do
                token
              )
 
+    assert_receive :visit_changed
+
     assert {:ok, ^result} =
              Bookings.correct(
                actor,
@@ -579,6 +619,8 @@ defmodule Ritmica.PaymentsTest do
                "correct-cash",
                token
              )
+
+    refute_received :visit_changed
 
     assert [%Refund{id: ^refund, status: :succeeded}] = Repo.all(Refund)
     assert [%Attempt{kind: :cash}] = Repo.all(Attempt)

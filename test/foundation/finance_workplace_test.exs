@@ -11,7 +11,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
   test "finance sheets apply benefits, accept the balance and review a receipt and idempotent refund" do
     alias Ritmica.{BenefitTypes, Bookings, Organizations, Payments, Registries, Repo}
-    alias Ritmica.Payments.{CashEntry, Refund}
+    alias Ritmica.Payments.{CashEntry, Receipt, Refund}
     alias RitmicaWeb.FinanceLive
 
     s = studio("stage-seven-finance")
@@ -148,12 +148,22 @@ defmodule Ritmica.FinanceWorkplaceTest do
     assert Repo.aggregate(Refund, :count) == 1
     assert Repo.aggregate(CashEntry, :count) == 2
 
+    Repo.get_by!(CashEntry, kind: :refund)
+    |> Ecto.Changeset.change(inserted_at: cash.inserted_at)
+    |> Repo.update!()
+
+    Repo.get_by!(Receipt, kind: :refund)
+    |> Ecto.Changeset.change(inserted_at: Repo.get_by!(Receipt, kind: :settlement).inserted_at)
+    |> Repo.update!()
+
     journal_filters = %{from: cash.inserted_at, until: nil, after_id: 0, source: :cash}
 
     assert {:ok, %{rows: [^cash, refund], next: nil}} =
              Payments.journal(actor, org, branch, journal_filters)
 
     assert refund.kind == :refund
+
+    assert {:ok, [^cash, ^refund]} = Payments.journal(actor, org, branch)
 
     assert {:ok, %{rows: [^refund], next: nil}} =
              Payments.journal(actor, org, branch, %{journal_filters | after_id: cash.id})
@@ -163,6 +173,22 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
     assert {:ok, %{rows: [receipt, _]}} =
              Registries.list(actor, org, :receipts, %{branch_id: branch})
+
+    opts = %{branch_id: branch, limit: 1}
+
+    assert {:ok, %{rows: [^receipt], next: cursor, order: :id}} =
+             Registries.list(actor, org, :receipts, opts)
+
+    assert cursor == receipt.id
+
+    assert {:ok, %{rows: [last_receipt], next: nil}} =
+             Registries.list(actor, org, :receipts, Map.put(opts, :after_id, cursor))
+
+    assert last_receipt.inserted_at == receipt.inserted_at
+    assert last_receipt.id > cursor
+
+    assert {:ok, %{rows: [], next: nil}} =
+             Registries.list(actor, org, :receipts, Map.put(opts, :after_id, last_receipt.id))
 
     assert {:ok, receipts, _} =
              live(conn, FinanceLive.path(org, :receipts, branch, %{"detail" => receipt.id}))

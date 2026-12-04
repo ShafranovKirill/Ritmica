@@ -89,7 +89,7 @@ defmodule RitmicaWeb.JournalEditor do
     if key == socket.assigns.key && (mode == "note" or mode in actions(ctx)) do
       case execute(mode, attrs, ctx, revision, key, preview) do
         {:ok, id, notice} ->
-          if ctx.visit do
+          if ctx.visit && mode != "correct" do
             Phoenix.PubSub.broadcast(
               Ritmica.PubSub,
               Visit.topic(ctx.organization.id, ctx.visit.id),

@@ -150,6 +150,8 @@ defmodule Ritmica.AdminVisitTest do
     assert {:ok, %{token: token}} =
              Bookings.preview_correction(actor, org, id, revision, :confirmed)
 
+    :ok = Phoenix.PubSub.subscribe(Ritmica.PubSub, Visit.topic(org, id))
+
     assert {:error, :unavailable} =
              Bookings.correct(
                actor,
@@ -163,5 +165,9 @@ defmodule Ritmica.AdminVisitTest do
              )
 
     assert %Booking{status: :no_show, revision: ^revision} = Repo.get!(Booking, id)
+    refute_received :visit_changed
+
+    assert {:ok, [%{kind: :confirmed}, %{kind: :no_show}]} =
+             Journal.booking_history(actor, org, id)
   end
 end

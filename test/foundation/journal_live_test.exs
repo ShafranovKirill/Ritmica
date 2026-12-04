@@ -86,6 +86,47 @@ defmodule Ritmica.JournalLiveTest do
     assert has_element?(view, "#open-visit-#{id}")
   end
 
+  test "the visit editor publishes one change when correcting attendance" do
+    alias Ritmica.Bookings
+    alias Ritmica.Scheduling.{Booking, Journal, Visit}
+
+    s = studio("journal-correction")
+    trainer = performer(s)
+    shift(s, trainer)
+    actor = s.owner.id
+    org = s.org.id
+
+    assert {:ok, [id]} =
+             Bookings.book(actor, org, "correction-visit", s.customer.id, [
+               selection(s, moment(s, ~T[10:00:00]), trainer)
+             ])
+
+    now = DateTime.utc_now()
+
+    Repo.get!(Booking, id)
+    |> Ecto.Changeset.change(
+      starts_at: DateTime.add(now, -3600),
+      ends_at: DateTime.add(now, -1800)
+    )
+    |> Repo.update!()
+
+    assert {:ok, [^id]} = Bookings.no_show(actor, org, "absence", id, "Absent")
+    assert :ok = Phoenix.PubSub.subscribe(Ritmica.PubSub, Visit.topic(org, id))
+
+    conn = staff_conn(s.owner, "journal-correction@example.test")
+    assert {:ok, view, _} = live(conn, "/admin/organizations/#{org}/visits/#{id}")
+    editor = "#visit-actions-#{id}"
+    render_click(element(view, "#{editor} button", "Исправить результат"))
+    render_click(element(view, "#{editor} button", "Предварительный расчёт"))
+    render_submit(form(view, "#{editor}-form", entry: %{reason: "Присутствовал"}))
+
+    assert_receive :visit_changed
+    refute_received :visit_changed
+    assert %Booking{status: :completed} = Repo.get!(Booking, id)
+    assert {:ok, events} = Journal.booking_history(actor, org, id)
+    assert Enum.count(events, &(&1.kind == :attendance_corrected)) == 1
+  end
+
   test "the booking editor can create and keep one customer before staff selection" do
     s = studio("booking-quick-customer")
     path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?new=1"

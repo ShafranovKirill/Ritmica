@@ -51,6 +51,37 @@ defmodule Ritmica.ReportsExchangeTest do
              Reports.branch(admin.id, s.org.id, add_branch(s).id, s.day, s.day)
   end
 
+  test "the branch cohort starts at local midnight and excludes the next midnight" do
+    s = studio("report-local-midnight")
+    {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [:reports_and_payroll])
+    trainer = performer(s)
+    shift(s, trainer)
+
+    requests =
+      for time <- [~T[09:00:00], ~T[10:00:00], ~T[11:00:00], ~T[12:00:00]],
+          do: selection(s, moment(s, time), trainer)
+
+    assert {:ok, ids} = Bookings.book(s.owner.id, s.org.id, "local-day", s.customer.id, requests)
+    left = moment(s, ~T[00:00:00])
+    right = moment(s, ~T[00:00:00], Date.add(s.day, 1))
+    refute left == DateTime.new!(s.day, ~T[00:00:00], "Etc/UTC")
+
+    for {id, start} <-
+          Enum.zip(ids, [DateTime.add(left, -1), left, DateTime.add(right, -1), right]) do
+      Repo.get!(Ritmica.Scheduling.Booking, id)
+      |> Ecto.Changeset.change(starts_at: start, ends_at: DateTime.add(start, 30, :minute))
+      |> Repo.update!()
+    end
+
+    assert {:ok, %{visits: %{confirmed: 2}}} =
+             Reports.branch(s.owner.id, s.org.id, s.branch.id, s.day, s.day)
+
+    for day <- [Date.add(s.day, -1), Date.add(s.day, 1)] do
+      assert {:ok, %{visits: %{confirmed: 1}}} =
+               Reports.branch(s.owner.id, s.org.id, s.branch.id, day, day)
+    end
+  end
+
   test "payroll saves an exact versioned accounting calculation without payments" do
     s = studio("payroll-studio")
 

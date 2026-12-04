@@ -1,0 +1,54 @@
+<div class="admin-stack">
+  <p :if={@data.content.performers == []} class="work-empty">В филиале пока нет сотрудников для расчёта.</p>
+  <form :if={@data.content.performers != []} id="payroll-calculation" phx-change="edit-payroll"
+    phx-submit="calculate" class="payroll-workspace">
+    <% draft = calculation_draft(@state, @data.filters) %>
+    <div class="admin-stack">
+      <section class="work-card admin-card admin-stack">
+        <h2>Данные для расчёта</h2>
+        <div class="report-filters">
+          <.field name="performer" label="Сотрудник" type="select" value={draft["performer"]} error={@state.errors["performer"]}
+            options={[{"Выберите сотрудника", ""} | options(@data.content.performers)]} required />
+          <.field name="starts_on" label="С" type="date" value={draft["starts_on"]} required />
+          <.field name="ends_on" label="По" type="date" value={draft["ends_on"]} error={@state.errors["ends_on"]} required />
+        </div>
+        <div class="report-filters">
+          <.field name="rule" label="Правило" type="select" value={draft["rule"]} error={@state.errors["rule"]}
+            options={[{"Ручная база без шаблона", ""} | options(@data.content.rules)]} />
+          <.field name="base" label="Исходная сумма" value={draft["base"]} error={@state.errors["base"]} inputmode="decimal" maxlength="14" required />
+          <.field name="currency" label="Валюта" value={draft["currency"]} error={@state.errors["currency"]} maxlength="3" required />
+        </div>
+      </section>
+      <section class="work-card admin-card admin-stack">
+        <div class="report-heading">
+          <h2>Премии и штрафы</h2>
+          <div class="admin-actions">
+            <button type="button" class="work-button work-outline" phx-click="adjustment" phx-value-kind="bonus">Добавить премию</button>
+            <button type="button" class="work-button work-outline" phx-click="adjustment" phx-value-kind="penalty">Добавить штраф</button>
+          </div>
+        </div>
+        <p :if={adjustment_rows(draft["adjustments"]) == []} class="work-hint">Поправок пока нет.</p>
+        <div :for={{index, row} <- adjustment_rows(draft["adjustments"])} id={"payroll-adjustment-#{index}"} class="report-filters">
+          <.field name={"adjustments[#{index}][kind]"} label="Вид" type="select" options={adjustment_kinds()}
+            value={row["kind"]} error={@state.errors[index]["kind"]} required />
+          <.field name={"adjustments[#{index}][amount]"} label="Сумма" value={row["amount"]}
+            error={@state.errors[index]["amount"]} inputmode="decimal" maxlength="14" required />
+          <.field name={"adjustments[#{index}][reason]"} label="Причина" value={row["reason"]}
+            error={@state.errors[index]["reason"]} maxlength="200" required />
+          <button type="button" class="work-button work-outline" phx-click="remove-adjustment" phx-value-index={index}>Убрать</button>
+        </div>
+      </section>
+    </div>
+    <section class="work-card admin-card admin-stack" aria-label="Итог расчёта">
+      <h2>Итог расчёта</h2>
+      <p :if={!@state.preview} class="work-hint">Рассчитайте итог перед фиксацией.</p>
+      <.payroll_breakdown :if={@state.preview} base={@state.preview.base} total={@state.preview.total}
+        currency={@state.preview.currency} items={@state.preview.items} />
+      <p :if={@state.notice} class="work-alert" role="status">{@state.notice}</p>
+      <button class="work-button work-outline" name="action" value="preview" phx-disable-with="Рассчитываем…">Рассчитать</button>
+      <button :if={@state.preview} class="work-button work-primary" name="action" value="record" phx-disable-with="Сохраняем…">Зафиксировать расчёт</button>
+      <.link :if={@state.notice && @state.preview} patch={path(@data.org.id, :payroll_history, @data.branch.id, %{"starts_on" => @state.preview.start, "ends_on" => @state.preview.stop})}
+        class="work-inline-link">Открыть историю расчётов</.link>
+    </section>
+  </form>
+</div>

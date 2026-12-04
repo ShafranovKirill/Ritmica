@@ -73,7 +73,7 @@ defmodule Ritmica.Scheduling.AttendanceCorrection do
                 {:ok, [result]}
               end
             end,
-            &{:ok, &1}
+            &{:ok, {:replayed, &1}}
           )
         end
       end)
@@ -85,6 +85,9 @@ defmodule Ritmica.Scheduling.AttendanceCorrection do
             :visit_changed
           )
 
+          {:ok, result}
+
+        {:ok, {:replayed, [result]}} ->
           {:ok, result}
 
         error ->
