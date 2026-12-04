@@ -1,6 +1,6 @@
 <div class="admin-screen" id="groups-screen" phx-hook="AdminForms">
   <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar organization={@data && @data.org} branch={@data && @data.branch} branches={if @data, do: @data.branches, else: []} section={:groups} />
+    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} organization={@data && @data.org} branch={@data && @data.branch} branches={if @data, do: @data.branches, else: []} section={:groups} />
     <div class="work-workspace">
   <main class="work-main admin-main admin-stack">
     <p :if={!@data && @notice} id="groups-notice" class="work-alert" role="status">{@notice}</p>

@@ -303,6 +303,68 @@ defmodule Ritmica.WorkplaceTest do
     refute has_element?(view, "#journal-status-filter input[value=cancelled][checked]")
   end
 
+  test "sidebar workdays saves several shifts and opens that employee's week" do
+    s = studio("sidebar-workdays")
+    person = performer(s)
+    day = Date.beginning_of_month(s.day)
+    next = Date.add(day, 1)
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
+    {:ok, view, _} = live(staff_conn(s.owner, "workdays@example.test"), "#{path}?day=#{day}")
+
+    view |> element("#workdays-#{person.id}") |> render_click()
+    assert has_element?(view, "#workdays-dialog", person.name)
+
+    for date <- [day, next] do
+      view |> element("#workdays-dialog button[phx-value-date='#{date}']") |> render_click()
+    end
+
+    assert {:error, {:live_redirect, %{to: to}}} =
+             view
+             |> form("#workdays-dialog form", starts: "10:00", ends: "17:00")
+             |> render_submit()
+
+    assert URI.decode_query(URI.parse(to).query) == %{
+             "day" => to_string(day),
+             "view" => "week",
+             "staff" => to_string(person.id)
+           }
+
+    assert {:ok, rows} =
+             Ritmica.Scheduling.list_rules(s.owner.id, s.org.id, s.branch.id, person.id)
+
+    assert Enum.map(rows, &{&1.day, &1.starts_at, &1.ends_at}) |> Enum.sort() ==
+             [{day, ~T[10:00:00], ~T[17:00:00]}, {next, ~T[10:00:00], ~T[17:00:00]}]
+
+    assert {:ok, []} =
+             Ritmica.Scheduling.add_workdays(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               person.id,
+               [day, next],
+               ~T[10:00:00],
+               ~T[17:00:00]
+             )
+
+    closed = Date.add(day, 3)
+    rule(s, person, %{day: closed, kind: :closed})
+    {:ok, rows} = Ritmica.Scheduling.list_rules(s.owner.id, s.org.id, s.branch.id, person.id)
+
+    assert {:error, :day_unavailable} =
+             Ritmica.Scheduling.add_workdays(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               person.id,
+               [Date.add(day, 2), closed],
+               ~T[10:00:00],
+               ~T[17:00:00]
+             )
+
+    assert {:ok, ^rows} =
+             Ritmica.Scheduling.list_rules(s.owner.id, s.org.id, s.branch.id, person.id)
+  end
+
   test "choosing a single employee opens their Monday to Sunday calendar and clearing restores the day" do
     s = studio("weekly-employee-calendar")
     trainer = performer(s, "Анна Белова")

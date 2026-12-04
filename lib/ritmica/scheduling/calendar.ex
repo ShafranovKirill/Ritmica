@@ -134,7 +134,12 @@ defmodule Ritmica.Scheduling.Calendar do
     |> subtract(Enum.map(cuts, &elem(&1, 1)))
   end
 
-  defp effective_rules(rules, day) do
+  def workday_available?(rules, day) do
+    not Enum.any?(effective_rules(rules, day), &(&1.kind == :closed))
+  end
+
+  @doc false
+  def effective_rules(rules, day) do
     dated = Enum.filter(rules, &(&1.day == day))
     weekly = Enum.filter(rules, &(&1.weekday == Date.day_of_week(day)))
 

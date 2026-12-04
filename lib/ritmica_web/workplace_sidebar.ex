@@ -4,6 +4,9 @@ defmodule RitmicaWeb.WorkplaceSidebar do
 
   alias RitmicaWeb.{GroupsLive, OperationsLive, StudioLive, WorkplaceLayout}
 
+  attr(:actor, :any, default: nil)
+  attr(:work_token, :any, default: nil)
+  attr(:performers, :any, default: nil)
   attr(:organization, :any, default: nil)
   attr(:branch, :any, default: nil)
   attr(:branches, :list, default: [])
@@ -64,6 +67,10 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       </div>
       <ritmica-calendar :if={@branch} data-journal={@calendar_path || journal(@organization, @branch)} data-day={@calendar_date} data-week-start={@week_start}></ritmica-calendar>
       <nav class="work-sidebar-nav" id="work-sidebar-nav" aria-label="Рабочие разделы">
+        <.live_component :if={@branch && @organization && @organization.role in [:owner, :admin]}
+          module={RitmicaWeb.SidebarStaff} id={"sidebar-staff-#{@organization.id}-#{@branch.id}"}
+          actor={@actor} work_token={@work_token} org={@organization.id} branch={@branch}
+          day={@calendar_date} performers={@performers} journal={@calendar_path || journal(@organization, @branch)} />
         <div :for={{icon, title, links} <- @groups} class={["work-nav-group", active?(links, @current) && "is-active"]}>
           <%= case links do %>
             <% [{key, _name, target}] -> %>

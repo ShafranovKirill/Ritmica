@@ -1,6 +1,6 @@
 <div id="workplace" phx-hook="Workplace">
   <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar organization={@organization} branch={@branch} branches={@branches}
+    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} performers={@performers} organization={@organization} branch={@branch} branches={@branches}
       calendar_path={if @branch && @day && !@error, do: journal_path(@organization.id, @branch.id, journal_params(assigns))}
       day={@day} week_start={if @view == "week" && @day, do: period_start("week", @day)}
       section={if @live_action == :visit, do: :journal, else: @live_action} />
