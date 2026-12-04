@@ -7,11 +7,14 @@
   --muted: #65656e;
   --border: #dedee3;
   --hover: #eeeef1;
-  --primary: #48010c;
+  --brand: #48010c;
+  --brand-text: #681a29;
+  --brand-tint: #f6edef;
+  --primary: #484848;
   --on-primary: #fff;
-  --primary-hover: #681a29;
-  --accent: #f6edef;
-  --focus: #ba3948;
+  --primary-hover: #484848;
+  --accent: #eee;
+  --focus: #484848;
   --error: #a12c3c;
   --radius: .65rem;
   font: 15px/1.5 Inter, "Segoe UI", system-ui, sans-serif;
@@ -26,9 +29,11 @@ html[data-theme="dark"] {
   --muted: #b6b4bd;
   --border: #404047;
   --hover: #343439;
-  --primary-hover: #ff9a9d;
-  --accent: #452b31;
-  --focus: #ff9195;
+  --brand-text: #ff9a9d;
+  --brand-tint: #452b31;
+  --primary-hover: #ddd;
+  --accent: #383838;
+  --focus: #bbb;
   --error: #ff969d;
 }
 
@@ -529,6 +534,7 @@ body:has(.admin-screen) { margin: 0; background: var(--background); color: var(-
 .work-nav-children a { display:flex; align-items:center; min-height:2.1rem; padding:.3rem .55rem; border-radius:.35rem; text-decoration:none; font-size:.84rem; color:var(--muted); }
 .work-nav-children a:hover { background:var(--hover); }
 .work-nav-children a[aria-current] { color:var(--primary-hover); background:var(--accent); font-weight:650; }
+.work-sidebar-nav :is(.work-nav-item[aria-current], .work-nav-item.is-active, .is-active > details > summary) { --primary-hover:var(--brand-text); --accent:var(--brand-tint); }
 .work-sidebar-footer { margin-top:auto; padding:.55rem .6rem; border-top:1px solid var(--border); }
 .work-sidebar-footer [aria-pressed=true] { color:var(--primary-hover); }
 .work-sidebar-footer form { margin:0; }
@@ -931,4 +937,16 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 .workdays-month button,.workdays-grid button { min-height:2.25rem; border:0; border-radius:.4rem; background:var(--background); color:var(--ink); }
 .workdays-month button { width:2.25rem; }
 .workdays-grid button:disabled { opacity:.4; }
-.workdays-grid button[aria-pressed=true] { background:var(--primary); color:var(--on-primary); }
+.workdays-grid button[aria-pressed=true] { background:var(--brand); color:var(--on-primary); }
+
+.work-tooltip {
+  position:fixed; inset:auto; margin:0; overflow:visible; width:max-content;
+  max-width:min(24rem,calc(100vw - 16px)); padding:6px 12px; border:0; border-radius:6px;
+  background:#484848; color:white; font:500 12px/1.4 Inter,"Segoe UI",system-ui,sans-serif;
+  overflow-wrap:anywhere; text-align:center;
+}
+.work-tooltip::after {
+  content:""; position:absolute; left:var(--arrow-x); bottom:-3px;
+  width:7px; height:7px; transform:translateX(-50%) rotate(45deg); background:inherit;
+}
+.work-tooltip[data-below]::after { top:-3px; bottom:auto; }

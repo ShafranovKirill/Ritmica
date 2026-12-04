@@ -30,7 +30,7 @@ defmodule RitmicaWeb.SidebarStaff do
     ~H"""
     <div class="work-nav-group">
       <details id={@id} phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}>
-        <summary class="work-nav-item" title="Сотрудники" aria-label="Сотрудники">
+        <summary class="work-nav-item" data-tooltip="Сотрудники" aria-label="Сотрудники">
           <.icon name="users-round" /><span class="work-nav-label">Сотрудники</span><.icon name="chevron-down" />
         </summary>
         <div class="work-nav-children">
@@ -38,7 +38,7 @@ defmodule RitmicaWeb.SidebarStaff do
           <div :for={person <- @people} class="sidebar-person">
             <.link navigate={week_path(@journal, person.id, @day)}>{person.name}</.link>
             <button type="button" class="journal-control journal-icon-control" id={"workdays-#{person.id}"}
-              aria-label={"Добавить рабочие дни · " <> person.name} title="Добавить рабочие дни"
+              aria-label={"Добавить рабочие дни · " <> person.name} data-tooltip="Добавить рабочие дни"
               phx-click="open" phx-target={@myself} phx-value-id={person.id}><.icon name="calendar-days" /></button>
           </div>
         </div>
@@ -59,7 +59,7 @@ defmodule RitmicaWeb.SidebarStaff do
         <div class="workdays-grid">
           <small :for={label <- ~w(Пн Вт Ср Чт Пт Сб Вс)}>{label}</small>
           <button :for={date <- Date.range(@month, Date.end_of_month(@month))} type="button"
-            title={if Enum.any?(Calendar.effective_rules(@rules, date), &(&1.kind == :shift)), do: "Есть рабочие часы"}
+            data-tooltip={if Enum.any?(Calendar.effective_rules(@rules, date), &(&1.kind == :shift)), do: "Есть рабочие часы"}
             style={if date.day == 1, do: "grid-column-start:#{Date.day_of_week(date)}"}
             aria-label={Date.to_iso8601(date)} aria-pressed={to_string(MapSet.member?(@selected, date))}
             disabled={!Calendar.workday_available?(@rules, date)} phx-click="day" phx-value-date={date} phx-target={@myself}>{date.day}</button>

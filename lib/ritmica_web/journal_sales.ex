@@ -25,7 +25,7 @@ defmodule RitmicaWeb.JournalSales do
     ~H"""
     <div>
       <details class="journal-pop journal-sales">
-        <summary id="journal-sale-trigger" class="journal-control journal-icon-control" aria-label="Продажа" title="Продажа">
+        <summary id="journal-sale-trigger" class="journal-control journal-icon-control" aria-label="Продажа" data-tooltip="Продажа">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         </summary>
         <div class="journal-pop-panel">

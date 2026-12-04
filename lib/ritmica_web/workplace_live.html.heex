@@ -131,7 +131,7 @@
               aria-controls="work-sidebar-nav"
               aria-expanded="true"
               aria-label="Свернуть или развернуть меню"
-              title="Боковое меню"
+              data-tooltip="Боковое меню"
             >
               <.journal_icon name="panel-left" />
             </button>
@@ -172,7 +172,7 @@
               </span>
             </nav>
             <details class="journal-pop journal-date">
-              <summary class="journal-control" title="Выбрать дату" aria-label={period_label(@view, @day)}>
+              <summary class="journal-control" data-tooltip="Выбрать дату" aria-label={period_label(@view, @day)}>
                 <span class="journal-date-full">{period_label(@view, @day)}</span>
                 <span class="journal-date-short">{compact_period_label(@view, @day)}</span>
               </summary>
@@ -195,7 +195,7 @@
               <details id="journal-staff-filter" class="journal-pop journal-staff">
                 <summary
                   class={["journal-control", selected_staff != [] && "is-selected"]}
-                  title={staff_name}
+                  data-tooltip={staff_name}
                   aria-label={"Выбор сотрудника · " <> staff_name}
                 >
                   <.journal_icon :if={length(selected_staff) != 1} name="users-round" />
@@ -220,10 +220,10 @@
                 </nav>
               </details>
               <.link :if={selected_staff != []} patch={all_staff_path} class="journal-clear-staff"
-                aria-label="Сбросить выбор сотрудников" title="Все сотрудники">×</.link>
+                aria-label="Сбросить выбор сотрудников" data-tooltip="Все сотрудники">×</.link>
             </div>
             <details class="journal-pop journal-settings">
-              <summary class="journal-control journal-icon-control" aria-label="Настройки журнала" title="Настройки журнала">
+              <summary class="journal-control journal-icon-control" aria-label="Настройки журнала" data-tooltip="Настройки журнала">
                 <.journal_icon name="settings" />
               </summary>
               <div class="journal-pop-panel">
@@ -368,7 +368,7 @@
               </div>
             </details>
             <details id="journal-status-filter" phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")} class="journal-pop journal-settings">
-              <summary class="journal-control journal-icon-control" aria-label="Дополнительные фильтры" title="Дополнительные фильтры">
+              <summary class="journal-control journal-icon-control" aria-label="Дополнительные фильтры" data-tooltip="Дополнительные фильтры">
                 <.journal_icon name="settings-2" />
               </summary>
               <form class="journal-pop-panel" phx-change="journal-statuses">
@@ -384,7 +384,7 @@
               class="journal-control journal-icon-control journal-add-person"
               navigate={shift_path(@organization.id, @branch.id, @day, selected_staff)}
               aria-label="Добавить сотрудника в расписание"
-              title="Добавить сотрудника в расписание"
+              data-tooltip="Добавить сотрудника в расписание"
             >
               <.journal_icon name="users-round" /><span aria-hidden="true">+</span>
             </.link>
@@ -394,7 +394,7 @@
                 <summary
                   class="journal-control"
                   aria-label={"Профиль · " <> @account_name}
-                  title={@account_name}
+                  data-tooltip={@account_name}
                 >
                   {RitmicaWeb.AdminFields.initials(@account_name)}
                 </summary>
@@ -436,7 +436,7 @@
               class="journal-week-arrow"
               patch={journal_path(@organization.id, @branch.id, Map.put(params, "day", Date.add(@day, offset)))}
               aria-label={label}
-              title={label}
+              data-tooltip={label}
             >{icon}</.link>
           </nav>
           <SaladUI.Card.card

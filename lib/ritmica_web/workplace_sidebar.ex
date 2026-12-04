@@ -38,14 +38,14 @@ defmodule RitmicaWeb.WorkplaceSidebar do
           <img src="/work-assets/brand/ritmica-graphite.svg" alt="" width="32" height="32" />
         </.link>
         <button type="button" class="work-sidebar-toggle" data-sidebar-toggle aria-controls="work-sidebar-nav"
-          aria-label="Развернуть или свернуть меню" aria-expanded="false" title="Развернуть или свернуть меню">
+          aria-label="Развернуть или свернуть меню" aria-expanded="false" data-tooltip="Развернуть или свернуть меню">
           <.icon name="panel-left" />
         </button>
       </div>
       <div :if={@organization} id="work-branch-menu" class="work-branch-menu" popover="auto"
         aria-label="Организация и филиалы">
         <div class="work-branch-org">
-          <.link navigate="/admin" title="Сменить организацию">{@organization.name}</.link>
+          <.link navigate="/admin" data-tooltip="Сменить организацию">{@organization.name}</.link>
           <form method="post" action={@home <> "/sign-out"} data-work-signout>
             <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
             <button type="submit">Выйти</button>
@@ -74,12 +74,12 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         <div :for={{icon, title, links} <- @groups} class={["work-nav-group", active?(links, @current) && "is-active"]}>
           <%= case links do %>
             <% [{key, _name, target}] -> %>
-              <.link navigate={target} class="work-nav-item" title={title} aria-label={title} aria-current={if key == @current, do: "page"}>
+              <.link navigate={target} class="work-nav-item" data-tooltip={title} aria-label={title} aria-current={if key == @current, do: "page"}>
                 <.icon name={icon} /><span class="work-nav-label">{title}</span>
               </.link>
             <% _ -> %>
               <details open={active?(links, @current)}>
-                <summary class="work-nav-item" title={title} aria-label={title}>
+                <summary class="work-nav-item" data-tooltip={title} aria-label={title}>
                   <.icon name={icon} /><span class="work-nav-label">{title}</span><.icon name="chevron-down" />
                 </summary>
                 <div class="work-nav-children">
@@ -92,12 +92,12 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       </nav>
       <div class="work-sidebar-footer">
         <span :if={@organization} class="work-sidebar-role work-nav-label">{WorkplaceLayout.role_label(@organization.role)}</span>
-        <button type="button" class="work-nav-item" aria-label="Тёмная тема" aria-pressed="false" title="Тёмная тема" data-theme-toggle>
+        <button type="button" class="work-nav-item" aria-label="Тёмная тема" aria-pressed="false" data-tooltip="Тёмная тема" data-theme-toggle>
           <.icon name="moon" /><span class="work-nav-label">Тёмная тема</span>
         </button>
         <form :if={!@organization} method="post" action={@home <> "/sign-out"} data-work-signout>
           <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-          <button type="submit" class="work-nav-item" title="Выйти" aria-label="Выйти"><.icon name="log-out" /><span class="work-nav-label">Выйти</span></button>
+          <button type="submit" class="work-nav-item" data-tooltip="Выйти" aria-label="Выйти"><.icon name="log-out" /><span class="work-nav-label">Выйти</span></button>
         </form>
       </div>
     </aside>
