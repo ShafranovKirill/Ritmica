@@ -14,6 +14,9 @@ defmodule Ritmica.Identity do
 
   def create_account(attrs), do: %Account{} |> Account.changeset(attrs) |> Repo.insert()
 
+  def account_name(account_id),
+    do: Repo.one(from(a in Account, where: a.id == ^account_id, select: a.name))
+
   def provision_operator(name) do
     %Account{operator: true}
     |> Account.changeset(%{name: name})

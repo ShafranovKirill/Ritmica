@@ -63,10 +63,16 @@ defmodule Ritmica.Scheduling.Calendar do
     ]
   end
 
-  def free_windows(branch, performers, days, ignored_occupancy \\ 0)
-  def free_windows(_, [], _, _), do: %{}
+  def free_windows(branch, performers, days, ignored_occupancy \\ 0) do
+    Map.new(schedule_windows(branch, performers, days, ignored_occupancy), fn {key, intervals} ->
+      {key, intervals.free}
+    end)
+  end
 
-  def free_windows(
+  def schedule_windows(branch, performers, days, ignored_occupancy \\ 0)
+  def schedule_windows(_, [], _, _), do: %{}
+
+  def schedule_windows(
         branch,
         performers,
         %Date.Range{first: first, last: last} = days,
@@ -107,10 +113,8 @@ defmodule Ritmica.Scheduling.Calendar do
       |> Enum.group_by(&elem(&1, 0), fn {_, starts, ends} -> {starts, ends} end)
 
     for id <- performers, day <- days, into: %{} do
-      windows =
-        branch |> working(day, Map.get(rules, id, [])) |> subtract(Map.get(occupied, id, []))
-
-      {{id, day}, windows}
+      working = working(branch, day, Map.get(rules, id, []))
+      {{id, day}, %{working: working, free: subtract(working, Map.get(occupied, id, []))}}
     end
   end
 
@@ -134,7 +138,12 @@ defmodule Ritmica.Scheduling.Calendar do
     |> subtract(Enum.map(cuts, &elem(&1, 1)))
   end
 
-  defp effective_rules(rules, day) do
+  def workday_available?(rules, day) do
+    not Enum.any?(effective_rules(rules, day), &(&1.kind == :closed))
+  end
+
+  @doc false
+  def effective_rules(rules, day) do
     dated = Enum.filter(rules, &(&1.day == day))
     weekly = Enum.filter(rules, &(&1.weekday == Date.day_of_week(day)))
 

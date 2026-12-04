@@ -5,6 +5,7 @@ defmodule Ritmica.Application do
   @impl true
   def start(_type, _args) do
     children = [
+      TwMerge.Cache,
       Ritmica.Repo,
       {Phoenix.PubSub, name: Ritmica.PubSub},
       {Oban, Application.fetch_env!(:ritmica, Oban)},

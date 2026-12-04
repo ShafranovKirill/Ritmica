@@ -782,7 +782,7 @@ defmodule RitmicaWeb.StudioLive do
       <input type="hidden" name="editor" value={@editor} />
       <input :if={@key} type="hidden" name="record_id" value={@key} />
       {render_slot(@inner_block, {@values, @errors})}
-      <button class="work-button work-primary" phx-disable-with="Сохраняем…">{@button}</button>
+      <SaladUI.Button.button class="work-button work-primary" phx-disable-with="Сохраняем…">{@button}</SaladUI.Button.button>
     </form>
     """
   end
@@ -792,6 +792,15 @@ defmodule RitmicaWeb.StudioLive do
       if row, do: Map.get(row, String.to_existing_atom(key))
     end)
   end
+
+  defp create_action(%{section: "branches"}), do: [{"Добавить филиал", "detail-branch-new"}]
+  defp create_action(%{section: "team"}), do: [{"Добавить исполнителя", "detail-performer-new"}]
+
+  defp create_action(%{section: "services", categories: []}),
+    do: [{"Добавить категорию", "detail-category-new"}]
+
+  defp create_action(%{section: "services"}), do: [{"Добавить услугу", "detail-service-new"}]
+  defp create_action(_), do: []
 
   defp title(section), do: List.keyfind(@sections, section, 0) |> elem(1)
   defp row_name(rows, id), do: Enum.find_value(rows, "—", &if(&1.id == id, do: &1.name))

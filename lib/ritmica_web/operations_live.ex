@@ -2,7 +2,7 @@ defmodule RitmicaWeb.OperationsLive do
   @moduledoc false
   use Phoenix.LiveView, log: false
 
-  import RitmicaWeb.AdminFields, only: [field: 1, id: 1, options: 1]
+  import RitmicaWeb.AdminFields, only: [field: 1, id: 1, initials: 1, options: 1]
 
   alias Ritmica.{Audit, Catalog, Customers, DataExchange, EmailContacts, Notes, Notifications}
   alias Ritmica.{Organizations, Scheduling, SlotPost, Waitlist, Workplace}
@@ -840,7 +840,7 @@ defmodule RitmicaWeb.OperationsLive do
       <.field :if={is_nil(client) || contacts?(@data.org)} name="phone" label="Телефон" type="tel" required maxlength="35" placeholder="+7 900 123-45-67" value={Map.get(@draft, "phone", client && client.phone)} error={@errors["phone"]} />
       <.field name="performer_id" label="Исполнитель" type="select" options={[{"Без назначения", ""} | options(@data.people)]} value={Map.get(@draft, "performer_id", client && client.performer_id)} error={@errors["performer_id"]} />
       <div class="admin-actions">
-        <button class="work-button work-primary">Сохранить</button>
+        <SaladUI.Button.button class="work-button work-primary">Сохранить</SaladUI.Button.button>
         <.link patch={path(@data.org.id, :clients, @data.branch.id, if(client, do: %{"client" => client.id}, else: %{}))} class="work-button work-outline">Отмена</.link>
       </div>
     </form>
@@ -858,7 +858,7 @@ defmodule RitmicaWeb.OperationsLive do
       </p>
       <div :if={rows = result_rows(@result)} class="ops-table">
         <p>Успешно: {Enum.count(rows, fn {_, result} -> Map.has_key?(result, "id") end)} · С ошибками: {Enum.count(rows, fn {_, result} -> Map.has_key?(result, "error") end)}</p>
-        <table :if={rows != []}>
+        <SaladUI.Table.table :if={rows != []}>
           <thead><tr><th>Строка</th><th>Результат</th><th>Причина</th></tr></thead>
           <tbody>
             <tr :for={{number, result} <- rows}>
@@ -867,9 +867,9 @@ defmodule RitmicaWeb.OperationsLive do
               <td>{import_error(result["error"])}</td>
             </tr>
           </tbody>
-        </table>
+        </SaladUI.Table.table>
       </div>
-      <button phx-click="retry" class="work-button work-outline">Обновить состояние</button>
+      <SaladUI.Button.button variant="outline" phx-click="retry" class="work-button work-outline">Обновить состояние</SaladUI.Button.button>
     </div>
     """
   end

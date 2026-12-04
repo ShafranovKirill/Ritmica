@@ -1,29 +1,23 @@
 <div class="admin-screen" id="operator-screen" phx-hook="AdminForms">
-  <header class="work-topbar">
-    <.link navigate="/operator" class="work-brand">
-      <span aria-hidden="true">R</span> Подключения Ritmica
-    </.link>
-    <form method="post" action="/operator/sign-out">
-      <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-      <button class="work-button work-outline">Выйти</button>
-    </form>
-  </header>
+  <div class="work-shell">
+    <RitmicaWeb.WorkplaceSidebar.sidebar operator section={if(@live_action == :draft || (@live_action == :organizations && list_tab(@params) == "drafts"), do: :drafts, else: :organizations)} />
+    <div class="work-workspace">
   <main class="work-main admin-main">
     <p :if={@notice} class="work-alert" role="status">{@notice}</p>
     <p :if={!@data}>
-      <button phx-click="retry" class="work-button work-outline">Повторить</button>
+      <SaladUI.Button.button variant="outline" phx-click="retry" class="work-button work-outline">Повторить</SaladUI.Button.button>
     </p>
 
     <section :if={@live_action == :organizations && @data} class="admin-stack">
       <div class="admin-heading">
         <h1>Подключения</h1>
-        <button
+        <SaladUI.Button.button
           phx-click="start"
           phx-disable-with="Открываем…"
           class="work-button work-primary"
         >
           Подключить организацию
-        </button>
+        </SaladUI.Button.button>
       </div>
       <nav class="admin-tabs" aria-label="Списки подключений">
         <.link
@@ -55,7 +49,7 @@
           Сбросить
         </.link>
       </form>
-      <div :if={list_tab(@params) == "organizations"} class="work-card admin-stack admin-card">
+      <SaladUI.Card.card :if={list_tab(@params) == "organizations"} class="work-card admin-stack admin-card">
         <p :if={@data.orgs == []}>
           {if search_term(@params) == "",
             do: "Пока нет подключённых организаций.",
@@ -76,8 +70,8 @@
             {if org.online, do: "Сайт готовится", else: "Ручной кабинет"}
           </span>
         </div>
-      </div>
-      <div :if={list_tab(@params) == "drafts"} class="work-card admin-stack admin-card">
+      </SaladUI.Card.card>
+      <SaladUI.Card.card :if={list_tab(@params) == "drafts"} class="work-card admin-stack admin-card">
         <p :if={@data.drafts == []}>
           {if search_term(@params) == "",
             do: "Нет черновиков подключения.",
@@ -90,7 +84,7 @@
             Продолжить
           </.link>
         </div>
-      </div>
+      </SaladUI.Card.card>
     </section>
 
     <section :if={@live_action == :draft && @data} class="admin-stack admin-editor">
@@ -149,26 +143,26 @@
             </div>
         <% end %>
         <div class="admin-actions">
-          <button
+          <SaladUI.Button.button
             :if={@data.draft.step > 1}
             class="work-button work-outline"
             name="direction"
             value="back"
           >
             Назад
-          </button>
-          <button class="work-button work-outline" name="direction" value="stay">
+          </SaladUI.Button.button>
+          <SaladUI.Button.button variant="outline" class="work-button work-outline" name="direction" value="stay">
             Сохранить черновик
-          </button>
-          <button
+          </SaladUI.Button.button>
+          <SaladUI.Button.button
             :if={@data.draft.step < 3}
             class="work-button work-primary"
             name="direction"
             value="next"
           >
             Далее
-          </button>
-          <button
+          </SaladUI.Button.button>
+          <SaladUI.Button.button
             :if={@data.draft.step >= 3}
             class="work-button work-primary"
             name="direction"
@@ -176,10 +170,10 @@
             phx-disable-with="Создаём…"
           >
             Создать кабинет
-          </button>
+          </SaladUI.Button.button>
         </div>
       </form>
-      <div :if={@data.draft.organization_id} class="work-card admin-card admin-stack">
+      <SaladUI.Card.card :if={@data.draft.organization_id} class="work-card admin-card admin-stack">
         <h2>Кабинет создан</h2>
         <p>Приглашение владельца поставлено в очередь.</p>
         <.link
@@ -195,7 +189,7 @@
         >
           Настроить адрес сайта
         </.link>
-      </div>
+      </SaladUI.Card.card>
     </section>
 
     <section :if={@live_action == :organization && @data} class="admin-stack">
@@ -217,7 +211,7 @@
           {label}
         </.link>
       </nav>
-      <div :if={@data.tab == "overview"} class="work-card admin-card admin-stack">
+      <SaladUI.Card.card :if={@data.tab == "overview"} class="work-card admin-card admin-stack">
         <h2>Кабинет подключён</h2>
         <p :if={@data.summary.branch}>Первый филиал <strong>{@data.summary.branch}</strong></p>
         <a
@@ -241,7 +235,7 @@
           Адрес и публикация
         </.link>
         <p :if={:online_booking not in @data.organization.enabled_blocks}>Ручная запись</p>
-      </div>
+      </SaladUI.Card.card>
       <form
         :if={@data.tab == "contacts"}
         id="operator-contacts"
@@ -251,16 +245,16 @@
         class="work-card admin-card admin-stack admin-editor"
       >
         <.contact_fields values={@values} errors={@errors} />
-        <button class="work-button work-primary" phx-disable-with="Сохраняем…">
+        <SaladUI.Button.button class="work-button work-primary" phx-disable-with="Сохраняем…">
           Сохранить контакты
-        </button>
+        </SaladUI.Button.button>
       </form>
-      <div :if={@data.tab == "access"} class="work-card admin-card admin-stack admin-editor">
+      <SaladUI.Card.card :if={@data.tab == "access"} class="work-card admin-card admin-stack admin-editor">
         <h2>{invite_status(@data.invitation)}</h2>
         <div :if={@data.invitation} class="admin-stack">
           <p>{@data.invitation.name} {@data.invitation.recipient}</p>
           <p>{delivery_status(@data.invitation.delivery)}</p>
-          <button
+          <SaladUI.Button.button variant="outline"
             :if={!@data.invitation.accepted}
             class="work-button work-outline"
             phx-click="resend"
@@ -268,8 +262,8 @@
             phx-disable-with="Отправляем…"
           >
             Отправить повторно
-          </button>
-          <button phx-click="retry" class="work-button work-outline">Обновить состояние</button>
+          </SaladUI.Button.button>
+          <SaladUI.Button.button variant="outline" phx-click="retry" class="work-button work-outline">Обновить состояние</SaladUI.Button.button>
         </div>
         <form
           :if={!@data.invitation}
@@ -279,12 +273,12 @@
         >
           <.field name="name" label="Имя владельца" required />
           <.field name="email" label="Рабочий email" type="email" required />
-          <button class="work-button work-primary" phx-disable-with="Отправляем…">
+          <SaladUI.Button.button class="work-button work-primary" phx-disable-with="Отправляем…">
             Отправить приглашение
-          </button>
+          </SaladUI.Button.button>
         </form>
-      </div>
-      <div :if={@data.tab == "blocks"} class="work-card admin-card admin-stack admin-editor">
+      </SaladUI.Card.card>
+      <SaladUI.Card.card :if={@data.tab == "blocks"} class="work-card admin-card admin-stack admin-editor">
         <form :if={!@plan} id="operator-blocks" phx-submit="preview-blocks" class="admin-stack">
           <.block_fields
             blocks={@blocks}
@@ -292,9 +286,9 @@
               @selected_blocks || Enum.map(@data.organization.enabled_blocks, &to_string/1)
             }
           />
-          <button class="work-button work-primary" phx-disable-with="Вычисляем…">
+          <SaladUI.Button.button class="work-button work-primary" phx-disable-with="Вычисляем…">
             Посмотреть изменения
-          </button>
+          </SaladUI.Button.button>
         </form>
         <div
           :if={@plan}
@@ -312,18 +306,18 @@
             </p>
           </div>
           <div class="admin-actions">
-            <button phx-click="change-blocks" class="work-button work-outline">Назад</button>
-            <button
+            <SaladUI.Button.button variant="outline" phx-click="change-blocks" class="work-button work-outline">Назад</SaladUI.Button.button>
+            <SaladUI.Button.button
               :if={@plan.enabled != [] || @plan.disabled != []}
               phx-click="confirm-blocks"
               class="work-button work-primary"
               phx-disable-with="Применяем…"
             >
               Подтвердить изменения
-            </button>
+            </SaladUI.Button.button>
           </div>
         </div>
-      </div>
+      </SaladUI.Card.card>
     </section>
     <section :if={@live_action == :site && @data}>
       <h1>Сайт · {@data.name}</h1>
@@ -336,7 +330,7 @@
           </select>
         </label>
         <label>Адрес <input name="host" required /></label>
-        <button>Добавить адрес</button>
+        <SaladUI.Button.button>Добавить адрес</SaladUI.Button.button>
       </form>
       <ul>
         <li :for={address <- @data.addresses}>
@@ -344,10 +338,10 @@
           <p :if={address.kind == :custom && address.ownership != :verified}>
             TXT _ritmica-verification.{address.host} = {address.verification_token}
           </p>
-          <button phx-click="verify" phx-value-id={address.id}>Проверить</button>
-          <button :if={!address.primary} phx-click="primary" phx-value-id={address.id}>
+          <SaladUI.Button.button phx-click="verify" phx-value-id={address.id}>Проверить</SaladUI.Button.button>
+          <SaladUI.Button.button :if={!address.primary} phx-click="primary" phx-value-id={address.id}>
             Сделать основным
-          </button>
+          </SaladUI.Button.button>
         </li>
       </ul>
       <div :if={@data.page}>
@@ -355,7 +349,7 @@
         <form id="site-ready" phx-submit="ready">
           <input type="hidden" name="revision" value={@data.page.revision} />
           <label>Основание согласования <input name="reason" required /></label>
-          <button>Отметить готовность</button>
+          <SaladUI.Button.button>Отметить готовность</SaladUI.Button.button>
         </form>
         <form
           :if={@data.page.ready_revision == @data.page.revision}
@@ -364,9 +358,11 @@
         >
           <input type="hidden" name="revision" value={@data.page.revision} />
           <input type="hidden" name="key" value={@finish_key} />
-          <button>Опубликовать</button>
+          <SaladUI.Button.button>Опубликовать</SaladUI.Button.button>
         </form>
       </div>
     </section>
   </main>
+    </div>
+  </div>
 </div>

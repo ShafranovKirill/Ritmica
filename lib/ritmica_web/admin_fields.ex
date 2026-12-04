@@ -2,6 +2,23 @@ defmodule RitmicaWeb.AdminFields do
   @moduledoc false
   use Phoenix.Component
 
+  attr(:title, :string, required: true)
+  attr(:context, :string, required: true)
+  attr(:heading_id, :string, default: nil)
+  slot(:action)
+
+  def page_header(assigns) do
+    ~H"""
+    <header class="admin-heading admin-page-heading">
+      <div>
+        <p class="work-hint">{@context}</p>
+        <h1 id={@heading_id}>{@title}</h1>
+      </div>
+      <div :if={@action != []} class="admin-actions">{render_slot(@action)}</div>
+    </header>
+    """
+  end
+
   attr(:name, :string, required: true)
   attr(:label, :string, required: true)
   attr(:value, :any, default: nil)
@@ -17,16 +34,37 @@ defmodule RitmicaWeb.AdminFields do
     ~H"""
     <label class="work-field">
       <span>{@label}</span>
-      <textarea :if={@type == "textarea"} name={@name} aria-invalid={@error && "true"} {@rest}>{@value}</textarea>
+      <SaladUI.Textarea.textarea :if={@type == "textarea"} name={@name} value={@value} aria-invalid={@error && "true"} {@rest} />
       <select :if={@type == "select"} name={@name} aria-invalid={@error && "true"} {@rest}>
         <option :for={{label, value} <- @options} value={value} selected={to_string(@value) == to_string(value)}>
           {label}
         </option>
       </select>
-      <input :if={@type not in ["textarea", "select"]} type={@type} name={@name} value={@value} aria-invalid={@error && "true"} {@rest} />
+      <SaladUI.Input.input :if={@type not in ["textarea", "select"]} type={@type} name={@name} value={@value} aria-invalid={@error && "true"} {@rest} />
       <span :if={@error} class="admin-error">{@error}</span>
     </label>
     """
+  end
+
+  def initials(name) do
+    name
+    |> String.split()
+    |> Enum.take(2)
+    |> Enum.map_join(&String.first/1)
+    |> String.upcase()
+  end
+
+  def booking_price(minor, currency) do
+    rubles =
+      minor
+      |> div(100)
+      |> Integer.to_string()
+      |> String.replace(~r/\B(?=(\d{3})+(?!\d))/, " ")
+
+    cents = rem(minor, 100)
+    fraction = if cents == 0, do: "", else: "," <> String.pad_leading(to_string(cents), 2, "0")
+    unit = if currency == "RUB", do: "₽", else: currency
+    rubles <> fraction <> " " <> unit
   end
 
   def id(value) when is_binary(value) and byte_size(value) <= 19 do

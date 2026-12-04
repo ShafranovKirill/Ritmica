@@ -38,6 +38,34 @@ defmodule Ritmica.Scheduling.Journal do
     with_payment_access(actor, org, fn _member -> {:ok, true} end) == {:ok, true}
   end
 
+  def booking_due(actor, org, id) do
+    with_payment_access(actor, org, fn member ->
+      with {:ok, booking} <- note_target(member, id) do
+        pass = from(v in Visit, where: v.booking_id == ^id and v.status in [:reserved, :spent])
+
+        due =
+          cond do
+            booking.status not in [:confirmed, :completed] or booking.price_minor == 0 ->
+              0
+
+            Repo.exists?(pass) ->
+              0
+
+            true ->
+              paid =
+                case Ritmica.Payments.Refunds.allocation(id) do
+                  {share, %{status: :succeeded}} -> share.amount_minor
+                  _ -> 0
+                end
+
+              max(0, booking.price_minor - paid - Ritmica.Certificates.credit(id))
+          end
+
+        {:ok, due}
+      end
+    end)
+  end
+
   def performers(actor, org, branch_id) do
     Access.run(actor, org, :member, fn member ->
       with {:ok, branch} <- Access.branch(member, branch_id),
@@ -55,20 +83,26 @@ defmodule Ritmica.Scheduling.Journal do
 
         dates = Date.range(day, Date.add(day, days - 1))
 
-        windows =
-          for {{id, _}, intervals} <-
-                Calendar.free_windows(branch, Enum.map(people, & &1.id), dates),
-              {from, to} <- intervals do
-            %{
-              performer_id: id,
-              from: DateTime.from_unix!(from, :microsecond),
-              to: DateTime.from_unix!(to, :microsecond)
-            }
-          end
+        schedule = Calendar.schedule_windows(branch, Enum.map(people, & &1.id), dates)
 
-        {:ok, %{people: people, windows: windows}}
+        {:ok,
+         %{
+           people: people,
+           windows: intervals(schedule, :free),
+           working_windows: intervals(schedule, :working)
+         }}
       end
     end)
+  end
+
+  defp intervals(schedule, kind) do
+    for {{id, _}, windows} <- schedule, {from, to} <- Map.fetch!(windows, kind) do
+      %{
+        performer_id: id,
+        from: DateTime.from_unix!(from, :microsecond),
+        to: DateTime.from_unix!(to, :microsecond)
+      }
+    end
   end
 
   defp branch_performers(member, branch_id) do
@@ -107,6 +141,7 @@ defmodule Ritmica.Scheduling.Journal do
           member
           |> scoped_bookings()
           |> where([b], b.branch_id == ^branch.id and b.starts_at < ^to and b.ends_at > ^from)
+          |> current_grid_rows(view, filters)
           |> filter(filters)
           |> page_query(page)
 
@@ -375,6 +410,19 @@ defmodule Ritmica.Scheduling.Journal do
        when is_integer(id) and id in 1..9_223_372_036_854_775_807, do: :ok
 
   defp validate_cursor(_), do: {:error, :invalid_filters}
+
+  # A reschedule keeps the old row for history and points its successor back to it.
+  # Only the successor occupies the grid. The list and cancellation filter retain both histories.
+  defp current_grid_rows(query, :list, _), do: query
+  defp current_grid_rows(query, _, %{status: :cancelled}), do: query
+
+  defp current_grid_rows(query, _, _) do
+    from(b in query,
+      left_join: successor in Booking,
+      on: successor.rescheduled_from_id == b.id,
+      where: is_nil(successor.id)
+    )
+  end
 
   defp page_query(query, nil), do: query
   defp page_query(query, {limit, nil}), do: from(q in query, limit: ^(limit + 1))

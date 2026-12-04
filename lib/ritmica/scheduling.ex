@@ -56,6 +56,64 @@ defmodule Ritmica.Scheduling do
     end)
   end
 
+  def add_workdays(actor, org, branch, performer, days, %Time{} = starts, %Time{} = ends) do
+    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+      cond do
+        member.role not in [:owner, :admin] ->
+          {:error, :forbidden}
+
+        days == [] or Time.compare(starts, ends) != :lt ->
+          {:error, :invalid_workdays}
+
+        true ->
+          scoped_schedule(actor, org, branch, performer, :write, fn _ ->
+            with {:ok, rules} <- list_rules(actor, org, branch, performer),
+                 dates = Enum.uniq(days),
+                 true <-
+                   Enum.all?(
+                     dates,
+                     &(is_struct(&1, Date) and Calendar.workday_available?(rules, &1))
+                   ) do
+              changes = Enum.flat_map(dates, &workday_changes(rules, &1, starts, ends))
+
+              Enum.reduce_while(changes, {:ok, []}, fn attrs, {:ok, ids} ->
+                case save_rule(actor, org, branch, performer, attrs) do
+                  {:ok, rule} -> {:cont, {:ok, [rule.id | ids]}}
+                  error -> {:halt, error}
+                end
+              end)
+            else
+              false -> {:error, :day_unavailable}
+              error -> error
+            end
+          end)
+      end
+    end)
+  end
+
+  defp workday_changes(rules, day, starts, ends) do
+    effective = Calendar.effective_rules(rules, day)
+
+    covered? =
+      Enum.any?(effective, fn rule ->
+        rule.kind == :shift and Time.compare(rule.starts_at, starts) != :gt and
+          (Time.compare(rule.ends_at, ends) != :lt or
+             Time.compare(rule.ends_at, rule.starts_at) != :gt)
+      end)
+
+    if covered? do
+      []
+    else
+      # The first dated shift overrides weekday rules. Retain the inherited hours and breaks.
+      inherited =
+        for rule <- effective,
+            rule.weekday,
+            do: %{day: day, kind: rule.kind, starts_at: rule.starts_at, ends_at: rule.ends_at}
+
+      [%{day: day, kind: :shift, starts_at: starts, ends_at: ends} | inherited]
+    end
+  end
+
   def add_break(actor, org, branch_id, performer, day, starts, ends, key) do
     Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
       if member.role in [:owner, :admin] do
