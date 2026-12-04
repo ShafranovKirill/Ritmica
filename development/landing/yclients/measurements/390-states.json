@@ -1,0 +1,54 @@
+[
+  {
+    "image": "390-menu-open.webp",
+    "scrollY": 0
+  },
+  {
+    "image": "390-menu-features.webp",
+    "scrollY": 0
+  },
+  {
+    "image": "390-ecosystem.webp",
+    "scrollY": 1156
+  },
+  {
+    "image": "390-benefits.webp",
+    "scrollY": 2367
+  },
+  {
+    "image": "390-industries.webp",
+    "scrollY": 3155
+  },
+  {
+    "image": "390-integrations.webp",
+    "scrollY": 4165
+  },
+  {
+    "image": "390-custom-integration.webp",
+    "scrollY": 4865
+  },
+  {
+    "image": "390-onboarding.webp",
+    "scrollY": 5767
+  },
+  {
+    "image": "390-learning.webp",
+    "scrollY": 7490
+  },
+  {
+    "image": "390-testimonials.webp",
+    "scrollY": 8280
+  },
+  {
+    "image": "390-trust.webp",
+    "scrollY": 8870
+  },
+  {
+    "image": "390-closing.webp",
+    "scrollY": 10107
+  },
+  {
+    "image": "390-footer.webp",
+    "scrollY": 10751
+  }
+]

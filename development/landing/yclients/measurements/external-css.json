@@ -1,0 +1,173 @@
+{
+  "https://m.cdn.yclients.ru/promo-site/css/slick-theme.css": {
+    "downloadedForAnalysis": true,
+    "queries": [],
+    "fontFaces": [
+      {
+        "family": "'slick'",
+        "weight": "normal",
+        "style": "normal",
+        "urls": [
+          "https://m.cdn.yclients.ru/promo-site/css/fonts/slick.eot?#iefix",
+          "https://m.cdn.yclients.ru/promo-site/css/fonts/slick.woff",
+          "https://m.cdn.yclients.ru/promo-site/css/fonts/slick.ttf",
+          "https://m.cdn.yclients.ru/promo-site/css/fonts/slick.svg#slick"
+        ]
+      }
+    ]
+  },
+  "https://m.cdn.yclients.ru/promo-site/css/slick.css": {
+    "downloadedForAnalysis": true,
+    "queries": [],
+    "fontFaces": []
+  },
+  "https://m.cdn.yclients.ru/registration-widget/yclients-registration-widget.css": {
+    "downloadedForAnalysis": true,
+    "queries": [],
+    "fontFaces": []
+  },
+  "https://m.cdn.yclients.ru/tilda/app.css?v1796342400000": {
+    "downloadedForAnalysis": true,
+    "queries": [
+      "(max-width: 1350px)",
+      "(max-width: 575px)",
+      "(max-width: 767px)",
+      "(max-width: 768px)",
+      "(max-width: 991px)",
+      "(min-width: 1400px)",
+      "only screen and (max-width: 1200px)",
+      "only screen and (max-width: 360px)",
+      "only screen and (max-width: 500px)",
+      "only screen and (max-width: 768px)"
+    ],
+    "fontFaces": []
+  },
+  "https://m.cdn.yclients.ru/tilda/bootstrap.css?v1796342400000": {
+    "downloadedForAnalysis": true,
+    "queries": [
+      "(max-width: 1199.98px)",
+      "(max-width: 575.98px)",
+      "(max-width: 767.98px)",
+      "(max-width: 991.98px)",
+      "(min-width: 1200px)",
+      "(min-width: 576px)",
+      "(min-width: 768px)",
+      "(min-width: 992px)",
+      "print",
+      "screen and (prefers-reduced-motion: reduce)"
+    ],
+    "fontFaces": []
+  },
+  "https://m.cdn.yclients.ru/tilda/vendor.css?v1796342400000": {
+    "downloadedForAnalysis": true,
+    "queries": [
+      "all and (max-width:240px)",
+      "all and (min-width:241px) and (max-width:480px)",
+      "all and (min-width:481px) and (max-width:768px)"
+    ],
+    "fontFaces": []
+  },
+  "https://www.yclients.ru/css/tilda-animation-2.0.min.css?v=3": {
+    "downloadedForAnalysis": true,
+    "queries": [
+      "screen and (min-width:980px)"
+    ],
+    "fontFaces": []
+  },
+  "https://www.yclients.ru/css/tilda-blocks-page146807436.min.css?t=1796298341&v=6": {
+    "downloadedForAnalysis": true,
+    "queries": [
+      "(hover)",
+      "(hover:hover)",
+      "print",
+      "screen and (max-width:1024px)",
+      "screen and (max-width:1200px)",
+      "screen and (max-width:320px)",
+      "screen and (max-width:360px)",
+      "screen and (max-width:480px)",
+      "screen and (max-width:640px)",
+      "screen and (max-width:959px)",
+      "screen and (max-width:980px)",
+      "screen and (min-width:1201px)",
+      "screen and (min-width:321px)",
+      "screen and (min-width:361px)",
+      "screen and (min-width:481px)",
+      "screen and (min-width:641px)",
+      "screen and (min-width:981px)"
+    ],
+    "fontFaces": [
+      {
+        "family": "'Inter'",
+        "weight": "300",
+        "style": "normal",
+        "urls": [
+          "https://static.tildacdn.com/tild6333-3530-4666-b139-393962636162/Inter_18pt-Light.woff"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "400",
+        "style": "normal",
+        "urls": [
+          "https://static.tildacdn.com/tild3732-6264-4165-b632-333261383263/Inter_18pt-Regular.woff"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "500",
+        "style": "normal",
+        "urls": [
+          "https://static.tildacdn.com/tild3063-3666-4366-a561-643566396231/Inter_18pt-Medium.woff"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "600",
+        "style": "normal",
+        "urls": [
+          "https://static.tildacdn.com/tild6436-3931-4631-a435-323531343566/Inter_18pt-SemiBold.woff"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "700",
+        "style": "normal",
+        "urls": [
+          "https://static.tildacdn.com/tild6138-6563-4637-a261-633562653233/Inter_18pt-Bold.woff"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "800",
+        "style": "normal",
+        "urls": [
+          "https://static.tildacdn.com/tild3665-3363-4235-b939-363232623634/Inter_18pt-ExtraBold.woff"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "900",
+        "style": "normal",
+        "urls": [
+          "https://static.tildacdn.com/tild6237-6639-4564-a565-386363663739/Inter_18pt-Black.woff"
+        ]
+      }
+    ]
+  },
+  "https://www.yclients.ru/css/tilda-grid-3.0.min.css?v=1": {
+    "downloadedForAnalysis": true,
+    "queries": [
+      "screen and (max-width:1200px)",
+      "screen and (max-width:960px)"
+    ],
+    "fontFaces": []
+  },
+  "https://www.yclients.ru/css/tilda-popup-1.1.min.css?v=1": {
+    "downloadedForAnalysis": true,
+    "queries": [
+      "(-ms-high-contrast:active),(-ms-high-contrast:none)",
+      "(min-width:0\\0),(min-width:429px) and (hover)"
+    ],
+    "fontFaces": []
+  }
+}

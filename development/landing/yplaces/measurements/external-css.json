@@ -1,0 +1,827 @@
+{
+  "https://fonts.googleapis.com/css2?family=Inter:wght@100;200;300;400;500;600;700;800;900&display=swaprel=stylesheet": {
+    "downloadedForAnalysis": true,
+    "queries": [],
+    "fontFaces": [
+      {
+        "family": "'Inter'",
+        "weight": "100",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "100",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "100",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "100",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "100",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "100",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "100",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "200",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "200",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "200",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "200",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "200",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "200",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "200",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "300",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "300",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "300",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "300",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "300",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "300",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "300",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "400",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "400",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "400",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "400",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "400",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "400",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "400",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "500",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "500",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "500",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "500",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "500",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "500",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "500",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "600",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "600",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "600",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "600",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "600",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "600",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "600",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "700",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "700",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "700",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "700",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "700",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "700",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "700",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "800",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "800",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "800",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "800",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "800",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "800",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "800",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "900",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "900",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "900",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "900",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "900",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "900",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "900",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2"
+        ]
+      }
+    ]
+  },
+  "https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&subset=latin,cyrillic": {
+    "downloadedForAnalysis": true,
+    "queries": [],
+    "fontFaces": [
+      {
+        "family": "'Inter'",
+        "weight": "300",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "300",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "300",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "300",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "300",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "300",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "300",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "400",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "400",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "400",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "400",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "400",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "400",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "400",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "500",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "500",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "500",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "500",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "500",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "500",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "500",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "600",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "600",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "600",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "600",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "600",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "600",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "600",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "700",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "700",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "700",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "700",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "700",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "700",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2"
+        ]
+      },
+      {
+        "family": "'Inter'",
+        "weight": "700",
+        "style": "normal",
+        "urls": [
+          "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2"
+        ]
+      }
+    ]
+  },
+  "https://static.tildacdn.com/css/tilda-animation-2.0.min.css": {
+    "downloadedForAnalysis": true,
+    "queries": [
+      "screen and (min-width:980px)"
+    ],
+    "fontFaces": []
+  },
+  "https://static.tildacdn.com/css/tilda-grid-3.0.min.css": {
+    "downloadedForAnalysis": true,
+    "queries": [
+      "screen and (max-width:1200px)",
+      "screen and (max-width:960px)"
+    ],
+    "fontFaces": []
+  },
+  "https://static.tildacdn.com/ws/project6691975/tilda-blocks-page36652276.min.css?t=1791465271": {
+    "downloadedForAnalysis": true,
+    "queries": [
+      "(hover)",
+      "print",
+      "screen and (max-width:1024px)",
+      "screen and (max-width:1200px)",
+      "screen and (max-width:480px)",
+      "screen and (max-width:640px)",
+      "screen and (max-width:959px)",
+      "screen and (max-width:960px)"
+    ],
+    "fontFaces": []
+  }
+}
