@@ -4,6 +4,10 @@
 
 | Материалы | Где смотреть |
 | --- | --- |
+| Бэкенд для админки | [ТЗ на доработки под LiveView и дерево экранов](admin-backend-spec.md) |
+| Этапы фронтенда | [Очередь из девяти заданий и приёмка пилота](frontend-stages/README.md) |
+| Административные кабинеты | [Дерево и ТЗ экранов](ritmica-admin-tree.md) · [Компоненты Phoenix LiveView](ritmica-liveview-ui.md) |
+| Каналы сообщений | [План email, SMS и push](messaging-plan.md) |
 | Карточки этапов и результаты проверок | [Очередь разработки бэкенда](backend-stages/README.md) · [Технический план и открытые проверки](technical-plan.md) |
 | Референсы YCLIENTS | [Атлас интерфейса](yclients/Атлас%20YCLIENTS.html) · [Карта кабинета](yclients/Карта%20YCLIENTS.md) · [База знаний](yclients/knowledge-base/README.md) |
 | Рынок и выбор функций | [Исследование рынка](market-research/Рынок%20онлайн%20записи.md) · [Интерактивный выбор](feature-selection.html) · [Признаки и источники](feature-selection.md) |
