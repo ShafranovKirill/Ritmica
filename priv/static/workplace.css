@@ -930,9 +930,22 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 }
 
 .sidebar-person { display:flex; align-items:center; gap:.3rem; }
-.sidebar-person a { flex:1; min-width:0; }
-.sidebar-person button,.sidebar-person .sidebar-person-profile { flex:none; }
-.sidebar-person .sidebar-person-profile { min-height:2rem; padding:.25rem; }
+.sidebar-person > a { flex:1; min-width:0; }
+.sidebar-person-more { display:grid; place-items:center; flex:none; width:2rem; height:2rem; border:0; border-radius:.4rem; color:var(--primary-hover); background:transparent; }
+.sidebar-person-more:hover,.sidebar-person-more:focus-visible { background:var(--hover); }
+.sidebar-person-actions {
+  position:fixed; inset:auto; margin:0; padding:.3rem; width:max-content;
+  position-area:right center; position-try-fallbacks:flip-inline,flip-block;
+  max-width:calc(100vw - 1rem); border:1px solid var(--border); border-radius:.5rem;
+  color:var(--ink); background:var(--surface); box-shadow:0 6px 24px #15151920;
+}
+.sidebar-person-actions :is(a,button) {
+  display:flex; align-items:center; width:100%; min-height:2.1rem; padding:.3rem .6rem;
+  border:0; border-radius:.35rem; font:inherit; font-size:.86rem; text-decoration:none; text-align:start;
+  background:transparent; color:inherit;
+}
+.sidebar-person-actions :is(a,button):hover { background:var(--hover); }
+@media (max-width:760px) { .sidebar-person-actions { position-area:bottom span-left; } }
 .workdays-dialog > strong { display:block; margin:.4rem 0 1rem; }
 .workdays-month,.workdays-hours { display:flex; align-items:center; justify-content:space-between; gap:.6rem; }
 .workdays-hours > label { flex:1; min-width:0; }

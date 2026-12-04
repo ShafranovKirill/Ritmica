@@ -37,18 +37,25 @@ defmodule RitmicaWeb.SidebarStaff do
           <span :if={@people == []} class="work-hint">Нет сотрудников</span>
           <div :for={person <- @people} class="sidebar-person">
             <.link navigate={week_path(@journal, person.id, @day)}>{person.name}</.link>
-            <.link navigate={"/admin/organizations/#{@org}/branches/#{@branch.id}/staff/#{person.id}"}
-              class="sidebar-person-profile" aria-label={"Карточка сотрудника · " <> person.name}
-              data-tooltip="Карточка сотрудника"><.icon name="clipboard-list" /></.link>
-            <button type="button" class="journal-control journal-icon-control" id={"workdays-#{person.id}"}
-              aria-label={"Добавить рабочие дни · " <> person.name} data-tooltip="Добавить рабочие дни"
-              phx-click="open" phx-target={@myself} phx-value-id={person.id}><.icon name="calendar-days" /></button>
+            <button type="button" class="sidebar-person-more" id={"staff-more-#{person.id}"}
+              popovertarget={"staff-actions-#{person.id}"} aria-label={"Действия · " <> person.name}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" />
+              </svg>
+            </button>
+            <div class="sidebar-person-actions" id={"staff-actions-#{person.id}"} popover="auto"
+              role="group" aria-label={"Действия · " <> person.name}>
+              <.link navigate={"/admin/organizations/#{@org}/branches/#{@branch.id}/work-schedule?staff=#{person.id}"}>Открыть график</.link>
+              <.link navigate={"/admin/organizations/#{@org}/branches/#{@branch.id}/staff/#{person.id}"}>Карточка сотрудника</.link>
+              <button type="button" id={"workdays-#{person.id}"} popovertarget={"staff-actions-#{person.id}"} popovertargetaction="hide"
+                phx-click="open" phx-target={@myself} phx-value-id={person.id}>Добавить рабочие дни</button>
+            </div>
           </div>
         </div>
       </details>
       <p :if={@notice} role="status" class="work-hint">{@notice}</p>
       <dialog :if={@person} open id="workdays-dialog" phx-hook="GroupSheet" class="work-card journal-sale-dialog workdays-dialog"
-        aria-labelledby="workdays-title" data-return-focus={"workdays-#{@person.id}"}>
+        aria-labelledby="workdays-title" data-return-focus={"staff-more-#{@person.id}"}>
         <div class="sale-heading">
           <h2 id="workdays-title">Добавить рабочие дни</h2>
           <button type="button" data-group-close aria-label="Закрыть" class="journal-control journal-icon-control" phx-click="close" phx-target={@myself}>×</button>
