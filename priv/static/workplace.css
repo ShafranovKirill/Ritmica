@@ -824,3 +824,24 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 .journal-sale-dialog::backdrop { background: rgb(16 24 40 / 48%); }
 .sale-heading { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
 .sale-heading h2 { font-size: 1.2rem; margin: 0; }
+
+.journal-calendar .ec-time-grid .ec-sidebar { padding-inline: 3px; }
+.journal-calendar .ec-time-grid .ec-slot { font-family: inherit; font-size: 11px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.journal-calendar .ec-slot time b { font-weight: 650; color: var(--ink); }
+.journal-calendar .ec-slot time small { font-size: 9px; color: var(--muted); }
+.journal-calendar .ec-time-grid .ec-slot:first-child { visibility: visible; inset-block-start: 1px; }
+.journal-calendar .ec-time-grid .ec-sidebar > .ec-lines { display: none; }
+.journal-calendar .ec-time-grid.ec-week-view .ec-body .ec-day { position: relative; border-inline-end: 2px solid var(--surface); }
+.journal-calendar .ec-time-grid.ec-week-view .ec-day::after {
+  content: ""; position: absolute; inset-block: 0; inset-inline-end: -2px; width: 2px;
+  pointer-events: none; z-index: 1; background: var(--surface);
+}
+@media (max-width:660px) {
+  .journal-calendar .ec-week-view .journal-weekday { display: block; font-size: 9px; color: var(--muted); }
+  .journal-calendar .ec-week-view .journal-day-month { display: none; }
+  .journal-calendar .ec-week-view :is(.ec-col-head,.ec-col-group) { font-size: 11px; padding: 3px 0; }
+  .journal-calendar .ec-week-view .journal-grid-entry { padding: 2px 1px; border-inline-start-width: 2px; gap: 1px; }
+  .journal-calendar .ec-week-view .journal-grid-entry > span { font-size: 10px; }
+  .journal-calendar .ec-week-view .journal-grid-entry .journal-event-time { font-size: 9px; letter-spacing: -.03em; }
+  .journal-calendar .ec-week-view .journal-event-end { display: none; }
+}

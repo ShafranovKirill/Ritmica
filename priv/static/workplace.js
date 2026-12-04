@@ -376,10 +376,9 @@ function slotWallTime(date) {
 }
 
 function calendarTick(step) {
-  if (step <= 60) return step;
-  // Keep the grid readable for long booking steps (e.g. 90 min -> 30 min rows).
-  let divisor = 60;
-  while (step % divisor || 60 % divisor) divisor--;
+  // Keep the visual grid aligned with both the booking step and half-hour labels.
+  let divisor = 30;
+  while (step % divisor || 30 % divisor) divisor--;
   return divisor;
 }
 
@@ -586,7 +585,7 @@ const journalCalendar = {
     }));
     const hours = calendarHours(data);
     const selectedDates = {date, firstDay: 1};
-    const columnWidth = data.view === "week" ? "minmax(116px, 1fr)" : data.resources.length > 4 ? "188px" : undefined;
+    const columnWidth = data.view === "week" ? "minmax(0, 1fr)" : data.resources.length > 4 ? "188px" : undefined;
 
     const previous = this.data;
     this.data = data;
@@ -602,7 +601,11 @@ const journalCalendar = {
         allDaySlot: false,
         height: view === "listDay" ? "auto" : "var(--journal-calendar-height, calc(100dvh - 60px))",
         datesAboveResources: data.view === "week",
-        dayHeaderFormat: {weekday: "short", day: "numeric", month: "short"},
+        dayHeaderFormat: date => {
+          const weekday = date.toLocaleDateString("ru-RU", {weekday: "short"});
+          const month = date.toLocaleDateString("ru-RU", {month: "short"});
+          return {html: `<span class="journal-weekday">${weekday}</span> ${date.getDate()}<span class="journal-day-month"> ${month}</span>`};
+        },
         resourceLabelContent: ({resource}) => {
           const label = document.createElement("span");
           label.className = "journal-staff-heading";
@@ -616,7 +619,13 @@ const journalCalendar = {
         },
         columnWidth,
         slotDuration: {minutes: step},
-        slotLabelInterval: "01:00",
+        slotLabelInterval: "00:30",
+        slotLabelFormat: date => {
+          const hour = String(date.getHours()).padStart(2, "0");
+          const minute = String(date.getMinutes()).padStart(2, "0");
+          const label = minute === "00" ? `<b>${hour}</b> ` : "";
+          return {html: `${label}<small>${minute}</small>`};
+        },
         ...hours,
         scrollTime: hours.slotMinTime,
         pointer: data.view !== "list",
@@ -649,7 +658,15 @@ const journalCalendar = {
           for (const [kind, text] of parts) {
             const part = document.createElement("span");
             part.className = `journal-event-${kind}`;
-            part.textContent = text;
+            if (kind === "time" && data.view === "week") {
+              part.textContent = props.start.slice(11, 16);
+              const end = document.createElement("span");
+              end.className = "journal-event-end";
+              end.textContent = "–" + props.end.slice(11, 16);
+              part.append(end);
+            } else {
+              part.textContent = text;
+            }
             content.append(part);
           }
           return {domNodes: [content]};
