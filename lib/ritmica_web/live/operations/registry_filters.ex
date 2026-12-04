@@ -1,0 +1,60 @@
+defmodule RitmicaWeb.OperationsLive.RegistryFilters do
+  @moduledoc false
+
+  @audit_fields ~w(from to actor action filter_branch)
+  @delivery_fields ~w(from to event channel status)
+
+  def params(:audit, params), do: present(params, @audit_fields ++ ~w(before record))
+
+  def params(:notifications, params),
+    do: present(params, @delivery_fields ++ ~w(before_delivery before_wait record))
+
+  def submitted(:audit, params) do
+    params
+    |> Map.put("filter_branch", params["branch"])
+    |> present(@audit_fields)
+  end
+
+  def submitted(:notifications, params), do: present(params, @delivery_fields)
+
+  defp present(params, keys) do
+    params
+    |> Map.take(keys)
+    |> Map.filter(fn {key, value} ->
+      limit = if key == "action", do: 100, else: 640
+
+      is_binary(value) and byte_size(value) in 1..limit and String.valid?(value) and
+        not String.contains?(value, <<0>>)
+    end)
+    |> Map.new(fn {key, value} -> {key, String.trim(value)} end)
+    |> Map.reject(fn {_, value} -> value == "" end)
+  end
+
+  def period(raw) do
+    %{}
+    |> put_filter(:from, utc_date(raw["from"], 0))
+    |> put_filter(:until, utc_date(raw["to"], 1))
+  end
+
+  defp utc_date(raw, offset) do
+    case date(raw) do
+      {:ok, date} -> DateTime.new!(Date.add(date, offset), ~T[00:00:00], "Etc/UTC")
+      _ -> nil
+    end
+  end
+
+  defp date(raw) when is_binary(raw) and byte_size(raw) == 10 do
+    case Date.from_iso8601(raw) do
+      {:ok, %{year: year}} = value when year in 1900..9998 -> value
+      _ -> {:error, :invalid_date}
+    end
+  end
+
+  defp date(_), do: {:error, :invalid_date}
+
+  def time(value, zone),
+    do: value |> DateTime.shift_zone!(zone) |> Elixir.Calendar.strftime("%d.%m.%Y %H:%M")
+
+  defp put_filter(map, _, nil), do: map
+  defp put_filter(map, key, value), do: Map.put(map, key, value)
+end

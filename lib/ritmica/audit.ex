@@ -48,6 +48,13 @@ defmodule Ritmica.Audit do
     end)
   end
 
+  def detail(actor, org, source, id) when source in ["audit", "visit"] do
+    Access.run(actor, org, :manage, fn _ ->
+      rows = if source == "audit", do: audit_rows(org), else: visit_rows(org)
+      {:ok, Repo.one(from(row in subquery(rows), where: row.id == ^id))}
+    end)
+  end
+
   defp audit_rows(org) do
     from(e in __MODULE__,
       left_join: a in Ritmica.Identity.Account,

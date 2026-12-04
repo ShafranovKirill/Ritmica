@@ -226,6 +226,9 @@ defmodule Ritmica.Waitlist do
     Access.run(actor, org, :member, fn member ->
       with true <- member.role == :owner or member.role == :admin,
            {:ok, _} <- Access.branch(member, branch) do
+        limit = Map.get(filters, :limit, 100)
+        show_recipient? = Access.contacts?(member)
+
         query =
           from(i in Invitation,
             join: e in Entry,
@@ -234,22 +237,24 @@ defmodule Ritmica.Waitlist do
               e.organization_id == ^org and e.branch_id == ^branch and
                 not is_nil(i.delivery_status),
             order_by: [desc: i.id],
-            limit: 100,
+            limit: ^limit,
             select: %{
               id: i.id,
               entry_id: e.id,
               closed_at: e.closed_at,
               status: i.delivery_status,
               date: i.requested_at,
-              recipient: i.recipient_hint
+              recipient: fragment("CASE WHEN ? THEN ? END", ^show_recipient?, i.recipient_hint)
             }
           )
 
         query =
-          Enum.reduce(Map.take(filters, [:from, :until, :status]), query, fn
+          Enum.reduce(Map.take(filters, [:from, :until, :status, :before, :id]), query, fn
             {:from, value}, q -> where(q, [i], i.requested_at >= ^value)
             {:until, value}, q -> where(q, [i], i.requested_at < ^value)
             {:status, value}, q -> where(q, [i], i.delivery_status == ^to_string(value))
+            {:before, id}, q -> where(q, [i], i.id < ^id)
+            {:id, id}, q -> where(q, [i], i.id == ^id)
           end)
 
         {:ok, Repo.all(query)}

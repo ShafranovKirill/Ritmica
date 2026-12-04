@@ -25,6 +25,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   attr(:day, :any, default: nil)
   attr(:exchange, :boolean, default: false)
   attr(:operator, :boolean, default: false)
+  attr(:registry_paths, :map, default: %{})
 
   def sidebar(assigns) do
     assigns =
@@ -92,7 +93,8 @@ defmodule RitmicaWeb.WorkplaceSidebar do
                   <.icon name={icon} /><span class="work-nav-label">{title}</span><.icon name="chevron-down" />
                 </summary>
                 <div class="work-nav-children">
-                  <.link :for={{key, name, target} <- links} navigate={target} class="work-nav-item"
+                  <.link :for={{key, name, target} <- links}
+                    navigate={unless @registry_paths[key], do: target} patch={@registry_paths[key]} class="work-nav-item"
                     aria-current={if key == @current, do: "page"}>{name}</.link>
                 </div>
               </details>

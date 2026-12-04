@@ -5,20 +5,28 @@ defmodule RitmicaWeb.OperationsLive do
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1, initials: 1, options: 1]
 
   alias Ritmica.{
-    Audit,
     Catalog,
     CRM,
     Customers,
     DataExchange,
-    Notes,
-    Notifications
+    Notes
   }
 
   alias Ritmica.{Organizations, Waitlist, Workplace}
-  alias Ritmica.Channels.SMSAero
   alias Ritmica.Scheduling.{Calendar, Journal}
   alias RitmicaWeb.{AdminFields, GrowthLive}
-  alias RitmicaWeb.OperationsLive.{Availability, CustomerCard, CustomerEditor, Exchange}
+
+  alias RitmicaWeb.OperationsLive.{
+    AuditRegistry,
+    Availability,
+    CustomerCard,
+    CustomerEditor,
+    DeliveryRegistry,
+    Exchange,
+    RegistryFilters
+  }
+
+  import DeliveryRegistry, only: [state: 1]
 
   @sections [
     {:clients, "Клиенты"},
@@ -26,24 +34,6 @@ defmodule RitmicaWeb.OperationsLive do
     {:windows, "Свободные окна"},
     {:notifications, "Служебные уведомления"},
     {:audit, "История операций"}
-  ]
-  @events [
-    {:confirmed, "Подтверждение"},
-    {:reminder, "Напоминание"},
-    {:rescheduled, "Перенос"},
-    {:cancelled, "Отмена"},
-    {:refund_started, "Возврат начат"},
-    {:refund_completed, "Возврат завершён"}
-  ]
-  @channels [push: "Push", sms: "SMS", email: "Email"]
-  @states [
-    pending: "В очереди",
-    sending: "Отправляется",
-    accepted: "Принято провайдером",
-    delivered: "Доставлено",
-    skipped: "Пропущено",
-    failed: "Ошибка",
-    unknown: "Результат неизвестен"
   ]
 
   def sections(nil), do: []
@@ -82,23 +72,13 @@ defmodule RitmicaWeb.OperationsLive do
        errors: %{},
        draft: %{},
        form_key: Ecto.UUID.generate(),
-       filters: %{},
-       cursor: nil,
+       registry_history: %{},
        exchange_key: Ecto.UUID.generate()
      )}
   end
 
   @impl true
   def handle_params(params, _, socket) do
-    same_scope? =
-      Map.take(socket.assigns[:params] || %{}, ~w(org section branch)) ==
-        Map.take(params, ~w(org section branch))
-
-    socket =
-      if same_scope?,
-        do: socket,
-        else: assign(socket, filters: %{}, cursor: nil)
-
     {:noreply,
      socket
      |> assign(
@@ -177,7 +157,7 @@ defmodule RitmicaWeb.OperationsLive do
               do: socket,
               else: assign(socket, exchange_key: Ecto.UUID.generate())
 
-          assign(socket, data: data)
+          socket |> assign(data: data) |> remember_registry(data)
 
         {:error, reason} ->
           assign(socket, data: nil, notice: message(reason))
@@ -187,6 +167,29 @@ defmodule RitmicaWeb.OperationsLive do
     end
   rescue
     DBConnection.ConnectionError -> assign(socket, data: nil, notice: message(:offline))
+  end
+
+  defp remember_registry(socket, %{section: section, org: org, branch: branch})
+       when section in [:audit, :notifications] do
+    history =
+      Map.put(
+        socket.assigns.registry_history,
+        {org.id, branch.id, section},
+        RegistryFilters.params(section, socket.assigns.params)
+      )
+
+    assign(socket, registry_history: history)
+  end
+
+  defp remember_registry(socket, _), do: socket
+
+  defp registry_paths(nil, _), do: %{}
+
+  defp registry_paths(%{org: org, branch: branch}, history) do
+    Map.new([:audit, :notifications], fn section ->
+      params = Map.get(history, {org.id, branch.id, section}, %{})
+      {section, path(org.id, section, branch.id, params)}
+    end)
   end
 
   defp exchange_scope(%{exchange_kind: kind, org: org, branch: branch}),
@@ -279,47 +282,16 @@ defmodule RitmicaWeb.OperationsLive do
 
   defp load_section(%{section: :windows} = data, assigns), do: catalog(data, assigns.actor)
 
-  defp load_section(%{section: :notifications, org: org, branch: branch} = data, assigns) do
-    actor = assigns.actor
-    filters = delivery_filters(assigns.filters, branch)
+  defp load_section(%{section: :notifications} = data, assigns),
+    do:
+      DeliveryRegistry.load(
+        assigns.actor,
+        data,
+        RegistryFilters.params(:notifications, assigns.params)
+      )
 
-    with {:ok, rules} <- Notifications.list_rules(actor, org.id),
-         {:ok, transport} <- Notifications.email_transport_status(actor, org.id),
-         {:ok, deliveries} <- Notifications.delivery_overview(actor, org.id, filters),
-         {:ok, wait_sms} <- wait_deliveries(actor, org.id, data.branch.id, filters) do
-      events =
-        Enum.reject(@events, fn {event, _} ->
-          event in [:refund_started, :refund_completed] and :payments not in org.enabled_blocks
-        end)
-
-      {:ok,
-       %{
-         rules: Map.new(rules, &{{&1.event, &1.channel}, &1}),
-         delivery: deliveries,
-         wait_sms: wait_sms,
-         events: events,
-         email_transport: transport,
-         sms?: SMSAero.configured?(org.id)
-       }}
-    end
-  end
-
-  defp load_section(%{section: :audit, org: org, branches: branches}, assigns) do
-    raw = assigns.filters
-
-    branch_id = id(raw["branch"])
-    branch_id = if Enum.any?(branches, &(&1.id == branch_id)), do: branch_id
-
-    filters =
-      period(raw)
-      |> put_filter(:branch, branch_id)
-      |> put_filter(:actor, id(raw["actor"]))
-      |> put_filter(:action, text_filter(raw["action"], 100))
-
-    with {:ok, page} <- Audit.overview(assigns.actor, org.id, filters, assigns.cursor) do
-      {:ok, %{audit: page}}
-    end
-  end
+  defp load_section(%{section: :audit} = data, assigns),
+    do: AuditRegistry.load(assigns.actor, data, RegistryFilters.params(:audit, assigns.params))
 
   defp customers(%{org: org, branch: branch}, actor, term, cursor) do
     criterion = if contacts?(org) and phone_query?(term), do: :phone, else: :name
@@ -378,17 +350,15 @@ defmodule RitmicaWeb.OperationsLive do
     end
   end
 
-  defp command("page", %{"cursor" => cursor}, %{assigns: %{data: %{section: :audit}}} = socket) do
-    socket |> assign(cursor: parse_audit_cursor(cursor), notice: nil) |> refresh()
-  end
-
-  defp command("page", %{"cursor" => cursor}, socket) do
-    socket |> assign(cursor: id(cursor), notice: nil) |> refresh()
-  end
-
-  defp command("filter", filters, socket) do
-    filters = Map.take(filters, ~w(branch actor action from to event channel status))
-    socket |> assign(filters: filters, cursor: nil, notice: nil) |> refresh()
+  defp command(
+         "filter",
+         filters,
+         %{assigns: %{data: %{section: section, org: org, branch: branch}}} = socket
+       )
+       when section in [:notifications, :audit] do
+    push_patch(socket,
+      to: path(org.id, section, branch.id, RegistryFilters.submitted(section, filters))
+    )
   end
 
   defp command(
@@ -470,20 +440,9 @@ defmodule RitmicaWeb.OperationsLive do
          %{assigns: %{actor: actor, data: %{section: :notifications, events: events, org: org}}} =
            socket
        ) do
-    with event when is_atom(event) and not is_nil(event) <- choice(event, events),
-         {:ok, lead} <- lead_minutes(event, params),
-         {:ok, _} <-
-           Notifications.configure_channels(
-             actor,
-             org.id,
-             event,
-             Map.take(params, ~w(push sms email)),
-             lead
-           ) do
-      socket |> assign(notice: "Правило сохранено.", draft: %{}) |> refresh()
-    else
-      {:error, _} = error -> failure(socket, error, params)
-      _ -> failure(socket, {:error, :invalid_selection}, params)
+    case DeliveryRegistry.save(actor, org.id, events, event, params) do
+      {:ok, _} -> socket |> assign(notice: "Правило сохранено.", draft: %{}) |> refresh()
+      error -> failure(socket, error, params)
     end
   end
 
@@ -512,51 +471,6 @@ defmodule RitmicaWeb.OperationsLive do
   defp manager?(org), do: org.role in [:admin, :owner]
   defp today(branch), do: Calendar.local_date(DateTime.utc_now(), branch)
 
-  defp date(raw) when is_binary(raw) and byte_size(raw) == 10 do
-    case Date.from_iso8601(raw) do
-      {:ok, %{year: year}} = value when year in 1900..9998 -> value
-      _ -> {:error, :invalid_date}
-    end
-  end
-
-  defp date(_), do: {:error, :invalid_date}
-
-  defp lead_minutes(:reminder, %{"hours" => raw}) do
-    case Integer.parse(if is_binary(raw), do: raw, else: "") do
-      {hours, ""} when hours in 0..720 -> {:ok, hours * 60}
-      _ -> {:error, :invalid_hours}
-    end
-  end
-
-  defp lead_minutes(_, _), do: {:ok, 1440}
-
-  defp delivery_filters(raw, branch) do
-    period(raw)
-    |> Map.put(:branch, branch.id)
-    |> put_filter(:channel, choice(raw["channel"], @channels))
-    |> put_filter(:event, choice(raw["event"], @events ++ [waitlist: "Приглашение из очереди"]))
-    |> put_filter(:status, choice(raw["status"], @states))
-  end
-
-  defp wait_deliveries(actor, org, branch, filters) do
-    if filters[:event] in [nil, :waitlist] and filters[:channel] in [nil, :sms],
-      do: Waitlist.sms_deliveries(actor, org, branch, filters),
-      else: {:ok, []}
-  end
-
-  defp period(raw) do
-    %{}
-    |> put_filter(:from, utc_date(raw["from"], 0))
-    |> put_filter(:until, utc_date(raw["to"], 1))
-  end
-
-  defp utc_date(raw, offset) do
-    case date(raw) do
-      {:ok, date} -> DateTime.new!(Date.add(date, offset), ~T[00:00:00], "Etc/UTC")
-      _ -> nil
-    end
-  end
-
   defp text_filter(raw, max)
        when is_binary(raw) and byte_size(raw) >= 1 and byte_size(raw) <= max do
     if String.valid?(raw) and not String.contains?(raw, <<0>>), do: String.trim(raw)
@@ -565,11 +479,6 @@ defmodule RitmicaWeb.OperationsLive do
   defp text_filter(_, _), do: nil
   defp put_filter(map, _, nil), do: map
   defp put_filter(map, key, value), do: Map.put(map, key, value)
-
-  defp choice(raw, options),
-    do: Enum.find_value(options, fn {key, _} -> if to_string(key) == raw, do: key end)
-
-  defp choices(options), do: Enum.map(options, fn {key, label} -> {label, key} end)
 
   defp exchange_path(data, params) do
     params =
@@ -595,22 +504,6 @@ defmodule RitmicaWeb.OperationsLive do
       if(query == "", do: "", else: "?" <> query)
   end
 
-  defp time(value, zone),
-    do: value |> DateTime.shift_zone!(zone) |> Elixir.Calendar.strftime("%d.%m.%Y %H:%M")
-
-  defp state(value) do
-    Enum.find_value(@states, fn {key, label} ->
-      if to_string(key) == to_string(value), do: label
-    end) ||
-      case value do
-        "unavailable" -> "Окно или форма недоступны"
-        "channel_unavailable" -> "SMS-канал недоступен"
-        "forbidden" -> "Доступ отозван"
-        "recipient_changed" -> "Телефон клиента изменился"
-        _ -> "Состояние не определено"
-      end
-  end
-
   defp customer_options(rows) do
     Enum.map(rows, fn client ->
       label = if client.phone, do: client.name <> " · " <> client.phone, else: client.name
@@ -624,59 +517,6 @@ defmodule RitmicaWeb.OperationsLive do
       _ -> "—"
     end
   end
-
-  defp channels, do: @channels
-  defp states, do: @states
-  defp event_label(event), do: Keyword.get(@events, event, to_string(event))
-
-  defp rule_enabled(rules, event, channel, draft) do
-    if draft["event"] == to_string(event),
-      do: draft[to_string(channel)] == "on",
-      else: match?(%{enabled: true}, rules[{event, channel}])
-  end
-
-  defp reminder_hours(rules, draft) do
-    rule = Enum.find_value(@channels, fn {channel, _} -> rules[{:reminder, channel}] end)
-    draft["hours"] || if(rule, do: div(rule.lead_minutes, 60), else: 24)
-  end
-
-  defp delivery_reason("consent_revoked"), do: "Согласие отозвано"
-  defp delivery_reason("no_verified_contact"), do: "Нет подтверждённого контакта"
-  defp delivery_reason(reason), do: reason
-
-  defp audit_cursor(row),
-    do: "#{DateTime.to_unix(row.date, :microsecond)}:#{row.source}:#{row.id}"
-
-  defp parse_audit_cursor(raw) when is_binary(raw) and byte_size(raw) <= 50 do
-    with [time, source, number] when source in ["audit", "visit"] <- String.split(raw, ":"),
-         {value, ""} <- Integer.parse(time),
-         {:ok, date} <- DateTime.from_unix(value, :microsecond),
-         event when is_integer(event) <- id(number) do
-      {date, source, event}
-    else
-      _ -> nil
-    end
-  end
-
-  defp parse_audit_cursor(_), do: nil
-
-  defp audit_label("workplace.staff_login"), do: "Вход в кабинет"
-  defp audit_label("visit.confirmed"), do: "Создан визит"
-  defp audit_label("visit.comment_changed"), do: "Изменён комментарий к визиту"
-  defp audit_label("visit.attendance_changed"), do: "Изменён статус посещения"
-  defp audit_label("visit.attendance_corrected"), do: "Исправлен итог посещения"
-  defp audit_label("visit.rescheduled"), do: "Визит перенесён"
-  defp audit_label("visit.cancelled"), do: "Визит отменён"
-  defp audit_label("visit.completed"), do: "Визит завершён"
-  defp audit_label("visit.no_show"), do: "Отмечена неявка"
-  defp audit_label("xlsx.import_started"), do: "Запущен импорт Excel"
-  defp audit_label("xlsx.export_prepared"), do: "Подготовлен экспорт Excel"
-  defp audit_label("xlsx.export_downloaded"), do: "Скачана выгрузка Excel"
-  defp audit_label("customer.created"), do: "Создан клиент"
-  defp audit_label("customer.updated"), do: "Изменена карточка клиента"
-  defp audit_label("customer.consent_recorded"), do: "Записано согласие клиента"
-  defp audit_label("notification_rule.saved"), do: "Сохранено правило уведомлений"
-  defp audit_label(action), do: action
 
   defp message(:forbidden), do: "Операция недоступна для вашей роли."
   defp message(:not_found), do: "Объект недоступен."

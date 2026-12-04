@@ -1,6 +1,6 @@
 <div id="operations-screen" class="admin-screen" phx-hook="AdminForms">
   <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} organization={@data && @data.org} branch={@data && @data.branch} branches={if @data, do: @data.branches, else: []} exchange={@data && @data[:exchange_kind] == :customers} section={@data && @data.section} />
+    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} organization={@data && @data.org} branch={@data && @data.branch} branches={if @data, do: @data.branches, else: []} exchange={@data && @data[:exchange_kind] == :customers} section={@data && @data.section} registry_paths={registry_paths(@data, @registry_history)} />
     <div class="work-workspace">
   <main class="work-main admin-main admin-stack">
     <div class="work-loading" role="status">Загружаем данные…</div>
@@ -261,200 +261,18 @@
         operation_path={fn operation -> exchange_path(@data, %{"operation" => operation}) end}
       />
 
-      <section :if={section == :notifications} class="admin-stack">
-        <SaladUI.Card.card class="work-card admin-card admin-stack">
-          <h2>Правила уведомлений</h2>
-          <ul class="admin-actions ops-channel-status">
-            <li class="work-badge">Push · транспорт недоступен</li>
-            <li class="work-badge">
-              SMS · {if @data.sms?, do: "подключён", else: "провайдер недоступен"}
-            </li>
-            <li class="work-badge">
-              Email · {if @data.email_transport.configured,
-                do: @data.email_transport.sender,
-                else: "провайдер недоступен"}
-            </li>
-          </ul>
-          <p class="work-hint">
-            SMS резервирует недоступный Push. Email отправляется на подтверждённый сервисный адрес клиента.
-          </p>
-          <details
-            :for={{event, label} <- @data.events}
-            id={"notify-#{event}"}
-            class="admin-detail"
-          >
-            <summary>{label}</summary>
-            <form id={"notify-form-#{event}"} phx-submit="save-rules" class="admin-filters">
-              <input type="hidden" name="event" value={event} />
-              <label :for={{channel, name} <- channels()} class="ops-check">
-                <input
-                  type="checkbox"
-                  name={channel}
-                  checked={rule_enabled(@data.rules, event, channel, @draft)}
-                /> {name}
-              </label>
-              <.field
-                :if={event == :reminder}
-                type="number"
-                name="hours"
-                label="За сколько часов"
-                min="0"
-                max="720"
-                value={reminder_hours(@data.rules, @draft)}
-                required
-              />
-              <SaladUI.Button.button class="work-button work-primary">Сохранить правило</SaladUI.Button.button>
-            </form>
-          </details>
-        </SaladUI.Card.card>
-        <SaladUI.Card.card class="work-card admin-card admin-stack">
-          <h2>Доставка</h2>
-          <form id="delivery-filter" phx-submit="filter" class="admin-filters">
-            <.field type="date" name="from" label="С даты (UTC)" value={@filters["from"]} />
-            <.field type="date" name="to" label="По дату (UTC)" value={@filters["to"]} />
-            <.field
-              type="select"
-              name="event"
-              label="Событие"
-              options={[
-                {"Все", ""} | choices(@data.events ++ [waitlist: "Приглашение из очереди"])
-              ]}
-              value={@filters["event"]}
-            />
-            <.field
-              type="select"
-              name="channel"
-              label="Канал"
-              options={[{"Все", ""} | choices(channels())]}
-              value={@filters["channel"]}
-            />
-            <.field
-              type="select"
-              name="status"
-              label="Состояние"
-              options={[{"Все", ""} | choices(states())]}
-              value={@filters["status"]}
-            />
-            <SaladUI.Button.button variant="outline" class="work-button work-outline">Обновить доставку</SaladUI.Button.button>
-          </form>
-          <p :if={@data.delivery == [] && @data.wait_sms == []}>
-            Доставок по выбранным условиям нет.
-          </p>
-          <ul class="ops-items">
-            <li :for={row <- @data.delivery} id={"delivery-#{row.id}"}>
-              <details class="admin-detail">
-                <summary>
-                  {time(row.date, branch.time_zone)} · {event_label(row.event)} · {Keyword.get(
-                    channels(),
-                    row.channel
-                  )} · {state(row.status)}
-                </summary>
-                <div class="admin-stack">
-                  <span :if={row.recipient}>Получатель {row.recipient}</span>
-                  <span :if={row.reason}>Результат: {delivery_reason(row.reason)}</span>
-                  <.link
-                    navigate={"/admin/organizations/#{org.id}/visits/#{row.booking_id}"}
-                    class="work-inline-link"
-                  >
-                    Открыть визит
-                  </.link>
-                </div>
-              </details>
-            </li>
-            <li :for={row <- @data.wait_sms} id={"wait-delivery-#{row.id}"}>
-              {time(row.date, branch.time_zone)} · Приглашение из очереди · SMS · {state(
-                row.status
-              )}
-              <span :if={row.recipient}>Получатель {row.recipient}</span>
-              <.link
-                :if={!row.closed_at}
-                patch={path(org.id, :waitlist, branch.id, %{"entry" => row.entry_id})}
-                class="work-inline-link"
-              >
-                Открыть запрос
-              </.link>
-            </li>
-          </ul>
-        </SaladUI.Card.card>
-      </section>
+      <DeliveryRegistry.delivery_registry
+        :if={section == :notifications}
+        data={@data}
+        params={RegistryFilters.params(:notifications, @params)}
+        draft={@draft}
+      />
 
-      <section :if={section == :audit} class="work-card admin-card admin-stack">
-        <form id="audit-filter" phx-submit="filter" class="admin-filters">
-          <.field type="date" name="from" label="С даты (UTC)" value={@filters["from"]} />
-          <.field type="date" name="to" label="По дату (UTC)" value={@filters["to"]} />
-          <.field
-            type="select"
-            name="branch"
-            label="Филиал"
-            options={[{"Все", ""} | options(@data.branches)]}
-            value={@filters["branch"]}
-          />
-          <.field
-            type="number"
-            name="actor"
-            label="ID автора"
-            min="1"
-            value={@filters["actor"]}
-          />
-          <.field
-            name="action"
-            label="Код действия"
-            maxlength="100"
-            value={@filters["action"]}
-          />
-          <SaladUI.Button.button variant="outline" class="work-button work-outline">Применить</SaladUI.Button.button>
-        </form>
-        <p :if={@data.audit.rows == []}>Операций по выбранным условиям нет.</p>
-        <ul class="ops-items">
-          <li :for={entry <- @data.audit.rows} id={"operation-#{entry.source}-#{entry.id}"}>
-            <details class="admin-detail">
-              <summary>
-                {time(entry.date, branch.time_zone)} · {entry.actor || "Система"} · {audit_label(
-                  entry.action
-                )} <span :if={entry.subject}>· №{entry.subject}</span>
-              </summary>
-              <div class="admin-stack">
-                <span>
-                  {entry.action} · Событие №{entry.id}{if entry.actor_id,
-                    do: " · Автор №#{entry.actor_id}"}
-                </span>
-                <.link
-                  :if={entry.booking}
-                  navigate={"/admin/organizations/#{org.id}/visits/#{entry.booking}"}
-                  class="work-inline-link"
-                >
-                  Открыть визит
-                </.link>
-                <.link
-                  :if={entry.customer}
-                  patch={path(org.id, :clients, entry.branch, %{"client" => entry.customer})}
-                  class="work-inline-link"
-                >
-                  Открыть клиента
-                </.link>
-              </div>
-            </details>
-          </li>
-        </ul>
-        <div :if={@cursor || @data.audit.more?} class="admin-actions">
-          <SaladUI.Button.button variant="outline"
-            :if={@cursor}
-            phx-click="page"
-            phx-value-cursor=""
-            class="work-button work-outline"
-          >
-            К началу
-          </SaladUI.Button.button>
-          <SaladUI.Button.button variant="outline"
-            :if={@data.audit.more?}
-            phx-click="page"
-            phx-value-cursor={audit_cursor(List.last(@data.audit.rows))}
-            class="work-button work-outline"
-          >
-            Более ранние операции
-          </SaladUI.Button.button>
-        </div>
-      </section>
+      <AuditRegistry.audit_registry
+        :if={section == :audit}
+        data={@data}
+        params={RegistryFilters.params(:audit, @params)}
+      />
     </div>
   </main>
     </div>

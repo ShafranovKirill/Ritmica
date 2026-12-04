@@ -121,6 +121,9 @@ defmodule Ritmica.Notifications do
     manage(actor, org, fn ->
       membership = Repo.get_by!(Membership, account_id: actor, organization_id: org)
 
+      limit = Map.get(filters, :limit, 100)
+      show_recipient? = Access.contacts?(membership)
+
       query =
         from(d in Delivery,
           join: r in Rule,
@@ -131,7 +134,7 @@ defmodule Ritmica.Notifications do
           on: b.id == fragment("COALESCE(?, ?)", e.related_booking_id, e.booking_id),
           where: r.organization_id == ^org,
           order_by: [desc: d.id],
-          limit: 100
+          limit: ^limit
         )
 
       query =
@@ -143,11 +146,13 @@ defmodule Ritmica.Notifications do
         end
 
       query =
-        Enum.reduce(filters, query, fn
+        Enum.reduce(Map.delete(filters, :limit), query, fn
           {:branch, id}, q -> where(q, [d, r, e, b], b.branch_id == ^id)
           {:event, event}, q -> where(q, [d, r], r.event == ^event)
           {:channel, channel}, q -> where(q, [d, r], r.channel == ^channel)
           {:status, status}, q -> where(q, [d], d.status == ^status)
+          {:before, id}, q -> where(q, [d], d.id < ^id)
+          {:id, id}, q -> where(q, [d], d.id == ^id)
           {:from, from}, q -> where(q, [d], d.inserted_at >= ^from)
           {:until, until}, q -> where(q, [d], d.inserted_at < ^until)
         end)
@@ -168,7 +173,13 @@ defmodule Ritmica.Notifications do
                  status: d.status,
                  date: d.inserted_at,
                  reason: d.email_result,
-                 recipient: coalesce(d.recipient_hint, d.email_recipient)
+                 recipient:
+                   fragment(
+                     "CASE WHEN ? THEN COALESCE(?, ?) END",
+                     ^show_recipient?,
+                     d.recipient_hint,
+                     d.email_recipient
+                   )
                }
              )
            )}

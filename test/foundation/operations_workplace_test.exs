@@ -175,6 +175,138 @@ defmodule Ritmica.OperationsWorkplaceTest do
     assert has_element?(view, "#client-#{other.id}", "Client Two")
   end
 
+  test "registries restore each URL, paginate and scope direct details" do
+    alias Ritmica.{Audit, Bookings, Notifications, Repo}
+    alias Ritmica.Notifications.Delivery
+    alias Ritmica.Scheduling.Event
+    alias RitmicaWeb.OperationsLive
+
+    local = studio("local-registry")
+    foreign = studio("foreign-registry")
+    date = DateTime.utc_now()
+
+    visits =
+      for s <- [local, foreign] do
+        trainer = performer(s)
+        shift(s, trainer)
+
+        {:ok, [booking]} =
+          Bookings.book(s.owner.id, s.org.id, "registry", s.customer.id, [
+            selection(s, moment(s, ~T[10:00:00]), trainer)
+          ])
+
+        {:ok, rule} = Notifications.configure(s.owner.id, s.org.id, :confirmed, :email, true)
+
+        events =
+          for _ <- 1..if(s == local, do: 101, else: 1) do
+            %{
+              organization_id: s.org.id,
+              booking_id: booking,
+              kind: :confirmed,
+              initiative: :staff,
+              inserted_at: date
+            }
+          end
+
+        {_, events} = Repo.insert_all(Event, events, returning: [:id])
+
+        deliveries =
+          Enum.map(
+            events,
+            &%{
+              rule_id: rule.id,
+              event_id: &1.id,
+              status: :delivered,
+              due_at: date,
+              email_recipient: "#{s.org.slug}@example.test",
+              inserted_at: date,
+              updated_at: date
+            }
+          )
+
+        {_, rows} = Repo.insert_all(Delivery, deliveries, returning: [:id])
+        rows
+      end
+
+    [local_deliveries, [%{id: foreign_delivery}]] = visits
+    [%{id: oldest_delivery} | _] = Enum.sort_by(local_deliveries, & &1.id)
+    {:ok, invalid_audit} = Audit.record(foreign.owner.id, foreign.org.id, "foreign.event")
+
+    {51, _} =
+      Repo.insert_all(
+        Audit,
+        for _ <- 1..51 do
+          %{
+            organization_id: local.org.id,
+            actor_id: local.owner.id,
+            action: "registry.local",
+            inserted_at: date
+          }
+        end
+      )
+
+    url = fn section, params ->
+      OperationsLive.path(local.org.id, section, local.branch.id, params)
+    end
+
+    audit = url.(:audit, %{"action" => "registry.local"})
+    delivery = url.(:notifications, %{"channel" => "email"})
+    conn = staff_conn(local.owner, "registry-owner@example.test")
+    {:ok, view, _} = live(conn, audit)
+
+    assert length(
+             LazyHTML.query(LazyHTML.from_fragment(render(view)), "[id^=operation-audit-]")
+             |> Enum.to_list()
+           ) == 50
+
+    render_click(element(view, "a", "Более ранние операции"))
+    audit_end = assert_patch(view)
+    assert has_element?(view, "[id^=operation-audit-]", "registry.local")
+    refute has_element?(view, "a", "Более ранние операции")
+
+    render_click(element(view, "a", "Служебные уведомления"))
+    assert_patch(view, url.(:notifications, %{}))
+    render_submit(element(view, "#delivery-filter"), %{"channel" => "email"})
+    assert_patch(view, delivery)
+    render_click(element(view, "a", "Более ранние доставки"))
+    delivery_end = assert_patch(view)
+    assert has_element?(view, "#delivery-#{oldest_delivery}")
+    refute has_element?(view, "a", "Более ранние доставки")
+
+    render_click(element(view, "#delivery-#{oldest_delivery} a"))
+    detail = assert_patch(view)
+    assert {:ok, direct, _} = live(conn, detail)
+    assert has_element?(direct, "#delivery-detail", "local-registry@example.test")
+    render_click(element(view, "#delivery-detail a", "К доставкам"))
+    assert_patch(view, delivery_end)
+    render_click(element(view, "a", "История операций"))
+    assert_patch(view, audit_end)
+    assert has_element?(view, "#audit-filter input[name=action][value='registry.local']")
+    render_click(element(view, "[id^=operation-audit-] a"))
+    audit_detail = assert_patch(view)
+    assert {:ok, direct, _} = live(conn, audit_detail)
+    assert has_element?(direct, "#audit-detail", "registry.local")
+
+    render_patch(view, url.(:audit, %{"record" => "audit:#{invalid_audit.id}"}))
+    assert has_element?(view, "#audit-detail", "Объект недоступен.")
+    render_patch(view, url.(:audit, %{"action" => "registry.empty"}))
+    assert render(view) =~ "Операций по выбранным условиям нет."
+
+    render_patch(view, url.(:notifications, %{"record" => "delivery:#{foreign_delivery}"}))
+    assert has_element?(view, "#delivery-detail", "Объект недоступен.")
+    refute render(view) =~ "foreign-registry@example.test"
+    render_patch(view, url.(:notifications, %{"channel" => "sms"}))
+    assert render(view) =~ "Доставок по выбранным условиям нет."
+
+    admin = account("Notifications desk")
+    grant(local.owner, local.org, admin, :admin, [local.branch])
+    {:ok, _} = Notifications.delegate(local.owner.id, local.org.id, admin.id, true)
+    admin_conn = staff_conn(admin, "registry-admin@example.test")
+    assert {:ok, restricted, html} = live(admin_conn, detail)
+    assert has_element?(restricted, "#delivery-detail", "Доставлено")
+    refute html =~ "local-registry@example.test"
+  end
+
   test "Excel import restores mixed row results and repeats the same operation" do
     alias Ritmica.{Audit, DataExchange}
     alias RitmicaWeb.OperationsLive

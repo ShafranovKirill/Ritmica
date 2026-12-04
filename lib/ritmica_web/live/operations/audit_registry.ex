@@ -1,0 +1,78 @@
+defmodule RitmicaWeb.OperationsLive.AuditRegistry do
+  @moduledoc false
+  use Phoenix.Component
+
+  import RitmicaWeb.AdminFields, only: [field: 1, id: 1, options: 1]
+  import RitmicaWeb.OperationsLive.RegistryFilters, only: [period: 1, time: 2]
+  alias Ritmica.Audit
+  alias RitmicaWeb.OperationsLive
+
+  embed_templates("audit_registry.html")
+
+  def load(actor, %{org: org, branches: branches}, params) do
+    branch = id(params["filter_branch"])
+    branch = if Enum.any?(branches, &(&1.id == branch)), do: branch
+
+    filters =
+      period(params)
+      |> Map.merge(%{branch: branch, actor: id(params["actor"]), action: params["action"]})
+      |> Map.reject(fn {_, value} -> is_nil(value) end)
+
+    with {:ok, page} <-
+           Audit.overview(actor, org.id, filters, parse_audit_cursor(params["before"])),
+         {:ok, detail} <- detail(actor, org.id, params["record"]) do
+      {:ok, %{audit: page, audit_detail: detail}}
+    end
+  end
+
+  defp detail(_, _, nil), do: {:ok, nil}
+
+  defp detail(actor, org, raw) do
+    case String.split(raw, ":", parts: 2) do
+      [source, raw_id] when source in ["audit", "visit"] ->
+        case id(raw_id) do
+          nil -> {:ok, nil}
+          id -> Audit.detail(actor, org, source, id)
+        end
+
+      _ ->
+        {:ok, nil}
+    end
+  end
+
+  defp path(org, branch, params), do: OperationsLive.path(org, :audit, branch, params)
+
+  defp audit_cursor(row),
+    do: "#{DateTime.to_unix(row.date, :microsecond)}:#{row.source}:#{row.id}"
+
+  defp parse_audit_cursor(raw) when is_binary(raw) and byte_size(raw) <= 50 do
+    with [time, source, number] when source in ["audit", "visit"] <- String.split(raw, ":"),
+         {value, ""} <- Integer.parse(time),
+         {:ok, date} <- DateTime.from_unix(value, :microsecond),
+         event when is_integer(event) <- id(number) do
+      {date, source, event}
+    else
+      _ -> nil
+    end
+  end
+
+  defp parse_audit_cursor(_), do: nil
+
+  defp audit_label("workplace.staff_login"), do: "Вход в кабинет"
+  defp audit_label("visit.confirmed"), do: "Создан визит"
+  defp audit_label("visit.comment_changed"), do: "Изменён комментарий к визиту"
+  defp audit_label("visit.attendance_changed"), do: "Изменён статус посещения"
+  defp audit_label("visit.attendance_corrected"), do: "Исправлен итог посещения"
+  defp audit_label("visit.rescheduled"), do: "Визит перенесён"
+  defp audit_label("visit.cancelled"), do: "Визит отменён"
+  defp audit_label("visit.completed"), do: "Визит завершён"
+  defp audit_label("visit.no_show"), do: "Отмечена неявка"
+  defp audit_label("xlsx.import_started"), do: "Запущен импорт Excel"
+  defp audit_label("xlsx.export_prepared"), do: "Подготовлен экспорт Excel"
+  defp audit_label("xlsx.export_downloaded"), do: "Скачана выгрузка Excel"
+  defp audit_label("customer.created"), do: "Создан клиент"
+  defp audit_label("customer.updated"), do: "Изменена карточка клиента"
+  defp audit_label("customer.consent_recorded"), do: "Записано согласие клиента"
+  defp audit_label("notification_rule.saved"), do: "Сохранено правило уведомлений"
+  defp audit_label(action), do: action
+end
