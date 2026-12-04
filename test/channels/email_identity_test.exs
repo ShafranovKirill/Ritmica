@@ -301,7 +301,7 @@ defmodule Ritmica.EmailIdentityTest do
     public!(s)
     settings = Map.put(extra, "email_login", true)
     assert {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, settings)
-    assert {:ok, _} = Publication.publish(s.operator.id, s.org.id)
+    assert {:ok, _} = Ritmica.TestFixtures.publish_site(s.operator, s.owner, s.org)
   end
 
   defp request(s, token, purpose, address) do

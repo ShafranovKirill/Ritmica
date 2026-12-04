@@ -97,6 +97,10 @@ defmodule Ritmica.Access do
 
   def contacts?(membership), do: membership.role == :owner or membership.view_contacts
 
+  def bulk_cancellation?(%Membership{role: :owner}), do: true
+  def bulk_cancellation?(%Membership{role: :admin, cancel_in_bulk: granted}), do: granted
+  def bulk_cancellation?(_), do: false
+
   def found(nil), do: {:error, :not_found}
   def found(result), do: {:ok, result}
 end

@@ -4,6 +4,9 @@ config :ritmica, :client_code_secret, "local-client-code-secret"
 
 if config_env() in [:dev, :test] do
   config :ritmica, :email_secret, "local-only-email-secret-do-not-use-in-production"
+
+  config :ritmica, RitmicaWeb.Endpoint,
+    secret_key_base: String.duplicate("ritmica-local-only-key-", 4)
 end
 
 config :ritmica, ecto_repos: [Ritmica.Repo]
@@ -11,6 +14,7 @@ config :ritmica, ecto_repos: [Ritmica.Repo]
 config :ritmica, RitmicaWeb.Endpoint,
   adapter: Bandit.PhoenixAdapter,
   pubsub_server: Ritmica.PubSub,
+  live_view: [signing_salt: "6FRXAE1gXguZ"],
   render_errors: [formats: [json: RitmicaWeb.ErrorJSON], layout: false],
   url: [host: "localhost"]
 
@@ -30,6 +34,7 @@ config :phoenix, :filter_parameters, [
   "authorization",
   "phone",
   "code",
+  "revision",
   "state",
   "token",
   "feed",

@@ -3,7 +3,7 @@ defmodule Ritmica.ShiftCancellations do
   import Ecto.Query
   import Ecto.Changeset, only: [change: 2]
 
-  alias Ritmica.{Access, Bookings, Payments, Repo, Scheduling}
+  alias Ritmica.{Access, Bookings, Payments, Repo, Scheduling, Workplace}
   alias Ritmica.Identity.Membership
 
   alias Ritmica.Payments.{
@@ -21,7 +21,8 @@ defmodule Ritmica.ShiftCancellations do
 
   def preview(actor, org, branch_id, performer_id, %Date{} = day) do
     Payments.managed(actor, org, fn member ->
-      with {:ok, branch} <- Access.branch(member, branch_id),
+      with :ok <- bulk_permission(member),
+           {:ok, branch} <- Access.branch(member, branch_id),
            true <- Scope.assigned?(branch, performer_id),
            plan = plan(branch, performer_id, day),
            :ok <- allowed(member, plan),
@@ -37,7 +38,7 @@ defmodule Ritmica.ShiftCancellations do
                status: :preview,
                expires_at: DateTime.add(DateTime.utc_now(), 10, :minute)
              }) do
-        {:ok, cancellation}
+        {:ok, projected(cancellation, member)}
       else
         false -> {:error, :not_found}
         error -> error
@@ -45,13 +46,91 @@ defmodule Ritmica.ShiftCancellations do
     end)
   end
 
+  def preview_session(actor, org, id, reason)
+      when is_integer(id) and is_binary(reason) and byte_size(reason) in 1..1_000 do
+    if String.valid?(reason) and not String.contains?(reason, <<0>>) and String.trim(reason) != "" do
+      Payments.managed(actor, org, fn member ->
+        with :ok <- bulk_permission(member),
+             {:ok, %Session{cancelled_at: nil} = session} <-
+               Scheduling.note_target(member, :session, id),
+             {:ok, branch} <- Access.branch(member, session.branch_id),
+             false <- session_closing?(id),
+             day = Calendar.local_date(session.starts_at, branch),
+             plan = plan(branch, session.performer_id, day, id),
+             :ok <- allowed(member, plan),
+             {:ok, cancellation} <-
+               Repo.insert(
+                 %ShiftCancellation{
+                   organization_id: org,
+                   branch_id: branch.id,
+                   performer_id: session.performer_id,
+                   actor_id: actor,
+                   day: day,
+                   session_id: id,
+                   reason: String.trim(reason),
+                   digest: digest(plan),
+                   summary: summary(plan),
+                   status: :preview,
+                   expires_at: DateTime.add(DateTime.utc_now(), 10, :minute)
+                 },
+                 log: false
+               ) do
+          {:ok, projected(cancellation, member)}
+        else
+          {:ok, %Session{}} -> {:error, :invalid_transition}
+          true -> {:error, :invalid_transition}
+          error -> error
+        end
+      end)
+    else
+      {:error, :invalid_reason}
+    end
+  end
+
+  def preview_session(_, _, _, _), do: {:error, :invalid_reason}
+
+  def request_code(actor, org, id, version, browser, ip) do
+    with {:ok, row} <- authorized_preview(actor, org, id, version) do
+      Workplace.issue_confirmation(actor, confirmation_scope(row), browser, ip)
+    end
+  end
+
+  def confirm_code(actor, org, id, version, browser, challenge, code) do
+    with {:ok, row} <- authorized_preview(actor, org, id, version) do
+      Workplace.confirm_code(actor, confirmation_scope(row), browser, challenge, code)
+    end
+  end
+
+  defp authorized_preview(actor, org, id, version) do
+    Payments.managed(actor, org, fn member ->
+      with :ok <- bulk_permission(member),
+           {:ok, row} <-
+             Access.found(Repo.get_by(ShiftCancellation, organization_id: org, id: id)),
+           true <- row.actor_id == actor and row.digest == version and row.status == :preview,
+           :gt <- DateTime.compare(row.expires_at, DateTime.utc_now()),
+           {:ok, _} <- Access.branch(member, row.branch_id) do
+        {:ok, row}
+      else
+        false -> {:error, :invalid_confirmation}
+        order when order in [:lt, :eq] -> {:error, :stale_preview}
+        error -> error
+      end
+    end)
+  end
+
+  defp confirmation_scope(row), do: {:bulk_cancel, row.organization_id, row.id, row.digest}
+
   def confirm(actor, org, id, version, proof) when is_integer(id) and is_binary(version) do
     Payments.managed(actor, org, fn member ->
-      with {:ok, row} <-
+      with :ok <- bulk_permission(member),
+           {:ok, row} <-
              Access.found(Repo.get_by(ShiftCancellation, organization_id: org, id: id)),
            true <- actor == row.actor_id and version == row.digest,
            {:ok, branch} <- Access.branch(member, row.branch_id) do
-        if row.status == :preview, do: start(member, row, branch, proof), else: {:ok, row}
+        case if(row.status == :preview, do: start(member, row, branch, proof), else: {:ok, row}) do
+          {:ok, row} -> {:ok, projected(row, member)}
+          error -> error
+        end
       else
         false -> {:error, :invalid_confirmation}
         error -> error
@@ -62,22 +141,38 @@ defmodule Ritmica.ShiftCancellations do
   defp start(member, row, branch, proof) do
     org = row.organization_id
     actor = member.account_id
-    plan = plan(branch, row.performer_id, row.day)
+    plan = plan(branch, row.performer_id, row.day, row.session_id)
     current = digest(plan)
 
-    with :ok <- allowed(member, plan),
+    with :ok <- bulk_permission(member),
+         :ok <- allowed(member, plan),
          :ok <- fresh(row, current),
          :ok <- verify_proof(actor, org, row, proof),
-         {:ok, _} <-
-           Scheduling.save_rule(actor, org, branch.id, row.performer_id, %{
-             kind: :closed,
-             day: row.day
-           }),
+         :ok <- close_scope(row, branch, plan),
          {:ok, row} <- Repo.update(change(row, status: :running)),
          :ok <- create_items(row, plan),
          {:ok, _} <- Worker.enqueue(:shift, row.id) do
       {:ok, row}
     end
+  end
+
+  defp close_scope(%{session_id: nil} = row, branch, _) do
+    with {:ok, _} <-
+           Scheduling.save_rule(row.actor_id, row.organization_id, branch.id, row.performer_id, %{
+             kind: :closed,
+             day: row.day
+           }),
+         do: :ok
+  end
+
+  defp close_scope(%{session_id: id}, _, %{sessions: [id]}) do
+    if session_closing?(id), do: {:error, :stale_preview}, else: :ok
+  end
+
+  defp close_scope(_, _, _), do: {:error, :stale_preview}
+
+  defp bulk_permission(member) do
+    if Access.bulk_cancellation?(member), do: :ok, else: {:error, :forbidden}
   end
 
   defp fresh(row, digest) do
@@ -95,20 +190,27 @@ defmodule Ritmica.ShiftCancellations do
           else: {:error, :invalid_confirmation}
 
       _ ->
-        {:error, :strong_confirmation_required}
+        if Workplace.confirmed?(actor, confirmation_scope(row), proof),
+          do: :ok,
+          else: {:error, :strong_confirmation_required}
     end
   end
 
   def progress(actor, org, id) do
     Payments.managed(actor, org, fn member ->
-      with {:ok, row} <-
+      with :ok <- bulk_permission(member),
+           {:ok, row} <-
              Access.found(Repo.get_by(ShiftCancellation, organization_id: org, id: id)),
            true <- member.role == :owner or member.account_id == row.actor_id,
            {:ok, _} <- Access.branch(member, row.branch_id) do
         {:ok,
          %{
-           cancellation: row,
-           obligations: obligations(row.organization_id, row.summary["bookings"]),
+           cancellation: projected(row, member),
+           obligations:
+             visible_obligations(
+               member,
+               obligations(row.organization_id, row.summary["bookings"])
+             ),
            items:
              Repo.all(from(i in ShiftItem, where: i.cancellation_id == ^row.id, order_by: i.id))
          }}
@@ -174,32 +276,53 @@ defmodule Ritmica.ShiftCancellations do
     end)
   end
 
-  defp plan(branch, performer, day) do
+  defp projected(row, member) do
+    if member.role == :owner or member.refund_payments do
+      row
+    else
+      %{row | summary: Map.drop(row.summary, ["obligations", "amounts"])}
+    end
+  end
+
+  defp visible_obligations(member, obligations) do
+    if member.role == :owner or member.refund_payments, do: obligations, else: %{}
+  end
+
+  defp plan(branch, performer, day, only_session \\ nil) do
     {left, right} = Calendar.bounds(day, branch)
 
     sessions =
-      Repo.all(
-        from(s in Session,
-          where:
-            s.branch_id == ^branch.id and
-              s.performer_id == ^performer and s.starts_at < ^right and s.ends_at > ^left and
-              is_nil(s.cancelled_at),
-          order_by: s.id,
-          select: s.id
-        )
+      from(s in Session,
+        where:
+          s.branch_id == ^branch.id and
+            s.performer_id == ^performer and s.starts_at < ^right and s.ends_at > ^left and
+            is_nil(s.cancelled_at),
+        order_by: s.id,
+        select: s.id
       )
+      |> then(fn query ->
+        if only_session, do: where(query, [s], s.id == ^only_session), else: query
+      end)
+      |> Repo.all()
 
     bookings =
-      Repo.all(
-        from(b in Booking,
-          where:
-            b.branch_id == ^branch.id and
-              b.status == :confirmed and
-              (b.session_id in ^sessions or
-                 (b.performer_id == ^performer and b.starts_at < ^right and b.ends_at > ^left)),
-          order_by: b.id
-        )
+      from(b in Booking,
+        where: b.branch_id == ^branch.id and b.status == :confirmed,
+        order_by: b.id
       )
+      |> then(fn query ->
+        if only_session do
+          where(query, [b], b.session_id in ^sessions)
+        else
+          where(
+            query,
+            [b],
+            b.session_id in ^sessions or
+              (b.performer_id == ^performer and b.starts_at < ^right and b.ends_at > ^left)
+          )
+        end
+      end)
+      |> Repo.all()
 
     allocations =
       Enum.flat_map(bookings, fn booking ->
@@ -271,6 +394,13 @@ defmodule Ritmica.ShiftCancellations do
       end)
 
     %{
+      "visit_count" => Enum.count(plan.bookings, &is_nil(&1.session_id)),
+      "participant_count" => Enum.count(plan.bookings, &(not is_nil(&1.session_id))),
+      "pending_payment_count" =>
+        plan.allocations
+        |> Enum.filter(fn {_, _, attempt, _} -> attempt.status in [:pending, :review] end)
+        |> Enum.uniq_by(fn {_, _, attempt, _} -> attempt.id end)
+        |> length(),
       "bookings" => Enum.map(plan.bookings, & &1.id),
       "sessions" => plan.sessions,
       "linked_holds" => Enum.map(plan.linked, &elem(&1, 0)),

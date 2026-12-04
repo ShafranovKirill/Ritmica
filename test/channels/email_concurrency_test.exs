@@ -21,7 +21,7 @@ defmodule Ritmica.EmailConcurrencyTest do
         %{org: org, owner: owner} = business(operator, slug)
         {:ok, _} = Organizations.set_blocks(operator.id, org.id, [:online_booking])
         {:ok, _} = Publication.save_draft(owner.id, org.id, %{"email_login" => true})
-        {:ok, _} = Publication.publish(operator.id, org.id)
+        {:ok, _} = publish_site(operator, owner, org)
 
         claims =
           for index <- 1..2 do
@@ -91,7 +91,7 @@ defmodule Ritmica.EmailConcurrencyTest do
         %{org: org, owner: owner} = business(operator, slug)
         {:ok, _} = Organizations.set_blocks(operator.id, org.id, [:online_booking])
         {:ok, _} = Publication.save_draft(owner.id, org.id, %{})
-        {:ok, _} = Publication.publish(operator.id, org.id)
+        {:ok, _} = publish_site(operator, owner, org)
         {:ok, %{token: token}} = ClientLogin.begin(slug, %{})
 
         {:ok, %{id: id}} =

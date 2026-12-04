@@ -71,6 +71,58 @@ defmodule Ritmica.Customers do
     end)
   end
 
+  def search(actor, organization_id, branch_id, criteria, limit \\ 30, after_id \\ 0)
+
+  def search(actor, organization_id, branch_id, criteria, limit, after_id)
+      when is_integer(branch_id) and is_integer(limit) and limit in 1..100 and
+             is_integer(after_id) and after_id in 0..9_223_372_036_854_775_807 do
+    Access.run(actor, organization_id, :member, fn member ->
+      with {:ok, _} <- Access.branch(member, branch_id),
+           {:ok, query} <- customer_filter(scoped_customers(member), member, criteria) do
+        rows =
+          Repo.all(
+            from(c in query,
+              where: c.branch_id == ^branch_id and c.id > ^after_id,
+              order_by: c.id,
+              limit: ^(limit + 1)
+            )
+          )
+
+        entries = Enum.take(rows, limit)
+        next = if length(rows) > limit, do: List.last(entries).id
+
+        {:ok,
+         %{
+           rows: Enum.map(entries, &visible_customer(&1, member)),
+           order: :id,
+           filter: elem(criteria, 0),
+           next: next
+         }}
+      end
+    end)
+  end
+
+  def search(_, _, _, _, _, _), do: {:error, :invalid_filters}
+
+  defp customer_filter(query, member, {:phone, value}) do
+    with :ok <- can_view_contacts(member),
+         {:ok, phone} <- Phone.normalize(value) do
+      {:ok, from(c in query, where: c.phone == ^phone)}
+    end
+  end
+
+  defp customer_filter(query, _member, {:name, value})
+       when is_binary(value) and byte_size(value) <= 640 do
+    if String.valid?(value) and not String.contains?(value, <<0>>) do
+      name = String.trim(value)
+      {:ok, from(c in query, where: fragment("strpos(lower(?), lower(?)) > 0", c.name, ^name))}
+    else
+      {:error, :invalid_filters}
+    end
+  end
+
+  defp customer_filter(_, _, _), do: {:error, :invalid_filters}
+
   # The account comes from authentication, independently of the contact supplied here.
   def create_own(actor, organization_id, branch_id, attrs)
       when is_integer(actor) and is_integer(branch_id) do

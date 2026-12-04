@@ -6,7 +6,7 @@ defmodule Ritmica.Identity do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, EmailIdentity, Organizations, Repo}
+  alias Ritmica.{Access, Audit, Organizations, Repo, Workplace}
   alias Ritmica.Identity.{Account, Invitation, Membership}
   alias Ritmica.Organizations.Branch
 
@@ -59,6 +59,19 @@ defmodule Ritmica.Identity do
 
   def invite(_, _, _, _, _, _), do: {:error, :invalid_invitation}
 
+  def invite_staff(actor, org, address, name, role, branch_ids, opts \\ [])
+      when role in [:owner, :admin, :performer] and is_list(branch_ids) do
+    Repo.transact(fn ->
+      with {:ok, _} <- Organizations.lock(org),
+           :ok <- can_invite(actor, org, role),
+           :ok <- validate_grants(org, role, branch_ids),
+           {:ok, account_id} <- Workplace.find_or_provision(address, name),
+           {:ok, invitation} <- invite(actor, org, account_id, role, branch_ids, opts) do
+        {:ok, Map.put(invitation, :account_id, account_id)}
+      end
+    end)
+  end
+
   def accept_invitation(actor, token)
       when is_integer(actor) and is_binary(token) and byte_size(token) == 43 do
     Repo.transact(fn ->
@@ -80,19 +93,55 @@ defmodule Ritmica.Identity do
 
   def accept_invitation(_, _), do: {:error, :invalid_invitation}
 
-  def revoke_member(actor, organization_id, account_id) when is_integer(account_id) do
-    Repo.transact(fn ->
-      with {:ok, _} <- Organizations.lock(organization_id),
-           {:ok, _} <- Access.authorize(actor, organization_id, :manage),
-           :ok <- allow_revocation(actor, account_id),
-           {:ok, membership} <- Access.found(active_membership(organization_id, account_id)),
-           {:ok, membership} <-
-             membership |> change(revoked_at: DateTime.utc_now()) |> Repo.update(),
-           {:ok, _} <- Audit.record(actor, organization_id, "membership.revoked", membership.id) do
-        revoke_pending_invitations(organization_id, account_id)
-        {:ok, membership}
+  def set_bulk_cancellation_access(actor, organization_id, membership_id, granted)
+      when is_integer(membership_id) and is_boolean(granted) do
+    Access.run_locked(actor, organization_id, :manage, "FOR NO KEY UPDATE", fn _ ->
+      with {:ok, member} <-
+             Access.found(
+               Repo.one(
+                 from(m in Membership,
+                   where:
+                     m.id == ^membership_id and m.organization_id == ^organization_id and
+                       m.role == :admin and is_nil(m.revoked_at)
+                 )
+               )
+             ),
+           {:ok, member} <- Repo.update(change(member, cancel_in_bulk: granted)),
+           action =
+             if(granted,
+               do: "membership.bulk_cancellation_granted",
+               else: "membership.bulk_cancellation_revoked"
+             ),
+           {:ok, _} <- Audit.record(actor, organization_id, action, member.id) do
+        {:ok, member}
       end
     end)
+  end
+
+  def revoke_member(actor, organization_id, account_id) when is_integer(account_id) do
+    result =
+      Repo.transact(fn ->
+        with {:ok, _} <- Organizations.lock(organization_id),
+             {:ok, _} <- Access.authorize(actor, organization_id, :manage),
+             :ok <- allow_revocation(actor, account_id),
+             {:ok, membership} <- Access.found(active_membership(organization_id, account_id)),
+             {:ok, membership} <-
+               membership |> change(revoked_at: DateTime.utc_now()) |> Repo.update(),
+             {:ok, _} <- Audit.record(actor, organization_id, "membership.revoked", membership.id) do
+          revoke_pending_invitations(organization_id, account_id)
+          {:ok, membership}
+        end
+      end)
+
+    if match?({:ok, _}, result) do
+      Phoenix.PubSub.broadcast(
+        Ritmica.PubSub,
+        Ritmica.Workplace.access_topic(account_id),
+        :workplace_access_changed
+      )
+    end
+
+    result
   end
 
   def revoke_invitation(actor, organization_id, invitation_id) when is_integer(invitation_id) do
@@ -180,7 +229,7 @@ defmodule Ritmica.Identity do
 
     with {:ok, invite} <- Repo.insert(invite),
          {:ok, _} <- Audit.record(actor, organization_id, "invitation.issued", invite.id),
-         {:ok, _} <- EmailIdentity.invite(invite, token, organization) do
+         {:ok, _} <- Workplace.invitation_recipient(invite, token, organization) do
       Repo.insert_all(
         "invitation_branches",
         Enum.map(
@@ -215,6 +264,7 @@ defmodule Ritmica.Identity do
              role: invitation.role,
              view_contacts: invitation.view_contacts,
              manage_notifications: false,
+             cancel_in_bulk: false,
              revoked_at: nil
            )
            |> Repo.insert_or_update(),

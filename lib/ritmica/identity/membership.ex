@@ -9,6 +9,7 @@ defmodule Ritmica.Identity.Membership do
     field(:account_id, :id)
     field(:role, Ecto.Enum, values: @roles)
     field(:refund_payments, :boolean, default: false)
+    field(:cancel_in_bulk, :boolean, default: false)
     field(:view_contacts, :boolean, default: false)
     field(:manage_notifications, :boolean, default: false)
     field(:revoked_at, :utc_datetime_usec)

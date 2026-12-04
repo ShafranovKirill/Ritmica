@@ -18,15 +18,34 @@ defmodule Ritmica.Scheduling.Event do
         :completed,
         :no_show,
         :rescheduled,
+        :comment_changed,
+        :attendance_changed,
+        :attendance_corrected,
         :refund_started,
         :refund_completed
       ]
     )
 
-    field(:reason, :string)
+    field(:reason, :string, redact: true)
+    field(:change, :map, redact: true)
     field(:refund_id, :id)
     field(:refund_amount_minor, :integer)
     timestamps(type: :utc_datetime_usec, updated_at: false)
+  end
+
+  def record_edit(booking, actor, kind, details, reason \\ nil) do
+    Repo.insert(
+      %__MODULE__{
+        organization_id: booking.organization_id,
+        booking_id: booking.id,
+        actor_id: actor,
+        initiative: :staff,
+        kind: kind,
+        reason: reason,
+        change: details
+      },
+      log: false
+    )
   end
 
   def record(

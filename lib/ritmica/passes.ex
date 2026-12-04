@@ -209,6 +209,55 @@ defmodule Ritmica.Passes do
     end
   end
 
+  @doc false
+  def correction_state(booking_id) do
+    case Repo.get_by(Visit, booking_id: booking_id) do
+      nil ->
+        nil
+
+      visit ->
+        pass = Repo.get!(Pass, visit.pass_id)
+        %{visit: visit, available: pass.available}
+    end
+  end
+
+  @doc false
+  def correct(%{visit: %Visit{status: previous} = visit}, booking, target, actor) do
+    status =
+      case target do
+        :no_show -> if(visit.policy["no_show_restore"], do: :restored, else: :spent)
+        :completed -> :spent
+        :confirmed -> :reserved
+      end
+
+    if status == previous do
+      :ok
+    else
+      delta = if(status == :restored, do: 1, else: 0) - if(previous == :restored, do: 1, else: 0)
+
+      with {:ok, pass} <- lock_pass(visit.organization_id, visit.pass_id),
+           true <- pass.available + delta >= 0,
+           {:ok, _} <- Repo.update(change(pass, available: pass.available + delta)),
+           {:ok, _} <- Repo.update(change(visit, status: status)),
+           {:ok, _} <-
+             entry(pass, booking.id, actor, "correction:#{booking.revision}:#{booking.id}", delta),
+           {:ok, _} <- schedule_restored_visit(visit, booking, status) do
+        :ok
+      else
+        false -> {:error, :pass_unavailable}
+        error -> error
+      end
+    end
+  end
+
+  def correct(nil, _, _, _), do: :ok
+
+  defp schedule_restored_visit(visit, booking, :reserved) do
+    schedule(visit, booking)
+  end
+
+  defp schedule_restored_visit(_, _, _), do: {:ok, nil}
+
   def consume(visit_id) do
     visit = Repo.get!(Visit, visit_id)
 

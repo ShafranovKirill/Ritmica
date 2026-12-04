@@ -16,7 +16,8 @@ defmodule Ritmica.Organizations do
       branch = Branch.changeset(%Branch{default: true}, first_branch)
 
       with {:ok, draft} <- apply_action(organization, :insert),
-           {:ok, branch_data} <- apply_action(branch, :insert) do
+           {:ok, branch_data} <- apply_action(branch, :insert),
+           :ok <- Ritmica.SiteAddresses.reserve_legacy_slug(draft.slug) do
         fingerprint =
           :crypto.hash(
             :sha256,
@@ -50,6 +51,12 @@ defmodule Ritmica.Organizations do
         )
 
       {:ok, Repo.all(query)}
+    end)
+  end
+
+  def get_for_operator(actor, organization_id) when is_integer(organization_id) do
+    Access.run_operator(actor, fn ->
+      Access.found(Repo.get(Organization, organization_id))
     end)
   end
 
@@ -138,6 +145,74 @@ defmodule Ritmica.Organizations do
         {:ok, organization}
       end
     end)
+  end
+
+  def preview_blocks(actor, organization_id, blocks) when is_list(blocks) do
+    Access.run_operator(actor, fn ->
+      with {:ok, organization} <- lock(organization_id), do: block_plan(organization, blocks)
+    end)
+  end
+
+  def set_blocks(actor, organization_id, blocks, expected)
+      when is_list(blocks) and is_binary(expected) do
+    Access.run_operator(actor, fn ->
+      with {:ok, organization} <- lock(organization_id),
+           {:ok, plan} <- block_plan(organization, blocks),
+           true <- plan.revision == expected do
+        set_blocks(actor, organization_id, blocks)
+      else
+        false -> {:error, :stale_preview}
+        error -> error
+      end
+    end)
+  end
+
+  defp block_plan(organization, requested) do
+    changes = cast(organization, %{enabled_blocks: requested}, [:enabled_blocks])
+
+    if changes.valid? do
+      current = Enum.sort(organization.enabled_blocks)
+      selected = changes |> get_field(:enabled_blocks) |> Enum.uniq() |> Enum.sort()
+      disabled = current -- selected
+      org = organization.id
+
+      obligations =
+        if :payments in disabled or :online_booking in disabled do
+          %{
+            payments: pending_ids(Ritmica.Payments.Attempt, org),
+            refunds: pending_ids(Ritmica.Payments.Refund, org),
+            receipts: pending_ids(Ritmica.Payments.Receipt, org)
+          }
+        else
+          %{}
+        end
+
+      digest =
+        :crypto.hash(
+          :sha256,
+          :erlang.term_to_binary({org, current, selected, obligations}, [:deterministic])
+        )
+
+      {:ok,
+       %{
+         enabled: selected -- current,
+         disabled: disabled,
+         open: Map.new(obligations, fn {kind, rows} -> {kind, length(rows)} end),
+         revision: Base.url_encode64(digest, padding: false)
+       }}
+    else
+      {:error, changes}
+    end
+  end
+
+  defp pending_ids(module, org) do
+    Repo.all(
+      from(r in module,
+        where: r.organization_id == ^org and r.status in [:pending, :review],
+        order_by: r.id,
+        select: {r.id, r.status, r.updated_at}
+      )
+    )
   end
 
   def set_catalog_public(actor, organization_id, true) do

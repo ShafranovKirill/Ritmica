@@ -3,7 +3,7 @@ defmodule Ritmica.Publication do
   import Ecto.Query
   import Ecto.Changeset
 
-  alias Ritmica.{Access, Audit, Catalog, Organizations, Payments, Repo}
+  alias Ritmica.{Access, Audit, Catalog, Organizations, Payments, Repo, SiteAddresses}
   alias Ritmica.Scheduling.{Scope, Session}
 
   @paths ~w(service_first performer_first time_first free_order preselected group_schedule)
@@ -28,6 +28,14 @@ defmodule Ritmica.Publication do
     schema "publications" do
       field(:draft, :map)
       field(:version_id, :id)
+      field(:revision, :integer, default: 1)
+      field(:ready_revision, :integer)
+      field(:ready_by, :id)
+      field(:ready_at, :utc_datetime_usec)
+      field(:ready_source, :string)
+      field(:ready_reason, :string, redact: true)
+      field(:draft_by, :id)
+      field(:draft_at, :utc_datetime_usec)
     end
   end
 
@@ -37,28 +45,80 @@ defmodule Ritmica.Publication do
     schema "publication_versions" do
       field(:organization_id, :id)
       field(:content, :map)
+      field(:draft_revision, :integer)
+      field(:release_key, :string, redact: true)
+      field(:release_actor_id, :id)
+      field(:release_url, :string)
       timestamps(type: :utc_datetime_usec, updated_at: false)
     end
   end
 
-  def save_draft(actor, org, attrs) when is_map(attrs) do
+  def save_draft(actor, org, attrs), do: save_draft(actor, org, attrs, nil)
+
+  def save_draft(actor, org, attrs, revision)
+      when is_map(attrs) and (is_integer(revision) or is_nil(revision)) do
     manage(actor, org, fn organization ->
       page = Repo.get(Page, org) || %Page{organization_id: org}
       content = @defaults |> Map.merge(page.draft || %{}) |> Map.merge(attrs)
 
-      with {:ok, content} <- validate(content),
-           {:ok, page} <- Repo.insert_or_update(change(page, draft: content)),
-           {:ok, _} <- Audit.record(actor, org, "publication.draft_saved", org) do
-        {:ok, %{content: page.draft, url: permanent_url(organization.slug)}}
+      with :ok <- online(organization),
+           :ok <- expected(page, revision),
+           {:ok, content} <- validate(content) do
+        if content == page.draft do
+          {:ok, result(organization, page)}
+        else
+          next = if is_nil(page.draft), do: 1, else: page.revision + 1
+
+          with {:ok, page} <-
+                 Repo.insert_or_update(
+                   change(page,
+                     draft: content,
+                     revision: next,
+                     draft_by: actor,
+                     draft_at: DateTime.utc_now(),
+                     ready_revision: nil,
+                     ready_by: nil,
+                     ready_source: nil,
+                     ready_reason: nil,
+                     ready_at: nil
+                   )
+                 ),
+               {:ok, _} <- Audit.record(actor, org, "publication.draft_saved", org) do
+            {:ok, result(organization, page)}
+          end
+        end
       end
     end)
   end
 
   def preview(actor, org) do
     manage(actor, org, fn organization ->
-      case Repo.get(Page, org) do
-        %Page{draft: content} -> {:ok, %{content: content, url: permanent_url(organization.slug)}}
-        nil -> {:error, :not_found}
+      with :ok <- online(organization),
+           {:ok, page} <- Access.found(Repo.get(Page, org)) do
+        {:ok, result(organization, page)}
+      end
+    end)
+  end
+
+  def mark_ready(actor, org, revision, reason \\ nil) when is_integer(revision) do
+    manage(actor, org, fn organization ->
+      with :ok <- online(organization),
+           {:ok, page} <- Access.found(Repo.get(Page, org)),
+           :ok <- expected(page, revision),
+           {:ok, source} <- ready_source(actor, org, reason),
+           {:ok, page} <-
+             Repo.update(
+               change(page,
+                 ready_revision: revision,
+                 ready_by: actor,
+                 ready_source: source,
+                 ready_reason: reason,
+                 ready_at: DateTime.utc_now()
+               ),
+               log: false
+             ),
+           {:ok, _} <- Audit.record(actor, org, "publication.ready", org) do
+        {:ok, result(organization, page)}
       end
     end)
   end
@@ -85,13 +145,106 @@ defmodule Ritmica.Publication do
   end
 
   def publish(actor, org) do
-    Access.run_operator(actor, fn ->
-      with {:ok, organization} <- Organizations.lock(org),
-           {:ok, page} <- Access.found(Repo.get(Page, org)),
-           {:ok, version} <- Repo.insert(%Version{organization_id: org, content: page.draft}) do
-        activate(actor, organization, page, version)
+    with :ok <- Access.operator(actor),
+         {:ok, %{revision: revision}} <- preview(actor, org) do
+      publish(actor, org, revision, "revision:#{revision}")
+    end
+  end
+
+  def publish(actor, org, revision, key)
+      when is_integer(revision) and is_binary(key) and byte_size(key) in 1..120 do
+    if String.valid?(key) and not String.contains?(key, <<0>>) do
+      Access.run_operator(actor, fn ->
+        with {:ok, organization} <- Organizations.lock(org),
+             :ok <- online(organization),
+             {:ok, page} <- Access.found(Repo.get(Page, org)) do
+          case Repo.get_by(Version,
+                 organization_id: org,
+                 release_actor_id: actor,
+                 release_key: key
+               ) do
+            %Version{draft_revision: ^revision} = version ->
+              {:ok, %{version: version.id, url: version.release_url}}
+
+            nil ->
+              release(actor, organization, page, revision, key)
+
+            _ ->
+              {:error, :idempotency_conflict}
+          end
+        end
+      end)
+    else
+      {:error, :invalid_idempotency_key}
+    end
+  end
+
+  def publish(_, _, _, _), do: {:error, :invalid_input}
+
+  defp release(actor, organization, page, revision, key) do
+    org = organization.id
+
+    with :ok <- expected(page, revision),
+         true <- page.ready_revision == revision,
+         {:ok, url} <- SiteAddresses.ready_url(org),
+         {:ok, version} <-
+           Repo.insert(%Version{
+             organization_id: org,
+             content: page.draft,
+             draft_revision: revision,
+             release_actor_id: actor,
+             release_key: key,
+             release_url: url
+           }) do
+      activate(actor, organization, page, version)
+    else
+      false -> {:error, :publication_not_ready}
+      error -> error
+    end
+  end
+
+  defp expected(_, nil), do: :ok
+  defp expected(%Page{revision: revision}, revision), do: :ok
+  defp expected(%Page{revision: revision}, _), do: {:error, {:stale, revision}}
+
+  defp ready_source(actor, org, nil) do
+    case Access.authorize(actor, org, :manage) do
+      {:ok, _} -> {:ok, "owner"}
+      _ -> {:error, :owner_approval_required}
+    end
+  end
+
+  defp ready_source(actor, _, reason) when is_binary(reason) and byte_size(reason) in 1..2_000 do
+    if Access.operator(actor) == :ok and String.valid?(reason) and
+         not String.contains?(reason, <<0>>) and String.trim(reason) != "" do
+      {:ok, "operator"}
+    else
+      {:error, :owner_approval_required}
+    end
+  end
+
+  defp ready_source(_, _, _), do: {:error, :owner_approval_required}
+
+  defp online(%{enabled_blocks: blocks}) do
+    if :online_booking in blocks, do: :ok, else: {:error, :block_disabled}
+  end
+
+  defp result(organization, page) do
+    address =
+      case SiteAddresses.ready_url(organization.id) do
+        {:ok, url} -> url
+        _ -> nil
       end
-    end)
+
+    %{
+      content: page.draft,
+      revision: page.revision,
+      ready_revision: page.ready_revision,
+      ready_by: page.ready_by,
+      ready_at: page.ready_at,
+      ready_source: page.ready_source,
+      url: address || permanent_url(organization.slug)
+    }
   end
 
   def rollback(actor, org, version_id) when is_integer(version_id) do
@@ -222,6 +375,13 @@ defmodule Ritmica.Publication do
     host = String.downcase(host)
     base = URI.parse(base_url()).host
 
+    case SiteAddresses.resolve(host) do
+      {:ok, slug} -> {:ok, slug}
+      _ -> legacy_subdomain_slug(host, root, base)
+    end
+  end
+
+  defp legacy_subdomain_slug(host, root, base) do
     case String.split(host, ".", parts: 2) do
       [slug, ^root] when host != base ->
         if Regex.match?(~r/\A[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\z/, slug),
@@ -270,7 +430,13 @@ defmodule Ritmica.Publication do
     with {:ok, _} <- Organizations.set_catalog_public(actor, organization.id, true),
          {:ok, _} <- Repo.update(change(page, version_id: version.id)),
          {:ok, _} <- Audit.record(actor, organization.id, "publication.activated", version.id) do
-      {:ok, %{version: version.id, url: permanent_url(organization.slug)}}
+      url =
+        case SiteAddresses.ready_url(organization.id) do
+          {:ok, ready} -> ready
+          _ -> permanent_url(organization.slug)
+        end
+
+      {:ok, %{version: version.id, url: url}}
     end
   end
 

@@ -88,7 +88,7 @@ defmodule Ritmica.SchedulingConcurrencyTest do
         trainer = performer(s)
         shift(s, trainer)
         assert {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, %{})
-        assert {:ok, _} = Publication.publish(s.operator.id, s.org.id)
+        assert {:ok, _} = Ritmica.TestFixtures.publish_site(s.operator, s.owner, s.org)
         starts = moment(s, ~T[10:00:00])
 
         params = %{
@@ -145,6 +145,45 @@ defmodule Ritmica.SchedulingConcurrencyTest do
     results = race(commands)
     assert [{:ok, [_]}] = Enum.filter(results, &match?({:ok, [_]}, &1))
     assert [{:error, {:unavailable, [_]}}] = Enum.reject(results, &match?({:ok, [_]}, &1))
+  end
+
+  test "simultaneous comment edits commit a single revision and event" do
+    s = setup_studio!("race-admin-comment")
+
+    id =
+      unboxed(fn ->
+        trainer = performer(s)
+        shift(s, trainer)
+
+        {:ok, [id]} =
+          Bookings.book(s.owner.id, s.org.id, "visit", s.customer.id, [
+            selection(s, moment(s, ~T[10:00:00]), trainer)
+          ])
+
+        id
+      end)
+
+    org = s.org.id
+    actor = s.owner.id
+    alias Ritmica.Scheduling.Visit
+
+    results =
+      race([
+        fn -> Visit.change_comment(actor, org, id, 1, "first", "First") end,
+        fn -> Visit.change_comment(actor, org, id, 1, "second", "Second") end
+      ])
+
+    assert [{:ok, %{"revision" => 2}}] = Enum.filter(results, &match?({:ok, _}, &1))
+
+    assert [{:error, {:stale, %{"revision" => 2}}}] =
+             Enum.filter(results, &match?({:error, _}, &1))
+
+    unboxed(fn ->
+      assert Repo.aggregate(
+               from(e in Event, where: e.booking_id == ^id and e.kind == :comment_changed),
+               :count
+             ) == 1
+    end)
   end
 
   defp setup_studio!(slug) do

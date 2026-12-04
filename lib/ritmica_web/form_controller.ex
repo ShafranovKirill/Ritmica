@@ -255,12 +255,23 @@ defmodule RitmicaWeb.FormController do
     canonical = Publication.origin_of(Publication.base_url())
     domain = Application.get_env(:ritmica, :public_domain, "ritmica.local")
     tenant = "https://" <> slug <> "." <> domain
+    request_origin = "https://" <> conn.host
 
     case header do
-      [] -> nil
-      [origin] when origin in [canonical, tenant] -> nil
-      [origin] -> origin
-      _ -> "invalid"
+      [] ->
+        nil
+
+      [origin] when origin in [canonical, tenant] ->
+        nil
+
+      [^request_origin] ->
+        if Publication.subdomain_slug(conn.host) == {:ok, slug}, do: nil, else: request_origin
+
+      [origin] ->
+        origin
+
+      _ ->
+        "invalid"
     end
   end
 

@@ -44,7 +44,7 @@ defmodule Ritmica.EmailChallengesTest do
     shift(s, trainer)
     public!(s)
     assert {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, %{})
-    assert {:ok, _} = Publication.publish(s.operator.id, s.org.id)
+    assert {:ok, _} = Ritmica.TestFixtures.publish_site(s.operator, s.owner, s.org)
     assert {:ok, %{token: token}} = ClientLogin.begin(s.org.slug, %{})
 
     %{studio: s, token: token, trainer: trainer}

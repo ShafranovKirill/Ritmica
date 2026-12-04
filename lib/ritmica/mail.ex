@@ -215,6 +215,12 @@ defmodule Ritmica.Mail do
   defp current?(%SystemDelivery{email_guard: %{"invitation_id" => _} = guard}),
     do: EmailIdentity.invitation_current?(guard)
 
+  defp current?(%SystemDelivery{email_guard: %{"workplace_challenge_id" => id}}),
+    do: Ritmica.Workplace.challenge_current?(id)
+
+  defp current?(%SystemDelivery{email_guard: %{"workplace_invitation_id" => id}}),
+    do: Ritmica.Workplace.invitation_current?(id)
+
   defp current?(_), do: true
 
   defp delivery_result(delivery, {:accepted, provider_id}),

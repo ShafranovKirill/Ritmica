@@ -196,7 +196,7 @@ defmodule Ritmica.VisitEmailTest do
 
   defp publish(studio) do
     assert {:ok, _} = Publication.save_draft(studio.owner.id, studio.org.id, %{})
-    assert {:ok, _} = Publication.publish(studio.operator.id, studio.org.id)
+    assert {:ok, _} = Ritmica.TestFixtures.publish_site(studio.operator, studio.owner, studio.org)
   end
 
   defp book(studio, trainer, key) do

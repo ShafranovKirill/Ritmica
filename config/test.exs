@@ -4,3 +4,5 @@ config :ritmica, Ritmica.Repo, pool: Ecto.Adapters.SQL.Sandbox, pool_size: 10
 config :ritmica, RitmicaWeb.Endpoint, server: false
 config :ritmica, Oban, testing: :manual
 config :logger, level: :warning
+
+config :ritmica, :site_address_verifier, Ritmica.TestSiteAddressVerifier
