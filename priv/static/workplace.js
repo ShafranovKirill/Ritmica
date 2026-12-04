@@ -618,6 +618,7 @@ const journalCalendar = {
           return {domNodes: [label]};
         },
         columnWidth,
+        slotHeight: 18,
         slotDuration: {minutes: step},
         slotLabelInterval: "00:30",
         slotLabelFormat: date => {
