@@ -189,8 +189,9 @@ defmodule Ritmica.GroupsWorkplaceTest do
              ShiftCancellations.confirm(s.owner.id, s.org.id, preview.id, preview.digest, nil)
 
     assert id == preview.id
-    assert {:ok, _} = ShiftCancellations.process(id)
-    assert {:ok, _} = ShiftCancellations.process(id)
+    job = %Oban.Job{args: %{"kind" => "shift", "id" => id}}
+    assert :ok = Payments.Worker.perform(job)
+    assert :ok = Payments.Worker.perform(job)
     attempt = Repo.get_by!(Payments.Attempt, reference: payment.payment_reference)
     assert [%{status: :succeeded}] = Repo.all_by(Refund, attempt_id: attempt.id)
 

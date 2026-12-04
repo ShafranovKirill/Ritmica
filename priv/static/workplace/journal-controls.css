@@ -1,0 +1,13 @@
+.work-journal-header { padding-bottom:.9rem; border-bottom:1px solid var(--border); }
+.work-journal-header .work-tabs { margin-left:auto; }
+.journal-heading-actions { display:flex; gap:.45rem; align-items:center; }
+.journal-more { position:relative; }
+.journal-more summary { list-style:none; }
+.journal-more summary::-webkit-details-marker { display:none; }
+.journal-more nav { position:absolute; z-index:5; right:0; top:calc(100% + .35rem); width:max-content; display:grid; gap:.2rem; padding:.3rem; box-shadow:0 6px 20px #0002; }
+.journal-more nav a { width:100%; justify-content:flex-start; border:0; box-shadow:none; }
+.journal-calendar .ec { --ec-day-bg-color:var(--hover); --ec-today-bg-color:var(--hover); }
+@media (max-width:760px) {
+  .work-journal-header .work-tabs { margin-left:0; }
+  .work-journal-header { gap:.7rem; }
+}

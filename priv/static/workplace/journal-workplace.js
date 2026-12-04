@@ -208,8 +208,10 @@ export const workplace = {
       requestAnimationFrame(() => {
         if (this.panel || !this.el.isConnected) return;
         const trigger = document.getElementById(opener);
+        const collapsedMenu = trigger?.closest("details:not([open])");
+        const visibleTrigger = collapsedMenu?.querySelector(":scope > summary") ?? trigger;
         const fallback = document.getElementById("journal-heading") ?? this.el.querySelector(".work-alert a");
-        (trigger ?? fallback)?.focus({preventScroll: true});
+        (visibleTrigger ?? fallback)?.focus({preventScroll: true});
       });
     }
     document.body.classList.toggle("work-modal-open", Boolean(next));

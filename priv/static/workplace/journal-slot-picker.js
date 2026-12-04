@@ -1,0 +1,130 @@
+// EventCalendar exposes branch wall time through the local fields of its public Date.
+export function slotWallTime(date) {
+  const part = value => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${part(date.getMonth()+1)}-${part(date.getDate())}T${part(date.getHours())}:${part(date.getMinutes())}:00`;
+}
+
+export function freeWindowAt(data, staff, starts) {
+  const minutes = Number(starts.slice(11, 13)) * 60 + Number(starts.slice(14, 16));
+  if (minutes % data.step !== 0) return null;
+  return data.windows.find(interval => String(interval.resourceId) === String(staff) &&
+    interval.start.slice(0, 19) <= starts && starts < interval.end.slice(0, 19));
+}
+
+export function bookableStart(data, starts) {
+  return (!data.earliest || starts >= data.earliest.slice(0, 19)) &&
+    (!data.lastDay || starts.slice(0, 10) <= data.lastDay);
+}
+
+const nonSlotTarget = ".ec-event:not(.ec-pointer), button, a, select, [popover]";
+
+export class JournalSlotPicker {
+  constructor(el, getData, getSlot, openEditor, signal) {
+    this.el = el;
+    this.getData = getData;
+    this.openEditor = openEditor;
+    el.addEventListener("pointerdown", event => {
+      this.press = event.isPrimary && event.button === 0 && !event.target.closest(nonSlotTarget)
+        ? {x: event.clientX, y: event.clientY} : null;
+    }, {capture: true, signal});
+    // Wait for the completed click. The gesture that opens the popover can also
+    // dismiss it if it opens in EventCalendar's pointerup callback.
+    el.addEventListener("click", event => {
+      const press = this.press;
+      this.press = null;
+      if (!press || Math.hypot(event.clientX - press.x, event.clientY - press.y) > 5 ||
+          event.target.closest(nonSlotTarget)) return;
+      const slot = getSlot(event.clientX, event.clientY);
+      if (slot?.resource && !slot.disabled && !slot.allDay && el.contains(slot.dayEl)) {
+        this.showMenu(String(slot.resource.id), slotWallTime(slot.date), slot.dayEl, event);
+      }
+    }, {capture: true, signal});
+  }
+
+  close() {
+    this.slotMenu?.remove();
+    this.slotMenu = null;
+  }
+
+  showMenu(staff, starts, anchor, point, choices = []) {
+    if (!freeWindowAt(this.getData(), staff, starts)) return;
+    this.close();
+
+    const resource = this.getData().resources.find(item => String(item.id) === String(staff));
+    const menu = document.createElement("section");
+    menu.className = "journal-slot-menu";
+    menu.popover = "auto";
+    menu.setAttribute("role", "dialog");
+    menu.setAttribute("aria-label", "Действия свободного времени");
+    const context = document.createElement("strong");
+    context.textContent = resource.title;
+    const time = document.createElement(choices.length ? "select" : "span");
+    if (choices.length) {
+      time.setAttribute("aria-label", "Время начала");
+      for (const value of choices) time.add(new Option(value.slice(11, 16), value));
+      time.value = starts;
+    } else {
+      time.textContent = starts.slice(11, 16);
+    }
+    menu.append(context, time);
+    for (const [kind, label] of [["booking", "Запись"], ["break", "Перерыв"]]) {
+      const action = document.createElement("button");
+      action.type = "button";
+      action.dataset.slotAction = kind;
+      action.textContent = label;
+      action.onclick = () => {
+        const selected = choices.length ? time.value : starts;
+        if (!freeWindowAt(this.getData(), staff, selected)) return;
+        menu.hidePopover();
+        this.openEditor({starts: selected, staff_id: String(staff), kind});
+      };
+      menu.append(action);
+    }
+    const updateBooking = () => {
+      const booking = menu.querySelector('[data-slot-action="booking"]');
+      booking.disabled = !bookableStart(this.getData(), choices.length ? time.value : starts);
+      booking.dataset.tooltip = booking.disabled ? "Время вне доступного периода записи" : "";
+    };
+    updateBooking();
+    if (choices.length) time.addEventListener("change", updateBooking);
+    menu.addEventListener("toggle", event => {
+      if (event.newState === "closed" && this.slotMenu === menu) this.close();
+    });
+    this.el.append(menu);
+    this.slotMenu = menu;
+    menu.showPopover({source: anchor});
+    const rect = anchor.getBoundingClientRect();
+    const x = point?.clientX ?? rect.left;
+    const y = point?.clientY ?? rect.top;
+    menu.style.left = `${Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8))}px`;
+    menu.style.top = `${Math.max(8, Math.min(y + 8, innerHeight - menu.offsetHeight - 8))}px`;
+    (choices.length ? time : menu.querySelector("button:enabled")).focus({preventScroll: true});
+  }
+
+  windowControl(event) {
+    const staff = String(event.resourceIds[0]);
+    const start = event.extendedProps.windowStart;
+    const end = event.extendedProps.windowEnd;
+    // Snap to the same midnight-aligned grid as EventCalendar, including a shift
+    // starting between two ticks or a window opening immediately after a visit.
+    const dayStart = Date.parse(start.slice(0, 10) + "T00:00:00Z");
+    const step = this.getData().step * 60000;
+    const first = dayStart + Math.ceil((Date.parse(start) - dayStart) / step) * step;
+    const choices = [];
+    const limit = Date.parse(end);
+    for (let tick = first; tick < limit; tick += step) {
+      choices.push(new Date(tick).toISOString().slice(0, 19));
+    }
+    if (!choices.length) return {domNodes: []};
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "journal-window-control";
+    const person = this.getData().resources.find(item => String(item.id) === staff);
+    button.textContent = `Выбрать время · ${person?.title ?? ""} · ${start.slice(8,10)}.${start.slice(5,7)} · ${choices[0].slice(11,16)}–${end.slice(11,16)}`;
+    button.onclick = event => {
+      event.stopPropagation();
+      this.showMenu(staff, choices[0], button, null, choices);
+    };
+    return {domNodes: [button]};
+  }
+}

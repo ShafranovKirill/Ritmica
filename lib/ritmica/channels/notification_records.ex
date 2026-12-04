@@ -21,6 +21,11 @@ defmodule Ritmica.Notifications.Rule do
     field(:enabled, :boolean)
     field(:lead_minutes, :integer)
   end
+
+  def due_at(%__MODULE__{event: :reminder, lead_minutes: minutes}, booking, _),
+    do: DateTime.add(booking.starts_at, -minutes, :minute)
+
+  def due_at(_, _, event_time), do: event_time
 end
 
 defmodule Ritmica.Notifications.Delivery do

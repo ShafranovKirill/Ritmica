@@ -200,8 +200,12 @@ defmodule Ritmica.ChannelsTest do
     wrong = site("ritmica.local") |> put_req_cookie(cookie, flow.token)
     assert response(get(wrong, callback), 404)
     browser = site("ritmica.local") |> put_req_cookie(cookie, launch.resp_cookies[cookie].value)
-    assert redirected_to(get(browser, callback)) == @origin <> "/schedule"
-    assert response(get(browser, callback), 404)
+    completed = get(browser, callback)
+    assert redirected_to(completed) == @origin <> "/schedule"
+    assert_private(completed)
+    replay = get(browser, callback)
+    assert response(replay, 404)
+    assert_private(replay)
 
     assert {:ok, %{contact_verified: false, selection: %{"performer_id" => id}}} =
              ClientLogin.status(s.org.slug, flow.token)
@@ -223,7 +227,44 @@ defmodule Ritmica.ChannelsTest do
     assert %Customer{phone_source: :manual, phone: @phone} =
              Repo.get!(Customer, visit.customer_id)
 
-    assert {:ok, [%{id: ^booked}]} = PublicBooking.history(s.org.slug, flow.token)
+    other_phone = "+79992344321"
+    assert {:ok, other} = ClientLogin.begin(s.org.slug, %{})
+
+    assert {:ok, call} =
+             ClientLogin.start(s.org.slug, other.token, :call, %{"phone" => other_phone})
+
+    assert {:ok, %{contact_verified: true}} =
+             ClientLogin.verify(s.org.slug, other.token, :call, call.state, %{})
+
+    other_attrs =
+      s
+      |> request(trainer, moment(s, ~T[12:00:00]))
+      |> Map.put("phone", other_phone)
+
+    assert {:ok, [other_visit]} =
+             PublicBooking.book(s.org.slug, other.token, "call-book", other_attrs)
+
+    path = Publication.permanent_path(s.org.slug) <> "/bookings"
+
+    for {token, visit} <- [{flow.token, booked}, {other.token, other_visit}] do
+      history =
+        site("ritmica.local")
+        |> put_req_header("authorization", "Bearer " <> token)
+        |> get(path)
+
+      assert %{"data" => [%{"id" => ^visit}]} = json_response(history, 200)
+      assert_private(history)
+    end
+
+    forbidden =
+      site("ritmica.local")
+      |> put_req_header("authorization", "Bearer " <> other.token)
+      |> put_req_header("idempotency-key", "cancel-other")
+      |> post(path <> "/#{booked}/cancel", %{"reason" => "wrong client"})
+
+    assert %{"error" => "not_found"} = json_response(forbidden, 404)
+    assert_private(forbidden)
+    assert Repo.reload!(visit).status == :confirmed
   end
 
   test "Telegram without verified phone requires fallback, old call attempt closes, retries and expiry are enforced" do
@@ -289,8 +330,15 @@ defmodule Ritmica.ChannelsTest do
       set: [expires_at: DateTime.add(DateTime.utc_now(), -1)]
     )
 
-    assert {:error, :expired} =
-             ClientLogin.verify(s.org.slug, other.token, :call, expired.state, %{})
+    expired_response =
+      site("ritmica.local")
+      |> put_req_header("authorization", "Bearer " <> other.token)
+      |> post(Publication.permanent_path(s.org.slug) <> "/login/call/verify", %{
+        "state" => expired.state
+      })
+
+    assert %{"error" => "expired"} = json_response(expired_response, 410)
+    assert_private(expired_response)
 
     assert {:ok, last} = ClientLogin.start(s.org.slug, other.token, :sms, %{"phone" => phone})
 
@@ -654,6 +702,12 @@ defmodule Ritmica.ChannelsTest do
         }
       ]
     }
+  end
+
+  defp assert_private(conn) do
+    assert get_resp_header(conn, "cache-control") == ["no-store"]
+    assert get_resp_header(conn, "referrer-policy") == ["no-referrer"]
+    assert get_resp_header(conn, "x-content-type-options") == ["nosniff"]
   end
 
   defp site(host), do: %{build_conn() | host: host, scheme: :https, port: 443}

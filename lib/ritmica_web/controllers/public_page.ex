@@ -14,6 +14,7 @@ defmodule RitmicaWeb.PublicPage do
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{name(@form.content, @form.catalog.name)} · Онлайн-запись</title>
+        <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-icon.svg" />
         <link rel="stylesheet" href="/work-assets/public-booking.css" />
         <script src="/work-assets/public-booking.js" defer></script>
       </head>

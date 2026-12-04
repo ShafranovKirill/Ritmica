@@ -1,0 +1,5 @@
+.ops-client-link { display:inline-flex; gap:.65rem; align-items:center; text-decoration:none; color:var(--ink); }
+.ops-avatar { display:inline-grid; flex:none; width:2rem; height:2rem; place-items:center; border-radius:50%; font-size:.72rem; color:var(--primary-hover); background:var(--accent); font-weight:650; }
+.ops-client-toolbar { display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between; gap:.65rem; }
+.ops-table :is(td,th) { vertical-align:middle; }
+.admin-page-heading { padding-block:.25rem .7rem; border-bottom:1px solid var(--border); }

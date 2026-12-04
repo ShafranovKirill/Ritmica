@@ -125,8 +125,9 @@ defmodule Ritmica.ReportsExchangeTest do
       ])
 
     assert {:ok, id} = DataExchange.import_file(admin.id, s.org.id, s.branch.id, :customers, file)
-    assert :ok = DataExchange.process(id)
-    assert :ok = DataExchange.process(id)
+    job = %Oban.Job{args: %{"file_id" => id}}
+    assert :ok = DataExchange.Worker.perform(job)
+    assert :ok = DataExchange.Worker.perform(job)
 
     assert {:ok, ^id} =
              DataExchange.import_file(admin.id, s.org.id, s.branch.id, :customers, file)
