@@ -535,7 +535,8 @@ body:has(.admin-screen) { margin: 0; background: var(--background); color: var(-
 .work-nav-children a { display:flex; align-items:center; min-height:2.1rem; padding:.3rem .55rem; border-radius:.35rem; text-decoration:none; font-size:.84rem; color:var(--muted); }
 .work-nav-children a:hover { background:var(--hover); }
 .work-nav-children a[aria-current] { color:var(--primary-hover); background:var(--accent); font-weight:650; }
-.work-sidebar-nav :is(.work-nav-item[aria-current], .work-nav-item.is-active, .is-active > details > summary) { --primary-hover:var(--brand-text); --accent:var(--brand-tint); }
+.work-sidebar-nav > .work-nav-group.is-active > a.work-nav-item,
+.work-sidebar-nav > .work-nav-group.is-active > details > summary { --primary-hover:var(--brand-text); --accent:var(--brand-tint); }
 .work-sidebar-footer { margin-top:auto; padding:.55rem .6rem; border-top:1px solid var(--border); }
 .work-sidebar-footer [aria-pressed=true] { color:var(--primary-hover); }
 .work-sidebar-footer form { margin:0; }
