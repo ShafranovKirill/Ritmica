@@ -24,3 +24,6 @@ ritmica-*.tar
 
 # Temporary files, for example, from tests.
 /tmp/
+
+# Local snapshots and console logs from Playwright MCP.
+/.playwright-mcp/
