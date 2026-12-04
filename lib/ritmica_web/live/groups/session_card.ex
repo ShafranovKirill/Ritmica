@@ -1,0 +1,369 @@
+defmodule RitmicaWeb.GroupsLive.SessionCard do
+  @moduledoc false
+  use Phoenix.LiveComponent
+
+  import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
+
+  import RitmicaWeb.GroupsLive.Workspace,
+    only: [refresh: 1, in_groups: 3, in_groups: 4, local: 2, local: 3, message: 1]
+
+  import RitmicaWeb.GroupsLive, only: [manager?: 1]
+
+  alias Ritmica.{Bookings, Customers, Notes, ShiftCancellations, Workplace}
+  alias Ritmica.Scheduling.{Calendar, Visit}
+  alias RitmicaWeb.GroupsLive
+
+  @journal_params ~w(day view performer staff service status payment_status color)
+
+  @impl true
+  def mount(socket), do: {:ok, assign(socket, revision: nil, pending_notice: nil)}
+
+  @impl true
+  def update(assigns, socket) do
+    socket =
+      if assigns.revision != socket.assigns.revision do
+        notice =
+          case {socket.assigns.pending_notice, assigns.data.operation} do
+            {{id, notice}, %{cancellation: %{id: id}}} -> notice
+            _ -> nil
+          end
+
+        assign(socket,
+          key: Workplace.random_token(),
+          search: "",
+          matches: nil,
+          selected: nil,
+          challenge: nil,
+          note: "",
+          notice: notice,
+          pending_notice: nil
+        )
+      else
+        socket
+      end
+
+    {:ok, assign(socket, assigns)}
+  end
+
+  @impl true
+  def handle_event(event, params, socket) do
+    socket = refresh(socket)
+
+    if socket.assigns.data,
+      do: {:noreply, command(event, params, socket)},
+      else: {:noreply, socket}
+  rescue
+    DBConnection.ConnectionError ->
+      {:noreply, assign(socket, notice: "Связь с сервером прервалась. Повторите действие.")}
+  end
+
+  defp command(
+         "participant-search",
+         %{"q" => raw},
+         %{assigns: %{data: %{page: :session} = data, actor: actor}} = socket
+       )
+       when is_binary(raw) do
+    query = raw |> String.slice(0, 100) |> String.trim()
+    socket = assign(socket, search: query, matches: nil, selected: nil, notice: nil)
+
+    if manager?(data.org) and data.details.can_book? and String.length(query) >= 2 do
+      by_phone? = Regex.match?(~r/^\+?[0-9 ()-]+$/, query)
+      filter = {if(by_phone?, do: :phone, else: :name), query}
+
+      case Customers.search(actor, data.org.id, data.branch.id, filter, 15) do
+        {:ok, %{rows: rows}} -> assign(socket, matches: rows)
+        {:error, reason} -> assign(socket, notice: message(reason))
+      end
+    else
+      socket
+    end
+  end
+
+  defp command("participant-select", %{"id" => raw}, socket) do
+    selected = Enum.find(socket.assigns.matches || [], &(&1.id == id(raw)))
+    assign(socket, selected: selected)
+  end
+
+  defp command(
+         "participant-book",
+         %{"key" => key},
+         %{
+           assigns: %{
+             data: %{page: :session} = data,
+             actor: actor,
+             selected: %{id: customer},
+             key: key
+           }
+         } = socket
+       ) do
+    request = %{branch_id: data.branch.id, session_id: data.details.session.id}
+
+    if manager?(data.org) do
+      result =
+        in_groups(data, actor, fn ->
+          Bookings.book(actor, data.org.id, key, customer, [request])
+        end)
+
+      socket = refresh(socket)
+
+      case result do
+        {:ok, _} ->
+          assign(socket,
+            selected: nil,
+            search: "",
+            matches: nil,
+            key: Workplace.random_token(),
+            notice: "Участник записан."
+          )
+
+        {:error, {:unavailable, _}} ->
+          assign(socket, notice: seat_error(socket.assigns.data))
+
+        {:error, :unavailable} ->
+          assign(socket, notice: seat_error(socket.assigns.data))
+
+        {:error, reason} ->
+          assign(socket, notice: message(reason))
+      end
+    else
+      socket
+    end
+  end
+
+  defp command(
+         "attendance",
+         %{"booking" => raw, "revision" => revision, "state" => state},
+         socket
+       ) do
+    with %{status: :confirmed, payment_hold: false} = booking <- participant(socket, raw),
+         false <- socket.assigns.data.details.closing?,
+         rev when is_integer(rev) <- id(revision),
+         attendance when not is_nil(attendance) <-
+           %{"waiting" => :waiting, "acknowledged" => :acknowledged, "arrived" => :arrived}[state] do
+      %{data: data, actor: actor} = socket.assigns
+
+      result =
+        in_groups(data, actor, fn ->
+          Visit.mark_attendance(
+            actor,
+            data.org.id,
+            booking.id,
+            rev,
+            "class:#{actor}:#{booking.id}:#{rev}:#{state}",
+            attendance
+          )
+        end)
+
+      feedback(socket, result, "Отметка сохранена.")
+    else
+      _ -> assign(socket, notice: "Отметка недоступна. Откройте визит для просмотра.")
+    end
+  end
+
+  defp command("participant-cancel", %{"id" => raw, "revision" => revision}, socket) do
+    with %{status: :confirmed, payment_hold: false} = booking <- participant(socket, raw),
+         rev when is_integer(rev) <- id(revision),
+         %{data: data, actor: actor} <- socket.assigns,
+         true <- manager?(data.org) and not data.details.closing? do
+      result =
+        in_groups(data, actor, fn ->
+          Bookings.staff_transition(
+            actor,
+            data.org.id,
+            "class:cancel:#{actor}:#{booking.id}:#{rev}",
+            booking.id,
+            rev,
+            :cancelled,
+            "Отмена участия",
+            :studio
+          )
+        end)
+
+      feedback(socket, result, "Участие отменено.")
+    else
+      _ -> assign(socket, notice: "Отмена недоступна. Откройте визит для просмотра.")
+    end
+  end
+
+  defp command(
+         "session-note",
+         %{"body" => body, "key" => key},
+         %{assigns: %{data: %{page: :session} = data, actor: actor, key: key}} = socket
+       )
+       when is_binary(body) do
+    result =
+      in_groups(data, actor, fn ->
+        Notes.create_session_note(actor, data.org.id, data.details.session.id, body, key)
+      end)
+
+    socket = feedback(socket, result, "Заметка сохранена.")
+
+    case result do
+      {:ok, _} -> assign(socket, note: "", key: Workplace.random_token())
+      _ -> assign(socket, note: body)
+    end
+  end
+
+  defp command(
+         "cancel-preview",
+         %{"reason" => reason},
+         %{assigns: %{data: %{page: :session}}} = socket
+       ),
+       do: cancellation_preview(socket, reason, nil)
+
+  defp command(
+         "cancel-code",
+         _,
+         %{assigns: %{data: %{operation: %{cancellation: row}} = data} = assigns} = socket
+       )
+       when row.status == :preview do
+    case ShiftCancellations.request_code(
+           assigns.actor,
+           data.org.id,
+           row.id,
+           row.digest,
+           assigns.browser,
+           assigns.ip
+         ) do
+      {:ok, challenge} ->
+        assign(socket,
+          challenge: %{id: row.id, digest: row.digest, token: challenge},
+          notice: "Код отправлен на рабочую почту."
+        )
+
+      {:error, :stale_preview} ->
+        recalculate(socket, row.reason)
+
+      {:error, reason} ->
+        assign(socket, notice: message(reason))
+    end
+  end
+
+  defp command(
+         "cancel-confirm",
+         %{"code" => code},
+         %{
+           assigns:
+             %{
+               data: %{operation: %{cancellation: row}} = data,
+               challenge: %{id: id, digest: digest, token: challenge}
+             } = assigns
+         } = socket
+       )
+       when row.status == :preview and row.id == id and row.digest == digest do
+    with {:ok, proof} <-
+           ShiftCancellations.confirm_code(
+             assigns.actor,
+             data.org.id,
+             row.id,
+             row.digest,
+             assigns.browser,
+             challenge,
+             code
+           ),
+         {:ok, _} <-
+           in_groups(
+             data,
+             assigns.actor,
+             fn ->
+               ShiftCancellations.confirm(assigns.actor, data.org.id, row.id, row.digest, proof)
+             end,
+             "FOR NO KEY UPDATE"
+           ) do
+      socket |> assign(challenge: nil, notice: "Отмена запущена.") |> refresh()
+    else
+      {:error, :stale_preview} -> recalculate(socket, row.reason)
+      {:error, reason} -> assign(socket, notice: message(reason))
+    end
+  end
+
+  defp command(_, _, socket), do: socket
+
+  defp cancellation_preview(
+         %{assigns: %{data: data, actor: actor, params: params}} = socket,
+         reason,
+         notice
+       ) do
+    result =
+      in_groups(
+        data,
+        actor,
+        fn ->
+          ShiftCancellations.preview_session(actor, data.org.id, data.details.session.id, reason)
+        end,
+        "FOR NO KEY UPDATE"
+      )
+
+    case result do
+      {:ok, row} ->
+        socket
+        |> assign(pending_notice: {row.id, notice})
+        |> push_patch(to: current_session(data, params, %{"operation" => row.id}), replace: true)
+
+      {:error, reason} ->
+        assign(socket, notice: message(reason))
+    end
+  end
+
+  defp recalculate(socket, reason),
+    do:
+      cancellation_preview(
+        socket,
+        reason,
+        "Состав изменился. Проверьте новый расчёт и запросите новый код."
+      )
+
+  defp participant(%{assigns: %{data: %{page: :session, details: details}}}, raw) do
+    Enum.find_value(details.participants, fn row ->
+      if row.booking.id == id(raw), do: row.booking
+    end)
+  end
+
+  defp participant(_, _), do: nil
+
+  defp feedback(socket, {:ok, _}, text), do: assign(refresh(socket), notice: text)
+  defp feedback(socket, {:error, reason}, _), do: assign(refresh(socket), notice: message(reason))
+
+  defp seat_error(%{details: %{remaining: count}}) when count <= 0,
+    do: "Мест нет. Состав обновлён."
+
+  defp seat_error(_), do: "Не удалось записать участника. Проверьте расписание и состав."
+
+  defp participant_path(data, params, id) do
+    context =
+      Map.take(params, @journal_params)
+      |> Map.put("from_group", if(params["from"] == "journal", do: "journal", else: "1"))
+      |> Map.put("tab", "notes")
+
+    "/admin/organizations/#{data.org.id}/visits/#{id}?" <> URI.encode_query(context)
+  end
+
+  defp current_session(data, params, extra \\ %{}) do
+    context = Map.take(params, ["from" | @journal_params])
+
+    GroupsLive.session_path(
+      data.org.id,
+      data.branch.id,
+      data.details.session.id,
+      Map.merge(context, extra)
+    )
+  end
+
+  defp status(%{payment_hold: true, status: :confirmed}), do: :payment_hold
+  defp status(%{status: :confirmed, attendance: attendance}), do: attendance
+  defp status(%{status: other}), do: other
+
+  defp label(:waiting), do: "Ожидается"
+  defp label(:acknowledged), do: "Подтвердил"
+  defp label(:arrived), do: "Пришёл"
+  defp label(:completed), do: "Завершён"
+  defp label(:cancelled), do: "Отменён"
+  defp label(:no_show), do: "Неявка"
+  defp label(:payment_hold), do: "Ожидает оплаты"
+  defp label(:rescheduled), do: "Перенесён"
+
+  defp refund_label("succeeded"), do: "Возврат выполнен"
+  defp refund_label("pending"), do: "Возврат в обработке"
+  defp refund_label("failed"), do: "Возврат требует проверки"
+  defp refund_label(_), do: "Возврат ожидает проверки"
+end

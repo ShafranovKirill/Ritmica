@@ -15,6 +15,8 @@
   grid-template-areas:"details participants notes"; align-content:start; align-items:start;
   gap:.7rem; padding:.8rem; min-width:0;
 }
+.group-session-feedback { grid-column:1/-1; grid-row:1; }
+.group-session-layout:has(.group-session-feedback) { grid-template-areas:". . ." "details participants notes"; }
 .group-session-layout h2 { font-size:1.04rem; }
 .group-session-details { grid-area:details; padding:.8rem; }
 .group-session-details dl { margin:.9rem 0 0; }

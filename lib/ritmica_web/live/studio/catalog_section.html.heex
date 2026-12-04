@@ -1,0 +1,226 @@
+<section class="admin-stack">
+  <form
+    id="studio-service-filters"
+    phx-change="filters"
+    phx-submit="filters"
+    class="admin-filters"
+    data-admin-filter
+  >
+    <.field
+      type="select"
+      name="branch"
+      label="Филиал"
+      options={options(@data.branches)}
+      value={@data.branch.id}
+    />
+    <.field
+      type="select"
+      name="category"
+      label="Категория"
+      options={[{"Все категории", ""} | options(@data.categories)]}
+      value={@data.category}
+    />
+    <.field
+      type="search"
+      name="q"
+      label="Поиск услуг"
+      value={@data.query}
+      phx-debounce="300"
+    />
+  </form>
+  <div class="admin-columns">
+    <SaladUI.Card.card class="work-card admin-card admin-stack">
+      <h2>Категории</h2>
+      <p :if={@data.categories == []} class="work-hint">
+        Добавьте категорию для первой услуги.
+      </p>
+      <details
+        :for={category <- @data.categories}
+        class="admin-detail"
+        id={"detail-category-#{category.id}"}
+      >
+        <summary>{category.name}</summary>
+        <.editor
+          :let={{values, errors}}
+          id={"editor-category-#{category.id}"}
+          context={@context}
+          save={&save_category(@context.actor, &2.id, category, &1)}
+          validate={&Category.changeset(category, &1)}
+        >
+          <.field
+            name="name"
+            label="Название категории"
+            value={value(values, category, "name")}
+            error={errors["name"]}
+          />
+        </.editor>
+      </details>
+      <details class="admin-detail" id="detail-category-new">
+        <summary>Добавить категорию</summary>
+        <.editor
+          :let={{values, errors}}
+          id="editor-category-new"
+          context={@context}
+          save={&save_category(@context.actor, &2.id, nil, &1)}
+          validate={&Category.changeset(%Category{}, &1)}
+        >
+          <.field
+            name="name"
+            label="Название категории"
+            value={values["name"]}
+            error={errors["name"]}
+          />
+        </.editor>
+      </details>
+    </SaladUI.Card.card>
+
+    <SaladUI.Card.card class="work-card admin-card admin-stack">
+      <h2>Услуги</h2>
+      <p :if={@data.filtered == []} class="work-hint">В этой выборке пока нет услуг.</p>
+      <details
+        :for={service <- @data.filtered}
+        class="admin-detail"
+        id={"detail-service-#{service.id}"}
+      >
+        <summary>
+          <strong>{service.name}</strong><span>{service.duration_minutes} мин</span>
+        </summary>
+        <.editor
+          :let={{values, errors}}
+          id={"editor-service-#{service.id}"}
+          context={@context}
+          save={&save_service(@context.actor, &2.id, service, &1)}
+          validate={&Service.changeset(service, &1)}
+        >
+          <.field
+            name="category_id"
+            label="Категория"
+            type="select"
+            options={options(@data.categories)}
+            value={value(values, service, "category_id")}
+            error={errors["category_id"]}
+          />
+          <.field
+            :for={{key, label, type} <- service_fields()}
+            name={key}
+            label={label}
+            type={type}
+            value={value(values, service, key)}
+            error={errors[key]}
+          />
+        </.editor>
+      </details>
+      <details :if={@data.categories != []} class="admin-detail" id="detail-service-new">
+        <summary>Добавить услугу</summary>
+        <.editor
+          :let={{values, errors}}
+          id="editor-service-new"
+          context={@context}
+          save={&save_service(@context.actor, &2.id, nil, &1)}
+          validate={&Service.changeset(%Service{}, &1)}
+        >
+          <.field
+            name="category_id"
+            label="Категория"
+            type="select"
+            options={options(@data.categories)}
+            value={selected(values, "category_id", @data.category)}
+            error={errors["category_id"]}
+          />
+          <.field
+            :for={{key, label, type} <- service_fields()}
+            name={key}
+            label={label}
+            type={type}
+            value={value(values, %Ritmica.Catalog.Service{}, key)}
+            error={errors[key]}
+          />
+        </.editor>
+      </details>
+    </SaladUI.Card.card>
+  </div>
+
+  <SaladUI.Card.card class="work-card admin-card admin-stack">
+    <h2>Назначения и цены · {@data.branch.name}</h2>
+    <p :if={@data.offerings == []} class="work-hint">
+      В филиале пока нет назначенных услуг.
+    </p>
+    <details
+      :for={offering <- @data.offerings}
+      class="admin-detail"
+      id={"detail-offering-#{offering.id}"}
+    >
+      <summary>
+        <strong>
+          {row_name(@data.services, offering.service_id)} · {row_name(
+            @data.performers,
+            offering.performer_id
+          )}
+        </strong>
+        <span>
+          {money(offering.price_minor)} {offering.currency}
+          <%= if :online_booking in @data.org.enabled_blocks do %>
+            · {if offering.public, do: "Доступна онлайн", else: "Только вручную"}
+          <% end %>
+        </span>
+      </summary>
+      <.editor
+        :let={{values, errors}}
+        id={"editor-offering-#{offering.id}"}
+        context={@context}
+        save={&save_offering(@context.actor, &2, @data.branch.id, offering, &1)}
+        validate={&offering_changeset/1}
+      >
+        <.price_fields
+          offering={offering}
+          online={:online_booking in @data.org.enabled_blocks}
+          values={values}
+          errors={errors}
+        />
+      </.editor>
+    </details>
+    <details
+      :if={@data.performers != [] && @data.services != []}
+      class="admin-detail"
+      id="detail-offering-new"
+      open={id(@params["performer"]) != nil}
+    >
+      <summary>Назначить услугу и цену</summary>
+      <.editor
+        :let={{values, errors}}
+        id="editor-offering-new"
+        context={@context}
+        save={&save_offering(@context.actor, &2, @data.branch.id, nil, &1)}
+        validate={&offering_changeset/1}
+      >
+        <.field
+          type="select"
+          name="service_id"
+          label="Услуга"
+          options={options(@data.services)}
+          value={values["service_id"]}
+        />
+        <.field
+          type="select"
+          name="performer_id"
+          label="Исполнитель"
+          options={options(@data.performers)}
+          value={selected(values, "performer_id", id(@params["performer"]))}
+        />
+        <.price_fields
+          offering={nil}
+          online={:online_booking in @data.org.enabled_blocks}
+          values={values}
+          errors={errors}
+        />
+      </.editor>
+    </details>
+    <.link
+      :if={@data.performers == []}
+      navigate={StudioLive.path(@data.org.id, "team", @data.branch.id)}
+      class="work-inline-link"
+    >
+      Назначить исполнителя в филиал
+    </.link>
+  </SaladUI.Card.card>
+</section>

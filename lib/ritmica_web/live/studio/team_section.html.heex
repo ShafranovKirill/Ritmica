@@ -1,0 +1,248 @@
+<section class="admin-columns">
+  <SaladUI.Card.card class="work-card admin-card admin-stack">
+    <h2>Исполнители</h2>
+    <p :if={@data.performers == []} class="work-hint">Добавьте первого исполнителя.</p>
+    <details
+      :for={performer <- @data.performers}
+      class="admin-detail"
+      id={"detail-performer-#{performer.id}"}
+    >
+      <summary>
+        <strong>{performer.name}</strong><span>{if performer.account_id, do: "Аккаунт связан", else: "Без аккаунта"}</span>
+      </summary>
+      <p>
+        {Enum.map_join(
+          @data.assignments[performer.id] || [],
+          ", ",
+          &row_name(@data.branches, &1)
+        )}
+      </p>
+      <.editor
+        :let={{values, errors}}
+        id={"editor-performer-#{performer.id}"}
+        context={@context}
+        save={&save_performer(@context.actor, &2.id, performer, &1)}
+        validate={&Performer.changeset(performer, &1)}
+      >
+        <.field
+          name="name"
+          label="Имя исполнителя"
+          value={value(values, performer, "name")}
+          error={errors["name"]}
+        />
+      </.editor>
+      <div
+        :if={@data.branch && @data.branch.id in (@data.assignments[performer.id] || [])}
+        class="admin-actions"
+      >
+        <.link
+          navigate={"/admin/organizations/#{@data.org.id}/branches/#{@data.branch.id}/staff/#{performer.id}"}
+          class="work-inline-link"
+        >
+          Карточка сотрудника
+        </.link>
+        <.link
+          navigate={"/admin/organizations/#{@data.org.id}/branches/#{@data.branch.id}/work-schedule?staff=#{performer.id}"}
+          class="work-inline-link"
+        >
+          Открыть график
+        </.link>
+        <.link
+          navigate={
+            StudioLive.path(@data.org.id, "services", @data.branch.id, %{
+              "performer" => performer.id
+            })
+          }
+          class="work-inline-link"
+        >
+          Назначить услугу
+        </.link>
+      </div>
+    </details>
+    <details class="admin-detail" id="detail-performer-new">
+      <summary>Добавить исполнителя</summary>
+      <.editor
+        :let={{values, errors}}
+        id="editor-performer-new"
+        context={@context}
+        save={&save_performer(@context.actor, &2.id, nil, &1)}
+        validate={&Performer.changeset(%Performer{}, &1)}
+      >
+        <.field
+          name="name"
+          label="Имя исполнителя"
+          value={values["name"]}
+          error={errors["name"]}
+        />
+      </.editor>
+    </details>
+    <details
+      :if={@data.performers != [] && @data.branch}
+      class="admin-detail"
+      id={"detail-assign-#{@data.branch.id}"}
+    >
+      <summary>Назначить в филиал {@data.branch.name}</summary>
+      <.editor
+        :let={{values, _}}
+        id="editor-assign-new"
+        context={@context}
+        save={
+          &Catalog.assign_performer(
+            @context.actor,
+            &2.id,
+            @data.branch.id,
+            id(&1["performer_id"])
+          )
+        }
+      >
+        <.field
+          type="select"
+          name="performer_id"
+          label="Исполнитель"
+          options={[{"Выберите исполнителя", ""} | options(@data.performers)]}
+          value={values["performer_id"]}
+        />
+      </.editor>
+    </details>
+  </SaladUI.Card.card>
+
+  <SaladUI.Card.card class="work-card admin-card admin-stack">
+    <h2>Доступ</h2>
+    <details class="admin-detail" id="detail-invite-new">
+      <summary>Пригласить сотрудника</summary>
+      <.editor
+        :let={{values, errors}}
+        id="editor-invite-new"
+        context={@context}
+        save={&invite(@context.actor, &2.id, &1)}
+        button="Выдать приглашение"
+      >
+        <.field name="name" label="Имя получателя" value={values["name"]} />
+        <.field
+          name="email"
+          label="Рабочий email"
+          type="email"
+          value={values["email"]}
+          error={errors["owner_email"]}
+        />
+        <.field
+          name="role"
+          label="Роль"
+          type="select"
+          value={values["role"] || "performer"}
+          options={[
+            {"Исполнитель", "performer"},
+            {"Администратор", "admin"},
+            {"Владелец", "owner"}
+          ]}
+        />
+        <.field
+          :if={(values["role"] || "performer") == "performer"}
+          name="performer_id"
+          label="Карточка исполнителя"
+          type="select"
+          options={[{"Выберите исполнителя", ""} | options(@data.performers)]}
+          value={values["performer_id"]}
+          error={errors["performer_id"]}
+        />
+        <fieldset :if={values["role"] != "owner"} class="admin-options">
+          <legend>Филиалы</legend>
+          <input type="hidden" name="branch_ids[]" value="" />
+          <label :for={branch <- @data.branches}>
+            <input
+              type="checkbox"
+              name="branch_ids[]"
+              value={branch.id}
+              checked={to_string(branch.id) in selected_branches(values, [])}
+            /> {branch.name}
+          </label>
+        </fieldset>
+      </.editor>
+    </details>
+    <div :for={invite <- Enum.reject(@data.invitations, & &1.accepted)} class="admin-row">
+      <div>
+        <strong>{invite.name}</strong>
+        <p class="work-hint">
+          {role_label(invite.role)} · {if invite.expired,
+            do: "Истекло",
+            else: "Ожидает принятия"}
+        </p>
+      </div>
+      <details class="admin-detail">
+        <summary>Отозвать приглашение</summary>
+        <.editor
+          :let={_}
+          id={"revoke-invitation-#{invite.id}"}
+          context={@context}
+          save={fn _, org -> Identity.revoke_invitation(@context.actor, org.id, invite.id) end}
+          button="Подтвердить отзыв"
+          track_changes={false}
+          danger={true}
+        >
+          <p>Приглашение для {invite.name} в «{@data.org.name}» перестанет действовать.</p>
+        </.editor>
+      </details>
+    </div>
+    <details
+      :for={{member, name} <- @data.members}
+      class="admin-detail"
+      id={"detail-member-#{member.id}"}
+    >
+      <summary><strong>{name}</strong><span>{role_label(member.role)}</span></summary>
+      <.editor
+        :let={{values, _}}
+        :if={member.role != :owner}
+        id={"editor-access-#{member.id}"}
+        context={@context}
+        save={&save_access(@context.actor, &2, member, &1)}
+      >
+        <fieldset class="admin-options">
+          <legend>Филиалы</legend>
+          <input type="hidden" name="branch_ids[]" value="" />
+          <label :for={branch <- @data.branches}>
+            <input
+              type="checkbox"
+              name="branch_ids[]"
+              value={branch.id}
+              checked={
+                to_string(branch.id) in selected_branches(
+                  values,
+                  @data.grants[member.id] || []
+                )
+              }
+            /> {branch.name}
+          </label>
+        </fieldset>
+        <fieldset class="admin-options">
+          <legend>Разрешения</legend>
+          <label :for={{key, label} <- permission_fields(member, @data.org)}>
+            <input
+              type="checkbox"
+              name={key}
+              value="true"
+              checked={
+                if map_size(values) > 0,
+                  do: values[key] == "true",
+                  else: value(%{}, member, key)
+              }
+            /> {label}
+          </label>
+        </fieldset>
+      </.editor>
+      <details :if={member.account_id != @context.actor} class="admin-detail">
+        <summary>Отозвать доступ</summary>
+        <.editor
+          :let={_}
+          id={"revoke-member-#{member.id}"}
+          context={@context}
+          save={fn _, org -> Identity.revoke_member(@context.actor, org.id, member.id) end}
+          button="Подтвердить отзыв"
+          track_changes={false}
+          danger={true}
+        >
+          <p>У {name} будет отозван доступ к «{@data.org.name}».</p>
+        </.editor>
+      </details>
+    </details>
+  </SaladUI.Card.card>
+</section>

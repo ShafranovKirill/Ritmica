@@ -110,7 +110,8 @@ defmodule Ritmica.ShiftCancellations do
              Access.found(Repo.get_by(ShiftCancellation, organization_id: org, id: id)),
            true <- row.actor_id == actor and row.digest == version and row.status == :preview,
            :gt <- DateTime.compare(row.expires_at, DateTime.utc_now()),
-           {:ok, _} <- Access.branch(member, row.branch_id) do
+           {:ok, branch} <- Access.branch(member, row.branch_id),
+           :ok <- current_session_preview(row, branch) do
         {:ok, row}
       else
         false -> {:error, :invalid_confirmation}
@@ -118,6 +119,12 @@ defmodule Ritmica.ShiftCancellations do
         error -> error
       end
     end)
+  end
+
+  defp current_session_preview(%{session_id: nil}, _branch), do: :ok
+
+  defp current_session_preview(row, branch) do
+    fresh(row, digest(plan(branch, row.performer_id, row.day, row.session_id)))
   end
 
   defp confirmation_scope(row), do: {:bulk_cancel, row.organization_id, row.id, row.digest}
@@ -317,19 +324,21 @@ defmodule Ritmica.ShiftCancellations do
   defp plan(branch, performer, day, only_session \\ nil) do
     {left, right} = Calendar.bounds(day, branch)
 
-    sessions =
+    session_rows =
       from(s in Session,
         where:
           s.branch_id == ^branch.id and
             s.performer_id == ^performer and s.starts_at < ^right and s.ends_at > ^left and
             is_nil(s.cancelled_at),
         order_by: s.id,
-        select: s.id
+        select: {s.id, s.updated_at}
       )
       |> then(fn query ->
         if only_session, do: where(query, [s], s.id == ^only_session), else: query
       end)
       |> Repo.all()
+
+    sessions = Enum.map(session_rows, &elem(&1, 0))
 
     bookings =
       from(b in Booking,
@@ -378,6 +387,7 @@ defmodule Ritmica.ShiftCancellations do
 
     %{
       sessions: sessions,
+      session_version: if(only_session, do: List.first(session_rows)),
       bookings: bookings,
       allocations: allocations,
       linked: linked,
@@ -401,7 +411,10 @@ defmodule Ritmica.ShiftCancellations do
         {booking, share.id, attempt.id, attempt.status, amount}
       end)
 
-    {plan.sessions, bookings, allocations, plan.linked, plan.obligations}
+    snapshot = {plan.sessions, bookings, allocations, plan.linked, plan.obligations}
+    snapshot = if plan.session_version, do: {snapshot, plan.session_version}, else: snapshot
+
+    snapshot
     |> :erlang.term_to_binary([:deterministic])
     |> then(&:crypto.hash(:sha256, &1))
     |> Base.url_encode64(padding: false)

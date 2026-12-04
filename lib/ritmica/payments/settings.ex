@@ -152,7 +152,7 @@ defmodule Ritmica.Payments.Settings do
   end
 
   def cancellation_policies(actor, org) do
-    Access.run_in_block(actor, org, :manage, :payments, fn _member, _org ->
+    Access.run_in_block(actor, org, :manage, :payments, fn _member ->
       {:ok,
        Repo.all(
          from(p in Policy,
@@ -172,7 +172,7 @@ defmodule Ritmica.Payments.Settings do
       org,
       :manage,
       :payments,
-      fn _member, _org ->
+      fn _member ->
         with {:ok, policy} <-
                Access.found(Repo.get_by(Policy, id: policy_id, organization_id: org)),
              {:ok, policy} <- policy |> cancellation_changeset(attrs) |> Repo.update(),

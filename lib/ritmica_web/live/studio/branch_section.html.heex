@@ -1,0 +1,70 @@
+<section class="admin-columns">
+  <SaladUI.Card.card class="work-card admin-card admin-stack">
+    <h2>Организация</h2>
+    <.editor
+      :let={{values, errors}}
+      id="editor-organization-new"
+      context={@context}
+      save={&Organizations.update_name(@context.actor, &2.id, Map.take(&1, ["name"]))}
+    >
+      <.field
+        name="name"
+        label="Название организации"
+        value={Map.get(values, "name", @data.org.name)}
+        error={errors["name"]}
+      />
+    </.editor>
+  </SaladUI.Card.card>
+  <SaladUI.Card.card class="work-card admin-card admin-stack">
+    <h2>Филиалы</h2>
+    <datalist id="studio-zones">
+      <option :for={zone <- @zones} value={zone}></option>
+    </datalist>
+    <details
+      :for={branch <- @data.branches}
+      class="admin-detail"
+      id={"detail-branch-#{branch.id}"}
+    >
+      <summary>
+        <strong>{branch.name}</strong><span>{branch.address || branch.time_zone}</span>
+      </summary>
+      <.editor
+        :let={{values, errors}}
+        id={"editor-branch-#{branch.id}"}
+        context={@context}
+        save={&save_branch(@context.actor, &2.id, branch, &1)}
+        validate={&Branch.changeset(branch, &1)}
+      >
+        <.field
+          :for={{name, label, type} <- branch_fields()}
+          name={name}
+          label={label}
+          type={type}
+          value={value(values, branch, name)}
+          error={errors[name]}
+          list={if name == "time_zone", do: "studio-zones"}
+        />
+      </.editor>
+    </details>
+    <details class="admin-detail" id="detail-branch-new" open={@params["add_branch"] == "1"}>
+      <summary>Добавить филиал</summary>
+      <.editor
+        :let={{values, errors}}
+        id="editor-branch-new"
+        context={@context}
+        save={&save_branch(@context.actor, &2.id, nil, &1)}
+        validate={&Branch.changeset(%Branch{}, &1)}
+      >
+        <.field
+          :for={{name, label, type} <- branch_fields()}
+          name={name}
+          label={label}
+          type={type}
+          value={values[name]}
+          error={errors[name]}
+          list={if name == "time_zone", do: "studio-zones"}
+        />
+      </.editor>
+    </details>
+  </SaladUI.Card.card>
+</section>

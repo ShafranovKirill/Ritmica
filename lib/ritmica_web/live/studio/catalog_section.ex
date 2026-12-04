@@ -1,0 +1,131 @@
+defmodule RitmicaWeb.StudioLive.CatalogSection do
+  @moduledoc false
+  use Phoenix.Component
+
+  import RitmicaWeb.AdminFields, only: [field: 1, options: 1, id: 1]
+  import RitmicaWeb.StudioLive.Editor, only: [editor: 1, value: 3]
+
+  alias Ritmica.Catalog
+  alias RitmicaWeb.StudioLive
+  alias Ritmica.Catalog.{Category, Offering, Service}
+
+  @service_fields [
+    {"name", "Название", "text"},
+    {"duration_minutes", "Длительность, мин", "number"},
+    {"buffer_before_minutes", "Буфер до, мин", "number"},
+    {"buffer_after_minutes", "Буфер после, мин", "number"}
+  ]
+  embed_templates("catalog_section.html")
+
+  attr(:data, :map, required: true)
+  attr(:params, :map, required: true)
+  attr(:context, :map, required: true)
+  def section(assigns), do: catalog_section(assigns)
+
+  def load(actor, org, branch, params) do
+    with {:ok, categories} <- Catalog.list_categories(actor, org),
+         {:ok, services} <- Catalog.list_services(actor, org),
+         {:ok, performers} <- Catalog.branch_performers(actor, org, branch && branch.id),
+         {:ok, offerings} <- Catalog.list_offerings(actor, org, branch && branch.id) do
+      category = id(params["category"])
+      query = search(params["q"])
+
+      filtered =
+        Enum.filter(services, fn service ->
+          (is_nil(category) or category == service.category_id) and
+            String.contains?(String.downcase(service.name), String.downcase(query))
+        end)
+
+      {:ok,
+       %{
+         categories: categories,
+         services: services,
+         filtered: filtered,
+         performers: performers,
+         offerings: offerings,
+         category: category,
+         query: query
+       }}
+    end
+  end
+
+  defp save_category(actor, org, nil, params),
+    do: Catalog.create_category(actor, org, Map.take(params, ["name"]))
+
+  defp save_category(actor, org, category, params),
+    do: Catalog.update_category(actor, org, category.id, Map.take(params, ["name"]))
+
+  defp save_service(actor, org, service, params) do
+    attrs = Map.take(params, ["category_id" | Enum.map(@service_fields, &elem(&1, 0))])
+
+    if service,
+      do: Catalog.update_service(actor, org, service.id, attrs),
+      else: Catalog.create_service(actor, org, attrs)
+  end
+
+  defp save_offering(actor, org, branch, offering, params) do
+    {performer, service} =
+      if offering,
+        do: {offering.performer_id, offering.service_id},
+        else: {id(params["performer_id"]), id(params["service_id"])}
+
+    with {:ok, price} <- price_minor(params["price"]),
+         true <- is_integer(performer) and is_integer(service) do
+      Catalog.put_offering(actor, org.id, branch, performer, service, %{
+        currency: params["currency"],
+        price_minor: price,
+        public: :online_booking in org.enabled_blocks and params["public"] == "true"
+      })
+    else
+      false -> {:error, :invalid_selection}
+      error -> error
+    end
+  end
+
+  defp offering_changeset(params) do
+    minor =
+      case price_minor(params["price"]) do
+        {:ok, value} -> value
+        _ -> nil
+      end
+
+    Offering.changeset(%Offering{}, Map.put(params, "price_minor", minor))
+  end
+
+  defp price_minor(value) when is_binary(value) and byte_size(value) <= 22 do
+    case Regex.run(~r/\A(\d+)(?:[.,](\d{1,2}))?\z/, String.trim(value)) do
+      [_, whole, decimals] ->
+        {:ok,
+         String.to_integer(whole) * 100 + String.to_integer(String.pad_trailing(decimals, 2, "0"))}
+
+      [_, whole] ->
+        {:ok, String.to_integer(whole) * 100}
+
+      _ ->
+        {:error, {:invalid_field, :price}}
+    end
+  end
+
+  defp price_minor(_), do: {:error, {:invalid_field, :price}}
+
+  defp search(text) when is_binary(text), do: String.slice(text, 0, 160)
+  defp search(_), do: ""
+
+  defp service_fields, do: @service_fields
+  defp row_name(rows, id), do: Enum.find_value(rows, "—", &if(&1.id == id, do: &1.name))
+  defp selected(values, key, fallback), do: Map.get(values, key, fallback)
+
+  defp money(minor),
+    do: "#{div(minor, 100)},#{String.pad_leading(to_string(rem(minor, 100)), 2, "0")}"
+
+  defp price_fields(assigns) do
+    ~H"""
+    <.field name="price" label="Цена" inputmode="decimal" value={selected(@values, "price", @offering && money(@offering.price_minor))} error={@errors["price"] || @errors["price_minor"]} />
+    <.field name="currency" label="Валюта" value={selected(@values, "currency", if(@offering, do: @offering.currency, else: "RUB"))} error={@errors["currency"]} />
+    <label :if={@online}>
+      <input type="checkbox" name="public" value="true" checked={if map_size(@values) > 0, do: @values["public"] == "true", else: @offering && @offering.public} />
+      Доступна онлайн
+    </label>
+    """
+  end
+end

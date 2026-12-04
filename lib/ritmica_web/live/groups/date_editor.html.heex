@@ -1,0 +1,160 @@
+<section class="work-card admin-card admin-stack">
+  <p :if={@notice} class="work-alert" role="status">{@notice}</p>
+  <%= if @data do %>
+    <h2 :if={@data.page == :series}>Добавить даты</h2>
+    <p :if={@data.page == :create && @data.services == []} class="work-hint">
+      Назначьте услугу тренеру в этом филиале.
+    </p>
+    <form
+      :if={@data.page == :create && length(@data.branches) > 1}
+      id="group-create-branch"
+      phx-change="create-branch"
+      phx-target={@myself}
+      class="admin-filters"
+      data-admin-filter
+    >
+      <.field
+        type="select"
+        name="branch"
+        label="Филиал"
+        options={options(@data.branches)}
+        value={@data.branch.id}
+      />
+    </form>
+    <form
+      id="group-dates"
+      data-admin-editor
+      phx-change="date-input"
+      phx-target={@myself}
+      phx-submit="save-dates"
+      phx-target={@myself}
+      class="admin-stack"
+    >
+      <div class="journal-fields">
+        <.field
+          :if={@data.page == :create}
+          name="name"
+          label="Название"
+          value={@draft["name"]}
+          required
+          maxlength="160"
+        />
+        <.field
+          :if={@data.page == :create}
+          name="service"
+          label="Услуга"
+          type="select"
+          value={@draft["service"]}
+          options={[{"Выберите услугу", ""} | options(@data.services)]}
+          required
+        />
+        <.field
+          name="trainer"
+          label="Тренер"
+          type="select"
+          value={@draft["trainer"]}
+          options={[
+            {"Выберите тренера", ""} | options(trainers(@data, service(@data, @draft)))
+          ]}
+          required
+        />
+        <.field
+          name="capacity"
+          label="Вместимость"
+          type="number"
+          min="1"
+          max="2147483647"
+          value={@draft["capacity"]}
+          required
+        />
+        <.field
+          name="mode"
+          label="Повторение"
+          type="select"
+          value={@draft["mode"]}
+          options={[{"Разовое", "single"}, {"По датам", "dates"}, {"Еженедельно", "weekly"}]}
+        />
+        <.field name="time" label="Начало" type="time" value={@draft["time"]} required />
+        <.field
+          :if={@draft["mode"] != "dates"}
+          name="day"
+          label="Дата"
+          type="date"
+          value={@draft["day"]}
+          required
+        />
+        <.field
+          :if={@draft["mode"] == "weekly"}
+          name="interval"
+          label="Интервал, недель"
+          type="number"
+          min="1"
+          max="52"
+          value={@draft["interval"]}
+          required
+        />
+        <.field
+          :if={@draft["mode"] == "weekly"}
+          name="count"
+          label="Количество занятий"
+          type="number"
+          min="1"
+          max="104"
+          value={@draft["count"]}
+          required
+        />
+      </div>
+      <div :if={@draft["mode"] == "dates"} class="admin-stack">
+        <div :for={{date, index} <- Enum.with_index(@draft["dates"], 1)} class="admin-actions">
+          <.field name="dates[]" label={"Дата #{index}"} type="date" value={date} required />
+          <SaladUI.Button.button
+            :if={length(@draft["dates"]) > 1}
+            type="button"
+            phx-click="date-row"
+            phx-target={@myself}
+            phx-value-index={index}
+            class="work-button work-outline"
+            aria-label={"Удалить дату #{index}"}
+          >
+            ×
+          </SaladUI.Button.button>
+        </div>
+        <SaladUI.Button.button
+          :if={length(@draft["dates"]) < 104}
+          variant="outline"
+          type="button"
+          phx-click="date-row"
+          phx-target={@myself}
+          phx-value-index="add"
+          class="work-button work-outline"
+        >
+          Добавить дату
+        </SaladUI.Button.button>
+      </div>
+      <p :if={@date_error} id="group-date-error" class="admin-error" role="alert">
+        {@date_error}
+      </p>
+      <div :if={@preview != []} id="group-date-preview">
+        <h3>Даты занятий · {@data.branch.time_zone}</h3>
+        <ul>
+          <li :for={moment <- @preview}>{local(moment, @data.branch)}</li>
+        </ul>
+      </div>
+      <div class="admin-actions">
+        <SaladUI.Button.button
+          class="work-button work-primary"
+          phx-disable-with="Сохраняем…"
+        >
+          {if @data.page == :create, do: "Создать", else: "Добавить"}
+        </SaladUI.Button.button>
+        <.link
+          :if={@data.page == :create}
+          patch={GroupsLive.path(@data.org.id, @data.branch.id, %{"day" => @data.day})}
+          class="work-button work-outline"
+        >
+          Отмена
+        </.link>
+      </div>
+    </form>
+  <% end %>
+</section>

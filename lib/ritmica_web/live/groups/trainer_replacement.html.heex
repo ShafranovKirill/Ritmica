@@ -1,0 +1,85 @@
+<div class="admin-stack">
+  <p :if={@notice} class="work-alert" role="status">{@notice}</p>
+  <%= if @data do %>
+    <section
+      :if={Enum.any?(@data.details.dates, &upcoming?(&1.session))}
+      class="work-card admin-card admin-stack"
+    >
+      <h2>Заменить тренера</h2>
+      <form
+        id="group-replacement"
+        phx-submit="replace-preview"
+        phx-target={@myself}
+        class="admin-stack"
+      >
+        <div class="journal-fields">
+          <.field
+            name="session"
+            label="Занятие"
+            type="select"
+            required
+            options={[
+              {"Выберите дату", ""}
+              | for(
+                  row <- @data.details.dates,
+                  upcoming?(row.session),
+                  do: {local(row.session.starts_at, @data.branch), row.session.id}
+                )
+            ]}
+          />
+          <.field
+            name="scope"
+            label="Какие занятия"
+            type="select"
+            options={[{"Только это занятие", "one"}, {"С этой даты и далее", "following"}]}
+          />
+          <.field
+            name="trainer"
+            label="Новый тренер"
+            type="select"
+            required
+            options={[
+              {"Выберите тренера", ""}
+              | options(trainers(@data, @data.details.series.service_id))
+            ]}
+          />
+        </div>
+        <div class="admin-actions">
+          <SaladUI.Button.button
+            variant="outline"
+            class="work-button work-outline"
+            phx-disable-with="Проверяем…"
+          >
+            Проверить даты
+          </SaladUI.Button.button>
+        </div>
+      </form>
+      <div :if={@replacement} id="group-replacement-preview" class="admin-stack">
+        <p>Новый тренер — {@replacement.trainer.name}</p>
+        <ul>
+          <li :for={row <- @replacement.dates}>
+            {local(row.session.starts_at, @data.branch)} · {row.trainer}
+          </li>
+        </ul>
+        <div class="admin-actions">
+          <SaladUI.Button.button
+            phx-click="replace-confirm"
+            phx-target={@myself}
+            class="work-button work-primary"
+            phx-disable-with="Сохраняем…"
+          >
+            Подтвердить замену
+          </SaladUI.Button.button>
+          <SaladUI.Button.button
+            variant="outline"
+            phx-click="replace-dismiss"
+            phx-target={@myself}
+            class="work-button work-outline"
+          >
+            Отмена
+          </SaladUI.Button.button>
+        </div>
+      </div>
+    </section>
+  <% end %>
+</div>

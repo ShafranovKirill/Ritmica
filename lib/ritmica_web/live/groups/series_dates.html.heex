@@ -1,0 +1,42 @@
+<div class="admin-stack">
+  <p class="work-hint">{@data.details.service} · {@data.branch.time_zone}</p>
+  <section class="work-card admin-card admin-stack">
+    <h2>Даты занятий</h2>
+    <SaladUI.Table.table class="work-table group-table">
+      <thead>
+        <tr>
+          <th>Дата и время</th>
+          <th>Тренер</th>
+          <th>Вместимость</th>
+          <th>Статус</th>
+          <th>Состав</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr :for={row <- @data.details.dates}>
+          <td data-label="Дата и время">
+            {local(row.session.starts_at, @data.branch)}
+          </td>
+          <td data-label="Тренер">{row.trainer}</td>
+          <td data-label="Вместимость">{row.session.capacity}</td>
+          <td data-label="Статус">
+            {if row.session.cancelled_at, do: "Отменено", else: "По расписанию"}
+          </td>
+          <td data-label="Состав">
+            <.link
+              id={"group-session-#{row.session.id}"}
+              class="work-inline-link"
+              patch={
+                GroupsLive.session_path(@data.org.id, @data.branch.id, row.session.id, %{
+                  "day" => @data.day
+                })
+              }
+            >
+              Участники
+            </.link>
+          </td>
+        </tr>
+      </tbody>
+    </SaladUI.Table.table>
+  </section>
+</div>

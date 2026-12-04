@@ -1,0 +1,80 @@
+<div class="admin-stack">
+  <div class="work-toolbar">
+    <nav class="work-button-group" aria-label="Неделя">
+      <.link
+        :for={
+          {title, label, day} <- [
+            {"Предыдущая неделя", "←", Date.add(@data.day, -7)},
+            {"Сегодня", "Сегодня", @data.today},
+            {"Следующая неделя", "→", Date.add(@data.day, 7)}
+          ]
+        }
+        patch={GroupsLive.path(@data.org.id, @data.branch.id, %{"day" => day})}
+        aria-label={title}
+        class="work-button work-outline"
+      >
+        {label}
+      </.link>
+    </nav>
+    <form id="groups-period" phx-submit="period" class="admin-filters">
+      <.field
+        name="branch"
+        label="Филиал"
+        type="select"
+        options={options(@data.branches)}
+        value={@data.branch.id}
+      />
+      <.field name="day" label="Неделя" type="date" value={@data.day} required />
+      <SaladUI.Button.button
+        variant="outline"
+        class="work-button work-outline"
+        phx-disable-with="Загрузка…"
+      >
+        Показать
+      </SaladUI.Button.button>
+    </form>
+  </div>
+  <p class="work-hint">
+    {Elixir.Calendar.strftime(@data.day, "%d.%m.%Y")} – {Elixir.Calendar.strftime(
+      Date.add(@data.day, 6),
+      "%d.%m.%Y"
+    )}
+  </p>
+  <SaladUI.Card.card :if={@data.rows == []} class="work-empty work-card">
+    На эту неделю занятий нет.
+  </SaladUI.Card.card>
+  <SaladUI.Card.card :if={@data.rows != []} class="work-card admin-card">
+    <SaladUI.Table.table class="work-table group-table">
+      <thead>
+        <tr>
+          <th>Название</th>
+          <th>Тренер</th>
+          <th>Дата на неделе</th>
+          <th>Всего дат</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr :for={row <- @data.rows} id={"group-series-#{row.series.id}"}>
+          <td data-label="Название">
+            <.link
+              class="work-inline-link"
+              patch={
+                GroupsLive.path(@data.org.id, @data.branch.id, %{
+                  "series" => row.series.id,
+                  "day" => @data.day
+                })
+              }
+            >
+              {row.series.name}
+            </.link>
+          </td>
+          <td data-label="Тренер">{row.trainer}</td>
+          <td data-label="Дата на неделе">
+            {local(row.session.starts_at, @data.branch)}
+          </td>
+          <td data-label="Всего дат">{row.count}</td>
+        </tr>
+      </tbody>
+    </SaladUI.Table.table>
+  </SaladUI.Card.card>
+</div>

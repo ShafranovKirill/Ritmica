@@ -7,6 +7,9 @@ defmodule Ritmica.GroupsWorkplaceTest do
   import Ritmica.WorkplaceFixtures,
     only: [capture_workplace_mail: 0, staff_conn: 2, age_workplace_challenges: 1, shift_code: 1]
 
+  alias Ritmica.{Payments, ShiftCancellations}
+  alias Ritmica.Payments.Refund
+
   @endpoint RitmicaWeb.Endpoint
 
   setup do: capture_workplace_mail()
@@ -38,23 +41,33 @@ defmodule Ritmica.GroupsWorkplaceTest do
       "count" => "2"
     }
 
-    assert render_change(view, "date-input", input) =~ "Даты занятий"
-    assert render_submit(view, "save-dates", input) =~ "Reformer course"
+    view |> form("#group-dates", Map.take(input, ~w(service mode))) |> render_change()
+    assert view |> form("#group-dates", input) |> render_change() =~ "Даты занятий"
+    view |> form("#group-dates", input) |> render_submit()
     assert assert_patch(view) =~ "series="
+    assert render(view) =~ "Reformer course"
     assert [first, second] = Repo.all(Ritmica.Scheduling.Session) |> Enum.sort_by(& &1.id)
 
-    add = Map.merge(input, %{"mode" => "dates", "dates" => [to_string(Date.add(s.day, 14))]})
-    assert render_submit(view, "save-dates", add) =~ "Даты добавлены"
+    view |> form("#group-dates", %{"mode" => "dates"}) |> render_change()
+
+    add =
+      Map.take(input, ~w(trainer capacity time))
+      |> Map.merge(%{"mode" => "dates", "dates" => [to_string(Date.add(s.day, 14))]})
+
+    view |> form("#group-dates", add) |> render_submit()
     assert assert_patch(view) =~ "series="
+    assert render(view) =~ "Даты добавлены"
     assert length(Repo.all(Ritmica.Scheduling.Session)) == 3
 
-    assert render_submit(view, "replace-preview", %{
+    assert view
+           |> form("#group-replacement", %{
              "session" => to_string(first.id),
              "scope" => "one",
              "trainer" => to_string(substitute.id)
-           }) =~ "Новый тренер"
+           })
+           |> render_submit() =~ "Новый тренер"
 
-    assert render_click(view, "replace-confirm", %{}) =~ "Тренер заменён"
+    assert render_click(element(view, "[phx-click=replace-confirm]")) =~ "Тренер заменён"
     assert Repo.reload!(first).performer_id == substitute.id
     assert Repo.reload!(second).performer_id == trainer.id
 
@@ -87,7 +100,10 @@ defmodule Ritmica.GroupsWorkplaceTest do
     s = studio("stage05-participants")
     trainer = performer(s)
     shift(s, trainer)
-    assert {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [:group_classes])
+
+    assert {:ok, _} =
+             Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [:group_classes, :payments])
+
     moments = for day <- [s.day, Date.add(s.day, 7)], do: moment(s, ~T[10:00:00], day)
     %{sessions: [first, next]} = series(s, trainer, moments)
 
@@ -105,13 +121,17 @@ defmodule Ritmica.GroupsWorkplaceTest do
         selection.(next)
       ])
 
+    assert {:ok, payment} = Payments.charge(s.owner.id, s.org.id, "class-cash", [a], :cash)
+
     email = "participants-stage05@example.test"
     conn = staff_conn(s.owner, email)
     groups = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/groups"
     card = "#{groups}?day=#{s.day}&session=#{first.id}"
     assert {:ok, view, _} = live(conn, card)
 
-    assert render_change(view, "participant-search", %{"q" => "Second"}) =~ "Second"
+    assert view |> form("[phx-change=participant-search]", %{"q" => "Second"}) |> render_change() =~
+             "Second"
+
     render_click(element(view, "#group-customer-#{second.id}"))
     assert view |> form("#group-participant-book") |> render_submit() =~ "Занято 2 / 2"
 
@@ -141,10 +161,21 @@ defmodule Ritmica.GroupsWorkplaceTest do
 
     assert {:ok, view, _} = live(conn, card)
 
-    assert render_submit(view, "cancel-preview", %{"reason" => "Студия закрыта"}) =~
+    assert view
+           |> form("#group-cancel-preview", %{"reason" => "Студия закрыта"})
+           |> render_submit() =~
              "Участников к отмене 2"
 
-    assert assert_patch(view) =~ "operation="
+    assert preview_path = assert_patch(view)
+    assert preview_path =~ "operation="
+
+    %{"operation" => operation} =
+      preview_path |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
+
+    wrong_path = "#{groups}?day=#{s.day}&session=#{next.id}&operation=#{operation}"
+    assert {:ok, wrong, _} = live(conn, wrong_path)
+    refute has_element?(wrong, "#group-cancel-code")
+
     age_workplace_challenges(s.owner.id)
     assert render_click(element(view, "#group-cancel-code")) =~ "Код отправлен"
 
@@ -152,10 +183,16 @@ defmodule Ritmica.GroupsWorkplaceTest do
            |> form("#group-cancel-confirm", %{"code" => shift_code(email)})
            |> render_submit() =~ "Отмена выполняется"
 
-    assert %{id: operation} =
-             Repo.get_by!(Ritmica.Payments.ShiftCancellation, session_id: first.id)
+    preview = Repo.get!(Ritmica.Payments.ShiftCancellation, operation)
 
-    assert {:ok, _} = Ritmica.ShiftCancellations.process(operation)
+    assert {:ok, %{id: id}} =
+             ShiftCancellations.confirm(s.owner.id, s.org.id, preview.id, preview.digest, nil)
+
+    assert id == preview.id
+    assert {:ok, _} = ShiftCancellations.process(id)
+    assert {:ok, _} = ShiftCancellations.process(id)
+    attempt = Repo.get_by!(Payments.Attempt, reference: payment.payment_reference)
+    assert [%{status: :succeeded}] = Repo.all_by(Refund, attempt_id: attempt.id)
 
     assert {:ok, _, reopened} = live(conn, card)
     assert reopened =~ "Отмена завершена"
@@ -164,5 +201,28 @@ defmodule Ritmica.GroupsWorkplaceTest do
     assert Repo.get!(Booking, other).status == :confirmed
     assert Repo.reload!(first).cancelled_at
     refute Repo.reload!(next).cancelled_at
+  end
+
+  test "a group cancellation preview is stale after the same session is revised" do
+    s = studio("class-preview-revision")
+    trainer = performer(s)
+    shift(s, trainer)
+    assert {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [:group_classes])
+    %{sessions: [session]} = series(s, trainer, [moment(s, ~T[10:00:00])])
+
+    assert {:ok, before} =
+             ShiftCancellations.preview_session(s.owner.id, s.org.id, session.id, "Занятие снято")
+
+    session |> Ecto.Changeset.change(capacity: 3) |> Repo.update!()
+
+    assert {:error, :stale_preview} =
+             ShiftCancellations.confirm(s.owner.id, s.org.id, before.id, before.digest, nil)
+
+    assert {:ok, after_change} =
+             ShiftCancellations.preview_session(s.owner.id, s.org.id, session.id, "Занятие снято")
+
+    assert before.session_id == after_change.session_id
+    refute before.digest == after_change.digest
+    refute Repo.reload!(session).cancelled_at
   end
 end

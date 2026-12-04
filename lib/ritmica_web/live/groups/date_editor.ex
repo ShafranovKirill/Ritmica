@@ -1,0 +1,217 @@
+defmodule RitmicaWeb.GroupsLive.DateEditor do
+  @moduledoc false
+  use Phoenix.LiveComponent
+
+  import RitmicaWeb.AdminFields, only: [field: 1, options: 1, id: 1]
+
+  import RitmicaWeb.GroupsLive.Workspace,
+    only: [refresh: 1, trainers: 2, parse_day: 1, local: 2, local: 3, error_text: 2]
+
+  alias Ritmica.Workplace
+  alias Ritmica.Scheduling.{Calendar, Groups, Recurrence}
+  alias RitmicaWeb.GroupsLive
+
+  @impl true
+  def mount(socket), do: {:ok, assign(socket, revision: nil, notice: nil)}
+
+  @impl true
+  def update(assigns, socket) do
+    socket =
+      if assigns.revision != socket.assigns.revision do
+        assign(socket,
+          draft: defaults(assigns.data),
+          preview: [],
+          date_error: nil,
+          key: Workplace.random_token()
+        )
+      else
+        socket
+      end
+
+    {:ok, assign(socket, assigns)}
+  end
+
+  @impl true
+  def handle_event(event, params, socket) do
+    socket = refresh(socket)
+
+    if socket.assigns.data,
+      do: {:noreply, command(event, params, socket)},
+      else: {:noreply, socket}
+  rescue
+    DBConnection.ConnectionError ->
+      {:noreply, assign(socket, notice: "Связь с сервером прервалась. Повторите действие.")}
+  end
+
+  defp command(
+         "create-branch",
+         %{"branch" => raw},
+         %{assigns: %{data: %{page: :create} = data}} = socket
+       ) do
+    case Enum.find(data.branches, &(&1.id == id(raw))) do
+      %{id: branch} when branch != data.branch.id ->
+        push_patch(socket,
+          to: GroupsLive.path(data.org.id, branch, %{"day" => data.day, "create" => "1"})
+        )
+
+      _ ->
+        socket
+    end
+  end
+
+  defp command("date-input", params, %{assigns: %{data: %{page: page} = data}} = socket)
+       when page in [:create, :series] do
+    draft = date_draft(Map.merge(socket.assigns.draft, params))
+    {preview, error} = preview(data, draft)
+    assign(socket, draft: draft, preview: preview, date_error: error)
+  end
+
+  defp command("date-row", %{"index" => index}, %{assigns: %{draft: draft}} = socket) do
+    dates = draft["dates"] || []
+
+    dates =
+      cond do
+        index == "add" and length(dates) < 104 -> dates ++ [""]
+        is_integer(id(index)) and length(dates) > 1 -> List.delete_at(dates, id(index) - 1)
+        true -> dates
+      end
+
+    command("date-input", Map.put(draft, "dates", dates), socket)
+  end
+
+  defp command(
+         "save-dates",
+         params,
+         %{assigns: %{data: %{page: page} = data, actor: actor, key: key}} = socket
+       )
+       when page in [:create, :series] do
+    socket = command("date-input", params, socket)
+    draft = socket.assigns.draft
+    service = service(data, draft)
+    trainer = id(draft["trainer"])
+    capacity = id(draft["capacity"])
+
+    with nil <- socket.assigns.date_error,
+         true <- Enum.any?(trainers(data, service), &(&1.id == trainer)),
+         true <- is_integer(capacity) and capacity <= 2_147_483_647 do
+      specs =
+        Enum.map(
+          socket.assigns.preview,
+          &%{starts_at: &1, performer_id: trainer, capacity: capacity}
+        )
+
+      case page do
+        :create ->
+          name = String.trim(draft["name"] || "")
+
+          if String.length(name) in 1..160 do
+            case Groups.create(
+                   actor,
+                   data.org.id,
+                   data.branch.id,
+                   service,
+                   %{name: name, sessions: specs},
+                   key
+                 ) do
+              {:ok, [series]} -> open_series(socket, series, "Занятия созданы.")
+              {:error, reason} -> assign(socket, date_error: error_text(reason, data.branch))
+            end
+          else
+            assign(socket, date_error: "Укажите название длиной до 160 символов.")
+          end
+
+        :series ->
+          case Groups.add(actor, data.org.id, data.details.series.id, specs, key) do
+            {:ok, _} -> open_series(socket, data.details.series.id, "Даты добавлены.")
+            {:error, reason} -> assign(socket, date_error: error_text(reason, data.branch))
+          end
+      end
+    else
+      false ->
+        assign(socket,
+          date_error: "Выберите назначенного тренера и укажите положительную вместимость."
+        )
+
+      _ ->
+        socket
+    end
+  end
+
+  defp command(_, _, socket), do: socket
+
+  defp open_series(%{assigns: %{revision: revision}} = socket, series, notice) do
+    send(self(), {:group_dates_saved, revision, series, notice})
+
+    push_event(socket, "admin:saved", %{id: "group-dates"})
+  end
+
+  defp defaults(%{page: page} = data) when page in [:create, :series] do
+    last = if page == :series, do: List.last(data.details.dates)
+    session = last && last.session
+    day = if Date.compare(data.day, data.today) == :lt, do: data.today, else: data.day
+
+    %{
+      "mode" => "single",
+      "day" => to_string(day),
+      "dates" => [to_string(day)],
+      "count" => "4",
+      "interval" => "1",
+      "capacity" => to_string((session && session.capacity) || 1),
+      "trainer" => session && to_string(session.performer_id),
+      "time" => if(session, do: local(session.starts_at, data.branch, "%H:%M"))
+    }
+  end
+
+  defp date_draft(params) do
+    input =
+      params
+      |> Map.take(~w(name mode day time count interval capacity trainer service))
+      |> Map.filter(fn {_, value} -> is_binary(value) and byte_size(value) <= 1_000 end)
+
+    dates = params |> Map.get("dates", []) |> List.wrap() |> Enum.take(104)
+    Map.put(input, "dates", dates)
+  end
+
+  defp preview(data, draft) do
+    with {:ok, time} <- parse_time(draft["time"]),
+         {:ok, starts} <- dates(data.branch, draft, time),
+         true <- length(Enum.uniq(starts)) == length(starts) do
+      {Enum.sort(starts, DateTime), nil}
+    else
+      false -> {[], "Укажите каждую дату один раз."}
+      {:error, error} -> {[], error_text(error, data.branch)}
+    end
+  end
+
+  defp dates(branch, %{"mode" => "weekly"} = input, time) do
+    Recurrence.weekly(
+      branch,
+      parse_day(input["day"]),
+      time,
+      id(input["count"]),
+      id(input["interval"])
+    )
+  end
+
+  defp dates(branch, input, time) do
+    days = if input["mode"] == "dates", do: input["dates"], else: [input["day"]]
+    parsed = Enum.map(days, &parse_day/1)
+
+    if parsed != [] and Enum.all?(parsed, & &1) do
+      results = Enum.map(parsed, &{&1, Calendar.local_times(&1, time, branch)})
+
+      case for {day, times} <- results, length(times) != 1, do: day do
+        [] -> {:ok, Enum.flat_map(results, &elem(&1, 1))}
+        errors -> {:error, {:ambiguous_or_missing_local_time, errors}}
+      end
+    else
+      {:error, :invalid_dates}
+    end
+  end
+
+  defp parse_time(<<_::binary-size(5)>> = time), do: Time.from_iso8601(time <> ":00")
+  defp parse_time(_), do: {:error, :invalid_time}
+
+  defp service(%{page: :series, details: details}, _), do: details.series.service_id
+  defp service(_, draft), do: id(draft["service"])
+end

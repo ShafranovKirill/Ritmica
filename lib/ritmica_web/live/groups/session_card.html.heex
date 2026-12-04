@@ -1,0 +1,407 @@
+<div class="group-session-layout" data-section={@params["tab"] || "participants"}>
+  <p
+    :if={@notice}
+    id="group-session-notice"
+    class="work-alert group-session-feedback"
+    role="status"
+  >
+    {@notice}
+  </p>
+  <%= if @data do %>
+    <% details = @data.details %>
+    <% session = details.session %>
+    <aside class="group-session-details" aria-label="Детали занятия">
+      <h2>Детали занятия</h2>
+      <dl>
+        <dt>Тренер</dt>
+        <dd>{details.trainer}</dd>
+        <dt>Дата и время</dt>
+        <dd>
+          {local(session.starts_at, @data.branch)} – {local(
+            session.ends_at,
+            @data.branch,
+            "%H:%M"
+          )}
+        </dd>
+        <dt>Длительность</dt>
+        <dd>{DateTime.diff(session.ends_at, session.starts_at, :minute)} мин</dd>
+        <dt>Курс или серия</dt>
+        <dd>
+          <.link
+            :if={manager?(@data.org)}
+            class="work-inline-link"
+            patch={
+              GroupsLive.path(@data.org.id, @data.branch.id, %{
+                "series" => details.series.id,
+                "day" => @data.day
+              })
+            }
+          >
+            {details.series.name}
+          </.link><span :if={!manager?(@data.org)}>{details.series.name}</span>
+        </dd>
+      </dl>
+    </aside>
+    <nav class="admin-tabs group-session-mobile-tabs" aria-label="Карточка занятия">
+      <.link
+        patch={current_session(@data, @params)}
+        aria-current={if @params["tab"] != "notes", do: "page"}
+      >
+        Участники
+      </.link>
+      <.link
+        patch={current_session(@data, @params, %{"tab" => "notes"})}
+        aria-current={if @params["tab"] == "notes", do: "page"}
+      >
+        Заметки
+      </.link>
+    </nav>
+
+    <section class="work-card admin-card admin-stack group-session-notes">
+      <h2>Заметки к занятию</h2>
+      <p :if={@data.notes == []} class="work-hint">Заметок пока нет.</p>
+      <div :for={note <- @data.notes} class="admin-detail">
+        <p>{note.body}</p>
+        <p class="work-hint">
+          {note.author || "Сотрудник"} · {local(note.inserted_at, @data.branch)}
+        </p>
+      </div>
+      <form
+        id="group-session-note"
+        phx-submit="session-note"
+        phx-target={@myself}
+        class="admin-stack"
+      >
+        <input type="hidden" name="key" value={@key} />
+        <.field
+          name="body"
+          type="textarea"
+          label="Заметка"
+          value={@note}
+          maxlength="5000"
+          required
+        />
+        <div class="admin-actions">
+          <SaladUI.Button.button
+            class="work-button work-primary"
+            phx-disable-with="Сохраняем…"
+          >
+            Добавить заметку
+          </SaladUI.Button.button>
+        </div>
+      </form>
+    </section>
+
+    <section class="work-card admin-card admin-stack group-session-participants">
+      <div class="admin-heading">
+        <h2>Участники</h2>
+        <SaladUI.Badge.badge id="group-seat-count" class="work-badge">
+          Занято {session.capacity - details.remaining} / {session.capacity}
+        </SaladUI.Badge.badge>
+      </div>
+      <p :if={session.cancelled_at} class="work-alert">Занятие отменено.</p>
+      <p :if={details.closing?} class="work-alert">Идёт отмена занятия.</p>
+      <p :if={details.remaining <= 0 && !session.cancelled_at} class="work-hint">Мест нет.</p>
+      <div
+        :if={
+          manager?(@data.org) && is_nil(session.cancelled_at) && !details.closing? &&
+            details.can_book? && details.remaining > 0
+        }
+        class="admin-stack"
+      >
+        <details class="admin-detail" id="group-booking" open={@search != ""}>
+          <summary>Записать участника</summary>
+          <form
+            id="group-participant-search"
+            phx-change="participant-search"
+            phx-target={@myself}
+            phx-submit="participant-search"
+            phx-target={@myself}
+            class="admin-actions"
+          >
+            <.field
+              name="q"
+              label="Поиск клиента"
+              value={@search}
+              placeholder="Имя или телефон"
+              maxlength="100"
+              phx-debounce="250"
+            />
+            <SaladUI.Button.button
+              variant="outline"
+              class="work-button work-outline"
+              phx-disable-with="Ищем…"
+            >
+              Найти
+            </SaladUI.Button.button>
+          </form>
+          <p :if={@matches == []} class="work-hint">Клиенты не найдены.</p>
+          <div :if={@matches && @matches != []} class="admin-actions">
+            <SaladUI.Button.button
+              :for={customer <- @matches}
+              variant="outline"
+              type="button"
+              id={"group-customer-#{customer.id}"}
+              phx-click="participant-select"
+              phx-target={@myself}
+              phx-value-id={customer.id}
+              aria-pressed={@selected && @selected.id == customer.id && "true"}
+              class="work-button work-outline"
+            >
+              {customer.name}{if Map.get(customer, :phone), do: " · #{customer.phone}"}
+            </SaladUI.Button.button>
+          </div>
+          <form
+            :if={@selected}
+            id="group-participant-book"
+            phx-submit="participant-book"
+            phx-target={@myself}
+            class="admin-actions"
+          >
+            <input type="hidden" name="key" value={@key} />
+            <span>{@selected.name}</span>
+            <SaladUI.Button.button
+              class="work-button work-primary"
+              phx-disable-with="Записываем…"
+            >
+              Записать
+            </SaladUI.Button.button>
+          </form>
+        </details>
+      </div>
+
+      <p :if={details.participants == []} class="work-hint">Участников пока нет.</p>
+      <SaladUI.Table.table :if={details.participants != []} class="work-table group-table">
+        <thead>
+          <tr>
+            <th>Клиент</th>
+            <th>Статус</th>
+            <th>Действия</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr :for={row <- details.participants} id={"group-participant-#{row.booking.id}"}>
+            <td data-label="Клиент">{row.name}</td>
+            <td data-label="Статус">
+              <SaladUI.Badge.badge class="work-badge" data-status={status(row.booking)}>
+                {label(status(row.booking))}
+              </SaladUI.Badge.badge>
+            </td>
+            <td data-label="Действия">
+              <div class="admin-actions">
+                <.link
+                  navigate={participant_path(@data, @params, row.booking.id)}
+                  class="work-inline-link"
+                >
+                  Визит и заметки
+                </.link>
+                <details
+                  :if={
+                    row.booking.status == :confirmed && !row.booking.payment_hold &&
+                      !details.closing? &&
+                      (manager?(@data.org) ||
+                         DateTime.before?(DateTime.utc_now(), session.ends_at))
+                  }
+                  class="group-attendance-menu"
+                >
+                  <summary>Управление</summary>
+                  <form
+                    :if={
+                      row.booking.status == :confirmed && !row.booking.payment_hold &&
+                        !details.closing? &&
+                        DateTime.compare(DateTime.utc_now(), session.ends_at) == :lt
+                    }
+                    id={"group-attendance-#{row.booking.id}"}
+                    phx-submit="attendance"
+                    phx-target={@myself}
+                    class="admin-actions"
+                  >
+                    <input type="hidden" name="booking" value={row.booking.id} />
+                    <input type="hidden" name="revision" value={row.booking.revision} />
+                    <.field
+                      name="state"
+                      label="Отметка"
+                      type="select"
+                      value={row.booking.attendance}
+                      options={
+                        for state <- [:waiting, :acknowledged, :arrived],
+                            state != :arrived or
+                              @data.today ==
+                                Calendar.local_date(session.starts_at, @data.branch),
+                            do: {label(state), state}
+                      }
+                    />
+                    <SaladUI.Button.button
+                      variant="outline"
+                      class="work-button work-outline"
+                      phx-disable-with="Сохраняем…"
+                    >
+                      Сохранить
+                    </SaladUI.Button.button>
+                  </form>
+                  <SaladUI.Button.button
+                    :if={
+                      manager?(@data.org) && row.booking.status == :confirmed &&
+                        !row.booking.payment_hold && !details.closing?
+                    }
+                    variant="outline"
+                    id={"group-cancel-participant-#{row.booking.id}"}
+                    phx-click="participant-cancel"
+                    phx-target={@myself}
+                    phx-value-id={row.booking.id}
+                    phx-value-revision={row.booking.revision}
+                    data-confirm={"Отменить участие: #{row.name}?"}
+                    class="work-button work-outline"
+                    phx-disable-with="Отменяем…"
+                  >
+                    Отменить участие
+                  </SaladUI.Button.button>
+                </details>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </SaladUI.Table.table>
+    </section>
+
+    <section
+      :if={
+        @params["tab"] != "notes" && details.can_cancel? && !session.cancelled_at &&
+          !details.closing? && !@data.operation
+      }
+      class="work-card admin-card admin-stack"
+    >
+      <details class="admin-detail">
+        <summary>Отменить занятие</summary>
+        <form
+          id="group-cancel-preview"
+          phx-submit="cancel-preview"
+          phx-target={@myself}
+          class="admin-stack"
+        >
+          <.field name="reason" label="Причина отмены" required maxlength="400" />
+          <div class="admin-actions">
+            <SaladUI.Button.button
+              variant="outline"
+              class="work-button work-outline"
+              phx-disable-with="Считаем…"
+            >
+              Рассчитать последствия
+            </SaladUI.Button.button>
+          </div>
+        </form>
+      </details>
+    </section>
+
+    <section
+      :if={@data.operation}
+      class="work-card admin-card admin-stack"
+      id="group-cancellation"
+    >
+      <% cancellation = @data.operation.cancellation %>
+      <h2>Отмена занятия · {local(session.starts_at, @data.branch)}</h2>
+      <p>
+        {cancellation.reason} · Участников к отмене {cancellation.summary["participant_count"]}
+      </p>
+      <ul>
+        <li
+          :for={row <- details.participants}
+          :if={row.booking.id in cancellation.summary["bookings"]}
+        >
+          {row.name} · {label(status(row.booking))}
+        </li>
+      </ul>
+      <p :if={
+        cancellation.summary["pending_payment_count"] > 0 &&
+          Map.has_key?(cancellation.summary, "amounts")
+      }>
+        Ожидающих оплат {cancellation.summary["pending_payment_count"]}
+      </p>
+      <ul :if={@data.operation.obligations["payments"] not in [nil, []]}>
+        <li :for={payment <- @data.operation.obligations["payments"]}>
+          Визит №{payment["booking_id"]} · {div(payment["amount_minor"], 100)}.{String.pad_leading(
+            to_string(rem(payment["amount_minor"], 100)),
+            2,
+            "0"
+          )} {payment["currency"]}
+          <span :if={payment["refund"]}>· {refund_label(payment["refund"])}</span>
+        </li>
+      </ul>
+      <ul :if={@data.operation.obligations["visits"] not in [nil, []]}>
+        <li :for={visit <- @data.operation.obligations["visits"]}>
+          Визит №{visit["booking_id"]} · Абонемент · {case visit["status"] do
+            "reserved" -> "Резерв"
+            "spent" -> "Списано"
+            "restored" -> "Восстановлено"
+          end}
+        </li>
+      </ul>
+      <ul :if={@data.operation.obligations["certificates"] not in [nil, []]}>
+        <li :for={credit <- @data.operation.obligations["certificates"]}>
+          Визит №{credit["booking_id"]} · Сертификат
+          <span :if={credit["credit_minor"] > 0}>
+            · Зачтено {RitmicaWeb.AdminFields.booking_price(
+              credit["credit_minor"],
+              credit["currency"]
+            )}
+          </span>
+          <span :if={credit["restored_minor"] > 0}>
+            · Восстановлено {RitmicaWeb.AdminFields.booking_price(
+              credit["restored_minor"],
+              credit["currency"]
+            )}
+          </span>
+        </li>
+      </ul>
+      <div :if={cancellation.status == :preview} class="admin-stack">
+        <div class="admin-actions">
+          <SaladUI.Button.button
+            variant="outline"
+            id="group-cancel-code"
+            class="work-button work-outline"
+            phx-click="cancel-code"
+            phx-target={@myself}
+            phx-disable-with="Отправляем…"
+          >
+            Получить код
+          </SaladUI.Button.button>
+          <.link patch={current_session(@data, @params)} class="work-button work-outline">
+            Закрыть расчёт
+          </.link>
+        </div>
+        <form
+          :if={@challenge}
+          phx-submit="cancel-confirm"
+          phx-target={@myself}
+          id="group-cancel-confirm"
+          class="admin-actions"
+        >
+          <.field
+            name="code"
+            label="Код с рабочей почты"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="6"
+            required
+          />
+          <SaladUI.Button.button
+            class="work-button work-primary"
+            phx-disable-with="Подтверждаем…"
+          >
+            Подтвердить отмену
+          </SaladUI.Button.button>
+        </form>
+      </div>
+      <p :if={cancellation.status == :running}>Отмена выполняется.</p>
+      <p :if={cancellation.status == :done}>Отмена завершена.</p>
+      <SaladUI.Button.button
+        :if={cancellation.status in [:running, :done]}
+        variant="outline"
+        phx-click="retry"
+        class="work-button work-outline"
+      >
+        Обновить результат
+      </SaladUI.Button.button>
+    </section>
+  <% end %>
+</div>

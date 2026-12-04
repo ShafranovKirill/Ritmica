@@ -148,24 +148,38 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert {:ok, team, _} = live(conn, "#{root}/team")
 
-    assert render_submit(team, "save", %{"editor" => "performer", "name" => "Мария Тренер"}) =~
-             "Мария Тренер"
+    team |> form("#editor-performer-new", %{"name" => "Мария Тренер"}) |> render_submit()
+    assert render(team) =~ "Мария Тренер"
 
     assert {:ok, [trainer]} = Ritmica.Catalog.list_performers(s.owner.id, org)
 
-    assert render_submit(team, "save", %{
-             "editor" => "assign",
-             "performer_id" => to_string(trainer.id)
-           }) =~ "Сохранено."
+    team
+    |> form("#editor-assign-new", %{"performer_id" => to_string(trainer.id)})
+    |> render_submit()
 
-    assert render_submit(team, "save", %{
-             "editor" => "invite",
-             "role" => "performer",
-             "name" => "Мария Тренер",
-             "email" => "trainer-stage02@example.test",
-             "performer_id" => to_string(trainer.id),
-             "branch_ids" => [to_string(branch)]
-           }) =~ "Ожидает принятия"
+    assert render(team) =~ "Сохранено."
+
+    invitation = %{
+      "role" => "performer",
+      "name" => "Мария Тренер",
+      "email" => "trainer-stage02@example.test",
+      "performer_id" => to_string(trainer.id),
+      "branch_ids" => [to_string(branch)]
+    }
+
+    team |> form("#editor-invite-new", invitation) |> render_submit()
+    assert render(team) =~ "Ожидает принятия"
+
+    competing_invite = %{invitation | "email" => "competing-recipient@example.test"}
+
+    assert team |> form("#editor-invite-new", competing_invite) |> render_submit() =~
+             "Для этой карточки уже есть действующее приглашение."
+
+    assert [_] =
+             Enum.filter(all_enqueued(worker: Mail.Worker), fn job ->
+               Repo.get!(Mail.SystemDelivery, job.args["delivery_id"]).system_purpose ==
+                 "workplace_invite"
+             end)
 
     assert {:ok, [%{account_id: nil}]} = Ritmica.Catalog.list_performers(s.owner.id, org)
 
@@ -188,27 +202,31 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert {:ok, services, _} = live(conn, "#{root}/services")
 
     payload = %{
-      "editor" => "offering",
       "service_id" => to_string(s.service.id),
       "performer_id" => to_string(trainer.id),
       "price" => "1250,50",
       "currency" => "RUB"
     }
 
-    assert render_submit(services, "save", payload) =~ "1250,50 RUB"
+    services |> form("#editor-offering-new", payload) |> render_submit()
+    assert render(services) =~ "1250,50 RUB"
 
     assert {:ok, schedule, _} = live(conn, "#{root}/schedule?day=#{s.day}")
 
-    assert render_submit(schedule, "save", %{
-             "editor" => "schedule-rule",
-             "kind" => "shift",
-             "day" => to_string(s.day),
-             "starts_at" => "09:00",
-             "ends_at" => "12:00"
-           }) =~ "09:00"
+    schedule
+    |> form("#editor-schedule-rule-new", %{
+      "kind" => "shift",
+      "day" => to_string(s.day),
+      "starts_at" => "09:00",
+      "ends_at" => "12:00"
+    })
+    |> render_submit()
 
-    assert render_submit(schedule, "availability", %{"service" => to_string(s.service.id)}) =~
-             "09:15"
+    assert render(schedule) =~ "09:00"
+
+    assert schedule
+           |> form("#studio-availability", %{"service" => to_string(s.service.id)})
+           |> render_submit() =~ "09:15"
 
     another = studio("stage02-scope")
 
@@ -217,6 +235,119 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert html =~ "Нет доступа"
     refute has_element?(blocked, "form#editor-performer-new")
+  end
+
+  test "offering validation and successful writes stay with the selected service" do
+    s = studio("offer-isolation")
+    trainer = performer(s)
+
+    {:ok, second} =
+      Ritmica.Catalog.create_service(s.owner.id, s.org.id, %{
+        category_id: s.service.category_id,
+        name: "Stretching",
+        duration_minutes: 30
+      })
+
+    other = offer(%{s | service: second}, trainer, s.branch, %{price_minor: 200_000})
+    first = Repo.get_by!(Ritmica.Catalog.Offering, service_id: s.service.id)
+    root = "/admin/organizations/#{s.org.id}/settings/services"
+    {:ok, view, _} = live(staff_conn(s.owner, "offer-isolation@example.test"), root)
+
+    first_form = "#editor-offering-#{first.id}"
+    second_form = "#editor-offering-#{other.id}"
+    view |> form(first_form, %{"price" => "12,345"}) |> render_submit()
+
+    assert has_element?(
+             view,
+             first_form <> " input[name=price][value='12,345'][aria-invalid=true]"
+           )
+
+    refute has_element?(view, second_form <> " input[name=price][aria-invalid=true]")
+    assert Repo.reload!(first).price_minor == 150_000
+
+    view |> form(second_form, %{"price" => "2100,50"}) |> render_submit()
+    assert render(view) =~ "2100,50 RUB"
+
+    assert has_element?(
+             view,
+             first_form <> " input[name=price][value='12,345'][aria-invalid=true]"
+           )
+
+    view |> form(first_form, %{"price" => "1750,40"}) |> render_submit()
+    assert render(view) =~ "1750,40 RUB"
+    assert Repo.reload!(first).price_minor == 175_040
+    assert Repo.reload!(other).price_minor == 210_050
+  end
+
+  test "leaving settings drops the current draft and direct URLs enforce branch grants" do
+    s = studio("studio-draft-scope")
+    second = add_branch(s)
+    trainer = performer(s)
+    admin = account("Desk")
+    grant(s.owner, s.org, admin, :admin, [s.branch])
+
+    settings = "/admin/organizations/#{s.org.id}/settings"
+    visible = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}"
+    hidden = "/admin/organizations/#{s.org.id}/branches/#{second.id}"
+    owner_conn = staff_conn(s.owner, "settings-owner-draft@example.test")
+    admin_conn = staff_conn(admin, "settings-admin-draft@example.test")
+
+    assert {:ok, view, _} = live(owner_conn, settings <> "/branches")
+    branch_form = "#editor-branch-#{s.branch.id}"
+
+    view |> form(branch_form, %{"name" => "Незавершённый черновик"}) |> render_change()
+    assert has_element?(view, branch_form <> " input[name=name][value='Незавершённый черновик']")
+    assert render_patch(view, settings <> "/team") =~ "Команда"
+    assert render_patch(view, settings <> "/branches") =~ "Организация и филиалы"
+    assert has_element?(view, branch_form <> " input[name=name][value='Main']")
+    assert Repo.reload!(s.branch).name == "Main"
+
+    assert {:ok, _, html} = live(admin_conn, visible <> "/staff/#{trainer.id}")
+    assert html =~ trainer.name
+    assert {:ok, _, html} = live(admin_conn, visible <> "/work-schedule")
+    assert html =~ "График работы"
+    assert {:ok, _, html} = live(admin_conn, hidden <> "/work-schedule")
+    assert html =~ "График недоступен."
+    assert {:ok, _, html} = live(admin_conn, settings <> "/schedule?branch=#{second.id}")
+    assert html =~ "Выбранный объект недоступен."
+  end
+
+  test "the owner can update a service's cancellation policy from booking rules" do
+    alias Ritmica.{Organizations, Payments}
+    alias Ritmica.Payments.Policy
+
+    s = studio("studio-payment-rules")
+    org = s.org.id
+    assert {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:payments])
+
+    assert {:ok, store} =
+             Payments.register_store(s.operator.id, org, %{
+               provider: "yookassa",
+               account_ref: "970021",
+               mode: :test,
+               secret_ref: "RITMICA_PAYMENT_SECRET_TEST"
+             })
+
+    policy =
+      Repo.insert!(%Policy{
+        organization_id: org,
+        service_id: s.service.id,
+        store_id: store.id,
+        late_refund_percent: 0,
+        no_show_refund_percent: 0
+      })
+
+    path = "/admin/organizations/#{org}/settings/rules?branch=#{s.branch.id}"
+
+    assert {:ok, view, _} = live(staff_conn(s.owner, "payment-rules@example.test"), path)
+    selector = "#editor-payment-policy-#{policy.id}"
+
+    view
+    |> form(selector, %{"late_refund_percent" => "55", "no_show_refund_percent" => "25"})
+    |> render_submit()
+
+    assert render(view) =~ "Сохранено."
+    assert %{late_refund_percent: 55, no_show_refund_percent: 25} = Repo.reload!(policy)
   end
 
   test "confirmation recalculates an occupied shift and requires a new challenge when the plan changes" do
@@ -233,13 +364,13 @@ defmodule Ritmica.StudioWorkplaceTest do
     conn = staff_conn(s.owner, email)
     path = "/admin/organizations/#{s.org.id}/settings/schedule?day=#{s.day}"
     assert {:ok, view, _} = live(conn, path)
-    assert render_click(view, "preview-shift", %{}) =~ "Индивидуальные визиты 1"
+    assert render_click(element(view, "[phx-click=preview-shift]")) =~ "Индивидуальные визиты 1"
     preview_url = assert_patch(view)
     refute preview_url == path
     assert {:ok, resumed, _} = live(conn, preview_url)
 
     age_workplace_challenges(s.owner.id)
-    assert render_click(resumed, "request-shift-code", %{}) =~ "Код отправлен"
+    assert render_click(element(resumed, "[phx-click=request-shift-code]")) =~ "Код отправлен"
     code = shift_code(email)
 
     assert {:ok, [_]} =
@@ -247,20 +378,24 @@ defmodule Ritmica.StudioWorkplaceTest do
                selection(s, moment(s, ~T[12:00:00]), trainer)
              ])
 
-    assert render_submit(resumed, "confirm-shift", %{"phrase" => "Снять смену: 1", "code" => code}) =~
+    assert resumed
+           |> form("[phx-submit=confirm-shift]", %{"phrase" => "Снять смену: 1", "code" => code})
+           |> render_submit() =~
              "Состав смены изменился"
 
     assert render(resumed) =~ "Индивидуальные визиты 2"
     refute has_element?(resumed, "input[name=code]")
 
     age_workplace_challenges(s.owner.id)
-    assert render_click(resumed, "request-shift-code", %{}) =~ "Код отправлен"
+    assert render_click(element(resumed, "[phx-click=request-shift-code]")) =~ "Код отправлен"
     fresh = shift_code(email)
 
-    assert render_submit(resumed, "confirm-shift", %{
+    assert resumed
+           |> form("[phx-submit=confirm-shift]", %{
              "phrase" => "Снять смену: 2",
              "code" => fresh
-           }) =~
+           })
+           |> render_submit() =~
              "Ход операции"
 
     assert has_element?(resumed, "button", "Обновить ход операции")
