@@ -1,0 +1,70 @@
+<div id={@id}>
+  <%= if @visit do %>
+  <p :if={@visit_notice} class="work-alert work-visit-notice" role="status">
+    {@visit_notice}
+  </p>
+      <.form
+        :let={f}
+        phx-target={@myself}
+        for={to_form(%{"revision" => @expected, "key" => @key, "comment" => @draft})}
+        id={"visit-comment-#{@visit.id}"}
+        data-draft={"ritmica/work/#{@actor}/#{@organization.id}/#{@visit.id}"}
+        data-saved-comment={@saved_comment}
+        data-current-revision={@visit.revision}
+        data-server-revision={@expected}
+        phx-hook="CommentDraft"
+        phx-change="validate-comment"
+        phx-auto-recover="ignore"
+        phx-submit="save-comment"
+      >
+        <input type="hidden" name={f[:revision].name} value={f[:revision].value} />
+        <input type="hidden" name={f[:key].name} value={f[:key].value} />
+        <div class="work-field">
+          <label for="visit-comment-input">Комментарий к записи</label>
+          <textarea
+            id="visit-comment-input"
+            phx-debounce="250"
+            name={f[:comment].name}
+            rows="5"
+            maxlength="5000"
+            aria-invalid={if @field_error, do: "true"}
+            aria-describedby={
+              if @field_error,
+                do: "visit-comment-hint visit-comment-error",
+                else: "visit-comment-hint"
+            }
+          >{Phoenix.HTML.Form.normalize_value("textarea", f[:comment].value)}</textarea>
+          <span id="visit-comment-hint" class="work-hint">До 5000 символов.</span>
+          <span
+            :if={@field_error}
+            id="visit-comment-error"
+            class="work-field-error"
+            role="alert"
+          >
+            {@field_error}
+          </span>
+        </div>
+        <div
+          class="work-conflict work-alert"
+          hidden={@expected == @visit.revision}
+          data-comment-conflict
+        >
+          <strong>Визит изменился</strong>
+          <p>
+            Актуальный комментарий: <span data-current-comment>{@visit.comment || "Пусто"}</span>
+          </p>
+          <SaladUI.Button.button
+            variant="outline"
+            type="button"
+            class="work-button work-outline"
+            data-rebase-comment
+          >
+            Применить к актуальной версии
+          </SaladUI.Button.button>
+        </div>
+        <p class="work-hint" data-pending-save hidden role="status">
+          Проверяем результат сохранения…
+        </p>
+      </.form>
+  <% end %>
+</div>

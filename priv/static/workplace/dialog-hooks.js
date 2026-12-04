@@ -3,7 +3,7 @@ export const journalMoveConfirm = {
     this.el.showModal();
     this.el.addEventListener("cancel", event => {
       event.preventDefault();
-      this.pushEvent("cancel-move", {});
+      this.pushEventTo(this.el, "cancel-move", {});
     });
   },
   destroyed() {

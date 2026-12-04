@@ -3,15 +3,15 @@ defmodule RitmicaWeb.WorkplaceLive do
   use Phoenix.LiveView, log: false
 
   import RitmicaWeb.JournalPaths, only: [journal_path: 3, visit_path: 3]
+  import RitmicaWeb.WorkplaceScope
   import RitmicaWeb.JournalComponents
 
-  alias Ritmica.{CalendarFeed, Catalog, Identity, Organizations, Workplace}
+  alias Ritmica.{CalendarFeed, Catalog, Identity, Organizations}
   alias Ritmica.Scheduling.{Journal, Visit}
 
   alias RitmicaWeb.{
     GrowthLive,
     GroupsLive,
-    JournalMove,
     JournalPaths,
     OperationsLive,
     VisitSheet,
@@ -31,7 +31,7 @@ defmodule RitmicaWeb.WorkplaceLive do
   @colors ~w(status service performer)
 
   @impl true
-  def mount(_params, session, socket) do
+  def mount(_params, _session, socket) do
     {:ok,
      assign(socket,
        account_name: Identity.account_name(socket.assigns.actor),
@@ -41,8 +41,6 @@ defmodule RitmicaWeb.WorkplaceLive do
        organization: nil,
        branches: [],
        branch: nil,
-       invite_token: session["workplace_invite"],
-       invitation: nil,
        statuses: @journal_statuses,
        filters: %{},
        performers: [],
@@ -54,7 +52,6 @@ defmodule RitmicaWeb.WorkplaceLive do
        journal_result: nil,
        pending_result: nil,
        new_booking: nil,
-       move: nil,
        rows: [],
        group_rows: [],
        day: nil,
@@ -67,13 +64,7 @@ defmodule RitmicaWeb.WorkplaceLive do
        conversion_return: nil,
        history: [],
        tab: "details",
-       error: nil,
-       visit_notice: nil,
-       field_error: nil,
-       expected: nil,
-       key: nil,
-       draft: "",
-       saved_comment: ""
+       error: nil
      )}
   end
 
@@ -191,44 +182,6 @@ defmodule RitmicaWeb.WorkplaceLive do
     end
   end
 
-  def handle_event(
-        "calendar-move",
-        %{"id" => raw_id, "starts" => starts, "staff_id" => performer},
-        socket
-      ) do
-    with true <- authenticated?(socket),
-         %{organization: %{role: role}, visit: nil, new_booking: nil, move: nil, view: view}
-         when role in [:owner, :admin] and view in ["day", "week"] <- socket.assigns,
-         {:ok, id} <- id_param(raw_id),
-         {:ok, staff} <- id_param(performer),
-         true <- is_binary(starts) do
-      case JournalMove.preview(socket.assigns, id, staff, starts) do
-        {:ok, move} -> {:noreply, assign(socket, move: move)}
-        {:error, error} -> {:noreply, assign(socket, move: %{error: error})}
-      end
-    else
-      _ -> {:noreply, refresh(socket)}
-    end
-  end
-
-  def handle_event("cancel-move", _, socket), do: {:noreply, refresh(socket)}
-
-  def handle_event("confirm-move", %{"key" => key}, socket) do
-    with true <- authenticated?(socket),
-         %{move: %{key: ^key} = move, organization: org, actor: actor} <- socket.assigns do
-      case JournalMove.confirm(actor, org.id, move) do
-        {:ok, [id]} ->
-          Phoenix.PubSub.broadcast(Ritmica.PubSub, Visit.topic(org.id, move.id), :visit_changed)
-          {:noreply, socket |> refresh() |> assign(journal_result: {:moved, id})}
-
-        {:error, reason} ->
-          {:noreply, socket |> refresh() |> assign(move: %{error: JournalMove.error(reason)})}
-      end
-    else
-      _ -> {:noreply, refresh(socket)}
-    end
-  end
-
   def handle_event(action, _, socket) when action in ["calendar-issue", "calendar-revoke"] do
     with true <- authenticated?(socket),
          %{organization: %{role: :performer, id: org}, actor: actor} <- socket.assigns do
@@ -258,55 +211,6 @@ defmodule RitmicaWeb.WorkplaceLive do
     end
   end
 
-  def handle_event("validate-comment", %{"comment" => comment}, socket) when is_binary(comment) do
-    if authenticated?(socket) && socket.assigns.visit do
-      {:noreply, assign(socket, draft: comment, field_error: comment_error(comment))}
-    else
-      {:noreply, refresh(socket)}
-    end
-  end
-
-  def handle_event("save-comment", params, socket) do
-    with true <- authenticated?(socket),
-         %{visit: %{id: id}, organization: %{id: org}, actor: actor} <- socket.assigns,
-         %{"revision" => expected, "key" => key, "comment" => comment} <- params,
-         true <- is_binary(comment) && is_binary(key),
-         {:ok, revision} <- id_param(expected) do
-      save_comment(socket, actor, org, id, revision, key, comment)
-    else
-      _ -> {:noreply, refresh(socket)}
-    end
-  end
-
-  def handle_event("apply-to-current", %{"comment" => comment, "revision" => compared}, socket)
-      when is_binary(comment) do
-    socket = refresh(socket)
-
-    case {id_param(compared), socket.assigns.visit} do
-      {{:ok, revision}, %{revision: revision, can_edit_comment: true, comment: saved}} ->
-        key = Workplace.random_token()
-
-        {:noreply,
-         socket
-         |> assign(
-           expected: revision,
-           key: key,
-           draft: comment,
-           saved_comment: saved || "",
-           visit_notice: nil,
-           field_error: comment_error(comment)
-         )
-         |> push_event("visit:rebase", %{key: key, revision: revision, saved: saved || ""})}
-
-      {{:ok, _}, %{can_edit_comment: true}} ->
-        {:noreply,
-         assign(socket, visit_notice: "Визит снова изменился. Сверьте актуальный комментарий.")}
-
-      _ ->
-        {:noreply, socket}
-    end
-  end
-
   def handle_event("dismiss-journal-result", _, socket),
     do: {:noreply, assign(socket, journal_result: nil)}
 
@@ -315,6 +219,9 @@ defmodule RitmicaWeb.WorkplaceLive do
   @impl true
   def handle_info(message, socket) when message in [:visit_changed, :workplace_access_changed],
     do: {:noreply, refresh(socket)}
+
+  def handle_info({:journal_moved, id}, socket),
+    do: {:noreply, socket |> refresh() |> assign(journal_result: {:moved, id})}
 
   def handle_info({:journal_created, id, day}, socket),
     do: {:noreply, return_to_saved_day(socket, day, {:booking, id})}
@@ -356,57 +263,6 @@ defmodule RitmicaWeb.WorkplaceLive do
   defp work_error(:read), do: "Не удалось загрузить данные кабинета."
   defp work_error(:filters), do: "Проверьте фильтры журнала."
 
-  defp save_comment(socket, actor, org, id, revision, key, comment) do
-    case Visit.change_comment(actor, org, id, revision, key, comment) do
-      {:ok, _} ->
-        socket = socket |> assign(visit: nil) |> refresh()
-
-        {:noreply,
-         socket
-         |> assign(visit_notice: "Комментарий сохранён.")
-         |> push_event("visit:saved", %{
-           key: key,
-           next_key: socket.assigns.key,
-           revision: socket.assigns.expected,
-           comment: socket.assigns.draft
-         })}
-
-      {:error, {:stale, _}} ->
-        {:noreply,
-         socket
-         |> assign(
-           expected: revision,
-           key: key,
-           draft: comment,
-           field_error: nil,
-           visit_notice: "Визит изменился. Сверьте комментарии перед сохранением."
-         )
-         |> refresh()
-         |> push_event("visit:rejected", %{key: key})}
-
-      {:error, error} when error in [:forbidden, :not_found] ->
-        {:noreply, refresh(socket)}
-
-      {:error, {:invalid_field, :comment}} ->
-        {:noreply,
-         socket
-         |> assign(draft: comment, field_error: "Введите не более 5000 символов.")
-         |> push_event("visit:rejected", %{key: key})}
-
-      {:error, _} ->
-        {:noreply,
-         socket
-         |> assign(visit_notice: "Не удалось сохранить комментарий. Повторите попытку.")
-         |> push_event("visit:rejected", %{key: key})}
-    end
-  rescue
-    DBConnection.ConnectionError ->
-      {:noreply,
-       socket
-       |> assign(visit_notice: "Нет подтверждения сохранения. Повторите запрос с тем же ключом.")
-       |> push_event("visit:rejected", %{key: key})}
-  end
-
   defp refresh(socket) do
     if authenticated?(socket) do
       with {:ok, organizations} <- Organizations.list_for_account(socket.assigns.actor) do
@@ -421,41 +277,13 @@ defmodule RitmicaWeb.WorkplaceLive do
     DBConnection.ConnectionError -> socket |> clear_context() |> assign(error: :read)
   end
 
-  defp load(socket, :organizations, _) do
-    socket = clear_context(socket)
-    %{actor: actor, organizations: organizations, invite_token: token} = socket.assigns
-    invitation = if is_binary(token), do: Identity.invitation_details(actor, token)
-    socket = assign(socket, invitation: invitation)
-
-    case {organizations, invitation} do
-      {[%{role: :performer, id: org}], nil} ->
-        case Organizations.list_branches(actor, org) do
-          {:ok, [branch | _]} -> redirect(socket, to: journal_path(org, branch.id, %{}))
-          _ -> socket
-        end
-
-      _ ->
-        socket
-    end
-  end
-
-  defp load(socket, :branches, %{"org" => raw_org}) do
-    socket = clear_context(socket)
-
-    with {:ok, organization, branches} <- context(socket, raw_org) do
-      assign(socket, organization: organization, branches: branches)
-    else
-      _ -> unavailable(socket)
-    end
-  end
-
   defp load(socket, :journal, %{"org" => raw_org, "branch" => raw_branch} = params) do
     with {:ok, org, branches} <- context(socket, raw_org),
          {:ok, branch} <- branch_in(branches, raw_branch) do
       socket
       |> load_journal(org, branches, branch, params)
       |> clear_visit()
-      |> assign(new_booking: new_booking(org, params), move: nil)
+      |> assign(new_booking: new_booking(org, params))
     else
       _ -> unavailable(socket)
     end
@@ -473,7 +301,7 @@ defmodule RitmicaWeb.WorkplaceLive do
 
       socket
       |> load_journal(org, branches, branch, params)
-      |> assign(new_booking: nil, move: nil)
+      |> assign(new_booking: nil)
       |> assign_visit(visit, history, params)
       |> assign_client_link(actor, org.id, visit.customer.id, params)
       |> assign(
@@ -483,16 +311,6 @@ defmodule RitmicaWeb.WorkplaceLive do
       |> subscribe_visit(Visit.topic(org.id, id))
     else
       _ -> unavailable(socket)
-    end
-  end
-
-  defp context(socket, raw_org) do
-    with {:ok, org} <- id_param(raw_org),
-         %{} = organization <- Enum.find(socket.assigns.organizations, &(&1.id == org)),
-         {:ok, branches} <- Organizations.list_branches(socket.assigns.actor, org) do
-      {:ok, organization, branches}
-    else
-      _ -> {:error, :forbidden}
     end
   end
 
@@ -573,31 +391,12 @@ defmodule RitmicaWeb.WorkplaceLive do
   defp journal_performers(actor, org, branch), do: Journal.performers(actor, org.id, branch.id)
 
   defp assign_visit(socket, visit, history, params) do
-    same_visit? = match?(%{id: id} when id == visit.id, socket.assigns.visit)
     tab = if params["tab"] in ["history", "notes"], do: params["tab"], else: "details"
-    socket = assign(socket, visit: visit, history: history, tab: tab)
-
-    if same_visit? do
-      socket
-    else
-      assign(socket,
-        expected: visit.revision,
-        key: Workplace.random_token(),
-        draft: visit.comment || "",
-        saved_comment: visit.comment || "",
-        visit_notice: nil,
-        field_error: nil
-      )
-    end
+    assign(socket, visit: visit, history: history, tab: tab)
   end
 
   defp history("history", actor, org, id), do: Journal.booking_history(actor, org, id)
   defp history(_, _, _, _), do: {:ok, []}
-
-  defp authenticated?(socket) do
-    %{actor: actor, purpose: purpose, work_token: token} = socket.assigns
-    match?({:ok, %{account_id: ^actor}}, Workplace.authenticate(token, purpose))
-  end
 
   defp unavailable(socket), do: socket |> clear_context() |> assign(error: :access)
 
@@ -610,9 +409,7 @@ defmodule RitmicaWeb.WorkplaceLive do
       branch: nil,
       rows: [],
       group_rows: [],
-      invitation: nil,
       new_booking: nil,
-      move: nil,
       calendar_data: nil,
       feed_url: nil,
       feed_notice: nil
@@ -624,17 +421,10 @@ defmodule RitmicaWeb.WorkplaceLive do
     |> subscribe_visit(nil)
     |> assign(
       visit: nil,
-      visit_payments: [],
       group_return: nil,
       conversion_return: nil,
       history: [],
-      tab: "details",
-      expected: nil,
-      key: nil,
-      draft: "",
-      saved_comment: "",
-      visit_notice: nil,
-      field_error: nil
+      tab: "details"
     )
   end
 
@@ -668,19 +458,6 @@ defmodule RitmicaWeb.WorkplaceLive do
     else
       _ -> {:error, :not_found}
     end
-  end
-
-  defp id_param(value) when is_binary(value) and byte_size(value) <= 19 do
-    case Integer.parse(value) do
-      {id, ""} when id in 1..9_223_372_036_854_775_807 -> {:ok, id}
-      _ -> {:error, :invalid_input}
-    end
-  end
-
-  defp id_param(_), do: {:error, :invalid_input}
-
-  defp comment_error(comment) do
-    if String.length(comment) > 5000, do: "Введите не более 5000 символов."
   end
 
   defp journal_filters(params, payments?) do

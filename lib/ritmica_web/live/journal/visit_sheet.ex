@@ -5,25 +5,30 @@ defmodule RitmicaWeb.VisitSheet do
   import RitmicaWeb.JournalComponents, only: [local: 3, status_label: 1]
   import RitmicaWeb.JournalPaths, only: [journal_path: 3, visit_path: 3]
 
+  defmodule Navigation do
+    @enforce_keys [:params, :client_path, :return_to, :label, :external?]
+    defstruct @enforce_keys
+  end
+
+  def navigation(params, org, branch, client_path, origins) do
+    {url, label} = Enum.find(origins, {nil, "Вернуться в журнал"}, fn {url, _} -> url end)
+
+    %Navigation{
+      params: params,
+      client_path: client_path,
+      return_to: url || journal_path(org, branch, params),
+      external?: !is_nil(url),
+      label: label
+    }
+  end
+
   attr(:visit, :map, required: true)
   attr(:organization, :map, required: true)
   attr(:branch_name, :string, required: true)
   attr(:context, :map, required: true)
-  attr(:params, :map, required: true)
-  attr(:actor, :integer, required: true)
-  attr(:work_token, :string, required: true)
-  attr(:client_path, :string, required: true)
-  attr(:client_return, :string, required: true)
-  attr(:group_return, :string, required: true)
-  attr(:conversion_return, :string, required: true)
+  attr(:navigation, Navigation, required: true)
   attr(:history, :list, required: true)
   attr(:tab, :string, required: true)
-  attr(:expected, :integer, required: true)
-  attr(:key, :string, required: true)
-  attr(:draft, :string, required: true)
-  attr(:saved_comment, :string, required: true)
-  attr(:field_error, :string, required: true)
-  attr(:visit_notice, :string, required: true)
 
   def visit_sheet(assigns), do: visit_sheet_markup(assigns)
 

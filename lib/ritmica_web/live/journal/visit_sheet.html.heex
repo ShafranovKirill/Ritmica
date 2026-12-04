@@ -5,7 +5,6 @@
   aria-labelledby="visit-title"
   data-visit-id={@visit.id}
 >
-  <% return_to = journal_path(@organization.id, @visit.branch_id, @params) %>
   <% status =
     cond do
       @visit.rescheduled_to_id -> :rescheduled
@@ -20,8 +19,8 @@
     </div>
     <.link
       class="work-button work-outline work-close"
-      patch={if !@client_return && !@group_return && !@conversion_return, do: return_to}
-      navigate={@conversion_return || @group_return || @client_return}
+      patch={unless @navigation.external?, do: @navigation.return_to}
+      navigate={if @navigation.external?, do: @navigation.return_to}
       replace
       data-close-visit
       aria-label="Закрыть визит"
@@ -32,9 +31,6 @@
   <div class="work-connection work-alert" role="status">
     Связь с кабинетом потеряна. Черновик сохранён в этой вкладке.
   </div>
-  <p :if={@visit_notice} class="work-alert work-visit-notice" role="status">
-    {@visit_notice}
-  </p>
   <fieldset id={"visit-panels-#{@visit.id}"} class="saved-visit-switcher" phx-update="ignore">
     <legend class="work-sr-only">Раздел записи</legend>
     <label :for={
@@ -66,69 +62,9 @@
           </dd>
         </div>
       </dl>
-      <.form
-        :let={f}
-        :if={@visit.can_edit_comment}
-        for={to_form(%{"revision" => @expected, "key" => @key, "comment" => @draft})}
-        id={"visit-comment-#{@visit.id}"}
-        data-draft={"ritmica/work/#{@actor}/#{@organization.id}/#{@visit.id}"}
-        data-saved-comment={@saved_comment}
-        data-current-revision={@visit.revision}
-        data-server-revision={@expected}
-        phx-hook="CommentDraft"
-        phx-change="validate-comment"
-        phx-auto-recover="ignore"
-        phx-submit="save-comment"
-      >
-        <input type="hidden" name={f[:revision].name} value={f[:revision].value} />
-        <input type="hidden" name={f[:key].name} value={f[:key].value} />
-        <div class="work-field">
-          <label for="visit-comment-input">Комментарий к записи</label>
-          <textarea
-            id="visit-comment-input"
-            phx-debounce="250"
-            name={f[:comment].name}
-            rows="5"
-            maxlength="5000"
-            aria-invalid={if @field_error, do: "true"}
-            aria-describedby={
-              if @field_error,
-                do: "visit-comment-hint visit-comment-error",
-                else: "visit-comment-hint"
-            }
-          >{Phoenix.HTML.Form.normalize_value("textarea", f[:comment].value)}</textarea>
-          <span id="visit-comment-hint" class="work-hint">До 5000 символов.</span>
-          <span
-            :if={@field_error}
-            id="visit-comment-error"
-            class="work-field-error"
-            role="alert"
-          >
-            {@field_error}
-          </span>
-        </div>
-        <div
-          class="work-conflict work-alert"
-          hidden={@expected == @visit.revision}
-          data-comment-conflict
-        >
-          <strong>Визит изменился</strong>
-          <p>
-            Актуальный комментарий: <span data-current-comment>{@visit.comment || "Пусто"}</span>
-          </p>
-          <SaladUI.Button.button
-            variant="outline"
-            type="button"
-            class="work-button work-outline"
-            data-rebase-comment
-          >
-            Применить к актуальной версии
-          </SaladUI.Button.button>
-        </div>
-        <p class="work-hint" data-pending-save hidden role="status">
-          Проверяем результат сохранения…
-        </p>
-      </.form>
+      <.live_component :if={@visit.can_edit_comment} module={RitmicaWeb.VisitComment}
+        id={"comment-editor-#{@visit.id}"} visit={@visit} organization={@organization}
+        actor={@context.actor} work_token={@context.work_token} purpose={@context.purpose} />
       <div :if={!@visit.can_edit_comment} class="work-visit-readonly">
         <h3>Комментарий к записи</h3>
         <p>{@visit.comment || "Комментария пока нет."}</p>
@@ -140,21 +76,21 @@
     >
       <nav class="work-tabs work-visit-tabs" aria-label="Карточка визита">
         <.link
-          patch={visit_path(@organization.id, @visit.id, @params)}
+          patch={visit_path(@organization.id, @visit.id, @navigation.params)}
           replace
           aria-current={if @tab == "details", do: "page"}
         >
           Визит
         </.link>
         <.link
-          patch={visit_path(@organization.id, @visit.id, Map.put(@params, "tab", "notes"))}
+          patch={visit_path(@organization.id, @visit.id, Map.put(@navigation.params, "tab", "notes"))}
           replace
           aria-current={if @tab == "notes", do: "page"}
         >
           Заметки
         </.link>
         <.link
-          patch={visit_path(@organization.id, @visit.id, Map.put(@params, "tab", "history"))}
+          patch={visit_path(@organization.id, @visit.id, Map.put(@navigation.params, "tab", "history"))}
           replace
           aria-current={if @tab == "history", do: "page"}
         >
@@ -217,7 +153,7 @@
             </p>
             <.link
               :if={event.related_booking_id}
-              patch={visit_path(@organization.id, event.related_booking_id, @params)}
+              patch={visit_path(@organization.id, event.related_booking_id, @navigation.params)}
               replace
               data-visit-exit
               class="work-inline-link"
@@ -243,8 +179,8 @@
         </div>
       </dl>
       <.link
-        :if={@client_path}
-        navigate={@client_path}
+        :if={@navigation.client_path}
+        navigate={@navigation.client_path}
         data-visit-exit
         class="work-button work-outline saved-client-link"
       >
@@ -254,37 +190,32 @@
         :if={@tab == "details" && @visit.status == :completed && @organization.role in [:owner, :admin] && :crm in @organization.enabled_blocks}
         module={RitmicaWeb.VisitBonus}
         id={"visit-bonus-#{@visit.id}"}
-        actor={@actor}
+        actor={@context.actor}
         org={@organization.id}
         visit={@visit.id}
         customer={@visit.customer.id}
-        work_token={@work_token}
+        work_token={@context.work_token}
       />
       <.live_component
         :if={@tab == "details" && @organization.role in [:owner, :admin]}
         module={RitmicaWeb.VisitFinance}
         id={"visit-finance-#{@visit.id}"}
-        actor={@actor}
+        actor={@context.actor}
         org={@organization.id}
         visit={@visit.id}
-        work_token={@work_token}
+        work_token={@context.work_token}
       />
     </section>
   </div>
   <div class="work-sheet-footer">
     <.link
-      patch={if !@client_return && !@group_return && !@conversion_return, do: return_to}
-      navigate={@conversion_return || @group_return || @client_return}
+      patch={unless @navigation.external?, do: @navigation.return_to}
+      navigate={if @navigation.external?, do: @navigation.return_to}
       replace
       class="work-button work-outline"
       data-close-visit
     >
-      {cond do
-        @conversion_return -> "Вернуться к конверсиям"
-        @group_return -> "Вернуться к участникам"
-        @client_return -> "Вернуться к клиенту"
-        true -> "Вернуться в журнал"
-      end}
+      {@navigation.label}
     </.link>
     <SaladUI.Button.button
       :if={@visit.can_edit_comment}

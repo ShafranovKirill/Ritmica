@@ -26,8 +26,8 @@ defmodule RitmicaWeb.Router do
     get("/organizations/:org/exports/:id", WorkplaceController, :download, log: false)
 
     live_session :staff, on_mount: {RitmicaWeb.WorkplaceAuth, :staff} do
-      live("/", WorkplaceLive, :organizations)
-      live("/organizations/:org", WorkplaceLive, :branches)
+      live("/", WorkplacePickerLive, :organizations)
+      live("/organizations/:org", WorkplacePickerLive, :branches)
       live("/organizations/:org/crm/:section", GrowthLive, :crm)
       live("/organizations/:org/advertising/:section", GrowthLive, :advertising)
       live("/organizations/:org/reports/payroll_calculation", PayrollLive, :payroll_calculation)

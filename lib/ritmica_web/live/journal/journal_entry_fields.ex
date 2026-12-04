@@ -1,0 +1,160 @@
+defmodule RitmicaWeb.JournalEntryFields do
+  @moduledoc false
+  alias Ritmica.Scheduling.Calendar
+
+  def request(ctx, form) do
+    with {:ok, day} <- date(form["day"]),
+         {:ok, time} <- time(form["time"]),
+         {:ok, staff} <- positive_id(form["performer"]),
+         {:ok, service} <- service_id(ctx, form),
+         {:ok, start} <- resolve_start(day, time, ctx.branch, form["offset"]) do
+      {:ok,
+       %{
+         branch_id: ctx.branch.id,
+         performer_id: staff,
+         service_id: service,
+         starts_at: start,
+         comment: if(ctx.visit, do: ctx.visit.comment, else: form["comment"])
+       }}
+    end
+  end
+
+  def resolve_start(day, time, branch, offset) do
+    case Calendar.local_times(day, time, branch) do
+      [start] ->
+        {:ok, start}
+
+      [_, _] = starts ->
+        case Enum.find(starts, &(DateTime.to_iso8601(&1) == offset)) do
+          nil -> {:error, :ambiguous_time}
+          start -> {:ok, start}
+        end
+
+      [] ->
+        {:error, :missing_time}
+    end
+  end
+
+  def people(%{organization: %{role: :performer}, visit: visit}), do: [visit.performer]
+  def people(%{performers: performers}), do: performers
+
+  def default_id([%{id: id}]), do: to_string(id)
+  def default_id(_), do: nil
+
+  def service_id(%{visit: %{service_id: id}}, _), do: {:ok, id}
+  def service_id(_, form), do: positive_id(form["service"])
+
+  def selected_slots(assigns) do
+    Enum.filter(
+      assigns.slots,
+      &(clock(&1.starts_at, assigns.context.branch) == assigns.form["time"])
+    )
+  end
+
+  def offset_options(assigns) do
+    with {:ok, day} <- date(assigns.form["day"]),
+         {:ok, time} <- time(assigns.form["time"]),
+         [_, _] = offsets <- Calendar.local_times(day, time, assigns.context.branch) do
+      offsets
+    else
+      _ -> []
+    end
+  end
+
+  def local_input(datetime, branch), do: format_local(datetime, branch, "%Y-%m-%dT%H:%M")
+  def clock(datetime, branch), do: format_local(datetime, branch, "%H:%M")
+
+  def format_local(datetime, branch, format),
+    do: datetime |> DateTime.shift_zone!(branch.time_zone) |> Elixir.Calendar.strftime(format)
+
+  def parse_local(<<day::binary-size(10), "T", time::binary-size(5), _::binary>>, default) do
+    with {:ok, day} <- date(day),
+         {:ok, time} <- time(time),
+         do: {day, time},
+         else: (_ -> {default, ~T[09:00:00]})
+  end
+
+  def parse_local(_, default), do: {default, ~T[09:00:00]}
+
+  def date(value) when is_binary(value) do
+    case Date.from_iso8601(value) do
+      {:ok, date} when date.year in 1900..9800 -> {:ok, date}
+      _ -> {:error, :invalid_date}
+    end
+  end
+
+  def date(_), do: {:error, :invalid_date}
+
+  def time(<<value::binary-size(5)>>) do
+    case Time.from_iso8601(value <> ":00") do
+      {:ok, time} -> {:ok, time}
+      _ -> {:error, :invalid_time}
+    end
+  end
+
+  def time(_), do: {:error, :invalid_time}
+
+  def positive_id(value) when is_binary(value) and byte_size(value) <= 19 do
+    case Integer.parse(value) do
+      {id, ""} when id in 1..9_223_372_036_854_775_807 -> {:ok, id}
+      _ -> {:error, :invalid_input}
+    end
+  end
+
+  def positive_id(_), do: {:error, :invalid_input}
+
+  def error_message({:unavailable, rows}, branch) do
+    times = Enum.map_join(rows, ", ", &format_local(&1.starts_at, branch, "%d.%m %H:%M"))
+    "Время уже занято или недоступно: #{times}. Выберите другое время."
+  end
+
+  def error_message({:stale, _}, _),
+    do: "Визит изменился. Откройте действие заново и сверьте данные."
+
+  def error_message({:ambiguous_or_missing_local_time, days}, _),
+    do: "Проверьте местное время в эти даты: #{Enum.join(days, ", ")}."
+
+  def error_message(%Ecto.Changeset{}, _),
+    do: "Проверьте заполненные поля, включая формат телефона."
+
+  def error_message(:same_slot, _), do: "Выберите другое время или исполнителя."
+
+  def error_message(:break_unavailable, _),
+    do: "Выберите свободный интервал в пределах одной смены и даты."
+
+  def error_message(:invalid_performer, _), do: "Сначала выберите исполнителя."
+  def error_message(:invalid_reason, _), do: "Укажите основание длиной до 255 символов."
+
+  def error_message(:invalid_recurrence, _),
+    do: "Укажите дату, время, интервал от 1 до 52 недель и от 1 до 104 повторений."
+
+  def error_message(:preview_required, _), do: "Проверьте даты и выберите время без конфликтов."
+
+  def error_message(:stale_preview, _),
+    do: "Условия изменились. Выполните предварительный расчёт снова."
+
+  def error_message(:unavailable, _), do: "Место уже занято или недоступно."
+
+  def error_message(:ambiguous_time, _),
+    do: "Выберите смещение часового пояса для этого времени."
+
+  def error_message(:missing_time, _), do: "Такого местного времени в эту дату нет."
+
+  def error_message(:payment_adjustment_required, _),
+    do: "Для переноса оплаченного визита выберите равнозначную запись до его начала."
+
+  def error_message(:payment_pending, _),
+    do: "Перенос доступен после сверки платежа."
+
+  def error_message(:reconciliation_required, _), do: "Для исправления дождитесь сверки платежа."
+  def error_message(:too_early, _), do: "Действие пока недоступно по времени визита."
+
+  def error_message(:idempotency_conflict, _),
+    do: "Команда уже принята с другими данными. Откройте действие заново."
+
+  def error_message(reason, _)
+      when reason in [:forbidden, :not_found, :command_unavailable, :invalid_transition],
+      do: "Действие недоступно для этого визита. Проверьте права, время и состояние записи."
+
+  def error_message(_, _), do: "Проверьте данные и доступность выбранного времени."
+end

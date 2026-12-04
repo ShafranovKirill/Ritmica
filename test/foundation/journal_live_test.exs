@@ -46,7 +46,7 @@ defmodule Ritmica.JournalLiveTest do
     assert has_element?(view, "#work-journal")
     refute render(view) =~ s.customer.phone
     form = "form#visit-comment-#{id}"
-    render_change(view, "validate-comment", %{"comment" => "Черновик"})
+    render_change(element(view, form), %{"comment" => "Черновик"})
     assert view |> element("#visit-sheet a", "История") |> render_click() =~ "История визита"
     assert has_element?(view, "#{form} textarea", "Черновик")
 
@@ -64,19 +64,19 @@ defmodule Ritmica.JournalLiveTest do
              )
 
     payload = %{"revision" => to_string(revision), "key" => key, "comment" => "Черновик"}
-    assert render_submit(view, "save-comment", payload) =~ "Визит изменился"
+    assert render_submit(element(view, form), payload) =~ "Визит изменился"
     assert has_element?(view, "[data-current-comment]", "Другой редактор")
     assert has_element?(view, "#{form} textarea", "Черновик")
 
-    assert render_hook(view, "apply-to-current", %{
+    assert render_hook(element(view, form), "apply-to-current", %{
              "comment" => "Черновик",
              "revision" => to_string(revision + 1)
            }) =~ "Черновик"
 
     assert_push_event(view, "visit:rebase", %{key: new_key, revision: current})
     retry = %{payload | "revision" => to_string(current), "key" => new_key}
-    assert render_submit(view, "save-comment", retry) =~ "Комментарий сохранён"
-    assert render_submit(view, "save-comment", retry) =~ "Комментарий сохранён"
+    assert render_submit(element(view, form), retry) =~ "Комментарий сохранён"
+    assert render_submit(element(view, form), retry) =~ "Комментарий сохранён"
     assert {:ok, events} = Ritmica.Scheduling.Journal.booking_history(first.id, s.org.id, id)
     assert Enum.count(events, &(&1.kind == :comment_changed)) == 2
 
@@ -270,6 +270,50 @@ defmodule Ritmica.JournalLiveTest do
     assert_patch(a, journal)
   end
 
+  test "a remounted booking form can replay an unacknowledged submission" do
+    s = studio("journal-replay")
+    trainer = performer(s)
+    shift(s, trainer)
+    conn = staff_conn(s.owner, "journal-replay@example.test")
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?new=1&day=#{s.day}"
+    {:ok, first, _} = live(conn, path)
+
+    key =
+      first
+      |> element("#new-journal-entry-form [name=key]")
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.attribute("value")
+      |> hd()
+
+    payload = %{
+      "key" => key,
+      "operation" => "book",
+      "entry" => %{
+        "day" => to_string(s.day),
+        "time" => "10:00",
+        "performer" => to_string(trainer.id),
+        "service" => to_string(s.service.id),
+        "customer" => to_string(s.customer.id)
+      }
+    }
+
+    render_hook(with_target(first, "#new-journal-entry"), "save", payload)
+    assert_patch(first)
+    {:ok, second, _} = live(conn, path)
+    render_hook(with_target(second, "#new-journal-entry"), "save", payload)
+    assert_patch(second)
+    assert has_element?(second, ".journal-save-result", "Запись создана")
+    booking = Repo.one!(Ritmica.Scheduling.Booking)
+    occupancy = Repo.one!(Ritmica.Scheduling.Occupancy)
+    assert occupancy.active && occupancy.id == booking.occupancy_id
+
+    assert DateTime.compare(occupancy.starts_at, DateTime.add(booking.starts_at, -15, :minute)) ==
+             :eq
+
+    assert DateTime.compare(occupancy.ends_at, DateTime.add(booking.ends_at, 15, :minute)) == :eq
+  end
+
   test "dragging only moves a booking after confirmation and preserves a concurrent edit" do
     s = studio("journal-confirm-drop")
     from = performer(s, "One")
@@ -291,7 +335,7 @@ defmodule Ritmica.JournalLiveTest do
       "staff_id" => to_string(to.id)
     }
 
-    render_hook(view, "calendar-move", drop)
+    render_hook(with_target(view, "#journal-move-editor"), "calendar-move", drop)
     assert has_element?(view, "#journal-move-confirm dd", "One")
     assert has_element?(view, "#journal-move-confirm dd", "Two")
     view |> element("#journal-move-confirm button", "Отмена") |> render_click()
@@ -302,7 +346,7 @@ defmodule Ritmica.JournalLiveTest do
 
     assert staff == from.id
 
-    render_hook(view, "calendar-move", drop)
+    render_hook(with_target(view, "#journal-move-editor"), "calendar-move", drop)
 
     assert {:ok, _} =
              Ritmica.Scheduling.Visit.change_comment(
@@ -319,13 +363,46 @@ defmodule Ritmica.JournalLiveTest do
     view |> element("#journal-move-confirm button", "Закрыть") |> render_click()
     assert Repo.aggregate(Ritmica.Scheduling.Booking, :count) == 1
 
-    render_hook(view, "calendar-move", drop)
+    render_hook(with_target(view, "#journal-move-editor"), "calendar-move", drop)
+
+    assert {:ok, [other]} =
+             Ritmica.Bookings.book(s.owner.id, s.org.id, "competing-drop", s.customer.id, [
+               selection(s, moment(s, ~T[12:00:00]), to)
+             ])
+
+    view |> element("#journal-move-confirm button", "Перенести") |> render_click()
+    assert has_element?(view, "#journal-move-confirm [role=alert]")
+    original = Repo.get!(Ritmica.Scheduling.Booking, id)
+    assert original.status == :confirmed && original.performer_id == from.id
+    assert DateTime.compare(original.starts_at, moment(s, ~T[10:00:00])) == :eq
+    view |> element("#journal-move-confirm button", "Закрыть") |> render_click()
+
+    assert {:ok, _} =
+             Ritmica.Bookings.cancel(
+               s.owner.id,
+               s.org.id,
+               "release-drop",
+               other,
+               "Освободить время"
+             )
+
+    render_hook(with_target(view, "#journal-move-editor"), "calendar-move", drop)
+
+    key =
+      element(view, "#journal-move-confirm [phx-click=confirm-move]")
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.attribute("phx-value-key")
+      |> hd()
+
     view |> element("#journal-move-confirm button", "Перенести") |> render_click()
     assert has_element?(view, ".journal-save-result", "Запись перенесена")
 
     assert %{id: new_id, starts_at: starts, performer_id: new_staff, comment: "Новый комментарий"} =
              Repo.get_by!(Ritmica.Scheduling.Booking, rescheduled_from_id: id)
 
+    render_click(with_target(view, "#journal-move-editor"), "confirm-move", %{"key" => key})
+    assert Repo.aggregate(Ritmica.Scheduling.Booking, :count) == 3
     assert new_staff == to.id
     assert DateTime.compare(starts, moment(s, ~T[12:00:00])) == :eq
     assert has_element?(view, "#open-visit-#{new_id}")

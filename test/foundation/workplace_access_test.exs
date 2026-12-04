@@ -81,7 +81,7 @@ defmodule Ritmica.WorkplaceAccessTest do
 
     refute first_key == next_key
 
-    assert render_submit(view, "save-comment", %{
+    assert render_submit(element(view, "#visit-comment-#{id}"), %{
              "revision" => Integer.to_string(revision),
              "key" => next_key,
              "comment" => "Уточнение"

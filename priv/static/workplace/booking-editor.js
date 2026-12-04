@@ -1,5 +1,13 @@
+// Survives a LiveView remount in this tab while a submitted form awaits its reply.
+let pendingEntry;
+
 export const bookingEditor = {
   mounted() {
+    this.scope = JSON.stringify([this.el.dataset.actor, location.pathname, location.search]);
+    if (pendingEntry?.scope !== this.scope) pendingEntry = null;
+    this.handleEvent("journal:entry-result", ({key}) => {
+      if (pendingEntry?.payload.key === key) pendingEntry = null;
+    });
     this.onClick = event => {
       const tab = event.target.closest("[data-booking-tab]");
       if (tab) this.selectPanel(tab.dataset.bookingTab);
@@ -18,7 +26,17 @@ export const bookingEditor = {
       next.focus();
     };
     this.onSubmit = event => {
-      if (event.target.matches(".booking-fields")) this.checkBooking(event);
+      if (!event.target.matches(".booking-fields")) return;
+      this.checkBooking(event);
+      if (event.defaultPrevented) return;
+      const fields = new FormData(event.target);
+      const entry = {};
+      for (const [name, value] of fields) {
+        const match = /^entry\[(\w+)\]$/.exec(name);
+        if (match) entry[match[1]] = value;
+      }
+      this.retried = false;
+      pendingEntry = {scope: this.scope, payload: {key: fields.get("key"), operation: fields.get("operation"), entry}};
     };
     this.onInvalid = event => {
       // A native submit can validate several hidden panels in the same pass.
@@ -39,6 +57,22 @@ export const bookingEditor = {
     this.el.addEventListener("invalid", this.onInvalid, true);
     this.el.addEventListener("input", this.onInput);
     this.updated();
+    this.retryPending();
+  },
+
+  disconnected() {
+    this.retried = false;
+  },
+
+  reconnected() {
+    this.retryPending();
+  },
+
+  retryPending() {
+    if (!this.retried && pendingEntry?.scope === this.scope) {
+      this.retried = true;
+      this.pushEventTo(this.el, "save", pendingEntry.payload);
+    }
   },
 
   updated() {

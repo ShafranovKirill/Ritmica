@@ -55,7 +55,7 @@ export const commentDraft = {
     };
     this.rebase = (event) => {
       if (event.target.closest("[data-rebase-comment]") && !this.record?.pending) {
-        this.pushEvent("apply-to-current", {
+        this.pushEventTo(this.el, "apply-to-current", {
           comment: this.el.elements.comment.value, revision: this.el.dataset.currentRevision
         });
       }
@@ -157,6 +157,6 @@ export const commentDraft = {
     if (!this.record?.pending || this.submitting) return;
     this.submitting = true;
     const {comment, revision, key} = this.record;
-    this.pushEvent("save-comment", {comment, revision: String(revision), key});
+    this.pushEventTo(this.el, "save-comment", {comment, revision: String(revision), key});
   }
 };

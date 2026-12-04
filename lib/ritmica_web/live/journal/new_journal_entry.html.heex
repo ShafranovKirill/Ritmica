@@ -1,4 +1,6 @@
+<div id={@id} class="work-journal-editor">
 <div class="booking-editor" id={"#{@id}-editor"} phx-hook="BookingEditor"
+  data-actor={@context.actor}
   data-source={Enum.join([@mode, @context.branch.id, @initial["local"], @initial["performer"]], ":")}
   data-initial-panel={if @mode == "book" && @initial["local"] && @initial["performer"], do: "service", else: "time"}>
 
@@ -20,6 +22,7 @@
   <% services = booking_services(assigns) %>
   <div class={["booking-workspace", @mode == "break" && "booking-break"]}>
     <form id={"#{@id}-form"} phx-change="edit" phx-submit="save" phx-target={@myself} class="booking-fields">
+      <input type="hidden" name="operation" value={@mode} />
       <input type="hidden" name="key" value={@key} />
       <section class="booking-section booking-time" id={"#{@id}-panel-time"} data-booking-panel="time" aria-labelledby="booking-time-heading">
         <h3 id="booking-time-heading">Детали записи</h3>
@@ -137,4 +140,5 @@
     </div>
     <SaladUI.Button.button type="submit" form={"#{@id}-form"} class="work-button work-primary" phx-disable-with="Сохраняем…" data-booking-submit>{submit_label(@mode)}</SaladUI.Button.button>
   </footer>
+</div>
 </div>

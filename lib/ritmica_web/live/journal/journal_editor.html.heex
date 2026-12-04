@@ -36,10 +36,7 @@
     </ol>
   </section>
 
-  <%= if @kind == :new do %>
-    {journal_editor_new(assigns)}
-  <% end %>
-  <div :if={@mode && @kind != :new} class="work-stack">
+  <div :if={@mode} class="work-stack">
     <h3 :if={@kind == :visit}>{action_label(@mode)}</h3>
     <form
       id={"#{@id}-form"}

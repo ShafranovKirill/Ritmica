@@ -451,7 +451,7 @@ export const journalCalendar = {
           revert();
           if (starts === slotWallTime(oldEvent.start) && staff === String(oldEvent.resourceIds[0])) return;
           this.remember(`journal-event-${event.id}`);
-          this.pushEvent("calendar-move", {id: event.id, starts, staff_id: staff});
+          this.pushEventTo("#journal-move-editor", "calendar-move", {id: event.id, starts, staff_id: staff});
         }
       });
     } else {

@@ -9,7 +9,7 @@
         <div class="work-loading" role="status">Загружаем данные…</div>
         <section :if={@error} class="work-alert" role="alert">
           {work_error(@error)}
-          <.link :if={@error == :access} patch="/admin" class="work-inline-link">
+          <.link :if={@error == :access} navigate="/admin" class="work-inline-link">
             К организациям
           </.link>
           <SaladUI.Button.button variant="outline"
@@ -32,67 +32,6 @@
           >
             Сбросить фильтры
           </.link>
-        </section>
-
-        <section :if={@live_action == :organizations && !@error}>
-          <h1>Организации</h1>
-          <WorkplaceLayout.invitation
-            :if={@invitation}
-            invitation={@invitation}
-            authenticated={true}
-          />
-          <p :if={@organizations == [] && !@invitation} class="work-empty work-card">
-            У вас пока нет доступных организаций. Чтобы подключиться, откройте ссылку из рабочего приглашения.
-          </p>
-          <div :if={@organizations != []} class="work-picker">
-            <label :if={length(@organizations) > 1} class="work-field">
-              <span>Поиск организации</span>
-              <input
-                id="organization-search"
-                type="search"
-                data-filter-organizations
-                placeholder="Название организации"
-              />
-            </label>
-            <ul
-              class="work-card work-choice-list"
-              aria-label="Доступные организации"
-            >
-              <li :for={org <- @organizations} data-organization-name={org.name}>
-                <.link patch={"/admin/organizations/#{org.id}"}>
-                  <strong>{org.name}</strong><span>{WorkplaceLayout.role_label(org.role)} <span aria-hidden="true">›</span></span>
-                </.link>
-              </li>
-              <li hidden data-no-organizations class="work-empty">Организации не найдены</li>
-            </ul>
-          </div>
-          <details :if={!@invitation} class="work-card work-manual-invite">
-            <summary>Ввести токен приглашения</summary>
-            <form method="post" action="/admin/invitation" class="work-stack">
-              <input
-                type="hidden"
-                name="_csrf_token"
-                value={Plug.CSRFProtection.get_csrf_token()}
-              />
-              <label class="work-field">
-                <span>Токен приглашения</span> <input name="invite" required maxlength="43" />
-              </label>
-              <SaladUI.Button.button class="work-button work-primary">Принять приглашение</SaladUI.Button.button>
-            </form>
-          </details>
-        </section>
-
-        <section :if={@live_action == :branches && @organization && !@error}>
-          <h1>Филиалы</h1>
-          <p class="work-subtitle">Выберите филиал, чтобы открыть рабочий день.</p>
-          <p :if={@branches == []} class="work-card work-empty">Нет доступных филиалов.</p>
-          <ul :if={@branches != []} class="work-card work-choice-list">
-            <li :for={branch <- @branches}>
-              <.link patch={journal_path(@organization.id, branch.id, %{})}>
-                <strong>{branch.name}</strong><span>{branch.time_zone} <span aria-hidden="true">›</span></span>
-              </.link>
-            </li>
-          </ul>
         </section>
 
         <section :if={@branch && !@error} id="work-journal">
@@ -384,7 +323,10 @@
     </div>
   </div>
 
-  <RitmicaWeb.JournalMove.dialog :if={@move} move={@move} />
+  <.live_component :if={@branch && !@error && !@visit && !@new_booking && @organization.role in [:owner, :admin] && @view in ["day", "week"]}
+    module={RitmicaWeb.JournalMove} id="journal-move-editor" actor={@actor} organization={@organization} branch={@branch}
+    rows={@rows} performers={@performers} period_start={@period_start} view={@view} params={@params}
+    work_token={@work_token} purpose={@purpose} />
 
   <dialog
     :if={@new_booking && @branch && !@error}
@@ -411,9 +353,8 @@
     </div>
     <div class="booking-editor-container">
       <.live_component
-        module={RitmicaWeb.JournalEditor}
+        module={RitmicaWeb.NewJournalEntry}
         id="new-journal-entry"
-        kind={:new}
         context={controls_context(assigns)}
         initial={@new_booking}
       />
@@ -426,21 +367,11 @@
     organization={@organization}
     branch_name={@branch.name}
     context={controls_context(assigns)}
-    params={journal_params(assigns)}
-    actor={@actor}
-    work_token={@work_token}
-    client_path={@client_path}
-    client_return={@client_return}
-    group_return={@group_return}
-    conversion_return={@conversion_return}
+    navigation={VisitSheet.navigation(journal_params(assigns), @organization.id, @branch.id, @client_path, [
+      {@conversion_return, "Вернуться к конверсиям"}, {@group_return, "Вернуться к участникам"}, {@client_return, "Вернуться к клиенту"}
+    ])}
     history={@history}
     tab={@tab}
-    expected={@expected}
-    key={@key}
-    draft={@draft}
-    saved_comment={@saved_comment}
-    field_error={@field_error}
-    visit_notice={@visit_notice}
   />
 
   <dialog

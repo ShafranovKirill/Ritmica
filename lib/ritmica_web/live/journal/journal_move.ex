@@ -1,9 +1,63 @@
 defmodule RitmicaWeb.JournalMove do
   @moduledoc false
-  use Phoenix.Component
+  use Phoenix.LiveComponent
+  import RitmicaWeb.WorkplaceScope, only: [authenticated?: 1, id_param: 1]
 
   alias Ritmica.{Access, Bookings, Scheduling, Workplace}
   alias Ritmica.Scheduling.Visit
+
+  @impl true
+  def update(assigns, socket) do
+    move = if socket.assigns[:params] == assigns.params, do: socket.assigns[:move]
+    {:ok, socket |> assign(assigns) |> assign(move: move)}
+  end
+
+  @impl true
+  def handle_event(
+        "calendar-move",
+        %{"id" => raw, "starts" => wall, "staff_id" => person},
+        socket
+      ) do
+    with true <- authenticated?(socket),
+         nil <- socket.assigns.move,
+         {:ok, id} <- id_param(raw),
+         {:ok, staff} <- id_param(person),
+         true <- is_binary(wall) do
+      move =
+        case preview(socket.assigns, id, staff, wall) do
+          {:ok, proposal} -> proposal
+          {:error, error} -> %{error: error}
+        end
+
+      {:noreply, assign(socket, move: move)}
+    else
+      _ -> {:noreply, socket}
+    end
+  end
+
+  def handle_event("cancel-move", _, socket), do: {:noreply, assign(socket, move: nil)}
+
+  def handle_event("confirm-move", %{"key" => key}, socket) do
+    with true <- authenticated?(socket),
+         %{key: ^key} = move <- socket.assigns.move do
+      %{actor: actor, organization: org} = socket.assigns
+
+      case confirm(actor, org.id, move) do
+        {:ok, [id]} ->
+          Phoenix.PubSub.broadcast(Ritmica.PubSub, Visit.topic(org.id, move.id), :visit_changed)
+          send(self(), {:journal_moved, id})
+          {:noreply, assign(socket, move: nil)}
+
+        {:error, reason} ->
+          send(self(), :visit_changed)
+          {:noreply, assign(socket, move: %{error: error(reason)})}
+      end
+    else
+      _ -> {:noreply, socket}
+    end
+  end
+
+  def handle_event(_, _, socket), do: {:noreply, socket}
 
   def preview(assigns, id, performer, wall) do
     %{actor: actor, organization: org, branch: branch, rows: rows} = assigns
@@ -85,11 +139,10 @@ defmodule RitmicaWeb.JournalMove do
     Calendar.strftime(first, "%d.%m.%Y %H:%M") <> "–" <> Calendar.strftime(last, finish)
   end
 
-  attr(:move, :map, required: true)
-
-  def dialog(assigns) do
+  @impl true
+  def render(assigns) do
     ~H"""
-    <dialog id="journal-move-confirm" data-booking={@move[:id]} class="journal-move-confirm" phx-hook="JournalMoveConfirm"
+    <div id={@id}><dialog :if={@move} id="journal-move-confirm" data-booking={@move[:id]} class="journal-move-confirm" phx-hook="JournalMoveConfirm"
       phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")} aria-labelledby="journal-move-title">
       <h2 id="journal-move-title">{if @move[:error], do: "Не удалось перенести запись", else: "Перенести запись?"}</h2>
       <%= if @move[:error] do %>
@@ -103,10 +156,10 @@ defmodule RitmicaWeb.JournalMove do
         </dl>
       <% end %>
       <footer>
-        <SaladUI.Button.button id="journal-move-cancel" autofocus class="work-button work-outline" type="button" phx-click="cancel-move">{if @move[:error], do: "Закрыть", else: "Отмена"}</SaladUI.Button.button>
-        <SaladUI.Button.button :if={!@move[:error]} class="work-button work-primary" type="button" phx-click="confirm-move" phx-value-key={@move.key} phx-disable-with="Переносим…">Перенести</SaladUI.Button.button>
+        <SaladUI.Button.button id="journal-move-cancel" autofocus class="work-button work-outline" type="button" phx-target={@myself} phx-click="cancel-move">{if @move[:error], do: "Закрыть", else: "Отмена"}</SaladUI.Button.button>
+        <SaladUI.Button.button :if={!@move[:error]} class="work-button work-primary" type="button" phx-target={@myself} phx-click="confirm-move" phx-value-key={@move.key} phx-disable-with="Переносим…">Перенести</SaladUI.Button.button>
       </footer>
-    </dialog>
+    </dialog></div>
     """
   end
 end
