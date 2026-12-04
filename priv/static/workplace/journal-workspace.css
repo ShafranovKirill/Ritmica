@@ -1,0 +1,145 @@
+/* The calendar owns the available workspace. Its controls share one line. */
+.work-main:has(#work-journal) { max-width:none; padding:0; }
+#work-journal { --journal-inset:12px; --journal-calendar-height:calc(100dvh - 58px); }
+.journal-topline {
+  display:flex; align-items:center; gap:5px; min-height:56px; padding:8px 12px;
+  position:relative; z-index:5; color:var(--ink); background:var(--background);
+}
+.journal-topline :is(form,nav) { margin:0; }
+.journal-control {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; flex:none;
+  min-height:32px; border:1px solid var(--border); border-radius:8px; padding:4px 9px;
+  background:var(--surface); color:var(--ink); font:inherit; font-size:.84rem; line-height:1.15;
+  font-weight:550; white-space:nowrap; cursor:pointer; text-decoration:none; list-style:none;
+}
+.journal-control svg { width:16px; height:16px; flex:none; }
+.journal-control::-webkit-details-marker { display:none; }
+.journal-control:hover, .journal-pop[open] > summary { background:var(--hover); }
+.journal-days,.journal-arrows,.journal-topline-end { display:flex; align-items:center; gap:5px; }
+.journal-arrows { gap:0; }
+.journal-arrows .journal-control { font-size:1.15rem; font-weight:400; }
+.journal-arrows > :first-child { border-radius:8px 0 0 8px; }
+.journal-arrows > :last-child { border-left:0; border-radius:0 8px 8px 0; }
+.journal-icon-control { width:32px; padding:0; }
+.journal-pop { position:relative; }
+.journal-pop-panel {
+  display:grid; gap:4px; position:absolute; top:calc(100% + 6px); left:0; z-index:10;
+  min-width:12rem; width:max-content; max-width:min(20rem,90vw); max-height:72dvh; overflow-y:auto;
+  padding:7px; background:var(--surface); color:var(--ink); border:1px solid var(--border);
+  border-radius:10px; box-shadow:0 8px 32px #14141e24; font-size:.86rem;
+}
+.journal-pop-panel > a,.journal-pop-panel > form > .journal-control { padding:8px 9px; color:var(--ink); border-radius:6px; text-decoration:none; font-weight:500; }
+.journal-pop-panel > a:hover,.journal-pop-panel > a[aria-current] { background:var(--hover); }
+.journal-pop-panel > a[aria-current] { font-weight:650; }
+.journal-date > summary,.journal-settings > summary,.journal-add-person { border-color:transparent; background:transparent; }
+.journal-date > summary { font-size:.94rem; font-weight:650; }
+.journal-date-short { display:none; }
+.journal-date .journal-pop-panel,.journal-settings .journal-pop-panel,.journal-profile .journal-pop-panel { padding:12px; gap:10px; }
+.journal-staff-picker { position:relative; }
+.journal-staff-badge { display:inline-grid; place-items:center; width:21px; height:21px; border-radius:4px; background:var(--primary); color:var(--on-primary); font-size:.62rem; }
+.journal-clear-staff { position:absolute; top:50%; right:4px; transform:translateY(-50%); display:grid; place-items:center; width:22px; height:24px; border-radius:4px; text-decoration:none; color:var(--surface); }
+.journal-clear-staff:hover { background:color-mix(in srgb,var(--surface) 17%,transparent); }
+.journal-staff > summary.is-selected { padding-right:29px; color:var(--surface); background:var(--ink); border-color:var(--ink); }
+.journal-staff > summary span { max-width:13rem; overflow:hidden; text-overflow:ellipsis; }
+.journal-staff > summary svg:last-child { width:13px; }
+.journal-settings .journal-pop-panel { width:18rem; }
+.journal-settings .work-tabs { width:100%; }
+.journal-settings .journal-pop-panel > .work-button { width:100%; justify-content:flex-start; min-height:2rem; }
+.journal-settings .work-stack { gap:8px; }
+.journal-staff-option { display:flex; align-items:center; gap:.45rem; padding:.25rem; }
+.journal-add-person { position:relative; }
+.journal-add-person > span { position:absolute; top:2px; right:3px; font-size:12px; font-weight:750; }
+.journal-topline-end { margin-left:auto; }
+.journal-topline-end .journal-pop-panel { left:auto; right:0; }
+.journal-profile > summary { min-width:32px; padding:0 5px; border-color:transparent; background:var(--accent); color:var(--primary-hover); font-size:.75rem; }
+.journal-profile .journal-pop-panel small { color:var(--muted); }
+.journal-profile .journal-pop-panel form { border-top:1px solid var(--border); padding-top:6px; }
+.journal-profile .journal-pop-panel button { width:100%; justify-content:flex-start; border:0; }
+#work-journal > .journal-calendar { margin-inline:var(--journal-inset); border-radius:10px 10px 0 0; }
+#work-journal > .work-journal-results { margin:0; }
+.journal-staff-heading { display:inline-flex; align-items:center; justify-content:center; gap:8px; }
+.journal-staff-initials { display:inline-grid; place-items:center; width:24px; height:24px; border-radius:7px; background:color-mix(in srgb,var(--staff-color,var(--primary)) 18%,var(--surface)); color:var(--ink); font-size:.68rem; }
+@media (min-width:761px) {
+  .work-shell.journal-rail-compact { --rail-width:3.6rem; }
+  .journal-rail-compact .work-sidebar :is(.work-nav-label,.work-nav-children,ritmica-calendar,.work-nav-group summary svg:last-child) { display:none; }
+  .journal-rail-compact .work-sidebar .work-brand { padding:1rem 0; margin:auto; }
+  .journal-rail-compact .work-sidebar :is(.work-nav-item,button) { justify-content:center; padding-inline:0; }
+  .journal-rail-compact .work-sidebar-nav,.journal-rail-compact .work-sidebar-footer { padding-inline:.35rem; }
+}
+@media (max-width:870px) {
+  .journal-staff > summary span { max-width:8rem; }
+  .journal-topline { padding-inline:6px; }
+}
+@media (max-width:660px) {
+  .journal-topline { gap:2px; padding:6px 4px; min-height:46px; }
+  #work-journal { --journal-inset:8px; --journal-calendar-height:calc(100dvh - 48px); }
+  .journal-days,.journal-topline-end { gap:2px; }
+  .journal-control { min-height:30px; padding:3px 5px; font-size:.74rem; }
+  .journal-icon-control { width:27px; padding:0; }
+  .journal-date { min-width:0; }
+  .journal-date-full { display:none; }
+  .journal-date-short { display:inline; }
+  .journal-date > summary { display:block; min-height:auto; padding:5px 3px; font-size:.78rem; overflow:hidden; text-overflow:ellipsis; }
+  .journal-clear-staff { display:none; }
+  .journal-staff > summary.is-selected { padding:0; }
+  .journal-staff > summary { width:27px; padding:0; }
+  .journal-staff > summary span,.journal-staff > summary svg:last-child { display:none; }
+  .journal-profile > summary { min-width:28px; }
+  .journal-topline .journal-pop-panel { position:fixed; top:45px; left:auto; right:4px; max-width:calc(100vw - 12px); }
+}
+
+.journal-sales .journal-pop-panel { min-width: 10rem; }
+.journal-sales .journal-pop-panel small { padding: .3rem .5rem; color: var(--muted); }
+.journal-sales .journal-pop-panel button { border: 0; justify-content: flex-start; }
+dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min(28rem, calc(100vw - 2rem)); max-height: 90dvh; padding: 1.4rem; background: var(--surface); color: var(--ink); overflow: auto; white-space: normal; }
+.journal-sale-dialog::backdrop { background: rgb(16 24 40 / 48%); }
+.sale-heading { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.sale-heading h2 { font-size: 1.2rem; margin: 0; }
+
+.journal-calendar .ec-time-grid .ec-sidebar { padding-inline: 3px; }
+.journal-calendar .ec-time-grid .ec-slot { font-family: inherit; font-size: 11px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.journal-calendar .ec-slot time b { font-weight: 650; color: var(--ink); }
+.journal-calendar .ec-slot time small { font-size: inherit; color: var(--muted); }
+.journal-calendar .ec-time-grid .ec-slot:first-child { visibility: visible; inset-block-start: 1px; }
+.journal-calendar .ec-time-grid .ec-sidebar > .ec-lines { display: none; }
+.journal-calendar .ec-time-grid > .ec-toolbar { display: none; }
+.journal-calendar .ec-time-grid .ec-body { isolation:isolate; }
+.journal-calendar .ec-time-grid .ec-header { z-index:4; background:var(--surface); }
+.journal-calendar { isolation:isolate; }
+.journal-scale { margin:0; border:0; padding:0; }
+.journal-calendar .ec-week-view .ec-header :is(.ec-sidebar,.ec-col-head,.ec-col-group) { border-inline: 0; white-space: nowrap; }
+.journal-calendar .ec-week-view .ec-header :is(.ec-col-head,.ec-col-group) { background-color: transparent; }
+.journal-calendar .ec-week-view { --journal-column-gap: clamp(4px, 1vw, 10px); }
+.journal-calendar .ec-time-grid.ec-week-view .ec-body .ec-day { position: relative; border-inline-end: 0; }
+.journal-calendar .ec-time-grid.ec-week-view .ec-day::after {
+  content: ""; position: absolute; inset-block: 0; inset-inline-end: 0; width: var(--journal-column-gap);
+  pointer-events: none; z-index: 1; background: var(--surface);
+}
+@media (max-width:660px) {
+  .journal-calendar .ec-week-view .journal-weekday { font-size: 9px; color: var(--muted); }
+  .journal-calendar .ec-week-view .journal-day-month { display: none; }
+  .journal-calendar .ec-week-view :is(.ec-col-head,.ec-col-group) { font-size: 11px; padding: 3px 0; }
+  .journal-calendar .ec-week-view .journal-grid-entry > span { font-size: 10px; }
+  .journal-calendar .ec-week-view .journal-card-header time { font-size: 9px; letter-spacing: -.03em; }
+  .journal-calendar .ec-week-view .journal-event-end { display: none; }
+}
+
+.journal-week-nav {
+  position: relative; z-index: 3; height: 0; margin-inline: var(--journal-inset);
+  --week-arrow-size: 22px;
+}
+.journal-week-arrow {
+  position: absolute; top: 2px; display: grid; place-items: center;
+  inline-size: var(--week-arrow-size); block-size: 34px;
+  color: var(--muted); font-size: 19px; line-height: 1; text-decoration: none; border-radius: 4px;
+}
+.journal-week-arrow:first-child { inset-inline-start: 2px; }
+.journal-week-arrow:last-child { inset-inline-end: 1px; background: var(--surface); }
+.journal-week-arrow:hover, .journal-week-arrow:focus-visible { color: var(--ink); background: var(--hover); }
+@media (max-width:660px) {
+  .journal-week-nav { --week-arrow-size: 18px; }
+  .journal-week-arrow { block-size: 24px; }
+}
+@media (max-width:360px) {
+  .journal-calendar .ec-week-view .ec-header time { font-size: 10px; letter-spacing: -.03em; }
+}

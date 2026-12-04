@@ -90,7 +90,7 @@ defmodule Ritmica.Organizations do
             invitation_id: i.id,
             accepted_at: i.accepted,
             expires_at: i.expires,
-            published_url: v.release_url,
+            published_url: fragment("CASE WHEN ? THEN ? END", o.catalog_public, v.release_url),
             online: :online_booking in o.enabled_blocks
           }
         )
@@ -119,6 +119,7 @@ defmodule Ritmica.Organizations do
           slug: o.slug,
           role: m.role,
           view_contacts: m.view_contacts,
+          refund_payments: m.refund_payments,
           manage_notifications: m.manage_notifications,
           enabled_blocks: o.enabled_blocks
         }

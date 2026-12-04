@@ -201,12 +201,22 @@ defmodule Ritmica.Catalog do
   def public_catalog(slug) when is_binary(slug) do
     slug = Organization.normalize_slug(slug)
 
-    # Resolve visibility and build the public projection in a single database snapshot.
-    query =
+    public_catalog_query(
       from(o in Organization,
         where:
           o.slug == ^slug and o.catalog_public and
-            fragment("? = ANY(?)", "online_booking", o.enabled_blocks),
+            fragment("? = ANY(?)", "online_booking", o.enabled_blocks)
+      )
+    )
+  end
+
+  @doc false
+  def preview_catalog(org), do: public_catalog_query(from(o in Organization, where: o.id == ^org))
+
+  defp public_catalog_query(organizations) do
+    # Resolve visibility and build the public projection in a single database snapshot.
+    query =
+      from(o in organizations,
         left_join: offer in Offering,
         on: offer.organization_id == o.id and offer.public,
         left_join: service in Service,

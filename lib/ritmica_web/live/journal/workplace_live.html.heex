@@ -1,0 +1,463 @@
+<div id="workplace" phx-hook="Workplace">
+  <div class="work-shell">
+    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} performers={@performers} organization={@organization} branch={@branch} branches={@branches}
+      calendar_path={if @branch && @day && !@error, do: journal_path(@organization.id, @branch.id, journal_params(assigns))}
+      day={@day} week_start={if @view == "week" && @day, do: period_start("week", @day)}
+      section={if @live_action == :visit, do: :journal, else: @live_action} />
+    <div class="work-workspace">
+      <main class="work-main" id="work-main">
+        <div class="work-loading" role="status">Загружаем данные…</div>
+        <section :if={@error} class="work-alert" role="alert">
+          {work_error(@error)}
+          <.link :if={@error == :access} patch="/admin" class="work-inline-link">
+            К организациям
+          </.link>
+          <SaladUI.Button.button variant="outline"
+            :if={@error == :read}
+            type="button"
+            phx-click="retry"
+            class="work-button work-outline"
+          >
+            Повторить
+          </SaladUI.Button.button>
+          <.link
+            :if={@error == :filters && @branch}
+            patch={
+              journal_path(@organization.id, @branch.id, %{
+                "day" => Date.to_iso8601(@day),
+                "view" => @view
+              })
+            }
+            class="work-inline-link"
+          >
+            Сбросить фильтры
+          </.link>
+        </section>
+
+        <section :if={@live_action == :organizations && !@error}>
+          <h1>Организации</h1>
+          <WorkplaceLayout.invitation
+            :if={@invitation}
+            invitation={@invitation}
+            authenticated={true}
+          />
+          <p :if={@organizations == [] && !@invitation} class="work-empty work-card">
+            У вас пока нет доступных организаций. Чтобы подключиться, откройте ссылку из рабочего приглашения.
+          </p>
+          <div :if={@organizations != []} class="work-picker">
+            <label :if={length(@organizations) > 1} class="work-field">
+              <span>Поиск организации</span>
+              <input
+                id="organization-search"
+                type="search"
+                data-filter-organizations
+                placeholder="Название организации"
+              />
+            </label>
+            <ul
+              class="work-card work-choice-list"
+              aria-label="Доступные организации"
+            >
+              <li :for={org <- @organizations} data-organization-name={org.name}>
+                <.link patch={"/admin/organizations/#{org.id}"}>
+                  <strong>{org.name}</strong><span>{WorkplaceLayout.role_label(org.role)} <span aria-hidden="true">›</span></span>
+                </.link>
+              </li>
+              <li hidden data-no-organizations class="work-empty">Организации не найдены</li>
+            </ul>
+          </div>
+          <details :if={!@invitation} class="work-card work-manual-invite">
+            <summary>Ввести токен приглашения</summary>
+            <form method="post" action="/admin/invitation" class="work-stack">
+              <input
+                type="hidden"
+                name="_csrf_token"
+                value={Plug.CSRFProtection.get_csrf_token()}
+              />
+              <label class="work-field">
+                <span>Токен приглашения</span> <input name="invite" required maxlength="43" />
+              </label>
+              <SaladUI.Button.button class="work-button work-primary">Принять приглашение</SaladUI.Button.button>
+            </form>
+          </details>
+        </section>
+
+        <section :if={@live_action == :branches && @organization && !@error}>
+          <h1>Филиалы</h1>
+          <p class="work-subtitle">Выберите филиал, чтобы открыть рабочий день.</p>
+          <p :if={@branches == []} class="work-card work-empty">Нет доступных филиалов.</p>
+          <ul :if={@branches != []} class="work-card work-choice-list">
+            <li :for={branch <- @branches}>
+              <.link patch={journal_path(@organization.id, branch.id, %{})}>
+                <strong>{branch.name}</strong><span>{branch.time_zone} <span aria-hidden="true">›</span></span>
+              </.link>
+            </li>
+          </ul>
+        </section>
+
+        <section :if={@branch && !@error} id="work-journal">
+          <% params = journal_params(assigns) %>
+          <div :if={@journal_result} class="journal-save-result" role="status"
+            data-visit-id={if is_tuple(@journal_result), do: elem(@journal_result, 1)}>
+            <span>{case @journal_result do
+              :break -> "Перерыв добавлен"
+              {:moved, _} -> "Запись перенесена"
+              {:booking, _} -> "Запись создана"
+            end}</span>
+            <.link :if={is_tuple(@journal_result)} patch={visit_path(@organization.id, elem(@journal_result, 1), params)} class="work-inline-link">Открыть визит</.link>
+            <button type="button" phx-click="dismiss-journal-result" aria-label="Скрыть сообщение">×</button>
+          </div>
+          <% selected_staff = @filters[:performer_ids] || List.wrap(@filters[:performer_id]) %>
+          <h1 class="work-sr-only" id="journal-heading" tabindex="-1">{journal_title(@organization.role)}</h1>
+          <header class="journal-topline" aria-label="Управление расписанием">
+            <button
+              type="button"
+              class="journal-control journal-icon-control"
+              data-journal-rail
+              aria-controls="work-sidebar-nav"
+              aria-expanded="true"
+              aria-label="Свернуть или развернуть меню"
+              data-tooltip="Боковое меню"
+            >
+              <.journal_icon name="panel-left" />
+            </button>
+            <nav class="journal-days" aria-label="Выбор периода">
+              <.link
+                class="journal-control"
+                patch={journal_path(@organization.id, @branch.id, Map.put(params, "day", @today))}
+              >
+                Сегодня
+              </.link>
+              <span class="journal-arrows">
+                <.link
+                  class="journal-control journal-icon-control"
+                  aria-label={if @organization.role == :performer, do: "Вчера", else: "Предыдущий период"}
+                  patch={
+                    journal_path(
+                      @organization.id,
+                      @branch.id,
+                      Map.put(params, "day", Date.add(@day, -period_size(@view)))
+                    )
+                  }
+                >
+                  ‹
+                </.link>
+                <.link
+                  class="journal-control journal-icon-control"
+                  aria-label={if @organization.role == :performer, do: "Завтра", else: "Следующий период"}
+                  patch={
+                    journal_path(
+                      @organization.id,
+                      @branch.id,
+                      Map.put(params, "day", Date.add(@day, period_size(@view)))
+                    )
+                  }
+                >
+                  ›
+                </.link>
+              </span>
+            </nav>
+            <.date_filter params={params} day={@day} view={@view} selected_staff={selected_staff} />
+            <.staff_filter :if={@performers != []} performers={@performers} selected_staff={selected_staff}
+              organization_id={@organization.id} branch_id={@branch.id} params={params} />
+            <details class="journal-pop journal-settings">
+              <summary class="journal-control journal-icon-control" aria-label="Настройки журнала" data-tooltip="Настройки журнала">
+                <.journal_icon name="settings" />
+              </summary>
+              <div class="journal-pop-panel">
+                <fieldset :if={@calendar_data && @view != "list"} class="journal-scale">
+                  <legend>Масштаб</legend>
+                  <nav class="work-tabs" aria-label="Масштаб журнала">
+                    <.link :for={minutes <- [5, 10, 15]}
+                      patch={journal_path(@organization.id, @branch.id, Map.put(params, "scale", to_string(minutes)))}
+                      aria-current={if @scale == minutes, do: "true"}>
+                      {minutes} мин
+                    </.link>
+                  </nav>
+                </fieldset>
+                <nav
+                  :if={@organization.role != :performer && length(selected_staff) != 1}
+                  aria-label="Вид журнала"
+                  class="work-tabs"
+                >
+                  <.link
+                    :for={{name, label} <- [{"day", "День"}, {"list", "Список"}]}
+                    patch={journal_path(@organization.id, @branch.id, Map.put(params, "view", name))}
+                    aria-current={if @view == name, do: "page"}
+                  >
+                    {label}
+                  </.link>
+                </nav>
+                <nav :if={@calendar_data} class="work-tabs" aria-label="Цвет карточек">
+                  <.link
+                    :for={
+                      {color, label} <- [
+                        {"status", "По статусу"},
+                        {"service", "По услуге"},
+                        {"performer", "По сотруднику"}
+                      ]
+                    }
+                    class="journal-color"
+                    patch={journal_path(@organization.id, @branch.id, Map.put(params, "color", color))}
+                    aria-current={if color_mode(params["color"]) == color, do: "page"}
+                  >
+                    {label}
+                  </.link>
+                </nav>
+                <div :if={@organization.role == :performer} class="journal-performer-tools">
+                  <nav
+                    :if={length(@branches) > 1}
+                    aria-label="Выбор филиала"
+                    class="work-tabs"
+                  >
+                    <.link
+                      :for={branch <- @branches}
+                      patch={journal_path(@organization.id, branch.id, params)}
+                      aria-current={if @branch.id == branch.id, do: "page"}
+                    >
+                      {branch.name}
+                    </.link>
+                  </nav>
+                  <details id="calendar-subscription" class="admin-detail work-card">
+                    <summary>Подписать календарь</summary>
+                    <div class="work-stack">
+                      <p class="work-hint">
+                        Apple Calendar и Google Calendar получают время и название услуги. Изменения появятся после следующего обновления календаря.
+                      </p>
+                      <p :if={@feed_notice} role="status">{@feed_notice}</p>
+                      <label :if={@feed_url} class="work-field">
+                        <span>Ссылка iCalendar</span>
+                        <input id="calendar-feed-url" type="url" readonly value={@feed_url} />
+                      </label>
+                      <SaladUI.Button.button
+                        :if={@feed_url}
+                        variant="outline"
+                        type="button"
+                        class="work-button work-outline"
+                        data-copy-calendar
+                      >
+                        Скопировать ссылку
+                      </SaladUI.Button.button>
+                      <SaladUI.Button.button
+                        :if={!@feed_url}
+                        variant="outline"
+                        type="button"
+                        class="work-button work-outline"
+                        phx-click="calendar-issue"
+                        phx-disable-with="Получаем…"
+                        data-confirm={
+                          if @feed_active?,
+                            do: "Заменить ссылку? Прежняя подписка перестанет обновляться."
+                        }
+                      >
+                        {if @feed_active?, do: "Заменить ссылку", else: "Получить ссылку"}
+                      </SaladUI.Button.button>
+                      <SaladUI.Button.button
+                        :if={@feed_active?}
+                        variant="outline"
+                        type="button"
+                        class="work-button work-outline"
+                        phx-click="calendar-revoke"
+                        phx-disable-with="Отзываем…"
+                        data-confirm="Отозвать ссылку? Подписанный календарь перестанет получать обновления."
+                      >
+                        Отозвать ссылку
+                      </SaladUI.Button.button>
+                    </div>
+                  </details>
+                </div>
+                <.link
+                  :if={@organization.role != :performer}
+                  class="work-button work-primary"
+                  id="journal-new-booking"
+                  data-new-booking
+                  patch={journal_path(@organization.id, @branch.id, Map.put(params, "new", "1"))}
+                >
+                  Новая запись
+                </.link>
+                <.link
+                  :if={@organization.role != :performer}
+                  navigate={OperationsLive.path(@organization.id, :waitlist, @branch.id)}
+                  class="work-button work-outline"
+                >
+                  Лист ожидания
+                </.link>
+                <.link
+                  :if={@organization.role != :performer}
+                  navigate={
+                    OperationsLive.path(
+                      @organization.id,
+                      :windows,
+                      @branch.id,
+                      Map.take(params, ~w(day performer service))
+                    )
+                  }
+                  class="work-button work-outline"
+                >
+                  Свободные окна
+                </.link>
+                <.link
+                  :if={@organization.role != :performer && @view == "list"}
+                  navigate={OperationsLive.path(@organization.id, :visit_exchange, @branch.id, params)}
+                  class="work-button work-outline"
+                >
+                  Обмен с Excel
+                </.link>
+              </div>
+            </details>
+            <.status_filter statuses={@statuses} selected_statuses={@selected_statuses} />
+            <.link
+              :if={@organization.role in [:owner, :admin]}
+              class="journal-control journal-icon-control journal-add-person"
+              navigate={shift_path(@organization.id, @branch.id, @day, selected_staff)}
+              aria-label="Добавить сотрудника в расписание"
+              data-tooltip="Добавить сотрудника в расписание"
+            >
+              <.journal_icon name="users-round" /><span aria-hidden="true">+</span>
+            </.link>
+            <div class="journal-topline-end">
+              <.live_component :if={@organization.role in [:owner, :admin]} module={RitmicaWeb.JournalSales} id={"journal-sales-#{@branch.id}"} actor={@actor} purpose={@purpose} work_token={@work_token} organization={@organization} branch={@branch} />
+              <details class="journal-pop journal-profile">
+                <summary
+                  class="journal-control"
+                  aria-label={"Профиль · " <> @account_name}
+                  data-tooltip={@account_name}
+                >
+                  {RitmicaWeb.AdminFields.initials(@account_name)}
+                </summary>
+                <div class="journal-pop-panel">
+                  <strong>{@account_name}</strong><small>{WorkplaceLayout.role_label(@organization.role)}</small>
+                  <form method="post" action="/admin/sign-out" data-work-signout>
+                    <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
+                    <button class="journal-control" type="submit">
+                      <.journal_icon name="log-out" />Выйти
+                    </button>
+                  </form>
+                </div>
+              </details>
+            </div>
+          </header>
+          <template id="journal-booking-preview">
+            <section class="booking-preview" popover="auto" role="dialog" aria-label="Информация о записи">
+              <strong class="booking-preview-client"></strong>
+              <div class="booking-preview-statuses" role="group" aria-label="Статус визита">
+                <button :for={{status, name} <- [{"waiting", "Ожидание"}, {"arrived", "Пришёл"}, {"no_show", "Не пришёл"}, {"acknowledged", "Подтвердил"}]}
+                  type="button" data-status={status} disabled>{name}</button>
+              </div>
+              <form class="booking-preview-reason" hidden>
+                <label class="work-field">Причина неявки<input name="reason" required maxlength="255" /></label>
+                <button class="work-button work-primary">Сохранить</button>
+              </form>
+              <dl class="booking-preview-info">
+                <div data-money="total" hidden><dt>Итого</dt><dd></dd></div>
+                <div data-money="due" hidden><dt>К оплате</dt><dd></dd></div>
+                <div><dt>Детали записи</dt><dd class="booking-preview-time"></dd></div>
+                <div><dt>Цвет записи</dt><dd class="booking-preview-color"></dd></div>
+              </dl>
+              <p class="booking-preview-message" role="status">Загрузка…</p>
+            </section>
+          </template>
+          <nav :if={@view == "week" && @calendar_data} class="journal-week-nav" aria-label="Переключение недели">
+            <.link
+              :for={{offset, label, icon} <- [{-7, "Предыдущая неделя", "‹"}, {7, "Следующая неделя", "›"}]}
+              class="journal-week-arrow"
+              patch={journal_path(@organization.id, @branch.id, Map.put(params, "day", Date.add(@day, offset)))}
+              aria-label={label}
+              data-tooltip={label}
+            >{icon}</.link>
+          </nav>
+          <SaladUI.Card.card
+            :if={@calendar_data && (@view != "list" || @rows != [] || @group_rows != [])}
+            id="journal-calendar"
+            phx-hook="JournalCalendar"
+            phx-update="ignore"
+            class="work-card journal-calendar"
+            data-calendar={Jason.encode!(Map.put(@calendar_data, :scale, @scale))}
+            data-color={color_mode(params["color"])}
+            aria-label="Календарь визитов"
+          >
+          </SaladUI.Card.card>
+          <.results rows={@rows} group_rows={@group_rows} filtered?={map_size(@filters) > 0} view={@view}
+            organization_id={@organization.id} branch_id={@branch.id} time_zone={@branch.time_zone} params={params} />
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <RitmicaWeb.JournalMove.dialog :if={@move} move={@move} />
+
+  <dialog
+    :if={@new_booking && @branch && !@error}
+    id="new-booking-sheet"
+    phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
+    class="work-sheet booking-dialog"
+    aria-labelledby="new-booking-title"
+  >
+    <% return_to = journal_path(@organization.id, @branch.id, journal_params(assigns)) %>
+    <div class="work-sheet-heading">
+      <div>
+        <h2 id="new-booking-title">Новая запись</h2>
+        <p class="work-hint">{@organization.name} · {@branch.name}</p>
+      </div>
+      <.link
+        patch={return_to}
+        replace
+        data-close-visit
+        aria-label="Закрыть новую запись"
+        class="work-button work-outline work-close"
+      >
+        ×
+      </.link>
+    </div>
+    <div class="booking-editor-container">
+      <.live_component
+        module={RitmicaWeb.JournalEditor}
+        id="new-journal-entry"
+        kind={:new}
+        context={controls_context(assigns)}
+        initial={@new_booking}
+      />
+    </div>
+  </dialog>
+
+  <VisitSheet.visit_sheet
+    :if={@visit}
+    visit={@visit}
+    organization={@organization}
+    branch_name={@branch.name}
+    context={controls_context(assigns)}
+    params={journal_params(assigns)}
+    actor={@actor}
+    work_token={@work_token}
+    client_path={@client_path}
+    client_return={@client_return}
+    group_return={@group_return}
+    conversion_return={@conversion_return}
+    history={@history}
+    tab={@tab}
+    expected={@expected}
+    key={@key}
+    draft={@draft}
+    saved_comment={@saved_comment}
+    field_error={@field_error}
+    visit_notice={@visit_notice}
+  />
+
+  <dialog
+    id="work-discard"
+    phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
+    class="work-confirm work-card"
+    aria-labelledby="work-discard-title"
+  >
+    <form method="dialog" class="work-stack">
+      <h2 id="work-discard-title">Выйти без сохранения?</h2>
+      <p class="work-subtitle">Изменения в комментарии будут потеряны.</p>
+      <div class="work-confirm-actions">
+        <SaladUI.Button.button variant="outline" class="work-button work-outline" value="keep" autofocus>
+          Продолжить редактирование
+        </SaladUI.Button.button>
+        <SaladUI.Button.button variant="destructive" class="work-button work-danger" value="discard">Выйти без сохранения</SaladUI.Button.button>
+      </div>
+    </form>
+  </dialog>
+</div>

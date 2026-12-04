@@ -12,6 +12,22 @@ defmodule Ritmica.ClientLogin.Providers do
   @callback verify(atom(), struct(), map(), map()) ::
               {:ok, map() | :confirmed} | {:error, atom()}
 
+  def configured?(org, :sms), do: SMSAero.configured?(org)
+  def configured?(org, :call), do: present?(settings(org, :call), :api_id)
+  def configured?(org, :vk), do: present?(settings(org, :vk), :client_id)
+
+  def configured?(org, :telegram) do
+    config = settings(org, :telegram)
+    present?(config, :client_id) and present?(config, :client_secret)
+  end
+
+  defp present?(config, key) do
+    case config && config[key] do
+      value when is_binary(value) -> String.trim(value) != ""
+      _ -> false
+    end
+  end
+
   def start(:sms, org, _state, phone, code) do
     case SMSAero.send(org.id, phone, "Код входа Ritmica: " <> code) do
       {:ok, id} -> {:ok, %{"id" => id}, %{action: "enter_code"}}

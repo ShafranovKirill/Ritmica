@@ -1,0 +1,42 @@
+.report-main { min-width: 0; }
+.report-filters { display: flex; flex-wrap: wrap; gap: .85rem; align-items: end; }
+.report-filters .work-field { flex: 1 1 9rem; max-width: 20rem; }
+.report-sheet { width: min(100vw, 34rem); }
+.report-heading, .report-branch-option { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.report-heading { justify-content: space-between; }
+.report-details { display: grid; grid-template-columns: minmax(13rem, 1fr) minmax(0, 3fr); gap: 1rem; align-items: start; }
+.report-table { overflow-x: auto; }
+.report-table table { width: 100%; border-collapse: collapse; }
+.report-table th, .report-table td { padding: .7rem .55rem; text-align: start; border-block-end: 1px solid var(--border); }
+.report-table th { font-size: .85rem; font-weight: 650; color: var(--muted); }
+@media (max-width: 740px) {
+  .report-main .work-tabs { flex-wrap: wrap; }
+  .report-details { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .report-filters .work-field { max-width: none; }
+}
+
+.report-branches { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem 1rem; padding: .5rem 0 0; border: 0; min-width: 0; }
+.report-branches legend { font-size: .875rem; font-weight: 600; }
+.report-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .85rem; }
+.report-metric { display: flex; flex-direction: column; gap: .4rem; }
+.report-metric h3 { font-size: .875rem; margin: 0; }
+.report-metric strong { font-size: 1.4rem; line-height: 1.2; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.report-zone { display: block; font-weight: 400; }
+.report-breakdown { margin: 0; font-variant-numeric: tabular-nums; }
+.report-breakdown div { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-top: 1px solid var(--border); }
+.report-breakdown dd { margin: 0; text-align: right; }
+.report-breakdown .payroll-total { font-weight: 700; }
+.payroll-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem); align-items: start; gap: .85rem; }
+.payroll-reasons { display: grid; gap: .65rem; padding: 0; margin: 0; list-style: none; overflow-wrap: anywhere; }
+.payroll-reasons span { display: block; }
+#reports-screen .report-table tbody th, #reports-screen .report-table tfoot :is(th, td) { padding: .7rem .75rem; text-align: left; }
+#reports-screen .report-table tfoot { border-top: 1px solid var(--border); font-weight: 600; }
+@media (max-width: 850px) {
+  .report-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .payroll-workspace { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 450px) {
+  .report-metric strong { font-size: 1.1rem; }
+}

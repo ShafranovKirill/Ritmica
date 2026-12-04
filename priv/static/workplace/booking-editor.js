@@ -1,0 +1,99 @@
+export const bookingEditor = {
+  mounted() {
+    this.onClick = event => {
+      const tab = event.target.closest("[data-booking-tab]");
+      if (tab) this.selectPanel(tab.dataset.bookingTab);
+      if (event.target.closest("[data-booking-submit]")) this.checkBooking(event);
+    };
+    this.onKeydown = event => {
+      const tab = event.target.closest("[data-booking-tab]");
+      if (!tab || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      const tabs = [...this.el.querySelectorAll("[data-booking-tab]")];
+      let index = tabs.indexOf(tab) + (event.key === "ArrowLeft" ? -1 : 1);
+      if (event.key === "Home") index = 0;
+      if (event.key === "End") index = tabs.length - 1;
+      const next = tabs[(index + tabs.length) % tabs.length];
+      event.preventDefault();
+      this.selectPanel(next.dataset.bookingTab);
+      next.focus();
+    };
+    this.onSubmit = event => {
+      if (event.target.matches(".booking-fields")) this.checkBooking(event);
+    };
+    this.onInvalid = event => {
+      // A native submit can validate several hidden panels in the same pass.
+      if (!event.target.closest(".booking-fields")) return;
+      event.preventDefault();
+      if (this.showingInvalid) return;
+      this.showingInvalid = true;
+      queueMicrotask(() => { this.showingInvalid = false; });
+      this.showIssue(event.target.closest("[data-booking-panel]").dataset.bookingPanel,
+        event.target.validationMessage, event.target);
+    };
+    this.onInput = () => {
+      this.el.querySelector("[data-booking-validation]").hidden = true;
+    };
+    this.el.addEventListener("click", this.onClick, true);
+    this.el.addEventListener("keydown", this.onKeydown);
+    this.el.addEventListener("submit", this.onSubmit, true);
+    this.el.addEventListener("invalid", this.onInvalid, true);
+    this.el.addEventListener("input", this.onInput);
+    this.updated();
+  },
+
+  updated() {
+    if (this.source !== this.el.dataset.source) {
+      this.source = this.el.dataset.source;
+      this.panel = this.el.dataset.initialPanel;
+    }
+    this.selectPanel(this.panel);
+  },
+
+  selectPanel(panel) {
+    if (this.panel !== panel) this.el.querySelector(".booking-workspace").scrollTop = 0;
+    this.panel = this.el.dataset.panel = panel;
+    for (const tab of this.el.querySelectorAll("[data-booking-tab]")) {
+      const active = tab.dataset.bookingTab === panel;
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+    }
+  },
+
+  showIssue(panel, text, field) {
+    this.selectPanel(panel);
+    const message = this.el.querySelector("[data-booking-validation]");
+    message.textContent = text;
+    message.hidden = false;
+    field?.focus();
+  },
+
+  checkBooking(event) {
+    const form = this.el.querySelector(".booking-fields");
+    // Run in workflow order, including empty search results with no radio inputs.
+    for (const [panel, name, message] of [
+      ["time", "performer", "Выберите сотрудника."],
+      ["time", "day", "Укажите дату записи."],
+      ["time", "time", "Укажите время начала."],
+      ["service", "service", "Выберите услугу."],
+      ["customer", "customer", "Выберите клиента или создайте нового."]
+    ]) {
+      const section = this.el.querySelector(`[data-booking-panel="${panel}"]`);
+      if (!section) continue;
+      const field = form.querySelector(`[name="entry[${name}]"]`);
+      const radio = panel !== "time";
+      if (radio ? form.querySelector(`input[name="entry[${name}]"]:checked`) : field?.validity.valid) continue;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.showIssue(panel, message, (field?.type !== "hidden" && field) || section.querySelector("input,button"));
+      return;
+    }
+  },
+
+  destroyed() {
+    this.el.removeEventListener("click", this.onClick, true);
+    this.el.removeEventListener("keydown", this.onKeydown);
+    this.el.removeEventListener("submit", this.onSubmit, true);
+    this.el.removeEventListener("invalid", this.onInvalid, true);
+    this.el.removeEventListener("input", this.onInput);
+  }
+};

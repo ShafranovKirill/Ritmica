@@ -1,0 +1,299 @@
+<dialog
+  id="visit-sheet"
+  phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
+  class="work-sheet saved-visit-dialog"
+  aria-labelledby="visit-title"
+  data-visit-id={@visit.id}
+>
+  <% return_to = journal_path(@organization.id, @visit.branch_id, @params) %>
+  <% status =
+    cond do
+      @visit.rescheduled_to_id -> :rescheduled
+      @visit.status == :completed -> :completed
+      true -> @visit.attendance
+    end %>
+  <% duration = DateTime.diff(@visit.ends_at, @visit.starts_at, :minute) %>
+  <header class="work-sheet-heading saved-visit-heading">
+    <div>
+      <p class="work-context-caption">{@organization.name} · {@branch_name}</p>
+      <h2 id="visit-title">Запись №{@visit.id}</h2>
+    </div>
+    <.link
+      class="work-button work-outline work-close"
+      patch={if !@client_return && !@group_return && !@conversion_return, do: return_to}
+      navigate={@conversion_return || @group_return || @client_return}
+      replace
+      data-close-visit
+      aria-label="Закрыть визит"
+    >
+      ×
+    </.link>
+  </header>
+  <div class="work-connection work-alert" role="status">
+    Связь с кабинетом потеряна. Черновик сохранён в этой вкладке.
+  </div>
+  <p :if={@visit_notice} class="work-alert work-visit-notice" role="status">
+    {@visit_notice}
+  </p>
+  <fieldset id={"visit-panels-#{@visit.id}"} class="saved-visit-switcher" phx-update="ignore">
+    <legend class="work-sr-only">Раздел записи</legend>
+    <label :for={
+      {key, label} <- [{"time", "Детали"}, {"service", "Услуга"}, {"client", "Клиент"}]
+    }>
+      <input type="radio" name="visit-panel" value={key} checked={key == "service"} />
+      <span>{label}</span>
+    </label>
+  </fieldset>
+  <div class="saved-visit-workspace">
+    <section class="saved-visit-time saved-visit-section" aria-labelledby="saved-visit-details">
+      <h3 id="saved-visit-details">Детали записи</h3>
+      <dl class="saved-visit-facts">
+        <div>
+          <dt>Сотрудник</dt>
+          <dd>{@visit.performer.name}</dd>
+        </div>
+        <div>
+          <dt>Дата</dt>
+          <dd>{Calendar.strftime(@visit.starts_at, "%d.%m.%Y")}</dd>
+        </div>
+        <div>
+          <dt>Время</dt>
+          <dd>
+            {Calendar.strftime(@visit.starts_at, "%H:%M")}–{Calendar.strftime(
+              @visit.ends_at,
+              "%H:%M"
+            )} <small>· {duration} мин</small>
+          </dd>
+        </div>
+      </dl>
+      <.form
+        :let={f}
+        :if={@visit.can_edit_comment}
+        for={to_form(%{"revision" => @expected, "key" => @key, "comment" => @draft})}
+        id={"visit-comment-#{@visit.id}"}
+        data-draft={"ritmica/work/#{@actor}/#{@organization.id}/#{@visit.id}"}
+        data-saved-comment={@saved_comment}
+        data-current-revision={@visit.revision}
+        data-server-revision={@expected}
+        phx-hook="CommentDraft"
+        phx-change="validate-comment"
+        phx-auto-recover="ignore"
+        phx-submit="save-comment"
+      >
+        <input type="hidden" name={f[:revision].name} value={f[:revision].value} />
+        <input type="hidden" name={f[:key].name} value={f[:key].value} />
+        <div class="work-field">
+          <label for="visit-comment-input">Комментарий к записи</label>
+          <textarea
+            id="visit-comment-input"
+            phx-debounce="250"
+            name={f[:comment].name}
+            rows="5"
+            maxlength="5000"
+            aria-invalid={if @field_error, do: "true"}
+            aria-describedby={
+              if @field_error,
+                do: "visit-comment-hint visit-comment-error",
+                else: "visit-comment-hint"
+            }
+          >{Phoenix.HTML.Form.normalize_value("textarea", f[:comment].value)}</textarea>
+          <span id="visit-comment-hint" class="work-hint">До 5000 символов.</span>
+          <span
+            :if={@field_error}
+            id="visit-comment-error"
+            class="work-field-error"
+            role="alert"
+          >
+            {@field_error}
+          </span>
+        </div>
+        <div
+          class="work-conflict work-alert"
+          hidden={@expected == @visit.revision}
+          data-comment-conflict
+        >
+          <strong>Визит изменился</strong>
+          <p>
+            Актуальный комментарий: <span data-current-comment>{@visit.comment || "Пусто"}</span>
+          </p>
+          <SaladUI.Button.button
+            variant="outline"
+            type="button"
+            class="work-button work-outline"
+            data-rebase-comment
+          >
+            Применить к актуальной версии
+          </SaladUI.Button.button>
+        </div>
+        <p class="work-hint" data-pending-save hidden role="status">
+          Проверяем результат сохранения…
+        </p>
+      </.form>
+      <div :if={!@visit.can_edit_comment} class="work-visit-readonly">
+        <h3>Комментарий к записи</h3>
+        <p>{@visit.comment || "Комментария пока нет."}</p>
+      </div>
+    </section>
+    <section
+      class="saved-visit-service saved-visit-section"
+      aria-label="Услуга и действия"
+    >
+      <nav class="work-tabs work-visit-tabs" aria-label="Карточка визита">
+        <.link
+          patch={visit_path(@organization.id, @visit.id, @params)}
+          replace
+          aria-current={if @tab == "details", do: "page"}
+        >
+          Визит
+        </.link>
+        <.link
+          patch={visit_path(@organization.id, @visit.id, Map.put(@params, "tab", "notes"))}
+          replace
+          aria-current={if @tab == "notes", do: "page"}
+        >
+          Заметки
+        </.link>
+        <.link
+          patch={visit_path(@organization.id, @visit.id, Map.put(@params, "tab", "history"))}
+          replace
+          aria-current={if @tab == "history", do: "page"}
+        >
+          История
+        </.link>
+      </nav>
+      <section :if={@tab == "details"} class="saved-visit-order">
+        <div class="saved-visit-order-heading">
+          <h3>Услуга</h3>
+          <SaladUI.Badge.badge class="work-badge" data-status={status}>
+            {status_label(status)}
+          </SaladUI.Badge.badge>
+        </div>
+        <dl class="saved-service-item">
+          <dt>{@visit.service}</dt>
+          <dd>{RitmicaWeb.AdminFields.booking_price(@visit.price_minor, @visit.currency)}</dd>
+        </dl>
+        <dl :if={@visit.discount} class="saved-service-item">
+          <dt>Исходная цена</dt>
+          <dd>{RitmicaWeb.AdminFields.booking_price(@visit.discount["base_minor"], @visit.currency)}</dd>
+          <dt>Применённые скидки</dt>
+          <dd>{Enum.map_join(@visit.discount["rules"], ", ", &"#{&1["name"]} · #{&1["percent"]}%")}</dd>
+        </dl>
+      </section>
+      <.live_component
+        :if={@tab == "details"}
+        module={RitmicaWeb.JournalEditor}
+        id={"visit-actions-#{@visit.id}"}
+        kind={:visit}
+        context={@context}
+        initial={nil}
+      />
+      <.live_component
+        :if={@tab == "notes"}
+        module={RitmicaWeb.JournalEditor}
+        id={"visit-notes-#{@visit.id}"}
+        kind={:notes}
+        context={@context}
+        initial={nil}
+      />
+      <section :if={@tab == "history"} aria-label="История визита">
+        <p :if={@history == []} class="work-empty work-card">В истории пока нет событий.</p>
+        <ol :if={@history != []} class="work-history">
+          <li :for={event <- Enum.reverse(@history)}>
+            <time datetime={DateTime.to_iso8601(event.inserted_at)}>
+              {local(event.inserted_at, @visit.timezone, "%d.%m.%Y %H:%M")}
+            </time>
+            <strong>{event_label(event.kind)}</strong>
+            <span :if={event.actor_id} class="work-hint">
+              {event.actor_name || "Сотрудник №#{event.actor_id}"}
+            </span>
+            <p :if={event.kind == :comment_changed} class="work-history-change">
+              {event.change["current"] || "Комментарий очищен"}
+            </p>
+            <p
+              :if={event.reason && event.kind in [:no_show, :cancelled, :attendance_corrected]}
+              class="work-history-change"
+            >
+              {event.reason}
+            </p>
+            <.link
+              :if={event.related_booking_id}
+              patch={visit_path(@organization.id, event.related_booking_id, @params)}
+              replace
+              data-visit-exit
+              class="work-inline-link"
+            >
+              Связанный визит
+            </.link>
+          </li>
+        </ol>
+      </section>
+    </section>
+    <section class="saved-visit-client saved-visit-section" aria-labelledby="saved-visit-client">
+      <h3 id="saved-visit-client">Клиент</h3>
+      <div class="saved-client-identity">
+        <SaladUI.Avatar.avatar class="ops-avatar" aria-hidden="true">
+          {RitmicaWeb.AdminFields.initials(@visit.customer.name)}
+        </SaladUI.Avatar.avatar>
+        <strong>{@visit.customer.name}</strong>
+      </div>
+      <dl :if={@visit.customer[:phone]} class="saved-visit-facts">
+        <div>
+          <dt>Телефон</dt>
+          <dd><a href={"tel:" <> @visit.customer.phone}>{@visit.customer.phone}</a></dd>
+        </div>
+      </dl>
+      <.link
+        :if={@client_path}
+        navigate={@client_path}
+        data-visit-exit
+        class="work-button work-outline saved-client-link"
+      >
+        Карточка клиента
+      </.link>
+      <.live_component
+        :if={@tab == "details" && @visit.status == :completed && @organization.role in [:owner, :admin] && :crm in @organization.enabled_blocks}
+        module={RitmicaWeb.VisitBonus}
+        id={"visit-bonus-#{@visit.id}"}
+        actor={@actor}
+        org={@organization.id}
+        visit={@visit.id}
+        customer={@visit.customer.id}
+        work_token={@work_token}
+      />
+      <.live_component
+        :if={@tab == "details" && @organization.role in [:owner, :admin]}
+        module={RitmicaWeb.VisitFinance}
+        id={"visit-finance-#{@visit.id}"}
+        actor={@actor}
+        org={@organization.id}
+        visit={@visit.id}
+        work_token={@work_token}
+      />
+    </section>
+  </div>
+  <div class="work-sheet-footer">
+    <.link
+      patch={if !@client_return && !@group_return && !@conversion_return, do: return_to}
+      navigate={@conversion_return || @group_return || @client_return}
+      replace
+      class="work-button work-outline"
+      data-close-visit
+    >
+      {cond do
+        @conversion_return -> "Вернуться к конверсиям"
+        @group_return -> "Вернуться к участникам"
+        @client_return -> "Вернуться к клиенту"
+        true -> "Вернуться в журнал"
+      end}
+    </.link>
+    <SaladUI.Button.button
+      :if={@visit.can_edit_comment}
+      form={"visit-comment-#{@visit.id}"}
+      class="work-button work-primary"
+      type="submit"
+      data-save-comment
+    >
+      <span class="work-save-label">Сохранить комментарий</span><span class="work-save-progress">Сохранение…</span>
+    </SaladUI.Button.button>
+  </div>
+</dialog>

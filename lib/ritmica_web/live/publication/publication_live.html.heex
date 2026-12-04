@@ -1,0 +1,557 @@
+<div id="publication-editor" class="admin-screen" phx-hook="AdminForms">
+  <div class="work-shell">
+    <RitmicaWeb.WorkplaceSidebar.sidebar
+      operator={@live_action == :operator}
+      actor={@actor}
+      work_token={@work_token}
+      organization={if @live_action == :staff && @data, do: @data.org}
+      branch={@data && @data.branch}
+      branches={if @data, do: @data.branches, else: []}
+      section={if @live_action == :operator, do: :organizations, else: :publication}
+    />
+    <div class="work-workspace">
+      <main class="work-main admin-main admin-stack">
+        <p :if={@notice} class="work-alert" role="status">{@notice}</p>
+        <div :if={@data} class="admin-stack">
+          <% section = tab(@data, @tab, @live_action) %>
+          <div class="admin-heading">
+            <div>
+              <.link
+                class="work-inline-link"
+                navigate={
+                  if @live_action == :operator,
+                    do: "/operator/organizations/#{@data.org.id}/site",
+                    else: "/admin/organizations/#{@data.org.id}"
+                }
+              >
+                {@data.org.name}
+              </.link>
+              <h1>Онлайн-запись</h1>
+            </div>
+            <div class="admin-actions">
+              <span :if={@data.page} class="admin-tag">Черновик {@data.page.revision}</span>
+              <span :if={@data.published} class="admin-tag">
+                Версия {@data.published.version} опубликована
+              </span>
+            </div>
+          </div>
+          <nav
+            :if={@data.editor}
+            class="admin-tabs"
+            aria-label="Настройки онлайн-записи"
+          >
+            <.link
+              :for={{key, title} <- editor_tabs(@live_action)}
+              patch={editor_path(@live_action, @data, key)}
+              aria-current={if key == section, do: "page"}
+            >
+              {title}
+            </.link>
+          </nav>
+
+          <form
+            :if={@data.editor}
+            id="publication-settings"
+            phx-change="change"
+            phx-submit="save"
+            class="admin-stack"
+            hidden={section in ~w(links preview)}
+          >
+            <SaladUI.Card.card
+              class="work-card admin-card admin-stack"
+              hidden={section != "scenario"}
+            >
+              <h2>Как клиент записывается</h2>
+              <div class="publication-choices">
+                <label
+                  :for={{key, title, description} <- @scenarios}
+                  :if={key != "group_schedule" || @data.groups}
+                  class="publication-choice"
+                >
+                  <span><strong>{title}</strong><small>{description}</small></span>
+                  <input
+                    type="radio"
+                    name="settings[scenario]"
+                    value={key}
+                    checked={@values["scenario"] == key}
+                  />
+                </label>
+              </div>
+              <ol :if={@values["scenario"] != "group_schedule"} class="publication-steps">
+                <li :for={
+                  step <-
+                    if(@values["scenario"] == "performer_first",
+                      do: ["Филиал", "Специалист", "Услуга"],
+                      else: ["Филиал", "Услуга", "Специалист"]
+                    ) ++ ["Дата и время", "Контакты", "Подтверждение"]
+                }>
+                  {step}
+                </li>
+              </ol>
+              <div class="admin-form-grid" hidden={@values["scenario"] != "preselected"}>
+                <.field
+                  name="settings[service]"
+                  label="Услуга"
+                  type="select"
+                  value={@values["service"]}
+                  options={@data.services}
+                />
+                <.field
+                  name="settings[performer]"
+                  label="Специалист"
+                  type="select"
+                  value={@values["performer"]}
+                  options={@data.performers}
+                />
+              </div>
+              <.toggle
+                name="settings[specific]"
+                label="Клиент выбирает конкретного специалиста"
+                checked={@values["specific"]}
+              />
+              <.toggle
+                :if={@data.groups}
+                name="settings[groups]"
+                label="Показывать расписание групп"
+                checked={@values["groups"]}
+              />
+            </SaladUI.Card.card>
+
+            <SaladUI.Card.card
+              class="work-card admin-card admin-stack"
+              hidden={section != "fields"}
+            >
+              <h2>Поля клиента</h2>
+              <p class="work-hint">
+                Имя и телефон нужны для создания записи. Email для писем подтверждается отдельно.
+              </p>
+              <div class="publication-table">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Поле</th>
+                      <th scope="col">Показывать</th>
+                      <th scope="col">Обязательно</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr :for={{key, title} <- @fields}>
+                      <th scope="row">{title}</th>
+                      <td>
+                        <.toggle
+                          name={"settings[fields][#{key}][visible]"}
+                          label={"Показывать: #{title}"}
+                          silent
+                          checked={
+                            key in ~w(name phone) ||
+                              get_in(@values, ["fields", key, "visible"]) == true
+                          }
+                          locked={key in ~w(name phone)}
+                        />
+                      </td>
+                      <td>
+                        <.toggle
+                          name={"settings[fields][#{key}][required]"}
+                          label={"Обязательно: #{title}"}
+                          silent
+                          checked={
+                            key in ~w(name phone) ||
+                              get_in(@values, ["fields", key, "required"]) == true
+                          }
+                          locked={key in ~w(name phone)}
+                        />
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h2>Согласия</h2>
+              <fieldset
+                :for={{row, index} <- Enum.with_index(@values["consents"])}
+                class="admin-detail admin-card admin-stack"
+              >
+                <legend>
+                  {if row["purpose"] == "marketing",
+                    do: "Маркетинговое согласие",
+                    else: "Согласие #{index + 1}"}
+                </legend>
+                <input
+                  type="hidden"
+                  name={"settings[consents][#{index}][purpose]"}
+                  value={row["purpose"] || ""}
+                />
+                <.field
+                  name={"settings[consents][#{index}][text]"}
+                  label="Текст согласия"
+                  type="textarea"
+                  value={row["text"]}
+                  maxlength="1000"
+                />
+                <.field
+                  name={"settings[consents][#{index}][url]"}
+                  label="Ссылка на условия"
+                  type="text"
+                  value={row["url"]}
+                  maxlength="2048"
+                />
+                <div class="admin-actions">
+                  <.toggle
+                    name={"settings[consents][#{index}][required]"}
+                    label="Обязательное согласие"
+                    checked={row["required"] == true}
+                  />
+                  <button
+                    type="button"
+                    class="work-button work-outline"
+                    phx-click="remove-consent"
+                    phx-value-index={index}
+                  >
+                    Убрать
+                  </button>
+                </div>
+              </fieldset>
+              <div class="admin-actions">
+                <button type="button" class="work-button work-outline" phx-click="add-consent">
+                  Добавить согласие
+                </button>
+                <button
+                  :if={!Enum.any?(@values["consents"], &(&1["purpose"] == "marketing"))}
+                  type="button"
+                  class="work-button work-outline"
+                  phx-click="add-consent"
+                  phx-value-purpose="marketing"
+                >
+                  Добавить маркетинговое согласие
+                </button>
+              </div>
+            </SaladUI.Card.card>
+
+            <SaladUI.Card.card
+              class="work-card admin-card admin-stack"
+              hidden={section != "login"}
+            >
+              <h2>Режим записи</h2>
+              <.field
+                name="settings[mode]"
+                label="Подтверждение клиента"
+                type="select"
+                value={@values["mode"]}
+                options={[
+                  {"Гостевая запись", "guest"},
+                  {"Подтверждение контакта обязательно", "verified"}
+                ]}
+              />
+              <p class="work-hint">
+                Вход по email открывает личный кабинет. Для обязательного подтверждения нужен способ, поддерживающий телефон.
+              </p>
+              <div :for={{key, label} <- @methods} class="publication-method">
+                <.toggle name={"settings[#{key}]"} label={label} checked={@values[key]} />
+                <span class="admin-tag">
+                  {if ClientLogin.configured?(
+                        @data.org.id,
+                        if(key == "email_login", do: "email", else: key)
+                      ), do: "Настроен", else: "Канал не настроен"}
+                </span>
+              </div>
+            </SaladUI.Card.card>
+
+            <SaladUI.Card.card
+              class="work-card admin-card admin-stack"
+              hidden={section != "theme"}
+            >
+              <h2>Фирменное оформление</h2>
+              <.field
+                name="settings[name]"
+                label="Публичное название"
+                value={@values["name"]}
+                maxlength="160"
+              />
+              <.field
+                name="settings[description]"
+                label="О студии"
+                type="textarea"
+                value={@values["description"]}
+                maxlength="2000"
+              />
+              <.field
+                name="settings[contacts]"
+                label="Публичные контакты"
+                type="textarea"
+                value={@values["contacts"]}
+                maxlength="500"
+              />
+              <.field
+                name="settings[color]"
+                label="Цвет акцента"
+                type="color"
+                value={@values["color"]}
+              />
+              <div class="admin-stack">
+                <label class="work-field">
+                  <span>Логотип</span>
+                  <.live_file_input upload={@uploads.logo} />
+                  <small class="work-hint">PNG, JPEG или WebP до 14 КБ</small>
+                </label>
+                <div :for={entry <- @uploads.logo.entries} class="admin-actions">
+                  <progress value={entry.progress} max="100">{entry.progress}%</progress>
+                  <span :for={error <- upload_errors(@uploads.logo, entry)} class="admin-error">
+                    {upload_message(error)}
+                  </span>
+                  <button
+                    type="button"
+                    class="work-button work-outline"
+                    phx-click="cancel-logo"
+                    phx-value-ref={entry.ref}
+                  >
+                    Удалить файл
+                  </button>
+                </div>
+                <p :for={error <- upload_errors(@uploads.logo)} class="admin-error">
+                  {upload_message(error)}
+                </p>
+                <div :if={PublicPage.logo(@values["logo"])} class="admin-actions">
+                  <img
+                    class="publication-logo"
+                    src={PublicPage.logo(@values["logo"])}
+                    alt="Текущий логотип"
+                  />
+                  <button type="button" class="work-button work-outline" phx-click="remove-logo">
+                    Убрать логотип
+                  </button>
+                </div>
+              </div>
+              <.toggle
+                :if={@live_action == :operator}
+                name="settings[branding]"
+                label="Показывать подпись Ritmica"
+                checked={@values["branding"]}
+              />
+              <p :if={@live_action == :operator} class="work-hint">
+                Отключайте подпись после согласования со студией.
+              </p>
+              <.field
+                :if={@live_action == :operator}
+                name="settings[origins]"
+                label="Разрешённые сайты для встраивания"
+                type="textarea"
+                placeholder="https://studio.example"
+                value={@values["origins"]}
+              />
+            </SaladUI.Card.card>
+            <SaladUI.Card.card
+              :if={@live_action == :operator}
+              class="work-card admin-card admin-stack"
+              hidden={section != "layout"}
+            >
+              <h2>Страница студии</h2>
+              <ul class="publication-layout-list">
+                <li>
+                  <.link patch={editor_path(@live_action, @data, "theme")}>
+                    Главная и контакты
+                  </.link>
+                </li>
+                <li>
+                  <.toggle
+                    name="settings[show_services]"
+                    label="Показывать раздел «Услуги»"
+                    checked={@values["show_services"]}
+                  />
+                </li>
+                <li :if={@values["show_services"]}>
+                  <fieldset class="admin-stack">
+                    <legend>Услуги на странице</legend>
+                    <label
+                      :for={{label, id} <- @data.services}
+                      :if={is_integer(id)}
+                      class="publication-toggle"
+                    >
+                      <input
+                        type="checkbox"
+                        name="settings[services_scope][]"
+                        value={id}
+                        checked={to_string(id) in List.wrap(@values["services_scope"])}
+                      />
+                      {label}
+                    </label>
+                  </fieldset>
+                </li>
+                <li>
+                  <.toggle
+                    name="settings[show_team]"
+                    label="Показывать раздел «Команда»"
+                    checked={@values["show_team"]}
+                  />
+                </li>
+                <li :if={@values["show_team"]}>
+                  <fieldset class="admin-stack">
+                    <legend>Специалисты на странице</legend>
+                    <label
+                      :for={{label, id} <- @data.performers}
+                      :if={is_integer(id)}
+                      class="publication-toggle"
+                    >
+                      <input
+                        type="checkbox"
+                        name="settings[team_scope][]"
+                        value={id}
+                        checked={to_string(id) in List.wrap(@values["team_scope"])}
+                      />
+                      {label}
+                    </label>
+                  </fieldset>
+                </li>
+                <li>
+                  <.link patch={editor_path(@live_action, @data, "scenario")}>Запись</.link>
+                </li>
+              </ul>
+              <p class="work-hint">Без выбора в разделах показывается весь публичный каталог.</p>
+            </SaladUI.Card.card>
+            <div class="publication-save">
+              <button
+                :if={@data.page && @revision != @data.page.revision}
+                type="button"
+                phx-click="reload"
+                class="work-button work-outline"
+              >
+                Загрузить актуальную ревизию
+              </button>
+              <SaladUI.Button.button
+                class="work-button work-primary"
+                phx-disable-with="Сохраняем…"
+              >
+                Сохранить черновик
+              </SaladUI.Button.button>
+            </div>
+          </form>
+
+          <section :if={section == "preview"} class="admin-stack">
+            <p :if={!@data.page} class="work-card work-empty">
+              Сохраните черновик, чтобы открыть предпросмотр.
+            </p>
+            <div :if={@data.page} class="publication-preview">
+              <PublicPage.preview
+                content={@data.page.content}
+                name={@data.org.name}
+                catalog={@data.preview}
+              />
+            </div>
+            <form
+              :if={@data.page && @live_action == :staff}
+              id="publication-ready"
+              phx-submit="ready"
+              class="admin-actions"
+            >
+              <input type="hidden" name="revision" value={@data.page.revision} />
+              <SaladUI.Button.button
+                class="work-button work-primary"
+                disabled={
+                  @data.page.ready_revision == @data.page.revision || @values != values(@data)
+                }
+                phx-disable-with="Передаём…"
+              >
+                Готово к публикации
+              </SaladUI.Button.button>
+              <span :if={@data.page.ready_revision == @data.page.revision} class="admin-tag">
+                Передано оператору
+              </span>
+            </form>
+          </section>
+
+          <section :if={section == "links"} class="work-card admin-card admin-stack">
+            <h2>Ссылки и встраивание</h2>
+            <p :if={!@data.published} class="work-hint">Страница ещё не опубликована.</p>
+            <div :if={@data.published} class="admin-stack" id="publication-links">
+              <div class="admin-actions">
+                <a
+                  href={@data.published.url}
+                  class="work-button work-primary"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  Открыть страницу
+                </a>
+                <button
+                  type="button"
+                  class="work-button work-outline"
+                  data-copy-field="publication-link"
+                >
+                  Скопировать ссылку
+                </button>
+              </div>
+              <label class="work-field">
+                <span>Постоянная ссылка</span>
+                <input id="publication-link" readonly value={@data.published.url} />
+              </label>
+              <form id="publication-preselection" phx-change="choose-link" class="admin-form-grid">
+                <.field
+                  :for={
+                    {key, label, source} <- [
+                      {"branch_id", "Филиал", :branch},
+                      {"service_id", "Услуга", :service},
+                      {"performer_id", "Специалист", :performer}
+                    ]
+                  }
+                  name={key}
+                  label={label}
+                  type="select"
+                  value={@selection[key]}
+                  options={link_options(@data.catalog, source)}
+                />
+                <.field
+                  name="embed"
+                  label="Способ размещения"
+                  type="select"
+                  value={@embed}
+                  options={
+                    [
+                      {"Кнопка", "button"},
+                      {"Всплывающий виджет", "modal"},
+                      {"Встроенный блок", "inline"}
+                    ] ++
+                      if(@data.groups && "group_schedule" in @data.published.content["paths"],
+                        do: [{"Расписание групп", "groups"}],
+                        else: []
+                      )
+                  }
+                />
+              </form>
+              <% url = link(@data.published.url, @selection) %>
+              <label class="work-field">
+                <span>Ссылка с предвыбором</span>
+                <input id="publication-preselected" readonly value={url} />
+              </label>
+              <div class="admin-actions">
+                <button
+                  type="button"
+                  class="work-button work-outline"
+                  data-copy-field="publication-preselected"
+                >
+                  Скопировать ссылку с предвыбором
+                </button>
+              </div>
+              <p
+                :if={@embed != "button" && @data.published.content["origins"] == []}
+                class="work-alert"
+              >
+                Для встраивания оператору нужно разрешить адрес внешнего сайта.
+              </p>
+              <label class="work-field">
+                <span>Код для сайта</span><textarea id="publication-code" readonly rows="4">{embed_code(url, @embed)}</textarea>
+              </label>
+              <div class="admin-actions">
+                <button
+                  type="button"
+                  class="work-button work-outline"
+                  data-copy-field="publication-code"
+                >
+                  Скопировать код
+                </button>
+              </div>
+              <p class="work-hint" role="status" data-copy-feedback></p>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+</div>

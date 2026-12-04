@@ -1,0 +1,259 @@
+defmodule Ritmica.Scheduling.BookingAllocation do
+  @moduledoc false
+
+  import Ecto.Query
+  import Ritmica.Scheduling.BookingScope, only: [identity: 1]
+
+  alias Ritmica.{Passes, Payments, Repo, Scheduling}
+  alias Ritmica.Scheduling.{Booking, Calendar, Event, Occupancy, Offers, Projection, Session}
+
+  def create_all(scope, customer_id, requests, context, original_id, old_spans, funding \\ :none) do
+    results =
+      Enum.map(requests, fn request ->
+        {request, create(scope, customer_id, request, context, original_id)}
+      end)
+
+    conflicts =
+      for {request, {:error, :unavailable}} <- results, do: Map.drop(request, [:comment])
+
+    failure =
+      Enum.find_value(results, fn
+        {_, {:error, reason}} when reason != :unavailable -> {:error, reason}
+        _ -> nil
+      end)
+
+    cond do
+      failure ->
+        failure
+
+      conflicts != [] ->
+        {:error, {:unavailable, Enum.uniq(conflicts)}}
+
+      true ->
+        {bookings, spans} =
+          Enum.unzip(for {_, {:ok, booking, span}} <- results, do: {booking, span})
+
+        with {:ok, held} <- fund(bookings, funding),
+             :ok <- record_created(bookings, held, original_id),
+             :ok <- Projection.invalidate_spans(spans ++ old_spans) do
+          {:ok, Enum.map(bookings, & &1.id)}
+        end
+    end
+  end
+
+  defp create(scope, customer_id, request, context, original_id) do
+    branch = context.branches[request.branch_id]
+
+    with {:ok, terms} <- allocate(scope, branch, request, customer_id, context),
+         {:ok, booking} <- insert_booking(scope, branch, request, customer_id, original_id, terms),
+         {:ok, _} <- Ritmica.Analytics.capture(booking, context[:attribution]) do
+      {:ok, booking, terms.occupancy}
+    end
+  end
+
+  defp allocate(scope, branch, %{session_id: id}, customer_id, context) do
+    with %Session{branch_id: branch_id, cancelled_at: nil} = session when branch_id == branch.id <-
+           context.sessions[id],
+         [offer] <-
+           Offers.for_service(branch, session.service_id, session.performer_id, scope, true),
+         true <- Calendar.in_booking_window?(session.starts_at, branch, context.now),
+         false <- Ritmica.ShiftCancellations.session_closing?(session.id),
+         true <- seat_available?(session, customer_id) do
+      {:ok,
+       %{
+         offer: offer,
+         starts_at: session.starts_at,
+         ends_at: session.ends_at,
+         session_id: session.id,
+         duration_minutes: DateTime.diff(session.ends_at, session.starts_at, :minute),
+         buffer_before_minutes: session.buffer_before_minutes,
+         buffer_after_minutes: session.buffer_after_minutes,
+         performer_id: nil,
+         occupancy_id: nil,
+         occupancy: Repo.get!(Occupancy, session.occupancy_id)
+       }}
+    else
+      _ -> {:error, :unavailable}
+    end
+  end
+
+  defp allocate(scope, branch, request, _customer_id, context) do
+    if Calendar.allowed_start?(request.starts_at, branch, context.now) do
+      offers = Offers.for_service(branch, request.service_id, request.performer_id, scope, true)
+      ids = context.performers[request]
+
+      Enum.reduce_while(offers, {:error, :unavailable}, fn offer, unavailable ->
+        ends_at = DateTime.add(request.starts_at, offer.duration_minutes, :minute)
+        span = Calendar.occupied_span(request.starts_at, ends_at, offer)
+
+        with true <-
+               offer.performer_id in ids and Scheduling.fits?(branch, offer.performer_id, span),
+             {:ok, occupancy} <- Occupancy.reserve(branch, offer.performer_id, span) do
+          {:halt,
+           {:ok,
+            %{
+              offer: offer,
+              starts_at: request.starts_at,
+              ends_at: ends_at,
+              session_id: nil,
+              duration_minutes: offer.duration_minutes,
+              buffer_before_minutes: offer.buffer_before_minutes,
+              buffer_after_minutes: offer.buffer_after_minutes,
+              performer_id: offer.performer_id,
+              occupancy_id: occupancy.id,
+              occupancy: occupancy
+            }}}
+        else
+          _ -> {:cont, unavailable}
+        end
+      end)
+    else
+      {:error, :unavailable}
+    end
+  end
+
+  def seat_available?(session, customer_id) do
+    query =
+      from(b in Booking,
+        where: b.session_id == ^session.id and b.status in [:confirmed, :completed]
+      )
+
+    {taken, duplicate} =
+      Repo.one(
+        from(b in query,
+          select: {count(b.id), filter(count(b.id), b.customer_id == ^customer_id)}
+        )
+      )
+
+    taken < session.capacity and duplicate == 0
+  end
+
+  defp insert_booking(scope, branch, request, customer_id, original_id, terms) do
+    {source, actor_id} = identity(scope)
+    snapshot = Map.take(terms, [:duration_minutes, :buffer_before_minutes, :buffer_after_minutes])
+
+    snapshot =
+      Map.merge(snapshot, Map.take(terms.offer, [:service_name, :performer_name, :performer_id]))
+
+    snapshot =
+      snapshot
+      |> Map.put(:policy, %{
+        cancellation_notice_minutes: branch.cancellation_notice_minutes,
+        booking_notice_minutes: branch.booking_notice_minutes,
+        booking_step_minutes: branch.booking_step_minutes,
+        booking_horizon_days: branch.booking_horizon_days,
+        time_zone: branch.time_zone
+      })
+      |> stringify_keys()
+
+    {price, discount} =
+      Ritmica.CRM.price(
+        branch.organization_id,
+        customer_id,
+        terms.offer.service_id,
+        terms.offer.price_minor,
+        original_id,
+        terms.offer.currency
+      )
+
+    snapshot = if discount, do: Map.put(snapshot, "discount", discount), else: snapshot
+
+    Repo.insert(%Booking{
+      organization_id: branch.organization_id,
+      branch_id: branch.id,
+      service_id: terms.offer.service_id,
+      customer_id: customer_id,
+      performer_id: terms.performer_id,
+      session_id: terms.session_id,
+      occupancy_id: terms.occupancy_id,
+      starts_at: terms.starts_at,
+      ends_at: terms.ends_at,
+      terms: snapshot,
+      price_minor: price,
+      currency: terms.offer.currency,
+      comment: request.comment,
+      rescheduled_from_id: original_id,
+      source: source,
+      actor_id: actor_id
+    })
+  end
+
+  defp fund(_, :none), do: {:ok, false}
+  defp fund(bookings, :public_checkout), do: Payments.hold(hd(bookings).organization_id, bookings)
+
+  defp fund(bookings, {:pass, id}) do
+    with :ok <- Passes.reserve(id, bookings), do: {:ok, false}
+  end
+
+  defp record_created(bookings, true, _) do
+    ids = Enum.map(bookings, & &1.id)
+    Repo.update_all(from(b in Booking, where: b.id in ^ids), set: [payment_hold: true])
+    :ok
+  end
+
+  defp record_created(bookings, false, related) do
+    Enum.reduce_while(bookings, :ok, fn booking, :ok ->
+      case Event.record(booking, {booking.source, booking.actor_id}, :confirmed, nil, related) do
+        {:ok, _} -> {:cont, :ok}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp stringify_keys(map) do
+    Map.new(map, fn {k, v} ->
+      {Atom.to_string(k), if(is_map(v), do: stringify_keys(v), else: v)}
+    end)
+  end
+
+  def normalize_requests(requests) when is_list(requests) and length(requests) in 1..104 do
+    requests
+    |> Enum.map(&normalize_request/1)
+    |> Enum.reduce_while({:ok, []}, fn
+      {:ok, request}, {:ok, acc} -> {:cont, {:ok, [request | acc]}}
+      error, _ -> {:halt, error}
+    end)
+    |> case do
+      {:ok, reversed} -> {:ok, Enum.reverse(reversed)}
+      error -> error
+    end
+  end
+
+  def normalize_requests(_), do: {:error, :invalid_requests}
+
+  defp normalize_request(%{branch_id: branch_id} = request) when is_integer(branch_id) do
+    comment = Map.get(request, :comment)
+
+    with true <- is_nil(comment) or valid_text?(comment, 5_000),
+         {:ok, selection} <- selection(request) do
+      {:ok, Map.merge(selection, %{branch_id: branch_id, comment: comment})}
+    else
+      _ -> {:error, :invalid_selection}
+    end
+  end
+
+  defp normalize_request(_), do: {:error, :invalid_selection}
+
+  defp selection(%{session_id: id} = attrs) when is_integer(id) do
+    if Map.has_key?(attrs, :service_id) or Map.has_key?(attrs, :starts_at) or
+         Map.has_key?(attrs, :performer_id),
+       do: {:error, :invalid_selection},
+       else: {:ok, %{session_id: id}}
+  end
+
+  defp selection(%{service_id: id, starts_at: %DateTime{} = starts_at} = attrs)
+       when is_integer(id) do
+    performer = Map.get(attrs, :performer_id, :any)
+
+    if performer == :any or is_integer(performer),
+      do: {:ok, %{service_id: id, starts_at: Calendar.utc(starts_at), performer_id: performer}},
+      else: {:error, :invalid_selection}
+  end
+
+  defp selection(_), do: {:error, :invalid_selection}
+
+  def valid_text?(text, max) when is_binary(text),
+    do: String.valid?(text) and not String.contains?(text, <<0>>) and String.length(text) <= max
+
+  def valid_text?(_, _), do: false
+end

@@ -1,0 +1,114 @@
+/* Shared admin shell */
+.work-shell { --rail-width: 15.4rem; display:grid; grid-template-columns:var(--rail-width) minmax(0,1fr); align-items:start; }
+.work-sidebar { z-index:8; display:flex; flex-direction:column; gap:0; padding:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.work-sidebar .work-brand { flex:none; margin:0; padding:1.15rem 1rem .85rem; gap:.65rem; font-size:1.28rem; text-decoration:none; }
+.work-brand > span:first-child { color:var(--on-primary); background:var(--primary); }
+.work-sidebar svg { width:1.15rem; height:1.15rem; flex:none; }
+.work-sidebar ritmica-calendar { margin:0 .9rem .65rem; padding:.45rem .15rem .75rem; border-bottom:1px solid var(--border); }
+.work-sidebar-nav { display:grid; align-content:start; gap:.18rem; padding:.3rem .6rem 1rem; }
+.work-nav-item, .work-sidebar-footer :is(button,a), [data-sidebar-toggle] {
+  display:flex; align-items:center; gap:.6rem; width:100%; min-height:2.55rem; padding:.45rem .65rem;
+  border:0; border-radius:.45rem; color:var(--ink); background:transparent; font:inherit; font-size:.91rem; font-weight:520;
+  text-decoration:none; text-align:start; cursor:pointer;
+}
+.work-nav-item:hover, .work-sidebar-footer :is(button,a):hover, [data-sidebar-toggle]:hover { background:var(--hover); }
+.work-nav-item[aria-current], .work-nav-item.is-active, .work-nav-group.is-active > .work-nav-item {
+  color:var(--primary-hover); background:var(--accent); font-weight:660;
+}
+.work-nav-icon { width:1.25rem; height:1.25rem; color:var(--muted); }
+:is(.work-nav-item.is-active,.work-nav-item[aria-current]) .work-nav-icon { color:var(--primary-hover); }
+.work-nav-children { display:grid; gap:.1rem; margin:.2rem 0 .25rem 1.22rem; padding-left:.55rem; border-left:1px solid var(--border); }
+.work-nav-children a { display:flex; align-items:center; min-height:2.1rem; padding:.3rem .55rem; border-radius:.35rem; text-decoration:none; font-size:.84rem; color:var(--muted); }
+.work-nav-children a:hover { background:var(--hover); }
+.work-nav-children a[aria-current] { color:var(--primary-hover); background:var(--accent); font-weight:650; }
+.work-sidebar-nav > .work-nav-group.is-active > a.work-nav-item,
+.work-sidebar-nav > .work-nav-group.is-active > details > summary { --primary-hover:var(--brand-text); --accent:var(--brand-tint); }
+.work-sidebar-footer { margin-top:auto; padding:.55rem .6rem; border-top:1px solid var(--border); }
+.work-sidebar-footer [aria-pressed=true] { color:var(--primary-hover); }
+.work-sidebar-footer form { margin:0; }
+[data-sidebar-toggle] { display:none; }
+.work-main { width:100%; max-width:110rem; padding:clamp(1rem,2.1vw,2.25rem); }
+.work-card { box-shadow:0 1px 2px #17171c08; }
+.admin-heading h1, .work-journal-header h1 { font-weight:670; font-size:clamp(1.45rem,2.4vw,2rem); letter-spacing:-.04em; }
+.admin-heading { min-height:3.2rem; }
+.admin-stack { gap:1.15rem; }
+.admin-card { padding:clamp(1rem,1.7vw,1.5rem); }
+.admin-card > h2 { font-size:1.1rem; line-height:1.35; }
+.admin-detail { background:var(--surface); }
+.work-button { font-weight:580; letter-spacing:-.01em; }
+.work-outline { background:var(--surface); box-shadow:0 1px 2px #17171c09; }
+.work-inline-link { text-decoration:none; font-weight:580; }
+.work-inline-link:hover { text-decoration:underline; }
+.ops-table :is(th,td) { padding:.78rem 1rem; }
+.ops-table th { background:var(--background); color:var(--muted); font-weight:580; }
+.ops-table tr:hover td, .work-table tr:hover td { background:color-mix(in srgb,var(--hover) 42%,var(--surface)); }
+.ops-table td:first-child .work-inline-link { color:var(--ink); }
+.ops-table td:first-child .work-inline-link:hover { color:var(--primary-hover); }
+.work-field :is(input,textarea)::placeholder { color:var(--muted); }
+.work-tabs [aria-pressed=true] { color:var(--primary-hover); }
+.journal-calendar { background:var(--surface); }
+html[data-theme=dark] .work-alert-error { background:#3a282d; border-color:#69404a; }
+html[data-theme=dark] .work-conflict { background:#382e20; border-color:#665537; }
+html[data-theme=dark] .work-badge:is([data-status=arrived],[data-status=completed]) {color:#b4ecc5;background:#243c2f;border-color:#395840}
+html[data-theme=dark] .work-badge[data-status=payment_hold] {color:#f5dc9e;background:#3c3425;border-color:#645536}
+html[data-theme=dark] .work-badge:is([data-status=no_show],[data-status=cancelled]) {color:#ffc1ca;background:#40272c;border-color:#67404b}
+html[data-theme=dark] .work-danger { background:#9a3244; }
+@media (max-width:760px) {
+  .work-shell { --rail-width:3.6rem; }
+  .work-sidebar { width:var(--rail-width); }
+  .work-shell.sidebar-expanded .work-sidebar { width:min(17rem,85vw); box-shadow:6px 0 25px #15151938; }
+  .work-shell:not(.sidebar-expanded) .work-sidebar :is(.work-nav-label,.work-nav-children,ritmica-calendar) { display:none; }
+  .work-shell:not(.sidebar-expanded) .work-sidebar :is(.work-nav-item,button,.work-brand) { justify-content:center; gap:0; }
+  .work-shell:not(.sidebar-expanded) .work-sidebar .work-brand { padding:.8rem 0; font-size:0; align-self:center; }
+  .work-shell:not(.sidebar-expanded) .work-brand > span:first-child { font-size:1.12rem; }
+  .work-sidebar-nav,.work-sidebar-footer { padding-inline:.35rem; }
+  [data-sidebar-toggle] { display:flex; }
+  .work-main { padding:1rem .8rem; }
+  .admin-heading { align-items:flex-start; }
+  .admin-heading h1,.work-journal-header h1 { overflow-wrap:anywhere; }
+  .work-toolbar, .journal-calendar-controls { gap:.6rem; }
+  .admin-actions,.admin-filters,.work-filters,.work-toolbar > * { min-width:0; max-width:100%; }
+  .work-main .work-button { white-space:normal; }
+}
+.work-sidebar-brand { display:flex; align-items:center; justify-content:space-between; }
+.work-sidebar-brand .work-brand > strong { color:var(--ink); }
+.work-branch-trigger {
+  display:flex; align-items:center; gap:.65rem; min-width:0; flex:1; margin:.55rem .5rem;
+  padding:.4rem; border:0; border-radius:.55rem; background:transparent; color:var(--ink);
+  text-align:left; font:inherit; font-weight:650;
+}
+.work-branch-trigger:hover { background:var(--hover); }
+.work-branch-trigger img { flex:none; }
+.work-branch-trigger span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.work-branch-trigger svg,.work-nav-group summary svg:last-child { width:.9rem; margin-left:auto; }
+.work-branch-menu {
+  position:fixed; inset:3.85rem auto auto .6rem; width:min(18rem,calc(100vw - 1.2rem));
+  max-height:calc(100dvh - 5rem); overflow:auto; margin:0; padding:.45rem;
+  border:1px solid var(--border); border-radius:.7rem; color:var(--ink);
+  background:var(--surface); box-shadow:0 6px 24px #15151920;
+}
+.work-branch-org,.work-branch-heading { display:flex; align-items:center; justify-content:space-between; gap:.65rem; padding:.55rem; }
+.work-branch-org { border-bottom:1px solid var(--border); font-weight:650; }
+.work-branch-org a:any-link { color:var(--primary-hover); text-decoration:none; overflow-wrap:anywhere; }
+.work-branch-org a:hover { text-decoration:underline; text-underline-offset:.18em; }
+.work-branch-org form { margin:0; }
+.work-branch-org button,.work-branch-heading a { border:0; background:transparent; color:var(--primary-hover); font:inherit; font-size:.85rem; }
+.work-branch-heading strong { color:var(--ink); font-size:1.07rem; font-weight:650; }
+.work-branch-menu .work-nav-item { justify-content:space-between; font-size:.87rem; font-weight:400; }
+@media (min-width:761px) {
+  .journal-rail-compact .work-branch-trigger svg { display:none; }
+}
+@media (max-width:760px) {
+  .work-shell:not(.sidebar-expanded) .work-branch-trigger svg { display:none; }
+}
+.work-sidebar summary { list-style:none; }
+.work-sidebar summary::-webkit-details-marker { display:none; }
+.work-nav-group.is-active > details > summary { background:var(--accent); color:var(--primary-hover); }
+.work-nav-group details[open] > summary svg:last-child { transform:rotate(180deg); }
+.work-sidebar-footer .work-sidebar-role { display:block; padding:.25rem .65rem .4rem; margin:0; border:0; font-size:.74rem; }
+@media (max-width:760px) {
+  .work-shell:not(.sidebar-expanded) .work-sidebar-brand { flex-direction:column; }
+  .work-shell:not(.sidebar-expanded) .work-nav-group summary svg:last-child { display:none; }
+  .work-sidebar-toggle { width:auto; margin:0 .4rem; }
+  .work-shell:not(.sidebar-expanded) .work-sidebar-footer .work-sidebar-role { display:none; }
+}

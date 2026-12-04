@@ -673,6 +673,14 @@ defmodule Ritmica.Notifications do
   def dispatch(channel, message), do: adapter().send(channel, message)
 
   @doc false
+  def campaign_channel_available?(org, channel) do
+    case adapter() do
+      __MODULE__ -> channel == :sms and SMSAero.configured?(org)
+      custom -> Code.ensure_loaded?(custom) and function_exported?(custom, :send, 2)
+    end
+  end
+
+  @doc false
   def delivery_status(channel, org, id), do: adapter().status(channel, org, id)
 
   defp adapter, do: Application.get_env(:ritmica, :notification_adapter, __MODULE__)

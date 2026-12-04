@@ -27,6 +27,7 @@ defmodule Ritmica.Scheduling.Visit do
              service: booking.terms["service_name"],
              service_id: booking.service_id,
              price_minor: booking.price_minor,
+             discount: booking.terms["discount"],
              currency: booking.currency,
              session_id: booking.session_id,
              performer: performer,

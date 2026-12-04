@@ -14,10 +14,10 @@
 
 | Путь | Серверная точка входа | Проверка |
 | --- | --- | --- |
-| Вход, приглашение, рабочая область | `Workplace`, `Identity`, `Organizations.list_for_account/1`, `WorkplaceAuth` | `test/foundation/workplace_test.exs`, браузер |
+| Вход, приглашение, рабочая область | `Workplace`, `Identity`, `Organizations.list_for_account/1`, `WorkplaceAuth` | `test/foundation/workplace_access_test.exs`, браузер |
 | Журнал, график, визит | `Journal.list/6`, `Journal.page/7`, `Journal.sessions/6`, `Scheduling.Visit`, `Notes` | `test/scheduling/admin_visit_test.exs`, `bookings_test.exs`, `concurrency_test.exs` |
 | Посещение, исправление, оплата визита | `Visit.mark_attendance/6`, `Bookings.preview_correction/5`, `Bookings.correct/8`, `Payments.booking_details/3` | `test/scheduling/admin_visit_test.exs`, `test/payments/payments_test.exs` |
-| Смены, занятия, массовая отмена | `Scheduling.list_rules/4`, `ShiftCancellations.preview/5`, `preview_session/4`, `request_code/6`, `confirm_code/7`, `confirm/5`, `progress/3` | `test/channels/channels_test.exs`, `test/foundation/workplace_test.exs`, `test/payments/payments_test.exs` |
+| Смены, занятия, массовая отмена | `Scheduling.list_rules/4`, `ShiftCancellations.preview/5`, `preview_session/4`, `request_code/6`, `confirm_code/7`, `confirm/5`, `progress/3` | `test/channels/channels_test.exs`, `test/foundation/studio_workplace_test.exs`, `test/foundation/groups_workplace_test.exs`, `test/payments/payments_test.exs` |
 | Клиенты, команда, услуги | `Customers.search/6`, `Identity.list_memberships/2`, `Registries.list/4`, `Catalog.list_offerings/3` | `test/foundation/admin_deployment_test.exs`, `test/scheduling/bookings_test.exs` |
 | Реестры денег, чеков, пакетов | `Registries.list/4`, `Payments.journal/3`, `Passes.history/3`, `Certificates.history/3` | `test/payments/payments_test.exs` |
 | CRM, реклама, отчёты, зарплаты | `CRM.segments/2`, `CRM.segment_members/3`, `Campaigns.results/3`, `Analytics.report/5`, `Reports`, `Payroll.history/5` | существующие проверки группы `growth` |

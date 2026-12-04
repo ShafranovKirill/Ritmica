@@ -1,0 +1,4 @@
+.group-attendance-menu { width:100%; }
+.group-attendance-menu summary { color:var(--muted); font-size:.8rem; cursor:pointer; padding:.25rem 0; }
+.group-attendance-menu[open] form { margin:.4rem 0; }
+.group-session-participants .admin-heading { min-height:2rem; }

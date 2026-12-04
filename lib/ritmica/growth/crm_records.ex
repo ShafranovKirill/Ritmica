@@ -73,6 +73,7 @@ defmodule Ritmica.Campaigns.Recipient do
     )
 
     field(:provider_id, :string)
+    field(:skip_reason, :string)
     timestamps(type: :utc_datetime_usec)
   end
 end

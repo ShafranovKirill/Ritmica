@@ -19,19 +19,58 @@ defmodule Ritmica.Analytics do
       :manage,
       :advertising,
       fn _ ->
+        current = Repo.get_by(Connection, organization_id: org, active: true)
         changeset = connection_changeset(%Connection{organization_id: org}, attrs)
 
-        if changeset.valid? do
-          Repo.update_all(from(c in Connection, where: c.organization_id == ^org and c.active),
-            set: [active: false]
-          )
+        with {:ok, proposed} <- apply_action(changeset, :insert) do
+          goals =
+            if current && current.counter_id == proposed.counter_id &&
+                 !Map.has_key?(attrs, :goals) && !Map.has_key?(attrs, "goals"),
+               do: current.goals,
+               else: proposed.goals
 
-          with {:ok, connection} <- Repo.insert(changeset),
-               {:ok, _} <- Audit.record(actor, org, "analytics.configured", connection.id) do
-            {:ok, connection}
+          changeset = put_change(changeset, :goals, goals)
+
+          fields = [
+            :counter_id,
+            :direct_login,
+            :secret_ref,
+            :time_zone,
+            :currency,
+            :include_vat,
+            :goals
+          ]
+
+          if current && Map.take(current, fields) == Map.take(%{proposed | goals: goals}, fields) do
+            {:ok, current}
+          else
+            with {:ok, _} <- deactivate(current),
+                 {:ok, connection} <- Repo.insert(changeset),
+                 {:ok, _} <- Audit.record(actor, org, "analytics.configured", connection.id) do
+              {:ok, connection}
+            end
           end
-        else
-          {:error, changeset}
+        end
+      end,
+      "FOR NO KEY UPDATE"
+    )
+  end
+
+  defp deactivate(nil), do: {:ok, nil}
+  defp deactivate(connection), do: Repo.update(change(connection, active: false))
+
+  def save_goals(actor, org, id, goals) do
+    Access.run_in_block(
+      actor,
+      org,
+      :manage,
+      :advertising,
+      fn _ ->
+        with {:ok, connection} <-
+               Access.found(Repo.get_by(Connection, organization_id: org, id: id, active: true)),
+             {:ok, connection} <- Repo.update(connection_changeset(connection, %{goals: goals})),
+             {:ok, _} <- Audit.record(actor, org, "analytics.goals_saved", connection.id) do
+          {:ok, connection}
         end
       end,
       "FOR NO KEY UPDATE"
@@ -45,18 +84,20 @@ defmodule Ritmica.Analytics do
     end)
   end
 
-  def disconnect(actor, org) do
+  def disconnect(actor, org, expected_id \\ nil) do
     Access.run_in_block(
       actor,
       org,
       :manage,
       :advertising,
       fn _ ->
-        Repo.update_all(from(c in Connection, where: c.organization_id == ^org and c.active),
-          set: [active: false]
-        )
+        query = from(c in Connection, where: c.organization_id == ^org and c.active)
+        query = if expected_id, do: where(query, [c], c.id == ^expected_id), else: query
 
-        Audit.record(actor, org, "analytics.disconnected", org)
+        case Repo.update_all(query, set: [active: false]) do
+          {0, _} when not is_nil(expected_id) -> {:error, :not_found}
+          _ -> Audit.record(actor, org, "analytics.disconnected", org)
+        end
       end,
       "FOR NO KEY UPDATE"
     )
@@ -263,7 +304,7 @@ defmodule Ritmica.Analytics do
 
   def record(event), do: {:ok, event}
 
-  def import_costs(actor, org, %Date{} = start, %Date{} = stop) do
+  def import_costs(actor, org, %Date{} = start, %Date{} = stop, expected_id \\ nil) do
     Access.run_in_block(
       actor,
       org,
@@ -274,6 +315,11 @@ defmodule Ritmica.Analytics do
              true <- Date.diff(stop, start) < 31,
              {:ok, %Connection{direct_login: login} = connection} when is_binary(login) <-
                Access.found(Repo.get_by(Connection, organization_id: org, active: true)),
+             :ok <-
+               if(is_nil(expected_id) or connection.id == expected_id,
+                 do: :ok,
+                 else: {:error, :not_found}
+               ),
              {:ok, job} <- import_request(connection, start, stop) do
           {:ok, job}
         else
@@ -351,6 +397,47 @@ defmodule Ritmica.Analytics do
     end)
   end
 
+  def conversions(actor, org, connection_id, start, stop, before_id) do
+    Access.run_in_block(actor, org, :manage, :advertising, fn _ ->
+      with {:ok, days} <- Reports.validate_period(start, stop),
+           {:ok, connection} <-
+             Access.found(Repo.get_by(Connection, organization_id: org, id: connection_id)) do
+        {left, _} = Ritmica.Scheduling.Calendar.bounds(days.first, connection)
+        {_, right} = Ritmica.Scheduling.Calendar.bounds(days.last, connection)
+        kinds = [:confirmed, :completed, :no_show, :cancelled]
+
+        query =
+          from(a in Attribution,
+            join: e in Event,
+            on: e.booking_id == a.booking_id and e.organization_id == a.organization_id,
+            left_join: d in Delivery,
+            on:
+              d.event_id == e.id and d.connection_id == a.connection_id and
+                d.organization_id == a.organization_id,
+            where:
+              a.organization_id == ^org and a.connection_id == ^connection_id and
+                e.kind in ^kinds and e.inserted_at >= ^left and e.inserted_at < ^right,
+            order_by: [desc: e.id],
+            limit: 101,
+            select: %{
+              id: e.id,
+              booking_id: e.booking_id,
+              kind: e.kind,
+              date: e.inserted_at,
+              status: d.status,
+              campaign_id: a.campaign_ref,
+              tags: a.tags
+            }
+          )
+
+        query = if before_id, do: where(query, [_, e], e.id < ^before_id), else: query
+        rows = Repo.all(query)
+        entries = Enum.take(rows, 100)
+        {:ok, %{rows: entries, next: if(length(rows) > 100, do: List.last(entries).id)}}
+      end
+    end)
+  end
+
   defp campaign_report(connection, days) do
     {left, _} = Ritmica.Scheduling.Calendar.bounds(days.first, connection)
     {_, right} = Ritmica.Scheduling.Calendar.bounds(days.last, connection)
@@ -363,7 +450,7 @@ defmodule Ritmica.Analytics do
           a.connection_id == ^connection.id and a.organization_id == ^connection.organization_id and
             a.booking_id == a.origin_booking_id and e.kind == :confirmed and
             e.inserted_at >= ^left and e.inserted_at < ^right,
-        select: %{booking_id: a.booking_id, campaign_ref: a.campaign_ref}
+        select: %{booking_id: a.booking_id, campaign_ref: a.campaign_ref, tags: a.tags}
       )
 
     costs =
@@ -431,12 +518,26 @@ defmodule Ritmica.Analytics do
         }
       end
 
+    sources =
+      Repo.all(
+        from(a in subquery(roots),
+          group_by: [a.campaign_ref, a.tags],
+          order_by: [a.campaign_ref, a.tags],
+          select: %{
+            campaign_id: a.campaign_ref,
+            tags: a.tags,
+            confirmed: count(a.booking_id, :distinct)
+          }
+        )
+      )
+
     %{
       model: connection.model,
       currency: connection.currency,
       include_vat: connection.include_vat,
       time_zone: connection.time_zone,
-      campaigns: rows
+      campaigns: rows,
+      sources: sources
     }
   end
 

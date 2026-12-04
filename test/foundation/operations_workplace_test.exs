@@ -1,0 +1,305 @@
+defmodule Ritmica.OperationsWorkplaceTest do
+  use Ritmica.DataCase, async: false
+  use Oban.Testing, repo: Ritmica.Repo
+  import Phoenix.ConnTest
+  import Phoenix.LiveViewTest
+  import Ritmica.SchedulingFixtures
+  import Ritmica.WorkplaceFixtures, only: [capture_workplace_mail: 0, staff_conn: 2]
+
+  @endpoint RitmicaWeb.Endpoint
+
+  setup do: capture_workplace_mail()
+
+  defmodule WaitSMSAdapter do
+    def send(:sms, message) do
+      Kernel.send(self(), {:wait_sms, message})
+      {:accepted, "wait-sms-test"}
+    end
+
+    def status(:sms, _, "wait-sms-test"), do: :delivered
+  end
+
+  test "customer operations respect the contact boundary and return from a visit" do
+    alias Ritmica.{Bookings, Customers}
+    alias RitmicaWeb.OperationsLive
+
+    s = studio("stage-four-clients")
+    trainer = performer(s)
+    shift(s, trainer)
+    admin = account("Front desk")
+    grant(s.owner, s.org, admin, :admin, [s.branch])
+    alternate = add_branch(s, "Other branch")
+
+    {:ok, _} =
+      Customers.create(s.owner.id, s.org.id, alternate.id, %{
+        name: "Hidden client",
+        phone: "+79991111111"
+      })
+
+    {:ok, [visit]} =
+      Bookings.book(s.owner.id, s.org.id, "client-history", s.customer.id, [
+        selection(s, moment(s, ~T[10:00:00]), trainer)
+      ])
+
+    base = OperationsLive.path(s.org.id, :clients, s.branch.id)
+    conn = staff_conn(admin, "desk-clients@example.test")
+    {:ok, view, html} = live(conn, base)
+    assert html =~ s.customer.name
+    refute html =~ s.customer.phone
+    refute html =~ "Hidden client"
+    refute has_element?(view, "a", "Обмен с Excel")
+
+    assert render_change(element(view, "#customer-search"), %{"query" => s.customer.phone}) =~
+             "Клиенты не найдены"
+
+    assert render_change(element(view, "#customer-search"), %{"query" => s.customer.name}) =~
+             s.customer.name
+
+    assert {:ok, view, _} = live(conn, "#{base}&client=#{s.customer.id}&tab=notes")
+
+    assert render_submit(element(view, "#customer-note"), %{"body" => "Prefers mornings"}) =~
+             "Prefers mornings"
+
+    assert {:ok, card, _} = live(conn, "#{base}&client=#{s.customer.id}")
+
+    assert {:error, {:live_redirect, %{to: visit_path}}} =
+             render_click(element(card, "a", "Открыть визит"))
+
+    assert visit_path =~ "/visits/#{visit}?from_client="
+    assert {:ok, panel, _} = live(conn, visit_path)
+
+    assert has_element?(
+             panel,
+             "#visit-sheet a[aria-label='Закрыть визит'][href='#{OperationsLive.path(s.org.id, :clients, s.branch.id, %{"client" => s.customer.id})}']"
+           )
+
+    edit_path = "#{base}&client=#{s.customer.id}&tab=edit"
+    assert {:ok, editor, _} = live(conn, edit_path)
+    assert {:ok, stale, _} = live(conn, edit_path)
+    render_submit(element(editor, "#customer-editor"), %{"name" => "Updated by first editor"})
+
+    assert_patch(
+      editor,
+      OperationsLive.path(s.org.id, :clients, s.branch.id, %{"client" => s.customer.id})
+    )
+
+    html = render_submit(element(stale, "#customer-editor"), %{"name" => "Unsaved draft"})
+    assert html =~ "Карточку изменили в другом окне"
+    assert html =~ "Updated by first editor"
+    assert html =~ "Unsaved draft"
+
+    assert {:ok, %{name: "Updated by first editor"}} =
+             Customers.get(s.owner.id, s.org.id, s.customer.id)
+
+    assert {:ok, _view, denied} = live(conn, "#{base}&exchange=1")
+    assert denied =~ "Операция недоступна"
+  end
+
+  test "Excel import restores mixed row results and repeats the same operation" do
+    alias Ritmica.DataExchange
+    alias RitmicaWeb.OperationsLive
+
+    s = studio("stage-four-exchange")
+    conn = staff_conn(s.owner, "exchange-owner@example.test")
+    path = OperationsLive.path(s.org.id, :clients, s.branch.id, %{"exchange" => "1"})
+    {:ok, view, _} = live(conn, path)
+
+    {:ok, bytes} =
+      DataExchange.workbook(:customers, [["Imported", "+79991230000"], ["Broken", "no"]])
+
+    upload_workbook(view, bytes)
+    render_submit(element(view, "#import-workbook"))
+    operation_path = assert_patch(view)
+    operation = URI.decode_query(URI.parse(operation_path).query)["operation"]
+    assert :ok = DataExchange.process(String.to_integer(operation))
+    assert render_click(element(view, "#import-result button")) =~ "Успешно: 1 · С ошибками: 1"
+    assert {:ok, view, html} = live(conn, operation_path)
+    assert html =~ "Успешно: 1 · С ошибками: 1"
+    assert html =~ "Введите корректный телефон"
+
+    upload_workbook(view, bytes)
+    render_submit(element(view, "#import-workbook"))
+    assert_patch(view, operation_path)
+    render_click(element(view, "button", "Подготовить файл"))
+
+    href =
+      view
+      |> element("a", "Скачать .xlsx")
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("a")
+      |> LazyHTML.attribute("href")
+      |> List.first()
+
+    assert conn |> get(href) |> response(200) |> byte_size() > 0
+
+    {:ok, _audit, html} = live(conn, OperationsLive.path(s.org.id, :audit, s.branch.id))
+    assert html =~ "Скачана выгрузка Excel"
+    assert html =~ "Запущен импорт Excel"
+  end
+
+  test "free-window preview rejects a selected time that was booked elsewhere" do
+    alias Ritmica.Bookings
+    alias RitmicaWeb.OperationsLive
+
+    s = studio("stage-four-windows")
+    trainer = performer(s)
+    shift(s, trainer)
+    conn = staff_conn(s.owner, "windows-owner@example.test")
+    {:ok, view, _} = live(conn, OperationsLive.path(s.org.id, :windows, s.branch.id))
+
+    opts = %{
+      "day" => Date.to_iso8601(s.day),
+      "service_id" => to_string(s.service.id),
+      "performer_id" => to_string(trainer.id)
+    }
+
+    render_submit(element(view, "#window-filters"), opts)
+
+    starts = moment(s, ~T[10:00:00])
+    selected = "#{trainer.id}:#{s.service.id}:#{DateTime.to_unix(starts, :microsecond)}"
+    assert has_element?(view, "input[type=checkbox][value='#{selected}']")
+    render_change(element(view, "#window-selection"), %{"slots" => [selected]})
+    html = render_submit(element(view, "#window-selection"), %{"slots" => [selected]})
+    assert html =~ "Скачать картинку"
+    refute html =~ "Скопировать ссылку"
+
+    assert {:ok, [_]} =
+             Bookings.book(s.owner.id, s.org.id, "taken-window", s.customer.id, [
+               selection(s, starts, trainer)
+             ])
+
+    assert render_submit(element(view, "#window-selection"), %{"slots" => [selected]}) =~
+             "Окно уже занято"
+
+    refute has_element?(view, "input[type=checkbox][value='#{selected}']")
+  end
+
+  test "waitlist checks a slot again before sending and tracks an accepted SMS to delivery" do
+    alias Ritmica.{Bookings, Publication, Waitlist}
+    alias RitmicaWeb.OperationsLive
+
+    s = studio("stage-four-wait")
+    trainer = performer(s)
+    shift(s, trainer)
+    public!(s)
+    {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, %{})
+    {:ok, _} = publish_site(s.operator, s.owner, s.org)
+
+    for {key, value} <- [
+          notification_adapter: WaitSMSAdapter,
+          channel_providers: %{default: %{sms: %{login: "test", api_key: "test", sign: "test"}}}
+        ] do
+      before = Application.fetch_env(:ritmica, key)
+      Application.put_env(:ritmica, key, value)
+
+      on_exit(fn ->
+        case before do
+          {:ok, value} -> Application.put_env(:ritmica, key, value)
+          :error -> Application.delete_env(:ritmica, key)
+        end
+      end)
+    end
+
+    {:ok, entry} =
+      Waitlist.add(s.owner.id, s.org.id, %{
+        customer_id: s.customer.id,
+        branch_id: s.branch.id,
+        service_id: s.service.id,
+        performer_id: trainer.id,
+        from_date: s.day,
+        to_date: s.day
+      })
+
+    blocked = moment(s, ~T[10:00:00])
+    free = moment(s, ~T[12:00:00])
+
+    key = fn moment ->
+      "#{trainer.id}:#{s.service.id}:#{DateTime.to_unix(moment, :microsecond)}"
+    end
+
+    conn = staff_conn(s.owner, "wait-owner@example.test")
+    path = OperationsLive.path(s.org.id, :waitlist, s.branch.id, %{"entry" => entry.id})
+    {:ok, view, _} = live(conn, path)
+
+    assert render_submit(element(view, "#find-entry-slots"), %{"day" => Date.to_iso8601(s.day)}) =~
+             "••••4567"
+
+    assert {:ok, [_]} =
+             Bookings.book(s.owner.id, s.org.id, "filled-wait-slot", s.customer.id, [
+               selection(s, blocked, trainer)
+             ])
+
+    assert render_submit(element(view, "#invite-sms"), %{"slot" => key.(blocked)}) =~
+             "Окно уже занято"
+
+    assert all_enqueued(worker: Waitlist.SMSWorker) == []
+
+    assert render_submit(element(view, "#invite-sms"), %{"slot" => key.(free)}) =~
+             "поставлено в очередь"
+
+    assert render_submit(element(view, "#invite-sms"), %{"slot" => key.(free)}) =~
+             "поставлено в очередь"
+
+    assert [job] = all_enqueued(worker: Waitlist.SMSWorker)
+    assert {:snooze, 60} = Waitlist.SMSWorker.perform(job)
+    assert_receive {:wait_sms, %{body: body}}
+    assert body =~ "/form?invite="
+    assert :ok = Waitlist.SMSWorker.perform(job)
+    assert :ok = Waitlist.SMSWorker.perform(job)
+    refute_received {:wait_sms, _}
+
+    assert render_click(element(view, "#wait-entry-picker button", "Обновить доставку")) =~
+             "Доставлено"
+
+    assert {:ok, _} = Ritmica.SlotPost.create(s.owner.id, s.org.id, [selection(s, free, trainer)])
+    later = moment(s, ~T[15:00:00])
+
+    assert {:ok, pending_id} =
+             Waitlist.invite_sms(s.owner.id, s.org.id, entry.id, trainer.id, later)
+
+    assert {:ok, [_]} =
+             Bookings.book(s.owner.id, s.org.id, "filled-after-queue", s.customer.id, [
+               selection(s, later, trainer)
+             ])
+
+    pending_job =
+      Enum.find(all_enqueued(worker: Waitlist.SMSWorker), &(&1.args["id"] == pending_id))
+
+    assert :ok = Waitlist.SMSWorker.perform(pending_job)
+    refute_received {:wait_sms, _}
+
+    assert {:ok, [%{id: ^pending_id, status: "unavailable"} | _]} =
+             Waitlist.sms_deliveries(s.owner.id, s.org.id, s.branch.id)
+
+    {:ok, notices, _} = live(conn, OperationsLive.path(s.org.id, :notifications, s.branch.id))
+    assert has_element?(notices, "[id^=wait-delivery-]", "Доставлено")
+
+    render_submit(element(notices, "#notify-form-reminder"), %{
+      "event" => "reminder",
+      "hours" => "12",
+      "email" => "on"
+    })
+
+    assert {:ok, rules} = Ritmica.Notifications.list_rules(s.owner.id, s.org.id)
+
+    assert Enum.any?(
+             rules,
+             &(&1.event == :reminder && &1.channel == :email && &1.enabled &&
+                 &1.lead_minutes == 720)
+           )
+  end
+
+  defp upload_workbook(view, data) do
+    upload =
+      file_input(view, "#import-workbook", :workbook, [
+        %{
+          name: "customers.xlsx",
+          content: data,
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        }
+      ])
+
+    assert render_upload(upload, "customers.xlsx") =~ "customers.xlsx"
+  end
+end

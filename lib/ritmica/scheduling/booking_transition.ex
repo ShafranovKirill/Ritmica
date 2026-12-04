@@ -1,0 +1,183 @@
+defmodule Ritmica.Scheduling.BookingTransition do
+  @moduledoc false
+
+  import Ecto.Changeset
+  import Ritmica.Scheduling.BookingAllocation, only: [valid_text?: 2]
+
+  import Ritmica.Scheduling.BookingScope,
+    only: [
+      check_revision: 2,
+      identity: 1,
+      lock_booking: 3,
+      lock_resources: 4,
+      replay: 3,
+      with_revision: 2
+    ]
+
+  alias Ritmica.{Access, Blocks, Certificates, Passes, Repo}
+  alias Ritmica.Identity.Membership
+  alias Ritmica.Payments.Refunds
+  alias Ritmica.Scheduling.{Booking, Calendar, Command, Event, Occupancy, Projection, Scope}
+
+  def cancel(actor, org, key, booking_id, reason),
+    do: transition(actor, org, key, booking_id, :cancelled, reason)
+
+  def cancel_on_customer_request(actor, org, key, booking_id, reason) do
+    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+      transition_as(member, org, key, booking_id, :cancelled, reason, :customer)
+    end)
+  end
+
+  def complete(actor, org, key, booking_id, reason),
+    do: transition(actor, org, key, booking_id, :completed, reason)
+
+  def no_show(actor, org, key, booking_id, reason),
+    do: transition(actor, org, key, booking_id, :no_show, reason)
+
+  def cancel_own({:customer, account_id} = scope, org, key, booking_id, reason)
+      when is_integer(account_id) and is_integer(org) do
+    Repo.transact(fn -> transition_as(scope, org, key, booking_id, :cancelled, reason) end)
+  end
+
+  def staff_transition(actor, org, key, booking_id, revision, status, reason, initiative)
+      when is_integer(revision) and status in [:cancelled, :completed, :no_show] and
+             initiative in [:studio, :customer] do
+    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+      transition_as(member, org, key, booking_id, status, reason, initiative, revision)
+    end)
+  end
+
+  defp transition(actor, org, key, booking_id, status, reason) do
+    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+      transition_as(member, org, key, booking_id, status, reason)
+    end)
+  end
+
+  defp transition_as(
+         scope,
+         org,
+         key,
+         booking_id,
+         status,
+         reason,
+         initiative \\ nil,
+         revision \\ nil
+       )
+
+  defp transition_as(scope, org, key, booking_id, status, reason, initiative, revision)
+       when is_integer(booking_id) and is_binary(reason) do
+    reason = String.trim(reason)
+    initiative = initiative || if(match?({:customer, _}, scope), do: :customer, else: :studio)
+
+    if valid_text?(reason, 255) and reason != "" do
+      Command.run(
+        org,
+        Atom.to_string(status),
+        key,
+        with_revision(
+          if(initiative == :customer and match?(%Membership{}, scope),
+            do: {identity(scope), booking_id, reason, initiative},
+            else: {identity(scope), booking_id, reason}
+          ),
+          revision
+        ),
+        fn ->
+          with {:ok, _} <- Access.found(Blocks.lock_organization(org, "FOR SHARE")),
+               {:ok, booking} <- lock_booking(scope, org, booking_id),
+               :ok <- check_revision(booking, revision),
+               :ok <- transition_allowed(booking, status),
+               {:ok, context} <- lock_resources(scope, org, [], booking),
+               :ok <- can_transition(scope, booking, context, status),
+               {:ok, span} <- change_status(booking, status, context),
+               :ok <-
+                 funding_transition(booking, status, initiative, elem(identity(scope), 1), reason),
+               :ok <- Projection.invalidate_spans(List.wrap(span)),
+               {:ok, _} <- Event.record(booking, identity(scope), status, reason) do
+            {:ok, [booking.id]}
+          end
+        end,
+        &replay(scope, org, &1)
+      )
+    else
+      {:error, :invalid_reason}
+    end
+  end
+
+  defp transition_as(_, _, _, _, _, _, _, _), do: {:error, :invalid_transition}
+
+  defp transition_allowed(booking, _), do: confirm_active(booking)
+
+  def funding_transition(booking, status, initiative, actor, reason) do
+    with :ok <- Passes.transition(booking, status, initiative, actor),
+         :ok <- Certificates.transition(booking, status, initiative, actor),
+         do: Refunds.transition(booking, status, initiative, actor, reason)
+  end
+
+  def confirm_active(%Booking{status: :confirmed, payment_hold: false}), do: :ok
+  def confirm_active(_), do: {:error, :invalid_transition}
+
+  def can_change(scope, original, context, action) do
+    performer_id = current_performer(original, context)
+
+    cond do
+      not Scope.performer_allowed?(scope, performer_id) ->
+        {:error, :not_found}
+
+      match?({:customer, _}, scope) ->
+        minutes = original.terms["policy"]["cancellation_notice_minutes"]
+        deadline = DateTime.add(original.starts_at, -minutes, :minute)
+
+        funded =
+          Refunds.funded?(original.id) or Passes.covered?(original.id) or
+            Certificates.credit(original.id) > 0
+
+        deadline = if action == :reschedule and funded, do: original.starts_at, else: deadline
+
+        if (action == :cancel and funded) or Calendar.before?(context.now, deadline),
+          do: :ok,
+          else: {:error, :deadline_passed}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp can_transition(scope, booking, context, :cancelled),
+    do: can_change(scope, booking, context, :cancel)
+
+  defp can_transition(scope, booking, context, status) do
+    limit = if status == :completed, do: booking.ends_at, else: booking.starts_at
+
+    cond do
+      not Scope.performer_allowed?(scope, current_performer(booking, context)) ->
+        {:error, :not_found}
+
+      Calendar.before?(context.now, limit) ->
+        {:error, :too_early}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp current_performer(%Booking{session_id: nil, performer_id: performer_id}, _),
+    do: performer_id
+
+  defp current_performer(booking, context), do: context.sessions[booking.session_id].performer_id
+
+  def change_status(booking, status, context) do
+    with {:ok, _} <- booking |> change(status: status) |> Repo.update() do
+      {:ok, released_span(booking, status, context)}
+    end
+  end
+
+  def released_span(%Booking{occupancy_id: id}, status, _)
+      when not is_nil(id) and status in [:cancelled, :no_show],
+      do: Occupancy.release(id)
+
+  def released_span(%Booking{session_id: id}, status, context)
+      when status in [:cancelled, :no_show],
+      do: Repo.get!(Occupancy, context.sessions[id].occupancy_id)
+
+  def released_span(_, _, _), do: nil
+end

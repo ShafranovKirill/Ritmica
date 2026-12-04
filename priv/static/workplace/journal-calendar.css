@@ -1,0 +1,70 @@
+.journal-calendar .ec-pointer.journal-hidden-pointer { display:none; }
+.journal-calendar .ec-pointer.journal-free-pointer {
+  inline-size:100%; min-width:0; border:1px dashed var(--focus); border-radius:4px;
+  background:var(--accent) !important; color:var(--primary-hover); font-size:.8rem; font-weight:650;
+  display:flex; align-items:center; padding-inline:.55rem; overflow:hidden; white-space:nowrap;
+}
+.journal-free-pointer .ec-event-body { overflow:hidden; text-overflow:ellipsis; }
+.journal-window-control:not(:focus-visible) { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+.journal-window-control:focus-visible { background:var(--accent); color:var(--ink); border:0; padding:.25rem .4rem; }
+.journal-slot-menu {
+  position:fixed; inset:auto; margin:0; width:min(15rem,calc(100vw - 1rem)); padding:.65rem;
+  border:1px solid var(--border); border-radius:.65rem; background:var(--surface);
+  color:var(--ink); box-shadow:0 6px 24px #15151929; font-size:.87rem;
+}
+.journal-slot-menu:popover-open { display:grid; grid-template-columns:1fr auto; align-items:center; gap:.65rem; }
+.journal-slot-menu strong { min-width:0; overflow-wrap:anywhere; font-weight:600; }
+.journal-slot-menu span { font-variant-numeric:tabular-nums; color:var(--muted); }
+.journal-slot-menu select { background:var(--surface); color:var(--ink); border:1px solid var(--border); border-radius:.4rem; }
+.journal-slot-menu button { grid-column:1/-1; background:var(--accent); color:var(--primary-hover); font:inherit; font-weight:650; border:0; border-radius:.4rem; min-height:2.4rem; cursor:pointer; }
+.journal-slot-menu button:hover { background:var(--primary); color:var(--on-primary); }
+
+.journal-save-result {
+  position:fixed; z-index:12; left:50%; transform:translateX(-50%); top:1rem;
+  display:flex; align-items:center; gap:.9rem; padding:.6rem .65rem .6rem 1rem;
+  border:1px solid var(--border); border-radius:.6rem; background:var(--ink); color:var(--surface);
+  box-shadow:0 6px 24px #0003; white-space:nowrap; font-size:.88rem;
+}
+.journal-save-result .work-inline-link { color:inherit; text-decoration:underline; }
+.journal-save-result button { border:0; color:inherit; background:none; font-size:1.2rem; }
+.journal-slot-menu button[data-slot-action="break"] { background:var(--surface); color:var(--ink); border:1px solid var(--border); }
+.journal-slot-menu button[data-slot-action="break"]:hover { background:var(--hover); }
+.journal-calendar .ec-time-grid .ec-event:has(.journal-grid-entry) { padding:0; border-radius:.3rem; }
+.journal-grid-entry { display:flex; flex-direction:column; min-width:0; height:100%; overflow:hidden; color:var(--ink); }
+.journal-grid-entry .journal-event-title { padding:2px 5px; font-size:.8rem; line-height:1.2; overflow:hidden; overflow-wrap:anywhere; }
+.journal-card-header {
+  display:flex; align-items:center; justify-content:space-between; flex:none; gap:2px;
+  min-width:0; padding:0 2px 0 5px; background:var(--entry-color); color:#19252b;
+}
+.journal-card-header time { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.74rem; font-weight:650; font-variant-numeric:tabular-nums; }
+.journal-booking-clock {
+  position:relative; flex:none; width:19px; height:18px; border:0; padding:0; border-radius:3px;
+  background:transparent; color:inherit; cursor:pointer;
+}
+.journal-booking-clock::before { content:""; position:absolute; inset:3px; border:1.5px solid currentColor; border-radius:50%; }
+.journal-booking-clock::after { content:""; position:absolute; top:5px; left:9px; width:4px; height:5px; border-left:1.5px solid; border-bottom:1.5px solid; }
+.journal-booking-clock:is(:hover,:focus-visible) { background:#ffffff75; }
+.booking-preview {
+  position:fixed; inset:auto; margin:0; width:min(19rem,calc(100vw - 8px)); max-height:calc(100dvh - 8px);
+  overflow:auto; padding:.85rem; border:1px solid var(--border); border-radius:.65rem; background:var(--surface);
+  color:var(--ink); box-shadow:0 6px 24px #15151929; font-size:.87rem;
+}
+.booking-preview:popover-open { display:grid; gap:.7rem; }
+.booking-preview-client { font-size:1rem; overflow-wrap:anywhere; }
+.booking-preview-statuses { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.3rem; }
+.booking-preview-statuses button { min-height:2rem; background:var(--surface); color:var(--ink); border:1px solid var(--border); border-radius:.4rem; }
+.booking-preview-statuses button:disabled { color:var(--muted); cursor:default; }
+.booking-preview-statuses button[aria-pressed=true],.booking-preview-statuses button:enabled:hover { background:var(--accent); color:var(--primary-hover); border-color:currentColor; }
+.booking-preview-reason { display:grid; gap:.4rem; }
+.booking-preview-info { display:grid; gap:.45rem; }
+.booking-preview-info div { display:flex; justify-content:space-between; align-items:baseline; gap:.45rem; }
+.booking-preview-info dt { color:var(--muted); }
+.booking-preview-info dd { margin:0; text-align:right; font-weight:550; }
+.booking-preview-info div:has(.booking-preview-color) { display:grid; gap:.15rem; }
+.booking-preview-color::before { content:""; display:inline-block; width:.7rem; height:.7rem; border-radius:3px; background:var(--entry-color); margin-right:.35rem; }
+.booking-preview-message:empty { display:none; }
+.journal-calendar .ec-time-grid .ec-day { background-color:color-mix(in srgb,var(--muted) 24%,var(--surface)); }
+.journal-calendar .journal-working-hours,.journal-calendar .ec-bg-event:has(.journal-window-control) {
+  background-image:repeating-linear-gradient(to bottom,transparent 0 calc(var(--ec-slot-height,24px) - 1px),var(--border) calc(var(--ec-slot-height,24px) - 1px) var(--ec-slot-height,24px));
+}
+.journal-calendar .journal-working-hours { pointer-events:none; }

@@ -8,6 +8,8 @@ defmodule Ritmica.ShiftCancellations do
 
   alias Ritmica.Payments.{
     Attempt,
+    Certificate,
+    CertificateEntry,
     Refund,
     Refunds,
     Share,
@@ -457,7 +459,28 @@ defmodule Ritmica.ShiftCancellations do
         )
       )
 
-    %{
+    certificates =
+      Repo.all(
+        from(e in CertificateEntry,
+          join: c in Certificate,
+          on: c.id == e.certificate_id and c.organization_id == e.organization_id,
+          where: e.organization_id == ^org and e.booking_id in ^ids,
+          group_by: [e.booking_id, e.certificate_id, c.currency],
+          order_by: [e.booking_id, e.certificate_id],
+          select: %{
+            "booking_id" => e.booking_id,
+            "currency" => c.currency,
+            "credit_minor" => type(0 - sum(e.delta_minor), :integer),
+            "restored_minor" =>
+              type(
+                coalesce(sum(e.delta_minor) |> filter(like(e.operation, "restore:%")), 0),
+                :integer
+              )
+          }
+        )
+      )
+
+    result = %{
       "payments" =>
         Enum.map(payments, fn {booking, amount, currency, status, refund, refund_amount,
                                refund_status} ->
@@ -476,6 +499,8 @@ defmodule Ritmica.ShiftCancellations do
           %{"booking_id" => booking, "status" => to_string(status)}
         end)
     }
+
+    if certificates == [], do: result, else: Map.put(result, "certificates", certificates)
   end
 
   defp create_items(row, plan) do

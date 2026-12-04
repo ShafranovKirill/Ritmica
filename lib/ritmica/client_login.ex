@@ -245,7 +245,10 @@ defmodule Ritmica.ClientLogin do
 
   defp allowed(:telegram, %{"telegram" => true}), do: :ok
   defp allowed(:telegram, _), do: {:error, :provider_disabled}
-  defp allowed(_, _), do: :ok
+
+  defp allowed(provider, content) do
+    if content[Atom.to_string(provider)] == false, do: {:error, :provider_disabled}, else: :ok
+  end
 
   defp eligible(%Flow{contact_source: :verified}, _), do: {:error, :already_verified}
 
@@ -579,6 +582,25 @@ defmodule Ritmica.ClientLogin do
 
   defp unwrap({:ok, {:rejected, reason}}), do: {:error, reason}
   defp unwrap(result), do: result
+
+  def configured?(_, "email") do
+    case Application.get_env(:ritmica, :mail_adapter, Ritmica.Mail.Postbox) do
+      Ritmica.Mail.Postbox -> Ritmica.Mail.Postbox.configuration().configured
+      _ -> Ritmica.Mail.Crypto.configured?()
+    end
+  end
+
+  def configured?(org, method) when method in ~w(sms call vk telegram) do
+    case adapter() do
+      Providers ->
+        Providers.configured?(org, String.to_existing_atom(method))
+
+      adapter ->
+        if function_exported?(adapter, :configured?, 2),
+          do: adapter.configured?(org, String.to_existing_atom(method)),
+          else: true
+    end
+  end
 
   defp adapter, do: Application.get_env(:ritmica, :client_login_adapter, Providers)
 end

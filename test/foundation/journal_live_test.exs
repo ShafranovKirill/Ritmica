@@ -1,0 +1,450 @@
+defmodule Ritmica.JournalLiveTest do
+  use Ritmica.DataCase, async: false
+  import Phoenix.ConnTest
+  import Phoenix.LiveViewTest
+  import Ritmica.SchedulingFixtures
+  import Ritmica.WorkplaceFixtures, only: [capture_workplace_mail: 0, staff_conn: 2]
+
+  alias Ritmica.Workplace
+
+  @endpoint RitmicaWeb.Endpoint
+
+  setup do: capture_workplace_mail()
+
+  test "the journal keeps the date and draft while history, retry and concurrent edits are handled" do
+    s = studio("journal-workplace")
+    trainer = performer(s)
+    shift(s, trainer)
+    first = account("First desk")
+    second = account("Second desk")
+    grant(s.owner, s.org, first, :admin, [s.branch])
+    grant(s.owner, s.org, second, :admin, [s.branch])
+
+    assert {:ok, [id]} =
+             Ritmica.Bookings.book(s.owner.id, s.org.id, "workplace-journal", s.customer.id, [
+               selection(s, moment(s, ~T[10:00:00]), trainer)
+             ])
+
+    day = Date.to_iso8601(s.day)
+    base = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
+    journal = "#{base}?day=#{day}&performer=#{trainer.id}&view=week"
+    conn = staff_conn(first, "first-desk@example.test")
+    assert {:ok, view, _} = live(conn, journal)
+    assert has_element?(view, "#open-visit-#{id}")
+    refute has_element?(view, "select[name=payment_status]")
+
+    visit =
+      "/admin/organizations/#{s.org.id}/visits/#{id}?day=#{day}&performer=#{trainer.id}&view=week"
+
+    assert view |> element("#open-visit-#{id}") |> render_click() =~ "Комментарий к записи"
+    assert_patch(view, visit)
+    assert has_element?(view, "#visit-sheet .saved-visit-time", trainer.name)
+    assert has_element?(view, "#visit-sheet .saved-visit-service", s.service.name)
+    assert has_element?(view, "#visit-sheet .saved-visit-client", s.customer.name)
+    refute has_element?(view, "#visit-sheet a[href^='tel:']")
+
+    assert has_element?(view, "#work-journal")
+    refute render(view) =~ s.customer.phone
+    form = "form#visit-comment-#{id}"
+    render_change(view, "validate-comment", %{"comment" => "Черновик"})
+    assert view |> element("#visit-sheet a", "История") |> render_click() =~ "История визита"
+    assert has_element?(view, "#{form} textarea", "Черновик")
+
+    assert {:ok, %{revision: revision}} = Ritmica.Scheduling.Visit.get(first.id, s.org.id, id)
+    key = Workplace.random_token()
+
+    assert {:ok, _} =
+             Ritmica.Scheduling.Visit.change_comment(
+               second.id,
+               s.org.id,
+               id,
+               revision,
+               Workplace.random_token(),
+               "Другой редактор"
+             )
+
+    payload = %{"revision" => to_string(revision), "key" => key, "comment" => "Черновик"}
+    assert render_submit(view, "save-comment", payload) =~ "Визит изменился"
+    assert has_element?(view, "[data-current-comment]", "Другой редактор")
+    assert has_element?(view, "#{form} textarea", "Черновик")
+
+    assert render_hook(view, "apply-to-current", %{
+             "comment" => "Черновик",
+             "revision" => to_string(revision + 1)
+           }) =~ "Черновик"
+
+    assert_push_event(view, "visit:rebase", %{key: new_key, revision: current})
+    retry = %{payload | "revision" => to_string(current), "key" => new_key}
+    assert render_submit(view, "save-comment", retry) =~ "Комментарий сохранён"
+    assert render_submit(view, "save-comment", retry) =~ "Комментарий сохранён"
+    assert {:ok, events} = Ritmica.Scheduling.Journal.booking_history(first.id, s.org.id, id)
+    assert Enum.count(events, &(&1.kind == :comment_changed)) == 2
+
+    assert view |> element("#visit-sheet a", "Вернуться в журнал") |> render_click() =~ "Журнал"
+    assert_patch(view, journal)
+    refute has_element?(view, "#visit-sheet")
+    assert has_element?(view, "#open-visit-#{id}")
+  end
+
+  test "the booking editor can create and keep one customer before staff selection" do
+    s = studio("booking-quick-customer")
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?new=1"
+    {:ok, view, _} = live(staff_conn(s.owner, "quick-customer@example.test"), path)
+    assert has_element?(view, "#new-journal-entry-editor[data-initial-panel=time]")
+    render_click(element(view, "#new-journal-entry button", "Новый клиент"))
+
+    [key] =
+      view
+      |> render()
+      |> LazyHTML.from_document()
+      |> LazyHTML.query("input[name=customer_key]")
+      |> LazyHTML.attribute("value")
+
+    attrs = %{"name" => "Тестовый клиент", "phone" => "+79990002211"}
+    view |> form("#new-journal-entry-customer", customer: attrs) |> render_submit()
+
+    assert {:ok, customer} =
+             Ritmica.Customers.create(s.owner.id, s.org.id, s.branch.id, attrs, key)
+
+    assert is_nil(customer.performer_id)
+    assert has_element?(view, "input[name='entry[customer]'][value='#{customer.id}'][checked]")
+
+    %{id: id} = Repo.get_by!(Ritmica.Customers.Customer, phone: attrs["phone"])
+    assert id == customer.id
+  end
+
+  test "journal status checkboxes apply immediately and preserve the time scale" do
+    s = studio("journal-status-scale")
+    trainer = performer(s)
+    shift(s, trainer)
+
+    assert {:ok, [id]} =
+             Ritmica.Bookings.book(s.owner.id, s.org.id, "status-scale", s.customer.id, [
+               selection(s, moment(s, ~T[10:00:00]), trainer)
+             ])
+
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
+
+    {:ok, view, _} =
+      live(
+        staff_conn(s.owner, "status-scale@example.test"),
+        "#{path}?day=#{s.day}&view=list&scale=5"
+      )
+
+    render_change(view, "journal-statuses", %{"filter" => "statuses"})
+    assert assert_patch(view) =~ "statuses=none"
+    refute has_element?(view, "#open-visit-#{id}")
+
+    render_change(view, "journal-statuses", %{"statuses" => ["waiting", "payment_hold"]})
+    assert assert_patch(view) =~ "scale=5"
+    assert has_element?(view, "#open-visit-#{id}")
+    assert has_element?(view, "#journal-status-filter input[value=payment_hold][checked]")
+    refute has_element?(view, "#journal-status-filter input[value=cancelled][checked]")
+  end
+
+  test "choosing a single employee opens their Monday to Sunday calendar and clearing restores the day" do
+    s = studio("weekly-employee-calendar")
+    trainer = performer(s, "Анна Белова")
+    other = performer(s, "Олег Смирнов")
+    day = Date.add(Date.beginning_of_week(s.day), 4)
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
+
+    {:ok, view, _} =
+      live(staff_conn(s.owner, "weekly-employee@example.test"), "#{path}?day=#{day}")
+
+    read_grid = fn ->
+      view
+      |> render()
+      |> LazyHTML.from_document()
+      |> LazyHTML.query("#journal-calendar")
+      |> LazyHTML.attribute("data-calendar")
+      |> List.first()
+      |> Jason.decode!()
+    end
+
+    assert %{"day" => anchor, "resources" => people, "view" => "day"} = read_grid.()
+    assert anchor == Date.to_iso8601(day)
+
+    assert MapSet.new(people, & &1["id"]) ==
+             MapSet.new([to_string(trainer.id), to_string(other.id)])
+
+    view |> element("#journal-staff-filter a", trainer.name) |> render_click()
+    assert assert_patch(view) =~ "view=week"
+    assert %{"view" => "week", "resources" => [%{"id" => id}], "day" => monday} = read_grid.()
+    assert id == to_string(trainer.id)
+    assert monday == Date.to_iso8601(Date.beginning_of_week(day))
+
+    view |> element("#journal-staff-filter a", other.name) |> render_click()
+    assert assert_patch(view) =~ "view=day"
+    assert %{"day" => ^anchor, "view" => "day"} = read_grid.()
+
+    render_hook(view, "journal-filters", %{"day" => to_string(day), "view" => "week"})
+    assert assert_patch(view) =~ "view=day"
+    assert %{"day" => ^anchor, "view" => "day", "resources" => ^people} = read_grid.()
+
+    render_patch(view, "#{path}?day=#{day}&staff=#{trainer.id},#{other.id}&view=week")
+    assert %{"view" => "day"} = read_grid.()
+    render_patch(view, "#{path}?day=#{day}&staff=#{trainer.id}&view=day")
+    assert %{"view" => "week"} = read_grid.()
+    assert has_element?(view, "ritmica-calendar[data-journal*='staff=#{trainer.id}']")
+    render_patch(view, "#{path}?day=#{day}&view=week")
+    assert %{"view" => "day"} = read_grid.()
+  end
+
+  test "journal creation keeps the losing draft and relocation uses the visit revision" do
+    s = studio("journal-stage-three")
+    trainer = performer(s)
+    shift(s, trainer)
+    first = account("Desk one")
+    second = account("Desk two")
+    grant(s.owner, s.org, first, :admin, [s.branch])
+    grant(s.owner, s.org, second, :admin, [s.branch])
+
+    day = Date.to_iso8601(s.day)
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
+    journal = "#{path}?day=#{day}&staff=#{trainer.id}&view=week"
+    {:ok, a, _} = live(staff_conn(first, "stage3-a@example.test"), journal)
+    {:ok, b, _} = live(staff_conn(second, "stage3-b@example.test"), journal)
+
+    for desk <- [a, b] do
+      assert render_hook(desk, "calendar-new", %{
+               "starts" => "#{day}T11:00:00.000Z",
+               "staff_id" => to_string(trainer.id)
+             }) =~ "Новая запись"
+
+      assert assert_patch(desk) =~ "new=1"
+    end
+
+    entry = %{
+      "day" => day,
+      "time" => "11:00",
+      "performer" => trainer.id,
+      "service" => s.service.id,
+      "customer" => s.customer.id,
+      "comment" => "Черновик"
+    }
+
+    a |> form("#new-journal-entry-form", entry: entry) |> render_submit()
+    assert_patch(a, journal)
+    assert has_element?(a, ".journal-save-result", "Запись создана")
+    refute has_element?(a, "#new-booking-sheet")
+    a |> element(".journal-save-result a", "Открыть визит") |> render_click()
+    visit_path = assert_patch(a)
+    assert visit_path =~ "&staff=#{trainer.id}&view=week"
+    assert visit_path =~ "/visits/"
+
+    assert b |> form("#new-journal-entry-form", entry: entry) |> render_submit() =~
+             "Время уже занято или недоступно"
+
+    assert has_element?(b, "textarea[name='entry[comment]']", "Черновик")
+    %{id: id, revision: revision} = Repo.one!(Ritmica.Scheduling.Booking)
+    editor = "#visit-actions-#{id}"
+    assert a |> element("#{editor} button", "Перенести") |> render_click() =~ "Было"
+
+    assert {:ok, _} =
+             Ritmica.Scheduling.Visit.change_comment(
+               second.id,
+               s.org.id,
+               id,
+               revision,
+               Workplace.random_token(),
+               "Другой редактор"
+             )
+
+    target = %{day: day, time: "12:00", performer: trainer.id}
+    assert a |> form("#{editor}-form", entry: target) |> render_submit() =~ "Визит изменился"
+
+    a |> element("#{editor} button", "Назад к действиям") |> render_click()
+    a |> element("#{editor} button", "Перенести") |> render_click()
+    a |> form("#{editor}-form", entry: target) |> render_submit()
+    destination = assert_patch(a)
+    assert destination =~ "&staff=#{trainer.id}&view=week"
+
+    assert %{status: :cancelled} = Repo.get!(Ritmica.Scheduling.Booking, id)
+
+    assert %{comment: "Другой редактор", starts_at: starts_at} =
+             Repo.get_by!(Ritmica.Scheduling.Booking, rescheduled_from_id: id)
+
+    assert DateTime.compare(starts_at, moment(s, ~T[12:00:00])) == :eq
+    a |> element("#visit-sheet a", "Вернуться в журнал") |> render_click()
+    assert_patch(a, journal)
+  end
+
+  test "dragging only moves a booking after confirmation and preserves a concurrent edit" do
+    s = studio("journal-confirm-drop")
+    from = performer(s, "One")
+    to = performer(s, "Two")
+    shift(s, from)
+    shift(s, to)
+
+    assert {:ok, [id]} =
+             Ritmica.Bookings.book(s.owner.id, s.org.id, "drag-source", s.customer.id, [
+               selection(s, moment(s, ~T[10:00:00]), from)
+             ])
+
+    journal = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}"
+    {:ok, view, _} = live(staff_conn(s.owner, "drag-owner@example.test"), journal)
+
+    drop = %{
+      "id" => to_string(id),
+      "starts" => "#{s.day}T12:00:00",
+      "staff_id" => to_string(to.id)
+    }
+
+    render_hook(view, "calendar-move", drop)
+    assert has_element?(view, "#journal-move-confirm dd", "One")
+    assert has_element?(view, "#journal-move-confirm dd", "Two")
+    view |> element("#journal-move-confirm button", "Отмена") |> render_click()
+    refute has_element?(view, "#journal-move-confirm")
+
+    assert %{status: :confirmed, performer_id: staff, revision: revision} =
+             Repo.get!(Ritmica.Scheduling.Booking, id)
+
+    assert staff == from.id
+
+    render_hook(view, "calendar-move", drop)
+
+    assert {:ok, _} =
+             Ritmica.Scheduling.Visit.change_comment(
+               s.owner.id,
+               s.org.id,
+               id,
+               revision,
+               Workplace.random_token(),
+               "Новый комментарий"
+             )
+
+    view |> element("#journal-move-confirm button", "Перенести") |> render_click()
+    assert has_element?(view, "#journal-move-confirm [role=alert]", "Запись изменилась")
+    view |> element("#journal-move-confirm button", "Закрыть") |> render_click()
+    assert Repo.aggregate(Ritmica.Scheduling.Booking, :count) == 1
+
+    render_hook(view, "calendar-move", drop)
+    view |> element("#journal-move-confirm button", "Перенести") |> render_click()
+    assert has_element?(view, ".journal-save-result", "Запись перенесена")
+
+    assert %{id: new_id, starts_at: starts, performer_id: new_staff, comment: "Новый комментарий"} =
+             Repo.get_by!(Ritmica.Scheduling.Booking, rescheduled_from_id: id)
+
+    assert new_staff == to.id
+    assert DateTime.compare(starts, moment(s, ~T[12:00:00])) == :eq
+    assert has_element?(view, "#open-visit-#{new_id}")
+    refute has_element?(view, "#open-visit-#{id}")
+  end
+
+  test "a break selected in a free slot returns to the journal and splits the free window" do
+    s = studio("journal-slot-break")
+    trainer = performer(s)
+    shift(s, trainer)
+    day = Date.to_iso8601(s.day)
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{day}&view=day"
+    {:ok, view, _} = live(staff_conn(s.owner, "slot-break@example.test"), path)
+
+    render_hook(view, "calendar-new", %{
+      "starts" => "#{day}T11:00:00",
+      "staff_id" => to_string(trainer.id),
+      "kind" => "break"
+    })
+
+    assert assert_patch(view) =~ "kind=break"
+    assert has_element?(view, "input[name='entry[end]'][value='11:30']")
+    view |> form("#new-journal-entry-form") |> render_submit()
+    assert_patch(view, path)
+    assert has_element?(view, ".journal-save-result", "Перерыв добавлен")
+    refute has_element?(view, "#new-booking-sheet")
+
+    assert {:ok, %{windows: windows}} =
+             Ritmica.Scheduling.Journal.free_windows(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               s.day,
+               1,
+               %{}
+             )
+
+    refute Enum.any?(windows, fn window ->
+             DateTime.compare(window.from, moment(s, ~T[11:00:00])) != :gt &&
+               DateTime.compare(window.to, moment(s, ~T[11:00:00])) == :gt
+           end)
+  end
+
+  test "visit actions preview and save repeats, add notes once, and enforce the performer scope" do
+    s = studio("journal-stage-three-actions")
+    trainer = performer(s)
+    shift(s, trainer)
+    visitor = account("Another performer")
+    grant(s.owner, s.org, visitor, :performer, [s.branch])
+
+    assert {:ok, [id]} =
+             Ritmica.Bookings.book(s.owner.id, s.org.id, "journal-source", s.customer.id, [
+               selection(s, moment(s, ~T[10:00:00]), trainer)
+             ])
+
+    visit_path = "/admin/organizations/#{s.org.id}/visits/#{id}"
+    {:ok, hidden, _} = live(staff_conn(visitor, "stage3-hidden@example.test"), visit_path)
+    refute has_element?(hidden, "#visit-sheet")
+
+    {:ok, view, _} = live(staff_conn(s.owner, "stage3-owner@example.test"), visit_path)
+    editor = "#visit-actions-#{id}"
+    view |> element("#{editor} button", "Отметить посещение") |> render_click()
+
+    assert view |> form("#{editor}-form", entry: %{attendance: "acknowledged"}) |> render_submit() =~
+             "Подтвердил"
+
+    view |> element("#{editor} button", "Повторить запись") |> render_click()
+    selection = %{day: Date.to_iso8601(Date.add(s.day, 7)), time: "10:00", every: "1", count: "2"}
+    view |> form("#{editor}-form", entry: selection) |> render_change()
+    assert view |> element("#{editor} button", "Проверить даты") |> render_click() =~ "Свободно"
+
+    assert view |> form("#{editor}-form", entry: selection) |> render_submit() =~
+             "Создано повторных записей"
+
+    assert Repo.aggregate(Ritmica.Scheduling.Booking, :count) == 3
+
+    assert view |> element("#visit-sheet a", "Заметки") |> render_click() =~
+             "Внутренних заметок пока нет"
+
+    assert view
+           |> form("#visit-notes-#{id}-form", entry: %{body: "Заметка смены"})
+           |> render_submit() =~
+             "Заметка смены"
+
+    key = Workplace.random_token()
+
+    assert {:ok, [note]} =
+             Ritmica.Notes.create_booking_note(s.owner.id, s.org.id, id, "Повтор", key)
+
+    assert {:ok, [^note]} =
+             Ritmica.Notes.create_booking_note(s.owner.id, s.org.id, id, "Повтор", key)
+
+    assert {:ok, [_, _]} = Ritmica.Notes.booking_notes(s.owner.id, s.org.id, id)
+
+    assert {:error, :not_found} =
+             Ritmica.Notes.create_booking_note(visitor.id, s.org.id, id, "Чужая", key)
+  end
+
+  test "journal quick actions issue a pass and certificate for the selected customer" do
+    s = studio("journal-issue")
+    conn = staff_conn(s.owner, "issue-owner@example.test")
+
+    assert {:ok, view, _} =
+             live(conn, "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal")
+
+    for {kind, terms, label} <- [
+          {"pass", %{visits: 5}, "Абонемент"},
+          {"certificate", %{rubles: 250}, "Подарочный сертификат"}
+        ] do
+      view |> element(".journal-sales [phx-value-kind='#{kind}']") |> render_click()
+      view |> element("#journal-sale-dialog [phx-click=prepare]") |> render_click()
+      assert has_element?(view, "#journal-sale-dialog[open] option[value='#{s.customer.id}']")
+
+      view
+      |> form("#journal-sale-dialog form", Map.put(terms, :customer, s.customer.id))
+      |> render_submit()
+
+      assert has_element?(view, "#journal-sale-dialog [role=status]", label)
+      view |> element("#journal-sale-dialog [data-group-close]") |> render_click()
+    end
+  end
+end

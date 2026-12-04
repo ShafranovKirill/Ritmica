@@ -28,7 +28,14 @@ defmodule RitmicaWeb.Router do
     live_session :staff, on_mount: {RitmicaWeb.WorkplaceAuth, :staff} do
       live("/", WorkplaceLive, :organizations)
       live("/organizations/:org", WorkplaceLive, :branches)
+      live("/organizations/:org/crm/:section", GrowthLive, :crm)
+      live("/organizations/:org/advertising/:section", GrowthLive, :advertising)
+      live("/organizations/:org/reports/payroll_calculation", PayrollLive, :payroll_calculation)
+      live("/organizations/:org/reports/payroll_rules", PayrollLive, :payroll_rules)
+      live("/organizations/:org/reports/payroll_history", PayrollLive, :payroll_history)
       live("/organizations/:org/reports/:section", ReportsLive, :reports)
+      live("/organizations/:org/finance/:section", FinanceLive, :finance)
+      live("/organizations/:org/online-booking", PublicationLive, :staff)
       live("/organizations/:org/settings/:section", StudioLive, :settings)
       live("/organizations/:org/operations/:section", OperationsLive, :operations)
       live("/organizations/:org/branches/:branch/staff/:performer", StaffProfileLive, :profile)
@@ -50,7 +57,9 @@ defmodule RitmicaWeb.Router do
       live("/", OperatorLive, :organizations)
       live("/drafts/:id", OperatorLive, :draft)
       live("/organizations/:id", OperatorLive, :organization)
+      live("/organizations/:org/payment-stores", FinanceLive, :stores)
       live("/organizations/:id/site", OperatorLive, :site)
+      live("/organizations/:org/site/editor", PublicationLive, :operator)
     end
   end
 

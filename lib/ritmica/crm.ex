@@ -32,11 +32,19 @@ defmodule Ritmica.CRM do
 
   def classify(actor, org, customer_id, category_id, stage)
       when (is_integer(category_id) or is_nil(category_id)) and stage in @stages do
+    classify_fields(actor, org, customer_id, %{category_id: category_id, stage: stage})
+  end
+
+  def move_stage(actor, org, customer_id, stage) when stage in @stages do
+    classify_fields(actor, org, customer_id, %{stage: stage})
+  end
+
+  defp classify_fields(actor, org, customer_id, attrs) do
     Access.run_in_block(actor, org, :member, :crm, fn member ->
       with :ok <- staff_manager(member),
            {:ok, customer} <- Customers.scoped_customer(member, customer_id),
-           :ok <- category_exists(org, category_id),
-           {:ok, _} <- Repo.update(change(customer, category_id: category_id, stage: stage)),
+           :ok <- category_exists(org, attrs[:category_id]),
+           {:ok, _} <- Repo.update(change(customer, attrs)),
            {:ok, _} <- Audit.record(actor, org, "customer.classified", customer.id) do
         {:ok, customer.id}
       end
@@ -144,6 +152,12 @@ defmodule Ritmica.CRM do
   end
 
   def audience(_, _), do: {:error, :invalid_criteria}
+
+  def discounts(actor, org) do
+    Access.run_in_block(actor, org, :manage, :crm, fn _ ->
+      {:ok, Repo.all(from(d in Discount, where: d.organization_id == ^org, order_by: d.name))}
+    end)
+  end
 
   def set_discount(actor, org, customer, service, name, percent, priority, combinable)
       when is_integer(service) and is_integer(percent) and percent in 0..100 and

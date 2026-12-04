@@ -7,6 +7,7 @@ defmodule Ritmica.PublicBooking do
     Bookings,
     Catalog,
     ClientLogin,
+    EmailContacts,
     Publication,
     Repo,
     Scheduling,
@@ -73,7 +74,8 @@ defmodule Ritmica.PublicBooking do
     with {:ok, requests} <- requests(attrs["requests"]),
          {:ok, pass_id} <- optional_id(attrs["pass_id"]) do
       with_context(slug, token, fn flow, org, content ->
-        with {:ok, contact} <- contact(flow, content, attrs),
+        with :ok <- required_fields(content, requests, slug, token),
+             {:ok, contact} <- contact(flow, content, attrs),
              tracking = Analytics.public_context(content, attrs, flow && flow.attribution),
              answers = Map.get(attrs, "consents", %{}),
              answers =
@@ -165,6 +167,31 @@ defmodule Ritmica.PublicBooking do
   end
 
   defp with_context(slug, token, fun), do: ClientLogin.with_flow(slug, token, fun)
+
+  defp required_fields(content, requests, slug, token) do
+    required = for %{"key" => key, "required" => true} <- content["fields"], do: key
+
+    with :ok <- required_comment(required, requests) do
+      if "email" in required do
+        case EmailContacts.status(slug, token) do
+          {:ok, %{enabled: true}} -> :ok
+          _ -> {:error, :email_required}
+        end
+      else
+        :ok
+      end
+    end
+  end
+
+  defp required_comment(required, requests) do
+    if "comment" in required and
+         Enum.any?(requests, fn item ->
+           not is_binary(item.comment) or not String.valid?(item.comment) or
+             String.trim(item.comment) == ""
+         end),
+       do: {:error, :comment_required},
+       else: :ok
+  end
 
   defp contact(flow, content, attrs) do
     name = attrs["name"]

@@ -1,0 +1,268 @@
+defmodule Ritmica.StudioWorkplaceTest do
+  use Ritmica.DataCase, async: false
+  use Oban.Testing, repo: Ritmica.Repo
+  import Phoenix.ConnTest
+  import Phoenix.LiveViewTest
+  import Ritmica.SchedulingFixtures
+
+  import Ritmica.WorkplaceFixtures,
+    only: [capture_workplace_mail: 0, staff_conn: 2, age_workplace_challenges: 1, shift_code: 1]
+
+  alias Ritmica.{Identity, Mail, Workplace}
+
+  @endpoint RitmicaWeb.Endpoint
+
+  setup do: capture_workplace_mail()
+
+  test "a bulk operation code is tied to its actor and the preview digest" do
+    s = studio("bulk-step-up")
+    trainer = performer(s)
+    shift(s, trainer)
+
+    admin = account("Administrator")
+    member = grant(s.owner, s.org, admin, :admin, [s.branch])
+    assert {:ok, _} = Workplace.provision_address(admin.id, "bulk@example.test")
+
+    alias Ritmica.ShiftCancellations
+    actor = admin.id
+    org = s.org.id
+
+    assert {:error, :forbidden} =
+             ShiftCancellations.preview(actor, org, s.branch.id, trainer.id, s.day)
+
+    assert {:ok, _} = Identity.set_bulk_cancellation_access(s.owner.id, org, member.id, true)
+    assert {:ok, preview} = ShiftCancellations.preview(actor, org, s.branch.id, trainer.id, s.day)
+    browser = Workplace.random_token()
+
+    assert {:ok, challenge} =
+             ShiftCancellations.request_code(
+               actor,
+               org,
+               preview.id,
+               preview.digest,
+               browser,
+               {127, 0, 0, 1}
+             )
+
+    assert [job] = all_enqueued(worker: Mail.Worker)
+    assert :ok = Mail.Worker.perform(job)
+    assert_receive {:work_mail, %{text: body}}
+    [code] = Regex.run(~r/\b\d{6}\b/, body)
+
+    assert {:error, :invalid_confirmation} =
+             ShiftCancellations.confirm_code(
+               actor,
+               org,
+               preview.id,
+               "another-version",
+               browser,
+               challenge,
+               code
+             )
+
+    assert {:ok, proof} =
+             ShiftCancellations.confirm_code(
+               actor,
+               org,
+               preview.id,
+               preview.digest,
+               browser,
+               challenge,
+               code
+             )
+
+    assert {:ok, _} = Identity.set_bulk_cancellation_access(s.owner.id, org, member.id, false)
+
+    assert {:error, :forbidden} =
+             ShiftCancellations.confirm(actor, org, preview.id, preview.digest, proof)
+  end
+
+  test "sidebar workdays saves several shifts and opens that employee's week" do
+    s = studio("sidebar-workdays")
+    person = performer(s)
+    day = Date.beginning_of_month(s.day)
+    next = Date.add(day, 1)
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
+    {:ok, view, _} = live(staff_conn(s.owner, "workdays@example.test"), "#{path}?day=#{day}")
+
+    view |> element("#workdays-#{person.id}") |> render_click()
+    assert has_element?(view, "#workdays-dialog", person.name)
+
+    for date <- [day, next] do
+      view |> element("#workdays-dialog button[phx-value-date='#{date}']") |> render_click()
+    end
+
+    assert {:error, {:live_redirect, %{to: to}}} =
+             view
+             |> form("#workdays-dialog form", starts: "10:00", ends: "17:00")
+             |> render_submit()
+
+    assert URI.decode_query(URI.parse(to).query) == %{
+             "day" => to_string(day),
+             "view" => "week",
+             "staff" => to_string(person.id)
+           }
+
+    assert {:ok, rows} =
+             Ritmica.Scheduling.list_rules(s.owner.id, s.org.id, s.branch.id, person.id)
+
+    assert Enum.map(rows, &{&1.day, &1.starts_at, &1.ends_at}) |> Enum.sort() ==
+             [{day, ~T[10:00:00], ~T[17:00:00]}, {next, ~T[10:00:00], ~T[17:00:00]}]
+
+    assert {:ok, []} =
+             Ritmica.Scheduling.add_workdays(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               person.id,
+               [day, next],
+               ~T[10:00:00],
+               ~T[17:00:00]
+             )
+
+    closed = Date.add(day, 3)
+    rule(s, person, %{day: closed, kind: :closed})
+    {:ok, rows} = Ritmica.Scheduling.list_rules(s.owner.id, s.org.id, s.branch.id, person.id)
+
+    assert {:error, :day_unavailable} =
+             Ritmica.Scheduling.add_workdays(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               person.id,
+               [Date.add(day, 2), closed],
+               ~T[10:00:00],
+               ~T[17:00:00]
+             )
+
+    assert {:ok, ^rows} =
+             Ritmica.Scheduling.list_rules(s.owner.id, s.org.id, s.branch.id, person.id)
+  end
+
+  test "studio forms give an invited performer a branch, priced service and available shift" do
+    s = studio("stage02-settings")
+    org = s.org.id
+    branch = s.branch.id
+    conn = staff_conn(s.owner, "settings-stage02@example.test")
+    root = "/admin/organizations/#{org}/settings"
+
+    assert {:ok, team, _} = live(conn, "#{root}/team")
+
+    assert render_submit(team, "save", %{"editor" => "performer", "name" => "Мария Тренер"}) =~
+             "Мария Тренер"
+
+    assert {:ok, [trainer]} = Ritmica.Catalog.list_performers(s.owner.id, org)
+
+    assert render_submit(team, "save", %{
+             "editor" => "assign",
+             "performer_id" => to_string(trainer.id)
+           }) =~ "Сохранено."
+
+    assert render_submit(team, "save", %{
+             "editor" => "invite",
+             "role" => "performer",
+             "name" => "Мария Тренер",
+             "email" => "trainer-stage02@example.test",
+             "performer_id" => to_string(trainer.id),
+             "branch_ids" => [to_string(branch)]
+           }) =~ "Ожидает принятия"
+
+    assert {:ok, [%{account_id: nil}]} = Ritmica.Catalog.list_performers(s.owner.id, org)
+
+    job =
+      Enum.find(all_enqueued(worker: Mail.Worker), fn job ->
+        delivery = Ritmica.Repo.get!(Ritmica.Mail.SystemDelivery, job.args["delivery_id"])
+        delivery.system_purpose == "workplace_invite" && delivery.status == "pending"
+      end)
+
+    assert :ok = Mail.Worker.perform(job)
+    assert_receive {:work_mail, %{address: "trainer-stage02@example.test", text: invitation}}
+    [_, token] = Regex.run(~r/\?token=([\w-]+)/, invitation)
+
+    assert {:ok, linked} =
+             Workplace.find_or_provision("trainer-stage02@example.test", "Мария Тренер")
+
+    assert {:ok, %{role: :performer}} = Identity.accept_invitation(linked, token)
+    assert {:ok, [%{account_id: ^linked}]} = Ritmica.Catalog.list_performers(s.owner.id, org)
+
+    assert {:ok, services, _} = live(conn, "#{root}/services")
+
+    payload = %{
+      "editor" => "offering",
+      "service_id" => to_string(s.service.id),
+      "performer_id" => to_string(trainer.id),
+      "price" => "1250,50",
+      "currency" => "RUB"
+    }
+
+    assert render_submit(services, "save", payload) =~ "1250,50 RUB"
+
+    assert {:ok, schedule, _} = live(conn, "#{root}/schedule?day=#{s.day}")
+
+    assert render_submit(schedule, "save", %{
+             "editor" => "schedule-rule",
+             "kind" => "shift",
+             "day" => to_string(s.day),
+             "starts_at" => "09:00",
+             "ends_at" => "12:00"
+           }) =~ "09:00"
+
+    assert render_submit(schedule, "availability", %{"service" => to_string(s.service.id)}) =~
+             "09:15"
+
+    another = studio("stage02-scope")
+
+    assert {:ok, blocked, html} =
+             live(conn, "/admin/organizations/#{another.org.id}/settings/team")
+
+    assert html =~ "Нет доступа"
+    refute has_element?(blocked, "form#editor-performer-new")
+  end
+
+  test "confirmation recalculates an occupied shift and requires a new challenge when the plan changes" do
+    s = studio("stage02-shift")
+    trainer = performer(s)
+    shift(s, trainer)
+
+    assert {:ok, [_]} =
+             Ritmica.Bookings.book(s.owner.id, s.org.id, "first", s.customer.id, [
+               selection(s, moment(s, ~T[10:00:00]), trainer)
+             ])
+
+    email = "shift-stage02@example.test"
+    conn = staff_conn(s.owner, email)
+    path = "/admin/organizations/#{s.org.id}/settings/schedule?day=#{s.day}"
+    assert {:ok, view, _} = live(conn, path)
+    assert render_click(view, "preview-shift", %{}) =~ "Индивидуальные визиты 1"
+    preview_url = assert_patch(view)
+    refute preview_url == path
+    assert {:ok, resumed, _} = live(conn, preview_url)
+
+    age_workplace_challenges(s.owner.id)
+    assert render_click(resumed, "request-shift-code", %{}) =~ "Код отправлен"
+    code = shift_code(email)
+
+    assert {:ok, [_]} =
+             Ritmica.Bookings.book(s.owner.id, s.org.id, "another", s.customer.id, [
+               selection(s, moment(s, ~T[12:00:00]), trainer)
+             ])
+
+    assert render_submit(resumed, "confirm-shift", %{"phrase" => "Снять смену: 1", "code" => code}) =~
+             "Состав смены изменился"
+
+    assert render(resumed) =~ "Индивидуальные визиты 2"
+    refute has_element?(resumed, "input[name=code]")
+
+    age_workplace_challenges(s.owner.id)
+    assert render_click(resumed, "request-shift-code", %{}) =~ "Код отправлен"
+    fresh = shift_code(email)
+
+    assert render_submit(resumed, "confirm-shift", %{
+             "phrase" => "Снять смену: 2",
+             "code" => fresh
+           }) =~
+             "Ход операции"
+
+    assert has_element?(resumed, "button", "Обновить ход операции")
+  end
+end

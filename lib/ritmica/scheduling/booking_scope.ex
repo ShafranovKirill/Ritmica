@@ -1,0 +1,106 @@
+defmodule Ritmica.Scheduling.BookingScope do
+  @moduledoc false
+
+  import Ecto.Query
+
+  alias Ritmica.{Access, Publication, Repo}
+  alias Ritmica.Identity.Membership
+  alias Ritmica.Scheduling.{Booking, Journal, Offers, Scope, Session}
+
+  def lock_booking(scope, org, id) do
+    with {:ok, booking} <- scoped_booking(scope, org, id) do
+      Access.found(
+        Repo.one(from(b in Booking, where: b.id == ^booking.id, lock: "FOR NO KEY UPDATE"))
+      )
+    end
+  end
+
+  defp scoped_booking(%Membership{} = member, _, id), do: Journal.note_target(member, id)
+
+  defp scoped_booking({:customer, _} = scope, org, id) do
+    with {:ok, booking} <- Access.found(Repo.get_by(Booking, organization_id: org, id: id)),
+         {:ok, _} <- Scope.customer(scope, org, booking.customer_id) do
+      {:ok, booking}
+    end
+  end
+
+  def replay(:guest, _, ids), do: {:ok, ids}
+
+  def replay(scope, org, ids) do
+    if Enum.all?(ids, &match?({:ok, _}, scoped_booking(scope, org, &1))),
+      do: {:ok, ids},
+      else: {:error, :not_found}
+  end
+
+  def admission(%Membership{}, _), do: :ok
+
+  def admission(:guest, org) do
+    with :ok <- Scope.allow_public(org),
+         false <- Publication.required?(org) do
+      :ok
+    else
+      true -> {:error, :contact_required}
+      error -> error
+    end
+  end
+
+  def admission(_, org), do: Scope.allow_public(org)
+
+  def lock_resources(scope, org, requests, original \\ nil) do
+    branch_ids = Enum.map(requests, & &1.branch_id) ++ original_value(original, :branch_id)
+
+    session_ids =
+      Enum.flat_map(requests, &optional_id(&1, :session_id)) ++
+        original_value(original, :session_id)
+
+    with {:ok, branches} <- lock_branches(scope, org, branch_ids) do
+      sessions = Map.new(Session.lock_many(org, session_ids), &{&1.id, &1})
+      performers = candidate_performers(branches, requests, scope)
+      ids = Map.values(performers) |> List.flatten()
+      Scope.lock_performers(org, ids ++ original_value(original, :performer_id), :write)
+
+      {:ok,
+       %{branches: branches, sessions: sessions, performers: performers, now: DateTime.utc_now()}}
+    end
+  end
+
+  defp original_value(nil, _), do: []
+  defp original_value(original, field), do: optional_id(original, field)
+
+  defp optional_id(map, field) do
+    case Map.get(map, field) do
+      nil -> []
+      id -> [id]
+    end
+  end
+
+  defp lock_branches(scope, org, ids) do
+    ids
+    |> Enum.uniq()
+    |> Enum.sort()
+    |> Enum.reduce_while({:ok, %{}}, fn id, {:ok, branches} ->
+      case Scope.branch(scope, org, id) do
+        {:ok, branch} -> {:cont, {:ok, Map.put(branches, id, branch)}}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp candidate_performers(branches, requests, scope) do
+    for %{service_id: service_id, performer_id: performer_id} = request <- requests, into: %{} do
+      offers = Offers.for_service(branches[request.branch_id], service_id, performer_id, scope)
+      {request, Enum.map(offers, & &1.performer_id)}
+    end
+  end
+
+  def identity(%Membership{account_id: id}), do: {:staff, id}
+  def identity(:guest), do: {:guest, nil}
+  def identity({:customer, _} = identity), do: identity
+
+  def with_revision(payload, nil), do: payload
+  def with_revision(payload, revision), do: {payload, revision}
+
+  def check_revision(_, nil), do: :ok
+  def check_revision(%Booking{revision: revision}, revision), do: :ok
+  def check_revision(booking, _), do: {:error, {:stale, booking.revision}}
+end

@@ -1,0 +1,225 @@
+defmodule RitmicaWeb.VisitFinance do
+  @moduledoc false
+  use Phoenix.LiveComponent
+
+  import RitmicaWeb.AdminFields, only: [field: 1, id: 1, booking_price: 2]
+  alias Ritmica.{Access, Certificates, Organizations, Passes, Payments, Workplace}
+  alias RitmicaWeb.FinanceLive
+
+  @impl true
+  def mount(socket) do
+    {:ok,
+     assign(socket, data: nil, draft: %{}, error: nil, notice: nil, key: Ecto.UUID.generate())}
+  end
+
+  @impl true
+  def update(assigns, socket), do: {:ok, socket |> assign(assigns) |> refresh()}
+
+  @impl true
+  def handle_event(event, params, socket) do
+    socket = refresh(socket)
+    {:noreply, if(socket.assigns.data, do: command(event, params, socket), else: socket)}
+  end
+
+  defp refresh(socket) do
+    %{actor: actor, org: org, visit: visit, work_token: token} = socket.assigns
+
+    with {:ok, %{account_id: ^actor}} <- Workplace.authenticate(token, "staff"),
+         {:ok, orgs} <- Organizations.list_for_account(actor),
+         %{role: role, enabled_blocks: blocks} = member when role in [:owner, :admin] <-
+           Enum.find(orgs, &(&1.id == org)),
+         true <- :payments in blocks or :passes_and_gift_cards in blocks,
+         {:ok, finance} <- Payments.visit_finance(actor, org, visit) do
+      money = :payments in blocks
+      benefits = :passes_and_gift_cards in blocks
+      stores = if money, do: active_stores(actor, org), else: []
+      candidates = if benefits, do: Payments.visit_benefits(actor, org, visit), else: {[], []}
+      {passes, cards} = candidates
+
+      assign(socket,
+        data:
+          Map.merge(finance, %{
+            money: money,
+            benefits: benefits,
+            stores: stores,
+            passes: passes,
+            cards: cards,
+            refunds: money and (role == :owner or member.refund_payments)
+          })
+      )
+    else
+      _ -> assign(socket, data: nil, draft: %{}, notice: nil)
+    end
+  end
+
+  defp active_stores(actor, org) do
+    case Payments.stores(actor, org, :staff) do
+      {:ok, stores} -> Enum.filter(stores, & &1.active)
+      _ -> []
+    end
+  end
+
+  defp command("cash", values, %{assigns: %{data: %{money: true}}} = socket) do
+    %{actor: actor, org: org, key: key, visit: visit} = socket.assigns
+
+    result =
+      in_block(socket, :payments, fn -> Payments.charge(actor, org, key, [visit], :cash) end)
+
+    finish(socket, values, result)
+  end
+
+  defp command("link", %{"values" => values}, %{assigns: %{data: %{money: true}}} = socket) do
+    %{actor: actor, org: org, key: key, visit: visit} = socket.assigns
+
+    result =
+      with store when is_integer(store) <- id(values["store"]) do
+        in_block(socket, :payments, fn ->
+          Payments.charge(actor, org, key, [visit], :link, store)
+        end)
+      end
+
+    finish(socket, values, result)
+  end
+
+  defp command(
+         "apply-pass",
+         %{"values" => values},
+         %{assigns: %{data: %{benefits: true}}} = socket
+       ) do
+    %{actor: actor, org: org, key: key, visit: visit} = socket.assigns
+
+    result =
+      with pass when is_integer(pass) <- id(values["pass"]),
+           do: Passes.apply_to_booking(actor, org, key, pass, visit)
+
+    finish(socket, values, result)
+  end
+
+  defp command(
+         "apply-certificate",
+         %{"values" => values},
+         %{assigns: %{data: %{benefits: true}}} = socket
+       ) do
+    %{actor: actor, org: org, key: key, visit: visit} = socket.assigns
+
+    result =
+      with card when is_integer(card) <- id(values["card"]),
+           amount when is_integer(amount) and amount > 0 <- FinanceLive.minor(values["credit"]) do
+        in_block(socket, :passes_and_gift_cards, fn ->
+          Certificates.redeem(actor, org, key, card, visit, amount)
+        end)
+      end
+
+    finish(socket, values, result)
+  end
+
+  defp command(_, _, socket), do: socket
+
+  defp in_block(socket, block, fun) do
+    %{actor: actor, org: org} = socket.assigns
+    Access.run_in_block(actor, org, :member, block, fn _ -> fun.() end, "FOR NO KEY UPDATE")
+  end
+
+  defp finish(socket, _values, {:ok, _}) do
+    send(self(), :visit_changed)
+    socket |> assign(notice: "Операция сохранена.", error: nil, draft: %{}) |> refresh()
+  end
+
+  defp finish(socket, values, {:error, reason}),
+    do: assign(socket, error: FinanceLive.message(reason), notice: nil, draft: values)
+
+  defp finish(socket, values, _), do: finish(socket, values, {:error, :invalid_input})
+
+  defp open_to_charge?(data) do
+    data.money and data.balance > 0 and data.booking.status in [:confirmed, :completed] and
+      not data.booking.payment_hold and not Enum.any?(data.entries, & &1.share.active)
+  end
+
+  defp open_to_cover?(data) do
+    data.benefits and data.booking.status == :confirmed and not data.booking.payment_hold and
+      is_nil(data.pass) and data.credit == 0 and not Enum.any?(data.entries, & &1.share.active)
+  end
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <div id={@id} phx-hook="AdminForms">
+      <section :if={@data} id="visit-finance" class="saved-visit-order admin-stack" aria-label="Оплата визита">
+        <% item = @data %>
+        <% currency = item.booking.currency %>
+        <div class="finance-heading"><h3>Оплата</h3>
+          <button :if={item.entries != []} type="button" class="work-inline-link" phx-click="refresh" phx-target={@myself}>Обновить</button>
+        </div>
+        <dl class="finance-summary">
+          <div><dt>Стоимость</dt><dd>{booking_price(item.booking.price_minor, currency)}</dd></div>
+          <div :if={item.money}><dt>Получено</dt><dd>{booking_price(item.paid, currency)}</dd></div>
+          <div :if={item.credit > 0}><dt>Зачёт сертификата</dt><dd>{booking_price(item.credit, currency)}</dd></div>
+          <div><dt>К оплате</dt><dd>{booking_price(item.balance, currency)}</dd></div>
+        </dl>
+        <p :if={@error} role="alert" class="work-alert">{@error}</p>
+        <p :if={@notice} role="status" class="work-hint">{@notice}</p>
+        <div :if={item.pass} class="finance-line">
+          <.link :if={item.benefits} navigate={FinanceLive.path(@org, :passes, item.booking.branch_id, %{"detail" => item.pass.pass_id})} class="work-inline-link">
+            Абонемент №{item.pass.pass_id}
+          </.link>
+          <SaladUI.Badge.badge class="work-badge">{FinanceLive.label(item.pass.status)}</SaladUI.Badge.badge>
+        </div>
+        <div :for={entry <- if(item.money, do: item.entries, else: [])} class="admin-stack">
+          <div class="finance-line">
+            <.link navigate={FinanceLive.path(@org, :payments, item.booking.branch_id, %{"detail" => entry.payment.id, "op" => @key})} data-visit-exit
+              class="work-inline-link">{FinanceLive.kind(entry.payment.kind)} №{entry.payment.id}</.link>
+            <strong>{booking_price(entry.share.amount_minor, currency)}</strong>
+          </div>
+          <FinanceLive.checkout_link checkout={entry.checkout} />
+          <p :for={refund <- entry.refunds} class="work-hint">
+            Возврат · {FinanceLive.label(refund.status)} · {booking_price(refund.amount_minor, currency)}
+          </p>
+          <p :if={entry.decision && entry.decision.status == :review} class="work-hint">
+            Ожидает решения · предложено вернуть {booking_price(entry.decision.suggested_minor, currency)}
+          </p>
+          <.link :if={item.refunds && entry.refundable_minor > 0}
+            navigate={FinanceLive.path(@org, :payments, item.booking.branch_id, %{"detail" => entry.payment.id, "op" => @key})}
+            data-visit-exit class="work-inline-link">Оформить возврат</.link>
+        </div>
+        <div :if={open_to_charge?(item)} class="finance-actions">
+          <details>
+            <summary class="work-button work-outline">Оплата на месте</summary>
+            <form id="visit-finance-cash" class="finance-form" phx-submit="cash" phx-target={@myself}>
+              <p class="work-hint">Принять {booking_price(item.balance, currency)}</p>
+              <button class="work-button work-primary" phx-disable-with="Сохраняем…">Подтвердить приём</button>
+            </form>
+          </details>
+          <details :if={item.stores != []}>
+            <summary class="work-button work-outline">Создать ссылку</summary>
+            <form id="visit-finance-link" class="finance-form" phx-submit="link" phx-target={@myself}>
+              <p class="work-hint">К оплате {booking_price(item.balance, currency)}</p>
+              <.field label="Магазин продавца" name="values[store]" type="select" value={@draft["store"]}
+                options={Enum.map(item.stores, &{"#{&1.provider} · №#{&1.account_ref}", &1.id})} required />
+              <button class="work-button work-primary" phx-disable-with="Создаём…">Создать ссылку</button>
+            </form>
+          </details>
+        </div>
+        <div :if={open_to_cover?(item)} class="finance-actions">
+          <details :if={item.passes != []}>
+            <summary class="work-button work-outline">Применить абонемент</summary>
+            <form id="visit-finance-pass" class="finance-form" phx-submit="apply-pass" phx-target={@myself}>
+              <.field name="values[pass]" label="Абонемент · остаток после резерва" type="select" value={@draft["pass"]}
+                options={Enum.map(item.passes, &{"№#{&1.id} · #{&1.available - 1} из #{&1.total}", &1.id})} required />
+              <button class="work-button work-primary" phx-disable-with="Резервируем…">Подтвердить резерв</button>
+            </form>
+          </details>
+          <details :if={item.cards != []}>
+            <summary class="work-button work-outline">Применить сертификат</summary>
+            <form id="visit-finance-certificate" class="finance-form" phx-submit="apply-certificate" phx-target={@myself}>
+              <.field name="values[card]" label="Сертификат · доступный остаток" type="select" value={@draft["card"]}
+                options={Enum.map(item.cards, &{"№#{&1.id} · #{booking_price(&1.available_minor, currency)}", &1.id})} required />
+              <.field name="values[credit]" label={"Сумма зачёта, #{currency}"} inputmode="decimal" value={@draft["credit"]} required />
+              <button class="work-button work-primary" phx-disable-with="Применяем…">Подтвердить зачёт</button>
+            </form>
+          </details>
+        </div>
+      </section>
+    </div>
+    """
+  end
+end

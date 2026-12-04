@@ -1,0 +1,284 @@
+defmodule Ritmica.Payments.Queries do
+  @moduledoc false
+  import Ecto.Query
+
+  alias Ritmica.{Access, Certificates, Passes, Payments, Repo}
+  alias Ritmica.Payments.{Attempt, CashEntry, Decision, Receipt, Refund, Refunds, Share}
+  alias Ritmica.Scheduling.{Booking, Journal}
+
+  def operation_details(actor, org, branch_id, attempt_id) when is_integer(attempt_id) do
+    Access.run_in_block(actor, org, :member, :payments, fn member ->
+      with {:ok, %{rows: [row]}} <-
+             Ritmica.Registries.list(actor, org, :payments, %{
+               branch_id: branch_id,
+               id: attempt_id
+             }),
+           {:ok, attempt} <- Access.found(Repo.get_by(Attempt, id: row.id, organization_id: org)) do
+        relevant_shares =
+          if attempt.released_at do
+            Repo.all(from(s in Share, where: s.attempt_id == ^attempt.id, order_by: s.booking_id))
+          else
+            shares(attempt)
+          end
+
+        entries =
+          for share <- relevant_shares,
+              {:ok, booking} <- [Journal.note_target(member, share.booking_id)],
+              booking.branch_id == branch_id do
+            share_details(share)
+          end
+
+        all_shares = length(entries) == length(relevant_shares)
+        checkout = if all_shares, do: view(attempt)
+        entries = if all_shares, do: entries, else: Enum.map(entries, &restrict_share_details/1)
+
+        {:ok,
+         %{
+           row: row,
+           entries: entries,
+           checkout: checkout,
+           sale_receipts: if(attempt.kind == :package, do: sale_receipts(attempt), else: []),
+           provider_id: if(all_shares, do: attempt.external_id)
+         }}
+      else
+        {:ok, %{rows: []}} -> {:error, :not_found}
+        error -> error
+      end
+    end)
+  end
+
+  def operation_details(_, _, _, _), do: {:error, :not_found}
+
+  defp sale_receipts(attempt) do
+    Repo.all(
+      from(r in Receipt,
+        where: r.attempt_id == ^attempt.id and r.organization_id == ^attempt.organization_id,
+        order_by: r.id,
+        select: map(r, [:id, :status])
+      )
+    )
+  end
+
+  defp restrict_share_details(entry) do
+    %{
+      entry
+      | refunds: Enum.filter(entry.refunds, &(&1.share_id == entry.share.id)),
+        receipts: Enum.filter(entry.receipts, &(&1.share_id == entry.share.id)),
+        checkout: Map.put(entry.checkout, :checkout_url, nil)
+    }
+  end
+
+  def visit_benefits(actor, org, booking_id) do
+    result =
+      Access.run_in_block(actor, org, :member, :passes_and_gift_cards, fn member ->
+        with true <- member.role in [:owner, :admin],
+             {:ok, booking} <- Journal.note_target(member, booking_id) do
+          {:ok, {Passes.candidates(booking), Certificates.candidates(booking)}}
+        else
+          false -> {:error, :forbidden}
+          error -> error
+        end
+      end)
+
+    case result do
+      {:ok, candidates} -> candidates
+      _ -> {[], []}
+    end
+  end
+
+  def visit_finance(actor, org, booking_id) do
+    Payments.managed(actor, org, fn member ->
+      with {:ok, booking} <- Journal.note_target(member, booking_id) do
+        shares = Repo.all(from(s in Share, where: s.booking_id == ^booking.id, order_by: s.id))
+
+        entries =
+          Enum.map(shares, fn share ->
+            entry = share_details(share)
+
+            multiple_bookings =
+              Repo.exists?(
+                from(s in Share,
+                  where: s.attempt_id == ^share.attempt_id and s.active and s.id != ^share.id
+                )
+              )
+
+            if multiple_bookings or not share.active,
+              do: restrict_share_details(entry),
+              else: entry
+          end)
+
+        paid =
+          Enum.sum(
+            for e <- entries,
+                e.share.active and e.payment.status == :succeeded,
+                do: e.share.amount_minor
+          )
+
+        credit = Certificates.credit(booking.id)
+        pass = Passes.coverage(booking.id)
+
+        balance =
+          cond do
+            booking.status not in [:confirmed, :completed] -> 0
+            pass && pass.status in [:reserved, :spent] -> 0
+            true -> max(0, booking.price_minor - credit - paid)
+          end
+
+        {:ok,
+         %{
+           booking: booking,
+           entries: entries,
+           paid: paid,
+           credit: credit,
+           pass: pass,
+           balance: balance
+         }}
+      end
+    end)
+  end
+
+  def booking_details(actor, org, booking_id) do
+    Payments.managed(actor, org, fn member ->
+      with {:ok, booking} <- Journal.note_target(member, booking_id) do
+        shares = Repo.all(from(s in Share, where: s.booking_id == ^booking.id, order_by: s.id))
+        {:ok, Enum.map(shares, &share_details/1)}
+      end
+    end)
+  end
+
+  defp share_details(share) do
+    attempt = Repo.get!(Attempt, share.attempt_id)
+
+    refunds =
+      from(r in Refund,
+        where: r.share_id == ^share.id or (r.attempt_id == ^attempt.id and is_nil(r.share_id)),
+        order_by: r.id
+      )
+
+    refund_ids = from(r in refunds, select: r.id)
+
+    receipts =
+      Repo.all(
+        from(r in Receipt,
+          where:
+            r.attempt_id == ^attempt.id and
+              (r.share_id == ^share.id or
+                 r.refund_id in subquery(refund_ids) or
+                 (is_nil(r.share_id) and is_nil(r.refund_id))),
+          order_by: r.id,
+          select: map(r, [:id, :share_id, :kind, :status, :external_id, :amount_minor])
+        )
+      )
+
+    %{
+      share: share,
+      payment: Map.take(attempt, [:id, :kind, :status, :currency, :store_id]),
+      checkout: view(attempt),
+      refundable_minor:
+        if(share.active and attempt.status == :succeeded,
+          do: Refunds.remaining(attempt, share),
+          else: 0
+        ),
+      decision: Repo.get_by(Decision, share_id: share.id),
+      refunds: Repo.all(refunds),
+      receipts: receipts
+    }
+  end
+
+  def journal(actor, org, branch_id) do
+    Payments.managed(actor, org, fn member ->
+      with {:ok, _} <- Access.branch(member, branch_id) do
+        {:ok, Repo.all(cash_journal(member, branch_id))}
+      end
+    end)
+  end
+
+  def journal(actor, org, branch_id, %{from: from, until: until, after_id: cursor, source: source}) do
+    Access.run_in_block(actor, org, :member, :payments, fn member ->
+      with true <- member.role in [:owner, :admin],
+           {:ok, _} <- Access.branch(member, branch_id) do
+        query = from(e in cash_journal(member, branch_id), where: e.id > ^cursor, limit: 31)
+        query = if from, do: where(query, [e], e.inserted_at >= ^from), else: query
+        query = if until, do: where(query, [e], e.inserted_at < ^until), else: query
+
+        query =
+          case source do
+            :cash -> where(query, [_, a], a.kind == :cash)
+            :online -> where(query, [_, a], a.kind != :cash)
+            nil -> query
+          end
+
+        {rows, rest} = query |> Repo.all() |> Enum.split(30)
+        {:ok, %{rows: rows, next: if(rest != [], do: List.last(rows).id)}}
+      else
+        false -> {:error, :forbidden}
+        error -> error
+      end
+    end)
+  end
+
+  defp cash_journal(member, branch_id) do
+    branches = from(b in Access.branches(member), select: b.id)
+
+    from(e in CashEntry,
+      as: :entry,
+      join: a in Attempt,
+      on: a.id == e.attempt_id,
+      join: c in Ritmica.Customers.Customer,
+      on: c.id == a.customer_id,
+      where:
+        e.organization_id == ^member.organization_id and c.branch_id == ^branch_id and
+          not exists(
+            from(s in Share,
+              as: :share,
+              join: b in Booking,
+              on: b.id == s.booking_id,
+              where:
+                s.attempt_id == parent_as(:entry).attempt_id and
+                  b.branch_id not in subquery(branches)
+            )
+          ),
+      order_by: e.id
+    )
+  end
+
+  def shares(attempt) do
+    Repo.all(
+      from(s in Share, where: s.attempt_id == ^attempt.id and s.active, order_by: s.booking_id)
+    )
+  end
+
+  def view(attempt) do
+    now = DateTime.utc_now()
+    expired = attempt.expires_at && DateTime.compare(now, attempt.expires_at) != :lt
+
+    status =
+      cond do
+        attempt.status == :succeeded and attempt.released_at -> :refund_due
+        attempt.status == :pending and attempt.released_at -> :released
+        attempt.status == :pending and expired -> :reconciling
+        true -> attempt.status
+      end
+
+    %{
+      payment_reference: attempt.reference,
+      status: status,
+      expires_at: attempt.expires_at,
+      release_at: attempt.release_at,
+      amount_minor: attempt.amount_minor,
+      currency: attempt.currency,
+      checkout_url: if(status == :pending, do: attempt.checkout_url),
+      status_url: if(attempt.kind != :cash, do: attempt.return_url),
+      booking_ids: if(status == :succeeded, do: Enum.map(shares(attempt), & &1.booking_id)),
+      refund_status: late_refund_status(attempt)
+    }
+  end
+
+  defp late_refund_status(%Attempt{status: :succeeded, released_at: released_at} = attempt)
+       when not is_nil(released_at) do
+    refund = Repo.get_by(Refund, attempt_id: attempt.id, operation: "late")
+    refund && refund.status
+  end
+
+  defp late_refund_status(_), do: nil
+end

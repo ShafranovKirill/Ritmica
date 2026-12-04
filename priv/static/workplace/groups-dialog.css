@@ -1,0 +1,38 @@
+#group-sheet.group-session-modal {
+  position:fixed; inset:0; margin:auto; width:min(80rem,calc(100vw - 3rem));
+  height:min(47rem,calc(100dvh - 4rem)); border-radius:1rem;
+  background:var(--background); box-shadow:0 1.5rem 5rem #0004;
+}
+#group-sheet.group-session-modal > .work-sheet-body {
+  padding:0; display:flex; flex-direction:column; gap:0;
+}
+.group-session-modal .admin-page-heading {
+  order:-1; flex:none; position:sticky; top:0; z-index:1; padding:.9rem 1.2rem;
+  background:var(--surface);
+}
+.group-session-layout {
+  flex:1; display:grid; grid-template-columns:minmax(12rem,.85fr) minmax(24rem,1.8fr) minmax(15rem,1fr);
+  grid-template-areas:"details participants notes"; align-content:start; align-items:start;
+  gap:.7rem; padding:.8rem; min-width:0;
+}
+.group-session-layout h2 { font-size:1.04rem; }
+.group-session-details { grid-area:details; padding:.8rem; }
+.group-session-details dl { margin:.9rem 0 0; }
+.group-session-details dt { font-size:.78rem; color:var(--muted); }
+.group-session-details dd { margin:0 0 .85rem; overflow-wrap:anywhere; }
+.group-session-participants { grid-area:participants; }
+.group-session-notes { grid-area:notes; }
+.group-session-layout > section:not(.group-session-participants,.group-session-notes) { grid-column:2/-1; }
+.group-session-layout .group-table { table-layout:fixed; }
+.group-session-layout .group-table :is(td,th) { padding:.55rem .35rem; }
+.group-session-layout .group-table td:last-child { width:42%; }
+.group-session-layout .group-session-mobile-tabs { display:none; }
+@media (max-width:950px) {
+  #group-sheet.group-session-modal { width:min(42rem,100vw); height:100dvh; border-radius:0; }
+  .group-session-layout { display:flex; flex-direction:column; align-items:stretch; }
+  .group-session-details dl { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:.25rem .75rem; }
+  .group-session-details dd { margin:0; }
+  .group-session-layout .group-session-mobile-tabs { display:flex; }
+  .group-session-layout[data-section=notes] .group-session-participants,
+  .group-session-layout:not([data-section=notes]) .group-session-notes { display:none; }
+}

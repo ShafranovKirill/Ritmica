@@ -1,0 +1,441 @@
+<div class="admin-screen" id="operator-screen" phx-hook="AdminForms">
+  <div class="work-shell">
+    <RitmicaWeb.WorkplaceSidebar.sidebar operator section={if(@live_action == :draft || (@live_action == :organizations && list_tab(@params) == "drafts"), do: :drafts, else: :organizations)} />
+    <div class="work-workspace">
+  <main class="work-main admin-main">
+    <p :if={@notice} class="work-alert" role="status">{@notice}</p>
+    <p :if={!@data}>
+      <SaladUI.Button.button variant="outline" phx-click="retry" class="work-button work-outline">Повторить</SaladUI.Button.button>
+    </p>
+
+    <section :if={@live_action == :organizations && @data} class="admin-stack">
+      <div class="admin-heading">
+        <h1>Подключения</h1>
+        <SaladUI.Button.button
+          phx-click="start"
+          phx-disable-with="Открываем…"
+          class="work-button work-primary"
+        >
+          Подключить организацию
+        </SaladUI.Button.button>
+      </div>
+      <nav class="admin-tabs" aria-label="Списки подключений">
+        <.link
+          patch="/operator"
+          aria-current={if list_tab(@params) == "organizations", do: "page"}
+        >
+          Организации
+        </.link>
+        <.link
+          patch="/operator?tab=drafts"
+          aria-current={if list_tab(@params) == "drafts", do: "page"}
+        >
+          Черновики подключения
+        </.link>
+      </nav>
+      <form id="operator-search" phx-change="search" phx-submit="search" class="admin-actions">
+        <.field
+          name="q"
+          label="Название организации"
+          type="search"
+          value={search_term(@params)}
+          phx-debounce="300"
+        />
+        <.link
+          :if={search_term(@params) != ""}
+          patch={"/operator?tab=#{list_tab(@params)}"}
+          class="work-button work-outline"
+        >
+          Сбросить
+        </.link>
+      </form>
+      <SaladUI.Card.card :if={list_tab(@params) == "organizations"} class="work-card admin-stack admin-card">
+        <p :if={@data.orgs == []}>
+          {if search_term(@params) == "",
+            do: "Пока нет подключённых организаций.",
+            else: "По вашему запросу ничего не найдено."}
+        </p>
+        <div :for={org <- @data.orgs} class="admin-row">
+          <div>
+            <.link class="work-inline-link" navigate={"/operator/organizations/#{org.id}"}>
+              {org.name}
+            </.link>
+            <p class="work-hint">{org.branch || "Филиал пока не добавлен"}</p>
+          </div>
+          <span class="admin-tag">{registry_status(org)}</span>
+          <a :if={org.published_url} href={org.published_url} class="work-inline-link">
+            {org.published_url}
+          </a>
+          <span :if={!org.published_url} class="work-hint">
+            {if org.online, do: "Сайт готовится", else: "Ручной кабинет"}
+          </span>
+        </div>
+      </SaladUI.Card.card>
+      <SaladUI.Card.card :if={list_tab(@params) == "drafts"} class="work-card admin-stack admin-card">
+        <p :if={@data.drafts == []}>
+          {if search_term(@params) == "",
+            do: "Нет черновиков подключения.",
+            else: "По вашему запросу ничего не найдено."}
+        </p>
+        <div :for={draft <- @data.drafts} class="admin-row">
+          <strong>{draft.name || "Новая организация"}</strong>
+          <span class="admin-tag">{step_name(min(draft.step, 3))}</span>
+          <.link class="work-button work-outline" navigate={"/operator/drafts/#{draft.id}"}>
+            Продолжить
+          </.link>
+        </div>
+      </SaladUI.Card.card>
+    </section>
+
+    <section :if={@live_action == :draft && @data} class="admin-stack admin-editor">
+      <.link navigate="/operator?tab=drafts" class="work-inline-link">К черновикам</.link>
+      <h1>{@data.draft.data["name"] || "Подключить организацию"}</h1>
+      <ol
+        :if={!@data.draft.organization_id}
+        class="admin-steps"
+        aria-label="Шаги подключения"
+      >
+        <li :for={number <- 1..3} aria-current={if min(@data.draft.step, 3) == number, do: "step"}>
+          {step_name(number)}
+        </li>
+        <li :if={"online_booking" in (@data.draft.data["blocks"] || [])}>{step_name(4)}</li>
+      </ol>
+      <form
+        :if={!@data.draft.organization_id}
+        id={"onboarding-step-#{min(@data.draft.step, 3)}"}
+        phx-change="validate-draft"
+        phx-submit="save"
+        data-admin-editor
+        class="work-card admin-card admin-stack"
+        novalidate
+      >
+        <input type="hidden" name="revision" value={@data.draft.revision} />
+        <h2>{step_name(min(@data.draft.step, 3))}</h2>
+        <%= case min(@data.draft.step, 3) do %>
+          <% 1 -> %>
+            <.field
+              name="name"
+              label="Название для оператора"
+              value={@values["name"]}
+              error={@errors["name"]}
+            />
+            <.contact_fields values={@values} errors={@errors} />
+          <% 2 -> %>
+            <p class="work-hint">Приглашение отправится на рабочую почту владельца.</p>
+            <.field
+              :for={{name, label, type} <- cabinet_fields()}
+              name={name}
+              label={label}
+              type={type}
+              list={if name == "time_zone", do: "operator-zones"}
+              value={@values[name]}
+              error={@errors[cabinet_error_key(name)]}
+            />
+            <datalist id="operator-zones">
+              <option :for={zone <- @zones} value={zone}></option>
+            </datalist>
+          <% 3 -> %>
+            <.block_fields blocks={@blocks} selected={@values["blocks"] || []} />
+            <div class="admin-row">
+              <p>Первый филиал <strong>{@values["branch_name"]}</strong></p>
+              <p>Владелец <strong>{@values["owner_name"]}</strong></p>
+              <p :if={@values["owner_email"]}>{masked(@values["owner_email"])}</p>
+            </div>
+        <% end %>
+        <div class="admin-actions">
+          <SaladUI.Button.button
+            :if={@data.draft.step > 1}
+            class="work-button work-outline"
+            name="direction"
+            value="back"
+          >
+            Назад
+          </SaladUI.Button.button>
+          <SaladUI.Button.button variant="outline" class="work-button work-outline" name="direction" value="stay">
+            Сохранить черновик
+          </SaladUI.Button.button>
+          <SaladUI.Button.button
+            :if={@data.draft.step < 3}
+            class="work-button work-primary"
+            name="direction"
+            value="next"
+          >
+            Далее
+          </SaladUI.Button.button>
+          <SaladUI.Button.button
+            :if={@data.draft.step >= 3}
+            class="work-button work-primary"
+            name="direction"
+            value="finish"
+            phx-disable-with="Создаём…"
+          >
+            Создать кабинет
+          </SaladUI.Button.button>
+        </div>
+      </form>
+      <SaladUI.Card.card :if={@data.draft.organization_id} class="work-card admin-card admin-stack">
+        <h2>Кабинет создан</h2>
+        <p>Приглашение владельца поставлено в очередь.</p>
+        <.link
+          navigate={"/operator/organizations/#{@data.draft.organization_id}"}
+          class="work-inline-link"
+        >
+          Открыть организацию
+        </.link>
+        <.link
+          :if={"online_booking" in (@data.draft.data["blocks"] || [])}
+          navigate={"/operator/organizations/#{@data.draft.organization_id}/site"}
+          class="work-inline-link"
+        >
+          Настроить адрес сайта
+        </.link>
+      </SaladUI.Card.card>
+    </section>
+
+    <section :if={@live_action == :organization && @data} class="admin-stack">
+      <.link navigate="/operator" class="work-inline-link">К организациям</.link>
+      <h1>{@data.organization.name}</h1>
+      <nav class="admin-tabs" aria-label="Карточка организации">
+        <.link
+          :for={
+            {tab, label} <- [
+              {"overview", "Подключение"},
+              {"contacts", "Служебные контакты"},
+              {"access", "Доступ владельца"},
+              {"blocks", "Блоки"}
+            ]
+          }
+          patch={"/operator/organizations/#{@data.organization.id}?tab=#{tab}"}
+          aria-current={if @data.tab == tab, do: "page"}
+        >
+          {label}
+        </.link>
+      </nav>
+      <.link :if={:payments in @data.organization.enabled_blocks}
+        navigate={"/operator/organizations/#{@data.organization.id}/payment-stores"}
+        class="work-button work-outline">Платёжные магазины</.link>
+      <SaladUI.Card.card :if={@data.tab == "overview"} class="work-card admin-card admin-stack">
+        <h2>Кабинет подключён</h2>
+        <p :if={@data.summary.branch}>Первый филиал <strong>{@data.summary.branch}</strong></p>
+        <a
+          :if={@data.summary.published_url}
+          href={@data.summary.published_url}
+          class="work-inline-link"
+        >
+          Открыть опубликованный сайт
+        </a>
+        <.link
+          patch={"/operator/organizations/#{@data.organization.id}?tab=access"}
+          class="work-inline-link"
+        >
+          {invite_status(@data.invitation)}
+        </.link>
+        <.link
+          :if={:online_booking in @data.organization.enabled_blocks}
+          navigate={"/operator/organizations/#{@data.organization.id}/site"}
+          class="work-inline-link"
+        >
+          Адрес и публикация
+        </.link>
+        <p :if={:online_booking not in @data.organization.enabled_blocks}>Ручная запись</p>
+      </SaladUI.Card.card>
+      <form
+        :if={@data.tab == "contacts"}
+        id="operator-contacts"
+        phx-change="validate-contacts"
+        phx-submit="contacts"
+        data-admin-editor
+        class="work-card admin-card admin-stack admin-editor"
+      >
+        <.contact_fields values={@values} errors={@errors} />
+        <SaladUI.Button.button class="work-button work-primary" phx-disable-with="Сохраняем…">
+          Сохранить контакты
+        </SaladUI.Button.button>
+      </form>
+      <SaladUI.Card.card :if={@data.tab == "access"} class="work-card admin-card admin-stack admin-editor">
+        <h2>{invite_status(@data.invitation)}</h2>
+        <div :if={@data.invitation} class="admin-stack">
+          <p>{@data.invitation.name} {@data.invitation.recipient}</p>
+          <p>{delivery_status(@data.invitation.delivery)}</p>
+          <SaladUI.Button.button variant="outline"
+            :if={!@data.invitation.accepted}
+            class="work-button work-outline"
+            phx-click="resend"
+            phx-value-id={@data.invitation.id}
+            phx-disable-with="Отправляем…"
+          >
+            Отправить повторно
+          </SaladUI.Button.button>
+          <SaladUI.Button.button variant="outline" phx-click="retry" class="work-button work-outline">Обновить состояние</SaladUI.Button.button>
+        </div>
+        <form
+          :if={!@data.invitation}
+          id="operator-invite"
+          phx-submit="invite-owner"
+          class="admin-stack"
+        >
+          <.field name="name" label="Имя владельца" required />
+          <.field name="email" label="Рабочий email" type="email" required />
+          <SaladUI.Button.button class="work-button work-primary" phx-disable-with="Отправляем…">
+            Отправить приглашение
+          </SaladUI.Button.button>
+        </form>
+      </SaladUI.Card.card>
+      <SaladUI.Card.card :if={@data.tab == "blocks"} class="work-card admin-card admin-stack admin-editor">
+        <form :if={!@plan} id="operator-blocks" phx-submit="preview-blocks" class="admin-stack">
+          <.block_fields
+            blocks={@blocks}
+            selected={
+              @selected_blocks || Enum.map(@data.organization.enabled_blocks, &to_string/1)
+            }
+          />
+          <SaladUI.Button.button class="work-button work-primary" phx-disable-with="Вычисляем…">
+            Посмотреть изменения
+          </SaladUI.Button.button>
+        </form>
+        <div
+          :if={@plan}
+          class="admin-stack"
+          role="region"
+          aria-label="Последствия изменения блоков"
+        >
+          <p :if={@plan.enabled == [] && @plan.disabled == []}>Состав кабинета не изменился.</p>
+          <p :for={block <- @plan.enabled}>Подключаем {block_title(block)}</p>
+          <p :for={block <- @plan.disabled}>Выключаем {block_title(block)}</p>
+          <div :if={map_size(@plan.open) > 0} class="work-alert">
+            <p>Ранее принятые обязательства продолжат обрабатываться.</p>
+            <p>
+              Платежи {@plan.open.payments} · Возвраты {@plan.open.refunds} · Чеки {@plan.open.receipts}
+            </p>
+          </div>
+          <div class="admin-actions">
+            <SaladUI.Button.button variant="outline" phx-click="change-blocks" class="work-button work-outline">Назад</SaladUI.Button.button>
+            <SaladUI.Button.button
+              :if={@plan.enabled != [] || @plan.disabled != []}
+              phx-click="confirm-blocks"
+              class="work-button work-primary"
+              phx-disable-with="Применяем…"
+            >
+              Подтвердить изменения
+            </SaladUI.Button.button>
+          </div>
+        </div>
+      </SaladUI.Card.card>
+    </section>
+    <section :if={@live_action == :site && @data} class="admin-stack">
+      <.link navigate={"/operator/organizations/#{@data.org}"} class="work-inline-link">К организации</.link>
+      <RitmicaWeb.AdminFields.page_header title="Сайт и публикация" context={@data.name}>
+        <:action>
+          <.link navigate={"/operator/organizations/#{@data.org}/site/editor"} class="work-button work-outline">Редактор онлайн-записи</.link>
+        </:action>
+      </RitmicaWeb.AdminFields.page_header>
+
+      <SaladUI.Card.card class="work-card admin-card admin-stack">
+        <h2>Действующий сайт</h2>
+        <div :if={@data.published} class="admin-actions">
+          <span class="admin-tag">Версия {@data.published.version}</span>
+          <a class="work-inline-link" href={@data.published.url} target="_blank" rel="noopener">{@data.published.url}</a>
+          <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-open-admin-dialog="publication-withdraw">Снять с публикации</SaladUI.Button.button>
+          <dialog id="publication-withdraw" class="journal-sale-dialog admin-card admin-stack" aria-labelledby="publication-withdraw-title">
+            <h3 id="publication-withdraw-title">Снять сайт с публикации?</h3>
+            <p>По адресу {@data.published.url} запись будет недоступна. Созданные визиты останутся в журнале.</p>
+            <form method="dialog" class="admin-actions">
+              <SaladUI.Button.button variant="outline" class="work-button work-outline">Оставить опубликованным</SaladUI.Button.button>
+              <SaladUI.Button.button type="button" class="work-button work-primary" phx-click="unpublish" phx-disable-with="Снимаем…">Снять с публикации</SaladUI.Button.button>
+            </form>
+          </dialog>
+        </div>
+        <p :if={!@data.published} class="work-hint">Сайт не опубликован.</p>
+      </SaladUI.Card.card>
+
+      <SaladUI.Card.card class="work-card admin-card admin-stack">
+        <h2>Адрес и HTTPS</h2>
+        <form id="site-claim" phx-submit="claim" class="admin-filters">
+          <.field name="kind" label="Тип адреса" type="select" options={[{"Поддомен", "subdomain"}, {"Домен студии", "custom"}]} />
+          <.field name="host" label="Адрес" placeholder="studio.example" required maxlength="253" />
+          <SaladUI.Button.button class="work-button work-primary" phx-disable-with="Добавляем…">Добавить адрес</SaladUI.Button.button>
+        </form>
+        <p :if={@data.addresses == []} class="work-hint">Добавьте адрес, чтобы проверить подключение.</p>
+        <article :for={address <- @data.addresses} id={"site-address-#{address.id}"} class="admin-detail admin-card admin-stack">
+          <div class="admin-actions"><strong>{address.host}</strong><span :if={address.primary} class="admin-tag">Основной</span></div>
+          <dl class="publication-checks">
+            <div :for={{label, status} <- [{"Владение", address.ownership}, {"DNS", address.dns}, {"HTTPS", address.https}]}>
+              <dt>{label}</dt><dd>{address_status(status)}</dd>
+            </div>
+          </dl>
+          <p :if={address.kind == :custom && address.ownership != :verified} class="work-hint">
+            Добавьте TXT <code>_ritmica-verification.{address.host}</code> со значением <code>{address.verification_token}</code>.
+          </p>
+          <p :if={address.kind == :custom && Application.get_env(:ritmica, :site_dns_target)} class="work-hint">
+            Направьте домен на <code>{Application.get_env(:ritmica, :site_dns_target)}</code> и настройте HTTPS.
+          </p>
+          <div class="admin-actions">
+            <SaladUI.Button.button variant="outline" class="work-button work-outline" phx-click="verify" phx-value-id={address.id} phx-disable-with="Проверяем…">Проверить подключение</SaladUI.Button.button>
+            <SaladUI.Button.button :if={!address.primary && ready_address?(address)} variant="outline" class="work-button work-outline" phx-click="primary" phx-value-id={address.id}>Сделать основным</SaladUI.Button.button>
+          </div>
+        </article>
+      </SaladUI.Card.card>
+
+      <SaladUI.Card.card class="work-card admin-card admin-stack">
+        <h2>Черновик и выпуск</h2>
+        <p :if={!@data.page} class="work-hint">В редакторе пока нет сохранённого черновика.</p>
+        <div :if={@data.page} class="admin-actions">
+          <span class="admin-tag">Ревизия {@data.page.revision}</span>
+          <span :if={@data.page.ready_revision} class="admin-tag">Согласована</span>
+          <SaladUI.Button.button variant="outline" id="site-review" class="work-button work-outline" phx-click="review">Открыть предпросмотр</SaladUI.Button.button>
+        </div>
+        <div :if={@site_review} id="site-reviewed" class="admin-stack">
+          <p class="work-hint">Проверяемая ревизия {@site_review.revision} · {@site_review.page.url}</p>
+          <div class="publication-preview">
+            <RitmicaWeb.PublicPage.preview content={@site_review.page.content} name={@data.name} catalog={@data.catalog} />
+          </div>
+          <form :if={@data.page.revision == @site_review.revision && !@data.page.ready_revision} id="site-ready" phx-submit="ready" class="admin-filters">
+            <input type="hidden" name="revision" value={@site_review.revision} />
+            <.field name="reason" label="Основание согласования владельцем" required maxlength="2000" />
+            <SaladUI.Button.button variant="outline" class="work-button work-outline">Отметить готовность</SaladUI.Button.button>
+          </form>
+          <p :if={!@data.ready_url} class="work-hint">Выберите основной адрес с пройденными проверками.</p>
+          <form :if={@data.ready_url && @site_review.revision == @data.page.revision && @data.page.ready_revision == @site_review.revision}
+            id="site-publish" phx-submit="publish">
+            <input type="hidden" name="revision" value={@site_review.revision} />
+            <SaladUI.Button.button class="work-button work-primary" phx-disable-with="Публикуем…">
+              {if @data.published, do: "Опубликовать изменения", else: "Опубликовать"}
+            </SaladUI.Button.button>
+          </form>
+          <p :if={@data.page.revision != @site_review.revision} class="work-alert">Черновик изменился. Откройте актуальный предпросмотр перед выпуском.</p>
+        </div>
+      </SaladUI.Card.card>
+
+      <SaladUI.Card.card class="work-card admin-card admin-stack">
+        <h2>Версии</h2>
+        <p :if={@data.versions == []} class="work-hint">Пока нет опубликованных версий.</p>
+        <div :for={version <- @data.versions} class="admin-row">
+          <div><strong>Версия {version.id}</strong><p class="work-hint">{Calendar.strftime(version.inserted_at, "%d.%m.%Y %H:%M")} UTC</p></div>
+          <span :if={@data.published && @data.published.version == version.id} class="admin-tag">Текущая</span>
+          <SaladUI.Button.button variant="outline" class="work-button work-outline" phx-click="version-preview" phx-value-id={version.id}>Предпросмотр версии</SaladUI.Button.button>
+        </div>
+        <div :if={@version_preview} id="site-version-preview" class="admin-stack">
+          <h3>Версия {@version_preview.id}</h3>
+          <div class="publication-preview">
+            <RitmicaWeb.PublicPage.preview content={@version_preview.content} name={@data.name} catalog={@data.catalog} />
+          </div>
+          <div :if={@data.ready_url && (!@data.published || @data.published.version != @version_preview.id)}>
+            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-open-admin-dialog="publication-rollback">
+              Вернуть эту версию
+            </SaladUI.Button.button>
+            <dialog id="publication-rollback" class="journal-sale-dialog admin-card admin-stack" aria-labelledby="publication-rollback-title">
+              <h3 id="publication-rollback-title">Вернуть версию {@version_preview.id}?</h3>
+              <p>Содержимое этой версии появится по адресу {@data.ready_url}.</p>
+              <form method="dialog" class="admin-actions">
+                <SaladUI.Button.button variant="outline" class="work-button work-outline">Отменить</SaladUI.Button.button>
+                <SaladUI.Button.button type="button" class="work-button work-primary" phx-click="rollback" phx-value-id={@version_preview.id} phx-disable-with="Восстанавливаем…">Вернуть версию</SaladUI.Button.button>
+              </form>
+            </dialog>
+          </div>
+        </div>
+      </SaladUI.Card.card>
+    </section>
+  </main>
+    </div>
+  </div>
+</div>

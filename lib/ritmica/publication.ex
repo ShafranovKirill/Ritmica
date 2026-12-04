@@ -18,7 +18,10 @@ defmodule Ritmica.Publication do
     "branding" => true,
     "contact_required" => false,
     "telegram" => false,
-    "email_login" => false
+    "email_login" => false,
+    "vk" => true,
+    "call" => true,
+    "sms" => true
   }
 
   defmodule Page do
@@ -52,6 +55,8 @@ defmodule Ritmica.Publication do
       timestamps(type: :utc_datetime_usec, updated_at: false)
     end
   end
+
+  def defaults, do: @defaults
 
   def save_draft(actor, org, attrs), do: save_draft(actor, org, attrs, nil)
 
@@ -96,6 +101,22 @@ defmodule Ritmica.Publication do
       with :ok <- online(organization),
            {:ok, page} <- Access.found(Repo.get(Page, org)) do
         {:ok, result(organization, page)}
+      end
+    end)
+  end
+
+  def preview_catalog(actor, org) do
+    manage(actor, org, fn organization ->
+      with :ok <- online(organization), do: Catalog.preview_catalog(org)
+    end)
+  end
+
+  def preview_version(actor, org, version_id) do
+    manage(actor, org, fn organization ->
+      with :ok <- online(organization),
+           {:ok, version} <-
+             Access.found(Repo.get_by(Version, id: version_id, organization_id: org)) do
+        {:ok, version.content}
       end
     end)
   end
@@ -203,6 +224,7 @@ defmodule Ritmica.Publication do
     end
   end
 
+  defp expected(%Page{draft: nil}, 0), do: :ok
   defp expected(_, nil), do: :ok
   defp expected(%Page{revision: revision}, revision), do: :ok
   defp expected(%Page{revision: revision}, _), do: {:error, {:stale, revision}}
@@ -250,6 +272,8 @@ defmodule Ritmica.Publication do
   def rollback(actor, org, version_id) when is_integer(version_id) do
     Access.run_operator(actor, fn ->
       with {:ok, organization} <- Organizations.lock(org),
+           :ok <- online(organization),
+           {:ok, _} <- SiteAddresses.ready_url(org),
            {:ok, page} <- Access.found(Repo.get(Page, org)),
            {:ok, version} <-
              Access.found(Repo.get_by(Version, id: version_id, organization_id: org)) do
@@ -309,13 +333,16 @@ defmodule Ritmica.Publication do
         {:ok,
          %{
            version: version,
+           groups: :group_classes in org.enabled_blocks,
            url: permanent_url(org.slug),
            content: configuration,
            catalog: catalog,
            preselection: selection,
+           session: selected_session(org.id, selection),
            prepayment:
              Payments.public_policies(org.id, Enum.map(catalog.offerings, & &1.service.id)),
            login_methods: login_methods(content),
+           available_login_methods: available_login_methods(org.id, content),
            frame_ancestors: content["origins"]
          }}
       end
@@ -449,7 +476,10 @@ defmodule Ritmica.Publication do
          Enum.all?(Map.values(blocks), &is_map/1) and is_map(content["theme"]) and
          is_list(content["fields"]) and Enum.all?(content["fields"], &is_map/1) and
          is_list(content["consents"]) and valid_consents?(content["consents"]) and
-         Enum.all?(~w(branding contact_required telegram email_login), &is_boolean(content[&1])) do
+         Enum.all?(
+           ~w(branding contact_required telegram email_login vk call sms),
+           &is_boolean(content[&1])
+         ) do
       case Jason.encode(content) do
         {:ok, json} when byte_size(json) <= 32_768 -> {:ok, Jason.decode!(json)}
         _ -> {:error, :invalid_publication}
@@ -488,7 +518,14 @@ defmodule Ritmica.Publication do
     guest = if content["contact_required"], do: [], else: ["guest"]
     telegram = if content["telegram"], do: ["telegram"], else: []
     email = if content["email_login"], do: ["email"], else: []
-    guest ++ ~w(vk call sms) ++ telegram ++ email
+    guest ++ Enum.filter(~w(vk call sms), &(content[&1] != false)) ++ telegram ++ email
+  end
+
+  def available_login_methods(org, content) do
+    Enum.filter(login_methods(content), fn
+      "guest" -> true
+      method -> Ritmica.ClientLogin.configured?(org, method)
+    end)
   end
 
   defp preselection_time(_, nil), do: {:ok, nil}
@@ -518,6 +555,17 @@ defmodule Ritmica.Publication do
       {:error, :invalid_preselection}
     end
   end
+
+  defp selected_session(org, %{"session_id" => id}) do
+    Repo.one(
+      from(s in Session,
+        where: s.organization_id == ^org and s.id == ^id,
+        select: map(s, [:starts_at, :branch_id, :service_id, :performer_id])
+      )
+    )
+  end
+
+  defp selected_session(_, _), do: nil
 
   defp session_match(org, %{"session_id" => id} = raw) do
     case Repo.one(

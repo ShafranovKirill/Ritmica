@@ -30,8 +30,11 @@ defmodule RitmicaWeb.Endpoint do
     only: [
       "workplace.js",
       "workplace.css",
+      "workplace",
       "staff_profile.css",
       "work_schedule.css",
+      "public-booking.css",
+      "public-booking.js",
       "brand",
       "vendor"
     ]

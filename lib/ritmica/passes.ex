@@ -3,7 +3,7 @@ defmodule Ritmica.Passes do
   import Ecto.Query
   import Ecto.Changeset, only: [change: 2]
 
-  alias Ritmica.{Access, Customers, Payments, Repo}
+  alias Ritmica.{Access, Certificates, Customers, Payments, Repo}
   alias Ritmica.Catalog.Service
   alias Ritmica.Payments.{Pass, PassEntry, Refunds, Visit, Worker}
   alias Ritmica.Scheduling.{Booking, Command, Journal}
@@ -28,6 +28,47 @@ defmodule Ritmica.Passes do
         end
       end
     end)
+  end
+
+  def apply_to_booking(actor, org, key, pass_id, booking_id) when is_integer(pass_id) do
+    Access.run_in_block(
+      actor,
+      org,
+      :member,
+      :passes_and_gift_cards,
+      fn member ->
+        with true <- member.role in [:owner, :admin],
+             {:ok, booking} <- Journal.note_target(member, booking_id) do
+          Command.run(
+            org,
+            "pass.apply",
+            key,
+            {actor, pass_id, booking_id},
+            fn ->
+              if booking.status == :confirmed and not booking.payment_hold and
+                   not covered?(booking.id) and is_nil(Refunds.allocation(booking.id)) and
+                   Certificates.credit(booking.id) == 0 do
+                with :ok <- reserve(pass_id, [%{booking | actor_id: actor}]),
+                     do: {:ok, [booking.id]}
+              else
+                {:error, :invalid_booking_state}
+              end
+            end,
+            &{:ok, &1}
+          )
+        else
+          false -> {:error, :forbidden}
+          error -> error
+        end
+      end,
+      "FOR NO KEY UPDATE"
+    )
+  end
+
+  def coverage(booking_id) do
+    Repo.one(
+      from(v in Visit, where: v.booking_id == ^booking_id, select: map(v, [:pass_id, :status]))
+    )
   end
 
   def history(actor, org, pass_id) when is_integer(pass_id) do
@@ -141,6 +182,20 @@ defmodule Ritmica.Passes do
       false -> {:error, :pass_unavailable}
       error -> error
     end
+  end
+
+  @doc false
+  def candidates(booking) do
+    Repo.all(
+      from(p in Pass,
+        where:
+          p.organization_id == ^booking.organization_id and p.customer_id == ^booking.customer_id,
+        where: p.available > 0 and (is_nil(p.service_id) or p.service_id == ^booking.service_id),
+        where: is_nil(p.expires_at) or p.expires_at > ^booking.starts_at,
+        order_by: p.id,
+        limit: 100
+      )
+    )
   end
 
   defp eligible?(pass, booking) do

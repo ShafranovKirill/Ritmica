@@ -6,9 +6,73 @@ defmodule Ritmica.Campaigns do
   alias Ritmica.{Access, Audit, CRM, Customers, Notifications, Repo}
   alias Ritmica.Campaigns.{Campaign, Recipient}
   alias Ritmica.CRM.Segment
+  alias Ritmica.Customers.Consent
   alias Ritmica.Notifications.Rule
 
-  def start(actor, org, key, segment_id, channel, body)
+  def list(actor, org) do
+    Access.run_in_block(actor, org, :manage, :crm, fn _ ->
+      {:ok,
+       Repo.all(from(c in Campaign, where: c.organization_id == ^org, order_by: [desc: c.id]))}
+    end)
+  end
+
+  def preview(actor, org, segment_id, channel, body) when channel in [:sms, :push] do
+    Access.run_in_block(actor, org, :manage, :crm, fn member ->
+      with true <- CRM.valid_text?(body, 500),
+           {:ok, segment} <-
+             Access.found(Repo.get_by(Segment, organization_id: org, id: segment_id)),
+           {:ok, query} <- CRM.audience(member, segment.criteria) do
+        audience = audience_preview(query, channel)
+        reason = channel_error(org, channel)
+        {:ok, Map.merge(audience, %{enabled: is_nil(reason), channel_error: reason})}
+      else
+        false -> {:error, :invalid_campaign}
+        error -> error
+      end
+    end)
+  end
+
+  defp audience_preview(query, channel) do
+    latest =
+      from(c in Consent,
+        where:
+          c.organization_id == parent_as(:audience).organization_id and
+            c.customer_id == parent_as(:audience).id and c.purpose == "marketing",
+        order_by: [desc: c.id],
+        limit: 1,
+        select: %{granted: c.granted}
+      )
+
+    selected =
+      from(c in query,
+        as: :audience,
+        left_lateral_join: consent in subquery(latest),
+        on: true,
+        limit: 1001,
+        select: {c, consent.granted}
+      )
+
+    rows =
+      for {customer, granted} <- Repo.all(selected),
+          do: {customer.id, exclusion(customer, channel, granted == true)}
+
+    %{
+      rows: rows,
+      counts: Enum.frequencies_by(rows, &elem(&1, 1)),
+      fingerprint: :crypto.hash(:sha256, :erlang.term_to_binary(rows))
+    }
+  end
+
+  defp exclusion(customer, channel, granted) do
+    cond do
+      !granted -> "consent"
+      channel == :sms and is_nil(customer.phone) -> "destination"
+      channel == :push and is_nil(customer.account_id) -> "destination"
+      true -> nil
+    end
+  end
+
+  def start(actor, org, key, segment_id, channel, body, fingerprint \\ nil)
       when channel in [:sms, :push] and is_integer(segment_id) do
     Access.run_in_block(
       actor,
@@ -22,11 +86,14 @@ defmodule Ritmica.Campaigns do
              {:ok, query} <- CRM.audience(member, segment.criteria) do
           case Repo.get_by(Campaign, organization_id: org, request_key: key) do
             nil ->
-              if enabled?(org, channel) do
-                create(actor, org, key, segment, channel, body, query)
-              else
-                {:error, :channel_disabled}
-              end
+              reason =
+                if fingerprint,
+                  do: channel_error(org, channel),
+                  else: if(!enabled?(org, channel), do: :channel_disabled)
+
+              if reason,
+                do: {:error, reason},
+                else: create(actor, org, key, segment, channel, body, query, fingerprint)
 
             %Campaign{segment_id: ^segment_id, channel: ^channel, body: ^body} = campaign ->
               {:ok, campaign.id}
@@ -70,7 +137,7 @@ defmodule Ritmica.Campaigns do
           from(r in query,
             where: r.id > ^after_id,
             limit: ^(limit + 1),
-            select: map(r, [:id, :customer_id, :status, :updated_at])
+            select: map(r, [:id, :customer_id, :status, :updated_at, :skip_reason])
           )
         )
 
@@ -114,41 +181,47 @@ defmodule Ritmica.Campaigns do
     end)
   end
 
-  defp create(actor, org, key, segment, channel, body, query) do
-    customers = Repo.all(from(c in query, select: c.id, limit: 1001))
+  defp create(actor, org, key, segment, channel, body, query, fingerprint) do
+    audience = audience_preview(query, channel)
 
-    if length(customers) > 1000 do
-      {:error, :audience_too_large}
-    else
-      with {:ok, campaign} <-
-             Repo.insert(%Campaign{
-               organization_id: org,
-               actor_id: actor,
-               request_key: key,
-               segment_id: segment.id,
-               channel: channel,
-               body: body
-             }),
-           now = DateTime.utc_now(),
-           {_, rows} <-
-             Repo.insert_all(
-               Recipient,
-               Enum.map(customers, fn customer ->
-                 %{
-                   organization_id: org,
-                   campaign_id: campaign.id,
-                   customer_id: customer,
-                   status: :pending,
-                   inserted_at: now,
-                   updated_at: now
-                 }
-               end),
-               returning: [:id]
-             ),
-           {:ok, _} <- enqueue(Enum.map(rows, & &1.id)),
-           {:ok, _} <- Audit.record(actor, org, "campaign.started", campaign.id) do
-        {:ok, campaign.id}
-      end
+    cond do
+      length(audience.rows) > 1000 ->
+        {:error, :audience_too_large}
+
+      fingerprint && fingerprint != audience.fingerprint ->
+        {:error, :audience_changed}
+
+      true ->
+        with {:ok, campaign} <-
+               Repo.insert(%Campaign{
+                 organization_id: org,
+                 actor_id: actor,
+                 request_key: key,
+                 segment_id: segment.id,
+                 channel: channel,
+                 body: body
+               }),
+             now = DateTime.utc_now(),
+             {_, rows} <-
+               Repo.insert_all(
+                 Recipient,
+                 Enum.map(audience.rows, fn {customer, reason} ->
+                   %{
+                     organization_id: org,
+                     campaign_id: campaign.id,
+                     customer_id: customer,
+                     status: if(fingerprint && reason, do: :skipped, else: :pending),
+                     skip_reason: if(fingerprint, do: reason),
+                     inserted_at: now,
+                     updated_at: now
+                   }
+                 end),
+                 returning: [:id, :status]
+               ),
+             {:ok, _} <- enqueue(for(row <- rows, row.status == :pending, do: row.id)),
+             {:ok, _} <- Audit.record(actor, org, "campaign.started", campaign.id) do
+          {:ok, campaign.id}
+        end
     end
   end
 
@@ -194,8 +267,13 @@ defmodule Ritmica.Campaigns do
     organization = Ritmica.Blocks.lock_organization(row.organization_id, "FOR SHARE")
     customer = Customers.lock_contact(row.organization_id, row.customer_id)
 
-    if :crm in organization.enabled_blocks && enabled?(row.organization_id, campaign.channel) &&
-         Customers.consent_granted?(customer, "marketing") do
+    reason =
+      if :crm in organization.enabled_blocks && enabled?(row.organization_id, campaign.channel),
+        do:
+          exclusion(customer, campaign.channel, Customers.consent_granted?(customer, "marketing")),
+        else: "channel"
+
+    if is_nil(reason) do
       message = %{
         key: "ritmica-campaign-#{row.id}",
         organization_id: row.organization_id,
@@ -209,11 +287,11 @@ defmodule Ritmica.Campaigns do
         {:delivered, id} -> save(row, :delivered, id, :ok)
         {:accepted, id} -> save(row, :accepted, id, {:snooze, 60})
         {:unknown, id} -> save(row, :unknown, id, :ok)
-        :unavailable -> save(row, :skipped, nil, :ok)
+        :unavailable -> skip(row, "provider")
         :failed -> save(row, :failed, nil, :ok)
       end
     else
-      save(row, :skipped, nil, :ok)
+      skip(row, reason)
     end
   end
 
@@ -238,6 +316,14 @@ defmodule Ritmica.Campaigns do
 
   defp reconcile(_), do: {:ok, :ok}
 
+  defp channel_error(org, channel) do
+    cond do
+      !enabled?(org, channel) -> :channel_disabled
+      !Notifications.campaign_channel_available?(org, channel) -> :provider_not_configured
+      true -> nil
+    end
+  end
+
   defp enabled?(org, channel) do
     case Repo.one(
            from(r in Rule,
@@ -250,6 +336,11 @@ defmodule Ritmica.Campaigns do
       %Rule{enabled: true} -> true
       _ -> false
     end
+  end
+
+  defp skip(recipient, reason) do
+    with {:ok, _} <- Repo.update(change(recipient, status: :skipped, skip_reason: reason)),
+         do: {:ok, :ok}
   end
 
   defp save(recipient, status, provider_id, result) do

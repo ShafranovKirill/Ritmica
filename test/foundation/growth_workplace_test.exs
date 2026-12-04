@@ -1,0 +1,265 @@
+defmodule Ritmica.GrowthWorkplaceTest do
+  use Ritmica.DataCase, async: false
+  use Oban.Testing, repo: Ritmica.Repo
+  import Phoenix.ConnTest
+  import Phoenix.LiveViewTest
+  import Ritmica.SchedulingFixtures
+  import Ritmica.WorkplaceFixtures, only: [capture_workplace_mail: 0, staff_conn: 2]
+
+  alias Ritmica.WorkplaceFixtures.Adapter
+
+  @endpoint RitmicaWeb.Endpoint
+
+  setup do: capture_workplace_mail()
+
+  defmodule GrowthDeliveryAdapter do
+    def send(:sms, _), do: {:delivered, "workplace-test"}
+  end
+
+  setup do
+    previous = Application.get_env(:ritmica, :mail_adapter)
+    Application.put_env(:ritmica, :mail_adapter, Adapter)
+
+    on_exit(fn ->
+      if previous,
+        do: Application.put_env(:ritmica, :mail_adapter, previous),
+        else: Application.delete_env(:ritmica, :mail_adapter)
+    end)
+  end
+
+  test "growth screens exclude unconsented clients and retain attribution after disconnect" do
+    alias Ritmica.{
+      Analytics,
+      Campaigns,
+      CRM,
+      Customers,
+      Notifications,
+      Organizations,
+      PublicBooking,
+      Publication
+    }
+
+    alias RitmicaWeb.GrowthLive
+
+    previous = Application.get_env(:ritmica, :notification_adapter)
+    Application.put_env(:ritmica, :notification_adapter, GrowthDeliveryAdapter)
+
+    on_exit(fn ->
+      if previous,
+        do: Application.put_env(:ritmica, :notification_adapter, previous),
+        else: Application.delete_env(:ritmica, :notification_adapter)
+    end)
+
+    s = studio("growth-workplace")
+    public!(s)
+    trainer = performer(s)
+    shift(s, trainer)
+    actor = s.owner.id
+    org = s.org.id
+    branch = s.branch.id
+
+    assert {:ok, _} =
+             Organizations.set_blocks(s.operator.id, org, [:crm, :advertising, :online_booking])
+
+    assert {:ok, excluded} =
+             Customers.create(actor, org, branch, %{name: "Excluded", phone: "+79991234500"})
+
+    assert {:ok, _} =
+             Customers.record_consent(actor, org, s.customer.id, %{
+               purpose: "marketing",
+               policy_version: "1",
+               granted: true
+             })
+
+    assert {:ok, _} = Notifications.configure(actor, org, :campaign, :sms, true)
+    conn = staff_conn(s.owner, "growth-owner@example.test")
+
+    assert {:ok, segments, _} = live(conn, GrowthLive.path(org, :segments, branch))
+
+    render_click(segments |> element("#growth-open"))
+
+    assert render_submit(form(segments, "#growth-segment", %{"segment_name" => "Новый сегмент"})) =~
+             "Сегмент сохранён"
+
+    assert {:ok, [segment]} = CRM.segments(actor, org)
+
+    assert {:ok, campaigns, _} =
+             live(conn, GrowthLive.path(org, :campaigns, branch, %{"new" => "1"}))
+
+    preview =
+      render_submit(
+        form(campaigns, "#growth-campaign", %{
+          "segment" => to_string(segment.id),
+          "channel" => "sms",
+          "body" => "Fixture"
+        })
+      )
+
+    assert preview =~ "Запустить для 1"
+    assert preview =~ "Нет согласия на маркетинг"
+
+    assert {:ok, _} =
+             Customers.record_consent(actor, org, excluded.id, %{
+               purpose: "marketing",
+               policy_version: "1",
+               granted: true
+             })
+
+    assert render_click(campaigns, "launch") =~ "Аудитория изменилась"
+    assert {:ok, []} = Campaigns.list(actor, org)
+
+    assert {:ok, _} =
+             Customers.record_consent(actor, org, excluded.id, %{
+               purpose: "marketing",
+               policy_version: "1",
+               granted: false
+             })
+
+    assert render_submit(
+             form(campaigns, "#growth-campaign", %{
+               "segment" => to_string(segment.id),
+               "channel" => "sms",
+               "body" => "Fixture"
+             })
+           ) =~ "Запустить для 1"
+
+    render_click(campaigns, "launch")
+    assert {:ok, [campaign]} = Campaigns.list(actor, org)
+    assert render(campaigns) =~ "Нет согласия на маркетинг"
+
+    assert {:ok, %{rows: [%{status: :pending}, %{status: :skipped, skip_reason: "consent"}]}} =
+             Campaigns.results(actor, org, campaign.id, nil, 10, 0)
+
+    assert [_] = all_enqueued(worker: Campaigns.Worker)
+
+    assert {:ok, _} =
+             Publication.save_draft(actor, org, %{
+               "consents" => [%{"purpose" => "analytics", "version" => "1", "required" => false}]
+             })
+
+    assert {:ok, _} = Ritmica.TestFixtures.publish_site(s.operator, s.owner, s.org)
+    assert {:ok, connections, _} = live(conn, GrowthLive.path(org, :connections, branch))
+
+    assert render_submit(
+             form(connections, "#growth-connection", %{
+               "counter_id" => "321",
+               "secret_ref" => "TEST_YANDEX",
+               "time_zone" => "Etc/UTC",
+               "direct_login" => "fixture",
+               "include_vat" => "false"
+             })
+           ) =~ "Счётчик №321"
+
+    assert {:ok, [active]} = Analytics.connections(actor, org)
+
+    assert render_submit(form(connections, "#growth-goals", %{"confirmed" => "booking"})) =~
+             "Цели сохранены"
+
+    request =
+      s
+      |> selection(moment(s, ~T[11:00:00]), trainer)
+      |> Map.new(fn {key, value} -> {Atom.to_string(key), value} end)
+      |> Map.update!("starts_at", &DateTime.to_iso8601/1)
+
+    assert {:ok, [visit]} =
+             PublicBooking.book(s.org.slug, nil, "growth-tracking", %{
+               "name" => "UTM Client",
+               "phone" => "+79990001122",
+               "requests" => [request],
+               "consents" => %{"analytics" => true},
+               "attribution" => %{
+                 "utm_source" => "direct",
+                 "campaign_id" => "701",
+                 "yclid" => "12345"
+               }
+             })
+
+    assert {:ok, _, conversions} = live(conn, GrowthLive.path(org, :conversions, branch))
+    assert conversions =~ "direct"
+    assert conversions =~ "/visits/#{visit}?"
+    assert conversions =~ "В очереди"
+
+    render_patch(
+      connections,
+      GrowthLive.path(org, :connections, branch, %{"disconnect" => active.id})
+    )
+
+    assert render_click(connections, "disconnect", %{"connection" => to_string(active.id)}) =~
+             "Подключение отключено"
+
+    assert {:ok, _, disconnected} = live(conn, GrowthLive.path(org, :connections, branch))
+    assert disconnected =~ "Отключена"
+    assert {:ok, _, history} = live(conn, GrowthLive.path(org, :conversions, branch))
+    assert history =~ "Визит №#{visit}"
+
+    assert {:ok, category} = CRM.save_category(actor, org, "Постоянные")
+
+    client_path =
+      RitmicaWeb.OperationsLive.path(org, :clients, branch, %{
+        "client" => s.customer.id,
+        "tab" => "loyalty"
+      })
+
+    assert {:ok, client, _} = live(conn, client_path)
+
+    assert render_submit(
+             form(client, "#customer-classification", %{
+               "category" => to_string(category.id),
+               "stage" => "retained"
+             })
+           ) =~ "Категория и этап сохранены"
+
+    assert {:ok, [%{category_id: category_id, stage: "retained"}]} =
+             CRM.search(actor, org, %{"name" => "Client", "stage" => "retained"})
+
+    assert category_id == category.id
+
+    assert {:ok, loyalty, _} = live(conn, GrowthLive.path(org, :loyalty, branch, %{"new" => "1"}))
+
+    assert render_submit(
+             form(loyalty, "#growth-discount", %{
+               "customer" => to_string(s.customer.id),
+               "service" => to_string(s.service.id),
+               "name" => "Постоянным",
+               "percent" => "10",
+               "priority" => "0"
+             })
+           ) =~ "Скидка сохранена"
+
+    assert {:ok, [discounted]} =
+             Ritmica.Bookings.book(actor, org, "growth-discounted", s.customer.id, [
+               selection(s, moment(s, ~T[13:00:00]), trainer)
+             ])
+
+    Ritmica.Repo.get!(Ritmica.Scheduling.Booking, discounted)
+    |> Ecto.Changeset.change(
+      starts_at: DateTime.add(DateTime.utc_now(), -3600),
+      ends_at: DateTime.add(DateTime.utc_now(), -1800)
+    )
+    |> Ritmica.Repo.update!()
+
+    assert {:ok, _} =
+             Ritmica.Bookings.complete(actor, org, "growth-complete", discounted, "visited")
+
+    assert {:ok, receipt, html} = live(conn, "/admin/organizations/#{org}/visits/#{discounted}")
+    assert html =~ "Постоянным · 10%"
+
+    assert render_submit(
+             form(receipt, "#visit-bonus-#{discounted}-form", %{
+               "points" => "100",
+               "reason" => "Первое занятие"
+             })
+           ) =~ "+100"
+
+    assert {:ok, _, balance} = live(conn, client_path)
+    assert balance =~ "Первое занятие"
+    assert {:ok, %{balance: 100}} = CRM.bonus_balance(actor, org, s.customer.id)
+
+    admin = account("Branch admin")
+    grant(s.owner, s.org, admin, :admin, [s.branch])
+    admin_conn = staff_conn(admin, "growth-branch-admin@example.test")
+    assert {:ok, _, denied} = live(admin_conn, GrowthLive.path(org, :connections, branch))
+    assert denied =~ "Раздел недоступен"
+    refute denied =~ "Счётчик №321"
+  end
+end

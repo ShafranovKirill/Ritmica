@@ -1,0 +1,45 @@
+export const journalMoveConfirm = {
+  mounted() {
+    this.el.showModal();
+    this.el.addEventListener("cancel", event => {
+      event.preventDefault();
+      this.pushEvent("cancel-move", {});
+    });
+  },
+  destroyed() {
+    const source = this.el.dataset.booking;
+    requestAnimationFrame(() => {
+      const row = document.querySelector(".journal-save-result")?.dataset.visitId || source;
+      document.getElementById(`journal-event-${row}`)?.focus({preventScroll: true});
+    });
+  }
+};
+
+export const groupSheet = {
+  mounted() {
+    this.showModal();
+    this.el.querySelector("[data-group-close]")?.focus();
+    this.cancel = (event) => {
+      event.preventDefault();
+      this.el.querySelector("[data-group-close]")?.click();
+    };
+    this.el.addEventListener("cancel", this.cancel);
+  },
+
+  updated() {
+    this.showModal();
+  },
+
+  showModal() {
+    if (this.el.matches(":modal")) return;
+    if (this.el.open) this.el.close();
+    this.el.showModal();
+  },
+
+  destroyed() {
+    this.el.removeEventListener("cancel", this.cancel);
+    if (this.el.open) this.el.close();
+    const focused = this.el.dataset.returnFocus;
+    if (focused) requestAnimationFrame(() => document.getElementById(focused)?.focus());
+  }
+};

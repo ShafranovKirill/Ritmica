@@ -1,0 +1,14 @@
+.journal-move-confirm {
+  width:min(28rem, calc(100vw - 2rem)); margin:auto; padding:1.35rem;
+  color:var(--ink); background:var(--surface); border:1px solid var(--border);
+  border-radius:.85rem; box-shadow:0 12px 60px #0003;
+}
+.journal-move-confirm::backdrop { background:#15152075; }
+.journal-move-confirm h2 { font-size:1.35rem; margin:0; }
+.journal-move-confirm p { color:var(--muted); margin:.35rem 0 1.15rem; overflow-wrap:anywhere; }
+.journal-move-confirm dl { margin:0; }
+.journal-move-confirm dl div { display:grid; grid-template-columns:4rem minmax(0,1fr); align-items:baseline; gap:.65rem; padding:.7rem 0; border-top:1px solid var(--border); }
+.journal-move-confirm dt,.journal-move-confirm dd span { color:var(--muted); font-size:.86rem; }
+.journal-move-confirm dd { display:grid; margin:0; }
+.journal-move-confirm footer { display:flex; justify-content:flex-end; gap:.5rem; margin-top:1rem; }
+.journal-calendar .ec-time-grid .ec-event.journal-movable { cursor:grab; }

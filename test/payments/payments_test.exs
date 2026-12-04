@@ -195,6 +195,18 @@ defmodule Ritmica.PaymentsTest do
     assert amount == attempt.amount_minor
     assert Repo.get!(Booking, next).status == :confirmed
     assert {:ok, %{status: :refund_due}} = Payments.status(reference)
+
+    assert {:ok,
+            %{row: %{released_at: %DateTime{}}, entries: [%{refunds: [%{operation: "late"}]}]}} =
+             Payments.operation_details(s.owner.id, s.org.id, s.branch.id, attempt.id)
+
+    html =
+      conn(:get, "/payments/status/#{reference}")
+      |> Plug.Conn.put_req_header("accept", "text/html")
+      |> RitmicaWeb.Endpoint.call([])
+
+    assert html.status == 200
+    assert html.resp_body =~ "Поздняя оплата отправлена на возврат"
   end
 
   test "studio cancels one of three, retries refund and reconciles fiscal receipts after block and store disabled",
@@ -422,6 +434,19 @@ defmodule Ritmica.PaymentsTest do
     assert {:ok, _} = Payments.settle(attempt, success(attempt, store))
     assert %Pass{attempt_id: attempt_id, available: 1} = pass = Repo.one!(Pass)
     assert attempt_id == attempt.id
+    assert checkout.id == attempt.id
+
+    assert {:ok,
+            %{
+              row: %{kind: :package, amount_minor: 100_000},
+              sale_receipts: [%{id: receipt_id}],
+              entries: []
+            }} =
+             Payments.operation_details(s.owner.id, s.org.id, s.branch.id, attempt.id)
+
+    assert {:ok, %{rows: [%{id: ^receipt_id}]}} =
+             Registries.list(s.owner.id, s.org.id, :receipts, %{branch_id: s.branch.id})
+
     request = selection(s, moment(s, ~T[10:00:00]), trainer)
     other = selection(s, moment(s, ~T[11:00:00]), trainer)
 

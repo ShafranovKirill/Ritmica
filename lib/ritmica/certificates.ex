@@ -292,6 +292,28 @@ defmodule Ritmica.Certificates do
   defp accessible_ids?(query, ids),
     do: Repo.aggregate(from(x in query, where: x.id in ^ids), :count) == length(ids)
 
+  @doc false
+  def candidates(booking) do
+    Repo.all(
+      from(c in Certificate,
+        where:
+          c.organization_id == ^booking.organization_id and c.customer_id == ^booking.customer_id,
+        where: c.currency == ^booking.currency and c.available_minor > 0,
+        order_by: c.id,
+        limit: 100
+      )
+    )
+    |> Enum.filter(fn card ->
+      amount =
+        min(
+          card.available_minor,
+          min(booking.price_minor, card.policy["maximum_minor"] || card.nominal_minor)
+        )
+
+      eligible(card, booking, amount) == :ok
+    end)
+  end
+
   defp eligible(card, booking, amount) do
     policy = card.policy
 
