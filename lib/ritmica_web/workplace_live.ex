@@ -110,15 +110,7 @@ defmodule RitmicaWeb.WorkplaceLive do
     staff =
       params |> Map.get("staff", []) |> List.wrap() |> Enum.filter(&is_binary/1)
 
-    previous =
-      socket.assigns.filters[:performer_ids] || List.wrap(socket.assigns.filters[:performer_id])
-
-    view =
-      cond do
-        params["view"] == "list" or Enum.map(previous, &to_string/1) == staff -> params["view"]
-        length(staff) == 1 -> "week"
-        true -> "day"
-      end
+    view = staff_view(staff, params["view"])
 
     params = Map.merge(params, %{"staff" => Enum.join(staff, ","), "view" => view})
 
@@ -484,12 +476,6 @@ defmodule RitmicaWeb.WorkplaceLive do
     today = branch.time_zone |> DateTime.now!() |> DateTime.to_date()
     day = selected_day(params["day"], today)
 
-    view =
-      if org.role != :performer && Map.has_key?(@views, params["view"]),
-        do: params["view"],
-        else: "day"
-
-    first = period_start(view, day)
     selected = selected_statuses(params)
     scale = if params["scale"] in ~w(5 10 15), do: String.to_integer(params["scale"]), else: 15
     payments? = Journal.payment_filter_available?(actor, org.id)
@@ -501,10 +487,9 @@ defmodule RitmicaWeb.WorkplaceLive do
         branch: branch,
         day: day,
         today: today,
-        period_start: first,
         selected_statuses: selected,
         scale: scale,
-        view: view,
+        view: "day",
         rows: [],
         group_rows: [],
         performers: [],
@@ -521,6 +506,9 @@ defmodule RitmicaWeb.WorkplaceLive do
       )
 
     with {:ok, filters} <- journal_filters(params, payments?),
+         staff = filters[:performer_ids] || List.wrap(filters[:performer_id]),
+         view = if(org.role == :performer, do: "day", else: staff_view(staff, params["view"])),
+         first = period_start(view, day),
          {:ok, performers} <- journal_performers(actor, org, branch),
          {:ok, services} <- Catalog.branch_services(actor, org.id, branch.id),
          {:ok, rows} <- Journal.list(actor, org.id, branch.id, first, @views[view], filters),
@@ -531,6 +519,8 @@ defmodule RitmicaWeb.WorkplaceLive do
            calendar_data(actor, org, branch, first, view, filters, rows, group_rows) do
       assign(socket,
         filters: filters,
+        period_start: first,
+        view: view,
         rows: rows,
         group_rows: group_rows,
         performers: performers,
@@ -543,6 +533,16 @@ defmodule RitmicaWeb.WorkplaceLive do
       {:error, :invalid_filters} -> assign(socket, filters: %{}, error: :filters)
       _ -> assign(socket, filters: %{}, error: :read)
     end
+  end
+
+  defp staff_view([_], _), do: "week"
+  defp staff_view(_, "list"), do: "list"
+  defp staff_view(_, _), do: "day"
+
+  defp toggle_staff_path(org, branch, params, selected, id) do
+    staff = if id in selected, do: List.delete(selected, id), else: selected ++ [id]
+    query = params |> Map.delete("performer") |> Map.put("staff", Enum.join(staff, ","))
+    journal_path(org, branch, Map.put(query, "view", staff_view(staff, nil)))
   end
 
   defp period_start("week", day), do: Date.beginning_of_week(day)
@@ -700,7 +700,7 @@ defmodule RitmicaWeb.WorkplaceLive do
     ids = value |> String.split(",") |> Enum.map(&id_param/1)
 
     if length(ids) <= 100 && Enum.all?(ids, &match?({:ok, _}, &1)),
-      do: {:ok, Enum.map(ids, &elem(&1, 1))},
+      do: {:ok, ids |> Enum.map(&elem(&1, 1)) |> Enum.uniq()},
       else: {:error, :invalid_filters}
   end
 

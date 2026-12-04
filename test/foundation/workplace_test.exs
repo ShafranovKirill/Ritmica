@@ -188,14 +188,14 @@ defmodule Ritmica.WorkplaceTest do
 
     day = Date.to_iso8601(s.day)
     base = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
-    journal = "#{base}?day=#{day}&performer=#{trainer.id}&view=list"
+    journal = "#{base}?day=#{day}&performer=#{trainer.id}&view=week"
     conn = staff_conn(first, "first-desk@example.test")
     assert {:ok, view, _} = live(conn, journal)
     assert has_element?(view, "#open-visit-#{id}")
     refute has_element?(view, "select[name=payment_status]")
 
     visit =
-      "/admin/organizations/#{s.org.id}/visits/#{id}?day=#{day}&performer=#{trainer.id}&view=list"
+      "/admin/organizations/#{s.org.id}/visits/#{id}?day=#{day}&performer=#{trainer.id}&view=week"
 
     assert view |> element("#open-visit-#{id}") |> render_click() =~ "Комментарий к записи"
     assert_patch(view, visit)
@@ -335,9 +335,21 @@ defmodule Ritmica.WorkplaceTest do
     assert id == to_string(trainer.id)
     assert monday == Date.to_iso8601(Date.beginning_of_week(day))
 
+    view |> element("#journal-staff-filter a", other.name) |> render_click()
+    assert assert_patch(view) =~ "view=day"
+    assert %{"day" => ^anchor, "view" => "day"} = read_grid.()
+
     render_hook(view, "journal-filters", %{"day" => to_string(day), "view" => "week"})
     assert assert_patch(view) =~ "view=day"
     assert %{"day" => ^anchor, "view" => "day", "resources" => ^people} = read_grid.()
+
+    render_patch(view, "#{path}?day=#{day}&staff=#{trainer.id},#{other.id}&view=week")
+    assert %{"view" => "day"} = read_grid.()
+    render_patch(view, "#{path}?day=#{day}&staff=#{trainer.id}&view=day")
+    assert %{"view" => "week"} = read_grid.()
+    assert has_element?(view, "ritmica-calendar[data-journal*='staff=#{trainer.id}']")
+    render_patch(view, "#{path}?day=#{day}&view=week")
+    assert %{"view" => "day"} = read_grid.()
   end
 
   test "journal creation keeps the losing draft and relocation uses the visit revision" do

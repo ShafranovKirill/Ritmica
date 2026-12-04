@@ -1,6 +1,7 @@
 <div id="workplace" phx-hook="Workplace">
   <div class="work-shell">
     <RitmicaWeb.WorkplaceSidebar.sidebar organization={@organization} branch={@branch} branches={@branches}
+      calendar_path={if @branch && @day && !@error, do: journal_path(@organization.id, @branch.id, journal_params(assigns))}
       day={@day} week_start={if @view == "week" && @day, do: period_start("week", @day)}
       section={if @live_action == :visit, do: :journal, else: @live_action} />
     <div class="work-workspace">
@@ -210,16 +211,10 @@
                   </.link>
                   <.link
                     :for={person <- @performers}
-                    patch={
-                      journal_path(
-                        @organization.id,
-                        @branch.id,
-                        Map.delete(params, "performer")
-                        |> Map.merge(%{"staff" => to_string(person.id), "view" => "week"})
-                      )
-                    }
-                    aria-current={if selected_staff == [person.id], do: "true"}
+                    patch={toggle_staff_path(@organization.id, @branch.id, params, selected_staff, person.id)}
+                    aria-current={if person.id in selected_staff, do: "true"}
                   >
+                    <span aria-hidden="true">{if person.id in selected_staff, do: "✓"}</span>
                     {person.name}
                   </.link>
                 </nav>
@@ -243,12 +238,12 @@
                   </nav>
                 </fieldset>
                 <nav
-                  :if={@organization.role != :performer}
+                  :if={@organization.role != :performer && length(selected_staff) != 1}
                   aria-label="Вид журнала"
                   class="work-tabs"
                 >
                   <.link
-                    :for={{name, label} <- [{"day", "День"}, {"week", "Неделя"}, {"list", "Список"}]}
+                    :for={{name, label} <- [{"day", "День"}, {"list", "Список"}]}
                     patch={journal_path(@organization.id, @branch.id, Map.put(params, "view", name))}
                     aria-current={if @view == name, do: "page"}
                   >

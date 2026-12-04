@@ -8,6 +8,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   attr(:branch, :any, default: nil)
   attr(:branches, :list, default: [])
   attr(:section, :any, required: true)
+  attr(:calendar_path, :string, default: nil)
   attr(:week_start, :any, default: nil)
   attr(:day, :any, default: nil)
   attr(:exchange, :boolean, default: false)
@@ -44,7 +45,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
           <.link navigate="/admin" class="work-nav-item">Сменить организацию</.link>
         </div>
       </details>
-      <ritmica-calendar :if={@branch} data-journal={journal(@organization, @branch)} data-day={@calendar_date} data-week-start={@week_start}></ritmica-calendar>
+      <ritmica-calendar :if={@branch} data-journal={@calendar_path || journal(@organization, @branch)} data-day={@calendar_date} data-week-start={@week_start}></ritmica-calendar>
       <nav class="work-sidebar-nav" id="work-sidebar-nav" aria-label="Рабочие разделы">
         <div :for={{icon, title, links} <- @groups} class={["work-nav-group", active?(links, @current) && "is-active"]}>
           <%= case links do %>
