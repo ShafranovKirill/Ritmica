@@ -38,6 +38,34 @@ defmodule Ritmica.Scheduling.Journal do
     with_payment_access(actor, org, fn _member -> {:ok, true} end) == {:ok, true}
   end
 
+  def booking_due(actor, org, id) do
+    with_payment_access(actor, org, fn member ->
+      with {:ok, booking} <- note_target(member, id) do
+        pass = from(v in Visit, where: v.booking_id == ^id and v.status in [:reserved, :spent])
+
+        due =
+          cond do
+            booking.status not in [:confirmed, :completed] or booking.price_minor == 0 ->
+              0
+
+            Repo.exists?(pass) ->
+              0
+
+            true ->
+              paid =
+                case Ritmica.Payments.Refunds.allocation(id) do
+                  {share, %{status: :succeeded}} -> share.amount_minor
+                  _ -> 0
+                end
+
+              max(0, booking.price_minor - paid - Ritmica.Certificates.credit(id))
+          end
+
+        {:ok, due}
+      end
+    end)
+  end
+
   def performers(actor, org, branch_id) do
     Access.run(actor, org, :member, fn member ->
       with {:ok, branch} <- Access.branch(member, branch_id),
@@ -55,20 +83,26 @@ defmodule Ritmica.Scheduling.Journal do
 
         dates = Date.range(day, Date.add(day, days - 1))
 
-        windows =
-          for {{id, _}, intervals} <-
-                Calendar.free_windows(branch, Enum.map(people, & &1.id), dates),
-              {from, to} <- intervals do
-            %{
-              performer_id: id,
-              from: DateTime.from_unix!(from, :microsecond),
-              to: DateTime.from_unix!(to, :microsecond)
-            }
-          end
+        schedule = Calendar.schedule_windows(branch, Enum.map(people, & &1.id), dates)
 
-        {:ok, %{people: people, windows: windows}}
+        {:ok,
+         %{
+           people: people,
+           windows: intervals(schedule, :free),
+           working_windows: intervals(schedule, :working)
+         }}
       end
     end)
+  end
+
+  defp intervals(schedule, kind) do
+    for {{id, _}, windows} <- schedule, {from, to} <- Map.fetch!(windows, kind) do
+      %{
+        performer_id: id,
+        from: DateTime.from_unix!(from, :microsecond),
+        to: DateTime.from_unix!(to, :microsecond)
+      }
+    end
   end
 
   defp branch_performers(member, branch_id) do

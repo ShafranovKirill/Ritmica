@@ -364,10 +364,21 @@ const workplace = {
 };
 
 const journalColors = {
-  waiting: "#175e86", acknowledged: "#1749a1", arrived: "#1e684d", completed: "#355646",
-  cancelled: "#525968", no_show: "#9a3f43", payment_hold: "#835115", confirmed: "#175e86"
+  waiting: ["#9bded7", "Светло-бирюзовый"], acknowledged: ["#9fbff3", "Голубой"],
+  arrived: ["#94d4ae", "Светло-зелёный"], completed: ["#abc3b2", "Шалфейный"],
+  cancelled: ["#bfc4ce", "Серый"], no_show: ["#e6a3ab", "Розовый"],
+  payment_hold: ["#efcb8d", "Песочный"], confirmed: ["#9bded7", "Светло-бирюзовый"]
 };
-const resourceColors = ["#175e86", "#61428f", "#1e684d", "#8a4d27", "#8c3b64", "#405780"];
+const resourceColors = [
+  ["#a0c9df", "Светло-голубой"], ["#c9b0e1", "Сиреневый"], ["#a4d6bb", "Мятный"],
+  ["#edc0a3", "Персиковый"], ["#dfadc5", "Светло-розовый"], ["#b4c0dc", "Серо-голубой"]
+];
+
+function journalDuration(minutes) {
+  const format = (value, unit) => new Intl.NumberFormat("ru", {style: "unit", unit, unitDisplay: "long"}).format(value);
+  return [minutes >= 60 && format(Math.floor(minutes / 60), "hour"),
+    minutes % 60 > 0 && format(minutes % 60, "minute")].filter(Boolean).join(" ");
+}
 
 // EventCalendar exposes branch wall time through the local fields of its public Date.
 function slotWallTime(date) {
@@ -388,7 +399,7 @@ function bookableStart(data, starts) {
 }
 
 function calendarHours(data) {
-  const intervals = [...data.windows, ...data.events];
+  const intervals = [...data.workingWindows, ...data.events];
   if (!intervals.length) return {slotMinTime: "00:00", slotMaxTime: "24:00"};
   const hour = value => Number(value.slice(11, 13));
   let first = 24, last = 0;
@@ -401,7 +412,7 @@ function calendarHours(data) {
     last = Math.max(last, hour(end) + (end.slice(14, 19) === "00:00" ? 0 : 1));
   }
   const clock = value => String(value).padStart(2, "0") + ":00";
-  return {slotMinTime: clock(first), slotMaxTime: clock(Math.max(first + 1, last))};
+  return {slotMinTime: clock(Math.max(0, first - 1)), slotMaxTime: clock(Math.min(24, Math.max(first + 1, last + 1)))};
 }
 
 const journalMoveConfirm = {
@@ -438,6 +449,10 @@ const journalCalendar = {
         this.showSlotMenu(String(slot.resource.id), slotWallTime(slot.date), slot.dayEl, event);
       }
     };
+    this.onCalendarScroll = event => {
+      if (this.preview && !this.preview.contains(event.target)) this.closePreview();
+    };
+    this.el.addEventListener("scroll", this.onCalendarScroll, true);
     this.el.addEventListener("pointerdown", this.onSlotPress, true);
     // Open on the completed click. Showing an auto popover inside EventCalendar's
     // pointerup callback lets the same gesture light-dismiss it in Chromium.
@@ -450,9 +465,11 @@ const journalCalendar = {
   },
 
   destroyed() {
+    this.el.removeEventListener("scroll", this.onCalendarScroll, true);
     this.el.removeEventListener("pointerdown", this.onSlotPress, true);
     this.el.removeEventListener("click", this.onSlotClick, true);
     this.slotMenu?.remove();
+    this.closePreview();
     if (this.calendar) window.EventCalendar.destroy(this.calendar);
   },
 
@@ -463,6 +480,141 @@ const journalCalendar = {
   openEvent(id) {
     this.remember(`journal-event-${id}`);
     this.pushEvent("calendar-open", {id});
+  },
+
+  closePreview() {
+    clearTimeout(this.previewTimer);
+    this.preview?.remove();
+    this.preview = null;
+  },
+
+  schedulePreviewClose(anchor) {
+    clearTimeout(this.previewTimer);
+    this.previewTimer = setTimeout(() => {
+      const panel = this.preview;
+      if (panel && !panel.matches(":hover, :focus-within") &&
+          !anchor.matches(":hover, :focus") && !panel.querySelector("form:not([hidden])")) this.closePreview();
+    }, 220);
+  },
+
+  showPreview(anchor, event, moveFocus = false) {
+    clearTimeout(this.previewTimer);
+    const id = String(event.id);
+    if (this.preview?.dataset.booking === id && this.preview.matches(":popover-open")) {
+      if (moveFocus) this.preview.focus();
+      return;
+    }
+    this.closePreview();
+    const props = event.extendedProps;
+    const panel = document.getElementById("journal-booking-preview").content.firstElementChild.cloneNode(true);
+    this.preview = panel;
+    panel.dataset.booking = id;
+    panel.tabIndex = -1;
+    const message = panel.querySelector(".booking-preview-message");
+    const reason = panel.querySelector("form");
+    const options = [...panel.querySelectorAll("[data-status]")];
+    const time = props.start.slice(11, 16) + " – " + props.end.slice(11, 16);
+    panel.querySelector(".booking-preview-client").textContent = props.customer;
+    panel.querySelector(".booking-preview-time").textContent = time;
+    const color = panel.querySelector(".booking-preview-color");
+    color.style.setProperty("--entry-color", props.stripe);
+    color.textContent = props.colorLabel;
+    panel.onpointerenter = () => clearTimeout(this.previewTimer);
+    panel.onpointerleave = panel.onfocusout = () => this.schedulePreviewClose(anchor);
+    panel.addEventListener("toggle", () => {
+      if (!panel.matches(":popover-open") && this.preview === panel) this.closePreview();
+    });
+    this.el.append(panel);
+    panel.showPopover();
+
+    const place = () => {
+      const rect = anchor.getBoundingClientRect();
+      let x = rect.right + panel.offsetWidth + 6 <= innerWidth ? rect.right + 3 : rect.left - panel.offsetWidth - 3;
+      panel.style.left = Math.max(4, Math.min(x, innerWidth - panel.offsetWidth - 4)) + "px";
+      panel.style.top = Math.max(4, Math.min(rect.top, innerHeight - panel.offsetHeight - 4)) + "px";
+    };
+    place();
+    if (moveFocus) panel.focus();
+
+    this.pushEvent("calendar-booking-details", {id}, details => {
+      if (this.preview !== panel) return;
+      if (!details.ok) {
+        message.textContent = details.error || "Не удалось загрузить запись.";
+        return;
+      }
+      message.textContent = "";
+      panel.querySelector(".booking-preview-time").textContent = time + " · " + journalDuration(details.durationMinutes);
+      for (const row of panel.querySelectorAll("[data-money]")) {
+        const amount = details[row.dataset.money];
+        row.hidden = false;
+        row.querySelector("dd").textContent = amount ?? "Нет данных";
+      }
+      const update = () => {
+        for (const option of options) {
+          option.disabled = !details.allowed.includes(option.dataset.status) || details.status === option.dataset.status;
+          option.setAttribute("aria-pressed", String(details.status === option.dataset.status));
+        }
+      };
+      const save = status => {
+        for (const option of options) option.disabled = true;
+        reason.querySelector("button").disabled = true;
+        message.textContent = "Сохраняем…";
+        this.pushEvent("calendar-booking-status", {
+          id, status, revision: details.revision, key: details.key, reason: reason.elements.reason.value
+        }, reply => {
+          if (this.preview !== panel) return;
+          if (reply.ok) this.closePreview();
+          else {
+            message.textContent = reply.error || "Не удалось изменить статус.";
+            reason.querySelector("button").disabled = false;
+            update();
+            place();
+          }
+        });
+      };
+      for (const option of options) option.onclick = () => {
+        reason.hidden = option.dataset.status !== "no_show";
+        if (reason.hidden) save(option.dataset.status);
+        else { place(); reason.elements.reason.focus(); }
+      };
+      reason.onsubmit = e => { e.preventDefault(); save("no_show"); };
+      update();
+      place();
+    });
+  },
+
+  gridCard(event) {
+    const props = event.extendedProps;
+    const group = String(event.id).startsWith("group-");
+    const card = document.createElement("div");
+    card.className = "journal-grid-entry";
+    card.style.setProperty("--entry-color", props.stripe);
+    const header = document.createElement("div");
+    header.className = "journal-card-header";
+    const when = document.createElement("time");
+    when.textContent = props.start.slice(11, 16);
+    const end = document.createElement("span");
+    end.className = "journal-event-end";
+    end.textContent = "–" + props.end.slice(11, 16);
+    when.append(end);
+    header.append(when);
+    if (!group) {
+      const clock = document.createElement("button");
+      clock.type = "button";
+      clock.className = "journal-booking-clock";
+      clock.setAttribute("aria-label", "Статус и детали записи на " + props.start.slice(11, 16));
+      clock.setAttribute("aria-haspopup", "dialog");
+      clock.onpointerenter = e => { if (e.pointerType === "mouse") this.showPreview(clock, event); };
+      clock.onpointerleave = clock.onblur = () => this.schedulePreviewClose(clock);
+      clock.onpointerdown = clock.onmousedown = clock.onkeydown = e => e.stopPropagation();
+      clock.onclick = e => { e.stopPropagation(); this.showPreview(clock, event, true); };
+      header.append(clock);
+    }
+    const service = document.createElement("span");
+    service.className = "journal-event-title";
+    service.textContent = group ? props.customer + " · " + props.label : props.service;
+    card.append(header, service);
+    return {domNodes: [card]};
   },
 
   showSlotMenu(staff, starts, anchor, point, choices = []) {
@@ -563,18 +715,22 @@ const journalCalendar = {
     const step = data.scale;
     const events = data.events.map(event => {
       const props = event.extendedProps;
-      const backgroundColor = color === "status" ? journalColors[props.status] :
+      const [backgroundColor, colorName] = color === "status" ? journalColors[props.status] :
         resourceColors[Number(props[color + "_id"]) % resourceColors.length];
       return {
         ...event,
         backgroundColor: `color-mix(in srgb, ${backgroundColor} 18%, var(--surface))`,
         textColor: "var(--ink)",
-        extendedProps: {...props, stripe: backgroundColor, end: event.end}
+        extendedProps: {...props, stripe: backgroundColor, end: event.end,
+          colorLabel: colorName + " — " + {status: "по статусу визита", service: "по услуге", performer: "по сотруднику"}[color]}
       };
     });
     const windows = data.windows.map(interval => ({
       ...interval,
       extendedProps: {windowStart: interval.start, windowEnd: interval.end}
+    }));
+    const shifts = data.workingWindows.map(interval => ({
+      ...interval, display: "background", backgroundColor: "var(--surface)", extendedProps: {working: true}
     }));
     const hours = calendarHours(data);
     const selectedDates = {date, firstDay: 1};
@@ -582,6 +738,7 @@ const journalCalendar = {
 
     const previous = this.data;
     this.data = data;
+    this.closePreview();
     this.slotMenu?.remove();
     if (!this.calendar || previous.branch !== data.branch || previous.view !== data.view) {
       if (this.calendar) window.EventCalendar.destroy(this.calendar);
@@ -604,7 +761,7 @@ const journalCalendar = {
           label.className = "journal-staff-heading";
           const badge = document.createElement("span");
           badge.className = "journal-staff-initials";
-          badge.style.setProperty("--staff-color", resourceColors[Number(resource.id) % resourceColors.length]);
+          badge.style.setProperty("--staff-color", resourceColors[Number(resource.id) % resourceColors.length][0]);
           badge.setAttribute("aria-hidden", "true");
           badge.textContent = resource.title.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("");
           label.append(badge, document.createTextNode(resource.title));
@@ -628,40 +785,30 @@ const journalCalendar = {
         eventDurationEditable: false,
         eventStartEditable: true,
         resources: data.resources,
-        events: [...windows, ...events],
+        events: [...shifts, ...windows, ...events],
         eventClassNames: ({event}) => {
+          if (event.extendedProps.working) return ["journal-working-hours"];
           if (event.display !== "pointer") return event.startEditable ? ["journal-movable"] : [];
           return freeWindowAt(this.data, event.resourceIds[0], slotWallTime(event.start))
             ? ["journal-free-pointer"] : ["journal-hidden-pointer"];
         },
         displayEventTime: false,
         eventContent: ({event}) => {
+          if (event.extendedProps.working) return {domNodes: []};
           if (event.display === "background") return this.windowControl(event);
           if (event.display === "pointer") {
             const starts = slotWallTime(event.start);
             return starts.slice(11, 16) + (bookableStart(this.data, starts) ? "  ＋ Новый сеанс" : "  · Перерыв");
           }
+          if (data.view !== "list") return this.gridCard(event);
           const props = event.extendedProps;
           const content = document.createElement("span");
-          content.className = data.view === "list" ? "journal-list-entry" : "journal-grid-entry";
-          const parts = data.view === "list"
-            ? [["time", props.start.slice(11, 16)], ["title", props.customer],
-               ["service", props.service], ["performer", props.performer], ["status", props.label]]
-            : [["time", `${props.start.slice(11, 16)}–${props.end.slice(11, 16)}`],
-               ["title", props.service], ["customer", props.customer], ["status", props.label]];
-          content.style.setProperty("--entry-color", props.stripe);
-          for (const [kind, text] of parts) {
+          content.className = "journal-list-entry";
+          for (const [kind, text] of [["time", props.start.slice(11, 16)], ["title", props.customer],
+              ["service", props.service], ["performer", props.performer], ["status", props.label]]) {
             const part = document.createElement("span");
-            part.className = `journal-event-${kind}`;
-            if (kind === "time" && data.view === "week") {
-              part.textContent = props.start.slice(11, 16);
-              const end = document.createElement("span");
-              end.className = "journal-event-end";
-              end.textContent = "–" + props.end.slice(11, 16);
-              part.append(end);
-            } else {
-              part.textContent = text;
-            }
+            part.className = "journal-event-" + kind;
+            part.textContent = text;
             content.append(part);
           }
           return {domNodes: [content]};
@@ -677,7 +824,9 @@ const journalCalendar = {
           const time = event.extendedProps.start.slice(11, 16);
           el.setAttribute("aria-label", `${time} · ${event.title} · ${event.extendedProps.performer} · ${event.extendedProps.label}`);
         },
-        eventClick: ({event}) => { if (event.display !== "background") this.openEvent(event.id); },
+        eventClick: ({event, jsEvent}) => {
+          if (event.display !== "background" && !jsEvent.target.closest(".journal-booking-clock")) this.openEvent(event.id);
+        },
         eventDrop: ({event, oldEvent, revert}) => {
           const staff = String(event.resourceIds[0]);
           const starts = slotWallTime(event.start);
@@ -700,7 +849,7 @@ const journalCalendar = {
         this.calendar.setOption("resources", data.resources);
         this.calendar.setOption("columnWidth", columnWidth);
       }
-      this.calendar.setOption("events", [...windows, ...events]);
+      this.calendar.setOption("events", [...shifts, ...windows, ...events]);
     }
     this.hours = hours;
     this.signature = signature;

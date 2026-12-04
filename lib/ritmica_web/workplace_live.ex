@@ -117,6 +117,27 @@ defmodule RitmicaWeb.WorkplaceLive do
     {:noreply, push_patch(socket, to: journal_path(org.id, branch, params))}
   end
 
+  def handle_event("calendar-booking-details", %{"id" => raw_id}, socket) do
+    with {:ok, id} <- visible_calendar_booking(socket, raw_id),
+         %{actor: actor, organization: org} = socket.assigns,
+         {:ok, details} <- RitmicaWeb.JournalBooking.details(actor, org.id, id) do
+      {:reply, Map.put(details, :ok, true), socket}
+    else
+      _ -> {:reply, %{ok: false, error: "Запись недоступна."}, socket}
+    end
+  end
+
+  def handle_event("calendar-booking-status", %{"id" => raw_id} = params, socket) do
+    with {:ok, id} <- visible_calendar_booking(socket, raw_id),
+         %{actor: actor, organization: org} = socket.assigns,
+         {:ok, _} <- RitmicaWeb.JournalBooking.change_status(actor, org.id, id, params) do
+      {:reply, %{ok: true}, refresh(socket)}
+    else
+      {:error, reason} ->
+        {:reply, %{ok: false, error: RitmicaWeb.JournalBooking.error_message(reason)}, socket}
+    end
+  end
+
   def handle_event("calendar-open", %{"id" => "group-" <> raw_id}, socket) do
     with true <- authenticated?(socket),
          {:ok, id} <- id_param(raw_id),
@@ -649,6 +670,18 @@ defmodule RitmicaWeb.WorkplaceLive do
 
   defp selected_day(_, today), do: today
 
+  defp visible_calendar_booking(socket, raw_id) do
+    with true <- authenticated?(socket),
+         %{organization: %{role: role}, visit: nil, rows: rows} when role in [:owner, :admin] <-
+           socket.assigns,
+         {:ok, id} <- id_param(raw_id),
+         true <- Enum.any?(rows, &(&1.booking.id == id)) do
+      {:ok, id}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
   defp id_param(value) when is_binary(value) and byte_size(value) <= 19 do
     case Integer.parse(value) do
       {id, ""} when id in 1..9_223_372_036_854_775_807 -> {:ok, id}
@@ -856,7 +889,7 @@ defmodule RitmicaWeb.WorkplaceLive do
   defp calendar_data(_, %{role: :performer}, _, _, _, _, _, _), do: {:ok, nil}
 
   defp calendar_data(actor, org, branch, day, view, filters, rows, groups) do
-    with {:ok, %{people: people, windows: windows}} <-
+    with {:ok, %{people: people, windows: windows, working_windows: working_windows}} <-
            calendar_windows(actor, org, branch, day, view, filters) do
       people =
         if view == "list",
@@ -882,15 +915,13 @@ defmodule RitmicaWeb.WorkplaceLive do
            calendar_time(DateTime.add(now, branch.booking_notice_minutes, :minute), branch),
          lastDay: Date.to_iso8601(Date.add(today, branch.booking_horizon_days)),
          resources: Enum.map(people, &%{id: to_string(&1.id), title: &1.name}),
+         workingWindows: Enum.map(working_windows, &calendar_window(&1, branch)),
          windows:
            Enum.map(windows, fn window ->
-             %{
-               resourceId: to_string(window.performer_id),
-               start: calendar_time(window.from, branch),
-               end: calendar_time(window.to, branch),
+             Map.merge(calendar_window(window, branch), %{
                display: "background",
                backgroundColor: "var(--surface)"
-             }
+             })
            end),
          events:
            Enum.map(standalone_rows(rows, groups), fn %{booking: b, customer: c, performer: p} ->
@@ -958,7 +989,16 @@ defmodule RitmicaWeb.WorkplaceLive do
   defp group_status(%{session: session, remaining: remaining}),
     do: "#{session.capacity - remaining} / #{session.capacity} мест"
 
-  defp calendar_windows(_, _, _, _, "list", _), do: {:ok, %{people: [], windows: []}}
+  defp calendar_window(window, branch) do
+    %{
+      resourceId: to_string(window.performer_id),
+      start: calendar_time(window.from, branch),
+      end: calendar_time(window.to, branch)
+    }
+  end
+
+  defp calendar_windows(_, _, _, _, "list", _),
+    do: {:ok, %{people: [], windows: [], working_windows: []}}
 
   defp calendar_windows(actor, org, branch, day, view, filters),
     do: Journal.free_windows(actor, org.id, branch.id, day, period_size(view), filters)

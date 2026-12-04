@@ -410,6 +410,26 @@
               </details>
             </div>
           </header>
+          <template id="journal-booking-preview">
+            <section class="booking-preview" popover="auto" role="dialog" aria-label="Информация о записи">
+              <strong class="booking-preview-client"></strong>
+              <div class="booking-preview-statuses" role="group" aria-label="Статус визита">
+                <button :for={{status, name} <- [{"waiting", "Ожидание"}, {"arrived", "Пришёл"}, {"no_show", "Не пришёл"}, {"acknowledged", "Подтвердил"}]}
+                  type="button" data-status={status} disabled>{name}</button>
+              </div>
+              <form class="booking-preview-reason" hidden>
+                <label class="work-field">Причина неявки<input name="reason" required maxlength="255" /></label>
+                <button class="work-button work-primary">Сохранить</button>
+              </form>
+              <dl class="booking-preview-info">
+                <div data-money="total" hidden><dt>Итого</dt><dd></dd></div>
+                <div data-money="due" hidden><dt>К оплате</dt><dd></dd></div>
+                <div><dt>Детали записи</dt><dd class="booking-preview-time"></dd></div>
+                <div><dt>Цвет записи</dt><dd class="booking-preview-color"></dd></div>
+              </dl>
+              <p class="booking-preview-message" role="status">Загрузка…</p>
+            </section>
+          </template>
           <nav :if={@view == "week" && @calendar_data} class="journal-week-nav" aria-label="Переключение недели">
             <.link
               :for={{offset, label, icon} <- [{-7, "Предыдущая неделя", "‹"}, {7, "Следующая неделя", "›"}]}
