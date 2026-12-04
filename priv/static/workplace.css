@@ -832,6 +832,10 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 .journal-calendar .ec-time-grid .ec-slot:first-child { visibility: visible; inset-block-start: 1px; }
 .journal-calendar .ec-time-grid .ec-sidebar > .ec-lines { display: none; }
 .journal-calendar .ec-time-grid > .ec-toolbar { display: none; }
+.journal-calendar .ec-time-grid .ec-body { isolation:isolate; }
+.journal-calendar .ec-time-grid .ec-header { z-index:4; background:var(--surface); }
+.journal-calendar { isolation:isolate; }
+.journal-scale { margin:0; border:0; padding:0; }
 .journal-calendar .ec-week-view .ec-header :is(.ec-sidebar,.ec-col-head,.ec-col-group) { border-inline: 0; white-space: nowrap; }
 .journal-calendar .ec-week-view .ec-header :is(.ec-col-head,.ec-col-group) { background-color: transparent; }
 .journal-calendar .ec-week-view { --journal-column-gap: clamp(4px, 1vw, 10px); }

@@ -274,6 +274,35 @@ defmodule Ritmica.WorkplaceTest do
     assert id == customer.id
   end
 
+  test "journal status checkboxes apply immediately and preserve the time scale" do
+    s = studio("journal-status-scale")
+    trainer = performer(s)
+    shift(s, trainer)
+
+    assert {:ok, [id]} =
+             Ritmica.Bookings.book(s.owner.id, s.org.id, "status-scale", s.customer.id, [
+               selection(s, moment(s, ~T[10:00:00]), trainer)
+             ])
+
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
+
+    {:ok, view, _} =
+      live(
+        staff_conn(s.owner, "status-scale@example.test"),
+        "#{path}?day=#{s.day}&view=list&scale=5"
+      )
+
+    render_change(view, "journal-statuses", %{"filter" => "statuses"})
+    assert assert_patch(view) =~ "statuses=none"
+    refute has_element?(view, "#open-visit-#{id}")
+
+    render_change(view, "journal-statuses", %{"statuses" => ["waiting", "payment_hold"]})
+    assert assert_patch(view) =~ "scale=5"
+    assert has_element?(view, "#open-visit-#{id}")
+    assert has_element?(view, "#journal-status-filter input[value=payment_hold][checked]")
+    refute has_element?(view, "#journal-status-filter input[value=cancelled][checked]")
+  end
+
   test "choosing a single employee opens their Monday to Sunday calendar and clearing restores the day" do
     s = studio("weekly-employee-calendar")
     trainer = performer(s, "Анна Белова")

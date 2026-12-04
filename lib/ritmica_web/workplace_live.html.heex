@@ -228,14 +228,20 @@
                 aria-label="Сбросить выбор сотрудников" title="Все сотрудники">×</.link>
             </div>
             <details class="journal-pop journal-settings">
-              <summary
-                class="journal-control journal-icon-control"
-                aria-label="Фильтры и вид расписания"
-                title="Фильтры и вид расписания"
-              >
-                <.journal_icon name="settings-2" />
+              <summary class="journal-control journal-icon-control" aria-label="Настройки журнала" title="Настройки журнала">
+                <.journal_icon name="settings" />
               </summary>
               <div class="journal-pop-panel">
+                <fieldset :if={@calendar_data && @view != "list"} class="journal-scale">
+                  <legend>Масштаб</legend>
+                  <nav class="work-tabs" aria-label="Масштаб журнала">
+                    <.link :for={minutes <- [5, 10, 15]}
+                      patch={journal_path(@organization.id, @branch.id, Map.put(params, "scale", to_string(minutes)))}
+                      aria-current={if @scale == minutes, do: "true"}>
+                      {minutes} мин
+                    </.link>
+                  </nav>
+                </fieldset>
                 <nav
                   :if={@organization.role != :performer}
                   aria-label="Вид журнала"
@@ -249,78 +255,6 @@
                     {label}
                   </.link>
                 </nav>
-                <form
-                  phx-submit="journal-filters"
-                  class="work-stack"
-                  method="get"
-                  action={journal_path(@organization.id, @branch.id, %{})}
-                >
-                  <input type="hidden" name="view" value={@view} />
-                  <input type="hidden" name="color" value={params["color"]} />
-                  <input type="hidden" name="day" value={Date.to_iso8601(@day)} />
-                  <details :if={@performers != []}>
-                    <summary>Несколько сотрудников</summary>
-                    <label :for={person <- @performers} class="journal-staff-option">
-                      <input
-                        name="staff[]"
-                        type="checkbox"
-                        value={person.id}
-                        checked={person.id in selected_staff}
-                      />{person.name}
-                    </label>
-                  </details>
-                  <label :if={@organization.role != :performer && @services != []} class="work-field">
-                    <span>Услуга</span>
-                    <select name="service">
-                      <option value="">Все услуги</option>
-                      <option
-                        :for={service <- @services}
-                        value={service.id}
-                        selected={@filters[:service_id] == service.id}
-                      >
-                        {service.name}
-                      </option>
-                    </select>
-                  </label>
-                  <label :if={@organization.role != :performer} class="work-field">
-                    <span>Статус</span>
-                    <select name="status">
-                      <option value="">Все статусы</option>
-                      <option
-                        :for={status <- @statuses}
-                        value={status}
-                        selected={params["status"] == to_string(status)}
-                      >
-                        {status_label(status)}
-                      </option>
-                    </select>
-                  </label>
-                  <label :if={@payment_filter_available?} class="work-field">
-                    <span>Оплата</span>
-                    <select name="payment_status">
-                      <option value="">Все статусы</option>
-                      <option
-                        :for={{value, label} <- @payment_options}
-                        value={value}
-                        selected={params["payment_status"] == value}
-                      >
-                        {label}
-                      </option>
-                    </select>
-                  </label>
-                  <SaladUI.Button.button
-                    class="work-button work-primary"
-                    phx-disable-with="Загрузка…"
-                  >
-                    Показать
-                  </SaladUI.Button.button>
-                </form>
-                <.link
-                  :if={map_size(@filters) > 0}
-                  patch={journal_path(@organization.id, @branch.id, Map.take(params, ~w(day view color)))}
-                >
-                  Сбросить фильтры
-                </.link>
                 <nav :if={@calendar_data} class="work-tabs" aria-label="Цвет карточек">
                   <.link
                     :for={
@@ -438,6 +372,18 @@
                 </.link>
               </div>
             </details>
+            <details id="journal-status-filter" phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")} class="journal-pop journal-settings">
+              <summary class="journal-control journal-icon-control" aria-label="Дополнительные фильтры" title="Дополнительные фильтры">
+                <.journal_icon name="settings-2" />
+              </summary>
+              <form class="journal-pop-panel" phx-change="journal-statuses">
+                <input type="hidden" name="filter" value="statuses" />
+                <label :for={status <- @statuses} class="journal-staff-option">
+                  <input type="checkbox" name="statuses[]" value={status} checked={status in @selected_statuses} />
+                  {status_label(status)}
+                </label>
+              </form>
+            </details>
             <.link
               :if={@organization.role in [:owner, :admin]}
               class="journal-control journal-icon-control journal-add-person"
@@ -484,7 +430,7 @@
             phx-hook="JournalCalendar"
             phx-update="ignore"
             class="work-card journal-calendar"
-            data-calendar={Jason.encode!(@calendar_data)}
+            data-calendar={Jason.encode!(Map.put(@calendar_data, :scale, @scale))}
             data-color={color_mode(params["color"])}
             aria-label="Календарь визитов"
           >

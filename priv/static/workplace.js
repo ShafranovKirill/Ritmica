@@ -375,13 +375,6 @@ function slotWallTime(date) {
   return `${date.getFullYear()}-${part(date.getMonth()+1)}-${part(date.getDate())}T${part(date.getHours())}:${part(date.getMinutes())}:00`;
 }
 
-function calendarTick(step) {
-  // Keep the visual grid aligned with both the booking step and half-hour labels.
-  let divisor = 30;
-  while (step % divisor || 30 % divisor) divisor--;
-  return divisor;
-}
-
 function freeWindowAt(data, staff, starts) {
   const minutes = Number(starts.slice(11, 13)) * 60 + Number(starts.slice(14, 16));
   if (minutes % data.step !== 0) return null;
@@ -567,7 +560,7 @@ const journalCalendar = {
     const data = JSON.parse(signature);
     const date = `${data.day}T00:00:00Z`;
     const view = {day: "resourceTimeGridDay", week: "resourceTimeGridWeek", list: "listDay"}[data.view];
-    const step = calendarTick(data.step);
+    const step = data.scale;
     const events = data.events.map(event => {
       const props = event.extendedProps;
       const backgroundColor = color === "status" ? journalColors[props.status] :
@@ -620,6 +613,7 @@ const journalCalendar = {
         columnWidth,
         slotHeight: 18,
         slotDuration: {minutes: step},
+        snapDuration: {minutes: data.step},
         slotLabelInterval: "00:30",
         slotLabelFormat: date => {
           const hour = String(date.getHours()).padStart(2, "0");
@@ -694,7 +688,8 @@ const journalCalendar = {
         }
       });
     } else {
-      if (previous.step !== data.step) this.calendar.setOption("slotDuration", {minutes: step});
+      if (previous.step !== data.step) this.calendar.setOption("snapDuration", {minutes: data.step});
+      if (previous.scale !== data.scale) this.calendar.setOption("slotDuration", {minutes: step});
       for (const [option, value] of Object.entries(hours)) {
         if (this.hours[option] !== value) this.calendar.setOption(option, value);
       }
