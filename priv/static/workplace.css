@@ -828,7 +828,7 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 .journal-calendar .ec-time-grid .ec-sidebar { padding-inline: 3px; }
 .journal-calendar .ec-time-grid .ec-slot { font-family: inherit; font-size: 11px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .journal-calendar .ec-slot time b { font-weight: 650; color: var(--ink); }
-.journal-calendar .ec-slot time small { font-size: 9px; color: var(--muted); }
+.journal-calendar .ec-slot time small { font-size: inherit; color: var(--muted); }
 .journal-calendar .ec-time-grid .ec-slot:first-child { visibility: visible; inset-block-start: 1px; }
 .journal-calendar .ec-time-grid .ec-sidebar > .ec-lines { display: none; }
 .journal-calendar .ec-time-grid > .ec-toolbar { display: none; }
@@ -859,11 +859,12 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
   color: var(--muted); font-size: 19px; line-height: 1; text-decoration: none; border-radius: 4px;
 }
 .journal-week-arrow:first-child { inset-inline-start: 2px; }
-.journal-week-arrow:last-child { inset-inline-end: 1px; }
+.journal-week-arrow:last-child { inset-inline-end: 1px; background: var(--surface); }
 .journal-week-arrow:hover, .journal-week-arrow:focus-visible { color: var(--ink); background: var(--hover); }
-.journal-week-nav + .journal-calendar .ec-week-view { padding-inline-end: 22px; }
 @media (max-width:660px) {
   .journal-week-nav { --week-arrow-size: 18px; }
   .journal-week-arrow { block-size: 24px; }
-  .journal-week-nav + .journal-calendar .ec-week-view { padding-inline-end: 18px; }
+}
+@media (max-width:360px) {
+  .journal-calendar .ec-week-view .ec-header time { font-size: 10px; letter-spacing: -.03em; }
 }
