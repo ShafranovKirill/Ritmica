@@ -185,11 +185,7 @@ const workplace = {
         return;
       }
 
-      if (target.matches("[data-open-menu]")) {
-        this.el.querySelector("#work-menu").showModal();
-      } else if (target.matches("[data-menu-link]")) {
-        this.el.querySelector("#work-menu").close();
-      } else if (target.matches("[id^='open-visit-'], [data-new-booking]")) {
+      if (target.matches("[id^='open-visit-'], [data-new-booking]")) {
         this.opener = target.id || "journal-new-booking";
       } else if (target.matches("[data-close-visit], [data-visit-exit]")) {
         this.guardExit(event, () => {
@@ -639,3 +635,97 @@ if (csrf) {
   });
   socket.connect();
 }
+
+class SidebarCalendar extends HTMLElement {
+  static observedAttributes = ["data-day", "data-journal"];
+
+  connectedCallback() {
+    if (!this.shadowRoot) {
+      this.attachShadow({mode: "open"}).innerHTML = `
+        <style>
+          :host {display:block; font-size:.78rem; font-variant-numeric:tabular-nums}
+          header {display:flex; align-items:center; justify-content:space-between; margin-bottom:.35rem}
+          strong {font-weight:620; text-transform:capitalize}
+          button, a {font:inherit; color:inherit; border:0; border-radius:.4rem; cursor:pointer}
+          button {background:transparent; width:1.75rem; height:1.75rem; display:grid; place-items:center}
+          svg {width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:1.7}
+          .grid {display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px; text-align:center}
+          span {font-size:.67rem; color:var(--muted); line-height:1.75}
+          a {display:grid; place-items:center; height:1.55rem; text-decoration:none; line-height:1}
+          button:hover, a:hover {background:var(--hover)}
+          a[aria-current] {background:var(--primary); color:var(--on-primary); font-weight:700}
+          :focus-visible {outline:2px solid var(--focus); outline-offset:-2px}
+        </style>
+        <header><button type="button" aria-label="Предыдущий месяц"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10 3-5 5 5 5"/></svg></button>
+        <strong aria-live="polite"></strong><button type="button" aria-label="Следующий месяц"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button></header>
+        <div class="grid weekdays"></div><div class="grid days"></div>`;
+      this.shadowRoot.querySelector(".weekdays").innerHTML =
+        ["пн","вт","ср","чт","пт","сб","вс"].map(day => `<span>${day}</span>`).join("");
+      this.shadowRoot.querySelectorAll("button").forEach((button, index) => {
+        button.onclick = () => {
+          this.month.setUTCMonth(this.month.getUTCMonth() + (index ? 1 : -1));
+          this.renderMonth();
+        };
+      });
+    }
+    this.resetMonth();
+  }
+
+  attributeChangedCallback() {
+    if (this.shadowRoot) this.resetMonth();
+  }
+
+  resetMonth() {
+    const day = new Date(this.dataset.day + "T12:00:00Z");
+    this.selected = Number.isFinite(day.getTime()) ? day : new Date();
+    this.month = new Date(Date.UTC(this.selected.getUTCFullYear(), this.selected.getUTCMonth(), 1));
+    this.renderMonth();
+  }
+
+  renderMonth() {
+    const formatter = new Intl.DateTimeFormat("ru", {month:"long", year:"numeric", timeZone:"UTC"});
+    this.shadowRoot.querySelector("strong").textContent = formatter.format(this.month).replace(/ г\.$/, "");
+    const days = this.shadowRoot.querySelector(".days");
+    days.replaceChildren();
+    const date = new Date(this.month);
+    while (date.getUTCMonth() === this.month.getUTCMonth()) {
+      const iso = date.toISOString().slice(0,10);
+      const link = document.createElement("a");
+      const url = new URL(this.dataset.journal, location.origin);
+      url.searchParams.set("day", iso);
+      link.href = url.href;
+      link.textContent = date.getUTCDate();
+      link.setAttribute("aria-label", date.toLocaleDateString("ru", {dateStyle:"full", timeZone:"UTC"}));
+      if (iso === this.selected.toISOString().slice(0,10)) link.setAttribute("aria-current", "date");
+      if (date.getUTCDate() === 1) link.style.gridColumnStart = (date.getUTCDay()+6)%7+1;
+      days.append(link);
+      date.setUTCDate(date.getUTCDate()+1);
+    }
+  }
+}
+customElements.define("ritmica-calendar", SidebarCalendar);
+
+function toggleRail(shell, expanded) {
+  shell.classList.toggle("sidebar-expanded", expanded);
+  shell.querySelector("[data-sidebar-toggle]")?.setAttribute("aria-expanded", String(expanded));
+}
+document.addEventListener("click", event => {
+  const button = event.target.closest("[data-sidebar-toggle]");
+  const shell = event.target.closest(".work-shell");
+  if (button && shell) toggleRail(shell, !shell.classList.contains("sidebar-expanded"));
+  else if (shell && !shell.classList.contains("sidebar-expanded") &&
+      window.matchMedia("(max-width:760px)").matches && event.target.closest("summary.work-nav-item")) {
+    event.preventDefault();
+    toggleRail(shell, true);
+    event.target.closest("details").open = true;
+  } else if (shell?.classList.contains("sidebar-expanded") && !event.target.closest(".work-sidebar")) {
+    toggleRail(shell, false);
+  }
+});
+document.addEventListener("keydown", event => {
+  const shell = document.querySelector(".work-shell.sidebar-expanded");
+  if (event.key === "Escape" && shell) {
+    toggleRail(shell, false);
+    shell.querySelector("[data-sidebar-toggle]")?.focus();
+  }
+});

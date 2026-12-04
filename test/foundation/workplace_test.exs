@@ -372,6 +372,41 @@ defmodule Ritmica.WorkplaceTest do
              Ritmica.Notes.create_booking_note(visitor.id, s.org.id, id, "Чужая", key)
   end
 
+  test "the sidebar keeps authorized destinations and the selected branch across workspaces" do
+    alias RitmicaWeb.{GroupsLive, OperationsLive, StudioLive}
+
+    s = studio("shared-navigation")
+    branch = add_branch(s, "West")
+    assert {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [:group_classes])
+
+    journal = "/admin/organizations/#{s.org.id}/branches/#{branch.id}/journal"
+    clients = OperationsLive.path(s.org.id, :clients, branch.id)
+    settings = StudioLive.path(s.org.id, "services", branch.id)
+    groups = GroupsLive.path(s.org.id, branch.id)
+    conn = staff_conn(s.owner, "owner-navigation@example.test")
+
+    for path <- [journal, clients, settings, groups] do
+      assert {:ok, view, _} = live(conn, path)
+
+      assert has_element?(view, ".work-sidebar-context summary", branch.name)
+      assert has_element?(view, ".work-sidebar [data-theme-toggle]")
+      assert has_element?(view, "#work-sidebar-nav a[aria-current=page][href='#{path}']")
+
+      for href <- [journal, clients, settings, groups] do
+        assert has_element?(view, "#work-sidebar-nav a[href='#{href}']")
+      end
+    end
+
+    user = account("Trainer navigation")
+    grant(s.owner, s.org, user, :performer, [branch])
+    trainer_conn = staff_conn(user, "trainer-navigation@example.test")
+    assert {:ok, view, _} = live(trainer_conn, clients)
+    assert has_element?(view, "#work-sidebar-nav a[href='#{journal}']", "Мой график")
+    refute has_element?(view, ".work-sidebar-context a", s.branch.name)
+    refute has_element?(view, "#work-sidebar-nav a[href='#{settings}']")
+    refute has_element?(view, "#work-sidebar-nav a[href='#{groups}']")
+  end
+
   test "a performer with one membership goes to their working day" do
     s = studio("single-performer-workplace")
     user = account("Only performer")

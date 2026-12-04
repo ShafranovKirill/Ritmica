@@ -242,40 +242,6 @@ defmodule RitmicaWeb.WorkplaceLive do
     end
   end
 
-  defp work_navigation(assigns) do
-    ~H"""
-    <nav class="work-nav" aria-label="Рабочие разделы">
-      <.link :if={@organization && @branch}
-        patch={journal_path(@organization.id, @branch.id, %{})}
-        aria-current={if @action in [:journal, :visit], do: "page"} data-menu-link>
-        <span class="work-nav-icon" aria-hidden="true">▤</span> {journal_title(@organization.role)}
-      </.link>
-      <.link :if={@organization && @organization.role != :performer}
-        patch={"/admin/organizations/#{@organization.id}"}
-        aria-current={if @action == :branches, do: "page"} data-menu-link>
-        <span class="work-nav-icon" aria-hidden="true">◇</span> Филиалы
-      </.link>
-      <.link :if={@branch && GroupsLive.enabled?(@organization) && GroupsLive.manager?(@organization)}
-        navigate={GroupsLive.path(@organization.id, @branch.id)} data-menu-link>
-        Занятия
-      </.link>
-      <.link :for={{section, name} <- OperationsLive.sections(@organization)}
-        navigate={OperationsLive.path(@organization.id, section, @branch && @branch.id)}
-        data-menu-link>
-        {name}
-      </.link>
-      <.link :for={{section, name} <- RitmicaWeb.StudioLive.sections(@organization)}
-        navigate={RitmicaWeb.StudioLive.path(@organization.id, section, @branch && @branch.id)}
-        data-menu-link>
-        {name}
-      </.link>
-      <.link patch="/admin" aria-current={if @action == :organizations, do: "page"} data-menu-link>
-        <span class="work-nav-icon" aria-hidden="true">▦</span> Организации
-      </.link>
-    </nav>
-    """
-  end
-
   defp journal_title(:performer), do: "Мой график"
   defp journal_title(_), do: "Журнал"
 
@@ -799,7 +765,7 @@ defmodule RitmicaWeb.WorkplaceLive do
                start: calendar_time(window.from, branch),
                end: calendar_time(window.to, branch),
                display: "background",
-               backgroundColor: "#fff"
+               backgroundColor: "var(--surface)"
              }
            end),
          events:

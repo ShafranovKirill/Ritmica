@@ -1,69 +1,31 @@
 <div class="admin-screen" id="studio-screen" phx-hook="AdminForms">
-  <header class="work-topbar">
-    <.link navigate="/admin" class="work-brand"><span aria-hidden="true">R</span> Ritmica</.link>
-    <form method="post" action="/admin/sign-out">
-      <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-      <button class="work-button work-outline">Выйти</button>
-    </form>
-  </header>
+  <div class="work-shell">
+    <RitmicaWeb.WorkplaceSidebar.sidebar organization={@data && @data.org} branch={@data && @data.branch} branches={if @data, do: @data.branches, else: []} section={@data && @data.section} day={@data && @data[:day]} />
+    <div class="work-workspace">
   <main class="work-main admin-main admin-stack">
     <p :if={@status} class="work-alert" role="status">{@status}</p>
     <div :if={!@data} class="admin-actions">
       <.link navigate="/admin" class="work-inline-link">К организациям</.link>
-      <button phx-click="retry" class="work-button work-outline">Повторить</button>
+      <SaladUI.Button.button variant="outline" phx-click="retry" class="work-button work-outline">Повторить</SaladUI.Button.button>
     </div>
     <div :if={@data} class="admin-stack">
-      <div class="admin-heading">
-        <div class="admin-stack">
-          <p class="work-hint">{@data.org.name} · {role_label(@data.org.role)}</p>
-          <h1>{title(@data.section)}</h1>
-        </div>
-        <.link
-          :if={@data.branch}
-          navigate={"/admin/organizations/#{@data.org.id}/branches/#{@data.branch.id}/journal"}
-          class="work-button work-outline"
-        >
-          Открыть журнал
-        </.link>
-      </div>
-      <nav class="admin-tabs" aria-label="Настройки кабинета">
-        <.link
-          :for={{section, label} <- sections(@data.org)}
-          patch={path(@data.org.id, section, @data.branch && @data.branch.id)}
-          aria-current={if @data.section == section, do: "page"}
-        >
-          {label}
-        </.link>
-        <.link
-          :for={{section, label} <- RitmicaWeb.OperationsLive.sections(@data.org)}
-          :if={section in [:notifications, :audit]}
-          navigate={
-            RitmicaWeb.OperationsLive.path(@data.org.id, section, @data.branch && @data.branch.id)
-          }
-        >
-          {label}
-        </.link>
-      </nav>
-      <form
-        :if={
-          @data.section != "schedule" && @data.section != "services" && length(@data.branches) > 1
-        }
-        id="studio-branch-picker"
-        phx-change="filters"
-        class="admin-filters"
-        data-admin-filter
+      <RitmicaWeb.AdminFields.page_header
+        title={title(@data.section)}
+        context={@data.org.name <> " · " <> role_label(@data.org.role)}
       >
-        <.field
-          type="select"
-          name="branch"
-          label="Филиал"
-          options={options(@data.branches)}
-          value={@data.branch.id}
-        />
-      </form>
-
+        <:action :for={{label, detail} <- create_action(@data)}>
+          <SaladUI.Button.button
+            type="button"
+            class="work-button work-primary"
+            aria-controls={detail}
+            phx-click={Phoenix.LiveView.JS.set_attribute({"open", ""}, to: "##{detail}") |> Phoenix.LiveView.JS.focus_first(to: "##{detail} form")}
+          >
+            {label}
+          </SaladUI.Button.button>
+        </:action>
+      </RitmicaWeb.AdminFields.page_header>
       <section :if={@data.section == "branches"} class="admin-columns">
-        <div class="work-card admin-card admin-stack">
+        <SaladUI.Card.card class="work-card admin-card admin-stack">
           <h2>Организация</h2>
           <.editor
             :let={{values, _}}
@@ -77,8 +39,8 @@
               value={selected(values, "name", @data.org.name)}
             />
           </.editor>
-        </div>
-        <div class="work-card admin-card admin-stack">
+        </SaladUI.Card.card>
+        <SaladUI.Card.card class="work-card admin-card admin-stack">
           <h2>Филиалы</h2>
           <datalist id="studio-zones">
             <option :for={zone <- @zones} value={zone}></option>
@@ -128,11 +90,11 @@
               />
             </.editor>
           </details>
-        </div>
+        </SaladUI.Card.card>
       </section>
 
       <section :if={@data.section == "team"} class="admin-columns">
-        <div class="work-card admin-card admin-stack">
+        <SaladUI.Card.card class="work-card admin-card admin-stack">
           <h2>Исполнители</h2>
           <p :if={@data.performers == []} class="work-hint">Добавьте первого исполнителя.</p>
           <details
@@ -223,9 +185,9 @@
               />
             </.editor>
           </details>
-        </div>
+        </SaladUI.Card.card>
 
-        <div class="work-card admin-card admin-stack">
+        <SaladUI.Card.card class="work-card admin-card admin-stack">
           <h2>Доступ</h2>
           <details class="admin-detail" id="detail-invite-new">
             <summary>Пригласить сотрудника</summary>
@@ -292,9 +254,9 @@
                 <input type="hidden" name="editor" value="revoke-invitation" />
                 <input type="hidden" name="record_id" value={invite.id} />
                 <p>Приглашение для {invite.name} в «{@data.org.name}» перестанет действовать.</p>
-                <button class="work-button work-danger" phx-disable-with="Отзываем…">
+                <SaladUI.Button.button variant="destructive" class="work-button work-danger" phx-disable-with="Отзываем…">
                   Подтвердить отзыв
-                </button>
+                </SaladUI.Button.button>
               </form>
             </details>
           </div>
@@ -351,13 +313,13 @@
                 <input type="hidden" name="editor" value="revoke-member" />
                 <input type="hidden" name="record_id" value={member.account_id} />
                 <p>У {name} будет отозван доступ к «{@data.org.name}».</p>
-                <button class="work-button work-danger" phx-disable-with="Отзываем…">
+                <SaladUI.Button.button variant="destructive" class="work-button work-danger" phx-disable-with="Отзываем…">
                   Подтвердить отзыв
-                </button>
+                </SaladUI.Button.button>
               </form>
             </details>
           </details>
-        </div>
+        </SaladUI.Card.card>
       </section>
 
       <section :if={@data.section == "services"} class="admin-stack">
@@ -391,7 +353,7 @@
           />
         </form>
         <div class="admin-columns">
-          <div class="work-card admin-card admin-stack">
+          <SaladUI.Card.card class="work-card admin-card admin-stack">
             <h2>Категории</h2>
             <p :if={@data.categories == []} class="work-hint">
               Добавьте категорию для первой услуги.
@@ -433,9 +395,9 @@
                 />
               </.editor>
             </details>
-          </div>
+          </SaladUI.Card.card>
 
-          <div class="work-card admin-card admin-stack">
+          <SaladUI.Card.card class="work-card admin-card admin-stack">
             <h2>Услуги</h2>
             <p :if={@data.filtered == []} class="work-hint">В этой выборке пока нет услуг.</p>
             <details
@@ -497,10 +459,10 @@
                 />
               </.editor>
             </details>
-          </div>
+          </SaladUI.Card.card>
         </div>
 
-        <div class="work-card admin-card admin-stack">
+        <SaladUI.Card.card class="work-card admin-card admin-stack">
           <h2>Назначения и цены · {@data.branch.name}</h2>
           <p :if={@data.offerings == []} class="work-hint">
             В филиале пока нет назначенных услуг.
@@ -583,7 +545,7 @@
           >
             Назначить исполнителя в филиал
           </.link>
-        </div>
+        </SaladUI.Card.card>
       </section>
 
       <section
@@ -683,7 +645,7 @@
         </p>
 
         <div :if={@data.performer} class="admin-columns">
-          <div class="work-card admin-card admin-stack">
+          <SaladUI.Card.card class="work-card admin-card admin-stack">
             <h2>Интервалы дня</h2>
             <p class="work-hint">Смена на конкретную дату заменяет недельный график этого дня.</p>
             <p :if={!Enum.any?(@data.rules, &relevant?(&1, @data.day))} class="work-hint">
@@ -718,16 +680,16 @@
                 <.schedule_fields rule={nil} day={@data.day} values={values} errors={errors} />
               </.editor>
             </details>
-            <button
+            <SaladUI.Button.button variant="outline"
               :if={@data.can_cancel && !@preview}
               class="work-button work-outline"
               phx-click="preview-shift"
               phx-disable-with="Рассчитываем…"
             >
               Рассчитать снятие смены
-            </button>
-          </div>
-          <div class="work-card admin-card admin-stack">
+            </SaladUI.Button.button>
+          </SaladUI.Card.card>
+          <SaladUI.Card.card class="work-card admin-card admin-stack">
             <h2>Свободное время</h2>
             <p
               :if={!Enum.any?(@data.offerings, &(&1.performer_id == @data.performer.id))}
@@ -753,15 +715,15 @@
                   )
                 }
               />
-              <button class="work-button work-outline" phx-disable-with="Загружаем…">
+              <SaladUI.Button.button variant="outline" class="work-button work-outline" phx-disable-with="Загружаем…">
                 Проверить время
-              </button>
+              </SaladUI.Button.button>
             </form>
             <p :if={@availability == []}>Свободных окон нет.</p>
             <ul :if={@availability && @availability != []} class="admin-slots">
               <li :for={slot <- @availability}>{slot_time(slot, @data.branch)}</li>
             </ul>
-          </div>
+          </SaladUI.Card.card>
         </div>
 
         <section
@@ -796,16 +758,16 @@
             После подтверждения день закроется для записи, затронутые визиты и занятия будут отменены.
           </p>
           <div class="admin-actions">
-            <button phx-click="dismiss-preview" class="work-button work-outline">
+            <SaladUI.Button.button variant="outline" phx-click="dismiss-preview" class="work-button work-outline">
               Вернуться
-            </button>
-            <button
+            </SaladUI.Button.button>
+            <SaladUI.Button.button variant="outline"
               phx-click="request-shift-code"
               class="work-button work-outline"
               phx-disable-with="Отправляем…"
             >
               {if @challenge, do: "Запросить новый код", else: "Отправить код подтверждения"}
-            </button>
+            </SaladUI.Button.button>
           </div>
           <form
             :if={@challenge}
@@ -823,9 +785,9 @@
               maxlength="6"
               required
             />
-            <button class="work-button work-danger" phx-disable-with="Подтверждаем…">
+            <SaladUI.Button.button variant="destructive" class="work-button work-danger" phx-disable-with="Подтверждаем…">
               Закрыть смену и отменить записи
-            </button>
+            </SaladUI.Button.button>
           </form>
         </section>
 
@@ -850,11 +812,13 @@
             Запись №{payment["booking_id"]} · {payment_label(payment["payment"])}
             <span :if={payment["refund"]}>{refund_text(payment)}</span>
           </p>
-          <button class="work-button work-outline" phx-click="retry">
+          <SaladUI.Button.button variant="outline" class="work-button work-outline" phx-click="retry">
             Обновить ход операции
-          </button>
+          </SaladUI.Button.button>
         </section>
       </section>
     </div>
   </main>
+    </div>
+  </div>
 </div>

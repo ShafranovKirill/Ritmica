@@ -2,6 +2,23 @@ defmodule RitmicaWeb.AdminFields do
   @moduledoc false
   use Phoenix.Component
 
+  attr(:title, :string, required: true)
+  attr(:context, :string, required: true)
+  attr(:heading_id, :string, default: nil)
+  slot(:action)
+
+  def page_header(assigns) do
+    ~H"""
+    <header class="admin-heading admin-page-heading">
+      <div>
+        <p class="work-hint">{@context}</p>
+        <h1 id={@heading_id}>{@title}</h1>
+      </div>
+      <div :if={@action != []} class="admin-actions">{render_slot(@action)}</div>
+    </header>
+    """
+  end
+
   attr(:name, :string, required: true)
   attr(:label, :string, required: true)
   attr(:value, :any, default: nil)
@@ -17,13 +34,13 @@ defmodule RitmicaWeb.AdminFields do
     ~H"""
     <label class="work-field">
       <span>{@label}</span>
-      <textarea :if={@type == "textarea"} name={@name} aria-invalid={@error && "true"} {@rest}>{@value}</textarea>
+      <SaladUI.Textarea.textarea :if={@type == "textarea"} name={@name} value={@value} aria-invalid={@error && "true"} {@rest} />
       <select :if={@type == "select"} name={@name} aria-invalid={@error && "true"} {@rest}>
         <option :for={{label, value} <- @options} value={value} selected={to_string(@value) == to_string(value)}>
           {label}
         </option>
       </select>
-      <input :if={@type not in ["textarea", "select"]} type={@type} name={@name} value={@value} aria-invalid={@error && "true"} {@rest} />
+      <SaladUI.Input.input :if={@type not in ["textarea", "select"]} type={@type} name={@name} value={@value} aria-invalid={@error && "true"} {@rest} />
       <span :if={@error} class="admin-error">{@error}</span>
     </label>
     """

@@ -11,6 +11,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="csrf-token" content={Plug.CSRFProtection.get_csrf_token()} />
         <title>Рабочий кабинет · Ritmica</title>
+        <script src="/work-assets/vendor/theme.js"></script>
         <link rel="stylesheet" href="/work-assets/workplace.css" />
         <script defer src="/work-assets/phoenix.min.js"></script>
         <script defer src="/work-assets/phoenix_live_view.min.js"></script>
@@ -37,7 +38,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
             <span>Одноразовый код</span>
             <input name="code" inputmode="numeric" autocomplete="one-time-code" minlength="6" maxlength="6" pattern="[0-9]{6}" required autofocus />
           </label>
-          <button class="work-button work-primary">Войти</button>
+          <SaladUI.Button.button class="work-button work-primary">Войти</SaladUI.Button.button>
         </form>
         <details :if={@challenge} class="work-resend">
           <summary>Запросить новый код</summary>
@@ -76,18 +77,18 @@ defmodule RitmicaWeb.WorkplaceLayout do
           <form :if={@authenticated && invite.state == :pending} method="post" action="/admin/invitation">
             <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
             <input type="hidden" name="invite" value="" />
-            <button class="work-button work-primary">Принять приглашение</button>
+            <SaladUI.Button.button class="work-button work-primary">Принять приглашение</SaladUI.Button.button>
           </form>
         <% {:error, reason} -> %>
           <p class="work-alert work-alert-error" role="alert">{invitation_error(reason)}</p>
           <form :if={@authenticated && reason == :wrong_account} method="post" action="/admin/sign-out" data-work-signout>
             <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-            <button class="work-button work-primary">Сменить аккаунт</button>
+            <SaladUI.Button.button class="work-button work-primary">Сменить аккаунт</SaladUI.Button.button>
           </form>
       <% end %>
       <form method="post" action="/admin/invitation/dismiss" class="work-invite-dismiss">
         <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-        <button class="work-button work-outline">Скрыть приглашение</button>
+        <SaladUI.Button.button variant="outline" class="work-button work-outline">Скрыть приглашение</SaladUI.Button.button>
       </form>
     </section>
     """
@@ -134,7 +135,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
     <form method="post" action={@prefix <> "/sign-in"} class="work-stack">
       <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
       <label class="work-field"><span>Рабочий email</span><input name="email" type="email" autocomplete="email" required /></label>
-      <button class="work-button work-primary">Отправить код</button>
+      <SaladUI.Button.button class="work-button work-primary">Отправить код</SaladUI.Button.button>
     </form>
     """
   end

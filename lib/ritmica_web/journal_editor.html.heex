@@ -2,7 +2,7 @@
   <p :if={@notice} class="work-alert" role="status">{@notice}</p>
 
   <div :if={@kind == :visit && !@mode} class="work-visit-actions">
-    <button
+    <SaladUI.Button.button variant="outline"
       :for={mode <- actions(@context)}
       type="button"
       class="work-button work-outline"
@@ -11,7 +11,7 @@
       phx-value-mode={mode}
     >
       {action_label(mode)}
-    </button>
+    </SaladUI.Button.button>
     <p
       :if={
         @context.visit.can_edit_comment &&
@@ -37,7 +37,7 @@
   </section>
 
   <nav :if={@kind == :new} class="work-tabs" aria-label="Действия со временем">
-    <button
+    <SaladUI.Button.button variant="outline"
       :for={{mode, label} <- [{"book", "Запись"}, {"break", "Перерыв"}]}
       type="button"
       class="work-button work-outline"
@@ -47,7 +47,7 @@
       aria-pressed={@mode == mode}
     >
       {label}
-    </button>
+    </SaladUI.Button.button>
   </nav>
   <div :if={@mode} class="work-stack">
     <h3 :if={@kind == :visit}>{action_label(@mode)}</h3>
@@ -278,7 +278,7 @@
           do: "Не пришёл",
           else: "Пришёл"}.
       </p>
-      <div :if={@mode == "correct" && @preview} class="work-card work-alert">
+      <SaladUI.Card.card :if={@mode == "correct" && @preview} class="work-card work-alert">
         <div :if={@preview.financial} class="work-stack">
           <% finance = @preview.financial %>
           <span>Оплата визита {money(finance.allocated_minor)} {finance.currency}</span>
@@ -289,7 +289,7 @@
           </span>
         </div>
         <p :if={!@preview.financial}>Платёж по визиту отсутствует.</p>
-      </div>
+      </SaladUI.Card.card>
       <ol :if={@mode == "repeat" && @preview} class="work-history">
         <li :for={row <- @preview.rows}>
           <span>{format_local(row.start, @context.branch, "%d.%m.%Y %H:%M")}</span>
@@ -299,7 +299,7 @@
       <p :if={@choice_error} role="alert" class="work-alert">{@choice_error}</p>
       <p :if={@error} role="alert" class="work-alert">{@error}</p>
       <div class="work-visit-actions">
-        <button
+        <SaladUI.Button.button variant="outline"
           :if={@mode in ["repeat", "correct"]}
           type="button"
           class="work-button work-outline"
@@ -308,8 +308,8 @@
           phx-disable-with="Проверяем…"
         >
           {if @mode == "repeat", do: "Проверить даты", else: "Предварительный расчёт"}
-        </button>
-        <button
+        </SaladUI.Button.button>
+        <SaladUI.Button.button
           class="work-button work-primary"
           type="submit"
           phx-disable-with="Сохраняем…"
@@ -319,8 +319,8 @@
           }
         >
           {submit_label(@mode)}
-        </button>
-        <button
+        </SaladUI.Button.button>
+        <SaladUI.Button.button variant="outline"
           :if={@kind == :visit}
           type="button"
           class="work-button work-outline"
@@ -328,7 +328,7 @@
           phx-target={@myself}
         >
           Назад к действиям
-        </button>
+        </SaladUI.Button.button>
       </div>
     </form>
 
@@ -347,9 +347,9 @@
         <p :if={@selected_customer} class="work-hint" role="status">
           Выбран клиент {@selected_customer.name}.
         </p>
-        <button class="work-button work-outline" phx-disable-with="Создаём…">
+        <SaladUI.Button.button variant="outline" class="work-button work-outline" phx-disable-with="Создаём…">
           Создать и выбрать
-        </button>
+        </SaladUI.Button.button>
       </form>
     </details>
   </div>

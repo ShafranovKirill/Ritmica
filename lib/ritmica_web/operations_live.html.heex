@@ -1,63 +1,39 @@
 <div id="operations-screen" class="admin-screen" phx-hook="AdminForms">
-  <header class="work-topbar">
-    <.link navigate="/admin" class="work-brand"><span aria-hidden="true">R</span> Ritmica</.link>
-    <form method="post" action="/admin/sign-out">
-      <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-      <button class="work-button work-outline">Выйти</button>
-    </form>
-  </header>
+  <div class="work-shell">
+    <RitmicaWeb.WorkplaceSidebar.sidebar organization={@data && @data.org} branch={@data && @data.branch} branches={if @data, do: @data.branches, else: []} exchange={@data && @data[:exchange_kind] == :customers} section={@data && @data.section} />
+    <div class="work-workspace">
   <main class="work-main admin-main admin-stack">
     <div class="work-loading" role="status">Загружаем данные…</div>
     <p :if={@notice} class="work-alert" role="status">{@notice}</p>
     <div :if={!@data} class="admin-actions">
       <.link navigate="/admin" class="work-inline-link">К организациям</.link>
-      <button type="button" phx-click="retry" class="work-button work-outline">Повторить</button>
+      <SaladUI.Button.button variant="outline" type="button" phx-click="retry" class="work-button work-outline">Повторить</SaladUI.Button.button>
     </div>
     <div :if={@data} class="admin-stack">
       <% %{org: org, branch: branch, section: section} = @data %>
-      <div class="admin-heading">
-        <div>
-          <p class="work-hint">{org.name} · {branch.name}</p>
-          <h1>{@data.title}</h1>
-        </div>
-        <.link
-          navigate={@data[:journal_return] || journal_return(@data, %{})}
-          class="work-button work-outline"
-        >
-          Открыть журнал
-        </.link>
-      </div>
-      <nav class="admin-tabs" aria-label="Операции студии">
-        <.link
-          :for={{target, label} <- sections(org)}
-          patch={path(org.id, target, branch.id)}
-          aria-current={if target == section, do: "page"}
-        >
-          {label}
-        </.link>
-      </nav>
-      <nav :if={length(@data.branches) > 1} class="admin-tabs" aria-label="Филиалы">
-        <.link
-          :for={location <- @data.branches}
-          patch={
-            path(
-              org.id,
-              section,
-              location.id,
-              if(@data[:exchange_kind] == :customers, do: %{"exchange" => "1"}, else: %{})
-            )
-          }
-          aria-current={if location.id == branch.id, do: "page"}
-        >
-          {location.name}
-        </.link>
-      </nav>
-
+      <RitmicaWeb.AdminFields.page_header
+        context={org.name <> " · " <> branch.name}
+        title={cond do
+          @data[:client] -> @data.client.name
+          @data[:exchange_kind] == :customers -> "Обмен клиентами с Excel"
+          section == :clients -> "Клиентская база"
+          true -> @data.title
+        end}
+      >
+        <:action :if={section == :clients && !@data[:client] && !@data[:exchange_kind] && manager?(org)}>
+          <.link patch={path(org.id, :clients, branch.id, %{"new" => "1"})} class="work-button work-primary">
+            Добавить клиента
+          </.link>
+        </:action>
+        <:action :if={@data[:journal_return]}>
+          <.link navigate={@data.journal_return} class="work-button work-outline">Вернуться в журнал</.link>
+        </:action>
+      </RitmicaWeb.AdminFields.page_header>
       <section
         :if={section == :clients && !@data[:client] && !@data[:exchange_kind]}
         class="admin-stack"
       >
-        <div class="admin-heading">
+        <div class="admin-heading ops-client-toolbar">
           <form id="customer-search" phx-change="search" phx-submit="search">
             <.field
               name="query"
@@ -70,13 +46,6 @@
             />
           </form>
           <div class="admin-actions">
-            <.link
-              :if={manager?(org)}
-              patch={path(org.id, :clients, branch.id, %{"new" => "1"})}
-              class="work-button work-primary"
-            >
-              Добавить клиента
-            </.link>
             <.link
               :if={@data.exchange?}
               patch={path(org.id, :clients, branch.id, %{"exchange" => "1"})}
@@ -94,8 +63,8 @@
           form_key={@form_key}
         />
         <p :if={@data.page.rows == []} class="work-card work-empty">Клиенты не найдены.</p>
-        <div :if={@data.page.rows != []} class="work-card ops-table">
-          <table>
+        <SaladUI.Card.card :if={@data.page.rows != []} class="work-card ops-table ops-clients">
+          <SaladUI.Table.table>
             <thead>
               <tr>
                 <th>Имя</th>
@@ -109,35 +78,36 @@
                 <td>
                   <.link
                     patch={path(org.id, :clients, branch.id, %{"client" => client.id})}
-                    class="work-inline-link"
+                    class="ops-client-link"
                   >
+                    <SaladUI.Avatar.avatar class="ops-avatar" aria-hidden="true">{initials(client.name)}</SaladUI.Avatar.avatar>
                     {client.name}
                   </.link>
                 </td>
-                <td>{branch.name}</td>
-                <td>{person_name(@data.people, client.performer_id)}</td>
-                <td :if={contacts?(org)}>{client.phone || "—"}</td>
+                <td data-label="Филиал">{branch.name}</td>
+                <td data-label="Исполнитель">{person_name(@data.people, client.performer_id)}</td>
+                <td :if={contacts?(org)} data-label="Телефон">{client.phone || "—"}</td>
               </tr>
             </tbody>
-          </table>
-        </div>
+          </SaladUI.Table.table>
+        </SaladUI.Card.card>
         <div :if={@cursor || @data.page.next} class="admin-actions">
-          <button
+          <SaladUI.Button.button variant="outline"
             :if={@cursor}
             phx-click="page"
             phx-value-cursor=""
             class="work-button work-outline"
           >
             К началу
-          </button>
-          <button
+          </SaladUI.Button.button>
+          <SaladUI.Button.button variant="outline"
             :if={@data.page.next}
             phx-click="page"
             phx-value-cursor={@data.page.next}
             class="work-button work-outline"
           >
             Далее
-          </button>
+          </SaladUI.Button.button>
         </div>
       </section>
 
@@ -145,7 +115,6 @@
         <.link patch={path(org.id, :clients, branch.id)} class="work-inline-link">
           К клиентской базе
         </.link>
-        <h2>{client.name}</h2>
         <nav class="admin-tabs" aria-label="Карточка клиента">
           <.link
             :for={{tab, label} <- client_tabs(org)}
@@ -208,7 +177,7 @@
               maxlength="5000"
               required
             />
-            <button class="work-button work-primary">Добавить заметку</button>
+            <SaladUI.Button.button class="work-button work-primary">Добавить заметку</SaladUI.Button.button>
           </form>
         </section>
         <p :if={@stale_client? && client_tab(@params) == "edit"} class="work-hint">
@@ -284,7 +253,7 @@
               options={[{"Предоставлено", "true"}, {"Отозвано", "false"}]}
               value={@draft["granted"]}
             />
-            <button class="work-button work-primary">Зафиксировать</button>
+            <SaladUI.Button.button class="work-button work-primary">Зафиксировать</SaladUI.Button.button>
           </form>
         </section>
       </section>
@@ -350,14 +319,14 @@
               error={@errors["to_date"]}
               required
             />
-            <button class="work-button work-primary">Добавить</button>
+            <SaladUI.Button.button class="work-button work-primary">Добавить</SaladUI.Button.button>
           </form>
         </details>
         <p :if={@data.entries == []} class="work-card work-empty">
           В листе ожидания пока нет запросов.
         </p>
-        <div :if={@data.entries != []} class="work-card ops-table">
-          <table>
+        <SaladUI.Card.card :if={@data.entries != []} class="work-card ops-table">
+          <SaladUI.Table.table>
             <thead>
               <tr>
                 <th>Клиент</th>
@@ -396,8 +365,8 @@
                 </td>
               </tr>
             </tbody>
-          </table>
-        </div>
+          </SaladUI.Table.table>
+        </SaladUI.Card.card>
         <section
           :if={entry = @data.entry}
           id="wait-entry-picker"
@@ -414,7 +383,7 @@
               max={entry.to_date}
               required
             />
-            <button class="work-button work-primary">Найти время</button>
+            <SaladUI.Button.button class="work-button work-primary">Найти время</SaladUI.Button.button>
           </form>
           <p :if={@searched? && @slots == []}>На этот день свободных окон нет.</p>
           <p :if={match?({:error, _}, @data.recipient)} class="work-hint">
@@ -431,19 +400,19 @@
             <p :if={match?({:ok, _}, @data.recipient)} class="work-hint">
               SMS получателю {elem(@data.recipient, 1)}. Время остаётся доступным до бронирования.
             </p>
-            <button :if={match?({:ok, _}, @data.recipient)} class="work-button work-primary">
+            <SaladUI.Button.button :if={match?({:ok, _}, @data.recipient)} class="work-button work-primary">
               Пригласить по SMS
-            </button>
+            </SaladUI.Button.button>
           </form>
           <div class="admin-actions">
-            <button phx-click="retry" class="work-button work-outline">Обновить доставку</button>
-            <button
+            <SaladUI.Button.button variant="outline" phx-click="retry" class="work-button work-outline">Обновить доставку</SaladUI.Button.button>
+            <SaladUI.Button.button variant="outline"
               phx-click="close-entry"
               data-confirm="Закрыть запрос в листе ожидания?"
               class="work-button work-outline"
             >
               Закрыть запрос
-            </button>
+            </SaladUI.Button.button>
           </div>
         </section>
       </section>
@@ -476,7 +445,7 @@
             options={[{"Любой", ""} | options(@data.people)]}
             value={@draft["performer_id"]}
           />
-          <button class="work-button work-primary">Найти окна</button>
+          <SaladUI.Button.button class="work-button work-primary">Найти окна</SaladUI.Button.button>
         </form>
         <p :if={@searched? && @slots == []} class="work-card work-empty">
           На эту неделю свободных окон нет.
@@ -507,9 +476,9 @@
             options={choices(post_templates())}
             value={@template}
           />
-          <button class="work-button work-primary" disabled={length(@selection) not in 1..20}>
+          <SaladUI.Button.button class="work-button work-primary" disabled={length(@selection) not in 1..20}>
             Сформировать
-          </button>
+          </SaladUI.Button.button>
         </form>
         <section :if={@post} class="work-card admin-card admin-stack">
           <h2>Предпросмотр публикации</h2>
@@ -536,21 +505,21 @@
             <a href={image_url(@post)} download={@post.filename} class="work-button work-primary">
               Скачать картинку
             </a>
-            <button
+            <SaladUI.Button.button variant="outline"
               type="button"
               data-copy-field="window-post-text"
               class="work-button work-outline"
             >
               Скопировать текст
-            </button>
-            <button
+            </SaladUI.Button.button>
+            <SaladUI.Button.button variant="outline"
               :if={@post.booking_url}
               type="button"
               data-copy-field="window-post-url"
               class="work-button work-outline"
             >
               Скопировать ссылку
-            </button>
+            </SaladUI.Button.button>
           </div>
           <p class="work-hint" data-copy-feedback role="status"></p>
         </section>
@@ -581,9 +550,9 @@
                 {upload_message(error)}
               </p>
             </div>
-            <button class="work-button work-primary" disabled={@uploads.workbook.entries == []}>
+            <SaladUI.Button.button class="work-button work-primary" disabled={@uploads.workbook.entries == []}>
               Начать импорт
-            </button>
+            </SaladUI.Button.button>
           </form>
           <.import_result :if={@data.operation} operation={@data.operation} result={@data.result} />
         </section>
@@ -591,7 +560,7 @@
           <h2>Экспорт</h2>
           <p>Филиал «{branch.name}». {export_description(@data.exchange_kind)}.</p>
           <div class="admin-actions">
-            <button phx-click="export" class="work-button work-primary">Подготовить файл</button>
+            <SaladUI.Button.button phx-click="export" class="work-button work-primary">Подготовить файл</SaladUI.Button.button>
             <a
               :if={@export}
               href={"/admin/organizations/#{org.id}/exports/#{@export}"}
@@ -604,7 +573,7 @@
       </section>
 
       <section :if={section == :notifications} class="admin-stack">
-        <div class="work-card admin-card admin-stack">
+        <SaladUI.Card.card class="work-card admin-card admin-stack">
           <h2>Правила уведомлений</h2>
           <ul class="admin-actions ops-channel-status">
             <li class="work-badge">Push · транспорт недоступен</li>
@@ -645,11 +614,11 @@
                 value={reminder_hours(@data.rules, @draft)}
                 required
               />
-              <button class="work-button work-primary">Сохранить правило</button>
+              <SaladUI.Button.button class="work-button work-primary">Сохранить правило</SaladUI.Button.button>
             </form>
           </details>
-        </div>
-        <div class="work-card admin-card admin-stack">
+        </SaladUI.Card.card>
+        <SaladUI.Card.card class="work-card admin-card admin-stack">
           <h2>Доставка</h2>
           <form id="delivery-filter" phx-submit="filter" class="admin-filters">
             <.field type="date" name="from" label="С даты (UTC)" value={@filters["from"]} />
@@ -677,7 +646,7 @@
               options={[{"Все", ""} | choices(states())]}
               value={@filters["status"]}
             />
-            <button class="work-button work-outline">Обновить доставку</button>
+            <SaladUI.Button.button variant="outline" class="work-button work-outline">Обновить доставку</SaladUI.Button.button>
           </form>
           <p :if={@data.delivery == [] && @data.wait_sms == []}>
             Доставок по выбранным условиям нет.
@@ -717,7 +686,7 @@
               </.link>
             </li>
           </ul>
-        </div>
+        </SaladUI.Card.card>
       </section>
 
       <section :if={section == :audit} class="work-card admin-card admin-stack">
@@ -744,7 +713,7 @@
             maxlength="100"
             value={@filters["action"]}
           />
-          <button class="work-button work-outline">Применить</button>
+          <SaladUI.Button.button variant="outline" class="work-button work-outline">Применить</SaladUI.Button.button>
         </form>
         <p :if={@data.audit.rows == []}>Операций по выбранным условиям нет.</p>
         <ul class="ops-items">
@@ -779,24 +748,26 @@
           </li>
         </ul>
         <div :if={@cursor || @data.audit.more?} class="admin-actions">
-          <button
+          <SaladUI.Button.button variant="outline"
             :if={@cursor}
             phx-click="page"
             phx-value-cursor=""
             class="work-button work-outline"
           >
             К началу
-          </button>
-          <button
+          </SaladUI.Button.button>
+          <SaladUI.Button.button variant="outline"
             :if={@data.audit.more?}
             phx-click="page"
             phx-value-cursor={audit_cursor(List.last(@data.audit.rows))}
             class="work-button work-outline"
           >
             Более ранние операции
-          </button>
+          </SaladUI.Button.button>
         </div>
       </section>
     </div>
   </main>
+    </div>
+  </div>
 </div>
