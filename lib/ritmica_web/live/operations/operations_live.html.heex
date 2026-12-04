@@ -547,52 +547,18 @@
         </section>
       </section>
 
-      <section :if={@data[:exchange_kind]} class="admin-columns">
-        <section class="work-card admin-card admin-stack">
-          <h2>Импорт</h2>
-          <p class="work-hint">{import_columns(@data.exchange_kind)}. До 1000 строк и 2 МБ.</p>
-          <form
-            id="import-workbook"
-            phx-change="validate-upload"
-            phx-submit="import"
-            class="admin-stack"
-          >
-            <label class="work-field">
-              <span>Файл .xlsx</span> <.live_file_input upload={@uploads.workbook} />
-            </label>
-            <p :for={error <- upload_errors(@uploads.workbook)} class="admin-error">
-              {upload_message(error)}
-            </p>
-            <div :for={entry <- @uploads.workbook.entries}>
-              <span>{entry.client_name}</span>
-              <progress :if={entry.progress > 0} value={entry.progress} max="100">
-                {entry.progress}%
-              </progress>
-              <p :for={error <- upload_errors(@uploads.workbook, entry)} class="admin-error">
-                {upload_message(error)}
-              </p>
-            </div>
-            <SaladUI.Button.button class="work-button work-primary" disabled={@uploads.workbook.entries == []}>
-              Начать импорт
-            </SaladUI.Button.button>
-          </form>
-          <.import_result :if={@data.operation} operation={@data.operation} result={@data.result} />
-        </section>
-        <section class="work-card admin-card admin-stack">
-          <h2>Экспорт</h2>
-          <p>Филиал «{branch.name}». {export_description(@data.exchange_kind)}.</p>
-          <div class="admin-actions">
-            <SaladUI.Button.button phx-click="export" class="work-button work-primary">Подготовить файл</SaladUI.Button.button>
-            <a
-              :if={@export}
-              href={"/admin/organizations/#{org.id}/exports/#{@export}"}
-              class="work-button work-outline"
-            >
-              Скачать .xlsx
-            </a>
-          </div>
-        </section>
-      </section>
+      <.live_component
+        :if={@data[:exchange_kind]}
+        module={Exchange}
+        id={"operations-exchange-#{@exchange_key}"}
+        actor={@actor}
+        work_token={@work_token}
+        org_id={org.id}
+        branch={branch}
+        kind={@data.exchange_kind}
+        operation={id(@params["operation"])}
+        operation_path={fn operation -> exchange_path(@data, %{"operation" => operation}) end}
+      />
 
       <section :if={section == :notifications} class="admin-stack">
         <SaladUI.Card.card class="work-card admin-card admin-stack">

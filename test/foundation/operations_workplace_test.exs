@@ -96,13 +96,16 @@ defmodule Ritmica.OperationsWorkplaceTest do
   end
 
   test "Excel import restores mixed row results and repeats the same operation" do
-    alias Ritmica.DataExchange
+    alias Ritmica.{Audit, DataExchange}
     alias RitmicaWeb.OperationsLive
 
     s = studio("stage-four-exchange")
     conn = staff_conn(s.owner, "exchange-owner@example.test")
     path = OperationsLive.path(s.org.id, :clients, s.branch.id, %{"exchange" => "1"})
     {:ok, view, _} = live(conn, path)
+
+    assert render_submit(element(view, "#import-workbook")) =~
+             "Выберите корректный файл .xlsx."
 
     {:ok, bytes} =
       DataExchange.workbook(:customers, [["Imported", "+79991230000"], ["Broken", "no"]])
@@ -111,6 +114,13 @@ defmodule Ritmica.OperationsWorkplaceTest do
     render_submit(element(view, "#import-workbook"))
     operation_path = assert_patch(view)
     operation = URI.decode_query(URI.parse(operation_path).query)["operation"]
+    assert render(view) =~ "Операция импорта открыта."
+
+    upload_workbook(view, bytes)
+    render_submit(element(view, "#import-workbook"))
+    assert_patch(view, operation_path)
+    assert length(all_enqueued(worker: DataExchange.Worker)) == 1
+
     assert :ok = DataExchange.process(String.to_integer(operation))
     assert render_click(element(view, "#import-result button")) =~ "Успешно: 1 · С ошибками: 1"
     assert {:ok, view, html} = live(conn, operation_path)
@@ -120,6 +130,9 @@ defmodule Ritmica.OperationsWorkplaceTest do
     upload_workbook(view, bytes)
     render_submit(element(view, "#import-workbook"))
     assert_patch(view, operation_path)
+    assert Repo.aggregate(DataExchange, :count) == 1
+    assert Repo.get!(DataExchange, operation).branch_id == s.branch.id
+    assert length(all_enqueued(worker: DataExchange.Worker)) == 1
     render_click(element(view, "button", "Подготовить файл"))
 
     href =
@@ -133,9 +146,45 @@ defmodule Ritmica.OperationsWorkplaceTest do
 
     assert conn |> get(href) |> response(200) |> byte_size() > 0
 
+    assert Repo.get_by!(Audit, action: "xlsx.import_started").subject_id ==
+             String.to_integer(operation)
+
     {:ok, _audit, html} = live(conn, OperationsLive.path(s.org.id, :audit, s.branch.id))
     assert html =~ "Скачана выгрузка Excel"
     assert html =~ "Запущен импорт Excel"
+
+    other_branch = add_branch(s)
+    other_path = OperationsLive.path(s.org.id, :clients, other_branch.id, %{"exchange" => "1"})
+    upload_workbook(view, bytes)
+    html = render_patch(view, "#{other_path}&operation=#{operation}")
+    assert html =~ "Объект недоступен."
+    refute html =~ "customers.xlsx"
+    refute has_element?(view, "a", "Скачать .xlsx")
+    refute html =~ "Успешно: 1"
+  end
+
+  test "Excel downloads and direct URLs enforce branch and contact access" do
+    alias Ritmica.DataExchange
+    alias RitmicaWeb.OperationsLive
+
+    s = studio("exchange-permissions")
+    other = add_branch(s)
+    admin = account("Front desk")
+    grant(s.owner, s.org, admin, :admin, [s.branch])
+    conn = staff_conn(admin, "scoped-exchange@example.test")
+
+    {:ok, _view, html} = live(conn, OperationsLive.path(s.org.id, :visit_exchange, s.branch.id))
+    assert html =~ "Начать импорт"
+
+    {:ok, _view, html} = live(conn, OperationsLive.path(s.org.id, :visit_exchange, other.id))
+    assert html =~ "Выберите доступный филиал."
+    refute html =~ "Начать импорт"
+
+    assert {:error, :forbidden} =
+             DataExchange.prepare_export(admin.id, s.org.id, s.branch.id, :customers)
+
+    {:ok, export} = DataExchange.prepare_export(s.owner.id, s.org.id, s.branch.id, :customers)
+    assert conn |> get("/admin/organizations/#{s.org.id}/exports/#{export}") |> response(404)
   end
 
   test "free-window preview rejects a selected time that was booked elsewhere" do

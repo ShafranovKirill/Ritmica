@@ -19,6 +19,7 @@ defmodule RitmicaWeb.OperationsLive do
   alias Ritmica.Channels.SMSAero
   alias Ritmica.Scheduling.{Calendar, Journal}
   alias RitmicaWeb.{AdminFields, GrowthLive}
+  alias RitmicaWeb.OperationsLive.Exchange
 
   @sections [
     {:clients, "Клиенты"},
@@ -92,9 +93,8 @@ defmodule RitmicaWeb.OperationsLive do
        template: :classic,
        selection: [],
        post: nil,
-       export: nil
-     )
-     |> allow_upload(:workbook, accept: ~w(.xlsx), max_entries: 1, max_file_size: 2_000_000)}
+       exchange_key: Ecto.UUID.generate()
+     )}
   end
 
   @impl true
@@ -106,10 +106,7 @@ defmodule RitmicaWeb.OperationsLive do
     socket =
       if same_scope?,
         do: socket,
-        else:
-          socket
-          |> discard_uploads()
-          |> assign(search: "", filters: %{}, cursor: nil, export: nil)
+        else: assign(socket, search: "", filters: %{}, cursor: nil)
 
     {:noreply,
      socket
@@ -141,7 +138,7 @@ defmodule RitmicaWeb.OperationsLive do
        post: nil,
        draft: %{},
        errors: %{},
-       export: nil
+       exchange_key: Ecto.UUID.generate()
      )
      |> refresh()}
   end
@@ -152,14 +149,9 @@ defmodule RitmicaWeb.OperationsLive do
       not authenticated?(socket) -> {:noreply, redirect(socket, to: "/admin/sign-in")}
       event == "retry" -> {:noreply, refresh(socket)}
       is_nil(socket.assigns.data) -> {:noreply, refresh(socket)}
+      socket.assigns.data[:exchange_kind] -> {:noreply, socket}
       true -> {:noreply, command(event, params, socket)}
     end
-  end
-
-  defp discard_uploads(socket) do
-    Enum.reduce(socket.assigns.uploads.workbook.entries, socket, fn entry, acc ->
-      cancel_upload(acc, :workbook, entry.ref)
-    end)
   end
 
   defp authenticated?(socket) do
@@ -170,8 +162,16 @@ defmodule RitmicaWeb.OperationsLive do
   defp refresh(socket) do
     if authenticated?(socket) do
       case load(socket.assigns) do
-        {:ok, data} -> assign(socket, data: data)
-        {:error, reason} -> assign(socket, data: nil, notice: message(reason))
+        {:ok, data} ->
+          socket =
+            if exchange_scope(socket.assigns.data) == exchange_scope(data),
+              do: socket,
+              else: assign(socket, exchange_key: Ecto.UUID.generate())
+
+          assign(socket, data: data)
+
+        {:error, reason} ->
+          assign(socket, data: nil, notice: message(reason))
       end
     else
       redirect(assign(socket, data: nil), to: "/admin/sign-in")
@@ -179,6 +179,11 @@ defmodule RitmicaWeb.OperationsLive do
   rescue
     DBConnection.ConnectionError -> assign(socket, data: nil, notice: message(:offline))
   end
+
+  defp exchange_scope(%{exchange_kind: kind, org: org, branch: branch}),
+    do: {org.id, branch.id, kind}
+
+  defp exchange_scope(_), do: nil
 
   defp load(%{actor: actor, params: params} = assigns) do
     org_id = id(params["org"])
@@ -357,22 +362,7 @@ defmodule RitmicaWeb.OperationsLive do
 
   defp load_exchange(%{org: org, branch: branch} = data, assigns, kind) do
     if DataExchange.permitted?(assigns.actor, org.id, branch.id, kind) do
-      result =
-        case id(assigns.params["operation"]) do
-          nil ->
-            nil
-
-          operation ->
-            DataExchange.import_result(assigns.actor, org.id, operation, branch.id, kind)
-        end
-
-      {:ok,
-       %{
-         exchange_kind: kind,
-         result: result,
-         operation: id(assigns.params["operation"]),
-         journal_return: journal_return(data, assigns.params)
-       }}
+      {:ok, %{exchange_kind: kind, journal_return: journal_return(data, assigns.params)}}
     else
       {:error, :forbidden}
     end
@@ -580,43 +570,6 @@ defmodule RitmicaWeb.OperationsLive do
       end
     else
       failure(socket, {:error, :select_windows})
-    end
-  end
-
-  defp command("validate-upload", _, socket), do: socket
-
-  defp command(
-         "import",
-         _,
-         %{
-           assigns: %{actor: actor, data: %{exchange_kind: kind, org: org, branch: branch} = data}
-         } = socket
-       ) do
-    uploads =
-      consume_uploaded_entries(socket, :workbook, fn %{path: path}, _ ->
-        {:ok, File.read(path)}
-      end)
-
-    with [{:ok, bytes}] <- uploads,
-         {:ok, operation} <- DataExchange.import_file(actor, org.id, branch.id, kind, bytes) do
-      socket
-      |> assign(next_notice: "Операция импорта открыта.")
-      |> push_patch(to: exchange_path(data, %{"operation" => operation}))
-    else
-      {:error, _} = error -> failure(socket, error)
-      _ -> failure(socket, {:error, :invalid_workbook})
-    end
-  end
-
-  defp command(
-         "export",
-         _,
-         %{assigns: %{actor: actor, data: %{exchange_kind: kind, org: org, branch: branch}}} =
-           socket
-       ) do
-    case DataExchange.prepare_export(actor, org.id, branch.id, kind) do
-      {:ok, file} -> assign(socket, export: file, notice: "Файл готов.")
-      error -> failure(socket, error)
     end
   end
 
@@ -876,58 +829,6 @@ defmodule RitmicaWeb.OperationsLive do
     """
   end
 
-  defp import_result(assigns) do
-    ~H"""
-    <div id="import-result" class="admin-stack">
-      <h3>Импорт №{@operation}</h3>
-      <p :if={match?({:error, _}, @result)}>{message(elem(@result, 1))}</p>
-      <p :if={match?({:ok, %{"status" => "pending"}}, @result)}>Импорт обрабатывается.</p>
-      <p :if={match?({:ok, %{"status" => "invalid_workbook"}}, @result)}>
-        Проверьте формат, имена колонок и допустимое количество строк.
-      </p>
-      <div :if={rows = result_rows(@result)} class="ops-table">
-        <p>Успешно: {Enum.count(rows, fn {_, result} -> Map.has_key?(result, "id") end)} · С ошибками: {Enum.count(rows, fn {_, result} -> Map.has_key?(result, "error") end)}</p>
-        <SaladUI.Table.table :if={rows != []}>
-          <thead><tr><th>Строка</th><th>Результат</th><th>Причина</th></tr></thead>
-          <tbody>
-            <tr :for={{number, result} <- rows}>
-              <td>{number}</td>
-              <td>{if result["id"], do: "Создано №#{result["id"]}", else: "Ошибка"}</td>
-              <td>{import_error(result["error"])}</td>
-            </tr>
-          </tbody>
-        </SaladUI.Table.table>
-      </div>
-      <SaladUI.Button.button variant="outline" phx-click="retry" class="work-button work-outline">Обновить состояние</SaladUI.Button.button>
-    </div>
-    """
-  end
-
-  defp result_rows({:ok, %{"rows" => rows}}),
-    do: Enum.sort_by(rows, fn {num, _} -> String.to_integer(num) end)
-
-  defp result_rows(_), do: nil
-
-  defp import_error(nil), do: "—"
-  defp import_error("validation"), do: "Ошибка проверки полей"
-  defp import_error("invalid_phone"), do: "Введите корректный телефон"
-  defp import_error("invalid_row"), do: "Проверьте обязательные поля и формат данных"
-  defp import_error("not_found"), do: "Объект недоступен в выбранном филиале"
-  defp import_error("unavailable"), do: "Время недоступно"
-  defp import_error(value), do: value
-
-  defp upload_message(:too_large), do: "Размер файла превышает 2 МБ."
-  defp upload_message(:not_accepted), do: "Выберите файл .xlsx."
-  defp upload_message(:too_many_files), do: "Загрузите один файл."
-
-  defp import_columns(:customers), do: "Колонки: name, phone"
-
-  defp import_columns(:bookings),
-    do: "Колонки: customer_id, service_id, performer_id, starts_at, session_id"
-
-  defp export_description(:customers), do: "Клиентская база с контактами"
-  defp export_description(:bookings), do: "Визиты со статусами и идентификаторами"
-
   defp image_url(post), do: "data:#{post.media_type};base64," <> Base.encode64(post.image)
 
   defp client_loyalty(actor, org, customer, %{"tab" => "loyalty"}) do
@@ -1026,9 +927,6 @@ defmodule RitmicaWeb.OperationsLive do
   defp message(:not_found), do: "Объект недоступен."
   defp message(:branch_missing), do: "Выберите доступный филиал."
   defp message(:offline), do: "Не удалось загрузить данные. Повторите попытку."
-  defp message(:export_too_large), do: "В филиале больше 1000 строк. Файл не подготовлен."
-  defp message(:invalid_workbook), do: "Выберите корректный файл .xlsx."
-  defp message(:already_imported), do: "Этот файл уже принят от другого пользователя."
 
   defp message(:stale_customer),
     do: "Карточку изменили в другом окне. Сверьте текущие данные перед сохранением."

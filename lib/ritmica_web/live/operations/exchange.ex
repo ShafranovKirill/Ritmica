@@ -1,0 +1,150 @@
+defmodule RitmicaWeb.OperationsLive.Exchange do
+  @moduledoc false
+  use Phoenix.LiveComponent
+
+  alias Ritmica.{DataExchange, Workplace}
+
+  @impl true
+  def mount(socket) do
+    {:ok,
+     socket
+     |> assign(notice: nil, export: nil, pending_operation: nil)
+     |> allow_upload(:workbook, accept: ~w(.xlsx), max_entries: 1, max_file_size: 2_000_000)}
+  end
+
+  @impl true
+  def update(%{operation: operation} = assigns, socket) do
+    socket =
+      if socket.assigns[:operation] != operation do
+        notice =
+          if socket.assigns.pending_operation == operation, do: "Операция импорта открыта."
+
+        assign(socket, notice: notice, pending_operation: nil)
+      else
+        socket
+      end
+
+    {:ok, socket |> assign(assigns) |> load_result()}
+  end
+
+  @impl true
+  def handle_event(event, _, socket) do
+    %{actor: actor, work_token: token} = socket.assigns
+
+    case Workplace.authenticate(token, "staff") do
+      {:ok, %{account_id: ^actor}} -> {:noreply, command(event, socket)}
+      _ -> {:noreply, redirect(socket, to: "/admin/sign-in")}
+    end
+  end
+
+  defp command("retry", socket), do: socket |> assign(notice: nil) |> load_result()
+
+  defp command("import", socket) do
+    %{actor: actor, org_id: org, branch: branch, kind: kind} = socket.assigns
+
+    with {[_], []} <- uploaded_entries(socket, :workbook),
+         [{:ok, bytes}] <-
+           consume_uploaded_entries(socket, :workbook, fn %{path: path}, _ ->
+             {:ok, File.read(path)}
+           end),
+         {:ok, operation} <- DataExchange.import_file(actor, org, branch.id, kind, bytes) do
+      socket =
+        if socket.assigns.operation == operation do
+          assign(socket, notice: "Операция импорта открыта.")
+        else
+          assign(socket, pending_operation: operation)
+        end
+
+      push_patch(socket, to: socket.assigns.operation_path.(operation))
+    else
+      {:error, reason} -> assign(socket, notice: message(reason))
+      _ -> assign(socket, notice: message(:invalid_workbook))
+    end
+  end
+
+  defp command("export", socket) do
+    %{actor: actor, org_id: org, branch: branch, kind: kind} = socket.assigns
+
+    case DataExchange.prepare_export(actor, org, branch.id, kind) do
+      {:ok, file} -> assign(socket, export: file, notice: "Файл готов.")
+      {:error, reason} -> assign(socket, notice: message(reason))
+    end
+  end
+
+  defp command(_, socket), do: socket
+
+  defp load_result(%{assigns: %{operation: nil}} = socket), do: assign(socket, result: nil)
+
+  defp load_result(socket) do
+    %{actor: actor, org_id: org, operation: operation, branch: branch, kind: kind} =
+      socket.assigns
+
+    assign(socket, result: DataExchange.import_result(actor, org, operation, branch.id, kind))
+  rescue
+    DBConnection.ConnectionError -> assign(socket, result: {:error, :offline})
+  end
+
+  attr(:operation, :integer, required: true)
+  attr(:result, :any, required: true)
+  attr(:target, Phoenix.LiveComponent.CID, required: true)
+
+  defp import_result(assigns) do
+    ~H"""
+    <div id="import-result" class="admin-stack">
+      <h3>Импорт №{@operation}</h3>
+      <p :if={match?({:error, _}, @result)}>{message(elem(@result, 1))}</p>
+      <p :if={match?({:ok, %{"status" => "pending"}}, @result)}>Импорт обрабатывается.</p>
+      <p :if={match?({:ok, %{"status" => "invalid_workbook"}}, @result)}>
+        Проверьте формат, имена колонок и допустимое количество строк.
+      </p>
+      <div :if={rows = result_rows(@result)} class="ops-table">
+        <p>Успешно: {Enum.count(rows, fn {_, result} -> Map.has_key?(result, "id") end)} · С ошибками: {Enum.count(rows, fn {_, result} -> Map.has_key?(result, "error") end)}</p>
+        <SaladUI.Table.table :if={rows != []}>
+          <thead><tr><th>Строка</th><th>Результат</th><th>Причина</th></tr></thead>
+          <tbody>
+            <tr :for={{number, result} <- rows}>
+              <td>{number}</td>
+              <td>{if result["id"], do: "Создано №#{result["id"]}", else: "Ошибка"}</td>
+              <td>{import_error(result["error"])}</td>
+            </tr>
+          </tbody>
+        </SaladUI.Table.table>
+      </div>
+      <SaladUI.Button.button variant="outline" phx-click="retry" phx-target={@target} class="work-button work-outline">Обновить состояние</SaladUI.Button.button>
+    </div>
+    """
+  end
+
+  defp result_rows({:ok, %{"rows" => rows}}),
+    do: Enum.sort_by(rows, fn {num, _} -> String.to_integer(num) end)
+
+  defp result_rows(_), do: nil
+
+  defp import_error(nil), do: "—"
+  defp import_error("validation"), do: "Ошибка проверки полей"
+  defp import_error("invalid_phone"), do: "Введите корректный телефон"
+  defp import_error("invalid_row"), do: "Проверьте обязательные поля и формат данных"
+  defp import_error("not_found"), do: "Объект недоступен в выбранном филиале"
+  defp import_error("unavailable"), do: "Время недоступно"
+  defp import_error(value), do: value
+
+  defp upload_message(:too_large), do: "Размер файла превышает 2 МБ."
+  defp upload_message(:not_accepted), do: "Выберите файл .xlsx."
+  defp upload_message(:too_many_files), do: "Загрузите один файл."
+
+  defp import_columns(:customers), do: "Колонки: name, phone"
+
+  defp import_columns(:bookings),
+    do: "Колонки: customer_id, service_id, performer_id, starts_at, session_id"
+
+  defp export_description(:customers), do: "Клиентская база с контактами"
+  defp export_description(:bookings), do: "Визиты со статусами и идентификаторами"
+
+  defp message(:forbidden), do: "Операция недоступна для вашей роли."
+  defp message(:not_found), do: "Объект недоступен."
+  defp message(:offline), do: "Не удалось загрузить данные. Повторите попытку."
+  defp message(:export_too_large), do: "В филиале больше 1000 строк. Файл не подготовлен."
+  defp message(:invalid_workbook), do: "Выберите корректный файл .xlsx."
+  defp message(:already_imported), do: "Этот файл уже принят от другого пользователя."
+  defp message(_), do: "Операцию не удалось выполнить. Повторите попытку."
+end
