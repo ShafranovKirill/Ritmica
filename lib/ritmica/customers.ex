@@ -25,6 +25,27 @@ defmodule Ritmica.Customers do
     end)
   end
 
+  def create(actor, org, branch, attrs, key) do
+    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+      with :ok <- staff_manager(member),
+           {:ok, _} <- Access.branch(member, branch),
+           {:ok, [id]} <-
+             Ritmica.Scheduling.Command.run(
+               org,
+               "customer_create",
+               key,
+               {actor, branch, attrs},
+               fn ->
+                 with {:ok, customer} <- create(actor, org, branch, attrs),
+                      do: {:ok, [customer.id]}
+               end,
+               &{:ok, &1}
+             ) do
+        get(actor, org, id)
+      end
+    end)
+  end
+
   def update(actor, organization_id, customer_id, attrs) do
     Access.run(actor, organization_id, :member, fn membership ->
       with :ok <- staff_manager(membership),
@@ -45,6 +66,39 @@ defmodule Ritmica.Customers do
         {:ok, visible_customer(customer, membership)}
       end
     end)
+  end
+
+  def update(actor, org, id, attrs, %DateTime{} = expected, key) do
+    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+      with :ok <- staff_manager(member),
+           {:ok, _} <- scoped_customer(member, id),
+           :ok <- allow_contact_change(member, attrs),
+           {:ok, [_]} <-
+             Ritmica.Scheduling.Command.run(
+               org,
+               "customer_update",
+               key,
+               {actor, id, attrs, expected},
+               fn ->
+                 case lock_contact(org, id) do
+                   %{updated_at: ^expected} ->
+                     with {:ok, _} <- update(actor, org, id, attrs), do: {:ok, [id]}
+
+                   _ ->
+                     {:error, :stale_customer}
+                 end
+               end,
+               &{:ok, &1}
+             ) do
+        get(actor, org, id)
+      end
+    end)
+  end
+
+  defp allow_contact_change(member, attrs) do
+    if Map.has_key?(attrs, "phone") or Map.has_key?(attrs, :phone),
+      do: can_view_contacts(member),
+      else: :ok
   end
 
   def get(actor, organization_id, customer_id) do
@@ -223,6 +277,15 @@ defmodule Ritmica.Customers do
            {:ok, _} <-
              Audit.record(actor, organization_id, "customer.consent_recorded", customer.id) do
         {:ok, consent}
+      end
+    end)
+  end
+
+  def record_contact_consent(actor, org, customer_id, attrs) do
+    Access.run(actor, org, :member, fn member ->
+      with :ok <- staff_manager(member),
+           :ok <- can_view_contacts(member) do
+        record_consent(actor, org, customer_id, attrs)
       end
     end)
   end

@@ -479,6 +479,21 @@ defmodule Ritmica.Bookings do
     end)
   end
 
+  def staff_reschedule(actor, org, key, booking_id, revision, request)
+      when is_integer(revision) do
+    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+      reschedule_as(member, org, key, booking_id, request, revision)
+    end)
+  end
+
+  def staff_transition(actor, org, key, booking_id, revision, status, reason, initiative)
+      when is_integer(revision) and status in [:cancelled, :completed, :no_show] and
+             initiative in [:studio, :customer] do
+    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+      transition_as(member, org, key, booking_id, status, reason, initiative, revision)
+    end)
+  end
+
   def reschedule_own({:customer, account_id} = scope, org, key, booking_id, request)
       when is_integer(account_id) and is_integer(org) do
     Repo.transact(fn -> reschedule_as(scope, org, key, booking_id, request) end)
@@ -534,16 +549,20 @@ defmodule Ritmica.Bookings do
     end
   end
 
-  defp reschedule_as(scope, org, key, booking_id, request) when is_integer(booking_id) do
+  defp reschedule_as(scope, org, key, booking_id, request, revision \\ nil)
+
+  defp reschedule_as(scope, org, key, booking_id, request, revision)
+       when is_integer(booking_id) do
     with {:ok, [request]} <- normalize_requests([request]) do
       Command.run(
         org,
         "reschedule",
         key,
-        {identity(scope), booking_id, request},
+        with_revision({identity(scope), booking_id, request}, revision),
         fn ->
           with :ok <- admission(scope, org),
                {:ok, original} <- lock_booking(scope, org, booking_id),
+               :ok <- check_revision(original, revision),
                :ok <- confirm_active(original),
                {:ok, context} <- lock_resources(scope, org, [request], original),
                :ok <- can_change(scope, original, context, :reschedule),
@@ -568,7 +587,7 @@ defmodule Ritmica.Bookings do
     end
   end
 
-  defp reschedule_as(_, _, _, _, _), do: {:error, :not_found}
+  defp reschedule_as(_, _, _, _, _, _), do: {:error, :not_found}
 
   defp transition(actor, org, key, booking_id, status, reason) do
     Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
@@ -576,9 +595,18 @@ defmodule Ritmica.Bookings do
     end)
   end
 
-  defp transition_as(scope, org, key, booking_id, status, reason, initiative \\ nil)
+  defp transition_as(
+         scope,
+         org,
+         key,
+         booking_id,
+         status,
+         reason,
+         initiative \\ nil,
+         revision \\ nil
+       )
 
-  defp transition_as(scope, org, key, booking_id, status, reason, initiative)
+  defp transition_as(scope, org, key, booking_id, status, reason, initiative, revision)
        when is_integer(booking_id) and is_binary(reason) do
     reason = String.trim(reason)
     initiative = initiative || if(match?({:customer, _}, scope), do: :customer, else: :studio)
@@ -588,13 +616,17 @@ defmodule Ritmica.Bookings do
         org,
         Atom.to_string(status),
         key,
-        if(initiative == :customer and match?(%Membership{}, scope),
-          do: {identity(scope), booking_id, reason, initiative},
-          else: {identity(scope), booking_id, reason}
+        with_revision(
+          if(initiative == :customer and match?(%Membership{}, scope),
+            do: {identity(scope), booking_id, reason, initiative},
+            else: {identity(scope), booking_id, reason}
+          ),
+          revision
         ),
         fn ->
           with {:ok, _} <- Access.found(Blocks.lock_organization(org, "FOR SHARE")),
                {:ok, booking} <- lock_booking(scope, org, booking_id),
+               :ok <- check_revision(booking, revision),
                :ok <- transition_allowed(booking, status),
                {:ok, context} <- lock_resources(scope, org, [], booking),
                :ok <- can_transition(scope, booking, context, status),
@@ -613,7 +645,13 @@ defmodule Ritmica.Bookings do
     end
   end
 
-  defp transition_as(_, _, _, _, _, _, _), do: {:error, :invalid_transition}
+  defp transition_as(_, _, _, _, _, _, _, _), do: {:error, :invalid_transition}
+
+  defp with_revision(payload, nil), do: payload
+  defp with_revision(payload, revision), do: {payload, revision}
+
+  defp check_revision(_, nil), do: :ok
+  defp check_revision(booking, revision), do: correction_revision(booking, revision)
 
   defp lock_booking(scope, org, id) do
     with {:ok, booking} <- scoped_booking(scope, org, id) do

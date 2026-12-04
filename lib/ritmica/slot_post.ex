@@ -5,7 +5,16 @@ defmodule Ritmica.SlotPost do
   alias Ritmica.Organizations.Organization
   alias Ritmica.Scheduling.Calendar
 
-  def create(actor, org, selections) when is_list(selections) and length(selections) in 1..20 do
+  @templates %{
+    classic: {"#f6f3fa", "#241a31"},
+    high_contrast: {"#1d1c27", "#ffffff"}
+  }
+
+  def create(actor, org, selections, template \\ :classic)
+
+  def create(actor, org, selections, template)
+      when is_list(selections) and length(selections) in 1..20 and
+             is_map_key(@templates, template) do
     Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
       with {:ok, %Organization{} = organization} <-
              Access.found(Ritmica.Blocks.lock_organization(org, "FOR SHARE")),
@@ -31,7 +40,7 @@ defmodule Ritmica.SlotPost do
          %{
            media_type: "image/svg+xml",
            filename: "ritmica-slots.svg",
-           image: image(title, svg_lines),
+           image: image(title, svg_lines, Map.fetch!(@templates, template)),
            text: Enum.join([title | svg_lines], "\n"),
            booking_url: url
          }}
@@ -39,7 +48,7 @@ defmodule Ritmica.SlotPost do
     end)
   end
 
-  def create(_, _, _), do: {:error, :invalid_selection}
+  def create(_, _, _, _), do: {:error, :invalid_selection}
 
   defp collect(actor, member, selections) do
     Enum.reduce_while(selections, {:ok, []}, fn selection, {:ok, slots} ->
@@ -85,7 +94,7 @@ defmodule Ritmica.SlotPost do
 
   defp find_slot(_, _, _), do: {:error, :invalid_selection}
 
-  defp image(title, lines) do
+  defp image(title, lines, {background, foreground}) do
     height = 114 + 36 * length(lines)
 
     labels =
@@ -96,8 +105,8 @@ defmodule Ritmica.SlotPost do
       end)
 
     ~s(<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="#{height}" viewBox="0 0 1100 #{height}">) <>
-      ~s(<rect width="1100" height="#{height}" rx="18" fill="#f6f3fa"/>) <>
-      ~s(<g font-family="sans-serif" fill="#241a31">) <>
+      ~s(<rect width="1100" height="#{height}" rx="18" fill="#{background}"/>) <>
+      ~s(<g font-family="sans-serif" fill="#{foreground}">) <>
       ~s(<text x="32" y="60" font-size="30" font-weight="bold">#{escaped(title)}</text>) <>
       labels <> "</g></svg>"
   end

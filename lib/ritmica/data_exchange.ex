@@ -27,6 +27,9 @@ defmodule Ritmica.DataExchange do
     timestamps(type: :utc_datetime_usec, updated_at: false)
   end
 
+  def permitted?(actor, org, branch, kind) when kind in @kinds,
+    do: authorize(actor, org, branch, kind, fn _, _ -> {:ok, true} end) == {:ok, true}
+
   def import_file(actor, org, branch, kind, bytes)
       when kind in @kinds and is_binary(bytes) and byte_size(bytes) in 1..@max_file do
     authorize(actor, org, branch, kind, fn _, selected ->
@@ -53,6 +56,16 @@ defmodule Ritmica.DataExchange do
   def import_result(actor, org, id) when is_integer(id) do
     with {:ok, %__MODULE__{operation: :import} = file} <- owned_file(actor, org, id) do
       authorize(actor, org, file.branch_id, file.kind, fn _, _ -> {:ok, file.result} end)
+    else
+      {:ok, _} -> {:error, :not_found}
+      error -> error
+    end
+  end
+
+  def import_result(actor, org, id, branch, kind) do
+    with {:ok, %__MODULE__{operation: :import, branch_id: ^branch, kind: ^kind} = file} <-
+           owned_file(actor, org, id) do
+      authorize(actor, org, branch, kind, fn _, _ -> {:ok, file.result} end)
     else
       {:ok, _} -> {:error, :not_found}
       error -> error
@@ -128,8 +141,13 @@ defmodule Ritmica.DataExchange do
           })
 
         case Repo.insert_all(__MODULE__, [attrs], on_conflict: :nothing, returning: true) do
-          {1, [file]} -> {:ok, file}
-          {0, _} -> {:ok, Repo.get_by!(__MODULE__, key)}
+          {1, [file]} ->
+            with {:ok, _} <-
+                   Audit.record(actor, file.organization_id, "xlsx.import_started", file.id),
+                 do: {:ok, file}
+
+          {0, _} ->
+            {:ok, Repo.get_by!(__MODULE__, key)}
         end
 
       file ->

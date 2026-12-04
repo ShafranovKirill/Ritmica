@@ -1,0 +1,356 @@
+<div id={@id} class="work-journal-editor">
+  <p :if={@notice} class="work-alert" role="status">{@notice}</p>
+
+  <div :if={@kind == :visit && !@mode} class="work-visit-actions">
+    <button
+      :for={mode <- actions(@context)}
+      type="button"
+      class="work-button work-outline"
+      phx-click="action"
+      phx-target={@myself}
+      phx-value-mode={mode}
+    >
+      {action_label(mode)}
+    </button>
+    <p
+      :if={
+        @context.visit.can_edit_comment &&
+          DateTime.before?(DateTime.utc_now(), @context.visit.ends_at)
+      }
+      class="work-hint"
+    >
+      Завершение доступно после {clock(@context.visit.ends_at, @context.branch)} в день визита.
+    </p>
+  </div>
+
+  <section :if={@mode == "note"} aria-label="Внутренние заметки">
+    <p :if={@notes == []} class="work-hint">Внутренних заметок пока нет.</p>
+    <ol :if={@notes != []} class="work-history">
+      <li :for={note <- @notes}>
+        <time datetime={DateTime.to_iso8601(note.inserted_at)}>
+          {format_local(note.inserted_at, @context.branch, "%d.%m.%Y %H:%M")}
+        </time>
+        <strong>{note.author || "Сотрудник №#{note.author_id}"}</strong>
+        <p class="work-history-change">{note.body}</p>
+      </li>
+    </ol>
+  </section>
+
+  <nav :if={@kind == :new} class="work-tabs" aria-label="Действия со временем">
+    <button
+      :for={{mode, label} <- [{"book", "Запись"}, {"break", "Перерыв"}]}
+      type="button"
+      class="work-button work-outline"
+      phx-click="action"
+      phx-target={@myself}
+      phx-value-mode={mode}
+      aria-pressed={@mode == mode}
+    >
+      {label}
+    </button>
+  </nav>
+  <div :if={@mode} class="work-stack">
+    <h3 :if={@kind == :visit}>{action_label(@mode)}</h3>
+    <form
+      id={"#{@id}-form"}
+      phx-change="edit"
+      phx-submit="save"
+      phx-target={@myself}
+      class="work-stack"
+    >
+      <input type="hidden" name="key" value={@key} />
+      <div :if={@mode in ["book", "move", "repeat", "break"]} class="journal-fields">
+        <label class="work-field">
+          <span>{if @mode == "repeat", do: "Дата первого повторения", else: "Дата"}</span>
+          <input type="date" name="entry[day]" value={@form["day"]} required />
+        </label>
+        <label class="work-field">
+          <span>Начало</span>
+          <input
+            type="time"
+            name="entry[time]"
+            value={@form["time"]}
+            list={if @mode != "repeat", do: "#{@id}-times"}
+            required
+          />
+        </label>
+        <datalist :if={@mode != "repeat"} id={"#{@id}-times"}>
+          <option :for={slot <- @slots} value={clock(slot.starts_at, @context.branch)}></option>
+        </datalist>
+        <label :if={@mode == "break"} class="work-field">
+          <span>Окончание</span>
+          <input type="time" name="entry[end]" value={@form["end"]} required />
+        </label>
+        <label :if={@mode != "repeat"} class="work-field">
+          <span>Исполнитель</span>
+          <select name="entry[performer]" required>
+            <option value="">Выберите исполнителя</option>
+            <option
+              :for={person <- people(@context)}
+              value={person.id}
+              selected={@form["performer"] == to_string(person.id)}
+            >
+              {person.name}
+            </option>
+          </select>
+        </label>
+        <label :if={@mode == "book"} class="work-field">
+          <span>Услуга</span>
+          <select name="entry[service]" required>
+            <option value="">Выберите услугу</option>
+            <option
+              :for={service <- @context.services}
+              value={service.id}
+              selected={@form["service"] == to_string(service.id)}
+            >
+              {service.name}
+            </option>
+          </select>
+        </label>
+        <label :if={@mode == "repeat"} class="work-field">
+          <span>Каждые, недель</span>
+          <input
+            type="number"
+            name="entry[every]"
+            min="1"
+            max="52"
+            value={@form["every"]}
+            required
+          />
+        </label>
+        <label :if={@mode == "repeat"} class="work-field">
+          <span>Число повторений</span>
+          <input
+            type="number"
+            name="entry[count]"
+            min="1"
+            max="104"
+            value={@form["count"]}
+            required
+          />
+        </label>
+      </div>
+
+      <div :if={@mode in ["book", "move"]} class="work-stack">
+        <% matching = selected_slots(assigns) %>
+        <% offsets = offset_options(assigns) %>
+        <label :if={offsets != []} class="work-field">
+          <span>Смещение от UTC</span>
+          <select name="entry[offset]" required>
+            <option value="">Выберите смещение</option>
+            <option
+              :for={offset <- offsets}
+              value={DateTime.to_iso8601(offset)}
+              selected={@form["offset"] == DateTime.to_iso8601(offset)}
+            >
+              {format_local(offset, @context.branch, "%z")}
+            </option>
+          </select>
+        </label>
+        <label :if={@slots != []} class="work-field">
+          <span>Свободные начала</span>
+          <select data-journal-time aria-label="Выбрать свободное начало">
+            <option value="">Выберите время</option>
+            <option
+              :for={value <- Enum.uniq(Enum.map(@slots, &clock(&1.starts_at, @context.branch)))}
+              value={value}
+              selected={@form["time"] == value}
+            >
+              {value}
+            </option>
+          </select>
+        </label>
+        <p :if={@mode == "move"} class="work-hint">
+          Было {format_local(@context.visit.starts_at, @context.branch, "%d.%m.%Y %H:%M")} · {@context.visit.performer.name}.
+          Станет {@form["day"]} в {@form["time"]}.
+        </p>
+        <p :if={@mode == "move" && @context.visit.payment_hold == false} class="work-hint">
+          Для оплаченного визита сервер проверит условия переноса и перенесёт оплату при подтверждении.
+        </p>
+        <p :if={slot = List.first(matching)} class="work-hint">
+          Окончание {clock(slot.ends_at, @context.branch)} · {slot.duration_minutes} мин · {:erlang.float_to_binary(
+            slot.price_minor / 100,
+            decimals: 2
+          )} {slot.currency}
+          <span :if={slot.buffer_before_minutes > 0 || slot.buffer_after_minutes > 0}>
+            · буферы {slot.buffer_before_minutes} / {slot.buffer_after_minutes} мин
+          </span>
+        </p>
+        <p
+          :if={matching == [] && (@mode == "move" || @form["service"] not in [nil, ""])}
+          class="work-hint"
+        >
+          Для этого начала нет свободного окна в текущей выборке.
+        </p>
+      </div>
+
+      <div :if={@mode == "book"} class="work-stack">
+        <label class="work-field">
+          <span>Поиск клиента по имени</span>
+          <input
+            type="search"
+            name="entry[query]"
+            value={@form["query"]}
+            maxlength="160"
+            phx-debounce="250"
+          />
+        </label>
+        <label class="work-field">
+          <span>Клиент</span>
+          <select name="entry[customer]" required>
+            <option value="">Выберите клиента</option>
+            <% clients =
+              Enum.uniq_by(Enum.reject([@selected_customer | @customers], &is_nil/1), & &1.id) %>
+            <option
+              :for={client <- clients}
+              value={client.id}
+              selected={@form["customer"] == to_string(client.id)}
+            >
+              {client.name} {Map.get(client, :phone)}
+            </option>
+          </select>
+        </label>
+        <p :if={@customers == []} class="work-hint">По этому запросу клиентов нет.</p>
+        <label class="work-field">
+          <span>Комментарий к записи</span>
+          <textarea name="entry[comment]" rows="3" maxlength="5000">{@form["comment"]}</textarea>
+        </label>
+      </div>
+
+      <fieldset :if={@mode == "attendance"} class="work-stack journal-fieldset">
+        <legend>Статус посещения</legend>
+        <label :for={
+          {value, label} <- [
+            {"waiting", "Ожидание"},
+            {"acknowledged", "Подтвердил"},
+            {"arrived", "Пришёл"}
+          ]
+        }>
+          <input
+            type="radio"
+            name="entry[attendance]"
+            value={value}
+            checked={@form["attendance"] == value}
+            disabled={
+              value == "arrived" && @context.day &&
+                DateTime.to_date(@context.visit.starts_at) !=
+                  DateTime.to_date(DateTime.now!(@context.branch.time_zone))
+            }
+          />
+          {label}
+        </label>
+      </fieldset>
+      <p :if={@mode == "complete"}>Подтвердите, что клиент пришёл и услуга оказана.</p>
+      <input :if={@mode == "complete"} type="hidden" name="entry[confirm]" value="complete" />
+
+      <div :if={@mode == "cancel"} class="work-stack">
+        <label class="work-field">
+          <span>Инициатор</span>
+          <select name="entry[initiative]">
+            <option value="studio" selected={@form["initiative"] == "studio"}>Студия</option>
+            <option value="customer" selected={@form["initiative"] == "customer"}>Клиент</option>
+          </select>
+        </label>
+        <p class="work-hint">
+          {@context.visit.customer.name} · {format_local(
+            @context.visit.starts_at,
+            @context.branch,
+            "%d.%m.%Y %H:%M"
+          )}. Слот освободится. {if @form["initiative"] == "customer",
+            do: "Для предоплаты применяются условия записи.",
+            else: "Если была предоплата, будет запущен полный возврат относящейся к визиту суммы."}
+        </p>
+      </div>
+      <p :if={@mode == "no-show"} class="work-hint">
+        Слот освободится. Для предоплаты и абонемента применяются условия записи.
+      </p>
+      <label :if={@mode in ["cancel", "no-show", "correct"]} class="work-field">
+        <span>Основание</span>
+        <textarea name="entry[reason]" rows="2" maxlength="255" required>{@form["reason"]}</textarea>
+      </label>
+      <label :if={@mode == "note"} class="work-field">
+        <span>Внутренняя заметка</span>
+        <textarea name="entry[body]" rows="3" maxlength="5000" required>{@form["body"]}</textarea>
+      </label>
+
+      <p :if={@mode == "correct"} class="work-hint">
+        Новый результат: {if correction_target(@context.visit) == :no_show,
+          do: "Не пришёл",
+          else: "Пришёл"}.
+      </p>
+      <div :if={@mode == "correct" && @preview} class="work-card work-alert">
+        <div :if={@preview.financial} class="work-stack">
+          <% finance = @preview.financial %>
+          <span>Оплата визита {money(finance.allocated_minor)} {finance.currency}</span>
+          <span>Возвращено {money(finance.refunded_minor)} {finance.currency}</span>
+          <span>Расчёт возврата {money(finance.suggested_refund_minor)} {finance.currency}</span>
+          <span :if={finance.discrepancy_minor > 0}>
+            Расхождение после исправления {money(finance.discrepancy_minor)} {finance.currency}
+          </span>
+        </div>
+        <p :if={!@preview.financial}>Платёж по визиту отсутствует.</p>
+      </div>
+      <ol :if={@mode == "repeat" && @preview} class="work-history">
+        <li :for={row <- @preview.rows}>
+          <span>{format_local(row.start, @context.branch, "%d.%m.%Y %H:%M")}</span>
+          <strong>{if row.free?, do: "Свободно", else: "Время недоступно"}</strong>
+        </li>
+      </ol>
+      <p :if={@choice_error} role="alert" class="work-alert">{@choice_error}</p>
+      <p :if={@error} role="alert" class="work-alert">{@error}</p>
+      <div class="work-visit-actions">
+        <button
+          :if={@mode in ["repeat", "correct"]}
+          type="button"
+          class="work-button work-outline"
+          phx-click="preview"
+          phx-target={@myself}
+          phx-disable-with="Проверяем…"
+        >
+          {if @mode == "repeat", do: "Проверить даты", else: "Предварительный расчёт"}
+        </button>
+        <button
+          class="work-button work-primary"
+          type="submit"
+          phx-disable-with="Сохраняем…"
+          disabled={
+            (@mode == "correct" && !@preview) ||
+              (@mode == "repeat" && (!@preview || Enum.any?(@preview.rows, &(!&1.free?))))
+          }
+        >
+          {submit_label(@mode)}
+        </button>
+        <button
+          :if={@kind == :visit}
+          type="button"
+          class="work-button work-outline"
+          phx-click="dismiss"
+          phx-target={@myself}
+        >
+          Назад к действиям
+        </button>
+      </div>
+    </form>
+
+    <details :if={@mode == "book"} class="work-card admin-detail" id={"#{@id}-customer"}>
+      <summary>Новый клиент</summary>
+      <form phx-submit="create-customer" phx-target={@myself} class="work-stack">
+        <label class="work-field">
+          <span>Имя</span>
+          <input name="customer[name]" required maxlength="160" />
+        </label>
+        <label class="work-field">
+          <span>Телефон</span>
+          <input name="customer[phone]" type="tel" required maxlength="32" />
+        </label>
+        <p :if={@customer_error} class="work-alert" role="alert">{@customer_error}</p>
+        <p :if={@selected_customer} class="work-hint" role="status">
+          Выбран клиент {@selected_customer.name}.
+        </p>
+        <button class="work-button work-outline" phx-disable-with="Создаём…">
+          Создать и выбрать
+        </button>
+      </form>
+    </details>
+  </div>
+</div>

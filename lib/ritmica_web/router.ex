@@ -22,11 +22,15 @@ defmodule RitmicaWeb.Router do
     post("/sign-out", WorkplaceController, :sign_out)
     get("/invite", WorkplaceController, :invitation_link, log: false)
     post("/invitation", WorkplaceController, :accept_invitation, log: false)
+    post("/invitation/dismiss", WorkplaceController, :dismiss_invitation)
     get("/organizations/:org/exports/:id", WorkplaceController, :download, log: false)
 
     live_session :staff, on_mount: {RitmicaWeb.WorkplaceAuth, :staff} do
       live("/", WorkplaceLive, :organizations)
       live("/organizations/:org", WorkplaceLive, :branches)
+      live("/organizations/:org/settings/:section", StudioLive, :settings)
+      live("/organizations/:org/operations/:section", OperationsLive, :operations)
+      live("/organizations/:org/branches/:branch/groups", GroupsLive, :groups)
       live("/organizations/:org/branches/:branch/journal", WorkplaceLive, :journal)
       live("/organizations/:org/visits/:id", WorkplaceLive, :visit)
     end
@@ -42,6 +46,7 @@ defmodule RitmicaWeb.Router do
     live_session :operator, on_mount: {RitmicaWeb.WorkplaceAuth, :operator} do
       live("/", OperatorLive, :organizations)
       live("/drafts/:id", OperatorLive, :draft)
+      live("/organizations/:id", OperatorLive, :organization)
       live("/organizations/:id/site", OperatorLive, :site)
     end
   end

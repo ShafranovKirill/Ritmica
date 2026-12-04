@@ -8,7 +8,7 @@ defmodule Ritmica.Organizations.Onboarding do
   alias Ritmica.{Access, Audit, EmailChallenges, Identity, Organizations, Repo}
   alias Ritmica.Organizations.{Branch, OnboardingCard, Organization}
 
-  @fields ~w(name branch_name time_zone branch_address contact_name phone email internal_note owner_name owner_email blocks)
+  @fields ~w(name branch_name time_zone branch_address contact_name phone email internal_note position secondary_contact preferred_channel owner_name owner_email blocks)
   @blocks Map.new(Organization.block_keys(), &{Atom.to_string(&1), &1})
 
   schema "onboarding_drafts" do
@@ -69,6 +69,62 @@ defmodule Ritmica.Organizations.Onboarding do
   end
 
   def save(_, _, _, _, _), do: {:error, :invalid_draft}
+
+  # Advance the new wizard in screen order. Existing callers of save/5 keep
+  # the validation contract of older drafts.
+  def save_wizard(actor, id, revision, step, direction, attrs)
+      when is_integer(id) and is_integer(revision) and step in 1..3 and
+             direction in [:stay, :back, :next] and is_map(attrs) do
+    Access.run_operator(actor, fn ->
+      with {:ok, draft} <- lock(id),
+           :ok <- editable(draft, revision),
+           true <- min(draft.step, 3) == step and valid_input?(attrs),
+           data = Map.merge(draft.data, attrs),
+           :ok <- validate_wizard(data, step, direction) do
+        target = %{stay: step, back: max(1, step - 1), next: min(3, step + 1)}[direction]
+
+        Repo.update(
+          change(draft, data: data, step: target, revision: revision + 1, actor_id: actor),
+          log: false
+        )
+      else
+        false -> {:error, :invalid_draft}
+        error -> error
+      end
+    end)
+  end
+
+  def validate_wizard(data, 1, :next) do
+    with :ok <- validate_name(data), do: validate_contact(data, 2)
+  end
+
+  def validate_wizard(data, 2, :next) do
+    with {:ok, _} <- apply_action(Branch.changeset(%Branch{}, branch_attrs(data)), :validate),
+         do: validate_owner(data, 3)
+  end
+
+  def validate_wizard(_, _, _), do: :ok
+
+  defp validate_name(%{"name" => name}) when is_binary(name) do
+    if String.trim(name) != "" and String.length(name) <= 160,
+      do: :ok,
+      else: {:error, {:invalid_field, :name}}
+  end
+
+  defp validate_name(_), do: {:error, {:invalid_field, :name}}
+
+  def finish_wizard(actor, id, revision, attrs) do
+    Access.run_operator(actor, fn ->
+      with {:ok, draft} <- lock(id) do
+        if draft.organization_id do
+          {:ok, result(draft)}
+        else
+          with {:ok, saved} <- save_wizard(actor, id, revision, 3, :stay, attrs),
+               do: finish(actor, id, saved.revision, "wizard:#{id}")
+        end
+      end
+    end)
+  end
 
   def finish(actor, id, revision, key)
       when is_integer(id) and is_integer(revision) and is_binary(key) and byte_size(key) in 1..120 do
@@ -195,7 +251,12 @@ defmodule Ritmica.Organizations.Onboarding do
     %{name: data["branch_name"], time_zone: data["time_zone"], address: data["branch_address"]}
   end
 
-  defp contact_attrs(data), do: Map.take(data, ~w(contact_name phone email internal_note))
+  defp contact_attrs(data),
+    do:
+      Map.take(
+        data,
+        ~w(contact_name phone email internal_note position secondary_contact preferred_channel)
+      )
 
   defp internal_slug(draft),
     do:

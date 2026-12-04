@@ -4,7 +4,9 @@ defmodule Ritmica.Scheduling.Journal do
 
   alias Ritmica.{Access, Repo}
   alias Ritmica.Catalog.Performer
+  alias Ritmica.Customers
   alias Ritmica.Customers.Customer
+  alias Ritmica.Identity.Account
   alias Ritmica.Identity.Membership
   alias Ritmica.Payments.{Attempt, CertificateEntry, Share, Visit}
   alias Ritmica.Scheduling.{Booking, Calendar, Event, Scope, Session}
@@ -34,6 +36,51 @@ defmodule Ritmica.Scheduling.Journal do
 
   def payment_filter_available?(actor, org) do
     with_payment_access(actor, org, fn _member -> {:ok, true} end) == {:ok, true}
+  end
+
+  def performers(actor, org, branch_id) do
+    Access.run(actor, org, :member, fn member ->
+      with {:ok, branch} <- Access.branch(member, branch_id),
+           do: {:ok, branch_performers(member, branch.id)}
+    end)
+  end
+
+  def free_windows(actor, org, branch_id, day, days, filters) when days in [1, 7] do
+    Access.run(actor, org, :member, fn member ->
+      with {:ok, branch} <- Access.branch(member, branch_id) do
+        ids = filters[:performer_ids] || List.wrap(filters[:performer_id])
+
+        people =
+          member |> branch_performers(branch.id) |> Enum.filter(&(ids == [] or &1.id in ids))
+
+        dates = Date.range(day, Date.add(day, days - 1))
+
+        windows =
+          for {{id, _}, intervals} <-
+                Calendar.free_windows(branch, Enum.map(people, & &1.id), dates),
+              {from, to} <- intervals do
+            %{
+              performer_id: id,
+              from: DateTime.from_unix!(from, :microsecond),
+              to: DateTime.from_unix!(to, :microsecond)
+            }
+          end
+
+        {:ok, %{people: people, windows: windows}}
+      end
+    end)
+  end
+
+  defp branch_performers(member, branch_id) do
+    Repo.all(
+      from(p in Scope.performers(member),
+        join: a in "performer_branches",
+        on: a.performer_id == p.id and a.organization_id == p.organization_id,
+        where: a.branch_id == ^branch_id,
+        order_by: [p.name, p.id],
+        select: %{id: p.id, name: p.name}
+      )
+    )
   end
 
   defp with_payment_access(actor, org, fun) do
@@ -117,12 +164,36 @@ defmodule Ritmica.Scheduling.Journal do
           end)
 
         {:ok,
-         for(
-           {session, taken} <- Repo.all(Session.with_seat_count(query)),
-           do: %{session: session, remaining: session.capacity - taken}
+         Repo.all(
+           from([s, seat] in exclude(Session.with_seat_count(query), :select),
+             join: p in Performer,
+             on: p.id == s.performer_id,
+             join: service in Ritmica.Catalog.Service,
+             on: service.id == s.service_id,
+             group_by: [p.id, service.id],
+             select: %{
+               session: s,
+               remaining: s.capacity - count(seat.id),
+               trainer: p.name,
+               service: service.name
+             }
+           )
          )}
       end
     end)
+  end
+
+  @doc false
+  def session_participants(member, session_id) do
+    Repo.all(
+      from([b, _] in scoped_bookings(member),
+        join: c in Customer,
+        on: c.id == b.customer_id and c.organization_id == b.organization_id,
+        where: b.session_id == ^session_id,
+        order_by: b.id,
+        select: %{booking: b, name: c.name}
+      )
+    )
   end
 
   def customer_history(actor, org, customer_id) when is_integer(customer_id) do
@@ -134,6 +205,28 @@ defmodule Ritmica.Scheduling.Journal do
            order_by: [desc: b.starts_at, desc: b.id]
          )
        )}
+    end)
+  end
+
+  def customer_visits(actor, org, customer_id, before_id) do
+    Access.run(actor, org, :member, fn member ->
+      with {:ok, _} <- Customers.scoped_customer(member, customer_id) do
+        rows =
+          Repo.all(
+            from([b, s] in scoped_bookings(member),
+              join: p in Performer,
+              on: p.id == coalesce(s.performer_id, b.performer_id),
+              join: branch in Ritmica.Organizations.Branch,
+              on: branch.id == b.branch_id,
+              where: b.customer_id == ^customer_id and b.id < ^before_id,
+              order_by: [desc: b.id],
+              limit: 31,
+              select: %{booking: b, performer: p.name, zone: branch.time_zone}
+            )
+          )
+
+        {:ok, %{rows: Enum.take(rows, 30), more?: length(rows) > 30}}
+      end
     end)
   end
 
@@ -177,8 +270,11 @@ defmodule Ritmica.Scheduling.Journal do
         events =
           Repo.all(
             from(e in Event,
+              left_join: a in Account,
+              on: a.id == e.actor_id,
               where: e.organization_id == ^org and e.booking_id == ^booking.id,
-              order_by: e.id
+              order_by: e.id,
+              select_merge: %{actor_name: a.name}
             )
           )
 
@@ -248,6 +344,9 @@ defmodule Ritmica.Scheduling.Journal do
 
         {:attendance, attendance} ->
           attendance in [:waiting, :acknowledged, :arrived]
+
+        {:payment_hold, true} ->
+          true
 
         {:payment_status, status} ->
           status in [:paid, :pending, :unpaid]

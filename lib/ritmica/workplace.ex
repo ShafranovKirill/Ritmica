@@ -417,10 +417,24 @@ defmodule Ritmica.Workplace do
              purpose: challenge.purpose,
              expires_at: DateTime.add(now, @session_seconds, :second)
            }),
-         {:ok, _} <- Audit.record(session.account_id, nil, "workplace.login") do
+         {:ok, _} <- Audit.record(session.account_id, nil, "workplace.login"),
+         :ok <- audit_staff_login(session) do
       {:ok, token}
     end
   end
+
+  defp audit_staff_login(%{purpose: "staff", account_id: actor}) do
+    with {:ok, organizations} <- Ritmica.Organizations.list_for_account(actor) do
+      Enum.reduce_while(organizations, :ok, fn org, :ok ->
+        case Audit.record(actor, org.id, "workplace.staff_login") do
+          {:ok, _} -> {:cont, :ok}
+          error -> {:halt, error}
+        end
+      end)
+    end
+  end
+
+  defp audit_staff_login(_), do: :ok
 
   defp eligible?(actor, "confirm:" <> _), do: eligible?(actor, "staff")
   defp eligible?(actor, "operator"), do: Access.operator(actor) == :ok

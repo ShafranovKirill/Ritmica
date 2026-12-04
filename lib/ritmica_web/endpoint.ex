@@ -12,7 +12,7 @@ defmodule RitmicaWeb.Endpoint do
   ]
 
   socket("/work-live", Phoenix.LiveView.Socket,
-    websocket: [connect_info: [session: @work_session]],
+    websocket: [connect_info: [:peer_data, session: @work_session]],
     longpoll: false
   )
 
@@ -24,7 +24,12 @@ defmodule RitmicaWeb.Endpoint do
     only: ["phoenix_live_view.min.js"]
   )
 
-  plug(Plug.Static, at: "/work-assets", from: :ritmica, only: ["workplace.js"])
+  plug(Plug.Static,
+    at: "/work-assets",
+    from: :ritmica,
+    only: ["workplace.js", "workplace.css", "vendor"]
+  )
+
   plug(Plug.RequestId)
   plug(Plug.Session, @work_session)
   plug(RitmicaWeb.Router)

@@ -133,6 +133,56 @@ defmodule Ritmica.Payments do
     end)
   end
 
+  def cancellation_policies(actor, org) do
+    Access.run_in_block(actor, org, :manage, :payments, fn _member, _org ->
+      {:ok,
+       Repo.all(
+         from(p in Policy,
+           join: s in Service,
+           on: s.id == p.service_id and s.organization_id == p.organization_id,
+           where: p.organization_id == ^org,
+           order_by: s.name,
+           select: {p, s.name}
+         )
+       )}
+    end)
+  end
+
+  def update_cancellation_policy(actor, org, policy_id, attrs) do
+    Access.run_in_block(
+      actor,
+      org,
+      :manage,
+      :payments,
+      fn _member, _org ->
+        with {:ok, policy} <-
+               Access.found(Repo.get_by(Policy, id: policy_id, organization_id: org)),
+             {:ok, policy} <- policy |> cancellation_changeset(attrs) |> Repo.update(),
+             {:ok, _} <-
+               Audit.record(actor, org, "payment.cancellation_policy_updated", policy.service_id) do
+          {:ok, policy}
+        end
+      end,
+      @write
+    )
+  end
+
+  def cancellation_changeset(policy, attrs) do
+    fields = [:late_refund_percent, :no_show_refund_percent]
+
+    policy
+    |> cast(attrs, fields)
+    |> validate_required(fields)
+    |> validate_number(:late_refund_percent,
+      greater_than_or_equal_to: 0,
+      less_than_or_equal_to: 100
+    )
+    |> validate_number(:no_show_refund_percent,
+      greater_than_or_equal_to: 0,
+      less_than_or_equal_to: 100
+    )
+  end
+
   defp put_new_defaults(changeset, defaults) do
     Enum.reduce(defaults, changeset, fn {key, value}, cs ->
       if is_nil(get_field(cs, key)), do: put_change(cs, key, value), else: cs

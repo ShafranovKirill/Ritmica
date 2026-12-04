@@ -2,7 +2,7 @@ defmodule RitmicaWeb.WorkplaceController do
   @moduledoc false
   use Phoenix.Controller, formats: [:html]
 
-  alias Ritmica.{DataExchange, Identity, Workplace}
+  alias Ritmica.{DataExchange, Identity, Organizations, Workplace}
   alias RitmicaWeb.{WorkplaceAuth, WorkplaceLayout}
 
   def sign_in(conn, _), do: page(conn)
@@ -73,27 +73,40 @@ defmodule RitmicaWeb.WorkplaceController do
 
   def invitation_link(conn, _), do: redirect(conn, to: "/admin")
 
-  def accept_invitation(conn, %{"invite" => token}) do
-    token = if token == "", do: get_session(conn, "workplace_invite"), else: token
+  def accept_invitation(conn, params) do
+    token =
+      if params["invite"] == "", do: get_session(conn, "workplace_invite"), else: params["invite"]
 
-    with {:ok, session} <- Workplace.authenticate(get_session(conn, "workplace_staff"), "staff"),
-         {:ok, member} <- Identity.accept_invitation(session.account_id, token) do
-      conn
-      |> delete_session("workplace_invite")
-      |> redirect(to: "/admin/organizations/#{member.organization_id}")
-    else
+    case Workplace.authenticate(get_session(conn, "workplace_staff"), "staff") do
+      {:ok, session} ->
+        case Identity.accept_invitation(session.account_id, token) do
+          {:ok, member} ->
+            conn
+            |> delete_session("workplace_invite")
+            |> redirect(to: invitation_destination(member))
+
+          {:error, _} ->
+            invite = Identity.invitation_details(session.account_id, token)
+            render_page(conn, :invitation_result, %{invitation: invite}, :unprocessable_entity)
+        end
+
       {:error, :unauthenticated} ->
         redirect(conn, to: "/admin/sign-in")
-
-      _ ->
-        conn
-        |> put_status(:unprocessable_entity)
-        |> text("Приглашение недоступно. Проверьте рабочий аккаунт или войдите под другим.")
     end
   end
 
-  def accept_invitation(conn, _),
-    do: conn |> put_status(:unprocessable_entity) |> text("Введите приглашение.")
+  defp invitation_destination(%{account_id: actor, organization_id: org, role: :performer}) do
+    case Organizations.list_branches(actor, org) do
+      {:ok, [%{id: branch}]} -> "/admin/organizations/#{org}/branches/#{branch}/journal"
+      _ -> "/admin/organizations/#{org}"
+    end
+  end
+
+  defp invitation_destination(member), do: "/admin/organizations/#{member.organization_id}"
+
+  def dismiss_invitation(conn, _) do
+    conn |> delete_session("workplace_invite") |> redirect(to: "/admin")
+  end
 
   def download(conn, %{"org" => raw_org, "id" => raw_id}) do
     with {:ok, session} <- Workplace.authenticate(get_session(conn, "workplace_staff"), "staff"),
@@ -123,15 +136,28 @@ defmodule RitmicaWeb.WorkplaceController do
 
   defp page(conn, message \\ nil) do
     purpose = purpose(conn)
+    token = if purpose == "staff", do: get_session(conn, "workplace_invite")
+    invitation = if is_binary(token), do: Identity.invitation_details(nil, token)
 
-    body =
-      WorkplaceLayout.sign_in(%{
+    render_page(
+      conn,
+      :sign_in,
+      %{
         prefix: WorkplaceAuth.prefix(purpose),
         challenge: get_session(conn, "challenge_#{purpose}"),
-        message: message
-      })
+        message: message,
+        invitation: invitation,
+        error?: conn.status != nil && conn.status >= 400
+      },
+      conn.status || :ok
+    )
+  end
+
+  defp render_page(conn, template, assigns, status) do
+    body = apply(WorkplaceLayout, template, [assigns])
 
     conn
+    |> put_status(status)
     |> put_resp_header("cache-control", "no-store")
     |> html(Phoenix.HTML.Safe.to_iodata(body))
   end

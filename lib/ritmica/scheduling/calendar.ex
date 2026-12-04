@@ -57,15 +57,43 @@ defmodule Ritmica.Scheduling.Calendar do
     end)
   end
 
-  def free(branch, performer_id, day) do
-    {from, to} = bounds(day, branch)
+  def free(branch, performer_id, day, ignored_occupancy \\ 0) do
+    free_windows(branch, [performer_id], Date.range(day, day), ignored_occupancy)[
+      {performer_id, day}
+    ]
+  end
+
+  def free_windows(branch, performers, days, ignored_occupancy \\ 0)
+  def free_windows(_, [], _, _), do: %{}
+
+  def free_windows(
+        branch,
+        performers,
+        %Date.Range{first: first, last: last} = days,
+        ignored_occupancy
+      ) do
+    {from, _} = bounds(first, branch)
+    {_, to} = bounds(last, branch)
+    rule_days = Date.range(Date.add(first, -1), last)
+    weekdays = rule_days |> Enum.map(&Date.day_of_week/1) |> Enum.uniq()
+
+    rules =
+      Repo.all(
+        from(r in Rule,
+          where:
+            r.organization_id == ^branch.organization_id and r.branch_id == ^branch.id and
+              r.performer_id in ^performers and
+              ((r.day >= ^rule_days.first and r.day <= ^last) or r.weekday in ^weekdays)
+        )
+      )
+      |> Enum.group_by(& &1.performer_id)
 
     occupied =
       Repo.all(
         from(o in Occupancy,
           where:
-            o.organization_id == ^branch.organization_id and o.performer_id == ^performer_id and
-              o.active and
+            o.organization_id == ^branch.organization_id and o.performer_id in ^performers and
+              o.active and o.id != ^ignored_occupancy and
               fragment(
                 "tsrange(?, ?, '[)') && tsrange(?, ?, '[)')",
                 o.starts_at,
@@ -73,24 +101,17 @@ defmodule Ritmica.Scheduling.Calendar do
                 type(^from, :utc_datetime_usec),
                 type(^to, :utc_datetime_usec)
               ),
-          select: {o.starts_at, o.ends_at}
+          select: {o.performer_id, o.starts_at, o.ends_at}
         )
       )
+      |> Enum.group_by(&elem(&1, 0), fn {_, starts, ends} -> {starts, ends} end)
 
-    branch |> working(day, rules_for_day(branch, performer_id, day)) |> subtract(occupied)
-  end
+    for id <- performers, day <- days, into: %{} do
+      windows =
+        branch |> working(day, Map.get(rules, id, [])) |> subtract(Map.get(occupied, id, []))
 
-  defp rules_for_day(branch, performer_id, day) do
-    days = [Date.add(day, -1), day]
-    weekdays = Enum.map(days, &Date.day_of_week/1)
-
-    Repo.all(
-      from(r in Rule,
-        where:
-          r.organization_id == ^branch.organization_id and r.branch_id == ^branch.id and
-            r.performer_id == ^performer_id and (r.day in ^days or r.weekday in ^weekdays)
-      )
-    )
+      {{id, day}, windows}
+    end
   end
 
   @doc false

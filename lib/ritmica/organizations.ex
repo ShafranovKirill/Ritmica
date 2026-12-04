@@ -54,6 +54,52 @@ defmodule Ritmica.Organizations do
     end)
   end
 
+  def operator_registry(actor, organization_id \\ nil) do
+    Access.run_operator(actor, fn ->
+      branches =
+        from(b in Branch, where: b.default, select: %{org: b.organization_id, name: b.name})
+
+      invitations =
+        from(i in Ritmica.Identity.Invitation,
+          where: i.role == :owner and is_nil(i.revoked_at),
+          distinct: i.organization_id,
+          order_by: [desc: i.id],
+          select: %{
+            org: i.organization_id,
+            id: i.id,
+            accepted: i.accepted_at,
+            expires: i.expires_at
+          }
+        )
+
+      query =
+        from(o in Organization,
+          left_join: b in subquery(branches),
+          on: b.org == o.id,
+          left_join: i in subquery(invitations),
+          on: i.org == o.id,
+          left_join: p in Ritmica.Publication.Page,
+          on: p.organization_id == o.id,
+          left_join: v in Ritmica.Publication.Version,
+          on: v.id == p.version_id,
+          order_by: [asc: o.name, asc: o.id],
+          select: %{
+            id: o.id,
+            name: o.name,
+            branch: b.name,
+            invitation_id: i.id,
+            accepted_at: i.accepted,
+            expires_at: i.expires,
+            published_url: v.release_url,
+            online: :online_booking in o.enabled_blocks
+          }
+        )
+
+      query = if organization_id, do: where(query, [o], o.id == ^organization_id), else: query
+      {:ok, Repo.all(query)}
+    end)
+  end
+
   def get_for_operator(actor, organization_id) when is_integer(organization_id) do
     Access.run_operator(actor, fn ->
       Access.found(Repo.get(Organization, organization_id))
@@ -72,11 +118,30 @@ defmodule Ritmica.Organizations do
           name: o.name,
           slug: o.slug,
           role: m.role,
+          view_contacts: m.view_contacts,
+          manage_notifications: m.manage_notifications,
           enabled_blocks: o.enabled_blocks
         }
       )
 
     {:ok, Repo.all(query)}
+  end
+
+  def update_name(actor, organization_id, attrs) do
+    Access.run_locked(actor, organization_id, :manage, "FOR NO KEY UPDATE", fn _ ->
+      org = Repo.get!(Organization, organization_id)
+
+      with {:ok, org} <-
+             org
+             |> cast(attrs, [:name])
+             |> update_change(:name, &String.trim/1)
+             |> validate_required(:name)
+             |> validate_length(:name, max: 160)
+             |> Repo.update(),
+           {:ok, _} <- Audit.record(actor, organization_id, "organization.updated", org.id) do
+        {:ok, org}
+      end
+    end)
   end
 
   def list_branches(actor, organization_id) do

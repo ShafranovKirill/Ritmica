@@ -62,6 +62,25 @@ defmodule Ritmica.Notifications do
     end
   end
 
+  def configure_channels(actor, org, event, attrs, lead)
+      when event in @events and event != :campaign and is_integer(lead) and lead in 0..43_200 do
+    manage(
+      actor,
+      org,
+      fn ->
+        Enum.reduce_while(@channels, {:ok, :saved}, fn channel, acc ->
+          enabled = Map.get(attrs, Atom.to_string(channel)) == "on"
+
+          case configure(actor, org, event, channel, enabled, lead) do
+            {:ok, _} -> {:cont, acc}
+            error -> {:halt, error}
+          end
+        end)
+      end,
+      event
+    )
+  end
+
   defp configure_rule(actor, org, event, channel, enabled, lead_minutes) do
     manage(
       actor,
@@ -95,7 +114,10 @@ defmodule Ritmica.Notifications do
     end)
   end
 
-  def list_deliveries(actor, org) do
+  def list_deliveries(actor, org), do: deliveries(actor, org, %{}, :records)
+  def delivery_overview(actor, org, filters), do: deliveries(actor, org, filters, :overview)
+
+  defp deliveries(actor, org, filters, projection) do
     manage(actor, org, fn ->
       membership = Repo.get_by!(Membership, account_id: actor, organization_id: org)
 
@@ -120,7 +142,37 @@ defmodule Ritmica.Notifications do
           where(query, [d, r, e, b], b.branch_id in subquery(branches))
         end
 
-      {:ok, Repo.all(query)}
+      query =
+        Enum.reduce(filters, query, fn
+          {:branch, id}, q -> where(q, [d, r, e, b], b.branch_id == ^id)
+          {:event, event}, q -> where(q, [d, r], r.event == ^event)
+          {:channel, channel}, q -> where(q, [d, r], r.channel == ^channel)
+          {:status, status}, q -> where(q, [d], d.status == ^status)
+          {:from, from}, q -> where(q, [d], d.inserted_at >= ^from)
+          {:until, until}, q -> where(q, [d], d.inserted_at < ^until)
+        end)
+
+      case projection do
+        :records ->
+          {:ok, Repo.all(query)}
+
+        :overview ->
+          {:ok,
+           Repo.all(
+             from([d, r, e, b] in query,
+               select: %{
+                 id: d.id,
+                 booking_id: b.id,
+                 event: r.event,
+                 channel: r.channel,
+                 status: d.status,
+                 date: d.inserted_at,
+                 reason: d.email_result,
+                 recipient: coalesce(d.recipient_hint, d.email_recipient)
+               }
+             )
+           )}
+      end
     end)
   end
 
@@ -333,12 +385,20 @@ defmodule Ritmica.Notifications do
 
         true ->
           message = delivery_message(delivery, rule, event, booking, branch, nil)
-          dispatch(rule.channel, message) |> save_outcome(delivery)
+
+          with {:ok, delivery} <- save_recipient_hint(delivery, rule.channel, message.phone) do
+            dispatch(rule.channel, message) |> save_outcome(delivery)
+          end
       end
     else
       error -> error
     end
   end
+
+  defp save_recipient_hint(delivery, :sms, phone) when is_binary(phone),
+    do: Repo.update(change(delivery, recipient_hint: "••••" <> String.slice(phone, -4, 4)))
+
+  defp save_recipient_hint(delivery, _, _), do: {:ok, delivery}
 
   defp prepare_email(delivery, rule, event, booking, branch) do
     contact = EmailContacts.for_booking(booking)
@@ -635,7 +695,7 @@ defmodule Ritmica.Notifications do
   def status(:sms, org, id), do: SMSAero.status(org, id)
   def status(_, _, _), do: :unknown
 
-  defp sms_text(%{event: :campaign, body: body}), do: body
+  defp sms_text(%{event: event, body: body}) when event in [:campaign, :waitlist], do: body
 
   defp sms_text(message) do
     action =

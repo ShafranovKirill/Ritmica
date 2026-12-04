@@ -87,6 +87,37 @@ defmodule Ritmica.Catalog do
     end)
   end
 
+  def performer_assignments(actor, org) do
+    Access.run(actor, org, :manage, fn _ ->
+      assignments =
+        Repo.all(
+          from(a in "performer_branches",
+            where: a.organization_id == ^org,
+            select: {a.performer_id, a.branch_id}
+          )
+        )
+        |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+
+      {:ok, assignments}
+    end)
+  end
+
+  def branch_performers(actor, org, branch_id) do
+    Access.run(actor, org, :member, fn member ->
+      with {:ok, branch} <- Access.branch(member, branch_id) do
+        {:ok,
+         Repo.all(
+           from(p in Ritmica.Scheduling.Scope.performers(member),
+             join: a in "performer_branches",
+             on: a.performer_id == p.id and a.organization_id == p.organization_id,
+             where: a.branch_id == ^branch.id,
+             order_by: p.name
+           )
+         )}
+      end
+    end)
+  end
+
   def create_service(actor, organization_id, attrs) do
     save(actor, organization_id, :service, fn ->
       %Service{organization_id: organization_id} |> Service.changeset(attrs) |> Repo.insert()
@@ -120,6 +151,17 @@ defmodule Ritmica.Catalog do
         returning: true
       )
     end)
+  end
+
+  def branch_services(actor, org, branch_id) do
+    with {:ok, offerings} <- list_offerings(actor, org, branch_id) do
+      ids = Enum.map(offerings, & &1.service_id)
+
+      {:ok,
+       Repo.all(
+         from(s in Service, where: s.organization_id == ^org and s.id in ^ids, order_by: s.name)
+       )}
+    end
   end
 
   def list_offerings(actor, organization_id, branch_id) do

@@ -2,19 +2,35 @@ defmodule RitmicaWeb.OperatorLive do
   @moduledoc false
   use Phoenix.LiveView, log: false
 
-  alias Ritmica.{Organizations, Publication, SiteAddresses, Workplace}
+  alias Ritmica.{Identity, Organizations, Publication, SiteAddresses, Workplace}
+  alias RitmicaWeb.AdminFields
+  import AdminFields, only: [field: 1]
   alias Ritmica.Organizations.{Onboarding, Organization}
 
-  @fields [
-    {"name", "Рабочее название"},
-    {"branch_name", "Первый филиал"},
-    {"time_zone", "Часовой пояс"},
-    {"branch_address", "Адрес филиала"},
-    {"contact_name", "Контакт по подключению"},
-    {"phone", "Служебный телефон"},
-    {"email", "Служебная почта"},
-    {"owner_name", "Имя владельца"},
-    {"owner_email", "Рабочая почта владельца"}
+  @contact_fields [
+    {"contact_name", "Ответственное лицо", "text"},
+    {"phone", "Рабочий телефон", "tel"},
+    {"email", "Рабочий email", "email"},
+    {"position", "Должность", "text"},
+    {"secondary_contact", "Дополнительный контакт", "text"},
+    {"preferred_channel", "Предпочтительный канал", "select"},
+    {"internal_note", "Внутренняя заметка", "textarea"}
+  ]
+  @cabinet_fields [
+    {"owner_name", "Имя владельца", "text"},
+    {"owner_email", "Получатель приглашения", "email"},
+    {"branch_name", "Название филиала", "text"},
+    {"time_zone", "Часовой пояс", "text"},
+    {"branch_address", "Адрес", "text"}
+  ]
+  @blocks [
+    online_booking: "Онлайн-запись и сайт",
+    group_classes: "Групповые занятия",
+    payments: "Платежи и касса",
+    passes_and_gift_cards: "Абонементы и сертификаты",
+    crm: "CRM и лояльность",
+    advertising: "Реклама и атрибуция",
+    reports_and_payroll: "Управленческие отчёты и зарплаты"
   ]
 
   @impl true
@@ -24,15 +40,23 @@ defmodule RitmicaWeb.OperatorLive do
        data: nil,
        params: %{},
        notice: nil,
-       fields: @fields,
-       blocks: Enum.map(Organization.block_keys(), &Atom.to_string/1),
+       values: %{},
+       errors: %{},
+       plan: nil,
+       selected_blocks: nil,
+       blocks: Enum.map(Organization.block_keys(), &{to_string(&1), Keyword.fetch!(@blocks, &1)}),
+       zones: AdminFields.zones(),
        finish_key: Workplace.random_token()
      )}
   end
 
   @impl true
-  def handle_params(params, _, socket),
-    do: {:noreply, socket |> assign(params: params, notice: nil) |> refresh()}
+  def handle_params(params, _, socket) do
+    {:noreply,
+     socket
+     |> assign(params: params, notice: nil, errors: %{}, plan: nil, selected_blocks: nil)
+     |> refresh()}
+  end
 
   @impl true
   def handle_info(:workplace_access_changed, socket), do: {:noreply, refresh(socket)}
@@ -49,37 +73,132 @@ defmodule RitmicaWeb.OperatorLive do
     end
   end
 
+  defp command("search", %{"q" => term}, %{assigns: %{live_action: :organizations}} = socket)
+       when is_binary(term) do
+    query =
+      URI.encode_query(%{q: String.slice(term, 0, 160), tab: list_tab(socket.assigns.params)})
+
+    {:noreply, push_patch(socket, to: "/operator?#{query}", replace: true)}
+  end
+
+  defp command("validate-draft", params, %{assigns: %{data: %{draft: draft}}} = socket) do
+    values = draft_values(draft, params)
+    result = Onboarding.validate_wizard(Map.merge(draft.data, values), min(draft.step, 3), :next)
+
+    {:noreply,
+     assign(socket, values: Map.merge(draft.data, values), errors: AdminFields.errors(result))}
+  end
+
   defp command(
          "save",
-         %{"revision" => revision} = params,
-         %{assigns: %{live_action: :draft, actor: actor, data: %{draft: %{id: id} = draft}}} =
-           socket
+         %{"revision" => raw} = params,
+         %{assigns: %{live_action: :draft, actor: actor, data: %{draft: draft}}} = socket
        ) do
-    values =
-      Map.take(params, Enum.map(@fields, &elem(&1, 0)))
-      |> Map.put("blocks", Map.get(params, "blocks", []))
+    step = min(draft.step, 3)
+    values = draft_values(draft, params)
+    socket = assign(socket, values: Map.merge(draft.data, values))
 
-    step = if params["next"], do: min(4, draft.step + 1), else: draft.step
+    if revision = AdminFields.id(raw) do
+      result =
+        case params["direction"] do
+          "finish" when step == 3 -> Onboarding.finish_wizard(actor, draft.id, revision, values)
+          "next" -> Onboarding.save_wizard(actor, draft.id, revision, step, :next, values)
+          "back" -> Onboarding.save_wizard(actor, draft.id, revision, step, :back, values)
+          _ -> Onboarding.save_wizard(actor, draft.id, revision, step, :stay, values)
+        end
 
-    with {:ok, revision} <- id_param(revision) do
-      outcome(socket, Onboarding.save(actor, id, revision, step, values))
+      editor_outcome(socket, result, "onboarding-step-#{step}")
     else
-      error -> outcome(socket, error)
+      outcome(socket, {:error, :invalid_draft})
     end
   end
 
   defp command(
-         "finish",
-         %{"revision" => revision, "key" => key},
-         %{assigns: %{live_action: :draft, actor: actor, data: %{draft: %{id: id}}}} = socket
+         "contacts",
+         params,
+         %{assigns: %{actor: actor, data: %{organization: org}}} = socket
        ) do
-    with {:ok, revision} <- id_param(revision),
-         {:ok, result} <- Onboarding.finish(actor, id, revision, key) do
-      {:noreply, socket |> refresh() |> assign(notice: "Кабинет создан.", created: result)}
-    else
-      error -> outcome(socket, error)
+    values = Map.take(params, field_names(@contact_fields))
+
+    editor_outcome(
+      assign(socket, values: values),
+      Organizations.put_onboarding_card(actor, org.id, values),
+      "operator-contacts"
+    )
+  end
+
+  defp command("validate-contacts", params, %{assigns: %{data: %{organization: _}}} = socket) do
+    values = Map.take(params, field_names(@contact_fields))
+
+    changeset =
+      Ritmica.Organizations.OnboardingCard.changeset(
+        %Ritmica.Organizations.OnboardingCard{},
+        values
+      )
+
+    {:noreply, assign(socket, values: values, errors: AdminFields.errors({:error, changeset}))}
+  end
+
+  defp command(
+         "invite-owner",
+         params,
+         %{assigns: %{actor: actor, data: %{organization: org, invitation: nil}}} = socket
+       ) do
+    outcome(socket, Identity.invite_first_owner(actor, org.id, params["email"], params["name"]))
+  end
+
+  defp command(
+         "resend",
+         %{"id" => id},
+         %{assigns: %{actor: actor, data: %{organization: org}}} = socket
+       ) do
+    outcome(socket, Identity.resend_owner_invitation(actor, org.id, AdminFields.id(id)))
+  end
+
+  defp command(
+         "preview-blocks",
+         params,
+         %{assigns: %{actor: actor, data: %{organization: org}}} = socket
+       ) do
+    blocks =
+      case params["blocks"] do
+        checked when is_list(checked) -> checked
+        _ -> []
+      end
+
+    socket = assign(socket, :selected_blocks, blocks)
+
+    case Organizations.preview_blocks(actor, org.id, blocks) do
+      {:ok, plan} ->
+        {:noreply, assign(socket, plan: Map.put(plan, :selected, blocks), notice: nil)}
+
+      error ->
+        outcome(socket, error)
     end
   end
+
+  defp command("change-blocks", _, socket), do: {:noreply, assign(socket, plan: nil, notice: nil)}
+
+  defp command(
+         "confirm-blocks",
+         _,
+         %{assigns: %{actor: actor, data: %{organization: org}, plan: plan}} = socket
+       )
+       when not is_nil(plan) do
+    case Organizations.set_blocks(actor, org.id, plan.selected, plan.revision) do
+      {:error, :stale_preview} ->
+        {:noreply,
+         socket
+         |> assign(plan: nil)
+         |> refresh()
+         |> assign(notice: "Обязательства изменились. Рассчитайте изменения заново.")}
+
+      result ->
+        outcome(socket, result)
+    end
+  end
+
+  defp command("retry", _, socket), do: {:noreply, refresh(socket)}
 
   defp command(
          "claim",
@@ -136,10 +255,20 @@ defmodule RitmicaWeb.OperatorLive do
 
   defp command(_, _, socket), do: {:noreply, refresh(socket)}
 
+  defp draft_values(draft, params) do
+    case min(draft.step, 3) do
+      1 -> Map.take(params, ["name" | field_names(@contact_fields)])
+      2 -> Map.take(params, field_names(@cabinet_fields))
+      3 -> %{"blocks" => Map.get(params, "blocks", [])}
+    end
+  end
+
+  defp field_names(fields), do: Enum.map(fields, &elem(&1, 0))
+
   defp refresh(socket) do
     if authorized?(socket) do
       case load(socket.assigns.actor, socket.assigns.live_action, socket.assigns.params) do
-        {:ok, data} -> assign(socket, data: data)
+        {:ok, data} -> assign(socket, data: data, values: data[:values] || %{})
         _ -> assign(socket, data: nil, notice: "Объект недоступен.")
       end
     else
@@ -152,16 +281,45 @@ defmodule RitmicaWeb.OperatorLive do
     match?({:ok, %{account_id: ^actor}}, Workplace.authenticate(token, "operator"))
   end
 
-  defp load(actor, :organizations, _) do
-    with {:ok, orgs} <- Organizations.list_for_operator(actor),
+  defp load(actor, :organizations, params) do
+    with {:ok, orgs} <- Organizations.operator_registry(actor),
          {:ok, drafts} <- Onboarding.active(actor),
-         do: {:ok, %{orgs: orgs, drafts: drafts}}
+         do: {:ok, %{orgs: filter(orgs, params), drafts: filter(drafts, params)}}
   end
 
   defp load(actor, :draft, %{"id" => id}) do
     with {:ok, id} <- id_param(id),
          {:ok, draft} <- Onboarding.get(actor, id),
-         do: {:ok, %{draft: draft}}
+         do: {:ok, %{draft: draft, values: draft.data}}
+  end
+
+  defp load(actor, :organization, %{"id" => raw} = params) do
+    with id when is_integer(id) <- AdminFields.id(raw),
+         {:ok, org} <- Organizations.get_for_operator(actor, id),
+         {:ok, [summary]} <- Organizations.operator_registry(actor, id),
+         {:ok, invite} <- Identity.owner_invitation(actor, id) do
+      values =
+        case Organizations.get_onboarding_card(actor, id) do
+          {:ok, card} ->
+            Map.new(@contact_fields, fn {key, _, _} ->
+              {key, Map.fetch!(card, String.to_existing_atom(key))}
+            end)
+
+          {:error, :not_found} ->
+            %{}
+        end
+
+      {:ok,
+       %{
+         organization: org,
+         summary: summary,
+         invitation: invite,
+         values: values,
+         tab: organization_tab(params)
+       }}
+    else
+      _ -> {:error, :not_found}
+    end
   end
 
   defp load(actor, :site, %{"id" => id}) do
@@ -180,13 +338,34 @@ defmodule RitmicaWeb.OperatorLive do
     end
   end
 
-  defp outcome(socket, {:ok, _}),
-    do: {:noreply, socket |> refresh() |> assign(notice: "Сохранено.")}
+  defp organization_tab(%{"tab" => tab}) when tab in ~w(contacts access blocks), do: tab
+  defp organization_tab(_), do: "overview"
 
-  defp outcome(socket, {:error, reason}),
-    do: {:noreply, assign(socket, notice: error_text(reason))}
+  defp list_tab(%{"tab" => "drafts"}), do: "drafts"
+  defp list_tab(_), do: "organizations"
+
+  defp filter(rows, params) do
+    query = params |> search_term() |> String.trim() |> String.downcase()
+    Enum.filter(rows, &String.contains?(String.downcase(&1.name || "Новая организация"), query))
+  end
+
+  defp editor_outcome(socket, result, id) do
+    event = if match?({:ok, _}, result), do: "admin:saved", else: "admin:invalid"
+    outcome(push_event(socket, event, %{id: id}), result)
+  end
+
+  defp outcome(socket, {:ok, _}),
+    do:
+      {:noreply,
+       socket
+       |> refresh()
+       |> assign(notice: "Сохранено.", errors: %{}, plan: nil, selected_blocks: nil)}
+
+  defp outcome(socket, {:error, reason} = error),
+    do: {:noreply, assign(socket, notice: error_text(reason), errors: AdminFields.errors(error))}
 
   defp error_text({:stale, _}), do: "Данные изменились. Откройте актуальную версию."
+  defp error_text(:already_invited), do: "Доступ владельца уже настроен. Обновите состояние."
   defp error_text(:address_not_ready), do: "Адрес ещё не готов."
   defp error_text(:address_unavailable), do: "Адрес недоступен."
   defp error_text(:verification_unavailable), do: "Проверка адреса временно недоступна."
@@ -202,90 +381,66 @@ defmodule RitmicaWeb.OperatorLive do
 
   defp id_param(_), do: {:error, :invalid_input}
 
-  @impl true
-  def render(assigns) do
+  defp invite_status(%{accepted: true}), do: "Принято"
+  defp invite_status(%{expired: true}), do: "Истекло"
+  defp invite_status(nil), do: "Приглашение не выдано"
+  defp invite_status(_), do: "Ожидает принятия"
+
+  defp registry_status(%{accepted_at: %DateTime{}}), do: "Принято"
+  defp registry_status(%{invitation_id: nil}), do: "Приглашение не выдано"
+
+  defp registry_status(%{expires_at: expires}) do
+    if DateTime.compare(expires, DateTime.utc_now()) == :gt,
+      do: "Ожидает принятия",
+      else: "Истекло"
+  end
+
+  defp delivery_status("pending"), do: "В очереди"
+  defp delivery_status("sending"), do: "В обработке"
+  defp delivery_status("accepted"), do: "Принято почтовым провайдером"
+  defp delivery_status("unknown"), do: "Результат отправки уточняется"
+  defp delivery_status("delivered"), do: "Доставлено"
+  defp delivery_status("failed"), do: "Ошибка отправки"
+  defp delivery_status("skipped"), do: "Отменено"
+  defp delivery_status(_), do: "Статус доставки недоступен"
+
+  defp cabinet_error_key("branch_name"), do: "name"
+  defp cabinet_error_key("branch_address"), do: "address"
+  defp cabinet_error_key(name), do: name
+
+  defp cabinet_fields, do: @cabinet_fields
+  defp block_title(block), do: Keyword.fetch!(@blocks, block)
+
+  defp masked(address) do
+    if String.contains?(address, "@"), do: Ritmica.Mail.mask(address), else: "Проверьте email"
+  end
+
+  defp search_term(%{"q" => term}) when is_binary(term), do: String.slice(term, 0, 160)
+  defp search_term(_), do: ""
+
+  defp step_name(step),
+    do: Enum.at(["Контакты", "Кабинет", "Блоки", "Адрес и публикация"], step - 1)
+
+  defp contact_fields(assigns) do
+    assigns = assign(assigns, :fields, @contact_fields)
+
     ~H"""
-    <header>
-      <.link navigate="/operator">Подключения Ritmica</.link>
-      <form method="post" action="/operator/sign-out">
-        <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-        <button>Выйти</button>
-      </form>
-    </header>
-    <main>
-      <p :if={@notice} role="status">{@notice}</p>
+    <.field :for={{name, label, type} <- @fields} name={name} label={label} type={type}
+      options={[{"Не выбран", ""}, {"Email", "email"}, {"Телефон", "phone"}]}
+      value={@values[name]} error={@errors[name]} />
+    """
+  end
 
-      <section :if={@live_action == :organizations && @data}>
-        <h1>Подключения</h1>
-        <button phx-click="start">Подключить организацию</button>
-        <ul><li :for={org <- @data.orgs}>
-          {org.name}
-          <.link :if={:online_booking in org.enabled_blocks} navigate={"/operator/organizations/#{org.id}/site"}>Сайт</.link>
-        </li></ul>
-        <h2 :if={@data.drafts != []}>Черновики</h2>
-        <ul><li :for={draft <- @data.drafts}>
-          <.link navigate={"/operator/drafts/#{draft.id}"}>{draft.name || "Новая организация"}</.link>
-        </li></ul>
-      </section>
-
-      <section :if={@live_action == :draft && @data}>
-        <h1>Подключить организацию</h1>
-        <form :if={!@data.draft.organization_id} id="onboarding-form" phx-submit="save">
-          <input type="hidden" name="revision" value={@data.draft.revision} />
-          <label :for={{field, label} <- @fields}>
-            {label} <input name={field} value={@data.draft.data[field]} />
-          </label>
-          <fieldset>
-            <legend>Блоки</legend>
-            <label :for={block <- @blocks}>
-              <input type="checkbox" name="blocks[]" value={block} checked={block in (@data.draft.data["blocks"] || [])} />
-              {block}
-            </label>
-          </fieldset>
-          <button>Сохранить черновик</button>
-          <button :if={@data.draft.step < 4} name="next" value="true">Сохранить и продолжить</button>
-        </form>
-        <form :if={!@data.draft.organization_id && @data.draft.step == 4} id="onboarding-finish" phx-submit="finish">
-          <input type="hidden" name="revision" value={@data.draft.revision} />
-          <input type="hidden" name="key" value={@finish_key} />
-          <button>Создать кабинет</button>
-        </form>
-        <.link :if={@data.draft.organization_id && "online_booking" in (@data.draft.data["blocks"] || [])}
-          navigate={"/operator/organizations/#{@data.draft.organization_id}/site"}>Перейти к адресу сайта</.link>
-      </section>
-
-      <section :if={@live_action == :site && @data}>
-        <h1>Сайт · {@data.name}</h1>
-        <form id="site-claim" phx-submit="claim">
-          <label>Тип адреса <select name="kind"><option value="subdomain">Поддомен</option><option value="custom">Свой домен</option></select></label>
-          <label>Адрес <input name="host" required /></label>
-          <button>Добавить адрес</button>
-        </form>
-        <ul>
-          <li :for={address <- @data.addresses}>
-            {address.host} · DNS {address.dns} · HTTPS {address.https}
-            <p :if={address.kind == :custom && address.ownership != :verified}>
-              TXT _ritmica-verification.{address.host} = {address.verification_token}
-            </p>
-            <button phx-click="verify" phx-value-id={address.id}>Проверить</button>
-            <button :if={!address.primary} phx-click="primary" phx-value-id={address.id}>Сделать основным</button>
-          </li>
-        </ul>
-        <div :if={@data.page}>
-          <p>Ревизия {@data.page.revision}</p>
-          <form id="site-ready" phx-submit="ready">
-            <input type="hidden" name="revision" value={@data.page.revision} />
-            <label>Основание согласования <input name="reason" required /></label>
-            <button>Отметить готовность</button>
-          </form>
-          <form :if={@data.page.ready_revision == @data.page.revision} id="site-publish" phx-submit="publish">
-            <input type="hidden" name="revision" value={@data.page.revision} />
-            <input type="hidden" name="key" value={@finish_key} />
-            <button>Опубликовать</button>
-          </form>
-        </div>
-      </section>
-    </main>
+  defp block_fields(assigns) do
+    ~H"""
+    <fieldset class="admin-options">
+      <legend>Состав кабинета</legend>
+      <p class="admin-tag">Базовый кабинет подключён всегда</p>
+      <label :for={{block, title} <- @blocks}>
+        <input type="checkbox" name="blocks[]" value={block} checked={block in @selected} />
+        {title}
+      </label>
+    </fieldset>
     """
   end
 end

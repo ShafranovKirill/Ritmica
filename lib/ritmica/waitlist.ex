@@ -4,8 +4,11 @@ defmodule Ritmica.Waitlist do
   import Ecto.Changeset
 
   alias Ritmica.{Access, Audit, Customers, Publication, Repo, Scheduling}
-  alias Ritmica.Channels.Tokens
+  alias Ritmica.Catalog.{Performer, Service}
+  alias Ritmica.Customers.Customer
+  alias Ritmica.Channels.{SMSAero, Tokens}
   alias Ritmica.Scheduling.{Calendar, Offers, Scope}
+  alias __MODULE__.SMSWorker
 
   defmodule Entry do
     use Ecto.Schema
@@ -31,6 +34,11 @@ defmodule Ritmica.Waitlist do
       field(:token_hash, :binary, redact: true)
       field(:performer_id, :id)
       field(:starts_at, :utc_datetime_usec)
+      field(:delivery_status, :string)
+      field(:requested_at, :utc_datetime_usec)
+      field(:recipient_digest, :binary, redact: true)
+      field(:recipient_hint, :string)
+      field(:provider_id, :string)
     end
   end
 
@@ -61,6 +69,23 @@ defmodule Ritmica.Waitlist do
     end)
   end
 
+  def add(actor, org, %{"branch_id" => branch} = attrs, key) do
+    manage(actor, org, fn member ->
+      with {:ok, _} <- Access.branch(member, branch) do
+        Ritmica.Scheduling.Command.run(
+          org,
+          "wait_entry_add",
+          key,
+          {actor, attrs},
+          fn ->
+            with {:ok, entry} <- add(actor, org, attrs), do: {:ok, [entry.id]}
+          end,
+          &{:ok, &1}
+        )
+      end
+    end)
+  end
+
   def list(actor, org, branch) do
     manage(actor, org, fn member ->
       with {:ok, _} <- Access.branch(member, branch) do
@@ -75,16 +100,54 @@ defmodule Ritmica.Waitlist do
     end)
   end
 
+  def overview(actor, org, branch) do
+    manage(actor, org, fn member ->
+      with {:ok, _} <- Access.branch(member, branch) do
+        {:ok,
+         Repo.all(
+           from(e in Entry,
+             join: c in Customer,
+             on: c.id == e.customer_id and c.organization_id == e.organization_id,
+             join: s in Service,
+             on: s.id == e.service_id and s.organization_id == e.organization_id,
+             left_join: p in Performer,
+             on: p.id == e.performer_id and p.organization_id == e.organization_id,
+             where: e.organization_id == ^org and e.branch_id == ^branch and is_nil(e.closed_at),
+             order_by: e.id,
+             select: %{
+               id: e.id,
+               customer: c.name,
+               customer_id: c.id,
+               service: s.name,
+               performer: p.name,
+               service_id: e.service_id,
+               performer_id: e.performer_id,
+               from_date: e.from_date,
+               to_date: e.to_date
+             }
+           )
+         )}
+      end
+    end)
+  end
+
   def close(actor, org, id) when is_integer(id) do
     manage(actor, org, fn member ->
       with {:ok, entry} <- lock_entry(org, id),
            {:ok, _} <- Access.branch(member, entry.branch_id),
-           {:ok, entry} <-
-             Repo.update(change(entry, closed_at: entry.closed_at || DateTime.utc_now())),
-           {:ok, _} <- Audit.record(actor, org, "wait_entry.closed", entry.id) do
+           {:ok, entry} <- close_once(actor, entry) do
         {:ok, entry}
       end
     end)
+  end
+
+  defp close_once(_, %{closed_at: closed} = entry) when not is_nil(closed), do: {:ok, entry}
+
+  defp close_once(actor, entry) do
+    with {:ok, entry} <- Repo.update(change(entry, closed_at: DateTime.utc_now())),
+         {:ok, _} <- Audit.record(actor, entry.organization_id, "wait_entry.closed", entry.id) do
+      {:ok, entry}
+    end
   end
 
   def candidates(actor, org, branch_id, service_id, performer_id, %DateTime{} = starts_at)
@@ -112,42 +175,276 @@ defmodule Ritmica.Waitlist do
   def invite(actor, org, entry_id, performer_id, %DateTime{} = starts_at)
       when is_integer(entry_id) and is_integer(performer_id) do
     manage(actor, org, fn member ->
-      with {:ok, organization} <- Access.found(Ritmica.Blocks.lock_organization(org, "FOR SHARE")),
-           :ok <- Scope.allow_public(org),
-           {:ok, _, _} <- Publication.current(org),
-           {:ok, entry} <- lock_entry(org, entry_id),
-           {:ok, branch} <- Access.branch(member, entry.branch_id),
-           true <- is_nil(entry.closed_at) and entry.performer_id in [nil, performer_id],
-           day = Calendar.local_date(starts_at, branch),
-           true <-
-             Date.compare(day, entry.from_date) != :lt and Date.compare(day, entry.to_date) != :gt,
-           :ok <- available(actor, branch, entry.service_id, performer_id, starts_at),
-           {:ok, public} <-
-             Scheduling.public_availability(
-               organization.slug,
-               branch.id,
-               entry.service_id,
-               day,
-               performer_id
-             ),
-           true <- slot?(public, starts_at) do
-        token = Tokens.generate()
+      with {:ok, entry} <- lock_entry(org, entry_id),
+           {:ok, organization} <- bookable(actor, member, entry, performer_id, starts_at),
+           token = Tokens.generate(),
+           {:ok, _} <- insert_invitation(actor, entry, performer_id, starts_at, token) do
+        {:ok, invitation_url(organization, token)}
+      end
+    end)
+  end
 
-        with {:ok, invitation} <-
-               Repo.insert(%Invitation{
-                 entry_id: entry.id,
-                 token_hash: Tokens.hash(token),
-                 performer_id: performer_id,
-                 starts_at: DateTime.shift_zone!(starts_at, "Etc/UTC")
-               }),
-             {:ok, _} <- Audit.record(actor, org, "wait_invitation.created", invitation.id) do
-          {:ok, Publication.permanent_url(organization.slug) <> "?invite=" <> token}
+  def invite_sms(actor, org, entry_id, performer, %DateTime{} = starts_at)
+      when is_integer(entry_id) and is_integer(performer) do
+    starts_at = DateTime.shift_zone!(starts_at, "Etc/UTC")
+
+    manage(actor, org, fn member ->
+      with {:ok, entry} <- lock_entry(org, entry_id),
+           {:ok, _} <- Access.branch(member, entry.branch_id),
+           {:ok, phone} <- sms_contact(member, entry) do
+        token = sms_token(entry.id, performer, starts_at)
+
+        case Repo.get_by(Invitation, token_hash: Tokens.hash(token)) do
+          %Invitation{} = invitation ->
+            {:ok, invitation.id}
+
+          nil ->
+            with {:ok, _} <- bookable(actor, member, entry, performer, starts_at),
+                 {:ok, invitation} <-
+                   insert_invitation(actor, entry, performer, starts_at, token, phone),
+                 {:ok, _} <-
+                   Oban.insert(SMSWorker.new(%{id: invitation.id, actor: actor, org: org})) do
+              {:ok, invitation.id}
+            end
         end
+      end
+    end)
+  end
+
+  def sms_recipient(actor, org, entry_id) do
+    manage(actor, org, fn member ->
+      with {:ok, entry} <- lock_entry(org, entry_id),
+           {:ok, _} <- Access.branch(member, entry.branch_id),
+           :ok <- publication_enabled(org),
+           {:ok, phone} <- sms_contact(member, entry) do
+        {:ok, mask_phone(phone)}
+      end
+    end)
+  end
+
+  def sms_deliveries(actor, org, branch, filters \\ %{}) do
+    Access.run(actor, org, :member, fn member ->
+      with true <- member.role == :owner or member.role == :admin,
+           {:ok, _} <- Access.branch(member, branch) do
+        query =
+          from(i in Invitation,
+            join: e in Entry,
+            on: i.entry_id == e.id,
+            where:
+              e.organization_id == ^org and e.branch_id == ^branch and
+                not is_nil(i.delivery_status),
+            order_by: [desc: i.id],
+            limit: 100,
+            select: %{
+              id: i.id,
+              entry_id: e.id,
+              closed_at: e.closed_at,
+              status: i.delivery_status,
+              date: i.requested_at,
+              recipient: i.recipient_hint
+            }
+          )
+
+        query =
+          Enum.reduce(Map.take(filters, [:from, :until, :status]), query, fn
+            {:from, value}, q -> where(q, [i], i.requested_at >= ^value)
+            {:until, value}, q -> where(q, [i], i.requested_at < ^value)
+            {:status, value}, q -> where(q, [i], i.delivery_status == ^to_string(value))
+          end)
+
+        {:ok, Repo.all(query)}
       else
-        false -> {:error, :unavailable}
+        false -> {:error, :forbidden}
         error -> error
       end
     end)
+  end
+
+  @doc false
+  def process_sms(actor, org, id) do
+    case claim_sms(actor, org, id) do
+      {:ok, {phone, body}} ->
+        message = %{organization_id: org, phone: phone, event: :waitlist, body: body}
+        outcome = Ritmica.Notifications.dispatch(:sms, message)
+
+        case outcome do
+          {:accepted, provider_id} ->
+            set_sms_status(id, "unknown", "accepted", provider_id)
+            {:snooze, 60}
+
+          {:delivered, provider_id} ->
+            set_sms_status(id, "unknown", "delivered", provider_id)
+
+          :failed ->
+            set_sms_status(id, "unknown", "failed")
+
+          :unavailable ->
+            set_sms_status(id, "unknown", "channel_unavailable")
+
+          _ ->
+            :ok
+        end
+
+      {:ok, :reconcile} ->
+        reconcile_sms(org, id)
+
+      {:error, reason} ->
+        status =
+          if reason in [:forbidden, :channel_unavailable, :recipient_changed],
+            do: Atom.to_string(reason),
+            else: "unavailable"
+
+        set_sms_status(id, "pending", status)
+    end
+  end
+
+  defp reconcile_sms(org, id) do
+    invitation = Repo.get!(Invitation, id)
+
+    case Ritmica.Notifications.delivery_status(:sms, org, invitation.provider_id) do
+      :delivered ->
+        set_sms_status(id, "accepted", "delivered", invitation.provider_id)
+
+      :failed ->
+        set_sms_status(id, "accepted", "failed", invitation.provider_id)
+
+      _ ->
+        if DateTime.diff(DateTime.utc_now(), invitation.requested_at, :minute) < 30,
+          do: {:snooze, 60},
+          else: :ok
+    end
+  end
+
+  defp claim_sms(actor, org, id) do
+    manage(actor, org, fn member ->
+      with {:ok, invitation} <- Access.found(Repo.get(Invitation, id)),
+           {:ok, entry} <- lock_entry(org, invitation.entry_id),
+           {:ok, _} <- Access.branch(member, entry.branch_id),
+           %Invitation{delivery_status: "pending"} <- Repo.get(Invitation, id),
+           {:ok, phone} <- sms_contact(member, entry),
+           true <-
+             phone_digest(entry.id, phone) == invitation.recipient_digest ||
+               {:error, :recipient_changed},
+           {:ok, organization} <-
+             bookable(actor, member, entry, invitation.performer_id, invitation.starts_at) do
+        token = sms_token(entry.id, invitation.performer_id, invitation.starts_at)
+
+        if Tokens.hash(token) == invitation.token_hash do
+          set_sms_status(id, "pending", "unknown")
+
+          {:ok,
+           {phone,
+            "Ritmica. Освободилось время для записи: " <> invitation_url(organization, token)}}
+        else
+          {:error, :unavailable}
+        end
+      else
+        %Invitation{delivery_status: "accepted"} -> {:ok, :reconcile}
+        {:error, _} = error -> error
+        _ -> {:error, :not_found}
+      end
+    end)
+  end
+
+  defp set_sms_status(id, from, status, provider_id \\ nil) do
+    Repo.update_all(from(i in Invitation, where: i.id == ^id and i.delivery_status == ^from),
+      set: [delivery_status: status, provider_id: provider_id]
+    )
+
+    :ok
+  end
+
+  defp sms_contact(member, entry) do
+    with true <- Access.contacts?(member),
+         true <- SMSAero.configured?(entry.organization_id) || {:error, :channel_unavailable},
+         {:ok, customer} <- Customers.scoped_customer(member, entry.customer_id),
+         phone when is_binary(phone) <- customer.phone do
+      {:ok, phone}
+    else
+      false -> {:error, :forbidden}
+      {:error, _} = error -> error
+      _ -> {:error, :channel_unavailable}
+    end
+  end
+
+  defp bookable(actor, member, entry, performer, starts_at) do
+    org = member.organization_id
+
+    with {:ok, organization} <- Access.found(Ritmica.Blocks.lock_organization(org, "FOR SHARE")),
+         :ok <- publication_enabled(org),
+         {:ok, branch} <- Access.branch(member, entry.branch_id),
+         true <- is_nil(entry.closed_at) and entry.performer_id in [nil, performer],
+         day = Calendar.local_date(starts_at, branch),
+         true <-
+           Date.compare(day, entry.from_date) != :lt and Date.compare(day, entry.to_date) != :gt,
+         :ok <- available(actor, branch, entry.service_id, performer, starts_at),
+         {:ok, public} <-
+           Scheduling.public_availability(
+             organization.slug,
+             branch.id,
+             entry.service_id,
+             day,
+             performer
+           ),
+         true <- slot?(public, starts_at) do
+      {:ok, organization}
+    else
+      false -> {:error, :unavailable}
+      error -> error
+    end
+  end
+
+  defp publication_enabled(org) do
+    with :ok <- Scope.allow_public(org),
+         {:ok, _, _} <- Publication.current(org) do
+      :ok
+    else
+      _ -> {:error, :form_unpublished}
+    end
+  end
+
+  defp insert_invitation(actor, entry, performer, time, token, phone \\ nil) do
+    with {:ok, invitation} <-
+           Repo.insert(%Invitation{
+             entry_id: entry.id,
+             token_hash: Tokens.hash(token),
+             performer_id: performer,
+             starts_at: DateTime.shift_zone!(time, "Etc/UTC"),
+             delivery_status: if(phone, do: "pending"),
+             requested_at: if(phone, do: DateTime.utc_now()),
+             recipient_digest: if(phone, do: phone_digest(entry.id, phone)),
+             recipient_hint: if(phone, do: mask_phone(phone))
+           }),
+         {:ok, _} <-
+           Audit.record(actor, entry.organization_id, "wait_invitation.created", invitation.id) do
+      {:ok, invitation}
+    end
+  end
+
+  defp mask_phone(phone), do: "••••" <> String.slice(phone, -4, 4)
+
+  defp phone_digest(entry, phone), do: digest("wait-sms-recipient:#{entry}:" <> phone)
+
+  defp sms_token(entry, performer, time) do
+    digest("wait-sms:#{entry}:#{performer}:#{DateTime.to_unix(time, :microsecond)}")
+    |> Base.url_encode64(padding: false)
+  end
+
+  defp digest(data),
+    do: :crypto.mac(:hmac, :sha256, RitmicaWeb.Endpoint.config(:secret_key_base), data)
+
+  defp invitation_url(organization, token),
+    do: Publication.permanent_url(organization.slug) <> "?invite=" <> token
+
+  defmodule SMSWorker do
+    use Oban.Worker, queue: :notifications, max_attempts: 1
+
+    @impl Oban.Worker
+    def timeout(_job), do: :timer.seconds(15)
+
+    @impl Oban.Worker
+    def perform(%Oban.Job{args: %{"actor" => actor, "org" => org, "id" => id}}),
+      do: Ritmica.Waitlist.process_sms(actor, org, id)
   end
 
   def resolve(org, token) do

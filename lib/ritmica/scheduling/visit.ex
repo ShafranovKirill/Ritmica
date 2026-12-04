@@ -25,6 +25,8 @@ defmodule Ritmica.Scheduling.Visit do
              starts_at: starts_at,
              ends_at: ends_at,
              service: booking.terms["service_name"],
+             service_id: booking.service_id,
+             session_id: booking.session_id,
              performer: performer,
              customer: customer,
              comment: booking.comment,

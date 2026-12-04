@@ -1,0 +1,372 @@
+<div class="admin-screen" id="operator-screen" phx-hook="AdminForms">
+  <header class="work-topbar">
+    <.link navigate="/operator" class="work-brand">
+      <span aria-hidden="true">R</span> Подключения Ritmica
+    </.link>
+    <form method="post" action="/operator/sign-out">
+      <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
+      <button class="work-button work-outline">Выйти</button>
+    </form>
+  </header>
+  <main class="work-main admin-main">
+    <p :if={@notice} class="work-alert" role="status">{@notice}</p>
+    <p :if={!@data}>
+      <button phx-click="retry" class="work-button work-outline">Повторить</button>
+    </p>
+
+    <section :if={@live_action == :organizations && @data} class="admin-stack">
+      <div class="admin-heading">
+        <h1>Подключения</h1>
+        <button
+          phx-click="start"
+          phx-disable-with="Открываем…"
+          class="work-button work-primary"
+        >
+          Подключить организацию
+        </button>
+      </div>
+      <nav class="admin-tabs" aria-label="Списки подключений">
+        <.link
+          patch="/operator"
+          aria-current={if list_tab(@params) == "organizations", do: "page"}
+        >
+          Организации
+        </.link>
+        <.link
+          patch="/operator?tab=drafts"
+          aria-current={if list_tab(@params) == "drafts", do: "page"}
+        >
+          Черновики подключения
+        </.link>
+      </nav>
+      <form id="operator-search" phx-change="search" phx-submit="search" class="admin-actions">
+        <.field
+          name="q"
+          label="Название организации"
+          type="search"
+          value={search_term(@params)}
+          phx-debounce="300"
+        />
+        <.link
+          :if={search_term(@params) != ""}
+          patch={"/operator?tab=#{list_tab(@params)}"}
+          class="work-button work-outline"
+        >
+          Сбросить
+        </.link>
+      </form>
+      <div :if={list_tab(@params) == "organizations"} class="work-card admin-stack admin-card">
+        <p :if={@data.orgs == []}>
+          {if search_term(@params) == "",
+            do: "Пока нет подключённых организаций.",
+            else: "По вашему запросу ничего не найдено."}
+        </p>
+        <div :for={org <- @data.orgs} class="admin-row">
+          <div>
+            <.link class="work-inline-link" navigate={"/operator/organizations/#{org.id}"}>
+              {org.name}
+            </.link>
+            <p class="work-hint">{org.branch || "Филиал пока не добавлен"}</p>
+          </div>
+          <span class="admin-tag">{registry_status(org)}</span>
+          <a :if={org.published_url} href={org.published_url} class="work-inline-link">
+            {org.published_url}
+          </a>
+          <span :if={!org.published_url} class="work-hint">
+            {if org.online, do: "Сайт готовится", else: "Ручной кабинет"}
+          </span>
+        </div>
+      </div>
+      <div :if={list_tab(@params) == "drafts"} class="work-card admin-stack admin-card">
+        <p :if={@data.drafts == []}>
+          {if search_term(@params) == "",
+            do: "Нет черновиков подключения.",
+            else: "По вашему запросу ничего не найдено."}
+        </p>
+        <div :for={draft <- @data.drafts} class="admin-row">
+          <strong>{draft.name || "Новая организация"}</strong>
+          <span class="admin-tag">{step_name(min(draft.step, 3))}</span>
+          <.link class="work-button work-outline" navigate={"/operator/drafts/#{draft.id}"}>
+            Продолжить
+          </.link>
+        </div>
+      </div>
+    </section>
+
+    <section :if={@live_action == :draft && @data} class="admin-stack admin-editor">
+      <.link navigate="/operator?tab=drafts" class="work-inline-link">К черновикам</.link>
+      <h1>{@data.draft.data["name"] || "Подключить организацию"}</h1>
+      <ol
+        :if={!@data.draft.organization_id}
+        class="admin-steps"
+        aria-label="Шаги подключения"
+      >
+        <li :for={number <- 1..3} aria-current={if min(@data.draft.step, 3) == number, do: "step"}>
+          {step_name(number)}
+        </li>
+        <li :if={"online_booking" in (@data.draft.data["blocks"] || [])}>{step_name(4)}</li>
+      </ol>
+      <form
+        :if={!@data.draft.organization_id}
+        id={"onboarding-step-#{min(@data.draft.step, 3)}"}
+        phx-change="validate-draft"
+        phx-submit="save"
+        data-admin-editor
+        class="work-card admin-card admin-stack"
+        novalidate
+      >
+        <input type="hidden" name="revision" value={@data.draft.revision} />
+        <h2>{step_name(min(@data.draft.step, 3))}</h2>
+        <%= case min(@data.draft.step, 3) do %>
+          <% 1 -> %>
+            <.field
+              name="name"
+              label="Название для оператора"
+              value={@values["name"]}
+              error={@errors["name"]}
+            />
+            <.contact_fields values={@values} errors={@errors} />
+          <% 2 -> %>
+            <p class="work-hint">Приглашение отправится на рабочую почту владельца.</p>
+            <.field
+              :for={{name, label, type} <- cabinet_fields()}
+              name={name}
+              label={label}
+              type={type}
+              list={if name == "time_zone", do: "operator-zones"}
+              value={@values[name]}
+              error={@errors[cabinet_error_key(name)]}
+            />
+            <datalist id="operator-zones">
+              <option :for={zone <- @zones} value={zone}></option>
+            </datalist>
+          <% 3 -> %>
+            <.block_fields blocks={@blocks} selected={@values["blocks"] || []} />
+            <div class="admin-row">
+              <p>Первый филиал <strong>{@values["branch_name"]}</strong></p>
+              <p>Владелец <strong>{@values["owner_name"]}</strong></p>
+              <p :if={@values["owner_email"]}>{masked(@values["owner_email"])}</p>
+            </div>
+        <% end %>
+        <div class="admin-actions">
+          <button
+            :if={@data.draft.step > 1}
+            class="work-button work-outline"
+            name="direction"
+            value="back"
+          >
+            Назад
+          </button>
+          <button class="work-button work-outline" name="direction" value="stay">
+            Сохранить черновик
+          </button>
+          <button
+            :if={@data.draft.step < 3}
+            class="work-button work-primary"
+            name="direction"
+            value="next"
+          >
+            Далее
+          </button>
+          <button
+            :if={@data.draft.step >= 3}
+            class="work-button work-primary"
+            name="direction"
+            value="finish"
+            phx-disable-with="Создаём…"
+          >
+            Создать кабинет
+          </button>
+        </div>
+      </form>
+      <div :if={@data.draft.organization_id} class="work-card admin-card admin-stack">
+        <h2>Кабинет создан</h2>
+        <p>Приглашение владельца поставлено в очередь.</p>
+        <.link
+          navigate={"/operator/organizations/#{@data.draft.organization_id}"}
+          class="work-inline-link"
+        >
+          Открыть организацию
+        </.link>
+        <.link
+          :if={"online_booking" in (@data.draft.data["blocks"] || [])}
+          navigate={"/operator/organizations/#{@data.draft.organization_id}/site"}
+          class="work-inline-link"
+        >
+          Настроить адрес сайта
+        </.link>
+      </div>
+    </section>
+
+    <section :if={@live_action == :organization && @data} class="admin-stack">
+      <.link navigate="/operator" class="work-inline-link">К организациям</.link>
+      <h1>{@data.organization.name}</h1>
+      <nav class="admin-tabs" aria-label="Карточка организации">
+        <.link
+          :for={
+            {tab, label} <- [
+              {"overview", "Подключение"},
+              {"contacts", "Служебные контакты"},
+              {"access", "Доступ владельца"},
+              {"blocks", "Блоки"}
+            ]
+          }
+          patch={"/operator/organizations/#{@data.organization.id}?tab=#{tab}"}
+          aria-current={if @data.tab == tab, do: "page"}
+        >
+          {label}
+        </.link>
+      </nav>
+      <div :if={@data.tab == "overview"} class="work-card admin-card admin-stack">
+        <h2>Кабинет подключён</h2>
+        <p :if={@data.summary.branch}>Первый филиал <strong>{@data.summary.branch}</strong></p>
+        <a
+          :if={@data.summary.published_url}
+          href={@data.summary.published_url}
+          class="work-inline-link"
+        >
+          Открыть опубликованный сайт
+        </a>
+        <.link
+          patch={"/operator/organizations/#{@data.organization.id}?tab=access"}
+          class="work-inline-link"
+        >
+          {invite_status(@data.invitation)}
+        </.link>
+        <.link
+          :if={:online_booking in @data.organization.enabled_blocks}
+          navigate={"/operator/organizations/#{@data.organization.id}/site"}
+          class="work-inline-link"
+        >
+          Адрес и публикация
+        </.link>
+        <p :if={:online_booking not in @data.organization.enabled_blocks}>Ручная запись</p>
+      </div>
+      <form
+        :if={@data.tab == "contacts"}
+        id="operator-contacts"
+        phx-change="validate-contacts"
+        phx-submit="contacts"
+        data-admin-editor
+        class="work-card admin-card admin-stack admin-editor"
+      >
+        <.contact_fields values={@values} errors={@errors} />
+        <button class="work-button work-primary" phx-disable-with="Сохраняем…">
+          Сохранить контакты
+        </button>
+      </form>
+      <div :if={@data.tab == "access"} class="work-card admin-card admin-stack admin-editor">
+        <h2>{invite_status(@data.invitation)}</h2>
+        <div :if={@data.invitation} class="admin-stack">
+          <p>{@data.invitation.name} {@data.invitation.recipient}</p>
+          <p>{delivery_status(@data.invitation.delivery)}</p>
+          <button
+            :if={!@data.invitation.accepted}
+            class="work-button work-outline"
+            phx-click="resend"
+            phx-value-id={@data.invitation.id}
+            phx-disable-with="Отправляем…"
+          >
+            Отправить повторно
+          </button>
+          <button phx-click="retry" class="work-button work-outline">Обновить состояние</button>
+        </div>
+        <form
+          :if={!@data.invitation}
+          id="operator-invite"
+          phx-submit="invite-owner"
+          class="admin-stack"
+        >
+          <.field name="name" label="Имя владельца" required />
+          <.field name="email" label="Рабочий email" type="email" required />
+          <button class="work-button work-primary" phx-disable-with="Отправляем…">
+            Отправить приглашение
+          </button>
+        </form>
+      </div>
+      <div :if={@data.tab == "blocks"} class="work-card admin-card admin-stack admin-editor">
+        <form :if={!@plan} id="operator-blocks" phx-submit="preview-blocks" class="admin-stack">
+          <.block_fields
+            blocks={@blocks}
+            selected={
+              @selected_blocks || Enum.map(@data.organization.enabled_blocks, &to_string/1)
+            }
+          />
+          <button class="work-button work-primary" phx-disable-with="Вычисляем…">
+            Посмотреть изменения
+          </button>
+        </form>
+        <div
+          :if={@plan}
+          class="admin-stack"
+          role="region"
+          aria-label="Последствия изменения блоков"
+        >
+          <p :if={@plan.enabled == [] && @plan.disabled == []}>Состав кабинета не изменился.</p>
+          <p :for={block <- @plan.enabled}>Подключаем {block_title(block)}</p>
+          <p :for={block <- @plan.disabled}>Выключаем {block_title(block)}</p>
+          <div :if={map_size(@plan.open) > 0} class="work-alert">
+            <p>Ранее принятые обязательства продолжат обрабатываться.</p>
+            <p>
+              Платежи {@plan.open.payments} · Возвраты {@plan.open.refunds} · Чеки {@plan.open.receipts}
+            </p>
+          </div>
+          <div class="admin-actions">
+            <button phx-click="change-blocks" class="work-button work-outline">Назад</button>
+            <button
+              :if={@plan.enabled != [] || @plan.disabled != []}
+              phx-click="confirm-blocks"
+              class="work-button work-primary"
+              phx-disable-with="Применяем…"
+            >
+              Подтвердить изменения
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section :if={@live_action == :site && @data}>
+      <h1>Сайт · {@data.name}</h1>
+      <form id="site-claim" phx-submit="claim">
+        <label>
+          Тип адреса
+          <select name="kind">
+            <option value="subdomain">Поддомен</option>
+            <option value="custom">Свой домен</option>
+          </select>
+        </label>
+        <label>Адрес <input name="host" required /></label>
+        <button>Добавить адрес</button>
+      </form>
+      <ul>
+        <li :for={address <- @data.addresses}>
+          {address.host} · DNS {address.dns} · HTTPS {address.https}
+          <p :if={address.kind == :custom && address.ownership != :verified}>
+            TXT _ritmica-verification.{address.host} = {address.verification_token}
+          </p>
+          <button phx-click="verify" phx-value-id={address.id}>Проверить</button>
+          <button :if={!address.primary} phx-click="primary" phx-value-id={address.id}>
+            Сделать основным
+          </button>
+        </li>
+      </ul>
+      <div :if={@data.page}>
+        <p>Ревизия {@data.page.revision}</p>
+        <form id="site-ready" phx-submit="ready">
+          <input type="hidden" name="revision" value={@data.page.revision} />
+          <label>Основание согласования <input name="reason" required /></label>
+          <button>Отметить готовность</button>
+        </form>
+        <form
+          :if={@data.page.ready_revision == @data.page.revision}
+          id="site-publish"
+          phx-submit="publish"
+        >
+          <input type="hidden" name="revision" value={@data.page.revision} />
+          <input type="hidden" name="key" value={@finish_key} />
+          <button>Опубликовать</button>
+        </form>
+      </div>
+    </section>
+  </main>
+</div>

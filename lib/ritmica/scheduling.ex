@@ -8,6 +8,8 @@ defmodule Ritmica.Scheduling do
 
   alias Ritmica.Scheduling.{
     Calendar,
+    Command,
+    Journal,
     Occupancy,
     Offers,
     Projection,
@@ -54,9 +56,60 @@ defmodule Ritmica.Scheduling do
     end)
   end
 
+  def add_break(actor, org, branch_id, performer, day, starts, ends, key) do
+    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+      if member.role in [:owner, :admin] do
+        scoped_schedule(actor, org, branch_id, performer, :write, fn branch ->
+          Command.run(
+            org,
+            "journal_break",
+            key,
+            {actor, branch_id, performer, day, starts, ends},
+            fn ->
+              with [from] <- Calendar.local_times(day, starts, branch),
+                   [to] <- Calendar.local_times(day, ends, branch),
+                   true <- DateTime.before?(from, to),
+                   true <-
+                     Calendar.fits?(branch, {from, to}, &Calendar.free(branch, performer, &1)),
+                   {:ok, rule} <-
+                     save_rule(actor, org, branch_id, performer, %{
+                       kind: :break,
+                       day: day,
+                       starts_at: starts,
+                       ends_at: ends
+                     }) do
+                {:ok, [rule.id]}
+              else
+                {:error, _} = error -> error
+                _ -> {:error, :break_unavailable}
+              end
+            end,
+            &{:ok, &1}
+          )
+        end)
+      else
+        {:error, :forbidden}
+      end
+    end)
+  end
+
   def availability(actor, org, branch_id, service_id, %Date{} = day, performer \\ :any) do
     Access.run(actor, org, :member, fn membership ->
       available(membership, org, branch_id, service_id, day, performer)
+    end)
+  end
+
+  def reschedule_availability(actor, org, branch_id, booking_id, %Date{} = day, performer)
+      when is_integer(booking_id) do
+    Access.run(actor, org, :member, fn member ->
+      case Journal.note_target(member, booking_id) do
+        {:ok, %{status: :confirmed, payment_hold: false, occupancy_id: id} = booking}
+        when is_integer(id) ->
+          available(member, org, branch_id, booking.service_id, day, performer, id)
+
+        _ ->
+          {:error, :unavailable}
+      end
     end)
   end
 
@@ -69,7 +122,9 @@ defmodule Ritmica.Scheduling do
     end)
   end
 
-  defp available(scope, org, branch_id, service_id, day, performer)
+  defp available(scope, org, branch_id, service_id, day, performer, ignored \\ nil)
+
+  defp available(scope, org, branch_id, service_id, day, performer, ignored)
        when is_integer(service_id) and (performer == :any or is_integer(performer)) do
     with {:ok, branch} <- Scope.branch(scope, org, branch_id) do
       now = DateTime.utc_now()
@@ -80,7 +135,7 @@ defmodule Ritmica.Scheduling do
 
         slots =
           offers
-          |> Enum.flat_map(&slots(branch, &1, day, now))
+          |> Enum.flat_map(&slots(branch, &1, day, now, ignored))
           |> Enum.sort_by(&{DateTime.to_unix(&1.starts_at, :microsecond), &1.performer_id})
 
         {:ok, %{slots: slots, sessions: sessions(branch, service_id, day, offers, now)}}
@@ -90,10 +145,16 @@ defmodule Ritmica.Scheduling do
     end
   end
 
-  defp available(_, _, _, _, _, _), do: {:error, :invalid_selection}
+  defp available(_, _, _, _, _, _, _), do: {:error, :invalid_selection}
 
-  defp slots(branch, offer, day, now) do
-    today = Projection.read(branch, offer.performer_id, day)
+  defp slots(branch, offer, day, now, ignored) do
+    read = fn date ->
+      if ignored,
+        do: Calendar.free(branch, offer.performer_id, date, ignored),
+        else: Projection.read(branch, offer.performer_id, date)
+    end
+
+    today = read.(day)
     step = branch.booking_step_minutes
 
     if today == [] do
@@ -111,7 +172,7 @@ defmodule Ritmica.Scheduling do
         fits =
           Calendar.fits?(branch, span, fn
             ^day -> today
-            adjacent -> Projection.read(branch, offer.performer_id, adjacent)
+            adjacent -> read.(adjacent)
           end)
 
         if fits, do: [Map.merge(offer, %{starts_at: starts_at, ends_at: ends_at})], else: []
@@ -342,6 +403,14 @@ defmodule Ritmica.Scheduling do
     end
   end
 
+  defp selected_sessions(series, branch, {selection, expected}) when is_list(expected) do
+    with {:ok, sessions} <- selected_sessions(series, branch, selection) do
+      if Enum.sort(expected) == Enum.map(sessions, & &1.id),
+        do: {:ok, sessions},
+        else: {:error, :stale_selection}
+    end
+  end
+
   defp selected_sessions(series, branch, selection) do
     query =
       from(s in Session,
@@ -366,8 +435,13 @@ defmodule Ritmica.Scheduling do
       end
 
     case Repo.all(query) do
-      [] -> {:error, :not_found}
-      sessions -> {:ok, sessions}
+      [] ->
+        {:error, :not_found}
+
+      sessions ->
+        if Enum.any?(sessions, &Ritmica.ShiftCancellations.session_closing?(&1.id)),
+          do: {:error, :invalid_transition},
+          else: {:ok, sessions}
     end
   end
 

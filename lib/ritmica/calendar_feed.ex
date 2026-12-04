@@ -34,6 +34,13 @@ defmodule Ritmica.CalendarFeed do
     end)
   end
 
+  def active?(actor, org) do
+    Access.run(actor, org, :member, fn _ ->
+      {:ok,
+       Repo.exists?(from(l in Link, where: l.organization_id == ^org and l.account_id == ^actor))}
+    end)
+  end
+
   def revoke(actor, org) do
     Access.run(actor, org, :member, fn _ ->
       Repo.delete_all(

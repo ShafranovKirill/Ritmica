@@ -221,6 +221,30 @@ defmodule Ritmica.ShiftCancellations do
     end)
   end
 
+  def session_operation(actor, org, session) do
+    Access.run(actor, org, :member, fn member ->
+      with :ok <- bulk_permission(member),
+           {:ok, _} <- Scheduling.note_target(member, :session, session) do
+        query =
+          from(row in ShiftCancellation,
+            where:
+              row.organization_id == ^org and row.session_id == ^session and
+                row.status in [:running, :done],
+            order_by: [desc: row.id],
+            limit: 1,
+            select: row.id
+          )
+
+        query =
+          if member.role == :owner,
+            do: query,
+            else: from(row in query, where: row.actor_id == ^actor)
+
+        {:ok, Repo.one(query)}
+      end
+    end)
+  end
+
   def session_closing?(id), do: Repo.exists?(from(i in ShiftItem, where: i.session_id == ^id))
 
   def process(id) do

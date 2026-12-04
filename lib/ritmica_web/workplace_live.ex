@@ -2,68 +2,220 @@ defmodule RitmicaWeb.WorkplaceLive do
   @moduledoc false
   use Phoenix.LiveView, log: false
 
-  alias Ritmica.{Organizations, Workplace}
+  alias Ritmica.{CalendarFeed, Catalog, Identity, Organizations, Payments, Workplace}
   alias Ritmica.Scheduling.{Journal, Visit}
-  alias RitmicaWeb.WorkplaceAuth
+  alias RitmicaWeb.{GroupsLive, OperationsLive, WorkplaceLayout}
 
   @views %{"day" => :day, "week" => :week, "list" => :list}
-
   @payment_options [
     {"unpaid", "К оплате"},
     {"pending", "В обработке"},
     {"paid", "Оплачено / покрыто"}
   ]
-  @payment_filters Map.new(@payment_options, fn {value, _label} ->
-                     {value, String.to_atom(value)}
-                   end)
+  @payment_filters Map.new(@payment_options, fn {value, _} -> {value, String.to_atom(value)} end)
+  @statuses ~w(waiting acknowledged arrived completed cancelled no_show payment_hold)a
+  @journal_params ~w(day view performer staff service status payment_status color)
+  @new_params ~w(new starts staff_id)
+  @colors ~w(status service performer)
 
   @impl true
   def mount(_params, session, socket) do
     {:ok,
      assign(socket,
        topic: nil,
-       payment_options: @payment_options,
-       data: nil,
        params: %{},
+       organizations: [],
+       organization: nil,
+       branches: [],
+       branch: nil,
+       invite_token: session["workplace_invite"],
+       invitation: nil,
+       payment_options: @payment_options,
+       statuses: @statuses,
+       payment_filter_available?: false,
+       filters: %{},
+       performers: [],
+       services: [],
+       calendar_data: nil,
+       feed_url: nil,
+       feed_active?: false,
+       feed_notice: nil,
+       new_booking: nil,
+       dropped_slot: nil,
+       dropped_visit: nil,
+       rows: [],
+       group_rows: [],
+       day: nil,
+       today: nil,
+       view: "day",
        visit: nil,
-       notice: nil,
+       client_path: nil,
+       client_return: nil,
+       group_return: nil,
+       history: [],
+       visit_payments: [],
+       tab: "details",
+       error: nil,
+       visit_notice: nil,
+       field_error: nil,
        expected: nil,
        key: nil,
-       draft: nil,
-       pending_invite?: is_binary(session["workplace_invite"])
+       draft: "",
+       saved_comment: ""
      )}
   end
 
   @impl true
-  def handle_params(params, _uri, socket) do
-    {:noreply, socket |> assign(params: params, notice: nil) |> refresh()}
-  end
+  def handle_params(params, _uri, socket),
+    do: {:noreply, socket |> assign(params: params) |> refresh()}
 
   @impl true
-  def handle_event("save-comment", params, socket) do
-    case {authenticated?(socket), socket.assigns} do
-      {true, %{live_action: :visit, visit: %{id: id}, org: org, actor: actor}} ->
-        with %{"revision" => expected, "key" => key, "comment" => comment} <- params,
-             {:ok, revision} <- id_param(expected) do
-          save_comment(socket, actor, org, id, revision, key, comment)
-        else
-          _ -> {:noreply, assign(socket, notice: "Проверьте поля формы.")}
-        end
+  def handle_event(
+        "journal-filters",
+        params,
+        %{assigns: %{branch: %{id: branch}, organization: org}} = socket
+      ) do
+    staff =
+      params |> Map.get("staff", []) |> List.wrap() |> Enum.filter(&is_binary/1) |> Enum.join(",")
 
-      _ ->
-        {:noreply, refresh(socket)}
+    {:noreply,
+     push_patch(socket, to: journal_path(org.id, branch, Map.put(params, "staff", staff)))}
+  end
+
+  def handle_event("calendar-open", %{"id" => "group-" <> raw_id}, socket) do
+    with true <- authenticated?(socket),
+         {:ok, id} <- id_param(raw_id),
+         %{organization: org, branch: branch, group_rows: groups, visit: nil} <- socket.assigns,
+         true <- Enum.any?(groups, &(&1.session.id == id)) do
+      {:noreply,
+       push_navigate(socket,
+         to: GroupsLive.from_journal(org.id, branch.id, id, journal_params(socket.assigns))
+       )}
+    else
+      _ -> {:noreply, refresh(socket)}
     end
   end
 
-  def handle_event("apply-to-current", %{"comment" => comment}, socket) do
+  def handle_event("calendar-open", %{"id" => raw_id}, socket) do
+    with true <- authenticated?(socket),
+         {:ok, id} <- id_param(raw_id),
+         %{organization: org, rows: rows, visit: nil} <- socket.assigns,
+         true <- Enum.any?(rows, &(&1.booking.id == id)) do
+      {:noreply, push_patch(socket, to: visit_path(org.id, id, journal_params(socket.assigns)))}
+    else
+      _ -> {:noreply, refresh(socket)}
+    end
+  end
+
+  def handle_event("calendar-new", %{"starts" => starts, "staff_id" => performer}, socket) do
+    %{organization: org, branch: branch, visit: visit} = socket.assigns
+
+    if authenticated?(socket) && org && org.role != :performer && branch && !visit &&
+         is_binary(starts) && is_binary(performer) do
+      params =
+        Map.merge(
+          journal_params(socket.assigns),
+          %{"new" => "1", "starts" => starts, "staff_id" => performer}
+        )
+
+      {:noreply, push_patch(socket, to: journal_path(org.id, branch.id, params))}
+    else
+      {:noreply, refresh(socket)}
+    end
+  end
+
+  def handle_event(
+        "calendar-move",
+        %{"id" => raw_id, "starts" => starts, "staff_id" => performer},
+        socket
+      ) do
+    with true <- authenticated?(socket),
+         true <- is_binary(starts) and is_binary(performer),
+         {:ok, id} <- id_param(raw_id),
+         %{organization: %{role: role} = org, rows: rows, visit: nil} when role != :performer <-
+           socket.assigns,
+         true <- Enum.any?(rows, &(&1.booking.id == id and is_nil(&1.booking.session_id))) do
+      {:noreply,
+       socket
+       |> assign(dropped_slot: %{"local" => starts, "performer" => performer}, dropped_visit: id)
+       |> push_patch(to: visit_path(org.id, id, journal_params(socket.assigns)))}
+    else
+      _ -> {:noreply, refresh(socket)}
+    end
+  end
+
+  def handle_event(action, _, socket) when action in ["calendar-issue", "calendar-revoke"] do
+    with true <- authenticated?(socket),
+         %{organization: %{role: :performer, id: org}, actor: actor} <- socket.assigns do
+      case action do
+        "calendar-issue" ->
+          case CalendarFeed.issue(actor, org) do
+            {:ok, url} ->
+              {:noreply,
+               assign(socket, feed_url: url, feed_active?: true, feed_notice: "Ссылка создана.")}
+
+            {:error, _} ->
+              {:noreply, assign(socket, feed_notice: "Не удалось создать ссылку.")}
+          end
+
+        "calendar-revoke" ->
+          case CalendarFeed.revoke(actor, org) do
+            {:ok, _} ->
+              {:noreply,
+               assign(socket, feed_url: nil, feed_active?: false, feed_notice: "Ссылка отозвана.")}
+
+            {:error, _} ->
+              {:noreply, assign(socket, feed_notice: "Не удалось отозвать ссылку.")}
+          end
+      end
+    else
+      _ -> {:noreply, refresh(socket)}
+    end
+  end
+
+  def handle_event("validate-comment", %{"comment" => comment}, socket) when is_binary(comment) do
+    if authenticated?(socket) && socket.assigns.visit do
+      {:noreply, assign(socket, draft: comment, field_error: comment_error(comment))}
+    else
+      {:noreply, refresh(socket)}
+    end
+  end
+
+  def handle_event("save-comment", params, socket) do
+    with true <- authenticated?(socket),
+         %{visit: %{id: id}, organization: %{id: org}, actor: actor} <- socket.assigns,
+         %{"revision" => expected, "key" => key, "comment" => comment} <- params,
+         true <- is_binary(comment) && is_binary(key),
+         {:ok, revision} <- id_param(expected) do
+      save_comment(socket, actor, org, id, revision, key, comment)
+    else
+      _ -> {:noreply, refresh(socket)}
+    end
+  end
+
+  def handle_event("apply-to-current", %{"comment" => comment, "revision" => compared}, socket)
+      when is_binary(comment) do
     socket = refresh(socket)
 
-    case socket.assigns.visit do
-      %{revision: revision} ->
+    case {id_param(compared), socket.assigns.visit} do
+      {{:ok, revision}, %{revision: revision, can_edit_comment: true, comment: saved}} ->
+        key = Workplace.random_token()
+
         {:noreply,
          socket
-         |> assign(expected: revision, key: Workplace.random_token(), draft: comment, notice: nil)
-         |> push_event("visit:rebase", %{})}
+         |> assign(
+           expected: revision,
+           key: key,
+           draft: comment,
+           saved_comment: saved || "",
+           visit_notice: nil,
+           field_error: comment_error(comment)
+         )
+         |> push_event("visit:rebase", %{key: key, revision: revision, saved: saved || ""})}
+
+      {{:ok, _}, %{can_edit_comment: true}} ->
+        {:noreply,
+         assign(socket, visit_notice: "Визит снова изменился. Сверьте актуальный комментарий.")}
 
       _ ->
         {:noreply, socket}
@@ -76,115 +228,70 @@ defmodule RitmicaWeb.WorkplaceLive do
   def handle_info(message, socket) when message in [:visit_changed, :workplace_access_changed],
     do: {:noreply, refresh(socket)}
 
-  @impl true
-  def render(assigns) do
+  def handle_info({:journal_saved, id}, socket) do
+    %{organization: org} = socket.assigns
+
+    if id && org do
+      {:noreply,
+       push_patch(socket,
+         to: visit_path(org.id, id, journal_params(socket.assigns)),
+         replace: true
+       )}
+    else
+      {:noreply, refresh(socket)}
+    end
+  end
+
+  defp work_navigation(assigns) do
     ~H"""
-    <header>
-      <a href={WorkplaceAuth.prefix(@purpose)}>Ritmica</a>
-      <form method="post" action={WorkplaceAuth.prefix(@purpose) <> "/sign-out"}>
-        <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-        <button>Выйти</button>
-      </form>
-    </header>
-    <main>
-      <p :if={@notice} role="status">{@notice}</p>
-
-      <section :if={@live_action == :organizations && @data}>
-        <h1>Организации</h1>
-        <ul>
-          <li :for={org <- @data}>
-            <.link navigate={"/admin/organizations/#{org.id}"}>{org.name}</.link>
-          </li>
-        </ul>
-        <form method="post" action="/admin/invitation">
-          <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-          <input :if={@pending_invite?} type="hidden" name="invite" value="" />
-          <label :if={!@pending_invite?}>Токен приглашения <input name="invite" required /></label>
-          <button>Принять приглашение</button>
-        </form>
-      </section>
-
-      <section :if={@live_action == :operator && @data}>
-        <h1>Подключения</h1>
-        <ul><li :for={org <- @data}>{org.name}</li></ul>
-      </section>
-
-      <section :if={@live_action == :branches && @data}>
-        <h1>Филиалы</h1>
-        <ul>
-          <li :for={branch <- @data}>
-            <.link navigate={journal_path(@org, branch.id, %{})}>{branch.name}</.link>
-          </li>
-        </ul>
-      </section>
-
-      <section :if={@live_action == :journal && @data}>
-        <h1>Журнал</h1>
-        <nav aria-label="Вид журнала">
-          <.link :for={{name, label} <- [{"day", "День"}, {"week", "Неделя"}, {"list", "Список"}]}
-            patch={journal_path(@org, @branch.id, Map.put(@params, "view", name))}>{label}</.link>
-        </nav>
-        <form method="get" action={journal_path(@org, @branch.id, %{})}>
-          <input type="hidden" name="view" value={@view} />
-          <label>Дата <input type="date" name="day" value={Date.to_iso8601(@day)} required /></label>
-          <label :if={@payment_filter_available?}>
-            Оплата
-            <select name="payment_status">
-              <option value="">Все</option>
-              <option :for={{value, label} <- @payment_options} value={value}
-                selected={@params["payment_status"] == value}>{label}</option>
-            </select>
-          </label>
-          <button>Показать</button>
-        </form>
-        <ul>
-          <li :for={row <- @data}>
-            <.link navigate={visit_path(@org, row.booking.id, Map.merge(@params, %{"day" => Date.to_iso8601(@day), "view" => @view}))}>
-              {local_time(row.booking.starts_at, @branch.time_zone)} · {row.customer.name} · {row.performer.name}
-            </.link>
-          </li>
-        </ul>
-      </section>
-
-      <section :if={@live_action == :visit && @visit}>
-        <h1>Визит</h1>
-        <p>{@visit.customer.name} · {@visit.service} · {@visit.performer.name}</p>
-        <p>{Calendar.strftime(@visit.starts_at, "%d.%m.%Y %H:%M")} · {@visit.timezone}</p>
-        <.link navigate={journal_path(@org, @visit.branch_id, @params)}>Вернуться в журнал</.link>
-        <nav aria-label="Карточка визита">
-          <.link patch={visit_path(@org, @visit.id, Map.delete(@params, "tab"))}>Визит</.link>
-          <.link patch={visit_path(@org, @visit.id, Map.put(@params, "tab", "history"))}>История</.link>
-        </nav>
-        <div hidden={@params["tab"] == "history"}>
-          <form :if={@visit.can_edit_comment} id={"visit-comment-#{@visit.id}"}
-            data-draft={"ritmica/work/#{@actor}/#{@org}/#{@visit.id}"}
-            phx-hook="CommentDraft" phx-submit="save-comment">
-            <input type="hidden" name="revision" value={@expected} />
-            <input type="hidden" name="key" value={@key} />
-            <label>Комментарий <textarea name="comment" maxlength="5000">{@draft}</textarea></label>
-            <p :if={@expected != @visit.revision}>Текущий комментарий: {@visit.comment}</p>
-            <button type="submit">Сохранить</button>
-            <button :if={@expected != @visit.revision} type="button" data-rebase-comment>Применить к актуальной версии</button>
-          </form>
-          <p :if={!@visit.can_edit_comment}>{@visit.comment}</p>
-        </div>
-        <ul :if={@params["tab"] == "history" && @data}>
-          <li :for={event <- @data}>
-            {local_time(event.inserted_at, @visit.timezone)} · {event_label(event.kind)}
-          </li>
-        </ul>
-      </section>
-    </main>
+    <nav class="work-nav" aria-label="Рабочие разделы">
+      <.link :if={@organization && @branch}
+        patch={journal_path(@organization.id, @branch.id, %{})}
+        aria-current={if @action in [:journal, :visit], do: "page"} data-menu-link>
+        <span class="work-nav-icon" aria-hidden="true">▤</span> {journal_title(@organization.role)}
+      </.link>
+      <.link :if={@organization && @organization.role != :performer}
+        patch={"/admin/organizations/#{@organization.id}"}
+        aria-current={if @action == :branches, do: "page"} data-menu-link>
+        <span class="work-nav-icon" aria-hidden="true">◇</span> Филиалы
+      </.link>
+      <.link :if={@branch && GroupsLive.enabled?(@organization) && GroupsLive.manager?(@organization)}
+        navigate={GroupsLive.path(@organization.id, @branch.id)} data-menu-link>
+        Занятия
+      </.link>
+      <.link :for={{section, name} <- OperationsLive.sections(@organization)}
+        navigate={OperationsLive.path(@organization.id, section, @branch && @branch.id)}
+        data-menu-link>
+        {name}
+      </.link>
+      <.link :for={{section, name} <- RitmicaWeb.StudioLive.sections(@organization)}
+        navigate={RitmicaWeb.StudioLive.path(@organization.id, section, @branch && @branch.id)}
+        data-menu-link>
+        {name}
+      </.link>
+      <.link patch="/admin" aria-current={if @action == :organizations, do: "page"} data-menu-link>
+        <span class="work-nav-icon" aria-hidden="true">▦</span> Организации
+      </.link>
+    </nav>
     """
   end
+
+  defp journal_title(:performer), do: "Мой график"
+  defp journal_title(_), do: "Журнал"
+
+  defp work_error(:access), do: "Объект недоступен. Возможно, ваши права изменились."
+  defp work_error(:read), do: "Не удалось загрузить данные кабинета."
+  defp work_error(:filters), do: "Проверьте фильтры журнала."
 
   defp save_comment(socket, actor, org, id, revision, key, comment) do
     case Visit.change_comment(actor, org, id, revision, key, comment) do
       {:ok, _} ->
-        socket = socket |> assign(visit: nil, notice: "Комментарий сохранён.") |> refresh()
+        socket = socket |> assign(visit: nil) |> refresh()
 
         {:noreply,
-         push_event(socket, "visit:saved", %{
+         socket
+         |> assign(visit_notice: "Комментарий сохранён.")
+         |> push_event("visit:saved", %{
            key: key,
            next_key: socket.assigns.key,
            revision: socket.assigns.expected,
@@ -198,78 +305,84 @@ defmodule RitmicaWeb.WorkplaceLive do
            expected: revision,
            key: key,
            draft: comment,
-           notice: "Визит изменился. Проверьте актуальную версию."
+           field_error: nil,
+           visit_notice: "Визит изменился. Сверьте комментарии перед сохранением."
          )
-         |> refresh()}
+         |> refresh()
+         |> push_event("visit:rejected", %{key: key})}
 
       {:error, error} when error in [:forbidden, :not_found] ->
-        {:noreply, unavailable(socket)}
+        {:noreply, refresh(socket)}
+
+      {:error, {:invalid_field, :comment}} ->
+        {:noreply,
+         socket
+         |> assign(draft: comment, field_error: "Введите не более 5000 символов.")
+         |> push_event("visit:rejected", %{key: key})}
 
       {:error, _} ->
-        {:noreply, assign(socket, notice: "Комментарий не сохранён. Проверьте данные визита.")}
+        {:noreply,
+         socket
+         |> assign(visit_notice: "Не удалось сохранить комментарий. Повторите попытку.")
+         |> push_event("visit:rejected", %{key: key})}
     end
+  rescue
+    DBConnection.ConnectionError ->
+      {:noreply,
+       socket
+       |> assign(visit_notice: "Нет подтверждения сохранения. Повторите запрос с тем же ключом.")
+       |> push_event("visit:rejected", %{key: key})}
   end
 
   defp refresh(socket) do
     if authenticated?(socket) do
-      load(socket, socket.assigns.live_action, socket.assigns.params)
+      with {:ok, organizations} <- Organizations.list_for_account(socket.assigns.actor) do
+        socket
+        |> assign(organizations: organizations, error: nil)
+        |> load(socket.assigns.live_action, socket.assigns.params)
+      end
     else
-      socket
-      |> unavailable()
-      |> redirect(to: WorkplaceAuth.prefix(socket.assigns.purpose) <> "/sign-in")
+      socket |> clear_context() |> redirect(to: "/admin/sign-in")
     end
+  rescue
+    DBConnection.ConnectionError -> socket |> clear_context() |> assign(error: :read)
   end
 
   defp load(socket, :organizations, _) do
-    {:ok, organizations} = Organizations.list_for_account(socket.assigns.actor)
+    socket = clear_context(socket)
+    %{actor: actor, organizations: organizations, invite_token: token} = socket.assigns
+    invitation = if is_binary(token), do: Identity.invitation_details(actor, token)
+    socket = assign(socket, invitation: invitation)
 
-    case {organizations, socket.assigns.pending_invite?} do
-      {[%{role: :performer, id: org}], false} ->
-        case Organizations.list_branches(socket.assigns.actor, org) do
-          {:ok, [branch | _]} -> push_navigate(socket, to: journal_path(org, branch.id, %{}))
-          _ -> assign(socket, data: organizations)
+    case {organizations, invitation} do
+      {[%{role: :performer, id: org}], nil} ->
+        case Organizations.list_branches(actor, org) do
+          {:ok, [branch | _]} -> redirect(socket, to: journal_path(org, branch.id, %{}))
+          _ -> socket
         end
 
       _ ->
-        assign(socket, data: organizations)
-    end
-  end
-
-  defp load(socket, :operator, _) do
-    case Organizations.list_for_operator(socket.assigns.actor) do
-      {:ok, organizations} -> assign(socket, data: organizations)
-      _ -> unavailable(socket)
+        socket
     end
   end
 
   defp load(socket, :branches, %{"org" => raw_org}) do
-    with {:ok, org} <- id_param(raw_org),
-         {:ok, branches} <- Organizations.list_branches(socket.assigns.actor, org) do
-      assign(socket, org: org, data: branches)
+    socket = clear_context(socket)
+
+    with {:ok, organization, branches} <- context(socket, raw_org) do
+      assign(socket, organization: organization, branches: branches)
     else
       _ -> unavailable(socket)
     end
   end
 
   defp load(socket, :journal, %{"org" => raw_org, "branch" => raw_branch} = params) do
-    view = if Map.has_key?(@views, params["view"]), do: params["view"], else: "day"
-
-    with {:ok, org} <- id_param(raw_org),
-         {:ok, branch_id} <- id_param(raw_branch),
-         {:ok, branch} <- Organizations.get_branch(socket.assigns.actor, org, branch_id),
-         {:ok, now} <- DateTime.now(branch.time_zone),
-         day = selected_day(params["day"], now),
-         {:ok, filters} <- journal_filters(params["payment_status"]),
-         {:ok, rows} <-
-           Journal.list(socket.assigns.actor, org, branch_id, day, @views[view], filters) do
-      assign(socket,
-        org: org,
-        branch: branch,
-        day: day,
-        view: view,
-        data: rows,
-        payment_filter_available?: Journal.payment_filter_available?(socket.assigns.actor, org)
-      )
+    with {:ok, org, branches} <- context(socket, raw_org),
+         {:ok, branch} <- branch_in(branches, raw_branch) do
+      socket
+      |> load_journal(org, branches, branch, params)
+      |> clear_visit()
+      |> assign(new_booking: new_booking(org, params), dropped_visit: nil, dropped_slot: nil)
     else
       _ -> unavailable(socket)
     end
@@ -278,48 +391,183 @@ defmodule RitmicaWeb.WorkplaceLive do
   defp load(socket, :visit, %{"org" => raw_org, "id" => raw_id} = params) do
     actor = socket.assigns.actor
 
-    with {:ok, org} <- id_param(raw_org),
+    with {:ok, org, branches} <- context(socket, raw_org),
          {:ok, id} <- id_param(raw_id),
-         {:ok, visit} <- Visit.get(actor, org, id),
-         {:ok, history} <- history(params["tab"], actor, org, id) do
-      same_visit? = match?(%{id: ^id}, socket.assigns.visit)
+         {:ok, visit} <- Visit.get(actor, org.id, id),
+         %{} = branch <- Enum.find(branches, &(&1.id == visit.branch_id)),
+         {:ok, history} <- history(params["tab"], actor, org.id, id),
+         {:ok, payments} <- visit_payments(actor, org.id, id) do
+      params = Map.put_new(params, "day", Date.to_iso8601(DateTime.to_date(visit.starts_at)))
 
       socket
-      |> subscribe_visit(Visit.topic(org, id))
-      |> assign(org: org, visit: visit, data: history)
-      |> then(fn socket ->
-        if same_visit?,
-          do: socket,
-          else:
-            assign(socket,
-              expected: visit.revision,
-              key: Workplace.random_token(),
-              draft: visit.comment
-            )
-      end)
+      |> load_journal(org, branches, branch, params)
+      |> assign(new_booking: nil, visit_payments: payments)
+      |> assign_visit(visit, history, params)
+      |> assign_client_link(actor, org.id, visit.customer.id, params)
+      |> assign(group_return: group_return(org, branch, visit, params))
+      |> subscribe_visit(Visit.topic(org.id, id))
     else
       _ -> unavailable(socket)
     end
   end
 
+  defp context(socket, raw_org) do
+    with {:ok, org} <- id_param(raw_org),
+         %{} = organization <- Enum.find(socket.assigns.organizations, &(&1.id == org)),
+         {:ok, branches} <- Organizations.list_branches(socket.assigns.actor, org) do
+      {:ok, organization, branches}
+    else
+      _ -> {:error, :forbidden}
+    end
+  end
+
+  defp branch_in(branches, raw_branch) do
+    with {:ok, id} <- id_param(raw_branch),
+         %{} = branch <- Enum.find(branches, &(&1.id == id)) do
+      {:ok, branch}
+    else
+      _ -> {:error, :forbidden}
+    end
+  end
+
+  defp load_journal(socket, org, branches, branch, params) do
+    actor = socket.assigns.actor
+    today = branch.time_zone |> DateTime.now!() |> DateTime.to_date()
+    day = selected_day(params["day"], today)
+
+    view =
+      if org.role != :performer && Map.has_key?(@views, params["view"]),
+        do: params["view"],
+        else: "day"
+
+    payments? = Journal.payment_filter_available?(actor, org.id)
+
+    socket =
+      assign(socket,
+        organization: org,
+        branches: branches,
+        branch: branch,
+        day: day,
+        today: today,
+        view: view,
+        payment_filter_available?: payments?,
+        rows: [],
+        group_rows: [],
+        performers: [],
+        services: [],
+        calendar_data: nil,
+        feed_url:
+          if(socket.assigns.organization && socket.assigns.organization.id == org.id,
+            do: socket.assigns.feed_url
+          ),
+        feed_notice:
+          if(socket.assigns.organization && socket.assigns.organization.id == org.id,
+            do: socket.assigns.feed_notice
+          )
+      )
+
+    with {:ok, filters} <- journal_filters(params, payments?),
+         {:ok, performers} <- journal_performers(actor, org, branch),
+         {:ok, services} <- Catalog.branch_services(actor, org.id, branch.id),
+         {:ok, rows} <- Journal.list(actor, org.id, branch.id, day, @views[view], filters),
+         {:ok, group_rows} <- journal_groups(actor, org, branch, day, view, filters),
+         {:ok, calendar} <-
+           calendar_data(actor, org, branch, day, view, filters, rows, group_rows) do
+      assign(socket,
+        filters: filters,
+        rows: rows,
+        group_rows: group_rows,
+        performers: performers,
+        services: services,
+        calendar_data: calendar,
+        feed_active?: org.role == :performer && CalendarFeed.active?(actor, org.id) == {:ok, true}
+      )
+    else
+      {:error, :forbidden} -> assign(socket, filters: %{}, error: :access)
+      {:error, :invalid_filters} -> assign(socket, filters: %{}, error: :filters)
+      _ -> assign(socket, filters: %{}, error: :read)
+    end
+  end
+
+  defp journal_performers(_actor, %{role: :performer}, _branch), do: {:ok, []}
+  defp journal_performers(actor, org, branch), do: Journal.performers(actor, org.id, branch.id)
+
+  defp assign_visit(socket, visit, history, params) do
+    same_visit? = match?(%{id: id} when id == visit.id, socket.assigns.visit)
+    tab = if params["tab"] in ["history", "notes"], do: params["tab"], else: "details"
+    socket = assign(socket, visit: visit, history: history, tab: tab)
+
+    if same_visit? do
+      socket
+    else
+      assign(socket,
+        expected: visit.revision,
+        key: Workplace.random_token(),
+        draft: visit.comment || "",
+        saved_comment: visit.comment || "",
+        visit_notice: nil,
+        field_error: nil
+      )
+    end
+  end
+
+  defp visit_payments(actor, org, id) do
+    if Journal.payment_filter_available?(actor, org),
+      do: Payments.booking_details(actor, org, id),
+      else: {:ok, []}
+  end
+
+  defp payment_label(:succeeded), do: "Получена"
+  defp payment_label(:pending), do: "Ожидается"
+  defp payment_label(:review), do: "На сверке"
+  defp payment_label(:cancelled), do: "Отменена"
+  defp payment_label(:failed), do: "Ошибка"
+  defp payment_label(_), do: "Требуется проверка"
+
   defp history("history", actor, org, id), do: Journal.booking_history(actor, org, id)
-  defp history(_, _, _, _), do: {:ok, nil}
+  defp history(_, _, _, _), do: {:ok, []}
 
   defp authenticated?(socket) do
     %{actor: actor, purpose: purpose, work_token: token} = socket.assigns
     match?({:ok, %{account_id: ^actor}}, Workplace.authenticate(token, purpose))
   end
 
-  defp unavailable(socket) do
+  defp unavailable(socket), do: socket |> clear_context() |> assign(error: :access)
+
+  defp clear_context(socket) do
+    socket
+    |> clear_visit()
+    |> assign(
+      organization: nil,
+      branches: [],
+      branch: nil,
+      rows: [],
+      group_rows: [],
+      invitation: nil,
+      new_booking: nil,
+      dropped_slot: nil,
+      dropped_visit: nil,
+      calendar_data: nil,
+      feed_url: nil,
+      feed_notice: nil
+    )
+  end
+
+  defp clear_visit(socket) do
     socket
     |> subscribe_visit(nil)
     |> assign(
       visit: nil,
-      data: nil,
-      draft: nil,
+      visit_payments: [],
+      group_return: nil,
+      history: [],
+      tab: "details",
       expected: nil,
       key: nil,
-      notice: "Объект недоступен."
+      draft: "",
+      saved_comment: "",
+      visit_notice: nil,
+      field_error: nil
     )
   end
 
@@ -334,14 +582,14 @@ defmodule RitmicaWeb.WorkplaceLive do
     assign(socket, topic: topic)
   end
 
-  defp selected_day(value, now) when is_binary(value) do
+  defp selected_day(value, today) when is_binary(value) do
     case Date.from_iso8601(value) do
       {:ok, %Date{year: year} = date} when year in 1900..9998 -> date
-      _ -> DateTime.to_date(now)
+      _ -> today
     end
   end
 
-  defp selected_day(_, now), do: DateTime.to_date(now)
+  defp selected_day(_, today), do: today
 
   defp id_param(value) when is_binary(value) and byte_size(value) <= 19 do
     case Integer.parse(value) do
@@ -352,36 +600,321 @@ defmodule RitmicaWeb.WorkplaceLive do
 
   defp id_param(_), do: {:error, :invalid_input}
 
-  defp journal_filters(value) when value in [nil, ""], do: {:ok, %{}}
+  defp comment_error(comment) do
+    if String.length(comment) > 5000, do: "Введите не более 5000 символов."
+  end
 
-  defp journal_filters(value) do
-    case Map.fetch(@payment_filters, value) do
-      {:ok, status} -> {:ok, %{payment_status: status}}
-      :error -> {:error, :invalid_filters}
+  defp journal_filters(params, payments?) do
+    Enum.reduce_while(
+      [
+        {"performer", :performer_id},
+        {"staff", :performer_ids},
+        {"service", :service_id},
+        {"status", :display_status},
+        {"payment_status", :payment_status}
+      ],
+      {:ok, %{}},
+      fn {param, key}, {:ok, filters} ->
+        case filter_value(key, params[param], payments?) do
+          {:ok, nil} ->
+            {:cont, {:ok, filters}}
+
+          {:ok, {field, value}} when key == :display_status ->
+            {:cont, {:ok, Map.put(filters, field, value)}}
+
+          {:ok, value} ->
+            {:cont, {:ok, Map.put(filters, key, value)}}
+
+          error ->
+            {:halt, error}
+        end
+      end
+    )
+  end
+
+  defp filter_value(_, value, _) when value in [nil, ""], do: {:ok, nil}
+
+  defp filter_value(field, value, _) when field in [:performer_id, :service_id],
+    do: filter_result(id_param(value))
+
+  defp filter_value(:performer_ids, value, _)
+       when is_binary(value) and byte_size(value) <= 2_000 do
+    ids = value |> String.split(",") |> Enum.map(&id_param/1)
+
+    if length(ids) <= 100 && Enum.all?(ids, &match?({:ok, _}, &1)),
+      do: {:ok, Enum.map(ids, &elem(&1, 1))},
+      else: {:error, :invalid_filters}
+  end
+
+  defp filter_value(:display_status, value, _) do
+    case Enum.find(@statuses, &(Atom.to_string(&1) == value)) do
+      nil -> {:error, :invalid_filters}
+      :payment_hold -> {:ok, {:payment_hold, true}}
+      status when status in [:waiting, :acknowledged, :arrived] -> {:ok, {:attendance, status}}
+      status -> {:ok, {:status, status}}
     end
   end
+
+  defp filter_value(:payment_status, value, true),
+    do: filter_result(Map.fetch(@payment_filters, value))
+
+  defp filter_value(:payment_status, _, false), do: {:error, :forbidden}
+
+  defp filter_value(_, _, _), do: {:error, :invalid_filters}
+
+  defp filter_result({:ok, value}), do: {:ok, value}
+  defp filter_result(_), do: {:error, :invalid_filters}
+
+  defp journal_params(assigns) do
+    %{"day" => Date.to_iso8601(assigns.day), "view" => assigns.view}
+    |> maybe_param(
+      "staff",
+      assigns.filters[:performer_ids] && Enum.join(assigns.filters.performer_ids, ",")
+    )
+    |> maybe_param("service", assigns.filters[:service_id])
+    |> maybe_param(
+      "status",
+      assigns.filters[:attendance] || assigns.filters[:status] ||
+        (assigns.filters[:payment_hold] && :payment_hold)
+    )
+    |> maybe_param(
+      "color",
+      if(color_mode(assigns.params["color"]) != "status", do: assigns.params["color"])
+    )
+    |> maybe_param("performer", assigns.filters[:performer_id])
+    |> maybe_param("payment_status", assigns.filters[:payment_status])
+    |> maybe_param("from_client", assigns.params["from_client"])
+    |> maybe_param("from_group", assigns.params["from_group"])
+  end
+
+  defp maybe_param(params, _, nil), do: params
+  defp maybe_param(params, key, value), do: Map.put(params, key, to_string(value))
 
   defp journal_path(org, branch, params),
     do:
       path(
         "/admin/organizations/#{org}/branches/#{branch}/journal",
         params,
-        ~w(day view payment_status)
+        @journal_params ++ @new_params
       )
 
   defp visit_path(org, id, params),
-    do: path("/admin/organizations/#{org}/visits/#{id}", params, ~w(day view tab payment_status))
+    do:
+      path("/admin/organizations/#{org}/visits/#{id}", params, [
+        "tab",
+        "from_client",
+        "from_group" | @journal_params
+      ])
 
-  defp path(base, params, fields) do
-    case URI.encode_query(Map.take(params, fields)) do
-      "" -> base
-      query -> base <> "?" <> query
+  defp group_return(
+         org,
+         branch,
+         %{session_id: id, starts_at: starts},
+         %{"from_group" => origin} = params
+       )
+       when not is_nil(id) and origin in ["1", "journal"] do
+    context = Map.put_new(Map.take(params, @journal_params), "day", DateTime.to_date(starts))
+
+    if origin == "journal",
+      do: GroupsLive.from_journal(org.id, branch.id, id, context),
+      else: GroupsLive.session_path(org.id, branch.id, id, Map.take(context, ["day"]))
+  end
+
+  defp group_return(_, _, _, _), do: nil
+
+  defp assign_client_link(socket, actor, org, customer_id, params) do
+    case Ritmica.Customers.get(actor, org, customer_id) do
+      {:ok, customer} ->
+        client_path =
+          OperationsLive.path(org, :clients, customer.branch_id, %{"client" => customer_id})
+
+        return_path = if id_param(params["from_client"]) == {:ok, customer_id}, do: client_path
+        assign(socket, client_path: client_path, client_return: return_path)
+
+      _ ->
+        assign(socket, client_path: nil, client_return: nil)
     end
   end
 
-  defp local_time(time, zone) do
-    time |> DateTime.shift_zone!(zone) |> Calendar.strftime("%d.%m.%Y %H:%M")
+  defp path(base, params, fields) do
+    query =
+      params
+      |> Map.take(fields)
+      |> Enum.filter(fn {_, value} ->
+        (is_binary(value) && value != "") || is_struct(value, Date)
+      end)
+      |> URI.encode_query()
+
+    if query == "", do: base, else: base <> "?" <> query
   end
+
+  defp new_booking(%{role: role}, %{"new" => "1"} = params) when role != :performer,
+    do: %{"local" => params["starts"], "performer" => params["staff_id"]}
+
+  defp new_booking(_, _), do: nil
+
+  defp journal_groups(actor, org, branch, day, view, filters) do
+    if GroupsLive.enabled?(org) and !Map.has_key?(filters, :status) and
+         !Map.has_key?(filters, :payment_status) do
+      Journal.sessions(
+        actor,
+        org.id,
+        branch.id,
+        day,
+        @views[view],
+        Map.take(filters, [:performer_id, :performer_ids, :service_id])
+      )
+    else
+      {:ok, []}
+    end
+  end
+
+  defp calendar_data(_, %{role: :performer}, _, _, _, _, _, _), do: {:ok, nil}
+
+  defp calendar_data(actor, org, branch, day, view, filters, rows, groups) do
+    with {:ok, %{people: people, windows: windows}} <-
+           calendar_windows(actor, org, branch, day, view, filters) do
+      people =
+        if view == "list",
+          do: [],
+          else:
+            Enum.uniq_by(
+              people ++
+                Enum.map(rows, & &1.performer) ++
+                Enum.map(groups, &%{id: &1.session.performer_id, name: &1.trainer}),
+              & &1.id
+            )
+
+      {:ok,
+       %{
+         branch: branch.id,
+         day: Date.to_iso8601(day),
+         view: view,
+         step: branch.booking_step_minutes,
+         resources: Enum.map(people, &%{id: to_string(&1.id), title: &1.name}),
+         windows:
+           Enum.map(windows, fn window ->
+             %{
+               resourceId: to_string(window.performer_id),
+               start: calendar_time(window.from, branch),
+               end: calendar_time(window.to, branch),
+               display: "background",
+               backgroundColor: "#fff"
+             }
+           end),
+         events:
+           Enum.map(standalone_rows(rows, groups), fn %{booking: b, customer: c, performer: p} ->
+             status = row_status(b)
+
+             %{
+               id: to_string(b.id),
+               resourceId: to_string(p.id),
+               start: calendar_time(b.starts_at, branch),
+               end: calendar_time(b.ends_at, branch),
+               title: "#{c.name} · #{b.terms["service_name"]}",
+               startEditable:
+                 view != "list" && b.status == :confirmed && !b.payment_hold &&
+                   is_nil(b.session_id),
+               extendedProps: %{
+                 start: calendar_time(b.starts_at, branch),
+                 status: status,
+                 label: status_label(status),
+                 customer: c.name,
+                 service: b.terms["service_name"],
+                 performer: p.name,
+                 performer_id: p.id,
+                 service_id: b.service_id
+               }
+             }
+           end) ++ Enum.map(groups, &group_event(&1, branch))
+       }}
+    end
+  end
+
+  defp standalone_rows(rows, groups) do
+    session_ids = MapSet.new(groups, & &1.session.id)
+    Enum.reject(rows, &MapSet.member?(session_ids, &1.booking.session_id))
+  end
+
+  defp group_event(%{session: session, service: service, trainer: trainer} = row, branch) do
+    status = if session.cancelled_at, do: :cancelled, else: :confirmed
+
+    %{
+      id: "group-#{session.id}",
+      resourceId: to_string(session.performer_id),
+      start: calendar_time(session.starts_at, branch),
+      end: calendar_time(session.ends_at, branch),
+      title: service,
+      startEditable: false,
+      extendedProps: %{
+        start: calendar_time(session.starts_at, branch),
+        status: status,
+        label: group_status(row),
+        customer: service,
+        service: "Групповое занятие",
+        service_id: session.service_id,
+        performer: trainer,
+        performer_id: session.performer_id
+      }
+    }
+  end
+
+  defp group_status(%{session: %{cancelled_at: timestamp}}) when not is_nil(timestamp),
+    do: "Отменено"
+
+  defp group_status(%{session: session, remaining: remaining}),
+    do: "#{session.capacity - remaining} / #{session.capacity} мест"
+
+  defp calendar_windows(_, _, _, _, "list", _), do: {:ok, %{people: [], windows: []}}
+
+  defp calendar_windows(actor, org, branch, day, view, filters),
+    do: Journal.free_windows(actor, org.id, branch.id, day, period_size(view), filters)
+
+  # EventCalendar receives branch wall time on a UTC axis. The server resolves new
+  # local selections against the IANA zone and offers distinct offsets at DST folds.
+  defp calendar_time(datetime, branch),
+    do: local(datetime, branch.time_zone, "%Y-%m-%dT%H:%M:%SZ")
+
+  defp color_mode(value) when value in @colors, do: value
+  defp color_mode(_), do: "status"
+
+  defp controls_context(assigns) do
+    Map.take(assigns, [
+      :actor,
+      :work_token,
+      :purpose,
+      :organization,
+      :branch,
+      :day,
+      :performers,
+      :services,
+      :visit
+    ])
+  end
+
+  defp local(time, zone, format),
+    do: time |> DateTime.shift_zone!(zone) |> Calendar.strftime(format)
+
+  defp period_label("week", day),
+    do: "#{Calendar.strftime(day, "%d.%m")} – #{Calendar.strftime(Date.add(day, 6), "%d.%m.%Y")}"
+
+  defp period_label(_, day), do: Calendar.strftime(day, "%d.%m.%Y")
+  defp period_size("week"), do: 7
+  defp period_size(_), do: 1
+
+  defp row_status(%{payment_hold: true}), do: :payment_hold
+  defp row_status(%{status: :confirmed, attendance: attendance}), do: attendance
+  defp row_status(%{status: status}), do: status
+
+  defp status_label(:waiting), do: "Ожидается"
+  defp status_label(:acknowledged), do: "Подтвердил"
+  defp status_label(:arrived), do: "Пришёл"
+  defp status_label(:payment_hold), do: "Ожидает оплаты"
+  defp status_label(:confirmed), do: "Подтверждён"
+  defp status_label(:completed), do: "Завершён"
+  defp status_label(:cancelled), do: "Отменён"
+  defp status_label(:no_show), do: "Неявка"
+  defp status_label(:rescheduled), do: "Перенесён"
 
   defp event_label(:attendance_corrected), do: "Результат посещения исправлен"
   defp event_label(:comment_changed), do: "Комментарий изменён"

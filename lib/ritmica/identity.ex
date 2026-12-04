@@ -8,7 +8,7 @@ defmodule Ritmica.Identity do
 
   alias Ritmica.{Access, Audit, Organizations, Repo, Workplace}
   alias Ritmica.Identity.{Account, Invitation, Membership}
-  alias Ritmica.Organizations.Branch
+  alias Ritmica.Organizations.{Branch, Organization}
 
   @invitation_lifetime 7 * 24 * 60 * 60
 
@@ -42,6 +42,192 @@ defmodule Ritmica.Identity do
     end)
   end
 
+  def team(actor, org) do
+    Access.run(actor, org, :manage, fn _ ->
+      members =
+        Repo.all(
+          from(m in Membership,
+            join: a in Account,
+            on: a.id == m.account_id,
+            where: m.organization_id == ^org and is_nil(m.revoked_at),
+            order_by: m.id,
+            select: {m, a.name}
+          )
+        )
+
+      grants =
+        Repo.all(
+          from(g in "membership_branches",
+            where: g.organization_id == ^org,
+            select: {g.membership_id, g.branch_id}
+          )
+        )
+        |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+
+      {:ok, %{members: members, grants: grants, invitations: invitation_rows(org)}}
+    end)
+  end
+
+  def owner_invitation(actor, org) do
+    Access.run_operator(actor, fn ->
+      {:ok, Enum.find(invitation_rows(org), &(&1.role == :owner))}
+    end)
+  end
+
+  def invite_first_owner(actor, org, address, name) do
+    Access.run_operator(actor, fn ->
+      with {:ok, _} <- Organizations.lock(org),
+           false <-
+             Repo.exists?(
+               from(m in Membership,
+                 where: m.organization_id == ^org and m.role == :owner and is_nil(m.revoked_at)
+               )
+             ),
+           [] <- Enum.filter(invitation_rows(org), &(&1.role == :owner)) do
+        invite_staff(actor, org, address, name, :owner, [])
+      else
+        {:error, _} = error -> error
+        _ -> {:error, :already_invited}
+      end
+    end)
+  end
+
+  def resend_owner_invitation(actor, org, id) when is_integer(id) do
+    Access.run_operator(actor, fn ->
+      with {:ok, organization} <- Organizations.lock(org),
+           %Invitation{role: :owner, accepted_at: nil, revoked_at: nil} = invite <-
+             Repo.get_by(Invitation, organization_id: org, id: id),
+           :ok <- active_member_absent(org, invite.account_id) do
+        issue_invitation(actor, organization, invite.account_id, :owner, [], [])
+      else
+        nil -> {:error, :not_found}
+        %Invitation{} -> {:error, :stale_preview}
+        error -> error
+      end
+    end)
+  end
+
+  def resend_owner_invitation(_, _, _), do: {:error, :not_found}
+
+  def update_member_access(actor, org, id, branches, attrs) do
+    result =
+      Access.run_locked(actor, org, :manage, "FOR NO KEY UPDATE", fn _ ->
+        with {:ok, member} <-
+               Access.found(Repo.get_by(Membership, organization_id: org, id: id)),
+             true <- is_nil(member.revoked_at) and member.role in [:admin, :performer],
+             :ok <- validate_grants(org, member.role, branches),
+             fields =
+               if(member.role == :admin,
+                 do: [:view_contacts, :manage_notifications, :refund_payments, :cancel_in_bulk],
+                 else: [:view_contacts]
+               ),
+             {:ok, member} <- Repo.update(cast(member, attrs, fields)),
+             {:ok, _} <- Audit.record(actor, org, "membership.access_updated", id) do
+          Repo.delete_all(
+            from(g in "membership_branches",
+              where: g.organization_id == ^org and g.membership_id == ^id
+            )
+          )
+
+          Repo.insert_all(
+            "membership_branches",
+            Enum.map(Enum.uniq(branches), fn branch ->
+              %{organization_id: org, membership_id: id, branch_id: branch}
+            end)
+          )
+
+          {:ok, member}
+        else
+          false -> {:error, :forbidden}
+          error -> error
+        end
+      end)
+
+    case result do
+      {:ok, member} ->
+        Phoenix.PubSub.broadcast(
+          Ritmica.PubSub,
+          Workplace.access_topic(member.account_id),
+          :workplace_access_changed
+        )
+
+      _ ->
+        :ok
+    end
+
+    result
+  end
+
+  defp invitation_rows(org) do
+    now = DateTime.utc_now()
+
+    Repo.all(
+      from(i in Invitation,
+        join: a in Account,
+        on: a.id == i.account_id,
+        left_join: d in Ritmica.Mail.SystemDelivery,
+        on: d.system_purpose == "workplace_invite" and d.system_key == fragment("?::text", i.id),
+        where: i.organization_id == ^org and is_nil(i.revoked_at),
+        order_by: [desc: i.id],
+        select: %{
+          id: i.id,
+          role: i.role,
+          name: a.name,
+          recipient: d.email_recipient,
+          delivery: d.status,
+          accepted: not is_nil(i.accepted_at),
+          expired: i.expires_at <= ^now
+        }
+      )
+    )
+  end
+
+  defp validate_invited_performer(_, _, _, nil), do: :ok
+
+  defp validate_invited_performer(org, account, :performer, id) when is_integer(id) do
+    with {:ok, performer} <-
+           Access.found(Repo.get_by(Ritmica.Catalog.Performer, organization_id: org, id: id)),
+         true <- performer.account_id in [nil, account] do
+      now = DateTime.utc_now()
+
+      if Repo.exists?(
+           from(i in Invitation,
+             where:
+               i.organization_id == ^org and i.performer_id == ^id and
+                 i.account_id != ^account and is_nil(i.accepted_at) and is_nil(i.revoked_at) and
+                 i.expires_at > ^now
+           )
+         ),
+         do: {:error, :performer_already_invited},
+         else: :ok
+    else
+      false -> {:error, :performer_already_linked}
+      error -> error
+    end
+  end
+
+  defp validate_invited_performer(_, _, _, _), do: {:error, :invalid_invitation}
+
+  defp link_invited_performer(_org, _account, _role, nil), do: :ok
+
+  defp link_invited_performer(org, account, :performer, id) when is_integer(id) do
+    with {:ok, performer} <-
+           Access.found(Repo.get_by(Ritmica.Catalog.Performer, organization_id: org, id: id)),
+         true <- performer.account_id in [nil, account],
+         {:ok, _} <-
+           performer
+           |> change(account_id: account)
+           |> unique_constraint([:organization_id, :account_id])
+           |> Repo.update() do
+      :ok
+    else
+      false -> {:error, :performer_already_linked}
+      error -> error
+    end
+  end
+
+  defp link_invited_performer(_, _, _, _), do: {:error, :invalid_invitation}
+
   def invite(actor, organization_id, account_id, role, branch_ids \\ [], opts \\ [])
 
   def invite(actor, organization_id, account_id, role, branch_ids, opts)
@@ -51,7 +237,9 @@ defmodule Ritmica.Identity do
            :ok <- can_invite(actor, organization_id, role),
            {:ok, _} <- Access.found(Repo.get(Account, account_id)),
            :ok <- validate_grants(organization_id, role, branch_ids),
-           :ok <- active_member_absent(organization_id, account_id) do
+           :ok <- active_member_absent(organization_id, account_id),
+           :ok <-
+             validate_invited_performer(organization_id, account_id, role, opts[:performer_id]) do
         issue_invitation(actor, organization, account_id, role, Enum.uniq(branch_ids), opts)
       end
     end)
@@ -70,6 +258,50 @@ defmodule Ritmica.Identity do
         {:ok, Map.put(invitation, :account_id, account_id)}
       end
     end)
+  end
+
+  def invitation_details(actor, token) when is_binary(token) and byte_size(token) == 43 do
+    with %Invitation{} = invitation <- Repo.get_by(Invitation, token_hash: hash(token)),
+         {:ok, state} <- invitation_state(actor, invitation),
+         %Organization{} = org <- Repo.get(Organization, invitation.organization_id) do
+      branches =
+        Repo.all(
+          from(g in "invitation_branches",
+            join: b in Branch,
+            on: b.id == g.branch_id and b.organization_id == g.organization_id,
+            where: g.invitation_id == ^invitation.id and g.organization_id == ^org.id,
+            order_by: b.id,
+            select: b.name
+          )
+        )
+
+      {:ok, %{org: org.name, id: org.id, role: invitation.role, branches: branches, state: state}}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :invalid_invitation}
+    end
+  end
+
+  def invitation_details(_, _), do: {:error, :invalid_invitation}
+
+  defp invitation_state(actor, %{account_id: account})
+       when not is_nil(actor) and actor != account,
+       do: {:error, :wrong_account}
+
+  defp invitation_state(_, %{revoked_at: revoked}) when not is_nil(revoked),
+    do: {:error, :revoked}
+
+  defp invitation_state(actor, %{accepted_at: accepted, organization_id: org})
+       when not is_nil(accepted) do
+    if actor && active_membership(org, actor),
+      do: {:ok, :accepted},
+      else: {:error, :invalid_invitation}
+  end
+
+  defp invitation_state(_, invitation) do
+    if DateTime.compare(invitation.expires_at, DateTime.utc_now()) == :gt,
+      do: {:ok, :pending},
+      else: {:error, :expired}
   end
 
   def accept_invitation(actor, token)
@@ -219,6 +451,7 @@ defmodule Ritmica.Identity do
       organization_id: organization_id,
       account_id: account_id,
       invited_by_id: actor,
+      performer_id: opts[:performer_id],
       role: role,
       view_contacts: Keyword.get(opts, :view_contacts, false) == true,
       token_hash: hash(token),
@@ -258,7 +491,14 @@ defmodule Ritmica.Identity do
     previous = Repo.get_by(Membership, organization_id: organization_id, account_id: account_id)
     membership = previous || %Membership{organization_id: organization_id, account_id: account_id}
 
-    with {:ok, membership} <-
+    with :ok <-
+           link_invited_performer(
+             organization_id,
+             account_id,
+             invitation.role,
+             invitation.performer_id
+           ),
+         {:ok, membership} <-
            membership
            |> change(
              role: invitation.role,

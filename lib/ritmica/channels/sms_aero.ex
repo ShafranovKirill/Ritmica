@@ -2,6 +2,16 @@ defmodule Ritmica.Channels.SMSAero do
   @moduledoc false
   alias Ritmica.Channels.HTTP
 
+  def configured?(org) do
+    case settings(org) do
+      %{login: login, api_key: key, sign: sign} ->
+        Enum.all?([login, key, sign], &(is_binary(&1) and &1 != ""))
+
+      _ ->
+        false
+    end
+  end
+
   def send(org, phone, text) do
     case settings(org) do
       %{login: login, api_key: key, sign: sign} ->

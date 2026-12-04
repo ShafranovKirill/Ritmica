@@ -37,6 +37,7 @@ defmodule Ritmica.Notifications.Delivery do
 
     field(:provider_id, :string)
     field(:email_recipient, :string)
+    field(:recipient_hint, :string)
     field(:email_attempts, :integer, default: 0)
     field(:email_result, :string)
     field(:recipient_version, :string)

@@ -35,7 +35,7 @@ defmodule Ritmica.EmailContacts do
 
   import Ecto.Query
 
-  alias Ritmica.{ClientLogin, EmailAudit, EmailChallenges, EmailIdentity, Repo}
+  alias Ritmica.{Access, ClientLogin, Customers, EmailAudit, EmailChallenges, EmailIdentity, Repo}
   alias Ritmica.Customers.Customer
   alias Ritmica.Identity.Account
   alias __MODULE__.{Draft, Preference}
@@ -215,6 +215,19 @@ defmodule Ritmica.EmailContacts do
       {:ok, _} -> :ok
       error -> error
     end
+  end
+
+  def staff_status(actor, org, id) do
+    Access.run(actor, org, :member, fn member ->
+      with true <- Access.contacts?(member),
+           {:ok, _} <- Customers.scoped_customer(member, id) do
+        contact = for_booking(%{customer_id: id, organization_id: org})
+        {:ok, contact && %{address: contact.address, verified: true}}
+      else
+        false -> {:error, :forbidden}
+        error -> error
+      end
+    end)
   end
 
   def for_booking(%{customer_id: customer, organization_id: org}) do
