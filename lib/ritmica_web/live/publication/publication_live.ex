@@ -67,7 +67,18 @@ defmodule RitmicaWeb.PublicationLive do
     org = id(raw)
 
     socket =
-      if socket.assigns[:org] == org, do: socket, else: assign(socket, values: nil, revision: nil)
+      if socket.assigns[:org] == org do
+        socket
+      else
+        socket =
+          Enum.reduce(
+            socket.assigns.uploads.logo.entries,
+            socket,
+            &cancel_upload(&2, :logo, &1.ref)
+          )
+
+        assign(socket, values: nil, revision: nil, selection: %{}, embed: "button", notice: nil)
+      end
 
     {:noreply,
      socket
@@ -148,12 +159,13 @@ defmodule RitmicaWeb.PublicationLive do
     do: update(socket, :values, &Map.put(&1, "logo", nil))
 
   defp edit("ready", %{"revision" => raw}, socket) do
-    %{data: data, actor: actor, org: org, values: values} = socket.assigns
+    %{data: data, actor: actor, org: org, values: values, revision: revision} = socket.assigns
 
     with true <-
-           socket.assigns.live_action == :staff && data.page && socket.assigns.tab == "preview" &&
-             socket.assigns.revision == data.page.revision && values == values(data),
-         revision when is_integer(revision) <- id(raw),
+           socket.assigns.live_action == :staff && data.org.id == org && data.page &&
+             socket.assigns.tab == "preview" && revision == data.page.revision &&
+             values == values(data) && socket.assigns.uploads.logo.entries == [],
+         ^revision <- id(raw),
          {:ok, _} <- Publication.mark_ready(actor, org, revision) do
       socket |> refresh() |> assign(notice: "Черновик передан оператору.")
     else

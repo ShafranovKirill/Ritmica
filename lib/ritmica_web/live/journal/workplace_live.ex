@@ -566,7 +566,7 @@ defmodule RitmicaWeb.WorkplaceLive do
     |> Map.merge(
       Map.take(
         assigns.params,
-        ~w(from_conversion connection from to before client_q client_cursor client_tab client_before)
+        ~w(from_conversion conversion_branch connection from to before client_q client_cursor client_tab client_before)
       )
     )
   end
@@ -577,11 +577,18 @@ defmodule RitmicaWeb.WorkplaceLive do
   defp conversion_return(org, %{"from_conversion" => "1"} = params) do
     if GrowthLive.advertising_sections(org) != [] do
       filters = Map.take(params, ~w(connection from to before))
-      GrowthLive.path(org.id, :conversions, nil, filters)
+      GrowthLive.path(org.id, :conversions, id_param_value(params["conversion_branch"]), filters)
     end
   end
 
   defp conversion_return(_, _), do: nil
+
+  defp id_param_value(value) do
+    case id_param(value) do
+      {:ok, id} -> id
+      _ -> nil
+    end
+  end
 
   defp group_return(
          org,

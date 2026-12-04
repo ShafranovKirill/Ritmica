@@ -25,6 +25,7 @@ defmodule RitmicaWeb.JournalPaths do
         "client_before",
         "from_group",
         "from_conversion",
+        "conversion_branch",
         "connection",
         "from",
         "to",

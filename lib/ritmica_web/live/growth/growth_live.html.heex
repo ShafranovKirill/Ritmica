@@ -31,7 +31,7 @@
           </AdminFields.page_header>
 
           <nav class="work-tabs" aria-label="Разделы">
-            <.link :for={{item, title} <- @data.sections} patch={path(org.id, item, branch && branch.id)}
+            <.link :for={{item, title} <- @data.sections} patch={path(org.id, item, branch && branch.id, tab_params(section, item, @params))}
               aria-current={if item == section, do: "page"}>{title}</.link>
           </nav>
 
@@ -130,8 +130,8 @@
             <h2>Каналы маркетинговых кампаний</h2>
             <div class="admin-actions">
               <button :for={{label, raw} <- @channels} type="button" class="work-button work-outline"
-                phx-click="channel" phx-value-channel={raw} phx-value-enabled={to_string(!@data.campaign_channels[channel(raw)])}>
-                {if @data.campaign_channels[channel(raw)], do: "Отключить", else: "Включить"} {label}
+                phx-click="channel" phx-value-channel={raw} phx-value-enabled={to_string(!@data.campaign_channels[CampaignComposer.channel(raw)])}>
+                {if @data.campaign_channels[CampaignComposer.channel(raw)], do: "Отключить", else: "Включить"} {label}
               </button>
             </div>
           </section>
@@ -291,34 +291,7 @@
                 </table>
               </div>
             </section>
-            <section :if={section == :conversions && @data.conversions} class="work-card admin-card admin-stack">
-              <div class="growth-heading">
-                <h2>События визитов</h2>
-                <button type="button" phx-click="refresh" class="work-button work-outline">Обновить</button>
-              </div>
-              <dl :if={@data.report.campaigns != []} class="growth-metrics">
-                <div><dt>Записи кампаний</dt><dd>{Enum.sum_by(@data.report.campaigns, & &1.confirmed)}</dd></div>
-                <div><dt>Посещения</dt><dd>{Enum.sum_by(@data.report.campaigns, & &1.attended)}</dd></div>
-                <% costs = Enum.flat_map(@data.report.campaigns, &List.wrap(&1.spend_minor)) %>
-                <div><dt>Загруженные расходы</dt><dd>{if costs == [], do: "Нет данных", else: booking_price(Enum.sum(costs), @data.report.currency)}</dd></div>
-              </dl>
-              <p :if={@data.conversions.rows == []} class="work-empty">За выбранный период событий нет.</p>
-              <div :if={@data.conversions.rows != []} class="growth-table">
-                <table>
-                  <thead><tr><th>Событие</th><th>Дата</th><th>Источник</th><th>Состояние</th><th>Запись</th></tr></thead>
-                  <tbody>
-                    <tr :for={row <- @data.conversions.rows}>
-                      <td>{label(@goals, row.kind)}</td><td>{row.date |> DateTime.shift_zone!(@data.zone) |> Calendar.strftime("%d.%m.%Y %H:%M")}</td>
-                      <td>{row.tags["utm_source"] || row.campaign_id || "—"}</td>
-                      <td><SaladUI.Badge.badge class="work-badge">{status(row.status)}</SaladUI.Badge.badge></td>
-                      <td><.link navigate={conversion_visit(@data, row.booking_id, @params)} class="work-inline-link">Визит №{row.booking_id}</.link></td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-              <.link :if={@data.conversions.next} patch={towards(@data, %{"connection" => @data.selected.id, "from" => @data.from,
-                "to" => @data.to, "before" => @data.conversions.next})} class="work-inline-link">Следующая страница</.link>
-            </section>
+            <Conversions.results :if={section == :conversions && @data[:conversions]} data={@data} params={@params} goals={@goals} />
           </div>
 
           <dialog :if={(@params["new"] == "1" && org.role == :owner && section in [:categories, :segments, :loyalty, :campaigns]) ||
@@ -356,34 +329,17 @@
                 <label class="work-check"><input type="checkbox" name="combinable" value="true" checked={@draft["combinable"] == "true"} /> Можно совмещать</label>
                 <button class="work-button work-primary">Сохранить</button>
               </form>
-              <div :if={section == :campaigns} class="admin-stack">
-                <p :if={@data.segments == []} class="work-empty">Сначала сохраните сегмент.</p>
-                <form :if={@data.segments != [] && !@preview} id="growth-campaign" phx-submit="preview" class="admin-stack">
-                  <.field name="segment" label="Сегмент" type="select" value={@draft["segment"]} options={[{"Выберите сегмент", ""} | options(@data.segments)]} required />
-                  <.field name="channel" label="Канал" type="select" value={@draft["channel"] || "sms"} options={@channels} required />
-                  <.field name="body" label="Сообщение" type="textarea" value={@draft["body"]} maxlength="500" required />
-                  <button class="work-button work-primary">Проверить аудиторию</button>
-                </form>
-                <section :if={@preview} class="work-card admin-card admin-stack" id="growth-preview">
-                  <h3>Предпросмотр рассылки</h3>
-                  <p class="work-hint">{label(options(@data.segments), @preview.segment)} · {label(@channels, @preview.channel)}</p>
-                  <p class="growth-message">{@preview.body}</p>
-                  <dl class="growth-metrics">
-                    <div><dt>К отправке</dt><dd>{Map.get(@preview.counts, nil, 0)}</dd></div>
-                    <div><dt>Нет согласия на маркетинг</dt><dd>{Map.get(@preview.counts, "consent", 0)}</dd></div>
-                    <div><dt>Нет доступного адресата</dt><dd>{Map.get(@preview.counts, "destination", 0)}</dd></div>
-                  </dl>
-                  <p :if={!@preview.enabled} class="work-alert" role="status">{message(@preview.channel_error)}</p>
-                  <p :if={length(@preview.rows) > 1000} class="work-alert" role="status">В сегменте больше 1000 клиентов. Уточните условия отбора.</p>
-                  <div class="admin-actions">
-                    <button :if={@preview.enabled && length(@preview.rows) <= 1000} type="button" phx-click="launch"
-                      class="work-button work-primary" phx-disable-with="Запускаем…">
-                      Запустить для {Map.get(@preview.counts, nil, 0)}
-                    </button>
-                    <button type="button" phx-click="edit-campaign" class="work-button work-outline">Изменить</button>
-                  </div>
-                </section>
-              </div>
+              <.live_component
+                :if={section == :campaigns}
+                module={CampaignComposer}
+                id={"campaign-#{org.id}-#{branch && branch.id}-#{@key}"}
+                actor={@actor}
+                work_token={@work_token}
+                org={org.id}
+                branch={branch && branch.id}
+                key={@key}
+                segments={@data.segments}
+              />
               <div :if={section == :connections} class="admin-stack">
                 <p>Прекратится отправка новых целей и загрузка расходов. История останется доступной в отчётах.</p>
                 <button type="button" phx-click="disconnect" phx-value-connection={@data.active.id} class="work-button work-primary">Подтвердить отключение</button>

@@ -1,7 +1,7 @@
 .booking-body { margin: 0; background: #f5f3f4; color: #26212b; font: 16px/1.5 system-ui, sans-serif; }
-.booking-body *, .booking-preview * { box-sizing: border-box; }
+.booking-body *, .booking-page-preview * { box-sizing: border-box; }
 .booking-page { --booking-accent: #593f70; --booking-soft: color-mix(in srgb, var(--booking-accent) 10%, #fff); max-width: 38rem; min-height: 100dvh; background: #fff; margin: auto; display: flex; flex-direction: column; color: #26212b; }
-.booking-preview { min-height: 24rem; width: 100%; border: 1px solid #e8e3ea; border-radius: 1rem; overflow: hidden; }
+.booking-page-preview { min-height: 24rem; width: 100%; border: 1px solid #e8e3ea; border-radius: 1rem; overflow: hidden; }
 .booking-embedded { background: #fff; }
 .booking-brand { display: flex; gap: 1rem; align-items: flex-start; padding: 1.65rem 1.5rem; border-bottom: 1px solid #ebe7ed; background: var(--booking-soft); }
 .booking-brand h1 { font-size: clamp(1.35rem, 4vw, 1.8rem); line-height: 1.2; margin: 0; overflow-wrap: anywhere; }

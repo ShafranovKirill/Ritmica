@@ -3,7 +3,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
   import Ritmica.SchedulingFixtures
-  import Ritmica.WorkplaceFixtures, only: [capture_workplace_mail: 0, staff_conn: 2]
+  import Ritmica.WorkplaceFixtures, only: [capture_workplace_mail: 0, staff_conn: 2, work_conn: 3]
 
   @endpoint RitmicaWeb.Endpoint
 
@@ -47,6 +47,29 @@ defmodule Ritmica.FinanceWorkplaceTest do
            |> form("#finance-issue", values: %{customer: s.customer.id, type: template.id})
            |> render_submit() =~ "Операция сохранена"
 
+    assert {:ok, another} =
+             Ritmica.Customers.create(actor, org, branch, %{
+               name: "Другой клиент",
+               phone: "+79991234568"
+             })
+
+    assert issue
+           |> form("#finance-issue", values: %{customer: another.id, type: template.id})
+           |> render_change()
+
+    assert issue
+           |> form("#finance-issue", values: %{customer: another.id, type: template.id})
+           |> render_submit() =~ "Операция сохранена"
+
+    assert issue
+           |> form("#finance-issue", values: %{customer: another.id, type: template.id})
+           |> render_submit() =~ "Операция сохранена"
+
+    assert {:ok, %{rows: [%{id: other_pass, available: 3}]}} =
+             Registries.list(actor, org, :passes, %{branch_id: branch, customer_id: another.id})
+
+    assert {:ok, %{entries: [%{delta: 3}]}} = Ritmica.Passes.history(actor, org, other_pass)
+
     assert {:ok, [pass_visit]} =
              Bookings.book(actor, org, "visit-covered-by-pass", s.customer.id, [
                selection(s, moment(s, ~T[11:00:00]), trainer)
@@ -61,9 +84,9 @@ defmodule Ritmica.FinanceWorkplaceTest do
     assert pass_ui |> form("#visit-finance-pass") |> render_submit() =~ "Зарезервировано"
 
     assert {:ok, %{rows: [%{available: 2}]}} =
-             Registries.list(actor, org, :passes, %{branch_id: branch})
+             Registries.list(actor, org, :passes, %{branch_id: branch, customer_id: s.customer.id})
 
-    assert {:ok, _} =
+    assert {:ok, certificate} =
              Ritmica.Certificates.issue(actor, org, "card", s.customer.id, 50_000, "RUB", %{
                expires_on: nil,
                partial: true,
@@ -84,6 +107,12 @@ defmodule Ritmica.FinanceWorkplaceTest do
     assert unpaid_html =~ "/visits/#{card_visit}"
 
     assert card_ui |> form("#visit-finance-cash") |> render_submit() =~ "Оплата на месте"
+
+    assert {:ok, %{certificate: %{available_minor: 10_000}, entries: entries}} =
+             Ritmica.Certificates.history(actor, org, certificate.id)
+
+    assert Enum.map(entries, & &1.delta_minor) == [50_000, -40_000]
+
     assert {:ok, [%{amount_minor: 110_000} = cash]} = Payments.journal(actor, org, branch)
 
     assert {:ok, payments, _} = live(conn, FinanceLive.path(org, :payments, branch))
@@ -97,18 +126,25 @@ defmodule Ritmica.FinanceWorkplaceTest do
     assert payments |> element("#finance-row-#{cash.attempt_id}") |> render_click() =~
              "Оформить возврат"
 
-    params = %{
-      "values" => %{
-        "booking" => "#{card_visit}",
-        "amount" => "100",
-        "reason" => "Возврат на месте"
-      }
-    }
-
+    refund_selector = "#finance-refund-#{card_visit}"
+    refund_values = %{amount: "100", reason: "Возврат на месте"}
     operation_path = assert_patch(payments)
-    assert render_submit(payments, "refund", params) =~ "Операция сохранена"
+
+    assert payments
+           |> form(refund_selector, values: %{refund_values | amount: "5000"})
+           |> render_submit() =~ "Сумма превышает доступный остаток"
+
+    assert payments |> form(refund_selector, values: refund_values) |> render_submit() =~
+             "Операция сохранена"
+
     assert {:ok, remounted, _} = live(conn, operation_path)
-    assert render_submit(remounted, "refund", params) =~ "Операция сохранена"
+
+    assert remounted |> form(refund_selector, values: refund_values) |> render_submit() =~
+             "Операция сохранена"
+
+    assert {:ok, %{entries: [%{refundable_minor: 100_000, refunds: [%{amount_minor: 10_000}]}]}} =
+             Payments.operation_details(actor, org, branch, cash.attempt_id)
+
     assert Repo.aggregate(Refund, :count) == 1
     assert Repo.aggregate(CashEntry, :count) == 2
 
@@ -151,5 +187,23 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
     assert denied =~ "Нет доступа"
     refute denied =~ "Возврат на месте"
+    branch2 = add_branch(s, "Соседний филиал")
+    cash_path = FinanceLive.path(org, :cash, branch, %{"source" => "cash", "after" => cash.id})
+    assert {:ok, ledger, _} = live(conn, cash_path)
+    render_click(element(ledger, "#finance-row-#{refund.id}"))
+    assert assert_patch(ledger) =~ "cash_entry=#{refund.id}"
+    assert has_element?(ledger, ~s([data-return-focus="finance-row-#{refund.id}"]))
+    render_click(element(ledger, "[data-group-close]"))
+    assert_patch(ledger, cash_path)
+    assert has_element?(ledger, "#finance-row-#{refund.id}")
+    assert {:ok, _, empty} = live(conn, FinanceLive.path(org, :cash, branch2.id))
+    assert empty =~ "В реестре пока нет записей"
+
+    operator_conn = work_conn(s.operator, "finance-operator@example.test", "operator")
+    stores = "/operator/organizations/#{org}/payment-stores"
+    assert {:ok, _, stores_html} = live(operator_conn, stores)
+    assert stores_html =~ "Зарегистрировать магазин"
+    assert {:error, {:redirect, %{to: "/operator/sign-in"}}} = live(conn, stores)
+    assert {:error, {:redirect, %{to: "/admin/sign-in"}}} = live(operator_conn, cash_path)
   end
 end

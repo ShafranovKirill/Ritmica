@@ -6,7 +6,8 @@ defmodule RitmicaWeb.FinanceLive do
 
   alias Ritmica.{Access, BenefitTypes, Catalog, Certificates, Customers, Organizations, Passes}
   alias Ritmica.{Payments, Registries, Workplace}
-  alias Ritmica.Payments.{Fiscal, Refunds}
+  alias RitmicaWeb.FinanceLive.{Issue, Ledger, RefundForm}
+  alias Ritmica.Payments.Fiscal
   alias Ritmica.Scheduling.Calendar
 
   @finance [
@@ -53,7 +54,6 @@ defmodule RitmicaWeb.FinanceLive do
        data: nil,
        notice: nil,
        error: nil,
-       result: nil,
        draft: %{},
        search: "",
        key: Ecto.UUID.generate(),
@@ -72,7 +72,6 @@ defmodule RitmicaWeb.FinanceLive do
        params: params,
        error: nil,
        notice: nil,
-       result: nil,
        draft: %{},
        search: "",
        key: action_key(params)
@@ -89,8 +88,10 @@ defmodule RitmicaWeb.FinanceLive do
 
   @impl true
   def handle_info(:workplace_access_changed, socket) do
-    {:noreply, socket |> assign(draft: %{}, search: "", result: nil) |> refresh()}
+    {:noreply, socket |> assign(draft: %{}, search: "") |> refresh()}
   end
+
+  def handle_info(:finance_record_changed, socket), do: {:noreply, refresh(socket)}
 
   @impl true
   def handle_event(event, params, socket) do
@@ -99,42 +100,23 @@ defmodule RitmicaWeb.FinanceLive do
   end
 
   defp refresh(socket) do
-    %{actor: actor, purpose: purpose, work_token: token} = a = socket.assigns
+    %{actor: actor, work_token: token} = a = socket.assigns
 
-    case Workplace.authenticate(token, purpose) do
+    case Workplace.authenticate(token, "staff") do
       {:ok, %{account_id: ^actor}} ->
         case load(a) do
           {:ok, data} -> assign(socket, data: data, load_error: nil)
-          {:error, error} -> assign(socket, data: nil, load_error: message(error), result: nil)
+          {:error, error} -> assign(socket, data: nil, load_error: message(error))
         end
 
       _ ->
         socket
-        |> assign(data: nil, result: nil)
-        |> redirect(to: "/#{if purpose == "staff", do: "admin", else: "operator"}/sign-in")
+        |> assign(data: nil)
+        |> redirect(to: "/admin/sign-in")
     end
   rescue
     DBConnection.ConnectionError ->
-      assign(socket, data: nil, load_error: "Ошибка загрузки. Повторите запрос.", result: nil)
-  end
-
-  defp load(%{actor: actor, purpose: "operator", params: %{"org" => raw}}) do
-    with org when not is_nil(org) <- id(raw),
-         {:ok, organization} <- Organizations.get_for_operator(actor, org),
-         {:ok, stores} <- Payments.stores(actor, org, :operator) do
-      {:ok,
-       %{
-         org: organization,
-         stores: stores,
-         title: "Платёжные магазины",
-         branch: nil,
-         branches: [],
-         section: :stores
-       }}
-    else
-      nil -> {:error, :not_found}
-      error -> error
-    end
+      assign(socket, data: nil, load_error: "Ошибка загрузки. Повторите запрос.")
   end
 
   defp load(%{actor: actor, params: params} = a) do
@@ -176,37 +158,8 @@ defmodule RitmicaWeb.FinanceLive do
     end
   end
 
-  defp load_section(:cash, org, branch, a) do
-    with {:ok, period} <- period(a.params, branch),
-         {:ok, page} <-
-           Payments.journal(
-             a.actor,
-             org.id,
-             branch.id,
-             Map.merge(period, %{
-               after_id: id(a.params["after"]) || 0,
-               source: %{"cash" => :cash, "online" => :online}[a.params["source"]]
-             })
-           ) do
-      {:ok, page}
-    end
-  end
-
-  defp load_section(section, org, branch, a) when section in [:payments, :receipts] do
-    with {:ok, period} <- period(a.params, branch) do
-      opts =
-        Map.merge(period, %{
-          branch_id: branch.id,
-          after_id: id(a.params["after"]) || 0,
-          status: status(a.params["status"])
-        })
-
-      with {:ok, page} <- Registries.list(a.actor, org.id, section, opts) do
-        {:ok,
-         Map.put(page, :detail, detail(a.actor, org.id, branch.id, section, a.params["detail"]))}
-      end
-    end
-  end
+  defp load_section(section, org, branch, a) when section in [:cash, :payments, :receipts],
+    do: Ledger.load(section, org, branch, a.actor, a.params)
 
   defp load_section(section, org, branch, a) when section in [:passes, :certificates] do
     opts = %{
@@ -230,44 +183,25 @@ defmodule RitmicaWeb.FinanceLive do
          types: types,
          stores: stores,
          people:
-           selected_customer(
+           Issue.selected_customer(
              people.rows,
              a.actor,
              org.id,
              branch.id,
-             id(a.params["customer"]) || id(a.draft["customer"])
+             id(a.params["customer"])
            ),
          detail: detail(a.actor, org.id, branch.id, section, a.params["detail"])
        })}
     end
   end
 
-  defp selected_customer(people, _, _, _, nil), do: people
-
-  defp selected_customer(people, actor, org, branch, customer) do
-    with false <- Enum.any?(people, &(&1.id == customer)),
-         {:ok, %{branch_id: ^branch} = person} <- Customers.get(actor, org, customer) do
-      [person | people]
-    else
-      _ -> people
-    end
-  end
-
   defp detail(_, _, _, _, nil), do: nil
-
-  defp detail(actor, org, branch, :payments, raw) do
-    case Payments.operation_details(actor, org, branch, id(raw)) do
-      {:ok, data} -> data
-      _ -> :missing
-    end
-  end
 
   defp detail(actor, org, branch, section, raw) do
     with record when is_integer(record) <- id(raw),
-         {:ok, %{rows: [row]}} <-
+         {:ok, %{rows: [_]}} <-
            Registries.list(actor, org, section, %{branch_id: branch, id: record}) do
       case section do
-        :receipts -> row
         :passes -> history(Passes.history(actor, org, record))
         :certificates -> history(Certificates.history(actor, org, record))
       end
@@ -295,50 +229,6 @@ defmodule RitmicaWeb.FinanceLive do
   defp command("draft", %{"values" => values}, socket), do: assign(socket, draft: values)
 
   defp command(
-         "register-store",
-         %{"values" => values},
-         %{assigns: %{data: %{section: :stores, org: org}}} = socket
-       ) do
-    receipt =
-      if values["fiscal"] == "provider",
-        do: %{"mode" => "provider", "vat_code" => integer(values["vat"])},
-        else: %{"mode" => "manual"}
-
-    attrs = %{
-      provider: values["provider"],
-      account_ref: values["account_ref"],
-      secret_ref: values["secret_ref"],
-      mode: values["mode"],
-      receipt_settings: receipt
-    }
-
-    write(
-      socket,
-      Map.delete(values, "secret_ref"),
-      Payments.register_store(socket.assigns.actor, org.id, attrs)
-    )
-  end
-
-  defp command(
-         "activate-store",
-         %{"id" => raw, "active" => value},
-         %{assigns: %{data: %{section: :stores, org: org, stores: stores}}} = socket
-       )
-       when value in ["true", "false"] do
-    case Enum.find(stores, &(&1.id == id(raw))) do
-      nil ->
-        assign(socket, error: message(:not_found))
-
-      store ->
-        write(
-          socket,
-          %{},
-          Payments.set_store_active(socket.assigns.actor, org.id, store.id, value == "true")
-        )
-    end
-  end
-
-  defp command(
          "save-policy",
          %{"values" => values},
          %{assigns: %{data: %{section: :checkout, org: org, services: services}}} = socket
@@ -349,41 +239,6 @@ defmodule RitmicaWeb.FinanceLive do
       write(socket, values, Payments.set_prepaid(socket.assigns.actor, org.id, service, terms))
     else
       _ -> assign(socket, error: message(:invalid_input), draft: values)
-    end
-  end
-
-  defp command(
-         "refund",
-         %{"values" => values},
-         %{assigns: %{data: %{section: :payments, org: org, detail: %{entries: entries}}}} =
-           socket
-       ) do
-    with booking when is_integer(booking) <- id(values["booking"]),
-         true <- Enum.any?(entries, &(&1.share.booking_id == booking and &1.share.active)),
-         amount when is_integer(amount) <- minor(values["amount"]) do
-      write(
-        socket,
-        values,
-        Access.run_in_block(
-          socket.assigns.actor,
-          org.id,
-          :member,
-          :payments,
-          fn _ ->
-            Refunds.decide(
-              socket.assigns.actor,
-              org.id,
-              "#{socket.assigns.key}:#{booking}",
-              booking,
-              amount,
-              values["reason"]
-            )
-          end,
-          "FOR NO KEY UPDATE"
-        )
-      )
-    else
-      _ -> assign(socket, draft: values, error: message(:invalid_input))
     end
   end
 
@@ -424,47 +279,16 @@ defmodule RitmicaWeb.FinanceLive do
     end
   end
 
-  defp command(
-         "issue",
-         %{"values" => values},
-         %{assigns: %{params: params, data: %{section: section, org: org, branch: branch}}} =
-           socket
-       )
-       when section in [:passes, :certificates] do
-    store = if params["new"] == "sell", do: id(values["store"])
-
-    with type when is_integer(type) <- id(values["type"]),
-         customer when is_integer(customer) <- id(values["customer"]),
-         true <- params["new"] in ["issue", "sell"],
-         true <- params["new"] != "sell" or is_integer(store) do
-      result =
-        BenefitTypes.issue(
-          socket.assigns.actor,
-          org.id,
-          branch.id,
-          socket.assigns.key,
-          type,
-          customer,
-          store
-        )
-
-      write(socket, values, result)
-    else
-      _ -> assign(socket, draft: values, error: message(:invalid_input))
-    end
-  end
-
   defp command("retry", _, socket), do: socket
   defp command("refresh", _, socket), do: socket
   defp command(_, _, socket), do: socket
 
-  defp write(socket, values, {:ok, result}) do
+  defp write(socket, values, {:ok, _}) do
     socket
     |> assign(
       notice: "Операция сохранена.",
       error: nil,
-      draft: values,
-      result: if(is_map(result) and Map.has_key?(result, :payment_reference), do: result)
+      draft: values
     )
     |> refresh()
   end
@@ -525,30 +349,16 @@ defmodule RitmicaWeb.FinanceLive do
     end
   end
 
-  defp period(params, branch) do
-    with {:ok, from} <- parse_date(params["from"]),
-         {:ok, until} <- parse_date(params["until"]),
-         true <- is_nil(from) or is_nil(until) or Date.compare(from, until) != :gt do
-      {:ok,
-       %{
-         from: if(from, do: elem(Calendar.bounds(from, branch), 0)),
-         until: if(until, do: elem(Calendar.bounds(until, branch), 1))
-       }}
-    else
-      _ -> {:error, :invalid_filters}
-    end
-  end
+  def parse_date(value) when value in [nil, ""], do: {:ok, nil}
 
-  defp parse_date(value) when value in [nil, ""], do: {:ok, nil}
-
-  defp parse_date(value) when is_binary(value) and byte_size(value) == 10 do
+  def parse_date(value) when is_binary(value) and byte_size(value) == 10 do
     case Date.from_iso8601(value) do
       {:ok, %{year: year} = date} when year in 1900..9998 -> {:ok, date}
       _ -> {:error, :invalid_date}
     end
   end
 
-  defp parse_date(_), do: {:error, :invalid_date}
+  def parse_date(_), do: {:error, :invalid_date}
 
   defp optional_minor(value) when value in [nil, ""], do: {:ok, nil}
 
@@ -560,7 +370,7 @@ defmodule RitmicaWeb.FinanceLive do
   defp integer("0"), do: 0
   defp integer(value), do: id(value)
 
-  defp status(raw, statuses \\ @statuses),
+  def status(raw, statuses \\ @statuses),
     do: Enum.find_value(statuses, fn {key, _} -> if to_string(key) == raw, do: key end)
 
   def label(status), do: Keyword.get(@statuses, status, extra_label(status))
@@ -593,14 +403,6 @@ defmodule RitmicaWeb.FinanceLive do
       date |> DateTime.shift_zone!(branch.time_zone) |> Elixir.Calendar.strftime("%d.%m.%Y %H:%M")
 
   defp amount(%{amount_minor: amount, currency: currency}), do: booking_price(amount, currency)
-
-  defp sale_types(data, mode) do
-    Enum.filter(data.types, fn t ->
-      ((data.section == :passes and t.kind == :pass) or
-         (data.section == :certificates and t.kind == :certificate)) and
-        (mode != "sell" or (t.kind == :pass and t.currency == "RUB" and is_integer(t.price_minor)))
-    end)
-  end
 
   defp operation_name(value) do
     case String.split(value, ":", parts: 2) |> hd() do
@@ -654,6 +456,9 @@ defmodule RitmicaWeb.FinanceLive do
 
   defp record_label(%{status: status}), do: label(status)
 
+  defp sheet_focus(%{"return_cash" => "1", "cash_entry" => value}),
+    do: "finance-row-#{value}"
+
   defp sheet_focus(%{"detail" => value}), do: "finance-row-#{value}"
   defp sheet_focus(%{"new" => "pass"}), do: "finance-open-type"
   defp sheet_focus(%{"new" => mode}), do: "finance-open-#{mode}"
@@ -668,14 +473,14 @@ defmodule RitmicaWeb.FinanceLive do
   defp sheet_title(:certificates, params), do: "Сертификат №#{params["detail"]}"
   defp sheet_title(_, _), do: "Операция"
 
-  defp type_summary(%{kind: :pass} = row) do
+  def type_summary(%{kind: :pass} = row) do
     price =
       if row.price_minor, do: " · " <> booking_price(row.price_minor, row.currency), else: ""
 
     "#{row.terms["visits"]} посещений" <> price
   end
 
-  defp type_summary(row), do: booking_price(row.nominal_minor, row.currency)
+  def type_summary(row), do: booking_price(row.nominal_minor, row.currency)
 
   defp signed_amount(value, currency) do
     prefix = if value < 0, do: "−", else: "+"

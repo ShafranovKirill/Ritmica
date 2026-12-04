@@ -20,10 +20,23 @@
 | Студия | `/admin/organizations/:org/settings/:section`, карточка сотрудника и рабочее расписание под `branches/:branch` | `StudioLive` выбирает раздел и филиал. Формы справочников, команды, филиалов, правил и интервалов адресуют события собственному редактору. Карточку сотрудника и календарь графика открывают `StaffProfileLive` и `WorkScheduleLive`. |
 | Операции | `/admin/organizations/:org/operations/:section` | `OperationsLive` выбирает раздел и доступный филиал. Обмен XLSX обслуживает `OperationsLive.Exchange`. |
 | Группы | `/admin/organizations/:org/branches/:branch/groups` | `GroupsLive` выбирает неделю, серию или занятие по URL и проверяет блок, роль и филиал. Даты, замена тренера и карточка занятия имеют собственные обработчики. |
-| Финансы | `/admin/organizations/:org/finance/:section`, `/operator/organizations/:org/payment-stores` | Касса и абонементы сохраняют права кабинета. Магазины остаются в операторской сессии. |
-| CRM и реклама | `/admin/organizations/:org/crm/:section`, `advertising/:section` | Текущие события `GrowthLive` и проверки роли, филиала и включённых блоков. |
+| Финансы | `/admin/organizations/:org/finance/:section`, `/operator/organizations/:org/payment-stores` | `FinanceLive` работает в сессии кабинета с проверкой филиала, `StoresLive` обслуживает магазины в операторской сессии. |
+| CRM и реклама | `/admin/organizations/:org/crm/:section`, `advertising/:section` | `GrowthLive` проверяет роль, филиал и блок. Редактор кампании принимает собственные события. Чтение конверсий отделено от записи подключений и импорта. |
 | Публикация | `/admin/organizations/:org/online-booking`, `/operator/organizations/:org/site/editor` | `PublicationLive` сохраняет отдельные входы владельца и оператора и проверки ревизий. |
-| Оператор | `/operator/`, `drafts/:id`, `organizations/:id`, `organizations/:id/site` | События создания, блоков и выпуска остаются в `OperatorLive` в операторской сессии. |
+| Оператор | `/operator/`, `drafts/:id`, `organizations/:id`, `organizations/:id/site` | `OperatorLive` ведёт подключение организации и изменение блоков. `SiteLive` владеет адресами, проверкой черновика, выпуском и откатом. Оба маршрута требуют операторской сессии. |
+
+## Финансы, рост и публикация
+
+| Маршрут и действие | Владелец состояния и результат |
+| --- | --- |
+| `/operator/organizations/:org/payment-stores` · `register-store`, `activate-store` | `StoresLive` проверяет сессию оператора и доступ к организации, вызывает команды магазинов. Ссылка возвращает к организации. |
+| `/admin/organizations/:org/finance/cash`, `payments`, `receipts` · `filters`, открытие операции, `refresh` | `FinanceLive` владеет филиалом, периодом, фильтром и курсором из URL. `FinanceLive.Ledger` читает строки и детали в этой области. Переход из кассы передаёт `detail` платежа и `cash_entry` исходной кассовой строки. Закрытие восстанавливает URL фильтра и фокус на строке. |
+| `/finance/payments?detail=…` · `refund` | `RefundForm` владеет суммой и ошибкой по конкретному визиту и платежу. Ключ `op` из URL дополняется идентификатором визита. Под блокировкой организации проверяются активная доля выбранного платежа и полномочия. После успеха родитель перечитывает реестр. |
+| `/finance/passes`, `/finance/certificates` · `search`, `draft`, `issue` | `Issue` владеет поиском, выбранным клиентом, выдачей и ссылкой на оплату. Повтор подтверждения сохраняет ключ, смена данных после сохранения начинает следующую выдачу. История и фильтр списка принадлежат родительскому маршруту. |
+| `/crm/categories`, `/crm/segments`, `/crm/loyalty`, `/crm/campaigns` · `preview`, `edit-campaign`, `launch` | Справочники обслуживает `GrowthLive`. `CampaignComposer` хранит черновик и отпечаток аудитории. `Campaigns.start` повторно сверяет аудиторию. Worker проверяет согласие перед отправкой и записывает причину пропуска. |
+| `/advertising/connections`, `sources`, `conversions` · настройка, отключение, импорт, переход в визит | `Advertising` обслуживает настройки и импорт, `Conversions` читает события. URL задаёт подключение, филиал, период и курсор. Отключённое подключение остаётся доступно по ID. Визит переносит исходный филиал отдельно от филиала визита и восстанавливает фильтр конверсий. |
+| `/admin/organizations/:org/online-booking`, `/operator/organizations/:org/site/editor` · `save`, `ready` | `PublicationLive` редактирует черновик. Владелец передаёт оператору сохранённую ревизию, открытую в предпросмотре. |
+| `/operator/organizations/:id/site` · `review`, `ready`, `publish`, `version-preview`, `rollback`, `unpublish` | `SiteLive` хранит предпросмотр с организацией, ревизией и ключом выпуска либо ID версии для отката. Контекст публикации сверяет актуальную ревизию при выпуске. Публичная форма доступна по постоянной ссылке и сверяет источник iframe. |
 
 ## Каталог и настройки студии
 

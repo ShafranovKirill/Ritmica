@@ -57,8 +57,8 @@ defmodule RitmicaWeb.Router do
       live("/", OperatorLive, :organizations)
       live("/drafts/:id", OperatorLive, :draft)
       live("/organizations/:id", OperatorLive, :organization)
-      live("/organizations/:org/payment-stores", FinanceLive, :stores)
-      live("/organizations/:id/site", OperatorLive, :site)
+      live("/organizations/:org/payment-stores", StoresLive, :stores)
+      live("/organizations/:id/site", SiteLive, :site)
       live("/organizations/:org/site/editor", PublicationLive, :operator)
     end
   end

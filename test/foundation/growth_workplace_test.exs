@@ -105,7 +105,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
                granted: true
              })
 
-    assert render_click(campaigns, "launch") =~ "Аудитория изменилась"
+    assert render_click(element(campaigns, "#growth-launch")) =~ "Аудитория изменилась"
     assert {:ok, []} = Campaigns.list(actor, org)
 
     assert {:ok, _} =
@@ -123,14 +123,30 @@ defmodule Ritmica.GrowthWorkplaceTest do
              })
            ) =~ "Запустить для 1"
 
-    render_click(campaigns, "launch")
+    render_click(element(campaigns, "#growth-launch"))
     assert {:ok, [campaign]} = Campaigns.list(actor, org)
     assert render(campaigns) =~ "Нет согласия на маркетинг"
 
-    assert {:ok, %{rows: [%{status: :pending}, %{status: :skipped, skip_reason: "consent"}]}} =
+    assert {:ok,
+            %{
+              rows: [%{id: queued, status: :pending}, %{status: :skipped, skip_reason: "consent"}]
+            }} =
              Campaigns.results(actor, org, campaign.id, nil, 10, 0)
 
     assert [_] = all_enqueued(worker: Campaigns.Worker)
+
+    assert {:ok, _} =
+             Customers.record_consent(actor, org, s.customer.id, %{
+               purpose: "marketing",
+               policy_version: "1",
+               granted: false
+             })
+
+    assert :ok = perform_job(Campaigns.Worker, %{"recipient_id" => queued})
+    assert render_click(campaigns, "refresh") =~ "Нет согласия на маркетинг"
+
+    assert {:ok, %{rows: [%{status: :skipped, skip_reason: "consent"} | _]}} =
+             Campaigns.results(actor, org, campaign.id, nil, 10, 0)
 
     assert {:ok, _} =
              Publication.save_draft(actor, org, %{
@@ -174,10 +190,45 @@ defmodule Ritmica.GrowthWorkplaceTest do
                }
              })
 
-    assert {:ok, _, conversions} = live(conn, GrowthLive.path(org, :conversions, branch))
+    today = Date.utc_today()
+
+    conversion_path =
+      GrowthLive.path(org, :conversions, branch, %{
+        "connection" => active.id,
+        "from" => Date.add(today, -1),
+        "to" => Date.add(today, 1),
+        "before" => 999_999
+      })
+
+    assert {:ok, conversion_view, conversions} = live(conn, conversion_path)
     assert conversions =~ "direct"
     assert conversions =~ "/visits/#{visit}?"
     assert conversions =~ "В очереди"
+
+    assert {:error, {:live_redirect, %{to: visit_path}}} =
+             conversion_view |> element(~s(a[href*="/visits/#{visit}?"])) |> render_click()
+
+    assert {:ok, visit_view, _} = live(conn, visit_path)
+
+    assert {:error, {:live_redirect, %{to: ^conversion_path}}} =
+             visit_view |> element("a", "Вернуться к конверсиям") |> render_click()
+
+    sources_path =
+      GrowthLive.path(org, :sources, branch, %{
+        "connection" => active.id,
+        "from" => Date.add(today, -1),
+        "to" => today
+      })
+
+    assert {:ok, sources, _} = live(conn, sources_path)
+
+    assert sources |> element("button", "Загрузить расходы") |> render_click() =~
+             "Запрос на загрузку расходов поставлен в очередь"
+
+    assert {:ok, %{imports: [%{connection_id: active_id}]}} =
+             Analytics.activity(actor, org, active.id)
+
+    assert active_id == active.id
 
     render_patch(
       connections,
@@ -189,7 +240,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
 
     assert {:ok, _, disconnected} = live(conn, GrowthLive.path(org, :connections, branch))
     assert disconnected =~ "Отключена"
-    assert {:ok, _, history} = live(conn, GrowthLive.path(org, :conversions, branch))
+    assert {:ok, _, history} = live(conn, conversion_path)
     assert history =~ "Визит №#{visit}"
 
     assert {:ok, category} = CRM.save_category(actor, org, "Постоянные")

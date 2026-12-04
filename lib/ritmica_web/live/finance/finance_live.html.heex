@@ -3,8 +3,8 @@
     <RitmicaWeb.WorkplaceSidebar.sidebar
       actor={@actor}
       work_token={@work_token}
-      operator={@purpose == "operator"}
-      organization={if @data && @purpose == "staff", do: @data.org}
+      operator={false}
+      organization={@data && @data.org}
       branch={@data && @data.branch}
       branches={if @data, do: @data.branches, else: []}
       section={if @data, do: @data.section, else: :organizations}
@@ -15,15 +15,12 @@
         <p :if={@notice} class="work-alert" role="status">{@notice}</p>
         <p :if={@load_error || @error} class="work-alert" role="alert">{@load_error || @error}</p>
         <div :if={!@data} class="admin-actions">
-          <.link navigate={if @purpose == "operator", do: "/operator", else: "/admin"} class="work-inline-link">К организациям</.link>
+          <.link navigate="/admin" class="work-inline-link">К организациям</.link>
           <button type="button" phx-click="retry" class="work-button work-outline">Повторить</button>
         </div>
         <div :if={@data} class="admin-stack">
           <% %{section: section, org: org, branch: branch} = @data %>
           <RitmicaWeb.AdminFields.page_header title={@data.title} context={if branch, do: org.name <> " · " <> branch.name, else: org.name}>
-            <:action :if={section == :stores}>
-              <.link navigate={"/operator/organizations/#{org.id}"} class="work-button work-outline">К организации</.link>
-            </:action>
             <:action :if={section == :types && org.role == :owner}>
               <.link id="finance-open-type" patch={towards(@data, @params, %{"new" => "pass", "op" => @key})} class="work-button work-primary">Создать вид</.link>
             </:action>
@@ -35,12 +32,12 @@
             </:action>
           </RitmicaWeb.AdminFields.page_header>
 
-          <nav :if={section != :stores} aria-label="Разделы" class="work-tabs finance-tabs">
+          <nav aria-label="Разделы" class="work-tabs finance-tabs">
             <.link :for={{item, name} <- if(section in [:types, :passes, :certificates], do: benefit_sections(org), else: finance_sections(org))}
               patch={path(org.id, item, branch.id)} aria-current={if item == section, do: "page"}>{name}</.link>
           </nav>
 
-          <section :if={section in [:stores, :checkout]} class="work-card admin-card admin-stack" aria-label="Магазины">
+          <section :if={section == :checkout} class="work-card admin-card admin-stack" aria-label="Магазины">
             <div class="finance-heading"><h2>Магазины организации</h2>
               <button type="button" phx-click="refresh" class="work-button work-outline">Обновить состояние</button>
             </div>
@@ -48,21 +45,7 @@
             <div :for={store <- @data.stores} class="finance-line">
               <span><strong>{store.provider} · №{store.account_ref}</strong><small>{if store.mode == :test, do: "Тестовый", else: "Рабочий"}</small></span>
               <SaladUI.Badge.badge class="work-badge">{if store.active, do: "Активен", else: "Отключён"}</SaladUI.Badge.badge>
-              <button :if={section == :stores} type="button" phx-click="activate-store" phx-value-id={store.id}
-                phx-value-active={to_string(!store.active)} class="work-button work-outline">
-                {if store.active, do: "Отключить", else: "Активировать"}
-              </button>
-            </div>
-            <form :if={section == :stores} id="finance-register-store" phx-submit="register-store" class="finance-form">
-              <h3>Подключить магазин</h3>
-              <.field name="values[provider]" label="Провайдер" value={@draft["provider"] || "yookassa"} required />
-              <.field name="values[account_ref]" label="Номер магазина продавца" value={@draft["account_ref"]} inputmode="numeric" required />
-              <.field name="values[secret_ref]" label="Имя переменной с ключом" placeholder="RITMICA_PAYMENT_SECRET_…" autocomplete="off" required />
-              <.field name="values[mode]" type="select" label="Режим" value={@draft["mode"] || "test"} options={[{"Тестовый", "test"}, {"Рабочий", "live"}]} />
-              <.field name="values[fiscal]" type="select" label="Фискализация" value={@draft["fiscal"] || "manual"} options={[{"Вручную", "manual"}, {"У провайдера", "provider"}]} />
-              <.field name="values[vat]" type="number" label="Код НДС для провайдера" value={@draft["vat"]} min="1" max="12" />
-              <button class="work-button work-primary" phx-disable-with="Сохраняем…">Зарегистрировать магазин</button>
-            </form>
+              </div>
           </section>
 
           <section :if={section == :checkout} class="work-card admin-card admin-stack" aria-label="Предоплата услуг">
@@ -129,7 +112,7 @@
                       <td>
                         <.link id={"finance-row-#{row.id}"} class="work-inline-link"
                           patch={if section == :cash,
-                            do: path(org.id, :payments, branch.id, Map.merge(params_for(@params), %{"detail" => row.attempt_id, "return_cash" => "1", "op" => @key})),
+                            do: path(org.id, :payments, branch.id, Map.merge(params_for(@params), %{"detail" => row.attempt_id, "return_cash" => "1", "cash_entry" => row.id, "op" => @key})),
                             else: towards(@data, @params, %{"detail" => row.id, "op" => @key})}>
                           №{row.id}
                         </.link>
@@ -161,7 +144,7 @@
             </div>
           </section>
 
-          <dialog :if={section != :stores && (@params["detail"] || @params["new"])}
+          <dialog :if={@params["detail"] || @params["new"]}
             id="finance-sheet" class="work-sheet finance-sheet" phx-hook="GroupSheet"
             phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
             aria-labelledby="finance-sheet-title" data-return-focus={sheet_focus(@params)}>
@@ -220,15 +203,20 @@
                   </p>
                   <.link :for={receipt <- entry.receipts} patch={path(org.id, :receipts, branch.id, %{"detail" => receipt.id})}
                     class="work-inline-link">Чек №{receipt.id} · {label(receipt.status)}</.link>
-                  <form :if={entry.refundable_minor > 0 && (org.role == :owner || org.refund_payments)}
-                    id={"finance-refund-#{entry.share.booking_id}"} phx-submit="refund" class="finance-form">
-                    <h3>Оформить возврат</h3>
-                    <p class="work-hint">Доступно {booking_price(entry.refundable_minor, item.row.currency)}</p>
-                    <input type="hidden" name="values[booking]" value={entry.share.booking_id} />
-                    <.field label={"Сумма, #{item.row.currency}"} name="values[amount]" inputmode="decimal" value={@draft["amount"]} required />
-                    <.field label="Основание" name="values[reason]" type="textarea" value={@draft["reason"]} maxlength="1000" required />
-                    <button class="work-button work-outline" phx-disable-with="Оформляем…">Подтвердить возврат</button>
-                  </form>
+                  <.live_component
+                    :if={org.role == :owner || org.refund_payments}
+                    module={RefundForm}
+                    id={"finance-refund-#{item.row.id}-#{entry.share.booking_id}-#{@key}"}
+                    actor={@actor}
+                    work_token={@work_token}
+                    org={org.id}
+                    branch={branch.id}
+                    attempt={item.row.id}
+                    booking={entry.share.booking_id}
+                    key={@key}
+                    refundable={entry.refundable_minor}
+                    currency={item.row.currency}
+                  />
                 </article>
               </div>
 
@@ -269,30 +257,21 @@
                 <button class="work-button work-primary" phx-disable-with="Сохраняем…">Сохранить условия</button>
               </form>
 
-              <div :if={section in [:passes, :certificates] && @params["new"] in ["issue", "sell"]} class="admin-stack">
-                <% types = sale_types(@data, @params["new"]) %>
-                <% selected_type = Enum.find(types, &(&1.id == id(@draft["type"]))) %>
-                <p :if={types == []} class="work-empty">Создайте подходящий вид в разделе «Виды».</p>
-                <form :if={types != []} id="finance-issue-search" phx-change="search">
-                  <.field name="q" label="Поиск клиента по имени" value={@search} maxlength="160" phx-debounce="250" />
-                </form>
-                <form :if={types != []} id="finance-issue" phx-change="draft" phx-submit="issue" class="finance-form">
-                  <.field name="values[customer]" label="Клиент" type="select" value={@draft["customer"]}
-                    options={[{"Выберите клиента", ""} | Enum.map(@data.people, &{&1.name, &1.id})]} required />
-                  <.field name="values[type]" label="Вид" type="select" value={@draft["type"]}
-                    options={[{"Выберите вид", ""} | Enum.map(types, &{&1.name, &1.id})]} required />
-                  <p :if={selected_type} class="work-hint">{type_summary(selected_type)}</p>
-                  <.field :if={@params["new"] == "sell"} name="values[store]" label="Магазин" type="select" value={@draft["store"]}
-                    options={[{"Выберите магазин", ""} | Enum.map(@data.stores, &{"#{&1.provider} · №#{&1.account_ref}", &1.id})]} required />
-                  <p :if={@params["new"] == "sell"} class="work-hint">Абонемент появится у клиента после подтверждения оплаты.</p>
-                  <button class="work-button work-primary" phx-disable-with="Оформляем…">
-                    {if @params["new"] == "sell", do: "Создать ссылку на оплату", else: "Выдать клиенту"}
-                  </button>
-                </form>
-                <.checkout_link :if={@result} checkout={@result} />
-                <.link :if={@result} patch={path(org.id, :payments, branch.id, %{"detail" => @result.id, "op" => @key})}
-                  class="work-inline-link">Открыть платёж и обновить состояние</.link>
-              </div>
+              <.live_component
+                :if={section in [:passes, :certificates] && @params["new"] in ["issue", "sell"]}
+                module={Issue}
+                id={"finance-issue-#{org.id}-#{branch.id}-#{section}-#{@params["new"]}-#{@params["customer"]}-#{@key}"}
+                actor={@actor}
+                work_token={@work_token}
+                org={org.id}
+                branch={branch.id}
+                mode={@params["new"]}
+                section={section}
+                key={@key}
+                customer={id(@params["customer"])}
+                types={@data.types}
+                stores={@data.stores}
+              />
 
               <div :if={section in [:passes, :certificates] && is_map(@data[:detail])} class="admin-stack">
                 <% item = @data.detail %>

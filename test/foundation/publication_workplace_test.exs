@@ -72,6 +72,15 @@ defmodule Ritmica.PublicationWorkplaceTest do
     version = json_response(get(build_conn(), path), 200)["data"]["version"]
     assert is_integer(version)
 
+    allowed =
+      build_conn()
+      |> put_req_header("accept", "text/html")
+      |> put_req_header("sec-fetch-dest", "iframe")
+      |> put_req_header("referer", "https://studio.example/booking")
+      |> get(path <> "?embed=inline")
+
+    assert html_response(allowed, 200) =~ "Студия B"
+
     forbidden =
       build_conn()
       |> put_req_header("accept", "text/html")

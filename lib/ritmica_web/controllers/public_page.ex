@@ -84,7 +84,7 @@ defmodule RitmicaWeb.PublicPage do
 
   def preview(assigns) do
     ~H"""
-    <section class="booking-page booking-preview" style={"--booking-accent: #{color(@content["theme"]["color"])}"}>
+    <section class="booking-page booking-page-preview" style={"--booking-accent: #{color(@content["theme"]["color"])}"}>
       <.brand content={@content} name={@name} />
       <.catalog_sections content={@content} catalog={@catalog} />
       <div class="booking-stage">
