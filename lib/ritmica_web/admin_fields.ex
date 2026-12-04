@@ -46,6 +46,27 @@ defmodule RitmicaWeb.AdminFields do
     """
   end
 
+  def initials(name) do
+    name
+    |> String.split()
+    |> Enum.take(2)
+    |> Enum.map_join(&String.first/1)
+    |> String.upcase()
+  end
+
+  def booking_price(minor, currency) do
+    rubles =
+      minor
+      |> div(100)
+      |> Integer.to_string()
+      |> String.replace(~r/\B(?=(\d{3})+(?!\d))/, " ")
+
+    cents = rem(minor, 100)
+    fraction = if cents == 0, do: "", else: "," <> String.pad_leading(to_string(cents), 2, "0")
+    unit = if currency == "RUB", do: "₽", else: currency
+    rubles <> fraction <> " " <> unit
+  end
+
   def id(value) when is_binary(value) and byte_size(value) <= 19 do
     case Integer.parse(value) do
       {id, ""} when id in 1..9_223_372_036_854_775_807 -> id

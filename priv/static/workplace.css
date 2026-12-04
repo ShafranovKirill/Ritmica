@@ -313,6 +313,66 @@ body:has(.admin-screen) { margin: 0; background: var(--background); color: var(-
   .journal-list-entry .journal-event-performer { grid-column: 2; grid-row: 3; }
   .journal-list-entry .journal-event-status { grid-column: 3; grid-row: 1; }
 }
+/* Saved visit: the appointment, its services, and its customer stay in view. */
+#visit-sheet.saved-visit-dialog {
+  width:min(80rem,calc(100vw - 3rem)); height:min(45rem,calc(100dvh - 3rem)); margin:auto;
+  padding:0; border:1px solid var(--border); border-radius:1rem;
+  background:var(--background); box-shadow:0 20px 90px #120f173d; overflow:hidden;
+}
+.saved-visit-dialog > .saved-visit-heading, .saved-visit-dialog > .work-sheet-footer {
+  flex:none; background:var(--surface); align-items:center;
+}
+.saved-visit-dialog > .saved-visit-heading { padding:1rem 1.25rem; border-bottom:1px solid var(--border); }
+.saved-visit-dialog > .work-alert { margin:.6rem 1rem 0; }
+.saved-visit-workspace {
+  display:grid; flex:1; min-height:0; padding:1rem; gap:.7rem;
+  grid-template-columns:minmax(14rem, .85fr) minmax(19rem, 1.6fr) minmax(13rem, 1fr);
+}
+.saved-visit-section {
+  min-height:0; min-width:0; overflow:auto; overscroll-behavior:contain;
+  border:1px solid var(--border); border-radius:.75rem; background:var(--surface);
+  display:flex; flex-direction:column; align-items:stretch; gap:1.05rem; padding:1.1rem;
+}
+.saved-visit-section h3 { font-size:1.05rem; line-height:1.35; }
+.saved-visit-facts { display:grid; gap:.85rem; }
+.saved-visit-facts :is(dd,dt), .saved-service-item :is(dd,dt) { margin:0; }
+.saved-visit-facts dt { font-size:.8rem; color:var(--muted); }
+.saved-visit-facts dd { font-weight:550; overflow-wrap:anywhere; }
+.saved-visit-facts small { color:var(--muted); font-weight:450; }
+.saved-visit-time form, .saved-visit-time .work-visit-readonly { padding-top:.9rem; border-top:1px solid var(--border); }
+.saved-visit-section .work-visit-tabs { margin:0; flex:none; }
+.saved-visit-order { background:var(--background); padding:1rem; border-radius:.6rem; }
+.saved-visit-order-heading, .saved-service-item { display:flex; gap:.65rem; justify-content:space-between; align-items:baseline; }
+.saved-visit-order .saved-service-item { padding-top:.9rem; }
+.saved-service-item dt { overflow-wrap:anywhere; }
+.saved-service-item dd { flex:none; font-weight:650; }
+.saved-visit-order .work-visit-payment { margin-top:.75rem; display:flex; gap:.4rem; flex-wrap:wrap; }
+.saved-visit-section .work-visit-actions, .saved-visit-section .work-journal-editor { margin:0; }
+.saved-visit-section .work-visit-actions .work-hint { width:100%; }
+.saved-client-identity { display:flex; align-items:center; gap:.7rem; overflow-wrap:anywhere; }
+.saved-client-identity .ops-avatar { width:2.6rem; height:2.6rem; font-size:.85rem; }
+.saved-client-link { align-self:flex-start; }
+.saved-visit-service .work-history time { line-height:1.4; }
+.saved-visit-switcher { display:none; }
+@media (max-width:820px) {
+  #visit-sheet.saved-visit-dialog { width:calc(100vw - 1rem); height:calc(100dvh - 1rem); }
+  .saved-visit-workspace { display:flex; flex-direction:column; padding:.75rem; }
+  .saved-visit-section { flex:1; }
+  .saved-visit-switcher { display:flex; flex:none; border:0; margin:.6rem .75rem 0; padding:0; gap:.25rem; }
+  .saved-visit-switcher label { display:grid; place-items:center; flex:1; cursor:pointer; position:relative; }
+  .saved-visit-switcher input { position:absolute; opacity:0; }
+  .saved-visit-switcher span { width:100%; border-radius:.45rem; padding:.5rem; text-align:center; font-weight:580; color:var(--muted); }
+  .saved-visit-switcher input:checked + span { background:var(--accent); color:var(--primary-hover); }
+  .saved-visit-switcher input:focus-visible + span { outline:2px solid var(--focus); }
+  .saved-visit-dialog:has(.saved-visit-switcher [value=time]:checked) :is(.saved-visit-service,.saved-visit-client),
+  .saved-visit-dialog:has(.saved-visit-switcher [value=service]:checked) :is(.saved-visit-time,.saved-visit-client),
+  .saved-visit-dialog:has(.saved-visit-switcher [value=client]:checked) :is(.saved-visit-time,.saved-visit-service) { display:none; }
+}
+@media (max-width:600px) {
+  #visit-sheet.saved-visit-dialog { width:100vw; height:100dvh; border:0; border-radius:0; }
+  .saved-visit-dialog > .work-sheet-footer, .saved-visit-dialog > .saved-visit-heading { padding:.75rem; }
+}
+
 /* The appointment editor follows the time / service / customer workflow. */
 #new-booking-sheet.booking-dialog {
   width:min(78rem,calc(100vw - 3rem)); height:min(46rem,calc(100dvh - 3rem));
@@ -608,3 +668,61 @@ html[data-theme=dark] .work-danger { background:#9a3244; }
 .journal-calendar .ec-time-grid .ec-day {
   background:repeating-linear-gradient(135deg,var(--background) 0 4px,var(--hover) 4px 5px);
 }
+
+#group-sheet.group-session-modal {
+  position:fixed; inset:0; margin:auto; width:min(80rem,calc(100vw - 3rem));
+  height:min(47rem,calc(100dvh - 4rem)); border-radius:1rem;
+  background:var(--background); box-shadow:0 1.5rem 5rem #0004;
+}
+#group-sheet.group-session-modal > .work-sheet-body {
+  padding:0; display:flex; flex-direction:column; gap:0;
+}
+.group-session-modal .admin-page-heading {
+  order:-1; flex:none; position:sticky; top:0; z-index:1; padding:.9rem 1.2rem;
+  background:var(--surface);
+}
+.group-session-layout {
+  flex:1; display:grid; grid-template-columns:minmax(12rem,.85fr) minmax(24rem,1.8fr) minmax(15rem,1fr);
+  grid-template-areas:"details participants notes"; align-content:start; align-items:start;
+  gap:.7rem; padding:.8rem; min-width:0;
+}
+.group-session-layout h2 { font-size:1.04rem; }
+.group-session-details { grid-area:details; padding:.8rem; }
+.group-session-details dl { margin:.9rem 0 0; }
+.group-session-details dt { font-size:.78rem; color:var(--muted); }
+.group-session-details dd { margin:0 0 .85rem; overflow-wrap:anywhere; }
+.group-session-participants { grid-area:participants; }
+.group-session-notes { grid-area:notes; }
+.group-session-layout > section:not(.group-session-participants,.group-session-notes) { grid-column:2/-1; }
+.group-session-layout .group-table { table-layout:fixed; }
+.group-session-layout .group-table :is(td,th) { padding:.55rem .35rem; }
+.group-session-layout .group-table td:last-child { width:42%; }
+.group-session-layout .group-session-mobile-tabs { display:none; }
+@media (max-width:950px) {
+  #group-sheet.group-session-modal { width:min(42rem,100vw); height:100dvh; border-radius:0; }
+  .group-session-layout { display:flex; flex-direction:column; align-items:stretch; }
+  .group-session-details dl { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:.25rem .75rem; }
+  .group-session-details dd { margin:0; }
+  .group-session-layout .group-session-mobile-tabs { display:flex; }
+  .group-session-layout[data-section=notes] .group-session-participants,
+  .group-session-layout:not([data-section=notes]) .group-session-notes { display:none; }
+}
+
+.journal-move-confirm {
+  width:min(28rem, calc(100vw - 2rem)); margin:auto; padding:1.35rem;
+  color:var(--ink); background:var(--surface); border:1px solid var(--border);
+  border-radius:.85rem; box-shadow:0 12px 60px #0003;
+}
+.journal-move-confirm::backdrop { background:#15152075; }
+.journal-move-confirm h2 { font-size:1.35rem; margin:0; }
+.journal-move-confirm p { color:var(--muted); margin:.35rem 0 1.15rem; overflow-wrap:anywhere; }
+.journal-move-confirm dl { margin:0; }
+.journal-move-confirm dl div { display:grid; grid-template-columns:4rem minmax(0,1fr); align-items:baseline; gap:.65rem; padding:.7rem 0; border-top:1px solid var(--border); }
+.journal-move-confirm dt,.journal-move-confirm dd span { color:var(--muted); font-size:.86rem; }
+.journal-move-confirm dd { display:grid; margin:0; }
+.journal-move-confirm footer { display:flex; justify-content:flex-end; gap:.5rem; margin-top:1rem; }
+.journal-calendar .ec-time-grid .ec-event.journal-movable { cursor:grab; }
+.group-attendance-menu { width:100%; }
+.group-attendance-menu summary { color:var(--muted); font-size:.8rem; cursor:pointer; padding:.25rem 0; }
+.group-attendance-menu[open] form { margin:.4rem 0; }
+.group-session-participants .admin-heading { min-height:2rem; }

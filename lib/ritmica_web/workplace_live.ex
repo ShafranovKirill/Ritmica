@@ -4,7 +4,7 @@ defmodule RitmicaWeb.WorkplaceLive do
 
   alias Ritmica.{CalendarFeed, Catalog, Identity, Organizations, Payments, Workplace}
   alias Ritmica.Scheduling.{Journal, Visit}
-  alias RitmicaWeb.{GroupsLive, OperationsLive, WorkplaceLayout}
+  alias RitmicaWeb.{GroupsLive, JournalMove, OperationsLive, WorkplaceLayout}
 
   @views %{"day" => :day, "week" => :week, "list" => :list}
   @payment_options [
@@ -43,8 +43,7 @@ defmodule RitmicaWeb.WorkplaceLive do
        journal_result: nil,
        pending_result: nil,
        new_booking: nil,
-       dropped_slot: nil,
-       dropped_visit: nil,
+       move: nil,
        rows: [],
        group_rows: [],
        day: nil,
@@ -140,15 +139,33 @@ defmodule RitmicaWeb.WorkplaceLive do
         socket
       ) do
     with true <- authenticated?(socket),
-         true <- is_binary(starts) and is_binary(performer),
+         %{organization: %{role: role}, visit: nil, new_booking: nil, move: nil, view: view}
+         when role in [:owner, :admin] and view in ["day", "week"] <- socket.assigns,
          {:ok, id} <- id_param(raw_id),
-         %{organization: %{role: role} = org, rows: rows, visit: nil} when role != :performer <-
-           socket.assigns,
-         true <- Enum.any?(rows, &(&1.booking.id == id and is_nil(&1.booking.session_id))) do
-      {:noreply,
-       socket
-       |> assign(dropped_slot: %{"local" => starts, "performer" => performer}, dropped_visit: id)
-       |> push_patch(to: visit_path(org.id, id, journal_params(socket.assigns)))}
+         {:ok, staff} <- id_param(performer),
+         true <- is_binary(starts) do
+      case JournalMove.preview(socket.assigns, id, staff, starts) do
+        {:ok, move} -> {:noreply, assign(socket, move: move)}
+        {:error, error} -> {:noreply, assign(socket, move: %{error: error})}
+      end
+    else
+      _ -> {:noreply, refresh(socket)}
+    end
+  end
+
+  def handle_event("cancel-move", _, socket), do: {:noreply, refresh(socket)}
+
+  def handle_event("confirm-move", %{"key" => key}, socket) do
+    with true <- authenticated?(socket),
+         %{move: %{key: ^key} = move, organization: org, actor: actor} <- socket.assigns do
+      case JournalMove.confirm(actor, org.id, move) do
+        {:ok, [id]} ->
+          Phoenix.PubSub.broadcast(Ritmica.PubSub, Visit.topic(org.id, move.id), :visit_changed)
+          {:noreply, socket |> refresh() |> assign(journal_result: {:moved, id})}
+
+        {:error, reason} ->
+          {:noreply, socket |> refresh() |> assign(move: %{error: JournalMove.error(reason)})}
+      end
     else
       _ -> {:noreply, refresh(socket)}
     end
@@ -379,7 +396,7 @@ defmodule RitmicaWeb.WorkplaceLive do
       socket
       |> load_journal(org, branches, branch, params)
       |> clear_visit()
-      |> assign(new_booking: new_booking(org, params), dropped_visit: nil, dropped_slot: nil)
+      |> assign(new_booking: new_booking(org, params), move: nil)
     else
       _ -> unavailable(socket)
     end
@@ -398,7 +415,7 @@ defmodule RitmicaWeb.WorkplaceLive do
 
       socket
       |> load_journal(org, branches, branch, params)
-      |> assign(new_booking: nil, visit_payments: payments)
+      |> assign(new_booking: nil, move: nil, visit_payments: payments)
       |> assign_visit(visit, history, params)
       |> assign_client_link(actor, org.id, visit.customer.id, params)
       |> assign(group_return: group_return(org, branch, visit, params))
@@ -542,8 +559,7 @@ defmodule RitmicaWeb.WorkplaceLive do
       group_rows: [],
       invitation: nil,
       new_booking: nil,
-      dropped_slot: nil,
-      dropped_visit: nil,
+      move: nil,
       calendar_data: nil,
       feed_url: nil,
       feed_notice: nil

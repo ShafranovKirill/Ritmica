@@ -12,9 +12,10 @@
     <.group_frame
       :if={@data}
       sheet={@data.page in [:create, :session]}
+      session={@data.page == :session}
       focus={focus_after_close(@data)}
     >
-      <nav :if={@data.page != :list} class="admin-tabs" aria-label="Занятия">
+      <nav :if={@data.page not in [:list, :session]} class="admin-tabs" aria-label="Занятия">
         <.link
           navigate={journal_path(@data, @params)}
           data-group-close={
@@ -58,6 +59,13 @@
           :session -> @data.details.service
         end}
       >
+        <:action :if={@data.page == :session}>
+          <.link
+            navigate={if @params["from"] == "journal" || !manager?(@data.org), do: journal_path(@data, @params)}
+            patch={if @params["from"] != "journal" && manager?(@data.org), do: path(@data.org.id, @data.branch.id, %{"series" => @data.details.series.id, "day" => @data.day})}
+            data-group-close="true" class="work-button work-outline work-close" aria-label="Закрыть занятие"
+          >×</.link>
+        </:action>
         <:action :if={@data.page == :list}>
           <.link
             patch={path(@data.org.id, @data.branch.id, %{"day" => @data.day, "create" => "1"})}
@@ -399,17 +407,20 @@
         </form>
       </section>
 
-      <div :if={@data.page == :session} class="admin-stack">
+      <div :if={@data.page == :session} class="group-session-layout" data-section={@params["tab"] || "participants"}>
         <% details = @data.details %>
         <% session = details.session %>
-        <p class="work-hint">
-          {local(session.starts_at, @data.branch)} – {local(
-            session.ends_at,
-            @data.branch,
-            "%H:%M"
-          )} · {details.trainer}
-        </p>
-        <nav class="admin-tabs" aria-label="Карточка занятия">
+        <aside class="group-session-details" aria-label="Детали занятия">
+          <h2>Детали занятия</h2>
+          <dl>
+            <dt>Тренер</dt><dd>{details.trainer}</dd>
+            <dt>Дата и время</dt><dd>{local(session.starts_at, @data.branch)} – {local(session.ends_at, @data.branch, "%H:%M")}</dd>
+            <dt>Длительность</dt><dd>{DateTime.diff(session.ends_at, session.starts_at, :minute)} мин</dd>
+            <dt>Курс или серия</dt>
+            <dd><.link :if={manager?(@data.org)} class="work-inline-link" patch={path(@data.org.id, @data.branch.id, %{"series" => details.series.id, "day" => @data.day})}>{details.series.name}</.link><span :if={!manager?(@data.org)}>{details.series.name}</span></dd>
+          </dl>
+        </aside>
+        <nav class="admin-tabs group-session-mobile-tabs" aria-label="Карточка занятия">
           <.link
             patch={current_session(@data, @params)}
             aria-current={if @params["tab"] != "notes", do: "page"}
@@ -424,7 +435,7 @@
           </.link>
         </nav>
 
-        <section :if={@params["tab"] == "notes"} class="work-card admin-card admin-stack">
+        <section class="work-card admin-card admin-stack group-session-notes">
           <h2>Заметки к занятию</h2>
           <p :if={@data.notes == []} class="work-hint">Заметок пока нет.</p>
           <div :for={note <- @data.notes} class="admin-detail">
@@ -451,7 +462,7 @@
           </form>
         </section>
 
-        <section :if={@params["tab"] != "notes"} class="work-card admin-card admin-stack">
+        <section class="work-card admin-card admin-stack group-session-participants">
           <div class="admin-heading">
             <h2>Участники</h2>
             <SaladUI.Badge.badge id="group-seat-count" class="work-badge">
@@ -545,6 +556,8 @@
                     >
                       Визит и заметки
                     </.link>
+                    <details :if={row.booking.status == :confirmed && !row.booking.payment_hold && !details.closing? && (manager?(@data.org) || DateTime.before?(DateTime.utc_now(), session.ends_at))} class="group-attendance-menu">
+                      <summary>Управление</summary>
                     <form
                       :if={
                         row.booking.status == :confirmed && !row.booking.payment_hold &&
@@ -592,6 +605,7 @@
                     >
                       Отменить участие
                     </SaladUI.Button.button>
+                    </details>
                   </div>
                 </td>
               </tr>

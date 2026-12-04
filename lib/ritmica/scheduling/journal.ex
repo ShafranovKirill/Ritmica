@@ -107,6 +107,7 @@ defmodule Ritmica.Scheduling.Journal do
           member
           |> scoped_bookings()
           |> where([b], b.branch_id == ^branch.id and b.starts_at < ^to and b.ends_at > ^from)
+          |> current_grid_rows(view, filters)
           |> filter(filters)
           |> page_query(page)
 
@@ -375,6 +376,19 @@ defmodule Ritmica.Scheduling.Journal do
        when is_integer(id) and id in 1..9_223_372_036_854_775_807, do: :ok
 
   defp validate_cursor(_), do: {:error, :invalid_filters}
+
+  # A reschedule keeps the old row for history and points its successor back to it.
+  # Only the successor occupies the grid. The list and cancellation filter retain both histories.
+  defp current_grid_rows(query, :list, _), do: query
+  defp current_grid_rows(query, _, %{status: :cancelled}), do: query
+
+  defp current_grid_rows(query, _, _) do
+    from(b in query,
+      left_join: successor in Booking,
+      on: successor.rescheduled_from_id == b.id,
+      where: is_nil(successor.id)
+    )
+  end
 
   defp page_query(query, nil), do: query
   defp page_query(query, {limit, nil}), do: from(q in query, limit: ^(limit + 1))

@@ -2,6 +2,8 @@ defmodule RitmicaWeb.JournalEditor do
   @moduledoc false
   use Phoenix.LiveComponent
 
+  import RitmicaWeb.AdminFields, only: [booking_price: 2]
+
   alias Ritmica.{Bookings, Catalog, Customers, Notes, Scheduling, Workplace}
 
   embed_templates("journal_editor_new.html")
@@ -589,19 +591,6 @@ defmodule RitmicaWeb.JournalEditor do
   defp submit_label("correct"), do: "Подтвердить исправление"
   defp submit_label("note"), do: "Добавить заметку"
   defp submit_label(_), do: "Сохранить отметку"
-
-  defp booking_price(minor, currency) do
-    rubles =
-      minor
-      |> div(100)
-      |> Integer.to_string()
-      |> String.replace(~r/\B(?=(\d{3})+(?!\d))/, " ")
-
-    cents = rem(minor, 100)
-    fraction = if cents == 0, do: "", else: "," <> String.pad_leading(to_string(cents), 2, "0")
-    unit = if currency == "RUB", do: "₽", else: currency
-    rubles <> fraction <> " " <> unit
-  end
 
   defp money(minor), do: :erlang.float_to_binary(minor / 100, decimals: 2)
 

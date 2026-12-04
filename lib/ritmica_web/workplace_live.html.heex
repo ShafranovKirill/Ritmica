@@ -96,9 +96,13 @@
         <section :if={@branch && !@error} id="work-journal">
           <% params = journal_params(assigns) %>
           <div :if={@journal_result} class="journal-save-result" role="status"
-            data-visit-id={if match?({:booking, _}, @journal_result), do: elem(@journal_result, 1)}>
-            <span>{if @journal_result == :break, do: "Перерыв добавлен", else: "Запись создана"}</span>
-            <.link :if={match?({:booking, _}, @journal_result)} patch={visit_path(@organization.id, elem(@journal_result, 1), params)} class="work-inline-link">Открыть визит</.link>
+            data-visit-id={if is_tuple(@journal_result), do: elem(@journal_result, 1)}>
+            <span>{case @journal_result do
+              :break -> "Перерыв добавлен"
+              {:moved, _} -> "Запись перенесена"
+              {:booking, _} -> "Запись создана"
+            end}</span>
+            <.link :if={is_tuple(@journal_result)} patch={visit_path(@organization.id, elem(@journal_result, 1), params)} class="work-inline-link">Открыть визит</.link>
             <button type="button" phx-click="dismiss-journal-result" aria-label="Скрыть сообщение">×</button>
           </div>
           <div class="work-journal-header">
@@ -489,6 +493,8 @@
     </div>
   </div>
 
+  <RitmicaWeb.JournalMove.dialog :if={@move} move={@move} />
+
   <dialog
     :if={@new_booking && @branch && !@error}
     id="new-booking-sheet"
@@ -527,33 +533,23 @@
     :if={@visit}
     id="visit-sheet"
     phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
-    class="work-sheet work-visit-sheet"
+    class="work-sheet saved-visit-dialog"
     aria-labelledby="visit-title"
     data-visit-id={@visit.id}
   >
     <% params = journal_params(assigns) %>
     <% return_to = journal_path(@organization.id, @visit.branch_id, params) %>
-    <div class="work-sheet-heading">
+    <% status =
+      cond do
+        @visit.rescheduled_to_id -> :rescheduled
+        @visit.status == :completed -> :completed
+        true -> @visit.attendance
+      end %>
+    <% duration = DateTime.diff(@visit.ends_at, @visit.starts_at, :minute) %>
+    <header class="work-sheet-heading saved-visit-heading">
       <div>
-        <p class="work-context-caption">Визит</p>
-        <h2 id="visit-title">{@visit.customer.name}</h2>
-        <.link :if={@client_path} navigate={@client_path} data-visit-exit class="work-inline-link">
-          Карточка клиента
-        </.link>
-        <p class="work-subtitle">
-          {Calendar.strftime(@visit.starts_at, "%d.%m.%Y, %H:%M")}–{Calendar.strftime(
-            @visit.ends_at,
-            "%H:%M"
-          )} · {@branch.name}
-        </p>
-        <% status = if @visit.rescheduled_to_id, do: :rescheduled, else: @visit.attendance %>
-        <SaladUI.Badge.badge class="work-badge" data-status={status}>{status_label(status)}</SaladUI.Badge.badge>
-        <div :for={entry <- @visit_payments} class="work-visit-payment">
-          <SaladUI.Badge.badge class="work-badge">Оплата · {payment_label(entry.payment.status)}</SaladUI.Badge.badge>
-          <SaladUI.Badge.badge :for={refund <- entry.refunds} class="work-badge">
-            Возврат · {payment_label(refund.status)}
-          </SaladUI.Badge.badge>
-        </div>
+        <p class="work-context-caption">{@organization.name} · {@branch.name}</p>
+        <h2 id="visit-title">Запись №{@visit.id}</h2>
       </div>
       <.link
         class="work-button work-outline work-close"
@@ -565,53 +561,42 @@
       >
         ×
       </.link>
+    </header>
+    <div class="work-connection work-alert" role="status">
+      Связь с кабинетом потеряна. Черновик сохранён в этой вкладке.
     </div>
-
-    <nav class="work-tabs work-visit-tabs" aria-label="Карточка визита">
-      <.link
-        patch={visit_path(@organization.id, @visit.id, params)}
-        replace
-        aria-current={if @tab == "details", do: "page"}
-      >
-        Визит
-      </.link>
-      <.link
-        patch={visit_path(@organization.id, @visit.id, Map.put(params, "tab", "notes"))}
-        replace
-        aria-current={if @tab == "notes", do: "page"}
-      >
-        Заметки
-      </.link>
-      <.link
-        patch={visit_path(@organization.id, @visit.id, Map.put(params, "tab", "history"))}
-        replace
-        aria-current={if @tab == "history", do: "page"}
-      >
-        История
-      </.link>
-    </nav>
-
-    <div class="work-sheet-body">
-      <div class="work-connection work-alert" role="status">
-        Связь с кабинетом потеряна. Черновик сохранён в этой вкладке.
-      </div>
-      <p :if={@visit_notice} class="work-alert work-visit-notice" role="status">
-        {@visit_notice}
-      </p>
-
-      <div hidden={@tab != "details"}>
-        <dl class="work-visit-facts">
+    <p :if={@visit_notice} class="work-alert work-visit-notice" role="status">
+      {@visit_notice}
+    </p>
+    <fieldset id={"visit-panels-#{@visit.id}"} class="saved-visit-switcher" phx-update="ignore">
+      <legend class="work-sr-only">Раздел записи</legend>
+      <label :for={
+        {key, label} <- [{"time", "Детали"}, {"service", "Услуга"}, {"client", "Клиент"}]
+      }>
+        <input type="radio" name="visit-panel" value={key} checked={key == "service"} />
+        <span>{label}</span>
+      </label>
+    </fieldset>
+    <div class="saved-visit-workspace">
+      <section class="saved-visit-time saved-visit-section" aria-labelledby="saved-visit-details">
+        <h3 id="saved-visit-details">Детали записи</h3>
+        <dl class="saved-visit-facts">
           <div>
-            <dt>Услуга</dt>
-            <dd>{@visit.service}</dd>
-          </div>
-          <div>
-            <dt>Исполнитель</dt>
+            <dt>Сотрудник</dt>
             <dd>{@visit.performer.name}</dd>
           </div>
-          <div :if={@visit.customer[:phone]}>
-            <dt>Телефон</dt>
-            <dd>{@visit.customer.phone}</dd>
+          <div>
+            <dt>Дата</dt>
+            <dd>{Calendar.strftime(@visit.starts_at, "%d.%m.%Y")}</dd>
+          </div>
+          <div>
+            <dt>Время</dt>
+            <dd>
+              {Calendar.strftime(@visit.starts_at, "%H:%M")}–{Calendar.strftime(
+                @visit.ends_at,
+                "%H:%M"
+              )} <small>· {duration} мин</small>
+            </dd>
           </div>
         </dl>
         <.form
@@ -662,10 +647,14 @@
           >
             <strong>Визит изменился</strong>
             <p>
-              Актуальный комментарий:
-              <span data-current-comment>{@visit.comment || "Пусто"}</span>
+              Актуальный комментарий: <span data-current-comment>{@visit.comment || "Пусто"}</span>
             </p>
-            <SaladUI.Button.button variant="outline" type="button" class="work-button work-outline" data-rebase-comment>
+            <SaladUI.Button.button
+              variant="outline"
+              type="button"
+              class="work-button work-outline"
+              data-rebase-comment
+            >
               Применить к актуальной версии
             </SaladUI.Button.button>
           </div>
@@ -677,57 +666,127 @@
           <h3>Комментарий к записи</h3>
           <p>{@visit.comment || "Комментария пока нет."}</p>
         </div>
-      </div>
-      <.live_component
-        :if={@tab == "details"}
-        module={RitmicaWeb.JournalEditor}
-        id={"visit-actions-#{@visit.id}"}
-        kind={:visit}
-        context={controls_context(assigns)}
-        initial={if @dropped_visit == @visit.id, do: @dropped_slot}
-      />
-      <.live_component
-        :if={@tab == "notes"}
-        module={RitmicaWeb.JournalEditor}
-        id={"visit-notes-#{@visit.id}"}
-        kind={:notes}
-        context={controls_context(assigns)}
-        initial={nil}
-      />
-      <section :if={@tab == "history"} aria-label="История визита">
-        <p :if={@history == []} class="work-empty work-card">В истории пока нет событий.</p>
-        <ol :if={@history != []} class="work-history">
-          <li :for={event <- Enum.reverse(@history)}>
-            <time datetime={DateTime.to_iso8601(event.inserted_at)}>
-              {local(event.inserted_at, @visit.timezone, "%d.%m.%Y %H:%M")}
-            </time>
-            <strong>{event_label(event.kind)}</strong>
-            <span :if={event.actor_id} class="work-hint">
-              {event.actor_name || "Сотрудник №#{event.actor_id}"}
-            </span>
-            <p :if={event.kind == :comment_changed} class="work-history-change">
-              {event.change["current"] || "Комментарий очищен"}
-            </p>
-            <p
-              :if={event.reason && event.kind in [:no_show, :cancelled, :attendance_corrected]}
-              class="work-history-change"
-            >
-              {event.reason}
-            </p>
-            <.link
-              :if={event.related_booking_id}
-              patch={visit_path(@organization.id, event.related_booking_id, params)}
-              replace
-              data-visit-exit
-              class="work-inline-link"
-            >
-              Связанный визит
-            </.link>
-          </li>
-        </ol>
+      </section>
+      <section
+        class="saved-visit-service saved-visit-section"
+        aria-label="Услуга и действия"
+      >
+        <nav class="work-tabs work-visit-tabs" aria-label="Карточка визита">
+          <.link
+            patch={visit_path(@organization.id, @visit.id, params)}
+            replace
+            aria-current={if @tab == "details", do: "page"}
+          >
+            Визит
+          </.link>
+          <.link
+            patch={visit_path(@organization.id, @visit.id, Map.put(params, "tab", "notes"))}
+            replace
+            aria-current={if @tab == "notes", do: "page"}
+          >
+            Заметки
+          </.link>
+          <.link
+            patch={visit_path(@organization.id, @visit.id, Map.put(params, "tab", "history"))}
+            replace
+            aria-current={if @tab == "history", do: "page"}
+          >
+            История
+          </.link>
+        </nav>
+        <section :if={@tab == "details"} class="saved-visit-order">
+          <div class="saved-visit-order-heading">
+            <h3>Услуга</h3>
+            <SaladUI.Badge.badge class="work-badge" data-status={status}>
+              {status_label(status)}
+            </SaladUI.Badge.badge>
+          </div>
+          <dl class="saved-service-item">
+            <dt>{@visit.service}</dt>
+            <dd>{RitmicaWeb.AdminFields.booking_price(@visit.price_minor, @visit.currency)}</dd>
+          </dl>
+          <div :for={entry <- @visit_payments} class="work-visit-payment">
+            <SaladUI.Badge.badge class="work-badge">
+              Оплата · {payment_label(entry.payment.status)}
+            </SaladUI.Badge.badge>
+            <SaladUI.Badge.badge :for={refund <- entry.refunds} class="work-badge">
+              Возврат · {payment_label(refund.status)}
+            </SaladUI.Badge.badge>
+          </div>
+        </section>
+        <.live_component
+          :if={@tab == "details"}
+          module={RitmicaWeb.JournalEditor}
+          id={"visit-actions-#{@visit.id}"}
+          kind={:visit}
+          context={controls_context(assigns)}
+          initial={nil}
+        />
+        <.live_component
+          :if={@tab == "notes"}
+          module={RitmicaWeb.JournalEditor}
+          id={"visit-notes-#{@visit.id}"}
+          kind={:notes}
+          context={controls_context(assigns)}
+          initial={nil}
+        />
+        <section :if={@tab == "history"} aria-label="История визита">
+          <p :if={@history == []} class="work-empty work-card">В истории пока нет событий.</p>
+          <ol :if={@history != []} class="work-history">
+            <li :for={event <- Enum.reverse(@history)}>
+              <time datetime={DateTime.to_iso8601(event.inserted_at)}>
+                {local(event.inserted_at, @visit.timezone, "%d.%m.%Y %H:%M")}
+              </time>
+              <strong>{event_label(event.kind)}</strong>
+              <span :if={event.actor_id} class="work-hint">
+                {event.actor_name || "Сотрудник №#{event.actor_id}"}
+              </span>
+              <p :if={event.kind == :comment_changed} class="work-history-change">
+                {event.change["current"] || "Комментарий очищен"}
+              </p>
+              <p
+                :if={event.reason && event.kind in [:no_show, :cancelled, :attendance_corrected]}
+                class="work-history-change"
+              >
+                {event.reason}
+              </p>
+              <.link
+                :if={event.related_booking_id}
+                patch={visit_path(@organization.id, event.related_booking_id, params)}
+                replace
+                data-visit-exit
+                class="work-inline-link"
+              >
+                Связанный визит
+              </.link>
+            </li>
+          </ol>
+        </section>
+      </section>
+      <section class="saved-visit-client saved-visit-section" aria-labelledby="saved-visit-client">
+        <h3 id="saved-visit-client">Клиент</h3>
+        <div class="saved-client-identity">
+          <SaladUI.Avatar.avatar class="ops-avatar" aria-hidden="true">
+            {RitmicaWeb.AdminFields.initials(@visit.customer.name)}
+          </SaladUI.Avatar.avatar>
+          <strong>{@visit.customer.name}</strong>
+        </div>
+        <dl :if={@visit.customer[:phone]} class="saved-visit-facts">
+          <div>
+            <dt>Телефон</dt>
+            <dd><a href={"tel:" <> @visit.customer.phone}>{@visit.customer.phone}</a></dd>
+          </div>
+        </dl>
+        <.link
+          :if={@client_path}
+          navigate={@client_path}
+          data-visit-exit
+          class="work-button work-outline saved-client-link"
+        >
+          Карточка клиента
+        </.link>
       </section>
     </div>
-
     <div class="work-sheet-footer">
       <.link
         patch={if !@client_return && !@group_return, do: return_to}
@@ -736,16 +795,20 @@
         class="work-button work-outline"
         data-close-visit
       >
-        {if @group_return, do: "Вернуться к участникам", else: "Вернуться в журнал"}
+        {cond do
+          @group_return -> "Вернуться к участникам"
+          @client_return -> "Вернуться к клиенту"
+          true -> "Вернуться в журнал"
+        end}
       </.link>
       <SaladUI.Button.button
-        :if={@visit.can_edit_comment && @tab == "details"}
+        :if={@visit.can_edit_comment}
         form={"visit-comment-#{@visit.id}"}
         class="work-button work-primary"
         type="submit"
         data-save-comment
       >
-        <span class="work-save-label">Сохранить</span><span class="work-save-progress">Сохранение…</span>
+        <span class="work-save-label">Сохранить комментарий</span><span class="work-save-progress">Сохранение…</span>
       </SaladUI.Button.button>
     </div>
   </dialog>

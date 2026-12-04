@@ -410,6 +410,23 @@ function calendarHours(data) {
   return {slotMinTime: clock(first), slotMaxTime: clock(Math.max(first + 1, last))};
 }
 
+const journalMoveConfirm = {
+  mounted() {
+    this.el.showModal();
+    this.el.addEventListener("cancel", event => {
+      event.preventDefault();
+      this.pushEvent("cancel-move", {});
+    });
+  },
+  destroyed() {
+    const source = this.el.dataset.booking;
+    requestAnimationFrame(() => {
+      const row = document.querySelector(".journal-save-result")?.dataset.visitId || source;
+      document.getElementById(`journal-event-${row}`)?.focus({preventScroll: true});
+    });
+  }
+};
+
 const journalCalendar = {
   mounted() {
     this.onSlotPress = event => {
@@ -594,7 +611,7 @@ const journalCalendar = {
         resources: data.resources,
         events: [...windows, ...events],
         eventClassNames: ({event}) => {
-          if (event.display !== "pointer") return [];
+          if (event.display !== "pointer") return event.startEditable ? ["journal-movable"] : [];
           return freeWindowAt(this.data, event.resourceIds[0], slotWallTime(event.start))
             ? ["journal-free-pointer"] : ["journal-hidden-pointer"];
         },
@@ -634,13 +651,11 @@ const journalCalendar = {
           el.setAttribute("aria-label", `${time} · ${event.title} · ${event.extendedProps.performer} · ${event.extendedProps.label}`);
         },
         eventClick: ({event}) => { if (event.display !== "background") this.openEvent(event.id); },
-        eventDrop: ({event, delta, oldResource, newResource, revert}) => {
-          const initial = event.extendedProps.start;
-          const seconds = delta.days * 86400 + delta.seconds;
-          const starts = new Date(Date.parse(initial) + seconds * 1000).toISOString();
-          const staff = newResource?.id ?? event.resourceIds[0];
+        eventDrop: ({event, oldEvent, revert}) => {
+          const staff = String(event.resourceIds[0]);
+          const starts = slotWallTime(event.start);
           revert();
-          if (!seconds && oldResource?.id === newResource?.id) return;
+          if (starts === slotWallTime(oldEvent.start) && staff === String(oldEvent.resourceIds[0])) return;
           this.remember(`journal-event-${event.id}`);
           this.pushEvent("calendar-move", {id: event.id, starts, staff_id: staff});
         }
@@ -899,7 +914,7 @@ if (csrf) {
         if (from.matches("details.admin-detail[id]") && from.id === to.id) to.open = from.open;
       }
     },
-    hooks: {BookingEditor: bookingEditor, CommentDraft: commentDraft, Workplace: workplace, AdminForms: adminForms, JournalCalendar: journalCalendar, GroupSheet: groupSheet}
+    hooks: {JournalMoveConfirm: journalMoveConfirm, BookingEditor: bookingEditor, CommentDraft: commentDraft, Workplace: workplace, AdminForms: adminForms, JournalCalendar: journalCalendar, GroupSheet: groupSheet}
   });
   socket.connect();
 }

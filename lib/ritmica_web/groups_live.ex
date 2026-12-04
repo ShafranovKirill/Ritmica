@@ -48,12 +48,13 @@ defmodule RitmicaWeb.GroupsLive do
   end
 
   attr(:sheet, :boolean, required: true)
+  attr(:session, :boolean, default: false)
   attr(:focus, :string, default: nil)
   slot(:inner_block, required: true)
 
   defp group_frame(assigns) do
     ~H"""
-    <dialog :if={@sheet} id="group-sheet" class="work-sheet" open phx-hook="GroupSheet"
+    <dialog :if={@sheet} id="group-sheet" class={["work-sheet", @session && "group-session-modal"]} open phx-hook="GroupSheet"
       phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
       data-return-focus={@focus} aria-labelledby="group-title">
       <div class="work-sheet-body admin-stack">{render_slot(@inner_block)}</div>

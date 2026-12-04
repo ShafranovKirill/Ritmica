@@ -2,7 +2,7 @@ defmodule RitmicaWeb.OperationsLive do
   @moduledoc false
   use Phoenix.LiveView, log: false
 
-  import RitmicaWeb.AdminFields, only: [field: 1, id: 1, options: 1]
+  import RitmicaWeb.AdminFields, only: [field: 1, id: 1, initials: 1, options: 1]
 
   alias Ritmica.{Audit, Catalog, Customers, DataExchange, EmailContacts, Notes, Notifications}
   alias Ritmica.{Organizations, Scheduling, SlotPost, Waitlist, Workplace}
@@ -333,14 +333,6 @@ defmodule RitmicaWeb.OperationsLive do
       {:error, :invalid_phone} -> {:ok, %{rows: [], next: nil}}
       result -> result
     end
-  end
-
-  defp initials(name) do
-    name
-    |> String.split()
-    |> Enum.take(2)
-    |> Enum.map_join(&String.first/1)
-    |> String.upcase()
   end
 
   defp phone_query?(term), do: Regex.match?(~r/^\+?[0-9][0-9 ().-]*$/u, term)

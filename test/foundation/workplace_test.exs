@@ -199,6 +199,11 @@ defmodule Ritmica.WorkplaceTest do
 
     assert view |> element("#open-visit-#{id}") |> render_click() =~ "Комментарий к записи"
     assert_patch(view, visit)
+    assert has_element?(view, "#visit-sheet .saved-visit-time", trainer.name)
+    assert has_element?(view, "#visit-sheet .saved-visit-service", s.service.name)
+    assert has_element?(view, "#visit-sheet .saved-visit-client", s.customer.name)
+    refute has_element?(view, "#visit-sheet a[href^='tel:']")
+
     assert has_element?(view, "#work-journal")
     refute render(view) =~ s.customer.phone
     form = "form#visit-comment-#{id}"
@@ -346,6 +351,68 @@ defmodule Ritmica.WorkplaceTest do
     assert DateTime.compare(starts_at, moment(s, ~T[12:00:00])) == :eq
     a |> element("#visit-sheet a", "Вернуться в журнал") |> render_click()
     assert_patch(a, journal)
+  end
+
+  test "dragging only moves a booking after confirmation and preserves a concurrent edit" do
+    s = studio("journal-confirm-drop")
+    from = performer(s, "One")
+    to = performer(s, "Two")
+    shift(s, from)
+    shift(s, to)
+
+    assert {:ok, [id]} =
+             Ritmica.Bookings.book(s.owner.id, s.org.id, "drag-source", s.customer.id, [
+               selection(s, moment(s, ~T[10:00:00]), from)
+             ])
+
+    journal = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}"
+    {:ok, view, _} = live(staff_conn(s.owner, "drag-owner@example.test"), journal)
+
+    drop = %{
+      "id" => to_string(id),
+      "starts" => "#{s.day}T12:00:00",
+      "staff_id" => to_string(to.id)
+    }
+
+    render_hook(view, "calendar-move", drop)
+    assert has_element?(view, "#journal-move-confirm dd", "One")
+    assert has_element?(view, "#journal-move-confirm dd", "Two")
+    view |> element("#journal-move-confirm button", "Отмена") |> render_click()
+    refute has_element?(view, "#journal-move-confirm")
+
+    assert %{status: :confirmed, performer_id: staff, revision: revision} =
+             Repo.get!(Ritmica.Scheduling.Booking, id)
+
+    assert staff == from.id
+
+    render_hook(view, "calendar-move", drop)
+
+    assert {:ok, _} =
+             Ritmica.Scheduling.Visit.change_comment(
+               s.owner.id,
+               s.org.id,
+               id,
+               revision,
+               Workplace.random_token(),
+               "Новый комментарий"
+             )
+
+    view |> element("#journal-move-confirm button", "Перенести") |> render_click()
+    assert has_element?(view, "#journal-move-confirm [role=alert]", "Запись изменилась")
+    view |> element("#journal-move-confirm button", "Закрыть") |> render_click()
+    assert Repo.aggregate(Ritmica.Scheduling.Booking, :count) == 1
+
+    render_hook(view, "calendar-move", drop)
+    view |> element("#journal-move-confirm button", "Перенести") |> render_click()
+    assert has_element?(view, ".journal-save-result", "Запись перенесена")
+
+    assert %{id: new_id, starts_at: starts, performer_id: new_staff, comment: "Новый комментарий"} =
+             Repo.get_by!(Ritmica.Scheduling.Booking, rescheduled_from_id: id)
+
+    assert new_staff == to.id
+    assert DateTime.compare(starts, moment(s, ~T[12:00:00])) == :eq
+    assert has_element?(view, "#open-visit-#{new_id}")
+    refute has_element?(view, "#open-visit-#{id}")
   end
 
   test "a break selected in a free slot returns to the journal and splits the free window" do
