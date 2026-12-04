@@ -1,0 +1,188 @@
+name: Backend
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  IMAGE: ghcr.io/shafranovkirill/ritmica
+
+jobs:
+  plan:
+    name: Test groups
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.groups.outputs.matrix }}
+      has_tests: ${{ steps.groups.outputs.has_tests }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check release PR source
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: test "$HEAD_REF" = develop && test "$HEAD_REPO" = "$GITHUB_REPOSITORY"
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          version-file: .tool-versions
+          version-type: strict
+      - name: Classify tests
+        id: groups
+        run: |
+          matrix="$(elixir scripts/test_groups.exs matrix)"
+          printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
+          jq -r '"has_tests=\(.include | length > 0)"' <<< "$matrix" >> "$GITHUB_OUTPUT"
+
+  quality:
+    name: Format and compile
+    runs-on: ubuntu-24.04
+    env:
+      MIX_ENV: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          version-file: .tool-versions
+          version-type: strict
+      - run: mix deps.get --check-locked
+      - run: mix format --check-formatted
+      - run: mix compile --warnings-as-errors
+
+  test:
+    name: Tests (${{ matrix.group }})
+    needs: plan
+    if: needs.plan.outputs.has_tests == 'true'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ubuntu-24.04
+    env:
+      MIX_ENV: test
+      POSTGRES_PASSWORD: postgres
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          version-file: .tool-versions
+          version-type: strict
+      - run: mix deps.get --check-locked
+      - run: mix ecto.create && mix ecto.migrate
+      - name: Run assigned tests
+        env:
+          TEST_GROUP: ${{ matrix.group }}
+        run: |
+          files="$(elixir scripts/test_groups.exs files "$TEST_GROUP")"
+          mapfile -t paths <<< "$files"
+          printf 'Group: %s\nmix test' "$TEST_GROUP"
+          printf ' %q' "${paths[@]}"
+          printf '\n'
+          mix test "${paths[@]}"
+
+  image:
+    name: Build release image
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the exact checkout
+        run: docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$IMAGE:sha-$GITHUB_SHA" .
+      - name: Save release candidate
+        if: github.event_name == 'push'
+        run: docker save "$IMAGE:sha-$GITHUB_SHA" | gzip > image.tar.gz
+      - if: github.event_name == 'push'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-image
+          path: image.tar.gz
+          if-no-files-found: error
+
+  required:
+    name: Backend required
+    if: always()
+    needs: [plan, quality, test, image]
+    runs-on: ubuntu-24.04
+    env:
+      PLAN: ${{ needs.plan.result }}
+      QUALITY: ${{ needs.quality.result }}
+      TESTS: ${{ needs.test.result }}
+      HAS_TESTS: ${{ needs.plan.outputs.has_tests }}
+      IMAGE_BUILD: ${{ needs.image.result }}
+    steps:
+      - name: Require all applicable checks
+        run: |
+          printf 'Plan=%s Format/compile=%s Tests=%s Image=%s\n' "$PLAN" "$QUALITY" "$TESTS" "$IMAGE_BUILD"
+          test "$PLAN" = success
+          test "$QUALITY" = success
+          test "$IMAGE_BUILD" = success
+          case "$HAS_TESTS:$TESTS" in
+            true:success | false:skipped) ;;
+            *) exit 1 ;;
+          esac
+
+  publish:
+    name: Publish SHA image
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
+    needs: required
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: ritmica-image-sha-${{ github.sha }}
+      queue: max
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-image
+      - name: Push the tested image
+        id: publish
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/registry_image.sh publish
+
+  promote:
+    name: Update branch image tag
+    needs: publish
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: ritmica-image-tag-${{ github.ref_name }}
+      queue: max
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Promote the branch image by digest
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DIGEST: ${{ needs.publish.outputs.digest }}
+        run: bash scripts/registry_image.sh promote

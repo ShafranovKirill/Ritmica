@@ -1,0 +1,260 @@
+defmodule Ritmica.Catalog do
+  @moduledoc "Business-wide services, branch assignments and performer-specific local prices."
+  import Ecto.Changeset
+  import Ecto.Query
+
+  alias Ritmica.{Access, Audit, Repo}
+  alias Ritmica.Catalog.{Category, Offering, Performer, Service}
+  alias Ritmica.Identity.Membership
+  alias Ritmica.Organizations.{Branch, Organization}
+
+  def create_performer(actor, organization_id, attrs) do
+    save(actor, organization_id, :performer, fn ->
+      %Performer{organization_id: organization_id} |> Performer.changeset(attrs) |> Repo.insert()
+    end)
+  end
+
+  def update_performer(actor, organization_id, performer_id, attrs) do
+    save(actor, organization_id, :performer, fn ->
+      with {:ok, performer} <- find(Performer, organization_id, performer_id),
+           do: performer |> Performer.changeset(attrs) |> Repo.update()
+    end)
+  end
+
+  def link_performer_account(actor, organization_id, performer_id, account_id) do
+    save(actor, organization_id, :performer, fn ->
+      with {:ok, performer} <- find(Performer, organization_id, performer_id),
+           {:ok, _} <- Access.authorize(account_id, organization_id, :member) do
+        performer
+        |> change(account_id: account_id)
+        |> unique_constraint([:organization_id, :account_id])
+        |> Repo.update()
+      end
+    end)
+  end
+
+  def assign_performer(actor, organization_id, branch_id, performer_id) do
+    Access.run(actor, organization_id, :manage, fn membership ->
+      with {:ok, branch} <- Access.branch(membership, branch_id),
+           {:ok, performer} <- find(Performer, organization_id, performer_id) do
+        row = %{
+          organization_id: organization_id,
+          branch_id: branch.id,
+          performer_id: performer.id
+        }
+
+        {count, _} = Repo.insert_all("performer_branches", [row], on_conflict: :nothing)
+
+        with {:ok, _} <- audit_assignment(count, actor, organization_id, performer.id),
+             do: {:ok, row}
+      end
+    end)
+  end
+
+  def create_category(actor, organization_id, attrs) do
+    save(actor, organization_id, :category, fn ->
+      %Category{organization_id: organization_id} |> Category.changeset(attrs) |> Repo.insert()
+    end)
+  end
+
+  def update_category(actor, organization_id, category_id, attrs) do
+    save(actor, organization_id, :category, fn ->
+      with {:ok, category} <- find(Category, organization_id, category_id),
+           do: category |> Category.changeset(attrs) |> Repo.update()
+    end)
+  end
+
+  def list_categories(actor, organization_id) do
+    Access.run(actor, organization_id, :manage, fn _ ->
+      {:ok,
+       Repo.all(from(c in Category, where: c.organization_id == ^organization_id, order_by: c.id))}
+    end)
+  end
+
+  def list_services(actor, organization_id) do
+    Access.run(actor, organization_id, :manage, fn _ ->
+      {:ok,
+       Repo.all(from(s in Service, where: s.organization_id == ^organization_id, order_by: s.id))}
+    end)
+  end
+
+  def list_performers(actor, organization_id) do
+    Access.run(actor, organization_id, :manage, fn _ ->
+      {:ok,
+       Repo.all(
+         from(p in Performer, where: p.organization_id == ^organization_id, order_by: p.id)
+       )}
+    end)
+  end
+
+  def create_service(actor, organization_id, attrs) do
+    save(actor, organization_id, :service, fn ->
+      %Service{organization_id: organization_id} |> Service.changeset(attrs) |> Repo.insert()
+    end)
+  end
+
+  def update_service(actor, organization_id, service_id, attrs) do
+    save(actor, organization_id, :service, fn ->
+      with {:ok, service} <- find(Service, organization_id, service_id),
+           do: service |> Service.changeset(attrs) |> Repo.update()
+    end)
+  end
+
+  def put_offering(actor, organization_id, branch_id, performer_id, service_id, attrs)
+      when is_integer(branch_id) and is_integer(performer_id) and is_integer(service_id) do
+    save(actor, organization_id, :offering, fn ->
+      offering = %Offering{
+        organization_id: organization_id,
+        branch_id: branch_id,
+        performer_id: performer_id,
+        service_id: service_id
+      }
+
+      keys = [:organization_id, :branch_id, :performer_id, :service_id]
+
+      offering
+      |> Offering.changeset(attrs)
+      |> Repo.insert(
+        conflict_target: keys,
+        on_conflict: {:replace, [:price_minor, :currency, :public, :updated_at]},
+        returning: true
+      )
+    end)
+  end
+
+  def list_offerings(actor, organization_id, branch_id) do
+    Access.run(actor, organization_id, :member, fn membership ->
+      with {:ok, branch} <- Access.branch(membership, branch_id) do
+        query =
+          from(o in Offering,
+            where: o.organization_id == ^organization_id and o.branch_id == ^branch.id,
+            order_by: o.id
+          )
+
+        {:ok, Repo.all(restrict_offerings(query, membership))}
+      end
+    end)
+  end
+
+  def public_catalog(slug) when is_binary(slug) do
+    slug = Organization.normalize_slug(slug)
+
+    # Resolve visibility and build the public projection in a single database snapshot.
+    query =
+      from(o in Organization,
+        where:
+          o.slug == ^slug and o.catalog_public and
+            fragment("? = ANY(?)", "online_booking", o.enabled_blocks),
+        left_join: offer in Offering,
+        on: offer.organization_id == o.id and offer.public,
+        left_join: service in Service,
+        on: service.organization_id == o.id and service.id == offer.service_id,
+        left_join: category in Category,
+        on: category.organization_id == o.id and category.id == service.category_id,
+        left_join: performer in Performer,
+        on: performer.organization_id == o.id and performer.id == offer.performer_id,
+        left_join: branch in Branch,
+        on: branch.organization_id == o.id and branch.id == offer.branch_id,
+        order_by: [branch.id, category.id, service.id, performer.id],
+        select: {
+          map(o, [:slug, :name]),
+          %{
+            branch: map(branch, [:id, :name, :time_zone, :address]),
+            category: map(category, [:id, :name]),
+            service:
+              map(service, [
+                :id,
+                :name,
+                :duration_minutes,
+                :buffer_before_minutes,
+                :buffer_after_minutes
+              ]),
+            performer: map(performer, [:id, :name]),
+            price_minor: offer.price_minor,
+            currency: offer.currency
+          }
+        }
+      )
+
+    case Repo.all(query) do
+      [] ->
+        {:error, :not_found}
+
+      [{organization, _} | _] = rows ->
+        offerings = for {_, %{price_minor: price} = offer} <- rows, not is_nil(price), do: offer
+        {:ok, Map.put(organization, :offerings, offerings)}
+    end
+  end
+
+  @doc false
+  def note_target(
+        %Membership{role: :owner, organization_id: organization_id},
+        :service,
+        service_id
+      ),
+      do: find(Service, organization_id, service_id)
+
+  def note_target(%Membership{} = member, :service, service_id) when is_integer(service_id) do
+    branch_ids = from(b in Access.branches(member), select: b.id)
+
+    offerings =
+      from(o in Offering,
+        where:
+          o.organization_id == ^member.organization_id and o.service_id == ^service_id and
+            o.branch_id in subquery(branch_ids)
+      )
+
+    if Repo.exists?(restrict_offerings(offerings, member)),
+      do: find(Service, member.organization_id, service_id),
+      else: {:error, :not_found}
+  end
+
+  def note_target(
+        %Membership{role: :owner, organization_id: organization_id},
+        :performer,
+        performer_id
+      ),
+      do: find(Performer, organization_id, performer_id)
+
+  def note_target(%Membership{role: :performer} = membership, :performer, performer_id)
+      when is_integer(performer_id) do
+    Access.found(
+      Repo.get_by(Performer,
+        organization_id: membership.organization_id,
+        id: performer_id,
+        account_id: membership.account_id
+      )
+    )
+  end
+
+  def note_target(_, _, _), do: {:error, :not_found}
+
+  defp restrict_offerings(query, %Membership{role: :performer} = member) do
+    from(offer in query,
+      join: p in Performer,
+      on: p.id == offer.performer_id and p.organization_id == offer.organization_id,
+      where: p.account_id == ^member.account_id
+    )
+  end
+
+  defp restrict_offerings(query, _), do: query
+
+  defp save(actor, organization_id, type, insert_or_update) do
+    Access.run(actor, organization_id, :manage, fn _ ->
+      with {:ok, record} <- insert_or_update.(),
+           {:ok, _} <- Audit.record(actor, organization_id, "#{type}.saved", record.id) do
+        {:ok, record}
+      end
+    end)
+  end
+
+  defp audit_assignment(0, _actor, _organization_id, _performer_id), do: {:ok, nil}
+
+  defp audit_assignment(1, actor, organization_id, performer_id),
+    do: Audit.record(actor, organization_id, "performer.branch_assigned", performer_id)
+
+  defp find(schema, organization_id, id) when is_integer(id),
+    do: Access.found(Repo.get_by(schema, organization_id: organization_id, id: id))
+
+  defp find(_, _, _), do: {:error, :not_found}
+end

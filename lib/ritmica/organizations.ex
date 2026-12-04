@@ -1,0 +1,212 @@
+defmodule Ritmica.Organizations do
+  @moduledoc "Operator onboarding and the organization and branch settings of each business."
+  import Ecto.Changeset
+  import Ecto.Query
+
+  alias Ritmica.{Access, Audit, Blocks, Repo}
+  alias Ritmica.Identity.Membership
+  alias Ritmica.Organizations.{Branch, OnboardingCard, Organization}
+
+  def create(actor, key, attrs, first_branch)
+      when is_binary(key) and byte_size(key) in 1..120 do
+    Access.run_operator(actor, fn ->
+      organization =
+        Organization.changeset(%Organization{created_by_id: actor, creation_key: key}, attrs)
+
+      branch = Branch.changeset(%Branch{default: true}, first_branch)
+
+      with {:ok, draft} <- apply_action(organization, :insert),
+           {:ok, branch_data} <- apply_action(branch, :insert) do
+        fingerprint =
+          :crypto.hash(
+            :sha256,
+            :erlang.term_to_binary(
+              {draft.name, draft.slug, branch_data.name, branch_data.time_zone,
+               branch_data.address}
+            )
+          )
+
+        draft = put_change(organization, :creation_fingerprint, fingerprint)
+
+        # A simultaneous retry can hit either the creation key or the slug.
+        # Handle both indexes without aborting the transaction before replay.
+        case Repo.insert(draft, on_conflict: :nothing) do
+          {:ok, %{id: nil}} -> replay_creation(actor, key, fingerprint, draft)
+          {:ok, organization} -> finish_creation(organization, actor, branch)
+          error -> error
+        end
+      end
+    end)
+  end
+
+  def create(_, _, _, _), do: {:error, :invalid_idempotency_key}
+
+  def list_for_operator(actor) do
+    Access.run_operator(actor, fn ->
+      query =
+        from(o in Organization,
+          order_by: o.id,
+          select: map(o, [:id, :name, :slug, :enabled_blocks, :catalog_public])
+        )
+
+      {:ok, Repo.all(query)}
+    end)
+  end
+
+  def list_for_account(actor) when is_integer(actor) do
+    query =
+      from(m in Membership,
+        join: o in Organization,
+        on: o.id == m.organization_id,
+        where: m.account_id == ^actor and is_nil(m.revoked_at),
+        order_by: o.id,
+        select: %{
+          id: o.id,
+          name: o.name,
+          slug: o.slug,
+          role: m.role,
+          enabled_blocks: o.enabled_blocks
+        }
+      )
+
+    {:ok, Repo.all(query)}
+  end
+
+  def list_branches(actor, organization_id) do
+    Access.run(actor, organization_id, :member, fn membership ->
+      {:ok,
+       Repo.all(from(b in Access.branches(membership), order_by: [desc: b.default, asc: b.id]))}
+    end)
+  end
+
+  def get_branch(actor, organization_id, branch_id) do
+    Access.run(actor, organization_id, :member, &Access.branch(&1, branch_id))
+  end
+
+  def create_branch(actor, organization_id, attrs) do
+    Access.run(actor, organization_id, :manage, fn _ ->
+      with {:ok, branch} <-
+             %Branch{organization_id: organization_id} |> Branch.changeset(attrs) |> Repo.insert(),
+           {:ok, _} <- Audit.record(actor, organization_id, "branch.created", branch.id) do
+        {:ok, branch}
+      end
+    end)
+  end
+
+  def update_branch(actor, organization_id, branch_id, attrs) do
+    Access.run(actor, organization_id, :manage, fn membership ->
+      with {:ok, branch} <-
+             Ritmica.Scheduling.Scope.branch(membership, organization_id, branch_id, :write),
+           changeset = Branch.changeset(branch, attrs),
+           {:ok, branch} <- Repo.update(changeset),
+           :ok <- invalidate_branch_zone(changeset, branch.id),
+           {:ok, _} <- Audit.record(actor, organization_id, "branch.updated", branch.id) do
+        {:ok, branch}
+      end
+    end)
+  end
+
+  defp invalidate_branch_zone(changeset, branch_id) do
+    if Ecto.Changeset.changed?(changeset, :time_zone),
+      do: Ritmica.Scheduling.Projection.invalidate_branch(branch_id),
+      else: :ok
+  end
+
+  def put_onboarding_card(actor, organization_id, attrs) do
+    Access.run_operator(actor, fn ->
+      with {:ok, _} <- lock(organization_id),
+           card =
+             Repo.get(OnboardingCard, organization_id) ||
+               %OnboardingCard{organization_id: organization_id},
+           {:ok, card} <- card |> OnboardingCard.changeset(attrs) |> Repo.insert_or_update(),
+           {:ok, _} <- Audit.record(actor, organization_id, "onboarding.updated", organization_id) do
+        {:ok, card}
+      end
+    end)
+  end
+
+  def get_onboarding_card(actor, organization_id) when is_integer(organization_id) do
+    Access.run_operator(actor, fn -> Access.found(Repo.get(OnboardingCard, organization_id)) end)
+  end
+
+  def set_blocks(actor, organization_id, blocks) when is_list(blocks) do
+    Access.run_operator(actor, fn ->
+      with {:ok, organization} <- lock(organization_id),
+           {:ok, organization} <- save_blocks(organization, blocks),
+           {:ok, _} <-
+             Audit.record(actor, organization_id, "organization.blocks_updated", organization_id) do
+        {:ok, organization}
+      end
+    end)
+  end
+
+  def set_catalog_public(actor, organization_id, true) do
+    Access.run_operator(actor, fn ->
+      # Lock the same row as block changes before checking publication eligibility.
+      with {:ok, organization} <- lock(organization_id),
+           true <- :online_booking in organization.enabled_blocks do
+        save_publication(actor, organization, true)
+      else
+        false -> {:error, :block_disabled}
+        error -> error
+      end
+    end)
+  end
+
+  def set_catalog_public(actor, organization_id, false) do
+    Access.run_operator(actor, fn ->
+      with {:ok, organization} <- lock(organization_id),
+           do: save_publication(actor, organization, false)
+    end)
+  end
+
+  @doc false
+  def lock(organization_id) when is_integer(organization_id),
+    do: Access.found(Blocks.lock_organization(organization_id, "FOR NO KEY UPDATE"))
+
+  def lock(_), do: {:error, :not_found}
+
+  defp replay_creation(actor, key, fingerprint, changeset) do
+    case Repo.get_by(Organization, created_by_id: actor, creation_key: key) do
+      %Organization{creation_fingerprint: ^fingerprint} = organization ->
+        {:ok, organization}
+
+      nil ->
+        {:error,
+         %{
+           add_error(changeset, :slug, "has already been taken", constraint: :unique)
+           | action: :insert
+         }}
+
+      _ ->
+        {:error, :idempotency_conflict}
+    end
+  end
+
+  defp finish_creation(organization, actor, branch) do
+    with {:ok, _} <- branch |> put_change(:organization_id, organization.id) |> Repo.insert(),
+         {:ok, _} <- Audit.record(actor, organization.id, "organization.created", organization.id) do
+      {:ok, organization}
+    end
+  end
+
+  defp save_blocks(organization, blocks) do
+    changeset = cast(organization, %{enabled_blocks: blocks}, [:enabled_blocks])
+
+    case fetch_change(changeset, :enabled_blocks) do
+      {:ok, values} ->
+        changeset |> put_change(:enabled_blocks, Enum.uniq(values)) |> Repo.update()
+
+      :error ->
+        Repo.update(changeset)
+    end
+  end
+
+  defp save_publication(actor, organization, public?) do
+    with {:ok, organization} <- organization |> change(catalog_public: public?) |> Repo.update(),
+         {:ok, _} <-
+           Audit.record(actor, organization.id, "catalog.visibility_updated", organization.id) do
+      {:ok, organization}
+    end
+  end
+end

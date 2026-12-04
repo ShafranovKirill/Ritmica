@@ -1,0 +1,17 @@
+defmodule Ritmica.Identity.Membership do
+  use Ecto.Schema
+
+  @roles [:owner, :admin, :performer]
+  def roles, do: @roles
+
+  schema "memberships" do
+    field(:organization_id, :id)
+    field(:account_id, :id)
+    field(:role, Ecto.Enum, values: @roles)
+    field(:refund_payments, :boolean, default: false)
+    field(:view_contacts, :boolean, default: false)
+    field(:manage_notifications, :boolean, default: false)
+    field(:revoked_at, :utc_datetime_usec)
+    timestamps(type: :utc_datetime_usec)
+  end
+end

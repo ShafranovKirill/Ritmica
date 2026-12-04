@@ -1,0 +1,175 @@
+defmodule Ritmica.CRMTest do
+  use Ritmica.DataCase, async: false
+  import Ritmica.SchedulingFixtures
+  import Ecto.Query
+
+  alias Ritmica.{Bookings, Campaigns, CRM, Customers, Notifications}
+  alias Ritmica.Campaigns.Recipient
+  alias Ritmica.Scheduling.Booking
+
+  defmodule DeliveryAdapter do
+    def send(:sms, message) do
+      Kernel.send(self(), {:campaign_sent, message})
+      {:accepted, "sms-1"}
+    end
+
+    def status(:sms, _, "sms-1"), do: :delivered
+  end
+
+  test "organization-scoped audience, withdrawn consent and recipient restart" do
+    previous = Application.get_env(:ritmica, :notification_adapter)
+    Application.put_env(:ritmica, :notification_adapter, DeliveryAdapter)
+
+    on_exit(fn ->
+      if previous,
+        do: Application.put_env(:ritmica, :notification_adapter, previous),
+        else: Application.delete_env(:ritmica, :notification_adapter)
+    end)
+
+    a = studio("crm-a")
+    b = studio("crm-b")
+
+    assert {:error, :block_disabled} = CRM.search(a.owner.id, a.org.id, %{})
+
+    for s <- [a, b],
+        do: {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [:crm])
+
+    accepted = a.customer.id
+
+    {:ok, blocked} =
+      Customers.create(a.owner.id, a.org.id, a.branch.id, %{
+        name: "Consultation",
+        phone: "+79991234500"
+      })
+
+    criteria = %{"stage" => "new"}
+    {:ok, seg_a} = CRM.save_segment(a.owner.id, a.org.id, "New", criteria)
+    {:ok, seg_b} = CRM.save_segment(b.owner.id, b.org.id, "New", criteria)
+    assert {:ok, audience_a} = CRM.segment_members(a.owner.id, a.org.id, seg_a.id)
+    assert {:ok, audience_b} = CRM.segment_members(b.owner.id, b.org.id, seg_b.id)
+    assert Enum.map(audience_a, & &1.id) == [accepted, blocked.id]
+    assert Enum.map(audience_b, & &1.id) == [b.customer.id]
+    assert {:error, :not_found} = CRM.segment_members(a.owner.id, a.org.id, seg_b.id)
+
+    {:ok, category} = CRM.save_category(a.owner.id, a.org.id, "Trial")
+
+    assert {:ok, ^accepted} =
+             CRM.classify(a.owner.id, a.org.id, accepted, category.id, "contacted")
+
+    assert {:ok, [%{id: ^accepted}]} =
+             CRM.search(a.owner.id, a.org.id, %{"category_id" => category.id, "name" => "lien"})
+
+    assert {:ok, ^accepted} = CRM.classify(a.owner.id, a.org.id, accepted, category.id, "new")
+
+    for id <- [accepted, blocked.id] do
+      assert {:ok, _} =
+               Customers.record_consent(a.owner.id, a.org.id, id, %{
+                 purpose: "marketing",
+                 policy_version: "1",
+                 granted: true
+               })
+    end
+
+    assert {:error, :channel_disabled} =
+             Campaigns.start(a.owner.id, a.org.id, "welcome", seg_a.id, :sms, "Welcome")
+
+    assert {:ok, _} = Notifications.configure(a.owner.id, a.org.id, :campaign, :sms, true)
+    assert {:ok, id} = Campaigns.start(a.owner.id, a.org.id, "welcome", seg_a.id, :sms, "Welcome")
+
+    assert {:ok, ^id} =
+             Campaigns.start(a.owner.id, a.org.id, "welcome", seg_a.id, :sms, "Welcome")
+
+    assert {:ok, _} =
+             Customers.record_consent(a.owner.id, a.org.id, blocked.id, %{
+               purpose: "marketing",
+               policy_version: "1",
+               granted: false
+             })
+
+    assert {:ok, _} = CRM.save_segment(a.owner.id, a.org.id, "New", %{"stage" => "lost"})
+
+    [active, excluded] = Repo.all(from(r in Recipient, order_by: r.customer_id))
+    assert {:snooze, 60} = Campaigns.process(active.id)
+    assert_received {:campaign_sent, %{event: :campaign, phone: "+79991234567"}}
+    assert {:ok, 2} = Campaigns.resume(a.owner.id, a.org.id, id)
+    assert :ok = Campaigns.process(active.id)
+    assert :ok = Campaigns.process(excluded.id)
+    assert :ok = Campaigns.process(active.id)
+    refute_received {:campaign_sent, _}
+    assert {:ok, 0} = Campaigns.resume(a.owner.id, a.org.id, id)
+
+    assert {:ok, [%{status: :delivered}, %{status: :skipped}]} =
+             Campaigns.results(a.owner.id, a.org.id, id)
+  end
+
+  test "discount priority and compatibility, immutable snapshots and idempotent bonus" do
+    s = studio("loyalty")
+    {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [:crm])
+    p = performer(s)
+    shift(s, p)
+    ids = [s.owner.id, s.org.id, s.customer.id, s.service.id]
+    assert {:ok, first} = apply(CRM, :set_discount, ids ++ ["first", 10, 30, true])
+    assert {:ok, _} = apply(CRM, :set_discount, ids ++ ["exclusive", 50, 20, false])
+    assert {:ok, _} = apply(CRM, :set_discount, ids ++ ["second", 20, 10, true])
+
+    request = selection(s, moment(s, ~T[09:00:00]), p)
+
+    assert {:ok, [id]} =
+             Bookings.book(s.owner.id, s.org.id, "discounted", s.customer.id, [request])
+
+    booking = Repo.get!(Booking, id)
+    assert booking.price_minor == 108_000
+    assert %{"discount" => %{"base_minor" => 150_000, "rules" => [a, b]}} = booking.terms
+    assert a["id"] == first.id
+    assert a["revision"] == 1
+    assert b["name"] == "second"
+
+    assert {:ok, _} = apply(CRM, :set_discount, ids ++ ["exclusive", 50, 100, false])
+
+    assert {:ok, [new_id]} =
+             Bookings.book(s.owner.id, s.org.id, "exclusive", s.customer.id, [
+               selection(s, moment(s, ~T[11:00:00]), p)
+             ])
+
+    assert Repo.get!(Booking, new_id).price_minor == 75_000
+    assert Repo.get!(Booking, id).terms == booking.terms
+
+    assert {:ok, [moved]} =
+             Bookings.reschedule(
+               s.owner.id,
+               s.org.id,
+               "move-loyal",
+               id,
+               selection(s, moment(s, ~T[13:00:00]), p)
+             )
+
+    assert Repo.get!(Booking, moved).price_minor == 108_000
+
+    assert {:error, :visit_not_completed} = CRM.award(s.owner.id, s.org.id, moved, 100, "Visit")
+
+    Repo.update_all(from(b in Booking, where: b.id == ^moved),
+      set: [
+        starts_at: DateTime.add(DateTime.utc_now(), -3600),
+        ends_at: DateTime.add(DateTime.utc_now(), -1800)
+      ]
+    )
+
+    assert {:ok, _} = Bookings.complete(s.owner.id, s.org.id, "complete-loyal", moved, "visited")
+    assert {:ok, entry} = CRM.award(s.owner.id, s.org.id, moved, 100, "Visit")
+    assert {:ok, ^entry} = CRM.award(s.owner.id, s.org.id, moved, 100, "Visit")
+
+    assert {:ok, %{balance: 100, entries: [^entry]}} =
+             CRM.bonus_balance(s.owner.id, s.org.id, s.customer.id)
+
+    {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [])
+    assert {:error, :block_disabled} = CRM.bonus_balance(s.owner.id, s.org.id, s.customer.id)
+
+    assert {:ok, [regular]} =
+             Bookings.book(s.owner.id, s.org.id, "crm-disabled", s.customer.id, [
+               selection(s, moment(s, ~T[15:00:00]), p)
+             ])
+
+    assert Repo.get!(Booking, regular).price_minor == 150_000
+    assert Repo.get!(Booking, moved).price_minor == 108_000
+  end
+end

@@ -1,0 +1,280 @@
+defmodule Ritmica.Certificates do
+  @moduledoc "Gift certificates scoped to a customer, with configurable redemption rules and a nominal ledger."
+  import Ecto.Query
+  import Ecto.Changeset, only: [change: 2]
+
+  alias Ritmica.{Access, Customers, Passes, Payments, Repo}
+  alias Ritmica.Catalog.Service
+  alias Ritmica.Organizations.Branch
+  alias Ritmica.Payments.{Certificate, CertificateEntry, Refunds}
+  alias Ritmica.Scheduling.{Booking, Command, Journal}
+
+  def issue(actor, org, key, customer_id, nominal, currency, attrs)
+      when is_integer(nominal) and nominal in 1..999_999_999_999 and is_binary(currency) do
+    Payments.managed(actor, org, fn member ->
+      with {:ok, customer} <- Customers.scoped_customer(member, customer_id),
+           true <- Regex.match?(~r/\A[A-Z]{3}\z/, currency),
+           {:ok, policy} <- policy(member, attrs) do
+        Command.run(
+          org,
+          "certificate.issue",
+          key,
+          {actor, customer_id, nominal, currency, policy},
+          fn ->
+            with {:ok, card} <-
+                   Repo.insert(%Certificate{
+                     organization_id: org,
+                     account_branch_id: customer.branch_id,
+                     customer_id: customer_id,
+                     actor_id: actor,
+                     nominal_minor: nominal,
+                     available_minor: nominal,
+                     currency: currency,
+                     policy: policy
+                   }),
+                 {:ok, _} <- entry(card, nil, actor, "issue", nominal),
+                 do: {:ok, [card.id]}
+          end,
+          &{:ok, &1}
+        )
+        |> case do
+          {:ok, [id]} -> {:ok, Repo.get!(Certificate, id)}
+          error -> error
+        end
+      else
+        false -> {:error, :invalid_currency}
+        error -> error
+      end
+    end)
+  end
+
+  def preview_policy(actor, org, attrs) do
+    Payments.managed(actor, org, &policy(&1, attrs))
+  end
+
+  def redeem(actor, org, key, id, booking_id, amount)
+      when is_integer(id) and is_integer(amount) and amount > 0 do
+    Payments.managed(actor, org, fn member ->
+      with {:ok, certificate} <- scoped(member, id),
+           {:ok, booking} <- Journal.note_target(member, booking_id) do
+        Command.run(
+          org,
+          "certificate.redeem",
+          key,
+          {actor, id, booking_id, amount},
+          fn ->
+            with :ok <- eligible(certificate, booking, amount),
+                 {:ok, _} <-
+                   Repo.update(
+                     change(certificate, available_minor: certificate.available_minor - amount)
+                   ),
+                 {:ok, movement} <-
+                   entry(certificate, booking_id, actor, "redeem:#{booking_id}", -amount) do
+              {:ok, [movement.id]}
+            end
+          end,
+          &{:ok, &1}
+        )
+        |> case do
+          {:ok, [id]} -> {:ok, Repo.get!(CertificateEntry, id)}
+          error -> error
+        end
+      end
+    end)
+  end
+
+  def history(actor, org, id) when is_integer(id) do
+    Payments.managed(actor, org, fn member ->
+      with {:ok, card} <- scoped(member, id) do
+        {:ok,
+         %{
+           certificate: card,
+           entries:
+             Repo.all(
+               from(e in CertificateEntry, where: e.certificate_id == ^card.id, order_by: e.id)
+             )
+         }}
+      end
+    end)
+  end
+
+  @doc false
+  def credit(booking_id) do
+    Enum.sum(for {_, amount} <- credits(booking_id), do: amount)
+  end
+
+  @doc false
+  def move(original, replacement) do
+    Enum.reduce_while(credits(original.id), :ok, fn {id, amount}, :ok ->
+      card = Repo.get!(Certificate, id)
+
+      if original.price_minor == replacement.price_minor and
+           original.service_id == replacement.service_id and
+           original.currency == replacement.currency and applies?(card.policy, replacement) do
+        with {:ok, _} <-
+               entry(card, original.id, replacement.actor_id, "move_out:#{original.id}", amount),
+             {:ok, _} <-
+               entry(
+                 card,
+                 replacement.id,
+                 replacement.actor_id,
+                 "move_in:#{replacement.id}",
+                 -amount
+               ) do
+          {:cont, :ok}
+        else
+          error -> {:halt, error}
+        end
+      else
+        {:halt, {:error, :certificate_adjustment_required}}
+      end
+    end)
+  end
+
+  @doc false
+  def transition(booking, status, initiative, actor) when status in [:cancelled, :no_show] do
+    Enum.reduce_while(credits(booking.id), :ok, fn {id, amount}, :ok ->
+      card = Repo.get!(Certificate, id)
+      policy = card.policy
+
+      restore? =
+        case status do
+          :cancelled ->
+            case initiative do
+              :studio ->
+                policy["restore_studio"]
+
+              :customer ->
+                if Refunds.timely?(booking),
+                  do: policy["restore_timely"],
+                  else: policy["restore_late"]
+            end
+
+          :no_show ->
+            policy["restore_no_show"]
+        end
+
+      with {:ok, _} <-
+             if(restore?, do: restore(card, booking.id, actor, amount), else: {:ok, nil}) do
+        {:cont, :ok}
+      else
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  def transition(_, _, _, _), do: :ok
+
+  defp restore(card, booking, actor, amount) do
+    with {:ok, _} <- Repo.update(change(card, available_minor: card.available_minor + amount)),
+         do: entry(card, booking, actor || card.actor_id, "restore:#{booking}", amount)
+  end
+
+  defp scoped(member, id) do
+    with {:ok, card} <-
+           Access.found(Repo.get_by(Certificate, organization_id: member.organization_id, id: id)),
+         {:ok, _} <- Customers.scoped_customer(member, card.customer_id),
+         do: {:ok, card}
+  end
+
+  defp policy(member, %{expires_on: expiry, partial: partial, combine: combine} = attrs)
+       when is_boolean(partial) and is_boolean(combine) do
+    org = member.organization_id
+    branches = Map.get(attrs, :branch_ids, [])
+    services = Map.get(attrs, :service_ids, [])
+    min = Map.get(attrs, :minimum_minor, 1)
+    max = attrs[:maximum_minor]
+
+    defaults = [
+      restore_studio: true,
+      restore_timely: true,
+      restore_late: false,
+      restore_no_show: false
+    ]
+
+    switches =
+      Map.new(defaults, fn {key, default} -> {to_string(key), Map.get(attrs, key, default)} end)
+
+    with true <- is_nil(expiry) or match?(%Date{}, expiry),
+         true <- valid_ids?(branches) and valid_ids?(services),
+         true <- is_integer(min) and min in 1..999_999_999_999,
+         true <- is_nil(max) or (is_integer(max) and max in min..999_999_999_999),
+         true <- Enum.all?(switches, fn {_, value} -> is_boolean(value) end),
+         true <- accessible_ids?(Access.branches(member), branches),
+         true <- accessible_ids?(from(s in Service, where: s.organization_id == ^org), services) do
+      {:ok,
+       Map.merge(switches, %{
+         "expires_on" => expiry && Date.to_iso8601(expiry),
+         "partial" => partial,
+         "combine" => combine,
+         "branch_ids" => Enum.sort(branches),
+         "service_ids" => Enum.sort(services),
+         "minimum_minor" => min,
+         "maximum_minor" => max
+       })}
+    else
+      _ -> {:error, :invalid_certificate_policy}
+    end
+  end
+
+  defp policy(_, _), do: {:error, :invalid_certificate_policy}
+
+  defp valid_ids?(ids) do
+    is_list(ids) and length(ids) <= 100 and Enum.uniq(ids) == ids and
+      Enum.all?(ids, &(is_integer(&1) and &1 in 1..9_223_372_036_854_775_807))
+  end
+
+  defp accessible_ids?(query, ids),
+    do: Repo.aggregate(from(x in query, where: x.id in ^ids), :count) == length(ids)
+
+  defp eligible(card, booking, amount) do
+    policy = card.policy
+
+    valid =
+      booking.status == :confirmed and not booking.payment_hold and
+        card.customer_id == booking.customer_id and card.currency == booking.currency and
+        is_nil(Refunds.allocation(booking.id)) and not Passes.covered?(booking.id) and
+        amount <= booking.price_minor and amount <= card.available_minor and
+        (policy["partial"] or amount == card.available_minor) and
+        (policy["combine"] or amount == booking.price_minor) and
+        amount >= policy["minimum_minor"] and
+        amount <= (policy["maximum_minor"] || card.nominal_minor) and
+        applies?(policy, booking) and credits(booking.id) == []
+
+    if valid, do: :ok, else: {:error, :certificate_unavailable}
+  end
+
+  defp applies?(policy, %Booking{} = booking) do
+    expiry = policy["expires_on"]
+    branch = Repo.get!(Branch, booking.branch_id)
+
+    today =
+      Ritmica.Scheduling.Calendar.local_date(DateTime.utc_now(), branch) |> Date.to_iso8601()
+
+    (is_nil(expiry) or today <= expiry) and
+      (policy["branch_ids"] == [] or booking.branch_id in policy["branch_ids"]) and
+      (policy["service_ids"] == [] or booking.service_id in policy["service_ids"])
+  end
+
+  defp credits(booking_id) do
+    Repo.all(
+      from(e in CertificateEntry,
+        where: e.booking_id == ^booking_id,
+        group_by: e.certificate_id,
+        having: sum(e.delta_minor) < 0,
+        select: {e.certificate_id, type(0 - sum(e.delta_minor), :integer)}
+      )
+    )
+  end
+
+  defp entry(card, booking, actor, operation, delta) do
+    Repo.insert(%CertificateEntry{
+      organization_id: card.organization_id,
+      certificate_id: card.id,
+      booking_id: booking,
+      actor_id: actor,
+      operation: operation,
+      delta_minor: delta
+    })
+  end
+end

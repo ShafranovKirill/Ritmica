@@ -1,0 +1,265 @@
+defmodule Ritmica.Passes do
+  @moduledoc "Visit packages with an append-only balance ledger and one reservation per booking."
+  import Ecto.Query
+  import Ecto.Changeset, only: [change: 2]
+
+  alias Ritmica.{Access, Customers, Payments, Repo}
+  alias Ritmica.Catalog.Service
+  alias Ritmica.Payments.{Pass, PassEntry, Refunds, Visit, Worker}
+  alias Ritmica.Scheduling.{Booking, Command, Journal}
+
+  def issue(actor, org, key, customer_id, attrs) do
+    Payments.managed(actor, org, fn member ->
+      with {:ok, customer} <- Customers.scoped_customer(member, customer_id),
+           {:ok, terms} <- terms(org, attrs) do
+        Command.run(
+          org,
+          "pass.issue",
+          key,
+          {actor, customer_id, terms},
+          fn ->
+            with {:ok, pass} <- create(org, customer.id, actor, nil, terms), do: {:ok, [pass.id]}
+          end,
+          &{:ok, &1}
+        )
+        |> case do
+          {:ok, [id]} -> {:ok, Repo.get!(Pass, id)}
+          error -> error
+        end
+      end
+    end)
+  end
+
+  def history(actor, org, pass_id) when is_integer(pass_id) do
+    Payments.managed(actor, org, fn member ->
+      with {:ok, pass} <- Access.found(Repo.get_by(Pass, organization_id: org, id: pass_id)),
+           {:ok, _} <- Customers.scoped_customer(member, pass.customer_id) do
+        {:ok,
+         %{
+           pass: pass,
+           entries: Repo.all(from(e in PassEntry, where: e.pass_id == ^pass.id, order_by: e.id))
+         }}
+      end
+    end)
+  end
+
+  @doc false
+  def terms(org, %{visits: total} = attrs) when is_integer(total) and total in 1..1000 do
+    service = attrs[:service_id]
+    expiry = attrs[:expires_at]
+    late = Map.get(attrs, :late_restore, false)
+    no_show = Map.get(attrs, :no_show_restore, false)
+
+    if is_boolean(late) and is_boolean(no_show) and
+         (is_nil(expiry) or match?(%DateTime{}, expiry)) and
+         (is_nil(service) or
+            (is_integer(service) and
+               Repo.exists?(
+                 from(s in Service,
+                   where: s.organization_id == ^org and s.id == ^service
+                 )
+               ))) do
+      {:ok,
+       %{
+         "visits" => total,
+         "service_id" => service,
+         "late_restore" => late,
+         "no_show_restore" => no_show,
+         "expires_at" => expiry && DateTime.to_iso8601(expiry)
+       }}
+    else
+      {:error, :invalid_pass_terms}
+    end
+  end
+
+  def terms(_, _), do: {:error, :invalid_pass_terms}
+
+  @doc false
+  def fulfill_sale(attempt) do
+    with {:ok, _} <-
+           create(
+             attempt.organization_id,
+             attempt.customer_id,
+             attempt.actor_id,
+             attempt.id,
+             attempt.package_terms
+           ),
+         do: :ok
+  end
+
+  defp create(org, customer, actor, attempt, terms) do
+    expiry =
+      case terms["expires_at"] do
+        nil -> nil
+        value -> elem(DateTime.from_iso8601(value), 1)
+      end
+
+    with {:ok, pass} <-
+           Repo.insert(%Pass{
+             organization_id: org,
+             customer_id: customer,
+             actor_id: actor,
+             attempt_id: attempt,
+             service_id: terms["service_id"],
+             total: terms["visits"],
+             available: terms["visits"],
+             expires_at: expiry,
+             late_restore: terms["late_restore"],
+             no_show_restore: terms["no_show_restore"]
+           }),
+         {:ok, _} <- entry(pass, nil, actor, "issue", pass.total) do
+      {:ok, pass}
+    end
+  end
+
+  @doc false
+  def reserve(id, [first | _] = bookings) do
+    with {:ok, pass} <- lock_pass(first.organization_id, id),
+         true <- Enum.all?(bookings, &eligible?(pass, &1)),
+         true <- pass.available >= length(bookings),
+         {:ok, pass} <- Repo.update(change(pass, available: pass.available - length(bookings))) do
+      Enum.reduce_while(bookings, :ok, fn booking, :ok ->
+        with {:ok, visit} <-
+               Repo.insert(%Visit{
+                 organization_id: pass.organization_id,
+                 pass_id: pass.id,
+                 booking_id: booking.id,
+                 status: :reserved,
+                 policy: %{
+                   "late_restore" => pass.late_restore,
+                   "no_show_restore" => pass.no_show_restore
+                 }
+               }),
+             {:ok, _} <- entry(pass, booking.id, booking.actor_id, "reserve:#{booking.id}", -1),
+             {:ok, _} <- schedule(visit, booking) do
+          {:cont, :ok}
+        else
+          error -> {:halt, error}
+        end
+      end)
+    else
+      false -> {:error, :pass_unavailable}
+      error -> error
+    end
+  end
+
+  defp eligible?(pass, booking) do
+    pass.customer_id == booking.customer_id and pass.service_id in [nil, booking.service_id] and
+      (is_nil(pass.expires_at) or DateTime.compare(pass.expires_at, booking.starts_at) == :gt)
+  end
+
+  defp lock_pass(org, id) do
+    Access.found(
+      Repo.one(
+        from(p in Pass,
+          where: p.id == ^id and p.organization_id == ^org,
+          lock: "FOR NO KEY UPDATE"
+        )
+      )
+    )
+  end
+
+  defp schedule(visit, booking),
+    do: Worker.enqueue(:visit, visit.id, scheduled_at: booking.ends_at)
+
+  def covered?(booking_id), do: Repo.exists?(from(v in Visit, where: v.booking_id == ^booking_id))
+
+  def move(original, replacement) do
+    case Repo.get_by(Visit, booking_id: original.id) do
+      nil ->
+        :ok
+
+      %Visit{status: :reserved} = visit ->
+        with {:ok, pass} <- lock_pass(visit.organization_id, visit.pass_id),
+             true <- eligible?(pass, replacement),
+             {:ok, visit} <- Repo.update(change(visit, booking_id: replacement.id)),
+             {:ok, _} <-
+               entry(pass, replacement.id, replacement.actor_id, "move:#{replacement.id}", 0),
+             {:ok, _} <- schedule(visit, replacement),
+             do: :ok
+
+      _ ->
+        {:error, :pass_unavailable}
+    end
+    |> case do
+      false -> {:error, :pass_unavailable}
+      result -> result
+    end
+  end
+
+  def transition(booking, status, initiative, actor) do
+    case Repo.get_by(Visit, booking_id: booking.id) do
+      nil ->
+        :ok
+
+      visit ->
+        restore? =
+          case status do
+            :cancelled ->
+              initiative == :studio or Refunds.timely?(booking) or visit.policy["late_restore"]
+
+            :no_show ->
+              visit.policy["no_show_restore"]
+
+            _ ->
+              false
+          end
+
+        apply_visit(visit, booking, if(restore?, do: :restored, else: :spent), actor)
+    end
+  end
+
+  def consume(visit_id) do
+    visit = Repo.get!(Visit, visit_id)
+
+    Payments.transact(visit.organization_id, fn ->
+      visit = Repo.get!(Visit, visit_id)
+      booking = Repo.get!(Booking, visit.booking_id)
+
+      cond do
+        visit.status != :reserved ->
+          {:ok, :already_processed}
+
+        DateTime.compare(DateTime.utc_now(), booking.ends_at) == :lt ->
+          {:ok, :not_due}
+
+        booking.status in [:confirmed, :completed] ->
+          with :ok <- apply_visit(visit, booking, :spent, nil), do: {:ok, :spent}
+
+        true ->
+          {:ok, :obsolete}
+      end
+    end)
+  end
+
+  defp apply_visit(%Visit{status: :restored}, _, _, _), do: :ok
+  defp apply_visit(%Visit{status: status}, _, status, _), do: :ok
+
+  defp apply_visit(visit, booking, status, actor) do
+    delta = if status == :restored, do: 1, else: 0
+
+    with {:ok, pass} <- lock_pass(visit.organization_id, visit.pass_id),
+         {:ok, _} <- Repo.update(change(pass, available: pass.available + delta)),
+         {:ok, _} <- Repo.update(change(visit, status: status)),
+         {:ok, _} <- entry(pass, booking.id, actor, "#{status}:#{booking.id}", delta),
+         do: :ok
+  end
+
+  defp entry(pass, booking, actor, operation, delta) do
+    Repo.insert(%PassEntry{
+      organization_id: pass.organization_id,
+      pass_id: pass.id,
+      booking_id: booking,
+      actor_id: actor,
+      operation: operation,
+      delta: delta
+    })
+  end
+
+  def reservation(actor, org, booking_id) do
+    Access.run(actor, org, :member, fn member ->
+      with {:ok, _} <- Journal.note_target(member, booking_id),
+           do: Access.found(Repo.get_by(Visit, booking_id: booking_id))
+    end)
+  end
+end

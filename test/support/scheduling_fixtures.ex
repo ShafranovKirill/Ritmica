@@ -1,0 +1,116 @@
+defmodule Ritmica.SchedulingFixtures do
+  import Ritmica.TestFixtures
+
+  alias Ritmica.{Catalog, Customers, Organizations, Scheduling}
+  alias Ritmica.Scheduling.Calendar
+
+  def studio(slug \\ "scheduling-studio") do
+    operator = operator()
+    %{org: org, owner: owner, branch: branch} = business(operator, slug)
+    {:ok, category} = Catalog.create_category(owner.id, org.id, %{name: "Movement"})
+
+    {:ok, service} =
+      Catalog.create_service(owner.id, org.id, %{
+        name: "Pilates",
+        category_id: category.id,
+        duration_minutes: 30,
+        buffer_before_minutes: 15,
+        buffer_after_minutes: 15
+      })
+
+    {:ok, customer} =
+      Customers.create(owner.id, org.id, branch.id, %{name: "Client", phone: "+79991234567"})
+
+    day = Date.add(Calendar.local_date(DateTime.utc_now(), branch), 7)
+
+    %{
+      operator: operator,
+      org: org,
+      owner: owner,
+      branch: branch,
+      service: service,
+      customer: customer,
+      day: day
+    }
+  end
+
+  def performer(studio, name \\ "Trainer", branch \\ nil) do
+    {:ok, performer} = Catalog.create_performer(studio.owner.id, studio.org.id, %{name: name})
+    offer(studio, performer, branch || studio.branch)
+    performer
+  end
+
+  def offer(studio, performer, branch, attrs \\ %{price_minor: 150_000, public: true}) do
+    {:ok, _} = Catalog.assign_performer(studio.owner.id, studio.org.id, branch.id, performer.id)
+
+    {:ok, offer} =
+      Catalog.put_offering(
+        studio.owner.id,
+        studio.org.id,
+        branch.id,
+        performer.id,
+        studio.service.id,
+        attrs
+      )
+
+    offer
+  end
+
+  def public!(studio) do
+    {:ok, _} = Organizations.set_blocks(studio.operator.id, studio.org.id, [:online_booking])
+    {:ok, _} = Organizations.set_catalog_public(studio.operator.id, studio.org.id, true)
+  end
+
+  def rule(studio, performer, attrs, branch \\ nil) do
+    {:ok, rule} =
+      Scheduling.save_rule(
+        studio.owner.id,
+        studio.org.id,
+        (branch || studio.branch).id,
+        performer.id,
+        attrs
+      )
+
+    rule
+  end
+
+  def shift(studio, performer, attrs \\ %{}, branch \\ nil) do
+    defaults = %{
+      weekday: Date.day_of_week(studio.day),
+      kind: :shift,
+      starts_at: ~T[08:00:00],
+      ends_at: ~T[20:00:00]
+    }
+
+    rule(studio, performer, Map.merge(defaults, attrs), branch)
+  end
+
+  def moment(studio, time, day \\ nil) do
+    [dt] = Calendar.local_times(day || studio.day, time, studio.branch)
+    dt
+  end
+
+  def selection(studio, starts_at, performer \\ :any) do
+    %{
+      branch_id: studio.branch.id,
+      service_id: studio.service.id,
+      starts_at: starts_at,
+      performer_id: if(performer == :any, do: performer, else: performer.id)
+    }
+  end
+
+  def series(studio, performer, starts, capacity \\ 2) do
+    specs = Enum.map(starts, &%{starts_at: &1, performer_id: performer.id, capacity: capacity})
+
+    {:ok, result} =
+      Scheduling.create_series(
+        studio.owner.id,
+        studio.org.id,
+        studio.branch.id,
+        studio.service.id,
+        %{name: "Reformer", sessions: specs}
+      )
+
+    result
+  end
+end

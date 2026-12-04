@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>«Ritmica» — исследование рынка онлайн-записи</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #fcfcf8;
+  --surface: #fff;
+  --ink: #1b2724;
+  --quiet: #495c55;
+  --line: #d7e1d8;
+  --accent: #145e48;
+  --tint: #eaf3eb;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 1.5rem; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.62;
+}
+.layout {
+  max-width: 90rem;
+  margin: 0 auto;
+  padding: clamp(1.25rem, 3.8vw, 3.5rem);
+}
+nav {
+  border: 1px solid var(--line);
+  padding: 1rem 1.15rem;
+  border-radius: .75rem;
+  background: var(--surface);
+  margin-bottom: 2rem;
+  font-size: .88rem;
+}
+nav.desktop { display: none; }
+nav.mobile { margin-bottom: 1.15rem; }
+nav summary { font-weight: 720; cursor: pointer; }
+nav .toc ul { padding-left: 1.15rem; margin: .4rem 0 0; }
+nav li + li { margin-top: .4rem; }
+nav a { color: var(--quiet); text-decoration: none; }
+nav a:hover { text-decoration: underline; }
+article { min-width: 0; }
+h1, h2, h3 { line-height: 1.2; text-wrap: balance; }
+h1 { margin: 0 0 1.35rem; font-size: clamp(2rem, 4.5vw, 3.8rem); letter-spacing: -.055em; }
+h2 {
+  margin: 3rem 0 1rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--line);
+  font-size: clamp(1.5rem, 3vw, 2.2rem);
+  letter-spacing: -.035em;
+}
+h3 { margin: 1.8rem 0 .75rem; font-size: 1.25rem; }
+p { max-width: 82ch; margin: 0 0 1rem; }
+h1 + p {
+  background: var(--tint);
+  border-left: .25rem solid var(--accent);
+  padding: 1rem 1.35rem;
+  border-radius: 0 .6rem .6rem 0;
+  font-size: 1.04rem;
+}
+a { color: var(--accent); text-underline-offset: .15em; overflow-wrap: anywhere; }
+a:focus-visible, .table-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.table-wrap {
+  overflow-x: auto;
+  margin: 1.15rem 0 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  background: var(--surface);
+}
+table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 42rem; }
+table.feature-matrix { min-width: 65rem; }
+th, td {
+  padding: .65rem .72rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+  font-size: .85rem;
+  line-height: 1.48;
+}
+th { background: var(--tint); font-weight: 720; }
+tr:last-child td { border-bottom: 0; }
+tbody tr:nth-child(even) td { background: #f7faf6; }
+.feature-matrix th:first-child, .feature-matrix td:first-child {
+  min-width: 9rem;
+  position: sticky;
+  left: 0;
+  border-right: 1px solid var(--line);
+  font-weight: 680;
+}
+.feature-matrix td:first-child { background: var(--surface); }
+img {
+  display: block;
+  max-width: 100%;
+  max-height: 675px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+  background: var(--surface);
+  margin: .5rem 0 1.6rem;
+}
+@media (min-width: 1050px) {
+  .layout { display: grid; grid-template-columns: 14rem minmax(0, 1fr); gap: 2rem; }
+  nav.desktop { display: block; position: sticky; top: 1.25rem; align-self: start; }
+  nav.mobile { display: none; }
+}
+@media print {
+  .layout { display: block; padding: 0; }
+  nav, .table-wrap { break-inside: avoid; }
+  table { min-width: 0 !important; }
+  a { color: #000; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="desktop" aria-label="Оглавление">
+<strong>Оглавление</strong>
+<div class="toc">
+<ul>
+<li><a href="#как-конкуренты-продают-запись-и-управление-бизнесом">Как конкуренты продают запись и управление бизнесом</a></li>
+<li><a href="#что-показывают-клиентские-и-рабочие-экраны">Что показывают клиентские и рабочие экраны</a></li>
+<li><a href="#права-ресурсы-и-отчётность-растут-вместе-с-бизнесом">Права, ресурсы и отчётность растут вместе с бизнесом</a></li>
+<li><a href="#ritmica-может-проверить-переход-из-публикации-в-запись">«Ritmica» может проверить переход из публикации в запись</a></li>
+<li><a href="#первая-версия-обслуживает-цикл-одного-мастера">Первая версия обслуживает цикл одного мастера</a></li>
+</ul>
+</div>
+</nav>
+<main>
+<nav class="mobile" aria-label="Оглавление">
+<details><summary>Оглавление</summary>
+<div class="toc">
+<ul>
+<li><a href="#как-конкуренты-продают-запись-и-управление-бизнесом">Как конкуренты продают запись и управление бизнесом</a></li>
+<li><a href="#что-показывают-клиентские-и-рабочие-экраны">Что показывают клиентские и рабочие экраны</a></li>
+<li><a href="#права-ресурсы-и-отчётность-растут-вместе-с-бизнесом">Права, ресурсы и отчётность растут вместе с бизнесом</a></li>
+<li><a href="#ritmica-может-проверить-переход-из-публикации-в-запись">«Ritmica» может проверить переход из публикации в запись</a></li>
+<li><a href="#первая-версия-обслуживает-цикл-одного-мастера">Первая версия обслуживает цикл одного мастера</a></li>
+</ul>
+</div>
+</details>
+</nav>
+<article>
+<h1 id="ritmica-исследование-рынка-онлайн-записи">«Ritmica» — исследование рынка онлайн-записи</h1>
+<p><strong>Предлагаемый старт — российские частные мастера, которые ведут запись вручную и сами приводят клиентов из соцсетей и мессенджеров.</strong> Первая версия должна дать мастеру рабочий календарь, мобильную страницу записи без обязательного аккаунта и способ отправить клиенту ссылку на актуальное расписание. Готовая страница входит в предложение всех семи изученных сервисов. Картинку из календаря уже умеют генерировать DIKIDI, Bookable и Bekbook. Проверяемое отличие «Ritmica» — насколько быстро мастер проходит путь от настройки до первой записи и сколько клиентов доходят от публикации до подтверждения. Виджет имеет смысл проверить на студиях с действующим сайтом, а самостоятельный интерфейс через API — после появления клиентов, готовых вкладываться во внедрение. <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/1479-ne-tolko-posle-otmenyi-kak-ispolzovat-svobodnyie-okoshki">DIKIDI: свободные окошки</a> · <a href="https://bookable.live/blog/instagram-booking-story-maker/">Bookable: генератор сторис</a> · <a href="https://pro.bekbook.com/blog/instagram-story-availability-template/">Bekbook: шаблоны сторис</a> · <a href="https://www.mindbodyonline.com/business/pricing">Mindbody: тарифы и виджеты</a></p>
+<p><strong>Проверка 3 декабря 2026 года.</strong> Выборка включает российские сервисы и пять международных продуктов. Доступность проверялась по тарифам, справке, официальным демо и отдельным публичным страницам. Закрытые экраны показаны по материалам поставщиков. Исследование не включает оплату, создание реальных записей, контролируемую гонку за слот или измерение конверсии. География и валюта указаны рядом с ценой. Выводы относятся к проверенной выборке.</p>
+<h2 id="как-конкуренты-продают-запись-и-управление-бизнесом">Как конкуренты продают запись и управление бизнесом</h2>
+<div class="table-wrap" role="region" aria-label="Таблица сравнения" tabindex="0"><table>
+<thead>
+<tr>
+<th>Продукт</th>
+<th>Кому и как помогает, каналы</th>
+<th>Модель, цена и ограничения на 03.12.2026</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>YCLIENTS</strong></td>
+<td>Частные специалисты, салоны, студии и сети. Журнал, услуги, ресурсы, CRM, роли и сетевые инструменты. Клиенту доступны страница и настраиваемый виджет с индивидуальным, групповым или смешанным сценарием, YPLACES и площадки партнёров.</td>
+<td>Россия, RUB. Платная лицензия, публичная конфигурация на 3–4 сотрудников от 1 600 ₽/мес при 12 месяцах (19 200 ₽), 1 760 ₽/мес при 8 месяцах (14 080 ₽), 2 000 ₽/мес при 4 месяцах (8 000 ₽). Отдельной категории для 1–2 сотрудников в калькуляторе нет. Для 5–8 сотрудников от 3 030/3 340/3 780 ₽/мес на 12/8/4 месяца. Примеры при годовой оплате для 9–15 сотрудников от 5 440 ₽/мес, для 16–45 от 10 400 ₽/мес. Доступны 7 дней без карты. Для 46+ и сетей расчёт уточняется. Внедрение с переносом клиентов, сотрудников и записей от 15 000 ₽. Комиссии платформы за платежи нет. Для новых клиентов ЮKassa при подключении по реферальной ссылке указаны 3% + НДС по картам и 0,7% без НДС по СБП. Оплата по СБП недоступна для предоплаты в виджете. <a href="https://www.yclients.ru/info/pricing">Калькулятор</a> · <a href="https://support.yclients.ru/1032--izmenenie-tarifov-na-licenzii-noyabr-2026">Ноябрьское обновление</a> · <a href="https://support.yclients.ru/32-34-170--nastrojka-i-vozmozhnosti-onlajn-zapisi/">Форматы записи</a> · <a href="https://support.yclients.ru/5-23-548">ЮKassa</a> · <a href="https://support.yclients.ru/577">Предоплата в виджете</a></td>
+</tr>
+<tr>
+<td><strong>DIKIDI</strong></td>
+<td>Мастера и сервисные компании. Бесплатный журнал и онлайн-запись, платные возможности для управления. Клиенту доступны профиль и каталог DIKIDI Online, прямая ссылка, QR, сайт с кнопкой, карты, соцсети и бренд-приложение при подключении.</td>
+<td>Россия, RUB. Базовый тариф бесплатный. Справочная страница «О компании» публикует для мастеров LITE от 250 ₽/мес и PRO от 450 ₽/мес, для компаний LITE от 590 ₽/мес, PRO от 900 ₽/мес и VIP от 2 500 ₽/мес. Точную цену показывает кабинет. Премиум-размещение и публикация акций в каталоге приобретаются отдельно. В кампании на площадках Яндекса бизнес может платить за созданную запись по индивидуальной ставке, даже если визит затем отменится. Для одного из способов «Банковская карта (ЮKassa)» справка указывает 5% и минимум платежа 150 ₽. Для договора эквайринга юрлица или ИП тариф зависит от условий подключения. СБП через Т-Банк заявлена со ставками 0,2%, 0,4% или 0,7% в зависимости от вида деятельности. <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/199-kak-pravilno-vyibrat-tarif-v-dikidi">Базовый и платные планы</a> · <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/138-o-kompanii">Опубликованные минимумы</a> · <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/1491-skolko-sposobov-onlajn-zapisi-rabotaet-na-vash-biznes">Каналы записи</a> · <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/1483-prodvizhenie-v-dikidi-s-oplatoj-za-zapis">Платное продвижение</a> · <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/76-priem-platezhej-na-bankovskuyu-kartu-yukassa">Приём на карту</a> · <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/74-ekvajring-yukassa-yur-litsa-i-ip">Эквайринг для юрлиц и ИП</a> · <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/1487-kak-podklyuchit-internet-ekvajring-t-banka">Эквайринг Т-Банка</a></td>
+</tr>
+<tr>
+<td><strong>Fresha</strong></td>
+<td>Beauty и wellness, от мастера до команды. Календарь, POS, депозиты, маркетинг. Профиль, прямая ссылка, приложение, Instagram/Facebook и Reserve with Google в поддерживаемых условиях.</td>
+<td>США, USD. Independent $19.95/мес, Team $14.95 за бронируемого сотрудника в месяц, Enterprise для команды свыше 20 человек по запросу. За нового клиента из маркетплейса 20% разово, минимум $6. Для прямого канала и существующих клиентов комиссии привлечения нет. Онлайн 2.79% + $0.20, очный платёж 2.29% + $0.20, для Tap to Pay ещё $0.10 за авторизацию. <a href="https://www.fresha.com/pricing">Тарифы</a> · <a href="https://www.fresha.com/for-business/features/payments">Платежи</a> · <a href="https://www.fresha.com/help-center/knowledge-base/online-presence/101349-get-booked-on-reserve-with-google">Google</a></td>
+</tr>
+<tr>
+<td><strong>Booksy</strong></td>
+<td>Мастера и небольшие beauty-команды. Календарь и штат, продвижение, платежи. Профиль, ссылка, QR, Instagram, Google, сайт с виджетом.</td>
+<td>США, USD. $29.99/мес плюс налог, дополнительный пользователь $20/мес. Опциональный Boost берёт 30% за первую услугу приведённого клиента, до $100. Mobile/Keyed 2.69% + $0.30, Card Reader 2.49% + $0.10, Tap to Pay 2.49% + $0.20. <a href="https://biz.booksy.com/pricing">Тарифы</a> · <a href="https://biz.booksy.com/features">Функции</a> · <a href="https://biz.booksy.com/blog/a-new-booksy-widget-will-help-you-attract-clients">Виджет</a></td>
+</tr>
+<tr>
+<td><strong>SimplyBook.me</strong></td>
+<td>Горизонтальный планировщик для сервисных компаний, студий и других отраслей. Готовый сайт, iframe, кнопка, WordPress, API.</td>
+<td>Англоязычный тариф в USD. Free $0, Basic $13.90/$11.90, Standard $29.90/$24.90, Premium $59.90/$49.90 в месяц при помесячной/годовой оплате. Лимиты записей в месяц 50/100/500/2 000, провайдеров 1/5/15/30, выбираемых Custom Features 1/3/8/без лимита. Enterprise по запросу. Депозит доступен с Basic, обработка платежа зависит от провайдера и страны. <a href="https://simplybook.me/en/pricing">Тарифы</a> · <a href="https://help.simplybook.me/wiki/Widgets_for_your_own_website">Виджеты</a> · <a href="https://help.simplybook.me/wiki/User_API_guide">API</a></td>
+</tr>
+<tr>
+<td><strong>Acuity Scheduling</strong></td>
+<td>Wellness, фитнес, индивидуальные и профессиональные услуги. Календарь, классы и формы. Готовая ссылка, встраивание в Squarespace и другие сайты, кнопка, API.</td>
+<td>США, USD. Starter $20/$16, Standard $34/$27, Premium $69/$55 в месяц при помесячной/годовой оплате. Календарей 1/6/36. Enterprise по запросу, поддерживает отдельные экземпляры записи и центральную панель. Платежи через Stripe, Square или PayPal по условиям провайдера. <a href="https://acuityscheduling.com/pricing">Тарифы</a> · <a href="https://help.acuityscheduling.com/hc/en-us/articles/16676884389133-Adding-Acuity-Scheduling-to-your-website">Встраивание</a> · <a href="https://developers.acuityscheduling.com/">API</a></td>
+</tr>
+<tr>
+<td><strong>Mindbody</strong></td>
+<td>Фитнес, wellness, салоны и сети. Занятия, пакеты, CRM, продажи и маркетинг. Маркетплейс, веб-расписание, готовый сайт, брендируемые виджеты, приложение как опция, API.</td>
+<td>США, USD. Starter от $79/мес за локацию с неограниченным штатом. Accelerate, Ultimate и Enterprise по запросу. Тариф эквайринга по коммерческому предложению. Виджеты доступны со Starter, расширенное управление ресурсами с Accelerate, корпоративная панель на Enterprise. <a href="https://www.mindbodyonline.com/business/pricing">Тарифы</a> · <a href="https://www.mindbodyonline.com/business/education/blog/mindbody-pricing-united-states">Цены в США</a> · <a href="https://developers.mindbodyonline.com/ConsumerDocumentation">API</a></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="матрица-функций">Матрица функций</h3>
+<p><strong>✓</strong> Подтверждено. <strong>◐</strong> Доступ ограничен планом, настройкой, рынком или более узким сценарием. <strong>?</strong> Возможность в указанном объёме не подтверждена. Статус описывает проверенный сценарий. Базовые условия продукта и цены приведены выше.</p>
+<div class="table-wrap" role="region" aria-label="Таблица сравнения" tabindex="0"><table class="feature-matrix">
+<thead>
+<tr>
+<th>Функция</th>
+<th>YCLIENTS</th>
+<th>DIKIDI</th>
+<th>Fresha</th>
+<th>Booksy</th>
+<th>SimplyBook.me</th>
+<th>Acuity</th>
+<th>Mindbody</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Публичная запись</td>
+<td>✓ страница и разные ссылки</td>
+<td>✓ страница, каталог, ссылки, активация</td>
+<td>✓ профиль и ссылка</td>
+<td>✓ профиль и ссылка</td>
+<td>✓ сайт и ссылка</td>
+<td>✓ страница и ссылка</td>
+<td>✓ веб, приложение и маркетплейс</td>
+</tr>
+<tr>
+<td>Встраиваемый виджет</td>
+<td>✓ inline и popup, шаги, логотип и цвет</td>
+<td>◐ кнопка с формой, пределы настройки ограничены</td>
+<td>? embed, есть кнопка со ссылкой</td>
+<td>✓ JS-виджет</td>
+<td>✓ iframe, кнопка, WordPress</td>
+<td>✓ embed, кнопка</td>
+<td>✓ Starter, брендируемый</td>
+</tr>
+<tr>
+<td>API для собственного интерфейса</td>
+<td>◐ REST API для записи, токены и права</td>
+<td>? открытый booking API, есть API партнёров</td>
+<td>? BI-коннектор для чтения данных</td>
+<td>? открытый API</td>
+<td>◐ включаемая функция, High Load Enterprise</td>
+<td>◐ Premium и выше</td>
+<td>◐ API и доступ локации, условия разработчика</td>
+</tr>
+<tr>
+<td>Рабочие часы, перерывы, исключения</td>
+<td>✓ график, перерывы, настройки онлайн-времени</td>
+<td>✓ график и фиксированные слоты</td>
+<td>✓ смены, блоки, буферы</td>
+<td>✓ часы, перерывы, календарь</td>
+<td>✓ расписания провайдеров</td>
+<td>✓ расписания, лимиты</td>
+<td>✓ расписания классов и визитов</td>
+</tr>
+<tr>
+<td>Ручная запись и перенос</td>
+<td>✓ журнал и карточка</td>
+<td>✓ журнал записей</td>
+<td>✓ календарь администратора</td>
+<td>✓ календарь Biz</td>
+<td>✓ админ-календарь</td>
+<td>✓ календарь</td>
+<td>✓ расписание бизнеса</td>
+</tr>
+<tr>
+<td>Запись к любому подходящему</td>
+<td>✓ режим «Любой специалист»</td>
+<td>✓ режим и выбор логики назначения</td>
+<td>✓ автоматический выбор</td>
+<td>? логика выбора</td>
+<td>◐ Any Employee как функция</td>
+<td>✓ объединение доступности</td>
+<td>◐ Any Staff в Consumer Mode</td>
+</tr>
+<tr>
+<td>Кабинеты и оборудование</td>
+<td>✓ ресурс по услуге, есть ограничения</td>
+<td>✓ ресурсы привязаны к услугам и сеансам</td>
+<td>✓ привязка ресурсов</td>
+<td>✓ оборудование и кабинеты по услугам</td>
+<td>◐ Related Resources</td>
+<td>✓ резервирование ресурсов</td>
+<td>◐ управление с Accelerate</td>
+</tr>
+<tr>
+<td>Группа с отдельными местами</td>
+<td>✓ вместимость, индивидуальный и смешанный режим</td>
+<td>✓ сеансы с местами, тариф и точные лимиты не установлены</td>
+<td>◐ групповой визит компании</td>
+<td>◐ параллельные клиенты на услугу</td>
+<td>◐ Classes и вместимость</td>
+<td>✓ классы с вместимостью и серии</td>
+<td>✓ классы, задание вместимости</td>
+</tr>
+<tr>
+<td>Повторяющиеся записи</td>
+<td>✓ повторы визитов и создание сеансов</td>
+<td>◐ повторы групповых сеансов, индивидуальные повторы отдельно не проверены</td>
+<td>✓ регулярные визиты</td>
+<td>✓ регулярные визиты</td>
+<td>◐ повторяемая услуга при настройке</td>
+<td>✓ регулярные визиты, серии классов</td>
+<td>◐ серии классов, Book Recurring по настройкам</td>
+</tr>
+<tr>
+<td>CRM, карточка и контакты</td>
+<td>✓ клиент и история</td>
+<td>✓ клиенты и карточки</td>
+<td>✓ CRM и история</td>
+<td>✓ клиенты и карточки</td>
+<td>✓ записи клиента</td>
+<td>✓ карточки и формы</td>
+<td>✓ CRM</td>
+</tr>
+<tr>
+<td>Роли и доступ сотрудников</td>
+<td>✓ индивидуальные права и сетевые пользователи</td>
+<td>✓ доступ сотрудника, администратора, создателя</td>
+<td>✓ настраиваемые роли</td>
+<td>✓ доступ сотрудников</td>
+<td>✓ роли пользователей</td>
+<td>✓ права contributors</td>
+<td>✓ права сотрудников</td>
+</tr>
+<tr>
+<td>Несколько локаций</td>
+<td>✓ филиалы и сети</td>
+<td>✓ проекты и группы филиалов</td>
+<td>◐ Team</td>
+<td>? с единым управлением</td>
+<td>◐ функция Multiple Locations</td>
+<td>◐ адреса, календари, Enterprise instances</td>
+<td>◐ централизованное управление на Enterprise</td>
+</tr>
+<tr>
+<td>Оплата и предоплата</td>
+<td>◐ договор и настройка провайдера</td>
+<td>◐ договор или подключённый метод</td>
+<td>◐ Fresha Payments и локальные условия</td>
+<td>◐ при активированных платежах</td>
+<td>◐ Basic, внешние провайдеры</td>
+<td>◐ через Stripe, Square, PayPal</td>
+<td>◐ интегрированные условия по рынку</td>
+</tr>
+<tr>
+<td>Абонементы и пакеты</td>
+<td>✓ абонементы и онлайн-продажа</td>
+<td>◐ PRO/VIP, онлайн-продажа</td>
+<td>✓ доступны</td>
+<td>✓ доступны</td>
+<td>◐ Memberships и Packages</td>
+<td>◐ Standard и выше</td>
+<td>✓ пакеты и абонементы</td>
+</tr>
+<tr>
+<td>Напоминания и подтверждения</td>
+<td>✓ подтверждения и напоминания, каналы по настройке</td>
+<td>◐ каналы и автоматизация по плану</td>
+<td>✓ уведомления</td>
+<td>✓ уведомления</td>
+<td>✓ уведомления, SMS по условиям</td>
+<td>◐ email, SMS по плану и стране</td>
+<td>✓ уведомления, настройки доставки</td>
+</tr>
+<tr>
+<td>Лист ожидания</td>
+<td>◐ только индивидуальный, запись сотрудником</td>
+<td>? нативная очередь</td>
+<td>✓ сообщения и заполнение окон</td>
+<td>✓ автоматический лист</td>
+<td>◐ Waiting List</td>
+<td>◐ Standard и выше, исключены серии</td>
+<td>✓ лист ожидания классов</td>
+</tr>
+<tr>
+<td>Маркетинг</td>
+<td>✓ лояльность, уведомления и партнёры</td>
+<td>◐ платное продвижение отдельно</td>
+<td>✓ промо и маркетплейс</td>
+<td>✓ акции, кампании, Boost</td>
+<td>◐ промо и лояльность через функции</td>
+<td>◐ купоны и интеграции</td>
+<td>◐ Marketplace в Starter, автоматизация выше</td>
+</tr>
+<tr>
+<td>Аналитика бизнеса</td>
+<td>✓ основные показатели, источник записи</td>
+<td>◐ базовая и расширенная статистика по плану</td>
+<td>✓ отчёты, доступ по ролям</td>
+<td>✓ статистика</td>
+<td>◐ Insights и теги аналитики</td>
+<td>◐ календарные данные и отслеживание конверсий</td>
+<td>◐ отчёты, расширенные планы</td>
+</tr>
+<tr>
+<td>Отчёты и управление сетью</td>
+<td>✓ централизованное управление и отчёты</td>
+<td>✓ сеть, аналитика филиалов и группы</td>
+<td>◐ Team и отчёты, проверить агрегацию</td>
+<td>? единая панель сети</td>
+<td>◐ Enterprise Cluster</td>
+<td>◐ Enterprise централизованный обзор</td>
+<td>◐ Enterprise Corporate Dashboard</td>
+</tr>
+<tr>
+<td>Интеграции</td>
+<td>✓ партнёры и API</td>
+<td>✓ партнёры, в том числе карты</td>
+<td>✓ соцсети, Google, BI-коннектор по условиям</td>
+<td>✓ Google, соцсети, сайт</td>
+<td>◐ календарь, Zapier, аналитика</td>
+<td>✓ календарь и внешние инструменты</td>
+<td>✓ каталог интеграций</td>
+</tr>
+<tr>
+<td>Импорт и миграция</td>
+<td>◐ Excel клиентов и абонементов, расширенная миграция отдельно</td>
+<td>✓ самостоятельный XLS/CSV для записей и справочников</td>
+<td>◐ подтверждён CSV контактов</td>
+<td>◐ подтверждён импорт клиентов</td>
+<td>◐ CSV клиентов через функцию</td>
+<td>✓ импорт клиентов и записей по CSV</td>
+<td>◐ помощь с миграцией, объём согласуется</td>
+</tr>
+<tr>
+<td>Картинка из свободного времени</td>
+<td>? нативный экспорт, у партнёров подтверждён</td>
+<td>◐ LITE+ по сводной справке</td>
+<td>? генерация</td>
+<td>? автосборка, есть ручной редактор</td>
+<td>? генерация</td>
+<td>? генерация</td>
+<td>? генерация</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>YCLIENTS.</strong> При онлайн-записи ресурс резервируется по привязке к услуге. Справка фиксирует ограничения, включая отсутствие отдельного расписания экземпляра ресурса и различия ручной и онлайн-записи. В группе заранее создают сеанс с вместимостью. Лист ожидания документирован для индивидуальных услуг, заявку создаёт работник и при освобождении слота сам оформляет запись. API описывает получение доступных вариантов и оформление визита, доступ зависит от токенов и прав. Сетевой интерфейс управляет пользователями и привязкой услуг к филиалам, общим или локальным прайсом и агрегированными отчётами. Тарифный доступ встраивания и аналитику можно проверить по конкретной форме. <a href="https://support.yclients.ru/505--rabota-s-resursami-pri-zapisi">Ресурсы</a> · <a href="https://support.yclients.ru/599">Групповые записи</a> · <a href="https://support.yclients.ru/438">Повторы и журнал</a> · <a href="https://support.yclients.ru/825">Любой специалист</a> · <a href="https://support.yclients.ru/960">Лист ожидания</a> · <a href="https://developers.yclients.ru/ru/">REST API</a> · <a href="https://support.yclients.ru/67-68-199--dostup-k-api/">Доступ к API</a> · <a href="https://support.yclients.ru/437">Сетевые пользователи</a> · <a href="https://support.yclients.ru/49-51-430--migraciya-i-obedinenie-setevyh-uslug/">Сетевые услуги</a> · <a href="https://support.yclients.ru/429">Сетевой прайс</a> · <a href="https://support.yclients.ru/49-56-451--setevoj-otchet-po-uslugam/">Сетевой отчёт</a> · <a href="https://support.yclients.ru/144">Абонементы и импорт Excel</a></p>
+<p><strong>DIKIDI.</strong> Сеть объединяет клиентскую базу, аналитику и общие услуги. В сетевой карточке услуг и категориях сотрудников можно фиксировать цену и длительность либо делегировать часть настройки точкам. Самостоятельный импорт поддерживает клиентов, сотрудников, услуги, товары и записи из XLS/XLSX/CSV. При совпадении ключа возможна перезапись, остановка импорта оставляет уже обработанные данные. Для групп в справке указан заранее созданный сеанс и изображение услуги. Клиентский сценарий покупки нескольких мест и тарифный порог требуют уточнения. Проект может выдавать доступ к API для конкретных интеграций, публичная документация для самостоятельного полного интерфейса оформления записи не подтверждена. Сводная таблица и свежая статья указывают на «Свободные окошки» с LITE, отдельная статья с иллюстрациями всё ещё называет PRO/VIP. Право доступа для конкретного аккаунта уточняется в кабинете. <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/145-uchet-zanyatosti-rabochego-mesta-kak-dobavit-resursyi">Ресурсы</a> · <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/1382-zagruzka-masterov-ne-sluchajnost-kak-vzyat-eyo-pod-kontrol">Любой специалист</a> · <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/316-kak-ispolzovat-gruppovyie-zapisi">Групповые записи и повторы</a> · <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/209-vidyi-dostupov-k-proektu">Роли</a> · <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/1184-set-filialov-v-dikidi-analitika-bez-granits">Сетевая аналитика</a> · <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/1481-setevyie-kategorii-sotrudnikov">Сетевые правила цен и времени</a> · <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/1498-kak-samostoyatelno-importirovat-dannyie-v-dikidi">Импорт</a> · <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/992-kak-nastroit-integratsiyu-dikidi-c-prodoktorov">Пример API интеграции</a> · <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/199-kak-pravilno-vyibrat-tarif-v-dikidi">Тарифы</a> · <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/1479-ne-tolko-posle-otmenyi-kak-ispolzovat-svobodnyie-okoshki">Свежая справка об окошках</a> · <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/1402-svobodnyie-okoshki-v-dikidi-pokazyivajte-klientam-dostupnoe-vremya-dlya-zapisi">Справка с иллюстрациями</a></p>
+<p>Строка групповых записей оценивает вместимость и самостоятельную продажу мест. Fresha поддерживает бронирование для компании, а Booksy ограничивает число параллельных клиентов на услугу. Для сценария с заранее поставленным занятием и отдельными местами прямые подтверждения есть у SimplyBook.me, Acuity и Mindbody. <a href="https://www.fresha.com/help-center/knowledge-base/calendar/262-create-and-manage-group-appointments">Fresha: групповой визит</a> · <a href="https://support.booksy.com/hc/en-us/articles/24280951713298-How-to-prepare-your-calendar-for-client-bookings-and-avoid-double-bookings">Booksy: календарь и параллельные записи</a> · <a href="https://help.simplybook.me/index.php?title=Classes_custom_feature%2Fen">SimplyBook.me: Classes</a> · <a href="https://help.acuityscheduling.com/hc/en-us/articles/16676883946253-Creating-and-editing-group-classes">Acuity: классы</a> · <a href="https://www.mindbodyonline.com/business/pricing">Mindbody: тарифы</a></p>
+<p><strong>Fresha</strong> подтверждает смены, ручную и повторяющуюся запись, выбор любого специалиста и настройку прав в справке. Подключение кнопки на сайт описано как размещение прямой ссылки. Data Connector предназначен для передачи данных в отчётность. Права доступа к отчётам управляются отдельно. <a href="https://www.fresha.com/help-center/knowledge-base/calendar">Календарь</a> · <a href="https://www.fresha.com/help-center/knowledge-base/calendar/101221-create-appointments-1">Создание визита</a> · <a href="https://www.fresha.com/help-center/knowledge-base/team/100687-create-permission-roles">Права</a> · <a href="https://www.fresha.com/help-center/knowledge-base/reports/192-manage-report-access-for-team-members">Доступ к отчётам</a> · <a href="https://www.fresha.com/help-center/knowledge-base/reports/432-data-connector-overview">Data Connector</a> · <a href="https://www.fresha.com/help-center/knowledge-base/online-presence/101325-create-direct-links">Прямые ссылки</a></p>
+<p><strong>Booksy</strong> публикует отдельные материалы по ролям, импорту, очереди и регулярным визитам. Наличие редактора социальных публикаций подтверждено, автоматическая генерация картинки на неделю из реальных слотов не подтверждена. <a href="https://biz.booksy.com/features">Функции</a> · <a href="https://support.booksy.com/hc/en-us/articles/16535688940946-How-do-I-manage-staff-permissions">Роли</a> · <a href="https://support.booksy.com/hc/en-us/articles/16484532911890-How-do-I-import-multiple-clients">Импорт</a> · <a href="https://support.booksy.com/hc/en-us/articles/16463469277714-How-does-the-waitlist-work">Лист ожидания</a> · <a href="https://biz.booksy.com/features/marketing-tools">Маркетинг</a> · <a href="https://biz.booksy.com/features/calendar-scheduling">Регулярные визиты</a></p>
+<p><strong>SimplyBook.me</strong> привязывает часть возможностей к активируемым функциям. Доступность зависит и от количества одновременно включённых функций на тарифе. Standard поддерживает брендирование приложения, Premium — удаление бренда из подвала, Enterprise — полное white label и Cluster. Ряд сочетаний функций ограничен, например выбор любого сотрудника сохраняет первоначального исполнителя при клиентском переносе. <a href="https://help.simplybook.me/wiki/Special%3AMyLanguage/What_Custom_Features_do_not_work_with_each_other">Совместимость функций</a> · <a href="https://help.simplybook.me/wiki/Custom_Features">Каталог функций</a> · <a href="https://help.simplybook.me/index.php?title=Related_Resources_custom_feature%2Fen">Ресурсы</a> · <a href="https://help.simplybook.me/index.php?title=Waiting_List_custom_feature%2Fen">Лист ожидания</a> · <a href="https://help.simplybook.me/index.php?title=Analytics_tools_integration_guide">Аналитика</a> · <a href="https://simplybook.me/en/pricing">Тарифы</a></p>
+<p><strong>Acuity</strong> объединяет календари, поддерживает общие ресурсы и даёт отдельные настройки адресов. Лист ожидания описан в справке от 13 ноября 2026 года. <a href="https://help.acuityscheduling.com/hc/en-us/articles/16676903042829-Pooling-calendar-availability-in-Acuity-Scheduling">Любой свободный</a> · <a href="https://help.acuityscheduling.com/hc/en-us/articles/16676949567757-Use-resources-to-limit-bookings">Ресурсы</a> · <a href="https://help.acuityscheduling.com/hc/en-us/articles/16676924963341-Add-update-and-remove-Acuity-contributors">Роли</a> · <a href="https://help.acuityscheduling.com/hc/en-us/articles/16676918711949-Using-appointment-locations">Локации</a> · <a href="https://help.acuityscheduling.com/hc/en-us/articles/16676870087565-Offering-recurring-appointments-in-Acuity-Scheduling">Повторы</a> · <a href="https://help.acuityscheduling.com/hc/en-us/articles/45351314004109-Offer-a-waitlist">Лист ожидания</a></p>
+<p><strong>Mindbody</strong> разделяет ресурсы и расширенные отчёты, автоматизацию маркетинга и управление сетью по уровням. Покупатель сети должен отдельно согласовать объём миграции и интеграции. <a href="https://www.mindbodyonline.com/business/pricing">Тарифы</a> · <a href="https://support.mindbodyonline.com/s/article/Staff-Permissions-Settings?language=en_US">Права</a> · <a href="https://www.mindbodyonline.com/en-gb/business/multi-location-management">Управление сетью</a> · <a href="https://www.mindbodyonline.com/sites/default/files/public/education/learning-assets/How_to_switch_fitness_software_0.pdf#page=4">Миграция</a> · <a href="https://developers.mindbodyonline.com/Resources/Endpoints">API</a> · <a href="https://support.mindbodyonline.com/s/article/203261233-Booking-appointments-in-consumer-mode?language=en_US">Any Staff и повтор из Consumer Mode</a></p>
+<h2 id="что-показывают-клиентские-и-рабочие-экраны">Что показывают клиентские и рабочие экраны</h2>
+<p>Публичные экраны проверены 3 декабря 2026 года. Мобильный просмотр выполнен в Chromium с профилем iPhone 13, видимая область 390 × 664 CSS px. У служебных экранов указан официальный источник. Оплата и запись не завершались. Публичный пример YCLIENTS вернул из среды проверки 403, поэтому в этой части использованы доступные страницы DIKIDI и Mindbody. <a href="https://www.yclients.ru/online-booking">Витрина YCLIENTS</a></p>
+<h3 id="мобильная-запись-и-встраивание">Мобильная запись и встраивание</h3>
+<p><strong>DIKIDI — выбор времени.</strong> Прямая карточка пробного занятия в Туле предзаполняет услугу и тренера. Клиенту сразу предлагаются дни, фильтры по части суток и конкретные часы. На следующем экране видны контактные поля и кнопка «Продолжить». <a href="https://dikidi.ru/ru/profile/studiya_pilatesa_yulii_korneevoj_1453000/service/17562737">Оригинал: пробное занятие студии Юлии Корнеевой</a> · <a href="Экраны/01b-dikidi-details.png">Снимок контактной формы</a></p>
+<p><img loading="lazy" decoding="async" alt="DIKIDI, выбор времени на телефоне" src="Экраны/01-dikidi-booking.png" /></p>
+<p><strong>Mindbody — живое расписание под брендом Studio 8 Pilates.</strong> Клиент выбирает занятие, время и инструктора в том же окне, где видит шапку студии. На сайте опубликовано предложение первого группового занятия с оборудованием за $25, США, USD, проверено 03.12.2026. Снимок 1280 × 900 CSS px. <a href="https://www.studio8chicago.com/book-now">Оригинал: Studio 8 Pilates</a> · <a href="https://www.mindbodyonline.com/business/branded-web-tools">Официальное демо веб-виджетов</a> · <a href="Экраны/11-mindbody-widget-demo.png">Снимок официального демо</a></p>
+<p><img loading="lazy" decoding="async" alt="Mindbody на сайте Studio 8 Pilates" src="Экраны/03-studio8-widget.png" /></p>
+<p><strong>Mindbody — мало мест и очередь в ori studios Pilates.</strong> На мобильном экране видна пометка Only 1 spot left. В ходе просмотра у другого занятия той же даты сайт показал Join Waitlist. При пустом дне виджет предложил ближайшую доступную дату. <a href="https://www.oristudiospilates.com/book-a-class-2">Оригинал: расписание ori studios</a> · <a href="Экраны/03a-ori-empty.png">Снимок пустого дня</a></p>
+<p><img loading="lazy" decoding="async" alt="Mindbody на телефоне, занятие с последним местом" src="Экраны/03b-ori-mobile.png" /></p>
+<p><strong>YCLIENTS — расписание в дизайне студии PRANA.</strong> В официальном примере под меню студии видны фильтры, преподаватели и оставшиеся места. Снимок взят из базы знаний, сайт студии отдельно не проверялся. <a href="https://support.yclients.ru/245">Оригинал в инструкции по встраиванию</a></p>
+<p><img loading="lazy" decoding="async" alt="YCLIENTS, встроенная запись на странице расписания PRANA" src="Экраны/13-yclients-embed.png" /></p>
+<h3 id="календарь-карточка-сотрудник-владелец-и-филиал">Календарь, карточка, сотрудник, владелец и филиал</h3>
+<p><strong>YCLIENTS — журнал администратора.</strong> Колонки сотрудников и шкала времени показывают загрузку команды, календарь меняет дату. <a href="https://support.yclients.ru/435">Оригинал в базе знаний</a></p>
+<p><img loading="lazy" decoding="async" alt="YCLIENTS, журнал администратора" src="Экраны/04-yclients-calendar.png" /></p>
+<p><strong>YCLIENTS — окно записи.</strong> Администратор видит данные и статус визита в одном представлении. <a href="https://support.yclients.ru/438">Оригинал в базе знаний</a></p>
+<p><img loading="lazy" decoding="async" alt="YCLIENTS, окно записи" src="Экраны/05-yclients-appointment.png" /></p>
+<p><strong>YCLIENTS — мобильное рабочее приложение сотрудника.</strong> Официальный экран показывает режимы журнала «День», «Список» и «Неделя». Видимость своих или чужих записей определяется настройками доступа. Снимок показывает общее рабочее приложение. <a href="https://support.yclients.ru/42-340--raspisanie-na-nedelyu-v-mobilnom-prilozhenii/">Оригинал с описанием мобильного журнала</a> · <a href="https://support.yclients.ru/287">Права к окну записи</a></p>
+<p><img loading="lazy" decoding="async" alt="YCLIENTS, рабочий журнал на телефоне" src="Экраны/06-yclients-staff.png" /></p>
+<p><strong>YCLIENTS — дашборд владельца.</strong> Выбор периода, графики и сводные показатели помогают следить за динамикой. Экран иллюстрирует показатели. Сетевой режим проверяется по отдельной документации. <a href="https://support.yclients.ru/381">Оригинал в базе знаний</a></p>
+<p><img loading="lazy" decoding="async" alt="YCLIENTS, основные показатели" src="Экраны/07-yclients-owner.png" /></p>
+<p><strong>YCLIENTS — настройки филиала.</strong> Форма хранит данные отдельного подразделения. В сетевом режиме услуги можно назначать сразу нескольким филиалам. <a href="https://support.yclients.ru/978">Оригинал настроек филиала</a> · <a href="https://support.yclients.ru/49-51-430--migraciya-i-obedinenie-setevyh-uslug/">Сетевые услуги в справке</a> · <a href="Экраны/08a-yclients-network.png">Снимок распределения услуг</a></p>
+<p><img loading="lazy" decoding="async" alt="YCLIENTS, настройки отдельного филиала" src="Экраны/08-yclients-branch.png" /></p>
+<h3 id="что-именно-публикует-мастер">Что именно публикует мастер</h3>
+<p><strong>DIKIDI Business — готовая вертикальная картинка.</strong> Выбранные даты и часы появляются на декоративном фоне, который подбирает мастер. Изображение переносится в пост или сторис. Кликабельный переход прямо из картинки не подтверждён. Для живой записи можно отдельно разместить ссылку. <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/1402-svobodnyie-okoshki-v-dikidi-pokazyivajte-klientam-dostupnoe-vremya-dlya-zapisi">Оригинал с изображением</a> · <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/1491-skolko-sposobov-onlajn-zapisi-rabotaet-na-vash-biznes">Варианты ссылок</a></p>
+<p><img loading="lazy" decoding="async" alt="DIKIDI, карточка свободных окошек" src="Экраны/09-dikidi-share.png" /></p>
+<p><strong>Mira — готовый пост в Telegram.</strong> Текст перечисляет окна, а отдельная ссылка под списком ведёт в профиль с текущей доступностью. Это официальный пример поста. Переход из опубликованного канала не тестировался. <a href="https://mirashka.app/#schedule">Оригинал продукта и примера</a></p>
+<p><img loading="lazy" decoding="async" alt="Mira, пост со свободными окошками и адресом записи" src="Экраны/10-mira-share.png" /></p>
+<p><strong>Bookable — статичная сторис.</strong> Готовый PNG показывает даты и время. Для перехода на актуальное расписание мастер добавляет Link Sticker в Instagram. Свободные окна пересчитываются при повторном экспорте. <a href="https://bookable.live/blog/instagram-booking-story-maker/">Оригинал шаблона и инструкция</a></p>
+<p><img loading="lazy" decoding="async" alt="Bookable, сторис на основе расписания" src="Экраны/12-bookable-story.png" /></p>
+<h2 id="права-ресурсы-и-отчётность-растут-вместе-с-бизнесом">Права, ресурсы и отчётность растут вместе с бизнесом</h2>
+<div class="table-wrap" role="region" aria-label="Таблица сравнения" tabindex="0"><table>
+<thead>
+<tr>
+<th>Уровень</th>
+<th>Что пользователь делает каждый день</th>
+<th>Что добавляет ценность</th>
+<th>Как сохранить простой интерфейс</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Частный мастер</strong></td>
+<td>Настраивает услуги, цены, длительность и рабочее время. Открывает и закрывает окна, вручную записывает клиента из переписки, переносит визит и отправляет подтверждение.</td>
+<td>Публичная ссылка на одну услугу или профиль, буфер между визитами, напоминание, история клиента и публикация окошек. Предоплата важна в сегменте с ощутимыми потерями от неявок.</td>
+<td>Сразу открыть собственный календарь. Подставить одного исполнителя и одну локацию. Просить настроить первую услугу и рабочую неделю, показать предварительный вид страницы.</td>
+</tr>
+<tr>
+<td><strong>Небольшая студия</strong></td>
+<td>Администратор видит расписание команды. Клиент выбирает специалиста либо ближайшее время у любого подходящего. Преподаватель ведёт занятие, администратор следит за вместимостью.</td>
+<td>Роли, смены, комнаты и оборудование, разовые и групповые продажи, очередь, пакеты, абонементы, проверка остатка и повторная запись. Определить момент, когда списывается посещение, условия отмены и кто получает освобождённое место.</td>
+<td>Разблокировать функции после добавления сотрудника или формата «занятие». Представлять занятость людей и ресурсов внутри общего календаря.</td>
+</tr>
+<tr>
+<td><strong>Салон с филиалами или сеть</strong></td>
+<td>Владелец сравнивает подразделения, управляющий меняет локальные правила, администратор ведёт свой филиал, специалист видит назначенные визиты.</td>
+<td>Единый каталог с локальными ценами, длительностью и доступностью, общие и локальные ресурсы, политика прав и история изменений. Консолидация выручки, загрузки и отмен по филиалам. Перенос клиентов, будущих записей, истории и остатков пакетов по согласованному объёму. Интеграции и контроль дублей.</td>
+<td>Ввести отдельное представление сети. Дать сотруднику нужный календарь по умолчанию. Вывести явный контекст филиала и область действия каждой настройки.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Ценность прав и ресурсного календаря растёт, когда несколько людей меняют расписание или делят один кабинет. Аналитика филиалов полезна при одинаковых определениях визита, выручки и загрузки. У проверенных конкурентов есть разные решения для отдельных задач, от связанных с услугой ресурсов в SimplyBook.me до корпоративного дашборда Mindbody. Импорт контактов подтверждён гораздо шире, чем миграция будущих записей, истории, согласий и остатков. Для сети нужен пробный перенос и сверка балансов по филиалам перед переключением. <a href="https://help.simplybook.me/index.php?title=Related_Resources_custom_feature%2Fen">SimplyBook.me: ресурсы</a> · <a href="https://www.mindbodyonline.com/en-gb/business/multi-location-management">Mindbody: сеть</a> · <a href="https://www.fresha.com/help-center/knowledge-base/clients/101243-import-your-existing-client-list">Fresha: импорт контактов</a> · <a href="https://help.acuityscheduling.com/hc/en-us/articles/16676923391757-Importing-appointments-and-clients-to-Acuity-Scheduling">Acuity: импорт записей и клиентов</a></p>
+<h3 id="от-ссылки-до-подтверждения-с-телефона">От ссылки до подтверждения с телефона</h3>
+<p>У <strong>Fresha</strong> путь состоит из услуги, выбора специалиста или любого свободного, времени, входа или создания аккаунта, проверки данных, карты или депозита по правилам бизнеса и подтверждения. <strong>Acuity</strong> позволяет продолжить с контактами и предлагает добровольный аккаунт. Прямая ссылка Acuity на услугу, класс или отдельный календарь убирает шаг выбора, если клиент пришёл за конкретной услугой. Из подтверждения можно перенести или отменить визит по правилам бизнеса. У YCLIENTS клиентский кабинет по коду даёт просмотр, повтор, отмену и перенос согласно настройкам бизнеса. DIKIDI предлагает авторизацию для повторного бронирования с сохранёнными контактами. <a href="https://www.fresha.com/help-center/knowledge-base/online-presence/102398-learn-how-clients-book-appointments-online">Fresha: клиентский поток с мобильными кадрами</a> · <a href="https://help.acuityscheduling.com/hc/en-us/articles/16676869573645-How-clients-book-appointments">Acuity: клиентский поток</a> · <a href="https://help.acuityscheduling.com/hc/en-us/articles/16676921819917-Share-your-scheduling-page-with-clients">Acuity: персональные ссылки</a> · <a href="https://support.yclients.ru/193">YCLIENTS: клиентский кабинет</a> · <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/1491-skolko-sposobov-onlajn-zapisi-rabotaet-na-vash-biznes">DIKIDI: варианты записи</a></p>
+<p><strong>Предлагаемый поток «Ritmica».</strong> Услуга или заранее выбранный вариант по ссылке → филиал только при необходимости → специалист или любой подходящий → свободное время → контакты и предоплата, если она обязательна → подтверждение с адресом, временем и ссылками управления визитом. После визита ссылка «Записаться снова» открывает ту же услугу с актуальными слотами и возможностью сменить мастера. Для одного человека и одного кабинета соответствующие шаги пропускаются.</p>
+<p>В живом виджете ori studios пустой день ведёт к ближайшей дате, а заполненный сеанс в расписании показывает Join Waitlist. Для «Ritmica», если мест нет, сначала показать ближайшую дату и предложить снять фильтр по специалисту, затем предложить соседнее занятие или лист ожидания там, где он включён. Если слот заняли во время заполнения формы, показать понятный статус, удержать введённые данные и вернуть к ближайшим вариантам. Для платной записи заранее определить, как долго место резервируется, когда бронь считается подтверждённой и что видит клиент, если время вышло или платёж прошёл после окончания резерва. Это требования к «Ritmica». Поведение конкурентов при попытке двух клиентов занять одно реальное окно не проверялось. <a href="https://www.oristudiospilates.com/book-a-class-2">ori studios: календарь</a></p>
+<h3 id="в-пилатесе-покупка-пакета-и-место-на-занятии-имеют-разные-статусы">В пилатесе покупка пакета и место на занятии имеют разные статусы</h3>
+<p>Публичная запись <strong>студии Юлии Корнеевой в Туле</strong> показывает отдельную услугу «Пробное занятие» за 2 500 ₽, 40 минут. В мобильной проверке кнопка «Записаться» открыла дату и время у указанного тренера, затем форму с именем, телефоном, комментарием и промокодом. Форму не отправляли. <strong>ori studios Pilates в Нью-Йорке</strong> продаёт Intro Offer за $48 для новых клиентов, включающий два посещения, и отдельно предлагает разовые визиты, пакеты и месячные абонементы. Кнопка покупки ведёт в Mindbody. <strong>Studio 8 Pilates в Чикаго</strong> публикует на брендированном сайте живое расписание Mindbody с групповыми классами, тренером и кнопкой SIGN UP. <strong>Fleur Wellbeing в Австралии</strong> принимает запись за 30 дней и автоматически переводит из очереди на занятие вплоть до трёх часов до старта. Студия просит проверять фактический статус в Upcoming, поскольку письмо зависит от подписки на уведомления. <strong>Acuity</strong> по-другому закрывает очередь: с подходящего тарифа отправляет SMS со ссылкой, по которой клиент сам подтверждает освободившееся окно, пока оно доступно. Серии занятий исключены из этой функции. YCLIENTS ведёт лист ожидания только для индивидуальных услуг, заявку создаёт работник и сам переводит в запись. Штатный виджет филиала YCLIENTS поддерживает одно пробное групповое посещение для нового клиента, в том числе бесплатное, но это правило не настраивается на уровне сетевой услуги. При определённых настройках виджет позволяет выбрать до десяти групповых событий одного сотрудника. Мультизапись скрывается при включённой предоплате и не проверяет остаток абонемента. <a href="https://dikidi.ru/ru/profile/studiya_pilatesa_yulii_korneevoj_1453000/service/17562737">DIKIDI: пробное занятие</a> · <a href="https://www.oristudiospilates.com/pricing-1">ori studios: цены и предложения</a> · <a href="https://www.studio8chicago.com/book-now">Studio 8 Pilates: запись</a> · <a href="https://www.fleurwellbeing.com.au/bookings-cancellations-studio-info">Fleur Wellbeing: правила</a> · <a href="https://help.acuityscheduling.com/hc/en-us/articles/45351314004109-Offer-a-waitlist">Acuity: правила листа ожидания</a> · <a href="https://support.yclients.ru/960">YCLIENTS: лист ожидания</a> · <a href="https://support.yclients.ru/5-15-953--probnoe-poseshenie-na-gruppovye-sobytiya/">YCLIENTS: пробное посещение</a> · <a href="https://support.yclients.ru/769">YCLIENTS: мультизапись</a></p>
+<p><strong>Сценарий для пилота «Ritmica».</strong> Клиент выбирает конкретный класс, видит уровень, тренера и наличие мест, оформляет пробное посещение и получает статус «Ваше место на занятии подтверждено». В повторном сценарии он возвращается в календарь с оставшимися посещениями и выбирает новое время. При заполнении группы экран явно показывает «Вы в листе ожидания», способ подтверждения и срок ответа. У студии проверить, какая политика очереди, списания и неявки подходит её процессам. У клиента проверить, различает ли он оплаченный пакет и подтверждённое место. Покупки на исследованных сайтах не совершались.</p>
+<h3 id="встраивание-меняет-объём-контроля-и-работы">Встраивание меняет объём контроля и работы</h3>
+<div class="table-wrap" role="region" aria-label="Таблица сравнения" tabindex="0"><table>
+<thead>
+<tr>
+<th>Канал</th>
+<th>Дизайн, шаги и контекст</th>
+<th>Мобильный путь</th>
+<th>Аналитика</th>
+<th>Подключение и примеры</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Готовая страница по ссылке</strong></td>
+<td>Шаблон поставщика. Можно заранее выбрать услугу или специалиста, если поддерживается отдельная ссылка. Переход на страницу меняет контекст сайта, зато этот же URL работает в профиле и мессенджере.</td>
+<td>Быстрый старт. Проверить скорость, возврат из внешней оплаты и переходы из браузеров внутри соцсетей.</td>
+<td>Размеченная ссылка и события, доступные у поставщика. Клик по ссылке сам по себе даёт только вход в воронку.</td>
+<td>Низкая трудоёмкость. Создание профиля и публикация ссылки. <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/1491-skolko-sposobov-onlajn-zapisi-rabotaet-na-vash-biznes">DIKIDI: варианты записи</a> · <a href="https://help.acuityscheduling.com/hc/en-us/articles/16676921819917-Share-your-scheduling-page-with-clients">Acuity: прямые ссылки</a></td>
+</tr>
+<tr>
+<td><strong>Виджет или iframe</strong></td>
+<td>Запись открывается на сайте или поверх него. Темы, цвет и кнопка могут настраиваться. Порядок шагов и поля определяет поставщик. Внешний checkout может покинуть сайт.</td>
+<td>Проверить высоту, вложенную прокрутку, фокус, экранную клавиатуру и возврат после оплаты.</td>
+<td>Нужен поддерживаемый поставщиком код конверсии или передача подтверждения. У YCLIENTS есть события формы и подключение Метрики, Google Analytics и VK Pixel. События страницы хоста показывают открытие виджета.</td>
+<td>Средняя трудоёмкость. Вставить код, настроить вид, протестировать мобильный и оплату. <a href="https://help.simplybook.me/wiki/Widgets_for_your_own_website">SimplyBook.me: виджеты</a> · <a href="https://help.acuityscheduling.com/hc/en-us/articles/16676924424589-Track-client-bookings-and-purchases-with-a-custom-tracking-code">Acuity: аналитика</a> · <a href="https://www.studio8chicago.com/book-now">Studio 8 Pilates: реальный пример</a> · <a href="https://support.yclients.ru/245">YCLIENTS: установка</a> · <a href="https://support.yclients.ru/32-40-308--analitika-dlya-onlajn-zapisi/">YCLIENTS: аналитика формы</a></td>
+</tr>
+<tr>
+<td><strong>Свой интерфейс через API или SDK</strong></td>
+<td>Интерфейс и порядок шагов задаёт бизнес в рамках возможностей API, политики брендинга и требований к оплате. Может сохранить каталог, личный кабинет и навигацию сайта.</td>
+<td>Бизнес отвечает за весь поток, включая ошибки доступности, формы, возврат из оплаты и подтверждение.</td>
+<td>Бизнес определяет события и связывает их с ответом системы бронирования. Это даёт единый путь измерения, если интеграция связывает вход, попытку и подтверждение.</td>
+<td>Высокая трудоёмкость. YCLIENTS документирует чтение доступности и запись через REST API. У SimplyBook.me API включается как функция, у Acuity API на Premium и выше, у Mindbody доступ зависит от продукта API и разрешения бизнес-локации, для Consumer API действуют правила использования логотипа. <a href="https://help.simplybook.me/wiki/User_API_guide">SimplyBook.me API</a> · <a href="https://acuityscheduling.com/pricing">Acuity Pricing</a> · <a href="https://developers.mindbodyonline.com/ConsumerDocumentation">Mindbody Consumer API</a> · <a href="https://developers.yclients.ru/ru/">YCLIENTS REST API</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>Брендируемый виджет, полное оформление страницы и собственный checkout следует проверять раздельно. Для «Ritmica» продуктовый инвариант — одинаковая доступность, цена и правила во всех каналах, с общей записью в календаре сотрудника. Сравнение каналов в пилоте стоит проводить на сходном трафике и по доле подтверждённых броней, дополнительно измеряя ошибки и время на внедрение.</p>
+<h2 id="ritmica-может-проверить-переход-из-публикации-в-запись">«Ritmica» может проверить переход из публикации в запись</h2>
+<p><strong>Подтверждённое трение.</strong> Вход в Fresha добавляет шаг в момент оформления. В Bookable и Bekbook опубликованная картинка остаётся снимком времени и для перехода к записи автор вручную прикрепляет ссылку-стикер. При активации онлайн-записи DIKIDI рассматривает заявку после заполнения профиля, графика и услуг. У DIKIDI задокументированы создание изображения и отдельные ссылки с предвыбором. Мастер может выбрать следующую неделю, одного или нескольких специалистов, услугу, время начала или диапазоны, скрыть слоты и настроить фон, логотип и текст. TEDDEE предлагает генерацию публикаций из календарей DIKIDI и YCLIENTS как внешнюю услугу. Автоматическое обновление опубликованной картинки и переход по конкретному нарисованному окну не подтверждены. В Fleur Wellbeing продвижение из листа ожидания и доставка письма имеют разные условия. Эти наблюдения показывают дополнительные действия и риск путаницы. Их вклад в отток и частота проблем во всей выборке неизвестны. <a href="https://www.fresha.com/help-center/knowledge-base/online-presence/102398-learn-how-clients-book-appointments-online">Fresha: путь записи</a> · <a href="https://bookable.live/blog/instagram-booking-story-maker/">Bookable: публикация</a> · <a href="https://pro.bekbook.com/blog/instagram-story-availability-template/">Bekbook: публикация</a> · <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/756-kak-podklyuchit-onlajn-zapis">DIKIDI: активация записи</a> · <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/1479-ne-tolko-posle-otmenyi-kak-ispolzovat-svobodnyie-okoshki">DIKIDI: окошки</a> · <a href="https://support.dikidi.app/ru/knowledge-bases/4/articles/1256-funktsional-svobodnyie-okoshki-v-dikidi-business">DIKIDI: фильтры и оформление</a> · <a href="https://teddee.ru/">TEDDEE</a> · <a href="https://www.fleurwellbeing.com.au/bookings-cancellations-studio-info">Fleur Wellbeing: правила</a></p>
+<p><strong>Операционные ограничения в российских продуктах.</strong> YCLIENTS предлагает дублировать индивидуальную услугу, если нужны и предоплата, и ограничение записи по абонементу. Его справка указывает, что ЮKassa не работает через iframe. DIKIDI применяет гибкую цену в собственном онлайн-канале, а ручные визиты и часть внешних каналов используют другие правила. Для «Ritmica» это повод проверить единую цену при разных источниках и сам сценарий «пробная оплата или списание посещения» для одного класса. <a href="https://support.yclients.ru/200">YCLIENTS: настройки услуги</a> · <a href="https://support.yclients.ru/5-23-548">YCLIENTS: ЮKassa</a> · <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/1470-gibkie-tsenyi-v-dikidi-menyajte-stoimost-uslug-pod-spros">DIKIDI: гибкие цены</a></p>
+<p><strong>Сигналы из отзывов.</strong> В открытом отзыве DIKIDI Business пользователь просит текстовую выгрузку окошек и описывает неудобство редактирования изображения. В архиве встречается похожий запрос на список свободного времени для отправки. Проверка не позволяет оценить частоту жалоб или установить поведение текущей версии. Для интервью полезно посмотреть, кто оформляет расписание в переписку вручную и почему. <a href="https://apps.apple.com/ru/app/dikidi-business/id997282718?platform=iphone&amp;see-all=reviews">Отзывы в App Store</a> · <a href="https://appvisor.ru/app/ios/dikidi-business-11545/">Архив отзывов</a></p>
+<div class="table-wrap" role="region" aria-label="Таблица сравнения" tabindex="0"><table>
+<thead>
+<tr>
+<th>Возможность</th>
+<th>Рыночный пример и сегмент</th>
+<th>Ценность, которую проверяем</th>
+<th>Как проверить</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Окошки и живая ссылка в одной публикации</strong></td>
+<td>Российские частные мастера с прямым трафиком. DIKIDI собирает сетку на неделю и позволяет отобрать слоты и оформить изображение. Bookable экспортирует вертикальный PNG 1080 × 1920, а мастер вручную размещает ссылку. Mira показывает пример поста со ссылкой на расписание. <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/1479-ne-tolko-posle-otmenyi-kak-ispolzovat-svobodnyie-okoshki">DIKIDI</a> · <a href="https://bookable.live/blog/instagram-booking-story-maker/">Bookable</a> · <a href="https://mirashka.app/">Mira</a></td>
+<td>Быстрее заполнить окна из своих каналов и сократить переписку. Публикация содержит отдельную живую ссылку, а изображение можно снабдить датой формирования.</td>
+<td>В пилоте сравнить недели с привычной публикацией и экспортом. Измерить время на подготовку, переходы, подтверждения и случаи, когда показанный слот уже исчез. Проверить повторное использование после первой недели и готовность платить за весь рабочий поток.</td>
+</tr>
+<tr>
+<td><strong>Готовая страница с минимальной настройкой</strong></td>
+<td>Частные мастера и новые студии без сайта. Ссылки с заранее выбранной услугой или специалистом есть у DIKIDI и Acuity. <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/1491-skolko-sposobov-onlajn-zapisi-rabotaet-na-vash-biznes">DIKIDI</a> · <a href="https://help.acuityscheduling.com/hc/en-us/articles/16676921819917-Share-your-scheduling-page-with-clients">Acuity</a></td>
+<td>Сократить время от настройки до первой реальной записи. Сохранить короткий путь из мессенджера на телефоне.</td>
+<td>Измерить время до публикации и первой записи, долю мастеров, закончивших настройку, конверсию из выбора времени в подтверждение, число личных вопросов клиентам при оформлении. Сравнить текущий процесс с подключением «Ritmica».</td>
+</tr>
+<tr>
+<td><strong>Запись внутри брендированного сайта</strong></td>
+<td>Студии с собственным трафиком и сети с разработчиками. Studio 8 Pilates и ori studios используют виджет Mindbody. SimplyBook.me и Acuity дают отдельно виджет и API. <a href="https://www.studio8chicago.com/book-now">Studio 8 Pilates</a> · <a href="https://www.oristudiospilates.com/book-a-class-2">ori studios</a> · <a href="https://help.simplybook.me/wiki/User_API_guide">SimplyBook.me</a> · <a href="https://developers.acuityscheduling.com/">Acuity</a></td>
+<td>Сохранить контекст сайта и единый календарь бизнеса. Для сети возможна единая сквозная аналитика собственного сценария.</td>
+<td>Сначала сравнить обычную ссылку и встраивание по подтверждениям, ошибкам и времени внедрения. Спросить у студий, какие шаги требуют контроля. Оценивать API после конкретных запросов на шаги и данные, которые трудно покрыть виджетом.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="первая-версия-обслуживает-цикл-одного-мастера">Первая версия обслуживает цикл одного мастера</h2>
+<p>Взять в пилот мастеров маникюра и смежных beauty-услуг с самостоятельным продвижением, одной локацией и заметной долей ручных записей в переписке. Сегмент позволяет наблюдать весь цикл без миграции команды, а окошки дают повторяемый повод вернуться к продукту. Конкуренция сильна: у DIKIDI есть базовый бесплатный вариант и публикация окошек в платных планах по сводной таблице. Проверять нужно готовность переключиться или держать «Ritmica» основным календарём, даже когда у конкурента уже есть похожие функции. <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/199-kak-pravilno-vyibrat-tarif-v-dikidi">DIKIDI: тарифы</a></p>
+<div class="table-wrap" role="region" aria-label="Таблица сравнения" tabindex="0"><table>
+<thead>
+<tr>
+<th>Приоритет</th>
+<th>Состав и порядок</th>
+<th>Основание</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Первая версия, обязательное</strong></td>
+<td>Одна рабочая локация и мастер, услуги с ценой и длительностью, недели работы и исключения, блоки и буфер, ежедневный календарь. Ручная и онлайн-запись используют общую доступность. При одновременных запросах слот занимает первая подтверждённая бронь. Перенос и отмена обновляют доступность. Карточка клиента с историей визитов, подтверждение и одно напоминание по включённому каналу. Мобильная страница и ссылки на услугу, запись по контактам, управление по ссылке после подтверждения.</td>
+<td>Это рабочий контур, который сокращает ручную переписку и сохраняет записи из разных каналов в одной системе. Платёжеспособность за счёт базового календаря сама по себе остаётся под вопросом. Понятное состояние занятости влияет на доверие с первой записи. <a href="https://www.fresha.com/help-center/knowledge-base/calendar">Fresha: календарь</a> · <a href="https://help.acuityscheduling.com/hc/en-us/articles/16676869573645-How-clients-book-appointments">Acuity: клиентский поток</a></td>
+</tr>
+<tr>
+<td><strong>Первая версия, проверка отличия</strong></td>
+<td>Экспорт ближайшей недели с отбором слотов и одним вертикальным шаблоном, копирование короткого текста и ссылки на актуальную услугу или расписание, измерение перехода и подтверждения. Ссылку и фактическую доступность проверить на двух типах мобильных браузеров.</td>
+<td>Ценность проверяется в уже существующем поведении мастеров. Рабочий эксперимент требует картинки, ссылки и связи публикации с записью. <a href="https://support.dikidi.net/ru/knowledge-bases/4/articles/1479-ne-tolko-posle-otmenyi-kak-ispolzovat-svobodnyie-okoshki">DIKIDI</a> · <a href="https://bookable.live/blog/instagram-booking-story-maker/">Bookable</a></td>
+</tr>
+<tr>
+<td><strong>После первого пилота</strong></td>
+<td>Предоплата для мастеров, у которых подтверждены потери от неявок. Лёгкий импорт контактов при повторяющемся запросе. Проверить продажу одной подписки за локацию или мастера на фоне бесплатных и комиссионных альтернатив. Проверить один виджет на партнёрском сайте.</td>
+<td>Эти функции могут быть причинами оплаты или перехода. Интеграция платежей требует согласованных правил отмены, зачёта и возврата. Размер тарифа и формат тарификации остаются гипотезами.</td>
+</tr>
+<tr>
+<td><strong>Студии</strong></td>
+<td>Вначале команда, часы, роли, любой подходящий специалист и общие ресурсы. Затем расписание занятий с отдельными местами, пробный визит, лист ожидания, списание посещений, пакеты и повторная бронь.</td>
+<td>Запуск в одной пилатес-студии проверяет покупку, место на занятии и повторный визит. <a href="https://www.mindbodyonline.com/business/education/blog/booking-scheduling-software-pilates-studios">Mindbody и пилатес</a></td>
+</tr>
+<tr>
+<td><strong>Сети</strong></td>
+<td>Филиалы, область доступа, общий каталог с локальными правилами, консолидированные и локальные отчёты, перенос данных с пробной сверкой, интеграции и аудит. После пилота с действующим бренд-сайтом — публичный интерфейс интеграции.</td>
+<td>Покупатель сети получает контроль и сопоставимость подразделений. Качество данных, права и миграция становятся частью коммерческого предложения. <a href="https://support.mindbodyonline.com/s/article/203256133-Corporate-Dashboard?language=en_US">Mindbody: корпоративная панель</a> · <a href="https://acuityscheduling.com/pricing">Acuity Enterprise</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>Перед пилотом зафиксировать исходное время настройки, переписку на одну запись и число визитов из собственных каналов. Переход к студиям оправдан, если мастера после первой недели продолжают вести реальные записи в «Ritmica» и подтверждения из ссылки добавляют или заменяют ручные записи без роста ошибок. На уровне студии таким критерием становится работающая цепочка «пробный класс → место → повторный визит» с корректными статусами и остатками. Реализация, выбор фронтенда и архитектурный дизайн относятся к следующему этапу.</p>
+<p><strong>Коммерческая гипотеза.</strong> Для мастера проверить фиксированную подписку на один рабочий календарь с публичной страницей, ручными записями и живыми ссылками без комиссии за прямую запись. Для студии проверить подписку за локацию с включённым базовым числом сотрудников, доплату за пакет посещений, ресурсы и автоматизацию рассматривать только после интервью о реальных закупках. Для сети проверить лицензию за локацию плюс оплачиваемое внедрение, миграцию и интеграцию. Отдельно показывать обработку платежей и стоимость внешних каналов уведомлений, если они оплачиваются по факту использования. За продвижение и привлечение новых клиентов можно брать отдельную комиссию только при появлении измеряемого канала привлечения. Это гипотезы о готовности платить, цены «Ritmica» исследование пока не устанавливает. Для сравнения Fresha монетизирует календарь и привлечение отдельно, а Mindbody тарифицирует подписку по локациям. <a href="https://www.fresha.com/pricing">Fresha</a> · <a href="https://www.mindbodyonline.com/business/education/blog/mindbody-pricing-united-states">Mindbody</a></p>
+</article></main>
+</div>
+</body>
+</html>

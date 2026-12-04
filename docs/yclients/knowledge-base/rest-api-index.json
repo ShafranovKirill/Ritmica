@@ -1,0 +1,3051 @@
+{
+  "source": "https://developers.yclients.ru/ru/",
+  "source_revision": "sha256:e994fb3291e8936e8f717e44f89c0865f9d9691efbdc4927310f3647c17fd26f",
+  "checked_on": "2026-12-03",
+  "openapi_version": "3.0.3",
+  "api_base_url": "https://api.yclients.ru",
+  "operations": [
+    {
+      "method": "POST",
+      "path": "/api/v1/auth",
+      "tags": [
+        "Авторизация"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Avtorizaciya/operation/%D0%90%D0%B2%D1%82%D0%BE%D1%80%D0%B8%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D1%8C%20%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D0%B5%D0%BB%D1%8F"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/bookform/{id}",
+      "tags": [
+        "Онлайн-запись"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Onlajn-zapis/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D0%BD%D0%B0%D1%81%D1%82%D1%80%D0%BE%D0%B9%D0%BA%D0%B8%20%D1%84%D0%BE%D1%80%D0%BC%D1%8B%20%D0%B1%D1%80%D0%BE%D0%BD%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/i18n/{langCode}",
+      "tags": [
+        "Онлайн-запись"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Onlajn-zapis/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D0%BF%D0%B0%D1%80%D0%B0%D0%BC%D0%B5%D1%82%D1%80%D1%8B%20%D0%B8%D0%BD%D1%82%D0%B5%D1%80%D0%BD%D0%B0%D1%86%D0%B8%D0%BE%D0%BD%D0%B0%D0%BB%D0%B8%D0%B7%D0%B0%D1%86%D0%B8%D0%B8"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/book_code/{company_id}",
+      "tags": [
+        "Онлайн-запись",
+        "Пользователи онлайн-записи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Onlajn-zapis/operation/%D0%9E%D1%82%D0%BF%D1%80%D0%B0%D0%B2%D0%B8%D1%82%D1%8C%20%D0%A1%D0%9C%D0%A1%20%D0%BA%D0%BE%D0%B4%20%D0%BF%D0%BE%D0%B4%D1%82%D0%B2%D0%B5%D1%80%D0%B6%D0%B4%D0%B5%D0%BD%D0%B8%D1%8F%20%D0%BD%D0%BE%D0%BC%D0%B5%D1%80%D0%B0%20%D1%82%D0%B5%D0%BB%D0%B5%D1%84%D0%BE%D0%BD%D0%B0",
+        "https://developers.yclients.ru/ru/#tag/Polzovateli-onlajn-zapisi/operation/%D0%9E%D1%82%D0%BF%D1%80%D0%B0%D0%B2%D0%B8%D1%82%D1%8C%20%D0%A1%D0%9C%D0%A1%20%D0%BA%D0%BE%D0%B4%20%D0%BF%D0%BE%D0%B4%D1%82%D0%B2%D0%B5%D1%80%D0%B6%D0%B4%D0%B5%D0%BD%D0%B8%D1%8F%20%D0%BD%D0%BE%D0%BC%D0%B5%D1%80%D0%B0%20%D1%82%D0%B5%D0%BB%D0%B5%D1%84%D0%BE%D0%BD%D0%B0"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/book_check/{company_id}",
+      "tags": [
+        "Онлайн-запись"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Onlajn-zapis/operation/%D0%9F%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D0%B8%D1%82%D1%8C%20%D0%BF%D0%B0%D1%80%D0%B0%D0%BC%D0%B5%D1%82%D1%80%D1%8B%20%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D0%B8"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/book_record/{company_id}",
+      "tags": [
+        "Онлайн-запись"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Onlajn-zapis/operation/%D0%A1%D0%BE%D0%B7%D0%B4%D0%B0%D1%82%D1%8C%20%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D1%8C%20%D0%BD%D0%B0%20%D1%81%D0%B5%D0%B0%D0%BD%D1%81"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/book_record/{company_id}/{record_id}",
+      "tags": [
+        "Онлайн-запись"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Onlajn-zapis/operation/%D0%9F%D0%B5%D1%80%D0%B5%D0%BD%D0%B5%D1%81%D1%82%D0%B8%20%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D1%8C%20%D0%BD%D0%B0%20%D1%81%D0%B5%D0%B0%D0%BD%D1%81"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/book_record/{company_id}/{record_id}/{record_hash}",
+      "tags": [
+        "Онлайн-запись"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Onlajn-zapis/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D1%8C%20%D0%BD%D0%B0%20%D1%81%D0%B5%D0%B0%D0%BD%D1%81"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/activity/{company_id}/{activity_id}/book",
+      "tags": [
+        "Онлайн-запись"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Onlajn-zapis/operation/%D0%A1%D0%BE%D0%B7%D0%B4%D0%B0%D1%82%D1%8C%20%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D1%8C%20%D0%B2%20%D0%B3%D1%80%D1%83%D0%BF%D0%BF%D0%BE%D0%B2%D0%BE%D0%BC%20%D1%81%D0%BE%D0%B1%D1%8B%D1%82%D0%B8%D0%B8"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/user/auth",
+      "tags": [
+        "Пользователи онлайн-записи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Polzovateli-onlajn-zapisi/operation/%D0%90%D0%B2%D1%82%D0%BE%D1%80%D0%B8%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D1%8C%D1%81%D1%8F%20%D0%BF%D0%BE%20%D0%BD%D0%BE%D0%BC%D0%B5%D1%80%D1%83%20%D1%82%D0%B5%D0%BB%D0%B5%D1%84%D0%BE%D0%BD%D0%B0%20%D0%B8%20%D0%BA%D0%BE%D0%B4%D1%83"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/booking/auth",
+      "tags": [
+        "Пользователи онлайн-записи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Polzovateli-onlajn-zapisi/operation/%D0%90%D0%B2%D1%82%D0%BE%D1%80%D0%B8%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D1%8C%20%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D0%B5%D0%BB%D1%8F%20%D0%BE%D0%BD%D0%BB%D0%B0%D0%B9%D0%BD-%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D0%B8"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/booking/user/phone_confirmation",
+      "tags": [
+        "Пользователи онлайн-записи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Polzovateli-onlajn-zapisi/operation/%D0%9E%D1%82%D0%BF%D1%80%D0%B0%D0%B2%D0%B8%D1%82%D1%8C%20%D0%A1%D0%9C%D0%A1%20%D0%BA%D0%BE%D0%B4%20%D0%BF%D0%BE%D0%B4%D1%82%D0%B2%D0%B5%D1%80%D0%B6%D0%B4%D0%B5%D0%BD%D0%B8%D1%8F%20%D0%BD%D0%BE%D0%BC%D0%B5%D1%80%D0%B0%20%D1%82%D0%B5%D0%BB%D0%B5%D1%84%D0%BE%D0%BD%D0%B0%20%D0%B4%D0%BB%D1%8F%20%D0%B8%D0%B7%D0%BC%D0%B5%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F%20%D0%B4%D0%B0%D0%BD%D0%BD%D1%8B%D1%85"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/booking/user/password",
+      "tags": [
+        "Пользователи онлайн-записи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Polzovateli-onlajn-zapisi/operation/%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%B0%D1%80%D0%BE%D0%BB%D1%8F%20%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D0%B5%D0%BB%D1%8F%20%D0%BE%D0%BD%D0%BB%D0%B0%D0%B9%D0%BD-%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D0%B8"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/booking/user",
+      "tags": [
+        "Пользователи онлайн-записи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Polzovateli-onlajn-zapisi/operation/%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D0%B5%D0%BB%D1%8F%20%D0%BE%D0%BD%D0%BB%D0%B0%D0%B9%D0%BD-%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D0%B8"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/booking/user/data",
+      "tags": [
+        "Пользователи онлайн-записи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Polzovateli-onlajn-zapisi/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B4%D0%B0%D0%BD%D0%BD%D1%8B%D1%85%20%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D0%B5%D0%BB%D1%8F%20%D0%BE%D0%BD%D0%BB%D0%B0%D0%B9%D0%BD-%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D0%B8"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/companies",
+      "tags": [
+        "Компании"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kompanii/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D0%BA%D0%BE%D0%BC%D0%BF%D0%B0%D0%BD%D0%B8%D0%B9"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/companies",
+      "tags": [
+        "Компании"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kompanii/operation/%D0%A1%D0%BE%D0%B7%D0%B4%D0%B0%D1%82%D1%8C%20%D0%BA%D0%BE%D0%BC%D0%BF%D0%B0%D0%BD%D0%B8%D1%8E"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{id}/",
+      "tags": [
+        "Компании"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kompanii/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D0%BA%D0%BE%D0%BC%D0%BF%D0%B0%D0%BD%D0%B8%D1%8E"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/company/{id}/",
+      "tags": [
+        "Компании"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kompanii/operation/%D0%98%D0%B7%D0%BC%D0%B5%D0%BD%D0%B8%D1%82%D1%8C%20%D0%BA%D0%BE%D0%BC%D0%BF%D0%B0%D0%BD%D0%B8%D1%8E"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/company/{id}/",
+      "tags": [
+        "Компании"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kompanii/operation/%D0%A3%D0%B4%D0%B0%D0%BB%D0%B8%D1%82%D1%8C%20%D0%BA%D0%BE%D0%BC%D0%BF%D0%B0%D0%BD%D0%B8%D1%8E"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/service_categories/{company_id}",
+      "tags": [
+        "Категория услуг"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kategoriya-uslug/operation/%D0%A1%D0%BE%D0%B7%D0%B4%D0%B0%D1%82%D1%8C%20%D0%BA%D0%B0%D1%82%D0%B5%D0%B3%D0%BE%D1%80%D0%B8%D1%8E%20%D1%83%D1%81%D0%BB%D1%83%D0%B3%D1%83"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/service_category/{company_id}/{id}",
+      "tags": [
+        "Категория услуг"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kategoriya-uslug/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D0%BA%D0%B0%D1%82%D0%B5%D0%B3%D0%BE%D1%80%D0%B8%D1%8E%20%D1%83%D1%81%D0%BB%D1%83%D0%B3"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/service_category/{company_id}/{id}",
+      "tags": [
+        "Категория услуг"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kategoriya-uslug/operation/%D0%98%D0%B7%D0%BC%D0%B5%D0%BD%D0%B8%D1%82%D1%8C%20%D0%BA%D0%B0%D1%82%D0%B5%D0%B3%D0%BE%D1%80%D0%B8%D1%8E%20%D1%83%D1%81%D0%BB%D1%83%D0%B3"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/service_category/{company_id}/{id}",
+      "tags": [
+        "Категория услуг"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kategoriya-uslug/operation/%D0%A3%D0%B4%D0%B0%D0%BB%D0%B8%D1%82%D1%8C%20%D0%BA%D0%B0%D1%82%D0%B5%D0%B3%D0%BE%D1%80%D0%B8%D1%8E%20%D1%83%D1%81%D0%BB%D1%83%D0%B3"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/services/{company_id}",
+      "tags": [
+        "Услуги"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Uslugi/operation/%D0%A1%D0%BE%D0%B7%D0%B4%D0%B0%D1%82%D1%8C%20%D1%83%D1%81%D0%BB%D1%83%D0%B3%D1%83"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/users/roles",
+      "tags": [
+        "Пользователи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Polzovateli/operation/api.location.users.roles.list"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/users/{user_id}/roles",
+      "tags": [
+        "Пользователи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Polzovateli/operation/api.location.users.roles.list.user"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/users/{user_id}/permissions",
+      "tags": [
+        "Пользователи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Polzovateli/operation/api.location.users.permissions.user"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/company/{company_id}/users/{user_id}/permissions",
+      "tags": [
+        "Пользователи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Polzovateli/operation/api.location.users.permissions.user.save"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/company/{company_id}/users/{user_id}/copy_to_companies",
+      "tags": [
+        "Пользователи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Polzovateli/operation/api.location.users.permissions.user.copy_to_companies"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/company/{company_id}/users/{user_id}/remove_from_companies",
+      "tags": [
+        "Пользователи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Polzovateli/operation/api.location.users.permissions.user.remove_from_companies"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/user/permissions/{company_id}",
+      "tags": [
+        "Пользователь"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Polzovatel/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D0%BF%D1%80%D0%B0%D0%B2"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/user/invite/{salon_id}",
+      "tags": [
+        "Пользователь"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Polzovatel/operation/api.user.invite.create"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/company/{company_id}/clients/search",
+      "tags": [
+        "Клиенты"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Klienty/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D0%BA%D0%BB%D0%B8%D0%B5%D0%BD%D1%82%D0%BE%D0%B2"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/clients/{company_id}",
+      "tags": [
+        "Клиенты"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Klienty/operation/%D0%A3%D1%81%D1%82%D0%B0%D1%80%D0%B5%D0%B2%D1%88%D0%B5%D0%B5.%20%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D0%BA%D0%BB%D0%B8%D0%B5%D0%BD%D1%82%D0%BE%D0%B2"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/clients/{company_id}",
+      "tags": [
+        "Клиенты"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Klienty/operation/%D0%94%D0%BE%D0%B1%D0%B0%D0%B2%D0%B8%D1%82%D1%8C%20%D0%BA%D0%BB%D0%B8%D0%B5%D0%BD%D1%82%D0%B0"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/clients/{company_id}/bulk",
+      "tags": [
+        "Клиенты"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Klienty/operation/%D0%9C%D0%B0%D1%81%D1%81%D0%BE%D0%B2%D0%BE%D0%B5%20%D0%B4%D0%BE%D0%B1%D0%B0%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BA%D0%BB%D0%B8%D0%B5%D0%BD%D1%82%D0%BE%D0%B2"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/clients/files/{client_id}",
+      "tags": [
+        "Клиенты"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Klienty/operation/%D0%9F%D1%80%D0%B8%D0%BC%D0%B5%D1%80%20%D0%B7%D0%B0%D0%BF%D1%80%D0%BE%D1%81%D0%B0%20%D0%BD%D0%B0%20%D0%BF%D0%BE%D0%BB%D1%83%D1%87%D0%B5%D0%BD%D0%B8%D0%B5%20%D1%81%D0%BF%D0%B8%D1%81%D0%BA%D0%B0%20%D1%84%D0%B0%D0%B9%D0%BB%D0%BE%D0%B2%20%D0%BA%D0%BB%D0%B8%D0%B5%D0%BD%D1%82%D0%B0"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/company/{company_id}/clients/files/{client_id}/{file_id}",
+      "tags": [
+        "Клиенты"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Klienty/operation/%D0%9F%D1%80%D0%B8%D0%BC%D0%B5%D1%80%20%D0%B7%D0%B0%D0%BF%D1%80%D0%BE%D1%81%D0%B0%20%D0%BD%D0%B0%20%D1%83%D0%B4%D0%B0%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/company/{company_id}/clients/visits/search",
+      "tags": [
+        "Клиенты"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Klienty/operation/api.location.clients.visits.search"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/client/{company_id}/{id}",
+      "tags": [
+        "Клиенты"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Klienty/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D0%BA%D0%BB%D0%B8%D0%B5%D0%BD%D1%82%D0%B0"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/client/{company_id}/{id}",
+      "tags": [
+        "Клиенты"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Klienty/operation/%D0%A0%D0%B5%D0%B4%D0%B0%D0%BA%D1%82%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D1%82%D1%8C%20%D0%BA%D0%BB%D0%B8%D0%B5%D0%BD%D1%82%D0%B0"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/client/{company_id}/{id}",
+      "tags": [
+        "Клиенты"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Klienty/operation/%D0%A3%D0%B4%D0%B0%D0%BB%D0%B8%D1%82%D1%8C%20%D0%BA%D0%BB%D0%B8%D0%B5%D0%BD%D1%82%D0%B0"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/clients/{client_id}/comments",
+      "tags": [
+        "Клиенты"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Klienty/operation/api.location.clients.comments.list"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/company/{company_id}/clients/{client_id}/comments",
+      "tags": [
+        "Клиенты"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Klienty/operation/api.location.clients.comments.create"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/company/{company_id}/clients/{client_id}/comments/{comment_id}",
+      "tags": [
+        "Клиенты"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Klienty/operation/api.location.clients.comments.delete"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/records/{company_id}",
+      "tags": [
+        "Записи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Zapisi/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D0%B5%D0%B9"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/records/{company_id}",
+      "tags": [
+        "Записи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Zapisi/operation/%D0%A1%D0%BE%D0%B7%D0%B4%D0%B0%D1%82%D1%8C%20%D0%BD%D0%BE%D0%B2%D1%83%D1%8E%20%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D1%8C"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/records/partner/",
+      "tags": [
+        "Записи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Zapisi/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D0%B5%D0%B9%20%D0%BF%D0%B0%D1%80%D1%82%D0%BD%D1%91%D1%80%D0%B0"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/record/{company_id}/{record_id}",
+      "tags": [
+        "Записи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Zapisi/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D1%8C"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/record/{company_id}/{record_id}",
+      "tags": [
+        "Записи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Zapisi/operation/%D0%98%D0%B7%D0%BC%D0%B5%D0%BD%D0%B8%D1%82%D1%8C%20%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D1%8C"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/record/{company_id}/{record_id}",
+      "tags": [
+        "Записи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Zapisi/operation/%D0%A3%D0%B4%D0%B0%D0%BB%D0%B8%D1%82%D1%8C%20%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D1%8C"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/visits/{visit_id}",
+      "tags": [
+        "Визиты"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Vizity/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D0%B2%D0%B8%D0%B7%D0%B8%D1%82"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/visit/details/{salon_id}/{record_id}/{visit_id}",
+      "tags": [
+        "Визиты"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Vizity/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D0%B4%D0%B5%D1%82%D0%B0%D0%BB%D0%B8%20%D0%B2%D0%B8%D0%B7%D0%B8%D1%82%D0%B0"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/visits/{visit_id}/{record_id}",
+      "tags": [
+        "Визиты"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Vizity/operation/%D0%98%D0%B7%D0%BC%D0%B5%D0%BD%D0%B8%D1%82%D1%8C%20%D0%B2%D0%B8%D0%B7%D0%B8%D1%82"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/receipt_print/{visit_id}",
+      "tags": [
+        "Визиты"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Vizity/operation/%D0%A7%D0%B5%D0%BA%20PDF%20%D0%BF%D0%BE%20%D0%B2%D0%B8%D0%B7%D0%B8%D1%82%D1%83"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/activity/{company_id}",
+      "tags": [
+        "Групповые события"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Gruppovye-sobytiya/operation/%D0%A1%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5%20%D0%B3%D1%80%D1%83%D0%BF%D0%BF%D0%BE%D0%B2%D0%BE%D0%B3%D0%BE%20%D1%81%D0%BE%D0%B1%D1%8B%D1%82%D0%B8%D1%8F"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/activity/{company_id}/{activity_id}",
+      "tags": [
+        "Групповые события"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Gruppovye-sobytiya/operation/%D0%A7%D1%82%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B3%D1%80%D1%83%D0%BF%D0%BF%D0%BE%D0%B2%D0%BE%D0%B3%D0%BE%20%D1%81%D0%BE%D0%B1%D1%8B%D1%82%D0%B8%D1%8F"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/activity/{company_id}/{activity_id}",
+      "tags": [
+        "Групповые события"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Gruppovye-sobytiya/operation/%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B3%D1%80%D1%83%D0%BF%D0%BF%D0%BE%D0%B2%D0%BE%D0%B3%D0%BE%20%D1%81%D0%BE%D0%B1%D1%8B%D1%82%D0%B8%D1%8F"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/activity/{company_id}/{activity_id}",
+      "tags": [
+        "Групповые события"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Gruppovye-sobytiya/operation/%D0%A3%D0%B4%D0%B0%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B3%D1%80%D1%83%D0%BF%D0%BF%D0%BE%D0%B2%D0%BE%D0%B3%D0%BE%20%D1%81%D0%BE%D0%B1%D1%8B%D1%82%D0%B8%D1%8F"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/activity/{company_id}/filters/",
+      "tags": [
+        "Групповые события"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Gruppovye-sobytiya/operation/api.location.activity.filters"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/activity/{company_id}/search_dates_range/",
+      "tags": [
+        "Групповые события"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Gruppovye-sobytiya/operation/api.location.activity.search_dates_range"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/activity/{company_id}/search_dates/",
+      "tags": [
+        "Групповые события"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Gruppovye-sobytiya/operation/api.location.activity.search_dates"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/activity/{company_id}/search/",
+      "tags": [
+        "Групповые события"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Gruppovye-sobytiya/operation/api.location.activity.search"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/timetable/dates/{company_id}/{date}",
+      "tags": [
+        "Даты для журнала"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Daty-dlya-zhurnala/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D0%B4%D0%B0%D1%82%20%D0%B4%D0%BB%D1%8F%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D0%B0"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/comments/{company_id}/",
+      "tags": [
+        "Комментарии"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kommentarii/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D0%BA%D0%BE%D0%BC%D0%BC%D0%B5%D0%BD%D1%82%D0%B0%D1%80%D0%B8%D0%B8"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company_users/{company_id}",
+      "tags": [
+        "Пользователи компании"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Polzovateli-kompanii/operation/%D0%A3%D1%81%D1%82%D0%B0%D1%80%D0%B5%D0%B2%D1%88%D0%B5%D0%B5.%20%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D0%B5%D0%BB%D0%B5%D0%B9%20%D0%BA%D0%BE%D0%BC%D0%BF%D0%B0%D0%BD%D0%B8%D0%B8"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/users",
+      "tags": [
+        "Пользователи компании"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Polzovateli-kompanii/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D0%B5%D0%BB%D0%B5%D0%B9%20%D0%BA%D0%BE%D0%BC%D0%BF%D0%B0%D0%BD%D0%B8%D0%B8"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/company/{company_id}/users/{user_id}",
+      "tags": [
+        "Пользователи компании"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Polzovateli-kompanii/operation/%D0%A3%D0%B4%D0%B0%D0%BB%D0%B8%D1%82%D1%8C%20%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D0%B5%D0%BB%D1%8F%20%D0%B2%20%D0%BA%D0%BE%D0%BC%D0%BF%D0%B0%D0%BD%D0%B8%D0%B8"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounts/{company_id}",
+      "tags": [
+        "Кассы"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kassy/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D0%BA%D0%B0%D1%81%D1%81%D1%8B%20%D0%BA%D0%BE%D0%BC%D0%BF%D0%B0%D0%BD%D0%B8%D0%B8"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/storages/{company_id}",
+      "tags": [
+        "Склады"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Sklady/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BA%D0%BB%D0%B0%D0%B4%D1%8B%20%D0%BA%D0%BE%D0%BC%D0%BF%D0%B0%D0%BD%D0%B8%D0%B8"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sms/clients/by_id/{company_id}",
+      "tags": [
+        "SMS рассылка"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/SMS-rassylka/operation/%D0%9E%D1%82%D0%BF%D1%80%D0%B0%D0%B2%D0%B8%D1%82%D1%8C%20SMS%20%D1%80%D0%B0%D1%81%D1%81%D1%8B%D0%BB%D0%BA%D1%83%20%D0%BF%D0%BE%20%D1%81%D0%BF%D0%B8%D1%81%D0%BA%D1%83%20%D0%BA%D0%BB%D0%B8%D0%B5%D0%BD%D1%82%D0%BE%D0%B2"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/email/clients/by_id/{company_id}",
+      "tags": [
+        "Email рассылка"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Email-rassylka/operation/%D0%9E%D1%82%D0%BF%D1%80%D0%B0%D0%B2%D0%B8%D1%82%D1%8C%20Email%20%D1%80%D0%B0%D1%81%D1%81%D1%8B%D0%BB%D0%BA%D1%83%20%D0%BF%D0%BE%20%D1%81%D0%BF%D0%B8%D1%81%D0%BA%D1%83%20%D0%BA%D0%BB%D0%B8%D0%B5%D0%BD%D1%82%D0%BE%D0%B2"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/email/clients/by_filter/{company_id}",
+      "tags": [
+        "Email рассылка"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Email-rassylka/operation/%D0%9E%D1%82%D0%BF%D1%80%D0%B0%D0%B2%D0%B8%D1%82%D1%8C%20Email%20%D1%80%D0%B0%D1%81%D1%81%D1%8B%D0%BB%D0%BA%D1%83%20%D0%BF%D0%BE%20%D0%BA%D0%BB%D0%B8%D0%B5%D0%BD%D1%82%D0%B0%D0%BC%2C%20%D0%BF%D0%BE%D0%B4%D1%85%D0%BE%D0%B4%D1%8F%D1%89%D0%B8%D0%BC%20%D0%BF%D0%BE%D0%B4%20%D1%84%D0%B8%D0%BB%D1%8C%D1%82%D1%80%D1%8B"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/transactions/{company_id}",
+      "tags": [
+        "Финансовые транзакции"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Finansovye-tranzakcii/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%82%D1%80%D0%B0%D0%BD%D0%B7%D0%B0%D0%BA%D1%86%D0%B8%D0%B8"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/timetable/transactions/{company_id}",
+      "tags": [
+        "Финансовые транзакции"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Finansovye-tranzakcii/paths/~1api~1v1~1timetable~1transactions~1%7Bcompany_id%7D/get"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/finance_transactions/{company_id}",
+      "tags": [
+        "Финансовые транзакции"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Finansovye-tranzakcii/operation/%D0%A1%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5%20%D1%84%D0%B8%D0%BD%D0%B0%D0%BD%D1%81%D0%BE%D0%B2%D0%BE%D0%B9%20%D1%82%D1%80%D0%B0%D0%BD%D0%B7%D0%B0%D0%BA%D1%86%D0%B8%D0%B8"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/finance_transactions/{company_id}/{transaction_id}",
+      "tags": [
+        "Финансовые транзакции"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Finansovye-tranzakcii/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B5%D0%BD%D0%B8%D0%B5%20%D1%84%D0%B8%D0%BD%D0%B0%D0%BD%D1%81%D0%BE%D0%B2%D0%BE%D0%B9%20%D1%82%D1%80%D0%B0%D0%BD%D0%B7%D0%B0%D0%BA%D1%86%D0%B8%D0%B8"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/finance_transactions/{company_id}/{transaction_id}",
+      "tags": [
+        "Финансовые транзакции"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Finansovye-tranzakcii/operation/%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D1%84%D0%B8%D0%BD%D0%B0%D0%BD%D1%81%D0%BE%D0%B2%D0%BE%D0%B9%20%D1%82%D1%80%D0%B0%D0%BD%D0%B7%D0%B0%D0%BA%D1%86%D0%B8%D0%B8"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/finance_transactions/{company_id}/{transaction_id}",
+      "tags": [
+        "Финансовые транзакции"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Finansovye-tranzakcii/paths/~1api~1v1~1finance_transactions~1%7Bcompany_id%7D~1%7Btransaction_id%7D/delete"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/loyalty/card_types/salon/{company_id}",
+      "tags": [
+        "Карты лояльности"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Karty-loyalnosti/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D1%82%D0%B8%D0%BF%D0%BE%D0%B2%20%D0%BA%D0%B0%D1%80%D1%82%20%D0%B4%D0%BE%D1%81%D1%82%D1%83%D0%BF%D0%BD%D1%8B%D1%85%20%D0%B2%20%D1%84%D0%B8%D0%BB%D0%B8%D0%B0%D0%BB%D0%B5"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/loyalty/cards/{phone}/{group_id}/{company_id}",
+      "tags": [
+        "Карты лояльности"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Karty-loyalnosti/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D0%BA%D0%B0%D1%80%D1%82%20%D0%BA%D0%BB%D0%B8%D0%B5%D0%BD%D1%82%D0%B0%20%D0%BF%D0%BE%20%D0%BD%D0%BE%D0%BC%D0%B5%D1%80%D1%83%20%D1%82%D0%B5%D0%BB%D0%B5%D1%84%D0%BE%D0%BD%D0%B0"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/loyalty/client_cards/{client_id}",
+      "tags": [
+        "Карты лояльности"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Karty-loyalnosti/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D0%BA%D0%B0%D1%80%D1%82%20%D0%BA%D0%BB%D0%B8%D0%B5%D0%BD%D1%82%D0%B0%20%D0%BF%D0%BE%20ID"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/user/loyalty_cards/{group_id}",
+      "tags": [
+        "Карты лояльности"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Karty-loyalnosti/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D0%BA%D0%B0%D1%80%D1%82%D1%8B%20%D0%BB%D0%BE%D1%8F%D0%BB%D1%8C%D0%BD%D0%BE%D1%81%D1%82%D0%B8%20%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D0%B5%D0%BB%D1%8F"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/loyalty/cards/{company_id}",
+      "tags": [
+        "Карты лояльности"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Karty-loyalnosti/operation/%D0%92%D1%8B%D0%B4%D0%B0%D1%82%D1%8C%20%D0%BA%D0%B0%D1%80%D1%82%D1%83%20%D0%BB%D0%BE%D1%8F%D0%BB%D1%8C%D0%BD%D0%BE%D1%81%D1%82%D0%B8"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/loyalty/cards/{company_id}/{card_id}",
+      "tags": [
+        "Карты лояльности"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Karty-loyalnosti/operation/%D0%A3%D0%B4%D0%B0%D0%BB%D0%B8%D1%82%D1%8C%20%D0%BA%D0%B0%D1%80%D1%82%D1%83%20%20%D0%BB%D0%BE%D1%8F%D0%BB%D1%8C%D0%BD%D0%BE%D1%81%D1%82%D0%B8"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/visit/loyalty/apply_discount_program/{company_id}/{card_id}/{program_id}",
+      "tags": [
+        "Применение лояльности в визите"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Primenenie-loyalnosti-v-vizite/operation/%D0%9F%D1%80%D0%B8%D0%BC%D0%B5%D0%BD%D0%B8%D1%82%D1%8C%20%D0%B0%D0%BA%D1%86%D0%B8%D1%8E%20%D1%81%D0%BA%D0%B8%D0%B4%D0%BA%D0%B8%20%D0%B2%20%D0%B2%D0%B8%D0%B7%D0%B8%D1%82%D0%B5"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/visit/loyalty/cancel_discount_program/{company_id}/{card_id}/{program_id}",
+      "tags": [
+        "Применение лояльности в визите"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Primenenie-loyalnosti-v-vizite/operation/%D0%9E%D1%82%D0%BC%D0%B5%D0%BD%D0%B8%D1%82%D1%8C%20%D0%BF%D1%80%D0%B8%D0%BC%D0%B5%D0%BD%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B0%D0%BA%D1%86%D0%B8%D0%B8%20%D1%81%D0%BA%D0%B8%D0%B4%D0%BA%D0%B8%20%D0%B2%20%D0%B2%D0%B8%D0%B7%D0%B8%D1%82%D0%B5"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/visit/loyalty/apply_card_withdrawal/{company_id}/{card_id}",
+      "tags": [
+        "Применение лояльности в визите"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Primenenie-loyalnosti-v-vizite/operation/%D0%9F%D1%80%D0%B8%D0%BC%D0%B5%D0%BD%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%B0%D0%BD%D0%B8%D0%B5%20%D1%81%20%D0%BA%D0%B0%D1%80%D1%82%D1%8B%20%D0%BB%D0%BE%D1%8F%D0%BB%D1%8C%D0%BD%D0%BE%D1%81%D1%82%D0%B8%20%D0%B2%20%D0%B2%D0%B8%D0%B7%D0%B8%D1%82%D0%B5"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/visit/loyalty/cancel_card_withdrawal/{company_id}/{card_id}",
+      "tags": [
+        "Применение лояльности в визите"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Primenenie-loyalnosti-v-vizite/operation/%D0%9E%D1%82%D0%BC%D0%B5%D0%BD%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%B0%D0%BD%D0%B8%D0%B5%20%D1%81%20%D0%BA%D0%B0%D1%80%D1%82%D1%8B%20%D0%BB%D0%BE%D1%8F%D0%BB%D1%8C%D0%BD%D0%BE%D1%81%D1%82%D0%B8%20%D0%B2%20%D0%B2%D0%B8%D0%B7%D0%B8%D1%82%D0%B5"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/visit/loyalty/apply_referral_program/{company_id}/{group_id}",
+      "tags": [
+        "Применение лояльности в визите"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Primenenie-loyalnosti-v-vizite/operation/%D0%9F%D1%80%D0%B8%D0%BC%D0%B5%D0%BD%D0%B8%D1%82%D1%8C%20%D1%80%D0%B5%D1%84%D0%B5%D1%80%D0%B0%D0%BB%D1%8C%D0%BD%D1%83%D1%8E%20%D0%BF%D1%80%D0%BE%D0%B3%D1%80%D0%B0%D0%BC%D0%BC%D1%83%20%D0%B2%20%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D0%B8"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/visit/loyalty/transactions/{visit_id}",
+      "tags": [
+        "Применение лояльности в визите"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Primenenie-loyalnosti-v-vizite/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%82%D1%80%D0%B0%D0%BD%D0%B7%D0%B0%D0%BA%D1%86%D0%B8%D0%B8%20%D0%BB%D0%BE%D1%8F%D0%BB%D1%8C%D0%BD%D0%BE%D1%81%D1%82%D0%B8%20%D0%BF%D0%BE%20%D0%B2%D0%B8%D0%B7%D0%B8%D1%82%D1%83"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/references/business_groups_with_types",
+      "tags": [
+        "Справочники"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Spravochniki/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D0%B1%D0%B8%D0%B7%D0%BD%D0%B5%D1%81-%D1%82%D0%B8%D0%BF%D1%8B%20%D0%BF%D0%BE%20%D0%B3%D1%80%D1%83%D0%BF%D0%BF%D0%B0%D0%BC"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/labels/{company_id}/{entity}",
+      "tags": [
+        "Категории"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kategorii/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D0%BA%D0%B0%D1%82%D0%B5%D0%B3%D0%BE%D1%80%D0%B8%D0%B8"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/labels/{company_id}/clients/create",
+      "tags": [
+        "Категории"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kategorii/paths/~1api~1v1~1labels~1%7Bcompany_id%7D~1clients~1create/post"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/labels/{company_id}",
+      "tags": [
+        "Категории"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kategorii/operation/%D0%A1%D0%BE%D0%B7%D0%B4%D0%B0%D1%82%D1%8C%20%D0%BA%D0%B0%D1%82%D0%B5%D0%B3%D0%BE%D1%80%D0%B8%D1%8E"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/labels/{company_id}/{label_id}",
+      "tags": [
+        "Категории"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kategorii/operation/%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%B8%D1%82%D1%8C%20%D0%BA%D0%B0%D1%82%D0%B5%D0%B3%D0%BE%D1%80%D0%B8%D1%8E"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/labels/{company_id}/{label_id}",
+      "tags": [
+        "Категории"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kategorii/operation/%D0%A3%D0%B4%D0%B0%D0%BB%D0%B8%D1%82%D1%8C%20%D0%BA%D0%B0%D1%82%D0%B5%D0%B3%D0%BE%D1%80%D0%B8%D1%8E%20%D0%BA%D0%BE%D0%BC%D0%BF%D0%B0%D0%BD%D0%B8%D0%B8"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/goods/search/{company_id}?term={search_term}&count={max_count}",
+      "tags": [
+        "Категории товаров"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kategorii-tovarov/paths/~1api~1v1~1goods~1search~1%7Bcompany_id%7D%3Fterm%3D%7Bsearch_term%7D%26count%3D%7Bmax_count%7D/get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/goods/category_node/{company_id}/{category_id}?page={page}&count={count}",
+      "tags": [
+        "Категории товаров"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kategorii-tovarov/operation/%D0%9F%D1%80%D0%B8%D0%BC%D0%B5%D1%80%20%D0%B7%D0%B0%D0%BF%D1%80%D0%BE%D1%81%D0%B0%20%D0%BD%D0%B0%20%D0%BF%D0%BE%D0%BB%D1%83%D1%87%D0%B5%D0%BD%D0%B8%D0%B5%20%D1%81%D0%BE%D1%81%D1%82%D0%B0%D0%B2%D0%B0%20%D0%BA%D0%B0%D1%82%D0%B5%D0%B3%D0%BE%D1%80%D0%B8%D0%B8"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/technological_cards/{company_id}/",
+      "tags": [
+        "Технологические карты и расходники"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Tehnologicheskie-karty-i-rashodniki/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D1%82%D0%B5%D1%85%20%D0%BA%D0%B0%D1%80%D1%82"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/technological_cards/default_for_staff_and_service/{company_id}/{staffId}/{serviceId}/",
+      "tags": [
+        "Технологические карты и расходники"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Tehnologicheskie-karty-i-rashodniki/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%82%D0%B5%D1%85%20%D0%BA%D0%B0%D1%80%D1%82%D1%83%20%D0%B4%D0%BB%D1%8F%20%D1%81%D0%B2%D1%8F%D0%B7%D0%B8%20%D1%81%D0%BE%D1%82%D1%80%D1%83%D0%B4%D0%BD%D0%B8%D0%BA%20%D1%83%D1%81%D0%BB%D1%83%D0%B3%D0%B0"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/technological_cards/record_consumables/{company_id}/{record_id}/",
+      "tags": [
+        "Технологические карты и расходники"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Tehnologicheskie-karty-i-rashodniki/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D1%82%D0%B5%D1%85%20%D0%BA%D0%B0%D1%80%D1%82%20%D0%B8%20%D1%80%D0%B0%D1%81%D1%85%D0%BE%D0%B4%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2%20%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D0%B8"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/technological_cards/record_consumables/technological_cards/{company_id}/{record_id}/{service_id}",
+      "tags": [
+        "Технологические карты и расходники"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Tehnologicheskie-karty-i-rashodniki/operation/%D0%A3%D0%B4%D0%B0%D0%BB%D0%B8%D1%82%D1%8C%20%D1%82%D0%B5%D1%85%D0%BD%D0%BE%D0%BB%D0%BE%D0%B3%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D1%83%D1%8E%20%D0%B8%D0%B7%20%D1%81%D0%B2%D1%8F%D0%B7%D0%B8%20%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D1%8C-%D1%83%D1%81%D0%BB%D1%83%D0%B3%D0%B0"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/technological_cards/record_consumables/consumables/{company_id}/{record_id}/{service_id}/",
+      "tags": [
+        "Технологические карты и расходники"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Tehnologicheskie-karty-i-rashodniki/operation/%D0%98%D0%B7%D0%BC%D0%B5%D0%BD%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D1%80%D0%B0%D1%81%D1%85%D0%BE%D0%B4%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2%20%D1%81%D0%B2%D1%8F%D0%B7%D0%B8%20%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D1%8C-%D1%83%D1%81%D0%BB%D1%83%D0%B3%D0%B0"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/storages/transactions/{company_id}",
+      "tags": [
+        "Товарные транзакции"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Tovarnye-tranzakcii/operation/%D0%9F%D0%BE%D0%B8%D1%81%D0%BA%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D0%BD%D1%8B%D1%85%20%D1%82%D1%80%D0%B0%D0%BD%D0%B7%D0%B0%D0%BA%D1%86%D0%B8%D0%B9"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/storage_operations/goods_transactions/{company_id}",
+      "tags": [
+        "Товарные транзакции"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Tovarnye-tranzakcii/operation/%D0%A1%D0%BE%D0%B7%D0%B4%D0%B0%D1%82%D1%8C%20%D1%82%D1%80%D0%B0%D0%BD%D0%B7%D0%B0%D0%BA%D1%86%D0%B8%D1%8E"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/storage_operations/goods_transactions/{company_id}/{transaction_id}",
+      "tags": [
+        "Товарные транзакции"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Tovarnye-tranzakcii/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B5%D0%BD%D0%B8%D0%B5%20%D1%82%D1%80%D0%B0%D0%BD%D0%B7%D0%B0%D0%BA%D1%86%D0%B8%D0%B8"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/storage_operations/goods_transactions/{company_id}/{transaction_id}",
+      "tags": [
+        "Товарные транзакции"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Tovarnye-tranzakcii/operation/%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D1%82%D1%80%D0%B0%D0%BD%D0%B7%D0%B0%D0%BA%D1%86%D0%B8%D0%B8"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/storage_operations/goods_transactions/{company_id}/{transaction_id}",
+      "tags": [
+        "Товарные транзакции"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Tovarnye-tranzakcii/operation/%D0%A3%D0%B4%D0%B0%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D1%82%D1%80%D0%B0%D0%BD%D0%B7%D0%B0%D0%BA%D1%86%D0%B8%D0%B8"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/storage_operations/operation/{company_id}",
+      "tags": [
+        "Складские операции"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Skladskie-operacii/operation/%D0%A1%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5%20%D1%81%D0%BA%D0%BB%D0%B0%D0%B4%D1%81%D0%BA%D0%BE%D0%B9%20%D0%BE%D0%BF%D0%B5%D1%80%D0%B0%D1%86%D0%B8%D0%B8"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/storage_operations/documents/{company_id}",
+      "tags": [
+        "Документы складских операций"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Dokumenty-skladskih-operacij/operation/%D0%A1%D0%BE%D0%B7%D0%B4%D0%B0%D1%82%D1%8C%20%D0%B4%D0%BE%D0%BA%D1%83%D0%BC%D0%B5%D0%BD%D1%82"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/storage_operations/documents/{company_id}/{document_id}",
+      "tags": [
+        "Документы складских операций"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Dokumenty-skladskih-operacij/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D0%B4%D0%BE%D0%BA%D1%83%D0%BC%D0%B5%D0%BD%D1%82"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/storage_operations/documents/{company_id}/{document_id}",
+      "tags": [
+        "Документы складских операций"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Dokumenty-skladskih-operacij/operation/%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%B8%D1%82%D1%8C%20%D0%B4%D0%BE%D0%BA%D1%83%D0%BC%D0%B5%D0%BD%D1%82"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/storage_operations/documents/{company_id}/{document_id}",
+      "tags": [
+        "Документы складских операций"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Dokumenty-skladskih-operacij/operation/%D0%A3%D0%B4%D0%B0%D0%BB%D0%B8%D1%82%D1%8C%20%D0%B4%D0%BE%D0%BA%D1%83%D0%BC%D0%B5%D0%BD%D1%82"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/storage_operations/documents/finance_transactions/{document_id}",
+      "tags": [
+        "Документы складских операций"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Dokumenty-skladskih-operacij/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%84%D0%B8%D0%BD%D0%B0%D0%BD%D1%81%D0%BE%D0%B2%D1%8B%D0%B5%20%D1%82%D1%80%D0%B0%D0%BD%D0%B7%D0%B0%D0%BA%D1%86%D0%B8%D0%B8%20%D0%B4%D0%BE%D0%BA%D1%83%D0%BC%D0%B5%D0%BD%D1%82%D0%B0"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/storage_operations/documents/goods_transactions/{document_id}",
+      "tags": [
+        "Документы складских операций"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Dokumenty-skladskih-operacij/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D0%BD%D1%8B%D0%B5%20%D1%82%D1%80%D0%B0%D0%BD%D0%B7%D0%B0%D0%BA%D1%86%D0%B8%D0%B8%20%D0%B4%D0%BE%D0%BA%D1%83%D0%BC%D0%B5%D0%BD%D1%82%D0%B0"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/deposits_operations/{salon_id}",
+      "tags": [
+        "Личные счета"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Lichnye-scheta/operation/%D0%A1%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5%20%D0%BE%D0%BF%D0%B5%D1%80%D0%B0%D1%86%D0%B8%D0%B8%20%D0%BF%D0%BE%D0%BF%D0%BE%D0%BB%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F%20%D0%BB%D0%B8%D1%87%D0%BD%D0%BE%D0%B3%D0%BE%20%D1%81%D1%87%D1%91%D1%82%D0%B0"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/deposits/company/{company_id}/client/{client_id}",
+      "tags": [
+        "Личные счета"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Lichnye-scheta/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B5%D0%BD%D0%B8%D0%B5%20%D1%81%D0%BF%D0%B8%D1%81%D0%BA%D0%B0%20%D0%BB%D0%B8%D1%87%D0%BD%D1%8B%D1%85%20%D1%81%D1%87%D0%B5%D1%82%D0%BE%D0%B2%20%D0%BF%D0%BE%20%D1%84%D0%B8%D0%BB%D0%B8%D0%B0%D0%BB%D1%83%20%D0%B8%20%D0%BA%D0%BB%D0%B8%D0%B5%D0%BD%D1%82%D1%83"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/deposits/chain/{chain_id}",
+      "tags": [
+        "Личные счета"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Lichnye-scheta/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B5%D0%BD%D0%B8%D0%B5%20%D1%81%D0%BF%D0%B8%D1%81%D0%BA%D0%B0%20%D0%BB%D0%B8%D1%87%D0%BD%D1%8B%D1%85%20%D1%81%D1%87%D0%B5%D1%82%D0%BE%D0%B2%20%D0%BF%D0%BE%20%D1%81%D0%B5%D1%82%D0%B8%20%D0%B8%20%D0%BD%D0%B0%D0%B1%D0%BE%D1%80%D1%83%20%D1%84%D0%B8%D0%BB%D1%8C%D1%82%D1%80%D0%BE%D0%B2"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/deposits/chain/{chain_id}/phone/{phone}",
+      "tags": [
+        "Личные счета"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Lichnye-scheta/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B5%D0%BD%D0%B8%D0%B5%20%D1%81%D0%BF%D0%B8%D1%81%D0%BA%D0%B0%20%D0%BB%D0%B8%D1%87%D0%BD%D1%8B%D1%85%20%D1%81%D1%87%D0%B5%D1%82%D0%BE%D0%B2%20%D0%BF%D0%BE%20%D1%81%D0%B5%D1%82%D0%B8%20%D0%B8%20%D0%BD%D0%BE%D0%BC%D0%B5%D1%80%D1%83%20%D1%82%D0%B5%D0%BB%D0%B5%D1%84%D0%BE%D0%BD%D0%B0%20%D0%BA%D0%BB%D0%B8%D0%B5%D0%BD%D1%82%D0%B0"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/deposits/chain/{chain_id}/deposit_history/{deposit_id}",
+      "tags": [
+        "Личные счета"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Lichnye-scheta/operation/api.chain.deposits.salon_group.deposit_history"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/countries",
+      "tags": [
+        "Страны"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Strany/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D1%81%D1%82%D1%80%D0%B0%D0%BD"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/groups",
+      "tags": [
+        "Сети салонов"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Seti-salonov/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B4%D0%BE%D1%81%D1%82%D1%83%D0%BF%D0%BD%D1%8B%D1%85%20%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D0%B5%D0%BB%D1%8E%20%D1%81%D0%B5%D1%82%D0%B5%D0%B9"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/reports/z_report/{company_id}",
+      "tags": [
+        "Z-Отчет"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Z-Otchet/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D0%B4%D0%B0%D0%BD%D0%BD%D1%8B%D0%B5%20Z-%D0%9E%D1%82%D1%87%D0%B5%D1%82%D0%B0"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/custom_fields/{field_category}/{company_id}",
+      "tags": [
+        "Дополнительные поля"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Dopolnitelnye-polya/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BA%D0%BE%D0%BB%D0%BB%D0%B5%D0%BA%D1%86%D0%B8%D0%B8%20%D0%BF%D0%BE%D0%BB%D0%B5%D0%B9%20%D1%84%D0%B8%D0%BB%D0%B8%D0%B0%D0%BB%D0%B0"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/custom_fields/{field_category}/{company_id}",
+      "tags": [
+        "Дополнительные поля"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Dopolnitelnye-polya/operation/%D0%94%D0%BE%D0%B1%D0%B0%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B4%D0%BE%D0%BF%D0%BE%D0%BB%D0%BD%D0%B8%D1%82%D0%B5%D0%BB%D1%8C%D0%BD%D0%BE%D0%B3%D0%BE%20%D0%BF%D0%BE%D0%BB%D1%8F"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/custom_fields/{field_category}/{company_id}/{field_id}",
+      "tags": [
+        "Дополнительные поля"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Dopolnitelnye-polya/operation/%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B4%D0%BE%D0%BF%D0%BE%D0%BB%D0%BD%D0%B8%D1%82%D0%B5%D0%BB%D1%8C%D0%BD%D0%BE%D0%B3%D0%BE%20%D0%BF%D0%BE%D0%BB%D1%8F"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/custom_fields/{field_category}/{company_id}/{field_id}",
+      "tags": [
+        "Дополнительные поля"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Dopolnitelnye-polya/operation/%D0%A3%D0%B4%D0%B0%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B4%D0%BE%D0%BF%D0%BE%D0%BB%D0%BD%D0%B8%D1%82%D0%B5%D0%BB%D1%8C%D0%BD%D0%BE%D0%B3%D0%BE%20%D0%BF%D0%BE%D0%BB%D1%8F%20%D0%B8%D0%B7%20%D1%84%D0%B8%D0%BB%D0%B8%D0%B0%D0%BB%D0%B0"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/",
+      "tags": [
+        "Отправка СМС через операторов"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Otpravka-SMS-cherez-operatorov/operation/%D0%9E%D1%82%D0%BF%D1%80%D0%B0%D0%B2%D0%BA%D0%B0%20%D0%A1%D0%9C%D0%A1"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/delivery/status",
+      "tags": [
+        "Отправка СМС через операторов"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Otpravka-SMS-cherez-operatorov/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B5%D0%BD%D0%B8%D0%B5%20%D1%81%D1%82%D0%B0%D1%82%D1%83%D1%81%D0%BE%D0%B2%20%D1%81%D0%BE%D0%BE%D0%B1%D1%89%D0%B5%D0%BD%D0%B8%D0%B9"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy_policy/{company_id}",
+      "tags": [
+        "Правила обработки персональных данных"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Pravila-obrabotki-personalnyh-dannyh/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B8%D0%BD%D1%84%D0%BE%D1%80%D0%BC%D0%B0%D1%86%D0%B8%D1%8F%20%D0%BE%20%D0%BF%D1%80%D0%B0%D0%B2%D0%B8%D0%BB%D0%B0%D1%85%20%D0%BE%D0%B1%D1%80%D0%B0%D0%B1%D0%BE%D1%82%D0%BA%D0%B8%20%D0%BF%D0%B5%D1%80%D1%81%D0%BE%D0%BD%D0%B0%D0%BB%D1%8C%D0%BD%D1%8B%D1%85%20%D0%B4%D0%B0%D0%BD%D0%BD%D1%8B%D1%85%20%D0%BA%D0%BE%D0%BC%D0%BF%D0%B0%D0%BD%D0%B8%D0%B8"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/validation/validate_phone/{phone}",
+      "tags": [
+        "Валидация данных"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Validaciya-dannyh/operation/%D0%9F%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D0%BA%D0%B0%20%D1%84%D0%BE%D1%80%D0%BC%D0%B0%D1%82%D0%B0%20%D0%BD%D0%BE%D0%BC%D0%B5%D1%80%D0%B0%20%D1%82%D0%B5%D0%BB%D0%B5%D1%84%D0%BE%D0%BD%D0%B0"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/https://your-api.url",
+      "tags": [
+        "Фискализация чеков"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Fiskalizaciya-chekov/operation/%D0%9F%D1%80%D0%B8%D0%BC%D0%B5%D1%80%20%D0%B7%D0%B0%D0%BF%D1%80%D0%BE%D1%81%D0%B0%20%D0%BD%D0%B0%20%D1%84%D0%B8%D1%81%D0%BA%D0%B0%D0%BB%D0%B8%D0%B7%D0%B0%D1%86%D0%B8%D1%8E%20%D0%B4%D0%BE%D0%BA%D1%83%D0%BC%D0%B5%D0%BD%D1%82%D0%B0"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/integration/kkm/references/tax_system/{countryId}",
+      "tags": [
+        "Фискализация чеков"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Fiskalizaciya-chekov/operation/%D0%9F%D1%80%D0%B8%D0%BC%D0%B5%D1%80%20%D0%B7%D0%B0%D0%BF%D1%80%D0%BE%D1%81%D0%B0%20%D0%BD%D0%B0%20%D0%BF%D0%BE%D0%BB%D1%83%D1%87%D0%B5%D0%BD%D0%B8%D0%B5%20%D1%81%D0%BF%D0%B8%D1%81%D0%BA%D0%B0"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/chain/{chain_id}/loyalty/cards/{card_id}/manual_transaction",
+      "tags": [
+        "Карты лояльности"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Karty-loyalnosti/operation/api.chain.loyalty.cards.create_manual_transaction"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/chain/{chain_id}/loyalty/card_types",
+      "tags": [
+        "Карты лояльности"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Karty-loyalnosti/paths/~1api~1v1~1chain~1%7Bchain_id%7D~1loyalty~1card_types/get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/chain/{chain_id}/loyalty/notification_message_templates/programs",
+      "tags": [
+        "Лояльность"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Loyalnost/paths/~1api~1v1~1chain~1%7Bchain_id%7D~1loyalty~1notification_message_templates~1programs/get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/chain/{chain_id}/service_categories",
+      "tags": [
+        "Категория услуг"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kategoriya-uslug/paths/~1api~1v1~1chain~1%7Bchain_id%7D~1service_categories/get"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/chain/{chain_id}/loyalty/programs/",
+      "tags": [
+        "Лояльность"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Loyalnost/paths/~1api~1v1~1chain~1%7Bchain_id%7D~1loyalty~1programs~1/post"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/chain/{chain_id}/loyalty/programs/{loyalty_program_id}",
+      "tags": [
+        "Лояльность"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Loyalnost/paths/~1api~1v1~1chain~1%7Bchain_id%7D~1loyalty~1programs~1%7Bloyalty_program_id%7D/get"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/chain/{chain_id}/loyalty/programs/{loyalty_program_id}",
+      "tags": [
+        "Лояльность"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Loyalnost/paths/~1api~1v1~1chain~1%7Bchain_id%7D~1loyalty~1programs~1%7Bloyalty_program_id%7D/put"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/chain/{chain_id}/loyalty/programs/{loyalty_program_id}",
+      "tags": [
+        "Лояльность"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Loyalnost/paths/~1api~1v1~1chain~1%7Bchain_id%7D~1loyalty~1programs~1%7Bloyalty_program_id%7D/delete"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/chain/{chain_id}/loyalty/transactions",
+      "tags": [
+        "Лояльность"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Loyalnost/paths/~1api~1v1~1chain~1%7Bchain_id%7D~1loyalty~1transactions/get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/book_dates/{company_id}",
+      "tags": [
+        "Онлайн-запись"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Onlajn-zapis/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D0%B4%D0%B0%D1%82%20%D0%B4%D0%BE%D1%81%D1%82%D1%83%D0%BF%D0%BD%D1%8B%D1%85%20%D0%B4%D0%BB%D1%8F%20%D0%B1%D1%80%D0%BE%D0%BD%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/book_services/{company_id}",
+      "tags": [
+        "Онлайн-запись"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Onlajn-zapis/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D1%83%D1%81%D0%BB%D1%83%D0%B3%20%D0%B4%D0%BE%D1%81%D1%82%D1%83%D0%BF%D0%BD%D1%8B%D1%85%20%D0%B4%D0%BB%D1%8F%20%D0%B1%D1%80%D0%BE%D0%BD%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/book_staff_seances/{company_id}/{staff_id}/",
+      "tags": [
+        "Онлайн-запись"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Onlajn-zapis/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D0%B1%D0%BB%D0%B8%D0%B6%D0%B0%D0%B9%D1%88%D0%B8%D1%85%20%D0%B4%D0%BE%D1%81%D1%82%D1%83%D0%BF%D0%BD%D1%8B%D1%85%20%D1%81%D0%B5%D0%B0%D0%BD%D1%81%D0%BE%D0%B2"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/book_staff/{company_id}",
+      "tags": [
+        "Онлайн-запись"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Onlajn-zapis/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D1%81%D0%BE%D1%82%D1%80%D1%83%D0%B4%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2%20%D0%B4%D0%BE%D1%81%D1%82%D1%83%D0%BF%D0%BD%D1%8B%D1%85%20%D0%B4%D0%BB%D1%8F%20%D0%B1%D1%80%D0%BE%D0%BD%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/book_times/{company_id}/{staff_id}/{date}",
+      "tags": [
+        "Онлайн-запись"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Onlajn-zapis/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D1%81%D0%B5%D0%B0%D0%BD%D1%81%D0%BE%D0%B2%20%D0%B4%D0%BE%D1%81%D1%82%D1%83%D0%BF%D0%BD%D1%8B%D1%85%20%D0%B4%D0%BB%D1%8F%20%D0%B1%D1%80%D0%BE%D0%BD%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/user/records/{record_id}/{record_hash}",
+      "tags": [
+        "Записи пользователя"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Zapisi-polzovatelya/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D0%B8%20%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D0%B5%D0%BB%D1%8F"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/user/records/{record_id}/{record_hash}",
+      "tags": [
+        "Записи пользователя"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Zapisi-polzovatelya/operation/%D0%A3%D0%B4%D0%B0%D0%BB%D0%B8%D1%82%D1%8C%20%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D1%8C%20%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D0%B5%D0%BB%D1%8F"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/service_categories/{id}",
+      "tags": [
+        "Категория услуг"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kategoriya-uslug/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D0%BA%D0%B0%D1%82%D0%B5%D0%B3%D0%BE%D1%80%D0%B8%D0%B9%20%D1%83%D1%81%D0%BB%D1%83%D0%B3"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/service_categories/{company_id}/{id}",
+      "tags": [
+        "Категория услуг"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kategoriya-uslug/operation/%D0%A3%D1%81%D1%82%D0%B0%D1%80%D0%B5%D0%B2%D1%88%D0%B5%D0%B5.%20%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D0%BA%D0%B0%D1%82%D0%B5%D0%B3%D0%BE%D1%80%D0%B8%D0%B9%20%D1%83%D1%81%D0%BB%D1%83%D0%B3"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/services/{service_id}",
+      "tags": [
+        "Услуги"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Uslugi/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D1%83%D1%81%D0%BB%D1%83%D0%B3%20/%20%D0%BA%D0%BE%D0%BD%D0%BA%D1%80%D0%B5%D1%82%D0%BD%D1%83%D1%8E%20%D1%83%D1%81%D0%BB%D1%83%D0%B3%D1%83"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/company/{company_id}/services/{service_id}",
+      "tags": [
+        "Услуги"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Uslugi/operation/%D0%98%D0%B7%D0%BC%D0%B5%D0%BD%D0%B8%D1%82%D1%8C%20%D1%83%D1%81%D0%BB%D1%83%D0%B3%D1%83"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/services/{company_id}/{service_id}",
+      "tags": [
+        "Услуги"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Uslugi/operation/%D0%A3%D1%81%D1%82%D0%B0%D1%80%D0%B5%D0%B2%D1%88%D0%B5%D0%B5.%20%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D1%83%D1%81%D0%BB%D1%83%D0%B3%20/%20%D0%BA%D0%BE%D0%BD%D0%BA%D1%80%D0%B5%D1%82%D0%BD%D1%83%D1%8E%20%D1%83%D1%81%D0%BB%D1%83%D0%B3%D1%83"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/services/{company_id}/{service_id}",
+      "tags": [
+        "Услуги"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Uslugi/operation/%D0%A3%D1%81%D1%82%D0%B0%D1%80%D0%B5%D0%B2%D1%88%D0%B5%D0%B5.%20%D0%98%D0%B7%D0%BC%D0%B5%D0%BD%D0%B8%D1%82%D1%8C%20%D1%83%D1%81%D0%BB%D1%83%D0%B3%D1%83"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/services/{company_id}/{service_id}",
+      "tags": [
+        "Услуги"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Uslugi/operation/%D0%A3%D0%B4%D0%B0%D0%BB%D0%B8%D1%82%D1%8C%20%D1%83%D1%81%D0%BB%D1%83%D0%B3%D1%83"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/company/{company_id}/services/links",
+      "tags": [
+        "Услуги"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Uslugi/operation/%D0%98%D0%B7%D0%BC%D0%B5%D0%BD%D0%B8%D1%82%D1%8C%20%D0%B4%D0%BB%D0%B8%D1%82%D0%B5%D0%BB%D1%8C%D0%BD%D0%BE%D1%81%D1%82%D1%8C%20%D0%BE%D0%BA%D0%B0%D0%B7%D0%B0%D0%BD%D0%B8%D1%8F%20%D1%83%D1%81%D0%BB%D1%83%D0%B3%D0%B8%20%D1%81%D0%BE%D1%82%D1%80%D1%83%D0%B4%D0%BD%D0%B8%D0%BA%D0%B0%D0%BC%D0%B8%2C%20%D1%82%D0%B5%D1%85%D0%BD%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%B8%D0%B5%20%D0%BA%D0%B0%D1%80%D1%82%D1%8B%2C%20%D0%BD%D0%B0%D0%B7%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F%20%D0%BD%D0%B0%20%D0%B4%D1%80%D1%83%D0%B3%D0%B8%D1%85%20%D1%8F%D0%B7%D1%8B%D0%BA%D0%B0%D1%85"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/company/{company_id}/services/{service_id}/staff",
+      "tags": [
+        "Услуги"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Uslugi/operation/api.location.services.staff.create"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/company/{company_id}/services/{service_id}/staff/{master_id}",
+      "tags": [
+        "Услуги"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Uslugi/operation/api.location.services.staff.update"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/company/{company_id}/services/{service_id}/staff/{master_id}",
+      "tags": [
+        "Услуги"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Uslugi/operation/api.location.services.staff.delete"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/company/{company_id}/staff/quick",
+      "tags": [
+        "Сотрудники"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Sotrudniki/operation/api.location.staff.create_quick"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/staff/{company_id}",
+      "tags": [
+        "Сотрудники"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Sotrudniki/operation/%D0%94%D0%BE%D0%B1%D0%B0%D0%B2%D0%B8%D1%82%D1%8C%20%D0%BD%D0%BE%D0%B2%D0%BE%D0%B3%D0%BE%20%D1%81%D0%BE%D1%82%D1%80%D1%83%D0%B4%D0%BD%D0%B8%D0%BA%D0%B0"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/staff/{staff_id}",
+      "tags": [
+        "Сотрудники"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Sotrudniki/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D1%81%D0%BE%D1%82%D1%80%D1%83%D0%B4%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2%20/%20%D0%BA%D0%BE%D0%BD%D0%BA%D1%80%D0%B5%D1%82%D0%BD%D0%BE%D0%B3%D0%BE%20%D1%81%D0%BE%D1%82%D1%80%D1%83%D0%B4%D0%BD%D0%B8%D0%BA%D0%B0"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/staff/schedule",
+      "tags": [
+        "График работы сотрудника"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Grafik-raboty-sotrudnika/operation/api.location.staff.schedule.read"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/company/{company_id}/staff/schedule",
+      "tags": [
+        "График работы сотрудника"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Grafik-raboty-sotrudnika/operation/api.location.staff.schedule.set"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/staff/{company_id}/{staff_id}",
+      "tags": [
+        "Сотрудники"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Sotrudniki/operation/%D0%A3%D1%81%D1%82%D0%B0%D1%80%D0%B5%D0%B2%D1%88%D0%B5%D0%B5.%20%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D1%81%D0%BE%D1%82%D1%80%D1%83%D0%B4%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2%20/%20%D0%BA%D0%BE%D0%BD%D0%BA%D1%80%D0%B5%D1%82%D0%BD%D0%BE%D0%B3%D0%BE%20%D1%81%D0%BE%D1%82%D1%80%D1%83%D0%B4%D0%BD%D0%B8%D0%BA%D0%B0"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/staff/{company_id}/{staff_id}",
+      "tags": [
+        "Сотрудники"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Sotrudniki/operation/%D0%98%D0%B7%D0%BC%D0%B5%D0%BD%D0%B8%D1%82%D1%8C%20%D1%81%D0%BE%D1%82%D1%80%D1%83%D0%B4%D0%BD%D0%B8%D0%BA%D0%B0"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/staff/{company_id}/{staff_id}",
+      "tags": [
+        "Сотрудники"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Sotrudniki/operation/%D0%A3%D0%B4%D0%B0%D0%BB%D0%B8%D1%82%D1%8C%20%D1%81%D0%BE%D1%82%D1%80%D1%83%D0%B4%D0%BD%D0%B8%D0%BA%D0%B0"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/group/{group_id}/clients/",
+      "tags": [
+        "Сетевые клиенты"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Setevye-klienty/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%B5%D1%82%D0%B5%D0%B2%D0%BE%D0%B3%D0%BE%20%D0%BA%D0%BB%D0%B8%D0%B5%D0%BD%D1%82%D0%B0%20%D0%BF%D0%BE%20%D0%BD%D0%BE%D0%BC%D0%B5%D1%80%D1%83%20%D1%82%D0%B5%D0%BB%D0%B5%D1%84%D0%BE%D0%BD%D0%B0."
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/activity/{company_id}/services?staff_id=1&term=test",
+      "tags": [
+        "Групповые события"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Gruppovye-sobytiya/operation/%D0%9F%D0%BE%D0%B8%D1%81%D0%BA%20%D0%B3%D1%80%D1%83%D0%BF%D0%BF%D0%BE%D0%B2%D1%8B%D1%85%20%D1%83%D1%81%D0%BB%D1%83%D0%B3"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/activity/{company_id}/duplication_strategy",
+      "tags": [
+        "Групповые события"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Gruppovye-sobytiya/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B5%D0%BD%D0%B8%D0%B5%20%D1%81%D1%82%D1%80%D0%B0%D1%82%D0%B5%D0%B3%D0%B8%D0%B9%20%D0%B4%D1%83%D0%B1%D0%BB%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F%20%D0%B3%D1%80%D1%83%D0%BF%D0%BF%D0%BE%D0%B2%D1%8B%D1%85%20%D1%81%D0%BE%D0%B1%D1%8B%D1%82%D0%B8%D0%B9"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/activity/{company_id}/duplication_strategy",
+      "tags": [
+        "Групповые события"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Gruppovye-sobytiya/operation/%D0%A1%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5%20%D1%88%D0%B0%D0%B1%D0%BB%D0%BE%D0%BD%D0%B0%20%D0%B4%D1%83%D0%B1%D0%BB%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F%20%D0%B3%D1%80%D1%83%D0%BF%D0%BF%D0%BE%D0%B2%D0%BE%D0%B3%D0%BE%20%D1%81%D0%BE%D0%B1%D1%8B%D1%82%D0%B8%D1%8F"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/activity/{company_id}/duplication_strategy/{strategy_id}",
+      "tags": [
+        "Групповые события"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Gruppovye-sobytiya/operation/%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D1%88%D0%B0%D0%B1%D0%BB%D0%BE%D0%BD%D0%B0%20%D0%B4%D1%83%D0%B1%D0%BB%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F%20%D0%B3%D1%80%D1%83%D0%BF%D0%BF%D0%BE%D0%B2%D0%BE%D0%B3%D0%BE%20%D1%81%D0%BE%D0%B1%D1%8B%D1%82%D0%B8%D1%8F"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/resources/{company_id}",
+      "tags": [
+        "Ресурсы"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Resursy/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B5%D0%BD%D0%B8%D0%B5%20%D1%80%D0%B5%D1%81%D1%83%D1%80%D1%81%D0%BE%D0%B2%20%D0%B2%20%D1%84%D0%B8%D0%BB%D0%B8%D0%B0%D0%BB%D0%B5"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schedule/{company_id}/{staff_id}/{start_date}/{end_date}",
+      "tags": [
+        "График работы сотрудника"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Grafik-raboty-sotrudnika/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%80%D0%B0%D1%81%D0%BF%D0%B8%D1%81%D0%B0%D0%BD%D0%B8%D0%B5%20%D1%81%D0%BE%D1%82%D1%80%D1%83%D0%B4%D0%BD%D0%B8%D0%BA%D0%B0"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/schedule/{company_id}/{staff_id}",
+      "tags": [
+        "График работы сотрудника"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Grafik-raboty-sotrudnika/operation/%D0%98%D0%B7%D0%BC%D0%B5%D0%BD%D0%B8%D1%82%D1%8C%20%D1%80%D0%B0%D1%81%D0%BF%D0%B8%D1%81%D0%B0%D0%BD%D0%B8%D0%B5%20%D1%80%D0%B0%D0%B1%D0%BE%D1%82%D1%8B%20%D1%81%D0%BE%D1%82%D1%80%D1%83%D0%B4%D0%BD%D0%B8%D0%BA%D0%B0"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/timetable/seances/{company_id}/{staff_id}/{date}",
+      "tags": [
+        "Сеансы для журнала"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Seansy-dlya-zhurnala/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D1%81%D0%B5%D0%B0%D0%BD%D1%81%D0%BE%D0%B2%20%D0%B4%D0%BB%D1%8F%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D0%B0"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/comments/{company_id}/{staff_id}",
+      "tags": [
+        "Комментарии"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kommentarii/operation/%D0%9E%D1%81%D1%82%D0%B0%D0%B2%D0%B8%D1%82%D1%8C%20%D0%BA%D0%BE%D0%BC%D0%BC%D0%B5%D0%BD%D1%82%D0%B0%D1%80%D0%B8%D0%B8"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sms/clients/by_filter/{company_id}",
+      "tags": [
+        "SMS рассылка"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/SMS-rassylka/operation/%D0%9E%D1%82%D0%BF%D1%80%D0%B0%D0%B2%D0%B8%D1%82%D1%8C%20SMS%20%D1%80%D0%B0%D1%81%D1%81%D1%8B%D0%BB%D0%BA%D1%83%20%D0%BF%D0%BE%20%D0%BA%D0%BB%D0%B8%D0%B5%D0%BD%D1%82%D0%B0%D0%BC%2C%20%D0%BF%D0%BE%D0%B4%D1%85%D0%BE%D0%B4%D1%8F%D1%89%D0%B8%D0%BC%20%D0%BF%D0%BE%D0%B4%20%D1%84%D0%B8%D0%BB%D1%8C%D1%82%D1%80%D1%8B"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/activity/{company_id}/{activity_id}/duplicate/",
+      "tags": [
+        "Групповые события"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Gruppovye-sobytiya/operation/%D0%97%D0%B0%D0%BF%D1%80%D0%BE%D1%81%20%D0%B4%D1%83%D0%B1%D0%BB%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F%20%D0%B3%D1%80%D1%83%D0%BF%D0%BF%D0%BE%D0%B2%D0%BE%D0%B3%D0%BE%20%D1%81%D0%BE%D0%B1%D1%8B%D1%82%D0%B8%D1%8F"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/kkm_transactions/{company_id}",
+      "tags": [
+        "ККМ транзакции"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/KKM-tranzakcii/paths/~1api~1v1~1kkm_transactions~1%7Bcompany_id%7D/get"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/kkm_transactions/{company_id}/print_document_bill",
+      "tags": [
+        "ККМ транзакции"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/KKM-tranzakcii/operation/%D0%9D%D0%B0%D0%BF%D0%B5%D1%87%D0%B0%D1%82%D0%B0%D1%82%D1%8C%20%D1%87%D0%B5%D0%BA"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/sale/{document_id}",
+      "tags": [
+        "Операция продажи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Operaciya-prodazhi/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%9E%D0%BF%D0%B5%D1%80%D0%B0%D1%86%D0%B8%D0%B8%20%D0%BF%D1%80%D0%BE%D0%B4%D0%B0%D0%B6%D0%B8"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/company/{company_id}/sale/{document_id}/payment/payment_transaction/{payment_transaction_id}",
+      "tags": [
+        "Операция продажи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Operaciya-prodazhi/operation/%D0%A3%D0%B4%D0%B0%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D1%82%D1%80%D0%B0%D0%BD%D0%B7%D0%B0%D0%BA%D1%86%D0%B8%D0%B8%20%D0%BE%D0%BF%D0%BB%D0%B0%D1%82%D1%8B%20%D0%B2%20%D0%BA%D0%B0%D1%81%D1%81%D1%83"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/company/{company_id}/sale/{document_id}/payment/loyalty_transaction/{payment_transaction_id}",
+      "tags": [
+        "Операция продажи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Operaciya-prodazhi/operation/%D0%A3%D0%B4%D0%B0%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D1%82%D1%80%D0%B0%D0%BD%D0%B7%D0%B0%D0%BA%D1%86%D0%B8%D0%B8%20%D0%BE%D0%BF%D0%BB%D0%B0%D1%82%D1%8B%20%D0%BB%D0%BE%D1%8F%D0%BB%D1%8C%D0%BD%D0%BE%D1%81%D1%82%D1%8C%D1%8E"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/company/{company_id}/sale/{document_id}/payment",
+      "tags": [
+        "Операция продажи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Operaciya-prodazhi/operation/%D0%9E%D0%BF%D0%BB%D0%B0%D1%82%D0%B0%20%D0%BB%D0%BE%D1%8F%D0%BB%D1%8C%D0%BD%D0%BE%D1%81%D1%82%D1%8C%D1%8E%20%28%D1%80%D0%B0%D0%B7%D0%BB%D0%B8%D1%87%D0%BD%D1%8B%D0%BC%D0%B8%20%D0%BC%D0%B5%D1%82%D0%BE%D0%B4%D0%B0%D0%BC%D0%B8%29"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/voip/integration",
+      "tags": [
+        "Интеграция с сетевой телефонией"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Integraciya-s-setevoj-telefoniej/paths/~1api~1v1~1voip~1integration/post"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/loyalty/generate_code/{company_id}/{good_Id}",
+      "tags": [
+        "Лояльность"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Loyalnost/paths/~1api~1v1~1loyalty~1generate_code~1%7Bcompany_id%7D~1%7Bgood_Id%7D/get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/loyalty/abonement_types/search",
+      "tags": [
+        "Лояльность"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Loyalnost/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D0%B4%D0%BE%D1%81%D1%82%D1%83%D0%BF%D0%BD%D1%8B%D1%85%20%D1%82%D0%B8%D0%BF%D0%BE%D0%B2%20%D0%B0%D0%B1%D0%BE%D0%BD%D0%B5%D0%BC%D0%B5%D0%BD%D1%82%D0%BE%D0%B2"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/loyalty/abonement_types/fetch",
+      "tags": [
+        "Лояльность"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Loyalnost/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D1%82%D0%B8%D0%BF%D0%BE%D0%B2%20%D0%B0%D0%B1%D0%BE%D0%BD%D0%B5%D0%BC%D0%B5%D0%BD%D1%82%D0%BE%D0%B2%20%D0%BF%D0%BE%20%D0%B8%D0%B4%D0%B5%D0%BD%D1%82%D0%B8%D1%84%D0%B8%D0%BA%D0%B0%D1%82%D0%BE%D1%80%D1%83"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/loyalty/certificate_types/search",
+      "tags": [
+        "Лояльность"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Loyalnost/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D0%B4%D0%BE%D1%81%D1%82%D1%83%D0%BF%D0%BD%D1%8B%D1%85%20%D1%82%D0%B8%D0%BF%D0%BE%D0%B2%20%D1%81%D0%B5%D1%80%D1%82%D0%B8%D1%84%D0%B8%D0%BA%D0%B0%D1%82%D0%BE%D0%B2"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/loyalty/certificate_types/fetch",
+      "tags": [
+        "Лояльность"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Loyalnost/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D1%82%D0%B8%D0%BF%D0%BE%D0%B2%20%D1%81%D0%B5%D1%80%D1%82%D0%B8%D1%84%D0%B8%D0%BA%D0%B0%D1%82%D0%BE%D0%B2%20%D0%BF%D0%BE%20%D0%B8%D0%B4%D0%B5%D0%BD%D1%82%D0%B8%D1%84%D0%B8%D0%BA%D0%B0%D1%82%D0%BE%D1%80%D1%83"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/company/{company_id}/loyalty/cards/{card_id}/manual_transaction",
+      "tags": [
+        "Карты лояльности"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Karty-loyalnosti/operation/api.company.loyalty.cards.create_manual_transaction"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/chain/{chain_id}/loyalty/abonement_types",
+      "tags": [
+        "Типы абонементов"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Tipy-abonementov/operation/api.loyalty.abonement_types.create"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/chain/{chain_id}/loyalty/abonement_types/{loyalty_abonement_type_id}",
+      "tags": [
+        "Типы абонементов"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Tipy-abonementov/operation/api.loyalty.abonement_types.update"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/chain/{chain_id}/loyalty/abonement_types/{loyalty_abonement_type_id}",
+      "tags": [
+        "Типы абонементов"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Tipy-abonementov/operation/api.loyalty.abonement_types.delete"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/chain/{chain_id}/loyalty/abonement_types/{loyalty_abonement_type_id}",
+      "tags": [
+        "Типы абонементов"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Tipy-abonementov/operation/api.loyalty.abonement_types.restore"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/chain/{chain_id}/loyalty/abonement_types/{loyalty_abonement_type_id}",
+      "tags": [
+        "Типы абонементов"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Tipy-abonementov/operation/api.loyalty.abonement_types.state_modification"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/chain/{chain_id}/loyalty/abonement_types/{loyalty_abonement_type_id}/clone",
+      "tags": [
+        "Типы абонементов"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Tipy-abonementov/operation/api.loyalty.abonement_types.clone"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/chain/{chain_id}/loyalty/abonements/{abonementId}/freeze",
+      "tags": [
+        "Абонементы"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Abonementy/operation/%D0%97%D0%B0%D0%BC%D0%BE%D1%80%D0%BE%D0%B7%D0%B8%D1%82%D1%8C%20%D0%B0%D0%B1%D0%BE%D0%BD%D0%B5%D0%BC%D0%B5%D0%BD%D1%82"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/chain/{chain_id}/loyalty/abonements/{abonementId}/unfreeze",
+      "tags": [
+        "Абонементы"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Abonementy/operation/%D0%A0%D0%B0%D0%B7%D0%BC%D0%BE%D1%80%D0%BE%D0%B7%D0%B8%D1%82%D1%8C%20%D0%B0%D0%B1%D0%BE%D0%BD%D0%B5%D0%BC%D0%B5%D0%BD%D1%82"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/chain/{chain_id}/loyalty/abonements/{abonementId}/set_period",
+      "tags": [
+        "Абонементы"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Abonementy/operation/%D0%98%D0%B7%D0%BC%D0%B5%D0%BD%D0%B8%D1%82%D1%8C%20%D0%B4%D0%BB%D0%B8%D1%82%D0%B5%D0%BB%D1%8C%D0%BD%D0%BE%D1%81%D1%82%D1%8C%20%D0%B0%D0%B1%D0%BE%D0%BD%D0%B5%D0%BC%D0%B5%D0%BD%D1%82%D0%B0"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/chain/{chain_id}/loyalty/abonements/{abonementId}/set_balance",
+      "tags": [
+        "Абонементы"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Abonementy/operation/%D0%98%D0%B7%D0%BC%D0%B5%D0%BD%D0%B8%D1%82%D1%8C%20%D0%BA%D0%BE%D0%BB%D0%B8%D1%87%D0%B5%D1%81%D1%82%D0%B2%D0%BE%20%D0%B8%D1%81%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D0%B9%20%D0%B0%D0%B1%D0%BE%D0%BD%D0%B5%D0%BC%D0%B5%D0%BD%D1%82%D0%B0"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/chain/{chain_id}/loyalty/abonements",
+      "tags": [
+        "Абонементы"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Abonementy/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D0%B0%D0%B1%D0%BE%D0%BD%D0%B5%D0%BC%D0%B5%D0%BD%D1%82%D0%BE%D0%B2%20%D0%BF%D0%BE%20%D1%84%D0%B8%D0%BB%D1%8C%D1%82%D1%80%D1%83"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/loyalty/card_types/client/{company_id}/{phone}",
+      "tags": [
+        "Карты лояльности"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Karty-loyalnosti/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D1%82%D0%B8%D0%BF%D0%BE%D0%B2%20%D0%BA%D0%B0%D1%80%D1%82%20%D0%B4%D0%BE%D1%81%D1%82%D1%83%D0%BF%D0%BD%D1%8B%D1%85%20%D0%B4%D0%BB%D1%8F%20%D0%B2%D1%8B%D0%B4%D0%B0%D1%87%D0%B8%20%D0%BA%D0%BB%D0%B8%D0%B5%D0%BD%D1%82%D1%83"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/loyalty/certificates/",
+      "tags": [
+        "Сертификаты"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Sertifikaty/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%B5%D1%80%D1%82%D0%B8%D1%84%D0%B8%D0%BA%D0%B0%D1%82%D1%8B%20%D0%BA%D0%BB%D0%B8%D0%B5%D0%BD%D1%82%D0%B0"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/user/loyalty/certificates/",
+      "tags": [
+        "Сертификаты"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Sertifikaty/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%B5%D1%80%D1%82%D0%B8%D1%84%D0%B8%D0%BA%D0%B0%D1%82%D1%8B%20%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D0%B5%D0%BB%D1%8F"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/loyalty/abonements/",
+      "tags": [
+        "Абонементы"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Abonementy/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D0%B0%D0%B1%D0%BE%D0%BD%D0%B5%D0%BC%D0%B5%D0%BD%D1%82%D1%8B%20%D0%BA%D0%BB%D0%B8%D0%B5%D0%BD%D1%82%D0%B0"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/user/loyalty/abonements/",
+      "tags": [
+        "Абонементы"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Abonementy/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D0%B0%D0%B1%D0%BE%D0%BD%D0%B5%D0%BC%D0%B5%D0%BD%D1%82%D1%8B%20%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D0%B5%D0%BB%D1%8F"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/labels/{company_id}/clients",
+      "tags": [
+        "Категории"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kategorii/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D0%BA%D0%BB%D0%B8%D0%B5%D0%BD%D1%82%D1%81%D0%BA%D0%B8%D0%B5%20%D0%BA%D0%B0%D1%82%D0%B5%D0%B3%D0%BE%D1%80%D0%B8%D0%B8%20%D1%81%20%D0%BF%D0%BE%D1%81%D0%B8%D0%BA%D0%BE%D0%BC%20%D0%BF%D0%BE%20%D0%BD%D0%B0%D0%B7%D0%B2%D0%B0%D0%BD%D0%B8%D1%8E"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/goods_categories/{company_id}/{parent_category_id}",
+      "tags": [
+        "Категории товаров"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kategorii-tovarov/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D0%BA%D0%B0%D1%82%D0%B5%D0%B3%D0%BE%D1%80%D0%B8%D0%B9%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D0%BE%D0%B2"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/goods_categories/multiple/{company_id}",
+      "tags": [
+        "Категории товаров"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kategorii-tovarov/paths/~1api~1v1~1goods_categories~1multiple~1%7Bcompany_id%7D/get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/goods_categories/{parent_category_id}",
+      "tags": [
+        "Категории товаров"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kategorii-tovarov/operation/%D0%9F%D1%80%D0%B8%D0%BC%D0%B5%D1%80%20%D0%B7%D0%B0%D0%BF%D1%80%D0%BE%D1%81%D0%B0%20%D0%BD%D0%B0%20%D0%BF%D0%BE%D0%BB%D1%83%D1%87%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BA%D0%B0%D1%82%D0%B5%D0%B3%D0%BE%D1%80%D0%B8%D0%B9"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/cities?country_id=1&company_id=1",
+      "tags": [
+        "Города"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Goroda/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D0%B3%D0%BE%D1%80%D0%BE%D0%B4%D0%BE%D0%B2"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/images/{entity}",
+      "tags": [
+        "Изображения"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Izobrazheniya/operation/%D0%97%D0%B0%D0%B3%D1%80%D1%83%D0%B7%D0%BA%D0%B0%20%D0%B8%D0%B7%D0%BE%D0%B1%D1%80%D0%B0%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/images/{entity}",
+      "tags": [
+        "Изображения"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Izobrazheniya/operation/%D0%A3%D0%B4%D0%B0%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B8%D0%B7%D0%BE%D0%B1%D1%80%D0%B0%D0%B6%D0%B5%D0%BD%D0%B8%D0%B9"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/license/{company_id}",
+      "tags": [
+        "Лицензии"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Licenzii/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B8%D0%BD%D1%84%D0%BE%D1%80%D0%BC%D0%B0%D1%86%D0%B8%D1%8F%20%D0%BE%20%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D0%B8%20%D0%BA%D0%BE%D0%BC%D0%BF%D0%B0%D0%BD%D0%B8%D0%B8"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/integration/kkm/callback/",
+      "tags": [
+        "Фискализация чеков"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Fiskalizaciya-chekov/operation/%D0%9F%D1%80%D0%B8%D0%BC%D0%B5%D1%80%20%D0%B7%D0%B0%D0%BF%D1%80%D0%BE%D1%81%D0%B0%20%D0%B2%20%D1%81%D0%BB%D1%83%D1%87%D0%B0%D0%B5%20%D0%BE%D1%88%D0%B8%D0%B1%D0%BA%D0%B8"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/master_record_review/{recordToken}",
+      "tags": [
+        "Отзывы и чаевые"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Otzyvy-i-chaevye/paths/~1api~1v1~1master_record_review~1%7BrecordToken%7D/get"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/master_record_review/{recordToken}",
+      "tags": [
+        "Отзывы и чаевые"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Otzyvy-i-chaevye/paths/~1api~1v1~1master_record_review~1%7BrecordToken%7D/post"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tips/{company_id}/settings",
+      "tags": [
+        "Чаевые"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Chaevye/paths/~1api~1v1~1tips~1%7Bcompany_id%7D~1settings/get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tips/{company_id}/settings/{master_tips_settings_id}/enable",
+      "tags": [
+        "Чаевые"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Chaevye/paths/~1api~1v1~1tips~1%7Bcompany_id%7D~1settings~1%7Bmaster_tips_settings_id%7D~1enable/get"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/tips/{company_id}/settings/{master_tips_settings_id}/disable",
+      "tags": [
+        "Чаевые"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Chaevye/paths/~1api~1v1~1tips~1%7Bcompany_id%7D~1settings~1%7Bmaster_tips_settings_id%7D~1disable/post"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/loyalty/programs/search",
+      "tags": [
+        "Лояльность"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Loyalnost/paths/~1api~1v1~1company~1%7Bcompany_id%7D~1loyalty~1programs~1search/get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/analytics/loyalty_programs/visits",
+      "tags": [
+        "Лояльность"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Loyalnost/paths/~1api~1v1~1company~1%7Bcompany_id%7D~1analytics~1loyalty_programs~1visits/get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/analytics/loyalty_programs/income/",
+      "tags": [
+        "Лояльность"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Loyalnost/paths/~1api~1v1~1company~1%7Bcompany_id%7D~1analytics~1loyalty_programs~1income~1/get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/analytics/loyalty_programs/staff/",
+      "tags": [
+        "Лояльность"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Loyalnost/paths/~1api~1v1~1company~1%7Bcompany_id%7D~1analytics~1loyalty_programs~1staff~1/get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/salary/payroll/staff/{staff_id}/calculation/",
+      "tags": [
+        "Расчёт зарплат"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Raschyot-zarplat/operation/api.salary.payroll.calculation.staff.search"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/salary/payroll/staff/{staff_id}/calculation/{calculation_id}",
+      "tags": [
+        "Расчёт зарплат"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Raschyot-zarplat/operation/api.salary.payroll.calculation.staff.read"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/salary/calculation/staff/{staff_id}/salary_schemes_count/",
+      "tags": [
+        "Расчёт зарплат"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Raschyot-zarplat/operation/api.salary.calculation.staff.salary_schemes_count"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/salary/calculation/staff/{staff_id}/",
+      "tags": [
+        "Расчёт зарплат"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Raschyot-zarplat/operation/api.salary.calculation.staff.search"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/salary/calculation/staff/daily/{staff_id}/",
+      "tags": [
+        "Расчёт зарплат"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Raschyot-zarplat/operation/api.salary.calculation.staff.daily.search"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/salary/period/staff/{staff_id}/",
+      "tags": [
+        "Расчёт зарплат"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Raschyot-zarplat/operation/api.salary.period.staff.search"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/salary/period/staff/daily/{staff_id}/",
+      "tags": [
+        "Расчёт зарплат"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Raschyot-zarplat/operation/api.salary.period.staff.daily.search"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/salary/staff/{staff_id}/calculation/",
+      "tags": [
+        "Расчёт зарплат"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Raschyot-zarplat/operation/api.salary.staff.calculation"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/salary/staff/{staff_id}/salary_schemes/",
+      "tags": [
+        "Расчёт зарплат"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Raschyot-zarplat/operation/api.salary.staff.salary_schemes"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/salary/staff/{staff_id}/period/",
+      "tags": [
+        "Расчёт зарплат"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Raschyot-zarplat/operation/api.salary.staff.period"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notification_settings/{company_id}/notification_types",
+      "tags": [
+        "Уведомления"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Uvedomleniya/paths/~1api~1v1~1notification_settings~1%7Bcompany_id%7D~1notification_types/get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notification_settings/{company_id}/users/{user_id}",
+      "tags": [
+        "Уведомления"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Uvedomleniya/paths/~1api~1v1~1notification_settings~1%7Bcompany_id%7D~1users~1%7Buser_id%7D/get"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/notification_settings/{company_id}/users/{user_id}",
+      "tags": [
+        "Уведомления"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Uvedomleniya/paths/~1api~1v1~1notification_settings~1%7Bcompany_id%7D~1users~1%7Buser_id%7D/post"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/goods/{company_id}",
+      "tags": [
+        "Товары"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Tovary/paths/~1api~1v1~1goods~1%7Bcompany_id%7D/post"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/goods/{company_id}/{good_id}",
+      "tags": [
+        "Товары"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Tovary/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/goods/{company_id}/{good_id}",
+      "tags": [
+        "Товары"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Tovary/paths/~1api~1v1~1goods~1%7Bcompany_id%7D~1%7Bgood_id%7D/put"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/goods/{company_id}/{good_id}",
+      "tags": [
+        "Товары"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Tovary/paths/~1api~1v1~1goods~1%7Bcompany_id%7D~1%7Bgood_id%7D/delete"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/settings/online",
+      "tags": [
+        "Настройки онлайн-записи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Nastrojki-onlajn-zapisi/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BD%D0%B0%D1%81%D1%82%D1%80%D0%BE%D0%B5%D0%BA%20%D0%BE%D0%BD%D0%BB%D0%B0%D0%B9%D0%BD-%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D0%B8"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/company/{company_id}/settings/online",
+      "tags": [
+        "Настройки онлайн-записи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Nastrojki-onlajn-zapisi/operation/%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BD%D0%B0%D1%81%D1%82%D1%80%D0%BE%D0%B5%D0%BA%20%D0%BE%D0%BD%D0%BB%D0%B0%D0%B9%D0%BD-%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D0%B8"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/settings/timeslots",
+      "tags": [
+        "Онлайн-запись"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Onlajn-zapis/operation/api.location.settings.timeslots.read"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/settings/timetable",
+      "tags": [
+        "Настройки журнала записи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Nastrojki-zhurnala-zapisi/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BD%D0%B0%D1%81%D1%82%D1%80%D0%BE%D0%B5%D0%BA%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D0%B0%20%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D0%B8"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/company/{company_id}/settings/timetable",
+      "tags": [
+        "Настройки журнала записи"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Nastrojki-zhurnala-zapisi/operation/%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BD%D0%B0%D1%81%D1%82%D1%80%D0%BE%D0%B5%D0%BA%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D0%B0%20%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D0%B8"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/booking_forms/",
+      "tags": [
+        "Настройки букформы"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Nastrojki-bukformy/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D1%81%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D0%B1%D1%83%D0%BA%D1%84%D0%BE%D1%80%D0%BC"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/company/{company_id}/booking_forms/",
+      "tags": [
+        "Настройки букформы"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Nastrojki-bukformy/operation/%D0%A1%D0%BE%D0%B7%D0%B4%D0%B0%D1%82%D1%8C%20%D0%B1%D1%83%D0%BA%D1%84%D0%BE%D1%80%D0%BC%D1%83"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/booking_forms/{form_id}/",
+      "tags": [
+        "Настройки букформы"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Nastrojki-bukformy/operation/%D0%9F%D0%BE%D0%BB%D1%83%D1%87%D0%B8%D1%82%D1%8C%20%D0%B1%D1%83%D0%BA%D1%84%D0%BE%D1%80%D0%BC%D1%83"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/company/{company_id}/booking_forms/{form_id}/",
+      "tags": [
+        "Настройки букформы"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Nastrojki-bukformy/operation/%D0%A3%D0%B4%D0%B0%D0%BB%D0%B8%D1%82%D1%8C%20%D0%B1%D1%83%D0%BA%D1%84%D0%BE%D1%80%D0%BC%D1%83"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/company/{company_id}/booking_forms/{form_id}/",
+      "tags": [
+        "Настройки букформы"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Nastrojki-bukformy/operation/%D0%98%D0%B7%D0%BC%D0%B5%D0%BD%D0%B8%D1%82%D1%8C%20%D0%B1%D1%83%D0%BA%D1%84%D0%BE%D1%80%D0%BC%D1%83"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/goods_categories/{company_id}",
+      "tags": [
+        "Категории товаров"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kategorii-tovarov/paths/~1api~1v1~1goods_categories~1%7Bcompany_id%7D/post"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/goods_categories/{company_id}/{category_id}",
+      "tags": [
+        "Категории товаров"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kategorii-tovarov/paths/~1api~1v1~1goods_categories~1%7Bcompany_id%7D~1%7Bcategory_id%7D/put"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/goods_categories/{company_id}/{category_id}",
+      "tags": [
+        "Категории товаров"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Kategorii-tovarov/paths/~1api~1v1~1goods_categories~1%7Bcompany_id%7D~1%7Bcategory_id%7D/delete"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/staff/positions/",
+      "tags": [
+        "Должности"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Dolzhnosti/paths/~1api~1v1~1company~1%7Bcompany_id%7D~1staff~1positions~1/get"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/company/{company_id}/positions/quick/",
+      "tags": [
+        "Должности"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Dolzhnosti/operation/api.location.positions.create_quick"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/analytics/overall/",
+      "tags": [
+        "Аналитика"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Analitika/paths/~1api~1v1~1company~1%7Bcompany_id%7D~1analytics~1overall~1/get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/analytics/overall/charts/income_daily/",
+      "tags": [
+        "Аналитика"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Analitika/paths/~1api~1v1~1company~1%7Bcompany_id%7D~1analytics~1overall~1charts~1income_daily~1/get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/analytics/overall/charts/records_daily/",
+      "tags": [
+        "Аналитика"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Analitika/paths/~1api~1v1~1company~1%7Bcompany_id%7D~1analytics~1overall~1charts~1records_daily~1/get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/analytics/overall/charts/fullness_daily/",
+      "tags": [
+        "Аналитика"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Analitika/paths/~1api~1v1~1company~1%7Bcompany_id%7D~1analytics~1overall~1charts~1fullness_daily~1/get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/analytics/overall/charts/record_source/",
+      "tags": [
+        "Аналитика"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Analitika/paths/~1api~1v1~1company~1%7Bcompany_id%7D~1analytics~1overall~1charts~1record_source~1/get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/analytics/overall/charts/record_status/",
+      "tags": [
+        "Аналитика"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Analitika/paths/~1api~1v1~1company~1%7Bcompany_id%7D~1analytics~1overall~1charts~1record_status~1/get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/schedules/search/{entity_type}/{entity_id}",
+      "tags": [
+        "Расписания записей/событий"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Raspisaniya-zapisejsobytij/operation/api.location.timetable_event_schedules.search_by_event"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/company/{company_id}/schedules",
+      "tags": [
+        "Расписания записей/событий"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Raspisaniya-zapisejsobytij/operation/api.location.timetable_event_schedules.create"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/company/{company_id}/schedules/{schedule_id}",
+      "tags": [
+        "Расписания записей/событий"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Raspisaniya-zapisejsobytij/operation/api.location.timetable_event_schedules.update"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/company/{company_id}/schedules/{schedule_id}",
+      "tags": [
+        "Расписания записей/событий"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Raspisaniya-zapisejsobytij/operation/api.location.timetable_event_schedules.delete"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/company/{company_id}/schedules/{schedule_id}/days",
+      "tags": [
+        "Расписания записей/событий"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Raspisaniya-zapisejsobytij/operation/api.location.timetable_event_schedules.days.create"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/company/{company_id}/schedules/{schedule_id}/days/{day_id}",
+      "tags": [
+        "Расписания записей/событий"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Raspisaniya-zapisejsobytij/operation/api.location.timetable_event_schedules.days.update"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/company/{company_id}/schedules/{schedule_id}/days/{day_id}",
+      "tags": [
+        "Расписания записей/событий"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Raspisaniya-zapisejsobytij/operation/api.location.timetable_event_schedules.days.delete"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/schedules/{schedule_id}/days/{day_id}/events",
+      "tags": [
+        "Расписания записей/событий"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Raspisaniya-zapisejsobytij/operation/api.location.timetable_event_schedules.days.events.list"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/company/{company_id}/schedules/{schedule_id}/client_schedules",
+      "tags": [
+        "Расписания записей/событий"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Raspisaniya-zapisejsobytij/operation/api.location.timetable_event_schedules.client_schedules.create"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/company/{company_id}/schedules/{schedule_id}/client_schedules/{client_schedule_id}",
+      "tags": [
+        "Расписания записей/событий"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Raspisaniya-zapisejsobytij/operation/api.location.timetable_event_schedules.client_schedules.update"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/company/{company_id}/schedules/{schedule_id}/client_schedules/{client_schedule_id}",
+      "tags": [
+        "Расписания записей/событий"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Raspisaniya-zapisejsobytij/operation/api.location.timetable_event_schedules.client_schedules.delete"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/marketplace/partner/callback/redirect",
+      "tags": [
+        "Маркетплейс"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Marketplejs/operation/marketplace.notifications.callback_with_settings_and_redirect"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/marketplace/partner/callback",
+      "tags": [
+        "Маркетплейс"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Marketplejs/operation/marketplace.notifications.callback_with_settings"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/marketplace/partner/payment",
+      "tags": [
+        "Маркетплейс"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Marketplejs/operation/marketplace.notifications.callback_with_payment"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/marketplace/partner/short_names",
+      "tags": [
+        "Маркетплейс"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Marketplejs/operation/marketplace.notifications.set_short_names"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/marketplace/partner/payment/refund/{payment_id}",
+      "tags": [
+        "Маркетплейс"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Marketplejs/operation/marketplace.partner.callback_with_payment.refund"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/marketplace_webhook",
+      "tags": [
+        "Маркетплейс"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Marketplejs/operation/marketplace.webhook"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/marketplace/salon/{salon_id}/application/{application_id}",
+      "tags": [
+        "Маркетплейс"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Marketplejs/operation/marketplace.partner.integration_status"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/marketplace/application/{application_id}/salons",
+      "tags": [
+        "Маркетплейс"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Marketplejs/operation/marketplace.partner.application_salon_list"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/marketplace/salon/{salon_id}/application/{application_id}/uninstall",
+      "tags": [
+        "Маркетплейс"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Marketplejs/operation/marketplace.partner.uninstall"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/marketplace/application/payment_link",
+      "tags": [
+        "Маркетплейс"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Marketplejs/operation/marketplace.partner.application_payment_link"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/marketplace/application/{application_id}/tariffs",
+      "tags": [
+        "Маркетплейс"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Marketplejs/operation/marketplace.partner.applications.tariffs.list"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/marketplace/application/add_discount",
+      "tags": [
+        "Маркетплейс"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Marketplejs/operation/marketplace.partner.application_add_discount"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/marketplace/application/update_channel",
+      "tags": [
+        "Маркетплейс"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Marketplejs/operation/marketplace.partner.applications.update_channel"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/voip/integration/calls",
+      "tags": [
+        "Интеграция с сетевой телефонией"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Integraciya-s-setevoj-telefoniej/operation/voip.integration.calls_list"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/companies/{salonId}/activities",
+      "tags": [
+        "Групповые события v2"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Gruppovye-sobytiya-v2/operation/api_v2.company.activities.create"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/companies/{salonId}/activities/{activityId}",
+      "tags": [
+        "Групповые события v2"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Gruppovye-sobytiya-v2/operation/api_v2.company.activities.read"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v2/companies/{salonId}/activities/{activityId}",
+      "tags": [
+        "Групповые события v2"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Gruppovye-sobytiya-v2/operation/api_v2.company.activities.update"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v2/companies/{salonId}/activities/{activityId}",
+      "tags": [
+        "Групповые события v2"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Gruppovye-sobytiya-v2/operation/api_v2.company.activities.delete"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/companies/{salonId}/activities/{activityId}/records",
+      "tags": [
+        "Групповые события v2"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Gruppovye-sobytiya-v2/operation/api_v2.company.activities.create"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/companies/{salonId}/activities/{activityId}/records/{recordId}",
+      "tags": [
+        "Групповые события v2"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Gruppovye-sobytiya-v2/operation/api_v2.company.activities.create"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/client/{client_id}/loyalty/abonements/search_for_activity/",
+      "tags": [
+        "Расписания записей/событий"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Raspisaniya-zapisejsobytij/operation/api.location.abonements.search_for_activity"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/company/{company_id}/client/{client_id}/loyalty/abonements/{abonement_id}/check_for_activity/",
+      "tags": [
+        "Расписания записей/событий"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/Raspisaniya-zapisejsobytij/operation/api.location.abonements.check_for_activity"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/companies/{company_id}/waiting_list",
+      "tags": [
+        "Лист ожидания"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/List-ozhidaniya/operation/api_v2.company.waiting_list.get"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/companies/{company_id}/waiting_list",
+      "tags": [
+        "Лист ожидания"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/List-ozhidaniya/operation/api_v2.company.waiting_list.create"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v2/companies/{company_id}/waiting_list/{waiting_list_entry_id}",
+      "tags": [
+        "Лист ожидания"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/List-ozhidaniya/operation/api_v2.company.waiting_list.put"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v2/companies/{company_id}/waiting_list/{waiting_list_entry_id}",
+      "tags": [
+        "Лист ожидания"
+      ],
+      "sources": [
+        "https://developers.yclients.ru/ru/#tag/List-ozhidaniya/operation/api_v2.company.waiting_list.delete"
+      ]
+    }
+  ]
+}

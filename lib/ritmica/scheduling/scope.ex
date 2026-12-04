@@ -1,0 +1,108 @@
+defmodule Ritmica.Scheduling.Scope do
+  @moduledoc """
+  Staff scope comes from current membership. A client scope takes an authenticated
+  account ID from the server entry point and resolves explicitly linked cards only.
+  """
+  import Ecto.Query
+
+  alias Ritmica.{Access, Blocks, Repo}
+  alias Ritmica.Catalog.Performer
+  alias Ritmica.Customers.Customer
+  alias Ritmica.Identity.Membership
+  alias Ritmica.Organizations.{Branch, Organization}
+
+  def public_organization(slug) when is_binary(slug) do
+    Access.found(Repo.get_by(Organization, slug: Organization.normalize_slug(slug)))
+  end
+
+  def public_organization(_), do: {:error, :not_found}
+
+  def allow_public(organization_id) do
+    case Blocks.lock_organization(organization_id, "FOR SHARE") do
+      %Organization{catalog_public: true, enabled_blocks: blocks} ->
+        if :online_booking in blocks, do: :ok, else: {:error, :block_disabled}
+
+      _ ->
+        {:error, :not_found}
+    end
+  end
+
+  def branch(scope, organization_id, id, mode \\ :read)
+
+  def branch(scope, organization_id, id, mode) when is_integer(id) do
+    query =
+      case scope do
+        %Membership{} -> Access.branches(scope)
+        _ -> from(b in Branch, where: b.organization_id == ^organization_id)
+      end
+
+    query = from(b in query, where: b.id == ^id)
+
+    query =
+      case mode do
+        :read -> from(b in query, lock: fragment("FOR SHARE OF ?", b))
+        :write -> from(b in query, lock: fragment("FOR NO KEY UPDATE OF ?", b))
+      end
+
+    Access.found(Repo.one(query))
+  end
+
+  def branch(_, _, _, _), do: {:error, :not_found}
+
+  def performer_allowed?(%Membership{role: :performer} = member, id) do
+    Repo.exists?(from(p in performers(member), where: p.id == ^id))
+  end
+
+  def performer_allowed?(_, _), do: true
+
+  def performers(%Membership{} = member) do
+    query = from(p in Performer, where: p.organization_id == ^member.organization_id)
+
+    if member.role == :performer,
+      do: from(p in query, where: p.account_id == ^member.account_id),
+      else: query
+  end
+
+  def assigned?(branch, performer_id) do
+    Repo.exists?(
+      from(a in "performer_branches",
+        where:
+          a.organization_id == ^branch.organization_id and a.branch_id == ^branch.id and
+            a.performer_id == ^performer_id
+      )
+    )
+  end
+
+  def lock_performers(organization_id, ids, mode) do
+    ids = Enum.uniq(ids)
+
+    query =
+      from(p in Performer,
+        where: p.organization_id == ^organization_id and p.id in ^ids,
+        order_by: p.id
+      )
+
+    query =
+      case mode do
+        :read -> from(p in query, lock: "FOR SHARE")
+        :write -> from(p in query, lock: "FOR NO KEY UPDATE")
+      end
+
+    Repo.all(query)
+  end
+
+  def customer({:customer, account_id}, organization_id, id)
+      when is_integer(account_id) and is_integer(id) do
+    Access.found(
+      Repo.one(
+        from(c in Customer,
+          where:
+            c.id == ^id and c.organization_id == ^organization_id and c.account_id == ^account_id,
+          lock: "FOR SHARE"
+        )
+      )
+    )
+  end
+
+  def customer(_, _, _), do: {:error, :not_found}
+end

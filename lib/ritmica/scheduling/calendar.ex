@@ -1,0 +1,167 @@
+defmodule Ritmica.Scheduling.Calendar do
+  @moduledoc false
+  import Ecto.Query
+
+  alias Ritmica.Repo
+  alias Ritmica.Scheduling.{Occupancy, Rule}
+
+  def local_date(datetime, branch),
+    do: datetime |> DateTime.shift_zone!(branch.time_zone) |> DateTime.to_date()
+
+  def local_times(day, time, branch) do
+    case DateTime.new(day, time, branch.time_zone) do
+      {:ok, dt} -> [utc(dt)]
+      {:ambiguous, first, second} -> [utc(first), utc(second)]
+      {:gap, _, _} -> []
+    end
+  end
+
+  def bounds(day, branch) do
+    {boundary(day, ~T[00:00:00], branch), boundary(Date.add(day, 1), ~T[00:00:00], branch)}
+  end
+
+  def before?(left, right), do: DateTime.compare(left, right) == :lt
+
+  def allowed_start?(starts_at, branch, now) do
+    day = local_date(starts_at, branch)
+    today = local_date(now, branch)
+    local = DateTime.shift_zone!(starts_at, branch.time_zone)
+
+    Date.diff(day, today) in 0..branch.booking_horizon_days and
+      not before?(starts_at, DateTime.add(now, branch.booking_notice_minutes, :minute)) and
+      rem(local.hour * 60 + local.minute, branch.booking_step_minutes) == 0 and
+      local.second == 0 and elem(local.microsecond, 0) == 0
+  end
+
+  def in_booking_window?(starts_at, branch, now) do
+    Date.diff(local_date(starts_at, branch), local_date(now, branch)) in 0..branch.booking_horizon_days and
+      not before?(starts_at, DateTime.add(now, branch.booking_notice_minutes, :minute))
+  end
+
+  def occupied_span(starts_at, ends_at, terms) do
+    {DateTime.add(starts_at, -terms.buffer_before_minutes, :minute),
+     DateTime.add(ends_at, terms.buffer_after_minutes, :minute)}
+  end
+
+  def fits?(branch, {starts_at, ends_at}, intervals_for_day) do
+    last = local_date(DateTime.add(ends_at, -1, :microsecond), branch)
+
+    Enum.all?(Date.range(local_date(starts_at, branch), last), fn day ->
+      {left, right} = bounds(day, branch)
+      required = {max(us(starts_at), us(left)), min(us(ends_at), us(right))}
+
+      case required do
+        {from, to} when from >= to -> true
+        {from, to} -> Enum.any?(intervals_for_day.(day), fn {a, b} -> a <= from and b >= to end)
+      end
+    end)
+  end
+
+  def free(branch, performer_id, day) do
+    {from, to} = bounds(day, branch)
+
+    occupied =
+      Repo.all(
+        from(o in Occupancy,
+          where:
+            o.organization_id == ^branch.organization_id and o.performer_id == ^performer_id and
+              o.active and
+              fragment(
+                "tsrange(?, ?, '[)') && tsrange(?, ?, '[)')",
+                o.starts_at,
+                o.ends_at,
+                type(^from, :utc_datetime_usec),
+                type(^to, :utc_datetime_usec)
+              ),
+          select: {o.starts_at, o.ends_at}
+        )
+      )
+
+    branch |> working(day, rules_for_day(branch, performer_id, day)) |> subtract(occupied)
+  end
+
+  defp rules_for_day(branch, performer_id, day) do
+    days = [Date.add(day, -1), day]
+    weekdays = Enum.map(days, &Date.day_of_week/1)
+
+    Repo.all(
+      from(r in Rule,
+        where:
+          r.organization_id == ^branch.organization_id and r.branch_id == ^branch.id and
+            r.performer_id == ^performer_id and (r.day in ^days or r.weekday in ^weekdays)
+      )
+    )
+  end
+
+  @doc false
+  def working(branch, day, rules) do
+    days = [Date.add(day, -1), day]
+    {from, to} = bounds(day, branch)
+
+    {shifts, cuts} =
+      days
+      |> Enum.flat_map(fn date ->
+        for rule <- effective_rules(rules, date), do: {rule.kind, interval(rule, date, branch)}
+      end)
+      |> Enum.split_with(fn {kind, _} -> kind == :shift end)
+
+    shifts
+    |> Enum.map(&elem(&1, 1))
+    |> Enum.map(fn {a, b} -> {max(us(from), us(a)), min(us(to), us(b))} end)
+    |> Enum.filter(fn {a, b} -> a < b end)
+    |> merge()
+    |> subtract(Enum.map(cuts, &elem(&1, 1)))
+  end
+
+  defp effective_rules(rules, day) do
+    dated = Enum.filter(rules, &(&1.day == day))
+    weekly = Enum.filter(rules, &(&1.weekday == Date.day_of_week(day)))
+
+    if Enum.any?(dated, &(&1.kind in [:closed, :shift])), do: dated, else: weekly ++ dated
+  end
+
+  defp interval(%Rule{kind: :closed}, day, branch), do: bounds(day, branch)
+
+  defp interval(rule, day, branch) do
+    end_day =
+      if Time.compare(rule.ends_at, rule.starts_at) == :gt, do: day, else: Date.add(day, 1)
+
+    {boundary(day, rule.starts_at, branch), boundary(end_day, rule.ends_at, branch, :end)}
+  end
+
+  defp boundary(day, time, branch, edge \\ :start) do
+    case DateTime.new(day, time, branch.time_zone) do
+      {:ok, dt} -> utc(dt)
+      {:ambiguous, first, second} -> utc(if edge == :start, do: first, else: second)
+      {:gap, _, first_valid} -> utc(first_valid)
+    end
+  end
+
+  defp subtract(shifts, cuts) do
+    Enum.reduce(cuts, shifts, fn {left, right}, free ->
+      left = us(left)
+      right = us(right)
+
+      Enum.flat_map(free, fn {a, b} ->
+        if right <= left or right <= a or b <= left do
+          [{a, b}]
+        else
+          Enum.filter([{a, min(b, left)}, {max(a, right), b}], fn {x, y} -> x < y end)
+        end
+      end)
+    end)
+  end
+
+  defp merge(ranges) do
+    ranges
+    |> Enum.sort()
+    |> Enum.reduce([], fn
+      {a, b}, [{x, y} | rest] when a <= y -> [{x, max(b, y)} | rest]
+      range, acc -> [range | acc]
+    end)
+    |> Enum.reverse()
+  end
+
+  def utc(dt), do: dt |> DateTime.shift_zone!("Etc/UTC") |> DateTime.add(0, :microsecond)
+  defp us(dt), do: DateTime.to_unix(dt, :microsecond)
+end

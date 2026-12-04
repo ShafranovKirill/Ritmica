@@ -1,0 +1,24 @@
+defmodule Ritmica do
+  @moduledoc "Application readiness."
+
+  def readiness do
+    sql = """
+    SELECT to_regclass('public.notes') IS NOT NULL
+       AND to_regclass('public.oban_jobs') IS NOT NULL
+       AND to_regclass('public.availability_days') IS NOT NULL
+       AND to_regclass('public.booking_events') IS NOT NULL
+       AND to_regclass('public.publications') IS NOT NULL
+       AND to_regclass('public.notification_deliveries') IS NOT NULL
+       AND to_regclass('public.shift_cancellation_items') IS NOT NULL
+       AND to_regclass('public.payroll_statements') IS NOT NULL
+       AND to_regclass('public.data_exchange_files') IS NOT NULL
+    """
+
+    case Ritmica.Repo.query(sql, [], timeout: 1_000) do
+      {:ok, %{rows: [[true]]}} -> :ok
+      _ -> :error
+    end
+  catch
+    :exit, _ -> :error
+  end
+end

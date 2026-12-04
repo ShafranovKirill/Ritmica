@@ -1,0 +1,265 @@
+defmodule Ritmica.Customers do
+  @moduledoc "Organization customer records, staff-scoped search and explicit account ownership."
+  import Ecto.Changeset
+  import Ecto.Query
+
+  alias Ritmica.{Access, Audit, Blocks, Repo}
+  alias Ritmica.Catalog.Performer
+  alias Ritmica.Customers.{Consent, Customer, Phone}
+  alias Ritmica.Identity.{Account, Membership}
+  alias Ritmica.Organizations.Branch
+
+  def create(actor, organization_id, branch_id, attrs) do
+    Access.run(actor, organization_id, :member, fn membership ->
+      with :ok <- staff_manager(membership),
+           {:ok, branch} <- Access.branch(membership, branch_id),
+           {:ok, customer} <-
+             insert_customer(
+               actor,
+               %Customer{organization_id: organization_id, branch_id: branch.id},
+               attrs,
+               [:name, :phone, :performer_id]
+             ) do
+        {:ok, visible_customer(customer, membership)}
+      end
+    end)
+  end
+
+  def update(actor, organization_id, customer_id, attrs) do
+    Access.run(actor, organization_id, :member, fn membership ->
+      with :ok <- staff_manager(membership),
+           {:ok, customer} <- scoped_customer(membership, customer_id),
+           fields =
+             if(Access.contacts?(membership),
+               do: [:name, :phone, :performer_id],
+               else: [:name, :performer_id]
+             ),
+           changeset = Customer.changeset(customer, attrs, fields),
+           changeset =
+             if(changed?(changeset, :phone),
+               do: put_change(changeset, :phone_source, :manual),
+               else: changeset
+             ),
+           {:ok, customer} <- Repo.update(changeset),
+           {:ok, _} <- Audit.record(actor, organization_id, "customer.updated", customer.id) do
+        {:ok, visible_customer(customer, membership)}
+      end
+    end)
+  end
+
+  def get(actor, organization_id, customer_id) do
+    Access.run(actor, organization_id, :member, fn membership ->
+      with {:ok, customer} <- scoped_customer(membership, customer_id),
+           do: {:ok, visible_customer(customer, membership)}
+    end)
+  end
+
+  def search_phone(actor, organization_id, phone) do
+    Access.run(actor, organization_id, :member, fn membership ->
+      with :ok <- can_view_contacts(membership),
+           {:ok, phone} <- Phone.normalize(phone) do
+        results =
+          Repo.all(
+            from(customer in scoped_customers(membership),
+              where: customer.phone == ^phone,
+              order_by: customer.id
+            )
+          )
+
+        {:ok, results}
+      end
+    end)
+  end
+
+  # The account comes from authentication, independently of the contact supplied here.
+  def create_own(actor, organization_id, branch_id, attrs)
+      when is_integer(actor) and is_integer(branch_id) do
+    Blocks.with_enabled(organization_id, :online_booking, fn ->
+      with {:ok, _} <- Access.found(Repo.get(Account, actor)),
+           {:ok, _} <-
+             Access.found(Repo.get_by(Branch, id: branch_id, organization_id: organization_id)) do
+        insert_customer(
+          actor,
+          %Customer{organization_id: organization_id, branch_id: branch_id, account_id: actor},
+          attrs,
+          [:name, :phone]
+        )
+      end
+    end)
+  end
+
+  @doc false
+  def upsert_public_contact(account, org, branch, %{name: name, phone: phone, source: source})
+      when source in [:verified, :manual] do
+    with {:ok, _} <-
+           Access.found(
+             Repo.one(from(a in Account, where: a.id == ^account, lock: "FOR NO KEY UPDATE"))
+           ) do
+      customer = Repo.get_by(Customer, organization_id: org, account_id: account)
+      attrs = %{name: name, phone: phone}
+
+      case customer do
+        nil ->
+          new = %Customer{
+            organization_id: org,
+            branch_id: branch,
+            account_id: account,
+            phone_source: source
+          }
+
+          insert_customer(account, new, attrs, [:name, :phone])
+
+        %Customer{phone_source: :verified} when source == :manual ->
+          # A contact entered after VK sign-in must not replace a proven number.
+          {:ok, customer}
+
+        %Customer{} ->
+          changes =
+            customer
+            |> Customer.changeset(attrs, [:name, :phone])
+            |> put_change(:phone_source, source)
+
+          with {:ok, customer} <- Repo.update(changes),
+               {:ok, _} <- Audit.record(account, org, "customer.contact_saved", customer.id) do
+            {:ok, customer}
+          end
+      end
+    end
+  end
+
+  @doc false
+  def store_public_consents(_, []), do: :ok
+
+  def store_public_consents(customer, consents) do
+    lock_contact(customer.organization_id, customer.id)
+
+    Enum.reduce_while(consents, :ok, fn attrs, :ok ->
+      changes =
+        Consent.changeset(
+          %Consent{
+            organization_id: customer.organization_id,
+            customer_id: customer.id,
+            actor_id: customer.account_id
+          },
+          attrs
+        )
+
+      case Repo.insert(changes) do
+        {:ok, _} -> {:cont, :ok}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  def get_own(actor, organization_id, customer_id)
+      when is_integer(actor) and is_integer(organization_id) and is_integer(customer_id) do
+    Access.found(
+      Repo.get_by(Customer, id: customer_id, organization_id: organization_id, account_id: actor)
+    )
+  end
+
+  def get_own(_, _, _), do: {:error, :not_found}
+
+  def record_consent(actor, organization_id, customer_id, attrs) do
+    Access.run(actor, organization_id, :member, fn membership ->
+      with {:ok, customer} <- scoped_customer(membership, customer_id),
+           customer = lock_contact(organization_id, customer.id),
+           {:ok, consent} <-
+             %Consent{organization_id: organization_id, customer_id: customer.id, actor_id: actor}
+             |> Consent.changeset(attrs)
+             |> Repo.insert(),
+           {:ok, _} <-
+             Audit.record(actor, organization_id, "customer.consent_recorded", customer.id) do
+        {:ok, consent}
+      end
+    end)
+  end
+
+  def list_consents(actor, organization_id, customer_id) do
+    Access.run(actor, organization_id, :member, fn membership ->
+      with {:ok, customer} <- scoped_customer(membership, customer_id) do
+        {:ok,
+         Repo.all(
+           from(c in Consent,
+             where: c.organization_id == ^organization_id and c.customer_id == ^customer.id,
+             order_by: c.id
+           )
+         )}
+      end
+    end)
+  end
+
+  @doc false
+  def consent_granted?(%Customer{} = customer, purpose) do
+    Repo.one(
+      from(c in Consent,
+        where:
+          c.organization_id == ^customer.organization_id and c.customer_id == ^customer.id and
+            c.purpose == ^purpose,
+        order_by: [desc: c.id],
+        limit: 1,
+        select: c.granted
+      )
+    ) == true
+  end
+
+  @doc false
+  def lock_contact(org, id) do
+    Repo.one(
+      from(c in Customer,
+        where: c.organization_id == ^org and c.id == ^id,
+        lock: "FOR NO KEY UPDATE"
+      )
+    )
+  end
+
+  @doc false
+  def scoped_customer(membership, id) when is_integer(id),
+    do: membership |> scoped_customers() |> Repo.get(id) |> Access.found()
+
+  def scoped_customer(_, _), do: {:error, :not_found}
+
+  @doc false
+  def scoped_customers(%Membership{} = member) do
+    allowed_branches = from(b in Access.branches(member), select: b.id)
+
+    query =
+      from(c in Customer,
+        where:
+          c.organization_id == ^member.organization_id and
+            c.branch_id in subquery(allowed_branches)
+      )
+
+    if member.role == :performer do
+      from(c in query,
+        join: p in Performer,
+        on: p.organization_id == c.organization_id and p.id == c.performer_id,
+        where: p.account_id == ^member.account_id
+      )
+    else
+      query
+    end
+  end
+
+  defp insert_customer(actor, customer, attrs, fields) do
+    with {:ok, customer} <- customer |> Customer.changeset(attrs, fields) |> Repo.insert(),
+         {:ok, _} <-
+           Audit.record(actor, customer.organization_id, "customer.created", customer.id) do
+      {:ok, customer}
+    end
+  end
+
+  @doc false
+  def visible_customer(customer, membership) do
+    if Access.contacts?(membership),
+      do: customer,
+      else: %{customer | phone: nil, phone_source: nil}
+  end
+
+  defp staff_manager(%Membership{role: role}) when role in [:owner, :admin], do: :ok
+  defp staff_manager(_), do: {:error, :forbidden}
+
+  defp can_view_contacts(membership) do
+    if Access.contacts?(membership), do: :ok, else: {:error, :forbidden}
+  end
+end

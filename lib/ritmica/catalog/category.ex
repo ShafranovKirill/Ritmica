@@ -1,0 +1,19 @@
+defmodule Ritmica.Catalog.Category do
+  use Ecto.Schema
+  import Ecto.Changeset
+
+  schema "service_categories" do
+    field(:organization_id, :id)
+    field(:name, :string)
+    timestamps(type: :utc_datetime_usec)
+  end
+
+  def changeset(category, attrs) do
+    category
+    |> cast(attrs, [:name])
+    |> update_change(:name, &String.trim/1)
+    |> validate_required(:name)
+    |> validate_length(:name, max: 160)
+    |> unique_constraint([:organization_id, :name])
+  end
+end

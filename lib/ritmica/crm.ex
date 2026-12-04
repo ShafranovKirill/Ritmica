@@ -1,0 +1,287 @@
+defmodule Ritmica.CRM do
+  @moduledoc "Customer classification, saved audiences, and booking-linked loyalty."
+  import Ecto.Changeset
+  import Ecto.Query
+
+  alias Ritmica.{Access, Audit, Customers, Repo}
+  alias Ritmica.Catalog.Service
+  alias Ritmica.CRM.{BonusEntry, Category, Discount, Segment}
+  alias Ritmica.Scheduling.{Booking, Journal}
+
+  @stages ~w(new contacted booked retained lost)
+
+  def categories(actor, org) do
+    Access.run_in_block(actor, org, :member, :crm, fn _ ->
+      {:ok, Repo.all(from(c in Category, where: c.organization_id == ^org, order_by: c.name))}
+    end)
+  end
+
+  def save_category(actor, org, name) when is_binary(name) do
+    Access.run_in_block(actor, org, :manage, :crm, fn _ ->
+      if valid_text?(name, 100) do
+        Repo.insert(%Category{organization_id: org, name: name},
+          conflict_target: [:organization_id, :name],
+          on_conflict: [set: [name: name]],
+          returning: true
+        )
+      else
+        {:error, :invalid_name}
+      end
+    end)
+  end
+
+  def classify(actor, org, customer_id, category_id, stage)
+      when (is_integer(category_id) or is_nil(category_id)) and stage in @stages do
+    Access.run_in_block(actor, org, :member, :crm, fn member ->
+      with :ok <- staff_manager(member),
+           {:ok, customer} <- Customers.scoped_customer(member, customer_id),
+           :ok <- category_exists(org, category_id),
+           {:ok, _} <- Repo.update(change(customer, category_id: category_id, stage: stage)),
+           {:ok, _} <- Audit.record(actor, org, "customer.classified", customer.id) do
+        {:ok, customer.id}
+      end
+    end)
+  end
+
+  def search(actor, org, criteria) do
+    Access.run_in_block(actor, org, :member, :crm, fn member ->
+      with {:ok, query} <- audience(member, criteria) do
+        {:ok, Enum.map(Repo.all(query), &Customers.visible_customer(&1, member))}
+      end
+    end)
+  end
+
+  def save_segment(actor, org, name, criteria) do
+    Access.run_in_block(actor, org, :manage, :crm, fn member ->
+      with true <- valid_text?(name, 100),
+           {:ok, _} <- audience(member, criteria) do
+        Repo.insert(%Segment{organization_id: org, name: name, criteria: criteria},
+          conflict_target: [:organization_id, :name],
+          on_conflict: [set: [criteria: criteria]],
+          returning: true
+        )
+      else
+        false -> {:error, :invalid_name}
+        error -> error
+      end
+    end)
+  end
+
+  def segments(actor, org) do
+    Access.run_in_block(actor, org, :member, :crm, fn _ ->
+      {:ok, Repo.all(from(s in Segment, where: s.organization_id == ^org, order_by: s.name))}
+    end)
+  end
+
+  def segment_members(actor, org, segment_id) when is_integer(segment_id) do
+    Access.run_in_block(actor, org, :member, :crm, fn member ->
+      with {:ok, segment} <-
+             Access.found(Repo.get_by(Segment, organization_id: org, id: segment_id)),
+           {:ok, query} <- audience(member, segment.criteria) do
+        {:ok, Enum.map(Repo.all(query), &Customers.visible_customer(&1, member))}
+      end
+    end)
+  end
+
+  @doc false
+  def audience(member, criteria) when is_map(criteria) do
+    query = from(c in Customers.scoped_customers(member), order_by: c.id)
+
+    Enum.reduce_while(criteria, {:ok, query}, fn
+      {"name", name}, {:ok, q} ->
+        if valid_text?(name, 160) do
+          text =
+            name
+            |> String.replace("\\", "\\\\")
+            |> String.replace("%", "\\%")
+            |> String.replace("_", "\\_")
+
+          {:cont, {:ok, from(c in q, where: ilike(c.name, ^("%" <> text <> "%")))}}
+        else
+          {:halt, {:error, :invalid_criteria}}
+        end
+
+      {"stage", stage}, {:ok, q} when stage in @stages ->
+        {:cont, {:ok, from(c in q, where: c.stage == ^stage)}}
+
+      {"category_id", id}, {:ok, q}
+      when is_integer(id) and id > 0 and id <= 9_223_372_036_854_775_807 ->
+        {:cont, {:ok, from(c in q, where: c.category_id == ^id)}}
+
+      {"branch_id", id}, {:ok, q}
+      when is_integer(id) and id > 0 and id <= 9_223_372_036_854_775_807 ->
+        {:cont, {:ok, from(c in q, where: c.branch_id == ^id)}}
+
+      _, _ ->
+        {:halt, {:error, :invalid_criteria}}
+    end)
+  end
+
+  def audience(_, _), do: {:error, :invalid_criteria}
+
+  def set_discount(actor, org, customer, service, name, percent, priority, combinable)
+      when is_integer(service) and is_integer(percent) and percent in 0..100 and
+             is_integer(priority) and priority in -1000..1000 and is_boolean(combinable) do
+    Access.run_in_block(
+      actor,
+      org,
+      :manage,
+      :crm,
+      fn member ->
+        with true <- valid_text?(name, 100),
+             {:ok, customer} <- Customers.scoped_customer(member, customer),
+             {:ok, _} <- Access.found(Repo.get_by(Service, organization_id: org, id: service)),
+             {:ok, rule} <-
+               Repo.insert(
+                 %Discount{
+                   organization_id: org,
+                   customer_id: customer.id,
+                   service_id: service,
+                   name: name,
+                   percent: percent,
+                   revision: 1,
+                   priority: priority,
+                   combinable: combinable
+                 },
+                 conflict_target: [:organization_id, :customer_id, :service_id, :name],
+                 on_conflict:
+                   from(d in Discount,
+                     update: [
+                       set: [percent: ^percent, priority: ^priority, combinable: ^combinable],
+                       inc: [revision: 1]
+                     ]
+                   ),
+                 returning: true
+               ),
+             {:ok, _} <- Audit.record(actor, org, "discount.saved", rule.id) do
+          {:ok, rule}
+        else
+          false -> {:error, :invalid_name}
+          error -> error
+        end
+      end,
+      "FOR NO KEY UPDATE"
+    )
+  end
+
+  @doc false
+  def price(org, customer_id, service_id, base, original_id, currency) do
+    price_with_rules(
+      org,
+      customer_id,
+      service_id,
+      base,
+      original_id,
+      currency,
+      Ritmica.Blocks.enabled?(org, :crm)
+    )
+  end
+
+  defp price_with_rules(org, customer_id, service_id, base, original_id, currency, enabled?) do
+    original = original_id && Repo.get_by(Booking, id: original_id, organization_id: org)
+    snapshot = original && original.terms["discount"]
+
+    if snapshot && original.service_id == service_id &&
+         original.currency == currency && snapshot["base_minor"] == base do
+      {original.price_minor, snapshot}
+    else
+      rules =
+        if enabled? do
+          Repo.all(
+            from(d in Discount,
+              where:
+                d.organization_id == ^org and
+                  d.customer_id == ^customer_id and d.service_id == ^service_id and d.percent > 0,
+              order_by: [desc: d.priority, asc: d.id]
+            )
+          )
+        else
+          []
+        end
+
+      case rules do
+        [] ->
+          {base, nil}
+
+        [first | rest] ->
+          selected =
+            if first.combinable, do: [first | Enum.filter(rest, & &1.combinable)], else: [first]
+
+          price =
+            Enum.reduce(selected, base, fn rule, amount ->
+              amount - div(amount * rule.percent, 100)
+            end)
+
+          keys = [:id, :revision, :name, :percent, :priority, :combinable]
+          {price, %{base_minor: base, rules: Enum.map(selected, &Map.take(&1, keys))}}
+      end
+    end
+  end
+
+  def award(actor, org, booking_id, points, reason)
+      when is_integer(points) and points in 1..1_000_000 do
+    Access.run_in_block(actor, org, :member, :crm, fn member ->
+      with :ok <- staff_manager(member),
+           true <- valid_text?(reason, 200),
+           {:ok, booking} <- Journal.note_target(member, booking_id),
+           %Booking{status: :completed} <-
+             Repo.one(from(b in Booking, where: b.id == ^booking.id, lock: "FOR NO KEY UPDATE")) do
+        entry = %BonusEntry{
+          organization_id: org,
+          booking_id: booking.id,
+          customer_id: booking.customer_id,
+          actor_id: actor,
+          points: points,
+          reason: reason
+        }
+
+        case Repo.get_by(BonusEntry, organization_id: org, booking_id: booking.id) do
+          nil -> Repo.insert(entry)
+          %BonusEntry{points: ^points, reason: ^reason} = previous -> {:ok, previous}
+          _ -> {:error, :idempotency_conflict}
+        end
+      else
+        false -> {:error, :invalid_reason}
+        %Booking{} -> {:error, :visit_not_completed}
+        error -> error
+      end
+    end)
+  end
+
+  def bonus_balance(actor, org, customer_id) do
+    Access.run_in_block(actor, org, :member, :crm, fn member ->
+      with {:ok, customer} <- Customers.scoped_customer(member, customer_id) do
+        entries =
+          Repo.all(
+            from(e in BonusEntry,
+              where:
+                e.organization_id == ^org and
+                  e.customer_id == ^customer.id,
+              order_by: e.id
+            )
+          )
+
+        {:ok, %{entries: entries, balance: Enum.sum_by(entries, & &1.points)}}
+      end
+    end)
+  end
+
+  defp category_exists(_, nil), do: :ok
+
+  defp category_exists(org, id) do
+    if Repo.get_by(Category, organization_id: org, id: id), do: :ok, else: {:error, :not_found}
+  end
+
+  @doc false
+  def valid_text?(value, max) when is_binary(value),
+    do:
+      byte_size(value) in 1..(max * 4) and String.valid?(value) and
+        String.trim(value) != "" and not String.contains?(value, <<0>>) and
+        String.length(value) <= max
+
+  def valid_text?(_, _), do: false
+
+  @doc false
+  def staff_manager(%{role: role}) when role in [:owner, :admin], do: :ok
+  def staff_manager(_), do: {:error, :forbidden}
+end

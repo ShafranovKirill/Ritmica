@@ -1,0 +1,1146 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ritmica · Выбор функций</title>
+<style>
+:root {
+  color-scheme: light;
+  --ink: #162c36;
+  --muted: #506671;
+  --line: #dce6ea;
+  --surface: #fff;
+  --page: #f2f6f7;
+  --accent: #0d6155;
+  --accent-soft: #def4eb;
+  --later: #7a5207;
+  --later-soft: #fff1ce;
+  --skip: #963e40;
+  --skip-soft: #fceaea;
+  font: 16px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); }
+button, input, textarea, select { font: inherit; }
+button, summary { cursor: pointer; }
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid #147d6e; outline-offset: 3px; }
+[hidden] { display: none !important; }
+.shell { width: min(1120px, 100% - 48px); margin-inline: auto; }
+header { padding: 42px 0 25px; }
+h1 { margin: 0 0 7px; font-size: clamp(2rem, 5vw, 3rem); line-height: 1.12; letter-spacing: -.045em; }
+h2, h3, h4 { line-height: 1.3; margin: 0; }
+h2 { font-size: 1.4rem; }
+header p, .help { color: var(--muted); margin: 0; }
+.topline { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.topline a, .action { border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; background: var(--surface); font-weight: 650; text-decoration: none; white-space: nowrap; }
+.topline a:hover, .action:hover { border-color: var(--accent); }
+.workspace { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.toolbar { padding: 15px 19px; border-bottom: 1px solid var(--line); }
+.filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.categories { display: flex; flex-wrap: wrap; gap: 5px; }
+.categories button { border: 1px solid transparent; padding: 7px 10px; border-radius: 7px; background: transparent; color: var(--muted); font-weight: 630; }
+.categories button:hover { background: var(--page); color: var(--ink); }
+.categories button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.search-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.search, .score-filter { min-width: 0; padding: 8px 11px; border: 1px solid #b8c9d0; border-radius: 8px; background: var(--surface); color: var(--ink); }
+.search { width: min(100%, 235px); }
+.scale { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 12px 0 0; color: var(--muted); font-size: .875rem; }
+.scale strong { color: var(--ink); }
+.scale-key { white-space: nowrap; }
+.progress { display: flex; align-items: center; gap: 12px; margin-top: 13px; color: var(--muted); font-size: .88rem; }
+progress { width: 110px; height: 8px; appearance: none; border: 0; border-radius: 6px; overflow: hidden; background: #e3edef; }
+progress::-webkit-progress-bar { background: #e3edef; }
+progress::-webkit-progress-value { background: var(--accent); }
+progress::-moz-progress-bar { background: var(--accent); }
+.group + .group { border-top: 1px solid var(--line); }
+.group > summary { padding: 15px 19px; font-size: 1.025rem; font-weight: 720; }
+.group > summary::marker { color: var(--accent); }
+.group-count { color: var(--muted); font-weight: 500; font-size: .83rem; margin-left: 7px; }
+.group > summary:hover { background: #f8fbfb; }
+.items { padding: 0 19px 5px; }
+.item { padding: 12px 0; border-top: 1px solid #edf2f4; }
+.item-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.caption { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 10px; }
+.code { font: 600 .78rem/1.4 ui-monospace, monospace; color: var(--muted); min-width: 2.2rem; }
+.name { font-weight: 640; }
+.detail, .meaning, .example { margin: 4px 0 0 2.85rem; color: var(--muted); font-size: .875rem; }
+.example { padding: 6px 8px; border-left: 2px solid #9fcac5; background: #f3f9f8; border-radius: 0 5px 5px 0; }
+.example strong { color: var(--accent); }
+.score { display: inline-block; padding: 1px 6px; border-radius: 6px; font-size: .78rem; font-weight: 700; white-space: nowrap; background: #e8eff2; color: #334d5a; }
+.score[data-band="base"] { background: var(--accent-soft); color: var(--accent); }
+.score[data-band="rare"] { background: #efe6f4; color: #643579; }
+.options { display: inline-flex; position: relative; gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: #f7fafb; }
+.options button { background: transparent; border: 1px solid transparent; color: var(--muted); padding: 5px 8px; border-radius: 5px; font-size: .875rem; font-weight: 630; }
+.options button:hover { background: #eaf0f2; color: var(--ink); }
+.options button[data-choice="take"][aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: #9dd7c8; }
+.options button[data-choice="later"][aria-pressed="true"] { background: var(--later-soft); color: var(--later); border-color: #eecf8e; }
+.options button[data-choice="skip"][aria-pressed="true"] { background: var(--skip-soft); color: var(--skip); border-color: #ebb8b8; }
+.note { margin: 5px 0 0 2.85rem; }
+.note summary { color: var(--accent); font-size: .875rem; width: fit-content; }
+.note summary:hover { text-decoration: underline; }
+textarea { width: 100%; background: var(--surface); border: 1px solid #b8c9d0; border-radius: 8px; padding: 9px 11px; color: var(--ink); resize: vertical; }
+.note textarea { margin-top: 6px; }
+.selection-summary { margin: 24px 0 44px; padding: 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); scroll-margin-top: 12px; }
+.selection-summary h2 { margin-bottom: 10px; }
+.field-label { display: block; font-weight: 650; margin-bottom: 5px; }
+.totals { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 16px; }
+.total { border-radius: 6px; background: var(--page); padding: 4px 9px; font-size: .875rem; }
+.total.take { background: var(--accent-soft); color: var(--accent); }
+.total.later { background: var(--later-soft); color: var(--later); }
+.total.skip { background: var(--skip-soft); color: var(--skip); }
+.output-head { margin-top: 12px; }
+.output { min-height: 145px; font-size: .875rem; background: #f8fbfb; }
+.export { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 9px; }
+.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.primary:hover { background: #094b42; border-color: #094b42; }
+.message { color: var(--muted); margin: 6px 0 0; font-size: .875rem; }
+.storage { padding: 8px 19px; color: var(--muted); font-size: .875rem; }
+.empty { margin: 18px; color: var(--muted); }
+.visually-hidden { clip: rect(0, 0, 0, 0); clip-path: inset(50%); overflow: hidden; position: absolute; width: 1px; height: 1px; white-space: nowrap; }
+@media (max-width: 660px) {
+  .shell { width: calc(100% - 24px); }
+  header { padding-top: 24px; }
+  .topline { align-items: start; }
+  .topline a { padding-inline: 9px; }
+  .toolbar, .group > summary { padding-inline: 12px; }
+  .items { padding-inline: 12px; }
+  .search-tools, .search, .score-filter { width: 100%; }
+  .item-main { grid-template-columns: 1fr; gap: 6px; }
+  .caption { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+  .options { margin-left: 2.85rem; justify-self: start; }
+  .detail, .meaning, .example { margin-left: 0; }
+  .selection-summary { padding: 14px; }
+}
+</style>
+</head>
+<body>
+<header class="shell">
+  <div class="topline">
+    <div>
+      <h1>Ritmica · Выбор функций</h1>
+      <p>Отмечайте нужное и добавляйте вопросы. Итог собирается ниже.</p>
+    </div>
+    <a href="#selection-summary">К итогу</a>
+  </div>
+</header>
+<main class="shell">
+  <section class="workspace" aria-label="Список функций">
+    <div class="toolbar">
+      <div class="filters">
+        <nav class="categories" aria-label="Показать раздел">
+          <button type="button" data-filter="all" aria-pressed="true">Все</button>
+          <button type="button" data-filter="yclients" aria-pressed="false">Функции YCLIENTS</button>
+          <button type="button" data-filter="display" aria-pressed="false">Где и как показывать</button>
+          <button type="button" data-filter="market" aria-pressed="false">Идеи рынка</button>
+        </nav>
+        <div class="search-tools">
+          <label class="visually-hidden" for="search">Поиск по функциям</label>
+          <input class="search" id="search" type="search" placeholder="Название или код">
+          <label class="visually-hidden" for="score-filter">Фильтр по специфичности</label>
+          <select class="score-filter" id="score-filter">
+            <option value="all">Любая специфичность</option>
+            <option value="base">0–2 · Почти всем</option>
+            <option value="common">3–5 · Зависит от бизнеса</option>
+            <option value="special">6–7 · Для отдельных процессов</option>
+            <option value="rare">8–10 · Редкие сценарии</option>
+          </select>
+        </div>
+      </div>
+      <div class="scale" aria-label="Как читать оценку">
+        <strong>Специфичность</strong>
+        <span class="scale-key">0 — нужно почти всем</span>
+        <span class="scale-key">5 — зависит от формата бизнеса</span>
+        <span class="scale-key">10 — редкий сценарий</span>
+        <span>Оценка ориентировочная. Примеры условные.</span>
+      </div>
+      <div class="progress">
+        <progress id="progress" aria-label="Отмеченные функции" value="0"></progress>
+        <span id="progress-label" aria-live="polite"></span>
+      </div>
+    </div>
+    <div id="groups"></div>
+    <p class="empty" id="empty" hidden>Ничего не найдено. Попробуйте другой запрос или раздел.</p>
+    <p class="storage" id="storage-message" hidden>Браузер ограничил сохранение. Скопируйте или скачайте итог перед закрытием страницы.</p>
+    <noscript><p class="empty">Для сохранения отметок и сборки итога в браузере нужен JavaScript.</p></noscript>
+  </section>
+  <section class="selection-summary" id="selection-summary" aria-labelledby="summary-title">
+    <h2 id="summary-title">Итог для обсуждения</h2>
+    <div class="totals" id="totals"></div>
+    <label class="field-label" for="general-note">Общие уточнения</label>
+    <textarea id="general-note" rows="2" placeholder="Например, начнём с мастеров, групповые занятия проверим со студией"></textarea>
+    <label class="field-label output-head" for="output">Что отправить в чат</label>
+    <textarea class="output" id="output" readonly rows="7" spellcheck="false"></textarea>
+    <div class="export">
+      <button class="action primary" id="copy" type="button">Скопировать итог</button>
+      <button class="action" id="download" type="button">Скачать Markdown</button>
+    </div>
+    <p class="message" id="notice" role="status"></p>
+  </section>
+</main>
+<template id="group-template">
+  <details class="group">
+    <summary><span class="group-label"></span><span class="group-count"></span></summary>
+    <div class="items"></div>
+  </details>
+</template>
+<template id="item-template">
+  <article class="item">
+    <div class="item-main">
+      <div>
+        <div class="caption"><span class="code"></span><span class="name"></span><span class="score"></span></div>
+        <p class="meaning"></p>
+        <p class="example"><strong>Пример.</strong> <span></span></p>
+        <p class="detail"></p>
+      </div>
+      <div class="options" role="group">
+        <button type="button" data-choice="take" aria-pressed="false">Берём</button>
+        <button type="button" data-choice="later" aria-pressed="false">Позже</button>
+        <button type="button" data-choice="skip" aria-pressed="false">Лишнее</button>
+      </div>
+    </div>
+    <details class="note">
+      <summary>Добавить заметку</summary>
+      <textarea rows="2" placeholder="Вопрос, ограничение или свой вариант"></textarea>
+    </details>
+  </article>
+</template>
+<script type="application/json" id="feature-data">[
+  {
+    "category": "yclients",
+    "title": "Журнал и график",
+    "items": [
+      {
+        "code": "Ж1",
+        "title": "Дневной журнал по колонкам сотрудников",
+        "detail": "",
+        "score": 0,
+        "meaning": "Весь рабочий день виден на одном экране. У каждого работающего мастера своя колонка.",
+        "example": "Администратор барбершопа сразу видит, что один барбер занят до 16:00, а к другому можно записать клиента сейчас."
+      },
+      {
+        "code": "Ж2",
+        "title": "Ручная запись кликом в свободное время",
+        "detail": "",
+        "score": 0,
+        "meaning": "Администратор нажимает на свободное время, и форма сразу знает, к кому и на когда записывать.",
+        "example": "Клиент звонит в салон. Администратор нажимает на 14:30 в колонке Оли и записывает его на стрижку."
+      },
+      {
+        "code": "Ж3",
+        "title": "Карточка визита с услугами, клиентом и комментарием",
+        "detail": "",
+        "score": 0,
+        "meaning": "Все детали одного визита в одном месте: кто придёт, на какую услугу и о чём договорились.",
+        "example": "В карточке видно «Анна, маникюр со снятием, не использовать ароматизированное масло»."
+      },
+      {
+        "code": "Ж4",
+        "title": "Перенос и отмена записи",
+        "detail": "",
+        "score": 0,
+        "meaning": "Визит можно перенести или отменить, а прежнее время снова становится доступным.",
+        "example": "Клиент переносит массаж с четверга на пятницу. Четверг снова виден в онлайн-записи."
+      },
+      {
+        "code": "Ж5",
+        "title": "Статусы: ожидание, подтвердил, пришёл, не пришёл",
+        "detail": "",
+        "score": 1,
+        "meaning": "Метки показывают, каких клиентов ещё ждут, кто подтвердил визит, пришёл или не пришёл.",
+        "example": "После рабочего дня владелец видит три неявки и может отличить их от отмен."
+      },
+      {
+        "code": "Ж6",
+        "title": "Рабочие смены, выходные и исключения",
+        "detail": "",
+        "score": 0,
+        "meaning": "Система предлагает время только в пределах рабочих смен с учётом отпусков и исключений.",
+        "example": "Мастер обычно работает по вторникам, но на следующей неделе взял выходной. Вторник исчезает из записи."
+      },
+      {
+        "code": "Ж7",
+        "title": "Блокировка времени, перерывы и буферы услуг",
+        "detail": "",
+        "score": 1,
+        "meaning": "Можно закрыть время вручную или автоматически оставить паузу между услугами.",
+        "example": "Массаж длится 60 минут. Система оставляет ещё 15 минут на уборку, прежде чем показать следующий слот."
+      },
+      {
+        "code": "Ж8",
+        "title": "Шаг начала визитов, горизонт записи и минимальное время до визита",
+        "detail": "",
+        "score": 3,
+        "meaning": "Бизнес задаёт, как часто могут начинаться визиты, на сколько дней вперёд и как близко к началу можно записаться.",
+        "example": "Студия открывает запись на 14 дней, предлагает старты каждые 30 минут и прекращает онлайн-запись за час до визита."
+      },
+      {
+        "code": "Ж9",
+        "title": "Повторяющиеся записи",
+        "detail": "",
+        "score": 3,
+        "meaning": "Администратор создаёт серию визитов по одному правилу.",
+        "example": "Клиент ходит на массаж каждый понедельник в 19:00. Мастер сразу создаёт четыре записи."
+      },
+      {
+        "code": "Ж10",
+        "title": "Недельный вид, список и фильтры журнала",
+        "detail": "",
+        "score": 2,
+        "meaning": "Журнал можно смотреть как список, неделю или расписание нужных сотрудников.",
+        "example": "Утром администратор открывает список приезжающих сегодня, а управляющий смотрит загрузку мастеров на неделю."
+      },
+      {
+        "code": "Ж11",
+        "title": "Цвет карточек по статусу, услуге, сотруднику или ресурсу",
+        "detail": "",
+        "score": 4,
+        "meaning": "Цвет помогает быстро заметить нужные типы записей.",
+        "example": "Салон выделяет окрашивания фиолетовым. Администратор сразу видит, какие визиты займут моечную зону надолго."
+      },
+      {
+        "code": "Ж12",
+        "title": "История изменений записи",
+        "detail": "",
+        "score": 3,
+        "meaning": "В карточке видно, кто и когда изменил время, услугу или статус.",
+        "example": "Клиент говорит, что был записан на 18:00. Администратор видит, что вчера запись перенесли на 18:30."
+      }
+    ]
+  },
+  {
+    "category": "yclients",
+    "title": "Каталог, сотрудники и ресурсы",
+    "items": [
+      {
+        "code": "У1",
+        "title": "Каталог услуг: категории, цены и длительность",
+        "detail": "",
+        "score": 0,
+        "meaning": "Услуга имеет понятное название, цену и длительность. Категории помогают найти её в списке.",
+        "example": "Клиент видит «Маникюр без покрытия — 60 минут, 1 500 ₽» и выбирает подходящий слот."
+      },
+      {
+        "code": "У2",
+        "title": "Назначение услуг и цен по сотрудникам",
+        "detail": "",
+        "score": 2,
+        "meaning": "Услугу можно разрешить выбранным мастерам и задать для них разные цены.",
+        "example": "Стрижка у начинающего мастера стоит 1 200 ₽, у ведущего — 1 800 ₽. Окрашивание делают только двое."
+      },
+      {
+        "code": "У3",
+        "title": "Отдельная запись на каждую услугу",
+        "detail": "",
+        "score": 2,
+        "meaning": "Каждая услуга получает самостоятельную запись со своим временем и исполнителем.",
+        "example": "Клиент записан на стрижку и уход подряд. Обе записи видны в журнале; перенос одной сохраняет другую."
+      },
+      {
+        "code": "У4",
+        "title": "Запись к выбранному или любому свободному специалисту",
+        "detail": "",
+        "score": 2,
+        "meaning": "Клиент выбирает любимого мастера или просит показать ближайшее время у подходящего специалиста.",
+        "example": "Новому клиенту нужен маникюр сегодня. Система показывает 16:00 у свободного мастера."
+      },
+      {
+        "code": "У5",
+        "title": "Занятость кабинетов и оборудования",
+        "detail": "",
+        "score": 5,
+        "meaning": "При выборе времени учитывается занятость общего кабинета, аппарата или места.",
+        "example": "Два косметолога работают одновременно, но лазер один. В 12:00 его может использовать только один из них."
+      },
+      {
+        "code": "У6",
+        "title": "Мобильный кабинет сотрудника со своим расписанием",
+        "detail": "",
+        "score": 3,
+        "meaning": "У сотрудника есть свой экран на телефоне с расписанием и назначенными визитами.",
+        "example": "Тренер проверяет, когда у него следующее занятие, и не листает расписание всей студии."
+      }
+    ]
+  },
+  {
+    "category": "yclients",
+    "title": "Онлайн-запись клиента",
+    "items": [
+      {
+        "code": "К1",
+        "title": "Мобильная форма выбора услуги и свободного времени",
+        "detail": "",
+        "score": 0,
+        "meaning": "Клиент с телефона сам выбирает услугу и свободное время.",
+        "example": "После сообщения мастера клиент открывает ссылку в Telegram и записывается на 18:00 без переписки о слотах."
+      },
+      {
+        "code": "К2",
+        "title": "Выбор филиала, специалиста или ближайшего доступного времени",
+        "detail": "",
+        "score": 2,
+        "meaning": "При нескольких филиалах или мастерах клиент выбирает подходящий вариант в форме.",
+        "example": "Клиент выбирает салон рядом с работой и ищет ближайшую свободную стрижку после 18:00."
+      },
+      {
+        "code": "К3",
+        "title": "Контакты, комментарий и подтверждение записи",
+        "detail": "",
+        "score": 0,
+        "meaning": "На последнем шаге клиент оставляет контакты, видит детали и подтверждает визит.",
+        "example": "Клиент вводит имя и телефон, пишет «буду с ребёнком», затем получает экран с временем и адресом."
+      },
+      {
+        "code": "К4",
+        "title": "Подтверждение, напоминание и уведомление о переносе или отмене",
+        "detail": "",
+        "score": 1,
+        "meaning": "Система сама отправляет сообщения о записи, напоминания и изменения.",
+        "example": "За сутки до посещения клиент получает напоминание. После переноса приходит сообщение с новым временем."
+      },
+      {
+        "code": "К5",
+        "title": "Самостоятельный перенос или отмена до заданного срока",
+        "detail": "",
+        "score": 2,
+        "meaning": "Клиент может изменить визит по ссылке, пока действует срок, который указал бизнес.",
+        "example": "Студия разрешает перенос до 12 часов до занятия. Клиент сам выбирает завтра, и сегодняшнее место освобождается."
+      },
+      {
+        "code": "К6",
+        "title": "Кабинет клиента с историей и повторной записью",
+        "detail": "",
+        "score": 3,
+        "meaning": "Клиент видит прошлые визиты и может снова выбрать знакомую услугу.",
+        "example": "Через месяц после стрижки клиент открывает историю и повторяет запись к тому же барберу."
+      },
+      {
+        "code": "К7",
+        "title": "Настраиваемые шаги, поля, согласия и проверка телефона",
+        "detail": "",
+        "score": 4,
+        "meaning": "Бизнес настраивает, какие вопросы задать клиенту, в каком порядке и нужна ли проверка телефона.",
+        "example": "Груминг-студия просит указать породу собаки, а филиал подтверждает номер кодом перед финальной записью."
+      },
+      {
+        "code": "К8",
+        "title": "Лист ожидания индивидуального визита, которым управляет администратор",
+        "detail": "",
+        "score": 4,
+        "meaning": "Администратор записывает пожелание клиента и сам подбирает время, когда оно освободится.",
+        "example": "На субботу у мастера всё занято. Администратор сохраняет просьбу Анны и предлагает ей место после отмены."
+      }
+    ]
+  },
+  {
+    "category": "yclients",
+    "title": "Группы, оплаты и абонементы",
+    "items": [
+      {
+        "code": "Г1",
+        "title": "Групповое занятие с ограничением числа мест",
+        "detail": "",
+        "score": 5,
+        "meaning": "У занятия один старт и ограниченное число мест, которые бронируются отдельно.",
+        "example": "В студии шесть реформеров. На класс в 19:00 можно продать ровно шесть мест."
+      },
+      {
+        "code": "Г2",
+        "title": "Бронь нескольких мест одним клиентом",
+        "detail": "",
+        "score": 6,
+        "meaning": "Один клиент может занять сразу несколько мест для себя и других участников.",
+        "example": "Анна записывает себя и подругу на йогу. Из десяти мест сразу вычитаются два."
+      },
+      {
+        "code": "Г3",
+        "title": "Повторяющиеся занятия и недельное расписание",
+        "detail": "",
+        "score": 5,
+        "meaning": "Студия задаёт регулярные занятия, и клиент видит их по дням недели.",
+        "example": "Пилатес для новичков повторяется по вторникам и четвергам. Расписание обновляется сразу на несколько недель."
+      },
+      {
+        "code": "Г4",
+        "title": "Запись одного клиента на несколько занятий за раз",
+        "detail": "",
+        "score": 6,
+        "meaning": "Клиент за один раз выбирает несколько занятий на разные даты.",
+        "example": "Посетитель выбирает три тренировки. Если одна стала недоступна, форма сохраняет две и запрашивает подтверждение нового выбора."
+      },
+      {
+        "code": "Г5",
+        "title": "Пробное групповое занятие для нового клиента",
+        "detail": "",
+        "score": 6,
+        "meaning": "Бизнес выставляет отдельное предложение для первого занятия.",
+        "example": "Новичок покупает пробный пилатес за 900 ₽. Для тех, кто уже приходил, показывается обычная цена."
+      },
+      {
+        "code": "Г6",
+        "title": "Продажа абонемента или пакета посещений",
+        "detail": "",
+        "score": 5,
+        "meaning": "Клиент покупает сразу несколько будущих посещений.",
+        "example": "Студия продаёт пакет из восьми тренировок на месяц. Клиент потом бронирует каждую тренировку отдельно."
+      },
+      {
+        "code": "Г7",
+        "title": "Запись по абонементу, остаток и списание посещений",
+        "detail": "",
+        "score": 5,
+        "meaning": "Система показывает оставшиеся посещения и списывает одно по правилу студии.",
+        "example": "У Анны осталось три занятия. После посещения класс списывается, в кабинете остаётся два."
+      },
+      {
+        "code": "Г8",
+        "title": "Обязательная предоплата 100% при онлайн-записи",
+        "detail": "",
+        "score": 2,
+        "meaning": "Владелец может включить полную предоплату при активном платёжном блоке и подключённом магазине ЮKassa.",
+        "example": "Услуга стоит 2 000 ₽. При обязательной предоплате клиент оплачивает 2 000 ₽ при записи."
+      },
+      {
+        "code": "Г9",
+        "title": "Оплата по ссылке и на месте",
+        "detail": "",
+        "score": 3,
+        "meaning": "Бизнес может принять оплату после брони по отдельной ссылке или при посещении.",
+        "example": "Администратор отправляет клиенту ссылку на оплату массажа, а другой клиент рассчитывается на стойке."
+      },
+      {
+        "code": "Г10",
+        "title": "Подарочные сертификаты",
+        "detail": "",
+        "score": 5,
+        "meaning": "Клиент покупает подарок, который другой человек использует при визите.",
+        "example": "Клиент дарит сертификат на 3 000 ₽. Получатель выбирает услугу и оплачивает им визит полностью или частично."
+      }
+    ]
+  },
+  {
+    "category": "yclients",
+    "title": "Клиентская база, команда и сеть",
+    "items": [
+      {
+        "code": "О1",
+        "title": "Клиентская база, история визитов и заметки",
+        "detail": "",
+        "score": 1,
+        "meaning": "Есть карточка каждого клиента с прошлыми посещениями и заметками.",
+        "example": "При повторной записи администратор видит, какую стрижку человек выбирал и у какого мастера."
+      },
+      {
+        "code": "О2",
+        "title": "Категории, сегменты и поиск клиентов",
+        "detail": "",
+        "score": 4,
+        "meaning": "Можно искать клиентов и объединять их по признакам или истории посещений.",
+        "example": "Владелец находит тех, кто раньше ходил на массаж и не возвращался больше двух месяцев."
+      },
+      {
+        "code": "О3",
+        "title": "Скидки, бонусы и программы лояльности",
+        "detail": "",
+        "score": 5,
+        "meaning": "Бизнес задаёт скидки или бонусы, которые применяются при подходящих условиях.",
+        "example": "Барбершоп начисляет бонусы постоянным клиентам и разрешает списать их при следующей оплате."
+      },
+      {
+        "code": "О4",
+        "title": "Рассылки и кампании по сегментам",
+        "detail": "",
+        "score": 5,
+        "meaning": "Сообщение отправляется выбранной группе клиентов по заданному каналу.",
+        "example": "Студия сообщает о новом утреннем классе только клиентам, которые раньше записывались по утрам."
+      },
+      {
+        "code": "О5",
+        "title": "Роли владельца, администратора и сотрудника",
+        "detail": "",
+        "score": 2,
+        "meaning": "Разные люди получают разные действия в кабинете.",
+        "example": "Владелец видит выручку, администратор ведёт визиты, мастер просматривает своё расписание."
+      },
+      {
+        "code": "О6",
+        "title": "Права на филиал, свои записи и доступ к контактам",
+        "detail": "",
+        "score": 4,
+        "meaning": "Права уточняются по филиалу, списку записей и видимости контактов.",
+        "example": "Администратор одного адреса не открывает клиентов другого филиала, а стажёр видит визиты без номеров телефонов."
+      },
+      {
+        "code": "О7",
+        "title": "Несколько филиалов и переключение между ними",
+        "detail": "",
+        "score": 4,
+        "meaning": "Одна компания ведёт несколько адресов и выбирает нужный рабочий календарь.",
+        "example": "Сеть из трёх студий переключается между адресами, а клиент записывается в удобную точку."
+      },
+      {
+        "code": "О8",
+        "title": "Общий каталог и локальные цены, графики, ресурсы",
+        "detail": "",
+        "score": 6,
+        "meaning": "Филиалы могут пользоваться общими названиями услуг и задавать свои цены, графики и оборудование.",
+        "example": "Стрижка называется одинаково по всей сети, но в центре дороже, а второй филиал работает с 8 утра."
+      },
+      {
+        "code": "О9",
+        "title": "Отчёты по выручке, загрузке, визитам и отменам",
+        "detail": "",
+        "score": 2,
+        "meaning": "Владелец видит, сколько было визитов, отмен и выручки и когда мастера были загружены.",
+        "example": "Салон замечает, что по средам утром много свободных окон, и меняет график дежурного администратора."
+      },
+      {
+        "code": "О10",
+        "title": "Сводная аналитика сети",
+        "detail": "",
+        "score": 6,
+        "meaning": "Данные разных филиалов складываются в один отчёт и сравниваются по одинаковым показателям.",
+        "example": "Директор сравнивает выручку и загрузку трёх студий за неделю, открывая один экран."
+      },
+      {
+        "code": "О11",
+        "title": "Импорт и экспорт клиентской базы и записей через Excel",
+        "detail": "",
+        "score": 3,
+        "meaning": "Данные можно перенести из таблиц и выгрузить обратно.",
+        "example": "Салон переезжает из прежней системы. Администратор загружает существующих клиентов и будущие записи из Excel."
+      },
+      {
+        "code": "О12",
+        "title": "API и вебхуки для обмена с внешними системами",
+        "detail": "",
+        "score": 6,
+        "meaning": "Внешняя система может запрашивать данные и получать уведомления о событиях.",
+        "example": "После отмены через «Ritmica» система отправляет сообщение CRM, и там автоматически обновляется карточка клиента."
+      },
+      {
+        "code": "О13",
+        "title": "История операций, выгрузок и входов",
+        "detail": "",
+        "score": 6,
+        "meaning": "Владелец может выяснить, кто входил в кабинет, менял данные или выгружал клиентскую базу.",
+        "example": "При разборе инцидента владелец сети проверяет, какой сотрудник выгружал контакты и когда это произошло."
+      }
+    ]
+  },
+  {
+    "category": "yclients",
+    "title": "Учёт и дополнительные модули",
+    "items": [
+      {
+        "code": "Ф1",
+        "title": "Кассы, счета и журнал финансовых операций",
+        "detail": "",
+        "score": 6,
+        "meaning": "Ведётся внутренний список поступлений и расходов по кассам и счетам.",
+        "example": "Администратор записывает оплату стрижки в кассу и оплату расходников отдельной строкой."
+      },
+      {
+        "code": "Ф2",
+        "title": "Онлайн-касса, чеки и фискализация",
+        "detail": "",
+        "score": 7,
+        "meaning": "После оплаты подключённая касса формирует чек и передаёт его по правилам выбранного сервиса.",
+        "example": "Салон принял предоплату за окрашивание, и касса сформировала чек без отдельного шага администратора."
+      },
+      {
+        "code": "Ф3",
+        "title": "Расчёт зарплат, премий и штрафов",
+        "detail": "",
+        "score": 7,
+        "meaning": "Зарплата рассчитывается по правилам бизнеса, включая проценты, премии и штрафы.",
+        "example": "Мастер получает 40% от оплаченных услуг и отдельную премию за выполненный план."
+      },
+      {
+        "code": "Ф4",
+        "title": "Товары, расходники, склады и инвентаризация",
+        "detail": "",
+        "score": 7,
+        "meaning": "Есть складские остатки, приход, выдача и сверка фактического количества.",
+        "example": "Салон видит, сколько флаконов шампуня поступило и сколько осталось после сверки."
+      },
+      {
+        "code": "Ф5",
+        "title": "Технологические карты и списание расходников по услугам",
+        "detail": "",
+        "score": 9,
+        "meaning": "Для услуги записывают расход материалов, чтобы списывать их со склада после выполнения.",
+        "example": "После окрашивания система списывает норму красителя и окислителя, указанную в технологической карте."
+      },
+      {
+        "code": "Ф6",
+        "title": "Учёт звонков, сообщений и отзывов",
+        "detail": "",
+        "score": 6,
+        "meaning": "Сотрудник может пользоваться историей звонков, сообщений и отзывов из рабочего кабинета.",
+        "example": "Перед повторным звонком администратор видит прошлое обращение клиента и отзыв после прошлого визита."
+      },
+      {
+        "code": "Ф7",
+        "title": "Каталог интеграций и расширения кабинета",
+        "detail": "",
+        "score": 10,
+        "meaning": "Администратор подключает дополнительные приложения, которые добавляют функции в кабинет.",
+        "example": "Сеть подключает внешнюю лояльность и видит баланс прямо в карточке визита."
+      }
+    ]
+  },
+  {
+    "category": "display",
+    "title": "Как «Ritmica» может показывать запись и встраиваться",
+    "items": [
+      {
+        "code": "В1",
+        "title": "Готовая страница «Ritmica» по ссылке",
+        "detail": "Отдельная мобильная страница с услугами и временем. Можно запускать без сайта.",
+        "score": 0,
+        "meaning": "Страница записи уже размещена «Ritmica». Мастеру достаточно поделиться ссылкой.",
+        "example": "Мастер маникюра без сайта ставит ссылку в Telegram. Клиент сразу видит услуги, цены и время."
+      },
+      {
+        "code": "В2",
+        "title": "Прямая ссылка с предвыбором",
+        "detail": "Открывает конкретную услугу, сотрудника, филиал или занятие. Подходит для рекламы, соцсетей, мессенджеров и QR.",
+        "score": 1,
+        "meaning": "По специальной ссылке уже выбрана услуга, сотрудник, филиал или конкретное занятие.",
+        "example": "Пост «Пробный пилатес» ведёт прямо к выбору времени пробного занятия, без поиска в общем каталоге."
+      },
+      {
+        "code": "В3",
+        "title": "Кнопка на сайте с переходом на готовую страницу",
+        "detail": "Бизнес использует свою кнопку, браузер открывает страницу «Ritmica». Подключение обычной ссылкой, без скрипта.",
+        "score": 2,
+        "meaning": "На существующем сайте достаточно обычной ссылки. Форма открывается на отдельной странице «Ritmica».",
+        "example": "На сайте барбершопа своя кнопка «Записаться». Нажатие открывает готовую страницу с его мастерами."
+      },
+      {
+        "code": "В4",
+        "title": "Всплывающий виджет",
+        "detail": "Своя или плавающая кнопка открывает форму поверх сайта. На телефоне форма может открываться на весь экран. Бизнес вставляет код виджета.",
+        "score": 3,
+        "meaning": "Кнопка открывает форму поверх текущей страницы. Клиент может закрыть её и продолжить читать сайт.",
+        "example": "На сайте салона клиент смотрит описание окрашивания, нажимает кнопку и выбирает время в окне поверх страницы."
+      },
+      {
+        "code": "В5",
+        "title": "Встроенный блок на странице",
+        "detail": "Форма записи видна прямо в разделе сайта. Встраивание через iframe или скрипт. Для нескольких блоков можно задавать отдельный контекст.",
+        "score": 4,
+        "meaning": "Форма видна прямо на странице. Владелец сайта вставляет предоставленный код.",
+        "example": "На странице «Массаж» посетитель сразу видит свободное время под описанием услуги, без всплывающего окна."
+      },
+      {
+        "code": "В6",
+        "title": "Расписание занятий на сайте",
+        "detail": "На странице сразу видны даты, классы, инструкторы и места. «Записаться» открывает форму на выбранное занятие.",
+        "score": 5,
+        "meaning": "Сайт показывает живое расписание занятий. Клиент выбирает конкретную строку с датой и тренером.",
+        "example": "На сайте пилатес-студии видно «Среда, 19:00, Оля, 2 места». Нажатие открывает оформление именно этого занятия."
+      },
+      {
+        "code": "В7",
+        "title": "Брендированная страница на домене бизнеса",
+        "detail": "«Ritmica» размещает форму, бизнес настраивает свой домен или поддомен, логотип и тему.",
+        "score": 6,
+        "meaning": "Готовая форма работает по адресу бизнеса, например на его поддомене, а обслуживает её «Ritmica».",
+        "example": "Клиент из рассылки студии попадает на запись по адресу студии и видит её оформление."
+      },
+      {
+        "code": "В8",
+        "title": "Собственный интерфейс через API",
+        "detail": "Сайт или приложение бизнеса рисует каталог, слоты и оформление самостоятельно. «Ritmica» отдаёт доступность и выполняет бронирование. Нужен разработчик на стороне бизнеса.",
+        "score": 8,
+        "meaning": "Бизнес сам рисует все экраны. «Ritmica» сообщает свободное время и создаёт записи по API.",
+        "example": "Сеть показывает запись в своём мобильном приложении. Пользователь остаётся в знакомом интерфейсе сети."
+      },
+      {
+        "code": "В9",
+        "title": "SDK или готовые компоненты для разработчиков",
+        "detail": "Бизнес собирает свой сценарий с библиотекой от «Ritmica». SDK упрощает использование API, готовые компоненты дополнительно рисуют часть интерфейса.",
+        "score": 10,
+        "meaning": "Мы даём разработчикам готовые части формы или библиотеку, чтобы им было проще подключить запись.",
+        "example": "Агентство ставит наш компонент календаря на сайты пяти салонов, а корзину услуг рисует по своим макетам."
+      },
+      {
+        "code": "В10",
+        "title": "Запись внутри внешней площадки",
+        "detail": "Карты, каталог партнёра или бот показывают выбор времени в своём интерфейсе. Возможность зависит от API и правил площадки.",
+        "score": 8,
+        "meaning": "Клиент бронирует прямо в интерфейсе партнёра, если площадка поддерживает такую интеграцию.",
+        "example": "Человек находит студию на карте и выбирает время прямо в карточке компании."
+      }
+    ]
+  },
+  {
+    "category": "display",
+    "title": "Как выглядит сама запись",
+    "items": [
+      {
+        "code": "П1",
+        "title": "Пошаговая запись: услуга → специалист → время → контакты",
+        "detail": "",
+        "score": 1,
+        "meaning": "Форма ведёт клиента по одному шагу за раз.",
+        "example": "Новый клиент салона выбирает стрижку, затем мастера, время и оставляет телефон."
+      },
+      {
+        "code": "П2",
+        "title": "Короткая запись: услуга или сотрудник уже выбраны, остаются время и контакты",
+        "detail": "",
+        "score": 1,
+        "meaning": "Уже известные шаги пропускаются. Клиенту показывают только оставшиеся поля.",
+        "example": "По ссылке «Массаж у Марии» человек выбирает время и оставляет телефон. Услуга и мастер уже подставлены."
+      },
+      {
+        "code": "П3",
+        "title": "Меню со свободным порядком: начать с услуги, сотрудника или времени",
+        "detail": "",
+        "score": 3,
+        "meaning": "Клиент сам выбирает, с чего начать: с любимого мастера, услуги или удобного времени.",
+        "example": "Постоянный клиент начинает с Оли. Другой клиент начинает со свободного времени сегодня вечером."
+      },
+      {
+        "code": "П4",
+        "title": "Расписание групп: начать с даты и конкретного занятия",
+        "detail": "",
+        "score": 5,
+        "meaning": "Первым экраном идёт расписание классов, а не каталог услуг.",
+        "example": "Клиент видит все занятия на субботу и выбирает «Стретчинг, 11:30» по расписанию."
+      },
+      {
+        "code": "П5",
+        "title": "Фирменное оформление: логотип, цвета и информация о бизнесе",
+        "detail": "",
+        "score": 2,
+        "meaning": "Публичная страница использует фирменные цвета, логотип и данные бизнеса.",
+        "example": "Студия добавляет свой логотип, фото и адрес. Клиент узнаёт её после перехода из соцсетей."
+      },
+      {
+        "code": "П6",
+        "title": "White label: убрать бренд «Ritmica» из клиентского интерфейса",
+        "detail": "",
+        "score": 7,
+        "meaning": "Клиентская форма выглядит как продукт самого бизнеса, включая скрытие бренда «Ritmica».",
+        "example": "Сеть под своей маркой запускает бронирование и хочет, чтобы клиент видел только её оформление."
+      }
+    ]
+  },
+  {
+    "category": "market",
+    "title": "Находки у других сервисов",
+    "items": [
+      {
+        "code": "Д1",
+        "title": "Картинка со свободными окошками на неделю из календаря, с отбором слотов и шаблоном",
+        "detail": "Пример: DIKIDI · Bookable",
+        "score": 3,
+        "meaning": "Сервис делает картинку со свободным временем из календаря на дату публикации.",
+        "example": "Мастер выбирает окна на ближайшую неделю и публикует готовую картинку в сторис."
+      },
+      {
+        "code": "Д2",
+        "title": "Готовый текст поста с окошками и отдельной ссылкой на живое расписание",
+        "detail": "Пример: Mira",
+        "score": 3,
+        "meaning": "Сервис готовит текст для мессенджера и ссылку, где видно время, доступное прямо сейчас.",
+        "example": "Мастер отправляет сообщение «Свободно: вторник 15:00, четверг 18:00» со ссылкой. Если вторник заняли, по ссылке остались только актуальные окна."
+      },
+      {
+        "code": "Д3",
+        "title": "Самостоятельная постановка клиента в очередь на конкретное групповое занятие",
+        "detail": "Пример: Mindbody на сайте студии ori",
+        "score": 5,
+        "meaning": "Если класс заполнен, клиент самостоятельно оставляет заявку именно на это занятие.",
+        "example": "Вечерний пилатес распродан. Клиент нажимает «В лист ожидания» в расписании и ждёт освобождения места."
+      },
+      {
+        "code": "Д4",
+        "title": "Автоматический перевод из очереди в подтверждённое место после отмены",
+        "detail": "Пример: Правила студии Fleur на Mindbody",
+        "score": 7,
+        "meaning": "При отмене система сама даёт место следующему человеку из очереди по правилам студии.",
+        "example": "Клиент отменяет йогу, и первый человек в очереди получает место и уведомление без действий администратора."
+      },
+      {
+        "code": "Д5",
+        "title": "SMS об освободившемся месте со ссылкой, по которой клиент сам забирает слот",
+        "detail": "Пример: Acuity",
+        "score": 7,
+        "meaning": "При отмене система предлагает место по ссылке. Запись появляется, только когда клиент её подтвердит.",
+        "example": "Клиент получает SMS «Освободилось место в 19:00». Нажимает ссылку и сам бронирует, пока место доступно."
+      }
+    ]
+  }
+]</script>
+<script>
+"use strict";
+
+const data = JSON.parse(document.querySelector("#feature-data").textContent);
+const features = data.flatMap(group => group.items);
+const choices = {
+  take: "Берём",
+  later: "Позже",
+  skip: "Лишнее",
+};
+const storageKey = "kogda.feature-selection.v1";
+function scoreBand(score) {
+  if (score <= 2) return "base";
+  if (score <= 5) return "common";
+  if (score <= 7) return "special";
+  return "rare";
+}
+const decisionOrder = Object.keys(choices);
+const ui = {
+  categories: document.querySelector(".categories"),
+  search: document.querySelector("#search"),
+  scoreFilter: document.querySelector("#score-filter"),
+  groups: document.querySelector("#groups"),
+  empty: document.querySelector("#empty"),
+  progress: document.querySelector("#progress"),
+  progressLabel: document.querySelector("#progress-label"),
+  totals: document.querySelector("#totals"),
+  generalNote: document.querySelector("#general-note"),
+  output: document.querySelector("#output"),
+  notice: document.querySelector("#notice"),
+  storageMessage: document.querySelector("#storage-message"),
+};
+const groupTemplate = document.querySelector("#group-template");
+const itemTemplate = document.querySelector("#item-template");
+
+function readDraft() {
+  try {
+    const draft = JSON.parse(localStorage.getItem(storageKey));
+    const entries = Object.fromEntries(features.flatMap(({ code }) => {
+      const entry = draft?.entries?.[code];
+      if (!entry || typeof entry !== "object") return [];
+      return [[code, {
+        choice: decisionOrder.includes(entry.choice) ? entry.choice : "",
+        note: typeof entry.note === "string" ? entry.note : "",
+      }]];
+    }));
+    return { entries, generalNote: typeof draft?.generalNote === "string" ? draft.generalNote : "" };
+  } catch (error) {
+    if (error.name !== "SyntaxError") ui.storageMessage.hidden = false;
+    return { entries: {}, generalNote: "" };
+  }
+}
+
+const draft = readDraft();
+let category = "all";
+const views = [];
+const groupViews = [];
+
+function entryFor(code) {
+  return draft.entries[code] ?? { choice: "", note: "" };
+}
+
+function save() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(draft));
+  } catch {
+    ui.storageMessage.hidden = false;
+  }
+  ui.notice.textContent = "";
+  renderSummary();
+}
+
+function makeItem(item) {
+  const element = itemTemplate.content.firstElementChild.cloneNode(true);
+  const name = element.querySelector(".name");
+  const description = element.querySelector(".detail");
+  const score = element.querySelector(".score");
+  const band = scoreBand(item.score);
+  const choiceGroup = element.querySelector(".options");
+  const buttons = Array.from(choiceGroup.querySelectorAll("button"));
+  const note = element.querySelector(".note");
+  const noteToggle = note.querySelector("summary");
+  const noteField = note.querySelector("textarea");
+  name.textContent = item.title;
+  name.id = "feature-" + item.code;
+  element.querySelector(".code").textContent = item.code;
+  element.querySelector(".meaning").textContent = item.meaning;
+  element.querySelector(".example span").textContent = item.example;
+  score.textContent = item.score + "/10";
+  score.dataset.band = band;
+  score.setAttribute("aria-label", "Специфичность " + item.score + " из 10");
+  description.textContent = item.detail;
+  description.hidden = !item.detail || !item.code.startsWith("Д");
+  choiceGroup.setAttribute("aria-labelledby", name.id);
+  noteField.setAttribute("aria-label", "Заметка к " + item.code + " — " + item.title);
+
+  function update() {
+    const current = entryFor(item.code);
+    for (const button of buttons) {
+      button.setAttribute("aria-pressed", String(current.choice === button.dataset.choice));
+    }
+    noteToggle.textContent = current.note.trim() ? "Заметка добавлена" : "Добавить заметку";
+  }
+
+  choiceGroup.addEventListener("click", event => {
+    const button = event.target.closest("button[data-choice]");
+    if (!button) return;
+    const current = entryFor(item.code);
+    draft.entries[item.code] = {
+      ...current,
+      choice: current.choice === button.dataset.choice ? "" : button.dataset.choice,
+    };
+    update();
+    save();
+  });
+  noteField.value = entryFor(item.code).note;
+  note.open = Boolean(noteField.value.trim());
+  noteField.addEventListener("input", () => {
+    draft.entries[item.code] = { ...entryFor(item.code), note: noteField.value };
+    update();
+    save();
+  });
+  update();
+  const view = {
+    element,
+    code: item.code,
+    band,
+    queryText: [item.code, item.title, item.detail, item.meaning, item.example]
+      .join(" ").toLocaleLowerCase("ru"),
+  };
+  views.push(view);
+  return view;
+}
+
+for (const [index, group] of data.entries()) {
+  const element = groupTemplate.content.firstElementChild.cloneNode(true);
+  element.open = index === 0;
+  element.querySelector(".group-label").textContent = group.title;
+  const container = element.querySelector(".items");
+  const members = group.items.map(makeItem);
+  container.append(...members.map(view => view.element));
+  ui.groups.append(element);
+  groupViews.push({ element, group, members, counter: element.querySelector(".group-count") });
+}
+
+const totals = {};
+for (const [key, label] of Object.entries({ ...choices, pending: "Без решения" })) {
+  const item = document.createElement("span");
+  item.className = "total " + key;
+  ui.totals.append(item);
+  totals[key] = { element: item, label };
+}
+
+function applyFilters() {
+  const terms = ui.search.value.toLocaleLowerCase("ru").trim().split(/\s+/).filter(Boolean);
+  const band = ui.scoreFilter.value;
+  let visible = 0;
+  for (const { element, group, members } of groupViews) {
+    const inCategory = category === "all" || group.category === category;
+    let matching = 0;
+    for (const member of members) {
+      const matches = inCategory && (band === "all" || band === member.band) &&
+        terms.every(term => member.queryText.includes(term));
+      member.element.hidden = !matches;
+      if (matches) matching++;
+    }
+    element.hidden = matching === 0;
+    if (matching && (category !== "all" || band !== "all" || terms.length)) element.open = true;
+    visible += matching;
+  }
+  ui.empty.hidden = visible > 0;
+}
+
+function makeSummary(counts) {
+  const lines = [
+    "# Выбор функций «Ritmica»",
+    "",
+    "Отмечено " + (features.length - counts.pending) + " из " + features.length +
+      ". Без решения " + counts.pending + ".",
+  ];
+  for (const decision of decisionOrder) {
+    if (!counts[decision]) continue;
+    lines.push("", "## " + choices[decision], "");
+    for (const group of data) {
+      const selected = group.items.filter(item => entryFor(item.code).choice === decision);
+      if (!selected.length) continue;
+      lines.push("### " + group.title, "");
+      lines.push(...selected.map(item => "- " + item.code + " — " + item.title), "");
+    }
+  }
+  const noted = features.filter(item => entryFor(item.code).note.trim());
+  if (noted.length || draft.generalNote.trim()) {
+    lines.push("", "## Уточнения", "");
+    if (draft.generalNote.trim()) lines.push(draft.generalNote.trim(), "");
+    for (const item of noted) {
+      const note = entryFor(item.code).note.trim().replace(/\n/g, "\n  ");
+      lines.push("- " + item.code + " — " + item.title + " — " + note);
+    }
+  }
+  return lines.join("\n").trim() + "\n";
+}
+
+function renderSummary() {
+  const counts = { take: 0, later: 0, skip: 0, pending: 0 };
+  for (const view of views) counts[entryFor(view.code).choice || "pending"]++;
+  for (const { members, counter } of groupViews) {
+    const marked = members.filter(view => entryFor(view.code).choice).length;
+    counter.textContent = marked + " из " + members.length;
+  }
+  for (const [key, total] of Object.entries(totals)) {
+    total.element.textContent = total.label + " · " + counts[key];
+  }
+  ui.progress.value = features.length - counts.pending;
+  ui.progressLabel.textContent = ui.progress.value + " из " + features.length + " отмечено";
+  ui.output.value = makeSummary(counts);
+}
+
+ui.categories.addEventListener("click", event => {
+  const selected = event.target.closest("button[data-filter]");
+  if (!selected) return;
+  category = selected.dataset.filter;
+  for (const button of ui.categories.querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", String(button === selected));
+  }
+  applyFilters();
+});
+ui.search.addEventListener("input", applyFilters);
+ui.scoreFilter.addEventListener("change", applyFilters);
+ui.generalNote.value = draft.generalNote;
+ui.generalNote.addEventListener("input", () => {
+  draft.generalNote = ui.generalNote.value;
+  save();
+});
+document.querySelector("#copy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(ui.output.value);
+    ui.notice.textContent = "Итог скопирован. Вставьте его в чат.";
+  } catch {
+    ui.output.focus();
+    ui.output.select();
+    try {
+      if (document.execCommand("copy")) {
+        ui.notice.textContent = "Итог скопирован. Вставьте его в чат.";
+        return;
+      }
+    } catch {
+      // The selection remains available for manual copying.
+    }
+    ui.notice.textContent = "Текст выделен. Скопируйте его через Ctrl+C или ⌘C.";
+  }
+});
+document.querySelector("#download").addEventListener("click", () => {
+  const url = URL.createObjectURL(new Blob([ui.output.value], { type: "text/markdown;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "ritmica-feature-selection.md";
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  ui.notice.textContent = "Итог подготовлен к скачиванию.";
+});
+ui.progress.max = features.length;
+applyFilters();
+renderSummary();
+</script>
+</body>
+</html>

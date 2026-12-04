@@ -1,0 +1,422 @@
+defmodule Ritmica.Scheduling do
+  @moduledoc "Branch schedules, group sessions and public or staff availability."
+  import Ecto.Changeset
+  import Ecto.Query
+
+  alias Ritmica.{Access, Audit, Repo}
+  alias Ritmica.Identity.Membership
+
+  alias Ritmica.Scheduling.{
+    Calendar,
+    Occupancy,
+    Offers,
+    Projection,
+    Recurrence,
+    Rule,
+    Scope,
+    Series,
+    Session
+  }
+
+  def list_rules(actor, org, branch_id, performer_id) when is_integer(performer_id) do
+    scoped_schedule(actor, org, branch_id, performer_id, :read, fn branch ->
+      {:ok,
+       Repo.all(
+         from(r in Rule,
+           where: r.branch_id == ^branch.id and r.performer_id == ^performer_id,
+           order_by: r.id
+         )
+       )}
+    end)
+  end
+
+  def save_rule(actor, org, branch_id, performer_id, attrs, id \\ nil)
+      when is_integer(performer_id) and is_map(attrs) and (is_nil(id) or is_integer(id)) do
+    scoped_schedule(actor, org, branch_id, performer_id, :write, fn branch ->
+      with {:ok, old} <- find_rule(org, branch.id, performer_id, id),
+           {:ok, rule} <- Repo.insert_or_update(Rule.changeset(old, attrs)),
+           :ok <- Projection.invalidate_rules(if old.id, do: [old, rule], else: [rule]),
+           {:ok, _} <- Audit.record(actor, org, "schedule_rule.saved", rule.id) do
+        {:ok, rule}
+      end
+    end)
+  end
+
+  def delete_rule(actor, org, branch_id, performer_id, id)
+      when is_integer(performer_id) and is_integer(id) do
+    scoped_schedule(actor, org, branch_id, performer_id, :write, fn branch ->
+      with {:ok, rule} <- find_rule(org, branch.id, performer_id, id),
+           {:ok, _} <- Repo.delete(rule),
+           :ok <- Projection.invalidate_rules([rule]),
+           {:ok, _} <- Audit.record(actor, org, "schedule_rule.deleted", rule.id) do
+        {:ok, rule}
+      end
+    end)
+  end
+
+  def availability(actor, org, branch_id, service_id, %Date{} = day, performer \\ :any) do
+    Access.run(actor, org, :member, fn membership ->
+      available(membership, org, branch_id, service_id, day, performer)
+    end)
+  end
+
+  def public_availability(slug, branch_id, service_id, %Date{} = day, performer \\ :any) do
+    Repo.transact(fn ->
+      with {:ok, org} <- Scope.public_organization(slug),
+           :ok <- Scope.allow_public(org.id) do
+        available(:public, org.id, branch_id, service_id, day, performer)
+      end
+    end)
+  end
+
+  defp available(scope, org, branch_id, service_id, day, performer)
+       when is_integer(service_id) and (performer == :any or is_integer(performer)) do
+    with {:ok, branch} <- Scope.branch(scope, org, branch_id) do
+      now = DateTime.utc_now()
+
+      if Date.diff(day, Calendar.local_date(now, branch)) in 0..branch.booking_horizon_days do
+        offers = Offers.for_service(branch, service_id, performer, scope)
+        Scope.lock_performers(org, Enum.map(offers, & &1.performer_id), :read)
+
+        slots =
+          offers
+          |> Enum.flat_map(&slots(branch, &1, day, now))
+          |> Enum.sort_by(&{DateTime.to_unix(&1.starts_at, :microsecond), &1.performer_id})
+
+        {:ok, %{slots: slots, sessions: sessions(branch, service_id, day, offers, now)}}
+      else
+        {:ok, %{slots: [], sessions: []}}
+      end
+    end
+  end
+
+  defp available(_, _, _, _, _, _), do: {:error, :invalid_selection}
+
+  defp slots(branch, offer, day, now) do
+    today = Projection.read(branch, offer.performer_id, day)
+    step = branch.booking_step_minutes
+
+    if today == [] do
+      []
+    else
+      0..1439//step
+      |> Enum.flat_map(fn minute ->
+        Calendar.local_times(day, Time.add(~T[00:00:00], minute, :minute), branch)
+      end)
+      |> Enum.filter(&Calendar.in_booking_window?(&1, branch, now))
+      |> Enum.flat_map(fn starts_at ->
+        ends_at = DateTime.add(starts_at, offer.duration_minutes, :minute)
+        span = Calendar.occupied_span(starts_at, ends_at, offer)
+
+        fits =
+          Calendar.fits?(branch, span, fn
+            ^day -> today
+            adjacent -> Projection.read(branch, offer.performer_id, adjacent)
+          end)
+
+        if fits, do: [Map.merge(offer, %{starts_at: starts_at, ends_at: ends_at})], else: []
+      end)
+    end
+  end
+
+  defp sessions(branch, service_id, day, offers, now) do
+    {left, right} = Calendar.bounds(day, branch)
+    by_performer = Map.new(offers, &{&1.performer_id, &1})
+
+    query =
+      from(s in Session,
+        as: :session,
+        where:
+          not exists(
+            from(i in Ritmica.Payments.ShiftItem, where: i.session_id == parent_as(:session).id)
+          ) and
+            s.branch_id == ^branch.id and s.service_id == ^service_id and
+            s.performer_id in ^Map.keys(by_performer) and s.starts_at >= ^left and
+            s.starts_at < ^right and is_nil(s.cancelled_at)
+      )
+
+    query = Session.with_seat_count(query)
+
+    for {session, taken} <- Repo.all(query),
+        Calendar.in_booking_window?(session.starts_at, branch, now) do
+      Map.merge(by_performer[session.performer_id], %{
+        session_id: session.id,
+        series_id: session.series_id,
+        starts_at: session.starts_at,
+        ends_at: session.ends_at,
+        duration_minutes: DateTime.diff(session.ends_at, session.starts_at, :minute),
+        buffer_before_minutes: session.buffer_before_minutes,
+        buffer_after_minutes: session.buffer_after_minutes,
+        capacity: session.capacity,
+        remaining: session.capacity - taken
+      })
+    end
+  end
+
+  def create_series(actor, org, branch_id, service_id, attrs)
+      when is_integer(service_id) and is_map(attrs) do
+    Access.run(actor, org, :member, fn member ->
+      with :ok <- manage_series(member),
+           {:ok, branch} <- Scope.branch(member, org, branch_id),
+           {:ok, specs} <- weekly_specs(branch, attrs),
+           {:ok, series} <- save_series(branch, service_id, attrs),
+           {:ok, sessions} <- insert_sessions(series, branch, specs),
+           {:ok, _} <- Audit.record(actor, org, "class_series.created", series.id) do
+        {:ok, %{series: series, sessions: sessions}}
+      end
+    end)
+  end
+
+  def add_sessions(actor, org, series_id, specs) when is_integer(series_id) do
+    Access.run(actor, org, :member, fn member ->
+      with :ok <- manage_series(member),
+           {:ok, series} <- Access.found(Repo.get_by(Series, organization_id: org, id: series_id)),
+           {:ok, branch} <- Scope.branch(member, org, series.branch_id),
+           :ok <- lock_series(series),
+           {:ok, sessions} <- insert_sessions(series, branch, specs),
+           {:ok, _} <- Audit.record(actor, org, "class_series.sessions_added", series.id) do
+        {:ok, sessions}
+      end
+    end)
+  end
+
+  def replace_trainer(actor, org, series_id, selection, performer_id)
+      when is_integer(series_id) and is_integer(performer_id) do
+    Access.run(actor, org, :member, fn member ->
+      with :ok <- manage_series(member),
+           {:ok, series} <- Access.found(Repo.get_by(Series, organization_id: org, id: series_id)),
+           {:ok, branch} <- Scope.branch(member, org, series.branch_id),
+           :ok <- lock_series(series),
+           {:ok, sessions} <- selected_sessions(series, branch, selection),
+           {:ok, updated} <- replace_sessions(branch, sessions, performer_id),
+           {:ok, _} <- Audit.record(actor, org, "class_series.trainer_replaced", series.id) do
+        {:ok, updated}
+      end
+    end)
+  end
+
+  @doc false
+  def note_target(member, :session, id) when is_integer(id) do
+    with {:ok, session} <-
+           Access.found(Repo.get_by(Session, organization_id: member.organization_id, id: id)),
+         {:ok, _} <- Access.branch(member, session.branch_id),
+         true <- Scope.performer_allowed?(member, session.performer_id) do
+      {:ok, session}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
+  def note_target(member, :series, id) when is_integer(id) do
+    with {:ok, series} <-
+           Access.found(Repo.get_by(Series, organization_id: member.organization_id, id: id)),
+         {:ok, _} <- Access.branch(member, series.branch_id),
+         true <- series_allowed?(member, series) do
+      {:ok, series}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
+  def note_target(_, _, _), do: {:error, :not_found}
+
+  defp series_allowed?(%Membership{role: :performer} = member, series) do
+    ids = from(p in Scope.performers(member), select: p.id)
+
+    Repo.exists?(
+      from(s in Session, where: s.series_id == ^series.id and s.performer_id in subquery(ids))
+    )
+  end
+
+  defp series_allowed?(_, _), do: true
+
+  defp scoped_schedule(actor, org, branch_id, performer_id, mode, fun) do
+    Access.run(actor, org, :member, fn member ->
+      with {:ok, branch} <- Scope.branch(member, org, branch_id),
+           true <-
+             Scope.performer_allowed?(member, performer_id) and
+               Scope.assigned?(branch, performer_id) do
+        Scope.lock_performers(org, [performer_id], mode)
+
+        if Scope.performer_allowed?(member, performer_id),
+          do: fun.(branch),
+          else: {:error, :not_found}
+      else
+        false -> {:error, :not_found}
+        error -> error
+      end
+    end)
+  end
+
+  defp find_rule(org, branch_id, performer_id, nil),
+    do: {:ok, %Rule{organization_id: org, branch_id: branch_id, performer_id: performer_id}}
+
+  defp find_rule(org, branch_id, performer_id, id),
+    do:
+      Access.found(
+        Repo.get_by(Rule,
+          organization_id: org,
+          branch_id: branch_id,
+          performer_id: performer_id,
+          id: id
+        )
+      )
+
+  defp manage_series(%Membership{role: role}) when role in [:owner, :admin], do: :ok
+  defp manage_series(_), do: {:error, :forbidden}
+
+  defp weekly_specs(branch, %{
+         weekly: %{first_day: day, time: time, count: count} = weekly,
+         performer_id: performer,
+         capacity: capacity
+       }) do
+    with {:ok, starts} <-
+           Recurrence.weekly(branch, day, time, count, Map.get(weekly, :every_weeks, 1)) do
+      {:ok, Enum.map(starts, &%{starts_at: &1, performer_id: performer, capacity: capacity})}
+    end
+  end
+
+  defp weekly_specs(_, %{sessions: sessions}), do: {:ok, sessions}
+  defp weekly_specs(_, _), do: {:error, :invalid_sessions}
+
+  defp save_series(branch, service_id, attrs) do
+    %Series{organization_id: branch.organization_id, branch_id: branch.id, service_id: service_id}
+    |> cast(Map.take(attrs, [:name]), [:name])
+    |> validate_required(:name)
+    |> validate_length(:name, max: 160)
+    |> foreign_key_constraint(:service_id, name: :class_series_service_id_fkey)
+    |> Repo.insert()
+  end
+
+  defp lock_series(series) do
+    Repo.one!(from(s in Series, where: s.id == ^series.id, lock: "FOR NO KEY UPDATE"))
+    :ok
+  end
+
+  defp insert_sessions(series, branch, specs) when is_list(specs) and length(specs) in 1..104 do
+    if Enum.all?(specs, &valid_spec?/1) do
+      Scope.lock_performers(series.organization_id, Enum.map(specs, & &1.performer_id), :write)
+      apply_each(specs, &insert_session(series, branch, &1))
+    else
+      {:error, :invalid_sessions}
+    end
+  end
+
+  defp insert_sessions(_, _, _), do: {:error, :invalid_sessions}
+
+  defp valid_spec?(%{starts_at: %DateTime{}, performer_id: p, capacity: c}),
+    do: is_integer(p) and is_integer(c) and c in 1..2_147_483_647
+
+  defp valid_spec?(_), do: false
+
+  defp insert_session(series, branch, spec) do
+    starts_at = Calendar.utc(spec.starts_at)
+
+    with false <-
+           Repo.exists?(
+             from(s in Session, where: s.series_id == ^series.id and s.starts_at == ^starts_at)
+           ),
+         [offer] <-
+           Offers.for_service(branch, series.service_id, spec.performer_id, :system, true),
+         ends_at = DateTime.add(starts_at, offer.duration_minutes, :minute),
+         span = Calendar.occupied_span(starts_at, ends_at, offer),
+         true <- fits?(branch, spec.performer_id, span),
+         {:ok, occupancy} <- Occupancy.reserve(branch, spec.performer_id, span),
+         {:ok, session} <-
+           Repo.insert(%Session{
+             organization_id: series.organization_id,
+             branch_id: branch.id,
+             service_id: series.service_id,
+             series_id: series.id,
+             performer_id: spec.performer_id,
+             capacity: spec.capacity,
+             starts_at: starts_at,
+             ends_at: ends_at,
+             occupancy_id: occupancy.id,
+             buffer_before_minutes: offer.buffer_before_minutes,
+             buffer_after_minutes: offer.buffer_after_minutes
+           }) do
+      {:ok, session, [occupancy]}
+    else
+      _ -> {:error, :unavailable}
+    end
+  end
+
+  defp selected_sessions(series, branch, selection) do
+    query =
+      from(s in Session,
+        where:
+          s.series_id == ^series.id and s.starts_at > ^DateTime.utc_now() and
+            is_nil(s.cancelled_at),
+        order_by: s.id,
+        lock: "FOR NO KEY UPDATE"
+      )
+
+    query =
+      case selection do
+        {:session, id} when is_integer(id) ->
+          from(s in query, where: s.id == ^id)
+
+        {:from, %Date{} = day} ->
+          {starts_at, _} = Calendar.bounds(day, branch)
+          from(s in query, where: s.starts_at >= ^starts_at)
+
+        _ ->
+          from(s in query, where: false)
+      end
+
+    case Repo.all(query) do
+      [] -> {:error, :not_found}
+      sessions -> {:ok, sessions}
+    end
+  end
+
+  defp replace_sessions(branch, sessions, performer_id) do
+    ids = [performer_id | Enum.map(sessions, & &1.performer_id)]
+    Scope.lock_performers(branch.organization_id, ids, :write)
+
+    case Offers.for_service(branch, hd(sessions).service_id, performer_id, :system, true) do
+      [_] -> apply_each(sessions, &replace_session(branch, &1, performer_id))
+      [] -> {:error, :not_found}
+    end
+  end
+
+  defp replace_session(_, %Session{performer_id: id} = session, id), do: {:ok, session, []}
+
+  defp replace_session(branch, session, performer_id) do
+    old = Repo.get!(Occupancy, session.occupancy_id)
+    span = {old.starts_at, old.ends_at}
+
+    with true <- fits?(branch, performer_id, span),
+         {:ok, updated} <-
+           old
+           |> change(performer_id: performer_id)
+           |> exclusion_constraint(:performer_id, name: :performer_occupancies_no_overlap)
+           |> Repo.update(mode: :savepoint),
+         {:ok, session} <- session |> change(performer_id: performer_id) |> Repo.update() do
+      {:ok, session, [old, updated]}
+    else
+      _ -> {:error, :unavailable}
+    end
+  end
+
+  defp apply_each(items, fun) do
+    results = Enum.map(items, &{&1, fun.(&1)})
+
+    case for({item, {:error, _}} <- results, do: item.starts_at) do
+      [] ->
+        {sessions, spans} =
+          Enum.unzip(for {_, {:ok, session, spans}} <- results, do: {session, spans})
+
+        :ok = Projection.invalidate_spans(List.flatten(spans))
+        {:ok, sessions}
+
+      conflicts ->
+        {:error, {:unavailable, conflicts}}
+    end
+  end
+
+  @doc false
+  def fits?(branch, performer_id, span),
+    do: Calendar.fits?(branch, span, &Calendar.free(branch, performer_id, &1))
+end

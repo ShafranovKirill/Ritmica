@@ -1,0 +1,551 @@
+defmodule Ritmica.PaymentsTest do
+  use Ritmica.DataCase, async: false
+
+  import Ecto.Query
+  import Ritmica.SchedulingFixtures
+  import Plug.Test
+
+  alias Ritmica.{
+    Bookings,
+    Certificates,
+    Organizations,
+    Passes,
+    Payments,
+    Publication,
+    Repo,
+    ShiftCancellations
+  }
+
+  alias Ritmica.Payments.{
+    Attempt,
+    CashEntry,
+    Decision,
+    Fiscal,
+    Inbox,
+    Pass,
+    Receipt,
+    Refund,
+    Refunds,
+    Share,
+    Visit,
+    Worker,
+    YooKassa
+  }
+
+  alias Ritmica.Scheduling.{Booking, Event}
+
+  defmodule Provider do
+    @behaviour Ritmica.Payments.Provider
+    def create(kind, store, key, payload),
+      do: Process.get(:provider).({:create, kind, store, key, payload})
+
+    def fetch(kind, store, id), do: Process.get(:provider).({:fetch, kind, store, id})
+    def event(body), do: YooKassa.event(body)
+  end
+
+  setup do
+    original = Application.get_env(:ritmica, :payment_adapters)
+    Application.put_env(:ritmica, :payment_adapters, %{"fixture" => Provider})
+
+    on_exit(fn ->
+      if original do
+        Application.put_env(:ritmica, :payment_adapters, original)
+      else
+        Application.delete_env(:ritmica, :payment_adapters)
+      end
+    end)
+
+    s = studio("payment-studio")
+    public!(s)
+    {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:online_booking, :payments])
+    trainer = performer(s)
+    shift(s, trainer)
+    {:ok, store} = register(s)
+    %{s: s, trainer: trainer, store: store}
+  end
+
+  test "inactive admission, exact shares, webhook before create response, wrong store and amount, block disable",
+       ctx do
+    %{s: s, trainer: trainer, store: store} = ctx
+
+    assert {:error, :inactive_store} =
+             Payments.set_prepaid(s.owner.id, s.org.id, s.service.id, %{store_id: store.id})
+
+    activate(ctx)
+    requests = class_requests(s, trainer)
+    assert {:ok, checkout} = public(s, "three", requests)
+    assert checkout.status == :pending
+    assert {:ok, ^checkout} = public(s, "three", requests)
+    attempt = get_attempt(checkout)
+    shares = Payments.shares(attempt)
+    assert length(shares) == 3
+    assert Enum.sum(Enum.map(shares, & &1.amount_minor)) == attempt.amount_minor
+    assert Enum.all?(shares, &Repo.get!(Booking, &1.booking_id).payment_hold)
+    assert Repo.aggregate(Event, :count) == 0
+
+    payload = success(attempt, store)
+
+    assert {:error, :provider_mismatch} =
+             Payments.settle(attempt, put_in(payload["recipient"]["account_id"], "999"))
+
+    assert {:error, :provider_mismatch} =
+             Payments.settle(attempt, put_in(payload["amount"]["value"], "0.01"))
+
+    assert {:error, :provider_mismatch} =
+             Payments.settle(attempt, Map.put(payload, "test", false))
+
+    {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:online_booking])
+
+    assert {:error, :block_disabled} =
+             public(s, "new-payment", [selection(s, moment(s, ~T[16:00:00]), trainer)])
+
+    Process.put(:provider, fn
+      {:create, :payment, _, key, data} ->
+        assert key == attempt.reference
+        assert data["amount"] == payload["amount"]
+        assert {:ok, _} = Payments.webhook(store.webhook_token, event(payload))
+        assert :ok = job(:inbox, Repo.one!(Inbox).id)
+        {:ok, Map.put(payload, "status", "pending")}
+
+      {:fetch, :payment, _, id} ->
+        assert id == payload["id"]
+        {:ok, payload}
+    end)
+
+    assert :ok = job(:payment, attempt.id)
+    assert {:ok, :duplicate} = Payments.webhook(store.webhook_token, event(payload))
+    assert :ok = job(:payment, attempt.id)
+    assert {:ok, %{status: :succeeded}} = Payments.status(checkout.payment_reference)
+    assert Repo.aggregate(CashEntry, :count) == 1
+    assert Repo.aggregate(Receipt, :count) == 1
+    assert Repo.aggregate(Event, :count) == 3
+    assert Enum.all?(shares, &(not Repo.get!(Booking, &1.booking_id).payment_hold))
+  end
+
+  test "published final step creates a hold and deadlines release the last seat with one late refund",
+       ctx do
+    %{s: s, trainer: trainer, store: store} = ctx
+    activate(ctx)
+    {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, %{})
+    {:ok, _} = Publication.publish(s.operator.id, s.org.id)
+    form = conn(:get, "/public/#{s.org.slug}/form") |> RitmicaWeb.Endpoint.call([])
+    assert form.status == 200
+
+    assert %{"data" => %{"prepayment" => [%{"available" => true, "service_id" => service_id}]}} =
+             Jason.decode!(form.resp_body)
+
+    assert service_id == s.service.id
+
+    [selection | _] = class_requests(s, trainer)
+    body = %{name: "Guest", phone: "+79999991234", requests: [selection]} |> Jason.encode!()
+
+    conn =
+      conn(:post, "/public/#{s.org.slug}/form/bookings", body)
+      |> Plug.Conn.put_req_header("content-type", "application/json")
+      |> Plug.Conn.put_req_header("idempotency-key", "held")
+      |> RitmicaWeb.Endpoint.call([])
+
+    assert conn.status == 200
+    %{"data" => %{"payment_reference" => reference}} = Jason.decode!(conn.resp_body)
+    attempt = Repo.get_by!(Attempt, reference: reference)
+    assert DateTime.diff(attempt.release_at, attempt.expires_at) == 300
+
+    assert DateTime.diff(attempt.expires_at, attempt.inserted_at) == 599 or
+             DateTime.diff(attempt.expires_at, attempt.inserted_at) == 600
+
+    assert {:error, {:unavailable, _}} =
+             Bookings.book(s.owner.id, s.org.id, "while-held", s.customer.id, [selection])
+
+    Process.put(:provider, fn {:create, :payment, _, _, _} -> {:error, :provider_unavailable} end)
+    assert {:snooze, 30} = job(:payment, attempt.id)
+    now = DateTime.utc_now()
+    update_times(attempt, DateTime.add(now, -1), DateTime.add(now, 270))
+    assert {:ok, %{status: :reconciling}} = Payments.status(reference)
+    assert {:snooze, 30} = job(:payment, attempt.id)
+
+    assert {:error, {:unavailable, _}} =
+             Bookings.book(s.owner.id, s.org.id, "still-held", s.customer.id, [selection])
+
+    update_times(attempt, DateTime.add(now, -302), DateTime.add(now, -2))
+    assert :ok = job(:expire, attempt.id)
+
+    assert {:ok, [next]} =
+             Bookings.book(s.owner.id, s.org.id, "after-release", s.customer.id, [selection])
+
+    payload = success(attempt, store)
+    assert {:ok, _} = Payments.settle(attempt, payload)
+    assert {:ok, _} = Payments.settle(attempt, payload)
+    assert [%{amount_minor: amount, operation: "late"}] = Repo.all(Refund)
+    assert amount == attempt.amount_minor
+    assert Repo.get!(Booking, next).status == :confirmed
+    assert {:ok, %{status: :refund_due}} = Payments.status(reference)
+  end
+
+  test "studio cancels one of three, retries refund and reconciles fiscal receipts after block and store disabled",
+       ctx do
+    %{s: s, trainer: trainer, store: store} = ctx
+    {:ok, fiscal_store} = register(s, "124", %{"mode" => "provider", "vat_code" => 1})
+    activate(%{ctx | store: fiscal_store})
+    {:ok, checkout} = public(s, "paid-batch", class_requests(s, trainer))
+    attempt = get_attempt(checkout)
+    {:ok, _} = Payments.settle(attempt, success(attempt, fiscal_store))
+    [first | others] = Payments.shares(attempt)
+    {:ok, _} = Payments.set_store_active(s.operator.id, s.org.id, fiscal_store.id, false)
+    {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:online_booking])
+
+    assert {:ok, [_]} =
+             Bookings.cancel(s.owner.id, s.org.id, "studio-cancel", first.booking_id, "studio")
+
+    assert {:ok, [_]} =
+             Bookings.cancel(s.owner.id, s.org.id, "studio-cancel", first.booking_id, "studio")
+
+    assert %{amount_minor: amount} = refund = Repo.one!(Refund)
+    assert amount == first.amount_minor
+    assert Enum.all?(others, &(Repo.get!(Booking, &1.booking_id).status == :confirmed))
+    assert is_nil(Repo.one(from(a in Attempt, where: a.store_id == ^store.id)))
+
+    Process.put(:provider, fn
+      {:create, :refund, source, key, data} ->
+        assert source.id == fiscal_store.id
+        assert refund.reference == key
+        assert data["amount"] == YooKassa.amount(amount, "RUB")
+
+        refund_payload = %{
+          "id" => "refund-1",
+          "payment_id" => data["payment_id"],
+          "status" => "succeeded",
+          "amount" => data["amount"],
+          "metadata" => data["metadata"]
+        }
+
+        assert {:ok, _} =
+                 Payments.webhook(
+                   source.webhook_token,
+                   %{
+                     "type" => "notification",
+                     "event" => "refund.succeeded",
+                     "object" => refund_payload
+                   }
+                 )
+
+        assert :ok = job(:inbox, Repo.get_by!(Inbox, kind: :refund).id)
+        {:ok, Map.put(refund_payload, "status", "pending")}
+
+      {:fetch, :refund, _, "refund-1"} ->
+        {:ok,
+         %{
+           "id" => "refund-1",
+           "payment_id" => "pay-#{attempt.id}",
+           "status" => "succeeded",
+           "amount" => YooKassa.amount(amount, "RUB"),
+           "metadata" => %{"ritmica_refund" => refund.reference}
+         }}
+
+      {:create, :receipt, source, _, data} ->
+        assert source.id == fiscal_store.id
+        link = Map.take(data, ["payment_id", "refund_id", "type", "items"])
+        {:ok, Map.merge(link, %{"id" => "receipt-" <> data["type"], "status" => "succeeded"})}
+    end)
+
+    assert :ok = job(:refund, refund.id)
+    assert :ok = job(:refund, refund.id)
+    assert Repo.aggregate(CashEntry, :count) == 2
+    receipts = Repo.all(Receipt)
+    assert Enum.sort(Enum.map(receipts, & &1.kind)) == [:advance, :refund]
+
+    Enum.each(receipts, fn receipt ->
+      assert :ok = job(:receipt, receipt.id)
+      assert :ok = job(:receipt, receipt.id)
+    end)
+
+    assert Enum.all?(Repo.all(Receipt), &(&1.status == :succeeded))
+
+    assert {:ok, [%{refunds: [%{status: :succeeded}], receipts: [_, _]}]} =
+             Payments.booking_details(s.owner.id, s.org.id, first.booking_id)
+  end
+
+  test "no-show money requires a branch grant and cash ledger records the actor", ctx do
+    %{s: s, trainer: trainer} = ctx
+    [id] = staff_book(s, trainer, "cash", ~T[10:00:00])
+
+    assert {:ok, %{status: :succeeded}} =
+             Payments.charge(s.owner.id, s.org.id, "taken", [id], :cash)
+
+    assert {:ok, [%{kind: :charge, actor_id: actor}]} =
+             Payments.journal(s.owner.id, s.org.id, s.branch.id)
+
+    assert actor == s.owner.id
+    receipt = Repo.one!(Receipt)
+
+    assert {:ok, %{status: :succeeded}} =
+             Fiscal.register_manual(s.owner.id, s.org.id, receipt.id, "fiscal-1")
+
+    admin = account("administrator")
+    membership = grant(s.owner, s.org, admin, :admin, [s.branch])
+    move_time(id)
+    assert {:ok, [^id]} = Bookings.no_show(admin.id, s.org.id, "absent", id, "no-show")
+    assert %Decision{initiative: :no_show, status: :review} = Repo.one!(Decision)
+
+    assert {:error, :forbidden_or_invalid_reason} =
+             Refunds.decide(admin.id, s.org.id, "review", id, 5_000, "decision")
+
+    assert {:ok, _} = Payments.set_refund_access(s.owner.id, s.org.id, membership.id, true)
+    assert {:ok, decision} = Refunds.decide(admin.id, s.org.id, "review", id, 5_000, "decision")
+    assert {:ok, ^decision} = Refunds.decide(admin.id, s.org.id, "review", id, 5_000, "decision")
+    assert %Refund{amount_minor: 5_000, status: :succeeded} = Repo.one!(Refund)
+    assert Repo.aggregate(Receipt, :count) == 2
+  end
+
+  test "paid transfer is atomic and preserves allocation; standalone checkout link can be reconciled",
+       ctx do
+    %{s: s, trainer: trainer, store: store} = ctx
+    activate(ctx)
+    [id] = staff_book(s, trainer, "existing", ~T[10:00:00])
+
+    assert {:ok, checkout} =
+             Payments.charge(s.owner.id, s.org.id, "invoice", [id], :link, store.id)
+
+    attempt = get_attempt(checkout)
+
+    Process.put(:provider, fn {:create, :payment, _, _, _} ->
+      payload =
+        success(attempt, store)
+        |> Map.put("status", "pending")
+        |> Map.put("confirmation", %{
+          "confirmation_url" => "https://checkout.example.test/session"
+        })
+
+      {:ok, payload}
+    end)
+
+    assert {:snooze, 20} = job(:payment, attempt.id)
+
+    assert {:ok, %{checkout_url: "https://checkout.example.test/session"}} =
+             Payments.status(attempt.reference)
+
+    {:ok, _} = Payments.settle(attempt, success(attempt, store))
+    replacement = selection(s, moment(s, ~T[14:00:00]), trainer)
+    assert {:ok, [new_id]} = Bookings.reschedule(s.owner.id, s.org.id, "move", id, replacement)
+    assert [%Share{booking_id: ^new_id}] = Payments.shares(attempt)
+    assert Repo.get!(Booking, id).status == :cancelled
+    assert Repo.aggregate(Refund, :count) == 0
+  end
+
+  test "versioned shift closure rejects stale preview and resumes individual and group items",
+       ctx do
+    %{s: s, trainer: trainer} = ctx
+    on_exit(fn -> Application.delete_env(:ritmica, :shift_confirmation_verifier) end)
+
+    {:ok, preview} =
+      ShiftCancellations.preview(s.owner.id, s.org.id, s.branch.id, trainer.id, s.day)
+
+    [id] = staff_book(s, trainer, "fresh-booking", ~T[09:00:00])
+    [first | _] = class_requests(s, trainer)
+    {:ok, [group]} = Bookings.book(s.owner.id, s.org.id, "group", s.customer.id, [first])
+    {:ok, _} = Payments.charge(s.owner.id, s.org.id, "cash", [id], :cash)
+
+    assert {:error, :stale_preview} =
+             ShiftCancellations.confirm(s.owner.id, s.org.id, preview.id, preview.digest, nil)
+
+    {:ok, preview} =
+      ShiftCancellations.preview(s.owner.id, s.org.id, s.branch.id, trainer.id, s.day)
+
+    assert {:error, :strong_confirmation_required} =
+             ShiftCancellations.confirm(s.owner.id, s.org.id, preview.id, preview.digest, "proof")
+
+    Application.put_env(:ritmica, :shift_confirmation_verifier, fn actor,
+                                                                   org,
+                                                                   {revision, digest},
+                                                                   proof ->
+      assert {actor, org, revision, digest, proof} ==
+               {s.owner.id, s.org.id, preview.id, preview.digest, "proof"}
+
+      :ok
+    end)
+
+    assert {:ok, %{status: :running}} =
+             ShiftCancellations.confirm(s.owner.id, s.org.id, preview.id, preview.digest, "proof")
+
+    assert {:error, {:unavailable, _}} =
+             Bookings.book(s.owner.id, s.org.id, "new", s.customer.id, [first])
+
+    assert :ok = job(:shift, preview.id)
+    assert :ok = job(:shift, preview.id)
+
+    assert {:ok, %{cancellation: %{status: :done}, items: items}} =
+             ShiftCancellations.progress(s.owner.id, s.org.id, preview.id)
+
+    assert length(items) == 4
+    assert Enum.all?(items, &(&1.status == :done))
+    assert Repo.get!(Booking, group).status == :cancelled
+    assert Repo.get!(Booking, id).status == :cancelled
+    assert Repo.aggregate(Refund, :count) == 1
+  end
+
+  test "a sold pass reserves once, carries across transfer and restores after late no-show",
+       ctx do
+    %{s: s, trainer: trainer, store: store} = ctx
+    activate(ctx)
+
+    assert {:ok, checkout} =
+             Payments.start_pass_sale(
+               s.owner.id,
+               s.org.id,
+               "pass-sale",
+               s.customer.id,
+               store.id,
+               100_000,
+               %{visits: 1, no_show_restore: true}
+             )
+
+    attempt = get_attempt(checkout)
+    assert {:ok, _} = Payments.settle(attempt, success(attempt, store))
+    assert {:ok, _} = Payments.settle(attempt, success(attempt, store))
+    assert %Pass{attempt_id: attempt_id, available: 1} = pass = Repo.one!(Pass)
+    assert attempt_id == attempt.id
+    request = selection(s, moment(s, ~T[10:00:00]), trainer)
+    other = selection(s, moment(s, ~T[11:00:00]), trainer)
+
+    assert {:ok, [id]} =
+             Bookings.book_with_pass(
+               s.owner.id,
+               s.org.id,
+               "visit",
+               s.customer.id,
+               [request],
+               pass.id
+             )
+
+    assert {:error, :pass_unavailable} =
+             Bookings.book_with_pass(
+               s.owner.id,
+               s.org.id,
+               "extra",
+               s.customer.id,
+               [other],
+               pass.id
+             )
+
+    assert {:ok, [new_id]} = Bookings.reschedule(s.owner.id, s.org.id, "move-visit", id, other)
+    assert %Visit{booking_id: ^new_id, status: :reserved} = visit = Repo.one!(Visit)
+    move_time(new_id)
+    assert :ok = job(:visit, visit.id)
+    assert :ok = job(:visit, visit.id)
+    assert Repo.get!(Pass, pass.id).available == 0
+
+    assert {:ok, [^new_id]} =
+             Bookings.no_show(s.owner.id, s.org.id, "absent-late", new_id, "no-show")
+
+    assert {:ok, %{pass: %{available: 1}, entries: entries}} =
+             Passes.history(s.owner.id, s.org.id, pass.id)
+
+    assert Enum.count(entries, &String.starts_with?(&1.operation, "spent:")) == 1
+    assert Enum.sum(Enum.map(entries, & &1.delta)) == 1
+  end
+
+  test "configurable certificate ledger tracks restricted partial spend, cash remainder and cancellation",
+       ctx do
+    %{s: s, trainer: trainer} = ctx
+    [id] = staff_book(s, trainer, "gift", ~T[10:00:00])
+
+    assert {:ok, card} =
+             Certificates.issue(s.owner.id, s.org.id, "issue", s.customer.id, 200_000, "RUB", %{
+               expires_on: s.day,
+               branch_ids: [s.branch.id],
+               service_ids: [s.service.id],
+               partial: true,
+               combine: true,
+               maximum_minor: 100_000
+             })
+
+    assert {:error, :certificate_unavailable} =
+             Certificates.redeem(s.owner.id, s.org.id, "too-much", card.id, id, 110_000)
+
+    assert {:ok, movement} =
+             Certificates.redeem(s.owner.id, s.org.id, "redeem", card.id, id, 70_000)
+
+    assert {:ok, ^movement} =
+             Certificates.redeem(s.owner.id, s.org.id, "redeem", card.id, id, 70_000)
+
+    assert {:ok, %{amount_minor: 80_000}} =
+             Payments.charge(s.owner.id, s.org.id, "adjusted-cash", [id], :cash)
+
+    assert {:ok, %{certificate: %{available_minor: 130_000}, entries: entries}} =
+             Certificates.history(s.owner.id, s.org.id, card.id)
+
+    assert Enum.sum(Enum.map(entries, & &1.delta_minor)) == 130_000
+
+    other = studio("other-certificate-studio")
+    assert {:error, :not_found} = Certificates.history(other.owner.id, other.org.id, card.id)
+    assert {:ok, [^id]} = Bookings.cancel(s.owner.id, s.org.id, "studio-gift", id, "studio")
+
+    assert {:ok, %{certificate: %{available_minor: 200_000}}} =
+             Certificates.history(s.owner.id, s.org.id, card.id)
+  end
+
+  defp register(s, id \\ "123", fiscal \\ nil) do
+    Payments.register_store(s.operator.id, s.org.id, %{
+      provider: "fixture",
+      account_ref: id,
+      mode: :test,
+      secret_ref: "RITMICA_PAYMENT_SECRET_TEST",
+      receipt_settings: fiscal
+    })
+  end
+
+  defp activate(%{s: s, store: store}) do
+    assert {:ok, _} = Payments.set_store_active(s.operator.id, s.org.id, store.id, true)
+
+    assert {:ok, _} =
+             Payments.set_prepaid(s.owner.id, s.org.id, s.service.id, %{store_id: store.id})
+  end
+
+  defp class_requests(s, trainer) do
+    dates = Enum.map([~T[10:00:00], ~T[12:00:00], ~T[14:00:00]], &moment(s, &1))
+    %{sessions: sessions} = series(s, trainer, dates, 1)
+    Enum.map(sessions, &%{branch_id: s.branch.id, session_id: &1.id})
+  end
+
+  defp public(s, key, requests),
+    do: Bookings.public_book(s.org.slug, key, %{name: "Guest", phone: "+79999991234"}, requests)
+
+  defp get_attempt(checkout), do: Repo.get_by!(Attempt, reference: checkout.payment_reference)
+
+  defp job(kind, id),
+    do: Worker.perform(%Oban.Job{args: %{"kind" => Atom.to_string(kind), "id" => id}})
+
+  defp event(data),
+    do: %{"type" => "notification", "event" => "payment.succeeded", "object" => data}
+
+  defp success(attempt, store) do
+    %{
+      "id" => "pay-#{attempt.id}",
+      "status" => "succeeded",
+      "test" => true,
+      "amount" => YooKassa.amount(attempt.amount_minor, attempt.currency),
+      "recipient" => %{"account_id" => store.account_ref},
+      "metadata" => %{"ritmica_attempt" => attempt.reference}
+    }
+  end
+
+  defp staff_book(s, trainer, key, time) do
+    {:ok, result} =
+      Bookings.book(s.owner.id, s.org.id, key, s.customer.id, [
+        selection(s, moment(s, time), trainer)
+      ])
+
+    result
+  end
+
+  defp update_times(attempt, expires, release) do
+    Repo.update!(Ecto.Changeset.change(attempt, expires_at: expires, release_at: release))
+  end
+
+  defp move_time(booking) do
+    now = DateTime.utc_now()
+
+    Repo.update_all(from(b in Booking, where: b.id == ^booking),
+      set: [starts_at: DateTime.add(now, -90, :minute), ends_at: DateTime.add(now, -60, :minute)]
+    )
+  end
+end
