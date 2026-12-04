@@ -33,9 +33,11 @@ if (csrf) {
       this.el.addEventListener("click", this.rebase);
       this.el.addEventListener("input", this.save);
       this.el.addEventListener("submit", this.save);
-      this.handleEvent("visit:saved", ({key, comment}) => {
+      this.handleEvent("visit:saved", ({key, next_key, revision, comment}) => {
         const saved = sessionStorage.getItem(this.el.dataset.draft);
         if (saved && JSON.parse(saved).key === key) {
+          this.el.elements.key.value = next_key;
+          this.el.elements.revision.value = revision;
           sessionStorage.removeItem(this.el.dataset.draft);
           this.el.elements.comment.value = comment ?? "";
         }

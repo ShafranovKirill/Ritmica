@@ -171,25 +171,18 @@ defmodule Ritmica.Registries do
     org = member.organization_id
     bookings = booking_ids(member, branch)
 
-    shares =
-      from(s in Share,
-        where: s.organization_id == ^org and s.active and s.booking_id in subquery(bookings)
-      )
-
-    amounts =
-      from(s in shares,
-        group_by: s.attempt_id,
-        select: %{attempt: s.attempt_id, total: type(sum(s.amount_minor), :integer)}
-      )
-
+    # A released attempt keeps its original shares for reconciliation. For a live
+    # allocation only the current share counts after a booking is rescheduled.
     from(a in Attempt,
-      join: s in subquery(amounts),
-      on: s.attempt == a.id,
-      where: a.organization_id == ^org,
+      join: s in Share,
+      on: s.attempt_id == a.id and s.organization_id == a.organization_id,
+      where: a.organization_id == ^org and s.booking_id in subquery(bookings),
+      where: s.active or not is_nil(a.released_at),
+      group_by: a.id,
       select: %{
         id: a.id,
         currency: a.currency,
-        amount_minor: s.total,
+        amount_minor: type(sum(s.amount_minor), :integer),
         status: a.status,
         kind: a.kind,
         inserted_at: a.inserted_at

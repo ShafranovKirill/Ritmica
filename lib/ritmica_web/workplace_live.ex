@@ -8,11 +8,21 @@ defmodule RitmicaWeb.WorkplaceLive do
 
   @views %{"day" => :day, "week" => :week, "list" => :list}
 
+  @payment_options [
+    {"unpaid", "К оплате"},
+    {"pending", "В обработке"},
+    {"paid", "Оплачено / покрыто"}
+  ]
+  @payment_filters Map.new(@payment_options, fn {value, _label} ->
+                     {value, String.to_atom(value)}
+                   end)
+
   @impl true
   def mount(_params, session, socket) do
     {:ok,
      assign(socket,
        topic: nil,
+       payment_options: @payment_options,
        data: nil,
        params: %{},
        visit: nil,
@@ -117,11 +127,19 @@ defmodule RitmicaWeb.WorkplaceLive do
         <form method="get" action={journal_path(@org, @branch.id, %{})}>
           <input type="hidden" name="view" value={@view} />
           <label>Дата <input type="date" name="day" value={Date.to_iso8601(@day)} required /></label>
+          <label :if={@payment_filter_available?}>
+            Оплата
+            <select name="payment_status">
+              <option value="">Все</option>
+              <option :for={{value, label} <- @payment_options} value={value}
+                selected={@params["payment_status"] == value}>{label}</option>
+            </select>
+          </label>
           <button>Показать</button>
         </form>
         <ul>
           <li :for={row <- @data}>
-            <.link navigate={visit_path(@org, row.booking.id, %{"day" => Date.to_iso8601(@day), "view" => @view})}>
+            <.link navigate={visit_path(@org, row.booking.id, Map.merge(@params, %{"day" => Date.to_iso8601(@day), "view" => @view}))}>
               {local_time(row.booking.starts_at, @branch.time_zone)} · {row.customer.name} · {row.performer.name}
             </.link>
           </li>
@@ -164,7 +182,14 @@ defmodule RitmicaWeb.WorkplaceLive do
     case Visit.change_comment(actor, org, id, revision, key, comment) do
       {:ok, _} ->
         socket = socket |> assign(visit: nil, notice: "Комментарий сохранён.") |> refresh()
-        {:noreply, push_event(socket, "visit:saved", %{key: key, comment: socket.assigns.draft})}
+
+        {:noreply,
+         push_event(socket, "visit:saved", %{
+           key: key,
+           next_key: socket.assigns.key,
+           revision: socket.assigns.expected,
+           comment: socket.assigns.draft
+         })}
 
       {:error, {:stale, _}} ->
         {:noreply,
@@ -234,8 +259,17 @@ defmodule RitmicaWeb.WorkplaceLive do
          {:ok, branch} <- Organizations.get_branch(socket.assigns.actor, org, branch_id),
          {:ok, now} <- DateTime.now(branch.time_zone),
          day = selected_day(params["day"], now),
-         {:ok, rows} <- Journal.list(socket.assigns.actor, org, branch_id, day, @views[view]) do
-      assign(socket, org: org, branch: branch, day: day, view: view, data: rows)
+         {:ok, filters} <- journal_filters(params["payment_status"]),
+         {:ok, rows} <-
+           Journal.list(socket.assigns.actor, org, branch_id, day, @views[view], filters) do
+      assign(socket,
+        org: org,
+        branch: branch,
+        day: day,
+        view: view,
+        data: rows,
+        payment_filter_available?: Journal.payment_filter_available?(socket.assigns.actor, org)
+      )
     else
       _ -> unavailable(socket)
     end
@@ -318,11 +352,25 @@ defmodule RitmicaWeb.WorkplaceLive do
 
   defp id_param(_), do: {:error, :invalid_input}
 
+  defp journal_filters(value) when value in [nil, ""], do: {:ok, %{}}
+
+  defp journal_filters(value) do
+    case Map.fetch(@payment_filters, value) do
+      {:ok, status} -> {:ok, %{payment_status: status}}
+      :error -> {:error, :invalid_filters}
+    end
+  end
+
   defp journal_path(org, branch, params),
-    do: path("/admin/organizations/#{org}/branches/#{branch}/journal", params, ~w(day view))
+    do:
+      path(
+        "/admin/organizations/#{org}/branches/#{branch}/journal",
+        params,
+        ~w(day view payment_status)
+      )
 
   defp visit_path(org, id, params),
-    do: path("/admin/organizations/#{org}/visits/#{id}", params, ~w(day view tab))
+    do: path("/admin/organizations/#{org}/visits/#{id}", params, ~w(day view tab payment_status))
 
   defp path(base, params, fields) do
     case URI.encode_query(Map.take(params, fields)) do
