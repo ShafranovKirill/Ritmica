@@ -3,7 +3,7 @@ defmodule RitmicaWeb.WorkplaceController do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.Controller, formats: [:html]
 
-  alias Ritmica.{DataExchange, Identity, Workplace}
+  alias Ritmica.{DataExchange, Identity, NetworkRecords, Workplace}
   alias RitmicaWeb.{WorkplaceAuth, WorkplaceLayout, WorkplaceScope}
 
   def language(conn, %{"locale" => locale} = params) when locale in ["ru", "en"] do
@@ -247,6 +247,36 @@ defmodule RitmicaWeb.WorkplaceController do
       _ -> conn |> put_status(:not_found) |> text(gettext("Объект недоступен."))
     end
   end
+
+  def network_export(conn, %{"org" => raw_org, "kind" => raw_kind} = params)
+      when raw_kind in ["records", "customers"] do
+    kind = if raw_kind == "records", do: :records, else: :customers
+
+    with {:ok, session} <- Workplace.authenticate(get_session(conn, "workplace_staff"), "staff"),
+         {:ok, org} <- download_id(raw_org),
+         {:ok, file} <- NetworkRecords.export(session.account_id, org, kind, params) do
+      conn
+      |> put_resp_header("cache-control", "no-store")
+      |> send_download({:binary, file.bytes},
+        filename: file.name,
+        content_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      )
+    else
+      {:error, :unauthenticated} ->
+        redirect(conn, to: "/admin/sign-in")
+
+      {:error, :export_too_large} ->
+        conn
+        |> put_status(:unprocessable_entity)
+        |> text(gettext("Для экспорта сузьте выборку до 1000 строк."))
+
+      _ ->
+        network_export(conn, %{})
+    end
+  end
+
+  def network_export(conn, _),
+    do: conn |> put_status(:not_found) |> text(gettext("Объект недоступен."))
 
   defp download_id(raw) when is_binary(raw) and byte_size(raw) <= 19 do
     case Integer.parse(raw) do

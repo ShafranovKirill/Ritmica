@@ -1,0 +1,233 @@
+defmodule Ritmica.NetworkRecords do
+  @moduledoc "Read-only network registers over the original visits and branch customer records."
+
+  import Ecto.Query
+
+  alias Ritmica.{Access, Audit, Customers, Repo}
+  alias Ritmica.Customers.Customer
+  alias Ritmica.DataExchange.{Policy, Spreadsheet}
+  alias Ritmica.Organizations.Branch
+  alias Ritmica.Scheduling.{Booking, Calendar, Journal}
+
+  @page_size 25
+  @export_limit 1000
+  @statuses Map.new(Booking.statuses(), &{Atom.to_string(&1), &1})
+
+  def statuses, do: Booking.statuses()
+  def export_limit, do: @export_limit
+
+  def filter_keys(:records), do: ~w(location starts_on ends_on status)
+  def filter_keys(:customers), do: ~w(location customer_name customer_phone)
+
+  def list(actor, org, kind, params) do
+    Access.run(actor, org, :manage, fn member ->
+      with {:ok, page} <- positive_integer(Map.get(params, "page", "1")),
+           {:ok, query} <- filtered_query(member, kind, params) do
+        total = Repo.aggregate(query, :count)
+        pages = max(1, div(total + @page_size - 1, @page_size))
+        page = min(page, pages)
+
+        rows =
+          query
+          |> projection(member, kind)
+          |> limit(@page_size)
+          |> offset(^((page - 1) * @page_size))
+          |> Repo.all()
+
+        {:ok, %{total: total, rows: rows, page: page, pages: pages}}
+      end
+    end)
+  end
+
+  def export(actor, org, kind, params) do
+    Access.run(actor, org, :manage, fn member ->
+      with :ok <- Policy.authorize_kind(member, exchange_kind(kind)),
+           {:ok, query} <- filtered_query(member, kind, params),
+           rows = query |> projection(member, kind) |> limit(@export_limit + 1) |> Repo.all(),
+           true <- length(rows) <= @export_limit,
+           filename = "network-#{kind}.xlsx",
+           {:ok, bytes} <-
+             Spreadsheet.write(filename, [columns(kind) | Enum.map(rows, &cells(kind, &1))]),
+           {:ok, _} <- Audit.record(actor, org, "network.#{kind}_exported", org) do
+        {:ok, %{name: filename, bytes: bytes}}
+      else
+        false -> {:error, :export_too_large}
+        error -> error
+      end
+    end)
+  end
+
+  defp exchange_kind(:records), do: :bookings
+  defp exchange_kind(:customers), do: :customers
+
+  defp filtered_query(member, kind, params) do
+    with {:ok, location} <- location(member, Map.get(params, "location", "")) do
+      filter(member, location, kind, params)
+    end
+  end
+
+  defp location(_member, ""), do: {:ok, nil}
+
+  defp location(member, raw) do
+    with {:ok, id} <- positive_integer(raw), do: Access.branch(member, id)
+  end
+
+  defp at_location(query, nil), do: query
+  defp at_location(query, location), do: where(query, [record], record.branch_id == ^location.id)
+
+  defp filter(member, location, :customers, params) do
+    query = member |> Customers.scoped_customers() |> at_location(location)
+
+    with {:ok, query} <- optional_customer_filter(query, member, :name, params["customer_name"]) do
+      optional_customer_filter(query, member, :phone, params["customer_phone"])
+    end
+  end
+
+  defp filter(member, location, :records, params) do
+    query = member |> Journal.scoped_bookings() |> at_location(location)
+
+    with {:ok, query} <- status_filter(query, Map.get(params, "status", "")) do
+      date_filter(
+        query,
+        member,
+        location,
+        Map.get(params, "starts_on", ""),
+        Map.get(params, "ends_on", "")
+      )
+    end
+  end
+
+  defp optional_customer_filter(query, _member, _kind, value) when value in [nil, ""],
+    do: {:ok, query}
+
+  defp optional_customer_filter(query, member, kind, value)
+       when is_binary(value) and byte_size(value) <= 640 do
+    Customers.customer_filter(query, member, {kind, value})
+  end
+
+  defp optional_customer_filter(_, _, _, _), do: {:error, :invalid_filters}
+
+  defp status_filter(query, ""), do: {:ok, query}
+
+  defp status_filter(query, value) do
+    case Map.fetch(@statuses, value) do
+      {:ok, status} -> {:ok, where(query, [b], b.status == ^status)}
+      :error -> {:error, :invalid_filters}
+    end
+  end
+
+  defp date_filter(query, _member, _location, "", ""), do: {:ok, query}
+
+  defp date_filter(query, member, location, starts_on, ends_on) do
+    with {:ok, from} <- parse_date(starts_on),
+         {:ok, until} <- parse_date(ends_on),
+         true <- Date.diff(until, from) in 0..365 do
+      # Branch-local UTC bounds allow PostgreSQL to use the existing branch and start-time index.
+      window =
+        member
+        |> date_locations(location)
+        |> Enum.reduce(dynamic(false), fn branch, window ->
+          {starts_at, _} = Calendar.bounds(from, branch)
+          {ends_at, _} = Calendar.bounds(Date.add(until, 1), branch)
+
+          dynamic(
+            [b],
+            ^window or
+              (b.branch_id == ^branch.id and b.starts_at >= ^starts_at and b.starts_at < ^ends_at)
+          )
+        end)
+
+      {:ok, where(query, ^window)}
+    else
+      _ -> {:error, :invalid_filters}
+    end
+  end
+
+  defp date_locations(member, nil) do
+    member
+    |> Access.branches()
+    |> select([b], %{id: b.id, time_zone: b.time_zone})
+    |> Repo.all()
+  end
+
+  defp date_locations(_member, location), do: [location]
+
+  defp parse_date(value) when is_binary(value) and byte_size(value) == 10 do
+    case Date.from_iso8601(value) do
+      {:ok, %Date{year: year}} = date when year in 1..9998 -> date
+      _ -> {:error, :invalid_filters}
+    end
+  end
+
+  defp parse_date(_), do: {:error, :invalid_filters}
+
+  defp projection(query, _member, :records) do
+    from([b] in query,
+      join: branch in Branch,
+      on: branch.organization_id == b.organization_id and branch.id == b.branch_id,
+      join: c in Customer,
+      on: c.organization_id == b.organization_id and c.id == b.customer_id,
+      order_by: [desc: b.starts_at, desc: b.id],
+      select: %{
+        id: b.id,
+        branch_id: b.branch_id,
+        branch: branch.name,
+        time_zone: branch.time_zone,
+        customer: c.name,
+        service: fragment("?->>'service_name'", b.terms),
+        starts_at: b.starts_at,
+        status: b.status
+      }
+    )
+  end
+
+  defp projection(query, member, :customers) do
+    results =
+      from([c] in query,
+        join: branch in Branch,
+        on: branch.organization_id == c.organization_id and branch.id == c.branch_id,
+        order_by: [desc: c.id],
+        select: %{
+          id: c.id,
+          branch_id: c.branch_id,
+          branch: branch.name,
+          customer: c.name,
+          phone: nil
+        }
+      )
+
+    if Access.contacts?(member),
+      do: select_merge(results, [c], %{phone: c.phone}),
+      else: results
+  end
+
+  defp columns(:records),
+    do: ~w(booking_id branch_id branch customer service starts_at_local time_zone status)
+
+  defp columns(:customers), do: ~w(customer_id branch_id branch customer phone)
+
+  defp cells(:records, row) do
+    [
+      to_string(row.id),
+      to_string(row.branch_id),
+      row.branch,
+      row.customer,
+      row.service || "",
+      row.starts_at |> DateTime.shift_zone!(row.time_zone) |> DateTime.to_iso8601(),
+      row.time_zone,
+      Atom.to_string(row.status)
+    ]
+  end
+
+  defp cells(:customers, row),
+    do: [to_string(row.id), to_string(row.branch_id), row.branch, row.customer, row.phone || ""]
+
+  defp positive_integer(value) when is_binary(value) and byte_size(value) <= 19 do
+    case Integer.parse(value) do
+      {id, ""} when id in 1..9_223_372_036_854_775_807 -> {:ok, id}
+      _ -> {:error, :invalid_filters}
+    end
+  end
+
+  defp positive_integer(_), do: {:error, :invalid_filters}
+end

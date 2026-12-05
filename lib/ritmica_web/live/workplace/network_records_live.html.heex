@@ -1,0 +1,87 @@
+<div id="network-register" class="admin-screen">
+  <div class="work-shell">
+    <RitmicaWeb.WorkplaceSidebar.sidebar
+      actor={@actor}
+      work_token={@work_token}
+      organization={@org}
+      branch={@branch}
+      branches={@branches}
+      section={section(@kind)}
+      network={true}
+    />
+    <div class="work-workspace">
+      <AdminFields.page_header title={title(@kind)}>
+        <:action :if={@org}>
+          <NetworkWorkspace.return_link org={@org} branch={@branch} remember={!Map.has_key?(@params, "branch")} />
+        </:action>
+      </AdminFields.page_header>
+      <main class="work-main admin-main admin-stack">
+        <RitmicaWeb.WorkplaceControls.loading />
+        <form :if={@org} id="network-register-filters" phx-submit="filter" class="work-card admin-card admin-stack">
+          <div class="report-filters">
+            <AdminFields.field name="location" type="select" label={gettext("Филиал")}
+              value={@filters["location"]}
+              options={[{gettext("Все филиалы"), ""} | Enum.map(@branches, &{&1.name, &1.id})]} />
+            <AdminFields.field :if={@kind == :records} type="date" name="starts_on" label={gettext("С даты")} value={@filters["starts_on"]} />
+            <AdminFields.field :if={@kind == :records} type="date" name="ends_on" label={gettext("По дату")} value={@filters["ends_on"]} />
+            <AdminFields.field :if={@kind == :records} type="select" name="status" label={gettext("Статус")} value={@filters["status"]}
+              options={[{gettext("Все статусы"), ""} | Enum.map(NetworkRecords.statuses(), &{status_label(&1), &1})]} />
+            <AdminFields.field :if={@kind == :customers} type="search" name="customer_name" label={gettext("Имя клиента")} value={@filters["customer_name"]} maxlength="160" />
+            <AdminFields.field :if={@kind == :customers} type="tel" name="customer_phone" label={gettext("Телефон")} value={@filters["customer_phone"]} maxlength="40" autocomplete="off" />
+          </div>
+          <p :if={@kind == :records} class="work-hint">{gettext("Даты и время записей указаны по местному времени филиала.")}</p>
+          <div class="admin-actions">
+            <button class="work-button work-primary" type="submit">{gettext("Применить")}</button>
+            <.link patch={NetworkWorkspace.path(@org.id, @kind, @source)} class="work-button work-outline">{gettext("Сбросить")}</.link>
+          </div>
+        </form>
+        <p :if={@error} class="work-alert" role="alert">{error_message(@error)}</p>
+        <.link :if={!@org} navigate="/admin" class="work-inline-link">{gettext("В рабочий кабинет")}</.link>
+        <section :if={@result} id="network-register-results" class="work-card admin-card admin-stack">
+          <div class="report-heading">
+            <p id="network-register-count" role="status">{gettext("Найдено: %{count}", count: @result.total)}</p>
+            <.link :if={@result.total in 1..NetworkRecords.export_limit()} href={export_path(assigns)} class="work-button work-outline" id="network-register-export">
+              {gettext("Скачать Excel")}
+            </.link>
+            <p :if={@result.total > NetworkRecords.export_limit()} class="work-hint">{gettext("Для экспорта сузьте выборку до 1000 строк.")}</p>
+          </div>
+          <p :if={@result.total == 0} class="work-hint">{gettext("По этим фильтрам ничего не найдено.")}</p>
+          <div :if={@result.rows != []} class="report-table" tabindex="0" role="region" aria-label={title(@kind)}>
+            <table class="network-register-table" role="table">
+              <thead role="rowgroup"><tr role="row">
+                <th scope="col" role="columnheader">{gettext("Филиал")}</th>
+                <th scope="col" role="columnheader">{gettext("Клиент")}</th>
+                <th :if={@kind == :customers} scope="col" role="columnheader">{gettext("Телефон")}</th>
+                <th :if={@kind == :records} scope="col" role="columnheader">{gettext("Услуга")}</th>
+                <th :if={@kind == :records} scope="col" role="columnheader">{gettext("Дата и время")}</th>
+                <th :if={@kind == :records} scope="col" role="columnheader">{gettext("Статус")}</th>
+                <th scope="col" role="columnheader">{gettext("Карточка")}</th>
+              </tr></thead>
+              <tbody role="rowgroup">
+                <tr role="row" :for={row <- @result.rows} id={"network-#{@kind}-#{row.id}"}>
+                  <td role="cell" class="network-register-branch">{row.branch} <small class="work-hint">#{row.branch_id}</small></td>
+                  <th scope="row" role="rowheader" class="network-register-customer">{row.customer}</th>
+                  <td role="cell" class="network-register-phone" :if={@kind == :customers}>{row.phone || "—"}</td>
+                  <td role="cell" class="network-register-service" :if={@kind == :records}>{row.service}</td>
+                  <td role="cell" class="network-register-time" :if={@kind == :records}>
+                    {local(row.starts_at, row.time_zone, "%d.%m.%Y %H:%M")}
+                    <small class="report-zone work-hint">{row.time_zone}</small>
+                  </td>
+                  <td role="cell" class="network-register-status" :if={@kind == :records}><span class="work-badge" data-status={row.status}>{status_label(row.status)}</span></td>
+                  <td role="cell" class="network-register-open"><.link navigate={record_path(assigns, row)} class="work-inline-link">
+                    {gettext("Открыть в филиале")} <span aria-hidden="true">·</span> #{row.id}
+                  </.link></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <nav :if={@result.pages > 1} aria-label={gettext("Страницы результатов")} class="admin-actions">
+            <.link :if={@result.page > 1} id="network-register-prev" patch={result_path(assigns, @result.page - 1)} class="work-button work-outline">{gettext("Назад")}</.link>
+            <span>{gettext("Страница %{page} из %{pages}", page: @result.page, pages: @result.pages)}</span>
+            <.link :if={@result.page < @result.pages} id="network-register-next" patch={result_path(assigns, @result.page + 1)} class="work-button work-outline">{gettext("Далее")}</.link>
+          </nav>
+        </section>
+      </main>
+    </div>
+  </div>
+</div>

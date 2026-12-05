@@ -6486,3 +6486,48 @@ msgstr "Manage services in the network"
 #: lib/ritmica_web/live/studio/catalog_section.html.heex:121
 msgid "Цены и доступность · %{branch}"
 msgstr "Prices and availability · %{branch}"
+
+msgid "Открыть в филиале"
+msgstr "Open in branch"
+
+msgid "К записям сети"
+msgstr "Back to network bookings"
+
+msgid "К клиентам сети"
+msgstr "Back to network customers"
+
+msgid "Проверьте фильтры и период. Укажите обе даты и выберите период до 366 дней."
+msgstr "Check the filters and date range. Enter both dates and select up to 366 days."
+
+msgid "Проверьте номер телефона."
+msgstr "Check the phone number."
+
+msgid "Даты и время записей указаны по местному времени филиала."
+msgstr "Booking dates and times use the branch’s local time."
+
+msgid "Найдено: %{count}"
+msgstr "Results: %{count}"
+
+msgid "Для экспорта сузьте выборку до 1000 строк."
+msgstr "Narrow the results to 1,000 rows to export."
+
+msgid "Страницы результатов"
+msgstr "Results pages"
+
+msgid "Страница %{page} из %{pages}"
+msgstr "Page %{page} of %{pages}"
+
+msgid "По этим фильтрам ничего не найдено."
+msgstr "No results match these filters."
+
+msgid "Все статусы"
+msgstr "All statuses"
+
+msgid "Карточка"
+msgstr "Record"
+
+msgid "Скачать Excel"
+msgstr "Download Excel"
+
+msgid "Данные временно недоступны."
+msgstr "Data is temporarily unavailable."

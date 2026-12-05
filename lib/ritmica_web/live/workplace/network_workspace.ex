@@ -3,6 +3,7 @@ defmodule RitmicaWeb.NetworkWorkspace do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
+  alias Ritmica.NetworkRecords
   alias RitmicaWeb.{JournalPaths, WorkplaceScope}
 
   def reports?(%{role: :owner, enabled_blocks: blocks}), do: :reports_and_payroll in blocks
@@ -31,6 +32,51 @@ defmodule RitmicaWeb.NetworkWorkspace do
   def return_context(%{id: id}, _), do: id
   def return_context(nil, %{"branch" => _}), do: "unavailable"
   def return_context(nil, _), do: nil
+
+  def record_filters(kind, params) do
+    params
+    |> Map.take(NetworkRecords.filter_keys(kind))
+    |> Map.filter(fn
+      {"customer_name", value} -> is_binary(value) and byte_size(value) in 1..640
+      {_, value} -> is_binary(value) and byte_size(value) in 1..40
+    end)
+  end
+
+  def record_origin(kind, source, params, page) do
+    filters = record_filters(kind, params) |> Map.put("page", page)
+    filters = if source, do: Map.put(filters, "branch", source), else: filters
+    Plug.Conn.Query.encode(filters)
+  end
+
+  def record_return(%{id: id, role: :owner}, kind, %{"network_return" => origin})
+      when is_binary(origin) and byte_size(origin) <= 2600 do
+    params = Plug.Conn.Query.decode(origin)
+    filters = record_filters(kind, params)
+
+    filters =
+      case WorkplaceScope.id_param(params["page"]) do
+        {:ok, page} -> Map.put(filters, "page", page)
+        _ -> filters
+      end
+
+    source =
+      case params["branch"] do
+        "unavailable" ->
+          "unavailable"
+
+        raw ->
+          case WorkplaceScope.id_param(raw) do
+            {:ok, id} -> id
+            _ -> nil
+          end
+      end
+
+    path(id, kind, source, filters)
+  rescue
+    Plug.Conn.InvalidQueryError -> nil
+  end
+
+  def record_return(_, _, _), do: nil
 
   attr(:org, :map, required: true)
   attr(:branch, :any, required: true)

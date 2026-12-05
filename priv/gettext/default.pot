@@ -11485,3 +11485,48 @@ msgstr ""
 #: lib/ritmica_web/live/studio/catalog_section.html.heex:121
 msgid "Цены и доступность · %{branch}"
 msgstr ""
+
+msgid "Открыть в филиале"
+msgstr ""
+
+msgid "К записям сети"
+msgstr ""
+
+msgid "К клиентам сети"
+msgstr ""
+
+msgid "Проверьте фильтры и период. Укажите обе даты и выберите период до 366 дней."
+msgstr ""
+
+msgid "Проверьте номер телефона."
+msgstr ""
+
+msgid "Даты и время записей указаны по местному времени филиала."
+msgstr ""
+
+msgid "Найдено: %{count}"
+msgstr ""
+
+msgid "Для экспорта сузьте выборку до 1000 строк."
+msgstr ""
+
+msgid "Страницы результатов"
+msgstr ""
+
+msgid "Страница %{page} из %{pages}"
+msgstr ""
+
+msgid "По этим фильтрам ничего не найдено."
+msgstr ""
+
+msgid "Все статусы"
+msgstr ""
+
+msgid "Карточка"
+msgstr ""
+
+msgid "Скачать Excel"
+msgstr ""
+
+msgid "Данные временно недоступны."
+msgstr ""

@@ -1,0 +1,39 @@
+.network-register-table thead { background: var(--background); }
+.network-register-table .network-register-customer { font-size: inherit; color: var(--ink); }
+.network-register-table :is(td, tbody th) { overflow-wrap: anywhere; }
+.network-register-open a { white-space: nowrap; }
+
+@media (max-width: 680px) {
+  .network-register-table,
+  .network-register-table tbody { display: block; }
+
+  .network-register-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .network-register-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    gap: .25rem .75rem;
+    padding-block: .85rem;
+    border-block-start: 1px solid var(--border);
+  }
+
+  .network-register-table :is(td, th) { padding: 0; border: 0; }
+  .network-register-table .network-register-branch {
+    grid-area: 1 / 1;
+    font-size: .85rem;
+    color: var(--muted);
+  }
+  .network-register-table .network-register-customer { grid-area: 2 / 1; }
+  .network-register-table .network-register-status { grid-area: 1 / 2; justify-self: end; }
+  .network-register-table .network-register-time { grid-area: 2 / 2 / 4; text-align: end; }
+  .network-register-table .network-register-service { grid-area: 3 / 1; }
+  .network-register-table .network-register-phone { grid-area: 2 / 2; text-align: end; }
+  .network-register-table .network-register-open { grid-column: 1 / -1; }
+  .network-register-open a { display: inline-flex; align-items: center; min-height: 2.25rem; gap: .25rem; }
+}

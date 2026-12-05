@@ -38,6 +38,10 @@ defmodule RitmicaWeb.Router do
     post("/invitation/dismiss", WorkplaceController, :dismiss_invitation)
     get("/organizations/:org/exports/:id", WorkplaceController, :download, log: false)
 
+    get("/organizations/:org/network/:kind/export", WorkplaceController, :network_export,
+      log: false
+    )
+
     get("/organizations/:org/booking-preview/:form", BookingPreviewController, :show)
     get("/organizations/:org/booking-preview/:form/catalog", BookingPreviewController, :catalog)
 
@@ -54,6 +58,8 @@ defmodule RitmicaWeb.Router do
       live("/organizations/:org", WorkplacePickerLive, :branches)
       live("/organizations/:org/network", StudioLive, :network_entry)
       live("/organizations/:org/network/overview", ReportsLive, :network_overview)
+      live("/organizations/:org/network/records", NetworkRecordsLive, :records)
+      live("/organizations/:org/network/customers", NetworkRecordsLive, :customers)
       live("/organizations/:org/network/branches", StudioLive, :network_branches)
       live("/organizations/:org/network/settings", StudioLive, :network_settings)
       live("/organizations/:org/network/services", StudioLive, :network_services)

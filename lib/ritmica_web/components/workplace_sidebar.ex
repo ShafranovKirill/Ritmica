@@ -269,6 +269,8 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     services = gettext("Услуги")
     team = gettext("Команда")
     loyalty = gettext("Лояльность")
+    records = gettext("Записи")
+    customers = gettext("Клиенты")
 
     params =
       ReportWorkspace.navigation_params(assigns.section, :network_report, assigns.report_params)
@@ -284,6 +286,10 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       {"clipboard-list", services,
        [{:network_services, services, NetworkWorkspace.path(org.id, :services, bid)}]},
       {"users-round", team, [{:network_team, team, NetworkWorkspace.path(org.id, :team, bid)}]},
+      {"calendar-days", records,
+       [{:network_records, records, NetworkWorkspace.path(org.id, :records, bid)}]},
+      {"users-round", customers,
+       [{:network_customers, customers, NetworkWorkspace.path(org.id, :customers, bid)}]},
       {"layers", loyalty,
        if(NetworkWorkspace.loyalty?(org),
          do: [

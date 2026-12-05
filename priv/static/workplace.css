@@ -18,6 +18,7 @@
 @import "./workplace/finance.css";
 @import "./workplace/growth.css";
 @import "./workplace/reports-payroll.css";
+@import "./workplace/network-records.css";
 @import "./workplace/day-overview.css";
 
 body.work-auth { display: block; padding: 0; min-height: 100vh; }

@@ -6,12 +6,12 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
   alias Ritmica.{CRM, Customers, EmailContacts, Notes}
   alias Ritmica.Scheduling.Journal
-  alias RitmicaWeb.{AdminFields, GrowthLive, OperationsLive}
+  alias RitmicaWeb.{AdminFields, GrowthLive, NetworkWorkspace, OperationsLive}
   alias RitmicaWeb.OperationsLive.CustomerEditor
 
   @crm_filters ~w(section branch name branch_id category_id stage segment after)
   @crm_keys Enum.map(@crm_filters, &("crm_" <> &1))
-  @return_keys ~w(q cursor tab before) ++ @crm_keys
+  @return_keys ~w(q cursor tab before network_return) ++ @crm_keys
   @visit_keys Enum.map(@return_keys, &("client_" <> &1))
 
   def crm_keys, do: @crm_keys
@@ -49,6 +49,12 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
         value != nil,
         into: %{"client" => client},
         do: {key, value}
+  end
+
+  defp source_return(org, params) do
+    if path = NetworkWorkspace.record_return(org, :customers, params),
+      do: {path, gettext("К клиентам сети")},
+      else: crm_return(org, params)
   end
 
   defp crm_return(org, %{"crm_section" => section} = params)

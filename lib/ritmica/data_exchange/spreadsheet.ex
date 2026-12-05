@@ -100,7 +100,11 @@ defmodule Ritmica.DataExchange.Spreadsheet do
         do: columns(kind) ++ ~w(booking_id status booking_starts_at_utc price_minor currency),
         else: columns(kind)
 
-    sheet = %Sheet{name: "Ritmica", rows: [header | rows]}
+    write(filename, [header | rows])
+  end
+
+  def write(filename, rows) do
+    sheet = %Sheet{name: "Ritmica", rows: rows}
 
     case Elixlsx.write_to_memory(%Workbook{sheets: [sheet]}, filename) do
       {:ok, {_, bytes}} -> {:ok, bytes}

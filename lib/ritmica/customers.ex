@@ -158,15 +158,16 @@ defmodule Ritmica.Customers do
 
   def search(_, _, _, _, _, _), do: {:error, :invalid_filters}
 
-  defp customer_filter(query, member, {:phone, value}) do
+  @doc false
+  def customer_filter(query, member, {:phone, value}) do
     with :ok <- can_view_contacts(member),
          {:ok, phone} <- Phone.normalize(value) do
       {:ok, from(c in query, where: c.phone == ^phone)}
     end
   end
 
-  defp customer_filter(query, _member, {:name, value})
-       when is_binary(value) and byte_size(value) <= 640 do
+  def customer_filter(query, _member, {:name, value})
+      when is_binary(value) and byte_size(value) <= 640 do
     if String.valid?(value) and not String.contains?(value, <<0>>) do
       name = String.trim(value)
       {:ok, from(c in query, where: fragment("strpos(lower(?), lower(?)) > 0", c.name, ^name))}
@@ -175,7 +176,7 @@ defmodule Ritmica.Customers do
     end
   end
 
-  defp customer_filter(_, _, _), do: {:error, :invalid_filters}
+  def customer_filter(_, _, _), do: {:error, :invalid_filters}
 
   # The account comes from authentication, independently of the contact supplied here.
   def create_own(actor, organization_id, branch_id, attrs)

@@ -1,6 +1,6 @@
 <% %{org: org, branch: branch, client: client} = @data %>
 <section class="admin-stack" id="customer-card">
-  <%= if return = crm_return(org, @list_params) do %>
+  <%= if return = source_return(org, @list_params) do %>
     <.link navigate={elem(return, 0)} class="work-inline-link">{elem(return, 1)}</.link>
   <% else %>
     <.link patch={OperationsLive.path(org.id, :clients, branch.id, @list_params)} class="work-inline-link">

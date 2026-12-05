@@ -34,6 +34,7 @@ config :phoenix, :filter_parameters, [
   "address",
   "authorization",
   "phone",
+  "network_return",
   "code",
   "revision",
   "state",

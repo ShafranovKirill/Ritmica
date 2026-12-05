@@ -340,7 +340,7 @@ defmodule RitmicaWeb.OperationsLive do
   defp client_filters(params) do
     context =
       params
-      |> Map.take(CustomerCard.crm_keys())
+      |> Map.take(["network_return" | CustomerCard.crm_keys()])
       |> Map.filter(fn {_, value} -> is_binary(value) end)
 
     query = text_filter(params["q"], 640)
