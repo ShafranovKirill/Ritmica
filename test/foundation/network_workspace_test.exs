@@ -27,6 +27,13 @@ defmodule Ritmica.NetworkWorkspaceTest do
     directory = NetworkWorkspace.path(b_id, :branches, nil)
 
     assert {:ok, branch, _} = live(conn, journal)
+    assert has_element?(branch, ~s(#work-branch-menu a[aria-label="Добавить филиал"]))
+
+    assert has_element?(
+             branch,
+             ~s(#work-branch-menu a[aria-label="Добавить сеть"][href="/operator"])
+           )
+
     assert has_element?(branch, "#work-branch-menu a[href='#{overview}']", a.org.name)
     assert has_element?(branch, "#work-branch-menu a[href='#{directory}']", b.org.name)
     assert has_element?(branch, "#work-branch-menu a small", a.org.name)
@@ -98,6 +105,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert {:ok, branch, _} = live(conn, journal)
     refute has_element?(branch, "#work-branch-menu a", second.name)
     refute has_element?(branch, "#work-branch-menu [data-workspace-network]")
+    refute has_element?(branch, "#work-branch-menu a[href='/operator']")
 
     assert {:ok, denied, _} =
              live(conn, NetworkWorkspace.path(studio.org.id, :overview, studio.branch.id))

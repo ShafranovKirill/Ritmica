@@ -66,7 +66,9 @@ defmodule RitmicaWeb.WorkplaceSidebar do
           {%{popovertarget: "work-branch-menu"}} aria-controls="work-branch-menu" aria-expanded="false"
           aria-label={gettext("Выбор рабочего пространства · %{name}", name: @workspace_name)}>
           <img src="/work-assets/brand/ritmica-graphite.svg" alt="" width="32" height="32" />
-          <span class="work-nav-label">{@workspace_name}</span>
+          <span class="work-nav-label">
+            {if @network, do: @organization.name, else: (@branch && @branch.name) || @workspace_name}
+          </span>
           <.icon name="chevrons-up-down" />
         </SaladUI.Button.button>
         <.link :if={!@organization} navigate={@home} class="work-brand" aria-label="Ritmica">
@@ -79,36 +81,46 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       </div>
       <div :if={@organization} id="work-branch-menu" class="work-branch-menu" popover="auto"
         aria-label={gettext("Сети и филиалы")}>
-        <div class="work-branch-heading">
-          <strong>{gettext("Филиалы")}</strong>
-          <.link :if={@organization.role == :owner}
-            data-visit-exit
-            navigate={StudioLive.network_path(@organization.id, @branch && @branch.id, %{"add_branch" => "1"}) <> "#detail-branch-new"}>
-            {gettext("Добавить")}
-          </.link>
-        </div>
-        <nav aria-label={gettext("Филиалы")}>
-          <.link :for={item <- @choices.branches} navigate={journal(%{id: item.organization_id}, item)}
-            data-visit-exit
-            data-workspace-option={item.id} data-org={item.organization_id} data-name={item.name} class="work-nav-item"
-            aria-current={if !@network && @branch && @branch.id == item.id, do: "true"}>
-            <span>
-              {item.name}
-              <small :if={@choices.names[item.name] > 1}>{@choices.organizations[item.organization_id].name}</small>
-            </span>
-            <span :if={!@network && @branch && @branch.id == item.id} aria-hidden="true">✓</span>
-          </.link>
-        </nav>
-        <div :if={@choices.networks != []} class="work-branch-heading"><strong>{gettext("Сети")}</strong></div>
-        <nav :if={@choices.networks != []} aria-label={gettext("Сети")}>
-          <%= for org <- @choices.networks do %>
-            <% target = NetworkWorkspace.landing(org, if(@organization.id == org.id && @branch, do: @branch.id)) %>
-            <.link navigate={target} data-visit-exit data-network-path={target} data-workspace-network={org.id}
-              class="work-nav-item" aria-current={if @network && @organization.id == org.id, do: "true"}>
-              {org.name}<span :if={@network && @organization.id == org.id} aria-hidden="true">✓</span>
+        <div class="work-branch-group">
+          <div class="work-branch-heading">
+            <h2>{gettext("Филиалы")}</h2>
+            <.link :if={@organization.role == :owner}
+              data-visit-exit aria-label={gettext("Добавить филиал")}
+              navigate={StudioLive.network_path(@organization.id, @branch && @branch.id, %{"add_branch" => "1"}) <> "#detail-branch-new"}>
+              <span aria-hidden="true">+</span>{gettext("Добавить")}
             </.link>
-          <% end %>
-        </nav>
+          </div>
+          <nav aria-label={gettext("Филиалы")}>
+            <.link :for={item <- @choices.branches} navigate={journal(%{id: item.organization_id}, item)}
+              data-visit-exit
+              data-workspace-option={item.id} data-org={item.organization_id} data-name={item.name} class="work-nav-item"
+              aria-current={if !@network && @branch && @branch.id == item.id, do: "true"}>
+              <span>
+                {item.name}
+                <small :if={@choices.names[item.name] > 1}>{@choices.organizations[item.organization_id].name}</small>
+              </span>
+              <span :if={!@network && @branch && @branch.id == item.id} aria-hidden="true">✓</span>
+            </.link>
+          </nav>
+        </div>
+        <div :if={@choices.networks != []} class="work-branch-group">
+          <div class="work-branch-heading">
+            <h2>{gettext("Сети")}</h2>
+            <.link navigate="/operator" data-visit-exit aria-label={gettext("Добавить сеть")}
+              title={gettext("Кабинет оператора")}>
+              <span aria-hidden="true">+</span>{gettext("Добавить")}
+            </.link>
+          </div>
+          <nav aria-label={gettext("Сети")}>
+            <%= for org <- @choices.networks do %>
+              <% target = NetworkWorkspace.landing(org, if(@organization.id == org.id && @branch, do: @branch.id)) %>
+              <.link navigate={target} data-visit-exit data-network-path={target} data-workspace-network={org.id}
+                class="work-nav-item" aria-current={if @network && @organization.id == org.id, do: "true"}>
+                <span>{org.name}</span><span :if={@network && @organization.id == org.id} aria-hidden="true">✓</span>
+              </.link>
+            <% end %>
+          </nav>
+        </div>
       </div>
       <ritmica-calendar :if={@branch && !@network} data-journal={@calendar_path || journal(@organization, @branch)} data-day={@calendar_date} data-week-start={@week_start}></ritmica-calendar>
       <nav class="work-sidebar-nav" id="work-sidebar-nav" aria-label={gettext("Рабочие разделы")}>

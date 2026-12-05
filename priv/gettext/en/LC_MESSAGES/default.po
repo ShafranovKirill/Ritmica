@@ -6391,3 +6391,9 @@ msgstr "Network name"
 
 msgid "Сводка сети"
 msgstr "Network overview"
+
+msgid "Добавить сеть"
+msgstr "Add network"
+
+msgid "Кабинет оператора"
+msgstr "Operator workspace"

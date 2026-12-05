@@ -98,17 +98,27 @@ html[data-theme=dark] .work-danger { background:#9a3244; }
 .work-branch-trigger span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .work-branch-trigger svg,.work-nav-group summary svg:last-child { width:.9rem; margin-left:auto; }
 .work-branch-menu {
-  position:fixed; inset:3.85rem auto auto .6rem; width:min(18rem,calc(100vw - 1.2rem));
-  max-height:calc(100dvh - 5rem); overflow:auto; margin:0; padding:.45rem;
+  position:fixed; inset:3.85rem auto auto .6rem; width:min(25rem,calc(100vw - 1.2rem));
+  max-height:calc(100dvh - 5rem); overflow:auto; margin:0; padding:.35rem 0;
   border:1px solid var(--border); border-radius:.7rem; color:var(--ink);
   background:var(--surface); box-shadow:0 6px 24px #15151920;
 }
-.work-branch-heading { display:flex; align-items:center; justify-content:space-between; gap:.65rem; padding:.55rem; }
-.work-branch-heading a { border:0; background:transparent; color:var(--primary-hover); font:inherit; font-size:.85rem; }
-.work-branch-heading strong { color:var(--ink); font-size:1.07rem; font-weight:650; }
-.work-branch-menu .work-nav-item { justify-content:space-between; font-size:.87rem; font-weight:400; }
-.work-branch-menu .work-nav-item small { display:block; color:var(--muted); }
-.work-branch-menu a { overflow-wrap:anywhere; }
+.work-branch-group { padding:.55rem .85rem .7rem; }
+.work-branch-group + .work-branch-group { border-top:1px solid var(--border); }
+.work-branch-heading {
+  display:flex; align-items:center; justify-content:space-between;
+  gap:.75rem; padding:0 .65rem; margin-bottom:.25rem;
+}
+.work-branch-heading h2 { margin:0; font-size:1.25rem; font-weight:680; color:var(--ink); }
+.work-branch-heading a {
+  display:inline-flex; align-items:center; gap:.4rem; min-height:2.5rem;
+  color:var(--primary-hover); font-size:.9rem; font-weight:570; text-decoration:none;
+}
+.work-branch-heading a:hover { text-decoration:underline; text-underline-offset:.2em; }
+.work-branch-heading a span { font-size:1.2rem; line-height:1; }
+.work-branch-menu .work-nav-item { justify-content:space-between; min-height:2.65rem; font-size:.94rem; }
+.work-branch-menu .work-nav-item small { display:block; color:var(--muted); font-weight:400; }
+.work-branch-menu .work-nav-item span { overflow-wrap:anywhere; min-width:0; }
 @media (min-width:761px) {
   .journal-rail-compact .work-branch-trigger { flex:none; width:40px; margin-inline:auto; }
   .journal-rail-compact .work-branch-trigger svg { display:none; }
