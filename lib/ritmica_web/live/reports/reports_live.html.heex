@@ -6,7 +6,12 @@
   error={@load_error || @error}
 >
   <:header>
-    <AdminFields.page_header :if={@data} title={@data.title} />
+    <AdminFields.page_header :if={@data} title={@data.title}>
+      <:action :if={@data.section == :network_report}>
+        <RitmicaWeb.NetworkWorkspace.return_link org={@data.org} branch={@data.branch}
+          remember={!Map.has_key?(@params, "branch")} />
+      </:action>
+    </AdminFields.page_header>
   </:header>
   <div :if={@data} class="admin-stack">
     <% %{section: section, org: org, branch: branch} = @data %>
@@ -61,7 +66,7 @@
                 <SaladUI.Table.table_row :for={row <- @data.content.branches} id={"report-branch-#{row.branch_id}"}>
                   <SaladUI.Table.table_head {%{scope: "row"}}>
                     <.link
-                      patch={path(org.id, :branch_report, row.branch_id, period_link(@data))}
+                      navigate={path(org.id, :branch_report, row.branch_id, period_link(@data))}
                       class="work-inline-link"
                     >
                       {label_branch(@data, row.branch_id)}

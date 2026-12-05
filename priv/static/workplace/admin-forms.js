@@ -1,5 +1,10 @@
 import {t} from "./translations.js";
 const graphemes = globalThis.Intl?.Segmenter && new Intl.Segmenter("ru", {granularity: "grapheme"});
+let guardPopState;
+
+export function guardAdminHistory(event) {
+  guardPopState?.(event);
+}
 
 function checkBrandLength(field) {
   const size = graphemes ? Array.from(graphemes.segment(field.value)).length : [...field.value].length;
@@ -48,6 +53,7 @@ export const adminForms = {
     this.el.addEventListener("click", this.onCopy);
     this.onNavigate = (event) => {
       const link = event.target.closest('a[data-phx-link]');
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       if (!link || !this.hasChanges()) return;
       if (window.confirm(t("Перейти без сохранения изменений?"))) {
         this.dirty.clear();
@@ -77,6 +83,36 @@ export const adminForms = {
       event.preventDefault();
       event.returnValue = "";
     };
+    this.rememberLocation = () => {
+      this.location = location.href;
+      this.position = history.state?.position ?? 0;
+      this.navigationIndex = window.navigation?.currentEntry?.index;
+    };
+    this.rememberLocation();
+    this.onHistory = event => {
+      if (this.restoreDelta) {
+        event.stopImmediatePropagation();
+        const delta = this.restoreDelta;
+        this.restoreDelta = null;
+        if (window.confirm(t("Перейти без сохранения изменений?"))) {
+          this.dirty.clear();
+          history.go(delta);
+        }
+        return;
+      }
+      if (!this.hasChanges() || location.href === this.location) return;
+
+      const nextIndex = window.navigation?.currentEntry?.index;
+      const delta = Number.isInteger(nextIndex) && Number.isInteger(this.navigationIndex)
+        ? nextIndex - this.navigationIndex
+        : Math.sign((event.state?.position ?? 0) - this.position);
+      if (!delta) return;
+      event.stopImmediatePropagation();
+      this.restoreDelta = delta;
+      history.go(-delta);
+    };
+    guardPopState = this.onHistory;
+    window.addEventListener("phx:navigate", this.rememberLocation);
     this.el.addEventListener("focusin", this.rememberFilter);
     this.el.addEventListener("input", this.confirmFilter, true);
     this.el.addEventListener("change", this.confirmFilter, true);
@@ -107,5 +143,7 @@ export const adminForms = {
     this.el.removeEventListener("click", this.onOpenDialog);
     this.el.removeEventListener("click", this.onCopy);
     window.removeEventListener("beforeunload", this.onUnload);
+    window.removeEventListener("phx:navigate", this.rememberLocation);
+    if (guardPopState === this.onHistory) guardPopState = null;
   }
 };

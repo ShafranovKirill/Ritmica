@@ -229,6 +229,14 @@
 
             </div>
           </header>
+          <div :if={@organization.role in [:owner, :admin] && @performers == []} class="work-card work-empty">
+            <p>{gettext("В филиале пока нет сотрудников.")}</p>
+            <.link :if={@organization.role == :owner} class="work-inline-link"
+              navigate={RitmicaWeb.StudioLive.path(@organization.id, "team", @branch.id)}>
+              {gettext("Настроить команду")}
+            </.link>
+            <p :if={@organization.role == :admin}>{gettext("Попросите владельца назначить сотрудника в филиал.")}</p>
+          </div>
           <template id="journal-booking-preview">
             <section class="booking-preview" popover="auto" role="dialog" aria-label={gettext("Информация о записи")}>
               <strong class="booking-preview-client"></strong>

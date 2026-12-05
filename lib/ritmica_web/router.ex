@@ -52,7 +52,10 @@ defmodule RitmicaWeb.Router do
     live_session :staff, on_mount: {RitmicaWeb.WorkplaceAuth, :staff} do
       live("/", WorkplacePickerLive, :organizations)
       live("/organizations/:org", WorkplacePickerLive, :branches)
-      live("/organizations/:org/network", StudioLive, :network)
+      live("/organizations/:org/network", StudioLive, :network_entry)
+      live("/organizations/:org/network/overview", ReportsLive, :network_overview)
+      live("/organizations/:org/network/branches", StudioLive, :network_branches)
+      live("/organizations/:org/network/settings", StudioLive, :network_settings)
       live("/organizations/:org/network/loyalty/:kind", FinanceLive, :network_catalog)
       live("/organizations/:org/loyalty", LoyaltyLive, :index)
       live("/organizations/:org/crm/:section", GrowthLive, :crm)

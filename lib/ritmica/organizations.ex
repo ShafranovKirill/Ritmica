@@ -152,6 +152,23 @@ defmodule Ritmica.Organizations do
     end)
   end
 
+  def workplace_branches(actor) do
+    Repo.all(
+      from(b in Branch,
+        join: member in Membership,
+        on: member.organization_id == b.organization_id,
+        left_join: grant in "membership_branches",
+        on:
+          grant.membership_id == member.id and grant.branch_id == b.id and
+            grant.organization_id == b.organization_id,
+        where: member.account_id == ^actor and is_nil(member.revoked_at),
+        where: member.role == :owner or not is_nil(grant.branch_id),
+        order_by: [asc: b.organization_id, desc: b.default, asc: b.id],
+        select: %{id: b.id, name: b.name, organization_id: b.organization_id}
+      )
+    )
+  end
+
   def get_branch(actor, organization_id, branch_id) do
     Access.run(actor, organization_id, :member, &Access.branch(&1, branch_id))
   end

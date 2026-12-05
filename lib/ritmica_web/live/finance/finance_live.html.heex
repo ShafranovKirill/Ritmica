@@ -18,12 +18,16 @@
     <div class="work-workspace">
       <RitmicaWeb.AdminFields.page_header :if={@data} title={@data.title}>
         <:action :if={@data[:catalog]}>
-          <.link navigate={RitmicaWeb.LoyaltyLive.path(@data.org.id, @data.branch.id)} class="work-button work-outline">{gettext("В филиал · %{name}", name: @data.branch.name)}</.link>
+          <NetworkWorkspace.return_link org={@data.org} branch={@data.branch}
+            remember={!Map.has_key?(@params, "branch")} />
+        </:action>
+        <:action :if={@data[:catalog] && @data.branch}>
+          <RitmicaWeb.LoyaltyLive.navigation org={@data.org} branch={@data.branch.id} />
         </:action>
         <:action :if={!@data[:catalog] && @data.section in [:types, :passes, :certificates]}>
           <RitmicaWeb.LoyaltyLive.navigation org={@data.org} branch={@data.branch && @data.branch.id} />
         </:action>
-        <:action :if={@data[:catalog]}>
+        <:action :if={@data[:catalog] && @data.branches != []}>
           <.link id="finance-open-type" patch={towards(@data, @params, %{"new" => @data.catalog, "op" => @key})} class="work-button work-primary">{gettext("Создать вид")}</.link>
         </:action>
         <:action :if={@data.section in [:passes, :certificates]}>
@@ -37,6 +41,7 @@
       <main class="work-main admin-main admin-stack finance-main">
         <RitmicaWeb.WorkplaceControls.loading />
         <p :if={@data && @data[:catalog]} class="work-hint">{gettext("Сеть · %{name}", name: @data.org.name)}</p>
+        <p :if={@data && @data[:catalog] && @data.branches == []} class="work-empty">{gettext("Сначала добавьте филиал.")}</p>
         <p :if={@notice} class="work-alert" role="status">{@notice}</p>
         <p :if={@load_error || @error} class="work-alert" role="alert">{@load_error || @error}</p>
         <div :if={!@data} class="admin-actions">
@@ -154,7 +159,7 @@
             </div>
           </SaladUI.Card.card>
 
-          <RitmicaWeb.WorkplaceControls.dialog :if={(@params["detail"] || @params["new"]) && !@data[:period_errors]}
+          <RitmicaWeb.WorkplaceControls.dialog :if={(@params["detail"] || @params["new"]) && !@data[:period_errors] && (!@data[:catalog] || @data.branches != [])}
             id="finance-sheet" class="work-sheet finance-sheet" phx-hook="GroupSheet"
             phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
             aria-labelledby="finance-sheet-title" data-return-focus={sheet_focus(@params)}>
@@ -248,7 +253,7 @@
               </div>
 
               <form :if={@data[:catalog] && @params["new"]} id="finance-type-form"
-                phx-change="draft" phx-submit="create-type" class="finance-form">
+                phx-change="draft" phx-submit="create-type" data-admin-editor class="finance-form">
                 <% current_kind = @data.catalog %>
                 <input type="hidden" name="values[kind]" value={current_kind} />
                 <.field name="values[name]" label={gettext("Название")} value={@draft["name"]} maxlength="120" required />

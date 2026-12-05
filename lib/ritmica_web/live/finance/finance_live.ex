@@ -8,6 +8,7 @@ defmodule RitmicaWeb.FinanceLive do
   alias Ritmica.{Access, BenefitTypes, Catalog, Certificates, Customers, Organizations, Passes}
   alias Ritmica.{Payments, Registries, Workplace}
   alias RitmicaWeb.FinanceLive.{Issue, Ledger, RefundForm}
+  alias RitmicaWeb.NetworkWorkspace
   alias Ritmica.Payments.Fiscal
   alias Ritmica.Scheduling.Calendar
 
@@ -109,11 +110,11 @@ defmodule RitmicaWeb.FinanceLive do
 
   def handle_params(params, _, socket) do
     params =
-      if socket.assigns.live_action == :network_catalog,
-        do: Map.put(params, "section", "types"),
-        else: params
-
-    params = Map.filter(params, fn {_, value} -> is_binary(value) end)
+      if socket.assigns.live_action == :network_catalog do
+        params |> Map.take(~w(org branch kind new op)) |> Map.put("section", "types")
+      else
+        Map.filter(params, fn {_, value} -> is_binary(value) end)
+      end
 
     {:noreply,
      socket
@@ -175,14 +176,14 @@ defmodule RitmicaWeb.FinanceLive do
          %{} = org <- Enum.find(orgs, &(&1.id == org_id)),
          true <-
            a.live_action != :network_catalog or
-             (org.role == :owner and params["kind"] in ["pass", "certificate"]),
+             (NetworkWorkspace.loyalty?(org) and params["kind"] in ["pass", "certificate"]),
          {section, title} <-
            Enum.find(
              finance_sections(org) ++ benefit_sections(org),
              fn {section, _} -> to_string(section) == params["section"] end
            ),
          {:ok, branches} <- Organizations.list_branches(actor, org_id),
-         %{} = branch <- select_branch(branches, params["branch"]),
+         {:ok, branch} <- select_branch(branches, params["branch"], a.live_action),
          {:ok, content} <- load_section(section, org, branch, a) do
       {:ok,
        Map.merge(content, %{
@@ -202,8 +203,11 @@ defmodule RitmicaWeb.FinanceLive do
   defp catalog_title("certificate"), do: gettext("Виды сертификатов")
   defp catalog_title("pass"), do: gettext("Виды абонементов")
 
-  defp select_branch(branches, nil), do: List.first(branches)
-  defp select_branch(branches, raw), do: Enum.find(branches, &(&1.id == id(raw)))
+  defp select_branch(branches, raw, :network_catalog),
+    do: {:ok, NetworkWorkspace.source(branches, raw)}
+
+  defp select_branch(branches, nil, _), do: Access.found(List.first(branches))
+  defp select_branch(branches, raw, _), do: Access.found(Enum.find(branches, &(&1.id == id(raw))))
 
   defp load_section(:checkout, org, _, a), do: Payments.checkout_settings(a.actor, org.id)
 
@@ -288,7 +292,7 @@ defmodule RitmicaWeb.FinanceLive do
   defp history({:ok, item}), do: item
   defp history(_), do: :missing
 
-  defp command("filters", values, %{assigns: %{data: data}} = socket) do
+  defp command("filters", values, %{assigns: %{data: data, live_action: :finance}} = socket) do
     params =
       values
       |> Map.take(~w(from until status customer source))
@@ -349,11 +353,12 @@ defmodule RitmicaWeb.FinanceLive do
          } = socket
        ) do
     with {:ok, attrs, terms} <- type_values(Map.put(values, "kind", kind), default_branch) do
-      write(
-        socket,
-        values,
-        BenefitTypes.create(socket.assigns.actor, org.id, socket.assigns.key, attrs, terms)
-      )
+      result = BenefitTypes.create(socket.assigns.actor, org.id, socket.assigns.key, attrs, terms)
+      socket = write(socket, values, result)
+
+      if match?({:ok, _}, result),
+        do: push_event(socket, "admin:saved", %{id: "finance-type-form", reset: false}),
+        else: socket
     else
       _ -> assign(socket, draft: values, error: message(:invalid_input))
     end
@@ -478,7 +483,7 @@ defmodule RitmicaWeb.FinanceLive do
   defp towards(data, params, extra \\ %{})
 
   defp towards(%{catalog: kind} = data, _params, extra),
-    do: catalog_path(data.org.id, kind, data.branch.id, extra)
+    do: catalog_path(data.org.id, kind, data.branch && data.branch.id, extra)
 
   defp towards(data, params, extra),
     do: path(data.org.id, data.section, data.branch.id, Map.merge(params_for(params), extra))

@@ -26,6 +26,11 @@ defmodule RitmicaWeb.ReportsLive do
 
   @impl true
   def handle_params(params, _, socket) do
+    params =
+      if socket.assigns.live_action == :network_overview,
+        do: Map.put(params, "section", "network_report"),
+        else: params
+
     {:noreply, socket |> assign(params: params) |> reset() |> refresh(&load/3)}
   end
 

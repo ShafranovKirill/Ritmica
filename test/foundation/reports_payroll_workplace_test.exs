@@ -25,7 +25,13 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     trainer = performer(s, "Тренер")
     shift(s, trainer)
-    other = add_branch(s)
+
+    assert {:ok, other} =
+             Organizations.create_branch(actor, org, %{
+               name: "Восточный филиал",
+               time_zone: "Asia/Kamchatka"
+             })
+
     other_trainer = performer(s, "Другой тренер", other)
     shift(s, other_trainer, %{starts_at: ~T[08:00:00], ends_at: ~T[10:00:00]}, other)
 
@@ -104,15 +110,19 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert {:ok, reloaded, _} = live(conn, ReportsLive.path(org, :network_report, branch, subset))
     refute has_element?(reloaded, "#report-branch-#{other.id}")
 
-    assert has_element?(
-             reloaded,
-             ~s(#work-sidebar-nav .work-nav-children a[href="#{branch_path}"])
-           )
+    assert has_element?(reloaded, ~s(#work-sidebar-nav a[aria-current=page]), "Сводка")
 
     assert has_element?(
              reloaded,
-             ~s(#work-branch-menu a[href="#{ReportsLive.path(org, :network_report, other.id, subset)}"])
+             ~s(#work-branch-menu a[href="/admin/organizations/#{org}/branches/#{other.id}/journal"])
            )
+
+    legacy =
+      "/admin/organizations/#{org}/reports/network_report?" <> Plug.Conn.Query.encode(subset)
+
+    assert {:ok, alias_view, _} = live(conn, legacy)
+    assert has_element?(alias_view, "#report-network tfoot", "8,3 %")
+    refute has_element?(alias_view, "#report-branch-#{other.id}")
 
     assert render_submit(network, "filters", period) =~ "Выберите хотя бы один доступный филиал"
     assert has_element?(network, "#report-network tfoot", "8,3 %")
@@ -121,10 +131,12 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
              Reports.network(actor, org, s.day, s.day, [branch, other.id + 100_000])
 
     other_studio = %{s | branch: other}
+    east_start = moment(other_studio, ~T[09:00:00])
+    assert DateTime.to_date(east_start) == Date.add(s.day, -1)
 
     assert {:ok, [zero_visit]} =
              Bookings.book(actor, org, "reports-zero", s.customer.id, [
-               selection(other_studio, moment(other_studio, ~T[09:00:00]), other_trainer)
+               selection(other_studio, east_start, other_trainer)
              ])
 
     assert {:ok, _} = Payments.charge(actor, org, "reports-zero-charge", [zero_visit], :cash)
@@ -132,6 +144,13 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert {:ok, zero, _} = live(conn, ReportsLive.path(org, :branch_report, other.id, period))
     assert has_element?(zero, ".report-metric strong", "0 ₽")
     assert has_element?(zero, "#report-revenue tbody td", "0 ₽")
+
+    assert {:ok, %{branches: rows, totals: totals}} = Reports.network(actor, org, s.day, s.day)
+    assert Enum.find(rows, &(&1.branch_id == other.id)).visits.cancelled == 1
+    assert {:ok, both, _} = live(conn, network_path)
+    assert has_element?(both, "#report-branch-#{other.id} td:nth-child(3)", "1")
+    assert totals.visits.cancelled == 2
+    assert has_element?(both, "#report-network tfoot td:nth-child(3)", "2")
 
     assert {:ok, rules, _} = live(conn, ReportsLive.path(org, :payroll_rules, branch))
     render_click(element(rules, "#payroll-add-rule"))

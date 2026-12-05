@@ -1,11 +1,11 @@
 import {publicationForms, publicationWorkbench} from "./workplace/publication.js";
-import {adminForms} from "./workplace/admin-forms.js";
+import {adminForms, guardAdminHistory} from "./workplace/admin-forms.js";
 import {bookingEditor} from "./workplace/booking-editor.js";
 import {commentDraft} from "./workplace/comment-draft.js";
 import {groupSheet, journalMoveConfirm} from "./workplace/dialog-hooks.js";
 import {journalCalendar} from "./workplace/journal-calendar.js";
 import {guardJournalHistory, workplace} from "./workplace/journal-workplace.js";
-import {installSidebar} from "./workplace/sidebar.js";
+import {installSidebar, workspaceSwitcher} from "./workplace/sidebar.js";
 import {installWorkTooltip} from "./workplace/tooltip.js";
 
 const analyticsFilters = {
@@ -32,6 +32,7 @@ const csrf = document.querySelector("meta[name='csrf-token']")?.content;
 if (csrf) {
   // LiveView handles history traversal after the workplace has checked for an unsaved draft.
   window.addEventListener("popstate", guardJournalHistory, true);
+  window.addEventListener("popstate", guardAdminHistory, true);
   const setBrowserConnection = () => {
     document.documentElement.classList.toggle("work-browser-offline", !navigator.onLine);
   };
@@ -101,6 +102,7 @@ if (csrf) {
       BookingStepOrder: bookingStepOrder,
       CommentDraft: commentDraft,
       Workplace: workplace,
+      WorkspaceSwitcher: workspaceSwitcher,
       AdminForms: adminForms,
       PublicationForms: publicationForms,
       PublicationWorkbench: publicationWorkbench,

@@ -6,8 +6,10 @@ defmodule RitmicaWeb.StudioLive do
   import RitmicaWeb.AdminFields, only: [id: 1]
 
   alias Ritmica.{Access, Organizations, Workplace}
-  alias RitmicaWeb.AdminFields
+  alias RitmicaWeb.{AdminFields, NetworkWorkspace}
   alias __MODULE__.{BranchSection, CatalogSection, RulesSection, ScheduleSection, TeamSection}
+
+  @network_actions [:network_entry, :network_branches, :network_settings]
 
   defp localized_sections(),
     do: [
@@ -32,10 +34,14 @@ defmodule RitmicaWeb.StudioLive do
   end
 
   def network_path(org, branch, params \\ %{}) do
-    query = if branch, do: Map.put(params, "branch", branch), else: params
+    if params["add_branch"] == "1" do
+      NetworkWorkspace.path(org, :branches, branch, params)
+    else
+      query = if branch, do: Map.put(params, "branch", branch), else: params
 
-    "/admin/organizations/#{org}/network" <>
-      if(query == %{}, do: "", else: "?" <> URI.encode_query(query))
+      "/admin/organizations/#{org}/network" <>
+        if(query == %{}, do: "", else: "?" <> Plug.Conn.Query.encode(query))
+    end
   end
 
   @impl true
@@ -58,7 +64,7 @@ defmodule RitmicaWeb.StudioLive do
   def handle_params(params, _, socket) do
     params =
       case socket.assigns.live_action do
-        :network -> Map.put(params, "section", "branches")
+        action when action in @network_actions -> Map.put(params, "section", "branches")
         :settings_index -> Map.put(params, "section", :settings_index)
         _ -> params
       end
@@ -119,9 +125,9 @@ defmodule RitmicaWeb.StudioLive do
 
   defp refresh(socket) do
     if authenticated?(socket) do
-      case load(socket.assigns.actor, socket.assigns.params) do
+      case load(socket.assigns.actor, socket.assigns.params, socket.assigns.live_action) do
         {:ok, data} ->
-          assign(socket, data: data)
+          enter(socket, data)
 
         {:error, reason} ->
           assign(socket, data: nil, status: error_message(reason))
@@ -131,14 +137,27 @@ defmodule RitmicaWeb.StudioLive do
     end
   end
 
-  defp load(actor, %{"org" => raw, "section" => section} = params) do
+  defp enter(%{assigns: %{live_action: :network_entry, params: params}} = socket, data) do
+    branch = NetworkWorkspace.return_context(data.branch, params)
+
+    target =
+      if params["add_branch"] == "1",
+        do: NetworkWorkspace.path(data.org.id, :branches, branch, %{"add_branch" => "1"}),
+        else: NetworkWorkspace.landing(data.org, branch)
+
+    push_navigate(socket, to: target, replace: true)
+  end
+
+  defp enter(socket, data), do: assign(socket, data: data)
+
+  defp load(actor, %{"org" => raw, "section" => section} = params, action) do
     org_id = id(raw)
 
     with {:ok, orgs} <- Organizations.list_for_account(actor),
          %{id: ^org_id} = org <- Enum.find(orgs, &(&1.id == org_id)),
-         true <- allowed_section?(org, section),
+         true <- allowed_section?(org, section, action),
          {:ok, branches} <- Organizations.list_branches(actor, org_id),
-         {:ok, branch} <- choose(branches, params["branch"]),
+         {:ok, branch} <- choose(branches, params["branch"], action),
          {:ok, details} <- load_section(actor, org_id, section, branch, params) do
       {:ok, Map.merge(details, %{org: org, section: section, branches: branches, branch: branch})}
     else
@@ -147,8 +166,9 @@ defmodule RitmicaWeb.StudioLive do
     end
   end
 
-  defp allowed_section?(org, :settings_index), do: sections(org) != []
-  defp allowed_section?(org, section), do: List.keymember?(sections(org), section, 0)
+  defp allowed_section?(org, _, action) when action in @network_actions, do: org.role == :owner
+  defp allowed_section?(org, :settings_index, _), do: sections(org) != []
+  defp allowed_section?(org, section, _), do: List.keymember?(sections(org), section, 0)
 
   defp settings_groups(org) do
     available = sections(org)
@@ -164,8 +184,11 @@ defmodule RitmicaWeb.StudioLive do
     |> Enum.reject(fn {_, _, links} -> links == [] end)
   end
 
-  defp choose(items, nil), do: {:ok, List.first(items)}
-  defp choose(items, raw), do: Access.found(Enum.find(items, &(&1.id == id(raw))))
+  defp choose(items, raw, action) when action in @network_actions,
+    do: {:ok, NetworkWorkspace.source(items, raw)}
+
+  defp choose(items, nil, _), do: {:ok, List.first(items)}
+  defp choose(items, raw, _), do: Access.found(Enum.find(items, &(&1.id == id(raw))))
 
   defp load_section(actor, org, "team", _, _), do: TeamSection.load(actor, org)
 
@@ -181,7 +204,7 @@ defmodule RitmicaWeb.StudioLive do
 
   defp command("retry", _, socket), do: {:noreply, socket |> assign(status: nil) |> refresh()}
 
-  defp command("filters", params, %{assigns: %{data: data}} = socket) do
+  defp command("filters", params, %{assigns: %{data: data, live_action: :settings}} = socket) do
     branch = id(params["branch"]) || (data.branch && data.branch.id)
 
     query =

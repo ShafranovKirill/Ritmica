@@ -101,6 +101,59 @@ function toggleRail(shell, expanded) {
   const focusTarget = expanded ? "[data-sidebar-toggle]" : "[data-journal-rail]";
   shell.querySelector(focusTarget)?.focus({preventScroll:true});
 }
+
+export const workspaceSwitcher = {
+  mounted() {
+    this.onToggle = event => {
+      if (event.target.id !== "work-branch-menu") return;
+      const open = event.newState === "open";
+      const trigger = this.el.querySelector("[popovertarget='work-branch-menu']");
+      trigger?.setAttribute("aria-expanded", String(open));
+      if (open) (event.target.querySelector("[aria-current]") || event.target.querySelector("nav a, a"))?.focus();
+    };
+    this.el.addEventListener("toggle", this.onToggle, true);
+    this.updated();
+  },
+
+  updated() {
+    const menu = this.el.querySelector("#work-branch-menu");
+    const trigger = this.el.querySelector("[popovertarget='work-branch-menu']");
+    if (trigger) trigger.setAttribute("aria-expanded", String(menu.matches(":popover-open")));
+
+    const {workspaceActor: actor, workspaceOrg: org, workspaceBranch: branch} = this.el.dataset;
+    if (!actor || !org) return;
+
+    const key = orgId => `ritmica:workspace:${actor}:${orgId}`;
+    if (branch) sessionStorage.setItem(key(org), branch);
+
+    const options = [...this.el.querySelectorAll("[data-workspace-option]")];
+    const remembered = orgId => {
+      const id = sessionStorage.getItem(key(orgId));
+      return options.find(link => link.dataset.org === orgId && link.dataset.workspaceOption === id);
+    };
+
+    for (const link of this.el.querySelectorAll("[data-workspace-network]")) {
+      const url = new URL(link.dataset.networkPath, location.origin);
+      const last = remembered(link.dataset.workspaceNetwork);
+      if (!url.searchParams.has("branch") && last) url.searchParams.set("branch", last.dataset.workspaceOption);
+      link.href = url.pathname + url.search;
+    }
+
+    const returnLink = this.el.closest(".work-shell").querySelector("[data-workspace-return]");
+    if (returnLink) {
+      const last = remembered(returnLink.dataset.workspaceReturn);
+      returnLink.href = last ? last.getAttribute("href") : returnLink.dataset.pickerPath;
+      returnLink.textContent = last
+        ? returnLink.dataset.returnLabel.replace("{branch}", () => last.dataset.name)
+        : returnLink.dataset.pickerLabel;
+    }
+  },
+
+  destroyed() {
+    this.el.removeEventListener("toggle", this.onToggle, true);
+  }
+};
+
 export function installSidebar() {
   document.addEventListener("submit", event => {
     if (event.target.matches("[data-language-form]")) {
@@ -151,6 +204,9 @@ export function installSidebar() {
       return;
     }
     if (event.defaultPrevented && !event.target.closest(".work-sidebar a[href]")) return;
+    const switcher = event.target.closest("#work-branch-menu");
+    if (switcher && event.target.closest("a[href]") &&
+        !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) switcher.hidePopover();
     if (button && shell) toggleRail(shell, !shell.classList.contains("sidebar-expanded"));
     else if (shell?.classList.contains("sidebar-expanded") &&
         (!event.target.closest(".work-sidebar") ||
@@ -161,6 +217,21 @@ export function installSidebar() {
   });
   document.addEventListener("keydown", event => {
     const shell = document.querySelector(".work-shell.sidebar-expanded");
+    const switcher = document.querySelector("#work-branch-menu:popover-open");
+    if (switcher && event.key === "Escape") {
+      event.preventDefault();
+      switcher.hidePopover();
+      document.querySelector("[popovertarget='work-branch-menu']")?.focus({preventScroll:true});
+      return;
+    }
+    if (switcher?.contains(event.target) && ["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
+      const links = [...switcher.querySelectorAll("a[href]")];
+      const index = links.indexOf(document.activeElement);
+      const next = {Home: 0, End: links.length - 1, ArrowUp: index - 1, ArrowDown: index + 1}[event.key];
+      event.preventDefault();
+      links[(next + links.length) % links.length]?.focus();
+      return;
+    }
     if (event.key === "Escape" && document.querySelector("#work-account-menu:popover-open")) return;
     if (event.key === "Escape") closePreview();
     if (event.key === "Escape" && shell) {

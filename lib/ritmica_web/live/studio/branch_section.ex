@@ -14,7 +14,7 @@ defmodule RitmicaWeb.StudioLive.BranchSection do
   attr(:data, :map, required: true)
   attr(:context, :map, required: true)
   attr(:params, :map, required: true)
-  attr(:network, :boolean, required: true)
+  attr(:mode, :atom, required: true)
   attr(:zones, :list, required: true)
   def section(assigns), do: branch_section(assigns)
 

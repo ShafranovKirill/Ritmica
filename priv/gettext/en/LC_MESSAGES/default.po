@@ -6346,3 +6346,27 @@ msgstr "Valid through (%{zone})"
 
 msgid "Настройки филиала"
 msgstr "Branch settings"
+
+msgid "Сводка"
+msgstr "Overview"
+
+msgid "Сети"
+msgstr "Networks"
+
+msgid "Филиал · %{name}"
+msgstr "Branch · %{name}"
+
+msgid "Сначала добавьте филиал."
+msgstr "Add a branch first."
+
+msgid "В филиале пока нет сотрудников."
+msgstr "This branch has no staff yet."
+
+msgid "Настроить команду"
+msgstr "Set up the team"
+
+msgid "Попросите владельца назначить сотрудника в филиал."
+msgstr "Ask the owner to assign staff to this branch."
+
+msgid "К настройкам филиала"
+msgstr "Back to branch settings"

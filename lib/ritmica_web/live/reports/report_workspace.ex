@@ -3,10 +3,11 @@ defmodule RitmicaWeb.ReportWorkspace do
   use Gettext, backend: Ritmica.Gettext
 
   use Phoenix.Component
-  import Phoenix.LiveView, only: [push_patch: 2, redirect: 2]
+  import Phoenix.LiveView, only: [push_patch: 2, push_navigate: 2, redirect: 2]
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1, options: 1, booking_price: 2]
 
   alias Ritmica.{Organizations, Reports, Workplace}
+  alias RitmicaWeb.NetworkWorkspace
 
   defp localized_sections(),
     do: [
@@ -30,7 +31,12 @@ defmodule RitmicaWeb.ReportWorkspace do
 
   def sections(_), do: []
 
-  def path(org, section, branch, params \\ %{}) do
+  def path(org, section, branch, params \\ %{})
+
+  def path(org, :network_report, branch, params),
+    do: NetworkWorkspace.path(org, :overview, branch, params)
+
+  def path(org, section, branch, params) do
     base = "/admin/organizations/#{org}/reports/#{section}"
     params = if branch, do: Map.put(params, "branch", branch), else: params
     if map_size(params) == 0, do: base, else: base <> "?" <> Plug.Conn.Query.encode(params)
@@ -83,9 +89,40 @@ defmodule RitmicaWeb.ReportWorkspace do
     with {:ok, %{account_id: ^actor}} <- Workplace.authenticate(token, "staff"),
          {:ok, orgs} <- Organizations.list_for_account(actor),
          %{} = org <- Enum.find(orgs, &(&1.id == org_id)),
-         {section, title} <-
+         {:ok, branches} <- Organizations.list_branches(actor, org.id) do
+      scope(org, branches, params, socket.assigns.live_action)
+    else
+      nil -> {:error, :forbidden}
+      error -> error
+    end
+  end
+
+  defp scope(%{role: :owner} = org, branches, %{"section" => "network_report"} = params, action) do
+    branch = NetworkWorkspace.source(branches, params["branch"])
+
+    cond do
+      NetworkWorkspace.reports?(org) ->
+        {:ok,
+         %{
+           org: org,
+           section: :network_report,
+           title: gettext("Сводка"),
+           branches: branches,
+           branch: branch
+         }}
+
+      action == :network_overview ->
+        {:fallback,
+         NetworkWorkspace.path(org.id, :branches, NetworkWorkspace.return_context(branch, params))}
+
+      true ->
+        {:error, :block_disabled}
+    end
+  end
+
+  defp scope(org, branches, params, _) do
+    with {section, title} <-
            Enum.find(sections(org), fn {key, _} -> to_string(key) == params["section"] end),
-         {:ok, branches} <- Organizations.list_branches(actor, org.id),
          {:ok, branch} <- select_branch(branches, params["branch"]) do
       {:ok, %{org: org, section: section, title: title, branches: branches, branch: branch}}
     else
@@ -112,6 +149,9 @@ defmodule RitmicaWeb.ReportWorkspace do
       {:error, :unauthenticated} ->
         socket |> assign(data: nil, load_error: nil) |> redirect(to: "/admin/sign-in")
 
+      {:fallback, target} ->
+        socket |> assign(data: nil, load_error: nil) |> push_navigate(to: target, replace: true)
+
       {:error, reason} ->
         assign(socket, data: nil, load_error: message(reason))
     end
@@ -121,23 +161,34 @@ defmodule RitmicaWeb.ReportWorkspace do
   end
 
   def load(actor, context, params, content) do
-    today = local_today(context.branch)
+    date_branch =
+      if context.section == :network_report,
+        do: List.first(context.branches),
+        else: context.branch
+
+    today = local_today(date_branch)
 
     default = %{
       "starts_on" => to_string(Date.beginning_of_month(today)),
       "ends_on" => to_string(today)
     }
 
-    filters = Map.merge(default, text_fields(params, @period_keys))
+    period = text_fields(params, @period_keys)
+    filters = Map.merge(default, period)
     data = Map.merge(context, %{filters: filters, content: nil})
 
-    if context.branch do
-      case content.(actor, data, params) do
-        {:ok, result} -> {Map.put(data, :content, result), nil}
-        {:error, reason} -> {data, message(reason)}
-      end
-    else
-      {data, nil}
+    cond do
+      period != Map.take(params, @period_keys) ->
+        {data, message(:invalid_period)}
+
+      date_branch || (context.section == :network_report && Map.has_key?(params, "branches")) ->
+        case content.(actor, data, params) do
+          {:ok, result} -> {Map.put(data, :content, result), nil}
+          {:error, reason} -> {data, message(reason)}
+        end
+
+      true ->
+        {data, nil}
     end
   end
 
@@ -166,12 +217,7 @@ defmodule RitmicaWeb.ReportWorkspace do
   def local_today(branch), do: Ritmica.Scheduling.Calendar.local_date(DateTime.utc_now(), branch)
 
   def filters(params, socket, %{section: section} = context) do
-    branch =
-      if section == :network_report,
-        do: context.branch && context.branch.id,
-        else: id(params["branch"])
-
-    with {:ok, %{id: bid}} <- select_branch(context.branches, to_string(branch)),
+    with {:ok, branch} <- filter_branch(section, context, params),
          {:ok, _, _} <- dates(params),
          :ok <- validate_branches(section, params, context) do
       filters =
@@ -185,7 +231,7 @@ defmodule RitmicaWeb.ReportWorkspace do
           do: Map.put(filters, "branches", params["branches"]),
           else: filters
 
-      push_patch(socket, to: path(context.org.id, section, bid, filters))
+      push_patch(socket, to: path(context.org.id, section, branch && branch.id, filters))
     else
       {:error, reason} ->
         assign(socket,
@@ -197,6 +243,11 @@ defmodule RitmicaWeb.ReportWorkspace do
         )
     end
   end
+
+  defp filter_branch(:network_report, context, _), do: {:ok, context.branch}
+
+  defp filter_branch(_, context, params),
+    do: select_branch(context.branches, params["branch"] || "")
 
   defp validate_branches(:network_report, params, context) do
     ids = selected_ids(context, params)
@@ -258,6 +309,7 @@ defmodule RitmicaWeb.ReportWorkspace do
       branch={@data && @data.branch}
       branches={if @data, do: @data.branches, else: []}
       section={if @data, do: @data.section, else: :organizations}
+      network={@data && @data.section == :network_report}
       report_params={@params}
     />
     <div class="work-workspace">
@@ -282,8 +334,9 @@ defmodule RitmicaWeb.ReportWorkspace do
 
   def filter_form(assigns) do
     ~H"""
-          <p :if={!@branch && @section != :payroll_rules} class="work-empty">{gettext("Нет доступных филиалов.")}</p>
-          <form :if={@branch && @section != :payroll_rules} id="report-filters" phx-submit="filters" class="work-card admin-card admin-stack">
+          <% available = if @section == :network_report, do: @data.branches != [], else: @branch != nil %>
+          <p :if={!available && @section != :payroll_rules} class="work-empty">{gettext("Нет доступных филиалов.")}</p>
+          <form :if={available && @section != :payroll_rules} id="report-filters" phx-submit="filters" class="work-card admin-card admin-stack">
             <% filters = if @section == :payroll_calculation, do: @data.filters, else: Map.merge(@data.filters, @draft) %>
             <div class="report-filters">
               <.field :if={@section != :network_report} name="branch" label={gettext("Филиал")} type="select"
@@ -293,7 +346,7 @@ defmodule RitmicaWeb.ReportWorkspace do
               <input :for={key <- (if @section == :payroll_calculation, do: ["starts_on", "ends_on"], else: [])}
                 type="hidden" name={key} value={filters[key]} />
               <RitmicaWeb.WorkplaceControls.loading class="report-loading" label={gettext("Обновление отчёта")} />
-              <SaladUI.Button.button class="work-button work-primary">
+              <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Загружаем…")}>
                 {if @section == :payroll_calculation, do: gettext("Выбрать филиал"), else: gettext("Показать")}
               </SaladUI.Button.button>
             </div>

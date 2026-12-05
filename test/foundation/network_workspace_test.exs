@@ -1,0 +1,122 @@
+defmodule Ritmica.NetworkWorkspaceTest do
+  use Ritmica.DataCase, async: false
+
+  import Phoenix.ConnTest
+  import Phoenix.LiveViewTest
+  import Ritmica.TestFixtures
+  import Ritmica.WorkplaceFixtures, only: [capture_workplace_mail: 0, staff_conn: 2]
+
+  alias Ritmica.{Identity, Organizations}
+  alias RitmicaWeb.{FinanceLive, JournalPaths, NetworkWorkspace, StudioLive}
+
+  @endpoint RitmicaWeb.Endpoint
+  setup do: capture_workplace_mail()
+
+  test "workspace targets preserve the source while the network report is scoped independently" do
+    operator = operator()
+    a = business(operator, "first-network")
+    b = business(operator, "second-network", a.owner)
+    second = add_branch(a)
+    a_id = a.org.id
+    b_id = b.org.id
+
+    assert {:ok, _} = Organizations.set_blocks(operator.id, a_id, [:reports_and_payroll])
+    conn = staff_conn(a.owner, "network-owner@example.test")
+    journal = JournalPaths.journal_path(a_id, second.id, %{})
+    overview = NetworkWorkspace.path(a_id, :overview, second.id)
+    directory = NetworkWorkspace.path(b_id, :branches, nil)
+
+    assert {:ok, branch, _} = live(conn, journal)
+    assert has_element?(branch, "#work-branch-menu a[href='#{overview}']", a.org.name)
+    assert has_element?(branch, "#work-branch-menu a[href='#{directory}']", b.org.name)
+    assert has_element?(branch, "#work-branch-menu a small", a.org.name)
+    assert has_element?(branch, "#work-branch-menu a small", b.org.name)
+    assert {:ok, report, _} = live(conn, overview)
+    assert has_element?(report, "header a[href='#{journal}']")
+    assert has_element?(report, "#report-network tbody tr", a.branch.name)
+    assert has_element?(report, "#report-network tbody tr", second.name)
+    assert has_element?(report, "#report-network tfoot", "Нет данных")
+    refute has_element?(report, "ritmica-calendar")
+
+    foreign_filter =
+      NetworkWorkspace.path(a_id, :overview, second.id, %{"branches" => [b.branch.id]})
+
+    assert {:ok, invalid, _} = live(conn, foreign_filter)
+    refute has_element?(invalid, "#report-results")
+    assert has_element?(invalid, "[role=alert]", "Раздел или филиал недоступен.")
+
+    foreign_source = NetworkWorkspace.path(a_id, :overview, b.branch.id)
+    assert {:ok, safe, _} = live(conn, foreign_source)
+    assert has_element?(safe, "header a[href='/admin/organizations/#{a_id}']", "Выбрать филиал")
+    assert has_element?(safe, "#report-network tbody tr", second.name)
+
+    assert {:ok, picker, _} = live(conn, directory)
+    refute has_element?(picker, "#report-results")
+    refute has_element?(picker, "#work-sidebar-nav a", "Сводка")
+    refute has_element?(picker, "#work-sidebar-nav summary", "Лояльность")
+
+    assert has_element?(
+             picker,
+             "main a[href='#{JournalPaths.journal_path(b_id, b.branch.id, %{})}']"
+           )
+
+    assert {:error, {_, %{to: ^directory}}} = live(conn, StudioLive.network_path(b_id, nil))
+
+    assert {:error, {_, %{to: ^directory}}} =
+             live(conn, NetworkWorkspace.path(b_id, :overview, nil))
+
+    assert {:ok, denied, _} = live(conn, FinanceLive.catalog_path(b_id, "pass", nil))
+    refute has_element?(denied, "#finance-open-type")
+
+    assert render_submit(form(picker, "#editor-branch-new", %{name: "", time_zone: "UTC"})) =~
+             "aria-invalid"
+
+    render_submit(form(picker, "#editor-branch-new", %{name: "New branch", time_zone: "UTC"}))
+
+    assert {:ok, branches} = Organizations.list_branches(a.owner.id, b_id)
+    created = Enum.find(branches, &(&1.name == "New branch"))
+
+    assert has_element?(
+             picker,
+             "main a[href='#{JournalPaths.journal_path(b_id, created.id, %{})}']",
+             created.name
+           )
+
+    assert has_element?(picker, "[role=status]", "Сохранено.")
+  end
+
+  test "a branch administrator cannot enter or write to the network after following a direct link" do
+    operator = operator()
+    studio = business(operator, "restricted-network")
+    second = add_branch(studio)
+    admin = account("Administrator")
+    grant(studio.owner, studio.org, admin, :admin, [studio.branch])
+    assert {:ok, _} = Organizations.set_blocks(operator.id, studio.org.id, [:reports_and_payroll])
+    conn = staff_conn(admin, "network-admin@example.test")
+    journal = JournalPaths.journal_path(studio.org.id, studio.branch.id, %{})
+
+    assert {:ok, branch, _} = live(conn, journal)
+    refute has_element?(branch, "#work-branch-menu a", second.name)
+    refute has_element?(branch, "#work-branch-menu [data-workspace-network]")
+
+    assert {:ok, denied, _} =
+             live(conn, NetworkWorkspace.path(studio.org.id, :overview, studio.branch.id))
+
+    refute has_element?(denied, "#report-results")
+
+    assert render_submit(denied, "filters", %{"branches" => [to_string(second.id)]}) =~
+             "Раздел или филиал недоступен."
+
+    assert {:ok, restricted, _} =
+             live(conn, NetworkWorkspace.path(studio.org.id, :branches, studio.branch.id))
+
+    refute has_element?(restricted, "#editor-branch-new")
+    render_submit(restricted, "save", %{"name" => "Unauthorized", "time_zone" => "UTC"})
+    assert {:ok, [_, _]} = Organizations.list_branches(studio.owner.id, studio.org.id)
+
+    other = business(operator, "still-authorized")
+    grant(other.owner, other.org, admin, :admin, [other.branch])
+    assert {:ok, _} = Identity.revoke_member(studio.owner.id, studio.org.id, admin.id)
+    refute has_element?(branch, "#work-branch-menu [data-workspace-option]")
+  end
+end

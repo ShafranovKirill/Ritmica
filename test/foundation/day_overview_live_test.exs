@@ -185,10 +185,17 @@ defmodule Ritmica.DayOverviewLiveTest do
 
     owner_conn = staff_conn(s.owner, "overview-switch@example.test")
     assert {:ok, owner, _} = live(owner_conn, path)
+    journal_path = RitmicaWeb.JournalPaths.journal_path(s.org.id, second.id, %{})
+
+    assert {:ok, journal, _} =
+             owner
+             |> element(~s(#work-branch-menu a[href="#{journal_path}"]))
+             |> render_click()
+             |> follow_redirect(owner_conn, journal_path)
 
     assert {:ok, switched, _} =
-             owner
-             |> element(~s(nav[aria-label="Филиалы"] a[href="#{second_path}"]))
+             journal
+             |> element(~s(#work-sidebar-nav a[href="#{second_path}"]))
              |> render_click()
              |> follow_redirect(owner_conn, second_path)
 
