@@ -297,7 +297,9 @@
                     <time>{format_time(event.inserted_at, branch)}</time>
                     <strong>{operation_name(event.operation)}</strong>
                     <span>{if section == :passes, do: event.delta, else: signed_amount(event.delta_minor, item.certificate.currency)}</span>
-                    <.link :if={event.booking_id} navigate={"/admin/organizations/#{org.id}/visits/#{event.booking_id}"} class="work-inline-link">{gettext("Визит №")}{event.booking_id}</.link>
+                    <% usage_branch = item.booking_branches[event.booking_id] %>
+                    <span :if={usage_branch}>{gettext("Филиал визита №")}{usage_branch}</span>
+                    <.link :if={usage_branch} navigate={"/admin/organizations/#{org.id}/visits/#{event.booking_id}"} class="work-inline-link">{gettext("Визит №")}{event.booking_id}</.link>
                   </li>
                 </ol>
               </div>

@@ -369,6 +369,18 @@ defmodule Ritmica.Scheduling.Journal do
   def note_target(_, _), do: {:error, :not_found}
 
   @doc false
+  def benefit_booking_branches(member, entries) do
+    ids = for %{booking_id: id} <- entries, is_integer(id), do: id
+
+    member
+    |> scoped_bookings()
+    |> where([b], b.id in ^ids)
+    |> select([b], {b.id, b.branch_id})
+    |> Repo.all()
+    |> Map.new()
+  end
+
+  @doc false
   def scoped_bookings(%Membership{} = member) do
     branches = from(b in Access.branches(member), select: b.id)
 

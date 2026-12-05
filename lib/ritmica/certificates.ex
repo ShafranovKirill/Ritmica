@@ -14,14 +14,15 @@ defmodule Ritmica.Certificates do
     Payments.managed(actor, org, fn member ->
       with {:ok, customer} <- Customers.scoped_customer(member, customer_id),
            true <- Regex.match?(~r/\A[A-Z]{3}\z/, currency),
-           {:ok, policy} <- policy(member, attrs) do
+           {:ok, policy} <- policy(org, attrs) do
         Command.run(
           org,
           "certificate.issue",
           key,
           {actor, customer_id, nominal, currency, policy},
           fn ->
-            with {:ok, card} <-
+            with :ok <- sale_allowed(policy, customer.branch_id),
+                 {:ok, card} <-
                    Repo.insert(%Certificate{
                      organization_id: org,
                      account_branch_id: customer.branch_id,
@@ -49,7 +50,13 @@ defmodule Ritmica.Certificates do
   end
 
   def preview_policy(actor, org, attrs) do
-    Payments.managed(actor, org, &policy(&1, attrs))
+    Payments.managed(actor, org, fn _ -> policy(org, attrs) end)
+  end
+
+  defp sale_allowed(policy, branch) do
+    if policy["branch_ids"] == [] or branch in policy["branch_ids"],
+      do: :ok,
+      else: {:error, :sale_unavailable}
   end
 
   def redeem(actor, org, key, id, booking_id, amount)
@@ -86,13 +93,17 @@ defmodule Ritmica.Certificates do
   def history(actor, org, id) when is_integer(id) do
     Payments.managed(actor, org, fn member ->
       with {:ok, card} <- scoped(member, id) do
+        entries =
+          Repo.all(
+            from(e in CertificateEntry, where: e.certificate_id == ^card.id, order_by: e.id)
+          )
+
         {:ok,
          %{
            certificate: card,
-           entries:
-             Repo.all(
-               from(e in CertificateEntry, where: e.certificate_id == ^card.id, order_by: e.id)
-             )
+           selling_branch_id: card.account_branch_id,
+           entries: entries,
+           booking_branches: Journal.benefit_booking_branches(member, entries)
          }}
       end
     end)
@@ -110,7 +121,7 @@ defmodule Ritmica.Certificates do
 
       if original.price_minor == replacement.price_minor and
            original.service_id == replacement.service_id and
-           original.currency == replacement.currency and applies?(card.policy, replacement) do
+           original.currency == replacement.currency and applies?(card, replacement) do
         with {:ok, _} <-
                entry(card, original.id, replacement.actor_id, "move_out:#{original.id}", amount),
              {:ok, _} <-
@@ -212,7 +223,8 @@ defmodule Ritmica.Certificates do
   defp correct_credit(id, booking, actor, delta) do
     card = Repo.get!(Certificate, id)
 
-    with true <- card.available_minor + delta >= 0,
+    with true <- delta > 0 or card.account_branch_id == booking.branch_id,
+         true <- (card.available_minor + delta) in 0..card.nominal_minor,
          {:ok, _} <- Repo.update(change(card, available_minor: card.available_minor + delta)),
          {:ok, _} <-
            entry(card, booking.id, actor, "correction:#{booking.revision}:#{booking.id}", delta) do
@@ -224,27 +236,31 @@ defmodule Ritmica.Certificates do
   end
 
   defp restore(card, booking, actor, amount) do
-    with {:ok, _} <- Repo.update(change(card, available_minor: card.available_minor + amount)),
-         do:
-           entry(
-             card,
-             booking.id,
-             actor || card.actor_id,
-             "restore:#{booking.revision}:#{booking.id}",
-             amount
-           )
+    with true <- card.available_minor + amount <= card.nominal_minor,
+         {:ok, _} <- Repo.update(change(card, available_minor: card.available_minor + amount)) do
+      entry(
+        card,
+        booking.id,
+        actor || card.actor_id,
+        "restore:#{booking.revision}:#{booking.id}",
+        amount
+      )
+    else
+      false -> {:error, :certificate_adjustment_required}
+      error -> error
+    end
   end
 
   defp scoped(member, id) do
     with {:ok, card} <-
            Access.found(Repo.get_by(Certificate, organization_id: member.organization_id, id: id)),
+         {:ok, _} <- Access.branch(member, card.account_branch_id),
          {:ok, _} <- Customers.scoped_customer(member, card.customer_id),
          do: {:ok, card}
   end
 
-  defp policy(member, %{expires_on: expiry, partial: partial, combine: combine} = attrs)
+  defp policy(org, %{expires_on: expiry, partial: partial, combine: combine} = attrs)
        when is_boolean(partial) and is_boolean(combine) do
-    org = member.organization_id
     branches = Map.get(attrs, :branch_ids, [])
     services = Map.get(attrs, :service_ids, [])
     min = Map.get(attrs, :minimum_minor, 1)
@@ -265,7 +281,7 @@ defmodule Ritmica.Certificates do
          true <- is_integer(min) and min in 1..999_999_999_999,
          true <- is_nil(max) or (is_integer(max) and max in min..999_999_999_999),
          true <- Enum.all?(switches, fn {_, value} -> is_boolean(value) end),
-         true <- accessible_ids?(Access.branches(member), branches),
+         true <- accessible_ids?(from(b in Branch, where: b.organization_id == ^org), branches),
          true <- accessible_ids?(from(s in Service, where: s.organization_id == ^org), services) do
       {:ok,
        Map.merge(switches, %{
@@ -298,6 +314,7 @@ defmodule Ritmica.Certificates do
       from(c in Certificate,
         where:
           c.organization_id == ^booking.organization_id and c.customer_id == ^booking.customer_id,
+        where: c.account_branch_id == ^booking.branch_id,
         where: c.currency == ^booking.currency and c.available_minor > 0,
         order_by: c.id,
         limit: 100
@@ -326,12 +343,17 @@ defmodule Ritmica.Certificates do
         (policy["combine"] or amount == booking.price_minor) and
         amount >= policy["minimum_minor"] and
         amount <= (policy["maximum_minor"] || card.nominal_minor) and
-        applies?(policy, booking) and credits(booking.id) == []
+        applies?(card, booking) and credits(booking.id) == []
 
     if valid, do: :ok, else: {:error, :certificate_unavailable}
   end
 
-  defp applies?(policy, %Booking{} = booking) do
+  defp applies?(
+         %Certificate{account_branch_id: branch_id, policy: policy},
+         %Booking{
+           branch_id: branch_id
+         } = booking
+       ) do
     expiry = policy["expires_on"]
     branch = Repo.get!(Branch, booking.branch_id)
 
@@ -342,6 +364,8 @@ defmodule Ritmica.Certificates do
       (policy["branch_ids"] == [] or booking.branch_id in policy["branch_ids"]) and
       (policy["service_ids"] == [] or booking.service_id in policy["service_ids"])
   end
+
+  defp applies?(_, _), do: false
 
   defp credits(booking_id) do
     Repo.all(

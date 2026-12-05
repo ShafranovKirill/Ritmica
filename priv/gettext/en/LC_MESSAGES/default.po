@@ -6537,3 +6537,45 @@ msgstr "History by phone number"
 
 msgid "К истории по телефону"
 msgstr "Back to history by phone number"
+
+msgid "Выдача клиенту по условиям сети. Использование только в этом филиале."
+msgstr "Issue on network terms for use at this branch."
+
+msgid "В сети пока нет подходящих видов для выдачи."
+msgstr "This network has no eligible types to issue yet."
+
+msgid "Ручная выдача без приёма оплаты."
+msgstr "Manual issue without collecting payment."
+
+msgid "Филиал выдачи и использования"
+msgstr "Issuing and eligible branch"
+
+msgid "Оформил"
+msgstr "Issued by"
+
+msgid "Восстановление посещения"
+msgstr "Visit restoration"
+
+msgid "Частичное использование"
+msgstr "Partial redemption"
+
+msgid "Доплата другим способом"
+msgstr "Additional payment by another method"
+
+msgid "Разрешено"
+msgstr "Allowed"
+
+msgid "Разрешена"
+msgstr "Allowed"
+
+msgid "При поздней отмене и при неявке"
+msgstr "On late cancellation and no-show"
+
+msgid "При поздней отмене"
+msgstr "On late cancellation"
+
+msgid "При неявке"
+msgstr "On no-show"
+
+msgid "Филиал визита №"
+msgstr "Visit branch #"

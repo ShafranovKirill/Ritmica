@@ -5,6 +5,7 @@ defmodule Ritmica.Passes do
 
   alias Ritmica.{Access, Certificates, Customers, Payments, Repo}
   alias Ritmica.Catalog.Service
+  alias Ritmica.Customers.Customer
   alias Ritmica.Payments.{Pass, PassEntry, PassRenewals, Refunds, Visit, Worker}
   alias Ritmica.Scheduling.{Booking, Command, Journal}
 
@@ -74,11 +75,15 @@ defmodule Ritmica.Passes do
   def history(actor, org, pass_id) when is_integer(pass_id) do
     Payments.managed(actor, org, fn member ->
       with {:ok, pass} <- Access.found(Repo.get_by(Pass, organization_id: org, id: pass_id)),
-           {:ok, _} <- Customers.scoped_customer(member, pass.customer_id) do
+           {:ok, customer} <- Customers.scoped_customer(member, pass.customer_id) do
+        entries = Repo.all(from(e in PassEntry, where: e.pass_id == ^pass.id, order_by: e.id))
+
         {:ok,
          %{
            pass: pass,
-           entries: Repo.all(from(e in PassEntry, where: e.pass_id == ^pass.id, order_by: e.id))
+           selling_branch_id: customer.branch_id,
+           entries: entries,
+           booking_branches: Journal.benefit_booking_branches(member, entries)
          }}
       end
     end)
@@ -162,7 +167,8 @@ defmodule Ritmica.Passes do
     visits = Enum.sum_by(bookings, & &1.seats)
 
     with {:ok, pass} <- lock_pass(first.organization_id, id),
-         true <- Enum.all?(bookings, &eligible?(pass, &1)),
+         branch <- selling_branch(pass),
+         true <- Enum.all?(bookings, &eligible?(pass, branch, &1)),
          true <- pass.available >= visits,
          {:ok, pass} <- Repo.update(change(pass, available: pass.available - visits)) do
       Enum.reduce_while(bookings, :ok, fn booking, :ok ->
@@ -195,8 +201,11 @@ defmodule Ritmica.Passes do
   def candidates(booking) do
     Repo.all(
       from(p in Pass,
+        join: c in Customer,
+        on: c.organization_id == p.organization_id and c.id == p.customer_id,
         where:
           p.organization_id == ^booking.organization_id and p.customer_id == ^booking.customer_id,
+        where: c.branch_id == ^booking.branch_id,
         where: p.available > 0 and (is_nil(p.service_id) or p.service_id == ^booking.service_id),
         where: is_nil(p.expires_at) or p.expires_at > ^booking.starts_at,
         order_by: p.id,
@@ -209,20 +218,36 @@ defmodule Ritmica.Passes do
   def public_candidates(org, customer, selections) do
     visits = Enum.sum_by(selections, &Map.get(&1, :seats, 1))
 
-    from(p in Pass,
-      where: p.organization_id == ^org and p.customer_id == ^customer and p.available >= ^visits,
-      order_by: p.id
-    )
-    |> Repo.all()
-    |> Enum.filter(fn pass ->
-      Enum.all?(selections, &eligible?(pass, Map.put(&1, :customer_id, customer)))
-    end)
-    |> Enum.map(&Map.take(&1, [:id, :available, :expires_at]))
+    for {pass, branch} <-
+          Repo.all(
+            from(p in Pass,
+              join: c in Customer,
+              on: c.organization_id == p.organization_id and c.id == p.customer_id,
+              where:
+                p.organization_id == ^org and p.customer_id == ^customer and
+                  p.available >= ^visits,
+              order_by: p.id,
+              select: {p, c.branch_id}
+            )
+          ),
+        Enum.all?(selections, &eligible?(pass, branch, Map.put(&1, :customer_id, customer))),
+        do: Map.take(pass, [:id, :available, :expires_at])
   end
 
-  defp eligible?(pass, booking) do
-    pass.customer_id == booking.customer_id and pass.service_id in [nil, booking.service_id] and
+  defp eligible?(pass, branch, booking) do
+    branch == booking.branch_id and pass.customer_id == booking.customer_id and
+      pass.service_id in [nil, booking.service_id] and
       (is_nil(pass.expires_at) or DateTime.compare(pass.expires_at, booking.starts_at) == :gt)
+  end
+
+  # Manual issues and paid attempts both belong to their original, branch-owned customer card.
+  defp selling_branch(pass) do
+    Repo.one!(
+      from(c in Customer,
+        where: c.organization_id == ^pass.organization_id and c.id == ^pass.customer_id,
+        select: c.branch_id
+      )
+    )
   end
 
   defp lock_pass(org, id) do
@@ -248,7 +273,9 @@ defmodule Ritmica.Passes do
 
       %Visit{status: :reserved} = visit ->
         with {:ok, pass} <- lock_pass(visit.organization_id, visit.pass_id),
-             true <- original.seats == replacement.seats and eligible?(pass, replacement),
+             true <-
+               original.seats == replacement.seats and
+                 eligible?(pass, selling_branch(pass), replacement),
              {:ok, visit} <- Repo.update(change(visit, booking_id: replacement.id)),
              {:ok, _} <-
                entry(pass, replacement.id, replacement.actor_id, "move:#{replacement.id}", 0),
@@ -315,7 +342,8 @@ defmodule Ritmica.Passes do
           (if(status == :restored, do: 1, else: 0) - if(previous == :restored, do: 1, else: 0))
 
       with {:ok, pass} <- lock_pass(visit.organization_id, visit.pass_id),
-           true <- pass.available + delta >= 0,
+           true <- delta >= 0 or selling_branch(pass) == booking.branch_id,
+           true <- (pass.available + delta) in 0..pass.total,
            {:ok, _} <- Repo.update(change(pass, available: pass.available + delta)),
            {:ok, _} <- Repo.update(change(visit, status: status)),
            {:ok, _} <-
@@ -367,11 +395,16 @@ defmodule Ritmica.Passes do
     delta = if status == :restored, do: booking.seats, else: 0
 
     with {:ok, pass} <- lock_pass(visit.organization_id, visit.pass_id),
+         true <- pass.available + delta <= pass.total,
          {:ok, _} <- Repo.update(change(pass, available: pass.available + delta)),
          {:ok, _} <- Repo.update(change(visit, status: status)),
          {:ok, _} <-
-           entry(pass, booking.id, actor, "#{status}:#{booking.revision}:#{booking.id}", delta),
-         do: :ok
+           entry(pass, booking.id, actor, "#{status}:#{booking.revision}:#{booking.id}", delta) do
+      :ok
+    else
+      false -> {:error, :pass_unavailable}
+      error -> error
+    end
   end
 
   defp entry(pass, booking, actor, operation, delta) do

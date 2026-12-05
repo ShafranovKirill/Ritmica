@@ -3,7 +3,9 @@ defmodule RitmicaWeb.JournalSales do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
 
-  alias Ritmica.{Certificates, Customers, Passes, Workplace}
+  alias Ritmica.{BenefitTypes, Customers, Workplace}
+  import RitmicaWeb.AdminFields, only: [id: 1]
+  import RitmicaWeb.FinanceLive, only: [type_summary: 1]
 
   defp localized_items(),
     do: [
@@ -20,6 +22,9 @@ defmodule RitmicaWeb.JournalSales do
        kind: nil,
        stage: :start,
        people: [],
+       types: [],
+       selected_customer: nil,
+       selected_type: nil,
        query: "",
        error: nil,
        result: nil
@@ -46,16 +51,14 @@ defmodule RitmicaWeb.JournalSales do
             <SaladUI.Button.button type="button" class="journal-control journal-icon-control" data-group-close phx-target={@myself} phx-click="close" aria-label={gettext("Закрыть")}>×</SaladUI.Button.button>
           </div>
           <p :if={@kind == "goods"} class="work-empty">{gettext("Склад и каталог товаров в Ritmica пока недоступны.")}</p>
-          <p :if={@stage == :start && @kind in ["certificate", "pass"]}>{gettext("Ручная выдача без приёма оплаты. Оформите")} {if @kind == "pass", do: gettext("абонемент на посещения"), else: gettext("сертификат с выбранным номиналом")} {gettext("для клиента филиала.")}</p>
+          <p :if={@stage == :start && @kind in ["certificate", "pass"]}>{gettext("Выдача клиенту по условиям сети. Использование только в этом филиале.")}</p>
           <SaladUI.Button.button :if={@stage == :start && @kind != "goods"} class="work-button work-primary" phx-target={@myself} phx-click="prepare">{gettext("Создать")} {if @kind == "pass", do: gettext("абонемент"), else: gettext("сертификат")}</SaladUI.Button.button>
-          <form :if={@stage == :form} class="work-stack" phx-target={@myself} phx-change="search" phx-submit="issue">
+          <p :if={@stage == :form && @types == []} class="work-empty">{gettext("В сети пока нет подходящих видов для выдачи.")}</p>
+          <form :if={@stage == :form && @types != []} class="work-stack" phx-target={@myself} phx-change="search" phx-submit="issue">
             <SaladUI.Label.label class="work-field"><span>{gettext("Поиск клиента")}</span><RitmicaWeb.WorkplaceControls.input name="query" type="search" value={@query} phx-debounce="250" placeholder={gettext("Имя или фамилия")} /></SaladUI.Label.label>
-            <SaladUI.Label.label class="work-field"><span>{gettext("Клиент")}</span><RitmicaWeb.WorkplaceControls.native_select name="customer" required><option value="">{gettext("Выберите клиента")}</option><option :for={person <- @people} value={person.id}>{person.name}</option></RitmicaWeb.WorkplaceControls.native_select></SaladUI.Label.label>
-            <SaladUI.Label.label :if={@kind == "pass"} class="work-field"><span>{gettext("Количество посещений")}</span><SaladUI.Input.input name="visits" type="number" min="1" max="1000" required /></SaladUI.Label.label>
-            <SaladUI.Label.label :if={@kind == "certificate"} class="work-field"><span>{gettext("Номинал, ₽")}</span><SaladUI.Input.input name="rubles" type="number" min="1" max="9999999999" required /></SaladUI.Label.label>
-            <SaladUI.Label.label :if={@kind == "certificate"}><RitmicaWeb.WorkplaceControls.checkbox name="partial" /> {gettext("Разрешить частичное погашение")}</SaladUI.Label.label>
-            <SaladUI.Label.label :if={@kind == "certificate"}><RitmicaWeb.WorkplaceControls.checkbox name="combine" /> {gettext("Разрешить доплату")}</SaladUI.Label.label>
-            <p class="work-subtitle">{gettext("Без ограничения срока действия. Оплата отдельно.")}</p>
+            <SaladUI.Label.label class="work-field"><span>{gettext("Клиент")}</span><RitmicaWeb.WorkplaceControls.native_select name="customer" required><option value="">{gettext("Выберите клиента")}</option><option :for={person <- @people} value={person.id} selected={person.id == @selected_customer}>{person.name}</option></RitmicaWeb.WorkplaceControls.native_select></SaladUI.Label.label>
+            <SaladUI.Label.label class="work-field"><span>{gettext("Вид")}</span><RitmicaWeb.WorkplaceControls.native_select name="type" required><option value="">{gettext("Выберите вид")}</option><option :for={type <- @types} value={type.id} selected={type.id == @selected_type}>{type.name} · {type_summary(type)}</option></RitmicaWeb.WorkplaceControls.native_select></SaladUI.Label.label>
+            <p class="work-subtitle">{gettext("Ручная выдача без приёма оплаты.")}</p>
             <p :if={@error} role="alert" class="work-alert">{@error}</p>
             <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Оформляем…")}>{gettext("Выдать клиенту")}</SaladUI.Button.button>
           </form>
@@ -81,21 +84,37 @@ defmodule RitmicaWeb.JournalSales do
 
   def handle_event("prepare", _, %{assigns: %{kind: kind, stage: :start}} = socket)
       when kind in ["pass", "certificate"] do
-    {:noreply, socket |> assign(stage: :form, key: Ecto.UUID.generate()) |> search("")}
+    {:noreply,
+     socket
+     |> assign(
+       stage: :form,
+       key: Ecto.UUID.generate(),
+       selected_customer: nil,
+       selected_type: nil
+     )
+     |> load_types()
+     |> search("")}
   end
 
-  def handle_event("search", %{"query" => query}, %{assigns: %{stage: :form}} = socket)
+  def handle_event("search", %{"query" => query} = params, %{assigns: %{stage: :form}} = socket)
       when is_binary(query) do
+    socket =
+      assign(socket,
+        selected_customer: id(params["customer"]),
+        selected_type: id(params["type"])
+      )
+
     {:noreply, if(query == socket.assigns.query, do: socket, else: search(socket, query))}
   end
 
   def handle_event("issue", params, %{assigns: %{stage: :form} = a} = socket) do
     with {:ok, %{account_id: actor}} when actor == a.actor <-
            Workplace.authenticate(a.work_token, a.purpose),
-         value when is_binary(value) <- params["customer"],
-         {id, ""} <- Integer.parse(value),
-         true <- Enum.any?(a.people, &(&1.id == id)),
-         {:ok, record} <- issue(a, id, params) do
+         customer when is_integer(customer) <- id(params["customer"]),
+         type when is_integer(type) <- id(params["type"]),
+         true <- Enum.any?(a.types, &(&1.id == type)),
+         {:ok, record} <-
+           BenefitTypes.issue(a.actor, a.organization.id, a.branch.id, a.key, type, customer, nil) do
       {:noreply,
        assign(socket,
          stage: :done,
@@ -129,20 +148,16 @@ defmodule RitmicaWeb.JournalSales do
     assign(socket, query: query, people: if(is_list(rows), do: rows, else: []))
   end
 
-  defp issue(%{kind: "pass"} = a, id, %{"visits" => value}) when is_binary(value) do
-    with {visits, ""} <- Integer.parse(value),
-         do: Passes.issue(a.actor, a.organization.id, a.key, id, %{visits: visits})
-  end
+  defp load_types(%{assigns: a} = socket) do
+    types =
+      with {:ok, %{account_id: actor}} when actor == a.actor <-
+             Workplace.authenticate(a.work_token, a.purpose),
+           {:ok, types} <- BenefitTypes.list(actor, a.organization.id) do
+        Enum.filter(types, &(Atom.to_string(&1.kind) == a.kind))
+      else
+        _ -> []
+      end
 
-  defp issue(%{kind: "certificate"} = a, id, %{"rubles" => value} = p) when is_binary(value) do
-    with {rubles, ""} when rubles in 1..9_999_999_999 <- Integer.parse(value) do
-      Certificates.issue(a.actor, a.organization.id, a.key, id, rubles * 100, "RUB", %{
-        expires_on: nil,
-        partial: p["partial"] == "on",
-        combine: p["combine"] == "on"
-      })
-    end
+    assign(socket, types: types)
   end
-
-  defp issue(_, _, _), do: {:error, :invalid_input}
 end

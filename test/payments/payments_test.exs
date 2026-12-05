@@ -6,8 +6,10 @@ defmodule Ritmica.PaymentsTest do
   import Plug.Test
 
   alias Ritmica.{
+    BenefitTypes,
     Bookings,
     Certificates,
+    Customers,
     Organizations,
     Passes,
     Payments,
@@ -20,6 +22,7 @@ defmodule Ritmica.PaymentsTest do
   alias Ritmica.Payments.{
     Attempt,
     CashEntry,
+    CertificateEntry,
     Decision,
     Fiscal,
     Inbox,
@@ -575,6 +578,167 @@ defmodule Ritmica.PaymentsTest do
 
     assert {:ok, %{certificate: %{available_minor: 200_000}}} =
              Certificates.history(s.owner.id, s.org.id, card.id)
+  end
+
+  test "network templates issue only in the customer branch and confer no cross-branch coverage",
+       %{s: s, trainer: trainer} do
+    actor = s.owner.id
+    org = s.org.id
+    assert {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:passes_and_gift_cards])
+
+    assert {:ok, east} =
+             Organizations.create_branch(actor, org, %{
+               name: "East",
+               time_zone: "Asia/Yekaterinburg"
+             })
+
+    east_studio = %{s | branch: east}
+    east_trainer = performer(east_studio, "East trainer")
+    shift(east_studio, east_trainer)
+
+    assert {:ok, east_customer} =
+             Customers.create(actor, org, east.id, %{
+               name: "Other client",
+               phone: s.customer.phone
+             })
+
+    admin = Ritmica.TestFixtures.account("East admin")
+    Ritmica.TestFixtures.grant(s.owner, s.org, admin, :admin, [east])
+
+    attrs = %{kind: :certificate, name: "Gift", currency: "RUB", nominal_minor: 150_000}
+    terms = %{expires_on: nil, partial: false, combine: false}
+    assert {:error, :forbidden} = BenefitTypes.create(admin.id, org, "no-template", attrs, terms)
+    assert {:ok, [type]} = BenefitTypes.create(actor, org, "template", attrs, terms)
+
+    assert {:error, :not_found} =
+             BenefitTypes.issue(actor, org, east.id, "wrong-branch", type, s.customer.id, nil)
+
+    assert {:error, :not_found} =
+             BenefitTypes.issue(
+               admin.id,
+               org,
+               s.branch.id,
+               "out-of-scope",
+               type,
+               s.customer.id,
+               nil
+             )
+
+    assert {:ok, card} =
+             BenefitTypes.issue(actor, org, s.branch.id, "gift", type, s.customer.id, nil)
+
+    assert {:ok, ^card} =
+             BenefitTypes.issue(actor, org, s.branch.id, "gift", type, s.customer.id, nil)
+
+    assert card.account_branch_id == s.branch.id
+    assert card.policy["branch_ids"] == []
+
+    assert {:ok, pass} = Passes.issue(actor, org, "pass", s.customer.id, %{visits: 1})
+    east_request = selection(east_studio, moment(east_studio, ~T[10:00:00]), east_trainer)
+    east_other = selection(east_studio, moment(east_studio, ~T[12:00:00]), east_trainer)
+    west_request = selection(s, moment(s, ~T[10:00:00]), trainer)
+
+    assert {:ok, [same_card]} =
+             Bookings.book(actor, org, "east-visit", s.customer.id, [east_request])
+
+    assert {:ok, [same_phone]} =
+             Bookings.book(actor, org, "east-relative", east_customer.id, [east_other])
+
+    assert {:ok, [local]} =
+             Bookings.book(actor, org, "local-visit", s.customer.id, [west_request])
+
+    for id <- [same_card, same_phone] do
+      assert {[], []} = Payments.visit_benefits(actor, org, id)
+
+      assert {:error, :certificate_unavailable} =
+               Certificates.redeem(actor, org, "foreign", card.id, id, 150_000)
+
+      assert {:error, :pass_unavailable} =
+               Passes.apply_to_booking(actor, org, "foreign", pass.id, id)
+    end
+
+    assert {[%{id: pass_id}], [%{id: cert_id}]} = Payments.visit_benefits(actor, org, local)
+    assert pass_id == pass.id and cert_id == card.id
+
+    east_visit = Repo.get!(Booking, same_card)
+    local_visit = Repo.get!(Booking, local)
+    assert [] == Passes.public_candidates(org, s.customer.id, [east_visit])
+    assert [] == Passes.public_candidates(org, s.customer.id, [local_visit, east_visit])
+    assert [%{id: ^pass_id}] = Passes.public_candidates(org, s.customer.id, [local_visit])
+
+    assert {:ok, debit} = Certificates.redeem(actor, org, "local-debit", card.id, local, 150_000)
+    assert debit.booking_id == local and debit.actor_id == actor
+    assert {:ok, ^debit} = Certificates.redeem(actor, org, "local-debit", card.id, local, 150_000)
+
+    transfer = selection(east_studio, moment(east_studio, ~T[14:00:00]), east_trainer)
+
+    assert {:error, :certificate_adjustment_required} =
+             Bookings.reschedule(actor, org, "move-covered-east", local, transfer)
+
+    assert %Booking{status: :confirmed} = Repo.get!(Booking, local)
+
+    assert {:ok, [^local]} = Bookings.cancel(actor, org, "gift-reversal", local, "studio")
+    assert {:ok, [^local]} = Bookings.cancel(actor, org, "gift-reversal", local, "studio")
+
+    assert {:ok, %{certificate: card_after, entries: entries, booking_branches: branches}} =
+             Certificates.history(actor, org, card.id)
+
+    assert card_after.available_minor == card.nominal_minor
+    assert card_after.policy == card.policy
+    assert Enum.map(entries, & &1.delta_minor) == [150_000, -150_000, 150_000]
+    assert branches == %{local => s.branch.id}
+
+    # A debit accepted by the old branch policy still reverses against its original visit.
+    Repo.update!(Ecto.Changeset.change(card_after, available_minor: 0))
+
+    old_debit =
+      Repo.insert!(%CertificateEntry{
+        organization_id: org,
+        certificate_id: card.id,
+        booking_id: same_card,
+        actor_id: actor,
+        operation: "redeem:#{same_card}",
+        delta_minor: -150_000
+      })
+
+    assert {:ok, [^same_card]} =
+             Bookings.cancel(actor, org, "old-debit-reversal", same_card, "studio")
+
+    assert {:ok, [^same_card]} =
+             Bookings.cancel(actor, org, "old-debit-reversal", same_card, "studio")
+
+    assert {:ok,
+            %{
+              certificate: %{available_minor: 150_000},
+              entries: legacy,
+              booking_branches: branches
+            }} =
+             Certificates.history(actor, org, card.id)
+
+    assert [^old_debit, %{booking_id: ^same_card, delta_minor: 150_000}] = Enum.take(legacy, -2)
+    assert branches == %{local => s.branch.id, same_card => east.id}
+
+    assert {:ok, [restricted]} =
+             BenefitTypes.create(
+               actor,
+               org,
+               "restricted",
+               attrs,
+               Map.put(terms, :branch_ids, [s.branch.id, east.id])
+             )
+
+    assert {:ok, %{account_branch_id: branch}} =
+             BenefitTypes.issue(
+               admin.id,
+               org,
+               east.id,
+               "east-issue",
+               restricted,
+               east_customer.id,
+               nil
+             )
+
+    assert branch == east.id
   end
 
   test "a paid no-show correction preserves a completed refund", %{s: s, trainer: trainer} do

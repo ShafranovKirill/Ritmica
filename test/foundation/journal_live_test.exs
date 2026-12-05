@@ -656,22 +656,35 @@ defmodule Ritmica.JournalLiveTest do
   end
 
   test "journal quick actions issue a pass and certificate for the selected customer" do
+    alias Ritmica.{BenefitTypes, Organizations}
+
     s = studio("journal-issue")
+    {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:passes_and_gift_cards])
     conn = staff_conn(s.owner, "issue-owner@example.test")
 
     assert {:ok, view, _} =
              live(conn, "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal")
 
-    for {kind, terms, label} <- [
-          {"pass", %{visits: 5}, "Абонемент"},
-          {"certificate", %{rubles: 250}, "Подарочный сертификат"}
+    for {kind, attrs, terms, label} <- [
+          {"pass", %{}, %{visits: 5}, "Абонемент"},
+          {"certificate", %{nominal_minor: 25_000},
+           %{expires_on: nil, partial: true, combine: true}, "Подарочный сертификат"}
         ] do
+      {:ok, [type]} =
+        BenefitTypes.create(
+          s.owner.id,
+          s.org.id,
+          kind,
+          Map.merge(%{kind: kind, name: label, currency: "RUB"}, attrs),
+          terms
+        )
+
       view |> element(".journal-sales [phx-value-kind='#{kind}']") |> render_click()
       view |> element("#journal-sale-dialog [phx-click=prepare]") |> render_click()
       assert has_element?(view, "#journal-sale-dialog[open] option[value='#{s.customer.id}']")
 
       view
-      |> form("#journal-sale-dialog form", Map.put(terms, :customer, s.customer.id))
+      |> form("#journal-sale-dialog form", %{type: type, customer: s.customer.id})
       |> render_submit()
 
       assert has_element?(view, "#journal-sale-dialog [role=status]", label)

@@ -4,7 +4,7 @@ defmodule Ritmica.PaymentsConcurrencyTest do
   import Ritmica.SchedulingFixtures
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias Ritmica.{Bookings, Organizations, Passes, Payments, Repo}
+  alias Ritmica.{BenefitTypes, Bookings, Organizations, Passes, Payments, Repo}
   alias Ritmica.Payments.{Pass, Visit}
   alias Ritmica.Scheduling.Booking
 
@@ -12,9 +12,57 @@ defmodule Ritmica.PaymentsConcurrencyTest do
     {s, pass, requests} =
       unboxed(fn ->
         s = studio("race-last-visit")
+
+        {:ok, _} =
+          Organizations.set_blocks(s.operator.id, s.org.id, [:passes_and_gift_cards])
+
         trainer = performer(s)
         shift(s, trainer)
-        {:ok, pass} = Passes.issue(s.owner.id, s.org.id, "issue", s.customer.id, %{visits: 1})
+
+        {:ok, [type]} =
+          BenefitTypes.create(
+            s.owner.id,
+            s.org.id,
+            "type",
+            %{kind: :pass, name: "One visit", currency: "RUB"},
+            %{visits: 1}
+          )
+
+        {:ok, pass} =
+          BenefitTypes.issue(s.owner.id, s.org.id, s.branch.id, "issue", type, s.customer.id, nil)
+
+        assert {:ok, ^pass} =
+                 BenefitTypes.issue(
+                   s.owner.id,
+                   s.org.id,
+                   s.branch.id,
+                   "issue",
+                   type,
+                   s.customer.id,
+                   nil
+                 )
+
+        {:ok, second} =
+          Organizations.create_branch(s.owner.id, s.org.id, %{
+            name: "East",
+            time_zone: "Asia/Yekaterinburg"
+          })
+
+        east = %{s | branch: second}
+        east_trainer = performer(east, "East trainer")
+        shift(east, east_trainer)
+        east_request = selection(east, moment(east, ~T[10:00:00]), east_trainer)
+
+        assert {:error, :pass_unavailable} =
+                 Bookings.book_with_pass(
+                   s.owner.id,
+                   s.org.id,
+                   "east",
+                   s.customer.id,
+                   [east_request],
+                   pass.id
+                 )
+
         requests = for t <- [~T[10:00:00], ~T[11:00:00]], do: selection(s, moment(s, t), trainer)
         {s, pass, requests}
       end)
@@ -42,6 +90,36 @@ defmodule Ritmica.PaymentsConcurrencyTest do
 
       assert [^id] =
                Repo.all(from(b in Booking, where: b.organization_id == ^s.org.id, select: b.id))
+
+      {request, winner} =
+        Enum.find(Enum.with_index(requests), fn {_, n} -> Enum.at(results, n) == {:ok, [id]} end)
+
+      assert {:ok, [^id]} =
+               Bookings.book_with_pass(
+                 s.owner.id,
+                 s.org.id,
+                 "visit-#{winner}",
+                 s.customer.id,
+                 [request],
+                 pass.id
+               )
+
+      assert {:ok, [^id]} = Bookings.cancel(s.owner.id, s.org.id, "reverse", id, "studio")
+      assert {:ok, [^id]} = Bookings.cancel(s.owner.id, s.org.id, "reverse", id, "studio")
+      assert {:error, _} = Bookings.cancel(s.owner.id, s.org.id, "reverse-again", id, "studio")
+
+      assert {:ok,
+              %{
+                pass: %{available: 1},
+                entries: [issue, debit, reversal],
+                booking_branches: branches
+              }} =
+               Passes.history(s.owner.id, s.org.id, pass.id)
+
+      assert [1, -1, 1] == Enum.map([issue, debit, reversal], & &1.delta)
+      assert %{^id => branch} = branches
+      assert branch == s.branch.id
+      assert issue.actor_id == s.owner.id and debit.actor_id == s.owner.id
     end)
   end
 
@@ -124,7 +202,7 @@ defmodule Ritmica.PaymentsConcurrencyTest do
     )
 
     tables = ~w(cash_entries payment_receipts payment_shares pass_entries pass_visits visit_passes
-      payment_attempts booking_events booking_commands bookings performer_occupancies availability_days
+      payment_attempts booking_events booking_commands bookings performer_occupancies availability_days benefit_types
       schedule_rules customers offerings service_branches services service_categories performer_branches performers audit_events
       invitation_branches membership_branches invitations memberships branches)
 
