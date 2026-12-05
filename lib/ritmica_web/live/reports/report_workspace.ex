@@ -20,6 +20,7 @@ defmodule RitmicaWeb.ReportWorkspace do
 
   @period_keys ~w(starts_on ends_on)
   @analytics_keys ~w(series detail status source)
+  @network_reports [:network_report, :network_analytics, :staff_analytics]
 
   def sections(%{role: role, enabled_blocks: blocks}) when role in [:owner, :admin] do
     cond do
@@ -36,6 +37,9 @@ defmodule RitmicaWeb.ReportWorkspace do
   def path(org, :network_report, branch, params),
     do: NetworkWorkspace.path(org, :overview, branch, params)
 
+  def path(org, section, branch, params) when section in [:network_analytics, :staff_analytics],
+    do: NetworkWorkspace.path(org, section, branch, params)
+
   def path(org, :payroll_rules, branch, params),
     do: NetworkWorkspace.path(org, :payroll_rules, branch, params)
 
@@ -50,7 +54,14 @@ defmodule RitmicaWeb.ReportWorkspace do
 
   def navigation_params(from, to, params) do
     cond do
-      from == :network_report and to == :network_report ->
+      from == :staff_analytics and to == :staff_analytics ->
+        Map.take(params, ["branches", "performer" | @period_keys])
+
+      from in @network_reports and to in @network_reports and
+          (from == :staff_analytics or to == :staff_analytics) ->
+        Map.take(params, ["branches" | @period_keys])
+
+      from in @network_reports and to in @network_reports ->
         Map.take(params, ["branches" | @period_keys ++ @analytics_keys])
 
       analytics_section?(from) and analytics_section?(to) ->
@@ -66,7 +77,7 @@ defmodule RitmicaWeb.ReportWorkspace do
     end
   end
 
-  defp analytics_section?(section), do: section in [:branch_report, :network_report]
+  defp analytics_section?(section), do: section in [:branch_report | @network_reports]
 
   def event(socket, event, params, load, command, reset) do
     case access(socket) do
@@ -122,6 +133,30 @@ defmodule RitmicaWeb.ReportWorkspace do
         {:error, :block_disabled}
     end
   end
+
+  defp scope(%{role: :owner} = org, branches, params, action)
+       when action in [:network_analytics, :staff_analytics] do
+    if NetworkWorkspace.reports?(org) do
+      title =
+        if action == :network_analytics,
+          do: gettext("Аналитика сети"),
+          else: gettext("Аналитика сотрудников")
+
+      {:ok,
+       %{
+         org: org,
+         section: action,
+         title: title,
+         branches: branches,
+         branch: NetworkWorkspace.source(branches, params["branch"])
+       }}
+    else
+      {:error, :block_disabled}
+    end
+  end
+
+  defp scope(_, _, _, action) when action in [:network_analytics, :staff_analytics],
+    do: {:error, :forbidden}
 
   defp scope(%{role: :owner} = org, branches, %{"section" => "payroll_rules"} = params, _) do
     if NetworkWorkspace.reports?(org) do
@@ -182,7 +217,7 @@ defmodule RitmicaWeb.ReportWorkspace do
 
   def load(actor, context, params, content) do
     date_branch =
-      if context.section == :network_report,
+      if network_report?(context.section),
         do: List.first(context.branches),
         else: context.branch
 
@@ -201,7 +236,7 @@ defmodule RitmicaWeb.ReportWorkspace do
       period != Map.take(params, @period_keys) ->
         {data, message(:invalid_period)}
 
-      date_branch || (context.section == :network_report && Map.has_key?(params, "branches")) ->
+      date_branch || (network_report?(context.section) && Map.has_key?(params, "branches")) ->
         case content.(actor, data, params) do
           {:ok, result} -> {Map.put(data, :content, result), nil}
           {:error, reason} -> {data, message(reason)}
@@ -247,8 +282,13 @@ defmodule RitmicaWeb.ReportWorkspace do
         )
 
       filters =
-        if section == :network_report,
+        if network_report?(section),
           do: Map.put(filters, "branches", params["branches"]),
+          else: filters
+
+      filters =
+        if section == :staff_analytics and params["performer"] not in [nil, ""],
+          do: Map.put(filters, "performer", params["performer"]),
           else: filters
 
       push_patch(socket, to: path(context.org.id, section, branch && branch.id, filters))
@@ -257,19 +297,20 @@ defmodule RitmicaWeb.ReportWorkspace do
         assign(socket,
           error: message(reason),
           draft:
-            Map.merge(text_fields(params, ["branch" | @period_keys]), %{
+            Map.merge(text_fields(params, ["branch", "performer" | @period_keys]), %{
               "branches" => params["branches"] || []
             })
         )
     end
   end
 
-  defp filter_branch(:network_report, context, _), do: {:ok, context.branch}
+  defp filter_branch(section, context, _) when section in @network_reports,
+    do: {:ok, context.branch}
 
   defp filter_branch(_, context, params),
     do: select_branch(context.branches, params["branch"] || "")
 
-  defp validate_branches(:network_report, params, context) do
+  defp validate_branches(section, params, context) when section in @network_reports do
     ids = selected_ids(context, params)
     allowed = MapSet.new(context.branches, & &1.id)
 
@@ -279,6 +320,8 @@ defmodule RitmicaWeb.ReportWorkspace do
   end
 
   defp validate_branches(_, _, _), do: :ok
+
+  def network_report?(section), do: section in @network_reports
 
   def message(:invalid_period),
     do:
@@ -329,7 +372,7 @@ defmodule RitmicaWeb.ReportWorkspace do
       branch={@data && @data.branch}
       branches={if @data, do: @data.branches, else: []}
       section={if @data, do: @data.section, else: :organizations}
-      network={@data && @data.section in [:network_report, :payroll_rules]}
+      network={@data && (network_report?(@data.section) || @data.section == :payroll_rules)}
       report_params={@params}
     />
     <div class="work-workspace">
@@ -354,13 +397,17 @@ defmodule RitmicaWeb.ReportWorkspace do
 
   def filter_form(assigns) do
     ~H"""
-          <% available = if @section == :network_report, do: @data.branches != [], else: @branch != nil %>
+          <% network = network_report?(@section) %>
+          <% available = if network, do: @data.branches != [], else: @branch != nil %>
           <p :if={!available && @section != :payroll_rules} class="work-empty">{gettext("Нет доступных филиалов.")}</p>
           <form :if={available && @section != :payroll_rules} id="report-filters" phx-submit="filters" class="work-card admin-card admin-stack">
             <% filters = if @section == :payroll_calculation, do: @data.filters, else: Map.merge(@data.filters, @draft) %>
             <div class="report-filters">
-              <.field :if={@section != :network_report} name="branch" label={gettext("Филиал")} type="select"
+              <.field :if={!network} name="branch" label={gettext("Филиал")} type="select"
                 value={filters["branch"] || @branch.id} options={options(@data.branches)} required />
+              <.field :if={@section == :staff_analytics} name="performer" label={gettext("Сотрудник")} type="select"
+                value={@draft["performer"] || @params["performer"] || ""}
+                options={[{gettext("Все сотрудники"), ""} | options(get_in(@data, [:content, :performers]) || [])]} />
               <.field :if={@section != :payroll_calculation} label={gettext("С")} name="starts_on" type="date" value={filters["starts_on"]} required />
               <.field :if={@section != :payroll_calculation} label={gettext("По")} name="ends_on" type="date" value={filters["ends_on"]} required />
               <input :for={key <- (if @section == :payroll_calculation, do: ["starts_on", "ends_on"], else: [])}
@@ -370,7 +417,7 @@ defmodule RitmicaWeb.ReportWorkspace do
                 {if @section == :payroll_calculation, do: gettext("Выбрать филиал"), else: gettext("Показать")}
               </SaladUI.Button.button>
             </div>
-            <fieldset :if={@section == :network_report} class="report-branches">
+            <fieldset :if={network} class="report-branches">
               <legend>{gettext("Филиалы")}</legend>
               <SaladUI.Label.label :for={item <- @data.branches} class="report-branch-option">
                 <RitmicaWeb.WorkplaceControls.checkbox name="branches[]" value={item.id}
@@ -379,7 +426,7 @@ defmodule RitmicaWeb.ReportWorkspace do
               </SaladUI.Label.label>
             </fieldset>
             <p class="work-hint">
-              {if @section == :network_report, do: gettext("Период считается по местному времени каждого филиала."), else: gettext("Часовой пояс филиала · %{branch_time_zone}", branch_time_zone: @branch.time_zone)}
+              {if network, do: gettext("Период считается по местному времени каждого филиала."), else: gettext("Часовой пояс филиала · %{branch_time_zone}", branch_time_zone: @branch.time_zone)}
             </p>
           </form>
 

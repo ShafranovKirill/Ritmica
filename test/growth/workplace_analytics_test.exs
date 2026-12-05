@@ -6,7 +6,7 @@ defmodule Ritmica.WorkplaceAnalyticsTest do
   alias Ritmica.{Bookings, Customers, Organizations, Payments, Reports}
   alias Ritmica.Organizations.Organization
   alias Ritmica.Payments.{Attempt, Pass, PassRenewals, Refund, Share, YooKassa}
-  alias Ritmica.Reports.Analytics
+  alias Ritmica.Reports.{Analytics, Staff}
   alias Ritmica.Scheduling.{AttendanceSheet, Booking, Event, Session}
 
   test "comparison and daily series reconcile two local zones, transferred visits and refunds" do
@@ -81,6 +81,16 @@ defmodule Ritmica.WorkplaceAnalyticsTest do
 
     assert {:ok, old} = Reports.network(s.owner.id, s.org.id, s.day, s.day)
     assert old.totals == totals
+
+    assert {:ok, %{rows: staff}} =
+             Staff.read(s.owner.id, s.org.id, :all, s.day, s.day, nil)
+
+    west_staff = Enum.find(staff, &(&1.performer_id == trainer.id))
+    east_staff = Enum.find(staff, &(&1.performer_id == other_trainer.id))
+    assert west_staff.visits == %{cancelled: 1, confirmed: 2, no_show: 1}
+    assert west_staff.revenue["RUB"].net_minor == 125_000
+    assert east_staff.visits == %{confirmed: 2}
+    assert east_staff.revenue["USD"].net_minor == 0
 
     assert {:ok, %{detail: %{rows: rows}}} = read(s, {:network, :all}, %{detail: :revenue})
     assert Enum.sort(Enum.map(rows, & &1.id)) == Enum.sort([paid.id, east.id, east2.id])
@@ -164,6 +174,9 @@ defmodule Ritmica.WorkplaceAnalyticsTest do
     assert %{visits: 20, seats: 30, closed: 2, completed: 4} = group.summary
     assert Decimal.round(Decimal.mult(Reports.ratio(20, 30), 100), 1) == Decimal.new("66.7")
     assert Enum.find(group.detail.rows, &(&1.id == open.id)).seats == nil
+
+    assert {:ok, %{rows: [%{visits: %{completed: 20}}]}} =
+             Staff.read(s.owner.id, s.org.id, :all, old_day, old_day, trainer.id)
 
     assert {:error, :not_found} =
              read(s, {:branch, s.branch.id}, %{opts | trainer: trainer.id + 1_000_000})
@@ -322,6 +335,11 @@ defmodule Ritmica.WorkplaceAnalyticsTest do
              read(mature, {:network, :all}, opts)
 
     assert row.next_attempt_id == sale.id
+
+    east = add_branch(s)
+
+    assert {:ok, %{renewals: %{summary: %{expired: 0}, detail: %{rows: []}}}} =
+             read(mature, {:network, [east.id]}, opts)
 
     refund(sale, nil, 1_000, "refund")
 

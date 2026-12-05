@@ -58,6 +58,8 @@ defmodule RitmicaWeb.Router do
       live("/organizations/:org", WorkplacePickerLive, :branches)
       live("/organizations/:org/network", StudioLive, :network_entry)
       live("/organizations/:org/network/overview", ReportsLive, :network_overview)
+      live("/organizations/:org/network/analytics/network", ReportsLive, :network_analytics)
+      live("/organizations/:org/network/analytics/staff", ReportsLive, :staff_analytics)
       live("/organizations/:org/network/records", NetworkRecordsLive, :records)
       live("/organizations/:org/network/customers", NetworkRecordsLive, :customers)
       live("/organizations/:org/network/customer-history", NetworkRecordsLive, :customer_history)

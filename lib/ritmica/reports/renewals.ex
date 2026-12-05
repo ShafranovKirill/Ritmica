@@ -8,11 +8,17 @@ defmodule Ritmica.Reports.Renewals do
   alias Ritmica.Payments.{Pass, PassRenewals}
   alias Ritmica.Reports.Analytics
 
-  def read(%{role: :owner, organization_id: org}, days, %{show_renewals: true} = filters) do
+  def read(
+        %{role: :owner, organization_id: org},
+        branches,
+        days,
+        %{show_renewals: true} = filters
+      ) do
     {left, right} = Reports.bounds(days, %{time_zone: "Etc/UTC"})
     tracking = Repo.get!(Organization, org).renewal_tracking_since
     now = DateTime.utc_now()
     mature_at = DateTime.add(now, -PassRenewals.window_days(), :day)
+    branch_ids = Enum.map(branches, & &1.id)
 
     next_sales =
       from(n in PassRenewals.paid(Pass),
@@ -32,8 +38,11 @@ defmodule Ritmica.Reports.Renewals do
 
     sales =
       from(p in PassRenewals.paid(Pass),
+        join: c in Customer,
+        on: c.id == p.customer_id and c.organization_id == p.organization_id,
         where:
-          p.organization_id == ^org and not is_nil(p.service_id) and p.expires_at > ^left and
+          p.organization_id == ^org and c.branch_id in ^branch_ids and
+            not is_nil(p.service_id) and p.expires_at > ^left and
             p.expires_at <= ^right and p.expires_at <= ^now,
         left_join: n in subquery(next_sales),
         on: n.previous == p.id,
@@ -78,8 +87,8 @@ defmodule Ritmica.Reports.Renewals do
      }}
   end
 
-  def read(_, _, %{detail: :renewals}), do: {:error, :forbidden}
-  def read(_, _, _), do: {:ok, nil}
+  def read(_, _, _, %{detail: :renewals}), do: {:error, :forbidden}
+  def read(_, _, _, _), do: {:ok, nil}
 
   defp details(sales, cursor) do
     query =

@@ -281,6 +281,17 @@ defmodule RitmicaWeb.WorkplaceSidebar do
          do: [{:network_report, overview, NetworkWorkspace.path(org.id, :overview, bid, params)}],
          else: []
        )},
+      {"layout-dashboard", gettext("Аналитика"),
+       if(NetworkWorkspace.reports?(org),
+         do:
+           report_links(
+             [network_analytics: gettext("Сеть"), staff_analytics: gettext("Сотрудники")],
+             org.id,
+             bid,
+             assigns
+           ),
+         else: []
+       )},
       {"building-2", branches,
        [{:network_branches, branches, NetworkWorkspace.path(org.id, :branches, bid)}]},
       {"clipboard-list", services,

@@ -49,11 +49,11 @@ defmodule Ritmica.Reports.Finance do
   end
 
   def by_visit(cohort, :booking) do
-    groups(from(b in cohort, select: %{id: b.id, bucket: b.id}))
+    grouped_visits(from(b in cohort, select: %{id: b.id, bucket: b.id}))
   end
 
   def by_visit(cohort, zone) do
-    groups(
+    grouped_visits(
       from(b in cohort,
         select: %{
           id: b.id,
@@ -63,7 +63,7 @@ defmodule Ritmica.Reports.Finance do
     )
   end
 
-  defp groups(visits) do
+  def grouped_visits(visits) do
     allocated(Share)
     |> join(:inner, [s, a], b in subquery(visits), on: b.id == s.booking_id)
     |> grouped(dynamic([s, a, b], b.bucket))

@@ -95,6 +95,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
 
   attr(:data, :map, required: true)
   attr(:params, :map, required: true)
+  attr(:compact, :boolean, default: false)
 
   def overview(assigns) do
     %{totals: now, previous: before} = assigns.data.content
@@ -128,8 +129,8 @@ defmodule RitmicaWeb.AnalyticsComponents do
         </span>
       </.card>
     </div>
-    <.trend points={@data.content.points} series={@series} data={@data} params={@params} />
-    <div class="report-extra-metrics">
+    <.trend :if={!@compact} points={@data.content.points} series={@series} data={@data} params={@params} />
+    <div :if={!@compact} class="report-extra-metrics">
       <% groups = @data.content.groups.summary %>
       <% audience = @data.content.audience %>
       <.card
@@ -152,7 +153,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
         value={renewal_value(@data.content.renewals.summary)}
         patch={link(@data, @params, %{"detail" => "renewals"})}
       >
-        {gettext("Вся организация · UTC")}<br />{renewal_counts(@data.content.renewals.summary)}
+        {gettext("Выбранные филиалы · UTC")}<br />{renewal_counts(@data.content.renewals.summary)}
       </.card>
     </div>
     """
@@ -430,7 +431,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
 
   defp slice_label(_), do: ""
 
-  defp detail_scope(_data, :renewals), do: gettext("Вся организация · UTC")
+  defp detail_scope(data, :renewals), do: detail_scope(data, :branches) <> " · UTC"
 
   defp detail_scope(data, _),
     do: Enum.map_join(data.content.branches, ", ", &branch(data, &1.branch_id).name)

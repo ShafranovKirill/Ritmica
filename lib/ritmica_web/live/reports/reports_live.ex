@@ -7,7 +7,7 @@ defmodule RitmicaWeb.ReportsLive do
   import RitmicaWeb.ReportWorkspace, except: [sections: 1, path: 3, path: 4]
   alias RitmicaWeb.{AdminFields, ReportWorkspace}
 
-  alias Ritmica.Reports.Analytics
+  alias Ritmica.Reports.{Analytics, Staff}
   alias RitmicaWeb.AnalyticsComponents
 
   defp localized_statuses(),
@@ -27,9 +27,16 @@ defmodule RitmicaWeb.ReportsLive do
   @impl true
   def handle_params(params, _, socket) do
     params =
-      if socket.assigns.live_action == :network_overview,
-        do: Map.put(params, "section", "network_report"),
-        else: params
+      case socket.assigns.live_action do
+        :network_overview ->
+          Map.put(params, "section", "network_report")
+
+        action when action in [:network_analytics, :staff_analytics] ->
+          Map.put(params, "section", Atom.to_string(action))
+
+        _ ->
+          params
+      end
 
     {:noreply, socket |> assign(params: params) |> reset() |> refresh(&load/3)}
   end
@@ -46,17 +53,30 @@ defmodule RitmicaWeb.ReportsLive do
 
   defp load(actor, context, params), do: ReportWorkspace.load(actor, context, params, &content/3)
 
+  defp content(actor, %{section: :staff_analytics} = data, params) do
+    performer = params["performer"]
+    performer = if performer in [nil, ""], do: nil, else: AdminFields.id(performer) || :invalid
+
+    with {:ok, start, stop} <- dates(data.filters) do
+      Staff.read(actor, data.org.id, selected_ids(data, params), start, stop, performer)
+    end
+  end
+
   defp content(actor, data, params) do
     %{org: org, branch: branch} = data
 
     with {:ok, start, stop} <- dates(data.filters) do
       scope =
         case data.section do
-          :branch_report -> {:branch, branch.id}
-          :network_report -> {:network, selected_ids(data, params)}
+          :branch_report ->
+            {:branch, branch.id}
+
+          section when section in [:network_report, :network_analytics] ->
+            {:network, selected_ids(data, params)}
         end
 
-      Analytics.read(actor, org.id, scope, start, stop, AnalyticsComponents.filters(params))
+      filters = Map.put(AnalyticsComponents.filters(params), :compact, compact?(data, params))
+      Analytics.read(actor, org.id, scope, start, stop, filters)
     end
   end
 
@@ -73,7 +93,54 @@ defmodule RitmicaWeb.ReportsLive do
 
   defp statuses, do: localized_statuses()
 
+  defp compact?(data, params),
+    do: data.section == :network_report and !Map.has_key?(params, "series")
+
   import AnalyticsComponents, only: [total_visits: 1, percent: 1, net: 1]
 
   defp label_branch(data, id), do: Enum.find_value(data.branches, &(&1.id == id && &1.name))
+
+  defp branch_report_link(%{section: :network_analytics} = data, branch_id),
+    do: target(data, Map.put(period_link(data), "branches", [branch_id]))
+
+  defp branch_report_link(data, branch_id),
+    do: path(data.org.id, :branch_report, branch_id, period_link(data))
+
+  defp staff_report(assigns) do
+    ~H"""
+    <SaladUI.Card.card id="report-staff" class="work-card admin-card admin-stack">
+      <div class="report-heading">
+        <h2>{gettext("Показатели сотрудников по филиалам")}</h2>
+        <span class="work-hint">{@data.filters["starts_on"]} — {@data.filters["ends_on"]}</span>
+      </div>
+      <p :if={@data.content.rows == []} class="work-empty">{gettext("Нет сотрудников по выбранным фильтрам.")}</p>
+      <div :if={@data.content.rows != []} class="report-table" tabindex="0" role="region" aria-label={gettext("Показатели сотрудников по филиалам")}>
+        <SaladUI.Table.table>
+          <SaladUI.Table.table_header>
+            <SaladUI.Table.table_row>
+              <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Сотрудник")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Филиал")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Визиты")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Завершённые")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Неявки")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Отмены")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Выручка")}</SaladUI.Table.table_head>
+            </SaladUI.Table.table_row>
+          </SaladUI.Table.table_header>
+          <SaladUI.Table.table_body>
+            <SaladUI.Table.table_row :for={row <- @data.content.rows} id={"report-performer-#{row.performer_id}-#{row.branch_id}"}>
+              <SaladUI.Table.table_head {%{scope: "row"}}>{row.name}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_cell>{label_branch(@data, row.branch_id)}</SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell>{total_visits(row)}</SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell>{Map.get(row.visits, :completed, 0)}</SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell>{Map.get(row.visits, :no_show, 0)}</SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell>{Map.get(row.visits, :cancelled, 0)}</SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell>{net(row.revenue)}</SaladUI.Table.table_cell>
+            </SaladUI.Table.table_row>
+          </SaladUI.Table.table_body>
+        </SaladUI.Table.table>
+      </div>
+    </SaladUI.Card.card>
+    """
+  end
 end

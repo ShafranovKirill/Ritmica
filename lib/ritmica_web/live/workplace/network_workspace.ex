@@ -16,7 +16,14 @@ defmodule RitmicaWeb.NetworkWorkspace do
     do: path(org.id, if(reports?(org), do: :overview, else: :branches), branch)
 
   def path(org, section, branch, params \\ %{}) do
-    segment = if section == :customer_history, do: "customer-history", else: section
+    segment =
+      case section do
+        :customer_history -> "customer-history"
+        :network_analytics -> "analytics/network"
+        :staff_analytics -> "analytics/staff"
+        _ -> section
+      end
+
     base = "/admin/organizations/#{org}/network/#{segment}"
     query = if branch, do: Map.put(params, "branch", branch), else: params
     if query == %{}, do: base, else: base <> "?" <> Plug.Conn.Query.encode(query)

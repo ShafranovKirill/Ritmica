@@ -152,6 +152,61 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert totals.visits.cancelled == 2
     assert has_element?(both, "#report-network tfoot td:nth-child(3)", "2")
 
+    analytics_path = ReportsLive.path(org, :network_analytics, branch, period)
+    staff_path = ReportsLive.path(org, :staff_analytics, branch, period)
+    assert {:ok, analytics, _} = live(conn, analytics_path)
+
+    assert has_element?(
+             analytics,
+             ~s|#work-sidebar-nav details[open]:has(summary[aria-label="Аналитика"]) a[aria-current="page"]|,
+             "Сеть"
+           )
+
+    assert has_element?(analytics, "#report-branch-#{branch}")
+    assert has_element?(analytics, "#report-branch-#{other.id}")
+    assert has_element?(analytics, "#report-trend")
+    render_submit(analytics, "filters", subset)
+    assert_patch(analytics, ReportsLive.path(org, :network_analytics, branch, subset))
+    refute has_element?(analytics, "#report-branch-#{other.id}")
+
+    assert has_element?(
+             analytics,
+             ~s(#work-sidebar-nav a[href="#{ReportsLive.path(org, :staff_analytics, branch, subset)}"]),
+             "Сотрудники"
+           )
+
+    assert {:ok, staff, _} = live(conn, staff_path)
+    assert has_element?(staff, "#report-performer-#{trainer.id}-#{branch}", "1 500 ₽")
+    assert has_element?(staff, "#report-performer-#{other_trainer.id}-#{other.id}", other.name)
+
+    staff_filter =
+      Map.merge(period, %{
+        "branches" => [to_string(branch)],
+        "performer" => to_string(trainer.id)
+      })
+
+    render_submit(staff, "filters", staff_filter)
+    target = ReportsLive.path(org, :staff_analytics, branch, staff_filter)
+    assert_patch(staff, target)
+    assert {:ok, restored, _} = live(conn, target)
+    refute has_element?(restored, "#report-performer-#{other_trainer.id}-#{other.id}")
+
+    assert has_element?(
+             restored,
+             "#report-filters select[name=performer] option[selected]",
+             trainer.name
+           )
+
+    foreign = studio("reports-foreign")
+    outsider = performer(foreign)
+    bad_filter = Map.put(staff_filter, "performer", to_string(outsider.id))
+
+    assert {:ok, denied, _} =
+             live(conn, ReportsLive.path(org, :staff_analytics, branch, bad_filter))
+
+    assert has_element?(denied, "[role=alert]", "Раздел или филиал недоступен")
+    refute has_element?(denied, "#report-staff")
+
     assert {:ok, rules, _} = live(conn, ReportsLive.path(org, :payroll_rules, branch))
     render_click(element(rules, "#payroll-add-rule"))
 
@@ -239,6 +294,8 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     for {section, bid} <- [
           network_report: branch,
+          network_analytics: branch,
+          staff_analytics: branch,
           payroll_history: branch,
           branch_report: other.id
         ] do

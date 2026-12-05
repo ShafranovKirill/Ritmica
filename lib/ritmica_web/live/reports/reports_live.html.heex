@@ -8,20 +8,28 @@
   <:header>
     <AdminFields.page_header :if={@data} title={@data.title}>
       <:action :if={@data.section == :network_report}>
+        <.link
+          navigate={path(@data.org.id, :network_analytics, @data.branch && @data.branch.id, ReportWorkspace.navigation_params(:network_report, :network_analytics, @params))}
+          class="work-button work-primary"
+        >
+          {gettext("Открыть аналитику")}
+        </.link>
+      </:action>
+      <:action :if={network_report?(@data.section)}>
         <RitmicaWeb.NetworkWorkspace.return_link org={@data.org} branch={@data.branch}
           remember={!Map.has_key?(@params, "branch")} />
       </:action>
     </AdminFields.page_header>
   </:header>
   <div :if={@data} class="admin-stack">
-    <% %{section: section, org: org, branch: branch} = @data %>
+    <% %{section: section, branch: branch} = @data %>
     <details
       id="analytics-filters-panel"
       class="admin-detail report-filters-panel"
       open
       phx-hook="AnalyticsFilters"
       data-period={
-        Plug.Conn.Query.encode(Map.take(@params, ~w(branch branches starts_on ends_on)))
+        Plug.Conn.Query.encode(Map.take(@params, ~w(branch branches performer starts_on ends_on)))
       }
       data-invalid={if @error || @load_error, do: "true", else: "false"}
     >
@@ -34,21 +42,23 @@
         params={@params}
       />
     </details>
-    <div :if={@data.content} class="admin-stack" id="report-results">
-      <% network = section == :network_report %>
+    <.staff_report :if={@data.content && section == :staff_analytics} data={@data} />
+    <div :if={@data.content && section != :staff_analytics} class="admin-stack" id="report-results">
+      <% network = network_report?(section) %>
+      <% compact = compact?(@data, @params) %>
       <% report = @data.content.totals %>
       <% detail = AnalyticsComponents.filters(@params).detail %>
       <div class="report-heading">
         <h2>
           {if network,
-            do: gettext("Филиалы в сводке: %{value1}", value1: length(@data.content.branches)),
+            do: gettext("Филиалы в отчёте · %{count}", count: length(@data.content.branches)),
             else: branch.name}
         </h2>
         <span class="work-hint">{@data.filters["starts_on"]} — {@data.filters["ends_on"]}</span>
       </div>
       <AnalyticsComponents.details :if={detail} data={@data} params={@params} />
       <div :if={!detail} class="admin-stack">
-        <AnalyticsComponents.overview data={@data} params={@params} />
+        <AnalyticsComponents.overview data={@data} params={@params} compact={compact} />
         <SaladUI.Card.card :if={network} class="work-card admin-card admin-stack">
           <h2>{gettext("По филиалам")}</h2>
           <div class="report-table">
@@ -66,7 +76,7 @@
                 <SaladUI.Table.table_row :for={row <- @data.content.branches} id={"report-branch-#{row.branch_id}"}>
                   <SaladUI.Table.table_head {%{scope: "row"}}>
                     <.link
-                      navigate={path(org.id, :branch_report, row.branch_id, period_link(@data))}
+                      navigate={branch_report_link(@data, row.branch_id)}
                       class="work-inline-link"
                     >
                       {label_branch(@data, row.branch_id)}
@@ -91,7 +101,7 @@
             </SaladUI.Table.table>
           </div>
         </SaladUI.Card.card>
-        <div class="report-details">
+        <div :if={!compact} class="report-details">
           <SaladUI.Card.card class="work-card admin-card admin-stack">
             <h2>{gettext("Визиты по статусам")}</h2>
             <dl class="report-breakdown">

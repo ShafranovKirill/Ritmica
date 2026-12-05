@@ -25,7 +25,8 @@ defmodule Ritmica.Reports.Analytics do
     end)
   end
 
-  defp snapshot(fun) do
+  @doc false
+  def snapshot(fun) do
     if Repo.in_transaction?() or Repo.config()[:pool] == Ecto.Adapters.SQL.Sandbox do
       fun.()
     else
@@ -60,7 +61,7 @@ defmodule Ritmica.Reports.Analytics do
         {:ok, Map.put(base, :audience, Audiences.read(member, branches, days, filters))}
 
       :renewals ->
-        with {:ok, renewals} <- Renewals.read(member, days, filters),
+        with {:ok, renewals} <- Renewals.read(member, branches, days, filters),
              do: {:ok, Map.put(base, :renewals, renewals)}
 
       :utilization ->
@@ -71,9 +72,11 @@ defmodule Ritmica.Reports.Analytics do
     end
   end
 
+  defp report(_, branches, days, %{compact: true}), do: {:ok, overview(branches, days)}
+
   defp report(member, branches, days, filters) do
     with {:ok, groups} <- GroupAttendance.read(member, branches, days, filters),
-         {:ok, renewals} <- Renewals.read(member, days, filters) do
+         {:ok, renewals} <- Renewals.read(member, branches, days, filters) do
       extra = %{
         groups: groups,
         audience: Audiences.read(member, branches, days, filters),

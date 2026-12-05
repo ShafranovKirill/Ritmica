@@ -6579,3 +6579,24 @@ msgstr "On no-show"
 
 msgid "Филиал визита №"
 msgstr "Visit branch #"
+
+msgid "Аналитика сети"
+msgstr "Network analytics"
+
+msgid "Аналитика сотрудников"
+msgstr "Staff analytics"
+
+msgid "Показатели сотрудников по филиалам"
+msgstr "Staff performance by branch"
+
+msgid "Нет сотрудников по выбранным фильтрам."
+msgstr "No staff match the selected filters."
+
+msgid "Филиалы в отчёте · %{count}"
+msgstr "Branches in the report · %{count}"
+
+msgid "Открыть аналитику"
+msgstr "Open analytics"
+
+msgid "Выбранные филиалы · UTC"
+msgstr "Selected branches · UTC"
