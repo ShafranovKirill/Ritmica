@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.FinanceLive.Ledger do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
 
   import RitmicaWeb.AdminFields, only: [id: 1]
   import RitmicaWeb.FinanceLive, only: [parse_date: 1]
@@ -71,13 +72,15 @@ defmodule RitmicaWeb.FinanceLive.Ledger do
   defp filter_date(params, field) do
     case parse_date(params[field]) do
       {:ok, _} = date -> date
-      _ -> {:error, {:invalid_period, field, "Укажите корректную дату."}}
+      _ -> {:error, {:invalid_period, field, gettext("Укажите корректную дату.")}}
     end
   end
 
   defp date_order(%Date{} = from, %Date{} = until) do
     if Date.after?(from, until),
-      do: {:error, {:invalid_period, "until", "Дата окончания должна быть не раньше начала."}},
+      do:
+        {:error,
+         {:invalid_period, "until", gettext("Дата окончания должна быть не раньше начала.")}},
       else: :ok
   end
 

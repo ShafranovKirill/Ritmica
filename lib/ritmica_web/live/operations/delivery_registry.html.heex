@@ -1,20 +1,20 @@
 <section class="admin-stack">
   <% %{org: org, branch: branch} = @data %>
   <SaladUI.Card.card class="work-card admin-card admin-stack">
-    <h2>Правила уведомлений</h2>
+    <h2>{gettext("Правила уведомлений")}</h2>
     <ul class="admin-actions ops-channel-status">
-      <li class="work-badge">Push · транспорт недоступен</li>
+      <li class="work-badge">{gettext("Push · транспорт недоступен")}</li>
       <li class="work-badge">
-        SMS · {if @data.sms?, do: "подключён", else: "провайдер недоступен"}
+        SMS · {if @data.sms?, do: gettext("подключён"), else: gettext("провайдер недоступен")}
       </li>
       <li class="work-badge">
         Email · {if @data.email_transport.configured,
           do: @data.email_transport.sender,
-          else: "провайдер недоступен"}
+          else: gettext("провайдер недоступен")}
       </li>
     </ul>
     <p class="work-hint">
-      SMS резервирует недоступный Push. Email отправляется на подтверждённый сервисный адрес клиента.
+      {gettext("SMS резервирует недоступный Push. Email отправляется на подтверждённый сервисный адрес клиента.")}
     </p>
     <details
       :for={{event, label} <- @data.events}
@@ -24,59 +24,58 @@
       <summary>{label}</summary>
       <form id={"notify-form-#{event}"} phx-submit="save-rules" class="admin-filters">
         <input type="hidden" name="event" value={event} />
-        <label :for={{channel, name} <- channels()} class="ops-check">
-          <input
-            type="checkbox"
+        <SaladUI.Label.label :for={{channel, name} <- channels()} class="ops-check">
+          <RitmicaWeb.WorkplaceControls.checkbox
             name={channel}
             checked={rule_enabled(@data.rules, event, channel, @draft)}
           /> {name}
-        </label>
+        </SaladUI.Label.label>
         <.field
           :if={event == :reminder}
           type="number"
           name="hours"
-          label="За сколько часов"
+          label={gettext("За сколько часов")}
           min="0"
           max="720"
           value={reminder_hours(@data.rules, @draft)}
           required
         />
-        <SaladUI.Button.button class="work-button work-primary">Сохранить правило</SaladUI.Button.button>
+        <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить правило")}</SaladUI.Button.button>
       </form>
     </details>
   </SaladUI.Card.card>
   <SaladUI.Card.card class="work-card admin-card admin-stack">
-    <h2>Доставка</h2>
+    <h2>{gettext("Доставка")}</h2>
     <form id="delivery-filter" phx-submit="filter" class="admin-filters">
-      <.field type="date" name="from" label="С даты (UTC)" value={@params["from"]} />
-      <.field type="date" name="to" label="По дату (UTC)" value={@params["to"]} />
+      <.field type="date" name="from" label={gettext("С даты (UTC)")} value={@params["from"]} />
+      <.field type="date" name="to" label={gettext("По дату (UTC)")} value={@params["to"]} />
       <.field
         type="select"
         name="event"
-        label="Событие"
+        label={gettext("Событие")}
         options={[
-          {"Все", ""} | choices(@data.events ++ [waitlist: "Приглашение из очереди"])
+          {gettext("Все"), ""} | choices(@data.events ++ [waitlist: gettext("Приглашение из очереди")])
         ]}
         value={@params["event"]}
       />
       <.field
         type="select"
         name="channel"
-        label="Канал"
-        options={[{"Все", ""} | choices(channels())]}
+        label={gettext("Канал")}
+        options={[{gettext("Все"), ""} | choices(channels())]}
         value={@params["channel"]}
       />
       <.field
         type="select"
         name="status"
-        label="Состояние"
-        options={[{"Все", ""} | choices(states())]}
+        label={gettext("Состояние")}
+        options={[{gettext("Все"), ""} | choices(states())]}
         value={@params["status"]}
       />
-      <SaladUI.Button.button variant="outline" class="work-button work-outline">Обновить доставку</SaladUI.Button.button>
+      <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Обновить доставку")}</SaladUI.Button.button>
     </form>
     <p :if={@data.delivery == [] && @data.wait_sms == []}>
-      Доставок по выбранным условиям нет.
+      {gettext("Доставок по выбранным условиям нет.")}
     </p>
     <ul class="ops-items">
       <li :for={row <- @data.delivery} id={"delivery-#{row.id}"}>
@@ -86,35 +85,35 @@
       </li>
       <li :for={row <- @data.wait_sms} id={"wait-delivery-#{row.id}"}>
         <.link patch={path(org.id, branch.id, Map.put(@params, "record", "wait:#{row.id}"))} class="work-inline-link">
-          {time(row.date, branch.time_zone)} · Приглашение из очереди · SMS · {state(row.status)}
+          {time(row.date, branch.time_zone)} {gettext("· Приглашение из очереди · SMS ·")} {state(row.status)}
         </.link>
       </li>
     </ul>
-    <section :if={@params["record"]} id="delivery-detail" class="admin-stack work-card admin-card">
-      <.link patch={path(org.id, branch.id, Map.delete(@params, "record"))} class="work-inline-link">К доставкам</.link>
-      <h3>Доставка</h3>
+    <SaladUI.Card.card :if={@params["record"]} id="delivery-detail" class="admin-stack work-card admin-card">
+      <.link patch={path(org.id, branch.id, Map.delete(@params, "record"))} class="work-inline-link">{gettext("К доставкам")}</.link>
+      <h3>{gettext("Доставка")}</h3>
       <%= case @data.delivery_detail do %>
         <% {"delivery", row} -> %>
           <p>{event_label(row.event)} · {state(row.status)}</p>
-          <p :if={row.recipient}>Получатель {row.recipient}</p>
-          <p :if={row.reason}>Результат: {delivery_reason(row.reason)}</p>
-          <.link navigate={"/admin/organizations/#{org.id}/visits/#{row.booking_id}"} class="work-inline-link">Открыть визит</.link>
+          <p :if={row.recipient}>{gettext("Получатель")} {row.recipient}</p>
+          <p :if={row.reason}>{gettext("Результат:")} {delivery_reason(row.reason)}</p>
+          <.link navigate={"/admin/organizations/#{org.id}/visits/#{row.booking_id}"} class="work-inline-link">{gettext("Открыть визит")}</.link>
         <% {"wait", row} -> %>
-          <p>Приглашение из очереди · {state(row.status)}</p>
-          <p :if={row.recipient}>Получатель {row.recipient}</p>
+          <p>{gettext("Приглашение из очереди ·")} {state(row.status)}</p>
+          <p :if={row.recipient}>{gettext("Получатель")} {row.recipient}</p>
           <.link :if={!row.closed_at} patch={OperationsLive.path(org.id, :waitlist, branch.id, %{"entry" => row.entry_id})}
-            class="work-inline-link">Открыть запрос</.link>
+            class="work-inline-link">{gettext("Открыть запрос")}</.link>
         <% nil -> %>
-          <p>Объект недоступен.</p>
+          <p>{gettext("Объект недоступен.")}</p>
       <% end %>
-    </section>
+    </SaladUI.Card.card>
     <div :if={@params["before_delivery"] || @params["before_wait"] || @data.delivery_next} class="admin-actions">
       <.link :if={@params["before_delivery"] || @params["before_wait"]}
         patch={path(org.id, branch.id, Map.drop(@params, ~w(before_delivery before_wait record)))}
-        class="work-button work-outline">К началу</.link>
+        class="work-button work-outline">{gettext("К началу")}</.link>
       <.link :if={@data.delivery_next}
         patch={path(org.id, branch.id, @params |> Map.delete("record") |> Map.merge(@data.delivery_next))}
-        class="work-button work-outline">Более ранние доставки</.link>
+        class="work-button work-outline">{gettext("Более ранние доставки")}</.link>
     </div>
   </SaladUI.Card.card>
 </section>

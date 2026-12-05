@@ -1,6 +1,6 @@
 <section class="admin-columns">
-  <SaladUI.Card.card class="work-card admin-card admin-stack">
-    <h2>Организация</h2>
+  <SaladUI.Card.card :if={@network} class="work-card admin-card admin-stack">
+    <h2>{gettext("Организация")}</h2>
     <.editor
       :let={{values, errors}}
       id="editor-organization-new"
@@ -9,19 +9,20 @@
     >
       <.field
         name="name"
-        label="Название организации"
+        label={gettext("Название организации")}
         value={Map.get(values, "name", @data.org.name)}
         error={errors["name"]}
       />
     </.editor>
   </SaladUI.Card.card>
   <SaladUI.Card.card class="work-card admin-card admin-stack">
-    <h2>Филиалы</h2>
+    <h2>{if @network, do: gettext("Филиалы"), else: @data.branch && @data.branch.name}</h2>
     <datalist id="studio-zones">
       <option :for={zone <- @zones} value={zone}></option>
     </datalist>
     <details
-      :for={branch <- @data.branches}
+      :for={branch <- if(@network, do: @data.branches, else: List.wrap(@data.branch))}
+      open={!@network}
       class="admin-detail"
       id={"detail-branch-#{branch.id}"}
     >
@@ -46,8 +47,8 @@
         />
       </.editor>
     </details>
-    <details class="admin-detail" id="detail-branch-new" open={@params["add_branch"] == "1"}>
-      <summary>Добавить филиал</summary>
+    <details :if={@network} class="admin-detail" id="detail-branch-new" open={@params["add_branch"] == "1"}>
+      <summary>{gettext("Добавить филиал")}</summary>
       <.editor
         :let={{values, errors}}
         id="editor-branch-new"

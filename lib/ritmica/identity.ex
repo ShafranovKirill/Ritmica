@@ -17,6 +17,19 @@ defmodule Ritmica.Identity do
   def account_name(account_id),
     do: Repo.one(from(a in Account, where: a.id == ^account_id, select: a.name))
 
+  def workplace_profile(account_id, nil), do: %{name: account_name(account_id), photo: nil}
+
+  def workplace_profile(account_id, organization_id) do
+    Repo.one!(
+      from(a in Account,
+        left_join: p in Ritmica.Catalog.Performer,
+        on: p.account_id == a.id and p.organization_id == ^organization_id and not p.archived,
+        where: a.id == ^account_id,
+        select: %{name: a.name, photo: p.photo_data}
+      )
+    )
+  end
+
   def provision_operator(name) do
     %Account{operator: true}
     |> Account.changeset(%{name: name})
@@ -263,6 +276,32 @@ defmodule Ritmica.Identity do
     end)
   end
 
+  def create_staff(actor, org, email, name, role, branches, password, opts)
+      when role in [:owner, :admin, :performer] do
+    Repo.transact(fn ->
+      with {:ok, _} <- Organizations.lock(org),
+           :ok <- can_invite(actor, org, role),
+           :ok <- validate_grants(org, role, branches),
+           {:ok, account} <- create_account(%{name: name}),
+           {:ok, _} <- Workplace.provision_staff_password(account.id, org, email, password),
+           :ok <- validate_invited_performer(org, account.id, role, opts[:performer_id]),
+           :ok <- link_invited_performer(org, account.id, role, opts[:performer_id]),
+           {:ok, member} <-
+             Repo.insert(%Membership{organization_id: org, account_id: account.id, role: role}),
+           {:ok, _} <- Audit.record(actor, org, "membership.created", member.id) do
+        Repo.insert_all(
+          "membership_branches",
+          Enum.map(
+            Enum.uniq(branches),
+            &%{organization_id: org, membership_id: member.id, branch_id: &1}
+          )
+        )
+
+        {:ok, member}
+      end
+    end)
+  end
+
   def invitation_details(actor, token) when is_binary(token) and byte_size(token) == 43 do
     with %Invitation{} = invitation <- Repo.get_by(Invitation, token_hash: hash(token)),
          {:ok, state} <- invitation_state(actor, invitation),
@@ -318,7 +357,14 @@ defmodule Ritmica.Identity do
            %Invitation{accepted_at: nil, revoked_at: nil} = invitation <- Repo.one(query),
            :gt <- DateTime.compare(invitation.expires_at, DateTime.utc_now()),
            :ok <- active_member_absent(organization_id, actor) do
-        consume_invitation(invitation)
+        case Repo.get(Workplace.Credential, actor) do
+          %Workplace.Credential{provisioning_org_id: origin}
+          when not is_nil(origin) and origin != organization_id ->
+            {:error, :email_verification_required}
+
+          _ ->
+            consume_invitation(invitation)
+        end
       else
         {:error, :already_member} = error -> error
         _ -> {:error, :invalid_invitation}

@@ -1,17 +1,18 @@
 defmodule RitmicaWeb.AdminFields do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
   attr(:title, :string, required: true)
-  attr(:context, :string, required: true)
+  attr(:sidebar, :boolean, default: true)
   attr(:heading_id, :string, default: nil)
   slot(:action)
 
   def page_header(assigns) do
     ~H"""
     <header class="admin-heading admin-page-heading">
-      <div>
-        <p class="work-hint">{@context}</p>
+      <div class="work-page-title">
+        <RitmicaWeb.WorkplaceSidebar.rail_toggle :if={@sidebar} />
         <h1 id={@heading_id}>{@title}</h1>
       </div>
       <div :if={@action != []} class="admin-actions">{render_slot(@action)}</div>
@@ -47,17 +48,17 @@ defmodule RitmicaWeb.AdminFields do
       )
 
     ~H"""
-    <label class="work-field">
+    <SaladUI.Label.label class="work-field">
       <span>{@label}</span>
       <SaladUI.Textarea.textarea :if={@type == "textarea"} name={@name} value={@value} aria-label={@error && @label} aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />
-      <select :if={@type == "select"} name={@name} aria-label={@error && @label} aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest}>
+      <RitmicaWeb.WorkplaceControls.native_select :if={@type == "select"} name={@name} aria-label={@error && @label} aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest}>
         <option :for={{label, value} <- @options} value={value} selected={to_string(@value) == to_string(value)}>
           {label}
         </option>
-      </select>
+      </RitmicaWeb.WorkplaceControls.native_select>
       <SaladUI.Input.input :if={@type not in ["textarea", "select"]} type={@type} name={@name} value={@value} aria-label={@error && @label} aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />
-      <span :if={@error} id={@error_id} class="admin-error" role="alert">{@error}</span>
-    </label>
+    </SaladUI.Label.label>
+    <RitmicaWeb.WorkplaceControls.field_error :if={@error} id={@error_id}>{@error}</RitmicaWeb.WorkplaceControls.field_error>
     """
   end
 
@@ -115,15 +116,25 @@ defmodule RitmicaWeb.AdminFields do
     end
   end
 
-  def errors({:error, {:invalid_field, field}}), do: %{to_string(field) => "Проверьте это поле."}
-  def errors({:error, :invalid_email}), do: %{"owner_email" => "Укажите рабочий email."}
+  def errors({:error, {:invalid_field, field}}),
+    do: %{to_string(field) => gettext("Проверьте это поле.")}
+
+  def errors({:error, :invalid_email}),
+    do: %{"owner_email" => gettext("Введите адрес в формате name@example.com.")}
+
   def errors(_), do: %{}
 
-  defp validation_message("can't be blank"), do: "Заполните поле."
-  defp validation_message("has already been taken"), do: "Значение уже используется."
-  defp validation_message("must be an IANA time zone"), do: "Выберите часовой пояс IANA."
-  defp validation_message("provide a phone number or email"), do: "Укажите телефон или email."
-  defp validation_message("provide day or weekday"), do: "Укажите дату или день недели."
-  defp validation_message("provide only one"), do: "Укажите только дату или только день недели."
-  defp validation_message(_), do: "Проверьте формат и допустимое значение."
+  defp validation_message("can't be blank"), do: gettext("Заполните поле.")
+  defp validation_message("has already been taken"), do: gettext("Значение уже используется.")
+  defp validation_message("must be an IANA time zone"), do: gettext("Выберите часовой пояс IANA.")
+
+  defp validation_message("provide a phone number or email"),
+    do: gettext("Укажите телефон или почту.")
+
+  defp validation_message("provide day or weekday"), do: gettext("Укажите дату или день недели.")
+
+  defp validation_message("provide only one"),
+    do: gettext("Укажите только дату или только день недели.")
+
+  defp validation_message(_), do: gettext("Проверьте формат и допустимое значение.")
 end

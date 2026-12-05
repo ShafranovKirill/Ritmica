@@ -51,12 +51,12 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     assert has_element?(
              report,
-             ~s(#work-sidebar-nav a[aria-label="Аналитика"][href="#{branch_path}"])
+             ~s|#work-sidebar-nav details:has(summary[aria-label="Аналитика"]) a[href="#{branch_path}"]|
            )
 
     assert has_element?(
              report,
-             ~s(#work-sidebar-nav a[aria-label="Расчёт зарплат"][href="#{payroll_path}"])
+             ~s|#work-sidebar-nav details:has(summary[aria-label="Расчёт зарплат"]) a[href="#{payroll_path}"]|
            )
 
     assert has_element?(
@@ -65,7 +65,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
              "Отчёт по филиалу"
            )
 
-    refute has_element?(report, ".work-tabs a", "Правила расчёта")
+    refute has_element?(report, ~s(main nav[aria-label="Аналитика"]))
     refute render(report) =~ "Отчёты и зарплаты"
 
     assert render(element(report, "#report-revenue tbody")) =~ "3 000 ₽"
@@ -85,9 +85,13 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert_patch(report, branch_path)
     assert has_element?(report, "#report-trend")
 
-    assert has_element?(report, ~s(.work-tabs a[href="#{network_path}"]))
-    render_click(element(report, ".work-tabs a", "Сводка организации"))
-    assert_patch(report, network_path)
+    assert has_element?(
+             report,
+             ~s(#work-sidebar-nav .work-nav-children a[href="#{network_path}"])
+           )
+
+    render_click(element(report, "#work-sidebar-nav .work-nav-children a", "Сводка организации"))
+    assert_redirect(report, network_path)
     assert {:ok, network, _} = live(conn, network_path)
     assert render(element(network, "#report-network tfoot")) =~ "7,1 %"
     assert render(element(network, "#report-branch-#{other.id}")) =~ "0 %"
@@ -99,7 +103,11 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert_patch(network, ReportsLive.path(org, :network_report, branch, subset))
     assert {:ok, reloaded, _} = live(conn, ReportsLive.path(org, :network_report, branch, subset))
     refute has_element?(reloaded, "#report-branch-#{other.id}")
-    assert has_element?(reloaded, ~s(.work-tabs a[href="#{branch_path}"]))
+
+    assert has_element?(
+             reloaded,
+             ~s(#work-sidebar-nav .work-nav-children a[href="#{branch_path}"])
+           )
 
     assert has_element?(
              reloaded,
@@ -142,8 +150,8 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert {:ok, payroll, _} =
              live(conn, ReportsLive.path(org, :payroll_calculation, branch, period))
 
-    refute has_element?(payroll, ".work-tabs a", "Отчёт по филиалу")
-    assert has_element?(payroll, ".work-tabs a", "История расчётов")
+    refute has_element?(payroll, ~s(main nav[aria-label="Расчёт зарплат"]))
+    assert has_element?(payroll, "#work-sidebar-nav .work-nav-children a", "История расчётов")
     refute has_element?(payroll, "option", "Другой тренер")
     render_click(element(payroll, "button[phx-value-kind=bonus]"))
     render_click(element(payroll, "button[phx-value-kind=penalty]"))
@@ -205,10 +213,10 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     refute has_element?(
              admin_report,
-             ~s(#work-sidebar-nav summary[aria-label="Подразделы: Аналитика"])
+             ~s(#work-sidebar-nav summary[aria-label="Аналитика"])
            )
 
-    refute has_element?(admin_report, ~s(#work-sidebar-nav a[aria-label="Расчёт зарплат"]))
+    refute has_element?(admin_report, ~s(#work-sidebar-nav [aria-label="Расчёт зарплат"]))
 
     for {section, bid} <- [
           network_report: branch,
@@ -238,7 +246,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     journal = "/admin/organizations/#{org}/branches/#{branch}/journal"
     assert {:ok, disabled_journal, _} = live(conn, journal)
-    refute has_element?(disabled_journal, ~s(#work-sidebar-nav a[aria-label="Аналитика"]))
-    refute has_element?(disabled_journal, ~s(#work-sidebar-nav a[aria-label="Расчёт зарплат"]))
+    refute has_element?(disabled_journal, ~s(#work-sidebar-nav [aria-label="Аналитика"]))
+    refute has_element?(disabled_journal, ~s(#work-sidebar-nav [aria-label="Расчёт зарплат"]))
   end
 end

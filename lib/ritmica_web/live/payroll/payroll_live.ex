@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.PayrollLive do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
 
   use Phoenix.LiveView, log: false
 
@@ -97,5 +98,6 @@ defmodule RitmicaWeb.PayrollLive do
 
   defp command(_, _, socket, _), do: socket
 
-  defp performer_name(content, id), do: Map.get(content.names, id, "Сотрудник №#{id}")
+  defp performer_name(content, id),
+    do: Map.get(content.names, id, gettext("Сотрудник №%{id}", id: id))
 end

@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.FinanceLive.RefundForm do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
 
   import RitmicaWeb.AdminFields, only: [field: 1, booking_price: 2]
@@ -18,11 +19,11 @@ defmodule RitmicaWeb.FinanceLive.RefundForm do
       <p :if={@notice} class="work-alert" role="status">{@notice}</p>
       <form :if={@refundable > 0}
         id={"finance-refund-#{@booking}"} phx-submit="refund" phx-target={@myself} class="finance-form">
-        <h3>Оформить возврат</h3>
-        <p class="work-hint">Доступно {booking_price(@refundable, @currency)}</p>
-        <.field label={"Сумма, #{@currency}"} name="values[amount]" inputmode="decimal" value={@draft["amount"]} required />
-        <.field label="Основание" name="values[reason]" type="textarea" value={@draft["reason"]} maxlength="1000" required />
-        <button class="work-button work-outline" phx-disable-with="Оформляем…">Подтвердить возврат</button>
+        <h3>{gettext("Оформить возврат")}</h3>
+        <p class="work-hint">{gettext("Доступно")} {booking_price(@refundable, @currency)}</p>
+        <.field label={gettext("Сумма, %{currency}", currency: @currency)} name="values[amount]" inputmode="decimal" value={@draft["amount"]} required />
+        <.field label={gettext("Основание")} name="values[reason]" type="textarea" value={@draft["reason"]} maxlength="1000" required />
+        <SaladUI.Button.button class="work-button work-outline" phx-disable-with={gettext("Оформляем…")}>{gettext("Подтвердить возврат")}</SaladUI.Button.button>
       </form>
     </div>
     """
@@ -70,7 +71,9 @@ defmodule RitmicaWeb.FinanceLive.RefundForm do
     case result do
       {:ok, _} ->
         send(self(), :finance_record_changed)
-        {:noreply, assign(socket, draft: values, error: nil, notice: "Операция сохранена.")}
+
+        {:noreply,
+         assign(socket, draft: values, error: nil, notice: gettext("Операция сохранена."))}
 
       {:error, reason} ->
         {:noreply, assign(socket, draft: values, error: message(reason), notice: nil)}

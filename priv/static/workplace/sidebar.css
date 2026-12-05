@@ -1,20 +1,25 @@
 .sidebar-person { display:flex; align-items:center; gap:.3rem; }
 .sidebar-person > a { flex:1; min-width:0; }
-.sidebar-person-more { display:grid; place-items:center; flex:none; width:2rem; height:2rem; border:0; border-radius:.4rem; color:var(--primary-hover); background:transparent; }
-.sidebar-person-more:hover,.sidebar-person-more:focus-visible { background:var(--hover); }
+.sidebar-person-more { display:grid; place-items:center; flex:none; width:2rem; height:2rem; border:0; border-radius:.4rem; padding:0; color:var(--muted); background:transparent; box-shadow:none; }
+.sidebar-person-more:is(:hover,:focus-visible) { color:var(--ink); }
+.sidebar-person-more:focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }
 .sidebar-person-actions {
   position:fixed; inset:auto; margin:0; padding:.3rem; width:max-content;
   position-area:right center; position-try-fallbacks:flip-inline,flip-block;
   max-width:calc(100vw - 1rem); border:1px solid var(--border); border-radius:.5rem;
   color:var(--ink); background:var(--surface); box-shadow:0 6px 24px #15151920;
 }
+.sidebar-person > .sidebar-person-actions { margin-inline:8px; }
 .sidebar-person-actions :is(a,button) {
   display:flex; align-items:center; width:100%; min-height:2.1rem; padding:.3rem .6rem;
   border:0; border-radius:.35rem; font:inherit; font-size:.86rem; text-decoration:none; text-align:start;
   background:transparent; color:inherit;
 }
 .sidebar-person-actions :is(a,button):hover { background:var(--hover); }
-@media (max-width:760px) { .sidebar-person-actions { position-area:bottom span-left; } }
+@media (max-width:760px) {
+  .sidebar-person-actions { position-area:bottom span-left; }
+  .sidebar-person > .sidebar-person-actions { margin:8px 0; }
+}
 .workdays-dialog > strong { display:block; margin:.4rem 0 1rem; }
 .workdays-month,.workdays-hours { display:flex; align-items:center; justify-content:space-between; gap:.6rem; }
 .workdays-hours > label { flex:1; min-width:0; }
@@ -68,3 +73,43 @@ dialog.staff-schedule-dialog { width:min(34rem,calc(100vw - 1.5rem)); max-height
 .staff-slot-grid button { border:1px solid var(--border); border-radius:.45rem; padding:.5rem .15rem; background:var(--background); color:var(--ink); font:inherit; }
 .staff-slot-grid button[aria-pressed=true] { background:var(--primary); border-color:var(--primary); color:var(--on-primary); font-weight:650; }
 .staff-slot-grid button:focus-visible,.staff-schedule-dialog button:focus-visible { outline:2px solid var(--primary-hover); outline-offset:2px; }
+
+.work-sidebar-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--sidebar);
+}
+.work-sidebar-footer .work-account-trigger { justify-content: flex-start; min-height: 2.9rem; }
+.work-account-trigger .work-nav-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.work-account-trigger > svg { margin-left: auto; }
+.work-account-avatar {
+  display: grid; place-items: center; flex: none; width: 2rem; height: 2rem;
+  overflow: hidden; border-radius: 50%; background: var(--brand-tint); color: var(--brand-text);
+  font-size: .78rem; font-weight: 650;
+}
+.work-account-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.work-account-menu {
+  position: fixed; inset: auto auto .6rem calc(var(--rail-width) + .4rem);
+  margin: 0; padding: .35rem; width: min(16rem, calc(100vw - 1rem));
+  max-height: calc(100dvh - 1rem); overflow: auto; border: 1px solid var(--border);
+  border-radius: var(--radius); background: var(--surface); color: var(--ink);
+  box-shadow: 0 6px 24px #15151924;
+}
+.work-account-heading { display: grid; gap: .12rem; padding: .6rem; border-bottom: 1px solid var(--border); margin-bottom: .25rem; overflow-wrap: anywhere; }
+.work-account-heading small { color: var(--muted); }
+.work-sidebar .work-account-menu button { justify-content: flex-start; padding-inline: .6rem; }
+.work-theme-switch { width: 1.9rem; padding: 3px; border-radius: 1rem; background: var(--muted); margin-left: auto; }
+.work-theme-switch::before { content: ""; display: block; width: .7rem; height: .7rem; background: white; border-radius: 50%; }
+[aria-pressed=true] .work-theme-switch { background: var(--brand); }
+[aria-pressed=true] .work-theme-switch::before { margin-left: auto; }
+@media (min-width:761px) {
+  .journal-rail-compact .work-account-trigger > svg { display: none; }
+}
+@media (max-width:760px) {
+  .work-account-menu { inset: auto .5rem 4.5rem auto; }
+}
+.work-language fieldset { margin: .25rem 0; padding: .35rem .6rem; border: 0; display: flex; gap: .3rem; }
+.work-language legend { font-size: .8rem; color: var(--muted); }
+.work-sidebar .work-language button { width: auto; min-height: 2rem; }
+.work-language button[aria-pressed=true] { background: var(--accent); font-weight: 650; }

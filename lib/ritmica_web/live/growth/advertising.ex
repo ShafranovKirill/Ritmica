@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.GrowthLive.Advertising do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
 
   import RitmicaWeb.AdminFields, only: [id: 1]
   import RitmicaWeb.GrowthLive.Fields, only: [message: 1]
@@ -57,7 +58,7 @@ defmodule RitmicaWeb.GrowthLive.Advertising do
   def command("connection", values, %{section: :connections} = data, actor) do
     attrs = Map.take(values, ~w(counter_id direct_login secret_ref time_zone include_vat))
 
-    {:handled, Analytics.configure(actor, data.org.id, attrs), "Подключение сохранено.",
+    {:handled, Analytics.configure(actor, data.org.id, attrs), gettext("Подключение сохранено."),
      Map.delete(attrs, "secret_ref")}
   end
 
@@ -68,8 +69,8 @@ defmodule RitmicaWeb.GrowthLive.Advertising do
       |> Map.reject(fn {_, value} -> value in [nil, ""] end)
 
     if id(values["connection"]) == active.id do
-      {:handled, Analytics.save_goals(actor, data.org.id, active.id, attrs), "Цели сохранены.",
-       %{}}
+      {:handled, Analytics.save_goals(actor, data.org.id, active.id, attrs),
+       gettext("Цели сохранены."), %{}}
     else
       {:handled, {:error, :not_found}, nil, %{}}
     end
@@ -83,8 +84,8 @@ defmodule RitmicaWeb.GrowthLive.Advertising do
       )
       when not is_nil(active) do
     if id(raw) == active.id do
-      {:handled, Analytics.disconnect(actor, data.org.id, active.id), "Подключение отключено.",
-       %{}}
+      {:handled, Analytics.disconnect(actor, data.org.id, active.id),
+       gettext("Подключение отключено."), %{}}
     else
       {:handled, {:error, :not_found}, nil, %{}}
     end
@@ -93,7 +94,7 @@ defmodule RitmicaWeb.GrowthLive.Advertising do
   def command("import", _, %{section: :sources, selected: %{active: true}} = data, actor) do
     with {:ok, first, last} <- dates(data.from, data.to) do
       {:handled, Analytics.import_costs(actor, data.org.id, first, last, data.selected.id),
-       "Запрос на загрузку расходов поставлен в очередь.", %{}}
+       gettext("Запрос на загрузку расходов поставлен в очередь."), %{}}
     else
       {:error, reason} -> {:handled, {:error, reason}, nil, %{}}
     end

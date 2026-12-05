@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.NewJournalEntry do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
   import RitmicaWeb.AdminFields, only: [booking_price: 2]
   import RitmicaWeb.JournalEntryFields
@@ -31,7 +32,9 @@ defmodule RitmicaWeb.NewJournalEntry do
   rescue
     DBConnection.ConnectionError ->
       {:noreply,
-       assign(socket, error: "Ответ сервера потерян. Повторите отправку с теми же данными.")}
+       assign(socket,
+         error: gettext("Ответ сервера потерян. Повторите отправку с теми же данными.")
+       )}
   end
 
   defp dispatch("action", %{"mode" => mode}, socket) when mode in ["book", "break"] do
@@ -168,7 +171,7 @@ defmodule RitmicaWeb.NewJournalEntry do
         assign(socket,
           slots: slots,
           customers: [],
-          choice_error: "Не удалось загрузить клиентов."
+          choice_error: gettext("Не удалось загрузить клиентов.")
         )
     end
   end
@@ -244,13 +247,13 @@ defmodule RitmicaWeb.NewJournalEntry do
              ends,
              key
            ) do
-      {:ok, nil, "Перерыв добавлен. Интервал закрыт для записи."}
+      {:ok, nil, gettext("Перерыв добавлен. Интервал закрыт для записи.")}
     end
   end
 
   defp booking_result({:ok, [id]}), do: {:ok, id, nil}
   defp booking_result(error), do: error
 
-  defp submit_label("break"), do: "Добавить перерыв"
-  defp submit_label("book"), do: "Создать запись"
+  defp submit_label("break"), do: gettext("Добавить перерыв")
+  defp submit_label("book"), do: gettext("Создать запись")
 end

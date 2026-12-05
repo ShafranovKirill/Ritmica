@@ -2,6 +2,11 @@ defmodule RitmicaWeb.Router do
   use Phoenix.Router
   import Phoenix.LiveView.Router
 
+  defp workplace_language(conn, _) do
+    Ritmica.Gettext.set_locale(get_session(conn, "workplace_locale"))
+    conn
+  end
+
   pipeline :form_api do
     plug(Plug.Parsers, parsers: [:json], json_decoder: Jason, length: 131_072)
   end
@@ -9,6 +14,7 @@ defmodule RitmicaWeb.Router do
   pipeline :workplace_browser do
     plug(Plug.Parsers, parsers: [:urlencoded], length: 64_000)
     plug(:fetch_session)
+    plug(:workplace_language)
     plug(:protect_from_forgery)
     plug(:put_secure_browser_headers)
     plug(:put_root_layout, html: {RitmicaWeb.WorkplaceLayout, :root})
@@ -17,9 +23,16 @@ defmodule RitmicaWeb.Router do
   scope "/admin", RitmicaWeb do
     pipe_through(:workplace_browser)
     get("/sign-in", WorkplaceController, :sign_in)
-    post("/sign-in", WorkplaceController, :issue, log: false)
+    get("/register", WorkplaceController, :recover)
+    get("/password", WorkplaceController, :recover)
+    post("/password", WorkplaceController, :issue, log: false)
+    post("/sign-in", WorkplaceController, :login, log: false)
+    post("/confirm-code", WorkplaceController, :confirm_code, log: false)
     post("/verify", WorkplaceController, :verify, log: false)
+    post("/language", WorkplaceController, :language)
     post("/sign-out", WorkplaceController, :sign_out)
+    get("/initial-password", WorkplaceController, :initial_password)
+    post("/initial-password", WorkplaceController, :finish_initial_password, log: false)
     get("/invite", WorkplaceController, :invitation_link, log: false)
     post("/invitation", WorkplaceController, :accept_invitation, log: false)
     post("/invitation/dismiss", WorkplaceController, :dismiss_invitation)
@@ -39,6 +52,9 @@ defmodule RitmicaWeb.Router do
     live_session :staff, on_mount: {RitmicaWeb.WorkplaceAuth, :staff} do
       live("/", WorkplacePickerLive, :organizations)
       live("/organizations/:org", WorkplacePickerLive, :branches)
+      live("/organizations/:org/network", StudioLive, :network)
+      live("/organizations/:org/network/loyalty/:kind", FinanceLive, :network_catalog)
+      live("/organizations/:org/loyalty", LoyaltyLive, :index)
       live("/organizations/:org/crm/:section", GrowthLive, :crm)
       live("/organizations/:org/advertising/:section", GrowthLive, :advertising)
       live("/organizations/:org/reports/payroll_calculation", PayrollLive, :payroll_calculation)
@@ -47,6 +63,7 @@ defmodule RitmicaWeb.Router do
       live("/organizations/:org/reports/:section", ReportsLive, :reports)
       live("/organizations/:org/finance/:section", FinanceLive, :finance)
       live("/organizations/:org/online-booking", PublicationLive, :staff)
+      live("/organizations/:org/settings", StudioLive, :settings_index)
       live("/organizations/:org/settings/:section", StudioLive, :settings)
       live("/organizations/:org/operations/:section", OperationsLive, :operations)
       live("/organizations/:org/branches/:branch/staff/:performer", StaffProfileLive, :profile)
@@ -61,8 +78,13 @@ defmodule RitmicaWeb.Router do
   scope "/operator", RitmicaWeb do
     pipe_through(:workplace_browser)
     get("/sign-in", WorkplaceController, :sign_in)
-    post("/sign-in", WorkplaceController, :issue, log: false)
+    get("/register", WorkplaceController, :recover)
+    get("/password", WorkplaceController, :recover)
+    post("/password", WorkplaceController, :issue, log: false)
+    post("/sign-in", WorkplaceController, :login, log: false)
+    post("/confirm-code", WorkplaceController, :confirm_code, log: false)
     post("/verify", WorkplaceController, :verify, log: false)
+    post("/language", WorkplaceController, :language)
     post("/sign-out", WorkplaceController, :sign_out)
 
     get("/organizations/:org/booking-preview/:form", BookingPreviewController, :show)

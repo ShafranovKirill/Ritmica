@@ -9,45 +9,45 @@
     <.field
       type="select"
       name="branch"
-      label="Филиал"
+      label={gettext("Филиал")}
       options={options(@data.branches)}
       value={@data.branch.id}
     />
     <.field
       type="select"
       name="performer"
-      label="Исполнитель"
-      options={[{"Выберите исполнителя", ""} | options(@data.performers)]}
+      label={gettext("Исполнитель")}
+      options={[{gettext("Выберите исполнителя"), ""} | options(@data.performers)]}
       value={@data.performer && @data.performer.id}
     />
-    <.field name="day" label="Дата" type="date" value={@data.day} />
+    <.field name="day" label={gettext("Дата")} type="date" value={@data.day} />
   </form>
   <div class="admin-actions">
     <.link
       navigate={"/admin/organizations/#{@data.org.id}/branches/#{@data.branch.id}/work-schedule?date=#{@data.day}"}
       class="work-inline-link"
     >
-      График работы филиала
+      {gettext("График работы филиала")}
     </.link>
     <.link
       :if={@data.performer}
       navigate={"/admin/organizations/#{@data.org.id}/branches/#{@data.branch.id}/staff/#{@data.performer.id}"}
       class="work-inline-link"
     >
-      Карточка сотрудника
+      {gettext("Карточка сотрудника")}
     </.link>
   </div>
-  <p class="work-hint">Часовой пояс {@data.branch.time_zone}</p>
+  <p class="work-hint">{gettext("Часовой пояс")} {@data.branch.time_zone}</p>
   <p :if={!@data.performer} class="work-card admin-card">
-    В филиале пока нет назначенных исполнителей.
+    {gettext("В филиале пока нет назначенных исполнителей.")}
   </p>
 
   <div :if={@data.performer} class="admin-columns">
     <SaladUI.Card.card class="work-card admin-card admin-stack">
-      <h2>Интервалы дня</h2>
-      <p class="work-hint">Смена на конкретную дату заменяет недельный график этого дня.</p>
+      <h2>{gettext("Интервалы дня")}</h2>
+      <p class="work-hint">{gettext("Смена на конкретную дату заменяет недельный график этого дня.")}</p>
       <p :if={!Enum.any?(@data.rules, &relevant?(&1, @data.day))} class="work-hint">
-        На выбранный день нет правил.
+        {gettext("На выбранный день нет правил.")}
       </p>
       <details
         :for={rule <- Enum.filter(@data.rules, &relevant?(&1, @data.day))}
@@ -68,7 +68,7 @@
         </.editor>
       </details>
       <details class="admin-detail" id="detail-rule-new" open={@params["add_shift"] == "1"}>
-        <summary>Добавить смену, перерыв или исключение</summary>
+        <summary>{gettext("Добавить смену, перерыв или исключение")}</summary>
         <.editor
           :let={{values, errors}}
           id="editor-schedule-rule-new"
@@ -85,18 +85,18 @@
         class="work-button work-outline"
         phx-click="preview-shift"
         phx-target={@myself}
-        phx-disable-with="Рассчитываем…"
+        phx-disable-with={gettext("Рассчитываем…")}
       >
-        Рассчитать снятие смены
+        {gettext("Рассчитать снятие смены")}
       </SaladUI.Button.button>
     </SaladUI.Card.card>
     <SaladUI.Card.card class="work-card admin-card admin-stack">
-      <h2>Свободное время</h2>
+      <h2>{gettext("Свободное время")}</h2>
       <p
         :if={!Enum.any?(@data.offerings, &(&1.performer_id == @data.performer.id))}
         class="work-hint"
       >
-        Сначала назначьте исполнителю услугу в этом филиале.
+        {gettext("Сначала назначьте исполнителю услугу в этом филиале.")}
       </p>
       <form
         :if={Enum.any?(@data.offerings, &(&1.performer_id == @data.performer.id))}
@@ -107,7 +107,7 @@
       >
         <.field
           name="service"
-          label="Услуга"
+          label={gettext("Услуга")}
           type="select"
           options={
             availability_options(
@@ -120,28 +120,28 @@
         <SaladUI.Button.button
           variant="outline"
           class="work-button work-outline"
-          phx-disable-with="Загружаем…"
+          phx-disable-with={gettext("Загружаем…")}
         >
-          Проверить время
+          {gettext("Проверить время")}
         </SaladUI.Button.button>
       </form>
-      <p :if={@availability == []}>Свободных окон нет.</p>
+      <p :if={@availability == []}>{gettext("Свободных окон нет.")}</p>
       <ul :if={@availability && @availability != []} class="admin-slots">
         <li :for={slot <- @availability}>{slot_time(slot, @data.branch)}</li>
       </ul>
     </SaladUI.Card.card>
   </div>
 
-  <section
+  <SaladUI.Card.card
     :if={@preview}
     class="work-card admin-card admin-stack"
     aria-labelledby="shift-impact"
-  >
-    <h2 id="shift-impact">Последствия снятия смены</h2>
+   role="region">
+    <h2 id="shift-impact">{gettext("Последствия снятия смены")}</h2>
     <p>
-      Индивидуальные визиты {@preview.summary["visit_count"]} · Занятия {length(
+      {gettext("Индивидуальные визиты")} {@preview.summary["visit_count"]} {gettext("· Занятия")} {length(
         @preview.summary["sessions"]
-      )} · Участники {@preview.summary["participant_count"]} · Оплаты в обработке {@preview.summary[
+      )} {gettext("· Участники")} {@preview.summary["participant_count"]} {gettext("· Оплаты в обработке")} {@preview.summary[
         "pending_payment_count"
       ]}
     </p>
@@ -154,14 +154,14 @@
         navigate={"/admin/organizations/#{@data.org.id}/visits/#{visit}?day=#{@data.day}"}
         class="work-inline-link"
       >
-        Запись №{visit}
+        {gettext("Запись №")}{visit}
       </.link>
     </div>
     <p :if={@preview.summary["sessions"] != []}>
-      Занятия {Enum.join(@preview.summary["sessions"], ", ")}
+      {gettext("Занятия")} {Enum.join(@preview.summary["sessions"], ", ")}
     </p>
     <p>
-      После подтверждения день закроется для записи, затронутые визиты и занятия будут отменены.
+      {gettext("После подтверждения день закроется для записи, затронутые визиты и занятия будут отменены.")}
     </p>
     <div class="admin-actions">
       <SaladUI.Button.button
@@ -170,16 +170,16 @@
         phx-target={@myself}
         class="work-button work-outline"
       >
-        Вернуться
+        {gettext("Вернуться")}
       </SaladUI.Button.button>
       <SaladUI.Button.button
         variant="outline"
         phx-click="request-shift-code"
         phx-target={@myself}
         class="work-button work-outline"
-        phx-disable-with="Отправляем…"
+        phx-disable-with={gettext("Отправляем…")}
       >
-        {if @challenge, do: "Запросить новый код", else: "Отправить код подтверждения"}
+        {if @challenge, do: gettext("Запросить новый код"), else: gettext("Отправить код подтверждения")}
       </SaladUI.Button.button>
     </div>
     <form
@@ -189,49 +189,45 @@
       phx-target={@myself}
       class="admin-stack admin-editor"
     >
-      <p>Введите <strong>{cancel_phrase(@preview)}</strong> и код из рабочей почты.</p>
-      <.field name="phrase" label="Фраза подтверждения" required />
-      <.field
-        name="code"
-        label="Код из письма"
-        autocomplete="one-time-code"
-        inputmode="numeric"
-        maxlength="6"
-        required
-      />
+      <p>{gettext("Введите")} <strong>{cancel_phrase(@preview)}</strong> {gettext("и код из письма.")}</p>
+      <.field name="phrase" label={gettext("Фраза подтверждения")} required />
+      <SaladUI.Label.label class="work-field">
+          <span>{gettext("Код из письма")}</span>
+          <RitmicaWeb.WorkplaceControls.otp name="code" />
+        </SaladUI.Label.label>
       <SaladUI.Button.button
         variant="destructive"
         class="work-button work-danger"
-        phx-disable-with="Подтверждаем…"
+        phx-disable-with={gettext("Подтверждаем…")}
       >
-        Закрыть смену и отменить записи
+        {gettext("Закрыть смену и отменить записи")}
       </SaladUI.Button.button>
     </form>
-  </section>
+  </SaladUI.Card.card>
 
-  <section :if={@data.progress} class="work-card admin-card admin-stack">
-    <h2>Ход операции №{@data.progress.cancellation.id}</h2>
+  <SaladUI.Card.card :if={@data.progress} class="work-card admin-card admin-stack">
+    <h2>{gettext("Ход операции №")}{@data.progress.cancellation.id}</h2>
     <p>
-      {@data.progress.cancellation.day} · Оператор №{@data.progress.cancellation.actor_id}
+      {@data.progress.cancellation.day} {gettext("· Оператор №")}{@data.progress.cancellation.actor_id}
     </p>
     <p>
       {if @data.progress.cancellation.status == :done,
-        do: "Отмена завершена",
-        else: "Смена закрыта, отмены обрабатываются"}
+        do: gettext("Отмена завершена"),
+        else: gettext("Смена закрыта, отмены обрабатываются")}
     </p>
     <p :for={item <- @data.progress.items}>
       {if item.booking_id,
-        do: "Запись №#{item.booking_id}",
-        else: "Занятие №#{item.session_id}"} · {if item.status == :done,
-        do: "Отменено",
-        else: "В очереди"}
+        do: gettext("Запись №%{item_booking_id}", item_booking_id: item.booking_id),
+        else: gettext("Занятие №%{item_session_id}", item_session_id: item.session_id)} · {if item.status == :done,
+        do: gettext("Отменено"),
+        else: gettext("В очереди")}
     </p>
     <p :for={payment <- @data.progress.obligations["payments"] || []}>
-      Запись №{payment["booking_id"]} · {payment_label(payment["payment"])}
+      {gettext("Запись №")}{payment["booking_id"]} · {payment_label(payment["payment"])}
       <span :if={payment["refund"]}>{refund_text(payment)}</span>
     </p>
     <SaladUI.Button.button variant="outline" class="work-button work-outline" phx-click="retry">
-      Обновить ход операции
+      {gettext("Обновить ход операции")}
     </SaladUI.Button.button>
-  </section>
+  </SaladUI.Card.card>
 </section>

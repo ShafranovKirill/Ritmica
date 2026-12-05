@@ -10,44 +10,45 @@
       section={:organizations}
     />
     <div class="work-workspace">
+      <RitmicaWeb.AdminFields.page_header :if={@data} title={gettext("Платёжные магазины")}>
+        <:action>
+          <.link navigate={"/operator/organizations/#{@data.org.id}"} class="work-button work-outline">{gettext("К организации")}</.link>
+        </:action>
+      </RitmicaWeb.AdminFields.page_header>
+
       <main class="work-main admin-main admin-stack finance-main">
-        <div class="work-loading" role="status">Загружаем данные…</div>
+        <RitmicaWeb.WorkplaceControls.loading />
         <p :if={@notice} class="work-alert" role="status">{@notice}</p>
         <p :if={@error} class="work-alert" role="alert">{@error}</p>
         <div :if={!@data} class="admin-actions">
-          <.link navigate="/operator" class="work-inline-link">К организациям</.link>
-          <button type="button" phx-click="retry" class="work-button work-outline">Повторить</button>
+          <.link navigate="/operator" class="work-inline-link">{gettext("К организациям")}</.link>
+          <SaladUI.Button.button type="button" phx-click="retry" class="work-button work-outline">{gettext("Повторить")}</SaladUI.Button.button>
         </div>
         <div :if={@data} class="admin-stack">
-          <RitmicaWeb.AdminFields.page_header title="Платёжные магазины" context={@data.org.name}>
-            <:action>
-              <.link navigate={"/operator/organizations/#{@data.org.id}"} class="work-button work-outline">К организации</.link>
-            </:action>
-          </RitmicaWeb.AdminFields.page_header>
-          <section class="work-card admin-card admin-stack" aria-label="Магазины">
-            <div class="finance-heading"><h2>Магазины организации</h2>
-              <button type="button" phx-click="refresh" class="work-button work-outline">Обновить состояние</button>
+          <SaladUI.Card.card class="work-card admin-card admin-stack" aria-label={gettext("Магазины")} role="region">
+            <div class="finance-heading"><h2>{gettext("Магазины организации")}</h2>
+              <SaladUI.Button.button type="button" phx-click="refresh" class="work-button work-outline">{gettext("Обновить состояние")}</SaladUI.Button.button>
             </div>
-            <p :if={@data.stores == []} class="work-empty">Магазины ещё не подключены.</p>
+            <p :if={@data.stores == []} class="work-empty">{gettext("Магазины ещё не подключены.")}</p>
             <div :for={store <- @data.stores} class="finance-line">
-              <span><strong>{store.provider} · №{store.account_ref}</strong><small>{if store.mode == :test, do: "Тестовый", else: "Рабочий"}</small></span>
-              <SaladUI.Badge.badge class="work-badge">{if store.active, do: "Активен", else: "Отключён"}</SaladUI.Badge.badge>
-              <button type="button" phx-click="activate-store" phx-value-id={store.id}
+              <span><strong>{store.provider} · №{store.account_ref}</strong><small>{if store.mode == :test, do: gettext("Тестовый"), else: gettext("Рабочий")}</small></span>
+              <SaladUI.Badge.badge class="work-badge">{if store.active, do: gettext("Активен"), else: gettext("Отключён")}</SaladUI.Badge.badge>
+              <SaladUI.Button.button type="button" phx-click="activate-store" phx-value-id={store.id}
                 phx-value-active={to_string(!store.active)} class="work-button work-outline">
-                {if store.active, do: "Отключить", else: "Активировать"}
-              </button>
+                {if store.active, do: gettext("Отключить"), else: gettext("Активировать")}
+              </SaladUI.Button.button>
             </div>
             <form id="finance-register-store" phx-submit="register-store" class="finance-form">
-              <h3>Подключить магазин</h3>
-              <.field name="values[provider]" label="Провайдер" value={@draft["provider"] || "yookassa"} error={@field_errors["provider"]} required />
-              <.field name="values[account_ref]" label="Номер магазина продавца" value={@draft["account_ref"]} inputmode="numeric" error={@field_errors["account_ref"]} required />
-              <.field name="values[secret_ref]" label="Имя переменной с ключом" placeholder="RITMICA_PAYMENT_SECRET_…" autocomplete="off" error={@field_errors["secret_ref"]} required />
-              <.field name="values[mode]" type="select" label="Режим" value={@draft["mode"] || "test"} error={@field_errors["mode"]} options={[{"Тестовый", "test"}, {"Рабочий", "live"}]} />
-              <.field name="values[fiscal]" type="select" label="Фискализация" value={@draft["fiscal"] || "manual"} options={[{"Вручную", "manual"}, {"У провайдера", "provider"}]} />
-              <.field name="values[vat]" type="number" label="Код НДС для провайдера" value={@draft["vat"]} min="1" max="12" />
-              <button class="work-button work-primary" phx-disable-with="Сохраняем…">Зарегистрировать магазин</button>
+              <h3>{gettext("Подключить магазин")}</h3>
+              <.field name="values[provider]" label={gettext("Провайдер")} value={@draft["provider"] || "yookassa"} error={@field_errors["provider"]} required />
+              <.field name="values[account_ref]" label={gettext("Номер магазина продавца")} value={@draft["account_ref"]} inputmode="numeric" error={@field_errors["account_ref"]} required />
+              <.field name="values[secret_ref]" label={gettext("Имя переменной с ключом")} placeholder="RITMICA_PAYMENT_SECRET_…" autocomplete="off" error={@field_errors["secret_ref"]} required />
+              <.field name="values[mode]" type="select" label={gettext("Режим")} value={@draft["mode"] || "test"} error={@field_errors["mode"]} options={[{gettext("Тестовый"), "test"}, {gettext("Рабочий"), "live"}]} />
+              <.field name="values[fiscal]" type="select" label={gettext("Фискализация")} value={@draft["fiscal"] || "manual"} options={[{gettext("Вручную"), "manual"}, {gettext("У провайдера"), "provider"}]} />
+              <.field name="values[vat]" type="number" label={gettext("Код НДС для провайдера")} value={@draft["vat"]} min="1" max="12" />
+              <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Зарегистрировать магазин")}</SaladUI.Button.button>
             </form>
-          </section>
+          </SaladUI.Card.card>
 
         </div>
       </main>

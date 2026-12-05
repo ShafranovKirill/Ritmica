@@ -1,11 +1,8 @@
 .staff-profile-main { padding:1.75rem clamp(1rem,3vw,3rem); overflow:auto; }
 .staff-profile { max-width:1100px; width:100%; margin:0 auto; }
-.staff-breadcrumbs { display:flex; gap:.5rem; align-items:center; color:var(--muted); font-size:.86rem; }
-.staff-breadcrumbs a { color:inherit; }
 .staff-profile-header { display:flex; align-items:center; gap:1.2rem; margin:1.3rem 0 1.5rem; }
 .staff-photo { display:grid; place-items:center; flex:none; width:88px; height:88px; border-radius:14px; background:var(--hover); color:var(--primary-hover); font-size:1.8rem; font-weight:650; overflow:hidden; }
 .staff-photo img { width:100%; height:100%; object-fit:cover; }
-.staff-profile-header h1 { margin:0; font-size:1.8rem; }
 .staff-profile-header p { margin:.25rem 0 0; color:var(--muted); }
 .staff-profile-tabs { display:flex; flex-wrap:wrap; gap:.4rem 1.25rem; border-bottom:1px solid var(--border); margin-bottom:1.25rem; }
 .staff-profile-tabs a { display:inline-flex; min-height:2.75rem; align-items:center; border-bottom:2px solid transparent; color:var(--muted); text-decoration:none; }

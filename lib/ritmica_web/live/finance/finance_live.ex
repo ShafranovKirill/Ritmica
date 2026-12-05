@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.FinanceLive do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1, booking_price: 2]
@@ -10,37 +11,68 @@ defmodule RitmicaWeb.FinanceLive do
   alias Ritmica.Payments.Fiscal
   alias Ritmica.Scheduling.Calendar
 
-  @finance [
-    payments: "Финансовые операции",
-    cash: "Счета и кассы",
-    receipts: "Чеки",
-    checkout: "Приём оплаты"
-  ]
-  @benefits [types: "Виды", passes: "Выданные абонементы", certificates: "Выданные сертификаты"]
-  @statuses [
-    pending: "Ожидает подтверждения",
-    succeeded: "Подтверждено",
-    canceled: "Отменено",
-    review: "На сверке"
-  ]
+  defp localized_finance(),
+    do: [
+      payments: gettext("Финансовые операции"),
+      cash: gettext("Счета и кассы"),
+      receipts: gettext("Чеки"),
+      checkout: gettext("Приём оплаты")
+    ]
 
-  @benefit_statuses [available: "Действует", depleted: "Исчерпан", expired: "Истёк"]
+  defp localized_benefits(),
+    do: [
+      types: gettext("Виды"),
+      passes: gettext("Выданные абонементы"),
+      certificates: gettext("Выданные сертификаты")
+    ]
+
+  defp localized_statuses(),
+    do: [
+      pending: gettext("Ожидает подтверждения"),
+      succeeded: gettext("Подтверждено"),
+      canceled: gettext("Отменено"),
+      review: gettext("На сверке")
+    ]
+
+  defp localized_benefit_statuses(),
+    do: [
+      available: gettext("Действует"),
+      depleted: gettext("Исчерпан"),
+      expired: gettext("Истёк")
+    ]
 
   def finance_sections(org) do
     if manager?(org) and :payments in org.enabled_blocks do
-      Enum.reject(@finance, fn {key, _} -> key == :checkout and org.role != :owner end)
+      Enum.reject(localized_finance(), fn {key, _} -> key == :checkout and org.role != :owner end)
     else
       []
     end
   end
 
   def benefit_sections(org) do
-    if manager?(org) and :passes_and_gift_cards in org.enabled_blocks, do: @benefits, else: []
+    if manager?(org) and :passes_and_gift_cards in org.enabled_blocks,
+      do: localized_benefits(),
+      else: []
   end
 
   defp manager?(org), do: org.role in [:owner, :admin]
 
   def path(org, section, branch, params \\ %{}) do
+    if section == :types && params["new"] in ["pass", "certificate"] do
+      catalog_path(org, params["new"], branch, params)
+    else
+      finance_path(org, section, branch, params)
+    end
+  end
+
+  def catalog_path(org, kind, branch, params \\ %{}) do
+    query = if branch, do: Map.put(params, "branch", branch), else: params
+
+    "/admin/organizations/#{org}/network/loyalty/#{kind}" <>
+      if(map_size(query) == 0, do: "", else: "?" <> URI.encode_query(query))
+  end
+
+  defp finance_path(org, section, branch, params) do
     query = if branch, do: Map.put(params, "branch", branch), else: params
 
     "/admin/organizations/#{org}/finance/#{section}" <>
@@ -57,13 +89,30 @@ defmodule RitmicaWeb.FinanceLive do
        draft: %{},
        search: "",
        key: Ecto.UUID.generate(),
-       statuses: @statuses,
-       benefit_statuses: @benefit_statuses
+       statuses: localized_statuses(),
+       benefit_statuses: localized_benefit_statuses()
      )}
   end
 
   @impl true
+  def handle_params(
+        %{"section" => "types", "new" => kind} = params,
+        _,
+        %{assigns: %{live_action: :finance}} = socket
+      )
+      when kind in ["certificate", "pass"] do
+    target =
+      catalog_path(id(params["org"]), kind, id(params["branch"]), Map.take(params, ["new", "op"]))
+
+    {:noreply, push_navigate(socket, to: target)}
+  end
+
   def handle_params(params, _, socket) do
+    params =
+      if socket.assigns.live_action == :network_catalog,
+        do: Map.put(params, "section", "types"),
+        else: params
+
     params = Map.filter(params, fn {_, value} -> is_binary(value) end)
 
     {:noreply,
@@ -116,7 +165,7 @@ defmodule RitmicaWeb.FinanceLive do
     end
   rescue
     DBConnection.ConnectionError ->
-      assign(socket, data: nil, load_error: "Ошибка загрузки. Повторите запрос.")
+      assign(socket, data: nil, load_error: gettext("Ошибка загрузки. Повторите запрос."))
   end
 
   defp load(%{actor: actor, params: params} = a) do
@@ -124,6 +173,9 @@ defmodule RitmicaWeb.FinanceLive do
 
     with {:ok, orgs} <- Organizations.list_for_account(actor),
          %{} = org <- Enum.find(orgs, &(&1.id == org_id)),
+         true <-
+           a.live_action != :network_catalog or
+             (org.role == :owner and params["kind"] in ["pass", "certificate"]),
          {section, title} <-
            Enum.find(
              finance_sections(org) ++ benefit_sections(org),
@@ -137,7 +189,8 @@ defmodule RitmicaWeb.FinanceLive do
          org: org,
          branch: branch,
          branches: branches,
-         title: title,
+         title:
+           if(a.live_action == :network_catalog, do: catalog_title(params["kind"]), else: title),
          section: section
        })}
     else
@@ -146,10 +199,25 @@ defmodule RitmicaWeb.FinanceLive do
     end
   end
 
+  defp catalog_title("certificate"), do: gettext("Виды сертификатов")
+  defp catalog_title("pass"), do: gettext("Виды абонементов")
+
   defp select_branch(branches, nil), do: List.first(branches)
   defp select_branch(branches, raw), do: Enum.find(branches, &(&1.id == id(raw)))
 
   defp load_section(:checkout, org, _, a), do: Payments.checkout_settings(a.actor, org.id)
+
+  defp load_section(:types, org, _, %{live_action: :network_catalog} = a) do
+    with {:ok, types} <- BenefitTypes.list(a.actor, org.id),
+         {:ok, services} <- Catalog.list_services(a.actor, org.id) do
+      {:ok,
+       %{
+         rows: Enum.filter(types, &(to_string(&1.kind) == a.params["kind"])),
+         services: services,
+         catalog: a.params["kind"]
+       }}
+    end
+  end
 
   defp load_section(:types, org, branch, a) do
     with {:ok, types} <- BenefitTypes.list(a.actor, org.id),
@@ -173,7 +241,7 @@ defmodule RitmicaWeb.FinanceLive do
       branch_id: branch.id,
       after_id: id(a.params["after"]) || 0,
       customer_id: id(a.params["customer"]),
-      status: status(a.params["status"], @benefit_statuses)
+      status: status(a.params["status"], localized_benefit_statuses())
     }
 
     with {:ok, page} <- Registries.list(a.actor, org.id, section, opts),
@@ -273,9 +341,14 @@ defmodule RitmicaWeb.FinanceLive do
   defp command(
          "create-type",
          %{"values" => values},
-         %{assigns: %{data: %{section: :types, org: org, branch: branch}}} = socket
+         %{
+           assigns: %{
+             live_action: :network_catalog,
+             data: %{catalog: kind, org: org, branches: [default_branch | _]}
+           }
+         } = socket
        ) do
-    with {:ok, attrs, terms} <- type_values(values, branch) do
+    with {:ok, attrs, terms} <- type_values(Map.put(values, "kind", kind), default_branch) do
       write(
         socket,
         values,
@@ -293,7 +366,7 @@ defmodule RitmicaWeb.FinanceLive do
   defp write(socket, values, {:ok, _}) do
     socket
     |> assign(
-      notice: "Операция сохранена.",
+      notice: gettext("Операция сохранена."),
       error: nil,
       draft: values
     )
@@ -377,32 +450,37 @@ defmodule RitmicaWeb.FinanceLive do
   defp integer("0"), do: 0
   defp integer(value), do: id(value)
 
-  def status(raw, statuses \\ @statuses),
+  def status(raw, statuses \\ localized_statuses()),
     do: Enum.find_value(statuses, fn {key, _} -> if to_string(key) == raw, do: key end)
 
-  def label(status), do: Keyword.get(@statuses, status, extra_label(status))
-  defp extra_label(:refund_due), do: "Поздняя оплата · возврат"
-  defp extra_label(:released), do: "Резерв освобождён"
-  defp extra_label(:reconciling), do: "На сверке"
-  defp extra_label(:reserved), do: "Зарезервировано"
-  defp extra_label(:spent), do: "Списано"
-  defp extra_label(:restored), do: "Восстановлено"
-  defp extra_label(_), do: "Требуется проверка"
+  def label(status), do: Keyword.get(localized_statuses(), status, extra_label(status))
+  defp extra_label(:refund_due), do: gettext("Поздняя оплата · возврат")
+  defp extra_label(:released), do: gettext("Резерв освобождён")
+  defp extra_label(:reconciling), do: gettext("На сверке")
+  defp extra_label(:reserved), do: gettext("Зарезервировано")
+  defp extra_label(:spent), do: gettext("Списано")
+  defp extra_label(:restored), do: gettext("Восстановлено")
+  defp extra_label(_), do: gettext("Требуется проверка")
 
-  def kind(:reserve), do: "Предоплата"
-  def kind(:link), do: "Платёжная ссылка"
-  def kind(:cash), do: "Оплата на месте"
-  def kind(:package), do: "Продажа абонемента"
-  def kind(:advance), do: "Предоплата"
-  def kind(:settlement), do: "Приход"
-  def kind(:charge), do: "Приход"
-  def kind(:refund), do: "Возврат"
-  def kind(:pass), do: "Абонемент"
-  def kind(:certificate), do: "Сертификат"
+  def kind(:reserve), do: gettext("Предоплата")
+  def kind(:link), do: gettext("Платёжная ссылка")
+  def kind(:cash), do: gettext("Оплата на месте")
+  def kind(:package), do: gettext("Продажа абонемента")
+  def kind(:advance), do: gettext("Предоплата")
+  def kind(:settlement), do: gettext("Приход")
+  def kind(:charge), do: gettext("Приход")
+  def kind(:refund), do: gettext("Возврат")
+  def kind(:pass), do: gettext("Абонемент")
+  def kind(:certificate), do: gettext("Сертификат")
 
   defp params_for(params), do: Map.take(params, ~w(from until status customer source after))
 
-  defp towards(data, params, extra \\ %{}),
+  defp towards(data, params, extra \\ %{})
+
+  defp towards(%{catalog: kind} = data, _params, extra),
+    do: catalog_path(data.org.id, kind, data.branch.id, extra)
+
+  defp towards(data, params, extra),
     do: path(data.org.id, data.section, data.branch.id, Map.merge(params_for(params), extra))
 
   defp format_time(date, branch),
@@ -416,13 +494,13 @@ defmodule RitmicaWeb.FinanceLive do
 
   defp operation_name(value) do
     case String.split(value, ":", parts: 2) |> hd() do
-      "issue" -> "Выдача"
-      "reserve" -> "Резерв"
-      "spend" -> "Списание"
-      "redeem" -> "Зачёт"
-      "restore" -> "Восстановление"
-      "transfer" -> "Перенос"
-      "correct" -> "Коррекция"
+      "issue" -> gettext("Выдача")
+      "reserve" -> gettext("Резерв")
+      "spend" -> gettext("Списание")
+      "redeem" -> gettext("Зачёт")
+      "restore" -> gettext("Восстановление")
+      "transfer" -> gettext("Перенос")
+      "correct" -> gettext("Коррекция")
       _ -> value
     end
   end
@@ -434,9 +512,9 @@ defmodule RitmicaWeb.FinanceLive do
     ~H"""
     <div class="finance-checkout">
       <SaladUI.Badge.badge :if={@show_status} class="work-badge">{label(@checkout.status)}</SaladUI.Badge.badge>
-      <a :if={@checkout.checkout_url} href={@checkout.checkout_url} target="_blank" rel="noopener noreferrer" class="work-inline-link">Открыть оплату</a>
-      <input :if={@checkout.checkout_url} id={"checkout-url-#{@checkout.payment_reference}"} type="url" readonly value={@checkout.checkout_url} aria-label="Платёжная ссылка" />
-      <button :if={@checkout.checkout_url} type="button" data-copy-field={"checkout-url-#{@checkout.payment_reference}"} class="work-button work-outline">Скопировать ссылку</button>
+      <a :if={@checkout.checkout_url} href={@checkout.checkout_url} target="_blank" rel="noopener noreferrer" class="work-inline-link">{gettext("Открыть оплату")}</a>
+      <SaladUI.Input.input :if={@checkout.checkout_url} id={"checkout-url-#{@checkout.payment_reference}"} type="url" readonly value={@checkout.checkout_url} aria-label={gettext("Платёжная ссылка")} />
+      <SaladUI.Button.button :if={@checkout.checkout_url} type="button" data-copy-field={"checkout-url-#{@checkout.payment_reference}"} class="work-button work-outline">{gettext("Скопировать ссылку")}</SaladUI.Button.button>
       <span :if={@checkout.checkout_url} data-copy-feedback role="status"></span>
     </div>
     """
@@ -445,14 +523,14 @@ defmodule RitmicaWeb.FinanceLive do
   defp benefit_summary(assigns) do
     ~H"""
     <dl class="finance-summary">
-      <div><dt>Клиент</dt><dd>№{(@item[:pass] || @item.certificate).customer_id}</dd></div>
+      <div><dt>{gettext("Клиент")}</dt><dd>№{(@item[:pass] || @item.certificate).customer_id}</dd></div>
       <%= if pass = @item[:pass] do %>
-        <div><dt>Доступно посещений</dt><dd>{pass.available} из {pass.total}</dd></div>
-        <div><dt>Действует до</dt><dd>{if pass.expires_at, do: Date.to_iso8601(DateTime.to_date(pass.expires_at)), else: "Без срока"}</dd></div>
+        <div><dt>{gettext("Доступно посещений")}</dt><dd>{pass.available} {gettext("из")} {pass.total}</dd></div>
+        <div><dt>{gettext("Действует до")}</dt><dd>{if pass.expires_at, do: Date.to_iso8601(DateTime.to_date(pass.expires_at)), else: gettext("Без срока")}</dd></div>
       <% else %>
-        <div><dt>Номинал</dt><dd>{booking_price(@item.certificate.nominal_minor, @item.certificate.currency)}</dd></div>
-        <div><dt>Доступно</dt><dd>{booking_price(@item.certificate.available_minor, @item.certificate.currency)}</dd></div>
-        <div><dt>Действует по</dt><dd>{@item.certificate.policy["expires_on"] || "Без срока"}</dd></div>
+        <div><dt>{gettext("Номинал")}</dt><dd>{booking_price(@item.certificate.nominal_minor, @item.certificate.currency)}</dd></div>
+        <div><dt>{gettext("Доступно")}</dt><dd>{booking_price(@item.certificate.available_minor, @item.certificate.currency)}</dd></div>
+        <div><dt>{gettext("Действует по")}</dt><dd>{@item.certificate.policy["expires_on"] || gettext("Без срока")}</dd></div>
       <% end %>
     </dl>
     """
@@ -470,24 +548,35 @@ defmodule RitmicaWeb.FinanceLive do
     do: "finance-row-#{value}"
 
   defp sheet_focus(%{"detail" => value}), do: "finance-row-#{value}"
-  defp sheet_focus(%{"new" => "pass"}), do: "finance-open-type"
+  defp sheet_focus(%{"new" => kind}) when kind in ["pass", "certificate"], do: "finance-open-type"
   defp sheet_focus(%{"new" => mode}), do: "finance-open-#{mode}"
 
-  defp sheet_title(:checkout, _), do: "Обязательная предоплата"
-  defp sheet_title(:types, _), do: "Новый вид"
-  defp sheet_title(_, %{"new" => "issue"}), do: "Выдать клиенту"
-  defp sheet_title(_, %{"new" => "sell"}), do: "Продать абонемент"
-  defp sheet_title(:payments, params), do: "Платёж №#{params["detail"]}"
-  defp sheet_title(:receipts, params), do: "Чек №#{params["detail"]}"
-  defp sheet_title(:passes, params), do: "Абонемент №#{params["detail"]}"
-  defp sheet_title(:certificates, params), do: "Сертификат №#{params["detail"]}"
-  defp sheet_title(_, _), do: "Операция"
+  defp sheet_title(:checkout, _), do: gettext("Обязательная предоплата")
+  defp sheet_title(:types, %{"kind" => "certificate"}), do: gettext("Создать вид сертификата")
+  defp sheet_title(:types, %{"kind" => "pass"}), do: gettext("Создать вид абонемента")
+  defp sheet_title(:types, _), do: gettext("Новый вид")
+  defp sheet_title(_, %{"new" => "issue"}), do: gettext("Выдать клиенту")
+  defp sheet_title(_, %{"new" => "sell"}), do: gettext("Продать абонемент")
+
+  defp sheet_title(:payments, params),
+    do: gettext("Платёж №%{id}", id: params["detail"])
+
+  defp sheet_title(:receipts, params),
+    do: gettext("Чек №%{id}", id: params["detail"])
+
+  defp sheet_title(:passes, params),
+    do: gettext("Абонемент №%{id}", id: params["detail"])
+
+  defp sheet_title(:certificates, params),
+    do: gettext("Сертификат №%{id}", id: params["detail"])
+
+  defp sheet_title(_, _), do: gettext("Операция")
 
   def type_summary(%{kind: :pass} = row) do
     price =
       if row.price_minor, do: " · " <> booking_price(row.price_minor, row.currency), else: ""
 
-    "#{row.terms["visits"]} посещений" <> price
+    gettext("%{visits} посещений", visits: row.terms["visits"]) <> price
   end
 
   def type_summary(row), do: booking_price(row.nominal_minor, row.currency)
@@ -497,26 +586,34 @@ defmodule RitmicaWeb.FinanceLive do
     prefix <> booking_price(abs(value), currency)
   end
 
-  def message(:block_disabled), do: "Модуль отключён для организации."
-  def message(:forbidden), do: "Нет доступа к этому разделу."
-  def message(:not_found), do: "Объект недоступен в выбранном филиале."
-  def message(:invalid_filters), do: "Проверьте даты и фильтры."
-  def message(:inactive_store), do: "Выберите действующий магазин."
+  def message(:block_disabled), do: gettext("Модуль отключён для организации.")
+  def message(:forbidden), do: gettext("Нет доступа к этому разделу.")
+  def message(:not_found), do: gettext("Объект недоступен в выбранном филиале.")
+  def message(:invalid_filters), do: gettext("Проверьте даты и фильтры.")
+  def message(:inactive_store), do: gettext("Выберите действующий магазин.")
 
   def message(:provider_not_configured),
-    do: "Настройка подключения отсутствует в защищённом хранилище."
+    do: gettext("Настройка подключения отсутствует в защищённом хранилище.")
 
-  def message(:amount_exceeds_balance), do: "Сумма превышает доступный остаток."
-  def message(:payment_pending), do: "Платёж ещё не подтверждён."
-  def message(:payment_exists), do: "По визиту уже есть платёж."
-  def message(:certificate_unavailable), do: "Сертификат не подходит по условиям или остатку."
-  def message(:invalid_renewal), do: "Этот абонемент недоступен для продления. Обновите выбор."
-  def message(:pass_unavailable), do: "Абонемент не подходит по условиям или остатку."
-  def message(:invalid_booking_state), do: "Текущее состояние визита не допускает действие."
-  def message(:sale_unavailable), do: "Для выбранного вида продажа по ссылке недоступна."
+  def message(:amount_exceeds_balance), do: gettext("Сумма превышает доступный остаток.")
+  def message(:payment_pending), do: gettext("Платёж ещё не подтверждён.")
+  def message(:payment_exists), do: gettext("По визиту уже есть платёж.")
+
+  def message(:certificate_unavailable),
+    do: gettext("Сертификат не подходит по условиям или остатку.")
+
+  def message(:invalid_renewal),
+    do: gettext("Этот абонемент недоступен для продления. Обновите выбор.")
+
+  def message(:pass_unavailable), do: gettext("Абонемент не подходит по условиям или остатку.")
+
+  def message(:invalid_booking_state),
+    do: gettext("Текущее состояние визита не допускает действие.")
+
+  def message(:sale_unavailable), do: gettext("Для выбранного вида продажа по ссылке недоступна.")
 
   def message(:idempotency_conflict),
-    do: "Команда с этим номером уже выполнена. Откройте актуальные данные."
+    do: gettext("Команда с этим номером уже выполнена. Откройте актуальные данные.")
 
-  def message(_), do: "Проверьте введённые данные и допустимость операции."
+  def message(_), do: gettext("Проверьте введённые данные и допустимость операции.")
 end

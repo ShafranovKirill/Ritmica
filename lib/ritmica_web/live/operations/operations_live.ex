@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.OperationsLive do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1, initials: 1, options: 1]
@@ -28,18 +29,19 @@ defmodule RitmicaWeb.OperationsLive do
 
   import DeliveryRegistry, only: [state: 1]
 
-  @sections [
-    {:clients, "Клиенты"},
-    {:waitlist, "Лист ожидания"},
-    {:windows, "Свободные окна"},
-    {:notifications, "Служебные уведомления"},
-    {:audit, "История операций"}
-  ]
+  defp localized_sections(),
+    do: [
+      {:clients, gettext("Клиенты")},
+      {:waitlist, gettext("Лист ожидания")},
+      {:windows, gettext("Свободные окна")},
+      {:notifications, gettext("Служебные уведомления")},
+      {:audit, gettext("История операций")}
+    ]
 
   def sections(nil), do: []
 
   def sections(org) do
-    Enum.filter(@sections, fn
+    Enum.filter(localized_sections(), fn
       {:clients, _} ->
         true
 
@@ -137,7 +139,7 @@ defmodule RitmicaWeb.OperationsLive do
 
         {:noreply,
          socket
-         |> assign(next_notice: "Клиент сохранён.")
+         |> assign(next_notice: gettext("Клиент сохранён."))
          |> push_patch(to: path(org.id, :clients, branch.id, params))}
 
       _ ->
@@ -248,7 +250,8 @@ defmodule RitmicaWeb.OperationsLive do
   defp put_journal_return(data, _), do: data
 
   defp available_sections(org) do
-    sections(org) ++ if manager?(org), do: [{:visit_exchange, "Обмен визитов с Excel"}], else: []
+    sections(org) ++
+      if manager?(org), do: [{:visit_exchange, gettext("Обмен визитов с Excel")}], else: []
   end
 
   defp select_branch([branch | _], nil), do: {:ok, branch}
@@ -407,7 +410,7 @@ defmodule RitmicaWeb.OperationsLive do
          %{assigns: %{actor: actor, data: %{client: client, org: org}}} = socket
        ) do
     result = Notes.create_customer_note(actor, org.id, client.id, body, key)
-    complete(socket, result, "Заметка сохранена.", %{"body" => body}, "customer-note")
+    complete(socket, result, gettext("Заметка сохранена."), %{"body" => body}, "customer-note")
   end
 
   defp command(
@@ -425,7 +428,13 @@ defmodule RitmicaWeb.OperationsLive do
         {:error, :invalid_input}
       end
 
-    complete(socket, result, "Категория и этап сохранены.", params, "customer-classification")
+    complete(
+      socket,
+      result,
+      gettext("Категория и этап сохранены."),
+      params,
+      "customer-classification"
+    )
   end
 
   defp command(
@@ -441,7 +450,7 @@ defmodule RitmicaWeb.OperationsLive do
         Map.take(params, ~w(purpose policy_version granted))
       )
 
-    complete(socket, result, "Согласие записано.", params, "customer-consent")
+    complete(socket, result, gettext("Согласие записано."), params, "customer-consent")
   end
 
   defp command(
@@ -452,7 +461,7 @@ defmodule RitmicaWeb.OperationsLive do
        ) do
     attrs = Map.take(params, ~w(customer_id service_id performer_id from_date to_date))
     result = Waitlist.add(actor, org.id, Map.put(attrs, "branch_id", branch.id), params["key"])
-    complete(socket, result, "Запрос добавлен.", attrs, "wait-entry-form")
+    complete(socket, result, gettext("Запрос добавлен."), attrs, "wait-entry-form")
   end
 
   defp command(
@@ -467,7 +476,7 @@ defmodule RitmicaWeb.OperationsLive do
           socket.assigns.client_filters |> Map.take(["q"]) |> keep_journal(socket.assigns.params)
 
         socket
-        |> assign(next_notice: "Запрос закрыт.")
+        |> assign(next_notice: gettext("Запрос закрыт."))
         |> push_patch(to: path(org.id, :waitlist, branch.id, params))
 
       error ->
@@ -482,7 +491,7 @@ defmodule RitmicaWeb.OperationsLive do
            socket
        ) do
     case DeliveryRegistry.save(actor, org.id, events, event, params) do
-      {:ok, _} -> socket |> assign(notice: "Правило сохранено.", draft: %{}) |> refresh()
+      {:ok, _} -> socket |> assign(notice: gettext("Правило сохранено."), draft: %{}) |> refresh()
       error -> failure(socket, error, params)
     end
   end
@@ -556,13 +565,13 @@ defmodule RitmicaWeb.OperationsLive do
     end
   end
 
-  defp message(:forbidden), do: "Операция недоступна для вашей роли."
-  defp message(:not_found), do: "Объект недоступен."
-  defp message(:branch_missing), do: "Выберите доступный филиал."
-  defp message(:offline), do: "Не удалось загрузить данные. Повторите попытку."
+  defp message(:forbidden), do: gettext("Операция недоступна для вашей роли.")
+  defp message(:not_found), do: gettext("Объект недоступен.")
+  defp message(:branch_missing), do: gettext("Выберите доступный филиал.")
+  defp message(:offline), do: gettext("Не удалось загрузить данные. Повторите попытку.")
 
-  defp message(:invalid_selection), do: "Проверьте выбранные значения и диапазон дат."
-  defp message(:invalid_hours), do: "Укажите целое число часов от 0 до 720."
-  defp message(%Ecto.Changeset{}), do: "Проверьте выделенные поля."
-  defp message(_), do: "Операцию не удалось выполнить. Повторите попытку."
+  defp message(:invalid_selection), do: gettext("Проверьте выбранные значения и диапазон дат.")
+  defp message(:invalid_hours), do: gettext("Укажите целое число часов от 0 до 720.")
+  defp message(%Ecto.Changeset{}), do: gettext("Проверьте выделенные поля.")
+  defp message(_), do: gettext("Операцию не удалось выполнить. Повторите попытку.")
 end

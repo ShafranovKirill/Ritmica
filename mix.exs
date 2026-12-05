@@ -27,6 +27,7 @@ defmodule Ritmica.MixProject do
   defp deps do
     [
       {:phoenix, "~> 1.8.0"},
+      {:gettext, "~> 1.0"},
       {:phoenix_live_view, "~> 1.1.0"},
       {:phoenix_html, "~> 4.0"},
       {:salad_ui, "~> 0.14.9"},

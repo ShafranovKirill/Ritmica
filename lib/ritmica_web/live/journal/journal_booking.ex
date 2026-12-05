@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.JournalBooking do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
 
   alias Ritmica.{Bookings, Workplace}
   alias Ritmica.Scheduling.{Journal, Visit}
@@ -79,12 +80,12 @@ defmodule RitmicaWeb.JournalBooking do
 
   def change_status(_, _, _, _), do: {:error, :invalid_input}
 
-  def error_message({:stale, _}), do: "Запись уже изменили. Откройте панель заново."
-  def error_message(:invalid_reason), do: "Введите причину неявки (до 255 символов)."
+  def error_message({:stale, _}), do: gettext("Запись уже изменили. Откройте панель заново.")
+  def error_message(:invalid_reason), do: gettext("Введите причину неявки (до 255 символов).")
 
   def error_message(reason)
       when reason in [:command_unavailable, :too_early, :invalid_transition],
-      do: "Этот статус сейчас недоступен для записи."
+      do: gettext("Этот статус сейчас недоступен для записи.")
 
-  def error_message(_), do: "Не удалось изменить статус записи."
+  def error_message(_), do: gettext("Не удалось изменить статус записи.")
 end

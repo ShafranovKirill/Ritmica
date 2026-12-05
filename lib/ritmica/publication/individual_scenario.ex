@@ -1,11 +1,12 @@
 defmodule Ritmica.Publication.IndividualScenario do
+  use Gettext, backend: Ritmica.Gettext
   @moduledoc false
 
   @steps ~w(service performer time)
   @labels %{
-    "service" => "Выберите услугу",
-    "performer" => "Выберите специалиста",
-    "time" => "Выберите дату и время"
+    "service" => gettext_noop("Выберите услугу"),
+    "performer" => gettext_noop("Выберите специалиста"),
+    "time" => gettext_noop("Выберите дату и время")
   }
   @ids ~w(branch_id service_id performer_id)
 
@@ -13,9 +14,13 @@ defmodule Ritmica.Publication.IndividualScenario do
 
   def release_error,
     do:
-      "Проверьте фиксированный предвыбор, категории и целевые ссылки. Для каждого ограничения нужно доступное предложение."
+      gettext(
+        "Проверьте фиксированный предвыбор, категории и целевые ссылки. Для каждого ограничения нужно доступное предложение."
+      )
 
   def labels, do: @labels
+
+  def step_label(key), do: Gettext.gettext(Ritmica.Gettext, Map.fetch!(@labels, key))
 
   def defaults do
     %{

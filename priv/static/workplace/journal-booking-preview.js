@@ -1,5 +1,6 @@
+import {t} from "./translations.js";
 function journalDuration(minutes) {
-  const format = (value, unit) => new Intl.NumberFormat("ru", {style: "unit", unit, unitDisplay: "long"}).format(value);
+  const format = (value, unit) => new Intl.NumberFormat(document.documentElement.lang, {style: "unit", unit, unitDisplay: "long"}).format(value);
   return [minutes >= 60 && format(Math.floor(minutes / 60), "hour"),
     minutes % 60 > 0 && format(minutes % 60, "minute")].filter(Boolean).join(" ");
 }
@@ -16,7 +17,7 @@ export class JournalBookingPreview {
     const clock = document.createElement("button");
     clock.type = "button";
     clock.className = "journal-booking-clock";
-    clock.setAttribute("aria-label", "Статус и детали записи на " + props.start.slice(11, 16));
+    clock.setAttribute("aria-label", t("Статус и детали записи на ") + props.start.slice(11, 16));
     clock.setAttribute("aria-haspopup", "dialog");
     clock.onpointerenter = e => { if (e.pointerType === "mouse") this.show(clock, event); };
     clock.onpointerleave = clock.onblur = () => this.scheduleClose(clock);
@@ -86,7 +87,7 @@ export class JournalBookingPreview {
     this.pushEvent("calendar-booking-details", {id}, details => {
       if (this.panel !== panel) return;
       if (!details.ok) {
-        message.textContent = details.error || "Не удалось загрузить запись.";
+        message.textContent = details.error || t("Не удалось загрузить запись.");
         return;
       }
       message.textContent = "";
@@ -94,7 +95,7 @@ export class JournalBookingPreview {
       for (const row of panel.querySelectorAll("[data-money]")) {
         const amount = details[row.dataset.money];
         row.hidden = false;
-        row.querySelector("dd").textContent = amount ?? "Нет данных";
+        row.querySelector("dd").textContent = amount ?? t("Нет данных");
       }
       const update = () => {
         for (const option of options) {
@@ -105,14 +106,14 @@ export class JournalBookingPreview {
       const save = status => {
         for (const option of options) option.disabled = true;
         reason.querySelector("button").disabled = true;
-        message.textContent = "Сохраняем…";
+        message.textContent = t("Сохраняем…");
         this.pushEvent("calendar-booking-status", {
           id, status, revision: details.revision, key: details.key, reason: reason.elements.reason.value
         }, reply => {
           if (this.panel !== panel) return;
           if (reply.ok) this.close();
           else {
-            message.textContent = reply.error || "Не удалось изменить статус.";
+            message.textContent = reply.error || t("Не удалось изменить статус.");
             reason.querySelector("button").disabled = false;
             update();
             place();

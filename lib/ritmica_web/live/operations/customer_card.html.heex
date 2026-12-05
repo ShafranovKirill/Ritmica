@@ -4,10 +4,10 @@
     <.link navigate={elem(return, 0)} class="work-inline-link">{elem(return, 1)}</.link>
   <% else %>
     <.link patch={OperationsLive.path(org.id, :clients, branch.id, @list_params)} class="work-inline-link">
-      К клиентской базе
+      {gettext("К клиентской базе")}
     </.link>
   <% end %>
-  <nav class="admin-tabs" aria-label="Карточка клиента">
+  <nav class="admin-tabs" aria-label={gettext("Карточка клиента")}>
     <.link
       :for={{tab, label} <- client_tabs(org)}
       patch={OperationsLive.path(org.id, :clients, branch.id, Map.merge(@list_params, %{"client" => client.id, "tab" => tab}))}
@@ -16,9 +16,9 @@
       {label}
     </.link>
   </nav>
-  <section :if={client_tab(@params) == "visits"} class="work-card admin-card admin-stack">
-    <h3>История визитов</h3>
-    <p :if={@data.visits.rows == []}>Записей пока нет.</p>
+  <SaladUI.Card.card :if={client_tab(@params) == "visits"} class="work-card admin-card admin-stack">
+    <h3>{gettext("История визитов")}</h3>
+    <p :if={@data.visits.rows == []}>{gettext("Записей пока нет.")}</p>
     <ul :if={@data.visits.rows != []} class="ops-items">
       <li :for={%{booking: visit, performer: performer, zone: zone} <- @data.visits.rows}>
         <div>
@@ -29,7 +29,7 @@
           navigate={visit_path(org.id, visit.id, client.id, @params)}
           class="work-button work-outline"
         >
-          Открыть визит
+          {gettext("Открыть визит")}
         </.link>
       </li>
     </ul>
@@ -43,16 +43,16 @@
       }
       class="work-inline-link"
     >
-      Более ранние записи
+      {gettext("Более ранние записи")}
     </.link>
-  </section>
-  <section :if={client_tab(@params) == "notes"} class="work-card admin-card admin-stack">
-    <h3>Заметки</h3>
-    <p :if={@data.notes == []}>Заметок пока нет.</p>
+  </SaladUI.Card.card>
+  <SaladUI.Card.card :if={client_tab(@params) == "notes"} class="work-card admin-card admin-stack">
+    <h3>{gettext("Заметки")}</h3>
+    <p :if={@data.notes == []}>{gettext("Заметок пока нет.")}</p>
     <ul :if={@data.notes != []} class="ops-items">
       <li :for={note <- @data.notes}>
         <div>
-          <strong>{note.author || "Сотрудник №#{note.author_id}"}</strong>
+          <strong>{note.author || gettext("Сотрудник №%{note_author_id}", note_author_id: note.author_id)}</strong>
           · {time(note.inserted_at, branch.time_zone)}
           <p class="work-note-text">{note.body}</p>
         </div>
@@ -63,36 +63,36 @@
       <.field
         type="textarea"
         name="body"
-        label="Внутренняя заметка"
+        label={gettext("Внутренняя заметка")}
         value={@draft["body"]}
         error={@errors["body"]}
         maxlength="5000"
         required
       />
-      <SaladUI.Button.button class="work-button work-primary">Добавить заметку</SaladUI.Button.button>
+      <SaladUI.Button.button class="work-button work-primary">{gettext("Добавить заметку")}</SaladUI.Button.button>
     </form>
-  </section>
+  </SaladUI.Card.card>
   <div :if={client_tab(@params) == "loyalty" && @data.loyalty} class="admin-stack">
-    <section class="work-card admin-card admin-stack">
-      <h3>Категория и этап клиента</h3>
+    <SaladUI.Card.card class="work-card admin-card admin-stack">
+      <h3>{gettext("Категория и этап клиента")}</h3>
       <form id="customer-classification" phx-submit="classify-customer" class="finance-filters">
-        <.field name="category" label="Категория" type="select" value={@draft["category"] || client.category_id}
-          options={[{"Без категории", ""} | AdminFields.options(@data.loyalty.categories)]} />
-        <.field name="stage" label="Этап" type="select" value={@draft["stage"] || client.stage} options={GrowthLive.stages()} />
-        <button class="work-button work-primary">Сохранить</button>
+        <.field name="category" label={gettext("Категория")} type="select" value={@draft["category"] || client.category_id}
+          options={[{gettext("Без категории"), ""} | AdminFields.options(@data.loyalty.categories)]} />
+        <.field name="stage" label={gettext("Этап")} type="select" value={@draft["stage"] || client.stage} options={GrowthLive.stages()} />
+        <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
       </form>
-    </section>
-    <section class="work-card admin-card admin-stack" id="customer-bonus-balance">
-      <h3>Баланс бонусов</h3>
-      <p><strong>{@data.loyalty.balance}</strong> баллов</p>
-      <p :if={@data.loyalty.entries == []} class="work-empty">Начислений пока нет.</p>
+    </SaladUI.Card.card>
+    <SaladUI.Card.card class="work-card admin-card admin-stack" id="customer-bonus-balance">
+      <h3>{gettext("Баланс бонусов")}</h3>
+      <p><strong>{@data.loyalty.balance}</strong> {gettext("баллов")}</p>
+      <p :if={@data.loyalty.entries == []} class="work-empty">{gettext("Начислений пока нет.")}</p>
       <ul class="ops-items">
         <li :for={entry <- Enum.reverse(@data.loyalty.entries)}>
           <div><strong>+{entry.points}</strong> · {entry.reason}<br />{time(entry.inserted_at, branch.time_zone)}</div>
-          <.link navigate={visit_path(org.id, entry.booking_id, client.id, @params)} class="work-inline-link">Открыть визит</.link>
+          <.link navigate={visit_path(org.id, entry.booking_id, client.id, @params)} class="work-inline-link">{gettext("Открыть визит")}</.link>
         </li>
       </ul>
-    </section>
+    </SaladUI.Card.card>
   </div>
   <.live_component
     :if={client_tab(@params) == "edit" && manager?(org)}
@@ -103,32 +103,32 @@
     work_token={@work_token}
     cancel_path={OperationsLive.path(org.id, :clients, branch.id, Map.put(@list_params, "client", client.id))}
   />
-  <section
+  <SaladUI.Card.card
     :if={client_tab(@params) == "contacts" && contacts?(org)}
     class="work-card admin-card admin-stack"
   >
-    <h3>Контакты для сообщений</h3>
+    <h3>{gettext("Контакты для сообщений")}</h3>
     <dl class="ops-facts">
-      <dt>Телефон</dt>
+      <dt>{gettext("Телефон")}</dt>
       <dd>
         {client.phone} · {if client.phone_source == :verified,
-          do: "Подтверждён",
-          else: "Введён вручную"}
+          do: gettext("Подтверждён"),
+          else: gettext("Введён вручную")}
       </dd>
-      <dt>Сервисный email</dt>
+      <dt>{gettext("Почта для уведомлений")}</dt>
       <dd>
-        {if @data.email, do: @data.email.address <> " · Подтверждён", else: "Не подключён"}
+        {if @data.email, do: @data.email.address <> gettext(" · Подтверждён"), else: gettext("Не подключён")}
       </dd>
-      <dt>Согласие на сервисный email</dt>
-      <dd>{if @data.email, do: "Действует", else: "Нет действующего согласия"}</dd>
+      <dt>{gettext("Согласие на письма с уведомлениями")}</dt>
+      <dd>{if @data.email, do: gettext("Действует"), else: gettext("Нет действующего согласия")}</dd>
     </dl>
-    <h3>История согласий</h3>
-    <p :if={@data.consents == []}>Согласия пока не зарегистрированы.</p>
+    <h3>{gettext("История согласий")}</h3>
+    <p :if={@data.consents == []}>{gettext("Согласия пока не зарегистрированы.")}</p>
     <ul :if={@data.consents != []} class="ops-items">
       <li :for={consent <- Enum.reverse(@data.consents)}>
         <span>{consent_label(consent.purpose)} · {consent.policy_version}</span>
         <span>
-          {if consent.granted, do: "Предоставлено", else: "Отозвано"} · {time(
+          {if consent.granted, do: gettext("Предоставлено"), else: gettext("Отозвано")} · {time(
             consent.inserted_at,
             branch.time_zone
           )}
@@ -145,12 +145,12 @@
       <.field
         type="select"
         name="purpose"
-        label="Согласие"
-        options={[{"Маркетинг", "marketing"}]}
+        label={gettext("Согласие")}
+        options={[{gettext("Маркетинг"), "marketing"}]}
       />
       <.field
         name="policy_version"
-        label="Версия документа"
+        label={gettext("Версия документа")}
         value={@draft["policy_version"]}
         maxlength="80"
         error={@errors["policy_version"]}
@@ -159,11 +159,11 @@
       <.field
         type="select"
         name="granted"
-        label="Решение клиента"
-        options={[{"Предоставлено", "true"}, {"Отозвано", "false"}]}
+        label={gettext("Решение клиента")}
+        options={[{gettext("Предоставлено"), "true"}, {gettext("Отозвано"), "false"}]}
         value={@draft["granted"]}
       />
-      <SaladUI.Button.button class="work-button work-primary">Зафиксировать</SaladUI.Button.button>
+      <SaladUI.Button.button class="work-button work-primary">{gettext("Зафиксировать")}</SaladUI.Button.button>
     </form>
-  </section>
+  </SaladUI.Card.card>
 </section>

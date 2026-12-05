@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.VisitBonus do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
 
   import RitmicaWeb.AdminFields, only: [field: 1]
@@ -22,11 +23,12 @@ defmodule RitmicaWeb.VisitBonus do
       {:noreply, assign(socket, entry: entry, error: nil)}
     else
       {:error, :idempotency_conflict} ->
-        {:noreply, socket |> load_entry() |> assign(error: "За этот визит уже начислены бонусы.")}
+        {:noreply,
+         socket |> load_entry() |> assign(error: gettext("За этот визит уже начислены бонусы."))}
 
       _ ->
         {:noreply,
-         assign(socket, error: "Проверьте количество баллов, причину и доступ к визиту.")}
+         assign(socket, error: gettext("Проверьте количество баллов, причину и доступ к визиту."))}
     end
   end
 
@@ -45,15 +47,17 @@ defmodule RitmicaWeb.VisitBonus do
   @impl true
   def render(assigns) do
     ~H"""
-    <section id={@id} class="work-card admin-card admin-stack">
-      <h3>Бонусы за визит</h3>
-      <p :if={@error} class="work-alert" role="alert">{@error}</p>
-      <p :if={@entry} role="status"><strong>+{@entry.points}</strong> · {@entry.reason}</p>
-      <form :if={!@entry} id={"#{@id}-form"} phx-submit="award" phx-target={@myself} class="finance-filters">
-        <.field name="points" label="Баллы" type="number" min="1" max="1000000" required />
-        <.field name="reason" label="Причина" required maxlength="200" />
-        <button class="work-button work-outline" phx-disable-with="Начисляем…">Начислить бонусы</button>
-      </form>
+    <section id={@id}>
+      <SaladUI.Card.card class="work-card admin-card admin-stack">
+        <h3>{gettext("Бонусы за визит")}</h3>
+        <p :if={@error} class="work-alert" role="alert">{@error}</p>
+        <p :if={@entry} role="status"><strong>+{@entry.points}</strong> · {@entry.reason}</p>
+        <form :if={!@entry} id={"#{@id}-form"} phx-submit="award" phx-target={@myself} class="finance-filters">
+          <.field name="points" label={gettext("Баллы")} type="number" min="1" max="1000000" required />
+          <.field name="reason" label={gettext("Причина")} required maxlength="200" />
+          <SaladUI.Button.button class="work-button work-outline" phx-disable-with={gettext("Начисляем…")}>{gettext("Начислить бонусы")}</SaladUI.Button.button>
+        </form>
+      </SaladUI.Card.card>
     </section>
     """
   end

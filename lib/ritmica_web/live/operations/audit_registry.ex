@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.OperationsLive.AuditRegistry do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1, options: 1]
@@ -58,21 +59,21 @@ defmodule RitmicaWeb.OperationsLive.AuditRegistry do
 
   defp parse_audit_cursor(_), do: nil
 
-  defp audit_label("workplace.staff_login"), do: "Вход в кабинет"
-  defp audit_label("visit.confirmed"), do: "Создан визит"
-  defp audit_label("visit.comment_changed"), do: "Изменён комментарий к визиту"
-  defp audit_label("visit.attendance_changed"), do: "Изменён статус посещения"
-  defp audit_label("visit.attendance_corrected"), do: "Исправлен итог посещения"
-  defp audit_label("visit.rescheduled"), do: "Визит перенесён"
-  defp audit_label("visit.cancelled"), do: "Визит отменён"
-  defp audit_label("visit.completed"), do: "Визит завершён"
-  defp audit_label("visit.no_show"), do: "Отмечена неявка"
-  defp audit_label("xlsx.import_started"), do: "Запущен импорт Excel"
-  defp audit_label("xlsx.export_prepared"), do: "Подготовлен экспорт Excel"
-  defp audit_label("xlsx.export_downloaded"), do: "Скачана выгрузка Excel"
-  defp audit_label("customer.created"), do: "Создан клиент"
-  defp audit_label("customer.updated"), do: "Изменена карточка клиента"
-  defp audit_label("customer.consent_recorded"), do: "Записано согласие клиента"
-  defp audit_label("notification_rule.saved"), do: "Сохранено правило уведомлений"
+  defp audit_label("workplace.staff_login"), do: gettext("Вход в кабинет")
+  defp audit_label("visit.confirmed"), do: gettext("Создан визит")
+  defp audit_label("visit.comment_changed"), do: gettext("Изменён комментарий к визиту")
+  defp audit_label("visit.attendance_changed"), do: gettext("Изменён статус посещения")
+  defp audit_label("visit.attendance_corrected"), do: gettext("Исправлен итог посещения")
+  defp audit_label("visit.rescheduled"), do: gettext("Визит перенесён")
+  defp audit_label("visit.cancelled"), do: gettext("Визит отменён")
+  defp audit_label("visit.completed"), do: gettext("Визит завершён")
+  defp audit_label("visit.no_show"), do: gettext("Отмечена неявка")
+  defp audit_label("xlsx.import_started"), do: gettext("Запущен импорт Excel")
+  defp audit_label("xlsx.export_prepared"), do: gettext("Подготовлен экспорт Excel")
+  defp audit_label("xlsx.export_downloaded"), do: gettext("Скачана выгрузка Excel")
+  defp audit_label("customer.created"), do: gettext("Создан клиент")
+  defp audit_label("customer.updated"), do: gettext("Изменена карточка клиента")
+  defp audit_label("customer.consent_recorded"), do: gettext("Записано согласие клиента")
+  defp audit_label("notification_rule.saved"), do: gettext("Сохранено правило уведомлений")
   defp audit_label(action), do: action
 end

@@ -9,6 +9,82 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
   setup do: capture_workplace_mail()
 
+  test "loyalty navigation follows the enabled modules and preserves the branch" do
+    alias Ritmica.Organizations
+    alias RitmicaWeb.{FinanceLive, GrowthLive, LoyaltyLive}
+
+    s = studio("loyalty-navigation")
+    branch = add_branch(s)
+    conn = staff_conn(s.owner, "owner-loyalty@example.test")
+    path = LoyaltyLive.path(s.org.id, branch.id)
+
+    assert {:ok, _} =
+             Organizations.set_blocks(s.operator.id, s.org.id, [:crm, :passes_and_gift_cards])
+
+    assert {:ok, hub, _} = live(conn, path)
+
+    assert has_element?(
+             hub,
+             ~s(#work-sidebar-nav a[aria-current=page][href="#{path}"]),
+             "Лояльность"
+           )
+
+    refute has_element?(hub, "#work-sidebar-nav summary", "Абонементы и сертификаты")
+
+    assert has_element?(
+             hub,
+             "article a[href='#{GrowthLive.path(s.org.id, :loyalty, branch.id)}']",
+             "Настроить скидки"
+           )
+
+    for {kind, register, field} <- [
+          {"certificate", :certificates, "nominal"},
+          {"pass", :passes, "visits"}
+        ] do
+      create_path = FinanceLive.path(s.org.id, :types, branch.id, %{"new" => kind})
+      catalog_path = FinanceLive.catalog_path(s.org.id, kind, branch.id)
+      assert has_element?(hub, "article a[href='#{catalog_path}']", "Настроить в сети")
+      assert {:ok, catalog, _} = live(conn, catalog_path)
+      assert has_element?(catalog, "#finance-open-type")
+      assert has_element?(catalog, "header a[href='#{path}']")
+      refute has_element?(catalog, "ritmica-calendar")
+
+      assert has_element?(
+               hub,
+               "article a[href='#{FinanceLive.path(s.org.id, register, branch.id)}']"
+             )
+
+      assert {:ok, sheet, _} = live(conn, create_path)
+      assert has_element?(sheet, "#finance-type-form input[name='values[#{field}]']")
+    end
+
+    admin = account("Desk")
+    grant(s.owner, s.org, admin, :admin, [branch])
+    desk = staff_conn(admin, "desk-loyalty@example.test")
+    network = RitmicaWeb.StudioLive.network_path(s.org.id, branch.id)
+    assert has_element?(hub, "#work-branch-menu a[href='#{network}']", "Управление сетью")
+    assert {:ok, settings, _} = live(conn, network)
+    assert has_element?(settings, "#editor-organization-new")
+    assert has_element?(settings, "#editor-branch-new")
+    assert {:ok, restricted, _} = live(desk, network)
+    refute has_element?(restricted, "#editor-organization-new")
+
+    assert {:ok, forbidden, _} =
+             live(desk, FinanceLive.catalog_path(s.org.id, "certificate", branch.id))
+
+    refute has_element?(forbidden, "#finance-open-type")
+    assert {:ok, limited, _} = live(desk, path)
+    refute has_element?(limited, "article a", "Настроить скидки")
+    assert has_element?(limited, "article a", "Выданные сертификаты")
+
+    assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:crm])
+    assert {:ok, crm, _} = live(conn, path)
+    refute has_element?(crm, "article a", "Выданные абонементы")
+    assert has_element?(crm, "main a", "Баланс клиента")
+    assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [])
+    assert {:error, {:redirect, %{to: "/admin"}}} = live(conn, path)
+  end
+
   test "finance sheets apply benefits, accept the balance and review a receipt and idempotent refund" do
     alias Ritmica.{BenefitTypes, Bookings, Organizations, Payments, Registries, Repo}
     alias Ritmica.Payments.{CashEntry, Receipt, Refund}

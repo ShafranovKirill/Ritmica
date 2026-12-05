@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.OperationsLive.Exchange do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
 
   alias Ritmica.{DataExchange, Workplace}
@@ -17,7 +18,8 @@ defmodule RitmicaWeb.OperationsLive.Exchange do
     socket =
       if socket.assigns[:operation] != operation do
         notice =
-          if socket.assigns.pending_operation == operation, do: "Операция импорта открыта."
+          if socket.assigns.pending_operation == operation,
+            do: gettext("Операция импорта открыта.")
 
         assign(socket, notice: notice, pending_operation: nil)
       else
@@ -50,7 +52,7 @@ defmodule RitmicaWeb.OperationsLive.Exchange do
          {:ok, operation} <- DataExchange.import_file(actor, org, branch.id, kind, bytes) do
       socket =
         if socket.assigns.operation == operation do
-          assign(socket, notice: "Операция импорта открыта.")
+          assign(socket, notice: gettext("Операция импорта открыта."))
         else
           assign(socket, pending_operation: operation)
         end
@@ -66,7 +68,7 @@ defmodule RitmicaWeb.OperationsLive.Exchange do
     %{actor: actor, org_id: org, branch: branch, kind: kind} = socket.assigns
 
     case DataExchange.prepare_export(actor, org, branch.id, kind) do
-      {:ok, file} -> assign(socket, export: file, notice: "Файл готов.")
+      {:ok, file} -> assign(socket, export: file, notice: gettext("Файл готов."))
       {:error, reason} -> assign(socket, notice: message(reason))
     end
   end
@@ -91,26 +93,26 @@ defmodule RitmicaWeb.OperationsLive.Exchange do
   defp import_result(assigns) do
     ~H"""
     <div id="import-result" class="admin-stack">
-      <h3>Импорт №{@operation}</h3>
+      <h3>{gettext("Импорт №")}{@operation}</h3>
       <p :if={match?({:error, _}, @result)}>{message(elem(@result, 1))}</p>
-      <p :if={match?({:ok, %{"status" => "pending"}}, @result)}>Импорт обрабатывается.</p>
+      <p :if={match?({:ok, %{"status" => "pending"}}, @result)}>{gettext("Импорт обрабатывается.")}</p>
       <p :if={match?({:ok, %{"status" => "invalid_workbook"}}, @result)}>
-        Проверьте формат, имена колонок и допустимое количество строк.
+        {gettext("Проверьте формат, имена колонок и допустимое количество строк.")}
       </p>
       <div :if={rows = result_rows(@result)} class="ops-table">
-        <p>Успешно: {Enum.count(rows, fn {_, result} -> Map.has_key?(result, "id") end)} · С ошибками: {Enum.count(rows, fn {_, result} -> Map.has_key?(result, "error") end)}</p>
+        <p>{gettext("Успешно:")} {Enum.count(rows, fn {_, result} -> Map.has_key?(result, "id") end)} {gettext("· С ошибками:")} {Enum.count(rows, fn {_, result} -> Map.has_key?(result, "error") end)}</p>
         <SaladUI.Table.table :if={rows != []}>
-          <thead><tr><th>Строка</th><th>Результат</th><th>Причина</th></tr></thead>
-          <tbody>
-            <tr :for={{number, result} <- rows}>
-              <td>{number}</td>
-              <td>{if result["id"], do: "Создано №#{result["id"]}", else: "Ошибка"}</td>
-              <td>{import_error(result["error"])}</td>
-            </tr>
-          </tbody>
+          <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Строка")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Результат")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Причина")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
+          <SaladUI.Table.table_body>
+            <SaladUI.Table.table_row :for={{number, result} <- rows}>
+              <SaladUI.Table.table_cell>{number}</SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell>{if result["id"], do: gettext("Создано №%{id}", id: result["id"]), else: gettext("Ошибка")}</SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell>{import_error(result["error"])}</SaladUI.Table.table_cell>
+            </SaladUI.Table.table_row>
+          </SaladUI.Table.table_body>
         </SaladUI.Table.table>
       </div>
-      <SaladUI.Button.button variant="outline" phx-click="retry" phx-target={@target} class="work-button work-outline">Обновить состояние</SaladUI.Button.button>
+      <SaladUI.Button.button variant="outline" phx-click="retry" phx-target={@target} class="work-button work-outline">{gettext("Обновить состояние")}</SaladUI.Button.button>
     </div>
     """
   end
@@ -121,30 +123,33 @@ defmodule RitmicaWeb.OperationsLive.Exchange do
   defp result_rows(_), do: nil
 
   defp import_error(nil), do: "—"
-  defp import_error("validation"), do: "Ошибка проверки полей"
-  defp import_error("invalid_phone"), do: "Введите корректный телефон"
-  defp import_error("invalid_row"), do: "Проверьте обязательные поля и формат данных"
-  defp import_error("not_found"), do: "Объект недоступен в выбранном филиале"
-  defp import_error("unavailable"), do: "Время недоступно"
+  defp import_error("validation"), do: gettext("Ошибка проверки полей")
+  defp import_error("invalid_phone"), do: gettext("Введите корректный телефон")
+  defp import_error("invalid_row"), do: gettext("Проверьте обязательные поля и формат данных")
+  defp import_error("not_found"), do: gettext("Объект недоступен в выбранном филиале")
+  defp import_error("unavailable"), do: gettext("Время недоступно")
   defp import_error(value), do: value
 
-  defp upload_message(:too_large), do: "Размер файла превышает 2 МБ."
-  defp upload_message(:not_accepted), do: "Выберите файл .xlsx."
-  defp upload_message(:too_many_files), do: "Загрузите один файл."
+  defp upload_message(:too_large), do: gettext("Размер файла превышает 2 МБ.")
+  defp upload_message(:not_accepted), do: gettext("Выберите файл .xlsx.")
+  defp upload_message(:too_many_files), do: gettext("Загрузите один файл.")
 
-  defp import_columns(:customers), do: "Колонки: name, phone"
+  defp import_columns(:customers), do: gettext("Колонки: name, phone")
 
   defp import_columns(:bookings),
-    do: "Колонки: customer_id, service_id, performer_id, starts_at, session_id"
+    do: gettext("Колонки: customer_id, service_id, performer_id, starts_at, session_id")
 
-  defp export_description(:customers), do: "Клиентская база с контактами"
-  defp export_description(:bookings), do: "Визиты со статусами и идентификаторами"
+  defp export_description(:customers), do: gettext("Клиентская база с контактами")
+  defp export_description(:bookings), do: gettext("Визиты со статусами и идентификаторами")
 
-  defp message(:forbidden), do: "Операция недоступна для вашей роли."
-  defp message(:not_found), do: "Объект недоступен."
-  defp message(:offline), do: "Не удалось загрузить данные. Повторите попытку."
-  defp message(:export_too_large), do: "В филиале больше 1000 строк. Файл не подготовлен."
-  defp message(:invalid_workbook), do: "Выберите корректный файл .xlsx."
-  defp message(:already_imported), do: "Этот файл уже принят от другого пользователя."
-  defp message(_), do: "Операцию не удалось выполнить. Повторите попытку."
+  defp message(:forbidden), do: gettext("Операция недоступна для вашей роли.")
+  defp message(:not_found), do: gettext("Объект недоступен.")
+  defp message(:offline), do: gettext("Не удалось загрузить данные. Повторите попытку.")
+
+  defp message(:export_too_large),
+    do: gettext("В филиале больше 1000 строк. Файл не подготовлен.")
+
+  defp message(:invalid_workbook), do: gettext("Выберите корректный файл .xlsx.")
+  defp message(:already_imported), do: gettext("Этот файл уже принят от другого пользователя.")
+  defp message(_), do: gettext("Операцию не удалось выполнить. Повторите попытку.")
 end

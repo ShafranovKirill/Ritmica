@@ -1,0 +1,6348 @@
+#
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "  · Перерыв"
+msgstr "  · Break"
+
+msgid "  ＋ Новый сеанс"
+msgstr "  ＋ New session"
+
+msgid " (отключён)"
+msgstr " (Switched off)"
+
+msgid " · Автор №%{entry_actor_id}"
+msgstr " · Author #%{entry_actor_id}"
+
+msgid " · Подтверждён"
+msgstr " Confirmed"
+
+msgid " · Предвыбор"
+msgstr " · Preselected"
+
+msgid " · Только этот вариант"
+msgstr " • Only this option"
+
+msgid " п. п."
+msgstr " p.p."
+
+msgid "%{hours} ч."
+msgstr "%{hours} hr"
+
+msgid "%{hours} ч. %{minutes} мин."
+msgstr "%{hours} hr %{minutes} min"
+
+msgid "%{person_name}, %{value2}: %{value3}"
+msgstr "%{person_name}, %{value2}: %{value3}"
+
+msgid "%{row_available} из %{row_total}"
+msgstr "%{row_available} of %{row_total}"
+
+msgid "%{row_expired} завершились · %{row_renewed} продлено из %{row_mature} · %{row_waiting} ждут закрытия окна · %{row_uncovered} с неполной историей"
+msgstr "%{row_expired} expired · %{row_renewed} of %{row_mature} renewed · %{row_waiting} still in the renewal window · %{row_uncovered} with incomplete history"
+
+msgid "%{visits} посещений"
+msgstr "Visits: %{visits}"
+
+msgid "%{item} №%{record_id} выдан клиенту."
+msgstr "%{item} №%{record_id} issued to the client."
+
+msgid "%{value1} / %{session_capacity} мест"
+msgstr "%{value1} / %{session_capacity} places"
+
+msgid "%{value1} · №%{value2}%{value3}"
+msgstr "%{value1} · №%{value2}%{value3}"
+
+msgid "+ Добавить интервал"
+msgstr "+ Add the interval"
+
+msgid "+ Добавить перерыв"
+msgstr "+ Add a break"
+
+msgid ". Ведомости закрыты для"
+msgstr "The papers are closed to"
+
+msgid ". Время остаётся доступным до бронирования."
+msgstr "Time remains available until booking."
+
+msgid ". До 1000 строк и 2 МБ."
+msgstr "Up to 1,000 lines and 2 MB."
+
+msgid ". Слот освободится."
+msgstr "The slot will be free."
+
+msgid ". Станет"
+msgstr "It will"
+
+msgid "Apple Calendar и Google Calendar получают время и название услуги. Изменения появятся после следующего обновления календаря."
+msgstr "Apple Calendar and Google Calendar get the time and the name of the service, changes will appear after the next calendar update."
+
+msgid "CRM и бонусы"
+msgstr "CRM and bonuses"
+
+msgid "CRM и лояльность"
+msgstr "CRM and loyalty"
+
+msgid "ID автора"
+msgstr "ID of author"
+
+msgid "ID счётчика"
+msgstr "Counter ID"
+
+msgid "ID счётчика Метрики"
+msgstr "Metrica meter ID"
+
+msgid "JPEG, PNG или WebP · от 640 × 360 · до 12 МиБ"
+msgstr "JPEG, PNG, or WebP · from 640×360 · to 12 MiB"
+
+msgid "PNG, JPG или WebP до 512 КБ"
+msgstr "PNG, JPG or WebP up to 512 KB"
+
+msgid "Push · транспорт недоступен"
+msgstr "Push · Transport is not available"
+
+msgid "SMS получателю"
+msgstr "SMS to recipient"
+
+msgid "SMS резервирует недоступный Push. Email отправляется на подтверждённый сервисный адрес клиента."
+msgstr "SMS reserves an inaccessible Push. Email is sent to the confirmed service address of the client."
+
+msgid "SMS-канал или телефон клиента недоступен."
+msgstr "The client's SMS channel or phone is not available."
+
+msgid "SMS-канал недоступен"
+msgstr "SMS channel not available"
+
+msgid "UTM-кампания"
+msgstr "UTM campaign"
+
+msgid "· Абонемент ·"
+msgstr "· Membership pass ·"
+
+msgid "· Возвраты"
+msgstr "· Refunds"
+
+msgid "· Восстановлено"
+msgstr "• Restored"
+
+msgid "· Занятия"
+msgstr "• Classes"
+
+msgid "· Зачтено"
+msgstr "• Credited"
+
+msgid "· Клиент №"
+msgstr "• Client No"
+
+msgid "· Оператор №"
+msgstr "• Operator No"
+
+msgid "· Оплаты в обработке"
+msgstr "• Payments in processing"
+
+msgid "· Основная"
+msgstr "· Primary"
+
+msgid "· Основной"
+msgstr "· Primary"
+
+msgid "· Приглашение из очереди · SMS ·"
+msgstr "• Invitation from the queue · SMS ·"
+
+msgid "· Ранее сохранённый текст превышает лимит. При изменении сократите его до"
+msgstr "The text you saved before exceeds the limit. When you change it, reduce it to"
+
+msgid "· Ревизия"
+msgstr "· Revision"
+
+msgid "· С ошибками:"
+msgstr "• Mistakes:"
+
+msgid "· Сертификат"
+msgstr "• Certificate"
+
+msgid "· Событие №"
+msgstr "• Event No"
+
+msgid "· Участники"
+msgstr "• Participants"
+
+msgid "· Участников к отмене"
+msgstr "• Participants to be cancelled"
+
+msgid "· Чеки"
+msgstr "· Receipts"
+
+msgid "· буферы"
+msgstr "• buffers"
+
+msgid "· версия формулы"
+msgstr "• Formula version"
+
+msgid "· мест"
+msgstr "• Places"
+
+msgid "» перестанет действовать."
+msgstr "\"will cease to operate.\""
+
+msgid "Абонемент"
+msgstr "Membership pass"
+
+msgid "Абонемент · остаток после резерва"
+msgstr "Membership pass · remaining visits after reservation"
+
+msgid "Абонемент не подходит по условиям или остатку."
+msgstr "This pass does not meet the booking requirements or has insufficient visits remaining."
+
+msgid "Абонемент появится у клиента после подтверждения оплаты."
+msgstr "The subscription will appear with the client after confirmation of payment."
+
+msgid "Абонемент №"
+msgstr "Pass #"
+
+msgid "Абонемент №%{id}"
+msgstr "Pass #%{id}"
+
+msgid "Абонементы"
+msgstr "Membership passes"
+
+msgid "Абонементы и сертификаты"
+msgstr "Passes and gift certificates"
+
+msgid "Август"
+msgstr "August"
+
+msgid "Автоматически «Любой»"
+msgstr "Automatically, \"Anybody.\""
+
+msgid "Автоматически выбрать «Любой»"
+msgstr "Automatically select \"any\""
+
+msgid "Администратор"
+msgstr "Administrator"
+
+msgid "Адрес"
+msgstr "Address"
+
+msgid "Адрес и HTTPS"
+msgstr "Address and HTTPS"
+
+msgid "Адрес и публикация"
+msgstr "Address and publication"
+
+msgid "Адрес опубликованной формы"
+msgstr "Address of the published form"
+
+msgid "Адрес при выпуске"
+msgstr "Address at issue"
+
+msgid "Адрес формы «%{form_name}»"
+msgstr "URL for “%{form_name}”"
+
+msgid "Аккаунт"
+msgstr "Account"
+
+msgid "Аккаунт · "
+msgstr "Account · "
+
+msgid "Аккаунт связан"
+msgstr "Account linked"
+
+msgid "Активен"
+msgstr "Active"
+
+msgid "Активировать"
+msgstr "Activate"
+
+msgid "Активна"
+msgstr "Active"
+
+msgid "Активно"
+msgstr "Active"
+
+msgid "Активность за сегодня"
+msgstr "Activity for today"
+
+msgid "Актуальный комментарий:"
+msgstr "Relevant comment:"
+
+msgid "Аналитика"
+msgstr "Analytics"
+
+msgid "Анимация"
+msgstr "Animation"
+
+msgid "Апрель"
+msgstr "April"
+
+msgid "Аудитория изменилась. Проверьте её ещё раз перед запуском."
+msgstr "The audience has changed. Check it again before launch."
+
+msgid "Аудитория пуста."
+msgstr "The audience is empty."
+
+msgid "Аудитория сегмента"
+msgstr "Segment audience"
+
+msgid "База"
+msgstr "Base"
+
+msgid "База расчёта"
+msgstr "Base of calculation"
+
+msgid "Базовый кабинет подключён всегда"
+msgstr "The basic workspace is always enabled"
+
+msgid "Баланс бонусов"
+msgstr "Loyalty points balance"
+
+msgid "Баллы"
+msgstr "Points"
+
+msgid "Без ID кампании"
+msgstr "No ID campaign"
+
+msgid "Без Директа"
+msgstr "Without Direct"
+
+msgid "Без НДС"
+msgstr "No VAT"
+
+msgid "Без аккаунта"
+msgstr "No account"
+
+msgid "Без варианта «Любой»"
+msgstr "No \"anybody\" option"
+
+msgid "Без выбора в разделах показывается весь публичный каталог."
+msgstr "Without a choice, the entire public catalogue is displayed in the sections."
+
+msgid "Без выбора доступны все категории филиалов формы."
+msgstr "Without a choice, all categories of branch forms are available."
+
+msgid "Без выбора доступны все филиалы."
+msgstr "Without a choice, all branches are available."
+
+msgid "Без должности"
+msgstr "No position"
+
+msgid "Без категории"
+msgstr "No category"
+
+msgid "Без назначения"
+msgstr "No appointment"
+
+msgid "Без ограничения срока действия. Оплата отдельно."
+msgstr "No expiration date, pay separately."
+
+msgid "Без отправки"
+msgstr "No sending"
+
+msgid "Без повтора"
+msgstr "No repeat"
+
+msgid "Без предоплаты"
+msgstr "No prepayment"
+
+msgid "Без срока"
+msgstr "No expiry"
+
+msgid "Без счётчика"
+msgstr "No meter"
+
+msgid "Бессрочно"
+msgstr "Indefinitely"
+
+msgid "Ближайшее время на карточке специалиста"
+msgstr "The nearest time on the card of the specialist"
+
+msgid "Ближайшие занятия"
+msgstr "Nearby classes"
+
+msgid "Блоки"
+msgstr "Blocks"
+
+msgid "Боковая панель"
+msgstr "Sidebar"
+
+msgid "Боковое меню"
+msgstr "Sidebar"
+
+msgid "Более ранние доставки"
+msgstr "Earlier deliveries"
+
+msgid "Более ранние записи"
+msgstr "Earlier bookings"
+
+msgid "Более ранние операции"
+msgstr "Earlier operations"
+
+msgid "Бонусы за визит"
+msgstr "Loyalty points for this visit"
+
+msgid "Будут сохранены"
+msgstr "To be preserved"
+
+msgid "Буфер до и после услуги ·"
+msgstr "Buffer before and after service"
+
+msgid "Буфер до, мин"
+msgstr "Buffer before, min"
+
+msgid "Буфер после, мин"
+msgstr "Buffer after, min"
+
+msgid "Было"
+msgstr "It was"
+
+msgid "В истории пока нет событий."
+msgstr "There's no history yet."
+
+msgid "В каталоге пока нет услуг."
+msgstr "There's no services in the catalog yet."
+
+msgid "В корне сайта будет открываться «"
+msgstr "At the root of the site will be opened \""
+
+msgid "В листе ожидания пока нет запросов."
+msgstr "There are no requests on the waiting list yet."
+
+msgid "В обработке"
+msgstr "Processing"
+
+msgid "В отчёт входят визиты с явной отметкой «Пришёл». Предыдущие посещения ищем в выбранных филиалах."
+msgstr "The report includes visits with a clear \"Coming\" mark, and we look for previous visits at selected branches."
+
+msgid "В очереди"
+msgstr "Queued"
+
+msgid "В первую неделю нет занятий для онлайн-записи. В форме можно открыть следующие даты."
+msgstr "In the first week, there are no classes for online booking, you can open the following dates on the form."
+
+msgid "В предпросмотре последнее доступное состояние."
+msgstr "In preview the last available state."
+
+msgid "В расчёт входит бронь из филиала вне ваших полномочий."
+msgstr "It includes reservations from a branch outside your authority."
+
+msgid "В редакторе пока нет сохранённого черновика."
+msgstr "The editor doesn't have a draft saved yet."
+
+msgid "В реестре пока нет записей."
+msgstr "No entries yet."
+
+msgid "В сегменте больше 1000 клиентов. Уточните условия отбора."
+msgstr "There are more than 1,000 customers in the segment."
+
+msgid "В списке показаны карточки клиентов, доступные вашей роли."
+msgstr "The list shows the customer cards available to your role."
+
+msgid "В филиале больше 1000 строк. Файл не подготовлен."
+msgstr "The branch has more than 1,000 lines. The file is unprepared."
+
+msgid "В филиале пока нет назначенных исполнителей."
+msgstr "There are no designated staff members in the branch yet."
+
+msgid "В филиале пока нет назначенных услуг."
+msgstr "There are no designated services in the branch yet."
+
+msgid "В филиале пока нет сотрудников для расчёта."
+msgstr "The branch doesn't have any employees to calculate yet."
+
+msgid "В этой выборке пока нет услуг."
+msgstr "No services match this selection."
+
+msgid "В этот день у сотрудника нет рабочих часов."
+msgstr "On this day, the employee does not have working hours."
+
+msgid "Валюта"
+msgstr "Currency"
+
+msgid "Введите"
+msgstr "Enter"
+
+msgid "Введите адрес в формате name@example.com."
+msgstr "Enter the address in name@example.com."
+
+msgid "Введите код подтверждения"
+msgstr "Enter the confirmation code"
+
+msgid "Введите корректный телефон"
+msgstr "Enter the correct phone"
+
+msgid "Введите минимум 12 символов."
+msgstr "Enter a minimum of 12 characters."
+
+msgid "Введите не более 5000 символов."
+msgstr "Enter no more than 5,000 characters."
+
+msgid "Введите от 1 до 30 цифр."
+msgstr "Enter 1 to 30 digits."
+
+msgid "Введите пароль длиной от 12 символов."
+msgstr "Enter a password with a length of 12 characters."
+
+msgid "Введите положительную сумму, до двух знаков после запятой."
+msgstr "Enter a positive sum, up to two decimal places."
+
+msgid "Введите почту или телефон с кодом страны."
+msgstr "Enter your mail or phone with the country code."
+
+msgid "Введите причину неявки (до 255 символов)."
+msgstr "Enter the reason for the no-show (up to 255 characters)."
+
+msgid "Введите сумму от нуля, до двух знаков после запятой."
+msgstr "Enter the amount from zero to two decimal places."
+
+msgid "Введите фразу из расчёта."
+msgstr "Enter a phrase from the calculation."
+
+msgid "Введён вручную"
+msgstr "Manually injected"
+
+msgid "Ведомость закрыта."
+msgstr "The file is closed."
+
+msgid "Ведомость закрыта. Вместимость для отчёта —"
+msgstr "The report is closed. The report capacity is closed"
+
+msgid "Вернувшиеся"
+msgstr "Returned"
+
+msgid "Вернувшийся"
+msgstr "Returned"
+
+msgid "Вернуть версию"
+msgstr "Restore version"
+
+msgid "Вернуть эту версию"
+msgstr "Restore this version"
+
+msgid "Вернуться"
+msgstr "Go back"
+
+msgid "Вернуться в журнал"
+msgstr "Back to calendar"
+
+msgid "Вернуться к клиенту"
+msgstr "Back to client"
+
+msgid "Вернуться к конверсиям"
+msgstr "Return to conversions"
+
+msgid "Вернуться к показателям"
+msgstr "Back to indicators"
+
+msgid "Вернуться к участникам"
+msgstr "Return to the participants"
+
+msgid "Версии"
+msgstr "Versions"
+
+msgid "Версия"
+msgstr "Version"
+
+msgid "Версия %{current_number} опубликована."
+msgstr "Version %{current_number} has been published."
+
+msgid "Версия %{published_number} опубликована"
+msgstr "Version %{published_number} published"
+
+msgid "Версия восстановлена."
+msgstr "Version restored."
+
+msgid "Версия документа"
+msgstr "Version of document"
+
+msgid "Вертикаль"
+msgstr "Vertical"
+
+msgid "Вечер"
+msgstr "Evening"
+
+msgid "Вид"
+msgstr "Type"
+
+msgid "Вид журнала"
+msgstr "Calendar view"
+
+msgid "Вид записи"
+msgstr "Booking type"
+
+msgid "Виджет"
+msgstr "Widget"
+
+msgid "Виды"
+msgstr "Types"
+
+msgid "Визит"
+msgstr "Visit"
+
+msgid "Визит завершён"
+msgstr "Visit complete"
+
+msgid "Визит и заметки"
+msgstr "Visit and notes"
+
+msgid "Визит изменился"
+msgstr "The visit has changed"
+
+msgid "Визит изменился. Откройте действие заново и сверьте данные."
+msgstr "The visit has changed. Open the action again and check the data."
+
+msgid "Визит изменился. Сверьте комментарии перед сохранением."
+msgstr "The visit has changed. Check the comments before saving."
+
+msgid "Визит изменился. Состав обновлён."
+msgstr "The visit has changed. The lineup has been updated."
+
+msgid "Визит отменён"
+msgstr "Visit canceled"
+
+msgid "Визит перенесён"
+msgstr "Visit postponed"
+
+msgid "Визит снова изменился. Сверьте актуальный комментарий."
+msgstr "The visit has changed again. Check out the current comment."
+
+msgid "Визит №"
+msgstr "Visit No"
+
+msgid "Визиты"
+msgstr "Visits"
+
+msgid "Визиты по источникам"
+msgstr "Visits by source"
+
+msgid "Визиты по статусам"
+msgstr "Visits by status"
+
+msgid "Визиты со статусами и идентификаторами"
+msgstr "Visits with statuses and identifiers"
+
+msgid "Включена"
+msgstr "Enabled"
+
+msgid "Включить"
+msgstr "Turn it on"
+
+msgid "Владелец"
+msgstr "Owner"
+
+msgid "Владелец запросил https://"
+msgstr "The owner requested https:///"
+
+msgid "Владение"
+msgstr "Possession"
+
+msgid "Вместимость"
+msgstr "Capacity"
+
+msgid "Внутренние заметки"
+msgstr "Internal notes"
+
+msgid "Внутренних заметок пока нет."
+msgstr "No internal notes yet."
+
+msgid "Внутренняя заметка"
+msgstr "Internal note"
+
+msgid "Возврат"
+msgstr "Refund"
+
+msgid "Возврат ·"
+msgstr "Refund ·"
+
+msgid "Возврат в обработке"
+msgstr "Refund in progress"
+
+msgid "Возврат выполнен"
+msgstr "Refund issued"
+
+msgid "Возврат завершён"
+msgstr "Refund completed"
+
+msgid "Возврат начат"
+msgstr "Refund initiated"
+
+msgid "Возврат ожидает проверки"
+msgstr "Return awaits verification"
+
+msgid "Возврат отменён"
+msgstr "Refund cancelled"
+
+msgid "Возврат при неявке, %"
+msgstr "No-show refund, %"
+
+msgid "Возврат при поздней отмене, %"
+msgstr "Return on late cancellation, %"
+
+msgid "Возврат требует проверки"
+msgstr "Returns require verification"
+
+msgid "Возврат №"
+msgstr "Refund #"
+
+msgid "Возвраты при поздней отмене и неявке"
+msgstr "Refunds for late cancellations and no-shows"
+
+msgid "Возвращено"
+msgstr "Refunded"
+
+msgid "Возобновить"
+msgstr "Renew"
+
+msgid "Войти"
+msgstr "Sign in"
+
+msgid "Воронка"
+msgstr "Funnel"
+
+msgid "Воронка записи за 30 дней"
+msgstr "30 days' booking funnel"
+
+msgid "Воскресенье"
+msgstr "Sunday"
+
+msgid "Восстанавливаем…"
+msgstr "Restoring..."
+
+msgid "Восстановить при неявке"
+msgstr "Restore on no-show"
+
+msgid "Восстановить при поздней отмене"
+msgstr "Restore at a late cancellation"
+
+msgid "Восстановление"
+msgstr "Reconstruction"
+
+msgid "Восстановление пароля"
+msgstr "Reset password"
+
+msgid "Восстановлено"
+msgstr "Restored"
+
+msgid "Вписывание обложки"
+msgstr "Cover inscribing"
+
+msgid "Вписывание широкого фона"
+msgstr "Inscribing a broad background"
+
+msgid "Время"
+msgstr "Time"
+
+msgid "Время вне доступного периода записи"
+msgstr "Outside the booking window"
+
+msgid "Время для записи онлайн"
+msgstr "Online booking hours"
+
+msgid "Время для онлайн-записи"
+msgstr "Time for online booking"
+
+msgid "Время начала"
+msgstr "Start time"
+
+msgid "Время недоступно"
+msgstr "Time unavailable"
+
+msgid "Время уже занято или недоступно: %{times}. Выберите другое время."
+msgstr "These times are booked or unavailable: %{times}. Choose another time."
+
+msgid "Вручную"
+msgstr "Manually"
+
+msgid "Вс"
+msgstr "Sun"
+
+msgid "Все"
+msgstr "All"
+
+msgid "Все доступные"
+msgstr "All available"
+
+msgid "Все заявки"
+msgstr "All applications"
+
+msgid "Все источники"
+msgstr "All sources"
+
+msgid "Все категории"
+msgstr "All categories"
+
+msgid "Все клиенты"
+msgstr "All clients"
+
+msgid "Все состояния"
+msgstr "All states"
+
+msgid "Все сотрудники"
+msgstr "All staff"
+
+msgid "Все уведомления"
+msgstr "All notices"
+
+msgid "Все услуги"
+msgstr "All services"
+
+msgid "Все филиалы"
+msgstr "All branches"
+
+msgid "Все этапы"
+msgstr "All stages"
+
+msgid "Всего"
+msgstr "Total"
+
+msgid "Всего дат"
+msgstr "Total dates"
+
+msgid "Всплывающий виджет"
+msgstr "Pop-up widget"
+
+msgid "Встроенный блок"
+msgstr "Built-in unit"
+
+msgid "Вся организация · UTC"
+msgstr "Entire Organization · UTC"
+
+msgid "Вся форма"
+msgstr "Entire form"
+
+msgid "Вт"
+msgstr "Tue"
+
+msgid "Вторник"
+msgstr "Tuesday"
+
+msgid "Вход"
+msgstr "Sign in"
+
+msgid "Вход в кабинет"
+msgstr "Sign in to your workspace"
+
+msgid "Вход в сервис"
+msgstr "Sign in"
+
+msgid "Вход оператора"
+msgstr "Operator sign-in"
+
+msgid "Вход по почте открывает личный кабинет. Для обязательного подтверждения нужен способ, поддерживающий телефон."
+msgstr "The entrance by mail opens the personal account, and you need a method that supports the phone to confirm it."
+
+msgid "Вчера"
+msgstr "Yesterday"
+
+msgid "Вы можете задать свой пароль или продолжить с паролем, который вам выдали."
+msgstr "You can set your password or continue with the password you were given."
+
+msgid "Выберите JPEG, PNG или WebP."
+msgstr "Select JPEG, PNG, or WebP."
+
+msgid "Выберите вид"
+msgstr "Choose a type"
+
+msgid "Выберите вид поправки."
+msgstr "Select the type of amendment."
+
+msgid "Выберите время"
+msgstr "Choose a time"
+
+msgid "Выберите дату"
+msgstr "Choose a date"
+
+msgid "Выберите действующий магазин."
+msgstr "Select an existing store."
+
+msgid "Выберите день в пределах периода запроса."
+msgstr "Select a day within the request period."
+
+msgid "Выберите для импорта период до 31 дня."
+msgstr "Choose a period of up to 31 days to import."
+
+msgid "Выберите до 62 дней за один раз."
+msgstr "Choose up to 62 days at a time."
+
+msgid "Выберите доступный филиал."
+msgstr "Select an available branch."
+
+msgid "Выберите другое время или исполнителя."
+msgstr "Choose another time or staff member."
+
+msgid "Выберите другое местное время для дат: "
+msgstr "Select another local time for dates: "
+
+msgid "Выберите изображение PNG, JPG или WebP."
+msgstr "Select a PNG, JPG, or WebP image."
+
+msgid "Выберите исполнителя"
+msgstr "Select a staff member"
+
+msgid "Выберите клиента"
+msgstr "Select a client"
+
+msgid "Выберите клиента или создайте нового."
+msgstr "Choose a client or create a new one."
+
+msgid "Выберите корректный файл .xlsx."
+msgstr "Select the correct .xlsx file."
+
+msgid "Выберите магазин"
+msgstr "Choose a store"
+
+msgid "Выберите назначенного тренера и укажите положительную вместимость."
+msgstr "Select a designated coach and indicate positive capacity."
+
+msgid "Выберите одну фотографию."
+msgstr "Choose one photo."
+
+msgid "Выберите основной адрес с пройденными проверками."
+msgstr "Select the main address with the checked."
+
+msgid "Выберите от 1 до 20 окон."
+msgstr "Choose from 1 to 20 windows."
+
+msgid "Выберите правило, действующее весь расчётный период."
+msgstr "Select a rule that applies for the entire billing period."
+
+msgid "Выберите предстоящее занятие и нового тренера."
+msgstr "Choose your next class and a new coach."
+
+msgid "Выберите рабочие дни, которые хотите убрать."
+msgstr "Choose the workdays you want to remove."
+
+msgid "Выберите свободный интервал в пределах одной смены и даты."
+msgstr "Select a free interval within one shift and date."
+
+msgid "Выберите сегмент"
+msgstr "Select a segment"
+
+msgid "Выберите смещение"
+msgstr "Select an offset"
+
+msgid "Выберите смещение часового пояса для этого времени."
+msgstr "Select a time zone offset for this time."
+
+msgid "Выберите сотрудника"
+msgstr "Select an employee"
+
+msgid "Выберите сотрудника филиала."
+msgstr "Select a branch employee."
+
+msgid "Выберите сотрудника."
+msgstr "Select a staff member."
+
+msgid "Выберите тренера"
+msgstr "Choose a coach"
+
+msgid "Выберите услугу"
+msgstr "Choose a service"
+
+msgid "Выберите услугу или специалиста для предвыбора."
+msgstr "Choose a service or specialist for pre-selection."
+
+msgid "Выберите услугу."
+msgstr "Select a service."
+
+msgid "Выберите файл .xlsx."
+msgstr "Select the .xlsx file."
+
+msgid "Выберите филиал, чтобы открыть рабочий день."
+msgstr "Select a branch to open the working day."
+
+msgid "Выберите филиалы для этой роли."
+msgstr "Select affiliates for this role."
+
+msgid "Выберите фотографию без анимации."
+msgstr "Choose a photo without animation."
+
+msgid "Выберите хотя бы один доступный филиал."
+msgstr "Choose at least one available branch."
+
+msgid "Выберите часовой пояс IANA."
+msgstr "Select the IANA time zone."
+
+msgid "Выбор в форме"
+msgstr "Choice in form"
+
+msgid "Выбор периода"
+msgstr "Selection of the period"
+
+msgid "Выбор сотрудника"
+msgstr "Selection of staff"
+
+msgid "Выбор сотрудника · "
+msgstr "Selection of employee "
+
+msgid "Выбор специалиста"
+msgstr "Selection of a specialist"
+
+msgid "Выбор услуги"
+msgstr "Choice of service"
+
+msgid "Выбор филиала"
+msgstr "Selection of branch"
+
+msgid "Выбор филиала · "
+msgstr "Select branch · "
+
+msgid "Выбранная комбинация отсутствует в публичном каталоге."
+msgstr "The selected combination is not in the public catalog."
+
+msgid "Выбранный объект недоступен."
+msgstr "Selected facility unavailable."
+
+msgid "Выбрать время"
+msgstr "Pick the time"
+
+msgid "Выбрать все"
+msgstr "Choose all"
+
+msgid "Выбрать дату"
+msgstr "Select a date"
+
+msgid "Выбрать месяц"
+msgstr "Choose a month"
+
+msgid "Выбрать свободное начало"
+msgstr "Choosing a free beginning"
+
+msgid "Выбрать специалиста или услугу → календарь"
+msgstr "Select a specialist or service → calendar"
+
+msgid "Выбрать филиал"
+msgstr "Select a branch"
+
+msgid "Выданные абонементы"
+msgstr "Issued passes"
+
+msgid "Выданные сертификаты"
+msgstr "Issued gift certificates"
+
+msgid "Выдано"
+msgstr "Issued"
+
+msgid "Выдать"
+msgstr "Issue"
+
+msgid "Выдать клиенту"
+msgstr "Give it to the client"
+
+msgid "Выдать приглашение"
+msgstr "Issuance of invitation"
+
+msgid "Выдача"
+msgstr "Issuance"
+
+msgid "Выйти"
+msgstr "Sign out"
+
+msgid "Выйти без сохранения"
+msgstr "Leave unstoppable"
+
+msgid "Выйти без сохранения?"
+msgstr "Get out without saving?"
+
+msgid "Выключаем"
+msgstr "Turn it off"
+
+msgid "Выключена"
+msgstr "Disabled"
+
+msgid "Выпуск уже был выполнен. Проверьте текущую версию."
+msgstr "The release has already been completed. Check the current version."
+
+msgid "Выручка"
+msgstr "Revenue"
+
+msgid "Вычисляем…"
+msgstr "Calculating..."
+
+msgid "Выше: %{value1}"
+msgstr "Move up: %{value1}"
+
+msgid "Главная и контакты"
+msgstr "Main and contact"
+
+msgid "Голубой"
+msgstr "Blue"
+
+msgid "Горизонт записи, дней"
+msgstr "Advance booking window, days"
+
+msgid "Горизонталь"
+msgstr "Horizontal"
+
+msgid "Гостевая запись"
+msgstr "Guest booking"
+
+msgid "Готово к публикации"
+msgstr "Ready for publication"
+
+msgid "График"
+msgstr "Schedule"
+
+msgid "График · "
+msgstr "Schedule · "
+
+msgid "График изменился или на это время есть записи. Проверьте расписание и перенесите записи."
+msgstr "The schedule has changed or there are bookings at this time. Check the schedule and reschedule the affected bookings."
+
+msgid "График недоступен."
+msgstr "Schedule unavailable."
+
+msgid "График работы"
+msgstr "Work schedule"
+
+msgid "График работы филиала"
+msgstr "Branch schedule"
+
+msgid "Группа"
+msgstr "Group"
+
+msgid "Групповая"
+msgstr "Group"
+
+msgid "Групповое занятие"
+msgstr "Group work"
+
+msgid "Групповые занятия"
+msgstr "Group classes"
+
+msgid "Группы, абонементы и предоплата"
+msgstr "Groups, passes and prepayments"
+
+msgid "Да"
+msgstr "Yes"
+
+msgid "Далее"
+msgstr "Next"
+
+msgid "Данные для расчёта"
+msgstr "Data for calculation"
+
+msgid "Данные изменились во время загрузки. Повторите запрос."
+msgstr "The data changed during the upload. Repeat the request."
+
+msgid "Данные изменились. Откройте актуальную версию."
+msgstr "The data has changed. Open the current version."
+
+msgid "Данные клиента"
+msgstr "Customer data"
+
+msgid "Данные сотрудника сохранены"
+msgstr "Employee data retained"
+
+msgid "Дата"
+msgstr "Date"
+
+msgid "Дата %{index}"
+msgstr "Date %{index}"
+
+msgid "Дата в выбранной неделе"
+msgstr "Date in selected week"
+
+msgid "Дата выдачи"
+msgstr "Issue date"
+
+msgid "Дата и время"
+msgstr "Date and time"
+
+msgid "Дата на неделе"
+msgstr "Date of the week"
+
+msgid "Дата окончания должна быть не раньше начала."
+msgstr "The end date should not be before the start."
+
+msgid "Дата первого повторения"
+msgstr "Date of first repetition"
+
+msgid "Дата, услуга и специалист, затем свободное время"
+msgstr "Date, service and specialist, then free time"
+
+msgid "Даты добавлены."
+msgstr "Dates added."
+
+msgid "Даты занятий"
+msgstr "Class dates"
+
+msgid "Даты занятий ·"
+msgstr "Class dates ·"
+
+msgid "Даты изменились. Проверьте список и подтвердите замену заново."
+msgstr "Dates have changed. Check the list and confirm the replacement again."
+
+msgid "Действие недоступно в текущее время."
+msgstr "The action is not available at the current time."
+
+msgid "Действие недоступно для этого визита. Проверьте права, время и состояние записи."
+msgstr "The action is unavailable for this visit."
+
+msgid "Действие недоступно. Обновите карточку визита."
+msgstr "Update your visit card."
+
+msgid "Действие пока недоступно по времени визита."
+msgstr "The action is not yet available at the time of the visit."
+
+msgid "Действия"
+msgstr "Actions"
+
+msgid "Действия · "
+msgstr "Actions "
+
+msgid "Действия свободного времени"
+msgstr "Free-time activities"
+
+msgid "Действия со временем"
+msgstr "Actions over time"
+
+msgid "Действует"
+msgstr "Active"
+
+msgid "Действует до"
+msgstr "Acts until"
+
+msgid "Действует по"
+msgstr "It's acting on"
+
+msgid "Действует с"
+msgstr "Effective from"
+
+msgid "Декабрь"
+msgstr "December"
+
+msgid "День"
+msgstr "Afternoon"
+
+msgid "День визита"
+msgstr "Day of visit"
+
+msgid "День журнала уже прошёл. Ближайшая дата поиска —"
+msgstr "This calendar date is in the past. The earliest search date is"
+
+msgid "Детали"
+msgstr "Details"
+
+msgid "Детали занятия"
+msgstr "Class details"
+
+msgid "Детали записи"
+msgstr "Booking details"
+
+msgid "Динамика показателей"
+msgstr "Dynamics of indicators"
+
+msgid "Длительность"
+msgstr "Duration"
+
+msgid "Длительность у специалиста, мин"
+msgstr "Duration in a specialist, mines"
+
+msgid "Длительность, мин"
+msgstr "Duration, mines"
+
+msgid "Для включения нужен активный магазин."
+msgstr "You need an active store to turn on."
+
+msgid "Для встраивания оператору нужно разрешить адрес внешнего сайта."
+msgstr "For embedding, the operator needs to allow the address of the external site."
+
+msgid "Для выбранного вида продажа по ссылке недоступна."
+msgstr "For the selected type, the sale by link is not available."
+
+msgid "Для выбранных клиентов скидок пока нет."
+msgstr "There are no discounts for selected customers yet."
+
+msgid "Для групповой записи подключите модуль «Групповые занятия»."
+msgstr "For group booking, connect the module \"Group classes\"."
+
+msgid "Для доступа в другую организацию подтвердите почту через «Не помню пароль», затем откройте приглашение снова."
+msgstr "To access another organization, confirm the email via “I don’t remember the password”, then open the invitation again."
+
+msgid "Для загрузки нужно активное подключение Директа."
+msgstr "To download you need an active connection Direct."
+
+msgid "Для импорта нужно активное подключение Директа."
+msgstr "For import, an active connection of Direct is required."
+
+msgid "Для исправления дождитесь сверки платежа."
+msgstr "To correct, wait for the reconciliation of payment."
+
+msgid "Для каждого согласия нужен текст и, при наличии ссылки, HTTPS-адрес."
+msgstr "For each consent, you need text and, if there is a link, an HTTPS address."
+
+msgid "Для клиентов периода прежних подтверждённых явок не найдено."
+msgstr "No previous confirmed appearances have been found for clients."
+
+msgid "Для обязательного подтверждения включите доступный звонок, SMS, VK ID или Telegram Login."
+msgstr "For mandatory confirmation, enable an available call, SMS, VK ID or Telegram Login."
+
+msgid "Для онлайн-записи услуги не открыты"
+msgstr "Services are not open for online booking"
+
+msgid "Для оплаченного визита сервер проверит условия переноса и перенесёт оплату при подтверждении."
+msgstr "For a paid visit, the server will check the terms of the transfer and will transfer the payment upon confirmation."
+
+msgid "Для партнёрской площадки укажите её в качестве источника и передайте ссылку на выбранную опубликованную форму."
+msgstr "For the partner platform, specify it as the source and send a link to the selected published form."
+
+msgid "Для переноса оплаченного визита выберите равнозначную запись до его начала."
+msgstr "To reschedule a paid visit, select an equivalent entry before it begins."
+
+msgid "Для предоплаты применяются условия записи."
+msgstr "For prepayment, the booking conditions apply."
+
+msgid "Для приглашения требуется опубликованная форма записи."
+msgstr "The invitation requires a published booking form."
+
+msgid "Для снятия смены нужен код из письма."
+msgstr "Enter the code sent by email to cancel the shift."
+
+msgid "Для этого начала нет свободного окна в текущей выборке."
+msgstr "No available slot matches this start time and selection."
+
+msgid "Для этой карточки уже есть действующее приглашение."
+msgstr "There is already a valid invitation for this card."
+
+msgid "До"
+msgstr "Until"
+
+msgid "До 5000 символов."
+msgstr "Up to 5,000 characters."
+
+msgid "Добавить"
+msgstr "Add"
+
+msgid "Добавить дату"
+msgstr "Add a date"
+
+msgid "Добавить даты"
+msgstr "Add dates"
+
+msgid "Добавить заметку"
+msgstr "Add a note"
+
+msgid "Добавить запрос"
+msgstr "Add a request"
+
+msgid "Добавить исполнителя"
+msgstr "Add staff member"
+
+msgid "Добавить категорию"
+msgstr "Add a category"
+
+msgid "Добавить клиента"
+msgstr "Add a client"
+
+msgid "Добавить маркетинговое согласие"
+msgstr "Add marketing consent"
+
+msgid "Добавить перерыв"
+msgstr "Add a break"
+
+msgid "Добавить правило"
+msgstr "Add a rule"
+
+msgid "Добавить премию"
+msgstr "Add a premium"
+
+msgid "Добавить рабочие дни"
+msgstr "Add working days"
+
+msgid "Добавить скидку"
+msgstr "Add a discount"
+
+msgid "Добавить смену, перерыв или исключение"
+msgstr "Add a change, break or exclusion"
+
+msgid "Добавить согласие"
+msgstr "Add consent"
+
+msgid "Добавить согласие на аналитику"
+msgstr "Add consent to analytics"
+
+msgid "Добавить сотрудника в расписание"
+msgstr "Add a staff member to the schedule"
+
+msgid "Добавить услугу"
+msgstr "Add service"
+
+msgid "Добавить филиал"
+msgstr "Add branch"
+
+msgid "Добавить целевую ссылку"
+msgstr "Add a targeted reference"
+
+msgid "Добавить штраф"
+msgstr "Add a fine"
+
+msgid "Добавляем…"
+msgstr "Add in..."
+
+msgid "Добавьте TXT"
+msgstr "Add TXT"
+
+msgid "Добавьте адрес, чтобы проверить подключение."
+msgstr "Add an address to check the connection."
+
+msgid "Добавьте добровольное согласие, чтобы включить аналитику."
+msgstr "Add voluntary consent to enable analytics."
+
+msgid "Добавьте категорию для первой услуги."
+msgstr "Add a category for the first service."
+
+msgid "Добавьте первого исполнителя."
+msgstr "Add the first staff member."
+
+msgid "Добавьте счётчик Метрики."
+msgstr "Add the Metrica counter."
+
+msgid "Дождитесь сверки платежа и повторите перенос."
+msgstr "Wait for the payment reconciliation and repeat the transfer."
+
+msgid "Долгота"
+msgstr "Longitude"
+
+msgid "Должность"
+msgstr "Position"
+
+msgid "Домен студии"
+msgstr "Studio domain"
+
+msgid "Доп. инфо"
+msgstr "Additional info"
+
+msgid "Дополнительная информация"
+msgstr "Supplementary information"
+
+msgid "Дополнительные фильтры"
+msgstr "Additional filters"
+
+msgid "Дополнительный контакт"
+msgstr "Additional contact"
+
+msgid "Допустимо до 100 поправок."
+msgstr "Up to 100 amendments are allowed."
+
+msgid "Доставка"
+msgstr "Delivery"
+
+msgid "Доставлено"
+msgstr "Delivered"
+
+msgid "Доставок по выбранным условиям нет."
+msgstr "There are no deliveries under the selected conditions."
+
+msgid "Доступ"
+msgstr "Access"
+
+msgid "Доступ владельца"
+msgstr "Access by the owner"
+
+msgid "Доступ владельца уже настроен. Обновите состояние."
+msgstr "Owner's access is set up. Update status."
+
+msgid "Доступ отозван"
+msgstr "Access withdrawn"
+
+msgid "Доступен адрес https://%{host}"
+msgstr "Available at https://%{host}"
+
+msgid "Доступна онлайн"
+msgstr "Available online"
+
+msgid "Доступно"
+msgstr "Available"
+
+msgid "Доступно посещений"
+msgstr "Visits available"
+
+msgid "Доступное время"
+msgstr "Time available"
+
+msgid "Доступные организации"
+msgstr "Accessible organizations"
+
+msgid "Доступный остаток"
+msgstr "Available balance"
+
+msgid "Доступных услуг нет."
+msgstr "No services available."
+
+msgid "Еженедельно"
+msgstr "Weekly"
+
+msgid "Если адрес подключён к кабинету, код отправлен."
+msgstr "If this address is linked to a workspace, a code has been sent."
+
+msgid "Если была предоплата, будет запущен полный возврат относящейся к визиту суммы."
+msgstr "If there was an advance payment, a full refund of the amount relating to the visit will be launched."
+
+msgid "Есть график"
+msgstr "Schedule set"
+
+msgid "Есть график / Нет графика"
+msgstr "There is a schedule / No schedule"
+
+msgid "Ещё"
+msgstr "More"
+
+msgid "Живой предпросмотр"
+msgstr "Live preview"
+
+msgid "Журнал"
+msgstr "Booking calendar"
+
+msgid "За весь период"
+msgstr "For the entire period"
+
+msgid "За выбранный период данных нет."
+msgstr "There are no data for the selected period."
+
+msgid "За выбранный период нет рассчитанных рабочих минут."
+msgstr "During the selected period, there are no calculated working minutes."
+
+msgid "За выбранный период событий нет."
+msgstr "There are no events during the selected period."
+
+msgid "За сколько часов"
+msgstr "How many hours?"
+
+msgid "За этот визит уже начислены бонусы."
+msgstr "Loyalty points have already been awarded for this visit."
+
+msgid "За этот расчётный период ревизий пока нет."
+msgstr "There are no audits yet during this calculation period."
+
+msgid "Завершение доступно после"
+msgstr "Completion is available after"
+
+msgid "Завершившихся абонементов за этот период нет."
+msgstr "No passes expired during this period."
+
+msgid "Завершите загрузку или отмените её, затем сохраните черновик."
+msgstr "Complete the download or cancel it, then save the draft."
+
+msgid "Завершить визит"
+msgstr "Conclude the visit"
+
+msgid "Завершён"
+msgstr "Completed"
+
+msgid "Завершённые"
+msgstr "Completed"
+
+msgid "Завершённых занятий за этот период нет."
+msgstr "There are no completed classes during this period."
+
+msgid "Завтра"
+msgstr "Tomorrow"
+
+msgid "Загружаем…"
+msgstr "Loading…"
+
+msgid "Загруженные расходы"
+msgstr "Expenditures overloaded"
+
+msgid "Загружено"
+msgstr "Loaded"
+
+msgid "Загрузите один файл."
+msgstr "Upload one file."
+
+msgid "Загрузите по одной фотографии."
+msgstr "Upload one photo each."
+
+msgid "Загрузить актуальную ревизию"
+msgstr "Download the current audit"
+
+msgid "Загрузить расходы"
+msgstr "Download the costs"
+
+msgid "Загрузить фотографию"
+msgstr "Upload a photo"
+
+msgid "Загрузка"
+msgstr "Utilization"
+
+msgid "Загрузка данных"
+msgstr "Loading data"
+
+msgid "Загрузка прервалась. Выберите файл ещё раз."
+msgstr "Download interrupted. Select the file again."
+
+msgid "Загрузка фотографии"
+msgstr "Uploading a photo"
+
+msgid "Загрузка…"
+msgstr "Loading..."
+
+msgid "Закрываем…"
+msgstr "Closing..."
+
+msgid "Закрытое время"
+msgstr "Blocked time"
+
+msgid "Закрыть"
+msgstr "Close"
+
+msgid "Закрыть ведомость"
+msgstr "Close the statement"
+
+msgid "Закрыть визит"
+msgstr "Close the visit"
+
+msgid "Закрыть занятие"
+msgstr "Close the class"
+
+msgid "Закрыть запрос"
+msgstr "Close the request"
+
+msgid "Закрыть запрос в листе ожидания?"
+msgstr "Close the request on the waiting list?"
+
+msgid "Закрыть новую запись"
+msgstr "Close new booking"
+
+msgid "Закрыть расчёт"
+msgstr "Close the calculation"
+
+msgid "Закрыть смену и отменить записи"
+msgstr "Close shift and cancel bookings"
+
+msgid "Заменено"
+msgstr "Replaced"
+
+msgid "Заменить ссылку"
+msgstr "Replace the reference"
+
+msgid "Заменить ссылку? Прежняя подписка перестанет обновляться."
+msgstr "Replace the link? The previous subscription will no longer be updated."
+
+msgid "Заменить тренера"
+msgstr "Replace the coach"
+
+msgid "Заменить фотографию"
+msgstr "Replace the photo"
+
+msgid "Заметка"
+msgstr "Note"
+
+msgid "Заметка добавлена."
+msgstr "Note added."
+
+msgid "Заметка сохранена."
+msgstr "Note retained."
+
+msgid "Заметки"
+msgstr "Notes"
+
+msgid "Заметки к занятию"
+msgstr "Class notes"
+
+msgid "Заметок пока нет."
+msgstr "No notes yet."
+
+msgid "Занятие"
+msgstr "Class"
+
+msgid "Занятие отменено."
+msgstr "Class is cancelled."
+
+msgid "Занятие №%{item_session_id}"
+msgstr "Occupation No%{item_session_id}"
+
+msgid "Занятий одной услуги за запись"
+msgstr "Classes of the same service per booking"
+
+msgid "Занятия"
+msgstr "Classes"
+
+msgid "Занятия и свободные места по датам"
+msgstr "Classes and vacant places by date"
+
+msgid "Занятия недоступны."
+msgstr "Classes are not available."
+
+msgid "Занятия созданы."
+msgstr "Classes are set."
+
+msgid "Занято"
+msgstr "Booked"
+
+msgid "Занято, мин"
+msgstr "Booked, min"
+
+msgid "Запасной цвет фона"
+msgstr "Background color"
+
+msgid "Записан"
+msgstr "Booked"
+
+msgid "Записано согласие клиента"
+msgstr "Client's consent recorded"
+
+msgid "Записать"
+msgstr "Book"
+
+msgid "Записать участника"
+msgstr "Book participant"
+
+msgid "Записей по выбранным фильтрам нет."
+msgstr "No bookings match these filters."
+
+msgid "Записей пока нет."
+msgstr "No bookings yet."
+
+msgid "Записи"
+msgstr "Bookings"
+
+msgid "Записи за это время сначала нужно перенести на другое время или к другому сотруднику."
+msgstr "First move bookings for this period to another time or staff member."
+
+msgid "Записи кампаний"
+msgstr "Campaign bookings"
+
+msgid "Записываем…"
+msgstr "Booking…"
+
+msgid "Запись"
+msgstr "Booking"
+
+msgid "Запись изменилась. Проверьте её в журнале и повторите перенос."
+msgstr "Check it in the log and repeat the transfer."
+
+msgid "Запись клиента"
+msgstr "Client booking"
+
+msgid "Запись недоступна в выбранном филиале."
+msgstr "Booking is not available at the selected branch."
+
+msgid "Запись недоступна."
+msgstr "Booking unavailable."
+
+msgid "Запись отменена"
+msgstr "Booking cancelled"
+
+msgid "Запись перенесена"
+msgstr "Booking rescheduled"
+
+msgid "Запись подтверждена"
+msgstr "Booking confirmed"
+
+msgid "Запись создана"
+msgstr "Booking created"
+
+msgid "Запись уже изменили. Откройте панель заново."
+msgstr "The booking has already been changed. Open the panel again."
+
+msgid "Запись №"
+msgstr "Booking #"
+
+msgid "Запись №%{item_booking_id}"
+msgstr "Booking #%{item_booking_id}"
+
+msgid "Заполните даты занятий."
+msgstr "Fill out the class dates."
+
+msgid "Заполните поле."
+msgstr "Fill the field."
+
+msgid "Заполнить область"
+msgstr "Fill in the area"
+
+msgid "Заполняемость"
+msgstr "Occupancy"
+
+msgid "Заполняемость групп"
+msgstr "Group occupancy"
+
+msgid "Запрашиваем…"
+msgstr "Request..."
+
+msgid "Запрос добавлен."
+msgstr "Request added."
+
+msgid "Запрос закрыт."
+msgstr "Request closed."
+
+msgid "Запрос на загрузку расходов поставлен в очередь."
+msgstr "The request for cost loading has been put in line."
+
+msgid "Запросите новый код подтверждения."
+msgstr "Request a new confirmation code."
+
+msgid "Запросить новый код"
+msgstr "Request a new code"
+
+msgid "Запрошен адрес https://"
+msgstr "Requested address https://"
+
+msgid "Запускаем…"
+msgstr "Starting…"
+
+msgid "Запустить для"
+msgstr "Launch for"
+
+msgid "Запущен импорт Excel"
+msgstr "Excel Import Launched"
+
+msgid "Зарегистрировать магазин"
+msgstr "Register a store"
+
+msgid "Зарегистрировать чек"
+msgstr "Register receipt"
+
+msgid "Зарезервировано"
+msgstr "Reserved"
+
+msgid "Зарезервировать"
+msgstr "Reserve"
+
+msgid "Затемнение, %"
+msgstr "Darkening, %"
+
+msgid "Зафиксировать"
+msgstr "Lock down"
+
+msgid "Зафиксировать и скрыть шаг"
+msgstr "Lock and hide the step"
+
+msgid "Зафиксировать расчёт"
+msgstr "Set the calculation"
+
+msgid "Зачёт"
+msgstr "Credit"
+
+msgid "Зачёт сертификата"
+msgstr "Redeem gift certificate"
+
+msgid "Заявка на https://%{host} передана оператору."
+msgstr "The request for https://%{host} was sent to the operator."
+
+msgid "Звонок"
+msgstr "Phone call"
+
+msgid "Здесь хранятся расчёты. Выплаты проводятся отдельно."
+msgstr "It's where the calculations are stored. The payments are made separately."
+
+msgid "Значение уже используется."
+msgstr "The value is already in use."
+
+msgid "Значения графика в таблице"
+msgstr "Values of the schedule in the table"
+
+msgid "Значения по интервалам"
+msgstr "Values by interval"
+
+msgid "Идентификатор чека"
+msgstr "Receipt ID"
+
+msgid "Идёт отмена занятия."
+msgstr "Class is being canceled."
+
+msgid "Изменена карточка клиента"
+msgstr "Changed customer card"
+
+msgid "Изменение сотрудника недоступно"
+msgstr "Employee Change Unavailable"
+
+msgid "Изменения в комментарии будут потеряны."
+msgstr "Changes to the comment will be lost."
+
+msgid "Изменения не сохранены"
+msgstr "Changes not saved"
+
+msgid "Изменения применяются к новым предложениям времени. Условия действующих записей сохраняются."
+msgstr "The changes apply to new time sentences. The terms of the existing records are retained."
+
+msgid "Изменить"
+msgstr "Edit"
+
+msgid "Изменить время для онлайн-записи"
+msgstr "Change the time for online booking"
+
+msgid "Изменить клиента"
+msgstr "Change the client"
+
+msgid "Изменить рабочее время"
+msgstr "Change working hours"
+
+msgid "Изменён комментарий к визиту"
+msgstr "Modified comment on the visit"
+
+msgid "Изменён статус посещения"
+msgstr "Attendance status changed"
+
+msgid "Измерять воронку после согласия клиента"
+msgstr "Measure the funnel after the consent of the client"
+
+msgid "Изображение больше 32 мегапикселей."
+msgstr "Image over 32 megapixels."
+
+msgid "Изображение повреждено или не поддерживается."
+msgstr "The image is damaged or not maintained."
+
+msgid "Или повторять по дням недели"
+msgstr "Or repeat it every day of the week"
+
+msgid "Импорт"
+msgstr "Import"
+
+msgid "Импорт обрабатывается."
+msgstr "Imports are being processed."
+
+msgid "Импорт №"
+msgstr "Imports No"
+
+msgid "Имя"
+msgstr "Name"
+
+msgid "Имя владельца"
+msgstr "Name of owner"
+
+msgid "Имя и телефон нужны для создания записи. Email для писем подтверждается отдельно."
+msgstr "A name and phone number are required to book. The email address for notifications is verified separately."
+
+msgid "Имя или полный телефон"
+msgstr "Name or full phone"
+
+msgid "Имя или телефон"
+msgstr "Name or telephone"
+
+msgid "Имя или фамилия"
+msgstr "Name or surname"
+
+msgid "Имя исполнителя"
+msgstr "Staff member's name"
+
+msgid "Имя клиента"
+msgstr "Client name"
+
+msgid "Имя переменной"
+msgstr "Variable name"
+
+msgid "Имя переменной на сервере — RITMICA_YANDEX_"
+msgstr "The name of the server variable is RITMICA_YANDEX_"
+
+msgid "Имя переменной с ключом"
+msgstr "The name of the variable with the key"
+
+msgid "Имя переменной с учётными данными"
+msgstr "The name of the variable with accounting data"
+
+msgid "Имя поддомена"
+msgstr "Subdomain name"
+
+msgid "Имя получателя"
+msgstr "Name of recipient"
+
+msgid "Имя сотрудника"
+msgstr "Name of staff member"
+
+msgid "Индивидуальная"
+msgstr "Individual"
+
+msgid "Индивидуальная запись · услуга или специалист → время."
+msgstr "Individual entry · service or specialist → time."
+
+msgid "Индивидуальные визиты"
+msgstr "Individual visits"
+
+msgid "Инициатор"
+msgstr "Initiator"
+
+msgid "Интервал"
+msgstr "Interval"
+
+msgid "Интервал, недель"
+msgstr "Interval, weeks"
+
+msgid "Интервалы дня"
+msgstr "Day intervals"
+
+msgid "Информация"
+msgstr "Information"
+
+msgid "Информация о записи"
+msgstr "Booking information"
+
+msgid "Исключить"
+msgstr "Delete"
+
+msgid "Исключить из подбора «Любой специалист»"
+msgstr "Exclude from the selection of \"Any specialist\""
+
+msgid "Исполнители"
+msgstr "Staff"
+
+msgid "Исполнитель"
+msgstr "Staff member"
+
+msgid "Исправить результат"
+msgstr "Correct the result"
+
+msgid "Исправить явку"
+msgstr "Correct turnout"
+
+msgid "Исправлен итог посещения"
+msgstr "Corrected outcome of the visit"
+
+msgid "Истекло"
+msgstr "Expired"
+
+msgid "История"
+msgstr "History"
+
+msgid "История визита"
+msgstr "History of the visit"
+
+msgid "История визитов"
+msgstr "History of visits"
+
+msgid "История операций"
+msgstr "History of operations"
+
+msgid "История подключений"
+msgstr "Connection history"
+
+msgid "История расчётов"
+msgstr "Payroll history"
+
+msgid "История согласий"
+msgstr "History of consent"
+
+msgid "Источник"
+msgstr "Source"
+
+msgid "Источник ссылки"
+msgstr "Source of reference"
+
+msgid "Источники записи"
+msgstr "Booking sources"
+
+msgid "Источники и расходы"
+msgstr "Sources and expenditures"
+
+msgid "Источников за выбранный период нет."
+msgstr "There are no sources for the selected period."
+
+msgid "Истёк"
+msgstr "Expired"
+
+msgid "Исходная сумма"
+msgstr "Reference amount"
+
+msgid "Исходная цена"
+msgstr "Reference price"
+
+msgid "Исходные визиты"
+msgstr "Initial visits"
+
+msgid "Исчерпан"
+msgstr "Used up"
+
+msgid "Итог"
+msgstr "Outcome"
+
+msgid "Итог расчёта"
+msgstr "Outcome of calculation"
+
+msgid "Итого"
+msgstr "Total"
+
+msgid "Итого по выбранным филиалам"
+msgstr "Total of selected branches"
+
+msgid "Ищем…"
+msgstr "Looking for"
+
+msgid "Июль"
+msgstr "July"
+
+msgid "Июнь"
+msgstr "June"
+
+msgid "К воронке"
+msgstr "To the funnel"
+
+msgid "К доставкам"
+msgstr "To deliveries"
+
+msgid "К истории операций"
+msgstr "Operations history"
+
+msgid "К клиентской базе"
+msgstr "To the customer base"
+
+msgid "К началу"
+msgstr "To the beginning"
+
+msgid "К оплате"
+msgstr "Amount due"
+
+msgid "К организации"
+msgstr "Towards organization"
+
+msgid "К организациям"
+msgstr "To organizations"
+
+msgid "К отправке"
+msgstr "To be shipped"
+
+msgid "К поиску"
+msgstr "To the search"
+
+msgid "К сегменту"
+msgstr "To the segment"
+
+msgid "К списку"
+msgstr "Back to list"
+
+msgid "К черновикам"
+msgstr "To the drafts"
+
+msgid "Кабинет"
+msgstr "Cabinet"
+
+msgid "Кабинет подключён"
+msgstr "Workspace connected"
+
+msgid "Кабинет создан"
+msgstr "Cabinet set up"
+
+msgid "Кадр обложки"
+msgstr "Cover frame"
+
+msgid "Кадр фоновой фотографии"
+msgstr "Background photo frame"
+
+msgid "Каждые, недель"
+msgstr "Every week, weeks"
+
+msgid "Как в услуге"
+msgstr "Use service settings"
+
+msgid "Как клиент записывается"
+msgstr "How clients book"
+
+msgid "Какие занятия"
+msgstr "What classes?"
+
+msgid "Какую форму записи создать?"
+msgstr "What form of booking do you create?"
+
+msgid "Календарь визитов"
+msgstr "Calendar of visits"
+
+msgid "Кампании"
+msgstr "Campaigns"
+
+msgid "Кампаний пока нет."
+msgstr "No campaigns yet."
+
+msgid "Кампания"
+msgstr "Campaign"
+
+msgid "Кампания №"
+msgstr "Campaign No"
+
+msgid "Канал"
+msgstr "Canal"
+
+msgid "Канал кампаний отключён."
+msgstr "The campaign channel is off."
+
+msgid "Канал не настроен"
+msgstr "Channel's not set up"
+
+msgid "Канал отключён"
+msgstr "The channel is down"
+
+msgid "Каналы маркетинговых кампаний"
+msgstr "Marketing Campaign Channels"
+
+msgid "Карта"
+msgstr "Map"
+
+msgid "Карточка визита"
+msgstr "Visit card"
+
+msgid "Карточка занятия"
+msgstr "Class card"
+
+msgid "Карточка исполнителя"
+msgstr "Staff profile"
+
+msgid "Карточка клиента"
+msgstr "Client card"
+
+msgid "Карточка организации"
+msgstr "Organization card"
+
+msgid "Карточка сотрудника"
+msgstr "Staff member card"
+
+msgid "Карточку изменили в другом окне. Сверьте текущие данные перед сохранением."
+msgstr "The card was changed in another window, so check the current data before saving it."
+
+msgid "Карты"
+msgstr "Maps"
+
+msgid "Касса · "
+msgstr "Cash register "
+
+msgid "Категории"
+msgstr "Categories"
+
+msgid "Категории клиентов"
+msgstr "Categories of customers"
+
+msgid "Категории услуг"
+msgstr "Service categories"
+
+msgid "Категорий пока нет."
+msgstr "No categories yet."
+
+msgid "Категория"
+msgstr "Category"
+
+msgid "Категория и этап клиента"
+msgstr "Category and stage of the client"
+
+msgid "Категория и этап сохранены."
+msgstr "Category and stage maintained."
+
+msgid "Категория сохранена."
+msgstr "Category retained."
+
+msgid "Квадратный PNG, JPEG или WebP · от 128 × 128 px · до 4 МиБ"
+msgstr "Square PNG, JPEG or WebP · 128 × 128 px · to 4 MiB"
+
+msgid "Классическая"
+msgstr "Classical"
+
+msgid "Классическая форма"
+msgstr "Classical form"
+
+msgid "Клиент"
+msgstr "Client"
+
+msgid "Клиент выбирает"
+msgstr "The client chooses"
+
+msgid "Клиент выбирает время"
+msgstr "The client chooses time"
+
+msgid "Клиент выбирает конкретного специалиста"
+msgstr "The client selects a specific specialist"
+
+msgid "Клиент и услуга"
+msgstr "Client and service"
+
+msgid "Клиент сохранён."
+msgstr "Client saved."
+
+msgid "Клиентов"
+msgstr "Clients"
+
+msgid "Клиентов нет"
+msgstr "No clients"
+
+msgid "Клиентская база"
+msgstr "Client directory"
+
+msgid "Клиентская база с контактами"
+msgstr "Customer base with contacts"
+
+msgid "Клиенты"
+msgstr "Clients"
+
+msgid "Клиенты не найдены."
+msgstr "No customers found."
+
+msgid "Клиенты с подтверждённой явкой"
+msgstr "Customers with confirmed turnout"
+
+msgid "Ключевое слово"
+msgstr "Keyword"
+
+msgid "Кнопка"
+msgstr "Button"
+
+msgid "Код НДС для провайдера"
+msgstr "VAT code for the provider"
+
+msgid "Код действия"
+msgstr "Code of operation"
+
+msgid "Код для сайта"
+msgstr "Code for the site"
+
+msgid "Код из письма"
+msgstr "Email verification code"
+
+msgid "Код отправлен на почту."
+msgstr "A verification code has been emailed to you."
+
+msgid "Код подтверждения"
+msgstr "Confirmation code"
+
+msgid "Количество"
+msgstr "Number of"
+
+msgid "Количество занятий"
+msgstr "Number of classes"
+
+msgid "Количество посещений"
+msgstr "Number of visits"
+
+msgid "Колонки: customer_id, service_id, performer_id, starts_at, session_id"
+msgstr "Columns: customer_id, service_id, staff member_id, start_at, session_id"
+
+msgid "Колонки: name, phone"
+msgstr "Columns: name, phone"
+
+msgid "Команда"
+msgstr "Team"
+
+msgid "Команда с этим номером уже выполнена. Откройте актуальные данные."
+msgstr "The command with this number has already been executed. Open the current data."
+
+msgid "Команда уже принята с другими данными. Откройте действие заново."
+msgstr "The command has already been received with other data. Open the action again."
+
+msgid "Комментарий"
+msgstr "Comment"
+
+msgid "Комментарий изменён"
+msgstr "Comment modified"
+
+msgid "Комментарий к записи"
+msgstr "Booking note"
+
+msgid "Комментарий очищен"
+msgstr "Comment cleared"
+
+msgid "Комментарий сохранён."
+msgstr "Comment retained."
+
+msgid "Комментария пока нет."
+msgstr "No comment yet."
+
+msgid "Компьютер"
+msgstr "Computer"
+
+msgid "Компьютер · 1440 × 900"
+msgstr "Computer · 1440×900"
+
+msgid "Конверсии"
+msgstr "Conversions"
+
+msgid "Контакты"
+msgstr "Contact details"
+
+msgid "Контакты для сообщений"
+msgstr "Contacts for communications"
+
+msgid "Контакты и согласия"
+msgstr "Contact and consent"
+
+msgid "Контейнер"
+msgstr "Container"
+
+msgid "Конфликт времени"
+msgstr "Conflict of time"
+
+msgid "Копировать"
+msgstr "Copy"
+
+msgid "Корень сайта останется недоступным до назначения другой основной формы."
+msgstr "The root of the site will remain inaccessible until another primary form is assigned."
+
+msgid "Короткий пошаговый"
+msgstr "Short step by step"
+
+msgid "Коррекция"
+msgstr "Correction"
+
+msgid "Курс или серия"
+msgstr "Course or series"
+
+msgid "Курсы и серии"
+msgstr "Courses and series"
+
+msgid "Лист ожидания"
+msgstr "Waiting list"
+
+msgid "Логин Директа"
+msgstr "Direct's Login"
+
+msgid "Логотип"
+msgstr "Logo"
+
+msgid "Лояльность"
+msgstr "Loyalty"
+
+msgid "Любой"
+msgstr "Any"
+
+msgid "Магазин"
+msgstr "Shop"
+
+msgid "Магазин продавца"
+msgstr "Seller's shop"
+
+msgid "Магазины"
+msgstr "Shops"
+
+msgid "Магазины ещё не подключены."
+msgstr "Stores are not connected yet."
+
+msgid "Магазины организации"
+msgstr "Organization's stores"
+
+msgid "Май"
+msgstr "May"
+
+msgid "Макет сайта"
+msgstr "Web site layout"
+
+msgid "Маркетинг"
+msgstr "Marketing"
+
+msgid "Маркетинговое согласие"
+msgstr "Marketing consent"
+
+msgid "Март"
+msgstr "March"
+
+msgid "Масштаб"
+msgstr "Scope"
+
+msgid "Масштаб журнала"
+msgstr "Scope of the journal"
+
+msgid "Масштаб, %"
+msgstr "Scale, %"
+
+msgid "Меню"
+msgstr "Menu"
+
+msgid "Меню «Время / Услуга / Специалист» или свой порядок шагов"
+msgstr "Menu \"Time / Service / Specialist\" or your own order of steps"
+
+msgid "Меню аккаунта"
+msgstr "Account menu"
+
+msgid "Мест"
+msgstr "Places"
+
+msgid "Мест на одно занятие"
+msgstr "Seats per class"
+
+msgid "Мест нет."
+msgstr "No seats."
+
+msgid "Мест нет. Состав обновлён."
+msgstr "No seats, lineup updated."
+
+msgid "Место уже занято или недоступно."
+msgstr "The seat is already occupied or unavailable."
+
+msgid "Месяц"
+msgstr "Month"
+
+msgid "Метка кампании"
+msgstr "Campaign tag"
+
+msgid "Метки кампании"
+msgstr "Campaign tags"
+
+msgid "Минимальный размер 640 × 360."
+msgstr "Minimum size is 640×360."
+
+msgid "Минимум до начала, мин"
+msgstr "At least before the start, min"
+
+msgid "Минимум до самостоятельной отмены, мин"
+msgstr "Minimum until self-cancellation, min"
+
+msgid "Модуль отключён для организации."
+msgstr "The module is offline for the organization."
+
+msgid "Можно использовать абонемент"
+msgstr "Membership passes accepted"
+
+msgid "Можно совмещать"
+msgstr "You can combine"
+
+msgid "Мой график"
+msgstr "My schedule"
+
+msgid "Мой филиал"
+msgstr "My branch"
+
+msgid "Мятный"
+msgstr "Mint"
+
+msgid "НДС"
+msgstr "VAT"
+
+msgid "НДС в расходах · RUB"
+msgstr "VAT in expenditures · RUB"
+
+msgid "На выбранный день нет правил."
+msgstr "There are no rules for the chosen day."
+
+msgid "На выпуске"
+msgstr "Awaiting publication"
+
+msgid "На сверке"
+msgstr "Under review"
+
+msgid "На сегодня нет подходящих окон для заявок."
+msgstr "There are currently no suitable windows for applications."
+
+msgid "На это время нет свободного окна."
+msgstr "There's no free window at this time."
+
+msgid "На этот день визитов нет"
+msgstr "There are no visits this day"
+
+msgid "На этот день свободных окон нет."
+msgstr "There are no free windows for this day."
+
+msgid "На эту неделю визитов нет"
+msgstr "No visits this week"
+
+msgid "На эту неделю занятий нет."
+msgstr "There's no class this week."
+
+msgid "На эту неделю свободных окон нет."
+msgstr "There are no windows open this week."
+
+msgid "Назад"
+msgstr "Back"
+
+msgid "Назад к действиям"
+msgstr "Back to action"
+
+msgid "Назад к настройкам"
+msgstr "Back to settings"
+
+msgid "Название"
+msgstr "Title:"
+
+msgid "Название для онлайн-записи на английском"
+msgstr "Title for online booking in English"
+
+msgid "Название для оператора"
+msgstr "Name for operator"
+
+msgid "Название категории"
+msgstr "Name of category"
+
+msgid "Название организации"
+msgstr "Name of organization"
+
+msgid "Название сегмента"
+msgstr "Name of the segment"
+
+msgid "Название филиала"
+msgstr "Name of branch"
+
+msgid "Название формы"
+msgstr "Name of form"
+
+msgid "Назначения и цены ·"
+msgstr "Appointments and prices ·"
+
+msgid "Назначить в филиал"
+msgstr "Appoint a branch"
+
+msgid "Назначить исполнителя в филиал"
+msgstr "Appoint an executor to a branch"
+
+msgid "Назначить основной адрес?"
+msgstr "Assign a primary address?"
+
+msgid "Назначить услугу"
+msgstr "Assign a service"
+
+msgid "Назначить услугу и цену"
+msgstr "Assign service and price"
+
+msgid "Назначьте услугу тренеру в этом филиале."
+msgstr "Assign a service to a trainer in this branch."
+
+msgid "Найти"
+msgstr "Search"
+
+msgid "Найти время"
+msgstr "Find time"
+
+msgid "Найти клиента"
+msgstr "Find client"
+
+msgid "Найти клиента в филиале"
+msgstr "Find a client in the branch"
+
+msgid "Найти окна"
+msgstr "Find the windows"
+
+msgid "Напоминание"
+msgstr "Reminder"
+
+msgid "Направьте домен на"
+msgstr "Direct the domain to"
+
+msgid "Наследует цвет акцента"
+msgstr "Inherits accent color"
+
+msgid "Настраиваемая"
+msgstr "Adjustable"
+
+msgid "Настраиваемая форма"
+msgstr "Customizable form"
+
+msgid "Настраивать служебные уведомления"
+msgstr "Set up service notifications"
+
+msgid "Настроен"
+msgstr "Configured"
+
+msgid "Настроить"
+msgstr "Set up"
+
+msgid "Настроить адрес сайта"
+msgstr "Set up a website address"
+
+msgid "Настроить график работы"
+msgstr "Set up a work schedule"
+
+msgid "Настроить кадр"
+msgstr "Customize the frame"
+
+msgid "Настроить услуги"
+msgstr "Set up services"
+
+msgid "Настройка подключения отсутствует в защищённом хранилище."
+msgstr "Connection settings are not available in the secure storage."
+
+msgid "Настройки"
+msgstr "Settings"
+
+msgid "Настройки журнала"
+msgstr "Settings of the journal"
+
+msgid "Настройки записи"
+msgstr "Booking settings"
+
+msgid "Настройки канала сохранены."
+msgstr "Channel settings saved."
+
+msgid "Настройки онлайн-записи"
+msgstr "Online booking settings"
+
+msgid "Настройки подключения"
+msgstr "Connection settings"
+
+msgid "Настройки сотрудника"
+msgstr "Staff settings"
+
+msgid "Начало"
+msgstr "Beginning"
+
+msgid "Начальный пароль (минимум 12 символов)"
+msgstr "Initial password (minimum 12 characters)"
+
+msgid "Начальный пароль должен содержать минимум 12 символов."
+msgstr "The initial password must contain a minimum of 12 characters."
+
+msgid "Начать импорт"
+msgstr "Start importing"
+
+msgid "Начислений пока нет."
+msgstr "No accruals yet."
+
+msgid "Начислить бонусы"
+msgstr "Award loyalty points"
+
+msgid "Начисляем…"
+msgstr "Applying credit…"
+
+msgid "Не выбран"
+msgstr "Not selected"
+
+msgid "Не выбраны"
+msgstr "Unselected"
+
+msgid "Не подключён"
+msgstr "Unconnected"
+
+msgid "Не подтверждено"
+msgstr "Not confirmed"
+
+msgid "Не помню пароль"
+msgstr "Forgot password?"
+
+msgid "Не пришёл"
+msgstr "No-show"
+
+msgid "Не связан"
+msgstr "Not connected"
+
+msgid "Не удалось выполнить действие. Проверьте данные и повторите."
+msgstr "Failed to perform the action. Check the data and repeat."
+
+msgid "Не удалось выполнить запрос. Повторите попытку."
+msgstr "I couldn't make the request. Try again."
+
+msgid "Не удалось загрузить данные кабинета."
+msgstr "Couldn't download the cabinet data."
+
+msgid "Не удалось загрузить данные."
+msgstr "Couldn't download the data."
+
+msgid "Не удалось загрузить данные. Повторите попытку."
+msgstr "Unable to load the information. Try again."
+
+msgid "Не удалось загрузить заметки."
+msgstr "Couldn't download the notes."
+
+msgid "Не удалось загрузить занятия."
+msgstr "Couldn't load the classes."
+
+msgid "Не удалось загрузить запись."
+msgstr "Could not load the booking."
+
+msgid "Не удалось загрузить клиентов."
+msgstr "Couldn't load the customers."
+
+msgid "Не удалось загрузить настройки. Повторите попытку."
+msgstr "I couldn't download the settings. Try again."
+
+msgid "Не удалось загрузить филиал."
+msgstr "Couldn't load the branch."
+
+msgid "Не удалось загрузить фото. Выберите файл ещё раз."
+msgstr "I couldn't upload the photo. Select the file again."
+
+msgid "Не удалось загрузить фотографию. Повторите попытку."
+msgstr "Couldn't upload the photo. Try again."
+
+msgid "Не удалось записать участника. Проверьте расписание и состав."
+msgstr "I couldn't get a member. Check the schedule and the lineup."
+
+msgid "Не удалось изменить режим записи на занятие."
+msgstr "We were unable to change the booking mode."
+
+msgid "Не удалось изменить статус записи."
+msgstr "The status of the booking could not be changed."
+
+msgid "Не удалось изменить статус."
+msgstr "Failed to change status."
+
+msgid "Не удалось открыть график сотрудника."
+msgstr "It was not possible to open the employee’s schedule."
+
+msgid "Не удалось отозвать ссылку."
+msgstr "Couldn't retract the link."
+
+msgid "Не удалось оформить. Проверьте клиента, параметры и права доступа."
+msgstr "I couldn't do it. Check the client, the settings and the access rights."
+
+msgid "Не удалось перенести запись"
+msgstr "Couldn't reschedule"
+
+msgid "Не удалось подтвердить сохранение. Повторите попытку."
+msgstr "Couldn't confirm preservation. Try again."
+
+msgid "Не удалось создать ссылку."
+msgstr "Couldn't create a link."
+
+msgid "Не удалось сохранить данные сотрудника"
+msgstr "It was not possible to save the employee data"
+
+msgid "Не удалось сохранить или загрузить данные. Проверьте введённые значения."
+msgstr "Couldn't save or download the data. Check the input values."
+
+msgid "Не удалось сохранить комментарий. Повторите попытку."
+msgstr "I couldn't save a comment. Try again."
+
+msgid "Не удалось сохранить. Проверьте поля, адреса и объём черновика."
+msgstr "I couldn't save it. Check the fields, addresses and volume of the draft."
+
+msgid "Не удалось сохранить. Проверьте права доступа."
+msgstr "Couldn't save it. Check the access rights."
+
+msgid "Недельная сетка"
+msgstr "Weekly grid"
+
+msgid "Неделя"
+msgstr "Week"
+
+msgid "Неполная история"
+msgstr "An incomplete story"
+
+msgid "Нет"
+msgstr "No"
+
+msgid "Нет графика"
+msgstr "No schedule"
+
+msgid "Нет данных"
+msgstr "No data"
+
+msgid "Нет данных для графика за выбранный период."
+msgstr "There is no data for the schedule for the selected period."
+
+msgid "Нет данных об оплатах за визиты выбранного периода."
+msgstr "There is no data on payments for visits of the selected period."
+
+msgid "Нет действующего согласия"
+msgstr "No valid consent"
+
+msgid "Нет доступа к разделу или операции."
+msgstr "No access to the partition or operation."
+
+msgid "Нет доступа к этому разделу."
+msgstr "There's no access to this section."
+
+msgid "Нет доступного адресата"
+msgstr "There is no available addressee"
+
+msgid "Нет доступных филиалов."
+msgstr "There are no branches available."
+
+msgid "Нет подтверждения сохранения. Повторите запрос с тем же ключом."
+msgstr "There's no confirmation of saving. Repeat the request with the same key."
+
+msgid "Нет подтверждённого контакта"
+msgstr "No confirmed contact"
+
+msgid "Нет согласия на маркетинг"
+msgstr "No consent to marketing"
+
+msgid "Нет сотрудников"
+msgstr "No staff"
+
+msgid "Нет черновиков подключения."
+msgstr "There are no drafts of connection."
+
+msgid "Неуволенные"
+msgstr "Undismissed"
+
+msgid "Неудаленные"
+msgstr "Unremoved"
+
+msgid "Неявка"
+msgstr "No-show"
+
+msgid "Неявки"
+msgstr "No-shows"
+
+msgid "Ниже: %{value1}"
+msgstr "Move down: %{value1}"
+
+msgid "Новая запись"
+msgstr "New booking"
+
+msgid "Новая кампания"
+msgstr "A new campaign"
+
+msgid "Новая категория"
+msgstr "New category"
+
+msgid "Новая организация"
+msgstr "New organization"
+
+msgid "Новая продажа"
+msgstr "New sale"
+
+msgid "Новое правило"
+msgstr "New rule"
+
+msgid "Новые"
+msgstr "New"
+
+msgid "Новые и повторные клиенты"
+msgstr "New and repeat customers"
+
+msgid "Новый"
+msgstr "New"
+
+msgid "Новый адрес https://"
+msgstr "New address https://"
+
+msgid "Новый вид"
+msgstr "New look"
+
+msgid "Новый клиент"
+msgstr "New client"
+
+msgid "Новый пароль"
+msgstr "New password"
+
+msgid "Новый пароль (минимум 12 символов)"
+msgstr "New password (at least 12 characters)"
+
+msgid "Новый результат:"
+msgstr "New result:"
+
+msgid "Новый тренер"
+msgstr "New coach"
+
+msgid "Новый тренер —"
+msgstr "The new coach"
+
+msgid "Номер магазина продавца"
+msgstr "Seller's shop number"
+
+msgid "Номер у провайдера"
+msgstr "ISP's number"
+
+msgid "Номер чека после фискализации"
+msgstr "Fiscal receipt number"
+
+msgid "Номинал"
+msgstr "Face value"
+
+msgid "Номинал чека"
+msgstr "Receipt amount"
+
+msgid "Номинал, ₽"
+msgstr "Nominal,  ⁇ "
+
+msgid "Ноябрь"
+msgstr "November"
+
+msgid "Нужен квадратный логотип от 128 × 128 px."
+msgstr "You need a square logo from 128 × 128 px."
+
+msgid "О студии"
+msgstr "About the studio"
+
+msgid "Обзор дня"
+msgstr "Day overview"
+
+msgid "Обзор дня недоступен."
+msgstr "Day review unavailable."
+
+msgid "Обложка в шапке"
+msgstr "Cover in a hat"
+
+msgid "Обложка выключена"
+msgstr "The cover is off"
+
+msgid "Обмен визитов с Excel"
+msgstr "Exchange of visits with Excel"
+
+msgid "Обмен клиентами с Excel"
+msgstr "Exchange of clients with Excel"
+
+msgid "Обмен с Excel"
+msgstr "Exchange with Excel"
+
+msgid "Обновить"
+msgstr "Update"
+
+msgid "Обновить доставку"
+msgstr "Update delivery"
+
+msgid "Обновить результат"
+msgstr "Update the result"
+
+msgid "Обновить состояние"
+msgstr "Update the state"
+
+msgid "Обновить ход операции"
+msgstr "Update the operation"
+
+msgid "Обновление отчёта"
+msgstr "Update of the report"
+
+msgid "Обработка логотипа…"
+msgstr "Logo handling..."
+
+msgid "Обработка фотографии…"
+msgstr "Photography processing..."
+
+msgid "Объект недоступен в выбранном филиале"
+msgstr "The object is not available in the selected branch"
+
+msgid "Объект недоступен в выбранном филиале."
+msgstr "The object is not available in the selected branch."
+
+msgid "Объект недоступен."
+msgstr "Subject inaccessible."
+
+msgid "Объект недоступен. Возможно, ваши права изменились."
+msgstr "It's unavailable. Your rights may have changed."
+
+msgid "Обычная запись"
+msgstr "Regular booking"
+
+msgid "Обычная оплата"
+msgstr "Normal pay"
+
+msgid "Обычный вход"
+msgstr "Regular entrance"
+
+msgid "Обязательная предоплата"
+msgstr "Mandatory advance payment"
+
+msgid "Обязательная предоплата 100%"
+msgstr "Mandatory advance payment 100%"
+
+msgid "Обязательно"
+msgstr "I'm sure"
+
+msgid "Обязательно: %{title}"
+msgstr "Definitely: %{title}"
+
+msgid "Обязательное согласие"
+msgstr "Mandatory consent"
+
+msgid "Обязательства изменились. Рассчитайте изменения заново."
+msgstr "Commitments have changed. Calculate the changes again."
+
+msgid "Однотонный"
+msgstr "Monotonous"
+
+msgid "Однотонный фон"
+msgstr "Monotonous background"
+
+msgid "Ожидает оплаты"
+msgstr "Awaiting payment"
+
+msgid "Ожидает подбора"
+msgstr "Waiting to be picked up"
+
+msgid "Ожидает подтверждения"
+msgstr "Waiting for confirmation"
+
+msgid "Ожидает принятия"
+msgstr "Waiting for adoption"
+
+msgid "Ожидает решения · предложено вернуть"
+msgstr "Awaiting the decision; Responding to the request"
+
+msgid "Ожидается"
+msgstr "Expected"
+
+msgid "Ожидание"
+msgstr "Waiting"
+
+msgid "Ожидающих оплат"
+msgstr "Waiting to be paid"
+
+msgid "Окна для индивидуальной записи"
+msgstr "Windows for individual booking"
+
+msgid "Окно ещё открыто"
+msgstr "The window is still open"
+
+msgid "Окно или форма недоступны"
+msgstr "Window or form not available"
+
+msgid "Окно уже занято или недоступно. Выберите другое время."
+msgstr "The window is already occupied or not available. Choose another time."
+
+msgid "Окончание"
+msgstr "Ending"
+
+msgid "Окончание срока, UTC"
+msgstr "End of term, UTC"
+
+msgid "Октябрь"
+msgstr "October"
+
+msgid "Онлайн"
+msgstr "Online"
+
+msgid "Онлайн-запись"
+msgstr "Online booking"
+
+msgid "Онлайн-запись и сайт"
+msgstr "Online booking and website"
+
+msgid "Онлайн-запись недоступна."
+msgstr "Online booking is unavailable."
+
+msgid "Онлайн-оплата"
+msgstr "Online payment"
+
+msgid "Оператор"
+msgstr "Operator"
+
+msgid "Операции"
+msgstr "Operations"
+
+msgid "Операции журнала"
+msgstr "Journal operations"
+
+msgid "Операций по выбранным условиям нет."
+msgstr "There are no operations under the selected conditions."
+
+msgid "Операцию не удалось выполнить. Повторите попытку."
+msgstr "The operation failed. Try again."
+
+msgid "Операция"
+msgstr "Operation"
+
+msgid "Операция импорта открыта."
+msgstr "Import operations are open."
+
+msgid "Операция недоступна для вашей роли."
+msgstr "The operation is unavailable for your role."
+
+msgid "Операция сохранена."
+msgstr "Transaction saved."
+
+msgid "Описание"
+msgstr "Description"
+
+msgid "Описание для онлайн-записи"
+msgstr "Description for online booking"
+
+msgid "Оплата"
+msgstr "Payment"
+
+msgid "Оплата визита"
+msgstr "Payment for the visit"
+
+msgid "Оплата на месте"
+msgstr "Payment on the spot"
+
+msgid "Оплата ожидается"
+msgstr "Payment expected"
+
+msgid "Оплата отменена"
+msgstr "Payment cancelled"
+
+msgid "Оплата подтверждена"
+msgstr "Payment confirmed"
+
+msgid "Оплата сверяется"
+msgstr "Payment is reconciled"
+
+msgid "Оплаты за визиты, начавшиеся в выбранном периоде, за вычетом возвратов по ним."
+msgstr "Payments for visits that began in the selected period, minus returns."
+
+msgid "Оплачено / покрыто"
+msgstr "Paid/covered"
+
+msgid "Опубликовать"
+msgstr "Publish"
+
+msgid "Опубликовать изменения"
+msgstr "Publish changes"
+
+msgid "Организации"
+msgstr "Organizations"
+
+msgid "Организации не найдены"
+msgstr "Organizations not found"
+
+msgid "Организация"
+msgstr "Organization"
+
+msgid "Организация и филиалы"
+msgstr "Organization and branches"
+
+msgid "Основание"
+msgstr "Reason"
+
+msgid "Основание согласования владельцем"
+msgstr "Grounds for Owner Consent"
+
+msgid "Основная"
+msgstr "Basic"
+
+msgid "Основная информация"
+msgstr "Basic information"
+
+msgid "Основной"
+msgstr "Basic"
+
+msgid "Основной язык"
+msgstr "Main language"
+
+msgid "Основной язык формы"
+msgstr "The primary language of the form"
+
+msgid "Оставить опубликованным"
+msgstr "Leave it published"
+
+msgid "Оставить текущий пароль"
+msgstr "Leave the current password"
+
+msgid "Ответ сервера потерян. Повторите отправку с теми же данными."
+msgstr "The server's response is lost. Re-send with the same data."
+
+msgid "Ответственное лицо"
+msgstr "The person in charge"
+
+msgid "Отзываем…"
+msgstr "Withdraw..."
+
+msgid "Отключайте подпись после согласования со студией."
+msgstr "Disable the signature after agreeing with the studio."
+
+msgid "Отключена"
+msgstr "Disabled"
+
+msgid "Отключено"
+msgstr "Disabled"
+
+msgid "Отключить"
+msgstr "Turn it off"
+
+msgid "Отключить подключение"
+msgstr "Disable the connection"
+
+msgid "Отключён"
+msgstr "Down"
+
+msgid "Откройте нужную версию и повторите действие."
+msgstr "Open the correct version and repeat the action."
+
+msgid "Открываем…"
+msgstr "Opening up."
+
+msgid "Открытие"
+msgstr "Opening"
+
+msgid "Открыть"
+msgstr "Open"
+
+msgid "Открыть визит"
+msgstr "Open a visit"
+
+msgid "Открыть визит: %{row_customer_name}"
+msgstr "Open visit for %{row_customer_name}"
+
+msgid "Открыть график"
+msgstr "Open the schedule"
+
+msgid "Открыть запрос"
+msgstr "Open the request"
+
+msgid "Открыть историю расчётов"
+msgstr "Discover the history of calculations"
+
+msgid "Открыть кабинет"
+msgstr "Open workspace"
+
+msgid "Открыть как клиент"
+msgstr "Open as a client"
+
+msgid "Открыть клиента"
+msgstr "Open client profile"
+
+msgid "Открыть корень сайта"
+msgstr "Open the root of the site"
+
+msgid "Открыть оплату"
+msgstr "Open payment"
+
+msgid "Открыть опубликованный сайт"
+msgstr "Open a published website"
+
+msgid "Открыть организацию"
+msgstr "Open the organization"
+
+msgid "Открыть платёж и обновить состояние"
+msgstr "Open payment and update the status"
+
+msgid "Открыть платёж №"
+msgstr "Open payment No"
+
+msgid "Открыть предпросмотр"
+msgstr "Open preview"
+
+msgid "Открыть предпросмотр в новой вкладке"
+msgstr "Open the preview in a new tab"
+
+msgid "Открыть страницу"
+msgstr "Open the page"
+
+msgid "Отмена"
+msgstr "Cancel"
+
+msgid "Отмена выполняется."
+msgstr "Cancellation is in progress."
+
+msgid "Отмена завершена"
+msgstr "Cancellation complete"
+
+msgid "Отмена завершена."
+msgstr "Cancellation complete."
+
+msgid "Отмена занятия ·"
+msgstr "Cancellation of the class"
+
+msgid "Отмена запущена."
+msgstr "Cancel's up and running."
+
+msgid "Отмена недоступна. Откройте визит для просмотра."
+msgstr "Cancellation unavailable. Open the visit for viewing."
+
+msgid "Отмена рабочего дня"
+msgstr "Abolition of the working day"
+
+msgid "Отмена уже началась или занятие закрыто."
+msgstr "The cancellation has already begun or the class is closed."
+
+msgid "Отмена участия"
+msgstr "Cancellation of participation"
+
+msgid "Отменено"
+msgstr "Cancelled"
+
+msgid "Отменить"
+msgstr "Cancel"
+
+msgid "Отменить визит"
+msgstr "Cancel the visit"
+
+msgid "Отменить загрузку"
+msgstr "Cancel download"
+
+msgid "Отменить занятие"
+msgstr "Cancel class"
+
+msgid "Отменить рабочий день"
+msgstr "Cancel working hours"
+
+msgid "Отменить участие"
+msgstr "Cancel participation"
+
+msgid "Отменить участие: %{row_name}?"
+msgstr "Cancel participation for %{row_name}?"
+
+msgid "Отмены"
+msgstr "Cancellations"
+
+msgid "Отменяем…"
+msgstr "Cancel..."
+
+msgid "Отменён"
+msgstr "Cancelled"
+
+msgid "Отменённые"
+msgstr "Cancelled"
+
+msgid "Отметить готовность"
+msgstr "Commemorate readiness"
+
+msgid "Отметить посещение"
+msgstr "Celebrate the visit"
+
+msgid "Отметка"
+msgstr "Mark"
+
+msgid "Отметка недоступна. Откройте визит для просмотра."
+msgstr "The mark is unavailable. Open the visit for viewing."
+
+msgid "Отметка посещения изменена"
+msgstr "Visitation mark changed"
+
+msgid "Отметка сохранена."
+msgstr "Mark saved."
+
+msgid "Отметка явки исправлена."
+msgstr "Turnout mark corrected."
+
+msgid "Отмечена неявка"
+msgstr "Marked as a no-show"
+
+msgid "Отозвано"
+msgstr "Revoked"
+
+msgid "Отозвать доступ"
+msgstr "Withdraw access"
+
+msgid "Отозвать приглашение"
+msgstr "Withdraw the invitation"
+
+msgid "Отозвать ссылку"
+msgstr "Withdraw reference"
+
+msgid "Отозвать ссылку? Подписанный календарь перестанет получать обновления."
+msgstr "The signed calendar will no longer receive updates."
+
+msgid "Отправим код на почту из приглашения"
+msgstr "Send the code to the mail from the invitation"
+
+msgid "Отправим код подтверждения на указанный телефон или почту"
+msgstr "Send the confirmation code to the specified phone or mail"
+
+msgid "Отправить код подтверждения"
+msgstr "Send a confirmation code"
+
+msgid "Отправить повторно"
+msgstr "Resend"
+
+msgid "Отправить приглашение"
+msgstr "Send an invitation"
+
+msgid "Отправка"
+msgstr "Sending"
+
+msgid "Отправка кода временно недоступна."
+msgstr "The code is temporarily unavailable."
+
+msgid "Отправляем…"
+msgstr "Send out..."
+
+msgid "Отправляется"
+msgstr "Sending"
+
+msgid "Отчёт по филиалу"
+msgstr "Branch report"
+
+msgid "Оформить возврат"
+msgstr "Get a refund"
+
+msgid "Оформление"
+msgstr "Processing"
+
+msgid "Оформляем…"
+msgstr "Processing…"
+
+msgid "Оформлять ручные возвраты"
+msgstr "Manual returns"
+
+msgid "Ошибка"
+msgstr "Error"
+
+msgid "Ошибка возврата"
+msgstr "Return error"
+
+msgid "Ошибка загрузки. Повторите запрос."
+msgstr "Download error. Repeat request."
+
+msgid "Ошибка отправки"
+msgstr "Sending error"
+
+msgid "Ошибка проверки полей"
+msgstr "Field checking error"
+
+msgid "Ошибка соединения. Повторите запрос."
+msgstr "Connection error. Repeat request."
+
+msgid "Параметры"
+msgstr "Parameters"
+
+msgid "Пароль"
+msgstr "Password"
+
+msgid "Первая страница"
+msgstr "First page page page"
+
+msgid "Первый вид выбора филиала"
+msgstr "The first type of branch selection"
+
+msgid "Первый филиал"
+msgstr "First branch"
+
+msgid "Передавать конверсии в Метрику организации после согласия клиента"
+msgstr "Transfer conversions to an organization’s metric after the customer’s consent"
+
+msgid "Передано оператору"
+msgstr "Transmitted to the operator"
+
+msgid "Передать оператору"
+msgstr "Transmit it to the operator"
+
+msgid "Передаём…"
+msgstr "Submitting…"
+
+msgid "Перейти"
+msgstr "Go"
+
+msgid "Перейти без сохранения изменений?"
+msgstr "Leave without saving changes?"
+
+msgid "Переключение недели"
+msgstr "Switching the week"
+
+msgid "Перенесите атрибуты"
+msgstr "Move the attributes"
+
+msgid "Перенести"
+msgstr "Reschedule"
+
+msgid "Перенести запись?"
+msgstr "Reschedule?"
+
+msgid "Перенесён"
+msgstr "Rescheduled"
+
+msgid "Перенос"
+msgstr "Transfer"
+
+msgid "Перенос доступен после сверки платежа."
+msgstr "The transfer is available after payment has been reconciled."
+
+msgid "Перенос не выполнен. Проверьте доступность времени и состояние записи."
+msgstr "Could not reschedule. Check the available times and booking status."
+
+msgid "Перенос недоступен. Проверьте свободное время и услуги сотрудника."
+msgstr "Transfer is not available. Check the employee's spare time and services."
+
+msgid "Переносим…"
+msgstr "We're moving..."
+
+msgid "Перерыв"
+msgstr "Break"
+
+msgid "Перерыв добавлен"
+msgstr "Break added"
+
+msgid "Перерыв добавлен. Интервал закрыт для записи."
+msgstr "Break added. Interval closed for booking."
+
+msgid "Перерывы"
+msgstr "Interruptions"
+
+msgid "Период"
+msgstr "Period"
+
+msgid "Период считается по местному времени каждого филиала."
+msgstr "The period is counted according to the local time of each branch."
+
+msgid "Персиковый"
+msgstr "Peachy"
+
+msgid "Персональная скидка"
+msgstr "Personal discount"
+
+msgid "Персональные скидки"
+msgstr "Personal discounts"
+
+msgid "Песочный"
+msgstr "Sandy"
+
+msgid "Письмо"
+msgstr "Email"
+
+msgid "Плавающая"
+msgstr "Floating"
+
+msgid "Платежи"
+msgstr "Payments"
+
+msgid "Платежи и возвраты"
+msgstr "Payments and refunds"
+
+msgid "Платежи и касса"
+msgstr "Payments and cash register"
+
+msgid "Платёж ещё не подтверждён."
+msgstr "Payment hasn't been confirmed yet."
+
+msgid "Платёж по визиту отсутствует."
+msgstr "There is no payment on the visit."
+
+msgid "Платёж №%{id}"
+msgstr "Payment No%{id}"
+
+msgid "Платёжная ссылка"
+msgstr "Payment link"
+
+msgid "Платёжные магазины"
+msgstr "Payment stores"
+
+msgid "Пн"
+msgstr "Mon"
+
+msgid "По"
+msgstr "To"
+
+msgid "По вашему запросу ничего не найдено."
+msgstr "Nothing was found at your request."
+
+msgid "По визиту уже есть платёж."
+msgstr "There's already a payment on the visit."
+
+msgid "По выбранным параметрам записей нет."
+msgstr "No bookings match your selection."
+
+msgid "По выбранным условиям клиентов нет."
+msgstr "There are no customers under the selected conditions."
+
+msgid "По выбранным фильтрам визитов нет"
+msgstr "There are no visits to the selected filters"
+
+msgid "По выбранным фильтрам сотрудников нет."
+msgstr "There are no employees on the selected filters."
+
+msgid "По датам"
+msgstr "By date"
+
+msgid "По дату"
+msgstr "End date"
+
+msgid "По дату (UTC)"
+msgstr "By date (UTC)"
+
+msgid "По дням"
+msgstr "By the day"
+
+msgid "По неделям. В таблице указаны точные границы каждого интервала."
+msgstr "The table shows the exact boundaries of each interval."
+
+msgid "По расписанию"
+msgstr "On schedule"
+
+msgid "По сотруднику"
+msgstr "By staff member"
+
+msgid "По статусу"
+msgstr "By status"
+
+msgid "По телефону"
+msgstr "On the phone"
+
+msgid "По умолчанию"
+msgstr "By default"
+
+msgid "По услуге"
+msgstr "By service"
+
+msgid "По филиалам"
+msgstr "By branch"
+
+msgid "По этому запросу клиентов нет."
+msgstr "There are no clients on this request."
+
+msgid "Повтор"
+msgstr "Repeat"
+
+msgid "Повторение"
+msgstr "Repetition"
+
+msgid "Повторите запрос позже."
+msgstr "Repeat the request later."
+
+msgid "Повторить"
+msgstr "Retry"
+
+msgid "Повторить запись"
+msgstr "Repeat the booking"
+
+msgid "Повторные посещения"
+msgstr "Repeated visits"
+
+msgid "Подарочный сертификат"
+msgstr "Gift certificate"
+
+msgid "Подбор «Любой специалист» в отдельных филиалах"
+msgstr "Selection of \"Any specialist\" in individual branches"
+
+msgid "Подготовить файл"
+msgstr "Prepare the file"
+
+msgid "Подготовлен экспорт Excel"
+msgstr "Excel exports prepared"
+
+msgid "Поддомен"
+msgstr "Subdomain"
+
+msgid "Подключаем"
+msgstr "Connect"
+
+msgid "Подключение"
+msgstr "Connection"
+
+msgid "Подключение отключено."
+msgstr "Connection's down."
+
+msgid "Подключение сохранено."
+msgstr "Connection maintained."
+
+msgid "Подключений пока нет."
+msgstr "There's no connection yet."
+
+msgid "Подключения"
+msgstr "Connections"
+
+msgid "Подключите групповые занятия для этого сценария."
+msgstr "Connect group classes for this scenario."
+
+msgid "Подключить магазин"
+msgstr "Connect the store"
+
+msgid "Подключить организацию"
+msgstr "Connect organization"
+
+msgid "Подобрать время"
+msgstr "Find a time"
+
+msgid "Подписать календарь"
+msgstr "Sign a calendar"
+
+msgid "Подпись под именем"
+msgstr "Signature under the name"
+
+msgid "Подробности"
+msgstr "Details"
+
+msgid "Подтвердил"
+msgstr "Confirmed"
+
+msgid "Подтвердите, что клиент пришёл и услуга оказана."
+msgstr "Confirm that the customer has come and the service has been provided."
+
+msgid "Подтвердить"
+msgstr "Confirm"
+
+msgid "Подтвердить возврат"
+msgstr "Confirm returns"
+
+msgid "Подтвердить завершение"
+msgstr "Confirm completion"
+
+msgid "Подтвердить замену"
+msgstr "Confirm replacement"
+
+msgid "Подтвердить зачёт"
+msgstr "Confirm the credit"
+
+msgid "Подтвердить изменения"
+msgstr "Confirm changes"
+
+msgid "Подтвердить исправление"
+msgstr "Confirm the correction"
+
+msgid "Подтвердить неявку"
+msgstr "Confirm no-show"
+
+msgid "Подтвердить отзыв"
+msgstr "Confirm the withdrawal"
+
+msgid "Подтвердить отключение"
+msgstr "Confirm the shutdown"
+
+msgid "Подтвердить отмену"
+msgstr "Confirm cancellation"
+
+msgid "Подтвердить перенос"
+msgstr "Confirm new time"
+
+msgid "Подтвердить приём"
+msgstr "Confirm admission"
+
+msgid "Подтвердить резерв"
+msgstr "Confirm the reserve"
+
+msgid "Подтверждаем…"
+msgstr "Confirm..."
+
+msgid "Подтверждена групповая запись"
+msgstr "Group entry confirmed"
+
+msgid "Подтверждена индивидуальная запись"
+msgstr "Individual booking confirmed"
+
+msgid "Подтверждение"
+msgstr "Confirmation"
+
+msgid "Подтверждение клиента"
+msgstr "Customer confirmation"
+
+msgid "Подтверждение контакта обязательно"
+msgstr "Confirmation of contact is mandatory"
+
+msgid "Подтверждено"
+msgstr "Confirmed"
+
+msgid "Подтверждён"
+msgstr "Confirmed"
+
+msgid "Подтверждённые"
+msgstr "Confirmed"
+
+msgid "Поздняя оплата · возврат"
+msgstr "Late payment · refund"
+
+msgid "Поиск клиента"
+msgstr "Searching for a client"
+
+msgid "Поиск клиента по имени"
+msgstr "Looking for a customer by name"
+
+msgid "Поиск окон"
+msgstr "Find available slots"
+
+msgid "Поиск организации"
+msgstr "Search for organization"
+
+msgid "Поиск по имени"
+msgstr "Searching for a name"
+
+msgid "Поиск по услугам"
+msgstr "Search for services"
+
+msgid "Поиск услуг"
+msgstr "Search for services"
+
+msgid "Поиск услуги"
+msgstr "Search for a service"
+
+msgid "Пока нет доступных форм."
+msgstr "There are no forms available yet."
+
+msgid "Пока нет опубликованных версий."
+msgstr "There are no published versions yet."
+
+msgid "Пока нет подключённых организаций."
+msgstr "There are no connected organizations yet."
+
+msgid "Пока нет событий с согласием на аналитику."
+msgstr "There is no agreement on analytics yet."
+
+msgid "Показатель графика"
+msgstr "Schedule indicator"
+
+msgid "Показать"
+msgstr "Show me"
+
+msgid "Показать клиентов"
+msgstr "Show customers"
+
+msgid "Показать пароль"
+msgstr "Showing the password"
+
+msgid "Показать целиком"
+msgstr "Show the whole thing"
+
+msgid "Показать этап"
+msgstr "Show the stage"
+
+msgid "Показывать"
+msgstr "Show"
+
+msgid "Показывать «Любой специалист»"
+msgstr "Showing \"Any Specialist\""
+
+msgid "Показывать занятия с записью по телефону"
+msgstr "Showing classes with a booking on the phone"
+
+msgid "Показывать подпись Ritmica"
+msgstr "Showing Ritmica's signature"
+
+msgid "Показывать раздел «Команда»"
+msgstr "Show the \"Team\" section"
+
+msgid "Показывать раздел «Услуги»"
+msgstr "Show the \"Services\" section"
+
+msgid "Показывать расписание групп"
+msgstr "Show the schedule of groups"
+
+msgid "Показывать: %{title}"
+msgstr "Show: %{title}"
+
+msgid "Поле"
+msgstr "Field"
+
+msgid "Положение кнопки"
+msgstr "Position of button"
+
+msgid "Получаем…"
+msgstr "Getting..."
+
+msgid "Получателей в сегменте"
+msgstr "Recipients in the segment"
+
+msgid "Получатели"
+msgstr "Recipients"
+
+msgid "Получатель"
+msgstr "Recipient"
+
+msgid "Получатель приглашения"
+msgstr "Recipient of the invitation"
+
+msgid "Получено"
+msgstr "Got it"
+
+msgid "Получено · возвращено · итог"
+msgstr "Received · returned · result"
+
+msgid "Получить код"
+msgstr "Get the code"
+
+msgid "Получить ссылку"
+msgstr "Get a link"
+
+msgid "Поля и согласия"
+msgstr "Fields and agreements"
+
+msgid "Поля клиента"
+msgstr "Client Fields"
+
+msgid "Понедельник"
+msgstr "Monday"
+
+msgid "Попап"
+msgstr "Popapap"
+
+msgid "Поправок пока нет."
+msgstr "No corrections yet."
+
+msgid "Посетитель сам выбирает порядок"
+msgstr "The visitor chooses the order himself"
+
+msgid "Посещаемость групп"
+msgstr "Group attendance"
+
+msgid "Посещаемость занятий"
+msgstr "Attendance at classes"
+
+msgid "Посещений"
+msgstr "Visitations"
+
+msgid "Посещения"
+msgstr "Visits"
+
+msgid "После изменения данных рассчитайте итог заново."
+msgstr "After changing the data, calculate the result again."
+
+msgid "После подтверждения день закроется для записи, затронутые визиты и занятия будут отменены."
+msgstr "Once confirmed, the day will close for booking, affected visits and classes will be cancelled."
+
+msgid "Последствия изменения блоков"
+msgstr "Consequences of changing blocks"
+
+msgid "Последствия снятия смены"
+msgstr "Impact of cancelling the shift"
+
+msgid "Посмотреть изменения"
+msgstr "See the changes"
+
+msgid "Постоянная ссылка"
+msgstr "Perpetual reference"
+
+msgid "Потерян"
+msgstr "Lost"
+
+msgid "Почта"
+msgstr "Email"
+
+msgid "Почта для входа"
+msgstr "Post for entry"
+
+msgid "Почта для связи"
+msgstr "Mail for communication"
+
+msgid "Почта для уведомлений"
+msgstr "Notification email"
+
+msgid "Пошаговый"
+msgstr "Step by step"
+
+msgid "Правил пока нет."
+msgstr "No rules yet."
+
+msgid "Правила записи"
+msgstr "Booking rules"
+
+msgid "Правила расчёта"
+msgstr "Payroll rules"
+
+msgid "Правила уведомлений"
+msgstr "Notification rules"
+
+msgid "Правило"
+msgstr "Rule"
+
+msgid "Правило сохранено."
+msgstr "Rule retained."
+
+msgid "Предварительный расчёт"
+msgstr "Preliminary calculation"
+
+msgid "Предвыбор"
+msgstr "Preselection"
+
+msgid "Предложить"
+msgstr "Suggest"
+
+msgid "Предложить специалиста"
+msgstr "Offer a specialist"
+
+msgid "Предложить услугу"
+msgstr "Offer a service"
+
+msgid "Предоплата"
+msgstr "Prepayment"
+
+msgid "Предоплата 100%"
+msgstr "Prepayment 100%"
+
+msgid "Предоплата применяется по действующим правилам услуги и магазина."
+msgstr "Prepayment is applied according to the current rules of the service and the store."
+
+msgid "Предоплата услуг"
+msgstr "Prepayment of services"
+
+msgid "Предоставлено"
+msgstr "Provided"
+
+msgid "Предпочтительный канал"
+msgstr "Preferred channel"
+
+msgid "Предпросмотр"
+msgstr "Preview"
+
+msgid "Предпросмотр · %{name}"
+msgstr "Preview · %{name}"
+
+msgid "Предпросмотр версии"
+msgstr "Preview of version"
+
+msgid "Предпросмотр виджета"
+msgstr "Widget preview"
+
+msgid "Предпросмотр публикации"
+msgstr "Preview of publication"
+
+msgid "Предпросмотр размещения"
+msgstr "Preview of accommodation"
+
+msgid "Предпросмотр рассылки"
+msgstr "Distribution preview"
+
+msgid "Предпросмотр сохранённого черновика"
+msgstr "Preview of the saved draft"
+
+msgid "Предыдущая неделя"
+msgstr "Previous week"
+
+msgid "Предыдущий год"
+msgstr "Previous year"
+
+msgid "Предыдущий месяц"
+msgstr "Previous month"
+
+msgid "Предыдущий период"
+msgstr "Previous period"
+
+msgid "Прежний сценарий"
+msgstr "The old scenario"
+
+msgid "Прекратится отправка новых целей и загрузка расходов. История останется доступной в отчётах."
+msgstr "There will be no more sending targets and cost loading, and the story will remain available in the reports."
+
+msgid "Премии"
+msgstr "Prizes"
+
+msgid "Премии и штрафы"
+msgstr "Prizes and fines"
+
+msgid "Премия"
+msgstr "Bonus"
+
+msgid "Пригласить по SMS"
+msgstr "Invite by SMS"
+
+msgid "Пригласить сотрудника"
+msgstr "Invite a staff member"
+
+msgid "Приглашение"
+msgstr "Invitation"
+
+msgid "Приглашение владельца поставлено в очередь."
+msgstr "The owner's invitation is in line."
+
+msgid "Приглашение для"
+msgstr "Invitation for"
+
+msgid "Приглашение из очереди"
+msgstr "Invitation from the queue"
+
+msgid "Приглашение из очереди ·"
+msgstr "Invitation from the queue"
+
+msgid "Приглашение не выдано"
+msgstr "No invitation issued"
+
+msgid "Приглашение недоступно. Обратитесь к пригласившему."
+msgstr "Invitation is not available."
+
+msgid "Приглашение отозвано. Обратитесь к пригласившему."
+msgstr "The invitation has been withdrawn."
+
+msgid "Приглашение отправится на почту владельца."
+msgstr "The invitation will be sent to the owner's mail."
+
+msgid "Приглашение поставлено в очередь."
+msgstr "The invitation is in line."
+
+msgid "Приглашение предназначено другому рабочему аккаунту."
+msgstr "The invitation is sent to another work account."
+
+msgid "Применить"
+msgstr "Apply"
+
+msgid "Применить абонемент"
+msgstr "Apply pass"
+
+msgid "Применить к актуальной версии"
+msgstr "Apply to the current version"
+
+msgid "Применить сертификат"
+msgstr "Apply gift certificate"
+
+msgid "Применяем…"
+msgstr "Applying..."
+
+msgid "Применённые скидки"
+msgstr "Applied discounts"
+
+msgid "Принято"
+msgstr "Accepted"
+
+msgid "Принято почтовым провайдером"
+msgstr "Accepted by the postal provider"
+
+msgid "Принято провайдером"
+msgstr "Accepted by the provider"
+
+msgid "Принять"
+msgstr "Accept"
+
+msgid "Принять приглашение"
+msgstr "Accept the invitation"
+
+msgid "Приоритет"
+msgstr "Priority"
+
+msgid "Приход"
+msgstr "Income"
+
+msgid "Причина"
+msgstr "Reason"
+
+msgid "Причина исправления"
+msgstr "Reason for correction"
+
+msgid "Причина неявки"
+msgstr "Reason for not showing up"
+
+msgid "Причина отмены"
+msgstr "Reason for cancellation"
+
+msgid "Причина пропуска"
+msgstr "Reason for the omission"
+
+msgid "Пришёл"
+msgstr "Arrived"
+
+msgid "Приём оплаты"
+msgstr "Take payment"
+
+msgid "Провайдер"
+msgstr "Provider"
+
+msgid "Провайдер для этого канала не подключён."
+msgstr "The provider for this channel is not connected."
+
+msgid "Провайдер канала недоступен"
+msgstr "Channel Provider Unavailable"
+
+msgid "Проведено"
+msgstr "Conducted"
+
+msgid "Проверить аудиторию"
+msgstr "Check the audience"
+
+msgid "Проверить время"
+msgstr "Check the time"
+
+msgid "Проверить даты"
+msgstr "Check the dates"
+
+msgid "Проверить подключение"
+msgstr "Check the connection"
+
+msgid "Проверьте адрес почты"
+msgstr "Check the mailing address"
+
+msgid "Проверьте введённые данные и допустимость операции."
+msgstr "Check the entered data and the admissibility of the operation."
+
+msgid "Проверьте вид записи, лимиты мест и дат и HTTPS-ссылку на витрину."
+msgstr "Check the type of entry, the location and date limits and the HTTPS link to the storefront."
+
+msgid "Проверьте выбранные значения и диапазон дат."
+msgstr "Check the selected values and date range."
+
+msgid "Проверьте выделенные поля в разделе «Оформление»."
+msgstr "Check the selected fields in the \"Registration\" section."
+
+msgid "Проверьте выделенные поля."
+msgstr "Check the highlighted fields."
+
+msgid "Проверьте данные и доступность выбранного времени."
+msgstr "Check the data and availability of the selected time."
+
+msgid "Проверьте данные операции."
+msgstr "Check the operation data."
+
+msgid "Проверьте дату начала, интервал и число занятий."
+msgstr "Check the start date, interval and number of classes."
+
+msgid "Проверьте даты и выберите время без конфликтов."
+msgstr "Check the dates and choose a time without conflicts."
+
+msgid "Проверьте даты и фильтры."
+msgstr "Check the dates and filters."
+
+msgid "Проверьте даты периода."
+msgstr "Check the period dates."
+
+msgid "Проверьте даты, рабочие часы и время перерывов."
+msgstr "Check the dates, working hours and break times."
+
+msgid "Проверьте заполнение полей."
+msgstr "Check the fields."
+
+msgid "Проверьте заполненные поля, включая формат телефона."
+msgstr "Check the filled fields, including the phone format."
+
+msgid "Проверьте код или запросите новый."
+msgstr "Check the code or request a new one."
+
+msgid "Проверьте количество баллов, причину и доступ к визиту."
+msgstr "Check the number of points, the reason and access to the visit."
+
+msgid "Проверьте местное время в эти даты: %{value1}."
+msgstr "Check your local time on these dates: %{value1}."
+
+msgid "Проверьте название, адрес, тип и филиалы формы."
+msgstr "Check the name, address, type and branches of the form."
+
+msgid "Проверьте обязательные поля и формат данных"
+msgstr "Check the mandatory fields and data format"
+
+msgid "Проверьте подписи шагов, координаты и целевые ссылки. У каждой ссылки нужен уникальный путь и хотя бы один предвыбор."
+msgstr "Check step signatures, coordinates, and target links. Each link needs a unique path and at least one pre-selection."
+
+msgid "Проверьте поля — "
+msgstr "Check the fields "
+
+msgid "Проверьте почту и пароль. После нескольких ошибок повторите через 10 минут."
+msgstr "Check your email and password. After a few errors, repeat it in 10 minutes."
+
+msgid "Проверьте список премий и штрафов."
+msgstr "Check the list of bonuses and penalties."
+
+msgid "Проверьте фильтры журнала."
+msgstr "Check the calendar filters."
+
+msgid "Проверьте формат и допустимое значение."
+msgstr "Check the format and acceptable value."
+
+msgid "Проверьте формат, имена колонок и допустимое количество строк."
+msgstr "Check the format, column names, and allowable number of lines."
+
+msgid "Проверьте это поле."
+msgstr "Check this field."
+
+msgid "Проверяем результат сохранения…"
+msgstr "Checking the result of the preservation..."
+
+msgid "Проверяемая ревизия"
+msgstr "Audited audit"
+
+msgid "Проверяем…"
+msgstr "Checking out..."
+
+msgid "Продажа"
+msgstr "Sale"
+
+msgid "Продажа абонемента"
+msgstr "Pass sale"
+
+msgid "Продажа товара"
+msgstr "Sale of goods"
+
+msgid "Продать"
+msgstr "Sell"
+
+msgid "Продать абонемент"
+msgstr "Sell pass"
+
+msgid "Продление не зафиксировано"
+msgstr "No extension recorded"
+
+msgid "Продления абонементов"
+msgstr "Pass renewals"
+
+msgid "Продлить абонемент"
+msgstr "Renew pass"
+
+msgid "Продлён"
+msgstr "Extended"
+
+msgid "Продолжить"
+msgstr "Continue"
+
+msgid "Продолжить редактирование"
+msgstr "Continue editing"
+
+msgid "Пропущено"
+msgstr "Missed"
+
+msgid "Просматривать контакты"
+msgstr "View the contacts"
+
+msgid "Прямая ссылка"
+msgstr "Direct reference"
+
+msgid "Пт"
+msgstr "Fri"
+
+msgid "Публикация формы"
+msgstr "Publication of the form"
+
+msgid "Публикуем…"
+msgstr "Publishing..."
+
+msgid "Публичная запись"
+msgstr "Public booking"
+
+msgid "Публичное название"
+msgstr "Public name"
+
+msgid "Публичный телефон"
+msgstr "Public telephone"
+
+msgid "Пусто"
+msgstr "Empty"
+
+msgid "Пустое расписание"
+msgstr "Empty schedule"
+
+msgid "Путь после /f/"
+msgstr "The path after /f/"
+
+msgid "Путь ссылки"
+msgstr "Linkage"
+
+msgid "Пятница"
+msgstr "Friday"
+
+msgid "Рабочее время"
+msgstr "Working hours"
+
+msgid "Рабочее время и занятость по дням"
+msgstr "Working hours and day-to-day employment"
+
+msgid "Рабочее время, мин"
+msgstr "Working hours, mines"
+
+msgid "Рабочее приглашение"
+msgstr "Working invitation"
+
+msgid "Рабочие разделы"
+msgstr "Working sections"
+
+msgid "Рабочий"
+msgstr "Worker"
+
+msgid "Рабочий вход · Ritmica"
+msgstr "Working entrance · Ritmica"
+
+msgid "Рабочий день"
+msgstr "Working day"
+
+msgid "Рабочий день сотрудника будет отменён."
+msgstr "The employee’s working day will be cancelled."
+
+msgid "Рабочий кабинет · Ritmica"
+msgstr "Ritmica workspace"
+
+msgid "Рабочий телефон"
+msgstr "Working telephone"
+
+msgid "Равнозначный оплаченный визит можно перенести до его начала с зачётом оплаты."
+msgstr "Equivalent paid visit can be postponed before its beginning with the credit of payment."
+
+msgid "Развернуть или свернуть меню"
+msgstr "Deploy or fold the menu"
+
+msgid "Раздел записи"
+msgstr "Booking section"
+
+msgid "Раздел или филиал недоступен."
+msgstr "Section or branch is unavailable."
+
+msgid "Раздел настроек"
+msgstr "Settings section"
+
+msgid "Раздел недоступен для вашей роли или выключен."
+msgstr "The section is unavailable for your role or off."
+
+msgid "Разделы записи"
+msgstr "Booking sections"
+
+msgid "Разделы настроек"
+msgstr "Settings sections"
+
+msgid "Разделы сотрудника"
+msgstr "Staff member sections"
+
+msgid "Размер площадки"
+msgstr "Size of site"
+
+msgid "Размер файла превышает 2 МБ."
+msgstr "The file size exceeds 2 MB."
+
+msgid "Разовое"
+msgstr "One-time"
+
+msgid "Разрешения"
+msgstr "Permits"
+
+msgid "Разрешить доплату"
+msgstr "Allow the surcharge"
+
+msgid "Разрешить доплату другим способом"
+msgstr "Allow additional payment in another way"
+
+msgid "Разрешить частичное использование"
+msgstr "Allow partial use"
+
+msgid "Разрешить частичное погашение"
+msgstr "Allow partial repayment"
+
+msgid "Разрешённые сайты для встраивания"
+msgstr "Permitted sites for embedding"
+
+msgid "Ранее принятые обязательства продолжат обрабатываться."
+msgstr "Previous commitments will continue to be processed."
+
+msgid "Ранее сохранённые контакты"
+msgstr "Previously saved contacts"
+
+msgid "Ранее: %{previous} · изменение %{change} (%{relative})"
+msgstr "Previously: %{previous} · change: %{change} (%{relative})"
+
+msgid "Ранее: %{value1} · изменение %{change}"
+msgstr "Previously: %{value1} · change: %{change}"
+
+msgid "Ранее: нет данных · изменение —"
+msgstr "Previously, no data · change"
+
+msgid "Расписание"
+msgstr "Schedule"
+
+msgid "Расписание групп"
+msgstr "Group schedule"
+
+msgid "Рассчитайте итог перед фиксацией."
+msgstr "Calculate the result before fixing."
+
+msgid "Рассчитать"
+msgstr "Calculate"
+
+msgid "Рассчитать вознаграждение"
+msgstr "Calculate compensation"
+
+msgid "Рассчитать последствия"
+msgstr "Calculate the consequences"
+
+msgid "Рассчитать снятие смены"
+msgstr "Preview shift cancellation"
+
+msgid "Рассчитываем…"
+msgstr "Calculating..."
+
+msgid "Расходы"
+msgstr "Expenses"
+
+msgid "Расходы Директа"
+msgstr "Direct's expenses"
+
+msgid "Расхождение после исправления"
+msgstr "Post-correction discrepancy"
+
+msgid "Расчёт возврата"
+msgstr "Calculation of returns"
+
+msgid "Расчёт зарплат"
+msgstr "Payroll"
+
+msgid "Расчёт сохранён. Ревизия %{statement_revision}."
+msgstr "Payroll calculation saved. Revision %{statement_revision}."
+
+msgid "Ревизия"
+msgstr "Audit"
+
+msgid "Ревизия %{revision_revision}"
+msgstr "Audit %{revision_revision}"
+
+msgid "Ревизия опубликована"
+msgstr "Audit published"
+
+msgid "Регистрация"
+msgstr "Registry"
+
+msgid "Регистрация сотрудника"
+msgstr "Registration of staff"
+
+msgid "Редактор"
+msgstr "Editorial"
+
+msgid "Редактор онлайн-записи"
+msgstr "Online booking editor"
+
+msgid "Реестр"
+msgstr "Register"
+
+msgid "Режим"
+msgstr "Mode"
+
+msgid "Режим записи"
+msgstr "Booking mode"
+
+msgid "Режим записи на занятие сохранён."
+msgstr "Class appointments are saved."
+
+msgid "Резерв"
+msgstr "Reserve"
+
+msgid "Резерв освобождён"
+msgstr "Reserve released"
+
+msgid "Резервируем…"
+msgstr "Reserving…"
+
+msgid "Результат"
+msgstr "The result"
+
+msgid "Результат исправлен."
+msgstr "Result corrected."
+
+msgid "Результат неизвестен"
+msgstr "Result unknown"
+
+msgid "Результат отправки уточняется"
+msgstr "The result of the shipment is specified"
+
+msgid "Результат посещения исправлен"
+msgstr "Results of the visit corrected"
+
+msgid "Результат сохранён."
+msgstr "Result saved."
+
+msgid "Результат:"
+msgstr "Result:"
+
+msgid "Результаты"
+msgstr "Results"
+
+msgid "Результаты будут обновлены."
+msgstr "Results will be updated."
+
+msgid "Реклама"
+msgstr "Advertising"
+
+msgid "Реклама и атрибуция"
+msgstr "Advertising and attribution"
+
+msgid "Решение клиента"
+msgstr "Client decision"
+
+msgid "Решение о возврате ожидается"
+msgstr "The decision on return is expected"
+
+msgid "Решение о возврате сохранено"
+msgstr "Refund decision retained"
+
+msgid "Розовый"
+msgstr "Pink"
+
+msgid "Роль"
+msgstr "Role"
+
+msgid "Русский"
+msgstr "Russian"
+
+msgid "Ручная база"
+msgstr "Manual base"
+
+msgid "Ручная база без шаблона"
+msgstr "Manual base without a template"
+
+msgid "Ручная выдача без приёма оплаты. Оформите"
+msgstr "Manual delivery without payment"
+
+msgid "Ручная запись"
+msgstr "Manual booking"
+
+msgid "Ручная сумма"
+msgstr "Manual sum"
+
+msgid "Ручной кабинет"
+msgstr "Manually managed workspace"
+
+msgid "С"
+msgstr "From"
+
+msgid "С НДС"
+msgstr "VAT"
+
+msgid "С вариантом «Любой»"
+msgstr "With the \"any\" option"
+
+msgid "С даты"
+msgstr "Start date"
+
+msgid "С даты (UTC)"
+msgstr "From date (UTC)"
+
+msgid "С предвыбором"
+msgstr "Preselected"
+
+msgid "С этой даты и далее"
+msgstr "From this date onwards"
+
+msgid "Сайт"
+msgstr "Website"
+
+msgid "Сайт готовится"
+msgstr "The site is being prepared"
+
+msgid "Сайт и публикация"
+msgstr "Website and publication"
+
+msgid "Сайт студии"
+msgstr "Studio site"
+
+msgid "Самая ранняя прежняя явка среди клиентов периода — %{value1} (UTC)."
+msgstr "Earliest previous visit for clients in this period: %{value1} (UTC)."
+
+msgid "Сб"
+msgstr "Sat"
+
+msgid "Сбросить"
+msgstr "Reset"
+
+msgid "Сбросить выбор сотрудников"
+msgstr "Resetting staff choices"
+
+msgid "Сбросить изменения"
+msgstr "Reset the change"
+
+msgid "Сбросить кадр"
+msgstr "Reset the frame"
+
+msgid "Сбросить фильтры"
+msgstr "Reset the filters"
+
+msgid "Сбросить: %{label}"
+msgstr "Reset: %{label}"
+
+msgid "Свернуть или развернуть меню"
+msgstr "Curb or expand the menu"
+
+msgid "Светлая"
+msgstr "Bright"
+
+msgid "Светло-бирюзовый"
+msgstr "Light turquoise"
+
+msgid "Светло-голубой"
+msgstr "Light blue"
+
+msgid "Светло-зелёный"
+msgstr "Light green"
+
+msgid "Светло-розовый"
+msgstr "Light pink"
+
+msgid "Светлый"
+msgstr "Light"
+
+msgid "Свободно"
+msgstr "Available"
+
+msgid "Свободное время"
+msgstr "Free time"
+
+msgid "Свободные места в группах"
+msgstr "Free space in groups"
+
+msgid "Свободные начала"
+msgstr "Free beginnings"
+
+msgid "Свободные окна"
+msgstr "Free windows"
+
+msgid "Свободные окна · выбрано"
+msgstr "Free windows · selected"
+
+msgid "Свободные окна для публикации"
+msgstr "Free windows for publication"
+
+msgid "Свободный порядок"
+msgstr "Flexible order"
+
+msgid "Свободных окон нет."
+msgstr "There are no free windows."
+
+msgid "Сводка организации"
+msgstr "Organization overview"
+
+msgid "Своя кнопка сайта"
+msgstr "Your own website button"
+
+msgid "Связались"
+msgstr "Contacted"
+
+msgid "Связан"
+msgstr "Linked"
+
+msgid "Связанный визит"
+msgstr "Related visit"
+
+msgid "Связь с кабинетом потеряна. Черновик сохранён в этой вкладке."
+msgstr "Connection lost. Your draft is saved in this tab."
+
+msgid "Связь с сервером прервалась. Повторите действие."
+msgstr "Communication to the server is interrupted."
+
+msgid "Сделать основной"
+msgstr "Make it the main thing"
+
+msgid "Сделать основным"
+msgstr "Make it the main thing"
+
+msgid "Сделать форму основной?"
+msgstr "Set this as the primary form?"
+
+msgid "Сегмент"
+msgstr "Segment"
+
+msgid "Сегмент сохранён."
+msgstr "Segment saved."
+
+msgid "Сегментов пока нет."
+msgstr "No segments yet."
+
+msgid "Сегменты"
+msgstr "Segments"
+
+msgid "Сегодня"
+msgstr "Today"
+
+msgid "Сегодня больше нет занятий."
+msgstr "There's no more classes today."
+
+msgid "Сегодня свободных мест в группах нет."
+msgstr "There are no free seats in groups today."
+
+msgid "Сегодня свободных окон для индивидуальной записи нет."
+msgstr "Today there are no free windows for individual booking."
+
+msgid "Сегодня служебных уведомлений нет."
+msgstr "There are no official notifications today."
+
+msgid "Сейчас: %{current} · ранее: нет данных · изменение —"
+msgstr "Current: %{current} · previous: no data · change: —"
+
+msgid "Сейчас: нет данных · ранее: %{previous} · изменение —"
+msgstr "Current: no data · previous: %{previous} · change: —"
+
+msgid "Сентябрь"
+msgstr "September"
+
+msgid "Сервисные сообщения"
+msgstr "Service communications"
+
+msgid "Серо-голубой"
+msgstr "Gray-blue"
+
+msgid "Сертификат"
+msgstr "Gift certificate"
+
+msgid "Сертификат · доступный остаток"
+msgstr "Gift certificate · available balance"
+
+msgid "Сертификат не подходит по условиям или остатку."
+msgstr "This gift certificate does not meet the requirements or has insufficient balance."
+
+msgid "Сертификат №%{id}"
+msgstr "Gift certificate #%{id}"
+
+msgid "Серый"
+msgstr "Grey"
+
+msgid "Сиреневый"
+msgstr "Lilac"
+
+msgid "Система"
+msgstr "System system"
+
+msgid "Скачана выгрузка Excel"
+msgstr "Downloaded Excel unloading"
+
+msgid "Скачать .xlsx"
+msgstr "Download .xlsx"
+
+msgid "Скачать картинку"
+msgstr "Download the picture"
+
+msgid "Скидка"
+msgstr "Discount"
+
+msgid "Скидка сохранена."
+msgstr "Discount saved."
+
+msgid "Скидка, %"
+msgstr "Discount, %"
+
+msgid "Склад и каталог товаров в Ritmica пока недоступны."
+msgstr "The warehouse and catalogue of goods in Ritmica are not yet available."
+
+msgid "Скопировано."
+msgstr "Copied."
+
+msgid "Скопировать"
+msgstr "Copy"
+
+msgid "Скопировать код"
+msgstr "Copy the code"
+
+msgid "Скопировать ссылку"
+msgstr "Copy the link"
+
+msgid "Скопировать ссылку с предвыбором"
+msgstr "Copy link with preselected options"
+
+msgid "Скопировать текст"
+msgstr "Copy the text"
+
+msgid "Скопируйте выделенное значение."
+msgstr "Copy the allocated value."
+
+msgid "Скрыть занятие"
+msgstr "Hide the class"
+
+msgid "Скрыть кнопку «Любой специалист»"
+msgstr "Hide the button \"Any specialist\""
+
+msgid "Скрыть приглашение"
+msgstr "Hide the invitation"
+
+msgid "Скрыть сообщение"
+msgstr "Hide the message"
+
+msgid "Слева"
+msgstr "Left"
+
+msgid "Слева сверху"
+msgstr "Top left"
+
+msgid "Слева снизу"
+msgstr "Left below"
+
+msgid "Следующая"
+msgstr "Next Next post"
+
+msgid "Следующая неделя"
+msgstr "Next week"
+
+msgid "Следующая продажа"
+msgstr "Next sale"
+
+msgid "Следующая страница"
+msgstr "Next page"
+
+msgid "Следующие 25"
+msgstr "The following 25"
+
+msgid "Следующий год"
+msgstr "Next year"
+
+msgid "Следующий месяц"
+msgstr "Next month"
+
+msgid "Следующий период"
+msgstr "The next period"
+
+msgid "Слот освободится. Для предоплаты и абонемента применяются условия записи."
+msgstr "The slot will be vacant. The prepayment and subscription conditions apply."
+
+msgid "Служебные контакты"
+msgstr "Work contact details"
+
+msgid "Служебные уведомления"
+msgstr "Service notices"
+
+msgid "Смена"
+msgstr "Shift"
+
+msgid "Смена закрыта, отмены обрабатываются"
+msgstr "Shift closed, cancellations processed"
+
+msgid "Смена на конкретную дату заменяет недельный график этого дня."
+msgstr "A change to a specific date replaces the weekly schedule of that day."
+
+msgid "Сменить аккаунт"
+msgstr "Change your account"
+
+msgid "Сменить выборку без сохранения изменений?"
+msgstr "Change filters without saving changes?"
+
+msgid "Сменить начальный пароль?"
+msgstr "Change the initial password?"
+
+msgid "Сменить организацию"
+msgstr "Switch organization"
+
+msgid "Сменить пароль"
+msgstr "Change the password"
+
+msgid "Смешанная"
+msgstr "Mixed"
+
+msgid "Смещение от UTC"
+msgstr "Shifting away from UTC"
+
+msgid "Сначала выберите исполнителя."
+msgstr "First, select the staff member."
+
+msgid "Сначала дата"
+msgstr "Date first"
+
+msgid "Сначала назначьте исполнителю услугу в этом филиале."
+msgstr "First, assign the contractor a service in this branch."
+
+msgid "Сначала настройте подключение."
+msgstr "Set up the connection first."
+
+msgid "Сначала сохраните сегмент."
+msgstr "Save the segment first."
+
+msgid "Сначала специалист"
+msgstr "Specialist first"
+
+msgid "Снимаем…"
+msgstr "Removing…"
+
+msgid "Снимать занятые смены и отменять занятия целиком"
+msgstr "Take off busy shifts and cancel classes altogether"
+
+msgid "Снять выбор"
+msgstr "Deselect"
+
+msgid "Снять с публикации"
+msgstr "Unpublish"
+
+msgid "Снять смену: %{total}"
+msgstr "Cancel shift: %{total}"
+
+msgid "Снять форму с публикации?"
+msgstr "Unpublish this form?"
+
+msgid "Событие"
+msgstr "Event"
+
+msgid "События визитов"
+msgstr "Events of visits"
+
+msgid "Совмещение"
+msgstr "Combination"
+
+msgid "Согласие"
+msgstr "Consent"
+
+msgid "Согласие %{index}"
+msgstr "Consent %{index}"
+
+msgid "Согласие записано."
+msgstr "Consent is recorded."
+
+msgid "Согласие на аналитику"
+msgstr "Analytics consent"
+
+msgid "Согласие на письма с уведомлениями"
+msgstr "Consent to letters of notice"
+
+msgid "Согласие отозвано"
+msgstr "Consent withdrawn"
+
+msgid "Согласия"
+msgstr "Consent"
+
+msgid "Согласия пока не зарегистрированы."
+msgstr "Consents have not yet been registered."
+
+msgid "Согласована"
+msgstr "Agreed"
+
+msgid "Содержание"
+msgstr "Contents"
+
+msgid "Содержимое этой версии появится по адресу"
+msgstr "The content of this version will appear at the address"
+
+msgid "Создайте подходящий вид в разделе «Виды»."
+msgstr "Create a suitable type in the Types section."
+
+msgid "Создан визит"
+msgstr "Visit created"
+
+msgid "Создан клиент"
+msgstr "Created a client"
+
+msgid "Создано повторных записей: %{count}."
+msgstr "Recurring bookings created: %{count}."
+
+msgid "Создано №%{id}"
+msgstr "Created No%{id}"
+
+msgid "Создать"
+msgstr "Create"
+
+msgid "Создать вид"
+msgstr "Create a look"
+
+msgid "Создать занятие"
+msgstr "Create class"
+
+msgid "Создать запись"
+msgstr "Create booking"
+
+msgid "Создать и выбрать"
+msgstr "Create and choose"
+
+msgid "Создать кабинет"
+msgstr "Create a cabinet"
+
+msgid "Создать кампанию"
+msgstr "Build a campaign"
+
+msgid "Создать категорию"
+msgstr "Create a category"
+
+msgid "Создать повторения"
+msgstr "Create repetitions"
+
+msgid "Создать сотрудника"
+msgstr "Create a staff member"
+
+msgid "Создать ссылку"
+msgstr "Create a link"
+
+msgid "Создать ссылку на оплату"
+msgstr "Create a link to pay"
+
+msgid "Создать форму"
+msgstr "Create form"
+
+msgid "Создать черновик"
+msgstr "Create a draft"
+
+msgid "Создаём…"
+msgstr "We're creating..."
+
+msgid "Сообщение"
+msgstr "Communication"
+
+msgid "Состав"
+msgstr "Composition"
+
+msgid "Состав изменился. Проверьте новый расчёт и запросите новый код."
+msgstr "Check the new calculation and request a new code."
+
+msgid "Состав кабинета"
+msgstr "Composition of the cabinet"
+
+msgid "Состав кабинета не изменился."
+msgstr "The composition of the cabinet has not changed."
+
+msgid "Состав смены изменился. Проверьте новый расчёт и запросите новый код."
+msgstr "The shift has changed. Check the new calculation and request a new code."
+
+msgid "Состояние"
+msgstr "Status"
+
+msgid "Состояние не определено"
+msgstr "Status undetermined"
+
+msgid "Состояние учёта"
+msgstr "Status of accounting"
+
+msgid "Сотрудник"
+msgstr "Staff member"
+
+msgid "Сотрудник недоступен"
+msgstr "Staff member unavailable"
+
+msgid "Сотрудник №%{event_actor_id}"
+msgstr "Staff No%{event_actor_id}"
+
+msgid "Сотрудник №%{id}"
+msgstr "Staff No%{id}"
+
+msgid "Сотрудник №%{note_author_id}"
+msgstr "Staff No%{note_author_id}"
+
+msgid "Сотрудники"
+msgstr "Staff"
+
+msgid "Сотрудники · %{count}"
+msgstr "Staff · %{count}"
+
+msgid "Сотрудники и должности"
+msgstr "Staff and posts"
+
+msgid "Сохранение применит тип к черновику. Клиенты увидят новый путь после выпуска."
+msgstr "Save will apply the type to the draft.Customers will see a new path after release."
+
+msgid "Сохранение…"
+msgstr "Saving…"
+
+msgid "Сохранено правило уведомлений"
+msgstr "Notification rule retained"
+
+msgid "Сохранено."
+msgstr "Saved."
+
+msgid "Сохраните актуальный черновик и откройте его предпросмотр."
+msgstr "Save the current draft and open its preview."
+
+msgid "Сохраните черновик, чтобы открыть предпросмотр."
+msgstr "Save the draft to open the preview."
+
+msgid "Сохранить"
+msgstr "Save"
+
+msgid "Сохранить комментарий"
+msgstr "Save the comment"
+
+msgid "Сохранить контакты"
+msgstr "Save contact details"
+
+msgid "Сохранить отметку"
+msgstr "Save status"
+
+msgid "Сохранить пароль и войти"
+msgstr "Save the password and log in"
+
+msgid "Сохранить подключение"
+msgstr "Save connection"
+
+msgid "Сохранить правила"
+msgstr "Save rules"
+
+msgid "Сохранить правило"
+msgstr "Save rule"
+
+msgid "Сохранить сегмент"
+msgstr "Save the segment"
+
+msgid "Сохранить условия"
+msgstr "Save terms"
+
+msgid "Сохранить условия отбора"
+msgstr "Preserve the selection conditions"
+
+msgid "Сохранить цели"
+msgstr "Save goals"
+
+msgid "Сохранить черновик"
+msgstr "Save the draft"
+
+msgid "Сохранить этап"
+msgstr "Save the stage"
+
+msgid "Сохраняем…"
+msgstr "Saving…"
+
+msgid "Сохранённые сегменты"
+msgstr "Saved segments"
+
+msgid "Соцсеть"
+msgstr "Social network"
+
+msgid "Специализации"
+msgstr "Specializations"
+
+msgid "Специализация"
+msgstr "Specialization"
+
+msgid "Специалист"
+msgstr "Specialist"
+
+msgid "Специалист для предвыбора"
+msgstr "Preselected specialist"
+
+msgid "Специалист, услуга, затем дата и время"
+msgstr "Specialist, service, then date and time"
+
+msgid "Специалисты на странице"
+msgstr "Specialists on the page"
+
+msgid "Списание"
+msgstr "Debit"
+
+msgid "Списано"
+msgstr "Debited"
+
+msgid "Список"
+msgstr "List"
+
+msgid "Список и карта филиалов"
+msgstr "List and map of branches"
+
+msgid "Список по датам"
+msgstr "Date list"
+
+msgid "Способ размещения"
+msgstr "Method of accommodation"
+
+msgid "Способы входа"
+msgstr "Ways of entry"
+
+msgid "Справа"
+msgstr "Right"
+
+msgid "Справа сверху"
+msgstr "Top right"
+
+msgid "Справа снизу"
+msgstr "From the bottom right"
+
+msgid "Ср"
+msgstr "Wed"
+
+msgid "Сравнение с предыдущим периодом ·"
+msgstr "Comparison with the previous period ·"
+
+msgid "Среда"
+msgstr "Wednesday"
+
+msgid "Срок приглашения истёк. Попросите отправить новое."
+msgstr "The invitation has expired. Ask me to send you a new one."
+
+msgid "Ссылка "
+msgstr "Reference "
+
+msgid "Ссылка iCalendar"
+msgstr "Link iCalendar"
+
+msgid "Ссылка на витрину абонементов"
+msgstr "Pass storefront link"
+
+msgid "Ссылка на запись"
+msgstr "Booking link"
+
+msgid "Ссылка на условия"
+msgstr "Reference to conditions"
+
+msgid "Ссылка отозвана."
+msgstr "Retracted link."
+
+msgid "Ссылка с предвыбором"
+msgstr "Link with preselected options"
+
+msgid "Ссылка скопирована"
+msgstr "Link copied"
+
+msgid "Ссылка создана."
+msgstr "Link created."
+
+msgid "Ссылки и встраивание"
+msgstr "References and embedding"
+
+msgid "Станет"
+msgstr "After"
+
+msgid "Статус"
+msgstr "Status"
+
+msgid "Статус визита"
+msgstr "Status of visit"
+
+msgid "Статус доставки недоступен"
+msgstr "Delivery status not available"
+
+msgid "Статус и детали записи на "
+msgstr "Booking status and details for "
+
+msgid "Статус посещения"
+msgstr "Attendance status"
+
+msgid "Стоимость"
+msgstr "Cost"
+
+msgid "Сторона панели"
+msgstr "Panel side"
+
+msgid "Страница ещё не опубликована."
+msgstr "The page hasn't been published yet."
+
+msgid "Страница студии"
+msgstr "Studio page"
+
+msgid "Строка"
+msgstr "Line"
+
+msgid "Студия"
+msgstr "Studio"
+
+msgid "Суббота"
+msgstr "Saturday"
+
+msgid "Сумма"
+msgstr "Sum"
+
+msgid "Сумма в филиале"
+msgstr "Amount at the branch"
+
+msgid "Сумма зачёта, %{currency}"
+msgstr "Credit amount, %{currency}"
+
+msgid "Сумма превышает доступный остаток."
+msgstr "The amount exceeds the available balance."
+
+msgid "Сумма, %{currency}"
+msgstr "Amount, %{currency}"
+
+msgid "Сформировать"
+msgstr "Generate"
+
+msgid "Сценарий"
+msgstr "Script"
+
+msgid "Счета и кассы"
+msgstr "Accounts and cash registers"
+
+msgid "Считаем…"
+msgstr "Calculating…"
+
+msgid "Счётчик №"
+msgstr "Counter No"
+
+msgid "Такого местного времени в эту дату нет."
+msgstr "There is no such local time on this date."
+
+msgid "Текст публикации"
+msgstr "Text of publication"
+
+msgid "Текст согласия"
+msgstr "Text of consent"
+
+msgid "Текущая"
+msgstr "Current"
+
+msgid "Текущее состояние визита не допускает действие."
+msgstr "The current state of the visit does not allow for action."
+
+msgid "Текущие данные:"
+msgstr "Current data:"
+
+msgid "Текущий адрес https://"
+msgstr "Current address https:///"
+
+msgid "Текущий логотип"
+msgstr "Current logo"
+
+msgid "Телефон"
+msgstr "Phone"
+
+msgid "Телефон · 390 × 844"
+msgstr "Telephone · 390 × 844"
+
+msgid "Телефон или почта"
+msgstr "Phone or email"
+
+msgid "Телефон клиента изменился"
+msgstr "Customer's phone changed"
+
+msgid "Тема"
+msgstr "Theme"
+
+msgid "Тестовый"
+msgstr "Testing"
+
+msgid "Тестовый сценарий"
+msgstr "Test scenario"
+
+msgid "Тип"
+msgstr "Type"
+
+msgid "Тип адреса"
+msgstr "Address type"
+
+msgid "Тип формы"
+msgstr "Form type"
+
+msgid "Товар"
+msgstr "Product"
+
+msgid "Только вручную"
+msgstr "Only manually"
+
+msgid "Только по абонементу"
+msgstr "Membership pass required"
+
+msgid "Только это занятие"
+msgstr "It's just that"
+
+msgid "Только этот вариант"
+msgstr "Only this option"
+
+msgid "Требуется проверка"
+msgstr "Needs review"
+
+msgid "Тренер"
+msgstr "Coach"
+
+msgid "Тренер заменён."
+msgstr "Coach's replaced."
+
+msgid "Тренер недоступен или дата уже есть в серии: "
+msgstr "Coach is unavailable or the date is already in the series: "
+
+msgid "Тёмная"
+msgstr "Dark"
+
+msgid "Тёмная тема"
+msgstr "Dark mode"
+
+msgid "Тёмный"
+msgstr "Dark"
+
+msgid "У"
+msgstr "At"
+
+msgid "У вас пока нет доступных организаций. Чтобы подключиться, откройте ссылку из рабочего приглашения."
+msgstr "You don't have any organizations available yet. To connect, open a link from your work invitation."
+
+msgid "У получателя уже есть доступ."
+msgstr "The recipient already has access."
+
+msgid "У провайдера"
+msgstr "The provider"
+
+msgid "У этого исполнителя уже связан другой аккаунт."
+msgstr "This person already has another account."
+
+msgid "Убрать"
+msgstr "Remove"
+
+msgid "Убрать интервал"
+msgstr "Remove the interval"
+
+msgid "Убрать логотип"
+msgstr "Remove the logo"
+
+msgid "Убрать перерыв"
+msgstr "Remove break"
+
+msgid "Убрать рабочие дни"
+msgstr "Remove working days"
+
+msgid "Уволен"
+msgstr "Fired"
+
+msgid "Уволенные"
+msgstr "Dismissed"
+
+msgid "Уволенные / Неуволенные"
+msgstr "Dismissed/Undismissed"
+
+msgid "Удаленные"
+msgstr "Remotely"
+
+msgid "Удаленные / Неудаленные"
+msgstr "Removed/Unremoved"
+
+msgid "Удалить"
+msgstr "Delete"
+
+msgid "Удалить дату %{index}"
+msgstr "Delete the date %{index}"
+
+msgid "Удалить ссылку"
+msgstr "Delete the link"
+
+msgid "Удалить файл"
+msgstr "Delete the file"
+
+msgid "Удалён из списка"
+msgstr "Removed from the list"
+
+msgid "Удержан"
+msgstr "Hold on"
+
+msgid "Узкий кадр"
+msgstr "Narrow frame"
+
+msgid "Укажите время начала."
+msgstr "Specify the start time."
+
+msgid "Укажите дату записи."
+msgstr "Enter the booking date."
+
+msgid "Укажите дату или день недели."
+msgstr "Specify the date or day of the week."
+
+msgid "Укажите дату, время, интервал от 1 до 52 недель и от 1 до 104 повторений."
+msgstr "Specify the date, time, interval from 1 to 52 weeks and from 1 to 104 repetitions."
+
+msgid "Укажите каждую дату один раз."
+msgstr "Specify each date once."
+
+msgid "Укажите координаты каждого филиала формы, чтобы посетители могли открыть карту."
+msgstr "Specify the coordinates of each branch of the form so that visitors can open the map."
+
+msgid "Укажите корректную дату."
+msgstr "Give me the correct date."
+
+msgid "Укажите название длиной до 160 символов."
+msgstr "Enter the name up to 160 characters in length."
+
+msgid "Укажите основание длиной до 255 символов."
+msgstr "Specify the base up to 255 characters in length."
+
+msgid "Укажите период до 366 дней включительно. Дата окончания должна быть не раньше начала."
+msgstr "Specify the period up to and including 366 days, and the end date should not be earlier than the beginning."
+
+msgid "Укажите причину длиной до 200 символов."
+msgstr "Specify the reason up to 200 characters long."
+
+msgid "Укажите причину отмены."
+msgstr "Give me the reason for the cancellation."
+
+msgid "Укажите телефон или почту."
+msgstr "Give me the phone or the mail."
+
+msgid "Укажите только дату или только день недели."
+msgstr "Please indicate the date or only the day of the week."
+
+msgid "Укажите точные HTTPS-адреса сайтов с портом при необходимости."
+msgstr "Specify the exact HTTPS addresses of sites with a port if necessary."
+
+msgid "Укажите трёхбуквенный код валюты, например RUB."
+msgstr "Specify a three-letter currency code, such as RUB."
+
+msgid "Укажите целое число часов от 0 до 720."
+msgstr "Specify the whole number of hours from 0 to 720."
+
+msgid "Указан отдельный цвет"
+msgstr "Separate color indicated"
+
+msgid "Управление"
+msgstr "Management"
+
+msgid "Управление расписанием"
+msgstr "Schedule management"
+
+msgid "Управленческие отчёты и зарплаты"
+msgstr "Management reports and salaries"
+
+msgid "Условия"
+msgstr "Terms"
+
+msgid "Условия изменились. Выполните предварительный расчёт снова."
+msgstr "Conditions have changed. Do the pre-calculation again."
+
+msgid "Условия оплаты изменятся. Выберите равнозначную запись."
+msgstr "The terms of payment will change. Choose an equivalent entry."
+
+msgid "Условия появятся после настройки предоплаты для услуги."
+msgstr "The conditions will appear after setting up the prepayment for the service."
+
+msgid "Услуга"
+msgstr "Service"
+
+msgid "Услуга для предвыбора"
+msgstr "Preselected service"
+
+msgid "Услуга и действия"
+msgstr "Service and activities"
+
+msgid "Услуга или специалист уже выбраны"
+msgstr "The service or specialist has already been selected"
+
+msgid "Услуга оказана"
+msgstr "Service rendered"
+
+msgid "Услуга, специалист, затем дата и время"
+msgstr "Service, specialist, then date and time"
+
+msgid "Услуги"
+msgstr "Services"
+
+msgid "Услуги на странице"
+msgstr "On-page services"
+
+msgid "Услуги не назначены"
+msgstr "Services not assigned"
+
+msgid "Услуги по запросу не найдены."
+msgstr "No services were found on request."
+
+msgid "Успешно:"
+msgstr "Successfully:"
+
+msgid "Утро"
+msgstr "Morning"
+
+msgid "Участие отменено."
+msgstr "Participation is cancelled."
+
+msgid "Участник записан."
+msgstr "Participant's on."
+
+msgid "Участники"
+msgstr "Participants"
+
+msgid "Участников пока нет."
+msgstr "No contestants yet."
+
+msgid "Учитываются оплаченные абонементы на конкретную услугу с истёкшим сроком. Окно наблюдения — 30 дней. Отслеживание явных связей началось"
+msgstr "It's counting paid subscriptions for a particular service that has expired, 30 days of surveillance, clear link tracking has begun"
+
+msgid "Учтено"
+msgstr "Accounted for"
+
+msgid "Учёт не завершён"
+msgstr "Accounting incomplete"
+
+msgid "Файл .xlsx"
+msgstr "File .xlsx"
+
+msgid "Файл больше 12 МиБ."
+msgstr "File's over 12 MiB."
+
+msgid "Файл больше 4 МиБ."
+msgstr "File's over 4 MiB."
+
+msgid "Файл больше 512 КБ."
+msgstr "The file is over 512KB."
+
+msgid "Файл готов."
+msgstr "File's ready."
+
+msgid "Файл фотографии повреждён"
+msgstr "Photo file corrupted"
+
+msgid "Февраль"
+msgstr "February"
+
+msgid "Фиксированный выбор"
+msgstr "Fixed choice"
+
+msgid "Филиал"
+msgstr "Branch"
+
+msgid "Филиал «"
+msgstr "Branch \""
+
+msgid "Филиал пока не добавлен"
+msgstr "Branch not yet added"
+
+msgid "Филиалы"
+msgstr "Branches"
+
+msgid "Филиалы в сводке: %{value1}"
+msgstr "Branches included: %{value1}"
+
+msgid "Филиалы недоступны"
+msgstr "Branches inaccessible"
+
+msgid "Филиалы формы"
+msgstr "Branches of form"
+
+msgid "Фильтры"
+msgstr "Filters"
+
+msgid "Фильтры отчёта"
+msgstr "Report filters"
+
+msgid "Финансовые операции"
+msgstr "Financial transactions"
+
+msgid "Финансы"
+msgstr "Finance"
+
+msgid "Фирменное оформление"
+msgstr "Branding"
+
+msgid "Фискализация"
+msgstr "Fiscalization"
+
+msgid "Фон и обложка"
+msgstr "Background and cover"
+
+msgid "Фон страницы"
+msgstr "Page background"
+
+msgid "Форма ещё не опубликована."
+msgstr "The form hasn't been published yet."
+
+msgid "Форма снята с публикации."
+msgstr "Form unpublished."
+
+msgid "Формат"
+msgstr "Format"
+
+msgid "Формы"
+msgstr "Forms"
+
+msgid "Формы записи"
+msgstr "Booking forms"
+
+msgid "Фото · "
+msgstr "Photo "
+
+msgid "Фото сотрудника"
+msgstr "Photo of the employee"
+
+msgid "Фотография"
+msgstr "Photography"
+
+msgid "Фотофон страницы"
+msgstr "Page photo"
+
+msgid "Фраза подтверждения"
+msgstr "Confirmation phrase"
+
+msgid "Ход операции №"
+msgstr "Progress of operation No"
+
+msgid "Цвет акцента"
+msgstr "Accent color"
+
+msgid "Цвет выбранных элементов"
+msgstr "Color of selected elements"
+
+msgid "Цвет записи"
+msgstr "Color"
+
+msgid "Цвет карточек"
+msgstr "Color of cards"
+
+msgid "Цвет основной кнопки"
+msgstr "Colour of the main button"
+
+msgid "Целевая ссылка"
+msgstr "Targeted reference"
+
+msgid "Целевые ссылки"
+msgstr "Targeted references"
+
+msgid "Цели"
+msgstr "Goals"
+
+msgid "Цели Метрики"
+msgstr "Metrica's goals"
+
+msgid "Цели сохранены."
+msgstr "Targets maintained."
+
+msgid "Цель не задана"
+msgstr "Target not set"
+
+msgid "Цена"
+msgstr "Price"
+
+msgid "Цена онлайн-продажи"
+msgstr "Online selling price"
+
+msgid "Часовой пояс"
+msgstr "Time zone"
+
+msgid "Часовой пояс IANA"
+msgstr "IANA Time Zone"
+
+msgid "Часовой пояс филиала · %{branch_time_zone}"
+msgstr "Branch time zone · %{branch_time_zone}"
+
+msgid "Чек №"
+msgstr "Receipt #"
+
+msgid "Чек №%{id}"
+msgstr "Receipt #%{id}"
+
+msgid "Чеки"
+msgstr "Receipts"
+
+msgid "Черновик"
+msgstr "Draft"
+
+msgid "Черновик и выпуск"
+msgstr "Draft and issue"
+
+msgid "Черновик изменился. Откройте актуальный предпросмотр перед выпуском."
+msgstr "The draft has changed. Open the current preview before release."
+
+msgid "Черновик изменился. Сверьте данные и загрузите актуальную ревизию."
+msgstr "The draft has changed. Verify the data and download the current audit."
+
+msgid "Черновик передан оператору."
+msgstr "The draft has been handed over to the operator."
+
+msgid "Черновик сохранён."
+msgstr "The draft is saved."
+
+msgid "Черновики"
+msgstr "Drafts"
+
+msgid "Черновики подключения"
+msgstr "Connection drafts"
+
+msgid "Четверг"
+msgstr "Thursday"
+
+msgid "Число повторений"
+msgstr "Number of repetitions"
+
+msgid "Чистая выручка"
+msgstr "Net revenue"
+
+msgid "Чт"
+msgstr "Thu"
+
+msgid "Чтобы запрашивать почту при записи, настройте отправку писем."
+msgstr "To request mail when booking, set up sending emails."
+
+msgid "Шаблон"
+msgstr "Template"
+
+msgid "Шаг"
+msgstr "Step"
+
+msgid "Шаг начала, мин"
+msgstr "Starting step, min"
+
+msgid "Шаги подключения"
+msgstr "Connection steps"
+
+msgid "Шалфейный"
+msgstr "Sage"
+
+msgid "Широкий кадр"
+msgstr "Wide frame"
+
+msgid "Широта"
+msgstr "Latitude"
+
+msgid "Штраф"
+msgstr "Penalty"
+
+msgid "Штрафы"
+msgstr "Fines"
+
+msgid "Экспорт"
+msgstr "Export"
+
+msgid "Эта ревизия ещё не согласована."
+msgstr "This audit has not yet been agreed."
+
+msgid "Эта смена пересекается с одной из предыдущих."
+msgstr "This shift overlaps with one of the previous ones."
+
+msgid "Этап"
+msgstr "Phase"
+
+msgid "Этап сохранён."
+msgstr "Stage saved."
+
+msgid "Этапы воронки"
+msgstr "Funnel stages"
+
+msgid "Это время встречается дважды. Выберите смещение в редакторе визита."
+msgstr "This time occurs twice. Select offset in the visit editor."
+
+msgid "Это время уже занято. Выберите другой интервал."
+msgstr "This time is already occupied. Choose another interval."
+
+msgid "Этот абонемент недоступен для продления. Обновите выбор."
+msgstr "This subscription is not available for renewal."
+
+msgid "Этот адрес формы уже используется."
+msgstr "This form address is already in use."
+
+msgid "Этот статус сейчас недоступен для записи."
+msgstr "This status is currently unavailable for booking."
+
+msgid "Этот файл уже принят от другого пользователя."
+msgstr "This file has already been received from another user."
+
+msgid "Явка"
+msgstr "Turnout"
+
+msgid "Явка не подтверждена"
+msgstr "Turnout unconfirmed"
+
+msgid "Явка подтверждена"
+msgstr "Attendance confirmed"
+
+msgid "Язык"
+msgstr "Language"
+
+msgid "Язык интерфейса"
+msgstr "Interface language"
+
+msgid "Язык ссылки"
+msgstr "Language"
+
+msgid "Язык формы"
+msgstr "Form language"
+
+msgid "Январь"
+msgstr "January"
+
+msgid "Яндекс Директ"
+msgstr "Yandex Direct"
+
+msgid "Яндекс Метрика"
+msgstr "Yandex Metrics"
+
+msgid "абонемент"
+msgstr "membership pass"
+
+msgid "абонемент на посещения"
+msgstr "multi-visit pass"
+
+msgid "август"
+msgstr "August"
+
+msgid "августа"
+msgstr "August"
+
+msgid "активно"
+msgstr "vigorously"
+
+msgid "апрель"
+msgstr "April"
+
+msgid "апреля"
+msgstr "April"
+
+msgid "баллов"
+msgstr "points"
+
+msgid "будет отозван доступ к «"
+msgstr "access to the \"will be withdrawn\""
+
+msgid "в"
+msgstr "at"
+
+msgid "в «"
+msgstr "in"
+
+msgid "в день визита."
+msgstr "on the day of the visit."
+
+msgid "вернувшихся ·"
+msgstr "returned"
+
+msgid "воскресенье"
+msgstr "sunday"
+
+msgid "вс"
+msgstr "Sun"
+
+msgid "вт"
+msgstr "Tue"
+
+msgid "вторник"
+msgstr "tuesday"
+
+msgid "декабрь"
+msgstr "December"
+
+msgid "декабря"
+msgstr "December"
+
+msgid "для клиента филиала."
+msgstr "for a branch client."
+
+msgid "дн."
+msgstr "days"
+
+msgid "занятий"
+msgstr "practice"
+
+msgid "занятий."
+msgstr "classes."
+
+msgid "записано"
+msgstr "recorded"
+
+msgid "знаков."
+msgstr "signs."
+
+msgid "и"
+msgstr "and"
+
+msgid "и виджеты этой формы станут недоступны. Созданные визиты останутся в журнале."
+msgstr "And the widgets of this form will become inaccessible, and the visits you create will remain in the journal."
+
+msgid "и код из письма."
+msgstr "and the code from the letter."
+
+msgid "и настройте HTTPS."
+msgstr "and set up HTTPS."
+
+msgid "из"
+msgstr "from"
+
+msgid "из 20"
+msgstr "20"
+
+msgid "июль"
+msgstr "July"
+
+msgid "июля"
+msgstr "July"
+
+msgid "июнь"
+msgstr "June"
+
+msgid "июня"
+msgstr "June"
+
+msgid "май"
+msgstr "May"
+
+msgid "март"
+msgstr "March"
+
+msgid "марта"
+msgstr "March"
+
+msgid "мая"
+msgstr "May"
+
+msgid "мест ·"
+msgstr "placement"
+
+msgid "мест · ведомости закрыты для"
+msgstr "● The records are closed for"
+
+msgid "мин"
+msgstr "mine"
+
+msgid "мин ·"
+msgstr "min"
+
+msgid "мин · ранее"
+msgstr "min"
+
+msgid "на кнопку сайта. Оставьте код диалога и прямую ссылку."
+msgstr "Leave a dialog code and a direct link."
+
+msgid "нет данных"
+msgstr "no data"
+
+msgid "нет смены"
+msgstr "shift"
+
+msgid "новых"
+msgstr "new"
+
+msgid "ноябрь"
+msgstr "November"
+
+msgid "ноября"
+msgstr "November"
+
+msgid "октябрь"
+msgstr "October"
+
+msgid "октября"
+msgstr "October"
+
+msgid "опубликована"
+msgstr "published"
+
+msgid "отключено"
+msgstr "disconnected"
+
+msgid "передана оператору."
+msgstr "handed over to the operator."
+
+msgid "платёжный магазин недоступен"
+msgstr "payment store is unavailable"
+
+msgid "пн"
+msgstr "Mon"
+
+msgid "по сотруднику"
+msgstr "staffer"
+
+msgid "по статусу визита"
+msgstr "by visit status"
+
+msgid "по услуге"
+msgstr "favorably"
+
+msgid "подключён"
+msgstr "plugged in"
+
+msgid "полная предоплата"
+msgstr "prepayment"
+
+msgid "понедельник"
+msgstr "monday"
+
+msgid "провайдер недоступен"
+msgstr "provider not available"
+
+msgid "пт"
+msgstr "Fri"
+
+msgid "пятница"
+msgstr "friday"
+
+msgid "сб"
+msgstr "Sat"
+
+msgid "сентябрь"
+msgstr "September"
+
+msgid "сентября"
+msgstr "September"
+
+msgid "сертификат"
+msgstr "gift certificate"
+
+msgid "сертификат с выбранным номиналом"
+msgstr "gift certificate with the selected face value"
+
+msgid "со значением"
+msgstr "meaningfully"
+
+msgid "ср"
+msgstr "Wed"
+
+msgid "среда"
+msgstr "medium"
+
+msgid "суббота"
+msgstr "sabbath"
+
+msgid "февраль"
+msgstr "February"
+
+msgid "февраля"
+msgstr "February"
+
+msgid "четверг"
+msgstr "thursday"
+
+msgid "чт"
+msgstr "Thu"
+
+msgid "январь"
+msgstr "January"
+
+msgid "января"
+msgstr "January"
+
+msgid "№%{pass_id} · срок истёк %{value2} (UTC)"
+msgstr "#%{pass_id} · expired %{value2} (UTC)"
+
+msgid "№%{value1} · %{value2}"
+msgstr "№%{value1} · %{value2}"
+
+msgid "№%{value1} · %{value2} из %{value3}"
+msgstr "#%{value1} · %{value2} of %{value3}"
+
+msgid "_<имя>."
+msgstr "_<name>."
+
+msgid "Адрес ещё не готов."
+msgstr "The address isn't ready yet."
+
+msgid "Адрес недоступен для этой операции."
+msgstr "The address is unavailable for this operation."
+
+msgid "Введите email, например studio@example.com."
+msgstr "Enter an email, such as studio@example.com."
+
+msgid "Введите адрес сайта с https://."
+msgstr "Enter the site address from https://."
+
+msgid "Введите телефон, например +7 900 000-00-00."
+msgstr "Enter the phone, for example +7 900 000-00-00."
+
+msgid "Введите цвет в формате #RRGGBB."
+msgstr "Enter the color in #RRGGBB format."
+
+msgid "Включите доступный вход для записи по абонементу."
+msgstr "Enable a sign-in method for clients booking with a membership pass."
+
+msgid "Выберите дату и время"
+msgstr "Choose a date and time"
+
+msgid "Выберите специалиста"
+msgstr "Choose a specialist"
+
+msgid "Для обязательного email настройте отправку писем."
+msgstr "For mandatory email, set up sending letters."
+
+msgid "Для обязательного подтверждения подключите доступный способ входа по телефону или VK ID."
+msgstr "For mandatory confirmation, connect the available login method by phone or VK ID."
+
+msgid "Для услуги с обязательной предоплатой нужен действующий платёжный магазин."
+msgstr "For a service with mandatory prepayment, an existing payment store is needed."
+
+msgid "Используйте буквы a–z, цифры и дефис внутри имени."
+msgstr "Use the letters a-z, numbers and hyphen inside the name."
+
+msgid "Максимум %{limit} знаков."
+msgstr "Maximum %{limit} characters."
+
+msgid "Ожидает проверки"
+msgstr "Waiting for a check"
+
+msgid "Опубликуйте услуги и специалистов для филиалов этой формы."
+msgstr "Publish services and specialists for affiliates of this form."
+
+msgid "Основной адрес изменился. Откройте актуальные данные."
+msgstr "The main address has changed. Open up the current data."
+
+msgid "Подключите модуль «Абонементы и сертификаты»."
+msgstr "Enable the Passes and gift certificates module."
+
+msgid "Подключите модуль «Групповые занятия»."
+msgstr "Connect the module \"Group classes\"."
+
+msgid "Проверка адреса временно недоступна."
+msgstr "The address check is temporarily unavailable."
+
+msgid "Проверка не пройдена"
+msgstr "Check failed"
+
+msgid "Проверьте фиксированный предвыбор, категории и целевые ссылки. Для каждого ограничения нужно доступное предложение."
+msgstr "Check the fixed preselection, categories, and target links. For each restriction, you need an available offer."
+
+msgid "Укажите публичный телефон в разделе «Главная и контакты»."
+msgstr "Enter the public telephone in the \"Main and contacts\" section."
+
+msgid "Это имя используется платформой."
+msgstr "This name is used by the platform."
+
+msgid "Этот адрес занят. Выберите другое имя."
+msgstr "This address is busy. Choose another name."
+
+msgid "Баланс доступен в карточке клиента. Баллы начисляются за завершённый визит."
+msgstr "Open a client profile to see their balance. Points can be awarded for a completed visit."
+
+msgid "Виды абонементов и сертификатов"
+msgstr "Pass and gift certificate types"
+
+msgid "К программе лояльности"
+msgstr "Back to loyalty"
+
+msgid "Программа лояльности"
+msgstr "Loyalty program"
+
+msgid "Скидки и бонусы"
+msgstr "Discounts and rewards"
+
+msgid "Бонусы клиентов"
+msgstr "Customer rewards"
+
+msgid ""
+"Установите персональную скидку для клиента. В его карточке можно посмотреть "
+"баланс бонусов за завершённые визиты."
+msgstr ""
+"Set a personal discount for a customer. Their profile shows the points "
+"earned for completed visits."
+
+msgid ""
+"Откройте карточку клиента, чтобы посмотреть баланс бонусов за завершённые "
+"визиты."
+msgstr ""
+"Open a customer profile to see the points earned for completed visits."
+
+msgid "Настроить скидки"
+msgstr "Manage discounts"
+
+msgid "Открыть клиентскую базу"
+msgstr "Open customer directory"
+
+msgid "Баланс клиента"
+msgstr "Customer balance"
+
+msgid "Сертификаты"
+msgstr "Gift certificates"
+
+msgid ""
+"У каждого сертификата есть номинал и правила списания. В списке выданных "
+"сертификатов видны получатель и доступный остаток."
+msgstr ""
+"Each certificate has a face value and redemption rules. Open issued "
+"certificates to see each recipient and the remaining balance."
+
+msgid "Создать вид сертификата"
+msgstr "Create certificate type"
+
+msgid "Посмотреть условия"
+msgstr "View terms"
+
+msgid ""
+"Абонемент объединяет несколько посещений. В списке выданных абонементов "
+"можно проверить, сколько занятий осталось у клиента."
+msgstr ""
+"A pass covers multiple visits. Open issued passes to see how many sessions a"
+" customer has left."
+
+msgid "Создать вид абонемента"
+msgstr "Create pass type"
+
+msgid "Сеть"
+msgstr "Network"
+
+msgid "Настройки сети"
+msgstr "Network settings"
+
+msgid "Управление сетью"
+msgstr "Manage network"
+
+msgid "Сеть · %{name}"
+msgstr "Network · %{name}"
+
+msgid "В филиал · %{name}"
+msgstr "Back to branch · %{name}"
+
+msgid "Виды сертификатов"
+msgstr "Certificate types"
+
+msgid "Виды абонементов"
+msgstr "Pass types"
+
+msgid "Настроить в сети"
+msgstr "Manage in network"
+
+msgid "Выбор рабочего пространства · %{name}"
+msgstr "Switch workspace · %{name}"
+
+msgid "Действует по (%{zone})"
+msgstr "Valid through (%{zone})"
+
+msgid "Настройки филиала"
+msgstr "Branch settings"

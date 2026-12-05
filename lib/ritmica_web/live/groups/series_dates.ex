@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.GroupsLive.SeriesDates do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
   import RitmicaWeb.GroupsLive.Workspace, only: [local: 2]

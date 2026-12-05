@@ -1,12 +1,37 @@
 defmodule RitmicaWeb.JournalComponents do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
   import RitmicaWeb.JournalPaths
   alias RitmicaWeb.{GroupsLive, OperationsLive}
 
-  @month_names ~w(января февраля марта апреля мая июня июля августа сентября октября ноября декабря)
-  @weekday_names ~w(понедельник вторник среда четверг пятница суббота воскресенье)
+  defp localized_month_names(),
+    do: [
+      gettext("января"),
+      gettext("февраля"),
+      gettext("марта"),
+      gettext("апреля"),
+      gettext("мая"),
+      gettext("июня"),
+      gettext("июля"),
+      gettext("августа"),
+      gettext("сентября"),
+      gettext("октября"),
+      gettext("ноября"),
+      gettext("декабря")
+    ]
+
+  defp localized_weekday_names(),
+    do: [
+      gettext("понедельник"),
+      gettext("вторник"),
+      gettext("среда"),
+      gettext("четверг"),
+      gettext("пятница"),
+      gettext("суббота"),
+      gettext("воскресенье")
+    ]
 
   attr(:organization, :map, required: true)
   attr(:branch, :map, required: true)
@@ -32,11 +57,11 @@ defmodule RitmicaWeb.JournalComponents do
     assigns = assign(assigns, :links, links)
 
     ~H"""
-    <nav :if={@links != []} class="journal-operations" aria-label="Операции журнала">
+    <nav :if={@links != []} class="journal-operations" aria-label={gettext("Операции журнала")}>
       <.link :for={{name, path} <- @links} navigate={path} class="journal-control">{name}</.link>
     </nav>
     <details :if={@links != []} class="journal-pop journal-operations-more">
-      <summary class="journal-control">Ещё</summary>
+      <summary class="journal-control">{gettext("Ещё")}</summary>
       <div class="journal-pop-panel">
         <.link :for={{name, path} <- @links} navigate={path}>{name}</.link>
       </div>
@@ -52,7 +77,7 @@ defmodule RitmicaWeb.JournalComponents do
   def date_filter(assigns) do
     ~H"""
     <details class="journal-pop journal-date">
-      <summary class="journal-control" data-tooltip="Выбрать дату" aria-label={period_label(@view, @day)}>
+      <summary class="journal-control" data-tooltip={gettext("Выбрать дату")} aria-label={period_label(@view, @day)}>
         <span class="journal-date-full">{period_label(@view, @day)}</span>
         <span class="journal-date-short">{compact_period_label(@view, @day)}</span>
       </summary>
@@ -64,10 +89,10 @@ defmodule RitmicaWeb.JournalComponents do
           value={v}
         />
         <input :for={id <- @selected_staff} type="hidden" name="staff[]" value={id} />
-        <label class="work-field">
-          <span>Дата</span> <input type="date" name="day" value={@day} required />
-        </label>
-        <SaladUI.Button.button class="work-button work-primary">Перейти</SaladUI.Button.button>
+        <SaladUI.Label.label class="work-field">
+          <span>{gettext("Дата")}</span> <SaladUI.Input.input type="date" name="day" value={@day} required />
+        </SaladUI.Label.label>
+        <SaladUI.Button.button class="work-button work-primary">{gettext("Перейти")}</SaladUI.Button.button>
       </form>
     </details>
     """
@@ -93,15 +118,15 @@ defmodule RitmicaWeb.JournalComponents do
       case @selected_staff do
         [id] ->
           case Enum.find(@performers, &(&1.id == id)) do
-            nil -> "Сотрудник"
+            nil -> gettext("Сотрудник")
             person -> person.name
           end
 
         [] ->
-          "Все сотрудники"
+          gettext("Все сотрудники")
 
         ids ->
-          "Сотрудники · #{length(ids)}"
+          gettext("Сотрудники · %{count}", count: length(ids))
       end %>
     <div class="journal-staff-picker">
       <% all_staff_path = journal_path(@organization_id, @branch_id, Map.drop(@params, ["staff", "performer"]) |> Map.put("view", "day")) %>
@@ -109,22 +134,22 @@ defmodule RitmicaWeb.JournalComponents do
         <summary
           class={["journal-control", @selected_staff != [] && "is-selected"]}
           data-tooltip={staff_name}
-          aria-label={"Выбор сотрудника · " <> staff_name}
+          aria-label={gettext("Выбор сотрудника · ") <> staff_name}
         >
           <.journal_icon :if={length(@selected_staff) != 1} name="users-round" />
           <b :if={length(@selected_staff) == 1} class="journal-staff-badge" aria-hidden="true">{RitmicaWeb.AdminFields.initials(staff_name)}</b>
           <span class="journal-staff-name">
             <span>{staff_name}</span>
-            <small :if={@selected}>{RitmicaWeb.StaffScheduleDialog.label(@selected) || "Без должности"}</small>
+            <small :if={@selected}>{RitmicaWeb.StaffScheduleDialog.label(@selected) || gettext("Без должности")}</small>
           </span>
           <.journal_icon :if={@selected_staff == []} name="chevron-down" />
         </summary>
-        <nav class="journal-pop-panel" aria-label="Выбор сотрудника">
+        <nav class="journal-pop-panel" aria-label={gettext("Выбор сотрудника")}>
           <.link
             patch={all_staff_path}
             aria-current={if @selected_staff == [], do: "true"}
           >
-            Все сотрудники
+            {gettext("Все сотрудники")}
           </.link>
           <.link
             :for={person <- @performers}
@@ -137,7 +162,7 @@ defmodule RitmicaWeb.JournalComponents do
         </nav>
       </details>
       <.link :if={@selected_staff != []} patch={all_staff_path} class="journal-clear-staff"
-        aria-label="Сбросить выбор сотрудников" data-tooltip="Все сотрудники">×</.link>
+        aria-label={gettext("Сбросить выбор сотрудников")} data-tooltip={gettext("Все сотрудники")}>×</.link>
     </div>
     """
   end
@@ -148,15 +173,15 @@ defmodule RitmicaWeb.JournalComponents do
   def status_filter(assigns) do
     ~H"""
     <details id="journal-status-filter" phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")} class="journal-pop journal-settings">
-      <summary class="journal-control journal-icon-control" aria-label="Дополнительные фильтры" data-tooltip="Дополнительные фильтры">
+      <summary class="journal-control journal-icon-control" aria-label={gettext("Дополнительные фильтры")} data-tooltip={gettext("Дополнительные фильтры")}>
         <.journal_icon name="settings-2" />
       </summary>
       <form class="journal-pop-panel" phx-change="journal-statuses">
         <input type="hidden" name="filter" value="statuses" />
-        <label :for={status <- @statuses} class="journal-staff-option">
-          <input type="checkbox" name="statuses[]" value={status} checked={status in @selected_statuses} />
+        <SaladUI.Label.label :for={status <- @statuses} class="journal-staff-option">
+          <RitmicaWeb.WorkplaceControls.checkbox name="statuses[]" value={status} checked={status in @selected_statuses} />
           {status_label(status)}
-        </label>
+        </SaladUI.Label.label>
       </form>
     </details>
     """
@@ -176,62 +201,62 @@ defmodule RitmicaWeb.JournalComponents do
     <SaladUI.Card.card
       class="work-card work-journal-results"
       data-has-rows={(@rows != [] || @group_rows != []) && "true"}
-      aria-label="Визиты"
+      aria-label={gettext("Визиты")}
     >
-      <SaladUI.Table.table class="work-table">
-        <thead>
-          <tr>
-            <th scope="col">Начало</th>
-            <th scope="col">Клиент и услуга</th>
-            <th scope="col">Исполнитель</th>
-            <th scope="col">Статус</th>
-            <th scope="col"><span class="work-sr-only">Действия</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr :for={row <- standalone_rows(@rows, @group_rows)}>
-            <td class="work-row-time">
+      <SaladUI.Table.table :if={@rows != [] || @group_rows != []} class="work-table">
+        <SaladUI.Table.table_header>
+          <SaladUI.Table.table_row>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Начало")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Клиент и услуга")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Исполнитель")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Статус")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}><span class="work-sr-only">{gettext("Действия")}</span></SaladUI.Table.table_head>
+          </SaladUI.Table.table_row>
+        </SaladUI.Table.table_header>
+        <SaladUI.Table.table_body>
+          <SaladUI.Table.table_row :for={row <- standalone_rows(@rows, @group_rows)}>
+            <SaladUI.Table.table_cell class="work-row-time">
               {local(
                 row.booking.starts_at,
                 @time_zone,
                 if(@view == "week", do: "%d.%m %H:%M", else: "%H:%M")
               )}
-            </td>
-            <td>
+            </SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell>
               <strong>{row.customer.name}</strong>
               <span class="work-row-service">{row.booking.terms["service_name"]}</span>
-            </td>
-            <td class="work-row-performer">{row.performer.name}</td>
-            <td>
+            </SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell class="work-row-performer">{row.performer.name}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell>
               <SaladUI.Badge.badge class="work-badge" data-status={row_status(row.booking)}>
                 {status_label(row_status(row.booking))}
               </SaladUI.Badge.badge>
-            </td>
-            <td class="work-row-action">
+            </SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell class="work-row-action">
               <.link
                 id={"open-visit-#{row.booking.id}"}
                 class="work-button work-outline"
                 patch={visit_path(@organization_id, row.booking.id, @params)}
-                aria-label={"Открыть визит: #{row.customer.name}"}
+                aria-label={gettext("Открыть визит: %{row_customer_name}", row_customer_name: row.customer.name)}
               >
-                Открыть <span aria-hidden="true">›</span>
+                {gettext("Открыть")} <span aria-hidden="true">›</span>
               </.link>
-            </td>
-          </tr>
-          <tr :for={row <- @group_rows}>
-            <td class="work-row-time">
+            </SaladUI.Table.table_cell>
+          </SaladUI.Table.table_row>
+          <SaladUI.Table.table_row :for={row <- @group_rows}>
+            <SaladUI.Table.table_cell class="work-row-time">
               {local(
                 row.session.starts_at,
                 @time_zone,
                 if(@view == "week", do: "%d.%m %H:%M", else: "%H:%M")
               )}
-            </td>
-            <td>
-              <strong>{row.service}</strong><span class="work-row-service">Групповое занятие</span>
-            </td>
-            <td class="work-row-performer">{row.trainer}</td>
-            <td><SaladUI.Badge.badge class="work-badge">{group_status(row)}</SaladUI.Badge.badge></td>
-            <td class="work-row-action">
+            </SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell>
+              <strong>{row.service}</strong><span class="work-row-service">{gettext("Групповое занятие")}</span>
+            </SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell class="work-row-performer">{row.trainer}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell><SaladUI.Badge.badge class="work-badge">{group_status(row)}</SaladUI.Badge.badge></SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell class="work-row-action">
               <.link
                 id={"open-group-#{row.session.id}"}
                 class="work-button work-outline"
@@ -244,21 +269,21 @@ defmodule RitmicaWeb.JournalComponents do
                   )
                 }
               >
-                Участники <span aria-hidden="true">›</span>
+                {gettext("Участники")} <span aria-hidden="true">›</span>
               </.link>
-            </td>
-          </tr>
-        </tbody>
+            </SaladUI.Table.table_cell>
+          </SaladUI.Table.table_row>
+        </SaladUI.Table.table_body>
       </SaladUI.Table.table>
       <div :if={@rows == [] && @group_rows == []} class="work-empty" role="status">
         <strong>
           {if !@filtered?,
             do:
               if(@view == "week",
-                do: "На эту неделю визитов нет",
-                else: "На этот день визитов нет"
+                do: gettext("На эту неделю визитов нет"),
+                else: gettext("На этот день визитов нет")
               ),
-            else: "По выбранным фильтрам визитов нет"}
+            else: gettext("По выбранным фильтрам визитов нет")}
         </strong>
       </div>
     </SaladUI.Card.card>
@@ -266,7 +291,6 @@ defmodule RitmicaWeb.JournalComponents do
   end
 
   def staff_view(_, "list"), do: "list"
-  def staff_view([_], "day"), do: "day"
   def staff_view([_], _), do: "week"
   def staff_view(_, _), do: "day"
 
@@ -282,10 +306,14 @@ defmodule RitmicaWeb.JournalComponents do
   end
 
   def group_status(%{session: %{cancelled_at: timestamp}}) when not is_nil(timestamp),
-    do: "Отменено"
+    do: gettext("Отменено")
 
   def group_status(%{session: session, remaining: remaining}),
-    do: "#{session.capacity - remaining} / #{session.capacity} мест"
+    do:
+      gettext("%{value1} / %{session_capacity} мест",
+        value1: session.capacity - remaining,
+        session_capacity: session.capacity
+      )
 
   def local(time, zone, format),
     do: time |> DateTime.shift_zone!(zone) |> Calendar.strftime(format)
@@ -302,15 +330,15 @@ defmodule RitmicaWeb.JournalComponents do
   def row_status(%{status: :confirmed, attendance: attendance}), do: attendance
   def row_status(%{status: status}), do: status
 
-  def status_label(:waiting), do: "Ожидается"
-  def status_label(:acknowledged), do: "Подтвердил"
-  def status_label(:arrived), do: "Пришёл"
-  def status_label(:payment_hold), do: "Ожидает оплаты"
-  def status_label(:confirmed), do: "Подтверждён"
-  def status_label(:completed), do: "Завершён"
-  def status_label(:cancelled), do: "Отменён"
-  def status_label(:no_show), do: "Неявка"
-  def status_label(:rescheduled), do: "Перенесён"
+  def status_label(:waiting), do: gettext("Ожидается")
+  def status_label(:acknowledged), do: gettext("Подтвердил")
+  def status_label(:arrived), do: gettext("Пришёл")
+  def status_label(:payment_hold), do: gettext("Ожидает оплаты")
+  def status_label(:confirmed), do: gettext("Подтверждён")
+  def status_label(:completed), do: gettext("Завершён")
+  def status_label(:cancelled), do: gettext("Отменён")
+  def status_label(:no_show), do: gettext("Неявка")
+  def status_label(:rescheduled), do: gettext("Перенесён")
 
   defp toggle_staff_path(org, branch, params, selected, id) do
     staff = if id in selected, do: List.delete(selected, id), else: selected ++ [id]
@@ -326,9 +354,9 @@ defmodule RitmicaWeb.JournalComponents do
   end
 
   defp period_label(_, day),
-    do: "#{date_caption(day)}, #{Enum.at(@weekday_names, Date.day_of_week(day) - 1)}"
+    do: "#{date_caption(day)}, #{Enum.at(localized_weekday_names(), Date.day_of_week(day) - 1)}"
 
-  defp date_caption(day), do: "#{day.day} #{Enum.at(@month_names, day.month - 1)}"
+  defp date_caption(day), do: "#{day.day} #{Enum.at(localized_month_names(), day.month - 1)}"
 
   defp compact_period_label("week", day) do
     first = period_start("week", day)

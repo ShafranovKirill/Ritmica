@@ -1,3 +1,4 @@
+import {t} from "./translations.js";
 export const publicationForms = {
   mounted() {
     this.el.open = window.matchMedia("(min-width: 741px)").matches;
@@ -38,7 +39,7 @@ export const publicationWorkbench = {
   syncToggle() {
     if (!this.toggle) return;
     const preview = this.el.hasAttribute("data-view-preview");
-    this.toggle.textContent = preview ? "Редактор" : "Предпросмотр";
+    this.toggle.textContent = preview ? t("Редактор") : t("Предпросмотр");
     this.toggle.setAttribute("aria-expanded", String(preview));
   },
 

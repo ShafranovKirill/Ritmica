@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.StudioLive.RulesSection do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
   import RitmicaWeb.StudioLive.Editor, only: [editor: 1, value: 3]
@@ -14,12 +15,14 @@ defmodule RitmicaWeb.StudioLive.RulesSection do
   attr(:context, :map, required: true)
   def section(assigns), do: rules_section(assigns)
 
-  @rule_fields [
-    {"booking_step_minutes", "Шаг начала, мин", "number"},
-    {"booking_horizon_days", "Горизонт записи, дней", "number"},
-    {"booking_notice_minutes", "Минимум до начала, мин", "number"},
-    {"cancellation_notice_minutes", "Минимум до самостоятельной отмены, мин", "number"}
-  ]
+  defp localized_rule_fields(),
+    do: [
+      {"booking_step_minutes", gettext("Шаг начала, мин"), "number"},
+      {"booking_horizon_days", gettext("Горизонт записи, дней"), "number"},
+      {"booking_notice_minutes", gettext("Минимум до начала, мин"), "number"},
+      {"cancellation_notice_minutes", gettext("Минимум до самостоятельной отмены, мин"), "number"}
+    ]
+
   def load(actor, org) do
     case Payments.cancellation_policies(actor, org) do
       {:ok, policies} -> {:ok, %{payment_policies: policies}}
@@ -28,7 +31,7 @@ defmodule RitmicaWeb.StudioLive.RulesSection do
     end
   end
 
-  defp rule_fields, do: @rule_fields
+  defp rule_fields, do: localized_rule_fields()
 
   defp save_booking_rules(actor, org, branch, params),
     do:
@@ -36,6 +39,6 @@ defmodule RitmicaWeb.StudioLive.RulesSection do
         actor,
         org,
         branch,
-        Map.take(params, Enum.map(@rule_fields, &elem(&1, 0)))
+        Map.take(params, Enum.map(localized_rule_fields(), &elem(&1, 0)))
       )
 end

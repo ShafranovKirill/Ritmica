@@ -1,4 +1,5 @@
 defmodule Ritmica.SiteAddresses do
+  use Gettext, backend: Ritmica.Gettext
   @moduledoc "Platform-managed public addresses and independently recorded verification results."
   use Ecto.Schema
   import Ecto.Changeset
@@ -319,15 +320,22 @@ defmodule Ritmica.SiteAddresses do
     Application.get_env(:ritmica, :public_domain, "ritmica.local") |> String.downcase()
   end
 
-  def error_message(:invalid_address), do: "Используйте буквы a–z, цифры и дефис внутри имени."
-  def error_message(:reserved_address), do: "Это имя используется платформой."
-  def error_message(:address_unavailable), do: "Этот адрес занят. Выберите другое имя."
-  def error_message(:verification_unavailable), do: "Проверка адреса временно недоступна."
-  def error_message(:stale_address), do: "Основной адрес изменился. Откройте актуальные данные."
-  def error_message(:address_not_ready), do: "Адрес ещё не готов."
-  def error_message(_), do: "Адрес недоступен для этой операции."
+  def error_message(:invalid_address),
+    do: gettext("Используйте буквы a–z, цифры и дефис внутри имени.")
 
-  def status_label(:verified), do: "Подтверждено"
-  def status_label(:failed), do: "Проверка не пройдена"
-  def status_label(_), do: "Ожидает проверки"
+  def error_message(:reserved_address), do: gettext("Это имя используется платформой.")
+  def error_message(:address_unavailable), do: gettext("Этот адрес занят. Выберите другое имя.")
+
+  def error_message(:verification_unavailable),
+    do: gettext("Проверка адреса временно недоступна.")
+
+  def error_message(:stale_address),
+    do: gettext("Основной адрес изменился. Откройте актуальные данные.")
+
+  def error_message(:address_not_ready), do: gettext("Адрес ещё не готов.")
+  def error_message(_), do: gettext("Адрес недоступен для этой операции.")
+
+  def status_label(:verified), do: gettext("Подтверждено")
+  def status_label(:failed), do: gettext("Проверка не пройдена")
+  def status_label(_), do: gettext("Ожидает проверки")
 end

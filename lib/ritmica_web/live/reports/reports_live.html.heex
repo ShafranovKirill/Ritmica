@@ -5,10 +5,11 @@
   params={@params}
   error={@load_error || @error}
 >
+  <:header>
+    <AdminFields.page_header :if={@data} title={@data.title} />
+  </:header>
   <div :if={@data} class="admin-stack">
     <% %{section: section, org: org, branch: branch} = @data %>
-    <AdminFields.page_header title={@data.title} context={org.name} />
-    <.tabs organization={org} branch_id={branch && branch.id} section={section} params={@params} />
     <details
       id="analytics-filters-panel"
       class="admin-detail report-filters-panel"
@@ -19,7 +20,7 @@
       }
       data-invalid={if @error || @load_error, do: "true", else: "false"}
     >
-      <summary>Фильтры отчёта</summary>
+      <summary>{gettext("Фильтры отчёта")}</summary>
       <.filter_form
         branch={branch}
         section={section}
@@ -35,7 +36,7 @@
       <div class="report-heading">
         <h2>
           {if network,
-            do: "Филиалы в сводке: #{length(@data.content.branches)}",
+            do: gettext("Филиалы в сводке: %{value1}", value1: length(@data.content.branches)),
             else: branch.name}
         </h2>
         <span class="work-hint">{@data.filters["starts_on"]} — {@data.filters["ends_on"]}</span>
@@ -43,22 +44,22 @@
       <AnalyticsComponents.details :if={detail} data={@data} params={@params} />
       <div :if={!detail} class="admin-stack">
         <AnalyticsComponents.overview data={@data} params={@params} />
-        <section :if={network} class="work-card admin-card admin-stack">
-          <h2>По филиалам</h2>
+        <SaladUI.Card.card :if={network} class="work-card admin-card admin-stack">
+          <h2>{gettext("По филиалам")}</h2>
           <div class="report-table">
-            <table id="report-network">
-              <thead>
-                <tr>
-                  <th scope="col">Филиал</th>
-                  <th scope="col">Визиты</th>
-                  <th scope="col">Отмены</th>
-                  <th scope="col">Загрузка</th>
-                  <th scope="col">Выручка</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr :for={row <- @data.content.branches} id={"report-branch-#{row.branch_id}"}>
-                  <th scope="row">
+            <SaladUI.Table.table id="report-network">
+              <SaladUI.Table.table_header>
+                <SaladUI.Table.table_row>
+                  <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Филиал")}</SaladUI.Table.table_head>
+                  <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Визиты")}</SaladUI.Table.table_head>
+                  <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Отмены")}</SaladUI.Table.table_head>
+                  <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Загрузка")}</SaladUI.Table.table_head>
+                  <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Выручка")}</SaladUI.Table.table_head>
+                </SaladUI.Table.table_row>
+              </SaladUI.Table.table_header>
+              <SaladUI.Table.table_body>
+                <SaladUI.Table.table_row :for={row <- @data.content.branches} id={"report-branch-#{row.branch_id}"}>
+                  <SaladUI.Table.table_head {%{scope: "row"}}>
                     <.link
                       patch={path(org.id, :branch_report, row.branch_id, period_link(@data))}
                       class="work-inline-link"
@@ -66,28 +67,28 @@
                       {label_branch(@data, row.branch_id)}
                     </.link>
                     <small class="report-zone work-hint">{row.time_zone}</small>
-                  </th>
-                  <td>{total_visits(row)}</td>
-                  <td>{Map.get(row.visits, :cancelled, 0)}</td>
-                  <td>{percent(row.utilization)}</td>
-                  <td>{net(row.revenue)}</td>
-                </tr>
-              </tbody>
+                  </SaladUI.Table.table_head>
+                  <SaladUI.Table.table_cell>{total_visits(row)}</SaladUI.Table.table_cell>
+                  <SaladUI.Table.table_cell>{Map.get(row.visits, :cancelled, 0)}</SaladUI.Table.table_cell>
+                  <SaladUI.Table.table_cell>{percent(row.utilization)}</SaladUI.Table.table_cell>
+                  <SaladUI.Table.table_cell>{net(row.revenue)}</SaladUI.Table.table_cell>
+                </SaladUI.Table.table_row>
+              </SaladUI.Table.table_body>
               <tfoot>
-                <tr>
-                  <th scope="row">Итого по выбранным филиалам</th>
-                  <td>{total_visits(report)}</td>
-                  <td>{Map.get(report.visits, :cancelled, 0)}</td>
-                  <td>{percent(report.utilization)}</td>
-                  <td>{net(report.revenue)}</td>
-                </tr>
+                <SaladUI.Table.table_row>
+                  <SaladUI.Table.table_head {%{scope: "row"}}>{gettext("Итого по выбранным филиалам")}</SaladUI.Table.table_head>
+                  <SaladUI.Table.table_cell>{total_visits(report)}</SaladUI.Table.table_cell>
+                  <SaladUI.Table.table_cell>{Map.get(report.visits, :cancelled, 0)}</SaladUI.Table.table_cell>
+                  <SaladUI.Table.table_cell>{percent(report.utilization)}</SaladUI.Table.table_cell>
+                  <SaladUI.Table.table_cell>{net(report.revenue)}</SaladUI.Table.table_cell>
+                </SaladUI.Table.table_row>
               </tfoot>
-            </table>
+            </SaladUI.Table.table>
           </div>
-        </section>
+        </SaladUI.Card.card>
         <div class="report-details">
-          <section class="work-card admin-card admin-stack">
-            <h2>Визиты по статусам</h2>
+          <SaladUI.Card.card class="work-card admin-card admin-stack">
+            <h2>{gettext("Визиты по статусам")}</h2>
             <dl class="report-breakdown">
               <div :for={{key, label} <- statuses()}>
                 <dt>
@@ -103,34 +104,34 @@
                 <dd>{Map.get(report.visits, key, 0)}</dd>
               </div>
             </dl>
-          </section>
+          </SaladUI.Card.card>
           <AnalyticsComponents.sources data={@data} params={@params} />
-          <section class="work-card admin-card admin-stack">
-            <h2>Платежи и возвраты</h2>
+          <SaladUI.Card.card class="work-card admin-card admin-stack">
+            <h2>{gettext("Платежи и возвраты")}</h2>
             <p :if={map_size(report.revenue) == 0} class="work-empty">
-              Нет данных об оплатах за визиты выбранного периода.
+              {gettext("Нет данных об оплатах за визиты выбранного периода.")}
             </p>
             <div :if={map_size(report.revenue) != 0} class="report-table">
-              <table id="report-revenue">
-                <thead>
-                  <tr>
-                    <th scope="col">Валюта</th>
-                    <th scope="col">Получено</th>
-                    <th scope="col">Возвращено</th>
-                    <th scope="col">Итого</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr :for={{currency, funds} <- Enum.sort(report.revenue)}>
-                    <th scope="row">{currency}</th>
-                    <td>{money(funds.charged_minor, currency)}</td>
-                    <td>{money(funds.refunded_minor, currency)}</td>
-                    <td>{money(funds.net_minor, currency)}</td>
-                  </tr>
-                </tbody>
-              </table>
+              <SaladUI.Table.table id="report-revenue">
+                <SaladUI.Table.table_header>
+                  <SaladUI.Table.table_row>
+                    <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Валюта")}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Получено")}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Возвращено")}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Итого")}</SaladUI.Table.table_head>
+                  </SaladUI.Table.table_row>
+                </SaladUI.Table.table_header>
+                <SaladUI.Table.table_body>
+                  <SaladUI.Table.table_row :for={{currency, funds} <- Enum.sort(report.revenue)}>
+                    <SaladUI.Table.table_head {%{scope: "row"}}>{currency}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_cell>{money(funds.charged_minor, currency)}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell>{money(funds.refunded_minor, currency)}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell>{money(funds.net_minor, currency)}</SaladUI.Table.table_cell>
+                  </SaladUI.Table.table_row>
+                </SaladUI.Table.table_body>
+              </SaladUI.Table.table>
             </div>
-          </section>
+          </SaladUI.Card.card>
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.WorkScheduleLive do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
   import Ecto.Query
 
@@ -7,8 +8,32 @@ defmodule RitmicaWeb.WorkScheduleLive do
   alias Ritmica.Scheduling.{Calendar, Rule}
   alias RitmicaWeb.{AdminFields, StudioLive}
 
-  @months ~w(январь февраль март апрель май июнь июль август сентябрь октябрь ноябрь декабрь)
-  @weekdays ~w(Пн Вт Ср Чт Пт Сб Вс)
+  defp localized_months(),
+    do: [
+      gettext("январь"),
+      gettext("февраль"),
+      gettext("март"),
+      gettext("апрель"),
+      gettext("май"),
+      gettext("июнь"),
+      gettext("июль"),
+      gettext("август"),
+      gettext("сентябрь"),
+      gettext("октябрь"),
+      gettext("ноябрь"),
+      gettext("декабрь")
+    ]
+
+  defp localized_weekdays(),
+    do: [
+      gettext("Пн"),
+      gettext("Вт"),
+      gettext("Ср"),
+      gettext("Чт"),
+      gettext("Пт"),
+      gettext("Сб"),
+      gettext("Вс")
+    ]
 
   @impl true
   def mount(_params, _session, socket) do
@@ -71,7 +96,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
     if authorized?(socket) do
       case load(socket.assigns.actor, socket.assigns.params) do
         {:ok, data} -> assign(socket, data: data, error: nil)
-        {:error, _} -> assign(socket, data: nil, error: "График недоступен.")
+        {:error, _} -> assign(socket, data: nil, error: gettext("График недоступен."))
       end
     else
       redirect(socket, to: "/admin/sign-in")
@@ -280,10 +305,18 @@ defmodule RitmicaWeb.WorkScheduleLive do
   end
 
   defp month_value(date), do: "#{date.year}-#{String.pad_leading(to_string(date.month), 2, "0")}"
-  defp month_label(date), do: Enum.at(@months, date.month - 1) <> " #{date.year}"
-  defp weekday(date), do: Enum.at(@weekdays, Date.day_of_week(date) - 1)
-  defp human_minutes(minutes) when rem(minutes, 60) == 0, do: "#{div(minutes, 60)} ч."
-  defp human_minutes(minutes), do: "#{div(minutes, 60)} ч. #{rem(minutes, 60)} мин."
+  defp month_label(date), do: Enum.at(localized_months(), date.month - 1) <> " #{date.year}"
+  defp weekday(date), do: Enum.at(localized_weekdays(), Date.day_of_week(date) - 1)
+
+  defp human_minutes(minutes) when rem(minutes, 60) == 0,
+    do: gettext("%{hours} ч.", hours: div(minutes, 60))
+
+  defp human_minutes(minutes),
+    do:
+      gettext("%{hours} ч. %{minutes} мин.",
+        hours: div(minutes, 60),
+        minutes: rem(minutes, 60)
+      )
 
   defp period_total(data, person, period) do
     cells = Enum.map(period.days, &data.cells[{person.id, &1}])
@@ -327,109 +360,108 @@ defmodule RitmicaWeb.WorkScheduleLive do
           branches={if @data, do: @data.branches, else: []}
           section={:work_schedule} day={@data && @data.month} />
         <div class="work-workspace">
+      <RitmicaWeb.AdminFields.page_header title={gettext("График работы")} />
+
           <main class="work-main work-schedule-main">
             <p :if={@error} class="work-alert work-alert-error" role="alert">{@error}</p>
             <div :if={@data}>
-              <header class="work-schedule-header">
-                <div><p class="work-hint">{@data.branch.name}</p><h1>График работы</h1></div>
-                </header>
                 <details class="work-schedule-filters" phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}>
-                  <summary class="work-button work-outline">Фильтры</summary>
+                  <summary class="work-button work-outline">{gettext("Фильтры")}</summary>
                   <form phx-change="filter" class="work-schedule-filter-form">
                     <input type="hidden" name="month" value={month_value(@data.month)} />
                     <input type="hidden" name="date" value={@data.anchor} />
                     <input type="hidden" name="view" value={@data.view} />
-                    <fieldset><legend>Сотрудники и должности</legend>
+                    <fieldset><legend>{gettext("Сотрудники и должности")}</legend>
                       <div class="work-schedule-people">
-                        <label :for={person <- @data.all_performers}>
-                          <input type="checkbox" name="staff[]" value={person.id}
+                        <SaladUI.Label.label :for={person <- @data.all_performers}>
+                          <RitmicaWeb.WorkplaceControls.checkbox name="staff[]" value={person.id}
                             checked={to_string(person.id) in @data.filters.staff} />{person.name}
-                        </label>
+                        </SaladUI.Label.label>
                       </div>
-                      <label>Должность<select name="position">
-                        <option value="">Все</option>
+                      <SaladUI.Label.label>{gettext("Должность")}<RitmicaWeb.WorkplaceControls.native_select name="position">
+                        <option value="">{gettext("Все")}</option>
                         <option :for={value <- unique_values(@data.all_performers, :position)} value={value}
                           selected={@data.filters.position == value}>{value}</option>
-                      </select></label>
+                      </RitmicaWeb.WorkplaceControls.native_select></SaladUI.Label.label>
                     </fieldset>
-                    <label>Специализации<select name="specialization">
-                      <option value="">Не выбраны</option>
+                    <SaladUI.Label.label>{gettext("Специализации")}<RitmicaWeb.WorkplaceControls.native_select name="specialization">
+                      <option value="">{gettext("Не выбраны")}</option>
                       <option :for={value <- unique_values(@data.all_performers, :specialization)} value={value}
                         selected={@data.filters.specialization == value}>{value}</option>
-                    </select></label>
-                    <label>Удаленные / Неудаленные<select name="archived">
-                      <option value="current" selected={@data.filters.archived == "current"}>Неудаленные</option>
-                      <option value="yes" selected={@data.filters.archived == "yes"}>Удаленные</option>
-                      <option value="all" selected={@data.filters.archived == "all"}>Все</option>
-                    </select></label>
-                    <label>Уволенные / Неуволенные<select name="dismissed">
-                      <option value="current" selected={@data.filters.dismissed == "current"}>Неуволенные</option>
-                      <option value="yes" selected={@data.filters.dismissed == "yes"}>Уволенные</option>
-                      <option value="all" selected={@data.filters.dismissed == "all"}>Все</option>
-                    </select></label>
-                    <label>Есть график / Нет графика<select name="schedule">
-                      <option value="all" selected={@data.filters.schedule == "all"}>Все</option>
-                      <option value="yes" selected={@data.filters.schedule == "yes"}>Есть график</option>
-                      <option value="no" selected={@data.filters.schedule == "no"}>Нет графика</option>
-                    </select></label>
+                    </RitmicaWeb.WorkplaceControls.native_select></SaladUI.Label.label>
+                    <SaladUI.Label.label>{gettext("Удаленные / Неудаленные")}<RitmicaWeb.WorkplaceControls.native_select name="archived">
+                      <option value="current" selected={@data.filters.archived == "current"}>{gettext("Неудаленные")}</option>
+                      <option value="yes" selected={@data.filters.archived == "yes"}>{gettext("Удаленные")}</option>
+                      <option value="all" selected={@data.filters.archived == "all"}>{gettext("Все")}</option>
+                    </RitmicaWeb.WorkplaceControls.native_select></SaladUI.Label.label>
+                    <SaladUI.Label.label>{gettext("Уволенные / Неуволенные")}<RitmicaWeb.WorkplaceControls.native_select name="dismissed">
+                      <option value="current" selected={@data.filters.dismissed == "current"}>{gettext("Неуволенные")}</option>
+                      <option value="yes" selected={@data.filters.dismissed == "yes"}>{gettext("Уволенные")}</option>
+                      <option value="all" selected={@data.filters.dismissed == "all"}>{gettext("Все")}</option>
+                    </RitmicaWeb.WorkplaceControls.native_select></SaladUI.Label.label>
+                    <SaladUI.Label.label>{gettext("Есть график / Нет графика")}<RitmicaWeb.WorkplaceControls.native_select name="schedule">
+                      <option value="all" selected={@data.filters.schedule == "all"}>{gettext("Все")}</option>
+                      <option value="yes" selected={@data.filters.schedule == "yes"}>{gettext("Есть график")}</option>
+                      <option value="no" selected={@data.filters.schedule == "no"}>{gettext("Нет графика")}</option>
+                    </RitmicaWeb.WorkplaceControls.native_select></SaladUI.Label.label>
                   </form>
                 </details>
               <div class="work-schedule-toolbar">
-                <.link patch={period_path(@data, -1)} class="work-button work-outline" aria-label={if(@data.view == "week", do: "Предыдущая неделя", else: "Предыдущий месяц")}>‹</.link>
+                <.link patch={period_path(@data, -1)} class="work-button work-outline" aria-label={if(@data.view == "week", do: gettext("Предыдущая неделя"), else: gettext("Предыдущий месяц"))}>‹</.link>
                 <strong>{if @data.view == "week", do: hd(@data.periods).label, else: month_label(@data.month)}</strong>
-                <.link patch={period_path(@data, 1)} class="work-button work-outline" aria-label={if(@data.view == "week", do: "Следующая неделя", else: "Следующий месяц")}>›</.link>
+                <.link patch={period_path(@data, 1)} class="work-button work-outline" aria-label={if(@data.view == "week", do: gettext("Следующая неделя"), else: gettext("Следующий месяц"))}>›</.link>
                 <form phx-change="go-date" class="work-schedule-date">
-                  <input :if={@data.view == "week"} type="date" name="date" value={@data.anchor} aria-label="Выбрать дату" />
-                  <input :if={@data.view == "month"} type="month" name="month" value={month_value(@data.month)} aria-label="Выбрать месяц" />
+                  <SaladUI.Input.input :if={@data.view == "week"} type="date" name="date" value={@data.anchor} aria-label={gettext("Выбрать дату")} />
+                  <SaladUI.Input.input :if={@data.view == "month"} type="month" name="month" value={month_value(@data.month)} aria-label={gettext("Выбрать месяц")} />
                 </form>
-                <.link patch={today_path(@data)} class="work-button work-outline">Сегодня</.link>
-                <.link patch={view_path(@data, "week")} class={["work-button", @data.view == "week" && "is-current"]}>Неделя</.link>
-                <.link patch={view_path(@data, "month")} class={["work-button", @data.view == "month" && "is-current"]}>Месяц</.link>
+                <.link patch={today_path(@data)} class="work-button work-outline">{gettext("Сегодня")}</.link>
+                <.link patch={view_path(@data, "week")} class={["work-button", @data.view == "week" && "is-current"]}>{gettext("Неделя")}</.link>
+                <.link patch={view_path(@data, "month")} class={["work-button", @data.view == "month" && "is-current"]}>{gettext("Месяц")}</.link>
               </div>
               <div class="work-schedule-table-wrap">
-                <table class="work-schedule-table">
-                  <thead>
-                    <tr>
-                      <th scope="col" rowspan="2">Сотрудники <small>{length(@data.performers)}</small></th>
-                      <th :for={period <- @data.periods} scope="colgroup" colspan={length(period.days) + 1}>{period.label}</th>
-                    </tr>
-                    <tr>
+                <SaladUI.Table.table class="work-schedule-table">
+                  <SaladUI.Table.table_header>
+                    <SaladUI.Table.table_row>
+                      <SaladUI.Table.table_head {%{scope: "col", rowspan: "2"}}>{gettext("Сотрудники")} <small>{length(@data.performers)}</small></SaladUI.Table.table_head>
+                      <SaladUI.Table.table_head :for={period <- @data.periods} {%{scope: "colgroup", colspan: length(period.days) + 1}}>{period.label}</SaladUI.Table.table_head>
+                    </SaladUI.Table.table_row>
+                    <SaladUI.Table.table_row>
                       <%= for period <- @data.periods do %>
-                        <th :for={day <- period.days} scope="col">
+                        <SaladUI.Table.table_head :for={day <- period.days} {%{scope: "col"}}>
                           <b>{day.day}</b><span>{weekday(day)}</span>
                           <small>{workers_on(@data, day)}</small>
-                        </th>
-                        <th scope="col" class="work-schedule-total-heading">Всего</th>
+                        </SaladUI.Table.table_head>
+                        <SaladUI.Table.table_head {%{scope: "col"}} class="work-schedule-total-heading">{gettext("Всего")}</SaladUI.Table.table_head>
                       <% end %>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr :for={person <- @data.performers}>
-                      <th scope="row">
+                    </SaladUI.Table.table_row>
+                  </SaladUI.Table.table_header>
+                  <SaladUI.Table.table_body>
+                    <SaladUI.Table.table_row :for={person <- @data.performers}>
+                      <SaladUI.Table.table_head {%{scope: "row"}}>
                         <.link navigate={profile_path(@data, person)}>{person.name}</.link>
                         <small :if={person.position}>{person.position}</small>
-                      </th>
+                      </SaladUI.Table.table_head>
                       <%= for period <- @data.periods do %>
-                        <td :for={day <- period.days}>
+                        <SaladUI.Table.table_cell :for={day <- period.days}>
                           <% cell = @data.cells[{person.id, day}] %>
                           <.link navigate={editor_path(@data, person, day)}
                             class={if cell.minutes > 0, do: "work-schedule-shift", else: "work-schedule-empty"}
                             data-tooltip={if cell.minutes > 0, do: Enum.map_join(cell.intervals, ", ", &interval_label(&1, @data.branch))}
-                            aria-label={"#{person.name}, #{Date.to_iso8601(day)}: #{if cell.minutes > 0, do: Enum.map_join(cell.intervals, ", ", &interval_label(&1, @data.branch)) <> ", " <> human_minutes(cell.minutes), else: "нет смены"}"}>
+                            aria-label={gettext("%{person_name}, %{value2}: %{value3}", person_name: person.name, value2: Date.to_iso8601(day), value3: if(cell.minutes > 0, do: Enum.map_join(cell.intervals, ", ", &interval_label(&1, @data.branch)) <> ", " <> human_minutes(cell.minutes), else: gettext("нет смены")))}>
                             <%= if cell.minutes > 0 do %>
                               <span class="work-schedule-shift-mark" aria-hidden="true"></span>
                             <% else %>+<% end %>
                           </.link>
-                        </td>
+                        </SaladUI.Table.table_cell>
                         <% {worked_days, worked_minutes} = period_total(@data, person, period) %>
-                        <td class="work-schedule-person-total"><b>{worked_days} дн.</b><span>{human_minutes(worked_minutes)}</span></td>
+                        <SaladUI.Table.table_cell class="work-schedule-person-total"><b>{worked_days} {gettext("дн.")}</b><span>{human_minutes(worked_minutes)}</span></SaladUI.Table.table_cell>
                       <% end %>
-                    </tr>
-                    <tr :if={@data.performers == []}>
-                      <td colspan={length(@data.days) + length(@data.periods) + 1} class="work-schedule-none">По выбранным фильтрам сотрудников нет.</td>
-                    </tr>
-                  </tbody>
-                </table>
+                    </SaladUI.Table.table_row>
+                    <SaladUI.Table.table_row :if={@data.performers == []}>
+                      <SaladUI.Table.table_cell {%{colspan: length(@data.days) + length(@data.periods) + 1}} class="work-schedule-none">{gettext("По выбранным фильтрам сотрудников нет.")}</SaladUI.Table.table_cell>
+                    </SaladUI.Table.table_row>
+                  </SaladUI.Table.table_body>
+                </SaladUI.Table.table>
               </div>
             </div>
           </main>

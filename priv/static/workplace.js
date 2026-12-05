@@ -39,13 +39,28 @@ if (csrf) {
   window.addEventListener("offline", setBrowserConnection);
   setBrowserConnection();
 
+  const pageLoads = new Set();
+  function centerPageSpinner() {
+    const region = document.querySelector(".work-loading");
+    if (!region) return;
+    const bounds = region.parentElement.getBoundingClientRect();
+    const top = Math.max(0, bounds.top);
+    const bottom = Math.min(innerHeight, bounds.bottom);
+    region.style.setProperty("--loading-center", ((top + bottom) / 2 - bounds.top) + "px");
+  }
   window.addEventListener("phx:page-loading-start", ({detail}) => {
-    if (["initial", "patch", "redirect"].includes(detail.kind)) {
-      document.documentElement.classList.add("work-page-loading");
-    }
+    if (!["initial", "patch", "redirect"].includes(detail.kind)) return;
+    pageLoads.add(detail);
+    document.documentElement.classList.add("work-page-loading");
+    centerPageSpinner();
+    window.addEventListener("resize", centerPageSpinner);
+    window.addEventListener("scroll", centerPageSpinner, true);
   });
-  window.addEventListener("phx:page-loading-stop", () => {
+  window.addEventListener("phx:page-loading-stop", ({detail}) => {
+    if (!pageLoads.delete(detail) || pageLoads.size) return;
     document.documentElement.classList.remove("work-page-loading");
+    window.removeEventListener("resize", centerPageSpinner);
+    window.removeEventListener("scroll", centerPageSpinner, true);
   });
   const bookingStepOrder = {
     mounted() {
@@ -71,6 +86,9 @@ if (csrf) {
     params: {_csrf_token: csrf},
     dom: {
       onBeforeElUpdated(from, to) {
+        if (from.matches(".work-shell") && to.matches(".work-shell")) {
+          to.classList.toggle("journal-rail-compact", sessionStorage.getItem("work-rail-compact") === "true");
+        }
         if (from.matches("details.admin-detail[id]") && from.id === to.id) to.open = from.open;
         if (from.matches(".publication-workbench") && from.id === to.id) {
           to.toggleAttribute("data-view-preview", from.hasAttribute("data-view-preview"));

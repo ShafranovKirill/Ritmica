@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.DayOverviewLive do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
   import RitmicaWeb.WorkplaceScope, only: [authenticated?: 1, id_param: 1]
@@ -212,7 +213,7 @@ defmodule RitmicaWeb.DayOverviewLive do
 
   defp panel(assigns) do
     ~H"""
-    <section :if={@result} id={@id} class="work-card admin-card day-overview-panel" aria-labelledby={@id <> "-title"}>
+    <SaladUI.Card.card :if={@result} id={@id} class="work-card admin-card day-overview-panel" aria-labelledby={@id <> "-title"} role="region">
       <header>
         <h2 id={@id <> "-title"}>{@title}</h2>
         {render_slot(@action)}
@@ -220,15 +221,15 @@ defmodule RitmicaWeb.DayOverviewLive do
       <%= case @result do %>
         <% :error -> %>
           <div class="day-overview-error">
-            <p role="alert">Не удалось загрузить данные.</p>
-            <button type="button" class="work-button work-outline" phx-click="retry-block" phx-value-block={@block}>Повторить</button>
+            <p role="alert">{gettext("Не удалось загрузить данные.")}</p>
+            <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="retry-block" phx-value-block={@block}>{gettext("Повторить")}</SaladUI.Button.button>
           </div>
         <% {:ok, []} -> %>
           <p class="work-hint">{@empty}</p>
         <% {:ok, rows} -> %>
           <ul class="day-overview-list">{render_slot(@rows, rows)}</ul>
       <% end %>
-    </section>
+    </SaladUI.Card.card>
     """
   end
 end

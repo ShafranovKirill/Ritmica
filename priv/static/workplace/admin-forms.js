@@ -1,3 +1,4 @@
+import {t} from "./translations.js";
 const graphemes = globalThis.Intl?.Segmenter && new Intl.Segmenter("ru", {granularity: "grapheme"});
 
 function checkBrandLength(field) {
@@ -37,18 +38,18 @@ export const adminForms = {
       if (!field || !feedback) return;
       try {
         await navigator.clipboard.writeText(field.value);
-        feedback.textContent = "Скопировано.";
+        feedback.textContent = t("Скопировано.");
       } catch {
         field.focus();
         field.select();
-        feedback.textContent = "Скопируйте выделенное значение.";
+        feedback.textContent = t("Скопируйте выделенное значение.");
       }
     };
     this.el.addEventListener("click", this.onCopy);
     this.onNavigate = (event) => {
       const link = event.target.closest('a[data-phx-link]');
       if (!link || !this.hasChanges()) return;
-      if (window.confirm("Перейти без сохранения изменений?")) {
+      if (window.confirm(t("Перейти без сохранения изменений?"))) {
         this.dirty.clear();
       } else {
         event.preventDefault();
@@ -63,7 +64,7 @@ export const adminForms = {
     this.confirmFilter = (event) => {
       const input = event.target;
       if (!input.form?.matches("[data-admin-filter]") || !this.hasChanges()) return;
-      if (window.confirm("Сменить выборку без сохранения изменений?")) {
+      if (window.confirm(t("Сменить выборку без сохранения изменений?"))) {
         this.dirty.clear();
         this.filterValues.set(input, input.value);
       } else {

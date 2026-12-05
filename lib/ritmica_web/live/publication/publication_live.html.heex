@@ -10,36 +10,34 @@
       section={if @live_action == :operator, do: :organizations, else: :publication}
     />
     <div class="work-workspace">
+      <RitmicaWeb.AdminFields.page_header :if={@data} heading_id="publication-title" title={if @data.page, do: @data.page.name, else: gettext("Онлайн-запись")}>
+        <:action>
+          <SaladUI.Badge.badge variant="secondary" :if={@data.page} class="admin-tag">{gettext("Черновик")} {@data.page.revision}</SaladUI.Badge.badge>
+          <SaladUI.Badge.badge variant="secondary" :if={@data.published} class="admin-tag">
+            {gettext("Версия")} {@data.published.number} {gettext("опубликована")}
+          </SaladUI.Badge.badge>
+          <.link
+            class="work-inline-link"
+            navigate={
+              if @live_action == :operator,
+                do: "/operator/organizations/#{@data.org.id}/site" <> if(@data.form_id, do: "?form=#{@data.form_id}", else: ""),
+                else: "/admin/organizations/#{@data.org.id}"
+            }
+          >
+            {gettext("К организации")}
+          </.link>
+        </:action>
+      </RitmicaWeb.AdminFields.page_header>
+
       <main class="work-main admin-main admin-stack">
         <p :if={@notice} class="work-alert" role="status">{@notice}</p>
         <div :if={@data} class="admin-stack">
           <% section = tab(@data, @tab, @live_action)
              adjacent_preview = @data.editor && @data.page && section in ~w(scenario layout fields login theme) %>
-          <div class="admin-heading">
-            <div>
-              <.link
-                class="work-inline-link"
-                navigate={
-                  if @live_action == :operator,
-                    do: "/operator/organizations/#{@data.org.id}/site" <> if(@data.form_id, do: "?form=#{@data.form_id}", else: ""),
-                    else: "/admin/organizations/#{@data.org.id}"
-                }
-              >
-                {@data.org.name}
-              </.link>
-              <h1 id="publication-title">{if @data.page, do: @data.page.name, else: "Онлайн-запись"}</h1>
-            </div>
-            <div class="admin-actions">
-              <span :if={@data.page} class="admin-tag">Черновик {@data.page.revision}</span>
-              <span :if={@data.published} class="admin-tag">
-                Версия {@data.published.number} опубликована
-              </span>
-            </div>
-          </div>
-          <section class="work-card admin-card admin-stack publication-form-picker" aria-label="Формы записи">
+          <SaladUI.Card.card class="work-card admin-card admin-stack publication-form-picker" aria-label={gettext("Формы записи")} role="region">
             <details :if={@data.forms != []} id={"publication-form-list-#{@data.form_id}"} class="admin-detail" phx-hook="PublicationForms" data-copy-group>
               <summary>
-                <span>Формы <span class="work-hint">({length(@data.forms)})</span></span>
+                <span>{gettext("Формы")} <span class="work-hint">({length(@data.forms)})</span></span>
                 <strong :if={@data.page} class="publication-current-form">{@data.page.name} · {form_type(@data.page.content)}</strong>
               </summary>
               <ul class="publication-forms">
@@ -50,65 +48,65 @@
                       {form.name}
                     </.link>
                     <span class="work-hint">{form_type(form.content)} · {form_branches(form, @data.branches)}</span>
-                    <input :if={form.url} id={"publication-form-url-#{form.id}"} class="publication-form-address"
-                      aria-label={"Адрес формы «#{form.name}»"} title={form.url} readonly value={form.url} />
+                    <SaladUI.Input.input :if={form.url} id={"publication-form-url-#{form.id}"} class="publication-form-address"
+                      aria-label={gettext("Адрес формы «%{form_name}»", form_name: form.name)} title={form.url} readonly value={form.url} />
                   </div>
                   <div class="publication-form-meta">
-                    <span :if={Map.get(form, :primary)} class="admin-tag">Основная</span>
-                    <span class="admin-tag">{form_status(form, @data.releases[form.id])}</span>
+                    <SaladUI.Badge.badge variant="secondary" :if={Map.get(form, :primary)} class="admin-tag">{gettext("Основная")}</SaladUI.Badge.badge>
+                    <SaladUI.Badge.badge variant="secondary" class="admin-tag">{form_status(form, @data.releases[form.id])}</SaladUI.Badge.badge>
                     <a :if={@data.releases[form.id]}
-                      href={@data.releases[form.id].url} target="_blank" rel="noopener" class="work-inline-link">Открыть</a>
-                    <button :if={@data.releases[form.id]}
-                      type="button" class="work-button work-outline" data-copy-field={"publication-form-url-#{form.id}"}>Копировать</button>
+                      href={@data.releases[form.id].url} target="_blank" rel="noopener" class="work-inline-link">{gettext("Открыть")}</a>
+                    <SaladUI.Button.button :if={@data.releases[form.id]}
+                      type="button" class="work-button work-outline" data-copy-field={"publication-form-url-#{form.id}"}>{gettext("Копировать")}</SaladUI.Button.button>
                   </div>
                 </li>
               </ul>
               <p class="work-hint publication-copy-status" role="status" data-copy-feedback></p>
             </details>
-            <p :if={@data.forms == []} class="work-hint">Пока нет доступных форм.</p>
+            <p :if={@data.forms == []} class="work-hint">{gettext("Пока нет доступных форм.")}</p>
             <details :if={@data.can_create} id="publication-new-form" class="admin-detail">
-              <summary>Создать форму</summary>
+              <summary>{gettext("Создать форму")}</summary>
               <form :if={!@creating} id="publication-choose-type" phx-submit="choose-form-type" class="admin-stack">
                 <fieldset class="publication-choices">
-                  <legend>Какую форму записи создать?</legend>
-                  <label class="publication-choice">
-                    <span><strong>Классическая форма</strong><small>Выбрать специалиста или услугу → календарь</small></span>
-                    <input type="radio" name="form[type]" value="classic" required />
-                  </label>
-                  <label class="publication-choice">
-                    <span><strong>Настраиваемая форма</strong><small>Меню «Время / Услуга / Специалист» или свой порядок шагов</small></span>
-                    <input type="radio" name="form[type]" value="custom" required />
-                  </label>
+                  <legend>{gettext("Какую форму записи создать?")}</legend>
+                  <SaladUI.Label.label class="publication-choice">
+                    <span><strong>{gettext("Классическая форма")}</strong><small>{gettext("Выбрать специалиста или услугу → календарь")}</small></span>
+                    <RitmicaWeb.WorkplaceControls.input type="radio" name="form[type]" value="classic" required />
+                  </SaladUI.Label.label>
+                  <SaladUI.Label.label class="publication-choice">
+                    <span><strong>{gettext("Настраиваемая форма")}</strong><small>{gettext("Меню «Время / Услуга / Специалист» или свой порядок шагов")}</small></span>
+                    <RitmicaWeb.WorkplaceControls.input type="radio" name="form[type]" value="custom" required />
+                  </SaladUI.Label.label>
                 </fieldset>
-                <SaladUI.Button.button class="work-button work-primary">Продолжить</SaladUI.Button.button>
+                <SaladUI.Button.button class="work-button work-primary">{gettext("Продолжить")}</SaladUI.Button.button>
               </form>
               <form :if={@creating} id="publication-create" phx-change="change-create-form" phx-submit="create-form" class="admin-stack">
                 <input type="hidden" name="form[type]" value={@creating} />
                 <div class="admin-form-grid">
-                  <.field name="form[name]" label="Название формы" value={@creation["name"]} required maxlength="120" />
-                  <.field name="form[slug]" label="Путь после /f/" value={@creation["slug"]} required maxlength="63" />
-                  <.field name="form[locale]" label="Основной язык" type="select" value={@creation["locale"] || "ru"} options={[{"Русский", "ru"}, {"English", "en"}]} />
+                  <.field name="form[name]" label={gettext("Название формы")} value={@creation["name"]} required maxlength="120" />
+                  <.field name="form[slug]" label={gettext("Путь после /f/")} value={@creation["slug"]} required maxlength="63" />
+                  <.field name="form[locale]" label={gettext("Основной язык")} type="select" value={@creation["locale"] || "ru"} options={[{gettext("Русский"), "ru"}, {"English", "en"}]} />
                 </div>
                 <fieldset :if={@data.branches != []} class="admin-form-grid">
-                  <legend>Филиалы</legend>
-                  <label :for={branch <- @data.branches}>
-                    <input type="checkbox" name="form[branch_ids][]" value={branch.id} checked={if @creation == %{}, do: length(@data.branches) == 1, else: to_string(branch.id) in List.wrap(@creation["branch_ids"])} />
+                  <legend>{gettext("Филиалы")}</legend>
+                  <SaladUI.Label.label :for={branch <- @data.branches}>
+                    <RitmicaWeb.WorkplaceControls.checkbox name="form[branch_ids][]" value={branch.id} checked={if @creation == %{}, do: length(@data.branches) == 1, else: to_string(branch.id) in List.wrap(@creation["branch_ids"])} />
                     {branch.name}
-                  </label>
-                  <p class="work-hint">Без выбора доступны все филиалы.</p>
+                  </SaladUI.Label.label>
+                  <p class="work-hint">{gettext("Без выбора доступны все филиалы.")}</p>
                 </fieldset>
                 <p :if={@creation_error} class="admin-error" role="alert">{@creation_error}</p>
                 <div class="admin-actions">
-                  <button type="button" class="work-button work-outline" phx-click="cancel-create-form">Назад</button>
-                  <SaladUI.Button.button class="work-button work-primary">Создать черновик</SaladUI.Button.button>
+                  <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="cancel-create-form">{gettext("Назад")}</SaladUI.Button.button>
+                  <SaladUI.Button.button class="work-button work-primary">{gettext("Создать черновик")}</SaladUI.Button.button>
                 </div>
               </form>
             </details>
-          </section>
+          </SaladUI.Card.card>
           <nav
             :if={@data.editor && @data.page}
             class="admin-tabs publication-section-tabs"
-            aria-label="Настройки онлайн-записи"
+            aria-label={gettext("Настройки онлайн-записи")}
           >
             <.link
               :for={{key, title} <- editor_tabs(@live_action)}
@@ -120,38 +118,38 @@
           </nav>
 
           <form :if={@data.editor && @data.page} id="publication-section-picker" class="publication-section-picker" phx-change="editor-section">
-            <label class="work-field">
-              <span>Раздел настроек</span>
-              <select name="section">
+            <SaladUI.Label.label class="work-field">
+              <span>{gettext("Раздел настроек")}</span>
+              <RitmicaWeb.WorkplaceControls.native_select name="section">
                 <option :for={{key, title} <- editor_tabs(@live_action)} value={key} selected={key == section}>{title}</option>
-              </select>
-            </label>
+              </RitmicaWeb.WorkplaceControls.native_select>
+            </SaladUI.Label.label>
           </form>
 
           <div id={"publication-workbench-#{@data.form_id}-#{section}"} class={["publication-workbench", adjacent_preview && "publication-with-preview"]} phx-hook="PublicationWorkbench">
-            <button :if={adjacent_preview} type="button" class="work-button work-outline publication-mobile-switch"
-              data-preview-switch aria-controls="publication-live-preview" aria-expanded="false">Предпросмотр</button>
+            <SaladUI.Button.button :if={adjacent_preview} type="button" class="work-button work-outline publication-mobile-switch"
+              data-preview-switch aria-controls="publication-live-preview" aria-expanded="false">{gettext("Предпросмотр")}</SaladUI.Button.button>
             <div class="admin-stack publication-settings-pane" data-editor-pane>
-          <section :if={@live_action == :staff && @data.can_create && section == "address"} class="work-card admin-card admin-stack">
-            <h2>Адрес и публикация</h2>
+          <SaladUI.Card.card :if={@live_action == :staff && @data.can_create && section == "address"} class="work-card admin-card admin-stack">
+            <h2>{gettext("Адрес и публикация")}</h2>
             <form id="publication-address-request" phx-change="check-address" phx-submit="request-address" class="admin-filters">
-              <.field name="host" label="Имя поддомена" value={@data.org.requested_site_slug || @data.org.slug} maxlength="63" required phx-debounce="300" />
+              <.field name="host" label={gettext("Имя поддомена")} value={@data.org.requested_site_slug || @data.org.slug} maxlength="63" required phx-debounce="300" />
               <span>.{SiteAddresses.public_domain()}</span>
-              <SaladUI.Button.button class="work-button work-primary">Передать оператору</SaladUI.Button.button>
+              <SaladUI.Button.button class="work-button work-primary">{gettext("Передать оператору")}</SaladUI.Button.button>
             </form>
             <p :if={assigns[:address_check]} role="status">{assigns[:address_check]}</p>
-            <p :if={@data.org.requested_site_slug} class="work-hint">Запрошен адрес https://{@data.org.requested_site_slug}.{SiteAddresses.public_domain()}</p>
-            <article :for={address <- @data.addresses} class="admin-detail admin-card admin-stack">
-              <strong>{address.host}<span :if={address.primary}> · Основной</span></strong>
+            <p :if={@data.org.requested_site_slug} class="work-hint">{gettext("Запрошен адрес https://")}{@data.org.requested_site_slug}.{SiteAddresses.public_domain()}</p>
+            <SaladUI.Card.card :for={address <- @data.addresses} class="admin-detail admin-card admin-stack" role="article">
+              <strong>{address.host}<span :if={address.primary}> {gettext("· Основной")}</span></strong>
               <dl class="publication-checks">
-                <div :for={{label, status} <- [{"Владение", address.ownership}, {"DNS", address.dns}, {"HTTPS", address.https}]}>
+                <div :for={{label, status} <- [{gettext("Владение"), address.ownership}, {"DNS", address.dns}, {"HTTPS", address.https}]}>
                   <dt>{label}</dt><dd>{SiteAddresses.status_label(status)}</dd>
                 </div>
               </dl>
-            </article>
-            <p :if={@data.page && @data.page.ready_revision} class="work-hint">Ревизия {@data.page.ready_revision} передана оператору.</p>
-            <a :if={@data.published} class="work-inline-link" href={@data.published.url} target="_blank" rel="noopener">Открыть как клиент</a>
-          </section>
+            </SaladUI.Card.card>
+            <p :if={@data.page && @data.page.ready_revision} class="work-hint">{gettext("Ревизия")} {@data.page.ready_revision} {gettext("передана оператору.")}</p>
+            <a :if={@data.published} class="work-inline-link" href={@data.published.url} target="_blank" rel="noopener">{gettext("Открыть как клиент")}</a>
+          </SaladUI.Card.card>
 
           <BookingAppearance.images
             :if={@data.editor && @data.page && section == "theme"}
@@ -174,79 +172,79 @@
               class="work-card admin-card admin-stack"
               hidden={section != "scenario"}
             >
-              <h2>Как клиент записывается</h2>
+              <h2>{gettext("Как клиент записывается")}</h2>
               <.field
                 name="settings[form_type]"
-                label="Тип формы"
+                label={gettext("Тип формы")}
                 type="select"
                 value={@values["form_type"]}
                 options={
-                  (if is_nil(@data.page.content["form_type"]), do: [{"Прежний сценарий", "legacy"}], else: []) ++
-                    [{"Классическая форма", "classic"}, {"Настраиваемая форма", "custom"}]
+                  (if is_nil(@data.page.content["form_type"]), do: [{gettext("Прежний сценарий"), "legacy"}], else: []) ++
+                    [{gettext("Классическая форма"), "classic"}, {gettext("Настраиваемая форма"), "custom"}]
                 }
               />
               <p :if={@values["form_type"] != (@data.page.content["form_type"] || "legacy")} class="work-hint">
-                Сохранение применит тип к черновику. Клиенты увидят новый путь после выпуска.
+                {gettext("Сохранение применит тип к черновику. Клиенты увидят новый путь после выпуска.")}
               </p>
               <fieldset :if={@data.branches != []} class="admin-form-grid">
-                <legend>Филиалы формы</legend>
+                <legend>{gettext("Филиалы формы")}</legend>
                 <input type="hidden" name="settings[branch_ids][]" value="" />
-                <label :for={branch <- @data.branches}>
-                  <input type="checkbox" name="settings[branch_ids][]" value={branch.id}
+                <SaladUI.Label.label :for={branch <- @data.branches}>
+                  <RitmicaWeb.WorkplaceControls.checkbox name="settings[branch_ids][]" value={branch.id}
                     checked={to_string(branch.id) in @values["branch_ids"]} />
                   {branch.name}<span :if={branch.address}> · {branch.address}</span>
-                </label>
-                <p class="work-hint">Без выбора доступны все филиалы.</p>
+                </SaladUI.Label.label>
+                <p class="work-hint">{gettext("Без выбора доступны все филиалы.")}</p>
               </fieldset>
               <p :if={@values["form_type"] == "classic"} class="work-hint">
-                Индивидуальная запись · услуга или специалист → время.
+                {gettext("Индивидуальная запись · услуга или специалист → время.")}
               </p>
               <div hidden={@values["form_type"] != "custom"} class="admin-stack">
                 <% conditional = @values["conditional"] %>
-                <.field name="settings[conditional][kind]" label="Вид записи" type="select"
+                <.field name="settings[conditional][kind]" label={gettext("Вид записи")} type="select"
                   value={conditional["kind"]}
-                  options={[{"Индивидуальная", "individual"}, {"Групповая", "group"}, {"Смешанная", "mixed"}]} />
+                  options={[{gettext("Индивидуальная"), "individual"}, {gettext("Групповая"), "group"}, {gettext("Смешанная"), "mixed"}]} />
                 <details id="publication-group-settings" class="admin-detail">
-                  <summary>Группы, абонементы и предоплата</summary>
+                  <summary>{gettext("Группы, абонементы и предоплата")}</summary>
                   <div class="admin-form-grid">
-                  <.field name="settings[conditional][group_layout]" label="Расписание групп" type="select"
+                  <.field name="settings[conditional][group_layout]" label={gettext("Расписание групп")} type="select"
                     value={conditional["group_layout"]}
-                    options={[{"Список по датам", "list"}, {"Недельная сетка", "week"}]} />
-                  <.toggle name="settings[conditional][show_phone]" label="Показывать занятия с записью по телефону"
+                    options={[{gettext("Список по датам"), "list"}, {gettext("Недельная сетка"), "week"}]} />
+                  <.toggle name="settings[conditional][show_phone]" label={gettext("Показывать занятия с записью по телефону")}
                     checked={conditional["show_phone"]} />
-                  <.field name="settings[conditional][max_seats]" label="Мест на одно занятие"
+                  <.field name="settings[conditional][max_seats]" label={gettext("Мест на одно занятие")}
                     type="number" min="1" max="100" value={conditional["max_seats"]} />
-                  <.field name="settings[conditional][max_dates]" label="Занятий одной услуги за запись"
+                  <.field name="settings[conditional][max_dates]" label={gettext("Занятий одной услуги за запись")}
                     type="number" min="1" max="10" value={conditional["max_dates"]} />
-                  <.field name="settings[conditional][pass_mode]" label="Абонементы" type="select"
+                  <.field name="settings[conditional][pass_mode]" label={gettext("Абонементы")} type="select"
                     value={conditional["pass_mode"]}
-                    options={[{"Обычная оплата", "standard"}, {"Можно использовать абонемент", "optional"}, {"Только по абонементу", "required"}]} />
-                  <.field name="settings[conditional][pass_shop_url]" label="Ссылка на витрину абонементов"
+                    options={[{gettext("Обычная оплата"), "standard"}, {gettext("Можно использовать абонемент"), "optional"}, {gettext("Только по абонементу"), "required"}]} />
+                  <.field name="settings[conditional][pass_shop_url]" label={gettext("Ссылка на витрину абонементов")}
                     type="url" maxlength="500" value={conditional["pass_shop_url"]} />
-                  <p :if={!@data.groups} class="work-hint">Для групповой записи подключите модуль «Групповые занятия».</p>
-                  <p class="work-hint">Предоплата применяется по действующим правилам услуги и магазина.</p>
+                  <p :if={!@data.groups} class="work-hint">{gettext("Для групповой записи подключите модуль «Групповые занятия».")}</p>
+                  <p class="work-hint">{gettext("Предоплата применяется по действующим правилам услуги и магазина.")}</p>
                   <p :for={policy <- @data.payment_policies} class="work-hint">
                     {Enum.find_value(@data.services, fn {name, id} -> if id == policy.service_id, do: name end)}
-                    · {if policy.available, do: "полная предоплата", else: "платёжный магазин недоступен"}
+                    · {if policy.available, do: gettext("полная предоплата"), else: gettext("платёжный магазин недоступен")}
                   </p>
                   </div>
                 </details>
                 <% individual = @values["individual"] %>
-                <.field name="settings[individual][format]" label="Формат" type="select"
+                <.field name="settings[individual][format]" label={gettext("Формат")} type="select"
                   value={individual["format"]}
-                  options={[{"Меню", "menu"}, {"Пошаговый", "steps"}, {"Короткий пошаговый", "short"}]} />
+                  options={[{gettext("Меню"), "menu"}, {gettext("Пошаговый"), "steps"}, {gettext("Короткий пошаговый"), "short"}]} />
                 <details :if={length(@data.branches) > 1}>
-                  <summary>Список и карта филиалов</summary>
-                  <.field name="settings[individual][branch_view]" label="Первый вид выбора филиала" type="select"
-                    value={individual["branch_view"] || "list"} options={[{"Список", "list"}, {"Карта", "map"}]} />
-                  <p class="work-hint">Укажите координаты каждого филиала формы, чтобы посетители могли открыть карту.</p>
+                  <summary>{gettext("Список и карта филиалов")}</summary>
+                  <.field name="settings[individual][branch_view]" label={gettext("Первый вид выбора филиала")} type="select"
+                    value={individual["branch_view"] || "list"} options={[{gettext("Список"), "list"}, {gettext("Карта"), "map"}]} />
+                  <p class="work-hint">{gettext("Укажите координаты каждого филиала формы, чтобы посетители могли открыть карту.")}</p>
                   <fieldset :for={branch <- @data.branches} class="admin-form-grid">
                     <legend>{branch.name}</legend>
                     <% key = to_string(branch.id)
                        input = "settings[individual][branch_locations][#{key}]" %>
-                    <.field name={input <> "[lat]"} label="Широта" inputmode="decimal"
+                    <.field name={input <> "[lat]"} label={gettext("Широта")} inputmode="decimal"
                       value={get_in(individual, ["branch_locations", key, "lat"])} />
-                    <.field name={input <> "[lon]"} label="Долгота" inputmode="decimal"
+                    <.field name={input <> "[lon]"} label={gettext("Долгота")} inputmode="decimal"
                       value={get_in(individual, ["branch_locations", key, "lon"])} />
                   </fieldset>
                 </details>
@@ -260,36 +258,36 @@
                         <small class="work-hint">{step_choice(step, individual, @data.scenario_catalog)}</small>
                       </summary>
                       <.field name={"settings[individual][labels][#{step}]"}
-                        label={IndividualScenario.labels()[step]} value={individual["labels"][step]} maxlength="80" required phx-debounce="250" />
+                        label={IndividualScenario.step_label(step)} value={individual["labels"][step]} maxlength="80" required phx-debounce="250" />
                     <div :if={step == "service"} class="admin-form-grid">
-                      <.field name="settings[individual][service_mode]" label="Выбор услуги" type="select"
+                      <.field name="settings[individual][service_mode]" label={gettext("Выбор услуги")} type="select"
                         value={individual["service_mode"]}
-                        options={[{"Клиент выбирает", "choose"}, {"Предложить услугу", "suggest"}, {"Зафиксировать и скрыть шаг", "fixed"}]} />
-                      <.field name="settings[individual][service_id]" label="Услуга для предвыбора" type="select"
+                        options={[{gettext("Клиент выбирает"), "choose"}, {gettext("Предложить услугу"), "suggest"}, {gettext("Зафиксировать и скрыть шаг"), "fixed"}]} />
+                      <.field name="settings[individual][service_id]" label={gettext("Услуга для предвыбора")} type="select"
                         value={individual["service_id"]} options={link_options(@data.scenario_catalog, :service)} />
                     </div>
                     <div :if={step == "performer"} class="admin-form-grid">
-                      <.field name="settings[individual][performer_mode]" label="Выбор специалиста" type="select"
+                      <.field name="settings[individual][performer_mode]" label={gettext("Выбор специалиста")} type="select"
                         value={individual["performer_mode"]}
                         options={[
-                          {"Показывать «Любой специалист»", "show_any"}, {"Скрыть кнопку «Любой специалист»", "hide_any"},
-                          {"Автоматически выбрать «Любой»", "auto_any"}, {"Предложить специалиста", "suggest"},
-                          {"Зафиксировать и скрыть шаг", "fixed"}
+                          {gettext("Показывать «Любой специалист»"), "show_any"}, {gettext("Скрыть кнопку «Любой специалист»"), "hide_any"},
+                          {gettext("Автоматически выбрать «Любой»"), "auto_any"}, {gettext("Предложить специалиста"), "suggest"},
+                          {gettext("Зафиксировать и скрыть шаг"), "fixed"}
                         ]} />
-                      <.field name="settings[individual][performer_id]" label="Специалист для предвыбора" type="select"
+                      <.field name="settings[individual][performer_id]" label={gettext("Специалист для предвыбора")} type="select"
                         value={individual["performer_id"]} options={link_options(@data.scenario_catalog, :performer)} />
-                      <.field name="settings[individual][performer_caption]" label="Подпись под именем" type="select"
-                        value={individual["performer_caption"]} options={[{"Специализация", "specialization"}, {"Должность", "position"}]} />
+                      <.field name="settings[individual][performer_caption]" label={gettext("Подпись под именем")} type="select"
+                        value={individual["performer_caption"]} options={[{gettext("Специализация"), "specialization"}, {gettext("Должность"), "position"}]} />
                     </div>
                     </details>
                     <div :if={individual["format"] != "short"} class="publication-step-buttons">
                       <input type="hidden" name="settings[individual][order][]" value={step} />
-                      <button type="button" class="work-button work-outline" phx-click="move-booking-step"
+                      <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="move-booking-step"
                         phx-value-step={step} phx-value-direction="up" disabled={position == 0}
-                        aria-label={"Выше: #{IndividualScenario.labels()[step]}"}>↑</button>
-                      <button type="button" class="work-button work-outline" phx-click="move-booking-step"
+                        aria-label={gettext("Выше: %{value1}", value1: IndividualScenario.step_label(step))}>↑</SaladUI.Button.button>
+                      <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="move-booking-step"
                         phx-value-step={step} phx-value-direction="down" disabled={position == 2}
-                        aria-label={"Ниже: #{IndividualScenario.labels()[step]}"}>↓</button>
+                        aria-label={gettext("Ниже: %{value1}", value1: IndividualScenario.step_label(step))}>↓</SaladUI.Button.button>
                     </div>
                     </div>
                   </li>
@@ -297,90 +295,90 @@
                 <input :for={step <- individual["order"]} :if={individual["format"] == "short"}
                   type="hidden" name="settings[individual][order][]" value={step} />
                 <div hidden={individual["format"] != "menu"}>
-                  <.toggle name="settings[individual][nearby]" label="Ближайшее время на карточке специалиста"
+                  <.toggle name="settings[individual][nearby]" label={gettext("Ближайшее время на карточке специалиста")}
                     checked={individual["nearby"]} />
                 </div>
                 <fieldset class="admin-form-grid">
-                  <legend>Категории услуг</legend>
-                  <p class="work-hint">Без выбора доступны все категории филиалов формы.</p>
+                  <legend>{gettext("Категории услуг")}</legend>
+                  <p class="work-hint">{gettext("Без выбора доступны все категории филиалов формы.")}</p>
                   <input type="hidden" name="settings[individual][category_ids][]" value="" />
-                  <label :for={{name, id} <- tl(link_options(@data.scenario_catalog, :category))}>
-                    <input type="checkbox" name="settings[individual][category_ids][]" value={id}
+                  <SaladUI.Label.label :for={{name, id} <- tl(link_options(@data.scenario_catalog, :category))}>
+                    <RitmicaWeb.WorkplaceControls.checkbox name="settings[individual][category_ids][]" value={id}
                       checked={to_string(id) in Enum.map(List.wrap(individual["category_ids"]), &to_string/1)} />
                     {name}
-                  </label>
+                  </SaladUI.Label.label>
                 </fieldset>
                 <fieldset class="admin-form-grid">
-                  <legend>Исключить из подбора «Любой специалист»</legend>
+                  <legend>{gettext("Исключить из подбора «Любой специалист»")}</legend>
                   <input type="hidden" name="settings[individual][excluded_any_ids][]" value="" />
-                  <label :for={{name, id} <- tl(link_options(@data.scenario_catalog, :performer))}>
-                    <input type="checkbox" name="settings[individual][excluded_any_ids][]" value={id}
+                  <SaladUI.Label.label :for={{name, id} <- tl(link_options(@data.scenario_catalog, :performer))}>
+                    <RitmicaWeb.WorkplaceControls.checkbox name="settings[individual][excluded_any_ids][]" value={id}
                       checked={to_string(id) in Enum.map(List.wrap(individual["excluded_any_ids"]), &to_string/1)} />
                     {name}
-                  </label>
+                  </SaladUI.Label.label>
                 </fieldset>
                 <details :if={length(@data.branches) > 1}>
-                  <summary>Подбор «Любой специалист» в отдельных филиалах</summary>
+                  <summary>{gettext("Подбор «Любой специалист» в отдельных филиалах")}</summary>
                   <fieldset :for={branch <- @data.branches} class="admin-form-grid">
                     <legend>{branch.name}</legend>
                     <% key = to_string(branch.id)
                        input = "settings[individual][excluded_any_by_branch][#{key}][]"
                        options = Enum.filter(@data.scenario_catalog, &(&1.branch.id == branch.id)) %>
                     <input type="hidden" name={input} value="" />
-                    <label :for={{name, id} <- tl(link_options(options, :performer))}>
-                      <input type="checkbox" name={input} value={id}
+                    <SaladUI.Label.label :for={{name, id} <- tl(link_options(options, :performer))}>
+                      <RitmicaWeb.WorkplaceControls.checkbox name={input} value={id}
                         checked={to_string(id) in Enum.map(List.wrap(get_in(individual, ["excluded_any_by_branch", key])), &to_string/1)} />
-                      Исключить {name}
-                    </label>
+                      {gettext("Исключить")} {name}
+                    </SaladUI.Label.label>
                   </fieldset>
                 </details>
                 <section class="admin-stack" aria-labelledby="individual-target-links">
-                  <h3 id="individual-target-links">Целевые ссылки</h3>
-                  <div :for={{target, index} <- Enum.with_index(individual["links"])} class="admin-card admin-stack">
+                  <h3 id="individual-target-links">{gettext("Целевые ссылки")}</h3>
+                  <SaladUI.Card.card :for={{target, index} <- Enum.with_index(individual["links"])} class="admin-card admin-stack">
                     <% prefix = "settings[individual][links][#{index}]" %>
                     <div class="admin-form-grid">
-                      <.field name={prefix <> "[key]"} label="Путь ссылки" value={target["key"]} maxlength="63" required={@values["form_type"] == "custom"} />
-                      <.field name={prefix <> "[mode]"} label="Предвыбор" value={target["mode"]} type="select"
-                        options={[{"Предложить", "suggest"}, {"Только этот вариант", "fixed"}]} />
-                      <.field name={prefix <> "[branch_id]"} label="Филиал" value={target["branch_id"]} type="select"
+                      <.field name={prefix <> "[key]"} label={gettext("Путь ссылки")} value={target["key"]} maxlength="63" required={@values["form_type"] == "custom"} />
+                      <.field name={prefix <> "[mode]"} label={gettext("Предвыбор")} value={target["mode"]} type="select"
+                        options={[{gettext("Предложить"), "suggest"}, {gettext("Только этот вариант"), "fixed"}]} />
+                      <.field name={prefix <> "[branch_id]"} label={gettext("Филиал")} value={target["branch_id"]} type="select"
                         options={scenario_branch_options(@data.branches)} />
-                      <.field name={prefix <> "[service_id]"} label="Услуга" value={target["service_id"]} type="select"
+                      <.field name={prefix <> "[service_id]"} label={gettext("Услуга")} value={target["service_id"]} type="select"
                         options={link_options(@data.scenario_catalog, :service)} />
-                      <.field name={prefix <> "[performer_id]"} label="Специалист" value={target["performer_id"]} type="select"
+                      <.field name={prefix <> "[performer_id]"} label={gettext("Специалист")} value={target["performer_id"]} type="select"
                         options={link_options(@data.scenario_catalog, :performer)} />
-                      <.field name={prefix <> "[campaign]"} label="Метка кампании" value={target["campaign"]} maxlength="80" />
+                      <.field name={prefix <> "[campaign]"} label={gettext("Метка кампании")} value={target["campaign"]} maxlength="80" />
                     </div>
-                    <button type="button" class="work-button work-outline" phx-click="remove-booking-link"
-                      phx-value-index={index}>Удалить ссылку</button>
-                  </div>
-                  <button :if={length(individual["links"]) < 30} type="button" class="work-button work-outline"
-                    phx-click="add-booking-link">Добавить целевую ссылку</button>
+                    <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="remove-booking-link"
+                      phx-value-index={index}>{gettext("Удалить ссылку")}</SaladUI.Button.button>
+                  </SaladUI.Card.card>
+                  <SaladUI.Button.button :if={length(individual["links"]) < 30} type="button" class="work-button work-outline"
+                    phx-click="add-booking-link">{gettext("Добавить целевую ссылку")}</SaladUI.Button.button>
                 </section>
-                <.link patch={editor_path(@live_action, @data, "preview")}>Предпросмотр сохранённого черновика</.link>
+                <.link patch={editor_path(@live_action, @data, "preview")}>{gettext("Предпросмотр сохранённого черновика")}</.link>
               </div>
               <div :if={@values["form_type"] == "legacy"}>
               <div class="publication-choices">
-                <label
+                <SaladUI.Label.label
                   :for={{key, title, description} <- @scenarios}
                   :if={key != "group_schedule" || @data.groups}
                   class="publication-choice"
                 >
                   <span><strong>{title}</strong><small>{description}</small></span>
-                  <input
+                  <RitmicaWeb.WorkplaceControls.input
                     type="radio"
                     name="settings[scenario]"
                     value={key}
                     checked={@values["scenario"] == key}
                   />
-                </label>
+                </SaladUI.Label.label>
               </div>
               <ol :if={@values["scenario"] != "group_schedule"} class="publication-steps">
                 <li :for={
                   step <-
                     if(@values["scenario"] == "performer_first",
-                      do: ["Филиал", "Специалист", "Услуга"],
-                      else: ["Филиал", "Услуга", "Специалист"]
-                    ) ++ ["Дата и время", "Контакты", "Подтверждение"]
+                      do: [gettext("Филиал"), gettext("Специалист"), gettext("Услуга")],
+                      else: [gettext("Филиал"), gettext("Услуга"), gettext("Специалист")]
+                    ) ++ [gettext("Дата и время"), gettext("Контакты"), gettext("Подтверждение")]
                 }>
                   {step}
                 </li>
@@ -388,14 +386,14 @@
               <div class="admin-form-grid" hidden={@values["scenario"] != "preselected"}>
                 <.field
                   name="settings[service]"
-                  label="Услуга"
+                  label={gettext("Услуга")}
                   type="select"
                   value={@values["service"]}
                   options={@data.services}
                 />
                 <.field
                   name="settings[performer]"
-                  label="Специалист"
+                  label={gettext("Специалист")}
                   type="select"
                   value={@values["performer"]}
                   options={@data.performers}
@@ -403,13 +401,13 @@
               </div>
               <.toggle
                 name="settings[specific]"
-                label="Клиент выбирает конкретного специалиста"
+                label={gettext("Клиент выбирает конкретного специалиста")}
                 checked={@values["specific"]}
               />
               <.toggle
                 :if={@data.groups}
                 name="settings[groups]"
-                label="Показывать расписание групп"
+                label={gettext("Показывать расписание групп")}
                 checked={@values["groups"]}
               />
               </div>
@@ -419,26 +417,26 @@
               class="work-card admin-card admin-stack"
               hidden={section != "fields"}
             >
-              <h2>Поля клиента</h2>
+              <h2>{gettext("Поля клиента")}</h2>
               <p class="work-hint">
-                Имя и телефон нужны для создания записи. Email для писем подтверждается отдельно.
+                {gettext("Имя и телефон нужны для создания записи. Email для писем подтверждается отдельно.")}
               </p>
               <div class="publication-table">
-                <table>
-                  <thead>
-                    <tr>
-                      <th scope="col">Поле</th>
-                      <th scope="col">Показывать</th>
-                      <th scope="col">Обязательно</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr :for={{key, title} <- @fields}>
-                      <th scope="row">{title}</th>
-                      <td>
+                <SaladUI.Table.table>
+                  <SaladUI.Table.table_header>
+                    <SaladUI.Table.table_row>
+                      <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Поле")}</SaladUI.Table.table_head>
+                      <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Показывать")}</SaladUI.Table.table_head>
+                      <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Обязательно")}</SaladUI.Table.table_head>
+                    </SaladUI.Table.table_row>
+                  </SaladUI.Table.table_header>
+                  <SaladUI.Table.table_body>
+                    <SaladUI.Table.table_row :for={{key, title} <- @fields}>
+                      <SaladUI.Table.table_head {%{scope: "row"}}>{title}</SaladUI.Table.table_head>
+                      <SaladUI.Table.table_cell>
                         <.toggle
                           name={"settings[fields][#{key}][visible]"}
-                          label={"Показывать: #{title}"}
+                          label={gettext("Показывать: %{title}", title: title)}
                           silent
                           checked={
                             key in ~w(name phone) ||
@@ -446,11 +444,11 @@
                           }
                           locked={key in ~w(name phone)}
                         />
-                      </td>
-                      <td>
+                      </SaladUI.Table.table_cell>
+                      <SaladUI.Table.table_cell>
                         <.toggle
                           name={"settings[fields][#{key}][required]"}
-                          label={"Обязательно: #{title}"}
+                          label={gettext("Обязательно: %{title}", title: title)}
                           silent
                           checked={
                             key in ~w(name phone) ||
@@ -458,21 +456,21 @@
                           }
                           locked={key in ~w(name phone)}
                         />
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+                      </SaladUI.Table.table_cell>
+                    </SaladUI.Table.table_row>
+                  </SaladUI.Table.table_body>
+                </SaladUI.Table.table>
               </div>
-              <h2>Согласия</h2>
+              <h2>{gettext("Согласия")}</h2>
               <fieldset
                 :for={{row, index} <- Enum.with_index(@values["consents"])}
                 class="admin-detail admin-card admin-stack"
               >
                 <legend>
                   {case row["purpose"] do
-                    "analytics" -> "Согласие на аналитику"
-                    "marketing" -> "Маркетинговое согласие"
-                    _ -> "Согласие #{index + 1}"
+                    "analytics" -> gettext("Согласие на аналитику")
+                    "marketing" -> gettext("Маркетинговое согласие")
+                    _ -> gettext("Согласие %{index}", index: index + 1)
                   end}
                 </legend>
                 <input
@@ -482,14 +480,14 @@
                 />
                 <.field
                   name={"settings[consents][#{index}][text]"}
-                  label="Текст согласия"
+                  label={gettext("Текст согласия")}
                   type="textarea"
                   value={row["text"]}
                   maxlength="1000"
                 />
                 <.field
                   name={"settings[consents][#{index}][url]"}
-                  label="Ссылка на условия"
+                  label={gettext("Ссылка на условия")}
                   type="text"
                   value={row["url"]}
                   maxlength="2048"
@@ -498,36 +496,36 @@
                   <.toggle
                     :if={row["purpose"] not in ~w(analytics marketing)}
                     name={"settings[consents][#{index}][required]"}
-                    label="Обязательное согласие"
+                    label={gettext("Обязательное согласие")}
                     checked={row["required"] == true}
                   />
-                  <button
+                  <SaladUI.Button.button
                     type="button"
                     class="work-button work-outline"
                     phx-click="remove-consent"
                     phx-value-index={index}
                   >
-                    Убрать
-                  </button>
+                    {gettext("Убрать")}
+                  </SaladUI.Button.button>
                 </div>
               </fieldset>
               <div class="admin-actions">
-                <button type="button" class="work-button work-outline" phx-click="add-consent">
-                  Добавить согласие
-                </button>
-                <button
+                <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="add-consent">
+                  {gettext("Добавить согласие")}
+                </SaladUI.Button.button>
+                <SaladUI.Button.button
                   :if={!Enum.any?(@values["consents"], &(&1["purpose"] == "marketing"))}
                   type="button"
                   class="work-button work-outline"
                   phx-click="add-consent"
                   phx-value-purpose="marketing"
                 >
-                  Добавить маркетинговое согласие
-                </button>
-                <button
+                  {gettext("Добавить маркетинговое согласие")}
+                </SaladUI.Button.button>
+                <SaladUI.Button.button
                   :if={!Enum.any?(@values["consents"], &(&1["purpose"] == "analytics"))}
                   type="button" class="work-button work-outline" phx-click="add-consent" phx-value-purpose="analytics"
-                >Добавить согласие на аналитику</button>
+                >{gettext("Добавить согласие на аналитику")}</SaladUI.Button.button>
               </div>
             </SaladUI.Card.card>
 
@@ -535,28 +533,28 @@
               class="work-card admin-card admin-stack"
               hidden={section != "login"}
             >
-              <h2>Режим записи</h2>
+              <h2>{gettext("Режим записи")}</h2>
               <.field
                 name="settings[mode]"
-                label="Подтверждение клиента"
+                label={gettext("Подтверждение клиента")}
                 type="select"
                 value={@values["mode"]}
                 options={[
-                  {"Гостевая запись", "guest"},
-                  {"Подтверждение контакта обязательно", "verified"}
+                  {gettext("Гостевая запись"), "guest"},
+                  {gettext("Подтверждение контакта обязательно"), "verified"}
                 ]}
               />
               <p class="work-hint">
-                Вход по email открывает личный кабинет. Для обязательного подтверждения нужен способ, поддерживающий телефон.
+                {gettext("Вход по почте открывает личный кабинет. Для обязательного подтверждения нужен способ, поддерживающий телефон.")}
               </p>
               <div :for={{key, label} <- @methods} class="publication-method">
                 <.toggle name={"settings[#{key}]"} label={label} checked={@values[key]} />
-                <span class="admin-tag">
+                <SaladUI.Badge.badge variant="secondary" class="admin-tag">
                   {if ClientLogin.configured?(
                         @data.org.id,
                         if(key == "email_login", do: "email", else: key)
-                      ), do: "Настроен", else: "Канал не настроен"}
-                </span>
+                      ), do: gettext("Настроен"), else: gettext("Канал не настроен")}
+                </SaladUI.Badge.badge>
               </div>
             </SaladUI.Card.card>
 
@@ -564,10 +562,10 @@
               class="work-card admin-card admin-stack"
               hidden={section != "theme"}
             >
-              <h2>Фирменное оформление</h2>
+              <h2>{gettext("Фирменное оформление")}</h2>
               <% previous = previous_theme(@data) %>
               <% brand_errors = Ritmica.Publication.Branding.errors(@values, previous) %>
-              <div :for={{key, label, type, limit} <- [{"name", "Публичное название", "text", 100}, {"description", "О студии", "textarea", 500}]} class="admin-stack">
+              <div :for={{key, label, type, limit} <- [{"name", gettext("Публичное название"), "text", 100}, {"description", gettext("О студии"), "textarea", 500}]} class="admin-stack">
                 <.field
                   name={"settings[#{key}]"}
                   label={label}
@@ -582,75 +580,75 @@
                 <small class="work-hint" id={"brand-#{key}-hint"}>
                   <span id={"brand-#{key}-count"}>{String.length(@values[key] || "")} / {limit}</span>
                   <span :if={@values[key] == previous[key] && Ritmica.Publication.Branding.legacy_text?(key, previous[key])}>
-                    · Ранее сохранённый текст превышает лимит. При изменении сократите его до {limit} знаков.
+                    {gettext("· Ранее сохранённый текст превышает лимит. При изменении сократите его до")} {limit} {gettext("знаков.")}
                   </span>
                 </small>
               </div>
               <.field :for={{key, label, inputmode, placeholder} <- [
-                {"phone", "Публичный телефон", "tel", "+7 900 000-00-00"},
-                {"website", "Сайт студии", "url", "https://studio.example"},
-                {"email", "Публичный email", "email", "studio@example.com"}
+                {"phone", gettext("Публичный телефон"), "tel", "+7 900 000-00-00"},
+                {"website", gettext("Сайт студии"), "url", "https://studio.example"},
+                {"email", gettext("Почта для связи"), "email", "studio@example.com"}
               ]} name={"settings[#{key}]"} label={label} inputmode={inputmode}
                 placeholder={placeholder} value={@values[key]} error={brand_errors[key]} />
               <.field
                 :if={@values["contacts"] != "" || previous["contacts"] not in [nil, ""]}
                 name="settings[contacts]"
-                label="Ранее сохранённые контакты"
+                label={gettext("Ранее сохранённые контакты")}
                 type="textarea"
                 value={@values["contacts"]}
               />
               <.field
                 name="settings[color]"
-                label="Цвет акцента"
+                label={gettext("Цвет акцента")}
                 type="color"
                 value={@values["color"]}
               />
-              <div :for={{key, label} <- [{"button_color", "Цвет основной кнопки"}, {"selection_color", "Цвет выбранных элементов"}]} class="admin-stack">
+              <div :for={{key, label} <- [{"button_color", gettext("Цвет основной кнопки")}, {"selection_color", gettext("Цвет выбранных элементов")}]} class="admin-stack">
                 <.field name={"settings[#{key}]"} label={label} value={@values[key]}
                   placeholder={PublicPage.color(@values["color"])} error={brand_errors[key]} />
                 <div class="admin-actions">
-                  <small class="work-hint">{if @values[key] in [nil, ""], do: "Наследует цвет акцента", else: "Указан отдельный цвет"}</small>
-                  <button :if={@values[key] not in [nil, ""]} type="button" class="work-button work-outline" phx-click="reset-color" phx-value-key={key} aria-label={"Сбросить: #{label}"}>Сбросить</button>
+                  <small class="work-hint">{if @values[key] in [nil, ""], do: gettext("Наследует цвет акцента"), else: gettext("Указан отдельный цвет")}</small>
+                  <SaladUI.Button.button :if={@values[key] not in [nil, ""]} type="button" class="work-button work-outline" phx-click="reset-color" phx-value-key={key} aria-label={gettext("Сбросить: %{label}", label: label)}>{gettext("Сбросить")}</SaladUI.Button.button>
                 </div>
               </div>
-              <label :if={@values["media"]["background"]} class="work-field">
-                <span>Фон страницы</span>
-                <select name="settings[background_mode]">
-                  <option value="photo" selected={@values["background_mode"] != "color"}>Фотография</option>
-                  <option value="color" selected={@values["background_mode"] == "color"}>Однотонный</option>
-                </select>
-              </label>
-              <.field name="settings[background_color]" label="Запасной цвет фона"
+              <SaladUI.Label.label :if={@values["media"]["background"]} class="work-field">
+                <span>{gettext("Фон страницы")}</span>
+                <RitmicaWeb.WorkplaceControls.native_select name="settings[background_mode]">
+                  <option value="photo" selected={@values["background_mode"] != "color"}>{gettext("Фотография")}</option>
+                  <option value="color" selected={@values["background_mode"] == "color"}>{gettext("Однотонный")}</option>
+                </RitmicaWeb.WorkplaceControls.native_select>
+              </SaladUI.Label.label>
+              <.field name="settings[background_color]" label={gettext("Запасной цвет фона")}
                 placeholder={if @values["palette"] == "dark", do: "#15191F", else: "#F5F6F8"}
                 value={@values["background_color"]} error={brand_errors["background_color"]} />
-              <label class="work-field">
-                <span>Тема</span>
-                <select name="settings[palette]">
-                  <option value="light" selected={@values["palette"] != "dark"}>Светлая</option>
-                  <option value="dark" selected={@values["palette"] == "dark"}>Тёмная</option>
-                </select>
-              </label>
+              <SaladUI.Label.label class="work-field">
+                <span>{gettext("Тема")}</span>
+                <RitmicaWeb.WorkplaceControls.native_select name="settings[palette]">
+                  <option value="light" selected={@values["palette"] != "dark"}>{gettext("Светлая")}</option>
+                  <option value="dark" selected={@values["palette"] == "dark"}>{gettext("Тёмная")}</option>
+                </RitmicaWeb.WorkplaceControls.native_select>
+              </SaladUI.Label.label>
               <div class="admin-stack">
-                <label class="work-field">
-                  <span>Логотип</span>
+                <SaladUI.Label.label class="work-field">
+                  <span>{gettext("Логотип")}</span>
                   <.live_file_input upload={@uploads.logo} disabled={!is_nil(@media_task) || !is_nil(@crop)} aria-describedby="booking-logo-hint" />
-                  <small class="work-hint" id="booking-logo-hint">Квадратный PNG, JPEG или WebP · от 128 × 128 px · до 4 МиБ</small>
-                </label>
+                  <small class="work-hint" id="booking-logo-hint">{gettext("Квадратный PNG, JPEG или WebP · от 128 × 128 px · до 4 МиБ")}</small>
+                </SaladUI.Label.label>
                 <p :if={@logo_error} class="admin-error" role="alert">{@logo_error}</p>
-                <p :if={match?({:booking_media, _, "logo"}, @media_task)} role="status">Обработка логотипа…</p>
+                <p :if={match?({:booking_media, _, "logo"}, @media_task)} role="status">{gettext("Обработка логотипа…")}</p>
                 <div :for={entry <- @uploads.logo.entries} class="admin-actions">
                   <progress value={entry.progress} max="100">{entry.progress}%</progress>
                   <span :for={error <- upload_errors(@uploads.logo, entry)} class="admin-error">
                     {upload_message(error)}
                   </span>
-                  <button
+                  <SaladUI.Button.button
                     type="button"
                     class="work-button work-outline"
                     phx-click="cancel-logo"
                     phx-value-ref={entry.ref}
                   >
-                    Удалить файл
-                  </button>
+                    {gettext("Удалить файл")}
+                  </SaladUI.Button.button>
                 </div>
                 <p :for={error <- upload_errors(@uploads.logo)} class="admin-error">
                   {upload_message(error)}
@@ -659,37 +657,37 @@
                   <img
                     class="publication-logo"
                     src={logo_source(@values, @live_action, @data)}
-                    alt="Текущий логотип"
+                    alt={gettext("Текущий логотип")}
                   />
-                  <button type="button" class="work-button work-outline" phx-click="remove-logo" disabled={!is_nil(@media_task)}>
-                    Убрать логотип
-                  </button>
+                  <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="remove-logo" disabled={!is_nil(@media_task)}>
+                    {gettext("Убрать логотип")}
+                  </SaladUI.Button.button>
                 </div>
               </div>
-              <.field name="settings[locale]" label="Основной язык" type="select" value={@values["locale"]} options={[{"Русский", "ru"}, {"English", "en"}]} />
-              <.toggle name="settings[analytics_enabled]" label="Измерять воронку после согласия клиента" checked={@values["analytics_enabled"]} />
-              <.toggle name="settings[metrica_enabled]" label="Передавать конверсии в Метрику организации после согласия клиента" checked={@values["metrica_enabled"]} />
+              <.field name="settings[locale]" label={gettext("Основной язык")} type="select" value={@values["locale"]} options={[{gettext("Русский"), "ru"}, {"English", "en"}]} />
+              <.toggle name="settings[analytics_enabled]" label={gettext("Измерять воронку после согласия клиента")} checked={@values["analytics_enabled"]} />
+              <.toggle name="settings[metrica_enabled]" label={gettext("Передавать конверсии в Метрику организации после согласия клиента")} checked={@values["metrica_enabled"]} />
               <.toggle
                 :if={@live_action == :operator}
                 name="settings[branding]"
-                label="Показывать подпись Ritmica"
+                label={gettext("Показывать подпись Ritmica")}
                 checked={@values["branding"]}
               />
               <p :if={@live_action == :operator} class="work-hint">
-                Отключайте подпись после согласования со студией.
+                {gettext("Отключайте подпись после согласования со студией.")}
               </p>
               <.field
                 :if={@live_action == :operator}
                 name="settings[origins]"
-                label="Разрешённые сайты для встраивания"
+                label={gettext("Разрешённые сайты для встраивания")}
                 type="textarea"
                 placeholder="https://studio.example"
                 value={@values["origins"]}
               />
               <div :if={@live_action == :operator && @values["origins"] != ""} class="work-hint">
                 <% origins = parsed_origins(@values["origins"]) %>
-                <p :if={nil in origins}>Укажите точные HTTPS-адреса сайтов с портом при необходимости.</p>
-                <p :if={origins != [] && nil not in origins}>Будут сохранены {Enum.join(origins, ", ")}</p>
+                <p :if={nil in origins}>{gettext("Укажите точные HTTPS-адреса сайтов с портом при необходимости.")}</p>
+                <p :if={origins != [] && nil not in origins}>{gettext("Будут сохранены")} {Enum.join(origins, ", ")}</p>
               </div>
             </SaladUI.Card.card>
             <SaladUI.Card.card
@@ -697,92 +695,90 @@
               class="work-card admin-card admin-stack"
               hidden={section != "layout"}
             >
-              <h2>Страница студии</h2>
+              <h2>{gettext("Страница студии")}</h2>
               <ul class="publication-layout-list">
                 <li>
                   <.link patch={editor_path(@live_action, @data, "theme")}>
-                    Главная и контакты
+                    {gettext("Главная и контакты")}
                   </.link>
                 </li>
                 <li>
                   <.toggle
                     name="settings[show_services]"
-                    label="Показывать раздел «Услуги»"
+                    label={gettext("Показывать раздел «Услуги»")}
                     checked={@values["show_services"]}
                   />
                 </li>
                 <li :if={@values["show_services"]}>
                   <fieldset class="admin-stack">
-                    <legend>Услуги на странице</legend>
-                    <label
+                    <legend>{gettext("Услуги на странице")}</legend>
+                    <SaladUI.Label.label
                       :for={{label, id} <- @data.services}
                       :if={is_integer(id)}
                       class="publication-toggle"
                     >
-                      <input
-                        type="checkbox"
+                      <RitmicaWeb.WorkplaceControls.checkbox
                         name="settings[services_scope][]"
                         value={id}
                         checked={to_string(id) in List.wrap(@values["services_scope"])}
                       />
                       {label}
-                    </label>
+                    </SaladUI.Label.label>
                   </fieldset>
                 </li>
                 <li>
                   <.toggle
                     name="settings[show_team]"
-                    label="Показывать раздел «Команда»"
+                    label={gettext("Показывать раздел «Команда»")}
                     checked={@values["show_team"]}
                   />
                 </li>
                 <li :if={@values["show_team"]}>
                   <fieldset class="admin-stack">
-                    <legend>Специалисты на странице</legend>
-                    <label
+                    <legend>{gettext("Специалисты на странице")}</legend>
+                    <SaladUI.Label.label
                       :for={{label, id} <- @data.performers}
                       :if={is_integer(id)}
                       class="publication-toggle"
                     >
-                      <input
-                        type="checkbox"
+                      <RitmicaWeb.WorkplaceControls.checkbox
                         name="settings[team_scope][]"
                         value={id}
                         checked={to_string(id) in List.wrap(@values["team_scope"])}
                       />
                       {label}
-                    </label>
+                    </SaladUI.Label.label>
                   </fieldset>
                 </li>
                 <li>
-                  <.link patch={editor_path(@live_action, @data, "scenario")}>Запись</.link>
+                  <.link patch={editor_path(@live_action, @data, "scenario")}>{gettext("Запись")}</.link>
                 </li>
               </ul>
-              <p class="work-hint">Без выбора в разделах показывается весь публичный каталог.</p>
+              <p class="work-hint">{gettext("Без выбора в разделах показывается весь публичный каталог.")}</p>
             </SaladUI.Card.card>
             <div class="publication-save">
-              <span :if={@values != values(@data)} class="work-hint" role="status">Изменения не сохранены</span>
-              <button
+              <span :if={@values != values(@data)} class="work-hint" role="status">{gettext("Изменения не сохранены")}</span>
+              <SaladUI.Button.button
                 :if={@data.page && @revision != @data.page.revision}
                 type="button"
                 phx-click="reload"
                 class="work-button work-outline"
               >
-                Загрузить актуальную ревизию
-              </button>
+                {gettext("Загрузить актуальную ревизию")}
+              </SaladUI.Button.button>
               <SaladUI.Button.button
                 class="work-button work-primary"
-                phx-disable-with="Сохраняем…"
+                phx-disable-with={gettext("Сохраняем…")}
               >
-                Сохранить черновик
+                {gettext("Сохранить черновик")}
               </SaladUI.Button.button>
             </div>
           </form>
 
-          <section :if={section == "preview"} class="work-card admin-card admin-stack">
-            <h2>Предпросмотр сохранённого черновика</h2>
+          <SaladUI.Card.card :if={section == "preview"} class="work-card admin-card admin-stack">
+            <h2>{gettext("Предпросмотр сохранённого черновика")}</h2>
             <p :if={!@data.page} class="work-card work-empty">
-              Сохраните черновик, чтобы открыть предпросмотр.
+              {gettext("Сохраните черновик, чтобы открыть предпросмотр.")}
             </p>
             <BookingAppearance.preview
               :if={@data.page}
@@ -798,7 +794,7 @@
               options={@preview_options}
             />
             <p :if={@group_opening_week_empty} class="work-hint">
-              В первую неделю нет занятий для онлайн-записи. В форме можно открыть следующие даты.
+              {gettext("В первую неделю нет занятий для онлайн-записи. В форме можно открыть следующие даты.")}
             </p>
             <p :if={match?({:error, _}, @data.release_check)} role="alert">
               {ConditionalPaths.error_message(elem(@data.release_check, 1))}
@@ -816,21 +812,21 @@
                   @data.page.ready_revision == @data.page.revision || @values != values(@data) ||
                     match?({:error, _}, @data.release_check)
                 }
-                phx-disable-with="Передаём…"
+                phx-disable-with={gettext("Передаём…")}
               >
-                Готово к публикации
+                {gettext("Готово к публикации")}
               </SaladUI.Button.button>
-              <span :if={@data.page.ready_revision == @data.page.revision} class="admin-tag">
+              <SaladUI.Badge.badge variant="secondary" :if={@data.page.ready_revision == @data.page.revision} class="admin-tag">
                 {if @data.published && @data.published.draft_revision == @data.page.revision,
-                  do: "Ревизия опубликована",
-                  else: "Передано оператору"}
-              </span>
+                  do: gettext("Ревизия опубликована"),
+                  else: gettext("Передано оператору")}
+              </SaladUI.Badge.badge>
             </form>
-          </section>
+          </SaladUI.Card.card>
 
-          <section :if={section == "links"} class="work-card admin-card admin-stack">
-            <h2>Ссылки и встраивание</h2>
-            <p :if={!@data.published} class="work-hint">Страница ещё не опубликована.</p>
+          <SaladUI.Card.card :if={section == "links"} class="work-card admin-card admin-stack">
+            <h2>{gettext("Ссылки и встраивание")}</h2>
+            <p :if={!@data.published} class="work-hint">{gettext("Страница ещё не опубликована.")}</p>
             <div :if={@data.published} class="admin-stack" id="publication-links">
               <div class="admin-actions">
                 <a
@@ -839,35 +835,35 @@
                   target="_blank"
                   rel="noopener"
                 >
-                  Открыть страницу
+                  {gettext("Открыть страницу")}
                 </a>
-                <button
+                <SaladUI.Button.button
                   type="button"
                   class="work-button work-outline"
                   data-copy-field="publication-link"
                 >
-                  Скопировать ссылку
-                </button>
+                  {gettext("Скопировать ссылку")}
+                </SaladUI.Button.button>
               </div>
-              <label class="work-field">
-                <span>Постоянная ссылка</span>
-                <input id="publication-link" readonly value={link(@data.published.url, @data.link_selection)} />
-              </label>
+              <SaladUI.Label.label class="work-field">
+                <span>{gettext("Постоянная ссылка")}</span>
+                <SaladUI.Input.input id="publication-link" readonly value={link(@data.published.url, @data.link_selection)} />
+              </SaladUI.Label.label>
               <ul :if={@data.editor && IndividualScenario.active(@data.published.content)}>
                 <li :for={{key, target} <- Enum.sort(@data.published.content["individual"]["links"])}>
                   <a href={@data.published.url <> "/l/" <> key} target="_blank" rel="noopener">{key}</a>
-                  <span>{if target["mode"] == "fixed", do: " · Только этот вариант", else: " · Предвыбор"}</span>
-                  <button type="button" class="work-button work-outline" data-copy-field={"target-booking-" <> key}>Скопировать</button>
-                  <input id={"target-booking-" <> key} aria-label={"Ссылка " <> key} readonly value={@data.published.url <> "/l/" <> key} />
+                  <span>{if target["mode"] == "fixed", do: gettext(" · Только этот вариант"), else: gettext(" · Предвыбор")}</span>
+                  <SaladUI.Button.button type="button" class="work-button work-outline" data-copy-field={"target-booking-" <> key}>{gettext("Скопировать")}</SaladUI.Button.button>
+                  <SaladUI.Input.input id={"target-booking-" <> key} aria-label={gettext("Ссылка ") <> key} readonly value={@data.published.url <> "/l/" <> key} />
                 </li>
               </ul>
               <form id="publication-preselection" phx-change="choose-link" class="admin-form-grid">
                 <.field
                   :for={
                     {key, label, source} <- [
-                      {"branch_id", "Филиал", :branch},
-                      {"service_id", "Услуга", :service},
-                      {"performer_id", "Специалист", :performer}
+                      {"branch_id", gettext("Филиал"), :branch},
+                      {"service_id", gettext("Услуга"), :service},
+                      {"performer_id", gettext("Специалист"), :performer}
                     ]
                   }
                   name={key}
@@ -878,88 +874,88 @@
                 />
                 <.field
                   name="embed"
-                  label="Способ размещения"
+                  label={gettext("Способ размещения")}
                   type="select"
                   value={@embed}
                   options={
                     [
-                      {"Кнопка", "button"},
-                      {"Всплывающий виджет", "modal"},
-                      {"Встроенный блок", "inline"}
+                      {gettext("Кнопка"), "button"},
+                      {gettext("Всплывающий виджет"), "modal"},
+                      {gettext("Встроенный блок"), "inline"}
                     ] ++
                       if(@data.groups && ConditionalPaths.group?(@data.published.content),
-                        do: [{"Расписание групп", "groups"}],
+                        do: [{gettext("Расписание групп"), "groups"}],
                         else: []
                       )
                   }
                 />
-                <.field :if={placement_targets(@data) != []} name="target" label="Целевая ссылка" type="select" value={@placement["target"]} options={[{"Вся форма", ""} | placement_targets(@data)]} />
-                <.field name="source" label="Источник ссылки" type="select" value={@placement["source"]} options={[{"По умолчанию", ""}, {"Сайт", "site"}, {"Виджет", "widget"}, {"Карты", "maps"}, {"Соцсеть", "social"}, {"Письмо", "email"}, {"Реклама", "ads"}]} />
-                <.field name="language" label="Язык ссылки" type="select" value={@placement["language"]} options={[{"Язык формы", ""}, {"Русский", "ru"}, {"English", "en"}]} />
-                <.field :if={@embed == "modal"} name="trigger" label="Кнопка" type="select" value={@placement["trigger"]} options={[{"Плавающая", "floating"}, {"Своя кнопка сайта", "custom"}]} />
-                <.field :if={@embed == "modal" && @placement["trigger"] != "custom"} name="corner" label="Положение кнопки" type="select" value={@placement["corner"]} options={[{"Справа снизу", "bottom-right"}, {"Слева снизу", "bottom-left"}, {"Справа сверху", "top-right"}, {"Слева сверху", "top-left"}]} />
-                <.field :if={@embed == "modal"} name="panel" label="Сторона панели" type="select" value={@placement["panel"]} options={[{"Справа", "right"}, {"Слева", "left"}]} />
-                <.field :if={@embed == "modal"} name="motion" label="Анимация" type="select" value={@placement["motion"]} options={[{"Выключена", "off"}, {"Включена", "on"}]} />
+                <.field :if={placement_targets(@data) != []} name="target" label={gettext("Целевая ссылка")} type="select" value={@placement["target"]} options={[{gettext("Вся форма"), ""} | placement_targets(@data)]} />
+                <.field name="source" label={gettext("Источник ссылки")} type="select" value={@placement["source"]} options={[{gettext("По умолчанию"), ""}, {gettext("Сайт"), "site"}, {gettext("Виджет"), "widget"}, {gettext("Карты"), "maps"}, {gettext("Соцсеть"), "social"}, {gettext("Письмо"), "email"}, {gettext("Реклама"), "ads"}]} />
+                <.field name="language" label={gettext("Язык ссылки")} type="select" value={@placement["language"]} options={[{gettext("Язык формы"), ""}, {gettext("Русский"), "ru"}, {"English", "en"}]} />
+                <.field :if={@embed == "modal"} name="trigger" label={gettext("Кнопка")} type="select" value={@placement["trigger"]} options={[{gettext("Плавающая"), "floating"}, {gettext("Своя кнопка сайта"), "custom"}]} />
+                <.field :if={@embed == "modal" && @placement["trigger"] != "custom"} name="corner" label={gettext("Положение кнопки")} type="select" value={@placement["corner"]} options={[{gettext("Справа снизу"), "bottom-right"}, {gettext("Слева снизу"), "bottom-left"}, {gettext("Справа сверху"), "top-right"}, {gettext("Слева сверху"), "top-left"}]} />
+                <.field :if={@embed == "modal"} name="panel" label={gettext("Сторона панели")} type="select" value={@placement["panel"]} options={[{gettext("Справа"), "right"}, {gettext("Слева"), "left"}]} />
+                <.field :if={@embed == "modal"} name="motion" label={gettext("Анимация")} type="select" value={@placement["motion"]} options={[{gettext("Выключена"), "off"}, {gettext("Включена"), "on"}]} />
                 <details>
-                  <summary>Метки кампании</summary>
+                  <summary>{gettext("Метки кампании")}</summary>
                   <div class="admin-form-grid">
                     <.field :for={key <- ~w(utm_source utm_medium utm_campaign utm_content utm_term campaign_id)} name={key} label={key} maxlength={if key == "campaign_id", do: 18, else: 80} value={@placement[key]} />
                   </div>
                 </details>
               </form>
               <% url = placement_link(@data.published.url, @selection, @placement) %>
-              <label class="work-field">
-                <span>Ссылка с предвыбором</span>
-                <input id="publication-preselected" readonly
+              <SaladUI.Label.label class="work-field">
+                <span>{gettext("Ссылка с предвыбором")}</span>
+                <SaladUI.Input.input id="publication-preselected" readonly
                   value={if @embed == "groups", do: placement_link(@data.published.url, Map.put(@selection, "embed", "groups"), @placement), else: url} />
-              </label>
+              </SaladUI.Label.label>
               <div class="admin-actions">
-                <button
+                <SaladUI.Button.button
                   type="button"
                   class="work-button work-outline"
                   data-copy-field="publication-preselected"
                 >
-                  Скопировать ссылку с предвыбором
-                </button>
+                  {gettext("Скопировать ссылку с предвыбором")}
+                </SaladUI.Button.button>
               </div>
               <p
                 :if={@embed != "button" && @data.published.content["origins"] == []}
                 class="work-alert"
               >
-                Для встраивания оператору нужно разрешить адрес внешнего сайта.
+                {gettext("Для встраивания оператору нужно разрешить адрес внешнего сайта.")}
               </p>
               <p :if={@embed == "modal" && @placement["trigger"] == "custom"} class="work-hint">
-                Перенесите атрибуты <code>data-ritmica-open</code> и <code>aria-haspopup</code> на кнопку сайта. Оставьте код диалога и прямую ссылку.
+                {gettext("Перенесите атрибуты")} <code>data-ritmica-open</code> {gettext("и")} <code>aria-haspopup</code> {gettext("на кнопку сайта. Оставьте код диалога и прямую ссылку.")}
               </p>
-              <p class="work-hint">Для партнёрской площадки укажите её в качестве источника и передайте ссылку на выбранную опубликованную форму.</p>
-              <label class="work-field">
-                <span>Код для сайта</span><textarea id="publication-code" readonly rows="4">{BookingEmbed.code(url, @embed, @placement, @data.published.content, @data.published.id)}</textarea>
-              </label>
+              <p class="work-hint">{gettext("Для партнёрской площадки укажите её в качестве источника и передайте ссылку на выбранную опубликованную форму.")}</p>
+              <SaladUI.Label.label class="work-field">
+                <span>{gettext("Код для сайта")}</span><RitmicaWeb.WorkplaceControls.textarea id="publication-code" readonly rows="4" value={BookingEmbed.code(url, @embed, @placement, @data.published.content, @data.published.id)} />
+              </SaladUI.Label.label>
               <div class="admin-actions">
-                <button
+                <SaladUI.Button.button
                   type="button"
                   class="work-button work-outline"
                   data-copy-field="publication-code"
                 >
-                  Скопировать код
-                </button>
+                  {gettext("Скопировать код")}
+                </SaladUI.Button.button>
               </div>
               <p class="work-hint" role="status" data-copy-feedback></p>
               <details :if={@funnel} id="publication-funnel">
-                <summary>Воронка записи за 30 дней</summary>
-                <p :if={@funnel == []}>Пока нет событий с согласием на аналитику.</p>
-                <table :if={@funnel != []} class="admin-table">
-                  <thead><tr><th>Версия</th><th>Источник</th><th>Целевая ссылка</th><th>Шаг</th><th>Количество</th></tr></thead>
-                  <tbody>
-                    <tr :for={row <- Enum.sort_by(@funnel, &{&1.version, &1.source, &1.link, &1.step})}>
-                      <td>{row.version}</td><td>{row.source}</td><td>{if row.link == "", do: "—", else: row.link}</td>
-                      <td>{funnel_step(row.step)}</td><td>{row.count}</td>
-                    </tr>
-                  </tbody>
-                </table>
+                <summary>{gettext("Воронка записи за 30 дней")}</summary>
+                <p :if={@funnel == []}>{gettext("Пока нет событий с согласием на аналитику.")}</p>
+                <SaladUI.Table.table :if={@funnel != []} class="admin-table">
+                  <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Версия")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Источник")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Целевая ссылка")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Шаг")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Количество")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
+                  <SaladUI.Table.table_body>
+                    <SaladUI.Table.table_row :for={row <- Enum.sort_by(@funnel, &{&1.version, &1.source, &1.link, &1.step})}>
+                      <SaladUI.Table.table_cell>{row.version}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{row.source}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{if row.link == "", do: "—", else: row.link}</SaladUI.Table.table_cell>
+                      <SaladUI.Table.table_cell>{funnel_step(row.step)}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{row.count}</SaladUI.Table.table_cell>
+                    </SaladUI.Table.table_row>
+                  </SaladUI.Table.table_body>
+                </SaladUI.Table.table>
               </details>
               <details :if={@data.editor && @embed in ~w(inline modal)}>
-                <summary>Предпросмотр виджета</summary>
+                <summary>{gettext("Предпросмотр виджета")}</summary>
                 <BookingAppearance.preview
                   org={@data.org.id}
                   role={@live_action}
@@ -970,12 +966,12 @@
                 />
               </details>
             </div>
-          </section>
+          </SaladUI.Card.card>
             </div>
             <aside :if={adjacent_preview} id="publication-live-preview" class="work-card admin-card admin-stack publication-preview-pane" aria-labelledby="publication-live-title">
-              <h2 id="publication-live-title">Живой предпросмотр</h2>
-              <p :if={@values != values(@data)} class="work-hint">Изменения не сохранены</p>
-              <p :if={@preview_error} class="work-hint" role="status">В предпросмотре последнее доступное состояние. {@preview_error}</p>
+              <h2 id="publication-live-title">{gettext("Живой предпросмотр")}</h2>
+              <p :if={@values != values(@data)} class="work-hint">{gettext("Изменения не сохранены")}</p>
+              <p :if={@preview_error} class="work-hint" role="status">{gettext("В предпросмотре последнее доступное состояние.")} {@preview_error}</p>
               <BookingAppearance.preview
                 org={@data.org.id}
                 form={@data.form_id}
@@ -986,7 +982,7 @@
                 live={@live_preview}
               />
               <.link patch={editor_path(@live_action, @data, "preview")} class="work-inline-link">
-                Предпросмотр размещения
+                {gettext("Предпросмотр размещения")}
               </.link>
             </aside>
           </div>

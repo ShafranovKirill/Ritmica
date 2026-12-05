@@ -1,4 +1,5 @@
 """Exercise mixed booking, consent, phone login and payment on a local stand."""
+import secrets
 import argparse
 import json
 from pathlib import Path
@@ -33,16 +34,18 @@ def contacts(page, phone):
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch()
     owner = browser.new_page(viewport={"width": 390, "height": 844})
-    owner.goto(args.origin + "/admin/sign-in")
-    owner.get_by_label("Рабочий email").fill("stage6-owner@example.test")
-    owner.get_by_role("button", name="Отправить код").click()
-    expect(owner.get_by_label("Одноразовый код")).to_be_visible()
+    owner.goto(args.origin + "/admin/register")
+    owner.get_by_label("Почта").fill("stage6-owner@example.test")
+    owner.get_by_role("button", name="Получить код").click()
+    expect(owner.get_by_label("Код подтверждения")).to_be_visible()
     mail = args.work / "owner-code"
     for _ in range(50):
         if mail.exists():
             break
         owner.wait_for_timeout(200)
-    owner.get_by_label("Одноразовый код").fill(re.search(r"\b\d{6}\b", mail.read_text()).group())
+    owner.get_by_label("Код подтверждения").fill(re.search(r"\b\d{6}\b", mail.read_text()).group())
+    owner.get_by_role("button", name="Далее", exact=True).click()
+    owner.get_by_label("Новый пароль").fill(secrets.token_urlsafe(24))
     owner.locator("form[action='/admin/verify'] button").first.click()
     owner.wait_for_url(re.compile(r".*/admin(?!/verify).*"))
     preview_path = f"/admin/organizations/{fixture['org']}/booking-preview/{fixture['payment']['id']}"

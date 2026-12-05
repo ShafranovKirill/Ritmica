@@ -1,9 +1,9 @@
 <div id={@id} class="admin-stack">
   <p :if={@notice} class="work-alert" role="status">{@notice}</p>
   <section class="admin-columns">
-    <section class="work-card admin-card admin-stack">
-      <h2>Импорт</h2>
-      <p class="work-hint">{import_columns(@kind)}. До 1000 строк и 2 МБ.</p>
+    <SaladUI.Card.card class="work-card admin-card admin-stack">
+      <h2>{gettext("Импорт")}</h2>
+      <p class="work-hint">{import_columns(@kind)}{gettext(". До 1000 строк и 2 МБ.")}</p>
       <form
         id="import-workbook"
         phx-target={@myself}
@@ -11,9 +11,9 @@
         phx-submit="import"
         class="admin-stack"
       >
-        <label class="work-field">
-          <span>Файл .xlsx</span> <.live_file_input upload={@uploads.workbook} />
-        </label>
+        <SaladUI.Label.label class="work-field">
+          <span>{gettext("Файл .xlsx")}</span> <.live_file_input upload={@uploads.workbook} />
+        </SaladUI.Label.label>
         <p :for={error <- upload_errors(@uploads.workbook)} class="admin-error">
           {upload_message(error)}
         </p>
@@ -27,25 +27,25 @@
           </p>
         </div>
         <SaladUI.Button.button class="work-button work-primary" disabled={@uploads.workbook.entries == []}>
-          Начать импорт
+          {gettext("Начать импорт")}
         </SaladUI.Button.button>
       </form>
       <.import_result :if={@operation} operation={@operation} result={@result} target={@myself} />
-    </section>
-    <section class="work-card admin-card admin-stack">
-      <h2>Экспорт</h2>
-      <p>Филиал «{@branch.name}». {export_description(@kind)}.</p>
+    </SaladUI.Card.card>
+    <SaladUI.Card.card class="work-card admin-card admin-stack">
+      <h2>{gettext("Экспорт")}</h2>
+      <p>{gettext("Филиал «")}{@branch.name}». {export_description(@kind)}.</p>
       <div class="admin-actions">
-        <SaladUI.Button.button phx-click="export" phx-target={@myself} class="work-button work-primary">Подготовить файл</SaladUI.Button.button>
+        <SaladUI.Button.button phx-click="export" phx-target={@myself} class="work-button work-primary">{gettext("Подготовить файл")}</SaladUI.Button.button>
         <a
           :if={@export}
           download
           href={"/admin/organizations/#{@org_id}/exports/#{@export}"}
           class="work-button work-outline"
         >
-          Скачать .xlsx
+          {gettext("Скачать .xlsx")}
         </a>
       </div>
-    </section>
+    </SaladUI.Card.card>
   </section>
 </div>

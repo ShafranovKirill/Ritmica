@@ -26,7 +26,7 @@ export function installWorkTooltip() {
     close();
     trigger = el;
     timer = setTimeout(() => {
-      if (!el.isConnected || !el.dataset.tooltip || !el.getClientRects().length) return close();
+      if (!el.isConnected || (el.closest(".work-sidebar-nav") && !(matchMedia("(min-width:761px)").matches && el.closest(".journal-rail-compact"))) || !el.dataset.tooltip || !el.getClientRects().length) return close();
       (el.closest("dialog:modal") || document.body).append(tip);
       tip.textContent = el.dataset.tooltip;
       tip.showPopover();

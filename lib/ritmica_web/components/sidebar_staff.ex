@@ -1,4 +1,5 @@
 defmodule RitmicaWeb.SidebarStaff do
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
   alias Ritmica.{Scheduling, Workplace}
   alias Ritmica.Scheduling.{Calendar, Journal, OnlineHours}
@@ -33,7 +34,7 @@ defmodule RitmicaWeb.SidebarStaff do
     {:ok,
      socket
      |> assign(assigns)
-     |> assign(people: people, today: Calendar.local_date(DateTime.utc_now(), assigns.branch))}
+     |> assign(people: people)}
   end
 
   @impl true
@@ -41,13 +42,13 @@ defmodule RitmicaWeb.SidebarStaff do
     ~H"""
     <div id={@id <> "-actions"} class={["work-nav-group", @active && "is-active"]}>
       <details open={@active} id={@id}>
-        <summary class={["work-nav-item", @active && "is-active"]} data-tooltip="Сотрудники" aria-label="Сотрудники">
-          <.icon name="users-round" /><span class="work-nav-label">Сотрудники</span><.icon name="chevron-down" />
+        <summary class={["work-nav-item", @active && "is-active"]} data-tooltip={gettext("Сотрудники")} aria-label={gettext("Сотрудники")}>
+          <.icon name="users-round" /><span class="work-nav-label">{gettext("Сотрудники")}</span><.icon name="chevron-down" />
         </summary>
         <div class="work-nav-children">
-          <span :if={@people == []} class="work-hint">Нет сотрудников</span>
+          <span :if={@people == []} class="work-hint">{gettext("Нет сотрудников")}</span>
           <div :for={person <- @people} class="sidebar-person">
-            <.link navigate={staff_path(@journal, person.id, @today, "day")}
+            <.link navigate={staff_path(@journal, person.id, @day, "week")}
               aria-current={if person.id in @selected_staff, do: "true"}>{person.name}</.link>
             <.sidebar_actions person={person} org={@org} branch={@branch} journal={@journal}
               day={@day} target={@myself} id={"staff-more-#{person.id}"} />
@@ -85,20 +86,20 @@ defmodule RitmicaWeb.SidebarStaff do
 
   defp sidebar_actions(assigns) do
     ~H"""
-    <button type="button" class="sidebar-person-more" id={@id}
-      popovertarget={@id <> "-menu"} aria-label={"Действия · " <> @person.name}>
+    <SaladUI.Button.button type="button" class="sidebar-person-more" id={@id}
+      {%{popovertarget: @id <> "-menu"}} aria-label={gettext("Действия · ") <> @person.name}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
         <circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" />
       </svg>
-    </button>
+    </SaladUI.Button.button>
     <div class="sidebar-person-actions" id={@id <> "-menu"} popover="auto"
-      role="group" aria-label={"Действия · " <> @person.name}>
+      role="group" aria-label={gettext("Действия · ") <> @person.name}>
       <.link navigate={staff_path(@journal, @person.id, Calendar.local_date(DateTime.utc_now(), @branch), "list")}>
-        Активность за сегодня
+        {gettext("Активность за сегодня")}
       </.link>
-      <.link navigate={"/admin/organizations/#{@org}/branches/#{@branch.id}/work-schedule?staff=#{@person.id}"}>Открыть график</.link>
-      <.link navigate={"/admin/organizations/#{@org}/branches/#{@branch.id}/staff/#{@person.id}"}>Карточка сотрудника</.link>
-      <.action id={@id} person={@person} day={@day} target={@target} action="add" label="Добавить рабочие дни" />
+      <.link navigate={"/admin/organizations/#{@org}/branches/#{@branch.id}/work-schedule?staff=#{@person.id}"}>{gettext("Открыть график")}</.link>
+      <.link navigate={"/admin/organizations/#{@org}/branches/#{@branch.id}/staff/#{@person.id}"}>{gettext("Карточка сотрудника")}</.link>
+      <.action id={@id} person={@person} day={@day} target={@target} action="add" label={gettext("Добавить рабочие дни")} />
     </div>
     """
   end
@@ -106,17 +107,17 @@ defmodule RitmicaWeb.SidebarStaff do
   def journal_actions(assigns) do
     ~H"""
     <div class="sidebar-person-actions journal-staff-actions" id={@id <> "-menu"} popover="auto"
-      role="group" aria-label={"График · " <> @person.name}>
-      <.action id={@id} person={@person} day={@day} target={@target} action="edit" label="Изменить рабочее время" icon="clock" />
-      <.action id={@id} person={@person} day={@day} target={@target} action="cancel" label="Отменить рабочий день" icon="x" />
+      role="group" aria-label={gettext("График · ") <> @person.name}>
+      <.action id={@id} person={@person} day={@day} target={@target} action="edit" label={gettext("Изменить рабочее время")} icon="clock" />
+      <.action id={@id} person={@person} day={@day} target={@target} action="cancel" label={gettext("Отменить рабочий день")} icon="x" />
       <hr />
-      <.action id={@id} person={@person} day={@day} target={@target} action="add" label="Добавить рабочие дни" icon="plus" />
-      <.action id={@id} person={@person} day={@day} target={@target} action="remove" label="Убрать рабочие дни" icon="minus" />
+      <.action id={@id} person={@person} day={@day} target={@target} action="add" label={gettext("Добавить рабочие дни")} icon="plus" />
+      <.action id={@id} person={@person} day={@day} target={@target} action="remove" label={gettext("Убрать рабочие дни")} icon="minus" />
       <.link navigate={"/admin/organizations/#{@org}/branches/#{@branch.id}/work-schedule?staff=#{@person.id}&date=#{@day}"}>
-        <.icon name="calendar-days" /> Настроить график работы
+        <.icon name="calendar-days" /> {gettext("Настроить график работы")}
       </.link>
       <hr />
-      <.action id={@id} person={@person} day={@day} target={@target} action="online" label="Изменить время для онлайн-записи" icon="clock" />
+      <.action id={@id} person={@person} day={@day} target={@target} action="online" label={gettext("Изменить время для онлайн-записи")} icon="clock" />
     </div>
     """
   end
@@ -131,11 +132,11 @@ defmodule RitmicaWeb.SidebarStaff do
 
   defp action(assigns) do
     ~H"""
-    <button type="button" id={@id <> "-" <> @action} popovertarget={@id <> "-menu"} popovertargetaction="hide"
+    <SaladUI.Button.button type="button" id={@id <> "-" <> @action} {%{popovertarget: @id <> "-menu", popovertargetaction: "hide"}}
       phx-click="open" phx-target={@target} phx-value-person={@person.id}
       phx-value-mode={@action} phx-value-day={@day} phx-value-trigger={@id}>
       <.icon :if={@icon} name={@icon} /> {@label}
-    </button>
+    </SaladUI.Button.button>
     """
   end
 
@@ -193,7 +194,7 @@ defmodule RitmicaWeb.SidebarStaff do
          notice: nil
        )}
     else
-      _ -> {:noreply, assign(socket, notice: "Не удалось открыть график сотрудника.")}
+      _ -> {:noreply, assign(socket, notice: gettext("Не удалось открыть график сотрудника."))}
     end
   end
 
@@ -221,7 +222,7 @@ defmodule RitmicaWeb.SidebarStaff do
 
       if MapSet.size(selected) <= 62,
         do: {:noreply, assign(socket, selected: selected, error: nil)},
-        else: {:noreply, assign(socket, error: "Выберите до 62 дней за один раз.")}
+        else: {:noreply, assign(socket, error: gettext("Выберите до 62 дней за один раз."))}
     else
       _ -> {:noreply, socket}
     end
@@ -303,24 +304,27 @@ defmodule RitmicaWeb.SidebarStaff do
 
     with {:ok, %{account_id: ^actor}} <- Workplace.authenticate(a.work_token, "staff"),
          {:ok, day} <- save(a, pid) do
-      view = if a.mode == :add, do: "week", else: "day"
-      {:noreply, push_navigate(socket, to: staff_path(a.journal, pid, day, view))}
+      {:noreply, push_navigate(socket, to: staff_path(a.journal, pid, day, "week"))}
     else
       {:error, :workday_conflict} ->
         {:noreply,
          assign(socket,
            error:
-             "График изменился или на это время есть записи. Проверьте расписание и перенесите записи."
+             gettext(
+               "График изменился или на это время есть записи. Проверьте расписание и перенесите записи."
+             )
          )}
 
       {:error, {:overlapping_shift, index}} ->
         {:noreply, assign(socket, error: {:overlapping_shift, index})}
 
       {:error, :invalid_workdays} ->
-        {:noreply, assign(socket, error: "Проверьте даты, рабочие часы и время перерывов.")}
+        {:noreply,
+         assign(socket, error: gettext("Проверьте даты, рабочие часы и время перерывов."))}
 
       _ ->
-        {:noreply, assign(socket, error: "Не удалось сохранить. Проверьте права доступа.")}
+        {:noreply,
+         assign(socket, error: gettext("Не удалось сохранить. Проверьте права доступа."))}
     end
   end
 

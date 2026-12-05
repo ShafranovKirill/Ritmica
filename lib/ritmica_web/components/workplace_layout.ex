@@ -1,16 +1,18 @@
 defmodule RitmicaWeb.WorkplaceLayout do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
   def root(assigns) do
     ~H"""
     <!doctype html>
-    <html lang="ru">
+    <html lang={Ritmica.Gettext.locale()}>
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="csrf-token" content={Plug.CSRFProtection.get_csrf_token()} />
-        <title>Рабочий кабинет · Ritmica</title>
+        <meta :if={Ritmica.Gettext.locale() == "en"} name="workplace-messages" content={Jason.encode!(RitmicaWeb.BrowserTranslations.messages())} />
+        <title>{gettext("Рабочий кабинет · Ritmica")}</title>
         <script src="/work-assets/vendor/theme.js"></script>
         <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-icon.svg" />
         <link rel="stylesheet" href="/work-assets/workplace.css" />
@@ -23,32 +25,69 @@ defmodule RitmicaWeb.WorkplaceLayout do
         <script defer src="/work-assets/vendor/event-calendar/event-calendar.min.js"></script>
         <script type="module" src="/work-assets/workplace.js"></script>
       </head>
-      <body>{@inner_content}</body>
+      <body><RitmicaWeb.WorkplaceControls.validation_template />{@inner_content}</body>
     </html>
     """
   end
 
   def sign_in(assigns) do
     ~H"""
-    <.account_page>
+    <.account_page prefix={@prefix} back={if @recovery, do: @prefix <> (if @challenge, do: "/password", else: "/sign-in")}>
       <.invitation :if={@invitation} invitation={@invitation} authenticated={false} />
-      <section class="work-card work-auth-card">
-        <h1>{if @prefix == "/operator", do: "Вход оператора", else: "Вход в рабочий кабинет"}</h1>
-        <p :if={!@challenge} class="work-subtitle">Введите рабочий email. На него придёт одноразовый код.</p>
-        <p :if={@message} class={["work-alert", @error? && "work-alert-error"]} role={if @error?, do: "alert", else: "status"}>{@message}</p>
-        <form :if={@challenge} method="post" action={@prefix <> "/verify"} class="work-stack">
+      <section class="ritmica-login-panel">
+        <h1>{cond do
+          @registration -> gettext("Регистрация сотрудника")
+          @recovery && @verified -> gettext("Новый пароль")
+          @recovery && @challenge -> gettext("Введите код подтверждения")
+          @recovery -> gettext("Восстановление пароля")
+          @prefix == "/operator" -> gettext("Вход оператора")
+          true -> gettext("Вход в сервис")
+        end}</h1>
+        <p :if={@recovery && !@challenge} class="work-subtitle">{if @registration, do: gettext("Отправим код на почту из приглашения"), else: gettext("Отправим код подтверждения на указанный телефон или почту")}</p>
+        <p :if={@message && !@error?} class="work-alert" role="status">{@message}</p>
+        <RitmicaWeb.WorkplaceControls.field_error :if={@message && @error?}>{@message}</RitmicaWeb.WorkplaceControls.field_error>
+        <form :if={!@recovery} method="post" action={@prefix <> "/sign-in"} class="work-stack">
           <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-          <label class="work-field">
-            <span>Одноразовый код</span>
-            <input name="code" inputmode="numeric" autocomplete="one-time-code" minlength="6" maxlength="6" pattern="[0-9]{6}" required autofocus />
-          </label>
-          <SaladUI.Button.button class="work-button work-primary">Войти</SaladUI.Button.button>
+          <SaladUI.Label.label class="work-field">{gettext("Почта")}<SaladUI.Input.input name="email" type="email" autocomplete="username" required /></SaladUI.Label.label>
+          <SaladUI.Label.label class="work-field">{gettext("Пароль")}<SaladUI.Input.input id="work-password" name="password" type="password" autocomplete="current-password" required /></SaladUI.Label.label>
+          <div class="ritmica-login-options"><SaladUI.Label.label><SaladUI.Checkbox.checkbox data-show-password /> {gettext("Показать пароль")}</SaladUI.Label.label><a href={@prefix <> "/password"}>{gettext("Не помню пароль")}</a></div>
+          <SaladUI.Button.button class="work-button work-primary">{gettext("Войти")}</SaladUI.Button.button>
         </form>
-        <details :if={@challenge} class="work-resend">
-          <summary>Запросить новый код</summary>
-          <.email_form prefix={@prefix} />
-        </details>
-        <.email_form :if={!@challenge} prefix={@prefix} />
+        <form :if={@recovery && @challenge && !@verified} method="post" action={@prefix <> "/confirm-code"} class="work-stack">
+          <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
+          <SaladUI.Label.label class="work-field">{gettext("Код подтверждения")}<RitmicaWeb.WorkplaceControls.otp name="code" /></SaladUI.Label.label>
+          <SaladUI.Button.button class="work-button work-primary">{gettext("Далее")}</SaladUI.Button.button>
+        </form>
+        <form :if={@recovery && @verified} method="post" action={@prefix <> "/verify"} class="work-stack">
+          <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
+          <SaladUI.Label.label class="work-field">{gettext("Новый пароль (минимум 12 символов)")}<SaladUI.Input.input id="work-password" type="password" name="password" autocomplete="new-password" minlength="12" required /></SaladUI.Label.label>
+          <SaladUI.Label.label><SaladUI.Checkbox.checkbox data-show-password /> {gettext("Показать пароль")}</SaladUI.Label.label>
+          <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить пароль и войти")}</SaladUI.Button.button>
+        </form>
+        <a :if={@recovery && @challenge && !@verified} href={@prefix <> "/password"}>{gettext("Запросить новый код")}</a>
+        <.email_form :if={@recovery && !@challenge} prefix={@prefix} registration={@registration} />
+      </section>
+    </.account_page>
+    """
+  end
+
+  def initial_password(assigns) do
+    ~H"""
+    <.account_page>
+      <section class="ritmica-login-panel">
+        <h1>{gettext("Сменить начальный пароль?")}</h1>
+        <p>{gettext("Вы можете задать свой пароль или продолжить с паролем, который вам выдали.")}</p>
+        <RitmicaWeb.WorkplaceControls.field_error :if={@message}>{@message}</RitmicaWeb.WorkplaceControls.field_error>
+        <form method="post" action="/admin/initial-password" class="work-stack">
+          <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
+          <SaladUI.Label.label class="work-field">{gettext("Новый пароль (минимум 12 символов)")}<SaladUI.Input.input id="work-password" type="password" name="password" minlength="12" autocomplete="new-password" required /></SaladUI.Label.label>
+          <SaladUI.Label.label><SaladUI.Checkbox.checkbox data-show-password /> {gettext("Показать пароль")}</SaladUI.Label.label>
+          <SaladUI.Button.button class="work-button work-primary">{gettext("Сменить пароль")}</SaladUI.Button.button>
+        </form>
+        <form method="post" action="/admin/initial-password">
+          <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
+          <SaladUI.Button.button name="choice" value="skip" class="work-button work-outline">{gettext("Оставить текущий пароль")}</SaladUI.Button.button>
+        </form>
       </section>
     </.account_page>
     """
@@ -58,7 +97,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
     ~H"""
     <.account_page>
       <.invitation invitation={@invitation} authenticated={true} />
-      <a class="work-inline-link" href="/admin">К организациям</a>
+      <a class="work-inline-link" href="/admin">{gettext("К организациям")}</a>
     </.account_page>
     """
   end
@@ -68,66 +107,88 @@ defmodule RitmicaWeb.WorkplaceLayout do
 
   def invitation(assigns) do
     ~H"""
-    <section class="work-card work-invitation" aria-label="Рабочее приглашение">
-      <h2>Приглашение</h2>
+    <SaladUI.Card.card class="work-card work-invitation" aria-label={gettext("Рабочее приглашение")} role="region">
+      <h2>{gettext("Приглашение")}</h2>
       <%= case @invitation do %>
         <% {:ok, invite} -> %>
           <p class="work-invitation-org">{invite.org}</p>
           <div class="work-invitation-details">
-            <span class="work-badge">{role_label(invite.role)}</span>
-            <span>{if invite.branches == [], do: "Все филиалы", else: Enum.join(invite.branches, ", ")}</span>
+            <SaladUI.Badge.badge variant="secondary" class="work-badge">{role_label(invite.role)}</SaladUI.Badge.badge>
+            <span>{if invite.branches == [], do: gettext("Все филиалы"), else: Enum.join(invite.branches, ", ")}</span>
           </div>
           <form :if={@authenticated} method="post" action="/admin/invitation">
             <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
             <SaladUI.Button.button class="work-button work-primary">
-              {if invite.state == :accepted, do: "Открыть кабинет", else: "Принять приглашение"}
+              {if invite.state == :accepted, do: gettext("Открыть кабинет"), else: gettext("Принять приглашение")}
             </SaladUI.Button.button>
           </form>
         <% {:error, reason} -> %>
           <p class="work-alert work-alert-error" role="alert">{invitation_error(reason)}</p>
           <form :if={@authenticated && reason == :wrong_account} method="post" action="/admin/sign-out" data-work-signout>
             <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-            <SaladUI.Button.button class="work-button work-primary">Сменить аккаунт</SaladUI.Button.button>
+            <SaladUI.Button.button class="work-button work-primary">{gettext("Сменить аккаунт")}</SaladUI.Button.button>
           </form>
       <% end %>
       <form method="post" action="/admin/invitation/dismiss" class="work-invite-dismiss">
         <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-        <SaladUI.Button.button variant="outline" class="work-button work-outline">Скрыть приглашение</SaladUI.Button.button>
+        <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Скрыть приглашение")}</SaladUI.Button.button>
       </form>
-    </section>
+    </SaladUI.Card.card>
     """
   end
 
-  def role_label(:owner), do: "Владелец"
-  def role_label(:admin), do: "Администратор"
-  def role_label(:performer), do: "Исполнитель"
+  def role_label(:owner), do: gettext("Владелец")
+  def role_label(:admin), do: gettext("Администратор")
+  def role_label(:performer), do: gettext("Исполнитель")
+
+  defp invitation_error(:email_verification_required),
+    do:
+      gettext(
+        "Для доступа в другую организацию подтвердите почту через «Не помню пароль», затем откройте приглашение снова."
+      )
 
   defp invitation_error(:wrong_account),
-    do: "Приглашение предназначено другому рабочему аккаунту."
+    do: gettext("Приглашение предназначено другому рабочему аккаунту.")
 
-  defp invitation_error(:expired), do: "Срок приглашения истёк. Попросите отправить новое."
-  defp invitation_error(:revoked), do: "Приглашение отозвано. Обратитесь к пригласившему."
-  defp invitation_error(_), do: "Приглашение недоступно. Обратитесь к пригласившему."
+  defp invitation_error(:expired),
+    do: gettext("Срок приглашения истёк. Попросите отправить новое.")
+
+  defp invitation_error(:revoked),
+    do: gettext("Приглашение отозвано. Обратитесь к пригласившему.")
+
+  defp invitation_error(_), do: gettext("Приглашение недоступно. Обратитесь к пригласившему.")
 
   slot(:inner_block, required: true)
+
+  attr(:prefix, :string, default: "/admin")
+
+  attr(:back, :string, default: nil)
 
   defp account_page(assigns) do
     ~H"""
     <!doctype html>
-    <html lang="ru">
+    <html lang={Ritmica.Gettext.locale()}>
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="referrer" content="no-referrer" />
-        <title>Рабочий вход · Ritmica</title>
+        <title>{gettext("Рабочий вход · Ritmica")}</title>
         <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-icon.svg" />
         <link rel="stylesheet" href="/work-assets/workplace.css" />
       </head>
       <body class="work-auth">
-        <main class="work-auth-main">
+        <RitmicaWeb.WorkplaceControls.validation_template />
+        <header class="ritmica-login-header">
           <a class="work-brand" href="/admin"><img src="/work-assets/brand/ritmica.svg" alt="Ritmica" height="32" /></a>
+          <a href={@prefix <> "/register"}>{gettext("Регистрация")}</a>
+        </header>
+        <script defer src="/work-assets/workplace/show-password.js"></script>
+        <div class="ritmica-recovery-body">
+        <a :if={@back} class="ritmica-recovery-back" href={@back}><span aria-hidden="true">‹</span> {gettext("Назад")}</a>
+        <main class="ritmica-login-main">
           {render_slot(@inner_block)}
         </main>
+        </div>
       </body>
     </html>
     """
@@ -135,12 +196,14 @@ defmodule RitmicaWeb.WorkplaceLayout do
 
   attr(:prefix, :string, required: true)
 
+  attr(:registration, :boolean, required: true)
+
   defp email_form(assigns) do
     ~H"""
-    <form method="post" action={@prefix <> "/sign-in"} class="work-stack">
+    <form method="post" action={@prefix <> "/password"} class="work-stack">
       <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-      <label class="work-field"><span>Рабочий email</span><input name="email" type="email" autocomplete="email" required /></label>
-      <SaladUI.Button.button class="work-button work-primary">Отправить код</SaladUI.Button.button>
+      <SaladUI.Label.label class="work-field"><span>{if @registration, do: gettext("Почта"), else: gettext("Телефон или почта")}</span><SaladUI.Input.input name="email" type={if @registration, do: "email", else: "text"} autocomplete="username" required /></SaladUI.Label.label>
+      <SaladUI.Button.button class="work-button work-primary">{gettext("Получить код")}</SaladUI.Button.button>
     </form>
     """
   end

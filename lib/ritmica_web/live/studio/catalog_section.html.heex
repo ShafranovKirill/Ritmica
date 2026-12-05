@@ -9,30 +9,30 @@
     <.field
       type="select"
       name="branch"
-      label="Филиал"
+      label={gettext("Филиал")}
       options={options(@data.branches)}
       value={@data.branch.id}
     />
     <.field
       type="select"
       name="category"
-      label="Категория"
-      options={[{"Все категории", ""} | options(@data.categories)]}
+      label={gettext("Категория")}
+      options={[{gettext("Все категории"), ""} | options(@data.categories)]}
       value={@data.category}
     />
     <.field
       type="search"
       name="q"
-      label="Поиск услуг"
+      label={gettext("Поиск услуг")}
       value={@data.query}
       phx-debounce="300"
     />
   </form>
   <div class="admin-columns">
     <SaladUI.Card.card class="work-card admin-card admin-stack">
-      <h2>Категории</h2>
+      <h2>{gettext("Категории")}</h2>
       <p :if={@data.categories == []} class="work-hint">
-        Добавьте категорию для первой услуги.
+        {gettext("Добавьте категорию для первой услуги.")}
       </p>
       <details
         :for={category <- @data.categories}
@@ -49,14 +49,14 @@
         >
           <.field
             name="name"
-            label="Название категории"
+            label={gettext("Название категории")}
             value={value(values, category, "name")}
             error={errors["name"]}
           />
         </.editor>
       </details>
       <details class="admin-detail" id="detail-category-new">
-        <summary>Добавить категорию</summary>
+        <summary>{gettext("Добавить категорию")}</summary>
         <.editor
           :let={{values, errors}}
           id="editor-category-new"
@@ -66,7 +66,7 @@
         >
           <.field
             name="name"
-            label="Название категории"
+            label={gettext("Название категории")}
             value={values["name"]}
             error={errors["name"]}
           />
@@ -75,15 +75,15 @@
     </SaladUI.Card.card>
 
     <SaladUI.Card.card class="work-card admin-card admin-stack">
-      <h2>Услуги</h2>
-      <p :if={@data.filtered == []} class="work-hint">В этой выборке пока нет услуг.</p>
+      <h2>{gettext("Услуги")}</h2>
+      <p :if={@data.filtered == []} class="work-hint">{gettext("В этой выборке пока нет услуг.")}</p>
       <details
         :for={service <- @data.filtered}
         class="admin-detail"
         id={"detail-service-#{service.id}"}
       >
         <summary>
-          <strong>{service.name}</strong><span>{service.duration_minutes} мин</span>
+          <strong>{service.name}</strong><span>{service.duration_minutes} {gettext("мин")}</span>
         </summary>
         <.editor
           :let={{values, errors}}
@@ -94,7 +94,7 @@
         >
           <.field
             name="category_id"
-            label="Категория"
+            label={gettext("Категория")}
             type="select"
             options={options(@data.categories)}
             value={value(values, service, "category_id")}
@@ -111,7 +111,7 @@
         </.editor>
       </details>
       <details :if={@data.categories != []} class="admin-detail" id="detail-service-new">
-        <summary>Добавить услугу</summary>
+        <summary>{gettext("Добавить услугу")}</summary>
         <.editor
           :let={{values, errors}}
           id="editor-service-new"
@@ -121,7 +121,7 @@
         >
           <.field
             name="category_id"
-            label="Категория"
+            label={gettext("Категория")}
             type="select"
             options={options(@data.categories)}
             value={selected(values, "category_id", @data.category)}
@@ -141,9 +141,9 @@
   </div>
 
   <SaladUI.Card.card class="work-card admin-card admin-stack">
-    <h2>Назначения и цены · {@data.branch.name}</h2>
+    <h2>{gettext("Назначения и цены ·")} {@data.branch.name}</h2>
     <p :if={@data.offerings == []} class="work-hint">
-      В филиале пока нет назначенных услуг.
+      {gettext("В филиале пока нет назначенных услуг.")}
     </p>
     <details
       :for={offering <- @data.offerings}
@@ -160,7 +160,7 @@
         <span>
           {money(offering.price_minor)} {offering.currency}
           <%= if :online_booking in @data.org.enabled_blocks do %>
-            · {if offering.public, do: "Доступна онлайн", else: "Только вручную"}
+            · {if offering.public, do: gettext("Доступна онлайн"), else: gettext("Только вручную")}
           <% end %>
         </span>
       </summary>
@@ -185,7 +185,7 @@
       id="detail-offering-new"
       open={id(@params["performer"]) != nil}
     >
-      <summary>Назначить услугу и цену</summary>
+      <summary>{gettext("Назначить услугу и цену")}</summary>
       <.editor
         :let={{values, errors}}
         id="editor-offering-new"
@@ -196,14 +196,14 @@
         <.field
           type="select"
           name="service_id"
-          label="Услуга"
+          label={gettext("Услуга")}
           options={options(@data.services)}
           value={values["service_id"]}
         />
         <.field
           type="select"
           name="performer_id"
-          label="Исполнитель"
+          label={gettext("Исполнитель")}
           options={options(@data.performers)}
           value={selected(values, "performer_id", id(@params["performer"]))}
         />
@@ -220,7 +220,7 @@
       navigate={StudioLive.path(@data.org.id, "team", @data.branch.id)}
       class="work-inline-link"
     >
-      Назначить исполнителя в филиал
+      {gettext("Назначить исполнителя в филиал")}
     </.link>
   </SaladUI.Card.card>
 </section>

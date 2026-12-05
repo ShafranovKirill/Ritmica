@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.GroupsLive.DateEditor do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
 
   import RitmicaWeb.AdminFields, only: [field: 1, options: 1, id: 1]
@@ -40,7 +41,8 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
       else: {:noreply, socket}
   rescue
     DBConnection.ConnectionError ->
-      {:noreply, assign(socket, notice: "Связь с сервером прервалась. Повторите действие.")}
+      {:noreply,
+       assign(socket, notice: gettext("Связь с сервером прервалась. Повторите действие."))}
   end
 
   defp command(
@@ -113,23 +115,24 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
                    %{name: name, sessions: specs},
                    key
                  ) do
-              {:ok, [series]} -> open_series(socket, series, "Занятия созданы.")
+              {:ok, [series]} -> open_series(socket, series, gettext("Занятия созданы."))
               {:error, reason} -> assign(socket, date_error: error_text(reason, data.branch))
             end
           else
-            assign(socket, date_error: "Укажите название длиной до 160 символов.")
+            assign(socket, date_error: gettext("Укажите название длиной до 160 символов."))
           end
 
         :series ->
           case Groups.add(actor, data.org.id, data.details.series.id, specs, key) do
-            {:ok, _} -> open_series(socket, data.details.series.id, "Даты добавлены.")
+            {:ok, _} -> open_series(socket, data.details.series.id, gettext("Даты добавлены."))
             {:error, reason} -> assign(socket, date_error: error_text(reason, data.branch))
           end
       end
     else
       false ->
         assign(socket,
-          date_error: "Выберите назначенного тренера и укажите положительную вместимость."
+          date_error:
+            gettext("Выберите назначенного тренера и укажите положительную вместимость.")
         )
 
       _ ->
@@ -178,7 +181,7 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
          true <- length(Enum.uniq(starts)) == length(starts) do
       {Enum.sort(starts, DateTime), nil}
     else
-      false -> {[], "Укажите каждую дату один раз."}
+      false -> {[], gettext("Укажите каждую дату один раз.")}
       {:error, error} -> {[], error_text(error, data.branch)}
     end
   end

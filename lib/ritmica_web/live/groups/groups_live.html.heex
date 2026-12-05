@@ -9,18 +9,35 @@
       section={:groups}
     />
     <div class="work-workspace">
+      <RitmicaWeb.AdminFields.page_header
+        :if={@data && @data.page in [:list, :series]} heading_id="group-title"
+        title={if @data.page == :list, do: gettext("Курсы и серии"), else: @data.details.series.name}
+      >
+        <:action :if={@data.page == :list}>
+          <.link
+            patch={
+              path(@data.org.id, @data.branch.id, %{"day" => @data.day, "create" => "1"})
+            }
+            class="work-button work-primary"
+            id="group-create"
+          >
+            {gettext("Создать занятие")}
+          </.link>
+        </:action>
+      </RitmicaWeb.AdminFields.page_header>
+
       <main class="work-main admin-main admin-stack">
         <p :if={!@data && @notice} id="groups-notice" class="work-alert" role="status">
           {@notice}
         </p>
         <div :if={!@data} class="admin-actions">
-          <.link navigate="/admin" class="work-inline-link">К организациям</.link>
+          <.link navigate="/admin" class="work-inline-link">{gettext("К организациям")}</.link>
           <SaladUI.Button.button
             variant="outline"
             phx-click="retry"
             class="work-button work-outline"
           >
-            Повторить
+            {gettext("Повторить")}
           </SaladUI.Button.button>
         </div>
 
@@ -33,7 +50,7 @@
           <nav
             :if={@data.page not in [:list, :session]}
             class="admin-tabs"
-            aria-label="Занятия"
+            aria-label={gettext("Занятия")}
           >
             <.link
               navigate={journal_path(@data, @params)}
@@ -42,7 +59,7 @@
                   "true"
               }
             >
-              {if manager?(@data.org), do: "Журнал", else: "Мой график"}
+              {if manager?(@data.org), do: gettext("Журнал"), else: gettext("Мой график")}
             </.link>
             <.link
               :if={manager?(@data.org)}
@@ -50,7 +67,7 @@
               aria-current={if @data.page == :list, do: "page"}
               data-group-close={@data.page == :create && "true"}
             >
-              Курсы и серии
+              {gettext("Курсы и серии")}
             </.link>
             <.link
               :if={@data.page == :session && manager?(@data.org)}
@@ -68,17 +85,10 @@
 
           <p :if={@notice} id="groups-notice" class="work-alert" role="status">{@notice}</p>
 
+
           <RitmicaWeb.AdminFields.page_header
-            heading_id="group-title"
-            context={@data.org.name <> " · " <> @data.branch.name}
-            title={
-              case @data.page do
-                :list -> "Курсы и серии"
-                :create -> "Создать занятие"
-                :series -> @data.details.series.name
-                :session -> @data.details.service
-              end
-            }
+            sidebar={false} :if={@data.page in [:session, :create]} heading_id="group-title"
+            title={if @data.page == :create, do: gettext("Создать занятие"), else: @data.details.service}
           >
             <:action :if={@data.page == :session}>
               <.link
@@ -93,24 +103,12 @@
                 }
                 data-group-close="true"
                 class="work-button work-outline work-close"
-                aria-label="Закрыть занятие"
+                aria-label={gettext("Закрыть занятие")}
               >
                 ×
               </.link>
             </:action>
-            <:action :if={@data.page == :list}>
-              <.link
-                patch={
-                  path(@data.org.id, @data.branch.id, %{"day" => @data.day, "create" => "1"})
-                }
-                class="work-button work-primary"
-                id="group-create"
-              >
-                Создать занятие
-              </.link>
-            </:action>
           </RitmicaWeb.AdminFields.page_header>
-
           <WeeklyList.list :if={@data.page == :list} data={@data} />
           <SeriesDates.list :if={@data.page == :series} data={@data} />
           <.live_component

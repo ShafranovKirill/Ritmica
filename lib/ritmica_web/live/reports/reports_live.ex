@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.ReportsLive do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
 
   use Phoenix.LiveView, log: false
 
@@ -9,12 +10,14 @@ defmodule RitmicaWeb.ReportsLive do
   alias Ritmica.Reports.Analytics
   alias RitmicaWeb.AnalyticsComponents
 
-  @statuses [
-    confirmed: "Подтверждённые",
-    completed: "Завершённые",
-    no_show: "Неявки",
-    cancelled: "Отменённые"
-  ]
+  defp localized_statuses(),
+    do: [
+      confirmed: gettext("Подтверждённые"),
+      completed: gettext("Завершённые"),
+      no_show: gettext("Неявки"),
+      cancelled: gettext("Отменённые")
+    ]
+
   defdelegate sections(organization), to: ReportWorkspace
   defdelegate path(org, section, branch, params \\ %{}), to: ReportWorkspace
 
@@ -63,7 +66,7 @@ defmodule RitmicaWeb.ReportsLive do
 
   defp command(_, _, socket, _), do: socket
 
-  defp statuses, do: @statuses
+  defp statuses, do: localized_statuses()
 
   import AnalyticsComponents, only: [total_visits: 1, percent: 1, net: 1]
 

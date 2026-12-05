@@ -15,6 +15,12 @@ defmodule Ritmica.Workplace do
     @primary_key {:account_id, :id, autogenerate: false}
     schema "workplace_credentials" do
       field(:address, :string, redact: true)
+      field(:verified_recovery_phone, :string, redact: true)
+      field(:offer_password_change, :boolean, default: false)
+      field(:provisioning_org_id, :id)
+      field(:password_hash, :binary, redact: true)
+      field(:password_failures, :integer, default: 0)
+      field(:last_failure, :utc_datetime_usec)
     end
   end
 
@@ -98,6 +104,183 @@ defmodule Ritmica.Workplace do
     end
   end
 
+  def provision_staff_password(account_id, org, email, password) do
+    with :ok <- validate_password(password),
+         {:ok, credential} <- provision_address(account_id, email) do
+      credential
+      |> change(
+        password_hash: encode_password(password),
+        offer_password_change: true,
+        provisioning_org_id: org
+      )
+      |> Repo.update()
+    end
+  end
+
+  defp validate_password(password) when is_binary(password) and byte_size(password) <= 512 do
+    if String.valid?(password) and String.length(password) >= 12,
+      do: :ok,
+      else: {:error, :weak_password}
+  end
+
+  defp validate_password(_), do: {:error, :weak_password}
+
+  defp encode_password(password) do
+    salt = :crypto.strong_rand_bytes(16)
+    salt <> derive(password, salt)
+  end
+
+  def initial_password?(token) do
+    with {:ok, session} <- authenticate(token, "staff"),
+         %Credential{offer_password_change: true} <- Repo.get(Credential, session.account_id),
+         do: true,
+         else: (_ -> false)
+  end
+
+  def finish_initial_password(token, choice) do
+    Repo.transact(fn ->
+      with {:ok, session} <- authenticate(token, "staff"),
+           %Credential{offer_password_change: true} = credential <-
+             Repo.one(
+               from(c in Credential,
+                 where: c.account_id == ^session.account_id,
+                 lock: "FOR UPDATE"
+               )
+             ),
+           {:ok, _} <- authenticate(token, "staff") do
+        case choice do
+          :skip ->
+            credential |> change(offer_password_change: false) |> Repo.update()
+
+          password ->
+            with :ok <- validate_password(password) do
+              now = DateTime.utc_now()
+
+              Repo.update_all(
+                from(s in Session,
+                  where:
+                    s.account_id == ^session.account_id and s.digest != ^session.digest and
+                      is_nil(s.revoked_at)
+                ),
+                set: [revoked_at: now]
+              )
+
+              credential
+              |> change(
+                password_hash: encode_password(password),
+                offer_password_change: false,
+                password_failures: 0,
+                last_failure: nil
+              )
+              |> Repo.update()
+            end
+        end
+      else
+        _ -> {:error, :unauthenticated}
+      end
+    end)
+  end
+
+  def password_login(email, password, purpose)
+      when purpose in @purposes and is_binary(password) and byte_size(password) in 1..512 do
+    with {:ok, address} <- EmailChallenges.normalize(email) do
+      Repo.transact(fn ->
+        now = DateTime.utc_now()
+
+        credential =
+          Repo.one(from(c in Credential, where: c.address == ^address, lock: "FOR UPDATE"))
+
+        recent =
+          credential && credential.last_failure &&
+            DateTime.diff(now, credential.last_failure) < 600
+
+        failures = if recent, do: credential.password_failures, else: 0
+
+        cond do
+          failures >= 8 ->
+            {:ok, :denied}
+
+          password_matches?(credential, password) && eligible?(credential.account_id, purpose) ->
+            Repo.update!(change(credential, password_failures: 0, last_failure: nil))
+            accept_challenge(%{account_id: credential.account_id, purpose: purpose}, now)
+
+          credential ->
+            Repo.update!(change(credential, password_failures: failures + 1, last_failure: now))
+            {:ok, :denied}
+
+          true ->
+            {:ok, :denied}
+        end
+      end)
+      |> case do
+        {:ok, :denied} -> {:error, :invalid_login}
+        result -> result
+      end
+    end
+  end
+
+  def password_login(_, _, _), do: {:error, :invalid_login}
+
+  defp derive(password, salt), do: :crypto.pbkdf2_hmac(:sha256, password, salt, 600_000, 32)
+
+  defp password_matches?(
+         %Credential{password_hash: <<salt::binary-size(16), hash::binary-size(32)>>},
+         password
+       ),
+       do: Plug.Crypto.secure_compare(derive(password, salt), hash)
+
+  defp password_matches?(_, password) do
+    derive(password, <<0::128>>)
+    false
+  end
+
+  def reset_password(purpose, browser, id, code, password)
+      when purpose in @purposes and is_binary(browser) and is_binary(code) and
+             byte_size(code) == 6 and is_binary(password) and byte_size(password) <= 512 do
+    if String.length(password) >= 12 do
+      verify_challenge(purpose, browser, id, code, password)
+    else
+      {:error, :weak_password}
+    end
+  end
+
+  def reset_password(_, _, _, _, _), do: {:error, :invalid_code}
+
+  def confirm_recovery_code(purpose, browser, id, code)
+      when purpose in @purposes and is_binary(browser) and is_binary(code) and
+             byte_size(code) == 6,
+      do: verify_challenge(purpose, browser, id, code, :confirm_recovery)
+
+  def confirm_recovery_code(_, _, _, _), do: {:error, :invalid_code}
+
+  def finish_recovery(purpose, browser, id, proof, password)
+      when purpose in @purposes and is_binary(browser) and is_binary(proof) and
+             byte_size(proof) == 43 do
+    with :ok <- validate_password(password),
+         do: verify_challenge(purpose, browser, id, proof, password)
+  end
+
+  def finish_recovery(_, _, _, _, _), do: {:error, :invalid_code}
+
+  defp recovery_contact(value) when is_binary(value) and byte_size(value) <= 64 do
+    if String.contains?(value, "@") do
+      EmailChallenges.normalize(value)
+    else
+      number = String.replace(value, ~r/[ ()-]/, "")
+
+      number =
+        if Regex.match?(~r/^8[0-9]{10}$/, number),
+          do: "+7" <> String.slice(number, 1..-1//1),
+          else: number
+
+      if Regex.match?(~r/^\+[1-9][0-9]{7,14}$/, number),
+        do: {:ok, number},
+        else: {:error, :invalid_email}
+    end
+  end
+
+  defp recovery_contact(value), do: EmailChallenges.normalize(value)
+
   def issue(address, purpose, browser, ip)
       when purpose in @purposes and is_binary(browser) and byte_size(browser) == 43 do
     issue_for(address, purpose, browser, ip, nil)
@@ -107,7 +290,7 @@ defmodule Ritmica.Workplace do
 
   defp issue_for(address, purpose, browser, ip, actor) do
     with true <- Crypto.configured?(),
-         {:ok, address} <- EmailChallenges.normalize(address) do
+         {:ok, address} <- recovery_contact(address) do
       address_key = Crypto.digest("workplace:address", address)
       ip_key = Crypto.digest("workplace:ip", :erlang.term_to_binary(ip))
       browser_key = Crypto.digest("workplace:browser", browser)
@@ -301,7 +484,16 @@ defmodule Ritmica.Workplace do
     expires_at = DateTime.add(now, @challenge_seconds, :second)
 
     account_id =
-      Repo.one(from(c in Credential, where: c.address == ^address, select: c.account_id))
+      if String.starts_with?(address, "+") and not String.contains?(address, "@") do
+        Repo.one(
+          from(c in Credential,
+            where: c.verified_recovery_phone == ^address,
+            select: c.account_id
+          )
+        )
+      else
+        Repo.one(from(c in Credential, where: c.address == ^address, select: c.account_id))
+      end
 
     account_id =
       if account_id && (is_nil(expected_actor) or expected_actor == account_id) &&
@@ -336,10 +528,23 @@ defmodule Ritmica.Workplace do
   defp send_code(nil, _, _, _, _, _), do: :ok
 
   defp send_code(_actor, id, address, code, expires_at, purpose) do
+    if String.starts_with?(address, "+") and not String.contains?(address, "@") do
+      adapter = Application.get_env(:ritmica, :workplace_sms_adapter, Ritmica.Channels.SMSAero)
+
+      with {:ok, _} <-
+             adapter.send(:default, address, "Код восстановления пароля Ritmica: " <> code),
+           do: :ok
+    else
+      send_email_code(id, address, code, expires_at, purpose)
+    end
+  end
+
+  defp send_email_code(id, address, code, expires_at, purpose) do
     text =
       if String.starts_with?(purpose, "confirm:"),
         do: "Код подтверждения массовой отмены: #{code}. Код действует 10 минут.",
-        else: "Ваш код входа в рабочий кабинет Ritmica: #{code}. Код действует 10 минут."
+        else:
+          "Код для установки пароля рабочего кабинета Ritmica: #{code}. Код действует 10 минут."
 
     with {:ok, _} <-
            Mail.enqueue(
@@ -355,12 +560,25 @@ defmodule Ritmica.Workplace do
          do: :ok
   end
 
-  defp verify_challenge(purpose, browser, id, code) do
+  defp verify_challenge(purpose, browser, id, code, password \\ nil) do
     with {:ok, id} <- Ecto.UUID.cast(id) do
       browser_key = Crypto.digest("workplace:browser", browser)
       now = DateTime.utc_now()
 
       Repo.transact(fn ->
+        if password do
+          # Serialize resets before locking individual challenges for this account.
+          Repo.one(
+            from(credential in Credential,
+              join: challenge in Challenge,
+              on: challenge.account_id == credential.account_id,
+              where: challenge.id == ^id and challenge.browser_key == ^browser_key,
+              select: credential.account_id,
+              lock: fragment("FOR UPDATE OF ?", credential)
+            )
+          )
+        end
+
         query =
           from(c in Challenge,
             where:
@@ -371,7 +589,7 @@ defmodule Ritmica.Workplace do
           )
 
         case Repo.one(query) do
-          %Challenge{} = challenge -> check_code(challenge, code, now)
+          %Challenge{} = challenge -> check_code(challenge, code, now, password)
           nil -> {:ok, :invalid}
         end
       end)
@@ -384,13 +602,53 @@ defmodule Ritmica.Workplace do
     end
   end
 
-  defp check_code(challenge, code, now) do
+  defp check_code(challenge, code, now, password) do
     digest = Crypto.digest("workplace:code:" <> challenge.id, code)
 
     if (Plug.Crypto.secure_compare(challenge.digest, digest) and challenge.account_id) &&
          eligible?(challenge.account_id, challenge.purpose) do
-      with {:ok, _} <- Repo.update(change(challenge, used_at: now)) do
-        accept_challenge(challenge, now)
+      if password == :confirm_recovery do
+        proof = random_token()
+        proof_digest = Crypto.digest("workplace:code:" <> challenge.id, proof)
+        with {:ok, _} <- Repo.update(change(challenge, digest: proof_digest)), do: {:ok, proof}
+      else
+        with {:ok, _} <- Repo.update(change(challenge, used_at: now)) do
+          if password do
+            credential = Repo.get!(Credential, challenge.account_id)
+
+            Repo.update!(
+              change(credential,
+                password_hash: encode_password(password),
+                offer_password_change: false,
+                provisioning_org_id:
+                  if(
+                    challenge.address_key ==
+                      Crypto.digest("workplace:address", credential.address),
+                    do: nil,
+                    else: credential.provisioning_org_id
+                  ),
+                password_failures: 0,
+                last_failure: nil
+              )
+            )
+
+            Repo.update_all(
+              from(s in Session,
+                where: s.account_id == ^credential.account_id and is_nil(s.revoked_at)
+              ),
+              set: [revoked_at: now]
+            )
+
+            Repo.update_all(
+              from(c in Challenge,
+                where: c.account_id == ^credential.account_id and is_nil(c.used_at)
+              ),
+              set: [used_at: now]
+            )
+          end
+
+          accept_challenge(challenge, now)
+        end
       end
     else
       with {:ok, _} <- Repo.update(change(challenge, tries: challenge.tries + 1)),

@@ -1,3 +1,4 @@
+import {t} from "./translations.js";
 import {clearDrafts, writeDraft} from "./comment-draft.js";
 import {syncJournalRail} from "./sidebar.js";
 
@@ -28,7 +29,7 @@ export const workplace = {
         const field = this.el.querySelector("#calendar-feed-url");
         field.select();
         navigator.clipboard?.writeText(field.value).then(() => {
-          target.textContent = "Ссылка скопирована";
+          target.textContent = t("Ссылка скопирована");
         }).catch(() => field.focus());
         return;
       }

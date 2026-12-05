@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.GroupsLive.Workspace do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   import Phoenix.Component, only: [assign: 2]
   import Phoenix.LiveView, only: [redirect: 2]
   import RitmicaWeb.AdminFields, only: [id: 1]
@@ -21,7 +22,7 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
     end
   rescue
     DBConnection.ConnectionError ->
-      assign(socket, data: nil, notice: "Не удалось загрузить занятия.")
+      assign(socket, data: nil, notice: gettext("Не удалось загрузить занятия."))
   end
 
   defp load(actor, params) do
@@ -145,33 +146,38 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
 
   def error_text({:unavailable, dates}, branch) when is_list(dates),
     do:
-      "Тренер недоступен или дата уже есть в серии: " <>
+      gettext("Тренер недоступен или дата уже есть в серии: ") <>
         Enum.map_join(dates, ", ", &local(&1, branch))
 
   def error_text({:ambiguous_or_missing_local_time, dates}, _),
-    do: "Выберите другое местное время для дат: " <> Enum.map_join(dates, ", ", &to_string/1)
+    do:
+      gettext("Выберите другое местное время для дат: ") <>
+        Enum.map_join(dates, ", ", &to_string/1)
 
   def error_text(error, _), do: message(error)
 
   def message(reason) when reason in [:not_found, :forbidden, :block_disabled],
-    do: "Занятия недоступны."
+    do: gettext("Занятия недоступны.")
 
   def message(reason) when reason in [:invalid_time, :invalid_format],
-    do: "Укажите время начала."
+    do: gettext("Укажите время начала.")
 
-  def message(:invalid_dates), do: "Заполните даты занятий."
-  def message(:invalid_recurrence), do: "Проверьте дату начала, интервал и число занятий."
-  def message(:invalid_reason), do: "Укажите причину отмены."
-  def message(:invalid_code), do: "Проверьте код или запросите новый."
-  def message(:invalid_transition), do: "Отмена уже началась или занятие закрыто."
+  def message(:invalid_dates), do: gettext("Заполните даты занятий.")
+
+  def message(:invalid_recurrence),
+    do: gettext("Проверьте дату начала, интервал и число занятий.")
+
+  def message(:invalid_reason), do: gettext("Укажите причину отмены.")
+  def message(:invalid_code), do: gettext("Проверьте код или запросите новый.")
+  def message(:invalid_transition), do: gettext("Отмена уже началась или занятие закрыто.")
 
   def message(:stale_selection),
-    do: "Даты изменились. Проверьте список и подтвердите замену заново."
+    do: gettext("Даты изменились. Проверьте список и подтвердите замену заново.")
 
-  def message({:stale, _}), do: "Визит изменился. Состав обновлён."
-  def message(:command_unavailable), do: "Действие недоступно в текущее время."
-  def message(%Ecto.Changeset{}), do: "Проверьте заполнение полей."
-  def message(_), do: "Не удалось выполнить действие. Проверьте данные и повторите."
+  def message({:stale, _}), do: gettext("Визит изменился. Состав обновлён.")
+  def message(:command_unavailable), do: gettext("Действие недоступно в текущее время.")
+  def message(%Ecto.Changeset{}), do: gettext("Проверьте заполнение полей.")
+  def message(_), do: gettext("Не удалось выполнить действие. Проверьте данные и повторите.")
 
   def in_groups(data, actor, fun, lock \\ "FOR SHARE"),
     do: Access.run_in_block(actor, data.org.id, :member, :group_classes, fn _ -> fun.() end, lock)

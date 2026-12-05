@@ -1,4 +1,5 @@
 """Check the individual scenario editor and booking on a local Chromium stand."""
+import secrets
 import argparse
 from base64 import b64decode
 import json
@@ -52,15 +53,17 @@ with sync_playwright() as playwright:
     page.on("pageerror", lambda error: errors.append(str(error)))
     mail = args.work / "owner-code"
     mail.unlink(missing_ok=True)
-    page.goto(args.origin + "/admin/sign-in")
-    page.get_by_label("Рабочий email").fill("stage5-owner@example.test")
-    button(page, "Отправить код").click()
-    expect(page.get_by_label("Одноразовый код")).to_be_visible()
+    page.goto(args.origin + "/admin/register")
+    page.get_by_label("Почта").fill("stage5-owner@example.test")
+    button(page, "Получить код").click()
+    expect(page.get_by_label("Код подтверждения")).to_be_visible()
     for _ in range(100):
         if mail.exists():
             break
         sleep(0.1)
-    page.get_by_label("Одноразовый код").fill(re.search(r"\b\d{6}\b", mail.read_text()).group())
+    page.get_by_label("Код подтверждения").fill(re.search(r"\b\d{6}\b", mail.read_text()).group())
+    page.get_by_role("button", name="Далее", exact=True).click()
+    page.get_by_label("Новый пароль").fill(secrets.token_urlsafe(24))
     page.locator("form[action='/admin/verify'] button").first.click()
 
     page.goto(editor + f"?form={data['form']}")

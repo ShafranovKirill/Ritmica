@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.ReportWorkspace do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
 
   use Phoenix.Component
   import Phoenix.LiveView, only: [push_patch: 2, redirect: 2]
@@ -7,21 +8,23 @@ defmodule RitmicaWeb.ReportWorkspace do
 
   alias Ritmica.{Organizations, Reports, Workplace}
 
-  @sections [
-    branch_report: "Отчёт по филиалу",
-    network_report: "Сводка организации",
-    payroll_calculation: "Рассчитать вознаграждение",
-    payroll_rules: "Правила расчёта",
-    payroll_history: "История расчётов"
-  ]
+  defp localized_sections(),
+    do: [
+      branch_report: gettext("Отчёт по филиалу"),
+      network_report: gettext("Сводка организации"),
+      payroll_calculation: gettext("Рассчитать вознаграждение"),
+      payroll_rules: gettext("Правила расчёта"),
+      payroll_history: gettext("История расчётов")
+    ]
+
   @period_keys ~w(starts_on ends_on)
   @analytics_keys ~w(series detail status source)
 
   def sections(%{role: role, enabled_blocks: blocks}) when role in [:owner, :admin] do
     cond do
       :reports_and_payroll not in blocks -> []
-      role == :admin -> Keyword.take(@sections, [:branch_report])
-      true -> @sections
+      role == :admin -> Keyword.take(localized_sections(), [:branch_report])
+      true -> localized_sections()
     end
   end
 
@@ -56,9 +59,6 @@ defmodule RitmicaWeb.ReportWorkspace do
 
   defp analytics_section?(section), do: section in [:branch_report, :network_report]
 
-  defp payroll_section?(section),
-    do: section in [:payroll_calculation, :payroll_rules, :payroll_history]
-
   def event(socket, event, params, load, command, reset) do
     case access(socket) do
       {:ok, context} ->
@@ -73,7 +73,7 @@ defmodule RitmicaWeb.ReportWorkspace do
     end
   rescue
     DBConnection.ConnectionError ->
-      assign(socket, error: "Ошибка соединения. Повторите запрос.")
+      assign(socket, error: gettext("Ошибка соединения. Повторите запрос."))
   end
 
   defp access(socket) do
@@ -117,7 +117,7 @@ defmodule RitmicaWeb.ReportWorkspace do
     end
   rescue
     DBConnection.ConnectionError ->
-      assign(socket, data: nil, load_error: "Ошибка загрузки. Повторите запрос.")
+      assign(socket, data: nil, load_error: gettext("Ошибка загрузки. Повторите запрос."))
   end
 
   def load(actor, context, params, content) do
@@ -210,18 +210,22 @@ defmodule RitmicaWeb.ReportWorkspace do
   defp validate_branches(_, _, _), do: :ok
 
   def message(:invalid_period),
-    do: "Укажите период до 366 дней включительно. Дата окончания должна быть не раньше начала."
+    do:
+      gettext(
+        "Укажите период до 366 дней включительно. Дата окончания должна быть не раньше начала."
+      )
 
-  def message(:report_changed), do: "Данные изменились во время загрузки. Повторите запрос."
+  def message(:report_changed),
+    do: gettext("Данные изменились во время загрузки. Повторите запрос.")
 
-  def message(:branches_required), do: "Выберите хотя бы один доступный филиал."
-  def message(:invalid_rule), do: "Выберите правило, действующее весь расчётный период."
-  def message(:invalid_adjustments), do: "Проверьте список премий и штрафов."
+  def message(:branches_required), do: gettext("Выберите хотя бы один доступный филиал.")
+  def message(:invalid_rule), do: gettext("Выберите правило, действующее весь расчётный период.")
+  def message(:invalid_adjustments), do: gettext("Проверьте список премий и штрафов.")
 
   def message(reason) when reason in [:forbidden, :not_found, :block_disabled],
-    do: "Раздел или филиал недоступен."
+    do: gettext("Раздел или филиал недоступен.")
 
-  def message(_), do: "Не удалось выполнить запрос. Повторите попытку."
+  def message(_), do: gettext("Не удалось выполнить запрос. Повторите попытку.")
 
   def target(data, params \\ %{}),
     do: path(data.org.id, data.section, data.branch && data.branch.id, params)
@@ -241,6 +245,8 @@ defmodule RitmicaWeb.ReportWorkspace do
   attr(:params, :map, required: true)
   slot(:inner_block, required: true)
 
+  slot(:header, required: true)
+
   def shell(assigns) do
     ~H"""
     <div id="reports-screen" class="admin-screen" phx-hook="AdminForms">
@@ -255,35 +261,16 @@ defmodule RitmicaWeb.ReportWorkspace do
       report_params={@params}
     />
     <div class="work-workspace">
+      {render_slot(@header)}
       <main class="work-main admin-main admin-stack report-main">
-        <div class="work-loading" role="status">Загружаем данные…</div>
+        <RitmicaWeb.WorkplaceControls.loading />
         <p :if={@error} class="work-alert" role="alert">{@error}</p>
-        <.link :if={!@data} navigate="/admin" class="work-inline-link">К организациям</.link>
+        <.link :if={!@data} navigate="/admin" class="work-inline-link">{gettext("К организациям")}</.link>
         {render_slot(@inner_block)}
       </main>
     </div>
     </div>
     </div>
-    """
-  end
-
-  attr(:organization, :map, required: true)
-  attr(:branch_id, :integer, required: true)
-  attr(:section, :atom, required: true)
-  attr(:params, :map, required: true)
-
-  def tabs(assigns) do
-    {analytics, payroll} = navigation_sections(assigns.organization)
-
-    assigns =
-      assign(assigns, tabs: if(payroll_section?(assigns.section), do: payroll, else: analytics))
-
-    ~H"""
-    <nav class="work-tabs" aria-label={if payroll_section?(@section), do: "Расчёт зарплат", else: "Аналитика"}>
-      <.link :for={{item, title} <- @tabs}
-        patch={path(@organization.id, item, @branch_id, navigation_params(@section, item, @params))}
-        aria-current={if item == @section, do: "page"}>{title}</.link>
-    </nav>
     """
   end
 
@@ -295,31 +282,31 @@ defmodule RitmicaWeb.ReportWorkspace do
 
   def filter_form(assigns) do
     ~H"""
-          <p :if={!@branch && @section != :payroll_rules} class="work-empty">Нет доступных филиалов.</p>
+          <p :if={!@branch && @section != :payroll_rules} class="work-empty">{gettext("Нет доступных филиалов.")}</p>
           <form :if={@branch && @section != :payroll_rules} id="report-filters" phx-submit="filters" class="work-card admin-card admin-stack">
             <% filters = if @section == :payroll_calculation, do: @data.filters, else: Map.merge(@data.filters, @draft) %>
             <div class="report-filters">
-              <.field :if={@section != :network_report} name="branch" label="Филиал" type="select"
+              <.field :if={@section != :network_report} name="branch" label={gettext("Филиал")} type="select"
                 value={filters["branch"] || @branch.id} options={options(@data.branches)} required />
-              <.field :if={@section != :payroll_calculation} label="С" name="starts_on" type="date" value={filters["starts_on"]} required />
-              <.field :if={@section != :payroll_calculation} label="По" name="ends_on" type="date" value={filters["ends_on"]} required />
+              <.field :if={@section != :payroll_calculation} label={gettext("С")} name="starts_on" type="date" value={filters["starts_on"]} required />
+              <.field :if={@section != :payroll_calculation} label={gettext("По")} name="ends_on" type="date" value={filters["ends_on"]} required />
               <input :for={key <- (if @section == :payroll_calculation, do: ["starts_on", "ends_on"], else: [])}
                 type="hidden" name={key} value={filters[key]} />
-              <span class="report-loading work-hint" role="status">Обновляем отчёт…</span>
-              <button class="work-button work-primary" phx-disable-with="Загружаем…">
-                {if @section == :payroll_calculation, do: "Выбрать филиал", else: "Показать"}
-              </button>
+              <RitmicaWeb.WorkplaceControls.loading class="report-loading" label={gettext("Обновление отчёта")} />
+              <SaladUI.Button.button class="work-button work-primary">
+                {if @section == :payroll_calculation, do: gettext("Выбрать филиал"), else: gettext("Показать")}
+              </SaladUI.Button.button>
             </div>
             <fieldset :if={@section == :network_report} class="report-branches">
-              <legend>Филиалы</legend>
-              <label :for={item <- @data.branches} class="report-branch-option">
-                <input type="checkbox" name="branches[]" value={item.id}
+              <legend>{gettext("Филиалы")}</legend>
+              <SaladUI.Label.label :for={item <- @data.branches} class="report-branch-option">
+                <RitmicaWeb.WorkplaceControls.checkbox name="branches[]" value={item.id}
                   checked={item.id in selected_ids(@data, Map.merge(@params, @draft))} />
                 {item.name}
-              </label>
+              </SaladUI.Label.label>
             </fieldset>
             <p class="work-hint">
-              {if @section == :network_report, do: "Период считается по местному времени каждого филиала.", else: "Часовой пояс филиала · #{@branch.time_zone}"}
+              {if @section == :network_report, do: gettext("Период считается по местному времени каждого филиала."), else: gettext("Часовой пояс филиала · %{branch_time_zone}", branch_time_zone: @branch.time_zone)}
             </p>
           </form>
 

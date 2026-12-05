@@ -1,29 +1,41 @@
 defmodule RitmicaWeb.StudioLive do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
   import RitmicaWeb.AdminFields, only: [id: 1]
 
   alias Ritmica.{Access, Organizations, Workplace}
-  alias RitmicaWeb.{AdminFields, WorkplaceLayout}
+  alias RitmicaWeb.AdminFields
   alias __MODULE__.{BranchSection, CatalogSection, RulesSection, ScheduleSection, TeamSection}
 
-  @sections [
-    {"branches", "Организация и филиалы"},
-    {"team", "Команда"},
-    {"services", "Услуги"},
-    {"schedule", "Расписание"},
-    {"rules", "Правила записи"}
-  ]
-  def sections(%{role: :owner}), do: @sections
-  def sections(%{role: :admin}), do: [{"schedule", "Расписание"}]
+  defp localized_sections(),
+    do: [
+      {"branches", gettext("Настройки филиала")},
+      {"team", gettext("Команда")},
+      {"services", gettext("Услуги")},
+      {"schedule", gettext("Расписание")},
+      {"rules", gettext("Правила записи")}
+    ]
+
+  def sections(%{role: :owner}), do: localized_sections()
+  def sections(%{role: :admin}), do: [{"schedule", gettext("Расписание")}]
   def sections(_), do: []
 
   def path(org, section, branch, params \\ %{}) do
     query = if branch, do: Map.put(params, "branch", branch), else: params
 
-    "/admin/organizations/#{org}/settings/#{section}" <>
+    suffix = if section == :settings_index, do: "", else: "/#{section}"
+
+    "/admin/organizations/#{org}/settings#{suffix}" <>
       if(map_size(query) > 0, do: "?" <> URI.encode_query(query), else: "")
+  end
+
+  def network_path(org, branch, params \\ %{}) do
+    query = if branch, do: Map.put(params, "branch", branch), else: params
+
+    "/admin/organizations/#{org}/network" <>
+      if(query == %{}, do: "", else: "?" <> URI.encode_query(query))
   end
 
   @impl true
@@ -44,6 +56,13 @@ defmodule RitmicaWeb.StudioLive do
 
   @impl true
   def handle_params(params, _, socket) do
+    params =
+      case socket.assigns.live_action do
+        :network -> Map.put(params, "section", "branches")
+        :settings_index -> Map.put(params, "section", :settings_index)
+        _ -> params
+      end
+
     {:noreply,
      socket
      |> assign(
@@ -64,7 +83,7 @@ defmodule RitmicaWeb.StudioLive do
     if editor_context(socket.assigns).scope == scope do
       {:noreply,
        socket
-       |> assign(status: "Сохранено.")
+       |> assign(status: gettext("Сохранено."))
        |> update(:schedule_version, &(&1 + 1))
        |> refresh()}
     else
@@ -117,7 +136,7 @@ defmodule RitmicaWeb.StudioLive do
 
     with {:ok, orgs} <- Organizations.list_for_account(actor),
          %{id: ^org_id} = org <- Enum.find(orgs, &(&1.id == org_id)),
-         true <- List.keymember?(sections(org), section, 0),
+         true <- allowed_section?(org, section),
          {:ok, branches} <- Organizations.list_branches(actor, org_id),
          {:ok, branch} <- choose(branches, params["branch"]),
          {:ok, details} <- load_section(actor, org_id, section, branch, params) do
@@ -126,6 +145,23 @@ defmodule RitmicaWeb.StudioLive do
       {:error, _} = error -> error
       _ -> {:error, :forbidden}
     end
+  end
+
+  defp allowed_section?(org, :settings_index), do: sections(org) != []
+  defp allowed_section?(org, section), do: List.keymember?(sections(org), section, 0)
+
+  defp settings_groups(org) do
+    available = sections(org)
+
+    [
+      {gettext("Настройки записи"), "calendar-days", ["services", "team", "schedule", "rules"]},
+      {gettext("Мой филиал"), "building-2", ["branches"]}
+    ]
+    |> Enum.map(fn {title, icon, keys} ->
+      links = for key <- keys, {^key, label} <- available, do: {key, label}
+      {title, icon, links}
+    end)
+    |> Enum.reject(fn {_, _, links} -> links == [] end)
   end
 
   defp choose(items, nil), do: {:ok, List.first(items)}
@@ -176,39 +212,48 @@ defmodule RitmicaWeb.StudioLive do
   defp search(text) when is_binary(text), do: String.slice(text, 0, 160)
   defp search(_), do: ""
 
-  def error_message(:forbidden), do: "Нет доступа к разделу или операции."
-  def error_message(:not_found), do: "Выбранный объект недоступен."
-  def error_message(:invalid_code), do: "Проверьте код или запросите новый."
-  def error_message(:rate_limited), do: "Повторите запрос позже."
+  def error_message(:forbidden), do: gettext("Нет доступа к разделу или операции.")
+  def error_message(:not_found), do: gettext("Выбранный объект недоступен.")
+
+  def error_message(:weak_password),
+    do: gettext("Начальный пароль должен содержать минимум 12 символов.")
+
+  def error_message(:invalid_code), do: gettext("Проверьте код или запросите новый.")
+  def error_message(:rate_limited), do: gettext("Повторите запрос позже.")
 
   def error_message(:strong_confirmation_required),
-    do: "Для снятия смены нужен код из рабочей почты."
+    do: gettext("Для снятия смены нужен код из письма.")
 
-  def error_message(:invalid_branch_grants), do: "Выберите филиалы для этой роли."
+  def error_message(:invalid_branch_grants), do: gettext("Выберите филиалы для этой роли.")
 
   def error_message(:performer_already_invited),
-    do: "Для этой карточки уже есть действующее приглашение."
+    do: gettext("Для этой карточки уже есть действующее приглашение.")
 
   def error_message(:performer_already_linked),
-    do: "У этого исполнителя уже связан другой аккаунт."
+    do: gettext("У этого исполнителя уже связан другой аккаунт.")
 
-  def error_message(:already_member), do: "У получателя уже есть доступ."
-  def error_message(:invalid_email), do: "Проверьте рабочий email."
+  def error_message(:already_member), do: gettext("У получателя уже есть доступ.")
+  def error_message(:invalid_email), do: gettext("Введите адрес в формате name@example.com.")
 
   def error_message(:cross_branch_reservation),
-    do: "В расчёт входит бронь из филиала вне ваших полномочий."
+    do: gettext("В расчёт входит бронь из филиала вне ваших полномочий.")
 
-  def error_message(_), do: "Проверьте данные операции."
+  def error_message(_), do: gettext("Проверьте данные операции.")
 
-  defp create_action(%{section: "branches"}), do: [{"Добавить филиал", "detail-branch-new"}]
-  defp create_action(%{section: "team"}), do: [{"Добавить исполнителя", "detail-performer-new"}]
+  defp create_action(%{section: "branches"}),
+    do: [{gettext("Добавить филиал"), "detail-branch-new"}]
+
+  defp create_action(%{section: "team"}),
+    do: [{gettext("Добавить исполнителя"), "detail-performer-new"}]
 
   defp create_action(%{section: "services", categories: []}),
-    do: [{"Добавить категорию", "detail-category-new"}]
+    do: [{gettext("Добавить категорию"), "detail-category-new"}]
 
-  defp create_action(%{section: "services"}), do: [{"Добавить услугу", "detail-service-new"}]
+  defp create_action(%{section: "services"}),
+    do: [{gettext("Добавить услугу"), "detail-service-new"}]
+
   defp create_action(_), do: []
 
-  defp title(section), do: List.keyfind(@sections, section, 0) |> elem(1)
-  defp role_label(role), do: WorkplaceLayout.role_label(role)
+  defp title(:settings_index), do: gettext("Настройки")
+  defp title(section), do: List.keyfind(localized_sections(), section, 0) |> elem(1)
 end

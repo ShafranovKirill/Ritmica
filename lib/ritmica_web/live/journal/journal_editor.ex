@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.JournalEditor do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
 
   import RitmicaWeb.JournalEntryFields
@@ -32,7 +33,9 @@ defmodule RitmicaWeb.JournalEditor do
   rescue
     DBConnection.ConnectionError ->
       {:noreply,
-       assign(socket, error: "Ответ сервера потерян. Повторите отправку с теми же данными.")}
+       assign(socket,
+         error: gettext("Ответ сервера потерян. Повторите отправку с теми же данными.")
+       )}
   end
 
   defp dispatch("action", %{"mode" => mode}, socket) do
@@ -106,7 +109,7 @@ defmodule RitmicaWeb.JournalEditor do
           |> load_choices()
       end
     else
-      assign(socket, error: "Действие недоступно. Обновите карточку визита.")
+      assign(socket, error: gettext("Действие недоступно. Обновите карточку визита."))
     end
   end
 
@@ -151,7 +154,7 @@ defmodule RitmicaWeb.JournalEditor do
   defp load_choices(%{assigns: %{mode: "note", context: ctx}} = socket) do
     case Notes.booking_notes(ctx.actor, ctx.organization.id, ctx.visit.id) do
       {:ok, notes} -> assign(socket, notes: notes)
-      {:error, _} -> assign(socket, choice_error: "Не удалось загрузить заметки.")
+      {:error, _} -> assign(socket, choice_error: gettext("Не удалось загрузить заметки."))
     end
   end
 
@@ -220,8 +223,11 @@ defmodule RitmicaWeb.JournalEditor do
              request,
              recurrence
            ) do
-        {:ok, ids} -> {:ok, nil, "Создано повторных записей: #{length(ids)}."}
-        error -> error
+        {:ok, ids} ->
+          {:ok, nil, gettext("Создано повторных записей: %{count}.", count: length(ids))}
+
+        error ->
+          error
       end
     else
       {:error, _} = error -> error
@@ -240,7 +246,7 @@ defmodule RitmicaWeb.JournalEditor do
              key,
              value
            ) do
-      {:ok, nil, "Отметка сохранена."}
+      {:ok, nil, gettext("Отметка сохранена.")}
     else
       :error -> {:error, :invalid_input}
       error -> error
@@ -256,7 +262,7 @@ defmodule RitmicaWeb.JournalEditor do
            form["reason"]}
 
         "complete" ->
-          {:completed, :studio, "Услуга оказана"}
+          {:completed, :studio, gettext("Услуга оказана")}
 
         "no-show" ->
           {:no_show, :studio, form["reason"]}
@@ -273,7 +279,7 @@ defmodule RitmicaWeb.JournalEditor do
              reason,
              initiative
            ) do
-      {:ok, nil, "Результат сохранён."}
+      {:ok, nil, gettext("Результат сохранён.")}
     end
   end
 
@@ -289,7 +295,7 @@ defmodule RitmicaWeb.JournalEditor do
              key,
              token
            ) do
-      {:ok, nil, "Результат исправлен."}
+      {:ok, nil, gettext("Результат исправлен.")}
     end
   end
 
@@ -302,7 +308,7 @@ defmodule RitmicaWeb.JournalEditor do
              form["body"],
              key
            ) do
-      {:ok, nil, "Заметка добавлена."}
+      {:ok, nil, gettext("Заметка добавлена.")}
     end
   end
 
@@ -372,24 +378,24 @@ defmodule RitmicaWeb.JournalEditor do
     end
   end
 
-  defp submit_label("move"), do: "Подтвердить перенос"
-  defp submit_label("cancel"), do: "Подтвердить отмену"
-  defp submit_label("complete"), do: "Подтвердить завершение"
-  defp submit_label("no-show"), do: "Подтвердить неявку"
-  defp submit_label("repeat"), do: "Создать повторения"
-  defp submit_label("correct"), do: "Подтвердить исправление"
-  defp submit_label("note"), do: "Добавить заметку"
-  defp submit_label(_), do: "Сохранить отметку"
+  defp submit_label("move"), do: gettext("Подтвердить перенос")
+  defp submit_label("cancel"), do: gettext("Подтвердить отмену")
+  defp submit_label("complete"), do: gettext("Подтвердить завершение")
+  defp submit_label("no-show"), do: gettext("Подтвердить неявку")
+  defp submit_label("repeat"), do: gettext("Создать повторения")
+  defp submit_label("correct"), do: gettext("Подтвердить исправление")
+  defp submit_label("note"), do: gettext("Добавить заметку")
+  defp submit_label(_), do: gettext("Сохранить отметку")
 
   defp money(minor), do: :erlang.float_to_binary(minor / 100, decimals: 2)
 
-  defp action_label("attendance"), do: "Отметить посещение"
-  defp action_label("move"), do: "Перенести"
-  defp action_label("cancel"), do: "Отменить визит"
-  defp action_label("repeat"), do: "Повторить запись"
-  defp action_label("complete"), do: "Завершить визит"
-  defp action_label("no-show"), do: "Не пришёл"
-  defp action_label("correct"), do: "Исправить результат"
+  defp action_label("attendance"), do: gettext("Отметить посещение")
+  defp action_label("move"), do: gettext("Перенести")
+  defp action_label("cancel"), do: gettext("Отменить визит")
+  defp action_label("repeat"), do: gettext("Повторить запись")
+  defp action_label("complete"), do: gettext("Завершить визит")
+  defp action_label("no-show"), do: gettext("Не пришёл")
+  defp action_label("correct"), do: gettext("Исправить результат")
 
   defp actions(%{visit: %{can_edit_comment: true} = visit}) do
     ["cancel"] ++

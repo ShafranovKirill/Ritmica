@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.StoresLive do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
@@ -44,7 +45,7 @@ defmodule RitmicaWeb.StoresLive do
     end
   rescue
     DBConnection.ConnectionError ->
-      assign(socket, data: nil, error: "Ошибка загрузки. Повторите запрос.")
+      assign(socket, data: nil, error: gettext("Ошибка загрузки. Повторите запрос."))
   end
 
   defp command(
@@ -96,7 +97,7 @@ defmodule RitmicaWeb.StoresLive do
   defp write(socket, _values, {:ok, _}),
     do:
       socket
-      |> assign(notice: "Операция сохранена.", error: nil, field_errors: %{}, draft: %{})
+      |> assign(notice: gettext("Операция сохранена."), error: nil, field_errors: %{}, draft: %{})
       |> refresh()
 
   defp write(socket, values, {:error, %Ecto.Changeset{errors: errors}} = result) do
@@ -106,7 +107,7 @@ defmodule RitmicaWeb.StoresLive do
       case errors[:account_ref] do
         {_, opts} ->
           if opts[:validation] == :format,
-            do: Map.put(fields, "account_ref", "Введите от 1 до 30 цифр."),
+            do: Map.put(fields, "account_ref", gettext("Введите от 1 до 30 цифр.")),
             else: fields
 
         _ ->

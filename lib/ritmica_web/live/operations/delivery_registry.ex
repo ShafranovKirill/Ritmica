@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
@@ -8,24 +9,28 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
   alias Ritmica.Channels.SMSAero
   alias RitmicaWeb.OperationsLive
 
-  @events [
-    {:confirmed, "Подтверждение"},
-    {:reminder, "Напоминание"},
-    {:rescheduled, "Перенос"},
-    {:cancelled, "Отмена"},
-    {:refund_started, "Возврат начат"},
-    {:refund_completed, "Возврат завершён"}
-  ]
-  @channels [push: "Push", sms: "SMS", email: "Email"]
-  @states [
-    pending: "В очереди",
-    sending: "Отправляется",
-    accepted: "Принято провайдером",
-    delivered: "Доставлено",
-    skipped: "Пропущено",
-    failed: "Ошибка",
-    unknown: "Результат неизвестен"
-  ]
+  defp localized_events(),
+    do: [
+      {:confirmed, gettext("Подтверждение")},
+      {:reminder, gettext("Напоминание")},
+      {:rescheduled, gettext("Перенос")},
+      {:cancelled, gettext("Отмена")},
+      {:refund_started, gettext("Возврат начат")},
+      {:refund_completed, gettext("Возврат завершён")}
+    ]
+
+  defp localized_channels(), do: [push: "Push", sms: "SMS", email: gettext("Почта")]
+
+  defp localized_states(),
+    do: [
+      pending: gettext("В очереди"),
+      sending: gettext("Отправляется"),
+      accepted: gettext("Принято провайдером"),
+      delivered: gettext("Доставлено"),
+      skipped: gettext("Пропущено"),
+      failed: gettext("Ошибка"),
+      unknown: gettext("Результат неизвестен")
+    ]
 
   @page_size 100
 
@@ -36,9 +41,13 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
       period(params)
       |> Map.merge(%{
         branch: branch.id,
-        channel: choice(params["channel"], @channels),
-        event: choice(params["event"], @events ++ [waitlist: "Приглашение из очереди"]),
-        status: choice(params["status"], @states),
+        channel: choice(params["channel"], localized_channels()),
+        event:
+          choice(
+            params["event"],
+            localized_events() ++ [waitlist: gettext("Приглашение из очереди")]
+          ),
+        status: choice(params["status"], localized_states()),
         limit: @page_size + 1
       })
       |> Map.reject(fn {_, value} -> is_nil(value) end)
@@ -50,7 +59,7 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
          {:ok, wait_sms} <- page(:wait, actor, org.id, branch.id, filters, params["before_wait"]),
          {:ok, detail} <- detail(actor, org.id, branch.id, params["record"]) do
       events =
-        Enum.reject(@events, fn {event, _} ->
+        Enum.reject(localized_events(), fn {event, _} ->
           event in [:refund_started, :refund_completed] and :payments not in org.enabled_blocks
         end)
 
@@ -145,10 +154,10 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
 
   defp path(org, branch, params), do: OperationsLive.path(org, :notifications, branch, params)
 
-  defp channels, do: @channels
-  defp states, do: @states
-  def event_label(:waitlist), do: "Приглашение из очереди"
-  def event_label(event), do: Keyword.get(@events, event, to_string(event))
+  defp channels, do: localized_channels()
+  defp states, do: localized_states()
+  def event_label(:waitlist), do: gettext("Приглашение из очереди")
+  def event_label(event), do: Keyword.get(localized_events(), event, to_string(event))
 
   defp rule_enabled(rules, event, channel, draft) do
     if draft["event"] == to_string(event),
@@ -157,25 +166,27 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
   end
 
   defp reminder_hours(rules, draft) do
-    rule = Enum.find_value(@channels, fn {channel, _} -> rules[{:reminder, channel}] end)
+    rule =
+      Enum.find_value(localized_channels(), fn {channel, _} -> rules[{:reminder, channel}] end)
+
     draft["hours"] || if(rule, do: div(rule.lead_minutes, 60), else: 24)
   end
 
   def state(value) do
-    Enum.find_value(@states, fn {key, label} ->
+    Enum.find_value(localized_states(), fn {key, label} ->
       if to_string(key) == to_string(value), do: label
     end) ||
       case value do
-        "unavailable" -> "Окно или форма недоступны"
-        "channel_unavailable" -> "SMS-канал недоступен"
-        "forbidden" -> "Доступ отозван"
-        "recipient_changed" -> "Телефон клиента изменился"
-        _ -> "Состояние не определено"
+        "unavailable" -> gettext("Окно или форма недоступны")
+        "channel_unavailable" -> gettext("SMS-канал недоступен")
+        "forbidden" -> gettext("Доступ отозван")
+        "recipient_changed" -> gettext("Телефон клиента изменился")
+        _ -> gettext("Состояние не определено")
       end
   end
 
-  defp delivery_reason("consent_revoked"), do: "Согласие отозвано"
-  defp delivery_reason("no_verified_contact"), do: "Нет подтверждённого контакта"
+  defp delivery_reason("consent_revoked"), do: gettext("Согласие отозвано")
+  defp delivery_reason("no_verified_contact"), do: gettext("Нет подтверждённого контакта")
   defp delivery_reason(reason), do: reason
 
   defp lead_minutes(:reminder, %{"hours" => raw}) do

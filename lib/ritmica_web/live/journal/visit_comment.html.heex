@@ -20,8 +20,8 @@
         <input type="hidden" name={f[:revision].name} value={f[:revision].value} />
         <input type="hidden" name={f[:key].name} value={f[:key].value} />
         <div class="work-field">
-          <label for="visit-comment-input">Комментарий к записи</label>
-          <textarea
+          <SaladUI.Label.label for="visit-comment-input">{gettext("Комментарий к записи")}</SaladUI.Label.label>
+          <RitmicaWeb.WorkplaceControls.textarea
             id="visit-comment-input"
             phx-debounce="250"
             name={f[:comment].name}
@@ -33,8 +33,8 @@
                 do: "visit-comment-hint visit-comment-error",
                 else: "visit-comment-hint"
             }
-          >{Phoenix.HTML.Form.normalize_value("textarea", f[:comment].value)}</textarea>
-          <span id="visit-comment-hint" class="work-hint">До 5000 символов.</span>
+           value={Phoenix.HTML.Form.normalize_value("textarea", f[:comment].value)} />
+          <span id="visit-comment-hint" class="work-hint">{gettext("До 5000 символов.")}</span>
           <span
             :if={@field_error}
             id="visit-comment-error"
@@ -49,9 +49,9 @@
           hidden={@expected == @visit.revision}
           data-comment-conflict
         >
-          <strong>Визит изменился</strong>
+          <strong>{gettext("Визит изменился")}</strong>
           <p>
-            Актуальный комментарий: <span data-current-comment>{@visit.comment || "Пусто"}</span>
+            {gettext("Актуальный комментарий:")} <span data-current-comment>{@visit.comment || gettext("Пусто")}</span>
           </p>
           <SaladUI.Button.button
             variant="outline"
@@ -59,11 +59,11 @@
             class="work-button work-outline"
             data-rebase-comment
           >
-            Применить к актуальной версии
+            {gettext("Применить к актуальной версии")}
           </SaladUI.Button.button>
         </div>
         <p class="work-hint" data-pending-save hidden role="status">
-          Проверяем результат сохранения…
+          {gettext("Проверяем результат сохранения…")}
         </p>
       </.form>
   <% end %>

@@ -37,6 +37,141 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert {:error, :unauthenticated} = Workplace.authenticate(token, "staff")
   end
 
+  test "password recovery revokes sessions and enables mail-independent role-scoped login" do
+    studio = studio("password-reset")
+    email = "password-owner@example.test"
+    conn = staff_conn(studio.owner, email)
+    old_session = Plug.Conn.get_session(conn, "workplace_staff")
+    Ritmica.WorkplaceFixtures.age_workplace_challenges(studio.owner.id)
+    browser = Workplace.random_token()
+    {:ok, id} = Workplace.issue(email, "staff", browser, {127, 0, 0, 1})
+
+    job =
+      Enum.find(all_enqueued(worker: Mail.Worker), fn job ->
+        Repo.get!(Mail.SystemDelivery, job.args["delivery_id"]).system_key == id
+      end)
+
+    :ok = Mail.Worker.perform(job)
+    assert_receive {:work_mail, %{text: text}}
+    [code] = Regex.run(~r/\b\d{6}\b/, text)
+    password = "correct horse violet tulip"
+
+    assert {:error, :weak_password} =
+             Workplace.reset_password("staff", browser, id, code, "short")
+
+    assert {:ok, _} = Workplace.reset_password("staff", browser, id, code, password)
+    assert {:error, :unauthenticated} = Workplace.authenticate(old_session, "staff")
+
+    assert {:error, :invalid_code} =
+             Workplace.reset_password("staff", browser, id, code, password)
+
+    assert {:error, :invalid_login} = Workplace.password_login(email, password, "operator")
+    assert {:error, :invalid_login} = Workplace.password_login(email, "wrong", "staff")
+    assert {:ok, token} = Workplace.password_login(email, password, "staff")
+    assert {:ok, _} = Workplace.authenticate(token, "staff")
+  end
+
+  defmodule RecoverySMS do
+    def send(:default, phone, message) do
+      Kernel.send(self(), {:sms, phone, message})
+      {:ok, "test-id"}
+    end
+  end
+
+  test "recovery checks the code before accepting a password over either channel" do
+    s = studio("recovery-steps")
+    email = "recovery-steps@example.test"
+    phone = "+12025550142"
+    {:ok, credential} = Workplace.provision_address(s.owner.id, email)
+    Repo.update!(Ecto.Changeset.change(credential, verified_recovery_phone: phone))
+    previous = Application.get_env(:ritmica, :workplace_sms_adapter)
+    Application.put_env(:ritmica, :workplace_sms_adapter, RecoverySMS)
+
+    on_exit(fn ->
+      if previous,
+        do: Application.put_env(:ritmica, :workplace_sms_adapter, previous),
+        else: Application.delete_env(:ritmica, :workplace_sms_adapter)
+    end)
+
+    for contact <- [email, phone] do
+      start = get(build_conn(), "/admin/password")
+      assert html_response(start, 200) =~ "Телефон или почта"
+      challenge = post(recycle(start), "/admin/password", %{email: contact})
+      html = html_response(challenge, 200)
+      assert html =~ "Введите код подтверждения"
+      refute html =~ "autocomplete=\"new-password\""
+      blocked = post(recycle(challenge), "/admin/verify", %{password: "a test only password"})
+      assert html_response(blocked, 422) =~ "Запросите новый код"
+
+      message =
+        if contact == email do
+          [job] = all_enqueued(worker: Mail.Worker)
+          :ok = Mail.Worker.perform(job)
+          assert_receive {:work_mail, %{text: text}}
+          text
+        else
+          assert_receive {:sms, ^phone, text}
+          text
+        end
+
+      [code] = Regex.run(~r/\b\d{6}\b/, message)
+      proof = post(recycle(challenge), "/admin/confirm-code", %{code: code})
+      assert html_response(proof, 200) =~ "autocomplete=\"new-password\""
+      assert html_response(post(recycle(challenge), "/admin/confirm-code", %{code: code}), 422)
+      password = "test only password " <> contact
+
+      assert redirected_to(post(recycle(proof), "/admin/verify", %{password: password})) ==
+               "/admin"
+
+      assert html_response(post(recycle(proof), "/admin/verify", %{password: password}), 422)
+      assert {:ok, _} = Workplace.password_login(email, password, "staff")
+    end
+  end
+
+  test "direct staff creation grants access without mail, offers an optional first password change and protects existing accounts" do
+    s = studio("direct-employee")
+    initial = "studio initial password"
+    changed = "employee private password"
+
+    for choice <- ["skip", "change"] do
+      email = choice <> "@example.test"
+
+      create = fn password ->
+        Identity.create_staff(
+          s.owner.id,
+          s.org.id,
+          email,
+          "Desk",
+          :admin,
+          [s.branch.id],
+          password,
+          []
+        )
+      end
+
+      assert {:ok, member} = create.(initial)
+      assert {:error, _} = create.("replacement password")
+      assert member.role == :admin
+      assert [] == all_enqueued(worker: Mail.Worker)
+      conn = post(build_conn(), "/admin/sign-in", %{email: email, password: initial})
+      assert redirected_to(conn) == "/admin/initial-password"
+
+      assert html_response(get(recycle(conn), "/admin/initial-password"), 200) =~
+               "Оставить текущий пароль"
+
+      params = if choice == "skip", do: %{choice: "skip"}, else: %{password: changed}
+      assert redirected_to(post(recycle(conn), "/admin/initial-password", params)) == "/admin"
+      password = if choice == "skip", do: initial, else: changed
+
+      assert redirected_to(
+               post(build_conn(), "/admin/sign-in", %{email: email, password: password})
+             ) == "/admin"
+
+      if choice == "change",
+        do: assert({:error, :invalid_login} = Workplace.password_login(email, initial, "staff"))
+    end
+  end
+
   test "guest is redirected and an open visit loses access after revocation" do
     studio = studio("work-live")
     trainer = performer(studio)
@@ -96,16 +231,64 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert_redirect(view, "/admin/sign-in")
   end
 
+  test "account language applies to HTTP pages, connected settings and calendar messages" do
+    s = studio("language-switch")
+    path = "/admin/organizations/#{s.org.id}/settings?branch=#{s.branch.id}"
+    conn = staff_conn(s.owner, "language-owner@example.test")
+    english = post(conn, "/admin/language", %{"locale" => "en", "return_to" => path})
+    assert redirected_to(english) == path
+
+    page = english |> recycle() |> get(path)
+    assert html_response(page, 200) =~ ~s(<html lang="en">)
+    assert {:ok, settings, _} = live(page)
+    assert has_element?(settings, "h1", "Settings")
+    assert has_element?(settings, ".work-account-trigger", s.owner.name)
+    assert has_element?(settings, "#work-account-menu", "Dark mode")
+    assert has_element?(settings, "button[name=locale][value=en][aria-pressed=true]")
+    assert has_element?(settings, "main nav a", "Services")
+
+    assert {:ok, services, _} =
+             settings
+             |> element("main nav a", "Services")
+             |> render_click()
+             |> follow_redirect(page)
+
+    assert has_element?(services, "header a", "Back to settings")
+    assert has_element?(services, "h1", "Services")
+
+    russian = post(recycle(page), "/admin/language", %{"locale" => "ru", "return_to" => path})
+    assert {:ok, settings, _} = live(recycle(russian), path)
+    assert has_element?(settings, "h1", "Настройки")
+    assert has_element?(settings, "button[name=locale][value=ru][aria-pressed=true]")
+  end
+
+  test "operator language retains the selected tab and accepts supported locales only" do
+    conn = work_conn(operator(), "language-operator@example.test", "operator")
+    path = "/operator?tab=drafts"
+    english = post(conn, "/operator/language", %{"locale" => "en", "return_to" => path})
+    assert redirected_to(english) == path
+    assert {:ok, view, _} = live(recycle(english), path)
+    assert has_element?(view, "#work-account-menu", "Sign out")
+    assert has_element?(view, "#work-account-menu button[value=en][aria-pressed=true]")
+    assert response(post(conn, "/operator/language", %{"locale" => "unknown"}), 400) == ""
+  end
+
   test "the sidebar keeps authorized destinations and the selected branch across workspaces" do
     alias RitmicaWeb.{GroupsLive, OperationsLive, StudioLive}
 
     s = studio("shared-navigation")
+    photo = "data:image/png;base64,iVBORw0KGgo="
+
+    {:ok, person} =
+      Ritmica.Catalog.create_performer(s.owner.id, s.org.id, %{name: "Owner", photo_data: photo})
+
+    {:ok, _} = Ritmica.Catalog.link_performer_account(s.owner.id, s.org.id, person.id, s.owner.id)
     branch = add_branch(s, "West")
     assert {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [:group_classes])
 
     journal = "/admin/organizations/#{s.org.id}/branches/#{branch.id}/journal"
     clients = OperationsLive.path(s.org.id, :clients, branch.id)
-    settings = StudioLive.path(s.org.id, "services", branch.id)
+    settings = StudioLive.path(s.org.id, :settings_index, branch.id)
     groups = GroupsLive.path(s.org.id, branch.id)
     conn = staff_conn(s.owner, "owner-navigation@example.test")
 
@@ -113,17 +296,23 @@ defmodule Ritmica.WorkplaceAccessTest do
       assert {:ok, view, _} = live(conn, path)
 
       if path == journal do
-        assert has_element?(view, ".journal-profile", s.owner.name)
-        assert has_element?(view, ".journal-profile form[action='/admin/sign-out']")
         assert has_element?(view, ".journal-add-person[href*='add_shift=1']")
       else
         refute has_element?(view, ".journal-topline")
       end
 
       assert has_element?(view, "#work-branch-menu a[href*='add_branch=1']", "Добавить")
-      assert has_element?(view, "#work-branch-menu form[action='/admin/sign-out']")
+      assert has_element?(view, "#work-account-menu form[action='/admin/sign-out']")
       assert has_element?(view, ".work-branch-trigger", branch.name)
-      assert has_element?(view, ".work-sidebar [data-theme-toggle]")
+
+      assert has_element?(
+               view,
+               ".work-account-trigger[popovertarget=work-account-menu]",
+               s.owner.name
+             )
+
+      assert has_element?(view, ~s(.work-account-avatar img[src="#{photo}"]))
+      assert has_element?(view, "#work-account-menu [data-theme-toggle]")
       assert has_element?(view, "#work-sidebar-nav a[aria-current=page][href='#{path}']")
 
       for href <- [journal, clients, settings, groups] do
@@ -152,7 +341,7 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert {:ok, view, html} = live(conn, path)
     assert html =~ "Мой график"
     assert html =~ "На этот день визитов нет"
-    assert has_element?(view, ".journal-profile", user.name)
+    assert has_element?(view, "#work-account-menu", user.name)
     refute has_element?(view, ".journal-add-person")
     refute has_element?(view, ".journal-settings a", "Лист ожидания")
     refute has_element?(view, "nav[aria-label='Вид журнала']")

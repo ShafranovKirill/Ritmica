@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.VisitSheet do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
   import RitmicaWeb.JournalComponents, only: [local: 3, status_label: 1]
@@ -11,7 +12,8 @@ defmodule RitmicaWeb.VisitSheet do
   end
 
   def navigation(params, org, branch, client_path, origins) do
-    {url, label} = Enum.find(origins, {nil, "Вернуться в журнал"}, fn {url, _} -> url end)
+    {url, label} =
+      Enum.find(origins, {nil, gettext("Вернуться в журнал")}, fn {url, _} -> url end)
 
     %Navigation{
       params: params,
@@ -34,14 +36,14 @@ defmodule RitmicaWeb.VisitSheet do
 
   embed_templates("visit_sheet.html", suffix: "_markup")
 
-  defp event_label(:attendance_corrected), do: "Результат посещения исправлен"
-  defp event_label(:comment_changed), do: "Комментарий изменён"
-  defp event_label(:attendance_changed), do: "Отметка посещения изменена"
-  defp event_label(:confirmed), do: "Запись подтверждена"
-  defp event_label(:completed), do: "Визит завершён"
-  defp event_label(:cancelled), do: "Запись отменена"
-  defp event_label(:no_show), do: "Неявка"
-  defp event_label(:rescheduled), do: "Запись перенесена"
-  defp event_label(:refund_started), do: "Возврат начат"
-  defp event_label(:refund_completed), do: "Возврат выполнен"
+  defp event_label(:attendance_corrected), do: gettext("Результат посещения исправлен")
+  defp event_label(:comment_changed), do: gettext("Комментарий изменён")
+  defp event_label(:attendance_changed), do: gettext("Отметка посещения изменена")
+  defp event_label(:confirmed), do: gettext("Запись подтверждена")
+  defp event_label(:completed), do: gettext("Визит завершён")
+  defp event_label(:cancelled), do: gettext("Запись отменена")
+  defp event_label(:no_show), do: gettext("Неявка")
+  defp event_label(:rescheduled), do: gettext("Запись перенесена")
+  defp event_label(:refund_started), do: gettext("Возврат начат")
+  defp event_label(:refund_completed), do: gettext("Возврат выполнен")
 end

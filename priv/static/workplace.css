@@ -1,4 +1,5 @@
 /* Imports follow the original cascade. */
+@import "./workplace/salad-utilities.css" layer(salad);
 @import "./workplace/base.css";
 @import "./workplace/journal-editor.css";
 @import "./workplace/operations.css";
@@ -18,3 +19,54 @@
 @import "./workplace/growth.css";
 @import "./workplace/reports-payroll.css";
 @import "./workplace/day-overview.css";
+
+body.work-auth { display: block; padding: 0; min-height: 100vh; }
+.ritmica-login-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem clamp(1rem, 4vw, 4rem); border-bottom: 1px solid #d8dee1; background: white; }
+.ritmica-login-header > a:last-child { border: 1px solid #ccd5d5; border-radius: var(--radius); padding: .55rem .9rem; }
+.ritmica-login-main { width: min(calc(100% - 32px), 488px); margin: clamp(2rem, 7vh, 5rem) auto; }
+.ritmica-login-panel { display: grid; gap: 1.2rem; }
+.ritmica-login-panel h1 { font-size: clamp(22px, 3vw, 26px); line-height: 1.2; margin: 0; }
+.ritmica-login-options { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .65rem; }
+.ritmica-login-panel input:not([type=checkbox]), .ritmica-login-panel button { min-height: 3rem; }
+
+.ritmica-login-header { box-sizing: border-box; width: 100%; }
+.ritmica-login-panel .work-button { width: 100%; min-height: 52px; font-size: 16px; }
+.ritmica-login-panel .work-primary { background-color: var(--brand); color: white; }
+.ritmica-login-panel .work-primary:hover { background-color: var(--brand-text); }
+
+@media (forced-colors: none) {
+  .ritmica-login-panel .work-field input:is(:autofill, :-webkit-autofill) {
+    box-shadow: inset 0 0 0 100vmax var(--surface);
+    -webkit-text-fill-color: var(--ink);
+    caret-color: var(--ink);
+  }
+}
+
+.ritmica-recovery-body { width: 100%; display: flow-root; }
+.ritmica-recovery-back { display: flex; width: fit-content; align-items: center; gap: .5rem; min-height: 2.5rem; margin: 1rem clamp(1rem, 4vw, 4rem) 0; }
+.ritmica-recovery-back span { font-size: 1.5rem; }
+.ritmica-recovery-back + main { margin-top: 1rem; }
+
+.work-auth input[type="checkbox"], #workplace input[type="checkbox"] { accent-color: var(--brand); }
+
+/* One native input keeps paste, selection and OS one-time-code autofill. */
+.work-otp { display: block; width: min(100%, 18rem); container-type: inline-size; overflow: clip; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+:is(input, textarea, select):focus-visible,
+.work-otp:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+  --tw-ring-offset-shadow: 0 0 transparent;
+  --tw-ring-shadow: 0 0 transparent;
+}
+.work-field .work-otp input:focus-visible { outline: none; }
+.work-field .work-otp input {
+  width: calc(100% + 100cqw / 12);
+  border: 0; border-radius: 0; outline: none;
+  font: 1.3rem/1.2 ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  padding-inline: calc(100cqw / 12 - .5ch) 0;
+  letter-spacing: calc(100cqw / 6 - 1ch);
+  background-image: repeating-linear-gradient(90deg, transparent 0 calc(100cqw / 6 - 1px), var(--border) calc(100cqw / 6 - 1px) calc(100cqw / 6));
+}
+
+.ritmica-field-error { margin: 0; color: var(--error); font-size: .875rem; line-height: 1.4; }

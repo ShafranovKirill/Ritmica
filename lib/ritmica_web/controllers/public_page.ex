@@ -61,6 +61,7 @@ defmodule RitmicaWeb.PublicPage do
         class={["booking-body", @mode != "page" && "booking-embedded", @theme["palette"] == "dark" && "booking-dark"]}
         style={theme_style(@theme)}
       >
+        <RitmicaWeb.WorkplaceControls.validation_template />
         <.photo :if={@background && @mode == "page"} media={@media} settings={@background} layer="backdrop" />
         <main class="booking-page">
           <div :if={@preview} class="booking-preview-notice">

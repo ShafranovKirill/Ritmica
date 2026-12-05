@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.OperationsLive.CustomerEditor do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
 
   import RitmicaWeb.AdminFields, only: [field: 1, options: 1]
@@ -92,11 +93,11 @@ defmodule RitmicaWeb.OperationsLive.CustomerEditor do
   end
 
   defp message(:stale_customer),
-    do: "Карточку изменили в другом окне. Сверьте текущие данные перед сохранением."
+    do: gettext("Карточку изменили в другом окне. Сверьте текущие данные перед сохранением.")
 
-  defp message(:offline), do: "Не удалось подтвердить сохранение. Повторите попытку."
-  defp message(%Ecto.Changeset{}), do: "Проверьте выделенные поля."
-  defp message(_), do: "Операцию не удалось выполнить. Повторите попытку."
+  defp message(:offline), do: gettext("Не удалось подтвердить сохранение. Повторите попытку.")
+  defp message(%Ecto.Changeset{}), do: gettext("Проверьте выделенные поля.")
+  defp message(_), do: gettext("Операцию не удалось выполнить. Повторите попытку.")
 
   @impl true
   def render(assigns) do
@@ -104,17 +105,17 @@ defmodule RitmicaWeb.OperationsLive.CustomerEditor do
     <div id={"customer-editor-#{@id}"} class="admin-stack">
       <p :if={@notice} class="work-alert" role="status">{@notice}</p>
       <p :if={@stale?} class="work-hint">
-        Текущие данные: {@client.name}<span :if={@client.phone}> · {@client.phone}</span> · {person_name(@data.people, @client.performer_id)}
+        {gettext("Текущие данные:")} {@client.name}<span :if={@client.phone}> · {@client.phone}</span> · {person_name(@data.people, @client.performer_id)}
       </p>
       <form id="customer-editor" data-admin-editor phx-submit="save-client" phx-target={@myself} class="work-card admin-card admin-stack">
         <input type="hidden" name="key" value={@key} />
-        <h3>{if @client, do: "Изменить клиента", else: "Добавить клиента"}</h3>
-        <.field name="name" label="Имя" maxlength="160" required value={Map.get(@draft, "name", @client && @client.name)} error={@errors["name"]} />
-        <.field :if={is_nil(@client) || @data.org.role == :owner || @data.org.view_contacts} name="phone" label="Телефон" type="tel" required maxlength="35" placeholder="+7 900 123-45-67" value={Map.get(@draft, "phone", @client && @client.phone)} error={@errors["phone"]} />
-        <.field name="performer_id" label="Исполнитель" type="select" options={[{"Без назначения", ""} | options(@data.people)]} value={Map.get(@draft, "performer_id", @client && @client.performer_id)} error={@errors["performer_id"]} />
+        <h3>{if @client, do: gettext("Изменить клиента"), else: gettext("Добавить клиента")}</h3>
+        <.field name="name" label={gettext("Имя")} maxlength="160" required value={Map.get(@draft, "name", @client && @client.name)} error={@errors["name"]} />
+        <.field :if={is_nil(@client) || @data.org.role == :owner || @data.org.view_contacts} name="phone" label={gettext("Телефон")} type="tel" required maxlength="35" placeholder="+7 900 123-45-67" value={Map.get(@draft, "phone", @client && @client.phone)} error={@errors["phone"]} />
+        <.field name="performer_id" label={gettext("Исполнитель")} type="select" options={[{gettext("Без назначения"), ""} | options(@data.people)]} value={Map.get(@draft, "performer_id", @client && @client.performer_id)} error={@errors["performer_id"]} />
         <div class="admin-actions">
-          <SaladUI.Button.button class="work-button work-primary">Сохранить</SaladUI.Button.button>
-          <.link patch={@cancel_path} class="work-button work-outline">Отмена</.link>
+          <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
+          <.link patch={@cancel_path} class="work-button work-outline">{gettext("Отмена")}</.link>
         </div>
       </form>
     </div>

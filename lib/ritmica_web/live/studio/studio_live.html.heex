@@ -6,46 +6,74 @@
       organization={@data && @data.org}
       branch={@data && @data.branch}
       branches={if @data, do: @data.branches, else: []}
-      section={@data && @data.section}
+      section={if @live_action == :network, do: :network, else: @data && @data.section}
+      network={@live_action == :network}
       day={@data && @data[:day]}
     />
     <div class="work-workspace">
+      <RitmicaWeb.AdminFields.page_header :if={@data}
+        title={if @live_action == :network, do: gettext("Управление сетью"), else: title(@data.section)}
+      >
+        <:action :if={@live_action == :network && @data.branch}>
+          <.link navigate={path(@data.org.id, :settings_index, @data.branch.id)} class="work-button work-outline">{gettext("В филиал · %{name}", name: @data.branch.name)}</.link>
+        </:action>
+        <:action :if={@data.section != :settings_index && @live_action != :network}>
+          <.link navigate={path(@data.org.id, :settings_index, @data.branch && @data.branch.id)}
+            class="work-button work-outline">
+            <span aria-hidden="true">←</span> {gettext("Назад к настройкам")}
+          </.link>
+        </:action>
+        <:action :for={{label, detail} <- create_action(@data)} :if={@data.section != "branches" or @live_action == :network}>
+          <SaladUI.Button.button
+            type="button"
+            class="work-button work-primary"
+            aria-controls={detail}
+            phx-click={
+              Phoenix.LiveView.JS.set_attribute({"open", ""}, to: "##{detail}")
+              |> Phoenix.LiveView.JS.focus_first(to: "##{detail} form")
+            }
+          >
+            {label}
+          </SaladUI.Button.button>
+        </:action>
+      </RitmicaWeb.AdminFields.page_header>
+
       <main class="work-main admin-main admin-stack">
         <p :if={@status} class="work-alert" role="status">{@status}</p>
         <div :if={!@data} class="admin-actions">
-          <.link navigate="/admin" class="work-inline-link">К организациям</.link>
+          <.link navigate="/admin" class="work-inline-link">{gettext("К организациям")}</.link>
           <SaladUI.Button.button
             variant="outline"
             phx-click="retry"
             class="work-button work-outline"
           >
-            Повторить
+            {gettext("Повторить")}
           </SaladUI.Button.button>
         </div>
         <div :if={@data} class="admin-stack">
-          <RitmicaWeb.AdminFields.page_header
-            title={title(@data.section)}
-            context={@data.org.name <> " · " <> role_label(@data.org.role)}
-          >
-            <:action :for={{label, detail} <- create_action(@data)}>
-              <SaladUI.Button.button
-                type="button"
-                class="work-button work-primary"
-                aria-controls={detail}
-                phx-click={
-                  Phoenix.LiveView.JS.set_attribute({"open", ""}, to: "##{detail}")
-                  |> Phoenix.LiveView.JS.focus_first(to: "##{detail} form")
-                }
-              >
+          <nav :if={@data.section == :settings_index} class="studio-settings-grid" aria-label={gettext("Разделы настроек")}>
+            <SaladUI.Card.card :for={{group, icon, links} <- settings_groups(@data.org)} class="work-card studio-settings-card">
+              <h2>
+                <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                  <use href={"/work-assets/vendor/lucide.svg#" <> icon} />
+                </svg>
+                {group}
+              </h2>
+              <.link :for={{section, label} <- links} navigate={path(@data.org.id, section, @data.branch && @data.branch.id)}>
                 {label}
-              </SaladUI.Button.button>
-            </:action>
-          </RitmicaWeb.AdminFields.page_header>
+              </.link>
+            </SaladUI.Card.card>
+          </nav>
+          <.link :if={@data.org.role == :owner && @live_action != :network && @data.section in [:settings_index, "branches"]}
+            class="work-inline-link" navigate={network_path(@data.org.id, @data.branch && @data.branch.id)}>
+            {gettext("Управление сетью")}
+          </.link>
           <BranchSection.section
             :if={@data.section == "branches"}
             data={@data}
             params={@params}
             context={editor_context(assigns)}
+            network={@live_action == :network}
             zones={@zones}
           />
           <TeamSection.section

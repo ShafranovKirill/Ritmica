@@ -1,5 +1,4 @@
 .finance-main { max-width: 92rem; }
-.finance-tabs { overflow-x: auto; white-space: nowrap; }
 .finance-form { display: grid; gap: .85rem; }
 .finance-form .work-button { justify-self: start; }
 .finance-filters { display: flex; flex-wrap: wrap; gap: .85rem; align-items: end; }

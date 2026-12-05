@@ -1,4 +1,5 @@
 defmodule Ritmica.Publication.Branding do
+  use Gettext, backend: Ritmica.Gettext
   @moduledoc false
 
   @text_limits %{"name" => 100, "description" => 500}
@@ -42,15 +43,15 @@ defmodule Ritmica.Publication.Branding do
 
   defp error(key, value) when key in @colors do
     unless is_binary(value) and Regex.match?(~r/\A#[0-9a-f]{6}\z/i, value),
-      do: "Введите цвет в формате #RRGGBB."
+      do: gettext("Введите цвет в формате #RRGGBB.")
   end
 
   defp error(key, value) do
     unless contact_href(key, value) do
       case key do
-        "phone" -> "Введите телефон, например +7 900 000-00-00."
-        "website" -> "Введите адрес сайта с https://."
-        "email" -> "Введите email, например studio@example.com."
+        "phone" -> gettext("Введите телефон, например +7 900 000-00-00.")
+        "website" -> gettext("Введите адрес сайта с https://.")
+        "email" -> gettext("Введите email, например studio@example.com.")
       end
     end
   end
@@ -59,7 +60,7 @@ defmodule Ritmica.Publication.Branding do
     limit = Map.fetch!(@text_limits, key)
 
     if value != nil and (!is_binary(value) or String.length(value) > limit),
-      do: "Максимум #{limit} знаков."
+      do: gettext("Максимум %{limit} знаков.", limit: limit)
   end
 
   defp contact_href("phone", value), do: phone_href(value)

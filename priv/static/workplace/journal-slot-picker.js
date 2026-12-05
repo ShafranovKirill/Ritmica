@@ -1,3 +1,4 @@
+import {t} from "./translations.js";
 // EventCalendar exposes branch wall time through the local fields of its public Date.
 export function slotWallTime(date) {
   const part = value => String(value).padStart(2, "0");
@@ -55,19 +56,19 @@ export class JournalSlotPicker {
     menu.className = "journal-slot-menu";
     menu.popover = "auto";
     menu.setAttribute("role", "dialog");
-    menu.setAttribute("aria-label", "Действия свободного времени");
+    menu.setAttribute("aria-label", t("Действия свободного времени"));
     const context = document.createElement("strong");
     context.textContent = resource.title;
     const time = document.createElement(choices.length ? "select" : "span");
     if (choices.length) {
-      time.setAttribute("aria-label", "Время начала");
+      time.setAttribute("aria-label", t("Время начала"));
       for (const value of choices) time.add(new Option(value.slice(11, 16), value));
       time.value = starts;
     } else {
       time.textContent = starts.slice(11, 16);
     }
     menu.append(context, time);
-    for (const [kind, label] of [["booking", "Запись"], ["break", "Перерыв"]]) {
+    for (const [kind, label] of [["booking", t("Запись")], ["break", t("Перерыв")]]) {
       const action = document.createElement("button");
       action.type = "button";
       action.dataset.slotAction = kind;
@@ -83,7 +84,7 @@ export class JournalSlotPicker {
     const updateBooking = () => {
       const booking = menu.querySelector('[data-slot-action="booking"]');
       booking.disabled = !bookableStart(this.getData(), choices.length ? time.value : starts);
-      booking.dataset.tooltip = booking.disabled ? "Время вне доступного периода записи" : "";
+      booking.dataset.tooltip = booking.disabled ? t("Время вне доступного периода записи") : "";
     };
     updateBooking();
     if (choices.length) time.addEventListener("change", updateBooking);
@@ -120,7 +121,7 @@ export class JournalSlotPicker {
     button.type = "button";
     button.className = "journal-window-control";
     const person = this.getData().resources.find(item => String(item.id) === staff);
-    button.textContent = `Выбрать время · ${person?.title ?? ""} · ${start.slice(8,10)}.${start.slice(5,7)} · ${choices[0].slice(11,16)}–${end.slice(11,16)}`;
+    button.textContent = `${t("Выбрать время")} · ${person?.title ?? ""} · ${start.slice(8,10)}.${start.slice(5,7)} · ${choices[0].slice(11,16)}–${end.slice(11,16)}`;
     button.onclick = event => {
       event.stopPropagation();
       this.showMenu(staff, choices[0], button, null, choices);

@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.GroupsLive.TrainerReplacement do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
 
   import RitmicaWeb.AdminFields, only: [field: 1, options: 1, id: 1]
@@ -21,7 +22,8 @@ defmodule RitmicaWeb.GroupsLive.TrainerReplacement do
       else: {:noreply, socket}
   rescue
     DBConnection.ConnectionError ->
-      {:noreply, assign(socket, notice: "Связь с сервером прервалась. Повторите действие.")}
+      {:noreply,
+       assign(socket, notice: gettext("Связь с сервером прервалась. Повторите действие."))}
   end
 
   defp command(
@@ -51,7 +53,10 @@ defmodule RitmicaWeb.GroupsLive.TrainerReplacement do
       )
     else
       _ ->
-        assign(socket, replacement: nil, notice: "Выберите предстоящее занятие и нового тренера.")
+        assign(socket,
+          replacement: nil,
+          notice: gettext("Выберите предстоящее занятие и нового тренера.")
+        )
     end
   end
 
@@ -79,7 +84,7 @@ defmodule RitmicaWeb.GroupsLive.TrainerReplacement do
          ) do
       {:ok, _} ->
         send(self(), {:group_trainer_replaced, socket.assigns.revision})
-        assign(refresh(socket), replacement: nil, notice: "Тренер заменён.")
+        assign(refresh(socket), replacement: nil, notice: gettext("Тренер заменён."))
 
       {:error, reason} ->
         assign(socket, replacement: nil, notice: error_text(reason, data.branch))

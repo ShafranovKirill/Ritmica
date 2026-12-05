@@ -1,4 +1,5 @@
 """Browser acceptance for public address release on the loopback HTTPS fixture."""
+import secrets
 import argparse
 import hashlib
 import json
@@ -53,15 +54,18 @@ def sign_in(page, area, email):
     page.goto(f"{platform}/{area}")
     if not urlparse(page.url).path.endswith("/sign-in"):
         return
-    page.get_by_label("Рабочий email").fill(email)
-    page.get_by_role("button", name="Отправить код").click()
-    code = page.get_by_label("Одноразовый код")
+    page.goto(f"{platform}/{area}/register")
+    page.get_by_label("Почта").fill(email)
+    page.get_by_role("button", name="Получить код").click()
+    code = page.get_by_label("Код подтверждения")
     expect(code).to_be_visible()
     for _ in range(100):
         if mailbox.exists():
             break
         time.sleep(0.1)
     code.fill(re.search(r"\b\d{6}\b", mailbox.read_text()).group())
+    page.get_by_role("button", name="Далее", exact=True).click()
+    page.get_by_label("Новый пароль").fill(secrets.token_urlsafe(24))
     page.locator(f"form[action='/{area}/verify'] button").first.click()
     expect(page).not_to_have_url(re.compile(r"/sign-in"))
     session.touch(mode=0o600)

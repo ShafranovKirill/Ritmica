@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.VisitFinance do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1, booking_price: 2]
@@ -122,7 +123,7 @@ defmodule RitmicaWeb.VisitFinance do
 
   defp finish(socket, _values, {:ok, _}) do
     send(self(), :visit_changed)
-    socket |> assign(notice: "Операция сохранена.", error: nil, draft: %{}) |> refresh()
+    socket |> assign(notice: gettext("Операция сохранена."), error: nil, draft: %{}) |> refresh()
   end
 
   defp finish(socket, values, {:error, reason}),
@@ -144,23 +145,23 @@ defmodule RitmicaWeb.VisitFinance do
   def render(assigns) do
     ~H"""
     <div id={@id} phx-hook="AdminForms">
-      <section :if={@data} id="visit-finance" class="saved-visit-order admin-stack" aria-label="Оплата визита">
+      <section :if={@data} id="visit-finance" class="saved-visit-order admin-stack" aria-label={gettext("Оплата визита")}>
         <% item = @data %>
         <% currency = item.booking.currency %>
-        <div class="finance-heading"><h3>Оплата</h3>
-          <button :if={item.entries != []} type="button" class="work-inline-link" phx-click="refresh" phx-target={@myself}>Обновить</button>
+        <div class="finance-heading"><h3>{gettext("Оплата")}</h3>
+          <SaladUI.Button.button :if={item.entries != []} type="button" class="work-inline-link" phx-click="refresh" phx-target={@myself}>{gettext("Обновить")}</SaladUI.Button.button>
         </div>
         <dl class="finance-summary">
-          <div><dt>Стоимость</dt><dd>{booking_price(item.booking.price_minor, currency)}</dd></div>
-          <div :if={item.money}><dt>Получено</dt><dd>{booking_price(item.paid, currency)}</dd></div>
-          <div :if={item.credit > 0}><dt>Зачёт сертификата</dt><dd>{booking_price(item.credit, currency)}</dd></div>
-          <div><dt>К оплате</dt><dd>{booking_price(item.balance, currency)}</dd></div>
+          <div><dt>{gettext("Стоимость")}</dt><dd>{booking_price(item.booking.price_minor, currency)}</dd></div>
+          <div :if={item.money}><dt>{gettext("Получено")}</dt><dd>{booking_price(item.paid, currency)}</dd></div>
+          <div :if={item.credit > 0}><dt>{gettext("Зачёт сертификата")}</dt><dd>{booking_price(item.credit, currency)}</dd></div>
+          <div><dt>{gettext("К оплате")}</dt><dd>{booking_price(item.balance, currency)}</dd></div>
         </dl>
         <p :if={@error} role="alert" class="work-alert">{@error}</p>
         <p :if={@notice} role="status" class="work-hint">{@notice}</p>
         <div :if={item.pass} class="finance-line">
           <.link :if={item.benefits} navigate={FinanceLive.path(@org, :passes, item.booking.branch_id, %{"detail" => item.pass.pass_id})} class="work-inline-link">
-            Абонемент №{item.pass.pass_id}
+            {gettext("Абонемент №")}{item.pass.pass_id}
           </.link>
           <SaladUI.Badge.badge class="work-badge">{FinanceLive.label(item.pass.status)}</SaladUI.Badge.badge>
         </div>
@@ -172,49 +173,49 @@ defmodule RitmicaWeb.VisitFinance do
           </div>
           <FinanceLive.checkout_link checkout={entry.checkout} />
           <p :for={refund <- entry.refunds} class="work-hint">
-            Возврат · {FinanceLive.label(refund.status)} · {booking_price(refund.amount_minor, currency)}
+            {gettext("Возврат ·")} {FinanceLive.label(refund.status)} · {booking_price(refund.amount_minor, currency)}
           </p>
           <p :if={entry.decision && entry.decision.status == :review} class="work-hint">
-            Ожидает решения · предложено вернуть {booking_price(entry.decision.suggested_minor, currency)}
+            {gettext("Ожидает решения · предложено вернуть")} {booking_price(entry.decision.suggested_minor, currency)}
           </p>
           <.link :if={item.refunds && entry.refundable_minor > 0}
             navigate={FinanceLive.path(@org, :payments, item.booking.branch_id, %{"detail" => entry.payment.id, "op" => @key})}
-            data-visit-exit class="work-inline-link">Оформить возврат</.link>
+            data-visit-exit class="work-inline-link">{gettext("Оформить возврат")}</.link>
         </div>
         <div :if={open_to_charge?(item)} class="finance-actions">
           <details>
-            <summary class="work-button work-outline">Оплата на месте</summary>
+            <summary class="work-button work-outline">{gettext("Оплата на месте")}</summary>
             <form id="visit-finance-cash" class="finance-form" phx-submit="cash" phx-target={@myself}>
-              <p class="work-hint">Принять {booking_price(item.balance, currency)}</p>
-              <button class="work-button work-primary" phx-disable-with="Сохраняем…">Подтвердить приём</button>
+              <p class="work-hint">{gettext("Принять")} {booking_price(item.balance, currency)}</p>
+              <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Подтвердить приём")}</SaladUI.Button.button>
             </form>
           </details>
           <details :if={item.stores != []}>
-            <summary class="work-button work-outline">Создать ссылку</summary>
+            <summary class="work-button work-outline">{gettext("Создать ссылку")}</summary>
             <form id="visit-finance-link" class="finance-form" phx-submit="link" phx-target={@myself}>
-              <p class="work-hint">К оплате {booking_price(item.balance, currency)}</p>
-              <.field label="Магазин продавца" name="values[store]" type="select" value={@draft["store"]}
+              <p class="work-hint">{gettext("К оплате")} {booking_price(item.balance, currency)}</p>
+              <.field label={gettext("Магазин продавца")} name="values[store]" type="select" value={@draft["store"]}
                 options={Enum.map(item.stores, &{"#{&1.provider} · №#{&1.account_ref}", &1.id})} required />
-              <button class="work-button work-primary" phx-disable-with="Создаём…">Создать ссылку</button>
+              <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Создаём…")}>{gettext("Создать ссылку")}</SaladUI.Button.button>
             </form>
           </details>
         </div>
         <div :if={open_to_cover?(item)} class="finance-actions">
           <details :if={item.passes != []}>
-            <summary class="work-button work-outline">Применить абонемент</summary>
+            <summary class="work-button work-outline">{gettext("Применить абонемент")}</summary>
             <form id="visit-finance-pass" class="finance-form" phx-submit="apply-pass" phx-target={@myself}>
-              <.field name="values[pass]" label="Абонемент · остаток после резерва" type="select" value={@draft["pass"]}
-                options={Enum.map(item.passes, &{"№#{&1.id} · #{&1.available - 1} из #{&1.total}", &1.id})} required />
-              <button class="work-button work-primary" phx-disable-with="Резервируем…">Подтвердить резерв</button>
+              <.field name="values[pass]" label={gettext("Абонемент · остаток после резерва")} type="select" value={@draft["pass"]}
+                options={Enum.map(item.passes, &{gettext("№%{value1} · %{value2} из %{value3}", value1: &1.id, value2: &1.available - 1, value3: &1.total), &1.id})} required />
+              <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Резервируем…")}>{gettext("Подтвердить резерв")}</SaladUI.Button.button>
             </form>
           </details>
           <details :if={item.cards != []}>
-            <summary class="work-button work-outline">Применить сертификат</summary>
+            <summary class="work-button work-outline">{gettext("Применить сертификат")}</summary>
             <form id="visit-finance-certificate" class="finance-form" phx-submit="apply-certificate" phx-target={@myself}>
-              <.field name="values[card]" label="Сертификат · доступный остаток" type="select" value={@draft["card"]}
+              <.field name="values[card]" label={gettext("Сертификат · доступный остаток")} type="select" value={@draft["card"]}
                 options={Enum.map(item.cards, &{"№#{&1.id} · #{booking_price(&1.available_minor, currency)}", &1.id})} required />
-              <.field name="values[credit]" label={"Сумма зачёта, #{currency}"} inputmode="decimal" value={@draft["credit"]} required />
-              <button class="work-button work-primary" phx-disable-with="Применяем…">Подтвердить зачёт</button>
+              <.field name="values[credit]" label={gettext("Сумма зачёта, %{currency}", currency: currency)} inputmode="decimal" value={@draft["credit"]} required />
+              <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Применяем…")}>{gettext("Подтвердить зачёт")}</SaladUI.Button.button>
             </form>
           </details>
         </div>

@@ -1,15 +1,16 @@
+import {t} from "./translations.js";
 import {JournalBookingPreview} from "./journal-booking-preview.js";
 import {JournalSlotPicker, bookableStart, freeWindowAt, slotWallTime} from "./journal-slot-picker.js";
 
 const journalColors = {
-  waiting: ["#9bded7", "Светло-бирюзовый"], acknowledged: ["#9fbff3", "Голубой"],
-  arrived: ["#94d4ae", "Светло-зелёный"], completed: ["#abc3b2", "Шалфейный"],
-  cancelled: ["#bfc4ce", "Серый"], no_show: ["#e6a3ab", "Розовый"],
-  payment_hold: ["#efcb8d", "Песочный"], confirmed: ["#9bded7", "Светло-бирюзовый"]
+  waiting: ["#9bded7", t("Светло-бирюзовый")], acknowledged: ["#9fbff3", t("Голубой")],
+  arrived: ["#94d4ae", t("Светло-зелёный")], completed: ["#abc3b2", t("Шалфейный")],
+  cancelled: ["#bfc4ce", t("Серый")], no_show: ["#e6a3ab", t("Розовый")],
+  payment_hold: ["#efcb8d", t("Песочный")], confirmed: ["#9bded7", t("Светло-бирюзовый")]
 };
 const resourceColors = [
-  ["#a0c9df", "Светло-голубой"], ["#c9b0e1", "Сиреневый"], ["#a4d6bb", "Мятный"],
-  ["#edc0a3", "Персиковый"], ["#dfadc5", "Светло-розовый"], ["#b4c0dc", "Серо-голубой"]
+  ["#a0c9df", t("Светло-голубой")], ["#c9b0e1", t("Сиреневый")], ["#a4d6bb", t("Мятный")],
+  ["#edc0a3", t("Персиковый")], ["#dfadc5", t("Светло-розовый")], ["#b4c0dc", t("Серо-голубой")]
 ];
 
 function staffHeading(resource, day) {
@@ -20,7 +21,7 @@ function staffHeading(resource, day) {
     label.type = "button";
     label.id = `journal-staff-${resource.id}-${day}`;
     label.setAttribute("popovertarget", `${label.id}-menu`);
-    label.setAttribute("aria-label", `График · ${resource.title}`);
+    label.setAttribute("aria-label", `${t("График")} · ${resource.title}`);
   }
   const badge = document.createElement("span");
   badge.className = "journal-staff-initials";
@@ -140,7 +141,7 @@ export const journalCalendar = {
         backgroundColor: `color-mix(in srgb, ${backgroundColor} 18%, var(--surface))`,
         textColor: "var(--ink)",
         extendedProps: {...props, stripe: backgroundColor, end: event.end,
-          colorLabel: colorName + " — " + {status: "по статусу визита", service: "по услуге", performer: "по сотруднику"}[color]}
+          colorLabel: colorName + " — " + {status: t("по статусу визита"), service: t("по услуге"), performer: t("по сотруднику")}[color]}
       };
     });
     const windows = data.windows.map(interval => ({
@@ -164,14 +165,14 @@ export const journalCalendar = {
         ...selectedDates,
         view,
         timeZone: "UTC",
-        locale: "ru-RU",
+        locale: document.documentElement.lang,
         headerToolbar: false,
         allDaySlot: false,
         height: view === "listDay" ? "auto" : "var(--journal-calendar-height, calc(100dvh - 60px))",
         datesAboveResources: data.view === "week",
         dayHeaderFormat: date => {
-          const weekday = date.toLocaleDateString("ru-RU", {weekday: "short"});
-          const month = date.toLocaleDateString("ru-RU", {month: "short"});
+          const weekday = date.toLocaleDateString(document.documentElement.lang, {weekday: "short"});
+          const month = date.toLocaleDateString(document.documentElement.lang, {month: "short"});
           const resource = this.data.resources[0];
           if (this.data.view === "week" && this.data.resources.length === 1 && resource.extendedProps?.scheduleActions) {
             const heading = staffHeading(resource, slotWallTime(date).slice(0, 10));
@@ -218,7 +219,7 @@ export const journalCalendar = {
           if (event.display === "background") return this.slots.windowControl(event);
           if (event.display === "pointer") {
             const starts = slotWallTime(event.start);
-            return starts.slice(11, 16) + (bookableStart(this.data, starts) ? "  ＋ Новый сеанс" : "  · Перерыв");
+            return starts.slice(11, 16) + (bookableStart(this.data, starts) ? t("  ＋ Новый сеанс") : t("  · Перерыв"));
           }
           if (data.view !== "list") return this.gridCard(event);
           const props = event.extendedProps;

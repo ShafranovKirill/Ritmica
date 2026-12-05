@@ -1,11 +1,11 @@
 <div class="admin-stack">
   <p :if={@notice} class="work-alert" role="status">{@notice}</p>
   <%= if @data do %>
-    <section
+    <SaladUI.Card.card
       :if={Enum.any?(@data.details.dates, &upcoming?(&1.session))}
       class="work-card admin-card admin-stack"
     >
-      <h2>Заменить тренера</h2>
+      <h2>{gettext("Заменить тренера")}</h2>
       <form
         id="group-replacement"
         phx-submit="replace-preview"
@@ -15,11 +15,11 @@
         <div class="journal-fields">
           <.field
             name="session"
-            label="Занятие"
+            label={gettext("Занятие")}
             type="select"
             required
             options={[
-              {"Выберите дату", ""}
+              {gettext("Выберите дату"), ""}
               | for(
                   row <- @data.details.dates,
                   upcoming?(row.session),
@@ -29,17 +29,17 @@
           />
           <.field
             name="scope"
-            label="Какие занятия"
+            label={gettext("Какие занятия")}
             type="select"
-            options={[{"Только это занятие", "one"}, {"С этой даты и далее", "following"}]}
+            options={[{gettext("Только это занятие"), "one"}, {gettext("С этой даты и далее"), "following"}]}
           />
           <.field
             name="trainer"
-            label="Новый тренер"
+            label={gettext("Новый тренер")}
             type="select"
             required
             options={[
-              {"Выберите тренера", ""}
+              {gettext("Выберите тренера"), ""}
               | options(trainers(@data, @data.details.series.service_id))
             ]}
           />
@@ -48,14 +48,14 @@
           <SaladUI.Button.button
             variant="outline"
             class="work-button work-outline"
-            phx-disable-with="Проверяем…"
+            phx-disable-with={gettext("Проверяем…")}
           >
-            Проверить даты
+            {gettext("Проверить даты")}
           </SaladUI.Button.button>
         </div>
       </form>
       <div :if={@replacement} id="group-replacement-preview" class="admin-stack">
-        <p>Новый тренер — {@replacement.trainer.name}</p>
+        <p>{gettext("Новый тренер —")} {@replacement.trainer.name}</p>
         <ul>
           <li :for={row <- @replacement.dates}>
             {local(row.session.starts_at, @data.branch)} · {row.trainer}
@@ -66,9 +66,9 @@
             phx-click="replace-confirm"
             phx-target={@myself}
             class="work-button work-primary"
-            phx-disable-with="Сохраняем…"
+            phx-disable-with={gettext("Сохраняем…")}
           >
-            Подтвердить замену
+            {gettext("Подтвердить замену")}
           </SaladUI.Button.button>
           <SaladUI.Button.button
             variant="outline"
@@ -76,10 +76,10 @@
             phx-target={@myself}
             class="work-button work-outline"
           >
-            Отмена
+            {gettext("Отмена")}
           </SaladUI.Button.button>
         </div>
       </div>
-    </section>
+    </SaladUI.Card.card>
   <% end %>
 </div>

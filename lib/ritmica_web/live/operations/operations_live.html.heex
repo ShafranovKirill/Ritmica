@@ -2,33 +2,33 @@
   <div class="work-shell">
     <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} organization={@data && @data.org} branch={@data && @data.branch} branches={if @data, do: @data.branches, else: []} exchange={@data && @data[:exchange_kind] == :customers} section={@data && @data.section} registry_paths={registry_paths(@data, @registry_history)} />
     <div class="work-workspace">
-  <main class="work-main admin-main admin-stack">
-    <div class="work-loading" role="status">Загружаем данные…</div>
-    <p :if={@notice} class="work-alert" role="status">{@notice}</p>
-    <div :if={!@data} class="admin-actions">
-      <.link navigate="/admin" class="work-inline-link">К организациям</.link>
-      <SaladUI.Button.button variant="outline" type="button" phx-click="retry" class="work-button work-outline">Повторить</SaladUI.Button.button>
-    </div>
-    <div :if={@data} class="admin-stack">
-      <% %{org: org, branch: branch, section: section} = @data %>
-      <RitmicaWeb.AdminFields.page_header
-        context={org.name <> " · " <> branch.name}
+      <RitmicaWeb.AdminFields.page_header :if={@data}
         title={cond do
           @data[:client] -> @data.client.name
-          @data[:exchange_kind] == :customers -> "Обмен клиентами с Excel"
-          section == :clients -> "Клиентская база"
+          @data[:exchange_kind] == :customers -> gettext("Обмен клиентами с Excel")
+          @data.section == :clients -> gettext("Клиентская база")
           true -> @data.title
         end}
       >
-        <:action :if={section == :clients && !@data[:client] && !@data[:exchange_kind] && manager?(org)}>
-          <.link patch={path(org.id, :clients, branch.id, Map.put(@client_filters, "new", "1"))} class="work-button work-primary">
-            Добавить клиента
+        <:action :if={@data.section == :clients && !@data[:client] && !@data[:exchange_kind] && manager?(@data.org)}>
+          <.link patch={path(@data.org.id, :clients, @data.branch.id, Map.put(@client_filters, "new", "1"))} class="work-button work-primary">
+            {gettext("Добавить клиента")}
           </.link>
         </:action>
         <:action :if={@data[:journal_return]}>
-          <.link navigate={@data.journal_return} class="work-button work-outline">Вернуться в журнал</.link>
+          <.link navigate={@data.journal_return} class="work-button work-outline">{gettext("Вернуться в журнал")}</.link>
         </:action>
       </RitmicaWeb.AdminFields.page_header>
+
+  <main class="work-main admin-main admin-stack">
+    <RitmicaWeb.WorkplaceControls.loading />
+    <p :if={@notice} class="work-alert" role="status">{@notice}</p>
+    <div :if={!@data} class="admin-actions">
+      <.link navigate="/admin" class="work-inline-link">{gettext("К организациям")}</.link>
+      <SaladUI.Button.button variant="outline" type="button" phx-click="retry" class="work-button work-outline">{gettext("Повторить")}</SaladUI.Button.button>
+    </div>
+    <div :if={@data} class="admin-stack">
+      <% %{org: org, branch: branch, section: section} = @data %>
       <section
         :if={section == :clients && !@data[:client] && !@data[:exchange_kind]}
         class="admin-stack"
@@ -37,11 +37,11 @@
           <form id="customer-search" phx-change="search" phx-submit="search">
             <.field
               name="query"
-              label="Найти клиента"
+              label={gettext("Найти клиента")}
               type="search"
               maxlength="160"
               value={@client_filters["q"]}
-              placeholder={if contacts?(org), do: "Имя или полный телефон", else: "Имя"}
+              placeholder={if contacts?(org), do: gettext("Имя или полный телефон"), else: gettext("Имя")}
               phx-debounce="300"
             />
           </form>
@@ -51,7 +51,7 @@
               patch={path(org.id, :clients, branch.id, %{"exchange" => "1"})}
               class="work-button work-outline"
             >
-              Обмен с Excel
+              {gettext("Обмен с Excel")}
             </.link>
           </div>
         </div>
@@ -64,20 +64,20 @@
           work_token={@work_token}
           cancel_path={path(org.id, :clients, branch.id, @client_filters)}
         />
-        <p :if={@data.page.rows == []} class="work-card work-empty">Клиенты не найдены.</p>
+        <p :if={@data.page.rows == []} class="work-card work-empty">{gettext("Клиенты не найдены.")}</p>
         <SaladUI.Card.card :if={@data.page.rows != []} class="work-card ops-table ops-clients">
           <SaladUI.Table.table>
-            <thead>
-              <tr>
-                <th>Имя</th>
-                <th>Филиал</th>
-                <th>Исполнитель</th>
-                <th :if={contacts?(org)}>Телефон</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr :for={client <- @data.page.rows} id={"client-#{client.id}"}>
-                <td>
+            <SaladUI.Table.table_header>
+              <SaladUI.Table.table_row>
+                <SaladUI.Table.table_head>{gettext("Имя")}</SaladUI.Table.table_head>
+                <SaladUI.Table.table_head>{gettext("Филиал")}</SaladUI.Table.table_head>
+                <SaladUI.Table.table_head>{gettext("Исполнитель")}</SaladUI.Table.table_head>
+                <SaladUI.Table.table_head :if={contacts?(org)}>{gettext("Телефон")}</SaladUI.Table.table_head>
+              </SaladUI.Table.table_row>
+            </SaladUI.Table.table_header>
+            <SaladUI.Table.table_body>
+              <SaladUI.Table.table_row :for={client <- @data.page.rows} id={"client-#{client.id}"}>
+                <SaladUI.Table.table_cell>
                   <.link
                     patch={path(org.id, :clients, branch.id, Map.put(@client_filters, "client", client.id))}
                     class="ops-client-link"
@@ -85,23 +85,23 @@
                     <SaladUI.Avatar.avatar class="ops-avatar" aria-hidden="true">{initials(client.name)}</SaladUI.Avatar.avatar>
                     {client.name}
                   </.link>
-                </td>
-                <td data-label="Филиал">{branch.name}</td>
-                <td data-label="Исполнитель">{person_name(@data.people, client.performer_id)}</td>
-                <td :if={contacts?(org)} data-label="Телефон">{client.phone || "—"}</td>
-              </tr>
-            </tbody>
+                </SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell data-label={gettext("Филиал")}>{branch.name}</SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell data-label={gettext("Исполнитель")}>{person_name(@data.people, client.performer_id)}</SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell :if={contacts?(org)} data-label={gettext("Телефон")}>{client.phone || "—"}</SaladUI.Table.table_cell>
+              </SaladUI.Table.table_row>
+            </SaladUI.Table.table_body>
           </SaladUI.Table.table>
         </SaladUI.Card.card>
         <div :if={@client_filters["cursor"] || @data.page.next} class="admin-actions">
           <.link :if={@client_filters["cursor"]}
             patch={path(org.id, :clients, branch.id, Map.delete(@client_filters, "cursor"))}
             class="work-button work-outline"
-          >К началу</.link>
+          >{gettext("К началу")}</.link>
           <.link :if={@data.page.next}
             patch={path(org.id, :clients, branch.id, Map.put(@client_filters, "cursor", @data.page.next))}
             class="work-button work-outline"
-          >Далее</.link>
+          >{gettext("Далее")}</.link>
         </div>
       </section>
 
@@ -120,11 +120,11 @@
 
       <section :if={section == :waitlist} class="admin-stack">
         <details class="work-card admin-card admin-detail" id="add-wait-entry">
-          <summary>Добавить запрос</summary>
+          <summary>{gettext("Добавить запрос")}</summary>
           <form id="wait-customer-search" phx-change="search" phx-submit="search">
             <.field
               name="query"
-              label="Найти клиента в филиале"
+              label={gettext("Найти клиента в филиале")}
               type="search"
               value={@client_filters["q"]}
               phx-debounce="300"
@@ -141,8 +141,8 @@
             <.field
               type="select"
               name="customer_id"
-              label="Клиент"
-              options={[{"Выберите клиента", ""} | customer_options(@data.page.rows)]}
+              label={gettext("Клиент")}
+              options={[{gettext("Выберите клиента"), ""} | customer_options(@data.page.rows)]}
               value={@draft["customer_id"]}
               error={@errors["customer_id"]}
               required
@@ -150,8 +150,8 @@
             <.field
               type="select"
               name="service_id"
-              label="Услуга"
-              options={[{"Выберите услугу", ""} | options(@data.services)]}
+              label={gettext("Услуга")}
+              options={[{gettext("Выберите услугу"), ""} | options(@data.services)]}
               value={@draft["service_id"]}
               error={@errors["service_id"]}
               required
@@ -159,14 +159,14 @@
             <.field
               type="select"
               name="performer_id"
-              label="Исполнитель"
-              options={[{"Любой", ""} | options(@data.people)]}
+              label={gettext("Исполнитель")}
+              options={[{gettext("Любой"), ""} | options(@data.people)]}
               value={@draft["performer_id"]}
             />
             <.field
               type="date"
               name="from_date"
-              label="С даты"
+              label={gettext("С даты")}
               value={@draft["from_date"] || today(branch)}
               error={@errors["from_date"]}
               required
@@ -174,12 +174,12 @@
             <.field
               type="date"
               name="to_date"
-              label="По дату"
+              label={gettext("По дату")}
               value={@draft["to_date"] || Date.add(today(branch), 7)}
               error={@errors["to_date"]}
               required
             />
-            <SaladUI.Button.button class="work-button work-primary">Добавить</SaladUI.Button.button>
+            <SaladUI.Button.button class="work-button work-primary">{gettext("Добавить")}</SaladUI.Button.button>
           </form>
         </details>
         <.live_component
@@ -192,49 +192,49 @@
           data={@data}
         />
         <p :if={@data.entries == []} class="work-card work-empty">
-          В листе ожидания пока нет запросов.
+          {gettext("В листе ожидания пока нет запросов.")}
         </p>
         <SaladUI.Card.card :if={@data.entries != []} class="work-card ops-table">
           <SaladUI.Table.table>
-            <thead>
-              <tr>
-                <th>Клиент</th>
-                <th>Услуга</th>
-                <th>Исполнитель</th>
-                <th>Период</th>
-                <th>Состояние</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr :for={entry <- @data.entries}>
-                <td>
+            <SaladUI.Table.table_header>
+              <SaladUI.Table.table_row>
+                <SaladUI.Table.table_head>{gettext("Клиент")}</SaladUI.Table.table_head>
+                <SaladUI.Table.table_head>{gettext("Услуга")}</SaladUI.Table.table_head>
+                <SaladUI.Table.table_head>{gettext("Исполнитель")}</SaladUI.Table.table_head>
+                <SaladUI.Table.table_head>{gettext("Период")}</SaladUI.Table.table_head>
+                <SaladUI.Table.table_head>{gettext("Состояние")}</SaladUI.Table.table_head>
+                <SaladUI.Table.table_head></SaladUI.Table.table_head>
+              </SaladUI.Table.table_row>
+            </SaladUI.Table.table_header>
+            <SaladUI.Table.table_body>
+              <SaladUI.Table.table_row :for={entry <- @data.entries}>
+                <SaladUI.Table.table_cell>
                   <.link
                     patch={path(org.id, :clients, branch.id, %{"client" => entry.customer_id})}
                     class="work-inline-link"
                   >
                     {entry.customer}
                   </.link>
-                </td>
-                <td>{entry.service}</td>
-                <td>{entry.performer || "Любой"}</td>
-                <td>{entry.from_date} — {entry.to_date}</td>
-                <td>
+                </SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell>{entry.service}</SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell>{entry.performer || gettext("Любой")}</SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell>{entry.from_date} — {entry.to_date}</SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell>
                   {if delivery = @data.deliveries[entry.id],
                     do: state(delivery.status),
-                    else: "Ожидает подбора"}
-                </td>
-                <td>
+                    else: gettext("Ожидает подбора")}
+                </SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell>
                   <.link
                     patch={path(org.id, :waitlist, branch.id,
                       @client_filters |> Map.take(["q"]) |> Map.put("entry", entry.id) |> keep_journal(@params))}
                     class="work-inline-link"
                   >
-                    Подобрать время
+                    {gettext("Подобрать время")}
                   </.link>
-                </td>
-              </tr>
-            </tbody>
+                </SaladUI.Table.table_cell>
+              </SaladUI.Table.table_row>
+            </SaladUI.Table.table_body>
           </SaladUI.Table.table>
         </SaladUI.Card.card>
       </section>

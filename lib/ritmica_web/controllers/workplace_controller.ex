@@ -1,11 +1,56 @@
 defmodule RitmicaWeb.WorkplaceController do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.Controller, formats: [:html]
 
   alias Ritmica.{DataExchange, Identity, Workplace}
   alias RitmicaWeb.{WorkplaceAuth, WorkplaceLayout, WorkplaceScope}
 
+  def language(conn, %{"locale" => locale} = params) when locale in ["ru", "en"] do
+    prefix = WorkplaceAuth.prefix(purpose(conn))
+    target = params["return_to"] || prefix
+
+    path =
+      if is_binary(target) and
+           String.starts_with?(target, [prefix <> "/", prefix <> "?", prefix <> "#"]) and
+           not String.contains?(target, ["\\", "\r", "\n"]),
+         do: target,
+         else: prefix
+
+    conn |> put_session("workplace_locale", locale) |> redirect(to: path)
+  end
+
+  def language(conn, _), do: send_resp(conn, 400, "")
+
   def sign_in(conn, _), do: page(conn)
+
+  def recover(conn, _) do
+    conn
+    |> delete_session("challenge_#{purpose(conn)}")
+    |> delete_session("recovery_proof_#{purpose(conn)}")
+    |> page()
+  end
+
+  def login(conn, %{"email" => email, "password" => password}) do
+    case Workplace.password_login(email, password, purpose(conn)) do
+      {:ok, token} ->
+        signed_in(conn, token)
+
+      {:error, :invalid_email} ->
+        conn
+        |> put_status(:unprocessable_entity)
+        |> page(gettext("Введите адрес в формате name@example.com."))
+
+      _ ->
+        conn
+        |> put_status(:unauthorized)
+        |> page(
+          gettext("Проверьте почту и пароль. После нескольких ошибок повторите через 10 минут.")
+        )
+    end
+  end
+
+  def login(conn, _), do: conn |> put_status(:unprocessable_entity) |> page()
 
   def issue(conn, %{"email" => email}) do
     purpose = purpose(conn)
@@ -15,43 +60,119 @@ defmodule RitmicaWeb.WorkplaceController do
     case Workplace.issue(email, purpose, browser, conn.remote_ip) do
       {:ok, challenge} ->
         conn
+        |> delete_session("recovery_proof_#{purpose}")
         |> put_session("challenge_#{purpose}", challenge)
-        |> page("Если адрес подключён к кабинету, код отправлен.")
+        |> page(gettext("Если адрес подключён к кабинету, код отправлен."))
 
       {:error, :rate_limited} ->
-        conn |> put_status(:too_many_requests) |> page("Повторите запрос позже.")
+        conn |> put_status(:too_many_requests) |> page(gettext("Повторите запрос позже."))
 
       {:error, :invalid_email} ->
-        conn |> put_status(:unprocessable_entity) |> page("Проверьте рабочий email.")
+        conn
+        |> put_status(:unprocessable_entity)
+        |> page(gettext("Введите почту или телефон с кодом страны."))
 
       {:error, _} ->
-        conn |> put_status(:service_unavailable) |> page("Отправка кода временно недоступна.")
+        conn
+        |> put_status(:service_unavailable)
+        |> page(gettext("Отправка кода временно недоступна."))
     end
   end
 
   def issue(conn, _), do: conn |> put_status(:unprocessable_entity) |> page()
 
-  def verify(conn, %{"code" => code}) do
+  def confirm_code(conn, %{"code" => code}) do
+    role = purpose(conn)
+
+    case Workplace.confirm_recovery_code(
+           role,
+           get_session(conn, :workplace_browser),
+           get_session(conn, "challenge_#{role}"),
+           code
+         ) do
+      {:ok, proof} ->
+        conn |> put_session("recovery_proof_#{role}", proof) |> page()
+
+      _ ->
+        conn
+        |> put_status(:unprocessable_entity)
+        |> page(gettext("Проверьте код или запросите новый."))
+    end
+  end
+
+  def confirm_code(conn, _), do: conn |> put_status(:unprocessable_entity) |> page()
+
+  def verify(conn, %{"password" => password}) do
     purpose = purpose(conn)
     browser = get_session(conn, :workplace_browser)
     challenge = get_session(conn, "challenge_#{purpose}")
 
-    case Workplace.verify(purpose, browser, challenge, code) do
+    case Workplace.finish_recovery(
+           purpose,
+           browser,
+           challenge,
+           get_session(conn, "recovery_proof_#{purpose}"),
+           password
+         ) do
       {:ok, token} ->
-        Workplace.revoke(get_session(conn, "workplace_#{purpose}"))
+        signed_in(conn, token)
 
-        conn
-        |> configure_session(renew: true)
-        |> delete_session("challenge_#{purpose}")
-        |> put_session("workplace_#{purpose}", token)
-        |> redirect(to: WorkplaceAuth.prefix(purpose))
+      {:error, :weak_password} ->
+        conn |> put_status(:unprocessable_entity) |> page(gettext("Введите минимум 12 символов."))
 
       {:error, _} ->
-        conn |> put_status(:unprocessable_entity) |> page("Проверьте код или запросите новый.")
+        conn
+        |> delete_session("recovery_proof_#{purpose}")
+        |> delete_session("challenge_#{purpose}")
+        |> put_status(:unprocessable_entity)
+        |> page(gettext("Запросите новый код подтверждения."))
     end
   end
 
   def verify(conn, _), do: conn |> put_status(:unprocessable_entity) |> page()
+
+  def initial_password(conn, _) do
+    if Workplace.initial_password?(get_session(conn, "workplace_staff")),
+      do: render_page(conn, :initial_password, %{message: nil}, :ok),
+      else: redirect(conn, to: "/admin")
+  end
+
+  def finish_initial_password(conn, params) do
+    choice = if params["choice"] == "skip", do: :skip, else: params["password"]
+
+    case Workplace.finish_initial_password(get_session(conn, "workplace_staff"), choice) do
+      {:ok, _} ->
+        redirect(conn, to: "/admin")
+
+      {:error, :weak_password} ->
+        render_page(
+          conn,
+          :initial_password,
+          %{message: gettext("Введите пароль длиной от 12 символов.")},
+          :unprocessable_entity
+        )
+
+      _ ->
+        redirect(conn, to: "/admin")
+    end
+  end
+
+  defp signed_in(conn, token) do
+    purpose = purpose(conn)
+    Workplace.revoke(get_session(conn, "workplace_#{purpose}"))
+
+    path =
+      if purpose == "staff" and Workplace.initial_password?(token),
+        do: "/admin/initial-password",
+        else: WorkplaceAuth.prefix(purpose)
+
+    conn
+    |> configure_session(renew: true)
+    |> delete_session("challenge_#{purpose}")
+    |> delete_session("recovery_proof_#{purpose}")
+    |> put_session("workplace_#{purpose}", token)
+    |> redirect(to: path)
+  end
 
   def sign_out(conn, _) do
     purpose = purpose(conn)
@@ -81,6 +202,9 @@ defmodule RitmicaWeb.WorkplaceController do
         case Identity.accept_invitation(session.account_id, token) do
           {:ok, member} ->
             open_invited_organization(conn, session.account_id, member.organization_id)
+
+          {:error, :email_verification_required} = error ->
+            render_page(conn, :invitation_result, %{invitation: error}, :unprocessable_entity)
 
           {:error, _} ->
             case Identity.invitation_details(session.account_id, token) do
@@ -122,7 +246,7 @@ defmodule RitmicaWeb.WorkplaceController do
       |> send_download({:binary, file.bytes}, filename: file.name, content_type: file.mime_type)
     else
       {:error, :unauthenticated} -> redirect(conn, to: "/admin/sign-in")
-      _ -> conn |> put_status(:not_found) |> text("Объект недоступен.")
+      _ -> conn |> put_status(:not_found) |> text(gettext("Объект недоступен."))
     end
   end
 
@@ -148,6 +272,9 @@ defmodule RitmicaWeb.WorkplaceController do
       :sign_in,
       %{
         prefix: WorkplaceAuth.prefix(purpose),
+        recovery: List.last(conn.path_info) in ["password", "verify", "register", "confirm-code"],
+        verified: get_session(conn, "recovery_proof_#{purpose}") != nil,
+        registration: List.last(conn.path_info) == "register",
         challenge: get_session(conn, "challenge_#{purpose}"),
         message: message,
         invitation: invitation,

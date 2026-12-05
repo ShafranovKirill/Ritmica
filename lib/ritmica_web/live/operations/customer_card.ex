@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.OperationsLive.CustomerCard do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
@@ -53,7 +54,9 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
   defp crm_return(org, %{"crm_section" => section} = params)
        when section in ["segments", "funnel"] do
     {section, label} =
-      if section == "segments", do: {:segments, "К сегменту"}, else: {:funnel, "К воронке"}
+      if section == "segments",
+        do: {:segments, gettext("К сегменту")},
+        else: {:funnel, gettext("К воронке")}
 
     if Keyword.has_key?(GrowthLive.crm_sections(org), section) do
       filters =
@@ -120,16 +123,16 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
   defp client_loyalty(_, _, _, _), do: nil
 
   defp client_tabs(org) do
-    [{"visits", "Визиты"}, {"notes", "Заметки"}] ++
-      if(contacts?(org), do: [{"contacts", "Контакты и согласия"}], else: []) ++
-      if(manager?(org), do: [{"edit", "Данные клиента"}], else: []) ++
-      if(GrowthLive.crm_sections(org) != [], do: [{"loyalty", "CRM и бонусы"}], else: [])
+    [{"visits", gettext("Визиты")}, {"notes", gettext("Заметки")}] ++
+      if(contacts?(org), do: [{"contacts", gettext("Контакты и согласия")}], else: []) ++
+      if(manager?(org), do: [{"edit", gettext("Данные клиента")}], else: []) ++
+      if(GrowthLive.crm_sections(org) != [], do: [{"loyalty", gettext("CRM и бонусы")}], else: [])
   end
 
   defp client_tab(params), do: params["tab"] || "visits"
 
-  defp consent_label("marketing"), do: "Маркетинг"
-  defp consent_label("service_contact"), do: "Сервисные сообщения"
+  defp consent_label("marketing"), do: gettext("Маркетинг")
+  defp consent_label("service_contact"), do: gettext("Сервисные сообщения")
   defp consent_label(purpose), do: purpose
 
   defp customer_consents(actor, org, customer) do
@@ -138,13 +141,13 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
 
   defp booking_status(%{status: status, attendance: attendance, payment_hold: hold}) do
     case {status, attendance, hold} do
-      {:confirmed, _, true} -> "Ожидает оплаты"
-      {:confirmed, :arrived, _} -> "Пришёл"
-      {:confirmed, :acknowledged, _} -> "Подтвердил"
-      {:confirmed, _, _} -> "Подтверждён"
-      {:cancelled, _, _} -> "Отменён"
-      {:completed, _, _} -> "Завершён"
-      {:no_show, _, _} -> "Неявка"
+      {:confirmed, _, true} -> gettext("Ожидает оплаты")
+      {:confirmed, :arrived, _} -> gettext("Пришёл")
+      {:confirmed, :acknowledged, _} -> gettext("Подтвердил")
+      {:confirmed, _, _} -> gettext("Подтверждён")
+      {:cancelled, _, _} -> gettext("Отменён")
+      {:completed, _, _} -> gettext("Завершён")
+      {:no_show, _, _} -> gettext("Неявка")
       _ -> to_string(status)
     end
   end

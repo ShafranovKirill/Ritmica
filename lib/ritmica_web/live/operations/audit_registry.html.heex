@@ -1,69 +1,69 @@
-<section class="work-card admin-card admin-stack">
+<SaladUI.Card.card class="work-card admin-card admin-stack">
   <% %{org: org, branch: branch} = @data %>
   <form id="audit-filter" phx-submit="filter" class="admin-filters">
-    <.field type="date" name="from" label="С даты (UTC)" value={@params["from"]} />
-    <.field type="date" name="to" label="По дату (UTC)" value={@params["to"]} />
+    <.field type="date" name="from" label={gettext("С даты (UTC)")} value={@params["from"]} />
+    <.field type="date" name="to" label={gettext("По дату (UTC)")} value={@params["to"]} />
     <.field
       type="select"
       name="branch"
-      label="Филиал"
-      options={[{"Все", ""} | options(@data.branches)]}
+      label={gettext("Филиал")}
+      options={[{gettext("Все"), ""} | options(@data.branches)]}
       value={@params["filter_branch"]}
     />
     <.field
       type="number"
       name="actor"
-      label="ID автора"
+      label={gettext("ID автора")}
       min="1"
       value={@params["actor"]}
     />
     <.field
       name="action"
-      label="Код действия"
+      label={gettext("Код действия")}
       maxlength="100"
       value={@params["action"]}
     />
-    <SaladUI.Button.button variant="outline" class="work-button work-outline">Применить</SaladUI.Button.button>
+    <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Применить")}</SaladUI.Button.button>
   </form>
-  <p :if={@data.audit.rows == []}>Операций по выбранным условиям нет.</p>
+  <p :if={@data.audit.rows == []}>{gettext("Операций по выбранным условиям нет.")}</p>
   <ul class="ops-items">
     <li :for={entry <- @data.audit.rows} id={"operation-#{entry.source}-#{entry.id}"}>
       <.link patch={path(org.id, branch.id, Map.put(@params, "record", "#{entry.source}:#{entry.id}"))} class="work-inline-link">
-        {time(entry.date, branch.time_zone)} · {entry.actor || "Система"} · {audit_label(entry.action)}
+        {time(entry.date, branch.time_zone)} · {entry.actor || gettext("Система")} · {audit_label(entry.action)}
         <span :if={entry.subject}>· №{entry.subject}</span>
       </.link>
     </li>
   </ul>
-  <section :if={@params["record"]} id="audit-detail" class="admin-stack work-card admin-card">
-    <.link patch={path(org.id, branch.id, Map.delete(@params, "record"))} class="work-inline-link">К истории операций</.link>
-    <h3>Операция</h3>
-    <p :if={!@data.audit_detail}>Объект недоступен.</p>
+  <SaladUI.Card.card :if={@params["record"]} id="audit-detail" class="admin-stack work-card admin-card">
+    <.link patch={path(org.id, branch.id, Map.delete(@params, "record"))} class="work-inline-link">{gettext("К истории операций")}</.link>
+    <h3>{gettext("Операция")}</h3>
+    <p :if={!@data.audit_detail}>{gettext("Объект недоступен.")}</p>
     <%= if entry = @data.audit_detail do %>
       <div class="admin-stack">
         <span>
-          {entry.action} · Событие №{entry.id}{if entry.actor_id,
-            do: " · Автор №#{entry.actor_id}"}
+          {entry.action} {gettext("· Событие №")}{entry.id}{if entry.actor_id,
+            do: gettext(" · Автор №%{entry_actor_id}", entry_actor_id: entry.actor_id)}
         </span>
         <.link
           :if={entry.booking}
           navigate={"/admin/organizations/#{org.id}/visits/#{entry.booking}"}
           class="work-inline-link"
         >
-          Открыть визит
+          {gettext("Открыть визит")}
         </.link>
         <.link
           :if={entry.customer}
           patch={OperationsLive.path(org.id, :clients, entry.branch, %{"client" => entry.customer})}
           class="work-inline-link"
         >
-          Открыть клиента
+          {gettext("Открыть клиента")}
         </.link>
       </div>
     <% end %>
-  </section>
+  </SaladUI.Card.card>
   <div :if={@params["before"] || @data.audit.more?} class="admin-actions">
-    <.link :if={@params["before"]} patch={path(org.id, branch.id, Map.drop(@params, ~w(before record)))} class="work-button work-outline">К началу</.link>
+    <.link :if={@params["before"]} patch={path(org.id, branch.id, Map.drop(@params, ~w(before record)))} class="work-button work-outline">{gettext("К началу")}</.link>
     <.link :if={@data.audit.more?} patch={path(org.id, branch.id, @params |> Map.delete("record") |> Map.put("before", audit_cursor(List.last(@data.audit.rows))))}
-      class="work-button work-outline">Более ранние операции</.link>
+      class="work-button work-outline">{gettext("Более ранние операции")}</.link>
   </div>
-</section>
+</SaladUI.Card.card>

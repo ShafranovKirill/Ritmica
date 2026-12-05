@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.FinanceLive.Issue do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
@@ -34,29 +35,29 @@ defmodule RitmicaWeb.FinanceLive.Issue do
       <p :if={@notice} class="work-alert" role="status">{@notice}</p>
       <% types = sale_types(@types, @section, @mode) %>
       <% selected_type = Enum.find(types, &(&1.id == id(@draft["type"]))) %>
-      <p :if={types == []} class="work-empty">Создайте подходящий вид в разделе «Виды».</p>
+      <p :if={types == []} class="work-empty">{gettext("Создайте подходящий вид в разделе «Виды».")}</p>
       <form :if={types != []} id="finance-issue-search" phx-change="search" phx-target={@myself}>
-        <.field name="q" label="Поиск клиента по имени" value={@search} maxlength="160" phx-debounce="250" />
+        <.field name="q" label={gettext("Поиск клиента по имени")} value={@search} maxlength="160" phx-debounce="250" />
       </form>
       <form :if={types != []} id="finance-issue" phx-change="draft" phx-submit="issue" phx-target={@myself} class="finance-form">
-        <.field name="values[customer]" label="Клиент" type="select" value={@draft["customer"]}
-          options={[{"Выберите клиента", ""} | Enum.map(@people, &{&1.name, &1.id})]} required />
-        <.field name="values[type]" label="Вид" type="select" value={@draft["type"]}
-          options={[{"Выберите вид", ""} | Enum.map(types, &{&1.name, &1.id})]} required />
+        <.field name="values[customer]" label={gettext("Клиент")} type="select" value={@draft["customer"]}
+          options={[{gettext("Выберите клиента"), ""} | Enum.map(@people, &{&1.name, &1.id})]} required />
+        <.field name="values[type]" label={gettext("Вид")} type="select" value={@draft["type"]}
+          options={[{gettext("Выберите вид"), ""} | Enum.map(types, &{&1.name, &1.id})]} required />
         <p :if={selected_type} class="work-hint">{type_summary(selected_type)}</p>
-        <.field :if={@mode == "sell"} name="values[store]" label="Магазин" type="select" value={@draft["store"]}
-          options={[{"Выберите магазин", ""} | Enum.map(@stores, &{"#{&1.provider} · №#{&1.account_ref}", &1.id})]} required />
-        <.field :if={@mode == "sell" && @renewals != []} name="values[renewed_from]" label="Продлить абонемент"
+        <.field :if={@mode == "sell"} name="values[store]" label={gettext("Магазин")} type="select" value={@draft["store"]}
+          options={[{gettext("Выберите магазин"), ""} | Enum.map(@stores, &{"#{&1.provider} · №#{&1.account_ref}", &1.id})]} required />
+        <.field :if={@mode == "sell" && @renewals != []} name="values[renewed_from]" label={gettext("Продлить абонемент")}
           type="select" value={@draft["renewed_from"]}
-          options={[{"Новая продажа", ""} | Enum.map(@renewals, &renewal_option/1)]} />
-        <p :if={@mode == "sell"} class="work-hint">Абонемент появится у клиента после подтверждения оплаты.</p>
-        <button class="work-button work-primary" phx-disable-with="Оформляем…">
-          {if @mode == "sell", do: "Создать ссылку на оплату", else: "Выдать клиенту"}
-        </button>
+          options={[{gettext("Новая продажа"), ""} | Enum.map(@renewals, &renewal_option/1)]} />
+        <p :if={@mode == "sell"} class="work-hint">{gettext("Абонемент появится у клиента после подтверждения оплаты.")}</p>
+        <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Оформляем…")}>
+          {if @mode == "sell", do: gettext("Создать ссылку на оплату"), else: gettext("Выдать клиенту")}
+        </SaladUI.Button.button>
       </form>
       <.checkout_link :if={@result} checkout={@result} />
       <.link :if={@result} patch={path(@org, :payments, @branch, %{"detail" => @result.id, "op" => @key})}
-        class="work-inline-link">Открыть платёж и обновить состояние</.link>
+        class="work-inline-link">{gettext("Открыть платёж и обновить состояние")}</.link>
     </div>
     """
   end
@@ -108,7 +109,7 @@ defmodule RitmicaWeb.FinanceLive.Issue do
         {:noreply,
          assign(socket,
            result: checkout,
-           notice: "Операция сохранена.",
+           notice: gettext("Операция сохранена."),
            error: nil,
            submitted: values
          )}
@@ -166,8 +167,10 @@ defmodule RitmicaWeb.FinanceLive.Issue do
 
   defp renewal_option(pass),
     do:
-      {"№#{pass.id} · срок истёк #{Calendar.strftime(pass.expires_at, "%d.%m.%Y")} (UTC)",
-       pass.id}
+      {gettext("№%{pass_id} · срок истёк %{value2} (UTC)",
+         pass_id: pass.id,
+         value2: Calendar.strftime(pass.expires_at, "%d.%m.%Y")
+       ), pass.id}
 
   def selected_customer(people, _, _, _, nil), do: people
 

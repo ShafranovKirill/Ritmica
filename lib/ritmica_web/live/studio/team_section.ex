@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.StudioLive.TeamSection do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
   import RitmicaWeb.StudioLive.Editor, only: [editor: 1, value: 3]
@@ -17,12 +18,13 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
   attr(:context, :map, required: true)
   def section(assigns), do: team_section(assigns)
 
-  @permissions [
-    {"view_contacts", "Просматривать контакты"},
-    {"manage_notifications", "Настраивать служебные уведомления"},
-    {"refund_payments", "Оформлять ручные возвраты"},
-    {"cancel_in_bulk", "Снимать занятые смены и отменять занятия целиком"}
-  ]
+  defp localized_permissions(),
+    do: [
+      {"view_contacts", gettext("Просматривать контакты")},
+      {"manage_notifications", gettext("Настраивать служебные уведомления")},
+      {"refund_payments", gettext("Оформлять ручные возвраты")},
+      {"cancel_in_bulk", gettext("Снимать занятые смены и отменять занятия целиком")}
+    ]
 
   def load(actor, org) do
     with {:ok, team} <- Identity.team(actor, org),
@@ -32,48 +34,41 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
     end
   end
 
-  defp invite(actor, org, params) do
-    case params["role"] do
-      "owner" ->
-        Identity.invite_staff(actor, org, params["email"], params["name"], :owner, [])
+  defp save_staff(actor, org, params, create?) do
+    role = Enum.find([:owner, :admin, :performer], &(Atom.to_string(&1) == params["role"]))
+    performer = id(params["performer_id"])
+    branches = if role == :owner, do: [], else: branch_ids(params)
+    opts = if role == :performer, do: [performer_id: performer], else: []
 
-      "admin" ->
-        Identity.invite_staff(
+    cond do
+      is_nil(role) ->
+        {:error, :invalid_invitation}
+
+      role == :performer and is_nil(performer) ->
+        {:error, {:invalid_field, :performer_id}}
+
+      create? ->
+        Identity.create_staff(
           actor,
           org,
           params["email"],
           params["name"],
-          :admin,
-          branch_ids(params)
+          role,
+          branches,
+          params["password"],
+          opts
         )
 
-      "performer" ->
-        case id(params["performer_id"]) do
-          nil ->
-            {:error, {:invalid_field, :performer_id}}
-
-          performer ->
-            Identity.invite_staff(
-              actor,
-              org,
-              params["email"],
-              params["name"],
-              :performer,
-              branch_ids(params),
-              performer_id: performer
-            )
-        end
-
-      _ ->
-        {:error, :invalid_invitation}
+      true ->
+        Identity.invite_staff(actor, org, params["email"], params["name"], role, branches, opts)
     end
   end
 
   defp save_access(actor, organization, member, params) do
     fields =
       if :payments in organization.enabled_blocks,
-        do: @permissions,
-        else: Enum.reject(@permissions, &(elem(&1, 0) == "refund_payments"))
+        do: localized_permissions(),
+        else: Enum.reject(localized_permissions(), &(elem(&1, 0) == "refund_payments"))
 
     attrs = Map.new(fields, fn {key, _} -> {key, params[key] == "true"} end)
 
@@ -87,11 +82,11 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
 
   defp permission_fields(%{role: :admin}, org) do
     if :payments in org.enabled_blocks,
-      do: @permissions,
-      else: Enum.reject(@permissions, &(elem(&1, 0) == "refund_payments"))
+      do: localized_permissions(),
+      else: Enum.reject(localized_permissions(), &(elem(&1, 0) == "refund_payments"))
   end
 
-  defp permission_fields(_, _), do: Enum.take(@permissions, 1)
+  defp permission_fields(_, _), do: Enum.take(localized_permissions(), 1)
 
   defp row_name(rows, id), do: Enum.find_value(rows, "—", &if(&1.id == id, do: &1.name))
 

@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.GrowthLive.Conversions do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
   import RitmicaWeb.AdminFields, only: [id: 1, booking_price: 2]
@@ -33,34 +34,34 @@ defmodule RitmicaWeb.GrowthLive.Conversions do
 
   def results(assigns) do
     ~H"""
-    <section class="work-card admin-card admin-stack">
+    <SaladUI.Card.card class="work-card admin-card admin-stack">
       <div class="growth-heading">
-        <h2>События визитов</h2>
-        <button type="button" phx-click="refresh" class="work-button work-outline">Обновить</button>
+        <h2>{gettext("События визитов")}</h2>
+        <SaladUI.Button.button type="button" phx-click="refresh" class="work-button work-outline">{gettext("Обновить")}</SaladUI.Button.button>
       </div>
       <dl :if={@data.report.campaigns != []} class="growth-metrics">
-        <div><dt>Записи кампаний</dt><dd>{Enum.sum_by(@data.report.campaigns, & &1.confirmed)}</dd></div>
-        <div><dt>Посещения</dt><dd>{Enum.sum_by(@data.report.campaigns, & &1.attended)}</dd></div>
+        <div><dt>{gettext("Записи кампаний")}</dt><dd>{Enum.sum_by(@data.report.campaigns, & &1.confirmed)}</dd></div>
+        <div><dt>{gettext("Посещения")}</dt><dd>{Enum.sum_by(@data.report.campaigns, & &1.attended)}</dd></div>
         <% costs = Enum.flat_map(@data.report.campaigns, &List.wrap(&1.spend_minor)) %>
-        <div><dt>Загруженные расходы</dt><dd>{if costs == [], do: "Нет данных", else: booking_price(Enum.sum(costs), @data.report.currency)}</dd></div>
+        <div><dt>{gettext("Загруженные расходы")}</dt><dd>{if costs == [], do: gettext("Нет данных"), else: booking_price(Enum.sum(costs), @data.report.currency)}</dd></div>
       </dl>
-      <p :if={@data.conversions.rows == []} class="work-empty">За выбранный период событий нет.</p>
+      <p :if={@data.conversions.rows == []} class="work-empty">{gettext("За выбранный период событий нет.")}</p>
       <div :if={@data.conversions.rows != []} class="growth-table">
-        <table>
-          <thead><tr><th>Событие</th><th>Дата</th><th>Источник</th><th>Состояние</th><th>Запись</th></tr></thead>
-          <tbody>
-            <tr :for={row <- @data.conversions.rows}>
-              <td>{label(@goals, row.kind)}</td><td>{row.date |> DateTime.shift_zone!(@data.zone) |> Calendar.strftime("%d.%m.%Y %H:%M")}</td>
-              <td>{row.tags["utm_source"] || row.campaign_id || "—"}</td>
-              <td><SaladUI.Badge.badge class="work-badge">{status(row.status)}</SaladUI.Badge.badge></td>
-              <td><.link navigate={conversion_visit(@data, row.booking_id, @params)} class="work-inline-link">Визит №{row.booking_id}</.link></td>
-            </tr>
-          </tbody>
-        </table>
+        <SaladUI.Table.table>
+          <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Событие")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Дата")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Источник")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Состояние")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Запись")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
+          <SaladUI.Table.table_body>
+            <SaladUI.Table.table_row :for={row <- @data.conversions.rows}>
+              <SaladUI.Table.table_cell>{label(@goals, row.kind)}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{row.date |> DateTime.shift_zone!(@data.zone) |> Calendar.strftime("%d.%m.%Y %H:%M")}</SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell>{row.tags["utm_source"] || row.campaign_id || "—"}</SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell><SaladUI.Badge.badge class="work-badge">{status(row.status)}</SaladUI.Badge.badge></SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell><.link navigate={conversion_visit(@data, row.booking_id, @params)} class="work-inline-link">{gettext("Визит №")}{row.booking_id}</.link></SaladUI.Table.table_cell>
+            </SaladUI.Table.table_row>
+          </SaladUI.Table.table_body>
+        </SaladUI.Table.table>
       </div>
       <.link :if={@data.conversions.next} patch={RitmicaWeb.GrowthLive.path(@data.org.id, :conversions, @data.branch && @data.branch.id, %{"connection" => @data.selected.id, "from" => @data.from,
-        "to" => @data.to, "before" => @data.conversions.next})} class="work-inline-link">Следующая страница</.link>
-    </section>
+        "to" => @data.to, "before" => @data.conversions.next})} class="work-inline-link">{gettext("Следующая страница")}</.link>
+    </SaladUI.Card.card>
     """
   end
 

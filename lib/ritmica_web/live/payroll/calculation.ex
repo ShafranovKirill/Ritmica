@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.PayrollLive.Calculation do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
 
   use Phoenix.Component
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1, options: 1]
@@ -10,7 +11,9 @@ defmodule RitmicaWeb.PayrollLive.Calculation do
   alias Ritmica.{Catalog, Payroll}
   alias RitmicaWeb.AdminFields
 
-  @adjustment_kinds [{"Премия", "bonus"}, {"Штраф", "penalty"}]
+  defp localized_adjustment_kinds(),
+    do: [{gettext("Премия"), "bonus"}, {gettext("Штраф"), "penalty"}]
+
   @payroll_fields ~w(performer starts_on ends_on rule base currency)
 
   defstruct draft: %{}, preview: nil, error: nil, errors: %{}, notice: nil, next_adjustment: 0
@@ -46,7 +49,7 @@ defmodule RitmicaWeb.PayrollLive.Calculation do
         notice: nil
       )
     else
-      struct!(state, error: "Допустимо до 100 поправок.")
+      struct!(state, error: gettext("Допустимо до 100 поправок."))
     end
   end
 
@@ -70,9 +73,14 @@ defmodule RitmicaWeb.PayrollLive.Calculation do
     state = struct!(state, draft: draft, preview: nil, errors: %{}, error: nil, notice: nil)
 
     case params["action"] do
-      "record" when unchanged? and not is_nil(previous) -> record(state, actor, context, previous)
-      "record" -> struct!(state, error: "После изменения данных рассчитайте итог заново.")
-      _ -> calculate(state, actor, context, draft)
+      "record" when unchanged? and not is_nil(previous) ->
+        record(state, actor, context, previous)
+
+      "record" ->
+        struct!(state, error: gettext("После изменения данных рассчитайте итог заново."))
+
+      _ ->
+        calculate(state, actor, context, draft)
     end
   end
 
@@ -129,7 +137,10 @@ defmodule RitmicaWeb.PayrollLive.Calculation do
       {:ok, statement} ->
         struct!(state,
           preview: preview,
-          notice: "Расчёт сохранён. Ревизия #{statement.revision}."
+          notice:
+            gettext("Расчёт сохранён. Ревизия %{statement_revision}.",
+              statement_revision: statement.revision
+            )
         )
 
       {:error, reason} ->
@@ -169,16 +180,16 @@ defmodule RitmicaWeb.PayrollLive.Calculation do
 
         invalid =
           %{}
-          |> maybe_error("kind", is_nil(kind), "Выберите вид поправки.")
+          |> maybe_error("kind", is_nil(kind), gettext("Выберите вид поправки."))
           |> maybe_error(
             "amount",
             is_nil(amount) or amount == 0,
-            "Введите положительную сумму, до двух знаков после запятой."
+            gettext("Введите положительную сумму, до двух знаков после запятой.")
           )
           |> maybe_error(
             "reason",
             not Ritmica.CRM.valid_text?(reason, 200),
-            "Укажите причину длиной до 200 символов."
+            gettext("Укажите причину длиной до 200 символов.")
           )
 
         item = %{kind: kind, amount_minor: amount, reason: reason}
@@ -196,12 +207,14 @@ defmodule RitmicaWeb.PayrollLive.Calculation do
   defp payroll_errors(:invalid_period), do: %{"ends_on" => message(:invalid_period)}
 
   defp payroll_errors(:invalid_base),
-    do: %{"base" => "Введите сумму от нуля, до двух знаков после запятой."}
+    do: %{"base" => gettext("Введите сумму от нуля, до двух знаков после запятой.")}
 
   defp payroll_errors(:invalid_currency),
-    do: %{"currency" => "Укажите трёхбуквенный код валюты, например RUB."}
+    do: %{"currency" => gettext("Укажите трёхбуквенный код валюты, например RUB.")}
 
-  defp payroll_errors(:invalid_performer), do: %{"performer" => "Выберите сотрудника филиала."}
+  defp payroll_errors(:invalid_performer),
+    do: %{"performer" => gettext("Выберите сотрудника филиала.")}
+
   defp payroll_errors(:invalid_rule), do: %{"rule" => message(:invalid_rule)}
   defp payroll_errors(_), do: %{}
 
@@ -233,7 +246,7 @@ defmodule RitmicaWeb.PayrollLive.Calculation do
 
   defp adjustment_rows(_), do: []
 
-  defp adjustment_kinds, do: @adjustment_kinds
+  defp adjustment_kinds, do: localized_adjustment_kinds()
 
   attr(:base, :integer, required: true)
   attr(:total, :integer, required: true)
@@ -251,10 +264,10 @@ defmodule RitmicaWeb.PayrollLive.Calculation do
 
     ~H"""
     <dl class="report-breakdown">
-      <div><dt>Исходная сумма</dt><dd>{money(@base, @currency)}</dd></div>
-      <div><dt>Премии</dt><dd>{money(@bonuses, @currency)}</dd></div>
-      <div><dt>Штрафы</dt><dd>{money(@penalties, @currency)}</dd></div>
-      <div class="payroll-total"><dt>Итого</dt><dd>{money(@total, @currency)}</dd></div>
+      <div><dt>{gettext("Исходная сумма")}</dt><dd>{money(@base, @currency)}</dd></div>
+      <div><dt>{gettext("Премии")}</dt><dd>{money(@bonuses, @currency)}</dd></div>
+      <div><dt>{gettext("Штрафы")}</dt><dd>{money(@penalties, @currency)}</dd></div>
+      <div class="payroll-total"><dt>{gettext("Итого")}</dt><dd>{money(@total, @currency)}</dd></div>
     </dl>
     """
   end

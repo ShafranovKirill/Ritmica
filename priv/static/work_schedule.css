@@ -1,6 +1,4 @@
 .work-schedule-main {max-width:none; padding:clamp(1rem,2vw,2rem)}
-.work-schedule-header {display:flex; align-items:start; justify-content:space-between; gap:1rem}
-.work-schedule-header h1 {margin:.2rem 0 0}
 .work-schedule-filters {margin:.8rem 0}
 .work-schedule-filters summary {display:flex; align-items:center; width:fit-content; cursor:pointer; list-style:none}
 .work-schedule-filters summary::-webkit-details-marker {display:none}

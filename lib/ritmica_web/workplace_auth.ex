@@ -6,6 +6,7 @@ defmodule RitmicaWeb.WorkplaceAuth do
   alias Ritmica.Workplace
 
   def on_mount(kind, _params, session, socket) do
+    Ritmica.Gettext.set_locale(session["workplace_locale"])
     purpose = Atom.to_string(kind)
     token = session["workplace_#{purpose}"]
 

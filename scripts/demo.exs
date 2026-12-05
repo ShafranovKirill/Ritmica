@@ -28,11 +28,19 @@ defmodule RitmicaDemo.Mail do
   def deliver(%{id: id}), do: {:accepted, "demo-discarded-#{id}"}
 end
 
+defmodule RitmicaDemo.SMS do
+  def send(:default, "+12025550142", text) do
+    File.write!("tmp/demo-mail/owner-sms.txt", text)
+    {:ok, "demo-sms"}
+  end
+end
+
 defmodule RitmicaDemo.Address do
   def verify(%{kind: :subdomain}),
     do: {:ok, %{ownership: :verified, dns: :verified, https: :verified}}
 end
 
+Application.put_env(:ritmica, :workplace_sms_adapter, RitmicaDemo.SMS)
 Application.put_env(:ritmica, :mail_adapter, RitmicaDemo.Mail)
 Application.put_env(:ritmica, :site_address_verifier, RitmicaDemo.Address)
 Application.put_env(:ritmica, :demo_home, true)
@@ -138,6 +146,14 @@ slug = "ritmica-demo"
       {:ok, _} = SiteAddresses.set_primary(operator.id, org.id, address.id)
       {:ok, _} = Publication.mark_ready(owner.id, org.id, page.revision)
       {:ok, _} = Publication.publish(operator.id, org.id, page.revision, "demo-publication")
+    end
+
+    credential = Repo.get_by!(Workplace.Credential, address: "owner@example.test")
+
+    if is_nil(credential.verified_recovery_phone) do
+      credential
+      |> Ecto.Changeset.change(verified_recovery_phone: "+12025550142")
+      |> Repo.update!()
     end
 
     {:ok, :ready}

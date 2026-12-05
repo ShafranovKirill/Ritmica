@@ -4,18 +4,18 @@
   data-source={Enum.join([@mode, @context.branch.id, @initial["local"], @initial["performer"]], ":")}
   data-initial-panel={if @mode == "book" && @initial["local"] && @initial["performer"], do: "service", else: "time"}>
 
-  <nav class="work-tabs booking-modes" aria-label="Действия со временем">
+  <nav class="work-tabs booking-modes" aria-label={gettext("Действия со временем")}>
     <SaladUI.Button.button
-      :for={{mode, label} <- [{"book", "Запись"}, {"break", "Перерыв"}]}
+      :for={{mode, label} <- [{"book", gettext("Запись")}, {"break", gettext("Перерыв")}]}
       type="button" class="work-button work-outline" phx-click="action" phx-target={@myself}
       phx-value-mode={mode} aria-pressed={@mode == mode}
     >{label}</SaladUI.Button.button>
   </nav>
 
-  <div :if={@mode == "book"} class="booking-panel-tabs" role="tablist" aria-label="Разделы записи">
-    <button :for={{panel, label} <- [{"time", "Время"}, {"service", "Услуги"}, {"customer", "Клиент"}]}
+  <div :if={@mode == "book"} class="booking-panel-tabs" role="tablist" aria-label={gettext("Разделы записи")}>
+    <SaladUI.Button.button :for={{panel, label} <- [{"time", gettext("Время")}, {"service", gettext("Услуги")}, {"customer", gettext("Клиент")}]}
       type="button" role="tab" data-booking-tab={panel} id={"#{@id}-tab-#{panel}"}
-      aria-controls={"#{@id}-panel-#{panel}"}>{label}</button>
+      aria-controls={"#{@id}-panel-#{panel}"}>{label}</SaladUI.Button.button>
   </div>
 
   <% selected_slot = List.first(selected_slots(assigns)) %>
@@ -25,110 +25,110 @@
       <input type="hidden" name="operation" value={@mode} />
       <input type="hidden" name="key" value={@key} />
       <section class="booking-section booking-time" id={"#{@id}-panel-time"} data-booking-panel="time" aria-labelledby="booking-time-heading">
-        <h3 id="booking-time-heading">Детали записи</h3>
-        <label class="work-field">
-          <span>Сотрудник</span>
-          <select name="entry[performer]" required>
-            <option value="">Выберите сотрудника</option>
+        <h3 id="booking-time-heading">{gettext("Детали записи")}</h3>
+        <SaladUI.Label.label class="work-field">
+          <span>{gettext("Сотрудник")}</span>
+          <RitmicaWeb.WorkplaceControls.native_select name="entry[performer]" required>
+            <option value="">{gettext("Выберите сотрудника")}</option>
             <option :for={person <- people(@context)} value={person.id} selected={@form["performer"] == to_string(person.id)}>{person.name}</option>
-          </select>
-        </label>
-        <label class="work-field">
-          <span>Дата</span>
+          </RitmicaWeb.WorkplaceControls.native_select>
+        </SaladUI.Label.label>
+        <SaladUI.Label.label class="work-field">
+          <span>{gettext("Дата")}</span>
           <SaladUI.Input.input type="date" name="entry[day]" value={@form["day"]} required />
-        </label>
+        </SaladUI.Label.label>
         <div class="booking-clock">
-          <label class="work-field">
-            <span>Начало</span>
-            <input type="time" name="entry[time]" value={@form["time"]} list={"#{@id}-times"} required />
-          </label>
+          <SaladUI.Label.label class="work-field">
+            <span>{gettext("Начало")}</span>
+            <SaladUI.Input.input type="time" name="entry[time]" value={@form["time"]} list={"#{@id}-times"} required />
+          </SaladUI.Label.label>
           <datalist id={"#{@id}-times"}>
             <option :for={slot <- @slots} value={clock(slot.starts_at, @context.branch)}></option>
           </datalist>
-          <label :if={@mode == "break"} class="work-field">
-            <span>Окончание</span>
+          <SaladUI.Label.label :if={@mode == "break"} class="work-field">
+            <span>{gettext("Окончание")}</span>
             <SaladUI.Input.input type="time" name="entry[end]" value={@form["end"]} required />
-          </label>
+          </SaladUI.Label.label>
           <div :if={@mode == "book"} class="work-field booking-end">
-            <span>Окончание</span>
+            <span>{gettext("Окончание")}</span>
             <output>{if selected_slot, do: clock(selected_slot.ends_at, @context.branch), else: "—"}</output>
           </div>
         </div>
         <% offsets = offset_options(assigns) %>
-        <label :if={offsets != []} class="work-field">
-          <span>Смещение от UTC</span>
-          <select name="entry[offset]" required>
-            <option value="">Выберите смещение</option>
+        <SaladUI.Label.label :if={offsets != []} class="work-field">
+          <span>{gettext("Смещение от UTC")}</span>
+          <RitmicaWeb.WorkplaceControls.native_select name="entry[offset]" required>
+            <option value="">{gettext("Выберите смещение")}</option>
             <option :for={offset <- offsets} value={DateTime.to_iso8601(offset)} selected={@form["offset"] == DateTime.to_iso8601(offset)}>{format_local(offset, @context.branch, "%z")}</option>
-          </select>
-        </label>
+          </RitmicaWeb.WorkplaceControls.native_select>
+        </SaladUI.Label.label>
         <p :if={selected_slot && (selected_slot.buffer_before_minutes > 0 || selected_slot.buffer_after_minutes > 0)} class="work-hint">
-          Буфер до и после услуги · {selected_slot.buffer_before_minutes} / {selected_slot.buffer_after_minutes} мин
+          {gettext("Буфер до и после услуги ·")} {selected_slot.buffer_before_minutes} / {selected_slot.buffer_after_minutes} {gettext("мин")}
         </p>
-        <p :if={@mode == "book" && @form["service"] not in [nil, ""] && @form["performer"] not in [nil, ""] && !selected_slot} class="booking-unavailable" role="status">На это время нет свободного окна.</p>
-        <label :if={@mode == "book" && @slots != [] && !selected_slot} class="work-field">
-          <span>Свободное время</span>
-          <select data-journal-time aria-label="Выбрать свободное начало">
-            <option value="">Выберите время</option>
+        <p :if={@mode == "book" && @form["service"] not in [nil, ""] && @form["performer"] not in [nil, ""] && !selected_slot} class="booking-unavailable" role="status">{gettext("На это время нет свободного окна.")}</p>
+        <SaladUI.Label.label :if={@mode == "book" && @slots != [] && !selected_slot} class="work-field">
+          <span>{gettext("Свободное время")}</span>
+          <RitmicaWeb.WorkplaceControls.native_select data-journal-time aria-label={gettext("Выбрать свободное начало")}>
+            <option value="">{gettext("Выберите время")}</option>
             <option :for={start <- Enum.uniq_by(@slots, &clock(&1.starts_at, @context.branch))} value={clock(start.starts_at, @context.branch)}>{clock(start.starts_at, @context.branch)}</option>
-          </select>
-        </label>
-        <label :if={@mode == "book"} class="work-field booking-comment">
-          <span>Комментарий к записи</span>
-          <textarea name="entry[comment]" rows="3" maxlength="5000">{@form["comment"]}</textarea>
-        </label>
+          </RitmicaWeb.WorkplaceControls.native_select>
+        </SaladUI.Label.label>
+        <SaladUI.Label.label :if={@mode == "book"} class="work-field booking-comment">
+          <span>{gettext("Комментарий к записи")}</span>
+          <RitmicaWeb.WorkplaceControls.textarea name="entry[comment]" rows="3" maxlength="5000" value={@form["comment"]} />
+        </SaladUI.Label.label>
       </section>
 
       <section :if={@mode == "book"} class="booking-section booking-services" id={"#{@id}-panel-service"} data-booking-panel="service" aria-labelledby="booking-services-heading">
-        <h3 id="booking-services-heading">Услуги</h3>
-        <label class="work-field">
-          <span class="work-sr-only">Поиск услуги</span>
-          <SaladUI.Input.input type="text" name="entry[service_query]" placeholder="Поиск по услугам" value={@form["service_query"]} phx-debounce="150" />
-        </label>
+        <h3 id="booking-services-heading">{gettext("Услуги")}</h3>
+        <SaladUI.Label.label class="work-field">
+          <span class="work-sr-only">{gettext("Поиск услуги")}</span>
+          <SaladUI.Input.input type="text" name="entry[service_query]" placeholder={gettext("Поиск по услугам")} value={@form["service_query"]} phx-debounce="150" />
+        </SaladUI.Label.label>
         <% matches = Enum.filter(services, fn {service, _} -> service_matches?(service, @form["service_query"]) end) %>
         <div class="booking-options" role="group" aria-labelledby="booking-services-heading">
-          <label :for={{service, offer} <- services}
+          <SaladUI.Label.label :for={{service, offer} <- services}
             :if={service_matches?(service, @form["service_query"]) || @form["service"] == to_string(service.id)}
             class="booking-option">
-            <input type="radio" name="entry[service]" value={service.id} checked={@form["service"] == to_string(service.id)} required />
-            <span><strong>{service.name}</strong><small>{service.duration_minutes} мин</small></span>
+            <RitmicaWeb.WorkplaceControls.input type="radio" name="entry[service]" value={service.id} checked={@form["service"] == to_string(service.id)} required />
+            <span><strong>{service.name}</strong><small>{service.duration_minutes} {gettext("мин")}</small></span>
             <span :if={@form["performer"] not in [nil, ""]} class="booking-price">{booking_price(offer.price_minor, offer.currency)}</span>
-          </label>
+          </SaladUI.Label.label>
         </div>
-        <p :if={matches == []} class="work-hint">{if services == [], do: "Доступных услуг нет.", else: "Услуги по запросу не найдены."}</p>
+        <p :if={matches == []} class="work-hint">{if services == [], do: gettext("Доступных услуг нет."), else: gettext("Услуги по запросу не найдены.")}</p>
       </section>
 
       <section :if={@mode == "book" && !@adding_customer} class="booking-section booking-customer" id={"#{@id}-panel-customer"} data-booking-panel="customer" aria-labelledby="booking-customer-heading">
         <div class="booking-section-header">
-          <h3 id="booking-customer-heading">Клиент</h3>
-          <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" phx-click="new-customer" phx-target={@myself}>Новый клиент</SaladUI.Button.button>
+          <h3 id="booking-customer-heading">{gettext("Клиент")}</h3>
+          <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" phx-click="new-customer" phx-target={@myself}>{gettext("Новый клиент")}</SaladUI.Button.button>
         </div>
-        <label class="work-field">
-          <span class="work-sr-only">Поиск клиента</span>
-          <SaladUI.Input.input type="text" name="entry[query]" value={@form["query"]} placeholder={if contact_access?(@context.organization), do: "Имя или полный телефон", else: "Поиск по имени"} maxlength="160" phx-debounce="200" />
-        </label>
+        <SaladUI.Label.label class="work-field">
+          <span class="work-sr-only">{gettext("Поиск клиента")}</span>
+          <SaladUI.Input.input type="text" name="entry[query]" value={@form["query"]} placeholder={if contact_access?(@context.organization), do: gettext("Имя или полный телефон"), else: gettext("Поиск по имени")} maxlength="160" phx-debounce="200" />
+        </SaladUI.Label.label>
         <div class="booking-options" role="group" aria-labelledby="booking-customer-heading">
-          <label :for={client <- Enum.uniq_by(Enum.reject([@selected_customer | @customers], &is_nil/1), & &1.id)} class="booking-option">
-            <input type="radio" name="entry[customer]" value={client.id} checked={@form["customer"] == to_string(client.id)} required />
+          <SaladUI.Label.label :for={client <- Enum.uniq_by(Enum.reject([@selected_customer | @customers], &is_nil/1), & &1.id)} class="booking-option">
+            <RitmicaWeb.WorkplaceControls.input type="radio" name="entry[customer]" value={client.id} checked={@form["customer"] == to_string(client.id)} required />
             <span><strong>{client.name}</strong><small :if={contact_access?(@context.organization) && Map.get(client, :phone)}>{client.phone}</small></span>
-          </label>
+          </SaladUI.Label.label>
         </div>
-        <p :if={@customers == []} class="work-hint">По этому запросу клиентов нет.</p>
+        <p :if={@customers == []} class="work-hint">{gettext("По этому запросу клиентов нет.")}</p>
       </section>
       <input :if={@mode == "book" && @adding_customer} type="hidden" name="entry[customer]" value={@form["customer"]} />
     </form>
 
     <section :if={@mode == "book" && @adding_customer} class="booking-section booking-customer" id={"#{@id}-panel-customer"} data-booking-panel="customer" aria-labelledby="booking-new-customer">
       <div class="booking-section-header">
-        <h3 id="booking-new-customer">Новый клиент</h3>
-        <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" phx-click="existing-customer" phx-target={@myself}>К поиску</SaladUI.Button.button>
+        <h3 id="booking-new-customer">{gettext("Новый клиент")}</h3>
+        <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" phx-click="existing-customer" phx-target={@myself}>{gettext("К поиску")}</SaladUI.Button.button>
       </div>
       <form id={"#{@id}-customer"} phx-submit="create-customer" phx-target={@myself} class="work-stack">
         <input type="hidden" name="customer_key" value={@customer_key} />
-        <label class="work-field"><span>Имя</span><SaladUI.Input.input name="customer[name]" required maxlength="160" /></label>
-        <label class="work-field"><span>Телефон</span><SaladUI.Input.input name="customer[phone]" type="tel" required maxlength="32" /></label>
+        <SaladUI.Label.label class="work-field"><span>{gettext("Имя")}</span><SaladUI.Input.input name="customer[name]" required maxlength="160" /></SaladUI.Label.label>
+        <SaladUI.Label.label class="work-field"><span>{gettext("Телефон")}</span><SaladUI.Input.input name="customer[phone]" type="tel" required maxlength="32" /></SaladUI.Label.label>
         <p :if={@customer_error} class="work-alert work-alert-error" role="alert">{@customer_error}</p>
-        <SaladUI.Button.button variant="outline" class="work-button work-outline" phx-disable-with="Создаём…">Создать и выбрать</SaladUI.Button.button>
+        <SaladUI.Button.button variant="outline" class="work-button work-outline" phx-disable-with={gettext("Создаём…")}>{gettext("Создать и выбрать")}</SaladUI.Button.button>
       </form>
     </section>
   </div>
@@ -136,9 +136,9 @@
     <div aria-live="polite">
       <p class="booking-unavailable" data-booking-validation hidden></p>
       <p :if={@choice_error || @error} role="alert" class="work-alert work-alert-error">{@error || @choice_error}</p>
-      <p :if={selected_slot && !@error && !@choice_error}><strong>{booking_price(selected_slot.price_minor, selected_slot.currency)}</strong> · {selected_slot.duration_minutes} мин</p>
+      <p :if={selected_slot && !@error && !@choice_error}><strong>{booking_price(selected_slot.price_minor, selected_slot.currency)}</strong> · {selected_slot.duration_minutes} {gettext("мин")}</p>
     </div>
-    <SaladUI.Button.button type="submit" form={"#{@id}-form"} class="work-button work-primary" phx-disable-with="Сохраняем…" data-booking-submit>{submit_label(@mode)}</SaladUI.Button.button>
+    <SaladUI.Button.button type="submit" form={"#{@id}-form"} class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")} data-booking-submit>{submit_label(@mode)}</SaladUI.Button.button>
   </footer>
 </div>
 </div>

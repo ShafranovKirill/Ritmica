@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.StudioLive.Editor do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
 
   alias Ritmica.{Organizations, Workplace}
@@ -9,7 +10,7 @@ defmodule RitmicaWeb.StudioLive.Editor do
   attr(:context, :map, required: true)
   attr(:save, :any, required: true)
   attr(:validate, :any, default: nil)
-  attr(:button, :string, default: "Сохранить")
+  attr(:button, :string, default: nil)
   attr(:track_changes, :boolean, default: true)
   attr(:danger, :boolean, default: false)
   slot(:inner_block, required: true)
@@ -23,7 +24,7 @@ defmodule RitmicaWeb.StudioLive.Editor do
       context={@context}
       save={@save}
       validate={@validate}
-      button={@button}
+      button={@button || gettext("Сохранить")}
       track_changes={@track_changes}
       danger={@danger}
       fields={@inner_block}
@@ -48,7 +49,7 @@ defmodule RitmicaWeb.StudioLive.Editor do
     >
       {render_slot(@fields, {@values, @errors})}
       <p :if={@notice} class="admin-error" role="alert">{@notice}</p>
-      <SaladUI.Button.button variant={if @danger, do: "destructive", else: "default"} class={["work-button", if(@danger, do: "work-danger", else: "work-primary")]} phx-disable-with={if @danger, do: "Отзываем…", else: "Сохраняем…"}>
+      <SaladUI.Button.button variant={if @danger, do: "destructive", else: "default"} class={["work-button", if(@danger, do: "work-danger", else: "work-primary")]} phx-disable-with={if @danger, do: gettext("Отзываем…"), else: gettext("Сохраняем…")}>
         {@button}
       </SaladUI.Button.button>
     </form>
@@ -62,7 +63,8 @@ defmodule RitmicaWeb.StudioLive.Editor do
         do: AdminFields.errors({:error, validate.(params)}),
         else: %{}
 
-    {:noreply, assign(socket, values: params, errors: errors, notice: nil)}
+    {:noreply,
+     assign(socket, values: Map.delete(params, "password"), errors: errors, notice: nil)}
   end
 
   def handle_event("save", params, socket) do
@@ -75,7 +77,11 @@ defmodule RitmicaWeb.StudioLive.Editor do
          true <- List.keymember?(StudioLive.sections(org), context.section, 0),
          {:ok, _} <- save.(params, org) do
       send(self(), {:studio_saved, context.scope})
-      {:noreply, socket |> clear() |> push_event("admin:saved", %{id: form_id})}
+
+      {:noreply,
+       socket
+       |> clear()
+       |> push_event("admin:saved", %{id: form_id, reset: Map.has_key?(params, "password")})}
     else
       {:error, :unauthenticated} -> {:noreply, redirect(socket, to: "/admin/sign-in")}
       {:error, reason} -> invalid(socket, params, reason)
@@ -91,7 +97,7 @@ defmodule RitmicaWeb.StudioLive.Editor do
 
     {:noreply,
      socket
-     |> assign(values: params, errors: errors, notice: notice)
+     |> assign(values: Map.delete(params, "password"), errors: errors, notice: notice)
      |> push_event("admin:invalid", %{id: socket.assigns.form_id})}
   end
 

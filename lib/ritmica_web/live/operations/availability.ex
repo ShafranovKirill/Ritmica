@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.OperationsLive.Availability do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1, options: 1]
@@ -8,7 +9,8 @@ defmodule RitmicaWeb.OperationsLive.Availability do
   alias Ritmica.Scheduling.Calendar
   alias RitmicaWeb.OperationsLive
 
-  @post_templates [classic: "Светлый", high_contrast: "Тёмный"]
+  defp localized_post_templates(),
+    do: [classic: gettext("Светлый"), high_contrast: gettext("Тёмный")]
 
   @impl true
   def mount(socket) do
@@ -141,7 +143,7 @@ defmodule RitmicaWeb.OperationsLive.Availability do
         case Waitlist.invite_sms(actor, org.id, entry.id, performer, time) do
           {:ok, _} ->
             send(self(), {:waitlist_delivery_changed, org.id, socket.assigns.data.branch.id})
-            assign(socket, notice: "Приглашение поставлено в очередь.")
+            assign(socket, notice: gettext("Приглашение поставлено в очередь."))
 
           error ->
             slot_failure(socket, error)
@@ -244,7 +246,7 @@ defmodule RitmicaWeb.OperationsLive.Availability do
         do: command("find-entry-slots", draft, socket),
         else: search_windows(socket, socket.assigns.filters)
 
-    assign(refreshed, notice: "Окно уже занято или недоступно. Выберите другое время.")
+    assign(refreshed, notice: gettext("Окно уже занято или недоступно. Выберите другое время."))
   end
 
   defp slot_failure(socket, error), do: failure(socket, error)
@@ -275,8 +277,10 @@ defmodule RitmicaWeb.OperationsLive.Availability do
   defp choice(raw, options),
     do: Enum.find_value(options, fn {key, _} -> if to_string(key) == raw, do: key end)
 
-  defp post_templates, do: @post_templates
-  defp post_template(params), do: choice(params["template"], @post_templates) || :classic
+  defp post_templates, do: localized_post_templates()
+
+  defp post_template(params),
+    do: choice(params["template"], localized_post_templates()) || :classic
 
   defp choices(options), do: Enum.map(options, fn {key, label} -> {label, key} end)
 
@@ -288,12 +292,15 @@ defmodule RitmicaWeb.OperationsLive.Availability do
   defp failure(socket, {:error, reason}, draft \\ nil),
     do: assign(socket, notice: message(reason), draft: draft || socket.assigns.draft)
 
-  defp message(:outside_period), do: "Выберите день в пределах периода запроса."
-  defp message(:select_windows), do: "Выберите от 1 до 20 окон."
-  defp message(:invalid_selection), do: "Проверьте выбранные значения и диапазон дат."
-  defp message(:form_unpublished), do: "Для приглашения требуется опубликованная форма записи."
-  defp message(:channel_unavailable), do: "SMS-канал или телефон клиента недоступен."
-  defp message(:forbidden), do: "Операция недоступна для вашей роли."
-  defp message(:offline), do: "Не удалось загрузить данные. Повторите попытку."
-  defp message(_), do: "Операцию не удалось выполнить. Повторите попытку."
+  defp message(:outside_period), do: gettext("Выберите день в пределах периода запроса.")
+  defp message(:select_windows), do: gettext("Выберите от 1 до 20 окон.")
+  defp message(:invalid_selection), do: gettext("Проверьте выбранные значения и диапазон дат.")
+
+  defp message(:form_unpublished),
+    do: gettext("Для приглашения требуется опубликованная форма записи.")
+
+  defp message(:channel_unavailable), do: gettext("SMS-канал или телефон клиента недоступен.")
+  defp message(:forbidden), do: gettext("Операция недоступна для вашей роли.")
+  defp message(:offline), do: gettext("Не удалось загрузить данные. Повторите попытку.")
+  defp message(_), do: gettext("Операцию не удалось выполнить. Повторите попытку.")
 end

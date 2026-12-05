@@ -84,9 +84,9 @@
   const navigation = document.querySelector("[data-booking-navigation]");
   const stage = root.querySelector("[data-booking-stage]");
   const notice = root.querySelector("[data-booking-status]");
-  const labels = {name: t("Имя"), phone: t("Телефон"), email: t("Email для уведомлений"), comment: t("Комментарий")};
+  const labels = {name: t("Имя"), phone: t("Телефон"), email: t("Почта для уведомлений"), comment: t("Комментарий")};
   const consentLabels = {analytics: t("Согласие на аналитику"), marketing: t("Согласие на маркетинг")};
-  const providers = {sms: "SMS", call: t("Звонок"), vk: "VK ID", telegram: "Telegram Login", email: "Email"};
+  const providers = {sms: "SMS", call: t("Звонок"), vk: "VK ID", telegram: "Telegram Login", email: t("Почта")};
   const unique = (items, key) => [...new Map(items.map(item => [item[key], item])).values()];
   const entity = (items, key) => unique(items.map(item => item[key]), "id");
   const lookup = (key, id) => entity(offers, key).find(item => item.id === id);
@@ -372,7 +372,7 @@
       invalid_transition: t("Эта запись уже изменилась. Откройте актуальный список."),
       invalid_preselection: t("Эта услуга больше недоступна для онлайн-записи."),
       consent_required: t("Проверьте обязательные согласия."),
-      email_required: t("Подтвердите email для уведомлений."),
+      email_required: t("Подтвердите почту для уведомлений."),
       comment_required: t("Заполните комментарий к записи."),
       invalid_phone: t("Проверьте номер телефона."),
       invalid_input: t("Проверьте введённые данные."),
@@ -1865,7 +1865,7 @@
       pending(button, async () => {
         const needsEmail = content.fields.some(field => field.key === "email" && field.required);
         if (needsEmail && !emailVerified) {
-          setStatus(t("Подтвердите email для уведомлений."));
+          setStatus(t("Подтвердите почту для уведомлений."));
           return;
         }
         const payload = {name: details.name, phone: details.phone, consents: agreements, requests: requests()};
@@ -2036,7 +2036,7 @@
   }
 
   function emailControls() {
-    const box = node("fieldset", {class: "booking-stack"}, [node("legend", {}, [t("Email для уведомлений")])]);
+    const box = node("fieldset", {class: "booking-stack"}, [node("legend", {}, [t("Почта для уведомлений")])]);
     if (emailVerified) {
       box.append(node("p", {}, [t("Адрес подтверждён")]), action(t("Изменить адрес"), () => {
         emailVerified = false;
@@ -2050,7 +2050,7 @@
     box.append(email, node("label", {class: "booking-check"}, [consent, t("Получать письма об этой записи")]),
       action(t("Отправить код"), event => pending(event.currentTarget, async () => {
         if (!details.email || !consent.checked || !email.querySelector("input").reportValidity()) {
-          setStatus(t("Укажите email и подтвердите согласие на служебные письма."));
+          setStatus(t("Укажите почту и подтвердите согласие получать письма о записи."));
           return;
         }
         await flow();
@@ -2059,7 +2059,7 @@
       })));
     if (emailAttempt) {
       const code = input("emailCode", t("Код из письма"), {inputmode: "numeric", autocomplete: "one-time-code"});
-      box.append(code, action(t("Подтвердить email"), event => pending(event.currentTarget, async () => {
+      box.append(code, action(t("Подтвердить почту"), event => pending(event.currentTarget, async () => {
         await api("/contact/email/verify", {id: emailAttempt.id, code: details.emailCode});
         emailVerified = true;
         emailAttempt = null;
@@ -2135,9 +2135,9 @@
   }
 
   function emailLogin(back, done) {
-    const confirmation = input("loginEmail", "Email", {type: "email", autocomplete: "email"});
+    const confirmation = input("loginEmail", t("Почта"), {type: "email", autocomplete: "email"});
     const purpose = "login";
-    show("login", t("Вход по email"), [confirmation, node("div", {class: "booking-actions"}, [
+    show("login", t("Вход по почте"), [confirmation, node("div", {class: "booking-actions"}, [
       action(t("Отправить код"), event => pending(event.currentTarget, async () => {
         if (!confirmation.querySelector("input").reportValidity() || !details.loginEmail) return;
         const request = await api("/login/email", {purpose, email: details.loginEmail});

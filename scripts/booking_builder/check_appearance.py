@@ -1,4 +1,5 @@
 """Browser acceptance for the appearance editor and shared booking renderer."""
+import secrets
 import argparse
 import json
 import re
@@ -102,15 +103,17 @@ with sync_playwright() as playwright:
         if not session.exists():
             mail = args.work / "owner-code"
             mail.unlink(missing_ok=True)
-            page.goto(args.origin + "/admin/sign-in")
-            page.get_by_label("Рабочий email").fill("stage3-owner@example.test")
-            page.get_by_role("button", name="Отправить код").click()
-            expect(page.get_by_label("Одноразовый код")).to_be_visible()
+            page.goto(args.origin + "/admin/register")
+            page.get_by_label("Почта").fill("stage3-owner@example.test")
+            page.get_by_role("button", name="Получить код").click()
+            expect(page.get_by_label("Код подтверждения")).to_be_visible()
             for _ in range(100):
                 if mail.exists():
                     break
                 time.sleep(.1)
-            page.get_by_label("Одноразовый код").fill(re.search(r"\b\d{6}\b", mail.read_text()).group())
+            page.get_by_label("Код подтверждения").fill(re.search(r"\b\d{6}\b", mail.read_text()).group())
+            page.get_by_role("button", name="Далее", exact=True).click()
+            page.get_by_label("Новый пароль").fill(secrets.token_urlsafe(24))
             page.locator("form[action='/admin/verify'] button[type=submit], form[action='/admin/verify'] button").first.click()
             page.wait_for_url("**/admin/**")
             context.storage_state(path=session)

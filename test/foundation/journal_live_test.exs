@@ -31,7 +31,13 @@ defmodule Ritmica.JournalLiveTest do
              |> follow_redirect(conn)
 
     render_change(form(waiting, "#wait-customer-search"), %{"query" => "Клиент"})
-    assert has_element?(waiting, ~s(main a[href="#{journal}"]), "Вернуться в журнал")
+
+    assert has_element?(
+             waiting,
+             ~s(.admin-page-heading a[href="#{journal}"]),
+             "Вернуться в журнал"
+           )
+
     assert {:ok, view, _} = live(conn, journal)
 
     assert {:ok, windows, _} =
@@ -48,12 +54,17 @@ defmodule Ritmica.JournalLiveTest do
       "service_id" => to_string(s.service.id)
     })
 
-    assert has_element?(windows, ~s(main a[href="#{journal}"]), "Вернуться в журнал")
+    assert has_element?(
+             windows,
+             ~s(.admin-page-heading a[href="#{journal}"]),
+             "Вернуться в журнал"
+           )
+
     refute has_element?(windows, "#window-suggested-day")
 
     assert {:ok, _, _} =
              windows
-             |> element(~s(main a[href="#{journal}"]), "Вернуться в журнал")
+             |> element(~s(.admin-page-heading a[href="#{journal}"]), "Вернуться в журнал")
              |> render_click()
              |> follow_redirect(conn, journal)
 
@@ -249,8 +260,8 @@ defmodule Ritmica.JournalLiveTest do
     day = Date.add(Date.beginning_of_week(s.day), 4)
     path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
 
-    {:ok, view, _} =
-      live(staff_conn(s.owner, "weekly-employee@example.test"), "#{path}?day=#{day}")
+    conn = staff_conn(s.owner, "weekly-employee@example.test")
+    {:ok, view, _} = live(conn, "#{path}?day=#{day}")
 
     read_grid = fn ->
       view
@@ -294,7 +305,7 @@ defmodule Ritmica.JournalLiveTest do
     render_patch(view, "#{path}?day=#{day}&staff=#{trainer.id},#{other.id}&view=week")
     assert %{"view" => "day"} = read_grid.()
     render_patch(view, "#{path}?day=#{day}&staff=#{trainer.id}&view=day")
-    assert %{"view" => "day"} = read_grid.()
+    assert %{"view" => "week", "day" => ^monday} = read_grid.()
     assert has_element?(view, "details[id^=sidebar-staff-][open]")
     assert has_element?(view, ".sidebar-person > a[aria-current=true]", trainer.name)
     refute has_element?(view, ".sidebar-person > a[aria-current=true]", other.name)
@@ -306,7 +317,7 @@ defmodule Ritmica.JournalLiveTest do
 
     assert has_element?(
              view,
-             ".sidebar-person > a[href*='day=#{today}'][href*='view=day']",
+             ".sidebar-person > a[href*='day=#{day}'][href*='view=week']",
              trainer.name
            )
 
@@ -319,6 +330,19 @@ defmodule Ritmica.JournalLiveTest do
     render_patch(view, "#{path}?day=#{today}&staff=#{trainer.id}&view=list")
     assert has_element?(view, ".sidebar-person > a[aria-current=true]", trainer.name)
     assert has_element?(view, "ritmica-calendar[data-journal*='view=list']")
+
+    {:ok, employee_week, _} =
+      view
+      |> element(".sidebar-person > a", other.name)
+      |> render_click()
+      |> follow_redirect(conn)
+
+    assert has_element?(employee_week, ".sidebar-person > a[aria-current=true]", other.name)
+
+    assert has_element?(
+             employee_week,
+             "ritmica-calendar[data-week-start='#{Date.beginning_of_week(today)}']"
+           )
   end
 
   test "journal creation keeps the losing draft and relocation uses the visit revision" do

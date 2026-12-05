@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.SiteLive do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
@@ -108,8 +109,8 @@ defmodule RitmicaWeb.SiteLive do
 
       notice =
         if current && current.id == result.version,
-          do: "Версия #{current.number} опубликована.",
-          else: "Выпуск уже был выполнен. Проверьте текущую версию."
+          do: gettext("Версия %{current_number} опубликована.", current_number: current.number),
+          else: gettext("Выпуск уже был выполнен. Проверьте текущую версию.")
 
       {:noreply, assign(socket, notice: notice)}
     else
@@ -150,7 +151,9 @@ defmodule RitmicaWeb.SiteLive do
     with {:ok, version} <- id_param(raw),
          {:ok, _} <- SiteReview.rollback(preview, actor, org, version) do
       {:noreply,
-       socket |> refresh() |> assign(version_preview: nil, notice: "Версия восстановлена.")}
+       socket
+       |> refresh()
+       |> assign(version_preview: nil, notice: gettext("Версия восстановлена."))}
     else
       error -> outcome(socket, error)
     end
@@ -166,7 +169,11 @@ defmodule RitmicaWeb.SiteLive do
         {:noreply,
          socket
          |> refresh()
-         |> assign(site_review: nil, version_preview: nil, notice: "Форма снята с публикации.")}
+         |> assign(
+           site_review: nil,
+           version_preview: nil,
+           notice: gettext("Форма снята с публикации.")
+         )}
 
       error ->
         outcome(socket, error)
@@ -197,7 +204,7 @@ defmodule RitmicaWeb.SiteLive do
               data: nil,
               site_review: nil,
               version_preview: nil,
-              notice: "Объект недоступен."
+              notice: gettext("Объект недоступен.")
             )
         end
 
@@ -255,13 +262,13 @@ defmodule RitmicaWeb.SiteLive do
     do: Enum.all?([address.ownership, address.dns, address.https], &(&1 == :verified))
 
   defp outcome(socket, {:ok, _}),
-    do: {:noreply, socket |> refresh() |> assign(notice: "Сохранено.")}
+    do: {:noreply, socket |> refresh() |> assign(notice: gettext("Сохранено."))}
 
   defp outcome(socket, {:error, reason}) do
     {:noreply, socket |> refresh() |> assign(notice: error_text(reason))}
   end
 
-  defp error_text({:stale, _}), do: "Данные изменились. Откройте актуальную версию."
+  defp error_text({:stale, _}), do: gettext("Данные изменились. Откройте актуальную версию.")
 
   defp error_text(reason)
        when reason in [
@@ -274,15 +281,18 @@ defmodule RitmicaWeb.SiteLive do
             ],
        do: SiteAddresses.error_message(reason)
 
-  defp error_text(:version_unavailable), do: "Откройте нужную версию и повторите действие."
+  defp error_text(:version_unavailable),
+    do: gettext("Откройте нужную версию и повторите действие.")
 
   defp error_text(:invalid_individual_selection),
     do: Ritmica.Publication.IndividualScenario.release_error()
 
-  defp error_text(:publication_not_ready), do: "Эта ревизия ещё не согласована."
+  defp error_text(:publication_not_ready), do: gettext("Эта ревизия ещё не согласована.")
 
   defp error_text(reason),
-    do: Ritmica.Publication.ConditionalPaths.error_message(reason) || "Проверьте данные операции."
+    do:
+      Ritmica.Publication.ConditionalPaths.error_message(reason) ||
+        gettext("Проверьте данные операции.")
 
   defp id_param(raw) do
     case id(raw) do

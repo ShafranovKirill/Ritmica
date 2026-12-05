@@ -1,91 +1,92 @@
 <.shell actor={@actor} work_token={@work_token} data={@data} params={@params} error={@load_error || @error || @calculation.error}>
+  <:header>
+    <AdminFields.page_header :if={@data} title={@data.title}>
+      <:action :if={@data.section == :payroll_rules}>
+        <.link id="payroll-add-rule" patch={target(@data, %{"new" => "1"})} class="work-button work-primary">
+          {gettext("Добавить правило")}
+        </.link>
+      </:action>
+    </AdminFields.page_header>
+  </:header>
   <div :if={@data} class="admin-stack">
-    <% %{section: section, org: org, branch: branch} = @data %>
-          <AdminFields.page_header title={@data.title} context={org.name}>
-            <:action :if={section == :payroll_rules}>
-              <.link id="payroll-add-rule" patch={target(@data, %{"new" => "1"})} class="work-button work-primary">
-                Добавить правило
-              </.link>
-            </:action>
-          </AdminFields.page_header>
+    <% %{section: section, branch: branch} = @data %>
 
-    <.tabs organization={org} branch_id={branch && branch.id} section={section} params={@params} />
     <.filter_form branch={branch} section={section} data={@data} draft={@draft} params={@params} />
     <Calculation.form :if={section == :payroll_calculation && @data.content} state={@calculation} data={@data} />
 
-          <section :if={section == :payroll_rules} class="work-card admin-card admin-stack">
-            <p :if={@data.rules == []} class="work-empty">Правил пока нет.</p>
+          <SaladUI.Card.card :if={section == :payroll_rules} class="work-card admin-card admin-stack">
+            <p :if={@data.rules == []} class="work-empty">{gettext("Правил пока нет.")}</p>
             <div :if={@data.rules != []} class="report-table">
-              <table id="payroll-rules">
-                <thead><tr><th scope="col">Правило</th><th scope="col">База</th><th scope="col">Действует с</th><th scope="col">Действует по</th><th scope="col">Описание</th></tr></thead>
-                <tbody>
-                  <tr :for={rule <- @data.rules}>
-                    <th scope="row">{rule.name}</th><td>Ручная сумма</td><td>{rule.starts_on}</td>
-                    <td>{rule.ends_on || "Бессрочно"}</td><td>{rule.description || "—"}</td>
-                  </tr>
-                </tbody>
-              </table>
+              <SaladUI.Table.table id="payroll-rules">
+                <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Правило")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("База")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Действует с")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Действует по")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Описание")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
+                <SaladUI.Table.table_body>
+                  <SaladUI.Table.table_row :for={rule <- @data.rules}>
+                    <SaladUI.Table.table_head {%{scope: "row"}}>{rule.name}</SaladUI.Table.table_head><SaladUI.Table.table_cell>{gettext("Ручная сумма")}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{rule.starts_on}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell>{rule.ends_on || gettext("Бессрочно")}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{rule.description || "—"}</SaladUI.Table.table_cell>
+                  </SaladUI.Table.table_row>
+                </SaladUI.Table.table_body>
+              </SaladUI.Table.table>
             </div>
-          </section>
+          </SaladUI.Card.card>
 
-          <section :if={section == :payroll_history && @data.content} class="work-card admin-card admin-stack">
-            <p class="work-hint">Здесь хранятся расчёты. Выплаты проводятся отдельно.</p>
-            <p :if={@data.content.statements == []} class="work-empty">За этот расчётный период ревизий пока нет.</p>
+          <SaladUI.Card.card :if={section == :payroll_history && @data.content} class="work-card admin-card admin-stack">
+            <p class="work-hint">{gettext("Здесь хранятся расчёты. Выплаты проводятся отдельно.")}</p>
+            <p :if={@data.content.statements == []} class="work-empty">{gettext("За этот расчётный период ревизий пока нет.")}</p>
             <div :if={@data.content.statements != []} class="report-table">
-              <table id="payroll-history">
-                <thead><tr><th scope="col">Сотрудник</th><th scope="col">Ревизия</th><th scope="col">Итог</th><th scope="col">Валюта</th></tr></thead>
-                <tbody>
-                  <tr :for={row <- @data.content.statements} id={"payroll-revision-#{row.id}"}>
-                    <th scope="row">
+              <SaladUI.Table.table id="payroll-history">
+                <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Сотрудник")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Ревизия")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Итог")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Валюта")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
+                <SaladUI.Table.table_body>
+                  <SaladUI.Table.table_row :for={row <- @data.content.statements} id={"payroll-revision-#{row.id}"}>
+                    <SaladUI.Table.table_head {%{scope: "row"}}>
                       <.link id={"payroll-open-#{row.id}"} patch={target(@data, Map.put(period_link(@data), "revision", row.id))} class="work-inline-link">
                         {performer_name(@data.content, row.performer_id)}
                       </.link>
-                    </th>
-                    <td>{row.revision}</td><td>{money(row.total_minor, row.currency)}</td><td>{row.currency}</td>
-                  </tr>
-                </tbody>
-              </table>
+                    </SaladUI.Table.table_head>
+                    <SaladUI.Table.table_cell>{row.revision}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{money(row.total_minor, row.currency)}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{row.currency}</SaladUI.Table.table_cell>
+                  </SaladUI.Table.table_row>
+                </SaladUI.Table.table_body>
+              </SaladUI.Table.table>
             </div>
-          </section>
+          </SaladUI.Card.card>
 
           <% rule_open = section == :payroll_rules && @params["new"] == "1" %>
           <% revision = if section == :payroll_history && @data.content, do: Enum.find(@data.content.statements, &(&1.id == id(@params["revision"]))) %>
-          <dialog :if={rule_open || revision} id="payroll-sheet" class="work-sheet report-sheet" phx-hook="GroupSheet"
+          <RitmicaWeb.WorkplaceControls.dialog :if={rule_open || revision} id="payroll-sheet" class="work-sheet report-sheet" phx-hook="GroupSheet"
             phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")} aria-labelledby="payroll-sheet-title"
             data-return-focus={if rule_open, do: "payroll-add-rule", else: "payroll-open-#{revision.id}"}>
             <header class="work-sheet-heading">
-              <h2 id="payroll-sheet-title">{if rule_open, do: "Новое правило", else: "Ревизия #{revision.revision}"}</h2>
+              <h2 id="payroll-sheet-title">{if rule_open, do: gettext("Новое правило"), else: gettext("Ревизия %{revision_revision}", revision_revision: revision.revision)}</h2>
               <.link data-group-close="true" patch={target(@data, if(rule_open, do: %{}, else: period_link(@data)))}
-                class="journal-control journal-icon-control" aria-label="Закрыть">×</.link>
+                class="journal-control journal-icon-control" aria-label={gettext("Закрыть")}>×</.link>
             </header>
             <div class="work-sheet-body admin-stack">
               <p :if={@error && rule_open} class="work-alert" role="alert">{@error}</p>
               <form :if={rule_open} id="payroll-rule-form" phx-submit="save-rule" class="admin-stack">
-                <.field name="name" label="Название" value={@draft["name"]} error={@errors["name"]} maxlength="120" required />
-                <.field name="basis" label="База расчёта" type="select" options={[{"Ручная сумма", "manual"}]} value="manual" />
+                <.field name="name" label={gettext("Название")} value={@draft["name"]} error={@errors["name"]} maxlength="120" required />
+                <.field name="basis" label={gettext("База расчёта")} type="select" options={[{gettext("Ручная сумма"), "manual"}]} value="manual" />
                 <div class="report-filters">
-                  <.field name="starts_on" label="Действует с" type="date" value={@draft["starts_on"] || to_string(local_today(branch))}
+                  <.field name="starts_on" label={gettext("Действует с")} type="date" value={@draft["starts_on"] || to_string(local_today(branch))}
                     error={@errors["starts_on"]} required />
-                  <.field name="ends_on" label="Действует по" type="date" value={@draft["ends_on"]} error={@errors["ends_on"]} />
+                  <.field name="ends_on" label={gettext("Действует по")} type="date" value={@draft["ends_on"]} error={@errors["ends_on"]} />
                 </div>
-                <.field name="description" label="Описание" type="textarea" value={@draft["description"]} error={@errors["description"]} maxlength="1000" />
-                <button class="work-button work-primary" phx-disable-with="Сохраняем…">Сохранить правило</button>
+                <.field name="description" label={gettext("Описание")} type="textarea" value={@draft["description"]} error={@errors["description"]} maxlength="1000" />
+                <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Сохранить правило")}</SaladUI.Button.button>
               </form>
               <div :if={revision} class="admin-stack">
                 <p>{performer_name(@data.content, revision.performer_id)} · {revision.starts_on} — {revision.ends_on}</p>
                 <p class="work-hint">
-                  {get_in(revision.adjustments, ["rule", "name"]) || "Ручная база"} · версия формулы {revision.rule_version}
+                  {get_in(revision.adjustments, ["rule", "name"]) || gettext("Ручная база")} {gettext("· версия формулы")} {revision.rule_version}
                 </p>
                 <Calculation.payroll_breakdown base={revision.base_minor} total={revision.total_minor} currency={revision.currency}
                   items={Map.get(revision.adjustments, "items", [])} />
                 <ul :if={revision.adjustments["items"] != []} class="payroll-reasons">
                   <li :for={item <- revision.adjustments["items"]}>
-                    <strong>{if item["kind"] == "bonus", do: "Премия", else: "Штраф"} · {money(item["amount_minor"], revision.currency)}</strong>
+                    <strong>{if item["kind"] == "bonus", do: gettext("Премия"), else: gettext("Штраф")} · {money(item["amount_minor"], revision.currency)}</strong>
                     <span>{item["reason"]}</span>
                   </li>
                 </ul>
               </div>
             </div>
-          </dialog>
+          </RitmicaWeb.WorkplaceControls.dialog>
   </div>
 </.shell>

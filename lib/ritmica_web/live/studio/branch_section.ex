@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.StudioLive.BranchSection do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
   import RitmicaWeb.StudioLive.Editor, only: [editor: 1, value: 3]
@@ -13,15 +14,18 @@ defmodule RitmicaWeb.StudioLive.BranchSection do
   attr(:data, :map, required: true)
   attr(:context, :map, required: true)
   attr(:params, :map, required: true)
+  attr(:network, :boolean, required: true)
   attr(:zones, :list, required: true)
   def section(assigns), do: branch_section(assigns)
 
-  @branch_fields [
-    {"name", "Название", "text"},
-    {"time_zone", "Часовой пояс IANA", "text"},
-    {"address", "Адрес", "text"}
-  ]
-  defp branch_fields, do: @branch_fields
+  defp localized_branch_fields(),
+    do: [
+      {"name", gettext("Название"), "text"},
+      {"time_zone", gettext("Часовой пояс IANA"), "text"},
+      {"address", gettext("Адрес"), "text"}
+    ]
+
+  defp branch_fields, do: localized_branch_fields()
 
   defp save_branch(actor, org, branch, params) do
     attrs = Map.take(params, ~w(name address time_zone))

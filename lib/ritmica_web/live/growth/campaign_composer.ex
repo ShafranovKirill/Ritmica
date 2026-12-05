@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.GrowthLive.CampaignComposer do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1, options: 1]
@@ -22,32 +23,32 @@ defmodule RitmicaWeb.GrowthLive.CampaignComposer do
     ~H"""
     <div class="admin-stack">
       <p :if={@error} class="work-alert" role="alert">{@error}</p>
-      <p :if={@segments == []} class="work-empty">Сначала сохраните сегмент.</p>
+      <p :if={@segments == []} class="work-empty">{gettext("Сначала сохраните сегмент.")}</p>
       <form :if={@segments != [] && !@preview} id="growth-campaign" phx-submit="preview" phx-target={@myself} class="admin-stack">
-        <.field name="segment" label="Сегмент" type="select" value={@draft["segment"]} options={[{"Выберите сегмент", ""} | options(@segments)]} required />
-        <.field name="channel" label="Канал" type="select" value={@draft["channel"] || "sms"} options={@channels} required />
-        <.field name="body" label="Сообщение" type="textarea" value={@draft["body"]} maxlength="500" required />
-        <button class="work-button work-primary">Проверить аудиторию</button>
+        <.field name="segment" label={gettext("Сегмент")} type="select" value={@draft["segment"]} options={[{gettext("Выберите сегмент"), ""} | options(@segments)]} required />
+        <.field name="channel" label={gettext("Канал")} type="select" value={@draft["channel"] || "sms"} options={@channels} required />
+        <.field name="body" label={gettext("Сообщение")} type="textarea" value={@draft["body"]} maxlength="500" required />
+        <SaladUI.Button.button class="work-button work-primary">{gettext("Проверить аудиторию")}</SaladUI.Button.button>
       </form>
-      <section :if={@preview} class="work-card admin-card admin-stack" id="growth-preview">
-        <h3>Предпросмотр рассылки</h3>
+      <SaladUI.Card.card :if={@preview} class="work-card admin-card admin-stack" id="growth-preview">
+        <h3>{gettext("Предпросмотр рассылки")}</h3>
         <p class="work-hint">{label(options(@segments), @preview.segment)} · {label(@channels, @preview.channel)}</p>
         <p class="growth-message">{@preview.body}</p>
         <dl class="growth-metrics">
-          <div><dt>К отправке</dt><dd>{Map.get(@preview.counts, nil, 0)}</dd></div>
-          <div><dt>Нет согласия на маркетинг</dt><dd>{Map.get(@preview.counts, "consent", 0)}</dd></div>
-          <div><dt>Нет доступного адресата</dt><dd>{Map.get(@preview.counts, "destination", 0)}</dd></div>
+          <div><dt>{gettext("К отправке")}</dt><dd>{Map.get(@preview.counts, nil, 0)}</dd></div>
+          <div><dt>{gettext("Нет согласия на маркетинг")}</dt><dd>{Map.get(@preview.counts, "consent", 0)}</dd></div>
+          <div><dt>{gettext("Нет доступного адресата")}</dt><dd>{Map.get(@preview.counts, "destination", 0)}</dd></div>
         </dl>
         <p :if={!@preview.enabled} class="work-alert" role="status">{message(@preview.channel_error)}</p>
-        <p :if={length(@preview.rows) > 1000} class="work-alert" role="status">В сегменте больше 1000 клиентов. Уточните условия отбора.</p>
+        <p :if={length(@preview.rows) > 1000} class="work-alert" role="status">{gettext("В сегменте больше 1000 клиентов. Уточните условия отбора.")}</p>
         <div class="admin-actions">
-          <button :if={@preview.enabled && length(@preview.rows) <= 1000} type="button" id="growth-launch" phx-click="launch" phx-target={@myself}
-            class="work-button work-primary" phx-disable-with="Запускаем…">
-            Запустить для {Map.get(@preview.counts, nil, 0)}
-          </button>
-          <button type="button" phx-click="edit-campaign" phx-target={@myself} class="work-button work-outline">Изменить</button>
+          <SaladUI.Button.button :if={@preview.enabled && length(@preview.rows) <= 1000} type="button" id="growth-launch" phx-click="launch" phx-target={@myself}
+            class="work-button work-primary" phx-disable-with={gettext("Запускаем…")}>
+            {gettext("Запустить для")} {Map.get(@preview.counts, nil, 0)}
+          </SaladUI.Button.button>
+          <SaladUI.Button.button type="button" phx-click="edit-campaign" phx-target={@myself} class="work-button work-outline">{gettext("Изменить")}</SaladUI.Button.button>
         </div>
-      </section>
+      </SaladUI.Card.card>
     </div>
     """
   end

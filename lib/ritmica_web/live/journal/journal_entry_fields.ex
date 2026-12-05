@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.JournalEntryFields do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   alias Ritmica.Scheduling.Calendar
 
   def request(ctx, form) do
@@ -105,56 +106,62 @@ defmodule RitmicaWeb.JournalEntryFields do
 
   def error_message({:unavailable, rows}, branch) do
     times = Enum.map_join(rows, ", ", &format_local(&1.starts_at, branch, "%d.%m %H:%M"))
-    "Время уже занято или недоступно: #{times}. Выберите другое время."
+    gettext("Время уже занято или недоступно: %{times}. Выберите другое время.", times: times)
   end
 
   def error_message({:stale, _}, _),
-    do: "Визит изменился. Откройте действие заново и сверьте данные."
+    do: gettext("Визит изменился. Откройте действие заново и сверьте данные.")
 
   def error_message({:ambiguous_or_missing_local_time, days}, _),
-    do: "Проверьте местное время в эти даты: #{Enum.join(days, ", ")}."
+    do: gettext("Проверьте местное время в эти даты: %{value1}.", value1: Enum.join(days, ", "))
 
   def error_message(%Ecto.Changeset{}, _),
-    do: "Проверьте заполненные поля, включая формат телефона."
+    do: gettext("Проверьте заполненные поля, включая формат телефона.")
 
-  def error_message(:same_slot, _), do: "Выберите другое время или исполнителя."
+  def error_message(:same_slot, _), do: gettext("Выберите другое время или исполнителя.")
 
   def error_message(:break_unavailable, _),
-    do: "Выберите свободный интервал в пределах одной смены и даты."
+    do: gettext("Выберите свободный интервал в пределах одной смены и даты.")
 
-  def error_message(:invalid_performer, _), do: "Сначала выберите исполнителя."
-  def error_message(:invalid_reason, _), do: "Укажите основание длиной до 255 символов."
+  def error_message(:invalid_performer, _), do: gettext("Сначала выберите исполнителя.")
+  def error_message(:invalid_reason, _), do: gettext("Укажите основание длиной до 255 символов.")
 
   def error_message(:invalid_recurrence, _),
-    do: "Укажите дату, время, интервал от 1 до 52 недель и от 1 до 104 повторений."
+    do: gettext("Укажите дату, время, интервал от 1 до 52 недель и от 1 до 104 повторений.")
 
-  def error_message(:preview_required, _), do: "Проверьте даты и выберите время без конфликтов."
+  def error_message(:preview_required, _),
+    do: gettext("Проверьте даты и выберите время без конфликтов.")
 
   def error_message(:stale_preview, _),
-    do: "Условия изменились. Выполните предварительный расчёт снова."
+    do: gettext("Условия изменились. Выполните предварительный расчёт снова.")
 
-  def error_message(:unavailable, _), do: "Место уже занято или недоступно."
+  def error_message(:unavailable, _), do: gettext("Место уже занято или недоступно.")
 
   def error_message(:ambiguous_time, _),
-    do: "Выберите смещение часового пояса для этого времени."
+    do: gettext("Выберите смещение часового пояса для этого времени.")
 
-  def error_message(:missing_time, _), do: "Такого местного времени в эту дату нет."
+  def error_message(:missing_time, _), do: gettext("Такого местного времени в эту дату нет.")
 
   def error_message(:payment_adjustment_required, _),
-    do: "Для переноса оплаченного визита выберите равнозначную запись до его начала."
+    do: gettext("Для переноса оплаченного визита выберите равнозначную запись до его начала.")
 
   def error_message(:payment_pending, _),
-    do: "Перенос доступен после сверки платежа."
+    do: gettext("Перенос доступен после сверки платежа.")
 
-  def error_message(:reconciliation_required, _), do: "Для исправления дождитесь сверки платежа."
-  def error_message(:too_early, _), do: "Действие пока недоступно по времени визита."
+  def error_message(:reconciliation_required, _),
+    do: gettext("Для исправления дождитесь сверки платежа.")
+
+  def error_message(:too_early, _), do: gettext("Действие пока недоступно по времени визита.")
 
   def error_message(:idempotency_conflict, _),
-    do: "Команда уже принята с другими данными. Откройте действие заново."
+    do: gettext("Команда уже принята с другими данными. Откройте действие заново.")
 
   def error_message(reason, _)
       when reason in [:forbidden, :not_found, :command_unavailable, :invalid_transition],
-      do: "Действие недоступно для этого визита. Проверьте права, время и состояние записи."
+      do:
+        gettext(
+          "Действие недоступно для этого визита. Проверьте права, время и состояние записи."
+        )
 
-  def error_message(_, _), do: "Проверьте данные и доступность выбранного времени."
+  def error_message(_, _), do: gettext("Проверьте данные и доступность выбранного времени.")
 end

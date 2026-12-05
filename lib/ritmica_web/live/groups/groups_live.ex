@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.GroupsLive do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
   import RitmicaWeb.AdminFields, only: [id: 1]
@@ -52,11 +53,11 @@ defmodule RitmicaWeb.GroupsLive do
 
   defp group_frame(assigns) do
     ~H"""
-    <dialog :if={@sheet} id="group-sheet" class={["work-sheet", @session && "group-session-modal"]} open phx-hook="GroupSheet"
+    <RitmicaWeb.WorkplaceControls.dialog :if={@sheet} id="group-sheet" class={["work-sheet", @session && "group-session-modal"]} open phx-hook="GroupSheet"
       phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
       data-return-focus={@focus} aria-labelledby="group-title">
       <div class="work-sheet-body admin-stack">{render_slot(@inner_block)}</div>
-    </dialog>
+    </RitmicaWeb.WorkplaceControls.dialog>
     <div :if={!@sheet} class="admin-stack">{render_slot(@inner_block)}</div>
     """
   end
@@ -137,7 +138,8 @@ defmodule RitmicaWeb.GroupsLive do
       else: {:noreply, socket}
   rescue
     DBConnection.ConnectionError ->
-      {:noreply, assign(socket, notice: "Связь с сервером прервалась. Повторите действие.")}
+      {:noreply,
+       assign(socket, notice: gettext("Связь с сервером прервалась. Повторите действие."))}
   end
 
   defp command("period", params, %{assigns: %{data: %{page: :list} = data}} = socket) do

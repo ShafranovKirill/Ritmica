@@ -1,8 +1,9 @@
 /* The calendar owns the available workspace. Its controls share one line. */
 .work-main:has(#work-journal) { max-width:none; padding:0; }
 #work-journal { --journal-inset:12px; --journal-calendar-height:calc(100dvh - 58px); }
+.journal-topline, .work-workspace > .admin-page-heading { min-height:56px; padding:8px 12px; }
 .journal-topline {
-  display:flex; align-items:center; gap:5px; min-height:56px; padding:8px 12px;
+  display:flex; align-items:center; gap:5px;
   position:relative; z-index:5; color:var(--ink); background:var(--background);
 }
 .journal-topline :is(form,nav) { margin:0; }
@@ -72,17 +73,19 @@ button.journal-staff-heading:is(:hover,:focus-visible) { background:var(--hover)
 .journal-staff-initials { display:inline-grid; place-items:center; width:24px; height:24px; border-radius:7px; background:color-mix(in srgb,var(--staff-color,var(--primary)) 18%,var(--surface)); color:var(--ink); font-size:.68rem; }
 @media (min-width:761px) {
   .work-shell.journal-rail-compact { --rail-width:3.6rem; }
-  .journal-rail-compact .work-sidebar :is(.work-nav-label,.work-nav-children,.work-nav-split details,ritmica-calendar,.work-nav-group summary svg:last-child) { display:none; }
+  .journal-rail-compact .work-sidebar :is(.work-nav-label,.work-nav-children,ritmica-calendar,.work-nav-group summary svg:last-child) { display:none; }
   .journal-rail-compact .work-sidebar .work-brand { padding:1rem 0; margin:auto; }
   .journal-rail-compact .work-sidebar :is(.work-nav-item,button) { justify-content:center; padding-inline:0; }
+  .journal-rail-compact .work-nav-group > details[open] { padding:0; background:none; box-shadow:none; }
   .journal-rail-compact .work-sidebar-nav,.journal-rail-compact .work-sidebar-footer { padding-inline:.35rem; }
 }
 @media (max-width:870px) {
   .journal-staff > summary span { max-width:8rem; }
-  .journal-topline { padding-inline:6px; }
+  .journal-topline, .work-workspace > .admin-page-heading { padding-inline:6px; }
 }
 @media (max-width:660px) {
-  .journal-topline { flex-wrap:wrap; gap:4px 2px; padding:6px 4px; min-height:46px; }
+  .journal-topline, .work-workspace > .admin-page-heading { min-height:46px; padding:6px 4px; }
+  .journal-topline { flex-wrap:wrap; gap:4px 2px; }
   #work-journal { --journal-inset:8px; --journal-calendar-height:calc(100dvh - 48px); }
   .journal-days,.journal-topline-end { flex-wrap:wrap; gap:2px; min-width:0; }
   .journal-control { min-height:30px; padding:3px 5px; font-size:.74rem; }

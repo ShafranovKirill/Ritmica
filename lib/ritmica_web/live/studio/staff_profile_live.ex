@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.StaffProfileLive do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
   alias Ritmica.{Catalog, Organizations, Workplace}
@@ -69,14 +70,14 @@ defmodule RitmicaWeb.StaffProfileLive do
       attrs = if is_binary(photo), do: Map.put(attrs, "photo_data", photo), else: attrs
 
       if photo == :invalid do
-        {:noreply, assign(socket, error: "Файл фотографии повреждён", notice: nil)}
+        {:noreply, assign(socket, error: gettext("Файл фотографии повреждён"), notice: nil)}
       else
         case Catalog.update_performer(actor, org.id, profile.id, attrs) do
           {:ok, _} ->
             {:noreply,
              socket
              |> load(socket.assigns.params)
-             |> assign(notice: "Данные сотрудника сохранены", error: nil)}
+             |> assign(notice: gettext("Данные сотрудника сохранены"), error: nil)}
 
           {:error, %Ecto.Changeset{} = changeset} ->
             message =
@@ -87,7 +88,7 @@ defmodule RitmicaWeb.StaffProfileLive do
 
           _ ->
             {:noreply,
-             assign(socket, error: "Не удалось сохранить данные сотрудника", notice: nil)}
+             assign(socket, error: gettext("Не удалось сохранить данные сотрудника"), notice: nil)}
         end
       end
     else
@@ -96,7 +97,7 @@ defmodule RitmicaWeb.StaffProfileLive do
   end
 
   def handle_event("save", _, socket) do
-    {:noreply, assign(socket, error: "Изменение сотрудника недоступно")}
+    {:noreply, assign(socket, error: gettext("Изменение сотрудника недоступно"))}
   end
 
   defp authenticated?(socket) do
@@ -160,7 +161,7 @@ defmodule RitmicaWeb.StaffProfileLive do
           offerings: [],
           services: %{},
           notice: nil,
-          error: "Сотрудник недоступен"
+          error: gettext("Сотрудник недоступен")
         )
     end
   end
@@ -172,10 +173,10 @@ defmodule RitmicaWeb.StaffProfileLive do
     if tab == "info", do: base, else: base <> "?tab=" <> tab
   end
 
-  defp photo_error(:too_large), do: "Файл больше 512 КБ."
-  defp photo_error(:not_accepted), do: "Выберите изображение PNG, JPG или WebP."
-  defp photo_error(:too_many_files), do: "Выберите одну фотографию."
-  defp photo_error(_), do: "Не удалось загрузить фото. Выберите файл ещё раз."
+  defp photo_error(:too_large), do: gettext("Файл больше 512 КБ.")
+  defp photo_error(:not_accepted), do: gettext("Выберите изображение PNG, JPG или WebP.")
+  defp photo_error(:too_many_files), do: gettext("Выберите одну фотографию.")
+  defp photo_error(_), do: gettext("Не удалось загрузить фото. Выберите файл ещё раз.")
 
   defp initials(name) do
     name |> String.split(~r/\s+/, trim: true) |> Enum.take(2) |> Enum.map_join(&String.first/1)

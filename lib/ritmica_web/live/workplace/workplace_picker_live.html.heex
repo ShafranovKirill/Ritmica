@@ -1,55 +1,55 @@
 <div id="workplace" phx-hook="Workplace">
   <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar organization={@organization} branches={@branches} section={@live_action} />
-    <div class="work-workspace"><main class="work-main" id="work-main">
-      <div class="work-loading" role="status">Загружаем данные…</div>
+    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} organization={@organization} branches={@branches} section={@live_action} />
+    <div class="work-workspace">
+      <RitmicaWeb.AdminFields.page_header title={if @live_action == :branches, do: gettext("Филиалы"), else: gettext("Организации")} />
+      <main class="work-main" id="work-main">
+      <RitmicaWeb.WorkplaceControls.loading />
       <section :if={@error} class="work-alert" role="alert">
         <%= if @error == :access do %>
-          Объект недоступен. Возможно, ваши права изменились.
-          <.link patch="/admin" class="work-inline-link">К организациям</.link>
+          {gettext("Объект недоступен. Возможно, ваши права изменились.")}
+          <.link patch="/admin" class="work-inline-link">{gettext("К организациям")}</.link>
         <% else %>
-          Не удалось загрузить данные кабинета.
-          <button type="button" phx-click="retry" class="work-button work-outline">Повторить</button>
+          {gettext("Не удалось загрузить данные кабинета.")}
+          <SaladUI.Button.button type="button" phx-click="retry" class="work-button work-outline">{gettext("Повторить")}</SaladUI.Button.button>
         <% end %>
       </section>
         <section :if={@live_action == :organizations && !@error}>
-          <h1>Организации</h1>
           <WorkplaceLayout.invitation
             :if={@invitation}
             invitation={@invitation}
             authenticated={true}
           />
           <p :if={@organizations == [] && !@invitation} class="work-empty work-card">
-            У вас пока нет доступных организаций. Чтобы подключиться, откройте ссылку из рабочего приглашения.
+            {gettext("У вас пока нет доступных организаций. Чтобы подключиться, откройте ссылку из рабочего приглашения.")}
           </p>
           <div :if={@organizations != []} class="work-picker">
-            <label :if={length(@organizations) > 1} class="work-field">
-              <span>Поиск организации</span>
-              <input
+            <SaladUI.Label.label :if={length(@organizations) > 1} class="work-field">
+              <span>{gettext("Поиск организации")}</span>
+              <RitmicaWeb.WorkplaceControls.input
                 id="organization-search"
                 type="search"
                 data-filter-organizations
-                placeholder="Название организации"
+                placeholder={gettext("Название организации")}
               />
-            </label>
+            </SaladUI.Label.label>
             <ul
               class="work-card work-choice-list"
-              aria-label="Доступные организации"
+              aria-label={gettext("Доступные организации")}
             >
               <li :for={org <- @organizations} data-organization-name={org.name}>
                 <.link patch={"/admin/organizations/#{org.id}"}>
                   <strong>{org.name}</strong><span>{WorkplaceLayout.role_label(org.role)} <span aria-hidden="true">›</span></span>
                 </.link>
               </li>
-              <li hidden data-no-organizations class="work-empty">Организации не найдены</li>
+              <li hidden data-no-organizations class="work-empty">{gettext("Организации не найдены")}</li>
             </ul>
           </div>
         </section>
 
         <section :if={@live_action == :branches && @organization && !@error}>
-          <h1>Филиалы</h1>
-          <p class="work-subtitle">Выберите филиал, чтобы открыть рабочий день.</p>
-          <p :if={@branches == []} class="work-card work-empty">Нет доступных филиалов.</p>
+          <p class="work-subtitle">{gettext("Выберите филиал, чтобы открыть рабочий день.")}</p>
+          <p :if={@branches == []} class="work-card work-empty">{gettext("Нет доступных филиалов.")}</p>
           <ul :if={@branches != []} class="work-card work-choice-list">
             <li :for={branch <- @branches}>
               <.link navigate={journal_path(@organization.id, branch.id, %{})}>

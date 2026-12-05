@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.OperatorLive do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
   alias Ritmica.{Identity, Organizations, Workplace}
@@ -7,31 +8,36 @@ defmodule RitmicaWeb.OperatorLive do
   import AdminFields, only: [field: 1]
   alias Ritmica.Organizations.{Onboarding, Organization}
 
-  @contact_fields [
-    {"contact_name", "Ответственное лицо", "text"},
-    {"phone", "Рабочий телефон", "tel"},
-    {"email", "Рабочий email", "email"},
-    {"position", "Должность", "text"},
-    {"secondary_contact", "Дополнительный контакт", "text"},
-    {"preferred_channel", "Предпочтительный канал", "select"},
-    {"internal_note", "Внутренняя заметка", "textarea"}
-  ]
-  @cabinet_fields [
-    {"owner_name", "Имя владельца", "text"},
-    {"owner_email", "Получатель приглашения", "email"},
-    {"branch_name", "Название филиала", "text"},
-    {"time_zone", "Часовой пояс", "text"},
-    {"branch_address", "Адрес", "text"}
-  ]
-  @blocks [
-    online_booking: "Онлайн-запись и сайт",
-    group_classes: "Групповые занятия",
-    payments: "Платежи и касса",
-    passes_and_gift_cards: "Абонементы и сертификаты",
-    crm: "CRM и лояльность",
-    advertising: "Реклама и атрибуция",
-    reports_and_payroll: "Управленческие отчёты и зарплаты"
-  ]
+  defp localized_contact_fields(),
+    do: [
+      {"contact_name", gettext("Ответственное лицо"), "text"},
+      {"phone", gettext("Рабочий телефон"), "tel"},
+      {"email", gettext("Почта"), "email"},
+      {"position", gettext("Должность"), "text"},
+      {"secondary_contact", gettext("Дополнительный контакт"), "text"},
+      {"preferred_channel", gettext("Предпочтительный канал"), "select"},
+      {"internal_note", gettext("Внутренняя заметка"), "textarea"}
+    ]
+
+  defp localized_cabinet_fields(),
+    do: [
+      {"owner_name", gettext("Имя владельца"), "text"},
+      {"owner_email", gettext("Получатель приглашения"), "email"},
+      {"branch_name", gettext("Название филиала"), "text"},
+      {"time_zone", gettext("Часовой пояс"), "text"},
+      {"branch_address", gettext("Адрес"), "text"}
+    ]
+
+  defp localized_blocks(),
+    do: [
+      online_booking: gettext("Онлайн-запись и сайт"),
+      group_classes: gettext("Групповые занятия"),
+      payments: gettext("Платежи и касса"),
+      passes_and_gift_cards: gettext("Абонементы и сертификаты"),
+      crm: gettext("CRM и лояльность"),
+      advertising: gettext("Реклама и атрибуция"),
+      reports_and_payroll: gettext("Управленческие отчёты и зарплаты")
+    ]
 
   @impl true
   def mount(_, _, socket) do
@@ -44,7 +50,11 @@ defmodule RitmicaWeb.OperatorLive do
        errors: %{},
        plan: nil,
        selected_blocks: nil,
-       blocks: Enum.map(Organization.block_keys(), &{to_string(&1), Keyword.fetch!(@blocks, &1)}),
+       blocks:
+         Enum.map(
+           Organization.block_keys(),
+           &{to_string(&1), Keyword.fetch!(localized_blocks(), &1)}
+         ),
        zones: AdminFields.zones(),
        finish_key: Workplace.random_token()
      )}
@@ -124,7 +134,7 @@ defmodule RitmicaWeb.OperatorLive do
          params,
          %{assigns: %{actor: actor, data: %{organization: org}}} = socket
        ) do
-    values = Map.take(params, field_names(@contact_fields))
+    values = Map.take(params, field_names(localized_contact_fields()))
 
     editor_outcome(
       assign(socket, values: values),
@@ -134,7 +144,7 @@ defmodule RitmicaWeb.OperatorLive do
   end
 
   defp command("validate-contacts", params, %{assigns: %{data: %{organization: _}}} = socket) do
-    values = Map.take(params, field_names(@contact_fields))
+    values = Map.take(params, field_names(localized_contact_fields()))
 
     changeset =
       Ritmica.Organizations.OnboardingCard.changeset(
@@ -197,7 +207,7 @@ defmodule RitmicaWeb.OperatorLive do
          socket
          |> assign(plan: nil)
          |> refresh()
-         |> assign(notice: "Обязательства изменились. Рассчитайте изменения заново.")}
+         |> assign(notice: gettext("Обязательства изменились. Рассчитайте изменения заново."))}
 
       result ->
         outcome(socket, result)
@@ -210,8 +220,8 @@ defmodule RitmicaWeb.OperatorLive do
 
   defp draft_values(draft, params) do
     case min(draft.step, 3) do
-      1 -> Map.take(params, ["name" | field_names(@contact_fields)])
-      2 -> Map.take(params, field_names(@cabinet_fields))
+      1 -> Map.take(params, ["name" | field_names(localized_contact_fields())])
+      2 -> Map.take(params, field_names(localized_cabinet_fields()))
       3 -> %{"blocks" => Map.get(params, "blocks", [])}
     end
   end
@@ -222,7 +232,7 @@ defmodule RitmicaWeb.OperatorLive do
     if authorized?(socket) do
       case load(socket.assigns.actor, socket.assigns.live_action, socket.assigns.params) do
         {:ok, data} -> assign(socket, data: data, values: data[:values] || %{})
-        _ -> assign(socket, data: nil, notice: "Объект недоступен.")
+        _ -> assign(socket, data: nil, notice: gettext("Объект недоступен."))
       end
     else
       socket |> assign(data: nil) |> redirect(to: "/operator/sign-in")
@@ -254,7 +264,7 @@ defmodule RitmicaWeb.OperatorLive do
       values =
         case Organizations.get_onboarding_card(actor, id) do
           {:ok, card} ->
-            Map.new(@contact_fields, fn {key, _, _} ->
+            Map.new(localized_contact_fields(), fn {key, _, _} ->
               {key, Map.fetch!(card, String.to_existing_atom(key))}
             end)
 
@@ -283,7 +293,11 @@ defmodule RitmicaWeb.OperatorLive do
 
   defp filter(rows, params) do
     query = params |> search_term() |> String.trim() |> String.downcase()
-    Enum.filter(rows, &String.contains?(String.downcase(&1.name || "Новая организация"), query))
+
+    Enum.filter(
+      rows,
+      &String.contains?(String.downcase(&1.name || gettext("Новая организация")), query)
+    )
   end
 
   defp editor_outcome(socket, result, id) do
@@ -296,14 +310,17 @@ defmodule RitmicaWeb.OperatorLive do
       {:noreply,
        socket
        |> refresh()
-       |> assign(notice: "Сохранено.", errors: %{}, plan: nil, selected_blocks: nil)}
+       |> assign(notice: gettext("Сохранено."), errors: %{}, plan: nil, selected_blocks: nil)}
 
   defp outcome(socket, {:error, reason} = error),
     do: {:noreply, assign(socket, notice: error_text(reason), errors: AdminFields.errors(error))}
 
-  defp error_text({:stale, _}), do: "Данные изменились. Откройте актуальную версию."
-  defp error_text(:already_invited), do: "Доступ владельца уже настроен. Обновите состояние."
-  defp error_text(_), do: "Проверьте данные операции."
+  defp error_text({:stale, _}), do: gettext("Данные изменились. Откройте актуальную версию.")
+
+  defp error_text(:already_invited),
+    do: gettext("Доступ владельца уже настроен. Обновите состояние.")
+
+  defp error_text(_), do: gettext("Проверьте данные операции.")
 
   defp id_param(value) when is_binary(value) and byte_size(value) <= 19 do
     case Integer.parse(value) do
@@ -314,38 +331,40 @@ defmodule RitmicaWeb.OperatorLive do
 
   defp id_param(_), do: {:error, :invalid_input}
 
-  defp invite_status(%{accepted: true}), do: "Принято"
-  defp invite_status(%{expired: true}), do: "Истекло"
-  defp invite_status(nil), do: "Приглашение не выдано"
-  defp invite_status(_), do: "Ожидает принятия"
+  defp invite_status(%{accepted: true}), do: gettext("Принято")
+  defp invite_status(%{expired: true}), do: gettext("Истекло")
+  defp invite_status(nil), do: gettext("Приглашение не выдано")
+  defp invite_status(_), do: gettext("Ожидает принятия")
 
-  defp registry_status(%{accepted_at: %DateTime{}}), do: "Принято"
-  defp registry_status(%{invitation_id: nil}), do: "Приглашение не выдано"
+  defp registry_status(%{accepted_at: %DateTime{}}), do: gettext("Принято")
+  defp registry_status(%{invitation_id: nil}), do: gettext("Приглашение не выдано")
 
   defp registry_status(%{expires_at: expires}) do
     if DateTime.compare(expires, DateTime.utc_now()) == :gt,
-      do: "Ожидает принятия",
-      else: "Истекло"
+      do: gettext("Ожидает принятия"),
+      else: gettext("Истекло")
   end
 
-  defp delivery_status("pending"), do: "В очереди"
-  defp delivery_status("sending"), do: "В обработке"
-  defp delivery_status("accepted"), do: "Принято почтовым провайдером"
-  defp delivery_status("unknown"), do: "Результат отправки уточняется"
-  defp delivery_status("delivered"), do: "Доставлено"
-  defp delivery_status("failed"), do: "Ошибка отправки"
-  defp delivery_status("skipped"), do: "Отменено"
-  defp delivery_status(_), do: "Статус доставки недоступен"
+  defp delivery_status("pending"), do: gettext("В очереди")
+  defp delivery_status("sending"), do: gettext("В обработке")
+  defp delivery_status("accepted"), do: gettext("Принято почтовым провайдером")
+  defp delivery_status("unknown"), do: gettext("Результат отправки уточняется")
+  defp delivery_status("delivered"), do: gettext("Доставлено")
+  defp delivery_status("failed"), do: gettext("Ошибка отправки")
+  defp delivery_status("skipped"), do: gettext("Отменено")
+  defp delivery_status(_), do: gettext("Статус доставки недоступен")
 
   defp cabinet_error_key("branch_name"), do: "name"
   defp cabinet_error_key("branch_address"), do: "address"
   defp cabinet_error_key(name), do: name
 
-  defp cabinet_fields, do: @cabinet_fields
-  defp block_title(block), do: Keyword.fetch!(@blocks, block)
+  defp cabinet_fields, do: localized_cabinet_fields()
+  defp block_title(block), do: Keyword.fetch!(localized_blocks(), block)
 
   defp masked(address) do
-    if String.contains?(address, "@"), do: Ritmica.Mail.mask(address), else: "Проверьте email"
+    if String.contains?(address, "@"),
+      do: Ritmica.Mail.mask(address),
+      else: gettext("Проверьте адрес почты")
   end
 
   defp registry_link(base, params) do
@@ -380,14 +399,23 @@ defmodule RitmicaWeb.OperatorLive do
   defp search_term(_), do: ""
 
   defp step_name(step),
-    do: Enum.at(["Контакты", "Кабинет", "Блоки", "Адрес и публикация"], step - 1)
+    do:
+      Enum.at(
+        [
+          gettext("Контакты"),
+          gettext("Кабинет"),
+          gettext("Блоки"),
+          gettext("Адрес и публикация")
+        ],
+        step - 1
+      )
 
   defp contact_fields(assigns) do
-    assigns = assign(assigns, :fields, @contact_fields)
+    assigns = assign(assigns, :fields, localized_contact_fields())
 
     ~H"""
     <.field :for={{name, label, type} <- @fields} name={name} label={label} type={type}
-      options={[{"Не выбран", ""}, {"Email", "email"}, {"Телефон", "phone"}]}
+      options={[{gettext("Не выбран"), ""}, {gettext("Почта"), "email"}, {gettext("Телефон"), "phone"}]}
       value={@values[name]} error={@errors[name]} />
     """
   end
@@ -395,12 +423,12 @@ defmodule RitmicaWeb.OperatorLive do
   defp block_fields(assigns) do
     ~H"""
     <fieldset class="admin-options">
-      <legend>Состав кабинета</legend>
-      <p class="admin-tag">Базовый кабинет подключён всегда</p>
-      <label :for={{block, title} <- @blocks}>
-        <input type="checkbox" name="blocks[]" value={block} checked={block in @selected} />
+      <legend>{gettext("Состав кабинета")}</legend>
+      <SaladUI.Badge.badge variant="secondary" class="admin-tag">{gettext("Базовый кабинет подключён всегда")}</SaladUI.Badge.badge>
+      <SaladUI.Label.label :for={{block, title} <- @blocks}>
+        <RitmicaWeb.WorkplaceControls.checkbox name="blocks[]" value={block} checked={block in @selected} />
         {title}
-      </label>
+      </SaladUI.Label.label>
     </fieldset>
     """
   end

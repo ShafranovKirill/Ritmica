@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.GrowthLive do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1, options: 1, booking_price: 2]
@@ -8,52 +9,61 @@ defmodule RitmicaWeb.GrowthLive do
   import RitmicaWeb.GrowthLive.Fields, only: [label: 2, message: 1, status: 1]
   alias RitmicaWeb.GrowthLive.{Advertising, CampaignComposer, CampaignRegistry, Conversions}
 
-  @crm [
-    categories: "Категории",
-    segments: "Сегменты",
-    funnel: "Воронка",
-    loyalty: "Лояльность",
-    campaigns: "Кампании"
-  ]
-  @advertising [
-    connections: "Подключения",
-    sources: "Источники и расходы",
-    conversions: "Конверсии"
-  ]
-  @stages [
-    {"Новый", "new"},
-    {"Связались", "contacted"},
-    {"Записан", "booked"},
-    {"Удержан", "retained"},
-    {"Потерян", "lost"}
-  ]
-  @goals [
-    {"Запись подтверждена", "confirmed"},
-    {"Визит завершён", "completed"},
-    {"Отмена", "cancelled"},
-    {"Неявка", "no_show"}
-  ]
+  defp localized_crm(),
+    do: [
+      categories: gettext("Категории"),
+      segments: gettext("Сегменты"),
+      funnel: gettext("Воронка"),
+      loyalty: gettext("Персональные скидки"),
+      campaigns: gettext("Кампании")
+    ]
+
+  defp localized_advertising(),
+    do: [
+      connections: gettext("Подключения"),
+      sources: gettext("Источники и расходы"),
+      conversions: gettext("Конверсии")
+    ]
+
+  defp localized_stages(),
+    do: [
+      {gettext("Новый"), "new"},
+      {gettext("Связались"), "contacted"},
+      {gettext("Записан"), "booked"},
+      {gettext("Удержан"), "retained"},
+      {gettext("Потерян"), "lost"}
+    ]
+
+  defp localized_goals(),
+    do: [
+      {gettext("Запись подтверждена"), "confirmed"},
+      {gettext("Визит завершён"), "completed"},
+      {gettext("Отмена"), "cancelled"},
+      {gettext("Неявка"), "no_show"}
+    ]
+
   @criteria ~w(name branch_id category_id stage)
 
-  def stages, do: @stages
-  def goals, do: @goals
+  def stages, do: localized_stages()
+  def goals, do: localized_goals()
 
   def crm_sections(%{role: role, enabled_blocks: blocks}) when role in [:owner, :admin] do
     if :crm in blocks,
-      do: Enum.reject(@crm, &(role != :owner and elem(&1, 0) in [:loyalty, :campaigns])),
+      do:
+        Enum.reject(localized_crm(), &(role != :owner and elem(&1, 0) in [:loyalty, :campaigns])),
       else: []
   end
 
   def crm_sections(_), do: []
 
   def advertising_sections(%{role: :owner, enabled_blocks: blocks}) do
-    if :advertising in blocks, do: @advertising, else: []
+    if :advertising in blocks, do: localized_advertising(), else: []
   end
 
   def advertising_sections(_), do: []
 
   def path(org, section, branch, params \\ %{}) do
-    area = if Keyword.has_key?(@crm, section), do: "crm", else: "advertising"
+    area = if Keyword.has_key?(localized_crm(), section), do: "crm", else: "advertising"
     params = if branch, do: Map.put(params, "branch", branch), else: params
     base = "/admin/organizations/#{org}/#{area}/#{section}"
     if map_size(params) == 0, do: base, else: base <> "?" <> URI.encode_query(params)
@@ -69,8 +79,8 @@ defmodule RitmicaWeb.GrowthLive do
        notice: nil,
        draft: %{},
        key: nil,
-       stages: @stages,
-       goals: @goals,
+       stages: localized_stages(),
+       goals: localized_goals(),
        channels: CampaignComposer.channels(),
        criteria_keys: @criteria
      )}
@@ -121,7 +131,7 @@ defmodule RitmicaWeb.GrowthLive do
     end
   rescue
     DBConnection.ConnectionError ->
-      assign(socket, data: nil, load_error: "Ошибка загрузки. Повторите запрос.")
+      assign(socket, data: nil, load_error: gettext("Ошибка загрузки. Повторите запрос."))
   end
 
   defp load(%{actor: actor, params: params, live_action: area}) do
@@ -140,7 +150,6 @@ defmodule RitmicaWeb.GrowthLive do
          branch: branch,
          branches: branches,
          section: section,
-         sections: sections,
          title: title
        })}
     else
@@ -180,7 +189,9 @@ defmodule RitmicaWeb.GrowthLive do
     with {:ok, rows} <- CRM.search(actor, org.id, filter),
          {:ok, categories} <- CRM.categories(actor, org.id) do
       stage =
-        Enum.find_value(@stages, "new", fn {_, key} -> if key == params["stage"], do: key end)
+        Enum.find_value(localized_stages(), "new", fn {_, key} ->
+          if key == params["stage"], do: key
+        end)
 
       {:ok,
        %{columns: Enum.group_by(rows, & &1.stage), categories: categories, mobile_stage: stage}}
@@ -251,7 +262,7 @@ defmodule RitmicaWeb.GrowthLive do
     finish(
       socket,
       CRM.save_category(socket.assigns.actor, org.id, String.trim(name)),
-      "Категория сохранена."
+      gettext("Категория сохранена.")
     )
   end
 
@@ -260,17 +271,17 @@ defmodule RitmicaWeb.GrowthLive do
     finish(
       socket,
       CRM.save_segment(socket.assigns.actor, data.org.id, String.trim(name), data.filters),
-      "Сегмент сохранён."
+      gettext("Сегмент сохранён.")
     )
   end
 
   defp command("stage", %{"client" => raw, "stage" => stage}, %{section: :funnel} = data, socket) do
-    with true <- stage in Enum.map(@stages, &elem(&1, 1)),
+    with true <- stage in Enum.map(localized_stages(), &elem(&1, 1)),
          %{} = client <- Enum.find(List.flatten(Map.values(data.columns)), &(&1.id == id(raw))) do
       finish(
         socket,
         CRM.move_stage(socket.assigns.actor, data.org.id, client.id, stage),
-        "Этап сохранён."
+        gettext("Этап сохранён.")
       )
     else
       _ -> fail(socket, :invalid_input)
@@ -296,7 +307,7 @@ defmodule RitmicaWeb.GrowthLive do
           values["combinable"] == "true"
         )
 
-      finish(socket, result, "Скидка сохранена.")
+      finish(socket, result, gettext("Скидка сохранена."))
     else
       _ -> fail(socket, :invalid_input)
     end
@@ -323,7 +334,7 @@ defmodule RitmicaWeb.GrowthLive do
             channel,
             desired == "true"
           ),
-          "Настройки канала сохранены."
+          gettext("Настройки канала сохранены.")
         )
     end
   end
@@ -332,7 +343,7 @@ defmodule RitmicaWeb.GrowthLive do
     finish(
       socket,
       Campaigns.resume(socket.assigns.actor, data.org.id, campaign.id),
-      "Результаты будут обновлены."
+      gettext("Результаты будут обновлены.")
     )
   end
 
@@ -371,11 +382,15 @@ defmodule RitmicaWeb.GrowthLive do
     end)
   end
 
-  defp tab_params(source, target, params)
-       when source in [:sources, :conversions] and target in [:sources, :conversions],
-       do: Map.take(params, ~w(connection from to))
+  defp advertising_paths(%{section: section, org: org, branch: branch}, params)
+       when section in [:sources, :conversions] do
+    Map.new([:sources, :conversions], fn target ->
+      {target,
+       path(org.id, target, branch && branch.id, Map.take(params, ~w(connection from to)))}
+    end)
+  end
 
-  defp tab_params(_, _, _), do: %{}
+  defp advertising_paths(_, _), do: %{}
 
   defp nonempty(params), do: Map.reject(params, fn {_, v} -> v in [nil, ""] end)
 
@@ -392,11 +407,11 @@ defmodule RitmicaWeb.GrowthLive do
   end
 
   defp category(categories, id),
-    do: Enum.find_value(categories, "Без категории", &(&1.id == id && &1.name))
+    do: Enum.find_value(categories, gettext("Без категории"), &(&1.id == id && &1.name))
 
-  defp skip_reason("consent"), do: "Нет согласия на маркетинг"
-  defp skip_reason("destination"), do: "Нет доступного адресата"
-  defp skip_reason("provider"), do: "Провайдер канала недоступен"
-  defp skip_reason("channel"), do: "Канал отключён"
+  defp skip_reason("consent"), do: gettext("Нет согласия на маркетинг")
+  defp skip_reason("destination"), do: gettext("Нет доступного адресата")
+  defp skip_reason("provider"), do: gettext("Провайдер канала недоступен")
+  defp skip_reason("channel"), do: gettext("Канал отключён")
   defp skip_reason(_), do: "—"
 end

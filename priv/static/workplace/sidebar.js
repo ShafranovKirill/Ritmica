@@ -1,3 +1,4 @@
+import {t} from "./translations.js";
 class SidebarCalendar extends HTMLElement {
   static observedAttributes = ["data-day", "data-journal", "data-week-start"];
 
@@ -22,11 +23,11 @@ class SidebarCalendar extends HTMLElement {
           a.in-week:nth-child(7n) {border-radius:0 .4rem .4rem 0}
           :focus-visible {outline:2px solid var(--focus); outline-offset:-2px}
         </style>
-        <header><button type="button" aria-label="Предыдущий месяц"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10 3-5 5 5 5"/></svg></button>
-        <strong aria-live="polite"></strong><button type="button" aria-label="Следующий месяц"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button></header>
+        <header><button type="button" aria-label="${t("Предыдущий месяц")}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10 3-5 5 5 5"/></svg></button>
+        <strong aria-live="polite"></strong><button type="button" aria-label="${t("Следующий месяц")}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button></header>
         <div class="grid weekdays"></div><div class="grid days"></div>`;
       this.shadowRoot.querySelector(".weekdays").innerHTML =
-        ["пн","вт","ср","чт","пт","сб","вс"].map(day => `<span>${day}</span>`).join("");
+        [t("пн"),t("вт"),t("ср"),t("чт"),t("пт"),t("сб"),t("вс")].map(day => `<span>${day}</span>`).join("");
       this.shadowRoot.querySelectorAll("button").forEach((button, index) => {
         button.onclick = () => {
           this.month.setUTCMonth(this.month.getUTCMonth() + (index ? 1 : -1));
@@ -49,7 +50,7 @@ class SidebarCalendar extends HTMLElement {
   }
 
   renderMonth() {
-    const formatter = new Intl.DateTimeFormat("ru", {month:"long", year:"numeric", timeZone:"UTC"});
+    const formatter = new Intl.DateTimeFormat(document.documentElement.lang, {month:"long", year:"numeric", timeZone:"UTC"});
     this.shadowRoot.querySelector("strong").textContent = formatter.format(this.month).replace(/ г\.$/, "");
     const days = this.shadowRoot.querySelector(".days");
     days.replaceChildren();
@@ -73,7 +74,7 @@ class SidebarCalendar extends HTMLElement {
       if (weekStart) url.searchParams.set("view", "week");
       link.href = url.href;
       link.textContent = date.getUTCDate();
-      link.setAttribute("aria-label", date.toLocaleDateString("ru", {dateStyle:"full", timeZone:"UTC"}));
+      link.setAttribute("aria-label", date.toLocaleDateString(document.documentElement.lang, {dateStyle:"full", timeZone:"UTC"}));
       if (iso === this.selected.toISOString().slice(0,10)) link.setAttribute("aria-current", "date");
       if (weekStart && iso >= weekStart && iso <= weekEnd) link.classList.add("in-week");
       if (!weekStart && date.getUTCDate() === 1) link.style.gridColumnStart = (date.getUTCDay()+6)%7+1;
@@ -93,49 +94,77 @@ export function syncJournalRail(shell) {
 
 function toggleRail(shell, expanded) {
   shell.classList.toggle("sidebar-expanded", expanded);
+  const workspace = shell.querySelector(".work-workspace");
+  if (workspace) workspace.inert = expanded;
   shell.querySelector("[data-sidebar-toggle]")?.setAttribute("aria-expanded", String(expanded));
   syncJournalRail(shell);
+  const focusTarget = expanded ? "[data-sidebar-toggle]" : "[data-journal-rail]";
+  shell.querySelector(focusTarget)?.focus({preventScroll:true});
 }
 export function installSidebar() {
+  document.addEventListener("submit", event => {
+    if (event.target.matches("[data-language-form]")) {
+      event.target.elements.return_to.value = location.pathname + location.search + location.hash;
+    }
+  });
+  function closePreview(except) {
+    for (const details of document.querySelectorAll(".work-nav-group:not(.is-active) > details[open]")) {
+      if (details !== except) details.open = false;
+    }
+  }
+  window.addEventListener("phx:navigate", () => closePreview());
+  window.addEventListener("phx:page-loading-stop", () => {
+    const shell = document.querySelector(".work-shell");
+    if (shell && sessionStorage.getItem("work-rail-compact") === "true") {
+      shell.classList.add("journal-rail-compact");
+      syncJournalRail(shell);
+    }
+  });
   customElements.define("ritmica-calendar", SidebarCalendar);
+  customElements.define("ritmica-rail-toggle", class extends HTMLElement {
+    connectedCallback() {
+      const shell = this.closest(".work-shell");
+      shell.classList.toggle("journal-rail-compact", sessionStorage.getItem("work-rail-compact") === "true");
+      syncJournalRail(shell);
+    }
+  });
   document.addEventListener("click", event => {
     const button = event.target.closest("[data-sidebar-toggle]");
     const shell = event.target.closest(".work-shell");
+    const summary = event.target.closest(".work-nav-group > details > summary");
+    if (summary) closePreview(summary.parentElement);
+    else if (button || !event.target.closest(".work-sidebar")) closePreview();
+    if (summary && shell?.classList.contains("journal-rail-compact") && matchMedia("(min-width:761px)").matches) {
+      event.preventDefault();
+      shell.classList.remove("journal-rail-compact");
+      summary.parentElement.open = true;
+      syncJournalRail(shell);
+      return;
+    }
     if (shell && event.target.closest("[data-journal-rail]")) {
       if (window.matchMedia("(max-width:760px)").matches) {
         toggleRail(shell, !shell.classList.contains("sidebar-expanded"));
       } else {
-        shell.classList.toggle("journal-rail-compact");
+        sessionStorage.setItem("work-rail-compact", String(shell.classList.toggle("journal-rail-compact")));
         syncJournalRail(shell);
       }
       return;
     }
-    if (shell?.classList.contains("journal-rail-compact") && event.target.closest("summary.work-nav-item") &&
-        !window.matchMedia("(max-width:760px)").matches) {
-      event.preventDefault();
-      shell.classList.remove("journal-rail-compact");
-      event.target.closest("details").open = true;
-      syncJournalRail(shell);
-      return;
-    }
+    if (event.defaultPrevented && !event.target.closest(".work-sidebar a[href]")) return;
     if (button && shell) toggleRail(shell, !shell.classList.contains("sidebar-expanded"));
-    else if (shell && !shell.classList.contains("sidebar-expanded") &&
-        window.matchMedia("(max-width:760px)").matches && event.target.closest("summary.work-nav-item")) {
-      event.preventDefault();
-      toggleRail(shell, true);
-      event.target.closest("details").open = true;
-    } else if (shell?.classList.contains("sidebar-expanded") &&
+    else if (shell?.classList.contains("sidebar-expanded") &&
         (!event.target.closest(".work-sidebar") ||
-          (event.target.closest(".work-sidebar a[href]") &&
+          (event.composedPath().some(node => node instanceof HTMLAnchorElement && node.hasAttribute("href")) &&
             !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey))) {
       toggleRail(shell, false);
     }
   });
   document.addEventListener("keydown", event => {
     const shell = document.querySelector(".work-shell.sidebar-expanded");
+    if (event.key === "Escape" && document.querySelector("#work-account-menu:popover-open")) return;
+    if (event.key === "Escape") closePreview();
     if (event.key === "Escape" && shell) {
       toggleRail(shell, false);
-      shell.querySelector("[data-sidebar-toggle]")?.focus();
     }
   });
 
@@ -156,5 +185,9 @@ export function installSidebar() {
       menu.querySelector("summary").focus();
     }
   });
-  window.matchMedia("(max-width:760px)").addEventListener("change", () => syncJournalRail(document.querySelector(".work-shell")));
+  window.matchMedia("(max-width:760px)").addEventListener("change", () => {
+    const shell = document.querySelector(".work-shell");
+    if (shell?.classList.contains("sidebar-expanded")) toggleRail(shell, false);
+    else syncJournalRail(shell);
+  });
 }

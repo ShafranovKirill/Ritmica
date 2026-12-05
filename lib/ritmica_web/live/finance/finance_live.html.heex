@@ -7,202 +7,212 @@
       organization={@data && @data.org}
       branch={@data && @data.branch}
       branches={if @data, do: @data.branches, else: []}
-      section={if @data, do: @data.section, else: :organizations}
+      network={@live_action == :network_catalog}
+      section={cond do
+        @data && @data[:catalog] == "certificate" -> :network_certificates
+        @data && @data[:catalog] == "pass" -> :network_passes
+        @data -> @data.section
+        true -> :organizations
+      end}
     />
     <div class="work-workspace">
+      <RitmicaWeb.AdminFields.page_header :if={@data} title={@data.title}>
+        <:action :if={@data[:catalog]}>
+          <.link navigate={RitmicaWeb.LoyaltyLive.path(@data.org.id, @data.branch.id)} class="work-button work-outline">{gettext("В филиал · %{name}", name: @data.branch.name)}</.link>
+        </:action>
+        <:action :if={!@data[:catalog] && @data.section in [:types, :passes, :certificates]}>
+          <RitmicaWeb.LoyaltyLive.navigation org={@data.org} branch={@data.branch && @data.branch.id} />
+        </:action>
+        <:action :if={@data[:catalog]}>
+          <.link id="finance-open-type" patch={towards(@data, @params, %{"new" => @data.catalog, "op" => @key})} class="work-button work-primary">{gettext("Создать вид")}</.link>
+        </:action>
+        <:action :if={@data.section in [:passes, :certificates]}>
+          <.link id="finance-open-issue" patch={towards(@data, @params, %{"new" => "issue", "op" => @key})} class="work-button work-primary">{gettext("Выдать")}</.link>
+        </:action>
+        <:action :if={@data.section == :passes && @data.stores != []}>
+          <.link id="finance-open-sell" patch={towards(@data, @params, %{"new" => "sell", "op" => @key})} class="work-button work-outline">{gettext("Продать")}</.link>
+        </:action>
+      </RitmicaWeb.AdminFields.page_header>
+
       <main class="work-main admin-main admin-stack finance-main">
-        <div class="work-loading" role="status">Загружаем данные…</div>
+        <RitmicaWeb.WorkplaceControls.loading />
+        <p :if={@data && @data[:catalog]} class="work-hint">{gettext("Сеть · %{name}", name: @data.org.name)}</p>
         <p :if={@notice} class="work-alert" role="status">{@notice}</p>
         <p :if={@load_error || @error} class="work-alert" role="alert">{@load_error || @error}</p>
         <div :if={!@data} class="admin-actions">
-          <.link navigate="/admin" class="work-inline-link">К организациям</.link>
-          <button type="button" phx-click="retry" class="work-button work-outline">Повторить</button>
+          <.link navigate="/admin" class="work-inline-link">{gettext("К организациям")}</.link>
+          <SaladUI.Button.button type="button" phx-click="retry" class="work-button work-outline">{gettext("Повторить")}</SaladUI.Button.button>
         </div>
         <div :if={@data} class="admin-stack">
           <% %{section: section, org: org, branch: branch} = @data %>
-          <RitmicaWeb.AdminFields.page_header title={@data.title} context={if branch, do: org.name <> " · " <> branch.name, else: org.name}>
-            <:action :if={section == :types && org.role == :owner}>
-              <.link id="finance-open-type" patch={towards(@data, @params, %{"new" => "pass", "op" => @key})} class="work-button work-primary">Создать вид</.link>
-            </:action>
-            <:action :if={section in [:passes, :certificates]}>
-              <.link id="finance-open-issue" patch={towards(@data, @params, %{"new" => "issue", "op" => @key})} class="work-button work-primary">Выдать</.link>
-            </:action>
-            <:action :if={section == :passes && @data.stores != []}>
-              <.link id="finance-open-sell" patch={towards(@data, @params, %{"new" => "sell", "op" => @key})} class="work-button work-outline">Продать</.link>
-            </:action>
-          </RitmicaWeb.AdminFields.page_header>
 
-          <nav aria-label="Разделы" class="work-tabs finance-tabs">
-            <.link :for={{item, name} <- if(section in [:types, :passes, :certificates], do: benefit_sections(org), else: finance_sections(org))}
-              patch={path(org.id, item, branch.id)} aria-current={if item == section, do: "page"}>{name}</.link>
-          </nav>
 
-          <section :if={section == :checkout} class="work-card admin-card admin-stack" aria-label="Магазины">
-            <div class="finance-heading"><h2>Магазины организации</h2>
-              <button type="button" phx-click="refresh" class="work-button work-outline">Обновить состояние</button>
+          <SaladUI.Card.card :if={section == :checkout} class="work-card admin-card admin-stack" aria-label={gettext("Магазины")} role="region">
+            <div class="finance-heading"><h2>{gettext("Магазины организации")}</h2>
+              <SaladUI.Button.button type="button" phx-click="refresh" class="work-button work-outline">{gettext("Обновить состояние")}</SaladUI.Button.button>
             </div>
-            <p :if={@data.stores == []} class="work-empty">Магазины ещё не подключены.</p>
+            <p :if={@data.stores == []} class="work-empty">{gettext("Магазины ещё не подключены.")}</p>
             <div :for={store <- @data.stores} class="finance-line">
-              <span><strong>{store.provider} · №{store.account_ref}</strong><small>{if store.mode == :test, do: "Тестовый", else: "Рабочий"}</small></span>
-              <SaladUI.Badge.badge class="work-badge">{if store.active, do: "Активен", else: "Отключён"}</SaladUI.Badge.badge>
+              <span><strong>{store.provider} · №{store.account_ref}</strong><small>{if store.mode == :test, do: gettext("Тестовый"), else: gettext("Рабочий")}</small></span>
+              <SaladUI.Badge.badge class="work-badge">{if store.active, do: gettext("Активен"), else: gettext("Отключён")}</SaladUI.Badge.badge>
               </div>
-          </section>
+          </SaladUI.Card.card>
 
-          <section :if={section == :checkout} class="work-card admin-card admin-stack" aria-label="Предоплата услуг">
-            <h2>Предоплата услуг</h2>
-            <p :if={!Enum.any?(@data.stores, & &1.active)} class="work-hint">Для включения нужен активный магазин.</p>
-            <p :if={@data.services == []} class="work-empty">В каталоге пока нет услуг.</p>
+          <SaladUI.Card.card :if={section == :checkout} class="work-card admin-card admin-stack" aria-label={gettext("Предоплата услуг")} role="region">
+            <h2>{gettext("Предоплата услуг")}</h2>
+            <p :if={!Enum.any?(@data.stores, & &1.active)} class="work-hint">{gettext("Для включения нужен активный магазин.")}</p>
+            <p :if={@data.services == []} class="work-empty">{gettext("В каталоге пока нет услуг.")}</p>
             <div :for={service <- @data.services} class="finance-line">
               <% policy = Enum.find(@data.policies, &(&1.service_id == service.id)) %>
               <strong>{service.name}</strong>
-              <span>{if policy, do: "Предоплата 100%", else: "Без предоплаты"}</span>
+              <span>{if policy, do: gettext("Предоплата 100%"), else: gettext("Без предоплаты")}</span>
               <.link id={"finance-row-#{service.id}"} patch={towards(@data, @params, %{"detail" => service.id})}
-                class="work-inline-link">Настроить</.link>
+                class="work-inline-link">{gettext("Настроить")}</.link>
             </div>
-          </section>
+          </SaladUI.Card.card>
 
-          <section :if={section in [:payments, :cash, :receipts]} class="work-card admin-card admin-stack">
+          <SaladUI.Card.card :if={section in [:payments, :cash, :receipts]} class="work-card admin-card admin-stack">
             <form id="finance-filters" phx-submit="filters" class="finance-filters">
-              <.field label="С даты" name="from" type="date" value={@params["from"]} error={@data[:period_errors]["from"]} />
-              <.field label="По дату" name="until" type="date" value={@params["until"]} error={@data[:period_errors]["until"]} />
-              <.field :if={section != :cash} label="Состояние" name="status" type="select"
-                value={@params["status"]} options={[{"Все состояния", ""} | Enum.map(@statuses, fn {key, text} -> {text, key} end)]} />
-              <.field :if={section == :cash} label="Источник" name="source" type="select" value={@params["source"]}
-                options={[{"Все источники", ""}, {"Касса · " <> branch.name, "cash"}, {"Онлайн-оплата", "online"}]} />
-              <button class="work-button work-outline" phx-disable-with="Загружаем…">Показать</button>
-              <.link :if={map_size(params_for(@params)) > 0} patch={path(org.id, section, branch.id)} class="work-inline-link">Сбросить</.link>
+              <.field label={gettext("С даты")} name="from" type="date" value={@params["from"]} error={@data[:period_errors]["from"]} />
+              <.field label={gettext("По дату")} name="until" type="date" value={@params["until"]} error={@data[:period_errors]["until"]} />
+              <.field :if={section != :cash} label={gettext("Состояние")} name="status" type="select"
+                value={@params["status"]} options={[{gettext("Все состояния"), ""} | Enum.map(@statuses, fn {key, text} -> {text, key} end)]} />
+              <.field :if={section == :cash} label={gettext("Источник")} name="source" type="select" value={@params["source"]}
+                options={[{gettext("Все источники"), ""}, {gettext("Касса · ") <> branch.name, "cash"}, {gettext("Онлайн-оплата"), "online"}]} />
+              <SaladUI.Button.button class="work-button work-outline" phx-disable-with={gettext("Загружаем…")}>{gettext("Показать")}</SaladUI.Button.button>
+              <.link :if={map_size(params_for(@params)) > 0} patch={path(org.id, section, branch.id)} class="work-inline-link">{gettext("Сбросить")}</.link>
             </form>
-          </section>
+          </SaladUI.Card.card>
 
-          <section :if={section in [:passes, :certificates] && !@params["new"]} class="work-card admin-card admin-stack">
+          <SaladUI.Card.card :if={section in [:passes, :certificates] && !@params["new"]} class="work-card admin-card admin-stack">
             <form id="finance-client-search" phx-change="search" class="finance-filters">
-              <.field name="q" label="Поиск клиента по имени" value={@search} maxlength="160" phx-debounce="250" />
+              <.field name="q" label={gettext("Поиск клиента по имени")} value={@search} maxlength="160" phx-debounce="250" />
             </form>
             <form id="finance-benefit-filters" phx-submit="filters" class="finance-filters">
-              <.field name="customer" label="Клиент" type="select" value={@params["customer"]}
-                options={[{"Все клиенты", ""} | Enum.map(@data.people, &{&1.name, &1.id})]} />
-              <.field name="status" label="Состояние" type="select" value={@params["status"]}
-                options={[{"Все состояния", ""} | Enum.map(@benefit_statuses, fn {key, label} -> {label, key} end)]} />
-              <button class="work-button work-outline">Показать</button>
-              <.link :if={@params["customer"] || @params["status"]} patch={path(org.id, section, branch.id)} class="work-inline-link">Сбросить</.link>
+              <.field name="customer" label={gettext("Клиент")} type="select" value={@params["customer"]}
+                options={[{gettext("Все клиенты"), ""} | Enum.map(@data.people, &{&1.name, &1.id})]} />
+              <.field name="status" label={gettext("Состояние")} type="select" value={@params["status"]}
+                options={[{gettext("Все состояния"), ""} | Enum.map(@benefit_statuses, fn {key, label} -> {label, key} end)]} />
+              <SaladUI.Button.button class="work-button work-outline">{gettext("Показать")}</SaladUI.Button.button>
+              <.link :if={@params["customer"] || @params["status"]} patch={path(org.id, section, branch.id)} class="work-inline-link">{gettext("Сбросить")}</.link>
             </form>
-          </section>
+          </SaladUI.Card.card>
 
-          <section :if={section in [:payments, :cash, :receipts, :types, :passes, :certificates] && !@data[:period_errors]}
-            class="work-card admin-card admin-stack" aria-label="Реестр">
+          <SaladUI.Card.card :if={section in [:payments, :cash, :receipts, :types, :passes, :certificates] && !@data[:period_errors]}
+            class="work-card admin-card admin-stack" aria-label={gettext("Реестр")} role="region">
             <p :if={@data.rows == []} class="work-empty">
-              {if map_size(params_for(@params)) == 0, do: "В реестре пока нет записей.", else: "По выбранным параметрам записей нет."}
+              {if map_size(params_for(@params)) == 0, do: gettext("В реестре пока нет записей."), else: gettext("По выбранным параметрам записей нет.")}
             </p>
             <div :if={@data.rows != []} class="finance-table-wrap">
-              <table class="finance-table">
-                <thead>
-                  <tr :if={section in [:payments, :cash, :receipts]}>
-                    <th scope="col">Операция</th><th scope="col">Дата и время</th><th scope="col">Тип</th>
-                    <th scope="col">Состояние</th><th scope="col" class="finance-number">{if section == :receipts, do: "Номинал чека", else: "Сумма"}</th>
-                  </tr>
-                  <tr :if={section in [:types, :passes, :certificates]}>
-                    <th scope="col">{if section == :types, do: "Название", else: "Выдано"}</th>
-                    <th scope="col">{if section == :types, do: "Тип", else: "Дата выдачи"}</th>
-                    <th scope="col" class="finance-number">{if section == :types, do: "Условия", else: "Доступный остаток"}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr :for={row <- @data.rows} id={"finance-entry-#{row.id}"}>
+              <SaladUI.Table.table class="finance-table">
+                <SaladUI.Table.table_header>
+                  <SaladUI.Table.table_row :if={section in [:payments, :cash, :receipts]}>
+                    <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Операция")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Дата и время")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Тип")}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Состояние")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}} class="finance-number">{if section == :receipts, do: gettext("Номинал чека"), else: gettext("Сумма")}</SaladUI.Table.table_head>
+                  </SaladUI.Table.table_row>
+                  <SaladUI.Table.table_row :if={section in [:types, :passes, :certificates]}>
+                    <SaladUI.Table.table_head {%{scope: "col"}}>{if section == :types, do: gettext("Название"), else: gettext("Выдано")}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_head {%{scope: "col"}}>{if section == :types, do: gettext("Тип"), else: gettext("Дата выдачи")}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_head {%{scope: "col"}} class="finance-number">{if section == :types, do: gettext("Условия"), else: gettext("Доступный остаток")}</SaladUI.Table.table_head>
+                  </SaladUI.Table.table_row>
+                </SaladUI.Table.table_header>
+                <SaladUI.Table.table_body>
+                  <SaladUI.Table.table_row :for={row <- @data.rows} id={"finance-entry-#{row.id}"}>
                     <%= if section in [:payments, :cash, :receipts] do %>
-                      <td>
+                      <SaladUI.Table.table_cell>
                         <.link id={"finance-row-#{row.id}"} class="work-inline-link"
                           patch={if section == :cash,
                             do: path(org.id, :payments, branch.id, Map.merge(params_for(@params), %{"detail" => row.attempt_id, "return_cash" => "1", "cash_entry" => row.id, "op" => @key})),
                             else: towards(@data, @params, %{"detail" => row.id, "op" => @key})}>
                           №{row.id}
                         </.link>
-                      </td>
-                      <td>{format_time(row.inserted_at, branch)}</td>
-                      <td>{kind(row.kind)}</td>
-                      <td><SaladUI.Badge.badge class="work-badge">{if section == :cash, do: "Проведено", else: record_label(row)}</SaladUI.Badge.badge></td>
-                      <td class="finance-number">{ledger_amount(section, row)}</td>
+                      </SaladUI.Table.table_cell>
+                      <SaladUI.Table.table_cell>{format_time(row.inserted_at, branch)}</SaladUI.Table.table_cell>
+                      <SaladUI.Table.table_cell>{kind(row.kind)}</SaladUI.Table.table_cell>
+                      <SaladUI.Table.table_cell><SaladUI.Badge.badge class="work-badge">{if section == :cash, do: gettext("Проведено"), else: record_label(row)}</SaladUI.Badge.badge></SaladUI.Table.table_cell>
+                      <SaladUI.Table.table_cell class="finance-number">{ledger_amount(section, row)}</SaladUI.Table.table_cell>
                     <% else %>
-                      <td>
+                      <SaladUI.Table.table_cell>
                         <strong :if={section == :types}>{row.name}</strong>
                         <.link :if={section != :types} id={"finance-row-#{row.id}"} patch={towards(@data, @params, %{"detail" => row.id, "op" => @key})}
-                          class="work-inline-link">№{row.id} · Клиент №{row.customer_id}</.link>
-                      </td>
-                      <td>{if section == :types, do: kind(row.kind), else: format_time(row.inserted_at, branch)}</td>
-                      <td class="finance-number">{case section do
+                          class="work-inline-link">№{row.id} {gettext("· Клиент №")}{row.customer_id}</.link>
+                      </SaladUI.Table.table_cell>
+                      <SaladUI.Table.table_cell>{if section == :types, do: kind(row.kind), else: format_time(row.inserted_at, branch)}</SaladUI.Table.table_cell>
+                      <SaladUI.Table.table_cell class="finance-number">{case section do
                         :types -> type_summary(row)
-                        :passes -> "#{row.available} из #{row.total}"
+                        :passes -> gettext("%{row_available} из %{row_total}", row_available: row.available, row_total: row.total)
                         :certificates -> booking_price(row.available_minor, row.currency)
-                      end}</td>
+                      end}</SaladUI.Table.table_cell>
                     <% end %>
-                  </tr>
-                </tbody>
-              </table>
+                  </SaladUI.Table.table_row>
+                </SaladUI.Table.table_body>
+              </SaladUI.Table.table>
             </div>
             <div :if={@params["after"] || @data[:next]} class="admin-actions">
-              <.link :if={@params["after"]} patch={towards(@data, Map.delete(@params, "after"))} class="work-button work-outline">Первая страница</.link>
-              <.link :if={@data[:next]} patch={towards(@data, @params, %{"after" => @data.next})} class="work-button work-outline">Следующая</.link>
+              <.link :if={@params["after"]} patch={towards(@data, Map.delete(@params, "after"))} class="work-button work-outline">{gettext("Первая страница")}</.link>
+              <.link :if={@data[:next]} patch={towards(@data, @params, %{"after" => @data.next})} class="work-button work-outline">{gettext("Следующая")}</.link>
             </div>
-          </section>
+          </SaladUI.Card.card>
 
-          <dialog :if={(@params["detail"] || @params["new"]) && !@data[:period_errors]}
+          <RitmicaWeb.WorkplaceControls.dialog :if={(@params["detail"] || @params["new"]) && !@data[:period_errors]}
             id="finance-sheet" class="work-sheet finance-sheet" phx-hook="GroupSheet"
             phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
             aria-labelledby="finance-sheet-title" data-return-focus={sheet_focus(@params)}>
             <header class="work-sheet-heading">
               <div>
-                <p class="work-hint">{@data.title}</p>
+                <p class="work-hint">{if @data[:catalog], do: gettext("Сеть · %{name}", name: org.name), else: @data.title}</p>
                 <h2 id="finance-sheet-title">{sheet_title(section, @params)}</h2>
               </div>
               <.link data-group-close="true" patch={if @params["return_cash"], do: path(org.id, :cash, branch.id, params_for(@params)), else: towards(@data, @params)}
-                class="journal-control journal-icon-control" aria-label="Закрыть">×</.link>
+                class="journal-control journal-icon-control" aria-label={gettext("Закрыть")}>×</.link>
             </header>
             <div class="work-sheet-body admin-stack">
               <p :if={@error} class="work-alert" role="alert">{@error}</p>
               <p :if={@notice} class="work-alert" role="status">{@notice}</p>
-              <p :if={@data[:detail] == :missing} class="work-empty">Запись недоступна в выбранном филиале.</p>
+              <p :if={@data[:detail] == :missing} class="work-empty">{gettext("Запись недоступна в выбранном филиале.")}</p>
 
               <form :if={section == :checkout && Enum.any?(@data.services, &(&1.id == id(@params["detail"])))}
                 id="finance-policy" phx-submit="save-policy" class="finance-form">
                 <% service = Enum.find(@data.services, &(&1.id == id(@params["detail"]))) %>
                 <% policy = Enum.find(@data.policies, &(&1.service_id == service.id)) %>
                 <h3>{service.name}</h3>
-                <label><input name="values[enabled]" type="checkbox" checked={if @draft == %{}, do: !is_nil(policy), else: @draft["enabled"] == "on"} /> Обязательная предоплата 100%</label>
-                <.field label="Магазин" name="values[store]" type="select"
+                <SaladUI.Label.label><RitmicaWeb.WorkplaceControls.checkbox name="values[enabled]" checked={if @draft == %{}, do: !is_nil(policy), else: @draft["enabled"] == "on"} /> {gettext("Обязательная предоплата 100%")}</SaladUI.Label.label>
+                <.field label={gettext("Магазин")} name="values[store]" type="select"
                   value={@draft["store"] || (policy && policy.store_id)}
-                  options={[{"Выберите магазин", ""} | Enum.map(@data.stores, &{"#{&1.provider} · №#{&1.account_ref}#{if &1.active, do: "", else: " (отключён)"}", &1.id})]} />
-                <.field label="Возврат при поздней отмене, %" name="values[late]" type="number" min="0" max="100"
+                  options={[{gettext("Выберите магазин"), ""} | Enum.map(@data.stores, &{gettext("%{value1} · №%{value2}%{value3}", value1: &1.provider, value2: &1.account_ref, value3: if(&1.active, do: "", else: gettext(" (отключён)"))), &1.id})]} />
+                <.field label={gettext("Возврат при поздней отмене, %")} name="values[late]" type="number" min="0" max="100"
                   value={@draft["late"] || (policy && policy.late_refund_percent) || 0} />
-                <.field label="Возврат при неявке, %" name="values[no_show]" type="number" min="0" max="100"
+                <.field label={gettext("Возврат при неявке, %")} name="values[no_show]" type="number" min="0" max="100"
                   value={@draft["no_show"] || (policy && policy.no_show_refund_percent) || 0} />
-                <button class="work-button work-primary" phx-disable-with="Сохраняем…">Сохранить</button>
+                <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Сохранить")}</SaladUI.Button.button>
               </form>
 
               <div :if={section == :payments && is_map(@data[:detail])} class="admin-stack">
                 <% item = @data.detail %>
                 <dl class="finance-summary">
-                  <div><dt>Сумма в филиале</dt><dd>{amount(item.row)}</dd></div>
-                  <div><dt>Состояние учёта</dt><dd>{record_label(item.row)}</dd></div>
-                  <div :if={item.provider_id}><dt>Номер у провайдера</dt><dd>{item.provider_id}</dd></div>
+                  <div><dt>{gettext("Сумма в филиале")}</dt><dd>{amount(item.row)}</dd></div>
+                  <div><dt>{gettext("Состояние учёта")}</dt><dd>{record_label(item.row)}</dd></div>
+                  <div :if={item.provider_id}><dt>{gettext("Номер у провайдера")}</dt><dd>{item.provider_id}</dd></div>
                 </dl>
                 <.checkout_link :if={item.checkout && item.checkout.checkout_url} checkout={item.checkout} show_status={false} />
                 <.link :for={receipt <- item.sale_receipts} patch={path(org.id, :receipts, branch.id, %{"detail" => receipt.id})}
-                  class="work-inline-link">Чек №{receipt.id} · {label(receipt.status)}</.link>
-                <button type="button" phx-click="refresh" class="work-button work-outline">Обновить состояние</button>
-                <article :for={entry <- item.entries} class="work-card admin-card admin-stack">
+                  class="work-inline-link">{gettext("Чек №")}{receipt.id} · {label(receipt.status)}</.link>
+                <SaladUI.Button.button type="button" phx-click="refresh" class="work-button work-outline">{gettext("Обновить состояние")}</SaladUI.Button.button>
+                <SaladUI.Card.card :for={entry <- item.entries} class="work-card admin-card admin-stack" role="article">
                   <div class="finance-line">
-                    <.link navigate={"/admin/organizations/#{org.id}/visits/#{entry.share.booking_id}"} class="work-inline-link">Визит №{entry.share.booking_id}</.link>
+                    <.link navigate={"/admin/organizations/#{org.id}/visits/#{entry.share.booking_id}"} class="work-inline-link">{gettext("Визит №")}{entry.share.booking_id}</.link>
                     <strong>{booking_price(entry.share.amount_minor, item.row.currency)}</strong>
                   </div>
                   <p :if={entry.decision} class="work-hint">
-                    {if entry.decision.status == :review, do: "Решение о возврате ожидается", else: "Решение о возврате сохранено"}
+                    {if entry.decision.status == :review, do: gettext("Решение о возврате ожидается"), else: gettext("Решение о возврате сохранено")}
                     · {booking_price(entry.decision.suggested_minor || 0, item.row.currency)}
                   </p>
                   <p :for={refund <- entry.refunds} class="finance-line">
-                    <span>Возврат №{refund.id} · {label(refund.status)}</span>
+                    <span>{gettext("Возврат №")}{refund.id} · {label(refund.status)}</span>
                     <strong>{booking_price(refund.amount_minor, item.row.currency)}</strong>
                   </p>
                   <.link :for={receipt <- entry.receipts} patch={path(org.id, :receipts, branch.id, %{"detail" => receipt.id})}
-                    class="work-inline-link">Чек №{receipt.id} · {label(receipt.status)}</.link>
+                    class="work-inline-link">{gettext("Чек №")}{receipt.id} · {label(receipt.status)}</.link>
                   <.live_component
                     :if={org.role == :owner || org.refund_payments}
                     module={RefundForm}
@@ -217,44 +227,44 @@
                     refundable={entry.refundable_minor}
                     currency={item.row.currency}
                   />
-                </article>
+                </SaladUI.Card.card>
               </div>
 
               <div :if={section == :receipts && is_map(@data[:detail])} class="admin-stack">
                 <% item = @data.detail %>
                 <dl class="finance-summary">
-                  <div><dt>Тип</dt><dd>{kind(item.kind)}</dd></div>
-                  <div><dt>Сумма</dt><dd>{amount(item)}</dd></div>
-                  <div><dt>Фискализация</dt><dd>{if item.status == :pending, do: "В обработке", else: label(item.status)}</dd></div>
-                  <div><dt>Идентификатор чека</dt><dd>{item.external_id || "—"}</dd></div>
+                  <div><dt>{gettext("Тип")}</dt><dd>{kind(item.kind)}</dd></div>
+                  <div><dt>{gettext("Сумма")}</dt><dd>{amount(item)}</dd></div>
+                  <div><dt>{gettext("Фискализация")}</dt><dd>{if item.status == :pending, do: gettext("В обработке"), else: label(item.status)}</dd></div>
+                  <div><dt>{gettext("Идентификатор чека")}</dt><dd>{item.external_id || "—"}</dd></div>
                 </dl>
                 <.link patch={path(org.id, :payments, branch.id, %{"detail" => item.attempt_id, "op" => @key})}
-                  class="work-inline-link">Открыть платёж №{item.attempt_id}</.link>
+                  class="work-inline-link">{gettext("Открыть платёж №")}{item.attempt_id}</.link>
                 <form :if={item.status in [:pending, :review] && item.manual} id="finance-receipt"
                   phx-submit="register-receipt" class="finance-form">
-                  <.field label="Номер чека после фискализации" name="values[number]" value={@draft["number"]} required />
-                  <button class="work-button work-primary">Зарегистрировать чек</button>
+                  <.field label={gettext("Номер чека после фискализации")} name="values[number]" value={@draft["number"]} required />
+                  <SaladUI.Button.button class="work-button work-primary">{gettext("Зарегистрировать чек")}</SaladUI.Button.button>
                 </form>
               </div>
 
-              <form :if={section == :types && @params["new"] && org.role == :owner} id="finance-type-form"
+              <form :if={@data[:catalog] && @params["new"]} id="finance-type-form"
                 phx-change="draft" phx-submit="create-type" class="finance-form">
-                <% current_kind = @draft["kind"] || "pass" %>
-                <.field name="values[kind]" label="Вид" type="select" value={current_kind} options={[{"Абонемент", "pass"}, {"Сертификат", "certificate"}]} />
-                <.field name="values[name]" label="Название" value={@draft["name"]} maxlength="120" required />
-                <.field :if={current_kind == "pass"} name="values[visits]" label="Количество посещений" type="number"
+                <% current_kind = @data.catalog %>
+                <input type="hidden" name="values[kind]" value={current_kind} />
+                <.field name="values[name]" label={gettext("Название")} value={@draft["name"]} maxlength="120" required />
+                <.field :if={current_kind == "pass"} name="values[visits]" label={gettext("Количество посещений")} type="number"
                   value={@draft["visits"]} min="1" max="1000" required />
-                <.field :if={current_kind == "pass"} name="values[price]" label="Цена онлайн-продажи" inputmode="decimal" value={@draft["price"]} />
-                <.field :if={current_kind == "certificate"} name="values[nominal]" label="Номинал" inputmode="decimal" value={@draft["nominal"]} required />
-                <.field name="values[currency]" label="Валюта" value={@draft["currency"] || "RUB"} maxlength="3" required />
-                <.field name="values[service]" label="Услуга" type="select" value={@draft["service"]}
-                  options={[{"Все услуги", ""} | Enum.map(@data.services, &{&1.name, &1.id})]} />
-                <.field name="values[expiry]" type="date" label="Действует по" value={@draft["expiry"]} />
-                <label :if={current_kind == "certificate"}><input type="checkbox" name="values[partial]" checked={@draft["partial"] == "on"} /> Разрешить частичное использование</label>
-                <label :if={current_kind == "certificate"}><input type="checkbox" name="values[combine]" checked={@draft["combine"] == "on"} /> Разрешить доплату другим способом</label>
-                <label><input type="checkbox" name="values[late_restore]" checked={@draft["late_restore"] == "on"} /> Восстановить при поздней отмене</label>
-                <label><input type="checkbox" name="values[no_show_restore]" checked={@draft["no_show_restore"] == "on"} /> Восстановить при неявке</label>
-                <button class="work-button work-primary" phx-disable-with="Сохраняем…">Сохранить условия</button>
+                <.field :if={current_kind == "pass"} name="values[price]" label={gettext("Цена онлайн-продажи")} inputmode="decimal" value={@draft["price"]} />
+                <.field :if={current_kind == "certificate"} name="values[nominal]" label={gettext("Номинал")} inputmode="decimal" value={@draft["nominal"]} required />
+                <.field name="values[currency]" label={gettext("Валюта")} value={@draft["currency"] || "RUB"} maxlength="3" required />
+                <.field name="values[service]" label={gettext("Услуга")} type="select" value={@draft["service"]}
+                  options={[{gettext("Все услуги"), ""} | Enum.map(@data.services, &{&1.name, &1.id})]} />
+                <.field name="values[expiry]" type="date" label={if current_kind == "pass", do: gettext("Действует по (%{zone})", zone: hd(@data.branches).time_zone), else: gettext("Действует по")} value={@draft["expiry"]} />
+                <SaladUI.Label.label :if={current_kind == "certificate"}><RitmicaWeb.WorkplaceControls.checkbox name="values[partial]" checked={@draft["partial"] == "on"} /> {gettext("Разрешить частичное использование")}</SaladUI.Label.label>
+                <SaladUI.Label.label :if={current_kind == "certificate"}><RitmicaWeb.WorkplaceControls.checkbox name="values[combine]" checked={@draft["combine"] == "on"} /> {gettext("Разрешить доплату другим способом")}</SaladUI.Label.label>
+                <SaladUI.Label.label><RitmicaWeb.WorkplaceControls.checkbox name="values[late_restore]" checked={@draft["late_restore"] == "on"} /> {gettext("Восстановить при поздней отмене")}</SaladUI.Label.label>
+                <SaladUI.Label.label><RitmicaWeb.WorkplaceControls.checkbox name="values[no_show_restore]" checked={@draft["no_show_restore"] == "on"} /> {gettext("Восстановить при неявке")}</SaladUI.Label.label>
+                <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Сохранить условия")}</SaladUI.Button.button>
               </form>
 
               <.live_component
@@ -276,18 +286,18 @@
               <div :if={section in [:passes, :certificates] && is_map(@data[:detail])} class="admin-stack">
                 <% item = @data.detail %>
                 <.benefit_summary item={item} />
-                <h3>История</h3>
+                <h3>{gettext("История")}</h3>
                 <ol class="work-history">
                   <li :for={event <- Enum.reverse(item.entries)}>
                     <time>{format_time(event.inserted_at, branch)}</time>
                     <strong>{operation_name(event.operation)}</strong>
                     <span>{if section == :passes, do: event.delta, else: signed_amount(event.delta_minor, item.certificate.currency)}</span>
-                    <.link :if={event.booking_id} navigate={"/admin/organizations/#{org.id}/visits/#{event.booking_id}"} class="work-inline-link">Визит №{event.booking_id}</.link>
+                    <.link :if={event.booking_id} navigate={"/admin/organizations/#{org.id}/visits/#{event.booking_id}"} class="work-inline-link">{gettext("Визит №")}{event.booking_id}</.link>
                   </li>
                 </ol>
               </div>
             </div>
-          </dialog>
+          </RitmicaWeb.WorkplaceControls.dialog>
         </div>
       </main>
     </div>

@@ -16,7 +16,7 @@
   --accent: #eee;
   --focus: #484848;
   --error: #a12c3c;
-  --radius: .65rem;
+  --radius: 12px;
   font: 15px/1.5 Inter, "Segoe UI", system-ui, sans-serif;
 }
 
@@ -76,7 +76,7 @@ body.work-auth, body:has(#workplace) { margin: 0; background: var(--background);
 .work-mobile-menu { display: none !important; }
 
 .work-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
-.work-button { display: inline-flex; justify-content: center; align-items: center; gap: .35rem; width: fit-content; min-height: 2.55rem; padding: .45rem .85rem; border: 1px solid transparent; border-radius: .5rem; font-weight: 650; white-space: nowrap; background: var(--surface); color: var(--ink); }
+.work-button { display: inline-flex; justify-content: center; align-items: center; gap: .35rem; width: fit-content; min-height: 2.55rem; padding: .45rem .85rem; border: 1px solid transparent; border-radius: var(--radius); font-weight: 650; white-space: nowrap; background: var(--surface); color: var(--ink); }
 .work-outline { border-color: var(--border); }
 .work-outline:hover { background: var(--background); }
 .work-primary { background: var(--primary); color: var(--on-primary); }
@@ -88,12 +88,12 @@ body.work-auth, body:has(#workplace) { margin: 0; background: var(--background);
 .work-button-group { display: flex; flex-shrink: 0; }
 .work-button-group > :not(:first-child) { margin-left: -1px; }
 .work-button-group > :not(:first-child):not(:last-child) { border-radius: 0; }
-.work-button-group > :first-child { border-radius: .5rem 0 0 .5rem; }
-.work-button-group > :last-child { border-radius: 0 .5rem .5rem 0; }
+.work-button-group > :first-child { border-radius: var(--radius) 0 0 var(--radius); }
+.work-button-group > :last-child { border-radius: 0 var(--radius) var(--radius) 0; }
 .work-button-group > :focus-visible { z-index: 1; }
 .work-field { display: grid; gap: .3rem; min-width: 0; align-content: start; }
 .work-field > label, .work-field > span:first-child { font-size: .86rem; font-weight: 650; }
-.work-field :is(input, select, textarea) { min-width: 0; min-height: 2.55rem; width: 100%; padding: .43rem .62rem; border: 1px solid var(--border); border-radius: .5rem; color: var(--ink); background: var(--surface); }
+.work-field :is(input, select, textarea) { min-width: 0; min-height: 2.55rem; width: 100%; padding: .43rem .62rem; border: 1px solid var(--border); border-radius: var(--radius); color: var(--ink); background: var(--surface); }
 .work-field textarea { resize: vertical; }
 .work-field [aria-invalid="true"] { border-color: var(--error); }
 .work-field-error { color: var(--error); font-size: .86rem; }
@@ -103,8 +103,20 @@ body.work-auth, body:has(#workplace) { margin: 0; background: var(--background);
 .work-alert .work-inline-link { margin-left: .45rem; }
 .work-empty { display: grid; justify-items: center; gap: .5rem; padding: 2.25rem 1rem; color: var(--muted); text-align: center; }
 .work-empty strong { color: var(--ink); }
-.work-loading { display: none; position: absolute; inset: .25rem 1rem auto; z-index: 1; width: fit-content; margin-inline: auto; padding: .15rem .65rem; border-radius: .3rem; background: var(--accent); color: var(--primary-hover); }
-html.work-page-loading .work-loading { display: block; }
+.work-loading-region {
+  display:none; position:absolute; inset:0; z-index:3; place-items:center; pointer-events:none;
+  visibility:hidden; animation:work-loading-visible 0s 200ms forwards;
+}
+html.work-page-loading .work-loading, .phx-submit-loading .report-loading { display:grid; }
+.work-loading > .work-spinner { position:absolute; top:var(--loading-center,50%); margin-top:-13px; }
+.work-spinner {
+  width:26px; height:26px; border:3px solid var(--border); border-top-color:var(--brand-text);
+  border-radius:50%; background:var(--surface); box-shadow:0 0 0 5px var(--surface);
+  animation:work-loading-spin .8s linear infinite;
+}
+@keyframes work-loading-visible { to { visibility:visible; } }
+@keyframes work-loading-spin { to { transform:rotate(1turn); } }
+@media (prefers-reduced-motion:reduce) { .work-spinner { animation:none; } }
 .work-badge { display: inline-flex; align-items: center; width: fit-content; border: 1px solid var(--border); border-radius: 2rem; padding: .15rem .58rem; color: var(--muted); background: var(--background); font-size: .78rem; font-weight: 650; line-height: 1.4; }
 .work-badge[data-status="arrived"], .work-badge[data-status="completed"] { background: #e6f6ec; border-color: #c2e5cf; color: #205334; }
 .work-badge[data-status="acknowledged"] { background: var(--accent); border-color: var(--border); color: var(--primary-hover); }

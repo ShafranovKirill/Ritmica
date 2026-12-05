@@ -6,328 +6,329 @@
       organization={@data && @data.org}
       branch={@data && @data.branch}
       branches={if @data, do: @data.branches, else: []}
+      registry_paths={advertising_paths(@data, @params)}
       section={if @data, do: @data.section, else: :organizations}
     />
     <div class="work-workspace">
+      <AdminFields.page_header :if={@data} title={@data.title}>
+        <:action :if={@data.section == :loyalty}>
+          <RitmicaWeb.LoyaltyLive.navigation org={@data.org} branch={@data.branch && @data.branch.id} />
+        </:action>
+        <:action :if={@data.org.role == :owner && @data.section in [:categories, :segments, :loyalty, :campaigns]}>
+          <.link id="growth-open" patch={towards(@data, Map.merge(Map.take(@params, @criteria_keys ++ ~w(segment name)), %{"new" => "1", "op" => @key}))}
+            class="work-button work-primary">
+            {case @data.section do
+              :categories -> gettext("Создать категорию")
+              :segments -> gettext("Сохранить сегмент")
+              :loyalty -> gettext("Добавить скидку")
+              :campaigns -> gettext("Создать кампанию")
+            end}
+          </.link>
+        </:action>
+      </AdminFields.page_header>
+
       <main class="work-main admin-main admin-stack growth-main">
-        <div class="work-loading" role="status">Загружаем данные…</div>
+        <RitmicaWeb.WorkplaceControls.loading />
         <p :if={@notice} class="work-alert" role="status">{@notice}</p>
         <p :if={@load_error || @error} class="work-alert" role="alert">{@load_error || @error}</p>
-        <.link :if={!@data} navigate="/admin" class="work-inline-link">К организациям</.link>
+        <.link :if={!@data} navigate="/admin" class="work-inline-link">{gettext("К организациям")}</.link>
         <div :if={@data} class="admin-stack">
           <% %{section: section, org: org, branch: branch} = @data %>
-          <AdminFields.page_header title={@data.title} context={org.name}>
-            <:action :if={org.role == :owner && section in [:categories, :segments, :loyalty, :campaigns]}>
-              <.link id="growth-open" patch={towards(@data, Map.merge(Map.take(@params, @criteria_keys ++ ~w(segment name)), %{"new" => "1", "op" => @key}))}
-                class="work-button work-primary">
-                {case section do
-                  :categories -> "Создать категорию"
-                  :segments -> "Сохранить сегмент"
-                  :loyalty -> "Добавить скидку"
-                  :campaigns -> "Создать кампанию"
-                end}
-              </.link>
-            </:action>
-          </AdminFields.page_header>
 
-          <nav class="work-tabs" aria-label="Разделы">
-            <.link :for={{item, title} <- @data.sections} patch={path(org.id, item, branch && branch.id, tab_params(section, item, @params))}
-              aria-current={if item == section, do: "page"}>{title}</.link>
-          </nav>
 
-          <section :if={section == :categories} class="work-card admin-card admin-stack" aria-label="Категории клиентов">
-            <p :if={@data.categories == []} class="work-empty">Категорий пока нет.</p>
+          <SaladUI.Card.card :if={section == :categories} class="work-card admin-card admin-stack" aria-label={gettext("Категории клиентов")} role="region">
+            <p :if={@data.categories == []} class="work-empty">{gettext("Категорий пока нет.")}</p>
             <div :for={category <- @data.categories} class="growth-row">
               <SaladUI.Badge.badge class="work-badge">{category.name}</SaladUI.Badge.badge>
             </div>
-          </section>
+          </SaladUI.Card.card>
 
           <div :if={section == :segments} class="growth-split">
-            <section class="work-card admin-card admin-stack" aria-label="Сохранённые сегменты">
-              <h2>Сохранённые сегменты</h2>
-              <p :if={@data.segments == []} class="work-empty">Сегментов пока нет.</p>
+            <SaladUI.Card.card class="work-card admin-card admin-stack" aria-label={gettext("Сохранённые сегменты")} role="region">
+              <h2>{gettext("Сохранённые сегменты")}</h2>
+              <p :if={@data.segments == []} class="work-empty">{gettext("Сегментов пока нет.")}</p>
               <.link :for={segment <- @data.segments} patch={towards(@data, %{"segment" => segment.id})}
                 class="growth-row work-inline-link" aria-current={if id(@params["segment"]) == segment.id, do: "page"}>
                 {segment.name}
               </.link>
-            </section>
-            <section class="work-card admin-card admin-stack" aria-label="Аудитория сегмента">
+            </SaladUI.Card.card>
+            <SaladUI.Card.card class="work-card admin-card admin-stack" aria-label={gettext("Аудитория сегмента")} role="region">
               <form id="growth-audience" phx-submit="filters" class="finance-filters">
-                <.field name="name" label="Имя" value={@data.filters["name"]} maxlength="160" />
-                <.field name="branch_id" label="Филиал" type="select" value={@data.filters["branch_id"]}
-                  options={[{"Все доступные", ""} | options(@data.branches)]} />
-                <.field name="category_id" label="Категория" type="select" value={@data.filters["category_id"]}
-                  options={[{"Все категории", ""} | options(@data.categories)]} />
-                <.field name="stage" label="Этап" type="select" value={@data.filters["stage"]}
-                  options={[{"Все этапы", ""} | @stages]} />
-                <button class="work-button work-outline">Показать клиентов</button>
-                <.link patch={towards(@data)} class="work-inline-link">Сбросить</.link>
+                <.field name="name" label={gettext("Имя")} value={@data.filters["name"]} maxlength="160" />
+                <.field name="branch_id" label={gettext("Филиал")} type="select" value={@data.filters["branch_id"]}
+                  options={[{gettext("Все доступные"), ""} | options(@data.branches)]} />
+                <.field name="category_id" label={gettext("Категория")} type="select" value={@data.filters["category_id"]}
+                  options={[{gettext("Все категории"), ""} | options(@data.categories)]} />
+                <.field name="stage" label={gettext("Этап")} type="select" value={@data.filters["stage"]}
+                  options={[{gettext("Все этапы"), ""} | @stages]} />
+                <SaladUI.Button.button class="work-button work-outline">{gettext("Показать клиентов")}</SaladUI.Button.button>
+                <.link patch={towards(@data)} class="work-inline-link">{gettext("Сбросить")}</.link>
               </form>
-              <p :if={@data.rows == []} class="work-empty">По выбранным условиям клиентов нет.</p>
+              <p :if={@data.rows == []} class="work-empty">{gettext("По выбранным условиям клиентов нет.")}</p>
               <div :if={@data.rows != []} class="growth-table">
-                <table>
-                  <thead><tr><th>Клиент</th><th>Филиал</th><th>Категория</th><th>Этап</th></tr></thead>
-                  <tbody>
-                    <tr :for={client <- @data.rows}>
-                      <td><.link navigate={client_path(@data, client, @params)} class="work-inline-link">{client.name}</.link></td>
-                      <td>{label(options(@data.branches), client.branch_id)}</td>
-                      <td>{category(@data.categories, client.category_id)}</td>
-                      <td>{label(@stages, client.stage)}</td>
-                    </tr>
-                  </tbody>
-                </table>
+                <SaladUI.Table.table>
+                  <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Клиент")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Филиал")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Категория")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Этап")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
+                  <SaladUI.Table.table_body>
+                    <SaladUI.Table.table_row :for={client <- @data.rows}>
+                      <SaladUI.Table.table_cell><.link navigate={client_path(@data, client, @params)} class="work-inline-link">{client.name}</.link></SaladUI.Table.table_cell>
+                      <SaladUI.Table.table_cell>{label(options(@data.branches), client.branch_id)}</SaladUI.Table.table_cell>
+                      <SaladUI.Table.table_cell>{category(@data.categories, client.category_id)}</SaladUI.Table.table_cell>
+                      <SaladUI.Table.table_cell>{label(@stages, client.stage)}</SaladUI.Table.table_cell>
+                    </SaladUI.Table.table_row>
+                  </SaladUI.Table.table_body>
+                </SaladUI.Table.table>
               </div>
               <.link :if={@data.next} patch={towards(@data, Map.put(Map.take(@params, @criteria_keys ++ ["segment"]), "after", @data.next))} class="work-inline-link">
-                Следующая страница
+                {gettext("Следующая страница")}
               </.link>
-            </section>
+            </SaladUI.Card.card>
           </div>
 
           <form :if={section == :funnel} id="growth-funnel-filter" phx-change="filters" class="work-card admin-card growth-mobile-filter">
-            <.field name="stage" label="Показать этап" type="select" value={@data.mobile_stage} options={@stages} />
+            <.field name="stage" label={gettext("Показать этап")} type="select" value={@data.mobile_stage} options={@stages} />
           </form>
-          <div :if={section == :funnel} class="growth-board" aria-label="Этапы воронки">
-            <section :for={{title, stage} <- @stages} class="work-card admin-card admin-stack" data-mobile-stage={stage == @data.mobile_stage && "active"}>
+          <div :if={section == :funnel} class="growth-board" aria-label={gettext("Этапы воронки")}>
+            <SaladUI.Card.card :for={{title, stage} <- @stages} class="work-card admin-card admin-stack" data-mobile-stage={stage == @data.mobile_stage && "active"}>
               <% clients = Map.get(@data.columns, stage, []) %>
               <header class="growth-heading">
                 <h2>{title}</h2><SaladUI.Badge.badge class="work-badge">{length(clients)}</SaladUI.Badge.badge>
               </header>
-              <p :if={clients == []} class="work-hint">Клиентов нет</p>
+              <p :if={clients == []} class="work-hint">{gettext("Клиентов нет")}</p>
               <article :for={client <- clients} class="growth-client">
                 <.link navigate={client_path(@data, client, @params)} class="work-inline-link">{client.name}</.link>
                 <small>{category(@data.categories, client.category_id)}</small>
                 <form id={"growth-stage-#{client.id}"} phx-submit="stage" class="admin-stack">
                   <input type="hidden" name="client" value={client.id} />
-                  <.field name="stage" label="Этап" type="select" value={client.stage} options={@stages} />
-                  <button class="work-button work-outline">Сохранить этап</button>
+                  <.field name="stage" label={gettext("Этап")} type="select" value={client.stage} options={@stages} />
+                  <SaladUI.Button.button class="work-button work-outline">{gettext("Сохранить этап")}</SaladUI.Button.button>
                 </form>
               </article>
-            </section>
+            </SaladUI.Card.card>
           </div>
 
-          <section :if={section == :loyalty} class="work-card admin-card admin-stack" aria-label="Персональные скидки">
-            <div class="growth-heading"><h2>Персональные скидки</h2><span :if={branch} class="work-hint">{branch.name}</span></div>
+          <SaladUI.Card.card :if={section == :loyalty} class="work-card admin-card admin-stack" aria-label={gettext("Персональные скидки")} role="region">
+            <div class="growth-heading"><h2>{gettext("Персональные скидки")}</h2><span :if={branch} class="work-hint">{branch.name}</span></div>
             <form id="growth-loyalty-filters" phx-submit="filters" class="finance-filters">
-              <.field name="name" label="Имя клиента" value={@params["name"]} maxlength="160" />
-              <button class="work-button work-outline">Найти</button>
+              <.field name="name" label={gettext("Имя клиента")} value={@params["name"]} maxlength="160" />
+              <SaladUI.Button.button class="work-button work-outline">{gettext("Найти")}</SaladUI.Button.button>
             </form>
-            <p :if={@data.rules == []} class="work-empty">Для выбранных клиентов скидок пока нет.</p>
+            <p :if={@data.rules == []} class="work-empty">{gettext("Для выбранных клиентов скидок пока нет.")}</p>
             <div :if={@data.rules != []} class="growth-table">
-              <table>
-                <thead><tr><th>Правило</th><th>Клиент</th><th>Услуга</th><th>Скидка</th><th>Приоритет</th><th>Совмещение</th></tr></thead>
-                <tbody>
-                  <tr :for={rule <- @data.rules}>
-                    <td>{rule.name}</td><td>{@data.names[rule.customer_id]}</td>
-                    <td>{label(options(@data.services), rule.service_id)}</td><td>{rule.percent}%</td>
-                    <td>{rule.priority}</td><td>{if rule.combinable, do: "Да", else: "Нет"}</td>
-                  </tr>
-                </tbody>
-              </table>
+              <SaladUI.Table.table>
+                <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Правило")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Клиент")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Услуга")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Скидка")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Приоритет")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Совмещение")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
+                <SaladUI.Table.table_body>
+                  <SaladUI.Table.table_row :for={rule <- @data.rules}>
+                    <SaladUI.Table.table_cell>{rule.name}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{@data.names[rule.customer_id]}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell>{label(options(@data.services), rule.service_id)}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{rule.percent}%</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell>{rule.priority}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{if rule.combinable, do: gettext("Да"), else: gettext("Нет")}</SaladUI.Table.table_cell>
+                  </SaladUI.Table.table_row>
+                </SaladUI.Table.table_body>
+              </SaladUI.Table.table>
             </div>
-          </section>
+          </SaladUI.Card.card>
 
-          <section :if={section == :campaigns && !@data.result} class="work-card admin-card admin-stack">
-            <h2>Каналы маркетинговых кампаний</h2>
+          <SaladUI.Card.card :if={section == :campaigns && !@data.result} class="work-card admin-card admin-stack">
+            <h2>{gettext("Каналы маркетинговых кампаний")}</h2>
             <div class="admin-actions">
-              <button :for={{label, raw} <- @channels} type="button" class="work-button work-outline"
+              <SaladUI.Button.button :for={{label, raw} <- @channels} type="button" class="work-button work-outline"
                 phx-click="channel" phx-value-channel={raw} phx-value-enabled={to_string(!@data.campaign_channels[CampaignComposer.channel(raw)])}>
-                {if @data.campaign_channels[CampaignComposer.channel(raw)], do: "Отключить", else: "Включить"} {label}
-              </button>
+                {if @data.campaign_channels[CampaignComposer.channel(raw)], do: gettext("Отключить"), else: gettext("Включить")} {label}
+              </SaladUI.Button.button>
             </div>
-          </section>
+          </SaladUI.Card.card>
 
-          <section :if={section == :campaigns && !@data.result} class="work-card admin-card admin-stack">
-            <p :if={@data.campaigns == []} class="work-empty">Кампаний пока нет.</p>
+          <SaladUI.Card.card :if={section == :campaigns && !@data.result} class="work-card admin-card admin-stack">
+            <p :if={@data.campaigns == []} class="work-empty">{gettext("Кампаний пока нет.")}</p>
             <div :for={campaign <- @data.campaigns} class="growth-row growth-heading">
-              <div><strong>Кампания №{campaign.id}</strong><p class="work-hint">{label(options(@data.segments), campaign.segment_id)} · {label(@channels, campaign.channel)}</p></div>
-              <.link patch={towards(@data, %{"campaign" => campaign.id})} class="work-inline-link">Результаты</.link>
+              <div><strong>{gettext("Кампания №")}{campaign.id}</strong><p class="work-hint">{label(options(@data.segments), campaign.segment_id)} · {label(@channels, campaign.channel)}</p></div>
+              <.link patch={towards(@data, %{"campaign" => campaign.id})} class="work-inline-link">{gettext("Результаты")}</.link>
             </div>
-          </section>
+          </SaladUI.Card.card>
 
           <section :if={section == :campaigns && @data.result} class="admin-stack" id="growth-campaign-result">
             <% %{campaign: campaign, counts: counts, page: page} = @data.result %>
-            <div class="work-card admin-card admin-stack">
+            <SaladUI.Card.card class="work-card admin-card admin-stack">
               <div class="growth-heading">
-                <h2>Кампания №{campaign.id}</h2>
-                <.link patch={towards(@data)} class="work-inline-link">К списку</.link>
+                <h2>{gettext("Кампания №")}{campaign.id}</h2>
+                <.link patch={towards(@data)} class="work-inline-link">{gettext("К списку")}</.link>
               </div>
               <p class="work-hint">{label(options(@data.segments), campaign.segment_id)} · {label(@channels, campaign.channel)}</p>
               <p class="growth-message">{campaign.body}</p>
               <dl class="growth-metrics">
-                <div><dt>Получателей в сегменте</dt><dd>{Enum.sum(Map.values(counts))}</dd></div>
+                <div><dt>{gettext("Получателей в сегменте")}</dt><dd>{Enum.sum(Map.values(counts))}</dd></div>
                 <div :for={{state, count} <- Enum.sort(counts)}><dt>{status(state)}</dt><dd>{count}</dd></div>
               </dl>
               <div class="admin-actions">
-                <button type="button" phx-click="refresh" class="work-button work-outline">Обновить</button>
-                <button :if={Enum.any?([:pending, :sending, :accepted], &Map.has_key?(counts, &1))}
-                  type="button" phx-click="resume" class="work-button work-outline">Возобновить</button>
+                <SaladUI.Button.button type="button" phx-click="refresh" class="work-button work-outline">{gettext("Обновить")}</SaladUI.Button.button>
+                <SaladUI.Button.button :if={Enum.any?([:pending, :sending, :accepted], &Map.has_key?(counts, &1))}
+                  type="button" phx-click="resume" class="work-button work-outline">{gettext("Возобновить")}</SaladUI.Button.button>
               </div>
-            </div>
-            <div class="work-card admin-card admin-stack">
-              <h2>Получатели</h2>
-              <p :if={page.rows == []} class="work-empty">Аудитория пуста.</p>
+            </SaladUI.Card.card>
+            <SaladUI.Card.card class="work-card admin-card admin-stack">
+              <h2>{gettext("Получатели")}</h2>
+              <p :if={page.rows == []} class="work-empty">{gettext("Аудитория пуста.")}</p>
               <div :if={page.rows != []} class="growth-table">
-                <table>
-                  <thead><tr><th>Клиент</th><th>Состояние</th><th>Причина пропуска</th></tr></thead>
-                  <tbody>
-                    <tr :for={row <- page.rows}><td>№{row.customer_id}</td>
-                      <td><SaladUI.Badge.badge class="work-badge">{status(row.status)}</SaladUI.Badge.badge></td>
-                      <td>{skip_reason(row.skip_reason)}</td>
-                    </tr>
-                  </tbody>
-                </table>
+                <SaladUI.Table.table>
+                  <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Клиент")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Состояние")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Причина пропуска")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
+                  <SaladUI.Table.table_body>
+                    <SaladUI.Table.table_row :for={row <- page.rows}><SaladUI.Table.table_cell>№{row.customer_id}</SaladUI.Table.table_cell>
+                      <SaladUI.Table.table_cell><SaladUI.Badge.badge class="work-badge">{status(row.status)}</SaladUI.Badge.badge></SaladUI.Table.table_cell>
+                      <SaladUI.Table.table_cell>{skip_reason(row.skip_reason)}</SaladUI.Table.table_cell>
+                    </SaladUI.Table.table_row>
+                  </SaladUI.Table.table_body>
+                </SaladUI.Table.table>
               </div>
-              <.link :if={page.next} patch={towards(@data, %{"campaign" => campaign.id, "after" => page.next})} class="work-inline-link">Следующая страница</.link>
-            </div>
+              <.link :if={page.next} patch={towards(@data, %{"campaign" => campaign.id, "after" => page.next})} class="work-inline-link">{gettext("Следующая страница")}</.link>
+            </SaladUI.Card.card>
           </section>
 
           <div :if={section == :connections} class="admin-stack" id="growth-connections">
             <div class="growth-metrics growth-connections">
-              <section class="work-card admin-card admin-stack">
-                <h2>Яндекс Метрика</h2>
-                <SaladUI.Badge.badge class="work-badge">{if @data.active && @data.active.counter_id, do: "Активна", else: "Отключена"}</SaladUI.Badge.badge>
-                <p :if={@data.active && @data.active.counter_id} class="work-hint">Счётчик №{@data.active.counter_id}</p>
-              </section>
-              <section class="work-card admin-card admin-stack">
-                <h2>Яндекс Директ</h2>
-                <SaladUI.Badge.badge class="work-badge">{if @data.active && @data.active.direct_login, do: "Активен", else: "Отключён"}</SaladUI.Badge.badge>
+              <SaladUI.Card.card class="work-card admin-card admin-stack">
+                <h2>{gettext("Яндекс Метрика")}</h2>
+                <SaladUI.Badge.badge class="work-badge">{if @data.active && @data.active.counter_id, do: gettext("Активна"), else: gettext("Отключена")}</SaladUI.Badge.badge>
+                <p :if={@data.active && @data.active.counter_id} class="work-hint">{gettext("Счётчик №")}{@data.active.counter_id}</p>
+              </SaladUI.Card.card>
+              <SaladUI.Card.card class="work-card admin-card admin-stack">
+                <h2>{gettext("Яндекс Директ")}</h2>
+                <SaladUI.Badge.badge class="work-badge">{if @data.active && @data.active.direct_login, do: gettext("Активен"), else: gettext("Отключён")}</SaladUI.Badge.badge>
                 <p :if={@data.active && @data.active.direct_login} class="work-hint">{@data.active.direct_login}</p>
-              </section>
+              </SaladUI.Card.card>
             </div>
             <div class="growth-split growth-connection-editor">
-              <section class="work-card admin-card admin-stack">
-                <h2>Настройки подключения</h2>
+              <SaladUI.Card.card class="work-card admin-card admin-stack">
+                <h2>{gettext("Настройки подключения")}</h2>
                 <form id="growth-connection" phx-submit="connection" class="admin-stack">
                   <div class="finance-filters">
-                    <.field name="counter_id" label="ID счётчика Метрики" value={@draft["counter_id"] || (@data.active && @data.active.counter_id)} inputmode="numeric" />
-                    <.field name="direct_login" label="Логин Директа" value={@draft["direct_login"] || (@data.active && @data.active.direct_login)} maxlength="100" />
-                    <.field name="secret_ref" label="Имя переменной с учётными данными" autocomplete="off" required maxlength="80" />
-                    <.field name="time_zone" label="Часовой пояс" value={@draft["time_zone"] || @data.zone}
+                    <.field name="counter_id" label={gettext("ID счётчика Метрики")} value={@draft["counter_id"] || (@data.active && @data.active.counter_id)} inputmode="numeric" />
+                    <.field name="direct_login" label={gettext("Логин Директа")} value={@draft["direct_login"] || (@data.active && @data.active.direct_login)} maxlength="100" />
+                    <.field name="secret_ref" label={gettext("Имя переменной с учётными данными")} autocomplete="off" required maxlength="80" />
+                    <.field name="time_zone" label={gettext("Часовой пояс")} value={@draft["time_zone"] || @data.zone}
                       type="select" options={Enum.map(AdminFields.zones(), &{&1, &1})} required />
-                    <.field name="include_vat" label="НДС в расходах · RUB" type="select"
+                    <.field name="include_vat" label={gettext("НДС в расходах · RUB")} type="select"
                       value={Map.get(@draft, "include_vat", (@data.active && @data.active.include_vat) || false)}
-                      options={[{"Без НДС", "false"}, {"С НДС", "true"}]} />
+                      options={[{gettext("Без НДС"), "false"}, {gettext("С НДС"), "true"}]} />
                   </div>
-                  <p class="work-hint">Имя переменной на сервере — RITMICA_YANDEX_{org.id}_&lt;имя&gt;.</p>
+                  <p class="work-hint">{gettext("Имя переменной на сервере — RITMICA_YANDEX_")}{org.id}{gettext("_<имя>.")}</p>
                   <div class="admin-actions">
-                    <button class="work-button work-primary" phx-disable-with="Сохраняем…">Сохранить подключение</button>
-                    <.link :if={@data.active} id="growth-disconnect-open" patch={towards(@data, %{"disconnect" => @data.active.id})} class="work-button work-outline">Отключить</.link>
+                    <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Сохранить подключение")}</SaladUI.Button.button>
+                    <.link :if={@data.active} id="growth-disconnect-open" patch={towards(@data, %{"disconnect" => @data.active.id})} class="work-button work-outline">{gettext("Отключить")}</.link>
                   </div>
                 </form>
-              </section>
-              <section class="work-card admin-card admin-stack">
-                <h2>Цели Метрики</h2>
-                <p :if={!(@data.active && @data.active.counter_id)} class="work-empty">Добавьте счётчик Метрики.</p>
+              </SaladUI.Card.card>
+              <SaladUI.Card.card class="work-card admin-card admin-stack">
+                <h2>{gettext("Цели Метрики")}</h2>
+                <p :if={!(@data.active && @data.active.counter_id)} class="work-empty">{gettext("Добавьте счётчик Метрики.")}</p>
                 <form :if={@data.active && @data.active.counter_id} id="growth-goals" phx-submit="goals" class="admin-stack">
                   <input type="hidden" name="connection" value={@data.active.id} />
-                  <.field :for={{label, event} <- @goals} name={event} label={label} value={@data.active.goals[event]} maxlength="80" placeholder="Цель не задана" />
-                  <button class="work-button work-outline">Сохранить цели</button>
+                  <.field :for={{label, event} <- @goals} name={event} label={label} value={@data.active.goals[event]} maxlength="80" placeholder={gettext("Цель не задана")} />
+                  <SaladUI.Button.button class="work-button work-outline">{gettext("Сохранить цели")}</SaladUI.Button.button>
                 </form>
-              </section>
+              </SaladUI.Card.card>
             </div>
-            <section class="work-card admin-card admin-stack">
-              <h2>История подключений</h2>
-              <p :if={@data.connections == []} class="work-empty">Подключений пока нет.</p>
+            <SaladUI.Card.card class="work-card admin-card admin-stack">
+              <h2>{gettext("История подключений")}</h2>
+              <p :if={@data.connections == []} class="work-empty">{gettext("Подключений пока нет.")}</p>
               <div :for={connection <- @data.connections} class="growth-row growth-heading">
-                <span>№{connection.id} · {connection.counter_id || "Без счётчика"} · {connection.direct_login || "Без Директа"}</span>
-                <SaladUI.Badge.badge class="work-badge">{if connection.active, do: "Активно", else: "Отключено"}</SaladUI.Badge.badge>
+                <span>№{connection.id} · {connection.counter_id || gettext("Без счётчика")} · {connection.direct_login || gettext("Без Директа")}</span>
+                <SaladUI.Badge.badge class="work-badge">{if connection.active, do: gettext("Активно"), else: gettext("Отключено")}</SaladUI.Badge.badge>
               </div>
-            </section>
+            </SaladUI.Card.card>
           </div>
 
           <div :if={section in [:sources, :conversions]} class="admin-stack">
-            <section class="work-card admin-card admin-stack">
-              <p :if={!@data.selected} class="work-empty">Сначала настройте подключение.</p>
+            <SaladUI.Card.card class="work-card admin-card admin-stack">
+              <p :if={!@data.selected} class="work-empty">{gettext("Сначала настройте подключение.")}</p>
               <form :if={@data.selected} id="growth-report-filters" phx-submit="filters" class="finance-filters">
-                <.field name="connection" type="select" label="Подключение" value={@data.selected.id}
-                  options={Enum.map(@data.connections, &{"№#{&1.id} · #{if &1.active, do: "активно", else: "отключено"}", &1.id})} />
-                <.field name="from" type="date" label="С даты" value={@data.from} required />
-                <.field name="to" type="date" label="По дату" value={@data.to} required />
-                <button class="work-button work-outline">Показать</button>
+                <.field name="connection" type="select" label={gettext("Подключение")} value={@data.selected.id}
+                  options={Enum.map(@data.connections, &{gettext("№%{value1} · %{value2}", value1: &1.id, value2: if(&1.active, do: gettext("активно"), else: gettext("отключено"))), &1.id})} />
+                <.field name="from" type="date" label={gettext("С даты")} value={@data.from} required />
+                <.field name="to" type="date" label={gettext("По дату")} value={@data.to} required />
+                <SaladUI.Button.button class="work-button work-outline">{gettext("Показать")}</SaladUI.Button.button>
               </form>
               <p :if={@data.report_error} class="work-alert" role="alert">{@data.report_error}</p>
-            </section>
-            <section :if={section == :sources && @data.report} class="work-card admin-card admin-stack">
+            </SaladUI.Card.card>
+            <SaladUI.Card.card :if={section == :sources && @data.report} class="work-card admin-card admin-stack">
               <div class="growth-heading">
-                <h2>Расходы Директа</h2>
-                <button :if={@data.selected.active && @data.selected.direct_login} type="button" phx-click="import"
-                  class="work-button work-primary" phx-disable-with="Запрашиваем…">Загрузить расходы</button>
+                <h2>{gettext("Расходы Директа")}</h2>
+                <SaladUI.Button.button :if={@data.selected.active && @data.selected.direct_login} type="button" phx-click="import"
+                  class="work-button work-primary" phx-disable-with={gettext("Запрашиваем…")}>{gettext("Загрузить расходы")}</SaladUI.Button.button>
               </div>
-              <p :if={!(@data.selected.active && @data.selected.direct_login)} class="work-hint">Для загрузки нужно активное подключение Директа.</p>
-              <p :if={@data.report.campaigns == []} class="work-empty">За выбранный период данных нет.</p>
+              <p :if={!(@data.selected.active && @data.selected.direct_login)} class="work-hint">{gettext("Для загрузки нужно активное подключение Директа.")}</p>
+              <p :if={@data.report.campaigns == []} class="work-empty">{gettext("За выбранный период данных нет.")}</p>
               <div :if={@data.report.campaigns != []} class="growth-table">
-                <table>
-                  <thead><tr><th>Кампания</th><th>Записи</th><th>Посещения</th><th>Расходы</th><th>Чистая выручка</th></tr></thead>
-                  <tbody>
-                    <tr :for={row <- @data.report.campaigns}>
-                      <td>{row.campaign_name || row.campaign_id || "Без ID кампании"}</td><td>{row.confirmed}</td><td>{row.attended}</td>
-                      <td>{if is_nil(row.spend_minor), do: "Нет данных", else: booking_price(row.spend_minor, @data.report.currency)}</td>
+                <SaladUI.Table.table>
+                  <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Кампания")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Записи")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Посещения")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Расходы")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Чистая выручка")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
+                  <SaladUI.Table.table_body>
+                    <SaladUI.Table.table_row :for={row <- @data.report.campaigns}>
+                      <SaladUI.Table.table_cell>{row.campaign_name || row.campaign_id || gettext("Без ID кампании")}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{row.confirmed}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{row.attended}</SaladUI.Table.table_cell>
+                      <SaladUI.Table.table_cell>{if is_nil(row.spend_minor), do: gettext("Нет данных"), else: booking_price(row.spend_minor, @data.report.currency)}</SaladUI.Table.table_cell>
                       <% net = get_in(row.revenue, [@data.report.currency, :net_minor]) %>
-                      <td>{if is_nil(net), do: "Нет данных", else: booking_price(net, @data.report.currency)}</td>
-                    </tr>
-                  </tbody>
-                </table>
+                      <SaladUI.Table.table_cell>{if is_nil(net), do: gettext("Нет данных"), else: booking_price(net, @data.report.currency)}</SaladUI.Table.table_cell>
+                    </SaladUI.Table.table_row>
+                  </SaladUI.Table.table_body>
+                </SaladUI.Table.table>
               </div>
               <div :for={job <- Enum.take(@data.imports, 5)} class="growth-row growth-heading">
-                <span>Импорт №{job.id} · {job.starts_on} — {job.ends_on}</span>
+                <span>{gettext("Импорт №")}{job.id} · {job.starts_on} — {job.ends_on}</span>
                 <SaladUI.Badge.badge class="work-badge">{status(job.status)}</SaladUI.Badge.badge>
               </div>
-              <button :if={@data.imports != []} type="button" phx-click="refresh" class="work-button work-outline">Обновить состояние</button>
-            </section>
-            <section :if={section == :sources && @data.report} class="work-card admin-card admin-stack">
-              <h2>Источники записи</h2>
-              <p :if={@data.report.sources == []} class="work-empty">Источников за выбранный период нет.</p>
+              <SaladUI.Button.button :if={@data.imports != []} type="button" phx-click="refresh" class="work-button work-outline">{gettext("Обновить состояние")}</SaladUI.Button.button>
+            </SaladUI.Card.card>
+            <SaladUI.Card.card :if={section == :sources && @data.report} class="work-card admin-card admin-stack">
+              <h2>{gettext("Источники записи")}</h2>
+              <p :if={@data.report.sources == []} class="work-empty">{gettext("Источников за выбранный период нет.")}</p>
               <div :if={@data.report.sources != []} class="growth-table">
-                <table>
-                  <thead><tr><th>Источник</th><th>Канал</th><th>UTM-кампания</th><th>Содержание</th><th>Ключевое слово</th><th>Записи</th></tr></thead>
-                  <tbody>
-                    <tr :for={row <- @data.report.sources}>
-                      <td>{row.tags["utm_source"] || "—"}</td><td>{row.tags["utm_medium"] || "—"}</td>
-                      <td>{row.tags["utm_campaign"] || row.campaign_id || "—"}</td>
-                      <td>{row.tags["utm_content"] || "—"}</td><td>{row.tags["utm_term"] || "—"}</td>
-                      <td>{row.confirmed}</td>
-                    </tr>
-                  </tbody>
-                </table>
+                <SaladUI.Table.table>
+                  <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Источник")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Канал")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("UTM-кампания")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Содержание")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Ключевое слово")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Записи")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
+                  <SaladUI.Table.table_body>
+                    <SaladUI.Table.table_row :for={row <- @data.report.sources}>
+                      <SaladUI.Table.table_cell>{row.tags["utm_source"] || "—"}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{row.tags["utm_medium"] || "—"}</SaladUI.Table.table_cell>
+                      <SaladUI.Table.table_cell>{row.tags["utm_campaign"] || row.campaign_id || "—"}</SaladUI.Table.table_cell>
+                      <SaladUI.Table.table_cell>{row.tags["utm_content"] || "—"}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{row.tags["utm_term"] || "—"}</SaladUI.Table.table_cell>
+                      <SaladUI.Table.table_cell>{row.confirmed}</SaladUI.Table.table_cell>
+                    </SaladUI.Table.table_row>
+                  </SaladUI.Table.table_body>
+                </SaladUI.Table.table>
               </div>
-            </section>
+            </SaladUI.Card.card>
             <Conversions.results :if={section == :conversions && @data[:conversions]} data={@data} params={@params} goals={@goals} />
           </div>
 
-          <dialog :if={(@params["new"] == "1" && org.role == :owner && section in [:categories, :segments, :loyalty, :campaigns]) ||
+          <RitmicaWeb.WorkplaceControls.dialog :if={(@params["new"] == "1" && org.role == :owner && section in [:categories, :segments, :loyalty, :campaigns]) ||
             (section == :connections && @data.active && id(@params["disconnect"]) == @data.active.id)}
             id="growth-sheet" class="work-sheet finance-sheet" phx-hook="GroupSheet"
             phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
             aria-labelledby="growth-sheet-title" data-return-focus={if section == :connections, do: "growth-disconnect-open", else: "growth-open"}>
             <header class="work-sheet-heading">
               <h2 id="growth-sheet-title">{case section do
-                :categories -> "Новая категория"
-                :segments -> "Сохранить условия отбора"
-                :loyalty -> "Персональная скидка"
-                :campaigns -> "Новая кампания"
-                :connections -> "Отключить подключение"
+                :categories -> gettext("Новая категория")
+                :segments -> gettext("Сохранить условия отбора")
+                :loyalty -> gettext("Персональная скидка")
+                :campaigns -> gettext("Новая кампания")
+                :connections -> gettext("Отключить подключение")
               end}</h2>
-              <.link data-group-close="true" patch={towards(@data, Map.take(@params, @criteria_keys ++ ~w(segment name)))} class="journal-control journal-icon-control" aria-label="Закрыть">×</.link>
+              <.link data-group-close="true" patch={towards(@data, Map.take(@params, @criteria_keys ++ ~w(segment name)))} class="journal-control journal-icon-control" aria-label={gettext("Закрыть")}>×</.link>
             </header>
             <div class="work-sheet-body admin-stack">
               <p :if={@error} class="work-alert" role="alert">{@error}</p>
               <p :if={@notice} class="work-alert" role="status">{@notice}</p>
               <form :if={section == :categories} id="growth-category" phx-submit="category" class="admin-stack">
-                <.field name="name" label="Название" required maxlength="100" />
-                <button class="work-button work-primary">Сохранить</button>
+                <.field name="name" label={gettext("Название")} required maxlength="100" />
+                <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
               </form>
               <form :if={section == :segments} id="growth-segment" phx-submit="segment" class="admin-stack">
-                <.field name="segment_name" label="Название сегмента" required maxlength="100" />
-                <button class="work-button work-primary">Сохранить</button>
+                <.field name="segment_name" label={gettext("Название сегмента")} required maxlength="100" />
+                <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
               </form>
               <form :if={section == :loyalty} id="growth-discount" phx-submit="discount" class="admin-stack">
-                <.field name="customer" label="Клиент" type="select" value={@draft["customer"]} options={[{"Выберите клиента", ""} | options(@data.rows)]} required />
-                <.field name="service" label="Услуга" type="select" value={@draft["service"]} options={[{"Выберите услугу", ""} | options(@data.services)]} required />
-                <.field name="name" label="Название" value={@draft["name"]} required maxlength="100" />
-                <.field name="percent" label="Скидка, %" type="number" value={@draft["percent"]} min="0" max="100" required />
-                <.field name="priority" label="Приоритет" type="number" value={@draft["priority"] || "0"} min="-1000" max="1000" required />
-                <label class="work-check"><input type="checkbox" name="combinable" value="true" checked={@draft["combinable"] == "true"} /> Можно совмещать</label>
-                <button class="work-button work-primary">Сохранить</button>
+                <.field name="customer" label={gettext("Клиент")} type="select" value={@draft["customer"]} options={[{gettext("Выберите клиента"), ""} | options(@data.rows)]} required />
+                <.field name="service" label={gettext("Услуга")} type="select" value={@draft["service"]} options={[{gettext("Выберите услугу"), ""} | options(@data.services)]} required />
+                <.field name="name" label={gettext("Название")} value={@draft["name"]} required maxlength="100" />
+                <.field name="percent" label={gettext("Скидка, %")} type="number" value={@draft["percent"]} min="0" max="100" required />
+                <.field name="priority" label={gettext("Приоритет")} type="number" value={@draft["priority"] || "0"} min="-1000" max="1000" required />
+                <SaladUI.Label.label class="work-check"><RitmicaWeb.WorkplaceControls.checkbox name="combinable" value="true" checked={@draft["combinable"] == "true"} /> {gettext("Можно совмещать")}</SaladUI.Label.label>
+                <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
               </form>
               <.live_component
                 :if={section == :campaigns}
@@ -341,11 +342,11 @@
                 segments={@data.segments}
               />
               <div :if={section == :connections} class="admin-stack">
-                <p>Прекратится отправка новых целей и загрузка расходов. История останется доступной в отчётах.</p>
-                <button type="button" phx-click="disconnect" phx-value-connection={@data.active.id} class="work-button work-primary">Подтвердить отключение</button>
+                <p>{gettext("Прекратится отправка новых целей и загрузка расходов. История останется доступной в отчётах.")}</p>
+                <SaladUI.Button.button type="button" phx-click="disconnect" phx-value-connection={@data.active.id} class="work-button work-primary">{gettext("Подтвердить отключение")}</SaladUI.Button.button>
               </div>
             </div>
-          </dialog>
+          </RitmicaWeb.WorkplaceControls.dialog>
         </div>
       </main>
     </div>

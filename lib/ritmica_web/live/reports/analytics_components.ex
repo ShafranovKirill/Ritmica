@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.AnalyticsComponents do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
@@ -9,32 +10,49 @@ defmodule RitmicaWeb.AnalyticsComponents do
   alias Ritmica.Reports.Analytics
   alias RitmicaWeb.{FinanceLive, GroupsLive, JournalPaths, OperationsLive}
 
-  @metrics [visits: "Визиты", cancelled: "Отмены", utilization: "Загрузка", revenue: "Выручка"]
-  @details @metrics ++
-             [
-               groups: "Посещаемость групп",
-               audience: "Новые и повторные клиенты",
-               renewals: "Продления абонементов"
-             ]
-  @statuses [
-    confirmed: "Подтверждённые",
-    completed: "Завершённые",
-    no_show: "Неявки",
-    cancelled: "Отменённые"
-  ]
-  @sources [staff: "Сотрудник", guest: "Гостевая запись", customer: "Запись клиента"]
+  defp localized_metrics(),
+    do: [
+      visits: gettext("Визиты"),
+      cancelled: gettext("Отмены"),
+      utilization: gettext("Загрузка"),
+      revenue: gettext("Выручка")
+    ]
 
-  defp metrics, do: @metrics
-  defp sources, do: @sources
-  defp status_label(status), do: Keyword.get(@statuses, status)
-  defp source_label(source), do: Keyword.get(@sources, source)
+  defp localized_details(),
+    do:
+      localized_metrics() ++
+        [
+          groups: gettext("Посещаемость групп"),
+          audience: gettext("Новые и повторные клиенты"),
+          renewals: gettext("Продления абонементов")
+        ]
+
+  defp localized_statuses(),
+    do: [
+      confirmed: gettext("Подтверждённые"),
+      completed: gettext("Завершённые"),
+      no_show: gettext("Неявки"),
+      cancelled: gettext("Отменённые")
+    ]
+
+  defp localized_sources(),
+    do: [
+      staff: gettext("Сотрудник"),
+      guest: gettext("Гостевая запись"),
+      customer: gettext("Запись клиента")
+    ]
+
+  defp metrics, do: localized_metrics()
+  defp sources, do: localized_sources()
+  defp status_label(status), do: Keyword.get(localized_statuses(), status)
+  defp source_label(source), do: Keyword.get(localized_sources(), source)
 
   def filters(params) do
     %{
-      series: choice(@metrics, params["series"]) || :visits,
-      detail: choice(@details, params["detail"]),
-      status: choice(@statuses, params["status"]),
-      source: choice(@sources, params["source"]),
+      series: choice(localized_metrics(), params["series"]) || :visits,
+      detail: choice(localized_details(), params["detail"]),
+      status: choice(localized_statuses(), params["status"]),
+      source: choice(localized_sources(), params["source"]),
       course: optional_id(params["course"]),
       trainer: optional_id(params["trainer"]),
       cursor: cursor(params["cursor"])
@@ -84,7 +102,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
 
     ~H"""
     <p id="report-comparison-period" class="work-hint">
-      Сравнение с предыдущим периодом · {period(
+      {gettext("Сравнение с предыдущим периодом ·")} {period(
         @data.content.previous_days.first,
         @data.content.previous_days.last
       )}
@@ -100,13 +118,13 @@ defmodule RitmicaWeb.AnalyticsComponents do
           <span>{row}</span>
         </div>
         <span :if={key == :utilization}>
-          {@now.occupied_minutes} из {@now.scheduled_minutes} мин · ранее {@before.occupied_minutes} из {@before.scheduled_minutes} мин
+          {@now.occupied_minutes} {gettext("из")} {@now.scheduled_minutes} {gettext("мин · ранее")} {@before.occupied_minutes} {gettext("из")} {@before.scheduled_minutes} {gettext("мин")}
         </span>
         <span :if={key == :utilization && is_nil(@now.utilization)}>
-          За выбранный период нет рассчитанных рабочих минут.
+          {gettext("За выбранный период нет рассчитанных рабочих минут.")}
         </span>
         <span :if={key == :revenue}>
-          Оплаты за визиты, начавшиеся в выбранном периоде, за вычетом возвратов по ним.
+          {gettext("Оплаты за визиты, начавшиеся в выбранном периоде, за вычетом возвратов по ним.")}
         </span>
       </.card>
     </div>
@@ -115,26 +133,26 @@ defmodule RitmicaWeb.AnalyticsComponents do
       <% groups = @data.content.groups.summary %>
       <% audience = @data.content.audience %>
       <.card
-        title="Заполняемость групп"
+        title={gettext("Заполняемость групп")}
         value={percent(Reports.ratio(groups.visits, groups.seats))}
         patch={link(@data, @params, %{"detail" => "groups"})}
       >
-        {groups.visits} из {groups.seats} мест · ведомости закрыты для {groups.closed} из {groups.completed} занятий
+        {groups.visits} {gettext("из")} {groups.seats} {gettext("мест · ведомости закрыты для")} {groups.closed} {gettext("из")} {groups.completed} {gettext("занятий")}
       </.card>
       <.card
-        title="Повторные посещения"
+        title={gettext("Повторные посещения")}
         value={percent(audience_ratio(audience))}
         patch={link(@data, @params, %{"detail" => "audience"})}
       >
-        {audience.returning.customers} вернувшихся · {audience.new.customers} новых
+        {audience.returning.customers} {gettext("вернувшихся ·")} {audience.new.customers} {gettext("новых")}
       </.card>
       <.card
         :if={@data.content.renewals}
-        title="Продления абонементов"
+        title={gettext("Продления абонементов")}
         value={renewal_value(@data.content.renewals.summary)}
         patch={link(@data, @params, %{"detail" => "renewals"})}
       >
-        Вся организация · UTC<br />{renewal_counts(@data.content.renewals.summary)}
+        {gettext("Вся организация · UTC")}<br />{renewal_counts(@data.content.renewals.summary)}
       </.card>
     </div>
     """
@@ -147,11 +165,11 @@ defmodule RitmicaWeb.AnalyticsComponents do
 
   defp card(assigns) do
     ~H"""
-    <section class="work-card admin-card report-metric">
+    <SaladUI.Card.card class="work-card admin-card report-metric">
       <h3><.link patch={@patch} class="work-inline-link">{@title}</.link></h3>
       <strong>{@value}</strong>
       <div class="work-hint report-comparison">{render_slot(@inner_block)}</div>
-    </section>
+    </SaladUI.Card.card>
     """
   end
 
@@ -164,9 +182,9 @@ defmodule RitmicaWeb.AnalyticsComponents do
     assigns = assign(assigns, charts: charts(assigns.points, assigns.series))
 
     ~H"""
-    <section class="work-card admin-card admin-stack" id="report-trend">
-      <h2>Динамика показателей</h2>
-      <nav class="work-tabs" aria-label="Показатель графика">
+    <SaladUI.Card.card class="work-card admin-card admin-stack" id="report-trend">
+      <h2>{gettext("Динамика показателей")}</h2>
+      <nav class="work-tabs" aria-label={gettext("Показатель графика")}>
         <.link
           :for={{series, title} <- metrics()}
           patch={link(@data, @params, %{"series" => series})}
@@ -178,10 +196,10 @@ defmodule RitmicaWeb.AnalyticsComponents do
       <p class="work-hint">
         {if length(@points) > 0 && hd(@points).first == hd(@points).last &&
               Date.diff(List.last(@points).last, hd(@points).first) < 31,
-            do: "По дням",
-            else: "По неделям. В таблице указаны точные границы каждого интервала."}
+            do: gettext("По дням"),
+            else: gettext("По неделям. В таблице указаны точные границы каждого интервала.")}
       </p>
-      <p :if={@charts == []} class="work-empty">Нет данных для графика за выбранный период.</p>
+      <p :if={@charts == []} class="work-empty">{gettext("Нет данных для графика за выбранный период.")}</p>
       <div :for={{label, chart} <- @charts} class="report-chart">
         <h3>{label}</h3>
         <svg
@@ -194,16 +212,16 @@ defmodule RitmicaWeb.AnalyticsComponents do
           <polyline :for={segment <- chart.segments} points={segment} fill="none" />
           <circle :for={{x, y} <- chart.points} cx={x} cy={y} r="3" />
         </svg>
-        <p :if={chart.points == []} class="work-empty">Нет данных для графика за выбранный период.</p>
+        <p :if={chart.points == []} class="work-empty">{gettext("Нет данных для графика за выбранный период.")}</p>
         <div :if={chart.points != []} class="work-hint report-chart-range">
           <span>{chart.min}</span><span>{chart.max}</span>
         </div>
       </div>
       <details class="admin-detail">
-        <summary>Значения графика в таблице</summary>
+        <summary>{gettext("Значения графика в таблице")}</summary>
         <.points_table points={@points} series={@series} />
       </details>
-    </section>
+    </SaladUI.Card.card>
     """
   end
 
@@ -220,7 +238,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
   defp charts(points, key) do
     raw = Enum.map(points, &number(&1, key))
     formatter = if key == :utilization, do: &percent/1, else: &to_string/1
-    [{Keyword.fetch!(@metrics, key), coordinates(raw, formatter)}]
+    [{Keyword.fetch!(localized_metrics(), key), coordinates(raw, formatter)}]
   end
 
   defp coordinates(values, formatter) do
@@ -276,26 +294,26 @@ defmodule RitmicaWeb.AnalyticsComponents do
       class="report-table"
       tabindex="0"
       role="region"
-      aria-label="Значения по интервалам"
+      aria-label={gettext("Значения по интервалам")}
     >
-      <table id="report-series-values">
-        <thead>
-          <tr>
-            <th scope="col">Интервал</th>
-            <th scope="col">{Keyword.fetch!(metrics(), @series)}</th>
-            <th :if={@series == :utilization} scope="col">Занято, мин</th>
-            <th :if={@series == :utilization} scope="col">Рабочее время, мин</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr :for={row <- @points}>
-            <th scope="row">{period(row.first, row.last)}</th>
-            <td>{value(row, @series)}</td>
-            <td :if={@series == :utilization}>{row.occupied_minutes}</td>
-            <td :if={@series == :utilization}>{row.scheduled_minutes}</td>
-          </tr>
-        </tbody>
-      </table>
+      <SaladUI.Table.table id="report-series-values">
+        <SaladUI.Table.table_header>
+          <SaladUI.Table.table_row>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Интервал")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{Keyword.fetch!(metrics(), @series)}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head :if={@series == :utilization} {%{scope: "col"}}>{gettext("Занято, мин")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head :if={@series == :utilization} {%{scope: "col"}}>{gettext("Рабочее время, мин")}</SaladUI.Table.table_head>
+          </SaladUI.Table.table_row>
+        </SaladUI.Table.table_header>
+        <SaladUI.Table.table_body>
+          <SaladUI.Table.table_row :for={row <- @points}>
+            <SaladUI.Table.table_head {%{scope: "row"}}>{period(row.first, row.last)}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_cell>{value(row, @series)}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell :if={@series == :utilization}>{row.occupied_minutes}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell :if={@series == :utilization}>{row.scheduled_minutes}</SaladUI.Table.table_cell>
+          </SaladUI.Table.table_row>
+        </SaladUI.Table.table_body>
+      </SaladUI.Table.table>
     </div>
     """
   end
@@ -305,8 +323,8 @@ defmodule RitmicaWeb.AnalyticsComponents do
 
   def sources(assigns) do
     ~H"""
-    <section class="work-card admin-card admin-stack">
-      <h2>Визиты по источникам</h2>
+    <SaladUI.Card.card class="work-card admin-card admin-stack">
+      <h2>{gettext("Визиты по источникам")}</h2>
       <dl class="report-breakdown" id="report-sources">
         <div :for={{key, label} <- sources()}>
           <dt>
@@ -317,7 +335,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
           <dd>{Map.get(@data.content.sources, key, 0)}</dd>
         </div>
       </dl>
-    </section>
+    </SaladUI.Card.card>
     """
   end
 
@@ -326,12 +344,17 @@ defmodule RitmicaWeb.AnalyticsComponents do
 
   def details(assigns) do
     filters = filters(assigns.params)
-    assigns = assign(assigns, filters: filters, title: Keyword.fetch!(@details, filters.detail))
+
+    assigns =
+      assign(assigns,
+        filters: filters,
+        title: Keyword.fetch!(localized_details(), filters.detail)
+      )
 
     ~H"""
-    <section class="work-card admin-card admin-stack" id="analytics-detail">
+    <SaladUI.Card.card class="work-card admin-card admin-stack" id="analytics-detail">
       <.link patch={link(@data, @params, %{"detail" => nil})} class="work-inline-link">
-        Вернуться к показателям
+        {gettext("Вернуться к показателям")}
       </.link>
       <h2>{@title}{slice_label(@filters)}</h2>
       <p class="work-hint">
@@ -350,7 +373,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
       <.groups_detail :if={@filters.detail == :groups} data={@data} params={@params} />
       <.audience_detail :if={@filters.detail == :audience} data={@data} params={@params} />
       <.renewal_detail :if={@filters.detail == :renewals} data={@data} params={@params} />
-    </section>
+    </SaladUI.Card.card>
     """
   end
 
@@ -364,50 +387,50 @@ defmodule RitmicaWeb.AnalyticsComponents do
       class="report-table"
       tabindex="0"
       role="region"
-      aria-label="Рабочее время и занятость по дням"
+      aria-label={gettext("Рабочее время и занятость по дням")}
     >
-      <table id="report-utilization-details">
-        <thead>
-          <tr>
-            <th scope="col">Дата</th>
-            <th scope="col">Филиал</th>
-            <th scope="col">Занято, мин</th>
-            <th scope="col">Рабочее время, мин</th>
-            <th scope="col">Загрузка</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr :for={row <- @data.content.detail.rows}>
-            <th scope="row">{row.day}</th>
-            <td>{branch(@data, row.branch_id).name}</td>
-            <td>{row.occupied_minutes}</td>
-            <td>{row.scheduled_minutes}</td>
-            <td>{percent(Reports.ratio(row.occupied_minutes, row.scheduled_minutes))}</td>
-          </tr>
-        </tbody>
+      <SaladUI.Table.table id="report-utilization-details">
+        <SaladUI.Table.table_header>
+          <SaladUI.Table.table_row>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Дата")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Филиал")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Занято, мин")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Рабочее время, мин")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Загрузка")}</SaladUI.Table.table_head>
+          </SaladUI.Table.table_row>
+        </SaladUI.Table.table_header>
+        <SaladUI.Table.table_body>
+          <SaladUI.Table.table_row :for={row <- @data.content.detail.rows}>
+            <SaladUI.Table.table_head {%{scope: "row"}}>{row.day}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_cell>{branch(@data, row.branch_id).name}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell>{row.occupied_minutes}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell>{row.scheduled_minutes}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell>{percent(Reports.ratio(row.occupied_minutes, row.scheduled_minutes))}</SaladUI.Table.table_cell>
+          </SaladUI.Table.table_row>
+        </SaladUI.Table.table_body>
         <tfoot>
-          <tr>
-            <th scope="row" colspan="2">За весь период</th>
-            <td>{total.occupied_minutes}</td>
-            <td>{total.scheduled_minutes}</td>
-            <td>{percent(total.utilization)}</td>
-          </tr>
+          <SaladUI.Table.table_row>
+            <SaladUI.Table.table_head {%{scope: "row", colspan: "2"}}>{gettext("За весь период")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_cell>{total.occupied_minutes}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell>{total.scheduled_minutes}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell>{percent(total.utilization)}</SaladUI.Table.table_cell>
+          </SaladUI.Table.table_row>
         </tfoot>
-      </table>
+      </SaladUI.Table.table>
     </div>
     <.next_page next={@data.content.detail.next} data={@data} params={@params} />
     """
   end
 
   defp slice_label(%{detail: :visits, status: status}) when not is_nil(status),
-    do: " · " <> Keyword.fetch!(@statuses, status)
+    do: " · " <> Keyword.fetch!(localized_statuses(), status)
 
   defp slice_label(%{detail: :visits, source: source}) when not is_nil(source),
-    do: " · " <> Keyword.fetch!(@sources, source)
+    do: " · " <> Keyword.fetch!(localized_sources(), source)
 
   defp slice_label(_), do: ""
 
-  defp detail_scope(_data, :renewals), do: "Вся организация · UTC"
+  defp detail_scope(_data, :renewals), do: gettext("Вся организация · UTC")
 
   defp detail_scope(data, _),
     do: Enum.map_join(data.content.branches, ", ", &branch(data, &1.branch_id).name)
@@ -419,50 +442,50 @@ defmodule RitmicaWeb.AnalyticsComponents do
   defp visits_detail(assigns) do
     ~H"""
     <% detail = @data.content.detail %>
-    <p :if={detail.rows == []} class="work-empty">Записей по выбранным фильтрам нет.</p>
+    <p :if={detail.rows == []} class="work-empty">{gettext("Записей по выбранным фильтрам нет.")}</p>
     <div
       :if={detail.rows != []}
       class="report-table"
       tabindex="0"
       role="region"
-      aria-label="Исходные визиты"
+      aria-label={gettext("Исходные визиты")}
     >
-      <table id="report-visit-details">
-        <thead>
-          <tr>
-            <th scope="col">Визит</th>
-            <th scope="col">Время</th>
-            <th scope="col">Филиал</th>
-            <th scope="col">Статус</th>
-            <th scope="col">Источник</th>
-            <th :if={@filters.detail == :revenue} scope="col">Получено · возвращено · итог</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr :for={row <- detail.rows}>
-            <th scope="row">
+      <SaladUI.Table.table id="report-visit-details">
+        <SaladUI.Table.table_header>
+          <SaladUI.Table.table_row>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Визит")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Время")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Филиал")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Статус")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Источник")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head :if={@filters.detail == :revenue} {%{scope: "col"}}>{gettext("Получено · возвращено · итог")}</SaladUI.Table.table_head>
+          </SaladUI.Table.table_row>
+        </SaladUI.Table.table_header>
+        <SaladUI.Table.table_body>
+          <SaladUI.Table.table_row :for={row <- detail.rows}>
+            <SaladUI.Table.table_head {%{scope: "row"}}>
               <.link
                 navigate={JournalPaths.visit_path(@data.org.id, row.id, %{})}
                 class="work-inline-link"
               >
                 №{row.id}
               </.link>
-            </th>
-            <td>{local(row.starts_at, branch(@data, row.branch_id))}</td>
-            <td>{branch(@data, row.branch_id).name}</td>
-            <td>{status_label(row.status)}</td>
-            <td>{source_label(row.source)}</td>
-            <td :if={@filters.detail == :revenue}>
+            </SaladUI.Table.table_head>
+            <SaladUI.Table.table_cell>{local(row.starts_at, branch(@data, row.branch_id))}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell>{branch(@data, row.branch_id).name}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell>{status_label(row.status)}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell>{source_label(row.source)}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell :if={@filters.detail == :revenue}>
               <div :for={{currency, funds} <- Enum.sort(row.revenue)}>
                 {money(funds.charged_minor, currency)} · {money(funds.refunded_minor, currency)} · {money(
                   funds.net_minor,
                   currency
                 )}
               </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+            </SaladUI.Table.table_cell>
+          </SaladUI.Table.table_row>
+        </SaladUI.Table.table_body>
+      </SaladUI.Table.table>
     </div>
     <.next_page next={detail.next} data={@data} params={@params} />
     """
@@ -478,52 +501,51 @@ defmodule RitmicaWeb.AnalyticsComponents do
     <form id="report-group-filters" phx-submit="group-filters" class="report-filters">
       <.field
         name="course"
-        label="Курс или серия"
+        label={gettext("Курс или серия")}
         type="select"
         value={@params["course"]}
-        options={[{"Все", ""} | groups.courses]}
+        options={[{gettext("Все"), ""} | groups.courses]}
       />
       <.field
         name="trainer"
-        label="Тренер"
+        label={gettext("Тренер")}
         type="select"
         value={@params["trainer"]}
-        options={[{"Все", ""} | groups.trainers]}
+        options={[{gettext("Все"), ""} | groups.trainers]}
       />
-      <button class="work-button work-primary" phx-disable-with="Загружаем…">
-        Показать
-      </button>
+      <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Загружаем…")}>
+        {gettext("Показать")}
+      </SaladUI.Button.button>
     </form>
     <p>
-      {summary.visits} из {summary.seats} мест · {percent(
+      {summary.visits} {gettext("из")} {summary.seats} {gettext("мест ·")} {percent(
         Reports.ratio(summary.visits, summary.seats)
-      )}.
-      Ведомости закрыты для {summary.closed} из {summary.completed} занятий.
+      )}{gettext(". Ведомости закрыты для")} {summary.closed} {gettext("из")} {summary.completed} {gettext("занятий.")}
     </p>
-    <p :if={groups.detail.rows == []} class="work-empty">Завершённых занятий за этот период нет.</p>
+    <p :if={groups.detail.rows == []} class="work-empty">{gettext("Завершённых занятий за этот период нет.")}</p>
     <div
       :if={groups.detail.rows != []}
       class="report-table"
       tabindex="0"
       role="region"
-      aria-label="Посещаемость занятий"
+      aria-label={gettext("Посещаемость занятий")}
     >
-      <table id="report-group-details">
-        <thead>
-          <tr>
-            <th scope="col">Занятие</th>
-            <th scope="col">Время</th>
-            <th scope="col">Филиал</th>
-            <th scope="col">Тренер</th>
-            <th scope="col">Мест</th>
-            <th scope="col">Явка</th>
-            <th scope="col">Заполняемость</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr :for={row <- groups.detail.rows}>
+      <SaladUI.Table.table id="report-group-details">
+        <SaladUI.Table.table_header>
+          <SaladUI.Table.table_row>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Занятие")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Время")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Филиал")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Тренер")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Мест")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Явка")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Заполняемость")}</SaladUI.Table.table_head>
+          </SaladUI.Table.table_row>
+        </SaladUI.Table.table_header>
+        <SaladUI.Table.table_body>
+          <SaladUI.Table.table_row :for={row <- groups.detail.rows}>
             <% branch = branch(@data, row.branch_id) %>
-            <th scope="row">
+            <SaladUI.Table.table_head {%{scope: "row"}}>
               <.link
                 :if={:group_classes in @data.org.enabled_blocks}
                 navigate={
@@ -536,20 +558,20 @@ defmodule RitmicaWeb.AnalyticsComponents do
                 {row.course}
               </.link>
               <span :if={:group_classes not in @data.org.enabled_blocks}>{row.course}</span>
-            </th>
-            <td>{local(row.starts_at, branch)}</td>
-            <td>{branch.name}</td>
-            <td>{row.trainer}</td>
-            <td>{row.seats || "—"}</td>
-            <td>{row.visits}</td>
-            <td>
+            </SaladUI.Table.table_head>
+            <SaladUI.Table.table_cell>{local(row.starts_at, branch)}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell>{branch.name}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell>{row.trainer}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell>{row.seats || "—"}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell>{row.visits}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell>
               {if row.seats,
                 do: percent(Reports.ratio(row.visits, row.seats)),
-                else: "Учёт не завершён"}
-            </td>
-          </tr>
-        </tbody>
-      </table>
+                else: gettext("Учёт не завершён")}
+            </SaladUI.Table.table_cell>
+          </SaladUI.Table.table_row>
+        </SaladUI.Table.table_body>
+      </SaladUI.Table.table>
     </div>
     <.next_page next={groups.detail.next} data={@data} params={@params} />
     """
@@ -565,54 +587,54 @@ defmodule RitmicaWeb.AnalyticsComponents do
       class="report-table"
       tabindex="0"
       role="region"
-      aria-label="Новые и повторные клиенты"
+      aria-label={gettext("Новые и повторные клиенты")}
     >
-      <table id="report-audience-totals">
-        <thead>
-          <tr>
-            <th scope="col">Группа</th>
-            <th scope="col">Клиентов</th>
-            <th scope="col">Посещений</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row">Новые</th>
-            <td>{audience.new.customers}</td>
-            <td>{audience.new.visits}</td>
-          </tr>
-          <tr>
-            <th scope="row">Вернувшиеся</th>
-            <td>{audience.returning.customers}</td>
-            <td>{audience.returning.visits}</td>
-          </tr>
-        </tbody>
-      </table>
+      <SaladUI.Table.table id="report-audience-totals">
+        <SaladUI.Table.table_header>
+          <SaladUI.Table.table_row>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Группа")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Клиентов")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Посещений")}</SaladUI.Table.table_head>
+          </SaladUI.Table.table_row>
+        </SaladUI.Table.table_header>
+        <SaladUI.Table.table_body>
+          <SaladUI.Table.table_row>
+            <SaladUI.Table.table_head {%{scope: "row"}}>{gettext("Новые")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_cell>{audience.new.customers}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell>{audience.new.visits}</SaladUI.Table.table_cell>
+          </SaladUI.Table.table_row>
+          <SaladUI.Table.table_row>
+            <SaladUI.Table.table_head {%{scope: "row"}}>{gettext("Вернувшиеся")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_cell>{audience.returning.customers}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell>{audience.returning.visits}</SaladUI.Table.table_cell>
+          </SaladUI.Table.table_row>
+        </SaladUI.Table.table_body>
+      </SaladUI.Table.table>
     </div>
     <p class="work-hint">
-      В отчёт входят визиты с явной отметкой «Пришёл». Предыдущие посещения ищем в выбранных филиалах. {if audience.history_since,
+      {gettext("В отчёт входят визиты с явной отметкой «Пришёл». Предыдущие посещения ищем в выбранных филиалах.")} {if audience.history_since,
         do:
-          "Самая ранняя прежняя явка среди клиентов периода — #{Calendar.strftime(audience.history_since, "%d.%m.%Y")} (UTC).",
-        else: "Для клиентов периода прежних подтверждённых явок не найдено."}
+          gettext("Самая ранняя прежняя явка среди клиентов периода — %{value1} (UTC).", value1: Calendar.strftime(audience.history_since, "%d.%m.%Y")),
+        else: gettext("Для клиентов периода прежних подтверждённых явок не найдено.")}
     </p>
     <div
       :if={audience.detail && audience.detail.rows != []}
       class="report-table"
       tabindex="0"
       role="region"
-      aria-label="Клиенты с подтверждённой явкой"
+      aria-label={gettext("Клиенты с подтверждённой явкой")}
     >
-      <table id="report-audience-details">
-        <thead>
-          <tr>
-            <th scope="col">Клиент</th>
-            <th scope="col">Группа</th>
-            <th scope="col">Посещений</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr :for={row <- audience.detail.rows}>
-            <th scope="row">
+      <SaladUI.Table.table id="report-audience-details">
+        <SaladUI.Table.table_header>
+          <SaladUI.Table.table_row>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Клиент")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Группа")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Посещений")}</SaladUI.Table.table_head>
+          </SaladUI.Table.table_row>
+        </SaladUI.Table.table_header>
+        <SaladUI.Table.table_body>
+          <SaladUI.Table.table_row :for={row <- audience.detail.rows}>
+            <SaladUI.Table.table_head {%{scope: "row"}}>
               <.link
                 navigate={
                   OperationsLive.path(@data.org.id, :clients, row.branch_id, %{"client" => row.id})
@@ -621,14 +643,14 @@ defmodule RitmicaWeb.AnalyticsComponents do
               >
                 {row.name}
               </.link>
-            </th>
-            <td>{if row.returning, do: "Вернувшийся", else: "Новый"}</td>
-            <td>{row.visits}</td>
-          </tr>
-        </tbody>
-      </table>
+            </SaladUI.Table.table_head>
+            <SaladUI.Table.table_cell>{if row.returning, do: gettext("Вернувшийся"), else: gettext("Новый")}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell>{row.visits}</SaladUI.Table.table_cell>
+          </SaladUI.Table.table_row>
+        </SaladUI.Table.table_body>
+      </SaladUI.Table.table>
     </div>
-    <p class="work-hint">В списке показаны карточки клиентов, доступные вашей роли.</p>
+    <p class="work-hint">{gettext("В списке показаны карточки клиентов, доступные вашей роли.")}</p>
     <.next_page :if={audience.detail} next={audience.detail.next} data={@data} params={@params} />
     """
   end
@@ -641,37 +663,36 @@ defmodule RitmicaWeb.AnalyticsComponents do
     <% renewals = @data.content.renewals %>
     <p>{renewal_value(renewals.summary)} · {renewal_counts(renewals.summary)}</p>
     <p class="work-hint">
-      Учитываются оплаченные абонементы на конкретную услугу с истёкшим сроком.
-      Окно наблюдения — 30 дней. Отслеживание явных связей началось {Calendar.strftime(
+      {gettext("Учитываются оплаченные абонементы на конкретную услугу с истёкшим сроком. Окно наблюдения — 30 дней. Отслеживание явных связей началось")} {Calendar.strftime(
         renewals.tracking,
         "%d.%m.%Y %H:%M"
       )} UTC.
     </p>
     <p :if={renewals.detail.rows == []} class="work-empty">
-      Завершившихся абонементов за этот период нет.
+      {gettext("Завершившихся абонементов за этот период нет.")}
     </p>
     <div
       :if={renewals.detail.rows != []}
       class="report-table"
       tabindex="0"
       role="region"
-      aria-label="Продления абонементов"
+      aria-label={gettext("Продления абонементов")}
     >
-      <table id="report-renewal-details">
-        <thead>
-          <tr>
-            <th scope="col">Абонемент</th>
-            <th scope="col">Окончание срока, UTC</th>
-            <th scope="col">Результат</th>
-            <th scope="col">Следующая продажа</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr :for={row <- renewals.detail.rows}>
-            <th scope="row">№{row.id}</th>
-            <td>{Calendar.strftime(row.expires_at, "%d.%m.%Y %H:%M")}</td>
-            <td>{renewal_status(row)}</td>
-            <td>
+      <SaladUI.Table.table id="report-renewal-details">
+        <SaladUI.Table.table_header>
+          <SaladUI.Table.table_row>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Абонемент")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Окончание срока, UTC")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Результат")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Следующая продажа")}</SaladUI.Table.table_head>
+          </SaladUI.Table.table_row>
+        </SaladUI.Table.table_header>
+        <SaladUI.Table.table_body>
+          <SaladUI.Table.table_row :for={row <- renewals.detail.rows}>
+            <SaladUI.Table.table_head {%{scope: "row"}}>№{row.id}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_cell>{Calendar.strftime(row.expires_at, "%d.%m.%Y %H:%M")}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell>{renewal_status(row)}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell>
               <.link
                 :if={row.next_attempt_id && :payments in @data.org.enabled_blocks}
                 navigate={
@@ -681,25 +702,25 @@ defmodule RitmicaWeb.AnalyticsComponents do
                 }
                 class="work-inline-link"
               >
-                Абонемент №{row.next_id} · {Calendar.strftime(row.purchased_at, "%d.%m.%Y %H:%M")} UTC
+                {gettext("Абонемент №")}{row.next_id} · {Calendar.strftime(row.purchased_at, "%d.%m.%Y %H:%M")} UTC
               </.link>
               <span :if={row.next_attempt_id && :payments not in @data.org.enabled_blocks}>
-                Абонемент №{row.next_id}
+                {gettext("Абонемент №")}{row.next_id}
               </span>
               <span :if={!row.next_attempt_id}>—</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+            </SaladUI.Table.table_cell>
+          </SaladUI.Table.table_row>
+        </SaladUI.Table.table_body>
+      </SaladUI.Table.table>
     </div>
     <.next_page next={renewals.detail.next} data={@data} params={@params} />
     """
   end
 
-  defp renewal_status(%{tracked: false}), do: "Неполная история"
-  defp renewal_status(%{mature: false}), do: "Окно ещё открыто"
-  defp renewal_status(%{next_id: nil}), do: "Продление не зафиксировано"
-  defp renewal_status(_), do: "Продлён"
+  defp renewal_status(%{tracked: false}), do: gettext("Неполная история")
+  defp renewal_status(%{mature: false}), do: gettext("Окно ещё открыто")
+  defp renewal_status(%{next_id: nil}), do: gettext("Продление не зафиксировано")
+  defp renewal_status(_), do: gettext("Продлён")
 
   attr(:next, :any, required: true)
   attr(:data, :map, required: true)
@@ -712,7 +733,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
       patch={link(@data, @params, pagination(@params, @next))}
       class="work-inline-link"
     >
-      Следующие 25
+      {gettext("Следующие 25")}
     </.link>
     """
   end
@@ -744,7 +765,14 @@ defmodule RitmicaWeb.AnalyticsComponents do
 
   defp renewal_counts(row),
     do:
-      "#{row.expired} завершились · #{row.renewed} продлено из #{row.mature} · #{row.waiting} ждут закрытия окна · #{row.uncovered} с неполной историей"
+      gettext(
+        "%{row_expired} завершились · %{row_renewed} продлено из %{row_mature} · %{row_waiting} ждут закрытия окна · %{row_uncovered} с неполной историей",
+        row_expired: row.expired,
+        row_renewed: row.renewed,
+        row_mature: row.mature,
+        row_waiting: row.waiting,
+        row_uncovered: row.uncovered
+      )
 
   defp value(report, :revenue), do: net(report.revenue)
   defp value(report, :utilization), do: percent(report.utilization)
@@ -754,7 +782,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
   defp number(report, :utilization), do: report.utilization
 
   def total_visits(report), do: Enum.sum(Map.values(report.visits))
-  def percent(nil), do: "Нет данных"
+  def percent(nil), do: gettext("Нет данных")
   def percent(ratio), do: decimal(Decimal.mult(ratio, 100)) <> " %"
 
   defp decimal(number),
@@ -765,7 +793,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
       |> Decimal.to_string(:normal)
       |> String.replace(".", ",")
 
-  def net(revenue) when map_size(revenue) == 0, do: "Нет данных"
+  def net(revenue) when map_size(revenue) == 0, do: gettext("Нет данных")
 
   def net(revenue),
     do:
@@ -780,18 +808,23 @@ defmodule RitmicaWeb.AnalyticsComponents do
     change =
       if now.utilization && before.utilization do
         delta = now.utilization |> Decimal.sub(before.utilization) |> Decimal.mult(100)
-        signed(delta, &decimal/1) <> " п. п."
+        signed(delta, &decimal/1) <> gettext(" п. п.")
       else
         "—"
       end
 
-    ["Ранее: #{percent(before.utilization)} · изменение #{change}"]
+    [
+      gettext("Ранее: %{value1} · изменение %{change}",
+        value1: percent(before.utilization),
+        change: change
+      )
+    ]
   end
 
   defp comparison(now, before, :revenue) do
     case currencies([now, before]) do
       [] ->
-        ["Ранее: нет данных · изменение —"]
+        [gettext("Ранее: нет данных · изменение —")]
 
       currencies ->
         Enum.map(currencies, fn currency ->
@@ -807,10 +840,16 @@ defmodule RitmicaWeb.AnalyticsComponents do
     do: [change(number(now, key), number(before, key), &to_string/1)]
 
   defp change(nil, previous, format),
-    do: "Сейчас: нет данных · ранее: #{shown(previous, format)} · изменение —"
+    do:
+      gettext("Сейчас: нет данных · ранее: %{previous} · изменение —",
+        previous: shown(previous, format)
+      )
 
   defp change(current, nil, format),
-    do: "Сейчас: #{format.(current)} · ранее: нет данных · изменение —"
+    do:
+      gettext("Сейчас: %{current} · ранее: нет данных · изменение —",
+        current: format.(current)
+      )
 
   defp change(current, previous, format) do
     diff = current - previous
@@ -820,10 +859,14 @@ defmodule RitmicaWeb.AnalyticsComponents do
         do: "—",
         else: signed(Decimal.mult(Reports.ratio(diff, abs(previous)), 100), &decimal/1) <> " %"
 
-    "Ранее: #{format.(previous)} · изменение #{signed(diff, format)} (#{relative})"
+    gettext("Ранее: %{previous} · изменение %{change} (%{relative})",
+      previous: format.(previous),
+      change: signed(diff, format),
+      relative: relative
+    )
   end
 
-  defp shown(nil, _), do: "нет данных"
+  defp shown(nil, _), do: gettext("нет данных")
   defp shown(value, format), do: format.(value)
 
   defp signed(%Decimal{} = val, format),

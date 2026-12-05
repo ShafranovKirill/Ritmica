@@ -1,3 +1,4 @@
+import {t} from "./translations.js";
 // Survives a LiveView remount in this tab while a submitted form awaits its reply.
 let pendingEntry;
 
@@ -45,8 +46,7 @@ export const bookingEditor = {
       if (this.showingInvalid) return;
       this.showingInvalid = true;
       queueMicrotask(() => { this.showingInvalid = false; });
-      this.showIssue(event.target.closest("[data-booking-panel]").dataset.bookingPanel,
-        event.target.validationMessage, event.target);
+      this.selectPanel(event.target.closest("[data-booking-panel]").dataset.bookingPanel);
     };
     this.onInput = () => {
       this.el.querySelector("[data-booking-validation]").hidden = true;
@@ -105,11 +105,11 @@ export const bookingEditor = {
     const form = this.el.querySelector(".booking-fields");
     // Run in workflow order, including empty search results with no radio inputs.
     for (const [panel, name, message] of [
-      ["time", "performer", "Выберите сотрудника."],
-      ["time", "day", "Укажите дату записи."],
-      ["time", "time", "Укажите время начала."],
-      ["service", "service", "Выберите услугу."],
-      ["customer", "customer", "Выберите клиента или создайте нового."]
+      ["time", "performer", t("Выберите сотрудника.")],
+      ["time", "day", t("Укажите дату записи.")],
+      ["time", "time", t("Укажите время начала.")],
+      ["service", "service", t("Выберите услугу.")],
+      ["customer", "customer", t("Выберите клиента или создайте нового.")]
     ]) {
       const section = this.el.querySelector(`[data-booking-panel="${panel}"]`);
       if (!section) continue;

@@ -1,12 +1,13 @@
 defmodule RitmicaWeb.WorkplaceLive do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
   import RitmicaWeb.JournalPaths, only: [journal_path: 3, visit_path: 3]
   import RitmicaWeb.WorkplaceScope
   import RitmicaWeb.JournalComponents
 
-  alias Ritmica.{CalendarFeed, Catalog, Identity, Organizations}
+  alias Ritmica.{CalendarFeed, Catalog, Organizations}
   alias Ritmica.Scheduling.{Journal, Visit}
 
   alias RitmicaWeb.{
@@ -14,17 +15,20 @@ defmodule RitmicaWeb.WorkplaceLive do
     GroupsLive,
     JournalPaths,
     OperationsLive,
-    VisitSheet,
-    WorkplaceLayout
+    VisitSheet
   }
 
   @views %{"day" => :day, "week" => :week, "list" => :list}
-  @payment_options [
-    {"unpaid", "К оплате"},
-    {"pending", "В обработке"},
-    {"paid", "Оплачено / покрыто"}
-  ]
-  @payment_filters Map.new(@payment_options, fn {value, _} -> {value, String.to_atom(value)} end)
+  defp localized_payment_options(),
+    do: [
+      {"unpaid", gettext("К оплате")},
+      {"pending", gettext("В обработке")},
+      {"paid", gettext("Оплачено / покрыто")}
+    ]
+
+  defp localized_payment_filters(),
+    do: Map.new(localized_payment_options(), fn {value, _} -> {value, String.to_atom(value)} end)
+
   @statuses ~w(waiting acknowledged arrived completed cancelled no_show payment_hold)a
   @journal_statuses @statuses ++ [:confirmed]
   @journal_params JournalPaths.filter_keys()
@@ -34,7 +38,6 @@ defmodule RitmicaWeb.WorkplaceLive do
   def mount(_params, _session, socket) do
     {:ok,
      assign(socket,
-       account_name: Identity.account_name(socket.assigns.actor),
        topic: nil,
        params: %{},
        organizations: [],
@@ -125,7 +128,7 @@ defmodule RitmicaWeb.WorkplaceLive do
          {:ok, details} <- RitmicaWeb.JournalBooking.details(actor, org.id, id) do
       {:reply, Map.put(details, :ok, true), socket}
     else
-      _ -> {:reply, %{ok: false, error: "Запись недоступна."}, socket}
+      _ -> {:reply, %{ok: false, error: gettext("Запись недоступна.")}, socket}
     end
   end
 
@@ -190,20 +193,28 @@ defmodule RitmicaWeb.WorkplaceLive do
           case CalendarFeed.issue(actor, org) do
             {:ok, url} ->
               {:noreply,
-               assign(socket, feed_url: url, feed_active?: true, feed_notice: "Ссылка создана.")}
+               assign(socket,
+                 feed_url: url,
+                 feed_active?: true,
+                 feed_notice: gettext("Ссылка создана.")
+               )}
 
             {:error, _} ->
-              {:noreply, assign(socket, feed_notice: "Не удалось создать ссылку.")}
+              {:noreply, assign(socket, feed_notice: gettext("Не удалось создать ссылку."))}
           end
 
         "calendar-revoke" ->
           case CalendarFeed.revoke(actor, org) do
             {:ok, _} ->
               {:noreply,
-               assign(socket, feed_url: nil, feed_active?: false, feed_notice: "Ссылка отозвана.")}
+               assign(socket,
+                 feed_url: nil,
+                 feed_active?: false,
+                 feed_notice: gettext("Ссылка отозвана.")
+               )}
 
             {:error, _} ->
-              {:noreply, assign(socket, feed_notice: "Не удалось отозвать ссылку.")}
+              {:noreply, assign(socket, feed_notice: gettext("Не удалось отозвать ссылку."))}
           end
       end
     else
@@ -256,12 +267,12 @@ defmodule RitmicaWeb.WorkplaceLive do
     |> push_patch(to: journal_path(org.id, branch.id, params), replace: true)
   end
 
-  defp journal_title(:performer), do: "Мой график"
-  defp journal_title(_), do: "Журнал"
+  defp journal_title(:performer), do: gettext("Мой график")
+  defp journal_title(_), do: gettext("Журнал")
 
-  defp work_error(:access), do: "Объект недоступен. Возможно, ваши права изменились."
-  defp work_error(:read), do: "Не удалось загрузить данные кабинета."
-  defp work_error(:filters), do: "Проверьте фильтры журнала."
+  defp work_error(:access), do: gettext("Объект недоступен. Возможно, ваши права изменились.")
+  defp work_error(:read), do: gettext("Не удалось загрузить данные кабинета.")
+  defp work_error(:filters), do: gettext("Проверьте фильтры журнала.")
 
   defp refresh(socket) do
     if authenticated?(socket) do
@@ -512,7 +523,7 @@ defmodule RitmicaWeb.WorkplaceLive do
   end
 
   defp filter_value(:payment_status, value, true),
-    do: filter_result(Map.fetch(@payment_filters, value))
+    do: filter_result(Map.fetch(localized_payment_filters(), value))
 
   defp filter_value(:payment_status, _, false), do: {:error, :forbidden}
 
@@ -762,7 +773,7 @@ defmodule RitmicaWeb.WorkplaceLive do
         status: status,
         label: group_status(row),
         customer: service,
-        service: "Групповое занятие",
+        service: gettext("Групповое занятие"),
         service_id: session.service_id,
         performer: trainer,
         performer_id: session.performer_id

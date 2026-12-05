@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.WorkplacePickerLive do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
   import RitmicaWeb.JournalPaths, only: [journal_path: 3]
   import RitmicaWeb.WorkplaceScope

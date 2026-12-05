@@ -50,8 +50,7 @@
 .report-chart polyline { stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .report-chart circle { fill: currentColor; }
 .report-chart-range { display: flex; justify-content: space-between; }
-.report-loading { display: none; }
-.phx-submit-loading .report-loading { display: block; }
+#report-filters { position:relative; }
 .report-main .report-table:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .report-filters-panel { min-width: 0; }
 .report-filters-panel > summary { cursor: pointer; padding: .65rem 0; font-weight: 600; }

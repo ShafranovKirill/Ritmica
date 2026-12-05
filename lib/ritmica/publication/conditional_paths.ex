@@ -1,4 +1,5 @@
 defmodule Ritmica.Publication.ConditionalPaths do
+  use Gettext, backend: Ritmica.Gettext
   @moduledoc false
 
   import Ecto.Query
@@ -115,27 +116,30 @@ defmodule Ritmica.Publication.ConditionalPaths do
   end
 
   def error_message(:booking_group_catalog_empty),
-    do: "Опубликуйте услуги и специалистов для филиалов этой формы."
+    do: gettext("Опубликуйте услуги и специалистов для филиалов этой формы.")
 
   def error_message(:booking_phone_contact_required),
-    do: "Укажите публичный телефон в разделе «Главная и контакты»."
+    do: gettext("Укажите публичный телефон в разделе «Главная и контакты».")
 
-  def error_message(:group_module_required), do: "Подключите модуль «Групповые занятия»."
+  def error_message(:group_module_required), do: gettext("Подключите модуль «Групповые занятия».")
 
   def error_message(:booking_login_unavailable),
-    do: "Для обязательного подтверждения подключите доступный способ входа по телефону или VK ID."
+    do:
+      gettext(
+        "Для обязательного подтверждения подключите доступный способ входа по телефону или VK ID."
+      )
 
   def error_message(:booking_email_unavailable),
-    do: "Для обязательного email настройте отправку писем."
+    do: gettext("Для обязательного email настройте отправку писем.")
 
   def error_message(:booking_pass_module_required),
-    do: "Подключите модуль «Абонементы и сертификаты»."
+    do: gettext("Подключите модуль «Абонементы и сертификаты».")
 
   def error_message(:booking_pass_login_required),
-    do: "Включите доступный вход для записи по абонементу."
+    do: gettext("Включите доступный вход для записи по абонементу.")
 
   def error_message(:booking_payment_unavailable),
-    do: "Для услуги с обязательной предоплатой нужен действующий платёжный магазин."
+    do: gettext("Для услуги с обязательной предоплатой нужен действующий платёжный магазин.")
 
   def error_message(_), do: nil
 

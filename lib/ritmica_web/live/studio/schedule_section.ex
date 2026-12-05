@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.StudioLive.ScheduleSection do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
 
   import RitmicaWeb.AdminFields, only: [field: 1, options: 1, id: 1]
@@ -37,7 +38,17 @@ defmodule RitmicaWeb.StudioLive.ScheduleSection do
     end
   end
 
-  @weekdays ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"]
+  defp localized_weekdays(),
+    do: [
+      gettext("Понедельник"),
+      gettext("Вторник"),
+      gettext("Среда"),
+      gettext("Четверг"),
+      gettext("Пятница"),
+      gettext("Суббота"),
+      gettext("Воскресенье")
+    ]
+
   def load(actor, org, branch, params) do
     with {:ok, performers} <- Catalog.branch_performers(actor, org, branch && branch.id),
          {:ok, performer} <- choose(performers, params["performer"]),
@@ -166,7 +177,7 @@ defmodule RitmicaWeb.StudioLive.ScheduleSection do
          ) do
       {:ok, challenge} ->
         {:noreply,
-         assign(socket, challenge: challenge, status: "Код отправлен на рабочую почту.")}
+         assign(socket, challenge: challenge, status: gettext("Код отправлен на почту."))}
 
       {:error, :stale_preview} ->
         recalculate(socket)
@@ -208,7 +219,7 @@ defmodule RitmicaWeb.StudioLive.ScheduleSection do
        |> assign(status: nil)
        |> push_patch(to: schedule_path(data, %{"operation" => result.id}))}
     else
-      false -> {:noreply, assign(socket, status: "Введите фразу из расчёта.")}
+      false -> {:noreply, assign(socket, status: gettext("Введите фразу из расчёта."))}
       {:error, :stale_preview} -> recalculate(socket)
       {:error, reason} -> {:noreply, assign(socket, status: error_message(reason))}
     end
@@ -217,7 +228,7 @@ defmodule RitmicaWeb.StudioLive.ScheduleSection do
   defp command(_, _, socket), do: {:noreply, socket}
 
   defp recalculate(%{assigns: %{actor: actor, data: data}} = socket) do
-    notice = "Состав смены изменился. Проверьте новый расчёт и запросите новый код."
+    notice = gettext("Состав смены изменился. Проверьте новый расчёт и запросите новый код.")
 
     result =
       ShiftCancellations.preview(actor, data.org.id, data.branch.id, data.performer.id, data.day)
@@ -236,13 +247,19 @@ defmodule RitmicaWeb.StudioLive.ScheduleSection do
 
   defp cancel_phrase(preview) do
     total = preview.summary["visit_count"] + preview.summary["participant_count"]
-    "Снять смену: #{total}"
+    gettext("Снять смену: %{total}", total: total)
   end
 
-  defp kinds, do: [{"Смена", "shift"}, {"Перерыв", "break"}, {"Закрытое время", "closed"}]
-  defp weekdays, do: Enum.with_index(@weekdays, 1)
+  defp kinds,
+    do: [
+      {gettext("Смена"), "shift"},
+      {gettext("Перерыв"), "break"},
+      {gettext("Закрытое время"), "closed"}
+    ]
+
+  defp weekdays, do: Enum.with_index(localized_weekdays(), 1)
   defp date_label(%{day: %Date{} = day}), do: Calendar.strftime(day, "%d.%m.%Y")
-  defp date_label(%{weekday: day}), do: Enum.at(@weekdays, day - 1)
+  defp date_label(%{weekday: day}), do: Enum.at(localized_weekdays(), day - 1)
 
   defp kind_label(kind),
     do: Enum.find_value(kinds(), &if(elem(&1, 1) == to_string(kind), do: elem(&1, 0)))
@@ -262,20 +279,20 @@ defmodule RitmicaWeb.StudioLive.ScheduleSection do
         do: {status, currency, amount}
   end
 
-  defp payment_label("succeeded"), do: "Оплата подтверждена"
-  defp payment_label("pending"), do: "Оплата ожидается"
-  defp payment_label("review"), do: "Оплата сверяется"
-  defp payment_label("canceled"), do: "Оплата отменена"
-  defp payment_label(_), do: "Оплата"
+  defp payment_label("succeeded"), do: gettext("Оплата подтверждена")
+  defp payment_label("pending"), do: gettext("Оплата ожидается")
+  defp payment_label("review"), do: gettext("Оплата сверяется")
+  defp payment_label("canceled"), do: gettext("Оплата отменена")
+  defp payment_label(_), do: gettext("Оплата")
 
   defp refund_text(payment) do
     " · #{refund_label(payment["refund"])} #{money(payment["refund_minor"])} #{payment["currency"]}"
   end
 
-  defp refund_label("succeeded"), do: "Возвращено"
-  defp refund_label("failed"), do: "Ошибка возврата"
-  defp refund_label("canceled"), do: "Возврат отменён"
-  defp refund_label(_), do: "Возврат в обработке"
+  defp refund_label("succeeded"), do: gettext("Возвращено")
+  defp refund_label("failed"), do: gettext("Ошибка возврата")
+  defp refund_label("canceled"), do: gettext("Возврат отменён")
+  defp refund_label(_), do: gettext("Возврат в обработке")
 
   defp slot_time(slot, branch) do
     slot.starts_at |> DateTime.shift_zone!(branch.time_zone) |> Calendar.strftime("%H:%M")
@@ -288,12 +305,12 @@ defmodule RitmicaWeb.StudioLive.ScheduleSection do
 
   defp schedule_fields(assigns) do
     ~H"""
-    <.field name="kind" label="Правило" type="select" options={kinds()} value={value(@values, @rule, "kind") || :shift} error={@errors["kind"]} />
-    <.field name="day" label="Дата" type="date" value={selected(@values, "day", if(@rule, do: @rule.day, else: @day))} error={@errors["day"]} />
-    <.field name="weekday" label="Или повторять по дням недели" type="select" options={[{"Без повтора", ""} | weekdays()]} value={value(@values, @rule, "weekday")} error={@errors["weekday"]} />
+    <.field name="kind" label={gettext("Правило")} type="select" options={kinds()} value={value(@values, @rule, "kind") || :shift} error={@errors["kind"]} />
+    <.field name="day" label={gettext("Дата")} type="date" value={selected(@values, "day", if(@rule, do: @rule.day, else: @day))} error={@errors["day"]} />
+    <.field name="weekday" label={gettext("Или повторять по дням недели")} type="select" options={[{gettext("Без повтора"), ""} | weekdays()]} value={value(@values, @rule, "weekday")} error={@errors["weekday"]} />
     <div :if={to_string(value(@values, @rule, "kind")) != "closed"} class="admin-filters">
-      <.field name="starts_at" label="Начало" type="time" value={hour(value(@values, @rule, "starts_at"))} error={@errors["starts_at"]} />
-      <.field name="ends_at" label="Окончание" type="time" value={hour(value(@values, @rule, "ends_at"))} error={@errors["ends_at"]} />
+      <.field name="starts_at" label={gettext("Начало")} type="time" value={hour(value(@values, @rule, "starts_at"))} error={@errors["starts_at"]} />
+      <.field name="ends_at" label={gettext("Окончание")} type="time" value={hour(value(@values, @rule, "ends_at"))} error={@errors["ends_at"]} />
     </div>
     """
   end

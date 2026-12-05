@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.PublicationLive do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
   import Ecto.Query, only: [from: 2]
@@ -21,31 +22,46 @@ defmodule RitmicaWeb.PublicationLive do
   alias RitmicaWeb.{BookingAppearance, BookingEmbed, PublicPage}
   alias Ritmica.Publication.EditorPreview
 
-  @scenarios [
-    {"service_first", "Пошаговый", "Услуга, специалист, затем дата и время"},
-    {"performer_first", "Сначала специалист", "Специалист, услуга, затем дата и время"},
-    {"time_first", "Сначала дата", "Дата, услуга и специалист, затем свободное время"},
-    {"preselected", "С предвыбором", "Услуга или специалист уже выбраны"},
-    {"free_order", "Свободный порядок", "Посетитель сам выбирает порядок"},
-    {"group_schedule", "Расписание групп", "Занятия и свободные места по датам"}
-  ]
-  @fields [{"name", "Имя"}, {"phone", "Телефон"}, {"email", "Email"}, {"comment", "Комментарий"}]
-  @methods [
-    {"call", "Звонок"},
-    {"sms", "SMS"},
-    {"vk", "VK ID"},
-    {"telegram", "Telegram Login"},
-    {"email_login", "Email"}
-  ]
-  @tabs [
-    {"scenario", "Сценарий"},
-    {"fields", "Поля и согласия"},
-    {"login", "Способы входа"},
-    {"theme", "Оформление"},
-    {"layout", "Макет сайта"},
-    {"links", "Ссылки и встраивание"},
-    {"preview", "Предпросмотр"}
-  ]
+  defp localized_scenarios(),
+    do: [
+      {"service_first", gettext("Пошаговый"), gettext("Услуга, специалист, затем дата и время")},
+      {"performer_first", gettext("Сначала специалист"),
+       gettext("Специалист, услуга, затем дата и время")},
+      {"time_first", gettext("Сначала дата"),
+       gettext("Дата, услуга и специалист, затем свободное время")},
+      {"preselected", gettext("С предвыбором"), gettext("Услуга или специалист уже выбраны")},
+      {"free_order", gettext("Свободный порядок"), gettext("Посетитель сам выбирает порядок")},
+      {"group_schedule", gettext("Расписание групп"),
+       gettext("Занятия и свободные места по датам")}
+    ]
+
+  defp localized_fields(),
+    do: [
+      {"name", gettext("Имя")},
+      {"phone", gettext("Телефон")},
+      {"email", "Email"},
+      {"comment", gettext("Комментарий")}
+    ]
+
+  defp localized_methods(),
+    do: [
+      {"call", gettext("Звонок")},
+      {"sms", "SMS"},
+      {"vk", "VK ID"},
+      {"telegram", "Telegram Login"},
+      {"email_login", "Email"}
+    ]
+
+  defp localized_tabs(),
+    do: [
+      {"scenario", gettext("Сценарий")},
+      {"fields", gettext("Поля и согласия")},
+      {"login", gettext("Способы входа")},
+      {"theme", gettext("Оформление")},
+      {"layout", gettext("Макет сайта")},
+      {"links", gettext("Ссылки и встраивание")},
+      {"preview", gettext("Предпросмотр")}
+    ]
 
   def enabled?(%{enabled_blocks: blocks}), do: :online_booking in blocks
   def enabled?(_), do: false
@@ -64,9 +80,9 @@ defmodule RitmicaWeb.PublicationLive do
        notice: nil,
        values: nil,
        revision: nil,
-       scenarios: @scenarios,
-       fields: @fields,
-       methods: @methods,
+       scenarios: localized_scenarios(),
+       fields: localized_fields(),
+       methods: localized_methods(),
        selection: %{},
        embed: "button",
        placement: %{},
@@ -194,7 +210,7 @@ defmodule RitmicaWeb.PublicationLive do
       _ ->
         assign(socket,
           selection: %{},
-          notice: "Выбранная комбинация отсутствует в публичном каталоге."
+          notice: gettext("Выбранная комбинация отсутствует в публичном каталоге.")
         )
     end
   end
@@ -276,10 +292,10 @@ defmodule RitmicaWeb.PublicationLive do
         |> push_patch(to: editor_path(role, %{data | form_id: page.id}, "scenario"))
 
       {:error, %Ecto.Changeset{}} ->
-        assign(socket, creation_error: "Этот адрес формы уже используется.")
+        assign(socket, creation_error: gettext("Этот адрес формы уже используется."))
 
       _ ->
-        assign(socket, creation_error: "Проверьте название, адрес, тип и филиалы формы.")
+        assign(socket, creation_error: gettext("Проверьте название, адрес, тип и филиалы формы."))
     end
   end
 
@@ -296,12 +312,14 @@ defmodule RitmicaWeb.PublicationLive do
 
     case result do
       {:ok, host} when event == "check-address" ->
-        assign(socket, address_check: "Доступен адрес https://#{host}")
+        assign(socket, address_check: gettext("Доступен адрес https://%{host}", host: host))
 
       {:ok, host} ->
         socket
         |> refresh()
-        |> assign(address_check: "Заявка на https://#{host} передана оператору.")
+        |> assign(
+          address_check: gettext("Заявка на https://%{host} передана оператору.", host: host)
+        )
 
       {:error, reason} ->
         assign(socket, address_check: SiteAddresses.error_message(reason))
@@ -432,7 +450,7 @@ defmodule RitmicaWeb.PublicationLive do
              !media_pending?(socket),
          ^revision <- id(raw),
          {:ok, _} <- Publication.mark_ready(actor, org, data.page.id, revision, nil) do
-      socket |> refresh() |> assign(notice: "Черновик передан оператору.")
+      socket |> refresh() |> assign(notice: gettext("Черновик передан оператору."))
     else
       {:error, :invalid_individual_selection} ->
         assign(socket, notice: IndividualScenario.release_error())
@@ -441,11 +459,13 @@ defmodule RitmicaWeb.PublicationLive do
         assign(socket,
           notice:
             ConditionalPaths.error_message(reason) ||
-              "Сохраните актуальный черновик и откройте его предпросмотр."
+              gettext("Сохраните актуальный черновик и откройте его предпросмотр.")
         )
 
       _ ->
-        assign(socket, notice: "Сохраните актуальный черновик и откройте его предпросмотр.")
+        assign(socket,
+          notice: gettext("Сохраните актуальный черновик и откройте его предпросмотр.")
+        )
     end
   end
 
@@ -457,7 +477,9 @@ defmodule RitmicaWeb.PublicationLive do
     socket = assign(socket, values: submitted_values(socket, values))
 
     if media_pending?(socket) do
-      assign(socket, notice: "Завершите загрузку или отмените её, затем сохраните черновик.")
+      assign(socket,
+        notice: gettext("Завершите загрузку или отмените её, затем сохраните черновик.")
+      )
     else
       save(socket, data)
     end
@@ -500,7 +522,8 @@ defmodule RitmicaWeb.PublicationLive do
                end)}
 
             _ ->
-              {:noreply, assign(socket, notice: "Загрузка прервалась. Выберите файл ещё раз.")}
+              {:noreply,
+               assign(socket, notice: gettext("Загрузка прервалась. Выберите файл ещё раз."))}
           end
 
         _ ->
@@ -535,7 +558,8 @@ defmodule RitmicaWeb.PublicationLive do
           {:noreply, assign(socket, notice: BookingAppearance.error(reason))}
 
         _ ->
-          {:noreply, assign(socket, notice: "Загрузка прервалась. Выберите файл ещё раз.")}
+          {:noreply,
+           assign(socket, notice: gettext("Загрузка прервалась. Выберите файл ещё раз."))}
       end
     else
       {:noreply, socket}
@@ -571,22 +595,22 @@ defmodule RitmicaWeb.PublicationLive do
   defp form_status(form, published) do
     cond do
       published && published.draft_revision == Map.get(form, :revision) ->
-        "Версия #{published.number} опубликована"
+        gettext("Версия %{published_number} опубликована", published_number: published.number)
 
       Map.get(form, :ready_revision) && form.ready_revision == form.revision ->
-        "На выпуске"
+        gettext("На выпуске")
 
       published ->
-        "Версия #{published.number} опубликована"
+        gettext("Версия %{published_number} опубликована", published_number: published.number)
 
       true ->
-        "Черновик"
+        gettext("Черновик")
     end
   end
 
-  defp form_type(%{"form_type" => "classic"}), do: "Классическая"
-  defp form_type(%{"form_type" => "custom"}), do: "Настраиваемая"
-  defp form_type(_), do: "Прежний сценарий"
+  defp form_type(%{"form_type" => "classic"}), do: gettext("Классическая")
+  defp form_type(%{"form_type" => "custom"}), do: gettext("Настраиваемая")
+  defp form_type(_), do: gettext("Прежний сценарий")
 
   defp form_branches(form, branches) do
     case form.content["branch_ids"] do
@@ -595,21 +619,21 @@ defmodule RitmicaWeb.PublicationLive do
         |> Enum.filter(&(&1.id in ids))
         |> Enum.map_join(", ", & &1.name)
         |> case do
-          "" -> "Филиалы недоступны"
+          "" -> gettext("Филиалы недоступны")
           names -> names
         end
 
       _ ->
-        "Все филиалы"
+        gettext("Все филиалы")
     end
   end
 
-  defp step_choice("time", _, _), do: "Клиент выбирает время"
+  defp step_choice("time", _, _), do: gettext("Клиент выбирает время")
 
   defp step_choice(step, scenario, catalog) do
     case scenario[step <> "_mode"] do
       mode when mode in ~w(fixed suggest) ->
-        label = if mode == "fixed", do: "Фиксированный выбор", else: "Предвыбор"
+        label = if mode == "fixed", do: gettext("Фиксированный выбор"), else: gettext("Предвыбор")
         key = if step == "service", do: :service, else: :performer
         selected = scenario[step <> "_id"]
 
@@ -621,16 +645,16 @@ defmodule RitmicaWeb.PublicationLive do
         end
 
       "auto_any" ->
-        "Автоматически «Любой»"
+        gettext("Автоматически «Любой»")
 
       "hide_any" ->
-        "Без варианта «Любой»"
+        gettext("Без варианта «Любой»")
 
       "show_any" ->
-        "С вариантом «Любой»"
+        gettext("С вариантом «Любой»")
 
       _ ->
-        "Клиент выбирает"
+        gettext("Клиент выбирает")
     end
   end
 
@@ -646,21 +670,25 @@ defmodule RitmicaWeb.PublicationLive do
              content,
              socket.assigns.revision
            ) do
-      socket |> assign(values: nil, revision: nil, notice: "Черновик сохранён.") |> refresh()
+      socket
+      |> assign(values: nil, revision: nil, notice: gettext("Черновик сохранён."))
+      |> refresh()
     else
       {:error, {:stale, _}} ->
         assign(socket,
-          notice: "Черновик изменился. Сверьте данные и загрузите актуальную ревизию."
+          notice: gettext("Черновик изменился. Сверьте данные и загрузите актуальную ревизию.")
         )
 
       {:error, {:invalid_branding, _}} ->
-        assign(socket, notice: "Проверьте выделенные поля в разделе «Оформление».")
+        assign(socket, notice: gettext("Проверьте выделенные поля в разделе «Оформление»."))
 
       {:error, message} when is_binary(message) ->
         assign(socket, notice: message)
 
       _ ->
-        assign(socket, notice: "Не удалось сохранить. Проверьте поля, адреса и объём черновика.")
+        assign(socket,
+          notice: gettext("Не удалось сохранить. Проверьте поля, адреса и объём черновика.")
+        )
     end
   end
 
@@ -691,7 +719,7 @@ defmodule RitmicaWeb.PublicationLive do
               data: nil,
               values: nil,
               revision: nil,
-              notice: "Онлайн-запись недоступна."
+              notice: gettext("Онлайн-запись недоступна.")
             )
         end
 
@@ -702,7 +730,10 @@ defmodule RitmicaWeb.PublicationLive do
     end
   rescue
     DBConnection.ConnectionError ->
-      assign(socket, data: nil, notice: "Не удалось загрузить настройки. Повторите попытку.")
+      assign(socket,
+        data: nil,
+        notice: gettext("Не удалось загрузить настройки. Повторите попытку.")
+      )
   end
 
   defp funnel_report(
@@ -716,22 +747,22 @@ defmodule RitmicaWeb.PublicationLive do
 
   defp funnel_step(step) do
     %{
-      "opened" => "Открытие",
-      "booking_kind" => "Вид записи",
-      "branch" => "Филиал",
-      "service" => "Услуга",
-      "performer" => "Специалист",
-      "time" => "Время",
-      "details" => "Подробности",
-      "contacts" => "Контакты",
-      "submitted" => "Отправка",
-      "login" => "Вход",
-      "payment" => "Предоплата",
-      "repeat" => "Повтор",
-      "individual_confirmed" => "Подтверждена индивидуальная запись",
-      "group_confirmed" => "Подтверждена групповая запись",
-      "rescheduled" => "Перенос",
-      "cancelled" => "Отмена"
+      "opened" => gettext("Открытие"),
+      "booking_kind" => gettext("Вид записи"),
+      "branch" => gettext("Филиал"),
+      "service" => gettext("Услуга"),
+      "performer" => gettext("Специалист"),
+      "time" => gettext("Время"),
+      "details" => gettext("Подробности"),
+      "contacts" => gettext("Контакты"),
+      "submitted" => gettext("Отправка"),
+      "login" => gettext("Вход"),
+      "payment" => gettext("Предоплата"),
+      "repeat" => gettext("Повтор"),
+      "individual_confirmed" => gettext("Подтверждена индивидуальная запись"),
+      "group_confirmed" => gettext("Подтверждена групповая запись"),
+      "rescheduled" => gettext("Перенос"),
+      "cancelled" => gettext("Отмена")
     }[step]
   end
 
@@ -924,7 +955,7 @@ defmodule RitmicaWeb.PublicationLive do
         "individual" => scenario_values(content),
         "conditional" => ConditionalPaths.settings(content),
         "scenario" =>
-          Enum.find(paths, &(&1 in Enum.map(@scenarios, fn {key, _, _} -> key end))) ||
+          Enum.find(paths, &(&1 in Enum.map(localized_scenarios(), fn {key, _, _} -> key end))) ||
             "service_first",
         "groups" => data.groups && "group_schedule" in paths,
         "mode" => if(content["contact_required"], do: "verified", else: "guest"),
@@ -1070,37 +1101,41 @@ defmodule RitmicaWeb.PublicationLive do
 
     cond do
       form_type == "custom" && !ConditionalPaths.valid?(conditional) ->
-        {:error, "Проверьте вид записи, лимиты мест и дат и HTTPS-ссылку на витрину."}
+        {:error, gettext("Проверьте вид записи, лимиты мест и дат и HTTPS-ссылку на витрину.")}
 
       individual == :invalid and form_type != "legacy" ->
         {:error,
-         "Проверьте подписи шагов, координаты и целевые ссылки. У каждой ссылки нужен уникальный путь и хотя бы один предвыбор."}
+         gettext(
+           "Проверьте подписи шагов, координаты и целевые ссылки. У каждой ссылки нужен уникальный путь и хотя бы один предвыбор."
+         )}
 
       form_type == "legacy" && scenario == "preselected" && is_nil(service) && is_nil(performer) ->
-        {:error, "Выберите услугу или специалиста для предвыбора."}
+        {:error, gettext("Выберите услугу или специалиста для предвыбора.")}
 
       form_type == "legacy" && scenario == "group_schedule" && !data.groups ->
-        {:error, "Подключите групповые занятия для этого сценария."}
+        {:error, gettext("Подключите групповые занятия для этого сценария.")}
 
       verified && Enum.all?(available, &(&1 in ~w(guest email))) ->
         {:error,
-         "Для обязательного подтверждения включите доступный звонок, SMS, VK ID или Telegram Login."}
+         gettext(
+           "Для обязательного подтверждения включите доступный звонок, SMS, VK ID или Telegram Login."
+         )}
 
       get_in(values, ["fields", "email", "visible"]) &&
         get_in(values, ["fields", "email", "required"]) &&
           !ClientLogin.configured?(data.org.id, "email") ->
-        {:error, "Для обязательного email сначала настройте отправку писем."}
+        {:error, gettext("Чтобы запрашивать почту при записи, настройте отправку писем.")}
 
       (values["analytics_enabled"] ||
          (values["metrica_enabled"] && previous["metrica_enabled"] == false)) &&
           !Enum.any?(values["consents"], &(&1["purpose"] == "analytics" && !&1["required"])) ->
-        {:error, "Добавьте добровольное согласие, чтобы включить аналитику."}
+        {:error, gettext("Добавьте добровольное согласие, чтобы включить аналитику.")}
 
       Enum.any?(
         values["consents"],
         &(String.trim(&1["text"] || "") == "" || !valid_consent_url?(&1["url"]))
       ) ->
-        {:error, "Для каждого согласия нужен текст и, при наличии ссылки, HTTPS-адрес."}
+        {:error, gettext("Для каждого согласия нужен текст и, при наличии ссылки, HTTPS-адрес.")}
 
       true ->
         origins =
@@ -1258,7 +1293,7 @@ defmodule RitmicaWeb.PublicationLive do
     do: values |> List.wrap() |> Enum.map(&id/1) |> Enum.reject(&is_nil/1) |> Enum.uniq()
 
   defp scenario_branch_options(branches) do
-    [{"Любой", ""} | Enum.map(branches, &{&1.name, &1.id})]
+    [{gettext("Любой"), ""} | Enum.map(branches, &{&1.name, &1.id})]
   end
 
   defp block_scope(content, key) do
@@ -1287,7 +1322,7 @@ defmodule RitmicaWeb.PublicationLive do
   defp layout_blocks(previous, booking, _, _, _), do: Map.put(previous, "booking", booking)
 
   defp contact_fields(values) do
-    for {key, _} <- @fields,
+    for {key, _} <- localized_fields(),
         key in ~w(name phone) || get_in(values, ["fields", key, "visible"]) do
       %{
         "key" => key,
@@ -1324,10 +1359,11 @@ defmodule RitmicaWeb.PublicationLive do
 
   defp checked?(value), do: value in [true, "true"]
 
-  defp editor_tabs(:operator), do: @tabs
+  defp editor_tabs(:operator), do: localized_tabs()
 
   defp editor_tabs(_) do
-    Enum.reject(@tabs, &(elem(&1, 0) == "layout")) ++ [{"address", "Адрес и публикация"}]
+    Enum.reject(localized_tabs(), &(elem(&1, 0) == "layout")) ++
+      [{"address", gettext("Адрес и публикация")}]
   end
 
   defp tab(data, requested, role) do
@@ -1355,7 +1391,7 @@ defmodule RitmicaWeb.PublicationLive do
 
   defp link_options(catalog, key) do
     [
-      {"Любой", ""}
+      {gettext("Любой"), ""}
       | catalog
         |> Enum.map(&Map.fetch!(&1, key))
         |> Enum.uniq_by(& &1.id)
@@ -1413,16 +1449,16 @@ defmodule RitmicaWeb.PublicationLive do
 
   defp toggle(assigns) do
     ~H"""
-    <label class="publication-toggle">
-      <input type="hidden" name={@name} value={if @locked, do: "true", else: "false"} />
-      <input type="checkbox" role="switch" name={@name} value="true" checked={@checked} disabled={@locked} aria-label={@label} />
+    <SaladUI.Label.label class="publication-toggle">
+      <input :if={@locked} type="hidden" name={@name} value="true" />
+      <RitmicaWeb.WorkplaceControls.checkbox role="switch" name={@name} value="true" checked={@checked} disabled={@locked} aria-label={@label} />
       <span :if={!@silent}>{@label}</span>
-    </label>
+    </SaladUI.Label.label>
     """
   end
 
-  defp upload_message(:too_large), do: "Файл больше 4 МиБ."
-  defp upload_message(:logo_dimensions), do: "Нужен квадратный логотип от 128 × 128 px."
+  defp upload_message(:too_large), do: gettext("Файл больше 4 МиБ.")
+  defp upload_message(:logo_dimensions), do: gettext("Нужен квадратный логотип от 128 × 128 px.")
   defp upload_message(reason), do: BookingAppearance.error(reason)
 
   defp previous_theme(data), do: get_in(data.page.content, ["theme"]) || %{}

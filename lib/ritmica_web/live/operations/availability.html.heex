@@ -3,7 +3,7 @@
   <p :if={@notice} class="work-alert" role="status">{@notice}</p>
   <%= if section == :waitlist do %>
     <% entry = @data.entry %>
-    <section
+    <SaladUI.Card.card
       id="wait-entry-picker"
       class="work-card admin-card admin-stack"
     >
@@ -12,49 +12,49 @@
         <.field
           type="date"
           name="day"
-          label="День визита"
+          label={gettext("День визита")}
           value={@draft["day"] || Enum.max([today(branch), entry.from_date], Date)}
           min={entry.from_date}
           max={entry.to_date}
           required
         />
-        <SaladUI.Button.button class="work-button work-primary">Найти время</SaladUI.Button.button>
+        <SaladUI.Button.button class="work-button work-primary">{gettext("Найти время")}</SaladUI.Button.button>
       </form>
-      <p :if={@searched? && @slots == []}>На этот день свободных окон нет.</p>
+      <p :if={@searched? && @slots == []}>{gettext("На этот день свободных окон нет.")}</p>
       <p :if={match?({:error, _}, @data.recipient)} class="work-hint">
         {message(elem(@data.recipient, 1))}
       </p>
       <form :if={@slots != []} id="invite-sms" phx-submit="invite-sms" phx-target={@myself} class="admin-stack">
         <fieldset class="ops-slot-list">
-          <legend>Доступное время</legend>
-          <label :for={slot <- @slots}>
-            <input name="slot" type="radio" value={slot_key(slot)} required />
+          <legend>{gettext("Доступное время")}</legend>
+          <SaladUI.Label.label :for={slot <- @slots}>
+            <RitmicaWeb.WorkplaceControls.input name="slot" type="radio" value={slot_key(slot)} required />
             {time(slot.starts_at, branch.time_zone)} · {slot.performer_name}
-          </label>
+          </SaladUI.Label.label>
         </fieldset>
         <p :if={match?({:ok, _}, @data.recipient)} class="work-hint">
-          SMS получателю {elem(@data.recipient, 1)}. Время остаётся доступным до бронирования.
+          {gettext("SMS получателю")} {elem(@data.recipient, 1)}{gettext(". Время остаётся доступным до бронирования.")}
         </p>
         <SaladUI.Button.button :if={match?({:ok, _}, @data.recipient)} class="work-button work-primary">
-          Пригласить по SMS
+          {gettext("Пригласить по SMS")}
         </SaladUI.Button.button>
       </form>
       <div class="admin-actions">
-        <SaladUI.Button.button variant="outline" phx-click="retry" class="work-button work-outline">Обновить доставку</SaladUI.Button.button>
+        <SaladUI.Button.button variant="outline" phx-click="retry" class="work-button work-outline">{gettext("Обновить доставку")}</SaladUI.Button.button>
         <SaladUI.Button.button variant="outline"
           phx-click="close-entry"
-          data-confirm="Закрыть запрос в листе ожидания?"
+          data-confirm={gettext("Закрыть запрос в листе ожидания?")}
           class="work-button work-outline"
         >
-          Закрыть запрос
+          {gettext("Закрыть запрос")}
         </SaladUI.Button.button>
       </div>
-    </section>
+    </SaladUI.Card.card>
   <% else %>
     <section class="admin-stack">
       <% suggested = suggested_day(@data, @filters) %>
       <p :if={suggested} class="work-hint" id="window-suggested-day">
-        День журнала уже прошёл. Ближайшая дата поиска — <time datetime={suggested}>{suggested}</time>.
+        {gettext("День журнала уже прошёл. Ближайшая дата поиска —")} <time datetime={suggested}>{suggested}</time>.
       </p>
       <form
         id="window-filters"
@@ -65,29 +65,29 @@
         <.field
           type="date"
           name="day"
-          label="Дата в выбранной неделе"
+          label={gettext("Дата в выбранной неделе")}
           value={@draft["day"] || today(branch)}
           required
         />
         <.field
           type="select"
           name="service_id"
-          label="Услуга"
-          options={[{"Выберите услугу", ""} | options(@data.services)]}
+          label={gettext("Услуга")}
+          options={[{gettext("Выберите услугу"), ""} | options(@data.services)]}
           value={@draft["service_id"]}
           required
         />
         <.field
           type="select"
           name="performer_id"
-          label="Исполнитель"
-          options={[{"Любой", ""} | options(@data.people)]}
+          label={gettext("Исполнитель")}
+          options={[{gettext("Любой"), ""} | options(@data.people)]}
           value={@draft["performer_id"]}
         />
-        <SaladUI.Button.button class="work-button work-primary">Найти окна</SaladUI.Button.button>
+        <SaladUI.Button.button class="work-button work-primary">{gettext("Найти окна")}</SaladUI.Button.button>
       </form>
       <p :if={@searched? && @slots == []} class="work-card work-empty">
-        На эту неделю свободных окон нет.
+        {gettext("На эту неделю свободных окон нет.")}
       </p>
       <form
         :if={@slots != []}
@@ -98,59 +98,58 @@
         class="work-card admin-card admin-stack"
       >
         <fieldset class="ops-slot-list">
-          <legend>Свободные окна · выбрано {length(@selection)} из 20</legend>
-          <label :for={slot <- @slots}>
-            <input
-              type="checkbox"
+          <legend>{gettext("Свободные окна · выбрано")} {length(@selection)} {gettext("из 20")}</legend>
+          <SaladUI.Label.label :for={slot <- @slots}>
+            <RitmicaWeb.WorkplaceControls.checkbox
               name="slots[]"
               value={slot_key(slot)}
               checked={slot_key(slot) in @selection}
             />
             {time(slot.starts_at, branch.time_zone)} · {slot.performer_name}
-          </label>
+          </SaladUI.Label.label>
         </fieldset>
         <.field
           type="select"
           name="template"
-          label="Шаблон"
+          label={gettext("Шаблон")}
           options={choices(post_templates())}
           value={@template}
         />
         <SaladUI.Button.button class="work-button work-primary" disabled={length(@selection) not in 1..20}>
-          Сформировать
+          {gettext("Сформировать")}
         </SaladUI.Button.button>
       </form>
-      <section :if={@post} class="work-card admin-card admin-stack">
-        <h2>Предпросмотр публикации</h2>
+      <SaladUI.Card.card :if={@post} class="work-card admin-card admin-stack">
+        <h2>{gettext("Предпросмотр публикации")}</h2>
         <img
           class="ops-preview"
           src={image_url(@post)}
-          alt="Свободные окна для публикации"
+          alt={gettext("Свободные окна для публикации")}
         />
-        <textarea
+        <RitmicaWeb.WorkplaceControls.textarea
           id="window-post-text"
           readonly
           rows="6"
-          aria-label="Текст публикации"
-        >{@post.text}</textarea>
-        <input
+          aria-label={gettext("Текст публикации")}
+         value={@post.text} />
+        <SaladUI.Input.input
           :if={@post.booking_url}
           id="window-post-url"
           type="url"
           readonly
           value={@post.booking_url}
-          aria-label="Ссылка на запись"
+          aria-label={gettext("Ссылка на запись")}
         />
         <div class="admin-actions">
           <a href={image_url(@post)} download={@post.filename} class="work-button work-primary">
-            Скачать картинку
+            {gettext("Скачать картинку")}
           </a>
           <SaladUI.Button.button variant="outline"
             type="button"
             data-copy-field="window-post-text"
             class="work-button work-outline"
           >
-            Скопировать текст
+            {gettext("Скопировать текст")}
           </SaladUI.Button.button>
           <SaladUI.Button.button variant="outline"
             :if={@post.booking_url}
@@ -158,11 +157,11 @@
             data-copy-field="window-post-url"
             class="work-button work-outline"
           >
-            Скопировать ссылку
+            {gettext("Скопировать ссылку")}
           </SaladUI.Button.button>
         </div>
         <p class="work-hint" data-copy-feedback role="status"></p>
-      </section>
+      </SaladUI.Card.card>
     </section>
   <% end %>
 </div>

@@ -94,7 +94,7 @@
 .booking-stage h2, .booking-dialog h2 { margin: 0 0 16px; font-size: 20px; line-height: 26px; }
 .booking-stage h2[tabindex="-1"]:focus { outline: 0; }
 .booking-stage h3 { margin: 16px 0 8px; font-size: 16px; line-height: 22px; }
-.booking-choice { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 8px; border: 1px solid var(--booking-border); border-radius: 16px; background: var(--booking-surface); color: inherit; text-align: start; font: inherit; }
+.booking-choice { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 8px; border: 1px solid var(--booking-border); border-radius: 12px; background: var(--booking-surface); color: inherit; text-align: start; font: inherit; }
 .booking-choice + .booking-choice, .booking-choice-row + .booking-choice-row { margin-top: 8px; }
 button.booking-choice { cursor: pointer; }
 button.booking-choice:enabled:not([aria-pressed="true"]):hover { background: var(--booking-soft); border-color: var(--booking-control-border); }
@@ -117,7 +117,7 @@ button.booking-choice:enabled:not([aria-pressed="true"]):hover { background: var
 .booking-time-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 8px; }
 .booking-button, .booking-back, .booking-language {
   border: 1px solid var(--booking-control-border);
-  border-radius: 10px;
+  border-radius: 12px;
   min-height: 44px;
   padding: 8px 12px;
   background: var(--booking-surface);
@@ -147,12 +147,13 @@ button.booking-choice:enabled:not([aria-pressed="true"]):hover { background: var
   outline: 2px solid var(--booking-focus);
   outline-offset: 2px;
 }
+.booking-page :is(input, select, textarea):focus-visible { outline-offset: -2px; }
 .booking-field { display: grid; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 600; }
 .booking-field input:not([type=checkbox]), .booking-field textarea, .booking-field select {
   width: 100%;
   min-height: 44px;
   border: 1px solid var(--booking-control-border);
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 8px 12px;
   font: 16px/22px system-ui, sans-serif;
   font-variant-numeric: inherit;
@@ -385,3 +386,5 @@ button.booking-choice:enabled:not([aria-pressed="true"]):hover { background: var
 }
 
 .booking-brand-name:hover { text-decoration: underline; }
+
+.booking-page .ritmica-field-error { margin: 0; color: var(--booking-error); font-size: .875rem; line-height: 1.4; }

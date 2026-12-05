@@ -343,6 +343,50 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert Repo.reload!(other).price_minor == 210_050
   end
 
+  test "settings opens from a single sidebar link and lists sections for the selected role" do
+    s = studio("settings-directory")
+    branch = add_branch(s)
+    admin = account("Desk")
+    grant(s.owner, s.org, admin, :admin, [branch])
+    root = "/admin/organizations/#{s.org.id}/settings"
+    query = "?branch=#{branch.id}"
+    owner_conn = staff_conn(s.owner, "directory-owner@example.test")
+    admin_conn = staff_conn(admin, "directory-admin@example.test")
+
+    assert {:ok, services, _} = live(owner_conn, root <> "/services" <> query)
+    sidebar_link = ~s(#work-sidebar-nav .work-nav-group > a[href="#{root}#{query}"])
+    assert has_element?(services, sidebar_link <> "[aria-current=page]", "Настройки")
+
+    assert {:ok, directory, _} =
+             services |> element(sidebar_link) |> render_click() |> follow_redirect(owner_conn)
+
+    for section <- ~w(services team schedule rules branches) do
+      assert has_element?(directory, ~s(main nav a[href="#{root}/#{section}#{query}"]))
+    end
+
+    assert {:ok, services, _} =
+             directory
+             |> element(~s(main nav a[href="#{root}/services#{query}"]))
+             |> render_click()
+             |> follow_redirect(owner_conn)
+
+    back_link = ~s(.admin-page-heading a[href="#{root}#{query}"])
+
+    assert {:ok, returned, _} =
+             services
+             |> element(back_link, "Назад к настройкам")
+             |> render_click()
+             |> follow_redirect(owner_conn)
+
+    assert has_element?(returned, "main nav", "Настройки записи")
+    refute has_element?(returned, back_link)
+
+    assert {:ok, limited, _} = live(admin_conn, root <> query)
+    assert has_element?(limited, ~s(main nav a[href="#{root}/schedule#{query}"]))
+    refute has_element?(limited, "main nav a:nth-of-type(2)")
+    refute has_element?(limited, "main h2", "Мой филиал")
+  end
+
   test "leaving settings drops the current draft and direct URLs enforce branch grants" do
     s = studio("studio-draft-scope")
     second = add_branch(s)
@@ -362,7 +406,9 @@ defmodule Ritmica.StudioWorkplaceTest do
     view |> form(branch_form, %{"name" => "Незавершённый черновик"}) |> render_change()
     assert has_element?(view, branch_form <> " input[name=name][value='Незавершённый черновик']")
     assert render_patch(view, settings <> "/team") =~ "Команда"
-    assert render_patch(view, settings <> "/branches") =~ "Организация и филиалы"
+    assert render_patch(view, settings <> "/branches") =~ "Настройки филиала"
+    refute has_element?(view, "#editor-organization-new")
+    refute has_element?(view, "#editor-branch-#{second.id}")
     assert has_element?(view, branch_form <> " input[name=name][value='Main']")
     assert Repo.reload!(s.branch).name == "Main"
 

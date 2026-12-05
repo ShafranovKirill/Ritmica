@@ -1,4 +1,4 @@
-<dialog
+<RitmicaWeb.WorkplaceControls.dialog
   id="visit-sheet"
   phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
   class="work-sheet saved-visit-dialog"
@@ -15,7 +15,7 @@
   <header class="work-sheet-heading saved-visit-heading">
     <div>
       <p class="work-context-caption">{@organization.name} · {@branch_name}</p>
-      <h2 id="visit-title">Запись №{@visit.id}</h2>
+      <h2 id="visit-title">{gettext("Запись №")}{@visit.id}</h2>
     </div>
     <.link
       class="work-button work-outline work-close"
@@ -23,42 +23,42 @@
       navigate={if @navigation.external?, do: @navigation.return_to}
       replace
       data-close-visit
-      aria-label="Закрыть визит"
+      aria-label={gettext("Закрыть визит")}
     >
       ×
     </.link>
   </header>
   <div class="work-connection work-alert" role="status">
-    Связь с кабинетом потеряна. Черновик сохранён в этой вкладке.
+    {gettext("Связь с кабинетом потеряна. Черновик сохранён в этой вкладке.")}
   </div>
   <fieldset id={"visit-panels-#{@visit.id}"} class="saved-visit-switcher" phx-update="ignore">
-    <legend class="work-sr-only">Раздел записи</legend>
-    <label :for={
-      {key, label} <- [{"time", "Детали"}, {"service", "Услуга"}, {"client", "Клиент"}]
+    <legend class="work-sr-only">{gettext("Раздел записи")}</legend>
+    <SaladUI.Label.label :for={
+      {key, label} <- [{"time", gettext("Детали")}, {"service", gettext("Услуга")}, {"client", gettext("Клиент")}]
     }>
-      <input type="radio" name="visit-panel" value={key} checked={key == "service"} />
+      <RitmicaWeb.WorkplaceControls.input type="radio" name="visit-panel" value={key} checked={key == "service"} />
       <span>{label}</span>
-    </label>
+    </SaladUI.Label.label>
   </fieldset>
   <div class="saved-visit-workspace">
     <section class="saved-visit-time saved-visit-section" aria-labelledby="saved-visit-details">
-      <h3 id="saved-visit-details">Детали записи</h3>
+      <h3 id="saved-visit-details">{gettext("Детали записи")}</h3>
       <dl class="saved-visit-facts">
         <div>
-          <dt>Сотрудник</dt>
+          <dt>{gettext("Сотрудник")}</dt>
           <dd>{@visit.performer.name}</dd>
         </div>
         <div>
-          <dt>Дата</dt>
+          <dt>{gettext("Дата")}</dt>
           <dd>{Calendar.strftime(@visit.starts_at, "%d.%m.%Y")}</dd>
         </div>
         <div>
-          <dt>Время</dt>
+          <dt>{gettext("Время")}</dt>
           <dd>
             {Calendar.strftime(@visit.starts_at, "%H:%M")}–{Calendar.strftime(
               @visit.ends_at,
               "%H:%M"
-            )} <small>· {duration} мин</small>
+            )} <small>· {duration} {gettext("мин")}</small>
           </dd>
         </div>
       </dl>
@@ -66,40 +66,40 @@
         id={"comment-editor-#{@visit.id}"} visit={@visit} organization={@organization}
         actor={@context.actor} work_token={@context.work_token} purpose={@context.purpose} />
       <div :if={!@visit.can_edit_comment} class="work-visit-readonly">
-        <h3>Комментарий к записи</h3>
-        <p>{@visit.comment || "Комментария пока нет."}</p>
+        <h3>{gettext("Комментарий к записи")}</h3>
+        <p>{@visit.comment || gettext("Комментария пока нет.")}</p>
       </div>
     </section>
     <section
       class="saved-visit-service saved-visit-section"
-      aria-label="Услуга и действия"
+      aria-label={gettext("Услуга и действия")}
     >
-      <nav class="work-tabs work-visit-tabs" aria-label="Карточка визита">
+      <nav class="work-tabs work-visit-tabs" aria-label={gettext("Карточка визита")}>
         <.link
           patch={visit_path(@organization.id, @visit.id, @navigation.params)}
           replace
           aria-current={if @tab == "details", do: "page"}
         >
-          Визит
+          {gettext("Визит")}
         </.link>
         <.link
           patch={visit_path(@organization.id, @visit.id, Map.put(@navigation.params, "tab", "notes"))}
           replace
           aria-current={if @tab == "notes", do: "page"}
         >
-          Заметки
+          {gettext("Заметки")}
         </.link>
         <.link
           patch={visit_path(@organization.id, @visit.id, Map.put(@navigation.params, "tab", "history"))}
           replace
           aria-current={if @tab == "history", do: "page"}
         >
-          История
+          {gettext("История")}
         </.link>
       </nav>
       <section :if={@tab == "details"} class="saved-visit-order">
         <div class="saved-visit-order-heading">
-          <h3>Услуга</h3>
+          <h3>{gettext("Услуга")}</h3>
           <SaladUI.Badge.badge class="work-badge" data-status={status}>
             {status_label(status)}
           </SaladUI.Badge.badge>
@@ -109,9 +109,9 @@
           <dd>{RitmicaWeb.AdminFields.booking_price(@visit.price_minor, @visit.currency)}</dd>
         </dl>
         <dl :if={@visit.discount} class="saved-service-item">
-          <dt>Исходная цена</dt>
+          <dt>{gettext("Исходная цена")}</dt>
           <dd>{RitmicaWeb.AdminFields.booking_price(@visit.discount["base_minor"], @visit.currency)}</dd>
-          <dt>Применённые скидки</dt>
+          <dt>{gettext("Применённые скидки")}</dt>
           <dd>{Enum.map_join(@visit.discount["rules"], ", ", &"#{&1["name"]} · #{&1["percent"]}%")}</dd>
         </dl>
       </section>
@@ -131,8 +131,8 @@
         context={@context}
         initial={nil}
       />
-      <section :if={@tab == "history"} aria-label="История визита">
-        <p :if={@history == []} class="work-empty work-card">В истории пока нет событий.</p>
+      <section :if={@tab == "history"} aria-label={gettext("История визита")}>
+        <p :if={@history == []} class="work-empty work-card">{gettext("В истории пока нет событий.")}</p>
         <ol :if={@history != []} class="work-history">
           <li :for={event <- Enum.reverse(@history)}>
             <time datetime={DateTime.to_iso8601(event.inserted_at)}>
@@ -140,10 +140,10 @@
             </time>
             <strong>{event_label(event.kind)}</strong>
             <span :if={event.actor_id} class="work-hint">
-              {event.actor_name || "Сотрудник №#{event.actor_id}"}
+              {event.actor_name || gettext("Сотрудник №%{event_actor_id}", event_actor_id: event.actor_id)}
             </span>
             <p :if={event.kind == :comment_changed} class="work-history-change">
-              {event.change["current"] || "Комментарий очищен"}
+              {event.change["current"] || gettext("Комментарий очищен")}
             </p>
             <p
               :if={event.reason && event.kind in [:no_show, :cancelled, :attendance_corrected]}
@@ -158,14 +158,14 @@
               data-visit-exit
               class="work-inline-link"
             >
-              Связанный визит
+              {gettext("Связанный визит")}
             </.link>
           </li>
         </ol>
       </section>
     </section>
     <section class="saved-visit-client saved-visit-section" aria-labelledby="saved-visit-client">
-      <h3 id="saved-visit-client">Клиент</h3>
+      <h3 id="saved-visit-client">{gettext("Клиент")}</h3>
       <div class="saved-client-identity">
         <SaladUI.Avatar.avatar class="ops-avatar" aria-hidden="true">
           {RitmicaWeb.AdminFields.initials(@visit.customer.name)}
@@ -174,7 +174,7 @@
       </div>
       <dl :if={@visit.customer[:phone]} class="saved-visit-facts">
         <div>
-          <dt>Телефон</dt>
+          <dt>{gettext("Телефон")}</dt>
           <dd><a href={"tel:" <> @visit.customer.phone}>{@visit.customer.phone}</a></dd>
         </div>
       </dl>
@@ -184,7 +184,7 @@
         data-visit-exit
         class="work-button work-outline saved-client-link"
       >
-        Карточка клиента
+        {gettext("Карточка клиента")}
       </.link>
       <.live_component
         :if={@tab == "details" && @visit.status == :completed && @organization.role in [:owner, :admin] && :crm in @organization.enabled_blocks}
@@ -224,7 +224,7 @@
       type="submit"
       data-save-comment
     >
-      <span class="work-save-label">Сохранить комментарий</span><span class="work-save-progress">Сохранение…</span>
+      <span class="work-save-label">{gettext("Сохранить комментарий")}</span><span class="work-save-progress">{gettext("Сохранение…")}</span>
     </SaladUI.Button.button>
   </div>
-</dialog>
+</RitmicaWeb.WorkplaceControls.dialog>

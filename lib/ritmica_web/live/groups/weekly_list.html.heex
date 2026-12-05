@@ -1,12 +1,12 @@
 <div class="admin-stack">
   <div class="work-toolbar">
-    <nav class="work-button-group" aria-label="Неделя">
+    <nav class="work-button-group" aria-label={gettext("Неделя")}>
       <.link
         :for={
           {title, label, day} <- [
-            {"Предыдущая неделя", "←", Date.add(@data.day, -7)},
-            {"Сегодня", "Сегодня", @data.today},
-            {"Следующая неделя", "→", Date.add(@data.day, 7)}
+            {gettext("Предыдущая неделя"), "←", Date.add(@data.day, -7)},
+            {gettext("Сегодня"), gettext("Сегодня"), @data.today},
+            {gettext("Следующая неделя"), "→", Date.add(@data.day, 7)}
           ]
         }
         patch={GroupsLive.path(@data.org.id, @data.branch.id, %{"day" => day})}
@@ -19,18 +19,18 @@
     <form id="groups-period" phx-submit="period" class="admin-filters">
       <.field
         name="branch"
-        label="Филиал"
+        label={gettext("Филиал")}
         type="select"
         options={options(@data.branches)}
         value={@data.branch.id}
       />
-      <.field name="day" label="Неделя" type="date" value={@data.day} required />
+      <.field name="day" label={gettext("Неделя")} type="date" value={@data.day} required />
       <SaladUI.Button.button
         variant="outline"
         class="work-button work-outline"
-        phx-disable-with="Загрузка…"
+        phx-disable-with={gettext("Загрузка…")}
       >
-        Показать
+        {gettext("Показать")}
       </SaladUI.Button.button>
     </form>
   </div>
@@ -41,21 +41,21 @@
     )}
   </p>
   <SaladUI.Card.card :if={@data.rows == []} class="work-empty work-card">
-    На эту неделю занятий нет.
+    {gettext("На эту неделю занятий нет.")}
   </SaladUI.Card.card>
   <SaladUI.Card.card :if={@data.rows != []} class="work-card admin-card">
     <SaladUI.Table.table class="work-table group-table">
-      <thead>
-        <tr>
-          <th>Название</th>
-          <th>Тренер</th>
-          <th>Дата на неделе</th>
-          <th>Всего дат</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr :for={row <- @data.rows} id={"group-series-#{row.series.id}"}>
-          <td data-label="Название">
+      <SaladUI.Table.table_header>
+        <SaladUI.Table.table_row>
+          <SaladUI.Table.table_head>{gettext("Название")}</SaladUI.Table.table_head>
+          <SaladUI.Table.table_head>{gettext("Тренер")}</SaladUI.Table.table_head>
+          <SaladUI.Table.table_head>{gettext("Дата на неделе")}</SaladUI.Table.table_head>
+          <SaladUI.Table.table_head>{gettext("Всего дат")}</SaladUI.Table.table_head>
+        </SaladUI.Table.table_row>
+      </SaladUI.Table.table_header>
+      <SaladUI.Table.table_body>
+        <SaladUI.Table.table_row :for={row <- @data.rows} id={"group-series-#{row.series.id}"}>
+          <SaladUI.Table.table_cell data-label={gettext("Название")}>
             <.link
               class="work-inline-link"
               patch={
@@ -67,14 +67,14 @@
             >
               {row.series.name}
             </.link>
-          </td>
-          <td data-label="Тренер">{row.trainer}</td>
-          <td data-label="Дата на неделе">
+          </SaladUI.Table.table_cell>
+          <SaladUI.Table.table_cell data-label={gettext("Тренер")}>{row.trainer}</SaladUI.Table.table_cell>
+          <SaladUI.Table.table_cell data-label={gettext("Дата на неделе")}>
             {local(row.session.starts_at, @data.branch)}
-          </td>
-          <td data-label="Всего дат">{row.count}</td>
-        </tr>
-      </tbody>
+          </SaladUI.Table.table_cell>
+          <SaladUI.Table.table_cell data-label={gettext("Всего дат")}>{row.count}</SaladUI.Table.table_cell>
+        </SaladUI.Table.table_row>
+      </SaladUI.Table.table_body>
     </SaladUI.Table.table>
   </SaladUI.Card.card>
 </div>

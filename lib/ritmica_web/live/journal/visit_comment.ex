@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.VisitComment do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
   import RitmicaWeb.WorkplaceScope, only: [authenticated?: 1, id_param: 1]
   alias Ritmica.Workplace
@@ -87,7 +88,9 @@ defmodule RitmicaWeb.VisitComment do
 
       {{:ok, _}, %{can_edit_comment: true}} ->
         {:noreply,
-         assign(socket, visit_notice: "Визит снова изменился. Сверьте актуальный комментарий.")}
+         assign(socket,
+           visit_notice: gettext("Визит снова изменился. Сверьте актуальный комментарий.")
+         )}
 
       _ ->
         {:noreply, socket}
@@ -106,7 +109,7 @@ defmodule RitmicaWeb.VisitComment do
 
           {:noreply,
            socket
-           |> assign(visit_notice: "Комментарий сохранён.")
+           |> assign(visit_notice: gettext("Комментарий сохранён."))
            |> push_event("visit:saved", %{
              key: key,
              next_key: socket.assigns.key,
@@ -125,7 +128,7 @@ defmodule RitmicaWeb.VisitComment do
            key: key,
            draft: comment,
            field_error: nil,
-           visit_notice: "Визит изменился. Сверьте комментарии перед сохранением."
+           visit_notice: gettext("Визит изменился. Сверьте комментарии перед сохранением.")
          )
          |> refresh()
          |> push_event("visit:rejected", %{key: key})}
@@ -136,24 +139,26 @@ defmodule RitmicaWeb.VisitComment do
       {:error, {:invalid_field, :comment}} ->
         {:noreply,
          socket
-         |> assign(draft: comment, field_error: "Введите не более 5000 символов.")
+         |> assign(draft: comment, field_error: gettext("Введите не более 5000 символов."))
          |> push_event("visit:rejected", %{key: key})}
 
       {:error, _} ->
         {:noreply,
          socket
-         |> assign(visit_notice: "Не удалось сохранить комментарий. Повторите попытку.")
+         |> assign(visit_notice: gettext("Не удалось сохранить комментарий. Повторите попытку."))
          |> push_event("visit:rejected", %{key: key})}
     end
   rescue
     DBConnection.ConnectionError ->
       {:noreply,
        socket
-       |> assign(visit_notice: "Нет подтверждения сохранения. Повторите запрос с тем же ключом.")
+       |> assign(
+         visit_notice: gettext("Нет подтверждения сохранения. Повторите запрос с тем же ключом.")
+       )
        |> push_event("visit:rejected", %{key: key})}
   end
 
   defp comment_error(comment) do
-    if String.length(comment) > 5000, do: "Введите не более 5000 символов."
+    if String.length(comment) > 5000, do: gettext("Введите не более 5000 символов.")
   end
 end

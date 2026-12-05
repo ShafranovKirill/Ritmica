@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.GroupsLive.SessionCard do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
@@ -54,7 +55,8 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
       else: {:noreply, socket}
   rescue
     DBConnection.ConnectionError ->
-      {:noreply, assign(socket, notice: "Связь с сервером прервалась. Повторите действие.")}
+      {:noreply,
+       assign(socket, notice: gettext("Связь с сервером прервалась. Повторите действие."))}
   end
 
   defp command(
@@ -93,9 +95,9 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
              data.details.session.id,
              mode
            ) do
-      socket |> refresh() |> assign(notice: "Режим записи на занятие сохранён.")
+      socket |> refresh() |> assign(notice: gettext("Режим записи на занятие сохранён."))
     else
-      _ -> assign(socket, notice: "Не удалось изменить режим записи на занятие.")
+      _ -> assign(socket, notice: gettext("Не удалось изменить режим записи на занятие."))
     end
   end
 
@@ -133,7 +135,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
             search: "",
             matches: nil,
             key: Workplace.random_token(),
-            notice: "Участник записан."
+            notice: gettext("Участник записан.")
           )
 
         {:error, {:unavailable, _}} ->
@@ -174,9 +176,9 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
           )
         end)
 
-      feedback(socket, result, "Отметка сохранена.")
+      feedback(socket, result, gettext("Отметка сохранена."))
     else
-      _ -> assign(socket, notice: "Отметка недоступна. Откройте визит для просмотра.")
+      _ -> assign(socket, notice: gettext("Отметка недоступна. Откройте визит для просмотра."))
     end
   end
 
@@ -184,7 +186,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
     feedback(
       socket,
       AttendanceSheet.close(actor, data.org.id, data.details.session.id),
-      "Ведомость закрыта."
+      gettext("Ведомость закрыта.")
     )
   end
 
@@ -206,7 +208,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
         attendance,
         reason
       ),
-      "Отметка явки исправлена."
+      gettext("Отметка явки исправлена.")
     )
   end
 
@@ -224,14 +226,14 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
             booking.id,
             rev,
             :cancelled,
-            "Отмена участия",
+            gettext("Отмена участия"),
             :studio
           )
         end)
 
-      feedback(socket, result, "Участие отменено.")
+      feedback(socket, result, gettext("Участие отменено."))
     else
-      _ -> assign(socket, notice: "Отмена недоступна. Откройте визит для просмотра.")
+      _ -> assign(socket, notice: gettext("Отмена недоступна. Откройте визит для просмотра."))
     end
   end
 
@@ -246,7 +248,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
         Notes.create_session_note(actor, data.org.id, data.details.session.id, body, key)
       end)
 
-    socket = feedback(socket, result, "Заметка сохранена.")
+    socket = feedback(socket, result, gettext("Заметка сохранена."))
 
     case result do
       {:ok, _} -> assign(socket, note: "", key: Workplace.random_token())
@@ -278,7 +280,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
       {:ok, challenge} ->
         assign(socket,
           challenge: %{id: row.id, digest: row.digest, token: challenge},
-          notice: "Код отправлен на рабочую почту."
+          notice: gettext("Код отправлен на почту.")
         )
 
       {:error, :stale_preview} ->
@@ -320,7 +322,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
              end,
              "FOR NO KEY UPDATE"
            ) do
-      socket |> assign(challenge: nil, notice: "Отмена запущена.") |> refresh()
+      socket |> assign(challenge: nil, notice: gettext("Отмена запущена.")) |> refresh()
     else
       {:error, :stale_preview} -> recalculate(socket, row.reason)
       {:error, reason} -> assign(socket, notice: message(reason))
@@ -360,7 +362,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
       cancellation_preview(
         socket,
         reason,
-        "Состав изменился. Проверьте новый расчёт и запросите новый код."
+        gettext("Состав изменился. Проверьте новый расчёт и запросите новый код.")
       )
 
   defp participant(%{assigns: %{data: %{page: :session, details: details}}}, raw) do
@@ -375,9 +377,9 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
   defp feedback(socket, {:error, reason}, _), do: assign(refresh(socket), notice: message(reason))
 
   defp seat_error(%{details: %{remaining: count}}) when count <= 0,
-    do: "Мест нет. Состав обновлён."
+    do: gettext("Мест нет. Состав обновлён.")
 
-  defp seat_error(_), do: "Не удалось записать участника. Проверьте расписание и состав."
+  defp seat_error(_), do: gettext("Не удалось записать участника. Проверьте расписание и состав.")
 
   defp participant_path(data, params, id) do
     context =
@@ -406,17 +408,17 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
   defp status(%{status: :confirmed, attendance: attendance}), do: attendance
   defp status(%{status: other}), do: other
 
-  defp label(:waiting), do: "Ожидается"
-  defp label(:acknowledged), do: "Подтвердил"
-  defp label(:arrived), do: "Пришёл"
-  defp label(:completed), do: "Завершён"
-  defp label(:cancelled), do: "Отменён"
-  defp label(:no_show), do: "Неявка"
-  defp label(:payment_hold), do: "Ожидает оплаты"
-  defp label(:rescheduled), do: "Перенесён"
+  defp label(:waiting), do: gettext("Ожидается")
+  defp label(:acknowledged), do: gettext("Подтвердил")
+  defp label(:arrived), do: gettext("Пришёл")
+  defp label(:completed), do: gettext("Завершён")
+  defp label(:cancelled), do: gettext("Отменён")
+  defp label(:no_show), do: gettext("Неявка")
+  defp label(:payment_hold), do: gettext("Ожидает оплаты")
+  defp label(:rescheduled), do: gettext("Перенесён")
 
-  defp refund_label("succeeded"), do: "Возврат выполнен"
-  defp refund_label("pending"), do: "Возврат в обработке"
-  defp refund_label("failed"), do: "Возврат требует проверки"
-  defp refund_label(_), do: "Возврат ожидает проверки"
+  defp refund_label("succeeded"), do: gettext("Возврат выполнен")
+  defp refund_label("pending"), do: gettext("Возврат в обработке")
+  defp refund_label("failed"), do: gettext("Возврат требует проверки")
+  defp refund_label(_), do: gettext("Возврат ожидает проверки")
 end

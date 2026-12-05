@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.StudioLive.CatalogSection do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
   import RitmicaWeb.AdminFields, only: [field: 1, options: 1, id: 1]
@@ -9,14 +10,16 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
   alias RitmicaWeb.StudioLive
   alias Ritmica.Catalog.{Category, Offering, Service}
 
-  @service_fields [
-    {"name", "Название", "text"},
-    {"public_name_en", "Название для онлайн-записи на английском", "text"},
-    {"public_description", "Описание для онлайн-записи", "textarea"},
-    {"duration_minutes", "Длительность, мин", "number"},
-    {"buffer_before_minutes", "Буфер до, мин", "number"},
-    {"buffer_after_minutes", "Буфер после, мин", "number"}
-  ]
+  defp localized_service_fields(),
+    do: [
+      {"name", gettext("Название"), "text"},
+      {"public_name_en", gettext("Название для онлайн-записи на английском"), "text"},
+      {"public_description", gettext("Описание для онлайн-записи"), "textarea"},
+      {"duration_minutes", gettext("Длительность, мин"), "number"},
+      {"buffer_before_minutes", gettext("Буфер до, мин"), "number"},
+      {"buffer_after_minutes", gettext("Буфер после, мин"), "number"}
+    ]
+
   embed_templates("catalog_section.html")
 
   attr(:data, :map, required: true)
@@ -58,7 +61,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
     do: Catalog.update_category(actor, org, category.id, Map.take(params, ["name"]))
 
   defp save_service(actor, org, service, params) do
-    attrs = Map.take(params, ["category_id" | Enum.map(@service_fields, &elem(&1, 0))])
+    attrs = Map.take(params, ["category_id" | Enum.map(localized_service_fields(), &elem(&1, 0))])
 
     if service,
       do: Catalog.update_service(actor, org, service.id, attrs),
@@ -114,7 +117,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
   defp search(text) when is_binary(text), do: String.slice(text, 0, 160)
   defp search(_), do: ""
 
-  defp service_fields, do: @service_fields
+  defp service_fields, do: localized_service_fields()
   defp row_name(rows, id), do: Enum.find_value(rows, "—", &if(&1.id == id, do: &1.name))
   defp selected(values, key, fallback), do: Map.get(values, key, fallback)
 
@@ -123,13 +126,13 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
 
   defp price_fields(assigns) do
     ~H"""
-    <.field name="price" label="Цена" inputmode="decimal" value={selected(@values, "price", @offering && money(@offering.price_minor))} error={@errors["price"] || @errors["price_minor"]} />
-    <.field name="duration_minutes" label="Длительность у специалиста, мин" placeholder="Как в услуге" inputmode="numeric" value={selected(@values, "duration_minutes", @offering && @offering.duration_minutes)} error={@errors["duration_minutes"]} />
-    <.field name="currency" label="Валюта" value={selected(@values, "currency", if(@offering, do: @offering.currency, else: "RUB"))} error={@errors["currency"]} />
-    <label :if={@online}>
-      <input type="checkbox" name="public" value="true" checked={if map_size(@values) > 0, do: @values["public"] == "true", else: @offering && @offering.public} />
-      Доступна онлайн
-    </label>
+    <.field name="price" label={gettext("Цена")} inputmode="decimal" value={selected(@values, "price", @offering && money(@offering.price_minor))} error={@errors["price"] || @errors["price_minor"]} />
+    <.field name="duration_minutes" label={gettext("Длительность у специалиста, мин")} placeholder={gettext("Как в услуге")} inputmode="numeric" value={selected(@values, "duration_minutes", @offering && @offering.duration_minutes)} error={@errors["duration_minutes"]} />
+    <.field name="currency" label={gettext("Валюта")} value={selected(@values, "currency", if(@offering, do: @offering.currency, else: "RUB"))} error={@errors["currency"]} />
+    <SaladUI.Label.label :if={@online}>
+      <RitmicaWeb.WorkplaceControls.checkbox name="public" value="true" checked={if map_size(@values) > 0, do: @values["public"] == "true", else: @offering && @offering.public} />
+      {gettext("Доступна онлайн")}
+    </SaladUI.Label.label>
     """
   end
 end

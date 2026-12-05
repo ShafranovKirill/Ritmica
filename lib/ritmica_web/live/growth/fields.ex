@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.GrowthLive.Fields do
   @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
 
   def label(options, value),
     do:
@@ -7,52 +8,56 @@ defmodule RitmicaWeb.GrowthLive.Fields do
         if to_string(key) == to_string(value), do: name
       end)
 
-  def status(nil), do: "Без отправки"
-  def status(:pending), do: "В очереди"
-  def status(:sending), do: "Отправляется"
-  def status(:accepted), do: "Принято провайдером"
-  def status(:delivered), do: "Доставлено"
-  def status(:processed), do: "Учтено"
-  def status(:complete), do: "Загружено"
-  def status(:failed), do: "Ошибка"
-  def status(:unknown), do: "Не подтверждено"
-  def status(:skipped), do: "Пропущено"
-  def status(:superseded), do: "Заменено"
+  def status(nil), do: gettext("Без отправки")
+  def status(:pending), do: gettext("В очереди")
+  def status(:sending), do: gettext("Отправляется")
+  def status(:accepted), do: gettext("Принято провайдером")
+  def status(:delivered), do: gettext("Доставлено")
+  def status(:processed), do: gettext("Учтено")
+  def status(:complete), do: gettext("Загружено")
+  def status(:failed), do: gettext("Ошибка")
+  def status(:unknown), do: gettext("Не подтверждено")
+  def status(:skipped), do: gettext("Пропущено")
+  def status(:superseded), do: gettext("Заменено")
 
-  def message(:forbidden), do: "Раздел недоступен для вашей роли или выключен."
-  def message(:not_found), do: "Запись недоступна."
-  def message(:provider_not_configured), do: "Провайдер для этого канала не подключён."
-  def message(:channel_disabled), do: "Канал кампаний отключён."
+  def message(:forbidden), do: gettext("Раздел недоступен для вашей роли или выключен.")
+  def message(:not_found), do: gettext("Запись недоступна.")
+  def message(:provider_not_configured), do: gettext("Провайдер для этого канала не подключён.")
+  def message(:channel_disabled), do: gettext("Канал кампаний отключён.")
 
   def message(:audience_changed),
-    do: "Аудитория изменилась. Проверьте её ещё раз перед запуском."
+    do: gettext("Аудитория изменилась. Проверьте её ещё раз перед запуском.")
 
   def message(:audience_too_large),
-    do: "В сегменте больше 1000 клиентов. Уточните условия отбора."
+    do: gettext("В сегменте больше 1000 клиентов. Уточните условия отбора.")
 
-  def message(:import_period_too_long), do: "Выберите для импорта период до 31 дня."
-  def message(:direct_not_connected), do: "Для импорта нужно активное подключение Директа."
-  def message(:invalid_period), do: "Проверьте даты периода."
+  def message(:import_period_too_long), do: gettext("Выберите для импорта период до 31 дня.")
+
+  def message(:direct_not_connected),
+    do: gettext("Для импорта нужно активное подключение Директа.")
+
+  def message(:invalid_period), do: gettext("Проверьте даты периода.")
 
   def message(%Ecto.Changeset{} = changeset) do
     labels = %{
-      counter_id: "ID счётчика",
-      goals: "Цели",
-      direct_login: "Логин Директа",
-      secret_ref: "Имя переменной",
-      time_zone: "Часовой пояс",
-      currency: "Валюта",
-      include_vat: "НДС"
+      counter_id: gettext("ID счётчика"),
+      goals: gettext("Цели"),
+      direct_login: gettext("Логин Директа"),
+      secret_ref: gettext("Имя переменной"),
+      time_zone: gettext("Часовой пояс"),
+      currency: gettext("Валюта"),
+      include_vat: gettext("НДС")
     }
 
     fields =
       changeset.errors
       |> Keyword.keys()
       |> Enum.uniq()
-      |> Enum.map_join(", ", &Map.get(labels, &1, "Параметры"))
+      |> Enum.map_join(", ", &Map.get(labels, &1, gettext("Параметры")))
 
-    "Проверьте поля — " <> fields <> "."
+    gettext("Проверьте поля — ") <> fields <> "."
   end
 
-  def message(_), do: "Не удалось сохранить или загрузить данные. Проверьте введённые значения."
+  def message(_),
+    do: gettext("Не удалось сохранить или загрузить данные. Проверьте введённые значения.")
 end
