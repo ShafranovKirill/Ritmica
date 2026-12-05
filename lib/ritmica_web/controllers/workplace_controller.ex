@@ -44,9 +44,7 @@ defmodule RitmicaWeb.WorkplaceController do
       _ ->
         conn
         |> put_status(:unauthorized)
-        |> page(
-          gettext("Проверьте почту и пароль. После нескольких ошибок повторите через 10 минут.")
-        )
+        |> page(gettext("Не удалось войти. Проверьте адрес почты и пароль."))
     end
   end
 

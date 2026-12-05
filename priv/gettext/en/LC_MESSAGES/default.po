@@ -4241,8 +4241,8 @@ msgstr "Check step signatures, coordinates, and target links. Each link needs a 
 msgid "Проверьте поля — "
 msgstr "Check the fields "
 
-msgid "Проверьте почту и пароль. После нескольких ошибок повторите через 10 минут."
-msgstr "Check your email and password. After a few errors, repeat it in 10 minutes."
+msgid "Не удалось войти. Проверьте адрес почты и пароль."
+msgstr "Could not sign in. Check your email address and password."
 
 msgid "Проверьте список премий и штрафов."
 msgstr "Check the list of bonuses and penalties."

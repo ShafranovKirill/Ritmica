@@ -66,7 +66,8 @@ defmodule Ritmica.WorkplaceAccessTest do
              Workplace.reset_password("staff", browser, id, code, password)
 
     assert {:error, :invalid_login} = Workplace.password_login(email, password, "operator")
-    assert {:error, :invalid_login} = Workplace.password_login(email, "wrong", "staff")
+    denied = post(build_conn(), "/admin/sign-in", %{"email" => email, "password" => "wrong"})
+    assert html_response(denied, 401) =~ "Не удалось войти. Проверьте адрес почты и пароль."
     assert {:ok, token} = Workplace.password_login(email, password, "staff")
     assert {:ok, _} = Workplace.authenticate(token, "staff")
   end
