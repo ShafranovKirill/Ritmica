@@ -20,7 +20,13 @@ unless Mix.env() == :dev and Repo.config()[:database] == "ritmica_demo" and
 
 defmodule RitmicaDemo.Mail do
   def deliver(%{address: address, id: id, text: text})
-      when address in ["owner@example.test", "operator@example.test"] do
+      when address in [
+             "owner@example.test",
+             "operator@example.test",
+             "admin@example.test",
+             "trainer@example.test",
+             "master@example.test"
+           ] do
     File.write!(Path.join("tmp/demo-mail", address <> ".txt"), text)
     {:accepted, "demo-#{id}"}
   end
@@ -38,6 +44,289 @@ end
 defmodule RitmicaDemo.Address do
   def verify(%{kind: :subdomain}),
     do: {:ok, %{ownership: :verified, dns: :verified, https: :verified}}
+end
+
+defmodule RitmicaDemo.Fixtures do
+  alias Ritmica.{
+    BenefitTypes,
+    Bookings,
+    Catalog,
+    Customers,
+    Identity,
+    Organizations,
+    Payments,
+    Repo,
+    Scheduling,
+    Workplace
+  }
+
+  alias Ritmica.Scheduling.Calendar
+  alias Ritmica.Workplace.Credential
+
+  # Public test value for the loopback-only demo defined by demo.sh.
+  @password "Ritmica-Demo-2026!"
+
+  def prepare(org) do
+    owner = Repo.get_by!(Credential, address: "owner@example.test")
+    actor = owner.account_id
+
+    unless Repo.get_by(Credential, address: "admin@example.test") do
+      {:ok, [original | _]} = Organizations.list_branches(actor, org.id)
+
+      {:ok, branch} =
+        Organizations.create_branch(actor, org.id, %{
+          name: "Студия на Петроградской",
+          time_zone: "Europe/Moscow"
+        })
+
+      {:ok, movement} = Catalog.create_category(actor, org.id, %{name: "Групповые программы"})
+      {:ok, recovery} = Catalog.create_category(actor, org.id, %{name: "Массаж и восстановление"})
+
+      {:ok, pilates} = service(actor, org, movement, "Пилатес на реформере", 55)
+      {:ok, yoga} = service(actor, org, movement, "Йога для начинающих", 60)
+      {:ok, functional} = service(actor, org, movement, "Функциональная тренировка", 50)
+      {:ok, massage} = service(actor, org, recovery, "Спортивный массаж", 45)
+      {:ok, relaxation} = service(actor, org, recovery, "Мягкое восстановление", 40)
+
+      {:ok, [pass]} =
+        BenefitTypes.create(
+          actor,
+          org.id,
+          "demo-pilates-pass",
+          %{
+            name: "8 занятий на реформере",
+            kind: :pass,
+            currency: "RUB",
+            price_minor: 1_320_000
+          },
+          %{visits: 8, service_id: pilates.id}
+        )
+
+      {:ok, [certificate]} =
+        BenefitTypes.create(
+          actor,
+          org.id,
+          "demo-spa-certificate",
+          %{
+            name: "Подарочный сертификат · 5 000 ₽",
+            kind: :certificate,
+            currency: "RUB",
+            nominal_minor: 500_000
+          },
+          %{expires_on: nil, partial: true, combine: false}
+        )
+
+      {:ok, reformer} = performer(actor, org, "Елена Волкова", "Тренер по пилатесу")
+      {:ok, yogi} = performer(actor, org, "Ольга Лебедева", "Инструктор по йоге")
+      {:ok, coach} = performer(actor, org, "Артём Смирнов", "Фитнес-тренер")
+      {:ok, therapist} = performer(actor, org, "Максим Егоров", "Массажист")
+
+      {:ok, _} = offer(actor, org, original, reformer, pilates, 190_000)
+      {:ok, _} = offer(actor, org, branch, reformer, pilates, 165_000)
+      {:ok, _} = offer(actor, org, branch, yogi, yoga, 130_000)
+      {:ok, _} = offer(actor, org, branch, coach, functional, 145_000)
+      {:ok, _} = offer(actor, org, branch, therapist, massage, 230_000)
+      {:ok, _} = offer(actor, org, branch, therapist, relaxation, 195_000)
+
+      for {person, location} <- [
+            {reformer, original},
+            {reformer, branch},
+            {yogi, branch},
+            {coach, branch},
+            {therapist, branch}
+          ] do
+        save_shifts(actor, org, location, person)
+      end
+
+      first_day = Calendar.local_date(DateTime.utc_now(), branch) |> Date.add(1)
+
+      for {location, person, item, hour, label, capacity} <- [
+            {original, reformer, pilates, ~T[10:00:00], "Реформер · утренняя группа", 4},
+            {branch, reformer, pilates, ~T[17:00:00], "Реформер · вечерняя группа", 6},
+            {branch, yogi, yoga, ~T[12:00:00], "Йога · первый уровень", 8},
+            {branch, coach, functional, ~T[15:00:00], "Функциональная тренировка · группа", 6}
+          ] do
+        # Three populated days, followed by weekly meetings for the next twelve weeks.
+        days =
+          Enum.map(0..2, &Date.add(first_day, &1)) ++
+            Enum.map(1..12, &Date.add(first_day, &1 * 7))
+
+        sessions =
+          for day <- days do
+            %{
+              starts_at: local_time(location, day, hour),
+              performer_id: person.id,
+              capacity: capacity
+            }
+          end
+
+        {:ok, _} =
+          Scheduling.create_series(actor, org.id, location.id, item.id, %{
+            name: label,
+            sessions: sessions
+          })
+      end
+
+      for {index, person, item, hour, name} <- [
+            {1, reformer, pilates, ~T[11:00:00], "Екатерина Морозова"},
+            {2, yogi, yoga, ~T[14:00:00], "Вера Никитина"},
+            {3, coach, functional, ~T[16:30:00], "Николай Павлов"},
+            {4, therapist, massage, ~T[13:00:00], "Алёна Фёдорова"},
+            {5, therapist, relaxation, ~T[16:00:00], "Игорь Соловьёв"}
+          ] do
+        {:ok, customer} =
+          Customers.create(actor, org.id, branch.id, %{
+            name: name,
+            phone: "+7900555000#{index}"
+          })
+
+        for offset <- 0..2 do
+          key = "demo-branch-visit-#{index}-#{offset}"
+          day = Date.add(first_day, offset)
+
+          {:ok, [visit]} =
+            Bookings.book(actor, org.id, key, customer.id, [
+              %{
+                branch_id: branch.id,
+                performer_id: person.id,
+                service_id: item.id,
+                starts_at: local_time(branch, day, hour)
+              }
+            ])
+
+          if index == 4 and offset == 0 do
+            {:ok, _} = Payments.charge(actor, org.id, "#{key}-cash", [visit], :cash)
+          end
+        end
+
+        case index do
+          1 ->
+            {:ok, _} =
+              BenefitTypes.issue(
+                actor,
+                org.id,
+                branch.id,
+                "demo-branch-pass",
+                pass,
+                customer.id,
+                nil
+              )
+
+          4 ->
+            {:ok, _} =
+              BenefitTypes.issue(
+                actor,
+                org.id,
+                branch.id,
+                "demo-branch-certificate",
+                certificate,
+                customer.id,
+                nil
+              )
+
+          _ ->
+            :ok
+        end
+      end
+
+      {:ok, _} =
+        Identity.create_staff(
+          actor,
+          org.id,
+          "admin@example.test",
+          "Администратор Петроградской",
+          :admin,
+          [branch.id],
+          @password,
+          []
+        )
+
+      {:ok, _} =
+        Identity.create_staff(
+          actor,
+          org.id,
+          "trainer@example.test",
+          reformer.name,
+          :performer,
+          [original.id, branch.id],
+          @password,
+          performer_id: reformer.id
+        )
+
+      {:ok, _} =
+        Identity.create_staff(
+          actor,
+          org.id,
+          "master@example.test",
+          therapist.name,
+          :performer,
+          [branch.id],
+          @password,
+          performer_id: therapist.id
+        )
+    end
+
+    for address <-
+          ~w(owner@example.test operator@example.test admin@example.test trainer@example.test master@example.test) do
+      credential = Repo.get_by!(Credential, address: address)
+      password_hash = demo_hash(credential.password_hash)
+
+      if password_hash != credential.password_hash or credential.offer_password_change or
+           credential.password_failures > 0 do
+        credential
+        |> Ecto.Changeset.change(
+          password_hash: password_hash,
+          offer_password_change: false,
+          password_failures: 0,
+          last_failure: nil
+        )
+        |> Repo.update!()
+      end
+    end
+  end
+
+  defp service(actor, org, category, name, minutes),
+    do:
+      Catalog.create_service(actor, org.id, %{
+        category_id: category.id,
+        name: name,
+        duration_minutes: minutes
+      })
+
+  defp performer(actor, org, name, position),
+    do: Catalog.create_performer(actor, org.id, %{name: name, position: position})
+
+  defp offer(actor, org, branch, person, service, price) do
+    with {:ok, _} <- Catalog.assign_performer(actor, org.id, branch.id, person.id) do
+      Catalog.put_offering(actor, org.id, branch.id, person.id, service.id, %{
+        price_minor: price,
+        public: true
+      })
+    end
+  end
+
+  defp save_shifts(actor, org, branch, person) do
+    for weekday <- 1..7 do
+      {:ok, _} =
+        Scheduling.save_rule(actor, org.id, branch.id, person.id, %{
+          weekday: weekday,
+          kind: :shift,
+          starts_at: ~T[09:00:00],
+          ends_at: ~T[20:00:00]
+        })
+    end
+  end
+
+  defp local_time(branch, day, time) do
+    [starts_at] = Calendar.local_times(day, time, branch)
+    starts_at
+  end
+
+  defp demo_hash(<<salt::binary-size(16), _hash::binary-size(32)>>), do: derive(salt)
+  defp demo_hash(_), do: derive(:crypto.strong_rand_bytes(16))
+
+  # Match the Workplace credential format for these development fixture accounts only.
+  defp derive(salt), do: salt <> :crypto.pbkdf2_hmac(:sha256, @password, salt, 600_000, 32)
 end
 
 Application.put_env(:ritmica, :workplace_sms_adapter, RitmicaDemo.SMS)
@@ -147,6 +436,9 @@ slug = "ritmica-demo"
       {:ok, _} = Publication.mark_ready(owner.id, org.id, page.revision)
       {:ok, _} = Publication.publish(operator.id, org.id, page.revision, "demo-publication")
     end
+
+    org = Repo.get_by!(Organization, slug: slug)
+    RitmicaDemo.Fixtures.prepare(org)
 
     credential = Repo.get_by!(Workplace.Credential, address: "owner@example.test")
 
