@@ -53,7 +53,7 @@ defmodule RitmicaWeb.StaffProfileLive do
         Map.take(
           submitted,
           if(tab == "info",
-            do: ["name", "specialization", "position"],
+            do: ["name", "specialization", "position", "public_description"],
             else: ["dismissed", "archived"]
           )
         )

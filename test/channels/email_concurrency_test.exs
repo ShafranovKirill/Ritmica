@@ -173,8 +173,16 @@ defmodule Ritmica.EmailConcurrencyTest do
 
     Repo.delete_all(from(d in SystemDelivery, where: d.id in ^deliveries))
 
+    Repo.update_all(from(o in Ritmica.Organizations.Organization, where: o.id == ^org_id),
+      set: [primary_form_id: nil]
+    )
+
+    Repo.update_all(from(p in Ritmica.Publication.Page, where: p.organization_id == ^org_id),
+      set: [version_id: nil]
+    )
+
     for table <-
-          ~w(email_audit_events client_flows publications publication_versions
+          ~w(email_audit_events client_flows publication_versions publications
             audit_events invitation_branches membership_branches invitations memberships branches) do
       Repo.delete_all(from(row in table, where: row.organization_id == ^org_id))
     end

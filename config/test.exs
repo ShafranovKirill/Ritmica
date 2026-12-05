@@ -6,3 +6,5 @@ config :ritmica, Oban, testing: :manual
 config :logger, level: :warning
 
 config :ritmica, :site_address_verifier, Ritmica.TestSiteAddressVerifier
+
+config :ritmica, :public_request_hosts, ["www.example.com"]

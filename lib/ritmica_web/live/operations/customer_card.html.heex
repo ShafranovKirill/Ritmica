@@ -1,8 +1,12 @@
 <% %{org: org, branch: branch, client: client} = @data %>
 <section class="admin-stack" id="customer-card">
-  <.link patch={OperationsLive.path(org.id, :clients, branch.id, @list_params)} class="work-inline-link">
-    К клиентской базе
-  </.link>
+  <%= if return = crm_return(org, @list_params) do %>
+    <.link navigate={elem(return, 0)} class="work-inline-link">{elem(return, 1)}</.link>
+  <% else %>
+    <.link patch={OperationsLive.path(org.id, :clients, branch.id, @list_params)} class="work-inline-link">
+      К клиентской базе
+    </.link>
+  <% end %>
   <nav class="admin-tabs" aria-label="Карточка клиента">
     <.link
       :for={{tab, label} <- client_tabs(org)}

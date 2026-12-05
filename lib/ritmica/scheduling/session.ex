@@ -15,6 +15,9 @@ defmodule Ritmica.Scheduling.Session do
     field(:buffer_before_minutes, :integer)
     field(:buffer_after_minutes, :integer)
     field(:capacity, :integer)
+    field(:public_booking_mode, Ecto.Enum, values: [:online, :phone, :hidden], default: :online)
+    field(:attendance_closed_at, :utc_datetime_usec)
+    field(:attendance_capacity, :integer)
     field(:cancelled_at, :utc_datetime_usec)
     timestamps(type: :utc_datetime_usec)
   end
@@ -25,7 +28,7 @@ defmodule Ritmica.Scheduling.Session do
       on: b.session_id == s.id and b.status in [:confirmed, :completed],
       group_by: s.id,
       order_by: [s.starts_at, s.id],
-      select: {s, count(b.id)}
+      select: {s, coalesce(sum(b.seats), 0)}
     )
   end
 

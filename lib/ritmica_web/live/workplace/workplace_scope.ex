@@ -1,6 +1,14 @@
 defmodule RitmicaWeb.WorkplaceScope do
   @moduledoc false
   alias Ritmica.{Organizations, Workplace}
+  alias RitmicaWeb.JournalPaths
+
+  def organization_entry_path(actor, org) do
+    case Organizations.list_branches(actor, org) do
+      {:ok, [%{id: branch}]} -> JournalPaths.journal_path(org, branch, %{})
+      _ -> "/admin/organizations/#{org}"
+    end
+  end
 
   def context(socket, raw_org) do
     with {:ok, org} <- id_param(raw_org),

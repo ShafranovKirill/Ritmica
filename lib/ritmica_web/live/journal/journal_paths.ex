@@ -16,21 +16,21 @@ defmodule RitmicaWeb.JournalPaths do
 
   def visit_path(org, id, params),
     do:
-      path("/admin/organizations/#{org}/visits/#{id}", params, [
-        "tab",
-        "from_client",
-        "client_q",
-        "client_cursor",
-        "client_tab",
-        "client_before",
-        "from_group",
-        "from_conversion",
-        "conversion_branch",
-        "connection",
-        "from",
-        "to",
-        "before" | @journal_params
-      ])
+      path(
+        "/admin/organizations/#{org}/visits/#{id}",
+        params,
+        [
+          "tab",
+          "from_client",
+          "from_group",
+          "from_conversion",
+          "conversion_branch",
+          "connection",
+          "from",
+          "to",
+          "before" | @journal_params
+        ] ++ RitmicaWeb.OperationsLive.CustomerCard.visit_keys()
+      )
 
   defp path(base, params, fields) do
     query =

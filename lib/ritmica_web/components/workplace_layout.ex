@@ -77,11 +77,11 @@ defmodule RitmicaWeb.WorkplaceLayout do
             <span class="work-badge">{role_label(invite.role)}</span>
             <span>{if invite.branches == [], do: "Все филиалы", else: Enum.join(invite.branches, ", ")}</span>
           </div>
-          <a :if={@authenticated && invite.state == :accepted} class="work-button work-primary" href={"/admin/organizations/#{invite.id}"}>Открыть кабинет</a>
-          <form :if={@authenticated && invite.state == :pending} method="post" action="/admin/invitation">
+          <form :if={@authenticated} method="post" action="/admin/invitation">
             <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-            <input type="hidden" name="invite" value="" />
-            <SaladUI.Button.button class="work-button work-primary">Принять приглашение</SaladUI.Button.button>
+            <SaladUI.Button.button class="work-button work-primary">
+              {if invite.state == :accepted, do: "Открыть кабинет", else: "Принять приглашение"}
+            </SaladUI.Button.button>
           </form>
         <% {:error, reason} -> %>
           <p class="work-alert work-alert-error" role="alert">{invitation_error(reason)}</p>

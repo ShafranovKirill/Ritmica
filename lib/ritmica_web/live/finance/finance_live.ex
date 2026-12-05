@@ -158,8 +158,15 @@ defmodule RitmicaWeb.FinanceLive do
     end
   end
 
-  defp load_section(section, org, branch, a) when section in [:cash, :payments, :receipts],
-    do: Ledger.load(section, org, branch, a.actor, a.params)
+  defp load_section(section, org, branch, a) when section in [:cash, :payments, :receipts] do
+    case Ledger.load(section, org, branch, a.actor, a.params) do
+      {:error, {:invalid_period, field, message}} ->
+        {:ok, %{rows: [], period_errors: %{field => message}}}
+
+      result ->
+        result
+    end
+  end
 
   defp load_section(section, org, branch, a) when section in [:passes, :certificates] do
     opts = %{
@@ -402,6 +409,9 @@ defmodule RitmicaWeb.FinanceLive do
     do:
       date |> DateTime.shift_zone!(branch.time_zone) |> Elixir.Calendar.strftime("%d.%m.%Y %H:%M")
 
+  defp ledger_amount(:cash, %{kind: :refund} = row), do: "−" <> amount(row)
+  defp ledger_amount(_, row), do: amount(row)
+
   defp amount(%{amount_minor: amount, currency: currency}), do: booking_price(amount, currency)
 
   defp operation_name(value) do
@@ -500,6 +510,7 @@ defmodule RitmicaWeb.FinanceLive do
   def message(:payment_pending), do: "Платёж ещё не подтверждён."
   def message(:payment_exists), do: "По визиту уже есть платёж."
   def message(:certificate_unavailable), do: "Сертификат не подходит по условиям или остатку."
+  def message(:invalid_renewal), do: "Этот абонемент недоступен для продления. Обновите выбор."
   def message(:pass_unavailable), do: "Абонемент не подходит по условиям или остатку."
   def message(:invalid_booking_state), do: "Текущее состояние визита не допускает действие."
   def message(:sale_unavailable), do: "Для выбранного вида продажа по ссылке недоступна."

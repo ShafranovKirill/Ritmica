@@ -2,8 +2,8 @@ defmodule RitmicaWeb.WorkplaceController do
   @moduledoc false
   use Phoenix.Controller, formats: [:html]
 
-  alias Ritmica.{DataExchange, Identity, Organizations, Workplace}
-  alias RitmicaWeb.{WorkplaceAuth, WorkplaceLayout}
+  alias Ritmica.{DataExchange, Identity, Workplace}
+  alias RitmicaWeb.{WorkplaceAuth, WorkplaceLayout, WorkplaceScope}
 
   def sign_in(conn, _), do: page(conn)
 
@@ -73,21 +73,28 @@ defmodule RitmicaWeb.WorkplaceController do
 
   def invitation_link(conn, _), do: redirect(conn, to: "/admin")
 
-  def accept_invitation(conn, params) do
-    token =
-      if params["invite"] == "", do: get_session(conn, "workplace_invite"), else: params["invite"]
+  def accept_invitation(conn, _) do
+    token = get_session(conn, "workplace_invite")
 
     case Workplace.authenticate(get_session(conn, "workplace_staff"), "staff") do
       {:ok, session} ->
         case Identity.accept_invitation(session.account_id, token) do
           {:ok, member} ->
-            conn
-            |> delete_session("workplace_invite")
-            |> redirect(to: invitation_destination(member))
+            open_invited_organization(conn, session.account_id, member.organization_id)
 
           {:error, _} ->
-            invite = Identity.invitation_details(session.account_id, token)
-            render_page(conn, :invitation_result, %{invitation: invite}, :unprocessable_entity)
+            case Identity.invitation_details(session.account_id, token) do
+              {:ok, %{state: :accepted, id: org}} ->
+                open_invited_organization(conn, session.account_id, org)
+
+              invite ->
+                render_page(
+                  conn,
+                  :invitation_result,
+                  %{invitation: invite},
+                  :unprocessable_entity
+                )
+            end
         end
 
       {:error, :unauthenticated} ->
@@ -95,14 +102,11 @@ defmodule RitmicaWeb.WorkplaceController do
     end
   end
 
-  defp invitation_destination(%{account_id: actor, organization_id: org, role: :performer}) do
-    case Organizations.list_branches(actor, org) do
-      {:ok, [%{id: branch}]} -> "/admin/organizations/#{org}/branches/#{branch}/journal"
-      _ -> "/admin/organizations/#{org}"
-    end
+  defp open_invited_organization(conn, actor, org) do
+    conn
+    |> delete_session("workplace_invite")
+    |> redirect(to: WorkplaceScope.organization_entry_path(actor, org))
   end
-
-  defp invitation_destination(member), do: "/admin/organizations/#{member.organization_id}"
 
   def dismiss_invitation(conn, _) do
     conn |> delete_session("workplace_invite") |> redirect(to: "/admin")

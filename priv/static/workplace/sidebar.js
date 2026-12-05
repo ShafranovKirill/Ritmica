@@ -124,7 +124,10 @@ export function installSidebar() {
       event.preventDefault();
       toggleRail(shell, true);
       event.target.closest("details").open = true;
-    } else if (shell?.classList.contains("sidebar-expanded") && !event.target.closest(".work-sidebar")) {
+    } else if (shell?.classList.contains("sidebar-expanded") &&
+        (!event.target.closest(".work-sidebar") ||
+          (event.target.closest(".work-sidebar a[href]") &&
+            !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey))) {
       toggleRail(shell, false);
     }
   });

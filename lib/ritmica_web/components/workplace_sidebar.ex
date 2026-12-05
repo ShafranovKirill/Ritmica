@@ -3,12 +3,13 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   use Phoenix.Component
 
   alias RitmicaWeb.{
+    DayOverviewLive,
     FinanceLive,
     GroupsLive,
     GrowthLive,
     OperationsLive,
     PublicationLive,
-    ReportsLive,
+    ReportWorkspace,
     StudioLive,
     WorkplaceLayout
   }
@@ -16,6 +17,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   attr(:actor, :any, default: nil)
   attr(:work_token, :any, default: nil)
   attr(:performers, :any, default: nil)
+  attr(:selected_staff, :list, default: [])
   attr(:organization, :any, default: nil)
   attr(:branch, :any, default: nil)
   attr(:branches, :list, default: [])
@@ -26,6 +28,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   attr(:exchange, :boolean, default: false)
   attr(:operator, :boolean, default: false)
   attr(:registry_paths, :map, default: %{})
+  attr(:report_params, :map, default: %{})
 
   def sidebar(assigns) do
     assigns =
@@ -77,29 +80,51 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       </div>
       <ritmica-calendar :if={@branch} data-journal={@calendar_path || journal(@organization, @branch)} data-day={@calendar_date} data-week-start={@week_start}></ritmica-calendar>
       <nav class="work-sidebar-nav" id="work-sidebar-nav" aria-label="Рабочие разделы">
-        <.live_component :if={@branch && @organization && @organization.role in [:owner, :admin]}
-          module={RitmicaWeb.SidebarStaff} id={"sidebar-staff-#{@organization.id}-#{@branch.id}"}
-          actor={@actor} work_token={@work_token} org={@organization.id} branch={@branch}
-          active={@section == :team} day={@calendar_date} performers={@performers} journal={@calendar_path || journal(@organization, @branch)} />
-        <div :for={{icon, title, links} <- @groups} class={["work-nav-group", active?(links, @current) && "is-active"]}>
-          <%= case links do %>
-            <% [{key, _name, target}] -> %>
-              <.link navigate={target} class="work-nav-item" data-tooltip={title} aria-label={title} aria-current={if key == @current, do: "page"}>
-                <.icon name={icon} /><span class="work-nav-label">{title}</span>
-              </.link>
-            <% _ -> %>
-              <details open={active?(links, @current)}>
-                <summary class="work-nav-item" data-tooltip={title} aria-label={title}>
-                  <.icon name={icon} /><span class="work-nav-label">{title}</span><.icon name="chevron-down" />
-                </summary>
-                <div class="work-nav-children">
-                  <.link :for={{key, name, target} <- links}
-                    navigate={unless @registry_paths[key], do: target} patch={@registry_paths[key]} class="work-nav-item"
-                    aria-current={if key == @current, do: "page"}>{name}</.link>
-                </div>
-              </details>
+        <%= for {icon, title, links} <- @groups do %>
+          <%= if match?([{:staff, _, _}], links) do %>
+            <.live_component
+              module={RitmicaWeb.SidebarStaff} id={"sidebar-staff-#{@organization.id}-#{@branch.id}"}
+              actor={@actor} work_token={@work_token} org={@organization.id} branch={@branch}
+              active={@section == :team || @selected_staff != []} selected_staff={@selected_staff}
+              day={@calendar_date} performers={@performers} journal={@calendar_path || journal(@organization, @branch)} />
+          <% else %>
+            <div class={["work-nav-group", active?(links, @current) && "is-active"]}>
+              <%= case links do %>
+                <% [{key, _name, target}] -> %>
+                  <.link navigate={target} class="work-nav-item" data-tooltip={title} aria-label={title} aria-current={if key == @current, do: "page"}>
+                    <.icon name={icon} /><span class="work-nav-label">{title}</span>
+                  </.link>
+                <% [{first, _, target} | _] when first in [:branch_report, :payroll_calculation] -> %>
+                  <div class="work-nav-split">
+                    <.link navigate={target} class={["work-nav-item", active?(links, @current) && "is-active"]}
+                      data-tooltip={title} aria-label={title}>
+                      <.icon name={icon} /><span class="work-nav-label">{title}</span>
+                    </.link>
+                    <details id={"work-nav-#{first}-#{if active?(links, @current), do: @current, else: "idle"}"} open={active?(links, @current)}>
+                      <summary class="work-nav-item work-nav-disclosure" aria-label={"Подразделы: #{title}"}>
+                        <.icon name="chevron-down" />
+                      </summary>
+                      <div class="work-nav-children">
+                        <.link :for={{key, name, href} <- links} navigate={href} class="work-nav-item"
+                          aria-current={if key == @current, do: "page"}>{name}</.link>
+                      </div>
+                    </details>
+                  </div>
+                <% _ -> %>
+                  <details open={active?(links, @current)}>
+                    <summary class="work-nav-item" data-tooltip={title} aria-label={title}>
+                      <.icon name={icon} /><span class="work-nav-label">{title}</span><.icon name="chevron-down" />
+                    </summary>
+                    <div class="work-nav-children">
+                      <.link :for={{key, name, target} <- links}
+                        navigate={unless @registry_paths[key], do: target} patch={@registry_paths[key]} class="work-nav-item"
+                        aria-current={if key == @current, do: "page"}>{name}</.link>
+                    </div>
+                  </details>
+              <% end %>
+            </div>
           <% end %>
-        </div>
+        <% end %>
       </nav>
       <div class="work-sidebar-footer">
         <span :if={@organization} class="work-sidebar-role work-nav-label">{WorkplaceLayout.role_label(@organization.role)}</span>
@@ -128,6 +153,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
 
   defp current_section(%{section: :visit_exchange}), do: :journal
   defp current_section(%{section: :groups, organization: %{role: :performer}}), do: :journal
+  defp current_section(%{section: :journal, selected_staff: [_ | _]}), do: :staff
   defp current_section(%{section: section}), do: section
 
   defp active?(links, section), do: Enum.any?(links, fn {key, _, _} -> key == section end)
@@ -144,7 +170,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     [{"building-2", "Организации", [{:organizations, "Организации", "/admin"}]}]
   end
 
-  defp nav_groups(%{organization: org, branch: branch}) do
+  defp nav_groups(%{organization: org, branch: branch} = assigns) do
     bid = branch && branch.id
     journal_title = if org.role == :performer, do: "Мой график", else: "Журнал"
 
@@ -172,8 +198,18 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         do: [{:groups, "Курсы и серии", GroupsLive.path(org.id, bid)}],
         else: []
 
+    {analytics, payroll} = ReportWorkspace.navigation_sections(org)
+
     [
       {"calendar-days", journal_title, [{:journal, journal_title, journal(org, branch)}]},
+      {"layout-dashboard", "Обзор дня",
+       if(branch && DayOverviewLive.available?(org),
+         do: [{:day_overview, "Обзор дня", DayOverviewLive.path(org.id, bid)}],
+         else: []
+       )},
+      {"users-round", "Клиенты", clients ++ growth_links(crm, org.id, bid)},
+      {"users-round", "Сотрудники",
+       if(branch && org.role in [:owner, :admin], do: [{:staff, "Сотрудники", nil}], else: [])},
       {"calendar-range", "График работы",
        if(branch && org.role in [:owner, :admin],
          do: [
@@ -188,19 +224,23 @@ defmodule RitmicaWeb.WorkplaceSidebar do
          do: [{:publication, "Онлайн-запись", PublicationLive.path(org.id, bid)}],
          else: []
        )},
-      {"list-checks", "Финансы", finance_links(FinanceLive.finance_sections(org), org.id, bid)},
       {"clipboard-list", "Абонементы и сертификаты",
        finance_links(FinanceLive.benefit_sections(org), org.id, bid)},
-      {"users-round", "Клиенты", clients ++ growth_links(crm, org.id, bid)},
+      {"list-checks", "Финансы", finance_links(FinanceLive.finance_sections(org), org.id, bid)},
+      {"layout-dashboard", "Аналитика", report_links(analytics, org.id, bid, assigns)},
+      {"clipboard-list", "Расчёт зарплат", report_links(payroll, org.id, bid, assigns)},
       {"list-checks", "Реклама", growth_links(GrowthLive.advertising_sections(org), org.id, bid)},
-      {"list-checks", "Отчёты и зарплаты",
-       Enum.map(ReportsLive.sections(org), fn {key, name} ->
-         {key, name, ReportsLive.path(org.id, key, bid)}
-       end)},
       {"list-checks", "Операции", operations},
       {"settings-2", if(length(settings) == 1, do: "Расписание", else: "Настройки"), settings}
     ]
     |> Enum.reject(fn {_, _, links} -> links == [] end)
+  end
+
+  defp report_links(sections, org, branch, assigns) do
+    Enum.map(sections, fn {key, title} ->
+      params = ReportWorkspace.navigation_params(assigns.section, key, assigns.report_params)
+      {key, title, ReportWorkspace.path(org, key, branch, params)}
+    end)
   end
 
   defp growth_links(sections, org, branch) do
@@ -231,8 +271,9 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       ) ->
         GrowthLive.path(org.id, section, branch.id)
 
-      Keyword.has_key?(ReportsLive.sections(org), section) ->
-        ReportsLive.path(org.id, section, branch.id)
+      Keyword.has_key?(ReportWorkspace.sections(org), section) ->
+        params = ReportWorkspace.navigation_params(section, section, assigns.report_params)
+        ReportWorkspace.path(org.id, section, branch.id, params)
 
       section == :publication ->
         PublicationLive.path(org.id, branch.id)
@@ -242,6 +283,9 @@ defmodule RitmicaWeb.WorkplaceSidebar do
 
       section == :groups && GroupsLive.manager?(org) ->
         GroupsLive.path(org.id, branch.id)
+
+      section == :day_overview ->
+        DayOverviewLive.path(org.id, branch.id)
 
       section in [:clients, :windows, :waitlist, :notifications, :audit, :visit_exchange] ->
         params = if assigns.exchange, do: %{"exchange" => "1"}, else: %{}

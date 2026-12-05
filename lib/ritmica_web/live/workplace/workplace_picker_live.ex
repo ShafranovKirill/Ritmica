@@ -1,8 +1,8 @@
 defmodule RitmicaWeb.WorkplacePickerLive do
   @moduledoc false
   use Phoenix.LiveView, log: false
-  import RitmicaWeb.WorkplaceScope
   import RitmicaWeb.JournalPaths, only: [journal_path: 3]
+  import RitmicaWeb.WorkplaceScope
   alias Ritmica.{Organizations, Identity}
   alias RitmicaWeb.WorkplaceLayout
 
@@ -59,11 +59,8 @@ defmodule RitmicaWeb.WorkplacePickerLive do
     socket = assign(socket, invitation: invitation)
 
     case {organizations, invitation} do
-      {[%{role: :performer, id: org}], nil} ->
-        case Organizations.list_branches(actor, org) do
-          {:ok, [branch | _]} -> redirect(socket, to: journal_path(org, branch.id, %{}))
-          _ -> socket
-        end
+      {[%{id: org}], nil} ->
+        redirect(socket, to: organization_entry_path(actor, org))
 
       _ ->
         socket

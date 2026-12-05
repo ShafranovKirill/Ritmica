@@ -6,60 +6,187 @@ defmodule RitmicaWeb.PublicPage do
   attr(:api, :string, required: true)
   attr(:mode, :string, required: true)
 
+  attr(:media, :string, default: nil)
+  attr(:preview, :map, default: nil)
+  attr(:locale, :string, default: nil)
+  attr(:funnel_token, :string, default: nil)
+
   def document(assigns) do
+    form = assigns.form
+    first = first_step(form.content, form.catalog, form.groups)
+
+    compact =
+      form.form_type == "classic" ||
+        Ritmica.Publication.IndividualScenario.active(form.content) != nil
+
+    browser_form =
+      if compact,
+        do: %{form | catalog: %{form.catalog | offerings: []}},
+        else: form
+
+    media = assigns[:media] || "/booking-media/#{form.catalog.slug}/#{form.form_id}"
+    theme = form.content["theme"]
+
+    assigns =
+      Map.merge(assigns, %{
+        first: first.step,
+        compact: compact,
+        browser_form: browser_form,
+        media: media,
+        preview: assigns[:preview],
+        locale: locale(assigns[:locale], form.content),
+        funnel_token: assigns[:funnel_token],
+        branches: entries(form.catalog, :branch),
+        background:
+          if(theme["background_mode"] != "color",
+            do: Ritmica.Publication.Media.settings(theme, "background")
+          ),
+        cover: Ritmica.Publication.Media.settings(theme, "cover"),
+        theme: theme
+      })
+
     ~H"""
     <!DOCTYPE html>
-    <html lang="ru">
+    <html lang={@locale}>
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>{name(@form.content, @form.catalog.name)} · Онлайн-запись</title>
+        <title>{name(@form.content, @form.catalog.name)} · {copy(@locale, "Онлайн-запись", "Online booking")}</title>
         <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-icon.svg" />
         <link rel="stylesheet" href="/work-assets/public-booking.css" />
+        <script :if={@locale == "en"} src="/work-assets/public-booking-en.js" defer></script>
         <script src="/work-assets/public-booking.js" defer></script>
       </head>
-      <body class={if @mode == "page", do: "booking-body", else: "booking-body booking-embedded"}>
-        <main class="booking-page" style={"--booking-accent: #{color(@form.content["theme"]["color"])}"}>
-          <.brand content={@form.content} name={@form.catalog.name} />
-          <.catalog_sections content={@form.content} catalog={@form.catalog} />
-          <div id="public-booking" data-mode={@mode} data-api={@api} data-config={Jason.encode!(@form)}>
-            <noscript>Для записи включите JavaScript в браузере.</noscript>
-            <p data-booking-status role="status" aria-live="polite"></p>
-            <div data-booking-stage></div>
+      <body
+        class={["booking-body", @mode != "page" && "booking-embedded", @theme["palette"] == "dark" && "booking-dark"]}
+        style={theme_style(@theme)}
+      >
+        <.photo :if={@background && @mode == "page"} media={@media} settings={@background} layer="backdrop" />
+        <main class="booking-page">
+          <div :if={@preview} class="booking-preview-notice">
+            <strong>{copy(@locale, "Предпросмотр · запись не создаётся", "Preview · no booking will be made")}</strong>
+            <button type="button" class="booking-button" data-preview-reset>{copy(@locale, "Начать заново", "Start over")}</button>
           </div>
-          <.signature content={@form.content} />
+          <.photo :if={@background} media={@media} settings={@background} layer="band" />
+          <div class="booking-studio">
+            <.photo :if={@cover} media={@media} settings={@cover} layer="cover" />
+            <.brand content={@form.content} name={@form.catalog.name} locale={@locale} branches={@branches} media={@media} interactive />
+            <div class="booking-utilities">
+              <nav data-booking-navigation aria-label={copy(@locale, "Записи", "Bookings")} hidden></nav>
+              <select class="booking-language" data-booking-language aria-label={copy(@locale, "Язык", "Language")}>
+                <option value="ru" selected={@locale == "ru"}>Русский</option>
+                <option value="en" selected={@locale == "en"}>English</option>
+              </select>
+            </div>
+          </div>
+          <.catalog_sections content={@form.content} catalog={@form.catalog} locale={@locale} />
+          <div id="public-booking" data-mode={@mode} data-api={@api} data-frame-origins={Jason.encode!(Map.get(@form, :frame_ancestors, []))} data-funnel-token={@funnel_token} data-first-step={@first} data-config={Jason.encode!(@browser_form)} data-preview={@preview && Jason.encode!(@preview)}>
+            <noscript>{copy(@locale, "Для записи включите JavaScript в браузере.", "Enable JavaScript to book online.")}</noscript>
+            <p data-booking-status role="status" aria-live="polite"></p>
+            <div data-booking-stage>
+              <section :if={@compact} class="booking-stage">
+                <h2>{copy(@locale, "Онлайн-запись", "Online booking")}</h2>
+                <p role="status">{copy(@locale, "Загружаем услуги…", "Loading services…")}</p>
+              </section>
+            </div>
+          </div>
+          <.signature content={@form.content} locale={@locale} />
         </main>
       </body>
     </html>
     """
   end
 
+  attr(:media, :string, required: true)
+  attr(:settings, :map, required: true)
+  attr(:layer, :string, required: true)
+  attr(:sample, :boolean, default: false)
+
+  def photo(assigns) do
+    assigns = assign(assigns, :src, "#{assigns.media}/#{assigns.settings["id"]}")
+
+    ~H"""
+    <picture class={["booking-photo", "booking-photo-#{@layer}", @layer in ~w(backdrop cover) && @settings["fit"] == "contain" && "booking-photo-contain"]} style={frame_style(@settings)} aria-hidden="true">
+      <source :if={@layer == "backdrop" && !@sample} media="(max-width: 688px)" srcset="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+      <source :if={@layer == "band"} media="(max-width: 640px)" srcset={"#{@src}/480 1x, #{@src}/band 2x"} />
+      <source :if={@layer == "band"} srcset={"#{@src}/band"} />
+      <source :if={@layer == "cover"} media="(max-width: 640px)" srcset={"#{@src}/480 1x, #{@src}/960 2x"} />
+      <img src={"#{@src}/960"} srcset={"#{@src}/960 1x, #{@src}/1600 2x"} alt="" decoding="async" />
+    </picture>
+    """
+  end
+
+  defp frame_style(settings) do
+    Enum.map_join(~w(wide narrow), ";", fn size ->
+      %{"x" => x, "y" => y, "zoom" => zoom} = settings[size]
+      "--#{size}-x:#{x}%;--#{size}-y:#{y}%;--#{size}-zoom:#{zoom / 100}"
+    end) <> ";--photo-shade:#{settings["shade"] / 100}"
+  end
+
+  defp theme_style(theme) do
+    accent = color(theme["color"])
+
+    [
+      accent_style(accent),
+      color_style("button", hex_color(theme["button_color"]) || accent),
+      color_style("selection", hex_color(theme["selection_color"]) || accent),
+      hex_color(theme["background_color"]) &&
+        "--booking-background:#{theme["background_color"]}"
+    ]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join(";")
+  end
+
+  def hex_color(value) when is_binary(value) do
+    if Regex.match?(~r/\A#[0-9a-fA-F]{6}\z/, value), do: value
+  end
+
+  def hex_color(_), do: nil
+
+  attr(:locale, :string, default: "ru")
   attr(:payment, :map, required: true)
+  attr(:booking_path, :string, default: nil)
 
   def payment_status(assigns) do
     ~H"""
     <!DOCTYPE html>
-    <html lang="ru">
+    <html lang={@locale}>
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>Статус оплаты · Ritmica</title>
+        <title>{copy(@locale, "Статус оплаты", "Payment status")} · Ritmica</title>
         <link rel="stylesheet" href="/work-assets/public-booking.css" />
       </head>
       <body class="booking-body">
         <main class="booking-page">
           <section class="booking-stage">
-            <h1>{status_heading(@payment)}</h1>
-            <p>{RitmicaWeb.AdminFields.booking_price(@payment.amount_minor, @payment.currency)}</p>
+            <h1>{status_heading(@payment, @locale)}</h1>
+            <div :if={Map.get(@payment, :visits, []) != []} class="booking-visit">
+              <div :for={visit <- @payment.visits} class="booking-summary">
+                <div class="booking-summary-row">
+                  <div>
+                    <strong>{(@locale == "en" && visit.public_name_en) || visit.service_name}</strong>
+                    <div>{visit.performer_name}</div>
+                    <div>{Enum.join(Enum.uniq(Enum.reject([visit.branch_name, visit.branch_address], &is_nil/1)), " · ")}</div>
+                    <div>{payment_visit_time(visit, @locale)}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="booking-total-line booking-total">
+              <span>{copy(@locale, "Итого", "Total")}</span>
+              <strong>{RitmicaWeb.AdminFields.booking_price(@payment.amount_minor, @payment.currency)}</strong>
+            </div>
             <p :if={@payment.status == :succeeded && is_list(@payment.booking_ids) && @payment.booking_ids != []}>
-              Номера записей: {Enum.join(@payment.booking_ids, ", ")}
+              {copy(@locale, "Номера записей", "Booking numbers")}: {Enum.join(@payment.booking_ids, ", ")}
             </p>
             <p :if={@payment.status in [:pending, :reconciling, :review]}>
-              После подтверждения провайдером здесь появится результат оплаты.
+              {copy(@locale, "После подтверждения провайдером здесь появится результат оплаты.", "The payment result will appear once the provider confirms it.")}
             </p>
             <div class="booking-actions">
-              <a :if={@payment.checkout_url} class="booking-button booking-primary" href={@payment.checkout_url} rel="noreferrer">Перейти к оплате</a>
-              <a :if={@payment.status not in [:succeeded, :canceled]} class="booking-button" href={"/payments/status/#{@payment.payment_reference}"}>Обновить состояние</a>
+              <a :if={@payment.checkout_url} class="booking-button booking-primary" href={@payment.checkout_url} rel="noreferrer">{copy(@locale, "Перейти к оплате", "Pay now")}</a>
+              <a :if={@payment.status not in [:succeeded, :canceled]} class="booking-button" href={"/payments/status/#{@payment.payment_reference}?lang=#{@locale}"}>{copy(@locale, "Проверить оплату", "Check payment")}</a>
+              <a :if={@booking_path} class="booking-button" href={@booking_path}>{copy(@locale, "Вернуться к форме записи", "Return to the booking form")}</a>
             </div>
           </section>
         </main>
@@ -68,34 +195,60 @@ defmodule RitmicaWeb.PublicPage do
     """
   end
 
-  defp status_heading(%{status: :succeeded, booking_ids: [_ | _]}), do: "Запись подтверждена"
-  defp status_heading(%{status: :succeeded}), do: "Оплата подтверждена"
-  defp status_heading(%{status: :released}), do: "Срок резерва истёк"
-  defp status_heading(%{status: :canceled}), do: "Оплата отменена"
+  defp payment_visit_time(visit, locale) do
+    start = DateTime.shift_zone!(visit.starts_at, visit.time_zone)
+    finish = DateTime.shift_zone!(visit.ends_at, visit.time_zone)
+    pattern = if locale == "en", do: "%Y-%m-%d · %H:%M", else: "%d.%m.%Y · %H:%M"
+    Calendar.strftime(start, pattern) <> "–" <> Calendar.strftime(finish, "%H:%M")
+  end
 
-  defp status_heading(%{status: :refund_due, refund_status: :succeeded}),
-    do: "Поздняя оплата возвращена"
+  defp status_heading(%{status: :succeeded, booking_ids: [_ | _]}, locale),
+    do: copy(locale, "Запись подтверждена", "Booking confirmed")
 
-  defp status_heading(%{status: :refund_due}), do: "Поздняя оплата отправлена на возврат"
-  defp status_heading(_), do: "Ожидаем подтверждения оплаты"
+  defp status_heading(%{status: :succeeded}, locale),
+    do: copy(locale, "Оплата подтверждена", "Payment confirmed")
+
+  defp status_heading(%{status: :released}, locale),
+    do: copy(locale, "Срок резерва истёк", "Reservation expired")
+
+  defp status_heading(%{status: :canceled}, locale),
+    do: copy(locale, "Оплата отменена", "Payment cancelled")
+
+  defp status_heading(%{status: :refund_due, refund_status: :succeeded}, locale),
+    do: copy(locale, "Поздняя оплата возвращена", "Late payment refunded")
+
+  defp status_heading(%{status: :refund_due}, locale),
+    do: copy(locale, "Поздняя оплата отправлена на возврат", "Refund initiated for late payment")
+
+  defp status_heading(_, locale),
+    do: copy(locale, "Ожидаем подтверждения оплаты", "Waiting for payment confirmation")
 
   attr(:content, :map, required: true)
   attr(:name, :string, required: true)
   attr(:catalog, :map, default: nil)
 
+  attr(:groups, :boolean, default: false)
+
   def preview(assigns) do
+    first = first_step(assigns.content, assigns.catalog, assigns.groups)
+    assigns = assign(assigns, :first, first)
+
     ~H"""
-    <section class="booking-page booking-page-preview" style={"--booking-accent: #{color(@content["theme"]["color"])}"}>
+    <section class={["booking-page", "booking-page-preview", @content["theme"]["palette"] == "dark" && "booking-dark"]} style={theme_style(@content["theme"])}>
       <.brand content={@content} name={@name} />
       <.catalog_sections content={@content} catalog={@catalog} />
       <div class="booking-stage">
-        <h2>{if List.first(@content["paths"]) == "group_schedule", do: "Расписание занятий", else: "Выберите филиал"}</h2>
-        <div :for={branch <- preview_branches(@catalog)} class="booking-choice">
-          <span class="booking-choice-icon" aria-hidden="true">⌖</span>
-          <span><strong>{branch.name}</strong><small>{branch.address}</small></span>
+        <h2>{@first.title}</h2>
+        <div :for={{name, detail, icon} <- @first.choices} class="booking-choice">
+          <span class="booking-choice-icon" aria-hidden="true">{icon}</span>
+          <span><strong>{name}</strong><small :if={detail}>{detail}</small></span>
           <span aria-hidden="true">›</span>
         </div>
-        <p :if={preview_branches(@catalog) == []} class="booking-muted">В публичном каталоге пока нет услуг.</p>
+        <label :if={@first.step == "date"} class="booking-field">
+          Дата
+          <input type="date" disabled />
+        </label>
+        <p :if={@first.step == "branch" && @first.choices == []} class="booking-muted">Сейчас нет доступных услуг.</p>
       </div>
       <.signature content={@content} />
     </section>
@@ -105,15 +258,17 @@ defmodule RitmicaWeb.PublicPage do
   attr(:content, :map, required: true)
   attr(:catalog, :map, default: nil)
 
+  attr(:locale, :string, default: "ru")
+
   defp catalog_sections(assigns) do
     ~H"""
     <div :if={@content["blocks"]["services"] || @content["blocks"]["team"]} class="booking-catalog">
       <details :if={@content["blocks"]["services"]}>
-        <summary>Услуги</summary>
-        <ul><li :for={service <- block_entries(@catalog, @content, "services", :service)}>{service.name}</li></ul>
+        <summary>{copy(@locale, "Услуги", "Services")}</summary>
+        <ul><li :for={service <- block_entries(@catalog, @content, "services", :service)}>{if(@locale == "en", do: text(service[:public_name_en]) || service.name, else: service.name)}</li></ul>
       </details>
       <details :if={@content["blocks"]["team"]}>
-        <summary>Команда</summary>
+        <summary>{copy(@locale, "Команда", "Team")}</summary>
         <ul><li :for={person <- block_entries(@catalog, @content, "team", :performer)}>{person.name}</li></ul>
       </details>
     </div>
@@ -137,37 +292,97 @@ defmodule RitmicaWeb.PublicPage do
   attr(:content, :map, required: true)
   attr(:name, :string, required: true)
 
+  attr(:locale, :string, default: "ru")
+  attr(:branches, :list, default: [])
+  attr(:interactive, :boolean, default: false)
+  attr(:media, :string, default: nil)
+
   defp brand(assigns) do
+    theme = assigns.content["theme"]
+
+    assigns =
+      assign(assigns,
+        logo: logo_source(theme, assigns.media),
+        contact_links: Ritmica.Publication.Branding.contact_links(theme)
+      )
+
     ~H"""
     <header class="booking-brand">
-      <img :if={logo(@content["theme"]["logo"])} class="booking-logo" src={logo(@content["theme"]["logo"])} alt="" />
-      <div :if={!logo(@content["theme"]["logo"])} class="booking-monogram" aria-hidden="true">
-        {String.first(name(@content, @name))}
-      </div>
-      <div>
-        <h1>{name(@content, @name)}</h1>
+      <img :if={@logo} class="booking-logo" src={@logo} width="48" height="48" alt="" />
+      <h1 :if={!@interactive}>{name(@content, @name)}</h1>
+      <h1 :if={@interactive}><button type="button" class="booking-brand-name" data-booking-about aria-haspopup="dialog">{name(@content, @name)}</button></h1>
+      <dialog :if={@interactive} class="booking-dialog" data-booking-about-dialog aria-labelledby="booking-about-title">
+        <h2 id="booking-about-title">{copy(@locale, "О студии", "About the studio")}</h2>
+        <p class="booking-studio-name">{name(@content, @name)}</p>
         <p :if={text(@content["theme"]["description"])}>{text(@content["theme"]["description"])}</p>
-        <p :if={text(@content["theme"]["contacts"])} class="booking-muted">{text(@content["theme"]["contacts"])}</p>
-      </div>
+        <p :if={text(@content["theme"]["contacts"])}>{text(@content["theme"]["contacts"])}</p>
+        <ul :if={@contact_links != []} class="booking-contact-links">
+          <li :for={{label, href} <- @contact_links}>
+            <a href={href} target={if String.starts_with?(href, "https://"), do: "_blank"} rel="noopener noreferrer">{label}</a>
+          </li>
+        </ul>
+        <ul :if={@branches != []}>
+          <li :for={branch <- @branches}>
+            {branch.name}
+            <p :if={branch.address}>{branch.address}</p>
+          </li>
+        </ul>
+        <form method="dialog"><button class="booking-button" autofocus>{copy(@locale, "Закрыть", "Close")}</button></form>
+      </dialog>
     </header>
     """
   end
 
   attr(:content, :map, required: true)
 
+  attr(:locale, :string, default: "ru")
+
   defp signature(assigns) do
     ~H"""
     <footer :if={@content["branding"]} class="booking-footer">
-      <a href={signature_url(@content)} target="_blank" rel="noopener">Сделано с помощью Ritmica</a>
+      <a href={signature_url(@content)} target="_blank" rel="noopener">{copy(@locale, "Сделано с помощью Ritmica", "Powered by Ritmica")}</a>
     </footer>
     """
   end
 
   def color(value) when is_binary(value) do
-    if Regex.match?(~r/\A#[0-9a-fA-F]{6}\z/, value), do: value, else: "#593f70"
+    hex_color(value) || "#2457C5"
   end
 
-  def color(_), do: "#593f70"
+  def color(_), do: "#2457C5"
+
+  defp accent_style(value), do: color_style("accent", color(value))
+
+  defp color_style(token, color) do
+    "--booking-#{token}:#{color};--booking-#{token}-ink:#{accent_ink(color)}"
+  end
+
+  def accent_ink("#" <> hex) do
+    {:ok, <<red, green, blue>>} = Base.decode16(hex, case: :mixed)
+    luminance = 0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue)
+    if luminance > 0.179, do: "#000", else: "#fff"
+  end
+
+  def locale(value, _) when value in ~w(ru en), do: value
+  def locale(_, %{"locale" => "en"}), do: "en"
+  def locale(_, _), do: "ru"
+
+  defp copy("en", _, english), do: english
+  defp copy(_, russian, _), do: russian
+
+  defp channel(component) do
+    value = component / 255
+    if value <= 0.04045, do: value / 12.92, else: :math.pow((value + 0.055) / 1.055, 2.4)
+  end
+
+  def logo_source(theme, media) do
+    id = get_in(theme, ["media", "logo", "id"])
+
+    case {media, Ecto.UUID.cast(id)} do
+      {base, {:ok, id}} when is_binary(base) -> "#{base}/#{id}/480"
+      _ -> logo(theme["logo"])
+    end
+  end
 
   def logo(value) when is_binary(value) and byte_size(value) <= 19_000 do
     if Regex.match?(~r/\Adata:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+\/=]+\z/, value),
@@ -180,10 +395,104 @@ defmodule RitmicaWeb.PublicPage do
   defp text(value) when is_binary(value), do: if(String.trim(value) != "", do: value)
   defp text(_), do: nil
 
-  defp preview_branches(%{offerings: offerings}),
-    do: Enum.uniq_by(Enum.map(offerings, & &1.branch), & &1.id)
+  defp first_step(%{"form_type" => "classic"}, catalog, _) do
+    choices =
+      if catalog && catalog.offerings != [] do
+        [{"Выбрать специалиста", nil, "●"}, {"Выбрать услугу", nil, "≡"}]
+      else
+        []
+      end
 
-  defp preview_branches(_), do: []
+    %{step: "classic", title: "С чего начать?", choices: choices}
+  end
+
+  defp first_step(content, catalog, groups) do
+    offers = (catalog && catalog.offerings) || []
+    scenario = List.first(content["paths"])
+    settings = content["blocks"]["booking"] || %{}
+    service = preselected(offers, scenario, :service, settings["service_id"])
+    performer = preselected(offers, scenario, :performer, settings["performer_id"])
+
+    matching =
+      Enum.filter(offers, fn offer ->
+        (!service || offer.service.id == service.id) &&
+          (!performer || offer.performer.id == performer.id)
+      end)
+
+    case entries(%{offerings: matching}, :branch) do
+      [branch] ->
+        branch_offers = Enum.filter(offers, &(&1.branch.id == branch.id))
+        branch_step(scenario, branch, branch_offers, service, performer, settings, groups)
+
+      _ ->
+        options = for branch <- entries(catalog, :branch), do: {branch.name, branch.address, "⌖"}
+        %{step: "branch", title: "Выберите филиал", choices: options}
+    end
+  end
+
+  defp preselected(offers, "preselected", field, id),
+    do: Enum.find(entries(%{offerings: offers}, field), &(&1.id == id))
+
+  defp preselected(_, _, _, _), do: nil
+
+  defp branch_step("time_first", _, _, _, _, _, _),
+    do: %{step: "date", title: "Выберите дату", choices: []}
+
+  defp branch_step("free_order", branch, _, _, _, _, _) do
+    %{
+      step: "menu",
+      title: branch.name,
+      choices: [
+        {"Услуга", nil, "≡"},
+        {"Специалист", nil, "●"},
+        {"Дата и время", nil, "▦"}
+      ]
+    }
+  end
+
+  defp branch_step(scenario, _, offers, service, performer, settings, groups) do
+    cond do
+      scenario == "group_schedule" && groups ->
+        service_step(offers, performer, true)
+
+      (scenario == "performer_first" || service) && !performer ->
+        offers = Enum.filter(offers, &(!service || &1.service.id == service.id))
+
+        options =
+          for person <- entries(%{offerings: offers}, :performer), do: {person.name, nil, "●"}
+
+        options =
+          if settings["specific"], do: options, else: [{"Любой специалист", nil, "○"} | options]
+
+        %{step: "performer", title: "Выберите специалиста", choices: options}
+
+      service && performer ->
+        %{step: "availability", title: "Выберите время", choices: []}
+
+      true ->
+        service_step(offers, performer, false)
+    end
+  end
+
+  defp service_step(offers, performer, groups) do
+    offers = Enum.filter(offers, &(!performer || &1.performer.id == performer.id))
+
+    choices =
+      for service <- entries(%{offerings: offers}, :service) do
+        related = Enum.filter(offers, &(&1.service.id == service.id))
+        low = Enum.min_by(related, & &1.price_minor)
+        prefix = if Enum.all?(related, &(&1.price_minor == low.price_minor)), do: "", else: "от "
+        price = prefix <> RitmicaWeb.AdminFields.booking_price(low.price_minor, low.currency)
+        detail = if groups, do: price, else: "#{service.duration_minutes} мин · #{price}"
+        {service.name, detail, "≡"}
+      end
+
+    %{
+      step: "service",
+      title: if(groups, do: "Выберите занятие", else: "Выберите услугу"),
+      choices: choices
+    }
+  end
 
   defp signature_url(content) do
     get_in(content, ["signature", :url]) ||

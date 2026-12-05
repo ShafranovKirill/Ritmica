@@ -12,41 +12,72 @@
       <.link navigate={"/operator/organizations/#{@data.org}"} class="work-inline-link">К организации</.link>
       <RitmicaWeb.AdminFields.page_header title="Сайт и публикация" context={@data.name}>
         <:action>
-          <.link navigate={"/operator/organizations/#{@data.org}/site/editor"} class="work-button work-outline">Редактор онлайн-записи</.link>
+          <.link navigate={"/operator/organizations/#{@data.org}/site/editor" <> if(@data.page, do: "?form=#{@data.page.id}", else: "")} class="work-button work-outline">Редактор онлайн-записи</.link>
         </:action>
       </RitmicaWeb.AdminFields.page_header>
 
+      <nav :if={@data.forms != []} class="admin-tabs" aria-label="Формы записи">
+        <.link
+          :for={form <- @data.forms}
+          patch={"/operator/organizations/#{@data.org}/site?form=#{form.id}"}
+          aria-current={if @data.page && @data.page.id == form.id, do: "page"}
+        >
+          {form.name} <span :if={form.primary}>· Основная</span>
+        </.link>
+      </nav>
+
       <SaladUI.Card.card class="work-card admin-card admin-stack">
-        <h2>Действующий сайт</h2>
+        <h2>Публикация формы</h2>
         <div :if={@data.published} class="admin-actions">
-          <span class="admin-tag">Версия {@data.published.version}</span>
-          <a class="work-inline-link" href={@data.published.url} target="_blank" rel="noopener">{@data.published.url}</a>
+          <span class="admin-tag">Версия {@data.published.number}</span>
+          <SaladUI.Button.button
+            :if={!@data.page.primary}
+            type="button"
+            variant="outline"
+            class="work-button work-outline"
+            data-open-admin-dialog="publication-primary"
+          >Сделать основной</SaladUI.Button.button>
+          <dialog id="publication-primary" class="journal-sale-dialog admin-card admin-stack" aria-labelledby="publication-primary-title">
+            <h3 id="publication-primary-title">Сделать форму основной?</h3>
+            <p>В корне сайта будет открываться «{@data.page.name}».</p>
+            <form method="dialog" class="admin-actions">
+              <SaladUI.Button.button variant="outline" class="work-button work-outline">Отменить</SaladUI.Button.button>
+              <SaladUI.Button.button type="button" class="work-button work-primary" phx-click="primary-form" phx-value-id={@data.page.id}>Сделать основной</SaladUI.Button.button>
+            </form>
+          </dialog>
+          <a class="work-inline-link" href={@data.published.url} target="_blank" rel="noopener">Открыть как клиент</a>
+          <input id="site-published-url" aria-label="Адрес опубликованной формы" readonly value={@data.published.url} />
+          <SaladUI.Button.button type="button" class="work-button work-outline" data-copy-field="site-published-url">Скопировать</SaladUI.Button.button>
+          <p class="work-hint" role="status" data-copy-feedback></p>
+          <a :if={@data.page.primary && @data.ready_url} class="work-inline-link" href={String.replace_suffix(@data.ready_url, "/form", "/")} target="_blank" rel="noopener">Открыть корень сайта</a>
           <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-open-admin-dialog="publication-withdraw">Снять с публикации</SaladUI.Button.button>
           <dialog id="publication-withdraw" class="journal-sale-dialog admin-card admin-stack" aria-labelledby="publication-withdraw-title">
-            <h3 id="publication-withdraw-title">Снять сайт с публикации?</h3>
-            <p>По адресу {@data.published.url} запись будет недоступна. Созданные визиты останутся в журнале.</p>
+            <h3 id="publication-withdraw-title">Снять форму с публикации?</h3>
+            <p>Прямая ссылка {@data.published.url} и виджеты этой формы станут недоступны. Созданные визиты останутся в журнале.</p>
+            <p :if={@data.page.primary}>Корень сайта останется недоступным до назначения другой основной формы.</p>
             <form method="dialog" class="admin-actions">
               <SaladUI.Button.button variant="outline" class="work-button work-outline">Оставить опубликованным</SaladUI.Button.button>
               <SaladUI.Button.button type="button" class="work-button work-primary" phx-click="unpublish" phx-disable-with="Снимаем…">Снять с публикации</SaladUI.Button.button>
             </form>
           </dialog>
         </div>
-        <p :if={!@data.published} class="work-hint">Сайт не опубликован.</p>
+        <p :if={!@data.published} class="work-hint">Форма ещё не опубликована.</p>
       </SaladUI.Card.card>
 
       <SaladUI.Card.card class="work-card admin-card admin-stack">
         <h2>Адрес и HTTPS</h2>
+        <p :if={@data.requested_slug} class="work-hint">Владелец запросил https://{@data.requested_slug}.{SiteAddresses.public_domain()}</p>
         <form id="site-claim" phx-submit="claim" class="admin-filters">
           <.field name="kind" label="Тип адреса" type="select" options={[{"Поддомен", "subdomain"}, {"Домен студии", "custom"}]} />
-          <.field name="host" label="Адрес" placeholder="studio.example" required maxlength="253" />
-          <SaladUI.Button.button class="work-button work-primary" phx-disable-with="Добавляем…">Добавить адрес</SaladUI.Button.button>
+          <.field name="host" label="Адрес" value={@data.suggested_slug} placeholder="studio.example" required maxlength="253" />
+          <SaladUI.Button.button class="work-button work-primary" phx-disable-with="Добавляем…">Зарезервировать</SaladUI.Button.button>
         </form>
         <p :if={@data.addresses == []} class="work-hint">Добавьте адрес, чтобы проверить подключение.</p>
         <article :for={address <- @data.addresses} id={"site-address-#{address.id}"} class="admin-detail admin-card admin-stack">
           <div class="admin-actions"><strong>{address.host}</strong><span :if={address.primary} class="admin-tag">Основной</span></div>
           <dl class="publication-checks">
             <div :for={{label, status} <- [{"Владение", address.ownership}, {"DNS", address.dns}, {"HTTPS", address.https}]}>
-              <dt>{label}</dt><dd>{address_status(status)}</dd>
+              <dt>{label}</dt><dd>{SiteAddresses.status_label(status)}</dd>
             </div>
           </dl>
           <p :if={address.kind == :custom && address.ownership != :verified} class="work-hint">
@@ -57,8 +88,17 @@
           </p>
           <div class="admin-actions">
             <SaladUI.Button.button variant="outline" class="work-button work-outline" phx-click="verify" phx-value-id={address.id} phx-disable-with="Проверяем…">Проверить подключение</SaladUI.Button.button>
-            <SaladUI.Button.button :if={!address.primary && ready_address?(address)} variant="outline" class="work-button work-outline" phx-click="primary" phx-value-id={address.id}>Сделать основным</SaladUI.Button.button>
+            <SaladUI.Button.button :if={!address.primary && ready_address?(address)} type="button" variant="outline" class="work-button work-outline" data-open-admin-dialog={"site-primary-#{address.id}"}>Сделать основным</SaladUI.Button.button>
           </div>
+          <dialog :if={!address.primary && ready_address?(address)} id={"site-primary-#{address.id}"} class="journal-sale-dialog admin-card admin-stack" aria-labelledby={"site-primary-title-#{address.id}"}>
+            <h3 id={"site-primary-title-#{address.id}"}>Назначить основной адрес?</h3>
+            <p :if={@data.primary_host}>Текущий адрес https://{@data.primary_host}/</p>
+            <p>Новый адрес https://{address.host}/</p>
+            <form method="dialog" class="admin-actions">
+              <SaladUI.Button.button variant="outline" class="work-button work-outline">Отменить</SaladUI.Button.button>
+              <SaladUI.Button.button type="button" class="work-button work-primary" phx-click="primary" phx-value-id={address.id}>Подтвердить</SaladUI.Button.button>
+            </form>
+          </dialog>
         </article>
       </SaladUI.Card.card>
 
@@ -70,10 +110,15 @@
           <span :if={@data.page.ready_revision} class="admin-tag">Согласована</span>
           <SaladUI.Button.button variant="outline" id="site-review" class="work-button work-outline" phx-click="review">Открыть предпросмотр</SaladUI.Button.button>
         </div>
+        <p :if={@data.page && @data.page.ready_at} class="work-hint">
+          Ревизия {@data.page.ready_revision} · {if @data.page.ready_source == "owner", do: "Владелец", else: "Оператор"} № {@data.page.ready_by} ·
+          {Calendar.strftime(@data.page.ready_at, "%d.%m.%Y %H:%M")} UTC
+          <span :if={@data.page.ready_reason}> · {@data.page.ready_reason}</span>
+        </p>
         <div :if={@site_review} id="site-reviewed" class="admin-stack">
           <p class="work-hint">Проверяемая ревизия {@site_review.revision} · {@site_review.page.url}</p>
           <div class="publication-preview">
-            <RitmicaWeb.PublicPage.preview content={@site_review.page.content} name={@data.name} catalog={@site_review.catalog} />
+            <RitmicaWeb.BookingAppearance.preview org={@site_review.org} form={@site_review.page.id} name={@site_review.page.content["theme"]["name"] || @data.name} revision={@site_review.revision} role={:operator} />
           </div>
           <form :if={@data.page && @data.page.revision == @site_review.revision && !@data.page.ready_revision} id="site-ready" phx-submit="ready" class="admin-filters">
             <input type="hidden" name="revision" value={@site_review.revision} />
@@ -96,22 +141,23 @@
         <h2>Версии</h2>
         <p :if={@data.versions == []} class="work-hint">Пока нет опубликованных версий.</p>
         <div :for={version <- @data.versions} class="admin-row">
-          <div><strong>Версия {version.id}</strong><p class="work-hint">{Calendar.strftime(version.inserted_at, "%d.%m.%Y %H:%M")} UTC</p></div>
-          <span :if={@data.published && @data.published.version == version.id} class="admin-tag">Текущая</span>
+          <div><strong>Версия {version.number}</strong><p class="work-hint">{Calendar.strftime(version.inserted_at, "%d.%m.%Y %H:%M")} UTC</p></div>
+          <span :if={@data.published && @data.published.id == version.id} class="admin-tag">Текущая</span>
           <SaladUI.Button.button variant="outline" class="work-button work-outline" phx-click="version-preview" phx-value-id={version.id}>Предпросмотр версии</SaladUI.Button.button>
         </div>
         <div :if={@version_preview} id="site-version-preview" class="admin-stack">
-          <h3>Версия {@version_preview.id}</h3>
+          <h3>Версия {@version_preview.number}</h3>
+          <p :if={@version_preview.release_url} class="work-hint">Адрес при выпуске {@version_preview.release_url}</p>
           <div class="publication-preview">
-            <RitmicaWeb.PublicPage.preview content={@version_preview.content} name={@data.name} catalog={@version_preview.catalog} />
+            <RitmicaWeb.BookingAppearance.preview org={@version_preview.org} form={@version_preview.form_id} name={@version_preview.content["theme"]["name"] || @data.name} version={@version_preview.id} role={:operator} />
           </div>
-          <div :if={@data.ready_url && (!@data.published || @data.published.version != @version_preview.id)}>
+          <div :if={@data.ready_url && (!@data.published || @data.published.id != @version_preview.id)}>
             <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-open-admin-dialog="publication-rollback">
               Вернуть эту версию
             </SaladUI.Button.button>
             <dialog id="publication-rollback" class="journal-sale-dialog admin-card admin-stack" aria-labelledby="publication-rollback-title">
-              <h3 id="publication-rollback-title">Вернуть версию {@version_preview.id}?</h3>
-              <p>Содержимое этой версии появится по адресу {@data.ready_url}.</p>
+              <h3 id="publication-rollback-title">Вернуть версию {@version_preview.number}?</h3>
+              <p>Содержимое этой версии появится по адресу {@data.page.url}.</p>
               <form method="dialog" class="admin-actions">
                 <SaladUI.Button.button variant="outline" class="work-button work-outline">Отменить</SaladUI.Button.button>
                 <SaladUI.Button.button type="button" class="work-button work-primary" phx-click="rollback" phx-value-id={@version_preview.id} phx-disable-with="Восстанавливаем…">Вернуть версию</SaladUI.Button.button>

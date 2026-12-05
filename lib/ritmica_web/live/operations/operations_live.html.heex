@@ -182,6 +182,15 @@
             <SaladUI.Button.button class="work-button work-primary">Добавить</SaladUI.Button.button>
           </form>
         </details>
+        <.live_component
+          :if={@data.entry}
+          module={Availability}
+          id={"wait-entry-#{org.id}-#{branch.id}-#{@data.entry.id}-#{@editor_id}"}
+          actor={@actor}
+          work_token={@work_token}
+          params={@params}
+          data={@data}
+        />
         <p :if={@data.entries == []} class="work-card work-empty">
           В листе ожидания пока нет запросов.
         </p>
@@ -217,7 +226,8 @@
                 </td>
                 <td>
                   <.link
-                    patch={path(org.id, :waitlist, branch.id, Map.put(Map.take(@client_filters, ["q"]), "entry", entry.id))}
+                    patch={path(org.id, :waitlist, branch.id,
+                      @client_filters |> Map.take(["q"]) |> Map.put("entry", entry.id) |> keep_journal(@params))}
                     class="work-inline-link"
                   >
                     Подобрать время
@@ -227,15 +237,6 @@
             </tbody>
           </SaladUI.Table.table>
         </SaladUI.Card.card>
-        <.live_component
-          :if={@data.entry}
-          module={Availability}
-          id={"wait-entry-#{org.id}-#{branch.id}-#{@data.entry.id}-#{@editor_id}"}
-          actor={@actor}
-          work_token={@work_token}
-          params={@params}
-          data={@data}
-        />
       </section>
 
       <.live_component

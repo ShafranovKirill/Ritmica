@@ -7,6 +7,8 @@ defmodule Ritmica.Application do
     children = [
       TwMerge.Cache,
       Ritmica.Repo,
+      Ritmica.Publication.PublicCache,
+      Ritmica.Publication.EditorPreview,
       {Phoenix.PubSub, name: Ritmica.PubSub},
       {Oban, Application.fetch_env!(:ritmica, Oban)},
       RitmicaWeb.Endpoint

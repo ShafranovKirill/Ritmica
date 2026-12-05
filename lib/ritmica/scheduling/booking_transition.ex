@@ -124,16 +124,9 @@ defmodule Ritmica.Scheduling.BookingTransition do
         {:error, :not_found}
 
       match?({:customer, _}, scope) ->
-        minutes = original.terms["policy"]["cancellation_notice_minutes"]
-        deadline = DateTime.add(original.starts_at, -minutes, :minute)
+        {cancel, reschedule} = customer_change_options(original, context.now)
 
-        funded =
-          Refunds.funded?(original.id) or Passes.covered?(original.id) or
-            Certificates.credit(original.id) > 0
-
-        deadline = if action == :reschedule and funded, do: original.starts_at, else: deadline
-
-        if (action == :cancel and funded) or Calendar.before?(context.now, deadline),
+        if (action == :cancel and cancel) or (action == :reschedule and reschedule),
           do: :ok,
           else: {:error, :deadline_passed}
 
@@ -141,6 +134,30 @@ defmodule Ritmica.Scheduling.BookingTransition do
         :ok
     end
   end
+
+  def customer_change_options(%Booking{status: :confirmed, payment_hold: false} = booking, now) do
+    minutes = booking.terms["policy"]["cancellation_notice_minutes"]
+    deadline = DateTime.add(booking.starts_at, -minutes, :minute)
+    before_deadline = Calendar.before?(now, deadline)
+
+    if before_deadline do
+      {true, true}
+    else
+      pass = Passes.covered?(booking.id)
+
+      funded =
+        Refunds.funded?(booking.id) or pass or
+          Certificates.credit(booking.id) > 0
+
+      can_move =
+        funded and Calendar.before?(now, booking.starts_at) and
+          not (booking.terms["conditional_path"] == true and pass)
+
+      {funded, can_move}
+    end
+  end
+
+  def customer_change_options(_, _), do: {false, false}
 
   defp can_transition(scope, booking, context, :cancelled),
     do: can_change(scope, booking, context, :cancel)

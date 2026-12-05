@@ -12,6 +12,33 @@ const resourceColors = [
   ["#edc0a3", "Персиковый"], ["#dfadc5", "Светло-розовый"], ["#b4c0dc", "Серо-голубой"]
 ];
 
+function staffHeading(resource, day) {
+  const editable = resource.extendedProps?.scheduleActions;
+  const label = document.createElement(editable ? "button" : "span");
+  label.className = "journal-staff-heading";
+  if (editable) {
+    label.type = "button";
+    label.id = `journal-staff-${resource.id}-${day}`;
+    label.setAttribute("popovertarget", `${label.id}-menu`);
+    label.setAttribute("aria-label", `График · ${resource.title}`);
+  }
+  const badge = document.createElement("span");
+  badge.className = "journal-staff-initials";
+  badge.style.setProperty("--staff-color", resourceColors[Number(resource.id) % resourceColors.length][0]);
+  badge.setAttribute("aria-hidden", "true");
+  badge.textContent = resource.title.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("");
+  const name = document.createElement("span");
+  name.className = "journal-staff-name";
+  name.textContent = resource.title;
+  if (resource.extendedProps?.position) {
+    const position = document.createElement("small");
+    position.textContent = resource.extendedProps.position;
+    name.append(position);
+  }
+  label.append(badge, name);
+  return label;
+}
+
 function calendarHours(data) {
   const intervals = [...data.workingWindows, ...data.events];
   if (!intervals.length) return {slotMinTime: "00:00", slotMaxTime: "24:00"};
@@ -145,19 +172,21 @@ export const journalCalendar = {
         dayHeaderFormat: date => {
           const weekday = date.toLocaleDateString("ru-RU", {weekday: "short"});
           const month = date.toLocaleDateString("ru-RU", {month: "short"});
+          const resource = this.data.resources[0];
+          if (this.data.view === "week" && this.data.resources.length === 1 && resource.extendedProps?.scheduleActions) {
+            const heading = staffHeading(resource, slotWallTime(date).slice(0, 10));
+            heading.classList.add("journal-week-staff-heading");
+            const caption = document.createElement("span");
+            caption.className = "journal-week-staff-date";
+            caption.textContent = `${weekday} ${date.getDate()} ${month}`;
+            heading.prepend(caption);
+            return {domNodes: [heading]};
+          }
           return {html: `<span class="journal-weekday">${weekday}</span> ${date.getDate()}<span class="journal-day-month"> ${month}</span>`};
         },
-        resourceLabelContent: ({resource}) => {
-          const label = document.createElement("span");
-          label.className = "journal-staff-heading";
-          const badge = document.createElement("span");
-          badge.className = "journal-staff-initials";
-          badge.style.setProperty("--staff-color", resourceColors[Number(resource.id) % resourceColors.length][0]);
-          badge.setAttribute("aria-hidden", "true");
-          badge.textContent = resource.title.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("");
-          label.append(badge, document.createTextNode(resource.title));
-          return {domNodes: [label]};
-        },
+        resourceLabelContent: ({resource, date}) => ({
+          domNodes: [staffHeading(resource, date ? slotWallTime(date).slice(0, 10) : this.data.day)]
+        }),
         columnWidth,
         slotHeight: 18,
         slotDuration: {minutes: step},

@@ -113,6 +113,95 @@ defmodule Ritmica.AvailabilityTest do
     assert Repo.get!(Ritmica.Scheduling.Booking, id).performer_id == trainer.id
   end
 
+  test "dated online hours govern public starts and leave the staff grid available" do
+    s = studio("dated-online-hours")
+    trainer = performer(s)
+    shift(s, trainer)
+    public!(s)
+
+    assert {:ok, %{from_minute: 600, to_minute: 660}} =
+             Scheduling.set_online_hours(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               trainer.id,
+               s.day,
+               [605],
+               {600, 660}
+             )
+
+    assert {:ok, %{slots: [%{starts_at: start}]}} =
+             Scheduling.public_availability(s.org.slug, s.branch.id, s.service.id, s.day)
+
+    assert start == moment(s, ~T[10:05:00])
+    assert ~T[10:00:00] in times(s, s.day)
+
+    guest = %{name: "Guest", phone: "+79995551234"}
+    off = selection(s, moment(s, ~T[10:00:00]), trainer)
+
+    assert {:error, {:unavailable, [_]}} =
+             Bookings.public_book(s.org.slug, "online-outside", guest, [off])
+
+    assert {:ok, [_]} =
+             Bookings.public_book(s.org.slug, "online-inside", guest, [
+               selection(s, start, trainer)
+             ])
+  end
+
+  test "editing a dated shift is atomic and cancelling it requires moving existing visits" do
+    s = studio("change-dated-hours")
+    trainer = performer(s)
+    shift(s, trainer)
+
+    assert {:ok, :saved} =
+             Scheduling.change_workdays(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               trainer.id,
+               :edit,
+               [s.day],
+               [{~T[09:00:00], ~T[17:00:00]}],
+               [{~T[12:00:00], ~T[13:00:00]}]
+             )
+
+    refute ~T[12:00:00] in times(s, s.day)
+    assert ~T[12:00:00] in times(s, Date.add(s.day, 7))
+
+    assert {:ok, [_]} =
+             Bookings.book(s.owner.id, s.org.id, "busy", s.customer.id, [
+               selection(s, moment(s, ~T[10:00:00]), trainer)
+             ])
+
+    assert {:error, :workday_conflict} =
+             Scheduling.change_workdays(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               trainer.id,
+               :remove,
+               [Date.add(s.day, 7), s.day],
+               [],
+               []
+             )
+
+    assert ~T[12:00:00] in times(s, Date.add(s.day, 7))
+
+    assert {:ok, :saved} =
+             Scheduling.change_workdays(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               trainer.id,
+               :remove,
+               [Date.add(s.day, 7)],
+               [],
+               []
+             )
+
+    assert times(s, Date.add(s.day, 7)) == []
+  end
+
   test "stale projection falls back to source and an old worker cannot publish after a newer revision" do
     s = studio()
     trainer = performer(s)

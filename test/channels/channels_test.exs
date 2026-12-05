@@ -107,7 +107,7 @@ defmodule Ritmica.ChannelsTest do
     public!(other)
 
     assert {:ok, _} =
-             Publication.save_draft(main.owner.id, main.org.id, %{"origins" => [@origin]})
+             Publication.save_draft(main.operator.id, main.org.id, %{"origins" => [@origin]})
 
     assert {:ok, %{content: %{"origins" => [@origin]}}} =
              Publication.preview(main.owner.id, main.org.id)
@@ -685,7 +685,7 @@ defmodule Ritmica.ChannelsTest do
   end
 
   defp publish(studio, content \\ %{}) do
-    assert {:ok, _} = Publication.save_draft(studio.owner.id, studio.org.id, content)
+    assert {:ok, _} = Publication.save_draft(studio.operator.id, studio.org.id, content)
     assert {:ok, _} = Ritmica.TestFixtures.publish_site(studio.operator, studio.owner, studio.org)
   end
 

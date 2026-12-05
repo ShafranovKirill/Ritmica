@@ -1,3 +1,17 @@
+const graphemes = globalThis.Intl?.Segmenter && new Intl.Segmenter("ru", {granularity: "grapheme"});
+
+function checkBrandLength(field) {
+  const size = graphemes ? Array.from(graphemes.segment(field.value)).length : [...field.value].length;
+  const limit = Number(field.dataset.brandLimit);
+  const counter = document.getElementById(field.dataset.brandCounter);
+  if (counter) counter.textContent = `${size} / ${limit}`;
+  if (size > limit && field.value !== field.dataset.brandLegacy) {
+    field.setAttribute("aria-invalid", "true");
+  } else {
+    field.removeAttribute("aria-invalid");
+  }
+}
+
 export const adminForms = {
   mounted() {
     this.dirty = new Set();
@@ -5,6 +19,7 @@ export const adminForms = {
     this.onInput = (event) => {
       const form = event.target.form;
       if (this.isEditor(form)) this.dirty.add(form.id);
+      if (event.target.dataset.brandLimit) checkBrandLength(event.target);
     };
     this.onOpenDialog = event => {
       const button = event.target.closest("[data-open-admin-dialog]");
@@ -18,7 +33,7 @@ export const adminForms = {
       if (!button) return;
 
       const field = document.getElementById(button.dataset.copyField);
-      const feedback = this.el.querySelector("[data-copy-feedback]");
+      const feedback = (button.closest("[data-copy-group]") || this.el).querySelector("[data-copy-feedback]");
       if (!field || !feedback) return;
       try {
         await navigator.clipboard.writeText(field.value);

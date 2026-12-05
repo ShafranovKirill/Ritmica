@@ -10,7 +10,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
   import RitmicaWeb.GroupsLive, only: [manager?: 1]
 
   alias Ritmica.{Bookings, Customers, Notes, ShiftCancellations, Workplace}
-  alias Ritmica.Scheduling.{Calendar, Visit}
+  alias Ritmica.Scheduling.{AttendanceSheet, Calendar, Visit}
   alias RitmicaWeb.GroupsLive
 
   @journal_params ~w(day view performer staff service status payment_status color)
@@ -76,6 +76,26 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
       end
     else
       socket
+    end
+  end
+
+  defp command("public-booking-mode", %{"mode" => mode}, socket) do
+    %{data: data, actor: actor} = socket.assigns
+
+    with true <- manager?(data.org),
+         mode when not is_nil(mode) <-
+           %{"online" => :online, "phone" => :phone, "hidden" => :hidden}[mode],
+         {:ok, _} <-
+           Ritmica.Scheduling.Groups.set_public_booking_mode(
+             actor,
+             data.org.id,
+             data.branch.id,
+             data.details.session.id,
+             mode
+           ) do
+      socket |> refresh() |> assign(notice: "Режим записи на занятие сохранён.")
+    else
+      _ -> assign(socket, notice: "Не удалось изменить режим записи на занятие.")
     end
   end
 
@@ -158,6 +178,36 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
     else
       _ -> assign(socket, notice: "Отметка недоступна. Откройте визит для просмотра.")
     end
+  end
+
+  defp command("close-attendance", _, %{assigns: %{data: data, actor: actor}} = socket) do
+    feedback(
+      socket,
+      AttendanceSheet.close(actor, data.org.id, data.details.session.id),
+      "Ведомость закрыта."
+    )
+  end
+
+  defp command(
+         "correct-attendance",
+         %{"booking" => booking, "revision" => revision, "attendance" => raw, "reason" => reason},
+         %{assigns: %{data: data, actor: actor}} = socket
+       ) do
+    attendance = %{"waiting" => :waiting, "arrived" => :arrived}[raw]
+
+    feedback(
+      socket,
+      AttendanceSheet.correct(
+        actor,
+        data.org.id,
+        data.details.session.id,
+        id(booking),
+        id(revision),
+        attendance,
+        reason
+      ),
+      "Отметка явки исправлена."
+    )
   end
 
   defp command("participant-cancel", %{"id" => raw, "revision" => revision}, socket) do
@@ -332,7 +382,10 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
   defp participant_path(data, params, id) do
     context =
       Map.take(params, @journal_params)
-      |> Map.put("from_group", if(params["from"] == "journal", do: "journal", else: "1"))
+      |> Map.put(
+        "from_group",
+        if(params["from"] in ["journal", "day-overview"], do: params["from"], else: "1")
+      )
       |> Map.put("tab", "notes")
 
     "/admin/organizations/#{data.org.id}/visits/#{id}?" <> URI.encode_query(context)

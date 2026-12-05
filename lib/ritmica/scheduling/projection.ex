@@ -39,6 +39,116 @@ defmodule Ritmica.Scheduling.Projection do
     end
   end
 
+  def read_window(_, [], _), do: %{}
+
+  def read_window(branch, performers, days) do
+    keys = for performer <- Enum.sort(performers), day <- days, do: {performer, day}
+    {cached, missing, _} = window_data(branch, performers, days, keys)
+
+    :telemetry.execute([:ritmica, :scheduling, :projection], %{
+      hits: map_size(cached),
+      misses: length(missing)
+    })
+
+    if missing == [] do
+      cached
+    else
+      # Only a rebuilding reader needs performer locks. Other readers wait
+      # for the same branch calculation and recheck the published revisions.
+      Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+        "booking-week:#{branch.id}"
+      ])
+
+      case window_data(branch, performers, days, keys) do
+        {cached, [], _} ->
+          cached
+
+        {_, _, _} ->
+          Scope.lock_performers(branch.organization_id, performers, :read)
+          {cached, missing, rows} = window_data(branch, performers, days, keys)
+          fill_window(branch, days, cached, missing, rows)
+      end
+    end
+  end
+
+  defp window_data(branch, performers, %Date.Range{first: first, last: last}, keys) do
+    rows =
+      Repo.all(
+        from(p in __MODULE__,
+          where:
+            p.organization_id == ^branch.organization_id and p.branch_id == ^branch.id and
+              p.performer_id in ^performers and p.day >= ^first and p.day <= ^last
+        )
+      )
+      |> Map.new(&{{&1.performer_id, &1.day}, &1})
+
+    {fresh, missing} =
+      Enum.split_with(keys, fn key ->
+        case rows[key] do
+          %{revision: same, projected_revision: same, intervals: intervals}
+          when is_list(intervals) ->
+            true
+
+          _ ->
+            false
+        end
+      end)
+
+    cached =
+      Map.new(fresh, fn key ->
+        {key, Enum.map(rows[key].intervals, fn %{"from" => from, "to" => to} -> {from, to} end)}
+      end)
+
+    {cached, missing, rows}
+  end
+
+  defp fill_window(_, _, cached, [], _), do: cached
+
+  defp fill_window(branch, days, cached, missing, rows) do
+    started = System.monotonic_time()
+    computed = Calendar.free_windows(branch, Enum.uniq(Enum.map(missing, &elem(&1, 0))), days)
+
+    new_rows =
+      for {performer, day} = key <- missing do
+        revision = if rows[key], do: rows[key].revision, else: 1
+
+        %{
+          organization_id: branch.organization_id,
+          branch_id: branch.id,
+          performer_id: performer,
+          day: day,
+          revision: revision,
+          projected_revision: revision,
+          intervals: Enum.map(computed[key], fn {from, to} -> %{"from" => from, "to" => to} end)
+        }
+      end
+
+    # Schedule mutations take exclusive locks and bump the relevant revisions.
+    # An old snapshot must never overwrite a newer revision.
+    update_current =
+      from(p in __MODULE__,
+        where: p.revision == fragment("EXCLUDED.revision"),
+        update: [
+          set: [
+            projected_revision: fragment("EXCLUDED.projected_revision"),
+            intervals: fragment("EXCLUDED.intervals")
+          ]
+        ]
+      )
+
+    Repo.insert_all(__MODULE__, new_rows,
+      on_conflict: update_current,
+      conflict_target: [:organization_id, :branch_id, :performer_id, :day]
+    )
+
+    :telemetry.execute([:ritmica, :scheduling, :projection_rebuild], %{
+      days: length(missing),
+      duration: System.monotonic_time() - started
+    })
+
+    Map.merge(cached, Map.take(computed, missing))
+  end
+
   defp register(keys) do
     case Repo.insert_all(__MODULE__, [keys], on_conflict: :nothing, returning: true) do
       {1, [row]} ->

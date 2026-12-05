@@ -79,7 +79,7 @@ defmodule Ritmica.Organizations do
           left_join: i in subquery(invitations),
           on: i.org == o.id,
           left_join: p in Ritmica.Publication.Page,
-          on: p.organization_id == o.id,
+          on: p.organization_id == o.id and p.id == o.primary_form_id,
           left_join: v in Ritmica.Publication.Version,
           on: v.id == p.version_id,
           order_by: [asc: o.name, asc: o.id],

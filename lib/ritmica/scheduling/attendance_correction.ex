@@ -2,7 +2,7 @@ defmodule Ritmica.Scheduling.AttendanceCorrection do
   @moduledoc false
 
   import Ecto.Changeset
-  import Ritmica.Scheduling.BookingAllocation, only: [seat_available?: 2, valid_text?: 2]
+  import Ritmica.Scheduling.BookingAllocation, only: [seat_available?: 3, valid_text?: 2]
 
   import Ritmica.Scheduling.BookingScope,
     only: [check_revision: 2, lock_booking: 3, lock_resources: 4]
@@ -218,7 +218,7 @@ defmodule Ritmica.Scheduling.AttendanceCorrection do
     case context.sessions[id] do
       %Session{cancelled_at: nil} = session ->
         if not Ritmica.ShiftCancellations.session_closing?(id) and
-             seat_available?(session, booking.customer_id) do
+             seat_available?(session, booking.customer_id, booking.seats) do
           {:ok, [status: :confirmed, attendance: :arrived],
            [Repo.get!(Occupancy, session.occupancy_id)]}
         else
@@ -251,5 +251,6 @@ defmodule Ritmica.Scheduling.AttendanceCorrection do
     {:ok, [status: :no_show], List.wrap(released_span(booking, :no_show, context))}
   end
 
-  defp correction_slot(_, :completed, _), do: {:ok, [status: :completed], []}
+  defp correction_slot(_, :completed, _),
+    do: {:ok, [status: :completed, attendance: :arrived], []}
 end

@@ -3,20 +3,62 @@ defmodule Ritmica.Publication.PublishedForm do
   import Ecto.Query
 
   alias Ritmica.{Catalog, Payments, Repo, SiteAddresses}
-  alias Ritmica.Publication.{Page, Version}
+  alias Ritmica.Organizations.Organization
+  alias Ritmica.Publication.ConditionalPaths
+  alias Ritmica.Publication.{IndividualScenario, Page, PublicCache, Version}
   alias Ritmica.Scheduling.{Scope, Session}
 
-  def current(org) do
-    from(p in Page,
-      join: v in Version,
-      on: p.version_id == v.id and p.organization_id == v.organization_id,
-      where: p.organization_id == ^org,
-      select: {v.id, v.content}
-    )
-    |> Repo.one()
-    |> case do
-      nil -> {:error, :not_found}
-      {id, content} -> {:ok, id, content}
+  def current(org, selector \\ :legacy) do
+    with {:ok, _, version} <- active(org, selector),
+         do: {:ok, version.id, version.content}
+  end
+
+  def active(org, selector) do
+    query =
+      from(p in Page,
+        join: v in Version,
+        on: p.version_id == v.id and p.id == v.form_id,
+        where: p.organization_id == ^org and is_nil(p.archived_at),
+        select: {struct(p, [:id, :slug, :legacy]), v}
+      )
+
+    {selector, link} =
+      case selector do
+        {:link, base, key} -> {base, key}
+        base -> {base, nil}
+      end
+
+    query =
+      case selector do
+        :legacy ->
+          where(query, [p], p.legacy)
+
+        {:id, id} ->
+          where(query, [p], p.id == ^id)
+
+        {:slug, slug} ->
+          where(query, [p], p.slug == ^slug)
+
+        :primary ->
+          where(
+            query,
+            [p],
+            p.id ==
+              subquery(from(o in Organization, where: o.id == ^org, select: o.primary_form_id))
+          )
+      end
+
+    case Repo.one(query) do
+      nil ->
+        {:error, :not_found}
+
+      {page, version} when is_binary(link) ->
+        with {:ok, content} <- IndividualScenario.scope_link(version.content, link) do
+          {:ok, page, %{version | content: content}}
+        end
+
+      {page, version} ->
+        {:ok, page, version}
     end
   end
 
@@ -27,42 +69,62 @@ defmodule Ritmica.Publication.PublishedForm do
     end
   end
 
-  def with_form({slug, origin}, callback) do
-    with_form(slug, fn org, version, content ->
-      with :ok <- allow_display(content, "page", origin),
-           do: callback.(org, version, content)
+  def with_form(ref, callback) do
+    with_version(ref, fn org, _, version ->
+      callback.(org, version.id, version.content)
     end)
   end
 
-  def with_form(slug, callback) do
+  def with_version(ref, callback) do
+    {slug, selector, origin} = reference(ref)
+
     Repo.transact(fn ->
       with {:ok, org} <- Scope.public_organization(slug),
            :ok <- Scope.allow_public(org.id),
-           {:ok, version, content} <- current(org.id) do
-        callback.(org, version, content)
+           {:ok, page, version} <- active(org.id, selector),
+           :ok <- allow_display(version.content, "page", origin) do
+        callback.(org, page, version)
       end
     end)
   end
 
-  def form(slug, mode, origin, preselection \\ %{}) do
-    with_form(slug, fn org, version, content ->
+  def reference({slug, selector, origin}), do: {slug, selector, origin}
+  def reference({slug, origin}), do: {slug, :legacy, origin}
+  def reference(slug), do: {slug, :legacy, nil}
+
+  def form(ref, mode, origin, preselection \\ %{}) do
+    with_version(ref, fn org, page, version ->
+      content = version.content
+
       with :ok <- allow_display(content, mode, origin),
-           {:ok, catalog} <- Catalog.public_catalog(org.slug),
-           {:ok, selection} <- selection(org.id, catalog.offerings, preselection) do
-        configuration = Map.drop(content, ["origins", "telegram"])
-        configuration = put_branding(configuration)
+           {:ok, catalog} <- catalog(org, content),
+           {:ok, selection} <- form_selection(org.id, catalog.offerings, content, preselection) do
+        configuration =
+          PublicCache.configuration(version, fn ->
+            content
+            |> Map.drop(~w(origins telegram))
+            |> IndividualScenario.public_content()
+            |> put_branding()
+          end)
 
         {:ok,
          %{
-           version: version,
+           form_id: page.id,
+           form_type: content["form_type"] || "legacy",
+           schema_version: version.schema_version,
+           version: version.id,
+           version_number: version.number,
            groups: :group_classes in org.enabled_blocks,
-           url: permanent_url(org.slug),
+           url: base_url() <> scoped_path(org.slug, page, content),
            content: configuration,
            catalog: catalog,
            preselection: selection,
+           locked: IndividualScenario.locked(content),
+           locations: IndividualScenario.locations(content, catalog.offerings),
+           restricted: get_in(content, ["target_link", "mode"]) == "fixed",
            session: selected_session(org.id, selection),
-           prepayment:
-             Payments.public_policies(org.id, Enum.map(catalog.offerings, & &1.service.id)),
+           prepayment: ConditionalPaths.policies(org.id, content, catalog.offerings),
+           passes: :passes_and_gift_cards in org.enabled_blocks,
            login_methods: login_methods(content),
            available_login_methods: available_login_methods(org.id, content),
            frame_ancestors: content["origins"]
@@ -70,6 +132,126 @@ defmodule Ritmica.Publication.PublishedForm do
       end
     end)
   end
+
+  def form_selection(org, offerings, %{"form_type" => "classic"}, raw) do
+    if Map.has_key?(raw, "session_id"),
+      do: {:error, :invalid_preselection},
+      else: selection(org, offerings, raw)
+  end
+
+  def form_selection(
+        org,
+        offerings,
+        %{"form_type" => "custom"} = content,
+        %{"session_id" => _} = raw
+      ) do
+    if ConditionalPaths.group?(content),
+      do: selection(org, offerings, Map.merge(raw, IndividualScenario.locked(content))),
+      else: {:error, :invalid_preselection}
+  end
+
+  def form_selection(org, offerings, content, raw) do
+    if IndividualScenario.active(content) do
+      case selection(org, offerings, IndividualScenario.preselection(content, raw)) do
+        {:error, :invalid_preselection} when map_size(raw) > 0 ->
+          selection(org, offerings, Map.merge(raw, IndividualScenario.locked(content)))
+
+        result ->
+          result
+      end
+    else
+      selection(org, offerings, raw)
+    end
+  end
+
+  def catalog(%Organization{} = org, content) do
+    with {:ok, catalog} <- PublicCache.catalog(org.id, org.slug) do
+      {:ok, catalog_for_content(org.id, %{catalog | name: org.name}, content)}
+    end
+  end
+
+  def catalog(slug, content) do
+    with {:ok, catalog} <- Catalog.public_catalog(slug) do
+      {:ok, limit_catalog(catalog, content)}
+    end
+  end
+
+  def catalog_for_content(org, catalog, content) do
+    catalog = limit_catalog(catalog, content)
+
+    if content["form_type"] == "classic" do
+      policies =
+        Payments.public_policies(org, Enum.uniq(Enum.map(catalog.offerings, & &1.service.id)))
+
+      prepaid = MapSet.new(policies, & &1.service_id)
+
+      %{
+        catalog
+        | offerings:
+            Enum.reject(catalog.offerings, fn offer ->
+              offer.price_minor > 0 and MapSet.member?(prepaid, offer.service.id)
+            end)
+      }
+    else
+      catalog
+    end
+  end
+
+  def compact_catalog(catalog) do
+    offers = catalog.offerings
+
+    %{
+      slug: catalog.slug,
+      name: catalog.name,
+      branches: catalog_entities(offers, :branch),
+      categories: catalog_entities(offers, :category),
+      services:
+        catalog_entities(offers, :service) |> Enum.map(&Map.delete(&1, :public_description)),
+      performers:
+        catalog_entities(offers, :performer) |> Enum.map(&Map.delete(&1, :public_description)),
+      offers:
+        Enum.map(offers, fn offer ->
+          [
+            offer.branch.id,
+            offer.category.id,
+            offer.service.id,
+            offer.performer.id,
+            offer.duration_minutes,
+            offer.price_minor,
+            offer.currency
+          ]
+        end)
+    }
+  end
+
+  def catalog_detail(catalog, type, id, branch) do
+    field = if type == "service", do: :service, else: :performer
+
+    result =
+      Enum.find_value(catalog.offerings, fn offer ->
+        item = Map.fetch!(offer, field)
+        if item.id == id and offer.branch.id == branch, do: item
+      end)
+
+    Ritmica.Access.found(result)
+  end
+
+  defp catalog_entities(offers, key) do
+    offers |> Enum.map(&Map.fetch!(&1, key)) |> Enum.uniq_by(& &1.id)
+  end
+
+  def limit_catalog(catalog, content) do
+    %{
+      catalog
+      | offerings:
+          Enum.filter(catalog.offerings, fn offer ->
+            branch?(content, offer.branch.id) and IndividualScenario.allows?(content, offer)
+          end)
+    }
+  end
+
+  def branch?(%{"branch_ids" => [_ | _] = ids}, id), do: id in ids
+  def branch?(_, _), do: true
 
   def selection(org, offerings, raw) when is_map(raw) do
     types = %{"branch_id" => :branch, "service_id" => :service, "performer_id" => :performer}
@@ -95,12 +277,15 @@ defmodule Ritmica.Publication.PublishedForm do
 
   def allow_display(_, _, _), do: {:error, :origin_forbidden}
 
-  def return_to(slug, content, url) do
-    path = permanent_path(slug)
+  def return_to(slug, content, url, page \\ nil) do
+    path = scoped_path(slug, page, content)
 
     cond do
-      url in [nil, path, permanent_url(slug)] ->
+      url in [nil, path, base_url() <> path] ->
         {:ok, path}
+
+      is_binary(url) and known_target_path?(url, slug, page, content) ->
+        {:ok, url}
 
       is_binary(url) and byte_size(url) <= 2048 and safe_url?(url) and
           origin_of(url) in content["origins"] ->
@@ -111,36 +296,61 @@ defmodule Ritmica.Publication.PublishedForm do
     end
   end
 
-  def permanent_path(slug), do: "/public/" <> slug <> "/form"
+  defp scoped_path(slug, page, %{"target_key" => key}),
+    do: permanent_path(slug, page) <> "/l/" <> key
 
-  def permanent_url(slug) do
-    base_url() <> permanent_path(slug)
+  defp scoped_path(slug, page, _), do: permanent_path(slug, page)
+
+  defp known_target_path?(url, slug, page, content) do
+    links = get_in(IndividualScenario.active(content) || %{}, ["links"]) || %{}
+
+    Enum.any?(Map.keys(links), fn key ->
+      url == scoped_path(slug, page, %{"target_key" => key})
+    end)
   end
+
+  def permanent_path(slug, page \\ nil)
+
+  def permanent_path(slug, %Page{slug: form_slug}) when form_slug != "form",
+    do: "/public/" <> slug <> "/f/" <> form_slug
+
+  def permanent_path(slug, _), do: "/public/" <> slug <> "/form"
+
+  def permanent_url(slug, page \\ nil), do: base_url() <> permanent_path(slug, page)
+
+  def address_url(address, %Page{slug: "form"}), do: address
+
+  def address_url(address, %Page{slug: slug}),
+    do: String.replace_suffix(address, "/form", "/f/" <> slug)
 
   def base_url, do: Application.get_env(:ritmica, :public_base_url, "https://ritmica.local")
 
-  def subdomain_slug(host) when is_binary(host) do
-    root = Application.get_env(:ritmica, :public_domain, "ritmica.local") |> String.downcase()
+  def canonical_host?(host) do
     host = String.downcase(host)
-    base = URI.parse(base_url()).host
+    canonical = String.downcase(URI.parse(base_url()).host || "")
 
-    case SiteAddresses.resolve(host) do
-      {:ok, slug} -> {:ok, slug}
-      _ -> legacy_subdomain_slug(host, root, base)
+    host == canonical or
+      host in Application.get_env(:ritmica, :public_request_hosts, [])
+  end
+
+  def subdomain_slug(host, legacy? \\ true) when is_binary(host) do
+    SiteAddresses.resolve(String.downcase(host), legacy?)
+  end
+
+  def normalize_origin(value) when is_binary(value) do
+    if String.valid?(value) do
+      value = String.trim(value)
+
+      with true <- safe_url?(value),
+           {:ok, %URI{path: nil, query: nil, fragment: nil}} <- URI.new(value) do
+        origin_of(value)
+      else
+        _ -> nil
+      end
     end
   end
 
-  defp legacy_subdomain_slug(host, root, base) do
-    case String.split(host, ".", parts: 2) do
-      [slug, ^root] when host != base ->
-        if Regex.match?(~r/\A[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\z/, slug),
-          do: {:ok, slug},
-          else: {:error, :not_found}
-
-      _ ->
-        {:error, :not_found}
-    end
-  end
+  def normalize_origin(_), do: nil
 
   def origin_of(url) do
     case URI.new(url) do
@@ -232,7 +442,7 @@ defmodule Ritmica.Publication.PublishedForm do
            from(s in Session,
              where:
                s.organization_id == ^org and s.id == ^id and
-                 is_nil(s.cancelled_at)
+                 is_nil(s.cancelled_at) and s.public_booking_mode == :online
            )
          ) do
       %Session{} = session ->

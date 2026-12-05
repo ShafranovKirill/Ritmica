@@ -348,6 +348,34 @@ defmodule RitmicaWeb.OperatorLive do
     if String.contains?(address, "@"), do: Ritmica.Mail.mask(address), else: "Проверьте email"
   end
 
+  defp registry_link(base, params) do
+    query =
+      if params["return_tab"] == "drafts", do: %{"tab" => "drafts"}, else: %{}
+
+    query =
+      case search_term(%{"q" => params["return_q"]}) do
+        "" -> query
+        term -> Map.put(query, "q", term)
+      end
+
+    with_query(base, query)
+  end
+
+  defp registry_context(params) do
+    case search_term(params) do
+      "" -> %{}
+      term -> %{"return_tab" => list_tab(params), "return_q" => term}
+    end
+  end
+
+  defp organization_tab(id, tab, params) do
+    query = params |> Map.take(~w(return_tab return_q)) |> Map.put("tab", tab)
+    with_query("/operator/organizations/#{id}", query)
+  end
+
+  defp with_query(base, query) when map_size(query) == 0, do: base
+  defp with_query(base, query), do: base <> "?" <> URI.encode_query(query)
+
   defp search_term(%{"q" => term}) when is_binary(term), do: String.slice(term, 0, 160)
   defp search_term(_), do: ""
 

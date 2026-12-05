@@ -8,11 +8,14 @@ defmodule RitmicaWeb.StoresLive do
 
   @impl true
   def mount(_, _, socket),
-    do: {:ok, assign(socket, data: nil, draft: %{}, error: nil, notice: nil)}
+    do: {:ok, assign(socket, data: nil, draft: %{}, error: nil, field_errors: %{}, notice: nil)}
 
   @impl true
   def handle_params(%{"org" => org}, _, socket) do
-    {:noreply, socket |> assign(org: id(org), draft: %{}, error: nil, notice: nil) |> refresh()}
+    {:noreply,
+     socket
+     |> assign(org: id(org), draft: %{}, error: nil, field_errors: %{}, notice: nil)
+     |> refresh()}
   end
 
   @impl true
@@ -90,9 +93,29 @@ defmodule RitmicaWeb.StoresLive do
 
   defp command(_, _, socket), do: socket
 
-  defp write(socket, values, {:ok, _}),
-    do: socket |> assign(notice: "Операция сохранена.", error: nil, draft: values) |> refresh()
+  defp write(socket, _values, {:ok, _}),
+    do:
+      socket
+      |> assign(notice: "Операция сохранена.", error: nil, field_errors: %{}, draft: %{})
+      |> refresh()
+
+  defp write(socket, values, {:error, %Ecto.Changeset{errors: errors}} = result) do
+    fields = RitmicaWeb.AdminFields.errors(result)
+
+    fields =
+      case errors[:account_ref] do
+        {_, opts} ->
+          if opts[:validation] == :format,
+            do: Map.put(fields, "account_ref", "Введите от 1 до 30 цифр."),
+            else: fields
+
+        _ ->
+          fields
+      end
+
+    assign(socket, error: nil, field_errors: fields, notice: nil, draft: values)
+  end
 
   defp write(socket, values, {:error, reason}),
-    do: assign(socket, error: message(reason), notice: nil, draft: values)
+    do: assign(socket, error: message(reason), field_errors: %{}, notice: nil, draft: values)
 end

@@ -39,10 +39,10 @@
             </div>
             <form id="finance-register-store" phx-submit="register-store" class="finance-form">
               <h3>Подключить магазин</h3>
-              <.field name="values[provider]" label="Провайдер" value={@draft["provider"] || "yookassa"} required />
-              <.field name="values[account_ref]" label="Номер магазина продавца" value={@draft["account_ref"]} inputmode="numeric" required />
-              <.field name="values[secret_ref]" label="Имя переменной с ключом" placeholder="RITMICA_PAYMENT_SECRET_…" autocomplete="off" required />
-              <.field name="values[mode]" type="select" label="Режим" value={@draft["mode"] || "test"} options={[{"Тестовый", "test"}, {"Рабочий", "live"}]} />
+              <.field name="values[provider]" label="Провайдер" value={@draft["provider"] || "yookassa"} error={@field_errors["provider"]} required />
+              <.field name="values[account_ref]" label="Номер магазина продавца" value={@draft["account_ref"]} inputmode="numeric" error={@field_errors["account_ref"]} required />
+              <.field name="values[secret_ref]" label="Имя переменной с ключом" placeholder="RITMICA_PAYMENT_SECRET_…" autocomplete="off" error={@field_errors["secret_ref"]} required />
+              <.field name="values[mode]" type="select" label="Режим" value={@draft["mode"] || "test"} error={@field_errors["mode"]} options={[{"Тестовый", "test"}, {"Рабочий", "live"}]} />
               <.field name="values[fiscal]" type="select" label="Фискализация" value={@draft["fiscal"] || "manual"} options={[{"Вручную", "manual"}, {"У провайдера", "provider"}]} />
               <.field name="values[vat]" type="number" label="Код НДС для провайдера" value={@draft["vat"]} min="1" max="12" />
               <button class="work-button work-primary" phx-disable-with="Сохраняем…">Зарегистрировать магазин</button>

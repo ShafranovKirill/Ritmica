@@ -379,8 +379,17 @@ defmodule RitmicaWeb.GrowthLive do
 
   defp nonempty(params), do: Map.reject(params, fn {_, v} -> v in [nil, ""] end)
 
-  defp client_path(org, client),
-    do: OperationsLive.path(org, :clients, client.branch_id, %{"client" => client.id})
+  defp client_path(%{org: org, branch: branch, section: section}, client, params) do
+    context =
+      params
+      |> Map.take(@criteria ++ ~w(segment after))
+      |> Map.new(fn {key, value} -> {"crm_" <> key, value} end)
+      |> Map.put("crm_section", to_string(section))
+      |> Map.put("client", client.id)
+
+    context = if branch, do: Map.put(context, "crm_branch", branch.id), else: context
+    OperationsLive.path(org.id, :clients, client.branch_id, context)
+  end
 
   defp category(categories, id),
     do: Enum.find_value(categories, "Без категории", &(&1.id == id && &1.name))

@@ -37,6 +37,14 @@ defmodule RitmicaWeb.GroupsLive do
       URI.encode_query(Map.take(params, @journal_params))
   end
 
+  defp session_return(data, %{"from" => "day-overview"}) do
+    RitmicaWeb.DayOverviewLive.path(data.org.id, data.branch.id)
+  end
+
+  defp session_return(data, params) do
+    if params["from"] == "journal" or not manager?(data.org), do: journal_path(data, params)
+  end
+
   attr(:sheet, :boolean, required: true)
   attr(:session, :boolean, default: false)
   attr(:focus, :string, default: nil)

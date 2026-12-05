@@ -566,7 +566,8 @@ defmodule RitmicaWeb.WorkplaceLive do
     |> Map.merge(
       Map.take(
         assigns.params,
-        ~w(from_conversion conversion_branch connection from to before client_q client_cursor client_tab client_before)
+        ~w(from_conversion conversion_branch connection from to before) ++
+          OperationsLive.CustomerCard.visit_keys()
       )
     )
   end
@@ -596,12 +597,22 @@ defmodule RitmicaWeb.WorkplaceLive do
          %{session_id: id, starts_at: starts},
          %{"from_group" => origin} = params
        )
-       when not is_nil(id) and origin in ["1", "journal"] do
+       when not is_nil(id) and origin in ["1", "journal", "day-overview"] do
     context = Map.put_new(Map.take(params, @journal_params), "day", DateTime.to_date(starts))
 
-    if origin == "journal",
-      do: GroupsLive.from_journal(org.id, branch.id, id, context),
-      else: GroupsLive.session_path(org.id, branch.id, id, Map.take(context, ["day"]))
+    case origin do
+      "journal" ->
+        GroupsLive.from_journal(org.id, branch.id, id, context)
+
+      "day-overview" ->
+        GroupsLive.session_path(org.id, branch.id, id, %{
+          "day" => context["day"],
+          "from" => origin
+        })
+
+      "1" ->
+        GroupsLive.session_path(org.id, branch.id, id, Map.take(context, ["day"]))
+    end
   end
 
   defp group_return(_, _, _, _), do: nil
@@ -659,6 +670,8 @@ defmodule RitmicaWeb.WorkplaceLive do
   defp calendar_data(actor, org, branch, day, view, filters, rows, groups) do
     with {:ok, %{people: people, windows: windows, working_windows: working_windows}} <-
            calendar_windows(actor, org, branch, day, view, filters) do
+      staff_ids = MapSet.new(people, & &1.id)
+
       people =
         if view == "list",
           do: [],
@@ -682,7 +695,18 @@ defmodule RitmicaWeb.WorkplaceLive do
          earliest:
            calendar_time(DateTime.add(now, branch.booking_notice_minutes, :minute), branch),
          lastDay: Date.to_iso8601(Date.add(today, branch.booking_horizon_days)),
-         resources: Enum.map(people, &%{id: to_string(&1.id), title: &1.name}),
+         resources:
+           Enum.map(people, fn person ->
+             %{
+               id: to_string(person.id),
+               title: person.name,
+               extendedProps: %{
+                 position: RitmicaWeb.StaffScheduleDialog.label(person),
+                 scheduleActions:
+                   org.role in [:owner, :admin] && MapSet.member?(staff_ids, person.id)
+               }
+             }
+           end),
          workingWindows: Enum.map(working_windows, &calendar_window(&1, branch)),
          windows:
            Enum.map(windows, fn window ->

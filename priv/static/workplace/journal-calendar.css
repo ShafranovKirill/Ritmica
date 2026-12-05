@@ -5,6 +5,8 @@
   display:flex; align-items:center; padding-inline:.55rem; overflow:hidden; white-space:nowrap;
 }
 .journal-free-pointer .ec-event-body { overflow:hidden; text-overflow:ellipsis; }
+body:has(dialog:modal) .journal-calendar { pointer-events:none; }
+body:has(dialog:modal) .journal-calendar .ec-pointer { display:none; }
 .journal-window-control:not(:focus-visible) { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
 .journal-window-control:focus-visible { background:var(--accent); color:var(--ink); border:0; padding:.25rem .4rem; }
 .journal-slot-menu {

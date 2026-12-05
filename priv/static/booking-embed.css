@@ -1,0 +1,93 @@
+html.ritmica-booking-open { overflow: hidden; }
+
+[data-ritmica-booking] > button,
+[data-ritmica-booking] dialog button {
+  min-height: 44px;
+  min-width: 44px;
+  font: inherit;
+  cursor: pointer;
+}
+
+[data-ritmica-booking][data-ritmica-style="floating"] > button {
+  position: fixed;
+  z-index: 20;
+  padding: .6rem 1.1rem;
+  color: var(--ritmica-ink);
+  background: var(--ritmica-button);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+}
+
+[data-ritmica-corner="bottom-right"] > button,
+[data-ritmica-corner="top-right"] > button { right: 1rem; }
+[data-ritmica-corner="bottom-left"] > button,
+[data-ritmica-corner="top-left"] > button { left: 1rem; }
+[data-ritmica-corner="bottom-right"] > button,
+[data-ritmica-corner="bottom-left"] > button { bottom: calc(1rem + var(--ritmica-offset, 0px)); }
+[data-ritmica-corner="top-right"] > button,
+[data-ritmica-corner="top-left"] > button { top: calc(1rem + var(--ritmica-offset, 0px)); }
+
+[data-ritmica-panel] dialog {
+  box-sizing: border-box;
+  width: min(calc(100% - 1rem), 38rem);
+  height: 100dvh;
+  max-width: 100%;
+  max-height: 100dvh;
+  margin: 0 0 0 auto;
+  padding: .5rem;
+  border: 0;
+  overflow: hidden;
+}
+
+[data-ritmica-panel="left"] dialog { margin: 0 auto 0 0; }
+[data-ritmica-panel] dialog::backdrop { background: rgb(0 0 0 / 48%); }
+[data-ritmica-panel] dialog form { display: flex; justify-content: flex-end; }
+[data-ritmica-panel] dialog iframe {
+  display: block;
+  width: 100%;
+  height: calc(100% - 44px);
+  border: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-ritmica-motion="on"] dialog[open] { animation: ritmica-appear 180ms ease-out; }
+}
+
+@keyframes ritmica-appear { from { opacity: 0; } }
+
+.ritmica-placement-preview {
+  margin: 0;
+  min-height: 100dvh;
+  background: #f5f6f8;
+}
+
+.ritmica-placement-preview [data-ritmica-booking] > a {
+  display: inline-block;
+  margin: 1rem;
+  color: #18202a;
+  font: 1rem system-ui, sans-serif;
+}
+
+[data-ritmica-panel] dialog form {
+  margin: 0;
+}
+
+[data-ritmica-panel] dialog form button {
+  padding: .5rem .75rem;
+  color: #18202a;
+  background: #fff;
+  border: 1px solid #8a939e;
+  border-radius: 10px;
+  font: 600 .875rem system-ui, sans-serif;
+}
+
+[data-ritmica-panel] dialog form button:focus-visible {
+  outline: 2px solid #2457c5;
+  outline-offset: -3px;
+}
+
+iframe[data-ritmica-inline] {
+  display: block;
+  width: 100%;
+  border: 0;
+}

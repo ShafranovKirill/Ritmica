@@ -13,7 +13,7 @@
 .finance-table { width: 100%; border-collapse: collapse; text-align: start; white-space: nowrap; }
 .finance-table th, .finance-table td { padding: .75rem .9rem; border-bottom: 1px solid var(--border); text-align: start; }
 .finance-table th { font-weight: 600; color: var(--muted); }
-.finance-table .finance-number { text-align: end; font-variant-numeric: tabular-nums; }
+.finance-table .finance-number { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .finance-sheet { width: min(100vw, 34rem); }
 .finance-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .85rem; margin: 0; }
 .finance-summary div { padding: .75rem; border: 1px solid var(--border); border-radius: .65rem; }

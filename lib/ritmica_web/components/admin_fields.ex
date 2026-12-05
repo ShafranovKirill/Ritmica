@@ -25,23 +25,38 @@ defmodule RitmicaWeb.AdminFields do
   attr(:type, :string, default: "text")
   attr(:options, :list, default: [])
   attr(:error, :string, default: nil)
+  attr(:hint_id, :string, default: nil)
 
   attr(:rest, :global,
     include: ~w(min max step maxlength autocomplete inputmode placeholder list required)
   )
 
   def field(assigns) do
+    assigns =
+      assign(
+        assigns,
+        :error_id,
+        assigns.error && Phoenix.HTML.Form.input_id(nil, assigns.name) <> "-error"
+      )
+
+    assigns =
+      assign(
+        assigns,
+        :described_by,
+        Enum.join(Enum.reject([assigns.hint_id, assigns.error_id], &is_nil/1), " ")
+      )
+
     ~H"""
     <label class="work-field">
       <span>{@label}</span>
-      <SaladUI.Textarea.textarea :if={@type == "textarea"} name={@name} value={@value} aria-invalid={@error && "true"} {@rest} />
-      <select :if={@type == "select"} name={@name} aria-invalid={@error && "true"} {@rest}>
+      <SaladUI.Textarea.textarea :if={@type == "textarea"} name={@name} value={@value} aria-label={@error && @label} aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />
+      <select :if={@type == "select"} name={@name} aria-label={@error && @label} aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest}>
         <option :for={{label, value} <- @options} value={value} selected={to_string(@value) == to_string(value)}>
           {label}
         </option>
       </select>
-      <SaladUI.Input.input :if={@type not in ["textarea", "select"]} type={@type} name={@name} value={@value} aria-invalid={@error && "true"} {@rest} />
-      <span :if={@error} class="admin-error">{@error}</span>
+      <SaladUI.Input.input :if={@type not in ["textarea", "select"]} type={@type} name={@name} value={@value} aria-label={@error && @label} aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />
+      <span :if={@error} id={@error_id} class="admin-error" role="alert">{@error}</span>
     </label>
     """
   end

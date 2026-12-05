@@ -3,24 +3,29 @@ defmodule Ritmica.ClientLogin.Session do
   import Ecto.Query
   import Ecto.Changeset
 
-  alias Ritmica.{Access, Analytics, Catalog, Publication, Repo}
+  alias Ritmica.{Access, Analytics, Repo}
   alias Ritmica.Channels.Tokens
   alias Ritmica.ClientLogin.{Attempt, Flow}
   alias Ritmica.Identity.Account
+  alias Ritmica.Publication.PublishedForm
 
   @flow_seconds 1800
 
   def begin(slug, attrs) do
-    Publication.with_form(slug, fn org, _version, content ->
-      with {:ok, return_to} <- Publication.return_to(org.slug, content, attrs["return_to"]),
-           {:ok, catalog} <- Catalog.public_catalog(org.slug),
+    PublishedForm.with_version(slug, fn org, page, version ->
+      content = version.content
+
+      with {:ok, return_to} <-
+             PublishedForm.return_to(org.slug, content, attrs["return_to"], page),
+           {:ok, catalog} <- PublishedForm.catalog(org.slug, content),
            {:ok, selection} <-
-             Publication.selection(org.id, catalog.offerings, Map.get(attrs, "selection", %{})) do
+             PublishedForm.selection(org.id, catalog.offerings, Map.get(attrs, "selection", %{})) do
         token = Tokens.generate()
 
         with {:ok, flow} <-
                Repo.insert(%Flow{
                  organization_id: org.id,
+                 form_id: page.id,
                  token_hash: Tokens.hash(token),
                  return_to: return_to,
                  selection: selection,
@@ -40,31 +45,64 @@ defmodule Ritmica.ClientLogin.Session do
 
   def with_flow(slug, token, callback, mode \\ :active)
 
-  def with_flow(slug, token, callback, :recovery) do
-    Publication.with_form(slug, fn org, _, content ->
-      with {:ok, flow} <- load(org.id, token, "email_recovery"), do: callback.(flow, org, content)
+  def with_flow(ref, token, callback, :recovery) do
+    with_version(
+      ref,
+      token,
+      fn flow, org, _, version ->
+        callback.(flow, org, version.content)
+      end,
+      "email_recovery"
+    )
+  end
+
+  def with_flow(ref, token, callback, :active) do
+    with_version(ref, token, fn flow, org, _, version ->
+      callback.(flow, org, version.content)
     end)
   end
 
-  def with_flow(slug, token, callback, :active) do
-    Publication.with_form(slug, fn org, _, content ->
-      with {:ok, flow} <- load(org.id, token), do: callback.(flow, org, content)
-    end)
+  def with_flow(ref, token, callback, :allow_paused) do
+    case PublishedForm.reference(ref) do
+      {slug, :legacy, nil} ->
+        Repo.transact(fn ->
+          with {:ok, org} <- Ritmica.Scheduling.Scope.public_organization(slug),
+               {:ok, page} <-
+                 Access.found(
+                   Repo.get_by(Ritmica.Publication.Page, organization_id: org.id, legacy: true)
+                 ),
+               {:ok, flow} <- load(org.id, token),
+               true <- matches_form?(flow, page) do
+            callback.(flow, org, nil)
+          else
+            false -> {:error, :not_found}
+            error -> error
+          end
+        end)
+
+      _ ->
+        with_flow(ref, token, callback, :active)
+    end
   end
 
-  def with_flow({slug, nil}, token, callback, :allow_paused),
-    do: with_flow(slug, token, callback, :allow_paused)
-
-  def with_flow({_, _} = form, token, callback, :allow_paused),
-    do: with_flow(form, token, callback, :active)
-
-  def with_flow(slug, token, callback, :allow_paused) do
-    Repo.transact(fn ->
-      with {:ok, org} <- Ritmica.Scheduling.Scope.public_organization(slug),
-           {:ok, flow} <- load(org.id, token) do
-        callback.(flow, org, nil)
+  def with_version(ref, token, callback, purpose \\ "booking") do
+    PublishedForm.with_version(ref, fn org, page, version ->
+      with {:ok, flow} <- load(org.id, token, purpose),
+           true <- matches_form?(flow, page) do
+        callback.(flow, org, page, version)
+      else
+        false -> {:error, :not_found}
+        error -> error
       end
     end)
+  end
+
+  defp matches_form?(%Flow{form_id: nil}, page), do: page.legacy
+  defp matches_form?(flow, page), do: flow.form_id == page.id
+
+  def active_form(flow) do
+    selector = if flow.form_id, do: {:id, flow.form_id}, else: :legacy
+    PublishedForm.active(flow.organization_id, selector)
   end
 
   def lock_flow(id) do

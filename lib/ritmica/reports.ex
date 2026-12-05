@@ -4,7 +4,7 @@ defmodule Ritmica.Reports do
 
   alias Ritmica.{Access, CRM, Repo}
   alias Ritmica.Reports.Finance
-  alias Ritmica.Scheduling.{Booking, Calendar, Occupancy, Rule}
+  alias Ritmica.Scheduling.{Booking, Calendar, Occupancy, Rule, Session}
 
   def branch(actor, org, id, %Date{} = start, %Date{} = stop) do
     Access.run_in_block(actor, org, :member, :reports_and_payroll, fn member ->
@@ -26,9 +26,9 @@ defmodule Ritmica.Reports do
     end)
   end
 
-  defp select_branches(branches, :all), do: {:ok, branches}
+  def select_branches(branches, :all), do: {:ok, branches}
 
-  defp select_branches(branches, [_ | _] = ids) do
+  def select_branches(branches, [_ | _] = ids) do
     selected = Enum.filter(branches, &(&1.id in ids))
 
     if MapSet.new(selected, & &1.id) == MapSet.new(ids),
@@ -36,7 +36,7 @@ defmodule Ritmica.Reports do
       else: {:error, :not_found}
   end
 
-  defp select_branches(_, _), do: {:error, :branches_required}
+  def select_branches(_, _), do: {:error, :branches_required}
 
   defdelegate cash_journal(actor, org, start, stop, time_zone), to: Finance
 
@@ -50,26 +50,10 @@ defmodule Ritmica.Reports do
   defp branch_report(branch, days) do
     {left, right} = bounds(days, branch)
 
-    cohort =
-      from(b in Booking,
-        where:
-          b.organization_id == ^branch.organization_id and
-            b.branch_id == ^branch.id and b.starts_at >= ^left and b.starts_at < ^right
-      )
+    cohort = cohort(branch, left, right)
 
     visits =
-      Repo.all(
-        from(b in cohort,
-          as: :visit,
-          where:
-            not b.payment_hold and
-              not exists(
-                from(child in Booking, where: child.rescheduled_from_id == parent_as(:visit).id)
-              ),
-          group_by: b.status,
-          select: {b.status, count(b.id)}
-        )
-      )
+      Repo.all(from(b in counted(cohort), group_by: b.status, select: {b.status, count(b.id)}))
       |> Map.new()
 
     revenue = Finance.revenue(from(b in cohort, select: b.id))
@@ -86,9 +70,45 @@ defmodule Ritmica.Reports do
     }
   end
 
+  def cohort(branch, left, right) do
+    from(b in Booking,
+      where:
+        b.organization_id == ^branch.organization_id and b.branch_id == ^branch.id and
+          b.starts_at >= ^left and b.starts_at < ^right
+    )
+  end
+
+  def counted(query) do
+    from(b in query,
+      as: :visit,
+      where:
+        not b.payment_hold and
+          not exists(
+            from(child in Booking, where: child.rescheduled_from_id == parent_as(:visit).id)
+          )
+    )
+  end
+
+  def attended(query) do
+    from(b in counted(query),
+      where: b.attendance == :arrived and b.status in [:confirmed, :completed]
+    )
+  end
+
   defdelegate revenue(booking_ids), to: Finance
 
   defp utilization(branch, days, left, right) do
+    {scheduled, occupied} =
+      utilization_by_day(branch, days, left, right)
+      |> Map.values()
+      |> Enum.reduce({0, 0}, fn {s, o}, {scheduled, occupied} ->
+        {scheduled + s, occupied + o}
+      end)
+
+    {div(scheduled, 60_000_000), div(occupied, 60_000_000)}
+  end
+
+  def utilization_by_day(branch, days, left, right) do
     first = Date.add(days.first, -1)
 
     rules =
@@ -118,7 +138,7 @@ defmodule Ritmica.Reports do
                  )
                ) or
                  exists(
-                   from(s in Ritmica.Scheduling.Session,
+                   from(s in Session,
                      join: b in Booking,
                      on: b.session_id == s.id,
                      where:
@@ -129,31 +149,48 @@ defmodule Ritmica.Reports do
                  ))
         )
       )
-      |> Enum.group_by(& &1.performer_id, fn row ->
-        {DateTime.to_unix(row.starts_at, :microsecond),
-         DateTime.to_unix(row.ends_at, :microsecond)}
+      |> Enum.reduce(%{}, fn row, acc ->
+        first_day = Calendar.local_date(max_datetime(row.starts_at, left), branch)
+
+        last_day =
+          Calendar.local_date(
+            DateTime.add(min_datetime(row.ends_at, right), -1, :microsecond),
+            branch
+          )
+
+        interval =
+          {DateTime.to_unix(row.starts_at, :microsecond),
+           DateTime.to_unix(row.ends_at, :microsecond)}
+
+        Enum.reduce(Date.range(first_day, last_day), acc, fn day, by_day ->
+          Map.update(by_day, {row.performer_id, day}, [interval], &[interval | &1])
+        end)
       end)
 
-    {scheduled_us, occupied_us} =
-      for {performer, schedule} <- rules,
-          day <- days,
-          range <- Calendar.working(branch, day, schedule),
-          reduce: {0, 0} do
-        {scheduled, busy} ->
-          {from, to} = range
+    for day <- days, into: %{} do
+      totals =
+        for {performer, schedule} <- rules,
+            range <- Calendar.working(branch, day, schedule),
+            reduce: {0, 0} do
+          {scheduled, busy} ->
+            {from, to} = range
 
-          use =
-            Enum.sum_by(Map.get(occupied, performer, []), fn {a, b} ->
-              max(0, min(to, b) - max(from, a))
-            end)
+            use =
+              Enum.sum_by(Map.get(occupied, {performer, day}, []), fn {a, b} ->
+                max(0, min(to, b) - max(from, a))
+              end)
 
-          {scheduled + to - from, busy + use}
-      end
+            {scheduled + to - from, busy + use}
+        end
 
-    {div(scheduled_us, 60_000_000), div(occupied_us, 60_000_000)}
+      {day, totals}
+    end
   end
 
-  defp totals(branches) do
+  defp min_datetime(a, b), do: if(DateTime.before?(a, b), do: a, else: b)
+  defp max_datetime(a, b), do: if(DateTime.before?(a, b), do: b, else: a)
+
+  def totals(branches) do
     minutes = Enum.sum_by(branches, & &1.scheduled_minutes)
     occupied = Enum.sum_by(branches, & &1.occupied_minutes)
 
@@ -177,7 +214,7 @@ defmodule Ritmica.Reports do
     }
   end
 
-  defp bounds(days, branch) do
+  def bounds(days, branch) do
     {left, _} = Calendar.bounds(days.first, branch)
     {_, right} = Calendar.bounds(days.last, branch)
     {left, right}

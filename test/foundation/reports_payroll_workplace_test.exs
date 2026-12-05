@@ -45,18 +45,67 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     conn = staff_conn(s.owner, "reports-owner@example.test")
     assert {:ok, report, _} = live(conn, ReportsLive.path(org, :branch_report, branch, period))
+    branch_path = ReportsLive.path(org, :branch_report, branch, period)
+    network_path = ReportsLive.path(org, :network_report, branch, period)
+    payroll_path = ReportsLive.path(org, :payroll_calculation, branch)
+
+    assert has_element?(
+             report,
+             ~s(#work-sidebar-nav a[aria-label="Аналитика"][href="#{branch_path}"])
+           )
+
+    assert has_element?(
+             report,
+             ~s(#work-sidebar-nav a[aria-label="Расчёт зарплат"][href="#{payroll_path}"])
+           )
+
+    assert has_element?(
+             report,
+             ~s(#work-sidebar-nav details[open] a[aria-current="page"]),
+             "Отчёт по филиалу"
+           )
+
+    refute has_element?(report, ".work-tabs a", "Правила расчёта")
+    refute render(report) =~ "Отчёты и зарплаты"
+
     assert render(element(report, "#report-revenue tbody")) =~ "3 000 ₽"
     assert render(element(report, "#report-revenue tbody")) =~ "1 500 ₽"
     assert render(element(report, ".report-metrics")) =~ "8,3 %"
     assert has_element?(report, ".report-breakdown div", "Завершённые")
 
-    assert {:ok, network, _} = live(conn, ReportsLive.path(org, :network_report, branch, period))
+    detail_path =
+      ReportsLive.path(org, :branch_report, branch, Map.put(period, "detail", "revenue"))
+
+    render_click(element(report, ".report-metrics a", "Выручка"))
+    assert_patch(report, detail_path)
+    assert has_element?(report, "#report-visit-details tbody tr", "№#{completed}")
+    assert has_element?(report, "#report-visit-details tbody tr", "№#{cancelled}")
+    refute has_element?(report, "#report-trend")
+    render_click(element(report, "#analytics-detail a", "Вернуться к показателям"))
+    assert_patch(report, branch_path)
+    assert has_element?(report, "#report-trend")
+
+    assert has_element?(report, ~s(.work-tabs a[href="#{network_path}"]))
+    render_click(element(report, ".work-tabs a", "Сводка организации"))
+    assert_patch(report, network_path)
+    assert {:ok, network, _} = live(conn, network_path)
     assert render(element(network, "#report-network tfoot")) =~ "7,1 %"
     assert render(element(network, "#report-branch-#{other.id}")) =~ "0 %"
     assert render(element(network, "#report-branch-#{other.id}")) =~ "Нет данных"
     render_submit(network, "filters", Map.put(period, "branches", [to_string(branch)]))
     refute has_element?(network, "#report-branch-#{other.id}")
     assert render(element(network, "#report-network tfoot")) =~ "8,3 %"
+    subset = Map.put(period, "branches", [to_string(branch)])
+    assert_patch(network, ReportsLive.path(org, :network_report, branch, subset))
+    assert {:ok, reloaded, _} = live(conn, ReportsLive.path(org, :network_report, branch, subset))
+    refute has_element?(reloaded, "#report-branch-#{other.id}")
+    assert has_element?(reloaded, ~s(.work-tabs a[href="#{branch_path}"]))
+
+    assert has_element?(
+             reloaded,
+             ~s(#work-branch-menu a[href="#{ReportsLive.path(org, :network_report, other.id, subset)}"])
+           )
+
     assert render_submit(network, "filters", period) =~ "Выберите хотя бы один доступный филиал"
     assert has_element?(network, "#report-network tfoot", "8,3 %")
 
@@ -93,6 +142,8 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert {:ok, payroll, _} =
              live(conn, ReportsLive.path(org, :payroll_calculation, branch, period))
 
+    refute has_element?(payroll, ".work-tabs a", "Отчёт по филиалу")
+    assert has_element?(payroll, ".work-tabs a", "История расчётов")
     refute has_element?(payroll, "option", "Другой тренер")
     render_click(element(payroll, "button[phx-value-kind=bonus]"))
     render_click(element(payroll, "button[phx-value-kind=penalty]"))
@@ -141,11 +192,23 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     grant(s.owner, s.org, admin, :admin, [s.branch])
     admin_conn = staff_conn(admin, "reports-admin@example.test")
 
-    assert {:ok, _, html} =
+    assert {:ok, admin_report, html} =
              live(admin_conn, ReportsLive.path(org, :branch_report, branch, period))
 
     assert html =~ "Отчёт по филиалу"
     refute html =~ "История расчётов"
+
+    assert has_element?(
+             admin_report,
+             ~s(#work-sidebar-nav a[aria-label="Аналитика"][href="#{branch_path}"])
+           )
+
+    refute has_element?(
+             admin_report,
+             ~s(#work-sidebar-nav summary[aria-label="Подразделы: Аналитика"])
+           )
+
+    refute has_element?(admin_report, ~s(#work-sidebar-nav a[aria-label="Расчёт зарплат"]))
 
     for {section, bid} <- [
           network_report: branch,
@@ -168,5 +231,14 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     assert {:error, {:redirect, %{to: "/admin/sign-in"}}} =
              live(operator_conn, ReportsLive.path(org, :branch_report, branch, period))
+
+    assert {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:payments])
+    assert {:ok, _, disabled} = live(conn, branch_path)
+    assert disabled =~ "Раздел или филиал недоступен"
+
+    journal = "/admin/organizations/#{org}/branches/#{branch}/journal"
+    assert {:ok, disabled_journal, _} = live(conn, journal)
+    refute has_element?(disabled_journal, ~s(#work-sidebar-nav a[aria-label="Аналитика"]))
+    refute has_element?(disabled_journal, ~s(#work-sidebar-nav a[aria-label="Расчёт зарплат"]))
   end
 end

@@ -89,27 +89,22 @@ defmodule Ritmica.ClientLogin.Attempts do
            {:ok, attempt} <- attempt(flow, provider, state),
            expected when is_binary(expected) <- attempt.callback_hash,
            true <- Plug.Crypto.secure_compare(expected, Tokens.hash(token)),
-           {:ok, organization} <- Access.found(Repo.get(Organization, flow.organization_id)) do
-        case check_attempt(flow, organization, attempt, proof) do
-          {:ok, %{return_to: url} = result} ->
-            content =
-              case Publication.current(organization.id) do
-                {:ok, _, current} -> current
-                _ -> %{"origins" => []}
-              end
+           {:ok, organization} <- Access.found(Repo.get(Organization, flow.organization_id)),
+           {:ok, page, version} <- Ritmica.ClientLogin.Session.active_form(flow),
+           :ok <- allowed(provider, version.content),
+           {:ok, %{return_to: url} = result} <- check_attempt(flow, organization, attempt, proof) do
+        alias Ritmica.Publication.PublishedForm
 
-            path =
-              case Publication.return_to(organization.slug, content, url) do
-                {:ok, path} -> path
-                _ -> Publication.permanent_path(organization.slug)
-              end
+        path =
+          case PublishedForm.return_to(organization.slug, version.content, url, page) do
+            {:ok, path} -> path
+            _ -> PublishedForm.permanent_path(organization.slug, page)
+          end
 
-            {:ok, %{result | return_to: path}}
-
-          result ->
-            result
-        end
+        {:ok, %{result | return_to: path}}
       else
+        {:ok, {:rejected, _}} = result -> result
+        {:error, _} = error -> error
         _ -> {:error, :not_found}
       end
     end)

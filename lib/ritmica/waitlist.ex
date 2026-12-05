@@ -100,7 +100,7 @@ defmodule Ritmica.Waitlist do
     end)
   end
 
-  def overview(actor, org, branch) do
+  def overview(actor, org, branch, day \\ nil) do
     manage(actor, org, fn member ->
       with {:ok, _} <- Access.branch(member, branch) do
         {:ok,
@@ -126,10 +126,16 @@ defmodule Ritmica.Waitlist do
                to_date: e.to_date
              }
            )
+           |> for_day(day)
          )}
       end
     end)
   end
+
+  defp for_day(query, nil), do: query
+
+  defp for_day(query, %Date{} = day),
+    do: where(query, [entry], entry.from_date <= ^day and entry.to_date >= ^day)
 
   def close(actor, org, id) when is_integer(id) do
     manage(actor, org, fn member ->

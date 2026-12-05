@@ -8,8 +8,9 @@ defmodule Ritmica.Scheduling.Journal do
   alias Ritmica.Customers.Customer
   alias Ritmica.Identity.Account
   alias Ritmica.Identity.Membership
+  alias Ritmica.Organizations.Branch
   alias Ritmica.Payments.{Attempt, CertificateEntry, Share, Visit}
-  alias Ritmica.Scheduling.{Booking, Calendar, Event, Scope, Session}
+  alias Ritmica.Scheduling.{Booking, BookingTransition, Calendar, Event, Scope, Session}
 
   def list(actor, org, branch_id, %Date{} = day, view, filters \\ %{})
       when view in [:day, :week, :list] do
@@ -112,7 +113,7 @@ defmodule Ritmica.Scheduling.Journal do
         on: a.performer_id == p.id and a.organization_id == p.organization_id,
         where: a.branch_id == ^branch_id,
         order_by: [p.name, p.id],
-        select: %{id: p.id, name: p.name}
+        select: %{id: p.id, name: p.name, position: p.position, specialization: p.specialization}
       )
     )
   end
@@ -208,7 +209,7 @@ defmodule Ritmica.Scheduling.Journal do
              group_by: [p.id, service.id],
              select: %{
                session: s,
-               remaining: s.capacity - count(seat.id),
+               remaining: s.capacity - coalesce(sum(seat.seats), 0),
                trainer: p.name,
                service: service.name
              }
@@ -271,20 +272,31 @@ defmodule Ritmica.Scheduling.Journal do
       with {:ok, _} <- Scope.customer(scope, org, customer_id) do
         query =
           from(b in Booking,
+            join: branch in Branch,
+            on: branch.id == b.branch_id and branch.organization_id == b.organization_id,
             left_join: s in Session,
             on: s.id == b.session_id,
             where: b.organization_id == ^org and b.customer_id == ^customer_id,
+            left_join: visit in Visit,
+            on: visit.booking_id == b.id and visit.organization_id == b.organization_id,
             order_by: [desc: b.starts_at, desc: b.id],
-            select: {b, coalesce(s.performer_id, b.performer_id)}
+            select:
+              {b, coalesce(s.performer_id, b.performer_id), branch.name, branch.time_zone,
+               visit.status}
           )
 
+        now = DateTime.utc_now()
+
         {:ok,
-         Enum.map(Repo.all(query), fn {b, p} ->
+         Enum.map(Repo.all(query), fn {b, performer, branch, zone, pass_status} ->
+           {cancel, reschedule} = BookingTransition.customer_change_options(b, now)
+
            Map.take(b, [
              :id,
              :branch_id,
              :service_id,
              :session_id,
+             :seats,
              :status,
              :starts_at,
              :ends_at,
@@ -292,12 +304,36 @@ defmodule Ritmica.Scheduling.Journal do
              :currency,
              :rescheduled_from_id
            ])
-           |> Map.put(:performer_id, p)
+           |> Map.merge(%{
+             performer_id: performer,
+             branch_name: branch,
+             time_zone: zone,
+             change_deadline:
+               DateTime.add(
+                 b.starts_at,
+                 -(b.terms["policy"]["cancellation_notice_minutes"] || 0),
+                 :minute
+               ),
+             can_cancel: cancel,
+             can_reschedule: reschedule,
+             pass_status: pass_status,
+             payment_reference: pending_payment(b),
+             payment_hold: b.payment_hold
+           })
            |> Map.put(:service_name, b.terms["service_name"])
          end)}
       end
     end)
   end
+
+  defp pending_payment(%{payment_hold: true, organization_id: org, id: id}) do
+    case Ritmica.Payments.public_result(org, [id]) do
+      {:ok, %{payment_reference: reference}} -> reference
+      _ -> nil
+    end
+  end
+
+  defp pending_payment(_), do: nil
 
   def booking_history(actor, org, booking_id) do
     Access.run(actor, org, :member, fn member ->

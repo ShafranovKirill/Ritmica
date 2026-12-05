@@ -159,16 +159,39 @@ defmodule Ritmica.WorkplaceAccessTest do
     refute has_element?(view, "select[name=payment_status]")
   end
 
+  test "an owner opens the journal directly and chooses a branch when another is added" do
+    s = studio("owner-entry")
+    conn = staff_conn(s.owner, "owner-entry@example.test")
+    organization = "/admin/organizations/#{s.org.id}"
+    journal = "#{organization}/branches/#{s.branch.id}/journal"
+
+    assert {:error, {:redirect, %{to: ^journal}}} = live(conn, "/admin")
+
+    second = add_branch(s, "Another branch")
+    assert {:error, {:redirect, %{to: ^organization}}} = live(conn, "/admin")
+    assert {:ok, _, html} = live(conn, organization)
+    assert html =~ s.branch.name
+    assert html =~ second.name
+
+    business(s.operator, "second-owner-entry", s.owner)
+    assert {:ok, _, html} = live(conn, "/admin")
+    assert html =~ "second-owner-entry"
+    refute html =~ "Токен приглашения"
+  end
+
   test "an invitation shows only its authorized summary and reopens an accepted workplace" do
     s = studio("workplace-invite")
     target = account("Invited desk")
     wrong = account("Another desk")
     grant(s.owner, s.org, wrong, :admin, [s.branch])
+    business(s.operator, "existing-workplace", target)
 
     assert {:ok, %{token: token}} =
              Identity.invite(s.owner.id, s.org.id, target.id, :admin, [s.branch.id])
 
-    guest = Plug.Test.init_test_session(build_conn(), %{"workplace_invite" => token})
+    guest = get(build_conn(), "/admin/invite", %{"token" => token})
+    assert redirected_to(guest) == "/admin"
+    assert Plug.Conn.get_session(guest, "workplace_invite") == token
     assert html_response(get(guest, "/admin/sign-in"), 200) =~ "Приглашение"
     assert html_response(get(guest, "/admin/sign-in"), 200) =~ s.branch.name
 
@@ -185,9 +208,13 @@ defmodule Ritmica.WorkplaceAccessTest do
     target_conn = staff_conn(target, "invited-desk@example.test", %{"workplace_invite" => token})
     assert {:ok, _, html} = live(target_conn, "/admin")
     assert html =~ "Принять приглашение"
-    assert {:ok, _} = Identity.accept_invitation(target.id, token)
+    journal = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
+    accepted = post(target_conn, "/admin/invitation")
+    assert redirected_to(accepted) == journal
+    refute Plug.Conn.get_session(accepted, "workplace_invite")
     assert {:ok, _, html} = live(target_conn, "/admin")
     assert html =~ "Открыть кабинет"
+    assert redirected_to(post(target_conn, "/admin/invitation")) == journal
   end
 
   test "operator resumes the contacts wizard and a repeated creation yields one studio" do

@@ -11,6 +11,7 @@ defmodule Ritmica.Scheduling do
     Command,
     Journal,
     Occupancy,
+    OnlineHours,
     Offers,
     Projection,
     Recurrence,
@@ -22,13 +23,7 @@ defmodule Ritmica.Scheduling do
 
   def list_rules(actor, org, branch_id, performer_id) when is_integer(performer_id) do
     scoped_schedule(actor, org, branch_id, performer_id, :read, fn branch ->
-      {:ok,
-       Repo.all(
-         from(r in Rule,
-           where: r.branch_id == ^branch.id and r.performer_id == ^performer_id,
-           order_by: r.id
-         )
-       )}
+      list_branch_rules(branch, performer_id)
     end)
   end
 
@@ -54,6 +49,163 @@ defmodule Ritmica.Scheduling do
         {:ok, rule}
       end
     end)
+  end
+
+  def change_workdays(actor, org, branch, performer, operation, days, shifts, breaks)
+      when operation in [:add, :edit, :remove] do
+    days = Enum.uniq(days)
+
+    with true <- days != [] and length(days) <= 62 and Enum.all?(days, &is_struct(&1, Date)),
+         true <- operation != :edit or length(days) == 1,
+         :ok <- validate_working_hours(operation, shifts, breaks) do
+      manage_workdays(actor, org, branch, performer, fn branch, rules ->
+        with true <-
+               Enum.all?(days, fn day ->
+                 Calendar.working(branch, day, rules) == [] == (operation == :add)
+               end),
+             {:ok, _} <-
+               replace_workdays(actor, branch, performer, rules, days, operation, shifts, breaks),
+             true <- bookings_fit?(branch, performer, rules, days) do
+          {:ok, :saved}
+        else
+          false -> {:error, :workday_conflict}
+          error -> error
+        end
+      end)
+    else
+      false -> {:error, :invalid_workdays}
+      {:error, _} = error -> error
+    end
+  end
+
+  def set_online_hours(actor, org, branch, performer, day, minutes, range \\ {0, 1440})
+
+  def set_online_hours(actor, org, branch, performer, %Date{} = day, minutes, {from, to} = range)
+      when is_integer(from) and is_integer(to) and from >= 0 and from < to and to <= 1440 do
+    manage_workdays(actor, org, branch, performer, fn branch, rules ->
+      allowed = MapSet.new(OnlineHours.working_minutes(branch, day, rules))
+
+      if Enum.all?(minutes, &(&1 >= from and &1 < to and MapSet.member?(allowed, &1))) do
+        with {:ok, entry} <-
+               OnlineHours.put(branch, performer, day, Enum.sort(Enum.uniq(minutes)), range),
+             {:ok, _} <- Audit.record(actor, org, "schedule.online_hours_saved", entry.id) do
+          {:ok, entry}
+        end
+      else
+        {:error, :invalid_workdays}
+      end
+    end)
+  end
+
+  def set_online_hours(_, _, _, _, _, _, _), do: {:error, :invalid_workdays}
+
+  defp manage_workdays(actor, org, branch, performer, change) do
+    Access.run_locked(actor, org, :member, "FOR SHARE", fn
+      %{role: role} when role in [:owner, :admin] ->
+        scoped_schedule(actor, org, branch, performer, :write, fn branch ->
+          with {:ok, rules} <- list_rules(actor, org, branch.id, performer),
+               do: change.(branch, rules)
+        end)
+
+      _ ->
+        {:error, :forbidden}
+    end)
+  end
+
+  defp validate_working_hours(:remove, _, _), do: :ok
+
+  defp validate_working_hours(_, shifts, breaks) do
+    bounds = Enum.map(shifts, &workday_interval/1)
+
+    conflict =
+      bounds
+      |> Enum.with_index()
+      |> Enum.find_value(fn {{start, finish}, index} ->
+        if Enum.any?(Enum.take(bounds, index), fn {left, right} ->
+             start < right and left < finish
+           end),
+           do: index
+      end)
+
+    cond do
+      conflict != nil ->
+        {:error, {:overlapping_shift, conflict}}
+
+      bounds != [] and
+          Enum.all?(breaks, fn times ->
+            {start, finish} = workday_interval(times)
+            Enum.any?(bounds, fn {left, right} -> left <= start and finish <= right end)
+          end) ->
+        :ok
+
+      true ->
+        {:error, :invalid_workdays}
+    end
+  end
+
+  defp workday_interval({from, to}) do
+    {start, _} = Time.to_seconds_after_midnight(from)
+    {finish, _} = Time.to_seconds_after_midnight(to)
+    {start, if(finish > start, do: finish, else: finish + 86_400)}
+  end
+
+  defp replace_workdays(actor, branch, performer, rules, days, operation, shifts, breaks) do
+    org = branch.organization_id
+    dated = Enum.filter(rules, &(&1.day in days))
+
+    attrs =
+      for day <- days, attrs <- workday_rules(day, operation, shifts, breaks), do: attrs
+
+    with {:ok, _} <-
+           run_workday_changes(dated, &delete_rule(actor, org, branch.id, performer, &1.id)),
+         do: run_workday_changes(attrs, &save_rule(actor, org, branch.id, performer, &1))
+  end
+
+  defp workday_rules(day, :remove, _, _), do: [%{kind: :closed, day: day}]
+
+  defp workday_rules(day, _, shifts, breaks) do
+    for {kind, intervals} <- [shift: shifts, break: breaks],
+        {starts, ends} <- intervals,
+        do: %{kind: kind, day: day, starts_at: starts, ends_at: ends}
+  end
+
+  defp run_workday_changes(items, action) do
+    Enum.reduce_while(items, {:ok, :saved}, fn item, acc ->
+      case action.(item) do
+        {:ok, _} -> {:cont, acc}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp bookings_fit?(branch, performer, old, days) do
+    {:ok, current} = list_branch_rules(branch, performer)
+    affected = MapSet.new(days ++ Enum.map(days, &Date.add(&1, 1)))
+    {first, _} = Calendar.bounds(Enum.min(affected, Date), branch)
+    {_, last} = Calendar.bounds(Enum.max(affected, Date), branch)
+
+    Repo.all(
+      from(o in Occupancy,
+        where:
+          o.branch_id == ^branch.id and o.performer_id == ^performer and o.active and
+            o.starts_at < ^last and o.ends_at > ^first,
+        select: {o.starts_at, o.ends_at}
+      )
+    )
+    |> Enum.all?(fn span ->
+      not Calendar.fits?(branch, span, &Calendar.working(branch, &1, old)) or
+        Calendar.fits?(branch, span, &Calendar.working(branch, &1, current))
+    end)
+  end
+
+  defp list_branch_rules(branch, performer) do
+    {:ok,
+     Repo.all(
+       from(r in Rule,
+         where: r.branch_id == ^branch.id and r.performer_id == ^performer,
+         order_by: r.id
+       )
+     )}
   end
 
   def add_workdays(actor, org, branch, performer, days, %Time{} = starts, %Time{} = ends) do
@@ -171,13 +323,25 @@ defmodule Ritmica.Scheduling do
     end)
   end
 
-  def public_availability(slug, branch_id, service_id, %Date{} = day, performer \\ :any) do
+  def public_availability(
+        slug,
+        branch_id,
+        service_id,
+        %Date{} = day,
+        performer \\ :any,
+        scope \\ :public
+      )
+      when scope in [:public, :classic] do
     Repo.transact(fn ->
       with {:ok, org} <- Scope.public_organization(slug),
            :ok <- Scope.allow_public(org.id) do
-        available(:public, org.id, branch_id, service_id, day, performer)
+        available(scope, org.id, branch_id, service_id, day, performer)
       end
     end)
+  end
+
+  def preview_availability(org, branch, service, %Date{} = day, performer) do
+    Repo.transact(fn -> available(:public, org, branch, service, day, performer) end)
   end
 
   defp available(scope, org, branch_id, service_id, day, performer, ignored \\ nil)
@@ -193,10 +357,13 @@ defmodule Ritmica.Scheduling do
 
         slots =
           offers
-          |> Enum.flat_map(&slots(branch, &1, day, now, ignored))
+          |> Enum.flat_map(&slots(branch, &1, day, now, ignored, scope))
           |> Enum.sort_by(&{DateTime.to_unix(&1.starts_at, :microsecond), &1.performer_id})
 
-        {:ok, %{slots: slots, sessions: sessions(branch, service_id, day, offers, now)}}
+        sessions =
+          if scope == :classic, do: [], else: sessions(branch, service_id, day, offers, now)
+
+        {:ok, %{slots: slots, sessions: sessions}}
       else
         {:ok, %{slots: [], sessions: []}}
       end
@@ -205,7 +372,7 @@ defmodule Ritmica.Scheduling do
 
   defp available(_, _, _, _, _, _, _), do: {:error, :invalid_selection}
 
-  defp slots(branch, offer, day, now, ignored) do
+  defp slots(branch, offer, day, now, ignored, scope) do
     read = fn date ->
       if ignored,
         do: Calendar.free(branch, offer.performer_id, date, ignored),
@@ -213,12 +380,16 @@ defmodule Ritmica.Scheduling do
     end
 
     today = read.(day)
-    step = branch.booking_step_minutes
 
     if today == [] do
       []
     else
-      0..1439//step
+      minutes =
+        if match?(%Membership{}, scope),
+          do: 0..1439//branch.booking_step_minutes,
+          else: OnlineHours.minutes(branch, offer.performer_id, day)
+
+      minutes
       |> Enum.flat_map(fn minute ->
         Calendar.local_times(day, Time.add(~T[00:00:00], minute, :minute), branch)
       end)
@@ -251,7 +422,8 @@ defmodule Ritmica.Scheduling do
           ) and
             s.branch_id == ^branch.id and s.service_id == ^service_id and
             s.performer_id in ^Map.keys(by_performer) and s.starts_at >= ^left and
-            s.starts_at < ^right and is_nil(s.cancelled_at)
+            s.starts_at < ^right and is_nil(s.cancelled_at) and
+            s.public_booking_mode == :online
       )
 
     query = Session.with_seat_count(query)

@@ -3,7 +3,7 @@ defmodule Ritmica.EmailIdentity do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{ClientLogin, EmailAudit, EmailChallenges, Identity, Mail, Publication, Repo}
+  alias Ritmica.{ClientLogin, EmailAudit, EmailChallenges, Identity, Mail, Repo}
   alias Ritmica.ClientLogin.Credential
   alias Ritmica.Identity.{Account, Invitation}
   alias Ritmica.Mail.Crypto
@@ -618,9 +618,16 @@ defmodule Ritmica.EmailIdentity do
         token,
         fn flow, organization, content ->
           if content["email_login"] == true do
-            case Publication.return_to(organization.slug, content, flow.return_to) do
-              {:ok, _} -> fun.(flow)
-              _ -> fun.(%{flow | return_to: Publication.permanent_path(organization.slug)})
+            with {:ok, page, _} <- Ritmica.ClientLogin.Session.active_form(flow) do
+              alias Ritmica.Publication.PublishedForm
+
+              case PublishedForm.return_to(organization.slug, content, flow.return_to, page) do
+                {:ok, _} ->
+                  fun.(flow)
+
+                _ ->
+                  fun.(%{flow | return_to: PublishedForm.permanent_path(organization.slug, page)})
+              end
             end
           else
             {:error, :provider_disabled}

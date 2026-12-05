@@ -1,6 +1,7 @@
+<% selected_staff = @filters[:performer_ids] || List.wrap(@filters[:performer_id]) %>
 <div id="workplace" phx-hook="Workplace">
   <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} performers={@performers} organization={@organization} branch={@branch} branches={@branches}
+    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} performers={@performers} selected_staff={selected_staff} organization={@organization} branch={@branch} branches={@branches}
       calendar_path={if @branch && @day && !@error, do: journal_path(@organization.id, @branch.id, journal_params(assigns))}
       day={@day} week_start={if @view == "week" && @day, do: period_start("week", @day)}
       section={if @live_action == :visit, do: :journal, else: @live_action} />
@@ -46,7 +47,6 @@
             <.link :if={is_tuple(@journal_result)} patch={visit_path(@organization.id, elem(@journal_result, 1), params)} class="work-inline-link">Открыть визит</.link>
             <button type="button" phx-click="dismiss-journal-result" aria-label="Скрыть сообщение">×</button>
           </div>
-          <% selected_staff = @filters[:performer_ids] || List.wrap(@filters[:performer_id]) %>
           <h1 class="work-sr-only" id="journal-heading" tabindex="-1">{journal_title(@organization.role)}</h1>
           <header class="journal-topline" aria-label="Управление расписанием">
             <button
@@ -215,27 +215,6 @@
                   Новая запись
                 </.link>
                 <.link
-                  :if={@organization.role != :performer}
-                  navigate={OperationsLive.path(@organization.id, :waitlist, @branch.id)}
-                  class="work-button work-outline"
-                >
-                  Лист ожидания
-                </.link>
-                <.link
-                  :if={@organization.role != :performer}
-                  navigate={
-                    OperationsLive.path(
-                      @organization.id,
-                      :windows,
-                      @branch.id,
-                      Map.take(params, ~w(day performer service))
-                    )
-                  }
-                  class="work-button work-outline"
-                >
-                  Свободные окна
-                </.link>
-                <.link
                   :if={@organization.role != :performer && @view == "list"}
                   navigate={OperationsLive.path(@organization.id, :visit_exchange, @branch.id, params)}
                   class="work-button work-outline"
@@ -254,6 +233,7 @@
             >
               <.journal_icon name="users-round" /><span aria-hidden="true">+</span>
             </.link>
+            <.operation_actions organization={@organization} branch={@branch} day={@day} today={@today} params={params} />
             <div class="journal-topline-end">
               <.live_component :if={@organization.role in [:owner, :admin]} module={RitmicaWeb.JournalSales} id={"journal-sales-#{@branch.id}"} actor={@actor} purpose={@purpose} work_token={@work_token} organization={@organization} branch={@branch} />
               <details class="journal-pop journal-profile">
@@ -316,6 +296,15 @@
             aria-label="Календарь визитов"
           >
           </SaladUI.Card.card>
+          <%= if @calendar_data && @view in ["day", "week"] do %>
+            <%= for person <- @calendar_data.resources, person.extendedProps.scheduleActions,
+                    date <- Date.range(@period_start, Date.add(@period_start, period_size(@view) - 1)) do %>
+              <RitmicaWeb.SidebarStaff.journal_actions
+                id={"journal-staff-#{person.id}-#{date}"} person={%{id: person.id, name: person.title}}
+                org={@organization.id} branch={@branch} day={date}
+                target={"#sidebar-staff-#{@organization.id}-#{@branch.id}-actions"} />
+            <% end %>
+          <% end %>
           <.results rows={@rows} group_rows={@group_rows} filtered?={map_size(@filters) > 0} view={@view}
             organization_id={@organization.id} branch_id={@branch.id} time_zone={@branch.time_zone} params={params} />
         </section>

@@ -52,6 +52,10 @@
     </section>
   <% else %>
     <section class="admin-stack">
+      <% suggested = suggested_day(@data, @filters) %>
+      <p :if={suggested} class="work-hint" id="window-suggested-day">
+        День журнала уже прошёл. Ближайшая дата поиска — <time datetime={suggested}>{suggested}</time>.
+      </p>
       <form
         id="window-filters"
         phx-submit="find-windows"

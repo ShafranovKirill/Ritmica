@@ -147,6 +147,8 @@ defmodule Ritmica.Analytics do
   end
 
   @doc false
+  def public_context(%{"metrica_enabled" => false}, _, _), do: nil
+
   def public_context(content, attrs, flow_context) do
     answers = Map.get(attrs, "consents", %{})
     definition = Enum.find(content["consents"], &(&1["purpose"] == "analytics"))

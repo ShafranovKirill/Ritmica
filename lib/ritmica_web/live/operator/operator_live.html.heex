@@ -57,7 +57,7 @@
         </p>
         <div :for={org <- @data.orgs} class="admin-row">
           <div>
-            <.link class="work-inline-link" navigate={"/operator/organizations/#{org.id}"}>
+            <.link class="work-inline-link" navigate={with_query("/operator/organizations/#{org.id}", registry_context(@params))}>
               {org.name}
             </.link>
             <p class="work-hint">{org.branch || "Филиал пока не добавлен"}</p>
@@ -80,7 +80,7 @@
         <div :for={draft <- @data.drafts} class="admin-row">
           <strong>{draft.name || "Новая организация"}</strong>
           <span class="admin-tag">{step_name(min(draft.step, 3))}</span>
-          <.link class="work-button work-outline" navigate={"/operator/drafts/#{draft.id}"}>
+          <.link class="work-button work-outline" navigate={with_query("/operator/drafts/#{draft.id}", registry_context(@params))}>
             Продолжить
           </.link>
         </div>
@@ -88,7 +88,7 @@
     </section>
 
     <section :if={@live_action == :draft && @data} class="admin-stack admin-editor">
-      <.link navigate="/operator?tab=drafts" class="work-inline-link">К черновикам</.link>
+      <.link navigate={registry_link("/operator", Map.put(@params, "return_tab", "drafts"))} class="work-inline-link">К черновикам</.link>
       <h1>{@data.draft.data["name"] || "Подключить организацию"}</h1>
       <ol
         :if={!@data.draft.organization_id}
@@ -193,7 +193,7 @@
     </section>
 
     <section :if={@live_action == :organization && @data} class="admin-stack">
-      <.link navigate="/operator" class="work-inline-link">К организациям</.link>
+      <.link navigate={registry_link("/operator", @params)} class="work-inline-link">К организациям</.link>
       <h1>{@data.organization.name}</h1>
       <nav class="admin-tabs" aria-label="Карточка организации">
         <.link
@@ -205,7 +205,7 @@
               {"blocks", "Блоки"}
             ]
           }
-          patch={"/operator/organizations/#{@data.organization.id}?tab=#{tab}"}
+          patch={organization_tab(@data.organization.id, tab, @params)}
           aria-current={if @data.tab == tab, do: "page"}
         >
           {label}
@@ -225,7 +225,7 @@
           Открыть опубликованный сайт
         </a>
         <.link
-          patch={"/operator/organizations/#{@data.organization.id}?tab=access"}
+          patch={organization_tab(@data.organization.id, "access", @params)}
           class="work-inline-link"
         >
           {invite_status(@data.invitation)}

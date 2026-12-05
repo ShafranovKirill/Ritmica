@@ -11,6 +11,7 @@ defmodule Ritmica.Scheduling.Booking do
     field(:customer_id, :id)
     field(:performer_id, :id)
     field(:session_id, :id)
+    field(:seats, :integer, default: 1)
     field(:occupancy_id, :id)
     field(:rescheduled_from_id, :id)
     field(:actor_id, :id)

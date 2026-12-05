@@ -6,3 +6,5 @@ config :ritmica, RitmicaWeb.Endpoint,
   server: true
 
 config :ritmica, Ritmica.Repo, pool_size: 5
+
+config :ritmica, :public_request_hosts, ["localhost", "127.0.0.1"]

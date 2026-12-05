@@ -50,8 +50,14 @@ defmodule Ritmica.Payments.Settings do
     end)
   end
 
-  defp credential_available(%Store{provider: "yookassa", secret_ref: ref}, true) do
+  defp credential_available(%{provider: "yookassa", secret_ref: ref}, true) do
     if System.get_env(ref) in [nil, ""], do: {:error, :provider_not_configured}, else: :ok
+  end
+
+  defp credential_available(%{provider: provider}, true) do
+    if Map.has_key?(Application.get_env(:ritmica, :payment_adapters, %{}), provider),
+      do: :ok,
+      else: {:error, :provider_not_configured}
   end
 
   defp credential_available(_, _), do: :ok
@@ -59,20 +65,22 @@ defmodule Ritmica.Payments.Settings do
   def public_policies(org, service_ids) do
     enabled = Payments.enabled(org) == :ok
 
-    Repo.all(
-      from(p in Policy,
-        join: s in Store,
-        on: s.id == p.store_id,
-        where: p.organization_id == ^org and p.service_id in ^service_ids,
-        order_by: p.service_id,
-        select: %{
-          service_id: p.service_id,
-          available: s.active and ^enabled,
-          late_refund_percent: p.late_refund_percent,
-          no_show_refund_percent: p.no_show_refund_percent
-        }
-      )
+    from(p in Policy,
+      join: s in Store,
+      on: s.id == p.store_id,
+      where: p.organization_id == ^org and p.service_id in ^service_ids,
+      order_by: p.service_id,
+      select: {p, map(s, [:active, :provider, :secret_ref])}
     )
+    |> Repo.all()
+    |> Enum.map(fn {policy, store} ->
+      %{
+        service_id: policy.service_id,
+        available: enabled and store.active and credential_available(store, true) == :ok,
+        late_refund_percent: policy.late_refund_percent,
+        no_show_refund_percent: policy.no_show_refund_percent
+      }
+    end)
   end
 
   def set_prepaid(actor, org, service_id, nil) do
@@ -233,5 +241,11 @@ defmodule Ritmica.Payments.Settings do
     with {:ok, %Store{active: true} = store} <- store(org, id),
          do: {:ok, store},
          else: (_ -> {:error, :inactive_store})
+  end
+
+  def checkout_store(org, id) do
+    with {:ok, store} <- active_store(org, id),
+         :ok <- credential_available(store, true),
+         do: {:ok, store}
   end
 end

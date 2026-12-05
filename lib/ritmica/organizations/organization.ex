@@ -15,6 +15,7 @@ defmodule Ritmica.Organizations.Organization do
   ]
 
   def block_keys, do: @block_keys
+  def reserved_slug?(name), do: name in @reserved_slugs
 
   schema "organizations" do
     field(:name, :string)
@@ -23,7 +24,10 @@ defmodule Ritmica.Organizations.Organization do
     field(:creation_key, :string, redact: true)
     field(:creation_fingerprint, :binary, redact: true)
     field(:enabled_blocks, {:array, Ecto.Enum}, values: @block_keys, default: [])
+    field(:renewal_tracking_since, :utc_datetime_usec, read_after_writes: true)
     field(:catalog_public, :boolean, default: false)
+    field(:primary_form_id, :id)
+    field(:requested_site_slug, :string)
     timestamps(type: :utc_datetime_usec)
   end
 

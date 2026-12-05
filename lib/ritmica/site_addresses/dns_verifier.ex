@@ -27,12 +27,15 @@ defmodule Ritmica.SiteAddresses.DNSVerifier do
   end
 
   defp records(host, type) do
-    case :inet_res.resolve(String.to_charlist(host), :in, type, [], @timeout) do
+    name = String.to_charlist(normalize(host) <> ".")
+
+    case :inet_res.resolve(name, :in, type, [], @timeout) do
       {:ok, response} ->
         {:ok,
          for(
            answer <- :inet_dns.msg(response, :anlist),
            :inet_dns.rr(answer, :type) == type,
+           normalize(to_string(:inet_dns.rr(answer, :domain))) == normalize(host),
            do: :inet_dns.rr(answer, :data)
          )}
 

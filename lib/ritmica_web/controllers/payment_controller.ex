@@ -8,7 +8,7 @@ defmodule RitmicaWeb.PaymentController do
     end
   end
 
-  def status(conn, %{"reference" => reference}) do
+  def status(conn, %{"reference" => reference} = params) do
     conn =
       conn
       |> put_resp_header("cache-control", "no-store")
@@ -18,7 +18,17 @@ defmodule RitmicaWeb.PaymentController do
 
     case Ritmica.Payments.status(reference) do
       {:ok, result} when browser? ->
-        body = RitmicaWeb.PublicPage.payment_status(%{payment: result})
+        {path, content} = Ritmica.Payments.booking_form_context(result.payment_reference)
+        locale = RitmicaWeb.PublicPage.locale(params["lang"], content)
+        path = if path && locale == "en", do: path <> "?lang=en", else: path
+
+        body =
+          RitmicaWeb.PublicPage.payment_status(%{
+            payment: result,
+            booking_path: path,
+            locale: locale
+          })
+
         html(conn, Phoenix.HTML.Safe.to_iodata(body))
 
       {:ok, result} ->

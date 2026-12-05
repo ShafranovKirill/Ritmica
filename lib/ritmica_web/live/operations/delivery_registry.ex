@@ -147,7 +147,8 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
 
   defp channels, do: @channels
   defp states, do: @states
-  defp event_label(event), do: Keyword.get(@events, event, to_string(event))
+  def event_label(:waitlist), do: "Приглашение из очереди"
+  def event_label(event), do: Keyword.get(@events, event, to_string(event))
 
   defp rule_enabled(rules, event, channel, draft) do
     if draft["event"] == to_string(event),

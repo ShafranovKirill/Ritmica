@@ -14,7 +14,7 @@ defmodule RitmicaWeb.OperationsLive do
 
   alias Ritmica.{Organizations, Waitlist, Workplace}
   alias Ritmica.Scheduling.{Calendar, Journal}
-  alias RitmicaWeb.{AdminFields, GrowthLive}
+  alias RitmicaWeb.{AdminFields, GrowthLive, JournalPaths}
 
   alias RitmicaWeb.OperationsLive.{
     AuditRegistry,
@@ -59,6 +59,29 @@ defmodule RitmicaWeb.OperationsLive do
     base = "/admin/organizations/#{org}/operations/#{section}"
     if map_size(query) == 0, do: base, else: base <> "?" <> URI.encode_query(query)
   end
+
+  def from_journal(org, section, branch, day, today, params) do
+    journal = params |> Map.take(JournalPaths.filter_keys()) |> URI.encode_query()
+
+    query =
+      case section do
+        :waitlist ->
+          %{}
+
+        :windows ->
+          search_day =
+            if Date.diff(day, today) in 0..branch.booking_horizon_days, do: day, else: today
+
+          params |> Map.take(~w(performer service)) |> Map.put("day", search_day)
+      end
+
+    path(org, section, branch.id, Map.put(query, "journal", journal))
+  end
+
+  def keep_journal(params, %{"journal" => journal}) when is_binary(journal),
+    do: Map.put(params, "journal", journal)
+
+  def keep_journal(params, _), do: params
 
   @impl true
   def mount(_, _, socket) do
@@ -207,6 +230,7 @@ defmodule RitmicaWeb.OperationsLive do
          {:ok, branches} <- Organizations.list_branches(actor, org_id),
          {:ok, branch} <- select_branch(branches, params["branch"]),
          data = %{org: org, section: section, title: title, branches: branches, branch: branch},
+         data = put_journal_return(data, params),
          {:ok, details} <- load_section(data, assigns) do
       {:ok, Map.merge(data, details)}
     else
@@ -214,6 +238,14 @@ defmodule RitmicaWeb.OperationsLive do
       _ -> {:error, :forbidden}
     end
   end
+
+  defp put_journal_return(%{section: section} = data, %{"journal" => journal})
+       when section in [:waitlist, :windows] and is_binary(journal) do
+    params = URI.decode_query(journal)
+    Map.merge(data, %{journal_return: journal_return(data, params), journal_day: params["day"]})
+  end
+
+  defp put_journal_return(data, _), do: data
 
   defp available_sections(org) do
     sections(org) ++ if manager?(org), do: [{:visit_exchange, "Обмен визитов с Excel"}], else: []
@@ -303,11 +335,15 @@ defmodule RitmicaWeb.OperationsLive do
   end
 
   defp client_filters(params) do
-    params = Map.take(params, ~w(q cursor))
+    context =
+      params
+      |> Map.take(CustomerCard.crm_keys())
+      |> Map.filter(fn {_, value} -> is_binary(value) end)
+
     query = text_filter(params["q"], 640)
     cursor = id(params["cursor"])
 
-    %{}
+    context
     |> put_filter("q", if(query != "", do: query))
     |> put_filter("cursor", cursor)
   end
@@ -341,7 +377,11 @@ defmodule RitmicaWeb.OperationsLive do
 
         %{section: :waitlist, org: org, branch: branch} ->
           params =
-            Map.merge(Map.take(socket.assigns.params, ["entry"]), client_filters(%{"q" => term}))
+            Map.merge(
+              Map.take(socket.assigns.params, ["entry", "day"]),
+              client_filters(%{"q" => term})
+            )
+            |> keep_journal(socket.assigns.params)
 
           push_patch(socket, to: path(org.id, :waitlist, branch.id, params), replace: true)
       end
@@ -423,11 +463,12 @@ defmodule RitmicaWeb.OperationsLive do
        ) do
     case Waitlist.close(actor, org.id, entry) do
       {:ok, _} ->
+        params =
+          socket.assigns.client_filters |> Map.take(["q"]) |> keep_journal(socket.assigns.params)
+
         socket
         |> assign(next_notice: "Запрос закрыт.")
-        |> push_patch(
-          to: path(org.id, :waitlist, branch.id, Map.take(socket.assigns.client_filters, ["q"]))
-        )
+        |> push_patch(to: path(org.id, :waitlist, branch.id, params))
 
       error ->
         failure(socket, error)
@@ -494,14 +535,11 @@ defmodule RitmicaWeb.OperationsLive do
   end
 
   defp journal_return(data, params) do
-    query =
-      params
-      |> Map.take(~w(day view staff service status payment_status color performer))
-      |> Enum.filter(fn {_, value} -> is_binary(value) end)
-      |> URI.encode_query()
-
-    "/admin/organizations/#{data.org.id}/branches/#{data.branch.id}/journal" <>
-      if(query == "", do: "", else: "?" <> query)
+    JournalPaths.journal_path(
+      data.org.id,
+      data.branch.id,
+      Map.take(params, JournalPaths.filter_keys())
+    )
   end
 
   defp customer_options(rows) do

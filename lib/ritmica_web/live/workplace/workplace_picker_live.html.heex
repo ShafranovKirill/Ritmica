@@ -44,20 +44,6 @@
               <li hidden data-no-organizations class="work-empty">Организации не найдены</li>
             </ul>
           </div>
-          <details :if={!@invitation} class="work-card work-manual-invite">
-            <summary>Ввести токен приглашения</summary>
-            <form method="post" action="/admin/invitation" class="work-stack">
-              <input
-                type="hidden"
-                name="_csrf_token"
-                value={Plug.CSRFProtection.get_csrf_token()}
-              />
-              <label class="work-field">
-                <span>Токен приглашения</span> <input name="invite" required maxlength="43" />
-              </label>
-              <SaladUI.Button.button class="work-button work-primary">Принять приглашение</SaladUI.Button.button>
-            </form>
-          </details>
         </section>
 
         <section :if={@live_action == :branches && @organization && !@error}>

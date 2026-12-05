@@ -273,7 +273,10 @@ defmodule Ritmica.Bookings do
   end
 
   defp execute_book(scope, org, customer_ref, requests, funding \\ :none) do
-    with :ok <- admission(scope, org),
+    booking_form = contact_form(customer_ref)
+    classic = classic_form?(customer_ref)
+
+    with :ok <- if(booking_form, do: Scope.allow_public(org), else: admission(scope, org)),
          {:ok, context} <- lock_resources(scope, org, requests),
          {:ok, customer} <-
            resolve_customer(scope, org, customer_ref, context.branches[hd(requests).branch_id]),
@@ -290,7 +293,13 @@ defmodule Ritmica.Bookings do
         scope,
         customer.id,
         requests,
-        Map.put(context, :attribution, tracking),
+        Map.merge(context, %{
+          attribution: tracking,
+          booking_form: booking_form,
+          booking_journey: contact_journey(customer_ref),
+          classic: classic,
+          conditional_path: conditional_path?(customer_ref)
+        }),
         nil,
         [],
         funding
@@ -299,8 +308,41 @@ defmodule Ritmica.Bookings do
   end
 
   defp without_contact_flow({:contact, attrs}), do: {:contact, without_contact_flow(attrs)}
-  defp without_contact_flow(%{} = attrs), do: Map.delete(attrs, :email_contact_flow_id)
+
+  defp without_contact_flow(%{} = attrs) do
+    payload =
+      Map.drop(attrs, [
+        :email_contact_flow_id,
+        :booking_journey,
+        :booking_form,
+        :legacy_form,
+        :classic,
+        :conditional_path
+      ])
+
+    case attrs do
+      %{booking_form: %{form_id: id}, legacy_form: false} -> Map.put(payload, :form_id, id)
+      _ -> payload
+    end
+  end
+
   defp without_contact_flow(other), do: other
+
+  defp conditional_path?({:contact, attrs}), do: conditional_path?(attrs)
+  defp conditional_path?(%{conditional_path: true}), do: true
+  defp conditional_path?(_), do: false
+
+  defp classic_form?({:contact, attrs}), do: classic_form?(attrs)
+  defp classic_form?(%{classic: true}), do: true
+  defp classic_form?(_), do: false
+
+  defp contact_form({:contact, attrs}), do: contact_form(attrs)
+  defp contact_form(%{} = attrs), do: attrs[:booking_form]
+  defp contact_form(_), do: nil
+
+  defp contact_journey({:contact, attrs}), do: contact_journey(attrs)
+  defp contact_journey(%{} = attrs), do: Map.get(attrs, :booking_journey)
+  defp contact_journey(_), do: nil
 
   defp contact_flow_id({:contact, attrs}), do: contact_flow_id(attrs)
   defp contact_flow_id(%{} = attrs), do: Map.get(attrs, :email_contact_flow_id)

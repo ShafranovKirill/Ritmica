@@ -5,13 +5,13 @@ defmodule Ritmica.Passes do
 
   alias Ritmica.{Access, Certificates, Customers, Payments, Repo}
   alias Ritmica.Catalog.Service
-  alias Ritmica.Payments.{Pass, PassEntry, Refunds, Visit, Worker}
+  alias Ritmica.Payments.{Pass, PassEntry, PassRenewals, Refunds, Visit, Worker}
   alias Ritmica.Scheduling.{Booking, Command, Journal}
 
   def issue(actor, org, key, customer_id, attrs) do
     Payments.managed(actor, org, fn member ->
       with {:ok, customer} <- Customers.scoped_customer(member, customer_id),
-           {:ok, terms} <- terms(org, attrs) do
+           {:ok, terms} <- terms(org, Map.delete(attrs, :renewed_from_id)) do
         Command.run(
           org,
           "pass.issue",
@@ -90,8 +90,10 @@ defmodule Ritmica.Passes do
     expiry = attrs[:expires_at]
     late = Map.get(attrs, :late_restore, false)
     no_show = Map.get(attrs, :no_show_restore, false)
+    renewal = attrs[:renewed_from_id]
 
     if is_boolean(late) and is_boolean(no_show) and
+         (is_nil(renewal) or (is_integer(renewal) and renewal > 0)) and
          (is_nil(expiry) or match?(%DateTime{}, expiry)) and
          (is_nil(service) or
             (is_integer(service) and
@@ -107,7 +109,8 @@ defmodule Ritmica.Passes do
          "late_restore" => late,
          "no_show_restore" => no_show,
          "expires_at" => expiry && DateTime.to_iso8601(expiry)
-       }}
+       }
+       |> Map.merge(if renewal, do: %{"renewed_from_id" => renewal}, else: %{})}
     else
       {:error, :invalid_pass_terms}
     end
@@ -142,6 +145,7 @@ defmodule Ritmica.Passes do
              actor_id: actor,
              attempt_id: attempt,
              service_id: terms["service_id"],
+             renewed_from_id: attempt && PassRenewals.confirmed_link(org, customer, terms),
              total: terms["visits"],
              available: terms["visits"],
              expires_at: expiry,
@@ -155,10 +159,12 @@ defmodule Ritmica.Passes do
 
   @doc false
   def reserve(id, [first | _] = bookings) do
+    visits = Enum.sum_by(bookings, & &1.seats)
+
     with {:ok, pass} <- lock_pass(first.organization_id, id),
          true <- Enum.all?(bookings, &eligible?(pass, &1)),
-         true <- pass.available >= length(bookings),
-         {:ok, pass} <- Repo.update(change(pass, available: pass.available - length(bookings))) do
+         true <- pass.available >= visits,
+         {:ok, pass} <- Repo.update(change(pass, available: pass.available - visits)) do
       Enum.reduce_while(bookings, :ok, fn booking, :ok ->
         with {:ok, visit} <-
                Repo.insert(%Visit{
@@ -171,7 +177,8 @@ defmodule Ritmica.Passes do
                    "no_show_restore" => pass.no_show_restore
                  }
                }),
-             {:ok, _} <- entry(pass, booking.id, booking.actor_id, "reserve:#{booking.id}", -1),
+             {:ok, _} <-
+               entry(pass, booking.id, booking.actor_id, "reserve:#{booking.id}", -booking.seats),
              {:ok, _} <- schedule(visit, booking) do
           {:cont, :ok}
         else
@@ -196,6 +203,21 @@ defmodule Ritmica.Passes do
         limit: 100
       )
     )
+  end
+
+  @doc false
+  def public_candidates(org, customer, selections) do
+    visits = Enum.sum_by(selections, &Map.get(&1, :seats, 1))
+
+    from(p in Pass,
+      where: p.organization_id == ^org and p.customer_id == ^customer and p.available >= ^visits,
+      order_by: p.id
+    )
+    |> Repo.all()
+    |> Enum.filter(fn pass ->
+      Enum.all?(selections, &eligible?(pass, Map.put(&1, :customer_id, customer)))
+    end)
+    |> Enum.map(&Map.take(&1, [:id, :available, :expires_at]))
   end
 
   defp eligible?(pass, booking) do
@@ -226,7 +248,7 @@ defmodule Ritmica.Passes do
 
       %Visit{status: :reserved} = visit ->
         with {:ok, pass} <- lock_pass(visit.organization_id, visit.pass_id),
-             true <- eligible?(pass, replacement),
+             true <- original.seats == replacement.seats and eligible?(pass, replacement),
              {:ok, visit} <- Repo.update(change(visit, booking_id: replacement.id)),
              {:ok, _} <-
                entry(pass, replacement.id, replacement.actor_id, "move:#{replacement.id}", 0),
@@ -288,7 +310,9 @@ defmodule Ritmica.Passes do
     if status == previous do
       :ok
     else
-      delta = if(status == :restored, do: 1, else: 0) - if(previous == :restored, do: 1, else: 0)
+      delta =
+        booking.seats *
+          (if(status == :restored, do: 1, else: 0) - if(previous == :restored, do: 1, else: 0))
 
       with {:ok, pass} <- lock_pass(visit.organization_id, visit.pass_id),
            true <- pass.available + delta >= 0,
@@ -340,7 +364,7 @@ defmodule Ritmica.Passes do
   defp apply_visit(%Visit{status: status}, _, status, _), do: :ok
 
   defp apply_visit(visit, booking, status, actor) do
-    delta = if status == :restored, do: 1, else: 0
+    delta = if status == :restored, do: booking.seats, else: 0
 
     with {:ok, pass} <- lock_pass(visit.organization_id, visit.pass_id),
          {:ok, _} <- Repo.update(change(pass, available: pass.available + delta)),

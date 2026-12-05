@@ -32,19 +32,24 @@ defmodule RitmicaWeb.OperationsLive.Availability do
     filters = window_filters(params)
 
     socket =
-      if data.section == :windows and filters != socket.assigns.filters do
-        socket
-        |> assign(
-          filters: filters,
-          slots: [],
-          searched?: false,
-          selection: [],
-          post: nil,
-          notice: nil
-        )
-        |> search_windows(filters)
-      else
-        socket
+      case data.section do
+        :windows when filters != socket.assigns.filters ->
+          socket
+          |> assign(
+            filters: filters,
+            slots: [],
+            searched?: false,
+            selection: [],
+            post: nil,
+            notice: nil
+          )
+          |> search_windows(filters)
+
+        :waitlist when map_size(socket.assigns.draft) == 0 and is_map_key(params, "day") ->
+          command("find-entry-slots", Map.take(params, ["day"]), socket)
+
+        _ ->
+          socket
       end
 
     {:ok, socket}
@@ -118,6 +123,7 @@ defmodule RitmicaWeb.OperationsLive.Availability do
       if params == socket.assigns.filters do
         search_windows(socket, params)
       else
+        params = OperationsLive.keep_journal(params, socket.assigns.params)
         push_patch(socket, to: OperationsLive.path(data.org.id, :windows, data.branch.id, params))
       end
     else
@@ -244,6 +250,18 @@ defmodule RitmicaWeb.OperationsLive.Availability do
   defp slot_failure(socket, error), do: failure(socket, error)
 
   defp today(branch), do: Calendar.local_date(DateTime.utc_now(), branch)
+
+  defp suggested_day(data, filters) do
+    today = today(data.branch)
+
+    with {:ok, day} <- date(data[:journal_day]),
+         true <- Date.before?(day, today),
+         ^today <- filters["day"] do
+      today
+    else
+      _ -> nil
+    end
+  end
 
   defp date(raw) when is_binary(raw) and byte_size(raw) == 10 do
     case Date.from_iso8601(raw) do

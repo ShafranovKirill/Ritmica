@@ -3,10 +3,8 @@ defmodule RitmicaWeb.CatalogController do
 
   def show(conn, %{"slug" => slug}) do
     catalog =
-      case Ritmica.Publication.subdomain_slug(conn.host) do
-        {:ok, tenant} when tenant != slug -> {:error, :not_found}
-        _ -> Ritmica.Catalog.public_catalog(slug)
-      end
+      with {:ok, ^slug} <- RitmicaWeb.PublicFormRequest.organization_slug(conn.host, slug),
+           do: Ritmica.Catalog.public_catalog(slug)
 
     case catalog do
       {:ok, catalog} -> json(conn, catalog)

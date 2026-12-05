@@ -4,29 +4,23 @@ defmodule RitmicaWeb.PublicFormRequest do
   import Plug.Conn
 
   alias Ritmica.Publication
+  alias Ritmica.Publication.PublishedForm
 
-  def serve(conn, params, fun, reply \\ &response/2) do
-    conn = private_headers(conn)
+  def serve(conn, _params, fun, reply \\ &response/2) do
+    conn = response_headers(conn)
 
-    with {:ok, slug} <- slug(conn, params) do
-      case Publication.with_form(slug, fn _, _, content ->
-             origin = effective_origin(conn, slug)
+    with {:ok, slug, selector} <- scope(conn) do
+      origin = effective_origin(conn)
+      form = {slug, selector, origin}
 
-             with :ok <- Publication.allow_display(content, "page", origin) do
-               {:ok, {content["origins"], origin}}
-             end
-           end) do
-        {:ok, {origins, origin}} ->
+      case Publication.with_form(form, fn _, _, content -> {:ok, content["origins"]} end) do
+        {:ok, origins} ->
           conn =
             conn
-            |> put_resp_header(
-              "content-security-policy",
-              "frame-ancestors 'self'" <> Enum.map_join(origins, "", &(" " <> &1))
-            )
-            |> put_resp_header("vary", "Accept, Origin")
+            |> frame_ancestors(origins)
             |> cors(origin)
 
-          fun.(conn, {slug, origin})
+          fun.(conn, form)
 
         error ->
           reply.(conn, error)
@@ -34,43 +28,72 @@ defmodule RitmicaWeb.PublicFormRequest do
     else
       error -> reply.(conn, error)
     end
+  rescue
+    DBConnection.ConnectionError ->
+      reply.(response_headers(conn), {:error, :temporarily_unavailable})
+
+    error in Postgrex.Error ->
+      if error.postgres[:code] in [:query_canceled, :lock_not_available],
+        do: reply.(response_headers(conn), {:error, :temporarily_unavailable}),
+        else: reraise(error, __STACKTRACE__)
   end
 
-  defp slug(conn, params) do
-    case {Publication.subdomain_slug(conn.host), params["slug"]} do
-      {{:ok, host_slug}, requested} when requested in [nil, host_slug] -> {:ok, host_slug}
-      {{:ok, _}, _} -> {:error, :not_found}
-      {_, slug} when is_binary(slug) and byte_size(slug) <= 63 -> {:ok, slug}
-      _ -> {:error, :not_found}
+  # Only route parameters may select a form or organization.
+  defp scope(conn) do
+    requested = conn.path_params["slug"]
+    form_slug = conn.path_params["form_slug"]
+
+    selector =
+      cond do
+        is_binary(form_slug) -> {:slug, form_slug}
+        conn.path_info == [] -> :primary
+        true -> :legacy
+      end
+
+    with {:ok, slug} <- organization_slug(conn.host, requested, selector == :legacy) do
+      selector =
+        case conn.path_params["booking_link"] do
+          key when is_binary(key) -> {:link, selector, key}
+          _ -> selector
+        end
+
+      {:ok, slug, selector}
     end
   end
 
-  def effective_origin(conn, slug) do
-    header = get_req_header(conn, "origin")
-    canonical = Publication.origin_of(Publication.base_url())
-    domain = Application.get_env(:ritmica, :public_domain, "ritmica.local")
-    tenant = "https://" <> slug <> "." <> domain
+  def organization_slug(host, requested, legacy? \\ true) do
+    if PublishedForm.canonical_host?(host) do
+      if is_binary(requested) and byte_size(requested) in 1..63 and
+           Regex.match?(~r/\A[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\z/, requested),
+         do: {:ok, requested},
+         else: {:error, :not_found}
+    else
+      case PublishedForm.subdomain_slug(host, legacy?) do
+        {:ok, slug} when requested in [nil, slug] -> {:ok, slug}
+        _ -> {:error, :not_found}
+      end
+    end
+  end
+
+  def effective_origin(conn) do
+    case get_req_header(conn, "origin") do
+      [] -> nil
+      [origin] -> if own_origin?(conn, origin), do: nil, else: origin
+      _ -> "invalid"
+    end
+  end
+
+  def own_origin?(conn, origin) do
     request_origin = conn |> Plug.Conn.request_url() |> origin_without_path()
+    # TLS may terminate at the ingress. Forwarded host headers never set the scope.
+    origin == request_origin or origin == Publication.origin_of("https://" <> conn.host)
+  end
 
-    case header do
-      [] ->
-        nil
-
-      [origin] when origin in [canonical, tenant] ->
-        nil
-
-      [^request_origin] ->
-        nil
-
-      [origin] ->
-        if origin == Publication.origin_of("https://" <> conn.host) and
-             Publication.subdomain_slug(conn.host) == {:ok, slug},
-           do: nil,
-           else: origin
-
-      _ ->
-        "invalid"
-    end
+  defp response_headers(conn) do
+    conn
+    |> private_headers()
+    |> put_resp_header("vary", "Accept, Origin")
+    |> put_resp_header("content-security-policy", "frame-ancestors 'none'")
   end
 
   def origin_without_path(url) do
@@ -80,6 +103,11 @@ defmodule RitmicaWeb.PublicFormRequest do
 
   defp cors(conn, nil), do: conn
   defp cors(conn, origin), do: put_resp_header(conn, "access-control-allow-origin", origin)
+
+  def frame_ancestors(conn, origins) do
+    ancestors = Enum.map_join(origins, "", &(" " <> &1))
+    put_resp_header(conn, "content-security-policy", "frame-ancestors 'self'" <> ancestors)
+  end
 
   def private_headers(conn) do
     conn
@@ -114,6 +142,10 @@ defmodule RitmicaWeb.PublicFormRequest do
     |> json(%{error: :rate_limited})
   end
 
+  def response(conn, {:error, {:invalid_fields, fields}}) do
+    conn |> put_status(422) |> json(%{error: :invalid_input, fields: fields})
+  end
+
   def response(conn, {:error, %Ecto.Changeset{}}), do: response(conn, {:error, :invalid_input})
 
   def response(conn, {:error, reason}) when is_atom(reason) do
@@ -141,13 +173,20 @@ defmodule RitmicaWeb.PublicFormRequest do
           202
 
         value
-        when value in [:attempt_closed, :already_verified, :idempotency_conflict, :unavailable] ->
+        when value in [
+               :attempt_closed,
+               :already_verified,
+               :idempotency_conflict,
+               :unavailable,
+               :offer_changed
+             ] ->
           409
 
         value when value in [:rate_limited, :attempt_limit] ->
           429
 
-        value when value in [:provider_unavailable, :provider_not_configured] ->
+        value
+        when value in [:provider_unavailable, :provider_not_configured, :temporarily_unavailable] ->
           503
 
         _ ->

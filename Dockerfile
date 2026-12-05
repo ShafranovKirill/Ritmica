@@ -17,7 +17,7 @@ FROM debian:bookworm-20260918-slim
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
     && apt-get -o Acquire::Retries=3 update \
-    && apt-get -o Acquire::Retries=3 install --no-install-recommends -y ca-certificates libncurses6 libssl3 libstdc++6 \
+    && apt-get -o Acquire::Retries=3 install --no-install-recommends -y ca-certificates imagemagick libncurses6 libssl3 libstdc++6 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

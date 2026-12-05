@@ -163,6 +163,10 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
     assert refund.kind == :refund
 
+    {:ok, cash_view, _} = live(conn, FinanceLive.path(org, :cash, branch))
+    assert has_element?(cash_view, "#finance-entry-#{cash.id} .finance-number", "1 100 ₽")
+    assert has_element?(cash_view, "#finance-entry-#{refund.id} .finance-number", "−100 ₽")
+
     assert {:ok, [^cash, ^refund]} = Payments.journal(actor, org, branch)
 
     assert {:ok, %{rows: [^refund], next: nil}} =
@@ -192,6 +196,8 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
     assert {:ok, receipts, _} =
              live(conn, FinanceLive.path(org, :receipts, branch, %{"detail" => receipt.id}))
+
+    assert has_element?(receipts, "th", "Номинал чека")
 
     assert receipts
            |> form("#finance-receipt", values: %{number: "external-receipt-1"})
@@ -231,5 +237,36 @@ defmodule Ritmica.FinanceWorkplaceTest do
     assert stores_html =~ "Зарегистрировать магазин"
     assert {:error, {:redirect, %{to: "/operator/sign-in"}}} = live(conn, stores)
     assert {:error, {:redirect, %{to: "/admin/sign-in"}}} = live(operator_conn, cash_path)
+  end
+
+  test "reversed dates stay editable in all three financial registers" do
+    alias Ritmica.Organizations
+    alias RitmicaWeb.FinanceLive
+
+    s = studio("finance-invalid-period")
+    {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:payments])
+    conn = staff_conn(s.owner, "finance-period@example.test")
+    invalid = %{"from" => "2026-12-05", "until" => "2026-12-04"}
+    corrected = %{invalid | "until" => "2026-12-05"}
+
+    for section <- [:payments, :cash, :receipts] do
+      base = FinanceLive.path(s.org.id, section, s.branch.id)
+      invalid_path = FinanceLive.path(s.org.id, section, s.branch.id, invalid)
+      valid_path = FinanceLive.path(s.org.id, section, s.branch.id, corrected)
+
+      {:ok, view, _} = live(conn, base)
+      view |> form("#finance-filters", invalid) |> render_submit()
+      assert_patch(view, invalid_path)
+
+      {:ok, reopened, _} = live(conn, invalid_path)
+      assert has_element?(reopened, "input[name=from][value='2026-12-05']")
+      assert has_element?(reopened, "input[name=until][value='2026-12-04'][aria-invalid=true]")
+      assert has_element?(reopened, "#finance-filters [role=alert]", "Дата окончания")
+      refute has_element?(reopened, "[aria-label=Реестр]")
+
+      reopened |> form("#finance-filters", %{"until" => "2026-12-05"}) |> render_submit()
+      assert_patch(reopened, valid_path)
+      assert has_element?(reopened, "[aria-label=Реестр]")
+    end
   end
 end

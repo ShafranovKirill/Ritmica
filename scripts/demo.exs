@@ -35,6 +35,7 @@ end
 
 Application.put_env(:ritmica, :mail_adapter, RitmicaDemo.Mail)
 Application.put_env(:ritmica, :site_address_verifier, RitmicaDemo.Address)
+Application.put_env(:ritmica, :demo_home, true)
 {:ok, _} = Application.ensure_all_started(:ritmica)
 
 slug = "ritmica-demo"
@@ -74,7 +75,13 @@ slug = "ritmica-demo"
             duration_minutes: 60
           })
 
-        {:ok, trainer} = Catalog.create_performer(owner.id, org.id, %{name: trainer_name})
+        {:ok, trainer} =
+          Catalog.create_performer(owner.id, org.id, %{
+            name: trainer_name,
+            position: "Тренер · #{service_name}",
+            specialization: service_name
+          })
+
         {:ok, _} = Catalog.assign_performer(owner.id, org.id, branch.id, trainer.id)
 
         {:ok, _} =
@@ -136,6 +143,4 @@ slug = "ritmica-demo"
     {:ok, :ready}
   end)
 
-IO.puts(
-  "Демо готово: http://127.0.0.1:4000/admin и http://127.0.0.1:4000/public/ritmica-demo/form"
-)
+IO.puts("Демо готово: http://127.0.0.1:4000/ и http://127.0.0.1:4000/public/ritmica-demo/form")

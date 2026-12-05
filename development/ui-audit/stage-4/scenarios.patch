@@ -1,0 +1,70 @@
+--- a/test/foundation/finance_workplace_test.exs
++++ b/test/foundation/finance_workplace_test.exs
+@@ -197,6 +197,39 @@
+            |> form("#finance-receipt", values: %{number: "external-receipt-1"})
+            |> render_submit() =~ "external-receipt-1"
+ 
++    for section <- [:cash, :receipts] do
++      {:ok, view, _} = live(conn, FinanceLive.path(org, section, branch))
++      IO.puts(render(element(view, ".finance-table tbody")) |> String.replace(~r/<[^>]*>/, " ") |> String.replace(~r/\s+/u, " "))
++    end
++
++    for section <- [:cash, :receipts, :payments] do
++      {:ok, view, _} = live(conn, FinanceLive.path(org, section, branch))
++      render_submit(form(view, "#finance-filters", %{from: "2026-12-05", until: "2026-12-04"}))
++      url = assert_patch(view)
++      assert has_element?(view, "[role=alert]", "Проверьте даты и фильтры")
++      refute has_element?(view, "#finance-filters")
++      render_click(element(view, "button", "Повторить"))
++      refute has_element?(view, "#finance-filters")
++      {:ok, reopened, _} = live(conn, url)
++      refute has_element?(reopened, "#finance-filters")
++      IO.puts("Invalid period hides filter form after retry and reload: #{section}")
++    end
++
++    for section <- [:checkout, :types, :passes, :certificates] do
++      {:ok, view, _} = live(conn, FinanceLive.path(org, section, branch))
++      assert has_element?(view, "main h1")
++      refute has_element?(view, "[role=alert]")
++    end
++    {:ok, [last]} = Bookings.book(actor, org, "last-certificate", s.customer.id, [
++      selection(s, moment(s, ~T[14:00:00]), trainer)])
++    {:ok, last_ui, _} = live(conn, "/admin/organizations/#{org}/visits/#{last}")
++    assert render_submit(form(last_ui, "#visit-finance-certificate", values: %{credit: "100"})) =~ "Зачёт сертификата"
++    {:ok, records, _} = live(conn, FinanceLive.path(org, :certificates, branch, %{"status" => "depleted"}))
++    assert has_element?(records, "#finance-entry-#{certificate.id} .finance-number", "0 ₽")
++    render_click(element(records, "#finance-row-#{certificate.id}"))
++    assert has_element?(records, "#finance-sheet .work-history li", "Зачёт")
++    assert {:ok, %{certificate: %{available_minor: 0}, entries: movements}} = Ritmica.Certificates.history(actor, org, certificate.id)
++    assert Enum.map(movements, & &1.delta_minor) == [50000, -40000, -10000]
+     other = studio("stage-seven-other-organization")
+     assert {:ok, _} = Organizations.set_blocks(other.operator.id, other.org.id, [:payments])
+ 
+--- a/test/foundation/reports_payroll_workplace_test.exs
++++ b/test/foundation/reports_payroll_workplace_test.exs
+@@ -21,7 +21,7 @@
+     period = %{"starts_on" => day, "ends_on" => day}
+ 
+     assert {:ok, _} =
+-             Organizations.set_blocks(s.operator.id, org, [:payments, :reports_and_payroll])
++             Organizations.set_blocks(s.operator.id, org, [:payments, :passes_and_gift_cards, :reports_and_payroll])
+ 
+     trainer = performer(s, "Тренер")
+     shift(s, trainer)
+@@ -122,6 +122,16 @@
+     assert {:ok, _} = Payments.charge(actor, org, "reports-zero-charge", [zero_visit], :cash)
+     assert {:ok, _} = Bookings.cancel(actor, org, "reports-zero-refund", zero_visit, "cancelled")
+     assert {:ok, zero, _} = live(conn, ReportsLive.path(org, :branch_report, other.id, period))
++    for section <- [:branch_report, :network_report], part <- ~w(revenue groups audience renewals), section == :network_report or part != "renewals" do
++      path = ReportsLive.path(org, section, branch, period)
++      {:ok, view, _} = live(conn, path)
++      render_click(element(view, "main a[href*='detail=#{part}']"))
++      url = assert_patch(view)
++      {:ok, reopened, _} = live(conn, url)
++      assert has_element?(reopened, "#analytics-detail")
++      render_click(element(reopened, "#analytics-detail a", "Вернуться к показателям"))
++      assert_patch(reopened, path)
++    end
+     assert has_element?(zero, ".report-metric strong", "0 ₽")
+     assert has_element?(zero, "#report-revenue tbody td", "0 ₽")
+ 

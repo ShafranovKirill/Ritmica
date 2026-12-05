@@ -91,6 +91,7 @@ jobs:
           version-file: .tool-versions
           version-type: strict
       - run: mix deps.get --check-locked
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick
       - run: mix ecto.create && mix ecto.migrate
       - name: Run assigned tests
         env:

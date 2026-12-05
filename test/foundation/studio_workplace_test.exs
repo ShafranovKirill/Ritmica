@@ -77,6 +77,68 @@ defmodule Ritmica.StudioWorkplaceTest do
              ShiftCancellations.confirm(actor, org, preview.id, preview.digest, proof)
   end
 
+  test "staff shift editor rejects enclosed and duplicate intervals without replacing the schedule" do
+    s = studio("overlapping-workdays")
+    person = performer(s)
+    original = shift(s, person)
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}"
+    conn = staff_conn(s.owner, "overlap-workdays@example.test")
+
+    views =
+      for first <- [{"09:00", "20:00"}, {"10:00", "11:00"}] do
+        {:ok, view, _} = live(conn, path)
+        view |> element("#journal-staff-#{person.id}-#{s.day}-edit") |> render_click()
+        assert has_element?(view, "#staff-schedule-dialog")
+
+        view
+        |> element("#staff-schedule-dialog button[phx-value-field=shifts]", "Добавить")
+        |> render_click()
+
+        {from, to} = first
+
+        view
+        |> form("#staff-schedule-dialog form", %{
+          "shifts" => %{
+            "0" => %{"from" => from, "to" => to},
+            "1" => %{"from" => "10:00", "to" => "11:00"}
+          }
+        })
+        |> render_submit()
+
+        assert has_element?(view, "[aria-describedby=staff-shift-conflict][value='11:00']")
+        assert has_element?(view, "#staff-shift-conflict", "пересекается")
+
+        assert {:ok, [^original]} =
+                 Ritmica.Scheduling.list_rules(s.owner.id, s.org.id, s.branch.id, person.id)
+
+        view
+      end
+
+    result =
+      views
+      |> List.last()
+      |> form("#staff-schedule-dialog form", %{
+        "shifts" => %{
+          "0" => %{"from" => "09:00", "to" => "10:00"},
+          "1" => %{"from" => "10:00", "to" => "11:00"}
+        }
+      })
+      |> render_submit()
+
+    assert {:ok, reopened, _} = follow_redirect(result, conn)
+    reopened |> element("#journal-staff-#{person.id}-#{s.day}-edit") |> render_click()
+    assert has_element?(reopened, "#staff-schedule-dialog input[value='09:00']")
+    assert has_element?(reopened, "#staff-schedule-dialog input[value='11:00']")
+
+    assert {:ok, rules} =
+             Ritmica.Scheduling.list_rules(s.owner.id, s.org.id, s.branch.id, person.id)
+
+    assert rules
+           |> Enum.filter(&(&1.day == s.day))
+           |> Enum.map(&{&1.starts_at, &1.ends_at})
+           |> Enum.sort() == [{~T[09:00:00], ~T[10:00:00]}, {~T[10:00:00], ~T[11:00:00]}]
+  end
+
   test "sidebar workdays saves several shifts and opens that employee's week" do
     s = studio("sidebar-workdays")
     person = performer(s)
@@ -85,16 +147,18 @@ defmodule Ritmica.StudioWorkplaceTest do
     path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
     {:ok, view, _} = live(staff_conn(s.owner, "workdays@example.test"), "#{path}?day=#{day}")
 
-    view |> element("#workdays-#{person.id}") |> render_click()
-    assert has_element?(view, "#workdays-dialog", person.name)
+    view |> element("#staff-more-#{person.id}-add") |> render_click()
+    assert has_element?(view, "#staff-schedule-dialog", person.name)
 
     for date <- [day, next] do
-      view |> element("#workdays-dialog button[phx-value-date='#{date}']") |> render_click()
+      view |> element("#staff-schedule-dialog button[phx-value-date='#{date}']") |> render_click()
     end
 
     assert {:error, {:live_redirect, %{to: to}}} =
              view
-             |> form("#workdays-dialog form", starts: "10:00", ends: "17:00")
+             |> form("#staff-schedule-dialog form", %{
+               "shifts" => %{"0" => %{"from" => "10:00", "to" => "17:00"}}
+             })
              |> render_submit()
 
     assert URI.decode_query(URI.parse(to).query) == %{

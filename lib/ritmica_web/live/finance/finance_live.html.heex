@@ -63,8 +63,8 @@
 
           <section :if={section in [:payments, :cash, :receipts]} class="work-card admin-card admin-stack">
             <form id="finance-filters" phx-submit="filters" class="finance-filters">
-              <.field label="С даты" name="from" type="date" value={@params["from"]} />
-              <.field label="По дату" name="until" type="date" value={@params["until"]} />
+              <.field label="С даты" name="from" type="date" value={@params["from"]} error={@data[:period_errors]["from"]} />
+              <.field label="По дату" name="until" type="date" value={@params["until"]} error={@data[:period_errors]["until"]} />
               <.field :if={section != :cash} label="Состояние" name="status" type="select"
                 value={@params["status"]} options={[{"Все состояния", ""} | Enum.map(@statuses, fn {key, text} -> {text, key} end)]} />
               <.field :if={section == :cash} label="Источник" name="source" type="select" value={@params["source"]}
@@ -88,7 +88,7 @@
             </form>
           </section>
 
-          <section :if={section in [:payments, :cash, :receipts, :types, :passes, :certificates]}
+          <section :if={section in [:payments, :cash, :receipts, :types, :passes, :certificates] && !@data[:period_errors]}
             class="work-card admin-card admin-stack" aria-label="Реестр">
             <p :if={@data.rows == []} class="work-empty">
               {if map_size(params_for(@params)) == 0, do: "В реестре пока нет записей.", else: "По выбранным параметрам записей нет."}
@@ -98,7 +98,7 @@
                 <thead>
                   <tr :if={section in [:payments, :cash, :receipts]}>
                     <th scope="col">Операция</th><th scope="col">Дата и время</th><th scope="col">Тип</th>
-                    <th scope="col">Состояние</th><th scope="col" class="finance-number">Сумма</th>
+                    <th scope="col">Состояние</th><th scope="col" class="finance-number">{if section == :receipts, do: "Номинал чека", else: "Сумма"}</th>
                   </tr>
                   <tr :if={section in [:types, :passes, :certificates]}>
                     <th scope="col">{if section == :types, do: "Название", else: "Выдано"}</th>
@@ -120,7 +120,7 @@
                       <td>{format_time(row.inserted_at, branch)}</td>
                       <td>{kind(row.kind)}</td>
                       <td><SaladUI.Badge.badge class="work-badge">{if section == :cash, do: "Проведено", else: record_label(row)}</SaladUI.Badge.badge></td>
-                      <td class="finance-number">{amount(row)}</td>
+                      <td class="finance-number">{ledger_amount(section, row)}</td>
                     <% else %>
                       <td>
                         <strong :if={section == :types}>{row.name}</strong>
@@ -144,7 +144,7 @@
             </div>
           </section>
 
-          <dialog :if={@params["detail"] || @params["new"]}
+          <dialog :if={(@params["detail"] || @params["new"]) && !@data[:period_errors]}
             id="finance-sheet" class="work-sheet finance-sheet" phx-hook="GroupSheet"
             phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
             aria-labelledby="finance-sheet-title" data-return-focus={sheet_focus(@params)}>

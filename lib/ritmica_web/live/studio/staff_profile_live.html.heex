@@ -25,6 +25,7 @@
         <form :if={@org.role == :owner} phx-change="validate" phx-submit="save" class="staff-profile-form">
           <div :if={@tab == "info"} class="staff-profile-fields">
             <label class="work-field"><span>Имя</span><input name="performer[name]" value={@profile.name} required maxlength="160" /></label>
+            <label class="work-field"><span>Описание для онлайн-записи</span><textarea name="performer[public_description]" maxlength="2000">{@profile.public_description}</textarea></label>
             <label class="work-field"><span>Специализация</span><input name="performer[specialization]" value={@profile.specialization} maxlength="160" /></label>
             <label class="work-field"><span>Должность</span><input name="performer[position]" value={@profile.position} maxlength="160" /></label>
             <label class="work-field staff-photo-field"><span>Фото сотрудника</span><.live_file_input upload={@uploads.photo} /><small>PNG, JPG или WebP до 512 КБ</small></label>

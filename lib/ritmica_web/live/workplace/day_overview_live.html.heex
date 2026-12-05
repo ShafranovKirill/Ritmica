@@ -1,0 +1,145 @@
+<div id="day-overview-screen" class="admin-screen">
+  <% scope = if is_map(@scope), do: @scope %>
+  <div class="work-shell">
+    <RitmicaWeb.WorkplaceSidebar.sidebar
+      actor={@actor}
+      work_token={@work_token}
+      organization={scope && scope.org}
+      branch={scope && scope.branch}
+      branches={if scope, do: scope.branches, else: []}
+      day={scope && scope.day}
+      section={:day_overview}
+    />
+    <div class="work-workspace">
+      <main class="work-main admin-main admin-stack">
+        <%= if scope do %>
+          <RitmicaWeb.AdminFields.page_header
+            title="Обзор дня"
+            context={scope.org.name <> " · " <> scope.branch.name}
+          >
+            <:action>
+              <time datetime={scope.day}>{Elixir.Calendar.strftime(scope.day, "%d.%m.%Y")}</time>
+            </:action>
+          </RitmicaWeb.AdminFields.page_header>
+          <div class="day-overview-grid">
+            <.panel
+              id="day-upcoming" title="Ближайшие занятия" block="groups"
+              result={group_rows(@blocks[:groups], :upcoming)}
+              empty="Сегодня больше нет занятий."
+            >
+              <:rows :let={groups}>
+                <li :for={group <- groups}>
+                  <time datetime={group.starts_at}>{local_time(group.starts_at, scope.branch)}</time>
+                  <div>
+                    <.link navigate={group_path(scope, group)} class="work-inline-link">
+                      {group.course}
+                    </.link>
+                    <p>{group.trainer}</p>
+                  </div>
+                  <span class="work-hint">{group.booked} из {group.capacity} записано</span>
+                </li>
+              </:rows>
+            </.panel>
+
+            <.panel
+              id="day-seats" title="Свободные места в группах" block="groups"
+              result={group_rows(@blocks[:groups], :seats)}
+              empty="Сегодня свободных мест в группах нет."
+            >
+              <:rows :let={groups}>
+                <li :for={group <- groups}>
+                  <time datetime={group.starts_at}>{local_time(group.starts_at, scope.branch)}</time>
+                  <div>
+                    <.link navigate={group_path(scope, group)} class="work-inline-link">
+                      {group.course}
+                    </.link>
+                    <p>{group.trainer}</p>
+                  </div>
+                  <span class="work-hint">Свободно {group.capacity - group.booked}</span>
+                </li>
+              </:rows>
+            </.panel>
+
+            <.panel
+              id="day-windows" title="Окна для индивидуальной записи" block="windows"
+              result={@blocks[:windows]} empty="Сегодня свободных окон для индивидуальной записи нет."
+            >
+              <:action>
+                <.link navigate={operation_path(scope, :windows, %{"day" => scope.day})} class="work-inline-link">
+                  Поиск окон
+                </.link>
+              </:action>
+              <:rows :let={slots}>
+                <li :for={slot <- slots}>
+                  <time datetime={slot.starts_at}>{local_time(slot.starts_at, scope.branch)}</time>
+                  <div>
+                    <.link
+                      navigate={operation_path(scope, :windows, %{"day" => scope.day, "service" => slot.service_id, "performer" => slot.performer_id})}
+                      class="work-inline-link"
+                    >
+                      {slot.service_name}
+                    </.link>
+                    <p>{slot.performer_name}</p>
+                  </div>
+                </li>
+              </:rows>
+            </.panel>
+
+            <.panel
+              id="day-waitlist" title="Лист ожидания" block="waitlist"
+              result={@blocks[:waitlist]} empty="На сегодня нет подходящих окон для заявок."
+            >
+              <:action>
+                <.link navigate={operation_path(scope, :waitlist)} class="work-inline-link">Все заявки</.link>
+              </:action>
+              <:rows :let={entries}>
+                <li :for={entry <- entries}>
+                  <time datetime={entry.starts_at}>{local_time(entry.starts_at, scope.branch)}</time>
+                  <div>
+                    <.link navigate={operation_path(scope, :waitlist, %{"entry" => entry.id, "day" => scope.day})} class="work-inline-link">
+                      {entry.customer}
+                    </.link>
+                    <p>{entry.service} · {entry.performer_name}</p>
+                  </div>
+                </li>
+              </:rows>
+            </.panel>
+
+            <.panel
+              id="day-notifications" title="Служебные уведомления" block="notifications"
+              result={@blocks[:notifications]} empty="Сегодня служебных уведомлений нет."
+            >
+              <:action>
+                <.link navigate={operation_path(scope, :notifications)} class="work-inline-link">
+                  Все уведомления
+                </.link>
+              </:action>
+              <:rows :let={rows}>
+                <li :for={row <- rows}>
+                  <time datetime={row.date}>{local_time(row.date, scope.branch)}</time>
+                  <div>
+                    <.link navigate={operation_path(scope, :notifications, %{"record" => "#{row.source}:#{row.id}"})} class="work-inline-link">
+                      {DeliveryRegistry.event_label(row.event)}
+                    </.link>
+                    <p>{DeliveryRegistry.state(row.status)}</p>
+                  </div>
+                </li>
+              </:rows>
+            </.panel>
+          </div>
+        <% else %>
+          <h1>Обзор дня</h1>
+          <p class="work-alert" role="alert">
+            {if @scope == :offline, do: "Не удалось загрузить филиал.", else: "Обзор дня недоступен."}
+          </p>
+          <div class="admin-actions">
+            <.link navigate="/admin" class="work-inline-link">К организациям</.link>
+            <button :if={@scope == :offline} type="button" class="work-button work-outline" phx-click="retry-block" phx-value-block="scope">
+              Повторить
+            </button>
+          </div>
+        <% end %>
+      </main>
+    </div>
+  </div>
+</div>

@@ -11,6 +11,8 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
 
   @service_fields [
     {"name", "Название", "text"},
+    {"public_name_en", "Название для онлайн-записи на английском", "text"},
+    {"public_description", "Описание для онлайн-записи", "textarea"},
     {"duration_minutes", "Длительность, мин", "number"},
     {"buffer_before_minutes", "Буфер до, мин", "number"},
     {"buffer_after_minutes", "Буфер после, мин", "number"}
@@ -74,6 +76,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
       Catalog.put_offering(actor, org.id, branch, performer, service, %{
         currency: params["currency"],
         price_minor: price,
+        duration_minutes: params["duration_minutes"],
         public: :online_booking in org.enabled_blocks and params["public"] == "true"
       })
     else
@@ -121,6 +124,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
   defp price_fields(assigns) do
     ~H"""
     <.field name="price" label="Цена" inputmode="decimal" value={selected(@values, "price", @offering && money(@offering.price_minor))} error={@errors["price"] || @errors["price_minor"]} />
+    <.field name="duration_minutes" label="Длительность у специалиста, мин" placeholder="Как в услуге" inputmode="numeric" value={selected(@values, "duration_minutes", @offering && @offering.duration_minutes)} error={@errors["duration_minutes"]} />
     <.field name="currency" label="Валюта" value={selected(@values, "currency", if(@offering, do: @offering.currency, else: "RUB"))} error={@errors["currency"]} />
     <label :if={@online}>
       <input type="checkbox" name="public" value="true" checked={if map_size(@values) > 0, do: @values["public"] == "true", else: @offering && @offering.public} />

@@ -6,6 +6,8 @@
 | --- | --- |
 | Бэкенд для админки | [ТЗ на доработки под LiveView и дерево экранов](admin-backend-spec.md) |
 | Этапы фронтенда | [Очередь из девяти заданий и приёмка пилота](frontend-stages/README.md) |
+| Проверка интерфейсов | [ТЗ на пять этапов сверки с YCLIENTS](ui-audit/README.md) · [Единый журнал замечаний](ui-audit/findings.md) |
+| Конструктор публичной записи | [ТЗ](../docs/public-booking-builder-spec.md) · [Результаты этапа 1](booking-builder-stage-1.md) · [Результаты этапа 2](booking-builder-stage-2.md) · [Результаты этапа 3](booking-builder-stage-3.md) · [Результаты этапа 4](booking-builder-stage-4.md) · [Результаты этапа 5](booking-builder-stage-5.md) · [Результаты этапа 6](booking-builder-stage-6.md) · [Результаты этапа 7](booking-builder-stage-7.md) |
 | Административные кабинеты | [Дерево и ТЗ экранов](ritmica-admin-tree.md) · [Компоненты Phoenix LiveView](ritmica-liveview-ui.md) |
 | Каналы сообщений | [План email, SMS и push](messaging-plan.md) |
 | Карточки этапов и результаты проверок | [Очередь разработки бэкенда](backend-stages/README.md) · [Технический план и открытые проверки](technical-plan.md) |

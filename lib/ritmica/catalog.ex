@@ -163,11 +163,18 @@ defmodule Ritmica.Catalog do
 
       keys = [:organization_id, :branch_id, :performer_id, :service_id]
 
+      fields = [:price_minor, :currency, :public, :updated_at]
+
+      fields =
+        if Map.has_key?(attrs, :duration_minutes) or Map.has_key?(attrs, "duration_minutes"),
+          do: [:duration_minutes | fields],
+          else: fields
+
       offering
       |> Offering.changeset(attrs)
       |> Repo.insert(
         conflict_target: keys,
-        on_conflict: {:replace, [:price_minor, :currency, :public, :updated_at]},
+        on_conflict: {:replace, fields},
         returning: true
       )
     end)
@@ -227,21 +234,34 @@ defmodule Ritmica.Catalog do
         on: performer.organization_id == o.id and performer.id == offer.performer_id,
         left_join: branch in Branch,
         on: branch.organization_id == o.id and branch.id == offer.branch_id,
-        order_by: [branch.id, category.id, service.id, performer.id],
+        order_by: [branch.id, category.id, service.id, performer.name, performer.id],
         select: {
           map(o, [:slug, :name]),
           %{
-            branch: map(branch, [:id, :name, :time_zone, :address]),
+            branch:
+              map(branch, [
+                :id,
+                :name,
+                :time_zone,
+                :address,
+                :booking_horizon_days,
+                :cancellation_notice_minutes
+              ]),
             category: map(category, [:id, :name]),
             service:
               map(service, [
                 :id,
                 :name,
+                :public_description,
+                :public_name_en,
                 :duration_minutes,
                 :buffer_before_minutes,
                 :buffer_after_minutes
               ]),
-            performer: map(performer, [:id, :name]),
+            performer:
+              map(performer, [:id, :name, :public_description, :specialization, :position]),
+            duration_minutes: coalesce(offer.duration_minutes, service.duration_minutes),
+            performer_visible: not performer.dismissed and not performer.archived,
             price_minor: offer.price_minor,
             currency: offer.currency
           }
@@ -253,7 +273,11 @@ defmodule Ritmica.Catalog do
         {:error, :not_found}
 
       [{organization, _} | _] = rows ->
-        offerings = for {_, %{price_minor: price} = offer} <- rows, not is_nil(price), do: offer
+        offerings =
+          for {_, %{price_minor: price, performer_visible: true} = offer} <- rows,
+              not is_nil(price),
+              do: Map.delete(offer, :performer_visible)
+
         {:ok, Map.put(organization, :offerings, offerings)}
     end
   end

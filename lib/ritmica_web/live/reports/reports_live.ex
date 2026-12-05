@@ -6,7 +6,8 @@ defmodule RitmicaWeb.ReportsLive do
   import RitmicaWeb.ReportWorkspace, except: [sections: 1, path: 3, path: 4]
   alias RitmicaWeb.{AdminFields, ReportWorkspace}
 
-  alias Ritmica.Reports
+  alias Ritmica.Reports.Analytics
+  alias RitmicaWeb.AnalyticsComponents
 
   @statuses [
     confirmed: "Подтверждённые",
@@ -41,53 +42,30 @@ defmodule RitmicaWeb.ReportsLive do
     %{org: org, branch: branch} = data
 
     with {:ok, start, stop} <- dates(data.filters) do
-      case data.section do
-        :branch_report -> Reports.branch(actor, org.id, branch.id, start, stop)
-        :network_report -> Reports.network(actor, org.id, start, stop, selected_ids(data, params))
-      end
+      scope =
+        case data.section do
+          :branch_report -> {:branch, branch.id}
+          :network_report -> {:network, selected_ids(data, params)}
+        end
+
+      Analytics.read(actor, org.id, scope, start, stop, AnalyticsComponents.filters(params))
     end
   end
 
   defp command("filters", params, socket, context), do: filters(params, socket, context)
+
+  defp command("group-filters", params, %{assigns: %{data: data, params: current}} = socket, _) do
+    query =
+      Map.merge(AnalyticsComponents.query(data, current), Map.take(params, ~w(course trainer)))
+
+    push_patch(socket, to: target(data, query))
+  end
+
   defp command(_, _, socket, _), do: socket
 
   defp statuses, do: @statuses
 
-  attr(:title, :string, required: true)
-  attr(:value, :any, required: true)
-  attr(:hint, :string, default: nil)
-
-  defp metric(assigns) do
-    ~H"""
-    <section class="work-card admin-card report-metric">
-      <h3>{@title}</h3>
-      <strong>{@value}</strong>
-      <small :if={@hint} class="work-hint">{@hint}</small>
-    </section>
-    """
-  end
-
-  defp total_visits(report), do: Enum.sum(Map.values(report.visits))
-
-  defp percent(nil), do: "Нет данных"
-
-  defp percent(ratio) do
-    ratio
-    |> Decimal.mult(100)
-    |> Decimal.round(1)
-    |> Decimal.normalize()
-    |> Decimal.to_string(:normal)
-    |> String.replace(".", ",")
-    |> Kernel.<>(" %")
-  end
-
-  defp net(revenue) when map_size(revenue) == 0, do: "Нет данных"
-
-  defp net(revenue) do
-    revenue
-    |> Enum.sort()
-    |> Enum.map_join(" · ", fn {currency, row} -> money(row.net_minor, currency) end)
-  end
+  import AnalyticsComponents, only: [total_visits: 1, percent: 1, net: 1]
 
   defp label_branch(data, id), do: Enum.find_value(data.branches, &(&1.id == id && &1.name))
 end

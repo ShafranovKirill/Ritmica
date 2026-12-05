@@ -8,6 +8,14 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
   alias RitmicaWeb.{AdminFields, GrowthLive, OperationsLive}
   alias RitmicaWeb.OperationsLive.CustomerEditor
 
+  @crm_filters ~w(section branch name branch_id category_id stage segment after)
+  @crm_keys Enum.map(@crm_filters, &("crm_" <> &1))
+  @return_keys ~w(q cursor tab before) ++ @crm_keys
+  @visit_keys Enum.map(@return_keys, &("client_" <> &1))
+
+  def crm_keys, do: @crm_keys
+  def visit_keys, do: @visit_keys
+
   @first_cursor 9_223_372_036_854_775_807
 
   embed_templates("customer_card.html", suffix: "_template")
@@ -26,7 +34,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
   def visit_path(org, visit, client, params) do
     query =
       params
-      |> Map.take(~w(q cursor tab before))
+      |> Map.take(@return_keys)
       |> Map.new(fn {key, value} -> {"client_" <> key, value} end)
       |> Map.put("from_client", to_string(client))
       |> URI.encode_query()
@@ -35,12 +43,31 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
   end
 
   def return_params(params, client) do
-    for key <- ~w(q cursor tab before),
+    for key <- @return_keys,
         value = params["client_" <> key],
         value != nil,
         into: %{"client" => client},
         do: {key, value}
   end
+
+  defp crm_return(org, %{"crm_section" => section} = params)
+       when section in ["segments", "funnel"] do
+    {section, label} =
+      if section == "segments", do: {:segments, "К сегменту"}, else: {:funnel, "К воронке"}
+
+    if Keyword.has_key?(GrowthLive.crm_sections(org), section) do
+      filters =
+        for key <- @crm_filters -- ~w(section branch),
+            value = params["crm_" <> key],
+            is_binary(value),
+            into: %{},
+            do: {key, value}
+
+      {GrowthLive.path(org.id, section, id(params["crm_branch"]), filters), label}
+    end
+  end
+
+  defp crm_return(_, _), do: nil
 
   def load(data, actor, %{"client" => raw} = params) do
     %{org: org, branch: branch} = data

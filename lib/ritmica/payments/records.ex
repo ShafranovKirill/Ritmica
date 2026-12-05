@@ -168,6 +168,7 @@ defmodule Ritmica.Payments.Pass do
     field(:customer_id, :id)
     field(:actor_id, :id)
     field(:attempt_id, :id)
+    field(:renewed_from_id, :id)
     field(:service_id, :id)
     field(:total, :integer)
     field(:available, :integer)

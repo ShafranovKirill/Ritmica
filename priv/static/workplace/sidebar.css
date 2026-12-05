@@ -36,3 +36,35 @@
   width:7px; height:7px; transform:translateX(-50%) rotate(45deg); background:inherit;
 }
 .work-tooltip[data-below]::after { top:-3px; bottom:auto; }
+
+.sidebar-person-actions hr { border:0; border-top:1px solid var(--border); margin:.35rem .45rem; }
+.sidebar-person-actions :is(a,button) { gap:.6rem; min-height:2.5rem; }
+.sidebar-person-actions svg { flex:none; color:var(--muted); }
+dialog.staff-schedule-dialog { width:min(34rem,calc(100vw - 1.5rem)); max-height:calc(100dvh - 1.5rem); border:1px solid var(--border); border-radius:.85rem; padding:1.25rem; }
+.staff-dialog-heading,.staff-dialog-person,.staff-dialog-footer { display:flex; align-items:center; gap:.75rem; }
+.staff-dialog-heading { justify-content:space-between; align-items:flex-start; }
+.staff-dialog-heading h2 { margin:0; font-size:1.35rem; }
+.staff-dialog-heading time,.staff-dialog-person small { display:block; color:var(--muted); }
+.staff-dialog-person { padding:.75rem; margin:.9rem 0 1rem; border-radius:.65rem; background:var(--background); }
+.staff-dialog-person > span { display:grid; place-items:center; min-width:2.5rem; height:2.5rem; border-radius:.5rem; background:var(--accent); color:var(--primary-hover); font-weight:650; }
+.staff-dialog-form { display:grid; gap:.85rem; }
+.staff-dialog-fields,.staff-dialog-fields fieldset { display:grid; gap:.65rem; }
+.staff-dialog-fields fieldset { min-width:0; border:0; margin:0; padding:0; }
+.staff-dialog-fields legend { color:var(--muted); margin-bottom:.35rem; }
+.staff-dialog-fields p { margin:0; }
+.staff-dialog-fields .workdays-hours { justify-content:flex-start; }
+.staff-dialog-fields .workdays-hours label { flex:0 1 10rem; }
+.staff-dialog-fields .workdays-hours input { width:100%; }
+.staff-dialog-fields fieldset > .work-button { justify-self:start; }
+.staff-dialog-footer { justify-content:flex-end; flex-wrap:wrap; position:sticky; bottom:-1.25rem; padding:.75rem 0; background:var(--surface); border-top:1px solid var(--border); }
+.workdays-month > div { display:flex; align-items:center; gap:.25rem; }
+.staff-schedule-dialog .workdays-grid { row-gap:.35rem; margin:0; }
+.staff-schedule-dialog .workdays-grid button { position:relative; min-height:2.5rem; }
+.staff-schedule-dialog .workdays-grid [data-working=true]::after,.staff-working-legend::before { content:""; width:.37rem; height:.37rem; display:inline-block; border-radius:50%; background:#268450; }
+.staff-schedule-dialog .workdays-grid [data-working=true]::after { position:absolute; bottom:.2rem; left:calc(50% - .18rem); }
+.staff-working-legend::before { margin-right:.45rem; }
+.staff-slot-group { padding-block:.4rem .7rem!important; }
+.staff-slot-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.4rem; }
+.staff-slot-grid button { border:1px solid var(--border); border-radius:.45rem; padding:.5rem .15rem; background:var(--background); color:var(--ink); font:inherit; }
+.staff-slot-grid button[aria-pressed=true] { background:var(--primary); border-color:var(--primary); color:var(--on-primary); font-weight:650; }
+.staff-slot-grid button:focus-visible,.staff-schedule-dialog button:focus-visible { outline:2px solid var(--primary-hover); outline-offset:2px; }

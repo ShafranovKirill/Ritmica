@@ -19,7 +19,54 @@ defmodule Ritmica.SiteAddresses do
     field(:verification_token, :string, redact: true)
     field(:verified_at, :utc_datetime_usec)
     field(:primary, :boolean, default: false)
+    field(:legacy_alias, :boolean, default: false)
     timestamps(type: :utc_datetime_usec)
+  end
+
+  def owner_status(actor, org) do
+    Access.run_in_block(actor, org, :manage, :online_booking, fn _ ->
+      {:ok,
+       Repo.all(
+         from(a in __MODULE__,
+           where: a.organization_id == ^org,
+           order_by: [desc: a.primary, asc: a.id],
+           select: map(a, [:host, :primary, :ownership, :dns, :https])
+         )
+       )}
+    end)
+  end
+
+  def check_subdomain(actor, org, requested) do
+    Access.run_in_block(actor, org, :manage, :online_booking, fn _ ->
+      available_subdomain(org, requested)
+    end)
+  end
+
+  def request_subdomain(actor, org, requested) do
+    Repo.transact(fn ->
+      with {:ok, organization} <- Organizations.lock(org),
+           {:ok, _} <- Access.authorize(actor, org, :manage),
+           :ok <- online(organization),
+           {:ok, host} <- host(:subdomain, requested),
+           :ok <- lock_host(host),
+           {:ok, _} <- available_subdomain(org, requested),
+           slug = normalize_label(requested),
+           {:ok, _} <- Repo.update(change(organization, requested_site_slug: slug)),
+           {:ok, _} <- Audit.record(actor, org, "site_address.requested", nil) do
+        {:ok, host}
+      end
+    end)
+  end
+
+  defp available_subdomain(org, requested) do
+    with {:ok, host} <- host(:subdomain, requested),
+         :ok <- available_legacy_address(:subdomain, requested, org) do
+      case Repo.get_by(__MODULE__, host: host) do
+        nil -> {:ok, host}
+        %__MODULE__{organization_id: ^org} -> {:ok, host}
+        _ -> {:error, :address_unavailable}
+      end
+    end
   end
 
   def list(actor, org) when is_integer(org) do
@@ -63,7 +110,12 @@ defmodule Ritmica.SiteAddresses do
              verified_at =
                if(Enum.all?(Map.values(states), &(&1 == :verified)), do: DateTime.utc_now()),
              {:ok, result} <-
-               Repo.update(change(current, Map.put(states, :verified_at, verified_at))),
+               Repo.update(
+                 change(
+                   current,
+                   Map.merge(states, %{verified_at: verified_at, legacy_alias: false})
+                 )
+               ),
              {:ok, _} <- Audit.record(actor, org, "site_address.checked", id) do
           {:ok, result}
         else
@@ -74,12 +126,13 @@ defmodule Ritmica.SiteAddresses do
     end
   end
 
-  def set_primary(actor, org, id) when is_integer(id) do
+  def set_primary(actor, org, id, expected \\ :any) when is_integer(id) do
     Access.run_operator(actor, fn ->
       with {:ok, organization} <- Organizations.lock(org),
            :ok <- online(organization),
            {:ok, address} <- get(org, id),
-           true <- ready?(address) do
+           true <- ready?(address),
+           :ok <- expected_primary(org, expected) do
         Repo.update_all(from(a in __MODULE__, where: a.organization_id == ^org and a.primary),
           set: [primary: false]
         )
@@ -95,6 +148,17 @@ defmodule Ritmica.SiteAddresses do
     end)
   end
 
+  defp expected_primary(_, :any), do: :ok
+
+  defp expected_primary(org, expected) do
+    current =
+      Repo.one(
+        from(a in __MODULE__, where: a.organization_id == ^org and a.primary, select: a.id)
+      )
+
+    if current == expected, do: :ok, else: {:error, :stale_address}
+  end
+
   def ready_url(org) do
     case Repo.get_by(__MODULE__, organization_id: org, primary: true) do
       address ->
@@ -102,14 +166,15 @@ defmodule Ritmica.SiteAddresses do
     end
   end
 
-  def resolve(host) do
+  def resolve(host, legacy? \\ false) do
     query =
       from(a in __MODULE__,
         join: org in Organization,
         on: a.organization_id == org.id,
         where:
-          a.host == ^host and a.ownership == :verified and a.dns == :verified and
-            a.https == :verified,
+          a.host == ^host and
+            ((a.ownership == :verified and a.dns == :verified and a.https == :verified) or
+               (^legacy? and a.legacy_alias)),
         select: org.slug
       )
 
@@ -191,15 +256,27 @@ defmodule Ritmica.SiteAddresses do
 
   defp url(address), do: "https://#{address.host}/form"
 
-  defp host(:subdomain, name) do
-    change = Organization.changeset(%Organization{}, %{name: "Address", slug: name})
+  defp host(:subdomain, name) when is_binary(name) and byte_size(name) <= 253 do
+    if String.valid?(name) do
+      slug = normalize_label(name)
+      host = slug <> "." <> public_domain()
 
-    if change.valid? do
-      {:ok, get_field(change, :slug) <> "." <> public_domain()}
+      cond do
+        Organization.reserved_slug?(slug) or Publication.PublishedForm.canonical_host?(host) ->
+          {:error, :reserved_address}
+
+        byte_size(slug) in 1..63 and Regex.match?(~r/\A[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\z/, slug) ->
+          {:ok, host}
+
+        true ->
+          {:error, :invalid_address}
+      end
     else
       {:error, :invalid_address}
     end
   end
+
+  defp host(:subdomain, _), do: {:error, :invalid_address}
 
   defp host(:custom, name) do
     if String.valid?(name) and byte_size(name) <= 253 do
@@ -222,21 +299,35 @@ defmodule Ritmica.SiteAddresses do
   defp reserved_host?(host) do
     domain = public_domain()
 
-    host in [domain, URI.parse(Publication.base_url()).host] or
+    host == domain or Publication.PublishedForm.canonical_host?(host) or
       String.ends_with?(host, "." <> domain)
   end
 
   defp available_legacy_address(:custom, _, _), do: :ok
 
   defp available_legacy_address(:subdomain, name, org) do
-    case Repo.get_by(Organization, slug: Organization.normalize_slug(name)) do
+    case Repo.get_by(Organization, slug: normalize_label(name)) do
       nil -> :ok
       %Organization{id: ^org} -> :ok
       _ -> {:error, :address_unavailable}
     end
   end
 
-  defp public_domain do
+  defp normalize_label(value), do: value |> String.trim() |> String.downcase(:ascii)
+
+  def public_domain do
     Application.get_env(:ritmica, :public_domain, "ritmica.local") |> String.downcase()
   end
+
+  def error_message(:invalid_address), do: "Используйте буквы a–z, цифры и дефис внутри имени."
+  def error_message(:reserved_address), do: "Это имя используется платформой."
+  def error_message(:address_unavailable), do: "Этот адрес занят. Выберите другое имя."
+  def error_message(:verification_unavailable), do: "Проверка адреса временно недоступна."
+  def error_message(:stale_address), do: "Основной адрес изменился. Откройте актуальные данные."
+  def error_message(:address_not_ready), do: "Адрес ещё не готов."
+  def error_message(_), do: "Адрес недоступен для этой операции."
+
+  def status_label(:verified), do: "Подтверждено"
+  def status_label(:failed), do: "Проверка не пройдена"
+  def status_label(_), do: "Ожидает проверки"
 end

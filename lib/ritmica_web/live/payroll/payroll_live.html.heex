@@ -1,4 +1,4 @@
-<.shell actor={@actor} work_token={@work_token} data={@data} error={@load_error || @error || @calculation.error}>
+<.shell actor={@actor} work_token={@work_token} data={@data} params={@params} error={@load_error || @error || @calculation.error}>
   <div :if={@data} class="admin-stack">
     <% %{section: section, org: org, branch: branch} = @data %>
           <AdminFields.page_header title={@data.title} context={org.name}>
@@ -9,7 +9,7 @@
             </:action>
           </AdminFields.page_header>
 
-    <.tabs organization={org} branch_id={branch && branch.id} section={section} />
+    <.tabs organization={org} branch_id={branch && branch.id} section={section} params={@params} />
     <.filter_form branch={branch} section={section} data={@data} draft={@draft} params={@params} />
     <Calculation.form :if={section == :payroll_calculation && @data.content} state={@calculation} data={@data} />
 

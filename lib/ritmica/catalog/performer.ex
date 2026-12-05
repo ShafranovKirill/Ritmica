@@ -6,6 +6,7 @@ defmodule Ritmica.Catalog.Performer do
     field(:organization_id, :id)
     field(:account_id, :id)
     field(:name, :string)
+    field(:public_description, :string)
     field(:position, :string)
     field(:specialization, :string)
     field(:photo_data, :string, load_in_query: false)
@@ -16,10 +17,19 @@ defmodule Ritmica.Catalog.Performer do
 
   def changeset(performer, attrs) do
     performer
-    |> cast(attrs, [:name, :position, :specialization, :photo_data, :dismissed, :archived])
+    |> cast(attrs, [
+      :name,
+      :public_description,
+      :position,
+      :specialization,
+      :photo_data,
+      :dismissed,
+      :archived
+    ])
     |> update_change(:name, &String.trim/1)
     |> validate_required(:name)
     |> validate_length(:name, max: 160)
+    |> validate_length(:public_description, max: 2000)
     |> validate_length(:position, max: 160)
     |> validate_length(:specialization, max: 160)
     |> validate_length(:photo_data, max: 700_000)

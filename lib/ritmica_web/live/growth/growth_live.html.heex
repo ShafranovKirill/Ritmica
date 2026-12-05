@@ -69,7 +69,7 @@
                   <thead><tr><th>Клиент</th><th>Филиал</th><th>Категория</th><th>Этап</th></tr></thead>
                   <tbody>
                     <tr :for={client <- @data.rows}>
-                      <td><.link navigate={client_path(org.id, client)} class="work-inline-link">{client.name}</.link></td>
+                      <td><.link navigate={client_path(@data, client, @params)} class="work-inline-link">{client.name}</.link></td>
                       <td>{label(options(@data.branches), client.branch_id)}</td>
                       <td>{category(@data.categories, client.category_id)}</td>
                       <td>{label(@stages, client.stage)}</td>
@@ -77,7 +77,7 @@
                   </tbody>
                 </table>
               </div>
-              <.link :if={@data.next} patch={towards(@data, %{"segment" => @params["segment"], "after" => @data.next})} class="work-inline-link">
+              <.link :if={@data.next} patch={towards(@data, Map.put(Map.take(@params, @criteria_keys ++ ["segment"]), "after", @data.next))} class="work-inline-link">
                 Следующая страница
               </.link>
             </section>
@@ -94,7 +94,7 @@
               </header>
               <p :if={clients == []} class="work-hint">Клиентов нет</p>
               <article :for={client <- clients} class="growth-client">
-                <.link navigate={client_path(org.id, client)} class="work-inline-link">{client.name}</.link>
+                <.link navigate={client_path(@data, client, @params)} class="work-inline-link">{client.name}</.link>
                 <small>{category(@data.categories, client.category_id)}</small>
                 <form id={"growth-stage-#{client.id}"} phx-submit="stage" class="admin-stack">
                   <input type="hidden" name="client" value={client.id} />

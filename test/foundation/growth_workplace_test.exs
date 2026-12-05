@@ -27,6 +27,67 @@ defmodule Ritmica.GrowthWorkplaceTest do
     end)
   end
 
+  test "client card and visit preserve the saved segment cursor and funnel stage" do
+    alias Ritmica.{Bookings, CRM, Customers, Organizations}
+    alias RitmicaWeb.{GrowthLive, OperationsLive}
+
+    s = studio("growth-client-return")
+    org = s.org.id
+    branch = s.branch.id
+    actor = s.owner.id
+    {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:crm])
+
+    {:ok, target} =
+      Customers.create(actor, org, branch, %{name: "Вероника", phone: "+79991234001"})
+
+    {:ok, _} = CRM.move_stage(actor, org, target.id, "retained")
+    {:ok, segment} = CRM.save_segment(actor, org, "Удержанные", %{"stage" => "retained"})
+    trainer = performer(s)
+    shift(s, trainer)
+
+    {:ok, [_]} =
+      Bookings.book(actor, org, "growth-return-visit", target.id, [
+        selection(s, moment(s, ~T[10:00:00]), trainer)
+      ])
+
+    conn = staff_conn(s.owner, "growth-return@example.test")
+
+    for {return_path, label} <- [
+          {GrowthLive.path(org, :segments, branch, %{
+             "segment" => segment.id,
+             "after" => s.customer.id
+           }), "К сегменту"},
+          {GrowthLive.path(org, :funnel, branch, %{"stage" => "retained"}), "К воронке"}
+        ] do
+      {:ok, source, _} = live(conn, return_path)
+
+      {:ok, card, _} =
+        source |> element("a", target.name) |> render_click() |> follow_redirect(conn)
+
+      card |> element("#customer-card nav a", "Заметки") |> render_click()
+      card |> element("#customer-card nav a", "Визиты") |> render_click()
+
+      {:ok, visit, _} =
+        card |> element("a", "Открыть визит") |> render_click() |> follow_redirect(conn)
+
+      {:ok, card, _} =
+        visit |> element("a", "Вернуться к клиенту") |> render_click() |> follow_redirect(conn)
+
+      assert has_element?(card, "#customer-card a", label)
+
+      {:ok, returned, _} =
+        card |> element("a", label) |> render_click() |> follow_redirect(conn, return_path)
+
+      assert has_element?(returned, "a", target.name)
+    end
+
+    clients = OperationsLive.path(org, :clients, branch, %{"q" => "Верон"})
+    {:ok, list, _} = live(conn, clients)
+    list |> element("a", target.name) |> render_click()
+    list |> element("#customer-card a", "К клиентской базе") |> render_click()
+    assert_patch(list, clients)
+  end
+
   test "growth screens exclude unconsented clients and retain attribution after disconnect" do
     alias Ritmica.{
       Analytics,

@@ -57,16 +57,29 @@ defmodule RitmicaWeb.FinanceLive.Ledger do
   end
 
   defp period(params, branch) do
-    with {:ok, from} <- parse_date(params["from"]),
-         {:ok, until} <- parse_date(params["until"]),
-         true <- is_nil(from) or is_nil(until) or Date.compare(from, until) != :gt do
+    with {:ok, from} <- filter_date(params, "from"),
+         {:ok, until} <- filter_date(params, "until"),
+         :ok <- date_order(from, until) do
       {:ok,
        %{
          from: if(from, do: elem(Calendar.bounds(from, branch), 0)),
          until: if(until, do: elem(Calendar.bounds(until, branch), 1))
        }}
-    else
-      _ -> {:error, :invalid_filters}
     end
   end
+
+  defp filter_date(params, field) do
+    case parse_date(params[field]) do
+      {:ok, _} = date -> date
+      _ -> {:error, {:invalid_period, field, "Укажите корректную дату."}}
+    end
+  end
+
+  defp date_order(%Date{} = from, %Date{} = until) do
+    if Date.after?(from, until),
+      do: {:error, {:invalid_period, "until", "Дата окончания должна быть не раньше начала."}},
+      else: :ok
+  end
+
+  defp date_order(_, _), do: :ok
 end

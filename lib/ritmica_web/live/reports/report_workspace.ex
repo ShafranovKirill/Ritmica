@@ -15,6 +15,7 @@ defmodule RitmicaWeb.ReportWorkspace do
     payroll_history: "История расчётов"
   ]
   @period_keys ~w(starts_on ends_on)
+  @analytics_keys ~w(series detail status source)
 
   def sections(%{role: role, enabled_blocks: blocks}) when role in [:owner, :admin] do
     cond do
@@ -32,7 +33,30 @@ defmodule RitmicaWeb.ReportWorkspace do
     if map_size(params) == 0, do: base, else: base <> "?" <> Plug.Conn.Query.encode(params)
   end
 
-  def payroll_section?(section),
+  def navigation_sections(org),
+    do: Enum.split_with(sections(org), &analytics_section?(elem(&1, 0)))
+
+  def navigation_params(from, to, params) do
+    cond do
+      from == :network_report and to == :network_report ->
+        Map.take(params, ["branches" | @period_keys ++ @analytics_keys])
+
+      analytics_section?(from) and analytics_section?(to) ->
+        Map.take(params, @period_keys ++ @analytics_keys)
+        |> then(fn kept ->
+          if to == :branch_report and kept["detail"] == "renewals",
+            do: Map.delete(kept, "detail"),
+            else: kept
+        end)
+
+      true ->
+        %{}
+    end
+  end
+
+  defp analytics_section?(section), do: section in [:branch_report, :network_report]
+
+  defp payroll_section?(section),
     do: section in [:payroll_calculation, :payroll_rules, :payroll_history]
 
   def event(socket, event, params, load, command, reset) do
@@ -150,7 +174,11 @@ defmodule RitmicaWeb.ReportWorkspace do
     with {:ok, %{id: bid}} <- select_branch(context.branches, to_string(branch)),
          {:ok, _, _} <- dates(params),
          :ok <- validate_branches(section, params, context) do
-      filters = Map.take(params, @period_keys)
+      filters =
+        Map.merge(
+          Map.take(socket.assigns.params, @analytics_keys),
+          Map.take(params, @period_keys)
+        )
 
       filters =
         if section == :network_report,
@@ -184,6 +212,8 @@ defmodule RitmicaWeb.ReportWorkspace do
   def message(:invalid_period),
     do: "Укажите период до 366 дней включительно. Дата окончания должна быть не раньше начала."
 
+  def message(:report_changed), do: "Данные изменились во время загрузки. Повторите запрос."
+
   def message(:branches_required), do: "Выберите хотя бы один доступный филиал."
   def message(:invalid_rule), do: "Выберите правило, действующее весь расчётный период."
   def message(:invalid_adjustments), do: "Проверьте список премий и штрафов."
@@ -208,6 +238,7 @@ defmodule RitmicaWeb.ReportWorkspace do
   attr(:work_token, :string, required: true)
   attr(:data, :map, required: true)
   attr(:error, :string, required: true)
+  attr(:params, :map, required: true)
   slot(:inner_block, required: true)
 
   def shell(assigns) do
@@ -221,6 +252,7 @@ defmodule RitmicaWeb.ReportWorkspace do
       branch={@data && @data.branch}
       branches={if @data, do: @data.branches, else: []}
       section={if @data, do: @data.section, else: :organizations}
+      report_params={@params}
     />
     <div class="work-workspace">
       <main class="work-main admin-main admin-stack report-main">
@@ -238,16 +270,20 @@ defmodule RitmicaWeb.ReportWorkspace do
   attr(:organization, :map, required: true)
   attr(:branch_id, :integer, required: true)
   attr(:section, :atom, required: true)
+  attr(:params, :map, required: true)
 
   def tabs(assigns) do
-    ~H"""
-          <nav class="work-tabs" aria-label="Отчёты и зарплаты">
-            <.link :for={{item, title} <- sections(@organization)}
-              patch={if payroll_section?(item) == payroll_section?(@section), do: path(@organization.id, item, @branch_id)}
-              navigate={if payroll_section?(item) != payroll_section?(@section), do: path(@organization.id, item, @branch_id)}
-              aria-current={if item == @section, do: "page"}>{title}</.link>
-          </nav>
+    {analytics, payroll} = navigation_sections(assigns.organization)
 
+    assigns =
+      assign(assigns, tabs: if(payroll_section?(assigns.section), do: payroll, else: analytics))
+
+    ~H"""
+    <nav class="work-tabs" aria-label={if payroll_section?(@section), do: "Расчёт зарплат", else: "Аналитика"}>
+      <.link :for={{item, title} <- @tabs}
+        patch={path(@organization.id, item, @branch_id, navigation_params(@section, item, @params))}
+        aria-current={if item == @section, do: "page"}>{title}</.link>
+    </nav>
     """
   end
 
@@ -269,6 +305,7 @@ defmodule RitmicaWeb.ReportWorkspace do
               <.field :if={@section != :payroll_calculation} label="По" name="ends_on" type="date" value={filters["ends_on"]} required />
               <input :for={key <- (if @section == :payroll_calculation, do: ["starts_on", "ends_on"], else: [])}
                 type="hidden" name={key} value={filters[key]} />
+              <span class="report-loading work-hint" role="status">Обновляем отчёт…</span>
               <button class="work-button work-primary" phx-disable-with="Загружаем…">
                 {if @section == :payroll_calculation, do: "Выбрать филиал", else: "Показать"}
               </button>

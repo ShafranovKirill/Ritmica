@@ -119,8 +119,7 @@ html.work-page-loading .work-loading { display: block; }
 .work-choice-list li a:hover { background: var(--background); }
 .work-choice-list li a:focus-visible { outline-offset: -4px; }
 .work-choice-list li a > span { color: var(--muted); font-size: .86rem; text-align: right; }
-.work-manual-invite { max-width: 44rem; margin-top: 1rem; padding: .85rem 1rem; }
-.work-manual-invite form, .work-resend form { margin-top: .85rem; }
+.work-resend form { margin-top: .85rem; }
 
 .work-journal-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; }
 .work-tabs { display: flex; width: fit-content; max-width: 100%; overflow-x: auto; gap: .16rem; align-items: center; padding: .2rem; border-radius: .55rem; background: var(--hover); }
@@ -175,7 +174,7 @@ body.work-modal-open { overflow: hidden; }
 .work-auth-card h1 { font-size: 1.65rem; }
 .work-auth-card .work-subtitle { margin-top: -.5rem; }
 .work-auth-card form > .work-button { width: 100%; }
-.work-resend summary, .work-manual-invite summary { color: var(--primary-hover); font-weight: 650; }
+.work-resend summary { color: var(--primary-hover); font-weight: 650; }
 .work-invitation { max-width: 44rem; }
 .work-main .work-invitation { margin-top: 1.25rem; }
 .work-invitation-org { font-size: 1.12rem; font-weight: 650; }

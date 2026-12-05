@@ -6,8 +6,31 @@ defmodule Ritmica.SchedulingConcurrencyTest do
   import Ritmica.TestFixtures, only: [add_branch: 1]
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias Ritmica.{Bookings, Customers, Publication, PublicBooking, Repo, Waitlist}
+  alias Ritmica.{Bookings, Customers, Publication, PublicBooking, Repo, SiteAddresses, Waitlist}
   alias Ritmica.Scheduling.{Booking, Event, Occupancy, Projection}
+
+  test "only one organization can reserve a platform host regardless of case" do
+    first = setup_studio!("race-address-first")
+    second = setup_studio!("race-address-second")
+
+    unboxed(fn ->
+      public!(first)
+      public!(second)
+    end)
+
+    commands =
+      for {studio, name} <- [{first, "Race-Address"}, {second, "race-address"}] do
+        fn -> SiteAddresses.claim(studio.operator.id, studio.org.id, :subdomain, name) end
+      end
+
+    results = race(commands)
+    assert [{:ok, winner}] = Enum.filter(results, &match?({:ok, _}, &1))
+    assert {:error, :address_unavailable} in results
+    assert winner.host == "race-address.ritmica.local"
+
+    index = Enum.find_index(results, &match?({:ok, _}, &1))
+    assert {:ok, ^winner} = unboxed(Enum.at(commands, index))
+  end
 
   test "two independent PostgreSQL transactions compete for the last place and the winner can retry" do
     s = setup_studio!("race-seat")
@@ -44,6 +67,76 @@ defmodule Ritmica.SchedulingConcurrencyTest do
 
       assert Repo.aggregate(from(e in Event, where: e.organization_id == ^s.org.id), :count) == 1
     end)
+  end
+
+  test "a bundle of group seats competes atomically on the published form" do
+    s = setup_studio!("race-group-seats")
+
+    {form, request} =
+      unboxed(fn ->
+        public!(s)
+
+        {:ok, _} =
+          Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [
+            :online_booking,
+            :group_classes
+          ])
+
+        trainer = performer(s)
+        shift(s, trainer)
+        %{sessions: [session]} = series(s, trainer, [moment(s, ~T[10:00:00])], 2)
+        {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, %{})
+        {:ok, _} = Ritmica.TestFixtures.publish_site(s.operator, s.owner, s.org)
+
+        {:ok, page} =
+          Publication.create_form(s.owner.id, s.org.id, %{
+            "name" => "Groups",
+            "slug" => "groups",
+            "type" => "custom"
+          })
+
+        conditional =
+          Map.merge(Ritmica.Publication.ConditionalPaths.defaults(), %{
+            "kind" => "group",
+            "max_seats" => 2
+          })
+
+        {:ok, draft} =
+          Publication.save_draft(
+            s.owner.id,
+            s.org.id,
+            page.id,
+            %{"conditional" => conditional},
+            page.revision
+          )
+
+        {:ok, _} = Publication.mark_ready(s.owner.id, s.org.id, page.id, draft.revision, nil)
+
+        {:ok, _} =
+          Publication.publish(s.operator.id, s.org.id, page.id, draft.revision, "race-groups")
+
+        {{s.org.slug, {:slug, "groups"}, nil},
+         %{"branch_id" => s.branch.id, "session_id" => session.id, "seats" => 2}}
+      end)
+
+    commands =
+      for index <- [1, 2] do
+        fn ->
+          PublicBooking.book(form, nil, "request-#{index}", %{
+            "name" => "Guest",
+            "phone" => "+7999123456#{index}",
+            "requests" => [request]
+          })
+        end
+      end
+
+    results = race(commands)
+    assert [{:ok, [id]}] = Enum.filter(results, &match?({:ok, [_]}, &1))
+
+    assert [{:error, {:unavailable, [%{seats: 2}]}}] =
+             Enum.reject(results, &match?({:ok, [_]}, &1))
+
+    assert %Booking{seats: 2, price_minor: 300_000} = unboxed(fn -> Repo.get!(Booking, id) end)
   end
 
   test "independent transactions cannot double-book an individual across branches and PostgreSQL enforces it directly" do
@@ -186,6 +279,137 @@ defmodule Ritmica.SchedulingConcurrencyTest do
     end)
   end
 
+  test "a classic quote races on one exact performer and its winner replays" do
+    s = setup_studio!("race-classic")
+
+    {form, payload} =
+      unboxed(fn ->
+        public!(s)
+        trainer = performer(s)
+        alternate = performer(s, "Alternate")
+        shift(s, trainer)
+        shift(s, alternate)
+        {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, %{})
+        {:ok, _} = Ritmica.TestFixtures.publish_site(s.operator, s.owner, s.org)
+
+        {:ok, page} =
+          Publication.create_form(s.owner.id, s.org.id, %{
+            "name" => "Классика",
+            "slug" => "classic",
+            "type" => "classic"
+          })
+
+        {:ok, _} = Publication.mark_ready(s.owner.id, s.org.id, page.id, 1, nil)
+        {:ok, _} = Publication.publish(s.operator.id, s.org.id, page.id, 1, "classic", nil)
+        form = {s.org.slug, {:slug, "classic"}, nil}
+
+        {:ok, %{options: [quote]}} =
+          PublicBooking.availability(form, %{
+            "view" => "time",
+            "week_start" => Date.to_iso8601(s.day),
+            "date" => Date.to_iso8601(s.day),
+            "starts_at" => DateTime.to_iso8601(moment(s, ~T[10:00:00])),
+            "branch_id" => s.branch.id,
+            "service_id" => s.service.id,
+            "performer_id" => trainer.id
+          })
+
+        request = %{
+          "branch_id" => s.branch.id,
+          "service_id" => s.service.id,
+          "performer_id" => trainer.id,
+          "starts_at" => DateTime.to_iso8601(quote.starts_at),
+          "offer_token" => quote.offer_token
+        }
+
+        {form, %{"name" => "Гость", "phone" => "+79991234569", "requests" => [request]}}
+      end)
+
+    commands =
+      for key <- ["first", "second"], do: fn -> PublicBooking.book(form, nil, key, payload) end
+
+    results = race(commands)
+    assert [{:ok, [id]}] = Enum.filter(results, &match?({:ok, [_]}, &1))
+    assert [{:error, {:unavailable, [_]}}] = Enum.reject(results, &match?({:ok, [_]}, &1))
+    winner = Enum.find_index(results, &match?({:ok, [_]}, &1))
+    assert {:ok, [^id]} = unboxed(Enum.at(commands, winner))
+
+    unboxed(fn ->
+      assert Repo.aggregate(from(b in Booking, where: b.organization_id == ^s.org.id), :count) ==
+               1
+    end)
+  end
+
+  test "simultaneous cold week reads build one set of projections across connections" do
+    s = setup_studio!("race-classic-read")
+
+    trainer =
+      unboxed(fn ->
+        trainer = performer(s)
+        shift(s, trainer)
+        trainer
+      end)
+
+    owner = self()
+    handler = {__MODULE__, :cold_week}
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        [:ritmica, :scheduling, :projection_rebuild],
+        fn _, measurements, _, target -> send(target, {:rebuild, measurements.days}) end,
+        owner
+      )
+
+    on_exit(fn -> :telemetry.detach(handler) end)
+
+    read = fn ->
+      Repo.transact(fn ->
+        Ritmica.Scheduling.BookingWeek.read(
+          s.org.id,
+          s.branch.id,
+          s.service.id,
+          trainer.id,
+          s.day,
+          s.day,
+          nil
+        )
+      end)
+    end
+
+    assert [{:ok, %{times: [_ | _]} = week}, {:ok, another}] = race([read, read])
+    assert week == another
+    assert_received {:rebuild, 9}
+    refute_received {:rebuild, _}
+
+    writer =
+      Task.async(fn ->
+        unboxed(fn ->
+          Repo.transact(fn ->
+            Ritmica.Scheduling.Scope.lock_performers(s.org.id, [trainer.id], :write)
+            send(owner, :performer_locked)
+            assert_receive :unlock, 5_000
+            {:ok, :unlocked}
+          end)
+        end)
+      end)
+
+    assert_receive :performer_locked, 5_000
+
+    try do
+      assert {:ok, ^week} =
+               unboxed(fn ->
+                 Repo.transact(fn ->
+                   Repo.query!("SET LOCAL lock_timeout = '100ms'")
+                   read.()
+                 end)
+               end)
+    after
+      send(writer.pid, :unlock)
+      Task.await(writer)
+    end
+  end
+
   defp setup_studio!(slug) do
     s = unboxed(fn -> studio(slug) end)
     on_exit(fn -> unboxed(fn -> clean_up(s) end) end)
@@ -229,7 +453,16 @@ defmodule Ritmica.SchedulingConcurrencyTest do
 
     Repo.delete_all(from(i in Waitlist.Invitation, where: i.entry_id in subquery(entries)))
 
-    for schema <- [Waitlist.Entry, Publication.Page, Publication.Version] do
+    Repo.update_all(
+      from(o in Ritmica.Organizations.Organization, where: o.id == ^organization_id),
+      set: [primary_form_id: nil]
+    )
+
+    Repo.update_all(from(p in Publication.Page, where: p.organization_id == ^organization_id),
+      set: [version_id: nil]
+    )
+
+    for schema <- [Waitlist.Entry, Publication.Version, Publication.Page] do
       Repo.delete_all(from(row in schema, where: row.organization_id == ^organization_id))
     end
 

@@ -86,9 +86,50 @@ defmodule Ritmica.Payments do
                )
              )
            ) do
-      {:ok, view(attempt)}
+      result = view(attempt)
+
+      if attempt.kind == :reserve && result.status == :succeeded do
+        visits =
+          Ritmica.Publication.BookingReceipt.visits(attempt.organization_id, result.booking_ids)
+
+        {:ok, Map.put(result, :visits, visits)}
+      else
+        {:ok, result}
+      end
     else
       _ -> {:error, :not_found}
+    end
+  end
+
+  def booking_form_context(reference) do
+    query =
+      from(a in Attempt,
+        join: share in Share,
+        on: share.attempt_id == a.id and share.organization_id == a.organization_id,
+        join: booking in Ritmica.Scheduling.Booking,
+        on: booking.id == share.booking_id and booking.organization_id == a.organization_id,
+        join: page in Ritmica.Publication.Page,
+        on:
+          page.organization_id == a.organization_id and
+            fragment("?->'booking_form'->>'form_id' = ?::text", booking.terms, page.id),
+        left_join: version in Ritmica.Publication.Version,
+        on:
+          version.form_id == page.id and version.organization_id == a.organization_id and
+            fragment("?->'booking_form'->>'version_id' = ?::text", booking.terms, version.id),
+        join: org in Ritmica.Organizations.Organization,
+        on: org.id == a.organization_id,
+        where: a.reference == ^reference and a.kind == :reserve and not is_nil(page.version_id),
+        order_by: share.id,
+        limit: 1,
+        select: {org.slug, page, version.content}
+      )
+
+    case Repo.one(query) do
+      {slug, page, content} ->
+        {Ritmica.Publication.PublishedForm.permanent_path(slug, page), content || %{}}
+
+      nil ->
+        {nil, %{}}
     end
   end
 
@@ -154,6 +195,7 @@ defmodule Ritmica.Payments do
                {:ok, store} <- Settings.active_store(org, store_id),
                {:ok, customer} <- Ritmica.Customers.scoped_customer(member, customer_id),
                {:ok, terms} <- Passes.terms(org, terms),
+               :ok <- Ritmica.Payments.PassRenewals.validate(org, customer.id, terms),
                {:ok, attempt} <-
                  insert_attempt(
                    org,
@@ -345,8 +387,8 @@ defmodule Ritmica.Payments do
 
   defp charge_store(_, :cash, nil), do: {:ok, nil}
 
-  defp charge_store(org, kind, id) when kind in [:reserve, :link],
-    do: Settings.active_store(org, id)
+  defp charge_store(org, :reserve, id), do: Settings.checkout_store(org, id)
+  defp charge_store(org, :link, id), do: Settings.active_store(org, id)
 
   defp charge_store(_, _, _), do: {:error, :invalid_store}
 

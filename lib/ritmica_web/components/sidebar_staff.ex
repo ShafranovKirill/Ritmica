@@ -1,9 +1,17 @@
 defmodule RitmicaWeb.SidebarStaff do
   use Phoenix.LiveComponent
   alias Ritmica.{Scheduling, Workplace}
-  alias Ritmica.Scheduling.{Calendar, Journal}
+  alias Ritmica.Scheduling.{Calendar, Journal, OnlineHours}
+  alias RitmicaWeb.StaffScheduleDialog
 
-  @months ~w(Январь Февраль Март Апрель Май Июнь Июль Август Сентябрь Октябрь Ноябрь Декабрь)
+  @modes %{
+    "edit" => :edit,
+    "cancel" => :cancel,
+    "add" => :add,
+    "remove" => :remove,
+    "online" => :online
+  }
+  @empty_interval %{"from" => "", "to" => ""}
 
   @impl true
   def mount(socket), do: {:ok, assign(socket, person: nil, notice: nil, error: nil)}
@@ -22,69 +30,36 @@ defmodule RitmicaWeb.SidebarStaff do
           list
       end
 
-    {:ok, socket |> assign(assigns) |> assign(:people, people)}
+    {:ok,
+     socket
+     |> assign(assigns)
+     |> assign(people: people, today: Calendar.local_date(DateTime.utc_now(), assigns.branch))}
   end
 
   @impl true
   def render(assigns) do
     ~H"""
-    <div class={["work-nav-group", @active && "is-active"]}>
-      <details open={@active} id={@id} phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}>
-        <summary class="work-nav-item" data-tooltip="Сотрудники" aria-label="Сотрудники">
+    <div id={@id <> "-actions"} class={["work-nav-group", @active && "is-active"]}>
+      <details open={@active} id={@id}>
+        <summary class={["work-nav-item", @active && "is-active"]} data-tooltip="Сотрудники" aria-label="Сотрудники">
           <.icon name="users-round" /><span class="work-nav-label">Сотрудники</span><.icon name="chevron-down" />
         </summary>
         <div class="work-nav-children">
           <span :if={@people == []} class="work-hint">Нет сотрудников</span>
           <div :for={person <- @people} class="sidebar-person">
-            <.link navigate={week_path(@journal, person.id, @day)}>{person.name}</.link>
-            <button type="button" class="sidebar-person-more" id={"staff-more-#{person.id}"}
-              popovertarget={"staff-actions-#{person.id}"} aria-label={"Действия · " <> person.name}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" />
-              </svg>
-            </button>
-            <div class="sidebar-person-actions" id={"staff-actions-#{person.id}"} popover="auto"
-              role="group" aria-label={"Действия · " <> person.name}>
-              <.link navigate={"/admin/organizations/#{@org}/branches/#{@branch.id}/work-schedule?staff=#{person.id}"}>Открыть график</.link>
-              <.link navigate={"/admin/organizations/#{@org}/branches/#{@branch.id}/staff/#{person.id}"}>Карточка сотрудника</.link>
-              <button type="button" id={"workdays-#{person.id}"} popovertarget={"staff-actions-#{person.id}"} popovertargetaction="hide"
-                phx-click="open" phx-target={@myself} phx-value-id={person.id}>Добавить рабочие дни</button>
-            </div>
+            <.link navigate={staff_path(@journal, person.id, @today, "day")}
+              aria-current={if person.id in @selected_staff, do: "true"}>{person.name}</.link>
+            <.sidebar_actions person={person} org={@org} branch={@branch} journal={@journal}
+              day={@day} target={@myself} id={"staff-more-#{person.id}"} />
           </div>
         </div>
       </details>
       <p :if={@notice} role="status" class="work-hint">{@notice}</p>
-      <dialog :if={@person} open id="workdays-dialog" phx-hook="GroupSheet" class="work-card journal-sale-dialog workdays-dialog"
-        aria-labelledby="workdays-title" data-return-focus={"staff-more-#{@person.id}"}>
-        <div class="sale-heading">
-          <h2 id="workdays-title">Добавить рабочие дни</h2>
-          <button type="button" data-group-close aria-label="Закрыть" class="journal-control journal-icon-control" phx-click="close" phx-target={@myself}>×</button>
-        </div>
-        <strong>{@person.name}</strong>
-        <div class="workdays-month">
-          <button type="button" aria-label="Предыдущий месяц" phx-click="month" phx-value-by="-1" phx-target={@myself}>‹</button>
-          <span>{month_name(@month)} {@month.year}</span>
-          <button type="button" aria-label="Следующий месяц" phx-click="month" phx-value-by="1" phx-target={@myself}>›</button>
-        </div>
-        <div class="workdays-grid">
-          <small :for={label <- ~w(Пн Вт Ср Чт Пт Сб Вс)}>{label}</small>
-          <button :for={date <- Date.range(@month, Date.end_of_month(@month))} type="button"
-            data-tooltip={if Enum.any?(Calendar.effective_rules(@rules, date), &(&1.kind == :shift)), do: "Есть рабочие часы"}
-            style={if date.day == 1, do: "grid-column-start:#{Date.day_of_week(date)}"}
-            aria-label={Date.to_iso8601(date)} aria-pressed={to_string(MapSet.member?(@selected, date))}
-            disabled={!Calendar.workday_available?(@rules, date)} phx-click="day" phx-value-date={date} phx-target={@myself}>{date.day}</button>
-        </div>
-        <form phx-submit="save" phx-target={@myself} class="work-stack">
-          <div class="workdays-hours">
-            <label class="work-field">Начало<input type="time" name="starts" value="09:00" required /></label>
-            <label class="work-field">Окончание<input type="time" name="ends" value="18:00" required /></label>
-          </div>
-          <p :if={@error} role="alert" class="work-alert work-alert-error">{@error}</p>
-          <button class="work-button work-primary" disabled={MapSet.size(@selected) == 0} phx-disable-with="Сохраняем…">
-            Сохранить{if MapSet.size(@selected) > 0, do: " · #{MapSet.size(@selected)}"}
-          </button>
-        </form>
-      </dialog>
+      <StaffScheduleDialog.dialog :if={@person} person={@person} mode={@mode} day={@selected_day}
+        target={@myself} trigger={@trigger} month={@month} days={@selected}
+        working={@working} shifts={@shifts} breaks={@breaks} slots={@slots} range={@range}
+        online={@online} error={@error} />
+
     </div>
     """
   end
@@ -97,31 +72,123 @@ defmodule RitmicaWeb.SidebarStaff do
     """
   end
 
-  defp week_path(journal, id, day) do
+  defp staff_path(journal, id, day, view) do
     uri = URI.parse(journal)
 
     params =
       URI.decode_query(uri.query || "")
       |> Map.delete("performer")
-      |> Map.merge(%{"staff" => id, "day" => day, "view" => "week"})
+      |> Map.merge(%{"staff" => id, "day" => day, "view" => view})
 
     URI.to_string(%{uri | query: URI.encode_query(params)})
   end
 
-  defp month_name(month), do: Enum.at(@months, month.month - 1)
+  defp sidebar_actions(assigns) do
+    ~H"""
+    <button type="button" class="sidebar-person-more" id={@id}
+      popovertarget={@id <> "-menu"} aria-label={"Действия · " <> @person.name}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" />
+      </svg>
+    </button>
+    <div class="sidebar-person-actions" id={@id <> "-menu"} popover="auto"
+      role="group" aria-label={"Действия · " <> @person.name}>
+      <.link navigate={staff_path(@journal, @person.id, Calendar.local_date(DateTime.utc_now(), @branch), "list")}>
+        Активность за сегодня
+      </.link>
+      <.link navigate={"/admin/organizations/#{@org}/branches/#{@branch.id}/work-schedule?staff=#{@person.id}"}>Открыть график</.link>
+      <.link navigate={"/admin/organizations/#{@org}/branches/#{@branch.id}/staff/#{@person.id}"}>Карточка сотрудника</.link>
+      <.action id={@id} person={@person} day={@day} target={@target} action="add" label="Добавить рабочие дни" />
+    </div>
+    """
+  end
+
+  def journal_actions(assigns) do
+    ~H"""
+    <div class="sidebar-person-actions journal-staff-actions" id={@id <> "-menu"} popover="auto"
+      role="group" aria-label={"График · " <> @person.name}>
+      <.action id={@id} person={@person} day={@day} target={@target} action="edit" label="Изменить рабочее время" icon="clock" />
+      <.action id={@id} person={@person} day={@day} target={@target} action="cancel" label="Отменить рабочий день" icon="x" />
+      <hr />
+      <.action id={@id} person={@person} day={@day} target={@target} action="add" label="Добавить рабочие дни" icon="plus" />
+      <.action id={@id} person={@person} day={@day} target={@target} action="remove" label="Убрать рабочие дни" icon="minus" />
+      <.link navigate={"/admin/organizations/#{@org}/branches/#{@branch.id}/work-schedule?staff=#{@person.id}&date=#{@day}"}>
+        <.icon name="calendar-days" /> Настроить график работы
+      </.link>
+      <hr />
+      <.action id={@id} person={@person} day={@day} target={@target} action="online" label="Изменить время для онлайн-записи" icon="clock" />
+    </div>
+    """
+  end
+
+  attr(:icon, :string, default: nil)
+  attr(:id, :string, required: true)
+  attr(:person, :map, required: true)
+  attr(:day, :any, required: true)
+  attr(:target, :any, required: true)
+  attr(:action, :string, required: true)
+  attr(:label, :string, required: true)
+
+  defp action(assigns) do
+    ~H"""
+    <button type="button" id={@id <> "-" <> @action} popovertarget={@id <> "-menu"} popovertargetaction="hide"
+      phx-click="open" phx-target={@target} phx-value-person={@person.id}
+      phx-value-mode={@action} phx-value-day={@day} phx-value-trigger={@id}>
+      <.icon :if={@icon} name={@icon} /> {@label}
+    </button>
+    """
+  end
 
   @impl true
-  def handle_event("open", %{"id" => id}, socket) do
+  def handle_event(
+        "open",
+        %{"person" => id, "mode" => mode, "day" => date, "trigger" => trigger},
+        socket
+      ) do
     a = socket.assigns
 
     with %{id: pid} = person <- Enum.find(a.people, &(to_string(&1.id) == id)),
+         {:ok, mode} <- Map.fetch(@modes, mode),
+         {:ok, day} <- parse_date(date),
          {:ok, rules} <- Scheduling.list_rules(a.actor, a.org, a.branch.id, pid) do
+      effective = Calendar.effective_rules(rules, day)
+      month = Date.beginning_of_month(day)
+      shifts = intervals(effective, :shift)
+      slots = if mode == :online, do: OnlineHours.working_minutes(a.branch, day, rules), else: []
+      configured = if mode == :online, do: OnlineHours.get(a.branch, pid, day)
+
+      enabled =
+        if configured, do: configured.minutes, else: 0..1439//a.branch.booking_step_minutes
+
+      range =
+        if configured,
+          do: online_range(configured.from_minute, configured.to_minute),
+          else: online_range(slots)
+
+      online = MapSet.intersection(MapSet.new(slots), MapSet.new(enabled))
+
       {:noreply,
        assign(socket,
          person: person,
+         mode: mode,
+         selected_day: day,
+         trigger:
+           if(trigger in ["staff-more-#{pid}", "journal-staff-#{pid}-#{day}"], do: trigger),
          rules: rules,
-         month: Date.beginning_of_month(a.day),
+         month: month,
+         working: working_days(a.branch, rules, month),
          selected: MapSet.new(),
+         shifts:
+           if(mode == :add || shifts == [],
+             do: [%{"from" => "09:00", "to" => "18:00"}],
+             else: shifts
+           ),
+         breaks: if(mode == :add, do: [], else: intervals(effective, :break)),
+         slots: slots,
+         online: online,
+         initial_online: online,
+         range: range,
+         initial_range: range,
          error: nil,
          notice: nil
        )}
@@ -132,55 +199,256 @@ defmodule RitmicaWeb.SidebarStaff do
 
   def handle_event("close", _, socket), do: {:noreply, assign(socket, person: nil)}
 
-  def handle_event("month", %{"by" => by}, socket) when by in ["1", "-1"] do
-    {:noreply,
-     assign(socket, :month, Date.shift(socket.assigns.month, month: String.to_integer(by)))}
+  def handle_event("month", %{"by" => by}, %{assigns: %{mode: mode}} = socket)
+      when by in ["-12", "-1", "1", "12"] and mode in [:add, :remove] do
+    a = socket.assigns
+    month = Date.shift(a.month, month: String.to_integer(by))
+
+    if month.year in 1900..9998,
+      do:
+        {:noreply, assign(socket, month: month, working: working_days(a.branch, a.rules, month))},
+      else: {:noreply, socket}
   end
 
-  def handle_event("day", %{"date" => value}, socket) do
-    with {:ok, day} <- Date.from_iso8601(value),
-         true <- Calendar.workday_available?(socket.assigns.rules, day) do
-      days = socket.assigns.selected
+  def handle_event("day", %{"date" => value}, %{assigns: %{mode: mode}} = socket)
+      when mode in [:add, :remove] do
+    a = socket.assigns
 
-      {:noreply,
-       assign(
-         socket,
-         :selected,
-         if(MapSet.member?(days, day), do: MapSet.delete(days, day), else: MapSet.put(days, day))
-       )}
+    with {:ok, day} <- parse_date(value),
+         true <- Date.beginning_of_month(day) == a.month,
+         true <- MapSet.member?(a.working, day) == (mode == :remove) do
+      selected = toggle(a.selected, day)
+
+      if MapSet.size(selected) <= 62,
+        do: {:noreply, assign(socket, selected: selected, error: nil)},
+        else: {:noreply, assign(socket, error: "Выберите до 62 дней за один раз.")}
     else
       _ -> {:noreply, socket}
     end
   end
 
-  def handle_event("save", %{"starts" => starts, "ends" => ends}, socket) do
+  def handle_event("change", params, socket), do: {:noreply, update_form(socket, params)}
+
+  def handle_event("add_interval", %{"field" => field}, socket)
+      when field in ["shifts", "breaks"] do
+    key = if field == "shifts", do: :shifts, else: :breaks
+    rows = socket.assigns[key] || []
+
+    {:noreply,
+     socket |> assign(key, Enum.take(rows ++ [@empty_interval], 12)) |> assign(error: nil)}
+  end
+
+  def handle_event("remove_interval", %{"field" => field, "index" => index}, socket)
+      when field in ["shifts", "breaks"] do
+    key = if field == "shifts", do: :shifts, else: :breaks
+
+    case Integer.parse(index) do
+      {i, ""} when i >= 0 ->
+        rows = List.delete_at(socket.assigns[key] || [], i)
+
+        {:noreply,
+         socket
+         |> assign(key, if(key == :shifts && rows == [], do: [@empty_interval], else: rows))
+         |> assign(error: nil)}
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_event("slot", %{"minute" => value}, %{assigns: %{mode: :online}} = socket) do
+    case Integer.parse(value) do
+      {minute, ""} ->
+        a = socket.assigns
+        minutes = StaffScheduleDialog.limit_online(toggle(a.online, minute), a.slots, a.range)
+        {:noreply, assign(socket, online: minutes, error: nil)}
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_event("slot_group", %{"key" => key}, %{assigns: %{mode: :online}} = socket) do
+    a = socket.assigns
+
+    case List.keyfind(StaffScheduleDialog.slot_groups(a.slots, a.range), key, 0) do
+      {_, _, minutes} ->
+        group = MapSet.new(minutes)
+
+        online =
+          if MapSet.subset?(group, a.online),
+            do: MapSet.difference(a.online, group),
+            else: MapSet.union(a.online, group)
+
+        {:noreply, assign(socket, online: online, error: nil)}
+
+      nil ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_event("reset", _, %{assigns: %{mode: :online}} = socket) do
+    {:noreply,
+     assign(socket,
+       online: socket.assigns.initial_online,
+       range: socket.assigns.initial_range,
+       error: nil
+     )}
+  end
+
+  def handle_event("save", params, %{assigns: %{person: %{id: pid}}} = socket) do
+    socket = update_form(socket, params)
     a = socket.assigns
     actor = a.actor
 
-    with %{id: pid} <- a.person,
-         {:ok, %{account_id: ^actor}} <- Workplace.authenticate(a.work_token, "staff"),
-         {:ok, from} <- Time.from_iso8601(starts <> ":00"),
-         {:ok, to} <- Time.from_iso8601(ends <> ":00"),
-         :lt <- Time.compare(from, to),
+    with {:ok, %{account_id: ^actor}} <- Workplace.authenticate(a.work_token, "staff"),
+         {:ok, day} <- save(a, pid) do
+      view = if a.mode == :add, do: "week", else: "day"
+      {:noreply, push_navigate(socket, to: staff_path(a.journal, pid, day, view))}
+    else
+      {:error, :workday_conflict} ->
+        {:noreply,
+         assign(socket,
+           error:
+             "График изменился или на это время есть записи. Проверьте расписание и перенесите записи."
+         )}
+
+      {:error, {:overlapping_shift, index}} ->
+        {:noreply, assign(socket, error: {:overlapping_shift, index})}
+
+      {:error, :invalid_workdays} ->
+        {:noreply, assign(socket, error: "Проверьте даты, рабочие часы и время перерывов.")}
+
+      _ ->
+        {:noreply, assign(socket, error: "Не удалось сохранить. Проверьте права доступа.")}
+    end
+  end
+
+  def handle_event(_, _, socket), do: {:noreply, socket}
+
+  defp save(%{mode: :online} = a, pid) do
+    with {:ok, range} <- StaffScheduleDialog.range_bounds(a.range),
          {:ok, _} <-
-           Scheduling.add_workdays(
-             actor,
+           Scheduling.set_online_hours(
+             a.actor,
              a.org,
              a.branch.id,
              pid,
-             MapSet.to_list(a.selected),
-             from,
-             to
-           ) do
-      day = Enum.min(a.selected, Date)
-      {:noreply, push_navigate(socket, to: week_path(a.journal, pid, day))}
-    else
-      order when order in [:eq, :gt] ->
-        {:noreply, assign(socket, error: "Окончание должно быть позже начала.")}
+             a.selected_day,
+             MapSet.to_list(a.online),
+             range
+           ),
+         do: {:ok, a.selected_day}
+  end
+
+  defp save(a, pid) do
+    days = if a.mode in [:edit, :cancel], do: [a.selected_day], else: MapSet.to_list(a.selected)
+    operation = if a.mode == :cancel, do: :remove, else: a.mode
+
+    with {:ok, shifts} <- parse_intervals(if(operation == :remove, do: [], else: a.shifts)),
+         {:ok, breaks} <- parse_intervals(if(operation == :remove, do: [], else: a.breaks)),
+         {:ok, _} <-
+           Scheduling.change_workdays(
+             a.actor,
+             a.org,
+             a.branch.id,
+             pid,
+             operation,
+             days,
+             shifts,
+             breaks
+           ),
+         do: {:ok, Enum.min(days, Date)}
+  end
+
+  defp update_form(%{assigns: %{mode: mode}} = socket, params) when mode in [:edit, :add] do
+    assign(socket,
+      shifts: form_intervals(params["shifts"]),
+      breaks: form_intervals(params["breaks"]),
+      error: nil
+    )
+  end
+
+  defp update_form(%{assigns: %{mode: :online}} = socket, %{"range" => range})
+       when is_map(range) do
+    a = socket.assigns
+
+    online =
+      if StaffScheduleDialog.valid_range?(range),
+        do: StaffScheduleDialog.limit_online(a.online, a.slots, range),
+        else: a.online
+
+    assign(socket, range: range, online: online, error: nil)
+  end
+
+  defp update_form(socket, _), do: socket
+
+  defp toggle(set, value) do
+    if MapSet.member?(set, value), do: MapSet.delete(set, value), else: MapSet.put(set, value)
+  end
+
+  defp form_intervals(params) when is_map(params) do
+    params
+    |> Enum.sort_by(fn {index, _} -> String.pad_leading(index, 2, "0") end)
+    |> Enum.take(12)
+    |> Enum.map(fn
+      {_, %{"from" => from, "to" => to}} when is_binary(from) and is_binary(to) ->
+        %{"from" => from, "to" => to}
 
       _ ->
-        {:noreply,
-         assign(socket, error: "Не удалось добавить дни. Проверьте даты и доступ к расписанию.")}
+        @empty_interval
+    end)
+  end
+
+  defp form_intervals(_), do: []
+
+  defp parse_date(date) do
+    case Date.from_iso8601(date) do
+      {:ok, %{year: year} = day} when year in 1900..9998 -> {:ok, day}
+      _ -> {:error, :invalid_workdays}
     end
+  end
+
+  defp parse_intervals(rows) do
+    Enum.reduce_while(rows, {:ok, []}, fn row, {:ok, acc} ->
+      with %{"from" => start, "to" => finish} when is_binary(start) and is_binary(finish) <- row,
+           {:ok, from} <- Time.from_iso8601(start <> ":00"),
+           {:ok, to} <- Time.from_iso8601(finish <> ":00") do
+        {:cont, {:ok, [{from, to} | acc]}}
+      else
+        _ -> {:halt, {:error, :invalid_workdays}}
+      end
+    end)
+  end
+
+  defp intervals(rules, kind) do
+    for %{kind: ^kind, starts_at: from, ends_at: to} <- rules,
+        do: %{
+          "from" => Elixir.Calendar.strftime(from, "%H:%M"),
+          "to" => Elixir.Calendar.strftime(to, "%H:%M")
+        }
+  end
+
+  defp online_range([]), do: @empty_interval
+
+  defp online_range(slots) do
+    last = List.last(slots)
+    finish = last + (5 - rem(last, 5))
+
+    online_range(hd(slots), finish)
+  end
+
+  defp online_range(from, to) do
+    %{
+      "from" => StaffScheduleDialog.minute_label(from),
+      "to" => if(to < 1440, do: StaffScheduleDialog.minute_label(to), else: "")
+    }
+  end
+
+  defp working_days(branch, rules, month) do
+    for date <- Date.range(month, Date.end_of_month(month)),
+        Calendar.working(branch, date, rules) != [],
+        into: MapSet.new(),
+        do: date
   end
 end

@@ -4,13 +4,16 @@ defmodule Ritmica.Publication do
   import Ecto.Changeset
 
   alias Ritmica.{Access, Audit, Catalog, Organizations, Repo, SiteAddresses}
-  alias Ritmica.Publication.PublishedForm
+  alias Ritmica.Organizations.Branch
+  alias Ritmica.Publication.{ConditionalPaths, IndividualScenario, PublishedForm}
 
   @paths ~w(service_first performer_first time_first free_order preselected group_schedule)
   @blocks ~w(home services team contacts booking)
   @defaults %{
     "blocks" => %{"booking" => %{}},
     "theme" => %{},
+    "locale" => "ru",
+    "analytics_enabled" => false,
     "fields" => [%{"key" => "name", "required" => true}, %{"key" => "phone", "required" => true}],
     "consents" => [],
     "origins" => [],
@@ -27,8 +30,13 @@ defmodule Ritmica.Publication do
   defmodule Page do
     use Ecto.Schema
 
-    @primary_key {:organization_id, :id, autogenerate: false}
     schema "publications" do
+      field(:organization_id, :id)
+      field(:slug, :string, default: "form")
+      field(:name, :string, default: "Основная форма")
+      field(:legacy, :boolean, default: true)
+      field(:archived_at, :utc_datetime_usec)
+      field(:schema_version, :integer, default: 1)
       field(:draft, :map)
       field(:version_id, :id)
       field(:revision, :integer, default: 1)
@@ -47,6 +55,9 @@ defmodule Ritmica.Publication do
 
     schema "publication_versions" do
       field(:organization_id, :id)
+      field(:form_id, :id)
+      field(:number, :integer)
+      field(:schema_version, :integer, default: 1)
       field(:content, :map)
       field(:draft_revision, :integer)
       field(:release_key, :string, redact: true)
@@ -58,48 +69,181 @@ defmodule Ritmica.Publication do
 
   def defaults, do: @defaults
 
-  def save_draft(actor, org, attrs), do: save_draft(actor, org, attrs, nil)
-
-  def save_draft(actor, org, attrs, revision)
-      when is_map(attrs) and (is_integer(revision) or is_nil(revision)) do
+  def create_form(actor, org, %{"name" => name, "slug" => slug, "type" => type} = attrs) do
     manage(actor, org, fn organization ->
-      page = Repo.get(Page, org) || %Page{organization_id: org}
-      content = @defaults |> Map.merge(page.draft || %{}) |> Map.merge(attrs)
-
       with :ok <- online(organization),
-           :ok <- expected(page, revision),
-           {:ok, content} <- validate(content) do
-        if content == page.draft do
-          {:ok, result(organization, page)}
-        else
-          next = if is_nil(page.draft), do: 1, else: page.revision + 1
-
-          with {:ok, page} <-
-                 Repo.insert_or_update(
-                   change(page,
-                     draft: content,
-                     revision: next,
-                     draft_by: actor,
-                     draft_at: DateTime.utc_now(),
-                     ready_revision: nil,
-                     ready_by: nil,
-                     ready_source: nil,
-                     ready_reason: nil,
-                     ready_at: nil
-                   )
-                 ),
-               {:ok, _} <- Audit.record(actor, org, "publication.draft_saved", org) do
-            {:ok, result(organization, page)}
-          end
-        end
+           {:ok, name} <- form_name(name),
+           {:ok, slug} <- form_slug(slug),
+           true <- type in ["classic", "custom"],
+           {:ok, content} <-
+             validate(
+               Map.merge(@defaults, %{
+                 "form_type" => type,
+                 "locale" => Map.get(attrs, "locale", "ru"),
+                 "metrica_enabled" => false,
+                 "branch_ids" => Map.get(attrs, "branch_ids", [])
+               })
+               |> then(fn content ->
+                 if type == "custom",
+                   do:
+                     Map.merge(content, %{
+                       "individual" => IndividualScenario.defaults(),
+                       "conditional" => ConditionalPaths.defaults()
+                     }),
+                   else: content
+               end)
+             ),
+           :ok <- validate_branches(org, content),
+           {:ok, page} <-
+             %Page{
+               organization_id: org,
+               name: name,
+               slug: slug,
+               legacy: is_nil(find_page(org, nil)),
+               draft: content,
+               draft_by: actor,
+               draft_at: DateTime.utc_now()
+             }
+             |> change()
+             |> unique_constraint(:slug, name: :publications_organization_id_slug_key)
+             |> Repo.insert(),
+           {:ok, _} <- Audit.record(actor, org, "publication.form_created", page.id) do
+        {:ok, result(organization, page)}
+      else
+        false -> {:error, :invalid_publication}
+        error -> error
       end
     end)
   end
 
-  def preview(actor, org) do
+  def create_form(_, _, _), do: {:error, :invalid_publication}
+
+  def list_forms(actor, org) do
+    manage(actor, org, fn organization ->
+      with :ok <- online(organization) do
+        {:ok, Enum.map(pages(org), &result(organization, &1))}
+      end
+    end)
+  end
+
+  def published_links(actor, org) do
+    Access.run_in_block(actor, org, :member, :online_booking, fn member ->
+      organization = Repo.get!(Ritmica.Organizations.Organization, org)
+      branch_ids = MapSet.new(Repo.all(select(Access.branches(member), [b], b.id)))
+      address = ready_address(org)
+
+      links =
+        for page <- pages(org),
+            organization.catalog_public and not is_nil(page.version_id),
+            version = Repo.get!(Version, page.version_id),
+            selected = visible_branches(version.content, branch_ids),
+            member.role == :owner or selected != [] do
+          %{
+            id: page.id,
+            name: page.name,
+            version: version.id,
+            number: version.number,
+            draft_revision: version.draft_revision,
+            content: version.content,
+            url: current_url(organization, page, address),
+            branch_ids: selected
+          }
+        end
+
+      {:ok, links}
+    end)
+  end
+
+  defp visible_branches(%{"branch_ids" => [_ | _] = ids}, allowed) do
+    Enum.filter(ids, &MapSet.member?(allowed, &1))
+  end
+
+  defp visible_branches(_, allowed), do: MapSet.to_list(allowed)
+
+  defp pages(org) do
+    Repo.all(
+      from(p in Page, where: p.organization_id == ^org and is_nil(p.archived_at), order_by: p.id)
+    )
+  end
+
+  defp find_page(org, nil), do: Repo.get_by(Page, organization_id: org, legacy: true)
+  defp find_page(org, id), do: Repo.get_by(Page, organization_id: org, id: id)
+
+  defp get_page(org, id) do
+    case find_page(org, id) do
+      %Page{archived_at: nil} = page -> {:ok, page}
+      _ -> {:error, :not_found}
+    end
+  end
+
+  def save_draft(actor, org, attrs, revision \\ nil),
+    do: save_draft(actor, org, nil, attrs, revision)
+
+  def save_draft(actor, org, form_id, attrs, revision)
+      when is_map(attrs) and (is_integer(revision) or is_nil(revision)) do
+    manage(actor, org, fn organization ->
+      with {:ok, page} <- draft_page(org, form_id) do
+        save_page(actor, organization, page, attrs, revision)
+      end
+    end)
+  end
+
+  defp draft_page(org, nil) do
+    case find_page(org, nil) do
+      nil -> {:ok, %Page{organization_id: org}}
+      %Page{archived_at: nil} = page -> {:ok, page}
+      _ -> {:error, :not_found}
+    end
+  end
+
+  defp draft_page(org, id), do: get_page(org, id)
+
+  defp save_page(actor, organization, page, attrs, revision) do
+    org = organization.id
+    content = @defaults |> Map.merge(page.draft || %{}) |> Map.merge(attrs) |> normalize_origins()
+
+    with :ok <- online(organization),
+         :ok <- expected(page, revision),
+         :ok <- authorize_settings(actor, page, content),
+         {:ok, content} <- validate(content),
+         :ok <- validate_branches(org, content),
+         :ok <-
+           Ritmica.Publication.Branding.validate(
+             content["theme"],
+             get_in(page.draft || %{}, ["theme"]) || %{}
+           ),
+         :ok <- Ritmica.Publication.Media.validate(page.id, content) do
+      if content == page.draft do
+        {:ok, result(organization, page)}
+      else
+        next = if is_nil(page.draft), do: 1, else: page.revision + 1
+
+        with :ok <- Ritmica.Publication.Media.touch_references(page.id, page.draft, content),
+             {:ok, page} <-
+               Repo.insert_or_update(
+                 change(page,
+                   draft: content,
+                   revision: next,
+                   draft_by: actor,
+                   draft_at: DateTime.utc_now(),
+                   ready_revision: nil,
+                   ready_by: nil,
+                   ready_source: nil,
+                   ready_reason: nil,
+                   ready_at: nil
+                 )
+               ),
+             {:ok, _} <- Audit.record(actor, org, "publication.draft_saved", page.id) do
+          {:ok, result(organization, page)}
+        end
+      end
+    end
+  end
+
+  def preview(actor, org, form_id \\ nil) do
     manage(actor, org, fn organization ->
       with :ok <- online(organization),
-           {:ok, page} <- Access.found(Repo.get(Page, org)) do
+           {:ok, page} <- get_page(org, form_id) do
         {:ok, result(organization, page)}
       end
     end)
@@ -111,21 +255,26 @@ defmodule Ritmica.Publication do
     end)
   end
 
-  def preview_version(actor, org, version_id) do
+  def preview_version(actor, org, version_id, form_id \\ nil) do
     manage(actor, org, fn organization ->
       with :ok <- online(organization),
-           {:ok, version} <-
-             Access.found(Repo.get_by(Version, id: version_id, organization_id: org)) do
+           {:ok, page} <- get_page(org, form_id),
+           {:ok, version} <- get_version(page, version_id) do
         {:ok, version.content}
       end
     end)
   end
 
-  def mark_ready(actor, org, revision, reason \\ nil) when is_integer(revision) do
+  def mark_ready(actor, org, revision, reason \\ nil),
+    do: mark_ready(actor, org, nil, revision, reason)
+
+  def mark_ready(actor, org, form_id, revision, reason) when is_integer(revision) do
     manage(actor, org, fn organization ->
       with :ok <- online(organization),
-           {:ok, page} <- Access.found(Repo.get(Page, org)),
+           {:ok, page} <- get_page(org, form_id),
            :ok <- expected(page, revision),
+           :ok <- Ritmica.Publication.Media.validate(page.id, page.draft),
+           :ok <- validate_release(organization, page.draft),
            {:ok, source} <- ready_source(actor, org, reason),
            {:ok, page} <-
              Repo.update(
@@ -138,32 +287,40 @@ defmodule Ritmica.Publication do
                ),
                log: false
              ),
-           {:ok, _} <- Audit.record(actor, org, "publication.ready", org) do
+           {:ok, _} <- Audit.record(actor, org, "publication.ready", page.id) do
         {:ok, result(organization, page)}
       end
     end)
   end
 
-  def versions(actor, org) do
-    manage(actor, org, fn _ ->
-      versions =
-        Repo.all(
-          from(v in Version,
-            where: v.organization_id == ^org,
-            order_by: [desc: v.id],
-            select: %{id: v.id, inserted_at: v.inserted_at}
-          )
-        )
+  def versions(actor, org, form_id \\ nil) do
+    manage(actor, org, fn organization ->
+      with :ok <- online(organization) do
+        case get_page(org, form_id) do
+          {:ok, page} ->
+            versions =
+              Repo.all(
+                from(v in Version,
+                  where: v.form_id == ^page.id,
+                  order_by: [desc: v.number],
+                  select: map(v, [:id, :number, :inserted_at, :release_url, :release_actor_id])
+                )
+              )
 
-      current =
-        case Repo.get(Page, org) do
-          %Page{version_id: id} -> id
-          nil -> nil
+            {:ok, %{current: page.version_id, versions: versions}}
+
+          {:error, :not_found} when is_nil(form_id) ->
+            {:ok, %{current: nil, versions: []}}
+
+          error ->
+            error
         end
-
-      {:ok, %{current: current, versions: versions}}
+      end
     end)
   end
+
+  defp get_version(page, version_id),
+    do: Access.found(Repo.get_by(Version, id: version_id, form_id: page.id))
 
   def publish(actor, org) do
     with :ok <- Access.operator(actor),
@@ -172,15 +329,20 @@ defmodule Ritmica.Publication do
     end
   end
 
-  def publish(actor, org, revision, key)
+  def publish(actor, org, revision, key),
+    do: publish(actor, org, nil, revision, key, :any)
+
+  def publish(actor, org, form_id, revision, key, current \\ :any)
+
+  def publish(actor, org, form_id, revision, key, current)
       when is_integer(revision) and is_binary(key) and byte_size(key) in 1..120 do
     if String.valid?(key) and not String.contains?(key, <<0>>) do
       Access.run_operator(actor, fn ->
         with {:ok, organization} <- Organizations.lock(org),
              :ok <- online(organization),
-             {:ok, page} <- Access.found(Repo.get(Page, org)) do
+             {:ok, page} <- get_page(org, form_id) do
           case Repo.get_by(Version,
-                 organization_id: org,
+                 form_id: page.id,
                  release_actor_id: actor,
                  release_key: key
                ) do
@@ -188,7 +350,8 @@ defmodule Ritmica.Publication do
               {:ok, %{version: version.id, url: version.release_url}}
 
             nil ->
-              release(actor, organization, page, revision, key)
+              with :ok <- expected_release(organization, page, current),
+                   do: release(actor, organization, page, revision, key)
 
             _ ->
               {:error, :idempotency_conflict}
@@ -200,17 +363,35 @@ defmodule Ritmica.Publication do
     end
   end
 
-  def publish(_, _, _, _), do: {:error, :invalid_input}
+  def publish(_, _, _, _, _, _), do: {:error, :invalid_input}
+
+  defp expected_release(organization, page, {:reviewed, version, primary, url}) do
+    with :ok <- expected_version(page, version) do
+      if organization.primary_form_id == primary and ready_address(organization.id) == url,
+        do: :ok,
+        else: {:error, :stale_address}
+    end
+  end
+
+  defp expected_release(_, page, current), do: expected_version(page, current)
 
   defp release(actor, organization, page, revision, key) do
     org = organization.id
 
     with :ok <- expected(page, revision),
          true <- page.ready_revision == revision,
-         {:ok, url} <- SiteAddresses.ready_url(org),
+         :ok <- Ritmica.Publication.Media.validate(page.id, page.draft),
+         :ok <- validate_release(organization, page.draft),
+         {:ok, address} <- SiteAddresses.ready_url(org),
+         url = PublishedForm.address_url(address, page),
+         number =
+           Repo.aggregate(from(v in Version, where: v.form_id == ^page.id), :max, :number) || 0,
          {:ok, version} <-
            Repo.insert(%Version{
              organization_id: org,
+             form_id: page.id,
+             number: number + 1,
+             schema_version: page.schema_version,
              content: page.draft,
              draft_revision: revision,
              release_actor_id: actor,
@@ -252,37 +433,101 @@ defmodule Ritmica.Publication do
   end
 
   defp result(organization, page) do
-    address =
-      case SiteAddresses.ready_url(organization.id) do
-        {:ok, url} -> url
-        _ -> nil
-      end
+    address = ready_address(organization.id)
 
     %{
+      id: page.id,
+      slug: page.slug,
+      name: page.name,
+      legacy: page.legacy,
+      primary: organization.primary_form_id == page.id,
+      primary_form_id: organization.primary_form_id,
+      address: address,
+      version_id: page.version_id,
       content: page.draft,
       revision: page.revision,
+      saved_at: page.draft_at,
       ready_revision: page.ready_revision,
       ready_by: page.ready_by,
       ready_at: page.ready_at,
       ready_source: page.ready_source,
-      url: address || permanent_url(organization.slug)
+      ready_reason: page.ready_reason,
+      url: current_url(organization, page, address)
     }
   end
 
-  def rollback(actor, org, version_id) when is_integer(version_id) do
+  defp ready_address(org) do
+    case SiteAddresses.ready_url(org) do
+      {:ok, url} -> url
+      _ -> nil
+    end
+  end
+
+  defp current_url(organization, page, nil),
+    do: PublishedForm.permanent_url(organization.slug, page)
+
+  defp current_url(_, page, address), do: PublishedForm.address_url(address, page)
+
+  def rollback(actor, org, version_id), do: rollback(actor, org, nil, version_id)
+
+  def rollback(actor, org, form_id, version_id, current \\ :any) when is_integer(version_id) do
     Access.run_operator(actor, fn ->
       with {:ok, organization} <- Organizations.lock(org),
            :ok <- online(organization),
            {:ok, _} <- SiteAddresses.ready_url(org),
-           {:ok, page} <- Access.found(Repo.get(Page, org)),
-           {:ok, version} <-
-             Access.found(Repo.get_by(Version, id: version_id, organization_id: org)) do
+           {:ok, page} <- get_page(org, form_id),
+           :ok <- expected_version(page, current),
+           {:ok, version} <- get_version(page, version_id),
+           :ok <- Ritmica.Publication.Media.validate(page.id, version.content) do
         activate(actor, organization, page, version)
       end
     end)
   end
 
-  def unpublish(actor, org), do: Organizations.set_catalog_public(actor, org, false)
+  def unpublish(actor, org, form_id \\ nil, current \\ :any) do
+    Access.run_operator(actor, fn ->
+      with {:ok, organization} <- Organizations.lock(org),
+           :ok <- online(organization),
+           {:ok, page} <- get_page(org, form_id),
+           :ok <- expected_version(page, current),
+           {:ok, _} <- Repo.update(change(page, version_id: nil)),
+           :ok <- close_catalog_if_unpublished(actor, org),
+           {:ok, _} <- Audit.record(actor, org, "publication.withdrawn", page.id) do
+        {:ok, page.id}
+      end
+    end)
+  end
+
+  defp close_catalog_if_unpublished(actor, org) do
+    if Repo.exists?(
+         from(p in Page,
+           where: p.organization_id == ^org and is_nil(p.archived_at) and not is_nil(p.version_id)
+         )
+       ) do
+      :ok
+    else
+      with {:ok, _} <- Organizations.set_catalog_public(actor, org, false), do: :ok
+    end
+  end
+
+  def set_primary(actor, org, form_id) when is_integer(form_id) do
+    Access.run_operator(actor, fn ->
+      with {:ok, organization} <- Organizations.lock(org),
+           :ok <- online(organization),
+           {:ok, %{version_id: version}} when not is_nil(version) <- get_page(org, form_id),
+           {:ok, _} <- Repo.update(change(organization, primary_form_id: form_id)),
+           {:ok, _} <- Audit.record(actor, org, "publication.primary", form_id) do
+        {:ok, form_id}
+      else
+        {:ok, _} -> {:error, :not_found}
+        error -> error
+      end
+    end)
+  end
+
+  defp expected_version(_, :any), do: :ok
+  defp expected_version(%Page{version_id: current}, current), do: :ok
+  defp expected_version(%Page{version_id: current}, _), do: {:error, {:stale, current}}
 
   defdelegate current(org), to: PublishedForm
   defdelegate required?(org), to: PublishedForm
@@ -311,31 +556,95 @@ defmodule Ritmica.Publication do
   end
 
   defp activate(actor, organization, page, version) do
-    with {:ok, _} <- Organizations.set_catalog_public(actor, organization.id, true),
-         {:ok, _} <- Repo.update(change(page, version_id: version.id)),
-         {:ok, _} <- Audit.record(actor, organization.id, "publication.activated", version.id) do
-      url =
-        case SiteAddresses.ready_url(organization.id) do
-          {:ok, ready} -> ready
-          _ -> permanent_url(organization.slug)
-        end
+    org = organization.id
 
-      {:ok, %{version: version.id, url: url}}
+    with {:ok, address} <- SiteAddresses.ready_url(org),
+         {:ok, _} <- Organizations.set_catalog_public(actor, org, true),
+         {:ok, _} <- Repo.update(change(page, version_id: version.id)),
+         {:ok, _} <-
+           Repo.update(
+             change(organization, primary_form_id: organization.primary_form_id || page.id)
+           ),
+         {:ok, _} <- Audit.record(actor, org, "publication.activated", version.id) do
+      {:ok, %{version: version.id, url: PublishedForm.address_url(address, page)}}
     end
   end
+
+  defp authorize_settings(actor, page, content) do
+    previous = Map.merge(@defaults, page.draft || %{})
+
+    if Map.take(previous, ~w(origins branding)) == Map.take(content, ~w(origins branding)) or
+         Access.operator(actor) == :ok,
+       do: :ok,
+       else: {:error, :forbidden}
+  end
+
+  defp validate_release(org, content) do
+    with {:ok, catalog} <- Catalog.preview_catalog(org.id),
+         offers = PublishedForm.limit_catalog(catalog, content).offerings,
+         :ok <- ConditionalPaths.release(org, content, offers) do
+      if ConditionalPaths.individual?(content) and IndividualScenario.active(content) do
+        IndividualScenario.release(content, offers)
+      else
+        :ok
+      end
+    end
+  end
+
+  defp validate_branches(org, content) do
+    ids = Map.get(content, "branch_ids", [])
+    type = Map.get(content, "form_type")
+
+    if type in [nil, "classic", "custom"] and is_list(ids) and
+         Enum.all?(ids, &(is_integer(&1) and &1 in 1..9_223_372_036_854_775_807)) and
+         Repo.aggregate(
+           from(b in Branch, where: b.organization_id == ^org and b.id in ^ids),
+           :count
+         ) ==
+           length(ids),
+       do: :ok,
+       else: {:error, :invalid_publication}
+  end
+
+  defp form_name(name) when is_binary(name) and byte_size(name) <= 480 do
+    if String.valid?(name) and not String.contains?(name, <<0>>) do
+      name = String.trim(name)
+
+      if length(String.codepoints(name)) in 1..120,
+        do: {:ok, name},
+        else: {:error, :invalid_publication}
+    else
+      {:error, :invalid_publication}
+    end
+  end
+
+  defp form_name(_), do: {:error, :invalid_publication}
+
+  defp form_slug(slug) when is_binary(slug) and byte_size(slug) <= 63 do
+    if slug != "form" and Regex.match?(~r/\A[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\z/, slug),
+      do: {:ok, slug},
+      else: {:error, :invalid_publication}
+  end
+
+  defp form_slug(_), do: {:error, :invalid_publication}
 
   defp validate(%{"origins" => origins, "paths" => paths, "blocks" => blocks} = content)
        when is_list(origins) and is_list(paths) and is_map(blocks) do
     valid_origins =
       Enum.all?(origins, &(is_binary(&1) and PublishedForm.safe_url?(&1) and origin_of(&1) == &1))
 
-    if Map.keys(content) -- Map.keys(@defaults) == [] and valid_origins and
+    if Map.keys(content) --
+         (Map.keys(@defaults) ++ ~w(form_type branch_ids individual conditional metrica_enabled)) ==
+         [] and
+         content["locale"] in ~w(ru en) and content["metrica_enabled"] in [nil, true, false] and
+         ConditionalPaths.valid?(content["conditional"]) and
+         IndividualScenario.valid?(content["individual"]) and valid_origins and
          paths != [] and paths -- @paths == [] and Map.keys(blocks) -- @blocks == [] and
          Enum.all?(Map.values(blocks), &is_map/1) and is_map(content["theme"]) and
          is_list(content["fields"]) and Enum.all?(content["fields"], &is_map/1) and
          is_list(content["consents"]) and valid_consents?(content["consents"]) and
          Enum.all?(
-           ~w(branding contact_required telegram email_login vk call sms),
+           ~w(branding contact_required telegram email_login vk call sms analytics_enabled),
            &is_boolean(content[&1])
          ) do
       case Jason.encode(content) do
@@ -349,11 +658,22 @@ defmodule Ritmica.Publication do
 
   defp validate(_), do: {:error, :invalid_publication}
 
+  defp normalize_origins(%{"origins" => origins} = content) when is_list(origins),
+    do:
+      Map.put(
+        content,
+        "origins",
+        origins |> Enum.map(&PublishedForm.normalize_origin/1) |> Enum.uniq()
+      )
+
+  defp normalize_origins(content), do: content
+
   defp valid_consents?(definitions) do
     Enum.all?(definitions, fn
       %{"purpose" => purpose, "version" => version, "required" => required} ->
         is_binary(purpose) and byte_size(purpose) in 1..80 and is_binary(version) and
-          byte_size(version) in 1..80 and is_boolean(required)
+          byte_size(version) in 1..80 and is_boolean(required) and
+          (purpose not in ~w(analytics marketing) or not required)
 
       _ ->
         false

@@ -4,7 +4,8 @@
 .report-sheet { width: min(100vw, 34rem); }
 .report-heading, .report-branch-option { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
 .report-heading { justify-content: space-between; }
-.report-details { display: grid; grid-template-columns: minmax(13rem, 1fr) minmax(0, 3fr); gap: 1rem; align-items: start; }
+.report-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.report-details > :last-child { grid-column: 1 / -1; }
 .report-table { overflow-x: auto; }
 .report-table table { width: 100%; border-collapse: collapse; }
 .report-table th, .report-table td { padding: .7rem .55rem; text-align: start; border-block-end: 1px solid var(--border); }
@@ -40,3 +41,17 @@
 @media (max-width: 450px) {
   .report-metric strong { font-size: 1.1rem; }
 }
+
+.report-comparison { display: grid; gap: .4rem; overflow-wrap: anywhere; }
+.report-extra-metrics { display: grid; gap: .85rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+.report-chart { min-width: 0; display: grid; gap: .45rem; }
+.report-chart svg { display: block; width: 100%; height: clamp(7rem, 26vw, 12rem); color: var(--primary); }
+.report-chart-axis { stroke: var(--border); }
+.report-chart polyline { stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.report-chart circle { fill: currentColor; }
+.report-chart-range { display: flex; justify-content: space-between; }
+.report-loading { display: none; }
+.phx-submit-loading .report-loading { display: block; }
+.report-main .report-table:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.report-filters-panel { min-width: 0; }
+.report-filters-panel > summary { cursor: pointer; padding: .65rem 0; font-weight: 600; }

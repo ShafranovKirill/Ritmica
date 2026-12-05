@@ -82,12 +82,9 @@
           >
             <:action :if={@data.page == :session}>
               <.link
-                navigate={
-                  if @params["from"] == "journal" || !manager?(@data.org),
-                    do: journal_path(@data, @params)
-                }
+                navigate={session_return(@data, @params)}
                 patch={
-                  if @params["from"] != "journal" && manager?(@data.org),
+                  if is_nil(session_return(@data, @params)),
                     do:
                       path(@data.org.id, @data.branch.id, %{
                         "series" => @data.details.series.id,

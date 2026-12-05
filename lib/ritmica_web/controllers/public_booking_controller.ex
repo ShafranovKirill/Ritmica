@@ -4,11 +4,23 @@ defmodule RitmicaWeb.PublicBookingController do
   alias Ritmica.PublicBooking
   import RitmicaWeb.PublicFormRequest, only: [serve: 3, response: 2, token: 1, key: 1]
 
-  def book(conn, params),
-    do: serve(conn, params, &response(&1, PublicBooking.book(&2, token(&1), key(&1), params)))
+  def book(conn, params) do
+    serve(conn, params, fn conn, form ->
+      case PublicBooking.book(form, token(conn), key(conn), params, true) do
+        {:ok, {:receipt, ids, visits}} -> json(conn, %{data: ids, visits: visits})
+        result -> response(conn, result)
+      end
+    end)
+  end
+
+  def funnel(conn, params),
+    do: serve(conn, params, &response(&1, Ritmica.Publication.Funnel.ingest(&2, params)))
 
   def history(conn, params),
     do: serve(conn, params, &response(&1, PublicBooking.history(&2, token(&1))))
+
+  def passes(conn, params),
+    do: serve(conn, params, &response(&1, PublicBooking.passes(&2, token(&1), params)))
 
   def cancel(conn, params) do
     serve(conn, params, fn conn, slug ->

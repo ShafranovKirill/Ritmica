@@ -99,8 +99,24 @@
           Занято {session.capacity - details.remaining} / {session.capacity}
         </SaladUI.Badge.badge>
       </div>
+      <form :if={manager?(@data.org) && !session.cancelled_at} id="session-public-booking-mode"
+        class="admin-actions" phx-submit="public-booking-mode" phx-target={@myself}>
+        <.field name="mode" label="Публичная запись" type="select"
+          value={to_string(session.public_booking_mode)}
+          options={[{"Онлайн", "online"}, {"По телефону", "phone"}, {"Скрыть занятие", "hidden"}]} />
+        <button type="submit" class="work-button work-outline">Сохранить</button>
+      </form>
       <p :if={session.cancelled_at} class="work-alert">Занятие отменено.</p>
       <p :if={details.closing?} class="work-alert">Идёт отмена занятия.</p>
+      <p :if={session.attendance_closed_at} id="group-attendance-closed" class="work-hint">
+        Ведомость закрыта. Вместимость для отчёта — {session.attendance_capacity}.
+      </p>
+      <button
+        :if={manager?(@data.org) && !session.attendance_closed_at && !session.cancelled_at &&
+          !details.closing? && !DateTime.before?(DateTime.utc_now(), session.ends_at)}
+        type="button" id="group-close-attendance" class="work-button work-outline"
+        phx-click="close-attendance" phx-target={@myself} phx-disable-with="Закрываем…"
+      >Закрыть ведомость</button>
       <p :if={details.remaining <= 0 && !session.cancelled_at} class="work-hint">Мест нет.</p>
       <div
         :if={
@@ -181,7 +197,9 @@
         </thead>
         <tbody>
           <tr :for={row <- details.participants} id={"group-participant-#{row.booking.id}"}>
-            <td data-label="Клиент">{row.name}</td>
+            <td data-label="Клиент">
+              {row.name}<span :if={row.booking.seats > 1} class="work-hint"> · мест {row.booking.seats}</span>
+            </td>
             <td data-label="Статус">
               <SaladUI.Badge.badge class="work-badge" data-status={status(row.booking)}>
                 {label(status(row.booking))}
@@ -195,6 +213,20 @@
                 >
                   Визит и заметки
                 </.link>
+                <details :if={session.attendance_closed_at && !session.cancelled_at && manager?(@data.org) &&
+                  row.booking.status in [:confirmed, :completed] && !row.booking.payment_hold}>
+                  <summary>Исправить явку</summary>
+                  <form phx-submit="correct-attendance" phx-target={@myself} class="admin-stack"
+                    id={"group-correct-attendance-#{row.booking.id}"}>
+                    <input type="hidden" name="booking" value={row.booking.id} />
+                    <input type="hidden" name="revision" value={row.booking.revision} />
+                    <.field name="attendance" label="Явка" type="select"
+                      value={if(row.booking.attendance == :arrived, do: :arrived, else: :waiting)}
+                      options={[{"Явка подтверждена", :arrived}, {"Явка не подтверждена", :waiting}]} />
+                    <.field name="reason" label="Причина исправления" maxlength="125" required />
+                    <button class="work-button work-outline" phx-disable-with="Сохраняем…">Сохранить</button>
+                  </form>
+                </details>
                 <details
                   :if={
                     row.booking.status == :confirmed && !row.booking.payment_hold &&

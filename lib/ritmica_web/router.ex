@@ -25,6 +25,17 @@ defmodule RitmicaWeb.Router do
     post("/invitation/dismiss", WorkplaceController, :dismiss_invitation)
     get("/organizations/:org/exports/:id", WorkplaceController, :download, log: false)
 
+    get("/organizations/:org/booking-preview/:form", BookingPreviewController, :show)
+    get("/organizations/:org/booking-preview/:form/catalog", BookingPreviewController, :catalog)
+
+    get(
+      "/organizations/:org/booking-preview/:form/availability",
+      BookingPreviewController,
+      :availability
+    )
+
+    get("/organizations/:org/booking-media/:form/:asset/:size", BookingPreviewController, :media)
+
     live_session :staff, on_mount: {RitmicaWeb.WorkplaceAuth, :staff} do
       live("/", WorkplacePickerLive, :organizations)
       live("/organizations/:org", WorkplacePickerLive, :branches)
@@ -42,6 +53,7 @@ defmodule RitmicaWeb.Router do
       live("/organizations/:org/branches/:branch/work-schedule", WorkScheduleLive, :work_schedule)
       live("/organizations/:org/branches/:branch/groups", GroupsLive, :groups)
       live("/organizations/:org/branches/:branch/journal", WorkplaceLive, :journal)
+      live("/organizations/:org/branches/:branch/day-overview", DayOverviewLive, :overview)
       live("/organizations/:org/visits/:id", WorkplaceLive, :visit)
     end
   end
@@ -53,6 +65,17 @@ defmodule RitmicaWeb.Router do
     post("/verify", WorkplaceController, :verify, log: false)
     post("/sign-out", WorkplaceController, :sign_out)
 
+    get("/organizations/:org/booking-preview/:form", BookingPreviewController, :show)
+    get("/organizations/:org/booking-preview/:form/catalog", BookingPreviewController, :catalog)
+
+    get(
+      "/organizations/:org/booking-preview/:form/availability",
+      BookingPreviewController,
+      :availability
+    )
+
+    get("/organizations/:org/booking-media/:form/:asset/:size", BookingPreviewController, :media)
+
     live_session :operator, on_mount: {RitmicaWeb.WorkplaceAuth, :operator} do
       live("/", OperatorLive, :organizations)
       live("/drafts/:id", OperatorLive, :draft)
@@ -63,6 +86,12 @@ defmodule RitmicaWeb.Router do
     end
   end
 
+  get(
+    "/booking-media/:slug/:form/:asset/:size",
+    RitmicaWeb.BookingPreviewController,
+    :published_media
+  )
+
   get("/health/ready", RitmicaWeb.HealthController, :ready)
   get("/public/:slug/catalog", RitmicaWeb.CatalogController, :show)
   get("/calendar/:feed", RitmicaWeb.CalendarFeedController, :calendar, log: false)
@@ -70,16 +99,19 @@ defmodule RitmicaWeb.Router do
 
   scope "/", RitmicaWeb do
     pipe_through(:form_api)
+    get("/", FormController, :show)
     post("/mail/postbox/events", MailController, :report, log: false)
     post("/payments/webhooks/:token", PaymentController, :webhook, log: false)
     get("/payments/status/:reference", PaymentController, :status, log: false)
     get("/client-login/:provider", ClientLoginController, :callback, log: false)
   end
 
-  for prefix <- ["/public/:slug/form", "/form"] do
+  for base <- ["/public/:slug/form", "/form", "/public/:slug/f/:form_slug", "/f/:form_slug"],
+      prefix <- [base <> "/l/:booking_link", base] do
     scope prefix, RitmicaWeb do
       pipe_through(:form_api)
       get("/", FormController, :show)
+      get("/catalog", FormController, :catalog)
       get("/availability", FormController, :availability)
       post("/login", ClientLoginController, :begin_login)
       get("/login", ClientLoginController, :login_status)
@@ -101,8 +133,10 @@ defmodule RitmicaWeb.Router do
       post("/contact/email/account", ClientContactController, :use_account_email, log: false)
       post("/login/:provider", ClientLoginController, :start_login)
       post("/login/:provider/verify", ClientLoginController, :verify_login)
+      post("/funnel", PublicBookingController, :funnel, log: false)
       post("/bookings", PublicBookingController, :book)
       get("/bookings", PublicBookingController, :history)
+      post("/passes/applicable", PublicBookingController, :passes)
       post("/bookings/:id/cancel", PublicBookingController, :cancel)
       post("/bookings/:id/reschedule", PublicBookingController, :reschedule)
       get("/bookings/:id/repeat", PublicBookingController, :repeat)

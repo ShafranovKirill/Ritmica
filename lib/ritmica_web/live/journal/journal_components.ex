@@ -3,10 +3,46 @@ defmodule RitmicaWeb.JournalComponents do
   use Phoenix.Component
 
   import RitmicaWeb.JournalPaths
-  alias RitmicaWeb.GroupsLive
+  alias RitmicaWeb.{GroupsLive, OperationsLive}
 
   @month_names ~w(января февраля марта апреля мая июня июля августа сентября октября ноября декабря)
   @weekday_names ~w(понедельник вторник среда четверг пятница суббота воскресенье)
+
+  attr(:organization, :map, required: true)
+  attr(:branch, :map, required: true)
+  attr(:day, Date, required: true)
+  attr(:today, Date, required: true)
+  attr(:params, :map, required: true)
+
+  def operation_actions(assigns) do
+    links =
+      for {section, name} <- OperationsLive.sections(assigns.organization),
+          section in [:waitlist, :windows] do
+        {name,
+         OperationsLive.from_journal(
+           assigns.organization.id,
+           section,
+           assigns.branch,
+           assigns.day,
+           assigns.today,
+           assigns.params
+         )}
+      end
+
+    assigns = assign(assigns, :links, links)
+
+    ~H"""
+    <nav :if={@links != []} class="journal-operations" aria-label="Операции журнала">
+      <.link :for={{name, path} <- @links} navigate={path} class="journal-control">{name}</.link>
+    </nav>
+    <details :if={@links != []} class="journal-pop journal-operations-more">
+      <summary class="journal-control">Ещё</summary>
+      <div class="journal-pop-panel">
+        <.link :for={{name, path} <- @links} navigate={path}>{name}</.link>
+      </div>
+    </details>
+    """
+  end
 
   attr(:params, :map, required: true)
   attr(:day, :any, required: true)
@@ -44,6 +80,14 @@ defmodule RitmicaWeb.JournalComponents do
   attr(:params, :map, required: true)
 
   def staff_filter(assigns) do
+    selected =
+      case assigns.selected_staff do
+        [id] -> Enum.find(assigns.performers, &(&1.id == id))
+        _ -> nil
+      end
+
+    assigns = assign(assigns, :selected, selected)
+
     ~H"""
     <% staff_name =
       case @selected_staff do
@@ -69,7 +113,11 @@ defmodule RitmicaWeb.JournalComponents do
         >
           <.journal_icon :if={length(@selected_staff) != 1} name="users-round" />
           <b :if={length(@selected_staff) == 1} class="journal-staff-badge" aria-hidden="true">{RitmicaWeb.AdminFields.initials(staff_name)}</b>
-          <span>{staff_name}</span><.journal_icon :if={@selected_staff == []} name="chevron-down" />
+          <span class="journal-staff-name">
+            <span>{staff_name}</span>
+            <small :if={@selected}>{RitmicaWeb.StaffScheduleDialog.label(@selected) || "Без должности"}</small>
+          </span>
+          <.journal_icon :if={@selected_staff == []} name="chevron-down" />
         </summary>
         <nav class="journal-pop-panel" aria-label="Выбор сотрудника">
           <.link
@@ -217,8 +265,9 @@ defmodule RitmicaWeb.JournalComponents do
     """
   end
 
-  def staff_view([_], _), do: "week"
   def staff_view(_, "list"), do: "list"
+  def staff_view([_], "day"), do: "day"
+  def staff_view([_], _), do: "week"
   def staff_view(_, _), do: "day"
 
   def period_start("week", day), do: Date.beginning_of_week(day)

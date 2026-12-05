@@ -54,9 +54,16 @@ defmodule Ritmica.Scheduling.Reschedule do
                {:ok, original} <- lock_booking(scope, org, booking_id),
                :ok <- check_revision(original, revision),
                :ok <- confirm_active(original),
+               {:ok, request} <- preserve_seats(request, original),
                {:ok, context} <- lock_resources(scope, org, [request], original),
                :ok <- can_change(scope, original, context, :reschedule),
                {:ok, old_span} <- change_status(original, :cancelled, context),
+               context =
+                 Map.merge(context, %{
+                   booking_form: original.terms["booking_form"],
+                   booking_journey: original.terms["booking_journey"],
+                   conditional_path: original.terms["conditional_path"]
+                 }),
                {:ok, [id]} <-
                  create_all(scope, original.customer_id, [request], context, original.id, [
                    old_span
@@ -78,4 +85,10 @@ defmodule Ritmica.Scheduling.Reschedule do
   end
 
   defp reschedule_as(_, _, _, _, _, _), do: {:error, :not_found}
+
+  defp preserve_seats(%{session_id: _} = request, %{seats: seats}) when seats > 1,
+    do: {:ok, Map.put(request, :seats, seats)}
+
+  defp preserve_seats(_, %{seats: seats}) when seats > 1, do: {:error, :invalid_selection}
+  defp preserve_seats(request, _), do: {:ok, Map.delete(request, :seats)}
 end

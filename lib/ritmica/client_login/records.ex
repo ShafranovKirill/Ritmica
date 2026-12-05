@@ -4,6 +4,7 @@ defmodule Ritmica.ClientLogin.Flow do
 
   schema "client_flows" do
     field(:organization_id, :id)
+    field(:form_id, :id)
     field(:token_hash, :binary, redact: true)
     field(:return_to, :string, redact: true)
     field(:selection, :map)

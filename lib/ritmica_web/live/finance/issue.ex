@@ -5,6 +5,7 @@ defmodule RitmicaWeb.FinanceLive.Issue do
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
   import RitmicaWeb.FinanceLive, only: [checkout_link: 1, message: 1, path: 4, type_summary: 1]
   alias Ritmica.{BenefitTypes, Customers, Workplace}
+  alias Ritmica.Payments.PassRenewals
 
   @impl true
   def mount(socket) do
@@ -45,6 +46,9 @@ defmodule RitmicaWeb.FinanceLive.Issue do
         <p :if={selected_type} class="work-hint">{type_summary(selected_type)}</p>
         <.field :if={@mode == "sell"} name="values[store]" label="Магазин" type="select" value={@draft["store"]}
           options={[{"Выберите магазин", ""} | Enum.map(@stores, &{"#{&1.provider} · №#{&1.account_ref}", &1.id})]} required />
+        <.field :if={@mode == "sell" && @renewals != []} name="values[renewed_from]" label="Продлить абонемент"
+          type="select" value={@draft["renewed_from"]}
+          options={[{"Новая продажа", ""} | Enum.map(@renewals, &renewal_option/1)]} />
         <p :if={@mode == "sell"} class="work-hint">Абонемент появится у клиента после подтверждения оплаты.</p>
         <button class="work-button work-primary" phx-disable-with="Оформляем…">
           {if @mode == "sell", do: "Создать ссылку на оплату", else: "Выдать клиенту"}
@@ -80,14 +84,17 @@ defmodule RitmicaWeb.FinanceLive.Issue do
     } = socket.assigns
 
     store = if mode == "sell", do: id(values["store"])
+    renewed_from = id(values["renewed_from"])
 
     result =
       with {:ok, %{account_id: ^actor}} <- Workplace.authenticate(token, "staff"),
            type when is_integer(type) <- id(values["type"]),
            true <- Enum.any?(sale_types(types, section, mode), &(&1.id == type)),
            customer when is_integer(customer) <- id(values["customer"]),
-           true <- mode != "sell" or is_integer(store) do
-        BenefitTypes.issue(actor, org, branch, key, type, customer, store)
+           true <- mode != "sell" or is_integer(store),
+           true <-
+             values["renewed_from"] in [nil, ""] or (mode == "sell" and is_integer(renewed_from)) do
+        BenefitTypes.issue(actor, org, branch, key, type, customer, store, renewed_from)
       else
         {:error, reason} -> {:error, reason}
         _ -> {:error, :invalid_input}
@@ -123,7 +130,7 @@ defmodule RitmicaWeb.FinanceLive.Issue do
 
     if socket.assigns.draft == values,
       do: socket,
-      else: assign(socket, draft: values, error: nil)
+      else: socket |> assign(draft: values, error: nil) |> load_renewals()
   end
 
   defp load_people(%{assigns: a} = socket) do
@@ -136,8 +143,31 @@ defmodule RitmicaWeb.FinanceLive.Issue do
         _ -> []
       end
 
-    assign(socket, people: rows)
+    socket |> assign(people: rows) |> load_renewals()
   end
+
+  defp load_renewals(%{assigns: a} = socket) do
+    type = Enum.find(a.types, &(&1.id == id(a.draft["type"])))
+
+    renewals =
+      with "sell" <- a.mode,
+           %{kind: :pass, terms: %{"service_id" => service}} <- type,
+           customer when is_integer(customer) <- id(a.draft["customer"]),
+           {:ok, %{account_id: actor}} when actor == a.actor <-
+             Workplace.authenticate(a.work_token, "staff"),
+           {:ok, rows} <- PassRenewals.options(actor, a.org, a.branch, customer, service) do
+        rows
+      else
+        _ -> []
+      end
+
+    assign(socket, renewals: renewals)
+  end
+
+  defp renewal_option(pass),
+    do:
+      {"№#{pass.id} · срок истёк #{Calendar.strftime(pass.expires_at, "%d.%m.%Y")} (UTC)",
+       pass.id}
 
   def selected_customer(people, _, _, _, nil), do: people
 
