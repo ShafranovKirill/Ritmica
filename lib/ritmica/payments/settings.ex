@@ -174,7 +174,7 @@ defmodule Ritmica.Payments.Settings do
     end)
   end
 
-  def update_cancellation_policy(actor, org, policy_id, attrs) do
+  def update_cancellation_policy(actor, org, policy_id, attrs, expected \\ :any) do
     Access.run_in_block(
       actor,
       org,
@@ -183,6 +183,7 @@ defmodule Ritmica.Payments.Settings do
       fn _member ->
         with {:ok, policy} <-
                Access.found(Repo.get_by(Policy, id: policy_id, organization_id: org)),
+             :ok <- Repo.check_revision(policy, expected),
              {:ok, policy} <- policy |> cancellation_changeset(attrs) |> Repo.update(),
              {:ok, _} <-
                Audit.record(actor, org, "payment.cancellation_policy_updated", policy.service_id) do

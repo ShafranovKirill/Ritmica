@@ -36,6 +36,9 @@ defmodule RitmicaWeb.ReportWorkspace do
   def path(org, :network_report, branch, params),
     do: NetworkWorkspace.path(org, :overview, branch, params)
 
+  def path(org, :payroll_rules, branch, params),
+    do: NetworkWorkspace.path(org, :payroll_rules, branch, params)
+
   def path(org, section, branch, params) do
     base = "/admin/organizations/#{org}/reports/#{section}"
     params = if branch, do: Map.put(params, "branch", branch), else: params
@@ -117,6 +120,23 @@ defmodule RitmicaWeb.ReportWorkspace do
 
       true ->
         {:error, :block_disabled}
+    end
+  end
+
+  defp scope(%{role: :owner} = org, branches, %{"section" => "payroll_rules"} = params, _) do
+    if NetworkWorkspace.reports?(org) do
+      branch = NetworkWorkspace.source(branches, params["branch"])
+
+      {:ok,
+       %{
+         org: org,
+         section: :payroll_rules,
+         title: gettext("Правила расчёта"),
+         branches: branches,
+         branch: branch
+       }}
+    else
+      {:error, :block_disabled}
     end
   end
 
@@ -309,7 +329,7 @@ defmodule RitmicaWeb.ReportWorkspace do
       branch={@data && @data.branch}
       branches={if @data, do: @data.branches, else: []}
       section={if @data, do: @data.section, else: :organizations}
-      network={@data && @data.section == :network_report}
+      network={@data && @data.section in [:network_report, :payroll_rules]}
       report_params={@params}
     />
     <div class="work-workspace">

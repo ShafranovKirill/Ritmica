@@ -9,7 +9,14 @@ defmodule RitmicaWeb.StudioLive do
   alias RitmicaWeb.{AdminFields, NetworkWorkspace}
   alias __MODULE__.{BranchSection, CatalogSection, RulesSection, ScheduleSection, TeamSection}
 
-  @network_actions [:network_entry, :network_branches, :network_settings]
+  @network_sections %{
+    network_entry: "branches",
+    network_branches: "branches",
+    network_settings: "branches",
+    network_services: "services",
+    network_team: "team",
+    network_payments: "payments"
+  }
 
   defp localized_sections(),
     do: [
@@ -64,9 +71,14 @@ defmodule RitmicaWeb.StudioLive do
   def handle_params(params, _, socket) do
     params =
       case socket.assigns.live_action do
-        action when action in @network_actions -> Map.put(params, "section", "branches")
-        :settings_index -> Map.put(params, "section", :settings_index)
-        _ -> params
+        action when is_map_key(@network_sections, action) ->
+          Map.put(params, "section", @network_sections[action])
+
+        :settings_index ->
+          Map.put(params, "section", :settings_index)
+
+        _ ->
+          params
       end
 
     {:noreply,
@@ -114,7 +126,8 @@ defmodule RitmicaWeb.StudioLive do
       actor: actor,
       token: token,
       org: data.org.id,
-      section: data.section
+      section: data.section,
+      action: data.action
     }
   end
 
@@ -148,6 +161,16 @@ defmodule RitmicaWeb.StudioLive do
     push_navigate(socket, to: target, replace: true)
   end
 
+  defp enter(
+         %{assigns: %{live_action: :settings, params: params}} = socket,
+         %{section: "team"} = data
+       ) do
+    push_navigate(socket,
+      to: NetworkWorkspace.path(data.org.id, :team, if(params["branch"], do: data.branch.id)),
+      replace: true
+    )
+  end
+
   defp enter(socket, data), do: assign(socket, data: data)
 
   defp load(actor, %{"org" => raw, "section" => section} = params, action) do
@@ -158,17 +181,28 @@ defmodule RitmicaWeb.StudioLive do
          true <- allowed_section?(org, section, action),
          {:ok, branches} <- Organizations.list_branches(actor, org_id),
          {:ok, branch} <- choose(branches, params["branch"], action),
-         {:ok, details} <- load_section(actor, org_id, section, branch, params) do
-      {:ok, Map.merge(details, %{org: org, section: section, branches: branches, branch: branch})}
+         {:ok, details} <- load_section(actor, org_id, section, branch, params, action) do
+      {:ok,
+       Map.merge(details, %{
+         org: org,
+         section: section,
+         action: action,
+         branches: branches,
+         branch: branch
+       })}
     else
       {:error, _} = error -> error
       _ -> {:error, :forbidden}
     end
   end
 
-  defp allowed_section?(org, _, action) when action in @network_actions, do: org.role == :owner
-  defp allowed_section?(org, :settings_index, _), do: sections(org) != []
-  defp allowed_section?(org, section, _), do: List.keymember?(sections(org), section, 0)
+  def network?(action), do: Map.has_key?(@network_sections, action)
+
+  def allowed_section?(org, section, action) when is_map_key(@network_sections, action),
+    do: org.role == :owner and @network_sections[action] == section
+
+  def allowed_section?(org, :settings_index, _), do: sections(org) != []
+  def allowed_section?(org, section, _), do: List.keymember?(sections(org), section, 0)
 
   defp settings_groups(org) do
     available = sections(org)
@@ -184,23 +218,27 @@ defmodule RitmicaWeb.StudioLive do
     |> Enum.reject(fn {_, _, links} -> links == [] end)
   end
 
-  defp choose(items, raw, action) when action in @network_actions,
+  defp choose(items, raw, action) when is_map_key(@network_sections, action),
     do: {:ok, NetworkWorkspace.source(items, raw)}
 
   defp choose(items, nil, _), do: {:ok, List.first(items)}
   defp choose(items, raw, _), do: Access.found(Enum.find(items, &(&1.id == id(raw))))
 
-  defp load_section(actor, org, "team", _, _), do: TeamSection.load(actor, org)
+  defp load_section(actor, org, "team", _, _, :network_team), do: TeamSection.load(actor, org)
 
-  defp load_section(actor, org, "rules", _, _), do: RulesSection.load(actor, org)
+  defp load_section(actor, org, "payments", _, _, :network_payments),
+    do: RulesSection.load(actor, org)
 
-  defp load_section(actor, org, "schedule", branch, params),
+  defp load_section(actor, org, "schedule", branch, params, _),
     do: ScheduleSection.load(actor, org, branch, params)
 
-  defp load_section(actor, org, "services", branch, params),
-    do: CatalogSection.load(actor, org, branch, params)
+  defp load_section(actor, org, "services", _, params, :network_services),
+    do: CatalogSection.load_network(actor, org, params)
 
-  defp load_section(_, _, _, _, _), do: {:ok, %{}}
+  defp load_section(actor, org, "services", branch, params, _),
+    do: CatalogSection.load_branch(actor, org, branch, params)
+
+  defp load_section(_, _, _, _, _, _), do: {:ok, %{}}
 
   defp command("retry", _, socket), do: {:noreply, socket |> assign(status: nil) |> refresh()}
 
@@ -230,11 +268,33 @@ defmodule RitmicaWeb.StudioLive do
      push_patch(socket, to: path(data.org.id, data.section, branch, query), replace: true)}
   end
 
+  defp command(
+         "filters",
+         params,
+         %{assigns: %{data: data, live_action: :network_services}} = socket
+       ) do
+    query = %{"q" => search(params["q"]), "category" => id(params["category"]) || ""}
+    branch = NetworkWorkspace.return_context(data.branch, socket.assigns.params)
+
+    {:noreply,
+     push_patch(socket,
+       to: NetworkWorkspace.path(data.org.id, :services, branch, query),
+       replace: true
+     )}
+  end
+
   defp command(_, _, socket), do: {:noreply, refresh(socket)}
 
   defp search(text) when is_binary(text), do: String.slice(text, 0, 160)
   defp search(_), do: ""
 
+  def error_message(:stale_editor),
+    do: gettext("Данные изменились. Обновите страницу и проверьте изменения перед сохранением.")
+
+  def error_message(:review_assignments),
+    do: gettext("Назначения или записи изменились. Проверьте их перед подтверждением.")
+
+  def error_message(:block_disabled), do: gettext("Модуль отключён.")
   def error_message(:forbidden), do: gettext("Нет доступа к разделу или операции.")
   def error_message(:not_found), do: gettext("Выбранный объект недоступен.")
 
@@ -269,10 +329,10 @@ defmodule RitmicaWeb.StudioLive do
   defp create_action(%{section: "team"}),
     do: [{gettext("Добавить исполнителя"), "detail-performer-new"}]
 
-  defp create_action(%{section: "services", categories: []}),
+  defp create_action(%{action: :network_services, categories: []}),
     do: [{gettext("Добавить категорию"), "detail-category-new"}]
 
-  defp create_action(%{section: "services"}),
+  defp create_action(%{action: :network_services}),
     do: [{gettext("Добавить услугу"), "detail-service-new"}]
 
   defp create_action(_), do: []

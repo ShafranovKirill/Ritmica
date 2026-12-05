@@ -8,18 +8,20 @@ defmodule Ritmica.Audit do
   schema "audit_events" do
     field(:organization_id, :id)
     field(:actor_id, :id)
+    field(:branch_id, :id)
     field(:action, :string)
     field(:subject_id, :id)
     timestamps(type: :utc_datetime_usec, updated_at: false)
   end
 
   @doc false
-  def record(actor_id, organization_id, action, subject_id \\ nil) do
+  def record(actor_id, organization_id, action, subject_id \\ nil, branch_id \\ nil) do
     Repo.insert(%__MODULE__{
       actor_id: actor_id,
       organization_id: organization_id,
       action: action,
-      subject_id: subject_id
+      subject_id: subject_id,
+      branch_id: branch_id
     })
   end
 
@@ -87,7 +89,10 @@ defmodule Ritmica.Audit do
         booking: type(^nil, :integer),
         customer: c.id,
         branch:
-          coalesce(c.branch_id, coalesce(f.branch_id, coalesce(w.branch_id, invited.branch_id)))
+          coalesce(
+            e.branch_id,
+            coalesce(c.branch_id, coalesce(f.branch_id, coalesce(w.branch_id, invited.branch_id)))
+          )
       }
     )
   end

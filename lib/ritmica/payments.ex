@@ -27,7 +27,10 @@ defmodule Ritmica.Payments do
   defdelegate stores(actor, org, scope), to: Settings
   defdelegate checkout_settings(actor, org), to: Settings
   defdelegate cancellation_policies(actor, org), to: Settings
-  defdelegate update_cancellation_policy(actor, org, policy_id, attrs), to: Settings
+
+  defdelegate update_cancellation_policy(actor, org, policy_id, attrs, expected \\ :any),
+    to: Settings
+
   defdelegate cancellation_changeset(policy, attrs), to: Settings
   defdelegate set_refund_access(actor, org, membership_id, granted), to: Settings
 

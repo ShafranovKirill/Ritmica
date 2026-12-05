@@ -11396,3 +11396,92 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Создать вид сертификата"
 msgstr ""
+
+#: lib/ritmica_web/live/studio/catalog_section.html.heex:190
+msgid "В этом филиале · %{minutes} мин."
+msgstr ""
+
+#: lib/ritmica_web/live/studio/studio_live.ex:295
+msgid "Данные изменились. Обновите страницу и проверьте изменения перед сохранением."
+msgstr ""
+
+#: lib/ritmica_web/live/studio/catalog_section.ex:19
+msgid "Длительность по умолчанию, мин"
+msgstr ""
+
+#: lib/ritmica_web/live/studio/catalog_section.html.heex:158
+msgid "Добавьте филиал в сети, чтобы настроить цены и доступность услуг."
+msgstr ""
+
+#: lib/ritmica_web/live/studio/catalog_section.html.heex:186
+msgid "Из сети · %{category} · %{minutes} мин. по умолчанию"
+msgstr ""
+
+#: lib/ritmica_web/live/studio/staff_profile_live.html.heex:6
+msgid "Команда сети"
+msgstr ""
+
+#: lib/ritmica_web/live/studio/studio_live.ex:300
+msgid "Модуль отключён."
+msgstr ""
+
+#: lib/ritmica_web/live/studio/studio_live.ex:298
+msgid "Назначения или записи изменились. Проверьте их перед подтверждением."
+msgstr ""
+
+#: lib/ritmica_web/live/studio/assignment_editor.ex:23
+msgid "Назначения по филиалам"
+msgstr ""
+
+#: lib/ritmica_web/live/studio/editor.ex:64
+msgid "Подтвердить назначения"
+msgstr ""
+
+#: lib/ritmica_web/live/studio/assignment_editor.ex:45
+msgid "Подтверждение изменит доступность для новых записей. Уже созданные записи сохранятся. После повторного назначения онлайн-запись можно включить в филиале."
+msgstr ""
+
+#: lib/ritmica_web/live/studio/studio_live.html.heex:19
+#: lib/ritmica_web/live/studio/studio_live.html.heex:88
+msgid "Правила оплаты"
+msgstr ""
+
+#: lib/ritmica_web/live/studio/studio_live.html.heex:92
+msgid "Правила расчёта зарплаты"
+msgstr ""
+
+#: lib/ritmica_web/live/studio/assignment_editor.ex:35
+msgid "Предстоящие записи и занятия, требующие внимания"
+msgstr ""
+
+#: lib/ritmica_web/live/studio/assignment_editor.ex:34
+msgid "Предстоящих записей и занятий для снятия нет."
+msgstr ""
+
+#: lib/ritmica_web/live/studio/assignment_editor.ex:31
+msgid "Проверить изменения"
+msgstr ""
+
+#: lib/ritmica_web/live/studio/staff_profile_live.html.heex:54
+msgid "Профиль и статус заданы в сети."
+msgstr ""
+
+#: lib/ritmica_web/live/studio/team_section.html.heex:25
+msgid "Редактировать профиль в сети"
+msgstr ""
+
+#: lib/ritmica_web/live/studio/rules_section.html.heex:25
+msgid "Управлять правилами оплаты в сети"
+msgstr ""
+
+#: lib/ritmica_web/live/studio/staff_profile_live.html.heex:11
+msgid "Управлять профилем в сети"
+msgstr ""
+
+#: lib/ritmica_web/live/studio/catalog_section.html.heex:157
+msgid "Управлять услугами в сети"
+msgstr ""
+
+#: lib/ritmica_web/live/studio/catalog_section.html.heex:121
+msgid "Цены и доступность · %{branch}"
+msgstr ""

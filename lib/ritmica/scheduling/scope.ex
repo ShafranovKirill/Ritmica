@@ -64,12 +64,11 @@ defmodule Ritmica.Scheduling.Scope do
   end
 
   def assigned?(branch, performer_id) do
-    Repo.exists?(
-      from(a in "performer_branches",
-        where:
-          a.organization_id == ^branch.organization_id and a.branch_id == ^branch.id and
-            a.performer_id == ^performer_id
-      )
+    Ritmica.Catalog.Assignments.assigned?(
+      branch.organization_id,
+      :performer,
+      performer_id,
+      branch.id
     )
   end
 

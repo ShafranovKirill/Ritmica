@@ -1,0 +1,266 @@
+defmodule Ritmica.Catalog.Assignments do
+  @moduledoc false
+  import Ecto.Query
+
+  alias Ritmica.{Access, Audit, Repo}
+  alias Ritmica.Catalog.{Offering, Performer, Service}
+  alias Ritmica.Scheduling.{Booking, Session}
+
+  def list(actor, org, kind) do
+    Access.run(actor, org, :manage, fn _ ->
+      {table, key, _} = scope(kind)
+
+      rows =
+        Repo.all(
+          from(a in table,
+            where: a.organization_id == ^org and a.active == true,
+            select: {field(a, ^key), a.branch_id}
+          )
+        )
+
+      {:ok, Enum.group_by(rows, &elem(&1, 0), &elem(&1, 1))}
+    end)
+  end
+
+  def preview(actor, org, kind, id, branches, revision) do
+    Access.run(actor, org, :manage, fn member ->
+      with {:ok, plan} <- plan(member, kind, id, branches, revision) do
+        {:ok, %{rows: plan.upcoming, token: token(plan)}}
+      end
+    end)
+  end
+
+  def replace(actor, org, kind, id, branches, revision, confirmation) do
+    Access.run(actor, org, :manage, fn member ->
+      # Booking and scheduling commands hold a shared branch lock before resolving availability.
+      with :ok <- lock_branches(member, kind, id, branches),
+           {:ok, plan} <- plan(member, kind, id, branches, revision, true),
+           :ok <- confirm(plan, confirmation),
+           :ok <- apply_changes(actor, org, kind, id, plan),
+           {:ok, record} <- touch(plan) do
+        {:ok, record}
+      end
+    end)
+  end
+
+  def assign_performer(actor, org, branch_id, performer_id) do
+    Access.run(actor, org, :manage, fn member ->
+      with {:ok, branch} <- lock_branch(member, branch_id),
+           {:ok, performer} <- record(org, :performer, performer_id, true) do
+        row = %{organization_id: org, branch_id: branch.id, performer_id: performer.id}
+
+        if assigned?(org, :performer, performer.id, branch.id) do
+          {:ok, row}
+        else
+          with :ok <- write(actor, org, :performer, performer.id, branch.id, true),
+               {:ok, _} <- touch(%{record: performer, add: [branch.id], remove: []}),
+               do: {:ok, row}
+        end
+      end
+    end)
+  end
+
+  def lock_branch(member, branch_id),
+    do: Ritmica.Scheduling.Scope.branch(member, member.organization_id, branch_id, :write)
+
+  def assigned?(org, kind, id, branch) do
+    {table, key, _} = scope(kind)
+
+    Repo.exists?(
+      where(rows(table, key, org, id), [a], a.branch_id == ^branch and a.active == true)
+    )
+  end
+
+  # Keep the existing programmatic offering upsert usable for imports and seeds.
+  # An explicit withdrawal always wins. The workplace editor requires prior assignment.
+  def assign_legacy_service(actor, org, service_id, branch_id) do
+    with {:ok, service} <- record(org, :service, service_id, true) do
+      case Repo.one(
+             from(a in rows("service_branches", :service_id, org, service_id),
+               where: a.branch_id == ^branch_id,
+               select: a.active
+             )
+           ) do
+        true ->
+          :ok
+
+        false ->
+          {:error, :not_found}
+
+        nil ->
+          with :ok <- write(actor, org, :service, service_id, branch_id, true),
+               {:ok, _} <- touch(%{record: service, add: [branch_id], remove: []}),
+               do: :ok
+      end
+    end
+  end
+
+  def available(binding) do
+    performer =
+      from(a in "performer_branches",
+        where:
+          a.organization_id == parent_as(^binding).organization_id and
+            a.branch_id == parent_as(^binding).branch_id and
+            a.performer_id == parent_as(^binding).performer_id and a.active == true,
+        select: 1
+      )
+
+    service =
+      from(a in "service_branches",
+        where:
+          a.organization_id == parent_as(^binding).organization_id and
+            a.branch_id == parent_as(^binding).branch_id and
+            a.service_id == parent_as(^binding).service_id and a.active == true,
+        select: 1
+      )
+
+    dynamic(exists(subquery(performer)) and exists(subquery(service)))
+  end
+
+  defp lock_branches(member, kind, id, branches) when is_list(branches) and is_integer(id) do
+    {table, key, _} = scope(kind)
+    org = member.organization_id
+
+    existing =
+      Repo.all(from(a in rows(table, key, org, id), where: a.active == true, select: a.branch_id))
+
+    selected = Enum.filter(branches, &is_integer/1)
+    ids = (existing -- selected) ++ (selected -- existing)
+
+    Repo.all(
+      from(b in Access.branches(member),
+        where: b.id in ^ids,
+        order_by: b.id,
+        lock: "FOR NO KEY UPDATE"
+      )
+    )
+
+    :ok
+  end
+
+  defp lock_branches(_, _, _, _), do: {:error, :not_found}
+
+  defp plan(member, kind, id, branches, revision, lock? \\ false) do
+    org = member.organization_id
+    {table, key, _} = scope(kind)
+    allowed = Repo.all(from(b in Access.branches(member), select: b.id))
+
+    with true <- is_list(branches) and Enum.all?(branches, &(&1 in allowed)),
+         {:ok, record} <- record(org, kind, id, lock?),
+         :ok <- Repo.check_revision(record, revision) do
+      existing =
+        Repo.all(
+          from(a in rows(table, key, org, id), where: a.active == true, select: a.branch_id)
+        )
+        |> MapSet.new()
+
+      selected = MapSet.new(branches)
+      add = selected |> MapSet.difference(existing) |> Enum.sort()
+      remove = existing |> MapSet.difference(selected) |> Enum.sort()
+      {:ok, %{record: record, add: add, remove: remove, upcoming: upcoming(org, key, id, remove)}}
+    else
+      false -> {:error, :not_found}
+      error -> error
+    end
+  end
+
+  defp record(org, kind, id, lock?) when is_integer(id) do
+    {_, _, schema} = scope(kind)
+    query = from(r in schema, where: r.organization_id == ^org and r.id == ^id)
+    query = if lock?, do: lock(query, "FOR NO KEY UPDATE"), else: query
+    Access.found(Repo.one(query))
+  end
+
+  defp record(_, _, _, _), do: {:error, :not_found}
+
+  defp rows(table, key, org, id) do
+    from(a in table, where: a.organization_id == ^org and field(a, ^key) == ^id)
+  end
+
+  defp upcoming(_, _, _, []), do: []
+
+  defp upcoming(org, key, id, branches) do
+    now = DateTime.utc_now()
+
+    visits =
+      from(b in Booking,
+        where: is_nil(b.session_id),
+        where: b.status == :confirmed,
+        select: %{type: :visit, id: b.id, branch_id: b.branch_id, starts_at: b.starts_at}
+      )
+
+    sessions =
+      from(s in Session,
+        where: is_nil(s.cancelled_at),
+        select: %{type: :session, id: s.id, branch_id: s.branch_id, starts_at: s.starts_at}
+      )
+
+    for query <- [visits, sessions],
+        row <-
+          Repo.all(
+            from(r in query,
+              where:
+                r.organization_id == ^org and field(r, ^key) == ^id and
+                  r.branch_id in ^branches and r.starts_at >= ^now,
+              order_by: [r.starts_at, r.id]
+            )
+          ),
+        do: row
+  end
+
+  defp confirm(%{remove: []}, _), do: :ok
+
+  defp confirm(plan, confirmation) do
+    if token(plan) == confirmation, do: :ok, else: {:error, :review_assignments}
+  end
+
+  defp token(plan) do
+    data = {plan.record.id, Repo.revision(plan.record), plan.add, plan.remove, plan.upcoming}
+    :crypto.hash(:sha256, :erlang.term_to_binary(data)) |> Base.url_encode64(padding: false)
+  end
+
+  defp apply_changes(actor, org, kind, id, plan) do
+    changes = Enum.map(plan.add, &{&1, true}) ++ Enum.map(plan.remove, &{&1, false})
+
+    Enum.reduce_while(changes, :ok, fn {branch, active}, :ok ->
+      case write(actor, org, kind, id, branch, active) do
+        :ok -> {:cont, :ok}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp write(actor, org, kind, id, branch, active) do
+    {table, key, _} = scope(kind)
+    row = %{key => id, organization_id: org, branch_id: branch, active: active}
+
+    Repo.insert_all(table, [row],
+      conflict_target: [:organization_id, key, :branch_id],
+      on_conflict: {:replace, [:active]}
+    )
+
+    unless active do
+      query =
+        from(o in Offering,
+          where:
+            o.organization_id == ^org and o.branch_id == ^branch and field(o, ^key) == ^id and
+              o.public
+        )
+
+      Repo.update_all(query, set: [public: false, updated_at: DateTime.utc_now()])
+    end
+
+    action = if active, do: "branch_assigned", else: "branch_withdrawn"
+
+    with {:ok, _} <- Audit.record(actor, org, "#{kind}.#{action}", id, branch), do: :ok
+  end
+
+  defp touch(%{record: record, add: [], remove: []}), do: {:ok, record}
+
+  defp touch(%{record: record}) do
+    record |> Ecto.Changeset.change(updated_at: DateTime.utc_now()) |> Repo.update()
+  end
+
+  defp scope(:performer), do: {"performer_branches", :performer_id, Performer}
+  defp scope(:service), do: {"service_branches", :service_id, Service}
+end

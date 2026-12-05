@@ -10,6 +10,9 @@ defmodule RitmicaWeb.StudioLive.Editor do
   attr(:context, :map, required: true)
   attr(:save, :any, required: true)
   attr(:validate, :any, default: nil)
+  attr(:revision, :string, default: nil)
+  attr(:review, :any, default: nil)
+  slot(:review_details)
   attr(:button, :string, default: nil)
   attr(:track_changes, :boolean, default: true)
   attr(:danger, :boolean, default: false)
@@ -24,6 +27,9 @@ defmodule RitmicaWeb.StudioLive.Editor do
       context={@context}
       save={@save}
       validate={@validate}
+      revision={@revision}
+      review={@review}
+      review_details={@review_details}
       button={@button || gettext("Сохранить")}
       track_changes={@track_changes}
       danger={@danger}
@@ -47,10 +53,15 @@ defmodule RitmicaWeb.StudioLive.Editor do
       class="admin-stack"
       novalidate
     >
+      <input :if={@revision} type="hidden" name="revision" value={Map.get(@values, "revision", @revision)} />
       {render_slot(@fields, {@values, @errors})}
+      <div :if={@reviewed} role="status" class="admin-stack">
+        <input type="hidden" name="confirmation" value={@reviewed.token} />
+        {render_slot(@review_details, @reviewed.rows)}
+      </div>
       <p :if={@notice} class="admin-error" role="alert">{@notice}</p>
       <SaladUI.Button.button variant={if @danger, do: "destructive", else: "default"} class={["work-button", if(@danger, do: "work-danger", else: "work-primary")]} phx-disable-with={if @danger, do: gettext("Отзываем…"), else: gettext("Сохраняем…")}>
-        {@button}
+        {if @reviewed, do: gettext("Подтвердить назначения"), else: @button}
       </SaladUI.Button.button>
     </form>
     """
@@ -64,24 +75,38 @@ defmodule RitmicaWeb.StudioLive.Editor do
         else: %{}
 
     {:noreply,
-     assign(socket, values: Map.delete(params, "password"), errors: errors, notice: nil)}
+     assign(socket,
+       values: Map.delete(params, "password"),
+       errors: errors,
+       notice: nil,
+       reviewed: nil
+     )}
   end
 
   def handle_event("save", params, socket) do
-    %{context: context, save: save, form_id: form_id} = socket.assigns
+    %{context: context, form_id: form_id} = socket.assigns
 
     with {:ok, %{account_id: actor}} when actor == context.actor <-
            Workplace.authenticate(context.token, "staff"),
          {:ok, orgs} <- Organizations.list_for_account(actor),
          %{} = org <- Enum.find(orgs, &(&1.id == context.org)),
-         true <- List.keymember?(StudioLive.sections(org), context.section, 0),
-         {:ok, _} <- save.(params, org) do
-      send(self(), {:studio_saved, context.scope})
+         true <- StudioLive.allowed_section?(org, context.section, context.action),
+         false <- Map.has_key?(params, "organization_id") or Map.has_key?(params, "branch_id") do
+      case submit(socket, params, org) do
+        {:review, reviewed} ->
+          {:noreply, assign(socket, reviewed: reviewed, values: params, errors: %{}, notice: nil)}
 
-      {:noreply,
-       socket
-       |> clear()
-       |> push_event("admin:saved", %{id: form_id, reset: Map.has_key?(params, "password")})}
+        {:ok, _} ->
+          send(self(), {:studio_saved, context.scope})
+
+          {:noreply,
+           socket
+           |> clear()
+           |> push_event("admin:saved", %{id: form_id, reset: Map.has_key?(params, "password")})}
+
+        {:error, reason} ->
+          invalid(socket, params, reason)
+      end
     else
       {:error, :unauthenticated} -> {:noreply, redirect(socket, to: "/admin/sign-in")}
       {:error, reason} -> invalid(socket, params, reason)
@@ -89,7 +114,15 @@ defmodule RitmicaWeb.StudioLive.Editor do
     end
   end
 
-  defp clear(socket), do: assign(socket, values: %{}, errors: %{}, notice: nil)
+  defp submit(%{assigns: %{review: review, reviewed: reviewed, save: save}}, params, org) do
+    if review && (is_nil(reviewed) or params["confirmation"] != reviewed.token) do
+      with {:ok, preview} <- review.(params, org), do: {:review, preview}
+    else
+      save.(params, org)
+    end
+  end
+
+  defp clear(socket), do: assign(socket, values: %{}, errors: %{}, notice: nil, reviewed: nil)
 
   defp invalid(socket, params, reason) do
     errors = AdminFields.errors({:error, reason})
@@ -97,7 +130,12 @@ defmodule RitmicaWeb.StudioLive.Editor do
 
     {:noreply,
      socket
-     |> assign(values: Map.delete(params, "password"), errors: errors, notice: notice)
+     |> assign(
+       values: Map.delete(params, "password"),
+       errors: errors,
+       notice: notice,
+       reviewed: nil
+     )
      |> push_event("admin:invalid", %{id: socket.assigns.form_id})}
   end
 

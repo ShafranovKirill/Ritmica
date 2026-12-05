@@ -8,6 +8,8 @@ defmodule RitmicaWeb.StudioLive.RulesSection do
   import RitmicaWeb.AdminFields, only: [field: 1]
   alias Ritmica.{Organizations, Payments}
   alias Ritmica.Organizations.Branch
+  alias Ritmica.Repo
+  alias RitmicaWeb.NetworkWorkspace
 
   embed_templates("rules_section.html")
 
@@ -26,7 +28,6 @@ defmodule RitmicaWeb.StudioLive.RulesSection do
   def load(actor, org) do
     case Payments.cancellation_policies(actor, org) do
       {:ok, policies} -> {:ok, %{payment_policies: policies}}
-      {:error, :block_disabled} -> {:ok, %{payment_policies: []}}
       error -> error
     end
   end

@@ -399,7 +399,9 @@ defmodule RitmicaWeb.WorkplaceLive do
   end
 
   defp journal_performers(_actor, %{role: :performer}, _branch), do: {:ok, []}
-  defp journal_performers(actor, org, branch), do: Journal.performers(actor, org.id, branch.id)
+
+  defp journal_performers(actor, org, branch),
+    do: Journal.performers(actor, org.id, branch.id, :history)
 
   defp assign_visit(socket, visit, history, params) do
     tab = if params["tab"] in ["history", "notes"], do: params["tab"], else: "details"

@@ -36,7 +36,15 @@ defmodule Ritmica.StaffProfileTest do
     conn = staff_conn(studio.owner, "profile@example.test")
     path = "/admin/organizations/#{studio.org.id}/branches/#{studio.branch.id}/staff/#{person.id}"
 
-    assert {:ok, view, html} = live(conn, path)
+    assert {:ok, local, html} = live(conn, path)
+    refute html =~ "staff-profile-form"
+
+    assert {:ok, view, html} =
+             local
+             |> element("a", "Управлять профилем в сети")
+             |> render_click()
+             |> follow_redirect(conn)
+
     assert html =~ "Фото сотрудника"
 
     upload =
@@ -65,7 +73,11 @@ defmodule Ritmica.StaffProfileTest do
     assert {:ok, _, reloaded} = live(conn, path)
     assert reloaded =~ "data:image/png;base64,"
 
-    assert {:ok, settings, _} = live(conn, path <> "?tab=settings")
+    assert {:ok, settings, _} =
+             live(
+               conn,
+               "/admin/organizations/#{studio.org.id}/network/team/#{person.id}?tab=settings"
+             )
 
     assert settings
            |> form(".staff-profile-form", performer: %{dismissed: "true", archived: "false"})
@@ -82,7 +94,7 @@ defmodule Ritmica.StaffProfileTest do
     studio = studio("staff-profile-invalid-image")
     person = performer(studio, "Анна Демо")
     conn = staff_conn(studio.owner, "profile-invalid@example.test")
-    path = "/admin/organizations/#{studio.org.id}/branches/#{studio.branch.id}/staff/#{person.id}"
+    path = "/admin/organizations/#{studio.org.id}/network/team/#{person.id}"
     assert {:ok, view, _} = live(conn, path)
 
     upload =

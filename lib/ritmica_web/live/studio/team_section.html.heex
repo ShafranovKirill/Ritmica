@@ -1,4 +1,5 @@
 <section class="admin-columns">
+  <% payments? = :payments in @data.org.enabled_blocks %>
   <SaladUI.Card.card class="work-card admin-card admin-stack">
     <h2>{gettext("Исполнители")}</h2>
     <p :if={@data.performers == []} class="work-hint">{gettext("Добавьте первого исполнителя.")}</p>
@@ -17,20 +18,14 @@
           &row_name(@data.branches, &1)
         )}
       </p>
-      <.editor
-        :let={{values, errors}}
-        id={"editor-performer-#{performer.id}"}
-        context={@context}
-        save={&save_performer(@context.actor, &2.id, performer, &1)}
-        validate={&Performer.changeset(performer, &1)}
+      <.link
+        navigate={NetworkWorkspace.path(@data.org.id, "team/#{performer.id}", @data.branch && @data.branch.id)}
+        class="work-inline-link"
       >
-        <.field
-          name="name"
-          label={gettext("Имя исполнителя")}
-          value={value(values, performer, "name")}
-          error={errors["name"]}
-        />
-      </.editor>
+        {gettext("Редактировать профиль в сети")}
+      </.link>
+      <AssignmentEditor.form kind={:performer} record={performer} context={@context}
+        branches={@data.branches} assigned={@data.assignments[performer.id] || []} />
       <div
         :if={@data.branch && @data.branch.id in (@data.assignments[performer.id] || [])}
         class="admin-actions"
@@ -65,7 +60,7 @@
         :let={{values, errors}}
         id="editor-performer-new"
         context={@context}
-        save={&save_performer(@context.actor, &2.id, nil, &1)}
+        save={&save_performer(@context.actor, &2.id, &1)}
         validate={&Performer.changeset(%Performer{}, &1)}
       >
         <.field
@@ -73,34 +68,6 @@
           label={gettext("Имя исполнителя")}
           value={values["name"]}
           error={errors["name"]}
-        />
-      </.editor>
-    </details>
-    <details
-      :if={@data.performers != [] && @data.branch}
-      class="admin-detail"
-      id={"detail-assign-#{@data.branch.id}"}
-    >
-      <summary>{gettext("Назначить в филиал")} {@data.branch.name}</summary>
-      <.editor
-        :let={{values, _}}
-        id="editor-assign-new"
-        context={@context}
-        save={
-          &Catalog.assign_performer(
-            @context.actor,
-            &2.id,
-            @data.branch.id,
-            id(&1["performer_id"])
-          )
-        }
-      >
-        <.field
-          type="select"
-          name="performer_id"
-          label={gettext("Исполнитель")}
-          options={[{gettext("Выберите исполнителя"), ""} | options(@data.performers)]}
-          value={values["performer_id"]}
         />
       </.editor>
     </details>
@@ -194,7 +161,8 @@
         :if={member.role != :owner}
         id={"editor-access-#{member.id}"}
         context={@context}
-        save={&save_access(@context.actor, &2, member, &1)}
+        revision={Repo.revision(member)}
+        save={&save_access(@context.actor, &2, member, &1, payments?)}
       >
         <fieldset class="admin-options">
           <legend>{gettext("Филиалы")}</legend>
@@ -214,7 +182,7 @@
         </fieldset>
         <fieldset class="admin-options">
           <legend>{gettext("Разрешения")}</legend>
-          <SaladUI.Label.label :for={{key, label} <- permission_fields(member, @data.org)}>
+          <SaladUI.Label.label :for={{key, label} <- permission_fields(member, payments?)}>
             <RitmicaWeb.WorkplaceControls.checkbox
               name={key}
               value="true"
@@ -233,7 +201,7 @@
           :let={_}
           id={"revoke-member-#{member.id}"}
           context={@context}
-          save={fn _, org -> Identity.revoke_member(@context.actor, org.id, member.id) end}
+          save={fn _, org -> Identity.revoke_member(@context.actor, org.id, member.account_id) end}
           button={gettext("Подтвердить отзыв")}
           track_changes={false}
           danger={true}

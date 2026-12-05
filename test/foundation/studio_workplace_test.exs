@@ -210,16 +210,22 @@ defmodule Ritmica.StudioWorkplaceTest do
     conn = staff_conn(s.owner, "settings-stage02@example.test")
     root = "/admin/organizations/#{org}/settings"
 
-    assert {:ok, team, _} = live(conn, "#{root}/team")
+    network_team = "/admin/organizations/#{org}/network/team?branch=#{branch}"
+
+    assert {:error, {:live_redirect, %{to: ^network_team}}} =
+             live(conn, "#{root}/team?branch=#{branch}")
+
+    assert {:ok, team, _} = live(conn, network_team)
 
     team |> form("#editor-performer-new", %{"name" => "Мария Тренер"}) |> render_submit()
     assert render(team) =~ "Мария Тренер"
 
     assert {:ok, [trainer]} = Ritmica.Catalog.list_performers(s.owner.id, org)
 
-    team
-    |> form("#editor-assign-new", %{"performer_id" => to_string(trainer.id)})
-    |> render_submit()
+    assignment = "#editor-performer-assignments-#{trainer.id}"
+    team |> form(assignment, %{"branch_ids" => [to_string(branch)]}) |> render_submit()
+    assert has_element?(team, assignment <> " input[name=confirmation]")
+    team |> form(assignment) |> render_submit()
 
     assert render(team) =~ "Сохранено."
 
@@ -262,6 +268,11 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert {:ok, %{role: :performer}} = Identity.accept_invitation(linked, token)
     assert {:ok, [%{account_id: ^linked}]} = Ritmica.Catalog.list_performers(s.owner.id, org)
+
+    assert {:ok, service_view, _} = live(conn, "/admin/organizations/#{org}/network/services")
+    assignment = "#editor-service-assignments-#{s.service.id}"
+    service_view |> form(assignment, %{"branch_ids" => [to_string(branch)]}) |> render_submit()
+    service_view |> form(assignment) |> render_submit()
 
     assert {:ok, services, _} = live(conn, "#{root}/services")
 
@@ -360,9 +371,14 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert {:ok, directory, _} =
              services |> element(sidebar_link) |> render_click() |> follow_redirect(owner_conn)
 
-    for section <- ~w(services team schedule rules branches) do
+    for section <- ~w(services schedule rules branches) do
       assert has_element?(directory, ~s(main nav a[href="#{root}/#{section}#{query}"]))
     end
+
+    assert has_element?(
+             directory,
+             ~s(main nav a[href="/admin/organizations/#{s.org.id}/network/team#{query}"])
+           )
 
     assert {:ok, services, _} =
              directory
@@ -405,7 +421,7 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     view |> form(branch_form, %{"name" => "Незавершённый черновик"}) |> render_change()
     assert has_element?(view, branch_form <> " input[name=name][value='Незавершённый черновик']")
-    assert render_patch(view, settings <> "/team") =~ "Команда"
+    assert render_patch(view, settings <> "/services") =~ "Услуги"
     assert render_patch(view, settings <> "/branches") =~ "Настройки филиала"
     refute has_element?(view, "#editor-organization-new")
     refute has_element?(view, "#editor-branch-#{second.id}")
@@ -422,7 +438,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert html =~ "Выбранный объект недоступен."
   end
 
-  test "the owner can update a service's cancellation policy from booking rules" do
+  test "branch booking rules link to the owner-only network cancellation policy" do
     alias Ritmica.{Organizations, Payments}
     alias Ritmica.Payments.Policy
 
@@ -449,8 +465,16 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     path = "/admin/organizations/#{org}/settings/rules?branch=#{s.branch.id}"
 
-    assert {:ok, view, _} = live(staff_conn(s.owner, "payment-rules@example.test"), path)
+    conn = staff_conn(s.owner, "payment-rules@example.test")
+    assert {:ok, local, _} = live(conn, path)
     selector = "#editor-payment-policy-#{policy.id}"
+    refute has_element?(local, selector)
+
+    assert {:ok, view, _} =
+             local
+             |> element("main a", "Управлять правилами оплаты в сети")
+             |> render_click()
+             |> follow_redirect(conn)
 
     view
     |> form(selector, %{"late_refund_percent" => "55", "no_show_refund_percent" => "25"})

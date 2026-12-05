@@ -4,7 +4,7 @@ defmodule Ritmica.Catalog do
   import Ecto.Query
 
   alias Ritmica.{Access, Audit, Repo}
-  alias Ritmica.Catalog.{Category, Offering, Performer, Service}
+  alias Ritmica.Catalog.{Assignments, Category, Offering, Performer, Service}
   alias Ritmica.Identity.Membership
   alias Ritmica.Organizations.{Branch, Organization}
 
@@ -14,10 +14,12 @@ defmodule Ritmica.Catalog do
     end)
   end
 
-  def update_performer(actor, organization_id, performer_id, attrs) do
+  def update_performer(actor, organization_id, performer_id, attrs, expected \\ :any) do
     save(actor, organization_id, :performer, fn ->
-      with {:ok, performer} <- find(Performer, organization_id, performer_id),
-           do: performer |> Performer.changeset(attrs) |> Repo.update()
+      with {:ok, performer} <- lock_record(Performer, organization_id, performer_id),
+           :ok <- Repo.check_revision(performer, expected) do
+        performer |> Performer.changeset(attrs) |> Repo.update()
+      end
     end)
   end
 
@@ -33,23 +35,7 @@ defmodule Ritmica.Catalog do
     end)
   end
 
-  def assign_performer(actor, organization_id, branch_id, performer_id) do
-    Access.run(actor, organization_id, :manage, fn membership ->
-      with {:ok, branch} <- Access.branch(membership, branch_id),
-           {:ok, performer} <- find(Performer, organization_id, performer_id) do
-        row = %{
-          organization_id: organization_id,
-          branch_id: branch.id,
-          performer_id: performer.id
-        }
-
-        {count, _} = Repo.insert_all("performer_branches", [row], on_conflict: :nothing)
-
-        with {:ok, _} <- audit_assignment(count, actor, organization_id, performer.id),
-             do: {:ok, row}
-      end
-    end)
-  end
+  defdelegate assign_performer(actor, organization_id, branch_id, performer_id), to: Assignments
 
   def create_category(actor, organization_id, attrs) do
     save(actor, organization_id, :category, fn ->
@@ -57,10 +43,12 @@ defmodule Ritmica.Catalog do
     end)
   end
 
-  def update_category(actor, organization_id, category_id, attrs) do
+  def update_category(actor, organization_id, category_id, attrs, expected \\ :any) do
     save(actor, organization_id, :category, fn ->
-      with {:ok, category} <- find(Category, organization_id, category_id),
-           do: category |> Category.changeset(attrs) |> Repo.update()
+      with {:ok, category} <- lock_record(Category, organization_id, category_id),
+           :ok <- Repo.check_revision(category, expected) do
+        category |> Category.changeset(attrs) |> Repo.update()
+      end
     end)
   end
 
@@ -86,7 +74,9 @@ defmodule Ritmica.Catalog do
             join: assignment in "performer_branches",
             on:
               assignment.organization_id == p.organization_id and assignment.performer_id == p.id,
-            where: assignment.branch_id == ^branch.id and p.id == ^performer_id,
+            where:
+              assignment.branch_id == ^branch.id and assignment.active == true and
+                p.id == ^performer_id,
             select: {p.id, p.photo_data}
           )
 
@@ -95,6 +85,19 @@ defmodule Ritmica.Catalog do
           nil -> {:error, :not_found}
         end
       end
+    end)
+  end
+
+  def performer_profile(actor, org, id) do
+    Access.run(actor, org, :manage, fn _ ->
+      Access.found(
+        Repo.one(
+          from(p in Performer,
+            where: p.organization_id == ^org and p.id == ^id,
+            select_merge: %{photo_data: p.photo_data}
+          )
+        )
+      )
     end)
   end
 
@@ -107,18 +110,21 @@ defmodule Ritmica.Catalog do
     end)
   end
 
-  def performer_assignments(actor, org) do
-    Access.run(actor, org, :manage, fn _ ->
-      assignments =
-        Repo.all(
-          from(a in "performer_branches",
-            where: a.organization_id == ^org,
-            select: {a.performer_id, a.branch_id}
-          )
-        )
-        |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+  def performer_assignments(actor, org), do: Assignments.list(actor, org, :performer)
 
-      {:ok, assignments}
+  def branch_service_definitions(actor, org, branch_id) do
+    Access.run(actor, org, :manage, fn member ->
+      with {:ok, branch} <- Access.branch(member, branch_id) do
+        {:ok,
+         Repo.all(
+           from(s in Service,
+             join: a in "service_branches",
+             on: a.service_id == s.id and a.organization_id == s.organization_id,
+             where: s.organization_id == ^org and a.branch_id == ^branch.id and a.active == true,
+             order_by: [s.name, s.id]
+           )
+         )}
+      end
     end)
   end
 
@@ -130,7 +136,7 @@ defmodule Ritmica.Catalog do
            from(p in Ritmica.Scheduling.Scope.performers(member),
              join: a in "performer_branches",
              on: a.performer_id == p.id and a.organization_id == p.organization_id,
-             where: a.branch_id == ^branch.id,
+             where: a.branch_id == ^branch.id and a.active == true,
              order_by: p.name
            )
          )}
@@ -144,40 +150,107 @@ defmodule Ritmica.Catalog do
     end)
   end
 
-  def update_service(actor, organization_id, service_id, attrs) do
+  def update_service(actor, organization_id, service_id, attrs, expected \\ :any) do
     save(actor, organization_id, :service, fn ->
-      with {:ok, service} <- find(Service, organization_id, service_id),
-           do: service |> Service.changeset(attrs) |> Repo.update()
+      with {:ok, service} <- lock_record(Service, organization_id, service_id),
+           :ok <- Repo.check_revision(service, expected) do
+        service |> Service.changeset(attrs) |> Repo.update()
+      end
     end)
   end
 
-  def put_offering(actor, organization_id, branch_id, performer_id, service_id, attrs)
-      when is_integer(branch_id) and is_integer(performer_id) and is_integer(service_id) do
-    save(actor, organization_id, :offering, fn ->
+  def put_offering(actor, org, branch, performer, service, attrs)
+      when is_integer(branch) and is_integer(performer) and is_integer(service) do
+    Access.run(actor, org, :manage, fn member ->
       offering = %Offering{
-        organization_id: organization_id,
-        branch_id: branch_id,
-        performer_id: performer_id,
-        service_id: service_id
+        organization_id: org,
+        branch_id: branch,
+        performer_id: performer,
+        service_id: service
       }
 
-      keys = [:organization_id, :branch_id, :performer_id, :service_id]
-
-      fields = [:price_minor, :currency, :public, :updated_at]
-
-      fields =
-        if Map.has_key?(attrs, :duration_minutes) or Map.has_key?(attrs, "duration_minutes"),
-          do: [:duration_minutes | fields],
-          else: fields
-
-      offering
-      |> Offering.changeset(attrs)
-      |> Repo.insert(
-        conflict_target: keys,
-        on_conflict: {:replace, fields},
-        returning: true
-      )
+      with {:ok, _} <- Assignments.lock_branch(member, branch),
+           :ok <- legacy_assignment(actor, offering),
+           {:ok, saved} <- upsert_offering(offering, attrs),
+           {:ok, _} <- Audit.record(actor, org, "offering.saved", saved.id, branch) do
+        {:ok, saved}
+      end
     end)
+  end
+
+  def save_branch_offering(
+        actor,
+        org,
+        branch,
+        performer,
+        service,
+        attrs,
+        expected,
+        online_editor?
+      ) do
+    # The lock order matches booking admission and entitlement changes.
+    access = fn member ->
+      with {:ok, _} <- Assignments.lock_branch(member, branch),
+           true <- Assignments.assigned?(org, :performer, performer, branch),
+           true <- Assignments.assigned?(org, :service, service, branch),
+           offering <- %Offering{
+             organization_id: org,
+             branch_id: branch,
+             performer_id: performer,
+             service_id: service
+           },
+           existing <-
+             Repo.get_by(
+               Offering,
+               Map.take(offering, [:organization_id, :branch_id, :performer_id, :service_id])
+             ),
+           :ok <- Repo.check_revision(existing, expected),
+           attrs <- if(online_editor?, do: attrs, else: Map.drop(attrs, [:public, "public"])),
+           {:ok, saved} <- save_local_terms(existing, offering, attrs),
+           {:ok, _} <- Audit.record(actor, org, "offering.saved", saved.id, branch) do
+        {:ok, saved}
+      else
+        false -> {:error, :not_found}
+        error -> error
+      end
+    end
+
+    if online_editor?,
+      do: Access.run_in_block(actor, org, :manage, :online_booking, access),
+      else: Access.run(actor, org, :manage, access)
+  end
+
+  defp save_local_terms(nil, offering, attrs),
+    do: offering |> Offering.changeset(attrs) |> Repo.insert()
+
+  defp save_local_terms(existing, _, attrs),
+    do: existing |> Offering.changeset(attrs) |> Repo.update()
+
+  defp legacy_assignment(actor, offering) do
+    %{organization_id: org, branch_id: branch, service_id: service, performer_id: performer} =
+      offering
+
+    with true <- Assignments.assigned?(org, :performer, performer, branch),
+         :ok <- Assignments.assign_legacy_service(actor, org, service, branch) do
+      :ok
+    else
+      false -> {:error, add_error(change(offering), :performer_id, "does not exist")}
+      {:error, :not_found} -> {:error, add_error(change(offering), :service_id, "does not exist")}
+    end
+  end
+
+  defp upsert_offering(offering, attrs) do
+    keys = [:organization_id, :branch_id, :performer_id, :service_id]
+    fields = [:price_minor, :currency, :public, :updated_at]
+
+    fields =
+      if Map.has_key?(attrs, :duration_minutes) or Map.has_key?(attrs, "duration_minutes"),
+        do: [:duration_minutes | fields],
+        else: fields
+
+    offering
+    |> Offering.changeset(attrs)
+    |> Repo.insert(conflict_target: keys, on_conflict: {:replace, fields}, returning: true)
   end
 
   def branch_services(actor, org, branch_id) do
@@ -196,6 +269,8 @@ defmodule Ritmica.Catalog do
       with {:ok, branch} <- Access.branch(membership, branch_id) do
         query =
           from(o in Offering,
+            as: :offering,
+            where: ^Assignments.available(:offering),
             where: o.organization_id == ^organization_id and o.branch_id == ^branch.id,
             order_by: o.id
           )
@@ -222,9 +297,12 @@ defmodule Ritmica.Catalog do
 
   defp public_catalog_query(organizations) do
     # Resolve visibility and build the public projection in a single database snapshot.
+    active_offers =
+      from(offer in Offering, as: :offering, where: ^Assignments.available(:offering))
+
     query =
       from(o in organizations,
-        left_join: offer in Offering,
+        left_join: offer in subquery(active_offers),
         on: offer.organization_id == o.id and offer.public,
         left_join: service in Service,
         on: service.organization_id == o.id and service.id == offer.service_id,
@@ -344,10 +422,17 @@ defmodule Ritmica.Catalog do
     end)
   end
 
-  defp audit_assignment(0, _actor, _organization_id, _performer_id), do: {:ok, nil}
+  defp lock_record(schema, org, id) when is_integer(id) do
+    query =
+      from(r in schema,
+        where: r.organization_id == ^org and r.id == ^id,
+        lock: "FOR NO KEY UPDATE"
+      )
 
-  defp audit_assignment(1, actor, organization_id, performer_id),
-    do: Audit.record(actor, organization_id, "performer.branch_assigned", performer_id)
+    Access.found(Repo.one(query))
+  end
+
+  defp lock_record(_, _, _), do: {:error, :not_found}
 
   defp find(schema, organization_id, id) when is_integer(id),
     do: Access.found(Repo.get_by(schema, organization_id: organization_id, id: id))

@@ -6,16 +6,17 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
   import RitmicaWeb.AdminFields, only: [field: 1, options: 1, id: 1]
   import RitmicaWeb.StudioLive.Editor, only: [editor: 1, value: 3]
 
-  alias Ritmica.Catalog
-  alias RitmicaWeb.StudioLive
-  alias Ritmica.Catalog.{Category, Offering, Service}
+  alias Ritmica.{Catalog, Repo}
+  alias RitmicaWeb.{NetworkWorkspace, StudioLive}
+  alias StudioLive.AssignmentEditor
+  alias Ritmica.Catalog.{Assignments, Category, Offering, Service}
 
   defp localized_service_fields(),
     do: [
       {"name", gettext("Название"), "text"},
       {"public_name_en", gettext("Название для онлайн-записи на английском"), "text"},
       {"public_description", gettext("Описание для онлайн-записи"), "textarea"},
-      {"duration_minutes", gettext("Длительность, мин"), "number"},
+      {"duration_minutes", gettext("Длительность по умолчанию, мин"), "number"},
       {"buffer_before_minutes", gettext("Буфер до, мин"), "number"},
       {"buffer_after_minutes", gettext("Буфер после, мин"), "number"}
     ]
@@ -27,48 +28,74 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
   attr(:context, :map, required: true)
   def section(assigns), do: catalog_section(assigns)
 
-  def load(actor, org, branch, params) do
+  def load_network(actor, org, params) do
     with {:ok, categories} <- Catalog.list_categories(actor, org),
          {:ok, services} <- Catalog.list_services(actor, org),
-         {:ok, performers} <- Catalog.branch_performers(actor, org, branch && branch.id),
-         {:ok, offerings} <- Catalog.list_offerings(actor, org, branch && branch.id) do
-      category = id(params["category"])
-      query = search(params["q"])
-
-      filtered =
-        Enum.filter(services, fn service ->
-          (is_nil(category) or category == service.category_id) and
-            String.contains?(String.downcase(service.name), String.downcase(query))
-        end)
-
-      {:ok,
-       %{
-         categories: categories,
-         services: services,
-         filtered: filtered,
-         performers: performers,
-         offerings: offerings,
-         category: category,
-         query: query
-       }}
+         {:ok, assignments} <- Assignments.list(actor, org, :service) do
+      {:ok, Map.merge(filter(services, categories, params), %{assignments: assignments})}
     end
+  end
+
+  def load_branch(_, _, nil, params) do
+    {:ok, Map.merge(filter([], [], params), %{performers: [], offerings: []})}
+  end
+
+  def load_branch(actor, org, branch, params) do
+    with {:ok, categories} <- Catalog.list_categories(actor, org),
+         {:ok, services} <- Catalog.branch_service_definitions(actor, org, branch.id),
+         {:ok, performers} <- Catalog.branch_performers(actor, org, branch.id),
+         {:ok, offerings} <- Catalog.list_offerings(actor, org, branch.id) do
+      {:ok,
+       Map.merge(filter(services, categories, params), %{
+         performers: performers,
+         offerings: offerings
+       })}
+    end
+  end
+
+  defp filter(services, categories, params) do
+    category = id(params["category"])
+    query = search(params["q"])
+
+    filtered =
+      Enum.filter(services, fn service ->
+        (is_nil(category) or category == service.category_id) and
+          String.contains?(String.downcase(service.name), String.downcase(query))
+      end)
+
+    %{
+      categories: categories,
+      services: services,
+      filtered: filtered,
+      category: category,
+      query: query
+    }
   end
 
   defp save_category(actor, org, nil, params),
     do: Catalog.create_category(actor, org, Map.take(params, ["name"]))
 
   defp save_category(actor, org, category, params),
-    do: Catalog.update_category(actor, org, category.id, Map.take(params, ["name"]))
+    do:
+      Catalog.update_category(
+        actor,
+        org,
+        category.id,
+        Map.take(params, ["name"]),
+        params["revision"]
+      )
 
   defp save_service(actor, org, service, params) do
     attrs = Map.take(params, ["category_id" | Enum.map(localized_service_fields(), &elem(&1, 0))])
 
     if service,
-      do: Catalog.update_service(actor, org, service.id, attrs),
+      do: Catalog.update_service(actor, org, service.id, attrs, params["revision"]),
       else: Catalog.create_service(actor, org, attrs)
   end
 
-  defp save_offering(actor, org, branch, offering, params) do
+  defp save_offering(actor, org, branch, offering, params, online?) do
+    online? = online? or params["online_editor"] == "true"
+
     {performer, service} =
       if offering,
         do: {offering.performer_id, offering.service_id},
@@ -76,12 +103,21 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
 
     with {:ok, price} <- price_minor(params["price"]),
          true <- is_integer(performer) and is_integer(service) do
-      Catalog.put_offering(actor, org.id, branch, performer, service, %{
-        currency: params["currency"],
-        price_minor: price,
-        duration_minutes: params["duration_minutes"],
-        public: :online_booking in org.enabled_blocks and params["public"] == "true"
-      })
+      Catalog.save_branch_offering(
+        actor,
+        org.id,
+        branch,
+        performer,
+        service,
+        %{
+          currency: params["currency"],
+          price_minor: price,
+          duration_minutes: params["duration_minutes"],
+          public: params["public"] == "true"
+        },
+        if(offering, do: params["revision"], else: :new),
+        online?
+      )
     else
       false -> {:error, :invalid_selection}
       error -> error
@@ -119,6 +155,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
 
   defp service_fields, do: localized_service_fields()
   defp row_name(rows, id), do: Enum.find_value(rows, "—", &if(&1.id == id, do: &1.name))
+  defp service(rows, id), do: Enum.find(rows, &(&1.id == id))
   defp selected(values, key, fallback), do: Map.get(values, key, fallback)
 
   defp money(minor),
@@ -129,6 +166,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
     <.field name="price" label={gettext("Цена")} inputmode="decimal" value={selected(@values, "price", @offering && money(@offering.price_minor))} error={@errors["price"] || @errors["price_minor"]} />
     <.field name="duration_minutes" label={gettext("Длительность у специалиста, мин")} placeholder={gettext("Как в услуге")} inputmode="numeric" value={selected(@values, "duration_minutes", @offering && @offering.duration_minutes)} error={@errors["duration_minutes"]} />
     <.field name="currency" label={gettext("Валюта")} value={selected(@values, "currency", if(@offering, do: @offering.currency, else: "RUB"))} error={@errors["currency"]} />
+    <input :if={@online} type="hidden" name="online_editor" value="true" />
     <SaladUI.Label.label :if={@online}>
       <RitmicaWeb.WorkplaceControls.checkbox name="public" value="true" checked={if map_size(@values) > 0, do: @values["public"] == "true", else: @offering && @offering.public} />
       {gettext("Доступна онлайн")}

@@ -1,5 +1,5 @@
 <div class="admin-screen" id="studio-screen" phx-hook="AdminForms">
-  <% network = @live_action in [:network_branches, :network_settings] %>
+  <% network = network?(@live_action) %>
   <div class="work-shell">
     <RitmicaWeb.WorkplaceSidebar.sidebar
       actor={@actor}
@@ -16,6 +16,7 @@
         title={case @live_action do
           :network_branches -> gettext("Филиалы")
           :network_settings -> gettext("Настройки сети")
+          :network_payments -> gettext("Правила оплаты")
           _ -> title(@data.section)
         end}
       >
@@ -70,7 +71,9 @@
                 </svg>
                 {group}
               </h2>
-              <.link :for={{section, label} <- links} navigate={path(@data.org.id, section, @data.branch && @data.branch.id)}>
+              <.link :for={{section, label} <- links} navigate={if section == "team",
+                do: NetworkWorkspace.path(@data.org.id, :team, @data.branch && @data.branch.id),
+                else: path(@data.org.id, section, @data.branch && @data.branch.id)}>
                 {label}
               </.link>
             </SaladUI.Card.card>
@@ -79,6 +82,16 @@
             class="work-inline-link" navigate={NetworkWorkspace.path(@data.org.id, :settings, @data.branch && @data.branch.id)}>
             {gettext("Управление сетью")}
           </.link>
+          <div :if={@live_action == :network_settings} class="admin-actions">
+            <.link :if={:payments in @data.org.enabled_blocks} class="work-inline-link"
+              navigate={NetworkWorkspace.path(@data.org.id, :payments, NetworkWorkspace.return_context(@data.branch, @params))}>
+              {gettext("Правила оплаты")}
+            </.link>
+            <.link :if={NetworkWorkspace.reports?(@data.org)} class="work-inline-link"
+              navigate={NetworkWorkspace.path(@data.org.id, :payroll_rules, NetworkWorkspace.return_context(@data.branch, @params))}>
+              {gettext("Правила расчёта зарплаты")}
+            </.link>
+          </div>
           <BranchSection.section
             :if={@data.section == "branches"}
             data={@data}
@@ -88,7 +101,7 @@
             zones={@zones}
           />
           <TeamSection.section
-            :if={@data.section == "team"}
+            :if={@live_action == :network_team}
             data={@data}
             context={editor_context(assigns)}
           />
@@ -100,12 +113,12 @@
           />
 
           <RulesSection.section
-            :if={@data.section == "rules"}
+            :if={@data.section in ["rules", "payments"]}
             data={@data}
             context={editor_context(assigns)}
           />
           <.live_component
-            :if={@data.section == "schedule"}
+            :if={@data.section == "schedule" && @data.branch}
             module={ScheduleSection}
             id={"studio-schedule-#{@data.org.id}-#{@data.branch.id}-#{@data.performer && @data.performer.id}-#{@data.day}"}
             data={@data}

@@ -125,19 +125,39 @@ defmodule Ritmica.Identity do
 
   def resend_owner_invitation(_, _, _), do: {:error, :not_found}
 
-  def update_member_access(actor, org, id, branches, attrs) do
+  defp access_payment_scope(org, true) do
+    if Ritmica.Blocks.enabled?(org, :payments), do: :ok, else: {:error, :block_disabled}
+  end
+
+  defp access_payment_scope(_, false), do: :ok
+
+  def update_member_access(
+        actor,
+        org,
+        id,
+        branches,
+        attrs,
+        expected \\ :any,
+        require_payments? \\ false
+      ) do
     result =
       Access.run_locked(actor, org, :manage, "FOR NO KEY UPDATE", fn _ ->
         with {:ok, member} <-
                Access.found(Repo.get_by(Membership, organization_id: org, id: id)),
              true <- is_nil(member.revoked_at) and member.role in [:admin, :performer],
+             :ok <- Repo.check_revision(member, expected),
+             :ok <- access_payment_scope(org, require_payments?),
              :ok <- validate_grants(org, member.role, branches),
              fields =
                if(member.role == :admin,
                  do: [:view_contacts, :manage_notifications, :refund_payments, :cancel_in_bulk],
                  else: [:view_contacts]
                ),
-             {:ok, member} <- Repo.update(cast(member, attrs, fields)),
+             {:ok, member} <-
+               member
+               |> cast(attrs, fields)
+               |> put_change(:updated_at, DateTime.utc_now())
+               |> Repo.update(),
              {:ok, _} <- Audit.record(actor, org, "membership.access_updated", id) do
           Repo.delete_all(
             from(g in "membership_branches",

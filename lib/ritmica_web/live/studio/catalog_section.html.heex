@@ -1,5 +1,8 @@
 <section class="admin-stack">
+  <% network = @data.action == :network_services %>
+  <% online = :online_booking in @data.org.enabled_blocks %>
   <form
+    :if={network || @data.branch}
     id="studio-service-filters"
     phx-change="filters"
     phx-submit="filters"
@@ -7,6 +10,7 @@
     data-admin-filter
   >
     <.field
+      :if={!network}
       type="select"
       name="branch"
       label={gettext("Филиал")}
@@ -28,7 +32,7 @@
       phx-debounce="300"
     />
   </form>
-  <div class="admin-columns">
+  <div :if={network} class="admin-columns">
     <SaladUI.Card.card class="work-card admin-card admin-stack">
       <h2>{gettext("Категории")}</h2>
       <p :if={@data.categories == []} class="work-hint">
@@ -46,6 +50,7 @@
           context={@context}
           save={&save_category(@context.actor, &2.id, category, &1)}
           validate={&Category.changeset(category, &1)}
+          revision={Repo.revision(category)}
         >
           <.field
             name="name"
@@ -91,6 +96,7 @@
           context={@context}
           save={&save_service(@context.actor, &2.id, service, &1)}
           validate={&Service.changeset(service, &1)}
+          revision={Repo.revision(service)}
         >
           <.field
             name="category_id"
@@ -109,6 +115,13 @@
             error={errors[key]}
           />
         </.editor>
+        <div :if={@data.assignments[service.id]} class="admin-actions">
+          <.link :for={branch <- @data.branches} :if={branch.id in @data.assignments[service.id]}
+            navigate={StudioLive.path(@data.org.id, "services", branch.id, %{"q" => service.name})}
+            class="work-inline-link">{gettext("Цены и доступность · %{branch}", branch: branch.name)}</.link>
+        </div>
+        <AssignmentEditor.form kind={:service} record={service} context={@context}
+          branches={@data.branches} assigned={@data.assignments[service.id] || []} />
       </details>
       <details :if={@data.categories != []} class="admin-detail" id="detail-service-new">
         <summary>{gettext("Добавить услугу")}</summary>
@@ -140,13 +153,17 @@
     </SaladUI.Card.card>
   </div>
 
-  <SaladUI.Card.card class="work-card admin-card admin-stack">
+  <.link :if={!network} navigate={NetworkWorkspace.path(@data.org.id, :services, @data.branch && @data.branch.id)}
+    class="work-inline-link">{gettext("Управлять услугами в сети")}</.link>
+  <p :if={!network && !@data.branch} class="work-hint">{gettext("Добавьте филиал в сети, чтобы настроить цены и доступность услуг.")}</p>
+  <SaladUI.Card.card :if={!network && @data.branch} class="work-card admin-card admin-stack">
     <h2>{gettext("Назначения и цены ·")} {@data.branch.name}</h2>
     <p :if={@data.offerings == []} class="work-hint">
       {gettext("В филиале пока нет назначенных услуг.")}
     </p>
     <details
       :for={offering <- @data.offerings}
+      :if={service(@data.filtered, offering.service_id)}
       class="admin-detail"
       id={"detail-offering-#{offering.id}"}
     >
@@ -164,11 +181,20 @@
           <% end %>
         </span>
       </summary>
+      <% shared = service(@data.services, offering.service_id) %>
+      <p class="work-hint">
+        {gettext("Из сети · %{category} · %{minutes} мин. по умолчанию",
+          category: row_name(@data.categories, shared.category_id), minutes: shared.duration_minutes)}
+      </p>
+      <p class="work-hint">
+        {gettext("В этом филиале · %{minutes} мин.", minutes: offering.duration_minutes || shared.duration_minutes)}
+      </p>
       <.editor
         :let={{values, errors}}
+        revision={Repo.revision(offering)}
         id={"editor-offering-#{offering.id}"}
         context={@context}
-        save={&save_offering(@context.actor, &2, @data.branch.id, offering, &1)}
+        save={&save_offering(@context.actor, &2, @data.branch.id, offering, &1, online)}
         validate={&offering_changeset/1}
       >
         <.price_fields
@@ -190,7 +216,7 @@
         :let={{values, errors}}
         id="editor-offering-new"
         context={@context}
-        save={&save_offering(@context.actor, &2, @data.branch.id, nil, &1)}
+        save={&save_offering(@context.actor, &2, @data.branch.id, nil, &1, online)}
         validate={&offering_changeset/1}
       >
         <.field
@@ -217,7 +243,7 @@
     </details>
     <.link
       :if={@data.performers == []}
-      navigate={StudioLive.path(@data.org.id, "team", @data.branch.id)}
+      navigate={NetworkWorkspace.path(@data.org.id, :team, @data.branch.id)}
       class="work-inline-link"
     >
       {gettext("Назначить исполнителя в филиал")}

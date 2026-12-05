@@ -1,9 +1,15 @@
-<div class="admin-screen work-shell staff-profile-shell">
-  <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} organization={assigns[:org]} branch={assigns[:branch]} branches={assigns[:branches] || []} performers={assigns[:performers] || []} section={:team} />
+<div class="admin-screen work-shell staff-profile-shell" id="staff-profile-screen" phx-hook="AdminForms">
+  <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} organization={assigns[:org]} branch={assigns[:branch]} branches={assigns[:branches] || []} performers={assigns[:performers] || []} section={if @network, do: :network_team, else: :team} network={@network} />
   <div class="work-workspace">
     <RitmicaWeb.AdminFields.page_header :if={@profile} title={@profile.name}>
-      <:action :if={@org.role == :owner}>
-        <.link navigate={"/admin/organizations/#{@org.id}/settings/team?branch=#{@branch.id}"} class="work-inline-link">{gettext("Сотрудники")}</.link>
+      <:action :if={@network}>
+        <.link navigate={NetworkWorkspace.path(@org.id, :team, NetworkWorkspace.return_context(@branch, @params))} class="work-inline-link">{gettext("Команда сети")}</.link>
+        <NetworkWorkspace.return_link org={@org} branch={@branch} remember={!Map.has_key?(@params, "branch")} />
+      </:action>
+      <:action :if={!@network && @org.role == :owner}>
+        <.link navigate={NetworkWorkspace.path(@org.id, "team/#{@profile.id}", @branch.id, %{"tab" => @tab})} class="work-inline-link">
+          {gettext("Управлять профилем в сети")}
+        </.link>
       </:action>
       <:action :if={@org.role == :admin}>
         <.link navigate={"/admin/organizations/#{@org.id}/branches/#{@branch.id}/work-schedule"} class="work-inline-link">{gettext("График работы")}</.link>
@@ -20,18 +26,19 @@
         <p>{@profile.specialization || gettext("Сотрудник")}{if @profile.position, do: " · " <> @profile.position}</p>
       </header>
       <nav class="staff-profile-tabs" aria-label={gettext("Разделы сотрудника")}>
-        <.link :for={{key, label} <- [{"info", gettext("Информация")}, {"services", gettext("Услуги")}, {"online", gettext("Онлайн-запись")}, {"extra", gettext("Доп. инфо")}, {"settings", gettext("Настройки")}]} patch={path(assigns, key)} aria-current={if @tab == key, do: "page"}>{label}</.link>
-        <.link navigate={"/admin/organizations/#{@org.id}/branches/#{@branch.id}/work-schedule?staff=#{@profile.id}"}>{gettext("Расписание")}</.link>
+        <.link :if={!@network || key in ["info", "settings"]} :for={{key, label} <- [{"info", gettext("Информация")}, {"services", gettext("Услуги")}, {"online", gettext("Онлайн-запись")}, {"extra", gettext("Доп. инфо")}, {"settings", gettext("Настройки")}]} patch={path(assigns, key)} aria-current={if @tab == key, do: "page"}>{label}</.link>
+        <.link :if={!@network} navigate={"/admin/organizations/#{@org.id}/branches/#{@branch.id}/work-schedule?staff=#{@profile.id}"}>{gettext("Расписание")}</.link>
       </nav>
       <p :if={@notice} role="status" class="work-alert">{@notice}</p>
       <SaladUI.Card.card :if={@tab in ["info", "settings"]} class="staff-profile-card work-card">
         <h2>{if @tab == "info", do: gettext("Основная информация"), else: gettext("Настройки сотрудника")}</h2>
-        <form :if={@org.role == :owner} phx-change="validate" phx-submit="save" class="staff-profile-form">
+        <form :if={@network} id="network-profile-form" phx-change="validate" phx-submit="save" data-admin-editor="true" class="staff-profile-form">
+          <input type="hidden" name="performer[revision]" value={Map.get(@draft, "revision", Repo.revision(@profile))} />
           <div :if={@tab == "info"} class="staff-profile-fields">
-            <SaladUI.Label.label class="work-field"><span>{gettext("Имя")}</span><SaladUI.Input.input name="performer[name]" value={@profile.name} required maxlength="160" /></SaladUI.Label.label>
-            <SaladUI.Label.label class="work-field"><span>{gettext("Описание для онлайн-записи")}</span><RitmicaWeb.WorkplaceControls.textarea name="performer[public_description]" maxlength="2000" value={@profile.public_description} /></SaladUI.Label.label>
-            <SaladUI.Label.label class="work-field"><span>{gettext("Специализация")}</span><SaladUI.Input.input name="performer[specialization]" value={@profile.specialization} maxlength="160" /></SaladUI.Label.label>
-            <SaladUI.Label.label class="work-field"><span>{gettext("Должность")}</span><SaladUI.Input.input name="performer[position]" value={@profile.position} maxlength="160" /></SaladUI.Label.label>
+            <SaladUI.Label.label class="work-field"><span>{gettext("Имя")}</span><SaladUI.Input.input name="performer[name]" value={draft(assigns, :name)} required maxlength="160" /></SaladUI.Label.label>
+            <SaladUI.Label.label class="work-field"><span>{gettext("Описание для онлайн-записи")}</span><RitmicaWeb.WorkplaceControls.textarea name="performer[public_description]" maxlength="2000" value={draft(assigns, :public_description)} /></SaladUI.Label.label>
+            <SaladUI.Label.label class="work-field"><span>{gettext("Специализация")}</span><SaladUI.Input.input name="performer[specialization]" value={draft(assigns, :specialization)} maxlength="160" /></SaladUI.Label.label>
+            <SaladUI.Label.label class="work-field"><span>{gettext("Должность")}</span><SaladUI.Input.input name="performer[position]" value={draft(assigns, :position)} maxlength="160" /></SaladUI.Label.label>
             <SaladUI.Label.label class="work-field staff-photo-field"><span>{gettext("Фото сотрудника")}</span><.live_file_input upload={@uploads.photo} /><small>{gettext("PNG, JPG или WebP до 512 КБ")}</small></SaladUI.Label.label>
             <p :for={error <- upload_errors(@uploads.photo)} role="alert" class="work-alert work-alert-error">{photo_error(error)}</p>
             <div :for={entry <- @uploads.photo.entries}>
@@ -39,12 +46,13 @@
             </div>
           </div>
           <div :if={@tab == "settings"} class="staff-profile-fields">
-            <SaladUI.Label.label><RitmicaWeb.WorkplaceControls.checkbox name="performer[dismissed]" value="true" checked={@profile.dismissed} /> {gettext("Уволен")}</SaladUI.Label.label>
-            <SaladUI.Label.label><RitmicaWeb.WorkplaceControls.checkbox name="performer[archived]" value="true" checked={@profile.archived} /> {gettext("Удалён из списка")}</SaladUI.Label.label>
+            <SaladUI.Label.label><RitmicaWeb.WorkplaceControls.checkbox name="performer[dismissed]" value="true" checked={checked(assigns, :dismissed)} /> {gettext("Уволен")}</SaladUI.Label.label>
+            <SaladUI.Label.label><RitmicaWeb.WorkplaceControls.checkbox name="performer[archived]" value="true" checked={checked(assigns, :archived)} /> {gettext("Удалён из списка")}</SaladUI.Label.label>
           </div>
           <SaladUI.Button.button type="submit" class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Сохранить")}</SaladUI.Button.button>
         </form>
-        <dl :if={@org.role == :admin} class="staff-extra">
+        <p :if={!@network} class="work-hint">{gettext("Профиль и статус заданы в сети.")}</p>
+        <dl :if={!@network} class="staff-extra">
           <div :if={@tab == "info"}><dt>{gettext("Имя")}</dt><dd>{@profile.name}</dd></div>
           <div :if={@tab == "info"}><dt>{gettext("Специализация")}</dt><dd>{@profile.specialization || "—"}</dd></div>
           <div :if={@tab == "info"}><dt>{gettext("Должность")}</dt><dd>{@profile.position || "—"}</dd></div>

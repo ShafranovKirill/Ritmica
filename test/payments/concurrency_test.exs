@@ -125,7 +125,7 @@ defmodule Ritmica.PaymentsConcurrencyTest do
 
     tables = ~w(cash_entries payment_receipts payment_shares pass_entries pass_visits visit_passes
       payment_attempts booking_events booking_commands bookings performer_occupancies availability_days
-      schedule_rules customers offerings services service_categories performer_branches performers audit_events
+      schedule_rules customers offerings service_branches services service_categories performer_branches performers audit_events
       invitation_branches membership_branches invitations memberships branches)
 
     Enum.each(tables, fn table ->

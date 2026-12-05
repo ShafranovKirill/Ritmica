@@ -1,0 +1,286 @@
+defmodule Ritmica.WorkspaceCatalogTest do
+  use Ritmica.DataCase, async: false
+
+  import Phoenix.ConnTest
+  import Phoenix.LiveViewTest
+  import Ritmica.SchedulingFixtures
+  import Ritmica.TestFixtures
+  import Ritmica.WorkplaceFixtures, only: [capture_workplace_mail: 0, staff_conn: 2]
+
+  alias Ritmica.{Bookings, Catalog, Customers, Identity, Organizations, Payments, Scheduling}
+  alias Ritmica.Catalog.{Assignments, Service}
+  alias Ritmica.Scheduling.{Booking, Journal, Offers}
+  alias RitmicaWeb.{NetworkWorkspace, StudioLive}
+
+  @endpoint RitmicaWeb.Endpoint
+  setup do: capture_workplace_mail()
+
+  test "a shared edit and a local price change preserve the other branch and booked financial terms" do
+    s = studio("workspace-shared-terms")
+    org = s.org.id
+    owner = s.owner.id
+    second = add_branch(s)
+    other = %{s | branch: second}
+    trainer = performer(s)
+    a_offer = Repo.get_by!(Catalog.Offering, organization_id: org, branch_id: s.branch.id)
+
+    b_offer =
+      offer(s, trainer, second, %{price_minor: 180_000, public: true, duration_minutes: 45})
+
+    shift(s, trainer)
+    shift(s, trainer, %{}, second)
+
+    {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:online_booking, :payments])
+    {:ok, _} = Organizations.set_catalog_public(s.operator.id, org, true)
+
+    {:ok, b_customer} =
+      Customers.create(owner, org, second.id, %{name: "Local", phone: s.customer.phone})
+
+    {:ok, [historic]} =
+      Bookings.book(owner, org, "before-edit", s.customer.id, [
+        selection(s, moment(s, ~T[09:00:00]), trainer)
+      ])
+
+    {:ok, %{status: :succeeded}} = Payments.charge(owner, org, "historic-cash", [historic], :cash)
+    conn = staff_conn(s.owner, "workspace-shared-owner@example.test")
+    local_path = StudioLive.path(org, "services", s.branch.id)
+
+    assert {:ok, local, _} = live(conn, local_path)
+    refute has_element?(local, "#editor-service-#{s.service.id}")
+
+    assert {:ok, network, _} =
+             local
+             |> element("a", "Управлять услугами в сети")
+             |> render_click()
+             |> follow_redirect(conn)
+
+    refute has_element?(network, "#editor-offering-#{a_offer.id}")
+
+    network
+    |> form("#editor-service-#{s.service.id}", %{"name" => "Общий пилатес"})
+    |> render_submit()
+
+    assert {:ok, local, html} = live(conn, local_path)
+    assert html =~ "Общий пилатес"
+    local |> form("#editor-offering-#{a_offer.id}", %{"price" => "1700"}) |> render_submit()
+    assert render(local) =~ "1700,00 RUB"
+
+    assert {:ok, _, second_html} = live(conn, StudioLive.path(org, "services", second.id))
+    assert second_html =~ "Общий пилатес"
+    assert second_html =~ "1800,00 RUB"
+    assert Repo.reload!(b_offer) == b_offer
+
+    {:ok, [a_id]} =
+      Bookings.book(owner, org, "after-edit-a", s.customer.id, [
+        selection(s, moment(s, ~T[13:00:00]), trainer)
+      ])
+
+    {:ok, [b_id]} =
+      Bookings.book(owner, org, "after-edit-b", b_customer.id, [
+        selection(other, moment(other, ~T[17:00:00]), trainer)
+      ])
+
+    assert %{price_minor: 150_000, terms: %{"duration_minutes" => 30}} =
+             Repo.get!(Booking, historic)
+
+    for {id, branch, price, duration, customer} <- [
+          {a_id, s.branch.id, 170_000, 30, s.customer.id},
+          {b_id, second.id, 180_000, 45, b_customer.id}
+        ] do
+      assert %{
+               branch_id: ^branch,
+               performer_id: performer,
+               price_minor: ^price,
+               customer_id: ^customer,
+               terms: %{"duration_minutes" => ^duration}
+             } = Repo.get!(Booking, id)
+
+      assert performer == trainer.id
+      assert {:ok, %{status: :succeeded}} = Payments.charge(owner, org, "cash-#{id}", [id], :cash)
+
+      assert {:ok,
+              [%{share: %{amount_minor: ^price}, payment: %{kind: :cash, status: :succeeded}}]} =
+               Payments.booking_details(owner, org, id)
+    end
+  end
+
+  test "withdrawal requires a current review, removes only local availability and keeps source work accessible" do
+    s = studio("workspace-withdraw")
+    org = s.org.id
+    owner = s.owner.id
+    a = s.branch.id
+    b = add_branch(s)
+    trainer = performer(s)
+    offer(s, trainer, b)
+    shift(s, trainer)
+    shift(s, trainer, %{}, b)
+    {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:online_booking, :group_classes])
+    {:ok, _} = Organizations.set_catalog_public(s.operator.id, org, true)
+    %{sessions: [group]} = series(s, trainer, [moment(s, ~T[16:00:00])])
+
+    first = selection(s, moment(s, ~T[10:00:00]), trainer)
+    later = selection(s, moment(s, ~T[12:00:00]), trainer)
+    {:ok, [visit]} = Bookings.book(owner, org, "first", s.customer.id, [first])
+    conn = staff_conn(s.owner, "workspace-withdraw-owner@example.test")
+    {:ok, view, _} = live(conn, NetworkWorkspace.path(org, :services, nil))
+    editor = "#editor-service-assignments-#{s.service.id}"
+    params = %{"branch_ids" => [to_string(b.id)]}
+
+    assert view |> form(editor, params) |> render_submit() =~ "требующие внимания"
+    assert has_element?(view, "#{editor} a[href*='/visits/#{visit}']")
+    assert has_element?(view, "#{editor} a[href*='session=#{group.id}']")
+    assert Assignments.assigned?(org, :service, s.service.id, a)
+
+    {:ok, [later_visit]} = Bookings.book(owner, org, "after-preview", s.customer.id, [later])
+    assert view |> form(editor) |> render_submit() =~ "Назначения или записи изменились"
+    assert view |> form(editor, params) |> render_submit() =~ "требующие внимания"
+    assert has_element?(view, "#{editor} a[href*='/visits/#{later_visit}']")
+    view |> form(editor) |> render_submit()
+
+    assert render(view) =~ "Сохранено."
+    assert {:ok, %{offerings: [%{branch: %{id: branch}}]}} = Catalog.public_catalog(s.org.slug)
+    assert branch == b.id
+    assert [] == Offers.for_service(s.branch, s.service.id, trainer.id, :system)
+    assert [_] = Offers.for_service(b, s.service.id, trainer.id, :system)
+
+    assert {:ok, %{id: ^visit}} =
+             Ritmica.Access.run(owner, org, :member, &Journal.note_target(&1, visit))
+
+    assert {:ok, %{session: %{id: group_id}}} = Scheduling.Groups.session(owner, org, a, group.id)
+    assert group_id == group.id
+
+    assert {:error, {:unavailable, [_]}} =
+             Bookings.book(owner, org, "after-withdrawal", s.customer.id, [
+               selection(s, moment(s, ~T[14:00:00]), trainer)
+             ])
+
+    service = Repo.get!(Service, s.service.id)
+
+    assert {:ok, _} =
+             Assignments.replace(
+               owner,
+               org,
+               :service,
+               service.id,
+               [a, b.id],
+               Repo.revision(service),
+               nil
+             )
+
+    assert [_] = Offers.for_service(s.branch, service.id, trainer.id, :system)
+    assert [] == Offers.for_service(s.branch, service.id, trainer.id, :public)
+
+    trainer = Repo.reload!(trainer)
+
+    assert {:ok, preview} =
+             Assignments.preview(
+               owner,
+               org,
+               :performer,
+               trainer.id,
+               [b.id],
+               Repo.revision(trainer)
+             )
+
+    assert Enum.any?(preview.rows, &(&1.type == :visit and &1.id == visit))
+
+    assert {:ok, _} =
+             Assignments.replace(
+               owner,
+               org,
+               :performer,
+               trainer.id,
+               [b.id],
+               Repo.revision(trainer),
+               preview.token
+             )
+
+    assert {:ok, []} = Catalog.branch_performers(owner, org, a)
+    assert {:ok, [%{id: historic_performer}]} = Journal.performers(owner, org, a, :history)
+    assert historic_performer == trainer.id
+    assert [] == Offers.for_service(s.branch, service.id, trainer.id, :system)
+    assert [_] = Offers.for_service(b, service.id, trainer.id, :system)
+
+    assert {:ok, events} = Ritmica.Audit.list_for_organization(owner, org)
+    assert Enum.any?(events, &(&1.action == "performer.branch_withdrawn" and &1.branch_id == a))
+  end
+
+  test "stale or revoked editors and foreign assignments cannot write" do
+    s = studio("workspace-editor-freshness")
+    org = s.org.id
+    branch = s.branch.id
+    owner = s.owner.id
+    trainer = performer(s)
+    other = business(s.operator, "workspace-foreign")
+    second = add_branch(s)
+    assert {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:online_booking])
+
+    conn = staff_conn(s.owner, "workspace-fresh-owner@example.test")
+    path = NetworkWorkspace.path(org, :services, branch)
+    {:ok, first, _} = live(conn, path)
+    {:ok, stale, _} = live(conn, path)
+    service_form = "#editor-service-#{s.service.id}"
+    render_submit(form(first, service_form, %{"name" => "Новая версия"}))
+
+    assert render_submit(form(stale, service_form, %{"name" => "Устаревшая версия"})) =~
+             "Данные изменились"
+
+    assert Repo.reload!(s.service).name == "Новая версия"
+
+    service = Repo.reload!(s.service)
+
+    assert {:error, :not_found} =
+             Assignments.replace(
+               owner,
+               org,
+               :service,
+               service.id,
+               [branch, second.id, other.branch.id],
+               Repo.revision(service),
+               nil
+             )
+
+    refute Assignments.assigned?(org, :service, service.id, second.id)
+    assert Assignments.assigned?(org, :service, service.id, branch)
+
+    local = Repo.get_by!(Catalog.Offering, organization_id: org, branch_id: branch)
+    assert {:ok, local_view, _} = live(conn, StudioLive.path(org, "services", branch))
+    selector = "#editor-offering-#{local.id}"
+    assert {:ok, _} = Organizations.set_blocks(s.operator.id, org, [])
+    assert render_submit(form(local_view, selector, %{"price" => "4000"})) =~ "Модуль отключён"
+    assert Repo.reload!(local) == local
+
+    second_owner = account("Second owner")
+    grant(s.owner, s.org, second_owner, :owner)
+    second_conn = staff_conn(second_owner, "workspace-revoked-owner@example.test")
+    assert {:ok, revoked, _} = live(second_conn, path)
+    assert {:ok, _} = Identity.revoke_member(owner, org, second_owner.id)
+    assert_redirect(revoked, "/admin/sign-in")
+
+    assert {:error, :forbidden} =
+             Catalog.update_service(
+               second_owner.id,
+               org,
+               service.id,
+               %{name: "Denied"},
+               Repo.revision(service)
+             )
+
+    assert {:error, :forbidden} =
+             Assignments.preview(
+               second_owner.id,
+               org,
+               :performer,
+               trainer.id,
+               [branch],
+               Repo.revision(trainer)
+             )
+
+    admin = account("Branch administrator")
+    grant(s.owner, s.org, admin, :admin, [s.branch])
+    admin_conn = staff_conn(admin, "workspace-fresh-admin@example.test")
+    assert {:ok, denied, html} = live(admin_conn, path)
+    assert html =~ "Нет доступа"
+    refute has_element?(denied, service_form)
+  end
+end

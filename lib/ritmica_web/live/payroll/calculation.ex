@@ -8,7 +8,7 @@ defmodule RitmicaWeb.PayrollLive.Calculation do
   import RitmicaWeb.ReportWorkspace,
     only: [dates: 1, message: 1, money: 2, path: 4, text_fields: 2]
 
-  alias Ritmica.{Catalog, Payroll}
+  alias Ritmica.Payroll
   alias RitmicaWeb.AdminFields
 
   defp localized_adjustment_kinds(),
@@ -88,7 +88,13 @@ defmodule RitmicaWeb.PayrollLive.Calculation do
 
   defp calculate(state, actor, context, draft) do
     with {:ok, start, stop} <- dates(draft),
-         {:ok, performers} <- Catalog.branch_performers(actor, context.org.id, context.branch.id),
+         {:ok, performers} <-
+           Ritmica.Scheduling.Journal.performers(
+             actor,
+             context.org.id,
+             context.branch.id,
+             :history
+           ),
          {:ok, performer} <- selected_performer(performers, draft),
          {:ok, rules} <- Payroll.rules(actor, context.org.id),
          {:ok, rule_id} <- selected_rule(rules, draft["rule"], start, stop),

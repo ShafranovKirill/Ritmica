@@ -250,6 +250,9 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   defp current_section(%{section: key}) when key in [:loyalty, :types, :passes, :certificates],
     do: :loyalty_index
 
+  defp current_section(%{section: key}) when key in [:network_payments, :payroll_rules],
+    do: :network_settings
+
   defp current_section(%{section: :visit_exchange}), do: :journal
   defp current_section(%{section: :groups, organization: %{role: :performer}}), do: :journal
   defp current_section(%{section: :journal, selected_staff: [_ | _]}), do: :staff
@@ -263,6 +266,8 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     overview = gettext("Сводка")
     branches = gettext("Филиалы")
     settings = gettext("Настройки")
+    services = gettext("Услуги")
+    team = gettext("Команда")
     loyalty = gettext("Лояльность")
 
     params =
@@ -276,6 +281,9 @@ defmodule RitmicaWeb.WorkplaceSidebar do
        )},
       {"building-2", branches,
        [{:network_branches, branches, NetworkWorkspace.path(org.id, :branches, bid)}]},
+      {"clipboard-list", services,
+       [{:network_services, services, NetworkWorkspace.path(org.id, :services, bid)}]},
+      {"users-round", team, [{:network_team, team, NetworkWorkspace.path(org.id, :team, bid)}]},
       {"layers", loyalty,
        if(NetworkWorkspace.loyalty?(org),
          do: [

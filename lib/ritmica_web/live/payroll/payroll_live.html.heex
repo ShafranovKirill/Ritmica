@@ -2,6 +2,7 @@
   <:header>
     <AdminFields.page_header :if={@data} title={@data.title}>
       <:action :if={@data.section == :payroll_rules}>
+        <RitmicaWeb.NetworkWorkspace.return_link org={@data.org} branch={@data.branch} remember={!Map.has_key?(@params, "branch")} />
         <.link id="payroll-add-rule" patch={target(@data, %{"new" => "1"})} class="work-button work-primary">
           {gettext("Добавить правило")}
         </.link>

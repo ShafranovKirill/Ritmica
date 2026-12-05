@@ -67,10 +67,10 @@ defmodule Ritmica.Scheduling.Journal do
     end)
   end
 
-  def performers(actor, org, branch_id) do
+  def performers(actor, org, branch_id, scope \\ :active) do
     Access.run(actor, org, :member, fn member ->
       with {:ok, branch} <- Access.branch(member, branch_id),
-           do: {:ok, branch_performers(member, branch.id)}
+           do: {:ok, branch_performers(member, branch.id, scope)}
     end)
   end
 
@@ -80,7 +80,9 @@ defmodule Ritmica.Scheduling.Journal do
         ids = filters[:performer_ids] || List.wrap(filters[:performer_id])
 
         people =
-          member |> branch_performers(branch.id) |> Enum.filter(&(ids == [] or &1.id in ids))
+          member
+          |> branch_performers(branch.id, :active)
+          |> Enum.filter(&(ids == [] or &1.id in ids))
 
         dates = Date.range(day, Date.add(day, days - 1))
 
@@ -106,8 +108,8 @@ defmodule Ritmica.Scheduling.Journal do
     end
   end
 
-  defp branch_performers(member, branch_id) do
-    Repo.all(
+  defp branch_performers(member, branch_id, scope) do
+    query =
       from(p in Scope.performers(member),
         join: a in "performer_branches",
         on: a.performer_id == p.id and a.organization_id == p.organization_id,
@@ -115,7 +117,9 @@ defmodule Ritmica.Scheduling.Journal do
         order_by: [p.name, p.id],
         select: %{id: p.id, name: p.name, position: p.position, specialization: p.specialization}
       )
-    )
+
+    query = if scope == :history, do: query, else: where(query, [_p, a], a.active == true)
+    Repo.all(query)
   end
 
   defp with_payment_access(actor, org, fun) do

@@ -47,7 +47,8 @@ defmodule RitmicaWeb.PayrollLive do
   defp load(actor, context, params), do: ReportWorkspace.load(actor, context, params, &content/3)
 
   defp content(actor, %{section: :payroll_calculation} = data, _) do
-    with {:ok, performers} <- Catalog.branch_performers(actor, data.org.id, data.branch.id),
+    with {:ok, performers} <-
+           Ritmica.Scheduling.Journal.performers(actor, data.org.id, data.branch.id, :history),
          {:ok, rules} <- Payroll.rules(actor, data.org.id) do
       {:ok, %{performers: performers, rules: rules}}
     end

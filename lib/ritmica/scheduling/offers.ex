@@ -3,17 +3,21 @@ defmodule Ritmica.Scheduling.Offers do
   import Ecto.Query
 
   alias Ritmica.Repo
-  alias Ritmica.Catalog.{Offering, Performer, Service}
+  alias Ritmica.Catalog.{Assignments, Offering, Performer, Service}
   alias Ritmica.Identity.Membership
 
   def for_service(branch, service_id, performer, scope, lock? \\ false) do
     query =
       from(o in Offering,
+        as: :offering,
+        where: ^Assignments.available(:offering),
         join: s in Service,
         on: s.id == o.service_id and s.organization_id == o.organization_id,
         join: p in Performer,
         on: p.id == o.performer_id and p.organization_id == o.organization_id,
-        where: o.organization_id == ^branch.organization_id and o.branch_id == ^branch.id,
+        where:
+          o.organization_id == ^branch.organization_id and o.branch_id == ^branch.id and
+            not p.dismissed and not p.archived,
         order_by: o.performer_id,
         select: %{
           performer_id: o.performer_id,
@@ -46,10 +50,9 @@ defmodule Ritmica.Scheduling.Offers do
   end
 
   defp restrict(query, :classic) do
-    from([o, _, p] in query,
-      as: :offering,
+    from([o] in query,
       where:
-        o.public and not p.dismissed and not p.archived and
+        o.public and
           (o.price_minor == 0 or
              not exists(
                from(policy in Ritmica.Payments.Policy,
@@ -62,10 +65,10 @@ defmodule Ritmica.Scheduling.Offers do
   end
 
   defp restrict(query, scope) when scope in [:guest, :public],
-    do: from([o, _, p] in query, where: o.public and not p.dismissed and not p.archived)
+    do: from([o] in query, where: o.public)
 
   defp restrict(query, {:customer, _}),
-    do: from([o, _, p] in query, where: o.public and not p.dismissed and not p.archived)
+    do: from([o] in query, where: o.public)
 
   defp restrict(query, %Membership{role: :performer, account_id: account_id}),
     do: from([_, _, p] in query, where: p.account_id == ^account_id)

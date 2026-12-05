@@ -8,9 +8,10 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
   import RitmicaWeb.AdminFields, only: [field: 1, options: 1, id: 1]
   import RitmicaWeb.WorkplaceLayout, only: [role_label: 1]
 
-  alias Ritmica.{Catalog, Identity}
+  alias Ritmica.{Catalog, Identity, Repo}
   alias Ritmica.Catalog.Performer
-  alias RitmicaWeb.StudioLive
+  alias RitmicaWeb.{NetworkWorkspace, StudioLive}
+  alias StudioLive.AssignmentEditor
 
   embed_templates("team_section.html")
 
@@ -64,15 +65,19 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
     end
   end
 
-  defp save_access(actor, organization, member, params) do
-    fields =
-      if :payments in organization.enabled_blocks,
-        do: localized_permissions(),
-        else: Enum.reject(localized_permissions(), &(elem(&1, 0) == "refund_payments"))
-
+  defp save_access(actor, organization, member, params, payments?) do
+    fields = permission_fields(member, payments?)
     attrs = Map.new(fields, fn {key, _} -> {key, params[key] == "true"} end)
 
-    Identity.update_member_access(actor, organization.id, member.id, branch_ids(params), attrs)
+    Identity.update_member_access(
+      actor,
+      organization.id,
+      member.id,
+      branch_ids(params),
+      attrs,
+      params["revision"],
+      payments? and member.role == :admin
+    )
   end
 
   defp branch_ids(%{"branch_ids" => ids}) when is_list(ids),
@@ -80,8 +85,8 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
 
   defp branch_ids(_), do: []
 
-  defp permission_fields(%{role: :admin}, org) do
-    if :payments in org.enabled_blocks,
+  defp permission_fields(%{role: :admin}, payments?) do
+    if payments?,
       do: localized_permissions(),
       else: Enum.reject(localized_permissions(), &(elem(&1, 0) == "refund_payments"))
   end
@@ -95,11 +100,7 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
 
   defp selected(values, key, fallback), do: Map.get(values, key, fallback)
 
-  defp save_performer(actor, org, performer, params) do
-    attrs = Map.take(params, ["name"])
-
-    if performer,
-      do: Catalog.update_performer(actor, org, performer.id, attrs),
-      else: Catalog.create_performer(actor, org, attrs)
+  defp save_performer(actor, org, params) do
+    Catalog.create_performer(actor, org, Map.take(params, ["name"]))
   end
 end

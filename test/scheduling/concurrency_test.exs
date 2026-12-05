@@ -478,7 +478,7 @@ defmodule Ritmica.SchedulingConcurrencyTest do
     )
 
     for table <-
-          ~w(notes booking_events booking_commands bookings class_sessions class_series performer_occupancies availability_days schedule_rules customer_consents customers offerings services service_categories performer_branches performers audit_events invitation_branches membership_branches invitations memberships branches) do
+          ~w(notes booking_events booking_commands bookings class_sessions class_series performer_occupancies availability_days schedule_rules customer_consents customers offerings service_branches services service_categories performer_branches performers audit_events invitation_branches membership_branches invitations memberships branches) do
       Repo.delete_all(from(row in table, where: row.organization_id == ^s.org.id))
     end
 

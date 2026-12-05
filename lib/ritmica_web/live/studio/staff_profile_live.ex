@@ -4,6 +4,8 @@ defmodule RitmicaWeb.StaffProfileLive do
   use Phoenix.LiveView, log: false
 
   alias Ritmica.{Catalog, Organizations, Workplace}
+  alias Ritmica.Repo
+  alias RitmicaWeb.{NetworkWorkspace, StudioLive}
 
   @tabs ~w(info services online extra settings)
 
@@ -14,6 +16,7 @@ defmodule RitmicaWeb.StaffProfileLive do
      |> assign(:profile, nil)
      |> assign(:error, nil)
      |> assign(:notice, nil)
+     |> assign(:draft, %{})
      |> allow_upload(:photo,
        accept: ~w(.png .jpg .jpeg .webp),
        max_entries: 1,
@@ -23,9 +26,13 @@ defmodule RitmicaWeb.StaffProfileLive do
 
   @impl true
   def handle_params(params, _uri, socket) do
+    network = socket.assigns.live_action == :network_profile
+    tabs = if network, do: ["info", "settings"], else: @tabs
+
     {:noreply,
      socket
-     |> assign(:tab, if(params["tab"] in @tabs, do: params["tab"], else: "info"))
+     |> assign(network: network, draft: %{}, notice: nil)
+     |> assign(:tab, if(params["tab"] in tabs, do: params["tab"], else: "info"))
      |> load(params)}
   end
 
@@ -39,12 +46,15 @@ defmodule RitmicaWeb.StaffProfileLive do
   end
 
   @impl true
-  def handle_event("validate", _params, socket), do: {:noreply, socket}
+  def handle_event("validate", %{"performer" => params}, %{assigns: %{network: true}} = socket),
+    do: {:noreply, assign(socket, draft: params)}
+
+  def handle_event("validate", _, socket), do: {:noreply, socket}
 
   def handle_event(
         "save",
         %{"performer" => submitted},
-        %{assigns: %{profile: %{id: _}, org: %{role: :owner}, tab: tab}} = socket
+        %{assigns: %{network: true, profile: %{id: _}, org: %{role: :owner}, tab: tab}} = socket
       )
       when tab in ["info", "settings"] do
     %{org: org, profile: profile, actor: actor} = socket.assigns
@@ -70,25 +80,35 @@ defmodule RitmicaWeb.StaffProfileLive do
       attrs = if is_binary(photo), do: Map.put(attrs, "photo_data", photo), else: attrs
 
       if photo == :invalid do
-        {:noreply, assign(socket, error: gettext("Файл фотографии повреждён"), notice: nil)}
+        {:noreply,
+         assign(socket,
+           error: gettext("Файл фотографии повреждён"),
+           notice: nil,
+           draft: submitted
+         )}
       else
-        case Catalog.update_performer(actor, org.id, profile.id, attrs) do
+        case Catalog.update_performer(actor, org.id, profile.id, attrs, submitted["revision"]) do
           {:ok, _} ->
             {:noreply,
              socket
              |> load(socket.assigns.params)
-             |> assign(notice: gettext("Данные сотрудника сохранены"), error: nil)}
+             |> assign(notice: gettext("Данные сотрудника сохранены"), error: nil, draft: %{})
+             |> push_event("admin:saved", %{id: "network-profile-form"})}
 
           {:error, %Ecto.Changeset{} = changeset} ->
             message =
               changeset.errors
               |> Enum.map_join(", ", fn {field, {text, _}} -> "#{field}: #{text}" end)
 
-            {:noreply, assign(socket, error: message, notice: nil)}
+            {:noreply, assign(socket, error: message, notice: nil, draft: submitted)}
 
-          _ ->
+          {:error, reason} ->
             {:noreply,
-             assign(socket, error: gettext("Не удалось сохранить данные сотрудника"), notice: nil)}
+             assign(socket,
+               error: StudioLive.error_message(reason),
+               notice: nil,
+               draft: submitted
+             )}
         end
       end
     else
@@ -120,6 +140,31 @@ defmodule RitmicaWeb.StaffProfileLive do
   defp image_mime(<<"RIFF", _::binary-size(4), "WEBP", _::binary>>), do: "image/webp"
   defp image_mime(_), do: nil
 
+  defp load(%{assigns: %{network: true, actor: actor}} = socket, params) do
+    with {org_id, ""} <- Integer.parse(params["org"]),
+         {performer_id, ""} <- Integer.parse(params["performer"]),
+         {:ok, orgs} <- Organizations.list_for_account(actor),
+         %{role: :owner} = org <- Enum.find(orgs, &(&1.id == org_id)),
+         {:ok, branches} <- Organizations.list_branches(actor, org_id),
+         {:ok, profile} <- Catalog.performer_profile(actor, org_id, performer_id) do
+      branch = NetworkWorkspace.source(branches, params["branch"])
+
+      assign(socket,
+        params: params,
+        org: org,
+        branches: branches,
+        branch: branch,
+        profile: profile,
+        performers: [],
+        offerings: [],
+        services: %{},
+        error: nil
+      )
+    else
+      _ -> unavailable(socket, params)
+    end
+  end
+
   defp load(
          socket,
          %{"org" => raw_org, "branch" => raw_branch, "performer" => raw_performer} = params
@@ -150,20 +195,29 @@ defmodule RitmicaWeb.StaffProfileLive do
         error: nil
       )
     else
-      _ ->
-        assign(socket,
-          params: params,
-          profile: nil,
-          org: nil,
-          branch: nil,
-          branches: [],
-          performers: [],
-          offerings: [],
-          services: %{},
-          notice: nil,
-          error: gettext("Сотрудник недоступен")
-        )
+      _ -> unavailable(socket, params)
     end
+  end
+
+  defp unavailable(socket, params) do
+    assign(socket,
+      params: params,
+      profile: nil,
+      org: nil,
+      branch: nil,
+      branches: [],
+      performers: [],
+      offerings: [],
+      services: %{},
+      notice: nil,
+      error: gettext("Сотрудник недоступен")
+    )
+  end
+
+  defp path(%{network: true} = assigns, tab) do
+    branch = NetworkWorkspace.return_context(assigns.branch, assigns.params)
+    params = if tab == "info", do: %{}, else: %{"tab" => tab}
+    NetworkWorkspace.path(assigns.org.id, "team/#{assigns.profile.id}", branch, params)
   end
 
   defp path(assigns, tab) do
@@ -171,6 +225,16 @@ defmodule RitmicaWeb.StaffProfileLive do
       "/admin/organizations/#{assigns.org.id}/branches/#{assigns.branch.id}/staff/#{assigns.profile.id}"
 
     if tab == "info", do: base, else: base <> "?tab=" <> tab
+  end
+
+  defp draft(assigns, key) do
+    Map.get(assigns.draft, to_string(key), Map.fetch!(assigns.profile, key))
+  end
+
+  defp checked(assigns, key) do
+    if map_size(assigns.draft) > 0,
+      do: assigns.draft[to_string(key)] == "true",
+      else: draft(assigns, key)
   end
 
   defp photo_error(:too_large), do: gettext("Файл больше 512 КБ.")

@@ -6397,3 +6397,92 @@ msgstr "Add network"
 
 msgid "Кабинет оператора"
 msgstr "Operator workspace"
+
+#: lib/ritmica_web/live/studio/catalog_section.html.heex:190
+msgid "В этом филиале · %{minutes} мин."
+msgstr "At this branch · %{minutes} min"
+
+#: lib/ritmica_web/live/studio/studio_live.ex:295
+msgid "Данные изменились. Обновите страницу и проверьте изменения перед сохранением."
+msgstr "This record has changed. Reload the page and review the changes before saving."
+
+#: lib/ritmica_web/live/studio/catalog_section.ex:19
+msgid "Длительность по умолчанию, мин"
+msgstr "Default duration, min"
+
+#: lib/ritmica_web/live/studio/catalog_section.html.heex:158
+msgid "Добавьте филиал в сети, чтобы настроить цены и доступность услуг."
+msgstr "Add a branch to the network to set service prices and availability."
+
+#: lib/ritmica_web/live/studio/catalog_section.html.heex:186
+msgid "Из сети · %{category} · %{minutes} мин. по умолчанию"
+msgstr "From the network · %{category} · %{minutes} min by default"
+
+#: lib/ritmica_web/live/studio/staff_profile_live.html.heex:6
+msgid "Команда сети"
+msgstr "Network team"
+
+#: lib/ritmica_web/live/studio/studio_live.ex:300
+msgid "Модуль отключён."
+msgstr "The module is disabled."
+
+#: lib/ritmica_web/live/studio/studio_live.ex:298
+msgid "Назначения или записи изменились. Проверьте их перед подтверждением."
+msgstr "Assignments or appointments have changed. Review them before confirming."
+
+#: lib/ritmica_web/live/studio/assignment_editor.ex:23
+msgid "Назначения по филиалам"
+msgstr "Branch assignments"
+
+#: lib/ritmica_web/live/studio/editor.ex:64
+msgid "Подтвердить назначения"
+msgstr "Confirm assignments"
+
+#: lib/ritmica_web/live/studio/assignment_editor.ex:45
+msgid "Подтверждение изменит доступность для новых записей. Уже созданные записи сохранятся. После повторного назначения онлайн-запись можно включить в филиале."
+msgstr "Confirming changes availability for new bookings. Existing bookings stay in place. After reassignment, online booking can be enabled at the branch."
+
+#: lib/ritmica_web/live/studio/studio_live.html.heex:19
+#: lib/ritmica_web/live/studio/studio_live.html.heex:88
+msgid "Правила оплаты"
+msgstr "Payment rules"
+
+#: lib/ritmica_web/live/studio/studio_live.html.heex:92
+msgid "Правила расчёта зарплаты"
+msgstr "Payroll rules"
+
+#: lib/ritmica_web/live/studio/assignment_editor.ex:35
+msgid "Предстоящие записи и занятия, требующие внимания"
+msgstr "Upcoming appointments and classes to review"
+
+#: lib/ritmica_web/live/studio/assignment_editor.ex:34
+msgid "Предстоящих записей и занятий для снятия нет."
+msgstr "There are no upcoming appointments or classes affected by this change."
+
+#: lib/ritmica_web/live/studio/assignment_editor.ex:31
+msgid "Проверить изменения"
+msgstr "Review changes"
+
+#: lib/ritmica_web/live/studio/staff_profile_live.html.heex:54
+msgid "Профиль и статус заданы в сети."
+msgstr "The network manages this profile and its status."
+
+#: lib/ritmica_web/live/studio/team_section.html.heex:25
+msgid "Редактировать профиль в сети"
+msgstr "Edit profile in the network"
+
+#: lib/ritmica_web/live/studio/rules_section.html.heex:25
+msgid "Управлять правилами оплаты в сети"
+msgstr "Manage payment rules in the network"
+
+#: lib/ritmica_web/live/studio/staff_profile_live.html.heex:11
+msgid "Управлять профилем в сети"
+msgstr "Manage profile in the network"
+
+#: lib/ritmica_web/live/studio/catalog_section.html.heex:157
+msgid "Управлять услугами в сети"
+msgstr "Manage services in the network"
+
+#: lib/ritmica_web/live/studio/catalog_section.html.heex:121
+msgid "Цены и доступность · %{branch}"
+msgstr "Prices and availability · %{branch}"
