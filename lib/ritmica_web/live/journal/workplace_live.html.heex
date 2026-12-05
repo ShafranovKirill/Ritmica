@@ -338,6 +338,7 @@
     branch_name={@branch.name}
     context={controls_context(assigns)}
     navigation={VisitSheet.navigation(journal_params(assigns), @organization.id, @branch.id, @client_path, [
+      {RitmicaWeb.NetworkWorkspace.record_return(@organization, :customer_history, @params), gettext("К истории по телефону")},
       {RitmicaWeb.NetworkWorkspace.record_return(@organization, :records, @params), gettext("К записям сети")},
       {@conversion_return, gettext("Вернуться к конверсиям")}, {@group_return, gettext("Вернуться к участникам")}, {@client_return, gettext("Вернуться к клиенту")}
     ])}

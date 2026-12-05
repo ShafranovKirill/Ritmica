@@ -6531,3 +6531,9 @@ msgstr "Download Excel"
 
 msgid "Данные временно недоступны."
 msgstr "Data is temporarily unavailable."
+
+msgid "История по телефону"
+msgstr "History by phone number"
+
+msgid "К истории по телефону"
+msgstr "Back to history by phone number"

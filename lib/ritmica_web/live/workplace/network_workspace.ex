@@ -16,7 +16,8 @@ defmodule RitmicaWeb.NetworkWorkspace do
     do: path(org.id, if(reports?(org), do: :overview, else: :branches), branch)
 
   def path(org, section, branch, params \\ %{}) do
-    base = "/admin/organizations/#{org}/network/#{section}"
+    segment = if section == :customer_history, do: "customer-history", else: section
+    base = "/admin/organizations/#{org}/network/#{segment}"
     query = if branch, do: Map.put(params, "branch", branch), else: params
     if query == %{}, do: base, else: base <> "?" <> Plug.Conn.Query.encode(query)
   end
@@ -43,15 +44,52 @@ defmodule RitmicaWeb.NetworkWorkspace do
   end
 
   def record_origin(kind, source, params, page) do
-    filters = record_filters(kind, params) |> Map.put("page", page)
+    filters = record_params(kind, params, record_filters(kind, params)) |> Map.put("page", page)
     filters = if source, do: Map.put(filters, "branch", source), else: filters
     Plug.Conn.Query.encode(filters)
   end
 
-  def record_return(%{id: id, role: :owner}, kind, %{"network_return" => origin})
-      when is_binary(origin) and byte_size(origin) <= 2600 do
+  def record_params(:customer_history, params, filters) do
+    with {:ok, id} <- WorkplaceScope.id_param(params["customer"]) do
+      filters = Map.put(filters, "customer", id)
+
+      case params["network_return"] do
+        origin when is_binary(origin) and byte_size(origin) <= 2600 ->
+          Map.put(filters, "network_return", origin)
+
+        _ ->
+          filters
+      end
+    else
+      _ -> filters
+    end
+  end
+
+  def record_params(_, _, filters), do: filters
+
+  def record_return(%{id: id, role: :owner}, :customer_history, %{
+        "customer_history_return" => origin
+      })
+      when is_binary(origin) and byte_size(origin) <= 8000 do
     params = Plug.Conn.Query.decode(origin)
-    filters = record_filters(kind, params)
+
+    if match?({:ok, _}, WorkplaceScope.id_param(params["customer"])),
+      do: record_return_path(id, :customer_history, params)
+  rescue
+    Plug.Conn.InvalidQueryError -> nil
+  end
+
+  def record_return(%{id: id, role: :owner}, kind, %{"network_return" => origin})
+      when kind in [:records, :customers] and is_binary(origin) and byte_size(origin) <= 2600 do
+    record_return_path(id, kind, Plug.Conn.Query.decode(origin))
+  rescue
+    Plug.Conn.InvalidQueryError -> nil
+  end
+
+  def record_return(_, _, _), do: nil
+
+  defp record_return_path(id, kind, params) do
+    filters = record_params(kind, params, record_filters(kind, params))
 
     filters =
       case WorkplaceScope.id_param(params["page"]) do
@@ -72,11 +110,7 @@ defmodule RitmicaWeb.NetworkWorkspace do
       end
 
     path(id, kind, source, filters)
-  rescue
-    Plug.Conn.InvalidQueryError -> nil
   end
-
-  def record_return(_, _, _), do: nil
 
   attr(:org, :map, required: true)
   attr(:branch, :any, required: true)

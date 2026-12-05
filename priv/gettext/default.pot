@@ -11530,3 +11530,11 @@ msgstr ""
 
 msgid "Данные временно недоступны."
 msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "История по телефону"
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "К истории по телефону"
+msgstr ""

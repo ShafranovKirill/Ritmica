@@ -579,7 +579,7 @@ defmodule RitmicaWeb.WorkplaceLive do
     |> Map.merge(
       Map.take(
         assigns.params,
-        ~w(from_conversion conversion_branch connection from to before network_return) ++
+        ~w(from_conversion conversion_branch connection from to before network_return customer_history_return) ++
           OperationsLive.CustomerCard.visit_keys()
       )
     )

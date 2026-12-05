@@ -18,7 +18,7 @@ defmodule Ritmica.NetworkRecordsTest do
     Organizations
   }
 
-  alias Ritmica.Scheduling.Calendar
+  alias Ritmica.Scheduling.{Calendar, Journal}
   alias RitmicaWeb.{NetworkWorkspace, OperationsLive}
 
   @endpoint RitmicaWeb.Endpoint
@@ -152,7 +152,7 @@ defmodule Ritmica.NetworkRecordsTest do
 
     {:ok, card, _} =
       customers
-      |> element("#network-customers-#{east.id} a")
+      |> element("#network-customers-#{east.id} a", "Открыть в филиале")
       |> render_click()
       |> follow_redirect(conn)
 
@@ -239,5 +239,157 @@ defmodule Ritmica.NetworkRecordsTest do
 
     assert has_element?(other_view, "#network-register-count", "1")
     refute render(other_view) =~ "East"
+  end
+
+  test "A13: network history uses normalized phone within one organization and preserves source records" do
+    s = studio("network-history")
+    foreign = studio("foreign-history")
+    grant(s.operator, foreign.org, s.owner, :owner)
+    east = %{s | branch: add_branch(s, "East")}
+    org = s.org.id
+    owner = s.owner.id
+
+    {:ok, relative} =
+      Customers.create(owner, org, east.branch.id, %{
+        name: "Same phone relative",
+        phone: "8 (999) 123-45-67"
+      })
+
+    {:ok, consent} =
+      Customers.record_contact_consent(owner, org, relative.id, %{
+        purpose: "marketing",
+        policy_version: "1",
+        granted: false
+      })
+
+    [main_id, east_id, other_id] =
+      for {studio, customer} <- [{s, s.customer}, {east, relative}, {foreign, foreign.customer}] do
+        trainer = performer(studio)
+        shift(studio, trainer)
+
+        {:ok, [id]} =
+          Bookings.book(
+            studio.owner.id,
+            studio.org.id,
+            "network-history-#{customer.id}",
+            customer.id,
+            [
+              selection(studio, moment(studio, ~T[10:00:00]), trainer)
+            ]
+          )
+
+        id
+      end
+
+    assert relative.phone == s.customer.phone
+    params = %{"customer" => to_string(relative.id)}
+
+    assert {:ok, %{total: 2, rows: rows}} =
+             NetworkRecords.list(owner, org, :customer_history, params)
+
+    assert Enum.map(rows, &{&1.id, &1.branch_id}) == [
+             {main_id, s.branch.id},
+             {east_id, east.branch.id}
+           ]
+
+    for {location, visit} <- [{s.branch.id, main_id}, {east.branch.id, east_id}] do
+      filtered = Map.put(params, "location", to_string(location))
+
+      assert {:ok, %{total: 1, rows: [%{id: ^visit}]}} =
+               NetworkRecords.list(owner, org, :customer_history, filtered)
+    end
+
+    assert {:error, :not_found} =
+             NetworkRecords.list(owner, org, :customer_history, %{
+               "customer" => to_string(foreign.customer.id)
+             })
+
+    assert {:error, :not_found} =
+             NetworkRecords.list(
+               owner,
+               org,
+               :customer_history,
+               Map.put(params, "location", to_string(foreign.branch.id))
+             )
+
+    conn = staff_conn(s.owner, "history-owner@example.test")
+    filters = %{"customer_name" => relative.name, "location" => to_string(east.branch.id)}
+    customers_path = NetworkWorkspace.path(org, :customers, s.branch.id, filters)
+    {:ok, customers, _} = live(conn, customers_path)
+
+    {:ok, history, _} =
+      customers
+      |> element("#network-customers-#{relative.id} a", "История по телефону")
+      |> render_click()
+      |> follow_redirect(conn)
+
+    assert has_element?(history, "#network-customer_history-#{main_id}", s.branch.name)
+    assert has_element?(history, "#network-customer_history-#{east_id}", "East")
+    refute has_element?(history, "#network-customer_history-#{other_id}")
+    refute has_element?(history, "#network-register-export")
+
+    render_submit(
+      form(history, "#network-register-filters", %{"location" => to_string(east.branch.id)})
+    )
+
+    filtered_history_path = assert_patch(history)
+    refute has_element?(history, "#network-customer_history-#{main_id}")
+
+    {:ok, visit, _} =
+      history
+      |> element("#network-customer_history-#{east_id} a", "Открыть в филиале")
+      |> render_click()
+      |> follow_redirect(conn)
+
+    assert has_element?(visit, "#visit-sheet", relative.name)
+    visit |> element("#visit-sheet a", "История") |> render_click()
+
+    assert has_element?(
+             visit,
+             ~s(a[href="#{filtered_history_path}&page=1"]),
+             "К истории по телефону"
+           )
+
+    {:ok, returned, _} =
+      visit |> element("a", "К истории по телефону") |> render_click() |> follow_redirect(conn)
+
+    refute has_element?(returned, "#network-customer_history-#{main_id}")
+    assert has_element?(returned, "#network-customer_history-#{east_id}")
+
+    returned |> element("a", "Сбросить") |> render_click()
+    assert_patch(returned)
+    assert has_element?(returned, "#network-customer_history-#{main_id}")
+
+    {:ok, back_to_customers, _} =
+      returned |> element("a", "К клиентам сети") |> render_click() |> follow_redirect(conn)
+
+    assert has_element?(back_to_customers, "#network-customers-#{relative.id}")
+
+    assert has_element?(
+             back_to_customers,
+             ~s(input[name="customer_name"][value="#{relative.name}"])
+           )
+
+    refute has_element?(back_to_customers, "#network-customers-#{s.customer.id}")
+
+    admin = account("Limited history administrator")
+    grant(s.owner, s.org, admin, :admin, [east.branch], view_contacts: true)
+    limited = staff_conn(admin, "limited-history@example.test")
+    assert {:error, :forbidden} = NetworkRecords.list(admin.id, org, :customer_history, params)
+    {:ok, denied, html} = live(limited, filtered_history_path)
+    refute html =~ relative.name
+    refute html =~ relative.phone
+    refute has_element?(denied, "#network-register-count")
+
+    assert {:ok, [%{id: ^main_id}]} = Journal.customer_history(owner, org, s.customer.id)
+    assert {:ok, [%{id: ^east_id}]} = Journal.customer_history(owner, org, relative.id)
+    assert {:ok, ^relative} = Customers.get(owner, org, relative.id)
+    assert {:ok, [^consent]} = Customers.list_consents(owner, org, relative.id)
+
+    {:ok, open_history, _} = live(conn, filtered_history_path)
+    backup = account("Backup history owner")
+    grant(s.operator, s.org, backup, :owner)
+    assert {:ok, _} = Identity.revoke_member(backup.id, org, owner)
+    refute has_element?(open_history, "#network-register-results")
   end
 end

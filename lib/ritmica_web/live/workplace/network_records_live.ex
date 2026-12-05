@@ -31,6 +31,7 @@ defmodule RitmicaWeb.NetworkRecordsLive do
           |> Map.reject(fn {_, value} -> value == "" end)
 
         if submitted == query do
+          query = NetworkWorkspace.record_params(kind, socket.assigns.params, query)
           {:noreply, push_patch(socket, to: NetworkWorkspace.path(org.id, kind, source, query))}
         else
           {:noreply, assign(socket, result: nil, error: :invalid_filters)}
@@ -99,9 +100,13 @@ defmodule RitmicaWeb.NetworkRecordsLive do
 
   defp title(:records), do: gettext("Записи")
   defp title(:customers), do: gettext("Клиенты")
+  defp title(:customer_history), do: gettext("История по телефону")
 
   defp section(:records), do: :network_records
   defp section(:customers), do: :network_customers
+  defp section(:customer_history), do: :network_customers
+
+  defp visit_rows?(kind), do: kind in [:records, :customer_history]
 
   defp error_message(:invalid_phone), do: gettext("Проверьте номер телефона.")
 
@@ -112,8 +117,35 @@ defmodule RitmicaWeb.NetworkRecordsLive do
   defp error_message(_), do: gettext("Раздел или филиал недоступен.")
 
   defp result_path(assigns, page) do
-    query = NetworkWorkspace.record_filters(assigns.kind, assigns.params) |> Map.put("page", page)
+    filters = Map.put(assigns.filters, "page", page)
+    query = NetworkWorkspace.record_params(assigns.kind, assigns.params, filters)
     NetworkWorkspace.path(assigns.org.id, assigns.kind, assigns.source, query)
+  end
+
+  defp reset_path(assigns) do
+    query = NetworkWorkspace.record_params(assigns.kind, assigns.params, %{})
+    NetworkWorkspace.path(assigns.org.id, assigns.kind, assigns.source, query)
+  end
+
+  defp customers_path(assigns) do
+    NetworkWorkspace.record_return(assigns.org, :customers, assigns.params) ||
+      NetworkWorkspace.path(assigns.org.id, :customers, assigns.source)
+  end
+
+  defp history_path(assigns, row) do
+    NetworkWorkspace.path(assigns.org.id, :customer_history, assigns.source, %{
+      "customer" => row.id,
+      "network_return" => record_origin(assigns)
+    })
+  end
+
+  defp record_origin(assigns) do
+    NetworkWorkspace.record_origin(
+      assigns.kind,
+      assigns.source,
+      assigns.params,
+      assigns.result.page
+    )
   end
 
   defp export_path(assigns) do
@@ -123,28 +155,20 @@ defmodule RitmicaWeb.NetworkRecordsLive do
   end
 
   defp record_path(assigns, row) do
-    from_network =
-      %{
-        "network_return" =>
-          NetworkWorkspace.record_origin(
-            assigns.kind,
-            assigns.source,
-            assigns.params,
-            assigns.result.page
-          )
-      }
+    origin = record_origin(assigns)
 
     case assigns.kind do
-      :records ->
+      kind when kind in [:records, :customer_history] ->
         day = local(row.starts_at, row.time_zone, "%Y-%m-%d")
-        JournalPaths.visit_path(assigns.org.id, row.id, Map.put(from_network, "day", day))
+        key = if kind == :records, do: "network_return", else: "customer_history_return"
+        JournalPaths.visit_path(assigns.org.id, row.id, %{key => origin, "day" => day})
 
       :customers ->
         OperationsLive.path(
           assigns.org.id,
           :clients,
           row.branch_id,
-          Map.put(from_network, "client", row.id)
+          %{"network_return" => origin, "client" => row.id}
         )
     end
   end

@@ -18,6 +18,7 @@ defmodule Ritmica.NetworkRecords do
 
   def filter_keys(:records), do: ~w(location starts_on ends_on status)
   def filter_keys(:customers), do: ~w(location customer_name customer_phone)
+  def filter_keys(:customer_history), do: ~w(location)
 
   def list(actor, org, kind, params) do
     Access.run(actor, org, :manage, fn member ->
@@ -80,6 +81,28 @@ defmodule Ritmica.NetworkRecords do
 
     with {:ok, query} <- optional_customer_filter(query, member, :name, params["customer_name"]) do
       optional_customer_filter(query, member, :phone, params["customer_phone"])
+    end
+  end
+
+  defp filter(member, location, :customer_history, params) do
+    with true <- Access.contacts?(member) || {:error, :forbidden},
+         {:ok, id} <- positive_integer(params["customer"]),
+         {:ok, source} <- Customers.scoped_customer(member, id),
+         {:ok, customers} <-
+           Customers.customer_filter(
+             Customers.scoped_customers(member),
+             member,
+             {:phone, source.phone}
+           ) do
+      customer_ids = select(customers, [c], c.id)
+
+      query =
+        member
+        |> Journal.scoped_bookings()
+        |> at_location(location)
+        |> where([b], b.customer_id in subquery(customer_ids))
+
+      {:ok, query}
     end
   end
 
@@ -161,7 +184,7 @@ defmodule Ritmica.NetworkRecords do
 
   defp parse_date(_), do: {:error, :invalid_filters}
 
-  defp projection(query, _member, :records) do
+  defp projection(query, _member, kind) when kind in [:records, :customer_history] do
     from([b] in query,
       join: branch in Branch,
       on: branch.organization_id == b.organization_id and branch.id == b.branch_id,

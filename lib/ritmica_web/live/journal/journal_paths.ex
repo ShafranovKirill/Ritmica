@@ -23,6 +23,7 @@ defmodule RitmicaWeb.JournalPaths do
           "tab",
           "from_client",
           "network_return",
+          "customer_history_return",
           "from_group",
           "from_conversion",
           "conversion_branch",

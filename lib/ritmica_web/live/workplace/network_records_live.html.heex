@@ -11,7 +11,10 @@
     />
     <div class="work-workspace">
       <AdminFields.page_header title={title(@kind)}>
-        <:action :if={@org}>
+        <:action :if={@org && @kind == :customer_history}>
+          <.link navigate={customers_path(assigns)} class="work-button work-outline">{gettext("К клиентам сети")}</.link>
+        </:action>
+        <:action :if={@org && @kind != :customer_history}>
           <NetworkWorkspace.return_link org={@org} branch={@branch} remember={!Map.has_key?(@params, "branch")} />
         </:action>
       </AdminFields.page_header>
@@ -29,10 +32,10 @@
             <AdminFields.field :if={@kind == :customers} type="search" name="customer_name" label={gettext("Имя клиента")} value={@filters["customer_name"]} maxlength="160" />
             <AdminFields.field :if={@kind == :customers} type="tel" name="customer_phone" label={gettext("Телефон")} value={@filters["customer_phone"]} maxlength="40" autocomplete="off" />
           </div>
-          <p :if={@kind == :records} class="work-hint">{gettext("Даты и время записей указаны по местному времени филиала.")}</p>
+          <p :if={visit_rows?(@kind)} class="work-hint">{gettext("Даты и время записей указаны по местному времени филиала.")}</p>
           <div class="admin-actions">
             <button class="work-button work-primary" type="submit">{gettext("Применить")}</button>
-            <.link patch={NetworkWorkspace.path(@org.id, @kind, @source)} class="work-button work-outline">{gettext("Сбросить")}</.link>
+            <.link patch={reset_path(assigns)} class="work-button work-outline">{gettext("Сбросить")}</.link>
           </div>
         </form>
         <p :if={@error} class="work-alert" role="alert">{error_message(@error)}</p>
@@ -40,10 +43,10 @@
         <section :if={@result} id="network-register-results" class="work-card admin-card admin-stack">
           <div class="report-heading">
             <p id="network-register-count" role="status">{gettext("Найдено: %{count}", count: @result.total)}</p>
-            <.link :if={@result.total in 1..NetworkRecords.export_limit()} href={export_path(assigns)} class="work-button work-outline" id="network-register-export">
+            <.link :if={@kind != :customer_history && @result.total in 1..NetworkRecords.export_limit()} href={export_path(assigns)} class="work-button work-outline" id="network-register-export">
               {gettext("Скачать Excel")}
             </.link>
-            <p :if={@result.total > NetworkRecords.export_limit()} class="work-hint">{gettext("Для экспорта сузьте выборку до 1000 строк.")}</p>
+            <p :if={@kind != :customer_history && @result.total > NetworkRecords.export_limit()} class="work-hint">{gettext("Для экспорта сузьте выборку до 1000 строк.")}</p>
           </div>
           <p :if={@result.total == 0} class="work-hint">{gettext("По этим фильтрам ничего не найдено.")}</p>
           <div :if={@result.rows != []} class="report-table" tabindex="0" role="region" aria-label={title(@kind)}>
@@ -52,9 +55,9 @@
                 <th scope="col" role="columnheader">{gettext("Филиал")}</th>
                 <th scope="col" role="columnheader">{gettext("Клиент")}</th>
                 <th :if={@kind == :customers} scope="col" role="columnheader">{gettext("Телефон")}</th>
-                <th :if={@kind == :records} scope="col" role="columnheader">{gettext("Услуга")}</th>
-                <th :if={@kind == :records} scope="col" role="columnheader">{gettext("Дата и время")}</th>
-                <th :if={@kind == :records} scope="col" role="columnheader">{gettext("Статус")}</th>
+                <th :if={visit_rows?(@kind)} scope="col" role="columnheader">{gettext("Услуга")}</th>
+                <th :if={visit_rows?(@kind)} scope="col" role="columnheader">{gettext("Дата и время")}</th>
+                <th :if={visit_rows?(@kind)} scope="col" role="columnheader">{gettext("Статус")}</th>
                 <th scope="col" role="columnheader">{gettext("Карточка")}</th>
               </tr></thead>
               <tbody role="rowgroup">
@@ -62,15 +65,19 @@
                   <td role="cell" class="network-register-branch">{row.branch} <small class="work-hint">#{row.branch_id}</small></td>
                   <th scope="row" role="rowheader" class="network-register-customer">{row.customer}</th>
                   <td role="cell" class="network-register-phone" :if={@kind == :customers}>{row.phone || "—"}</td>
-                  <td role="cell" class="network-register-service" :if={@kind == :records}>{row.service}</td>
-                  <td role="cell" class="network-register-time" :if={@kind == :records}>
+                  <td role="cell" class="network-register-service" :if={visit_rows?(@kind)}>{row.service}</td>
+                  <td role="cell" class="network-register-time" :if={visit_rows?(@kind)}>
                     {local(row.starts_at, row.time_zone, "%d.%m.%Y %H:%M")}
                     <small class="report-zone work-hint">{row.time_zone}</small>
                   </td>
-                  <td role="cell" class="network-register-status" :if={@kind == :records}><span class="work-badge" data-status={row.status}>{status_label(row.status)}</span></td>
+                  <td role="cell" class="network-register-status" :if={visit_rows?(@kind)}><span class="work-badge" data-status={row.status}>{status_label(row.status)}</span></td>
                   <td role="cell" class="network-register-open"><.link navigate={record_path(assigns, row)} class="work-inline-link">
                     {gettext("Открыть в филиале")} <span aria-hidden="true">·</span> #{row.id}
-                  </.link></td>
+                  </.link>
+                    <.link :if={@kind == :customers && row.phone} navigate={history_path(assigns, row)} class="work-inline-link">
+                      {gettext("История по телефону")}
+                    </.link>
+                  </td>
                 </tr>
               </tbody>
             </table>
