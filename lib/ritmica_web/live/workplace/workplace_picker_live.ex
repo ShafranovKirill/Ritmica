@@ -54,17 +54,14 @@ defmodule RitmicaWeb.WorkplacePickerLive do
       )
   end
 
-  defp load(socket, :organizations, _) do
+  defp load(socket, :entry, _) do
     %{actor: actor, organizations: organizations, invite_token: token} = socket.assigns
     invitation = if is_binary(token), do: Identity.invitation_details(actor, token)
-    socket = assign(socket, invitation: invitation)
 
-    case {organizations, invitation} do
-      {[%{id: org}], nil} ->
-        redirect(socket, to: organization_entry_path(actor, org))
-
-      _ ->
-        socket
+    cond do
+      invitation -> assign(socket, invitation: invitation)
+      target = entry_path(actor, organizations) -> redirect(socket, to: target)
+      true -> socket
     end
   end
 

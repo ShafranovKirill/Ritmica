@@ -96,7 +96,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
              ~s(#work-sidebar-nav .work-nav-children a[href="#{network_path}"])
            )
 
-    render_click(element(report, "#work-sidebar-nav .work-nav-children a", "Сводка организации"))
+    render_click(element(report, "#work-sidebar-nav .work-nav-children a", "Сводка сети"))
     assert_redirect(report, network_path)
     assert {:ok, network, _} = live(conn, network_path)
     assert render(element(network, "#report-network tfoot")) =~ "7,1 %"

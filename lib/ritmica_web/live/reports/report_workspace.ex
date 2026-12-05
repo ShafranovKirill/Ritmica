@@ -12,7 +12,7 @@ defmodule RitmicaWeb.ReportWorkspace do
   defp localized_sections(),
     do: [
       branch_report: gettext("Отчёт по филиалу"),
-      network_report: gettext("Сводка организации"),
+      network_report: gettext("Сводка сети"),
       payroll_calculation: gettext("Рассчитать вознаграждение"),
       payroll_rules: gettext("Правила расчёта"),
       payroll_history: gettext("История расчётов")
@@ -317,7 +317,7 @@ defmodule RitmicaWeb.ReportWorkspace do
       <main class="work-main admin-main admin-stack report-main">
         <RitmicaWeb.WorkplaceControls.loading />
         <p :if={@error} class="work-alert" role="alert">{@error}</p>
-        <.link :if={!@data} navigate="/admin" class="work-inline-link">{gettext("К организациям")}</.link>
+        <.link :if={!@data} navigate="/admin" class="work-inline-link">{gettext("В рабочий кабинет")}</.link>
         {render_slot(@inner_block)}
       </main>
     </div>

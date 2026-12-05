@@ -132,7 +132,7 @@
             {if @scope == :offline, do: gettext("Не удалось загрузить филиал."), else: gettext("Обзор дня недоступен.")}
           </p>
           <div class="admin-actions">
-            <.link navigate="/admin" class="work-inline-link">{gettext("К организациям")}</.link>
+            <.link navigate="/admin" class="work-inline-link">{gettext("В рабочий кабинет")}</.link>
             <SaladUI.Button.button :if={@scope == :offline} type="button" class="work-button work-outline" phx-click="retry-block" phx-value-block="scope">
               {gettext("Повторить")}
             </SaladUI.Button.button>

@@ -1,6 +1,6 @@
 <section class="admin-columns">
   <SaladUI.Card.card :if={@mode == :network_settings} class="work-card admin-card admin-stack">
-    <h2>{gettext("Организация")}</h2>
+    <h2>{gettext("Профиль сети")}</h2>
     <.editor
       :let={{values, errors}}
       id="editor-organization-new"
@@ -9,7 +9,7 @@
     >
       <.field
         name="name"
-        label={gettext("Название организации")}
+        label={gettext("Название сети")}
         value={Map.get(values, "name", @data.org.name)}
         error={errors["name"]}
       />

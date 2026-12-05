@@ -1,7 +1,21 @@
 defmodule RitmicaWeb.WorkplaceScope do
   @moduledoc false
   alias Ritmica.{Organizations, Workplace}
-  alias RitmicaWeb.JournalPaths
+  alias RitmicaWeb.{JournalPaths, NetworkWorkspace}
+
+  def entry_path(actor, organizations) do
+    case Enum.find(organizations, &(&1.role == :owner)) do
+      %{id: _} = network -> NetworkWorkspace.landing(network, nil)
+      nil -> first_branch_path(actor)
+    end
+  end
+
+  defp first_branch_path(actor) do
+    case Organizations.workplace_branches(actor) do
+      [%{id: branch, organization_id: org} | _] -> JournalPaths.journal_path(org, branch, %{})
+      [] -> nil
+    end
+  end
 
   def organization_entry_path(actor, org) do
     case Organizations.list_branches(actor, org) do

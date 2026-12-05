@@ -97,7 +97,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
     ~H"""
     <.account_page>
       <.invitation invitation={@invitation} authenticated={true} />
-      <a class="work-inline-link" href="/admin">{gettext("К организациям")}</a>
+      <a class="work-inline-link" href="/admin">{gettext("В рабочий кабинет")}</a>
     </.account_page>
     """
   end

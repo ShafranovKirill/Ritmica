@@ -78,7 +78,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         </SaladUI.Button.button>
       </div>
       <div :if={@organization} id="work-branch-menu" class="work-branch-menu" popover="auto"
-        aria-label={gettext("Организация и филиалы")}>
+        aria-label={gettext("Сети и филиалы")}>
         <div class="work-branch-heading">
           <strong>{gettext("Филиалы")}</strong>
           <.link :if={@organization.role == :owner}
@@ -109,9 +109,6 @@ defmodule RitmicaWeb.WorkplaceSidebar do
             </.link>
           <% end %>
         </nav>
-        <div class="work-branch-org">
-          <.link navigate="/admin" data-visit-exit>{gettext("К организациям")}</.link>
-        </div>
       </div>
       <ritmica-calendar :if={@branch && !@network} data-journal={@calendar_path || journal(@organization, @branch)} data-day={@calendar_date} data-week-start={@week_start}></ritmica-calendar>
       <nav class="work-sidebar-nav" id="work-sidebar-nav" aria-label={gettext("Рабочие разделы")}>
@@ -293,7 +290,10 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   end
 
   defp nav_groups(%{organization: nil}) do
-    [{"building-2", gettext("Организации"), [{:organizations, gettext("Организации"), "/admin"}]}]
+    [
+      {"layout-dashboard", gettext("Рабочий кабинет"),
+       [{:entry, gettext("Рабочий кабинет"), "/admin"}]}
+    ]
   end
 
   defp nav_groups(%{organization: org, branch: branch} = assigns) do

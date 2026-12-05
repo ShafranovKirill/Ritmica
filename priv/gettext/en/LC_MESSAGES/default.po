@@ -6370,3 +6370,24 @@ msgstr "Ask the owner to assign staff to this branch."
 
 msgid "К настройкам филиала"
 msgstr "Back to branch settings"
+
+msgid "Рабочий кабинет"
+msgstr "Workspace"
+
+msgid "В рабочий кабинет"
+msgstr "Open workspace"
+
+msgid "У вас пока нет доступных сетей или филиалов. Чтобы подключиться, откройте ссылку из рабочего приглашения."
+msgstr "You have no available networks or branches yet. Open your workplace invitation link to get access."
+
+msgid "Сети и филиалы"
+msgstr "Networks and branches"
+
+msgid "Профиль сети"
+msgstr "Network profile"
+
+msgid "Название сети"
+msgstr "Network name"
+
+msgid "Сводка сети"
+msgstr "Network overview"

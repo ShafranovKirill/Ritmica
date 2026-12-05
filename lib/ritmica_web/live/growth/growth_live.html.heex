@@ -31,7 +31,7 @@
         <RitmicaWeb.WorkplaceControls.loading />
         <p :if={@notice} class="work-alert" role="status">{@notice}</p>
         <p :if={@load_error || @error} class="work-alert" role="alert">{@load_error || @error}</p>
-        <.link :if={!@data} navigate="/admin" class="work-inline-link">{gettext("К организациям")}</.link>
+        <.link :if={!@data} navigate="/admin" class="work-inline-link">{gettext("В рабочий кабинет")}</.link>
         <div :if={@data} class="admin-stack">
           <% %{section: section, org: org, branch: branch} = @data %>
 

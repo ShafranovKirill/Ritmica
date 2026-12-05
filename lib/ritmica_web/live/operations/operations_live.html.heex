@@ -24,7 +24,7 @@
     <RitmicaWeb.WorkplaceControls.loading />
     <p :if={@notice} class="work-alert" role="status">{@notice}</p>
     <div :if={!@data} class="admin-actions">
-      <.link navigate="/admin" class="work-inline-link">{gettext("К организациям")}</.link>
+      <.link navigate="/admin" class="work-inline-link">{gettext("В рабочий кабинет")}</.link>
       <SaladUI.Button.button variant="outline" type="button" phx-click="retry" class="work-button work-outline">{gettext("Повторить")}</SaladUI.Button.button>
     </div>
     <div :if={@data} class="admin-stack">

@@ -90,14 +90,6 @@ export const workplace = {
         input.dispatchEvent(new Event("input", {bubbles: true}));
         return;
       }
-      if (!event.target.matches("[data-filter-organizations]")) return;
-      const query = event.target.value.trim().toLocaleLowerCase("ru");
-      let visible = 0;
-      for (const row of this.el.querySelectorAll("[data-organization-name]")) {
-        row.hidden = !row.dataset.organizationName.toLocaleLowerCase("ru").includes(query);
-        if (!row.hidden) visible++;
-      }
-      this.el.querySelector("[data-no-organizations]").hidden = visible > 0;
     };
 
     this.submit = (event) => {

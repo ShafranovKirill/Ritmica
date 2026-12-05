@@ -8,7 +8,7 @@ defmodule Ritmica.WorkplaceAccessTest do
   import Ritmica.WorkplaceFixtures,
     only: [capture_workplace_mail: 0, staff_conn: 2, staff_conn: 3, work_conn: 3]
 
-  alias Ritmica.{Identity, Mail, Workplace}
+  alias Ritmica.{Identity, Mail, Organizations, Workplace}
 
   @endpoint RitmicaWeb.Endpoint
 
@@ -348,24 +348,33 @@ defmodule Ritmica.WorkplaceAccessTest do
     refute has_element?(view, "select[name=payment_status]")
   end
 
-  test "an owner opens the journal directly and chooses a branch when another is added" do
+  test "an owner opens the first network directly and switches networks from the sidebar" do
     s = studio("owner-entry")
     conn = staff_conn(s.owner, "owner-entry@example.test")
     organization = "/admin/organizations/#{s.org.id}"
-    journal = "#{organization}/branches/#{s.branch.id}/journal"
+    directory = "#{organization}/network/branches"
+    overview = "#{organization}/network/overview"
 
-    assert {:error, {:redirect, %{to: ^journal}}} = live(conn, "/admin")
+    assert {:error, {:redirect, %{to: ^directory}}} = live(conn, "/admin")
 
     second = add_branch(s, "Another branch")
-    assert {:error, {:redirect, %{to: ^organization}}} = live(conn, "/admin")
+    assert {:error, {:redirect, %{to: ^directory}}} = live(conn, "/admin")
     assert {:ok, _, html} = live(conn, organization)
     assert html =~ s.branch.name
     assert html =~ second.name
 
     business(s.operator, "second-owner-entry", s.owner)
-    assert {:ok, _, html} = live(conn, "/admin")
-    assert html =~ "second-owner-entry"
-    refute html =~ "Токен приглашения"
+    assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:reports_and_payroll])
+    assert {:error, {:redirect, %{to: ^overview}}} = live(conn, "/admin")
+    assert {:ok, network, _} = live(conn, overview)
+
+    assert has_element?(
+             network,
+             "#work-branch-menu [data-workspace-network]",
+             "second-owner-entry"
+           )
+
+    refute has_element?(network, "#work-branch-menu a", "К организациям")
   end
 
   test "an invitation shows only its authorized summary and reopens an accepted workplace" do

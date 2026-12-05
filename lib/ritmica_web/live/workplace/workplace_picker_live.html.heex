@@ -2,49 +2,27 @@
   <div class="work-shell">
     <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} organization={@organization} branches={@branches} section={@live_action} />
     <div class="work-workspace">
-      <RitmicaWeb.AdminFields.page_header title={if @live_action == :branches, do: gettext("Филиалы"), else: gettext("Организации")} />
+      <RitmicaWeb.AdminFields.page_header title={if @live_action == :branches, do: gettext("Филиалы"), else: gettext("Рабочий кабинет")} />
       <main class="work-main" id="work-main">
       <RitmicaWeb.WorkplaceControls.loading />
       <section :if={@error} class="work-alert" role="alert">
         <%= if @error == :access do %>
           {gettext("Объект недоступен. Возможно, ваши права изменились.")}
-          <.link patch="/admin" class="work-inline-link">{gettext("К организациям")}</.link>
+          <.link navigate="/admin" class="work-inline-link">{gettext("В рабочий кабинет")}</.link>
         <% else %>
           {gettext("Не удалось загрузить данные кабинета.")}
           <SaladUI.Button.button type="button" phx-click="retry" class="work-button work-outline">{gettext("Повторить")}</SaladUI.Button.button>
         <% end %>
       </section>
-        <section :if={@live_action == :organizations && !@error}>
+        <section :if={@live_action == :entry && !@error}>
           <WorkplaceLayout.invitation
             :if={@invitation}
             invitation={@invitation}
             authenticated={true}
           />
-          <p :if={@organizations == [] && !@invitation} class="work-empty work-card">
-            {gettext("У вас пока нет доступных организаций. Чтобы подключиться, откройте ссылку из рабочего приглашения.")}
+          <p :if={!@invitation} class="work-empty work-card">
+            {gettext("У вас пока нет доступных сетей или филиалов. Чтобы подключиться, откройте ссылку из рабочего приглашения.")}
           </p>
-          <div :if={@organizations != []} class="work-picker">
-            <SaladUI.Label.label :if={length(@organizations) > 1} class="work-field">
-              <span>{gettext("Поиск организации")}</span>
-              <RitmicaWeb.WorkplaceControls.input
-                id="organization-search"
-                type="search"
-                data-filter-organizations
-                placeholder={gettext("Название организации")}
-              />
-            </SaladUI.Label.label>
-            <ul
-              class="work-card work-choice-list"
-              aria-label={gettext("Доступные организации")}
-            >
-              <li :for={org <- @organizations} data-organization-name={org.name}>
-                <.link patch={"/admin/organizations/#{org.id}"}>
-                  <strong>{org.name}</strong><span>{WorkplaceLayout.role_label(org.role)} <span aria-hidden="true">›</span></span>
-                </.link>
-              </li>
-              <li hidden data-no-organizations class="work-empty">{gettext("Организации не найдены")}</li>
-            </ul>
-          </div>
         </section>
 
         <section :if={@live_action == :branches && @organization && !@error}>

@@ -50,7 +50,7 @@ defmodule RitmicaWeb.Router do
     get("/organizations/:org/booking-media/:form/:asset/:size", BookingPreviewController, :media)
 
     live_session :staff, on_mount: {RitmicaWeb.WorkplaceAuth, :staff} do
-      live("/", WorkplacePickerLive, :organizations)
+      live("/", WorkplacePickerLive, :entry)
       live("/organizations/:org", WorkplacePickerLive, :branches)
       live("/organizations/:org/network", StudioLive, :network_entry)
       live("/organizations/:org/network/overview", ReportsLive, :network_overview)

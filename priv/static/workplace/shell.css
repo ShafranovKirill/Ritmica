@@ -103,12 +103,8 @@ html[data-theme=dark] .work-danger { background:#9a3244; }
   border:1px solid var(--border); border-radius:.7rem; color:var(--ink);
   background:var(--surface); box-shadow:0 6px 24px #15151920;
 }
-.work-branch-org,.work-branch-heading { display:flex; align-items:center; justify-content:space-between; gap:.65rem; padding:.55rem; }
-.work-branch-org { border-top:1px solid var(--border); font-weight:650; }
-.work-branch-org a:any-link { color:var(--primary-hover); text-decoration:none; overflow-wrap:anywhere; }
-.work-branch-org a:hover { text-decoration:underline; text-underline-offset:.18em; }
-.work-branch-org form { margin:0; }
-.work-branch-org button,.work-branch-heading a { border:0; background:transparent; color:var(--primary-hover); font:inherit; font-size:.85rem; }
+.work-branch-heading { display:flex; align-items:center; justify-content:space-between; gap:.65rem; padding:.55rem; }
+.work-branch-heading a { border:0; background:transparent; color:var(--primary-hover); font:inherit; font-size:.85rem; }
 .work-branch-heading strong { color:var(--ink); font-size:1.07rem; font-weight:650; }
 .work-branch-menu .work-nav-item { justify-content:space-between; font-size:.87rem; font-weight:400; }
 .work-branch-menu .work-nav-item small { display:block; color:var(--muted); }

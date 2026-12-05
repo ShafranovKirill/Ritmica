@@ -11,7 +11,7 @@
         <section :if={@error} class="work-alert" role="alert">
           {work_error(@error)}
           <.link :if={@error == :access} navigate="/admin" class="work-inline-link">
-            {gettext("К организациям")}
+            {gettext("В рабочий кабинет")}
           </.link>
           <SaladUI.Button.button variant="outline"
             :if={@error == :read}
