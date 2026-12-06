@@ -54,8 +54,8 @@
         </.link>
       </div>
     </details>
-    <details class="admin-detail" id="detail-performer-new">
-      <summary>{gettext("Добавить исполнителя")}</summary>
+    <RitmicaWeb.AdminFields.create_dialog :if={@params["add_performer"] == "1"} id="performer-create-dialog"
+      title={gettext("Добавить исполнителя")} trigger="add_performer-trigger" close_path={RitmicaWeb.StudioLive.dialog_path(@data, @params)}>
       <.editor
         :let={{values, errors}}
         id="editor-performer-new"
@@ -70,7 +70,7 @@
           error={errors["name"]}
         />
       </.editor>
-    </details>
+    </RitmicaWeb.AdminFields.create_dialog>
   </SaladUI.Card.card>
 
   <SaladUI.Card.card class="work-card admin-card admin-stack">
@@ -94,7 +94,7 @@
         />
         <.field :if={create?} name="password" type="password" label={gettext("Начальный пароль (минимум 12 символов)")} autocomplete="new-password" />
         <.field
-          name="role"
+          id={"staff-#{create?}-role"} name="role"
           label={gettext("Роль")}
           type="select"
           value={values["role"] || "performer"}
@@ -106,7 +106,7 @@
         />
         <.field
           :if={(values["role"] || "performer") == "performer"}
-          name="performer_id"
+          id={"staff-#{create?}-performer_id"} name="performer_id"
           label={gettext("Карточка исполнителя")}
           type="select"
           options={[{gettext("Выберите исполнителя"), ""} | options(@data.performers)]}

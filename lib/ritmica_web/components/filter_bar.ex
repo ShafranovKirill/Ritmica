@@ -57,34 +57,8 @@ defmodule RitmicaWeb.FilterBar do
   attr(:required, :boolean, default: false)
 
   def select(assigns) do
-    options = Enum.map(assigns.options, fn {label, value} -> {label, to_string(value)} end)
-    choice = to_string(assigns.value)
-
-    {selected_label, selected_value} =
-      Enum.find(options, fn {_, value} -> value == choice end) || List.first(options) || {"", ""}
-
-    assigns =
-      assign(assigns, options: options, selected_label: selected_label, value: selected_value)
-
     ~H"""
-    <div class="work-field">
-      <span id={@id <> "-label"}>{@label}</span>
-      <SaladUI.Select.select :let={builder} id={@id} name={@name} value={@value} default-value={@value}
-        label={@selected_label} class="work-filter-select" phx-hook="FilterSelect"
-        data-required-message={@required && gettext("Заполните поле.")}>
-        <SaladUI.Select.select_trigger builder={builder} class="work-filter-select-trigger"
-          role="combobox" aria-labelledby={@id <> "-label"} aria-expanded="false"
-          aria-controls={@id <> "-content"} aria-required={to_string(@required)} />
-        <SaladUI.Select.select_content builder={builder} class="work-filter-select-list"
-          role="listbox" aria-labelledby={@id <> "-label"}>
-          <SaladUI.Select.select_item :for={{label, value} <- @options} builder={builder}
-            label={label} value={value} class="work-filter-select-option" data-filter-select-option={label}
-            aria-selected={to_string(value == @value)}>
-            {label}
-          </SaladUI.Select.select_item>
-        </SaladUI.Select.select_content>
-      </SaladUI.Select.select>
-    </div>
+    <RitmicaWeb.SelectField.select id={@id} name={@name} label={@label} options={@options} value={@value} required={@required} />
     """
   end
 

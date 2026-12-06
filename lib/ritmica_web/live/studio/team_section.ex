@@ -16,6 +16,7 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
   embed_templates("team_section.html")
 
   attr(:data, :map, required: true)
+  attr(:params, :map, required: true)
   attr(:context, :map, required: true)
   def section(assigns), do: team_section(assigns)
 

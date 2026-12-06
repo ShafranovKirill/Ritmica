@@ -22,7 +22,8 @@ def group(page, title, time):
     expect(page.get_by_role("heading", name="Расписание занятий")).to_be_visible()
     page.get_by_role("button", name="Следующая неделя").click()
     page.get_by_role("button", name=re.compile(f"{time} · {title}")).click()
-    page.get_by_label("Количество мест").select_option("2")
+    page.get_by_role("combobox", name="Количество мест").click()
+    page.get_by_role("option", name="2", exact=True).click()
     page.get_by_role("button", name="Продолжить", exact=True).click()
 
 

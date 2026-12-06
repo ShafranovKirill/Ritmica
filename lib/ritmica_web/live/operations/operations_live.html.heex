@@ -11,7 +11,7 @@
         end}
       >
         <:action :if={@data.section == :clients && !@data[:client] && !@data[:exchange_kind] && manager?(@data.org)}>
-          <.link patch={path(@data.org.id, :clients, @data.branch.id, Map.put(@client_filters, "new", "1"))} class="work-button work-primary">
+          <.link id="add-client-trigger" aria-haspopup="dialog" patch={path(@data.org.id, :clients, @data.branch.id, Map.put(@client_filters, "new", "1"))} class="work-button work-primary">
             {gettext("Добавить клиента")}
           </.link>
         </:action>
@@ -56,15 +56,12 @@
             </.link>
           </div>
         </div>
-        <.live_component
-          :if={@params["new"] == "1" && manager?(org)}
-          module={CustomerEditor}
-          id={@editor_id}
-          data={@data}
-          actor={@actor}
-          work_token={@work_token}
-          cancel_path={path(org.id, :clients, branch.id, @client_filters)}
-        />
+        <RitmicaWeb.AdminFields.create_dialog :if={@params["new"] == "1" && manager?(org)}
+          id="client-create-dialog" title={gettext("Добавить клиента")} trigger="add-client-trigger"
+          close_path={path(org.id, :clients, branch.id, @client_filters)}>
+          <.live_component module={CustomerEditor} id={@editor_id} data={@data}
+            actor={@actor} work_token={@work_token} cancel_path={path(org.id, :clients, branch.id, @client_filters)} />
+        </RitmicaWeb.AdminFields.create_dialog>
         <p :if={@data.page.rows == []} class="work-card work-empty">{gettext("Клиенты не найдены.")}</p>
         <SaladUI.Card.card :if={@data.page.rows != []} class="work-card ops-table ops-clients">
           <RitmicaWeb.DataTable.table>

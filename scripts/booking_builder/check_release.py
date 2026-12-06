@@ -11,6 +11,7 @@ from base64 import b64encode
 from pathlib import Path
 from urllib.parse import urlparse
 
+from select_field import choose
 from playwright.sync_api import expect, sync_playwright
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -79,7 +80,7 @@ def config(view):
 def embed_code(page, form, mode):
     page.goto(f"{platform}/admin/organizations/{org}/online-booking?form={form}&tab=links")
     expect(page.locator(".phx-connected")).to_be_visible()
-    page.locator("select[name=embed]").select_option(mode)
+    choose(page, "embed", mode)
     field = page.locator("#publication-code")
     expect(field).to_contain_text("embed=" + mode)
     return field.input_value()
@@ -118,16 +119,16 @@ with sync_playwright() as playwright:
 
     if args.channels:
         embed_code(studio, classic["id"], "modal")
-        studio.locator("select[name=corner]").select_option("top-left")
-        studio.locator("select[name=panel]").select_option("left")
-        studio.locator("select[name=language]").select_option("en")
-        studio.locator("select[name=source]").select_option("maps")
+        choose(studio, "corner", "top-left")
+        choose(studio, "panel", "left")
+        choose(studio, "language", "en")
+        choose(studio, "source", "maps")
         snippet = studio.locator("#publication-code")
         expect(snippet).to_contain_text('data-ritmica-panel="left"')
         expect(snippet).to_contain_text("source=maps")
         expect(snippet).to_contain_text("lang=en")
         assert 'data-ritmica-corner="top-left"' in snippet.input_value()
-        studio.locator("select[name=trigger]").select_option("custom")
+        choose(studio, "trigger", "custom")
         expect(snippet).to_contain_text('data-ritmica-style="custom"')
         markup = snippet.input_value()
         button = re.search(r'<button[^>]+data-ritmica-open="[^"]+">.*?</button>', markup).group()

@@ -53,9 +53,10 @@ defmodule RitmicaWeb.PublicPage do
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{name(@form.content, @form.catalog.name)} · {copy(@locale, "Онлайн-запись", "Online booking")}</title>
         <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-icon.svg" />
+        <link rel="stylesheet" href="/work-assets/workplace/filter-bar.css" />
         <link rel="stylesheet" href="/work-assets/public-booking.css" />
         <script :if={@locale == "en"} src="/work-assets/public-booking-en.js" defer></script>
-        <script src="/work-assets/public-booking.js" defer></script>
+        <script type="module" src="/work-assets/public-booking.js"></script>
       </head>
       <body
         class={["booking-body", @mode != "page" && "booking-embedded", @theme["palette"] == "dark" && "booking-dark"]}
@@ -74,13 +75,17 @@ defmodule RitmicaWeb.PublicPage do
             <.brand content={@form.content} name={@form.catalog.name} locale={@locale} branches={@branches} media={@media} interactive />
             <div class="booking-utilities">
               <nav data-booking-navigation aria-label={copy(@locale, "Записи", "Bookings")} hidden></nav>
-              <select class="booking-language" data-booking-language aria-label={copy(@locale, "Язык", "Language")}>
-                <option value="ru" selected={@locale == "ru"}>Русский</option>
-                <option value="en" selected={@locale == "en"}>English</option>
-              </select>
+              <div data-booking-language>
+                <RitmicaWeb.SelectField.select id="booking-language" name="language" label={copy(@locale, "Язык", "Language")}
+                  value={@locale} options={[{"Русский", "ru"}, {"English", "en"}]} />
+              </div>
             </div>
           </div>
           <.catalog_sections content={@form.content} catalog={@form.catalog} locale={@locale} />
+          <template id="booking-seat-picker">
+            <RitmicaWeb.SelectField.select id="booking-seats" name="seats" label={copy(@locale, "Количество мест", "Number of seats")}
+              value="1" options={[{"1", "1"}]} />
+          </template>
           <div id="public-booking" data-mode={@mode} data-api={@api} data-frame-origins={Jason.encode!(Map.get(@form, :frame_ancestors, []))} data-funnel-token={@funnel_token} data-first-step={@first} data-config={Jason.encode!(@browser_form)} data-preview={@preview && Jason.encode!(@preview)}>
             <noscript>{copy(@locale, "Для записи включите JavaScript в браузере.", "Enable JavaScript to book online.")}</noscript>
             <p data-booking-status role="status" aria-live="polite"></p>

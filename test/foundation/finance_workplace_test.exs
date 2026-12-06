@@ -63,7 +63,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
     desk = staff_conn(admin, "desk-loyalty@example.test")
     network = RitmicaWeb.NetworkWorkspace.path(s.org.id, :branches, branch.id)
     assert {:ok, directory, _} = live(conn, network)
-    assert has_element?(directory, "#editor-branch-new")
+    assert has_element?(directory, "#add_branch-trigger")
     settings_path = RitmicaWeb.NetworkWorkspace.path(s.org.id, :settings, branch.id)
     assert {:ok, settings, _} = live(conn, settings_path)
     assert has_element?(settings, "#editor-organization-new")

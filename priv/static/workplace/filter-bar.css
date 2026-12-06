@@ -108,3 +108,12 @@
 @media (max-width: 600px) {
   .work-filter-row > .work-field { flex-basis: 100%; max-width: none; }
 }
+
+.work-filter-select-list[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  overscroll-behavior: contain;
+}
+.work-filter-select-list[popover]:not(:popover-open) { display:none; }

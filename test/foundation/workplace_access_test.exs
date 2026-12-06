@@ -346,7 +346,7 @@ defmodule Ritmica.WorkplaceAccessTest do
     refute has_element?(view, ".journal-add-person")
     refute has_element?(view, ".journal-settings a", "Лист ожидания")
     refute has_element?(view, "nav[aria-label='Вид журнала']")
-    refute has_element?(view, "select[name=payment_status]")
+    refute has_element?(view, "[role=combobox][aria-controls*=payment_status]")
   end
 
   test "an owner opens the first network directly and switches networks from the sidebar" do

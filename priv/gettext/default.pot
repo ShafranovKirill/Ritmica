@@ -11553,3 +11553,90 @@ msgstr ""
 
 msgid "К списку скидок"
 msgstr ""
+
+msgid "Создать филиал"
+msgstr ""
+
+msgid "Паго-Паго"
+msgstr ""
+
+msgid "Гонолулу"
+msgstr ""
+
+msgid "Анкоридж"
+msgstr ""
+
+msgid "Лос-Анджелес"
+msgstr ""
+
+msgid "Денвер"
+msgstr ""
+
+msgid "Чикаго"
+msgstr ""
+
+msgid "Нью-Йорк"
+msgstr ""
+
+msgid "Сантьяго"
+msgstr ""
+
+msgid "Сан-Паулу"
+msgstr ""
+
+msgid "Азорские острова"
+msgstr ""
+
+msgid "Лондон"
+msgstr ""
+
+msgid "Берлин"
+msgstr ""
+
+msgid "Калининград"
+msgstr ""
+
+msgid "Москва"
+msgstr ""
+
+msgid "Самара"
+msgstr ""
+
+msgid "Екатеринбург"
+msgstr ""
+
+msgid "Калькутта"
+msgstr ""
+
+msgid "Катманду"
+msgstr ""
+
+msgid "Омск"
+msgstr ""
+
+msgid "Красноярск"
+msgstr ""
+
+msgid "Иркутск"
+msgstr ""
+
+msgid "Якутск"
+msgstr ""
+
+msgid "Владивосток"
+msgstr ""
+
+msgid "Магадан"
+msgstr ""
+
+msgid "Камчатка"
+msgstr ""
+
+msgid "Тонгатапу"
+msgstr ""
+
+msgid "Киритимати"
+msgstr ""
+
+msgid "Все часовые пояса"
+msgstr ""

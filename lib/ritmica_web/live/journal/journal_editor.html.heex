@@ -57,26 +57,15 @@
             type="time"
             name="entry[time]"
             value={@form["time"]}
-            list={if @mode != "repeat", do: "#{@id}-times"}
             required
           />
         </SaladUI.Label.label>
-        <datalist :if={@mode != "repeat"} id={"#{@id}-times"}>
-          <option :for={slot <- @slots} value={clock(slot.starts_at, @context.branch)}></option>
-        </datalist>
-        <SaladUI.Label.label :if={@mode != "repeat"} class="work-field">
-          <span>{gettext("Исполнитель")}</span>
-          <RitmicaWeb.WorkplaceControls.native_select name="entry[performer]" required>
-            <option value="">{gettext("Выберите исполнителя")}</option>
-            <option
-              :for={person <- people(@context)}
+        <RitmicaWeb.SelectField.select :if={@mode != "repeat"} id="journal-editor-entry-performer" name="entry[performer]" label={gettext("Исполнитель")} required>
+            <:option value="" label={gettext("Выберите исполнителя")} />
+            <:option :for={person <- people(@context)}
               value={person.id}
-              selected={@form["performer"] == to_string(person.id)}
-            >
-              {person.name}
-            </option>
-          </RitmicaWeb.WorkplaceControls.native_select>
-        </SaladUI.Label.label>
+              selected={@form["performer"] == to_string(person.id)} label={person.name} />
+          </RitmicaWeb.SelectField.select>
         <SaladUI.Label.label :if={@mode == "repeat"} class="work-field">
           <span>{gettext("Каждые, недель")}</span>
           <SaladUI.Input.input
@@ -104,32 +93,18 @@
       <div :if={@mode == "move"} class="work-stack">
         <% matching = selected_slots(assigns) %>
         <% offsets = offset_options(assigns) %>
-        <SaladUI.Label.label :if={offsets != []} class="work-field">
-          <span>{gettext("Смещение от UTC")}</span>
-          <RitmicaWeb.WorkplaceControls.native_select name="entry[offset]" required>
-            <option value="">{gettext("Выберите смещение")}</option>
-            <option
-              :for={offset <- offsets}
+        <RitmicaWeb.SelectField.select :if={offsets != []} id="journal-editor-entry-offset" name="entry[offset]" label={gettext("Смещение от UTC")} required>
+            <:option value="" label={gettext("Выберите смещение")} />
+            <:option :for={offset <- offsets}
               value={DateTime.to_iso8601(offset)}
-              selected={@form["offset"] == DateTime.to_iso8601(offset)}
-            >
-              {format_local(offset, @context.branch, "%z")}
-            </option>
-          </RitmicaWeb.WorkplaceControls.native_select>
-        </SaladUI.Label.label>
-        <SaladUI.Label.label :if={@slots != []} class="work-field">
-          <span>{gettext("Свободные начала")}</span>
-          <RitmicaWeb.WorkplaceControls.native_select data-journal-time aria-label={gettext("Выбрать свободное начало")}>
-            <option value="">{gettext("Выберите время")}</option>
-            <option
-              :for={value <- Enum.uniq(Enum.map(@slots, &clock(&1.starts_at, @context.branch)))}
+              selected={@form["offset"] == DateTime.to_iso8601(offset)} label={format_local(offset, @context.branch, "%z")} />
+          </RitmicaWeb.SelectField.select>
+        <RitmicaWeb.SelectField.select :if={@slots != []} id="journal-editor-journal_slot_time" name="journal_slot_time" label={gettext("Свободные начала")} journal_time>
+            <:option value="" label={gettext("Выберите время")} />
+            <:option :for={value <- Enum.uniq(Enum.map(@slots, &clock(&1.starts_at, @context.branch)))}
               value={value}
-              selected={@form["time"] == value}
-            >
-              {value}
-            </option>
-          </RitmicaWeb.WorkplaceControls.native_select>
-        </SaladUI.Label.label>
+              selected={@form["time"] == value} label={value} />
+          </RitmicaWeb.SelectField.select>
         <p :if={@mode == "move"} class="work-hint">
           {gettext("Было")} {format_local(@context.visit.starts_at, @context.branch, "%d.%m.%Y %H:%M")} · {@context.visit.performer.name}{gettext(". Станет")} {@form["day"]} {gettext("в")} {@form["time"]}.
         </p>
@@ -180,13 +155,10 @@
       <input :if={@mode == "complete"} type="hidden" name="entry[confirm]" value="complete" />
 
       <div :if={@mode == "cancel"} class="work-stack">
-        <SaladUI.Label.label class="work-field">
-          <span>{gettext("Инициатор")}</span>
-          <RitmicaWeb.WorkplaceControls.native_select name="entry[initiative]">
-            <option value="studio" selected={@form["initiative"] == "studio"}>{gettext("Студия")}</option>
-            <option value="customer" selected={@form["initiative"] == "customer"}>{gettext("Клиент")}</option>
-          </RitmicaWeb.WorkplaceControls.native_select>
-        </SaladUI.Label.label>
+        <RitmicaWeb.SelectField.select id="journal-editor-entry-initiative" name="entry[initiative]" label={gettext("Инициатор")}>
+            <:option value="studio" selected={@form["initiative"] == "studio"} label={gettext("Студия")} />
+            <:option value="customer" selected={@form["initiative"] == "customer"} label={gettext("Клиент")} />
+          </RitmicaWeb.SelectField.select>
         <p class="work-hint">
           {@context.visit.customer.name} · {format_local(
             @context.visit.starts_at,

@@ -79,16 +79,6 @@ defmodule RitmicaWeb.WorkplaceControls do
     """
   end
 
-  attr(:class, :any, default: nil)
-  attr(:rest, :global, include: ~w(name required disabled multiple size form autocomplete))
-  slot(:inner_block, required: true)
-
-  def native_select(assigns) do
-    ~H"""
-    <select class={TwMerge.merge(["rounded-md border border-input bg-background text-sm", @class])} {@rest}>{render_slot(@inner_block)}</select>
-    """
-  end
-
   # Keep the HTMLDialogElement expected by the modal focus and cancellation hooks.
   attr(:class, :any, default: nil)
   attr(:rest, :global, include: ~w(open))

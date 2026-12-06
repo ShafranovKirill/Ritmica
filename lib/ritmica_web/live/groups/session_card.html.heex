@@ -220,7 +220,7 @@
                       id={"group-correct-attendance-#{row.booking.id}"}>
                       <input type="hidden" name="booking" value={row.booking.id} />
                       <input type="hidden" name="revision" value={row.booking.revision} />
-                      <.field name="attendance" label={gettext("Явка")} type="select"
+                      <.field id={"session-#{row.booking.id}-attendance"} name="attendance" label={gettext("Явка")} type="select"
                         value={if(row.booking.attendance == :arrived, do: :arrived, else: :waiting)}
                         options={[{gettext("Явка подтверждена"), :arrived}, {gettext("Явка не подтверждена"), :waiting}]} />
                       <.field name="reason" label={gettext("Причина исправления")} maxlength="125" required />
@@ -251,7 +251,7 @@
                       <input type="hidden" name="booking" value={row.booking.id} />
                       <input type="hidden" name="revision" value={row.booking.revision} />
                       <.field
-                        name="state"
+                        id={"session-#{row.booking.id}-state"} name="state"
                         label={gettext("Отметка")}
                         type="select"
                         value={row.booking.attendance}

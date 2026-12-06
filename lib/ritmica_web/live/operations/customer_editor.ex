@@ -107,9 +107,9 @@ defmodule RitmicaWeb.OperationsLive.CustomerEditor do
       <p :if={@stale?} class="work-hint">
         {gettext("Текущие данные:")} {@client.name}<span :if={@client.phone}> · {@client.phone}</span> · {person_name(@data.people, @client.performer_id)}
       </p>
-      <form id="customer-editor" data-admin-editor phx-submit="save-client" phx-target={@myself} class="work-card admin-card admin-stack">
+      <form id="customer-editor" data-admin-editor phx-submit="save-client" phx-target={@myself} class={["admin-stack", @client && "work-card admin-card"]}>
         <input type="hidden" name="key" value={@key} />
-        <h3>{if @client, do: gettext("Изменить клиента"), else: gettext("Добавить клиента")}</h3>
+        <h3 :if={@client}>{gettext("Изменить клиента")}</h3>
         <.field name="name" label={gettext("Имя")} maxlength="160" required value={Map.get(@draft, "name", @client && @client.name)} error={@errors["name"]} />
         <.field :if={is_nil(@client) || @data.org.role == :owner || @data.org.view_contacts} name="phone" label={gettext("Телефон")} type="tel" required maxlength="35" placeholder="+7 900 123-45-67" value={Map.get(@draft, "phone", @client && @client.phone)} error={@errors["phone"]} />
         <.field name="performer_id" label={gettext("Исполнитель")} type="select" options={[{gettext("Без назначения"), ""} | options(@data.people)]} value={Map.get(@draft, "performer_id", @client && @client.performer_id)} error={@errors["performer_id"]} />

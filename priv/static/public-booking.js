@@ -1,3 +1,5 @@
+import {positionMenu} from "./workplace/select-menu.js";
+
 (() => {
   const root = document.querySelector("#public-booking");
   if (!root) return;
@@ -146,6 +148,71 @@
   let individualEdit = false;
   let branchView = individual?.branch_view || "list";
 
+  // The public booking page renders the same SaladUI controls without a LiveView socket.
+  function bindSelect(field, onSelect) {
+    const control = field.querySelector(".work-filter-select");
+    const trigger = control.querySelector("[role=combobox]");
+    const list = control.querySelector("[role=listbox]");
+    list.popover = "auto";
+    list.addEventListener("toggle", () => {
+      const shown = list.matches(":popover-open");
+      control.dataset.state = shown ? "open" : "closed";
+      trigger.setAttribute("aria-expanded", String(shown));
+    });
+    function open(value) {
+      control.dataset.state = value ? "open" : "closed";
+      trigger.setAttribute("aria-expanded", String(value));
+      if (value) {
+        list.showPopover();
+        positionMenu(trigger, list);
+        list.querySelector("input:checked")?.focus({preventScroll:true});
+      } else if (list.matches(":popover-open")) {
+        list.hidePopover();
+      }
+    }
+    function sync(value) {
+      for (const option of list.querySelectorAll("[role=option]")) {
+        const input = option.querySelector("input");
+        input.checked = input.value === value;
+        option.setAttribute("aria-selected", String(input.checked));
+        if (input.checked) trigger.querySelector(".select-value").dataset.content = option.dataset.filterSelectOption;
+      }
+    }
+    trigger.addEventListener("click", () => open(control.dataset.state !== "open"));
+    control.addEventListener("keydown", event => {
+      if (event.key === "ArrowDown" && event.target === trigger) {
+        event.preventDefault();
+        open(true);
+      } else if (event.key === "Escape" || (event.key === "Tab" && control.dataset.state === "open")) {
+        open(false);
+        trigger.focus();
+      } else if (event.key === "Enter" && event.target.matches("input")) {
+        event.preventDefault();
+        event.target.click();
+      }
+    });
+    list.addEventListener("click", event => {
+      const option = event.target.closest("[role=option]");
+      if (!option) return;
+      if (!event.target.matches("input")) event.preventDefault();
+      const value = option.dataset.value;
+      sync(value);
+      open(false);
+      trigger.focus();
+      onSelect(value);
+    });
+    list.addEventListener("change", event => {
+      // Arrow keys can change a radio without generating a click.
+      if (control.dataset.state === "open") {
+        sync(event.target.value);
+        open(false);
+        trigger.focus();
+        onSelect(event.target.value);
+      }
+    });
+    return sync;
+  }
+
   const languageControl = document.querySelector("[data-booking-language]");
   const languageStateKey = languageKey + ":switch";
   let languageState;
@@ -157,10 +224,10 @@
         languageState.expires < Date.now()) languageState = null;
   } catch { /* The form still opens with its configured defaults. */ }
 
-  languageControl?.addEventListener("change", () => {
-    const language = languageControl.value;
+  const syncLanguage = languageControl && bindSelect(languageControl, language => {
+    if (language === locale) return;
     if (pendingActions || ["login", "history-edit", "payment", "success"].includes(currentStep)) {
-      languageControl.value = locale;
+      syncLanguage(locale);
       return;
     }
     languageURL.searchParams.set("lang", language);
@@ -175,7 +242,7 @@
         funnelToken, funnelSteps: [...funnelSteps]
       }));
     } catch {
-      languageControl.value = locale;
+      syncLanguage(locale);
       setStatus(t("Не удалось сохранить выбор для переключения языка."));
       return;
     }
@@ -662,15 +729,41 @@
         stage.querySelector(`[data-group-session="${row.session_id}"] button`)?.focus({preventScroll: true});
       }, {disabled: !picked && (row.remaining < 1 || !compatible || selected.length >= conditional.max_dates),
         "aria-pressed": picked ? "true" : "false"});
-    const seats = picked && row.remaining > 0 && conditional.max_seats > 1 &&
-      node("select", {}, Array.from({length: Math.min(conditional.max_seats, row.remaining)}, (_, index) =>
-        node("option", {value: index + 1, selected: picked.seats === index + 1}, [String(index + 1)])));
-    if (seats) seats.addEventListener("change", event => {
-      picked.seats = Number(event.target.value);
-      renderGroupWeek();
-      stage.querySelector(`[data-group-session="${row.session_id}"] select`)?.focus({preventScroll: true});
-    });
-    return node("div", {class: "booking-stack", "data-group-session": row.session_id}, [button, seats && node("label", {class: "booking-field booking-seats"}, [t("Количество мест "), seats])]);
+    let seats;
+    if (picked && row.remaining > 0 && conditional.max_seats > 1) {
+      seats = document.getElementById("booking-seat-picker").content.firstElementChild.cloneNode(true);
+      const id = "booking-seats-" + row.session_id;
+      const control = seats.querySelector(".work-filter-select");
+      const trigger = seats.querySelector("[role=combobox]");
+      const list = seats.querySelector("[role=listbox]");
+      const label = seats.firstElementChild;
+      label.id = id + "-label";
+      control.id = id;
+      list.id = id + "-content";
+      trigger.setAttribute("aria-labelledby", label.id);
+      trigger.setAttribute("aria-controls", list.id);
+      list.setAttribute("aria-labelledby", label.id);
+      list.querySelectorAll("[tabindex][aria-hidden=true]").forEach(node => node.remove());
+      const sample = list.querySelector("[role=option]");
+      const parent = sample.parentElement;
+      sample.remove();
+      for (let count = 1; count <= Math.min(conditional.max_seats, row.remaining); count++) {
+        const option = sample.cloneNode(true);
+        const input = option.querySelector("input");
+        input.name = id;
+        input.value = String(count);
+        option.dataset.filterSelectOption = option.dataset.value = String(count);
+        option.lastElementChild.textContent = String(count);
+        parent.append(option);
+      }
+      const sync = bindSelect(seats, value => {
+        picked.seats = Number(value);
+        renderGroupWeek();
+        document.getElementById(id)?.querySelector("[role=combobox]")?.focus({preventScroll: true});
+      });
+      sync(String(picked.seats));
+    }
+    return node("div", {class: "booking-stack", "data-group-session": row.session_id}, [button, seats]);
   }
 
   function selectionTotal() {

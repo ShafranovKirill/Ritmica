@@ -55,7 +55,6 @@ defmodule RitmicaWeb.OperatorLive do
            Organization.block_keys(),
            &{to_string(&1), Keyword.fetch!(localized_blocks(), &1)}
          ),
-       zones: AdminFields.zones(),
        finish_key: Workplace.random_token()
      )}
   end

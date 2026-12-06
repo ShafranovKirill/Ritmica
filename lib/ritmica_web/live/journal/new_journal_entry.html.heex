@@ -26,13 +26,10 @@
       <input type="hidden" name="key" value={@key} />
       <section class="booking-section booking-time" id={"#{@id}-panel-time"} data-booking-panel="time" aria-labelledby="booking-time-heading">
         <h3 id="booking-time-heading">{gettext("Детали записи")}</h3>
-        <SaladUI.Label.label class="work-field">
-          <span>{gettext("Сотрудник")}</span>
-          <RitmicaWeb.WorkplaceControls.native_select name="entry[performer]" required>
-            <option value="">{gettext("Выберите сотрудника")}</option>
-            <option :for={person <- people(@context)} value={person.id} selected={@form["performer"] == to_string(person.id)}>{person.name}</option>
-          </RitmicaWeb.WorkplaceControls.native_select>
-        </SaladUI.Label.label>
+        <RitmicaWeb.SelectField.select id="new-journal-entry-entry-performer" name="entry[performer]" label={gettext("Сотрудник")} required>
+            <:option value="" label={gettext("Выберите сотрудника")} />
+            <:option :for={person <- people(@context)} value={person.id} selected={@form["performer"] == to_string(person.id)} label={person.name} />
+          </RitmicaWeb.SelectField.select>
         <SaladUI.Label.label class="work-field">
           <span>{gettext("Дата")}</span>
           <SaladUI.Input.input type="date" name="entry[day]" value={@form["day"]} required />
@@ -40,11 +37,8 @@
         <div class="booking-clock">
           <SaladUI.Label.label class="work-field">
             <span>{gettext("Начало")}</span>
-            <SaladUI.Input.input type="time" name="entry[time]" value={@form["time"]} list={"#{@id}-times"} required />
+            <SaladUI.Input.input type="time" name="entry[time]" value={@form["time"]} required />
           </SaladUI.Label.label>
-          <datalist id={"#{@id}-times"}>
-            <option :for={slot <- @slots} value={clock(slot.starts_at, @context.branch)}></option>
-          </datalist>
           <SaladUI.Label.label :if={@mode == "break"} class="work-field">
             <span>{gettext("Окончание")}</span>
             <SaladUI.Input.input type="time" name="entry[end]" value={@form["end"]} required />
@@ -55,24 +49,18 @@
           </div>
         </div>
         <% offsets = offset_options(assigns) %>
-        <SaladUI.Label.label :if={offsets != []} class="work-field">
-          <span>{gettext("Смещение от UTC")}</span>
-          <RitmicaWeb.WorkplaceControls.native_select name="entry[offset]" required>
-            <option value="">{gettext("Выберите смещение")}</option>
-            <option :for={offset <- offsets} value={DateTime.to_iso8601(offset)} selected={@form["offset"] == DateTime.to_iso8601(offset)}>{format_local(offset, @context.branch, "%z")}</option>
-          </RitmicaWeb.WorkplaceControls.native_select>
-        </SaladUI.Label.label>
+        <RitmicaWeb.SelectField.select :if={offsets != []} id="new-journal-entry-entry-offset" name="entry[offset]" label={gettext("Смещение от UTC")} required>
+            <:option value="" label={gettext("Выберите смещение")} />
+            <:option :for={offset <- offsets} value={DateTime.to_iso8601(offset)} selected={@form["offset"] == DateTime.to_iso8601(offset)} label={format_local(offset, @context.branch, "%z")} />
+          </RitmicaWeb.SelectField.select>
         <p :if={selected_slot && (selected_slot.buffer_before_minutes > 0 || selected_slot.buffer_after_minutes > 0)} class="work-hint">
           {gettext("Буфер до и после услуги ·")} {selected_slot.buffer_before_minutes} / {selected_slot.buffer_after_minutes} {gettext("мин")}
         </p>
         <p :if={@mode == "book" && @form["service"] not in [nil, ""] && @form["performer"] not in [nil, ""] && !selected_slot} class="booking-unavailable" role="status">{gettext("На это время нет свободного окна.")}</p>
-        <SaladUI.Label.label :if={@mode == "book" && @slots != [] && !selected_slot} class="work-field">
-          <span>{gettext("Свободное время")}</span>
-          <RitmicaWeb.WorkplaceControls.native_select data-journal-time aria-label={gettext("Выбрать свободное начало")}>
-            <option value="">{gettext("Выберите время")}</option>
-            <option :for={start <- Enum.uniq_by(@slots, &clock(&1.starts_at, @context.branch))} value={clock(start.starts_at, @context.branch)}>{clock(start.starts_at, @context.branch)}</option>
-          </RitmicaWeb.WorkplaceControls.native_select>
-        </SaladUI.Label.label>
+        <RitmicaWeb.SelectField.select :if={@slots != []} id="new-journal-entry-journal_slot_time" name="journal_slot_time" label={gettext("Свободное время")} journal_time>
+            <:option value="" label={gettext("Выберите время")} />
+            <:option :for={start <- Enum.uniq_by(@slots, &clock(&1.starts_at, @context.branch))} value={clock(start.starts_at, @context.branch)} label={clock(start.starts_at, @context.branch)} />
+          </RitmicaWeb.SelectField.select>
         <SaladUI.Label.label :if={@mode == "book"} class="work-field booking-comment">
           <span>{gettext("Комментарий к записи")}</span>
           <RitmicaWeb.WorkplaceControls.textarea name="entry[comment]" rows="3" maxlength="5000" value={@form["comment"]} />

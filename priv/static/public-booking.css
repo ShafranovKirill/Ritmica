@@ -388,3 +388,19 @@ button.booking-choice:enabled:not([aria-pressed="true"]):hover { background: var
 .booking-brand-name:hover { text-decoration: underline; }
 
 .booking-page .ritmica-field-error { margin: 0; color: var(--booking-error); font-size: .875rem; line-height: 1.4; }
+
+
+.booking-body .work-filter-select {
+  --surface: var(--booking-surface);
+  --ink: var(--booking-text);
+  --border: var(--booking-control-border);
+  --muted: var(--booking-muted);
+  --background: var(--booking-field);
+  --focus: var(--booking-focus);
+  --hover: var(--booking-soft);
+  --radius: .5rem;
+}
+.booking-body .work-filter-select .work-filter-select-trigger,
+.booking-body .work-filter-select .work-filter-select-option { font: inherit; }
+.booking-body [data-booking-language] { min-width: 7rem; }
+.booking-body [data-booking-language] .work-field > span:first-child { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }

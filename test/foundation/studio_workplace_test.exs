@@ -217,6 +217,7 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert {:ok, team, _} = live(conn, network_team)
 
+    team |> element("#add_performer-trigger") |> render_click()
     team |> form("#editor-performer-new", %{"name" => "Мария Тренер"}) |> render_submit()
     assert render(team) =~ "Мария Тренер"
 
@@ -270,6 +271,15 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert {:ok, [%{account_id: ^linked}]} = Ritmica.Catalog.list_performers(s.owner.id, org)
 
     assert {:ok, service_view, _} = live(conn, "/admin/organizations/#{org}/network/services")
+    refute has_element?(service_view, "dialog")
+    render_click(element(service_view, "#add_category-trigger"))
+    render_submit(form(service_view, "#editor-category-new", %{name: "Разминка"}))
+    refute has_element?(service_view, "dialog")
+    assert has_element?(service_view, ".admin-detail summary", "Разминка")
+    render_click(element(service_view, "#add_service-trigger"))
+    assert has_element?(service_view, "dialog #editor-service-new")
+    render_click(element(service_view, "dialog [data-group-close]"))
+    refute has_element?(service_view, "dialog")
     assignment = "#editor-service-assignments-#{s.service.id}"
     service_view |> form(assignment, %{"branch_ids" => [to_string(branch)]}) |> render_submit()
     service_view |> form(assignment) |> render_submit()

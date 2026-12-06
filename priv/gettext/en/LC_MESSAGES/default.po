@@ -6641,3 +6641,90 @@ msgstr "Back to campaign"
 
 msgid "К списку скидок"
 msgstr "Back to discounts"
+
+msgid "Создать филиал"
+msgstr "Create branch"
+
+msgid "Паго-Паго"
+msgstr "Pago Pago"
+
+msgid "Гонолулу"
+msgstr "Honolulu"
+
+msgid "Анкоридж"
+msgstr "Anchorage"
+
+msgid "Лос-Анджелес"
+msgstr "Los Angeles"
+
+msgid "Денвер"
+msgstr "Denver"
+
+msgid "Чикаго"
+msgstr "Chicago"
+
+msgid "Нью-Йорк"
+msgstr "New York"
+
+msgid "Сантьяго"
+msgstr "Santiago"
+
+msgid "Сан-Паулу"
+msgstr "Sao Paulo"
+
+msgid "Азорские острова"
+msgstr "Azores"
+
+msgid "Лондон"
+msgstr "London"
+
+msgid "Берлин"
+msgstr "Berlin"
+
+msgid "Калининград"
+msgstr "Kaliningrad"
+
+msgid "Москва"
+msgstr "Moscow"
+
+msgid "Самара"
+msgstr "Samara"
+
+msgid "Екатеринбург"
+msgstr "Yekaterinburg"
+
+msgid "Калькутта"
+msgstr "Kolkata"
+
+msgid "Катманду"
+msgstr "Kathmandu"
+
+msgid "Омск"
+msgstr "Omsk"
+
+msgid "Красноярск"
+msgstr "Krasnoyarsk"
+
+msgid "Иркутск"
+msgstr "Irkutsk"
+
+msgid "Якутск"
+msgstr "Yakutsk"
+
+msgid "Владивосток"
+msgstr "Vladivostok"
+
+msgid "Магадан"
+msgstr "Magadan"
+
+msgid "Камчатка"
+msgstr "Kamchatka"
+
+msgid "Тонгатапу"
+msgstr "Tongatapu"
+
+msgid "Киритимати"
+msgstr "Kiritimati"
+
+msgid "Все часовые пояса"
+msgstr "All time zones"

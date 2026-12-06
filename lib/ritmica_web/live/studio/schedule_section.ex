@@ -305,9 +305,9 @@ defmodule RitmicaWeb.StudioLive.ScheduleSection do
 
   defp schedule_fields(assigns) do
     ~H"""
-    <.field name="kind" label={gettext("Правило")} type="select" options={kinds()} value={value(@values, @rule, "kind") || :shift} error={@errors["kind"]} />
+    <.field id={"schedule-#{(@rule && @rule.id) || :new}-kind"} name="kind" label={gettext("Правило")} type="select" options={kinds()} value={value(@values, @rule, "kind") || :shift} error={@errors["kind"]} />
     <.field name="day" label={gettext("Дата")} type="date" value={selected(@values, "day", if(@rule, do: @rule.day, else: @day))} error={@errors["day"]} />
-    <.field name="weekday" label={gettext("Или повторять по дням недели")} type="select" options={[{gettext("Без повтора"), ""} | weekdays()]} value={value(@values, @rule, "weekday")} error={@errors["weekday"]} />
+    <.field id={"schedule-#{(@rule && @rule.id) || :new}-weekday"} name="weekday" label={gettext("Или повторять по дням недели")} type="select" options={[{gettext("Без повтора"), ""} | weekdays()]} value={value(@values, @rule, "weekday")} error={@errors["weekday"]} />
     <div :if={to_string(value(@values, @rule, "kind")) != "closed"} class="admin-filters">
       <.field name="starts_at" label={gettext("Начало")} type="time" value={hour(value(@values, @rule, "starts_at"))} error={@errors["starts_at"]} />
       <.field name="ends_at" label={gettext("Окончание")} type="time" value={hour(value(@values, @rule, "ends_at"))} error={@errors["ends_at"]} />

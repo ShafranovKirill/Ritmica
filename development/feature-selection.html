@@ -46,6 +46,7 @@ header p, .help { color: var(--muted); margin: 0; }
 .search-tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .search, .score-filter { min-width: 0; padding: 8px 11px; border: 1px solid #b8c9d0; border-radius: 8px; background: var(--surface); color: var(--ink); }
 .search { width: min(100%, 235px); }
+.score-filter { display:flex; flex-wrap:wrap; gap:.3rem .8rem; margin:0; }
 .scale { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 12px 0 0; color: var(--muted); font-size: .875rem; }
 .scale strong { color: var(--ink); }
 .scale-key { white-space: nowrap; }
@@ -138,14 +139,14 @@ textarea { width: 100%; background: var(--surface); border: 1px solid #b8c9d0; b
         <div class="search-tools">
           <label class="visually-hidden" for="search">Поиск по функциям</label>
           <input class="search" id="search" type="search" placeholder="Название или код">
-          <label class="visually-hidden" for="score-filter">Фильтр по специфичности</label>
-          <select class="score-filter" id="score-filter">
-            <option value="all">Любая специфичность</option>
-            <option value="base">0–2 · Почти всем</option>
-            <option value="common">3–5 · Зависит от бизнеса</option>
-            <option value="special">6–7 · Для отдельных процессов</option>
-            <option value="rare">8–10 · Редкие сценарии</option>
-          </select>
+          <fieldset id="score-filter" class="score-filter">
+            <legend>Специфичность</legend>
+            <label><input type="radio" name="score" value="all" checked> Любая специфичность</label>
+            <label><input type="radio" name="score" value="base"> 0–2 · Почти всем</label>
+            <label><input type="radio" name="score" value="common"> 3–5 · Зависит от бизнеса</label>
+            <label><input type="radio" name="score" value="special"> 6–7 · Для отдельных процессов</label>
+            <label><input type="radio" name="score" value="rare"> 8–10 · Редкие сценарии</label>
+          </fieldset>
         </div>
       </div>
       <div class="scale" aria-label="Как читать оценку">
@@ -1033,7 +1034,7 @@ for (const [key, label] of Object.entries({ ...choices, pending: "Без реш�
 
 function applyFilters() {
   const terms = ui.search.value.toLocaleLowerCase("ru").trim().split(/\s+/).filter(Boolean);
-  const band = ui.scoreFilter.value;
+  const band = ui.scoreFilter.querySelector("input:checked").value;
   let visible = 0;
   for (const { element, group, members } of groupViews) {
     const inCategory = category === "all" || group.category === category;

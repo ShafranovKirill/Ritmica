@@ -20,6 +20,25 @@ defmodule RitmicaWeb.AdminFields do
     """
   end
 
+  attr(:id, :string, required: true)
+  attr(:title, :string, required: true)
+  attr(:trigger, :string, required: true)
+  attr(:close_path, :string, required: true)
+  slot(:inner_block, required: true)
+
+  def create_dialog(assigns) do
+    ~H"""
+    <RitmicaWeb.WorkplaceControls.dialog id={@id} phx-hook="GroupSheet" class="work-card work-confirm studio-create-dialog"
+      aria-labelledby={@id <> "-title"} data-return-focus={@trigger}>
+      <header class="studio-create-dialog-header">
+        <h2 id={@id <> "-title"}>{@title}</h2>
+        <.link patch={@close_path} replace data-group-close aria-label={gettext("Закрыть")} class="journal-control journal-icon-control">×</.link>
+      </header>
+      {render_slot(@inner_block)}
+    </RitmicaWeb.WorkplaceControls.dialog>
+    """
+  end
+
   attr(:name, :string, required: true)
   attr(:label, :string, required: true)
   attr(:value, :any, default: nil)
@@ -48,17 +67,14 @@ defmodule RitmicaWeb.AdminFields do
       )
 
     ~H"""
-    <SaladUI.Label.label class="work-field">
+    <RitmicaWeb.SelectField.select :if={@type == "select"} id={@rest[:id] || "field-" <> String.replace(@name, ~r/[^a-zA-Z0-9_-]+/, "-")} name={@name}
+      label={@label} value={@value} options={@options} required={!!@rest[:required]} error={@error} hint_id={@hint_id} />
+    <SaladUI.Label.label :if={@type != "select"} class="work-field">
       <span>{@label}</span>
       <SaladUI.Textarea.textarea :if={@type == "textarea"} name={@name} value={@value} aria-label={@error && @label} aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />
-      <RitmicaWeb.WorkplaceControls.native_select :if={@type == "select"} name={@name} aria-label={@error && @label} aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest}>
-        <option :for={{label, value} <- @options} value={value} selected={to_string(@value) == to_string(value)}>
-          {label}
-        </option>
-      </RitmicaWeb.WorkplaceControls.native_select>
       <SaladUI.Input.input :if={@type not in ["textarea", "select"]} type={@type} name={@name} value={@value} aria-label={@error && @label} aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />
     </SaladUI.Label.label>
-    <RitmicaWeb.WorkplaceControls.field_error :if={@error} id={@error_id}>{@error}</RitmicaWeb.WorkplaceControls.field_error>
+    <RitmicaWeb.WorkplaceControls.field_error :if={@type != "select" && @error} id={@error_id}>{@error}</RitmicaWeb.WorkplaceControls.field_error>
     """
   end
 

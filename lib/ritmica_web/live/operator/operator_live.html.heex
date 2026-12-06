@@ -113,18 +113,12 @@
             <.contact_fields values={@values} errors={@errors} />
           <% 2 -> %>
             <p class="work-hint">{gettext("Приглашение отправится на почту владельца.")}</p>
-            <.field
-              :for={{name, label, type} <- cabinet_fields()}
-              name={name}
-              label={label}
-              type={type}
-              list={if name == "time_zone", do: "operator-zones"}
-              value={@values[name]}
-              error={@errors[cabinet_error_key(name)]}
-            />
-            <datalist id="operator-zones">
-              <option :for={zone <- @zones} value={zone}></option>
-            </datalist>
+            <%= for {name, label, type} <- cabinet_fields() do %>
+              <.live_component :if={name == "time_zone"} module={RitmicaWeb.TimeZoneField} id="operator-branch-zone"
+                value={@values[name]} error={@errors[cabinet_error_key(name)]} />
+              <.field :if={name != "time_zone"} name={name} label={label} type={type}
+                value={@values[name]} error={@errors[cabinet_error_key(name)]} />
+            <% end %>
           <% 3 -> %>
             <.block_fields blocks={@blocks} selected={@values["blocks"] || []} />
             <div class="admin-row">

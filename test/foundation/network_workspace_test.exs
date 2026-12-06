@@ -12,6 +12,21 @@ defmodule Ritmica.NetworkWorkspaceTest do
   @endpoint RitmicaWeb.Endpoint
   setup do: capture_workplace_mail()
 
+  test "application templates and scripts use the shared dropdown component" do
+    source_files =
+      Path.wildcard("lib/ritmica_web/**/*.{ex,heex}") ++
+        Path.wildcard("assets/**/*.js") ++
+        (Path.wildcard("priv/static/**/*.js") -- Path.wildcard("priv/static/vendor/**/*.js"))
+
+    native_dropdown =
+      ~r/<(?:select|datalist)\b|(?:createElement|node)\s*\(\s*["'](?:select|datalist)["']/i
+
+    for path <- source_files do
+      refute File.read!(path) =~ native_dropdown,
+             "Use RitmicaWeb.SelectField for dropdowns in #{path}"
+    end
+  end
+
   test "workspace targets preserve the source while the network report is scoped independently" do
     operator = operator()
     a = business(operator, "first-network")
@@ -100,20 +115,43 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert {:ok, denied, _} = live(conn, FinanceLive.catalog_path(b_id, "pass", nil))
     refute has_element?(denied, "#finance-open-type")
 
+    refute has_element?(picker, "#editor-branch-new")
+    render_click(element(picker, "#add_branch-trigger"))
+    assert has_element?(picker, "dialog #editor-branch-new")
+
+    assert has_element?(
+             picker,
+             "[data-field-name=time_zone] [aria-selected=true]",
+             "GMT+03:00 · Москва"
+           )
+
+    render_click(element(picker, "button", "Все часовые пояса"))
+
+    assert has_element?(
+             picker,
+             "[data-field-name=time_zone] [data-value='Australia/Eucla']",
+             "GMT+08:45"
+           )
+
     assert render_submit(form(picker, "#editor-branch-new", %{name: "", time_zone: "UTC"})) =~
              "aria-invalid"
 
-    render_submit(form(picker, "#editor-branch-new", %{name: "New branch", time_zone: "UTC"}))
+    render_submit(
+      form(picker, "#editor-branch-new", %{name: "New branch", time_zone: "Australia/Eucla"})
+    )
 
     assert {:ok, branches} = Organizations.list_branches(a.owner.id, b_id)
     created = Enum.find(branches, &(&1.name == "New branch"))
+    assert created.time_zone == "Australia/Eucla"
 
     assert has_element?(
              picker,
              "main a[href='#{JournalPaths.journal_path(b_id, created.id, %{})}']",
-             created.name
+             "Перейти"
            )
 
+    refute has_element?(picker, "#branch-create-dialog")
+    assert has_element?(picker, "main li strong", created.name)
     assert has_element?(picker, "[role=status]", "Сохранено.")
   end
 

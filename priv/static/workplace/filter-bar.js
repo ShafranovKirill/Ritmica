@@ -1,3 +1,5 @@
+import {positionMenu} from "./select-menu.js";
+
 function dateLabel(value) {
   return value.split("-").reverse().join(".");
 }
@@ -6,6 +8,9 @@ export const filterSelect = {
   mounted() {
     this.trigger = this.el.querySelector("[role=combobox]");
     this.list = this.el.querySelector("[role=listbox]");
+    this.place = event => {
+      if (this.list.matches(":popover-open") && !(event.target instanceof Node && this.list.contains(event.target))) positionMenu(this.trigger, this.list);
+    };
     this.onChange = () => this.updated();
     this.onInvalid = () => {
       if (this.el.dataset.state === "closed") this.trigger.click();
@@ -52,14 +57,28 @@ export const filterSelect = {
     const open = this.el.dataset.state === "open";
     this.trigger.setAttribute("aria-expanded", String(open));
     const focusInList = this.list.contains(document.activeElement);
+    if (open && !this.list.matches(":popover-open")) {
+      this.list.showPopover();
+      positionMenu(this.trigger, this.list);
+      window.addEventListener("resize", this.place);
+      document.addEventListener("scroll", this.place, true);
+    } else if (!open && this.list.matches(":popover-open")) {
+      this.list.hidePopover();
+      window.removeEventListener("resize", this.place);
+      document.removeEventListener("scroll", this.place, true);
+    }
     if (open && !focusInList) {
-      (this.list.querySelector("input:checked") || this.list.querySelector("input"))?.focus({preventScroll: true});
+      const current = this.list.querySelector("input:checked") || this.list.querySelector("input");
+      current?.focus({preventScroll: true});
+      current?.closest("[role=option]")?.scrollIntoView({block: "nearest"});
     } else if (!open && focusInList) {
       this.trigger.focus();
     }
   },
 
   destroyed() {
+    window.removeEventListener("resize", this.place);
+    document.removeEventListener("scroll", this.place, true);
     this.observer.disconnect();
     this.el.removeEventListener("invalid", this.onInvalid, true);
     this.el.removeEventListener("change", this.onChange);

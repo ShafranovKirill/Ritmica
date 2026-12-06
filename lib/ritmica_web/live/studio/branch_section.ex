@@ -15,17 +15,7 @@ defmodule RitmicaWeb.StudioLive.BranchSection do
   attr(:context, :map, required: true)
   attr(:params, :map, required: true)
   attr(:mode, :atom, required: true)
-  attr(:zones, :list, required: true)
   def section(assigns), do: branch_section(assigns)
-
-  defp localized_branch_fields(),
-    do: [
-      {"name", gettext("Название"), "text"},
-      {"time_zone", gettext("Часовой пояс IANA"), "text"},
-      {"address", gettext("Адрес"), "text"}
-    ]
-
-  defp branch_fields, do: localized_branch_fields()
 
   defp save_branch(actor, org, branch, params) do
     attrs = Map.take(params, ~w(name address time_zone))

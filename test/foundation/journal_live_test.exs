@@ -101,7 +101,7 @@ defmodule Ritmica.JournalLiveTest do
     conn = staff_conn(first, "first-desk@example.test")
     assert {:ok, view, _} = live(conn, journal)
     assert has_element?(view, "#open-visit-#{id}")
-    refute has_element?(view, "select[name=payment_status]")
+    refute has_element?(view, "[role=combobox][aria-controls*=payment_status]")
 
     visit =
       "/admin/organizations/#{s.org.id}/visits/#{id}?day=#{day}&performer=#{trainer.id}&view=week"
@@ -681,7 +681,7 @@ defmodule Ritmica.JournalLiveTest do
 
       view |> element(".journal-sales [phx-value-kind='#{kind}']") |> render_click()
       view |> element("#journal-sale-dialog [phx-click=prepare]") |> render_click()
-      assert has_element?(view, "#journal-sale-dialog[open] option[value='#{s.customer.id}']")
+      assert has_element?(view, "#journal-sale-dialog[open] [role=option][data-value='#{s.customer.id}']")
 
       view
       |> form("#journal-sale-dialog form", %{type: type, customer: s.customer.id})

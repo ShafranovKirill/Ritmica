@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlparse
 
+from select_field import choose
 from playwright.sync_api import expect, sync_playwright
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -169,14 +170,14 @@ with sync_playwright() as playwright:
         frame = page.frame_locator(".publication-preview-device iframe")
         expect(frame.get_by_text("Предпросмотр · запись не создаётся")).to_be_visible()
         for kind, width in [("desktop", 1280), ("phone", 390), ("inline", 340), ("modal", 480)]:
-            page.locator("select[name=container]").select_option(kind)
+            choose(page, "container", kind)
             expect(page.locator(".publication-preview-device iframe")).to_have_css("width", f"{width}px")
             expect(frame.locator(".booking-photo-band img")).to_be_visible()
             assert frame.locator("html").evaluate("(el) => el.clientWidth") == width
             assert frame.locator(".booking-photo-band img").evaluate("(el) => el.decode().then(() => el.naturalWidth)")
             page.locator(".publication-preview-scroll").screenshot(path=args.work / f"preview-{width}.png")
 
-        page.locator("select[name=example]").select_option("empty")
+        choose(page, "example", "empty")
         expect(frame.locator("#public-booking")).to_have_attribute("data-preview", re.compile("empty"))
         frame.get_by_role("button", name="Выбрать услугу").click()
         frame.get_by_role("button", name=re.compile(r"^Pilates")).click()
@@ -185,7 +186,7 @@ with sync_playwright() as playwright:
 
         requests = []
         page.on("request", lambda request: requests.append(request.url) if request.method == "POST" else None)
-        page.locator("select[name=example]").select_option("conflict")
+        choose(page, "example", "conflict")
         expect(frame.locator("#public-booking")).to_have_attribute("data-preview", re.compile("conflict"))
         contact(frame)
         frame.get_by_role("button", name="Подтвердить запись").click()
@@ -195,7 +196,7 @@ with sync_playwright() as playwright:
         frame.get_by_role("button", name="Подтвердить запись").click()
         expect(frame.get_by_role("heading", name="Демонстрационная запись подтверждена")).to_be_visible()
 
-        page.locator("select[name=example]").select_option("payment")
+        choose(page, "example", "payment")
         expect(frame.locator("#public-booking")).to_have_attribute("data-preview", re.compile("payment"))
         contact(frame, by_service=True)
         frame.get_by_role("button", name="Подтвердить запись").click()

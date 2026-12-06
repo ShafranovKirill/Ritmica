@@ -26,18 +26,9 @@
             <span aria-hidden="true">←</span> {gettext("Назад к настройкам")}
           </.link>
         </:action>
-        <:action :for={{label, detail} <- create_action(@data)} :if={@data.section != "branches" or @live_action == :network_branches}>
-          <SaladUI.Button.button
-            type="button"
-            class="work-button work-primary"
-            aria-controls={detail}
-            phx-click={
-              Phoenix.LiveView.JS.set_attribute({"open", ""}, to: "##{detail}")
-              |> Phoenix.LiveView.JS.focus_first(to: "##{detail} form")
-            }
-          >
-            {label}
-          </SaladUI.Button.button>
+        <:action :for={{label, key} <- create_actions(@data)}>
+          <.link id={key <> "-trigger"} class={["work-button", if(key == "add_category" && @data.categories != [], do: "work-outline", else: "work-primary")]}
+            aria-haspopup="dialog" patch={dialog_path(@data, @params, key)}>{label}</.link>
         </:action>
       </RitmicaWeb.AdminFields.page_header>
 
@@ -89,9 +80,9 @@
             params={@params}
             context={editor_context(assigns)}
             mode={@live_action}
-            zones={@zones}
           />
           <TeamSection.section
+            params={@params}
             :if={@live_action == :network_team}
             data={@data}
             context={editor_context(assigns)}

@@ -188,7 +188,12 @@ ritmica-rail-toggle { display:inline-flex; flex:none; }
 .studio-settings-card a { padding: .65rem .4rem; border-radius: .4rem; color: var(--muted); }
 .studio-settings-card a:is(:hover, :focus-visible) { background: var(--hover); color: var(--ink); }
 .studio-branch-directory { grid-column:1/-1; width:100%; max-width:50rem; }
-.studio-branch-directory .work-choice-list { max-width:none; }
-.studio-branch-directory .work-choice-list li { display:flex; flex-wrap:wrap; align-items:center; }
-.studio-branch-directory .work-choice-list li > :first-child { flex:1 1 16rem; }
-.studio-branch-directory .work-choice-list li > :last-child { font-size:.875rem; }
+.studio-branch-list { list-style:none; margin:0; padding:0; }
+.studio-branch-list li { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem 1rem; padding:.85rem 0; }
+.studio-branch-list li + li { border-top:1px solid var(--border); }
+.studio-branch-list strong { overflow-wrap:anywhere; }
+.studio-create-dialog { width:min(42rem,calc(100vw - 2rem)); max-height:calc(100dvh - 2rem); margin:auto; padding:clamp(1rem, 3vw, 2rem); overflow:auto; }
+.studio-time-zone > button { margin-top:.4rem; padding:.2rem 0; border:0; background:transparent; color:var(--muted); font:inherit; font-size:.85rem; cursor:pointer; }
+.studio-time-zone > button:hover { color:var(--ink); text-decoration:underline; }
+.studio-create-dialog-header { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:1.5rem; }
+.studio-create-dialog form > button { justify-self:end; margin-top:.5rem; }

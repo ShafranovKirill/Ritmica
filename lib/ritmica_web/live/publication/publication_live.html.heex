@@ -118,12 +118,9 @@
           </nav>
 
           <form :if={@data.editor && @data.page} id="publication-section-picker" class="publication-section-picker" phx-change="editor-section">
-            <SaladUI.Label.label class="work-field">
-              <span>{gettext("Раздел настроек")}</span>
-              <RitmicaWeb.WorkplaceControls.native_select name="section">
-                <option :for={{key, title} <- editor_tabs(@live_action)} value={key} selected={key == section}>{title}</option>
-              </RitmicaWeb.WorkplaceControls.native_select>
-            </SaladUI.Label.label>
+            <RitmicaWeb.SelectField.select id="publication-live-section" name="section" label={gettext("Раздел настроек")}>
+                <:option :for={{key, title} <- editor_tabs(@live_action)} value={key} selected={key == section} label={title} />
+              </RitmicaWeb.SelectField.select>
           </form>
 
           <div id={"publication-workbench-#{@data.form_id}-#{section}"} class={["publication-workbench", adjacent_preview && "publication-with-preview"]} phx-hook="PublicationWorkbench">
@@ -610,23 +607,17 @@
                   <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="reset-color" phx-value-key={key} aria-label={gettext("Сбросить: %{label}", label: label)}>{gettext("Сбросить")}</SaladUI.Button.button>
                 </div>
               </div>
-              <SaladUI.Label.label :if={@values["media"]["background"]} class="work-field">
-                <span>{gettext("Фон страницы")}</span>
-                <RitmicaWeb.WorkplaceControls.native_select name="settings[background_mode]">
-                  <option value="photo" selected={@values["background_mode"] != "color"}>{gettext("Фотография")}</option>
-                  <option value="color" selected={@values["background_mode"] == "color"}>{gettext("Однотонный")}</option>
-                </RitmicaWeb.WorkplaceControls.native_select>
-              </SaladUI.Label.label>
+              <RitmicaWeb.SelectField.select :if={@values["media"]["background"]} id="publication-live-settings-background_mode" name="settings[background_mode]" label={gettext("Фон страницы")}>
+                  <:option value="photo" selected={@values["background_mode"] != "color"} label={gettext("Фотография")} />
+                  <:option value="color" selected={@values["background_mode"] == "color"} label={gettext("Однотонный")} />
+                </RitmicaWeb.SelectField.select>
               <.field name="settings[background_color]" label={gettext("Запасной цвет фона")}
                 placeholder={if @values["palette"] == "dark", do: "#15191F", else: "#F5F6F8"}
                 value={@values["background_color"]} error={brand_errors["background_color"]} />
-              <SaladUI.Label.label class="work-field">
-                <span>{gettext("Тема")}</span>
-                <RitmicaWeb.WorkplaceControls.native_select name="settings[palette]">
-                  <option value="light" selected={@values["palette"] != "dark"}>{gettext("Светлая")}</option>
-                  <option value="dark" selected={@values["palette"] == "dark"}>{gettext("Тёмная")}</option>
-                </RitmicaWeb.WorkplaceControls.native_select>
-              </SaladUI.Label.label>
+              <RitmicaWeb.SelectField.select id="publication-live-settings-palette" name="settings[palette]" label={gettext("Тема")}>
+                  <:option value="light" selected={@values["palette"] != "dark"} label={gettext("Светлая")} />
+                  <:option value="dark" selected={@values["palette"] == "dark"} label={gettext("Тёмная")} />
+                </RitmicaWeb.SelectField.select>
               <div class="admin-stack">
                 <SaladUI.Label.label class="work-field">
                   <span>{gettext("Логотип")}</span>
@@ -890,7 +881,7 @@
                 />
                 <.field :if={placement_targets(@data) != []} name="target" label={gettext("Целевая ссылка")} type="select" value={@placement["target"]} options={[{gettext("Вся форма"), ""} | placement_targets(@data)]} />
                 <.field name="source" label={gettext("Источник ссылки")} type="select" value={@placement["source"]} options={[{gettext("По умолчанию"), ""}, {gettext("Сайт"), "site"}, {gettext("Виджет"), "widget"}, {gettext("Карты"), "maps"}, {gettext("Соцсеть"), "social"}, {gettext("Письмо"), "email"}, {gettext("Реклама"), "ads"}]} />
-                <.field name="language" label={gettext("Язык ссылки")} type="select" value={@placement["language"]} options={[{gettext("Язык формы"), ""}, {gettext("Русский"), "ru"}, {"English", "en"}]} />
+                <.field id="placement-language" name="language" label={gettext("Язык ссылки")} type="select" value={@placement["language"]} options={[{gettext("Язык формы"), ""}, {gettext("Русский"), "ru"}, {"English", "en"}]} />
                 <.field :if={@embed == "modal"} name="trigger" label={gettext("Кнопка")} type="select" value={@placement["trigger"]} options={[{gettext("Плавающая"), "floating"}, {gettext("Своя кнопка сайта"), "custom"}]} />
                 <.field :if={@embed == "modal" && @placement["trigger"] != "custom"} name="corner" label={gettext("Положение кнопки")} type="select" value={@placement["corner"]} options={[{gettext("Справа снизу"), "bottom-right"}, {gettext("Слева снизу"), "bottom-left"}, {gettext("Справа сверху"), "top-right"}, {gettext("Слева сверху"), "top-left"}]} />
                 <.field :if={@embed == "modal"} name="panel" label={gettext("Сторона панели")} type="select" value={@placement["panel"]} options={[{gettext("Справа"), "right"}, {gettext("Слева"), "left"}]} />

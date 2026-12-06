@@ -17,18 +17,18 @@
   </SaladUI.Card.card>
   <SaladUI.Card.card :if={@mode != :network_settings}
     class={"work-card admin-card admin-stack" <> if(@mode == :network_branches, do: " studio-branch-directory", else: "")}>
-    <datalist id="studio-zones">
-      <option :for={zone <- @zones} value={zone}></option>
-    </datalist>
     <p :if={@mode == :network_branches && @data.branches == []} class="work-empty">{gettext("Нет доступных филиалов.")}</p>
-    <ul :if={@mode == :network_branches && @data.branches != []} class="work-choice-list">
+    <ul :if={@mode == :network_branches && @data.branches != []} class="studio-branch-list">
       <li :for={branch <- @data.branches}>
-        <.link navigate={RitmicaWeb.JournalPaths.journal_path(@data.org.id, branch.id, %{})}>
-          <strong>{branch.name}</strong><span>{branch.address || branch.time_zone} <span aria-hidden="true">›</span></span>
-        </.link>
-        <.link class="work-inline-link" navigate={RitmicaWeb.StudioLive.path(@data.org.id, "branches", branch.id)}>
-          {gettext("Настройки филиала")}
-        </.link>
+        <strong>{branch.name}</strong>
+        <div class="admin-actions">
+          <.link class="work-button work-outline" navigate={RitmicaWeb.JournalPaths.journal_path(@data.org.id, branch.id, %{})}>
+            {gettext("Перейти")}
+          </.link>
+          <.link class="work-button work-outline" navigate={RitmicaWeb.StudioLive.path(@data.org.id, "branches", branch.id)}>
+            {gettext("Настройки филиала")}
+          </.link>
+        </div>
       </li>
     </ul>
     <details
@@ -47,36 +47,25 @@
         save={&save_branch(@context.actor, &2.id, branch, &1)}
         validate={&Branch.changeset(branch, &1)}
       >
-        <.field
-          :for={{name, label, type} <- branch_fields()}
-          name={name}
-          label={label}
-          type={type}
-          value={value(values, branch, name)}
-          error={errors[name]}
-          list={if name == "time_zone", do: "studio-zones"}
-        />
+        <.field name="name" label={gettext("Название")} value={value(values, branch, "name")} error={errors["name"]} />
+        <.live_component module={RitmicaWeb.TimeZoneField} id={"branch-zone-#{branch.id}"} value={value(values, branch, "time_zone")} error={errors["time_zone"]} />
+        <.field name="address" label={gettext("Адрес")} value={value(values, branch, "address")} error={errors["address"]} />
       </.editor>
     </details>
-    <details :if={@mode == :network_branches} class="admin-detail" id="detail-branch-new" open={@params["add_branch"] == "1"}>
-      <summary>{gettext("Добавить филиал")}</summary>
+    <RitmicaWeb.AdminFields.create_dialog :if={@mode == :network_branches && @params["add_branch"] == "1"} id="branch-create-dialog"
+      title={gettext("Добавить филиал")} trigger="add_branch-trigger" close_path={RitmicaWeb.StudioLive.dialog_path(@data, @params)}>
       <.editor
         :let={{values, errors}}
         id="editor-branch-new"
+        button={gettext("Создать филиал")}
         context={@context}
         save={&save_branch(@context.actor, &2.id, nil, &1)}
         validate={&Branch.changeset(%Branch{}, &1)}
       >
-        <.field
-          :for={{name, label, type} <- branch_fields()}
-          name={name}
-          label={label}
-          type={type}
-          value={values[name]}
-          error={errors[name]}
-          list={if name == "time_zone", do: "studio-zones"}
-        />
+        <.field name="name" label={gettext("Название")} value={values["name"]} error={errors["name"]} />
+        <.live_component module={RitmicaWeb.TimeZoneField} id={"branch-zone-new"} value={values["time_zone"]} error={errors["time_zone"]} />
+        <.field name="address" label={gettext("Адрес")} value={values["address"]} error={errors["address"]} />
       </.editor>
-    </details>
+    </RitmicaWeb.AdminFields.create_dialog>
   </SaladUI.Card.card>
 </section>

@@ -6,7 +6,7 @@ defmodule RitmicaWeb.StudioLive do
   import RitmicaWeb.AdminFields, only: [id: 1]
 
   alias Ritmica.{Access, Organizations, Workplace}
-  alias RitmicaWeb.{AdminFields, NetworkWorkspace}
+  alias RitmicaWeb.NetworkWorkspace
   alias __MODULE__.{BranchSection, CatalogSection, RulesSection, ScheduleSection, TeamSection}
 
   @network_sections %{
@@ -59,7 +59,6 @@ defmodule RitmicaWeb.StudioLive do
      assign(socket,
        browser: session["workplace_browser"],
        ip: peer && peer.address,
-       zones: AdminFields.zones(),
        status: nil,
        scope: 0,
        schedule_version: 0,
@@ -85,9 +84,10 @@ defmodule RitmicaWeb.StudioLive do
      socket
      |> assign(
        params: params,
-       status: nil,
+       status: Phoenix.Flash.get(socket.assigns.flash, :info),
        scope: socket.assigns.scope + 1
      )
+     |> clear_flash(:info)
      |> refresh()}
   end
 
@@ -98,14 +98,22 @@ defmodule RitmicaWeb.StudioLive do
 
   def handle_info({:studio_saved, scope}, %{assigns: %{data: data}} = socket)
       when not is_nil(data) do
-    if editor_context(socket.assigns).scope == scope do
-      {:noreply,
-       socket
-       |> assign(status: gettext("Сохранено."))
-       |> update(:schedule_version, &(&1 + 1))
-       |> refresh()}
-    else
-      {:noreply, socket}
+    cond do
+      editor_context(socket.assigns).scope != scope ->
+        {:noreply, socket}
+
+      Enum.any?(create_actions(data), fn {_, key} -> socket.assigns.params[key] == "1" end) ->
+        {:noreply,
+         socket
+         |> put_flash(:info, gettext("Сохранено."))
+         |> push_patch(to: dialog_path(data, socket.assigns.params), replace: true)}
+
+      true ->
+        {:noreply,
+         socket
+         |> assign(status: gettext("Сохранено."))
+         |> update(:schedule_version, &(&1 + 1))
+         |> refresh()}
     end
   end
 
@@ -341,19 +349,34 @@ defmodule RitmicaWeb.StudioLive do
 
   def error_message(_), do: gettext("Проверьте данные операции.")
 
-  defp create_action(%{section: "branches"}),
-    do: [{gettext("Добавить филиал"), "detail-branch-new"}]
+  def dialog_path(data, params, key \\ nil) do
+    query = Map.take(params, ~w(q category location service))
+    query = if key, do: Map.put(query, key, "1"), else: query
 
-  defp create_action(%{section: "team"}),
-    do: [{gettext("Добавить исполнителя"), "detail-performer-new"}]
+    NetworkWorkspace.path(
+      data.org.id,
+      data.section,
+      NetworkWorkspace.return_context(data.branch, params),
+      query
+    )
+  end
 
-  defp create_action(%{action: :network_services, categories: []}),
-    do: [{gettext("Добавить категорию"), "detail-category-new"}]
+  defp create_actions(%{action: :network_branches}),
+    do: [{gettext("Добавить филиал"), "add_branch"}]
 
-  defp create_action(%{action: :network_services}),
-    do: [{gettext("Добавить услугу"), "detail-service-new"}]
+  defp create_actions(%{action: :network_team}),
+    do: [{gettext("Добавить исполнителя"), "add_performer"}]
 
-  defp create_action(_), do: []
+  defp create_actions(%{action: :network_services, categories: []}),
+    do: [{gettext("Добавить категорию"), "add_category"}]
+
+  defp create_actions(%{action: :network_services}),
+    do: [
+      {gettext("Добавить услугу"), "add_service"},
+      {gettext("Добавить категорию"), "add_category"}
+    ]
+
+  defp create_actions(_), do: []
 
   defp title(:settings_index), do: gettext("Настройки")
   defp title(section), do: List.keyfind(localized_sections(), section, 0) |> elem(1)

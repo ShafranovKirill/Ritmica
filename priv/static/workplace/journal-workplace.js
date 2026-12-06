@@ -84,7 +84,7 @@ export const workplace = {
     };
 
     this.search = (event) => {
-      if (event.target.matches("[data-journal-time]") && event.target.value) {
+      if (event.target.closest("[data-journal-time=true]") && event.target.value) {
         const input = event.target.form.elements["entry[time]"];
         input.value = event.target.value;
         input.dispatchEvent(new Event("input", {bubbles: true}));

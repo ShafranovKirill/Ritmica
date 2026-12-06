@@ -8,6 +8,7 @@ import re
 from time import sleep
 from urllib.parse import urlparse
 
+from select_field import choose
 from playwright.sync_api import expect, sync_playwright
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -72,16 +73,16 @@ with sync_playwright() as playwright:
     button(page, "Выше: Выберите специалиста").click()
     expect(page.locator("#individual-booking-steps li").nth(1)).to_have_attribute("data-step", "performer")
     page.get_by_label("Выберите специалиста", exact=True).fill("Ваш тренер")
-    page.locator('select[name="settings[individual][format]"]').select_option("short")
+    choose(page, "settings[individual][format]", "short")
     expect(page.locator("#individual-booking-steps li").first).to_have_attribute("data-step", "service")
     save(page)
-    page.locator('select[name="settings[individual][format]"]').select_option("steps")
+    choose(page, "settings[individual][format]", "steps")
     expect(page.locator("#individual-booking-steps li").first).to_have_attribute("data-step", "time")
     assert step_order(page) == ["time", "performer", "service"]
-    page.locator('select[name="settings[form_type]"]').select_option("classic")
+    choose(page, "settings[form_type]", "classic")
     expect(page.get_by_text("Клиент начинает с услуги или специалиста", exact=False)).to_be_visible()
     save(page)
-    page.locator('select[name="settings[form_type]"]').select_option("custom")
+    choose(page, "settings[form_type]", "custom")
     expect(page.get_by_label("Выберите специалиста", exact=True)).to_have_value("Ваш тренер")
     save(page)
     page.get_by_role("link", name="Предпросмотр сохранённого черновика").click()

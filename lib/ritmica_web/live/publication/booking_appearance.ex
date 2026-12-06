@@ -55,13 +55,10 @@ defmodule RitmicaWeb.BookingAppearance do
       </div>
       <form :if={@crop} id="publication-crop" class="admin-stack" phx-change="change-crop" phx-submit="apply-crop">
         <h3>{if @crop.kind == "background", do: gettext("Кадр фоновой фотографии"), else: gettext("Кадр обложки")}</h3>
-        <SaladUI.Label.label class="work-field">
-          <span>{if @crop.kind == "cover", do: gettext("Вписывание обложки"), else: gettext("Вписывание широкого фона")}</span>
-          <RitmicaWeb.WorkplaceControls.native_select name="crop[fit]">
-            <option value="contain" selected={@crop.settings["fit"] == "contain"}>{gettext("Показать целиком")}</option>
-            <option value="cover" selected={@crop.settings["fit"] != "contain"}>{gettext("Заполнить область")}</option>
-          </RitmicaWeb.WorkplaceControls.native_select>
-        </SaladUI.Label.label>
+        <RitmicaWeb.SelectField.select id="booking-appearance-crop-fit" name="crop[fit]" label={if @crop.kind == "cover", do: gettext("Вписывание обложки"), else: gettext("Вписывание широкого фона")}>
+            <:option value="contain" selected={@crop.settings["fit"] == "contain"} label={gettext("Показать целиком")} />
+            <:option value="cover" selected={@crop.settings["fit"] != "contain"} label={gettext("Заполнить область")} />
+          </RitmicaWeb.SelectField.select>
         <div class="publication-images">
           <fieldset :for={{size, title} <- [{"wide", gettext("Широкий кадр")}, {"narrow", gettext("Узкий кадр")}]} class="admin-stack">
             <legend>{title}</legend>
@@ -167,48 +164,33 @@ defmodule RitmicaWeb.BookingAppearance do
         <span :if={@saved_at}> · {Calendar.strftime(@saved_at, "%d.%m.%Y %H:%M")} UTC</span>
       </p>
       <form :if={@controls} id="booking-preview-options" phx-change="preview-options" class="admin-form-grid">
-        <SaladUI.Label.label class="work-field"><span>{gettext("Контейнер")}</span>
-          <RitmicaWeb.WorkplaceControls.native_select name="container">
-            <option :for={{key, label, _, _} <- @containers} value={key} selected={(@options["container"] || "desktop") == key}>{label}</option>
-          </RitmicaWeb.WorkplaceControls.native_select>
-        </SaladUI.Label.label>
-        <SaladUI.Label.label :if={@mode == "modal"} class="work-field"><span>{gettext("Сторона панели")}</span>
-          <RitmicaWeb.WorkplaceControls.native_select name="panel">
-            <option value="right" selected={@options["panel"] != "left"}>{gettext("Справа")}</option>
-            <option value="left" selected={@options["panel"] == "left"}>{gettext("Слева")}</option>
-          </RitmicaWeb.WorkplaceControls.native_select>
-        </SaladUI.Label.label>
-        <SaladUI.Label.label :if={@mode == "modal"} class="work-field"><span>{gettext("Размер площадки")}</span>
-          <RitmicaWeb.WorkplaceControls.native_select name="viewport">
-            <option value="desktop" selected={@options["viewport"] != "phone"}>{gettext("Компьютер · 1440 × 900")}</option>
-            <option value="phone" selected={@options["viewport"] == "phone"}>{gettext("Телефон · 390 × 844")}</option>
-          </RitmicaWeb.WorkplaceControls.native_select>
-        </SaladUI.Label.label>
-        <SaladUI.Label.label class="work-field"><span>{gettext("Язык")}</span>
-          <RitmicaWeb.WorkplaceControls.native_select name="language">
-            <option value="">{gettext("Основной язык формы")}</option>
-            <option value="ru" selected={@options["language"] == "ru"}>{gettext("Русский")}</option>
-            <option value="en" selected={@options["language"] == "en"}>English</option>
-          </RitmicaWeb.WorkplaceControls.native_select>
-        </SaladUI.Label.label>
-        <SaladUI.Label.label class="work-field"><span>{gettext("Тестовый сценарий")}</span>
-          <RitmicaWeb.WorkplaceControls.native_select name="example">
-            <option :for={{key, label} <- @examples} value={key} selected={(@options["example"] || "") == key}>{label}</option>
-          </RitmicaWeb.WorkplaceControls.native_select>
-        </SaladUI.Label.label>
-        <SaladUI.Label.label :if={map_size(@target_links) > 0} class="work-field"><span>{gettext("Целевая ссылка")}</span>
-          <RitmicaWeb.WorkplaceControls.native_select name="target">
-            <option value="">{gettext("Обычный вход")}</option>
-            <option :for={key <- Enum.sort(Map.keys(@target_links))} value={key} selected={@options["target"] == key}>{key}</option>
-          </RitmicaWeb.WorkplaceControls.native_select>
-        </SaladUI.Label.label>
-        <SaladUI.Label.label :for={{param, field, label} <- [{"branch_id", :branch, gettext("Филиал")}, {"service_id", :service, gettext("Услуга")}, {"performer_id", :performer, gettext("Специалист")}]} class="work-field">
-          <span>{label}</span>
-          <RitmicaWeb.WorkplaceControls.native_select name={param}>
-            <option value="">{gettext("Выбор в форме")}</option>
-            <option :for={entry <- @offers |> Enum.map(&Map.fetch!(&1, field)) |> Enum.uniq_by(& &1.id)} value={entry.id} selected={@options[param] == to_string(entry.id)}>{entry.name}</option>
-          </RitmicaWeb.WorkplaceControls.native_select>
-        </SaladUI.Label.label>
+        <RitmicaWeb.SelectField.select id="booking-appearance-container" name="container" label={gettext("Контейнер")}>
+            <:option :for={{key, label, _, _} <- @containers} value={key} selected={(@options["container"] || "desktop") == key} label={label} />
+          </RitmicaWeb.SelectField.select>
+        <RitmicaWeb.SelectField.select :if={@mode == "modal"} id="booking-appearance-panel" name="panel" label={gettext("Сторона панели")}>
+            <:option value="right" selected={@options["panel"] != "left"} label={gettext("Справа")} />
+            <:option value="left" selected={@options["panel"] == "left"} label={gettext("Слева")} />
+          </RitmicaWeb.SelectField.select>
+        <RitmicaWeb.SelectField.select :if={@mode == "modal"} id="booking-appearance-viewport" name="viewport" label={gettext("Размер площадки")}>
+            <:option value="desktop" selected={@options["viewport"] != "phone"} label={gettext("Компьютер · 1440 × 900")} />
+            <:option value="phone" selected={@options["viewport"] == "phone"} label={gettext("Телефон · 390 × 844")} />
+          </RitmicaWeb.SelectField.select>
+        <RitmicaWeb.SelectField.select id="booking-appearance-language" name="language" label={gettext("Язык")}>
+            <:option value="" label={gettext("Основной язык формы")} />
+            <:option value="ru" selected={@options["language"] == "ru"} label={gettext("Русский")} />
+            <:option value="en" selected={@options["language"] == "en"} label="English" />
+          </RitmicaWeb.SelectField.select>
+        <RitmicaWeb.SelectField.select id="booking-appearance-example" name="example" label={gettext("Тестовый сценарий")}>
+            <:option :for={{key, label} <- @examples} value={key} selected={(@options["example"] || "") == key} label={label} />
+          </RitmicaWeb.SelectField.select>
+        <RitmicaWeb.SelectField.select :if={map_size(@target_links) > 0} id="booking-appearance-target" name="target" label={gettext("Целевая ссылка")}>
+            <:option value="" label={gettext("Обычный вход")} />
+            <:option :for={key <- Enum.sort(Map.keys(@target_links))} value={key} selected={@options["target"] == key} label={key} />
+          </RitmicaWeb.SelectField.select>
+        <RitmicaWeb.SelectField.select :for={{param, field, label} <- [{"branch_id", :branch, gettext("Филиал")}, {"service_id", :service, gettext("Услуга")}, {"performer_id", :performer, gettext("Специалист")}]} id={"booking-appearance-param-#{param}"} name={param} label={label}>
+            <:option value="" label={gettext("Выбор в форме")} />
+            <:option :for={entry <- @offers |> Enum.map(&Map.fetch!(&1, field)) |> Enum.uniq_by(& &1.id)} value={entry.id} selected={@options[param] == to_string(entry.id)} label={entry.name} />
+          </RitmicaWeb.SelectField.select>
       </form>
       <div class={["publication-preview-scroll", @editor && "publication-preview-live"]}>
         <div class={["publication-preview-device", @mode == "modal" && "publication-preview-installation"]}

@@ -52,8 +52,8 @@
           />
         </.editor>
       </details>
-      <details class="admin-detail" id="detail-category-new">
-        <summary>{gettext("Добавить категорию")}</summary>
+      <RitmicaWeb.AdminFields.create_dialog :if={@params["add_category"] == "1"} id="category-create-dialog"
+        title={gettext("Добавить категорию")} trigger="add_category-trigger" close_path={RitmicaWeb.StudioLive.dialog_path(@data, @params)}>
         <.editor
           :let={{values, errors}}
           id="editor-category-new"
@@ -68,7 +68,7 @@
             error={errors["name"]}
           />
         </.editor>
-      </details>
+      </RitmicaWeb.AdminFields.create_dialog>
     </SaladUI.Card.card>
 
     <SaladUI.Card.card class="work-card admin-card admin-stack">
@@ -91,7 +91,7 @@
           revision={Repo.revision(service)}
         >
           <.field
-            name="category_id"
+            id={"service-#{service.id}-category"} name="category_id"
             label={gettext("Категория")}
             type="select"
             options={options(@data.categories)}
@@ -115,8 +115,8 @@
         <AssignmentEditor.form kind={:service} record={service} context={@context}
           branches={@data.branches} assigned={@data.assignments[service.id] || []} />
       </details>
-      <details :if={@data.categories != []} class="admin-detail" id="detail-service-new">
-        <summary>{gettext("Добавить услугу")}</summary>
+      <RitmicaWeb.AdminFields.create_dialog :if={@data.categories != [] && @params["add_service"] == "1"} id="service-create-dialog"
+        title={gettext("Добавить услугу")} trigger="add_service-trigger" close_path={RitmicaWeb.StudioLive.dialog_path(@data, @params)}>
         <.editor
           :let={{values, errors}}
           id="editor-service-new"
@@ -141,7 +141,7 @@
             error={errors[key]}
           />
         </.editor>
-      </details>
+      </RitmicaWeb.AdminFields.create_dialog>
     </SaladUI.Card.card>
   </div>
 

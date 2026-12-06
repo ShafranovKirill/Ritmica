@@ -99,7 +99,7 @@
                 <small>{category(@data.categories, client.category_id)}</small>
                 <form id={"growth-stage-#{client.id}"} phx-submit="stage" class="admin-stack">
                   <input type="hidden" name="client" value={client.id} />
-                  <.field name="stage" label={gettext("Этап")} type="select" value={client.stage} options={@stages} />
+                  <.field id={"client-#{client.id}-stage"} name="stage" label={gettext("Этап")} type="select" value={client.stage} options={@stages} />
                   <SaladUI.Button.button class="work-button work-outline">{gettext("Сохранить этап")}</SaladUI.Button.button>
                 </form>
               </article>
