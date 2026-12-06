@@ -14,6 +14,8 @@
     <div class="work-workspace">
       <RitmicaWeb.AdminFields.page_header :if={@data}
         title={case @live_action do
+          :network_services -> gettext("Настройки услуг")
+          :network_service_categories -> gettext("Категории")
           :network_branches -> gettext("Филиалы")
           :network_settings -> gettext("Общие настройки организации")
           :network_payments -> gettext("Правила оплаты")
@@ -27,7 +29,7 @@
           </.link>
         </:action>
         <:action :for={{label, key} <- create_actions(@data)}>
-          <.link id={key <> "-trigger"} class={["work-button", if(key == "add_category" && @data.categories != [], do: "work-outline", else: "work-primary")]}
+          <.link id={key <> "-trigger"} class="work-button work-primary"
             aria-haspopup="dialog" patch={dialog_path(@data, @params, key)}>{label}</.link>
         </:action>
       </RitmicaWeb.AdminFields.page_header>
@@ -87,6 +89,7 @@
             data={@data}
             context={editor_context(assigns)}
           />
+          <CatalogSection.categories :if={@live_action == :network_service_categories} data={@data} params={@params} context={editor_context(assigns)} />
           <CatalogSection.section
             :if={@data.section == "services"}
             data={@data}

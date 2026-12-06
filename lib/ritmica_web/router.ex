@@ -65,6 +65,13 @@ defmodule RitmicaWeb.Router do
       live("/organizations/:org/network/customer-history", NetworkRecordsLive, :customer_history)
       live("/organizations/:org/network/branches", StudioLive, :network_branches)
       live("/organizations/:org/network/settings", StudioLive, :network_settings)
+
+      live(
+        "/organizations/:org/network/services/categories",
+        StudioLive,
+        :network_service_categories
+      )
+
       live("/organizations/:org/network/services", StudioLive, :network_services)
       live("/organizations/:org/network/team", StudioLive, :network_team)
       live("/organizations/:org/network/team/:performer", StaffProfileLive, :network_profile)

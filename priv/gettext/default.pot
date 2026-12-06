@@ -11640,3 +11640,39 @@ msgstr ""
 
 msgid "Все часовые пояса"
 msgstr ""
+
+msgid "Изменить услугу"
+msgstr ""
+
+msgid "Изменить категорию"
+msgstr ""
+
+msgid "Изменить категорию %{name}"
+msgstr ""
+
+msgid "Изменить услугу %{name}"
+msgstr ""
+
+msgid "В категории пока нет услуг."
+msgstr ""
+
+msgid "Настройки услуг"
+msgstr ""
+
+msgid "Порядок сохранён."
+msgstr ""
+
+msgid "Переместить выше"
+msgstr ""
+
+msgid "Переместить ниже"
+msgstr ""
+
+msgid "Пока нет категорий."
+msgstr ""
+
+msgid "Переместить категорию %{name}"
+msgstr ""
+
+msgid "Потяните для перемещения или используйте Alt + ↑ / ↓"
+msgstr ""

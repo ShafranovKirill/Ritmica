@@ -22,6 +22,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
     ]
 
   embed_templates("catalog_section.html")
+  embed_templates("categories.html")
 
   attr(:data, :map, required: true)
   attr(:params, :map, required: true)
@@ -84,6 +85,24 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
     }
   end
 
+  defp default_category([]), do: "new"
+  defp default_category([category]), do: category.id
+  defp default_category(_), do: nil
+
+  defp service_changeset(service, %{"category_id" => "new"} = params) do
+    category = Category.changeset(%Category{}, %{name: params["category_name"]})
+    changeset = Service.changeset(service || %Service{}, Map.delete(params, "category_id"))
+
+    errors = Keyword.delete(changeset.errors, :category_id)
+    changeset = %{changeset | errors: errors, valid?: errors == []}
+
+    Enum.reduce(category.errors, changeset, fn {:name, {message, opts}}, acc ->
+      Ecto.Changeset.add_error(acc, :category_name, message, opts)
+    end)
+  end
+
+  defp service_changeset(service, params), do: Service.changeset(service || %Service{}, params)
+
   defp save_category(actor, org, nil, params),
     do: Catalog.create_category(actor, org, Map.take(params, ["name"]))
 
@@ -96,6 +115,26 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
         Map.take(params, ["name"]),
         params["revision"]
       )
+
+  defp save_service(actor, org, service, %{"category_id" => "new"} = params) do
+    Repo.transact(fn ->
+      case Catalog.create_category(actor, org, %{name: params["category_name"]}) do
+        {:ok, category} ->
+          save_service(actor, org, service, Map.put(params, "category_id", category.id))
+
+        {:error, %Ecto.Changeset{} = changeset} ->
+          {:error,
+           %{
+             changeset
+             | errors:
+                 Enum.map(changeset.errors, fn {:name, error} -> {:category_name, error} end)
+           }}
+
+        error ->
+          error
+      end
+    end)
+  end
 
   defp save_service(actor, org, service, params) do
     attrs = Map.take(params, ["category_id" | Enum.map(localized_service_fields(), &elem(&1, 0))])

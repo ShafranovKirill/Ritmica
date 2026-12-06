@@ -56,6 +56,8 @@ defmodule Ritmica.WorkspaceCatalogTest do
 
     refute has_element?(network, "#editor-offering-#{a_offer.id}")
 
+    render_click(element(network, "#edit-service-#{s.service.id}"))
+
     network
     |> form("#editor-service-#{s.service.id}", %{"name" => "Общий пилатес"})
     |> render_submit()
@@ -123,6 +125,7 @@ defmodule Ritmica.WorkspaceCatalogTest do
     {:ok, [visit]} = Bookings.book(owner, org, "first", s.customer.id, [first])
     conn = staff_conn(s.owner, "workspace-withdraw-owner@example.test")
     {:ok, view, _} = live(conn, NetworkWorkspace.path(org, :services, nil))
+    render_click(element(view, "#edit-service-#{s.service.id}"))
     editor = "#editor-service-assignments-#{s.service.id}"
     params = %{"branch_ids" => [to_string(b.id)]}
 
@@ -219,6 +222,7 @@ defmodule Ritmica.WorkspaceCatalogTest do
     path = NetworkWorkspace.path(org, :services, branch)
     {:ok, first, _} = live(conn, path)
     {:ok, stale, _} = live(conn, path)
+    for view <- [first, stale], do: render_click(element(view, "#edit-service-#{s.service.id}"))
     service_form = "#editor-service-#{s.service.id}"
     render_submit(form(first, service_form, %{"name" => "Новая версия"}))
 
@@ -244,13 +248,13 @@ defmodule Ritmica.WorkspaceCatalogTest do
     assert Assignments.assigned?(org, :service, service.id, branch)
 
     render_change(form(first, "#studio-service-filters", %{"location" => to_string(second.id)}))
-    refute has_element?(first, service_form)
+    refute has_element?(first, "#edit-service-#{s.service.id}")
 
     render_change(form(first, "#studio-service-filters", %{"location" => to_string(branch)}))
-    assert has_element?(first, service_form)
+    assert has_element?(first, "#edit-service-#{s.service.id}")
 
     render_change(form(first, "#studio-service-filters", %{"location" => ""}))
-    assert has_element?(first, service_form)
+    assert has_element?(first, "#edit-service-#{s.service.id}")
 
     local = Repo.get_by!(Catalog.Offering, organization_id: org, branch_id: branch)
     assert {:ok, local_view, _} = live(conn, StudioLive.path(org, "services", branch))

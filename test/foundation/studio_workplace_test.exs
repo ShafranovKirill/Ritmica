@@ -270,16 +270,70 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert {:ok, %{role: :performer}} = Identity.accept_invitation(linked, token)
     assert {:ok, [%{account_id: ^linked}]} = Ritmica.Catalog.list_performers(s.owner.id, org)
 
+    assert {:ok, categories_view, _} =
+             live(conn, "/admin/organizations/#{org}/network/services/categories")
+
+    refute has_element?(categories_view, "dialog")
+    render_click(element(categories_view, "#add_category-trigger"))
+    render_submit(form(categories_view, "#editor-category-new", %{name: "Разминка"}))
+    refute has_element?(categories_view, "dialog")
+    assert has_element?(categories_view, "#category-order strong", "Разминка")
+
+    category =
+      Ritmica.Repo.get_by!(Ritmica.Catalog.Category, organization_id: org, name: "Разминка")
+
+    render_click(element(categories_view, "#edit-category-#{category.id}"))
+    render_submit(form(categories_view, "#editor-category-#{category.id}", %{name: "Подготовка"}))
+    assert has_element?(categories_view, "#category-order strong", "Подготовка")
+    first = List.first(elem(Ritmica.Catalog.list_categories(s.owner.id, org), 1))
+
+    render_click(categories_view, "move-category", %{
+      "source" => to_string(category.id),
+      "target" => to_string(first.id)
+    })
+
+    assert {:ok, [moved | _]} = Ritmica.Catalog.list_categories(s.owner.id, org)
+    assert moved.id == category.id
     assert {:ok, service_view, _} = live(conn, "/admin/organizations/#{org}/network/services")
-    refute has_element?(service_view, "dialog")
-    render_click(element(service_view, "#add_category-trigger"))
-    render_submit(form(service_view, "#editor-category-new", %{name: "Разминка"}))
-    refute has_element?(service_view, "dialog")
-    assert has_element?(service_view, ".admin-detail summary", "Разминка")
+
+    assert has_element?(
+             service_view,
+             "details[open] .work-nav-children a[aria-current=page]",
+             "Настройки услуг"
+           )
+
+    refute has_element?(service_view, "#add_category-trigger")
     render_click(element(service_view, "#add_service-trigger"))
-    assert has_element?(service_view, "dialog #editor-service-new")
-    render_click(element(service_view, "dialog [data-group-close]"))
+    create = "#editor-service-new"
+    render_change(form(service_view, create, %{category_id: "new"}))
+
+    attrs = %{
+      category_id: "new",
+      category_name: "Растяжка",
+      name: "Мягкая растяжка",
+      duration_minutes: "0"
+    }
+
+    render_submit(form(service_view, create, attrs))
+    assert has_element?(service_view, "dialog [role=alert]")
+    refute Ritmica.Repo.get_by(Ritmica.Catalog.Category, organization_id: org, name: "Растяжка")
+
+    render_submit(
+      form(service_view, create, %{attrs | category_name: "Подготовка", duration_minutes: "30"})
+    )
+
+    assert has_element?(service_view, "dialog [role=alert]", "Значение уже используется.")
+    render_submit(form(service_view, create, %{attrs | duration_minutes: "30"}))
     refute has_element?(service_view, "dialog")
+    assert has_element?(service_view, ".studio-catalog-group li", "Мягкая растяжка")
+    render_click(element(service_view, "#edit-service-#{s.service.id}"))
+
+    render_submit(
+      form(service_view, "#editor-service-#{s.service.id}", %{category_id: to_string(category.id)})
+    )
+
+    assert Ritmica.Repo.reload!(s.service).category_id == category.id
+    render_click(element(service_view, "#edit-service-#{s.service.id}"))
     assignment = "#editor-service-assignments-#{s.service.id}"
     service_view |> form(assignment, %{"branch_ids" => [to_string(branch)]}) |> render_submit()
     service_view |> form(assignment) |> render_submit()

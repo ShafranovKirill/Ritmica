@@ -1,3 +1,4 @@
+import {categoryOrder} from "./workplace/category-order.js";
 import {publicationForms, publicationWorkbench} from "./workplace/publication.js";
 import {adminForms, guardAdminHistory} from "./workplace/admin-forms.js";
 import {bookingEditor} from "./workplace/booking-editor.js";
@@ -82,6 +83,7 @@ if (csrf) {
       JournalMoveConfirm: journalMoveConfirm,
       BookingEditor: bookingEditor,
       BookingStepOrder: bookingStepOrder,
+      CategoryOrder: categoryOrder,
       CommentDraft: commentDraft,
       Workplace: workplace,
       WorkspaceSwitcher: workspaceSwitcher,

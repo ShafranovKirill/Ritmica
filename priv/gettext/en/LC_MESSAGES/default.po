@@ -6728,3 +6728,39 @@ msgstr "Kiritimati"
 
 msgid "Все часовые пояса"
 msgstr "All time zones"
+
+msgid "Изменить услугу"
+msgstr "Edit service"
+
+msgid "Изменить категорию"
+msgstr "Edit category"
+
+msgid "Изменить категорию %{name}"
+msgstr "Edit category %{name}"
+
+msgid "Изменить услугу %{name}"
+msgstr "Edit service %{name}"
+
+msgid "В категории пока нет услуг."
+msgstr "This category has no services yet."
+
+msgid "Настройки услуг"
+msgstr "Service settings"
+
+msgid "Порядок сохранён."
+msgstr "Order saved."
+
+msgid "Переместить выше"
+msgstr "Move up"
+
+msgid "Переместить ниже"
+msgstr "Move down"
+
+msgid "Пока нет категорий."
+msgstr "No categories yet."
+
+msgid "Переместить категорию %{name}"
+msgstr "Move category %{name}"
+
+msgid "Потяните для перемещения или используйте Alt + ↑ / ↓"
+msgstr "Drag to reorder or use Alt + ↑ / ↓"

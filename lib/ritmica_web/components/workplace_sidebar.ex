@@ -315,7 +315,12 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       {"building-2", branches,
        [{:network_branches, branches, NetworkWorkspace.path(org.id, :branches, bid)}]},
       {"clipboard-list", services,
-       [{:network_services, services, NetworkWorkspace.path(org.id, :services, bid)}]},
+       [
+         {:network_services, gettext("Настройки услуг"),
+          NetworkWorkspace.path(org.id, :services, bid)},
+         {:network_service_categories, gettext("Категории"),
+          NetworkWorkspace.path(org.id, "services/categories", bid)}
+       ]},
       {"users-round", team, [{:network_team, team, NetworkWorkspace.path(org.id, :team, bid)}]},
       {"calendar-days", records,
        [{:network_records, records, NetworkWorkspace.path(org.id, :records, bid)}]},

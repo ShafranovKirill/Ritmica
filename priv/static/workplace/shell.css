@@ -197,3 +197,36 @@ ritmica-rail-toggle { display:inline-flex; flex:none; }
 .studio-time-zone > button:hover { color:var(--ink); text-decoration:underline; }
 .studio-create-dialog-header { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:1.5rem; }
 .studio-create-dialog form > button { justify-self:end; margin-top:.5rem; }
+.studio-catalog-group li > div { display:grid; gap:.2rem; min-width:0; flex:1; }
+.studio-catalog-group { min-width:0; }
+.studio-category-options { display:flex; flex-wrap:wrap; gap:.5rem; border:0; padding:0; margin:0; }
+.studio-category-options legend { margin-bottom:.5rem; font-weight:600; }
+.studio-category-options label { display:inline-flex; align-items:center; gap:.45rem; border:1px solid var(--border); border-radius:.5rem; padding:.45rem .7rem; cursor:pointer; }
+.studio-category-options label:has(:checked) { color:var(--ink); background:var(--hover); border-color:currentColor; }
+.studio-category-options label:focus-within { outline:2px solid currentColor; outline-offset:2px; }
+.studio-category-name { display:flex; align-items:center; gap:.75rem; min-width:0; }
+#category-order > li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.5rem; position:relative; padding-inline:.5rem; border-radius:.6rem; }
+#category-order [data-category-grip] {
+  display:grid; place-items:center; flex:none; width:2.5rem; height:2.75rem; padding:0;
+  color:var(--muted); background:transparent; border:0; border-radius:.5rem;
+  cursor:grab; touch-action:none; user-select:none;
+}
+#category-order [data-category-grip]:is(:hover, :focus-visible) {
+  color:var(--ink); background:var(--hover);
+}
+#category-order [data-category-grip]:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+#category-order .category-drop-slot { background:var(--background); border-color:transparent; }
+#category-order .category-drop-slot > * { visibility:hidden; }
+#category-order .category-drop-slot::after {
+  content:""; position:absolute; inset-inline:.6rem; top:.25rem; height:2px;
+  border-radius:1px; background:var(--brand-text); opacity:.55;
+}
+#category-order .category-drag-preview {
+  opacity:1 !important; color:var(--ink); background:var(--surface);
+  border:1px solid var(--border); border-radius:var(--radius);
+  box-shadow:0 2px 4px #0001, 0 8px 20px #0002; cursor:grabbing;
+}
+#category-order .category-drag-preview [data-category-grip] {
+  background:var(--brand-tint); color:var(--brand-text); cursor:grabbing;
+}
+#category-order .category-drag-preview .admin-actions { visibility:hidden; }

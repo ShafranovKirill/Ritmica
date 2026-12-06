@@ -13,6 +13,7 @@ defmodule RitmicaWeb.StudioLive do
     network_entry: "branches",
     network_branches: "branches",
     network_settings: "branches",
+    network_service_categories: "services/categories",
     network_services: "services",
     network_team: "team",
     network_payments: "payments"
@@ -102,7 +103,7 @@ defmodule RitmicaWeb.StudioLive do
       editor_context(socket.assigns).scope != scope ->
         {:noreply, socket}
 
-      Enum.any?(create_actions(data), fn {_, key} -> socket.assigns.params[key] == "1" end) ->
+      open_dialog?(data, socket.assigns.params) ->
         {:noreply,
          socket
          |> put_flash(:info, gettext("Сохранено."))
@@ -246,6 +247,11 @@ defmodule RitmicaWeb.StudioLive do
 
   defp catalog_location(_, _, _), do: {:ok, nil}
 
+  defp load_section(actor, org, "services/categories", _, _, :network_service_categories) do
+    with {:ok, categories} <- Ritmica.Catalog.list_categories(actor, org),
+         do: {:ok, %{categories: categories}}
+  end
+
   defp load_section(actor, org, "team", _, _, :network_team), do: TeamSection.load(actor, org)
 
   defp load_section(actor, org, "payments", _, _, :network_payments),
@@ -309,6 +315,21 @@ defmodule RitmicaWeb.StudioLive do
      )}
   end
 
+  defp command(
+         "move-category",
+         %{"source" => source, "target" => target},
+         %{assigns: %{live_action: :network_service_categories, data: data, actor: actor}} =
+           socket
+       ) do
+    status =
+      case Ritmica.Catalog.move_category(actor, data.org.id, id(source), id(target)) do
+        {:ok, _} -> gettext("Порядок сохранён.")
+        {:error, reason} -> error_message(reason)
+      end
+
+    {:noreply, socket |> assign(status: status) |> refresh()}
+  end
+
   defp command(_, _, socket), do: {:noreply, refresh(socket)}
 
   defp search(text) when is_binary(text), do: String.slice(text, 0, 160)
@@ -349,9 +370,15 @@ defmodule RitmicaWeb.StudioLive do
 
   def error_message(_), do: gettext("Проверьте данные операции.")
 
-  def dialog_path(data, params, key \\ nil) do
-    query = Map.take(params, ~w(q category location service))
-    query = if key, do: Map.put(query, key, "1"), else: query
+  defp open_dialog?(data, params) do
+    Enum.any?(create_actions(data), fn {_, key} -> params[key] == "1" end) or
+      (data.action == :network_services and Map.has_key?(params, "service")) or
+      (data.action == :network_service_categories and Map.has_key?(params, "edit_category"))
+  end
+
+  def dialog_path(data, params, key \\ nil, value \\ "1") do
+    query = Map.take(params, ~w(q category location))
+    query = if key, do: Map.put(query, key, value), else: query
 
     NetworkWorkspace.path(
       data.org.id,
@@ -367,14 +394,11 @@ defmodule RitmicaWeb.StudioLive do
   defp create_actions(%{action: :network_team}),
     do: [{gettext("Добавить исполнителя"), "add_performer"}]
 
-  defp create_actions(%{action: :network_services, categories: []}),
-    do: [{gettext("Добавить категорию"), "add_category"}]
-
   defp create_actions(%{action: :network_services}),
-    do: [
-      {gettext("Добавить услугу"), "add_service"},
-      {gettext("Добавить категорию"), "add_category"}
-    ]
+    do: [{gettext("Добавить услугу"), "add_service"}]
+
+  defp create_actions(%{action: :network_service_categories}),
+    do: [{gettext("Добавить категорию"), "add_category"}]
 
   defp create_actions(_), do: []
 

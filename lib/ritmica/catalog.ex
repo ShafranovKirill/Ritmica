@@ -54,8 +54,41 @@ defmodule Ritmica.Catalog do
 
   def list_categories(actor, organization_id) do
     Access.run(actor, organization_id, :manage, fn _ ->
-      {:ok,
-       Repo.all(from(c in Category, where: c.organization_id == ^organization_id, order_by: c.id))}
+      {:ok, Repo.all(ordered_categories(organization_id))}
+    end)
+  end
+
+  defp ordered_categories(org) do
+    from(c in Category,
+      where: c.organization_id == ^org,
+      order_by: [asc_nulls_last: c.position, asc: c.id]
+    )
+  end
+
+  def move_category(actor, org, source, target) do
+    Access.run_locked(actor, org, :manage, "FOR NO KEY UPDATE", fn _ ->
+      ids = Repo.all(from(c in ordered_categories(org), select: c.id))
+
+      with true <- source in ids,
+           index when is_integer(index) <- Enum.find_index(ids, &(&1 == target)) do
+        ordered = ids |> List.delete(source) |> List.insert_at(index, source)
+
+        Repo.update_all(
+          from(c in Category,
+            where: c.organization_id == ^org and c.id in ^ordered,
+            update: [
+              set: [
+                position: fragment("array_position(?, ?)", type(^ordered, {:array, :id}), c.id)
+              ]
+            ]
+          ),
+          []
+        )
+
+        Audit.record(actor, org, "category.reordered", source)
+      else
+        _ -> {:error, :not_found}
+      end
     end)
   end
 
@@ -312,7 +345,14 @@ defmodule Ritmica.Catalog do
         on: performer.organization_id == o.id and performer.id == offer.performer_id,
         left_join: branch in Branch,
         on: branch.organization_id == o.id and branch.id == offer.branch_id,
-        order_by: [branch.id, category.id, service.id, performer.name, performer.id],
+        order_by: [
+          asc: branch.id,
+          asc_nulls_last: category.position,
+          asc: category.id,
+          asc: service.id,
+          asc: performer.name,
+          asc: performer.id
+        ],
         select: {
           map(o, [:slug, :name]),
           %{
