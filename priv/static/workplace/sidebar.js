@@ -172,6 +172,66 @@ export function installSidebar() {
       event.target.elements.return_to.value = location.pathname + location.search + location.hash;
     }
   });
+  const groupSelector = ".work-nav-group > details";
+  const directLink = ".work-nav-group > a.work-nav-item";
+  const flyoutTrigger = groupSelector + " > summary, " + directLink;
+  let flyout;
+  let leaveTimer;
+
+  function closeFlyout() {
+    clearTimeout(leaveTimer);
+    if (!flyout) return;
+    const {menu, details, wasOpen} = flyout;
+    flyout = null;
+    if (menu.matches(":popover-open")) menu.hidePopover();
+    menu.removeAttribute("popover");
+    menu.style.removeProperty("left");
+    menu.style.removeProperty("top");
+    if (details) details.open = wasOpen;
+  }
+
+  function showFlyout(trigger) {
+    if (!trigger?.closest(".journal-rail-compact") || !matchMedia("(min-width:761px)").matches) return false;
+    clearTimeout(leaveTimer);
+    if (flyout?.trigger === trigger) return true;
+    closeFlyout();
+    const details = trigger.closest("details");
+    const menu = details ? details.querySelector(":scope > .work-nav-children") : trigger.querySelector(".work-nav-label");
+    flyout = {details, menu, trigger, group: trigger.closest(".work-nav-group"), wasOpen: details?.open};
+    if (details) details.open = true;
+    menu.popover = "manual";
+    menu.showPopover();
+    const bounds = trigger.getBoundingClientRect();
+    menu.style.left = trigger.closest(".work-sidebar").getBoundingClientRect().right + 6 + "px";
+    const top = details ? bounds.top : bounds.top + (bounds.height - menu.offsetHeight) / 2;
+    menu.style.top = Math.max(4, Math.min(top, innerHeight - menu.offsetHeight - 4)) + "px";
+    return true;
+  }
+
+  document.addEventListener("pointerover", event => {
+    if (event.pointerType === "touch") return;
+    if (flyout?.group.contains(event.target)) clearTimeout(leaveTimer);
+    const trigger = event.target.closest(flyoutTrigger);
+    if (trigger) showFlyout(trigger);
+  });
+  document.addEventListener("pointerout", event => {
+    if (!flyout?.group.contains(event.target) || flyout.group.contains(event.relatedTarget)) return;
+    leaveTimer = setTimeout(() => {
+      if (!flyout?.menu.contains(document.activeElement) && !flyout?.menu.querySelector(":popover-open")) closeFlyout();
+    }, 160);
+  });
+  document.addEventListener("focusin", event => {
+    if (flyout && !flyout.group.contains(event.target)) closeFlyout();
+    if (event.target.matches(directLink + ":focus-visible")) showFlyout(event.target);
+  });
+  document.addEventListener("pointerdown", event => {
+    if (flyout && !flyout.group.contains(event.target)) closeFlyout();
+  });
+  document.addEventListener("scroll", event => {
+    if (flyout && !flyout.menu.contains(event.target)) closeFlyout();
+  }, true);
+  window.addEventListener("resize", closeFlyout);
+  window.addEventListener("phx:page-loading-start", closeFlyout);
   function closePreview(except) {
     for (const details of document.querySelectorAll(".work-nav-group:not(.is-active) > details[open]")) {
       if (details !== except) details.open = false;
@@ -197,15 +257,13 @@ export function installSidebar() {
     const button = event.target.closest("[data-sidebar-toggle]");
     const shell = event.target.closest(".work-shell");
     const summary = event.target.closest(".work-nav-group > details > summary");
-    if (summary) closePreview(summary.parentElement);
-    else if (button || !event.target.closest(".work-sidebar")) closePreview();
-    if (summary && shell?.classList.contains("journal-rail-compact") && matchMedia("(min-width:761px)").matches) {
+    if (summary && showFlyout(summary)) {
       event.preventDefault();
-      shell.classList.remove("journal-rail-compact");
-      summary.parentElement.open = true;
-      syncJournalRail(shell);
+      if (event.detail === 0) flyout.menu.querySelector("a[href],button")?.focus();
       return;
     }
+    if (summary) closePreview(summary.parentElement);
+    else if (button || !event.target.closest(".work-sidebar")) closePreview();
     if (shell && event.target.closest("[data-journal-rail]")) {
       if (window.matchMedia("(max-width:760px)").matches) {
         toggleRail(shell, !shell.classList.contains("sidebar-expanded"));
@@ -246,6 +304,14 @@ export function installSidebar() {
       return;
     }
     if (event.key === "Escape" && document.querySelector("#work-account-menu:popover-open")) return;
+    if (event.key === "Escape" && flyout) {
+      if (flyout.menu.querySelector(":popover-open")) return;
+      const {trigger} = flyout;
+      closeFlyout();
+      trigger.focus({preventScroll:true});
+      event.preventDefault();
+      return;
+    }
     if (event.key === "Escape") closePreview();
     if (event.key === "Escape" && shell) {
       toggleRail(shell, false);

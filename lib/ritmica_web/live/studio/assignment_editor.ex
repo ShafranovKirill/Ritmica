@@ -21,6 +21,13 @@ defmodule RitmicaWeb.StudioLive.AssignmentEditor do
     ~H"""
     <details :if={@branches != []} class="admin-detail">
       <summary>{gettext("Назначения по филиалам")}</summary>
+      <.assignment_fields {assigns} />
+    </details>
+    """
+  end
+
+  def assignment_fields(assigns) do
+    ~H"""
       <.editor
         :let={{values, _errors}}
         id={"editor-#{@kind}-assignments-#{@record.id}"}
@@ -56,7 +63,7 @@ defmodule RitmicaWeb.StudioLive.AssignmentEditor do
           </SaladUI.Label.label>
         </fieldset>
       </.editor>
-    </details>
+
     """
   end
 

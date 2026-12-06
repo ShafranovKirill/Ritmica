@@ -407,6 +407,7 @@ defmodule Ritmica.Payments do
     end
   end
 
+  defdelegate managed(actor, org, action, fun), to: Transaction
   defdelegate managed(actor, org, fun), to: Transaction
   defdelegate transact(org, fun), to: Transaction
 

@@ -3,6 +3,8 @@ defmodule Ritmica.Identity.Invitation do
 
   schema "invitations" do
     field(:organization_id, :id)
+    field(:role_profile, Ecto.Enum, values: [:reception])
+    field(:all_branches, :boolean, default: false)
     field(:account_id, :id)
     field(:performer_id, :id)
     field(:invited_by_id, :id)

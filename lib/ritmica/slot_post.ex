@@ -15,7 +15,7 @@ defmodule Ritmica.SlotPost do
   def create(actor, org, selections, template)
       when is_list(selections) and length(selections) in 1..20 and
              is_map_key(@templates, template) do
-    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+    Access.run_locked(actor, org, :waitlist, "FOR SHARE", fn member ->
       with {:ok, %Organization{} = organization} <-
              Access.found(Ritmica.Blocks.lock_organization(org, "FOR SHARE")),
            {:ok, slots} <- collect(actor, member, selections) do

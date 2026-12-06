@@ -10,7 +10,7 @@ defmodule Ritmica.Scheduling.Visit do
   alias Ritmica.Scheduling.{Booking, Command, Event, Journal}
 
   def get(actor, org, id) when is_integer(id) do
-    Access.run(actor, org, :member, fn member ->
+    Access.run(actor, org, :journal, fn member ->
       with {booking, customer, performer} <- Repo.one(card_query(member, id)),
            {:ok, branch} <- Access.branch(member, booking.branch_id) do
         customer = if Access.contacts?(member), do: customer, else: Map.delete(customer, :phone)
@@ -101,8 +101,10 @@ defmodule Ritmica.Scheduling.Visit do
   def topic(org, id), do: "staff:visit:#{org}:#{id}"
 
   defp mutate(actor, org, id, revision, key, operation, value, changes) do
+    permission = if operation == :attendance_changed, do: :attendance, else: :visit_comment
+
     result =
-      Access.run(actor, org, :member, fn member ->
+      Access.run(actor, org, permission, fn member ->
         query = from(b in Journal.scoped_bookings(member), where: b.id == ^id)
 
         with {:ok, booking} <-

@@ -63,6 +63,11 @@ defmodule RitmicaWeb.PublicationLive do
       {"preview", gettext("Предпросмотр")}
     ]
 
+  def enabled?(%{role: _} = member),
+    do:
+      :online_booking in member.enabled_blocks and
+        Ritmica.Permissions.available?(member, :publication)
+
   def enabled?(%{enabled_blocks: blocks}), do: :online_booking in blocks
   def enabled?(_), do: false
 
@@ -927,10 +932,17 @@ defmodule RitmicaWeb.PublicationLive do
   defp organization(actor, org, :operator), do: Organizations.get_for_operator(actor, org)
 
   defp organization(actor, org, :staff) do
-    with {:ok, member} <- Access.authorize(actor, org, :member),
+    with {:ok, member} <- Access.authorize(actor, org, :publication),
          {:ok, organization} <- Access.found(Ritmica.Repo.get(Organizations.Organization, org)) do
       permissions =
-        Map.take(member, [:role, :manage_notifications, :refund_payments, :view_contacts])
+        Map.take(member, [
+          :role,
+          :role_profile,
+          :all_branches,
+          :manage_notifications,
+          :refund_payments,
+          :view_contacts
+        ])
 
       {:ok, Map.merge(organization, permissions)}
     end

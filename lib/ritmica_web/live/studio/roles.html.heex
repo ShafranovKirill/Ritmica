@@ -1,0 +1,23 @@
+<section class="work-card admin-card">
+  <ul class="studio-branch-list">
+    <li :for={role <- [:owner | Permissions.editable_roles()]}>
+      <strong>{role_label(role)}</strong>
+      <span :if={role == :owner} class="work-hint">{gettext("Полный доступ")}</span>
+      <.dialog_link :if={role != :owner} data={@data} params={@params} action="edit_role" item={role}/>
+    </li>
+  </ul>
+  <%= for role <- Permissions.editable_roles(), @params["edit_role"] == to_string(role) do %>
+    <RitmicaWeb.AdminFields.create_dialog id="role-dialog" trigger={"edit_role-#{role}"} title={role_label(role)} close_path={StudioLive.dialog_path(@data,@params)}>
+      <.editor :let={{values,_}} id={"editor-role-#{role}"} context={@context} revision={@data.role_revision} save={&save_role(@context.actor,&2,role,&1)}>
+        <fieldset :for={{title, items} <- Permissions.groups(role)} class="admin-options role-permission-grid">
+          <legend>{Gettext.gettext(Ritmica.Gettext, title)}</legend>
+          <SaladUI.Label.label :for={{key, label} <- items}>
+            <RitmicaWeb.WorkplaceControls.checkbox name={to_string(key)} value="true"
+              checked={if values == %{}, do: Permissions.checked?(role, @data.role_policies, key), else: values[to_string(key)] == "true"} />
+            {Gettext.gettext(Ritmica.Gettext, label)}
+          </SaladUI.Label.label>
+        </fieldset>
+      </.editor>
+    </RitmicaWeb.AdminFields.create_dialog>
+  <% end %>
+</section>

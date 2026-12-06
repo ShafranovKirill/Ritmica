@@ -17,14 +17,11 @@
     />
     <div class="work-workspace">
       <RitmicaWeb.AdminFields.page_header :if={@data} title={@data.title}>
-        <:action :if={@data[:catalog] && @data.branch}>
-          <RitmicaWeb.LoyaltyLive.navigation org={@data.org} branch={@data.branch.id} />
-        </:action>
         <:action :if={!@data[:catalog] && @data.section in [:types, :passes, :certificates]}>
           <RitmicaWeb.LoyaltyLive.navigation org={@data.org} branch={@data.branch && @data.branch.id} />
         </:action>
         <:action :if={@data[:catalog] && @data.branches != []}>
-          <.link id="finance-open-type" patch={towards(@data, @params, %{"new" => @data.catalog, "op" => @key})} class="work-button work-primary">{gettext("Создать вид")}</.link>
+          <.link id="finance-open-type" patch={towards(@data, @params, %{"new" => @data.catalog, "op" => @key})} class="work-button work-primary">{sheet_title(:types, @params)}</.link>
         </:action>
         <:action :if={@data.section in [:passes, :certificates]}>
           <.link id="finance-open-issue" patch={towards(@data, @params, %{"new" => "issue", "op" => @key})} class="work-button work-primary">{gettext("Выдать")}</.link>
@@ -172,7 +169,7 @@
                 <h2 id="finance-sheet-title">{sheet_title(section, @params)}</h2>
               </div>
               <.link data-group-close="true" patch={if @params["return_cash"], do: path(org.id, :cash, branch.id, params_for(@params)), else: towards(@data, @params)}
-                class="journal-control journal-icon-control" aria-label={gettext("Закрыть")}>×</.link>
+                class="ritmica-dialog-close" aria-label={gettext("Закрыть")}></.link>
             </header>
             <div class="work-sheet-body admin-stack">
               <p :if={@error} class="work-alert" role="alert">{@error}</p>

@@ -18,6 +18,7 @@ defmodule Ritmica.Organizations.Organization do
   def reserved_slug?(name), do: name in @reserved_slugs
 
   schema "organizations" do
+    field(:role_policies, :map, default: %{})
     field(:name, :string)
     field(:slug, :string)
     field(:created_by_id, :id)

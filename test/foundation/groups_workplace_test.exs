@@ -157,7 +157,9 @@ defmodule Ritmica.GroupsWorkplaceTest do
     assert {:ok, [%{body: "Нужен коврик"}]} = Ritmica.Notes.booking_notes(s.owner.id, s.org.id, a)
 
     assert {:error, {:live_redirect, %{to: ^card}}} =
-             render_click(element(visit, "#visit-sheet .work-close[data-close-visit]"))
+             render_click(
+               element(visit, "#visit-sheet [data-close-visit][aria-label='Закрыть визит']")
+             )
 
     assert {:ok, view, _} = live(conn, card)
 

@@ -9,7 +9,7 @@ defmodule Ritmica.Payments.PassRenewals do
   def window_days, do: @days
 
   def options(actor, org, branch, customer, service) when is_integer(service) do
-    Access.run_in_block(actor, org, :member, :passes_and_gift_cards, fn member ->
+    Access.run_in_block(actor, org, :finance, :passes_and_gift_cards, fn member ->
       with true <- member.role in [:owner, :admin],
            {:ok, _} <- Access.branch(member, branch),
            {:ok, %{branch_id: ^branch}} <- Customers.scoped_customer(member, customer) do

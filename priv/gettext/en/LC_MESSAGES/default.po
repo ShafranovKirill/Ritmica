@@ -6256,8 +6256,8 @@ msgstr ""
 "Each certificate has a face value and redemption rules. Open issued "
 "certificates to see each recipient and the remaining balance."
 
-msgid "Создать вид сертификата"
-msgstr "Create certificate type"
+msgid "Создать сертификат"
+msgstr "Create gift certificate"
 
 msgid "Посмотреть условия"
 msgstr "View terms"
@@ -6269,8 +6269,8 @@ msgstr ""
 "A pass covers multiple visits. Open issued passes to see how many sessions a"
 " customer has left."
 
-msgid "Создать вид абонемента"
-msgstr "Create pass type"
+msgid "Создать абонемент"
+msgstr "Create membership pass"
 
 msgid "Сеть"
 msgstr "Network"
@@ -6764,3 +6764,138 @@ msgstr "Move category %{name}"
 
 msgid "Потяните для перемещения или используйте Alt + ↑ / ↓"
 msgstr "Drag to reorder or use Alt + ↑ / ↓"
+
+msgid "Изменять настройки филиала"
+msgstr "Edit branch settings"
+
+msgid "Управлять услугами сети при назначении на всю организацию"
+msgstr "Manage the service catalog when assigned organization-wide"
+
+msgid "Каталог и сотрудники филиала"
+msgstr "Branch catalog and staff"
+
+msgid "Просматривать клиентов"
+msgstr "View clients"
+
+msgid "Создавать клиентов"
+msgstr "Create clients"
+
+msgid "Редактировать клиентов"
+msgstr "Edit clients"
+
+msgid "Регистрировать согласия клиентов"
+msgstr "Record client consent"
+
+msgid "Просматривать заметки"
+msgstr "View notes"
+
+msgid "Добавлять заметки"
+msgstr "Add notes"
+
+msgid "Изменять комментарий к записи"
+msgstr "Edit booking comments"
+
+msgid "Журнал и карточки визитов"
+msgstr "Calendar and visit details"
+
+msgid "Создание записей"
+msgstr "Create bookings"
+
+msgid "Перенос записей"
+msgstr "Reschedule bookings"
+
+msgid "Изменение статуса записи"
+msgstr "Change booking status"
+
+msgid "Экспорт календаря"
+msgstr "Export calendars"
+
+msgid "Рабочий график и доступное время"
+msgstr "Work schedules and availability"
+
+msgid "Просматривать групповые занятия"
+msgstr "View group classes"
+
+msgid "Настраивать групповые занятия"
+msgstr "Manage group classes"
+
+msgid "Изменять график работы"
+msgstr "Edit work schedules"
+
+msgid "Снятие смен"
+msgstr "Cancel shifts"
+
+msgid "Лист ожидания и освободившиеся места"
+msgstr "Waitlist and available slots"
+
+msgid "Платежи, абонементы и сертификаты"
+msgstr "Payments, passes and gift certificates"
+
+msgid "Аккаунты сотрудников"
+msgstr "Staff accounts"
+
+msgid "Сотрудников пока нет."
+msgstr "No staff yet."
+
+msgid "Роли"
+msgstr "Roles"
+
+msgid "Вся организация"
+msgstr "Entire organization"
+
+msgid "Выбранные филиалы"
+msgstr "Selected branches"
+
+msgid "Область роли"
+msgstr "Role scope"
+
+msgid "Полный доступ"
+msgstr "Full access"
+
+msgid "Функции приложения"
+msgstr "Application permissions"
+
+msgid "Дополнительные разрешения"
+msgstr "Additional permissions"
+
+msgid "По назначению сотрудника"
+msgstr "Use the individual assignment"
+
+msgid "Запрещено"
+msgstr "Denied"
+
+msgid "Индивидуальные разрешения"
+msgstr "Individual permissions"
+
+msgid "Добавить сотрудника"
+msgstr "Add employee"
+
+msgid "Изменить сотрудника"
+msgstr "Edit employee"
+
+msgid "Создать аккаунт"
+msgstr "Create account"
+
+msgid "Пригласить"
+msgstr "Invite"
+
+msgid "Отзыв закроет сотруднику доступ к организации."
+msgstr "Revoking access removes this employee from the organization."
+
+msgid "Регистратор"
+msgstr "Receptionist"
+
+msgid "Запись и журнал"
+msgstr "Bookings and calendar"
+
+msgid "Клиенты и CRM"
+msgstr "Clients and CRM"
+
+msgid "Расписание и занятия"
+msgstr "Schedules and classes"
+
+msgid "Филиалы и каталог"
+msgstr "Branches and catalog"
+
+msgid "Отчёты и обмен данными"
+msgstr "Reports and data exchange"

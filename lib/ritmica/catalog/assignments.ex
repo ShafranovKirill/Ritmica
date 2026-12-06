@@ -7,7 +7,7 @@ defmodule Ritmica.Catalog.Assignments do
   alias Ritmica.Scheduling.{Booking, Session}
 
   def list(actor, org, kind) do
-    Access.run(actor, org, :manage, fn _ ->
+    Access.run(actor, org, permission(kind), fn _ ->
       {table, key, _} = scope(kind)
 
       rows =
@@ -23,7 +23,7 @@ defmodule Ritmica.Catalog.Assignments do
   end
 
   def preview(actor, org, kind, id, branches, revision) do
-    Access.run(actor, org, :manage, fn member ->
+    Access.run(actor, org, permission(kind), fn member ->
       with {:ok, plan} <- plan(member, kind, id, branches, revision) do
         {:ok, %{rows: plan.upcoming, token: token(plan)}}
       end
@@ -31,7 +31,7 @@ defmodule Ritmica.Catalog.Assignments do
   end
 
   def replace(actor, org, kind, id, branches, revision, confirmation) do
-    Access.run(actor, org, :manage, fn member ->
+    Access.run(actor, org, permission(kind), fn member ->
       # Booking and scheduling commands hold a shared branch lock before resolving availability.
       with :ok <- lock_branches(member, kind, id, branches),
            {:ok, plan} <- plan(member, kind, id, branches, revision, true),
@@ -42,6 +42,9 @@ defmodule Ritmica.Catalog.Assignments do
       end
     end)
   end
+
+  defp permission(:service), do: :network_catalog
+  defp permission(:performer), do: :manage
 
   def assign_performer(actor, org, branch_id, performer_id) do
     Access.run(actor, org, :manage, fn member ->

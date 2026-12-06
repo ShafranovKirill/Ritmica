@@ -48,7 +48,7 @@ defmodule RitmicaWeb.JournalSales do
         <div class="work-stack">
           <div class="sale-heading">
             <h2 id="sale-heading">{title(@kind, @stage)}</h2>
-            <SaladUI.Button.button type="button" class="journal-control journal-icon-control" data-group-close phx-target={@myself} phx-click="close" aria-label={gettext("Закрыть")}>×</SaladUI.Button.button>
+            <SaladUI.Button.button type="button" class="ritmica-dialog-close" data-group-close phx-target={@myself} phx-click="close" aria-label={gettext("Закрыть")}></SaladUI.Button.button>
           </div>
           <p :if={@kind == "goods"} class="work-empty">{gettext("Склад и каталог товаров в Ritmica пока недоступны.")}</p>
           <p :if={@stage == :start && @kind in ["certificate", "pass"]}>{gettext("Выдача клиенту по условиям сети. Использование только в этом филиале.")}</p>

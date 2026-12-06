@@ -10,7 +10,7 @@ defmodule Ritmica.Scheduling.AttendanceSheet do
     Access.run_in_block(
       actor,
       org,
-      :member,
+      :attendance,
       :group_classes,
       fn member ->
         with :ok <- CRM.staff_manager(member),
@@ -32,7 +32,7 @@ defmodule Ritmica.Scheduling.AttendanceSheet do
     Access.run_in_block(
       actor,
       org,
-      :member,
+      :attendance,
       :group_classes,
       fn member ->
         reason = String.trim(reason)

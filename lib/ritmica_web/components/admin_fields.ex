@@ -32,7 +32,7 @@ defmodule RitmicaWeb.AdminFields do
       aria-labelledby={@id <> "-title"} data-return-focus={@trigger}>
       <header class="studio-create-dialog-header">
         <h2 id={@id <> "-title"}>{@title}</h2>
-        <.link patch={@close_path} replace data-group-close aria-label={gettext("Закрыть")} class="journal-control journal-icon-control">×</.link>
+        <.link patch={@close_path} replace data-group-close aria-label={gettext("Закрыть")} class="ritmica-dialog-close"></.link>
       </header>
       {render_slot(@inner_block)}
     </RitmicaWeb.WorkplaceControls.dialog>

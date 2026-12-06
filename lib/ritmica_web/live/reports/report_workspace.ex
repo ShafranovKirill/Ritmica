@@ -22,9 +22,10 @@ defmodule RitmicaWeb.ReportWorkspace do
   @analytics_keys ~w(series detail status source)
   @network_reports [:network_report, :network_analytics, :staff_analytics]
 
-  def sections(%{role: role, enabled_blocks: blocks}) when role in [:owner, :admin] do
+  def sections(%{role: role, enabled_blocks: blocks} = org) when role in [:owner, :admin] do
     cond do
       :reports_and_payroll not in blocks -> []
+      role == :admin and not Ritmica.Permissions.available?(org, :reports) -> []
       role == :admin -> Keyword.take(localized_sections(), [:branch_report])
       true -> localized_sections()
     end

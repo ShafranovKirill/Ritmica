@@ -44,7 +44,7 @@ export function installWorkTooltip() {
   }
 
   function anchor(event) {
-    return event.composedPath().find(node => node.dataset?.tooltip);
+    return event.composedPath().find(node => node.dataset?.tooltip && !node.matches(".work-nav-group > details > summary, .work-nav-group > a.work-nav-item"));
   }
   document.addEventListener("pointerover", event => {
     if (event.pointerType === "touch") return;

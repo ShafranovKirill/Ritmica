@@ -329,7 +329,7 @@
                 :campaigns -> gettext("Новая кампания")
                 :connections -> gettext("Отключить подключение")
               end}</h2>
-              <.link data-group-close="true" patch={towards(@data, Map.take(@params, @criteria_keys ++ ~w(segment name)))} class="journal-control journal-icon-control" aria-label={gettext("Закрыть")}>×</.link>
+              <.link data-group-close="true" patch={towards(@data, Map.take(@params, @criteria_keys ++ ~w(segment name)))} class="ritmica-dialog-close" aria-label={gettext("Закрыть")}></.link>
             </header>
             <div class="work-sheet-body admin-stack">
               <p :if={@error} class="work-alert" role="alert">{@error}</p>

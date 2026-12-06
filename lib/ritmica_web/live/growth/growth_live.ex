@@ -47,8 +47,8 @@ defmodule RitmicaWeb.GrowthLive do
   def stages, do: localized_stages()
   def goals, do: localized_goals()
 
-  def crm_sections(%{role: role, enabled_blocks: blocks}) when role in [:owner, :admin] do
-    if :crm in blocks,
+  def crm_sections(%{role: role, enabled_blocks: blocks} = org) when role in [:owner, :admin] do
+    if :crm in blocks and Ritmica.Permissions.available?(org, :crm),
       do:
         Enum.reject(localized_crm(), &(role != :owner and elem(&1, 0) in [:loyalty, :campaigns])),
       else: []

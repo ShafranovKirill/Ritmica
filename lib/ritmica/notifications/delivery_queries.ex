@@ -3,18 +3,15 @@ defmodule Ritmica.Notifications.DeliveryQueries do
   import Ecto.Query
 
   alias Ritmica.{Access, Repo}
-  alias Ritmica.Identity.Membership
   alias Ritmica.Notifications.{Delivery, Rule}
   alias Ritmica.Scheduling.{Booking, Event}
-  import Ritmica.Notifications.Policy, only: [manage: 3]
+  import Ritmica.Notifications.Policy, only: [with_manager: 3]
 
   def list_deliveries(actor, org), do: deliveries(actor, org, %{}, :records)
   def delivery_overview(actor, org, filters), do: deliveries(actor, org, filters, :overview)
 
   defp deliveries(actor, org, filters, projection) do
-    manage(actor, org, fn ->
-      membership = Repo.get_by!(Membership, account_id: actor, organization_id: org)
-
+    with_manager(actor, org, fn membership ->
       limit = Map.get(filters, :limit, 100)
       show_recipient? = Access.contacts?(membership)
 

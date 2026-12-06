@@ -17,7 +17,7 @@ defmodule Ritmica.Notes do
   }
 
   def create(actor, organization_id, {type, id}, attrs) do
-    Access.run(actor, organization_id, :member, fn membership ->
+    Access.run(actor, organization_id, :write_notes, fn membership ->
       with {:ok, target} <- target(membership, type, id),
            field = Map.fetch!(@target_fields, type),
            note =
@@ -34,7 +34,7 @@ defmodule Ritmica.Notes do
   end
 
   def list(actor, organization_id, {type, id}) do
-    Access.run(actor, organization_id, :member, fn membership ->
+    Access.run(actor, organization_id, :notes, fn membership ->
       with {:ok, target} <- target(membership, type, id) do
         field = Map.fetch!(@target_fields, type)
 
@@ -58,7 +58,7 @@ defmodule Ritmica.Notes do
   defp named_notes(actor, org, {type, id}) do
     field = Map.fetch!(@target_fields, type)
 
-    Access.run(actor, org, :member, fn member ->
+    Access.run(actor, org, :notes, fn member ->
       with {:ok, _} <- target(member, type, id) do
         {:ok,
          Repo.all(
@@ -91,7 +91,7 @@ defmodule Ritmica.Notes do
   defp create_once(actor, org, {type, id}, body, key)
        when is_binary(body) and byte_size(body) <= 20_000 do
     if String.valid?(body) && !String.contains?(body, <<0>>) do
-      Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+      Access.run_locked(actor, org, :write_notes, "FOR SHARE", fn member ->
         with {:ok, _} <- target(member, type, id) do
           Ritmica.Scheduling.Command.run(
             org,

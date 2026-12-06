@@ -10,7 +10,9 @@ defmodule RitmicaWeb.GroupsLive do
 
   @journal_params ~w(day view performer staff service status payment_status color)
 
-  def enabled?(%{enabled_blocks: blocks}), do: :group_classes in blocks
+  def enabled?(%{enabled_blocks: blocks} = org),
+    do: :group_classes in blocks and Ritmica.Permissions.available?(org, :groups)
+
   def enabled?(_), do: false
 
   def manager?(%{role: role}), do: role in [:owner, :admin]

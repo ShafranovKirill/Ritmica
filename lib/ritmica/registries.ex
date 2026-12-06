@@ -121,9 +121,18 @@ defmodule Ritmica.Registries do
   defp filter_opt(query, value, field, :until), do: where(query, [r], field(r, ^field) < ^value)
 
   defp scoped(actor, org, kind, fun) when is_map_key(@optional, kind),
-    do: Access.run_in_block(actor, org, :member, Map.fetch!(@optional, kind), fun)
+    do:
+      Access.run_in_block(actor, org, registry_permission(kind), Map.fetch!(@optional, kind), fun)
 
-  defp scoped(actor, org, _, fun), do: Access.run(actor, org, :member, fun)
+  defp scoped(actor, org, kind, fun), do: Access.run(actor, org, registry_permission(kind), fun)
+
+  defp registry_permission(kind) when kind in [:payments, :receipts, :passes, :certificates],
+    do: :finance
+
+  defp registry_permission(:deliveries), do: :notifications
+  defp registry_permission(kind) when kind in [:segments, :campaigns], do: :crm
+  defp registry_permission(kind) when kind in [:waitlist, :exchange], do: kind
+  defp registry_permission(_), do: :manage
 
   defp authorize(%{role: :owner}, _), do: :ok
 

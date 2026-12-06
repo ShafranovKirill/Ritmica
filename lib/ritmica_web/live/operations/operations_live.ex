@@ -43,13 +43,14 @@ defmodule RitmicaWeb.OperationsLive do
   def sections(org) do
     Enum.filter(localized_sections(), fn
       {:clients, _} ->
-        true
+        Ritmica.Permissions.available?(org, :customers)
 
       {name, _} when name in [:waitlist, :windows] ->
-        manager?(org)
+        manager?(org) and Ritmica.Permissions.available?(org, :waitlist)
 
       {:notifications, _} ->
-        org.role == :owner or (org.role == :admin and org.manage_notifications)
+        Ritmica.Permissions.available?(org, :notifications) and
+          (org.role == :owner or (org.role == :admin and org.manage_notifications))
 
       {:audit, _} ->
         org.role == :owner
@@ -251,7 +252,9 @@ defmodule RitmicaWeb.OperationsLive do
 
   defp available_sections(org) do
     sections(org) ++
-      if manager?(org), do: [{:visit_exchange, gettext("Обмен визитов с Excel")}], else: []
+      if manager?(org) and Ritmica.Permissions.available?(org, :exchange),
+        do: [{:visit_exchange, gettext("Обмен визитов с Excel")}],
+        else: []
   end
 
   defp select_branch([branch | _], nil), do: {:ok, branch}
@@ -349,7 +352,9 @@ defmodule RitmicaWeb.OperationsLive do
   defp client_filters(params) do
     context =
       params
-      |> Map.take(~w(network_return network_source customer_history_return) ++ CustomerCard.crm_keys())
+      |> Map.take(
+        ~w(network_return network_source customer_history_return) ++ CustomerCard.crm_keys()
+      )
       |> Map.filter(fn {_, value} -> is_binary(value) end)
 
     query = text_filter(params["q"], 640)

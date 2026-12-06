@@ -7,7 +7,7 @@ defmodule Ritmica.Scheduling.Groups do
   alias Ritmica.Scheduling.{Calendar, Command, Journal, Scope, Series, Session}
 
   def upcoming(actor, org, branch_id, day, now) do
-    Access.run_in_block(actor, org, :member, :group_classes, fn member ->
+    Access.run_in_block(actor, org, :groups, :group_classes, fn member ->
       with :ok <- manager(member),
            {:ok, branch} <- Access.branch(member, branch_id) do
         {left, right} = Calendar.bounds(day, branch)
@@ -50,7 +50,7 @@ defmodule Ritmica.Scheduling.Groups do
   end
 
   def list(actor, org, branch_id, day) do
-    Access.run_in_block(actor, org, :member, :group_classes, fn member ->
+    Access.run_in_block(actor, org, :groups, :group_classes, fn member ->
       with :ok <- manager(member),
            {:ok, branch} <- Access.branch(member, branch_id) do
         {left, _} = Calendar.bounds(day, branch)
@@ -98,7 +98,7 @@ defmodule Ritmica.Scheduling.Groups do
   end
 
   def series(actor, org, branch_id, id) do
-    Access.run_in_block(actor, org, :member, :group_classes, fn member ->
+    Access.run_in_block(actor, org, :groups, :group_classes, fn member ->
       with :ok <- manager(member),
            {:ok, _} <- Access.branch(member, branch_id),
            {:ok, series} <-
@@ -122,7 +122,7 @@ defmodule Ritmica.Scheduling.Groups do
 
   def set_public_booking_mode(actor, org, branch, session_id, mode)
       when mode in [:online, :phone, :hidden] do
-    Access.run_in_block(actor, org, :member, :group_classes, fn member ->
+    Access.run_in_block(actor, org, :edit_groups, :group_classes, fn member ->
       with :ok <- manager(member),
            {:ok, %Session{branch_id: ^branch}} <-
              Scheduling.note_target(member, :session, session_id),
@@ -142,7 +142,7 @@ defmodule Ritmica.Scheduling.Groups do
   end
 
   def session(actor, org, branch_id, id) do
-    Access.run_in_block(actor, org, :member, :group_classes, fn member ->
+    Access.run_in_block(actor, org, :groups, :group_classes, fn member ->
       with {:ok, branch} <- Access.branch(member, branch_id),
            {:ok, %Session{branch_id: ^branch_id}} <- Scheduling.note_target(member, :session, id),
            {session, seats} <-
@@ -173,7 +173,7 @@ defmodule Ritmica.Scheduling.Groups do
   end
 
   def create(actor, org, branch, service, attrs, key) do
-    Access.run_in_block(actor, org, :member, :group_classes, fn member ->
+    Access.run_in_block(actor, org, :edit_groups, :group_classes, fn member ->
       with :ok <- manager(member),
            {:ok, _} <- Access.branch(member, branch) do
         Command.run(
@@ -193,7 +193,7 @@ defmodule Ritmica.Scheduling.Groups do
   end
 
   def add(actor, org, series, specs, key) do
-    Access.run_in_block(actor, org, :member, :group_classes, fn member ->
+    Access.run_in_block(actor, org, :edit_groups, :group_classes, fn member ->
       with :ok <- manager(member),
            {:ok, _} <- Scheduling.note_target(member, :series, series) do
         Command.run(
@@ -212,7 +212,7 @@ defmodule Ritmica.Scheduling.Groups do
   end
 
   def replace(actor, org, series, selection, trainer) do
-    Access.run_in_block(actor, org, :member, :group_classes, fn _ ->
+    Access.run_in_block(actor, org, :edit_groups, :group_classes, fn _ ->
       Scheduling.replace_trainer(actor, org, series, selection, trainer)
     end)
   end

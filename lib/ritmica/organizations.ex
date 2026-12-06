@@ -118,6 +118,9 @@ defmodule Ritmica.Organizations do
           name: o.name,
           slug: o.slug,
           role: m.role,
+          role_profile: m.role_profile,
+          all_branches: m.all_branches,
+          role_policies: o.role_policies,
           view_contacts: m.view_contacts,
           refund_payments: m.refund_payments,
           manage_notifications: m.manage_notifications,
@@ -125,7 +128,7 @@ defmodule Ritmica.Organizations do
         }
       )
 
-    {:ok, Repo.all(query)}
+    {:ok, Enum.map(Repo.all(query), &Ritmica.Permissions.apply_flags(&1, &1.role_policies))}
   end
 
   def update_name(actor, organization_id, attrs) do
@@ -162,7 +165,7 @@ defmodule Ritmica.Organizations do
           grant.membership_id == member.id and grant.branch_id == b.id and
             grant.organization_id == b.organization_id,
         where: member.account_id == ^actor and is_nil(member.revoked_at),
-        where: member.role == :owner or not is_nil(grant.branch_id),
+        where: member.role == :owner or member.all_branches or not is_nil(grant.branch_id),
         order_by: [asc: b.organization_id, desc: b.default, asc: b.id],
         select: %{id: b.id, name: b.name, organization_id: b.organization_id}
       )
@@ -184,7 +187,7 @@ defmodule Ritmica.Organizations do
   end
 
   def update_branch(actor, organization_id, branch_id, attrs) do
-    Access.run(actor, organization_id, :manage, fn membership ->
+    Access.run(actor, organization_id, :edit_branch, fn membership ->
       with {:ok, branch} <-
              Ritmica.Scheduling.Scope.branch(membership, organization_id, branch_id, :write),
            changeset = Branch.changeset(branch, attrs),

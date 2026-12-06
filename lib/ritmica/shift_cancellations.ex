@@ -35,7 +35,7 @@ defmodule Ritmica.ShiftCancellations do
   end
 
   defp authorized_preview(actor, org, id, version) do
-    Payments.managed(actor, org, fn member ->
+    Payments.managed(actor, org, :bulk, fn member ->
       with :ok <- bulk_permission(member),
            {:ok, row} <-
              Access.found(Repo.get_by(ShiftCancellation, organization_id: org, id: id)),
@@ -61,7 +61,7 @@ defmodule Ritmica.ShiftCancellations do
   defp confirmation_scope(row), do: {:bulk_cancel, row.organization_id, row.id, row.digest}
 
   def confirm(actor, org, id, version, proof) when is_integer(id) and is_binary(version) do
-    Payments.managed(actor, org, fn member ->
+    Payments.managed(actor, org, :bulk, fn member ->
       with :ok <- bulk_permission(member),
            {:ok, row} <-
              Access.found(Repo.get_by(ShiftCancellation, organization_id: org, id: id)),
@@ -133,7 +133,7 @@ defmodule Ritmica.ShiftCancellations do
   end
 
   def progress(actor, org, id) do
-    Payments.managed(actor, org, fn member ->
+    Payments.managed(actor, org, :bulk, fn member ->
       with :ok <- bulk_permission(member),
            {:ok, row} <-
              Access.found(Repo.get_by(ShiftCancellation, organization_id: org, id: id)),
@@ -158,7 +158,7 @@ defmodule Ritmica.ShiftCancellations do
   end
 
   def session_operation(actor, org, session) do
-    Access.run(actor, org, :member, fn member ->
+    Access.run(actor, org, :bulk, fn member ->
       with :ok <- bulk_permission(member),
            {:ok, _} <- Scheduling.note_target(member, :session, session) do
         query =

@@ -1,3 +1,4 @@
+@import "./workplace/dialog-close.css";
 /* Imports follow the original cascade. */
 @import "./workplace/salad-utilities.css" layer(salad);
 @import "./workplace/base.css";

@@ -318,7 +318,10 @@ defmodule RitmicaWeb.PublicPage do
       <h1 :if={!@interactive}>{name(@content, @name)}</h1>
       <h1 :if={@interactive}><button type="button" class="booking-brand-name" data-booking-about aria-haspopup="dialog">{name(@content, @name)}</button></h1>
       <dialog :if={@interactive} class="booking-dialog" data-booking-about-dialog aria-labelledby="booking-about-title">
-        <h2 id="booking-about-title">{copy(@locale, "О студии", "About the studio")}</h2>
+        <div class="booking-dialog-heading">
+          <h2 id="booking-about-title">{copy(@locale, "О студии", "About the studio")}</h2>
+          <form method="dialog"><button class="ritmica-dialog-close" aria-label={copy(@locale, "Закрыть", "Close")} autofocus></button></form>
+        </div>
         <p class="booking-studio-name">{name(@content, @name)}</p>
         <p :if={text(@content["theme"]["description"])}>{text(@content["theme"]["description"])}</p>
         <p :if={text(@content["theme"]["contacts"])}>{text(@content["theme"]["contacts"])}</p>
@@ -333,7 +336,6 @@ defmodule RitmicaWeb.PublicPage do
             <p :if={branch.address}>{branch.address}</p>
           </li>
         </ul>
-        <form method="dialog"><button class="booking-button" autofocus>{copy(@locale, "Закрыть", "Close")}</button></form>
       </dialog>
     </header>
     """

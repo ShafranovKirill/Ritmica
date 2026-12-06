@@ -20,18 +20,12 @@
   border-radius:var(--radius); background:var(--surface);
   box-shadow:inset 0 0 0 1px var(--border);
 }
-.work-sidebar-nav:not(:has(.work-nav-group:not(.is-active) > details[open])) .work-nav-group.is-active > a,
-.work-sidebar-nav:not(:has(.work-nav-group:not(.is-active) > details[open])) .work-nav-group.is-active > details > summary,
-.work-nav-group:not(.is-active) > details[open] > summary {
+.work-nav-group.is-active > a.work-nav-item,
+.work-nav-group.is-active > details > summary {
   color:var(--on-primary); background:color-mix(in srgb,var(--brand) 78%,#aaa); font-weight:650;
 }
-.work-nav-group > details[open] > summary {
-  box-shadow:inset 0 -1px var(--border);
-}
-.work-sidebar-nav:has(.work-nav-group:not(.is-active) > details[open]) .work-nav-group.is-active > a,
-.work-sidebar-nav:has(.work-nav-group:not(.is-active) > details[open]) .work-nav-group.is-active > details > summary {
-  color:var(--ink); background:transparent; font-weight:520;
-}
+.work-nav-group:not(.is-active) > details[open] > summary { background:var(--hover); }
+.work-nav-group > details[open] > summary { box-shadow:inset 0 -1px var(--border); }
 .work-nav-group > details > summary svg, .work-nav-group.is-active > a.work-nav-item svg { color:inherit; }
 .work-nav-children { display:grid; gap:.1rem; padding:.3rem .25rem; }
 .work-nav-children a { display:flex; align-items:center; min-height:2.45rem; padding:.4rem .8rem; border-radius:.45rem; text-decoration:none; font-size:.9rem; color:var(--muted); }
@@ -195,6 +189,10 @@ ritmica-rail-toggle { display:inline-flex; flex:none; }
 .studio-create-dialog { width:min(42rem,calc(100vw - 2rem)); max-height:calc(100dvh - 2rem); margin:auto; padding:clamp(1rem, 3vw, 2rem); overflow:auto; }
 .studio-time-zone > button { margin-top:.4rem; padding:.2rem 0; border:0; background:transparent; color:var(--muted); font:inherit; font-size:.85rem; cursor:pointer; }
 .studio-time-zone > button:hover { color:var(--ink); text-decoration:underline; }
+@media (min-width: 640px) {
+  .role-permission-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.role-permission-grid label { align-items: center; }
 .studio-create-dialog-header { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:1.5rem; }
 .studio-create-dialog form > button { justify-self:end; margin-top:.5rem; }
 .studio-catalog-group li > div { display:grid; gap:.2rem; min-width:0; flex:1; }

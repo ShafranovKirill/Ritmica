@@ -23,7 +23,7 @@ defmodule Ritmica.Scheduling.BookingTransition do
     do: transition(actor, org, key, booking_id, :cancelled, reason)
 
   def cancel_on_customer_request(actor, org, key, booking_id, reason) do
-    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+    Access.run_locked(actor, org, :transition, "FOR SHARE", fn member ->
       transition_as(member, org, key, booking_id, :cancelled, reason, :customer)
     end)
   end
@@ -42,13 +42,13 @@ defmodule Ritmica.Scheduling.BookingTransition do
   def staff_transition(actor, org, key, booking_id, revision, status, reason, initiative)
       when is_integer(revision) and status in [:cancelled, :completed, :no_show] and
              initiative in [:studio, :customer] do
-    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+    Access.run_locked(actor, org, :transition, "FOR SHARE", fn member ->
       transition_as(member, org, key, booking_id, status, reason, initiative, revision)
     end)
   end
 
   defp transition(actor, org, key, booking_id, status, reason) do
-    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+    Access.run_locked(actor, org, :transition, "FOR SHARE", fn member ->
       transition_as(member, org, key, booking_id, status, reason)
     end)
   end

@@ -18,15 +18,13 @@
       <h2 id="visit-title">{gettext("Запись №")}{@visit.id}</h2>
     </div>
     <.link
-      class="work-button work-outline work-close"
+      class="ritmica-dialog-close"
       patch={unless @navigation.external?, do: @navigation.return_to}
       navigate={if @navigation.external?, do: @navigation.return_to}
       replace
       data-close-visit
       aria-label={gettext("Закрыть визит")}
-    >
-      ×
-    </.link>
+    ></.link>
   </header>
   <div class="work-connection work-alert" role="status">
     {gettext("Связь с кабинетом потеряна. Черновик сохранён в этой вкладке.")}

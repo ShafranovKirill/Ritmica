@@ -38,8 +38,8 @@ defmodule RitmicaWeb.StaffScheduleDialog do
           <h2 id="staff-schedule-title">{title(@mode)}</h2>
           <time :if={@mode in [:edit, :cancel, :online]} datetime={Date.to_iso8601(@day)}>{Calendar.strftime(@day, "%d.%m.%Y")}</time>
         </div>
-        <SaladUI.Button.button type="button" aria-label={gettext("Закрыть")} data-group-close class="journal-control journal-icon-control"
-          phx-click="close" phx-target={@target}>×</SaladUI.Button.button>
+        <SaladUI.Button.button type="button" aria-label={gettext("Закрыть")} data-group-close class="ritmica-dialog-close"
+          phx-click="close" phx-target={@target}></SaladUI.Button.button>
       </header>
 
       <div class="staff-dialog-person">

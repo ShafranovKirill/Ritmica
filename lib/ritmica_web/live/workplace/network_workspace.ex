@@ -9,6 +9,8 @@ defmodule RitmicaWeb.NetworkWorkspace do
   def loyalty?(%{role: :owner, enabled_blocks: blocks}), do: :passes_and_gift_cards in blocks
   def loyalty?(_), do: false
 
+  def landing(%{role: :admin} = org, branch), do: path(org.id, :services, branch)
+
   def landing(org, branch),
     do: path(org.id, if(reports?(org), do: :overview, else: :branches), branch)
 

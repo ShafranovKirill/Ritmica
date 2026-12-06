@@ -75,7 +75,20 @@ button.journal-staff-heading:is(:hover,:focus-visible) { background:var(--hover)
 .journal-staff-initials { display:inline-grid; place-items:center; width:24px; height:24px; border-radius:7px; background:color-mix(in srgb,var(--staff-color,var(--primary)) 18%,var(--surface)); color:var(--ink); font-size:.68rem; }
 @media (min-width:761px) {
   .work-shell.journal-rail-compact { --rail-width:3.6rem; }
-  .journal-rail-compact .work-sidebar :is(.work-nav-label,.work-nav-children,ritmica-calendar,.work-nav-group summary svg:last-child) { display:none; }
+  .journal-rail-compact .work-sidebar :is(.work-nav-label:not(:popover-open),.work-nav-children:not(:popover-open),ritmica-calendar,.work-nav-group summary svg:last-child) { display:none; }
+  .journal-rail-compact .work-sidebar :is(.work-nav-children,.work-nav-label):popover-open {
+    display:grid; position:fixed; inset:auto; margin:0; width:max-content;
+    max-width:min(13rem, calc(100vw - 4.5rem)); max-height:calc(100dvh - 8px); overflow:auto;
+    padding:.3rem; background:var(--surface); color:var(--ink); border:1px solid var(--border);
+    border-radius:8px; box-shadow:0 8px 32px #14141e24;
+  }
+  .journal-rail-compact .work-sidebar .work-nav-label:popover-open {
+    padding:.45rem .7rem; font-size:.875rem; line-height:1.35; font-weight:400;
+    overflow-wrap:anywhere; cursor:pointer;
+  }
+  .journal-rail-compact .work-sidebar .work-nav-children:popover-open > a {
+    padding-inline:.55rem; justify-content:flex-start; overflow-wrap:anywhere;
+  }
   .journal-rail-compact .work-sidebar .work-brand { padding:1rem 0; margin:auto; }
   .journal-rail-compact .work-sidebar :is(.work-nav-item,button) { justify-content:center; padding-inline:0; }
   .journal-rail-compact .work-nav-group > details[open] { padding:0; background:none; box-shadow:none; }

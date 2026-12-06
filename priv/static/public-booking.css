@@ -1,3 +1,4 @@
+@import "./workplace/dialog-close.css";
 :where(.booking-body, .booking-page-preview) {
   --booking-background: #f5f6f8;
   --booking-surface: #fff;
@@ -284,6 +285,9 @@ button.booking-choice:enabled:not([aria-pressed="true"]):hover { background: var
   background: var(--booking-surface);
   border-radius: 1rem;
 }
+
+.booking-dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.booking-dialog-heading h2 { margin: 0; }
 
 .booking-dialog::backdrop {
   background: #211a2a80;

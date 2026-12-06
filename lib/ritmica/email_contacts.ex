@@ -218,7 +218,7 @@ defmodule Ritmica.EmailContacts do
   end
 
   def staff_status(actor, org, id) do
-    Access.run(actor, org, :member, fn member ->
+    Access.run(actor, org, :customers, fn member ->
       with true <- Access.contacts?(member),
            {:ok, _} <- Customers.scoped_customer(member, id) do
         contact = for_booking(%{customer_id: id, organization_id: org})

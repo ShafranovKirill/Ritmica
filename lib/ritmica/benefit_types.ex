@@ -23,7 +23,7 @@ defmodule Ritmica.BenefitTypes do
   end
 
   def list(actor, org) do
-    run(actor, org, :member, fn _ ->
+    run(actor, org, :finance, fn _ ->
       {:ok,
        Repo.all(
          from(t in Type, where: t.organization_id == ^org, order_by: [asc: t.name, asc: t.id])
@@ -61,7 +61,7 @@ defmodule Ritmica.BenefitTypes do
   end
 
   def issue(actor, org, branch_id, key, type_id, customer_id, sale_store, renewed_from \\ nil) do
-    run(actor, org, :member, fn member ->
+    run(actor, org, :finance, fn member ->
       with {:ok, _} <- Access.branch(member, branch_id),
            {:ok, %{branch_id: ^branch_id}} <- Customers.scoped_customer(member, customer_id),
            {:ok, type} <- Access.found(Repo.get_by(Type, id: type_id, organization_id: org)) do

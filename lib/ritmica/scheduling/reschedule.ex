@@ -22,14 +22,14 @@ defmodule Ritmica.Scheduling.Reschedule do
   alias Ritmica.Scheduling.{Booking, Command, Event}
 
   def reschedule(actor, org, key, booking_id, request) do
-    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+    Access.run_locked(actor, org, :reschedule, "FOR SHARE", fn member ->
       reschedule_as(member, org, key, booking_id, request)
     end)
   end
 
   def staff_reschedule(actor, org, key, booking_id, revision, request)
       when is_integer(revision) do
-    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+    Access.run_locked(actor, org, :reschedule, "FOR SHARE", fn member ->
       reschedule_as(member, org, key, booking_id, request, revision)
     end)
   end

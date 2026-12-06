@@ -22,7 +22,7 @@ defmodule Ritmica.ShiftCancellations.Preview do
   def session_closing?(id), do: Repo.exists?(from(i in ShiftItem, where: i.session_id == ^id))
 
   def preview(actor, org, branch_id, performer_id, %Date{} = day) do
-    Payments.managed(actor, org, fn member ->
+    Payments.managed(actor, org, :bulk, fn member ->
       with :ok <- bulk_permission(member),
            {:ok, branch} <- Access.branch(member, branch_id),
            true <- Scope.assigned?(branch, performer_id),
@@ -51,7 +51,7 @@ defmodule Ritmica.ShiftCancellations.Preview do
   def preview_session(actor, org, id, reason)
       when is_integer(id) and is_binary(reason) and byte_size(reason) in 1..1_000 do
     if String.valid?(reason) and not String.contains?(reason, <<0>>) and String.trim(reason) != "" do
-      Payments.managed(actor, org, fn member ->
+      Payments.managed(actor, org, :bulk, fn member ->
         with :ok <- bulk_permission(member),
              {:ok, %Session{cancelled_at: nil} = session} <-
                Scheduling.note_target(member, :session, id),

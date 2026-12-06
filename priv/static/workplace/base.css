@@ -159,7 +159,6 @@ body.work-modal-open { overflow: hidden; }
 .work-sheet-heading { display: flex; justify-content: space-between; align-items: start; gap: 1rem; padding: 1.35rem 1.45rem .95rem; }
 .work-sheet-heading h2 { margin-top: .2rem; overflow-wrap: anywhere; }
 .work-sheet-heading .work-badge { margin-top: .65rem; }
-.work-close { width: 2.55rem; flex-shrink: 0; font-size: 1.3rem; line-height: 1; }
 .work-visit-tabs { margin: 0 1.45rem .85rem; }
 .work-sheet-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: .15rem 1.45rem 1.45rem; }
 .work-sheet-footer { display: flex; justify-content: space-between; align-items: center; gap: .75rem; border-top: 1px solid var(--border); padding: .8rem 1.45rem max(.8rem, env(safe-area-inset-bottom)); }

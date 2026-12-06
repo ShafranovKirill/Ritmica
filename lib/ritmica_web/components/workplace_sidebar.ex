@@ -89,7 +89,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
               <h2 class="work-organization-name">{@organization.name}</h2>
             </div>
             <div class="work-organization-actions">
-              <.link :if={@organization.role == :owner}
+              <.link :if={@organization.role == :owner || Ritmica.Permissions.available?(@organization,:network_catalog)}
                 navigate={NetworkWorkspace.landing(@organization, @branch && @branch.id)}
                 data-visit-exit>
                 <.icon name="settings" /><span>{gettext("Общие настройки")}</span>
@@ -175,7 +175,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         <% end %>
       </nav>
       <.account_footer actor={@actor} org_id={@organization && @organization.id}
-        role={if @organization, do: WorkplaceLayout.role_label(@organization.role), else: if(@operator, do: gettext("Оператор"))}
+        role={if @organization, do: WorkplaceLayout.role_label(Ritmica.Permissions.profile(@organization)), else: if(@operator, do: gettext("Оператор"))}
         home={@home} />
     </aside>
     """
@@ -321,7 +321,11 @@ defmodule RitmicaWeb.WorkplaceSidebar do
          {:network_service_categories, gettext("Категории"),
           NetworkWorkspace.path(org.id, "services/categories", bid)}
        ]},
-      {"users-round", team, [{:network_team, team, NetworkWorkspace.path(org.id, :team, bid)}]},
+      {"users-round", team,
+       [
+         {:network_team, gettext("Сотрудники"), NetworkWorkspace.path(org.id, :team, bid)},
+         {:network_roles, gettext("Роли"), NetworkWorkspace.path(org.id, "team/roles", bid)}
+       ]},
       {"calendar-days", records,
        [{:network_records, records, NetworkWorkspace.path(org.id, :records, bid)}]},
       {"users-round", customers,
@@ -329,9 +333,9 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       {"layers", loyalty,
        if(NetworkWorkspace.loyalty?(org),
          do: [
-           {:network_certificates, gettext("Виды сертификатов"),
+           {:network_certificates, gettext("Сертификаты"),
             FinanceLive.catalog_path(org.id, "certificate", bid)},
-           {:network_passes, gettext("Виды абонементов"),
+           {:network_passes, gettext("Абонементы"),
             FinanceLive.catalog_path(org.id, "pass", bid)}
          ],
          else: []
@@ -340,6 +344,9 @@ defmodule RitmicaWeb.WorkplaceSidebar do
        [{:network_settings, settings, NetworkWorkspace.path(org.id, :settings, bid)}]}
     ]
     |> Enum.reject(fn {_, _, links} -> links == [] end)
+    |> Enum.filter(fn {_, _, [{key, _, _} | _]} ->
+      org.role == :owner or key == :network_services
+    end)
   end
 
   defp nav_groups(%{operator: true}) do
@@ -432,6 +439,15 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       {"list-checks", gettext("Операции"), operations},
       {"settings-2", gettext("Настройки"), settings}
     ]
+    |> Enum.map(fn {icon, title, links} ->
+      visible =
+        Enum.reject(links, fn {key, _, _} ->
+          permission = %{journal: :journal, staff: :catalog, work_schedule: :schedule}[key]
+          permission && not Ritmica.Permissions.available?(org, permission)
+        end)
+
+      {icon, title, visible}
+    end)
     |> Enum.reject(fn {_, _, links} -> links == [] end)
   end
 

@@ -43,7 +43,8 @@ defmodule RitmicaWeb.FinanceLive do
     ]
 
   def finance_sections(org) do
-    if manager?(org) and :payments in org.enabled_blocks do
+    if manager?(org) and Ritmica.Permissions.available?(org, :finance) and
+         :payments in org.enabled_blocks do
       Enum.reject(localized_finance(), fn {key, _} -> key == :checkout and org.role != :owner end)
     else
       []
@@ -51,9 +52,10 @@ defmodule RitmicaWeb.FinanceLive do
   end
 
   def benefit_sections(org) do
-    if manager?(org) and :passes_and_gift_cards in org.enabled_blocks,
-      do: localized_benefits(),
-      else: []
+    if manager?(org) and Ritmica.Permissions.available?(org, :finance) and
+         :passes_and_gift_cards in org.enabled_blocks,
+       do: localized_benefits(),
+       else: []
   end
 
   defp manager?(org), do: org.role in [:owner, :admin]
@@ -200,8 +202,8 @@ defmodule RitmicaWeb.FinanceLive do
     end
   end
 
-  defp catalog_title("certificate"), do: gettext("Виды сертификатов")
-  defp catalog_title("pass"), do: gettext("Виды абонементов")
+  defp catalog_title("certificate"), do: gettext("Сертификаты")
+  defp catalog_title("pass"), do: gettext("Абонементы")
 
   defp select_branch(branches, raw, :network_catalog),
     do: {:ok, NetworkWorkspace.source(branches, raw)}
@@ -579,8 +581,8 @@ defmodule RitmicaWeb.FinanceLive do
   defp sheet_focus(%{"new" => mode}), do: "finance-open-#{mode}"
 
   defp sheet_title(:checkout, _), do: gettext("Обязательная предоплата")
-  defp sheet_title(:types, %{"kind" => "certificate"}), do: gettext("Создать вид сертификата")
-  defp sheet_title(:types, %{"kind" => "pass"}), do: gettext("Создать вид абонемента")
+  defp sheet_title(:types, %{"kind" => "certificate"}), do: gettext("Создать сертификат")
+  defp sheet_title(:types, %{"kind" => "pass"}), do: gettext("Создать абонемент")
   defp sheet_title(:types, _), do: gettext("Новый вид")
   defp sheet_title(_, %{"new" => "issue"}), do: gettext("Выдать клиенту")
   defp sheet_title(_, %{"new" => "sell"}), do: gettext("Продать абонемент")

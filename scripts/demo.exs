@@ -70,6 +70,14 @@ defmodule RitmicaDemo.Fixtures do
     owner = Repo.get_by!(Credential, address: "owner@example.test")
     actor = owner.account_id
 
+    if admin = Repo.get_by(Credential, address: "admin@example.test") do
+      account = Repo.get!(Identity.Account, admin.account_id)
+
+      if account.name == "Администратор Петроградской" do
+        account |> Identity.Account.changeset(%{name: "Администратор"}) |> Repo.update!()
+      end
+    end
+
     unless Repo.get_by(Credential, address: "admin@example.test") do
       {:ok, [original | _]} = Organizations.list_branches(actor, org.id)
 
@@ -234,7 +242,7 @@ defmodule RitmicaDemo.Fixtures do
           actor,
           org.id,
           "admin@example.test",
-          "Администратор Петроградской",
+          "Администратор",
           :admin,
           [branch.id],
           @password,

@@ -11,7 +11,7 @@ defmodule Ritmica.CRM do
   @stages ~w(new contacted booked retained lost)
 
   def categories(actor, org) do
-    Access.run_in_block(actor, org, :member, :crm, fn _ ->
+    Access.run_in_block(actor, org, :crm, :crm, fn _ ->
       {:ok, Repo.all(from(c in Category, where: c.organization_id == ^org, order_by: c.name))}
     end)
   end
@@ -40,7 +40,7 @@ defmodule Ritmica.CRM do
   end
 
   defp classify_fields(actor, org, customer_id, attrs) do
-    Access.run_in_block(actor, org, :member, :crm, fn member ->
+    Access.run_in_block(actor, org, :crm, :crm, fn member ->
       with :ok <- staff_manager(member),
            {:ok, customer} <- Customers.scoped_customer(member, customer_id),
            :ok <- category_exists(org, attrs[:category_id]),
@@ -52,7 +52,7 @@ defmodule Ritmica.CRM do
   end
 
   def search(actor, org, criteria) do
-    Access.run_in_block(actor, org, :member, :crm, fn member ->
+    Access.run_in_block(actor, org, :crm, :crm, fn member ->
       with {:ok, query} <- audience(member, criteria) do
         {:ok, Enum.map(Repo.all(query), &Customers.visible_customer(&1, member))}
       end
@@ -61,7 +61,7 @@ defmodule Ritmica.CRM do
 
   def search_page(actor, org, criteria, cursor, sort)
       when sort in [:id, :newest, :name] and is_integer(cursor) and cursor >= 0 do
-    Access.run_in_block(actor, org, :member, :crm, fn member ->
+    Access.run_in_block(actor, org, :crm, :crm, fn member ->
       with {:ok, query} <- audience(member, criteria) do
         {:ok, Customers.customer_page(query, member, 100, cursor, sort)}
       end
@@ -85,7 +85,7 @@ defmodule Ritmica.CRM do
   end
 
   def segments(actor, org) do
-    Access.run_in_block(actor, org, :member, :crm, fn _ ->
+    Access.run_in_block(actor, org, :crm, :crm, fn _ ->
       {:ok, Repo.all(from(s in Segment, where: s.organization_id == ^org, order_by: s.name))}
     end)
   end
@@ -111,7 +111,7 @@ defmodule Ritmica.CRM do
   def segment_members(_, _, _, _, _, _), do: {:error, :invalid_filters}
 
   defp with_segment(actor, org, segment_id, fun) do
-    Access.run_in_block(actor, org, :member, :crm, fn member ->
+    Access.run_in_block(actor, org, :crm, :crm, fn member ->
       with {:ok, segment} <-
              Access.found(Repo.get_by(Segment, organization_id: org, id: segment_id)),
            {:ok, query} <- audience(member, segment.criteria) do
@@ -263,7 +263,7 @@ defmodule Ritmica.CRM do
 
   def award(actor, org, booking_id, points, reason)
       when is_integer(points) and points in 1..1_000_000 do
-    Access.run_in_block(actor, org, :member, :crm, fn member ->
+    Access.run_in_block(actor, org, :crm, :crm, fn member ->
       with :ok <- staff_manager(member),
            true <- valid_text?(reason, 200),
            {:ok, booking} <- Journal.note_target(member, booking_id),
@@ -292,7 +292,7 @@ defmodule Ritmica.CRM do
   end
 
   def bonus_balance(actor, org, customer_id) do
-    Access.run_in_block(actor, org, :member, :crm, fn member ->
+    Access.run_in_block(actor, org, :crm, :crm, fn member ->
       with {:ok, customer} <- Customers.scoped_customer(member, customer_id) do
         entries =
           Repo.all(

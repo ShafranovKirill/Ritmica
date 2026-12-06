@@ -53,7 +53,7 @@ defmodule Ritmica.Catalog do
   end
 
   def list_categories(actor, organization_id) do
-    Access.run(actor, organization_id, :manage, fn _ ->
+    Access.run(actor, organization_id, :network_catalog, fn _ ->
       {:ok, Repo.all(ordered_categories(organization_id))}
     end)
   end
@@ -66,7 +66,7 @@ defmodule Ritmica.Catalog do
   end
 
   def move_category(actor, org, source, target) do
-    Access.run_locked(actor, org, :manage, "FOR NO KEY UPDATE", fn _ ->
+    Access.run_locked(actor, org, :network_catalog, "FOR NO KEY UPDATE", fn _ ->
       ids = Repo.all(from(c in ordered_categories(org), select: c.id))
 
       with true <- source in ids,
@@ -93,14 +93,14 @@ defmodule Ritmica.Catalog do
   end
 
   def list_services(actor, organization_id) do
-    Access.run(actor, organization_id, :manage, fn _ ->
+    Access.run(actor, organization_id, :network_catalog, fn _ ->
       {:ok,
        Repo.all(from(s in Service, where: s.organization_id == ^organization_id, order_by: s.id))}
     end)
   end
 
   def performer_photo(actor, organization_id, branch_id, performer_id) do
-    Access.run(actor, organization_id, :member, fn membership ->
+    Access.run(actor, organization_id, :catalog, fn membership ->
       with {:ok, branch} <- Access.branch(membership, branch_id) do
         query =
           from(p in Ritmica.Scheduling.Scope.performers(membership),
@@ -162,7 +162,7 @@ defmodule Ritmica.Catalog do
   end
 
   def branch_performers(actor, org, branch_id) do
-    Access.run(actor, org, :member, fn member ->
+    Access.run(actor, org, :catalog, fn member ->
       with {:ok, branch} <- Access.branch(member, branch_id) do
         {:ok,
          Repo.all(
@@ -298,7 +298,7 @@ defmodule Ritmica.Catalog do
   end
 
   def list_offerings(actor, organization_id, branch_id) do
-    Access.run(actor, organization_id, :member, fn membership ->
+    Access.run(actor, organization_id, :catalog, fn membership ->
       with {:ok, branch} <- Access.branch(membership, branch_id) do
         query =
           from(o in Offering,
@@ -454,7 +454,9 @@ defmodule Ritmica.Catalog do
   defp restrict_offerings(query, _), do: query
 
   defp save(actor, organization_id, type, insert_or_update) do
-    Access.run(actor, organization_id, :manage, fn _ ->
+    permission = if type in [:category, :service], do: :network_catalog, else: :manage
+
+    Access.run(actor, organization_id, permission, fn _ ->
       with {:ok, record} <- insert_or_update.(),
            {:ok, _} <- Audit.record(actor, organization_id, "#{type}.saved", record.id) do
         {:ok, record}

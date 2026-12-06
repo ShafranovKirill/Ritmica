@@ -14,6 +14,44 @@ defmodule Ritmica.StudioWorkplaceTest do
 
   setup do: capture_workplace_mail()
 
+  test "the role dialog changes an existing administrator's permissions" do
+    s = studio("role-editor")
+    admin = account("Administrator")
+    grant(s.owner, s.org, admin, :admin, [s.branch])
+    conn = staff_conn(s.owner, "role-editor@example.test")
+
+    {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/team/roles")
+    view |> element("#edit_role-admin") |> render_click()
+    assert has_element?(view, "#role-dialog")
+
+    assert has_element?(
+             view,
+             "fieldset:has(input[name=refund_payments][type=checkbox]) legend",
+             "Финансы"
+           )
+
+    assert has_element?(
+             view,
+             "fieldset:has(input[name=view_contacts][type=checkbox]) legend",
+             "Клиенты и CRM"
+           )
+
+    refute has_element?(view, "#role-dialog [role=combobox]")
+
+    view
+    |> form("#editor-role-admin", %{"view_contacts" => "true", "network_catalog" => true})
+    |> render_submit()
+
+    refute has_element?(view, "#role-dialog")
+
+    assert {:ok, %{view_contacts: true}} =
+             Ritmica.Access.authorize(admin.id, s.org.id, :customers)
+
+    assert {:error, :forbidden} = Ritmica.Catalog.list_services(admin.id, s.org.id)
+    view |> element("#edit_role-admin") |> render_click()
+    assert has_element?(view, "#role-dialog input[name=network_catalog][checked]")
+  end
+
   test "a bulk operation code is tied to its actor and the preview digest" do
     s = studio("bulk-step-up")
     trainer = performer(s)
@@ -223,6 +261,7 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert {:ok, [trainer]} = Ritmica.Catalog.list_performers(s.owner.id, org)
 
+    team |> element("#edit_performer-#{trainer.id}") |> render_click()
     assignment = "#editor-performer-assignments-#{trainer.id}"
     team |> form(assignment, %{"branch_ids" => [to_string(branch)]}) |> render_submit()
     assert has_element?(team, assignment <> " input[name=confirmation]")
@@ -238,10 +277,13 @@ defmodule Ritmica.StudioWorkplaceTest do
       "branch_ids" => [to_string(branch)]
     }
 
+    team |> element("#invite_staff-trigger") |> render_click()
     team |> form("#editor-invite-new", invitation) |> render_submit()
     assert render(team) =~ "Ожидает принятия"
 
     competing_invite = %{invitation | "email" => "competing-recipient@example.test"}
+
+    team |> element("#invite_staff-trigger") |> render_click()
 
     assert team |> form("#editor-invite-new", competing_invite) |> render_submit() =~
              "Для этой карточки уже есть действующее приглашение."

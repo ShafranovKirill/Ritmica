@@ -6,8 +6,8 @@ defmodule Ritmica.Payments.Transaction do
 
   @write "FOR NO KEY UPDATE"
 
-  def managed(actor, org, fun) do
-    Access.run_locked(actor, org, :member, @write, fn member ->
+  def managed(actor, org, action \\ :finance, fun) do
+    Access.run_locked(actor, org, action, @write, fn member ->
       if member.role in [:owner, :admin], do: fun.(member), else: {:error, :forbidden}
     end)
   end

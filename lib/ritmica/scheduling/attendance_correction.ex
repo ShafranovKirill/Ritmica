@@ -101,7 +101,7 @@ defmodule Ritmica.Scheduling.AttendanceCorrection do
   def correct(_, _, _, _, _, _, _, _), do: {:error, :invalid_input}
 
   defp correction_scope(actor, org, id, fun) do
-    Payments.managed(actor, org, fn member ->
+    Payments.managed(actor, org, :attendance, fn member ->
       with {:ok, booking} <- lock_booking(member, org, id), do: fun.(member, booking)
     end)
   end

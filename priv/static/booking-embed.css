@@ -1,7 +1,7 @@
+@import "./workplace/dialog-close.css";
 html.ritmica-booking-open { overflow: hidden; }
 
-[data-ritmica-booking] > button,
-[data-ritmica-booking] dialog button {
+[data-ritmica-booking] > button {
   min-height: 44px;
   min-width: 44px;
   font: inherit;
@@ -70,20 +70,6 @@ html.ritmica-booking-open { overflow: hidden; }
 
 [data-ritmica-panel] dialog form {
   margin: 0;
-}
-
-[data-ritmica-panel] dialog form button {
-  padding: .5rem .75rem;
-  color: #18202a;
-  background: #fff;
-  border: 1px solid #8a939e;
-  border-radius: 10px;
-  font: 600 .875rem system-ui, sans-serif;
-}
-
-[data-ritmica-panel] dialog form button:focus-visible {
-  outline: 2px solid #2457c5;
-  outline-offset: -3px;
 }
 
 iframe[data-ritmica-inline] {

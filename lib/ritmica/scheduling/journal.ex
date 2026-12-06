@@ -68,14 +68,14 @@ defmodule Ritmica.Scheduling.Journal do
   end
 
   def performers(actor, org, branch_id, scope \\ :active) do
-    Access.run(actor, org, :member, fn member ->
+    Access.run(actor, org, :journal, fn member ->
       with {:ok, branch} <- Access.branch(member, branch_id),
            do: {:ok, branch_performers(member, branch.id, scope)}
     end)
   end
 
   def free_windows(actor, org, branch_id, day, days, filters) when days in [1, 7] do
-    Access.run(actor, org, :member, fn member ->
+    Access.run(actor, org, :journal, fn member ->
       with {:ok, branch} <- Access.branch(member, branch_id) do
         ids = filters[:performer_ids] || List.wrap(filters[:performer_id])
 
@@ -123,7 +123,7 @@ defmodule Ritmica.Scheduling.Journal do
   end
 
   defp with_payment_access(actor, org, fun) do
-    Access.run_in_block(actor, org, :member, :payments, fn member ->
+    Access.run_in_block(actor, org, :journal, :payments, fn member ->
       if member.role == :owner or (member.role == :admin and member.refund_payments),
         do: fun.(member),
         else: {:error, :forbidden}
@@ -133,7 +133,7 @@ defmodule Ritmica.Scheduling.Journal do
   defp read_bookings(actor, org, %{payment_status: _}, fun),
     do: with_payment_access(actor, org, fun)
 
-  defp read_bookings(actor, org, _, fun), do: Access.run(actor, org, :member, fun)
+  defp read_bookings(actor, org, _, fun), do: Access.run(actor, org, :journal, fun)
 
   defp book_rows(actor, org, branch_id, day, view, filters, page) do
     read_bookings(actor, org, filters, fn member ->
@@ -193,7 +193,7 @@ defmodule Ritmica.Scheduling.Journal do
 
   def sessions(actor, org, branch_id, %Date{} = day, view, filters \\ %{})
       when view in [:day, :week, :list] do
-    Access.run(actor, org, :member, fn member ->
+    Access.run(actor, org, :journal, fn member ->
       with {:ok, branch} <- Access.branch(member, branch_id),
            {:ok, filters} <- validate_session_filters(filters) do
         {from, to} = window(day, branch, view, filters)
@@ -254,7 +254,7 @@ defmodule Ritmica.Scheduling.Journal do
   end
 
   def customer_history(actor, org, customer_id) when is_integer(customer_id) do
-    Access.run(actor, org, :member, fn member ->
+    Access.run(actor, org, :journal, fn member ->
       {:ok,
        Repo.all(
          from([b, _] in scoped_bookings(member),
@@ -266,7 +266,7 @@ defmodule Ritmica.Scheduling.Journal do
   end
 
   def customer_visits(actor, org, customer_id, before_id) do
-    Access.run(actor, org, :member, fn member ->
+    Access.run(actor, org, :journal, fn member ->
       with {:ok, _} <- Customers.scoped_customer(member, customer_id) do
         rows =
           Repo.all(
@@ -357,7 +357,7 @@ defmodule Ritmica.Scheduling.Journal do
   defp pending_payment(_), do: nil
 
   def booking_history(actor, org, booking_id) do
-    Access.run(actor, org, :member, fn member ->
+    Access.run(actor, org, :journal, fn member ->
       with {:ok, booking} <- note_target(member, booking_id) do
         events =
           Repo.all(

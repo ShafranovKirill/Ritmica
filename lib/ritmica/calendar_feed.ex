@@ -18,7 +18,7 @@ defmodule Ritmica.CalendarFeed do
   end
 
   def issue(actor, org) do
-    Access.run(actor, org, :member, fn _ ->
+    Access.run(actor, org, :calendar, fn _ ->
       token = Tokens.generate()
       hash = Tokens.hash(token)
 
@@ -35,14 +35,14 @@ defmodule Ritmica.CalendarFeed do
   end
 
   def active?(actor, org) do
-    Access.run(actor, org, :member, fn _ ->
+    Access.run(actor, org, :calendar, fn _ ->
       {:ok,
        Repo.exists?(from(l in Link, where: l.organization_id == ^org and l.account_id == ^actor))}
     end)
   end
 
   def revoke(actor, org) do
-    Access.run(actor, org, :member, fn _ ->
+    Access.run(actor, org, :calendar, fn _ ->
       Repo.delete_all(
         from(l in Link, where: l.organization_id == ^org and l.account_id == ^actor)
       )
@@ -55,7 +55,7 @@ defmodule Ritmica.CalendarFeed do
     Repo.transact(fn ->
       with true <- Tokens.valid?(token),
            {:ok, link} <- Access.found(Repo.get_by(Link, token_hash: Tokens.hash(token))),
-           {:ok, member} <- Access.authorize(link.account_id, link.organization_id, :member),
+           {:ok, member} <- Access.authorize(link.account_id, link.organization_id, :calendar),
            true <-
              Repo.exists?(
                from(l in Link, where: l.id == ^link.id and l.token_hash == ^link.token_hash)

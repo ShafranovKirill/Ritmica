@@ -14,6 +14,8 @@
     <div class="work-workspace">
       <RitmicaWeb.AdminFields.page_header :if={@data}
         title={case @live_action do
+          :network_roles -> gettext("Роли")
+          :network_team -> gettext("Сотрудники")
           :network_services -> gettext("Настройки услуг")
           :network_service_categories -> gettext("Категории")
           :network_branches -> gettext("Филиалы")
@@ -89,6 +91,7 @@
             data={@data}
             context={editor_context(assigns)}
           />
+          <TeamSection.roles :if={@live_action == :network_roles} data={@data} params={@params} context={editor_context(assigns)} />
           <CatalogSection.categories :if={@live_action == :network_service_categories} data={@data} params={@params} context={editor_context(assigns)} />
           <CatalogSection.section
             :if={@data.section == "services"}

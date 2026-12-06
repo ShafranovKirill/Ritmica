@@ -10,6 +10,8 @@ defmodule Ritmica.Identity do
   alias Ritmica.Identity.{Account, Invitation, Membership}
   alias Ritmica.Organizations.{Branch, Organization}
 
+  alias Ritmica.Permissions
+
   @invitation_lifetime 7 * 24 * 60 * 60
 
   def create_account(attrs), do: %Account{} |> Account.changeset(attrs) |> Repo.insert()
@@ -84,6 +86,15 @@ defmodule Ritmica.Identity do
     end)
   end
 
+  def role_settings(actor, org) do
+    Access.run(actor, org, :manage, fn _ ->
+      organization = Repo.get!(Organization, org)
+
+      {:ok,
+       %{role_policies: organization.role_policies, role_revision: Repo.revision(organization)}}
+    end)
+  end
+
   def owner_invitation(actor, org) do
     Access.run_operator(actor, fn ->
       {:ok, Enum.find(invitation_rows(org), &(&1.role == :owner))}
@@ -125,6 +136,47 @@ defmodule Ritmica.Identity do
 
   def resend_owner_invitation(_, _, _), do: {:error, :not_found}
 
+  def update_role(actor, org, role, policy, expected) do
+    result =
+      Access.run_locked(actor, org, :manage, "FOR NO KEY UPDATE", fn _ ->
+        organization = Repo.get!(Organization, org)
+        key = to_string(role)
+        base_role = Permissions.base_role(role)
+
+        with true <- Ritmica.Permissions.valid?(role, policy),
+             :ok <- Repo.check_revision(organization, expected),
+             {:ok, _} <-
+               organization
+               |> change(role_policies: Map.put(organization.role_policies, key, policy))
+               |> Repo.update(),
+             {:ok, _} <- Audit.record(actor, org, "role.permissions_updated", organization.id) do
+          {:ok,
+           Repo.all(
+             from(m in Membership,
+               where: m.organization_id == ^org and m.role == ^base_role and is_nil(m.revoked_at),
+               select: m.account_id
+             )
+           )}
+        else
+          false -> {:error, :invalid_role}
+          error -> error
+        end
+      end)
+
+    with {:ok, accounts} <- result do
+      Enum.each(
+        accounts,
+        &Phoenix.PubSub.broadcast(
+          Ritmica.PubSub,
+          Workplace.access_topic(&1),
+          :workplace_access_changed
+        )
+      )
+
+      {:ok, role}
+    end
+  end
+
   defp access_payment_scope(org, true) do
     if Ritmica.Blocks.enabled?(org, :payments), do: :ok, else: {:error, :block_disabled}
   end
@@ -147,15 +199,26 @@ defmodule Ritmica.Identity do
              true <- is_nil(member.revoked_at) and member.role in [:admin, :performer],
              :ok <- Repo.check_revision(member, expected),
              :ok <- access_payment_scope(org, require_payments?),
-             :ok <- validate_grants(org, member.role, branches),
-             fields =
-               if(member.role == :admin,
-                 do: [:view_contacts, :manage_notifications, :refund_payments, :cancel_in_bulk],
-                 else: [:view_contacts]
-               ),
+             profile_name = Map.get(attrs, "role", to_string(Permissions.profile(member))),
+             profile = Enum.find(Permissions.editable_roles(), &(to_string(&1) == profile_name)),
+             true <- not is_nil(profile),
+             role = Permissions.base_role(profile),
+             all? =
+               Map.get(attrs, "all_branches", Map.get(attrs, :all_branches, member.all_branches)),
+             :ok <- validate_scope(org, role, branches, all?),
+             :ok <- validate_role_change(org, member, role, attrs),
+             fields = Keyword.keys(Ritmica.Permissions.flags(role)),
              {:ok, member} <-
                member
-               |> cast(attrs, fields)
+               |> cast(
+                 Map.drop(attrs, ["role", "performer_id", "all_branches", :all_branches]),
+                 fields
+               )
+               |> reset_profile_flags(member, profile)
+               |> reset_admin_flags(role)
+               |> put_change(:role_profile, Permissions.stored_profile(profile))
+               |> put_change(:role, role)
+               |> put_change(:all_branches, all?)
                |> put_change(:updated_at, DateTime.utc_now())
                |> Repo.update(),
              {:ok, _} <- Audit.record(actor, org, "membership.access_updated", id) do
@@ -208,6 +271,7 @@ defmodule Ritmica.Identity do
         select: %{
           id: i.id,
           role: i.role,
+          role_profile: i.role_profile,
           name: a.name,
           recipient: d.email_recipient,
           delivery: d.status,
@@ -267,12 +331,19 @@ defmodule Ritmica.Identity do
   def invite(actor, organization_id, account_id, role, branch_ids \\ [], opts \\ [])
 
   def invite(actor, organization_id, account_id, role, branch_ids, opts)
-      when is_integer(account_id) and role in [:owner, :admin, :performer] and is_list(branch_ids) do
+      when is_integer(account_id) and role in [:owner, :admin, :reception, :performer] and
+             is_list(branch_ids) do
     Repo.transact(fn ->
       with {:ok, organization} <- Organizations.lock(organization_id),
            :ok <- can_invite(actor, organization_id, role),
            {:ok, _} <- Access.found(Repo.get(Account, account_id)),
-           :ok <- validate_grants(organization_id, role, branch_ids),
+           :ok <-
+             validate_scope(
+               organization_id,
+               role,
+               branch_ids,
+               Keyword.get(opts, :all_branches, false)
+             ),
            :ok <- active_member_absent(organization_id, account_id),
            :ok <-
              validate_invited_performer(organization_id, account_id, role, opts[:performer_id]) do
@@ -284,11 +355,11 @@ defmodule Ritmica.Identity do
   def invite(_, _, _, _, _, _), do: {:error, :invalid_invitation}
 
   def invite_staff(actor, org, address, name, role, branch_ids, opts \\ [])
-      when role in [:owner, :admin, :performer] and is_list(branch_ids) do
+      when role in [:owner, :admin, :reception, :performer] and is_list(branch_ids) do
     Repo.transact(fn ->
       with {:ok, _} <- Organizations.lock(org),
            :ok <- can_invite(actor, org, role),
-           :ok <- validate_grants(org, role, branch_ids),
+           :ok <- validate_scope(org, role, branch_ids, Keyword.get(opts, :all_branches, false)),
            {:ok, account_id} <- Workplace.find_or_provision(address, name),
            {:ok, invitation} <- invite(actor, org, account_id, role, branch_ids, opts) do
         {:ok, Map.put(invitation, :account_id, account_id)}
@@ -297,17 +368,23 @@ defmodule Ritmica.Identity do
   end
 
   def create_staff(actor, org, email, name, role, branches, password, opts)
-      when role in [:owner, :admin, :performer] do
+      when role in [:owner, :admin, :reception, :performer] do
     Repo.transact(fn ->
       with {:ok, _} <- Organizations.lock(org),
            :ok <- can_invite(actor, org, role),
-           :ok <- validate_grants(org, role, branches),
+           :ok <- validate_scope(org, role, branches, Keyword.get(opts, :all_branches, false)),
            {:ok, account} <- create_account(%{name: name}),
            {:ok, _} <- Workplace.provision_staff_password(account.id, org, email, password),
            :ok <- validate_invited_performer(org, account.id, role, opts[:performer_id]),
            :ok <- link_invited_performer(org, account.id, role, opts[:performer_id]),
            {:ok, member} <-
-             Repo.insert(%Membership{organization_id: org, account_id: account.id, role: role}),
+             Repo.insert(%Membership{
+               organization_id: org,
+               account_id: account.id,
+               role: Permissions.base_role(role),
+               role_profile: Permissions.stored_profile(role),
+               all_branches: Keyword.get(opts, :all_branches, false)
+             }),
            {:ok, _} <- Audit.record(actor, org, "membership.created", member.id) do
         Repo.insert_all(
           "membership_branches",
@@ -337,7 +414,14 @@ defmodule Ritmica.Identity do
           )
         )
 
-      {:ok, %{org: org.name, id: org.id, role: invitation.role, branches: branches, state: state}}
+      {:ok,
+       %{
+         org: org.name,
+         id: org.id,
+         role: Permissions.profile(invitation),
+         branches: branches,
+         state: state
+       }}
     else
       {:error, _} = error -> error
       _ -> {:error, :invalid_invitation}
@@ -480,6 +564,43 @@ defmodule Ritmica.Identity do
     with {:ok, _} <- Access.authorize(actor, organization_id, :manage), do: :ok
   end
 
+  defp reset_profile_flags(changeset, member, profile) do
+    if Permissions.profile(member) == profile,
+      do: changeset,
+      else:
+        change(changeset,
+          view_contacts: false,
+          manage_notifications: false,
+          refund_payments: false,
+          cancel_in_bulk: false
+        )
+  end
+
+  defp reset_admin_flags(changeset, :performer),
+    do:
+      change(changeset,
+        manage_notifications: false,
+        refund_payments: false,
+        cancel_in_bulk: false
+      )
+
+  defp reset_admin_flags(changeset, _), do: changeset
+
+  defp validate_role_change(_, %{role: role}, role, _), do: :ok
+  defp validate_role_change(_, _, :admin, _), do: :ok
+
+  defp validate_role_change(org, member, :performer, %{"performer_id" => id})
+       when is_integer(id) do
+    with :ok <- validate_invited_performer(org, member.account_id, :performer, id),
+         do: link_invited_performer(org, member.account_id, :performer, id)
+  end
+
+  defp validate_role_change(_, _, _, _), do: {:error, {:invalid_field, :performer_id}}
+
+  defp validate_scope(_, role, [], true) when role in [:admin, :reception, :performer], do: :ok
+  defp validate_scope(org, role, ids, false), do: validate_grants(org, role, ids)
+  defp validate_scope(_, _, _, _), do: {:error, :invalid_branch_grants}
+
   defp validate_grants(_organization_id, :owner, []), do: :ok
 
   defp validate_grants(organization_id, role, [_ | _] = branch_ids) when role != :owner do
@@ -520,8 +641,10 @@ defmodule Ritmica.Identity do
       organization_id: organization_id,
       account_id: account_id,
       invited_by_id: actor,
+      all_branches: Keyword.get(opts, :all_branches, false),
       performer_id: opts[:performer_id],
-      role: role,
+      role: Permissions.base_role(role),
+      role_profile: Permissions.stored_profile(role),
       view_contacts: Keyword.get(opts, :view_contacts, false) == true,
       token_hash: hash(token),
       expires_at: DateTime.add(DateTime.utc_now(), @invitation_lifetime)
@@ -571,6 +694,9 @@ defmodule Ritmica.Identity do
            membership
            |> change(
              role: invitation.role,
+             role_profile: invitation.role_profile,
+             all_branches: invitation.all_branches,
+             refund_payments: false,
              view_contacts: invitation.view_contacts,
              manage_notifications: false,
              cancel_in_bulk: false,

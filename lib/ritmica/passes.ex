@@ -35,7 +35,7 @@ defmodule Ritmica.Passes do
     Access.run_in_block(
       actor,
       org,
-      :member,
+      :finance,
       :passes_and_gift_cards,
       fn member ->
         with true <- member.role in [:owner, :admin],
@@ -419,7 +419,7 @@ defmodule Ritmica.Passes do
   end
 
   def reservation(actor, org, booking_id) do
-    Access.run(actor, org, :member, fn member ->
+    Access.run(actor, org, :finance, fn member ->
       with {:ok, _} <- Journal.note_target(member, booking_id),
            do: Access.found(Repo.get_by(Visit, booking_id: booking_id))
     end)

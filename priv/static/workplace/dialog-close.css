@@ -1,0 +1,36 @@
+/* The embed selector also styles close controls in previously copied snippets. */
+:is(.ritmica-dialog-close, [data-ritmica-panel] dialog form button) {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-size: 0;
+  cursor: pointer;
+}
+
+:is(.ritmica-dialog-close, [data-ritmica-panel] dialog form button)::before,
+:is(.ritmica-dialog-close, [data-ritmica-panel] dialog form button)::after {
+  content: "";
+  grid-area: 1 / 1;
+  width: 20px;
+  border-top: 2px solid currentColor;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+:is(.ritmica-dialog-close, [data-ritmica-panel] dialog form button)::after {
+  transform: rotate(-45deg);
+}
+
+:is(.ritmica-dialog-close, [data-ritmica-panel] dialog form button):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}

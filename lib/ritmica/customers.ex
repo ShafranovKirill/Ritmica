@@ -10,7 +10,7 @@ defmodule Ritmica.Customers do
   alias Ritmica.Organizations.Branch
 
   def create(actor, organization_id, branch_id, attrs) do
-    Access.run(actor, organization_id, :member, fn membership ->
+    Access.run(actor, organization_id, :create_customer, fn membership ->
       with :ok <- staff_manager(membership),
            {:ok, branch} <- Access.branch(membership, branch_id),
            {:ok, customer} <-
@@ -26,7 +26,7 @@ defmodule Ritmica.Customers do
   end
 
   def create(actor, org, branch, attrs, key) do
-    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+    Access.run_locked(actor, org, :create_customer, "FOR SHARE", fn member ->
       with :ok <- staff_manager(member),
            {:ok, _} <- Access.branch(member, branch),
            {:ok, [id]} <-
@@ -47,7 +47,7 @@ defmodule Ritmica.Customers do
   end
 
   def update(actor, organization_id, customer_id, attrs) do
-    Access.run(actor, organization_id, :member, fn membership ->
+    Access.run(actor, organization_id, :edit_customer, fn membership ->
       with :ok <- staff_manager(membership),
            {:ok, customer} <- scoped_customer(membership, customer_id),
            fields =
@@ -69,7 +69,7 @@ defmodule Ritmica.Customers do
   end
 
   def update(actor, org, id, attrs, %DateTime{} = expected, key) do
-    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+    Access.run_locked(actor, org, :edit_customer, "FOR SHARE", fn member ->
       with :ok <- staff_manager(member),
            {:ok, _} <- scoped_customer(member, id),
            :ok <- allow_contact_change(member, attrs),
@@ -102,14 +102,14 @@ defmodule Ritmica.Customers do
   end
 
   def get(actor, organization_id, customer_id) do
-    Access.run(actor, organization_id, :member, fn membership ->
+    Access.run(actor, organization_id, :customers, fn membership ->
       with {:ok, customer} <- scoped_customer(membership, customer_id),
            do: {:ok, visible_customer(customer, membership)}
     end)
   end
 
   def search_phone(actor, organization_id, phone) do
-    Access.run(actor, organization_id, :member, fn membership ->
+    Access.run(actor, organization_id, :customers, fn membership ->
       with :ok <- can_view_contacts(membership),
            {:ok, phone} <- Phone.normalize(phone) do
         results =
@@ -134,7 +134,7 @@ defmodule Ritmica.Customers do
       when is_integer(branch_id) and is_integer(limit) and limit in 1..100 and
              is_integer(after_id) and after_id in 0..9_223_372_036_854_775_807 and
              sort in [:id, :newest, :name] do
-    Access.run(actor, organization_id, :member, fn member ->
+    Access.run(actor, organization_id, :customers, fn member ->
       with {:ok, _} <- Access.branch(member, branch_id),
            {:ok, query} <- customer_filter(scoped_customers(member), member, criteria) do
         page =
@@ -299,7 +299,7 @@ defmodule Ritmica.Customers do
   def get_own(_, _, _), do: {:error, :not_found}
 
   def record_consent(actor, organization_id, customer_id, attrs) do
-    Access.run(actor, organization_id, :member, fn membership ->
+    Access.run(actor, organization_id, :consent, fn membership ->
       with {:ok, customer} <- scoped_customer(membership, customer_id),
            customer = lock_contact(organization_id, customer.id),
            {:ok, consent} <-
@@ -314,7 +314,7 @@ defmodule Ritmica.Customers do
   end
 
   def record_contact_consent(actor, org, customer_id, attrs) do
-    Access.run(actor, org, :member, fn member ->
+    Access.run(actor, org, :consent, fn member ->
       with :ok <- staff_manager(member),
            :ok <- can_view_contacts(member) do
         record_consent(actor, org, customer_id, attrs)
@@ -323,7 +323,7 @@ defmodule Ritmica.Customers do
   end
 
   def list_consents(actor, organization_id, customer_id) do
-    Access.run(actor, organization_id, :member, fn membership ->
+    Access.run(actor, organization_id, :customers, fn membership ->
       with {:ok, customer} <- scoped_customer(membership, customer_id) do
         {:ok,
          Repo.all(

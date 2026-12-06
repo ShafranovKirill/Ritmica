@@ -100,7 +100,7 @@ defmodule Ritmica.Scheduling do
   def set_online_hours(_, _, _, _, _, _, _), do: {:error, :invalid_workdays}
 
   defp manage_workdays(actor, org, branch, performer, change) do
-    Access.run_locked(actor, org, :member, "FOR SHARE", fn
+    Access.run_locked(actor, org, :edit_schedule, "FOR SHARE", fn
       %{role: role} when role in [:owner, :admin] ->
         scoped_schedule(actor, org, branch, performer, :write, fn branch ->
           with {:ok, rules} <- list_rules(actor, org, branch.id, performer),
@@ -209,7 +209,7 @@ defmodule Ritmica.Scheduling do
   end
 
   def add_workdays(actor, org, branch, performer, days, %Time{} = starts, %Time{} = ends) do
-    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+    Access.run_locked(actor, org, :edit_schedule, "FOR SHARE", fn member ->
       cond do
         member.role not in [:owner, :admin] ->
           {:error, :forbidden}
@@ -267,7 +267,7 @@ defmodule Ritmica.Scheduling do
   end
 
   def add_break(actor, org, branch_id, performer, day, starts, ends, key) do
-    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+    Access.run_locked(actor, org, :edit_schedule, "FOR SHARE", fn member ->
       if member.role in [:owner, :admin] do
         scoped_schedule(actor, org, branch_id, performer, :write, fn branch ->
           Command.run(
@@ -304,14 +304,14 @@ defmodule Ritmica.Scheduling do
   end
 
   def availability(actor, org, branch_id, service_id, %Date{} = day, performer \\ :any) do
-    Access.run(actor, org, :member, fn membership ->
+    Access.run(actor, org, :schedule, fn membership ->
       available(membership, org, branch_id, service_id, day, performer)
     end)
   end
 
   def reschedule_availability(actor, org, branch_id, booking_id, %Date{} = day, performer)
       when is_integer(booking_id) do
-    Access.run(actor, org, :member, fn member ->
+    Access.run(actor, org, :schedule, fn member ->
       case Journal.note_target(member, booking_id) do
         {:ok, %{status: :confirmed, payment_hold: false, occupancy_id: id} = booking}
         when is_integer(id) ->
@@ -446,7 +446,7 @@ defmodule Ritmica.Scheduling do
 
   def create_series(actor, org, branch_id, service_id, attrs)
       when is_integer(service_id) and is_map(attrs) do
-    Access.run(actor, org, :member, fn member ->
+    Access.run(actor, org, :edit_groups, fn member ->
       with :ok <- manage_series(member),
            {:ok, branch} <- Scope.branch(member, org, branch_id),
            {:ok, specs} <- weekly_specs(branch, attrs),
@@ -459,7 +459,7 @@ defmodule Ritmica.Scheduling do
   end
 
   def add_sessions(actor, org, series_id, specs) when is_integer(series_id) do
-    Access.run(actor, org, :member, fn member ->
+    Access.run(actor, org, :edit_groups, fn member ->
       with :ok <- manage_series(member),
            {:ok, series} <- Access.found(Repo.get_by(Series, organization_id: org, id: series_id)),
            {:ok, branch} <- Scope.branch(member, org, series.branch_id),
@@ -473,7 +473,7 @@ defmodule Ritmica.Scheduling do
 
   def replace_trainer(actor, org, series_id, selection, performer_id)
       when is_integer(series_id) and is_integer(performer_id) do
-    Access.run(actor, org, :member, fn member ->
+    Access.run(actor, org, :edit_groups, fn member ->
       with :ok <- manage_series(member),
            {:ok, series} <- Access.found(Repo.get_by(Series, organization_id: org, id: series_id)),
            {:ok, branch} <- Scope.branch(member, org, series.branch_id),
@@ -522,7 +522,9 @@ defmodule Ritmica.Scheduling do
   defp series_allowed?(_, _), do: true
 
   defp scoped_schedule(actor, org, branch_id, performer_id, mode, fun) do
-    Access.run(actor, org, :member, fn member ->
+    action = if mode == :write, do: :edit_schedule, else: :schedule
+
+    Access.run(actor, org, action, fn member ->
       with {:ok, branch} <- Scope.branch(member, org, branch_id),
            true <-
              Scope.performer_allowed?(member, performer_id) and

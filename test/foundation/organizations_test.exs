@@ -6,6 +6,107 @@ defmodule Ritmica.OrganizationsTest do
   alias Ritmica.Identity.Membership
   alias Ritmica.Organizations.Organization
 
+  test "reception has its own preset, policy and branch scope through invitation and reassignment" do
+    s = business(operator())
+    person = account()
+    member = grant(s.owner, s.org, person, :reception, [s.branch])
+    other = add_branch(s)
+    assert member.role_profile == :reception
+    assert {:ok, %{view_contacts: true}} = Ritmica.Access.authorize(person.id, s.org.id, :book)
+    assert {:error, :forbidden} = Ritmica.Access.authorize(person.id, s.org.id, :finance)
+    assert {:error, :not_found} = Organizations.get_branch(person.id, s.org.id, other.id)
+
+    assert {:ok, :admin} =
+             Identity.update_role(s.owner.id, s.org.id, :admin, %{"finance" => true}, :any)
+
+    assert {:error, :forbidden} = Ritmica.Access.authorize(person.id, s.org.id, :finance)
+
+    assert {:ok, :reception} =
+             Identity.update_role(
+               s.owner.id,
+               s.org.id,
+               :reception,
+               %{"book" => false, "view_contacts" => false},
+               :any
+             )
+
+    assert {:error, :forbidden} = Ritmica.Access.authorize(person.id, s.org.id, :book)
+
+    assert {:ok, %{view_contacts: false}} =
+             Ritmica.Access.authorize(person.id, s.org.id, :customers)
+
+    assert {:ok, %{role_profile: nil}} =
+             Identity.update_member_access(s.owner.id, s.org.id, member.id, [s.branch.id], %{
+               "role" => "admin"
+             })
+
+    assert {:ok, _} = Ritmica.Access.authorize(person.id, s.org.id, :finance)
+  end
+
+  test "role decisions apply immediately within the organization and branch assignments stay independent" do
+    s = business(operator())
+    person = account()
+    peer = account()
+    member = grant(s.owner, s.org, person, :admin, [s.branch])
+    grant(s.owner, s.org, peer, :admin, [], all_branches: true)
+    extra = add_branch(s)
+    assert {:ok, _} = Organizations.get_branch(peer.id, s.org.id, extra.id)
+    assert {:error, :not_found} = Organizations.get_branch(person.id, s.org.id, extra.id)
+    assert {:error, :forbidden} = Identity.update_role(person.id, s.org.id, :admin, %{}, :any)
+
+    rules = %{
+      "create_customer" => false,
+      "view_contacts" => true,
+      "network_catalog" => true,
+      "edit_branch" => true
+    }
+
+    assert {:ok, :admin} = Identity.update_role(s.owner.id, s.org.id, :admin, rules, :any)
+
+    assert {:ok, _} = Ritmica.Catalog.create_category(peer.id, s.org.id, %{name: "Shared"})
+
+    assert {:error, :forbidden} =
+             Ritmica.Catalog.create_category(person.id, s.org.id, %{name: "Other"})
+
+    assert {:ok, _} =
+             Organizations.update_branch(person.id, s.org.id, s.branch.id, %{name: "New"})
+
+    assert {:error, :not_found} =
+             Organizations.update_branch(person.id, s.org.id, extra.id, %{name: "Other"})
+
+    for actor <- [person, peer] do
+      assert {:error, :forbidden} = Ritmica.Customers.create(actor.id, s.org.id, s.branch.id, %{})
+
+      assert {:ok, %{view_contacts: true}} =
+               Ritmica.Access.authorize(actor.id, s.org.id, :customers)
+    end
+
+    assert {:error, :stale_editor} =
+             Identity.update_role(s.owner.id, s.org.id, :admin, %{}, "old")
+
+    assert {:error, :invalid_role} =
+             Identity.update_role(s.owner.id, s.org.id, :admin, %{"unknown" => true}, :any)
+
+    assert {:ok, _} =
+             Identity.update_member_access(s.owner.id, s.org.id, member.id, [], %{
+               "all_branches" => true
+             })
+
+    assert {:ok, _} = Organizations.get_branch(person.id, s.org.id, extra.id)
+
+    assert {:ok, _} =
+             Identity.update_member_access(s.owner.id, s.org.id, member.id, [s.branch.id], %{
+               "all_branches" => false
+             })
+
+    assert {:error, :not_found} = Organizations.get_branch(person.id, s.org.id, extra.id)
+    other = business(operator(), "other-rbac")
+    grant(other.owner, other.org, person, :admin, [other.branch])
+
+    assert {:ok, %{view_contacts: false}} =
+             Ritmica.Access.authorize(person.id, other.org.id, :create_customer)
+  end
+
   test "onboarding is idempotent and creates one default branch" do
     operator = operator()
     attrs = %{name: "Studio", slug: "Fit-Studio"}

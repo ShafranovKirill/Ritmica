@@ -7,7 +7,7 @@ defmodule Ritmica.Payments.Queries do
   alias Ritmica.Scheduling.{Booking, Journal}
 
   def operation_details(actor, org, branch_id, attempt_id) when is_integer(attempt_id) do
-    Access.run_in_block(actor, org, :member, :payments, fn member ->
+    Access.run_in_block(actor, org, :finance, :payments, fn member ->
       with {:ok, %{rows: [row]}} <-
              Ritmica.Registries.list(actor, org, :payments, %{
                branch_id: branch_id,
@@ -70,7 +70,7 @@ defmodule Ritmica.Payments.Queries do
 
   def visit_benefits(actor, org, booking_id) do
     result =
-      Access.run_in_block(actor, org, :member, :passes_and_gift_cards, fn member ->
+      Access.run_in_block(actor, org, :finance, :passes_and_gift_cards, fn member ->
         with true <- member.role in [:owner, :admin],
              {:ok, booking} <- Journal.note_target(member, booking_id) do
           {:ok, {Passes.candidates(booking), Certificates.candidates(booking)}}
@@ -195,7 +195,7 @@ defmodule Ritmica.Payments.Queries do
 
   defp financial_read(actor, org, fun) do
     # Allow simultaneous readers while serializing against financial commands.
-    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+    Access.run_locked(actor, org, :finance, "FOR SHARE", fn member ->
       if member.role in [:owner, :admin], do: fun.(member), else: {:error, :forbidden}
     end)
   end
@@ -206,7 +206,7 @@ defmodule Ritmica.Payments.Queries do
         branch_id,
         %{from: from, until: until, after_id: cursor, source: source} = opts
       ) do
-    Access.run_in_block(actor, org, :member, :payments, fn member ->
+    Access.run_in_block(actor, org, :finance, :payments, fn member ->
       with true <- member.role in [:owner, :admin],
            {:ok, _} <- Access.branch(member, branch_id) do
         direction = if opts[:direction] == :desc, do: :desc, else: :asc

@@ -40,13 +40,13 @@ defmodule Ritmica.Bookings do
   }
 
   def book(actor, org, key, customer_id, requests) do
-    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+    Access.run_locked(actor, org, :book, "FOR SHARE", fn member ->
       book_as(member, org, key, customer_id, requests)
     end)
   end
 
   def book_with_pass(actor, org, key, customer_id, requests, pass_id) when is_integer(pass_id) do
-    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+    Access.run_locked(actor, org, :book, "FOR SHARE", fn member ->
       book_as(member, org, key, customer_id, requests, {:pass, pass_id})
     end)
   end
@@ -65,7 +65,7 @@ defmodule Ritmica.Bookings do
 
   def book_weekly(actor, org, key, customer_id, %{branch_id: branch_id} = request, recurrence)
       when is_map(recurrence) do
-    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+    Access.run_locked(actor, org, :book, "FOR SHARE", fn member ->
       payload = {identity(member), customer_id, request, recurrence}
 
       Command.run(
@@ -123,7 +123,7 @@ defmodule Ritmica.Bookings do
   end
 
   def cancel_session(actor, org, _key, session_id, _reason) do
-    Access.run(actor, org, :member, fn member ->
+    Access.run(actor, org, :bulk, fn member ->
       with true <- Access.bulk_cancellation?(member),
            {:ok, _} <- Scheduling.note_target(member, :session, session_id) do
         {:error, :strong_confirmation_required}

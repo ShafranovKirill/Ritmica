@@ -9,19 +9,25 @@ defmodule Ritmica.Reports.Analytics do
   @page_size 25
 
   def read(actor, org, scope, start, stop, filters \\ %{}) do
-    action = if match?({:branch, _}, scope), do: :member, else: :manage
+    action = if match?({:branch, _}, scope), do: :reports, else: :manage
 
     snapshot(fn ->
-      Access.run_in_block(actor, org, action, :reports_and_payroll, fn member ->
-        renewals? = action == :manage and Blocks.enabled?(org, :passes_and_gift_cards)
-        filters = Map.put(filters, :show_renewals, renewals?)
+      Access.run_in_block(
+        actor,
+        org,
+        action,
+        :reports_and_payroll,
+        fn member ->
+          renewals? = action == :manage and Blocks.enabled?(org, :passes_and_gift_cards)
+          filters = Map.put(filters, :show_renewals, renewals?)
 
-        with :ok <- CRM.staff_manager(member),
-             {:ok, days} <- Reports.validate_period(start, stop),
-             {:ok, branches} <- branches(member, scope) do
-          report(member, branches, days, filters)
+          with :ok <- CRM.staff_manager(member),
+               {:ok, days} <- Reports.validate_period(start, stop),
+               {:ok, branches} <- branches(member, scope) do
+            report(member, branches, days, filters)
+          end
         end
-      end)
+      )
     end)
   end
 

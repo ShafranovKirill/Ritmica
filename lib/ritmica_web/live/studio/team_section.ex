@@ -8,7 +8,7 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
   import RitmicaWeb.AdminFields, only: [field: 1, options: 1, id: 1]
   import RitmicaWeb.WorkplaceLayout, only: [role_label: 1]
 
-  alias Ritmica.{Catalog, Identity, Repo}
+  alias Ritmica.{Catalog, Identity, Permissions, Repo}
   alias Ritmica.Catalog.Performer
   alias RitmicaWeb.{NetworkWorkspace, StudioLive}
   alias StudioLive.AssignmentEditor
@@ -20,13 +20,19 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
   attr(:context, :map, required: true)
   def section(assigns), do: team_section(assigns)
 
-  defp localized_permissions(),
-    do: [
-      {"view_contacts", gettext("Просматривать контакты")},
-      {"manage_notifications", gettext("Настраивать служебные уведомления")},
-      {"refund_payments", gettext("Оформлять ручные возвраты")},
-      {"cancel_in_bulk", gettext("Снимать занятые смены и отменять занятия целиком")}
-    ]
+  embed_templates("roles.html")
+
+  defp scope_all?(params), do: params["scope"] == "organization"
+
+  defp save_role(actor, org, role, params) do
+    policy =
+      for {_title, items} <- Permissions.groups(role),
+          {key, _} <- items,
+          into: %{},
+          do: {to_string(key), params[to_string(key)] == "true"}
+
+    Identity.update_role(actor, org.id, role, policy, params["revision"])
+  end
 
   def load(actor, org) do
     with {:ok, team} <- Identity.team(actor, org),
@@ -37,10 +43,14 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
   end
 
   defp save_staff(actor, org, params, create?) do
-    role = Enum.find([:owner, :admin, :performer], &(Atom.to_string(&1) == params["role"]))
+    role =
+      Enum.find([:owner | Permissions.editable_roles()], &(Atom.to_string(&1) == params["role"]))
+
     performer = id(params["performer_id"])
-    branches = if role == :owner, do: [], else: branch_ids(params)
+    branches = if role == :owner or scope_all?(params), do: [], else: branch_ids(params)
     opts = if role == :performer, do: [performer_id: performer], else: []
+
+    opts = Keyword.put(opts, :all_branches, role != :owner and scope_all?(params))
 
     cond do
       is_nil(role) ->
@@ -66,18 +76,20 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
     end
   end
 
-  defp save_access(actor, organization, member, params, payments?) do
-    fields = permission_fields(member, payments?)
-    attrs = Map.new(fields, fn {key, _} -> {key, params[key] == "true"} end)
+  defp save_access(actor, organization, member, params) do
+    attrs = %{
+      "role" => params["role"],
+      "performer_id" => id(params["performer_id"]),
+      "all_branches" => scope_all?(params)
+    }
 
     Identity.update_member_access(
       actor,
       organization.id,
       member.id,
-      branch_ids(params),
+      if(scope_all?(params), do: [], else: branch_ids(params)),
       attrs,
-      params["revision"],
-      payments? and member.role == :admin
+      params["revision"]
     )
   end
 
@@ -86,13 +98,35 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
 
   defp branch_ids(_), do: []
 
-  defp permission_fields(%{role: :admin}, payments?) do
-    if payments?,
-      do: localized_permissions(),
-      else: Enum.reject(localized_permissions(), &(elem(&1, 0) == "refund_payments"))
+  attr(:data, :map, required: true)
+  attr(:params, :map, required: true)
+  attr(:action, :string, required: true)
+  attr(:item, :any, required: true)
+  attr(:label, :string, default: nil)
+
+  defp dialog_link(assigns) do
+    ~H"""
+    <.link id={@action <> "-" <> to_string(@item)} patch={StudioLive.dialog_path(@data,@params,@action,@item)} aria-haspopup="dialog" class="work-button work-outline">{@label || gettext("Изменить")}</.link>
+    """
   end
 
-  defp permission_fields(_, _), do: Enum.take(localized_permissions(), 1)
+  attr(:id, :string, required: true)
+  attr(:values, :map, required: true)
+  attr(:branches, :list, required: true)
+  attr(:all, :boolean, default: false)
+  attr(:grants, :list, default: [])
+
+  defp scope_fields(assigns) do
+    ~H"""
+    <% scope = @values["scope"] || if(@all, do: "organization", else: "branches") %>
+    <.field id={@id} name="scope" type="select" label={gettext("Область роли")} value={scope} options={[{gettext("Выбранные филиалы"),"branches"},{gettext("Вся организация"),"organization"}]}/>
+    <fieldset :if={scope == "branches"} class="admin-options">
+      <legend>{gettext("Филиалы")}</legend>
+      <input type="hidden" name="branch_ids[]" value="" />
+      <SaladUI.Label.label :for={branch <- @branches}><RitmicaWeb.WorkplaceControls.checkbox name="branch_ids[]" value={branch.id} checked={to_string(branch.id) in selected_branches(@values,@grants)}/> {branch.name}</SaladUI.Label.label>
+    </fieldset>
+    """
+  end
 
   defp row_name(rows, id), do: Enum.find_value(rows, "—", &if(&1.id == id, do: &1.name))
 

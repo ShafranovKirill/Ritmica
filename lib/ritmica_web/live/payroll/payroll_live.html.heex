@@ -64,7 +64,7 @@
             <header class="work-sheet-heading">
               <h2 id="payroll-sheet-title">{if rule_open, do: gettext("Новое правило"), else: gettext("Ревизия %{revision_revision}", revision_revision: revision.revision)}</h2>
               <.link data-group-close="true" patch={target(@data, if(rule_open, do: %{}, else: period_link(@data)))}
-                class="journal-control journal-icon-control" aria-label={gettext("Закрыть")}>×</.link>
+                class="ritmica-dialog-close" aria-label={gettext("Закрыть")}></.link>
             </header>
             <div class="work-sheet-body admin-stack">
               <p :if={@error && rule_open} class="work-alert" role="alert">{@error}</p>

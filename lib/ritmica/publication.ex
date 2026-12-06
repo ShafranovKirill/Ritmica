@@ -127,7 +127,7 @@ defmodule Ritmica.Publication do
   end
 
   def published_links(actor, org) do
-    Access.run_in_block(actor, org, :member, :online_booking, fn member ->
+    Access.run_in_block(actor, org, :publication, :online_booking, fn member ->
       organization = Repo.get!(Ritmica.Organizations.Organization, org)
       branch_ids = MapSet.new(Repo.all(select(Access.branches(member), [b], b.id)))
       address = ready_address(org)

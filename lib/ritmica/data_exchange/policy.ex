@@ -3,7 +3,7 @@ defmodule Ritmica.DataExchange.Policy do
   alias Ritmica.{Access, CRM}
 
   def authorize(actor, org, branch, kind, fun) do
-    Access.run(actor, org, :member, fn member ->
+    Access.run(actor, org, :exchange, fn member ->
       with :ok <- authorize_kind(member, kind),
            {:ok, selected} <- Access.branch(member, branch) do
         fun.(member, selected)

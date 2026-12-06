@@ -138,8 +138,9 @@ defmodule RitmicaWeb.WorkplaceLayout do
   end
 
   def role_label(:owner), do: gettext("Владелец")
+  def role_label(:reception), do: gettext("Регистратор")
   def role_label(:admin), do: gettext("Администратор")
-  def role_label(:performer), do: gettext("Исполнитель")
+  def role_label(:performer), do: gettext("Сотрудник")
 
   defp invitation_error(:email_verification_required),
     do:

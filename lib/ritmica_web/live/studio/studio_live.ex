@@ -15,6 +15,7 @@ defmodule RitmicaWeb.StudioLive do
     network_settings: "branches",
     network_service_categories: "services/categories",
     network_services: "services",
+    network_roles: "team/roles",
     network_team: "team",
     network_payments: "payments"
   }
@@ -29,7 +30,14 @@ defmodule RitmicaWeb.StudioLive do
     ]
 
   def sections(%{role: :owner}), do: localized_sections()
-  def sections(%{role: :admin}), do: [{"schedule", gettext("Расписание")}]
+
+  def sections(%{role: :admin} = org) do
+    for {key, label} <- localized_sections(),
+        {section, permission} <- [{"branches", :edit_branch}, {"schedule", :schedule}],
+        key == section and Ritmica.Permissions.available?(org, permission),
+        do: {key, label}
+  end
+
   def sections(_), do: []
 
   def path(org, section, branch, params \\ %{}) do
@@ -216,6 +224,12 @@ defmodule RitmicaWeb.StudioLive do
 
   def network?(action), do: Map.has_key?(@network_sections, action)
 
+  def allowed_section?(org, section, action)
+      when action in [:network_services, :network_service_categories],
+      do:
+        @network_sections[action] == section and
+          Ritmica.Permissions.available?(org, :network_catalog)
+
   def allowed_section?(org, section, action) when is_map_key(@network_sections, action),
     do: org.role == :owner and @network_sections[action] == section
 
@@ -251,6 +265,9 @@ defmodule RitmicaWeb.StudioLive do
     with {:ok, categories} <- Ritmica.Catalog.list_categories(actor, org),
          do: {:ok, %{categories: categories}}
   end
+
+  defp load_section(actor, org, "team/roles", _, _, :network_roles),
+    do: Ritmica.Identity.role_settings(actor, org)
 
   defp load_section(actor, org, "team", _, _, :network_team), do: TeamSection.load(actor, org)
 
@@ -371,7 +388,12 @@ defmodule RitmicaWeb.StudioLive do
   def error_message(_), do: gettext("Проверьте данные операции.")
 
   defp open_dialog?(data, params) do
-    Enum.any?(create_actions(data), fn {_, key} -> params[key] == "1" end) or
+    (data.action in [:network_team, :network_roles] and
+       Enum.any?(
+         ~w(edit_performer edit_member revoke_invite edit_role),
+         &Map.has_key?(params, &1)
+       )) or
+      Enum.any?(create_actions(data), fn {_, key} -> params[key] == "1" end) or
       (data.action == :network_services and Map.has_key?(params, "service")) or
       (data.action == :network_service_categories and Map.has_key?(params, "edit_category"))
   end
@@ -392,7 +414,11 @@ defmodule RitmicaWeb.StudioLive do
     do: [{gettext("Добавить филиал"), "add_branch"}]
 
   defp create_actions(%{action: :network_team}),
-    do: [{gettext("Добавить исполнителя"), "add_performer"}]
+    do: [
+      {gettext("Добавить сотрудника"), "add_performer"},
+      {gettext("Создать аккаунт"), "create_staff"},
+      {gettext("Пригласить"), "invite_staff"}
+    ]
 
   defp create_actions(%{action: :network_services}),
     do: [{gettext("Добавить услугу"), "add_service"}]

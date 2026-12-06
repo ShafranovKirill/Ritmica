@@ -62,12 +62,16 @@ defmodule Ritmica.Access do
         where:
           m.account_id == ^account_id and m.organization_id == ^organization_id and
             is_nil(m.revoked_at),
-        lock: "FOR SHARE"
+        join: org in Ritmica.Organizations.Organization,
+        on: org.id == m.organization_id,
+        select: {m, org.role_policies},
+        lock: fragment("FOR SHARE OF ?", m)
       )
 
-    case {action, Repo.one(query)} do
-      {:manage, %Membership{role: :owner} = membership} -> {:ok, membership}
-      {:member, %Membership{} = membership} -> {:ok, membership}
+    with {member, policies} <- Repo.one(query),
+         true <- Ritmica.Permissions.allowed?(member, policies, action) do
+      {:ok, Ritmica.Permissions.apply_flags(member, policies)}
+    else
       _ -> {:error, :forbidden}
     end
   end
@@ -75,6 +79,10 @@ defmodule Ritmica.Access do
   def authorize(_, _, _), do: {:error, :forbidden}
 
   def branches(%Membership{organization_id: organization_id, role: :owner}) do
+    from(b in Branch, where: b.organization_id == ^organization_id)
+  end
+
+  def branches(%Membership{organization_id: organization_id, all_branches: true}) do
     from(b in Branch, where: b.organization_id == ^organization_id)
   end
 

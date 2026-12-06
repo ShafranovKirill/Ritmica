@@ -7,7 +7,7 @@ defmodule Ritmica.Reports do
   alias Ritmica.Scheduling.{Booking, Calendar, Occupancy, Rule, Session}
 
   def branch(actor, org, id, %Date{} = start, %Date{} = stop) do
-    Access.run_in_block(actor, org, :member, :reports_and_payroll, fn member ->
+    Access.run_in_block(actor, org, :reports, :reports_and_payroll, fn member ->
       with :ok <- CRM.staff_manager(member),
            {:ok, days} <- validate_period(start, stop),
            {:ok, branch} <- Access.branch(member, id) do

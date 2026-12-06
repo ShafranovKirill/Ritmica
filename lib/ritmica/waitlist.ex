@@ -229,7 +229,7 @@ defmodule Ritmica.Waitlist do
   end
 
   def sms_deliveries(actor, org, branch, filters \\ %{}) do
-    Access.run(actor, org, :member, fn member ->
+    Access.run(actor, org, :waitlist, fn member ->
       with true <- member.role == :owner or member.role == :admin,
            {:ok, _} <- Access.branch(member, branch) do
         limit = Map.get(filters, :limit, 100)
@@ -516,7 +516,7 @@ defmodule Ritmica.Waitlist do
   end
 
   defp manage(actor, org, fun) do
-    Access.run_locked(actor, org, :member, "FOR SHARE", fn member ->
+    Access.run_locked(actor, org, :waitlist, "FOR SHARE", fn member ->
       if member.role in [:owner, :admin], do: fun.(member), else: {:error, :forbidden}
     end)
   end
