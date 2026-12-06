@@ -11538,3 +11538,15 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "К истории по телефону"
 msgstr ""
+
+msgid "Сменить"
+msgstr ""
+
+msgid "Настройки организации"
+msgstr ""
+
+msgid "Общие настройки"
+msgstr ""
+
+msgid "Общие настройки организации"
+msgstr ""

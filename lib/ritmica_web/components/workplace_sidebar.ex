@@ -81,44 +81,64 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       </div>
       <div :if={@organization} id="work-branch-menu" class="work-branch-menu" popover="auto"
         aria-label={gettext("Сети и филиалы")}>
-        <div class="work-branch-group">
-          <div class="work-branch-heading">
-            <h2>{gettext("Филиалы")}</h2>
-            <.link :if={@organization.role == :owner}
-              data-visit-exit aria-label={gettext("Добавить филиал")}
-              navigate={StudioLive.network_path(@organization.id, @branch && @branch.id, %{"add_branch" => "1"}) <> "#detail-branch-new"}>
-              <span aria-hidden="true">+</span>{gettext("Добавить")}
-            </.link>
-          </div>
-          <nav aria-label={gettext("Филиалы")}>
-            <.link :for={item <- @choices.branches} navigate={journal(%{id: item.organization_id}, item)}
-              data-visit-exit
-              data-workspace-option={item.id} data-org={item.organization_id} data-name={item.name} class="work-nav-item"
-              aria-current={if !@network && @branch && @branch.id == item.id, do: "true"}>
-              <span>
-                {item.name}
-                <small :if={@choices.names[item.name] > 1}>{@choices.organizations[item.organization_id].name}</small>
-              </span>
-              <span :if={!@network && @branch && @branch.id == item.id} aria-hidden="true">✓</span>
-            </.link>
-          </nav>
-        </div>
-        <div :if={@choices.networks != []} class="work-branch-group">
-          <div class="work-branch-heading">
-            <h2>{gettext("Сети")}</h2>
-            <.link navigate="/operator" data-visit-exit aria-label={gettext("Добавить сеть")}
-              title={gettext("Кабинет оператора")}>
-              <span aria-hidden="true">+</span>{gettext("Добавить")}
-            </.link>
-          </div>
-          <nav aria-label={gettext("Сети")}>
-            <%= for org <- @choices.networks do %>
-              <% target = NetworkWorkspace.landing(org, if(@organization.id == org.id && @branch, do: @branch.id)) %>
-              <.link navigate={target} data-visit-exit data-network-path={target} data-workspace-network={org.id}
-                class="work-nav-item" aria-current={if @network && @organization.id == org.id, do: "true"}>
-                <span>{org.name}</span><span :if={@network && @organization.id == org.id} aria-hidden="true">✓</span>
+        <div data-workspace-panel="branches">
+          <div class="work-organization-summary">
+            <span class="work-organization-mark" aria-hidden="true"><.icon name="building-2" /></span>
+            <div class="work-organization-title">
+              <small>{gettext("Организация")}</small>
+              <h2 class="work-organization-name">{@organization.name}</h2>
+            </div>
+            <div class="work-organization-actions">
+              <.link :if={@organization.role == :owner}
+                navigate={NetworkWorkspace.path(@organization.id, :settings, @branch && @branch.id)}
+                data-visit-exit aria-current={if @current == :network_settings, do: "page"}>
+                <.icon name="settings" /><span>{gettext("Общие настройки")}</span>
               </.link>
-            <% end %>
+              <button :if={@choices.others != []} type="button" data-workspace-show="organizations">
+                <.icon name="refresh-cw" />{gettext("Сменить")}
+              </button>
+            </div>
+          </div>
+          <div class="work-branch-group">
+            <div class="work-branch-heading">
+              <h2>{gettext("Филиалы")}</h2>
+              <.link :if={@organization.role == :owner}
+                data-visit-exit aria-label={gettext("Добавить филиал")}
+                navigate={StudioLive.network_path(@organization.id, @branch && @branch.id, %{"add_branch" => "1"}) <> "#detail-branch-new"}>
+                <span aria-hidden="true">+</span>{gettext("Добавить")}
+              </.link>
+            </div>
+            <nav aria-label={gettext("Филиалы")}>
+              <.link :for={item <- @choices.branches} navigate={journal(@organization, item)}
+                data-visit-exit
+                data-workspace-option={item.id} data-name={item.name} class="work-nav-item"
+                aria-current={if !@network && @branch && @branch.id == item.id, do: "true"}>
+                <span>{item.name}</span>
+                <span :if={!@network && @branch && @branch.id == item.id} aria-hidden="true">✓</span>
+              </.link>
+            </nav>
+          </div>
+        </div>
+        <div :if={@choices.others != []} class="work-branch-group" data-workspace-panel="organizations" hidden>
+          <div class="work-branch-heading">
+            <h2>{gettext("Организации")}</h2>
+            <button type="button" data-workspace-show="branches">
+              <.icon name="arrow-left" />{gettext("Назад")}
+            </button>
+          </div>
+          <nav aria-label={gettext("Организации")}>
+            <button type="button" class="work-nav-item" data-workspace-show="branches"
+              data-workspace-organization={@organization.id} aria-current="true">
+              <span>{@organization.name}</span><span aria-hidden="true">✓</span>
+            </button>
+            <.link :for={{org, branches} <- @choices.others}
+              navigate={organization_target(org, branches)} data-visit-exit class="work-nav-item"
+              data-network-path={if org.role == :owner, do: NetworkWorkspace.landing(org, nil)}
+              data-workspace-network={if org.role == :owner, do: org.id}
+              data-workspace-organization={org.id}
+              data-branch-ids={Enum.map_join(branches, " ", & &1.id)}>
+              <span>{org.name}</span>
+            </.link>
           </nav>
         </div>
       </div>
@@ -161,26 +181,26 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     """
   end
 
-  defp workspace_choices(%{organization: nil}),
-    do: %{branches: [], networks: [], organizations: %{}, names: %{}}
+  defp workspace_choices(%{organization: nil}), do: %{branches: [], others: []}
 
   defp workspace_choices(%{actor: actor, organization: current}) do
     {:ok, organizations} = Organizations.list_for_account(actor)
-    orgs = Map.new(organizations, &{&1.id, &1})
+    branches = actor |> Organizations.workplace_branches() |> Enum.group_by(& &1.organization_id)
 
-    branches =
-      actor
-      |> Organizations.workplace_branches()
-      |> Enum.filter(&Map.has_key?(orgs, &1.organization_id))
-      |> Enum.sort_by(&(&1.organization_id != current.id))
+    others =
+      for org <- organizations,
+          org.id != current.id,
+          available = Map.get(branches, org.id, []),
+          org.role == :owner or available != [],
+          do: {org, available}
 
-    %{
-      branches: branches,
-      networks: Enum.filter(organizations, &(&1.role == :owner)),
-      organizations: orgs,
-      names: Enum.frequencies_by(branches, & &1.name)
-    }
+    %{branches: Map.get(branches, current.id, []), others: others}
   end
+
+  defp organization_target(%{role: :owner} = org, _branches),
+    do: NetworkWorkspace.landing(org, nil)
+
+  defp organization_target(org, [branch | _]), do: journal(org, branch)
 
   defp account_footer(assigns) do
     assigns =

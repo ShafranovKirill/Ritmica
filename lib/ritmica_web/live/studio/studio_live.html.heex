@@ -15,7 +15,7 @@
       <RitmicaWeb.AdminFields.page_header :if={@data}
         title={case @live_action do
           :network_branches -> gettext("Филиалы")
-          :network_settings -> gettext("Настройки сети")
+          :network_settings -> gettext("Общие настройки организации")
           :network_payments -> gettext("Правила оплаты")
           _ -> title(@data.section)
         end}

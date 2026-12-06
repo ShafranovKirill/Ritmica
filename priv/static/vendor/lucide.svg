@@ -1,4 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg">
+<symbol id="arrow-left" viewBox="0 0 24 24">
+  <path d="m12 19-7-7 7-7" />
+  <path d="M19 12H5" />
+</symbol>
+<symbol id="refresh-cw" viewBox="0 0 24 24">
+  <path d="M20 7a9 9 0 0 0-15-1L2 9" />
+  <path d="M2 4v5h5" />
+  <path d="M4 17a9 9 0 0 0 15 1l3-3" />
+  <path d="M17 15h5v5" />
+</symbol>
 <symbol id="calendar-days" viewBox="0 0 24 24">
   <path d="M8 2v4" />
   <path d="M16 2v4" />

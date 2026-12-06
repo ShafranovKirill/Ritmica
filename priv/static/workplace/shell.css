@@ -98,27 +98,56 @@ html[data-theme=dark] .work-danger { background:#9a3244; }
 .work-branch-trigger span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .work-branch-trigger svg,.work-nav-group summary svg:last-child { width:.9rem; margin-left:auto; }
 .work-branch-menu {
+  --menu-row-height:2.65rem;
   position:fixed; inset:3.85rem auto auto .6rem; width:min(25rem,calc(100vw - 1.2rem));
-  max-height:calc(100dvh - 5rem); overflow:auto; margin:0; padding:.35rem 0;
+  max-height:calc(100dvh - 5rem); overflow:auto; margin:0; padding:0;
   border:1px solid var(--border); border-radius:.7rem; color:var(--ink);
   background:var(--surface); box-shadow:0 6px 24px #15151920;
 }
 .work-branch-group { padding:.55rem .85rem .7rem; }
-.work-branch-group + .work-branch-group { border-top:1px solid var(--border); }
+.work-organization-summary {
+  margin:0 .85rem; padding:1.1rem 0 .8rem; border-bottom:1px solid var(--border);
+  display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:.65rem .8rem;
+}
+.work-organization-mark {
+  display:grid; place-items:center; width:2.8rem; height:2.8rem;
+  color:var(--ink);
+}
+.work-organization-mark svg { width:1.4rem; height:1.4rem; }
+.work-organization-actions { grid-column:1/-1; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); }
+.work-organization-actions:empty { display:none; }
+.work-organization-actions :is(a,button) {
+  display:inline-flex; align-items:center; justify-content:center; text-align:center; gap:.4rem; min-height:var(--menu-row-height); padding:.25rem .25rem;
+  background:none; border:0; border-radius:.35rem; color:var(--ink); font:inherit; font-size:.88rem;
+}
+.work-organization-actions a { font-weight:650; }
+.work-organization-actions :is(a,button):hover { background:var(--hover); }
+.work-organization-actions svg { width:1rem; height:1rem; }
+.work-organization-actions a svg { color:var(--ink); }
+.work-organization-actions [data-workspace-show="organizations"] svg {
+  width:.9rem; height:.9rem;
+  color:color-mix(in srgb,var(--ink) 70%,var(--muted)); stroke-width:2.5;
+}
+.work-organization-summary + .work-branch-group h2 { font-size:.95rem; }
 .work-branch-heading {
   display:flex; align-items:center; justify-content:space-between;
   gap:.75rem; padding:0 .65rem; margin-bottom:.25rem;
 }
-.work-branch-heading h2 { margin:0; font-size:1.25rem; font-weight:680; color:var(--ink); }
-.work-branch-heading a {
+.work-branch-heading h2 { margin:0; font-size:1.25rem; font-weight:680; color:var(--ink); overflow-wrap:anywhere; min-width:0; }
+.work-branch-heading :is(a, button) {
   display:inline-flex; align-items:center; gap:.4rem; min-height:2.5rem;
   color:var(--primary-hover); font-size:.9rem; font-weight:570; text-decoration:none;
 }
-.work-branch-heading a:hover { text-decoration:underline; text-underline-offset:.2em; }
-.work-branch-heading a span { font-size:1.2rem; line-height:1; }
-.work-branch-menu .work-nav-item { justify-content:space-between; min-height:2.65rem; font-size:.94rem; }
-.work-branch-menu .work-nav-item small { display:block; color:var(--muted); font-weight:400; }
+.work-branch-heading button { flex:none; padding:0; border:0; background:none; cursor:pointer; }
+.work-branch-heading :is(a, button):hover { color:color-mix(in srgb,var(--primary-hover) 55%,var(--muted)); }
+.work-branch-heading :is(button svg, a span) {
+  width:.8rem; height:.8rem; flex:none; color:inherit;
+}
+.work-branch-heading a span { font-size:1rem; line-height:.8rem; text-align:center; }
+.work-branch-menu .work-nav-item { justify-content:space-between; min-height:var(--menu-row-height); font-size:.94rem; }
 .work-branch-menu .work-nav-item span { overflow-wrap:anywhere; min-width:0; }
+.work-organization-title small { color:var(--muted); font-size:.8rem; }
+.work-organization-name { margin:0; font-size:1.35rem; line-height:1.22; overflow-wrap:anywhere; }
 @media (min-width:761px) {
   .journal-rail-compact .work-branch-trigger { flex:none; width:40px; margin-inline:auto; }
   .journal-rail-compact .work-branch-trigger svg { display:none; }

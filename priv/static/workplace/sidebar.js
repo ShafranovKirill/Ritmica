@@ -104,14 +104,38 @@ function toggleRail(shell, expanded) {
 
 export const workspaceSwitcher = {
   mounted() {
+    this.showPanel = (menu, name) => {
+      const target = menu.querySelector(`[data-workspace-panel="${name}"]`);
+      if (!target) return;
+      this.panel = name;
+      for (const panel of menu.querySelectorAll("[data-workspace-panel]")) {
+        panel.hidden = panel !== target;
+      }
+    };
+    this.onClick = event => {
+      const button = event.target.closest("[data-workspace-show]");
+      if (!button) return;
+      const menu = button.closest("#work-branch-menu");
+      const name = button.dataset.workspaceShow;
+      this.showPanel(menu, name);
+      const next = name === "organizations"
+        ? menu.querySelector("[data-workspace-organization]")
+        : menu.querySelector("[data-workspace-show='organizations']");
+      next?.focus();
+    };
     this.onToggle = event => {
       if (event.target.id !== "work-branch-menu") return;
       const open = event.newState === "open";
       const trigger = this.el.querySelector("[popovertarget='work-branch-menu']");
       trigger?.setAttribute("aria-expanded", String(open));
-      if (open) (event.target.querySelector("[aria-current]") || event.target.querySelector("nav a, a"))?.focus();
+      if (open) {
+        this.showPanel(event.target, "branches");
+        const panel = event.target.querySelector("[data-workspace-panel='branches']");
+        (panel.querySelector("[aria-current]") || panel.querySelector("nav a, button"))?.focus();
+      }
     };
     this.el.addEventListener("toggle", this.onToggle, true);
+    this.el.addEventListener("click", this.onClick);
     this.updated();
   },
 
@@ -119,6 +143,8 @@ export const workspaceSwitcher = {
     const menu = this.el.querySelector("#work-branch-menu");
     const trigger = this.el.querySelector("[popovertarget='work-branch-menu']");
     if (trigger) trigger.setAttribute("aria-expanded", String(menu.matches(":popover-open")));
+    if (menu) this.showPanel(menu, menu.querySelector("[data-workspace-panel='organizations']") &&
+      this.panel === "organizations" ? "organizations" : "branches");
 
     const {workspaceActor: actor, workspaceOrg: org, workspaceBranch: branch} = this.el.dataset;
     if (!actor || !org) return;
@@ -129,13 +155,13 @@ export const workspaceSwitcher = {
     const options = [...this.el.querySelectorAll("[data-workspace-option]")];
     const remembered = orgId => {
       const id = sessionStorage.getItem(key(orgId));
-      return options.find(link => link.dataset.org === orgId && link.dataset.workspaceOption === id);
+      return orgId === org ? options.find(link => link.dataset.workspaceOption === id) : null;
     };
 
     for (const link of this.el.querySelectorAll("[data-workspace-network]")) {
       const url = new URL(link.dataset.networkPath, location.origin);
-      const last = remembered(link.dataset.workspaceNetwork);
-      if (!url.searchParams.has("branch") && last) url.searchParams.set("branch", last.dataset.workspaceOption);
+      const last = sessionStorage.getItem(key(link.dataset.workspaceNetwork));
+      if (last && link.dataset.branchIds.split(" ").includes(last)) url.searchParams.set("branch", last);
       link.href = url.pathname + url.search;
     }
 
@@ -151,6 +177,7 @@ export const workspaceSwitcher = {
 
   destroyed() {
     this.el.removeEventListener("toggle", this.onToggle, true);
+    this.el.removeEventListener("click", this.onClick);
   }
 };
 
@@ -225,7 +252,8 @@ export function installSidebar() {
       return;
     }
     if (switcher?.contains(event.target) && ["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
-      const links = [...switcher.querySelectorAll("a[href]")];
+      const links = [...switcher.querySelectorAll("[data-workspace-panel]:not([hidden]) a[href], [data-workspace-panel]:not([hidden]) button")];
+      if (!links.length) return;
       const index = links.indexOf(document.activeElement);
       const next = {Home: 0, End: links.length - 1, ArrowUp: index - 1, ArrowDown: index + 1}[event.key];
       event.preventDefault();

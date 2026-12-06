@@ -6600,3 +6600,15 @@ msgstr "Open analytics"
 
 msgid "Выбранные филиалы · UTC"
 msgstr "Selected branches · UTC"
+
+msgid "Сменить"
+msgstr "Switch"
+
+msgid "Настройки организации"
+msgstr "Organization settings"
+
+msgid "Общие настройки"
+msgstr "General settings"
+
+msgid "Общие настройки организации"
+msgstr "General organization settings"

@@ -29,15 +29,35 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert {:ok, branch, _} = live(conn, journal)
     assert has_element?(branch, ~s(#work-branch-menu a[aria-label="Добавить филиал"]))
 
+    assert has_element?(branch, ~s([data-workspace-panel="branches"] h2), a.org.name)
+    assert has_element?(branch, ~s(button[data-workspace-show="organizations"]), "Сменить")
+    refute has_element?(branch, "#work-branch-menu a[href='#{overview}']")
+
+    settings = NetworkWorkspace.path(a_id, :settings, second.id)
+
     assert has_element?(
              branch,
-             ~s(#work-branch-menu a[aria-label="Добавить сеть"][href="/operator"])
+             "#work-branch-menu a[href='#{settings}']",
+             "Общие настройки"
            )
 
-    assert has_element?(branch, "#work-branch-menu a[href='#{overview}']", a.org.name)
-    assert has_element?(branch, "#work-branch-menu a[href='#{directory}']", b.org.name)
-    assert has_element?(branch, "#work-branch-menu a small", a.org.name)
-    assert has_element?(branch, "#work-branch-menu a small", b.org.name)
+    assert has_element?(branch, "#work-branch-menu a[href='#{journal}']", second.name)
+    refute has_element?(branch, "#work-branch-menu [data-workspace-option='#{b.branch.id}']")
+
+    assert has_element?(
+             branch,
+             ~s([data-workspace-panel="organizations"][hidden] a[href='#{directory}']),
+             b.org.name
+           )
+
+    assert has_element?(
+             branch,
+             ~s(button[data-workspace-organization="#{a_id}"][aria-current="true"]),
+             a.org.name
+           )
+
+    assert has_element?(branch, ~s(button[data-workspace-show="branches"]), "Назад")
+    refute has_element?(branch, "#work-branch-menu a[href='/operator']")
     assert {:ok, report, _} = live(conn, overview)
     assert has_element?(report, "header a[href='#{journal}']")
     assert has_element?(report, "#report-network tbody tr", a.branch.name)
@@ -105,6 +125,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert {:ok, branch, _} = live(conn, journal)
     refute has_element?(branch, "#work-branch-menu a", second.name)
     refute has_element?(branch, "#work-branch-menu [data-workspace-network]")
+    refute has_element?(branch, "#work-branch-menu [data-workspace-show]")
     refute has_element?(branch, "#work-branch-menu a[href='/operator']")
 
     assert {:ok, denied, _} =
@@ -124,6 +145,20 @@ defmodule Ritmica.NetworkWorkspaceTest do
 
     other = business(operator, "still-authorized")
     grant(other.owner, other.org, admin, :admin, [other.branch])
+    other_journal = JournalPaths.journal_path(other.org.id, other.branch.id, %{})
+    assert {:ok, other_view, _} = live(conn, other_journal)
+
+    assert has_element?(
+             other_view,
+             "#work-branch-menu [data-workspace-organization]",
+             studio.org.name
+           )
+
+    refute has_element?(
+             other_view,
+             "#work-branch-menu [data-workspace-option='#{studio.branch.id}']"
+           )
+
     assert {:ok, _} = Identity.revoke_member(studio.owner.id, studio.org.id, admin.id)
     refute has_element?(branch, "#work-branch-menu [data-workspace-option]")
   end

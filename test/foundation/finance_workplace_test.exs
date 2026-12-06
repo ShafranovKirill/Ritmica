@@ -62,7 +62,6 @@ defmodule Ritmica.FinanceWorkplaceTest do
     grant(s.owner, s.org, admin, :admin, [branch])
     desk = staff_conn(admin, "desk-loyalty@example.test")
     network = RitmicaWeb.NetworkWorkspace.path(s.org.id, :branches, branch.id)
-    assert has_element?(hub, "#work-branch-menu a[href='#{network}']", s.org.name)
     assert {:ok, directory, _} = live(conn, network)
     assert has_element?(directory, "#editor-branch-new")
     settings_path = RitmicaWeb.NetworkWorkspace.path(s.org.id, :settings, branch.id)
