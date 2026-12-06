@@ -449,9 +449,6 @@ defmodule RitmicaWeb.ReportWorkspace do
       <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Загружаем…")}>
         {if @section == :payroll_calculation, do: gettext("Выбрать филиал"), else: gettext("Показать")}
       </SaladUI.Button.button>
-      <:note :if={!network}>
-        {gettext("Часовой пояс филиала · %{branch_time_zone}", branch_time_zone: @branch.time_zone)}
-      </:note>
     </FilterBar.form>
     """
   end

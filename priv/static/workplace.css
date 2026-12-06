@@ -7,7 +7,6 @@
 @import "./workplace/shell.css";
 @import "./workplace/operations-clients.css";
 @import "./workplace/journal-controls.css";
-@import "./workplace/operations-clients-mobile.css";
 @import "./workplace/journal-calendar.css";
 @import "./workplace/groups-dialog.css";
 @import "./workplace/journal-move.css";
@@ -18,7 +17,7 @@
 @import "./workplace/finance.css";
 @import "./workplace/growth.css";
 @import "./workplace/reports-payroll.css";
-@import "./workplace/network-records.css";
+@import "./workplace/data-tables.css";
 @import "./workplace/day-overview.css";
 @import "./workplace/filter-bar.css";
 

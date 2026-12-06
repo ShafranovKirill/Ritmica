@@ -78,6 +78,27 @@ defmodule Ritmica.NetworkRecordsTest do
     assert has_element?(view, "#network-register-count", "26")
     assert {:ok, %{rows: rows}} = NetworkRecords.list(owner, org, :records, filters)
     assert Enum.map(rows, & &1.id) == Enum.reverse(group_ids)
+    sorted = Map.merge(filters, %{"sort" => "oldest", "size" => "10"})
+
+    assert {:ok, %{rows: first, total: 26, pages: 3}} =
+             NetworkRecords.list(owner, org, :records, sorted)
+
+    assert Enum.map(first, & &1.id) == [east_visit | Enum.take(group_ids, 9)]
+
+    assert {:ok, %{rows: second_page}} =
+             NetworkRecords.list(owner, org, :records, Map.put(sorted, "page", "2"))
+
+    assert Enum.map(second_page, & &1.id) == Enum.slice(group_ids, 9, 10)
+
+    combined =
+      Map.merge(sorted, %{"service" => hd(first).service, "location" => to_string(second.id)})
+
+    assert {:ok, %{rows: [%{id: ^east_visit}]}} =
+             NetworkRecords.list(owner, org, :records, combined)
+
+    assert {:error, :invalid_filters} =
+             NetworkRecords.list(owner, org, :records, Map.put(sorted, "sort", "unknown"))
+
     refute has_element?(view, "#network-records-#{east_visit}")
 
     page_two = NetworkWorkspace.path(org, :records, s.branch.id, Map.put(filters, "page", 2))
@@ -87,9 +108,21 @@ defmodule Ritmica.NetworkRecordsTest do
     assert has_element?(view, "#network-records-#{east_visit}", "00:30")
     refute has_element?(view, "#network-records-#{List.last(group_ids)}")
 
+    {:ok, customer_view, _} = live(conn, page_two)
+
+    {:ok, card, _} =
+      customer_view
+      |> element("#network-records-#{east_visit} .network-register-customer a")
+      |> render_click()
+      |> follow_redirect(conn)
+
+    assert has_element?(card, "#customer-card")
+    assert has_element?(card, ~s(#customer-card a[href*="client=#{east_customer.id}"]))
+    assert has_element?(card, ~s(a[href="#{page_two}"]), "К записям сети")
+
     {:ok, visit, _} =
       view
-      |> element("#network-records-#{east_visit} a")
+      |> element("#network-records-#{east_visit} a", "К записи")
       |> render_click()
       |> follow_redirect(conn)
 
@@ -152,7 +185,7 @@ defmodule Ritmica.NetworkRecordsTest do
 
     {:ok, card, _} =
       customers
-      |> element("#network-customers-#{east.id} a", "Открыть в филиале")
+      |> element("#network-customers-#{east.id} .network-register-customer a", east.name)
       |> render_click()
       |> follow_redirect(conn)
 
@@ -371,7 +404,7 @@ defmodule Ritmica.NetworkRecordsTest do
 
     {:ok, visit, _} =
       history
-      |> element("#network-customer_history-#{east_id} a", "Открыть в филиале")
+      |> element("#network-customer_history-#{east_id} a", "К записи")
       |> render_click()
       |> follow_redirect(conn)
 

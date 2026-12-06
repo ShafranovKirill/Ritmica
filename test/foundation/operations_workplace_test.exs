@@ -73,7 +73,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
     assert {:ok, card, _} = live(conn, "#{base}&client=#{s.customer.id}")
 
     assert {:error, {:live_redirect, %{to: visit_path}}} =
-             render_click(element(card, "a", "Открыть визит"))
+             render_click(element(card, "a", "К записи"))
 
     assert visit_path =~ "/visits/#{visit}?from_client="
     assert {:ok, panel, _} = live(conn, visit_path)
@@ -132,12 +132,12 @@ defmodule Ritmica.OperationsWorkplaceTest do
 
     conn = staff_conn(s.owner, "customer-card-context@example.test")
     {:ok, view, _} = live(conn, path.(%{}))
-    render_click(element(view, "#client-#{s.customer.id} a"))
+    render_click(element(view, "#client-#{s.customer.id} .ops-client-link"))
     card_path = path.(%{"client" => s.customer.id})
     assert_patch(view, card_path)
 
     assert {:error, {:live_redirect, %{to: visit_path}}} =
-             render_click(element(view, "#customer-card a", "Открыть визит"))
+             render_click(element(view, "#customer-card a", "К записи"))
 
     assert visit_path =~ "/visits/#{visit}?"
     {:ok, journal, _} = live(conn, visit_path)

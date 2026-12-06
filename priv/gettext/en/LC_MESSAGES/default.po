@@ -101,14 +101,8 @@ msgstr "JPEG, PNG, or WebP · from 640×360 · to 12 MiB"
 msgid "PNG, JPG или WebP до 512 КБ"
 msgstr "PNG, JPG or WebP up to 512 KB"
 
-msgid "Push · транспорт недоступен"
-msgstr "Push · Transport is not available"
-
 msgid "SMS получателю"
 msgstr "SMS to recipient"
-
-msgid "SMS резервирует недоступный Push. Email отправляется на подтверждённый сервисный адрес клиента."
-msgstr "SMS reserves an inaccessible Push. Email is sent to the confirmed service address of the client."
 
 msgid "SMS-канал или телефон клиента недоступен."
 msgstr "The client's SMS channel or phone is not available."
@@ -178,9 +172,6 @@ msgstr "· Receipts"
 
 msgid "· буферы"
 msgstr "• buffers"
-
-msgid "· версия формулы"
-msgstr "• Formula version"
 
 msgid "· мест"
 msgstr "• Places"
@@ -413,9 +404,6 @@ msgstr "There are no requests on the waiting list yet."
 msgid "В обработке"
 msgstr "Processing"
 
-msgid "В отчёт входят визиты с явной отметкой «Пришёл». Предыдущие посещения ищем в выбранных филиалах."
-msgstr "The report includes visits with a clear \"Coming\" mark, and we look for previous visits at selected branches."
-
 msgid "В очереди"
 msgstr "Queued"
 
@@ -436,9 +424,6 @@ msgstr "No entries yet."
 
 msgid "В сегменте больше 1000 клиентов. Уточните условия отбора."
 msgstr "There are more than 1,000 customers in the segment."
-
-msgid "В списке показаны карточки клиентов, доступные вашей роли."
-msgstr "The list shows the customer cards available to your role."
 
 msgid "В филиале больше 1000 строк. Файл не подготовлен."
 msgstr "The branch has more than 1,000 lines. The file is unprepared."
@@ -953,9 +938,6 @@ msgstr "Select a service."
 msgid "Выберите файл .xlsx."
 msgstr "Select the .xlsx file."
 
-msgid "Выберите филиал, чтобы открыть рабочий день."
-msgstr "Select a branch to open the working day."
-
 msgid "Выберите филиалы для этой роли."
 msgstr "Select affiliates for this role."
 
@@ -1279,9 +1261,6 @@ msgstr "To correct, wait for the reconciliation of payment."
 
 msgid "Для каждого согласия нужен текст и, при наличии ссылки, HTTPS-адрес."
 msgstr "For each consent, you need text and, if there is a link, an HTTPS address."
-
-msgid "Для клиентов периода прежних подтверждённых явок не найдено."
-msgstr "No previous confirmed appearances have been found for clients."
 
 msgid "Для обязательного подтверждения включите доступный звонок, SMS, VK ID или Telegram Login."
 msgstr "For mandatory confirmation, enable an available call, SMS, VK ID or Telegram Login."
@@ -1834,9 +1813,6 @@ msgstr "The request for https://%{host} was sent to the operator."
 
 msgid "Звонок"
 msgstr "Phone call"
-
-msgid "Здесь хранятся расчёты. Выплаты проводятся отдельно."
-msgstr "It's where the calculations are stored. The payments are made separately."
 
 msgid "Значение уже используется."
 msgstr "The value is already in use."
@@ -2608,9 +2584,6 @@ msgstr "Reminder"
 
 msgid "Направьте домен на"
 msgstr "Direct the domain to"
-
-msgid "Наследует цвет акцента"
-msgstr "Inherits accent color"
 
 msgid "Настраиваемая"
 msgstr "Adjustable"
@@ -3601,9 +3574,6 @@ msgstr "By date (UTC)"
 
 msgid "По дням"
 msgstr "By the day"
-
-msgid "По неделям. В таблице указаны точные границы каждого интервала."
-msgstr "The table shows the exact boundaries of each interval."
 
 msgid "По расписанию"
 msgstr "On schedule"
@@ -4637,9 +4607,6 @@ msgstr "Website and publication"
 msgid "Сайт студии"
 msgstr "Studio site"
 
-msgid "Самая ранняя прежняя явка среди клиентов периода — %{value1} (UTC)."
-msgstr "Earliest previous visit for clients in this period: %{value1} (UTC)."
-
 msgid "Сб"
 msgstr "Sat"
 
@@ -5549,9 +5516,6 @@ msgstr "Specify a three-letter currency code, such as RUB."
 msgid "Укажите целое число часов от 0 до 720."
 msgstr "Specify the whole number of hours from 0 to 720."
 
-msgid "Указан отдельный цвет"
-msgstr "Separate color indicated"
-
 msgid "Управление"
 msgstr "Management"
 
@@ -5620,9 +5584,6 @@ msgstr "Participants"
 
 msgid "Участников пока нет."
 msgstr "No contestants yet."
-
-msgid "Учитываются оплаченные абонементы на конкретную услугу с истёкшим сроком. Окно наблюдения — 30 дней. Отслеживание явных связей началось"
-msgstr "It's counting paid subscriptions for a particular service that has expired, 30 days of surveillance, clear link tracking has begun"
 
 msgid "Учтено"
 msgstr "Accounted for"
@@ -5776,9 +5737,6 @@ msgstr "Time zone"
 
 msgid "Часовой пояс IANA"
 msgstr "IANA Time Zone"
-
-msgid "Часовой пояс филиала · %{branch_time_zone}"
-msgstr "Branch time zone · %{branch_time_zone}"
 
 msgid "Чек №"
 msgstr "Receipt #"
@@ -6109,9 +6067,6 @@ msgstr "prepayment"
 
 msgid "понедельник"
 msgstr "monday"
-
-msgid "провайдер недоступен"
-msgstr "provider not available"
 
 msgid "пт"
 msgstr "Fri"
@@ -6466,10 +6421,6 @@ msgstr "There are no upcoming appointments or classes affected by this change."
 msgid "Проверить изменения"
 msgstr "Review changes"
 
-#: lib/ritmica_web/live/studio/staff_profile_live.html.heex:54
-msgid "Профиль и статус заданы в сети."
-msgstr "The network manages this profile and its status."
-
 #: lib/ritmica_web/live/studio/team_section.html.heex:25
 msgid "Редактировать профиль в сети"
 msgstr "Edit profile in the network"
@@ -6504,9 +6455,6 @@ msgstr "Check the filters and date range. Enter both dates and select up to 366 
 
 msgid "Проверьте номер телефона."
 msgstr "Check the phone number."
-
-msgid "Даты и время записей указаны по местному времени филиала."
-msgstr "Booking dates and times use the branch’s local time."
 
 msgid "Найдено: %{count}"
 msgstr "Results: %{count}"
@@ -6598,9 +6546,6 @@ msgstr "No staff match the selected filters."
 msgid "Открыть аналитику"
 msgstr "Open analytics"
 
-msgid "Выбранные филиалы · UTC"
-msgstr "Selected branches · UTC"
-
 msgid "Сменить"
 msgstr "Switch"
 
@@ -6612,3 +6557,87 @@ msgstr "General settings"
 
 msgid "Общие настройки организации"
 msgstr "General organization settings"
+
+msgid "По неделям"
+msgstr "By week"
+
+msgid "Push · недоступен"
+msgstr "Push · unavailable"
+
+msgid "недоступен"
+msgstr "unavailable"
+
+msgid "Дополнительно"
+msgstr "More filters"
+
+msgid "Сортировка"
+msgstr "Sort by"
+
+msgid "По имени клиента"
+msgstr "Customer name"
+
+msgid "Сначала новые"
+msgstr "Newest first"
+
+msgid "Сначала ранние"
+msgstr "Oldest first"
+
+msgid "Строк на странице"
+msgstr "Rows per page"
+
+msgid "Страница %{n}"
+msgstr "Page %{n}"
+
+msgid "По филиалу"
+msgstr "Branch"
+
+msgid "Больше визитов"
+msgstr "Most visits"
+
+msgid "Больше записей"
+msgstr "Most bookings"
+
+msgid "По дате"
+msgstr "Date"
+
+msgid "По имени"
+msgstr "Name"
+
+msgid "По источнику"
+msgstr "Source"
+
+msgid "По названию"
+msgstr "Name"
+
+msgid "По номеру строки"
+msgstr "Row number"
+
+msgid "По приоритету"
+msgstr "Priority"
+
+msgid "По типу"
+msgstr "Type"
+
+msgid "По тренеру"
+msgstr "Trainer"
+
+msgid "Сначала большие расходы"
+msgstr "Highest spend first"
+
+msgid "Сначала большие суммы"
+msgstr "Largest amounts first"
+
+msgid "Сначала ошибки"
+msgstr "Errors first"
+
+msgid "Сначала подтверждённые"
+msgstr "Confirmed first"
+
+msgid "К записи"
+msgstr "View booking"
+
+msgid "К кампании"
+msgstr "Back to campaign"
+
+msgid "К списку скидок"
+msgstr "Back to discounts"

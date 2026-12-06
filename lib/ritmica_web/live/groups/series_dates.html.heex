@@ -1,42 +1,45 @@
 <div class="admin-stack">
-  <p class="work-hint">{@data.details.service} · {@data.branch.time_zone}</p>
+  <p class="work-hint">{@data.details.service}</p>
   <SaladUI.Card.card class="work-card admin-card admin-stack">
     <h2>{gettext("Даты занятий")}</h2>
-    <SaladUI.Table.table class="work-table group-table">
-      <SaladUI.Table.table_header>
-        <SaladUI.Table.table_row>
-          <SaladUI.Table.table_head>{gettext("Дата и время")}</SaladUI.Table.table_head>
-          <SaladUI.Table.table_head>{gettext("Тренер")}</SaladUI.Table.table_head>
-          <SaladUI.Table.table_head>{gettext("Вместимость")}</SaladUI.Table.table_head>
-          <SaladUI.Table.table_head>{gettext("Статус")}</SaladUI.Table.table_head>
-          <SaladUI.Table.table_head>{gettext("Состав")}</SaladUI.Table.table_head>
-        </SaladUI.Table.table_row>
-      </SaladUI.Table.table_header>
-      <SaladUI.Table.table_body>
-        <SaladUI.Table.table_row :for={row <- @data.details.dates}>
-          <SaladUI.Table.table_cell data-label={gettext("Дата и время")}>
-            {local(row.session.starts_at, @data.branch)}
-          </SaladUI.Table.table_cell>
-          <SaladUI.Table.table_cell data-label={gettext("Тренер")}>{row.trainer}</SaladUI.Table.table_cell>
-          <SaladUI.Table.table_cell data-label={gettext("Вместимость")}>{row.session.capacity}</SaladUI.Table.table_cell>
-          <SaladUI.Table.table_cell data-label={gettext("Статус")}>
-            {if row.session.cancelled_at, do: gettext("Отменено"), else: gettext("По расписанию")}
-          </SaladUI.Table.table_cell>
-          <SaladUI.Table.table_cell data-label={gettext("Состав")}>
-            <.link
-              id={"group-session-#{row.session.id}"}
-              class="work-inline-link"
-              patch={
-                GroupsLive.session_path(@data.org.id, @data.branch.id, row.session.id, %{
-                  "day" => @data.day
-                })
-              }
-            >
-              {gettext("Участники")}
-            </.link>
-          </SaladUI.Table.table_cell>
-        </SaladUI.Table.table_row>
-      </SaladUI.Table.table_body>
-    </SaladUI.Table.table>
+    <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="series-date-rows" rows={@data.details.dates}
+      orders={[{"date", gettext("По дате"), &DateTime.to_unix(&1.session.starts_at)}, {"trainer", gettext("По тренеру"), &String.downcase(&1.trainer || "")}]}>
+      <RitmicaWeb.DataTable.table class="work-table group-table">
+        <SaladUI.Table.table_header>
+          <SaladUI.Table.table_row>
+            <SaladUI.Table.table_head>{gettext("Дата и время")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head>{gettext("Тренер")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head>{gettext("Вместимость")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head>{gettext("Статус")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head>{gettext("Состав")}</SaladUI.Table.table_head>
+          </SaladUI.Table.table_row>
+        </SaladUI.Table.table_header>
+        <SaladUI.Table.table_body>
+          <SaladUI.Table.table_row :for={row <- page_rows}>
+            <SaladUI.Table.table_cell data-label={gettext("Дата и время")}>
+              {local(row.session.starts_at, @data.branch)}
+            </SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Тренер")}><RitmicaWeb.TableLinks.entity kind={:staff} org={@data.org} branch={@data.branch.id} id={row.session.performer_id} label={row.trainer} /></SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Вместимость")}>{row.session.capacity}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Статус")}>
+              {if row.session.cancelled_at, do: gettext("Отменено"), else: gettext("По расписанию")}
+            </SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Состав")}>
+              <.link
+                id={"group-session-#{row.session.id}"}
+                class="work-inline-link"
+                patch={
+                  GroupsLive.session_path(@data.org.id, @data.branch.id, row.session.id, %{
+                    "day" => @data.day
+                  })
+                }
+              >
+                {gettext("Участники")}
+              </.link>
+            </SaladUI.Table.table_cell>
+          </SaladUI.Table.table_row>
+        </SaladUI.Table.table_body>
+      </RitmicaWeb.DataTable.table>
+    </.live_component>
   </SaladUI.Card.card>
 </div>

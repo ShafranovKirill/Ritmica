@@ -111,13 +111,16 @@ defmodule Ritmica.Campaigns do
   end
 
   def results(actor, org, id) when is_integer(id) do
-    with_recipients(actor, org, id, fn query ->
+    with_recipients(actor, org, id, fn query, _member ->
       {:ok, Repo.all(from(r in query, select: %{customer_id: r.customer_id, status: r.status}))}
     end)
   end
 
-  def results(actor, org, id, status, limit, after_id)
-      when is_integer(id) and is_integer(limit) and limit in 1..100 and is_integer(after_id) and
+  def results(actor, org, id, status, limit, after_id, direction \\ :asc)
+
+  def results(actor, org, id, status, limit, after_id, direction)
+      when direction in [:asc, :desc] and is_integer(id) and is_integer(limit) and limit in 1..100 and
+             is_integer(after_id) and
              after_id in 0..9_223_372_036_854_775_807 and
              status in [
                nil,
@@ -129,15 +132,35 @@ defmodule Ritmica.Campaigns do
                :skipped,
                :unknown
              ] do
-    with_recipients(actor, org, id, fn query ->
+    with_recipients(actor, org, id, fn query, member ->
+      people = Customers.scoped_customers(member)
       query = if status, do: where(query, [r], r.status == ^status), else: query
+
+      query = exclude(query, :order_by)
+
+      query =
+        case {direction, after_id} do
+          {_, 0} -> query
+          {:asc, _} -> where(query, [r], r.id > ^after_id)
+          {:desc, _} -> where(query, [r], r.id < ^after_id)
+        end
 
       rows =
         Repo.all(
           from(r in query,
-            where: r.id > ^after_id,
+            left_join: c in subquery(people),
+            on: c.id == r.customer_id,
+            order_by: [{^direction, r.id}],
             limit: ^(limit + 1),
-            select: map(r, [:id, :customer_id, :status, :updated_at, :skip_reason])
+            select: %{
+              id: r.id,
+              customer_id: r.customer_id,
+              status: r.status,
+              updated_at: r.updated_at,
+              skip_reason: r.skip_reason,
+              customer_branch: c.branch_id,
+              customer_name: c.name
+            }
           )
         )
 
@@ -147,10 +170,10 @@ defmodule Ritmica.Campaigns do
     end)
   end
 
-  def results(_, _, _, _, _, _), do: {:error, :invalid_filters}
+  def results(_, _, _, _, _, _, _), do: {:error, :invalid_filters}
 
   defp with_recipients(actor, org, id, fun) do
-    Access.run_in_block(actor, org, :manage, :crm, fn _ ->
+    Access.run_in_block(actor, org, :manage, :crm, fn member ->
       with {:ok, _} <- Access.found(Repo.get_by(Campaign, organization_id: org, id: id)) do
         query =
           from(r in Recipient,
@@ -158,7 +181,7 @@ defmodule Ritmica.Campaigns do
             order_by: r.id
           )
 
-        fun.(query)
+        fun.(query, member)
       end
     end)
   end

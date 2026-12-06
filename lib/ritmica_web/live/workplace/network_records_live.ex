@@ -11,7 +11,6 @@ defmodule RitmicaWeb.NetworkRecordsLive do
     AdminFields,
     JournalPaths,
     NetworkWorkspace,
-    OperationsLive,
     PeriodFilters,
     WorkplaceScope
   }
@@ -73,6 +72,8 @@ defmodule RitmicaWeb.NetworkRecordsLive do
 
   defp refresh(%{assigns: %{actor: actor, params: params, live_action: kind}} = socket) do
     with {:ok, org, branches, branch, source} <- workspace(socket),
+         {:ok, services} <-
+           if(visit_rows?(kind), do: NetworkRecords.service_names(actor, org.id), else: {:ok, []}),
          effective = effective_filters(kind, params, branch || List.first(branches)),
          {result, error} when error != :forbidden <- read(actor, org.id, kind, effective) do
       assign(socket,
@@ -81,6 +82,7 @@ defmodule RitmicaWeb.NetworkRecordsLive do
         branch: branch,
         branches: branches,
         source: source,
+        services: services,
         filters: NetworkWorkspace.record_filters(kind, effective),
         result: result,
         error: error
@@ -133,6 +135,42 @@ defmodule RitmicaWeb.NetworkRecordsLive do
 
   defp visit_rows?(kind), do: kind in [:records, :customer_history]
 
+  defp page_numbers(_, total) when total <= 7, do: Enum.to_list(1..total)
+
+  defp page_numbers(current, total) do
+    [1, current - 1, current, current + 1, total]
+    |> Enum.filter(&(&1 in 1..total))
+    |> Enum.uniq()
+    |> Enum.sort()
+    |> Enum.chunk_every(2, 1)
+    |> Enum.flat_map(fn
+      [n, next] when next > n + 1 -> [n, :gap]
+      [n | _] -> [n]
+    end)
+  end
+
+  defp active_options(filters) do
+    count = map_size(Map.take(filters, ~w(service sort status size customer_name customer_phone)))
+    if count > 0, do: count
+  end
+
+  defp sort_options(:customers),
+    do: [
+      {gettext("Сначала новые"), ""},
+      {gettext("По имени клиента"), "customer"},
+      {gettext("По филиалу"), "branch"}
+    ]
+
+  defp sort_options(_),
+    do: [
+      {gettext("Сначала новые"), ""},
+      {gettext("Сначала ранние"), "oldest"},
+      {gettext("По услуге"), "service"},
+      {gettext("По филиалу"), "branch"},
+      {gettext("По имени клиента"), "customer"},
+      {gettext("Сначала подтверждённые"), "status"}
+    ]
+
   defp error_message(:invalid_phone), do: gettext("Проверьте номер телефона.")
 
   defp error_message(:invalid_filters),
@@ -179,22 +217,16 @@ defmodule RitmicaWeb.NetworkRecordsLive do
     if query == %{}, do: path, else: path <> "?" <> Plug.Conn.Query.encode(query)
   end
 
+  defp customer_origin(%{kind: :customer_history} = assigns),
+    do: %{"customer_history_return" => record_origin(assigns)}
+
+  defp customer_origin(assigns),
+    do: %{"network_source" => to_string(assigns.kind), "network_return" => record_origin(assigns)}
+
   defp record_path(assigns, row) do
-    origin = record_origin(assigns)
+    day = local(row.starts_at, row.time_zone, "%Y-%m-%d")
+    key = if assigns.kind == :records, do: "network_return", else: "customer_history_return"
 
-    case assigns.kind do
-      kind when kind in [:records, :customer_history] ->
-        day = local(row.starts_at, row.time_zone, "%Y-%m-%d")
-        key = if kind == :records, do: "network_return", else: "customer_history_return"
-        JournalPaths.visit_path(assigns.org.id, row.id, %{key => origin, "day" => day})
-
-      :customers ->
-        OperationsLive.path(
-          assigns.org.id,
-          :clients,
-          row.branch_id,
-          %{"network_return" => origin, "client" => row.id}
-        )
-    end
+    JournalPaths.visit_path(assigns.org.id, row.id, %{key => record_origin(assigns), "day" => day})
   end
 end

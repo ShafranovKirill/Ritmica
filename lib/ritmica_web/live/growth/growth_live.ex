@@ -215,7 +215,7 @@ defmodule RitmicaWeb.GrowthLive do
        %{
          rows: rows,
          services: services,
-         names: names,
+         customers: Map.new(rows, &{&1.id, &1}),
          rules: Enum.filter(rules, &Map.has_key?(names, &1.customer_id))
        }}
     end
@@ -232,7 +232,15 @@ defmodule RitmicaWeb.GrowthLive do
 
   defp segment_rows(actor, org, segments, %{"segment" => raw} = params, _) do
     with %{id: segment} <- Enum.find(segments, &(&1.id == id(raw))),
-         {:ok, page} <- CRM.segment_members(actor, org, segment, 100, id(params["after"]) || 0) do
+         {:ok, page} <-
+           CRM.segment_members(
+             actor,
+             org,
+             segment,
+             100,
+             id(params["after"]) || 0,
+             RitmicaWeb.FilterBar.customer_order(params["sort"])
+           ) do
       {:ok, page.rows, page.filters, page.next}
     else
       nil -> {:error, :not_found}
@@ -240,17 +248,27 @@ defmodule RitmicaWeb.GrowthLive do
     end
   end
 
-  defp segment_rows(actor, org, _, _, filters) do
-    with {:ok, rows} <- CRM.search(actor, org, filters), do: {:ok, rows, filters, nil}
+  defp segment_rows(actor, org, _, params, filters) do
+    with {:ok, page} <-
+           CRM.search_page(
+             actor,
+             org,
+             filters,
+             id(params["after"]) || 0,
+             RitmicaWeb.FilterBar.customer_order(params["sort"])
+           ),
+         do: {:ok, page.rows, filters, page.next}
   end
 
   defp command("filters", values, %{section: section} = data, socket) do
     keys =
       case section do
-        :segments -> @criteria
+        :segments -> ["sort" | @criteria]
         :loyalty -> ["name"]
         :funnel -> ["stage"]
-        section when section in [:sources, :conversions] -> ~w(connection from to)
+        :sources -> ~w(connection from to)
+        :conversions -> ~w(connection from to sort)
+        :campaigns -> ~w(campaign sort status)
         _ -> []
       end
 
@@ -397,7 +415,7 @@ defmodule RitmicaWeb.GrowthLive do
   defp client_path(%{org: org, branch: branch, section: section}, client, params) do
     context =
       params
-      |> Map.take(@criteria ++ ~w(segment after))
+      |> Map.take(@criteria ++ ~w(segment after sort campaign status))
       |> Map.new(fn {key, value} -> {"crm_" <> key, value} end)
       |> Map.put("crm_section", to_string(section))
       |> Map.put("client", client.id)

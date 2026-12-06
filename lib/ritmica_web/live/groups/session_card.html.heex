@@ -185,113 +185,116 @@
       </div>
 
       <p :if={details.participants == []} class="work-hint">{gettext("Участников пока нет.")}</p>
-      <SaladUI.Table.table :if={details.participants != []} class="work-table group-table">
-        <SaladUI.Table.table_header>
-          <SaladUI.Table.table_row>
-            <SaladUI.Table.table_head>{gettext("Клиент")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head>{gettext("Статус")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head>{gettext("Действия")}</SaladUI.Table.table_head>
-          </SaladUI.Table.table_row>
-        </SaladUI.Table.table_header>
-        <SaladUI.Table.table_body>
-          <SaladUI.Table.table_row :for={row <- details.participants} id={"group-participant-#{row.booking.id}"}>
-            <SaladUI.Table.table_cell data-label={gettext("Клиент")}>
-              {row.name}<span :if={row.booking.seats > 1} class="work-hint"> {gettext("· мест")} {row.booking.seats}</span>
-            </SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell data-label={gettext("Статус")}>
-              <SaladUI.Badge.badge class="work-badge" data-status={status(row.booking)}>
-                {label(status(row.booking))}
-              </SaladUI.Badge.badge>
-            </SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell data-label={gettext("Действия")}>
-              <div class="admin-actions">
-                <.link
-                  navigate={participant_path(@data, @params, row.booking.id)}
-                  class="work-inline-link"
-                >
-                  {gettext("Визит и заметки")}
-                </.link>
-                <details :if={session.attendance_closed_at && !session.cancelled_at && manager?(@data.org) &&
-                  row.booking.status in [:confirmed, :completed] && !row.booking.payment_hold}>
-                  <summary>{gettext("Исправить явку")}</summary>
-                  <form phx-submit="correct-attendance" phx-target={@myself} class="admin-stack"
-                    id={"group-correct-attendance-#{row.booking.id}"}>
-                    <input type="hidden" name="booking" value={row.booking.id} />
-                    <input type="hidden" name="revision" value={row.booking.revision} />
-                    <.field name="attendance" label={gettext("Явка")} type="select"
-                      value={if(row.booking.attendance == :arrived, do: :arrived, else: :waiting)}
-                      options={[{gettext("Явка подтверждена"), :arrived}, {gettext("Явка не подтверждена"), :waiting}]} />
-                    <.field name="reason" label={gettext("Причина исправления")} maxlength="125" required />
-                    <SaladUI.Button.button class="work-button work-outline" phx-disable-with={gettext("Сохраняем…")}>{gettext("Сохранить")}</SaladUI.Button.button>
-                  </form>
-                </details>
-                <details
-                  :if={
-                    row.booking.status == :confirmed && !row.booking.payment_hold &&
-                      !details.closing? &&
-                      (manager?(@data.org) ||
-                         DateTime.before?(DateTime.utc_now(), session.ends_at))
-                  }
-                  class="group-attendance-menu"
-                >
-                  <summary>{gettext("Управление")}</summary>
-                  <form
+      <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="participant-rows" rows={details.participants}
+        orders={[{"name", gettext("По имени клиента"), &String.downcase(&1.name)}, {"status", gettext("По статусу"), &label(status(&1.booking))}]}>
+        <RitmicaWeb.DataTable.table :if={details.participants != []} class="work-table group-table">
+          <SaladUI.Table.table_header>
+            <SaladUI.Table.table_row>
+              <SaladUI.Table.table_head>{gettext("Клиент")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head>{gettext("Статус")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head>{gettext("Действия")}</SaladUI.Table.table_head>
+            </SaladUI.Table.table_row>
+          </SaladUI.Table.table_header>
+          <SaladUI.Table.table_body>
+            <SaladUI.Table.table_row :for={row <- page_rows} id={"group-participant-#{row.booking.id}"}>
+              <SaladUI.Table.table_cell data-label={gettext("Клиент")}>
+                <RitmicaWeb.TableLinks.entity kind={:customer} org={@data.org} branch={row.branch_id} id={if row.card?, do: row.booking.customer_id} label={row.name} /><span :if={row.booking.seats > 1} class="work-hint"> {gettext("· мест")} {row.booking.seats}</span>
+              </SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell data-label={gettext("Статус")}>
+                <SaladUI.Badge.badge class="work-badge" data-status={status(row.booking)}>
+                  {label(status(row.booking))}
+                </SaladUI.Badge.badge>
+              </SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell data-label={gettext("Действия")}>
+                <div class="admin-actions">
+                  <.link
+                    navigate={participant_path(@data, @params, row.booking.id)}
+                    class="work-inline-link"
+                  >
+                    {gettext("К записи")}
+                  </.link>
+                  <details :if={session.attendance_closed_at && !session.cancelled_at && manager?(@data.org) &&
+                    row.booking.status in [:confirmed, :completed] && !row.booking.payment_hold}>
+                    <summary>{gettext("Исправить явку")}</summary>
+                    <form phx-submit="correct-attendance" phx-target={@myself} class="admin-stack"
+                      id={"group-correct-attendance-#{row.booking.id}"}>
+                      <input type="hidden" name="booking" value={row.booking.id} />
+                      <input type="hidden" name="revision" value={row.booking.revision} />
+                      <.field name="attendance" label={gettext("Явка")} type="select"
+                        value={if(row.booking.attendance == :arrived, do: :arrived, else: :waiting)}
+                        options={[{gettext("Явка подтверждена"), :arrived}, {gettext("Явка не подтверждена"), :waiting}]} />
+                      <.field name="reason" label={gettext("Причина исправления")} maxlength="125" required />
+                      <SaladUI.Button.button class="work-button work-outline" phx-disable-with={gettext("Сохраняем…")}>{gettext("Сохранить")}</SaladUI.Button.button>
+                    </form>
+                  </details>
+                  <details
                     :if={
                       row.booking.status == :confirmed && !row.booking.payment_hold &&
                         !details.closing? &&
-                        DateTime.compare(DateTime.utc_now(), session.ends_at) == :lt
+                        (manager?(@data.org) ||
+                           DateTime.before?(DateTime.utc_now(), session.ends_at))
                     }
-                    id={"group-attendance-#{row.booking.id}"}
-                    phx-submit="attendance"
-                    phx-target={@myself}
-                    class="admin-actions"
+                    class="group-attendance-menu"
                   >
-                    <input type="hidden" name="booking" value={row.booking.id} />
-                    <input type="hidden" name="revision" value={row.booking.revision} />
-                    <.field
-                      name="state"
-                      label={gettext("Отметка")}
-                      type="select"
-                      value={row.booking.attendance}
-                      options={
-                        for state <- [:waiting, :acknowledged, :arrived],
-                            state != :arrived or
-                              @data.today ==
-                                Calendar.local_date(session.starts_at, @data.branch),
-                            do: {label(state), state}
+                    <summary>{gettext("Управление")}</summary>
+                    <form
+                      :if={
+                        row.booking.status == :confirmed && !row.booking.payment_hold &&
+                          !details.closing? &&
+                          DateTime.compare(DateTime.utc_now(), session.ends_at) == :lt
                       }
-                    />
-                    <SaladUI.Button.button
-                      variant="outline"
-                      class="work-button work-outline"
-                      phx-disable-with={gettext("Сохраняем…")}
+                      id={"group-attendance-#{row.booking.id}"}
+                      phx-submit="attendance"
+                      phx-target={@myself}
+                      class="admin-actions"
                     >
-                      {gettext("Сохранить")}
+                      <input type="hidden" name="booking" value={row.booking.id} />
+                      <input type="hidden" name="revision" value={row.booking.revision} />
+                      <.field
+                        name="state"
+                        label={gettext("Отметка")}
+                        type="select"
+                        value={row.booking.attendance}
+                        options={
+                          for state <- [:waiting, :acknowledged, :arrived],
+                              state != :arrived or
+                                @data.today ==
+                                  Calendar.local_date(session.starts_at, @data.branch),
+                              do: {label(state), state}
+                        }
+                      />
+                      <SaladUI.Button.button
+                        variant="outline"
+                        class="work-button work-outline"
+                        phx-disable-with={gettext("Сохраняем…")}
+                      >
+                        {gettext("Сохранить")}
+                      </SaladUI.Button.button>
+                    </form>
+                    <SaladUI.Button.button
+                      :if={
+                        manager?(@data.org) && row.booking.status == :confirmed &&
+                          !row.booking.payment_hold && !details.closing?
+                      }
+                      variant="outline"
+                      id={"group-cancel-participant-#{row.booking.id}"}
+                      phx-click="participant-cancel"
+                      phx-target={@myself}
+                      phx-value-id={row.booking.id}
+                      phx-value-revision={row.booking.revision}
+                      data-confirm={gettext("Отменить участие: %{row_name}?", row_name: row.name)}
+                      class="work-button work-outline"
+                      phx-disable-with={gettext("Отменяем…")}
+                    >
+                      {gettext("Отменить участие")}
                     </SaladUI.Button.button>
-                  </form>
-                  <SaladUI.Button.button
-                    :if={
-                      manager?(@data.org) && row.booking.status == :confirmed &&
-                        !row.booking.payment_hold && !details.closing?
-                    }
-                    variant="outline"
-                    id={"group-cancel-participant-#{row.booking.id}"}
-                    phx-click="participant-cancel"
-                    phx-target={@myself}
-                    phx-value-id={row.booking.id}
-                    phx-value-revision={row.booking.revision}
-                    data-confirm={gettext("Отменить участие: %{row_name}?", row_name: row.name)}
-                    class="work-button work-outline"
-                    phx-disable-with={gettext("Отменяем…")}
-                  >
-                    {gettext("Отменить участие")}
-                  </SaladUI.Button.button>
-                </details>
-              </div>
-            </SaladUI.Table.table_cell>
-          </SaladUI.Table.table_row>
-        </SaladUI.Table.table_body>
-      </SaladUI.Table.table>
+                  </details>
+                </div>
+              </SaladUI.Table.table_cell>
+            </SaladUI.Table.table_row>
+          </SaladUI.Table.table_body>
+        </RitmicaWeb.DataTable.table>
+      </.live_component>
     </SaladUI.Card.card>
 
     <SaladUI.Card.card

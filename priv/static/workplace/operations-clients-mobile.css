@@ -1,9 +1,0 @@
-@media (max-width:620px) {
-  .ops-clients thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-  .ops-clients :is(table,tbody) { display:block; }
-  .ops-clients tr { display:grid; gap:.3rem; padding:.75rem; }
-  .ops-clients tr + tr { border-top:1px solid var(--border); }
-  .ops-clients td { padding:0; border:0; }
-  .ops-clients td[data-label] { display:flex; justify-content:space-between; gap:.5rem; font-size:.8rem; }
-  .ops-clients td[data-label]::before { content:attr(data-label); color:var(--muted); }
-}

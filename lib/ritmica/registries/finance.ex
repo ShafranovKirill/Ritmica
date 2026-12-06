@@ -89,10 +89,13 @@ defmodule Ritmica.Registries.Finance do
     customers = customer_ids(member, branch)
 
     from(p in Pass,
+      join: person in Ritmica.Customers.Customer,
+      on: person.id == p.customer_id and person.organization_id == p.organization_id,
       where: p.customer_id in subquery(customers),
       select:
         map(p, [:id, :customer_id, :service_id, :total, :available, :expires_at, :inserted_at])
     )
+    |> select_merge([_, person], %{customer_name: person.name})
     |> with_benefit_status(status, :available, not_expired_pass())
   end
 
@@ -100,6 +103,8 @@ defmodule Ritmica.Registries.Finance do
     customers = customer_ids(member, branch)
 
     from(c in Certificate,
+      join: person in Ritmica.Customers.Customer,
+      on: person.id == c.customer_id and person.organization_id == c.organization_id,
       where: c.customer_id in subquery(customers),
       select:
         map(c, [
@@ -112,6 +117,7 @@ defmodule Ritmica.Registries.Finance do
           :inserted_at
         ])
     )
+    |> select_merge([_, person], %{customer_name: person.name})
     |> with_benefit_status(status, :available_minor, not_expired_certificate(branch))
   end
 

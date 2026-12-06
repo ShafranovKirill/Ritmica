@@ -22,17 +22,26 @@
           <RitmicaWeb.FilterBar.period :if={visit_rows?(@kind)} id="network-register-period"
             from={@filters["starts_on"]} to={@filters["ends_on"]}
             time_zone={Map.get(@branch || List.first(@branches) || %{}, :time_zone, "Etc/UTC")} />
-          <RitmicaWeb.FilterBar.select id="network-register-filters-status" :if={@kind == :records} name="status" label={gettext("Статус")} value={@filters["status"]}
-            options={[{gettext("Все статусы"), ""} | Enum.map(NetworkRecords.statuses(), &{status_label(&1), &1})]} />
-          <AdminFields.field :if={@kind == :customers} type="search" name="customer_name" label={gettext("Имя клиента")} value={@filters["customer_name"]} maxlength="160" />
-          <AdminFields.field :if={@kind == :customers} type="tel" name="customer_phone" label={gettext("Телефон")} value={@filters["customer_phone"]} maxlength="40" autocomplete="off" />
+          <details class="register-options" id="register-options" phx-click-away={Phoenix.LiveView.JS.remove_attribute("open")}
+            phx-window-keydown={Phoenix.LiveView.JS.remove_attribute("open")} phx-key="Escape">
+            <summary class="work-button work-outline">{gettext("Дополнительно")}<span :if={count = active_options(@filters)} class="table-filter-count">{count}</span></summary>
+            <div class="register-options-panel work-card">
+              <RitmicaWeb.FilterBar.select id="network-register-filters-status" :if={visit_rows?(@kind)} name="status" label={gettext("Статус")} value={@filters["status"]}
+                options={[{gettext("Все статусы"), ""} | Enum.map(NetworkRecords.statuses(), &{status_label(&1), &1})]} />
+              <AdminFields.field :if={@kind == :customers} type="search" name="customer_name" label={gettext("Имя клиента")} value={@filters["customer_name"]} maxlength="160" />
+              <AdminFields.field :if={@kind == :customers} type="tel" name="customer_phone" label={gettext("Телефон")} value={@filters["customer_phone"]} maxlength="40" autocomplete="off" />
+              <RitmicaWeb.FilterBar.select :if={visit_rows?(@kind)} id="network-filter-service" name="service" label={gettext("Услуга")}
+                value={@filters["service"]} options={[{gettext("Все услуги"), ""} | Enum.map(@services, &{&1, &1})]} />
+              <RitmicaWeb.FilterBar.select id="network-filter-sort" name="sort" label={gettext("Сортировка")} value={@filters["sort"]} options={sort_options(@kind)} />
+              <RitmicaWeb.FilterBar.select id="network-filter-size" name="size" label={gettext("Строк на странице")} value={if @filters["size"] == "25", do: "", else: @filters["size"]}
+                options={[{"10", "10"}, {"25", ""}, {"50", "50"}, {"100", "100"}]} />
+              <button type="submit" class="work-button work-primary" phx-click={Phoenix.LiveView.JS.remove_attribute("open", to: "#register-options")}>{gettext("Применить")}</button>
+            </div>
+          </details>
           <div class="work-filter-actions">
             <button class="work-button work-primary" type="submit">{gettext("Применить")}</button>
             <.link patch={reset_path(assigns)} class="work-button work-outline">{gettext("Сбросить")}</.link>
           </div>
-          <:note :if={visit_rows?(@kind)}>
-            {gettext("Даты и время записей указаны по местному времени филиала.")}
-          </:note>
         </RitmicaWeb.FilterBar.form>
         <p :if={@error} class="work-alert" role="alert">{error_message(@error)}</p>
         <.link :if={!@org} navigate="/admin" class="work-inline-link">{gettext("В рабочий кабинет")}</.link>
@@ -46,7 +55,7 @@
           </div>
           <p :if={@result.total == 0} class="work-hint">{gettext("По этим фильтрам ничего не найдено.")}</p>
           <div :if={@result.rows != []} class="report-table" tabindex="0" role="region" aria-label={title(@kind)}>
-            <table class="network-register-table" role="table">
+            <table class="network-register-table" style={if @kind == :customers, do: "--columns:4", else: "--columns:6"} role="table">
               <thead role="rowgroup"><tr role="row">
                 <th scope="col" role="columnheader">{gettext("Филиал")}</th>
                 <th scope="col" role="columnheader">{gettext("Клиент")}</th>
@@ -54,21 +63,20 @@
                 <th :if={visit_rows?(@kind)} scope="col" role="columnheader">{gettext("Услуга")}</th>
                 <th :if={visit_rows?(@kind)} scope="col" role="columnheader">{gettext("Дата и время")}</th>
                 <th :if={visit_rows?(@kind)} scope="col" role="columnheader">{gettext("Статус")}</th>
-                <th scope="col" role="columnheader">{gettext("Карточка")}</th>
+                <th scope="col" role="columnheader">{if visit_rows?(@kind), do: gettext("Запись"), else: gettext("История")}</th>
               </tr></thead>
               <tbody role="rowgroup">
                 <tr role="row" :for={row <- @result.rows} id={"network-#{@kind}-#{row.id}"}>
-                  <td role="cell" class="network-register-branch">{row.branch} <small class="work-hint">#{row.branch_id}</small></td>
-                  <th scope="row" role="rowheader" class="network-register-customer">{row.customer}</th>
+                  <td role="cell" class="network-register-branch"><RitmicaWeb.TableLinks.entity kind={:branch} org={@org} branch={row.branch_id} label={row.branch} /></td>
+                  <th scope="row" role="rowheader" class="network-register-customer"><RitmicaWeb.TableLinks.entity kind={:customer} org={@org} branch={row.customer_branch_id} id={row.customer_id} label={row.customer} params={customer_origin(assigns)} /></th>
                   <td role="cell" class="network-register-phone" :if={@kind == :customers}>{row.phone || "—"}</td>
-                  <td role="cell" class="network-register-service" :if={visit_rows?(@kind)}>{row.service}</td>
+                  <td role="cell" class="network-register-service" :if={visit_rows?(@kind)}><RitmicaWeb.TableLinks.entity kind={:service} org={@org} branch={row.branch_id} id={row.service_id} label={row.service || "—"} /></td>
                   <td role="cell" class="network-register-time" :if={visit_rows?(@kind)}>
-                    {local(row.starts_at, row.time_zone, "%d.%m.%Y %H:%M")}
-                    <small class="report-zone work-hint">{row.time_zone}</small>
+                    <time datetime={DateTime.to_iso8601(row.starts_at)} title={row.time_zone}>{local(row.starts_at, row.time_zone, "%d.%m.%Y %H:%M")}</time>
                   </td>
                   <td role="cell" class="network-register-status" :if={visit_rows?(@kind)}><span class="work-badge" data-status={row.status}>{status_label(row.status)}</span></td>
-                  <td role="cell" class="network-register-open"><.link navigate={record_path(assigns, row)} class="work-inline-link">
-                    {gettext("Открыть в филиале")} <span aria-hidden="true">·</span> #{row.id}
+                  <td role="cell" class="network-register-open"><.link :if={visit_rows?(@kind)} navigate={record_path(assigns, row)} class="work-inline-link">
+                    {gettext("К записи")}
                   </.link>
                     <.link :if={@kind == :customers && row.phone} navigate={history_path(assigns, row)} class="work-inline-link">
                       {gettext("История по телефону")}
@@ -78,9 +86,14 @@
               </tbody>
             </table>
           </div>
-          <nav :if={@result.pages > 1} aria-label={gettext("Страницы результатов")} class="admin-actions">
+          <nav :if={@result.total > 0} aria-label={gettext("Страницы результатов")} class="table-pagination">
             <.link :if={@result.page > 1} id="network-register-prev" patch={result_path(assigns, @result.page - 1)} class="work-button work-outline">{gettext("Назад")}</.link>
-            <span>{gettext("Страница %{page} из %{pages}", page: @result.page, pages: @result.pages)}</span>
+            <span :if={@result.pages == 1}>{gettext("Страница %{page} из %{pages}", page: 1, pages: 1)}</span>
+            <%= for n <- page_numbers(@result.page, @result.pages), @result.pages > 1 do %>
+              <span :if={n == :gap} aria-hidden="true">…</span>
+              <.link :if={n != :gap} patch={result_path(assigns, n)} class="table-page-number" aria-current={if n == @result.page, do: "page"}
+                aria-label={gettext("Страница %{n}", n: n)}>{n}</.link>
+            <% end %>
             <.link :if={@result.page < @result.pages} id="network-register-next" patch={result_path(assigns, @result.page + 1)} class="work-button work-outline">{gettext("Далее")}</.link>
           </nav>
         </section>

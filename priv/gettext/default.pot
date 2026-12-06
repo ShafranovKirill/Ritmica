@@ -151,19 +151,9 @@ msgstr ""
 msgid "PNG, JPG или WebP до 512 КБ"
 msgstr ""
 
-#: lib/ritmica_web/live/operations/delivery_registry.html.heex:6
-#, elixir-autogen, elixir-format
-msgid "Push · транспорт недоступен"
-msgstr ""
-
 #: lib/ritmica_web/live/operations/availability.html.heex:36
 #, elixir-autogen, elixir-format
 msgid "SMS получателю"
-msgstr ""
-
-#: lib/ritmica_web/live/operations/delivery_registry.html.heex:17
-#, elixir-autogen, elixir-format
-msgid "SMS резервирует недоступный Push. Email отправляется на подтверждённый сервисный адрес клиента."
 msgstr ""
 
 #: lib/ritmica_web/live/operations/availability.ex:302
@@ -279,11 +269,6 @@ msgstr ""
 #: lib/ritmica_web/live/journal/journal_editor.html.heex:145
 #, elixir-autogen, elixir-format
 msgid "· буферы"
-msgstr ""
-
-#: lib/ritmica_web/live/payroll/payroll_live.html.heex:78
-#, elixir-autogen, elixir-format
-msgid "· версия формулы"
 msgstr ""
 
 #: lib/ritmica_web/live/groups/session_card.html.heex:201
@@ -688,11 +673,6 @@ msgstr ""
 msgid "В обработке"
 msgstr ""
 
-#: lib/ritmica_web/live/reports/analytics_components.ex:615
-#, elixir-autogen, elixir-format
-msgid "В отчёт входят визиты с явной отметкой «Пришёл». Предыдущие посещения ищем в выбранных филиалах."
-msgstr ""
-
 #: lib/ritmica_web/live/growth/fields.ex:12
 #: lib/ritmica_web/live/operations/delivery_registry.ex:26
 #: lib/ritmica_web/live/operator/operator_live.ex:348
@@ -730,11 +710,6 @@ msgstr ""
 #: lib/ritmica_web/live/growth/fields.ex:32
 #, elixir-autogen, elixir-format
 msgid "В сегменте больше 1000 клиентов. Уточните условия отбора."
-msgstr ""
-
-#: lib/ritmica_web/live/reports/analytics_components.ex:653
-#, elixir-autogen, elixir-format
-msgid "В списке показаны карточки клиентов, доступные вашей роли."
 msgstr ""
 
 #: lib/ritmica_web/live/operations/exchange.ex:150
@@ -1675,11 +1650,6 @@ msgstr ""
 msgid "Выберите файл .xlsx."
 msgstr ""
 
-#: lib/ritmica_web/live/workplace/workplace_picker_live.html.heex:51
-#, elixir-autogen, elixir-format
-msgid "Выберите филиал, чтобы открыть рабочий день."
-msgstr ""
-
 #: lib/ritmica_web/live/studio/studio_live.ex:227
 #, elixir-autogen, elixir-format
 msgid "Выберите филиалы для этой роли."
@@ -2256,11 +2226,6 @@ msgstr ""
 #: lib/ritmica_web/live/publication/publication_live.ex:1138
 #, elixir-autogen, elixir-format
 msgid "Для каждого согласия нужен текст и, при наличии ссылки, HTTPS-адрес."
-msgstr ""
-
-#: lib/ritmica_web/live/reports/analytics_components.ex:618
-#, elixir-autogen, elixir-format
-msgid "Для клиентов периода прежних подтверждённых явок не найдено."
 msgstr ""
 
 #: lib/ritmica_web/live/publication/publication_live.ex:1120
@@ -3238,11 +3203,6 @@ msgstr ""
 #: lib/ritmica_web/live/publication/publication_live.ex:48
 #, elixir-autogen, elixir-format
 msgid "Звонок"
-msgstr ""
-
-#: lib/ritmica_web/live/payroll/payroll_live.html.heex:33
-#, elixir-autogen, elixir-format
-msgid "Здесь хранятся расчёты. Выплаты проводятся отдельно."
 msgstr ""
 
 #: lib/ritmica_web/components/admin_fields.ex:128
@@ -4663,11 +4623,6 @@ msgstr ""
 #: lib/ritmica_web/live/operator/site_live.html.heex:88
 #, elixir-autogen, elixir-format
 msgid "Направьте домен на"
-msgstr ""
-
-#: lib/ritmica_web/live/publication/publication_live.html.heex:610
-#, elixir-autogen, elixir-format
-msgid "Наследует цвет акцента"
 msgstr ""
 
 #: lib/ritmica_web/live/publication/publication_live.ex:612
@@ -6471,11 +6426,6 @@ msgstr ""
 #: lib/ritmica_web/live/reports/analytics_components.ex:199
 #, elixir-autogen, elixir-format
 msgid "По дням"
-msgstr ""
-
-#: lib/ritmica_web/live/reports/analytics_components.ex:200
-#, elixir-autogen, elixir-format
-msgid "По неделям. В таблице указаны точные границы каждого интервала."
 msgstr ""
 
 #: lib/ritmica_web/live/groups/series_dates.html.heex:23
@@ -8315,11 +8265,6 @@ msgstr ""
 msgid "Сайт студии"
 msgstr ""
 
-#: lib/ritmica_web/live/reports/analytics_components.ex:617
-#, elixir-autogen, elixir-format
-msgid "Самая ранняя прежняя явка среди клиентов периода — %{value1} (UTC)."
-msgstr ""
-
 #: lib/ritmica_web/components/staff_schedule_dialog.ex:118
 #: lib/ritmica_web/live/studio/work_schedule_live.ex:34
 #, elixir-autogen, elixir-format
@@ -9940,11 +9885,6 @@ msgstr ""
 msgid "Укажите целое число часов от 0 до 720."
 msgstr ""
 
-#: lib/ritmica_web/live/publication/publication_live.html.heex:610
-#, elixir-autogen, elixir-format
-msgid "Указан отдельный цвет"
-msgstr ""
-
 #: lib/ritmica_web/live/groups/session_card.html.heex:239
 #, elixir-autogen, elixir-format
 msgid "Управление"
@@ -10083,11 +10023,6 @@ msgstr ""
 #: lib/ritmica_web/live/groups/session_card.html.heex:189
 #, elixir-autogen, elixir-format
 msgid "Участников пока нет."
-msgstr ""
-
-#: lib/ritmica_web/live/reports/analytics_components.ex:666
-#, elixir-autogen, elixir-format
-msgid "Учитываются оплаченные абонементы на конкретную услугу с истёкшим сроком. Окно наблюдения — 30 дней. Отслеживание явных связей началось"
 msgstr ""
 
 #: lib/ritmica_web/live/growth/fields.ex:16
@@ -10377,11 +10312,6 @@ msgstr ""
 #: lib/ritmica_web/live/studio/branch_section.ex:24
 #, elixir-autogen, elixir-format
 msgid "Часовой пояс IANA"
-msgstr ""
-
-#: lib/ritmica_web/live/reports/report_workspace.ex:309
-#, elixir-autogen, elixir-format
-msgid "Часовой пояс филиала · %{branch_time_zone}"
 msgstr ""
 
 #: lib/ritmica_web/live/finance/finance_live.html.heex:199
@@ -10954,12 +10884,6 @@ msgstr ""
 msgid "понедельник"
 msgstr ""
 
-#: lib/ritmica_web/live/operations/delivery_registry.html.heex:8
-#: lib/ritmica_web/live/operations/delivery_registry.html.heex:13
-#, elixir-autogen, elixir-format
-msgid "провайдер недоступен"
-msgstr ""
-
 #: lib/ritmica_web/browser_translations.ex:53
 #, elixir-autogen, elixir-format
 msgid "пт"
@@ -11464,10 +11388,6 @@ msgstr ""
 msgid "Проверить изменения"
 msgstr ""
 
-#: lib/ritmica_web/live/studio/staff_profile_live.html.heex:54
-msgid "Профиль и статус заданы в сети."
-msgstr ""
-
 #: lib/ritmica_web/live/studio/team_section.html.heex:25
 msgid "Редактировать профиль в сети"
 msgstr ""
@@ -11501,9 +11421,6 @@ msgid "Проверьте фильтры и период. Укажите обе 
 msgstr ""
 
 msgid "Проверьте номер телефона."
-msgstr ""
-
-msgid "Даты и время записей указаны по местному времени филиала."
 msgstr ""
 
 msgid "Найдено: %{count}"
@@ -11551,4 +11468,88 @@ msgid "Общие настройки"
 msgstr ""
 
 msgid "Общие настройки организации"
+msgstr ""
+
+msgid "По неделям"
+msgstr ""
+
+msgid "Push · недоступен"
+msgstr ""
+
+msgid "недоступен"
+msgstr ""
+
+msgid "Дополнительно"
+msgstr ""
+
+msgid "Сортировка"
+msgstr ""
+
+msgid "По имени клиента"
+msgstr ""
+
+msgid "Сначала новые"
+msgstr ""
+
+msgid "Сначала ранние"
+msgstr ""
+
+msgid "Строк на странице"
+msgstr ""
+
+msgid "Страница %{n}"
+msgstr ""
+
+msgid "По филиалу"
+msgstr ""
+
+msgid "Больше визитов"
+msgstr ""
+
+msgid "Больше записей"
+msgstr ""
+
+msgid "По дате"
+msgstr ""
+
+msgid "По имени"
+msgstr ""
+
+msgid "По источнику"
+msgstr ""
+
+msgid "По названию"
+msgstr ""
+
+msgid "По номеру строки"
+msgstr ""
+
+msgid "По приоритету"
+msgstr ""
+
+msgid "По типу"
+msgstr ""
+
+msgid "По тренеру"
+msgstr ""
+
+msgid "Сначала большие расходы"
+msgstr ""
+
+msgid "Сначала большие суммы"
+msgstr ""
+
+msgid "Сначала ошибки"
+msgstr ""
+
+msgid "Сначала подтверждённые"
+msgstr ""
+
+msgid "К записи"
+msgstr ""
+
+msgid "К кампании"
+msgstr ""
+
+msgid "К списку скидок"
 msgstr ""

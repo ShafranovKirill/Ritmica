@@ -19,7 +19,15 @@ defmodule RitmicaWeb.GrowthLive.Conversions do
     with {:ok, first, last} <- Advertising.dates(data.from, data.to),
          {:ok, report} <- Analytics.report(actor, org, connection.id, first, last),
          {:ok, rows} <-
-           Analytics.conversions(actor, org, connection.id, first, last, id(params["before"])) do
+           Analytics.conversions(
+             actor,
+             org,
+             connection.id,
+             first,
+             last,
+             id(params["before"]),
+             if(params["sort"] == "oldest", do: :asc, else: :desc)
+           ) do
       Map.merge(data, %{report: report, conversions: rows})
     else
       {:error, reason} -> %{data | report_error: message(reason)}
@@ -47,7 +55,7 @@ defmodule RitmicaWeb.GrowthLive.Conversions do
       </dl>
       <p :if={@data.conversions.rows == []} class="work-empty">{gettext("За выбранный период событий нет.")}</p>
       <div :if={@data.conversions.rows != []} class="growth-table">
-        <SaladUI.Table.table>
+        <RitmicaWeb.DataTable.table>
           <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Событие")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Дата")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Источник")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Состояние")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Запись")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
           <SaladUI.Table.table_body>
             <SaladUI.Table.table_row :for={row <- @data.conversions.rows}>
@@ -57,10 +65,10 @@ defmodule RitmicaWeb.GrowthLive.Conversions do
               <SaladUI.Table.table_cell><.link navigate={conversion_visit(@data, row.booking_id, @params)} class="work-inline-link">{gettext("Визит №")}{row.booking_id}</.link></SaladUI.Table.table_cell>
             </SaladUI.Table.table_row>
           </SaladUI.Table.table_body>
-        </SaladUI.Table.table>
+        </RitmicaWeb.DataTable.table>
       </div>
       <.link :if={@data.conversions.next} patch={RitmicaWeb.GrowthLive.path(@data.org.id, :conversions, @data.branch && @data.branch.id, %{"connection" => @data.selected.id, "from" => @data.from,
-        "to" => @data.to, "before" => @data.conversions.next})} class="work-inline-link">{gettext("Следующая страница")}</.link>
+        "to" => @data.to, "before" => @data.conversions.next, "sort" => @params["sort"] || ""})} class="work-inline-link">{gettext("Следующая страница")}</.link>
     </SaladUI.Card.card>
     """
   end
@@ -73,7 +81,8 @@ defmodule RitmicaWeb.GrowthLive.Conversions do
         "from" => data.from,
         "to" => data.to,
         "conversion_branch" => params["branch"],
-        "before" => params["before"]
+        "before" => params["before"],
+        "sort" => params["sort"]
       }
 
     JournalPaths.visit_path(data.org.id, booking, query)

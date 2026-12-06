@@ -36,7 +36,6 @@
 
       <main class="work-main admin-main admin-stack finance-main">
         <RitmicaWeb.WorkplaceControls.loading />
-        <p :if={@data && @data[:catalog]} class="work-hint">{gettext("Сеть · %{name}", name: @data.org.name)}</p>
         <p :if={@data && @data[:catalog] && @data.branches == []} class="work-empty">{gettext("Сначала добавьте филиал.")}</p>
         <p :if={@notice} class="work-alert" role="status">{@notice}</p>
         <p :if={@load_error || @error} class="work-alert" role="alert">{@load_error || @error}</p>
@@ -81,6 +80,8 @@
                 value={@params["status"]} options={[{gettext("Все состояния"), ""} | Enum.map(@statuses, fn {key, text} -> {text, key} end)]} />
               <RitmicaWeb.FilterBar.select id="finance-filters-source" :if={section == :cash} label={gettext("Источник")} name="source" value={@params["source"]}
                 options={[{gettext("Все источники"), ""}, {gettext("Касса · ") <> branch.name, "cash"}, {gettext("Онлайн-оплата"), "online"}]} />
+              <RitmicaWeb.FilterBar.select id="finance-filters-sort" name="sort" label={gettext("Сортировка")} value={@params["sort"]}
+                options={[{gettext("Сначала ранние"), ""}, {gettext("Сначала новые"), "newest"}]} />
               <SaladUI.Button.button class="work-button work-outline" phx-disable-with={gettext("Загружаем…")}>{gettext("Показать")}</SaladUI.Button.button>
               <.link :if={map_size(params_for(@params)) > 0} patch={path(org.id, section, branch.id)} class="work-inline-link">{gettext("Сбросить")}</.link>
             </RitmicaWeb.FilterBar.form>
@@ -95,6 +96,8 @@
                 options={[{gettext("Все клиенты"), ""} | Enum.map(@data.people, &{&1.name, &1.id})]} />
               <RitmicaWeb.FilterBar.select id="finance-benefit-filters-status" name="status" label={gettext("Состояние")} value={@params["status"]}
                 options={[{gettext("Все состояния"), ""} | Enum.map(@benefit_statuses, fn {key, label} -> {label, key} end)]} />
+              <RitmicaWeb.FilterBar.select id="finance-benefit-filters-sort" name="sort" label={gettext("Сортировка")} value={@params["sort"]}
+                options={[{gettext("Сначала ранние"), ""}, {gettext("Сначала новые"), "newest"}]} />
               <SaladUI.Button.button class="work-button work-outline">{gettext("Показать")}</SaladUI.Button.button>
               <.link :if={@params["customer"] || @params["status"]} patch={path(org.id, section, branch.id)} class="work-inline-link">{gettext("Сбросить")}</.link>
             </RitmicaWeb.FilterBar.form>
@@ -106,49 +109,53 @@
               {if map_size(params_for(@params)) == 0 && @data[:period_filters] in [nil, %{}], do: gettext("В реестре пока нет записей."), else: gettext("По выбранным параметрам записей нет.")}
             </p>
             <div :if={@data.rows != []} class="finance-table-wrap">
-              <SaladUI.Table.table class="finance-table">
-                <SaladUI.Table.table_header>
-                  <SaladUI.Table.table_row :if={section in [:payments, :cash, :receipts]}>
-                    <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Операция")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Дата и время")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Тип")}</SaladUI.Table.table_head>
-                    <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Состояние")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}} class="finance-number">{if section == :receipts, do: gettext("Номинал чека"), else: gettext("Сумма")}</SaladUI.Table.table_head>
-                  </SaladUI.Table.table_row>
-                  <SaladUI.Table.table_row :if={section in [:types, :passes, :certificates]}>
-                    <SaladUI.Table.table_head {%{scope: "col"}}>{if section == :types, do: gettext("Название"), else: gettext("Выдано")}</SaladUI.Table.table_head>
-                    <SaladUI.Table.table_head {%{scope: "col"}}>{if section == :types, do: gettext("Тип"), else: gettext("Дата выдачи")}</SaladUI.Table.table_head>
-                    <SaladUI.Table.table_head {%{scope: "col"}} class="finance-number">{if section == :types, do: gettext("Условия"), else: gettext("Доступный остаток")}</SaladUI.Table.table_head>
-                  </SaladUI.Table.table_row>
-                </SaladUI.Table.table_header>
-                <SaladUI.Table.table_body>
-                  <SaladUI.Table.table_row :for={row <- @data.rows} id={"finance-entry-#{row.id}"}>
-                    <%= if section in [:payments, :cash, :receipts] do %>
-                      <SaladUI.Table.table_cell>
-                        <.link id={"finance-row-#{row.id}"} class="work-inline-link"
-                          patch={if section == :cash,
-                            do: path(org.id, :payments, branch.id, Map.merge(params_for(@params), %{"detail" => row.attempt_id, "return_cash" => "1", "cash_entry" => row.id, "op" => @key})),
-                            else: towards(@data, @params, %{"detail" => row.id, "op" => @key})}>
-                          №{row.id}
-                        </.link>
-                      </SaladUI.Table.table_cell>
-                      <SaladUI.Table.table_cell>{format_time(row.inserted_at, branch)}</SaladUI.Table.table_cell>
-                      <SaladUI.Table.table_cell>{kind(row.kind)}</SaladUI.Table.table_cell>
-                      <SaladUI.Table.table_cell><SaladUI.Badge.badge class="work-badge">{if section == :cash, do: gettext("Проведено"), else: record_label(row)}</SaladUI.Badge.badge></SaladUI.Table.table_cell>
-                      <SaladUI.Table.table_cell class="finance-number">{ledger_amount(section, row)}</SaladUI.Table.table_cell>
-                    <% else %>
-                      <SaladUI.Table.table_cell>
-                        <strong :if={section == :types}>{row.name}</strong>
-                        <.link :if={section != :types} id={"finance-row-#{row.id}"} patch={towards(@data, @params, %{"detail" => row.id, "op" => @key})}
-                          class="work-inline-link">№{row.id} {gettext("· Клиент №")}{row.customer_id}</.link>
-                      </SaladUI.Table.table_cell>
-                      <SaladUI.Table.table_cell>{if section == :types, do: kind(row.kind), else: format_time(row.inserted_at, branch)}</SaladUI.Table.table_cell>
-                      <SaladUI.Table.table_cell class="finance-number">{case section do
-                        :types -> type_summary(row)
-                        :passes -> gettext("%{row_available} из %{row_total}", row_available: row.available, row_total: row.total)
-                        :certificates -> booking_price(row.available_minor, row.currency)
-                      end}</SaladUI.Table.table_cell>
-                    <% end %>
-                  </SaladUI.Table.table_row>
-                </SaladUI.Table.table_body>
-              </SaladUI.Table.table>
+              <RitmicaWeb.TableCollection.collection :let={page_rows} enabled={section == :types} id="finance-type-rows" rows={@data.rows}
+                orders={[{"name", gettext("По названию"), &String.downcase(&1.name)}, {"kind", gettext("По типу"), &kind(&1.kind)}]}>
+                <RitmicaWeb.DataTable.table class="finance-table">
+                  <SaladUI.Table.table_header>
+                    <SaladUI.Table.table_row :if={section in [:payments, :cash, :receipts]}>
+                      <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Операция")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Дата и время")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Тип")}</SaladUI.Table.table_head>
+                      <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Состояние")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}} class="finance-number">{if section == :receipts, do: gettext("Номинал чека"), else: gettext("Сумма")}</SaladUI.Table.table_head>
+                    </SaladUI.Table.table_row>
+                    <SaladUI.Table.table_row :if={section in [:types, :passes, :certificates]}>
+                      <SaladUI.Table.table_head {%{scope: "col"}}>{if section == :types, do: gettext("Название"), else: gettext("Выдано")}</SaladUI.Table.table_head>
+                      <SaladUI.Table.table_head {%{scope: "col"}}>{if section == :types, do: gettext("Тип"), else: gettext("Дата выдачи")}</SaladUI.Table.table_head>
+                      <SaladUI.Table.table_head {%{scope: "col"}} class="finance-number">{if section == :types, do: gettext("Условия"), else: gettext("Доступный остаток")}</SaladUI.Table.table_head>
+                    </SaladUI.Table.table_row>
+                  </SaladUI.Table.table_header>
+                  <SaladUI.Table.table_body>
+                    <SaladUI.Table.table_row :for={row <- page_rows} id={"finance-entry-#{row.id}"}>
+                      <%= if section in [:payments, :cash, :receipts] do %>
+                        <SaladUI.Table.table_cell>
+                          <.link id={"finance-row-#{row.id}"} class="work-inline-link"
+                            patch={if section == :cash,
+                              do: path(org.id, :payments, branch.id, Map.merge(params_for(@params), %{"detail" => row.attempt_id, "return_cash" => "1", "cash_entry" => row.id, "op" => @key})),
+                              else: towards(@data, @params, %{"detail" => row.id, "op" => @key})}>
+                            №{row.id}
+                          </.link>
+                        </SaladUI.Table.table_cell>
+                        <SaladUI.Table.table_cell>{format_time(row.inserted_at, branch)}</SaladUI.Table.table_cell>
+                        <SaladUI.Table.table_cell>{kind(row.kind)}</SaladUI.Table.table_cell>
+                        <SaladUI.Table.table_cell><SaladUI.Badge.badge class="work-badge">{if section == :cash, do: gettext("Проведено"), else: record_label(row)}</SaladUI.Badge.badge></SaladUI.Table.table_cell>
+                        <SaladUI.Table.table_cell class="finance-number">{ledger_amount(section, row)}</SaladUI.Table.table_cell>
+                      <% else %>
+                        <SaladUI.Table.table_cell>
+                          <strong :if={section == :types}>{row.name}</strong>
+                          <.link :if={section != :types} id={"finance-row-#{row.id}"} patch={towards(@data, @params, %{"detail" => row.id, "op" => @key})}
+                            class="work-inline-link">№{row.id}</.link>
+                          <div :if={section != :types}><RitmicaWeb.TableLinks.entity kind={:customer} org={org} branch={branch.id} id={row.customer_id} label={row.customer_name} /></div>
+                        </SaladUI.Table.table_cell>
+                        <SaladUI.Table.table_cell>{if section == :types, do: kind(row.kind), else: format_time(row.inserted_at, branch)}</SaladUI.Table.table_cell>
+                        <SaladUI.Table.table_cell class="finance-number">{case section do
+                          :types -> type_summary(row)
+                          :passes -> gettext("%{row_available} из %{row_total}", row_available: row.available, row_total: row.total)
+                          :certificates -> booking_price(row.available_minor, row.currency)
+                        end}</SaladUI.Table.table_cell>
+                      <% end %>
+                    </SaladUI.Table.table_row>
+                  </SaladUI.Table.table_body>
+                </RitmicaWeb.DataTable.table>
+              </RitmicaWeb.TableCollection.collection>
             </div>
             <div :if={@params["after"] || @data[:next]} class="admin-actions">
               <.link :if={@params["after"]} patch={towards(@data, Map.delete(@params, "after"))} class="work-button work-outline">{gettext("Первая страница")}</.link>
@@ -162,7 +169,6 @@
             aria-labelledby="finance-sheet-title" data-return-focus={sheet_focus(@params)}>
             <header class="work-sheet-heading">
               <div>
-                <p class="work-hint">{if @data[:catalog], do: gettext("Сеть · %{name}", name: org.name), else: @data.title}</p>
                 <h2 id="finance-sheet-title">{sheet_title(section, @params)}</h2>
               </div>
               <.link data-group-close="true" patch={if @params["return_cash"], do: path(org.id, :cash, branch.id, params_for(@params)), else: towards(@data, @params)}

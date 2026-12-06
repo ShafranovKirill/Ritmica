@@ -34,6 +34,7 @@ defmodule Ritmica.Registries do
   def list(actor, org, kind, opts) when kind in @kinds and is_map(opts) do
     limit = Map.get(opts, :limit, 30)
     cursor = Map.get(opts, :after_id, 0)
+    direction = Map.get(opts, :direction, :asc)
     branch = Map.get(opts, :branch_id)
     status = Map.get(opts, :status)
     record = Map.get(opts, :id)
@@ -43,7 +44,18 @@ defmodule Ritmica.Registries do
 
     with true <-
            Map.keys(opts) --
-             [:limit, :after_id, :branch_id, :status, :id, :customer_id, :from, :until] == [],
+             [
+               :direction,
+               :limit,
+               :after_id,
+               :branch_id,
+               :status,
+               :id,
+               :customer_id,
+               :from,
+               :until
+             ] == [],
+         true <- direction in [:asc, :desc],
          true <- is_integer(limit) and limit in 1..100,
          true <- is_integer(cursor) and cursor in 0..@max_id,
          true <- is_nil(branch) or (is_integer(branch) and branch in 1..@max_id),
@@ -60,14 +72,14 @@ defmodule Ritmica.Registries do
           base = query(member, kind, branch, status)
 
           query =
-            from(r in base, where: r.id > ^cursor)
+            cursor_query(base, cursor, direction)
             |> filter_opt(record, :id, :equal)
             |> filter_opt(customer, :customer_id, :equal)
             |> filter_opt(from, :inserted_at, :from)
             |> filter_opt(until, :inserted_at, :until)
 
           results =
-            Repo.all(from(r in query, order_by: [asc: r.id], limit: ^(limit + 1)))
+            Repo.all(from(r in query, order_by: [{^direction, r.id}], limit: ^(limit + 1)))
 
           entries = Enum.take(results, limit)
           next = if length(results) > limit, do: List.last(entries).id
@@ -88,6 +100,10 @@ defmodule Ritmica.Registries do
   end
 
   def list(_, _, _, _), do: {:error, :invalid_filters}
+
+  defp cursor_query(query, 0, _), do: query
+  defp cursor_query(query, cursor, :asc), do: where(query, [r], r.id > ^cursor)
+  defp cursor_query(query, cursor, :desc), do: where(query, [r], r.id < ^cursor)
 
   defp valid_period?(_, nil, nil), do: true
 

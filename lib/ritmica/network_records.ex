@@ -16,26 +16,27 @@ defmodule Ritmica.NetworkRecords do
   def statuses, do: Booking.statuses()
   def export_limit, do: @export_limit
 
-  def filter_keys(:records), do: ~w(location starts_on ends_on status)
-  def filter_keys(:customers), do: ~w(location customer_name customer_phone)
-  def filter_keys(:customer_history), do: ~w(location starts_on ends_on)
+  def filter_keys(:records), do: ~w(location starts_on ends_on status service sort size)
+  def filter_keys(:customers), do: ~w(location customer_name customer_phone sort size)
+  def filter_keys(:customer_history), do: ~w(location starts_on ends_on status service sort size)
 
   def list(actor, org, kind, params) do
     Access.run(actor, org, :manage, fn member ->
       with {:ok, page} <- positive_integer(Map.get(params, "page", "1")),
+           {:ok, size} <- page_size(params["size"]),
            {:ok, query} <- filtered_query(member, kind, params) do
         total = Repo.aggregate(query, :count)
-        pages = max(1, div(total + @page_size - 1, @page_size))
+        pages = max(1, div(total + size - 1, size))
         page = min(page, pages)
 
         rows =
           query
-          |> projection(member, kind)
-          |> limit(@page_size)
-          |> offset(^((page - 1) * @page_size))
+          |> ordered(member, kind, params["sort"])
+          |> limit(^size)
+          |> offset(^((page - 1) * size))
           |> Repo.all()
 
-        {:ok, %{total: total, rows: rows, page: page, pages: pages}}
+        {:ok, %{total: total, rows: rows, page: page, pages: pages, size: size}}
       end
     end)
   end
@@ -44,7 +45,11 @@ defmodule Ritmica.NetworkRecords do
     Access.run(actor, org, :manage, fn member ->
       with :ok <- Policy.authorize_kind(member, exchange_kind(kind)),
            {:ok, query} <- filtered_query(member, kind, params),
-           rows = query |> projection(member, kind) |> limit(@export_limit + 1) |> Repo.all(),
+           rows =
+             query
+             |> ordered(member, kind, params["sort"])
+             |> limit(@export_limit + 1)
+             |> Repo.all(),
            true <- length(rows) <= @export_limit,
            filename = "network-#{kind}.xlsx",
            {:ok, bytes} <-
@@ -62,7 +67,8 @@ defmodule Ritmica.NetworkRecords do
   defp exchange_kind(:customers), do: :customers
 
   defp filtered_query(member, kind, params) do
-    with {:ok, location} <- location(member, Map.get(params, "location", "")) do
+    with true <- params["sort"] in sort_values(kind) || {:error, :invalid_filters},
+         {:ok, location} <- location(member, Map.get(params, "location", "")) do
       filter(member, location, kind, params)
     end
   end
@@ -102,15 +108,90 @@ defmodule Ritmica.NetworkRecords do
         |> at_location(location)
         |> where([b], b.customer_id in subquery(customer_ids))
 
-      visit_period(query, member, location, params)
+      visit_filters(query, member, location, params)
     end
   end
 
   defp filter(member, location, :records, params) do
     query = member |> Journal.scoped_bookings() |> at_location(location)
 
-    with {:ok, query} <- status_filter(query, Map.get(params, "status", "")) do
+    visit_filters(query, member, location, params)
+  end
+
+  defp visit_filters(query, member, location, params) do
+    with {:ok, query} <- status_filter(query, Map.get(params, "status", "")),
+         {:ok, query} <- service_filter(query, params["service"]) do
       visit_period(query, member, location, params)
+    end
+  end
+
+  defp service_filter(query, value) when value in [nil, ""], do: {:ok, query}
+
+  defp service_filter(query, value) when is_binary(value) and byte_size(value) <= 640 do
+    {:ok, where(query, [b], fragment("?->>'service_name'", b.terms) == ^value)}
+  end
+
+  defp service_filter(_, _), do: {:error, :invalid_filters}
+
+  def service_names(actor, org) do
+    Access.run(actor, org, :manage, fn member ->
+      names =
+        from(b in Journal.scoped_bookings(member),
+          distinct: true,
+          where: not is_nil(fragment("?->>'service_name'", b.terms)),
+          select: fragment("?->>'service_name'", b.terms),
+          order_by: fragment("?->>'service_name'", b.terms)
+        )
+        |> Repo.all()
+
+      {:ok, names}
+    end)
+  end
+
+  defp page_size(nil), do: {:ok, @page_size}
+  defp page_size(size) when size in ["10", "25", "50", "100"], do: {:ok, String.to_integer(size)}
+  defp page_size(_), do: {:error, :invalid_filters}
+
+  defp sort_values(:customers), do: [nil, "", "newest", "customer", "branch"]
+
+  defp sort_values(_),
+    do: [nil, "", "newest", "oldest", "branch", "service", "customer", "status"]
+
+  defp ordered(query, member, kind, sort) do
+    rows = from(r in subquery(projection(query, member, kind)))
+
+    case {kind, sort} do
+      {:customers, "branch"} ->
+        order_by(rows, [r], asc: r.branch, asc: r.customer, asc: r.id)
+
+      {:customers, "customer"} ->
+        order_by(rows, [r], asc: r.customer, asc: r.id)
+
+      {:customers, _} ->
+        order_by(rows, [r], desc: r.id)
+
+      {_, "oldest"} ->
+        order_by(rows, [r], asc: r.starts_at, asc: r.id)
+
+      {_, "status"} ->
+        order_by(rows, [r],
+          asc:
+            fragment(
+              "CASE ? WHEN 'confirmed' THEN 0 WHEN 'completed' THEN 1 WHEN 'no_show' THEN 2 ELSE 3 END",
+              r.status
+            ),
+          desc: r.starts_at,
+          desc: r.id
+        )
+
+      {_, key} when key in ["branch", "service", "customer"] ->
+        field =
+          Map.fetch!(%{"branch" => :branch, "service" => :service, "customer" => :customer}, key)
+
+        order_by(rows, [r], asc: field(r, ^field), desc: r.starts_at, desc: r.id)
+
+      _ ->
+        order_by(rows, [r], desc: r.starts_at, desc: r.id)
     end
   end
 
@@ -194,13 +275,15 @@ defmodule Ritmica.NetworkRecords do
       on: branch.organization_id == b.organization_id and branch.id == b.branch_id,
       join: c in Customer,
       on: c.organization_id == b.organization_id and c.id == b.customer_id,
-      order_by: [desc: b.starts_at, desc: b.id],
       select: %{
         id: b.id,
         branch_id: b.branch_id,
         branch: branch.name,
         time_zone: branch.time_zone,
+        customer_id: c.id,
+        customer_branch_id: c.branch_id,
         customer: c.name,
+        service_id: b.service_id,
         service: fragment("?->>'service_name'", b.terms),
         starts_at: b.starts_at,
         status: b.status
@@ -213,11 +296,12 @@ defmodule Ritmica.NetworkRecords do
       from([c] in query,
         join: branch in Branch,
         on: branch.organization_id == c.organization_id and branch.id == c.branch_id,
-        order_by: [desc: c.id],
         select: %{
           id: c.id,
           branch_id: c.branch_id,
           branch: branch.name,
+          customer_id: c.id,
+          customer_branch_id: c.branch_id,
           customer: c.name,
           phone: nil
         }

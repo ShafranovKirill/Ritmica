@@ -170,7 +170,10 @@
         <SaladUI.Avatar.avatar class="ops-avatar" aria-hidden="true">
           {RitmicaWeb.AdminFields.initials(@visit.customer.name)}
         </SaladUI.Avatar.avatar>
-        <strong>{@visit.customer.name}</strong>
+        <strong>
+          <.link :if={@navigation.client_path} navigate={@navigation.client_path} data-visit-exit class="saved-client-link table-entity-link">{@visit.customer.name}</.link>
+          <span :if={!@navigation.client_path}>{@visit.customer.name}</span>
+        </strong>
       </div>
       <dl :if={@visit.customer[:phone]} class="saved-visit-facts">
         <div>
@@ -178,14 +181,6 @@
           <dd><a href={"tel:" <> @visit.customer.phone}>{@visit.customer.phone}</a></dd>
         </div>
       </dl>
-      <.link
-        :if={@navigation.client_path}
-        navigate={@navigation.client_path}
-        data-visit-exit
-        class="work-button work-outline saved-client-link"
-      >
-        {gettext("Карточка клиента")}
-      </.link>
       <.live_component
         :if={@tab == "details" && @visit.status == :completed && @organization.role in [:owner, :admin] && :crm in @organization.enabled_blocks}
         module={RitmicaWeb.VisitBonus}

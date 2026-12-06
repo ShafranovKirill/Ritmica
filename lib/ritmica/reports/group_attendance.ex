@@ -57,7 +57,7 @@ defmodule Ritmica.Reports.GroupAttendance do
          summary: totals(sessions, org),
          courses: courses,
          trainers: trainers,
-         detail: if(detail?, do: details(sessions, org, filters[:cursor]))
+         detail: if(detail?, do: details(sessions, org, filters))
        }}
     else
       {:error, :not_found}
@@ -99,10 +99,11 @@ defmodule Ritmica.Reports.GroupAttendance do
     |> Map.update!(:seats, &Reports.minor_integer/1)
   end
 
-  defp details(sessions, org, cursor) do
+  defp details(sessions, org, filters) do
+    direction = Analytics.direction(filters)
+
     page =
-      from(s in Analytics.after_cursor(sessions, cursor),
-        order_by: [s.starts_at, s.id],
+      from(s in Analytics.timeline(sessions, filters),
         limit: ^Analytics.page_limit()
       )
 
@@ -115,12 +116,13 @@ defmodule Ritmica.Reports.GroupAttendance do
           on: p.id == s.performer_id and p.organization_id == ^org,
           left_join: a in subquery(attendance(page, org)),
           on: a.session_id == s.id,
-          order_by: [s.starts_at, s.id],
+          order_by: [{^direction, s.starts_at}, {^direction, s.id}],
           select: %{
             id: s.id,
             branch_id: s.branch_id,
             starts_at: s.starts_at,
             course: c.name,
+            performer_id: p.id,
             trainer: p.name,
             seats: s.attendance_capacity,
             visits: coalesce(a.visits, 0)

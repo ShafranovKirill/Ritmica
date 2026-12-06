@@ -145,7 +145,7 @@ defmodule Ritmica.GroupsWorkplaceTest do
     assert Repo.reload!(b).attendance == :waiting
 
     assert {:error, {:live_redirect, %{to: visit_path}}} =
-             render_click(element(view, "#group-participant-#{a} a", "Визит и заметки"))
+             render_click(element(view, "#group-participant-#{a} a", "К записи"))
 
     assert {:ok, visit, _} = live(conn, visit_path)
 

@@ -30,6 +30,7 @@ defmodule RitmicaWeb.JournalPaths do
           "connection",
           "from",
           "to",
+          "sort",
           "before" | @journal_params
         ] ++ RitmicaWeb.OperationsLive.CustomerCard.visit_keys()
       )

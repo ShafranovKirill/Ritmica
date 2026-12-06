@@ -32,43 +32,45 @@
         <SaladUI.Card.card :if={network} class="work-card admin-card admin-stack">
           <h2>{gettext("По филиалам")}</h2>
           <div class="report-table">
-            <SaladUI.Table.table id="report-network">
-              <SaladUI.Table.table_header>
-                <SaladUI.Table.table_row>
-                  <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Филиал")}</SaladUI.Table.table_head>
-                  <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Визиты")}</SaladUI.Table.table_head>
-                  <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Отмены")}</SaladUI.Table.table_head>
-                  <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Загрузка")}</SaladUI.Table.table_head>
-                  <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Выручка")}</SaladUI.Table.table_head>
-                </SaladUI.Table.table_row>
-              </SaladUI.Table.table_header>
-              <SaladUI.Table.table_body>
-                <SaladUI.Table.table_row :for={row <- @data.content.branches} id={"report-branch-#{row.branch_id}"}>
-                  <SaladUI.Table.table_head {%{scope: "row"}}>
-                    <.link
-                      navigate={branch_report_link(@data, row.branch_id)}
-                      class="work-inline-link"
-                    >
-                      {label_branch(@data, row.branch_id)}
-                    </.link>
-                    <small class="report-zone work-hint">{row.time_zone}</small>
-                  </SaladUI.Table.table_head>
-                  <SaladUI.Table.table_cell>{total_visits(row)}</SaladUI.Table.table_cell>
-                  <SaladUI.Table.table_cell>{Map.get(row.visits, :cancelled, 0)}</SaladUI.Table.table_cell>
-                  <SaladUI.Table.table_cell>{percent(row.utilization)}</SaladUI.Table.table_cell>
-                  <SaladUI.Table.table_cell>{net(row.revenue)}</SaladUI.Table.table_cell>
-                </SaladUI.Table.table_row>
-              </SaladUI.Table.table_body>
-              <tfoot>
-                <SaladUI.Table.table_row>
-                  <SaladUI.Table.table_head {%{scope: "row"}}>{gettext("Итого по выбранным филиалам")}</SaladUI.Table.table_head>
-                  <SaladUI.Table.table_cell>{total_visits(report)}</SaladUI.Table.table_cell>
-                  <SaladUI.Table.table_cell>{Map.get(report.visits, :cancelled, 0)}</SaladUI.Table.table_cell>
-                  <SaladUI.Table.table_cell>{percent(report.utilization)}</SaladUI.Table.table_cell>
-                  <SaladUI.Table.table_cell>{net(report.revenue)}</SaladUI.Table.table_cell>
-                </SaladUI.Table.table_row>
-              </tfoot>
-            </SaladUI.Table.table>
+            <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="branch-report-rows" rows={@data.content.branches}
+              orders={[{"branch", gettext("По филиалу"), &String.downcase(label_branch(@data, &1.branch_id))}, {"visits", gettext("Больше визитов"), &(-total_visits(&1))}]}>
+              <RitmicaWeb.DataTable.table id="report-network">
+                <SaladUI.Table.table_header>
+                  <SaladUI.Table.table_row>
+                    <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Филиал")}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Визиты")}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Отмены")}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Загрузка")}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Выручка")}</SaladUI.Table.table_head>
+                  </SaladUI.Table.table_row>
+                </SaladUI.Table.table_header>
+                <SaladUI.Table.table_body>
+                  <SaladUI.Table.table_row :for={row <- page_rows} id={"report-branch-#{row.branch_id}"}>
+                    <SaladUI.Table.table_head {%{scope: "row"}}>
+                      <.link
+                        navigate={branch_report_link(@data, row.branch_id)}
+                        class="work-inline-link"
+                      >
+                        {label_branch(@data, row.branch_id)}
+                      </.link>
+                    </SaladUI.Table.table_head>
+                    <SaladUI.Table.table_cell>{total_visits(row)}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell>{Map.get(row.visits, :cancelled, 0)}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell>{percent(row.utilization)}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell>{net(row.revenue)}</SaladUI.Table.table_cell>
+                  </SaladUI.Table.table_row>
+                </SaladUI.Table.table_body>
+                <tfoot>
+                  <SaladUI.Table.table_row>
+                    <SaladUI.Table.table_head {%{scope: "row"}}>{gettext("Итого по выбранным филиалам")}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_cell>{total_visits(report)}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell>{Map.get(report.visits, :cancelled, 0)}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell>{percent(report.utilization)}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell>{net(report.revenue)}</SaladUI.Table.table_cell>
+                  </SaladUI.Table.table_row>
+                </tfoot>
+              </RitmicaWeb.DataTable.table>
+            </.live_component>
           </div>
         </SaladUI.Card.card>
         <div :if={!compact} class="report-details">
@@ -97,7 +99,7 @@
               {gettext("Нет данных об оплатах за визиты выбранного периода.")}
             </p>
             <div :if={map_size(report.revenue) != 0} class="report-table">
-              <SaladUI.Table.table id="report-revenue">
+              <RitmicaWeb.DataTable.table id="report-revenue">
                 <SaladUI.Table.table_header>
                   <SaladUI.Table.table_row>
                     <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Валюта")}</SaladUI.Table.table_head>
@@ -114,7 +116,7 @@
                     <SaladUI.Table.table_cell>{money(funds.net_minor, currency)}</SaladUI.Table.table_cell>
                   </SaladUI.Table.table_row>
                 </SaladUI.Table.table_body>
-              </SaladUI.Table.table>
+              </RitmicaWeb.DataTable.table>
             </div>
           </SaladUI.Card.card>
         </div>

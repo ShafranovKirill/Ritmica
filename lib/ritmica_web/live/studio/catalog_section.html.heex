@@ -77,7 +77,7 @@
       <details
         :for={service <- @data.filtered}
         class="admin-detail"
-        id={"detail-service-#{service.id}"}
+        id={"detail-service-#{service.id}"} open={@params["service"] == to_string(service.id)}
       >
         <summary>
           <strong>{service.name}</strong><span>{service.duration_minutes} {gettext("мин")}</span>

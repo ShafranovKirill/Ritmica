@@ -1,6 +1,5 @@
 .work-filter-bar { position: relative; min-width: 0; margin: 0; }
 .work-filter-bar.work-card:not(.admin-card) { padding: .8rem; }
-.work-filter-bar > .work-hint { margin: .55rem 0 0; }
 .work-filter-row {
   display: flex;
   flex: 1 1 100%;

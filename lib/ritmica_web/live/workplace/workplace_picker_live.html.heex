@@ -26,12 +26,11 @@
         </section>
 
         <section :if={@live_action == :branches && @organization && !@error}>
-          <p class="work-subtitle">{gettext("Выберите филиал, чтобы открыть рабочий день.")}</p>
           <p :if={@branches == []} class="work-card work-empty">{gettext("Нет доступных филиалов.")}</p>
           <ul :if={@branches != []} class="work-card work-choice-list">
             <li :for={branch <- @branches}>
               <.link navigate={journal_path(@organization.id, branch.id, %{})}>
-                <strong>{branch.name}</strong><span>{branch.time_zone} <span aria-hidden="true">›</span></span>
+                <strong>{branch.name}</strong><span aria-hidden="true">›</span>
               </.link>
             </li>
           </ul>

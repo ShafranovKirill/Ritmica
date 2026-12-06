@@ -50,7 +50,6 @@
           </div>
           <SaladUI.Button.button type="submit" class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Сохранить")}</SaladUI.Button.button>
         </form>
-        <p :if={!@network} class="work-hint">{gettext("Профиль и статус заданы в сети.")}</p>
         <dl :if={!@network} class="staff-extra">
           <div :if={@tab == "info"}><dt>{gettext("Имя")}</dt><dd>{@profile.name}</dd></div>
           <div :if={@tab == "info"}><dt>{gettext("Специализация")}</dt><dd>{@profile.specialization || "—"}</dd></div>

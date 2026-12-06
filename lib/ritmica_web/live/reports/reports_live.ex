@@ -82,6 +82,17 @@ defmodule RitmicaWeb.ReportsLive do
 
   defp command("filters", params, socket, context), do: filters(params, socket, context)
 
+  defp command(
+         "report-order",
+         %{"sort" => sort},
+         %{assigns: %{data: data, params: current}} = socket,
+         _
+       )
+       when sort in ["", "newest"] do
+    options = current |> Map.take(~w(course trainer status source)) |> Map.put("sort", sort)
+    push_patch(socket, to: AnalyticsComponents.link(data, current, options))
+  end
+
   defp command("group-filters", params, %{assigns: %{data: data, params: current}} = socket, _) do
     query =
       Map.merge(AnalyticsComponents.query(data, current), Map.take(params, ~w(course trainer)))
@@ -111,34 +122,36 @@ defmodule RitmicaWeb.ReportsLive do
     <SaladUI.Card.card id="report-staff" class="work-card admin-card admin-stack">
       <div class="report-heading">
         <h2>{gettext("Показатели сотрудников по филиалам")}</h2>
-        <span class="work-hint">{@data.filters["starts_on"]} — {@data.filters["ends_on"]}</span>
       </div>
       <p :if={@data.content.rows == []} class="work-empty">{gettext("Нет сотрудников по выбранным фильтрам.")}</p>
       <div :if={@data.content.rows != []} class="report-table" tabindex="0" role="region" aria-label={gettext("Показатели сотрудников по филиалам")}>
-        <SaladUI.Table.table>
-          <SaladUI.Table.table_header>
-            <SaladUI.Table.table_row>
-              <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Сотрудник")}</SaladUI.Table.table_head>
-              <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Филиал")}</SaladUI.Table.table_head>
-              <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Визиты")}</SaladUI.Table.table_head>
-              <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Завершённые")}</SaladUI.Table.table_head>
-              <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Неявки")}</SaladUI.Table.table_head>
-              <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Отмены")}</SaladUI.Table.table_head>
-              <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Выручка")}</SaladUI.Table.table_head>
-            </SaladUI.Table.table_row>
-          </SaladUI.Table.table_header>
-          <SaladUI.Table.table_body>
-            <SaladUI.Table.table_row :for={row <- @data.content.rows} id={"report-performer-#{row.performer_id}-#{row.branch_id}"}>
-              <SaladUI.Table.table_head {%{scope: "row"}}>{row.name}</SaladUI.Table.table_head>
-              <SaladUI.Table.table_cell>{label_branch(@data, row.branch_id)}</SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell>{total_visits(row)}</SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell>{Map.get(row.visits, :completed, 0)}</SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell>{Map.get(row.visits, :no_show, 0)}</SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell>{Map.get(row.visits, :cancelled, 0)}</SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell>{net(row.revenue)}</SaladUI.Table.table_cell>
-            </SaladUI.Table.table_row>
-          </SaladUI.Table.table_body>
-        </SaladUI.Table.table>
+        <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="staff-report-rows" rows={@data.content.rows}
+          orders={[{"name", gettext("По имени"), &String.downcase(&1.name)}, {"visits", gettext("Больше визитов"), &(-total_visits(&1))}]}>
+          <RitmicaWeb.DataTable.table>
+            <SaladUI.Table.table_header>
+              <SaladUI.Table.table_row>
+                <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Сотрудник")}</SaladUI.Table.table_head>
+                <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Филиал")}</SaladUI.Table.table_head>
+                <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Визиты")}</SaladUI.Table.table_head>
+                <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Завершённые")}</SaladUI.Table.table_head>
+                <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Неявки")}</SaladUI.Table.table_head>
+                <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Отмены")}</SaladUI.Table.table_head>
+                <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Выручка")}</SaladUI.Table.table_head>
+              </SaladUI.Table.table_row>
+            </SaladUI.Table.table_header>
+            <SaladUI.Table.table_body>
+              <SaladUI.Table.table_row :for={row <- page_rows} id={"report-performer-#{row.performer_id}-#{row.branch_id}"}>
+                <SaladUI.Table.table_head {%{scope: "row"}}><RitmicaWeb.TableLinks.entity kind={:staff} org={@data.org} branch={row.branch_id} id={row.performer_id} label={row.name} /></SaladUI.Table.table_head>
+                <SaladUI.Table.table_cell><RitmicaWeb.TableLinks.entity kind={:branch} org={@data.org} branch={row.branch_id} label={label_branch(@data, row.branch_id)} /></SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell>{total_visits(row)}</SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell>{Map.get(row.visits, :completed, 0)}</SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell>{Map.get(row.visits, :no_show, 0)}</SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell>{Map.get(row.visits, :cancelled, 0)}</SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell>{net(row.revenue)}</SaladUI.Table.table_cell>
+              </SaladUI.Table.table_row>
+            </SaladUI.Table.table_body>
+          </RitmicaWeb.DataTable.table>
+        </.live_component>
       </div>
     </SaladUI.Card.card>
     """

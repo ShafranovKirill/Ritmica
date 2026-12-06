@@ -200,11 +200,26 @@ defmodule Ritmica.Payments.Queries do
     end)
   end
 
-  def journal(actor, org, branch_id, %{from: from, until: until, after_id: cursor, source: source}) do
+  def journal(
+        actor,
+        org,
+        branch_id,
+        %{from: from, until: until, after_id: cursor, source: source} = opts
+      ) do
     Access.run_in_block(actor, org, :member, :payments, fn member ->
       with true <- member.role in [:owner, :admin],
            {:ok, _} <- Access.branch(member, branch_id) do
-        query = from(e in cash_journal(member, branch_id), where: e.id > ^cursor, limit: 31)
+        direction = if opts[:direction] == :desc, do: :desc, else: :asc
+        base = exclude(cash_journal(member, branch_id), :order_by)
+        query = from(e in base, order_by: [{^direction, e.id}], limit: 31)
+
+        query =
+          case {direction, cursor} do
+            {_, 0} -> query
+            {:desc, _} -> where(query, [e], e.id < ^cursor)
+            {:asc, _} -> where(query, [e], e.id > ^cursor)
+          end
+
         query = if from, do: where(query, [e], e.inserted_at >= ^from), else: query
         query = if until, do: where(query, [e], e.inserted_at < ^until), else: query
 

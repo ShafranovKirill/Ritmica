@@ -66,18 +66,17 @@ defmodule Ritmica.Reports.Audiences do
       new: Map.get(totals, false, %{customers: 0, visits: 0}),
       returning: Map.get(totals, true, %{customers: 0, visits: 0}),
       history_since: Repo.one(known_history),
-      detail: if(filters[:detail] == :audience, do: details(classified, member, filters[:cursor]))
+      detail: if(filters[:detail] == :audience, do: details(classified, member, filters))
     }
   end
 
-  defp details(classified, member, cursor) do
+  defp details(classified, member, filters) do
     people = Customers.scoped_customers(member)
 
     rows =
       from(c in subquery(classified),
         join: p in subquery(people),
         on: p.id == c.customer_id,
-        order_by: [c.starts_at, c.customer_id],
         limit: ^Analytics.page_limit(),
         select: %{
           id: p.id,
@@ -88,15 +87,10 @@ defmodule Ritmica.Reports.Audiences do
           returning: c.returning
         }
       )
-      |> after_cursor(cursor)
+      |> Analytics.timeline(filters, :starts_at, :customer_id)
       |> Repo.all()
 
     {rows, next} = Analytics.page(rows, &{&1.starts_at, &1.id})
     %{rows: rows, next: next}
   end
-
-  defp after_cursor(query, {at, id}),
-    do: from(c in query, where: c.starts_at > ^at or (c.starts_at == ^at and c.customer_id > ^id))
-
-  defp after_cursor(query, _), do: query
 end

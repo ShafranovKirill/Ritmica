@@ -44,7 +44,7 @@
               {:moved, _} -> gettext("Запись перенесена")
               {:booking, _} -> gettext("Запись создана")
             end}</span>
-            <.link :if={is_tuple(@journal_result)} patch={visit_path(@organization.id, elem(@journal_result, 1), params)} class="work-inline-link">{gettext("Открыть визит")}</.link>
+            <.link :if={is_tuple(@journal_result)} patch={visit_path(@organization.id, elem(@journal_result, 1), params)} class="work-inline-link">{gettext("К записи")}</.link>
             <SaladUI.Button.button type="button" phx-click="dismiss-journal-result" aria-label={gettext("Скрыть сообщение")}>×</SaladUI.Button.button>
           </div>
           <h1 class="work-sr-only" id="journal-heading" tabindex="-1">{journal_title(@organization.role)}</h1>
@@ -286,7 +286,7 @@
                 target={"#sidebar-staff-#{@organization.id}-#{@branch.id}-actions"} />
             <% end %>
           <% end %>
-          <.results rows={@rows} group_rows={@group_rows} filtered?={map_size(@filters) > 0} view={@view}
+          <.results org={@organization} rows={@rows} group_rows={@group_rows} filtered?={map_size(@filters) > 0} view={@view}
             organization_id={@organization.id} branch_id={@branch.id} time_zone={@branch.time_zone} params={params} />
         </section>
       </main>

@@ -17,35 +17,42 @@
           <SaladUI.Card.card :if={section == :payroll_rules} class="work-card admin-card admin-stack">
             <p :if={@data.rules == []} class="work-empty">{gettext("Правил пока нет.")}</p>
             <div :if={@data.rules != []} class="report-table">
-              <SaladUI.Table.table id="payroll-rules">
-                <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Правило")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("База")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Действует с")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Действует по")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Описание")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
-                <SaladUI.Table.table_body>
-                  <SaladUI.Table.table_row :for={rule <- @data.rules}>
-                    <SaladUI.Table.table_head {%{scope: "row"}}>{rule.name}</SaladUI.Table.table_head><SaladUI.Table.table_cell>{gettext("Ручная сумма")}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{rule.starts_on}</SaladUI.Table.table_cell>
-                    <SaladUI.Table.table_cell>{rule.ends_on || gettext("Бессрочно")}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{rule.description || "—"}</SaladUI.Table.table_cell>
-                  </SaladUI.Table.table_row>
-                </SaladUI.Table.table_body>
-              </SaladUI.Table.table>
+              <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="payroll-rule-rows" rows={@data.rules}
+                orders={[{"name", gettext("По названию"), &String.downcase(&1.name)}, {"date", gettext("По дате"), &Date.to_gregorian_days(&1.starts_on)}]}>
+                <RitmicaWeb.DataTable.table id="payroll-rules">
+                  <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Правило")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("База")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Действует с")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Действует по")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Описание")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
+                  <SaladUI.Table.table_body>
+                    <SaladUI.Table.table_row :for={rule <- page_rows}>
+                      <SaladUI.Table.table_head {%{scope: "row"}}>{rule.name}</SaladUI.Table.table_head><SaladUI.Table.table_cell>{gettext("Ручная сумма")}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{rule.starts_on}</SaladUI.Table.table_cell>
+                      <SaladUI.Table.table_cell>{rule.ends_on || gettext("Бессрочно")}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{rule.description || "—"}</SaladUI.Table.table_cell>
+                    </SaladUI.Table.table_row>
+                  </SaladUI.Table.table_body>
+                </RitmicaWeb.DataTable.table>
+              </.live_component>
             </div>
           </SaladUI.Card.card>
 
           <SaladUI.Card.card :if={section == :payroll_history && @data.content} class="work-card admin-card admin-stack">
-            <p class="work-hint">{gettext("Здесь хранятся расчёты. Выплаты проводятся отдельно.")}</p>
             <p :if={@data.content.statements == []} class="work-empty">{gettext("За этот расчётный период ревизий пока нет.")}</p>
             <div :if={@data.content.statements != []} class="report-table">
-              <SaladUI.Table.table id="payroll-history">
-                <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Сотрудник")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Ревизия")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Итог")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Валюта")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
-                <SaladUI.Table.table_body>
-                  <SaladUI.Table.table_row :for={row <- @data.content.statements} id={"payroll-revision-#{row.id}"}>
-                    <SaladUI.Table.table_head {%{scope: "row"}}>
-                      <.link id={"payroll-open-#{row.id}"} patch={target(@data, Map.put(period_link(@data), "revision", row.id))} class="work-inline-link">
-                        {performer_name(@data.content, row.performer_id)}
-                      </.link>
-                    </SaladUI.Table.table_head>
-                    <SaladUI.Table.table_cell>{row.revision}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{money(row.total_minor, row.currency)}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{row.currency}</SaladUI.Table.table_cell>
-                  </SaladUI.Table.table_row>
-                </SaladUI.Table.table_body>
-              </SaladUI.Table.table>
+              <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="payroll-history-rows" rows={@data.content.statements}
+                orders={[{"name", gettext("По сотруднику"), &performer_name(@data.content, &1.performer_id)}, {"amount", gettext("Сначала большие суммы"), &(-&1.total_minor)}]}>
+                <RitmicaWeb.DataTable.table id="payroll-history">
+                  <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Сотрудник")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Ревизия")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Итог")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Валюта")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
+                  <SaladUI.Table.table_body>
+                    <SaladUI.Table.table_row :for={row <- page_rows} id={"payroll-revision-#{row.id}"}>
+                      <SaladUI.Table.table_head {%{scope: "row"}}>
+                        <RitmicaWeb.TableLinks.entity kind={:staff} org={@data.org} branch={branch.id} id={row.performer_id} label={performer_name(@data.content, row.performer_id)} />
+                      </SaladUI.Table.table_head>
+                      <SaladUI.Table.table_cell>
+                        <.link id={"payroll-open-#{row.id}"} patch={target(@data, Map.put(period_link(@data), "revision", row.id))} class="work-inline-link">
+                          {row.revision}
+                        </.link>
+                      </SaladUI.Table.table_cell><SaladUI.Table.table_cell>{money(row.total_minor, row.currency)}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{row.currency}</SaladUI.Table.table_cell>
+                    </SaladUI.Table.table_row>
+                  </SaladUI.Table.table_body>
+                </RitmicaWeb.DataTable.table>
+              </.live_component>
             </div>
           </SaladUI.Card.card>
 
@@ -75,7 +82,7 @@
               <div :if={revision} class="admin-stack">
                 <p>{performer_name(@data.content, revision.performer_id)} · {revision.starts_on} — {revision.ends_on}</p>
                 <p class="work-hint">
-                  {get_in(revision.adjustments, ["rule", "name"]) || gettext("Ручная база")} {gettext("· версия формулы")} {revision.rule_version}
+                  {get_in(revision.adjustments, ["rule", "name"]) || gettext("Ручная база")}
                 </p>
                 <Calculation.payroll_breakdown base={revision.base_minor} total={revision.total_minor} currency={revision.currency}
                   items={Map.get(revision.adjustments, "items", [])} />

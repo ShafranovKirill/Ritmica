@@ -399,7 +399,8 @@ defmodule Ritmica.Analytics do
     end)
   end
 
-  def conversions(actor, org, connection_id, start, stop, before_id) do
+  def conversions(actor, org, connection_id, start, stop, before_id, direction \\ :desc)
+      when direction in [:asc, :desc] do
     Access.run_in_block(actor, org, :manage, :advertising, fn _ ->
       with {:ok, days} <- Reports.validate_period(start, stop),
            {:ok, connection} <-
@@ -419,7 +420,7 @@ defmodule Ritmica.Analytics do
             where:
               a.organization_id == ^org and a.connection_id == ^connection_id and
                 e.kind in ^kinds and e.inserted_at >= ^left and e.inserted_at < ^right,
-            order_by: [desc: e.id],
+            order_by: [{^direction, e.id}],
             limit: 101,
             select: %{
               id: e.id,
@@ -432,7 +433,13 @@ defmodule Ritmica.Analytics do
             }
           )
 
-        query = if before_id, do: where(query, [_, e], e.id < ^before_id), else: query
+        query =
+          case {direction, before_id} do
+            {_, nil} -> query
+            {:desc, cursor} -> where(query, [_, e], e.id < ^cursor)
+            {:asc, cursor} -> where(query, [_, e], e.id > ^cursor)
+          end
+
         rows = Repo.all(query)
         entries = Enum.take(rows, 100)
         {:ok, %{rows: entries, next: if(length(rows) > 100, do: List.last(entries).id)}}

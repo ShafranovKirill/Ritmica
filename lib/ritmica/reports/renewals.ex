@@ -48,6 +48,7 @@ defmodule Ritmica.Reports.Renewals do
         on: n.previous == p.id,
         select: %{
           id: p.id,
+          origin_branch_id: c.branch_id,
           expires_at: p.expires_at,
           attempt_id: p.attempt_id,
           next_id: n.id,
@@ -83,25 +84,17 @@ defmodule Ritmica.Reports.Renewals do
      %{
        summary: summary,
        tracking: tracking,
-       detail: if(filters[:detail] == :renewals, do: details(sales, filters[:cursor]))
+       detail: if(filters[:detail] == :renewals, do: details(sales, filters))
      }}
   end
 
   def read(_, _, _, %{detail: :renewals}), do: {:error, :forbidden}
   def read(_, _, _, _), do: {:ok, nil}
 
-  defp details(sales, cursor) do
+  defp details(sales, filters) do
     query =
-      from(p in subquery(sales), order_by: [p.expires_at, p.id], limit: ^Analytics.page_limit())
-
-    query =
-      case cursor do
-        {at, id} ->
-          from(p in query, where: p.expires_at > ^at or (p.expires_at == ^at and p.id > ^id))
-
-        _ ->
-          query
-      end
+      from(p in subquery(sales), limit: ^Analytics.page_limit())
+      |> Analytics.timeline(filters, :expires_at)
 
     {rows, next} = query |> Repo.all() |> Analytics.page(&{&1.expires_at, &1.id})
     %{rows: rows, next: next}

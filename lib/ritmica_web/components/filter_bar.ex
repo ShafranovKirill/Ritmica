@@ -9,16 +9,26 @@ defmodule RitmicaWeb.FilterBar do
   attr(:class, :any, default: nil)
   attr(:rest, :global)
   slot(:inner_block, required: true)
-  slot(:note)
 
   def form(assigns) do
     ~H"""
     <form class={["work-filter-bar", @class]} {@rest}>
       <div class="work-filter-row">{render_slot(@inner_block)}</div>
-      <p :if={@note != []} class="work-hint">{render_slot(@note)}</p>
     </form>
     """
   end
+
+  attr(:id, :string, required: true)
+  attr(:value, :string, default: nil)
+
+  def customer_sort(assigns) do
+    ~H"""
+    <.select id={@id} name="sort" label={gettext("Сортировка")} value={@value}
+      options={[{gettext("Сначала ранние"), ""}, {gettext("Сначала новые"), "newest"}, {gettext("По имени клиента"), "name"}]} />
+    """
+  end
+
+  def customer_order(value), do: Map.get(%{"newest" => :newest, "name" => :name}, value, :id)
 
   attr(:name, :string, default: "branch")
   attr(:branches, :list, required: true)

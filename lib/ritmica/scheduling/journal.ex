@@ -150,6 +150,8 @@ defmodule Ritmica.Scheduling.Journal do
           |> filter(filters)
           |> page_query(page)
 
+        visible_customers = from(c in Ritmica.Customers.scoped_customers(member), select: c.id)
+
         cards =
           Repo.all(
             from([b, s] in query,
@@ -158,7 +160,15 @@ defmodule Ritmica.Scheduling.Journal do
               join: p in Performer,
               on: p.id == coalesce(s.performer_id, b.performer_id),
               order_by: [b.starts_at, b.id],
-              select: {b, %{id: c.id, name: c.name, phone: c.phone}, %{id: p.id, name: p.name}}
+              select:
+                {b,
+                 %{
+                   id: c.id,
+                   name: c.name,
+                   phone: c.phone,
+                   branch_id: c.branch_id,
+                   card?: c.id in subquery(visible_customers)
+                 }, %{id: p.id, name: p.name}}
             )
           )
           |> Enum.map(fn {booking, customer, performer} ->
@@ -225,13 +235,20 @@ defmodule Ritmica.Scheduling.Journal do
 
   @doc false
   def session_participants(member, session_id) do
+    visible_customers = from(c in Ritmica.Customers.scoped_customers(member), select: c.id)
+
     Repo.all(
       from([b, _] in scoped_bookings(member),
         join: c in Customer,
         on: c.id == b.customer_id and c.organization_id == b.organization_id,
         where: b.session_id == ^session_id,
         order_by: b.id,
-        select: %{booking: b, name: c.name}
+        select: %{
+          booking: b,
+          name: c.name,
+          branch_id: c.branch_id,
+          card?: c.id in subquery(visible_customers)
+        }
       )
     )
   end
@@ -261,7 +278,7 @@ defmodule Ritmica.Scheduling.Journal do
               where: b.customer_id == ^customer_id and b.id < ^before_id,
               order_by: [desc: b.id],
               limit: 31,
-              select: %{booking: b, performer: p.name, zone: branch.time_zone}
+              select: %{booking: b, performer: p.name, performer_id: p.id, zone: branch.time_zone}
             )
           )
 

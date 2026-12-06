@@ -422,7 +422,7 @@
                 {gettext("Имя и телефон нужны для создания записи. Email для писем подтверждается отдельно.")}
               </p>
               <div class="publication-table">
-                <SaladUI.Table.table>
+                <RitmicaWeb.DataTable.table>
                   <SaladUI.Table.table_header>
                     <SaladUI.Table.table_row>
                       <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Поле")}</SaladUI.Table.table_head>
@@ -459,7 +459,7 @@
                       </SaladUI.Table.table_cell>
                     </SaladUI.Table.table_row>
                   </SaladUI.Table.table_body>
-                </SaladUI.Table.table>
+                </RitmicaWeb.DataTable.table>
               </div>
               <h2>{gettext("Согласия")}</h2>
               <fieldset
@@ -606,9 +606,8 @@
               <div :for={{key, label} <- [{"button_color", gettext("Цвет основной кнопки")}, {"selection_color", gettext("Цвет выбранных элементов")}]} class="admin-stack">
                 <.field name={"settings[#{key}]"} label={label} value={@values[key]}
                   placeholder={PublicPage.color(@values["color"])} error={brand_errors[key]} />
-                <div class="admin-actions">
-                  <small class="work-hint">{if @values[key] in [nil, ""], do: gettext("Наследует цвет акцента"), else: gettext("Указан отдельный цвет")}</small>
-                  <SaladUI.Button.button :if={@values[key] not in [nil, ""]} type="button" class="work-button work-outline" phx-click="reset-color" phx-value-key={key} aria-label={gettext("Сбросить: %{label}", label: label)}>{gettext("Сбросить")}</SaladUI.Button.button>
+                <div :if={@values[key] not in [nil, ""]} class="admin-actions">
+                  <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="reset-color" phx-value-key={key} aria-label={gettext("Сбросить: %{label}", label: label)}>{gettext("Сбросить")}</SaladUI.Button.button>
                 </div>
               </div>
               <SaladUI.Label.label :if={@values["media"]["background"]} class="work-field">
@@ -944,7 +943,7 @@
               <details :if={@funnel} id="publication-funnel">
                 <summary>{gettext("Воронка записи за 30 дней")}</summary>
                 <p :if={@funnel == []}>{gettext("Пока нет событий с согласием на аналитику.")}</p>
-                <SaladUI.Table.table :if={@funnel != []} class="admin-table">
+                <RitmicaWeb.DataTable.table :if={@funnel != []} class="admin-table">
                   <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Версия")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Источник")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Целевая ссылка")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Шаг")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Количество")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
                   <SaladUI.Table.table_body>
                     <SaladUI.Table.table_row :for={row <- Enum.sort_by(@funnel, &{&1.version, &1.source, &1.link, &1.step})}>
@@ -952,7 +951,7 @@
                       <SaladUI.Table.table_cell>{funnel_step(row.step)}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{row.count}</SaladUI.Table.table_cell>
                     </SaladUI.Table.table_row>
                   </SaladUI.Table.table_body>
-                </SaladUI.Table.table>
+                </RitmicaWeb.DataTable.table>
               </details>
               <details :if={@data.editor && @embed in ~w(inline modal)}>
                 <summary>{gettext("Предпросмотр виджета")}</summary>

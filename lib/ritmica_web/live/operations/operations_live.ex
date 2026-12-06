@@ -281,7 +281,8 @@ defmodule RitmicaWeb.OperationsLive do
              data,
              assigns.actor,
              assigns.client_filters["q"] || "",
-             id(assigns.client_filters["cursor"])
+             id(assigns.client_filters["cursor"]),
+             assigns.client_filters["sort"]
            ),
          {:ok, people} <- Journal.performers(assigns.actor, org.id, branch.id) do
       {:ok,
@@ -328,10 +329,18 @@ defmodule RitmicaWeb.OperationsLive do
   defp load_section(%{section: :audit} = data, assigns),
     do: AuditRegistry.load(assigns.actor, data, RegistryFilters.params(:audit, assigns.params))
 
-  defp customers(%{org: org, branch: branch}, actor, term, cursor) do
+  defp customers(%{org: org, branch: branch}, actor, term, cursor, sort \\ nil) do
     criterion = if contacts?(org) and phone_query?(term), do: :phone, else: :name
 
-    case Customers.search(actor, org.id, branch.id, {criterion, term}, 30, cursor || 0) do
+    case Customers.search(
+           actor,
+           org.id,
+           branch.id,
+           {criterion, term},
+           30,
+           cursor || 0,
+           RitmicaWeb.FilterBar.customer_order(sort)
+         ) do
       {:error, :invalid_phone} -> {:ok, %{rows: [], next: nil}}
       result -> result
     end
@@ -340,7 +349,7 @@ defmodule RitmicaWeb.OperationsLive do
   defp client_filters(params) do
     context =
       params
-      |> Map.take(["network_return" | CustomerCard.crm_keys()])
+      |> Map.take(~w(network_return network_source customer_history_return) ++ CustomerCard.crm_keys())
       |> Map.filter(fn {_, value} -> is_binary(value) end)
 
     query = text_filter(params["q"], 640)
@@ -349,6 +358,7 @@ defmodule RitmicaWeb.OperationsLive do
     context
     |> put_filter("q", if(query != "", do: query))
     |> put_filter("cursor", cursor)
+    |> put_filter("sort", if(params["sort"] in ["name", "newest"], do: params["sort"]))
   end
 
   defp phone_query?(term), do: Regex.match?(~r/^\+?[0-9][0-9 ().-]*$/u, term)
@@ -368,13 +378,23 @@ defmodule RitmicaWeb.OperationsLive do
     end
   end
 
-  defp command("search", %{"query" => term}, %{assigns: %{data: %{section: section}}} = socket)
+  defp command(
+         "search",
+         %{"query" => term} = values,
+         %{assigns: %{data: %{section: section}}} = socket
+       )
        when section in [:clients, :waitlist] and is_binary(term) and byte_size(term) <= 640 do
     if String.valid?(term) and not String.contains?(term, <<0>>) do
       case socket.assigns.data do
         %{section: :clients, org: org, branch: branch} ->
           push_patch(socket,
-            to: path(org.id, :clients, branch.id, client_filters(%{"q" => term})),
+            to:
+              path(
+                org.id,
+                :clients,
+                branch.id,
+                client_filters(%{"q" => term, "sort" => values["sort"]})
+              ),
             replace: true
           )
 

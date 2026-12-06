@@ -43,8 +43,11 @@ defmodule RitmicaWeb.NetworkWorkspace do
       params
       |> Map.take(NetworkRecords.filter_keys(kind))
       |> Map.filter(fn
-        {"customer_name", value} -> is_binary(value) and byte_size(value) in 1..640
-        {_, value} -> is_binary(value) and byte_size(value) in 1..40
+        {key, value} when key in ["customer_name", "service"] ->
+          is_binary(value) and byte_size(value) in 1..640
+
+        {_, value} ->
+          is_binary(value) and byte_size(value) in 1..40
       end)
 
     if kind in [:records, :customer_history] and params["all_dates"] == "1",

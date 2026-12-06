@@ -65,10 +65,10 @@ defmodule Ritmica.Reports.Analytics do
              do: {:ok, Map.put(base, :renewals, renewals)}
 
       :utilization ->
-        {:ok, Map.merge(base, utilization_details(branches, days, filters[:cursor]))}
+        {:ok, Map.merge(base, utilization_details(branches, days, filters))}
 
       _ ->
-        {:ok, Map.put(base, :detail, details(branches, days, filters))}
+        {:ok, Map.put(base, :detail, details(member, branches, days, filters))}
     end
   end
 
@@ -87,7 +87,7 @@ defmodule Ritmica.Reports.Analytics do
     end
   end
 
-  defp utilization_details(branches, days, cursor) do
+  defp utilization_details(branches, days, filters) do
     rows =
       Enum.flat_map(branches, fn branch ->
         {left, right} = Reports.bounds(days, branch)
@@ -111,8 +111,8 @@ defmodule Ritmica.Reports.Analytics do
 
     {visible, next} =
       rows
-      |> Enum.sort_by(&day_cursor/1)
-      |> after_day(cursor)
+      |> Enum.sort_by(&day_cursor/1, direction(filters))
+      |> after_day(filters[:cursor], direction(filters))
       |> Enum.take(page_limit())
       |> page(fn row -> {DateTime.new!(row.day, ~T[00:00:00]), row.branch_id} end)
 
@@ -121,12 +121,15 @@ defmodule Ritmica.Reports.Analytics do
 
   defp day_cursor(row), do: {Date.to_gregorian_days(row.day), row.branch_id}
 
-  defp after_day(rows, {at, branch_id}) do
+  defp after_day(rows, {at, branch_id}, direction) do
     cursor = {Date.to_gregorian_days(DateTime.to_date(at)), branch_id}
-    Enum.drop_while(rows, &(day_cursor(&1) <= cursor))
+
+    if direction == :asc,
+      do: Enum.drop_while(rows, &(day_cursor(&1) <= cursor)),
+      else: Enum.drop_while(rows, &(day_cursor(&1) >= cursor))
   end
 
-  defp after_day(rows, _), do: rows
+  defp after_day(rows, _, _), do: rows
 
   defp overview(branches, days) do
     previous = Date.range(Date.add(days.first, -Enum.count(days)), Date.add(days.first, -1))
@@ -264,7 +267,7 @@ defmodule Ritmica.Reports.Analytics do
     from(row in schema, where: ^ranges)
   end
 
-  defp details(branches, days, %{detail: detail} = filters)
+  defp details(member, branches, days, %{detail: detail} = filters)
        when detail in [:visits, :cancelled, :revenue] do
     query = bounded(branches, days, Ritmica.Scheduling.Booking)
 
@@ -276,10 +279,12 @@ defmodule Ritmica.Reports.Analytics do
       end
 
     rows =
-      from(b in after_cursor(query, filters[:cursor]),
-        order_by: [b.starts_at, b.id],
+      from(b in timeline(query, filters),
         limit: ^(@page_size + 1),
-        select: map(b, [:id, :branch_id, :starts_at, :status, :source])
+        left_join: c in subquery(Ritmica.Customers.scoped_customers(member)),
+        on: c.id == b.customer_id,
+        select: map(b, [:id, :branch_id, :starts_at, :status, :source]),
+        select_merge: %{customer_id: c.id, customer_name: c.name, customer_branch_id: c.branch_id}
       )
       |> Repo.all()
 
@@ -296,7 +301,7 @@ defmodule Ritmica.Reports.Analytics do
     %{rows: Enum.map(rows, &Map.put(&1, :revenue, Map.get(revenue, &1.id, %{}))), next: next}
   end
 
-  defp details(_, _, _), do: nil
+  defp details(_, _, _, _), do: nil
 
   defp visit_slice(query, %{status: status}) when not is_nil(status),
     do: from(b in query, where: b.status == ^status)
@@ -306,10 +311,34 @@ defmodule Ritmica.Reports.Analytics do
 
   defp visit_slice(query, _), do: query
 
-  def after_cursor(query, {at, id}),
-    do: from(row in query, where: row.starts_at > ^at or (row.starts_at == ^at and row.id > ^id))
+  def direction(%{direction: :desc}), do: :desc
+  def direction(_), do: :asc
 
-  def after_cursor(query, _), do: query
+  def timeline(query, filters, date_field \\ :starts_at, id_field \\ :id) do
+    direction = direction(filters)
+    ordered = order_by(query, ^[{direction, date_field}, {direction, id_field}])
+
+    case {filters[:cursor], direction} do
+      {{at, id}, :desc} ->
+        where(
+          ordered,
+          [r],
+          field(r, ^date_field) < ^at or
+            (field(r, ^date_field) == ^at and field(r, ^id_field) < ^id)
+        )
+
+      {{at, id}, :asc} ->
+        where(
+          ordered,
+          [r],
+          field(r, ^date_field) > ^at or
+            (field(r, ^date_field) == ^at and field(r, ^id_field) > ^id)
+        )
+
+      _ ->
+        ordered
+    end
+  end
 
   def page(rows, cursor) do
     {visible, extra} = Enum.split(rows, @page_size)

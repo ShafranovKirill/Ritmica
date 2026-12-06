@@ -15,6 +15,7 @@ defmodule RitmicaWeb.FinanceLive.Ledger do
              org.id,
              branch.id,
              Map.merge(period, %{
+               direction: if(params["sort"] == "newest", do: :desc, else: :asc),
                after_id: id(params["after"]) || 0,
                source: %{"cash" => :cash, "online" => :online}[params["source"]]
              })
@@ -28,6 +29,7 @@ defmodule RitmicaWeb.FinanceLive.Ledger do
       opts =
         Map.merge(period, %{
           branch_id: branch.id,
+          direction: if(params["sort"] == "newest", do: :desc, else: :asc),
           after_id: id(params["after"]) || 0,
           status: RitmicaWeb.FinanceLive.status(params["status"])
         })

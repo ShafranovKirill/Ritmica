@@ -44,6 +44,7 @@
               placeholder={if contacts?(org), do: gettext("Имя или полный телефон"), else: gettext("Имя")}
               phx-debounce="300"
             />
+            <RitmicaWeb.FilterBar.customer_sort id="branch-customer-order" value={@client_filters["sort"]} />
           </RitmicaWeb.FilterBar.form>
           <div class="admin-actions">
             <.link
@@ -66,7 +67,7 @@
         />
         <p :if={@data.page.rows == []} class="work-card work-empty">{gettext("Клиенты не найдены.")}</p>
         <SaladUI.Card.card :if={@data.page.rows != []} class="work-card ops-table ops-clients">
-          <SaladUI.Table.table>
+          <RitmicaWeb.DataTable.table>
             <SaladUI.Table.table_header>
               <SaladUI.Table.table_row>
                 <SaladUI.Table.table_head>{gettext("Имя")}</SaladUI.Table.table_head>
@@ -86,12 +87,12 @@
                     {client.name}
                   </.link>
                 </SaladUI.Table.table_cell>
-                <SaladUI.Table.table_cell data-label={gettext("Филиал")}>{branch.name}</SaladUI.Table.table_cell>
-                <SaladUI.Table.table_cell data-label={gettext("Исполнитель")}>{person_name(@data.people, client.performer_id)}</SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell data-label={gettext("Филиал")}><RitmicaWeb.TableLinks.entity kind={:branch} org={org} branch={branch.id} label={branch.name} /></SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell data-label={gettext("Исполнитель")}><RitmicaWeb.TableLinks.entity kind={:staff} org={org} branch={branch.id} id={client.performer_id} label={person_name(@data.people, client.performer_id)} /></SaladUI.Table.table_cell>
                 <SaladUI.Table.table_cell :if={contacts?(org)} data-label={gettext("Телефон")}>{client.phone || "—"}</SaladUI.Table.table_cell>
               </SaladUI.Table.table_row>
             </SaladUI.Table.table_body>
-          </SaladUI.Table.table>
+          </RitmicaWeb.DataTable.table>
         </SaladUI.Card.card>
         <div :if={@client_filters["cursor"] || @data.page.next} class="admin-actions">
           <.link :if={@client_filters["cursor"]}
@@ -195,47 +196,50 @@
           {gettext("В листе ожидания пока нет запросов.")}
         </p>
         <SaladUI.Card.card :if={@data.entries != []} class="work-card ops-table">
-          <SaladUI.Table.table>
-            <SaladUI.Table.table_header>
-              <SaladUI.Table.table_row>
-                <SaladUI.Table.table_head>{gettext("Клиент")}</SaladUI.Table.table_head>
-                <SaladUI.Table.table_head>{gettext("Услуга")}</SaladUI.Table.table_head>
-                <SaladUI.Table.table_head>{gettext("Исполнитель")}</SaladUI.Table.table_head>
-                <SaladUI.Table.table_head>{gettext("Период")}</SaladUI.Table.table_head>
-                <SaladUI.Table.table_head>{gettext("Состояние")}</SaladUI.Table.table_head>
-                <SaladUI.Table.table_head></SaladUI.Table.table_head>
-              </SaladUI.Table.table_row>
-            </SaladUI.Table.table_header>
-            <SaladUI.Table.table_body>
-              <SaladUI.Table.table_row :for={entry <- @data.entries}>
-                <SaladUI.Table.table_cell>
-                  <.link
-                    patch={path(org.id, :clients, branch.id, %{"client" => entry.customer_id})}
-                    class="work-inline-link"
-                  >
-                    {entry.customer}
-                  </.link>
-                </SaladUI.Table.table_cell>
-                <SaladUI.Table.table_cell>{entry.service}</SaladUI.Table.table_cell>
-                <SaladUI.Table.table_cell>{entry.performer || gettext("Любой")}</SaladUI.Table.table_cell>
-                <SaladUI.Table.table_cell>{entry.from_date} — {entry.to_date}</SaladUI.Table.table_cell>
-                <SaladUI.Table.table_cell>
-                  {if delivery = @data.deliveries[entry.id],
-                    do: state(delivery.status),
-                    else: gettext("Ожидает подбора")}
-                </SaladUI.Table.table_cell>
-                <SaladUI.Table.table_cell>
-                  <.link
-                    patch={path(org.id, :waitlist, branch.id,
-                      @client_filters |> Map.take(["q"]) |> Map.put("entry", entry.id) |> keep_journal(@params))}
-                    class="work-inline-link"
-                  >
-                    {gettext("Подобрать время")}
-                  </.link>
-                </SaladUI.Table.table_cell>
-              </SaladUI.Table.table_row>
-            </SaladUI.Table.table_body>
-          </SaladUI.Table.table>
+          <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="waitlist-rows" rows={@data.entries}
+            orders={[{"customer", gettext("По имени клиента"), &String.downcase(&1.customer)}, {"service", gettext("По услуге"), &String.downcase(&1.service)}, {"date", gettext("По дате"), &Date.to_gregorian_days(&1.from_date)}]}>
+            <RitmicaWeb.DataTable.table>
+              <SaladUI.Table.table_header>
+                <SaladUI.Table.table_row>
+                  <SaladUI.Table.table_head>{gettext("Клиент")}</SaladUI.Table.table_head>
+                  <SaladUI.Table.table_head>{gettext("Услуга")}</SaladUI.Table.table_head>
+                  <SaladUI.Table.table_head>{gettext("Исполнитель")}</SaladUI.Table.table_head>
+                  <SaladUI.Table.table_head>{gettext("Период")}</SaladUI.Table.table_head>
+                  <SaladUI.Table.table_head>{gettext("Состояние")}</SaladUI.Table.table_head>
+                  <SaladUI.Table.table_head></SaladUI.Table.table_head>
+                </SaladUI.Table.table_row>
+              </SaladUI.Table.table_header>
+              <SaladUI.Table.table_body>
+                <SaladUI.Table.table_row :for={entry <- page_rows}>
+                  <SaladUI.Table.table_cell>
+                    <.link
+                      patch={path(org.id, :clients, branch.id, %{"client" => entry.customer_id})}
+                      class="work-inline-link"
+                    >
+                      {entry.customer}
+                    </.link>
+                  </SaladUI.Table.table_cell>
+                  <SaladUI.Table.table_cell><RitmicaWeb.TableLinks.entity kind={:service} org={org} branch={branch.id} id={entry.service_id} label={entry.service} /></SaladUI.Table.table_cell>
+                  <SaladUI.Table.table_cell><RitmicaWeb.TableLinks.entity kind={:staff} org={org} branch={branch.id} id={entry.performer_id} label={entry.performer || gettext("Любой")} /></SaladUI.Table.table_cell>
+                  <SaladUI.Table.table_cell>{entry.from_date} — {entry.to_date}</SaladUI.Table.table_cell>
+                  <SaladUI.Table.table_cell>
+                    {if delivery = @data.deliveries[entry.id],
+                      do: state(delivery.status),
+                      else: gettext("Ожидает подбора")}
+                  </SaladUI.Table.table_cell>
+                  <SaladUI.Table.table_cell>
+                    <.link
+                      patch={path(org.id, :waitlist, branch.id,
+                        @client_filters |> Map.take(["q"]) |> Map.put("entry", entry.id) |> keep_journal(@params))}
+                      class="work-inline-link"
+                    >
+                      {gettext("Подобрать время")}
+                    </.link>
+                  </SaladUI.Table.table_cell>
+                </SaladUI.Table.table_row>
+              </SaladUI.Table.table_body>
+            </RitmicaWeb.DataTable.table>
+          </.live_component>
         </SaladUI.Card.card>
       </section>
 

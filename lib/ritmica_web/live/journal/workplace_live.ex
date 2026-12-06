@@ -579,7 +579,7 @@ defmodule RitmicaWeb.WorkplaceLive do
     |> Map.merge(
       Map.take(
         assigns.params,
-        ~w(from_conversion conversion_branch connection from to before network_return customer_history_return) ++
+        ~w(from_conversion conversion_branch connection from to sort before network_return customer_history_return) ++
           OperationsLive.CustomerCard.visit_keys()
       )
     )
@@ -590,7 +590,7 @@ defmodule RitmicaWeb.WorkplaceLive do
 
   defp conversion_return(org, %{"from_conversion" => "1"} = params) do
     if GrowthLive.advertising_sections(org) != [] do
-      filters = Map.take(params, ~w(connection from to before))
+      filters = Map.take(params, ~w(connection from to sort before))
       GrowthLive.path(org.id, :conversions, id_param_value(params["conversion_branch"]), filters)
     end
   end

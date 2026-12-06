@@ -59,6 +59,15 @@ defmodule Ritmica.CRM do
     end)
   end
 
+  def search_page(actor, org, criteria, cursor, sort)
+      when sort in [:id, :newest, :name] and is_integer(cursor) and cursor >= 0 do
+    Access.run_in_block(actor, org, :member, :crm, fn member ->
+      with {:ok, query} <- audience(member, criteria) do
+        {:ok, Customers.customer_page(query, member, 100, cursor, sort)}
+      end
+    end)
+  end
+
   def save_segment(actor, org, name, criteria) do
     Access.run_in_block(actor, org, :manage, :crm, fn member ->
       with true <- valid_text?(name, 100),
@@ -87,25 +96,19 @@ defmodule Ritmica.CRM do
     end)
   end
 
-  def segment_members(actor, org, segment_id, limit, after_id)
-      when is_integer(segment_id) and is_integer(limit) and limit in 1..100 and
+  def segment_members(actor, org, segment_id, limit, after_id, sort \\ :id)
+
+  def segment_members(actor, org, segment_id, limit, after_id, sort)
+      when sort in [:id, :newest, :name] and is_integer(segment_id) and is_integer(limit) and
+             limit in 1..100 and
              is_integer(after_id) and after_id in 0..9_223_372_036_854_775_807 do
     with_segment(actor, org, segment_id, fn member, segment, query ->
-      rows = Repo.all(from(c in query, where: c.id > ^after_id, limit: ^(limit + 1)))
-      entries = Enum.take(rows, limit)
-      next = if length(rows) > limit, do: List.last(entries).id
-
-      {:ok,
-       %{
-         rows: Enum.map(entries, &Customers.visible_customer(&1, member)),
-         next: next,
-         order: :id,
-         filters: segment.criteria
-       }}
+      page = Customers.customer_page(query, member, limit, after_id, sort)
+      {:ok, Map.put(page, :filters, segment.criteria)}
     end)
   end
 
-  def segment_members(_, _, _, _, _), do: {:error, :invalid_filters}
+  def segment_members(_, _, _, _, _, _), do: {:error, :invalid_filters}
 
   defp with_segment(actor, org, segment_id, fun) do
     Access.run_in_block(actor, org, :member, :crm, fn member ->

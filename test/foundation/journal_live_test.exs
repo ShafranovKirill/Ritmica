@@ -382,7 +382,7 @@ defmodule Ritmica.JournalLiveTest do
     assert_patch(a, journal)
     assert has_element?(a, ".journal-save-result", "Запись создана")
     refute has_element?(a, "#new-booking-sheet")
-    a |> element(".journal-save-result a", "Открыть визит") |> render_click()
+    a |> element(".journal-save-result a", "К записи") |> render_click()
     visit_path = assert_patch(a)
     assert visit_path =~ "&staff=#{trainer.id}&view=week"
     assert visit_path =~ "/visits/"

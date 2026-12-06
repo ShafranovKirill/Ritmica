@@ -3,19 +3,16 @@
   <SaladUI.Card.card class="work-card admin-card admin-stack">
     <h2>{gettext("Правила уведомлений")}</h2>
     <ul class="admin-actions ops-channel-status">
-      <li class="work-badge">{gettext("Push · транспорт недоступен")}</li>
+      <li class="work-badge">{gettext("Push · недоступен")}</li>
       <li class="work-badge">
-        SMS · {if @data.sms?, do: gettext("подключён"), else: gettext("провайдер недоступен")}
+        SMS · {if @data.sms?, do: gettext("подключён"), else: gettext("недоступен")}
       </li>
       <li class="work-badge">
         Email · {if @data.email_transport.configured,
           do: @data.email_transport.sender,
-          else: gettext("провайдер недоступен")}
+          else: gettext("недоступен")}
       </li>
     </ul>
-    <p class="work-hint">
-      {gettext("SMS резервирует недоступный Push. Email отправляется на подтверждённый сервисный адрес клиента.")}
-    </p>
     <details
       :for={{event, label} <- @data.events}
       id={"notify-#{event}"}
@@ -93,7 +90,7 @@
           <p>{event_label(row.event)} · {state(row.status)}</p>
           <p :if={row.recipient}>{gettext("Получатель")} {row.recipient}</p>
           <p :if={row.reason}>{gettext("Результат:")} {delivery_reason(row.reason)}</p>
-          <.link navigate={"/admin/organizations/#{org.id}/visits/#{row.booking_id}"} class="work-inline-link">{gettext("Открыть визит")}</.link>
+          <.link navigate={"/admin/organizations/#{org.id}/visits/#{row.booking_id}"} class="work-inline-link">{gettext("К записи")}</.link>
         <% {"wait", row} -> %>
           <p>{gettext("Приглашение из очереди ·")} {state(row.status)}</p>
           <p :if={row.recipient}>{gettext("Получатель")} {row.recipient}</p>

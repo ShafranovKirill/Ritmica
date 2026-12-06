@@ -22,7 +22,15 @@ defmodule RitmicaWeb.GrowthLive.CampaignRegistry do
   defp campaign_result(actor, org, campaigns, params) do
     with %{id: campaign_id} = campaign <- Enum.find(campaigns, &(&1.id == id(params["campaign"]))),
          {:ok, page} <-
-           Campaigns.results(actor, org, campaign_id, nil, 100, id(params["after"]) || 0),
+           Campaigns.results(
+             actor,
+             org,
+             campaign_id,
+             state(params["status"]),
+             100,
+             id(params["after"]) || 0,
+             if(params["sort"] == "newest", do: :desc, else: :asc)
+           ),
          {:ok, results} <- Campaigns.results(actor, org, campaign_id) do
       {:ok, %{campaign: campaign, page: page, counts: Enum.frequencies_by(results, & &1.status)}}
     else
@@ -30,4 +38,8 @@ defmodule RitmicaWeb.GrowthLive.CampaignRegistry do
       error -> error
     end
   end
+
+  def states, do: [:pending, :sending, :accepted, :delivered, :failed, :skipped, :unknown]
+
+  defp state(raw), do: Enum.find(states(), &(Atom.to_string(&1) == raw))
 end

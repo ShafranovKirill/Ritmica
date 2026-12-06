@@ -68,7 +68,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
       card |> element("#customer-card nav a", "Визиты") |> render_click()
 
       {:ok, visit, _} =
-        card |> element("a", "Открыть визит") |> render_click() |> follow_redirect(conn)
+        card |> element("a", "К записи") |> render_click() |> follow_redirect(conn)
 
       {:ok, card, _} =
         visit |> element("a", "Вернуться к клиенту") |> render_click() |> follow_redirect(conn)

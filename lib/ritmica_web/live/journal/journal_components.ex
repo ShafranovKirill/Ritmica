@@ -187,6 +187,7 @@ defmodule RitmicaWeb.JournalComponents do
     """
   end
 
+  attr(:org, :map, required: true)
   attr(:rows, :list, required: true)
   attr(:group_rows, :list, required: true)
   attr(:filtered?, :boolean, required: true)
@@ -203,78 +204,84 @@ defmodule RitmicaWeb.JournalComponents do
       data-has-rows={(@rows != [] || @group_rows != []) && "true"}
       aria-label={gettext("Визиты")}
     >
-      <SaladUI.Table.table :if={@rows != [] || @group_rows != []} class="work-table">
-        <SaladUI.Table.table_header>
-          <SaladUI.Table.table_row>
-            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Начало")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Клиент и услуга")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Исполнитель")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Статус")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head {%{scope: "col"}}><span class="work-sr-only">{gettext("Действия")}</span></SaladUI.Table.table_head>
-          </SaladUI.Table.table_row>
-        </SaladUI.Table.table_header>
-        <SaladUI.Table.table_body>
-          <SaladUI.Table.table_row :for={row <- standalone_rows(@rows, @group_rows)}>
-            <SaladUI.Table.table_cell class="work-row-time">
-              {local(
-                row.booking.starts_at,
-                @time_zone,
-                if(@view == "week", do: "%d.%m %H:%M", else: "%H:%M")
-              )}
-            </SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell>
-              <strong>{row.customer.name}</strong>
-              <span class="work-row-service">{row.booking.terms["service_name"]}</span>
-            </SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell class="work-row-performer">{row.performer.name}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell>
-              <SaladUI.Badge.badge class="work-badge" data-status={row_status(row.booking)}>
-                {status_label(row_status(row.booking))}
-              </SaladUI.Badge.badge>
-            </SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell class="work-row-action">
-              <.link
-                id={"open-visit-#{row.booking.id}"}
-                class="work-button work-outline"
-                patch={visit_path(@organization_id, row.booking.id, @params)}
-                aria-label={gettext("Открыть визит: %{row_customer_name}", row_customer_name: row.customer.name)}
-              >
-                {gettext("Открыть")} <span aria-hidden="true">›</span>
-              </.link>
-            </SaladUI.Table.table_cell>
-          </SaladUI.Table.table_row>
-          <SaladUI.Table.table_row :for={row <- @group_rows}>
-            <SaladUI.Table.table_cell class="work-row-time">
-              {local(
-                row.session.starts_at,
-                @time_zone,
-                if(@view == "week", do: "%d.%m %H:%M", else: "%H:%M")
-              )}
-            </SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell>
-              <strong>{row.service}</strong><span class="work-row-service">{gettext("Групповое занятие")}</span>
-            </SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell class="work-row-performer">{row.trainer}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell><SaladUI.Badge.badge class="work-badge">{group_status(row)}</SaladUI.Badge.badge></SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell class="work-row-action">
-              <.link
-                id={"open-group-#{row.session.id}"}
-                class="work-button work-outline"
-                navigate={
-                  GroupsLive.from_journal(
-                    @organization_id,
-                    @branch_id,
-                    row.session.id,
-                    @params
-                  )
-                }
-              >
-                {gettext("Участники")} <span aria-hidden="true">›</span>
-              </.link>
-            </SaladUI.Table.table_cell>
-          </SaladUI.Table.table_row>
-        </SaladUI.Table.table_body>
-      </SaladUI.Table.table>
+      <.live_component :if={@rows != [] || @group_rows != []} :let={page_rows} module={RitmicaWeb.TableCollection}
+        id="journal-list-rows" rows={standalone_rows(@rows, @group_rows) ++ @group_rows}
+        orders={[{"date", gettext("По дате"), &journal_time/1}, {"service", gettext("По услуге"), &journal_service/1}]}>
+        <RitmicaWeb.DataTable.table class="work-table">
+          <SaladUI.Table.table_header>
+            <SaladUI.Table.table_row>
+              <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Начало")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Клиент и услуга")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Исполнитель")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Статус")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head {%{scope: "col"}}><span class="work-sr-only">{gettext("Действия")}</span></SaladUI.Table.table_head>
+            </SaladUI.Table.table_row>
+          </SaladUI.Table.table_header>
+          <SaladUI.Table.table_body>
+            <%= for row <- page_rows do %>
+            <SaladUI.Table.table_row :if={Map.has_key?(row, :booking)}>
+              <SaladUI.Table.table_cell class="work-row-time">
+                {local(
+                  row.booking.starts_at,
+                  @time_zone,
+                  if(@view == "week", do: "%d.%m %H:%M", else: "%H:%M")
+                )}
+              </SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell>
+                <strong><RitmicaWeb.TableLinks.entity kind={:customer} org={@org} branch={row.customer.branch_id} id={if row.customer.card?, do: row.customer.id} label={row.customer.name} /></strong>
+                <span class="work-row-service"><RitmicaWeb.TableLinks.entity kind={:service} org={@org} branch={@branch_id} id={row.booking.service_id} label={row.booking.terms["service_name"] || "—"} /></span>
+              </SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell class="work-row-performer"><RitmicaWeb.TableLinks.entity kind={:staff} org={@org} branch={@branch_id} id={row.performer.id} label={row.performer.name} /></SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell>
+                <SaladUI.Badge.badge class="work-badge" data-status={row_status(row.booking)}>
+                  {status_label(row_status(row.booking))}
+                </SaladUI.Badge.badge>
+              </SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell class="work-row-action">
+                <.link
+                  id={"open-visit-#{row.booking.id}"}
+                  class="work-button work-outline"
+                  patch={visit_path(@organization_id, row.booking.id, @params)}
+                  aria-label={gettext("Открыть визит: %{row_customer_name}", row_customer_name: row.customer.name)}
+                >
+                  {gettext("К записи")}
+                </.link>
+              </SaladUI.Table.table_cell>
+            </SaladUI.Table.table_row>
+            <SaladUI.Table.table_row :if={Map.has_key?(row, :session) && !Map.has_key?(row, :booking)}>
+              <SaladUI.Table.table_cell class="work-row-time">
+                {local(
+                  row.session.starts_at,
+                  @time_zone,
+                  if(@view == "week", do: "%d.%m %H:%M", else: "%H:%M")
+                )}
+              </SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell>
+                <strong><RitmicaWeb.TableLinks.entity kind={:service} org={@org} branch={@branch_id} id={row.session.service_id} label={row.service} /></strong><span class="work-row-service">{gettext("Групповое занятие")}</span>
+              </SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell class="work-row-performer"><RitmicaWeb.TableLinks.entity kind={:staff} org={@org} branch={@branch_id} id={row.session.performer_id} label={row.trainer} /></SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell><SaladUI.Badge.badge class="work-badge">{group_status(row)}</SaladUI.Badge.badge></SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell class="work-row-action">
+                <.link
+                  id={"open-group-#{row.session.id}"}
+                  class="work-button work-outline"
+                  navigate={
+                    GroupsLive.from_journal(
+                      @organization_id,
+                      @branch_id,
+                      row.session.id,
+                      @params
+                    )
+                  }
+                >
+                  {gettext("Участники")} <span aria-hidden="true">›</span>
+                </.link>
+              </SaladUI.Table.table_cell>
+            </SaladUI.Table.table_row>
+            <% end %>
+          </SaladUI.Table.table_body>
+        </RitmicaWeb.DataTable.table>
+      </.live_component>
       <div :if={@rows == [] && @group_rows == []} class="work-empty" role="status">
         <strong>
           {if !@filtered?,
@@ -289,6 +296,11 @@ defmodule RitmicaWeb.JournalComponents do
     </SaladUI.Card.card>
     """
   end
+
+  defp journal_time(%{booking: b}), do: DateTime.to_unix(b.starts_at)
+  defp journal_time(%{session: s}), do: DateTime.to_unix(s.starts_at)
+  defp journal_service(%{booking: b}), do: String.downcase(b.terms["service_name"] || "")
+  defp journal_service(%{service: name}), do: String.downcase(name || "")
 
   def staff_view(_, "list"), do: "list"
   def staff_view([_], _), do: "week"

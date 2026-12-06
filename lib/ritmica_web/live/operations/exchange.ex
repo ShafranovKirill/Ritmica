@@ -101,16 +101,19 @@ defmodule RitmicaWeb.OperationsLive.Exchange do
       </p>
       <div :if={rows = result_rows(@result)} class="ops-table">
         <p>{gettext("Успешно:")} {Enum.count(rows, fn {_, result} -> Map.has_key?(result, "id") end)} {gettext("· С ошибками:")} {Enum.count(rows, fn {_, result} -> Map.has_key?(result, "error") end)}</p>
-        <SaladUI.Table.table :if={rows != []}>
-          <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Строка")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Результат")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Причина")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
-          <SaladUI.Table.table_body>
-            <SaladUI.Table.table_row :for={{number, result} <- rows}>
-              <SaladUI.Table.table_cell>{number}</SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell>{if result["id"], do: gettext("Создано №%{id}", id: result["id"]), else: gettext("Ошибка")}</SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell>{import_error(result["error"])}</SaladUI.Table.table_cell>
-            </SaladUI.Table.table_row>
-          </SaladUI.Table.table_body>
-        </SaladUI.Table.table>
+        <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="import-row-list" rows={rows}
+          orders={[{"row", gettext("По номеру строки"), fn {number, _} -> String.to_integer(number) end}, {"errors", gettext("Сначала ошибки"), fn {number, result} -> {is_nil(result["error"]), String.to_integer(number)} end}]}>
+          <RitmicaWeb.DataTable.table :if={rows != []}>
+            <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Строка")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Результат")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Причина")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
+            <SaladUI.Table.table_body>
+              <SaladUI.Table.table_row :for={{number, result} <- page_rows}>
+                <SaladUI.Table.table_cell>{number}</SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell>{if result["id"], do: gettext("Создано №%{id}", id: result["id"]), else: gettext("Ошибка")}</SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell>{import_error(result["error"])}</SaladUI.Table.table_cell>
+              </SaladUI.Table.table_row>
+            </SaladUI.Table.table_body>
+          </RitmicaWeb.DataTable.table>
+        </.live_component>
       </div>
       <SaladUI.Button.button variant="outline" phx-click="retry" phx-target={@target} class="work-button work-outline">{gettext("Обновить состояние")}</SaladUI.Button.button>
     </div>

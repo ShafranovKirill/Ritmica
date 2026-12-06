@@ -60,24 +60,25 @@
                   options={[{gettext("Все категории"), ""} | options(@data.categories)]} />
                 <RitmicaWeb.FilterBar.select id="growth-audience-stage" name="stage" label={gettext("Этап")} value={@data.filters["stage"]}
                   options={[{gettext("Все этапы"), ""} | @stages]} />
+                <RitmicaWeb.FilterBar.customer_sort id="segment-customer-order" value={@params["sort"]} />
                 <SaladUI.Button.button class="work-button work-outline">{gettext("Показать клиентов")}</SaladUI.Button.button>
                 <.link patch={towards(@data)} class="work-inline-link">{gettext("Сбросить")}</.link>
               </RitmicaWeb.FilterBar.form>
               <p :if={@data.rows == []} class="work-empty">{gettext("По выбранным условиям клиентов нет.")}</p>
               <div :if={@data.rows != []} class="growth-table">
-                <SaladUI.Table.table>
+                <RitmicaWeb.DataTable.table>
                   <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Клиент")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Филиал")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Категория")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Этап")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
                   <SaladUI.Table.table_body>
                     <SaladUI.Table.table_row :for={client <- @data.rows}>
                       <SaladUI.Table.table_cell><.link navigate={client_path(@data, client, @params)} class="work-inline-link">{client.name}</.link></SaladUI.Table.table_cell>
-                      <SaladUI.Table.table_cell>{label(options(@data.branches), client.branch_id)}</SaladUI.Table.table_cell>
+                      <SaladUI.Table.table_cell><RitmicaWeb.TableLinks.entity kind={:branch} org={org} branch={client.branch_id} label={label(options(@data.branches), client.branch_id)} /></SaladUI.Table.table_cell>
                       <SaladUI.Table.table_cell>{category(@data.categories, client.category_id)}</SaladUI.Table.table_cell>
                       <SaladUI.Table.table_cell>{label(@stages, client.stage)}</SaladUI.Table.table_cell>
                     </SaladUI.Table.table_row>
                   </SaladUI.Table.table_body>
-                </SaladUI.Table.table>
+                </RitmicaWeb.DataTable.table>
               </div>
-              <.link :if={@data.next} patch={towards(@data, Map.put(Map.take(@params, @criteria_keys ++ ["segment"]), "after", @data.next))} class="work-inline-link">
+              <.link :if={@data.next} patch={towards(@data, Map.put(Map.take(@params, @criteria_keys ++ ["segment","sort"]), "after", @data.next))} class="work-inline-link">
                 {gettext("Следующая страница")}
               </.link>
             </SaladUI.Card.card>
@@ -113,16 +114,19 @@
             </RitmicaWeb.FilterBar.form>
             <p :if={@data.rules == []} class="work-empty">{gettext("Для выбранных клиентов скидок пока нет.")}</p>
             <div :if={@data.rules != []} class="growth-table">
-              <SaladUI.Table.table>
-                <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Правило")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Клиент")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Услуга")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Скидка")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Приоритет")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Совмещение")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
-                <SaladUI.Table.table_body>
-                  <SaladUI.Table.table_row :for={rule <- @data.rules}>
-                    <SaladUI.Table.table_cell>{rule.name}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{@data.names[rule.customer_id]}</SaladUI.Table.table_cell>
-                    <SaladUI.Table.table_cell>{label(options(@data.services), rule.service_id)}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{rule.percent}%</SaladUI.Table.table_cell>
-                    <SaladUI.Table.table_cell>{rule.priority}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{if rule.combinable, do: gettext("Да"), else: gettext("Нет")}</SaladUI.Table.table_cell>
-                  </SaladUI.Table.table_row>
-                </SaladUI.Table.table_body>
-              </SaladUI.Table.table>
+              <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="discount-rows" rows={@data.rules}
+                orders={[{"name", gettext("По названию"), &String.downcase(&1.name)}, {"priority", gettext("По приоритету"), &(-&1.priority)}]}>
+                <RitmicaWeb.DataTable.table>
+                  <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Правило")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Клиент")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Услуга")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Скидка")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Приоритет")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Совмещение")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
+                  <SaladUI.Table.table_body>
+                    <SaladUI.Table.table_row :for={rule <- page_rows}>
+                      <SaladUI.Table.table_cell>{rule.name}</SaladUI.Table.table_cell><SaladUI.Table.table_cell><.link navigate={client_path(@data, @data.customers[rule.customer_id], @params)} class="table-entity-link">{@data.customers[rule.customer_id].name}</.link></SaladUI.Table.table_cell>
+                      <SaladUI.Table.table_cell><RitmicaWeb.TableLinks.entity kind={:service} org={org} branch={@data.branch && @data.branch.id} id={rule.service_id} label={label(options(@data.services), rule.service_id)} /></SaladUI.Table.table_cell><SaladUI.Table.table_cell>{rule.percent}%</SaladUI.Table.table_cell>
+                      <SaladUI.Table.table_cell>{rule.priority}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{if rule.combinable, do: gettext("Да"), else: gettext("Нет")}</SaladUI.Table.table_cell>
+                    </SaladUI.Table.table_row>
+                  </SaladUI.Table.table_body>
+                </RitmicaWeb.DataTable.table>
+              </.live_component>
             </div>
           </SaladUI.Card.card>
 
@@ -165,19 +169,29 @@
             </SaladUI.Card.card>
             <SaladUI.Card.card class="work-card admin-card admin-stack">
               <h2>{gettext("Получатели")}</h2>
+              <RitmicaWeb.FilterBar.form id="campaign-result-filters" phx-change="filters">
+                <input type="hidden" name="campaign" value={campaign.id} />
+                <RitmicaWeb.FilterBar.select id="campaign-result-order" name="sort" label={gettext("Сортировка")} value={@params["sort"]}
+                  options={[{gettext("Сначала ранние"), ""}, {gettext("Сначала новые"), "newest"}]} />
+                <RitmicaWeb.FilterBar.select id="campaign-result-status" name="status" label={gettext("Статус")} value={@params["status"]}
+                  options={[{gettext("Все статусы"), ""} | Enum.map(CampaignRegistry.states(), &{status(&1), &1})]} />
+              </RitmicaWeb.FilterBar.form>
               <p :if={page.rows == []} class="work-empty">{gettext("Аудитория пуста.")}</p>
               <div :if={page.rows != []} class="growth-table">
-                <SaladUI.Table.table>
+                <RitmicaWeb.DataTable.table>
                   <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Клиент")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Состояние")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Причина пропуска")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
                   <SaladUI.Table.table_body>
-                    <SaladUI.Table.table_row :for={row <- page.rows}><SaladUI.Table.table_cell>№{row.customer_id}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_row :for={row <- page.rows}><SaladUI.Table.table_cell>
+                      <.link :if={row.customer_branch} navigate={client_path(@data, %{id: row.customer_id, branch_id: row.customer_branch}, @params)} class="table-entity-link">{row.customer_name}</.link>
+                      <span :if={!row.customer_branch}>№{row.customer_id}</span>
+                    </SaladUI.Table.table_cell>
                       <SaladUI.Table.table_cell><SaladUI.Badge.badge class="work-badge">{status(row.status)}</SaladUI.Badge.badge></SaladUI.Table.table_cell>
                       <SaladUI.Table.table_cell>{skip_reason(row.skip_reason)}</SaladUI.Table.table_cell>
                     </SaladUI.Table.table_row>
                   </SaladUI.Table.table_body>
-                </SaladUI.Table.table>
+                </RitmicaWeb.DataTable.table>
               </div>
-              <.link :if={page.next} patch={towards(@data, %{"campaign" => campaign.id, "after" => page.next})} class="work-inline-link">{gettext("Следующая страница")}</.link>
+              <.link :if={page.next} patch={towards(@data, Map.merge(Map.take(@params, ~w(sort status)), %{"campaign" => campaign.id, "after" => page.next}))} class="work-inline-link">{gettext("Следующая страница")}</.link>
             </SaladUI.Card.card>
           </section>
 
@@ -241,6 +255,8 @@
               <RitmicaWeb.FilterBar.form :if={@data.selected} id="growth-report-filters" phx-submit="filters">
                 <RitmicaWeb.FilterBar.select id="growth-report-filters-connection" name="connection" label={gettext("Подключение")} value={@data.selected.id}
                   options={Enum.map(@data.connections, &{gettext("№%{value1} · %{value2}", value1: &1.id, value2: if(&1.active, do: gettext("активно"), else: gettext("отключено"))), &1.id})} />
+                <RitmicaWeb.FilterBar.select :if={section == :conversions} id="growth-conversions-order" name="sort" label={gettext("Сортировка")} value={@params["sort"]}
+                  options={[{gettext("Сначала новые"), ""}, {gettext("Сначала ранние"), "oldest"}]} />
                 <RitmicaWeb.FilterBar.period id="growth-report-period" from_name="from" to_name="to"
                   from={@data.from} to={@data.to} time_zone={@data.zone} required />
                 <SaladUI.Button.button class="work-button work-outline">{gettext("Показать")}</SaladUI.Button.button>
@@ -256,17 +272,20 @@
               <p :if={!(@data.selected.active && @data.selected.direct_login)} class="work-hint">{gettext("Для загрузки нужно активное подключение Директа.")}</p>
               <p :if={@data.report.campaigns == []} class="work-empty">{gettext("За выбранный период данных нет.")}</p>
               <div :if={@data.report.campaigns != []} class="growth-table">
-                <SaladUI.Table.table>
-                  <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Кампания")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Записи")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Посещения")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Расходы")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Чистая выручка")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
-                  <SaladUI.Table.table_body>
-                    <SaladUI.Table.table_row :for={row <- @data.report.campaigns}>
-                      <SaladUI.Table.table_cell>{row.campaign_name || row.campaign_id || gettext("Без ID кампании")}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{row.confirmed}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{row.attended}</SaladUI.Table.table_cell>
-                      <SaladUI.Table.table_cell>{if is_nil(row.spend_minor), do: gettext("Нет данных"), else: booking_price(row.spend_minor, @data.report.currency)}</SaladUI.Table.table_cell>
-                      <% net = get_in(row.revenue, [@data.report.currency, :net_minor]) %>
-                      <SaladUI.Table.table_cell>{if is_nil(net), do: gettext("Нет данных"), else: booking_price(net, @data.report.currency)}</SaladUI.Table.table_cell>
-                    </SaladUI.Table.table_row>
-                  </SaladUI.Table.table_body>
-                </SaladUI.Table.table>
+                <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="campaign-rows" rows={@data.report.campaigns}
+                  orders={[{"bookings", gettext("Больше записей"), &(-&1.confirmed)}, {"spend", gettext("Сначала большие расходы"), &(-(&1.spend_minor || 0))}]}>
+                  <RitmicaWeb.DataTable.table>
+                    <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Кампания")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Записи")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Посещения")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Расходы")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Чистая выручка")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
+                    <SaladUI.Table.table_body>
+                      <SaladUI.Table.table_row :for={row <- page_rows}>
+                        <SaladUI.Table.table_cell>{row.campaign_name || row.campaign_id || gettext("Без ID кампании")}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{row.confirmed}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{row.attended}</SaladUI.Table.table_cell>
+                        <SaladUI.Table.table_cell>{if is_nil(row.spend_minor), do: gettext("Нет данных"), else: booking_price(row.spend_minor, @data.report.currency)}</SaladUI.Table.table_cell>
+                        <% net = get_in(row.revenue, [@data.report.currency, :net_minor]) %>
+                        <SaladUI.Table.table_cell>{if is_nil(net), do: gettext("Нет данных"), else: booking_price(net, @data.report.currency)}</SaladUI.Table.table_cell>
+                      </SaladUI.Table.table_row>
+                    </SaladUI.Table.table_body>
+                  </RitmicaWeb.DataTable.table>
+                </.live_component>
               </div>
               <div :for={job <- Enum.take(@data.imports, 5)} class="growth-row growth-heading">
                 <span>{gettext("Импорт №")}{job.id} · {job.starts_on} — {job.ends_on}</span>
@@ -278,17 +297,20 @@
               <h2>{gettext("Источники записи")}</h2>
               <p :if={@data.report.sources == []} class="work-empty">{gettext("Источников за выбранный период нет.")}</p>
               <div :if={@data.report.sources != []} class="growth-table">
-                <SaladUI.Table.table>
-                  <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Источник")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Канал")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("UTM-кампания")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Содержание")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Ключевое слово")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Записи")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
-                  <SaladUI.Table.table_body>
-                    <SaladUI.Table.table_row :for={row <- @data.report.sources}>
-                      <SaladUI.Table.table_cell>{row.tags["utm_source"] || "—"}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{row.tags["utm_medium"] || "—"}</SaladUI.Table.table_cell>
-                      <SaladUI.Table.table_cell>{row.tags["utm_campaign"] || row.campaign_id || "—"}</SaladUI.Table.table_cell>
-                      <SaladUI.Table.table_cell>{row.tags["utm_content"] || "—"}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{row.tags["utm_term"] || "—"}</SaladUI.Table.table_cell>
-                      <SaladUI.Table.table_cell>{row.confirmed}</SaladUI.Table.table_cell>
-                    </SaladUI.Table.table_row>
-                  </SaladUI.Table.table_body>
-                </SaladUI.Table.table>
+                <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="source-rows" rows={@data.report.sources}
+                  orders={[{"source", gettext("По источнику"), &(&1.tags["utm_source"] || "")}, {"bookings", gettext("Больше записей"), &(-&1.confirmed)}]}>
+                  <RitmicaWeb.DataTable.table>
+                    <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Источник")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Канал")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("UTM-кампания")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Содержание")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Ключевое слово")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Записи")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
+                    <SaladUI.Table.table_body>
+                      <SaladUI.Table.table_row :for={row <- page_rows}>
+                        <SaladUI.Table.table_cell>{row.tags["utm_source"] || "—"}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{row.tags["utm_medium"] || "—"}</SaladUI.Table.table_cell>
+                        <SaladUI.Table.table_cell>{row.tags["utm_campaign"] || row.campaign_id || "—"}</SaladUI.Table.table_cell>
+                        <SaladUI.Table.table_cell>{row.tags["utm_content"] || "—"}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{row.tags["utm_term"] || "—"}</SaladUI.Table.table_cell>
+                        <SaladUI.Table.table_cell>{row.confirmed}</SaladUI.Table.table_cell>
+                      </SaladUI.Table.table_row>
+                    </SaladUI.Table.table_body>
+                  </RitmicaWeb.DataTable.table>
+                </.live_component>
               </div>
             </SaladUI.Card.card>
             <Conversions.results :if={section == :conversions && @data[:conversions]} data={@data} params={@params} goals={@goals} />

@@ -249,6 +249,7 @@ defmodule RitmicaWeb.FinanceLive do
   defp load_section(section, org, branch, a) when section in [:passes, :certificates] do
     opts = %{
       branch_id: branch.id,
+      direction: if(a.params["sort"] == "newest", do: :desc, else: :asc),
       after_id: id(a.params["after"]) || 0,
       customer_id: id(a.params["customer"]),
       status: status(a.params["status"], localized_benefit_statuses())
@@ -301,7 +302,7 @@ defmodule RitmicaWeb.FinanceLive do
   defp command("filters", values, %{assigns: %{data: data, live_action: :finance}} = socket) do
     params =
       values
-      |> Map.take(~w(from until status customer source))
+      |> Map.take(~w(from until status customer source sort))
       |> Map.reject(fn {_, v} -> v == "" end)
       |> RitmicaWeb.PeriodFilters.preserve_clear(values, "from", "until")
 
@@ -486,7 +487,7 @@ defmodule RitmicaWeb.FinanceLive do
   def kind(:certificate), do: gettext("Сертификат")
 
   defp params_for(params),
-    do: Map.take(params, ~w(from until all_dates status customer source after))
+    do: Map.take(params, ~w(from until all_dates status customer source after sort))
 
   defp towards(data, params, extra \\ %{})
 

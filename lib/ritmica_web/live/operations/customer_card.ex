@@ -9,9 +9,10 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
   alias RitmicaWeb.{AdminFields, GrowthLive, NetworkWorkspace, OperationsLive}
   alias RitmicaWeb.OperationsLive.CustomerEditor
 
-  @crm_filters ~w(section branch name branch_id category_id stage segment after)
+  @crm_filters ~w(section branch name branch_id category_id stage segment after sort campaign status)
   @crm_keys Enum.map(@crm_filters, &("crm_" <> &1))
-  @return_keys ~w(q cursor tab before network_return) ++ @crm_keys
+  @return_keys ~w(q cursor sort tab before network_return network_source customer_history_return) ++
+                 @crm_keys
   @visit_keys Enum.map(@return_keys, &("client_" <> &1))
 
   def crm_keys, do: @crm_keys
@@ -51,6 +52,16 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
         do: {key, value}
   end
 
+  defp source_return(org, %{"network_source" => "records"} = params) do
+    if path = NetworkWorkspace.record_return(org, :records, params),
+      do: {path, gettext("К записям сети")}
+  end
+
+  defp source_return(org, %{"customer_history_return" => _} = params) do
+    if path = NetworkWorkspace.record_return(org, :customer_history, params),
+      do: {path, gettext("История по телефону")}
+  end
+
   defp source_return(org, params) do
     if path = NetworkWorkspace.record_return(org, :customers, params),
       do: {path, gettext("К клиентам сети")},
@@ -58,11 +69,14 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
   end
 
   defp crm_return(org, %{"crm_section" => section} = params)
-       when section in ["segments", "funnel"] do
+       when section in ["segments", "funnel", "loyalty", "campaigns"] do
     {section, label} =
-      if section == "segments",
-        do: {:segments, gettext("К сегменту")},
-        else: {:funnel, gettext("К воронке")}
+      case section do
+        "segments" -> {:segments, gettext("К сегменту")}
+        "funnel" -> {:funnel, gettext("К воронке")}
+        "loyalty" -> {:loyalty, gettext("К списку скидок")}
+        "campaigns" -> {:campaigns, gettext("К кампании")}
+      end
 
     if Keyword.has_key?(GrowthLive.crm_sections(org), section) do
       filters =

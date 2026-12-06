@@ -201,14 +201,6 @@ body.work-modal-open { overflow: hidden; }
   .work-context-link strong { font-size: .82rem; }
   .work-topbar .work-button { padding-inline: .55rem; min-height: 2.8rem; }
   .work-journal-header { align-items: start; }
-  .work-journal-results .work-table { display: block; }
-  .work-table thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
-  .work-table tbody { display: block; }
-  .work-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: .75rem; gap: .25rem .45rem; }
-  .work-table tbody tr + tr { border-top: 1px solid var(--border); }
-  .work-table td { padding: 0; border: 0; }
-  .work-table td:nth-child(2), .work-row-performer { grid-column: 1 / -1; }
-  .work-table td:nth-child(4) { grid-row: 1; grid-column: 2; text-align: right; }
   .work-row-performer { color: var(--muted); font-size: .85rem; }
   .work-row-action { grid-column: 2; }
   .work-row-action .work-button, .work-sheet .work-button { min-height: 2.8rem; }

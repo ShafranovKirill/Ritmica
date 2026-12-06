@@ -6,10 +6,3 @@
 #groups-screen .group-table td { overflow-wrap: anywhere; }
 #groups-screen .group-table .admin-actions { align-items: end; }
 #groups-screen :is(#group-date-preview, #group-replacement-preview, #group-cancellation) ul { padding-inline-start: 1.3rem; }
-@media (max-width: 650px) {
-  #groups-screen .group-table, #groups-screen .group-table :is(tbody, tr, td) { display: block; }
-  #groups-screen .group-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  #groups-screen .group-table tr { padding-block: .5rem; border-bottom: 1px solid var(--border); }
-  #groups-screen .group-table td { padding: .35rem 0; border: 0; }
-  #groups-screen .group-table td::before { display: block; content: attr(data-label); font-size: .75rem; color: var(--muted); }
-}

@@ -20,16 +20,16 @@
     <h3>{gettext("История визитов")}</h3>
     <p :if={@data.visits.rows == []}>{gettext("Записей пока нет.")}</p>
     <ul :if={@data.visits.rows != []} class="ops-items">
-      <li :for={%{booking: visit, performer: performer, zone: zone} <- @data.visits.rows}>
+      <li :for={%{booking: visit, performer: performer, performer_id: performer_id, zone: zone} <- @data.visits.rows}>
         <div>
-          <strong>{visit.terms["service_name"]}</strong>
-          <br />{time(visit.starts_at, zone)} · {performer} · {booking_status(visit)}
+          <strong><RitmicaWeb.TableLinks.entity kind={:service} org={org} branch={visit.branch_id} id={visit.service_id} label={visit.terms["service_name"]} /></strong>
+          <br />{time(visit.starts_at, zone)} · <RitmicaWeb.TableLinks.entity kind={:staff} org={org} branch={visit.branch_id} id={performer_id} label={performer} /> · {booking_status(visit)}
         </div>
         <.link
           navigate={visit_path(org.id, visit.id, client.id, @params)}
           class="work-button work-outline"
         >
-          {gettext("Открыть визит")}
+          {gettext("К записи")}
         </.link>
       </li>
     </ul>
@@ -89,7 +89,7 @@
       <ul class="ops-items">
         <li :for={entry <- Enum.reverse(@data.loyalty.entries)}>
           <div><strong>+{entry.points}</strong> · {entry.reason}<br />{time(entry.inserted_at, branch.time_zone)}</div>
-          <.link navigate={visit_path(org.id, entry.booking_id, client.id, @params)} class="work-inline-link">{gettext("Открыть визит")}</.link>
+          <.link navigate={visit_path(org.id, entry.booking_id, client.id, @params)} class="work-inline-link">{gettext("К записи")}</.link>
         </li>
       </ul>
     </SaladUI.Card.card>
