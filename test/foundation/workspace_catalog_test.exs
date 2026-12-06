@@ -50,13 +50,13 @@ defmodule Ritmica.WorkspaceCatalogTest do
 
     assert {:ok, network, _} =
              local
-             |> element("a", "Управлять услугами в организации")
+             |> element("#detail-service-#{s.service.id} a", "Изменить в сети")
              |> render_click()
              |> follow_redirect(conn)
 
     refute has_element?(network, "#editor-offering-#{a_offer.id}")
 
-    render_click(element(network, "#edit-service-#{s.service.id}"))
+    assert has_element?(network, "#service-edit-dialog #editor-service-#{s.service.id}")
 
     network
     |> form("#editor-service-#{s.service.id}", %{"name" => "Общий пилатес"})

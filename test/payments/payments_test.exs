@@ -580,6 +580,46 @@ defmodule Ritmica.PaymentsTest do
              Certificates.history(s.owner.id, s.org.id, card.id)
   end
 
+  test "explicit catalog coverage allows benefits from the original customer card in another branch",
+       %{s: s} do
+    actor = s.owner.id
+    org = s.org.id
+    assert {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:passes_and_gift_cards])
+
+    assert {:ok, east} =
+             Organizations.create_branch(actor, org, %{name: "East", time_zone: "Europe/Moscow"})
+
+    east_studio = %{s | branch: east}
+    trainer = performer(east_studio)
+    shift(east_studio, trainer)
+
+    benefits = [
+      {%{kind: :pass, name: "All branches", currency: "RUB"}, %{visits: 1}, []},
+      {%{kind: :certificate, name: "Selected branches", currency: "RUB", nominal_minor: 150_000},
+       %{expires_on: nil, partial: false, combine: false}, [s.branch.id, east.id]}
+    ]
+
+    [pass, card] =
+      for {attrs, terms, branches} <- benefits do
+        assert {:ok, [type]} =
+                 BenefitTypes.save(actor, org, nil, attrs.name, attrs, terms, branches, nil, :new)
+
+        assert {:ok, issued} =
+                 BenefitTypes.issue(actor, org, s.branch.id, attrs.name, type, s.customer.id, nil)
+
+        issued
+      end
+
+    assert {:ok, [booking]} =
+             Bookings.book(actor, org, "east-visit", s.customer.id, [
+               selection(east_studio, moment(east_studio, ~T[10:00:00]), trainer)
+             ])
+
+    assert {[%{id: pass_id}], [%{id: card_id}]} = Payments.visit_benefits(actor, org, booking)
+    assert pass_id == pass.id and card_id == card.id
+    assert {:ok, _} = Certificates.redeem(actor, org, "redeem", card.id, booking, 150_000)
+  end
+
   test "network templates issue only in the customer branch and confer no cross-branch coverage",
        %{s: s, trainer: trainer} do
     actor = s.owner.id

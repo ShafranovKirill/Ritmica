@@ -349,14 +349,15 @@ defmodule Ritmica.WorkplaceAccessTest do
     refute has_element?(view, "[role=combobox][aria-controls*=payment_status]")
   end
 
-  test "an owner opens the first network directly and switches networks from the sidebar" do
+  test "an owner opens a single branch directly and switches organizations from the sidebar" do
     s = studio("owner-entry")
     conn = staff_conn(s.owner, "owner-entry@example.test")
     organization = "/admin/organizations/#{s.org.id}"
     directory = "#{organization}/network/branches"
     overview = "#{organization}/network/overview"
 
-    assert {:error, {:redirect, %{to: ^directory}}} = live(conn, "/admin")
+    journal = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
+    assert {:error, {:redirect, %{to: ^journal}}} = live(conn, "/admin")
 
     second = add_branch(s, "Another branch")
     assert {:error, {:redirect, %{to: ^directory}}} = live(conn, "/admin")
@@ -364,18 +365,21 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert html =~ s.branch.name
     assert html =~ second.name
 
-    business(s.operator, "second-owner-entry", s.owner)
+    other = business(s.operator, "second-owner-entry", s.owner)
+    other_journal = "/admin/organizations/#{other.org.id}/branches/#{other.branch.id}/journal"
     assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:reports_and_payroll])
     assert {:error, {:redirect, %{to: ^overview}}} = live(conn, "/admin")
     assert {:ok, network, _} = live(conn, overview)
-
-    assert has_element?(
-             network,
-             "#work-branch-menu [data-workspace-network]",
-             "second-owner-entry"
-           )
-
     refute has_element?(network, "#work-branch-menu a", "К организациям")
+
+    network
+    |> element(
+      "#work-branch-menu a[data-workspace-organization='#{other.org.id}']",
+      other.org.name
+    )
+    |> render_click()
+
+    assert_redirect(network, other_journal)
   end
 
   test "an invitation shows only its authorized summary and reopens an accepted workplace" do

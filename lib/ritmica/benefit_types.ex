@@ -41,11 +41,11 @@ defmodule Ritmica.BenefitTypes do
   end
 
   def create(actor, org, key, attrs, terms),
-    do: save(actor, org, nil, key, attrs, terms, [], nil, :new)
+    do: save(actor, org, nil, key, attrs, terms, nil, nil, :new)
 
   def save(actor, org, branch, key, attrs, terms, targets, id, revision) do
     run(actor, org, if(branch, do: :edit_branch, else: :manage), fn member ->
-      with {:ok, ids} <- Ritmica.Catalog.BranchScope.targets(member, branch, targets),
+      with {:ok, ids} <- Ritmica.Catalog.BranchScope.targets(member, branch, targets || []),
            {:ok, record} <- editable(org, branch, id) do
         changeset =
           record
@@ -60,11 +60,22 @@ defmodule Ritmica.BenefitTypes do
 
         with {:ok, type} <- apply_action(changeset, :insert),
              {:ok, terms} <- validate_terms(actor, org, type, terms) do
+          payload =
+            if is_nil(targets),
+              do: {actor, attrs, terms},
+              else: {actor, branch, ids, id, revision, attrs, terms}
+
+          # An explicit all-branches selection is distinct from a legacy template.
+          terms =
+            if is_nil(branch) and targets == [],
+              do: Map.put(terms, "all_branches", true),
+              else: terms
+
           Command.run(
             org,
             "benefit_type.create",
             key,
-            {actor, branch, ids, id, revision, attrs, terms},
+            payload,
             fn ->
               with :ok <- Repo.check_revision(if(id, do: record), revision),
                    {:ok, item} <- Repo.insert_or_update(put_change(changeset, :terms, terms)),
@@ -106,13 +117,7 @@ defmodule Ritmica.BenefitTypes do
   end
 
   defp deliver(%Type{kind: :pass} = type, actor, org, key, customer, nil, nil) do
-    Passes.issue(
-      actor,
-      org,
-      key,
-      customer,
-      Map.put(pass_terms(type.terms), :branch_ids, type.branch_ids)
-    )
+    Passes.issue(actor, org, key, customer, pass_terms(type))
   end
 
   defp deliver(
@@ -125,12 +130,7 @@ defmodule Ritmica.BenefitTypes do
          renewed_from
        )
        when is_integer(price) and is_integer(store) do
-    terms =
-      Map.put(
-        Map.put(pass_terms(type.terms), :branch_ids, type.branch_ids),
-        :renewed_from_id,
-        renewed_from
-      )
+    terms = Map.put(pass_terms(type), :renewed_from_id, renewed_from)
 
     Payments.start_pass_sale(actor, org, key, customer, store, price, terms)
   end
@@ -142,18 +142,13 @@ defmodule Ritmica.BenefitTypes do
     terms = Map.new(fields, &{&1, type.terms[Atom.to_string(&1)]})
     terms = Map.put(terms, :expires_on, as_date(type.terms["expires_on"]))
 
-    Certificates.issue(
-      actor,
-      org,
-      key,
-      customer,
-      type.nominal_minor,
-      type.currency,
-      Map.merge(terms, %{
-        branch_ids: if(type.branch_ids == [], do: terms.branch_ids, else: type.branch_ids),
-        shared_catalog: true
-      })
-    )
+    terms =
+      case redemption_branches(type) do
+        nil -> terms
+        ids -> Map.merge(terms, %{branch_ids: ids, shared_catalog: true})
+      end
+
+    Certificates.issue(actor, org, key, customer, type.nominal_minor, type.currency, terms)
   end
 
   defp deliver(_, _, _, _, _, _, _), do: {:error, :sale_unavailable}
@@ -165,7 +160,11 @@ defmodule Ritmica.BenefitTypes do
 
   defp validate_terms(_, _, _, _), do: {:error, :invalid_input}
 
-  defp pass_terms(terms) do
+  defp redemption_branches(%Type{branch_ids: [_ | _] = ids}), do: ids
+  defp redemption_branches(%Type{terms: %{"all_branches" => true}}), do: []
+  defp redemption_branches(_), do: nil
+
+  defp pass_terms(%Type{terms: terms} = type) do
     expiry =
       case DateTime.from_iso8601(terms["expires_at"] || "") do
         {:ok, date, _} -> date
@@ -179,6 +178,12 @@ defmodule Ritmica.BenefitTypes do
       late_restore: terms["late_restore"],
       no_show_restore: terms["no_show_restore"]
     }
+    |> Map.merge(
+      case redemption_branches(type) do
+        nil -> %{}
+        ids -> %{branch_ids: ids}
+      end
+    )
   end
 
   defp as_date(value) do

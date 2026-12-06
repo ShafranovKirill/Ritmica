@@ -290,11 +290,11 @@ defmodule Ritmica.Certificates do
          "partial" => partial,
          "combine" => combine,
          "branch_ids" => Enum.sort(branches),
-         "shared_catalog" => attrs[:shared_catalog] == true,
          "service_ids" => Enum.sort(services),
          "minimum_minor" => min,
          "maximum_minor" => max
-       })}
+       })
+       |> Map.merge(if attrs[:shared_catalog] == true, do: %{"shared_catalog" => true}, else: %{})}
     else
       _ -> {:error, :invalid_certificate_policy}
     end

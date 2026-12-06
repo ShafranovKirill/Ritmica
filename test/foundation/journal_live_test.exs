@@ -306,43 +306,14 @@ defmodule Ritmica.JournalLiveTest do
     assert %{"view" => "day"} = read_grid.()
     render_patch(view, "#{path}?day=#{day}&staff=#{trainer.id}&view=day")
     assert %{"view" => "week", "day" => ^monday} = read_grid.()
-    assert has_element?(view, "details[id^=sidebar-staff-][open]")
-    assert has_element?(view, ".sidebar-person > a[aria-current=true]", trainer.name)
-    refute has_element?(view, ".sidebar-person > a[aria-current=true]", other.name)
+    assert has_element?(view, "#journal-staff-filter a[aria-current=true]", trainer.name)
+    refute has_element?(view, "#journal-staff-filter a[aria-current=true]", other.name)
     assert has_element?(view, "ritmica-calendar[data-journal*='staff=#{trainer.id}']")
-    render_patch(view, "#{path}?day=#{day}&view=week")
-    assert %{"view" => "day"} = read_grid.()
-
-    today = Ritmica.Scheduling.Calendar.local_date(DateTime.utc_now(), s.branch)
-
-    assert has_element?(
-             view,
-             ".sidebar-person > a[href*='day=#{day}'][href*='view=week']",
-             trainer.name
-           )
-
-    assert has_element?(
-             view,
-             "#staff-more-#{trainer.id}-menu a[href*='staff=#{trainer.id}'][href*='view=list']",
-             "Активность за сегодня"
-           )
-
-    render_patch(view, "#{path}?day=#{today}&staff=#{trainer.id}&view=list")
-    assert has_element?(view, ".sidebar-person > a[aria-current=true]", trainer.name)
-    assert has_element?(view, "ritmica-calendar[data-journal*='view=list']")
-
-    {:ok, employee_week, _} =
-      view
-      |> element(".sidebar-person > a", other.name)
-      |> render_click()
-      |> follow_redirect(conn)
-
-    assert has_element?(employee_week, ".sidebar-person > a[aria-current=true]", other.name)
-
-    assert has_element?(
-             employee_week,
-             "ritmica-calendar[data-week-start='#{Date.beginning_of_week(today)}']"
-           )
+    view |> element("a[aria-label='Сбросить выбор сотрудников']") |> render_click()
+    assert_patch(view, "#{path}?day=#{day}&view=day")
+    assert %{"day" => ^anchor, "view" => "day", "resources" => ^people} = read_grid.()
+    assert has_element?(view, "#journal-staff-filter a[aria-current=true]", "Все сотрудники")
+    refute has_element?(view, "a[aria-label='Сбросить выбор сотрудников']")
   end
 
   test "journal creation keeps the losing draft and relocation uses the visit revision" do

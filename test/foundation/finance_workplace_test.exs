@@ -128,7 +128,8 @@ defmodule Ritmica.FinanceWorkplaceTest do
            )
            |> render_submit() =~ "Pilates x 3"
 
-    assert {:ok, [template]} = BenefitTypes.list(actor, org)
+    assert {:ok, []} = BenefitTypes.list(actor, org)
+    assert {:ok, [%{owner_branch_id: ^branch} = template]} = BenefitTypes.list(actor, org, branch)
     issue_path = FinanceLive.path(org, :passes, branch, %{"new" => "issue"})
     assert {:ok, issue, _} = live(conn, issue_path)
 

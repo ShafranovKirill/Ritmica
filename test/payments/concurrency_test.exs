@@ -12,6 +12,7 @@ defmodule Ritmica.PaymentsConcurrencyTest do
     {s, pass, requests} =
       unboxed(fn ->
         s = studio("race-last-visit")
+        on_exit(fn -> unboxed(fn -> cleanup(s) end) end)
 
         {:ok, _} =
           Organizations.set_blocks(s.operator.id, s.org.id, [:passes_and_gift_cards])
@@ -66,8 +67,6 @@ defmodule Ritmica.PaymentsConcurrencyTest do
         requests = for t <- [~T[10:00:00], ~T[11:00:00]], do: selection(s, moment(s, t), trainer)
         {s, pass, requests}
       end)
-
-    on_exit(fn -> unboxed(fn -> cleanup(s) end) end)
 
     results =
       race(requests, fn request, n ->
@@ -127,6 +126,7 @@ defmodule Ritmica.PaymentsConcurrencyTest do
     {s, booking} =
       unboxed(fn ->
         s = studio("race-cash")
+        on_exit(fn -> unboxed(fn -> cleanup(s) end) end)
         trainer = performer(s)
         shift(s, trainer)
         {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:payments])
@@ -138,8 +138,6 @@ defmodule Ritmica.PaymentsConcurrencyTest do
 
         {s, id}
       end)
-
-    on_exit(fn -> unboxed(fn -> cleanup(s) end) end)
 
     results =
       race([:one, :two], fn _, n ->

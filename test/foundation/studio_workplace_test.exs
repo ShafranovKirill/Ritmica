@@ -215,7 +215,7 @@ defmodule Ritmica.StudioWorkplaceTest do
            |> Enum.sort() == [{~T[09:00:00], ~T[10:00:00]}, {~T[10:00:00], ~T[11:00:00]}]
   end
 
-  test "sidebar workdays saves several shifts and opens that employee's week" do
+  test "journal workdays saves several shifts and opens that employee's week" do
     s = studio("sidebar-workdays")
     person = performer(s)
     day = Date.beginning_of_month(s.day)
@@ -223,7 +223,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
     {:ok, view, _} = live(staff_conn(s.owner, "workdays@example.test"), "#{path}?day=#{day}")
 
-    view |> element("#staff-more-#{person.id}-add") |> render_click()
+    view |> element("#journal-staff-#{person.id}-#{day}-add") |> render_click()
     assert has_element?(view, "#staff-schedule-dialog", person.name)
 
     for date <- [day, next] do

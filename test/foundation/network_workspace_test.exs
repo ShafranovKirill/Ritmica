@@ -40,6 +40,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
     journal = JournalPaths.journal_path(a_id, second.id, %{})
     overview = NetworkWorkspace.path(a_id, :overview, second.id)
     directory = NetworkWorkspace.path(b_id, :branches, nil)
+    other_journal = JournalPaths.journal_path(b_id, b.branch.id, %{})
 
     assert {:ok, branch, _} = live(conn, journal)
     assert has_element?(branch, ~s(#work-branch-menu a[aria-label="Добавить филиал"]))
@@ -58,7 +59,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
 
     assert has_element?(
              branch,
-             ~s([data-workspace-panel="organizations"][hidden] a[href='#{directory}']),
+             ~s([data-workspace-panel="organizations"][hidden] a[href='#{other_journal}']),
              b.org.name
            )
 
