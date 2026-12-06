@@ -53,17 +53,16 @@
               </.link>
             </SaladUI.Card.card>
             <SaladUI.Card.card class="work-card admin-card admin-stack" aria-label={gettext("Аудитория сегмента")} role="region">
-              <form id="growth-audience" phx-submit="filters" class="finance-filters">
+              <RitmicaWeb.FilterBar.form id="growth-audience" phx-submit="filters">
                 <.field name="name" label={gettext("Имя")} value={@data.filters["name"]} maxlength="160" />
-                <.field name="branch_id" label={gettext("Филиал")} type="select" value={@data.filters["branch_id"]}
-                  options={[{gettext("Все доступные"), ""} | options(@data.branches)]} />
-                <.field name="category_id" label={gettext("Категория")} type="select" value={@data.filters["category_id"]}
+                <RitmicaWeb.FilterBar.branch name="branch_id" branches={@data.branches} value={@data.filters["branch_id"]} />
+                <RitmicaWeb.FilterBar.select id="growth-audience-category_id" name="category_id" label={gettext("Категория")} value={@data.filters["category_id"]}
                   options={[{gettext("Все категории"), ""} | options(@data.categories)]} />
-                <.field name="stage" label={gettext("Этап")} type="select" value={@data.filters["stage"]}
+                <RitmicaWeb.FilterBar.select id="growth-audience-stage" name="stage" label={gettext("Этап")} value={@data.filters["stage"]}
                   options={[{gettext("Все этапы"), ""} | @stages]} />
                 <SaladUI.Button.button class="work-button work-outline">{gettext("Показать клиентов")}</SaladUI.Button.button>
                 <.link patch={towards(@data)} class="work-inline-link">{gettext("Сбросить")}</.link>
-              </form>
+              </RitmicaWeb.FilterBar.form>
               <p :if={@data.rows == []} class="work-empty">{gettext("По выбранным условиям клиентов нет.")}</p>
               <div :if={@data.rows != []} class="growth-table">
                 <SaladUI.Table.table>
@@ -84,9 +83,9 @@
             </SaladUI.Card.card>
           </div>
 
-          <form :if={section == :funnel} id="growth-funnel-filter" phx-change="filters" class="work-card admin-card growth-mobile-filter">
-            <.field name="stage" label={gettext("Показать этап")} type="select" value={@data.mobile_stage} options={@stages} />
-          </form>
+          <RitmicaWeb.FilterBar.form :if={section == :funnel} id="growth-funnel-filter" phx-change="filters" class="work-card admin-card growth-mobile-filter">
+            <RitmicaWeb.FilterBar.select id="growth-funnel-filter-stage" name="stage" label={gettext("Показать этап")} value={@data.mobile_stage} options={@stages} />
+          </RitmicaWeb.FilterBar.form>
           <div :if={section == :funnel} class="growth-board" aria-label={gettext("Этапы воронки")}>
             <SaladUI.Card.card :for={{title, stage} <- @stages} class="work-card admin-card admin-stack" data-mobile-stage={stage == @data.mobile_stage && "active"}>
               <% clients = Map.get(@data.columns, stage, []) %>
@@ -108,10 +107,10 @@
 
           <SaladUI.Card.card :if={section == :loyalty} class="work-card admin-card admin-stack" aria-label={gettext("Персональные скидки")} role="region">
             <div class="growth-heading"><h2>{gettext("Персональные скидки")}</h2><span :if={branch} class="work-hint">{branch.name}</span></div>
-            <form id="growth-loyalty-filters" phx-submit="filters" class="finance-filters">
+            <RitmicaWeb.FilterBar.form id="growth-loyalty-filters" phx-submit="filters">
               <.field name="name" label={gettext("Имя клиента")} value={@params["name"]} maxlength="160" />
               <SaladUI.Button.button class="work-button work-outline">{gettext("Найти")}</SaladUI.Button.button>
-            </form>
+            </RitmicaWeb.FilterBar.form>
             <p :if={@data.rules == []} class="work-empty">{gettext("Для выбранных клиентов скидок пока нет.")}</p>
             <div :if={@data.rules != []} class="growth-table">
               <SaladUI.Table.table>
@@ -239,13 +238,13 @@
           <div :if={section in [:sources, :conversions]} class="admin-stack">
             <SaladUI.Card.card class="work-card admin-card admin-stack">
               <p :if={!@data.selected} class="work-empty">{gettext("Сначала настройте подключение.")}</p>
-              <form :if={@data.selected} id="growth-report-filters" phx-submit="filters" class="finance-filters">
-                <.field name="connection" type="select" label={gettext("Подключение")} value={@data.selected.id}
+              <RitmicaWeb.FilterBar.form :if={@data.selected} id="growth-report-filters" phx-submit="filters">
+                <RitmicaWeb.FilterBar.select id="growth-report-filters-connection" name="connection" label={gettext("Подключение")} value={@data.selected.id}
                   options={Enum.map(@data.connections, &{gettext("№%{value1} · %{value2}", value1: &1.id, value2: if(&1.active, do: gettext("активно"), else: gettext("отключено"))), &1.id})} />
-                <.field name="from" type="date" label={gettext("С даты")} value={@data.from} required />
-                <.field name="to" type="date" label={gettext("По дату")} value={@data.to} required />
+                <RitmicaWeb.FilterBar.period id="growth-report-period" from_name="from" to_name="to"
+                  from={@data.from} to={@data.to} time_zone={@data.zone} required />
                 <SaladUI.Button.button class="work-button work-outline">{gettext("Показать")}</SaladUI.Button.button>
-              </form>
+              </RitmicaWeb.FilterBar.form>
               <p :if={@data.report_error} class="work-alert" role="alert">{@data.report_error}</p>
             </SaladUI.Card.card>
             <SaladUI.Card.card :if={section == :sources && @data.report} class="work-card admin-card admin-stack">

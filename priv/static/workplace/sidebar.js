@@ -152,26 +152,11 @@ export const workspaceSwitcher = {
     const key = orgId => `ritmica:workspace:${actor}:${orgId}`;
     if (branch) sessionStorage.setItem(key(org), branch);
 
-    const options = [...this.el.querySelectorAll("[data-workspace-option]")];
-    const remembered = orgId => {
-      const id = sessionStorage.getItem(key(orgId));
-      return orgId === org ? options.find(link => link.dataset.workspaceOption === id) : null;
-    };
-
     for (const link of this.el.querySelectorAll("[data-workspace-network]")) {
       const url = new URL(link.dataset.networkPath, location.origin);
       const last = sessionStorage.getItem(key(link.dataset.workspaceNetwork));
       if (last && link.dataset.branchIds.split(" ").includes(last)) url.searchParams.set("branch", last);
       link.href = url.pathname + url.search;
-    }
-
-    const returnLink = this.el.closest(".work-shell").querySelector("[data-workspace-return]");
-    if (returnLink) {
-      const last = remembered(returnLink.dataset.workspaceReturn);
-      returnLink.href = last ? last.getAttribute("href") : returnLink.dataset.pickerPath;
-      returnLink.textContent = last
-        ? returnLink.dataset.returnLabel.replace("{branch}", () => last.dataset.name)
-        : returnLink.dataset.pickerLabel;
     }
   },
 

@@ -8,7 +8,7 @@
       class="work-card admin-card admin-stack"
     >
       <h2>{entry.customer} · {entry.service}</h2>
-      <form id="find-entry-slots" phx-submit="find-entry-slots" phx-target={@myself} class="admin-filters">
+      <RitmicaWeb.FilterBar.form id="find-entry-slots" phx-submit="find-entry-slots" phx-target={@myself}>
         <.field
           type="date"
           name="day"
@@ -19,7 +19,7 @@
           required
         />
         <SaladUI.Button.button class="work-button work-primary">{gettext("Найти время")}</SaladUI.Button.button>
-      </form>
+      </RitmicaWeb.FilterBar.form>
       <p :if={@searched? && @slots == []}>{gettext("На этот день свободных окон нет.")}</p>
       <p :if={match?({:error, _}, @data.recipient)} class="work-hint">
         {message(elem(@data.recipient, 1))}
@@ -56,11 +56,11 @@
       <p :if={suggested} class="work-hint" id="window-suggested-day">
         {gettext("День журнала уже прошёл. Ближайшая дата поиска —")} <time datetime={suggested}>{suggested}</time>.
       </p>
-      <form
+      <RitmicaWeb.FilterBar.form
         id="window-filters"
         phx-submit="find-windows"
         phx-target={@myself}
-        class="work-card admin-card admin-filters"
+        class="work-card"
       >
         <.field
           type="date"
@@ -69,23 +69,21 @@
           value={@draft["day"] || today(branch)}
           required
         />
-        <.field
-          type="select"
+        <RitmicaWeb.FilterBar.select id="window-filters-service_id"
           name="service_id"
           label={gettext("Услуга")}
           options={[{gettext("Выберите услугу"), ""} | options(@data.services)]}
           value={@draft["service_id"]}
           required
         />
-        <.field
-          type="select"
+        <RitmicaWeb.FilterBar.select id="window-filters-performer_id"
           name="performer_id"
           label={gettext("Исполнитель")}
           options={[{gettext("Любой"), ""} | options(@data.people)]}
           value={@draft["performer_id"]}
         />
         <SaladUI.Button.button class="work-button work-primary">{gettext("Найти окна")}</SaladUI.Button.button>
-      </form>
+      </RitmicaWeb.FilterBar.form>
       <p :if={@searched? && @slots == []} class="work-card work-empty">
         {gettext("На эту неделю свободных окон нет.")}
       </p>

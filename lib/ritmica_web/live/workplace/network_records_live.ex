@@ -6,7 +6,15 @@ defmodule RitmicaWeb.NetworkRecordsLive do
   import RitmicaWeb.JournalComponents, only: [local: 3, status_label: 1]
 
   alias Ritmica.{NetworkRecords, Organizations}
-  alias RitmicaWeb.{AdminFields, JournalPaths, NetworkWorkspace, OperationsLive, WorkplaceScope}
+
+  alias RitmicaWeb.{
+    AdminFields,
+    JournalPaths,
+    NetworkWorkspace,
+    OperationsLive,
+    PeriodFilters,
+    WorkplaceScope
+  }
 
   @impl true
   def mount(_, _, socket), do: {:ok, socket}
@@ -31,6 +39,11 @@ defmodule RitmicaWeb.NetworkRecordsLive do
           |> Map.reject(fn {_, value} -> value == "" end)
 
         if submitted == query do
+          query =
+            if visit_rows?(kind),
+              do: PeriodFilters.preserve_clear(query, filters, "starts_on", "ends_on"),
+              else: query
+
           query = NetworkWorkspace.record_params(kind, socket.assigns.params, query)
           {:noreply, push_patch(socket, to: NetworkWorkspace.path(org.id, kind, source, query))}
         else
@@ -60,14 +73,15 @@ defmodule RitmicaWeb.NetworkRecordsLive do
 
   defp refresh(%{assigns: %{actor: actor, params: params, live_action: kind}} = socket) do
     with {:ok, org, branches, branch, source} <- workspace(socket),
-         {result, error} when error != :forbidden <- read(actor, org.id, kind, params) do
+         effective = effective_filters(kind, params, branch || List.first(branches)),
+         {result, error} when error != :forbidden <- read(actor, org.id, kind, effective) do
       assign(socket,
         org: org,
         kind: kind,
         branch: branch,
         branches: branches,
         source: source,
-        filters: NetworkWorkspace.record_filters(kind, params),
+        filters: NetworkWorkspace.record_filters(kind, effective),
         result: result,
         error: error
       )
@@ -78,6 +92,17 @@ defmodule RitmicaWeb.NetworkRecordsLive do
   rescue
     DBConnection.ConnectionError -> socket |> unavailable() |> assign(error: :offline)
   end
+
+  defp effective_filters(kind, params, branch) when kind in [:records, :customer_history],
+    do:
+      PeriodFilters.default(
+        params,
+        (branch && branch.time_zone) || "Etc/UTC",
+        "starts_on",
+        "ends_on"
+      )
+
+  defp effective_filters(_, params, _), do: params
 
   defp read(actor, org, kind, params) do
     case NetworkRecords.list(actor, org, kind, params) do
@@ -143,13 +168,13 @@ defmodule RitmicaWeb.NetworkRecordsLive do
     NetworkWorkspace.record_origin(
       assigns.kind,
       assigns.source,
-      assigns.params,
+      Map.merge(assigns.params, assigns.filters),
       assigns.result.page
     )
   end
 
   defp export_path(assigns) do
-    query = NetworkWorkspace.record_filters(assigns.kind, assigns.params)
+    query = assigns.filters
     path = "/admin/organizations/#{assigns.org.id}/network/#{assigns.kind}/export"
     if query == %{}, do: path, else: path <> "?" <> Plug.Conn.Query.encode(query)
   end

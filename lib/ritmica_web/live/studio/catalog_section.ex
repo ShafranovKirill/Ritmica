@@ -28,11 +28,23 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
   attr(:context, :map, required: true)
   def section(assigns), do: catalog_section(assigns)
 
-  def load_network(actor, org, params) do
+  def load_network(actor, org, params, location) do
     with {:ok, categories} <- Catalog.list_categories(actor, org),
          {:ok, services} <- Catalog.list_services(actor, org),
          {:ok, assignments} <- Assignments.list(actor, org, :service) do
-      {:ok, Map.merge(filter(services, categories, params), %{assignments: assignments})}
+      catalog = filter(services, categories, params)
+
+      filtered =
+        if location,
+          do: Enum.filter(catalog.filtered, &(location.id in Map.get(assignments, &1.id, []))),
+          else: catalog.filtered
+
+      {:ok,
+       Map.merge(catalog, %{
+         assignments: assignments,
+         filtered: filtered,
+         location: location && location.id
+       })}
     end
   end
 

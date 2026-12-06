@@ -1,24 +1,16 @@
 <section class="admin-stack">
   <% network = @data.action == :network_services %>
   <% online = :online_booking in @data.org.enabled_blocks %>
-  <form
+  <RitmicaWeb.FilterBar.form
     :if={network || @data.branch}
     id="studio-service-filters"
     phx-change="filters"
     phx-submit="filters"
-    class="admin-filters"
     data-admin-filter
   >
-    <.field
-      :if={!network}
-      type="select"
-      name="branch"
-      label={gettext("Филиал")}
-      options={options(@data.branches)}
-      value={@data.branch.id}
-    />
-    <.field
-      type="select"
+    <RitmicaWeb.FilterBar.branch :if={!network} branches={@data.branches} value={@data.branch.id} include_all={false} />
+    <RitmicaWeb.FilterBar.branch :if={network} name="location" branches={@data.branches} value={@data.location} />
+    <RitmicaWeb.FilterBar.select id="studio-service-filters-category"
       name="category"
       label={gettext("Категория")}
       options={[{gettext("Все категории"), ""} | options(@data.categories)]}
@@ -31,7 +23,7 @@
       value={@data.query}
       phx-debounce="300"
     />
-  </form>
+  </RitmicaWeb.FilterBar.form>
   <div :if={network} class="admin-columns">
     <SaladUI.Card.card class="work-card admin-card admin-stack">
       <h2>{gettext("Категории")}</h2>

@@ -181,7 +181,16 @@ defmodule RitmicaWeb.StudioLive do
          true <- allowed_section?(org, section, action),
          {:ok, branches} <- Organizations.list_branches(actor, org_id),
          {:ok, branch} <- choose(branches, params["branch"], action),
-         {:ok, details} <- load_section(actor, org_id, section, branch, params, action) do
+         {:ok, location} <- catalog_location(action, branches, params["location"]),
+         {:ok, details} <-
+           load_section(
+             actor,
+             org_id,
+             section,
+             branch,
+             Map.put(params, "location", location),
+             action
+           ) do
       {:ok,
        Map.merge(details, %{
          org: org,
@@ -224,6 +233,11 @@ defmodule RitmicaWeb.StudioLive do
   defp choose(items, nil, _), do: {:ok, List.first(items)}
   defp choose(items, raw, _), do: Access.found(Enum.find(items, &(&1.id == id(raw))))
 
+  defp catalog_location(:network_services, branches, raw) when raw not in [nil, ""],
+    do: Access.found(NetworkWorkspace.source(branches, raw))
+
+  defp catalog_location(_, _, _), do: {:ok, nil}
+
   defp load_section(actor, org, "team", _, _, :network_team), do: TeamSection.load(actor, org)
 
   defp load_section(actor, org, "payments", _, _, :network_payments),
@@ -233,7 +247,7 @@ defmodule RitmicaWeb.StudioLive do
     do: ScheduleSection.load(actor, org, branch, params)
 
   defp load_section(actor, org, "services", _, params, :network_services),
-    do: CatalogSection.load_network(actor, org, params)
+    do: CatalogSection.load_network(actor, org, params, params["location"])
 
   defp load_section(actor, org, "services", branch, params, _),
     do: CatalogSection.load_branch(actor, org, branch, params)
@@ -274,6 +288,10 @@ defmodule RitmicaWeb.StudioLive do
          %{assigns: %{data: data, live_action: :network_services}} = socket
        ) do
     query = %{"q" => search(params["q"]), "category" => id(params["category"]) || ""}
+
+    query =
+      if location = id(params["location"]), do: Map.put(query, "location", location), else: query
+
     branch = NetworkWorkspace.return_context(data.branch, socket.assigns.params)
 
     {:noreply,

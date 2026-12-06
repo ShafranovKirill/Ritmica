@@ -306,7 +306,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
     assert_patch(ledger, cash_path)
     assert has_element?(ledger, "#finance-row-#{refund.id}")
     assert {:ok, _, empty} = live(conn, FinanceLive.path(org, :cash, branch2.id))
-    assert empty =~ "В реестре пока нет записей"
+    assert empty =~ "По выбранным параметрам записей нет"
 
     operator_conn = work_conn(s.operator, "finance-operator@example.test", "operator")
     stores = "/operator/organizations/#{org}/payment-stores"

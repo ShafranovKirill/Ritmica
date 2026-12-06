@@ -1,0 +1,111 @@
+.work-filter-bar { position: relative; min-width: 0; margin: 0; }
+.work-filter-bar.work-card:not(.admin-card) { padding: .8rem; }
+.work-filter-bar > .work-hint { margin: .55rem 0 0; }
+.work-filter-row {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .65rem .8rem;
+  min-width: 0;
+}
+.work-filter-row > .work-field { flex: 1 1 12rem; max-width: 20rem; }
+.work-filter-select, .work-filter-period { position: relative; }
+.work-filter-select-trigger, .work-filter-period-trigger {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  width: 100%;
+  min-height: 2.55rem;
+  padding: .43rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: start;
+  cursor: pointer;
+}
+.work-filter-select-trigger:hover, .work-filter-period-trigger:hover { border-color: var(--muted); }
+.work-filter-select-trigger .select-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.work-filter-select-trigger .select-value::before { content: attr(data-content); }
+.work-filter-select-trigger > span:last-child {
+  flex: none;
+  height: .45rem;
+  width: .45rem;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  margin: -.2rem .15rem 0 auto;
+  transform: rotate(45deg);
+}
+.work-filter-select[data-state=open] .work-filter-select-trigger > span:last-child { transform: rotate(225deg); }
+.work-filter-period-trigger svg { flex: none; color: var(--muted); }
+.work-filter-period-trigger svg:last-child { margin-inline-start: auto; }
+.work-filter-period-trigger[aria-expanded=true] svg:last-child,
+[data-period-custom-toggle][aria-expanded=true] svg { transform: rotate(180deg); }
+
+.work-filter-select-list, .work-filter-period-panel {
+  position: absolute;
+  z-index: 15;
+  inset: calc(100% + .35rem) 0 auto;
+  max-height: min(28rem, 60dvh);
+  overflow: auto;
+  padding: .3rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 .45rem 1.25rem rgb(0 0 0 / 12%);
+}
+.work-filter-select[data-state=closed] .work-filter-select-list,
+.work-filter-period-panel[data-state=closed] { display: none; }
+.work-filter-select-option, .work-filter-period-option {
+  position: relative;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: .4rem .65rem;
+  border: 0;
+  border-radius: .45rem;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.work-filter-select-option > div, .work-filter-select-option > span:not(:last-child) { display: none; }
+.work-filter-select .work-filter-select-option input[type=radio] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  opacity: 0;
+}
+.work-filter-select-option:hover, .work-filter-select-option:focus-within,
+.work-filter-period-option:hover, .work-filter-period-option:focus-visible { background: var(--background); }
+.work-filter-period-option:focus-visible, .work-filter-select-option:focus-within { outline: 2px solid var(--focus); outline-offset: -2px; }
+.work-filter-period-option[aria-pressed=true], .work-filter-select-option[aria-selected=true] { background: var(--hover); color: var(--ink); font-weight: 650; }
+.work-filter-period-option[data-period-from][aria-pressed=true]::after, .work-filter-select-option[aria-selected=true]::after {
+  content: "";
+  width: .42rem;
+  height: .75rem;
+  margin-inline: .35rem .2rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.work-filter-period-dates { display: grid; gap: .65rem; padding: .5rem .65rem .65rem; }
+.work-filter-period-dates[hidden] { display: none; }
+.work-filter-period-done { justify-self: end; }
+.work-filter-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+@media (max-width: 600px) {
+  .work-filter-row > .work-field { flex-basis: 100%; max-width: none; }
+}

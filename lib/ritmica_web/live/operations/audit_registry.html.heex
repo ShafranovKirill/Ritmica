@@ -1,15 +1,8 @@
 <SaladUI.Card.card class="work-card admin-card admin-stack">
   <% %{org: org, branch: branch} = @data %>
-  <form id="audit-filter" phx-submit="filter" class="admin-filters">
-    <.field type="date" name="from" label={gettext("С даты (UTC)")} value={@params["from"]} />
-    <.field type="date" name="to" label={gettext("По дату (UTC)")} value={@params["to"]} />
-    <.field
-      type="select"
-      name="branch"
-      label={gettext("Филиал")}
-      options={[{gettext("Все"), ""} | options(@data.branches)]}
-      value={@params["filter_branch"]}
-    />
+  <RitmicaWeb.FilterBar.form id="audit-filter" phx-submit="filter">
+    <RitmicaWeb.FilterBar.period id="audit-period" from_name="from" to_name="to" from={@params["from"]} to={@params["to"]} utc />
+    <RitmicaWeb.FilterBar.branch branches={@data.branches} value={@params["filter_branch"]} />
     <.field
       type="number"
       name="actor"
@@ -24,7 +17,7 @@
       value={@params["action"]}
     />
     <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Применить")}</SaladUI.Button.button>
-  </form>
+  </RitmicaWeb.FilterBar.form>
   <p :if={@data.audit.rows == []}>{gettext("Операций по выбранным условиям нет.")}</p>
   <ul class="ops-items">
     <li :for={entry <- @data.audit.rows} id={"operation-#{entry.source}-#{entry.id}"}>

@@ -1,27 +1,19 @@
 <section class="admin-stack">
   <p :if={@status} class="work-alert" role="status">{@status}</p>
-  <form
+  <RitmicaWeb.FilterBar.form
     id="studio-schedule-filters"
     phx-change="filters"
-    class="admin-filters"
     data-admin-filter
   >
-    <.field
-      type="select"
-      name="branch"
-      label={gettext("Филиал")}
-      options={options(@data.branches)}
-      value={@data.branch.id}
-    />
-    <.field
-      type="select"
+    <RitmicaWeb.FilterBar.branch branches={@data.branches} value={@data.branch.id} include_all={false} />
+    <RitmicaWeb.FilterBar.select id="studio-schedule-filters-performer"
       name="performer"
       label={gettext("Исполнитель")}
       options={[{gettext("Выберите исполнителя"), ""} | options(@data.performers)]}
       value={@data.performer && @data.performer.id}
     />
     <.field name="day" label={gettext("Дата")} type="date" value={@data.day} />
-  </form>
+  </RitmicaWeb.FilterBar.form>
   <div class="admin-actions">
     <.link
       navigate={"/admin/organizations/#{@data.org.id}/branches/#{@data.branch.id}/work-schedule?date=#{@data.day}"}

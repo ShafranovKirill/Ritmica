@@ -16,14 +16,8 @@
         {label}
       </.link>
     </nav>
-    <form id="groups-period" phx-submit="period" class="admin-filters">
-      <.field
-        name="branch"
-        label={gettext("Филиал")}
-        type="select"
-        options={options(@data.branches)}
-        value={@data.branch.id}
-      />
+    <RitmicaWeb.FilterBar.form id="groups-period" phx-submit="period">
+      <RitmicaWeb.FilterBar.branch branches={@data.branches} value={@data.branch.id} include_all={false} />
       <.field name="day" label={gettext("Неделя")} type="date" value={@data.day} required />
       <SaladUI.Button.button
         variant="outline"
@@ -32,7 +26,7 @@
       >
         {gettext("Показать")}
       </SaladUI.Button.button>
-    </form>
+    </RitmicaWeb.FilterBar.form>
   </div>
   <p class="work-hint">
     {Elixir.Calendar.strftime(@data.day, "%d.%m.%Y")} – {Elixir.Calendar.strftime(

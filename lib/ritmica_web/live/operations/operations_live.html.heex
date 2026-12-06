@@ -34,7 +34,7 @@
         class="admin-stack"
       >
         <div class="admin-heading ops-client-toolbar">
-          <form id="customer-search" phx-change="search" phx-submit="search">
+          <RitmicaWeb.FilterBar.form id="customer-search" phx-change="search" phx-submit="search">
             <.field
               name="query"
               label={gettext("Найти клиента")}
@@ -44,7 +44,7 @@
               placeholder={if contacts?(org), do: gettext("Имя или полный телефон"), else: gettext("Имя")}
               phx-debounce="300"
             />
-          </form>
+          </RitmicaWeb.FilterBar.form>
           <div class="admin-actions">
             <.link
               :if={@data.exchange?}
@@ -121,7 +121,7 @@
       <section :if={section == :waitlist} class="admin-stack">
         <details class="work-card admin-card admin-detail" id="add-wait-entry">
           <summary>{gettext("Добавить запрос")}</summary>
-          <form id="wait-customer-search" phx-change="search" phx-submit="search">
+          <RitmicaWeb.FilterBar.form id="wait-customer-search" phx-change="search" phx-submit="search">
             <.field
               name="query"
               label={gettext("Найти клиента в филиале")}
@@ -130,7 +130,7 @@
               phx-debounce="300"
               maxlength="160"
             />
-          </form>
+          </RitmicaWeb.FilterBar.form>
           <form
             id="wait-entry-form"
             data-admin-editor

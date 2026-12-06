@@ -4,10 +4,10 @@ defmodule RitmicaWeb.ReportWorkspace do
 
   use Phoenix.Component
   import Phoenix.LiveView, only: [push_patch: 2, push_navigate: 2, redirect: 2]
-  import RitmicaWeb.AdminFields, only: [field: 1, id: 1, options: 1, booking_price: 2]
+  import RitmicaWeb.AdminFields, only: [id: 1, options: 1, booking_price: 2]
 
   alias Ritmica.{Organizations, Reports, Workplace}
-  alias RitmicaWeb.NetworkWorkspace
+  alias RitmicaWeb.{FilterBar, NetworkWorkspace}
 
   defp localized_sections(),
     do: [
@@ -221,11 +221,11 @@ defmodule RitmicaWeb.ReportWorkspace do
         do: List.first(context.branches),
         else: context.branch
 
-    today = local_today(date_branch)
+    today = date_branch |> local_today() |> Date.to_iso8601()
 
     default = %{
-      "starts_on" => to_string(Date.beginning_of_month(today)),
-      "ends_on" => to_string(today)
+      "starts_on" => today,
+      "ends_on" => today
     }
 
     period = text_fields(params, @period_keys)
@@ -272,6 +272,12 @@ defmodule RitmicaWeb.ReportWorkspace do
   def local_today(branch), do: Ritmica.Scheduling.Calendar.local_date(DateTime.utc_now(), branch)
 
   def filters(params, socket, %{section: section} = context) do
+    params =
+      case params["branches"] do
+        ["current"] -> Map.put(params, "branches", socket.assigns.params["branches"])
+        _ -> params
+      end
+
     with {:ok, branch} <- filter_branch(section, context, params),
          {:ok, _, _} <- dates(params),
          :ok <- validate_branches(section, params, context) do
@@ -282,7 +288,7 @@ defmodule RitmicaWeb.ReportWorkspace do
         )
 
       filters =
-        if network_report?(section),
+        if network_report?(section) && params["branches"] != ["all"],
           do: Map.put(filters, "branches", params["branches"]),
           else: filters
 
@@ -310,6 +316,10 @@ defmodule RitmicaWeb.ReportWorkspace do
   defp filter_branch(_, context, params),
     do: select_branch(context.branches, params["branch"] || "")
 
+  defp validate_branches(section, %{"branches" => ["all"]}, %{branches: [_ | _]})
+       when section in @network_reports,
+       do: :ok
+
   defp validate_branches(section, params, context) when section in @network_reports do
     ids = selected_ids(context, params)
     allowed = MapSet.new(context.branches, & &1.id)
@@ -322,6 +332,26 @@ defmodule RitmicaWeb.ReportWorkspace do
   defp validate_branches(_, _, _), do: :ok
 
   def network_report?(section), do: section in @network_reports
+
+  defp branch_choice(data, params) do
+    ids = params["branches"] |> List.wrap() |> MapSet.new(&id/1)
+    allowed = MapSet.new(data.branches, & &1.id)
+
+    case MapSet.to_list(ids) do
+      [branch] ->
+        if MapSet.member?(allowed, branch), do: {branch, []}, else: {"all", []}
+
+      [_, _ | _] ->
+        if ids != allowed and MapSet.subset?(ids, allowed) do
+          {"current", [{gettext("Текущий выбор · %{count}", count: MapSet.size(ids)), "current"}]}
+        else
+          {"all", []}
+        end
+
+      _ ->
+        {"all", []}
+    end
+  end
 
   def message(:invalid_period),
     do:
@@ -397,39 +427,32 @@ defmodule RitmicaWeb.ReportWorkspace do
 
   def filter_form(assigns) do
     ~H"""
-          <% network = network_report?(@section) %>
-          <% available = if network, do: @data.branches != [], else: @branch != nil %>
-          <p :if={!available && @section != :payroll_rules} class="work-empty">{gettext("Нет доступных филиалов.")}</p>
-          <form :if={available && @section != :payroll_rules} id="report-filters" phx-submit="filters" class="work-card admin-card admin-stack">
-            <% filters = if @section == :payroll_calculation, do: @data.filters, else: Map.merge(@data.filters, @draft) %>
-            <div class="report-filters">
-              <.field :if={!network} name="branch" label={gettext("Филиал")} type="select"
-                value={filters["branch"] || @branch.id} options={options(@data.branches)} required />
-              <.field :if={@section == :staff_analytics} name="performer" label={gettext("Сотрудник")} type="select"
-                value={@draft["performer"] || @params["performer"] || ""}
-                options={[{gettext("Все сотрудники"), ""} | options(get_in(@data, [:content, :performers]) || [])]} />
-              <.field :if={@section != :payroll_calculation} label={gettext("С")} name="starts_on" type="date" value={filters["starts_on"]} required />
-              <.field :if={@section != :payroll_calculation} label={gettext("По")} name="ends_on" type="date" value={filters["ends_on"]} required />
-              <input :for={key <- (if @section == :payroll_calculation, do: ["starts_on", "ends_on"], else: [])}
-                type="hidden" name={key} value={filters[key]} />
-              <RitmicaWeb.WorkplaceControls.loading class="report-loading" label={gettext("Обновление отчёта")} />
-              <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Загружаем…")}>
-                {if @section == :payroll_calculation, do: gettext("Выбрать филиал"), else: gettext("Показать")}
-              </SaladUI.Button.button>
-            </div>
-            <fieldset :if={network} class="report-branches">
-              <legend>{gettext("Филиалы")}</legend>
-              <SaladUI.Label.label :for={item <- @data.branches} class="report-branch-option">
-                <RitmicaWeb.WorkplaceControls.checkbox name="branches[]" value={item.id}
-                  checked={item.id in selected_ids(@data, Map.merge(@params, @draft))} />
-                {item.name}
-              </SaladUI.Label.label>
-            </fieldset>
-            <p class="work-hint">
-              {if network, do: gettext("Период считается по местному времени каждого филиала."), else: gettext("Часовой пояс филиала · %{branch_time_zone}", branch_time_zone: @branch.time_zone)}
-            </p>
-          </form>
-
+    <% network = network_report?(@section) %>
+    <% available = if network, do: @data.branches != [], else: @branch != nil %>
+    <p :if={!available && @section != :payroll_rules} class="work-empty">{gettext("Нет доступных филиалов.")}</p>
+    <FilterBar.form :if={available && @section != :payroll_rules} id="report-filters" phx-submit="filters" class="work-card">
+      <% filters = if @section == :payroll_calculation, do: @data.filters, else: Map.merge(@data.filters, @draft) %>
+      <% {choice, extra_options} = branch_choice(@data, Map.merge(@params, @draft)) %>
+      <FilterBar.branch :if={network} name="branches[]" branches={@data.branches}
+        value={choice} all_value="all" extra_options={extra_options} required />
+      <FilterBar.branch :if={!network} branches={@data.branches}
+        value={filters["branch"] || @branch.id} include_all={false} required />
+      <FilterBar.period :if={@section != :payroll_calculation} id="report-period"
+        from={filters["starts_on"]} to={filters["ends_on"]}
+        time_zone={if network, do: hd(@data.branches).time_zone, else: @branch.time_zone} required />
+      <RitmicaWeb.FilterBar.select id="report-filters-performer" :if={@section == :staff_analytics} name="performer" label={gettext("Сотрудник")}
+        value={@draft["performer"] || @params["performer"] || ""}
+        options={[{gettext("Все сотрудники"), ""} | options(get_in(@data, [:content, :performers]) || [])]} />
+      <input :for={key <- (if @section == :payroll_calculation, do: ["starts_on", "ends_on"], else: [])}
+        type="hidden" name={key} value={filters[key]} />
+      <RitmicaWeb.WorkplaceControls.loading class="report-loading" label={gettext("Обновление отчёта")} />
+      <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Загружаем…")}>
+        {if @section == :payroll_calculation, do: gettext("Выбрать филиал"), else: gettext("Показать")}
+      </SaladUI.Button.button>
+      <:note :if={!network}>
+        {gettext("Часовой пояс филиала · %{branch_time_zone}", branch_time_zone: @branch.time_zone)}
+      </:note>
+    </FilterBar.form>
     """
   end
 end

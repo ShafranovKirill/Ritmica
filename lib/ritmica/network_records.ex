@@ -18,7 +18,7 @@ defmodule Ritmica.NetworkRecords do
 
   def filter_keys(:records), do: ~w(location starts_on ends_on status)
   def filter_keys(:customers), do: ~w(location customer_name customer_phone)
-  def filter_keys(:customer_history), do: ~w(location)
+  def filter_keys(:customer_history), do: ~w(location starts_on ends_on)
 
   def list(actor, org, kind, params) do
     Access.run(actor, org, :manage, fn member ->
@@ -102,7 +102,7 @@ defmodule Ritmica.NetworkRecords do
         |> at_location(location)
         |> where([b], b.customer_id in subquery(customer_ids))
 
-      {:ok, query}
+      visit_period(query, member, location, params)
     end
   end
 
@@ -110,14 +110,18 @@ defmodule Ritmica.NetworkRecords do
     query = member |> Journal.scoped_bookings() |> at_location(location)
 
     with {:ok, query} <- status_filter(query, Map.get(params, "status", "")) do
-      date_filter(
-        query,
-        member,
-        location,
-        Map.get(params, "starts_on", ""),
-        Map.get(params, "ends_on", "")
-      )
+      visit_period(query, member, location, params)
     end
+  end
+
+  defp visit_period(query, member, location, params) do
+    date_filter(
+      query,
+      member,
+      location,
+      Map.get(params, "starts_on", ""),
+      Map.get(params, "ends_on", "")
+    )
   end
 
   defp optional_customer_filter(query, _member, _kind, value) when value in [nil, ""],

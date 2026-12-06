@@ -31,15 +31,10 @@ defmodule Ritmica.NetworkWorkspaceTest do
 
     assert has_element?(branch, ~s([data-workspace-panel="branches"] h2), a.org.name)
     assert has_element?(branch, ~s(button[data-workspace-show="organizations"]), "Сменить")
-    refute has_element?(branch, "#work-branch-menu a[href='#{overview}']")
-
     settings = NetworkWorkspace.path(a_id, :settings, second.id)
 
-    assert has_element?(
-             branch,
-             "#work-branch-menu a[href='#{settings}']",
-             "Общие настройки"
-           )
+    settings_entry = element(branch, "#work-branch-menu a[href='#{overview}']", "Общие настройки")
+    refute has_element?(branch, "#work-branch-menu a[href='#{settings}']")
 
     assert has_element?(branch, "#work-branch-menu a[href='#{journal}']", second.name)
     refute has_element?(branch, "#work-branch-menu [data-workspace-option='#{b.branch.id}']")
@@ -58,8 +53,17 @@ defmodule Ritmica.NetworkWorkspaceTest do
 
     assert has_element?(branch, ~s(button[data-workspace-show="branches"]), "Назад")
     refute has_element?(branch, "#work-branch-menu a[href='/operator']")
+    render_click(settings_entry)
+    assert_redirect(branch, overview)
     assert {:ok, report, _} = live(conn, overview)
-    assert has_element?(report, "header a[href='#{journal}']")
+    assert has_element?(report, "header h1", "Сводка")
+    today = RitmicaWeb.ReportWorkspace.local_today(a.branch) |> Date.to_iso8601()
+    assert has_element?(report, "#report-period [data-period-value]", "Сегодня")
+    assert has_element?(report, ~s(#report-period input[name=starts_on][value="#{today}"]))
+    assert has_element?(report, ~s(#report-period input[name=ends_on][value="#{today}"]))
+    refute has_element?(report, "header a[href='#{journal}']")
+    assert has_element?(report, "#work-branch-menu a[href='#{journal}']", second.name)
+    assert has_element?(report, "#work-sidebar-nav a[href='#{settings}']", "Настройки")
     assert has_element?(report, "#report-network tbody tr", a.branch.name)
     assert has_element?(report, "#report-network tbody tr", second.name)
     assert has_element?(report, "#report-network tfoot", "Нет данных")
@@ -74,11 +78,12 @@ defmodule Ritmica.NetworkWorkspaceTest do
 
     foreign_source = NetworkWorkspace.path(a_id, :overview, b.branch.id)
     assert {:ok, safe, _} = live(conn, foreign_source)
-    assert has_element?(safe, "header a[href='/admin/organizations/#{a_id}']", "Выбрать филиал")
+    refute has_element?(safe, "header a[href='/admin/organizations/#{a_id}']")
     assert has_element?(safe, "#report-network tbody tr", second.name)
 
     assert {:ok, picker, _} = live(conn, directory)
     refute has_element?(picker, "#report-results")
+    assert has_element?(picker, "#work-branch-menu a[href='#{directory}']", "Общие настройки")
     refute has_element?(picker, "#work-sidebar-nav a", "Сводка")
     refute has_element?(picker, "#work-sidebar-nav summary", "Лояльность")
 

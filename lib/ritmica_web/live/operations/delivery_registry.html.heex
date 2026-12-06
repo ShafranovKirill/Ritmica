@@ -46,11 +46,9 @@
   </SaladUI.Card.card>
   <SaladUI.Card.card class="work-card admin-card admin-stack">
     <h2>{gettext("Доставка")}</h2>
-    <form id="delivery-filter" phx-submit="filter" class="admin-filters">
-      <.field type="date" name="from" label={gettext("С даты (UTC)")} value={@params["from"]} />
-      <.field type="date" name="to" label={gettext("По дату (UTC)")} value={@params["to"]} />
-      <.field
-        type="select"
+    <RitmicaWeb.FilterBar.form id="delivery-filter" phx-submit="filter">
+      <RitmicaWeb.FilterBar.period id="delivery-period" from_name="from" to_name="to" from={@params["from"]} to={@params["to"]} utc />
+      <RitmicaWeb.FilterBar.select id="delivery-filter-event"
         name="event"
         label={gettext("Событие")}
         options={[
@@ -58,22 +56,20 @@
         ]}
         value={@params["event"]}
       />
-      <.field
-        type="select"
+      <RitmicaWeb.FilterBar.select id="delivery-filter-channel"
         name="channel"
         label={gettext("Канал")}
         options={[{gettext("Все"), ""} | choices(channels())]}
         value={@params["channel"]}
       />
-      <.field
-        type="select"
+      <RitmicaWeb.FilterBar.select id="delivery-filter-status"
         name="status"
         label={gettext("Состояние")}
         options={[{gettext("Все"), ""} | choices(states())]}
         value={@params["status"]}
       />
       <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Обновить доставку")}</SaladUI.Button.button>
-    </form>
+    </RitmicaWeb.FilterBar.form>
     <p :if={@data.delivery == [] && @data.wait_sms == []}>
       {gettext("Доставок по выбранным условиям нет.")}
     </p>

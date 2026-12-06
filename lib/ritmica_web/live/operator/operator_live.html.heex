@@ -25,7 +25,7 @@
     </p>
 
     <section :if={@live_action == :organizations && @data} class="admin-stack">
-      <form id="operator-search" phx-change="search" phx-submit="search" class="admin-actions">
+      <RitmicaWeb.FilterBar.form id="operator-search" phx-change="search" phx-submit="search">
         <.field
           name="q"
           label={gettext("Название организации")}
@@ -40,7 +40,7 @@
         >
           {gettext("Сбросить")}
         </.link>
-      </form>
+      </RitmicaWeb.FilterBar.form>
       <SaladUI.Card.card :if={list_tab(@params) == "organizations"} class="work-card admin-stack admin-card">
         <p :if={@data.orgs == []}>
           {if search_term(@params) == "",

@@ -1,21 +1,31 @@
 defmodule RitmicaWeb.OperationsLive.RegistryFilters do
   @moduledoc false
 
+  alias RitmicaWeb.PeriodFilters
+
   @audit_fields ~w(from to actor action filter_branch)
   @delivery_fields ~w(from to event channel status)
 
-  def params(:audit, params), do: present(params, @audit_fields ++ ~w(before record))
+  def params(:audit, params), do: filters(params, @audit_fields ++ ~w(before record))
 
   def params(:notifications, params),
-    do: present(params, @delivery_fields ++ ~w(before_delivery before_wait record))
+    do: filters(params, @delivery_fields ++ ~w(before_delivery before_wait record))
 
   def submitted(:audit, params) do
     params
     |> Map.put("filter_branch", params["branch"])
     |> present(@audit_fields)
+    |> PeriodFilters.preserve_clear(params, "from", "to")
   end
 
-  def submitted(:notifications, params), do: present(params, @delivery_fields)
+  def submitted(:notifications, params),
+    do: params |> present(@delivery_fields) |> PeriodFilters.preserve_clear(params, "from", "to")
+
+  defp filters(params, keys) do
+    params
+    |> present(["all_dates" | keys])
+    |> PeriodFilters.default("Etc/UTC", "from", "to")
+  end
 
   defp present(params, keys) do
     params

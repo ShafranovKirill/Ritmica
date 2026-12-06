@@ -1,10 +1,7 @@
 defmodule RitmicaWeb.NetworkWorkspace do
   @moduledoc false
-  use Gettext, backend: Ritmica.Gettext
-  use Phoenix.Component
-
   alias Ritmica.NetworkRecords
-  alias RitmicaWeb.{JournalPaths, WorkplaceScope}
+  alias RitmicaWeb.WorkplaceScope
 
   def reports?(%{role: :owner, enabled_blocks: blocks}), do: :reports_and_payroll in blocks
   def reports?(_), do: false
@@ -42,12 +39,17 @@ defmodule RitmicaWeb.NetworkWorkspace do
   def return_context(nil, _), do: nil
 
   def record_filters(kind, params) do
-    params
-    |> Map.take(NetworkRecords.filter_keys(kind))
-    |> Map.filter(fn
-      {"customer_name", value} -> is_binary(value) and byte_size(value) in 1..640
-      {_, value} -> is_binary(value) and byte_size(value) in 1..40
-    end)
+    filters =
+      params
+      |> Map.take(NetworkRecords.filter_keys(kind))
+      |> Map.filter(fn
+        {"customer_name", value} -> is_binary(value) and byte_size(value) in 1..640
+        {_, value} -> is_binary(value) and byte_size(value) in 1..40
+      end)
+
+    if kind in [:records, :customer_history] and params["all_dates"] == "1",
+      do: Map.put(filters, "all_dates", "1"),
+      else: filters
   end
 
   def record_origin(kind, source, params, page) do
@@ -117,24 +119,5 @@ defmodule RitmicaWeb.NetworkWorkspace do
       end
 
     path(id, kind, source, filters)
-  end
-
-  attr(:org, :map, required: true)
-  attr(:branch, :any, required: true)
-  attr(:remember, :boolean, required: true)
-
-  def return_link(assigns) do
-    ~H"""
-    <.link :if={@branch} navigate={JournalPaths.journal_path(@org.id, @branch.id, %{})} class="work-button work-outline">
-      {gettext("В филиал · %{name}", name: @branch.name)}
-    </.link>
-    <.link :if={!@branch} navigate={"/admin/organizations/#{@org.id}"} class="work-button work-outline"
-      data-workspace-return={if @remember, do: @org.id}
-      data-picker-path={"/admin/organizations/#{@org.id}"}
-      data-picker-label={gettext("Выбрать филиал")}
-      data-return-label={gettext("В филиал · %{name}", name: "{branch}")}>
-      {gettext("Выбрать филиал")}
-    </.link>
-    """
   end
 end

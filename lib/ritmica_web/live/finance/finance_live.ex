@@ -231,9 +231,15 @@ defmodule RitmicaWeb.FinanceLive do
   end
 
   defp load_section(section, org, branch, a) when section in [:cash, :payments, :receipts] do
-    case Ledger.load(section, org, branch, a.actor, a.params) do
+    filters = RitmicaWeb.PeriodFilters.default(a.params, branch.time_zone, "from", "until")
+    values = Map.take(filters, ~w(from until))
+
+    case Ledger.load(section, org, branch, a.actor, filters) do
+      {:ok, data} ->
+        {:ok, Map.put(data, :period_filters, values)}
+
       {:error, {:invalid_period, field, message}} ->
-        {:ok, %{rows: [], period_errors: %{field => message}}}
+        {:ok, %{rows: [], period_errors: %{field => message}, period_filters: values}}
 
       result ->
         result
@@ -297,6 +303,7 @@ defmodule RitmicaWeb.FinanceLive do
       values
       |> Map.take(~w(from until status customer source))
       |> Map.reject(fn {_, v} -> v == "" end)
+      |> RitmicaWeb.PeriodFilters.preserve_clear(values, "from", "until")
 
     push_patch(socket, to: path(data.org.id, data.section, data.branch.id, params))
   end
@@ -478,7 +485,8 @@ defmodule RitmicaWeb.FinanceLive do
   def kind(:pass), do: gettext("Абонемент")
   def kind(:certificate), do: gettext("Сертификат")
 
-  defp params_for(params), do: Map.take(params, ~w(from until status customer source after))
+  defp params_for(params),
+    do: Map.take(params, ~w(from until all_dates status customer source after))
 
   defp towards(data, params, extra \\ %{})
 

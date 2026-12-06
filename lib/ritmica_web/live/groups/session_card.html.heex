@@ -127,13 +127,11 @@
       >
         <details class="admin-detail" id="group-booking" open={@search != ""}>
           <summary>{gettext("Записать участника")}</summary>
-          <form
+          <RitmicaWeb.FilterBar.form
             id="group-participant-search"
             phx-change="participant-search"
             phx-target={@myself}
             phx-submit="participant-search"
-            phx-target={@myself}
-            class="admin-actions"
           >
             <.field
               name="q"
@@ -150,7 +148,7 @@
             >
               {gettext("Найти")}
             </SaladUI.Button.button>
-          </form>
+          </RitmicaWeb.FilterBar.form>
           <p :if={@matches == []} class="work-hint">{gettext("Клиенты не найдены.")}</p>
           <div :if={@matches && @matches != []} class="admin-actions">
             <SaladUI.Button.button

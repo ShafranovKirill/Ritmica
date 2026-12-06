@@ -4,7 +4,6 @@
     <RitmicaWeb.AdminFields.page_header :if={@profile} title={@profile.name}>
       <:action :if={@network}>
         <.link navigate={NetworkWorkspace.path(@org.id, :team, NetworkWorkspace.return_context(@branch, @params))} class="work-inline-link">{gettext("Команда сети")}</.link>
-        <NetworkWorkspace.return_link org={@org} branch={@branch} remember={!Map.has_key?(@params, "branch")} />
       </:action>
       <:action :if={!@network && @org.role == :owner}>
         <.link navigate={NetworkWorkspace.path(@org.id, "team/#{@profile.id}", @branch.id, %{"tab" => @tab})} class="work-inline-link">

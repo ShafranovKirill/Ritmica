@@ -32,7 +32,8 @@
 .journal-pop-panel > a,.journal-pop-panel > form > .journal-control { padding:8px 9px; color:var(--ink); border-radius:6px; text-decoration:none; font-weight:500; }
 .journal-pop-panel > a:hover,.journal-pop-panel > a[aria-current] { background:var(--hover); }
 .journal-pop-panel > a[aria-current] { font-weight:650; }
-.journal-date > summary,.journal-settings > summary,.journal-add-person { border-color:transparent; background:transparent; }
+.journal-add-person { border-color:transparent; background:transparent; }
+.journal-date > summary,.journal-settings > summary { background:var(--surface); border-color:var(--border); }
 .journal-date > summary { font-size:.94rem; font-weight:650; }
 .journal-date-short { display:none; }
 .journal-date .journal-pop-panel,.journal-settings .journal-pop-panel,.journal-profile .journal-pop-panel { padding:12px; gap:10px; }
@@ -40,7 +41,8 @@
 .journal-staff-badge { display:inline-grid; place-items:center; width:21px; height:21px; border-radius:4px; background:var(--primary); color:var(--on-primary); font-size:.62rem; }
 .journal-clear-staff { display:grid; place-items:center; width:24px; height:26px; border-radius:4px; text-decoration:none; color:var(--muted); }
 .journal-clear-staff:hover { background:var(--hover); }
-.journal-staff > summary.is-selected { color:var(--surface); background:var(--ink); border-color:var(--ink); }
+.journal-staff > summary.is-selected { color:var(--ink); background:var(--surface); border-color:var(--border); }
+.journal-staff .journal-pop-panel > a[aria-current] { color:var(--ink); background:var(--hover); }
 .journal-staff > summary span { max-width:13rem; overflow:hidden; text-overflow:ellipsis; }
 .journal-staff > summary svg:last-child { width:13px; }
 .journal-settings .journal-pop-panel { width:18rem; }

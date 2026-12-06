@@ -17,10 +17,6 @@
     />
     <div class="work-workspace">
       <RitmicaWeb.AdminFields.page_header :if={@data} title={@data.title}>
-        <:action :if={@data[:catalog]}>
-          <NetworkWorkspace.return_link org={@data.org} branch={@data.branch}
-            remember={!Map.has_key?(@params, "branch")} />
-        </:action>
         <:action :if={@data[:catalog] && @data.branch}>
           <RitmicaWeb.LoyaltyLive.navigation org={@data.org} branch={@data.branch.id} />
         </:action>
@@ -77,36 +73,37 @@
           </SaladUI.Card.card>
 
           <SaladUI.Card.card :if={section in [:payments, :cash, :receipts]} class="work-card admin-card admin-stack">
-            <form id="finance-filters" phx-submit="filters" class="finance-filters">
-              <.field label={gettext("С даты")} name="from" type="date" value={@params["from"]} error={@data[:period_errors]["from"]} />
-              <.field label={gettext("По дату")} name="until" type="date" value={@params["until"]} error={@data[:period_errors]["until"]} />
-              <.field :if={section != :cash} label={gettext("Состояние")} name="status" type="select"
+            <RitmicaWeb.FilterBar.form id="finance-filters" phx-submit="filters">
+              <RitmicaWeb.FilterBar.period id="finance-period" from_name="from" to_name="until"
+                from={@data.period_filters["from"]} to={@data.period_filters["until"]} time_zone={branch.time_zone}
+                errors={@data[:period_errors] || %{}} />
+              <RitmicaWeb.FilterBar.select id="finance-filters-status" :if={section != :cash} label={gettext("Состояние")} name="status"
                 value={@params["status"]} options={[{gettext("Все состояния"), ""} | Enum.map(@statuses, fn {key, text} -> {text, key} end)]} />
-              <.field :if={section == :cash} label={gettext("Источник")} name="source" type="select" value={@params["source"]}
+              <RitmicaWeb.FilterBar.select id="finance-filters-source" :if={section == :cash} label={gettext("Источник")} name="source" value={@params["source"]}
                 options={[{gettext("Все источники"), ""}, {gettext("Касса · ") <> branch.name, "cash"}, {gettext("Онлайн-оплата"), "online"}]} />
               <SaladUI.Button.button class="work-button work-outline" phx-disable-with={gettext("Загружаем…")}>{gettext("Показать")}</SaladUI.Button.button>
               <.link :if={map_size(params_for(@params)) > 0} patch={path(org.id, section, branch.id)} class="work-inline-link">{gettext("Сбросить")}</.link>
-            </form>
+            </RitmicaWeb.FilterBar.form>
           </SaladUI.Card.card>
 
           <SaladUI.Card.card :if={section in [:passes, :certificates] && !@params["new"]} class="work-card admin-card admin-stack">
-            <form id="finance-client-search" phx-change="search" class="finance-filters">
+            <RitmicaWeb.FilterBar.form id="finance-client-search" phx-change="search">
               <.field name="q" label={gettext("Поиск клиента по имени")} value={@search} maxlength="160" phx-debounce="250" />
-            </form>
-            <form id="finance-benefit-filters" phx-submit="filters" class="finance-filters">
-              <.field name="customer" label={gettext("Клиент")} type="select" value={@params["customer"]}
+            </RitmicaWeb.FilterBar.form>
+            <RitmicaWeb.FilterBar.form id="finance-benefit-filters" phx-submit="filters">
+              <RitmicaWeb.FilterBar.select id="finance-benefit-filters-customer" name="customer" label={gettext("Клиент")} value={@params["customer"]}
                 options={[{gettext("Все клиенты"), ""} | Enum.map(@data.people, &{&1.name, &1.id})]} />
-              <.field name="status" label={gettext("Состояние")} type="select" value={@params["status"]}
+              <RitmicaWeb.FilterBar.select id="finance-benefit-filters-status" name="status" label={gettext("Состояние")} value={@params["status"]}
                 options={[{gettext("Все состояния"), ""} | Enum.map(@benefit_statuses, fn {key, label} -> {label, key} end)]} />
               <SaladUI.Button.button class="work-button work-outline">{gettext("Показать")}</SaladUI.Button.button>
               <.link :if={@params["customer"] || @params["status"]} patch={path(org.id, section, branch.id)} class="work-inline-link">{gettext("Сбросить")}</.link>
-            </form>
+            </RitmicaWeb.FilterBar.form>
           </SaladUI.Card.card>
 
           <SaladUI.Card.card :if={section in [:payments, :cash, :receipts, :types, :passes, :certificates] && !@data[:period_errors]}
             class="work-card admin-card admin-stack" aria-label={gettext("Реестр")} role="region">
             <p :if={@data.rows == []} class="work-empty">
-              {if map_size(params_for(@params)) == 0, do: gettext("В реестре пока нет записей."), else: gettext("По выбранным параметрам записей нет.")}
+              {if map_size(params_for(@params)) == 0 && @data[:period_filters] in [nil, %{}], do: gettext("В реестре пока нет записей."), else: gettext("По выбранным параметрам записей нет.")}
             </p>
             <div :if={@data.rows != []} class="finance-table-wrap">
               <SaladUI.Table.table class="finance-table">

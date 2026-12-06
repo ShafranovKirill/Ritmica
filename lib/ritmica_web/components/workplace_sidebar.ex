@@ -90,8 +90,8 @@ defmodule RitmicaWeb.WorkplaceSidebar do
             </div>
             <div class="work-organization-actions">
               <.link :if={@organization.role == :owner}
-                navigate={NetworkWorkspace.path(@organization.id, :settings, @branch && @branch.id)}
-                data-visit-exit aria-current={if @current == :network_settings, do: "page"}>
+                navigate={NetworkWorkspace.landing(@organization, @branch && @branch.id)}
+                data-visit-exit>
                 <.icon name="settings" /><span>{gettext("Общие настройки")}</span>
               </.link>
               <button :if={@choices.others != []} type="button" data-workspace-show="organizations">
@@ -111,7 +111,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
             <nav aria-label={gettext("Филиалы")}>
               <.link :for={item <- @choices.branches} navigate={journal(@organization, item)}
                 data-visit-exit
-                data-workspace-option={item.id} data-name={item.name} class="work-nav-item"
+                data-workspace-option={item.id} class="work-nav-item"
                 aria-current={if !@network && @branch && @branch.id == item.id, do: "true"}>
                 <span>{item.name}</span>
                 <span :if={!@network && @branch && @branch.id == item.id} aria-hidden="true">✓</span>

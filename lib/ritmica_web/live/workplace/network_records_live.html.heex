@@ -14,30 +14,26 @@
         <:action :if={@org && @kind == :customer_history}>
           <.link navigate={customers_path(assigns)} class="work-button work-outline">{gettext("К клиентам сети")}</.link>
         </:action>
-        <:action :if={@org && @kind != :customer_history}>
-          <NetworkWorkspace.return_link org={@org} branch={@branch} remember={!Map.has_key?(@params, "branch")} />
-        </:action>
       </AdminFields.page_header>
       <main class="work-main admin-main admin-stack">
         <RitmicaWeb.WorkplaceControls.loading />
-        <form :if={@org} id="network-register-filters" phx-submit="filter" class="work-card admin-card admin-stack">
-          <div class="report-filters">
-            <AdminFields.field name="location" type="select" label={gettext("Филиал")}
-              value={@filters["location"]}
-              options={[{gettext("Все филиалы"), ""} | Enum.map(@branches, &{&1.name, &1.id})]} />
-            <AdminFields.field :if={@kind == :records} type="date" name="starts_on" label={gettext("С даты")} value={@filters["starts_on"]} />
-            <AdminFields.field :if={@kind == :records} type="date" name="ends_on" label={gettext("По дату")} value={@filters["ends_on"]} />
-            <AdminFields.field :if={@kind == :records} type="select" name="status" label={gettext("Статус")} value={@filters["status"]}
-              options={[{gettext("Все статусы"), ""} | Enum.map(NetworkRecords.statuses(), &{status_label(&1), &1})]} />
-            <AdminFields.field :if={@kind == :customers} type="search" name="customer_name" label={gettext("Имя клиента")} value={@filters["customer_name"]} maxlength="160" />
-            <AdminFields.field :if={@kind == :customers} type="tel" name="customer_phone" label={gettext("Телефон")} value={@filters["customer_phone"]} maxlength="40" autocomplete="off" />
-          </div>
-          <p :if={visit_rows?(@kind)} class="work-hint">{gettext("Даты и время записей указаны по местному времени филиала.")}</p>
-          <div class="admin-actions">
+        <RitmicaWeb.FilterBar.form :if={@org} id="network-register-filters" phx-submit="filter" class="work-card">
+          <RitmicaWeb.FilterBar.branch name="location" branches={@branches} value={@filters["location"]} />
+          <RitmicaWeb.FilterBar.period :if={visit_rows?(@kind)} id="network-register-period"
+            from={@filters["starts_on"]} to={@filters["ends_on"]}
+            time_zone={Map.get(@branch || List.first(@branches) || %{}, :time_zone, "Etc/UTC")} />
+          <RitmicaWeb.FilterBar.select id="network-register-filters-status" :if={@kind == :records} name="status" label={gettext("Статус")} value={@filters["status"]}
+            options={[{gettext("Все статусы"), ""} | Enum.map(NetworkRecords.statuses(), &{status_label(&1), &1})]} />
+          <AdminFields.field :if={@kind == :customers} type="search" name="customer_name" label={gettext("Имя клиента")} value={@filters["customer_name"]} maxlength="160" />
+          <AdminFields.field :if={@kind == :customers} type="tel" name="customer_phone" label={gettext("Телефон")} value={@filters["customer_phone"]} maxlength="40" autocomplete="off" />
+          <div class="work-filter-actions">
             <button class="work-button work-primary" type="submit">{gettext("Применить")}</button>
             <.link patch={reset_path(assigns)} class="work-button work-outline">{gettext("Сбросить")}</.link>
           </div>
-        </form>
+          <:note :if={visit_rows?(@kind)}>
+            {gettext("Даты и время записей указаны по местному времени филиала.")}
+          </:note>
+        </RitmicaWeb.FilterBar.form>
         <p :if={@error} class="work-alert" role="alert">{error_message(@error)}</p>
         <.link :if={!@org} navigate="/admin" class="work-inline-link">{gettext("В рабочий кабинет")}</.link>
         <section :if={@result} id="network-register-results" class="work-card admin-card admin-stack">

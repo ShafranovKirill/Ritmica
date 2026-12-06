@@ -15,47 +15,17 @@
           {gettext("Открыть аналитику")}
         </.link>
       </:action>
-      <:action :if={network_report?(@data.section)}>
-        <RitmicaWeb.NetworkWorkspace.return_link org={@data.org} branch={@data.branch}
-          remember={!Map.has_key?(@params, "branch")} />
-      </:action>
     </AdminFields.page_header>
   </:header>
   <div :if={@data} class="admin-stack">
     <% %{section: section, branch: branch} = @data %>
-    <details
-      id="analytics-filters-panel"
-      class="admin-detail report-filters-panel"
-      open
-      phx-hook="AnalyticsFilters"
-      data-period={
-        Plug.Conn.Query.encode(Map.take(@params, ~w(branch branches performer starts_on ends_on)))
-      }
-      data-invalid={if @error || @load_error, do: "true", else: "false"}
-    >
-      <summary>{gettext("Фильтры отчёта")}</summary>
-      <.filter_form
-        branch={branch}
-        section={section}
-        data={@data}
-        draft={@draft}
-        params={@params}
-      />
-    </details>
+    <.filter_form branch={branch} section={section} data={@data} draft={@draft} params={@params} />
     <.staff_report :if={@data.content && section == :staff_analytics} data={@data} />
     <div :if={@data.content && section != :staff_analytics} class="admin-stack" id="report-results">
       <% network = network_report?(section) %>
       <% compact = compact?(@data, @params) %>
       <% report = @data.content.totals %>
       <% detail = AnalyticsComponents.filters(@params).detail %>
-      <div class="report-heading">
-        <h2>
-          {if network,
-            do: gettext("Филиалы в отчёте · %{count}", count: length(@data.content.branches)),
-            else: branch.name}
-        </h2>
-        <span class="work-hint">{@data.filters["starts_on"]} — {@data.filters["ends_on"]}</span>
-      </div>
       <AnalyticsComponents.details :if={detail} data={@data} params={@params} />
       <div :if={!detail} class="admin-stack">
         <AnalyticsComponents.overview data={@data} params={@params} compact={compact} />

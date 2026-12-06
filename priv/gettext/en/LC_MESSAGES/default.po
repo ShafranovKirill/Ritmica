@@ -560,6 +560,9 @@ msgstr "Version of document"
 msgid "Вертикаль"
 msgstr "Vertical"
 
+msgid "Весь период"
+msgstr "All time"
+
 msgid "Вечер"
 msgstr "Evening"
 
@@ -1079,6 +1082,9 @@ msgstr "Horizontal"
 msgid "Гостевая запись"
 msgstr "Guest booking"
 
+msgid "Готово"
+msgstr "Done"
+
 msgid "Готово к публикации"
 msgstr "Ready for publication"
 
@@ -1507,6 +1513,9 @@ msgstr "During the selected period, there are no calculated working minutes."
 
 msgid "За выбранный период событий нет."
 msgstr "There are no events during the selected period."
+
+msgid "За период"
+msgstr "Custom range"
 
 msgid "За сколько часов"
 msgstr "How many hours?"
@@ -3515,9 +3524,6 @@ msgstr "Interruptions"
 msgid "Период"
 msgstr "Period"
 
-msgid "Период считается по местному времени каждого филиала."
-msgstr "The period is counted according to the local time of each branch."
-
 msgid "Персиковый"
 msgstr "Peachy"
 
@@ -5231,9 +5237,6 @@ msgstr "From the bottom right"
 msgid "Ср"
 msgstr "Wed"
 
-msgid "Сравнение с предыдущим периодом ·"
-msgstr "Comparison with the previous period ·"
-
 msgid "Среда"
 msgstr "Wednesday"
 
@@ -6591,9 +6594,6 @@ msgstr "Staff performance by branch"
 
 msgid "Нет сотрудников по выбранным фильтрам."
 msgstr "No staff match the selected filters."
-
-msgid "Филиалы в отчёте · %{count}"
-msgstr "Branches in the report · %{count}"
 
 msgid "Открыть аналитику"
 msgstr "Open analytics"

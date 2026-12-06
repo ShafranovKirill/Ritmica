@@ -323,13 +323,47 @@ defmodule Ritmica.NetworkRecordsTest do
       |> render_click()
       |> follow_redirect(conn)
 
+    today = Calendar.local_date(DateTime.utc_now(), s.branch) |> Date.to_iso8601()
+
+    assert has_element?(
+             history,
+             ~s(#network-register-period input[name=starts_on][value="#{today}"])
+           )
+
+    assert has_element?(
+             history,
+             ~s(#network-register-period input[name=ends_on][value="#{today}"])
+           )
+
+    refute has_element?(history, "#network-customer_history-#{main_id}")
+    refute has_element?(history, "#network-customer_history-#{east_id}")
+
+    render_submit(
+      form(history, "#network-register-filters", %{"starts_on" => "", "ends_on" => ""})
+    )
+
+    assert assert_patch(history) =~ "all_dates=1"
     assert has_element?(history, "#network-customer_history-#{main_id}", s.branch.name)
     assert has_element?(history, "#network-customer_history-#{east_id}", "East")
     refute has_element?(history, "#network-customer_history-#{other_id}")
     refute has_element?(history, "#network-register-export")
 
+    day = Date.to_iso8601(s.day)
+    next_day = Date.to_iso8601(Date.add(s.day, 1))
+
     render_submit(
-      form(history, "#network-register-filters", %{"location" => to_string(east.branch.id)})
+      form(history, "#network-register-filters", %{"starts_on" => next_day, "ends_on" => next_day})
+    )
+
+    refute has_element?(history, "#network-customer_history-#{main_id}")
+    refute has_element?(history, "#network-customer_history-#{east_id}")
+
+    render_submit(
+      form(history, "#network-register-filters", %{
+        "location" => to_string(east.branch.id),
+        "starts_on" => day,
+        "ends_on" => day
+      })
     )
 
     filtered_history_path = assert_patch(history)
@@ -344,21 +378,26 @@ defmodule Ritmica.NetworkRecordsTest do
     assert has_element?(visit, "#visit-sheet", relative.name)
     visit |> element("#visit-sheet a", "История") |> render_click()
 
-    assert has_element?(
-             visit,
-             ~s(a[href="#{filtered_history_path}&page=1"]),
-             "К истории по телефону"
-           )
-
     {:ok, returned, _} =
       visit |> element("a", "К истории по телефону") |> render_click() |> follow_redirect(conn)
 
     refute has_element?(returned, "#network-customer_history-#{main_id}")
     assert has_element?(returned, "#network-customer_history-#{east_id}")
 
+    assert has_element?(
+             returned,
+             ~s(#network-register-filters input[name=starts_on][value="#{day}"])
+           )
+
+    assert has_element?(
+             returned,
+             ~s(#network-register-filters input[name=ends_on][value="#{day}"])
+           )
+
     returned |> element("a", "Сбросить") |> render_click()
     assert_patch(returned)
-    assert has_element?(returned, "#network-customer_history-#{main_id}")
+    assert has_element?(returned, "#network-register-period [data-period-value]", "Сегодня")
+    refute has_element?(returned, "#network-customer_history-#{main_id}")
 
     {:ok, back_to_customers, _} =
       returned |> element("a", "К клиентам сети") |> render_click() |> follow_redirect(conn)

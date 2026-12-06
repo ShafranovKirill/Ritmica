@@ -20,15 +20,6 @@
           _ -> title(@data.section)
         end}
       >
-        <:action :if={network}>
-          <NetworkWorkspace.return_link org={@data.org} branch={@data.branch}
-            remember={!Map.has_key?(@params, "branch")} />
-        </:action>
-        <:action :if={@live_action == :network_settings && @data.branch}>
-          <.link navigate={path(@data.org.id, :settings_index, @data.branch.id)} class="work-button work-outline">
-            {gettext("К настройкам филиала")}
-          </.link>
-        </:action>
         <:action :if={@data.section != :settings_index && !network}>
           <.link navigate={path(@data.org.id, :settings_index, @data.branch && @data.branch.id)}
             class="work-button work-outline">
@@ -79,7 +70,7 @@
             </SaladUI.Card.card>
           </nav>
           <.link :if={@data.org.role == :owner && !network && @data.section in [:settings_index, "branches"]}
-            class="work-inline-link" navigate={NetworkWorkspace.path(@data.org.id, :settings, @data.branch && @data.branch.id)}>
+            class="work-inline-link" navigate={NetworkWorkspace.landing(@data.org, @data.branch && @data.branch.id)}>
             {gettext("Управление сетью")}
           </.link>
           <div :if={@live_action == :network_settings} class="admin-actions">

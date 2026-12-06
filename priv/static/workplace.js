@@ -3,29 +3,11 @@ import {adminForms, guardAdminHistory} from "./workplace/admin-forms.js";
 import {bookingEditor} from "./workplace/booking-editor.js";
 import {commentDraft} from "./workplace/comment-draft.js";
 import {groupSheet, journalMoveConfirm} from "./workplace/dialog-hooks.js";
+import {filterSelect, filterPeriod} from "./workplace/filter-bar.js";
 import {journalCalendar} from "./workplace/journal-calendar.js";
 import {guardJournalHistory, workplace} from "./workplace/journal-workplace.js";
 import {installSidebar, workspaceSwitcher} from "./workplace/sidebar.js";
 import {installWorkTooltip} from "./workplace/tooltip.js";
-
-const analyticsFilters = {
-  mounted() {
-    this.period = this.el.dataset.period;
-    this.collapseOnMobile();
-  },
-  updated() {
-    if (this.period !== this.el.dataset.period && this.el.dataset.invalid === "false") {
-      this.collapseOnMobile();
-    }
-    this.period = this.el.dataset.period;
-  },
-  collapseOnMobile() {
-    if (!window.matchMedia("(max-width: 740px)").matches) return;
-    const restoreFocus = this.el.contains(document.activeElement);
-    this.el.open = false;
-    if (restoreFocus) this.el.querySelector("summary").focus();
-  }
-};
 
 const csrf = document.querySelector("meta[name='csrf-token']")?.content;
 
@@ -108,7 +90,8 @@ if (csrf) {
       PublicationWorkbench: publicationWorkbench,
       JournalCalendar: journalCalendar,
       GroupSheet: groupSheet,
-      AnalyticsFilters: analyticsFilters
+      FilterPeriod: filterPeriod,
+      FilterSelect: filterSelect
     }
   });
   socket.connect();

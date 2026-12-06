@@ -3,7 +3,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
-  import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
+  import RitmicaWeb.AdminFields, only: [id: 1]
   import RitmicaWeb.ReportWorkspace, only: [target: 2, period_link: 1, money: 2]
 
   alias Ritmica.Reports
@@ -102,12 +102,6 @@ defmodule RitmicaWeb.AnalyticsComponents do
     assigns = assign(assigns, now: now, before: before, series: filters(assigns.params).series)
 
     ~H"""
-    <p id="report-comparison-period" class="work-hint">
-      {gettext("Сравнение с предыдущим периодом ·")} {period(
-        @data.content.previous_days.first,
-        @data.content.previous_days.last
-      )}
-    </p>
     <div class="report-metrics">
       <.card
         :for={{key, title} <- metrics()}
@@ -499,25 +493,23 @@ defmodule RitmicaWeb.AnalyticsComponents do
     ~H"""
     <% groups = @data.content.groups %>
     <% summary = groups.summary %>
-    <form id="report-group-filters" phx-submit="group-filters" class="report-filters">
-      <.field
+    <RitmicaWeb.FilterBar.form id="report-group-filters" phx-submit="group-filters">
+      <RitmicaWeb.FilterBar.select id="report-group-filters-course"
         name="course"
         label={gettext("Курс или серия")}
-        type="select"
         value={@params["course"]}
         options={[{gettext("Все"), ""} | groups.courses]}
       />
-      <.field
+      <RitmicaWeb.FilterBar.select id="report-group-filters-trainer"
         name="trainer"
         label={gettext("Тренер")}
-        type="select"
         value={@params["trainer"]}
         options={[{gettext("Все"), ""} | groups.trainers]}
       />
       <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Загружаем…")}>
         {gettext("Показать")}
       </SaladUI.Button.button>
-    </form>
+    </RitmicaWeb.FilterBar.form>
     <p>
       {summary.visits} {gettext("из")} {summary.seats} {gettext("мест ·")} {percent(
         Reports.ratio(summary.visits, summary.seats)
@@ -752,9 +744,6 @@ defmodule RitmicaWeb.AnalyticsComponents do
   defp local(at, branch),
     do: at |> Analytics.local_time(branch) |> Calendar.strftime("%d.%m.%Y %H:%M")
 
-  defp period(first, last) when first == last, do: to_string(first)
-  defp period(first, last), do: "#{first} — #{last}"
-
   defp audience_ratio(audience),
     do:
       Reports.ratio(
@@ -869,6 +858,9 @@ defmodule RitmicaWeb.AnalyticsComponents do
 
   defp shown(nil, _), do: gettext("нет данных")
   defp shown(value, format), do: format.(value)
+
+  defp period(first, last) when first == last, do: to_string(first)
+  defp period(first, last), do: "#{first} — #{last}"
 
   defp signed(%Decimal{} = val, format),
     do: if(Decimal.gt?(val, 0), do: "+" <> format.(val), else: format.(val))

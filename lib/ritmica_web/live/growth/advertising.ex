@@ -24,9 +24,9 @@ defmodule RitmicaWeb.GrowthLive.Advertising do
         end
 
       zone = (selected && selected.time_zone) || (branch && branch.time_zone) || "Europe/Moscow"
-      today = DateTime.now!(zone) |> DateTime.to_date()
-      start = params["from"] || Date.to_iso8601(Date.add(today, -29))
-      stop = params["to"] || Date.to_iso8601(today)
+      today = zone |> DateTime.now!() |> DateTime.to_date() |> Date.to_iso8601()
+      start = params["from"] || today
+      stop = params["to"] || today
 
       data = %{
         connections: connections,

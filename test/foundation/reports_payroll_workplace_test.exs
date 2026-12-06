@@ -99,6 +99,38 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     render_click(element(report, "#work-sidebar-nav .work-nav-children a", "Сводка сети"))
     assert_redirect(report, network_path)
     assert {:ok, network, _} = live(conn, network_path)
+    assert has_element?(network, "#report-period label[for=report-period-trigger]", "Период")
+
+    assert has_element?(
+             network,
+             "#report-period [data-period-value]",
+             Calendar.strftime(s.day, "%d.%m.%Y")
+           )
+
+    for label <- ["Сегодня", "Вчера", "Неделя", "Месяц"] do
+      assert has_element?(network, "#report-period button[data-period-from]", label)
+    end
+
+    assert has_element?(network, "#report-period [data-period-custom-toggle]", "За период")
+    refute render(network) =~ "Период считается по местному времени каждого филиала."
+    refute has_element?(network, "#report-results > .report-heading")
+    refute has_element?(network, "#report-comparison-period")
+
+    assert has_element?(
+             network,
+             ~s(#report-filters [role=option][aria-selected=true][data-filter-select-option="Все филиалы"] input[name="branches[]"][value="all"][checked])
+           )
+
+    assert has_element?(
+             network,
+             ~s(#report-filters input[type=date][name=starts_on][value="#{day}"])
+           )
+
+    assert has_element?(
+             network,
+             ~s(#report-filters input[type=date][name=ends_on][value="#{day}"])
+           )
+
     assert render(element(network, "#report-network tfoot")) =~ "7,1 %"
     assert render(element(network, "#report-branch-#{other.id}")) =~ "0 %"
     assert render(element(network, "#report-branch-#{other.id}")) =~ "Нет данных"
@@ -108,6 +140,12 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     subset = Map.put(period, "branches", [to_string(branch)])
     assert_patch(network, ReportsLive.path(org, :network_report, branch, subset))
     assert {:ok, reloaded, _} = live(conn, ReportsLive.path(org, :network_report, branch, subset))
+
+    assert has_element?(
+             reloaded,
+             ~s(#report-filters [role=option][aria-selected=true] input[name="branches[]"][value="#{branch}"][checked])
+           )
+
     refute has_element?(reloaded, "#report-branch-#{other.id}")
 
     assert has_element?(reloaded, ~s(#work-sidebar-nav a[aria-current=page]), "Сводка")
@@ -126,6 +164,10 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     assert render_submit(network, "filters", period) =~ "Выберите хотя бы один доступный филиал"
     assert has_element?(network, "#report-network tfoot", "8,3 %")
+
+    render_submit(network, "filters", Map.put(period, "branches", ["all"]))
+    assert_patch(network, network_path)
+    assert has_element?(network, "#report-branch-#{other.id}")
 
     assert {:error, :not_found} =
              Reports.network(actor, org, s.day, s.day, [branch, other.id + 100_000])
@@ -193,7 +235,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     assert has_element?(
              restored,
-             "#report-filters select[name=performer] option[selected]",
+             "#report-filters #report-filters-performer [role=option][aria-selected=true]",
              trainer.name
            )
 

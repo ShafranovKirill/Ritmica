@@ -243,6 +243,15 @@ defmodule Ritmica.WorkspaceCatalogTest do
     refute Assignments.assigned?(org, :service, service.id, second.id)
     assert Assignments.assigned?(org, :service, service.id, branch)
 
+    render_change(form(first, "#studio-service-filters", %{"location" => to_string(second.id)}))
+    refute has_element?(first, service_form)
+
+    render_change(form(first, "#studio-service-filters", %{"location" => to_string(branch)}))
+    assert has_element?(first, service_form)
+
+    render_change(form(first, "#studio-service-filters", %{"location" => ""}))
+    assert has_element?(first, service_form)
+
     local = Repo.get_by!(Catalog.Offering, organization_id: org, branch_id: branch)
     assert {:ok, local_view, _} = live(conn, StudioLive.path(org, "services", branch))
     selector = "#editor-offering-#{local.id}"

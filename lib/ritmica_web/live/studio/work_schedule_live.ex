@@ -367,7 +367,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
             <div :if={@data}>
                 <details class="work-schedule-filters" phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}>
                   <summary class="work-button work-outline">{gettext("Фильтры")}</summary>
-                  <form phx-change="filter" class="work-schedule-filter-form">
+                  <RitmicaWeb.FilterBar.form phx-change="filter" class="work-card work-schedule-filter-form">
                     <input type="hidden" name="month" value={month_value(@data.month)} />
                     <input type="hidden" name="date" value={@data.anchor} />
                     <input type="hidden" name="view" value={@data.view} />
@@ -378,33 +378,18 @@ defmodule RitmicaWeb.WorkScheduleLive do
                             checked={to_string(person.id) in @data.filters.staff} />{person.name}
                         </SaladUI.Label.label>
                       </div>
-                      <SaladUI.Label.label>{gettext("Должность")}<RitmicaWeb.WorkplaceControls.native_select name="position">
-                        <option value="">{gettext("Все")}</option>
-                        <option :for={value <- unique_values(@data.all_performers, :position)} value={value}
-                          selected={@data.filters.position == value}>{value}</option>
-                      </RitmicaWeb.WorkplaceControls.native_select></SaladUI.Label.label>
+                      <RitmicaWeb.FilterBar.select id="schedule-filter-position" name="position" label={gettext("Должность")}
+                        value={@data.filters.position} options={[{gettext("Все"), ""} | Enum.map(unique_values(@data.all_performers, :position), &{&1, &1})]} />
                     </fieldset>
-                    <SaladUI.Label.label>{gettext("Специализации")}<RitmicaWeb.WorkplaceControls.native_select name="specialization">
-                      <option value="">{gettext("Не выбраны")}</option>
-                      <option :for={value <- unique_values(@data.all_performers, :specialization)} value={value}
-                        selected={@data.filters.specialization == value}>{value}</option>
-                    </RitmicaWeb.WorkplaceControls.native_select></SaladUI.Label.label>
-                    <SaladUI.Label.label>{gettext("Удаленные / Неудаленные")}<RitmicaWeb.WorkplaceControls.native_select name="archived">
-                      <option value="current" selected={@data.filters.archived == "current"}>{gettext("Неудаленные")}</option>
-                      <option value="yes" selected={@data.filters.archived == "yes"}>{gettext("Удаленные")}</option>
-                      <option value="all" selected={@data.filters.archived == "all"}>{gettext("Все")}</option>
-                    </RitmicaWeb.WorkplaceControls.native_select></SaladUI.Label.label>
-                    <SaladUI.Label.label>{gettext("Уволенные / Неуволенные")}<RitmicaWeb.WorkplaceControls.native_select name="dismissed">
-                      <option value="current" selected={@data.filters.dismissed == "current"}>{gettext("Неуволенные")}</option>
-                      <option value="yes" selected={@data.filters.dismissed == "yes"}>{gettext("Уволенные")}</option>
-                      <option value="all" selected={@data.filters.dismissed == "all"}>{gettext("Все")}</option>
-                    </RitmicaWeb.WorkplaceControls.native_select></SaladUI.Label.label>
-                    <SaladUI.Label.label>{gettext("Есть график / Нет графика")}<RitmicaWeb.WorkplaceControls.native_select name="schedule">
-                      <option value="all" selected={@data.filters.schedule == "all"}>{gettext("Все")}</option>
-                      <option value="yes" selected={@data.filters.schedule == "yes"}>{gettext("Есть график")}</option>
-                      <option value="no" selected={@data.filters.schedule == "no"}>{gettext("Нет графика")}</option>
-                    </RitmicaWeb.WorkplaceControls.native_select></SaladUI.Label.label>
-                  </form>
+                    <RitmicaWeb.FilterBar.select id="schedule-filter-specialization" name="specialization" label={gettext("Специализации")}
+                      value={@data.filters.specialization} options={[{gettext("Не выбраны"), ""} | Enum.map(unique_values(@data.all_performers, :specialization), &{&1, &1})]} />
+                    <RitmicaWeb.FilterBar.select id="schedule-filter-archived" name="archived" label={gettext("Удаленные / Неудаленные")}
+                      value={@data.filters.archived} options={[{gettext("Неудаленные"), "current"}, {gettext("Удаленные"), "yes"}, {gettext("Все"), "all"}]} />
+                    <RitmicaWeb.FilterBar.select id="schedule-filter-dismissed" name="dismissed" label={gettext("Уволенные / Неуволенные")}
+                      value={@data.filters.dismissed} options={[{gettext("Неуволенные"), "current"}, {gettext("Уволенные"), "yes"}, {gettext("Все"), "all"}]} />
+                    <RitmicaWeb.FilterBar.select id="schedule-filter-schedule" name="schedule" label={gettext("Есть график / Нет графика")}
+                      value={@data.filters.schedule} options={[{gettext("Все"), "all"}, {gettext("Есть график"), "yes"}, {gettext("Нет графика"), "no"}]} />
+                  </RitmicaWeb.FilterBar.form>
                 </details>
               <div class="work-schedule-toolbar">
                 <.link patch={period_path(@data, -1)} class="work-button work-outline" aria-label={if(@data.view == "week", do: gettext("Предыдущая неделя"), else: gettext("Предыдущий месяц"))}>‹</.link>

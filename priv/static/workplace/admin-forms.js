@@ -51,6 +51,19 @@ export const adminForms = {
       }
     };
     this.el.addEventListener("click", this.onCopy);
+    this.confirmFilterOption = event => {
+      const option = event.target.closest("[data-filter-select-option]");
+      if (!option?.closest("form[data-admin-filter]") || !this.hasChanges()) return;
+      if (event.type === "click" && option.getAttribute("aria-selected") === "true") return;
+      if (event.type === "keydown" && ![" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
+
+      if (window.confirm(t("Сменить выборку без сохранения изменений?"))) {
+        this.dirty.clear();
+      } else {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
     this.onNavigate = (event) => {
       const link = event.target.closest('a[data-phx-link]');
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -114,6 +127,8 @@ export const adminForms = {
     guardPopState = this.onHistory;
     window.addEventListener("phx:navigate", this.rememberLocation);
     this.el.addEventListener("focusin", this.rememberFilter);
+    this.el.addEventListener("click", this.confirmFilterOption, true);
+    this.el.addEventListener("keydown", this.confirmFilterOption, true);
     this.el.addEventListener("input", this.confirmFilter, true);
     this.el.addEventListener("change", this.confirmFilter, true);
     this.el.addEventListener("input", this.onInput);
@@ -135,6 +150,8 @@ export const adminForms = {
 
   destroyed() {
     this.el.removeEventListener("focusin", this.rememberFilter);
+    this.el.removeEventListener("click", this.confirmFilterOption, true);
+    this.el.removeEventListener("keydown", this.confirmFilterOption, true);
     this.el.removeEventListener("input", this.confirmFilter, true);
     this.el.removeEventListener("change", this.confirmFilter, true);
     this.el.removeEventListener("input", this.onInput);

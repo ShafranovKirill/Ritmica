@@ -250,7 +250,8 @@ defmodule Ritmica.OperationsWorkplaceTest do
     end
 
     audit = url.(:audit, %{"action" => "registry.local"})
-    delivery = url.(:notifications, %{"channel" => "email"})
+    today = date |> DateTime.to_date() |> Date.to_iso8601()
+    delivery = url.(:notifications, %{"channel" => "email", "from" => today, "to" => today})
     conn = staff_conn(local.owner, "registry-owner@example.test")
     {:ok, view, _} = live(conn, audit)
 

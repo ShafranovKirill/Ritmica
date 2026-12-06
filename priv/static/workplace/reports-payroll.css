@@ -2,7 +2,7 @@
 .report-filters { display: flex; flex-wrap: wrap; gap: .85rem; align-items: end; }
 .report-filters .work-field { flex: 1 1 9rem; max-width: 20rem; }
 .report-sheet { width: min(100vw, 34rem); }
-.report-heading, .report-branch-option { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.report-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
 .report-heading { justify-content: space-between; }
 .report-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
 .report-details > :last-child { grid-column: 1 / -1; }
@@ -18,8 +18,6 @@
   .report-filters .work-field { max-width: none; }
 }
 
-.report-branches { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem 1rem; padding: .5rem 0 0; border: 0; min-width: 0; }
-.report-branches legend { font-size: .875rem; font-weight: 600; }
 .report-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .85rem; }
 .report-metric { display: flex; flex-direction: column; gap: .4rem; }
 .report-metric h3 { font-size: .875rem; margin: 0; }
@@ -50,7 +48,4 @@
 .report-chart polyline { stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .report-chart circle { fill: currentColor; }
 .report-chart-range { display: flex; justify-content: space-between; }
-#report-filters { position:relative; }
 .report-main .report-table:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-.report-filters-panel { min-width: 0; }
-.report-filters-panel > summary { cursor: pointer; padding: .65rem 0; font-weight: 600; }
