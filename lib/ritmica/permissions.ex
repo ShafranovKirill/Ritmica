@@ -5,7 +5,8 @@ defmodule Ritmica.Permissions do
 
   @features [
     edit_branch: gettext_noop("Изменять настройки филиала"),
-    network_catalog: gettext_noop("Управлять услугами сети при назначении на всю организацию"),
+    network_catalog:
+      gettext_noop("Управлять общим каталогом услуг при назначении на всю организацию"),
     catalog: gettext_noop("Каталог и сотрудники филиала"),
     customers: gettext_noop("Просматривать клиентов"),
     create_customer: gettext_noop("Создавать клиентов"),

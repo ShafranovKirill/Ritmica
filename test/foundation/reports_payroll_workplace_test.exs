@@ -96,7 +96,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
              ~s(#work-sidebar-nav .work-nav-children a[href="#{network_path}"])
            )
 
-    render_click(element(report, "#work-sidebar-nav .work-nav-children a", "Сводка сети"))
+    render_click(element(report, "#work-sidebar-nav .work-nav-children a", "Сводка организации"))
     assert_redirect(report, network_path)
     assert {:ok, network, _} = live(conn, network_path)
     assert has_element?(network, "#report-period label[for=report-period-trigger]", "Период")
@@ -201,7 +201,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert has_element?(
              analytics,
              ~s|#work-sidebar-nav details[open]:has(summary[aria-label="Аналитика"]) a[aria-current="page"]|,
-             "Сеть"
+             "Организация"
            )
 
     assert has_element?(analytics, "#report-branch-#{branch}")

@@ -21,6 +21,7 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
   def section(assigns), do: team_section(assigns)
 
   embed_templates("roles.html")
+  embed_templates("member_access.html")
 
   defp scope_all?(params), do: params["scope"] == "organization"
 
@@ -38,19 +39,36 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
     with {:ok, team} <- Identity.team(actor, org),
          {:ok, performers} <- Catalog.list_performers(actor, org),
          {:ok, assignments} <- Catalog.performer_assignments(actor, org) do
-      {:ok, Map.merge(team, %{performers: performers, assignments: assignments})}
+      linked = MapSet.new(performers, & &1.account_id)
+
+      {:ok,
+       %{
+         grants: team.grants,
+         standalone_members:
+           Enum.reject(team.members, fn {member, _} ->
+             MapSet.member?(linked, member.account_id)
+           end),
+         standalone_invites:
+           Enum.filter(team.invitations, &(!&1.accepted and is_nil(&1.performer_id))),
+         pending_by_performer:
+           team.invitations
+           |> Enum.reject(&(&1.accepted or &1.expired))
+           |> Map.new(&{&1.performer_id, &1}),
+         performers: performers,
+         assignments: assignments,
+         members_by_account:
+           Map.new(team.members, fn {member, _} -> {member.account_id, member} end)
+       }}
     end
   end
 
-  defp save_staff(actor, org, params, create?) do
+  defp save_staff(actor, org, params) do
     role =
       Enum.find([:owner | Permissions.editable_roles()], &(Atom.to_string(&1) == params["role"]))
 
     performer = id(params["performer_id"])
     branches = if role == :owner or scope_all?(params), do: [], else: branch_ids(params)
-    opts = if role == :performer, do: [performer_id: performer], else: []
-
-    opts = Keyword.put(opts, :all_branches, role != :owner and scope_all?(params))
+    opts = [performer_id: performer, all_branches: role != :owner and scope_all?(params)]
 
     cond do
       is_nil(role) ->
@@ -58,18 +76,6 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
 
       role == :performer and is_nil(performer) ->
         {:error, {:invalid_field, :performer_id}}
-
-      create? ->
-        Identity.create_staff(
-          actor,
-          org,
-          params["email"],
-          params["name"],
-          role,
-          branches,
-          params["password"],
-          opts
-        )
 
       true ->
         Identity.invite_staff(actor, org, params["email"], params["name"], role, branches, opts)

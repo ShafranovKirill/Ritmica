@@ -78,6 +78,7 @@ defmodule RitmicaWeb.Router do
       live("/organizations/:org/network/team/:performer", StaffProfileLive, :network_profile)
       live("/organizations/:org/network/payments", StudioLive, :network_payments)
       live("/organizations/:org/network/payroll_rules", PayrollLive, :payroll_rules)
+      live("/organizations/:org/network/loyalty/promotions", StudioLive, :network_promotions)
       live("/organizations/:org/network/loyalty/:kind", FinanceLive, :network_catalog)
       live("/organizations/:org/loyalty", LoyaltyLive, :index)
       live("/organizations/:org/crm/:section", GrowthLive, :crm)

@@ -164,6 +164,7 @@ defmodule Ritmica.Payments.Pass do
   use Ecto.Schema
 
   schema "visit_passes" do
+    field(:branch_ids, {:array, :id})
     field(:organization_id, :id)
     field(:customer_id, :id)
     field(:actor_id, :id)

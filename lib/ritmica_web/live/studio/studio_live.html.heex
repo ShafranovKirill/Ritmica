@@ -14,12 +14,13 @@
     <div class="work-workspace">
       <RitmicaWeb.AdminFields.page_header :if={@data}
         title={case @live_action do
+          :network_promotions -> gettext("Акции")
           :network_roles -> gettext("Роли")
           :network_team -> gettext("Сотрудники")
           :network_services -> gettext("Настройки услуг")
           :network_service_categories -> gettext("Категории")
           :network_branches -> gettext("Филиалы")
-          :network_settings -> gettext("Общие настройки организации")
+          :network_settings -> gettext("Настройки организации")
           :network_payments -> gettext("Правила оплаты")
           _ -> title(@data.section)
         end}
@@ -57,27 +58,15 @@
                 </svg>
                 {group}
               </h2>
-              <.link :for={{section, label} <- links} navigate={if section == "team",
-                do: NetworkWorkspace.path(@data.org.id, :team, @data.branch && @data.branch.id),
-                else: path(@data.org.id, section, @data.branch && @data.branch.id)}>
+              <.link :for={{section, label} <- links} navigate={path(@data.org.id, section, @data.branch && @data.branch.id)}>
                 {label}
               </.link>
             </SaladUI.Card.card>
           </nav>
           <.link :if={@data.org.role == :owner && !network && @data.section in [:settings_index, "branches"]}
             class="work-inline-link" navigate={NetworkWorkspace.landing(@data.org, @data.branch && @data.branch.id)}>
-            {gettext("Управление сетью")}
+            {gettext("Управление организацией")}
           </.link>
-          <div :if={@live_action == :network_settings} class="admin-actions">
-            <.link :if={:payments in @data.org.enabled_blocks} class="work-inline-link"
-              navigate={NetworkWorkspace.path(@data.org.id, :payments, NetworkWorkspace.return_context(@data.branch, @params))}>
-              {gettext("Правила оплаты")}
-            </.link>
-            <.link :if={NetworkWorkspace.reports?(@data.org)} class="work-inline-link"
-              navigate={NetworkWorkspace.path(@data.org.id, :payroll_rules, NetworkWorkspace.return_context(@data.branch, @params))}>
-              {gettext("Правила расчёта зарплаты")}
-            </.link>
-          </div>
           <BranchSection.section
             :if={@data.section == "branches"}
             data={@data}
@@ -92,7 +81,10 @@
             context={editor_context(assigns)}
           />
           <TeamSection.roles :if={@live_action == :network_roles} data={@data} params={@params} context={editor_context(assigns)} />
-          <CatalogSection.categories :if={@live_action == :network_service_categories} data={@data} params={@params} context={editor_context(assigns)} />
+          <RitmicaWeb.ServiceNavigation.tabs :if={!network && @data.branch && @data.section in ["services", "categories"]}
+            org={@data.org} branch={@data.branch} current={@data.section} />
+          <CatalogSection.promotions :if={@data.section in ["promotions","loyalty/promotions"]} data={@data} params={@params} context={editor_context(assigns)} />
+          <CatalogSection.categories :if={@data.section in ["services/categories", "categories"]} data={@data} params={@params} context={editor_context(assigns)} />
           <CatalogSection.section
             :if={@data.section == "services"}
             data={@data}

@@ -50,7 +50,7 @@ defmodule Ritmica.WorkspaceCatalogTest do
 
     assert {:ok, network, _} =
              local
-             |> element("a", "Управлять услугами в сети")
+             |> element("a", "Управлять услугами в организации")
              |> render_click()
              |> follow_redirect(conn)
 

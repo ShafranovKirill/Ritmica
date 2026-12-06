@@ -1,6 +1,13 @@
-<section class="admin-columns">
-  <SaladUI.Card.card :if={@mode == :network_settings} class="work-card admin-card admin-stack">
-    <h2>{gettext("Профиль сети")}</h2>
+<SaladUI.Card.card :if={@mode == :network_settings} class="work-card admin-editor studio-organization-profile">
+  <header class="studio-organization-profile-header">
+    <span aria-hidden="true">
+      <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7">
+        <use href="/work-assets/vendor/lucide.svg#building-2" />
+      </svg>
+    </span>
+    <h2>{gettext("Профиль организации")}</h2>
+  </header>
+  <div class="studio-organization-profile-body">
     <.editor
       :let={{values, errors}}
       id="editor-organization-new"
@@ -9,13 +16,18 @@
     >
       <.field
         name="name"
-        label={gettext("Название сети")}
+        label={gettext("Название организации")}
         value={Map.get(values, "name", @data.org.name)}
         error={errors["name"]}
+        maxlength="160"
+        required
       />
     </.editor>
-  </SaladUI.Card.card>
-  <SaladUI.Card.card :if={@mode != :network_settings}
+  </div>
+</SaladUI.Card.card>
+
+<section :if={@mode != :network_settings} class="admin-columns">
+  <SaladUI.Card.card
     class={"work-card admin-card admin-stack" <> if(@mode == :network_branches, do: " studio-branch-directory", else: "")}>
     <p :if={@mode == :network_branches && @data.branches == []} class="work-empty">{gettext("Нет доступных филиалов.")}</p>
     <ul :if={@mode == :network_branches && @data.branches != []} class="studio-branch-list">

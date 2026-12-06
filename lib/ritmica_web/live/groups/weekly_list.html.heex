@@ -17,7 +17,7 @@
       </.link>
     </nav>
     <RitmicaWeb.FilterBar.form id="groups-period" phx-submit="period">
-      <RitmicaWeb.FilterBar.branch branches={@data.branches} value={@data.branch.id} include_all={false} />
+      <RitmicaWeb.FilterBar.branch :if={length(@data.branches) > 1} branches={@data.branches} value={@data.branch.id} include_all={false} />
       <.field name="day" label={gettext("Неделя")} type="date" value={@data.day} required />
       <SaladUI.Button.button
         variant="outline"

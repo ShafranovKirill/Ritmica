@@ -11,6 +11,8 @@
       section={cond do
         @data && @data[:catalog] == "certificate" -> :network_certificates
         @data && @data[:catalog] == "pass" -> :network_passes
+        @data && @data[:local_kind] == "certificate" -> :certificates
+        @data && @data[:local_kind] == "pass" -> :passes
         @data -> @data.section
         true -> :organizations
       end}
@@ -20,8 +22,8 @@
         <:action :if={!@data[:catalog] && @data.section in [:types, :passes, :certificates]}>
           <RitmicaWeb.LoyaltyLive.navigation org={@data.org} branch={@data.branch && @data.branch.id} />
         </:action>
-        <:action :if={@data[:catalog] && @data.branches != []}>
-          <.link id="finance-open-type" patch={towards(@data, @params, %{"new" => @data.catalog, "op" => @key})} class="work-button work-primary">{sheet_title(:types, @params)}</.link>
+        <:action :if={(@data[:catalog] || (@data[:local_kind] && Ritmica.Permissions.available?(@data.org, :edit_branch))) && @data.branches != []}>
+          <.link id="finance-open-type" patch={towards(@data, @params, %{"new" => @data[:catalog] || @data[:local_kind], "op" => @key})} class="work-button work-primary">{sheet_title(:types, @params)}</.link>
         </:action>
         <:action :if={@data.section in [:passes, :certificates]}>
           <.link id="finance-open-issue" patch={towards(@data, @params, %{"new" => "issue", "op" => @key})} class="work-button work-primary">{gettext("Выдать")}</.link>
@@ -138,6 +140,11 @@
                       <% else %>
                         <SaladUI.Table.table_cell>
                           <strong :if={section == :types}>{row.name}</strong>
+                          <span :if={section == :types && !@data[:catalog] && !row.owner_branch_id} class="work-hint">{gettext("Из сети")}</span>
+                          <.link :if={section == :types && (@data[:catalog] || (row.owner_branch_id && Ritmica.Permissions.available?(org, :edit_branch)))}
+                            id={"finance-edit-type-#{row.id}"} class="work-inline-link" patch={towards(@data, @params, %{"edit" => row.id,"kind" => to_string(row.kind)})}>{gettext("Изменить")}</.link>
+                          <.link :if={section == :types && !@data[:catalog] && !row.owner_branch_id && org.role == :owner}
+                            class="work-inline-link" navigate={catalog_path(org.id, row.kind, branch.id, %{"edit" => row.id})}>{gettext("Изменить в сети")}</.link>
                           <.link :if={section != :types} id={"finance-row-#{row.id}"} patch={towards(@data, @params, %{"detail" => row.id, "op" => @key})}
                             class="work-inline-link">№{row.id}</.link>
                           <div :if={section != :types}><RitmicaWeb.TableLinks.entity kind={:customer} org={org} branch={branch.id} id={row.customer_id} label={row.customer_name} /></div>
@@ -160,7 +167,7 @@
             </div>
           </SaladUI.Card.card>
 
-          <RitmicaWeb.WorkplaceControls.dialog :if={(@params["detail"] || @params["new"]) && !@data[:period_errors] && (!@data[:catalog] || @data.branches != [])}
+          <RitmicaWeb.WorkplaceControls.dialog :if={(@params["detail"] || @params["new"] || @params["edit"]) && !@data[:period_errors] && (!@data[:catalog] || @data.branches != [])}
             id="finance-sheet" class="work-sheet finance-sheet" phx-hook="GroupSheet"
             phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
             aria-labelledby="finance-sheet-title" data-return-focus={sheet_focus(@params)}>
@@ -252,9 +259,17 @@
                 </form>
               </div>
 
-              <form :if={@data[:catalog] && @params["new"]} id="finance-type-form"
+              <form :if={section == :types && (@params["new"] in ["pass","certificate"] || @draft["revision"]) && (@data[:catalog] || Ritmica.Permissions.available?(org, :edit_branch))} id="finance-type-form"
                 phx-change="draft" phx-submit="create-type" data-admin-editor class="finance-form">
-                <% current_kind = @data.catalog %>
+                <% current_kind = @data[:catalog] || @data[:local_kind] %>
+                <input :if={@params["edit"]} type="hidden" name="values[revision]" value={@draft["revision"]} />
+                <fieldset :if={@data[:catalog] && length(@data.branches) > 1}>
+                  <legend>{gettext("Филиалы · без выбора действует во всех")}</legend>
+                  <SaladUI.Label.label :for={location <- @data.branches}>
+                    <RitmicaWeb.WorkplaceControls.checkbox name="values[locations][]" value={location.id} checked={to_string(location.id) in Enum.map(@draft["locations"] || [], &to_string/1)} />
+                    {location.name}
+                  </SaladUI.Label.label>
+                </fieldset>
                 <input type="hidden" name="values[kind]" value={current_kind} />
                 <.field name="values[name]" label={gettext("Название")} value={@draft["name"]} maxlength="120" required />
                 <.field :if={current_kind == "pass"} name="values[visits]" label={gettext("Количество посещений")} type="number"
@@ -264,7 +279,7 @@
                 <.field name="values[currency]" label={gettext("Валюта")} value={@draft["currency"] || "RUB"} maxlength="3" required />
                 <.field name="values[service]" label={gettext("Услуга")} type="select" value={@draft["service"]}
                   options={[{gettext("Все услуги"), ""} | Enum.map(@data.services, &{&1.name, &1.id})]} />
-                <.field name="values[expiry]" type="date" label={if current_kind == "pass", do: gettext("Действует по (%{zone})", zone: hd(@data.branches).time_zone), else: gettext("Действует по")} value={@draft["expiry"]} />
+                <.field name="values[expiry]" type="date" label={if current_kind == "pass", do: gettext("Действует по (%{zone})", zone: (if @data[:catalog], do: hd(@data.branches), else: branch).time_zone), else: gettext("Действует по")} value={@draft["expiry"]} />
                 <SaladUI.Label.label :if={current_kind == "certificate"}><RitmicaWeb.WorkplaceControls.checkbox name="values[partial]" checked={@draft["partial"] == "on"} /> {gettext("Разрешить частичное использование")}</SaladUI.Label.label>
                 <SaladUI.Label.label :if={current_kind == "certificate"}><RitmicaWeb.WorkplaceControls.checkbox name="values[combine]" checked={@draft["combine"] == "on"} /> {gettext("Разрешить доплату другим способом")}</SaladUI.Label.label>
                 <SaladUI.Label.label><RitmicaWeb.WorkplaceControls.checkbox name="values[late_restore]" checked={@draft["late_restore"] == "on"} /> {gettext("Восстановить при поздней отмене")}</SaladUI.Label.label>

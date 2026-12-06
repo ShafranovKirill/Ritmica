@@ -233,7 +233,8 @@ defmodule Ritmica.Scheduling.BookingAllocation do
           terms.offer.service_id,
           terms.offer.price_minor,
           original_id,
-          terms.offer.currency
+          terms.offer.currency,
+          branch.id
         )
       end
 

@@ -10,6 +10,7 @@ defmodule RitmicaWeb.StudioLive do
   alias __MODULE__.{BranchSection, CatalogSection, RulesSection, ScheduleSection, TeamSection}
 
   @network_sections %{
+    network_promotions: "loyalty/promotions",
     network_entry: "branches",
     network_branches: "branches",
     network_settings: "branches",
@@ -23,7 +24,7 @@ defmodule RitmicaWeb.StudioLive do
   defp localized_sections(),
     do: [
       {"branches", gettext("Настройки филиала")},
-      {"team", gettext("Команда")},
+      {"categories", gettext("Категории")},
       {"services", gettext("Услуги")},
       {"schedule", gettext("Расписание")},
       {"rules", gettext("Правила записи")}
@@ -33,7 +34,12 @@ defmodule RitmicaWeb.StudioLive do
 
   def sections(%{role: :admin} = org) do
     for {key, label} <- localized_sections(),
-        {section, permission} <- [{"branches", :edit_branch}, {"schedule", :schedule}],
+        {section, permission} <- [
+          {"branches", :edit_branch},
+          {"schedule", :schedule},
+          {"services", :edit_branch},
+          {"categories", :edit_branch}
+        ],
         key == section and Ritmica.Permissions.available?(org, permission),
         do: {key, label}
   end
@@ -233,6 +239,11 @@ defmodule RitmicaWeb.StudioLive do
   def allowed_section?(org, section, action) when is_map_key(@network_sections, action),
     do: org.role == :owner and @network_sections[action] == section
 
+  def allowed_section?(org, "team", :settings), do: org.role == :owner
+
+  def allowed_section?(org, "promotions", :settings),
+    do: :crm in org.enabled_blocks && Ritmica.Permissions.available?(org, :edit_branch)
+
   def allowed_section?(org, :settings_index, _), do: sections(org) != []
   def allowed_section?(org, section, _), do: List.keymember?(sections(org), section, 0)
 
@@ -240,7 +251,8 @@ defmodule RitmicaWeb.StudioLive do
     available = sections(org)
 
     [
-      {gettext("Настройки записи"), "calendar-days", ["services", "team", "schedule", "rules"]},
+      {gettext("Настройки записи"), "calendar-days",
+       ["services", "categories", "schedule", "rules"]},
       {gettext("Мой филиал"), "building-2", ["branches"]}
     ]
     |> Enum.map(fn {title, icon, keys} ->
@@ -264,6 +276,18 @@ defmodule RitmicaWeb.StudioLive do
   defp load_section(actor, org, "services/categories", _, _, :network_service_categories) do
     with {:ok, categories} <- Ritmica.Catalog.list_categories(actor, org),
          do: {:ok, %{categories: categories}}
+  end
+
+  defp load_section(actor, org, "categories", branch, _, _) do
+    with {:ok, categories} <- Ritmica.Catalog.branch_categories(actor, org, branch.id),
+         do: {:ok, %{categories: categories}}
+  end
+
+  defp load_section(actor, org, section, branch, _, action)
+       when section in ["promotions", "loyalty/promotions"] do
+    with {:ok, rows} <-
+           Ritmica.Promotions.list(actor, org, if(network?(action), do: nil, else: branch.id)),
+         do: {:ok, %{promotions: rows}}
   end
 
   defp load_section(actor, org, "team/roles", _, _, :network_roles),
@@ -394,15 +418,19 @@ defmodule RitmicaWeb.StudioLive do
          &Map.has_key?(params, &1)
        )) or
       Enum.any?(create_actions(data), fn {_, key} -> params[key] == "1" end) or
-      (data.action == :network_services and Map.has_key?(params, "service")) or
-      (data.action == :network_service_categories and Map.has_key?(params, "edit_category"))
+      Map.has_key?(params, "edit_promotion") or
+      (data.section == "services" and Map.has_key?(params, "service")) or
+      (data.section in ["services/categories", "categories"] and
+         Map.has_key?(params, "edit_category"))
   end
 
   def dialog_path(data, params, key \\ nil, value \\ "1") do
     query = Map.take(params, ~w(q category location))
     query = if key, do: Map.put(query, key, value), else: query
 
-    NetworkWorkspace.path(
+    builder = if network?(data.action), do: &NetworkWorkspace.path/4, else: &path/4
+
+    builder.(
       data.org.id,
       data.section,
       NetworkWorkspace.return_context(data.branch, params),
@@ -414,20 +442,20 @@ defmodule RitmicaWeb.StudioLive do
     do: [{gettext("Добавить филиал"), "add_branch"}]
 
   defp create_actions(%{action: :network_team}),
-    do: [
-      {gettext("Добавить сотрудника"), "add_performer"},
-      {gettext("Создать аккаунт"), "create_staff"},
-      {gettext("Пригласить"), "invite_staff"}
-    ]
+    do: [{gettext("Добавить сотрудника"), "add_performer"}]
 
-  defp create_actions(%{action: :network_services}),
+  defp create_actions(%{section: "services"}),
     do: [{gettext("Добавить услугу"), "add_service"}]
 
-  defp create_actions(%{action: :network_service_categories}),
+  defp create_actions(%{section: section}) when section in ["categories", "services/categories"],
     do: [{gettext("Добавить категорию"), "add_category"}]
+
+  defp create_actions(%{section: section}) when section in ["promotions", "loyalty/promotions"],
+    do: [{gettext("Добавить акцию"), "add_promotion"}]
 
   defp create_actions(_), do: []
 
+  defp title("promotions"), do: gettext("Акции")
   defp title(:settings_index), do: gettext("Настройки")
   defp title(section), do: List.keyfind(localized_sections(), section, 0) |> elem(1)
 end

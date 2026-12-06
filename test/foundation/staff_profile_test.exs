@@ -41,7 +41,7 @@ defmodule Ritmica.StaffProfileTest do
 
     assert {:ok, view, html} =
              local
-             |> element("a", "Управлять профилем в сети")
+             |> element("a", "Управлять профилем в организации")
              |> render_click()
              |> follow_redirect(conn)
 

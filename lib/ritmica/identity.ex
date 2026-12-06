@@ -272,6 +272,7 @@ defmodule Ritmica.Identity do
           id: i.id,
           role: i.role,
           role_profile: i.role_profile,
+          performer_id: i.performer_id,
           name: a.name,
           recipient: d.email_recipient,
           delivery: d.status,
@@ -284,7 +285,7 @@ defmodule Ritmica.Identity do
 
   defp validate_invited_performer(_, _, _, nil), do: :ok
 
-  defp validate_invited_performer(org, account, :performer, id) when is_integer(id) do
+  defp validate_invited_performer(org, account, _role, id) when is_integer(id) do
     with {:ok, performer} <-
            Access.found(Repo.get_by(Ritmica.Catalog.Performer, organization_id: org, id: id)),
          true <- performer.account_id in [nil, account] do
@@ -310,7 +311,7 @@ defmodule Ritmica.Identity do
 
   defp link_invited_performer(_org, _account, _role, nil), do: :ok
 
-  defp link_invited_performer(org, account, :performer, id) when is_integer(id) do
+  defp link_invited_performer(org, account, _role, id) when is_integer(id) do
     with {:ok, performer} <-
            Access.found(Repo.get_by(Ritmica.Catalog.Performer, organization_id: org, id: id)),
          true <- performer.account_id in [nil, account],

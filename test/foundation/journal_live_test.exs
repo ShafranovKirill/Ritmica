@@ -681,7 +681,11 @@ defmodule Ritmica.JournalLiveTest do
 
       view |> element(".journal-sales [phx-value-kind='#{kind}']") |> render_click()
       view |> element("#journal-sale-dialog [phx-click=prepare]") |> render_click()
-      assert has_element?(view, "#journal-sale-dialog[open] [role=option][data-value='#{s.customer.id}']")
+
+      assert has_element?(
+               view,
+               "#journal-sale-dialog[open] [role=option][data-value='#{s.customer.id}']"
+             )
 
       view
       |> form("#journal-sale-dialog form", %{type: type, customer: s.customer.id})

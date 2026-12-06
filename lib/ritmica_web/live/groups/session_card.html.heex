@@ -25,7 +25,7 @@
         </dd>
         <dt>{gettext("Длительность")}</dt>
         <dd>{DateTime.diff(session.ends_at, session.starts_at, :minute)} {gettext("мин")}</dd>
-        <dt>{gettext("Курс или серия")}</dt>
+        <dt>{gettext("Групповое занятие")}</dt>
         <dd>
           <.link
             :if={manager?(@data.org)}

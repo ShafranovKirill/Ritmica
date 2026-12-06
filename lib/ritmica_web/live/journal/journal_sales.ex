@@ -51,9 +51,9 @@ defmodule RitmicaWeb.JournalSales do
             <SaladUI.Button.button type="button" class="ritmica-dialog-close" data-group-close phx-target={@myself} phx-click="close" aria-label={gettext("Закрыть")}></SaladUI.Button.button>
           </div>
           <p :if={@kind == "goods"} class="work-empty">{gettext("Склад и каталог товаров в Ritmica пока недоступны.")}</p>
-          <p :if={@stage == :start && @kind in ["certificate", "pass"]}>{gettext("Выдача клиенту по условиям сети. Использование только в этом филиале.")}</p>
+          <p :if={@stage == :start && @kind in ["certificate", "pass"]}>{gettext("Выдача клиенту по условиям организации. Использование только в этом филиале.")}</p>
           <SaladUI.Button.button :if={@stage == :start && @kind != "goods"} class="work-button work-primary" phx-target={@myself} phx-click="prepare">{gettext("Создать")} {if @kind == "pass", do: gettext("абонемент"), else: gettext("сертификат")}</SaladUI.Button.button>
-          <p :if={@stage == :form && @types == []} class="work-empty">{gettext("В сети пока нет подходящих видов для выдачи.")}</p>
+          <p :if={@stage == :form && @types == []} class="work-empty">{gettext("В организации пока нет подходящих видов для выдачи.")}</p>
           <form :if={@stage == :form && @types != []} class="work-stack" phx-target={@myself} phx-change="search" phx-submit="issue">
             <SaladUI.Label.label class="work-field"><span>{gettext("Поиск клиента")}</span><RitmicaWeb.WorkplaceControls.input name="query" type="search" value={@query} phx-debounce="250" placeholder={gettext("Имя или фамилия")} /></SaladUI.Label.label>
             <RitmicaWeb.SelectField.select id="journal-sales-customer" name="customer" label={gettext("Клиент")} required><:option value="" label={gettext("Выберите клиента")} /><:option :for={person <- @people} value={person.id} selected={person.id == @selected_customer} label={person.name} /></RitmicaWeb.SelectField.select>
@@ -152,7 +152,7 @@ defmodule RitmicaWeb.JournalSales do
     types =
       with {:ok, %{account_id: actor}} when actor == a.actor <-
              Workplace.authenticate(a.work_token, a.purpose),
-           {:ok, types} <- BenefitTypes.list(actor, a.organization.id) do
+           {:ok, types} <- BenefitTypes.list(actor, a.organization.id, a.branch.id) do
         Enum.filter(types, &(Atom.to_string(&1.kind) == a.kind))
       else
         _ -> []

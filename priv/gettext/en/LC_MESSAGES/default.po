@@ -6272,17 +6272,11 @@ msgstr ""
 msgid "Создать абонемент"
 msgstr "Create membership pass"
 
-msgid "Сеть"
-msgstr "Network"
+msgid "Управление организацией"
+msgstr "Manage organization"
 
-msgid "Настройки сети"
-msgstr "Network settings"
-
-msgid "Управление сетью"
-msgstr "Manage network"
-
-msgid "Сеть · %{name}"
-msgstr "Network · %{name}"
+msgid "Организация · %{name}"
+msgstr "Organization · %{name}"
 
 msgid "В филиал · %{name}"
 msgstr "Back to branch · %{name}"
@@ -6293,8 +6287,8 @@ msgstr "Certificate types"
 msgid "Виды абонементов"
 msgstr "Pass types"
 
-msgid "Настроить в сети"
-msgstr "Manage in network"
+msgid "Настроить в организации"
+msgstr "Manage in organization"
 
 msgid "Выбор рабочего пространства · %{name}"
 msgstr "Switch workspace · %{name}"
@@ -6307,9 +6301,6 @@ msgstr "Branch settings"
 
 msgid "Сводка"
 msgstr "Overview"
-
-msgid "Сети"
-msgstr "Networks"
 
 msgid "Филиал · %{name}"
 msgstr "Branch · %{name}"
@@ -6335,23 +6326,17 @@ msgstr "Workspace"
 msgid "В рабочий кабинет"
 msgstr "Open workspace"
 
-msgid "У вас пока нет доступных сетей или филиалов. Чтобы подключиться, откройте ссылку из рабочего приглашения."
-msgstr "You have no available networks or branches yet. Open your workplace invitation link to get access."
+msgid "У вас пока нет доступных организаций или филиалов. Чтобы подключиться, откройте ссылку из рабочего приглашения."
+msgstr "You have no available organizations or branches yet. Open your workplace invitation link to get access."
 
-msgid "Сети и филиалы"
-msgstr "Networks and branches"
+msgid "Организации и филиалы"
+msgstr "Organizations and branches"
 
-msgid "Профиль сети"
-msgstr "Network profile"
+msgid "Профиль организации"
+msgstr "Organization profile"
 
-msgid "Название сети"
-msgstr "Network name"
-
-msgid "Сводка сети"
-msgstr "Network overview"
-
-msgid "Добавить сеть"
-msgstr "Add network"
+msgid "Добавить организацию"
+msgstr "Add organization"
 
 msgid "Кабинет оператора"
 msgstr "Operator workspace"
@@ -6369,16 +6354,16 @@ msgid "Длительность по умолчанию, мин"
 msgstr "Default duration, min"
 
 #: lib/ritmica_web/live/studio/catalog_section.html.heex:158
-msgid "Добавьте филиал в сети, чтобы настроить цены и доступность услуг."
-msgstr "Add a branch to the network to set service prices and availability."
+msgid "Добавьте филиал в организации, чтобы настроить цены и доступность услуг."
+msgstr "Add a branch to the organization to set service prices and availability."
 
 #: lib/ritmica_web/live/studio/catalog_section.html.heex:186
-msgid "Из сети · %{category} · %{minutes} мин. по умолчанию"
-msgstr "From the network · %{category} · %{minutes} min by default"
+msgid "Из каталога организации · %{category} · %{minutes} мин. по умолчанию"
+msgstr "From the organization catalog · %{category} · %{minutes} min by default"
 
 #: lib/ritmica_web/live/studio/staff_profile_live.html.heex:6
-msgid "Команда сети"
-msgstr "Network team"
+msgid "Команда организации"
+msgstr "Organization team"
 
 #: lib/ritmica_web/live/studio/studio_live.ex:300
 msgid "Модуль отключён."
@@ -6422,20 +6407,20 @@ msgid "Проверить изменения"
 msgstr "Review changes"
 
 #: lib/ritmica_web/live/studio/team_section.html.heex:25
-msgid "Редактировать профиль в сети"
-msgstr "Edit profile in the network"
+msgid "Редактировать профиль в организации"
+msgstr "Edit profile in the organization"
 
 #: lib/ritmica_web/live/studio/rules_section.html.heex:25
-msgid "Управлять правилами оплаты в сети"
-msgstr "Manage payment rules in the network"
+msgid "Управлять правилами оплаты в организации"
+msgstr "Manage payment rules in the organization"
 
 #: lib/ritmica_web/live/studio/staff_profile_live.html.heex:11
-msgid "Управлять профилем в сети"
-msgstr "Manage profile in the network"
+msgid "Управлять профилем в организации"
+msgstr "Manage profile in the organization"
 
 #: lib/ritmica_web/live/studio/catalog_section.html.heex:157
-msgid "Управлять услугами в сети"
-msgstr "Manage services in the network"
+msgid "Управлять услугами в организации"
+msgstr "Manage services in the organization"
 
 #: lib/ritmica_web/live/studio/catalog_section.html.heex:121
 msgid "Цены и доступность · %{branch}"
@@ -6444,11 +6429,11 @@ msgstr "Prices and availability · %{branch}"
 msgid "Открыть в филиале"
 msgstr "Open in branch"
 
-msgid "К записям сети"
-msgstr "Back to network bookings"
+msgid "К записям организации"
+msgstr "Back to organization bookings"
 
-msgid "К клиентам сети"
-msgstr "Back to network customers"
+msgid "К клиентам организации"
+msgstr "Back to organization customers"
 
 msgid "Проверьте фильтры и период. Укажите обе даты и выберите период до 366 дней."
 msgstr "Check the filters and date range. Enter both dates and select up to 366 days."
@@ -6489,11 +6474,11 @@ msgstr "History by phone number"
 msgid "К истории по телефону"
 msgstr "Back to history by phone number"
 
-msgid "Выдача клиенту по условиям сети. Использование только в этом филиале."
-msgstr "Issue on network terms for use at this branch."
+msgid "Выдача клиенту по условиям организации. Использование только в этом филиале."
+msgstr "Issue on organization terms for use at this branch."
 
-msgid "В сети пока нет подходящих видов для выдачи."
-msgstr "This network has no eligible types to issue yet."
+msgid "В организации пока нет подходящих видов для выдачи."
+msgstr "This organization has no eligible types to issue yet."
 
 msgid "Ручная выдача без приёма оплаты."
 msgstr "Manual issue without collecting payment."
@@ -6531,8 +6516,8 @@ msgstr "On no-show"
 msgid "Филиал визита №"
 msgstr "Visit branch #"
 
-msgid "Аналитика сети"
-msgstr "Network analytics"
+msgid "Аналитика организации"
+msgstr "Organization analytics"
 
 msgid "Аналитика сотрудников"
 msgstr "Staff analytics"
@@ -6551,12 +6536,6 @@ msgstr "Switch"
 
 msgid "Настройки организации"
 msgstr "Organization settings"
-
-msgid "Общие настройки"
-msgstr "General settings"
-
-msgid "Общие настройки организации"
-msgstr "General organization settings"
 
 msgid "По неделям"
 msgstr "By week"
@@ -6768,7 +6747,7 @@ msgstr "Drag to reorder or use Alt + ↑ / ↓"
 msgid "Изменять настройки филиала"
 msgstr "Edit branch settings"
 
-msgid "Управлять услугами сети при назначении на всю организацию"
+msgid "Управлять общим каталогом услуг при назначении на всю организацию"
 msgstr "Manage the service catalog when assigned organization-wide"
 
 msgid "Каталог и сотрудники филиала"
@@ -6899,3 +6878,12 @@ msgstr "Branches and catalog"
 
 msgid "Отчёты и обмен данными"
 msgstr "Reports and data exchange"
+
+msgid "Назначения ролей"
+msgstr "Role assignments"
+
+msgid "Права ролей"
+msgstr "Role permissions"
+
+msgid "Назначить роль"
+msgstr "Assign role"

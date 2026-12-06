@@ -11,7 +11,7 @@
     <div class="work-workspace">
       <RitmicaWeb.AdminFields.page_header
         :if={@data && @data.page in [:list, :series]} heading_id="group-title"
-        title={if @data.page == :list, do: gettext("Курсы и серии"), else: @data.details.series.name}
+        title={if @data.page == :list, do: gettext("Групповые занятия"), else: @data.details.series.name}
       >
         <:action :if={@data.page == :list}>
           <.link
@@ -41,6 +41,8 @@
           </SaladUI.Button.button>
         </div>
 
+        <RitmicaWeb.ServiceNavigation.tabs :if={@data && @data.page in [:list, :series]}
+          org={@data.org} branch={@data.branch} current={:groups} />
         <.group_frame
           :if={@data}
           sheet={@data.page in [:create, :session]}
@@ -67,7 +69,7 @@
               aria-current={if @data.page == :list, do: "page"}
               data-group-close={@data.page == :create && "true"}
             >
-              {gettext("Курсы и серии")}
+              {gettext("Групповые занятия")}
             </.link>
             <.link
               :if={@data.page == :session && manager?(@data.org)}

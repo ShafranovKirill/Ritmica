@@ -77,7 +77,9 @@ defmodule Ritmica.Catalog.Assignments do
   # Keep the existing programmatic offering upsert usable for imports and seeds.
   # An explicit withdrawal always wins. The workplace editor requires prior assignment.
   def assign_legacy_service(actor, org, service_id, branch_id) do
-    with {:ok, service} <- record(org, :service, service_id, true) do
+    with {:ok, service} <- record(org, :service, service_id, true),
+         :ok <- local_assignment(service, branch_id),
+         :ok <- category_targets(service, [branch_id]) do
       case Repo.one(
              from(a in rows("service_branches", :service_id, org, service_id),
                where: a.branch_id == ^branch_id,
@@ -97,6 +99,18 @@ defmodule Ritmica.Catalog.Assignments do
       end
     end
   end
+
+  defp category_targets(%Service{category_id: id}, selected) do
+    case Repo.get!(Ritmica.Catalog.Category, id).branch_ids do
+      [] -> :ok
+      ids -> if Enum.all?(selected, &(&1 in ids)), do: :ok, else: {:error, :invalid_selection}
+    end
+  end
+
+  defp category_targets(_, _), do: :ok
+
+  defp local_assignment(%{owner_branch_id: owner}, branch) when owner in [nil, branch], do: :ok
+  defp local_assignment(_, _), do: {:error, :not_found}
 
   def available(binding) do
     performer =
@@ -150,6 +164,8 @@ defmodule Ritmica.Catalog.Assignments do
 
     with true <- is_list(branches) and Enum.all?(branches, &(&1 in allowed)),
          {:ok, record} <- record(org, kind, id, lock?),
+         true <- is_nil(Map.get(record, :owner_branch_id)),
+         :ok <- category_targets(record, branches),
          :ok <- Repo.check_revision(record, revision) do
       existing =
         Repo.all(

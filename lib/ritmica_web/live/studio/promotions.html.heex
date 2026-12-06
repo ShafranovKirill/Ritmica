@@ -1,0 +1,38 @@
+<section class="work-card admin-card">
+  <% network = StudioLive.network?(@data.action) %>
+  <% owner = if network, do: nil, else: @data.branch.id %>
+  <p :if={@data.promotions == []} class="work-hint">{gettext("Пока нет акций.")}</p>
+  <ul class="studio-branch-list">
+    <li :for={item <- @data.promotions}>
+      <div><strong>{item.name}</strong> · {item.percent}%
+        <span :if={!item.active}>{gettext("Выключена")}</span>
+        <span :if={!network && !item.owner_branch_id} class="work-hint">{gettext("Из сети")}</span>
+      </div>
+      <.link :if={item.owner_branch_id == owner} class="work-button work-outline" id={"edit-promotion-#{item.id}"}
+        patch={StudioLive.dialog_path(@data, @params, "edit_promotion", item.id)}>{gettext("Изменить")}</.link>
+      <.link :if={!network && !item.owner_branch_id && @data.org.role == :owner} class="work-inline-link"
+        navigate={NetworkWorkspace.path(@data.org.id, "loyalty/promotions", owner, %{"edit_promotion" => item.id})}>{gettext("Изменить в сети")}</.link>
+    </li>
+  </ul>
+  <% item = editable_item(@data.promotions, @params["edit_promotion"], @data) %>
+  <RitmicaWeb.AdminFields.create_dialog :if={item || @params["add_promotion"] == "1"} id="promotion-dialog"
+    title={if item, do: gettext("Изменить акцию"), else: gettext("Добавить акцию")}
+    trigger={if item, do: "edit-promotion-#{item.id}", else: "add_promotion-trigger"} close_path={StudioLive.dialog_path(@data, @params)}>
+    <.editor :let={{values, errors}} id="promotion-form" context={@context} revision={item && Repo.revision(item)}
+      validate={&Ritmica.Promotions.changeset(item || %Ritmica.Promotions{}, &1)}
+      save={&Ritmica.Promotions.save(@context.actor, &2.id, owner, item, &1, Ritmica.Catalog.BranchScope.form_ids(&1))}>
+      <.field name="name" label={gettext("Название")} value={value(values,item,"name")} error={errors["name"]} />
+      <.field name="percent" type="number" label={gettext("Скидка, %")} value={value(values,item,"percent")} error={errors["percent"]} />
+      <input type="hidden" name="active" value="false" />
+      <SaladUI.Label.label><RitmicaWeb.WorkplaceControls.checkbox name="active" value="true"
+        checked={Map.get(values,"active",if(item, do: item.active, else: true)) in [true,"true"]} />{gettext("Акция действует")}</SaladUI.Label.label>
+      <fieldset :if={network && length(@data.branches) > 1}>
+        <legend>{gettext("Филиалы · без выбора действует во всех")}</legend>
+        <SaladUI.Label.label :for={branch <- @data.branches}>
+          <RitmicaWeb.WorkplaceControls.checkbox name="locations[]" value={branch.id}
+            checked={to_string(branch.id) in Enum.map(values["locations"] || (item && item.branch_ids) || [], &to_string/1)} />{branch.name}
+        </SaladUI.Label.label>
+      </fieldset>
+    </.editor>
+  </RitmicaWeb.AdminFields.create_dialog>
+</section>

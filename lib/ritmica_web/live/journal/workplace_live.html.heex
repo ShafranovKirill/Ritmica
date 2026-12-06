@@ -7,6 +7,10 @@
       section={if @live_action == :visit, do: :journal, else: @live_action} />
     <div class="work-workspace">
       <main class="work-main" id="work-main">
+        <.live_component :if={@branch && @day && !@error && @organization.role in [:owner, :admin]}
+          module={RitmicaWeb.SidebarStaff} id={"sidebar-staff-#{@organization.id}-#{@branch.id}"}
+          actor={@actor} work_token={@work_token} org={@organization.id} branch={@branch}
+          day={@day} performers={@performers} journal={journal_path(@organization.id,@branch.id,journal_params(assigns))} />
         <RitmicaWeb.WorkplaceControls.loading />
         <section :if={@error} class="work-alert" role="alert">
           {work_error(@error)}
@@ -230,10 +234,10 @@
             </div>
           </header>
           <div :if={@organization.role in [:owner, :admin] && @performers == []} class="work-card work-empty">
-            <p>{gettext("В филиале пока нет сотрудников.")}</p>
+            <p>{gettext("Чтобы открыть запись, добавьте услугу и рабочие часы.")}</p>
             <.link :if={@organization.role == :owner} class="work-inline-link"
-              navigate={RitmicaWeb.StudioLive.path(@organization.id, "team", @branch.id)}>
-              {gettext("Настроить команду")}
+              navigate={RitmicaWeb.StudioLive.path(@organization.id, "services", @branch.id, %{"add_service" => "1"})}>
+              {gettext("Добавить услугу")}
             </.link>
             <p :if={@organization.role == :admin}>{gettext("Попросите владельца назначить сотрудника в филиал.")}</p>
           </div>
@@ -337,7 +341,7 @@
     context={controls_context(assigns)}
     navigation={VisitSheet.navigation(journal_params(assigns), @organization.id, @branch.id, @client_path, [
       {RitmicaWeb.NetworkWorkspace.record_return(@organization, :customer_history, @params), gettext("К истории по телефону")},
-      {RitmicaWeb.NetworkWorkspace.record_return(@organization, :records, @params), gettext("К записям сети")},
+      {RitmicaWeb.NetworkWorkspace.record_return(@organization, :records, @params), gettext("К записям организации")},
       {@conversion_return, gettext("Вернуться к конверсиям")}, {@group_return, gettext("Вернуться к участникам")}, {@client_return, gettext("Вернуться к клиенту")}
     ])}
     history={@history}

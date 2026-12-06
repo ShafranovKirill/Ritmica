@@ -181,11 +181,45 @@ ritmica-rail-toggle { display:inline-flex; flex:none; }
 .studio-settings-card svg { color: var(--muted); }
 .studio-settings-card a { padding: .65rem .4rem; border-radius: .4rem; color: var(--muted); }
 .studio-settings-card a:is(:hover, :focus-visible) { background: var(--hover); color: var(--ink); }
+.studio-organization-profile { --profile-padding:clamp(1rem, 3vw, 1.5rem); }
+.studio-organization-profile-header {
+  display:flex;
+  align-items:center;
+  gap:.75rem;
+  border-bottom:1px solid var(--border);
+  padding:1rem var(--profile-padding);
+}
+.studio-organization-profile-header > span {
+  display:grid;
+  place-items:center;
+  flex:none;
+  width:2.5rem;
+  height:2.5rem;
+  border-radius:var(--radius);
+  background:var(--accent);
+  color:var(--primary-hover);
+}
+.studio-organization-profile-header h2 { margin:0; font-size:1.1rem; line-height:1.35; }
+.studio-organization-profile-body { padding:var(--profile-padding); }
+.studio-organization-profile-body .work-button { justify-self:end; }
 .studio-branch-directory { grid-column:1/-1; width:100%; max-width:50rem; }
 .studio-branch-list { list-style:none; margin:0; padding:0; }
 .studio-branch-list li { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem 1rem; padding:.85rem 0; }
 .studio-branch-list li + li { border-top:1px solid var(--border); }
 .studio-branch-list strong { overflow-wrap:anywhere; }
+.studio-staff-list {
+  display:grid;
+  grid-template-columns:minmax(0, 3fr) minmax(0, 2fr) auto;
+  column-gap:clamp(.5rem, 2vw, 1.5rem);
+}
+.studio-staff-list > li {
+  display:grid;
+  grid-column:1 / -1;
+  grid-template-columns:subgrid;
+  column-gap:inherit;
+  overflow-wrap:anywhere;
+}
+.studio-staff-list > li > .work-button { grid-column:3; }
 .studio-create-dialog { width:min(42rem,calc(100vw - 2rem)); max-height:calc(100dvh - 2rem); margin:auto; padding:clamp(1rem, 3vw, 2rem); overflow:auto; }
 .studio-time-zone > button { margin-top:.4rem; padding:.2rem 0; border:0; background:transparent; color:var(--muted); font:inherit; font-size:.85rem; cursor:pointer; }
 .studio-time-zone > button:hover { color:var(--ink); text-decoration:underline; }

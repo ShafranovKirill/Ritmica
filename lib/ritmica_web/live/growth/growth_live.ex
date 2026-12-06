@@ -15,6 +15,7 @@ defmodule RitmicaWeb.GrowthLive do
       segments: gettext("Сегменты"),
       funnel: gettext("Воронка"),
       loyalty: gettext("Персональные скидки"),
+      bonuses: gettext("Бонусы клиентов"),
       campaigns: gettext("Кампании")
     ]
 
@@ -198,6 +199,12 @@ defmodule RitmicaWeb.GrowthLive do
     end
   end
 
+  defp content(:bonuses, actor, org, %{id: branch}, params) do
+    CRM.bonus_balances(actor, org.id, branch, params["name"], id(params["after"]) || 0)
+  end
+
+  defp content(:bonuses, _, _, nil, _), do: {:error, :not_found}
+
   defp content(:loyalty, actor, org, branch, params) do
     filter = if branch, do: %{"branch_id" => branch.id}, else: %{}
 
@@ -264,7 +271,7 @@ defmodule RitmicaWeb.GrowthLive do
     keys =
       case section do
         :segments -> ["sort" | @criteria]
-        :loyalty -> ["name"]
+        key when key in [:loyalty, :bonuses] -> ["name"]
         :funnel -> ["stage"]
         :sources -> ~w(connection from to)
         :conversions -> ~w(connection from to sort)

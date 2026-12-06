@@ -11,7 +11,9 @@ defmodule Ritmica.BenefitTypes do
     use Ecto.Schema
 
     schema "benefit_types" do
+      field(:owner_branch_id, :id)
       field(:organization_id, :id)
+      field(:branch_ids, {:array, :id}, default: [])
       field(:kind, Ecto.Enum, values: [:pass, :certificate])
       field(:name, :string)
       field(:price_minor, :integer)
@@ -22,49 +24,79 @@ defmodule Ritmica.BenefitTypes do
     end
   end
 
-  def list(actor, org) do
-    run(actor, org, :finance, fn _ ->
-      {:ok,
-       Repo.all(
-         from(t in Type, where: t.organization_id == ^org, order_by: [asc: t.name, asc: t.id])
-       )}
+  def list(actor, org), do: list(actor, org, nil)
+
+  def list(actor, org, branch) do
+    run(actor, org, :finance, fn member ->
+      query =
+        from(t in Type, where: t.organization_id == ^org, order_by: [asc: t.name, asc: t.id])
+
+      if branch do
+        with {:ok, _} <- Access.branch(member, branch),
+             do: {:ok, Repo.all(Ritmica.Catalog.BranchScope.visible(query, branch))}
+      else
+        {:ok, Repo.all(where(query, [t], is_nil(t.owner_branch_id)))}
+      end
     end)
   end
 
-  def create(actor, org, key, attrs, terms) do
-    run(actor, org, :manage, fn _ ->
-      changeset =
-        %Type{organization_id: org}
-        |> cast(attrs, [:kind, :name, :price_minor, :nominal_minor, :currency])
-        |> update_change(:name, &String.trim/1)
-        |> validate_required([:kind, :name, :currency])
-        |> validate_length(:name, max: 120)
-        |> validate_format(:currency, ~r/\A[A-Z]{3}\z/)
-        |> validate_number(:price_minor, greater_than: 0, less_than: 1_000_000_000_000)
-        |> validate_number(:nominal_minor, greater_than: 0, less_than: 1_000_000_000_000)
+  def create(actor, org, key, attrs, terms),
+    do: save(actor, org, nil, key, attrs, terms, [], nil, :new)
 
-      with {:ok, type} <- apply_action(changeset, :insert),
-           {:ok, terms} <- validate_terms(actor, org, type, terms) do
-        Command.run(
-          org,
-          "benefit_type.create",
-          key,
-          {actor, attrs, terms},
-          fn ->
-            with {:ok, item} <- Repo.insert(put_change(changeset, :terms, terms)),
-                 do: {:ok, [item.id]}
-          end,
-          &{:ok, &1}
-        )
+  def save(actor, org, branch, key, attrs, terms, targets, id, revision) do
+    run(actor, org, if(branch, do: :edit_branch, else: :manage), fn member ->
+      with {:ok, ids} <- Ritmica.Catalog.BranchScope.targets(member, branch, targets),
+           {:ok, record} <- editable(org, branch, id) do
+        changeset =
+          record
+          |> change(branch_ids: ids)
+          |> cast(attrs, [:kind, :name, :price_minor, :nominal_minor, :currency])
+          |> update_change(:name, &String.trim/1)
+          |> validate_required([:kind, :name, :currency])
+          |> validate_length(:name, max: 120)
+          |> validate_format(:currency, ~r/\A[A-Z]{3}\z/)
+          |> validate_number(:price_minor, greater_than: 0, less_than: 1_000_000_000_000)
+          |> validate_number(:nominal_minor, greater_than: 0, less_than: 1_000_000_000_000)
+
+        with {:ok, type} <- apply_action(changeset, :insert),
+             {:ok, terms} <- validate_terms(actor, org, type, terms) do
+          Command.run(
+            org,
+            "benefit_type.create",
+            key,
+            {actor, branch, ids, id, revision, attrs, terms},
+            fn ->
+              with :ok <- Repo.check_revision(if(id, do: record), revision),
+                   {:ok, item} <- Repo.insert_or_update(put_change(changeset, :terms, terms)),
+                   do: {:ok, [item.id]}
+            end,
+            &{:ok, &1}
+          )
+        end
       end
     end)
+  end
+
+  defp editable(org, branch, nil), do: {:ok, %Type{organization_id: org, owner_branch_id: branch}}
+
+  defp editable(org, branch, id) do
+    case Repo.get_by(Type, organization_id: org, id: id) do
+      %{owner_branch_id: ^branch} = item -> {:ok, item}
+      _ -> {:error, :not_found}
+    end
   end
 
   def issue(actor, org, branch_id, key, type_id, customer_id, sale_store, renewed_from \\ nil) do
     run(actor, org, :finance, fn member ->
       with {:ok, _} <- Access.branch(member, branch_id),
            {:ok, %{branch_id: ^branch_id}} <- Customers.scoped_customer(member, customer_id),
-           {:ok, type} <- Access.found(Repo.get_by(Type, id: type_id, organization_id: org)) do
+           {:ok, type} <-
+             Access.found(
+               Repo.get_by(Ritmica.Catalog.BranchScope.visible(Type, branch_id),
+                 id: type_id,
+                 organization_id: org
+               )
+             ) do
         deliver(type, actor, org, key, customer_id, sale_store, renewed_from)
       else
         {:ok, _} -> {:error, :not_found}
@@ -74,7 +106,13 @@ defmodule Ritmica.BenefitTypes do
   end
 
   defp deliver(%Type{kind: :pass} = type, actor, org, key, customer, nil, nil) do
-    Passes.issue(actor, org, key, customer, pass_terms(type.terms))
+    Passes.issue(
+      actor,
+      org,
+      key,
+      customer,
+      Map.put(pass_terms(type.terms), :branch_ids, type.branch_ids)
+    )
   end
 
   defp deliver(
@@ -87,7 +125,13 @@ defmodule Ritmica.BenefitTypes do
          renewed_from
        )
        when is_integer(price) and is_integer(store) do
-    terms = Map.put(pass_terms(type.terms), :renewed_from_id, renewed_from)
+    terms =
+      Map.put(
+        Map.put(pass_terms(type.terms), :branch_ids, type.branch_ids),
+        :renewed_from_id,
+        renewed_from
+      )
+
     Payments.start_pass_sale(actor, org, key, customer, store, price, terms)
   end
 
@@ -97,7 +141,19 @@ defmodule Ritmica.BenefitTypes do
 
     terms = Map.new(fields, &{&1, type.terms[Atom.to_string(&1)]})
     terms = Map.put(terms, :expires_on, as_date(type.terms["expires_on"]))
-    Certificates.issue(actor, org, key, customer, type.nominal_minor, type.currency, terms)
+
+    Certificates.issue(
+      actor,
+      org,
+      key,
+      customer,
+      type.nominal_minor,
+      type.currency,
+      Map.merge(terms, %{
+        branch_ids: if(type.branch_ids == [], do: terms.branch_ids, else: type.branch_ids),
+        shared_catalog: true
+      })
+    )
   end
 
   defp deliver(_, _, _, _, _, _, _), do: {:error, :sale_unavailable}

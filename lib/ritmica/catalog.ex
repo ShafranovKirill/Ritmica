@@ -46,10 +46,40 @@ defmodule Ritmica.Catalog do
   def update_category(actor, organization_id, category_id, attrs, expected \\ :any) do
     save(actor, organization_id, :category, fn ->
       with {:ok, category} <- lock_record(Category, organization_id, category_id),
+           :ok <- network_owned(category),
            :ok <- Repo.check_revision(category, expected) do
         category |> Category.changeset(attrs) |> Repo.update()
       end
     end)
+  end
+
+  def save_network_category(actor, org, item, attrs, targets, revision) do
+    Access.run_locked(actor, org, :network_catalog, "FOR NO KEY UPDATE", fn member ->
+      with {:ok, ids} <- Ritmica.Catalog.BranchScope.targets(member, nil, targets),
+           {:ok, category} <-
+             if(item,
+               do: update_category(actor, org, item.id, attrs, revision),
+               else: create_category(actor, org, attrs)
+             ),
+           :ok <- category_assignments_fit(org, category.id, ids) do
+        Repo.update(change(category, branch_ids: ids))
+      end
+    end)
+  end
+
+  defp category_assignments_fit(_, _, []), do: :ok
+
+  defp category_assignments_fit(org, category, ids) do
+    outside =
+      from(s in Service,
+        join: a in "service_branches",
+        on: a.service_id == s.id,
+        where:
+          s.organization_id == ^org and s.category_id == ^category and a.active and
+            a.branch_id not in ^ids
+      )
+
+    if Repo.exists?(outside), do: {:error, :invalid_selection}, else: :ok
   end
 
   def list_categories(actor, organization_id) do
@@ -58,9 +88,95 @@ defmodule Ritmica.Catalog do
     end)
   end
 
+  defp network_owned(%{owner_branch_id: nil}), do: :ok
+  defp network_owned(_), do: {:error, :not_found}
+
+  def branch_categories(actor, org, branch) do
+    Access.run(actor, org, :edit_branch, fn member ->
+      with {:ok, _} <- Access.branch(member, branch) do
+        {:ok,
+         Repo.all(
+           from(c in Ritmica.Catalog.BranchScope.visible(Category, branch),
+             where: c.organization_id == ^org,
+             order_by: [asc_nulls_last: c.position, asc: c.id]
+           )
+         )}
+      end
+    end)
+  end
+
+  def save_branch_item(actor, org, branch, schema, id, attrs, expected)
+      when schema in [Category, Service] do
+    Access.run(actor, org, :edit_branch, fn member ->
+      with {:ok, _} <- Assignments.lock_branch(member, branch),
+           {:ok, record} <- branch_item(schema, org, branch, id),
+           :ok <- Repo.check_revision(if(id, do: record), expected),
+           changeset <- schema.changeset(record, attrs),
+           :ok <- category_scope(changeset, org, branch),
+           {:ok, item} <- Repo.insert_or_update(changeset),
+           :ok <- assign_new_service(actor, item, id, branch),
+           :ok <- first_owner_performer(member, item, id, branch),
+           {:ok, _} <- Audit.record(actor, org, "branch_catalog.saved", item.id, branch) do
+        {:ok, item}
+      end
+    end)
+  end
+
+  defp branch_item(schema, org, branch, nil),
+    do: {:ok, struct(schema, organization_id: org, owner_branch_id: branch)}
+
+  defp branch_item(schema, org, branch, id) do
+    case lock_record(schema, org, id) do
+      {:ok, %{owner_branch_id: ^branch}} = result -> result
+      _ -> {:error, :not_found}
+    end
+  end
+
+  defp category_scope(%{data: %Service{}, valid?: true} = changeset, org, branch) do
+    category = get_field(changeset, :category_id)
+
+    case Repo.get_by(Category, id: category, organization_id: org) do
+      %{owner_branch_id: owner, branch_ids: ids} when is_nil(owner) or owner == branch ->
+        if is_nil(branch) or ids == [] or branch in ids,
+          do: :ok,
+          else: {:error, :invalid_selection}
+
+      _ ->
+        {:error, add_error(changeset, :category_id, "is invalid")}
+    end
+  end
+
+  defp category_scope(_, _, _), do: :ok
+
+  defp first_owner_performer(
+         %{role: :owner, account_id: actor, organization_id: org},
+         %Service{},
+         nil,
+         branch
+       ) do
+    if Repo.aggregate(from(b in Branch, where: b.organization_id == ^org), :count) == 1 and
+         not Repo.exists?(from(p in Performer, where: p.organization_id == ^org)) do
+      name = Repo.get!(Ritmica.Identity.Account, actor).name
+
+      with {:ok, performer} <- create_performer(actor, org, %{name: name}),
+           {:ok, _} <- link_performer_account(actor, org, performer.id, actor),
+           {:ok, _} <- assign_performer(actor, org, branch, performer.id),
+           do: :ok
+    else
+      :ok
+    end
+  end
+
+  defp first_owner_performer(_, _, _, _), do: :ok
+
+  defp assign_new_service(actor, %Service{} = item, nil, branch),
+    do: Assignments.assign_legacy_service(actor, item.organization_id, item.id, branch)
+
+  defp assign_new_service(_, _, _, _), do: :ok
+
   defp ordered_categories(org) do
     from(c in Category,
-      where: c.organization_id == ^org,
+      where: c.organization_id == ^org and is_nil(c.owner_branch_id),
       order_by: [asc_nulls_last: c.position, asc: c.id]
     )
   end
@@ -95,7 +211,12 @@ defmodule Ritmica.Catalog do
   def list_services(actor, organization_id) do
     Access.run(actor, organization_id, :network_catalog, fn _ ->
       {:ok,
-       Repo.all(from(s in Service, where: s.organization_id == ^organization_id, order_by: s.id))}
+       Repo.all(
+         from(s in Service,
+           where: s.organization_id == ^organization_id and is_nil(s.owner_branch_id),
+           order_by: s.id
+         )
+       )}
     end)
   end
 
@@ -146,7 +267,7 @@ defmodule Ritmica.Catalog do
   def performer_assignments(actor, org), do: Assignments.list(actor, org, :performer)
 
   def branch_service_definitions(actor, org, branch_id) do
-    Access.run(actor, org, :manage, fn member ->
+    Access.run(actor, org, :edit_branch, fn member ->
       with {:ok, branch} <- Access.branch(member, branch_id) do
         {:ok,
          Repo.all(
@@ -179,15 +300,18 @@ defmodule Ritmica.Catalog do
 
   def create_service(actor, organization_id, attrs) do
     save(actor, organization_id, :service, fn ->
-      %Service{organization_id: organization_id} |> Service.changeset(attrs) |> Repo.insert()
+      changeset = Service.changeset(%Service{organization_id: organization_id}, attrs)
+      with :ok <- category_scope(changeset, organization_id, nil), do: Repo.insert(changeset)
     end)
   end
 
   def update_service(actor, organization_id, service_id, attrs, expected \\ :any) do
     save(actor, organization_id, :service, fn ->
       with {:ok, service} <- lock_record(Service, organization_id, service_id),
+           :ok <- network_owned(service),
            :ok <- Repo.check_revision(service, expected) do
-        service |> Service.changeset(attrs) |> Repo.update()
+        changeset = Service.changeset(service, attrs)
+        with :ok <- category_scope(changeset, organization_id, nil), do: Repo.update(changeset)
       end
     end)
   end
@@ -249,8 +373,8 @@ defmodule Ritmica.Catalog do
     end
 
     if online_editor?,
-      do: Access.run_in_block(actor, org, :manage, :online_booking, access),
-      else: Access.run(actor, org, :manage, access)
+      do: Access.run_in_block(actor, org, :edit_branch, :online_booking, access),
+      else: Access.run(actor, org, :edit_branch, access)
   end
 
   defp save_local_terms(nil, offering, attrs),

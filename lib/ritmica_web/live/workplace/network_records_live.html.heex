@@ -12,7 +12,7 @@
     <div class="work-workspace">
       <AdminFields.page_header title={title(@kind)}>
         <:action :if={@org && @kind == :customer_history}>
-          <.link navigate={customers_path(assigns)} class="work-button work-outline">{gettext("К клиентам сети")}</.link>
+          <.link navigate={customers_path(assigns)} class="work-button work-outline">{gettext("К клиентам организации")}</.link>
         </:action>
       </AdminFields.page_header>
       <main class="work-main admin-main admin-stack">

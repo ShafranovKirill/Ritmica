@@ -40,21 +40,7 @@ defmodule RitmicaWeb.SidebarStaff do
   @impl true
   def render(assigns) do
     ~H"""
-    <div id={@id <> "-actions"} class={["work-nav-group", @active && "is-active"]}>
-      <details open={@active} id={@id}>
-        <summary class={["work-nav-item", @active && "is-active"]} data-tooltip={gettext("Сотрудники")} aria-label={gettext("Сотрудники")}>
-          <.icon name="users-round" /><span class="work-nav-label">{gettext("Сотрудники")}</span><.icon name="chevron-down" />
-        </summary>
-        <div class="work-nav-children">
-          <span :if={@people == []} class="work-hint">{gettext("Нет сотрудников")}</span>
-          <div :for={person <- @people} class="sidebar-person">
-            <.link navigate={staff_path(@journal, person.id, @day, "week")}
-              aria-current={if person.id in @selected_staff, do: "true"}>{person.name}</.link>
-            <.sidebar_actions person={person} org={@org} branch={@branch} journal={@journal}
-              day={@day} target={@myself} id={"staff-more-#{person.id}"} />
-          </div>
-        </div>
-      </details>
+    <div id={@id <> "-actions"}>
       <p :if={@notice} role="status" class="work-hint">{@notice}</p>
       <StaffScheduleDialog.dialog :if={@person} person={@person} mode={@mode} day={@selected_day}
         target={@myself} trigger={@trigger} month={@month} days={@selected}
@@ -82,26 +68,6 @@ defmodule RitmicaWeb.SidebarStaff do
       |> Map.merge(%{"staff" => id, "day" => day, "view" => view})
 
     URI.to_string(%{uri | query: URI.encode_query(params)})
-  end
-
-  defp sidebar_actions(assigns) do
-    ~H"""
-    <SaladUI.Button.button type="button" class="sidebar-person-more" id={@id}
-      {%{popovertarget: @id <> "-menu"}} aria-label={gettext("Действия · ") <> @person.name}>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" />
-      </svg>
-    </SaladUI.Button.button>
-    <div class="sidebar-person-actions" id={@id <> "-menu"} popover="auto"
-      role="group" aria-label={gettext("Действия · ") <> @person.name}>
-      <.link navigate={staff_path(@journal, @person.id, Calendar.local_date(DateTime.utc_now(), @branch), "list")}>
-        {gettext("Активность за сегодня")}
-      </.link>
-      <.link navigate={"/admin/organizations/#{@org}/branches/#{@branch.id}/work-schedule?staff=#{@person.id}"}>{gettext("Открыть график")}</.link>
-      <.link navigate={"/admin/organizations/#{@org}/branches/#{@branch.id}/staff/#{@person.id}"}>{gettext("Карточка сотрудника")}</.link>
-      <.action id={@id} person={@person} day={@day} target={@target} action="add" label={gettext("Добавить рабочие дни")} />
-    </div>
-    """
   end
 
   def journal_actions(assigns) do

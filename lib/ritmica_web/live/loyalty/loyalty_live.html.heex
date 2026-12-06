@@ -12,21 +12,22 @@
         primary_label={if discounts?, do: gettext("Настроить скидки"), else: gettext("Открыть клиентскую базу")}
         primary_path={if discounts?, do: GrowthLive.path(@org.id, :loyalty, @branch.id), else: clients}
         secondary_label={gettext("Баланс клиента")} secondary_path={if discounts?, do: clients} />
+      <.tool_card :if={:crm in @org.enabled_blocks && Ritmica.Permissions.available?(@org, :edit_branch)} title={gettext("Акции")}
+        description={gettext("Скидки на услуги, действующие в этом филиале.")} primary_label={gettext("Открыть акции")}
+        primary_path={RitmicaWeb.StudioLive.path(@org.id,"promotions",@branch.id)} />
       <%= if FinanceLive.benefit_sections(@org) != [] do %>
-        <% owner? = @org.role == :owner %>
-        <% types = FinanceLive.path(@org.id, :types, @branch.id) %>
         <% certificates = FinanceLive.path(@org.id, :certificates, @branch.id) %>
         <% passes = FinanceLive.path(@org.id, :passes, @branch.id) %>
         <.tool_card title={gettext("Сертификаты")}
           description={gettext("У каждого сертификата есть номинал и правила списания. В списке выданных сертификатов видны получатель и доступный остаток.")}
           primary_label={gettext("Выданные сертификаты")} primary_path={certificates}
-          secondary_label={if owner?, do: gettext("Настроить в сети"), else: gettext("Посмотреть условия")}
-          secondary_path={if owner?, do: FinanceLive.catalog_path(@org.id, "certificate", @branch.id), else: types} />
+          secondary_label={gettext("Условия")}
+          secondary_path={FinanceLive.path(@org.id, :types, @branch.id, %{"kind" => "certificate"})} />
         <.tool_card title={gettext("Абонементы")}
           description={gettext("Абонемент объединяет несколько посещений. В списке выданных абонементов можно проверить, сколько занятий осталось у клиента.")}
           primary_label={gettext("Выданные абонементы")} primary_path={passes}
-          secondary_label={if owner?, do: gettext("Настроить в сети"), else: gettext("Посмотреть условия")}
-          secondary_path={if owner?, do: FinanceLive.catalog_path(@org.id, "pass", @branch.id), else: types} />
+          secondary_label={gettext("Условия")}
+          secondary_path={FinanceLive.path(@org.id, :types, @branch.id, %{"kind" => "pass"})} />
       <% end %>
     </main>
   </div>

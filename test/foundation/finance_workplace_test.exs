@@ -23,11 +23,20 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
     assert {:ok, hub, _} = live(conn, path)
 
-    assert has_element?(
-             hub,
-             ~s(#work-sidebar-nav a[aria-current=page][href="#{path}"]),
-             "Лояльность"
-           )
+    menu = "#work-sidebar-nav details"
+    assert has_element?(hub, menu <> " summary", "Лояльность")
+
+    targets = [
+      {"Акции", RitmicaWeb.StudioLive.path(s.org.id, "promotions", branch.id)},
+      {"Персональные скидки", GrowthLive.path(s.org.id, :loyalty, branch.id)},
+      {"Бонусы клиентов", GrowthLive.path(s.org.id, :bonuses, branch.id)}
+    ]
+
+    for {label, url} <- targets do
+      assert has_element?(hub, menu <> " a[href='#{url}']", label)
+      assert {:ok, page, _} = live(conn, url)
+      assert has_element?(page, menu <> "[open] a[aria-current=page][href='#{url}']", label)
+    end
 
     refute has_element?(hub, "#work-sidebar-nav summary", "Абонементы и сертификаты")
 
@@ -43,10 +52,13 @@ defmodule Ritmica.FinanceWorkplaceTest do
         ] do
       create_path = FinanceLive.path(s.org.id, :types, branch.id, %{"new" => kind})
       catalog_path = FinanceLive.catalog_path(s.org.id, kind, branch.id)
-      assert has_element?(hub, "article a[href='#{catalog_path}']", "Настроить в сети")
+      local_path = FinanceLive.path(s.org.id, :types, branch.id, %{"kind" => kind})
+      assert has_element?(hub, menu <> " a[href='#{local_path}']")
+      assert {:ok, page, _} = live(conn, local_path)
+      assert has_element?(page, menu <> "[open] a[aria-current=page][href='#{local_path}']")
       assert {:ok, catalog, _} = live(conn, catalog_path)
       assert has_element?(catalog, "#finance-open-type")
-      assert has_element?(catalog, "header a[href='#{path}']")
+      assert has_element?(catalog, "#work-sidebar-nav a[aria-current=page]")
       refute has_element?(catalog, "ritmica-calendar")
 
       assert has_element?(

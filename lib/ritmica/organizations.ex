@@ -138,7 +138,7 @@ defmodule Ritmica.Organizations do
       with {:ok, org} <-
              org
              |> cast(attrs, [:name])
-             |> update_change(:name, &String.trim/1)
+             |> update_change(:name, &(&1 && String.trim(&1)))
              |> validate_required(:name)
              |> validate_length(:name, max: 160)
              |> Repo.update(),

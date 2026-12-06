@@ -490,7 +490,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
     <RitmicaWeb.FilterBar.form id="report-group-filters" phx-submit="group-filters">
       <RitmicaWeb.FilterBar.select id="report-group-filters-course"
         name="course"
-        label={gettext("Курс или серия")}
+        label={gettext("Групповое занятие")}
         value={@params["course"]}
         options={[{gettext("Все"), ""} | groups.courses]}
       />

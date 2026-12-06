@@ -52,6 +52,44 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert has_element?(view, "#role-dialog input[name=network_catalog][checked]")
   end
 
+  test "an employee can accept a branch role from their employee editor" do
+    s = studio("profile-role")
+    person = performer(s)
+    conn = staff_conn(s.owner, "assigner@example.test")
+    team_path = "/admin/organizations/#{s.org.id}/network/team?branch=#{s.branch.id}"
+    {:ok, team, _} = live(conn, team_path)
+
+    team |> element("#edit_performer-#{person.id}") |> render_click()
+    team |> form("#editor-invite-new", %{"role" => "admin"}) |> render_change()
+
+    team
+    |> form("#editor-invite-new", %{
+      "email" => "branch-role@example.test",
+      "branch_ids" => [to_string(s.branch.id)]
+    })
+    |> render_submit()
+
+    assert has_element?(team, "li", "Ожидает принятия")
+    {:ok, team, _} = live(conn, team_path)
+    assert has_element?(team, "li", "Администратор · Ожидает принятия")
+    refute has_element?(team, "a", "Назначить роль")
+
+    job =
+      Enum.find(all_enqueued(worker: Mail.Worker), fn job ->
+        Repo.get!(Mail.SystemDelivery, job.args["delivery_id"]).system_purpose ==
+          "workplace_invite"
+      end)
+
+    assert :ok = Mail.Worker.perform(job)
+    assert_receive {:work_mail, %{text: body}}
+    [_, token] = Regex.run(~r/\?token=([\w-]+)/, body)
+    {:ok, actor} = Workplace.find_or_provision("branch-role@example.test", person.name)
+    assert {:ok, %{role: :admin}} = Identity.accept_invitation(actor, token)
+    assert {:ok, [%{account_id: ^actor}]} = Ritmica.Catalog.list_performers(s.owner.id, s.org.id)
+    {:ok, team, _} = live(conn, team_path)
+    assert has_element?(team, "li", "Администратор")
+  end
+
   test "a bulk operation code is tied to its actor and the preview digest" do
     s = studio("bulk-step-up")
     trainer = performer(s)
@@ -277,16 +315,19 @@ defmodule Ritmica.StudioWorkplaceTest do
       "branch_ids" => [to_string(branch)]
     }
 
-    team |> element("#invite_staff-trigger") |> render_click()
+    refute has_element?(team, "#invite_staff-trigger")
+    refute has_element?(team, "#create_staff-trigger")
+
+    {:ok, roles, _} =
+      live(conn, "/admin/organizations/#{org}/network/team/roles?branch=#{branch}")
+
+    refute has_element?(roles, "#invite_staff-trigger")
+    refute render(roles) =~ "Назначения ролей"
+    team |> element("#edit_performer-#{trainer.id}") |> render_click()
     team |> form("#editor-invite-new", invitation) |> render_submit()
     assert render(team) =~ "Ожидает принятия"
-
-    competing_invite = %{invitation | "email" => "competing-recipient@example.test"}
-
-    team |> element("#invite_staff-trigger") |> render_click()
-
-    assert team |> form("#editor-invite-new", competing_invite) |> render_submit() =~
-             "Для этой карточки уже есть действующее приглашение."
+    team |> element("#edit_performer-#{trainer.id}") |> render_click()
+    refute has_element?(team, "#editor-invite-new")
 
     assert [_] =
              Enum.filter(all_enqueued(worker: Mail.Worker), fn job ->
@@ -472,7 +513,19 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert {:ok, services, _} = live(owner_conn, root <> "/services" <> query)
     sidebar_link = ~s(#work-sidebar-nav .work-nav-group > a[href="#{root}#{query}"])
-    assert has_element?(services, sidebar_link <> "[aria-current=page]", "Настройки")
+    assert has_element?(services, sidebar_link, "Настройки")
+
+    assert has_element?(
+             services,
+             ~s(#work-sidebar-nav details[open] a[aria-current=page][href="#{root}/services#{query}"]),
+             "Услуги"
+           )
+
+    assert has_element?(
+             services,
+             ~s(#work-sidebar-nav details[open] a[href="#{root}/categories#{query}"]),
+             "Категории"
+           )
 
     assert {:ok, directory, _} =
              services |> element(sidebar_link) |> render_click() |> follow_redirect(owner_conn)
@@ -481,7 +534,7 @@ defmodule Ritmica.StudioWorkplaceTest do
       assert has_element?(directory, ~s(main nav a[href="#{root}/#{section}#{query}"]))
     end
 
-    assert has_element?(
+    refute has_element?(
              directory,
              ~s(main nav a[href="/admin/organizations/#{s.org.id}/network/team#{query}"])
            )
@@ -578,7 +631,7 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert {:ok, view, _} =
              local
-             |> element("main a", "Управлять правилами оплаты в сети")
+             |> element("main a", "Управлять правилами оплаты в организации")
              |> render_click()
              |> follow_redirect(conn)
 

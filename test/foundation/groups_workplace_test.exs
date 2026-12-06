@@ -26,6 +26,13 @@ defmodule Ritmica.GroupsWorkplaceTest do
 
     assert {:ok, view, html} = live(conn, "#{groups}?day=#{s.day}")
     assert html =~ "На эту неделю занятий нет."
+
+    for label <- ["Услуги", "Категории", "Групповые занятия"] do
+      assert has_element?(view, "#branch-service-tabs a", label)
+    end
+
+    assert has_element?(view, "#branch-service-tabs a[aria-current=page]", "Групповые занятия")
+    refute has_element?(view, "#work-sidebar-nav", "Курсы и серии")
     render_click(element(view, "#group-create"))
     assert assert_patch(view) =~ "create=1"
 

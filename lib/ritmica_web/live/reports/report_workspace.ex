@@ -12,7 +12,7 @@ defmodule RitmicaWeb.ReportWorkspace do
   defp localized_sections(),
     do: [
       branch_report: gettext("Отчёт по филиалу"),
-      network_report: gettext("Сводка сети"),
+      network_report: gettext("Сводка организации"),
       payroll_calculation: gettext("Рассчитать вознаграждение"),
       payroll_rules: gettext("Правила расчёта"),
       payroll_history: gettext("История расчётов")
@@ -140,7 +140,7 @@ defmodule RitmicaWeb.ReportWorkspace do
     if NetworkWorkspace.reports?(org) do
       title =
         if action == :network_analytics,
-          do: gettext("Аналитика сети"),
+          do: gettext("Аналитика организации"),
           else: gettext("Аналитика сотрудников")
 
       {:ok,

@@ -48,7 +48,9 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert has_element?(branch, ~s(button[data-workspace-show="organizations"]), "Сменить")
     settings = NetworkWorkspace.path(a_id, :settings, second.id)
 
-    settings_entry = element(branch, "#work-branch-menu a[href='#{overview}']", "Общие настройки")
+    settings_entry =
+      element(branch, "#work-branch-menu a[href='#{overview}']", "Настройки организации")
+
     refute has_element?(branch, "#work-branch-menu a[href='#{settings}']")
 
     assert has_element?(branch, "#work-branch-menu a[href='#{journal}']", second.name)
@@ -78,7 +80,13 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert has_element?(report, ~s(#report-period input[name=ends_on][value="#{today}"]))
     refute has_element?(report, "header a[href='#{journal}']")
     assert has_element?(report, "#work-branch-menu a[href='#{journal}']", second.name)
-    assert has_element?(report, "#work-sidebar-nav a[href='#{settings}']", "Настройки")
+
+    assert has_element?(
+             report,
+             "#work-sidebar-nav a[href='#{settings}']",
+             "Настройки организации"
+           )
+
     assert has_element?(report, "#report-network tbody tr", a.branch.name)
     assert has_element?(report, "#report-network tbody tr", second.name)
     assert has_element?(report, "#report-network tfoot", "Нет данных")
@@ -98,7 +106,13 @@ defmodule Ritmica.NetworkWorkspaceTest do
 
     assert {:ok, picker, _} = live(conn, directory)
     refute has_element?(picker, "#report-results")
-    assert has_element?(picker, "#work-branch-menu a[href='#{directory}']", "Общие настройки")
+
+    assert has_element?(
+             picker,
+             "#work-branch-menu a[href='#{directory}']",
+             "Настройки организации"
+           )
+
     refute has_element?(picker, "#work-sidebar-nav a", "Сводка")
     refute has_element?(picker, "#work-sidebar-nav summary", "Лояльность")
 

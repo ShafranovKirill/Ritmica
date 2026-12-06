@@ -5,8 +5,14 @@ defmodule RitmicaWeb.WorkplaceScope do
 
   def entry_path(actor, organizations) do
     case Enum.find(organizations, &(&1.role == :owner)) do
-      %{id: _} = network -> NetworkWorkspace.landing(network, nil)
-      nil -> first_branch_path(actor)
+      %{id: id} = network ->
+        case Organizations.list_branches(actor, id) do
+          {:ok, [branch]} -> JournalPaths.journal_path(id, branch.id, %{})
+          _ -> NetworkWorkspace.landing(network, nil)
+        end
+
+      nil ->
+        first_branch_path(actor)
     end
   end
 

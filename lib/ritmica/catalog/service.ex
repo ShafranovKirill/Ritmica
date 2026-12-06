@@ -3,6 +3,7 @@ defmodule Ritmica.Catalog.Service do
   import Ecto.Changeset
 
   schema "services" do
+    field(:owner_branch_id, :id)
     field(:organization_id, :id)
     field(:category_id, :id)
     field(:name, :string)

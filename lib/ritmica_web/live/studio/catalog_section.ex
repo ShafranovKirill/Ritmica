@@ -23,6 +23,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
 
   embed_templates("catalog_section.html")
   embed_templates("categories.html")
+  embed_templates("promotions.html")
 
   attr(:data, :map, required: true)
   attr(:params, :map, required: true)
@@ -54,7 +55,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
   end
 
   def load_branch(actor, org, branch, params) do
-    with {:ok, categories} <- Catalog.list_categories(actor, org),
+    with {:ok, categories} <- Catalog.branch_categories(actor, org, branch.id),
          {:ok, services} <- Catalog.branch_service_definitions(actor, org, branch.id),
          {:ok, performers} <- Catalog.branch_performers(actor, org, branch.id),
          {:ok, offerings} <- Catalog.list_offerings(actor, org, branch.id) do
@@ -103,24 +104,44 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
 
   defp service_changeset(service, params), do: Service.changeset(service || %Service{}, params)
 
-  defp save_category(actor, org, nil, params),
-    do: Catalog.create_category(actor, org, Map.take(params, ["name"]))
+  defp editable_item(rows, key, data) do
+    case service(rows, id(key)) do
+      %{owner_branch_id: owner} = item ->
+        if StudioLive.network?(data.action) or (data.branch && owner == data.branch.id), do: item
 
-  defp save_category(actor, org, category, params),
-    do:
-      Catalog.update_category(
-        actor,
-        org,
-        category.id,
-        Map.take(params, ["name"]),
-        params["revision"]
-      )
+      _ ->
+        nil
+    end
+  end
 
-  defp save_service(actor, org, service, %{"category_id" => "new"} = params) do
+  defp save_category(actor, org, category, params, %{action: :settings, branch: branch}) do
+    Catalog.save_branch_item(
+      actor,
+      org,
+      branch.id,
+      Category,
+      category && category.id,
+      params,
+      if(category, do: params["revision"], else: :new)
+    )
+  end
+
+  defp save_category(actor, org, category, params, _) do
+    Catalog.save_network_category(
+      actor,
+      org,
+      category,
+      Map.take(params, ["name"]),
+      Ritmica.Catalog.BranchScope.form_ids(params),
+      params["revision"]
+    )
+  end
+
+  defp save_service(actor, org, service, %{"category_id" => "new"} = params, data) do
     Repo.transact(fn ->
-      case Catalog.create_category(actor, org, %{name: params["category_name"]}) do
+      case save_category(actor, org, nil, %{"name" => params["category_name"]}, data) do
         {:ok, category} ->
-          save_service(actor, org, service, Map.put(params, "category_id", category.id))
+          save_service(actor, org, service, Map.put(params, "category_id", category.id), data)
 
         {:error, %Ecto.Changeset{} = changeset} ->
           {:error,
@@ -136,7 +157,19 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
     end)
   end
 
-  defp save_service(actor, org, service, params) do
+  defp save_service(actor, org, service, params, %{action: :settings, branch: branch}) do
+    Catalog.save_branch_item(
+      actor,
+      org,
+      branch.id,
+      Service,
+      service && service.id,
+      params,
+      if(service, do: params["revision"], else: :new)
+    )
+  end
+
+  defp save_service(actor, org, service, params, _) do
     attrs = Map.take(params, ["category_id" | Enum.map(localized_service_fields(), &elem(&1, 0))])
 
     if service,

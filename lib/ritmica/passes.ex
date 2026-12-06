@@ -97,7 +97,10 @@ defmodule Ritmica.Passes do
     no_show = Map.get(attrs, :no_show_restore, false)
     renewal = attrs[:renewed_from_id]
 
-    if is_boolean(late) and is_boolean(no_show) and
+    targets = attrs[:branch_ids]
+
+    if (is_nil(targets) or (is_list(targets) and Enum.all?(targets, &is_integer/1))) and
+         is_boolean(late) and is_boolean(no_show) and
          (is_nil(renewal) or (is_integer(renewal) and renewal > 0)) and
          (is_nil(expiry) or match?(%DateTime{}, expiry)) and
          (is_nil(service) or
@@ -115,6 +118,7 @@ defmodule Ritmica.Passes do
          "no_show_restore" => no_show,
          "expires_at" => expiry && DateTime.to_iso8601(expiry)
        }
+       |> Map.merge(if targets, do: %{"branch_ids" => targets}, else: %{})
        |> Map.merge(if renewal, do: %{"renewed_from_id" => renewal}, else: %{})}
     else
       {:error, :invalid_pass_terms}
@@ -151,6 +155,7 @@ defmodule Ritmica.Passes do
              attempt_id: attempt,
              service_id: terms["service_id"],
              renewed_from_id: attempt && PassRenewals.confirmed_link(org, customer, terms),
+             branch_ids: terms["branch_ids"],
              total: terms["visits"],
              available: terms["visits"],
              expires_at: expiry,
@@ -205,7 +210,9 @@ defmodule Ritmica.Passes do
         on: c.organization_id == p.organization_id and c.id == p.customer_id,
         where:
           p.organization_id == ^booking.organization_id and p.customer_id == ^booking.customer_id,
-        where: c.branch_id == ^booking.branch_id,
+        where:
+          (is_nil(p.branch_ids) and c.branch_id == ^booking.branch_id) or p.branch_ids == [] or
+            ^booking.branch_id in p.branch_ids,
         where: p.available > 0 and (is_nil(p.service_id) or p.service_id == ^booking.service_id),
         where: is_nil(p.expires_at) or p.expires_at > ^booking.starts_at,
         order_by: p.id,
@@ -235,12 +242,15 @@ defmodule Ritmica.Passes do
   end
 
   defp eligible?(pass, branch, booking) do
-    branch == booking.branch_id and pass.customer_id == booking.customer_id and
+    allowed_branch?(pass, branch, booking.branch_id) and pass.customer_id == booking.customer_id and
       pass.service_id in [nil, booking.service_id] and
       (is_nil(pass.expires_at) or DateTime.compare(pass.expires_at, booking.starts_at) == :gt)
   end
 
   # Manual issues and paid attempts both belong to their original, branch-owned customer card.
+  defp allowed_branch?(%{branch_ids: nil}, selling, booking), do: selling == booking
+  defp allowed_branch?(%{branch_ids: ids}, _, booking), do: ids == [] or booking in ids
+
   defp selling_branch(pass) do
     Repo.one!(
       from(c in Customer,
@@ -342,7 +352,7 @@ defmodule Ritmica.Passes do
           (if(status == :restored, do: 1, else: 0) - if(previous == :restored, do: 1, else: 0))
 
       with {:ok, pass} <- lock_pass(visit.organization_id, visit.pass_id),
-           true <- delta >= 0 or selling_branch(pass) == booking.branch_id,
+           true <- delta >= 0 or allowed_branch?(pass, selling_branch(pass), booking.branch_id),
            true <- (pass.available + delta) in 0..pass.total,
            {:ok, _} <- Repo.update(change(pass, available: pass.available + delta)),
            {:ok, _} <- Repo.update(change(visit, status: status)),

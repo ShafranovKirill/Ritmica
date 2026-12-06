@@ -62,7 +62,8 @@ defmodule Ritmica.Certificates do
   def redeem(actor, org, key, id, booking_id, amount)
       when is_integer(id) and is_integer(amount) and amount > 0 do
     Payments.managed(actor, org, fn member ->
-      with {:ok, certificate} <- scoped(member, id),
+      with {:ok, certificate} <-
+             Access.found(Repo.get_by(Certificate, organization_id: org, id: id)),
            {:ok, booking} <- Journal.note_target(member, booking_id) do
         Command.run(
           org,
@@ -223,7 +224,7 @@ defmodule Ritmica.Certificates do
   defp correct_credit(id, booking, actor, delta) do
     card = Repo.get!(Certificate, id)
 
-    with true <- delta > 0 or card.account_branch_id == booking.branch_id,
+    with true <- delta > 0 or applies_at_branch?(card, booking.branch_id),
          true <- (card.available_minor + delta) in 0..card.nominal_minor,
          {:ok, _} <- Repo.update(change(card, available_minor: card.available_minor + delta)),
          {:ok, _} <-
@@ -289,6 +290,7 @@ defmodule Ritmica.Certificates do
          "partial" => partial,
          "combine" => combine,
          "branch_ids" => Enum.sort(branches),
+         "shared_catalog" => attrs[:shared_catalog] == true,
          "service_ids" => Enum.sort(services),
          "minimum_minor" => min,
          "maximum_minor" => max
@@ -314,7 +316,9 @@ defmodule Ritmica.Certificates do
       from(c in Certificate,
         where:
           c.organization_id == ^booking.organization_id and c.customer_id == ^booking.customer_id,
-        where: c.account_branch_id == ^booking.branch_id,
+        where:
+          c.account_branch_id == ^booking.branch_id or
+            fragment("?->>'shared_catalog' = 'true'", c.policy),
         where: c.currency == ^booking.currency and c.available_minor > 0,
         order_by: c.id,
         limit: 100
@@ -348,19 +352,20 @@ defmodule Ritmica.Certificates do
     if valid, do: :ok, else: {:error, :certificate_unavailable}
   end
 
-  defp applies?(
-         %Certificate{account_branch_id: branch_id, policy: policy},
-         %Booking{
-           branch_id: branch_id
-         } = booking
-       ) do
+  defp applies_at_branch?(card, branch) do
+    card.account_branch_id == branch or
+      (card.policy["shared_catalog"] == true and
+         (card.policy["branch_ids"] == [] or branch in card.policy["branch_ids"]))
+  end
+
+  defp applies?(%Certificate{policy: policy} = card, %Booking{} = booking) do
     expiry = policy["expires_on"]
     branch = Repo.get!(Branch, booking.branch_id)
 
     today =
       Ritmica.Scheduling.Calendar.local_date(DateTime.utc_now(), branch) |> Date.to_iso8601()
 
-    (is_nil(expiry) or today <= expiry) and
+    applies_at_branch?(card, booking.branch_id) and (is_nil(expiry) or today <= expiry) and
       (policy["branch_ids"] == [] or booking.branch_id in policy["branch_ids"]) and
       (policy["service_ids"] == [] or booking.service_id in policy["service_ids"])
   end

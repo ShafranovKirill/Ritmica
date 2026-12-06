@@ -33,7 +33,7 @@ mix phx.server
 
 | Роль | Почта |
 | --- | --- |
-| Владелец сети | `owner@example.test` |
+| Владелец организации | `owner@example.test` |
 | Администратор Петроградской | `admin@example.test` |
 | Тренер двух филиалов | `trainer@example.test` |
 | Мастер Петроградской | `master@example.test` |

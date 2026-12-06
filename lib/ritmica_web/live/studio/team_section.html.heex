@@ -1,30 +1,38 @@
 <section class="work-card admin-card admin-stack">
-  <p :if={@data.performers == [] && @data.members == []} class="work-hint">{gettext("Сотрудников пока нет.")}</p>
-  <ul class="studio-branch-list">
+  <p :if={@data.performers == [] && @data.standalone_members == [] && @data.standalone_invites == []} class="work-hint">{gettext("Сотрудников пока нет.")}</p>
+  <ul class="studio-branch-list studio-staff-list">
     <li :for={person <- @data.performers}>
       <div>
-        <.link navigate={NetworkWorkspace.path(@data.org.id, "team/#{person.id}", @data.branch && @data.branch.id)} class="work-inline-link">{person.name}</.link>
+        <strong>{person.name}</strong>
         <p class="work-hint">{Enum.map_join(@data.assignments[person.id] || [], ", ", &row_name(@data.branches, &1))}</p>
       </div>
+      <% member = @data.members_by_account[person.account_id] %>
+      <% pending = @data.pending_by_performer[person.id] %>
+      <span :if={member}>{role_label(Permissions.profile(member))}</span>
+      <span :if={pending && !member} class="work-hint">{role_label(Permissions.profile(pending))} · {gettext("Ожидает принятия")}</span>
       <.dialog_link data={@data} params={@params} action="edit_performer" item={person.id} />
     </li>
-  </ul>
-  <h2>{gettext("Аккаунты сотрудников")}</h2>
-  <ul class="studio-branch-list">
-    <li :for={{member,name} <- @data.members}>
-      <div><strong>{name}</strong><p class="work-hint">{role_label(Permissions.profile(member))} · {if member.all_branches or member.role == :owner, do: gettext("Вся организация"), else: Enum.map_join(@data.grants[member.id] || [], ", ", &row_name(@data.branches, &1))}</p></div>
-      <.dialog_link :if={member.role != :owner || member.account_id != @context.actor} data={@data} params={@params} action="edit_member" item={member.id}/>
+    <li :for={{member,name} <- @data.standalone_members}>
+      <strong>{name}</strong><span>{role_label(Permissions.profile(member))}</span>
+      <.dialog_link data={@data} params={@params} action="edit_member" item={member.id}/>
     </li>
-    <li :for={invite <- Enum.reject(@data.invitations, & &1.accepted)}>
-      <div><strong>{invite.name}</strong><p class="work-hint">{role_label(Permissions.profile(invite))} · {if invite.expired, do: gettext("Истекло"), else: gettext("Ожидает принятия")}</p></div>
-      <.dialog_link data={@data} params={@params} action="revoke_invite" item={invite.id} label={gettext("Отозвать")}/>
-      <RitmicaWeb.AdminFields.create_dialog :if={id(@params["revoke_invite"]) == invite.id} id="revoke-invite-dialog" title={gettext("Отозвать приглашение")} trigger={"revoke_invite-#{invite.id}"} close_path={StudioLive.dialog_path(@data,@params)}>
-        <.editor :let={_} id={"revoke-invitation-#{invite.id}"} context={@context} track_changes={false} danger save={fn _, org -> Identity.revoke_invitation(@context.actor, org.id, invite.id) end} button={gettext("Подтвердить отзыв")}>
-          <p>{invite.name} · {invite.recipient}</p>
-        </.editor>
-      </RitmicaWeb.AdminFields.create_dialog>
+    <li :for={invite <- @data.standalone_invites}>
+      <strong>{invite.name}</strong><span>{role_label(Permissions.profile(invite))} · {if invite.expired, do: gettext("Истекло"), else: gettext("Ожидает принятия")}</span>
+      <.dialog_link data={@data} params={@params} action="revoke_invite" item={invite.id}/>
     </li>
   </ul>
+  <%= for {member,name} <- @data.standalone_members, member.id == id(@params["edit_member"]) do %>
+    <RitmicaWeb.AdminFields.create_dialog id="member-dialog" trigger={"edit_member-#{member.id}"} title={name} close_path={StudioLive.dialog_path(@data,@params)}>
+      <.member_access member={member} person={nil} data={@data} context={@context}/>
+    </RitmicaWeb.AdminFields.create_dialog>
+  <% end %>
+  <%= for invite <- @data.standalone_invites, invite.id == id(@params["revoke_invite"]) do %>
+    <RitmicaWeb.AdminFields.create_dialog id="invite-dialog" trigger={"revoke_invite-#{invite.id}"} title={invite.name} close_path={StudioLive.dialog_path(@data,@params)}>
+      <.editor :let={_} id={"revoke-invitation-#{invite.id}"} context={@context} track_changes={false} danger save={fn _, org -> Identity.revoke_invitation(@context.actor, org.id, invite.id) end} button={gettext("Отозвать приглашение")}>
+        <p>{invite.recipient}</p>
+      </.editor>
+    </RitmicaWeb.AdminFields.create_dialog>
+  <% end %>
   <RitmicaWeb.AdminFields.create_dialog :if={@params["add_performer"] == "1"} id="performer-create-dialog" title={gettext("Добавить сотрудника")} trigger="add_performer-trigger" close_path={StudioLive.dialog_path(@data,@params)}>
       <.editor
         :let={{values, errors}}
@@ -43,32 +51,35 @@
   </RitmicaWeb.AdminFields.create_dialog>
   <%= for person <- @data.performers, person.id == id(@params["edit_performer"]) do %>
     <RitmicaWeb.AdminFields.create_dialog id="performer-edit-dialog" title={gettext("Изменить сотрудника")} trigger={"edit_performer-#{person.id}"} close_path={StudioLive.dialog_path(@data,@params)}>
+      <.link navigate={NetworkWorkspace.path(@data.org.id, "team/#{person.id}", @data.branch && @data.branch.id)} class="work-inline-link">{gettext("Карточка сотрудника")}</.link>
       <.editor :let={{values, errors}} id={"editor-performer-#{person.id}"} context={@context} revision={Repo.revision(person)} validate={&Performer.changeset(person,&1)} save={fn params, org -> Catalog.update_performer(@context.actor, org.id, person.id, Map.take(params, ["name"]), params["revision"]) end}>
         <.field name="name" label={gettext("Имя сотрудника")} value={value(values,person,"name")} error={errors["name"]}/>
       </.editor>
       <AssignmentEditor.assignment_fields kind={:performer} record={person} context={@context} branches={@data.branches} assigned={@data.assignments[person.id] || []} />
-    </RitmicaWeb.AdminFields.create_dialog>
-  <% end %>
-  <%= for {key, create?} <- [{"create_staff",true},{"invite_staff",false}], @params[key] == "1" do %>
-    <RitmicaWeb.AdminFields.create_dialog id={key <> "-dialog"} trigger={key <> "-trigger"} title={if create?, do: gettext("Создать аккаунт"), else: gettext("Пригласить сотрудника")} close_path={StudioLive.dialog_path(@data,@params)}>
-      <.editor
+      <% member = @data.members_by_account[person.account_id] %>
+      <% pending = @data.pending_by_performer[person.id] %>
+      <h3>{gettext("Роль")}</h3>
+      <.member_access :if={member} member={member} person={person} data={@data} context={@context}/>
+      <.editor :if={pending && !member} :let={_} id={"revoke-invitation-#{pending.id}"} context={@context} track_changes={false} danger save={fn _, org -> Identity.revoke_invitation(@context.actor, org.id, pending.id) end} button={gettext("Отозвать приглашение")}>
+        <p>{role_label(Permissions.profile(pending))} · {gettext("Ожидает принятия")} · {pending.recipient}</p>
+      </.editor>
+      <.editor :if={!member && !pending}
         :let={{values, errors}}
-        id={if create?, do: "editor-create-new", else: "editor-invite-new"}
+        id="editor-invite-new"
         context={@context}
-        save={&save_staff(@context.actor, &2.id, &1, create?)}
-        button={if create?, do: gettext("Создать сотрудника"), else: gettext("Выдать приглашение")}
+        save={&save_staff(@context.actor, &2.id, &1)}
+        button={gettext("Выдать приглашение")}
       >
-        <.field name="name" label={if create?, do: gettext("Имя сотрудника"), else: gettext("Имя получателя")} value={values["name"]} />
+        <input type="hidden" name="name" value={person.name} />
         <.field
           name="email"
-          label={if create?, do: gettext("Почта для входа"), else: gettext("Почта")}
+          label={gettext("Почта")}
           type="email"
           value={values["email"]}
           error={errors["address"] || errors["owner_email"]}
         />
-        <.field :if={create?} name="password" type="password" label={gettext("Начальный пароль (минимум 12 символов)")} autocomplete="new-password" />
         <.field
-          id={"staff-#{create?}-role"} name="role"
+          id="staff-invite-role" name="role"
           label={gettext("Роль")}
           type="select"
           value={values["role"] || "performer"}
@@ -79,28 +90,8 @@
             {gettext("Владелец"), "owner"}
           ]}
         />
-        <.field
-          :if={(values["role"] || "performer") == "performer"}
-          id={"staff-#{create?}-performer_id"} name="performer_id"
-          label={gettext("Карточка сотрудника")}
-          type="select"
-          options={[{gettext("Выберите сотрудника"), ""} | options(@data.performers)]}
-          value={values["performer_id"]}
-          error={errors["performer_id"]}
-        />
-        <.scope_fields :if={values["role"] != "owner"} id={"staff-#{create?}-scope"} values={values} branches={@data.branches} />
-      </.editor>
-    </RitmicaWeb.AdminFields.create_dialog>
-  <% end %>
-  <%= for {member,name} <- @data.members, member.id == id(@params["edit_member"]) do %>
-    <RitmicaWeb.AdminFields.create_dialog id="member-dialog" trigger={"edit_member-#{member.id}"} title={name} close_path={StudioLive.dialog_path(@data,@params)}>
-      <.editor :if={member.role != :owner} :let={{values, errors}} id={"editor-access-#{member.id}"} revision={Repo.revision(member)} context={@context} save={&save_access(@context.actor,&2,member,&1)}>
-        <.field id={"member-role-#{member.id}"} name="role" type="select" label={gettext("Роль")} value={values["role"] || Permissions.profile(member)} options={for role <- Permissions.editable_roles(), do: {role_label(role),to_string(role)}}/>
-        <.field :if={values["role"] == "performer" && member.role != :performer} id={"member-profile-#{member.id}"} name="performer_id" type="select" label={gettext("Карточка сотрудника")} value={values["performer_id"]} options={[{gettext("Выберите сотрудника"), ""} | options(@data.performers)]} error={errors["performer_id"]}/>
-        <.scope_fields id={"member-scope-#{member.id}"} values={values} branches={@data.branches} all={member.all_branches} grants={@data.grants[member.id] || []}/>
-      </.editor>
-      <.editor :if={member.account_id != @context.actor} :let={_} id={"revoke-member-#{member.id}"} context={@context} track_changes={false} danger save={fn _,org -> Identity.revoke_member(@context.actor,org.id,member.account_id) end} button={gettext("Отозвать доступ")}>
-        <p>{gettext("Отзыв закроет сотруднику доступ к организации.")}</p>
+        <input type="hidden" name="performer_id" value={person.id} />
+        <.scope_fields :if={values["role"] != "owner"} id="staff-invite-scope" values={values} branches={@data.branches} />
       </.editor>
     </RitmicaWeb.AdminFields.create_dialog>
   <% end %>

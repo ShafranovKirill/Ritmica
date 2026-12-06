@@ -118,7 +118,7 @@ defmodule Ritmica.NetworkRecordsTest do
 
     assert has_element?(card, "#customer-card")
     assert has_element?(card, ~s(#customer-card a[href*="client=#{east_customer.id}"]))
-    assert has_element?(card, ~s(a[href="#{page_two}"]), "К записям сети")
+    assert has_element?(card, ~s(a[href="#{page_two}"]), "К записям организации")
 
     {:ok, visit, _} =
       view
@@ -128,10 +128,10 @@ defmodule Ritmica.NetworkRecordsTest do
 
     assert has_element?(visit, "#visit-sheet", east_customer.name)
     assert has_element?(visit, "#visit-sheet", second.name)
-    assert has_element?(visit, ~s(a[href="#{page_two}"]), "К записям сети")
+    assert has_element?(visit, ~s(a[href="#{page_two}"]), "К записям организации")
 
     {:ok, returned, _} =
-      visit |> element("a", "К записям сети") |> render_click() |> follow_redirect(conn)
+      visit |> element("a", "К записям организации") |> render_click() |> follow_redirect(conn)
 
     assert has_element?(returned, "#network-records-#{east_visit}")
     assert has_element?(returned, ~s(input[name="starts_on"][value="#{date}"]))
@@ -198,11 +198,11 @@ defmodule Ritmica.NetworkRecordsTest do
            )
 
     card |> element("#customer-card a", "Контакты и согласия") |> render_click()
-    assert has_element?(card, "#customer-card a", "К клиентам сети")
+    assert has_element?(card, "#customer-card a", "К клиентам организации")
 
     {:ok, returned, _} =
       card
-      |> element("#customer-card a", "К клиентам сети")
+      |> element("#customer-card a", "К клиентам организации")
       |> render_click()
       |> follow_redirect(conn)
 
@@ -433,7 +433,10 @@ defmodule Ritmica.NetworkRecordsTest do
     refute has_element?(returned, "#network-customer_history-#{main_id}")
 
     {:ok, back_to_customers, _} =
-      returned |> element("a", "К клиентам сети") |> render_click() |> follow_redirect(conn)
+      returned
+      |> element("a", "К клиентам организации")
+      |> render_click()
+      |> follow_redirect(conn)
 
     assert has_element?(back_to_customers, "#network-customers-#{relative.id}")
 

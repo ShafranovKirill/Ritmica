@@ -4533,8 +4533,7 @@ msgid "Название категории"
 msgstr ""
 
 #: lib/ritmica_web/live/operator/operator_live.html.heex:31
-#: lib/ritmica_web/live/studio/branch_section.html.heex:12
-#: lib/ritmica_web/live/workplace/workplace_picker_live.html.heex:33
+#: lib/ritmica_web/live/studio/branch_section.html.heex:19
 #, elixir-autogen, elixir-format
 msgid "Название организации"
 msgstr ""
@@ -5628,7 +5627,8 @@ msgstr ""
 msgid "Организации не найдены"
 msgstr ""
 
-#: lib/ritmica_web/live/studio/branch_section.html.heex:3
+#: lib/ritmica_web/components/workplace_sidebar.ex:88
+#: lib/ritmica_web/components/workplace_sidebar.ex:308
 #, elixir-autogen, elixir-format
 msgid "Организация"
 msgstr ""
@@ -8387,7 +8387,7 @@ msgstr ""
 msgid "Свободных окон нет."
 msgstr ""
 
-#: lib/ritmica_web/live/reports/report_workspace.ex:14
+#: lib/ritmica_web/live/reports/report_workspace.ex:15
 #, elixir-autogen, elixir-format
 msgid "Сводка организации"
 msgstr ""
@@ -11276,12 +11276,7 @@ msgstr ""
 #: lib/ritmica_web/live/loyalty/loyalty_live.html.heex:23
 #: lib/ritmica_web/live/loyalty/loyalty_live.html.heex:28
 #, elixir-autogen, elixir-format
-msgid "Настроить в сети"
-msgstr ""
-
-#: lib/ritmica_web/components/workplace_sidebar.ex:207
-#, elixir-autogen, elixir-format
-msgid "Настройки сети"
+msgid "Настроить в организации"
 msgstr ""
 
 #: lib/ritmica_web/live/studio/studio_live.ex:14
@@ -11289,23 +11284,14 @@ msgstr ""
 msgid "Настройки филиала"
 msgstr ""
 
-#: lib/ritmica_web/components/workplace_sidebar.ex:87
+#: lib/ritmica_web/components/workplace_sidebar.ex:46
 #, elixir-autogen, elixir-format
-msgid "Сеть"
+msgid "Организация · %{name}"
 msgstr ""
 
-#: lib/ritmica_web/components/workplace_sidebar.ex:43
-#: lib/ritmica_web/live/finance/finance_live.html.heex:39
-#: lib/ritmica_web/live/finance/finance_live.html.heex:163
-#, elixir-autogen, elixir-format
-msgid "Сеть · %{name}"
-msgstr ""
-
-#: lib/ritmica_web/components/workplace_sidebar.ex:89
-#: lib/ritmica_web/live/studio/studio_live.html.heex:15
 #: lib/ritmica_web/live/studio/studio_live.html.heex:69
 #, elixir-autogen, elixir-format
-msgid "Управление сетью"
+msgid "Управление организацией"
 msgstr ""
 
 #: lib/ritmica_web/live/finance/finance_live.html.heex:262
@@ -11335,16 +11321,16 @@ msgstr ""
 msgid "Длительность по умолчанию, мин"
 msgstr ""
 
-#: lib/ritmica_web/live/studio/catalog_section.html.heex:158
-msgid "Добавьте филиал в сети, чтобы настроить цены и доступность услуг."
+#: lib/ritmica_web/live/studio/catalog_section.html.heex:76
+msgid "Добавьте филиал в организации, чтобы настроить цены и доступность услуг."
 msgstr ""
 
-#: lib/ritmica_web/live/studio/catalog_section.html.heex:186
-msgid "Из сети · %{category} · %{minutes} мин. по умолчанию"
+#: lib/ritmica_web/live/studio/catalog_section.html.heex:104
+msgid "Из каталога организации · %{category} · %{minutes} мин. по умолчанию"
 msgstr ""
 
 #: lib/ritmica_web/live/studio/staff_profile_live.html.heex:6
-msgid "Команда сети"
+msgid "Команда организации"
 msgstr ""
 
 #: lib/ritmica_web/live/studio/studio_live.ex:300
@@ -11389,19 +11375,19 @@ msgid "Проверить изменения"
 msgstr ""
 
 #: lib/ritmica_web/live/studio/team_section.html.heex:25
-msgid "Редактировать профиль в сети"
+msgid "Редактировать профиль в организации"
 msgstr ""
 
 #: lib/ritmica_web/live/studio/rules_section.html.heex:25
-msgid "Управлять правилами оплаты в сети"
+msgid "Управлять правилами оплаты в организации"
 msgstr ""
 
-#: lib/ritmica_web/live/studio/staff_profile_live.html.heex:11
-msgid "Управлять профилем в сети"
+#: lib/ritmica_web/live/studio/staff_profile_live.html.heex:10
+msgid "Управлять профилем в организации"
 msgstr ""
 
-#: lib/ritmica_web/live/studio/catalog_section.html.heex:157
-msgid "Управлять услугами в сети"
+#: lib/ritmica_web/live/studio/catalog_section.html.heex:75
+msgid "Управлять услугами в организации"
 msgstr ""
 
 #: lib/ritmica_web/live/studio/catalog_section.html.heex:121
@@ -11411,10 +11397,14 @@ msgstr ""
 msgid "Открыть в филиале"
 msgstr ""
 
-msgid "К записям сети"
+#: lib/ritmica_web/live/journal/workplace_live.html.heex:340
+#: lib/ritmica_web/live/operations/customer_card.ex:57
+msgid "К записям организации"
 msgstr ""
 
-msgid "К клиентам сети"
+#: lib/ritmica_web/live/operations/customer_card.ex:67
+#: lib/ritmica_web/live/workplace/network_records_live.html.heex:15
+msgid "К клиентам организации"
 msgstr ""
 
 msgid "Проверьте фильтры и период. Укажите обе даты и выберите период до 366 дней."
@@ -11461,13 +11451,10 @@ msgstr ""
 msgid "Сменить"
 msgstr ""
 
+#: lib/ritmica_web/components/workplace_sidebar.ex:95
+#: lib/ritmica_web/components/workplace_sidebar.ex:288
+#: lib/ritmica_web/live/studio/studio_live.html.heex:22
 msgid "Настройки организации"
-msgstr ""
-
-msgid "Общие настройки"
-msgstr ""
-
-msgid "Общие настройки организации"
 msgstr ""
 
 msgid "По неделям"
@@ -11675,4 +11662,48 @@ msgid "Переместить категорию %{name}"
 msgstr ""
 
 msgid "Потяните для перемещения или используйте Alt + ↑ / ↓"
+msgstr ""
+
+#: lib/ritmica_web/live/reports/report_workspace.ex:143
+#, elixir-autogen, elixir-format
+msgid "Аналитика организации"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/journal_sales.ex:56
+#, elixir-autogen, elixir-format
+msgid "В организации пока нет подходящих видов для выдачи."
+msgstr ""
+
+#: lib/ritmica_web/live/journal/journal_sales.ex:54
+#, elixir-autogen, elixir-format
+msgid "Выдача клиенту по условиям организации. Использование только в этом филиале."
+msgstr ""
+
+#: lib/ritmica_web/components/workplace_sidebar.ex:83
+#, elixir-autogen, elixir-format
+msgid "Организации и филиалы"
+msgstr ""
+
+#: lib/ritmica_web/live/studio/branch_section.html.heex:8
+#, elixir-autogen, elixir-format
+msgid "Профиль организации"
+msgstr ""
+
+#: lib/ritmica_web/live/workplace/workplace_picker_live.html.heex:24
+#, elixir-autogen, elixir-format
+msgid "У вас пока нет доступных организаций или филиалов. Чтобы подключиться, откройте ссылку из рабочего приглашения."
+msgstr ""
+
+#: lib/ritmica/permissions.ex:9
+#, elixir-autogen, elixir-format
+msgid "Управлять общим каталогом услуг при назначении на всю организацию"
+msgstr ""
+
+msgid "Назначения ролей"
+msgstr ""
+
+msgid "Права ролей"
+msgstr ""
+
+msgid "Назначить роль"
 msgstr ""

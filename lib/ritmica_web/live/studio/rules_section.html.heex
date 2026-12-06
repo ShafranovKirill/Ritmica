@@ -22,7 +22,7 @@
   </.editor>
   <.link :if={:payments in @data.org.enabled_blocks}
     navigate={NetworkWorkspace.path(@data.org.id, :payments, @data.branch.id)} class="work-inline-link">
-    {gettext("Управлять правилами оплаты в сети")}
+    {gettext("Управлять правилами оплаты в организации")}
   </.link>
 </SaladUI.Card.card>
 <SaladUI.Card.card :if={@data.section == "payments"} class="work-card admin-card admin-stack">

@@ -1,4 +1,5 @@
 <section class="work-card admin-card">
+  <h2>{gettext("Права ролей")}</h2>
   <ul class="studio-branch-list">
     <li :for={role <- [:owner | Permissions.editable_roles()]}>
       <strong>{role_label(role)}</strong>
