@@ -43,7 +43,7 @@ defmodule RitmicaWeb.JournalComponents do
     links =
       for {section, name} <- OperationsLive.sections(assigns.organization),
           section in [:waitlist, :windows] do
-        {name,
+        {name, if(section == :waitlist, do: "list-checks", else: "calendar-range"),
          OperationsLive.from_journal(
            assigns.organization.id,
            section,
@@ -58,14 +58,22 @@ defmodule RitmicaWeb.JournalComponents do
 
     ~H"""
     <nav :if={@links != []} class="journal-operations" aria-label={gettext("Операции журнала")}>
-      <.link :for={{name, path} <- @links} navigate={path} class="journal-control">{name}</.link>
+      <.link :for={{name, _icon, path} <- @links} navigate={path} class="journal-control">{name}</.link>
     </nav>
-    <details :if={@links != []} class="journal-pop journal-operations-more">
-      <summary class="journal-control">{gettext("Ещё")}</summary>
-      <div class="journal-pop-panel">
-        <.link :for={{name, path} <- @links} navigate={path}>{name}</.link>
-      </div>
-    </details>
+    <div :if={@links != []} class="journal-operations-more">
+      <SaladUI.Button.button type="button" variant="ghost" class="journal-control"
+        aria-controls="journal-operations-menu" {%{popovertarget: "journal-operations-menu"}}>
+        {gettext("Ещё")}
+      </SaladUI.Button.button>
+      <SaladUI.Menu.menu id="journal-operations-menu" class="journal-action-menu" popover="auto"
+        role="group" aria-label={gettext("Операции журнала")}>
+        <SaladUI.Menu.menu_group class="journal-action-group">
+          <.link :for={{name, icon, path} <- @links} navigate={path} class="journal-action">
+            <.journal_icon name={icon} /> <span>{name}</span>
+          </.link>
+        </SaladUI.Menu.menu_group>
+      </SaladUI.Menu.menu>
+    </div>
     """
   end
 

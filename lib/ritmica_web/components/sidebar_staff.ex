@@ -53,7 +53,8 @@ defmodule RitmicaWeb.SidebarStaff do
 
   defp icon(assigns) do
     ~H"""
-    <svg class="work-nav-icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+    <svg class="work-nav-icon" width="18" height="18" fill="none" stroke="currentColor"
+      stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <use href={"/work-assets/vendor/lucide.svg#" <> @name} />
     </svg>
     """
@@ -72,22 +73,22 @@ defmodule RitmicaWeb.SidebarStaff do
 
   def journal_actions(assigns) do
     ~H"""
-    <SaladUI.Menu.menu class="journal-staff-actions" id={@id <> "-menu"} popover="auto"
+    <SaladUI.Menu.menu class="journal-action-menu journal-staff-actions" id={@id <> "-menu"} popover="auto"
       role="group" aria-label={gettext("График · ") <> @person.name}>
-      <SaladUI.Menu.menu_group class="journal-staff-action-group">
+      <SaladUI.Menu.menu_group class="journal-action-group">
         <.action id={@id} person={@person} day={@day} target={@target} action="edit" label={gettext("Изменить рабочее время")} icon="clock" />
         <.action id={@id} person={@person} day={@day} target={@target} action="cancel" label={gettext("Отменить рабочий день")} icon="x" />
       </SaladUI.Menu.menu_group>
-      <SaladUI.Menu.menu_separator class="journal-staff-action-separator" />
-      <SaladUI.Menu.menu_group class="journal-staff-action-group">
+      <SaladUI.Menu.menu_separator class="journal-action-separator" />
+      <SaladUI.Menu.menu_group class="journal-action-group">
         <.action id={@id} person={@person} day={@day} target={@target} action="add" label={gettext("Добавить рабочие дни")} icon="plus" />
         <.action id={@id} person={@person} day={@day} target={@target} action="remove" label={gettext("Убрать рабочие дни")} icon="minus" />
-        <.link class="journal-staff-action"
+        <.link class="journal-action"
           navigate={"/admin/organizations/#{@org}/branches/#{@branch.id}/work-schedule?staff=#{@person.id}&date=#{@day}"}>
           <.icon name="calendar-days" /> <span>{gettext("Настроить график работы")}</span>
         </.link>
       </SaladUI.Menu.menu_group>
-      <SaladUI.Menu.menu_separator class="journal-staff-action-separator" />
+      <SaladUI.Menu.menu_separator class="journal-action-separator" />
       <.action id={@id} person={@person} day={@day} target={@target} action="online" label={gettext("Изменить время для онлайн-записи")} icon="clock" />
     </SaladUI.Menu.menu>
     """
@@ -103,7 +104,7 @@ defmodule RitmicaWeb.SidebarStaff do
 
   defp action(assigns) do
     ~H"""
-    <SaladUI.Button.button type="button" variant="ghost" class="journal-staff-action"
+    <SaladUI.Button.button type="button" variant="ghost" class="journal-action"
       id={@id <> "-" <> @action} {%{popovertarget: @id <> "-menu", popovertargetaction: "hide"}}
       phx-click="open" phx-target={@target} phx-value-person={@person.id}
       phx-value-mode={@action} phx-value-day={@day} phx-value-trigger={@id}>
