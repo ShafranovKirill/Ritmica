@@ -214,18 +214,16 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 .journal-calendar { isolation:isolate; }
 .journal-calendar .ec-week-view .ec-header :is(.ec-sidebar,.ec-col-head,.ec-col-group) { border-inline: 0; white-space: nowrap; }
 .journal-calendar .ec-week-view .ec-header :is(.ec-col-head,.ec-col-group) { background-color: transparent; }
-.journal-calendar .ec-week-view { --journal-column-gap: clamp(4px, 1vw, 10px); }
-.journal-calendar .ec-time-grid.ec-week-view .ec-body .ec-day { position: relative; border-inline-end: 0; }
-/* The gutter masks the day background; cards end before it on their own layer. */
-.journal-calendar .ec-time-grid.ec-week-view .ec-body > .ec-events {
-  --ec-event-col-gap: var(--journal-column-gap);
-  z-index: 2;
+.journal-calendar .ec-time-grid .ec-main {
+  --ec-event-col-gap: 0px;
+  column-gap: 6px;
+  background-color: var(--surface);
 }
-.journal-calendar .ec-time-grid.ec-week-view .ec-day::after {
-  content: ""; position: absolute; inset-block: 0; inset-inline-end: 0; width: var(--journal-column-gap);
-  pointer-events: none; z-index: 1; background: var(--surface);
-}
+/* Keep the grid sizing from EventCalendar; paint slot lines inside each column. */
+.journal-calendar .ec-time-grid .ec-body > .ec-lines { visibility: hidden; }
+.journal-calendar .ec-time-grid :is(.ec-day, .ec-col-head, .ec-col-group) { border-inline: 0; }
 @media (max-width:660px) {
+  .journal-calendar .ec-time-grid .ec-main { column-gap: 4px; }
   .journal-calendar .ec-week-view .journal-weekday { font-size: 9px; color: var(--muted); }
   .journal-calendar .ec-week-view .journal-day-month { display: none; }
   .journal-calendar .ec-week-view :is(.ec-col-head,.ec-col-group) { font-size: 11px; padding: 3px 0; }
@@ -234,7 +232,7 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
   .journal-calendar .ec-week-view .journal-event-end { display: none; }
 }
 @media (max-width:360px) {
-  .journal-calendar .ec-week-view { --journal-column-gap: 2px; }
+  .journal-calendar .ec-time-grid .ec-main { column-gap: 2px; }
 }
 
 .journal-week-nav {

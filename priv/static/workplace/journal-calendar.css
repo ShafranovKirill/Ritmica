@@ -1,6 +1,6 @@
 .journal-calendar .ec-pointer.journal-hidden-pointer { display:none; }
 .journal-calendar .ec-pointer.journal-free-pointer {
-  inline-size:calc(100% - var(--journal-column-gap, 0px)); min-width:0;
+  inline-size:100%; min-width:0;
   border:1px dashed var(--focus); border-radius:5px;
   background:var(--accent) !important; color:var(--primary-hover); font-weight:650;
   display:flex; align-items:center; container-type:inline-size; padding-inline:0; overflow:hidden;
@@ -37,7 +37,7 @@ body:has(dialog:modal) .journal-calendar .ec-pointer { display:none; }
 .journal-save-result button { border:0; color:inherit; background:none; font-size:1.2rem; }
 .journal-calendar .ec-time-grid .ec-event:has(.journal-grid-entry) {
   padding:0; border-radius:.5rem; overflow:hidden;
-  box-shadow:0 0 0 1px color-mix(in srgb, var(--border) 65%, transparent);
+  box-shadow:0 0 0 .5px color-mix(in srgb, var(--border) 65%, transparent);
 }
 .journal-grid-entry { display:flex; flex-direction:column; min-width:0; height:100%; overflow:hidden; color:var(--ink); }
 .journal-grid-entry .journal-event-title { padding:2px 5px; font-size:.8rem; line-height:1.2; overflow:hidden; overflow-wrap:anywhere; }
@@ -73,7 +73,9 @@ body:has(dialog:modal) .journal-calendar .ec-pointer { display:none; }
 .booking-preview-color::before { content:""; display:inline-block; width:.7rem; height:.7rem; border-radius:3px; background:var(--entry-color); margin-right:.35rem; }
 .booking-preview-message:empty { display:none; }
 .journal-calendar .ec-time-grid .ec-day { background-color:var(--background); }
-.journal-calendar .journal-working-hours,.journal-calendar .ec-bg-event:has(.journal-window-control) {
+.journal-calendar .ec-time-grid .ec-day,
+.journal-calendar .journal-working-hours,
+.journal-calendar .ec-bg-event:has(.journal-window-control) {
   background-image:repeating-linear-gradient(to bottom,transparent 0 calc(var(--ec-slot-height,24px) - 1px),var(--border) calc(var(--ec-slot-height,24px) - 1px) var(--ec-slot-height,24px));
 }
 .journal-calendar .journal-working-hours { pointer-events:none; }
