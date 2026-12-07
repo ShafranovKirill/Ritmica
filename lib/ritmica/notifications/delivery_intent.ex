@@ -85,6 +85,9 @@ defmodule Ritmica.Notifications.DeliveryIntent do
         %Event{kind: :rescheduled, related_booking_id: id} ->
           {[:rescheduled, :reminder], Repo.get!(Booking, id)}
 
+        %Event{kind: :completed} ->
+          {if(booking.terms["reminder_interval"], do: [:repeat_visit], else: []), booking}
+
         %Event{kind: :cancelled} ->
           {[:cancelled], booking}
 

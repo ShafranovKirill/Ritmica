@@ -7,6 +7,7 @@ defmodule Ritmica.Publication.OfferQuote do
   @max_age 900
   @terms [
     :price_minor,
+    :price_ceiling_minor,
     :currency,
     :duration_minutes,
     :buffer_before_minutes,

@@ -8,18 +8,8 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
 
   alias Ritmica.{Catalog, Repo}
   alias RitmicaWeb.{NetworkWorkspace, StudioLive}
-  alias StudioLive.AssignmentEditor
+  alias StudioLive.{AssignmentEditor, ServiceEditor}
   alias Ritmica.Catalog.{Assignments, Category, Offering, Service}
-
-  defp localized_service_fields(),
-    do: [
-      {"name", gettext("Название"), "text"},
-      {"public_name_en", gettext("Название для онлайн-записи на английском"), "text"},
-      {"public_description", gettext("Описание для онлайн-записи"), "textarea"},
-      {"duration_minutes", gettext("Длительность по умолчанию, мин"), "number"},
-      {"buffer_before_minutes", gettext("Буфер до, мин"), "number"},
-      {"buffer_after_minutes", gettext("Буфер после, мин"), "number"}
-    ]
 
   embed_templates("catalog_section.html")
   embed_templates("categories.html")
@@ -33,7 +23,8 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
   def load_network(actor, org, params, location) do
     with {:ok, categories} <- Catalog.list_categories(actor, org),
          {:ok, services} <- Catalog.list_services(actor, org, with_photos: true),
-         {:ok, assignments} <- Assignments.list(actor, org, :service) do
+         {:ok, assignments} <- Assignments.list(actor, org, :service),
+         {:ok, staff} <- network_staff(actor, org, params) do
       catalog = filter(services, categories, params)
 
       filtered =
@@ -44,9 +35,30 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
       {:ok,
        Map.merge(catalog, %{
          assignments: assignments,
+         staff: staff,
          filtered: filtered,
          location: location && location.id
        })}
+    end
+  end
+
+  defp network_staff(actor, org, params) do
+    if params["add_service"] == "1" or params["service"] do
+      with {:ok, branches} <- Ritmica.Organizations.list_branches(actor, org) do
+        Enum.reduce_while(branches, {:ok, []}, fn branch, {:ok, rows} ->
+          with {:ok, people} <- Catalog.branch_performers(actor, org, branch.id),
+               {:ok, offers} <- Catalog.list_offerings(actor, org, branch.id) do
+            {:cont,
+             {:ok,
+              rows ++ ServiceEditor.staff_rows(branch, people, offers, id(params["service"]))}}
+          else
+            {:error, :forbidden} -> {:cont, {:ok, rows}}
+            error -> {:halt, error}
+          end
+        end)
+      end
+    else
+      {:ok, []}
     end
   end
 
@@ -62,6 +74,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
       {:ok,
        Map.merge(filter(services, categories, params), %{
          performers: performers,
+         staff: ServiceEditor.staff_rows(branch, performers, offerings, id(params["service"])),
          offerings: offerings
        })}
     end
@@ -137,11 +150,50 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
     )
   end
 
-  defp save_service(actor, org, service, %{"category_id" => "new"} = params, data) do
+  defp save_service(actor, org, previous, params, data) do
+    attrs = ServiceEditor.attributes(params)
+    branch_id = if data.action == :settings, do: data.branch.id
+
+    rows = ServiceEditor.staff_params(params, data.staff)
+
+    Repo.transact(fn ->
+      with :ok <- Ritmica.Catalog.ServiceStaff.lock_branches(actor, org, branch_id, rows),
+           {:ok, service} <- persist_service(actor, org, previous, attrs, data),
+           {:ok, _} <-
+             Ritmica.Catalog.ServiceStaff.save(
+               actor,
+               org,
+               branch_id,
+               service,
+               rows
+             ),
+           :ok <- sync_prepayment(actor, org, previous, service) do
+        {:ok, service}
+      end
+    end)
+  end
+
+  defp sync_prepayment(actor, org, previous, service) do
+    if service.prepayment_required != ((previous && previous.prepayment_required) || false) do
+      case Ritmica.Payments.Settings.sync_service_prepayment(
+             actor,
+             org,
+             service.id,
+             service.prepayment_required
+           ) do
+        {:ok, _} -> :ok
+        other -> other
+      end
+    else
+      :ok
+    end
+  end
+
+  defp persist_service(actor, org, service, %{"category_id" => "new"} = params, data) do
     Repo.transact(fn ->
       case save_category(actor, org, nil, %{"name" => params["category_name"]}, data) do
         {:ok, category} ->
-          save_service(actor, org, service, Map.put(params, "category_id", category.id), data)
+          persist_service(actor, org, service, Map.put(params, "category_id", category.id), data)
 
         {:error, %Ecto.Changeset{} = changeset} ->
           {:error,
@@ -157,7 +209,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
     end)
   end
 
-  defp save_service(actor, org, service, params, %{action: :settings, branch: branch}) do
+  defp persist_service(actor, org, service, params, %{action: :settings, branch: branch}) do
     Catalog.save_branch_item(
       actor,
       org,
@@ -169,12 +221,10 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
     )
   end
 
-  defp save_service(actor, org, service, params, _) do
-    attrs = Map.take(params, ["category_id" | Enum.map(localized_service_fields(), &elem(&1, 0))])
-
+  defp persist_service(actor, org, service, params, _) do
     if service,
-      do: Catalog.update_service(actor, org, service.id, attrs, params["revision"]),
-      else: Catalog.create_service(actor, org, attrs)
+      do: Catalog.update_service(actor, org, service.id, params, params["revision"]),
+      else: Catalog.create_service(actor, org, params)
   end
 
   defp save_offering(actor, org, branch, offering, params, online?) do
@@ -185,20 +235,26 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
         do: {offering.performer_id, offering.service_id},
         else: {id(params["performer_id"]), id(params["service_id"])}
 
-    with {:ok, price} <- price_minor(params["price"]),
+    with {:ok, price} <- ServiceEditor.price_minor(params["price"]),
          true <- is_integer(performer) and is_integer(service) do
+      attrs = %{
+        currency: params["currency"],
+        price_minor: price,
+        duration_minutes: params["duration_minutes"],
+        public: params["public"] == "true"
+      }
+
+      attrs =
+        if offering && offering.inherits_price && offering.currency == params["currency"] &&
+             offering.price_minor == price, do: Map.delete(attrs, :price_minor), else: attrs
+
       Catalog.save_branch_offering(
         actor,
         org.id,
         branch,
         performer,
         service,
-        %{
-          currency: params["currency"],
-          price_minor: price,
-          duration_minutes: params["duration_minutes"],
-          public: params["public"] == "true"
-        },
+        attrs,
         if(offering, do: params["revision"], else: :new),
         online?
       )
@@ -210,7 +266,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
 
   defp offering_changeset(params) do
     minor =
-      case price_minor(params["price"]) do
+      case ServiceEditor.price_minor(params["price"]) do
         {:ok, value} -> value
         _ -> nil
       end
@@ -218,26 +274,9 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
     Offering.changeset(%Offering{}, Map.put(params, "price_minor", minor))
   end
 
-  defp price_minor(value) when is_binary(value) and byte_size(value) <= 22 do
-    case Regex.run(~r/\A(\d+)(?:[.,](\d{1,2}))?\z/, String.trim(value)) do
-      [_, whole, decimals] ->
-        {:ok,
-         String.to_integer(whole) * 100 + String.to_integer(String.pad_trailing(decimals, 2, "0"))}
-
-      [_, whole] ->
-        {:ok, String.to_integer(whole) * 100}
-
-      _ ->
-        {:error, {:invalid_field, :price}}
-    end
-  end
-
-  defp price_minor(_), do: {:error, {:invalid_field, :price}}
-
   defp search(text) when is_binary(text), do: String.slice(text, 0, 160)
   defp search(_), do: ""
 
-  defp service_fields, do: localized_service_fields()
   defp row_name(rows, id), do: Enum.find_value(rows, "—", &if(&1.id == id, do: &1.name))
   defp service(rows, id), do: Enum.find(rows, &(&1.id == id))
   defp selected(values, key, fallback), do: Map.get(values, key, fallback)

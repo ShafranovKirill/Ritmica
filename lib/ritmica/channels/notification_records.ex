@@ -10,6 +10,7 @@ defmodule Ritmica.Notifications.Rule do
         :campaign,
         :confirmed,
         :reminder,
+        :repeat_visit,
         :rescheduled,
         :cancelled,
         :refund_started,
@@ -41,6 +42,20 @@ defmodule Ritmica.Notifications.Rule do
     hours = reminder_hours(booking, channel)
     lead_minutes = if is_integer(hours), do: hours * 60, else: minutes
     DateTime.add(booking.starts_at, -lead_minutes, :minute)
+  end
+
+  def due_at(%__MODULE__{event: :repeat_visit}, booking, _) do
+    {count, unit} = Integer.parse(booking.terms["reminder_interval"])
+    at = DateTime.shift_zone!(booking.ends_at, booking.terms["policy"]["time_zone"] || "Etc/UTC")
+
+    amount =
+      case unit do
+        "d" -> [day: count]
+        "w" -> [week: count]
+        "m" -> [month: count]
+      end
+
+    at |> DateTime.shift(amount) |> DateTime.shift_zone!("Etc/UTC")
   end
 
   def due_at(_, _, event_time), do: event_time

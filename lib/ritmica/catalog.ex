@@ -425,7 +425,7 @@ defmodule Ritmica.Catalog do
 
   defp upsert_offering(offering, attrs) do
     keys = [:organization_id, :branch_id, :performer_id, :service_id]
-    fields = [:price_minor, :currency, :public, :updated_at]
+    fields = [:price_minor, :inherits_price, :currency, :public, :updated_at]
 
     fields =
       if Map.has_key?(attrs, :duration_minutes) or Map.has_key?(attrs, "duration_minutes"),
@@ -523,6 +523,16 @@ defmodule Ritmica.Catalog do
                 :name,
                 :public_description,
                 :public_name_en,
+                :public_name,
+                :public_description_html,
+                :price_min_minor,
+                :price_max_minor,
+                :trial_enabled,
+                :trial_price_minor,
+                :service_type,
+                :capacity,
+                :pass_required,
+                :prepayment_required,
                 :duration_minutes,
                 :buffer_before_minutes,
                 :buffer_after_minutes
@@ -534,6 +544,7 @@ defmodule Ritmica.Catalog do
               is_nil(performer.dismissed_at) and not performer.dismissed and
                 not performer.archived,
             price_minor: offer.price_minor,
+            inherits_price: offer.inherits_price,
             currency: offer.currency
           }
         }
@@ -623,6 +634,11 @@ defmodule Ritmica.Catalog do
         where: r.organization_id == ^org and r.id == ^id,
         lock: "FOR NO KEY UPDATE"
       )
+
+    query =
+      if schema == Service,
+        do: from(s in query, select_merge: %{photo_data: s.photo_data}),
+        else: query
 
     Access.found(Repo.one(query))
   end

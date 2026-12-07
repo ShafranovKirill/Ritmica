@@ -64,6 +64,15 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
   defp command("date-input", params, %{assigns: %{data: %{page: page} = data}} = socket)
        when page in [:create, :series] do
     draft = date_draft(Map.merge(socket.assigns.draft, params))
+
+    draft =
+      if params["_target"] == ["service"] do
+        service = Enum.find(data.services, &(&1.id == id(draft["service"])))
+        Map.put(draft, "capacity", to_string((service && service.capacity) || 1))
+      else
+        draft
+      end
+
     {preview, error} = preview(data, draft)
     assign(socket, draft: draft, preview: preview, date_error: error)
   end

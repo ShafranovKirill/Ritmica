@@ -83,12 +83,35 @@ defmodule Ritmica.Payments.Settings do
     end)
   end
 
+  def sync_service_prepayment(actor, org, service_id, false),
+    do: set_prepaid(actor, org, service_id, nil)
+
+  def sync_service_prepayment(actor, org, service_id, true) do
+    case Repo.get_by(Policy, organization_id: org, service_id: service_id) do
+      %Policy{} = existing ->
+        {:ok, existing}
+
+      nil ->
+        case Repo.all(
+               from(s in Store,
+                 where: s.organization_id == ^org and s.active,
+                 select: s.id,
+                 limit: 2
+               )
+             ) do
+          [store_id] -> set_prepaid(actor, org, service_id, %{store_id: store_id})
+          _ -> {:error, {:invalid_field, :prepayment_required}}
+        end
+    end
+  end
+
   def set_prepaid(actor, org, service_id, nil) do
     Access.run_locked(actor, org, :manage, @write, fn _ ->
       Repo.delete_all(
         from(p in Policy, where: p.organization_id == ^org and p.service_id == ^service_id)
       )
 
+      sync_service_flag(org, service_id, false)
       {:ok, :disabled}
     end)
   end
@@ -121,8 +144,26 @@ defmodule Ritmica.Payments.Settings do
           less_than_or_equal_to: 100
         )
         |> Repo.insert_or_update()
+        |> case do
+          {:ok, _} = result ->
+            sync_service_flag(org, service_id, true)
+            result
+
+          error ->
+            error
+        end
       end
     end)
+  end
+
+  defp sync_service_flag(org, service_id, required) do
+    Repo.update_all(
+      from(s in Service,
+        where:
+          s.organization_id == ^org and s.id == ^service_id and s.prepayment_required != ^required
+      ),
+      set: [prepayment_required: required, updated_at: DateTime.utc_now()]
+    )
   end
 
   def stores(actor, org, :staff) do

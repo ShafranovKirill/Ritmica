@@ -383,6 +383,7 @@ defmodule Ritmica.Scheduling do
 
         slots =
           offers
+          |> Enum.reject(&(&1.service_type == "group"))
           |> Enum.flat_map(&slots(branch, &1, day, now, ignored, scope))
           |> Enum.sort_by(&{DateTime.to_unix(&1.starts_at, :microsecond), &1.performer_id})
 
@@ -584,14 +585,20 @@ defmodule Ritmica.Scheduling do
   defp manage_series(%Membership{role: role}) when role in [:owner, :admin], do: :ok
   defp manage_series(_), do: {:error, :forbidden}
 
-  defp weekly_specs(branch, %{
-         weekly: %{first_day: day, time: time, count: count} = weekly,
-         performer_id: performer,
-         capacity: capacity
-       }) do
+  defp weekly_specs(
+         branch,
+         %{
+           weekly: %{first_day: day, time: time, count: count} = weekly,
+           performer_id: performer
+         } = attrs
+       ) do
     with {:ok, starts} <-
            Recurrence.weekly(branch, day, time, count, Map.get(weekly, :every_weeks, 1)) do
-      {:ok, Enum.map(starts, &%{starts_at: &1, performer_id: performer, capacity: capacity})}
+      {:ok,
+       Enum.map(
+         starts,
+         &Map.merge(%{starts_at: &1, performer_id: performer}, Map.take(attrs, [:capacity]))
+       )}
     end
   end
 
@@ -613,6 +620,18 @@ defmodule Ritmica.Scheduling do
   end
 
   defp insert_sessions(series, branch, specs) when is_list(specs) and length(specs) in 1..104 do
+    specs =
+      if Enum.any?(specs, &(is_map(&1) and not Map.has_key?(&1, :capacity))) do
+        service = Repo.get!(Ritmica.Catalog.Service, series.service_id)
+
+        Enum.map(specs, fn
+          spec when is_map(spec) -> Map.put_new(spec, :capacity, service.capacity)
+          spec -> spec
+        end)
+      else
+        specs
+      end
+
     if Enum.all?(specs, &valid_spec?/1) do
       Scope.lock_performers(series.organization_id, Enum.map(specs, & &1.performer_id), :write)
       apply_each(specs, &insert_session(series, branch, &1))

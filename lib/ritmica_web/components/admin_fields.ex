@@ -49,7 +49,7 @@ defmodule RitmicaWeb.AdminFields do
   attr(:hint_id, :string, default: nil)
 
   attr(:rest, :global,
-    include: ~w(min max step maxlength autocomplete inputmode placeholder list required)
+    include: ~w(min max step maxlength autocomplete inputmode placeholder list required accept)
   )
 
   def field(assigns) do

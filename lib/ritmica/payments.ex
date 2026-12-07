@@ -50,7 +50,9 @@ defmodule Ritmica.Payments do
 
     case Enum.uniq(Enum.map(policies, &(&1 && &1.store_id))) do
       [nil] ->
-        {:ok, false}
+        if Enum.any?(bookings, &(&1.terms["prepayment_required"] && &1.price_minor > 0)),
+          do: {:error, :inactive_store},
+          else: {:ok, false}
 
       [id] ->
         with {:ok, _} <- new_attempt(organization_id, bookings, :reserve, id, nil, policies),

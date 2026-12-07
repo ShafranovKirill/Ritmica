@@ -14,6 +14,83 @@ defmodule Ritmica.StudioWorkplaceTest do
 
   setup do: capture_workplace_mail()
 
+  test "one service form saves online settings, group capacity and inherited staff terms" do
+    s = studio("service-tabs")
+    person = performer(s)
+    key = "#{s.branch.id}-#{person.id}"
+    conn = staff_conn(s.owner, "service-tabs@example.test")
+    {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/services?add_service=1")
+    form_id = "#editor-service-new"
+    assert has_element?(view, "dialog [role=tab]", "Расширенные настройки")
+
+    options = %{
+      "range_enabled" => "true",
+      "service_type" => "group",
+      "trial_enabled" => "true",
+      "staff" => %{key => %{"selected" => "true"}}
+    }
+
+    render_change(element(view, form_id), options)
+    assert has_element?(view, "input[name=capacity]")
+    assert has_element?(view, "input[name=trial_price]")
+    assert has_element?(view, "dialog .service-staff-row", person.name)
+
+    description =
+      ~s(tiptap:{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Описание"}]}]})
+
+    params =
+      Map.merge(options, %{
+        "name" => "Групповая растяжка",
+        "category_id" => to_string(s.service.category_id),
+        "price_min" => "800",
+        "price_max" => "1200",
+        "duration_hours" => "1",
+        "duration_part" => "15",
+        "trial_price" => "0",
+        "capacity" => "8",
+        "public_name" => "Растяжка",
+        "receipt_name" => "Занятие",
+        "public_description_html" => description,
+        "reminder_interval" => "2m",
+        "auto_redeem" => "true",
+        "staff" => %{
+          key => %{
+            "selected" => "true",
+            "branch_id" => to_string(s.branch.id),
+            "performer_id" => to_string(person.id),
+            "price" => "",
+            "duration_minutes" => "90"
+          }
+        }
+      })
+
+    render_submit(element(view, form_id), Map.put(params, "price_max", "700"))
+    assert has_element?(view, "input[name=price_max][aria-invalid=true]")
+    refute Ritmica.Repo.get_by(Ritmica.Catalog.Service, name: params["name"])
+    render_submit(element(view, form_id), params)
+    refute has_element?(view, "dialog")
+    service = Ritmica.Repo.get_by!(Ritmica.Catalog.Service, name: params["name"])
+
+    assert %{
+             price_min_minor: 80000,
+             price_max_minor: 120_000,
+             capacity: 8,
+             duration_minutes: 75,
+             trial_price_minor: 0,
+             public_name: "Растяжка",
+             public_description: "Описание",
+             receipt_name: "Занятие",
+             reminder_interval: "2m",
+             auto_redeem: true
+           } = service
+
+    assert %{price_minor: 80000, inherits_price: true, duration_minutes: 90} =
+             Ritmica.Repo.get_by!(Ritmica.Catalog.Offering,
+               service_id: service.id,
+               performer_id: person.id
+             )
+  end
+
   test "the role dialog changes an existing administrator's permissions" do
     s = studio("role-editor")
     admin = account("Administrator")
@@ -661,7 +738,9 @@ defmodule Ritmica.StudioWorkplaceTest do
       category_id: "new",
       category_name: "Растяжка",
       name: "Мягкая растяжка",
-      duration_minutes: "0"
+      duration_hours: "0",
+      duration_part: "0",
+      price_min: "500"
     }
 
     render_submit(form(service_view, create, attrs))
@@ -669,11 +748,11 @@ defmodule Ritmica.StudioWorkplaceTest do
     refute Ritmica.Repo.get_by(Ritmica.Catalog.Category, organization_id: org, name: "Растяжка")
 
     render_submit(
-      form(service_view, create, %{attrs | category_name: "Подготовка", duration_minutes: "30"})
+      form(service_view, create, %{attrs | category_name: "Подготовка", duration_part: "30"})
     )
 
     assert has_element?(service_view, "dialog [role=alert]", "Значение уже используется.")
-    render_submit(form(service_view, create, %{attrs | duration_minutes: "30"}))
+    render_submit(form(service_view, create, %{attrs | duration_part: "30"}))
     refute has_element?(service_view, "dialog")
     assert has_element?(service_view, ".studio-catalog-group li", "Мягкая растяжка")
     render_click(element(service_view, "#edit-service-#{s.service.id}"))

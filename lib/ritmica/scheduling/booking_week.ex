@@ -27,7 +27,9 @@ defmodule Ritmica.Scheduling.BookingWeek do
 
       if Date.diff(first, today) in 0..branch.booking_horizon_days and
            Date.diff(day, first) in 0..6 and Date.compare(day, last) != :gt do
-        offers = Offers.for_service(branch, service, performer, scope)
+        offers =
+          Offers.for_service(branch, service, performer, scope)
+          |> Enum.reject(&(&1.service_type == "group"))
 
         offers =
           if allowed,
@@ -129,7 +131,8 @@ defmodule Ritmica.Scheduling.BookingWeek do
       offers =
         Enum.filter(
           Offers.for_service(branch, nil, :any, :public),
-          &MapSet.member?(offered, {&1.service_id, &1.performer_id})
+          &(&1.service_type != "group" and
+              MapSet.member?(offered, {&1.service_id, &1.performer_id}))
         )
 
       context = window(branch, offers, days, now)

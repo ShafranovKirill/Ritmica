@@ -216,6 +216,181 @@ defmodule Ritmica.ConditionalBookingTest do
     assert Repo.get!(Pass, pass).available == 1
   end
 
+  test "service-level pass requirement works on a standard form and consumes an eligible pass once",
+       c do
+    f = deploy(c, "auto-pass", %{"kind" => "group"})
+
+    {:ok, _} =
+      Ritmica.Catalog.update_service(c.s.owner.id, c.s.org.id, c.s.service.id, %{
+        pass_required: true,
+        auto_redeem: true
+      })
+
+    [first | _] = week(c, f)
+    request = select(c, first, 1)
+
+    assert %{"error" => "pass_required"} =
+             book(f, "guest-without-pass", [request]) |> json_response(422)
+
+    token = login(f, "+79021230111")
+    {:ok, flow} = ClientLogin.with_flow(f.ref, token, fn view, _, _ -> {:ok, view} end)
+
+    {:ok, customer} =
+      Customers.upsert_public_contact(flow.account_id, c.s.org.id, c.s.branch.id, %{
+        name: "Member",
+        phone: flow.phone,
+        source: :verified
+      })
+
+    {:ok, pass} =
+      Passes.issue(c.s.owner.id, c.s.org.id, "auto-issue", customer.id, %{
+        visits: 1,
+        service_id: c.s.service.id
+      })
+
+    assert %{"data" => [%{"id" => pass_id}]} =
+             build_conn()
+             |> authenticated(token)
+             |> post(f.path <> "/passes/applicable", %{requests: [request]})
+             |> json_response(200)
+
+    assert pass_id == pass.id
+
+    assert %{"data" => [booking_id]} =
+             book(f, "with-auto-pass", [request], %{}, token) |> json_response(200)
+
+    assert %{"data" => [^booking_id]} =
+             book(f, "with-auto-pass", [request], %{}, token) |> json_response(200)
+
+    assert Passes.coverage(booking_id) == %{pass_id: pass.id, status: :reserved}
+    assert Repo.get!(Pass, pass.id).available == 0
+    assert Repo.aggregate(Attempt, :count) == 0
+
+    assert {:ok, [_]} =
+             Ritmica.Bookings.cancel(
+               c.s.owner.id,
+               c.s.org.id,
+               "timely-cancel",
+               booking_id,
+               "Отмена"
+             )
+
+    assert Repo.get!(Pass, pass.id).available == 1
+  end
+
+  test "range requires an exact prepaid price and a trial is verified against the service", c do
+    f = deploy(c, "range-trial", %{"kind" => "group"})
+
+    {:ok, store} =
+      Payments.register_store(c.s.operator.id, c.s.org.id, %{
+        provider: "conditional_fixture",
+        account_ref: "987",
+        mode: :test,
+        secret_ref: "RITMICA_PAYMENT_SECRET_CONDITIONAL"
+      })
+
+    {:ok, _} = Payments.set_store_active(c.s.operator.id, c.s.org.id, store.id, true)
+
+    {:ok, _} =
+      Payments.Settings.sync_service_prepayment(c.s.owner.id, c.s.org.id, c.s.service.id, true)
+
+    {:ok, _} =
+      Ritmica.Catalog.update_service(c.s.owner.id, c.s.org.id, c.s.service.id, %{
+        price_min_minor: 3000,
+        price_max_minor: 5000,
+        trial_enabled: true,
+        trial_price_minor: 0,
+        receipt_name: "Пробное",
+        reminder_interval: "2m"
+      })
+
+    offer = Repo.get_by!(Ritmica.Catalog.Offering, service_id: c.s.service.id)
+    Repo.update!(Ecto.Changeset.change(offer, price_minor: 3000, inherits_price: true))
+    [first | _] = week(c, f)
+    request = select(c, first, 1)
+    assert first["price_ceiling_minor"] == 5000
+
+    assert %{"error" => "offer_changed"} =
+             book(f, "range-checkout", [request]) |> json_response(409)
+
+    assert %{"error" => "offer_changed"} =
+             book(f, "bad-trial", [Map.put(request, :trial_price_minor, 123)])
+             |> json_response(409)
+
+    assert %{"data" => [id]} =
+             book(f, "free-trial", [Map.put(request, :trial_price_minor, 0)])
+             |> json_response(200)
+
+    assert %{
+             price_minor: 0,
+             currency: "RUB",
+             terms: %{
+               "trial_price_minor" => 0,
+               "receipt_name" => "Пробное",
+               "reminder_interval" => "2m"
+             }
+           } = Repo.get!(Booking, id)
+
+    assert Repo.aggregate(Attempt, :count) == 0
+  end
+
+  test "group definition supplies new capacity and only sessions can be booked", c do
+    {:ok, _} =
+      Ritmica.Catalog.update_service(c.s.owner.id, c.s.org.id, c.s.service.id, %{
+        service_type: "group",
+        capacity: 7
+      })
+
+    starts = moment(c.s, ~T[14:00:00])
+
+    {:ok, %{sessions: [created]}} =
+      Ritmica.Scheduling.create_series(c.s.owner.id, c.s.org.id, c.s.branch.id, c.s.service.id, %{
+        name: "Группа",
+        sessions: [%{starts_at: starts, performer_id: c.first.performer_id}]
+      })
+
+    assert created.capacity == 7
+    f = deploy(c, "group-capacity", %{"kind" => "mixed"})
+
+    assert {:ok, %{slots: [], sessions: sessions}} =
+             Ritmica.Scheduling.public_availability(
+               c.s.org.slug,
+               c.s.branch.id,
+               c.s.service.id,
+               c.s.day
+             )
+
+    assert Enum.any?(sessions, &(&1.session_id == created.id and &1.capacity == 7))
+    session = Enum.find(week(c, f), &(&1["session_id"] == created.id))
+    assert %{"data" => [id]} = book(f, "new-group", [select(c, session, 1)]) |> json_response(200)
+    assert Repo.get!(Booking, id).session_id == created.id
+  end
+
+  test "repeat visit uses calendar months in local time", _ do
+    ends_at = ~U[2027-01-31 13:15:00Z]
+
+    booking = %{
+      ends_at: ends_at,
+      terms: %{"policy" => %{"time_zone" => "Europe/Moscow"}, "reminder_interval" => "2m"}
+    }
+
+    rule = %Ritmica.Notifications.Rule{event: :repeat_visit}
+
+    assert DateTime.compare(
+             Ritmica.Notifications.Rule.due_at(rule, booking, nil),
+             ~U[2027-03-31 13:15:00Z]
+           ) == :eq
+
+    assert DateTime.compare(
+             Ritmica.Notifications.Rule.due_at(
+               rule,
+               put_in(booking.terms["reminder_interval"], "8w"),
+               nil
+             ),
+             ~U[2027-03-28 13:15:00Z]
+           ) == :eq
+  end
+
   test "a phone-only class can be listed with a public contact, while hidden classes stay private",
        c do
     alias Ritmica.Scheduling.Groups

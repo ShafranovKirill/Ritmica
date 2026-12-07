@@ -24,6 +24,9 @@ defmodule Ritmica.Scheduling.Offers do
           performer_name: p.name,
           service_id: s.id,
           service_name: s.name,
+          service_type: s.service_type,
+          price_ceiling_minor:
+            fragment("CASE WHEN ? THEN ? ELSE NULL END", o.inherits_price, s.price_max_minor),
           duration_minutes: coalesce(o.duration_minutes, s.duration_minutes),
           buffer_before_minutes: s.buffer_before_minutes,
           buffer_after_minutes: s.buffer_after_minutes,
@@ -49,20 +52,8 @@ defmodule Ritmica.Scheduling.Offers do
     end
   end
 
-  defp restrict(query, :classic) do
-    from([o] in query,
-      where:
-        o.public and
-          (o.price_minor == 0 or
-             not exists(
-               from(policy in Ritmica.Payments.Policy,
-                 where:
-                   policy.organization_id == parent_as(:offering).organization_id and
-                     policy.service_id == parent_as(:offering).service_id
-               )
-             ))
-    )
-  end
+  defp restrict(query, :classic),
+    do: from([o, s] in query, where: o.public and s.service_type != "group")
 
   defp restrict(query, scope) when scope in [:guest, :public],
     do: from([o] in query, where: o.public)

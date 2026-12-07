@@ -285,6 +285,11 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
   defp email_copy(:reminder, org),
     do: {"Напоминание о визите в #{org}", "Напоминаем о предстоящем визите."}
 
+  defp email_copy(:repeat_visit, org),
+    do:
+      {"Приглашение на повторный визит в #{org}",
+       "Будем рады видеть вас снова. Вы можете выбрать удобное время для следующего визита."}
+
   defp email_copy(:rescheduled, org),
     do: {"Ваша запись в #{org} перенесена", "Время вашей записи изменено."}
 
@@ -370,6 +375,11 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
 
     consent and booking.status == :confirmed and
       (kind != :reminder or DateTime.compare(booking.starts_at, now) == :gt)
+  end
+
+  defp current?(%Rule{event: :repeat_visit}, booking, _) do
+    customer = %Customer{id: booking.customer_id, organization_id: booking.organization_id}
+    booking.status == :completed and Ritmica.Customers.consent_granted?(customer, "marketing")
   end
 
   defp current?(%Rule{event: :cancelled}, booking, _), do: booking.status == :cancelled

@@ -1,4 +1,6 @@
 window.ritmicaBookingEnglish = {
+  "Пробное посещение": "Trial visit",
+  "Для предоплаты нужна точная цена. Выберите другого сотрудника или свяжитесь со студией.": "Prepayment requires a fixed price. Choose another staff member or contact the studio.",
   "Повторить проверку записи": "Check booking again",
   "Результат записи пока неизвестен. Повторите проверку.": "The booking status is unknown. Check again.",
   "Все услуги": "All services",

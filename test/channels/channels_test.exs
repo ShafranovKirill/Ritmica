@@ -553,6 +553,40 @@ defmodule Ritmica.ChannelsTest do
     refute_receive {:delivery, _}, 20
   end
 
+  test "completing a visit schedules one repeat invitation at the service interval" do
+    s = studio("repeat-visit")
+    trainer = performer(s)
+    shift(s, trainer)
+
+    {:ok, _} =
+      Catalog.update_service(s.owner.id, s.org.id, s.service.id, %{reminder_interval: "7d"})
+
+    {:ok, rule} = Notifications.configure(s.owner.id, s.org.id, :repeat_visit, :sms, true)
+
+    {:ok, [id]} =
+      Bookings.book(s.owner.id, s.org.id, "book-repeat", s.customer.id, [
+        selection(s, moment(s, ~T[10:00:00]), trainer)
+      ])
+
+    refute Repo.get_by(Delivery, rule_id: rule.id)
+    past = DateTime.utc_now() |> DateTime.add(-2, :hour)
+    ending = DateTime.add(past, 30, :minute)
+
+    Repo.update_all(from(b in Booking, where: b.id == ^id),
+      set: [starts_at: past, ends_at: ending]
+    )
+
+    for _ <- 1..2 do
+      assert {:ok, [^id]} =
+               Bookings.complete(s.owner.id, s.org.id, "attend-repeat", id, "attended")
+    end
+
+    delivery = Repo.get_by!(Delivery, rule_id: rule.id)
+    assert delivery.status == :pending
+    assert DateTime.compare(delivery.due_at, DateTime.add(ending, 7, :day)) == :eq
+    assert_enqueued(worker: Worker, args: %{delivery_id: delivery.id})
+  end
+
   test "delivery uses push availability, keeps uncertain sends separate and reconciles known IDs without resending" do
     s = studio("delivery-studio")
     trainer = performer(s)

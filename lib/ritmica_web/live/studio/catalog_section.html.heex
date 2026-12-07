@@ -50,21 +50,12 @@
       close_path={StudioLive.dialog_path(@data, @params)}>
       <.editor :let={{values, errors}} id={"editor-service-#{if service, do: service.id, else: "new"}"}
         context={@context} save={&save_service(@context.actor, &2.id, service, &1, @data)}
-        validate={&service_changeset(service, &1)} revision={service && Repo.revision(service)}>
-        <% selected = selected(values, "category_id", (service && service.category_id) || @data.category || default_category(@data.categories)) %>
-        <fieldset class="studio-category-options" aria-describedby={errors["category_id"] && "category-choice-error"}>
-          <legend>{gettext("Категория")}</legend>
-          <SaladUI.Label.label :for={{label, option} <- options(@data.categories) ++ [{gettext("Новая категория"), "new"}]}>
-            <RitmicaWeb.WorkplaceControls.input type="radio" name="category_id" value={option} checked={to_string(option) == to_string(selected)} />
-            {label}
-          </SaladUI.Label.label>
-          <RitmicaWeb.WorkplaceControls.field_error :if={errors["category_id"]} id="category-choice-error">{errors["category_id"]}</RitmicaWeb.WorkplaceControls.field_error>
-        </fieldset>
-        <.field :if={selected == "new"} name="category_name" label={gettext("Название категории")} value={values["category_name"]} error={errors["category_name"]} />
-        <.field :for={{key, label, type} <- service_fields()} name={key} label={label} type={type}
-          value={value(values, service || %Service{}, key)} error={errors[key]} />
+        validate={&service_changeset(service, ServiceEditor.attributes(&1))} revision={service && Repo.revision(service)}>
+        <ServiceEditor.fields id={"service-fields-#{if service, do: service.id, else: "new"}"} service={service}
+          data={@data} values={values} errors={errors} default_category={@data.category || default_category(@data.categories)} />
       </.editor>
-      <div :if={network && service} class="admin-stack">
+      <details :if={network && service} class="admin-detail">
+        <summary>{gettext("Доступность услуги в филиалах")}</summary>
         <div :if={@data.assignments[service.id]} class="admin-actions">
           <.link :for={branch <- @data.branches} :if={branch.id in @data.assignments[service.id]}
             navigate={StudioLive.path(@data.org.id, "services", branch.id, %{"q" => service.name})}
@@ -72,7 +63,7 @@
         </div>
         <AssignmentEditor.form kind={:service} record={service} context={@context}
           branches={@data.branches} assigned={@data.assignments[service.id] || []} />
-      </div>
+      </details>
     </RitmicaWeb.AdminFields.create_dialog>
   </div>
 

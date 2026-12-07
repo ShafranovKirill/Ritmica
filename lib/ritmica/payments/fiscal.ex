@@ -81,7 +81,8 @@ defmodule Ritmica.Payments.Fiscal do
   defp rows(shares),
     do: Enum.map(shares, &{name(Repo.get!(Booking, &1.booking_id)), &1.amount_minor})
 
-  defp name(booking), do: booking.terms["service_name"] || "Запись"
+  defp name(booking),
+    do: booking.terms["receipt_name"] || booking.terms["service_name"] || "Запись"
 
   defp create(attempt, refund, share, kind, rows, mode) do
     store = attempt.store_id && Repo.get!(Store, attempt.store_id)

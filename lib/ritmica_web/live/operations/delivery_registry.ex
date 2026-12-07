@@ -13,6 +13,7 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
     do: [
       {:confirmed, gettext("Подтверждение")},
       {:reminder, gettext("Напоминание")},
+      {:repeat_visit, gettext("Предложение повторного визита")},
       {:rescheduled, gettext("Перенос")},
       {:cancelled, gettext("Отмена")},
       {:refund_started, gettext("Возврат начат")},

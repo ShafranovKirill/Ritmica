@@ -2,7 +2,7 @@ defmodule Ritmica.Publication.PublishedForm do
   @moduledoc false
   import Ecto.Query
 
-  alias Ritmica.{Catalog, Payments, Repo, SiteAddresses}
+  alias Ritmica.{Catalog, Repo, SiteAddresses}
   alias Ritmica.Organizations.Organization
   alias Ritmica.Publication.ConditionalPaths
   alias Ritmica.Publication.{IndividualScenario, Page, PublicCache, Version}
@@ -176,21 +176,13 @@ defmodule Ritmica.Publication.PublishedForm do
     end
   end
 
-  def catalog_for_content(org, catalog, content) do
+  def catalog_for_content(_org, catalog, content) do
     catalog = limit_catalog(catalog, content)
 
     if content["form_type"] == "classic" do
-      policies =
-        Payments.public_policies(org, Enum.uniq(Enum.map(catalog.offerings, & &1.service.id)))
-
-      prepaid = MapSet.new(policies, & &1.service_id)
-
       %{
         catalog
-        | offerings:
-            Enum.reject(catalog.offerings, fn offer ->
-              offer.price_minor > 0 and MapSet.member?(prepaid, offer.service.id)
-            end)
+        | offerings: Enum.reject(catalog.offerings, &(&1.service[:service_type] == "group"))
       }
     else
       catalog
@@ -206,7 +198,8 @@ defmodule Ritmica.Publication.PublishedForm do
       branches: catalog_entities(offers, :branch),
       categories: catalog_entities(offers, :category),
       services:
-        catalog_entities(offers, :service) |> Enum.map(&Map.delete(&1, :public_description)),
+        catalog_entities(offers, :service)
+        |> Enum.map(&Map.drop(&1, [:public_description, :public_description_html])),
       performers:
         catalog_entities(offers, :performer) |> Enum.map(&Map.delete(&1, :public_description)),
       offers:
@@ -218,7 +211,8 @@ defmodule Ritmica.Publication.PublishedForm do
             offer.performer.id,
             offer.duration_minutes,
             offer.price_minor,
-            offer.currency
+            offer.currency,
+            Map.get(offer, :inherits_price, false)
           ]
         end)
     }
@@ -233,15 +227,34 @@ defmodule Ritmica.Publication.PublishedForm do
         if item.id == id and offer.branch.id == branch, do: item
       end)
 
-    if field == :performer and result do
-      {:ok,
-       Map.put(
-         result,
-         :description_html,
-         Ritmica.Catalog.StaffDescription.html(result.public_description)
-       )}
-    else
-      Ritmica.Access.found(result)
+    cond do
+      field == :service && result ->
+        photo =
+          Repo.one(
+            from(s in Ritmica.Catalog.Service, where: s.id == ^result.id, select: s.photo_data)
+          )
+
+        {:ok,
+         result
+         |> Map.drop([:public_description_html])
+         |> Map.merge(%{
+           photo_data: photo,
+           description_html:
+             Ritmica.Catalog.StaffDescription.html(
+               result[:public_description_html] || result.public_description
+             )
+         })}
+
+      field == :performer && result ->
+        {:ok,
+         Map.put(
+           result,
+           :description_html,
+           Ritmica.Catalog.StaffDescription.html(result.public_description)
+         )}
+
+      true ->
+        Ritmica.Access.found(result)
     end
   end
 

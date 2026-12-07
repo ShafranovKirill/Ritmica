@@ -65,14 +65,14 @@ import {positionMenu} from "./workplace/select-menu.js";
   let content = config.content;
   let methods = config.available_login_methods;
   const serviceName = (service, fallback = service?.name) =>
-    (locale === "en" && service?.public_name_en) || fallback;
+    (locale === "en" && service?.public_name_en) || service?.public_name || fallback;
   let offers = catalog.offerings;
   const classic = config.form_type === "classic";
   const individual = config.form_type === "custom" ? content.individual : null;
   const quoted = classic || individual;
   const conditional = config.form_type === "custom" ? content.conditional : null;
   const groupKind = conditional?.kind;
-  const passMode = config.form_type === "custom" ? conditional?.pass_mode : null;
+  const passMode = () => service?.pass_required ? "required" : conditional?.pass_mode;
   const locked = config.locked || {};
   const individualOrder = individual?.format === "short" ? ["service", "performer", "time"] : individual?.order;
   const preset = {...config.session, ...config.preselection};
@@ -105,7 +105,10 @@ import {positionMenu} from "./workplace/select-menu.js";
   const money = (minor, currency) => new Intl.NumberFormat(locale, {
     style: "currency", currency, maximumFractionDigits: 2
   }).format(minor / 100);
-  const price = offer => money(offer.price_minor, offer.currency);
+  const ceiling = offer => offer.price_ceiling_minor ?? (offer.inherits_price ? offer.service?.price_max_minor : null);
+  const price = offer => ceiling(offer) > offer.price_minor
+    ? money(offer.price_minor, offer.currency) + "–" + money(ceiling(offer), offer.currency)
+    : money(offer.price_minor, offer.currency);
 
   let branch = lookup("branch", preset.branch_id);
   let service = lookup("service", preset.service_id || (scenario === "preselected" && booking.service_id));
@@ -121,6 +124,7 @@ import {positionMenu} from "./workplace/select-menu.js";
   let date = branch && today(branch.time_zone);
   let datePicked = false;
   let selected = [];
+  let trialServiceId = null;
   let choices = [];
   let details = {name: "", phone: "", email: "", comment: ""};
   let agreements = {};
@@ -512,7 +516,7 @@ import {positionMenu} from "./workplace/select-menu.js";
   }
 
   function matching({ignoreService = false, ignorePerformer = false} = {}) {
-    return offers.filter(offer => (!branch || offer.branch.id === branch.id)
+    return offers.filter(offer => (groupMode || offer.service.service_type !== "group") && (!branch || offer.branch.id === branch.id)
       && (ignoreService || !service || offer.service.id === service.id)
       && (ignorePerformer || !performer || performer.id === "any" || offer.performer.id === performer.id));
   }
@@ -548,11 +552,12 @@ import {positionMenu} from "./workplace/select-menu.js";
       const related = matching({ignoreService: true}).filter(offer => offer.service.id === row.id);
       const from = related.reduce((low, offer) => offer.price_minor < low.price_minor ? offer : low);
       const prefix = related.every(offer => offer.price_minor === from.price_minor) ? "" : t("от ");
-      return choice(serviceName(row), groupMode ? prefix + price(from) : row.duration_minutes + t(" мин · ") + prefix + price(from), "service", () => {
+      const shown = row.price_max_minor != null && !performer ? money(row.price_min_minor, "RUB") + "–" + money(row.price_max_minor, "RUB") : prefix + price(from);
+      return classicRow(row, "service", groupMode ? shown : row.duration_minutes + t(" мин · ") + shown, "service", () => {
         service = row;
         selected = [];
         next("service");
-      });
+      }, []);
     });
     show("service", groupMode ? t("Выберите занятие") : t("Выберите услугу"),
       [modeSwitch(), ...cards], back);
@@ -656,7 +661,8 @@ import {positionMenu} from "./workplace/select-menu.js";
     return node("div", {class: "booking-total"}, [
       node("div", {class: "booking-total-line"}, [
         node("span", {}, [t("Итого")]),
-        node("strong", {}, [money(selectionTotal(), selected[0].currency)])
+        node("strong", {}, [money(selectionTotal(), trialPrice() == null ? selected[0].currency : "RUB"),
+          selectionTotal(true) > selectionTotal() && "–" + money(selectionTotal(true), selected[0].currency)])
       ]),
       primary
     ]);
@@ -766,12 +772,16 @@ import {positionMenu} from "./workplace/select-menu.js";
     return node("div", {class: "booking-stack", "data-group-session": row.session_id}, [button, seats]);
   }
 
-  function selectionTotal() {
-    return selected.reduce((sum, item) => sum + item.price_minor * (item.seats || 1), 0);
+  function trialPrice() {
+    return service?.trial_enabled && trialServiceId === service.id ? service.trial_price_minor : null;
+  }
+
+  function selectionTotal(maximum = false) {
+    return selected.reduce((sum, item) => sum + (trialPrice() ?? (maximum ? ceiling(item) : null) ?? item.price_minor) * (item.seats || 1), 0);
   }
 
   function paymentPolicy() {
-    return config.prepayment?.find(policy => policy.service_id === service?.id && selectionTotal() > 0);
+    return config.prepayment?.find(policy => policy.service_id === service?.id && selectionTotal(true) > 0);
   }
 
   function individualValues() {
@@ -954,7 +964,7 @@ import {positionMenu} from "./workplace/select-menu.js";
     const nearby = node("div");
     const render = row => {
       const related = available.filter(offer => offer[step].id === row.id);
-      const terms = classicTerms(related);
+      const terms = classicTerms(related, !people && !performer ? row : null);
       const description = people ? row[individual.performer_caption || "specialization"] : null;
       const title = [description, (!people || service) && terms].filter(Boolean).join(" · ");
       const entry = classicRow(row, step, title, people ? "person" : "service", () => choose(row),
@@ -1049,9 +1059,9 @@ import {positionMenu} from "./workplace/select-menu.js";
     const categories = index(data.categories);
     const services = index(data.services);
     const performers = index(data.performers);
-    return data.offers.map(([branch, category, service, performer, duration, amount, currency]) => ({
+    return data.offers.map(([branch, category, service, performer, duration, amount, currency, inherits_price]) => ({
       branch: branches.get(branch), category: categories.get(category), service: services.get(service),
-      performer: performers.get(performer), duration_minutes: duration, price_minor: amount, currency
+      performer: performers.get(performer), duration_minutes: duration, price_minor: amount, currency, inherits_price
     }));
   }
 
@@ -1112,8 +1122,9 @@ import {positionMenu} from "./workplace/select-menu.js";
       description.textContent = "";
       try {
         const data = await api("/catalog?" + new URLSearchParams({detail: type, id, branch_id: branch.id}));
-        if (type === "performer" && data.description_html) description.innerHTML = data.description_html;
+        if (data.description_html) description.innerHTML = data.description_html;
         else if (data.public_description) description.append(node("p", {}, [data.public_description]));
+        if (type === "service" && data.photo_data) description.prepend(node("img", {src: data.photo_data, alt: title, class: "booking-service-photo"}));
       } catch {
         description.append(action(t("Повторить загрузку описания"), loadDescription));
       }
@@ -1141,15 +1152,16 @@ import {positionMenu} from "./workplace/select-menu.js";
     return node("div", {class: "booking-choice-row"}, [choice(name, subtitle, symbol, choose), info]);
   }
 
-  function classicTerms(rows) {
+  function classicTerms(rows, definition = null) {
     const durations = rows.map(row => row.duration_minutes || row.service.duration_minutes);
     const min = Math.min(...durations);
     const max = Math.max(...durations);
     const currencies = unique(rows, "currency").map(row => row.currency);
     const prices = currencies.map(currency => {
       const values = rows.filter(row => row.currency === currency).map(row => row.price_minor);
-      const low = Math.min(...values);
-      const high = Math.max(...values);
+      const range = currency === "RUB" && definition?.price_max_minor != null;
+      const low = range ? definition.price_min_minor : Math.min(...values);
+      const high = range ? definition.price_max_minor : Math.max(...rows.filter(row => row.currency === currency).map(row => ceiling(row) ?? row.price_minor));
       return low === high ? money(low, currency) : money(low, currency) + "–" + money(high, currency);
     });
     return (min === max ? min : min + "–" + max) + t(" мин · ") + prices.join(" / ");
@@ -1222,7 +1234,7 @@ import {positionMenu} from "./workplace/select-menu.js";
     const rows = entity(available, "service");
     const category = row => available.find(offer => offer.service.id === row.id).category?.name || t("Услуги");
     const render = row => {
-      const terms = classicTerms(available.filter(offer => offer.service.id === row.id));
+      const terms = classicTerms(available.filter(offer => offer.service.id === row.id), classicPath === "performer" ? null : row);
       const choose = () => {
         service = row;
         selected = [];
@@ -1574,7 +1586,7 @@ import {positionMenu} from "./workplace/select-menu.js";
     const terms = row => {
       const duration = row.duration_minutes || (row.ends_at && (Date.parse(row.ends_at) - Date.parse(row.starts_at)) / 60000) ||
         service?.duration_minutes;
-      return [duration && duration + t(" мин"), price(row) + (row.seats > 1 ? " × " + row.seats : "")].filter(Boolean).join(" · ");
+      return [duration && duration + t(" мин"), (trialPrice() == null ? price(row) : money(trialPrice(), "RUB")) + (row.seats > 1 ? " × " + row.seats : "")].filter(Boolean).join(" · ");
     };
 
     return node("div", {class: "booking-visit"}, [
@@ -1607,16 +1619,18 @@ import {positionMenu} from "./workplace/select-menu.js";
   }
 
   function requests() {
+    const trial = trialPrice() == null ? {} : {trial_price_minor: trialPrice()};
     return selected.map(row => groupMode ?
-      {branch_id: branch.id, session_id: row.session_id, comment: details.comment, ...(row.seats > 1 ? {seats: row.seats} : {}), ...(row.offer_token ? {offer_token: row.offer_token} : {})} :
-      {branch_id: branch.id, service_id: service.id, performer_id: row.performer_id,
+      {...trial, branch_id: branch.id, session_id: row.session_id, comment: details.comment, ...(row.seats > 1 ? {seats: row.seats} : {}), ...(row.offer_token ? {offer_token: row.offer_token} : {})} :
+      {...trial, branch_id: branch.id, service_id: service.id, performer_id: row.performer_id,
         starts_at: row.starts_at, comment: details.comment, ...(quoted ? {offer_token: row.offer_token} : {})});
   }
 
   function receipt(visits) {
     const totals = new Map();
     const rows = visits.map(visit => {
-      totals.set(visit.currency, (totals.get(visit.currency) || 0) + visit.price_minor);
+      const [min, max] = totals.get(visit.currency) || [0, 0];
+      totals.set(visit.currency, [min + visit.price_minor, max + (visit.price_ceiling_minor == null ? visit.price_minor : visit.price_ceiling_minor * visit.seats)]);
       const address = [visit.branch_name, visit.branch_address].filter((value, i, all) =>
         value && all.indexOf(value) === i).join(" · ");
       return node("div", {class: "booking-summary"}, [
@@ -1636,7 +1650,7 @@ import {positionMenu} from "./workplace/select-menu.js";
       rows,
       node("div", {class: "booking-total-line"}, [
         node("span", {}, [t("Итого")]),
-        node("strong", {}, [[...totals].map(([currency, total]) => money(total, currency)).join(" / ")])
+        node("strong", {}, [[...totals].map(([currency, [min, max]]) => min === max ? money(min, currency) : money(min, currency) + "–" + money(max, currency)).join(" / ")])
       ])
     ]);
   }
@@ -1650,6 +1664,7 @@ import {positionMenu} from "./workplace/select-menu.js";
     }
     publishConfirmation(ids);
     dirty = false;
+    trialServiceId = null;
     notifyParent("ritmica:dirty", {value: false, language: locale});
     details = {name: "", phone: "", email: "", comment: ""};
     emailVerified = false;
@@ -2025,7 +2040,7 @@ import {positionMenu} from "./workplace/select-menu.js";
   }
 
   function passControls() {
-    if (!passMode || passMode === "standard") return null;
+    if (!passMode() || passMode() === "standard") return null;
     const authenticated = identity?.authenticated;
     const fingerprint = JSON.stringify([token, selected.map(row => [row.session_id || row.starts_at, row.service_id || service.id, row.performer_id, row.seats || 1])]);
     if (passFingerprint !== fingerprint) {
@@ -2043,7 +2058,7 @@ import {positionMenu} from "./workplace/select-menu.js";
           contacts();
         })),
       passOptions && !passOptions.length && node("p", {}, [t("На выбранные даты и места нет подходящего абонемента. Измените набор или свяжитесь со студией.")]),
-      passOptions && !passOptions.length && conditional.pass_shop_url && node("a", {
+      passOptions && !passOptions.length && conditional?.pass_shop_url && node("a", {
         href: conditional.pass_shop_url, target: "_blank", rel: "noopener noreferrer"
       }, [t("Открыть витрину абонементов")]),
       passOptions?.map(pass => action(t("Абонемент №") + pass.id + t(" · осталось ") + pass.available +
@@ -2051,7 +2066,7 @@ import {positionMenu} from "./workplace/select-menu.js";
         (pass.expires_at ? t(" · действует до ") + visitTime(pass.expires_at, branch.time_zone) : ""),
         () => { passId = pass.id; contacts(); },
         {"aria-pressed": passId === pass.id ? "true" : "false"})),
-      passId && passMode === "optional" && action(t("Продолжить без абонемента"), () => { passId = null; contacts(); })
+      passId && passMode() === "optional" && action(t("Продолжить без абонемента"), () => { passId = null; contacts(); })
     ]);
   }
 
@@ -2100,13 +2115,21 @@ import {positionMenu} from "./workplace/select-menu.js";
     }
     let primary;
     if (canBook) {
+      if (service?.trial_enabled) {
+        form.append(checkbox(t("Пробное посещение") + " · " + money(service.trial_price_minor, "RUB"), trialPrice() != null, checked => {
+          trialServiceId = checked ? service.id : null;
+          contacts();
+        }));
+      }
       const passes = passControls();
       if (passes) form.append(passes);
       const policy = !passId && paymentPolicy();
-      if (policy) form.append(node("p", {class: "booking-muted"}, [
+      const undefinedAmount = policy && selected.some(item => ceiling(item) != null) && trialPrice() == null;
+      if (undefinedAmount) form.append(node("p", {role: "status"}, [t("Для предоплаты нужна точная цена. Выберите другого сотрудника или свяжитесь со студией.")]));
+      else if (policy) form.append(node("p", {class: "booking-muted"}, [
         policy.available ? t("Запись подтвердится после полной предоплаты.") : t("Предоплата сейчас недоступна. Свяжитесь со студией.")
       ]));
-      if ((passMode !== "required" || passId) && (!policy || policy.available)) primary = confirmButton(form);
+      if ((passMode() !== "required" || passId) && !undefinedAmount && (!policy || policy.available)) primary = confirmButton(form);
     }
     if (consents.childElementCount) form.append(consents);
     form.append(bookingTotal(primary));

@@ -61,6 +61,9 @@ defmodule Ritmica.Notifications do
 
   defp sms_text(%{event: event, body: body}) when event in [:campaign, :waitlist], do: body
 
+  defp sms_text(%{event: :repeat_visit, service: service}),
+    do: "Ritmica. Приглашаем вас записаться снова на услугу «#{service}»."
+
   defp sms_text(message) do
     action =
       case message.event do

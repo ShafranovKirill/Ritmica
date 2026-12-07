@@ -12,6 +12,7 @@ defmodule Ritmica.Notifications.Rules do
     :campaign,
     :confirmed,
     :reminder,
+    :repeat_visit,
     :rescheduled,
     :cancelled,
     :refund_started,

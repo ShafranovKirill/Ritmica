@@ -184,8 +184,9 @@ defmodule Ritmica.Passes do
                  booking_id: booking.id,
                  status: :reserved,
                  policy: %{
-                   "late_restore" => pass.late_restore,
-                   "no_show_restore" => pass.no_show_restore
+                   "late_restore" => pass.late_restore && booking.terms["auto_redeem"] != true,
+                   "no_show_restore" =>
+                     pass.no_show_restore && booking.terms["auto_redeem"] != true
                  }
                }),
              {:ok, _} <-

@@ -298,7 +298,8 @@ defmodule Ritmica.PublicBooking do
         content = version.content
 
         with :ok <- branches_allowed(content, requests),
-             :ok <- booking_type(content, requests, pass_id),
+             :ok <-
+               booking_type(content, requests, pass_id, service_pass_required?(org.id, requests)),
              {:ok, _} <- group_selections(org, content, requests),
              :ok <- individual_requests(org, content, requests),
              :ok <- required_fields(content, requests, slug, token),
@@ -362,10 +363,11 @@ defmodule Ritmica.PublicBooking do
         slug,
         token,
         fn _, org, customer, content ->
-          with true <- ConditionalPaths.pass_mode(content) != "standard",
+          with required = service_pass_required?(org.id, items),
+               true <- required or ConditionalPaths.pass_mode(content) != "standard",
                true <- :passes_and_gift_cards in org.enabled_blocks,
                :ok <- branches_allowed(content, items),
-               :ok <- booking_type(content, items, :lookup),
+               :ok <- booking_type(content, items, :lookup, required),
                :ok <- individual_requests(org, content, items),
                {:ok, selections} <- group_selections(org, content, items) do
             {:ok, Ritmica.Passes.public_candidates(org.id, customer.id, selections)}
@@ -459,19 +461,40 @@ defmodule Ritmica.PublicBooking do
 
   defp booking_field_errors(result, _), do: result
 
-  defp booking_type(%{"form_type" => "classic"}, [%{performer_id: id}], nil) when is_integer(id),
-    do: :ok
+  defp service_pass_required?(org, requests) do
+    import Ecto.Query
+    sessions = for %{session_id: id} <- requests, do: id
+    services = for %{service_id: id} <- requests, do: id
 
-  defp booking_type(%{"form_type" => "classic"}, _, _), do: {:error, :invalid_selection}
+    session_services =
+      from(s in ClassSession,
+        where: s.organization_id == ^org and s.id in ^sessions,
+        select: s.service_id
+      )
 
-  defp booking_type(%{"form_type" => "custom"} = content, requests, pass) do
+    Repo.exists?(
+      from(s in Ritmica.Catalog.Service,
+        where:
+          s.organization_id == ^org and s.pass_required and
+            (s.id in ^services or s.id in subquery(session_services))
+      )
+    )
+  end
+
+  defp booking_type(%{"form_type" => "classic"}, [%{performer_id: id}], pass, required)
+       when is_integer(id) and (is_nil(pass) or required),
+       do: :ok
+
+  defp booking_type(%{"form_type" => "classic"}, _, _, _), do: {:error, :invalid_selection}
+
+  defp booking_type(%{"form_type" => "custom"} = content, requests, pass, required) do
     mode = ConditionalPaths.pass_mode(content)
 
     cond do
       mode == "required" and is_nil(pass) ->
         {:error, :pass_required}
 
-      mode == "standard" and not is_nil(pass) ->
+      mode == "standard" and not required and not is_nil(pass) ->
         {:error, :invalid_selection}
 
       Enum.all?(requests, &Map.has_key?(&1, :session_id)) and ConditionalPaths.group?(content) ->
@@ -493,7 +516,7 @@ defmodule Ritmica.PublicBooking do
     end
   end
 
-  defp booking_type(_, items, _) do
+  defp booking_type(_, items, _, _) do
     if Enum.any?(items, &Map.has_key?(&1, :seats)), do: {:error, :invalid_selection}, else: :ok
   end
 
@@ -705,6 +728,7 @@ defmodule Ritmica.PublicBooking do
          seats when is_integer(seats) and seats in 1..100 <- Map.get(item, "seats", 1),
          {:ok, token} <- offer_token(item["offer_token"]) do
       request = %{session_id: session, branch_id: branch, comment: item["comment"]}
+      request = Map.merge(request, trial(item))
       request = if token, do: Map.put(request, :offer_token, token), else: request
       {:ok, if(seats == 1, do: request, else: Map.put(request, :seats, seats))}
     else
@@ -727,13 +751,16 @@ defmodule Ritmica.PublicBooking do
          starts_at: starts,
          comment: item["comment"],
          offer_token: offer_token
-       }}
+       }
+       |> Map.merge(trial(item))}
     else
       _ -> {:error, :invalid_selection}
     end
   end
 
   defp request(_), do: {:error, :invalid_selection}
+  defp trial(%{"trial_price_minor" => price}), do: %{trial_price_minor: price}
+  defp trial(_), do: %{}
   defp offer_token(nil), do: {:ok, nil}
   defp offer_token(token) when is_binary(token) and byte_size(token) <= 2048, do: {:ok, token}
   defp offer_token(_), do: {:error, :invalid_selection}

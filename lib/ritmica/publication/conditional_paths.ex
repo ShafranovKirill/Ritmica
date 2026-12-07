@@ -61,13 +61,14 @@ defmodule Ritmica.Publication.ConditionalPaths do
   def pass_mode(%{"form_type" => "custom"} = content), do: settings(content)["pass_mode"]
   def pass_mode(_), do: "standard"
 
-  def policies(org, content, offers) do
-    if content["form_type"] == "classic" do
-      []
-    else
-      ids = for offer <- offers, offer.price_minor > 0, uniq: true, do: offer.service.id
-      Payments.public_policies(org, ids)
-    end
+  def policies(org, _content, offers) do
+    ids =
+      for offer <- offers,
+          offer.price_minor > 0 or offer.service[:prepayment_required],
+          uniq: true,
+          do: offer.service.id
+
+    Payments.public_policies(org, ids)
   end
 
   def release(org, %{"form_type" => "custom", "conditional" => %{}} = content, offers) do
@@ -170,7 +171,8 @@ defmodule Ritmica.Publication.ConditionalPaths do
         starts_at: session.starts_at,
         ends_at: session.ends_at,
         service_id: session.service_id,
-        service_name: offer.service.name,
+        service_name: offer.service[:public_name] || offer.service.name,
+        price_ceiling_minor: if(offer[:inherits_price], do: offer.service[:price_max_minor]),
         performer_id: session.performer_id,
         performer_name: offer.performer.name,
         price_minor: offer.price_minor,

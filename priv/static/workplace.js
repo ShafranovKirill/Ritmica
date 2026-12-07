@@ -1,3 +1,4 @@
+import {serviceEditor} from "./workplace/service-editor.js";
 import {categoryOrder} from "./workplace/category-order.js";
 import {publicationForms, publicationWorkbench} from "./workplace/publication.js";
 import {adminForms, guardAdminHistory} from "./workplace/admin-forms.js";
@@ -94,6 +95,7 @@ if (csrf) {
       BookingEditor: bookingEditor,
       BookingStepOrder: bookingStepOrder,
       CategoryOrder: categoryOrder,
+      ServiceEditor: serviceEditor,
       StaffDismissFocus: {
         destroyed() {
           requestAnimationFrame(() => document.getElementById("staff-more")?.focus({preventScroll: true}));

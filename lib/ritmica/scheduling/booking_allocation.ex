@@ -17,6 +17,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
     Session
   }
 
+  alias Ritmica.Catalog.Service
   alias Ritmica.Identity.Membership
   alias Ritmica.Publication.OfferQuote
 
@@ -47,7 +48,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
         {bookings, spans} =
           Enum.unzip(for {_, {:ok, booking, span}} <- results, do: {booking, span})
 
-        with {:ok, held} <- fund(bookings, funding),
+        with {:ok, held} <- fund(bookings, funding, scope, original_id),
              :ok <- record_created(bookings, held, original_id),
              :ok <- Projection.invalidate_spans(spans ++ old_spans) do
           {:ok, Enum.map(bookings, & &1.id)}
@@ -118,6 +119,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
       offers =
         Offers.for_service(branch, request.service_id, request.performer_id, offer_scope, true)
 
+      offers = Enum.reject(offers, &(&1.service_type == "group"))
       ids = context.performers[request]
 
       case offers do
@@ -199,6 +201,23 @@ defmodule Ritmica.Scheduling.BookingAllocation do
   end
 
   defp insert_booking(scope, branch, request, customer_id, original_id, terms, context) do
+    service = Repo.get!(Service, terms.offer.service_id)
+
+    with :ok <- validate_trial(request, service) do
+      insert_visit(scope, branch, request, customer_id, original_id, terms, context, service)
+    end
+  end
+
+  defp validate_trial(%{trial_price_minor: price}, %{
+         trial_enabled: true,
+         trial_price_minor: price
+       })
+       when is_integer(price), do: :ok
+
+  defp validate_trial(%{trial_price_minor: _}, _), do: {:error, :offer_changed}
+  defp validate_trial(_, _), do: :ok
+
+  defp insert_visit(scope, branch, request, customer_id, original_id, terms, context, service) do
     form = context[:booking_form]
     {source, actor_id} = identity(scope)
     snapshot = Map.take(terms, [:duration_minutes, :buffer_before_minutes, :buffer_after_minutes])
@@ -208,6 +227,20 @@ defmodule Ritmica.Scheduling.BookingAllocation do
 
     snapshot =
       snapshot
+      |> Map.merge(
+        Map.take(service, [
+          :receipt_name,
+          :reminder_interval,
+          :auto_redeem,
+          :pass_required,
+          :prepayment_required
+        ])
+      )
+      |> Map.merge(Map.take(request, [:trial_price_minor]))
+      |> Map.put(
+        :price_ceiling_minor,
+        if(!Map.has_key?(request, :trial_price_minor), do: terms.offer.price_ceiling_minor)
+      )
       |> Map.put(:policy, %{
         cancellation_notice_minutes: branch.cancellation_notice_minutes,
         booking_notice_minutes: branch.booking_notice_minutes,
@@ -238,18 +271,23 @@ defmodule Ritmica.Scheduling.BookingAllocation do
         else: snapshot
 
     {price, discount} =
-      if context[:classic] || (context[:conditional_path] && context[:quoted]) do
-        {terms.offer.price_minor, nil}
-      else
-        Ritmica.CRM.price(
-          branch.organization_id,
-          customer_id,
-          terms.offer.service_id,
-          terms.offer.price_minor,
-          original_id,
-          terms.offer.currency,
-          branch.id
-        )
+      cond do
+        Map.has_key?(request, :trial_price_minor) ->
+          {request.trial_price_minor, nil}
+
+        context[:classic] || (context[:conditional_path] && context[:quoted]) ->
+          {terms.offer.price_minor, nil}
+
+        true ->
+          Ritmica.CRM.price(
+            branch.organization_id,
+            customer_id,
+            terms.offer.service_id,
+            terms.offer.price_minor,
+            original_id,
+            terms.offer.currency,
+            branch.id
+          )
       end
 
     snapshot = if discount, do: Map.put(snapshot, "discount", discount), else: snapshot
@@ -270,7 +308,8 @@ defmodule Ritmica.Scheduling.BookingAllocation do
         terms: snapshot,
         seats: Map.get(request, :seats, 1),
         price_minor: total,
-        currency: terms.offer.currency,
+        currency:
+          if(Map.has_key?(request, :trial_price_minor), do: "RUB", else: terms.offer.currency),
         editor_fields: Map.get(request, :editor_fields, %{}),
         comment: request.comment,
         rescheduled_from_id: original_id,
@@ -282,10 +321,57 @@ defmodule Ritmica.Scheduling.BookingAllocation do
     end
   end
 
-  defp fund(_, :none), do: {:ok, false}
-  defp fund(bookings, :public_checkout), do: Payments.hold(hd(bookings).organization_id, bookings)
+  defp fund(_, :none, _, original_id) when is_integer(original_id), do: {:ok, false}
 
-  defp fund(bookings, {:pass, id}) do
+  defp fund(bookings, funding, scope, _) when funding in [:none, :public_checkout] do
+    Enum.reduce_while(bookings, {:ok, []}, fn booking, {:ok, remaining} ->
+      auto =
+        booking.terms["auto_redeem"] && scope != :guest &&
+          Ritmica.Blocks.enabled?(booking.organization_id, :passes_and_gift_cards)
+
+      pass = auto && Enum.find(Passes.candidates(booking), &(&1.available >= booking.seats))
+
+      cond do
+        pass ->
+          case Passes.reserve(pass.id, [booking]) do
+            :ok -> {:cont, {:ok, remaining}}
+            error -> {:halt, error}
+          end
+
+        funding == :public_checkout && booking.terms["pass_required"] ->
+          {:halt, {:error, :pass_required}}
+
+        funding == :public_checkout && booking.terms["prepayment_required"] &&
+          booking.terms["price_ceiling_minor"] &&
+            !Map.has_key?(booking.terms, "trial_price_minor") ->
+          {:halt, {:error, :offer_changed}}
+
+        true ->
+          {:cont, {:ok, [booking | remaining]}}
+      end
+    end)
+    |> case do
+      {:ok, []} ->
+        {:ok, false}
+
+      {:ok, _} when funding == :none ->
+        {:ok, false}
+
+      {:ok, remaining} when length(remaining) == length(bookings) ->
+        Payments.hold(hd(bookings).organization_id, bookings)
+
+      {:ok, remaining} ->
+        # A payment attempt owns its full booking batch. A mixed batch cannot be held safely.
+        if Enum.any?(remaining, &(&1.terms["prepayment_required"] && &1.price_minor > 0)),
+          do: {:error, :mixed_payment_requirements},
+          else: {:ok, false}
+
+      error ->
+        error
+    end
+  end
+
+  defp fund(bookings, {:pass, id}, _, _) do
     with :ok <- Passes.reserve(id, bookings), do: {:ok, false}
   end
 
@@ -333,7 +419,11 @@ defmodule Ritmica.Scheduling.BookingAllocation do
     with true <- is_nil(comment) or valid_text?(comment, 5_000),
          {:ok, selection} <- selection(request),
          {:ok, options} <- staff_options(scope, selection, request) do
-      {:ok, Map.merge(selection, Map.merge(options, %{branch_id: branch_id, comment: comment}))}
+      {:ok,
+       selection
+       |> Map.merge(options)
+       |> Map.merge(Map.take(request, [:trial_price_minor]))
+       |> Map.merge(%{branch_id: branch_id, comment: comment})}
     else
       _ -> {:error, :invalid_selection}
     end
