@@ -101,28 +101,21 @@ html[data-theme=dark] .work-danger { background:#9a3244; }
 .work-branch-group { padding:.55rem .85rem .7rem; }
 [data-workspace-panel="organizations"] nav { display:grid; gap:8px; }
 .work-organization-summary {
-  margin:0 .85rem; padding:1.1rem 0 .8rem; border-bottom:1px solid var(--border);
-  display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:.65rem .8rem;
+  margin:0 .85rem; padding:.55rem 0; border-bottom:1px solid var(--border);
+  display:flex; align-items:center; justify-content:space-between; gap:.5rem;
 }
-.work-organization-mark {
-  display:grid; place-items:center; width:2.8rem; height:2.8rem;
-  color:var(--ink);
+.work-organization-name { margin:0; min-width:0; font-size:1.04rem; font-weight:650; }
+.work-organization-name > span { display:block; padding-inline:.65rem; overflow-wrap:anywhere; }
+.work-organization-switch,.work-organization-settings {
+  display:inline-flex; align-items:center; min-height:2.4rem; border:0;
+  background:transparent; color:var(--ink); border-radius:.45rem;
 }
-.work-organization-mark svg { width:1.4rem; height:1.4rem; }
-.work-organization-actions { grid-column:1/-1; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); }
-.work-organization-actions:empty { display:none; }
-.work-organization-actions :is(a,button) {
-  display:inline-flex; align-items:center; justify-content:center; text-align:center; gap:.4rem; min-height:var(--menu-row-height); padding:.25rem .25rem;
-  background:none; border:0; border-radius:.35rem; color:var(--ink); font:inherit; font-size:.88rem;
-}
-.work-organization-actions a { font-weight:650; }
-.work-organization-actions :is(a,button):hover { background:var(--hover); }
-.work-organization-actions svg { width:1rem; height:1rem; }
-.work-organization-actions a svg { color:var(--ink); }
-.work-organization-actions [data-workspace-show="organizations"] svg {
-  width:.9rem; height:.9rem;
-  color:color-mix(in srgb,var(--ink) 70%,var(--muted)); stroke-width:2.5;
-}
+.work-organization-switch { max-width:100%; gap:.35rem; padding:0 .65rem; font:inherit; }
+.work-organization-switch span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.work-organization-switch svg { flex:none; width:.9rem; height:.9rem; color:var(--muted); }
+.work-organization-settings { flex:none; width:2.4rem; justify-content:center; color:var(--muted); }
+.work-organization-settings svg { width:1.1rem; height:1.1rem; }
+.work-organization-summary :is(a,button):hover { background:var(--hover); color:var(--ink); }
 .work-organization-summary + .work-branch-group h2 { font-size:.95rem; }
 .work-branch-heading {
   display:flex; align-items:center; justify-content:space-between;
@@ -141,8 +134,6 @@ html[data-theme=dark] .work-danger { background:#9a3244; }
 .work-branch-heading a span { font-size:1rem; line-height:.8rem; text-align:center; }
 .work-branch-menu .work-nav-item { justify-content:space-between; min-height:var(--menu-row-height); font-size:.94rem; }
 .work-branch-menu .work-nav-item span { overflow-wrap:anywhere; min-width:0; }
-.work-organization-title small { color:var(--muted); font-size:.8rem; }
-.work-organization-name { margin:0; font-size:1.35rem; line-height:1.22; overflow-wrap:anywhere; }
 @media (min-width:761px) {
   .journal-rail-compact .work-branch-trigger { flex:none; width:40px; margin-inline:auto; }
   .journal-rail-compact .work-branch-trigger svg { display:none; }

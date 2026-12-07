@@ -82,21 +82,18 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         aria-label={gettext("Организации и филиалы")}>
         <div data-workspace-panel="branches">
           <div class="work-organization-summary">
-            <span class="work-organization-mark" aria-hidden="true"><.icon name="building-2" /></span>
-            <div class="work-organization-title">
-              <small>{gettext("Организация")}</small>
-              <h2 class="work-organization-name">{@organization.name}</h2>
-            </div>
-            <div class="work-organization-actions">
-              <.link :if={@organization.role == :owner || Ritmica.Permissions.available?(@organization,:network_catalog)}
-                navigate={NetworkWorkspace.landing(@organization, @branch && @branch.id)}
-                data-visit-exit>
-                <.icon name="settings" /><span>{gettext("Настройки организации")}</span>
-              </.link>
-              <button :if={@choices.others != []} type="button" data-workspace-show="organizations">
-                <.icon name="refresh-cw" />{gettext("Сменить")}
-              </button>
-            </div>
+            <h2 class="work-organization-name">
+              <SaladUI.Button.button :if={@choices.others != []} type="button" class="work-organization-switch"
+                data-workspace-show="organizations" data-tooltip={gettext("Сменить организацию")}>
+                <span>{@organization.name}</span><.icon name="chevron-down" />
+              </SaladUI.Button.button>
+              <span :if={@choices.others == []}>{@organization.name}</span>
+            </h2>
+            <.link :if={@organization.role == :owner || Ritmica.Permissions.available?(@organization,:network_catalog)}
+              class="work-organization-settings" navigate={NetworkWorkspace.landing(@organization, @branch && @branch.id)}
+              data-tooltip={gettext("Настройки организации")} data-visit-exit>
+              <.icon name="settings" /><span class="work-sr-only">{gettext("Настройки организации")}</span>
+            </.link>
           </div>
           <div class="work-branch-group">
             <div class="work-branch-heading">

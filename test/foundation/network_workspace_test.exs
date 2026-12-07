@@ -46,7 +46,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert has_element?(branch, ~s(#work-branch-menu a[aria-label="Добавить филиал"]))
 
     assert has_element?(branch, ~s([data-workspace-panel="branches"] h2), a.org.name)
-    assert has_element?(branch, ~s(button[data-workspace-show="organizations"]), "Сменить")
+    assert has_element?(branch, ~s(button[data-workspace-show="organizations"]), a.org.name)
     settings = NetworkWorkspace.path(a_id, :settings, second.id)
 
     settings_entry =
