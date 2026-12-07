@@ -112,6 +112,7 @@ html[data-theme=dark] .work-danger { background:#9a3244; }
   line-height:1.2; text-align:start; white-space:nowrap; text-decoration:none;
 }
 .work-organization-summary :is(a,button) svg { flex:none; width:.9rem; height:.9rem; color:var(--muted); }
+.work-organization-summary .work-organization-switch svg { width:.8rem; height:.8rem; }
 .work-organization-summary :is(a,button):hover { background:var(--hover); color:var(--ink); }
 @media (max-width:410px) {
   .work-organization-summary { margin-inline:.55rem; gap:.5rem .3rem; }
