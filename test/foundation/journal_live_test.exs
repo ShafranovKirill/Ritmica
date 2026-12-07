@@ -569,6 +569,32 @@ defmodule Ritmica.JournalLiveTest do
              DateTime.compare(window.from, moment(s, ~T[11:00:00])) != :gt &&
                DateTime.compare(window.to, moment(s, ~T[11:00:00])) == :gt
            end)
+
+    [calendar] =
+      view
+      |> render()
+      |> LazyHTML.from_document()
+      |> LazyHTML.query("#journal-calendar")
+      |> LazyHTML.attribute("data-calendar")
+
+    assert %{"breaks" => [%{"key" => key}]} = Jason.decode!(calendar)
+    render_hook(view, "calendar-cancel-break", %{"key" => key <> "-stale"})
+    refute has_element?(view, ".journal-save-result", "Перерыв отменён")
+
+    render_hook(view, "calendar-cancel-break", %{"key" => key})
+    assert has_element?(view, ".journal-save-result", "Перерыв отменён")
+
+    assert {:ok, %{breaks: [], windows: [%{from: from, to: to}]}} =
+             Ritmica.Scheduling.Journal.free_windows(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               s.day,
+               1,
+               %{}
+             )
+
+    assert from == moment(s, ~T[08:00:00]) and to == moment(s, ~T[20:00:00])
   end
 
   test "visit actions preview and save repeats, add notes once, and enforce the performer scope" do

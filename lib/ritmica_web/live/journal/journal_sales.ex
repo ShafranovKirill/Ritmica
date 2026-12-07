@@ -6,12 +6,13 @@ defmodule RitmicaWeb.JournalSales do
   alias Ritmica.{BenefitTypes, Customers, Workplace}
   import RitmicaWeb.AdminFields, only: [id: 1]
   import RitmicaWeb.FinanceLive, only: [type_summary: 1]
+  import RitmicaWeb.JournalComponents, only: [journal_icon: 1]
 
   defp localized_items(),
     do: [
-      {"goods", gettext("Товар")},
-      {"pass", gettext("Абонемент")},
-      {"certificate", gettext("Сертификат")}
+      {"goods", gettext("Товар"), "layers"},
+      {"pass", gettext("Абонемент"), "clipboard-list"},
+      {"certificate", gettext("Сертификат"), "gift"}
     ]
 
   @impl true
@@ -35,15 +36,23 @@ defmodule RitmicaWeb.JournalSales do
   def render(assigns) do
     ~H"""
     <div>
-      <details class="journal-pop journal-sales">
-        <summary id="journal-sale-trigger" class="journal-control journal-icon-control" aria-label={gettext("Продажа")} data-tooltip={gettext("Продажа")}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-        </summary>
-        <div class="journal-pop-panel">
-          <small>{gettext("Оформление")}</small>
-          <SaladUI.Button.button :for={{kind, label} <- @items} type="button" class="journal-control" phx-target={@myself} phx-click="open" phx-value-kind={kind}>{label}</SaladUI.Button.button>
-        </div>
-      </details>
+      <div class="journal-sales">
+        <SaladUI.Button.button id="journal-sale-trigger" type="button" variant="ghost"
+          class="journal-control journal-icon-control" aria-label={gettext("Продажа")} data-tooltip={gettext("Продажа")}
+          aria-controls="journal-sale-menu" {%{popovertarget: "journal-sale-menu"}}>
+          <.journal_icon name="plus" />
+        </SaladUI.Button.button>
+        <SaladUI.Menu.menu id="journal-sale-menu" class="journal-action-menu" popover="auto"
+          role="group" aria-label={gettext("Продажа")}>
+          <SaladUI.Menu.menu_group class="journal-action-group">
+            <SaladUI.Button.button :for={{kind, label, icon} <- @items} type="button" variant="ghost"
+              class="journal-action" {%{popovertarget: "journal-sale-menu", popovertargetaction: "hide"}}
+              phx-target={@myself} phx-click="open" phx-value-kind={kind}>
+              <.journal_icon name={icon} /> <span>{label}</span>
+            </SaladUI.Button.button>
+          </SaladUI.Menu.menu_group>
+        </SaladUI.Menu.menu>
+      </div>
       <RitmicaWeb.WorkplaceControls.dialog open :if={@kind} id="journal-sale-dialog" phx-hook="GroupSheet" class="work-card journal-sale-dialog" aria-labelledby="sale-heading" data-return-focus="journal-sale-trigger">
         <div class="work-stack">
           <div class="sale-heading">

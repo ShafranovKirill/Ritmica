@@ -31,6 +31,13 @@ defmodule RitmicaWeb.WorkplaceControls do
     """
   end
 
+  def focus_assets(assigns) do
+    ~H"""
+    <link rel="stylesheet" href="/work-assets/workplace/focus-visibility.css" />
+    <script defer src="/work-assets/workplace/focus-visibility.js"></script>
+    """
+  end
+
   attr(:type, :string, required: true)
 
   attr(:rest, :global,

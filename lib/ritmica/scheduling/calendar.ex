@@ -113,29 +113,72 @@ defmodule Ritmica.Scheduling.Calendar do
       |> Enum.group_by(&elem(&1, 0), fn {_, starts, ends} -> {starts, ends} end)
 
     for id <- performers, day <- days, into: %{} do
-      working = working(branch, day, Map.get(rules, id, []))
-      {{id, day}, %{working: working, free: subtract(working, Map.get(occupied, id, []))}}
+      {shifts, breaks} = shift_intervals(branch, day, Map.get(rules, id, []))
+      working = subtract(shifts, Enum.map(breaks, &elem(&1, 2)))
+
+      {{id, day},
+       %{
+         working: working,
+         free: subtract(working, Map.get(occupied, id, [])),
+         breaks: shifts |> break_segments(breaks) |> merged_breaks()
+       }}
     end
   end
 
   @doc false
   def working(branch, day, rules) do
+    {shifts, breaks} = shift_intervals(branch, day, rules)
+    subtract(shifts, Enum.map(breaks, &elem(&1, 2)))
+  end
+
+  def break_occurrences(branch, day, rules, {start, finish} = interval) do
+    {shifts, breaks} = shift_intervals(branch, day, rules)
+    segments = break_segments(shifts, breaks)
+
+    if interval in merged_breaks(segments) do
+      occurrences =
+        for {{left, right}, occurrence} <- segments,
+            left < finish and right > start,
+            do: occurrence
+
+      {:ok, Enum.uniq(occurrences)}
+    else
+      {:error, :not_found}
+    end
+  end
+
+  defp break_segments(shifts, breaks) do
+    for {a, b} <- shifts,
+        {rule, date, {from, to}} <- breaks,
+        left = max(a, us(from)),
+        right = min(b, us(to)),
+        left < right,
+        do: {{left, right}, {rule, date}}
+  end
+
+  defp merged_breaks(segments), do: segments |> Enum.map(&elem(&1, 0)) |> merge()
+
+  defp shift_intervals(branch, day, rules) do
     days = [Date.add(day, -1), day]
     {from, to} = bounds(day, branch)
 
-    {shifts, cuts} =
+    intervals =
       days
       |> Enum.flat_map(fn date ->
-        for rule <- effective_rules(rules, date), do: {rule.kind, interval(rule, date, branch)}
+        for rule <- effective_rules(rules, date), do: {rule, date, interval(rule, date, branch)}
       end)
-      |> Enum.split_with(fn {kind, _} -> kind == :shift end)
 
-    shifts
-    |> Enum.map(&elem(&1, 1))
-    |> Enum.map(fn {a, b} -> {max(us(from), us(a)), min(us(to), us(b))} end)
-    |> Enum.filter(fn {a, b} -> a < b end)
-    |> merge()
-    |> subtract(Enum.map(cuts, &elem(&1, 1)))
+    closures = for {%{kind: :closed}, _, interval} <- intervals, do: interval
+    breaks = for {%{kind: :break}, _, _} = occurrence <- intervals, do: occurrence
+
+    active_shifts =
+      for({%{kind: :shift}, _, interval} <- intervals, do: interval)
+      |> Enum.map(fn {a, b} -> {max(us(from), us(a)), min(us(to), us(b))} end)
+      |> Enum.filter(fn {a, b} -> a < b end)
+      |> merge()
+      |> subtract(closures)
+
+    {active_shifts, breaks}
   end
 
   def workday_available?(rules, day) do
@@ -144,10 +187,17 @@ defmodule Ritmica.Scheduling.Calendar do
 
   @doc false
   def effective_rules(rules, day) do
-    dated = Enum.filter(rules, &(&1.day == day))
-    weekly = Enum.filter(rules, &(&1.weekday == Date.day_of_week(day)))
+    {exceptions, dated} =
+      rules |> Enum.filter(&(&1.day == day)) |> Enum.split_with(&(&1.kind == :skip_break))
 
-    if Enum.any?(dated, &(&1.kind in [:closed, :shift])), do: dated, else: weekly ++ dated
+    if Enum.any?(dated, &(&1.kind in [:closed, :shift])) do
+      dated
+    else
+      skipped = MapSet.new(exceptions, & &1.source_rule_id)
+      weekday = Date.day_of_week(day)
+      weekly = Enum.filter(rules, &(&1.weekday == weekday && !MapSet.member?(skipped, &1.id)))
+      weekly ++ dated
+    end
   end
 
   defp interval(%Rule{kind: :closed}, day, branch), do: bounds(day, branch)

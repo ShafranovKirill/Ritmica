@@ -279,6 +279,47 @@ defmodule Ritmica.StudioWorkplaceTest do
              Ritmica.Scheduling.list_rules(s.owner.id, s.org.id, s.branch.id, person.id)
   end
 
+  test "the schedule editor hides cancelled recurring break exceptions" do
+    s = studio("studio-cancelled-recurring-break")
+    trainer = performer(s)
+    shift(s, trainer)
+
+    recurring_break =
+      rule(s, trainer, %{
+        weekday: Date.day_of_week(s.day),
+        kind: :break,
+        starts_at: ~T[11:00:00],
+        ends_at: ~T[11:30:00]
+      })
+
+    period = {
+      DateTime.to_unix(moment(s, ~T[11:00:00]), :microsecond),
+      DateTime.to_unix(moment(s, ~T[11:30:00]), :microsecond)
+    }
+
+    assert {:ok, :saved} =
+             Ritmica.Scheduling.cancel_break(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               trainer.id,
+               s.day,
+               period
+             )
+
+    assert {:ok, rules} =
+             Ritmica.Scheduling.list_rules(s.owner.id, s.org.id, s.branch.id, trainer.id)
+
+    assert [exception] = Enum.filter(rules, &(&1.kind == :skip_break))
+
+    path =
+      "/admin/organizations/#{s.org.id}/settings/schedule?day=#{s.day}&performer=#{trainer.id}"
+
+    assert {:ok, view, _} = live(staff_conn(s.owner, "cancelled-break@example.test"), path)
+    assert has_element?(view, "#detail-rule-#{recurring_break.id}", "Перерыв")
+    refute has_element?(view, "#detail-rule-#{exception.id}")
+  end
+
   test "studio forms give an invited performer a branch, priced service and available shift" do
     s = studio("stage02-settings")
     org = s.org.id

@@ -21,7 +21,7 @@ class SidebarCalendar extends HTMLElement {
           a.in-week {border-radius:0}
           a.in-week:nth-child(7n+1) {border-radius:.4rem 0 0 .4rem}
           a.in-week:nth-child(7n) {border-radius:0 .4rem .4rem 0}
-          :focus-visible {outline:2px solid var(--focus); outline-offset:-2px}
+          :focus-visible {outline:2px var(--ritmica-focus-outline-style, solid) var(--focus); outline-offset:-2px}
         </style>
         <header><button type="button" aria-label="${t("Предыдущий месяц")}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10 3-5 5 5 5"/></svg></button>
         <strong aria-live="polite"></strong><button type="button" aria-label="${t("Следующий месяц")}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button></header>

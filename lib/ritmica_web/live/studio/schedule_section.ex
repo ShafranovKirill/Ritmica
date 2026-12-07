@@ -268,6 +268,7 @@ defmodule RitmicaWeb.StudioLive.ScheduleSection do
   defp hour(nil), do: nil
   defp hour(value), do: value
 
+  defp relevant?(%Rule{kind: :skip_break}, _day), do: false
   defp relevant?(rule, day), do: rule.day == day or rule.weekday == Date.day_of_week(day)
 
   defp money(minor),

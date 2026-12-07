@@ -45,6 +45,7 @@
             data-visit-id={if is_tuple(@journal_result), do: elem(@journal_result, 1)}>
             <span>{case @journal_result do
               :break -> gettext("Перерыв добавлен")
+              :break_cancelled -> gettext("Перерыв отменён")
               {:moved, _} -> gettext("Запись перенесена")
               {:booking, _} -> gettext("Запись создана")
             end}</span>
@@ -93,55 +94,58 @@
             <.date_filter params={params} day={@day} view={@view} selected_staff={selected_staff} />
             <.staff_filter :if={@performers != []} performers={@performers} selected_staff={selected_staff}
               organization_id={@organization.id} branch_id={@branch.id} params={params} />
-            <details class="journal-pop journal-settings">
+            <details class="journal-pop journal-settings journal-preferences">
               <summary class="journal-control journal-icon-control" aria-label={gettext("Настройки журнала")} data-tooltip={gettext("Настройки журнала")}>
                 <.journal_icon name="settings" />
               </summary>
-              <div class="journal-pop-panel">
-                <fieldset :if={@calendar_data && @view != "list"} class="journal-scale">
-                  <legend>{gettext("Масштаб")}</legend>
-                  <nav class="work-tabs" aria-label={gettext("Масштаб журнала")}>
+              <div class="journal-pop-panel journal-preferences-panel">
+                <h2>{gettext("Настройки журнала")}</h2>
+                <div :if={@organization.role != :performer && length(selected_staff) != 1}
+                  class="journal-preference-section">
+                  <p>{gettext("Вид журнала")}</p>
+                  <nav aria-label={gettext("Вид журнала")} class="journal-preference-choices">
+                    <.link
+                      :for={{name, label} <- [{"day", gettext("День")}, {"list", gettext("Список")}]}
+                      patch={journal_path(@organization.id, @branch.id, Map.put(params, "view", name))}
+                      aria-current={if @view == name, do: "page"}
+                    >
+                      {label}
+                    </.link>
+                  </nav>
+                </div>
+                <div :if={@calendar_data && @view != "list"} class="journal-preference-section">
+                  <p>{gettext("Масштаб")}</p>
+                  <nav class="journal-preference-choices" aria-label={gettext("Масштаб журнала")}>
                     <.link :for={minutes <- [5, 10, 15]}
                       patch={journal_path(@organization.id, @branch.id, Map.put(params, "scale", to_string(minutes)))}
                       aria-current={if @scale == minutes, do: "true"}>
                       {minutes} {gettext("мин")}
                     </.link>
                   </nav>
-                </fieldset>
-                <nav
-                  :if={@organization.role != :performer && length(selected_staff) != 1}
-                  aria-label={gettext("Вид журнала")}
-                  class="work-tabs"
-                >
-                  <.link
-                    :for={{name, label} <- [{"day", gettext("День")}, {"list", gettext("Список")}]}
-                    patch={journal_path(@organization.id, @branch.id, Map.put(params, "view", name))}
-                    aria-current={if @view == name, do: "page"}
-                  >
-                    {label}
-                  </.link>
-                </nav>
-                <nav :if={@calendar_data} class="work-tabs" aria-label={gettext("Цвет карточек")}>
-                  <.link
-                    :for={
-                      {color, label} <- [
-                        {"status", gettext("По статусу")},
-                        {"service", gettext("По услуге")},
-                        {"performer", gettext("По сотруднику")}
-                      ]
-                    }
-                    class="journal-color"
-                    patch={journal_path(@organization.id, @branch.id, Map.put(params, "color", color))}
-                    aria-current={if color_mode(params["color"]) == color, do: "page"}
-                  >
-                    {label}
-                  </.link>
-                </nav>
+                </div>
+                <div :if={@calendar_data} class="journal-preference-section">
+                  <p>{gettext("Цвет карточек")}</p>
+                  <nav class="journal-preference-list" aria-label={gettext("Цвет карточек")}>
+                    <.link
+                      :for={
+                        {color, label} <- [
+                          {"status", gettext("По статусу")},
+                          {"service", gettext("По услуге")},
+                          {"performer", gettext("По сотруднику")}
+                        ]
+                      }
+                      patch={journal_path(@organization.id, @branch.id, Map.put(params, "color", color))}
+                      aria-current={if color_mode(params["color"]) == color, do: "page"}
+                    >
+                      {label}
+                    </.link>
+                  </nav>
+                </div>
                 <div :if={@organization.role == :performer} class="journal-performer-tools">
                   <nav
                     :if={length(@branches) > 1}
                     aria-label={gettext("Выбор филиала")}
-                    class="work-tabs"
+                    class="journal-preference-list"
                   >
                     <.link
                       :for={branch <- @branches}
@@ -199,22 +203,16 @@
                     </div>
                   </details>
                 </div>
-                <.link
-                  :if={@organization.role != :performer}
-                  class="work-button work-primary"
-                  id="journal-new-booking"
-                  data-new-booking
-                  patch={journal_path(@organization.id, @branch.id, Map.put(params, "new", "1"))}
-                >
-                  {gettext("Новая запись")}
-                </.link>
-                <.link
-                  :if={@organization.role != :performer && @view == "list"}
-                  navigate={OperationsLive.path(@organization.id, :visit_exchange, @branch.id, params)}
-                  class="work-button work-outline"
-                >
-                  {gettext("Обмен с Excel")}
-                </.link>
+                <div :if={@organization.role != :performer} class="journal-preference-footer journal-preference-list">
+                  <.link id="journal-new-booking" data-new-booking
+                    patch={journal_path(@organization.id, @branch.id, Map.put(params, "new", "1"))}>
+                    <.journal_icon name="plus" /> {gettext("Новая запись")}
+                  </.link>
+                  <.link :if={@view == "list"}
+                    navigate={OperationsLive.path(@organization.id, :visit_exchange, @branch.id, params)}>
+                    <.journal_icon name="clipboard-list" /> {gettext("Обмен с Excel")}
+                  </.link>
+                </div>
               </div>
             </details>
             <.status_filter statuses={@statuses} selected_statuses={@selected_statuses} />
@@ -281,6 +279,18 @@
             aria-label={gettext("Календарь визитов")}
           >
           </SaladUI.Card.card>
+          <SaladUI.Menu.menu :if={@calendar_data && @view != "list" && @organization.role in [:owner, :admin]}
+            id="journal-break-menu" class="journal-action-menu" popover="auto"
+            role="group" aria-label={gettext("Перерыв")}>
+            <div class="journal-break-menu-heading">
+              <strong>{gettext("Перерыв")}</strong>
+              <time data-break-interval></time>
+            </div>
+            <SaladUI.Button.button type="button" variant="ghost" class="journal-action" data-cancel-break>
+              <.journal_icon name="x" /> {gettext("Отменить перерыв")}
+            </SaladUI.Button.button>
+            <p data-break-error role="alert" hidden></p>
+          </SaladUI.Menu.menu>
           <%= if @calendar_data && @view in ["day", "week"] do %>
             <%= for person <- @calendar_data.resources, person.extendedProps.scheduleActions,
                     date <- Date.range(@period_start, Date.add(@period_start, period_size(@view) - 1)) do %>

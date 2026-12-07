@@ -41,6 +41,14 @@
       if (!dirty || window.confirm(message)) dialog.close();
     };
     if (dialog) {
+      widget.dataset.ritmicaFocus = "pointer";
+      document.addEventListener("keydown", event => {
+        if (event.key === "Tab") widget.dataset.ritmicaFocus = "keyboard";
+      }, true);
+      document.addEventListener("pointerdown", () => {
+        widget.dataset.ritmicaFocus = "pointer";
+      }, {capture: true, passive: true});
+
       widget.addEventListener("click", event => {
         if (event.target.closest('form[method="dialog"] button')) {
           event.preventDefault();
