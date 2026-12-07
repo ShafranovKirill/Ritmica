@@ -24,8 +24,8 @@ Code.require_file("demo_showcase.exs", __DIR__)
 defmodule RitmicaDemo.Mail do
   def deliver(%{address: address, id: id, text: text})
       when address in [
+             "studio.owner@example.test",
              "owner@example.test",
-             "operator@example.test",
              "admin@example.test",
              "trainer@example.test",
              "master@example.test"
@@ -69,11 +69,29 @@ defmodule RitmicaDemo.Fixtures do
   # Public test value for the loopback-only demo defined by demo.sh.
   @password "Ritmica-Demo-2026!"
 
+  # Upgrade the two original fixture logins without moving memberships between accounts.
+  # The outer seed transaction and advisory lock cover both updates.
+  def migrate_logins(org) do
+    with %Credential{} = old_admin <- Repo.get_by(Credential, address: "operator@example.test"),
+         true <- Repo.get!(Identity.Account, old_admin.account_id).operator,
+         %Credential{} = old_owner <- Repo.get_by(Credential, address: "owner@example.test"),
+         false <- Repo.get!(Identity.Account, old_owner.account_id).operator,
+         %Identity.Membership{revoked_at: nil} <-
+           Repo.get_by(Identity.Membership,
+             organization_id: org.id,
+             account_id: old_owner.account_id,
+             role: :owner
+           ) do
+      old_owner |> Ecto.Changeset.change(address: "studio.owner@example.test") |> Repo.update!()
+      old_admin |> Ecto.Changeset.change(address: "owner@example.test") |> Repo.update!()
+    end
+  end
+
   def prepare(org) do
-    owner = Repo.get_by!(Credential, address: "owner@example.test")
+    owner = Repo.get_by!(Credential, address: "studio.owner@example.test")
     actor = owner.account_id
 
-    platform = Repo.get_by!(Credential, address: "operator@example.test")
+    platform = Repo.get_by!(Credential, address: "owner@example.test")
     account = Repo.get!(Identity.Account, platform.account_id)
 
     if account.operator && account.name == "Демо-оператор" do
@@ -289,7 +307,7 @@ defmodule RitmicaDemo.Fixtures do
         )
     end
 
-    for address <- ~w(owner@example.test operator@example.test) do
+    for address <- ~w(studio.owner@example.test owner@example.test) do
       credential = Repo.get_by!(Credential, address: address)
       password_hash = demo_hash(credential.password_hash)
 
@@ -366,8 +384,8 @@ slug = "ritmica-demo"
     unless Repo.get_by(Organization, slug: slug) do
       {:ok, operator} = Identity.provision_operator("Администратор Ritmica")
       {:ok, owner} = Identity.create_account(%{name: "Владелец студии"})
-      {:ok, _} = Workplace.provision_address(owner.id, "owner@example.test")
-      {:ok, _} = Workplace.provision_address(operator.id, "operator@example.test")
+      {:ok, _} = Workplace.provision_address(owner.id, "studio.owner@example.test")
+      {:ok, _} = Workplace.provision_address(operator.id, "owner@example.test")
 
       {:ok, org} =
         Organizations.create(operator.id, slug, %{name: "Ритмика · Демо", slug: slug}, %{
@@ -460,10 +478,11 @@ slug = "ritmica-demo"
     end
 
     org = Repo.get_by!(Organization, slug: slug)
+    RitmicaDemo.Fixtures.migrate_logins(org)
     RitmicaDemo.Fixtures.prepare(org)
 
-    credential = Repo.get_by!(Workplace.Credential, address: "owner@example.test")
-    operator = Repo.get_by!(Workplace.Credential, address: "operator@example.test")
+    credential = Repo.get_by!(Workplace.Credential, address: "studio.owner@example.test")
+    operator = Repo.get_by!(Workplace.Credential, address: "owner@example.test")
     RitmicaDemo.Sorella.prepare(operator.account_id, credential.account_id)
 
     for slug <- ["ritmica-demo", "sorella-space-demo"] do

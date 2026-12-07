@@ -35,11 +35,11 @@ mix phx.server
 
 | Роль | Почта |
 | --- | --- |
-| Владелец организации | `owner@example.test` |
+| Владелец организации | `studio.owner@example.test` |
 | Управляющий Петроградской | `admin@example.test` |
 | Тренер двух филиалов | `trainer@example.test` |
 | Мастер Петроградской | `master@example.test` |
-| Администратор Ritmica | `operator@example.test` |
+| Администратор Ritmica | `owner@example.test` |
 
 - [Рабочий вход](http://127.0.0.1:4000/admin/sign-in) для владельца, управляющего, тренера и мастера.
 - [Служебный вход](http://127.0.0.1:4000/operator/sign-in) для администратора Ritmica. [Полномочия и хранение ролей](docs/modules/README.md#роли-и-область-доступа).
