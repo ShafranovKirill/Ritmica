@@ -119,7 +119,7 @@
     </div>
     <div class="service-timing">
       <div class="service-duration" role="group" aria-labelledby={@id <> "-duration-label"}>
-        <strong id={@id <> "-duration-label"}>{gettext("Длительность услуги")}</strong>
+        <strong id={@id <> "-duration-label"}>{gettext("Длительность")}</strong>
         <% total = (@service && @service.duration_minutes) || 60 %>
         <div class="service-field-grid">
           <.field
@@ -128,7 +128,7 @@
             id={@id <> "-hours"}
             label={gettext("Часы")}
             value={Map.get(@values, "duration_hours", div(total, 60))}
-            options={numbers(Enum.uniq(Enum.to_list(0..24) ++ [div(total, 60)]))}
+            options={duration_options(Enum.uniq(Enum.to_list(0..24) ++ [div(total, 60)]), gettext("ч"))}
             error={@errors["duration_minutes"]}
           />
           <.field
@@ -137,7 +137,7 @@
             id={@id <> "-minutes"}
             label={gettext("Минуты")}
             value={Map.get(@values, "duration_part", rem(total, 60))}
-            options={numbers(0..59)}
+            options={duration_options(0..59, gettext("мин"))}
           />
         </div>
       </div>

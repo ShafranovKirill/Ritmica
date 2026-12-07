@@ -172,7 +172,7 @@ defmodule RitmicaWeb.StudioLive.ServiceEditor do
   defp amount(nil), do: ""
   defp amount(n), do: "#{div(n, 100)},#{String.pad_leading(to_string(rem(n, 100)), 2, "0")}"
   defp enabled?(v), do: v in [true, "true"]
-  defp numbers(nums), do: Enum.map(nums, &{to_string(&1), &1})
+  defp duration_options(values, unit), do: Enum.map(values, &{"#{&1} #{unit}", &1})
 
   defp plural(n, one, few, many) do
     cond do

@@ -299,9 +299,9 @@ ritmica-rail-toggle { display:inline-flex; flex:none; }
 .service-tabs [role="tab"] { min-height:2.1rem; padding:.35rem .7rem; font-size:.875rem; background:transparent; color:var(--muted); box-shadow:none; }
 .service-tabs [aria-selected="true"] { background:var(--surface); color:var(--ink); box-shadow:0 1px 3px #1a2c4a1c; }
 .service-field-grid, .service-timing { display:grid; grid-template-columns:minmax(0,1fr); gap:1.35rem; }
-.service-duration { display:grid; gap:.75rem; }
-.service-duration > strong { font-size:1rem; }
-.service-duration .service-field-grid { gap:1rem; }
+.service-duration { display:grid; gap:.3rem; }
+.service-duration > strong { font-size:.86rem; }
+.service-duration .service-field-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
 .service-price-block, .service-option-block { display:grid; align-content:start; gap:.5rem; }
 .service-commercial > .service-option-block { gap:1rem; }
 .service-option-block > p { margin:0; }
@@ -310,6 +310,7 @@ ritmica-rail-toggle { display:inline-flex; flex:none; }
 .service-team { display:grid; gap:.6rem; padding-top:.9rem; border-top:1px solid var(--border); min-width:0; }
 .service-team-header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem; }
 .service-team-header h3 { margin:0; font-size:1rem; }
+.service-duration .work-field > span:first-child,
 .service-team-picker .work-field > span:first-child,
 .service-team-table .work-field > span:first-child { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
 .service-team-picker .work-filter-select-trigger { min-height:2.1rem; width:auto; gap:1rem; }
