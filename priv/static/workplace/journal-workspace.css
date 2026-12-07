@@ -7,15 +7,16 @@
   position:relative; z-index:5; color:var(--ink); background:var(--background);
 }
 .journal-topline :is(form,nav) { margin:0; }
-.journal-control {
+.journal-control,
+.work-account-menu :is([data-theme-toggle], [data-work-signout] button, .work-filter-select-trigger) {
   display:inline-flex; align-items:center; justify-content:center; gap:6px; flex:none;
   min-height:32px; border:1px solid var(--border); border-radius:8px; padding:4px 9px;
   background:var(--surface); color:var(--ink); font:inherit; font-size:.84rem; line-height:1.15;
   font-weight:550; white-space:nowrap; cursor:pointer; text-decoration:none; list-style:none;
 }
-.journal-control svg { width:16px; height:16px; flex:none; }
+.journal-control svg, .work-account-menu :is([data-theme-toggle], [data-work-signout] button, .work-filter-select-trigger) svg { width:16px; height:16px; flex:none; }
 .journal-control::-webkit-details-marker { display:none; }
-.journal-control:hover, .journal-pop[open] > summary,
+.journal-control:hover, .work-account-menu :is([data-theme-toggle], [data-work-signout] button, .work-filter-select-trigger):hover, .journal-pop[open] > summary,
 .journal-control:has(+ .journal-action-menu:popover-open) { background:var(--hover); }
 .journal-days,.journal-arrows,.journal-topline-end { display:flex; align-items:center; gap:5px; }
 .journal-arrows { gap:0; }
@@ -171,7 +172,7 @@ button.journal-staff-heading:is(:hover,:focus-visible) { background:var(--hover)
   .journal-topline { flex-wrap:wrap; gap:4px 2px; }
   #work-journal { --journal-inset:8px; --journal-calendar-height:calc(100dvh - 48px); }
   .journal-days,.journal-topline-end { flex-wrap:wrap; gap:2px; min-width:0; }
-  .journal-control { min-height:30px; padding:3px 5px; font-size:.74rem; }
+  .journal-control, .work-account-menu :is([data-theme-toggle], [data-work-signout] button, .work-filter-select-trigger) { min-height:30px; padding:3px 5px; font-size:.74rem; }
   .journal-icon-control { width:27px; padding:0; }
   .journal-date { min-width:0; }
   .journal-date-full { display:none; }
