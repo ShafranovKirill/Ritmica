@@ -79,6 +79,7 @@ body:has(dialog:modal) .journal-calendar .ec-pointer { display:none; }
   padding:0; border:0; background:transparent; color:var(--muted); text-align:start;
   font-size:.74rem; font-weight:550; line-height:1.15;
 }
+button.journal-calendar-break-card { pointer-events:auto; }
 .journal-calendar-break-time {
   display:flex; flex-wrap:wrap; width:100%; padding:2px 5px;
   background:var(--hover); color:var(--ink); font-size:10px; font-variant-numeric:tabular-nums;
