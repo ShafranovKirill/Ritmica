@@ -136,11 +136,11 @@ defmodule RitmicaWeb.JournalComponents do
         ids ->
           gettext("Сотрудники · %{count}", count: length(ids))
       end %>
-    <div class="journal-staff-picker">
+    <div class={["journal-staff-picker", @selected_staff != [] && "is-selected"]}>
       <% all_staff_path = journal_path(@organization_id, @branch_id, Map.drop(@params, ["staff", "performer"]) |> Map.put("view", "day")) %>
       <details id="journal-staff-filter" class="journal-pop journal-staff">
         <summary
-          class={["journal-control", @selected_staff != [] && "is-selected"]}
+          class="journal-control"
           data-tooltip={staff_name}
           aria-label={gettext("Выбор сотрудника · ") <> staff_name}
         >
@@ -170,7 +170,9 @@ defmodule RitmicaWeb.JournalComponents do
         </nav>
       </details>
       <.link :if={@selected_staff != []} patch={all_staff_path} class="journal-clear-staff"
-        aria-label={gettext("Сбросить выбор сотрудников")} data-tooltip={gettext("Все сотрудники")}>×</.link>
+        aria-label={gettext("Сбросить выбор сотрудников")} data-tooltip={gettext("Все сотрудники")}>
+        <.journal_icon name="x" />
+      </.link>
     </div>
     """
   end
