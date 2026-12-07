@@ -129,7 +129,8 @@ html[data-theme=dark] .work-danger { background:#9a3244; }
   color:var(--primary-hover); font-size:.9rem; font-weight:570; text-decoration:none;
 }
 .work-branch-heading button { flex:none; padding:0; border:0; background:none; cursor:pointer; }
-.work-branch-heading :is(a, button):hover { color:color-mix(in srgb,var(--primary-hover) 55%,var(--muted)); }
+.work-branch-heading a:is(:hover,:focus-visible) { color:var(--ink); }
+.work-branch-heading button:hover { color:color-mix(in srgb,var(--primary-hover) 55%,var(--muted)); }
 .work-branch-heading :is(button svg, a span) {
   width:.8rem; height:.8rem; flex:none; color:inherit;
 }
