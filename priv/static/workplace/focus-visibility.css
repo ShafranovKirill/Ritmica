@@ -1,0 +1,12 @@
+:where(html[data-ritmica-focus="pointer"] [data-ritmica-focus-scope],
+  [data-ritmica-booking][data-ritmica-focus="pointer"]) {
+  --ritmica-focus-outline-style: none;
+}
+
+:where(html[data-ritmica-focus="pointer"] [data-ritmica-focus-scope],
+  [data-ritmica-booking][data-ritmica-focus="pointer"])
+  :is(:focus, :focus-within, input:focus-visible + span) {
+  outline-style: none !important;
+  --tw-ring-shadow: 0 0 transparent !important;
+  --tw-ring-offset-shadow: 0 0 transparent !important;
+}

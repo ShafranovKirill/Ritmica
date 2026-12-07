@@ -55,10 +55,12 @@ defmodule RitmicaWeb.PublicPage do
         <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-icon.svg" />
         <link rel="stylesheet" href="/work-assets/workplace/filter-bar.css" />
         <link rel="stylesheet" href="/work-assets/public-booking.css" />
+        <RitmicaWeb.WorkplaceControls.focus_assets />
         <script :if={@locale == "en"} src="/work-assets/public-booking-en.js" defer></script>
         <script type="module" src="/work-assets/public-booking.js"></script>
       </head>
       <body
+        data-ritmica-focus-scope
         class={["booking-body", @mode != "page" && "booking-embedded", @theme["palette"] == "dark" && "booking-dark"]}
         style={theme_style(@theme)}
       >
@@ -162,8 +164,9 @@ defmodule RitmicaWeb.PublicPage do
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{copy(@locale, "Статус оплаты", "Payment status")} · Ritmica</title>
         <link rel="stylesheet" href="/work-assets/public-booking.css" />
+        <RitmicaWeb.WorkplaceControls.focus_assets />
       </head>
-      <body class="booking-body">
+      <body class="booking-body" data-ritmica-focus-scope>
         <main class="booking-page">
           <section class="booking-stage">
             <h1>{status_heading(@payment, @locale)}</h1>
