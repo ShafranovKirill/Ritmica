@@ -92,7 +92,8 @@ defmodule Ritmica.Scheduling.Journal do
          %{
            people: people,
            windows: intervals(schedule, :free),
-           working_windows: intervals(schedule, :working)
+           working_windows: intervals(schedule, :working),
+           breaks: intervals(schedule, :breaks)
          }}
       end
     end)

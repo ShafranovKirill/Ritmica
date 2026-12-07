@@ -7,7 +7,7 @@ defmodule RitmicaWeb.WorkplaceLive do
   import RitmicaWeb.WorkplaceScope
   import RitmicaWeb.JournalComponents
 
-  alias Ritmica.{CalendarFeed, Catalog, Organizations}
+  alias Ritmica.{CalendarFeed, Catalog, Organizations, Scheduling}
   alias Ritmica.Scheduling.{Journal, Visit}
 
   alias RitmicaWeb.{
@@ -140,6 +140,33 @@ defmodule RitmicaWeb.WorkplaceLive do
     else
       {:error, reason} ->
         {:reply, %{ok: false, error: RitmicaWeb.JournalBooking.error_message(reason)}, socket}
+    end
+  end
+
+  def handle_event("calendar-cancel-break", %{"key" => key}, socket) do
+    with true <- authenticated?(socket),
+         %{
+           actor: actor,
+           organization: %{role: role, id: org},
+           branch: %{id: branch},
+           visit: nil,
+           calendar_data: %{breaks: breaks}
+         }
+         when role in [:owner, :admin] <-
+           socket.assigns,
+         %{
+           key: ^key,
+           resourceId: staff,
+           start: <<day::binary-size(10), _::binary>>,
+           from: from,
+           to: to
+         } <- Enum.find(breaks, &(&1.key == key)),
+         {:ok, performer} <- id_param(staff),
+         {:ok, date} <- Date.from_iso8601(day),
+         {:ok, :saved} <- Scheduling.cancel_break(actor, org, branch, performer, date, {from, to}) do
+      {:reply, %{ok: true}, socket |> refresh() |> assign(journal_result: :break_cancelled)}
+    else
+      _ -> {:reply, %{ok: false, error: gettext("Не удалось отменить перерыв.")}, socket}
     end
   end
 
@@ -681,7 +708,8 @@ defmodule RitmicaWeb.WorkplaceLive do
   defp calendar_data(_, %{role: :performer}, _, _, _, _, _, _), do: {:ok, nil}
 
   defp calendar_data(actor, org, branch, day, view, filters, rows, groups) do
-    with {:ok, %{people: people, windows: windows, working_windows: working_windows}} <-
+    with {:ok,
+          %{people: people, windows: windows, working_windows: working_windows, breaks: breaks}} <-
            calendar_windows(actor, org, branch, day, view, filters) do
       staff_ids = MapSet.new(people, & &1.id)
 
@@ -721,6 +749,7 @@ defmodule RitmicaWeb.WorkplaceLive do
              }
            end),
          workingWindows: Enum.map(working_windows, &calendar_window(&1, branch)),
+         breaks: Enum.map(breaks, &calendar_break(&1, branch, org.role)),
          windows:
            Enum.map(windows, fn window ->
              Map.merge(calendar_window(window, branch), %{
@@ -791,8 +820,21 @@ defmodule RitmicaWeb.WorkplaceLive do
     }
   end
 
+  defp calendar_break(window, branch, role) when role in [:owner, :admin] do
+    from = DateTime.to_unix(window.from, :microsecond)
+    to = DateTime.to_unix(window.to, :microsecond)
+
+    Map.merge(calendar_window(window, branch), %{
+      key: "#{window.performer_id}:#{from}:#{to}",
+      from: from,
+      to: to
+    })
+  end
+
+  defp calendar_break(window, branch, _role), do: calendar_window(window, branch)
+
   defp calendar_windows(_, _, _, _, "list", _),
-    do: {:ok, %{people: [], windows: [], working_windows: []}}
+    do: {:ok, %{people: [], windows: [], working_windows: [], breaks: []}}
 
   defp calendar_windows(actor, org, branch, day, view, filters),
     do: Journal.free_windows(actor, org.id, branch.id, day, period_size(view), filters)

@@ -1,4 +1,5 @@
 @import "./workplace/dialog-close.css";
+@import "./workplace/focus-visibility.css";
 html.ritmica-booking-open { overflow: hidden; }
 
 [data-ritmica-booking] > button {

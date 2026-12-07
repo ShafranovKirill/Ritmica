@@ -19,13 +19,14 @@ defmodule RitmicaWeb.WorkplaceLayout do
         <link rel="stylesheet" href="/work-assets/staff_profile.css" />
         <link rel="stylesheet" href="/work-assets/work_schedule.css" />
         <link rel="stylesheet" href="/work-assets/public-booking.css" />
+        <RitmicaWeb.WorkplaceControls.focus_assets />
         <script defer src="/work-assets/phoenix.min.js"></script>
         <script defer src="/work-assets/phoenix_live_view.min.js"></script>
         <link rel="stylesheet" href="/work-assets/vendor/event-calendar/event-calendar.min.css" />
         <script defer src="/work-assets/vendor/event-calendar/event-calendar.min.js"></script>
         <script type="module" src="/work-assets/workplace.js"></script>
       </head>
-      <body><RitmicaWeb.WorkplaceControls.validation_template />{@inner_content}</body>
+      <body data-ritmica-focus-scope><RitmicaWeb.WorkplaceControls.validation_template />{@inner_content}</body>
     </html>
     """
   end
@@ -176,8 +177,9 @@ defmodule RitmicaWeb.WorkplaceLayout do
         <title>{gettext("Рабочий вход · Ritmica")}</title>
         <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-icon.svg" />
         <link rel="stylesheet" href="/work-assets/workplace.css" />
+        <RitmicaWeb.WorkplaceControls.focus_assets />
       </head>
-      <body class="work-auth">
+      <body class="work-auth" data-ritmica-focus-scope>
         <RitmicaWeb.WorkplaceControls.validation_template />
         <header class="ritmica-login-header">
           <a class="work-brand" href="/admin"><img src="/work-assets/brand/ritmica.svg" alt="Ritmica" height="32" /></a>
