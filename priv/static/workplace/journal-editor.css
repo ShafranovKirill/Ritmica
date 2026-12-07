@@ -240,6 +240,10 @@ html[data-theme="dark"] #new-booking-sheet.appointment-dialog { background:var(-
 .appointment-stack,.appointment-nav,.appointment-contact,.appointment-schedule,.appointment-pins { display:grid; gap:.45rem; }
 .appointment-editor [hidden] { display:none !important; }
 .appointment-schedule { padding:.65rem; background:#0000000a; border-radius:.75rem; }
+.appointment-time-label + .booking-clock .work-field > span:first-child,
+.appointment-time-label + .booking-clock + .work-field > span:first-child {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}
 .appointment-statuses { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem; }
 .appointment-statuses button,.appointment-nav button { width:100%; justify-content:flex-start; }
 .appointment-editor button[aria-pressed=true] { background:var(--accent); color:var(--primary-hover); border-color:var(--primary); }
