@@ -8,7 +8,7 @@
       <div class={["appointment-columns", @mode == "break" && "appointment-break"]}>
         <section class="appointment-column" aria-label={gettext("Время записи")}>
           <div class="appointment-schedule">
-            <.field type="select" name="entry[performer]" label={gettext("Сотрудник")} required value={@form["performer"]}
+            <.field type="select" name="entry[performer]" staff={people(@context)} label={gettext("Сотрудник")} required value={@form["performer"]}
               options={[{gettext("Выберите сотрудника"), ""} | Enum.map(people(@context), &{&1.name, &1.id})]} />
             <.field type="date" name="entry[day]" label={gettext("Дата")} value={@form["day"]} required />
             <strong :if={@mode == "book"} class="appointment-time-label">{gettext("Время и длительность")}</strong>

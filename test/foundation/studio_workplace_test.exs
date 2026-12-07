@@ -60,10 +60,10 @@ defmodule Ritmica.StudioWorkplaceTest do
     {:ok, team, _} = live(conn, team_path)
 
     team |> element("#edit_performer-#{person.id}") |> render_click()
-    team |> form("#editor-invite-new", %{"role" => "admin"}) |> render_change()
+    team |> form("#editor-performer-#{person.id}", %{"role" => "admin"}) |> render_change()
 
     team
-    |> form("#editor-invite-new", %{
+    |> form("#editor-performer-#{person.id}", %{
       "email" => "branch-role@example.test",
       "branch_ids" => [to_string(s.branch.id)]
     })
@@ -88,6 +88,148 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert {:ok, [%{account_id: ^actor}]} = Ritmica.Catalog.list_performers(s.owner.id, s.org.id)
     {:ok, team, _} = live(conn, team_path)
     assert has_element?(team, "li", "Администратор")
+  end
+
+  test "one employee form saves profile, work branches and login atomically" do
+    s = studio("staff-editor-atomic")
+    conn = staff_conn(s.owner, "staff-editor-owner@example.test")
+    path = "/admin/organizations/#{s.org.id}/network/team?branch=#{s.branch.id}"
+    {:ok, view, _} = live(conn, path)
+    render_click(element(view, "#add_performer-trigger"))
+    editor = "#editor-performer-new"
+    render_change(form(view, editor, %{"role" => "performer"}))
+
+    photo = File.read!("scripts/demo_assets/sorella/team/01.webp")
+
+    upload =
+      file_input(view, editor, :photo, [%{name: "team.webp", content: photo, type: "image/webp"}])
+
+    render_upload(upload, "team.webp")
+
+    fields = %{
+      "name" => "Елена Орлова",
+      "position" => "Тренер",
+      "email" => "staff-editor-new@example.test",
+      "branch_ids" => [to_string(s.branch.id)],
+      "password" => "short"
+    }
+
+    render_submit(form(view, editor, fields))
+    assert has_element?(view, editor <> " input[name=password][aria-invalid=true]")
+    assert {:ok, []} = Ritmica.Catalog.list_performers(s.owner.id, s.org.id)
+    render_submit(form(view, editor, %{fields | "password" => "Strong-start-password!"}))
+    refute has_element?(view, editor)
+    assert {:ok, [person]} = Ritmica.Catalog.list_performers(s.owner.id, s.org.id)
+    assert person.position == "Тренер"
+    assert is_integer(person.account_id)
+    assert person.thumbnail_data =~ "data:image/webp;base64,"
+
+    assert {:ok, token} =
+             Workplace.password_login(fields["email"], "Strong-start-password!", "staff")
+
+    assert {:ok, %{account_id: account}} = Workplace.authenticate(token, "staff")
+    assert account == person.account_id
+    render_click(element(view, "#edit_performer-#{person.id}"))
+    edit = "#editor-performer-#{person.id}"
+    assert has_element?(view, edit <> " input[name=email][value='staff-editor-new@example.test']")
+
+    render_submit(
+      form(view, edit, %{
+        "email" => "staff-editor-renamed@example.test",
+        "password" => "Second-strong-password!"
+      })
+    )
+
+    refute has_element?(view, edit)
+
+    assert {:ok, token} =
+             Workplace.password_login(
+               "staff-editor-renamed@example.test",
+               "Second-strong-password!",
+               "staff"
+             )
+
+    assert {:ok, %{account_id: ^account}} = Workplace.authenticate(token, "staff")
+  end
+
+  test "removing a work branch shows the impact before updating the profile" do
+    s = studio("staff-move-branch")
+    person = performer(s)
+    shift(s, person)
+
+    {:ok, [booking]} =
+      Ritmica.Bookings.book(s.owner.id, s.org.id, "staff-branch-review", s.customer.id, [
+        %{
+          branch_id: s.branch.id,
+          performer_id: person.id,
+          service_id: s.service.id,
+          starts_at: moment(s, ~T[10:00:00])
+        }
+      ])
+
+    conn = staff_conn(s.owner, "staff-branch-editor@example.test")
+
+    {:ok, view, _} =
+      live(conn, "/admin/organizations/#{s.org.id}/network/team?branch=#{s.branch.id}")
+
+    render_click(element(view, "#edit_performer-#{person.id}"))
+    editor = "#editor-performer-#{person.id}"
+    # Model normal browser submission when every checkbox is unchecked.
+    render_submit(element(view, editor), %{"branch_ids" => [""], "name" => "Тренер Петров"})
+    assert has_element?(view, editor <> " [role=status] a", "Визит №#{booking}")
+    assert Ritmica.Catalog.Assignments.assigned?(s.org.id, :performer, person.id, s.branch.id)
+    assert Repo.get!(Ritmica.Catalog.Performer, person.id).name == person.name
+    render_submit(form(view, editor))
+    refute has_element?(view, editor)
+    refute Ritmica.Catalog.Assignments.assigned?(s.org.id, :performer, person.id, s.branch.id)
+    assert Repo.get!(Ritmica.Catalog.Performer, person.id).name == "Тренер Петров"
+  end
+
+  test "editing a standalone login preserves its work profile choice and branch grants" do
+    s = studio("staff-standalone-login")
+    person = performer(s)
+
+    {:ok, member} =
+      Identity.create_staff(
+        s.owner.id,
+        s.org.id,
+        "standalone@example.test",
+        "Мария",
+        :admin,
+        [s.branch.id],
+        "Initial-staff-password!",
+        []
+      )
+
+    conn = staff_conn(s.owner, "owner-standalone@example.test")
+
+    {:ok, view, _} =
+      live(conn, "/admin/organizations/#{s.org.id}/network/team?branch=#{s.branch.id}")
+
+    edit = "#editor-access-#{member.id}"
+    render_click(element(view, "#edit_member-#{member.id}"))
+    render_submit(form(view, edit, %{"password" => "Replaced-staff-password!"}))
+    refute has_element?(view, edit)
+    assert {:ok, [%{account_id: nil}]} = Ritmica.Catalog.list_performers(s.owner.id, s.org.id)
+
+    assert {:ok, _} =
+             Workplace.password_login(
+               "standalone@example.test",
+               "Replaced-staff-password!",
+               "staff"
+             )
+
+    render_click(element(view, "#edit_member-#{member.id}"))
+    render_change(form(view, edit, %{"role" => "performer"}))
+    render_change(form(view, edit, %{"profile_id" => to_string(person.id)}))
+    assert has_element?(view, edit <> " input[name=name][value='#{person.name}']")
+    render_submit(form(view, edit))
+    refute has_element?(view, edit)
+    assert {:ok, [profile]} = Ritmica.Catalog.list_performers(s.owner.id, s.org.id)
+    assert profile.id == person.id && profile.account_id == member.account_id
+
+    assert {:ok, %{role: :performer}} =
+             Ritmica.Access.authorize(member.account_id, s.org.id, :member)
   end
 
   test "a bulk operation code is tied to its actor and the preview digest" do
@@ -341,10 +483,8 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert {:ok, [trainer]} = Ritmica.Catalog.list_performers(s.owner.id, org)
 
     team |> element("#edit_performer-#{trainer.id}") |> render_click()
-    assignment = "#editor-performer-assignments-#{trainer.id}"
+    assignment = "#editor-performer-#{trainer.id}"
     team |> form(assignment, %{"branch_ids" => [to_string(branch)]}) |> render_submit()
-    assert has_element?(team, assignment <> " input[name=confirmation]")
-    team |> form(assignment) |> render_submit()
 
     assert render(team) =~ "Сохранено."
 
@@ -352,7 +492,6 @@ defmodule Ritmica.StudioWorkplaceTest do
       "role" => "performer",
       "name" => "Мария Тренер",
       "email" => "trainer-stage02@example.test",
-      "performer_id" => to_string(trainer.id),
       "branch_ids" => [to_string(branch)]
     }
 
@@ -365,10 +504,11 @@ defmodule Ritmica.StudioWorkplaceTest do
     refute has_element?(roles, "#invite_staff-trigger")
     refute render(roles) =~ "Назначения ролей"
     team |> element("#edit_performer-#{trainer.id}") |> render_click()
-    team |> form("#editor-invite-new", invitation) |> render_submit()
+    team |> form(assignment, %{"role" => "performer"}) |> render_change()
+    team |> form(assignment, invitation) |> render_submit()
     assert render(team) =~ "Ожидает принятия"
     team |> element("#edit_performer-#{trainer.id}") |> render_click()
-    refute has_element?(team, "#editor-invite-new")
+    refute has_element?(team, assignment <> " input[name=email]")
 
     assert [_] =
              Enum.filter(all_enqueued(worker: Mail.Worker), fn job ->
@@ -466,7 +606,6 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     payload = %{
       "service_id" => to_string(s.service.id),
-      "performer_id" => to_string(trainer.id),
       "price" => "1250,50",
       "currency" => "RUB"
     }

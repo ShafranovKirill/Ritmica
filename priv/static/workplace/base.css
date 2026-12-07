@@ -263,3 +263,14 @@ body:has(.admin-screen) { margin: 0; background: var(--background); color: var(-
   .admin-tabs a { padding-inline: .5rem; }
   .admin-filters .work-field { max-width: none; }
 }
+
+.staff-avatar {
+  --staff-avatar-size: 24px;
+  position:relative; display:inline-grid; place-items:center; vertical-align:middle;
+  width:var(--staff-avatar-size); height:var(--staff-avatar-size); flex:none; overflow:hidden;
+  border-radius:6px; background:var(--accent); color:var(--primary-hover); font-size:.68rem; font-weight:650;
+}
+.staff-avatar-medium { --staff-avatar-size:40px; border-radius:9px; font-size:.9rem; }
+.staff-avatar-large { --staff-avatar-size:88px; border-radius:14px; font-size:1.75rem; }
+.staff-avatar img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.staff-person-label { display:inline-flex; align-items:center; gap:.45rem; }

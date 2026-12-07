@@ -29,10 +29,15 @@ function staffHeading(resource, day, dateLabel) {
     return label;
   }
   const badge = document.createElement("span");
-  badge.className = "journal-staff-initials";
-  badge.style.setProperty("--staff-color", resourceColors[Number(resource.id) % resourceColors.length][0]);
+  badge.className = "staff-avatar staff-avatar-small";
   badge.setAttribute("aria-hidden", "true");
   badge.textContent = resource.title.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("");
+  if (resource.extendedProps?.photo) {
+    const photo = document.createElement("img");
+    photo.alt = "";
+    photo.src = resource.extendedProps.photo;
+    badge.append(photo);
+  }
   const name = document.createElement("span");
   name.className = "journal-staff-name";
   name.textContent = resource.title;

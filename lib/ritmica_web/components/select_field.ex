@@ -7,6 +7,7 @@ defmodule RitmicaWeb.SelectField do
   attr(:name, :string, required: true)
   attr(:label, :string, required: true)
   attr(:options, :list, default: [])
+  attr(:staff, :list, default: [])
   attr(:value, :any, default: nil)
   attr(:required, :boolean, default: false)
 
@@ -30,7 +31,12 @@ defmodule RitmicaWeb.SelectField do
       Enum.find(options, fn {_, value} -> value == choice end) || List.first(options) || {"", ""}
 
     assigns =
-      assign(assigns, options: options, selected_label: selected_label, value: selected_value)
+      assign(assigns,
+        options: options,
+        selected_label: selected_label,
+        value: selected_value,
+        staff_by_value: Map.new(assigns.staff, &{to_string(&1.id), &1})
+      )
 
     ~H"""
     <div class="work-field">
@@ -44,11 +50,13 @@ defmodule RitmicaWeb.SelectField do
           aria-controls={@id <> "-content"} aria-required={to_string(@required)} />
         <SaladUI.Select.select_content builder={builder} class="work-filter-select-list" popover="manual"
           role="listbox" aria-labelledby={@id <> "-label"}>
-          <SaladUI.Select.select_item :for={{label, value} <- @options} builder={builder}
-            label={label} value={value} class="work-filter-select-option" data-filter-select-option={label} data-value={value}
-            aria-selected={to_string(value == @value)}>
-            {label}
-          </SaladUI.Select.select_item>
+          <div :for={{label, value} <- @options} class={@staff_by_value[value] && "work-filter-select-staff-option"}>
+            <RitmicaWeb.StaffAvatar.avatar :for={person <- List.wrap(@staff_by_value[value])}
+              name={person.name} photo={Map.get(person, :thumbnail_data)} />
+            <SaladUI.Select.select_item builder={builder}
+              label={label} value={value} class="work-filter-select-option" data-filter-select-option={label} data-value={value}
+              aria-selected={to_string(value == @value)}>{label}</SaladUI.Select.select_item>
+          </div>
         </SaladUI.Select.select_content>
       </SaladUI.Select.select>
       <RitmicaWeb.WorkplaceControls.field_error :if={@error} id={@id <> "-error"}>{@error}</RitmicaWeb.WorkplaceControls.field_error>

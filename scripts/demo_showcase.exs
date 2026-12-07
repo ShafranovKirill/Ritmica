@@ -80,7 +80,8 @@ defmodule RitmicaDemo.Showcase do
     for {id, i} <- Enum.with_index(ids) do
       file = Enum.at(files, rem(i, length(files)))
       image = "data:image/webp;base64," <> Base.encode64(File.read!(file))
-      Repo.update_all(from(row in schema, where: row.id == ^id), set: [photo_data: image])
+      row = Repo.get!(schema, id)
+      row |> schema.changeset(%{photo_data: image}) |> Repo.update!()
     end
   end
 

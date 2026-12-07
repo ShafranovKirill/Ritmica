@@ -22,10 +22,11 @@ defmodule Ritmica.WorkspaceCatalogTest do
     person = performer(s)
 
     photo =
-      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9HxZkAAAAASUVORK5CYII="
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACAQMAAABIeJ9nAAAAA1BMVEXVsJVImANyAAAADElEQVQI12NgYGAAAAAEAAEnNCcKAAAAAElFTkSuQmCC"
 
     assert {:ok, _} = Catalog.update_service(actor, org, s.service.id, %{photo_data: photo})
-    assert {:ok, _} = Catalog.update_performer(actor, org, person.id, %{photo_data: photo})
+    assert {:ok, updated} = Catalog.update_performer(actor, org, person.id, %{photo_data: photo})
+    assert "data:image/webp;base64," <> _ = updated.thumbnail_data
 
     conn = staff_conn(s.owner, "workspace-photos-owner@example.test")
     assert {:ok, network, _} = live(conn, NetworkWorkspace.path(org, :services, nil))
@@ -36,7 +37,26 @@ defmodule Ritmica.WorkspaceCatalogTest do
       assert has_element?(view, "#detail-service-#{s.service.id} img[src='#{photo}']")
     end
 
-    assert has_element?(team, ".studio-row-portrait[src='#{photo}']")
+    assert has_element?(team, ".staff-avatar img[src='#{updated.thumbnail_data}']")
+
+    path = RitmicaWeb.StaffAvatar.path(org, s.branch.id, person.id)
+    response = get(conn, path)
+    assert response.status == 200
+
+    assert "data:image/webp;base64," <> Base.encode64(response.resp_body) ==
+             updated.thumbnail_data
+
+    [tag] = Plug.Conn.get_resp_header(response, "etag")
+
+    assert response
+           |> recycle()
+           |> Plug.Conn.put_req_header("if-none-match", tag)
+           |> get(path)
+           |> response(304) == ""
+
+    assert get(build_conn(), path).status == 404
+    other_branch = add_branch(s, "West")
+    assert get(conn, RitmicaWeb.StaffAvatar.path(org, other_branch.id, person.id)).status == 404
   end
 
   test "a shared edit and a local price change preserve the other branch and booked financial terms" do

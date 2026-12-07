@@ -46,7 +46,6 @@
 .journal-staff-picker.is-selected :is(summary,.journal-clear-staff):focus-visible {
   outline:2px solid var(--focus); outline-offset:-2px;
 }
-.journal-staff-badge { display:inline-grid; place-items:center; width:21px; height:21px; border-radius:4px; background:var(--primary); color:var(--on-primary); font-size:.62rem; }
 .journal-clear-staff {
   display:grid; place-items:center; flex:none; width:26px; height:26px;
   margin-inline-end:2px; border-radius:5px; color:var(--muted);
@@ -141,7 +140,6 @@ button.journal-staff-heading:is(:hover,:focus-visible) { background:var(--hover)
 .journal-action-menu .journal-action:is(:hover,:focus-visible) { background:var(--hover); }
 .journal-action-menu .journal-action:focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }
 .journal-action svg { flex:none; width:1rem; height:1rem; color:var(--muted); }
-.journal-staff-initials { display:inline-grid; place-items:center; width:24px; height:24px; border-radius:7px; background:color-mix(in srgb,var(--staff-color,var(--primary)) 18%,var(--surface)); color:var(--ink); font-size:.68rem; }
 @media (min-width:761px) {
   .work-shell.journal-rail-compact { --rail-width:3.6rem; }
   .journal-rail-compact .work-sidebar :is(.work-nav-label:not(:popover-open),.work-nav-children:not(:popover-open),ritmica-calendar,.work-nav-group summary svg:last-child) { display:none; }
@@ -180,7 +178,7 @@ button.journal-staff-heading:is(:hover,:focus-visible) { background:var(--hover)
   .journal-date > summary { display:block; min-height:auto; padding:5px 3px; font-size:.78rem; overflow:hidden; text-overflow:ellipsis; }
   .journal-staff-picker.is-selected summary { min-height:28px; }
   .journal-staff > summary { width:27px; padding:0; }
-  .journal-staff > summary span,.journal-staff > summary svg:last-child { display:none; }
+  .journal-staff > summary .journal-staff-name,.journal-staff > summary svg:last-child { display:none; }
   .journal-profile > summary { min-width:28px; }
   .journal-topline .journal-pop-panel { position:fixed; top:45px; left:auto; right:4px; max-width:calc(100vw - 12px); }
 }

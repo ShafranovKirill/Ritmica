@@ -80,6 +80,13 @@
   cursor: pointer;
 }
 .work-filter-select-option > div, .work-filter-select-option > span:not(:last-child) { display: none; }
+.work-filter-select-staff-option { position:relative; }
+.work-filter-select-staff-option > .staff-avatar {
+  position:absolute; inset-inline-start:.65rem; top:50%; transform:translateY(-50%); z-index:1; pointer-events:none;
+}
+.work-filter-select-staff-option > .work-filter-select-option { padding-inline-start:calc(24px + 1.1rem); }
+.work-filter-select-trigger:has(.staff-avatar) { justify-content:flex-start; gap:.4rem; }
+.work-filter-select-trigger:has(.staff-avatar) > span:last-child { margin-inline-start:auto; }
 .work-filter-select .work-filter-select-option input[type=radio] {
   position: absolute;
   width: 1px;

@@ -441,7 +441,7 @@ defmodule RitmicaWeb.ReportWorkspace do
       <FilterBar.period :if={@section != :payroll_calculation} id="report-period"
         from={filters["starts_on"]} to={filters["ends_on"]}
         time_zone={if network, do: hd(@data.branches).time_zone, else: @branch.time_zone} required />
-      <RitmicaWeb.FilterBar.select id="report-filters-performer" :if={@section == :staff_analytics} name="performer" label={gettext("Сотрудник")}
+      <RitmicaWeb.FilterBar.select id="report-filters-performer" staff={get_in(@data, [:content, :performers]) || []} :if={@section == :staff_analytics} name="performer" label={gettext("Сотрудник")}
         value={@draft["performer"] || @params["performer"] || ""}
         options={[{gettext("Все сотрудники"), ""} | options(get_in(@data, [:content, :performers]) || [])]} />
       <input :for={key <- (if @section == :payroll_calculation, do: ["starts_on", "ends_on"], else: [])}

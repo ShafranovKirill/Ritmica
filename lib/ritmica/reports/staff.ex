@@ -26,7 +26,7 @@ defmodule Ritmica.Reports.Staff do
       from(p in Performer,
         where: p.organization_id == ^org,
         order_by: [p.name, p.id],
-        select: map(p, [:id, :name])
+        select: map(p, [:id, :name, :thumbnail_data])
       )
     )
   end

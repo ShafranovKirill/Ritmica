@@ -44,7 +44,7 @@
       <dl class="saved-visit-facts">
         <div>
           <dt>{gettext("Сотрудник")}</dt>
-          <dd>{@visit.performer.name}</dd>
+          <dd><span class="staff-person-label"><RitmicaWeb.StaffAvatar.avatar name={@visit.performer.name} photo={@visit.performer.thumbnail_data} />{@visit.performer.name}</span></dd>
         </div>
         <div>
           <dt>{gettext("Дата")}</dt>

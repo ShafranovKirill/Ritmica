@@ -53,12 +53,13 @@ defmodule RitmicaWeb.FilterBar do
   attr(:name, :string, required: true)
   attr(:label, :string, required: true)
   attr(:options, :list, required: true)
+  attr(:staff, :list, default: [])
   attr(:value, :any, default: nil)
   attr(:required, :boolean, default: false)
 
   def select(assigns) do
     ~H"""
-    <RitmicaWeb.SelectField.select id={@id} name={@name} label={@label} options={@options} value={@value} required={@required} />
+    <RitmicaWeb.SelectField.select id={@id} name={@name} label={@label} options={@options} staff={@staff} value={@value} required={@required} />
     """
   end
 

@@ -117,6 +117,108 @@ defmodule Ritmica.Workplace do
     end
   end
 
+  def staff_login_settings(actor, org, account_id) do
+    Access.run_locked(actor, org, :manage, "FOR SHARE", fn _ ->
+      with {:ok, {credential, editable}} <- staff_login_target(actor, org, account_id) do
+        {:ok, %{email: credential.address, editable: editable}}
+      end
+    end)
+  end
+
+  def update_staff_credentials(actor, org, account_id, email, password, expected_email \\ :any) do
+    Access.run_locked(actor, org, :manage, "FOR NO KEY UPDATE", fn _ ->
+      with {:ok, {credential, true}} <- staff_login_target(actor, org, account_id),
+           true <- expected_email in [:any, credential.address],
+           {:ok, address} <- EmailChallenges.normalize(email),
+           {:ok, attrs} <- staff_password_attrs(password) do
+        if credential.address == address and attrs == [] do
+          {:ok, :unchanged}
+        else
+          with {:ok, _} <-
+                 credential
+                 |> change(Keyword.put(attrs, :address, address))
+                 |> unique_constraint(:address)
+                 |> Repo.update(),
+               {:ok, _} <-
+                 Audit.record(actor, org, "workplace.staff_credentials_updated", account_id) do
+            now = DateTime.utc_now()
+
+            Repo.update_all(
+              from(s in Session, where: s.account_id == ^account_id and is_nil(s.revoked_at)),
+              set: [revoked_at: now]
+            )
+
+            Repo.update_all(
+              from(c in Challenge, where: c.account_id == ^account_id and is_nil(c.used_at)),
+              set: [used_at: now]
+            )
+
+            {:ok, :updated}
+          end
+        end
+      else
+        false -> {:error, :stale_editor}
+        {:ok, {_, false}} -> {:error, :forbidden}
+        error -> error
+      end
+    end)
+  end
+
+  defp staff_password_attrs(password) when password in [nil, ""], do: {:ok, []}
+
+  defp staff_password_attrs(password) do
+    with :ok <- validate_password(password) do
+      {:ok,
+       [
+         password_hash: encode_password(password),
+         offer_password_change: true,
+         password_failures: 0,
+         last_failure: nil
+       ]}
+    end
+  end
+
+  defp staff_login_target(actor, org, account_id) do
+    # Lock the account as well as its login. Inserts into memberships take a foreign-key
+    # lock on this account, so the set of organizations stays stable through the update.
+    target =
+      from(c in Credential,
+        join: a in Account,
+        on: a.id == c.account_id,
+        join: m in Membership,
+        on: m.account_id == a.id,
+        where: a.id == ^account_id and m.organization_id == ^org and is_nil(m.revoked_at),
+        select: {c, m.role, a.operator},
+        lock: fragment("FOR UPDATE OF ?, ?", c, a)
+      )
+
+    case Repo.one(target) do
+      {credential, role, operator} ->
+        memberships =
+          Repo.all(
+            from(m in Membership,
+              where: m.account_id == ^account_id and is_nil(m.revoked_at),
+              order_by: m.organization_id,
+              select: {m.organization_id, m.role},
+              lock: "FOR SHARE"
+            )
+          )
+
+        editable =
+          actor != account_id and !operator and role != :owner and
+            not is_nil(credential.provisioning_org_id) and
+            Enum.all?(memberships, fn {_, role} -> role != :owner end) and
+            Ritmica.Identity.owns_organizations?(actor, [
+              credential.provisioning_org_id | Enum.map(memberships, &elem(&1, 0))
+            ])
+
+        {:ok, {credential, editable}}
+
+      nil ->
+        {:error, :forbidden}
+    end
+  end
+
   defp validate_password(password) when is_binary(password) and byte_size(password) <= 512 do
     if String.valid?(password) and String.length(password) >= 12,
       do: :ok,

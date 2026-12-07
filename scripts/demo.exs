@@ -81,7 +81,12 @@ defmodule RitmicaDemo.Fixtures do
       end
     end
 
-    unless Repo.get_by(Credential, address: "admin@example.test") do
+    # A fixture login can be renamed in the staff editor.
+    unless Repo.get_by(Ritmica.Scheduling.Command,
+             organization_id: org.id,
+             operation: "book",
+             key: "demo-branch-visit-1-0"
+           ) do
       {:ok, [original | _]} = Organizations.list_branches(actor, org.id)
 
       {:ok, branch} =
@@ -277,8 +282,7 @@ defmodule RitmicaDemo.Fixtures do
         )
     end
 
-    for address <-
-          ~w(owner@example.test operator@example.test admin@example.test trainer@example.test master@example.test) do
+    for address <- ~w(owner@example.test operator@example.test) do
       credential = Repo.get_by!(Credential, address: address)
       password_hash = demo_hash(credential.password_hash)
 

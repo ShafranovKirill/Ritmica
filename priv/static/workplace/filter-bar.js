@@ -48,6 +48,14 @@ export const filterSelect = {
       option.setAttribute("aria-selected", String(selected));
       if (selected) {
         this.trigger.querySelector(".select-value").dataset.content = option.dataset.filterSelectOption;
+        const avatar = option.parentElement.querySelector(":scope > .staff-avatar");
+        const current = this.trigger.querySelector(".staff-avatar");
+        if (avatar && !avatar.isEqualNode(current)) {
+          current?.remove();
+          this.trigger.prepend(avatar.cloneNode(true));
+        } else if (!avatar) {
+          current?.remove();
+        }
       }
     }
     this.syncOpen();

@@ -226,6 +226,14 @@ defmodule Ritmica.Catalog do
   end
 
   def performer_photo(actor, organization_id, branch_id, performer_id) do
+    performer_image(actor, organization_id, branch_id, performer_id, :photo_data)
+  end
+
+  def performer_thumbnail(actor, organization_id, branch_id, performer_id) do
+    performer_image(actor, organization_id, branch_id, performer_id, :thumbnail_data)
+  end
+
+  defp performer_image(actor, organization_id, branch_id, performer_id, field) do
     Access.run(actor, organization_id, :catalog, fn membership ->
       with {:ok, branch} <- Access.branch(membership, branch_id) do
         query =
@@ -236,7 +244,7 @@ defmodule Ritmica.Catalog do
             where:
               assignment.branch_id == ^branch.id and assignment.active == true and
                 p.id == ^performer_id,
-            select: {p.id, p.photo_data}
+            select: {p.id, field(p, ^field)}
           )
 
         case Repo.one(query) do

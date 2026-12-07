@@ -7,7 +7,7 @@
       <SaladUI.Card.card class="work-card admin-card admin-stack">
         <h2>{gettext("Данные для расчёта")}</h2>
         <div class="report-filters">
-          <.field name="performer" label={gettext("Сотрудник")} type="select" value={draft["performer"]} error={@state.errors["performer"]}
+          <.field name="performer" staff={@data.content.performers} label={gettext("Сотрудник")} type="select" value={draft["performer"]} error={@state.errors["performer"]}
             options={[{gettext("Выберите сотрудника"), ""} | options(@data.content.performers)]} required />
           <RitmicaWeb.FilterBar.period id="payroll-calculation-period" from={draft["starts_on"]} to={draft["ends_on"]}
             time_zone={@data.branch.time_zone} errors={@state.errors} required />

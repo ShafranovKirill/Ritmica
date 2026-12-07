@@ -3,7 +3,7 @@
   <ul class="studio-branch-list studio-staff-list">
     <li :for={person <- @data.performers}>
       <div class="studio-row-with-photo">
-        <img :if={person.photo_data} class="studio-row-portrait" src={person.photo_data} alt="" width="44" height="55" loading="lazy" />
+        <RitmicaWeb.StaffAvatar.avatar name={person.name} photo={person.thumbnail_data} size={:medium} />
         <div>
           <strong>{person.name}</strong>
           <p class="work-hint">{Enum.map_join(@data.assignments[person.id] || [], ", ", &row_name(@data.branches, &1))}</p>
@@ -26,7 +26,8 @@
   </ul>
   <%= for {member,name} <- @data.standalone_members, member.id == id(@params["edit_member"]) do %>
     <RitmicaWeb.AdminFields.create_dialog id="member-dialog" trigger={"edit_member-#{member.id}"} title={name} close_path={StudioLive.dialog_path(@data,@params)}>
-      <.member_access member={member} person={nil} data={@data} context={@context}/>
+      <.live_component module={StudioLive.StaffEditor} id={"staff-member-#{member.id}-#{@context.scope}"} form_id={"editor-access-#{member.id}"} context={@context} data={@data} person={nil} member={member} name={name} pending={nil} />
+      <.revoke_access member={member} context={@context}/>
     </RitmicaWeb.AdminFields.create_dialog>
   <% end %>
   <%= for invite <- @data.standalone_invites, invite.id == id(@params["revoke_invite"]) do %>
@@ -37,64 +38,17 @@
     </RitmicaWeb.AdminFields.create_dialog>
   <% end %>
   <RitmicaWeb.AdminFields.create_dialog :if={@params["add_performer"] == "1"} id="performer-create-dialog" title={gettext("Добавить сотрудника")} trigger="add_performer-trigger" close_path={StudioLive.dialog_path(@data,@params)}>
-      <.editor
-        :let={{values, errors}}
-        id="editor-performer-new"
-        context={@context}
-        save={&save_performer(@context.actor, &2.id, &1)}
-        validate={&Performer.changeset(%Performer{}, &1)}
-      >
-        <.field
-          name="name"
-          label={gettext("Имя сотрудника")}
-          value={values["name"]}
-          error={errors["name"]}
-        />
-      </.editor>
+      <.live_component module={StudioLive.StaffEditor} id={"staff-create-#{@context.scope}"} form_id="editor-performer-new" context={@context} data={@data} person={nil} member={nil} name="" pending={nil} />
   </RitmicaWeb.AdminFields.create_dialog>
   <%= for person <- @data.performers, person.id == id(@params["edit_performer"]) do %>
     <RitmicaWeb.AdminFields.create_dialog id="performer-edit-dialog" title={gettext("Изменить сотрудника")} trigger={"edit_performer-#{person.id}"} close_path={StudioLive.dialog_path(@data,@params)}>
-      <.link navigate={NetworkWorkspace.path(@data.org.id, "team/#{person.id}", @data.branch && @data.branch.id)} class="work-inline-link">{gettext("Карточка сотрудника")}</.link>
-      <.editor :let={{values, errors}} id={"editor-performer-#{person.id}"} context={@context} revision={Repo.revision(person)} validate={&Performer.changeset(person,&1)} save={fn params, org -> Catalog.update_performer(@context.actor, org.id, person.id, Map.take(params, ["name"]), params["revision"]) end}>
-        <.field name="name" label={gettext("Имя сотрудника")} value={value(values,person,"name")} error={errors["name"]}/>
-      </.editor>
-      <AssignmentEditor.assignment_fields kind={:performer} record={person} context={@context} branches={@data.branches} assigned={@data.assignments[person.id] || []} />
       <% member = @data.members_by_account[person.account_id] %>
       <% pending = @data.pending_by_performer[person.id] %>
-      <h3>{gettext("Роль")}</h3>
-      <.member_access :if={member} member={member} person={person} data={@data} context={@context}/>
+      <.live_component module={StudioLive.StaffEditor} id={"staff-profile-#{person.id}-#{@context.scope}"} form_id={"editor-performer-#{person.id}"} context={@context} data={@data} person={person} member={member} name={person.name} pending={pending} />
+      <.link navigate={NetworkWorkspace.path(@data.org.id, "team/#{person.id}", @data.branch && @data.branch.id)} class="work-inline-link">{gettext("Карточка сотрудника")}</.link>
+      <.revoke_access :if={member} member={member} context={@context}/>
       <.editor :if={pending && !member} :let={_} id={"revoke-invitation-#{pending.id}"} context={@context} track_changes={false} danger save={fn _, org -> Identity.revoke_invitation(@context.actor, org.id, pending.id) end} button={gettext("Отозвать приглашение")}>
         <p>{role_label(Permissions.profile(pending))} · {gettext("Ожидает принятия")} · {pending.recipient}</p>
-      </.editor>
-      <.editor :if={!member && !pending}
-        :let={{values, errors}}
-        id="editor-invite-new"
-        context={@context}
-        save={&save_staff(@context.actor, &2.id, &1)}
-        button={gettext("Выдать приглашение")}
-      >
-        <input type="hidden" name="name" value={person.name} />
-        <.field
-          name="email"
-          label={gettext("Почта")}
-          type="email"
-          value={values["email"]}
-          error={errors["address"] || errors["owner_email"]}
-        />
-        <.field
-          id="staff-invite-role" name="role"
-          label={gettext("Роль")}
-          type="select"
-          value={values["role"] || "performer"}
-          options={[
-            {gettext("Сотрудник"), "performer"},
-            {gettext("Администратор"), "admin"},
-            {role_label(:reception), "reception"},
-            {gettext("Владелец"), "owner"}
-          ]}
-        />
-        <input type="hidden" name="performer_id" value={person.id} />
-        <.scope_fields :if={values["role"] != "owner"} id="staff-invite-scope" values={values} branches={@data.branches} />
       </.editor>
     </RitmicaWeb.AdminFields.create_dialog>
   <% end %>

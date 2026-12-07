@@ -173,6 +173,140 @@ defmodule Ritmica.WorkplaceAccessTest do
     end
   end
 
+  test "the team manager can replace a managed login and invalidate old sessions" do
+    s = studio("staff-managed-login")
+
+    assert {:ok, member} =
+             Identity.create_staff(
+               s.owner.id,
+               s.org.id,
+               "old@example.test",
+               "Desk",
+               :admin,
+               [s.branch.id],
+               "initial password",
+               []
+             )
+
+    assert {:ok, token} =
+             Workplace.password_login("old@example.test", "initial password", "staff")
+
+    assert {:ok, %{editable: true}} =
+             Workplace.staff_login_settings(s.owner.id, s.org.id, member.account_id)
+
+    assert {:error, _} =
+             Workplace.update_staff_credentials(
+               member.account_id,
+               s.org.id,
+               member.account_id,
+               "self@example.test",
+               "different password"
+             )
+
+    assert {:error, :weak_password} =
+             Workplace.update_staff_credentials(
+               s.owner.id,
+               s.org.id,
+               member.account_id,
+               "new@example.test",
+               "short"
+             )
+
+    assert {:ok, :updated} =
+             Workplace.update_staff_credentials(
+               s.owner.id,
+               s.org.id,
+               member.account_id,
+               "new@example.test",
+               "different password"
+             )
+
+    assert {:error, :stale_editor} =
+             Workplace.update_staff_credentials(
+               s.owner.id,
+               s.org.id,
+               member.account_id,
+               "old@example.test",
+               "stale password",
+               "old@example.test"
+             )
+
+    assert {:error, _} = Workplace.authenticate(token, "staff")
+    assert {:error, _} = Workplace.password_login("old@example.test", "initial password", "staff")
+    assert {:ok, _} = Workplace.password_login("new@example.test", "different password", "staff")
+
+    assert {:ok, :updated} =
+             Workplace.update_staff_credentials(
+               s.owner.id,
+               s.org.id,
+               member.account_id,
+               "renamed@example.test",
+               ""
+             )
+
+    assert {:ok, _} =
+             Workplace.password_login("renamed@example.test", "different password", "staff")
+  end
+
+  test "only an owner of both organizations can share and manage an organization-provisioned login" do
+    first = studio("managed-first")
+    second = studio("managed-second")
+    email = "shared-staff@example.test"
+
+    {:ok, employee} =
+      Identity.create_staff(
+        first.owner.id,
+        first.org.id,
+        email,
+        "Trainer",
+        :admin,
+        [first.branch.id],
+        "initial password",
+        []
+      )
+
+    {:ok, invitation} =
+      Identity.invite_staff(second.owner.id, second.org.id, email, "Trainer", :admin, [
+        second.branch.id
+      ])
+
+    assert {:error, :email_verification_required} =
+             Identity.accept_invitation(employee.account_id, invitation.token)
+
+    {:ok, owner_invitation} =
+      Identity.invite(second.owner.id, second.org.id, first.owner.id, :owner)
+
+    {:ok, _} = Identity.accept_invitation(first.owner.id, owner_invitation.token)
+
+    {:ok, invitation} =
+      Identity.invite_staff(first.owner.id, second.org.id, email, "Trainer", :admin, [
+        second.branch.id
+      ])
+
+    assert {:ok, _} = Identity.accept_invitation(employee.account_id, invitation.token)
+
+    assert {:ok, %{editable: false}} =
+             Workplace.staff_login_settings(second.owner.id, second.org.id, employee.account_id)
+
+    assert {:error, :forbidden} =
+             Workplace.update_staff_credentials(
+               second.owner.id,
+               second.org.id,
+               employee.account_id,
+               email,
+               "changed password"
+             )
+
+    assert {:ok, :updated} =
+             Workplace.update_staff_credentials(
+               first.owner.id,
+               second.org.id,
+               employee.account_id,
+               email,
+               "changed password"
+             )
+  end
+
   test "guest is redirected and an open visit loses access after revocation" do
     studio = studio("work-live")
     trainer = performer(studio)
@@ -292,7 +426,9 @@ defmodule Ritmica.WorkplaceAccessTest do
     alias RitmicaWeb.{GroupsLive, OperationsLive, StudioLive}
 
     s = studio("shared-navigation")
-    photo = "data:image/png;base64,iVBORw0KGgo="
+
+    photo =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACAQMAAABIeJ9nAAAAA1BMVEXVsJVImANyAAAADElEQVQI12NgYGAAAAAEAAEnNCcKAAAAAElFTkSuQmCC"
 
     {:ok, person} =
       Ritmica.Catalog.create_performer(s.owner.id, s.org.id, %{name: "Owner", photo_data: photo})
@@ -326,7 +462,11 @@ defmodule Ritmica.WorkplaceAccessTest do
                s.owner.name
              )
 
-      assert has_element?(view, ~s(.work-account-avatar img[src="#{photo}"]))
+      assert has_element?(
+               view,
+               ~s(.work-account-trigger .staff-avatar img[src="#{person.thumbnail_data}"])
+             )
+
       assert has_element?(view, "#work-account-menu [data-theme-mode=system]")
       assert has_element?(view, "#work-sidebar-nav a[aria-current=page][href='#{path}']")
 

@@ -234,6 +234,33 @@ defmodule RitmicaWeb.WorkplaceController do
     conn |> delete_session("workplace_invite") |> redirect(to: "/admin")
   end
 
+  def staff_avatar(conn, %{"org" => raw_org, "branch" => raw_branch, "id" => raw_id}) do
+    conn = put_resp_header(conn, "cache-control", "private, no-cache")
+
+    with {:ok, session} <- Workplace.authenticate(get_session(conn, "workplace_staff"), "staff"),
+         {:ok, org} <- download_id(raw_org),
+         {:ok, branch} <- download_id(raw_branch),
+         {:ok, id} <- download_id(raw_id),
+         {:ok, photo} <- Ritmica.Catalog.performer_thumbnail(session.account_id, org, branch, id) do
+      case photo do
+        "data:image/webp;base64," <> encoded ->
+          tag = ~s("#{Base.url_encode64(:crypto.hash(:sha256, encoded), padding: false)}")
+          conn = put_resp_header(conn, "etag", tag)
+
+          if tag in get_req_header(conn, "if-none-match") do
+            send_resp(conn, 304, "")
+          else
+            conn |> put_resp_content_type("image/webp") |> send_resp(200, Base.decode64!(encoded))
+          end
+
+        nil ->
+          send_resp(conn, 204, "")
+      end
+    else
+      _ -> send_resp(conn, 404, "")
+    end
+  end
+
   def download(conn, %{"org" => raw_org, "id" => raw_id}) do
     with {:ok, session} <- Workplace.authenticate(get_session(conn, "workplace_staff"), "staff"),
          {:ok, org} <- download_id(raw_org),

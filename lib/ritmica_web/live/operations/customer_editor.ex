@@ -112,7 +112,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerEditor do
         <h3 :if={@client}>{gettext("Изменить клиента")}</h3>
         <.field name="name" label={gettext("Имя")} maxlength="160" required value={Map.get(@draft, "name", @client && @client.name)} error={@errors["name"]} />
         <.field :if={is_nil(@client) || @data.org.role == :owner || @data.org.view_contacts} name="phone" label={gettext("Телефон")} type="tel" required maxlength="35" placeholder="+7 900 123-45-67" value={Map.get(@draft, "phone", @client && @client.phone)} error={@errors["phone"]} />
-        <.field name="performer_id" label={gettext("Исполнитель")} type="select" options={[{gettext("Без назначения"), ""} | options(@data.people)]} value={Map.get(@draft, "performer_id", @client && @client.performer_id)} error={@errors["performer_id"]} />
+        <.field name="performer_id" staff={@data.people} label={gettext("Исполнитель")} type="select" options={[{gettext("Без назначения"), ""} | options(@data.people)]} value={Map.get(@draft, "performer_id", @client && @client.performer_id)} error={@errors["performer_id"]} />
         <div class="admin-actions">
           <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
           <.link patch={@cancel_path} class="work-button work-outline">{gettext("Отмена")}</.link>

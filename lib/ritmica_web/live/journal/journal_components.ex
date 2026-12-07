@@ -145,7 +145,7 @@ defmodule RitmicaWeb.JournalComponents do
           aria-label={gettext("Выбор сотрудника · ") <> staff_name}
         >
           <.journal_icon :if={length(@selected_staff) != 1} name="users-round" />
-          <b :if={length(@selected_staff) == 1} class="journal-staff-badge" aria-hidden="true">{RitmicaWeb.AdminFields.initials(staff_name)}</b>
+          <RitmicaWeb.StaffAvatar.avatar :if={length(@selected_staff) == 1} name={staff_name} photo={@selected && @selected.thumbnail_data} />
           <span class="journal-staff-name">
             <span>{staff_name}</span>
             <small :if={@selected}>{RitmicaWeb.StaffScheduleDialog.label(@selected) || gettext("Без должности")}</small>
@@ -165,6 +165,7 @@ defmodule RitmicaWeb.JournalComponents do
             aria-current={if person.id in @selected_staff, do: "true"}
           >
             <span aria-hidden="true">{if person.id in @selected_staff, do: "✓"}</span>
+            <RitmicaWeb.StaffAvatar.avatar name={person.name} photo={person.thumbnail_data} />
             {person.name}
           </.link>
         </nav>

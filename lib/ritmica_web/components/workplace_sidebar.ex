@@ -235,10 +235,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
 
   defp account_avatar(assigns) do
     ~H"""
-    <SaladUI.Avatar.avatar class="work-account-avatar" aria-hidden="true">
-          <img :if={@profile.photo} src={@profile.photo} alt="" />
-          <span :if={!@profile.photo}>{RitmicaWeb.AdminFields.initials(@profile.name)}</span>
-        </SaladUI.Avatar.avatar>
+    <RitmicaWeb.StaffAvatar.avatar name={@profile.name} photo={@profile.photo} />
     """
   end
 

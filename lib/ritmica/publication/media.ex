@@ -209,6 +209,20 @@ defmodule Ritmica.Publication.Media do
     end)
   end
 
+  # Staff portraits use the same bounded decoder and private temporary directory as form media.
+  def staff_thumbnail("data:image/" <> image) do
+    with [_, encoded] <- String.split(image, ";base64,", parts: 2),
+         true <- byte_size(encoded) <= 700_000,
+         {:ok, bytes} <- Base.decode64(encoded),
+         {:ok, thumbnail} <- process_image("staff", bytes) do
+      {:ok, "data:image/webp;base64," <> Base.encode64(thumbnail)}
+    else
+      _ -> {:error, :invalid_image}
+    end
+  end
+
+  def staff_thumbnail(_), do: {:error, :invalid_image}
+
   defp process(kind, data) when is_binary(data) and byte_size(data) <= @max_bytes do
     if kind == "logo" and byte_size(data) > @logo_max_bytes do
       {:error, :too_large}
@@ -233,6 +247,28 @@ defmodule Ritmica.Publication.Media do
       after
         File.rm_rf(directory)
       end
+    end
+  end
+
+  defp variants(input, directory, "staff") do
+    path = Path.join(directory, "portrait.webp")
+
+    with {:ok, _} <-
+           magick("convert", [
+             input,
+             "-auto-orient",
+             "-strip",
+             "-thumbnail",
+             "96x96^",
+             "-gravity",
+             "center",
+             "-extent",
+             "96x96",
+             "-quality",
+             "78",
+             "WEBP:" <> path
+           ]) do
+      File.read(path)
     end
   end
 
@@ -289,7 +325,7 @@ defmodule Ritmica.Publication.Media do
       cond do
         w * h > 32_000_000 -> {:error, :too_many_pixels}
         kind == "logo" and (w != h or w < 128) -> {:error, :logo_dimensions}
-        kind != "logo" and (w < 640 or h < 360) -> {:error, :too_small}
+        kind in ["cover", "background"] and (w < 640 or h < 360) -> {:error, :too_small}
         true -> :ok
       end
     else

@@ -18,10 +18,7 @@
     <p :if={@error} role="alert" class="work-alert work-alert-error">{@error}</p>
     <section :if={@profile} class="staff-profile">
       <header class="staff-profile-header">
-        <span class="staff-photo">
-          <img :if={@profile.photo_data} src={@profile.photo_data} alt={gettext("Фото · ") <> @profile.name} />
-          <span :if={!@profile.photo_data} aria-hidden="true">{initials(@profile.name)}</span>
-        </span>
+        <RitmicaWeb.StaffAvatar.avatar name={@profile.name} photo={@profile.photo_data} size={:large} />
         <p>{@profile.specialization || gettext("Сотрудник")}{if @profile.position, do: " · " <> @profile.position}</p>
       </header>
       <nav class="staff-profile-tabs" aria-label={gettext("Разделы сотрудника")}>

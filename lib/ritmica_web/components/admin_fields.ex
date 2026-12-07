@@ -44,6 +44,7 @@ defmodule RitmicaWeb.AdminFields do
   attr(:value, :any, default: nil)
   attr(:type, :string, default: "text")
   attr(:options, :list, default: [])
+  attr(:staff, :list, default: [])
   attr(:error, :string, default: nil)
   attr(:hint_id, :string, default: nil)
 
@@ -68,7 +69,7 @@ defmodule RitmicaWeb.AdminFields do
 
     ~H"""
     <RitmicaWeb.SelectField.select :if={@type == "select"} id={@rest[:id] || "field-" <> String.replace(@name, ~r/[^a-zA-Z0-9_-]+/, "-")} name={@name}
-      label={@label} value={@value} options={@options} required={!!@rest[:required]} error={@error} hint_id={@hint_id} />
+      label={@label} value={@value} options={@options} staff={@staff} required={!!@rest[:required]} error={@error} hint_id={@hint_id} />
     <SaladUI.Label.label :if={@type != "select"} class="work-field">
       <span>{@label}</span>
       <SaladUI.Textarea.textarea :if={@type == "textarea"} name={@name} value={@value} aria-label={@error && @label} aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />

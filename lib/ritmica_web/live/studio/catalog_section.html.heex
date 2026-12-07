@@ -151,7 +151,7 @@
           type="select"
           name="performer_id"
           label={gettext("Исполнитель")}
-          options={options(@data.performers)}
+          staff={@data.performers} options={options(@data.performers)}
           value={selected(values, "performer_id", id(@params["performer"]) || case @data.performers do [one] -> one.id; _ -> nil end)}
         />
         <.price_fields

@@ -189,7 +189,7 @@ defmodule Ritmica.Scheduling.Visit do
       where: b.id == ^id,
       select:
         {b, %{id: c.id, name: c.name, phone: c.phone, email: c.contact_email},
-         %{id: p.id, name: p.name}}
+         %{id: p.id, name: p.name, thumbnail_data: p.thumbnail_data}}
     )
   end
 

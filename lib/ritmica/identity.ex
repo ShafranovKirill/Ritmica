@@ -27,7 +27,7 @@ defmodule Ritmica.Identity do
         left_join: p in Ritmica.Catalog.Performer,
         on: p.account_id == a.id and p.organization_id == ^organization_id and not p.archived,
         where: a.id == ^account_id,
-        select: %{name: a.name, photo: p.photo_data}
+        select: %{name: a.name, photo: p.thumbnail_data}
       )
     )
   end
@@ -462,10 +462,17 @@ defmodule Ritmica.Identity do
            %Invitation{accepted_at: nil, revoked_at: nil} = invitation <- Repo.one(query),
            :gt <- DateTime.compare(invitation.expires_at, DateTime.utc_now()),
            :ok <- active_member_absent(organization_id, actor) do
-        case Repo.get(Workplace.Credential, actor) do
+        case Repo.one(
+               from(c in Workplace.Credential, where: c.account_id == ^actor, lock: "FOR UPDATE")
+             ) do
           %Workplace.Credential{provisioning_org_id: origin}
           when not is_nil(origin) and origin != organization_id ->
-            {:error, :email_verification_required}
+            if invitation.role != :owner and
+                 owns_organizations?(invitation.invited_by_id, [origin, organization_id]) do
+              consume_invitation(invitation)
+            else
+              {:error, :email_verification_required}
+            end
 
           _ ->
             consume_invitation(invitation)
@@ -478,6 +485,25 @@ defmodule Ritmica.Identity do
   end
 
   def accept_invitation(_, _), do: {:error, :invalid_invitation}
+
+  @doc false
+  def owns_organizations?(actor, ids) do
+    ids = Enum.uniq(ids)
+
+    owned =
+      Repo.all(
+        from(m in Membership,
+          where:
+            m.account_id == ^actor and m.organization_id in ^ids and m.role == :owner and
+              is_nil(m.revoked_at),
+          order_by: m.organization_id,
+          select: m.organization_id,
+          lock: "FOR SHARE"
+        )
+      )
+
+    length(owned) == length(ids)
+  end
 
   def set_bulk_cancellation_access(actor, organization_id, membership_id, granted)
       when is_integer(membership_id) and is_boolean(granted) do

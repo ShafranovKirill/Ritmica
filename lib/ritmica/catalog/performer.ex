@@ -10,6 +10,7 @@ defmodule Ritmica.Catalog.Performer do
     field(:position, :string)
     field(:specialization, :string)
     field(:photo_data, :string, load_in_query: false)
+    field(:thumbnail_data, :string)
     field(:dismissed, :boolean, default: false)
     field(:archived, :boolean, default: false)
     timestamps(type: :utc_datetime_usec)
@@ -34,5 +35,22 @@ defmodule Ritmica.Catalog.Performer do
     |> validate_length(:specialization, max: 160)
     |> validate_length(:photo_data, max: 700_000)
     |> validate_format(:photo_data, ~r/\Adata:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+\/=]+\z/)
+    |> prepare_changes(&prepare_thumbnail/1)
+  end
+
+  defp prepare_thumbnail(changeset) do
+    case fetch_change(changeset, :photo_data) do
+      :error ->
+        changeset
+
+      {:ok, nil} ->
+        put_change(changeset, :thumbnail_data, nil)
+
+      {:ok, photo} ->
+        case Ritmica.Publication.Media.staff_thumbnail(photo) do
+          {:ok, thumbnail} -> put_change(changeset, :thumbnail_data, thumbnail)
+          _ -> add_error(changeset, :photo_data, "is invalid")
+        end
+    end
   end
 end

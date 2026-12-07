@@ -11,6 +11,15 @@ import {guardJournalHistory, workplace} from "./workplace/journal-workplace.js";
 import {installSidebar, workspaceSwitcher} from "./workplace/sidebar.js";
 import {installWorkTooltip} from "./workplace/tooltip.js";
 
+function syncStaffPhoto(image) {
+  if (image instanceof HTMLImageElement && image.matches(".staff-avatar img")) {
+    image.style.visibility = image.complete && image.naturalWidth === 0 ? "hidden" : "";
+  }
+}
+document.addEventListener("load", event => syncStaffPhoto(event.target), true);
+document.addEventListener("error", event => syncStaffPhoto(event.target), true);
+document.querySelectorAll(".staff-avatar img").forEach(syncStaffPhoto);
+
 const csrf = document.querySelector("meta[name='csrf-token']")?.content;
 
 if (csrf) {

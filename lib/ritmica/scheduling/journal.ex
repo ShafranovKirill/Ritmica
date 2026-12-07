@@ -116,7 +116,13 @@ defmodule Ritmica.Scheduling.Journal do
         on: a.performer_id == p.id and a.organization_id == p.organization_id,
         where: a.branch_id == ^branch_id,
         order_by: [p.name, p.id],
-        select: %{id: p.id, name: p.name, position: p.position, specialization: p.specialization}
+        select: %{
+          id: p.id,
+          name: p.name,
+          position: p.position,
+          specialization: p.specialization,
+          thumbnail_data: p.thumbnail_data
+        }
       )
 
     query = if scope == :history, do: query, else: where(query, [_p, a], a.active == true)

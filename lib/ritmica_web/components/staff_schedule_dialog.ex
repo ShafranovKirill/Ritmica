@@ -3,8 +3,6 @@ defmodule RitmicaWeb.StaffScheduleDialog do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
-  alias RitmicaWeb.AdminFields
-
   defp localized_months(),
     do: [
       gettext("Январь"),
@@ -43,7 +41,7 @@ defmodule RitmicaWeb.StaffScheduleDialog do
       </header>
 
       <div class="staff-dialog-person">
-        <span aria-hidden="true">{AdminFields.initials(@person.name)}</span>
+        <RitmicaWeb.StaffAvatar.avatar name={@person.name} photo={Map.get(@person, :thumbnail_data)} size={:medium} />
         <div><strong>{@person.name}</strong><small>{label(@person) || gettext("Без должности")}</small></div>
       </div>
 

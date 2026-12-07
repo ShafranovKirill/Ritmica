@@ -9,7 +9,7 @@ defmodule Ritmica.StaffProfileTest do
 
   @endpoint RitmicaWeb.Endpoint
   @png Base.decode64!(
-         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9HxZkAAAAASUVORK5CYII="
+         "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACAQMAAABIeJ9nAAAAA1BMVEXVsJVImANyAAAADElEQVQI12NgYGAAAAAEAAEnNCcKAAAAAElFTkSuQmCC"
        )
 
   defmodule Adapter do

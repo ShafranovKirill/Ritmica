@@ -375,7 +375,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
                       <div class="work-schedule-people">
                         <SaladUI.Label.label :for={person <- @data.all_performers}>
                           <RitmicaWeb.WorkplaceControls.checkbox name="staff[]" value={person.id}
-                            checked={to_string(person.id) in @data.filters.staff} />{person.name}
+                            checked={to_string(person.id) in @data.filters.staff} /><RitmicaWeb.StaffAvatar.avatar name={person.name} photo={person.thumbnail_data} />{person.name}
                         </SaladUI.Label.label>
                       </div>
                       <RitmicaWeb.FilterBar.select id="schedule-filter-position" name="position" label={gettext("Должность")}
@@ -423,7 +423,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
                   <SaladUI.Table.table_body>
                     <SaladUI.Table.table_row :for={person <- @data.performers}>
                       <SaladUI.Table.table_head {%{scope: "row"}}>
-                        <.link navigate={profile_path(@data, person)}>{person.name}</.link>
+                        <.link navigate={profile_path(@data, person)}><span class="staff-person-label"><RitmicaWeb.StaffAvatar.avatar name={person.name} photo={person.thumbnail_data} />{person.name}</span></.link>
                         <small :if={person.position}>{person.position}</small>
                       </SaladUI.Table.table_head>
                       <%= for period <- @data.periods do %>

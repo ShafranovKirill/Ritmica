@@ -60,7 +60,7 @@
             required
           />
         </SaladUI.Label.label>
-        <RitmicaWeb.SelectField.select :if={@mode != "repeat"} id="journal-editor-entry-performer" name="entry[performer]" label={gettext("Исполнитель")} required>
+        <RitmicaWeb.SelectField.select :if={@mode != "repeat"} id="journal-editor-entry-performer" name="entry[performer]" staff={people(@context)} label={gettext("Исполнитель")} required>
             <:option value="" label={gettext("Выберите исполнителя")} />
             <:option :for={person <- people(@context)}
               value={person.id}

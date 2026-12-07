@@ -7103,3 +7103,33 @@ msgstr "System theme"
 
 msgid "Светлая тема"
 msgstr "Light mode"
+
+msgid "Новая карточка"
+msgstr "New profile"
+
+msgid "Выбрать фото"
+msgstr "Choose photo"
+
+msgid "Проверьте размер и формат фотографии."
+msgstr "Check the photo size and format."
+
+msgid "Без доступа в кабинет"
+msgstr "No workspace access"
+
+msgid "Доступ к филиалам"
+msgstr "Branch access"
+
+msgid "Другие филиалы"
+msgstr "Other branches"
+
+msgid "Филиалы для доступа в кабинет"
+msgstr "Branches accessible in the workspace"
+
+msgid "Для приглашения по почте оставьте пароль пустым. Если сотрудник уже работает в другой вашей организации, укажите его действующую рабочую почту."
+msgstr "Leave the password blank to send an email invitation. If the employee already works at another organization you own, enter their existing work email."
+
+msgid "Владелец получит приглашение на указанную почту."
+msgstr "The owner will receive an invitation at this email address."
+
+msgid "Подтвердите снятие сотрудника с выбранных филиалов. Уже созданные записи сохранятся."
+msgstr "Confirm removal of the employee from the selected branches. Existing appointments will be retained."

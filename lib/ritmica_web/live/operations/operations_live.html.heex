@@ -156,7 +156,7 @@
             />
             <.field
               type="select"
-              name="performer_id"
+              name="performer_id" staff={@data.people}
               label={gettext("Исполнитель")}
               options={[{gettext("Любой"), ""} | options(@data.people)]}
               value={@draft["performer_id"]}

@@ -36,6 +36,13 @@ defmodule RitmicaWeb.Router do
     get("/invite", WorkplaceController, :invitation_link, log: false)
     post("/invitation", WorkplaceController, :accept_invitation, log: false)
     post("/invitation/dismiss", WorkplaceController, :dismiss_invitation)
+
+    get(
+      "/organizations/:org/branches/:branch/staff/:id/avatar",
+      WorkplaceController,
+      :staff_avatar
+    )
+
     get("/organizations/:org/exports/:id", WorkplaceController, :download, log: false)
 
     get("/organizations/:org/network/:kind/export", WorkplaceController, :network_export,

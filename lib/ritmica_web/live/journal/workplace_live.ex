@@ -785,6 +785,7 @@ defmodule RitmicaWeb.WorkplaceLive do
                title: person.name,
                extendedProps: %{
                  position: RitmicaWeb.StaffScheduleDialog.label(person),
+                 photo: Map.get(person, :thumbnail_data),
                  scheduleActions:
                    org.role in [:owner, :admin] && MapSet.member?(staff_ids, person.id)
                }

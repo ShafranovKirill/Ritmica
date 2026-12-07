@@ -11,10 +11,20 @@ defmodule RitmicaWeb.TableLinks do
   attr(:params, :map, default: %{})
 
   def entity(assigns) do
-    assigns = assign(assigns, :path, path(assigns))
+    assigns =
+      assign(assigns,
+        path: path(assigns),
+        staff?: assigns.kind == :staff and is_integer(assigns.id)
+      )
 
     ~H"""
-    <.link :if={@path} navigate={@path} class="table-entity-link">{@label}</.link><span :if={!@path}>{@label}</span>
+    <.link :if={@path} navigate={@path} class={["table-entity-link", @staff? && "staff-person-label"]}><.entity_label {assigns} /></.link><span :if={!@path} class={@staff? && "staff-person-label"}><.entity_label {assigns} /></span>
+    """
+  end
+
+  defp entity_label(assigns) do
+    ~H"""
+    <RitmicaWeb.StaffAvatar.avatar :if={@staff?} name={@label} photo={RitmicaWeb.StaffAvatar.path(@org.id, @branch, @id)} />{@label}
     """
   end
 
