@@ -153,5 +153,8 @@ defmodule RitmicaWeb.AdminFields do
   defp validation_message("provide only one"),
     do: gettext("Укажите только дату или только день недели.")
 
+  defp validation_message("document storage unavailable"),
+    do: gettext("Хранилище документов недоступно.")
+
   defp validation_message(_), do: gettext("Проверьте формат и допустимое значение.")
 end

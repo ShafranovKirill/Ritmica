@@ -7202,3 +7202,93 @@ msgstr "Dismiss"
 
 msgid "Уволить сотрудника?"
 msgstr "Dismiss this employee?"
+
+msgid "Доп. информация"
+msgstr "Additional information"
+
+msgid "Данные изменились. Откройте редактирование заново."
+msgstr "The details have changed. Reopen the editor."
+
+msgid "Личные данные"
+msgstr "Personal details"
+
+msgid "Отчество"
+msgstr "Patronymic"
+
+msgid "Номер телефона"
+msgstr "Phone number"
+
+msgid "Гражданство"
+msgstr "Citizenship"
+
+msgid "Пол"
+msgstr "Gender"
+
+msgid "Работа"
+msgstr "Employment"
+
+msgid "Дата приёма на работу"
+msgstr "Hire date"
+
+msgid "Дата окончания регистрации/патента"
+msgstr "Registration or work permit expiry date"
+
+msgid "Документы"
+msgstr "Documents"
+
+msgid "Паспортные данные"
+msgstr "Passport details"
+
+msgid "ИНН"
+msgstr "Tax identification number"
+
+msgid "Номер страхового свидетельства (СНИЛС)"
+msgstr "Individual insurance account number (SNILS)"
+
+msgid "Неизвестно"
+msgstr "Unknown"
+
+msgid "Мужской"
+msgstr "Male"
+
+msgid "Женский"
+msgstr "Female"
+
+msgid "Изменить кадровые данные"
+msgstr "Edit personnel details"
+
+msgid "Данные сохранены"
+msgstr "Details saved"
+
+msgid "Фамилия"
+msgstr "Last name"
+
+msgid "Адрес ссылки"
+msgstr "Link URL"
+
+msgid "Введите ссылку с http:// или https://"
+msgstr "Enter a link starting with http:// or https://"
+
+msgid "Форматирование текста"
+msgstr "Text formatting"
+
+msgid "Заголовок"
+msgstr "Heading"
+
+msgid "Жирный"
+msgstr "Bold"
+
+msgid "Курсив"
+msgstr "Italic"
+
+msgid "Нумерованный список"
+msgstr "Numbered list"
+
+msgid "Цитата"
+msgstr "Quote"
+
+msgid "Ссылка"
+msgstr "Link"
+
+msgid "Хранилище документов недоступно."
+msgstr "Document storage is unavailable."

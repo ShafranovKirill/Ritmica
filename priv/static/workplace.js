@@ -94,6 +94,12 @@ if (csrf) {
       BookingEditor: bookingEditor,
       BookingStepOrder: bookingStepOrder,
       CategoryOrder: categoryOrder,
+      StaffDismissFocus: {
+        destroyed() {
+          requestAnimationFrame(() => document.getElementById("staff-more")?.focus({preventScroll: true}));
+        }
+      },
+      StaffDescription: { async mounted() { const {StaffDescription} = await import("./vendor/staff-description.js"); if (this.el.isConnected) { this.staffEditorHook = StaffDescription; StaffDescription.mounted.call(this); } }, destroyed() { this.staffEditorHook?.destroyed.call(this); } },
       CommentDraft: commentDraft,
       Workplace: workplace,
       WorkspaceSwitcher: workspaceSwitcher,

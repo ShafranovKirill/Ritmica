@@ -29,7 +29,7 @@ defmodule Ritmica.Catalog.Performer do
     |> update_change(:name, &String.trim/1)
     |> validate_required(:name)
     |> validate_length(:name, max: 160)
-    |> validate_length(:public_description, max: 2000)
+    |> validate_length(:public_description, max: 40_000)
     |> validate_length(:position, max: 160)
     |> validate_length(:specialization, max: 160)
     |> validate_length(:photo_data, max: 700_000)

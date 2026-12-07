@@ -12149,3 +12149,93 @@ msgstr ""
 
 msgid "Уволить сотрудника?"
 msgstr ""
+
+msgid "Доп. информация"
+msgstr ""
+
+msgid "Данные изменились. Откройте редактирование заново."
+msgstr ""
+
+msgid "Личные данные"
+msgstr ""
+
+msgid "Отчество"
+msgstr ""
+
+msgid "Номер телефона"
+msgstr ""
+
+msgid "Гражданство"
+msgstr ""
+
+msgid "Пол"
+msgstr ""
+
+msgid "Работа"
+msgstr ""
+
+msgid "Дата приёма на работу"
+msgstr ""
+
+msgid "Дата окончания регистрации/патента"
+msgstr ""
+
+msgid "Документы"
+msgstr ""
+
+msgid "Паспортные данные"
+msgstr ""
+
+msgid "ИНН"
+msgstr ""
+
+msgid "Номер страхового свидетельства (СНИЛС)"
+msgstr ""
+
+msgid "Неизвестно"
+msgstr ""
+
+msgid "Мужской"
+msgstr ""
+
+msgid "Женский"
+msgstr ""
+
+msgid "Изменить кадровые данные"
+msgstr ""
+
+msgid "Данные сохранены"
+msgstr ""
+
+msgid "Фамилия"
+msgstr ""
+
+msgid "Адрес ссылки"
+msgstr ""
+
+msgid "Введите ссылку с http:// или https://"
+msgstr ""
+
+msgid "Форматирование текста"
+msgstr ""
+
+msgid "Заголовок"
+msgstr ""
+
+msgid "Жирный"
+msgstr ""
+
+msgid "Курсив"
+msgstr ""
+
+msgid "Нумерованный список"
+msgstr ""
+
+msgid "Цитата"
+msgstr ""
+
+msgid "Ссылка"
+msgstr ""
+
+msgid "Хранилище документов недоступно."
+msgstr ""

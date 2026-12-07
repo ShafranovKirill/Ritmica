@@ -2,9 +2,15 @@
   "name": "ritmica-workplace-styles",
   "private": true,
   "scripts": {
-    "build": "tailwindcss -c tailwind.config.cjs -i utilities.css -o ../../priv/static/workplace/salad-utilities.css --minify"
+    "build": "tailwindcss -c tailwind.config.cjs -i utilities.css -o ../../priv/static/workplace/salad-utilities.css --minify",
+    "build:description": "esbuild staff-description.js --bundle --format=esm --minify --outfile=../../priv/static/vendor/staff-description.js"
   },
   "devDependencies": {
     "tailwindcss": "3.4.17"
+  },
+  "dependencies": {
+    "@tiptap/core": "3.35.2",
+    "@tiptap/starter-kit": "3.35.2",
+    "esbuild": "0.27.7"
   }
 }

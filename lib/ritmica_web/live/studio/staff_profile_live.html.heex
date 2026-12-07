@@ -2,8 +2,33 @@
   <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} organization={@org} branch={@branch} branches={@branches} performers={@performers} section={if @network, do: :network_team, else: :team} network={@network} />
   <div class="work-workspace">
     <RitmicaWeb.AdminFields.page_header :if={@profile} title={@profile.name}>
-      <:action :if={@network}><.link navigate={NetworkWorkspace.path(@org.id, :team, NetworkWorkspace.return_context(@branch, @params))} class="work-inline-link">{gettext("Команда организации")}</.link></:action>
+      <:action><.link navigate={back_path(assigns)} class="work-button work-outline">← {gettext("Назад")}</.link></:action>
+      <:action :if={@org.role == :owner && !@profile.dismissed_at}><.link id="staff-edit" patch={path(assigns,@tab,%{"action"=>"edit"})} class="work-button work-primary">{gettext("Изменить")}</.link></:action>
+      <:action :if={@org.role == :owner && !@profile.dismissed_at && @profile.role != :owner}>
+        <SaladUI.Button.button id="staff-more" type="button" class="work-button work-outline" {%{"popovertarget" => "staff-actions"}} aria-label={gettext("Действия")}>⋯</SaladUI.Button.button>
+        <div popover id="staff-actions"><SaladUI.Button.button id="staff-dismiss" type="button" {%{"popovertarget" => "staff-actions", "popovertargetaction" => "hide"}} phx-click={Phoenix.LiveView.JS.patch(path(assigns,@tab,%{"action"=>"dismiss"}))} class="work-button work-danger">{gettext("Уволить")}</SaladUI.Button.button></div>
+      </:action>
     </RitmicaWeb.AdminFields.page_header>
+    <RitmicaWeb.AdminFields.create_dialog :if={@profile && @edit} id="staff-edit-dialog" trigger="staff-edit" title={gettext("Изменить сотрудника")} close_path={path(assigns,@tab)}>
+      <.live_component module={RitmicaWeb.StudioLive.StaffEditor} id="staff-card-editor" form_id={if @profile.person, do: "editor-performer-#{@profile.person.id}", else: "editor-access-#{elem(@target,1)}"} context={@edit.context} data={@edit.data} person={@profile.person} member={@edit.member} name={@profile.name} pending={@edit.pending}/>
+      <RitmicaWeb.StudioLive.TeamSection.revoke_access :if={@edit.member} member={@edit.member} context={@edit.context}/>
+      <RitmicaWeb.StudioLive.Editor.editor :if={@edit.pending} :let={_} id={"revoke-invitation-#{@edit.pending.id}"} context={@edit.context} track_changes={false} danger save={fn _,org -> Ritmica.Identity.revoke_invitation(@actor,org.id,@edit.pending.id) end} button={gettext("Отозвать приглашение")}><p>{@edit.pending.recipient}</p></RitmicaWeb.StudioLive.Editor.editor>
+    </RitmicaWeb.AdminFields.create_dialog>
+    <SaladUI.AlertDialog.alert_dialog :if={@profile && @params["action"] == "dismiss" && @org.role == :owner && !@profile.dismissed_at && @profile.role != :owner} :let={builder} id="dismiss-staff-dialog" open>
+      <SaladUI.AlertDialog.alert_dialog_content builder={builder} id="dismiss-staff-content" phx-hook="StaffDismissFocus" role="alertdialog" aria-modal="true" aria-labelledby="dismiss-heading" class="staff-confirm" phx-window-keydown={Phoenix.LiveView.JS.patch(path(assigns,@tab))} phx-key="Escape">
+        <Phoenix.Component.focus_wrap id="dismiss-focus">
+        <SaladUI.AlertDialog.alert_dialog_title id="dismiss-heading">{gettext("Уволить сотрудника?")}</SaladUI.AlertDialog.alert_dialog_title>
+        <SaladUI.AlertDialog.alert_dialog_description>{gettext("%{name} исчезнет из активного списка. Доступ к кабинету этой организации будет закрыт. Карточка и история сохранятся.", name: @profile.name)}</SaladUI.AlertDialog.alert_dialog_description>
+        <%= case @dismissal_error do %>
+          <% {:upcoming, rows} -> %><p role="alert">{gettext("Сначала перенесите или отмените будущие записи, занятия и брони сотрудника.")}</p>
+          <ul><li :for={row <- rows}><% branch = Enum.find(@branches,&(&1.id == row.branch_id)) %><% local = DateTime.shift_zone!(row.starts_at,branch.time_zone) %><.link navigate={RitmicaWeb.StudioLive.TeamSection.conflict_path(@org.id,row,to_string(DateTime.to_date(local)))}>{branch.name} · {Calendar.strftime(local,"%d.%m.%Y %H:%M")}</.link></li></ul>
+          <% nil -> %>
+          <% reason -> %><p role="alert">{RitmicaWeb.StudioLive.error_message(reason)}</p>
+        <% end %>
+        <SaladUI.AlertDialog.alert_dialog_footer><.link id="cancel-dismiss" patch={path(assigns,@tab)} phx-mounted={Phoenix.LiveView.JS.focus()} class="work-button work-outline">{gettext("Отмена")}</.link><SaladUI.Button.button class="work-button work-danger" phx-click="dismiss-staff">{gettext("Уволить")}</SaladUI.Button.button></SaladUI.AlertDialog.alert_dialog_footer>
+        </Phoenix.Component.focus_wrap>
+      </SaladUI.AlertDialog.alert_dialog_content>
+    </SaladUI.AlertDialog.alert_dialog>
     <main class="work-main staff-profile-main">
       <p :if={@error} role="alert" class="work-alert work-alert-error">{@error}</p>
       <section :if={@profile} class="staff-profile">
@@ -23,9 +48,13 @@
           <dl class="staff-extra">
             <div><dt>{gettext("Филиалы")}</dt><dd>{if @profile.branches == [], do: "—", else: Enum.map_join(@profile.branches, ", ", & &1.name)}</dd></div>
             <div :if={@profile.person && @profile.person.specialization}><dt>{gettext("Специализация")}</dt><dd>{@profile.person.specialization}</dd></div>
-            <div :if={@profile.person && @profile.person.public_description}><dt>{gettext("Описание для онлайн-записи")}</dt><dd>{@profile.person.public_description}</dd></div>
+            <div :if={@profile.person && @profile.person.public_description}><dt>{gettext("Описание для онлайн-записи")}</dt><dd class="staff-biography">{Phoenix.HTML.raw(Ritmica.Catalog.StaffDescription.html(@profile.person.public_description))}</dd></div>
           </dl>
         </SaladUI.Card.card>
+        <.live_component :if={@tab == "personnel"} module={RitmicaWeb.StaffPersonnelEditor}
+          id={"personnel-#{@org.id}-#{elem(@target,0)}-#{elem(@target,1)}"} record={@content} org={@org.id}
+          target={@target} actor={@actor} work_token={@work_token} purpose={@purpose}
+          scope={if @network, do: :network, else: @branch.id} archived={!!@profile.dismissed_at} />
         <SaladUI.Card.card :if={@tab == "services"} class="staff-profile-card work-card">
           <p :if={@content == []} class="work-hint">{gettext("Услуги не назначены")}</p>
           <ul :if={@content != []} class="staff-profile-rows">

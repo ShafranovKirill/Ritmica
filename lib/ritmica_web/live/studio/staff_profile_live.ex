@@ -21,6 +21,9 @@ defmodule RitmicaWeb.StaffProfileLive do
   def handle_params(params, _uri, socket), do: {:noreply, load(socket, params)}
 
   @impl true
+  def handle_info({:studio_saved, _}, socket),
+    do: {:noreply, push_patch(socket, to: path(socket.assigns, socket.assigns.tab))}
+
   def handle_info(:workplace_access_changed, socket) do
     if WorkplaceScope.authenticated?(socket),
       do: {:noreply, load(socket, socket.assigns.params)},
@@ -70,6 +73,9 @@ defmodule RitmicaWeb.StaffProfileLive do
 
       result =
         case tab do
+          "personnel" ->
+            Ritmica.StaffPersonnel.read(actor, org_id, scope, target)
+
           "services" ->
             StaffDirectoryProfile.services(actor, org_id, scope, profile.person.id)
 
@@ -82,7 +88,34 @@ defmodule RitmicaWeb.StaffProfileLive do
 
       case result do
         {:ok, data} ->
+          edit =
+            if org.role == :owner && is_nil(profile.dismissed_at) && params["action"] == "edit" do
+              {:ok, team} = RitmicaWeb.StudioLive.TeamSection.load(actor, org_id)
+
+              m =
+                if profile.person,
+                  do: team.members_by_account[profile.person.account_id],
+                  else:
+                    Enum.find_value(team.standalone_members, fn {m, _} -> if m.id == id, do: m end)
+
+              %{
+                data: Map.put(team, :branches, branches),
+                member: m,
+                pending: profile.person && team.pending_by_performer[id],
+                context: %{
+                  actor: actor,
+                  org: org_id,
+                  token: socket.assigns.work_token,
+                  scope: "card",
+                  section: "team",
+                  action: :network_team
+                }
+              }
+            end
+
           assign(socket,
+            edit: edit,
+            dismissal_error: nil,
             tab: tab,
             tabs: tabs,
             org: org,
@@ -105,6 +138,28 @@ defmodule RitmicaWeb.StaffProfileLive do
     end
   end
 
+  @impl true
+  def handle_event("dismiss-staff", _, %{assigns: a} = socket) do
+    with true <- WorkplaceScope.authenticated?(socket),
+         {:ok, _} <- Ritmica.Identity.dismiss_staff(a.actor, a.org.id, a.target) do
+      {:noreply, push_patch(socket, to: path(a, "info"))}
+    else
+      {:error, reason} -> {:noreply, assign(socket, dismissal_error: reason)}
+      _ -> {:noreply, redirect(socket, to: "/admin/sign-in")}
+    end
+  end
+
+  defp back_path(%{network: true} = a),
+    do:
+      NetworkWorkspace.path(
+        a.org.id,
+        :team,
+        NetworkWorkspace.return_context(a.branch, a.params),
+        Map.take(a.params, ~w(team_role team_branch team_status team_sort))
+      )
+
+  defp back_path(a), do: "/admin/organizations/#{a.org.id}/branches/#{a.branch.id}/work-schedule"
+
   defp sidebar_performers(_, _, :network), do: {:ok, []}
   defp sidebar_performers(actor, org, id), do: Catalog.branch_performers(actor, org, id)
 
@@ -113,6 +168,7 @@ defmodule RitmicaWeb.StaffProfileLive do
   defp tabs(profile, org) do
     for {key, label, enabled} <- [
           {"info", gettext("Информация"), true},
+          {"personnel", gettext("Доп. информация"), org.role == :owner},
           {"visits", gettext("Записи"), profile.person && Permissions.available?(org, :journal)},
           {"services", gettext("Услуги"),
            profile.person && Permissions.available?(org, :catalog)},
@@ -125,7 +181,12 @@ defmodule RitmicaWeb.StaffProfileLive do
   end
 
   defp path(assigns, tab, opts \\ %{}) do
-    params = Map.put(opts, "tab", tab)
+    params =
+      assigns.params
+      |> Map.take(~w(team_role team_branch team_status team_sort))
+      |> Map.merge(opts)
+      |> Map.put("tab", tab)
+
     {kind, id} = assigns.target
 
     if assigns.network do

@@ -10,60 +10,25 @@
   </RitmicaWeb.FilterBar.form>
   <p :if={@rows == []} class="work-hint" role="status">{gettext("Сотрудники не найдены.")}</p>
   <table :if={@rows != []} id="team-table" class="ops-table team-table" aria-label={gettext("Сотрудники")}>
-    <thead><tr><th scope="col">{gettext("Сотрудник")}</th><th scope="col">{gettext("Должность")}</th><th scope="col">{gettext("Роль в кабинете")}</th><th scope="col">{gettext("Филиалы")}</th><th scope="col">{gettext("Действия")}</th></tr></thead>
+    <thead><tr><th scope="col">{gettext("Сотрудник")}</th><th scope="col">{gettext("Должность")}</th><th scope="col">{gettext("Роль в кабинете")}</th><th scope="col">{gettext("Филиалы")}</th></tr></thead>
     <tbody>
       <tr :for={row <- @rows} id={"team-#{row.kind}-#{row.id}"}>
         <th scope="row">
-          <span class="staff-person-label">
+          <.link :if={row.kind != :invite} id={"open-#{row.kind}-#{row.id}"} navigate={profile_path(@data,row,@params)} class="staff-person-label team-open">
             <RitmicaWeb.StaffAvatar.avatar name={row.name} photo={row.photo} size={:medium}/>
-            <span>{row.name}<small :if={row.dismissed?}>{gettext("Уволен")}</small></span>
-          </span>
+            <span>{row.name}<small :if={row.dismissed?}>{gettext("Уволен")}</small></span><span aria-hidden="true">→</span>
+          </.link>
+          <span :if={row.kind == :invite}>{row.name}</span>
+          <.dialog_link :if={row.kind == :invite} data={@data} params={@params} action="revoke_invite" item={row.id} label={gettext("Отозвать приглашение")}/>
         </th>
         <td data-label={gettext("Должность")}>{row.position || "—"}</td>
         <td data-label={gettext("Роль в кабинете")}>
           {row.role_label}<small :if={row.invite}>{if row.invite.expired, do: gettext("Истекло"), else: gettext("Ожидает принятия")}</small>
         </td>
         <td data-label={gettext("Филиалы")}>{if row.branch_names == [], do: "—", else: Enum.join(row.branch_names, ", ")}</td>
-        <td>
-          <div class="team-row-actions">
-            <.link :if={row.kind != :invite} navigate={profile_path(@data, row, @params)} class="work-button work-outline">{gettext("В карточку")}</.link>
-            <.dialog_link :if={!row.dismissed? && row.kind != :invite} data={@data} params={@params} action={"edit_#{row.kind}"} item={row.id}/>
-            <.dialog_link :if={!row.dismissed? && row.kind != :invite && row.role != :owner} data={@data} params={@params} action={"dismiss_#{row.kind}"} item={row.id} label={gettext("Уволить")}/>
-            <.dialog_link :if={row.kind == :invite} data={@data} params={@params} action="revoke_invite" item={row.id} label={gettext("Отозвать приглашение")}/>
-          </div>
-        </td>
       </tr>
     </tbody>
   </table>
-  <RitmicaWeb.AdminFields.create_dialog :if={@dismissing} id="dismiss-staff-dialog" trigger={"dismiss_#{@dismissing.kind}-#{@dismissing.id}"} title={gettext("Уволить сотрудника?")} close_path={StudioLive.dialog_path(@data,@params)}>
-    <p>{gettext("%{name} исчезнет из активного списка. Доступ к кабинету этой организации будет закрыт. Карточка и история сохранятся.", name: @dismissing.name)}</p>
-    <%= case @dismissal_error do %>
-      <% {:upcoming, conflicts} -> %>
-        <p role="alert" class="work-alert">{gettext("Сначала перенесите или отмените будущие записи, занятия и брони сотрудника.")}</p>
-        <ul class="team-conflict-list">
-          <li :for={row <- conflicts}>
-            <% branch = Enum.find(@data.branches, &(&1.id == row.branch_id)) %>
-            <% local = DateTime.shift_zone!(row.starts_at, branch.time_zone) %>
-            <.link class="work-inline-link" navigate={conflict_path(@data.org.id, row, to_string(DateTime.to_date(local)))}>
-              {conflict_kind(row.type)} · {Calendar.strftime(local,"%d.%m.%Y %H:%M")} · {branch.name}
-            </.link>
-          </li>
-        </ul>
-      <% nil -> %>
-      <% reason -> %>
-        <p role="alert" class="work-alert">{StudioLive.error_message(reason)}</p>
-    <% end %>
-    <div class="admin-actions">
-      <.link class="work-button work-outline" patch={StudioLive.dialog_path(@data,@params)} replace>{gettext("Отмена")}</.link>
-      <SaladUI.Button.button type="button" class="work-button work-danger" phx-click="dismiss-staff" phx-disable-with={gettext("Сохраняем…")}>{gettext("Уволить")}</SaladUI.Button.button>
-    </div>
-  </RitmicaWeb.AdminFields.create_dialog>
-  <%= for {member,name} <- @data.standalone_members, member.id == id(@params["edit_member"]) do %>
-    <RitmicaWeb.AdminFields.create_dialog id="member-dialog" trigger={"edit_member-#{member.id}"} title={name} close_path={StudioLive.dialog_path(@data,@params)}>
-      <.live_component module={StudioLive.StaffEditor} id={"staff-member-#{member.id}-#{@context.scope}"} form_id={"editor-access-#{member.id}"} context={@context} data={@data} person={nil} member={member} name={name} pending={nil} />
-      <.revoke_access member={member} context={@context}/>
-    </RitmicaWeb.AdminFields.create_dialog>
-  <% end %>
   <%= for invite <- @data.standalone_invites, invite.id == id(@params["revoke_invite"]) do %>
     <RitmicaWeb.AdminFields.create_dialog id="invite-dialog" trigger={"revoke_invite-#{invite.id}"} title={invite.name} close_path={StudioLive.dialog_path(@data,@params)}>
       <.editor :let={_} id={"revoke-invitation-#{invite.id}"} context={@context} track_changes={false} danger save={fn _, org -> Identity.revoke_invitation(@context.actor, org.id, invite.id) end} button={gettext("Отозвать приглашение")}>
@@ -74,15 +39,4 @@
   <RitmicaWeb.AdminFields.create_dialog :if={@params["add_performer"] == "1"} id="performer-create-dialog" title={gettext("Добавить сотрудника")} trigger="add_performer-trigger" close_path={StudioLive.dialog_path(@data,@params)}>
       <.live_component module={StudioLive.StaffEditor} id={"staff-create-#{@context.scope}"} form_id="editor-performer-new" context={@context} data={@data} person={nil} member={nil} name="" pending={nil} />
   </RitmicaWeb.AdminFields.create_dialog>
-  <%= for person <- @data.performers, is_nil(person.dismissed_at) && person.id == id(@params["edit_performer"]) do %>
-    <RitmicaWeb.AdminFields.create_dialog id="performer-edit-dialog" title={gettext("Изменить сотрудника")} trigger={"edit_performer-#{person.id}"} close_path={StudioLive.dialog_path(@data,@params)}>
-      <% member = @data.members_by_account[person.account_id] %>
-      <% pending = @data.pending_by_performer[person.id] %>
-      <.live_component module={StudioLive.StaffEditor} id={"staff-profile-#{person.id}-#{@context.scope}"} form_id={"editor-performer-#{person.id}"} context={@context} data={@data} person={person} member={member} name={person.name} pending={pending} />
-      <.revoke_access :if={member} member={member} context={@context}/>
-      <.editor :if={pending && !member} :let={_} id={"revoke-invitation-#{pending.id}"} context={@context} track_changes={false} danger save={fn _, org -> Identity.revoke_invitation(@context.actor, org.id, pending.id) end} button={gettext("Отозвать приглашение")}>
-        <p>{role_label(Permissions.profile(pending))} · {gettext("Ожидает принятия")} · {pending.recipient}</p>
-      </.editor>
-    </RitmicaWeb.AdminFields.create_dialog>
-  <% end %>
 </section>

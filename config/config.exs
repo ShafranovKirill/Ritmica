@@ -29,6 +29,7 @@ config :tzdata, :autoupdate, :disabled
 config :phoenix, :json_library, Jason
 
 config :phoenix, :filter_parameters, [
+  "personnel",
   "password",
   "email",
   "address",

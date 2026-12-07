@@ -24,3 +24,10 @@
   .staff-profile-rows li { align-items:flex-start; flex-direction:column; }
   .staff-profile-rows li > :first-child { flex:auto; }
 }
+.staff-personnel-group { border:0; margin:0; padding:0; min-width:0; }
+.staff-personnel-group legend { margin-bottom:.75rem; font-weight:600; }
+.staff-profile-card .staff-extra dd { overflow-wrap:anywhere; white-space:pre-line; }
+.staff-rich-editor .tiptap { min-height:7rem; border:1px solid var(--border); border-radius:.5rem; padding:.75rem; overflow-wrap:anywhere; }
+.staff-rich-editor .tiptap:focus-visible { outline:2px solid currentColor; }
+.staff-rich-editor ul,.staff-biography ul {list-style:disc;padding-inline-start:1.5rem}
+.staff-rich-editor ol,.staff-biography ol {list-style:decimal;padding-inline-start:1.5rem}

@@ -16,21 +16,13 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
   attr(:data, :map, required: true)
   attr(:params, :map, required: true)
   attr(:context, :map, required: true)
-  attr(:dismissal_error, :any, default: nil)
 
   def section(assigns) do
     rows = rows(assigns.data)
     filters = filters(assigns.params)
 
-    dismissing =
-      Enum.find(
-        rows,
-        &(not &1.dismissed? and &1.kind != :invite and
-            &1.role != :owner and id(assigns.params["dismiss_#{&1.kind}"]) == &1.id)
-      )
-
     assigns
-    |> assign(rows: visible_rows(rows, filters), filters: filters, dismissing: dismissing)
+    |> assign(rows: visible_rows(rows, filters), filters: filters)
     |> team_section()
   end
 
@@ -158,21 +150,27 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
 
   defp profile_path(data, row, params) do
     path = if row.kind == :member, do: "team/members/#{row.id}", else: "team/#{row.id}"
-    NetworkWorkspace.path(data.org.id, path, NetworkWorkspace.return_context(data.branch, params))
+
+    NetworkWorkspace.path(
+      data.org.id,
+      path,
+      NetworkWorkspace.return_context(data.branch, params),
+      Map.take(params, ~w(team_role team_branch team_status team_sort))
+    )
   end
 
-  defp conflict_path(org, %{type: :visit, id: id}, day),
+  def conflict_path(org, %{type: :visit, id: id}, day),
     do: RitmicaWeb.JournalPaths.visit_path(org, id, %{"day" => day})
 
-  defp conflict_path(org, %{type: :session, branch_id: branch, id: id}, day),
+  def conflict_path(org, %{type: :session, branch_id: branch, id: id}, day),
     do: RitmicaWeb.GroupsLive.session_path(org, branch, id, %{"day" => day})
 
-  defp conflict_path(org, %{branch_id: branch}, day),
+  def conflict_path(org, %{branch_id: branch}, day),
     do: RitmicaWeb.JournalPaths.journal_path(org, branch, %{"day" => day})
 
-  defp conflict_kind(:visit), do: gettext("Визит")
-  defp conflict_kind(:session), do: gettext("Занятие")
-  defp conflict_kind(:reservation), do: gettext("Бронь")
+  def conflict_kind(:visit), do: gettext("Визит")
+  def conflict_kind(:session), do: gettext("Занятие")
+  def conflict_kind(:reservation), do: gettext("Бронь")
 
   embed_templates("roles.html")
 
@@ -233,7 +231,7 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
     """
   end
 
-  defp revoke_access(assigns) do
+  def revoke_access(assigns) do
     ~H"""
     <.editor :if={@member.account_id != @context.actor} :let={_} id={"revoke-member-#{@member.id}"} context={@context} track_changes={false} danger save={fn _,org -> Identity.revoke_member(@context.actor,org.id,@member.account_id) end} button={gettext("Отозвать доступ")}>
       <p>{gettext("Отзыв закроет сотруднику доступ к организации.")}</p>

@@ -50,6 +50,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
       values = %{
         "name" => input.name,
         "position" => person && person.position,
+        "public_description" => person && person.public_description,
         "role" => if(role, do: to_string(Permissions.profile(role)), else: "none"),
         "email" => login.email,
         "scope" => scope,
@@ -148,6 +149,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
           "profile_id" => target,
           "name" => if(person, do: person.name, else: a.name),
           "position" => person && person.position,
+          "public_description" => person && person.public_description,
           "branch_ids" => Enum.map(assigned, &to_string/1)
         })
 
@@ -167,7 +169,10 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
   defp merge_values(socket, params) do
     Map.merge(
       socket.assigns.values,
-      Map.take(params, ~w(name position role email scope branch_ids grant_ids profile_id))
+      Map.take(
+        params,
+        ~w(name position public_description role email scope branch_ids grant_ids profile_id)
+      )
     )
   end
 
@@ -199,7 +204,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
 
   defp persist(a, values, branches, password) do
     %{actor: actor, org: org} = a.context
-    attrs = Map.take(values, ["name", "position"])
+    attrs = Map.take(values, ["name", "position", "public_description"])
     attrs = if a.photo, do: Map.put(attrs, "photo_data", a.photo), else: attrs
 
     Access.run_locked(actor, org, :manage, "FOR NO KEY UPDATE", fn _ ->
@@ -237,12 +242,12 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
 
   defp profile(
          %{person: nil, member: member, name: name},
-         %{"name" => name, "position" => position} = attrs,
+         %{"name" => name, "position" => position, "public_description" => biography} = attrs,
          [],
          role
        )
        when not is_nil(member) and position in [nil, ""] and not is_map_key(attrs, "photo_data") and
-              role != "performer",
+              role != "performer" and biography in [nil, ""],
        do: {:ok, nil}
 
   defp profile(%{person: nil, context: c, member: member}, attrs, branches, _role) do
@@ -407,6 +412,19 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
         <.field name="name" label={gettext("Имя сотрудника")} value={@values["name"]} required maxlength="160" error={@errors["name"]}/>
         <.field name="position" label={gettext("Должность")} value={@values["position"]} maxlength="160" error={@errors["position"]}/>
       </div>
+      <div id={@id <> "-description-" <> to_string(@person && @person.id)} phx-hook="StaffDescription" phx-update="ignore" class="staff-rich-editor" data-label={gettext("Описание для онлайн-записи")} data-invalid-link={gettext("Введите ссылку с http:// или https://")}>
+        <strong>{gettext("Описание для онлайн-записи")}</strong>
+        <div class="admin-actions" role="toolbar" aria-label={gettext("Форматирование текста")}>
+          <SaladUI.Button.button :for={{command, label} <- [{"heading",gettext("Заголовок")},{"toggleBold",gettext("Жирный")},{"toggleItalic",gettext("Курсив")},{"toggleBulletList",gettext("Список")},{"toggleOrderedList",gettext("Нумерованный список")},{"toggleBlockquote",gettext("Цитата")},{"link",gettext("Ссылка")}]} type="button" class="work-button work-outline" data-format={command}>{label}</SaladUI.Button.button>
+        </div>
+        <div data-link-panel hidden>
+          <SaladUI.Label.label><span>{gettext("Адрес ссылки")}</span><SaladUI.Input.input type="text" inputmode="url" /></SaladUI.Label.label>
+          <SaladUI.Button.button type="button" class="work-button work-outline" data-format="link">{gettext("Применить")}</SaladUI.Button.button>
+        </div>
+        <input type="hidden" name="public_description" value={@values["public_description"]} />
+        <div data-surface></div>
+      </div>
+      <p :if={@errors["public_description"]} role="alert" class="admin-error">{@errors["public_description"]}</p>
       <.branches name="branch_ids" label={gettext("Филиалы")} branches={@data.branches} selected={@values["branch_ids"]}/>
       <.field :if={!@pending && !(@member && @member.role == :owner)} id={@id <> "-role"} name="role" type="select" label={gettext("Роль")} value={@values["role"]}
         options={if(@member, do: [], else: [{gettext("Без доступа в кабинет"),"none"}]) ++ (for role <- if(@member, do: Permissions.editable_roles(), else: [:owner | Permissions.editable_roles()]), do: {role_label(role),to_string(role)})} error={@errors["role"]}/>

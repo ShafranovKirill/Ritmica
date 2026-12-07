@@ -233,7 +233,16 @@ defmodule Ritmica.Publication.PublishedForm do
         if item.id == id and offer.branch.id == branch, do: item
       end)
 
-    Ritmica.Access.found(result)
+    if field == :performer and result do
+      {:ok,
+       Map.put(
+         result,
+         :description_html,
+         Ritmica.Catalog.StaffDescription.html(result.public_description)
+       )}
+    else
+      Ritmica.Access.found(result)
+    end
   end
 
   defp catalog_entities(offers, key) do

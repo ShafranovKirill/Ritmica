@@ -74,12 +74,16 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert has_element?(
              view,
-             "#team-performer-#{anna.id} a[href$='team/#{anna.id}?branch=#{s.branch.id}']"
+             "#team-performer-#{anna.id} a[href*='team/#{anna.id}?branch=#{s.branch.id}']"
            )
 
-    render_click(element(view, "#dismiss_performer-#{anna.id}"))
-    assert has_element?(view, "#dismiss-staff-dialog", anna.name)
-    render_click(element(view, "#dismiss-staff-dialog button[phx-click=dismiss-staff]"))
+    {:ok, card, _} =
+      view |> element("#open-performer-#{anna.id}") |> render_click() |> follow_redirect(conn)
+
+    render_click(element(card, "#staff-dismiss"))
+    assert has_element?(card, "#dismiss-staff-dialog", anna.name)
+    render_click(element(card, "#dismiss-staff-dialog button[phx-click=dismiss-staff]"))
+    {:ok, view, _} = live(conn, path)
     refute has_element?(view, "#team-performer-#{anna.id}")
     render_change(element(view, "#team-filters"), %{"team_status" => "dismissed"})
     assert has_element?(view, "#team-performer-#{anna.id}", "Уволен")
@@ -104,7 +108,11 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     conn = staff_conn(s.owner, "dismiss-conflict@example.test")
     {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/team")
-    render_click(element(view, "#dismiss_performer-#{person.id}"))
+
+    {:ok, view, _} =
+      view |> element("#open-performer-#{person.id}") |> render_click() |> follow_redirect(conn)
+
+    render_click(element(view, "#staff-dismiss"))
     render_click(element(view, "#dismiss-staff-dialog button[phx-click=dismiss-staff]"))
     assert has_element?(view, "#dismiss-staff-dialog [role=alert]")
 
@@ -122,9 +130,10 @@ defmodule Ritmica.StudioWorkplaceTest do
     person = performer(s)
     conn = staff_conn(s.owner, "assigner@example.test")
     team_path = "/admin/organizations/#{s.org.id}/network/team?branch=#{s.branch.id}"
-    {:ok, team, _} = live(conn, team_path)
 
-    team |> element("#edit_performer-#{person.id}") |> render_click()
+    {:ok, team, _} =
+      live(conn, "/admin/organizations/#{s.org.id}/network/team/#{person.id}?action=edit")
+
     team |> form("#editor-performer-#{person.id}", %{"role" => "admin"}) |> render_change()
 
     team
@@ -134,7 +143,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     })
     |> render_submit()
 
-    assert has_element?(team, "#team-performer-#{person.id}", "Ожидает принятия")
+    assert render(team) =~ "Ожидает принятия"
     {:ok, team, _} = live(conn, team_path)
     assert has_element?(team, "#team-performer-#{person.id}", "Администратор")
     refute has_element?(team, "a", "Назначить роль")
@@ -194,7 +203,10 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert {:ok, %{account_id: account}} = Workplace.authenticate(token, "staff")
     assert account == person.account_id
-    render_click(element(view, "#edit_performer-#{person.id}"))
+
+    {:ok, view, _} =
+      live(conn, "/admin/organizations/#{s.org.id}/network/team/#{person.id}?action=edit")
+
     edit = "#editor-performer-#{person.id}"
     assert has_element?(view, edit <> " input[name=email][value='staff-editor-new@example.test']")
 
@@ -235,9 +247,8 @@ defmodule Ritmica.StudioWorkplaceTest do
     conn = staff_conn(s.owner, "staff-branch-editor@example.test")
 
     {:ok, view, _} =
-      live(conn, "/admin/organizations/#{s.org.id}/network/team?branch=#{s.branch.id}")
+      live(conn, "/admin/organizations/#{s.org.id}/network/team/#{person.id}?action=edit")
 
-    render_click(element(view, "#edit_performer-#{person.id}"))
     editor = "#editor-performer-#{person.id}"
     # Model normal browser submission when every checkbox is unchecked.
     render_submit(element(view, editor), %{"branch_ids" => [""], "name" => "Тренер Петров"})
@@ -268,11 +279,11 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     conn = staff_conn(s.owner, "owner-standalone@example.test")
 
-    {:ok, view, _} =
-      live(conn, "/admin/organizations/#{s.org.id}/network/team?branch=#{s.branch.id}")
-
     edit = "#editor-access-#{member.id}"
-    render_click(element(view, "#edit_member-#{member.id}"))
+
+    {:ok, view, _} =
+      live(conn, "/admin/organizations/#{s.org.id}/network/team/members/#{member.id}?action=edit")
+
     render_submit(form(view, edit, %{"password" => "Replaced-staff-password!"}))
     refute has_element?(view, edit)
     assert {:ok, [%{account_id: nil}]} = Ritmica.Catalog.list_performers(s.owner.id, s.org.id)
@@ -284,7 +295,9 @@ defmodule Ritmica.StudioWorkplaceTest do
                "staff"
              )
 
-    render_click(element(view, "#edit_member-#{member.id}"))
+    {:ok, view, _} =
+      live(conn, "/admin/organizations/#{s.org.id}/network/team/members/#{member.id}?action=edit")
+
     render_change(form(view, edit, %{"role" => "performer"}))
     render_change(form(view, edit, %{"profile_id" => to_string(person.id)}))
     assert has_element?(view, edit <> " input[name=name][value='#{person.name}']")
@@ -547,11 +560,13 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert {:ok, [trainer]} = Ritmica.Catalog.list_performers(s.owner.id, org)
 
-    team |> element("#edit_performer-#{trainer.id}") |> render_click()
+    {:ok, team, _} =
+      live(conn, "/admin/organizations/#{org}/network/team/#{trainer.id}?action=edit")
+
     assignment = "#editor-performer-#{trainer.id}"
     team |> form(assignment, %{"branch_ids" => [to_string(branch)]}) |> render_submit()
 
-    assert render(team) =~ "Сохранено."
+    refute has_element?(team, assignment)
 
     invitation = %{
       "role" => "performer",
@@ -568,11 +583,17 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     refute has_element?(roles, "#invite_staff-trigger")
     refute render(roles) =~ "Назначения ролей"
-    team |> element("#edit_performer-#{trainer.id}") |> render_click()
+
+    {:ok, team, _} =
+      live(conn, "/admin/organizations/#{org}/network/team/#{trainer.id}?action=edit")
+
     team |> form(assignment, %{"role" => "performer"}) |> render_change()
     team |> form(assignment, invitation) |> render_submit()
     assert render(team) =~ "Ожидает принятия"
-    team |> element("#edit_performer-#{trainer.id}") |> render_click()
+
+    {:ok, team, _} =
+      live(conn, "/admin/organizations/#{org}/network/team/#{trainer.id}?action=edit")
+
     refute has_element?(team, assignment <> " input[name=email]")
 
     assert [_] =

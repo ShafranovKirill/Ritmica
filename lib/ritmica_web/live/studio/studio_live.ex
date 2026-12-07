@@ -99,7 +99,6 @@ defmodule RitmicaWeb.StudioLive do
      socket
      |> assign(
        params: params,
-       dismissal_error: nil,
        status: Phoenix.Flash.get(socket.assigns.flash, :info),
        scope: socket.assigns.scope + 1
      )
@@ -331,34 +330,6 @@ defmodule RitmicaWeb.StudioLive do
        to: NetworkWorkspace.path(data.org.id, :team, branch, query),
        replace: true
      )}
-  end
-
-  defp command(
-         "dismiss-staff",
-         _,
-         %{assigns: %{data: data, live_action: :network_team, params: params, actor: actor}} =
-           socket
-       ) do
-    target =
-      cond do
-        performer = id(params["dismiss_performer"]) -> {:performer, performer}
-        member = id(params["dismiss_member"]) -> {:member, member}
-        true -> nil
-      end
-
-    case target && Ritmica.Identity.dismiss_staff(actor, data.org.id, target) do
-      {:ok, _} ->
-        {:noreply,
-         socket
-         |> put_flash(:info, gettext("Сотрудник уволен."))
-         |> push_patch(to: dialog_path(data, params), replace: true)}
-
-      {:error, reason} ->
-        {:noreply, assign(socket, dismissal_error: reason)}
-
-      nil ->
-        {:noreply, socket}
-    end
   end
 
   defp command("filters", params, %{assigns: %{data: data, live_action: :settings}} = socket) do

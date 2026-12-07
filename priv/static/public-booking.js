@@ -560,11 +560,11 @@ import {positionMenu} from "./workplace/select-menu.js";
 
   function selectPerformer(back = selectService) {
     const rows = entity(matching({ignorePerformer: true}), "performer");
-    const buttons = rows.map(row => choice(row.name, null, "person", () => {
+    const buttons = rows.map(row => classicRow(row, "performer", "", "person", () => {
       performer = row;
       selected = [];
       next("performer");
-    }));
+    }, []));
     if (!booking.specific) buttons.unshift(choice(t("Любой специалист"), null, "person", () => {
       performer = {id: "any", name: t("Любой специалист")};
       selected = [];
@@ -1112,7 +1112,8 @@ import {positionMenu} from "./workplace/select-menu.js";
       description.textContent = "";
       try {
         const data = await api("/catalog?" + new URLSearchParams({detail: type, id, branch_id: branch.id}));
-        if (data.public_description) description.append(node("p", {}, [data.public_description]));
+        if (type === "performer" && data.description_html) description.innerHTML = data.description_html;
+        else if (data.public_description) description.append(node("p", {}, [data.public_description]));
       } catch {
         description.append(action(t("Повторить загрузку описания"), loadDescription));
       }
