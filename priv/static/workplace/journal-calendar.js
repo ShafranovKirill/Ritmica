@@ -284,8 +284,11 @@ export const journalCalendar = {
           if (event.extendedProps.scheduleBreak) return this.breakCard(event.extendedProps.scheduleBreak);
           if (event.display === "background") return this.slots.windowControl(event);
           if (event.display === "pointer") {
-            const starts = slotWallTime(event.start);
-            return `${starts.slice(11, 16)} +`;
+            const time = document.createElement("time");
+            time.textContent = slotWallTime(event.start).slice(11, 16);
+            const plus = document.createElement("span");
+            plus.textContent = "+";
+            return {domNodes: [time, plus]};
           }
           if (data.view !== "list") return this.gridCard(event);
           const props = event.extendedProps;

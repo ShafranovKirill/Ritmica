@@ -216,6 +216,11 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 .journal-calendar .ec-week-view .ec-header :is(.ec-col-head,.ec-col-group) { background-color: transparent; }
 .journal-calendar .ec-week-view { --journal-column-gap: clamp(4px, 1vw, 10px); }
 .journal-calendar .ec-time-grid.ec-week-view .ec-body .ec-day { position: relative; border-inline-end: 0; }
+/* The gutter masks the day background; cards end before it on their own layer. */
+.journal-calendar .ec-time-grid.ec-week-view .ec-body > .ec-events {
+  --ec-event-col-gap: var(--journal-column-gap);
+  z-index: 2;
+}
 .journal-calendar .ec-time-grid.ec-week-view .ec-day::after {
   content: ""; position: absolute; inset-block: 0; inset-inline-end: 0; width: var(--journal-column-gap);
   pointer-events: none; z-index: 1; background: var(--surface);
@@ -227,6 +232,9 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
   .journal-calendar .ec-week-view .journal-grid-entry > span { font-size: 10px; }
   .journal-calendar .ec-week-view .journal-card-header time { font-size: 9px; letter-spacing: -.03em; }
   .journal-calendar .ec-week-view .journal-event-end { display: none; }
+}
+@media (max-width:360px) {
+  .journal-calendar .ec-week-view { --journal-column-gap: 2px; }
 }
 
 .journal-week-nav {

@@ -1,14 +1,16 @@
 .journal-calendar .ec-pointer.journal-hidden-pointer { display:none; }
 .journal-calendar .ec-pointer.journal-free-pointer {
-  inline-size:100%; min-width:0; border:1px dashed var(--focus); border-radius:4px;
+  inline-size:calc(100% - var(--journal-column-gap, 0px)); min-width:0;
+  border:1px dashed var(--focus); border-radius:5px;
   background:var(--accent) !important; color:var(--primary-hover); font-weight:650;
-  display:flex; align-items:center; container-type:inline-size; padding-inline:0; overflow:hidden; z-index:2;
+  display:flex; align-items:center; container-type:inline-size; padding-inline:0; overflow:hidden;
 }
 .journal-free-pointer .ec-event-body {
-  font-size:clamp(9px, 26cqi, .8rem); font-variant-numeric:tabular-nums; white-space:nowrap; padding-inline:2px;
+  display:flex; flex-direction:row; gap:3px; padding-inline:2px;
+  font-size:clamp(9px, 26cqi, .8rem); font-variant-numeric:tabular-nums; white-space:nowrap;
 }
 @container (width < 36px) {
-  .journal-free-pointer .ec-event-body { padding-inline:0; letter-spacing:-.05em; }
+  .journal-free-pointer .ec-event-body { gap:0; padding-inline:0; letter-spacing:-.05em; }
 }
 body:has(dialog:modal) .journal-calendar { pointer-events:none; }
 body:has(dialog:modal) .journal-calendar .ec-pointer { display:none; }
@@ -33,7 +35,10 @@ body:has(dialog:modal) .journal-calendar .ec-pointer { display:none; }
 }
 .journal-save-result .work-inline-link { color:inherit; text-decoration:underline; }
 .journal-save-result button { border:0; color:inherit; background:none; font-size:1.2rem; }
-.journal-calendar .ec-time-grid .ec-event:has(.journal-grid-entry) { padding:0; border-radius:.5rem; overflow:hidden; }
+.journal-calendar .ec-time-grid .ec-event:has(.journal-grid-entry) {
+  padding:0; border-radius:.5rem; overflow:hidden;
+  box-shadow:0 0 0 1px color-mix(in srgb, var(--border) 65%, transparent);
+}
 .journal-grid-entry { display:flex; flex-direction:column; min-width:0; height:100%; overflow:hidden; color:var(--ink); }
 .journal-grid-entry .journal-event-title { padding:2px 5px; font-size:.8rem; line-height:1.2; overflow:hidden; overflow-wrap:anywhere; }
 .journal-card-header {
