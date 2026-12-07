@@ -85,6 +85,12 @@ export class JournalSlotPicker {
       };
       menu.append(action);
     }
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "ritmica-dialog-close";
+    close.setAttribute("aria-label", t("Закрыть"));
+    close.onclick = () => menu.hidePopover();
+    menu.append(close);
     const updateBooking = () => {
       const booking = menu.querySelector('[data-slot-action="booking"]');
       booking.disabled = !bookableStart(this.getData(), choices.length ? time.value : starts);

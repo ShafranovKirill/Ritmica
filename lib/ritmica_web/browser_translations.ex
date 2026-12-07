@@ -12,6 +12,7 @@ defmodule RitmicaWeb.BrowserTranslations do
     gettext_noop("Голубой"),
     gettext_noop("График"),
     gettext_noop("Действия свободного времени"),
+    gettext_noop("Закрыть"),
     gettext_noop("Запись"),
     gettext_noop("Мятный"),
     gettext_noop("Не удалось загрузить запись."),
