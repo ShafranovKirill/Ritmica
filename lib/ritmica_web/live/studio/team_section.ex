@@ -37,7 +37,7 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
 
   def load(actor, org) do
     with {:ok, team} <- Identity.team(actor, org),
-         {:ok, performers} <- Catalog.list_performers(actor, org),
+         {:ok, performers} <- Catalog.list_performers(actor, org, with_photos: true),
          {:ok, assignments} <- Catalog.performer_assignments(actor, org) do
       linked = MapSet.new(performers, & &1.account_id)
 

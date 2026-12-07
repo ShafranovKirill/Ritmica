@@ -15,6 +15,30 @@ defmodule Ritmica.WorkspaceCatalogTest do
   @endpoint RitmicaWeb.Endpoint
   setup do: capture_workplace_mail()
 
+  test "workspace directories render stored service and team photos" do
+    s = studio("workspace-photos")
+    org = s.org.id
+    actor = s.owner.id
+    person = performer(s)
+
+    photo =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9HxZkAAAAASUVORK5CYII="
+
+    assert {:ok, _} = Catalog.update_service(actor, org, s.service.id, %{photo_data: photo})
+    assert {:ok, _} = Catalog.update_performer(actor, org, person.id, %{photo_data: photo})
+
+    conn = staff_conn(s.owner, "workspace-photos-owner@example.test")
+    assert {:ok, network, _} = live(conn, NetworkWorkspace.path(org, :services, nil))
+    assert {:ok, branch, _} = live(conn, StudioLive.path(org, "services", s.branch.id))
+    assert {:ok, team, _} = live(conn, NetworkWorkspace.path(org, :team, nil))
+
+    for view <- [network, branch] do
+      assert has_element?(view, "#detail-service-#{s.service.id} img[src='#{photo}']")
+    end
+
+    assert has_element?(team, ".studio-row-portrait[src='#{photo}']")
+  end
+
   test "a shared edit and a local price change preserve the other branch and booked financial terms" do
     s = studio("workspace-shared-terms")
     org = s.org.id

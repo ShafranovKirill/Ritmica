@@ -30,7 +30,10 @@
       <% names = Map.new(@data.categories, &{&1.id, &1.name}) %>
       <ul class="studio-branch-list">
         <li :for={service <- @data.filtered} id={"detail-service-#{service.id}"}>
-          <div><strong>{service.name}</strong><span :if={!network && !service.owner_branch_id} class="work-hint">{gettext("Из сети")}</span><span class="work-hint">{names[service.category_id]} · {service.duration_minutes} {gettext("мин")}</span></div>
+          <div class="studio-row-with-photo">
+            <img :if={service.photo_data} class="studio-row-class" src={service.photo_data} alt="" width="84" height="56" loading="lazy" />
+            <div><strong>{service.name}</strong><span :if={!network && !service.owner_branch_id} class="work-hint">{gettext("Из сети")}</span><span class="work-hint">{names[service.category_id]} · {service.duration_minutes} {gettext("мин")}</span></div>
+          </div>
           <.link :if={!network && !service.owner_branch_id && Ritmica.Permissions.available?(@data.org, :network_catalog)}
             navigate={NetworkWorkspace.path(@data.org.id, :services, @data.branch.id, %{"service" => service.id})} class="work-inline-link">{gettext("Изменить в сети")}</.link>
           <.link :if={network || service.owner_branch_id} id={"edit-service-#{service.id}"} class="work-button work-outline"

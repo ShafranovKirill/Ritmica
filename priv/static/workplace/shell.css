@@ -220,6 +220,11 @@ ritmica-rail-toggle { display:inline-flex; flex:none; }
   overflow-wrap:anywhere;
 }
 .studio-staff-list > li > .work-button { grid-column:3; }
+.studio-branch-list li > .studio-row-with-photo { display:flex; align-items:center; gap:.625rem; min-width:0; }
+.studio-row-with-photo > div { display:grid; gap:.2rem; min-width:0; }
+.studio-row-with-photo img { flex:none; display:block; object-fit:cover; border-radius:.5rem; }
+.studio-row-portrait { width:clamp(2rem, 8vw, 2.75rem); height:auto; aspect-ratio:4/5; }
+.studio-row-class { width:clamp(3.75rem, 14vw, 5.25rem); height:auto; aspect-ratio:3/2; }
 .studio-create-dialog { width:min(42rem,calc(100vw - 2rem)); max-height:calc(100dvh - 2rem); margin:auto; padding:clamp(1rem, 3vw, 2rem); overflow:auto; }
 .studio-time-zone > button { margin-top:.4rem; padding:.2rem 0; border:0; background:transparent; color:var(--muted); font:inherit; font-size:.85rem; cursor:pointer; }
 .studio-time-zone > button:hover { color:var(--ink); text-decoration:underline; }

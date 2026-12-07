@@ -2,9 +2,12 @@
   <p :if={@data.performers == [] && @data.standalone_members == [] && @data.standalone_invites == []} class="work-hint">{gettext("Сотрудников пока нет.")}</p>
   <ul class="studio-branch-list studio-staff-list">
     <li :for={person <- @data.performers}>
-      <div>
-        <strong>{person.name}</strong>
-        <p class="work-hint">{Enum.map_join(@data.assignments[person.id] || [], ", ", &row_name(@data.branches, &1))}</p>
+      <div class="studio-row-with-photo">
+        <img :if={person.photo_data} class="studio-row-portrait" src={person.photo_data} alt="" width="44" height="55" loading="lazy" />
+        <div>
+          <strong>{person.name}</strong>
+          <p class="work-hint">{Enum.map_join(@data.assignments[person.id] || [], ", ", &row_name(@data.branches, &1))}</p>
+        </div>
       </div>
       <% member = @data.members_by_account[person.account_id] %>
       <% pending = @data.pending_by_performer[person.id] %>

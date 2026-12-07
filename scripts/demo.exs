@@ -18,6 +18,8 @@ unless Mix.env() == :dev and Repo.config()[:database] == "ritmica_demo" and
          Repo.config()[:hostname] == "127.0.0.1",
        do: raise("Use scripts/demo.sh")
 
+Code.require_file("demo_sorella.exs", __DIR__)
+
 defmodule RitmicaDemo.Mail do
   def deliver(%{address: address, id: id, text: text})
       when address in [
@@ -449,6 +451,8 @@ slug = "ritmica-demo"
     RitmicaDemo.Fixtures.prepare(org)
 
     credential = Repo.get_by!(Workplace.Credential, address: "owner@example.test")
+    operator = Repo.get_by!(Workplace.Credential, address: "operator@example.test")
+    RitmicaDemo.Sorella.prepare(operator.account_id, credential.account_id)
 
     if is_nil(credential.verified_recovery_phone) do
       credential
