@@ -1769,7 +1769,7 @@ msgstr ""
 
 #: lib/ritmica_web/live/journal/new_journal_entry.html.heex:26
 #, elixir-autogen, elixir-format
-msgid "Выбрать поля"
+msgid "Нажмите здесь, чтобы закрепить расширенные поля"
 msgstr ""
 
 #: lib/ritmica_web/live/journal/journal_editor.html.heex:122
@@ -12038,4 +12038,9 @@ msgid "Права ролей"
 msgstr ""
 
 msgid "Назначить роль"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:16
+#, elixir-autogen, elixir-format
+msgid "Время и длительность"
 msgstr ""

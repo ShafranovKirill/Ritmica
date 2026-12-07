@@ -11,6 +11,7 @@
             <.field type="select" name="entry[performer]" label={gettext("Сотрудник")} required value={@form["performer"]}
               options={[{gettext("Выберите сотрудника"), ""} | Enum.map(people(@context), &{&1.name, &1.id})]} />
             <.field type="date" name="entry[day]" label={gettext("Дата")} value={@form["day"]} required />
+            <strong :if={@mode == "book"} class="appointment-time-label">{gettext("Время и длительность")}</strong>
             <div class="booking-clock">
               <.field type="time" name="entry[time]" label={gettext("Начало")} value={@form["time"]} required />
               <.field type="time" name="entry[end]" label={gettext("Окончание")} value={@form["end"]} required />
@@ -24,7 +25,7 @@
           </div>
           <div :if={@mode == "book"} class="appointment-pins">
             <strong>{gettext("Закреплённые поля")}</strong>
-            <SaladUI.Button.button :if={@pins == []} type="button" class="work-button work-outline" phx-click="panel" phx-value-panel="advanced" phx-target={@myself}>{gettext("Выбрать поля")}</SaladUI.Button.button>
+            <SaladUI.Button.button :if={@pins == []} type="button" class="work-button work-outline appointment-empty-pins" phx-click="panel" phx-value-panel="advanced" phx-target={@myself}>{gettext("Нажмите здесь, чтобы закрепить расширенные поля")}</SaladUI.Button.button>
             <.advanced_field :for={k <- @pins} field={k} form={@form} categories={@categories} color_mode={@context.journal_params["color"]} target={@myself} pinned />
           </div>
           <nav :if={@mode == "book"} class="appointment-nav" aria-label={gettext("Параметры записи")}>

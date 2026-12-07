@@ -1010,8 +1010,11 @@ msgstr "Select a date"
 msgid "Выбрать месяц"
 msgstr "Choose a month"
 
-msgid "Выбрать поля"
-msgstr "Choose fields"
+msgid "Нажмите здесь, чтобы закрепить расширенные поля"
+msgstr "Click here to pin additional fields"
+
+msgid "Время и длительность"
+msgstr "Time and duration"
 
 msgid "Выбрать свободное начало"
 msgstr "Choosing a free beginning"
