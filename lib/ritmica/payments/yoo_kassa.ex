@@ -3,6 +3,7 @@ defmodule Ritmica.Payments.YooKassa do
   @behaviour Ritmica.Payments.Provider
 
   alias Ritmica.Channels.HTTP
+  alias Ritmica.Mail.Crypto
 
   @url "https://api.yookassa.ru/v3/"
   @paths %{payment: "payments", refund: "refunds", receipt: "receipts"}
@@ -72,11 +73,40 @@ defmodule Ritmica.Payments.YooKassa do
   def valid_id?(id) when is_binary(id), do: Regex.match?(~r/\A[a-zA-Z0-9_-]{1,100}\z/, id)
   def valid_id?(_), do: false
 
-  defp auth(%{account_ref: account, secret_ref: ref}) do
+  def verify_shop(account, key, mode) do
+    http = Application.get_env(:ritmica, :yookassa_merchant_http, HTTP)
+
+    case http.get(@url <> "me", [HTTP.basic(account, key)]) do
+      {:ok, %{"account_id" => ^account, "status" => "enabled", "test" => test}}
+      when is_boolean(test) ->
+        if test == (mode == :test), do: :ok, else: {:error, :shop_mode_mismatch}
+
+      {:error, :provider_unavailable} ->
+        {:error, :provider_unavailable}
+
+      _ ->
+        {:error, :invalid_shop_credentials}
+    end
+  end
+
+  def seal_key(store, key), do: Crypto.seal(key_context(store), key)
+
+  def secret(%{encrypted_key: encrypted} = store) when is_binary(encrypted) do
+    Crypto.open(key_context(store), encrypted)
+  end
+
+  def secret(%{secret_ref: ref}) when is_binary(ref) do
     case System.get_env(ref) do
       nil -> {:error, :provider_not_configured}
       "" -> {:error, :provider_not_configured}
-      secret -> {:ok, HTTP.basic(account, secret)}
+      secret -> {:ok, secret}
     end
+  end
+
+  defp key_context(store),
+    do: "yookassa:#{store.organization_id}:#{store.account_ref}:#{store.mode}"
+
+  defp auth(store) do
+    with {:ok, key} <- secret(store), do: {:ok, HTTP.basic(store.account_ref, key)}
   end
 end

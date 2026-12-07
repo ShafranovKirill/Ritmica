@@ -22,7 +22,7 @@ defmodule RitmicaWeb.OperatorLive do
   defp localized_cabinet_fields(),
     do: [
       {"owner_name", gettext("Имя владельца"), "text"},
-      {"owner_email", gettext("Получатель приглашения"), "email"},
+      {"owner_email", gettext("Почта для входа"), "email"},
       {"branch_name", gettext("Название филиала"), "text"},
       {"time_zone", gettext("Часовой пояс"), "text"},
       {"branch_address", gettext("Адрес"), "text"}
@@ -49,7 +49,6 @@ defmodule RitmicaWeb.OperatorLive do
        values: %{},
        errors: %{},
        plan: nil,
-       selected_blocks: nil,
        blocks:
          Enum.map(
            Organization.block_keys(),
@@ -65,10 +64,12 @@ defmodule RitmicaWeb.OperatorLive do
      socket
      |> assign(
        params: params,
+       branch_values: %{},
+       access_method: "invite",
+       owner_access_form: %{},
        notice: nil,
        errors: %{},
-       plan: nil,
-       selected_blocks: nil
+       plan: nil
      )
      |> refresh()}
   end
@@ -83,17 +84,19 @@ defmodule RitmicaWeb.OperatorLive do
 
   defp command("start", _, %{assigns: %{live_action: :organizations, actor: actor}} = socket) do
     case Onboarding.start(actor) do
-      {:ok, draft} -> {:noreply, push_navigate(socket, to: "/operator/drafts/#{draft.id}")}
-      error -> outcome(socket, error)
+      {:ok, draft} ->
+        path = with_query("/operator/drafts/#{draft.id}", registry_context(socket.assigns.params))
+        {:noreply, push_navigate(socket, to: path)}
+
+      error ->
+        outcome(socket, error)
     end
   end
 
   defp command("search", %{"q" => term}, %{assigns: %{live_action: :organizations}} = socket)
        when is_binary(term) do
-    query =
-      URI.encode_query(%{q: String.slice(term, 0, 160), tab: list_tab(socket.assigns.params)})
-
-    {:noreply, push_patch(socket, to: "/operator?#{query}", replace: true)}
+    query = if term == "", do: %{}, else: %{q: String.slice(term, 0, 160)}
+    {:noreply, push_patch(socket, to: with_query("/operator", query), replace: true)}
   end
 
   defp command("validate-draft", params, %{assigns: %{data: %{draft: draft}}} = socket) do
@@ -101,7 +104,11 @@ defmodule RitmicaWeb.OperatorLive do
     result = Onboarding.validate_wizard(Map.merge(draft.data, values), min(draft.step, 3), :next)
 
     {:noreply,
-     assign(socket, values: Map.merge(draft.data, values), errors: AdminFields.errors(result))}
+     assign(socket,
+       values: Map.merge(draft.data, values),
+       access_method: access_method(params),
+       errors: AdminFields.errors(result)
+     )}
   end
 
   defp command(
@@ -111,15 +118,24 @@ defmodule RitmicaWeb.OperatorLive do
        ) do
     step = min(draft.step, 3)
     values = draft_values(draft, params)
-    socket = assign(socket, values: Map.merge(draft.data, values))
+
+    socket =
+      assign(socket, values: Map.merge(draft.data, values), access_method: access_method(params))
 
     if revision = AdminFields.id(raw) do
       result =
         case params["direction"] do
-          "finish" when step == 3 -> Onboarding.finish_wizard(actor, draft.id, revision, values)
-          "next" -> Onboarding.save_wizard(actor, draft.id, revision, step, :next, values)
-          "back" -> Onboarding.save_wizard(actor, draft.id, revision, step, :back, values)
-          _ -> Onboarding.save_wizard(actor, draft.id, revision, step, :stay, values)
+          "finish" when step == 3 ->
+            Onboarding.finish_wizard(actor, draft.id, revision, values, initial_password(params))
+
+          "next" ->
+            Onboarding.save_wizard(actor, draft.id, revision, step, :next, values)
+
+          "back" ->
+            Onboarding.save_wizard(actor, draft.id, revision, step, :back, values)
+
+          _ ->
+            Onboarding.save_wizard(actor, draft.id, revision, step, :stay, values)
         end
 
       editor_outcome(socket, result, "onboarding-step-#{step}")
@@ -176,11 +192,38 @@ defmodule RitmicaWeb.OperatorLive do
   end
 
   defp command(
+         "owner-access-method",
+         params,
+         %{assigns: %{live_action: :organization, data: %{tab: "access"}}} = socket
+       ) do
+    {:noreply, assign_owner_access_form(socket, params)}
+  end
+
+  defp command(
          "invite-owner",
          params,
-         %{assigns: %{actor: actor, data: %{organization: org, invitation: nil}}} = socket
+         %{
+           assigns: %{
+             actor: actor,
+             data: %{
+               organization: org,
+               tab: "access",
+               invitation: nil,
+               summary: %{owner_access: false}
+             }
+           }
+         } = socket
        ) do
-    outcome(socket, Identity.invite_first_owner(actor, org.id, params["email"], params["name"]))
+    result =
+      case initial_password(params) do
+        nil ->
+          Identity.invite_first_owner(actor, org.id, params["email"], params["name"])
+
+        password ->
+          Identity.create_first_owner(actor, org.id, params["email"], params["name"], password)
+      end
+
+    editor_outcome(assign_owner_access_form(socket, params), result, "operator-invite")
   end
 
   defp command(
@@ -192,24 +235,37 @@ defmodule RitmicaWeb.OperatorLive do
   end
 
   defp command(
-         "preview-blocks",
-         params,
-         %{assigns: %{actor: actor, data: %{organization: org}}} = socket
+         "toggle-block",
+         %{"block" => key} = params,
+         %{assigns: %{actor: actor, data: %{organization: org, tab: "blocks"}}} = socket
        ) do
-    blocks =
-      case params["blocks"] do
-        checked when is_list(checked) -> checked
-        _ -> []
+    case Organizations.toggle_block(actor, org.id, key, params["enabled"] == "on") do
+      {:ok, {:confirm, plan}} -> {:noreply, assign(socket, plan: plan, notice: nil)}
+      result -> outcome(socket, result)
+    end
+  end
+
+  defp command(
+         event,
+         params,
+         %{assigns: %{actor: actor, data: %{organization: org, tab: "new_branch"}}} = socket
+       )
+       when event in ["validate-branch", "create-branch"] do
+    attrs = Map.take(params, ~w(name address time_zone logo_data phone description))
+    socket = assign(socket, branch_values: attrs)
+
+    if event == "validate-branch" do
+      changes = Ritmica.Organizations.Branch.changeset(%Ritmica.Organizations.Branch{}, attrs)
+      {:noreply, assign(socket, errors: AdminFields.errors({:error, changes}))}
+    else
+      case Organizations.create_branch_for_operator(actor, org.id, attrs) do
+        {:ok, branch} ->
+          {:noreply,
+           push_patch(socket, to: branch_path(org.id, branch.id, socket.assigns.params))}
+
+        error ->
+          outcome(socket, error)
       end
-
-    socket = assign(socket, :selected_blocks, blocks)
-
-    case Organizations.preview_blocks(actor, org.id, blocks) do
-      {:ok, plan} ->
-        {:noreply, assign(socket, plan: Map.put(plan, :selected, blocks), notice: nil)}
-
-      error ->
-        outcome(socket, error)
     end
   end
 
@@ -230,7 +286,41 @@ defmodule RitmicaWeb.OperatorLive do
          |> assign(notice: gettext("Обязательства изменились. Рассчитайте изменения заново."))}
 
       result ->
-        outcome(socket, result)
+        outcome(assign(socket, plan: nil), result)
+    end
+  end
+
+  defp command(
+         "integration",
+         %{"provider" => provider} = params,
+         %{assigns: %{live_action: :integrations}} = socket
+       )
+       when provider in ["regru", "dadata"] do
+    case Ritmica.PlatformIntegrations.save(socket.assigns.actor, provider, params) do
+      {:ok, _} = result ->
+        outcome(push_event(socket, "integration:saved", %{provider: provider}), result)
+
+      error ->
+        outcome(socket, error)
+    end
+  end
+
+  defp command(
+         "change-subdomain",
+         %{"host" => host},
+         %{assigns: %{data: %{organization: org, tab: "domain"}}} = socket
+       ) do
+    case Ritmica.SiteAddresses.change_subdomain(socket.assigns.actor, org.id, host) do
+      {:ok, _} ->
+        {:noreply,
+         push_patch(socket, to: organization_tab(org.id, "overview", socket.assigns.params))}
+
+      {:error, reason} ->
+        {:noreply,
+         assign(socket,
+           values: Map.put(socket.assigns.values, "host", host),
+           errors: %{"host" => Ritmica.SiteAddresses.error_message(reason)}
+         )}
     end
   end
 
@@ -240,13 +330,34 @@ defmodule RitmicaWeb.OperatorLive do
 
   defp draft_values(draft, params) do
     case min(draft.step, 3) do
-      1 -> Map.take(params, ["name" | field_names(localized_contact_fields())])
-      2 -> Map.take(params, field_names(localized_cabinet_fields()))
-      3 -> %{"blocks" => Map.get(params, "blocks", [])}
+      1 ->
+        Map.take(params, ["name" | field_names(localized_contact_fields())])
+
+      2 ->
+        Map.take(params, field_names(localized_cabinet_fields()))
+
+      3 ->
+        %{
+          "blocks" => Map.get(params, "blocks", []),
+          "subdomain" => Map.get(params, "subdomain", draft.data["subdomain"] || "")
+        }
     end
   end
 
   defp field_names(fields), do: Enum.map(fields, &elem(&1, 0))
+
+  defp assign_owner_access_form(socket, params) do
+    assign(socket,
+      access_method: access_method(params),
+      owner_access_form: Map.take(params, ["name", "email"])
+    )
+  end
+
+  defp access_method(%{"access_method" => "password"}), do: "password"
+  defp access_method(_), do: "invite"
+
+  defp initial_password(%{"access_method" => "password"} = params), do: params["password"] || ""
+  defp initial_password(_), do: nil
 
   defp refresh(socket) do
     if authorized?(socket) do
@@ -264,10 +375,14 @@ defmodule RitmicaWeb.OperatorLive do
     match?({:ok, %{account_id: ^actor}}, Workplace.authenticate(token, "operator"))
   end
 
+  defp load(actor, :integrations, _) do
+    with {:ok, providers} <- Ritmica.PlatformIntegrations.status(actor),
+         do: {:ok, %{providers: providers}}
+  end
+
   defp load(actor, :organizations, params) do
     with {:ok, orgs} <- Organizations.operator_registry(actor),
-         {:ok, drafts} <- Onboarding.active(actor),
-         do: {:ok, %{orgs: filter(orgs, params), drafts: filter(drafts, params)}}
+         do: {:ok, %{orgs: filter(orgs, params)}}
   end
 
   defp load(actor, :draft, %{"id" => id}) do
@@ -281,7 +396,8 @@ defmodule RitmicaWeb.OperatorLive do
          {:ok, org} <- Organizations.get_for_operator(actor, id),
          {:ok, [summary]} <- Organizations.operator_registry(actor, id),
          {:ok, branches} <- Organizations.branches_for_operator(actor, id),
-         {:ok, invite} <- Identity.owner_invitation(actor, id) do
+         {:ok, invite} <- Identity.owner_invitation(actor, id),
+         {:ok, addresses} <- Ritmica.SiteAddresses.list(actor, id) do
       card =
         case Organizations.get_onboarding_card(actor, id) do
           {:ok, card} -> card
@@ -293,35 +409,47 @@ defmodule RitmicaWeb.OperatorLive do
           {key, card && Map.fetch!(card, String.to_existing_atom(key))}
         end)
 
+      owner_setup? = !summary.owner_access && !match?(%{accepted: true}, invite)
+      tab = organization_tab(params)
+      primary = Enum.find(addresses, & &1.primary)
+
+      target =
+        Enum.find(
+          addresses,
+          &(&1.host == "#{org.requested_site_slug}.#{Ritmica.SiteAddresses.public_domain()}")
+        )
+
+      address = target || primary || List.last(addresses)
+
       {:ok,
        %{
          organization: org,
          summary: summary,
+         address: address,
+         primary: primary,
          branches: branches,
+         branch: Enum.find(branches, &(&1.id == AdminFields.id(params["branch"]))),
          invitation: invite,
+         owner_setup?: owner_setup?,
          values: Map.put(values, "name", org.name),
          card: card,
          card_revision: if(card, do: Repo.revision(card), else: "new"),
-         tab: organization_tab(params)
+         tab: if(tab == "access" && !owner_setup?, do: "overview", else: tab)
        }}
     else
       _ -> {:error, :not_found}
     end
   end
 
-  defp organization_tab(%{"tab" => tab}) when tab in ~w(contacts access blocks), do: tab
-  defp organization_tab(_), do: "overview"
+  defp organization_tab(%{"tab" => tab})
+       when tab in ~w(contacts access blocks domain branches new_branch), do: tab
 
-  defp list_tab(%{"tab" => "drafts"}), do: "drafts"
-  defp list_tab(_), do: "organizations"
+  defp organization_tab(_), do: "overview"
 
   defp filter(rows, params) do
     query = params |> search_term() |> String.trim() |> String.downcase()
 
-    Enum.filter(
-      rows,
-      &String.contains?(String.downcase(&1.name || gettext("Новая организация")), query)
-    )
+    Enum.filter(rows, &String.contains?(String.downcase(&1.name), query))
   end
 
   defp editor_outcome(socket, result, id) do
@@ -334,7 +462,21 @@ defmodule RitmicaWeb.OperatorLive do
       {:noreply,
        socket
        |> refresh()
-       |> assign(notice: gettext("Сохранено."), errors: %{}, plan: nil, selected_blocks: nil)}
+       |> assign(notice: gettext("Сохранено."), errors: %{}, plan: nil)}
+
+  defp outcome(socket, {:error, reason})
+       when reason in [:invalid_address, :reserved_address, :address_unavailable] do
+    {:noreply,
+     assign(socket,
+       notice: nil,
+       errors: %{"subdomain" => Ritmica.SiteAddresses.error_message(reason)}
+     )}
+  end
+
+  defp outcome(socket, {:error, :weak_password}) do
+    message = gettext("Начальный пароль должен содержать минимум 12 символов.")
+    {:noreply, assign(socket, notice: nil, errors: %{"password" => message})}
+  end
 
   defp outcome(socket, {:error, reason} = error),
     do: {:noreply, assign(socket, notice: error_text(reason), errors: AdminFields.errors(error))}
@@ -343,8 +485,11 @@ defmodule RitmicaWeb.OperatorLive do
 
   defp error_text({:stale, _}), do: gettext("Данные изменились. Откройте актуальную версию.")
 
+  defp error_text(:invalid_settings),
+    do: gettext("Заполните все поля и проверьте настройку серверного ключа шифрования.")
+
   defp error_text(:already_invited),
-    do: gettext("Доступ владельца уже настроен. Обновите состояние.")
+    do: gettext("У организации уже есть владелец или приглашение.")
 
   defp error_text(_), do: gettext("Проверьте данные операции.")
 
@@ -357,23 +502,9 @@ defmodule RitmicaWeb.OperatorLive do
 
   defp id_param(_), do: {:error, :invalid_input}
 
-  defp invite_status(%{accepted: true}), do: gettext("Принято")
-  defp invite_status(%{expired: true}), do: gettext("Истекло")
-  defp invite_status(nil), do: gettext("Приглашение не выдано")
-  defp invite_status(_), do: gettext("Ожидает принятия")
-
-  defp registry_status(%{accepted_at: %DateTime{}}), do: gettext("Принято")
-  defp registry_status(%{invitation_id: nil}), do: gettext("Приглашение не выдано")
-
-  defp registry_status(%{expires_at: expires}) do
-    if DateTime.compare(expires, DateTime.utc_now()) == :gt,
-      do: gettext("Ожидает принятия"),
-      else: gettext("Истекло")
-  end
-
   defp delivery_status("pending"), do: gettext("В очереди")
   defp delivery_status("sending"), do: gettext("В обработке")
-  defp delivery_status("accepted"), do: gettext("Принято почтовым провайдером")
+  defp delivery_status("accepted"), do: gettext("Письмо передано почтовому провайдеру")
   defp delivery_status("unknown"), do: gettext("Результат отправки уточняется")
   defp delivery_status("delivered"), do: gettext("Доставлено")
   defp delivery_status("failed"), do: gettext("Ошибка отправки")
@@ -394,27 +525,28 @@ defmodule RitmicaWeb.OperatorLive do
   end
 
   defp registry_link(base, params) do
-    query =
-      if params["return_tab"] == "drafts", do: %{"tab" => "drafts"}, else: %{}
-
-    query =
-      case search_term(%{"q" => params["return_q"]}) do
-        "" -> query
-        term -> Map.put(query, "q", term)
-      end
-
-    with_query(base, query)
+    case search_term(%{"q" => params["return_q"]}) do
+      "" -> base
+      term -> with_query(base, %{"q" => term})
+    end
   end
 
   defp registry_context(params) do
     case search_term(params) do
       "" -> %{}
-      term -> %{"return_tab" => list_tab(params), "return_q" => term}
+      term -> %{"return_q" => term}
     end
   end
 
+  defp branch_path(org, branch, params),
+    do:
+      with_query(
+        "/operator/organizations/#{org}",
+        Map.merge(Map.take(params, ["return_q"]), %{"tab" => "branches", "branch" => branch})
+      )
+
   defp organization_tab(id, tab, params) do
-    query = params |> Map.take(~w(return_tab return_q)) |> Map.put("tab", tab)
+    query = params |> Map.take(["return_q"]) |> Map.put("tab", tab)
     with_query("/operator/organizations/#{id}", query)
   end
 

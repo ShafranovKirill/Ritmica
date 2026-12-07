@@ -38,3 +38,4 @@ export const StaffDescription = {
 };
 
 export { mountServicePhoto } from "./service-photo";
+export { showConfirmation } from "./shadcn/confirmation";

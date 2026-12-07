@@ -49,7 +49,8 @@ defmodule RitmicaWeb.AdminFields do
   attr(:hint_id, :string, default: nil)
 
   attr(:rest, :global,
-    include: ~w(min max step maxlength autocomplete inputmode placeholder list required accept)
+    include:
+      ~w(min max step maxlength autocomplete inputmode placeholder list required accept readonly)
   )
 
   def field(assigns) do
@@ -85,6 +86,20 @@ defmodule RitmicaWeb.AdminFields do
     |> Enum.take(2)
     |> Enum.map_join(&String.first/1)
     |> String.upcase()
+  end
+
+  attr(:id, :string, required: true)
+  attr(:method, :string, required: true)
+  attr(:error, :string, default: nil)
+
+  def new_login_fields(assigns) do
+    ~H"""
+    <.field id={@id <> "-method"} name="access_method" type="select" label={gettext("Способ входа")}
+      value={@method} options={[{gettext("Отправить ссылку на почту"), "invite"}, {gettext("Задать пароль"), "password"}]} />
+    <.field :if={@method == "password"} id={@id <> "-password"} name="password" type="password"
+      label={gettext("Начальный пароль (минимум 12 символов)")} autocomplete="new-password"
+      maxlength="512" required error={@error} />
+    """
   end
 
   def booking_price(minor, currency) do

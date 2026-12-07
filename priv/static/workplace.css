@@ -74,3 +74,25 @@ body.work-auth { display: block; padding: 0; min-height: 100vh; }
 }
 
 .ritmica-field-error { margin: 0; color: var(--error); font-size: .875rem; line-height: 1.4; }
+
+/* AlertDialog geometry shared with the server-rendered journal and staff confirmations. */
+.work-alert-popup, dialog#journal-move-confirm, #dismiss-staff-dialog .staff-confirm {
+  box-sizing:border-box; width:min(32rem,calc(100vw - 2rem)); max-height:calc(100dvh - 2rem);
+  overflow:auto; padding:1.5rem; border:1px solid var(--border); border-radius:.75rem;
+  background:var(--surface); color:var(--ink); box-shadow:0 12px 40px rgb(0 0 0 / 14%);
+}
+.work-alert-popup {
+  position:fixed; z-index:151; top:50%; left:50%; transform:translate(-50%,-50%);
+  display:grid; gap:1rem; outline:none;
+}
+.work-alert-overlay, dialog#journal-move-confirm::backdrop,
+#dismiss-staff-dialog .alert-dialog-content > div { background:rgb(0 0 0 / 12%); backdrop-filter:blur(2px); }
+.work-alert-overlay { position:fixed; z-index:150; inset:0; }
+.work-alert-popup :is(h2,p,dl,dd) { margin:0; }
+.work-alert-popup h2, dialog#journal-move-confirm h2 { font-size:1.125rem; font-weight:600; line-height:1.4; }
+.work-alert-popup p { color:var(--muted); white-space:pre-line; }
+.work-alert-popup dl > div { display:flex; justify-content:space-between; gap:1rem; }
+.work-alert-actions { display:flex; justify-content:flex-end; gap:.5rem; margin-top:.5rem; }
+@media (max-width:600px) {
+  .work-alert-actions, #journal-move-confirm footer { flex-direction:column-reverse; align-items:stretch; }
+}

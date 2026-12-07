@@ -157,6 +157,7 @@ defmodule RitmicaWeb.WorkplaceController do
 
   defp signed_in(conn, token) do
     purpose = purpose(conn)
+    conn = end_visit(conn)
     Workplace.revoke(get_session(conn, "workplace_#{purpose}"))
 
     path =
@@ -172,8 +173,49 @@ defmodule RitmicaWeb.WorkplaceController do
     |> redirect(to: path)
   end
 
-  def sign_out(conn, _) do
+  def enter_organization(conn, %{"org" => raw}) do
+    with {:ok, org} <- WorkplaceScope.id_param(raw),
+         {:ok, visit} <-
+           Workplace.enter_organization(get_session(conn, "workplace_operator"), org) do
+      conn = end_visit(conn)
+
+      conn
+      |> put_session("previous_staff", get_session(conn, "workplace_staff"))
+      |> put_session("workplace_visit", true)
+      |> put_session("workplace_staff", visit)
+      |> redirect(to: "/admin/organizations/#{org}/network")
+    else
+      {:error, :unauthenticated} -> redirect(conn, to: "/operator/sign-in")
+      _ -> send_resp(conn, 404, "")
+    end
+  end
+
+  def leave_organization(conn, _), do: conn |> end_visit() |> redirect(to: "/operator")
+
+  defp end_visit(conn) do
+    if get_session(conn, "workplace_visit") do
+      Workplace.revoke(get_session(conn, "workplace_staff"))
+
+      conn
+      |> put_session("workplace_staff", get_session(conn, "previous_staff"))
+      |> delete_session("previous_staff")
+      |> delete_session("workplace_visit")
+    else
+      conn
+    end
+  end
+
+  def sign_out(conn, params) do
+    if purpose(conn) == "staff" and get_session(conn, "workplace_visit") do
+      leave_organization(conn, params)
+    else
+      sign_out_account(conn)
+    end
+  end
+
+  defp sign_out_account(conn) do
     purpose = purpose(conn)
+    conn = end_visit(conn)
     Workplace.revoke(get_session(conn, "workplace_#{purpose}"))
 
     conn

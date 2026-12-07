@@ -49,6 +49,8 @@ defmodule Ritmica.Workplace do
 
     @primary_key {:digest, :binary, autogenerate: false}
     schema "workplace_sessions" do
+      field(:operator_digest, :binary, redact: true)
+      field(:organization_id, :id)
       field(:account_id, :id)
       field(:purpose, :string)
       field(:expires_at, :utc_datetime_usec)
@@ -482,6 +484,9 @@ defmodule Ritmica.Workplace do
       )
 
     case Repo.one(query) do
+      %Session{operator_digest: parent, account_id: actor} = session when not is_nil(parent) ->
+        if operator_visit(actor), do: {:ok, session}, else: {:error, :unauthenticated}
+
       %Session{account_id: actor} = session ->
         if eligible?(actor, purpose), do: {:ok, session}, else: {:error, :unauthenticated}
 
@@ -491,6 +496,65 @@ defmodule Ritmica.Workplace do
   end
 
   def authenticate(_, _), do: {:error, :unauthenticated}
+
+  # Each visit has a distinct, credential-free actor so concurrent operators and their
+  # regular staff sessions never share authority. The parent login bounds the visit.
+  def enter_organization(token, org) do
+    Repo.transact(fn ->
+      with {:ok, parent} <- authenticate(token, "operator"),
+           {:ok, _} <- Access.found(Repo.get(Ritmica.Organizations.Organization, org)),
+           {:ok, actor} <- Ritmica.Identity.create_account(%{name: "Администратор Ritmica"}),
+           visit = random_token(),
+           {:ok, _} <-
+             Repo.insert(%Session{
+               digest: session_digest(visit),
+               operator_digest: parent.digest,
+               organization_id: org,
+               purpose: "staff",
+               account_id: actor.id,
+               expires_at: parent.expires_at
+             }),
+           {:ok, _} <-
+             Audit.record(parent.account_id, org, "workplace.operator_entered", actor.id) do
+        {:ok, visit}
+      end
+    end)
+  end
+
+  def audit_actor(nil), do: nil
+
+  def audit_actor(actor) do
+    Repo.one(
+      from(s in Session,
+        join: parent in Session,
+        on: parent.digest == s.operator_digest,
+        where: s.account_id == ^actor and not is_nil(s.operator_digest),
+        select: parent.account_id
+      )
+    ) || actor
+  end
+
+  def operator_visit(actor) do
+    now = DateTime.utc_now()
+
+    Repo.one(
+      from(s in Session,
+        join: parent in Session,
+        on: parent.digest == s.operator_digest,
+        join: op in Account,
+        on: op.id == parent.account_id,
+        where:
+          s.account_id == ^actor and not is_nil(s.operator_digest) and op.operator and
+            is_nil(parent.revoked_at) and is_nil(s.revoked_at) and parent.expires_at > ^now and
+            s.expires_at > ^now,
+        select: %{
+          organization_id: s.organization_id,
+          operator_id: op.id,
+          parent_digest: parent.digest
+        }
+      )
+    )
+  end
 
   def revoke(token) when is_binary(token) and byte_size(token) == 43 do
     digest = session_digest(token)

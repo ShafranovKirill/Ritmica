@@ -1,10 +1,11 @@
 /* The calendar owns the available workspace. Its controls share one line. */
 .work-main:has(#work-journal) { max-width:none; padding:0; }
-#work-journal { --journal-inset:12px; --journal-calendar-height:calc(100dvh - 58px); }
-.journal-topline, .work-workspace > .admin-page-heading { min-height:56px; padding:8px 12px; }
+#work-journal { --journal-inset:12px; --journal-calendar-height:calc(100dvh - 52px - var(--journal-inset)); }
+.journal-topline, .work-workspace > .admin-page-heading { min-height:50px; padding:6px 12px; border-bottom:1px solid var(--border); }
 .journal-topline {
+  margin-bottom:var(--journal-inset);
   display:flex; align-items:center; gap:5px;
-  position:relative; z-index:5; color:var(--ink); background:var(--background);
+  position:relative; z-index:5; color:var(--ink);
 }
 .journal-topline :is(form,nav) { margin:0; }
 .journal-control,
@@ -100,6 +101,7 @@
 .journal-add-person { position:relative; }
 .journal-add-person > span { position:absolute; top:2px; right:3px; font-size:12px; font-weight:750; }
 .journal-topline-end { margin-left:auto; }
+.journal-topline-end #journal-sale-trigger { height:var(--header-action-height); }
 .journal-operations { display:flex; gap:5px; }
 .journal-operations-more { display:none; }
 @media (max-width:1199px) {
@@ -169,9 +171,9 @@ button.journal-staff-heading:is(:hover,:focus-visible) { background:var(--hover)
   .journal-topline, .work-workspace > .admin-page-heading { padding-inline:6px; }
 }
 @media (max-width:660px) {
-  .journal-topline, .work-workspace > .admin-page-heading { min-height:46px; padding:6px 4px; }
+  .journal-topline, .work-workspace > .admin-page-heading { min-height:45px; padding:5px 4px; }
   .journal-topline { flex-wrap:wrap; gap:4px 2px; }
-  #work-journal { --journal-inset:8px; --journal-calendar-height:calc(100dvh - 48px); }
+  #work-journal { --journal-inset:8px; --journal-calendar-height:calc(100dvh - 47px - var(--journal-inset)); }
   .journal-days,.journal-topline-end { flex-wrap:wrap; gap:2px; min-width:0; }
   .journal-control, .work-account-menu :is(.work-segments button, [data-work-signout] button) { min-height:30px; padding:3px 5px; font-size:.74rem; }
   .journal-icon-control { width:27px; padding:0; }

@@ -7,6 +7,11 @@ defmodule RitmicaWeb.StoresLive do
   import RitmicaWeb.FinanceLive, only: [message: 1]
   alias Ritmica.{Organizations, Payments, Workplace}
 
+  def path(org), do: "/admin/organizations/#{org}/network/settings/payments"
+
+  def available?(org),
+    do: :payments in org.enabled_blocks && Ritmica.Permissions.available?(org, :payment_stores)
+
   @impl true
   def mount(_, _, socket),
     do: {:ok, assign(socket, data: nil, draft: %{}, error: nil, field_errors: %{}, notice: nil)}
@@ -29,19 +34,20 @@ defmodule RitmicaWeb.StoresLive do
   end
 
   defp refresh(%{assigns: %{actor: actor, work_token: token, org: org}} = socket) do
-    case Workplace.authenticate(token, "operator") do
+    case Workplace.authenticate(token, "staff") do
       {:ok, %{account_id: ^actor}} ->
         with true <- is_integer(org),
-             {:ok, organization} <- Organizations.get_for_operator(actor, org),
-             {:ok, stores} <- Payments.stores(actor, org, :operator) do
-          assign(socket, data: %{org: organization, stores: stores})
+             {:ok, stores} <- Payments.stores(actor, org, :settings),
+             {:ok, organizations} <- Organizations.list_for_account(actor),
+             %{} = organization <- Enum.find(organizations, &(&1.id == org)) do
+          assign(socket, error: nil, data: %{org: organization, stores: stores})
         else
           {:error, reason} -> assign(socket, data: nil, error: message(reason))
-          false -> assign(socket, data: nil, error: message(:not_found))
+          _ -> assign(socket, data: nil, error: message(:not_found))
         end
 
       _ ->
-        socket |> assign(data: nil, draft: %{}) |> redirect(to: "/operator/sign-in")
+        socket |> assign(data: nil, draft: %{}) |> redirect(to: "/admin/sign-in")
     end
   rescue
     DBConnection.ConnectionError ->
@@ -58,18 +64,17 @@ defmodule RitmicaWeb.StoresLive do
         do: %{"mode" => "provider", "vat_code" => id(values["vat"])},
         else: %{"mode" => "manual"}
 
-    attrs = %{
-      provider: values["provider"],
-      account_ref: values["account_ref"],
-      secret_ref: values["secret_ref"],
-      mode: values["mode"],
-      receipt_settings: receipt
-    }
-
     write(
       socket,
-      Map.delete(values, "secret_ref"),
-      Payments.register_store(socket.assigns.actor, org.id, attrs)
+      Map.take(values, ~w(account_ref fiscal vat mode)),
+      Payments.connect_store(
+        socket.assigns.actor,
+        org.id,
+        values["account_ref"],
+        values["secret_key"],
+        values["mode"],
+        receipt
+      )
     )
   end
 
@@ -87,7 +92,7 @@ defmodule RitmicaWeb.StoresLive do
         write(
           socket,
           %{},
-          Payments.set_store_active(socket.assigns.actor, org.id, store.id, value == "true")
+          Payments.change_store_active(socket.assigns.actor, org.id, store.id, value == "true")
         )
     end
   end
@@ -97,25 +102,55 @@ defmodule RitmicaWeb.StoresLive do
   defp write(socket, _values, {:ok, _}),
     do:
       socket
+      |> push_event("admin:saved", %{id: "finance-register-store", reset: true})
       |> assign(notice: gettext("Операция сохранена."), error: nil, field_errors: %{}, draft: %{})
       |> refresh()
 
-  defp write(socket, values, {:error, %Ecto.Changeset{errors: errors}} = result) do
-    fields = RitmicaWeb.AdminFields.errors(result)
-
+  defp write(socket, values, {:error, %Ecto.Changeset{} = changeset}) do
     fields =
-      case errors[:account_ref] do
-        {_, opts} ->
-          if opts[:validation] == :format,
-            do: Map.put(fields, "account_ref", gettext("Введите от 1 до 30 цифр.")),
-            else: fields
-
-        _ ->
-          fields
-      end
+      if Enum.any?(changeset.errors, fn {_, {_, opts}} -> opts[:constraint] == :unique end),
+        do: %{"account_ref" => gettext("Магазин с этим shopId уже подключён.")},
+        else: RitmicaWeb.AdminFields.errors({:error, changeset})
 
     assign(socket, error: nil, field_errors: fields, notice: nil, draft: values)
   end
+
+  defp write(socket, values, {:error, reason})
+       when reason in [
+              :invalid_shop_input,
+              :invalid_shop_credentials,
+              :shop_mode_mismatch,
+              :invalid_fiscal_settings
+            ] do
+    {field, text} =
+      case reason do
+        :invalid_shop_input ->
+          if is_binary(values["account_ref"]) &&
+               Regex.match?(~r/\A[0-9]{1,30}\z/, values["account_ref"]),
+             do: {"secret_key", gettext("Проверьте секретный ключ и режим магазина.")},
+             else: {"account_ref", gettext("Введите от 1 до 30 цифр.")}
+
+        :invalid_shop_credentials ->
+          {"secret_key",
+           gettext("ЮKassa не подтвердила магазин. Проверьте shopId, ключ и статус магазина.")}
+
+        :shop_mode_mismatch ->
+          {"mode", gettext("Выберите режим, который указан в ЮKassa для этого магазина.")}
+
+        :invalid_fiscal_settings ->
+          {"vat", gettext("Введите код НДС от 1 до 12.")}
+      end
+
+    assign(socket, error: nil, field_errors: %{field => text}, notice: nil, draft: values)
+  end
+
+  defp write(socket, values, {:error, :provider_unavailable}),
+    do:
+      assign(socket,
+        error: gettext("ЮKassa недоступна. Повторите проверку позже."),
+        notice: nil,
+        draft: values
+      )
 
   defp write(socket, values, {:error, reason}),
     do: assign(socket, error: message(reason), field_errors: %{}, notice: nil, draft: values)

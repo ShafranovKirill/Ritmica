@@ -60,6 +60,48 @@ defmodule Ritmica.WorkScheduleTest do
     assert assert_patch(week) =~ "month=#{Date.add(studio.day, 7) |> Calendar.strftime("%Y-%m")}"
   end
 
+  test "one month, today and day editing use the selected branch and keep the schedule open" do
+    studio = studio("schedule-grid-editor")
+    person = performer(studio, "Сотрудник")
+    conn = staff_conn(studio.owner)
+    path = "/admin/organizations/#{studio.org.id}/branches/#{studio.branch.id}/work-schedule"
+    {:ok, view, _} = live(conn, path <> "?month=2028-02&staff=#{person.id}")
+    assert has_element?(view, "th[scope=colgroup]", "февраль 2028")
+    refute has_element?(view, "th[scope=colgroup]", "март")
+    assert has_element?(view, "#schedule-cell-#{person.id}-2028-02-29")
+
+    assert has_element?(view, "#schedule-period span.schedule-period-label", "февраль 2028")
+    refute has_element?(view, "#schedule-period [popovertarget]")
+    {:ok, view, _} = live(conn, path <> "?staff=#{person.id}")
+    today = Ritmica.Scheduling.Calendar.local_date(DateTime.utc_now(), studio.branch)
+    assert has_element?(view, "th[aria-current=date]", to_string(today.day))
+    target = "#schedule-cell-#{person.id}-#{today}"
+    view |> element(target) |> render_click()
+    assert has_element?(view, "#staff-schedule-dialog time[datetime='#{today}']")
+    view |> element("#staff-schedule-dialog button", "Отмена") |> render_click()
+    assert has_element?(view, target <> ".work-schedule-empty")
+    view |> element(target) |> render_click()
+    hours = %{"shifts" => %{"0" => %{"from" => "09:00", "to" => "15:00"}}}
+    view |> form("#staff-schedule-dialog form", hours) |> render_submit()
+    refute has_element?(view, "#staff-schedule-dialog")
+    assert has_element?(view, target <> ".work-schedule-shift", "6 ч")
+    view |> element(target) |> render_click()
+    assert has_element?(view, "#staff-schedule-dialog input[value='15:00']")
+    view |> element("#staff-schedule-dialog button", "+ Добавить перерыв") |> render_click()
+
+    view
+    |> form("#staff-schedule-dialog form", %{
+      "shifts" => %{"0" => %{"from" => "10:00", "to" => "14:00"}},
+      "breaks" => %{"0" => %{"from" => "12:00", "to" => "12:30"}}
+    })
+    |> render_submit()
+
+    assert has_element?(view, target, "3:30")
+    assert has_element?(view, ".work-schedule-person-total", "3 ч. 30 мин.")
+    {:ok, restored, _} = live(conn, path <> "?view=week&date=#{today}")
+    assert has_element?(restored, target, "3:30")
+  end
+
   defp staff_conn(account) do
     email = "work-schedule-#{System.unique_integer([:positive])}@example.test"
     assert {:ok, _} = Workplace.provision_address(account.id, email)

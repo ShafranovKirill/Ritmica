@@ -20,6 +20,8 @@ defmodule Ritmica.Payments do
     Transaction
   }
 
+  defdelegate connect_store(actor, org, account, key, mode, receipt), to: Settings
+  defdelegate change_store_active(actor, org, id, active), to: Settings
   defdelegate register_store(operator, org, attrs), to: Settings
   defdelegate set_store_active(operator, org, id, active), to: Settings
   defdelegate public_policies(org, service_ids), to: Settings

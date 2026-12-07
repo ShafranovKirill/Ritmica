@@ -32,14 +32,13 @@ defmodule RitmicaWeb.SiteLive.SiteReview do
     end
   end
 
-  def ready(%{org: org, revision: revision, page: page}, actor, org, revision, reason),
-    do: Publication.mark_ready(actor, org, page.id, revision, reason)
-
-  def ready(_, _, _, _, _), do: {:error, :publication_not_ready}
-
   def publish(%{org: org, revision: revision, key: key, page: page}, actor, org, revision) do
     expected = {:reviewed, page.version_id, page.primary_form_id, page.address}
-    Publication.publish(actor, org, page.id, revision, key, expected)
+
+    Ritmica.Repo.transact(fn ->
+      with {:ok, _} <- Publication.mark_ready(actor, org, page.id, revision, nil),
+           do: Publication.publish(actor, org, page.id, revision, key, expected)
+    end)
   end
 
   def publish(_, _, _, _), do: {:error, :publication_not_ready}

@@ -1,3 +1,4 @@
+import {installActionConfirmations, moduleConfirmation} from "./workplace/confirmation.js";
 import {installPhoneFields, preparePhone} from "./workplace/phone-field.js";
 import {serviceEditor} from "./workplace/service-editor.js";
 import {categoryOrder} from "./workplace/category-order.js";
@@ -35,6 +36,7 @@ document.addEventListener("invalid", event => {
 const csrf = document.querySelector("meta[name='csrf-token']")?.content;
 
 if (csrf) {
+  installActionConfirmations();
   // LiveView handles history traversal after the workplace has checked for an unsaved draft.
   window.addEventListener("popstate", guardJournalHistory, true);
   window.addEventListener("popstate", guardAdminHistory, true);
@@ -111,6 +113,56 @@ if (csrf) {
       }
     },
     hooks: {
+      ModuleConfirmation: moduleConfirmation,
+      ScheduleControls: {
+        mounted() {
+          this.adapt = () => {
+            const panel = this.el.querySelector("#schedule-filter-panel");
+            const compact = this.el.clientWidth < 840;
+            this.el.toggleAttribute("data-compact", compact);
+            if (compact && !panel.hasAttribute("popover")) panel.setAttribute("popover", "auto");
+            if (!compact && panel.hasAttribute("popover")) {
+              if (panel.matches(":popover-open")) panel.hidePopover();
+              panel.removeAttribute("popover");
+            }
+          };
+          this.panel = this.el.querySelector("#schedule-filter-panel");
+          this.onToggle = event => {
+            if (event.newState === "closed" && this.panel.hasAttribute("popover") &&
+                (document.activeElement === document.body || this.panel.contains(document.activeElement))) {
+              this.el.querySelector("#schedule-filter-toggle").focus();
+            }
+          };
+          this.panel.addEventListener("toggle", this.onToggle);
+          this.resize = new ResizeObserver(this.adapt);
+          this.resize.observe(this.el);
+          this.adapt();
+        },
+        updated() { this.adapt(); },
+        destroyed() {
+          this.resize.disconnect();
+          this.panel.removeEventListener("toggle", this.onToggle);
+        }
+      },
+      ScheduleGrid: {
+        mounted() {
+          this.revealToday = () => {
+            const date = this.el.querySelector("th[aria-current=date]");
+            if (!date) { this.el.scrollLeft = 0; return; }
+            const fixedWidth = this.el.querySelector("th[rowspan]").offsetWidth;
+            const offset = date.getBoundingClientRect().left - this.el.getBoundingClientRect().left;
+            this.el.scrollLeft += offset - fixedWidth - (this.el.clientWidth - fixedWidth - date.offsetWidth) / 2;
+          };
+          this.period = this.el.dataset.period;
+          this.revealToday();
+        },
+        updated() {
+          if (this.period !== this.el.dataset.period) {
+            this.period = this.el.dataset.period;
+            this.revealToday();
+          }
+        }
+      },
       JournalMoveConfirm: journalMoveConfirm,
       BookingEditor: bookingEditor,
       BookingStepOrder: bookingStepOrder,
@@ -132,6 +184,25 @@ if (csrf) {
       CommentDraft: commentDraft,
       Workplace: workplace,
       WorkspaceSwitcher: workspaceSwitcher,
+      IntegrationCredentials: {
+        mounted() {
+          this.handleEvent("integration:saved", ({provider}) => {
+            if (this.el.id === "integration-" + provider) this.el.reset();
+          });
+        }
+      },
+      AddressField: {
+        mounted() {
+          this.el.addEventListener("click", event => {
+            const option = event.target.closest("[data-address-choice]");
+            if (!option) return;
+            const input = this.el.querySelector("input");
+            input.value = option.dataset.addressChoice;
+            input.dispatchEvent(new Event("input", {bubbles: true}));
+            input.focus();
+          });
+        }
+      },
       AdminForms: adminForms,
       PublicationForms: publicationForms,
       PublicationWorkbench: publicationWorkbench,

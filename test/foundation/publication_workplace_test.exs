@@ -10,34 +10,25 @@ defmodule Ritmica.PublicationWorkplaceTest do
 
   setup do: capture_workplace_mail()
 
-  test "an owner requests a platform address before creating a form" do
-    alias Ritmica.SiteAddresses
-
-    s = studio("request-address")
+  test "operator manages only the subdomain, including via an old editor bookmark" do
+    s = studio("change-address")
     public!(s)
     org = s.org.id
-    editor = "/admin/organizations/#{org}/online-booking?tab=address"
+    conn = work_conn(s.operator, "address-operator@example.test", "operator")
+    {:ok, view, _} = live(conn, "/operator/organizations/#{org}/site/editor")
+    refute has_element?(view, "#publication-editor")
+    refute has_element?(view, "a", "Формы и оформление")
+    view |> element("#operator-change-domain") |> render_click()
+
+    assert render_submit(form(view, "#operator-domain", %{host: "www"})) =~
+             "используется платформой"
+
+    render_submit(form(view, "#operator-domain", %{host: "new-address"}))
+    assert render(view) =~ "new-address.ritmica.local"
     owner = staff_conn(s.owner, "address-owner@example.test")
-    {:ok, view, _} = live(owner, editor)
-
-    assert render_change(view, "check-address", %{"host" => " WWW "}) =~ "используется платформой"
-
-    assert render_change(view, "check-address", %{"host" => "New-Address"}) =~
-             "Доступен адрес https://new-address.ritmica.local"
-
-    assert render_submit(view, "request-address", %{"host" => " New-Address "}) =~
-             "Заявка на https://new-address.ritmica.local передана оператору"
-
-    assert {:ok, []} = SiteAddresses.list(s.operator.id, org)
-
-    operator = work_conn(s.operator, "address-operator@example.test", "operator")
-    {:ok, _, html} = live(operator, "/operator/organizations/#{org}/site")
-    assert html =~ "Владелец запросил https://new-address.ritmica.local"
-
-    admin = account("Reception")
-    grant(s.owner, s.org, admin, :admin, [s.branch])
-    assert {:error, :forbidden} = SiteAddresses.request_subdomain(admin.id, org, "replacement")
-    assert {:error, :forbidden} = SiteAddresses.claim(s.owner.id, org, :subdomain, "replacement")
+    {:ok, editor, _} = live(owner, "/admin/organizations/#{org}/online-booking?tab=address")
+    assert render(editor) =~ "new-address.ritmica.local"
+    refute has_element?(editor, "#publication-address-request")
   end
 
   test "published form and preview share the first step for service and performer scenarios" do
@@ -129,7 +120,7 @@ defmodule Ritmica.PublicationWorkplaceTest do
     assert html_response(get(owner, path <> live), 404)
   end
 
-  test "online booking publishes only the operator-reviewed owner revision and enforces iframe origins" do
+  test "online booking publishes only the owner-reviewed revision and enforces iframe origins" do
     alias Ritmica.{Organizations, Publication, SiteAddresses}
 
     s = studio("stage-six-publication")
@@ -140,9 +131,8 @@ defmodule Ritmica.PublicationWorkplaceTest do
     shift(s, trainer)
 
     owner = staff_conn(s.owner, "site-owner@example.test")
-    operator = work_conn(s.operator, "site-operator@example.test", "operator")
     editor = "/admin/organizations/#{org}/online-booking"
-    site = "/operator/organizations/#{org}/site"
+    site = editor <> "/release"
 
     {:ok, owner_view, _} = live(owner, editor)
 
@@ -151,39 +141,33 @@ defmodule Ritmica.PublicationWorkplaceTest do
 
     assert {:ok, %{revision: 1}} = Publication.preview(s.owner.id, org)
     owner_view |> render_patch(editor <> "?tab=preview")
-    assert render_submit(owner_view, "ready", %{"revision" => "1"}) =~ "Передано оператору"
+    assert render_submit(owner_view, "ready", %{"revision" => "1"}) =~ "Готово к выпуску"
 
-    {:ok, operator_view, _} = live(operator, site)
-
-    assert render_submit(operator_view, "claim", %{"kind" => "subdomain", "host" => s.org.slug}) =~
-             s.org.slug
-
-    assert {:ok, [address]} = SiteAddresses.list(actor, org)
-    render_click(operator_view, "verify", %{"id" => "#{address.id}"})
-    render_click(operator_view, "primary", %{"id" => "#{address.id}"})
-    assert render_click(operator_view, "review", %{}) =~ "Студия A"
+    {:ok, release_view, _} = live(owner, site)
+    {:ok, address} = SiteAddresses.change_subdomain(actor, org, s.org.slug)
+    {:ok, _} = SiteAddresses.verify(actor, org, address.id)
+    {:ok, _} = SiteAddresses.set_primary(actor, org, address.id)
+    assert render_click(release_view, "review", %{}) =~ "Студия A"
 
     render_patch(owner_view, editor)
 
     assert render_submit(owner_view, "save", %{"settings" => publication_settings("Студия B")}) =~
              "Черновик сохранён"
 
-    assert render_submit(operator_view, "publish", %{"revision" => "1"}) =~ "Данные изменились"
+    assert render_submit(release_view, "publish", %{"revision" => "1"}) =~ "Данные изменились"
     assert {:error, :not_found} = Publication.current(org)
 
-    {:ok, _, _} = live(operator, site <> "/editor?tab=theme")
-
     {:ok, %{revision: 3}} =
-      Publication.save_draft(actor, org, %{"origins" => ["https://studio.example"]}, 2)
+      Publication.save_draft(s.owner.id, org, %{"origins" => ["https://studio.example"]}, 2)
 
     assert {:ok, _} = Publication.mark_ready(s.owner.id, org, 3)
-    assert render_click(operator_view, "review", %{}) =~ "Студия B"
+    assert render_click(release_view, "review", %{}) =~ "Студия B"
     {:ok, draft} = Publication.preview(s.owner.id, org)
-    review = "/operator/organizations/#{org}/booking-preview/#{draft.id}?revision=3"
-    assert has_element?(operator_view, ~s(#site-reviewed iframe[src="#{review}"]))
-    assert html_response(get(operator, review), 200) =~ ~s(data-first-step="service")
+    review = "/admin/organizations/#{org}/booking-preview/#{draft.id}?revision=3"
+    assert has_element?(release_view, ~s(#site-reviewed iframe[src="#{review}"]))
+    assert html_response(get(owner, review), 200) =~ ~s(data-first-step="service")
 
-    assert render_submit(operator_view, "publish", %{"revision" => "3"}) =~
+    assert render_submit(release_view, "publish", %{"revision" => "3"}) =~
              "Версия 1 опубликована"
 
     path = Publication.permanent_path(s.org.slug)
@@ -244,12 +228,12 @@ defmodule Ritmica.PublicationWorkplaceTest do
     assert journal_html =~ "Мой график"
     assert journal_html =~ "Публичный клиент"
 
-    assert render_click(operator_view, "unpublish", %{}) =~ "Форма снята с публикации"
+    assert render_click(release_view, "unpublish", %{}) =~ "Форма снята с публикации"
     assert html_response(build_conn() |> put_req_header("accept", "text/html") |> get(path), 404)
 
-    assert render_click(operator_view, "version-preview", %{"id" => "#{version}"}) =~ "Студия B"
+    assert render_click(release_view, "version-preview", %{"id" => "#{version}"}) =~ "Студия B"
 
-    assert render_click(operator_view, "rollback", %{"id" => "#{version}"}) =~
+    assert render_click(release_view, "rollback", %{"id" => "#{version}"}) =~
              "Версия восстановлена"
 
     assert html_response(build_conn() |> put_req_header("accept", "text/html") |> get(path), 200) =~
@@ -307,10 +291,16 @@ defmodule Ritmica.PublicationWorkplaceTest do
     {:ok, _} = SiteAddresses.set_primary(operator, org, address.id)
 
     render_patch(view, selected <> "&tab=preview")
-    assert render_submit(view, "ready", %{"revision" => "2"}) =~ "Передано оператору"
+    assert render_submit(view, "ready", %{"revision" => "2"}) =~ "Готово к выпуску"
 
-    operator_conn = work_conn(s.operator, "forms-operator@example.test", "operator")
-    {:ok, release, _} = live(operator_conn, "/operator/organizations/#{org}/site?form=#{page.id}")
+    release_path = editor <> "/release?form=#{page.id}"
+
+    {:ok, release, _} =
+      view
+      |> element("a[href='#{release_path}']")
+      |> render_click()
+      |> follow_redirect(owner, release_path)
+
     assert render_click(release, "review") =~ "Арбат"
     assert render_submit(release, "publish", %{"revision" => "2"}) =~ "Версия 1 опубликована"
 

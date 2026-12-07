@@ -3,12 +3,12 @@ defmodule RitmicaWeb.Disclosure do
 
   alias SaladUI.Accordion
 
-  attr :class, :any, default: nil
-  attr :trigger_class, :string, default: nil
-  attr :open, :boolean, default: false
-  attr :rest, :global
-  slot :title, required: true
-  slot :inner_block, required: true
+  attr(:class, :any, default: nil)
+  attr(:trigger_class, :string, default: nil)
+  attr(:open, :boolean, default: false)
+  attr(:rest, :global)
+  slot(:title, required: true)
+  slot(:inner_block, required: true)
 
   def section(assigns) do
     ~H"""

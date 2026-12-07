@@ -37,42 +37,20 @@ defmodule Ritmica.SiteAddresses do
     end)
   end
 
-  def check_subdomain(actor, org, requested) do
-    Access.run_in_block(actor, org, :manage, :online_booking, fn _ ->
-      available_subdomain(org, requested)
-    end)
-  end
-
-  def request_subdomain(actor, org, requested) do
-    Repo.transact(fn ->
-      with {:ok, organization} <- Organizations.lock(org),
-           {:ok, _} <- Access.authorize(actor, org, :manage),
-           :ok <- online(organization),
-           {:ok, host} <- host(:subdomain, requested),
-           :ok <- lock_host(host),
-           {:ok, _} <- available_subdomain(org, requested),
-           slug = normalize_label(requested),
-           {:ok, _} <- Repo.update(change(organization, requested_site_slug: slug)),
-           {:ok, _} <- Audit.record(actor, org, "site_address.requested", nil) do
-        {:ok, host}
-      end
-    end)
-  end
-
-  defp available_subdomain(org, requested) do
-    with {:ok, host} <- host(:subdomain, requested),
-         :ok <- available_legacy_address(:subdomain, requested, org) do
-      case Repo.get_by(__MODULE__, host: host) do
-        nil -> {:ok, host}
-        %__MODULE__{organization_id: ^org} -> {:ok, host}
-        _ -> {:error, :address_unavailable}
-      end
-    end
-  end
-
   def list(actor, org) when is_integer(org) do
     Access.run_operator(actor, fn ->
       {:ok, Repo.all(from(a in __MODULE__, where: a.organization_id == ^org, order_by: a.id))}
+    end)
+  end
+
+  def change_subdomain(actor, org, label) do
+    Access.run_operator(actor, fn ->
+      with {:ok, organization} <- Organizations.lock(org),
+           {:ok, address} <- claim(actor, org, :subdomain, label),
+           {:ok, _} <-
+             Repo.update(change(organization, requested_site_slug: normalize_label(label))) do
+        if ready?(address), do: set_primary(actor, org, address.id), else: {:ok, address}
+      end
     end)
   end
 
@@ -86,7 +64,8 @@ defmodule Ritmica.SiteAddresses do
            :ok <- available_legacy_address(kind, requested, org) do
         case Repo.get_by(__MODULE__, host: host) do
           %__MODULE__{organization_id: ^org, kind: ^kind} = address ->
-            {:ok, address}
+            with {:ok, _} <- Ritmica.SiteAddresses.RegRu.enqueue(actor, address),
+                 do: {:ok, address}
 
           nil ->
             claim_new(actor, org, kind, host)
@@ -147,6 +126,13 @@ defmodule Ritmica.SiteAddresses do
         error -> error
       end
     end)
+  end
+
+  defp expected_primary(org, {:requested, host}) do
+    case Repo.get!(Organization, org).requested_site_slug do
+      nil -> expected_primary(org, nil)
+      label -> if label <> "." <> public_domain() == host, do: :ok, else: {:error, :stale_address}
+    end
   end
 
   defp expected_primary(_, :any), do: :ok
@@ -222,6 +208,7 @@ defmodule Ritmica.SiteAddresses do
 
       {:ok, address} ->
         with {:ok, _} <- Audit.record(actor, org, "site_address.claimed", address.id),
+             {:ok, _} <- Ritmica.SiteAddresses.RegRu.enqueue(actor, address),
              do: {:ok, address}
 
       error ->
@@ -253,9 +240,20 @@ defmodule Ritmica.SiteAddresses do
   end
 
   defp ready?(%__MODULE__{ownership: :verified, dns: :verified, https: :verified}), do: true
+
+  defp ready?(%__MODULE__{kind: :subdomain}),
+    do: Application.get_env(:ritmica, :local_site_addresses, false)
+
   defp ready?(_), do: false
 
-  defp url(address), do: "https://#{address.host}/form"
+  defp url(address) do
+    if address.kind == :subdomain && Application.get_env(:ritmica, :local_site_addresses, false) do
+      "http://127.0.0.1:4000" <>
+        Publication.permanent_path(Repo.get!(Organization, address.organization_id).slug)
+    else
+      "https://#{address.host}/form"
+    end
+  end
 
   defp host(:subdomain, name) when is_binary(name) and byte_size(name) <= 253 do
     if String.valid?(name) do

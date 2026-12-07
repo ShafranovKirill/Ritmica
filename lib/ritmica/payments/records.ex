@@ -7,6 +7,7 @@ defmodule Ritmica.Payments.Store do
     field(:organization_id, :id)
     field(:provider, :string)
     field(:account_ref, :string)
+    field(:encrypted_key, :binary, redact: true)
     field(:secret_ref, :string, redact: true)
     field(:mode, Ecto.Enum, values: [:test, :live])
     field(:active, :boolean)

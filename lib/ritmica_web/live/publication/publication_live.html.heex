@@ -1,13 +1,12 @@
 <div id="publication-editor" class="admin-screen" phx-hook="AdminForms">
   <div class="work-shell">
     <RitmicaWeb.WorkplaceSidebar.sidebar
-      operator={@live_action == :operator}
       actor={@actor}
       work_token={@work_token}
-      organization={if @live_action == :staff && @data, do: @data.org}
-      branch={if @live_action == :staff && @data, do: @data.branch}
-      branches={if @live_action == :staff && @data, do: @data.branches, else: []}
-      section={if @live_action == :operator, do: :organizations, else: :publication}
+      organization={@data && @data.org}
+      branch={@data && @data.branch}
+      branches={if @data, do: @data.branches, else: []}
+      section={:publication}
     />
     <div class="work-workspace">
       <RitmicaWeb.AdminFields.page_header :if={@data} heading_id="publication-title" title={if @data.page, do: @data.page.name, else: gettext("Онлайн-запись")}>
@@ -18,11 +17,7 @@
           </SaladUI.Badge.badge>
           <.link
             class="work-inline-link"
-            navigate={
-              if @live_action == :operator,
-                do: "/operator/organizations/#{@data.org.id}/site" <> if(@data.form_id, do: "?form=#{@data.form_id}", else: ""),
-                else: "/admin/organizations/#{@data.org.id}"
-            }
+            navigate={"/admin/organizations/#{@data.org.id}/network/settings"}
           >
             {gettext("К организации")}
           </.link>
@@ -34,6 +29,7 @@
         <div :if={@data} class="admin-stack">
           <% section = tab(@data, @tab, @live_action)
              adjacent_preview = @data.editor && @data.page && section in ~w(scenario layout fields login theme) %>
+          <.link :if={@data.editor && @data.page} navigate={"/admin/organizations/#{@data.org.id}/online-booking/release?form=#{@data.page.id}"} class="work-button work-primary">{gettext("Публикация формы")}</.link>
           <SaladUI.Card.card class="work-card admin-card admin-stack publication-form-picker" aria-label={gettext("Формы записи")} role="region">
             <RitmicaWeb.Disclosure.section :if={@data.forms != []} id={"publication-form-list-#{@data.form_id}"} class="admin-detail" phx-hook="PublicationForms" data-copy-group>
               <:title>
@@ -129,13 +125,6 @@
             <div class="admin-stack publication-settings-pane" data-editor-pane>
           <SaladUI.Card.card :if={@live_action == :staff && @data.can_create && section == "address"} class="work-card admin-card admin-stack">
             <h2>{gettext("Адрес и публикация")}</h2>
-            <form id="publication-address-request" phx-change="check-address" phx-submit="request-address" class="admin-filters">
-              <.field name="host" label={gettext("Имя поддомена")} value={@data.org.requested_site_slug || @data.org.slug} maxlength="63" required phx-debounce="300" />
-              <span>.{SiteAddresses.public_domain()}</span>
-              <SaladUI.Button.button class="work-button work-primary">{gettext("Передать оператору")}</SaladUI.Button.button>
-            </form>
-            <p :if={assigns[:address_check]} role="status">{assigns[:address_check]}</p>
-            <p :if={@data.org.requested_site_slug} class="work-hint">{gettext("Запрошен адрес https://")}{@data.org.requested_site_slug}.{SiteAddresses.public_domain()}</p>
             <SaladUI.Card.card :for={address <- @data.addresses} class="admin-detail admin-card admin-stack" role="article">
               <strong>{address.host}<span :if={address.primary}> {gettext(" Основной")}</span></strong>
               <dl class="publication-checks">
@@ -144,7 +133,6 @@
                 </div>
               </dl>
             </SaladUI.Card.card>
-            <p :if={@data.page && @data.page.ready_revision} class="work-hint">{gettext("Ревизия")} {@data.page.ready_revision} {gettext("передана оператору.")}</p>
             <a :if={@data.published} class="work-inline-link" href={@data.published.url} target="_blank" rel="noopener">{gettext("Открыть как клиент")}</a>
           </SaladUI.Card.card>
 
@@ -658,30 +646,28 @@
               <.toggle name="settings[analytics_enabled]" label={gettext("Измерять воронку после согласия клиента")} checked={@values["analytics_enabled"]} />
               <.toggle name="settings[metrica_enabled]" label={gettext("Передавать конверсии в Метрику организации после согласия клиента")} checked={@values["metrica_enabled"]} />
               <.toggle
-                :if={@live_action == :operator}
+
                 name="settings[branding]"
                 label={gettext("Показывать подпись Ritmica")}
                 checked={@values["branding"]}
               />
-              <p :if={@live_action == :operator} class="work-hint">
-                {gettext("Отключайте подпись после согласования со студией.")}
-              </p>
+
               <.field
-                :if={@live_action == :operator}
+
                 name="settings[origins]"
                 label={gettext("Разрешённые сайты для встраивания")}
                 type="textarea"
                 placeholder="https://studio.example"
                 value={@values["origins"]}
               />
-              <div :if={@live_action == :operator && @values["origins"] != ""} class="work-hint">
+              <div :if={@values["origins"] != ""} class="work-hint">
                 <% origins = parsed_origins(@values["origins"]) %>
                 <p :if={nil in origins}>{gettext("Укажите точные HTTPS-адреса сайтов с портом при необходимости.")}</p>
                 <p :if={origins != [] && nil not in origins}>{gettext("Будут сохранены")} {Enum.join(origins, ", ")}</p>
               </div>
             </SaladUI.Card.card>
             <SaladUI.Card.card
-              :if={@live_action == :operator}
+
               class="work-card admin-card admin-stack"
               hidden={section != "layout"}
             >
@@ -802,14 +788,14 @@
                   @data.page.ready_revision == @data.page.revision || @values != values(@data) ||
                     match?({:error, _}, @data.release_check)
                 }
-                phx-disable-with={gettext("Передаём…")}
+                phx-disable-with={gettext("Сохраняем…")}
               >
                 {gettext("Готово к публикации")}
               </SaladUI.Button.button>
               <SaladUI.Badge.badge variant="secondary" :if={@data.page.ready_revision == @data.page.revision} class="admin-tag">
                 {if @data.published && @data.published.draft_revision == @data.page.revision,
                   do: gettext("Ревизия опубликована"),
-                  else: gettext("Передано оператору")}
+                  else: gettext("Готово к выпуску")}
               </SaladUI.Badge.badge>
             </form>
           </SaladUI.Card.card>
@@ -912,7 +898,7 @@
                 :if={@embed != "button" && @data.published.content["origins"] == []}
                 class="work-alert"
               >
-                {gettext("Для встраивания оператору нужно разрешить адрес внешнего сайта.")}
+                {gettext("Добавьте адрес внешнего сайта в настройках встраивания.")}
               </p>
               <p :if={@embed == "modal" && @placement["trigger"] == "custom"} class="work-hint">
                 {gettext("Перенесите атрибуты")} <code>data-ritmica-open</code> {gettext("и")} <code>aria-haspopup</code> {gettext("на кнопку сайта. Оставьте код диалога и прямую ссылку.")}

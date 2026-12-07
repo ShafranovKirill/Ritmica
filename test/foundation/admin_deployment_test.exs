@@ -62,7 +62,7 @@ defmodule Ritmica.AdminDeploymentTest do
 
     assert {:error, {:stale, 2}} = Publication.publish(actor, org, 1, "stale")
     assert {:error, :publication_not_ready} = Publication.publish(actor, org, 2, "fresh")
-    assert {:error, :forbidden} = Publication.publish(owner, org, 2, "fresh")
+    assert {:error, :publication_not_ready} = Publication.publish(owner, org, 2, "fresh")
     assert {:ok, _} = Publication.mark_ready(owner, org, 2)
 
     assert {:ok, %{url: "https://available.ritmica.local/form"} = version} =

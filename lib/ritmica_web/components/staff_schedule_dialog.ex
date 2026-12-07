@@ -23,6 +23,7 @@ defmodule RitmicaWeb.StaffScheduleDialog do
 
   def title(:edit), do: gettext("Изменить рабочее время")
   def title(:cancel), do: gettext("Отмена рабочего дня")
+  def title(:add_day), do: gettext("Добавить рабочий день")
   def title(:add), do: gettext("Добавить рабочие дни")
   def title(:remove), do: gettext("Убрать рабочие дни")
   def title(:online), do: gettext("Время для онлайн-записи")
@@ -34,7 +35,7 @@ defmodule RitmicaWeb.StaffScheduleDialog do
       <header class="staff-dialog-heading">
         <div>
           <h2 id="staff-schedule-title">{title(@mode)}</h2>
-          <time :if={@mode in [:edit, :cancel, :online]} datetime={Date.to_iso8601(@day)}>{Calendar.strftime(@day, "%d.%m.%Y")}</time>
+          <time :if={@mode in [:edit, :add_day, :cancel, :online]} datetime={Date.to_iso8601(@day)}>{Calendar.strftime(@day, "%d.%m.%Y")}</time>
         </div>
         <SaladUI.Button.button type="button" aria-label={gettext("Закрыть")} data-group-close class="ritmica-dialog-close"
           phx-click="close" phx-target={@target}></SaladUI.Button.button>
@@ -53,7 +54,7 @@ defmodule RitmicaWeb.StaffScheduleDialog do
 
         <.calendar :if={@mode in [:add, :remove]} month={@month} target={@target} days={@days} working={@working} mode={@mode} />
 
-        <div :if={@mode in [:edit, :add]} class="staff-dialog-fields">
+        <div :if={@mode in [:edit, :add, :add_day]} class="staff-dialog-fields">
           <.intervals title={gettext("Рабочее время")} field="shifts" rows={@shifts} target={@target} conflict={shift_conflict(@error)} />
           <.intervals title={gettext("Перерывы")} field="breaks" rows={@breaks} target={@target} conflict={nil} />
         </div>
@@ -139,9 +140,9 @@ defmodule RitmicaWeb.StaffScheduleDialog do
           <SaladUI.Label.label class="work-field"><span>{gettext("До")}</span><SaladUI.Input.input type="time" name={"#{@field}[#{index}][to]"} value={row["to"]} required
             aria-invalid={if index == @conflict, do: "true"}
             aria-describedby={if index == @conflict, do: "staff-shift-conflict"} /></SaladUI.Label.label>
-          <SaladUI.Button.button :if={@field == "breaks" || length(@rows) > 1} type="button" class="journal-control journal-icon-control"
+          <SaladUI.Button.button :if={@field == "breaks" || length(@rows) > 1} type="button" variant="ghost" class="ritmica-dialog-close workdays-remove"
             aria-label={if @field == "breaks", do: gettext("Убрать перерыв"), else: gettext("Убрать интервал")}
-            phx-click="remove_interval" phx-value-field={@field} phx-value-index={index} phx-target={@target}>×</SaladUI.Button.button>
+            phx-click="remove_interval" phx-value-field={@field} phx-value-index={index} phx-target={@target}></SaladUI.Button.button>
         </div>
         <p :if={index == @conflict} id="staff-shift-conflict" role="alert" class="work-alert work-alert-error">
           {gettext("Эта смена пересекается с одной из предыдущих.")}

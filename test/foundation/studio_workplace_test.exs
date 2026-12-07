@@ -332,6 +332,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     render_click(element(view, "#add_performer-trigger"))
     editor = "#editor-performer-new"
     render_change(form(view, editor, %{"role" => "performer"}))
+    render_change(form(view, editor, %{"access_method" => "password"}))
 
     photo = File.read!("scripts/demo_assets/sorella/team/01.webp")
 

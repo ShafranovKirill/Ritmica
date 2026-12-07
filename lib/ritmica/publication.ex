@@ -204,7 +204,6 @@ defmodule Ritmica.Publication do
 
     with :ok <- online(organization),
          :ok <- expected(page, revision),
-         :ok <- authorize_settings(actor, page, content),
          {:ok, content} <- validate(content),
          content = Map.update!(content, "theme", &Ritmica.Customers.Phone.normalize_draft/1),
          :ok <- validate_branches(org, content),
@@ -324,8 +323,7 @@ defmodule Ritmica.Publication do
     do: Access.found(Repo.get_by(Version, id: version_id, form_id: page.id))
 
   def publish(actor, org) do
-    with :ok <- Access.operator(actor),
-         {:ok, %{revision: revision}} <- preview(actor, org) do
+    with {:ok, %{revision: revision}} <- preview(actor, org) do
       publish(actor, org, revision, "revision:#{revision}")
     end
   end
@@ -338,9 +336,8 @@ defmodule Ritmica.Publication do
   def publish(actor, org, form_id, revision, key, current)
       when is_integer(revision) and is_binary(key) and byte_size(key) in 1..120 do
     if String.valid?(key) and not String.contains?(key, <<0>>) do
-      Access.run_operator(actor, fn ->
-        with {:ok, organization} <- Organizations.lock(org),
-             :ok <- online(organization),
+      manage(actor, org, fn organization ->
+        with :ok <- online(organization),
              {:ok, page} <- get_page(org, form_id) do
           case Repo.get_by(Version,
                  form_id: page.id,
@@ -472,9 +469,8 @@ defmodule Ritmica.Publication do
   def rollback(actor, org, version_id), do: rollback(actor, org, nil, version_id)
 
   def rollback(actor, org, form_id, version_id, current \\ :any) when is_integer(version_id) do
-    Access.run_operator(actor, fn ->
-      with {:ok, organization} <- Organizations.lock(org),
-           :ok <- online(organization),
+    manage(actor, org, fn organization ->
+      with :ok <- online(organization),
            {:ok, _} <- SiteAddresses.ready_url(org),
            {:ok, page} <- get_page(org, form_id),
            :ok <- expected_version(page, current),
@@ -486,20 +482,19 @@ defmodule Ritmica.Publication do
   end
 
   def unpublish(actor, org, form_id \\ nil, current \\ :any) do
-    Access.run_operator(actor, fn ->
-      with {:ok, organization} <- Organizations.lock(org),
-           :ok <- online(organization),
+    manage(actor, org, fn organization ->
+      with :ok <- online(organization),
            {:ok, page} <- get_page(org, form_id),
            :ok <- expected_version(page, current),
            {:ok, _} <- Repo.update(change(page, version_id: nil)),
-           :ok <- close_catalog_if_unpublished(actor, org),
+           :ok <- close_catalog_if_unpublished(actor, organization),
            {:ok, _} <- Audit.record(actor, org, "publication.withdrawn", page.id) do
         {:ok, page.id}
       end
     end)
   end
 
-  defp close_catalog_if_unpublished(actor, org) do
+  defp close_catalog_if_unpublished(actor, %{id: org}) do
     if Repo.exists?(
          from(p in Page,
            where: p.organization_id == ^org and is_nil(p.archived_at) and not is_nil(p.version_id)
@@ -507,14 +502,13 @@ defmodule Ritmica.Publication do
        ) do
       :ok
     else
-      with {:ok, _} <- Organizations.set_catalog_public(actor, org, false), do: :ok
+      with {:ok, _} <- Organizations.set_form_visibility(actor, org, false), do: :ok
     end
   end
 
   def set_primary(actor, org, form_id) when is_integer(form_id) do
-    Access.run_operator(actor, fn ->
-      with {:ok, organization} <- Organizations.lock(org),
-           :ok <- online(organization),
+    manage(actor, org, fn organization ->
+      with :ok <- online(organization),
            {:ok, %{version_id: version}} when not is_nil(version) <- get_page(org, form_id),
            {:ok, _} <- Repo.update(change(organization, primary_form_id: form_id)),
            {:ok, _} <- Audit.record(actor, org, "publication.primary", form_id) do
@@ -560,7 +554,7 @@ defmodule Ritmica.Publication do
     org = organization.id
 
     with {:ok, address} <- SiteAddresses.ready_url(org),
-         {:ok, _} <- Organizations.set_catalog_public(actor, org, true),
+         {:ok, _} <- Organizations.set_form_visibility(actor, org, true),
          {:ok, _} <- Repo.update(change(page, version_id: version.id)),
          {:ok, _} <-
            Repo.update(
@@ -569,15 +563,6 @@ defmodule Ritmica.Publication do
          {:ok, _} <- Audit.record(actor, org, "publication.activated", version.id) do
       {:ok, %{version: version.id, url: PublishedForm.address_url(address, page)}}
     end
-  end
-
-  defp authorize_settings(actor, page, content) do
-    previous = Map.merge(@defaults, page.draft || %{})
-
-    if Map.take(previous, ~w(origins branding)) == Map.take(content, ~w(origins branding)) or
-         Access.operator(actor) == :ok,
-       do: :ok,
-       else: {:error, :forbidden}
   end
 
   defp validate_release(org, content) do

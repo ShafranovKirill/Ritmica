@@ -59,7 +59,7 @@
         save={&save_branch(@context.actor, &2.id, branch, &1)}
         validate={&Branch.changeset(branch, &1)}
       >
-        <.branch_fields branch={branch} values={values} errors={errors} default_zone={nil} />
+        <.branch_fields context={@context} branch={branch} values={values} errors={errors} default_zone={nil} />
       </.editor>
     </RitmicaWeb.Disclosure.section>
     <RitmicaWeb.AdminFields.create_dialog :if={@mode == :network_branches && @params["add_branch"] == "1"} id="branch-create-dialog"
@@ -72,7 +72,7 @@
         save={&save_branch(@context.actor, &2.id, nil, &1)}
         validate={&Branch.changeset(%Branch{}, &1)}
       >
-        <.branch_fields branch={nil} values={values} errors={errors}
+        <.branch_fields context={@context} branch={nil} values={values} errors={errors}
           default_zone={Enum.find_value(@data.branches, &(&1.default && &1.time_zone))} />
       </.editor>
     </RitmicaWeb.AdminFields.create_dialog>

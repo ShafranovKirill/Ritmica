@@ -227,6 +227,18 @@ msgstr "Address and HTTPS"
 msgid "Адрес и публикация"
 msgstr "Address and publication"
 
+msgid "Формы и оформление"
+msgstr "Forms and appearance"
+
+msgid "Поддомен Ritmica"
+msgstr "Ritmica subdomain"
+
+msgid "Адрес заканчивается на %{suffix}"
+msgstr "The address ends in %{suffix}"
+
+msgid "Настроить онлайн-запись"
+msgstr "Set up online booking"
+
 msgid "Адрес опубликованной формы"
 msgstr "Address of the published form"
 
@@ -1459,6 +1471,9 @@ msgstr "Access by the owner"
 
 msgid "Доступ владельца уже настроен. Обновите состояние."
 msgstr "Owner's access is set up. Update status."
+
+msgid "У организации уже есть владелец или приглашение."
+msgstr "The organization already has an owner or an invitation."
 
 msgid "Доступ отозван"
 msgstr "Access withdrawn"
@@ -2725,6 +2740,18 @@ msgstr "Staff settings"
 
 msgid "Начало"
 msgstr "Beginning"
+
+msgid "Способ входа"
+msgstr "Sign-in method"
+
+msgid "Отправить ссылку на почту"
+msgstr "Email an invitation link"
+
+msgid "Задать пароль"
+msgstr "Set a password"
+
+msgid "Создать доступ"
+msgstr "Grant access"
 
 msgid "Начальный пароль (минимум 12 символов)"
 msgstr "Initial password (minimum 12 characters)"
@@ -4231,6 +4258,9 @@ msgstr "Accepted"
 
 msgid "Принято почтовым провайдером"
 msgstr "Accepted by the postal provider"
+
+msgid "Письмо передано почтовому провайдеру"
+msgstr "Email handed off to the mail provider"
 
 msgid "Принято провайдером"
 msgstr "Accepted by the provider"
@@ -7352,3 +7382,148 @@ msgstr "Modules"
 
 msgid "Обзор"
 msgstr "Overview"
+
+msgid "Поддомен для онлайн-записи"
+msgstr "Online booking subdomain"
+
+msgid "Учётные данные сохранены"
+msgstr "Credentials saved"
+
+msgid "Учётные данные не заданы"
+msgstr "Credentials have not been set"
+
+msgid "Автоматическая настройка DNS включена."
+msgstr "Automatic DNS provisioning is enabled."
+
+msgid "Локальный режим. Поддомены резервируются только в базе Ritmica."
+msgstr "Local mode. Subdomains are reserved in the Ritmica database only."
+
+msgid "Логин REG.RU"
+msgstr "REG.RU username"
+
+msgid "Пароль API REG.RU"
+msgstr "REG.RU API password"
+
+msgid "API-ключ DaData"
+msgstr "DaData API key"
+
+msgid "Найти адрес"
+msgstr "Find address"
+
+msgid "Адрес не найден. Уточните запрос."
+msgstr "Address not found. Refine your search."
+
+msgid "Подсказки недоступны. Введите адрес вручную."
+msgstr "Suggestions are unavailable. Enter the address manually."
+
+msgid "Заполните все поля и проверьте настройку серверного ключа шифрования."
+msgstr "Complete all fields and check the server encryption key configuration."
+
+msgid "Интеграции"
+msgstr "Integrations"
+
+msgid "Локальный режим"
+msgstr "Local mode"
+
+msgid "Основной адрес"
+msgstr "Primary address"
+
+msgid "Ожидает подключения"
+msgstr "Pending connection"
+
+msgid "Сейчас работает"
+msgstr "Current address"
+
+msgid "Изменить поддомен"
+msgstr "Change subdomain"
+
+msgid "Задать поддомен"
+msgstr "Set subdomain"
+
+msgid "Поддомен организации"
+msgstr "Organization subdomain"
+
+msgid "Вернуться к оформлению"
+msgstr "Back to editor"
+
+msgid "Готово к выпуску"
+msgstr "Ready to publish"
+
+msgid "Черновик готов к выпуску."
+msgstr "Draft ready to publish."
+
+msgid "Поддомен ещё не подключён. Статус подключения доступен в настройках адреса."
+msgstr "The subdomain is not connected yet. Check its status in address settings."
+
+msgid "Добавьте адрес внешнего сайта в настройках встраивания."
+msgstr "Add the external site in the embed settings."
+
+msgid "Настраивать магазины ЮKassa организации"
+msgstr "Manage the organization’s YooKassa shops"
+
+msgid "Проверить и сохранить"
+msgstr "Verify and save"
+
+msgid "Подключение ЮKassa"
+msgstr "Connect YooKassa"
+
+msgid "Чтобы обновить ключ подключённого магазина, введите его shopId и новый ключ."
+msgstr "To replace a connected shop’s key, enter its shopId and the new key."
+
+msgid "Идентификатор магазина (shopId)"
+msgstr "Shop ID (shopId)"
+
+msgid "Секретный ключ ЮKassa"
+msgstr "YooKassa secret key"
+
+msgid "URL для уведомлений ЮKassa"
+msgstr "YooKassa notification URL"
+
+msgid "Правила оплаты и возвратов"
+msgstr "Payment and refund rules"
+
+msgid "Касса и платежи"
+msgstr "Checkout and payments"
+
+msgid "Проверьте секретный ключ и режим магазина."
+msgstr "Check the secret key and shop mode."
+
+msgid "ЮKassa не подтвердила магазин. Проверьте shopId, ключ и статус магазина."
+msgstr "YooKassa could not verify this shop. Check its shopId, key and status."
+
+msgid "Выберите режим, который указан в ЮKassa для этого магазина."
+msgstr "Select the mode configured for this shop in YooKassa."
+
+msgid "Введите код НДС от 1 до 12."
+msgstr "Enter a VAT code from 1 to 12."
+
+msgid "ЮKassa недоступна. Повторите проверку позже."
+msgstr "YooKassa is unavailable. Try verification again later."
+
+msgid "Магазин с этим shopId уже подключён."
+msgstr "This shopId is already connected."
+
+msgid "Перейти в %{name}"
+msgstr "Open %{name}"
+
+msgid "Открыть журнал филиала"
+msgstr "Open branch schedule"
+
+msgid "Панель администратора Ritmica"
+msgstr "Ritmica admin panel"
+
+#, elixir-format
+msgid "Отключить модуль «%{name}»?"
+msgstr "Disable the “%{name}” module?"
+
+msgid "Возвраты"
+msgstr "Refunds"
+
+msgid "Выбрано: %{count}"
+msgstr "Selected: %{count}"
+
+msgid "Архив"
+msgstr "Archive"
+
+msgid "Добавить рабочий день"
+msgstr "Add working day"

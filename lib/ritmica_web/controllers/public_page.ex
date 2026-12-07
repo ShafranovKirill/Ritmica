@@ -343,7 +343,7 @@ defmodule RitmicaWeb.PublicPage do
         <ul :if={@branches != []}>
           <li :for={branch <- @branches}>
             {branch.name}
-            <p :if={branch.address}>{branch.address}</p>
+            <p :if={branch.address}>{branch.address} · <a href={"https://yandex.ru/maps/?" <> URI.encode_query(%{text: branch.address})} target="_blank" rel="noopener noreferrer">{copy(@locale, "На карте", "View on map")}</a></p>
           </li>
         </ul>
       </dialog>

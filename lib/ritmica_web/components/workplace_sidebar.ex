@@ -50,6 +50,11 @@ defmodule RitmicaWeb.WorkplaceSidebar do
             )
         )
       )
+      |> assign(
+        :operator_visit,
+        assigns.organization && !assigns.operator &&
+          Ritmica.Workplace.operator_visit(assigns.actor)
+      )
       |> assign(:groups, nav_groups(assigns))
       |> assign(:current, current_section(assigns))
       |> assign(:calendar_date, calendar_date(assigns))
@@ -73,7 +78,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         <.link :if={!@organization} navigate={@home} class="work-brand" aria-label="Ritmica">
           <img src="/work-assets/brand/ritmica-graphite.svg" alt="" width="32" height="32" />
         </.link>
-        <SaladUI.Button.button type="button" variant="ghost" class="work-sidebar-toggle" data-sidebar-toggle aria-controls="work-sidebar-nav"
+        <SaladUI.Button.button type="button" variant="ghost" class="work-sidebar-toggle work-menu-toggle" data-sidebar-toggle aria-controls="work-sidebar-nav"
           aria-label={gettext("Развернуть или свернуть меню")} aria-expanded="false" data-tooltip={gettext("Развернуть или свернуть меню")}>
           <.icon name="panel-left" />
         </SaladUI.Button.button>
@@ -135,7 +140,12 @@ defmodule RitmicaWeb.WorkplaceSidebar do
             </.link>
           </nav>
         </div>
+        <form :if={@operator_visit} action="/operator/return" method="post" class="work-operator-return">
+          <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
+          <SaladUI.Button.button type="submit" class="work-button work-primary">{gettext("Панель администратора Ritmica")}</SaladUI.Button.button>
+        </form>
       </div>
+      <div class="work-sidebar-scroll">
       <ritmica-calendar :if={@branch && !@network} data-journal={@calendar_path || journal(@organization, @branch)} data-day={@calendar_date} data-week-start={@week_start}></ritmica-calendar>
       <nav class="work-sidebar-nav" id="work-sidebar-nav" aria-label={gettext("Рабочие разделы")}>
         <%= for {icon, title, links} <- @groups do %>
@@ -159,6 +169,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
             </div>
         <% end %>
       </nav>
+      </div>
       <.account_footer actor={@actor} org_id={@organization && @organization.id}
         role={if @organization, do: WorkplaceLayout.role_label(Ritmica.Permissions.profile(@organization), Map.get(@organization, :role_policies, %{})), else: if(@operator, do: WorkplaceLayout.role_label(:operator))}
         home={@home} />
@@ -241,7 +252,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   def rail_toggle(assigns) do
     ~H"""
     <ritmica-rail-toggle>
-      <SaladUI.Button.button type="button" variant="ghost" class="journal-control journal-icon-control"
+      <SaladUI.Button.button type="button" variant="ghost" class="work-menu-toggle"
         data-journal-rail aria-controls="work-sidebar-nav" aria-expanded="true"
         aria-label={gettext("Свернуть или развернуть меню")} data-tooltip={gettext("Боковое меню")}>
         <.icon name="panel-left" />
@@ -297,7 +308,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
          do: [{:network_report, overview, NetworkWorkspace.path(org.id, :overview, bid, params)}],
          else: []
        )},
-      {"layout-dashboard", gettext("Аналитика"),
+      {"chart-no-axes-column-increasing", gettext("Аналитика"),
        if(NetworkWorkspace.reports?(org),
          do:
            report_links(
@@ -308,7 +319,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
            ),
          else: []
        )},
-      {"building-2", branches,
+      {"map-pin", branches,
        [{:network_branches, branches, NetworkWorkspace.path(org.id, :branches, bid)}]},
       {"clipboard-list", services,
        [
@@ -324,9 +335,9 @@ defmodule RitmicaWeb.WorkplaceSidebar do
        ]},
       {"calendar-days", records,
        [{:network_records, records, NetworkWorkspace.path(org.id, :records, bid)}]},
-      {"users-round", customers,
+      {"book-user", customers,
        [{:network_customers, customers, NetworkWorkspace.path(org.id, :customers, bid)}]},
-      {"layers", loyalty,
+      {"gift", loyalty,
        if(NetworkWorkspace.loyalty?(org),
          do: [
            {:network_certificates, gettext("Сертификаты"),
@@ -342,7 +353,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
            ],
            else: []
          )},
-      {"settings-2", settings,
+      {"settings", settings,
        [{:network_settings, settings, NetworkWorkspace.path(org.id, :settings, bid)}]}
     ]
     |> Enum.reject(fn {_, _, links} -> links == [] end)
@@ -355,8 +366,8 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     [
       {"building-2", gettext("Организации"),
        [{:organizations, gettext("Организации"), "/operator"}]},
-      {"clipboard-list", gettext("Черновики подключения"),
-       [{:drafts, gettext("Черновики"), "/operator?tab=drafts"}]}
+      {"plug", gettext("Интеграции"),
+       [{:integrations, gettext("Интеграции"), "/operator/integrations"}]}
     ]
   end
 
@@ -396,15 +407,20 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     {analytics, payroll} = ReportWorkspace.navigation_sections(org)
 
     [
+      {"credit-card", gettext("Касса и платежи"),
+       if(org.role != :owner && RitmicaWeb.StoresLive.available?(org),
+         do: [{:stores, gettext("Касса и платежи"), RitmicaWeb.StoresLive.path(org.id)}],
+         else: []
+       )},
       {"calendar-days", journal_title, [{:journal, journal_title, journal(org, branch)}]},
       {"layout-dashboard", gettext("Обзор дня"),
        if(branch && DayOverviewLive.available?(org),
          do: [{:day_overview, gettext("Обзор дня"), DayOverviewLive.path(org.id, bid)}],
          else: []
        )},
-      {"users-round", gettext("Клиенты"), clients ++ growth_links(crm, org.id, bid)},
+      {"book-user", gettext("Клиенты"), clients ++ growth_links(crm, org.id, bid)},
       {"clipboard-list", gettext("Услуги"), ServiceNavigation.links(org, branch)},
-      {"calendar-range", gettext("График работы"),
+      {"clock", gettext("График работы"),
        if(branch && org.role in [:owner, :admin],
          do: [
            {:work_schedule, gettext("График работы"),
@@ -412,20 +428,21 @@ defmodule RitmicaWeb.WorkplaceSidebar do
          ],
          else: []
        )},
-      {"calendar-days", gettext("Онлайн-запись"),
+      {"globe", gettext("Онлайн-запись"),
        if(PublicationLive.enabled?(org),
          do: [{:publication, gettext("Онлайн-запись"), PublicationLive.path(org.id, bid)}],
          else: []
        )},
-      {"clipboard-list", gettext("Лояльность"), loyalty_links(org, bid)},
-      {"list-checks", gettext("Финансы"),
+      {"gift", gettext("Лояльность"), loyalty_links(org, bid)},
+      {"wallet", gettext("Финансы"),
        finance_links(FinanceLive.finance_sections(org), org.id, bid)},
-      {"layout-dashboard", gettext("Аналитика"), report_links(analytics, org.id, bid, assigns)},
-      {"clipboard-list", gettext("Расчёт зарплат"), report_links(payroll, org.id, bid, assigns)},
-      {"list-checks", gettext("Реклама"),
+      {"chart-no-axes-column-increasing", gettext("Аналитика"),
+       report_links(analytics, org.id, bid, assigns)},
+      {"calculator", gettext("Расчёт зарплат"), report_links(payroll, org.id, bid, assigns)},
+      {"megaphone", gettext("Реклама"),
        growth_links(GrowthLive.advertising_sections(org), org.id, bid)},
       {"list-checks", gettext("Операции"), operations},
-      {"settings-2", gettext("Настройки"), settings}
+      {"settings", gettext("Настройки"), settings}
     ]
     |> Enum.map(fn {icon, title, links} ->
       visible =

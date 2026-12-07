@@ -1,3 +1,4 @@
+import {askConfirmation} from "./confirmation.js";
 import {t} from "./translations.js";
 import {clearDrafts, writeDraft} from "./comment-draft.js";
 import {syncJournalRail} from "./sidebar.js";
@@ -56,8 +57,6 @@ export const workplace = {
       if (event.target.matches("#visit-sheet, #new-booking-sheet")) {
         event.preventDefault();
         event.target.querySelector("[data-close-visit]").click();
-      } else if (event.target.id === "work-discard") {
-        this.discardNavigation = null;
       }
     };
 
@@ -93,19 +92,6 @@ export const workplace = {
     };
 
     this.submit = (event) => {
-      const confirmation = event.target.closest("#work-discard");
-      if (confirmation) {
-        event.preventDefault();
-        const navigate = this.discardNavigation;
-        this.discardNavigation = null;
-        confirmation.close();
-        if (event.submitter?.value === "discard" && navigate) {
-          this.panel?.querySelector("[data-draft]")?.dispatchEvent(new Event("work:discard"));
-          navigate();
-        }
-        return;
-      }
-
       if (!event.target.matches("[data-work-signout]")) return;
       try {
         for (const key of Object.keys(sessionStorage)) {
@@ -143,6 +129,7 @@ export const workplace = {
   },
 
   destroyed() {
+    this.discardPrompt?.abort();
     this.el.removeEventListener("journal:open", this.rememberCalendarOpener);
     this.el.removeEventListener("click", this.click);
     this.el.removeEventListener("cancel", this.cancel, true);
@@ -170,11 +157,22 @@ export const workplace = {
     }
   },
 
-  askToDiscard(navigate) {
-    const confirmation = this.el.querySelector("#work-discard");
-    if (confirmation.open) return;
-    this.discardNavigation = navigate;
-    confirmation.showModal();
+  async askToDiscard(navigate) {
+    if (this.discardPrompt) return;
+    const prompt = new AbortController();
+    this.discardPrompt = prompt;
+    try {
+      const approved = await askConfirmation(t("Выйти без сохранения?"), {
+        description:t("Изменения в комментарии будут потеряны."),
+        cancel:t("Продолжить редактирование"), action:t("Выйти без сохранения"), signal:prompt.signal
+      });
+      if (approved && this.panel?.isConnected && !prompt.signal.aborted) {
+        this.panel.querySelector("[data-draft]")?.dispatchEvent(new Event("work:discard"));
+        navigate();
+      }
+    } finally {
+      this.discardPrompt = null;
+    }
   },
 
   syncPanel() {
@@ -193,8 +191,7 @@ export const workplace = {
     } else if (previousId) {
       if (this.draftKey) writeDraft(this.draftKey, null);
       this.draftKey = null;
-      this.discardNavigation = null;
-      this.el.querySelector("#work-discard").close();
+      this.discardPrompt?.abort();
       const opener = this.opener || `open-visit-${previousId}`;
       this.opener = null;
       // The calendar may replace its events when the visit closes.

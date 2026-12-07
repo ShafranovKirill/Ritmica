@@ -1,10 +1,10 @@
 <div class="admin-screen" id="site-screen" phx-hook="AdminForms">
   <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} operator section={:organizations} />
+    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} organization={@data && @data.organization} section={:publication} />
     <div class="work-workspace">
-      <RitmicaWeb.AdminFields.page_header :if={@data} title={gettext("Сайт и публикация")}>
+      <RitmicaWeb.AdminFields.page_header :if={@data} title={gettext("Публикация формы")}>
         <:action>
-          <.link navigate={"/operator/organizations/#{@data.org}/site/editor" <> if(@data.page, do: "?form=#{@data.page.id}", else: "")} class="work-button work-outline">{gettext("Редактор онлайн-записи")}</.link>
+          <.link navigate={RitmicaWeb.PublicationLive.path(@data.org) <> if(@data.page, do: "?form=#{@data.page.id}", else: "")} class="work-inline-link">{gettext("Вернуться к оформлению")}</.link>
         </:action>
       </RitmicaWeb.AdminFields.page_header>
 
@@ -15,12 +15,10 @@
     </p>
 
     <section :if={@data} class="admin-stack">
-      <.link navigate={"/operator/organizations/#{@data.org}"} class="work-inline-link">{gettext("К организации")}</.link>
-
       <nav :if={@data.forms != []} class="admin-tabs" aria-label={gettext("Формы записи")}>
         <.link
           :for={form <- @data.forms}
-          patch={"/operator/organizations/#{@data.org}/site?form=#{form.id}"}
+          patch={"/admin/organizations/#{@data.org}/online-booking/release?form=#{form.id}"}
           aria-current={if @data.page && @data.page.id == form.id, do: "page"}
         >
           {form.name} <span :if={form.primary}>{gettext(" Основная")}</span>
@@ -38,7 +36,7 @@
             class="work-button work-outline"
             data-open-admin-dialog="publication-primary"
           >{gettext("Сделать основной")}</SaladUI.Button.button>
-          <RitmicaWeb.WorkplaceControls.dialog id="publication-primary" class="journal-sale-dialog admin-card admin-stack" aria-labelledby="publication-primary-title">
+          <RitmicaWeb.WorkplaceControls.dialog data-action-confirmation id="publication-primary" class="journal-sale-dialog admin-card admin-stack" aria-labelledby="publication-primary-title">
             <h3 id="publication-primary-title">{gettext("Сделать форму основной?")}</h3>
             <p>{gettext("В корне сайта будет открываться «")}{@data.page.name}».</p>
             <form method="dialog" class="admin-actions">
@@ -50,9 +48,9 @@
           <SaladUI.Input.input id="site-published-url" aria-label={gettext("Адрес опубликованной формы")} readonly value={@data.published.url} />
           <SaladUI.Button.button type="button" class="work-button work-outline" data-copy-field="site-published-url">{gettext("Скопировать")}</SaladUI.Button.button>
           <p class="work-hint" role="status" data-copy-feedback></p>
-          <a :if={@data.page.primary && @data.ready_url} class="work-inline-link" href={String.replace_suffix(@data.ready_url, "/form", "/")} target="_blank" rel="noopener">{gettext("Открыть корень сайта")}</a>
+          <a :if={@data.page.primary && @data.ready_url && !Application.get_env(:ritmica, :local_site_addresses, false)} class="work-inline-link" href={String.replace_suffix(@data.ready_url, "/form", "/")} target="_blank" rel="noopener">{gettext("Открыть корень сайта")}</a>
           <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-open-admin-dialog="publication-withdraw">{gettext("Снять с публикации")}</SaladUI.Button.button>
-          <RitmicaWeb.WorkplaceControls.dialog id="publication-withdraw" class="journal-sale-dialog admin-card admin-stack" aria-labelledby="publication-withdraw-title">
+          <RitmicaWeb.WorkplaceControls.dialog data-action-confirmation id="publication-withdraw" class="journal-sale-dialog admin-card admin-stack" aria-labelledby="publication-withdraw-title">
             <h3 id="publication-withdraw-title">{gettext("Снять форму с публикации?")}</h3>
             <p>{gettext("Прямая ссылка")} {@data.published.url} {gettext("и виджеты этой формы станут недоступны. Созданные визиты останутся в журнале.")}</p>
             <p :if={@data.page.primary}>{gettext("Корень сайта останется недоступным до назначения другой основной формы.")}</p>
@@ -63,44 +61,6 @@
           </RitmicaWeb.WorkplaceControls.dialog>
         </div>
         <p :if={!@data.published} class="work-hint">{gettext("Форма ещё не опубликована.")}</p>
-      </SaladUI.Card.card>
-
-      <SaladUI.Card.card class="work-card admin-card admin-stack">
-        <h2>{gettext("Адрес и HTTPS")}</h2>
-        <p :if={@data.requested_slug} class="work-hint">{gettext("Владелец запросил https://")}{@data.requested_slug}.{SiteAddresses.public_domain()}</p>
-        <form id="site-claim" phx-submit="claim" class="admin-filters">
-          <.field name="kind" label={gettext("Тип адреса")} type="select" options={[{gettext("Поддомен"), "subdomain"}, {gettext("Домен студии"), "custom"}]} />
-          <.field name="host" label={gettext("Адрес")} value={@data.suggested_slug} placeholder="studio.example" required maxlength="253" />
-          <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Добавляем…")}>{gettext("Зарезервировать")}</SaladUI.Button.button>
-        </form>
-        <p :if={@data.addresses == []} class="work-hint">{gettext("Добавьте адрес, чтобы проверить подключение.")}</p>
-        <SaladUI.Card.card :for={address <- @data.addresses} id={"site-address-#{address.id}"} class="admin-detail admin-card admin-stack" role="article">
-          <div class="admin-actions"><strong>{address.host}</strong><SaladUI.Badge.badge variant="secondary" :if={address.primary} class="admin-tag">{gettext("Основной")}</SaladUI.Badge.badge></div>
-          <dl class="publication-checks">
-            <div :for={{label, status} <- [{gettext("Владение"), address.ownership}, {"DNS", address.dns}, {"HTTPS", address.https}]}>
-              <dt>{label}</dt><dd>{SiteAddresses.status_label(status)}</dd>
-            </div>
-          </dl>
-          <p :if={address.kind == :custom && address.ownership != :verified} class="work-hint">
-            {gettext("Добавьте TXT")} <code>_ritmica-verification.{address.host}</code> {gettext("со значением")} <code>{address.verification_token}</code>.
-          </p>
-          <p :if={address.kind == :custom && Application.get_env(:ritmica, :site_dns_target)} class="work-hint">
-            {gettext("Направьте домен на")} <code>{Application.get_env(:ritmica, :site_dns_target)}</code> {gettext("и настройте HTTPS.")}
-          </p>
-          <div class="admin-actions">
-            <SaladUI.Button.button variant="outline" class="work-button work-outline" phx-click="verify" phx-value-id={address.id} phx-disable-with={gettext("Проверяем…")}>{gettext("Проверить подключение")}</SaladUI.Button.button>
-            <SaladUI.Button.button :if={!address.primary && ready_address?(address)} type="button" variant="outline" class="work-button work-outline" data-open-admin-dialog={"site-primary-#{address.id}"}>{gettext("Сделать основным")}</SaladUI.Button.button>
-          </div>
-          <RitmicaWeb.WorkplaceControls.dialog :if={!address.primary && ready_address?(address)} id={"site-primary-#{address.id}"} class="journal-sale-dialog admin-card admin-stack" aria-labelledby={"site-primary-title-#{address.id}"}>
-            <h3 id={"site-primary-title-#{address.id}"}>{gettext("Назначить основной адрес?")}</h3>
-            <p :if={@data.primary_host}>{gettext("Текущий адрес https://")}{@data.primary_host}/</p>
-            <p>{gettext("Новый адрес https://")}{address.host}/</p>
-            <form method="dialog" class="admin-actions">
-              <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Отменить")}</SaladUI.Button.button>
-              <SaladUI.Button.button type="button" class="work-button work-primary" phx-click="primary" phx-value-id={address.id}>{gettext("Подтвердить")}</SaladUI.Button.button>
-            </form>
-          </RitmicaWeb.WorkplaceControls.dialog>
-        </SaladUI.Card.card>
       </SaladUI.Card.card>
 
       <SaladUI.Card.card class="work-card admin-card admin-stack">
@@ -119,15 +79,10 @@
         <div :if={@site_review} id="site-reviewed" class="admin-stack">
           <p class="work-hint">{gettext("Проверяемая ревизия")} {@site_review.revision} {@site_review.page.url}</p>
           <div class="publication-preview">
-            <RitmicaWeb.BookingAppearance.preview org={@site_review.org} form={@site_review.page.id} name={@site_review.page.content["theme"]["name"] || @data.name} revision={@site_review.revision} role={:operator} />
+            <RitmicaWeb.BookingAppearance.preview org={@site_review.org} form={@site_review.page.id} name={@site_review.page.content["theme"]["name"] || @data.name} revision={@site_review.revision} role={:staff} />
           </div>
-          <form :if={@data.page && @data.page.revision == @site_review.revision && !@data.page.ready_revision} id="site-ready" phx-submit="ready" class="admin-filters">
-            <input type="hidden" name="revision" value={@site_review.revision} />
-            <.field name="reason" label={gettext("Основание согласования владельцем")} required maxlength="2000" />
-            <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Отметить готовность")}</SaladUI.Button.button>
-          </form>
-          <p :if={!@data.ready_url} class="work-hint">{gettext("Выберите основной адрес с пройденными проверками.")}</p>
-          <form :if={@data.ready_url && @data.page && @site_review.revision == @data.page.revision && @data.page.ready_revision == @site_review.revision}
+          <p :if={!@data.ready_url} class="work-hint">{gettext("Поддомен ещё не подключён. Статус подключения доступен в настройках адреса.")}</p>
+          <form :if={@data.ready_url && @data.page && @site_review.revision == @data.page.revision}
             id="site-publish" phx-submit="publish">
             <input type="hidden" name="revision" value={@site_review.revision} />
             <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Публикуем…")}>
@@ -150,13 +105,13 @@
           <h3>{gettext("Версия")} {@version_preview.number}</h3>
           <p :if={@version_preview.release_url} class="work-hint">{gettext("Адрес при выпуске")} {@version_preview.release_url}</p>
           <div class="publication-preview">
-            <RitmicaWeb.BookingAppearance.preview org={@version_preview.org} form={@version_preview.form_id} name={@version_preview.content["theme"]["name"] || @data.name} version={@version_preview.id} role={:operator} />
+            <RitmicaWeb.BookingAppearance.preview org={@version_preview.org} form={@version_preview.form_id} name={@version_preview.content["theme"]["name"] || @data.name} version={@version_preview.id} role={:staff} />
           </div>
           <div :if={@data.ready_url && (!@data.published || @data.published.id != @version_preview.id)}>
             <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-open-admin-dialog="publication-rollback">
               {gettext("Вернуть эту версию")}
             </SaladUI.Button.button>
-            <RitmicaWeb.WorkplaceControls.dialog id="publication-rollback" class="journal-sale-dialog admin-card admin-stack" aria-labelledby="publication-rollback-title">
+            <RitmicaWeb.WorkplaceControls.dialog data-action-confirmation id="publication-rollback" class="journal-sale-dialog admin-card admin-stack" aria-labelledby="publication-rollback-title">
               <h3 id="publication-rollback-title">{gettext("Вернуть версию")} {@version_preview.number}?</h3>
               <p>{gettext("Содержимое этой версии появится по адресу")} {@data.page.url}.</p>
               <form method="dialog" class="admin-actions">

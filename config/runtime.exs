@@ -1,6 +1,8 @@
 import Config
 
 if config_env() == :prod do
+  config :ritmica, :provision_dns, true
+
   if host = System.get_env("PHX_HOST") do
     config :ritmica,
       public_base_url: "https://" <> host,

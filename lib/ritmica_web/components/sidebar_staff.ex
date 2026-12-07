@@ -9,6 +9,7 @@ defmodule RitmicaWeb.SidebarStaff do
     "edit" => :edit,
     "cancel" => :cancel,
     "add" => :add,
+    "add_day" => :add_day,
     "remove" => :remove,
     "online" => :online
   }
@@ -121,7 +122,10 @@ defmodule RitmicaWeb.SidebarStaff do
       ) do
     a = socket.assigns
 
-    with %{id: pid} = person <- Enum.find(a.people, &(to_string(&1.id) == id)),
+    actor = a.actor
+
+    with {:ok, %{account_id: ^actor}} <- Workplace.authenticate(a.work_token, "staff"),
+         %{id: pid} = person <- Enum.find(a.people, &(to_string(&1.id) == id)),
          {:ok, mode} <- Map.fetch(@modes, mode),
          {:ok, day} <- parse_date(date),
          {:ok, rules} <- Scheduling.list_rules(a.actor, a.org, a.branch.id, pid) do
@@ -147,17 +151,24 @@ defmodule RitmicaWeb.SidebarStaff do
          mode: mode,
          selected_day: day,
          trigger:
-           if(trigger in ["staff-more-#{pid}", "journal-staff-#{pid}-#{day}"], do: trigger),
+           if(
+             trigger in [
+               "staff-more-#{pid}",
+               "journal-staff-#{pid}-#{day}",
+               "schedule-cell-#{pid}-#{day}"
+             ],
+             do: trigger
+           ),
          rules: rules,
          month: month,
          working: working_days(a.branch, rules, month),
          selected: MapSet.new(),
          shifts:
-           if(mode == :add || shifts == [],
+           if(mode in [:add, :add_day] || shifts == [],
              do: [%{"from" => "09:00", "to" => "18:00"}],
              else: shifts
            ),
-         breaks: if(mode == :add, do: [], else: intervals(effective, :break)),
+         breaks: if(mode in [:add, :add_day], do: [], else: intervals(effective, :break)),
          slots: slots,
          online: online,
          initial_online: online,
@@ -277,7 +288,12 @@ defmodule RitmicaWeb.SidebarStaff do
 
     with {:ok, %{account_id: ^actor}} <- Workplace.authenticate(a.work_token, "staff"),
          {:ok, day} <- save(a, pid) do
-      {:noreply, push_navigate(socket, to: staff_path(a.journal, pid, day, "week"))}
+      if a[:on_saved] do
+        send(self(), a.on_saved)
+        {:noreply, assign(socket, person: nil, notice: gettext("Сохранено."))}
+      else
+        {:noreply, push_navigate(socket, to: staff_path(a.journal, pid, day, "week"))}
+      end
     else
       {:error, :workday_conflict} ->
         {:noreply,
@@ -319,8 +335,12 @@ defmodule RitmicaWeb.SidebarStaff do
   end
 
   defp save(a, pid) do
-    days = if a.mode in [:edit, :cancel], do: [a.selected_day], else: MapSet.to_list(a.selected)
-    operation = if a.mode == :cancel, do: :remove, else: a.mode
+    days =
+      if a.mode in [:edit, :add_day, :cancel],
+        do: [a.selected_day],
+        else: MapSet.to_list(a.selected)
+
+    operation = Map.get(%{cancel: :remove, add_day: :add}, a.mode, a.mode)
 
     with {:ok, shifts} <- parse_intervals(if(operation == :remove, do: [], else: a.shifts)),
          {:ok, breaks} <- parse_intervals(if(operation == :remove, do: [], else: a.breaks)),
@@ -338,7 +358,8 @@ defmodule RitmicaWeb.SidebarStaff do
          do: {:ok, Enum.min(days, Date)}
   end
 
-  defp update_form(%{assigns: %{mode: mode}} = socket, params) when mode in [:edit, :add] do
+  defp update_form(%{assigns: %{mode: mode}} = socket, params)
+       when mode in [:edit, :add, :add_day] do
     assign(socket,
       shifts: form_intervals(params["shifts"]),
       breaks: form_intervals(params["breaks"]),

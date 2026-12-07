@@ -59,25 +59,11 @@ defmodule Ritmica.Organizations do
       branches =
         from(b in Branch, where: b.default, select: %{org: b.organization_id, name: b.name})
 
-      invitations =
-        from(i in Ritmica.Identity.Invitation,
-          where: i.role == :owner and is_nil(i.revoked_at),
-          distinct: i.organization_id,
-          order_by: [desc: i.id],
-          select: %{
-            org: i.organization_id,
-            id: i.id,
-            accepted: i.accepted_at,
-            expires: i.expires_at
-          }
-        )
-
       query =
         from(o in Organization,
+          as: :organization,
           left_join: b in subquery(branches),
           on: b.org == o.id,
-          left_join: i in subquery(invitations),
-          on: i.org == o.id,
           left_join: p in Ritmica.Publication.Page,
           on: p.organization_id == o.id and p.id == o.primary_form_id,
           left_join: v in Ritmica.Publication.Version,
@@ -87,9 +73,14 @@ defmodule Ritmica.Organizations do
             id: o.id,
             name: o.name,
             branch: b.name,
-            invitation_id: i.id,
-            accepted_at: i.accepted,
-            expires_at: i.expires,
+            owner_access:
+              exists(
+                from(m in Membership,
+                  where:
+                    m.organization_id == parent_as(:organization).id and m.role == :owner and
+                      is_nil(m.revoked_at)
+                )
+              ),
             published_url: fragment("CASE WHEN ? THEN ? END", o.catalog_public, v.release_url),
             online: :online_booking in o.enabled_blocks
           }
@@ -113,13 +104,40 @@ defmodule Ritmica.Organizations do
          from(b in Branch,
            where: b.organization_id == ^organization_id,
            order_by: [desc: b.default, asc: b.name, asc: b.id],
-           select: map(b, [:id, :name, :address, :time_zone])
+           select: map(b, [:id, :name, :address, :time_zone, :phone, :default])
          )
        )}
     end)
   end
 
   def list_for_account(actor) when is_integer(actor) do
+    case Ritmica.Workplace.operator_visit(actor) do
+      %{organization_id: id} ->
+        org = Repo.get!(Organization, id)
+        membership = Access.visit_membership(actor, id)
+
+        {:ok,
+         [
+           Map.merge(
+             Map.take(org, [:id, :name, :slug, :role_policies, :enabled_blocks]),
+             Map.take(membership, [
+               :role,
+               :role_profile,
+               :custom_role,
+               :all_branches,
+               :view_contacts,
+               :refund_payments,
+               :manage_notifications
+             ])
+           )
+         ]}
+
+      nil ->
+        staff_organizations(actor)
+    end
+  end
+
+  defp staff_organizations(actor) do
     query =
       from(m in Membership,
         join: o in Organization,
@@ -198,6 +216,22 @@ defmodule Ritmica.Organizations do
   end
 
   def workplace_branches(actor) do
+    case Ritmica.Workplace.operator_visit(actor) do
+      %{organization_id: org} ->
+        Repo.all(
+          from(b in Branch,
+            where: b.organization_id == ^org,
+            order_by: [desc: b.default, asc: b.id],
+            select: map(b, [:id, :name, :organization_id])
+          )
+        )
+
+      nil ->
+        staff_branches(actor)
+    end
+  end
+
+  defp staff_branches(actor) do
     Repo.all(
       from(b in Branch,
         join: member in Membership,
@@ -222,12 +256,22 @@ defmodule Ritmica.Organizations do
 
   def create_branch(actor, organization_id, attrs) do
     Access.run(actor, organization_id, :manage, fn _ ->
-      with {:ok, branch} <-
-             %Branch{organization_id: organization_id} |> Branch.changeset(attrs) |> Repo.insert(),
-           {:ok, _} <- Audit.record(actor, organization_id, "branch.created", branch.id) do
-        {:ok, branch}
-      end
+      insert_branch(actor, organization_id, attrs)
     end)
+  end
+
+  def create_branch_for_operator(actor, organization_id, attrs) do
+    Access.run_operator(actor, fn ->
+      with {:ok, _} <- lock(organization_id), do: insert_branch(actor, organization_id, attrs)
+    end)
+  end
+
+  defp insert_branch(actor, organization_id, attrs) do
+    with {:ok, branch} <-
+           %Branch{organization_id: organization_id} |> Branch.changeset(attrs) |> Repo.insert(),
+         {:ok, _} <- Audit.record(actor, organization_id, "branch.created", branch.id) do
+      {:ok, branch}
+    end
   end
 
   def update_branch(actor, organization_id, branch_id, attrs) do
@@ -286,6 +330,33 @@ defmodule Ritmica.Organizations do
            {:ok, _} <-
              Audit.record(actor, organization_id, "organization.blocks_updated", organization_id) do
         {:ok, organization}
+      end
+    end)
+  end
+
+  def toggle_block(actor, org, key, enabled) when is_boolean(enabled) do
+    Access.run_operator(actor, fn ->
+      with {:ok, organization} <- lock(org),
+           block when not is_nil(block) <-
+             Enum.find(Organization.block_keys(), &(to_string(&1) == key)) do
+        current = organization.enabled_blocks
+        selected = if enabled, do: Enum.uniq([block | current]), else: List.delete(current, block)
+
+        with {:ok, plan} <- block_plan(organization, selected) do
+          cond do
+            plan.enabled == [] and plan.disabled == [] ->
+              {:ok, organization}
+
+            plan.disabled != [] ->
+              {:ok, {:confirm, Map.put(plan, :selected, selected)}}
+
+            true ->
+              set_blocks(actor, org, selected)
+          end
+        end
+      else
+        nil -> {:error, :invalid_block}
+        error -> error
       end
     end)
   end
@@ -417,6 +488,24 @@ defmodule Ritmica.Organizations do
 
       :error ->
         Repo.update(changeset)
+    end
+  end
+
+  @doc false
+  def set_form_visibility(actor, org, public?) do
+    if Access.operator(actor) == :ok do
+      set_catalog_public(actor, org, public?)
+    else
+      Access.run_in_block(
+        actor,
+        org,
+        :manage,
+        :online_booking,
+        fn _ ->
+          save_publication(actor, Repo.get!(Organization, org), public?)
+        end,
+        "FOR NO KEY UPDATE"
+      )
     end
   end
 

@@ -3,16 +3,14 @@
     <RitmicaWeb.WorkplaceSidebar.sidebar
       actor={@actor}
       work_token={@work_token}
-      operator={true}
-      organization={nil}
-      branch={nil}
-      branches={[]}
-      section={:organizations}
+      organization={@data && @data.org}
+      network={@data && @data.org.role == :owner}
+      section={:stores}
     />
     <div class="work-workspace">
-      <RitmicaWeb.AdminFields.page_header :if={@data} title={gettext("Платёжные магазины")}>
+      <RitmicaWeb.AdminFields.page_header :if={@data} title={gettext("Касса и платежи")}>
         <:action>
-          <.link navigate={"/operator/organizations/#{@data.org.id}"} class="work-button work-outline">{gettext("К организации")}</.link>
+          <.link navigate={if @data.org.role == :owner, do: "/admin/organizations/#{@data.org.id}/network/settings", else: "/admin"} class="work-button work-outline">{gettext("К организации")}</.link>
         </:action>
       </RitmicaWeb.AdminFields.page_header>
 
@@ -21,10 +19,12 @@
         <p :if={@notice} class="work-alert" role="status">{@notice}</p>
         <p :if={@error} class="work-alert" role="alert">{@error}</p>
         <div :if={!@data} class="admin-actions">
-          <.link navigate="/operator" class="work-inline-link">{gettext("К организациям")}</.link>
+          <.link navigate="/admin" class="work-inline-link">{gettext("К организациям")}</.link>
           <SaladUI.Button.button type="button" phx-click="retry" class="work-button work-outline">{gettext("Повторить")}</SaladUI.Button.button>
         </div>
         <div :if={@data} class="admin-stack">
+          <.link :if={@data.org.role == :owner} navigate={RitmicaWeb.FinanceLive.path(@data.org.id, :checkout, nil)} class="work-inline-link">{gettext("Предоплата услуг")}</.link>
+          <.link :if={@data.org.role == :owner} navigate={"/admin/organizations/#{@data.org.id}/network/payments"} class="work-inline-link">{gettext("Правила оплаты и возвратов")}</.link>
           <SaladUI.Card.card class="work-card admin-card admin-stack" aria-label={gettext("Магазины")} role="region">
             <div class="finance-heading"><h2>{gettext("Магазины организации")}</h2>
               <SaladUI.Button.button type="button" phx-click="refresh" class="work-button work-outline">{gettext("Обновить состояние")}</SaladUI.Button.button>
@@ -37,16 +37,18 @@
                 phx-value-active={to_string(!store.active)} class="work-button work-outline">
                 {if store.active, do: gettext("Отключить"), else: gettext("Активировать")}
               </SaladUI.Button.button>
+              <.field :if={store.provider == "yookassa"} name={"webhook-#{store.id}"} label={gettext("URL для уведомлений ЮKassa")}
+                value={RitmicaWeb.Endpoint.url() <> "/payments/webhooks/" <> store.webhook_token} readonly />
             </div>
             <form id="finance-register-store" phx-submit="register-store" class="finance-form">
-              <h3>{gettext("Подключить магазин")}</h3>
-              <.field name="values[provider]" label={gettext("Провайдер")} value={@draft["provider"] || "yookassa"} error={@field_errors["provider"]} required />
-              <.field name="values[account_ref]" label={gettext("Номер магазина продавца")} value={@draft["account_ref"]} inputmode="numeric" error={@field_errors["account_ref"]} required />
-              <.field name="values[secret_ref]" label={gettext("Имя переменной с ключом")} placeholder="RITMICA_PAYMENT_SECRET_…" autocomplete="off" error={@field_errors["secret_ref"]} required />
+              <h3>{gettext("Подключение ЮKassa")}</h3>
+              <p class="work-hint">{gettext("Чтобы обновить ключ подключённого магазина, введите его shopId и новый ключ.")}</p>
+              <.field name="values[account_ref]" label={gettext("Идентификатор магазина (shopId)")} value={@draft["account_ref"]} maxlength="30" inputmode="numeric" error={@field_errors["account_ref"]} required />
+              <.field name="values[secret_key]" type="password" label={gettext("Секретный ключ ЮKassa")} autocomplete="new-password" maxlength="1024" error={@field_errors["secret_key"]} required />
               <.field name="values[mode]" type="select" label={gettext("Режим")} value={@draft["mode"] || "test"} error={@field_errors["mode"]} options={[{gettext("Тестовый"), "test"}, {gettext("Рабочий"), "live"}]} />
               <.field name="values[fiscal]" type="select" label={gettext("Фискализация")} value={@draft["fiscal"] || "manual"} options={[{gettext("Вручную"), "manual"}, {gettext("У провайдера"), "provider"}]} />
-              <.field name="values[vat]" type="number" label={gettext("Код НДС для провайдера")} value={@draft["vat"]} min="1" max="12" />
-              <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Зарегистрировать магазин")}</SaladUI.Button.button>
+              <.field name="values[vat]" type="number" label={gettext("Код НДС для провайдера")} value={@draft["vat"]} min="1" max="12" error={@field_errors["vat"]} />
+              <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Проверить и сохранить")}</SaladUI.Button.button>
             </form>
           </SaladUI.Card.card>
 

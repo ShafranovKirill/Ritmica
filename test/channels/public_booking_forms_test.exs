@@ -115,13 +115,9 @@ defmodule Ritmica.PublicBookingFormsTest do
     assert {:error, {:stale, 2}} =
              Publication.save_draft(owner, org, custom.id, %{"paths" => ["time_first"]}, 1)
 
-    assert {:error, :forbidden} =
-             Publication.save_draft(owner, org, custom.id, %{"branding" => false}, 2)
-
     {:ok, _} = Publication.mark_ready(owner, org, custom.id, 2, nil)
-    assert {:error, :forbidden} = Publication.publish(owner, org, custom.id, 2, "release")
-    {:ok, live} = Publication.publish(operator, org, custom.id, 2, "release", nil)
-    assert {:ok, ^live} = Publication.publish(operator, org, custom.id, 2, "release", nil)
+    {:ok, live} = Publication.publish(owner, org, custom.id, 2, "release", nil)
+    assert {:ok, ^live} = Publication.publish(owner, org, custom.id, 2, "release", nil)
     assert live.url == "https://#{host}/f/classes"
     assert {:error, :not_found} = Publication.rollback(operator, org, custom.id, legacy.version)
     assert {:error, :not_found} = Publication.set_primary(operator, other.org.id, custom.id)

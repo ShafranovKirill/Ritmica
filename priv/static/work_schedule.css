@@ -1,19 +1,41 @@
-.work-schedule-main {max-width:none; padding:clamp(1rem,2vw,2rem)}
-.work-schedule-filters {margin:.8rem 0}
-.work-schedule-filters summary {display:flex; align-items:center; width:fit-content; cursor:pointer; list-style:none}
-.work-schedule-filters summary::-webkit-details-marker {display:none}
-.work-schedule-filter-form {margin-top:.6rem}
-.work-schedule-filter-form :is(select,input) {accent-color:#484848}
-.work-schedule-filter-form fieldset {display:grid; gap:.5rem; min-width:0; margin:0; padding:.5rem .7rem; border:1px solid var(--border); border-radius:.4rem}
-.work-schedule-filter-form legend {font-weight:600; color:var(--ink)}
-.work-schedule-people {display:flex; gap:.6rem; flex-wrap:wrap}
-.work-schedule-people label {display:flex; gap:.3rem; align-items:center; color:var(--ink); font-size:.84rem}
-.work-schedule-toolbar {display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; margin:1.2rem 0 .7rem}
-.work-schedule-toolbar strong {min-width:9rem; text-align:center; text-transform:capitalize}
+.work-schedule-screen .work-workspace {display:flex; flex-direction:column; height:100dvh}
+.work-schedule-main {flex:1; min-height:0; max-width:none; padding:.6rem clamp(.5rem,1vw,1rem)}
+.schedule-content {display:flex; flex-direction:column; height:100%; min-height:0}
+.schedule-controls {display:flex; flex:none; align-items:center; justify-content:space-between; gap:.6rem; margin-bottom:.65rem; min-width:0}
+.schedule-filter-panel {min-width:0}
+.schedule-filter-toggle.work-button,.schedule-week-short {display:none}
+.schedule-controls[data-compact] .schedule-filter-toggle {display:inline-flex; padding:.45rem; margin-left:auto}
+.schedule-filter-toggle.has-filters {color:var(--brand-text); background:var(--brand-tint)}
+.schedule-filter-panel[popover] {
+  position:fixed; inset:auto; position-area:bottom span-left; position-try-fallbacks:flip-inline,flip-block;
+  margin:.35rem 0; padding:.75rem; width:min(21rem,calc(100vw - 1rem)); max-height:65dvh; overflow:auto;
+  border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); color:var(--ink); box-shadow:0 .45rem 1.25rem rgb(0 0 0 / 12%);
+}
+.work-schedule-filter-form .work-filter-row {display:flex; flex-wrap:nowrap; align-items:end; gap:.5rem}
+.work-schedule-filter-form .work-filter-row > .work-field {flex:1 1 10rem; width:clamp(7rem,10vw,11rem)}
+.schedule-filter-panel[popover] .work-filter-row {display:grid; grid-template-columns:1fr}
+.schedule-filter-panel[popover] .work-filter-row > .work-field {width:100%}
+.work-schedule-filter-form .schedule-reset {height:2.55rem; width:2.55rem; padding:0}
+.work-schedule-filter-form .work-field {min-width:0; max-width:none}
+#schedule-staff-trigger span {overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+.work-schedule-people {
+  position:fixed; inset:auto; position-area:bottom span-right; position-try-fallbacks:flip-inline,flip-block;
+  margin:.35rem 0; padding:.35rem; width:min(20rem,calc(100vw - 2rem)); max-height:min(22rem,50dvh); overflow:auto;
+  color:var(--ink); background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:0 .45rem 1.25rem rgb(0 0 0 / 12%);
+}
+.work-schedule-people label {display:flex; align-items:center; gap:.55rem; min-height:2.5rem; padding:.35rem .55rem; border-radius:.4rem; cursor:pointer}
+.work-schedule-people label:is(:hover,:focus-within) {background:var(--hover)}
+.work-schedule-people label:focus-within {outline:2px solid var(--focus); outline-offset:-2px}
+.work-schedule-people input[type=checkbox] {flex:none; width:1.1rem; height:1.1rem; min-height:0; padding:0}
+.work-schedule-people p {margin:.5rem}
+.work-schedule-toolbar {display:flex; align-items:center; gap:.4rem; flex-wrap:nowrap; margin:0}
+.schedule-period-arrow {display:inline-grid; place-items:center; min-width:2.3rem; min-height:2.3rem; color:var(--muted); font-size:1.5rem; line-height:1; text-decoration:none}
+.schedule-period-arrow:hover {color:var(--ink)}
+.schedule-period-arrow:focus-visible {outline:2px solid var(--focus); outline-offset:-2px; border-radius:.4rem}
+.schedule-period-label {font-weight:600; text-transform:capitalize; text-align:center}
 .work-schedule-toolbar .work-button {min-width:2.3rem; min-height:2.3rem; display:inline-grid; place-items:center; border-radius:.4rem; color:var(--ink)}
 .work-schedule-toolbar .is-current {background:#484848; color:#fff}
-.work-schedule-date input {min-height:2.3rem; padding:.2rem .45rem; border:1px solid var(--border); border-radius:.4rem; background:var(--surface); color:var(--ink)}
-.work-schedule-table-wrap {overflow:auto; max-height:calc(100dvh - 13rem); border:1px solid var(--border); border-radius:.6rem; background:var(--surface)}
+.work-schedule-table-wrap {overflow:auto; min-height:0; flex:1; border:1px solid var(--border); border-radius:.6rem; background:var(--surface)}
 .work-schedule-table {width:100%; min-width:max-content; border-collapse:separate; border-spacing:0; font-size:.81rem}
 .work-schedule-table :is(th,td) {width:37px; min-width:37px; height:2.8rem; padding:.2rem; border-bottom:1px solid var(--border); border-right:1px solid var(--border); text-align:center}
 .work-schedule-table :is(th,td):last-child {border-right:0}
@@ -29,14 +51,26 @@
 .work-schedule-table tbody tr > :first-child {position:sticky; left:0; z-index:1; background:var(--surface)}
 .work-schedule-table thead tr:first-child > :first-child {left:0; z-index:3}
 .work-schedule-table tbody td {padding:0}
-.work-schedule-table tbody td a {display:flex; align-items:center; justify-content:center; width:100%; min-height:2.8rem; padding:.2rem; color:var(--ink)}
-.work-schedule-table tbody td a:hover {background:var(--hover)}
-.work-schedule-shift-mark {display:block; width:24px; height:15px; border-radius:3px; background:#484848}
-html[data-theme=dark] .work-schedule-shift-mark {background:#aaa}
-.work-schedule-empty {opacity:.36}
+.work-schedule-table tbody td button {display:flex; align-items:center; justify-content:center; width:100%; height:2.8rem; padding:0; background:transparent; border:0; color:var(--muted); box-shadow:none; cursor:pointer}
+.work-schedule-table tbody td button:hover {background:var(--hover); color:var(--ink)}
+.work-schedule-table tbody td button:focus-visible {outline:2px solid var(--focus); outline-offset:-2px}
+.work-schedule-shift-mark {display:inline-flex; align-items:center; justify-content:center; min-width:2.1rem; padding:.2rem; border-radius:999px; color:var(--brand-text); background:var(--brand-tint); font-size:.76rem; font-weight:650; font-variant-numeric:tabular-nums}
+.work-schedule-table th[aria-current=date] b {display:inline-grid; place-items:center; min-width:1.55rem; height:1.55rem; border-radius:50%; color:var(--on-primary); background:var(--primary)}
+.work-schedule-table .work-schedule-empty {color:var(--muted)}
+@media (max-width:760px) {
+  .work-schedule-filter-form .work-field > :is(label,span) {font-size:.76rem; line-height:1.3; white-space:nowrap}
+  .work-schedule-filter-form :is(.work-filter-period-trigger,.work-filter-select-trigger) {padding-inline:.4rem; gap:.25rem}
+  .work-schedule-table thead tr:first-child th:first-child,.work-schedule-table tbody th {min-width:7.5rem; max-width:8.75rem; white-space:normal}
+}
 .work-schedule-person-total {min-width:6rem!important; width:6rem!important; background:var(--background)}
 .work-schedule-total-heading {min-width:6rem!important; width:6rem!important}
 .work-schedule-person-total :is(b,span) {display:block}
 .work-schedule-person-total span {color:var(--muted)}
 .work-schedule-none {padding:2rem!important; color:var(--muted)}
-@media (max-width:760px) {.work-schedule-table-wrap {max-height:calc(100dvh - 11rem)}}
+@media (max-width:500px) {
+  .work-schedule-toolbar,.schedule-controls {gap:.2rem}
+  .work-schedule-toolbar .work-button {padding-inline:.45rem}
+  .schedule-period-arrow {min-width:1.65rem}
+  .schedule-period-label:has(.schedule-week-short) .schedule-period-full {display:none}
+  .schedule-week-short {display:inline; white-space:nowrap}
+}

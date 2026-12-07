@@ -68,7 +68,7 @@ defmodule Ritmica.Access do
         lock: fragment("FOR SHARE OF ?", m)
       )
 
-    with {member, policies} <- Repo.one(query),
+    with {member, policies} <- Repo.one(query) || visit_permissions(account_id, organization_id),
          true <- Ritmica.Permissions.allowed?(member, policies, action) do
       {:ok, Ritmica.Permissions.apply_flags(member, policies)}
     else
@@ -77,6 +77,26 @@ defmodule Ritmica.Access do
   end
 
   def authorize(_, _, _), do: {:error, :forbidden}
+
+  defp visit_permissions(actor, org) do
+    case Ritmica.Workplace.operator_visit(actor) do
+      %{organization_id: ^org} -> {visit_membership(actor, org), %{}}
+      _ -> nil
+    end
+  end
+
+  def visit_membership(actor, org) do
+    %Membership{
+      account_id: actor,
+      organization_id: org,
+      role: :owner,
+      all_branches: true,
+      view_contacts: true,
+      refund_payments: true,
+      cancel_in_bulk: true,
+      manage_notifications: true
+    }
+  end
 
   def branches(%Membership{organization_id: organization_id, role: :owner}) do
     from(b in Branch, where: b.organization_id == ^organization_id)

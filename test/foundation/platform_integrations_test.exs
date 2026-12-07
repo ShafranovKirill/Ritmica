@@ -1,0 +1,99 @@
+defmodule Ritmica.PlatformIntegrationsTest do
+  use Ritmica.DataCase, async: false
+  use Oban.Testing, repo: Ritmica.Repo
+  alias Ritmica.{Organizations, PlatformIntegrations, SiteAddresses}
+  alias SiteAddresses.RegRu
+
+  defmodule Provider do
+    def post_json(
+          "https://suggestions.dadata.ru/suggestions/api/4_1/rs/suggest/address",
+          %{query: "Москва", count: 5},
+          [{"authorization", "Token local-test"}]
+        ) do
+      {:ok, %{"suggestions" => [%{"value" => "г Москва"}]}}
+    end
+
+    def post(url, %{input_data: json}) do
+      %{"domains" => [%{"dname" => zone}], "password" => "test-secret"} = Jason.decode!(json)
+      method = Path.basename(url)
+      send(self(), {:reg_ru, method})
+
+      fields =
+        if method == "get_resource_records", do: %{"rrs" => Process.get(:records, [])}, else: %{}
+
+      {:ok,
+       %{
+         "result" => "success",
+         "answer" => %{
+           "domains" => [Map.merge(fields, %{"dname" => zone, "result" => "success"})]
+         }
+       }}
+    end
+  end
+
+  test "address suggestions use the operator token on the server" do
+    Application.put_env(:ritmica, :dadata_http, Provider)
+    on_exit(fn -> Application.delete_env(:ritmica, :dadata_http) end)
+    assert {:error, _} = PlatformIntegrations.suggest("Москва")
+
+    assert {:ok, _} =
+             PlatformIntegrations.save(operator().id, "dadata", %{"token" => "local-test"})
+
+    assert {:ok, ["г Москва"]} = PlatformIntegrations.suggest("Москва")
+  end
+
+  test "production provisioning creates only missing CNAME records and never overwrites a conflict" do
+    actor = operator()
+    %{org: org, owner: owner} = business(actor, "integration-studio")
+
+    for {key, value} <- [
+          provision_dns: true,
+          reg_ru_http: Provider,
+          site_dns_target: "ingress.example.test"
+        ] do
+      previous = Application.fetch_env(:ritmica, key)
+      Application.put_env(:ritmica, key, value)
+
+      on_exit(fn ->
+        case previous do
+          {:ok, old} -> Application.put_env(:ritmica, key, old)
+          :error -> Application.delete_env(:ritmica, key)
+        end
+      end)
+    end
+
+    creds = %{"username" => "test", "password" => "test-secret"}
+    assert {:error, :forbidden} = PlatformIntegrations.save(owner.id, "regru", creds)
+    assert {:ok, _} = PlatformIntegrations.save(actor.id, "regru", creds)
+    refute Repo.get!(PlatformIntegrations, "regru").payload =~ "test-secret"
+    assert {:ok, _} = Organizations.set_blocks(actor.id, org.id, [:online_booking])
+    assert {:ok, address} = SiteAddresses.claim(actor.id, org.id, :subdomain, "test-studio")
+    assert [job] = all_enqueued(worker: RegRu)
+    assert :ok = RegRu.perform(job)
+    assert_receive {:reg_ru, "add_cname"}
+    assert Repo.reload!(address).primary
+
+    Process.put(:records, [
+      %{"subname" => "test-studio", "rectype" => "CNAME", "content" => "ingress.example.test."}
+    ])
+
+    assert :ok = RegRu.perform(job)
+    refute_receive {:reg_ru, "add_cname"}, 0
+
+    Process.put(:records, [
+      %{"subname" => "test-studio", "rectype" => "A", "content" => "192.0.2.1"}
+    ])
+
+    assert {:error, _} = RegRu.perform(job)
+    refute_receive {:reg_ru, "add_cname"}, 0
+
+    assert {:ok, next} = SiteAddresses.change_subdomain(actor.id, org.id, "new-studio")
+    assert Repo.reload!(address).primary
+    next_job = Enum.find(all_enqueued(worker: RegRu), &(&1.args["address_id"] == next.id))
+    Process.put(:records, [])
+    assert :ok = RegRu.perform(next_job)
+    assert Repo.reload!(next).primary
+    assert :ok = RegRu.perform(job)
+    refute Repo.reload!(address).primary
+  end
+end

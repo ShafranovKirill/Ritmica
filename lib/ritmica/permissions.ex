@@ -27,6 +27,7 @@ defmodule Ritmica.Permissions do
     attendance: gettext_noop("Посещаемость занятий"),
     bulk: gettext_noop("Снятие смен"),
     waitlist: gettext_noop("Лист ожидания и освободившиеся места"),
+    payment_stores: gettext_noop("Настраивать магазины ЮKassa организации"),
     finance: gettext_noop("Платежи, абонементы и сертификаты"),
     crm: gettext_noop("CRM"),
     reports: gettext_noop("Отчёты"),
@@ -42,6 +43,7 @@ defmodule Ritmica.Permissions do
   ]
   @keys Keyword.keys(@features)
   @admin_features [
+    :payment_stores,
     :network_catalog,
     :edit_branch,
     :create_customer,
@@ -60,7 +62,7 @@ defmodule Ritmica.Permissions do
     {gettext_noop("Расписание и занятия"),
      ~w(schedule edit_schedule groups edit_groups attendance bulk cancel_in_bulk calendar)a},
     {gettext_noop("Филиалы и каталог"), ~w(catalog network_catalog edit_branch)a},
-    {gettext_noop("Финансы"), ~w(finance refund_payments)a},
+    {gettext_noop("Финансы"), ~w(finance payment_stores refund_payments)a},
     {gettext_noop("Уведомления"), ~w(notifications manage_notifications)a},
     {gettext_noop("Отчёты и обмен данными"), ~w(reports exchange)a}
   ]
@@ -121,7 +123,9 @@ defmodule Ritmica.Permissions do
   def default?(:reception, key), do: key in @reception_grants
 
   def default?(role, key),
-    do: Keyword.has_key?(features(role), key) and key not in [:network_catalog, :edit_branch]
+    do:
+      Keyword.has_key?(features(role), key) and
+        key not in [:network_catalog, :edit_branch, :payment_stores]
 
   def checked?("custom-" <> _ = role, policies, key) do
     get_in(policies, [role, "permissions", to_string(key)]) == true

@@ -20,6 +20,13 @@ defmodule RitmicaWeb.WorkplaceAuth do
             Workplace.access_topic(work_session.account_id)
           )
 
+          if work_session.operator_digest do
+            Phoenix.PubSub.subscribe(
+              Ritmica.PubSub,
+              "workplace:session:" <> Base.url_encode64(work_session.operator_digest)
+            )
+          end
+
           delay = max(0, DateTime.diff(work_session.expires_at, DateTime.utc_now(), :millisecond))
           Process.send_after(self(), :workplace_access_changed, delay)
         end

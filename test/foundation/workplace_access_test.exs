@@ -14,6 +14,30 @@ defmodule Ritmica.WorkplaceAccessTest do
 
   setup do: capture_workplace_mail()
 
+  test "platform visit is limited to one organization and the lifetime of the operator login" do
+    s = studio("operator-visit")
+    other = studio("outside-visit")
+    path = "/operator/organizations/#{s.org.id}/enter"
+    assert redirected_to(post(build_conn(), path)) == "/operator/sign-in"
+    conn = work_conn(s.operator, "visit-operator@example.test", "operator")
+    parent = Plug.Conn.get_session(conn, "workplace_operator")
+    entered = post(conn, path)
+    token = Plug.Conn.get_session(entered, "workplace_staff")
+    assert redirected_to(entered) == "/admin/organizations/#{s.org.id}/network"
+    assert {:ok, %{account_id: actor}} = Workplace.authenticate(token, "staff")
+    assert {:ok, [%{id: id}]} = Organizations.list_for_account(actor)
+    assert id == s.org.id
+    assert {:ok, _} = Ritmica.Access.authorize(actor, id, :manage)
+    assert {:error, :forbidden} = Ritmica.Access.authorize(actor, other.org.id, :manage)
+    assert Workplace.audit_actor(actor) == s.operator.id
+
+    assert redirected_to(post(recycle(entered), "/operator/return")) == "/operator"
+    assert {:error, :unauthenticated} = Workplace.authenticate(token, "staff")
+    assert {:ok, second} = Workplace.enter_organization(parent, id)
+    Workplace.revoke(parent)
+    assert {:error, :unauthenticated} = Workplace.authenticate(second, "staff")
+  end
+
   test "operator edits an organization in the dialog and returns to its updated overview" do
     s = studio("operator-profile")
     conn = work_conn(s.operator, "operator-profile@example.test", "operator")
@@ -28,6 +52,45 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert has_element?(view, "h1", "Новое название")
     refute has_element?(view, "#operator-contacts")
     assert {:error, :not_found} = Organizations.get_onboarding_card(s.operator.id, s.org.id)
+  end
+
+  test "operator creates and opens a branch and changes one organization module" do
+    s = studio("operator-branches")
+    conn = work_conn(s.operator, "operator-branches@example.test", "operator")
+    path = "/operator/organizations/#{s.org.id}"
+    {:ok, view, _} = live(conn, path)
+    view |> element(".admin-tabs a", "Филиалы") |> render_click()
+    view |> element("#add-operator-branch") |> render_click()
+
+    assert render_submit(
+             form(view, "#operator-create-branch", %{name: "", time_zone: "Europe/Moscow"})
+           ) =~ "Заполните поле"
+
+    view
+    |> form("#operator-create-branch", %{
+      name: "Второй филиал",
+      address: "Садовая 2",
+      time_zone: "Europe/Moscow"
+    })
+    |> render_submit()
+
+    assert has_element?(view, "h2", "Второй филиал")
+    assert has_element?(view, "dd", "Садовая 2")
+    assert has_element?(view, "a", "Открыть журнал филиала")
+    view |> element(".admin-tabs a", "Модули") |> render_click()
+    before = Repo.reload!(s.org).enabled_blocks
+    key = "advertising"
+    render_change(view, "toggle-block", %{"block" => key, "enabled" => "on"})
+    assert :advertising in Repo.reload!(s.org).enabled_blocks
+    render_change(view, "toggle-block", %{"block" => key})
+    assert has_element?(view, "dialog", "Отключить модуль «Реклама и атрибуция»?")
+    assert :advertising in Repo.reload!(s.org).enabled_blocks
+    view |> element("dialog button", "Отмена") |> render_click()
+    refute has_element?(view, "dialog")
+    assert :advertising in Repo.reload!(s.org).enabled_blocks
+    render_change(view, "toggle-block", %{"block" => key})
+    view |> element("dialog button", "Отключить") |> render_click()
+    assert Enum.sort(Repo.reload!(s.org).enabled_blocks) == Enum.sort(before -- [:advertising])
   end
 
   test "work code is bound to the browser and purpose, and logout revokes the token" do
@@ -422,13 +485,14 @@ defmodule Ritmica.WorkplaceAccessTest do
            )
   end
 
-  test "operator language retains the selected tab and accepts supported locales only" do
+  test "operator language retains the search and accepts supported locales only" do
     conn = work_conn(operator(), "language-operator@example.test", "operator")
-    path = "/operator?tab=drafts"
+    path = "/operator?q=studio"
     english = post(conn, "/operator/language", %{"locale" => "en", "return_to" => path})
     assert redirected_to(english) == path
     assert {:ok, view, _} = live(recycle(english), path)
     assert has_element?(view, "#work-account-menu", "Sign out")
+    assert has_element?(view, "#operator-search input[name=q][value=studio]")
 
     assert has_element?(
              view,
@@ -593,8 +657,8 @@ defmodule Ritmica.WorkplaceAccessTest do
   test "operator resumes the contacts wizard and a repeated creation yields one studio" do
     operator = operator()
     conn = work_conn(operator, "operator-stage02@example.test", "operator")
-    assert {:ok, view, html} = live(conn, "/operator")
-    assert html =~ "Пока нет подключённых организаций"
+    assert {:ok, view, _} = live(conn, "/operator")
+    refute has_element?(view, "#operator-organizations h2", "Студия на Неве")
 
     assert {:error, {:live_redirect, %{to: draft_url}}} =
              view |> element("button", "Подключить организацию") |> render_click()
@@ -613,11 +677,12 @@ defmodule Ritmica.WorkplaceAccessTest do
       "position" => "Управляющая"
     }
 
-    assert render_submit(draft, "save", contacts) =~ "Получатель приглашения"
+    assert render_submit(draft, "save", contacts) =~ "Почта для входа"
     assert {:ok, list, _} = live(conn, "/operator?tab=drafts")
-    assert has_element?(list, "a[href='#{draft_url}']", "Продолжить")
+    assert has_element?(list, "h1", "Организации")
+    refute has_element?(list, "a[href*='tab=drafts']")
     assert {:ok, resumed, html} = live(conn, draft_url)
-    assert html =~ "Получатель приглашения"
+    assert html =~ "Почта для входа"
 
     assert render_submit(resumed, "save", %{
              "revision" => "2",
@@ -628,11 +693,31 @@ defmodule Ritmica.WorkplaceAccessTest do
              "time_zone" => "Europe/Moscow"
            }) =~ "Создать кабинет"
 
-    request = %{"revision" => "3", "direction" => "finish"}
+    request = %{
+      "revision" => "3",
+      "direction" => "finish",
+      "blocks" => ["online_booking"],
+      "subdomain" => "neva"
+    }
+
+    assert render_submit(resumed, "save", %{request | "subdomain" => "not a label"}) =~
+             "Используйте буквы"
+
     assert render_submit(resumed, "save", request) =~ "Кабинет создан"
     assert render_submit(resumed, "save", request) =~ "Кабинет создан"
 
-    assert {:ok, [%{id: org}]} = Ritmica.Organizations.list_for_operator(operator.id)
+    assert {:ok, orgs} = Ritmica.Organizations.list_for_operator(operator.id)
+    assert [%{id: org}] = Enum.filter(orgs, &(&1.name == "Студия на Неве"))
+
+    assert [%{organization_id: ^org}] =
+             Repo.all(Ritmica.SiteAddresses)
+             |> Enum.filter(&String.starts_with?(&1.host, "neva."))
+
+    assert [] == all_enqueued(worker: Ritmica.SiteAddresses.RegRu)
+
+    assert {:ok, registry, _} = live(conn, "/operator?q=#{URI.encode_www_form("СТУДИЯ НА НЕВЕ")}")
+    assert has_element?(registry, "#operator-organizations h2", "Студия на Неве")
+    assert has_element?(registry, "#operator-organizations [role=article] a", "Настройки")
 
     assert {:ok, %{position: "Управляющая"}} =
              Ritmica.Organizations.get_onboarding_card(operator.id, org)
@@ -646,5 +731,99 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert access |> element("button", "Отправить повторно") |> render_click() =~ "В очереди"
     assert {:ok, %{id: replaced}} = Identity.owner_invitation(operator.id, org)
     assert replaced != invitation
+  end
+
+  test "operator creates a working owner login without saving a password in the draft" do
+    alias Ritmica.Organizations.Onboarding
+
+    operator = operator()
+    conn = work_conn(operator, "owner-password-operator@example.test", "operator")
+    queued_mail = all_enqueued(worker: Mail.Worker)
+    {:ok, draft} = Onboarding.start(operator.id)
+
+    {:ok, draft} =
+      Onboarding.save_wizard(operator.id, draft.id, draft.revision, 1, :next, %{
+        "name" => "Студия с готовым входом",
+        "contact_name" => "Ответственное лицо",
+        "email" => "office-direct-owner@example.test"
+      })
+
+    email = "direct-owner@example.test"
+
+    {:ok, draft} =
+      Onboarding.save_wizard(operator.id, draft.id, draft.revision, 2, :next, %{
+        "branch_name" => "Первый филиал",
+        "time_zone" => "Europe/Moscow",
+        "owner_name" => "Владелец",
+        "owner_email" => email
+      })
+
+    {:ok, view, _} = live(conn, "/operator/drafts/#{draft.id}")
+    render_change(form(view, "#onboarding-step-3", %{"access_method" => "password"}))
+
+    request = %{
+      "revision" => to_string(draft.revision),
+      "direction" => "finish",
+      "access_method" => "password",
+      "password" => "short"
+    }
+
+    assert render_submit(view, "save", request) =~ "минимум 12 символов"
+    assert %{organization_id: nil, revision: revision} = Repo.reload!(draft)
+    assert revision == draft.revision
+
+    password = "initial owner password"
+    request = %{request | "password" => password}
+    assert render_submit(view, "save", request) =~ "Кабинет создан"
+    assert render_submit(view, "save", request) =~ "Кабинет создан"
+    assert %{organization_id: org, invitation_id: nil, data: data} = Repo.reload!(draft)
+    refute Map.has_key?(data, "password")
+    refute inspect(data) =~ password
+    assert queued_mail == all_enqueued(worker: Mail.Worker)
+    assert {:ok, token} = Workplace.password_login(email, password, "staff")
+    assert {:ok, %{account_id: owner}} = Workplace.authenticate(token, "staff")
+    assert {:ok, %{role: :owner}} = Ritmica.Access.authorize(owner, org, :manage)
+
+    assert {:ok, access, _} = live(conn, "/operator/organizations/#{org}?tab=access")
+    assert has_element?(access, ".admin-tabs a[aria-current=page]", "Обзор")
+    refute has_element?(access, ".admin-tabs a", "Владелец")
+    refute has_element?(access, "#operator-invite")
+  end
+
+  test "operator can create the first owner from an existing organization's access tab" do
+    operator = operator()
+    conn = work_conn(operator, "existing-org-operator@example.test", "operator")
+
+    {:ok, org} =
+      Organizations.create(
+        operator.id,
+        "existing-org-access",
+        %{name: "Существующая студия", slug: "existing-org-access"},
+        %{name: "Студия", time_zone: "Europe/Moscow"}
+      )
+
+    {:ok, access, _} = live(conn, "/operator/organizations/#{org.id}?tab=access")
+    render_change(form(access, "#operator-invite", %{"access_method" => "password"}))
+
+    render_submit(
+      form(access, "#operator-invite", %{
+        "name" => "Владелец",
+        "email" => "existing-org-owner@example.test",
+        "password" => "initial owner password"
+      })
+    )
+
+    assert has_element?(access, ".admin-tabs a[aria-current=page]", "Обзор")
+    refute has_element?(access, ".admin-tabs a", "Владелец")
+    refute has_element?(access, "#operator-invite")
+    assert {:ok, nil} = Identity.owner_invitation(operator.id, org.id)
+
+    assert {:error, :already_invited} =
+             Identity.invite_first_owner(
+               operator.id,
+               org.id,
+               "second-owner@example.test",
+               "Другой"
+             )
   end
 end

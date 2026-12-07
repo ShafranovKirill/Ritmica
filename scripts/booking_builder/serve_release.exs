@@ -21,6 +21,7 @@ dns_port = System.get_env("BOOKING_DNS_PORT", "4153") |> String.to_integer()
 :ok = :public_key.cacerts_load(String.to_charlist(Path.join(dir, "ca.pem")))
 :ok = :inet_db.set_resolv_conf(~c"")
 :ok = :inet_db.res_option(:nameservers, [{{127, 0, 0, 1}, dns_port}])
+Application.put_env(:ritmica, :local_site_addresses, false)
 Application.put_env(:ritmica, :site_dns_target, "localhost")
 Application.put_env(:ritmica, :site_address_verifier, SiteAddresses.DNSVerifier)
 Application.put_env(:ritmica, :public_base_url, base)
@@ -68,8 +69,6 @@ unless File.exists?(fixture_file) do
 
     trainer = performer(studio, if(studio == line, do: "Анна", else: "Ира"))
     shift(studio, trainer)
-
-    {:ok, _} = SiteAddresses.request_subdomain(studio.owner.id, studio.org.id, studio.org.slug)
 
     {:ok, host} =
       SiteAddresses.claim(studio.operator.id, studio.org.id, :subdomain, studio.org.slug)

@@ -3,13 +3,20 @@ defmodule RitmicaWeb.SiteLive do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
-  import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
-  alias Ritmica.{Organizations, Publication, SiteAddresses, Workplace}
+  import RitmicaWeb.AdminFields, only: [id: 1]
+  alias Ritmica.{Access, Repo, Organizations, Publication, SiteAddresses, Workplace}
   alias RitmicaWeb.SiteLive.SiteReview
 
   @impl true
   def mount(_, _, socket),
-    do: {:ok, assign(socket, data: nil, notice: nil, site_review: nil, version_preview: nil)}
+    do:
+      {:ok,
+       assign(socket,
+         data: nil,
+         notice: nil,
+         site_review: nil,
+         version_preview: nil
+       )}
 
   @impl true
   def handle_params(%{"id" => raw} = params, _, socket) do
@@ -34,49 +41,17 @@ defmodule RitmicaWeb.SiteLive do
   def handle_event(event, params, socket) do
     %{actor: actor, work_token: token} = socket.assigns
 
-    case Workplace.authenticate(token, "operator") do
-      {:ok, %{account_id: ^actor}} -> command(event, params, socket)
-      _ -> {:noreply, redirect(socket, to: "/operator/sign-in")}
-    end
-  end
+    case Workplace.authenticate(token, "staff") do
+      {:ok, %{account_id: ^actor}} ->
+        with org when is_integer(org) <- socket.assigns.org,
+             {:ok, _} <- Access.authorize(actor, org, :manage) do
+          command(event, params, socket)
+        else
+          _ -> {:noreply, refresh(socket)}
+        end
 
-  defp command(
-         "claim",
-         %{"kind" => kind, "host" => host},
-         %{assigns: %{actor: actor, data: %{org: org}}} = socket
-       )
-       when kind in ["subdomain", "custom"] do
-    kind = if kind == "subdomain", do: :subdomain, else: :custom
-    outcome(socket, SiteAddresses.claim(actor, org, kind, host))
-  end
-
-  defp command(
-         event,
-         %{"id" => id},
-         %{assigns: %{actor: actor, data: %{org: org}}} = socket
-       )
-       when event in ["verify", "primary"] do
-    with {:ok, id} <- id_param(id) do
-      result =
-        if event == "verify",
-          do: SiteAddresses.verify(actor, org, id),
-          else: SiteAddresses.set_primary(actor, org, id, socket.assigns.data.primary_address_id)
-
-      outcome(socket, result)
-    else
-      error -> outcome(socket, error)
-    end
-  end
-
-  defp command(
-         "ready",
-         %{"revision" => revision, "reason" => reason},
-         %{assigns: %{actor: actor, data: %{org: org}, site_review: review}} = socket
-       ) do
-    with {:ok, revision} <- id_param(revision) do
-      outcome(socket, SiteReview.ready(review, actor, org, revision, reason))
-    else
-      error -> outcome(socket, error)
+      _ ->
+        {:noreply, redirect(socket, to: "/admin/sign-in")}
     end
   end
 
@@ -193,7 +168,7 @@ defmodule RitmicaWeb.SiteLive do
   defp refresh(
          %{assigns: %{actor: actor, org: org, form_id: form_id, work_token: token}} = socket
        ) do
-    case Workplace.authenticate(token, "operator") do
+    case Workplace.authenticate(token, "staff") do
       {:ok, %{account_id: ^actor}} ->
         case load(actor, org, form_id) do
           {:ok, data} ->
@@ -209,15 +184,15 @@ defmodule RitmicaWeb.SiteLive do
         end
 
       _ ->
-        redirect(socket, to: "/operator/sign-in")
+        redirect(socket, to: "/admin/sign-in")
     end
   end
 
   defp load(actor, id, form_id) do
     with true <- is_integer(id),
-         {:ok, org} <- Organizations.get_for_operator(actor, id),
+         {:ok, member} <- Access.authorize(actor, id, :manage),
+         org when not is_nil(org) <- Repo.get(Organizations.Organization, id),
          true <- RitmicaWeb.PublicationLive.enabled?(org),
-         {:ok, addresses} <- SiteAddresses.list(actor, id),
          {:ok, forms} <- Publication.list_forms(actor, id),
          {:ok, versions} <- Publication.versions(actor, id, form_id),
          {:ok, catalog} <- Publication.preview_catalog(actor, id) do
@@ -241,11 +216,7 @@ defmodule RitmicaWeb.SiteLive do
          org: id,
          name: org.name,
          enabled_blocks: org.enabled_blocks,
-         addresses: addresses,
-         primary_address_id: Enum.find_value(addresses, &(&1.primary && &1.id)),
-         primary_host: Enum.find_value(addresses, &(&1.primary && &1.host)),
-         suggested_slug: org.requested_site_slug || org.slug,
-         requested_slug: org.requested_site_slug,
+         organization: Map.merge(org, Map.take(member, [:role, :role_profile, :custom_role])),
          forms: forms,
          page: page,
          versions: versions.versions,
@@ -257,9 +228,6 @@ defmodule RitmicaWeb.SiteLive do
       _ -> {:error, :not_found}
     end
   end
-
-  defp ready_address?(address),
-    do: Enum.all?([address.ownership, address.dns, address.https], &(&1 == :verified))
 
   defp outcome(socket, {:ok, _}),
     do: {:noreply, socket |> refresh() |> assign(notice: gettext("Сохранено."))}

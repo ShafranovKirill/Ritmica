@@ -71,6 +71,7 @@ defmodule RitmicaWeb.Router do
       live("/organizations/:org/network/customers", NetworkRecordsLive, :customers)
       live("/organizations/:org/network/customer-history", NetworkRecordsLive, :customer_history)
       live("/organizations/:org/network/branches", StudioLive, :network_branches)
+      live("/organizations/:org/network/settings/payments", StoresLive, :stores)
       live("/organizations/:org/network/settings", StudioLive, :network_settings)
 
       live(
@@ -96,6 +97,7 @@ defmodule RitmicaWeb.Router do
       live("/organizations/:org/reports/payroll_history", PayrollLive, :payroll_history)
       live("/organizations/:org/reports/:section", ReportsLive, :reports)
       live("/organizations/:org/finance/:section", FinanceLive, :finance)
+      live("/organizations/:id/online-booking/release", SiteLive, :release)
       live("/organizations/:org/online-booking", PublicationLive, :staff)
       live("/organizations/:org/settings", StudioLive, :settings_index)
       live("/organizations/:org/settings/:section", StudioLive, :settings)
@@ -121,24 +123,17 @@ defmodule RitmicaWeb.Router do
     post("/language", WorkplaceController, :language)
     post("/sign-out", WorkplaceController, :sign_out)
 
-    get("/organizations/:org/booking-preview/:form", BookingPreviewController, :show)
-    get("/organizations/:org/booking-preview/:form/catalog", BookingPreviewController, :catalog)
-
-    get(
-      "/organizations/:org/booking-preview/:form/availability",
-      BookingPreviewController,
-      :availability
-    )
-
-    get("/organizations/:org/booking-media/:form/:asset/:size", BookingPreviewController, :media)
+    post("/organizations/:org/enter", WorkplaceController, :enter_organization)
+    post("/return", WorkplaceController, :leave_organization)
 
     live_session :operator, on_mount: {RitmicaWeb.WorkplaceAuth, :operator} do
       live("/", OperatorLive, :organizations)
+      live("/integrations", OperatorLive, :integrations)
       live("/drafts/:id", OperatorLive, :draft)
       live("/organizations/:id", OperatorLive, :organization)
-      live("/organizations/:org/payment-stores", StoresLive, :stores)
-      live("/organizations/:id/site", SiteLive, :site)
-      live("/organizations/:org/site/editor", PublicationLive, :operator)
+      live("/organizations/:id/payment-stores", OperatorLive, :organization)
+      live("/organizations/:id/site", OperatorLive, :organization)
+      live("/organizations/:id/site/editor", OperatorLive, :organization)
     end
   end
 

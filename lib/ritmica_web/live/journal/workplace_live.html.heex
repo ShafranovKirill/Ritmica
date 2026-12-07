@@ -345,21 +345,5 @@
     tab={@tab}
   />
 
-  <RitmicaWeb.WorkplaceControls.dialog
-    id="work-discard"
-    phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
-    class="work-confirm work-card"
-    aria-labelledby="work-discard-title"
-  >
-    <form method="dialog" class="work-stack">
-      <h2 id="work-discard-title">{gettext("Выйти без сохранения?")}</h2>
-      <p class="work-subtitle">{gettext("Изменения в комментарии будут потеряны.")}</p>
-      <div class="work-confirm-actions">
-        <SaladUI.Button.button variant="outline" class="work-button work-outline" value="keep" autofocus>
-          {gettext("Продолжить редактирование")}
-        </SaladUI.Button.button>
-        <SaladUI.Button.button variant="destructive" class="work-button work-danger" value="discard">{gettext("Выйти без сохранения")}</SaladUI.Button.button>
-      </div>
-    </form>
-  </RitmicaWeb.WorkplaceControls.dialog>
+
 </div>

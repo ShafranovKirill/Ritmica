@@ -52,6 +52,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
         "position" => person && person.position,
         "public_description" => person && person.public_description,
         "role" => if(role, do: to_string(Permissions.profile(role)), else: "none"),
+        "access_method" => "invite",
         "email" => login.email,
         "scope" => scope,
         "branch_ids" => Enum.map(assigned, &to_string/1),
@@ -180,7 +181,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
       socket.assigns.values,
       Map.take(
         params,
-        ~w(name position public_description role email scope branch_ids grant_ids profile_id)
+        ~w(name position public_description role access_method email scope branch_ids grant_ids profile_id)
       )
     )
   end
@@ -301,7 +302,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
   defp access(%{pending: pending, member: nil}, _, _, _, _) when not is_nil(pending),
     do: {:ok, pending}
 
-  defp access(%{member: nil}, _, %{"role" => "none"}, _, ""), do: {:ok, nil}
+  defp access(%{member: nil}, _, %{"role" => "none"}, _, _), do: {:ok, nil}
 
   defp access(a, person, values, branches, password) do
     %{actor: actor, org: org} = a.context
@@ -327,16 +328,10 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
           change_role(a, person, role, grants, all)
         end
 
-      role == :owner && password != "" ->
-        {:error, :forbidden}
-
       String.trim(values["email"] || "") == "" ->
         {:error, :invalid_email}
 
-      password == "" ->
-        Identity.invite_staff(actor, org, values["email"], person.name, role, grants, opts)
-
-      true ->
+      values["access_method"] == "password" ->
         Identity.create_staff(
           actor,
           org,
@@ -347,6 +342,9 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
           password,
           opts
         )
+
+      true ->
+        Identity.invite_staff(actor, org, values["email"], person.name, role, grants, opts)
     end
   end
 
@@ -453,10 +451,10 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
         <.branches :if={@values["role"] != "owner" && @values["scope"] == "custom"} name="grant_ids" label={gettext("Филиалы для доступа в кабинет")} branches={@data.branches} selected={@values["grant_ids"]}/>
         <div :if={@login.editable} class="staff-editor-fields">
           <.field name="email" label={gettext("Почта для входа")} type="email" value={@values["email"]} required autocomplete="off" error={@errors["email"] || @errors["address"]}/>
-          <.field :if={@values["role"] != "owner"} name="password" label={if(@member, do: gettext("Новый пароль"), else: gettext("Пароль"))} type="password" autocomplete="new-password" maxlength="512" error={@errors["password"]}/>
+          <.field :if={@member && @values["role"] != "owner"} name="password" label={gettext("Новый пароль")} type="password" autocomplete="new-password" maxlength="512" error={@errors["password"]}/>
         </div>
-        <small :if={@login.editable && !@member && @values["role"] != "owner"} class="work-hint">{gettext("Для приглашения по почте оставьте пароль пустым. Если сотрудник уже работает в другой вашей организации, укажите его действующую рабочую почту.")}</small>
-        <small :if={!@member && @values["role"] == "owner"} class="work-hint">{gettext("Владелец получит приглашение на указанную почту.")}</small>
+        <AdminFields.new_login_fields :if={@login.editable && !@member} id={@id <> "-login"}
+          method={@values["access_method"]} error={@errors["password"]} />
         <p :if={!@login.editable && @login.email not in [nil, ""]} class="work-hint">{gettext("Почта для входа")} {@login.email}</p>
       </div>
       <div :if={@review} class="admin-stack" role="status">

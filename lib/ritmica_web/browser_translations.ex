@@ -3,6 +3,12 @@ defmodule RitmicaWeb.BrowserTranslations do
   use Gettext, backend: Ritmica.Gettext
 
   @messages [
+    gettext_noop("Выйти без сохранения"),
+    gettext_noop("Продолжить редактирование"),
+    gettext_noop("Изменения в комментарии будут потеряны."),
+    gettext_noop("Выйти без сохранения?"),
+    gettext_noop("Подтвердить"),
+    gettext_noop("Отмена"),
     gettext_noop("Время вне доступного периода записи"),
     gettext_noop("Время начала"),
     gettext_noop("Выберите клиента или создайте нового."),

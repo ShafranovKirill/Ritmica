@@ -238,14 +238,12 @@ with sync_playwright() as playwright:
     expect(widget_body(parent, 0).locator("#public-booking")).to_have_count(0)
     expect(parent.get_by_role("link", name="Открыть форму записи").first).to_have_attribute("href", line + "/f/classic")
 
-    operator = context.new_page()
-    sign_in(operator, "operator", "stage4-operator@example.test")
-    operator.goto(f"{platform}/operator/organizations/{org}/site?form={classic['id']}")
-    expect(operator.locator(".phx-connected")).to_be_visible()
-    operator.locator(f"[phx-click=version-preview][phx-value-id='{classic['versions']['A']}']").click()
-    operator.get_by_role("button", name="Вернуть эту версию").click()
-    operator.get_by_role("button", name="Вернуть версию", exact=True).click()
-    expect(operator.get_by_text("Версия восстановлена.")).to_be_visible()
+    studio.goto(f"{platform}/admin/organizations/{org}/online-booking/release?form={classic['id']}")
+    expect(studio.locator(".phx-connected")).to_be_visible()
+    studio.locator(f"[phx-click=version-preview][phx-value-id='{classic['versions']['A']}']").click()
+    studio.get_by_role("button", name="Вернуть эту версию").click()
+    studio.get_by_role("button", name="Вернуть версию", exact=True).click()
+    expect(studio.get_by_text("Версия восстановлена.")).to_be_visible()
     guest.goto(line + "/f/classic")
     assert config(guest)["version"] == classic["versions"]["A"]
     asset = guest.locator(".booking-photo-band img").get_attribute("src")
@@ -256,16 +254,21 @@ with sync_playwright() as playwright:
     parent.locator("[data-ritmica-booking]").first.get_by_role("button", name="Записаться").click()
     assert config(widget_body(parent, 0))["version"] == classic["versions"]["A"]
 
-    address = operator.locator(f"#site-address-{fixture['moved']}")
-    address.get_by_role("button", name="Сделать основным").click()
-    address.get_by_role("button", name="Подтвердить").click()
-    expect(operator.locator("#site-published-url")).to_have_value(moved + "/f/classic")
+    operator = context.new_page()
+    sign_in(operator, "operator", "stage4-operator@example.test")
+    operator.goto(f"{platform}/operator/organizations/{org}")
+    operator.locator("#operator-change-domain").click()
+    operator.locator("#operator-domain input[name=host]").fill("moved")
+    operator.locator("#operator-domain button").click()
+    expect(operator.locator("#operator-domain")).to_have_count(0)
+    studio.reload()
+    expect(studio.locator("#site-published-url")).to_have_value(moved + "/f/classic")
     for host in [line, moved]:
         assert json.loads(https(host + f"/f/classic?branch_id={fixture['branch']}"))["data"]["version"] == classic["versions"]["A"]
 
-    operator.locator("[data-open-admin-dialog=publication-withdraw]").click()
-    operator.get_by_role("dialog").get_by_role("button", name="Снять с публикации").click()
-    expect(operator.get_by_text("Форма снята с публикации.")).to_be_visible()
+    studio.locator("[data-open-admin-dialog=publication-withdraw]").click()
+    studio.get_by_role("dialog").get_by_role("button", name="Снять с публикации").click()
+    expect(studio.get_by_text("Форма снята с публикации.")).to_be_visible()
     for host in [line, moved]:
         https(host + "/", 404)
         https(host + "/f/classic", 404)

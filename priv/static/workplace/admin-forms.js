@@ -1,3 +1,4 @@
+import {askConfirmation} from "./confirmation.js";
 import {t} from "./translations.js";
 const graphemes = globalThis.Intl?.Segmenter && new Intl.Segmenter("ru", {granularity: "grapheme"});
 let guardPopState;
@@ -27,11 +28,22 @@ export const adminForms = {
       if (this.isEditor(form)) this.dirty.add(form.id);
       if (event.target.dataset.brandLimit) checkBrandLength(event.target);
     };
-    this.onOpenDialog = event => {
+    this.onOpenDialog = async event => {
       const button = event.target.closest("[data-open-admin-dialog]");
       if (!button) return;
       const dialog = document.getElementById(button.dataset.openAdminDialog);
-      if (dialog instanceof HTMLDialogElement && this.el.contains(dialog)) dialog.showModal();
+      if (!(dialog instanceof HTMLDialogElement) || !this.el.contains(dialog)) return;
+      if (!dialog.hasAttribute("data-action-confirmation")) {
+        dialog.showModal();
+        return;
+      }
+      const action = dialog.querySelector("button[phx-click]");
+      const accepted = await askConfirmation(dialog.querySelector("h3").textContent, {
+        description: Array.from(dialog.querySelectorAll("p"), p => p.textContent).join("\n\n"),
+        action:action.textContent.trim(), cancel:dialog.querySelector("form button").textContent.trim(),
+        signal:this.confirmAbort.signal
+      });
+      if (accepted && action.isConnected && !action.disabled) action.click();
     };
     this.el.addEventListener("click", this.onOpenDialog);
     this.onCopy = async (event) => {
@@ -51,29 +63,34 @@ export const adminForms = {
       }
     };
     this.el.addEventListener("click", this.onCopy);
+    const confirmEditExit = async (event, message, resume) => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (await askConfirmation(t(message), {signal:this.confirmAbort.signal}) && this.el.isConnected) {
+        this.dirty.clear();
+        resume();
+      }
+    };
+    this.confirmAbort = new AbortController();
     this.confirmFilterOption = event => {
       const option = event.target.closest("[data-filter-select-option]");
       if (!option?.closest("form[data-admin-filter]") || !this.hasChanges()) return;
       if (event.type === "click" && option.getAttribute("aria-selected") === "true") return;
       if (event.type === "keydown" && ![" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
 
-      if (window.confirm(t("Сменить выборку без сохранения изменений?"))) {
-        this.dirty.clear();
-      } else {
-        event.preventDefault();
-        event.stopPropagation();
-      }
+      confirmEditExit(event, "Сменить выборку без сохранения изменений?", () => {
+        const options = [...option.closest("[role=listbox]").querySelectorAll("[data-filter-select-option]")];
+        const step = {ArrowDown:1, ArrowRight:1, ArrowUp:-1, ArrowLeft:-1}[event.key] || 0;
+        const chosen = options[(options.indexOf(option) + step + options.length) % options.length];
+        chosen.querySelector("input")?.focus();
+        chosen.click();
+      });
     };
     this.onNavigate = (event) => {
       const link = event.target.closest('a[data-phx-link]');
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       if (!link || !this.hasChanges()) return;
-      if (window.confirm(t("Перейти без сохранения изменений?"))) {
-        this.dirty.clear();
-      } else {
-        event.preventDefault();
-        event.stopPropagation();
-      }
+      confirmEditExit(event, "Перейти без сохранения изменений?", () => link.click());
     };
     this.filterValues = new WeakMap();
     this.rememberFilter = (event) => {
@@ -83,13 +100,19 @@ export const adminForms = {
     this.confirmFilter = (event) => {
       const input = event.target;
       if (!input.form?.matches("[data-admin-filter]") || !this.hasChanges()) return;
-      if (window.confirm(t("Сменить выборку без сохранения изменений?"))) {
-        this.dirty.clear();
-        this.filterValues.set(input, input.value);
-      } else {
-        input.value = this.filterValues.get(input) ?? input.defaultValue;
-        event.stopPropagation();
+      const proposed = input.value;
+      const previous = this.filterValues.get(input) ?? input.defaultValue;
+      input.value = previous;
+      if (proposed === previous) {
+        event.stopImmediatePropagation();
+        return;
       }
+      confirmEditExit(event, "Сменить выборку без сохранения изменений?", () => {
+        input.value = proposed;
+        this.filterValues.set(input, proposed);
+        input.dispatchEvent(new Event("input", {bubbles:true}));
+        input.dispatchEvent(new Event("change", {bubbles:true}));
+      });
     };
     this.onUnload = (event) => {
       if (!this.hasChanges()) return;
@@ -102,12 +125,12 @@ export const adminForms = {
       this.navigationIndex = window.navigation?.currentEntry?.index;
     };
     this.rememberLocation();
-    this.onHistory = event => {
+    this.onHistory = async event => {
       if (this.restoreDelta) {
         event.stopImmediatePropagation();
         const delta = this.restoreDelta;
         this.restoreDelta = null;
-        if (window.confirm(t("Перейти без сохранения изменений?"))) {
+        if (await askConfirmation(t("Перейти без сохранения изменений?"), {signal:this.confirmAbort.signal}) && this.el.isConnected) {
           this.dirty.clear();
           history.go(delta);
         }
@@ -149,6 +172,7 @@ export const adminForms = {
   },
 
   destroyed() {
+    this.confirmAbort.abort();
     this.el.removeEventListener("focusin", this.rememberFilter);
     this.el.removeEventListener("click", this.confirmFilterOption, true);
     this.el.removeEventListener("keydown", this.confirmFilterOption, true);

@@ -63,6 +63,12 @@
               </.link>
             </SaladUI.Card.card>
           </nav>
+          <.link :if={(@data.section == :settings_index || @live_action in [:network_settings, :network_payments]) && RitmicaWeb.StoresLive.available?(@data.org)}
+            class="work-inline-link" navigate={RitmicaWeb.StoresLive.path(@data.org.id)}>{gettext("Касса и платежи")}</.link>
+          <.link :if={(@data.section == :settings_index || @live_action == :network_settings) && @data.org.role == :owner && RitmicaWeb.PublicationLive.enabled?(@data.org)}
+            class="work-inline-link" navigate={RitmicaWeb.PublicationLive.path(@data.org.id)}>
+            {gettext("Онлайн-запись")}
+          </.link>
           <.link :if={@data.org.role == :owner && !network && @data.section in [:settings_index, "branches"]}
             class="work-inline-link" navigate={NetworkWorkspace.landing(@data.org, @data.branch && @data.branch.id)}>
             {gettext("Управление организацией")}

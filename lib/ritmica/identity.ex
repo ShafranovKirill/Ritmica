@@ -124,6 +124,16 @@ defmodule Ritmica.Identity do
   end
 
   def invite_first_owner(actor, org, address, name) do
+    setup_first_owner(actor, org, fn -> invite_staff(actor, org, address, name, :owner, []) end)
+  end
+
+  def create_first_owner(actor, org, address, name, password) do
+    setup_first_owner(actor, org, fn ->
+      create_staff(actor, org, address, name, :owner, [], password, [])
+    end)
+  end
+
+  defp setup_first_owner(actor, org, setup) do
     Access.run_operator(actor, fn ->
       with {:ok, _} <- Organizations.lock(org),
            false <-
@@ -133,7 +143,7 @@ defmodule Ritmica.Identity do
                )
              ),
            [] <- Enum.filter(invitation_rows(org), &(&1.role == :owner)) do
-        invite_staff(actor, org, address, name, :owner, [])
+        setup.()
       else
         {:error, _} = error -> error
         _ -> {:error, :already_invited}

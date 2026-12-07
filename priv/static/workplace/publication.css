@@ -79,6 +79,7 @@
 .publication-preview-live { padding: 0; }
 .publication-preview-live iframe { height: min(600px, 68vh); min-height: 340px; }
 .publication-section-picker, .publication-mobile-switch { display: none; }
+.site-address-form { width:min(100%, 32rem); }
 .publication-save { align-items: center; z-index: 1; }
 .publication-save > .work-hint { margin-inline-end: auto; }
 #individual-booking-steps { list-style: none; padding: 0; gap: .5rem; }
@@ -130,3 +131,5 @@
   .publication-form-description > .work-hint { grid-column: 1; }
   .publication-form-address { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
 }
+
+#site-screen dialog:not([open]) { display: none; }

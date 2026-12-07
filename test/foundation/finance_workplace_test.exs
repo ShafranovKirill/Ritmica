@@ -35,7 +35,12 @@ defmodule Ritmica.FinanceWorkplaceTest do
     for {label, url} <- targets do
       assert has_element?(hub, menu <> " a[href='#{url}']", label)
       assert {:ok, page, _} = live(conn, url)
-      assert has_element?(page, menu <> " details[open] + div a[aria-current=page][href='#{url}']", label)
+
+      assert has_element?(
+               page,
+               menu <> " details[open] + div a[aria-current=page][href='#{url}']",
+               label
+             )
     end
 
     refute has_element?(hub, "#work-sidebar-nav summary", "Абонементы и сертификаты")
@@ -55,7 +60,12 @@ defmodule Ritmica.FinanceWorkplaceTest do
       local_path = FinanceLive.path(s.org.id, :types, branch.id, %{"kind" => kind})
       assert has_element?(hub, menu <> " a[href='#{local_path}']")
       assert {:ok, page, _} = live(conn, local_path)
-      assert has_element?(page, menu <> " details[open] + div a[aria-current=page][href='#{local_path}']")
+
+      assert has_element?(
+               page,
+               menu <> " details[open] + div a[aria-current=page][href='#{local_path}']"
+             )
+
       assert {:ok, catalog, _} = live(conn, catalog_path)
       assert has_element?(catalog, "#finance-open-type")
       assert has_element?(catalog, "#work-sidebar-nav a[aria-current=page]")
@@ -322,11 +332,61 @@ defmodule Ritmica.FinanceWorkplaceTest do
     assert empty =~ "По выбранным параметрам записей нет"
 
     operator_conn = work_conn(s.operator, "finance-operator@example.test", "operator")
-    stores = "/operator/organizations/#{org}/payment-stores"
-    assert {:ok, _, stores_html} = live(operator_conn, stores)
-    assert stores_html =~ "Зарегистрировать магазин"
-    assert {:error, {:redirect, %{to: "/operator/sign-in"}}} = live(conn, stores)
+    stores = RitmicaWeb.StoresLive.path(org)
+    assert {:ok, _, stores_html} = live(conn, stores)
+    assert stores_html =~ "Проверить и сохранить"
+
+    assert {:ok, _, old_page} =
+             live(operator_conn, "/operator/organizations/#{org}/payment-stores")
+
+    refute old_page =~ "finance-register-store"
+    assert {:error, {:redirect, %{to: "/admin/sign-in"}}} = live(operator_conn, stores)
     assert {:error, {:redirect, %{to: "/admin/sign-in"}}} = live(operator_conn, cash_path)
+  end
+
+  defmodule ShopInfo do
+    def get("https://api.yookassa.ru/v3/me", [_auth]),
+      do: {:ok, %{"account_id" => "123", "test" => true, "status" => "enabled"}}
+  end
+
+  test "only authorized studio staff can connect verified credentials and rotate them in place" do
+    alias Ritmica.{Organizations, Payments}
+    alias Ritmica.Payments.YooKassa
+    s = studio("store-credentials")
+    admin = account("Reception")
+    grant(s.owner, s.org, admin, :admin, [s.branch])
+    org = s.org.id
+    {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:payments])
+    Application.put_env(:ritmica, :yookassa_merchant_http, ShopInfo)
+    on_exit(fn -> Application.delete_env(:ritmica, :yookassa_merchant_http) end)
+    connect = fn actor, key, mode -> Payments.connect_store(actor, org, "123", key, mode, nil) end
+    assert {:error, :forbidden} = connect.(admin.id, "sample", "test")
+    assert {:error, :shop_mode_mismatch} = connect.(s.owner.id, "sample", "live")
+    assert {:ok, store} = connect.(s.owner.id, "first", "test")
+    assert store.secret_ref == nil
+    assert store.encrypted_key != "first"
+    assert {:error, :forbidden} = Payments.change_store_active(admin.id, org, store.id, true)
+    assert {:ok, _} = Payments.change_store_active(s.owner.id, org, store.id, true)
+
+    assert {:ok, :admin} =
+             Ritmica.Identity.update_role(
+               s.owner.id,
+               org,
+               :admin,
+               %{"payment_stores" => true},
+               :any
+             )
+
+    assert {:ok, updated} = connect.(admin.id, "replacement", "test")
+    outsider = studio("outside-shop")
+    assert {:error, :forbidden} = connect.(outsider.owner.id, "outsider", "test")
+
+    assert updated.id == store.id && updated.webhook_token == store.webhook_token &&
+             updated.active
+
+    assert {:ok, "replacement"} = YooKassa.secret(updated)
+    {:ok, _} = Organizations.set_blocks(s.operator.id, org, [])
+    assert {:error, :block_disabled} = connect.(s.owner.id, "other", "test")
   end
 
   test "reversed dates stay editable in all three financial registers" do

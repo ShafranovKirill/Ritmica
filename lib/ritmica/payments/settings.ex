@@ -6,9 +6,52 @@ defmodule Ritmica.Payments.Settings do
 
   alias Ritmica.{Access, Audit, Blocks, Payments, Repo}
   alias Ritmica.Catalog.Service
-  alias Ritmica.Payments.{Fiscal, Policy, Store}
+  alias Ritmica.Payments.{Fiscal, Policy, Store, YooKassa}
 
   @write "FOR NO KEY UPDATE"
+
+  defp manage_stores(actor, org, fun) do
+    Access.run_in_block(actor, org, :payment_stores, :payments, fun, @write)
+  end
+
+  def connect_store(actor, org, account, key, mode, receipt) do
+    with {:ok, _} <- manage_stores(actor, org, fn _ -> {:ok, :authorized} end),
+         true <- is_binary(account) and Regex.match?(~r/\A[0-9]{1,30}\z/, account),
+         true <- mode in ["test", "live"] and is_binary(key) and byte_size(key) in 1..1024,
+         {:ok, receipt} <- Fiscal.validate_settings(receipt),
+         :ok <- encryption_available(),
+         mode = String.to_existing_atom(mode),
+         :ok <- YooKassa.verify_shop(account, key, mode) do
+      manage_stores(actor, org, fn _ ->
+        identity = [organization_id: org, account_ref: account, provider: "yookassa", mode: mode]
+
+        store =
+          Repo.get_by(Store, identity) ||
+            struct(Store, identity ++ [active: false, webhook_token: Ecto.UUID.generate()])
+
+        changes =
+          change(store,
+            encrypted_key: YooKassa.seal_key(store, key),
+            secret_ref: nil,
+            receipt_settings: receipt
+          )
+
+        with {:ok, store} <-
+               changes
+               |> unique_constraint([:provider, :account_ref, :mode])
+               |> Repo.insert_or_update(log: false),
+             {:ok, _} <- Audit.record(actor, org, "payment_store.connected", store.id),
+             do: {:ok, store}
+      end)
+    else
+      false -> {:error, :invalid_shop_input}
+      error -> error
+    end
+  end
+
+  defp encryption_available do
+    if Ritmica.Mail.Crypto.configured?(), do: :ok, else: {:error, :provider_not_configured}
+  end
 
   def register_store(operator, org, attrs) do
     Access.run_operator(operator, fn ->
@@ -37,21 +80,31 @@ defmodule Ritmica.Payments.Settings do
     end)
   end
 
-  # Operator attests that the configured seller, credentials and fiscal mode passed onboarding.
+  def change_store_active(actor, org, id, active) when is_boolean(active) do
+    manage_stores(actor, org, fn _ -> update_activation(actor, org, id, active) end)
+  end
+
   def set_store_active(operator, org, id, active) when is_boolean(active) do
     Access.run_operator(operator, fn ->
       with {:ok, _} <- Access.found(Blocks.lock_organization(org, @write)),
-           {:ok, store} <- store(org, id),
-           :ok <- credential_available(store, active),
-           {:ok, store} <- Repo.update(change(store, active: active)),
-           {:ok, _} <- Audit.record(operator, org, "payment_store.activation", id) do
-        {:ok, store}
-      end
+           do: update_activation(operator, org, id, active)
     end)
   end
 
-  defp credential_available(%{provider: "yookassa", secret_ref: ref}, true) do
-    if System.get_env(ref) in [nil, ""], do: {:error, :provider_not_configured}, else: :ok
+  defp update_activation(operator, org, id, active) do
+    with {:ok, store} <- store(org, id),
+         :ok <- credential_available(store, active),
+         {:ok, store} <- Repo.update(change(store, active: active)),
+         {:ok, _} <- Audit.record(operator, org, "payment_store.activation", id) do
+      {:ok, store}
+    end
+  end
+
+  defp credential_available(%{provider: "yookassa"} = store, true) do
+    case YooKassa.secret(store) do
+      {:ok, _} -> :ok
+      _ -> {:error, :provider_not_configured}
+    end
   end
 
   defp credential_available(%{provider: provider}, true) do
@@ -70,7 +123,17 @@ defmodule Ritmica.Payments.Settings do
       on: s.id == p.store_id,
       where: p.organization_id == ^org and p.service_id in ^service_ids,
       order_by: p.service_id,
-      select: {p, map(s, [:active, :provider, :secret_ref])}
+      select:
+        {p,
+         map(s, [
+           :active,
+           :provider,
+           :secret_ref,
+           :encrypted_key,
+           :organization_id,
+           :account_ref,
+           :mode
+         ])}
     )
     |> Repo.all()
     |> Enum.map(fn {policy, store} ->
@@ -169,6 +232,19 @@ defmodule Ritmica.Payments.Settings do
   def stores(actor, org, :staff) do
     Payments.managed(actor, org, fn _ ->
       with :ok <- Payments.enabled(org), do: {:ok, store_rows(org)}
+    end)
+  end
+
+  def stores(actor, org, :settings) do
+    manage_stores(actor, org, fn _ ->
+      {:ok,
+       Repo.all(
+         from(s in Store,
+           where: s.organization_id == ^org,
+           order_by: s.id,
+           select: map(s, [:id, :provider, :account_ref, :mode, :active, :webhook_token])
+         )
+       )}
     end)
   end
 

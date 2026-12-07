@@ -2,8 +2,8 @@
   <% key = if @branch, do: @branch.id, else: "new" %>
   <.field name="name" label={gettext("Название")} value={value(@values, @branch, "name")}
     required maxlength="160" error={@errors["name"]} />
-  <.field name="address" label={gettext("Адрес")} value={value(@values, @branch, "address")}
-    maxlength="255" error={@errors["address"]} />
+  <.live_component module={RitmicaWeb.AddressField} id={"branch-address-#{key}"} name="address"
+    value={value(@values, @branch, "address")} error={@errors["address"]} token={@context.token} purpose={Map.get(@context, :purpose, "staff")} org={@context.org} />
   <.live_component module={RitmicaWeb.TimeZoneField} id={"branch-zone-#{key}"}
     value={value(@values, @branch, "time_zone") || @default_zone} error={@errors["time_zone"]} />
   <div class="work-field">

@@ -17,7 +17,7 @@ defmodule Ritmica.Audit do
   @doc false
   def record(actor_id, organization_id, action, subject_id \\ nil, branch_id \\ nil) do
     Repo.insert(%__MODULE__{
-      actor_id: actor_id,
+      actor_id: Ritmica.Workplace.audit_actor(actor_id),
       organization_id: organization_id,
       action: action,
       subject_id: subject_id,

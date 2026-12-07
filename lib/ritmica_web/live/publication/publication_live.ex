@@ -3,8 +3,6 @@ defmodule RitmicaWeb.PublicationLive do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
-  import Ecto.Query, only: [from: 2]
-
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
 
   alias Ritmica.{
@@ -304,33 +302,6 @@ defmodule RitmicaWeb.PublicationLive do
     end
   end
 
-  defp edit(
-         event,
-         %{"host" => host},
-         %{assigns: %{live_action: :staff, actor: actor, org: org}} = socket
-       )
-       when event in ~w(check-address request-address) do
-    result =
-      if event == "check-address",
-        do: SiteAddresses.check_subdomain(actor, org, host),
-        else: SiteAddresses.request_subdomain(actor, org, host)
-
-    case result do
-      {:ok, host} when event == "check-address" ->
-        assign(socket, address_check: gettext("Доступен адрес https://%{host}", host: host))
-
-      {:ok, host} ->
-        socket
-        |> refresh()
-        |> assign(
-          address_check: gettext("Заявка на https://%{host} передана оператору.", host: host)
-        )
-
-      {:error, reason} ->
-        assign(socket, address_check: SiteAddresses.error_message(reason))
-    end
-  end
-
   defp edit("change", %{"settings" => values}, socket),
     do: assign(socket, values: submitted_values(socket, values), notice: nil)
 
@@ -455,7 +426,7 @@ defmodule RitmicaWeb.PublicationLive do
              !media_pending?(socket),
          ^revision <- id(raw),
          {:ok, _} <- Publication.mark_ready(actor, org, data.page.id, revision, nil) do
-      socket |> refresh() |> assign(notice: gettext("Черновик передан оператору."))
+      socket |> refresh() |> assign(notice: gettext("Черновик готов к выпуску."))
     else
       {:error, :invalid_individual_selection} ->
         assign(socket, notice: IndividualScenario.release_error())
@@ -731,7 +702,7 @@ defmodule RitmicaWeb.PublicationLive do
       _ ->
         socket
         |> assign(data: nil, values: nil)
-        |> redirect(to: if(role == :staff, do: "/admin/sign-in", else: "/operator/sign-in"))
+        |> redirect(to: "/admin/sign-in")
     end
   rescue
     DBConnection.ConnectionError ->
@@ -814,21 +785,12 @@ defmodule RitmicaWeb.PublicationLive do
   defp load(actor, org, role, branch_id, form_id) when is_integer(org) do
     with {:ok, organization} <- organization(actor, org, role),
          true <- enabled?(organization) do
-      branches =
-        if role == :staff,
-          do: result(Organizations.list_branches(actor, org)) || [],
-          else:
-            Ritmica.Repo.all(
-              from(b in Ritmica.Organizations.Branch,
-                where: b.organization_id == ^org,
-                order_by: [desc: b.default, asc: b.id]
-              )
-            )
+      branches = result(Organizations.list_branches(actor, org)) || []
 
       branch = Enum.find(branches, &(&1.id == branch_id)) || List.first(branches)
-      editor = role == :operator || organization.role == :owner
+      editor = organization.role == :owner
       forms = if editor, do: result(Publication.list_forms(actor, org)) || [], else: []
-      links = published_links(actor, org, role, organization, forms)
+      links = result(Publication.published_links(actor, org)) || []
 
       link_forms =
         if editor or is_nil(branch),
@@ -907,29 +869,6 @@ defmodule RitmicaWeb.PublicationLive do
   end
 
   defp load(_, _, _, _, _), do: :error
-
-  defp published_links(_, _, :operator, organization, forms) do
-    for page <- forms,
-        organization.catalog_public && page.version_id,
-        {:ok, _, version} <- [
-          PublishedForm.active(organization.id, {:id, page.id})
-        ] do
-      %{
-        id: page.id,
-        name: page.name,
-        version: version.id,
-        number: version.number,
-        draft_revision: version.draft_revision,
-        content: version.content,
-        url: page.url
-      }
-    end
-  end
-
-  defp published_links(actor, org, :staff, _, _),
-    do: result(Publication.published_links(actor, org)) || []
-
-  defp organization(actor, org, :operator), do: Organizations.get_for_operator(actor, org)
 
   defp organization(actor, org, :staff) do
     with {:ok, member} <- Access.authorize(actor, org, :publication),
@@ -1070,7 +1009,7 @@ defmodule RitmicaWeb.PublicationLive do
     end)
   end
 
-  defp content(values, data, role) do
+  defp content(values, data, _role) do
     scenario = values["scenario"]
     form_type = values["form_type"]
 
@@ -1152,9 +1091,7 @@ defmodule RitmicaWeb.PublicationLive do
 
       true ->
         origins =
-          if role == :operator,
-            do: String.split(values["origins"] || "", ~r/\s+/, trim: true) |> Enum.uniq(),
-            else: previous["origins"]
+          String.split(values["origins"] || "", ~r/\s+/, trim: true) |> Enum.uniq()
 
         booking = %{
           "service_id" => service,
@@ -1162,7 +1099,7 @@ defmodule RitmicaWeb.PublicationLive do
           "specific" => values["specific"]
         }
 
-        blocks = layout_blocks(previous["blocks"], booking, values, role, data)
+        blocks = layout_blocks(previous["blocks"], booking, values, data)
 
         theme =
           Map.merge(
@@ -1189,8 +1126,7 @@ defmodule RitmicaWeb.PublicationLive do
            "blocks" => blocks,
            "fields" => contact_fields(values),
            "consents" => consents(values["consents"], previous["consents"]),
-           "branding" =>
-             if(role == :operator, do: values["branding"], else: previous["branding"]),
+           "branding" => values["branding"],
            "origins" => origins
          })}
     end
@@ -1316,7 +1252,7 @@ defmodule RitmicaWeb.PublicationLive do
     end
   end
 
-  defp layout_blocks(previous, booking, values, :operator, data) do
+  defp layout_blocks(previous, booking, values, data) do
     selections = [{"services", data.services}, {"team", data.performers}]
 
     Enum.reduce(selections, Map.put(previous, "booking", booking), fn {key, options}, blocks ->
@@ -1331,8 +1267,6 @@ defmodule RitmicaWeb.PublicationLive do
         else: Map.delete(blocks, key)
     end)
   end
-
-  defp layout_blocks(previous, booking, _, _, _), do: Map.put(previous, "booking", booking)
 
   defp contact_fields(values) do
     for {key, _} <- localized_fields(),
@@ -1372,10 +1306,8 @@ defmodule RitmicaWeb.PublicationLive do
 
   defp checked?(value), do: value in [true, "true"]
 
-  defp editor_tabs(:operator), do: localized_tabs()
-
   defp editor_tabs(_) do
-    Enum.reject(localized_tabs(), &(elem(&1, 0) == "layout")) ++
+    localized_tabs() ++
       [{"address", gettext("Адрес и публикация")}]
   end
 
@@ -1390,11 +1322,8 @@ defmodule RitmicaWeb.PublicationLive do
     if requested in allowed, do: requested, else: hd(allowed)
   end
 
-  defp editor_path(role, data, tab) do
-    base =
-      if role == :operator,
-        do: "/operator/organizations/#{data.org.id}/site/editor",
-        else: path(data.org.id)
+  defp editor_path(_role, data, tab) do
+    base = path(data.org.id)
 
     query = %{tab: tab}
     query = if data.branch, do: Map.put(query, :branch, data.branch.id), else: query
