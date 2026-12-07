@@ -19,6 +19,7 @@ unless Mix.env() == :dev and Repo.config()[:database] == "ritmica_demo" and
        do: raise("Use scripts/demo.sh")
 
 Code.require_file("demo_sorella.exs", __DIR__)
+Code.require_file("demo_showcase.exs", __DIR__)
 
 defmodule RitmicaDemo.Mail do
   def deliver(%{address: address, id: id, text: text})
@@ -453,6 +454,10 @@ slug = "ritmica-demo"
     credential = Repo.get_by!(Workplace.Credential, address: "owner@example.test")
     operator = Repo.get_by!(Workplace.Credential, address: "operator@example.test")
     RitmicaDemo.Sorella.prepare(operator.account_id, credential.account_id)
+
+    for slug <- ["ritmica-demo", "sorella-space-demo"] do
+      RitmicaDemo.Showcase.prepare(credential.account_id, Repo.get_by!(Organization, slug: slug))
+    end
 
     if is_nil(credential.verified_recovery_phone) do
       credential
