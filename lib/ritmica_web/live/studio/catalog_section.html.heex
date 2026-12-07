@@ -53,17 +53,10 @@
         validate={&service_changeset(service, ServiceEditor.attributes(&1))} revision={service && Repo.revision(service)}>
         <ServiceEditor.fields id={"service-fields-#{if service, do: service.id, else: "new"}"} service={service}
           data={@data} values={values} errors={errors} default_category={@data.category || default_category(@data.categories)} />
+        <:review_details :let={rows}>
+          <AssignmentEditor.withdrawal_review rows={rows} branches={@data.branches} org={@data.org.id} />
+        </:review_details>
       </.editor>
-      <details :if={network && service} class="admin-detail">
-        <summary>{gettext("Доступность услуги в филиалах")}</summary>
-        <div :if={@data.assignments[service.id]} class="admin-actions">
-          <.link :for={branch <- @data.branches} :if={branch.id in @data.assignments[service.id]}
-            navigate={StudioLive.path(@data.org.id, "services", branch.id, %{"q" => service.name})}
-            class="work-inline-link">{gettext("Цены и доступность · %{branch}", branch: branch.name)}</.link>
-        </div>
-        <AssignmentEditor.form kind={:service} record={service} context={@context}
-          branches={@data.branches} assigned={@data.assignments[service.id] || []} />
-      </details>
     </RitmicaWeb.AdminFields.create_dialog>
   </div>
 

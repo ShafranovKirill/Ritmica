@@ -3,7 +3,27 @@ defmodule Ritmica.Catalog.ServiceStaff do
   import Ecto.Query
 
   alias Ritmica.{Access, Catalog, Repo}
-  alias Ritmica.Catalog.{Assignments, Service}
+  alias Ritmica.Catalog.{Assignments, Offering, Service}
+
+  # Keep the saved rates visible when a withdrawn branch is selected again.
+  def network_terms(_, _, nil), do: {:ok, %{}}
+
+  def network_terms(actor, org, service_id) do
+    Access.run(actor, org, :network_catalog, fn member ->
+      branches = from(b in Access.branches(member), select: b.id)
+
+      terms =
+        Repo.all(
+          from(o in Offering,
+            where:
+              o.organization_id == ^org and
+                o.service_id == ^service_id and o.branch_id in subquery(branches)
+          )
+        )
+
+      {:ok, Enum.group_by(terms, & &1.branch_id)}
+    end)
+  end
 
   # Called inside the service-card transaction before locking/updating the service itself.
   # Import and assignment writers also acquire branch locks before the service lock.

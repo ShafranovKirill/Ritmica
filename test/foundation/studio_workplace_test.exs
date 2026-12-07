@@ -763,9 +763,9 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert Ritmica.Repo.reload!(s.service).category_id == category.id
     render_click(element(service_view, "#edit-service-#{s.service.id}"))
-    assignment = "#editor-service-assignments-#{s.service.id}"
+    assignment = "#editor-service-#{s.service.id}"
     service_view |> form(assignment, %{"branch_ids" => [to_string(branch)]}) |> render_submit()
-    service_view |> form(assignment) |> render_submit()
+    refute has_element?(service_view, "#service-edit-dialog")
 
     assert {:ok, services, _} = live(conn, "#{root}/services")
 

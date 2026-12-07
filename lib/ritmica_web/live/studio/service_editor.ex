@@ -4,6 +4,7 @@ defmodule RitmicaWeb.StudioLive.ServiceEditor do
   import RitmicaWeb.AdminFields, only: [field: 1, options: 1]
 
   embed_templates("service_fields.html")
+  embed_templates("staff_table.html")
 
   def fields(assigns) do
     row = assigns.service || struct(Ritmica.Catalog.Service)
@@ -14,14 +15,37 @@ defmodule RitmicaWeb.StudioLive.ServiceEditor do
         assigns.values
       )
 
+    network? = assigns.data.action == :network_services
+
+    branch_ids =
+      if network?,
+        do:
+          RitmicaWeb.StudioLive.AssignmentEditor.selected_branches(
+            assigns.values,
+            assigns.data,
+            assigns.service
+          )
+
+    staff =
+      if network?,
+        do: Enum.filter(assigns.data.staff, &(&1.branch.id in branch_ids)),
+        else: assigns.data.staff
+
     chosen =
       Enum.filter(
-        assigns.data.staff,
-        &(&1.offer || get_in(assigns.values, ["staff", &1.key, "selected"]) == "true")
+        staff,
+        &(&1.offer || assigns.values["staff_picker"] == &1.key ||
+            get_in(assigns.values, ["staff", &1.key, "selected"]) == "true")
       )
 
     assigns
-    |> assign(v: vals, rows: chosen, available: assigns.data.staff -- chosen)
+    |> assign(
+      v: vals,
+      rows: chosen,
+      staff: staff,
+      needs_branch: network? && branch_ids == [],
+      available: staff -- chosen
+    )
     |> service_fields()
   end
 
@@ -121,12 +145,12 @@ defmodule RitmicaWeb.StudioLive.ServiceEditor do
     minimum = Map.get(values, "price_min", amount(service["price_min_minor"]))
     maximum = Map.get(values, "price_max", amount(service["price_max_minor"]))
     price = if range, do: "#{minimum}–#{maximum}", else: minimum
-    gettext("Как в услуге · %{price} ₽", price: price)
+    price <> " ₽"
   end
 
   defp duration_hint(values, total) do
     minutes = convert_duration(values)["duration_minutes"] || total
-    gettext("Как в услуге · %{minutes} мин", minutes: minutes)
+    gettext("%{minutes} мин", minutes: minutes)
   end
 
   def price_minor(value) when is_binary(value) and byte_size(value) <= 22 do

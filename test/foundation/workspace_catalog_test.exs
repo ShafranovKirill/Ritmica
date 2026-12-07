@@ -170,13 +170,14 @@ defmodule Ritmica.WorkspaceCatalogTest do
     conn = staff_conn(s.owner, "workspace-withdraw-owner@example.test")
     {:ok, view, _} = live(conn, NetworkWorkspace.path(org, :services, nil))
     render_click(element(view, "#edit-service-#{s.service.id}"))
-    editor = "#editor-service-assignments-#{s.service.id}"
-    params = %{"branch_ids" => [to_string(b.id)]}
+    editor = "#editor-service-#{s.service.id}"
+    params = %{"branch_ids" => [to_string(b.id)], "name" => "Только во втором филиале"}
 
     assert view |> form(editor, params) |> render_submit() =~ "требующие внимания"
     assert has_element?(view, "#{editor} a[href*='/visits/#{visit}']")
     assert has_element?(view, "#{editor} a[href*='session=#{group.id}']")
     assert Assignments.assigned?(org, :service, s.service.id, a)
+    assert Repo.reload!(s.service).name == s.service.name
 
     {:ok, [later_visit]} = Bookings.book(owner, org, "after-preview", s.customer.id, [later])
     assert view |> form(editor) |> render_submit() =~ "Назначения или записи изменились"
@@ -185,6 +186,7 @@ defmodule Ritmica.WorkspaceCatalogTest do
     view |> form(editor) |> render_submit()
 
     assert render(view) =~ "Сохранено."
+    assert Repo.reload!(s.service).name == params["name"]
     assert {:ok, %{offerings: [%{branch: %{id: branch}}]}} = Catalog.public_catalog(s.org.slug)
     assert branch == b.id
     assert [] == Offers.for_service(s.branch, s.service.id, trainer.id, :system)
@@ -203,18 +205,16 @@ defmodule Ritmica.WorkspaceCatalogTest do
 
     service = Repo.get!(Service, s.service.id)
 
-    assert {:ok, _} =
-             Assignments.replace(
-               owner,
-               org,
-               :service,
-               service.id,
-               [a, b.id],
-               Repo.revision(service),
-               nil
-             )
+    render_click(element(view, "#edit-service-#{service.id}"))
+    targets = %{"branch_ids" => Enum.map([a, b.id], &to_string/1)}
+    render_change(form(view, editor, targets))
+    key = "#{a}-#{trainer.id}"
+    assert has_element?(view, "input[name='staff[#{key}][price]'][value='1500,00']")
+    render_submit(form(view, editor, %{"staff" => %{key => %{"price" => "1300"}}}))
 
-    assert [_] = Offers.for_service(s.branch, service.id, trainer.id, :system)
+    assert [%{price_minor: 130_000}] =
+             Offers.for_service(s.branch, service.id, trainer.id, :system)
+
     assert [] == Offers.for_service(s.branch, service.id, trainer.id, :public)
 
     trainer = Repo.reload!(trainer)

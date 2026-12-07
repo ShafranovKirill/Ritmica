@@ -44,16 +44,28 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
 
   defp network_staff(actor, org, params) do
     if params["add_service"] == "1" or params["service"] do
-      with {:ok, branches} <- Ritmica.Organizations.list_branches(actor, org) do
+      service_id = id(params["service"])
+
+      with {:ok, branches} <- Ritmica.Organizations.list_branches(actor, org),
+           {:ok, terms} <- Ritmica.Catalog.ServiceStaff.network_terms(actor, org, service_id) do
         Enum.reduce_while(branches, {:ok, []}, fn branch, {:ok, rows} ->
-          with {:ok, people} <- Catalog.branch_performers(actor, org, branch.id),
-               {:ok, offers} <- Catalog.list_offerings(actor, org, branch.id) do
-            {:cont,
-             {:ok,
-              rows ++ ServiceEditor.staff_rows(branch, people, offers, id(params["service"]))}}
-          else
-            {:error, :forbidden} -> {:cont, {:ok, rows}}
-            error -> {:halt, error}
+          case Catalog.branch_performers(actor, org, branch.id) do
+            {:ok, people} ->
+              {:cont,
+               {:ok,
+                rows ++
+                  ServiceEditor.staff_rows(
+                    branch,
+                    people,
+                    Map.get(terms, branch.id, []),
+                    service_id
+                  )}}
+
+            {:error, :forbidden} ->
+              {:cont, {:ok, rows}}
+
+            error ->
+              {:halt, error}
           end
         end)
       end
@@ -156,21 +168,60 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
 
     rows = ServiceEditor.staff_params(params, data.staff)
 
-    Repo.transact(fn ->
-      with :ok <- Ritmica.Catalog.ServiceStaff.lock_branches(actor, org, branch_id, rows),
-           {:ok, service} <- persist_service(actor, org, previous, attrs, data),
-           {:ok, _} <-
-             Ritmica.Catalog.ServiceStaff.save(
-               actor,
-               org,
-               branch_id,
-               service,
-               rows
-             ),
-           :ok <- sync_prepayment(actor, org, previous, service) do
-        {:ok, service}
-      end
-    end)
+    result =
+      Repo.transact(fn ->
+        with {:ok, service} <- save_definition(actor, org, previous, attrs, data, rows),
+             {:ok, _} <- Ritmica.Catalog.ServiceStaff.save(actor, org, branch_id, service, rows),
+             :ok <- sync_prepayment(actor, org, previous, service) do
+          {:ok, service}
+        end
+      end)
+
+    case result do
+      {:error, {:assignment_review, preview}} -> {:review, preview}
+      other -> other
+    end
+  end
+
+  defp save_definition(actor, org, previous, attrs, %{action: :network_services} = data, rows) do
+    targets = AssignmentEditor.selected_branches(attrs, data, previous)
+    staff_branches = Enum.map(rows, &id(&1["branch_id"]))
+    persist = fn -> persist_service(actor, org, previous, attrs, data) end
+
+    cond do
+      Enum.any?(staff_branches, &(&1 not in targets)) ->
+        {:error, :invalid_selection}
+
+      previous ->
+        Assignments.edit_service(
+          actor,
+          org,
+          previous.id,
+          targets,
+          staff_branches,
+          attrs["revision"],
+          attrs["confirmation"],
+          persist
+        )
+
+      true ->
+        with {:ok, service} <- persist.() do
+          Assignments.replace(
+            actor,
+            org,
+            :service,
+            service.id,
+            targets,
+            Repo.revision(service),
+            nil
+          )
+        end
+    end
+  end
+
+  defp save_definition(actor, org, previous, attrs, data, rows) do
+    with :ok <- Ritmica.Catalog.ServiceStaff.lock_branches(actor, org, data.branch.id, rows),
+         do: persist_service(actor, org, previous, attrs, data)
   end
 
   defp sync_prepayment(actor, org, previous, service) do

@@ -36,3 +36,5 @@ export const StaffDescription = {
   },
   destroyed() { this.root.unmount(); },
 };
+
+export { mountServicePhoto } from "./service-photo";

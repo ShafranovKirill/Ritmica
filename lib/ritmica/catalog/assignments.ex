@@ -24,7 +24,8 @@ defmodule Ritmica.Catalog.Assignments do
 
   def preview(actor, org, kind, id, branches, revision) do
     Access.run(actor, org, permission(kind), fn member ->
-      with {:ok, plan} <- plan(member, kind, id, branches, revision) do
+      with {:ok, plan} <- plan(member, kind, id, branches, revision),
+           :ok <- category_targets(plan.record, plan.targets) do
         {:ok, %{rows: plan.upcoming, token: token(plan)}}
       end
     end)
@@ -35,6 +36,7 @@ defmodule Ritmica.Catalog.Assignments do
       # Booking and scheduling commands hold a shared branch lock before resolving availability.
       with :ok <- lock_branches(member, kind, id, branches),
            {:ok, plan} <- plan(member, kind, id, branches, revision, true),
+           :ok <- category_targets(plan.record, plan.targets),
            :ok <- confirm(plan, confirmation),
            :ok <- apply_changes(actor, org, kind, id, plan),
            {:ok, record} <- touch(plan) do
@@ -42,6 +44,26 @@ defmodule Ritmica.Catalog.Assignments do
       end
     end)
   end
+
+  # Validate the withdrawal against the original revision, then apply service and branch
+  # edits in one transaction. Category restrictions are checked against the edited service.
+  def edit_service(actor, org, id, targets, staff_branches, revision, confirmation, persist) do
+    Access.run(actor, org, :network_catalog, fn member ->
+      with :ok <- lock_branches(member, :service, id, targets, staff_branches),
+           {:ok, plan} <- plan(member, :service, id, targets, revision, true),
+           :ok <- confirm_service(plan, confirmation),
+           {:ok, saved} <- persist.(),
+           :ok <- category_targets(saved, plan.targets),
+           :ok <- apply_changes(actor, org, :service, id, plan) do
+        touch(%{plan | record: saved})
+      end
+    end)
+  end
+
+  defp confirm_service(%{remove: [_ | _]} = plan, nil),
+    do: {:error, {:assignment_review, %{rows: plan.upcoming, token: token(plan)}}}
+
+  defp confirm_service(plan, confirmation), do: confirm(plan, confirmation)
 
   defp permission(:service), do: :network_catalog
   defp permission(:performer), do: :manage
@@ -134,7 +156,10 @@ defmodule Ritmica.Catalog.Assignments do
     dynamic(exists(subquery(performer)) and exists(subquery(service)))
   end
 
-  defp lock_branches(member, kind, id, branches) when is_list(branches) and is_integer(id) do
+  defp lock_branches(member, kind, id, branches, extra \\ [])
+
+  defp lock_branches(member, kind, id, branches, extra)
+       when is_list(branches) and is_integer(id) do
     {table, key, _} = scope(kind)
     org = member.organization_id
 
@@ -142,7 +167,7 @@ defmodule Ritmica.Catalog.Assignments do
       Repo.all(from(a in rows(table, key, org, id), where: a.active == true, select: a.branch_id))
 
     selected = Enum.filter(branches, &is_integer/1)
-    ids = (existing -- selected) ++ (selected -- existing)
+    ids = (existing -- selected) ++ (selected -- existing) ++ extra
 
     Repo.all(
       from(b in Access.branches(member),
@@ -155,7 +180,7 @@ defmodule Ritmica.Catalog.Assignments do
     :ok
   end
 
-  defp lock_branches(_, _, _, _), do: {:error, :not_found}
+  defp lock_branches(_, _, _, _, _), do: {:error, :not_found}
 
   defp plan(member, kind, id, branches, revision, lock? \\ false) do
     org = member.organization_id
@@ -165,18 +190,35 @@ defmodule Ritmica.Catalog.Assignments do
     with true <- is_list(branches) and Enum.all?(branches, &(&1 in allowed)),
          {:ok, record} <- record(org, kind, id, lock?),
          true <- is_nil(Map.get(record, :owner_branch_id)),
-         :ok <- category_targets(record, branches),
          :ok <- Repo.check_revision(record, revision) do
       existing =
         Repo.all(
-          from(a in rows(table, key, org, id), where: a.active == true, select: a.branch_id)
+          from(a in rows(table, key, org, id),
+            where: a.active == true,
+            select: a.branch_id
+          )
         )
         |> MapSet.new()
 
       selected = MapSet.new(branches)
       add = selected |> MapSet.difference(existing) |> Enum.sort()
-      remove = existing |> MapSet.difference(selected) |> Enum.sort()
-      {:ok, %{record: record, add: add, remove: remove, upcoming: upcoming(org, key, id, remove)}}
+
+      remove =
+        existing
+        |> MapSet.intersection(MapSet.new(allowed))
+        |> MapSet.difference(selected)
+        |> Enum.sort()
+
+      targets = MapSet.union(existing, selected) |> MapSet.difference(MapSet.new(remove))
+
+      {:ok,
+       %{
+         record: record,
+         add: add,
+         remove: remove,
+         targets: targets,
+         upcoming: upcoming(org, key, id, remove)
+       }}
     else
       false -> {:error, :not_found}
       error -> error
