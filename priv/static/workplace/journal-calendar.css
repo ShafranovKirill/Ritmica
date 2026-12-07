@@ -1,10 +1,13 @@
 .journal-calendar .ec-pointer.journal-hidden-pointer { display:none; }
-.journal-calendar .ec-pointer.journal-free-pointer {
+.journal-calendar .ec-pointer.journal-free-pointer,
+.journal-calendar .journal-selected-slot {
   inline-size:100%; min-width:0;
   border:1px dashed var(--focus); border-radius:5px;
   background:var(--accent) !important; color:var(--primary-hover); font-weight:650;
   display:flex; align-items:center; container-type:inline-size; padding-inline:0; overflow:hidden;
 }
+.journal-selected-slot { position:absolute; inset-inline:0; z-index:1; pointer-events:none; }
+.journal-selected-slot span,
 .journal-free-pointer .ec-event-body {
   display:flex; flex-direction:row; gap:3px; padding-inline:2px;
   font-size:clamp(9px, 26cqi, .8rem); font-variant-numeric:tabular-nums; white-space:nowrap;

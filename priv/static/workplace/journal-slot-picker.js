@@ -38,12 +38,15 @@ export class JournalSlotPicker {
   }
 
   close() {
+    this.selection?.remove();
+    this.selection = null;
     this.slotMenu?.remove();
     this.slotMenu = null;
   }
 
   showMenu(staff, starts, anchor, point, choices = []) {
-    if (!freeWindowAt(this.getData(), staff, starts)) return;
+    const interval = freeWindowAt(this.getData(), staff, starts);
+    if (!interval) return;
     this.close();
 
     const resource = this.getData().resources.find(item => String(item.id) === String(staff));
@@ -89,14 +92,39 @@ export class JournalSlotPicker {
     menu.addEventListener("toggle", event => {
       if (event.newState === "closed" && this.slotMenu === menu) this.close();
     });
+    const control = Array.from(this.el.querySelectorAll(".journal-window-control")).find(button =>
+      button.dataset.staff === staff && button.dataset.start === interval.start);
+    const band = control?.closest(".ec-bg-event");
+    if (band) {
+      const marker = document.createElement("div");
+      marker.className = "journal-selected-slot";
+      marker.setAttribute("aria-hidden", "true");
+      const label = document.createElement("span");
+      marker.append(label);
+      const from = Date.parse(interval.start);
+      const length = Date.parse(interval.end) - from;
+      const paint = () => {
+        const value = choices.length ? time.value : starts;
+        const offset = Date.parse(value + "Z") - from;
+        marker.style.top = (100 * offset / length) + "%";
+        marker.style.height = (100 * Math.min(this.getData().step * 60000, length - offset) / length) + "%";
+        label.textContent = value.slice(11, 16) + " +";
+      };
+      paint();
+      if (choices.length) time.addEventListener("change", paint);
+      band.append(marker);
+      this.selection = marker;
+    }
     this.el.append(menu);
     this.slotMenu = menu;
     menu.showPopover({source: anchor});
     const rect = anchor.getBoundingClientRect();
     const x = point?.clientX ?? rect.left;
-    const y = point?.clientY ?? rect.top;
+    const selected = this.selection?.getBoundingClientRect() ?? rect;
+    const below = selected.bottom + 5;
+    const y = below + menu.offsetHeight <= innerHeight - 8 ? below : selected.top - menu.offsetHeight - 5;
     menu.style.left = `${Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8))}px`;
-    menu.style.top = `${Math.max(8, Math.min(y + 8, innerHeight - menu.offsetHeight - 8))}px`;
+    menu.style.top = `${Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8))}px`;
     (choices.length ? time : menu.querySelector("button:enabled")).focus({preventScroll: true});
   }
 
@@ -118,6 +146,8 @@ export class JournalSlotPicker {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "journal-window-control";
+    button.dataset.staff = staff;
+    button.dataset.start = start;
     const person = this.getData().resources.find(item => String(item.id) === staff);
     button.textContent = `${t("Выбрать время")} · ${person?.title ?? ""} · ${start.slice(8,10)}.${start.slice(5,7)} · ${choices[0].slice(11,16)}–${end.slice(11,16)}`;
     button.onclick = event => {
