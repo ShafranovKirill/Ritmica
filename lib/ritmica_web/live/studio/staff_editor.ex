@@ -412,15 +412,8 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
         <.field name="name" label={gettext("Имя сотрудника")} value={@values["name"]} required maxlength="160" error={@errors["name"]}/>
         <.field name="position" label={gettext("Должность")} value={@values["position"]} maxlength="160" error={@errors["position"]}/>
       </div>
-      <div id={@id <> "-description-" <> to_string(@person && @person.id)} phx-hook="StaffDescription" phx-update="ignore" class="staff-rich-editor" data-label={gettext("Описание для онлайн-записи")} data-invalid-link={gettext("Введите ссылку с http:// или https://")}>
+      <div id={@id <> "-description-" <> to_string(@person && @person.id)} phx-hook="StaffDescription" phx-update="ignore" class="staff-rich-editor" data-label={gettext("Описание для онлайн-записи")} data-toolbar={gettext("Форматирование текста")}>
         <strong>{gettext("Описание для онлайн-записи")}</strong>
-        <div class="admin-actions" role="toolbar" aria-label={gettext("Форматирование текста")}>
-          <SaladUI.Button.button :for={{command, label} <- [{"heading",gettext("Заголовок")},{"toggleBold",gettext("Жирный")},{"toggleItalic",gettext("Курсив")},{"toggleBulletList",gettext("Список")},{"toggleOrderedList",gettext("Нумерованный список")},{"toggleBlockquote",gettext("Цитата")},{"link",gettext("Ссылка")}]} type="button" class="work-button work-outline" data-format={command}>{label}</SaladUI.Button.button>
-        </div>
-        <div data-link-panel hidden>
-          <SaladUI.Label.label><span>{gettext("Адрес ссылки")}</span><SaladUI.Input.input type="text" inputmode="url" /></SaladUI.Label.label>
-          <SaladUI.Button.button type="button" class="work-button work-outline" data-format="link">{gettext("Применить")}</SaladUI.Button.button>
-        </div>
         <input type="hidden" name="public_description" value={@values["public_description"]} />
         <div data-surface></div>
       </div>

@@ -19,7 +19,7 @@ defmodule Ritmica.StaffPersonnelLiveTest do
       "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/staff/#{person.id}?tab=personnel"
 
     {:ok, view, _} = live(conn, url)
-    view |> element("button", "Изменить кадровые данные") |> render_click()
+    view |> element(".staff-section-heading button", "Изменить") |> render_click()
     assert has_element?(view, "input[name='personnel[permit_expires_on]']")
 
     view

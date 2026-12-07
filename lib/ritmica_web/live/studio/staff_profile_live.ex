@@ -60,7 +60,14 @@ defmodule RitmicaWeb.StaffProfileLive do
          {:ok, profile} <- StaffDirectoryProfile.get(actor, org_id, scope, target),
          {:ok, performers} <- sidebar_performers(actor, org_id, scope) do
       tabs = tabs(profile, org)
-      requested = if params["tab"] == "online", do: "services", else: params["tab"]
+
+      requested =
+        case params do
+          %{"action" => "edit"} -> "info"
+          %{"tab" => "online"} -> "services"
+          _ -> params["tab"]
+        end
+
       tab = if List.keymember?(tabs, requested, 0), do: requested, else: "info"
 
       page =

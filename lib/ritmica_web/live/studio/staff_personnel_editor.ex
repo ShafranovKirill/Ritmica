@@ -126,6 +126,10 @@ defmodule RitmicaWeb.StaffPersonnelEditor do
   def render(assigns) do
     ~H"""
     <section class="work-card staff-profile-card" id={@id}>
+      <header class="staff-section-heading">
+        <h2>{gettext("Доп. информация")}</h2>
+        <SaladUI.Button.button :if={!@editing && !@archived} type="button" class="work-button work-outline" phx-click="edit" phx-target={@myself}>{gettext("Изменить")}</SaladUI.Button.button>
+      </header>
       <p :if={@notice} role="status">{@notice}</p>
       <form :if={@editing} phx-submit="save" phx-target={@myself} autocomplete="off" class="admin-stack">
         <fieldset :for={{title, fields} <- groups()} class="staff-personnel-group">
@@ -144,10 +148,9 @@ defmodule RitmicaWeb.StaffPersonnelEditor do
       </form>
       <div :if={!@editing} class="admin-stack">
         <section :for={{title, fields} <- groups()}>
-          <h2>{title}</h2>
+          <h3>{title}</h3>
           <dl class="staff-extra"><div :for={{key,label,_,_} <- fields}><dt>{label}</dt><dd>{display(key,value(@values,key))}</dd></div></dl>
         </section>
-        <div :if={!@archived}><SaladUI.Button.button type="button" class="work-button work-outline" phx-click="edit" phx-target={@myself}>{gettext("Изменить кадровые данные")}</SaladUI.Button.button></div>
       </div>
     </section>
     """

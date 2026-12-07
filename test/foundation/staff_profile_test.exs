@@ -49,9 +49,11 @@ defmodule Ritmica.StaffProfileTest do
 
     assert {:ok, view, _} = live(conn, path)
     assert has_element?(view, "main", studio.branch.name)
+    assert has_element?(view, ".staff-section-heading #staff-edit", "Изменить")
     refute has_element?(view, "main form")
     view |> element(".staff-profile-tabs a", "Услуги") |> render_click()
     assert has_element?(view, ".staff-profile-rows li", studio.service.name)
+    refute has_element?(view, "#staff-edit")
     view |> element(".staff-profile-tabs a", "Записи") |> render_click()
 
     assert has_element?(
@@ -65,6 +67,45 @@ defmodule Ritmica.StaffProfileTest do
     assert has_element?(view, "main", "Записей нет")
     view |> element(".staff-profile-tabs a", "Расписание") |> render_click()
     assert has_element?(view, "main a[href*='staff=#{person.id}']", studio.branch.name)
+  end
+
+  test "information editor preserves a legacy biography and saves formatted text in the card" do
+    studio = studio("profile-biography")
+    person = performer(studio)
+
+    {:ok, _} =
+      Catalog.update_performer(studio.owner.id, studio.org.id, person.id, %{
+        public_description: "Прежний текст"
+      })
+
+    conn = staff_conn(studio.owner, "profile-bio@example.test")
+    path = "/admin/organizations/#{studio.org.id}/network/team/#{person.id}"
+    {:ok, view, _} = live(conn, path)
+    view |> element(".staff-section-heading #staff-edit") |> render_click()
+    assert has_element?(view, "input[name=public_description][value='Прежний текст']")
+
+    document = %{
+      type: "doc",
+      content: [
+        %{
+          type: "paragraph",
+          content: [
+            %{type: "text", text: "Описание сотрудника", marks: [%{type: "bold"}]}
+          ]
+        }
+      ]
+    }
+
+    value = "tiptap:" <> Jason.encode!(document)
+
+    view
+    |> form("#editor-performer-#{person.id}")
+    |> render_submit(%{"public_description" => value})
+
+    assert {:ok, reopened, _} = live(conn, path)
+    assert has_element?(reopened, ".staff-biography strong", "Описание сотрудника")
+    reopened |> element("#staff-edit") |> render_click()
+    assert has_element?(reopened, "input[name=public_description][value^='tiptap:']")
   end
 
   test "owner can review dismissed staff and a membership without a performer" do

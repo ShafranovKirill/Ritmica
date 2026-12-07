@@ -6,6 +6,8 @@
 .staff-profile-tabs a { display:inline-flex; min-height:2.75rem; align-items:center; border-bottom:2px solid transparent; color:var(--muted); text-decoration:none; }
 .staff-profile-tabs a[aria-current] { border-color:var(--primary); color:var(--ink); font-weight:650; }
 .staff-profile-card { padding:1.5rem; }
+.staff-section-heading { display:flex; align-items:center; justify-content:space-between; gap:.75rem; flex-wrap:wrap; margin-bottom:1.25rem; }
+.staff-section-heading h2 { margin:0; }
 .staff-photo-field small { color:var(--muted); }
 
 .staff-extra { display:grid; gap:.9rem; margin:0; }
@@ -27,7 +29,17 @@
 .staff-personnel-group { border:0; margin:0; padding:0; min-width:0; }
 .staff-personnel-group legend { margin-bottom:.75rem; font-weight:600; }
 .staff-profile-card .staff-extra dd { overflow-wrap:anywhere; white-space:pre-line; }
-.staff-rich-editor .tiptap { min-height:7rem; border:1px solid var(--border); border-radius:.5rem; padding:.75rem; overflow-wrap:anywhere; }
-.staff-rich-editor .tiptap:focus-visible { outline:2px solid currentColor; }
+.staff-rich-editor [data-surface] { margin-top:.4rem; border:1px solid var(--border); border-radius:.6rem; overflow:hidden; }
+.staff-rich-editor .tiptap-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem; padding:.35rem; background:var(--surface); border-bottom:1px solid var(--border); }
+.staff-rich-editor .tiptap-toolbar-group,.staff-rich-editor .tiptap-button-group,.staff-rich-editor .tiptap-card-item-group { display:flex; align-items:center; gap:.125rem; }
+.staff-rich-editor .tiptap-toolbar [data-orientation="vertical"] { width:1px; height:1.25rem; background:var(--border); }
+.staff-rich-editor .tiptap-button { display:inline-grid; place-items:center; height:2rem; min-width:2rem; padding:.35rem; border:0; border-radius:.35rem; background:transparent; color:inherit; cursor:pointer; }
+.staff-rich-editor .tiptap-button svg { width:1.05rem; height:1.05rem; }
+.staff-rich-editor .tiptap-button:disabled { opacity:.35; cursor:default; }
+.staff-rich-editor .tiptap-button:is(:hover,[aria-pressed="true"],[aria-expanded="true"]):enabled { background:var(--hover); }
+.staff-rich-editor .tiptap-button:focus-visible,.staff-rich-editor .tiptap:focus-visible,.staff-rich-editor input:focus-visible { outline:2px solid currentColor; outline-offset:-2px; }
+.staff-rich-editor .tiptap-card { padding:.375rem; border-bottom:1px solid var(--border); }
+.staff-rich-editor .tiptap-card input { width:100%; min-width:0; padding:.4rem; border:1px solid var(--border); border-radius:.35rem; background:var(--surface); color:inherit; }
+.staff-rich-editor .tiptap { min-height:7rem; padding:.75rem; overflow-wrap:anywhere; }
 .staff-rich-editor ul,.staff-biography ul {list-style:disc;padding-inline-start:1.5rem}
 .staff-rich-editor ol,.staff-biography ol {list-style:decimal;padding-inline-start:1.5rem}
