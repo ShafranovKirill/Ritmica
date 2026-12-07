@@ -82,17 +82,15 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         aria-label={gettext("Организации и филиалы")}>
         <div data-workspace-panel="branches">
           <div class="work-organization-summary">
-            <h2 class="work-organization-name">
-              <SaladUI.Button.button :if={@choices.others != []} type="button" class="work-organization-switch"
-                data-workspace-show="organizations" data-tooltip={gettext("Сменить организацию")}>
-                <span>{@organization.name}</span><.icon name="chevron-down" />
-              </SaladUI.Button.button>
-              <span :if={@choices.others == []}>{@organization.name}</span>
-            </h2>
+            <h2 class="work-organization-name">{@organization.name}</h2>
+            <SaladUI.Button.button :if={@choices.others != []} type="button" class="work-organization-switch"
+              data-workspace-show="organizations" aria-label={gettext("Сменить организацию")}>
+              {gettext("Сменить")}<.icon name="chevron-down" />
+            </SaladUI.Button.button>
             <.link :if={@organization.role == :owner || Ritmica.Permissions.available?(@organization,:network_catalog)}
               class="work-organization-settings" navigate={NetworkWorkspace.landing(@organization, @branch && @branch.id)}
-              data-tooltip={gettext("Настройки организации")} data-visit-exit>
-              <.icon name="settings" /><span class="work-sr-only">{gettext("Настройки организации")}</span>
+              data-visit-exit>
+              <.icon name="settings" /><span>{gettext("Настройки организации")}</span>
             </.link>
           </div>
           <div class="work-branch-group">
