@@ -19,7 +19,8 @@ export const serviceEditor = {
         const key = remove.dataset.removeServiceStaff;
         const selected = [...this.el.querySelectorAll("[data-staff-key]")].find(el => el.dataset.staffKey === key);
         if (selected) {
-          selected.value = "false";
+          selected.value = remove.dataset.persisted === "true" ? "removed" : "false";
+          this.focusPicker = true;
           selected.dispatchEvent(new Event("input", {bubbles: true}));
         }
       }
@@ -53,7 +54,13 @@ export const serviceEditor = {
       });
     });
   },
-  updated() { this.setTab(this.active); },
+  updated() {
+    this.setTab(this.active);
+    if (this.focusPicker) {
+      this.focusPicker = false;
+      this.el.querySelector('.service-team-picker [role="combobox"]')?.focus();
+    }
+  },
   destroyed() {
     this.unmountPhoto?.();
     this.el.removeEventListener("click", this.onClick);

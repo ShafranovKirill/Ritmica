@@ -326,14 +326,16 @@ ritmica-rail-toggle { display:inline-flex; flex:none; }
 .service-person strong { font-size:.88rem; font-weight:600; }
 .service-person small, .service-team .work-hint { color:var(--muted); font-size:.79rem; font-weight:400; }
 .service-team .work-hint { margin:0; }
-.service-team-table .service-remove { min-height:1.7rem; min-width:1.7rem; padding:0; }
+.service-team-table .service-team-action { width:2.5rem; text-align:right; }
+.service-team-table .service-remove { min-height:2rem; min-width:2rem; padding:0; }
 @media(max-width:600px) {
   .service-tabs { width:100%; }
   .service-tabs [role="tab"] { flex:1; padding:.3rem; white-space:normal; }
   .service-team-table, .service-team-table tbody { display:block; }
   .service-team-table thead { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
   .service-team-table tbody tr { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; padding:.65rem 0; border-top:1px solid var(--border); }
-  .service-team-table tbody th:first-child { grid-column:1/-1; width:auto; }
+  .service-team-table tbody th:first-child { grid-column:1/-1; grid-row:1; padding-right:2.5rem; width:auto; }
+  .service-team-table tbody .service-team-action { grid-column:2; grid-row:1; justify-self:end; }
   .service-team-table tbody th, .service-team-table tbody td { display:block; min-width:0; padding:0; }
   .service-team-table .work-field > span:first-child { position:static; width:auto; height:auto; clip-path:none; font-size:.78rem; }
 }

@@ -17,19 +17,26 @@
       />
     </div>
   </header>
-  <input
-    :for={r <- @staff}
-    type="hidden"
-    name={"staff[#{r.key}][selected]"}
-    value={to_string(r in @rows)}
-    data-staff-key={r.key}
-  />
+  <div :for={r <- @staff} hidden>
+    <% prefix = "staff[#{r.key}]" %>
+    <% revision = get_in(@values, ["staff", r.key, "revision"]) || if(r.offer, do: Ritmica.Repo.revision(r.offer), else: "new") %>
+    <% selected = cond do
+      r in @rows -> "true"
+      get_in(@values, ["staff", r.key, "selected"]) == "removed" -> "removed"
+      true -> "false"
+    end %>
+    <input type="hidden" name={prefix <> "[selected]"} value={selected} data-staff-key={r.key} />
+    <input :if={selected != "false"} type="hidden" name={prefix <> "[performer_id]"} value={r.person.id} />
+    <input :if={selected != "false"} type="hidden" name={prefix <> "[branch_id]"} value={r.branch.id} />
+    <input :if={selected != "false"} type="hidden" name={prefix <> "[revision]"} value={revision} />
+  </div>
   <table :if={@rows != []} class="service-team-table">
     <thead>
       <tr>
         <th scope="col">{gettext("Сотрудник")}</th>
         <th scope="col">{gettext("Цена")}</th>
         <th scope="col">{gettext("Длительность, мин")}</th>
+        <th scope="col" class="service-team-action"><span class="work-sr-only">{gettext("Действия")}</span></th>
       </tr>
     </thead>
     <tbody>
@@ -41,23 +48,7 @@
           <div class="service-person">
             <RitmicaWeb.StaffAvatar.avatar name={r.person.name} photo={Map.get(r.person, :thumbnail_data)} />
             <span><strong>{r.person.name}</strong><small :if={@network}>{r.branch.name}</small></span>
-            <SaladUI.Button.button
-              :if={!r.offer}
-              type="button"
-              class="work-button service-remove"
-              data-remove-service-staff={r.key}
-              aria-label={gettext("Отменить добавление: %{name}", name: r.person.name)}
-            >
-              ×
-            </SaladUI.Button.button>
           </div>
-          <input type="hidden" name={prefix <> "[performer_id]"} value={r.person.id} />
-          <input type="hidden" name={prefix <> "[branch_id]"} value={r.branch.id} />
-          <input
-            type="hidden"
-            name={prefix <> "[revision]"}
-            value={Map.get(values, "revision", if(r.offer, do: Ritmica.Repo.revision(r.offer), else: "new"))}
-          />
         </th>
         <td>
           <.field
@@ -83,6 +74,16 @@
             value={Map.get(values, "duration_minutes", r.offer && r.offer.duration_minutes)}
             error={@errors["staff_duration"]}
           />
+        </td>
+        <td class="service-team-action">
+          <SaladUI.Button.button
+            type="button"
+            class="work-button service-remove"
+            data-remove-service-staff={r.key}
+            data-persisted={to_string(Map.get(values, "revision", if(r.offer, do: "saved", else: "new")) != "new")}
+            aria-label={gettext("Снять назначение: %{name}", name: r.person.name)}
+            title={gettext("Снять назначение")}
+          >×</SaladUI.Button.button>
         </td>
       </tr>
     </tbody>

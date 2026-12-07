@@ -2,7 +2,7 @@ defmodule Ritmica.Catalog.ServiceStaff do
   @moduledoc "Saves the selected branch performers alongside a service card."
   import Ecto.Query
 
-  alias Ritmica.{Access, Catalog, Repo}
+  alias Ritmica.{Access, Audit, Catalog, Repo}
   alias Ritmica.Catalog.{Assignments, Offering, Service}
 
   # Keep the saved rates visible when a withdrawn branch is selected again.
@@ -93,6 +93,27 @@ defmodule Ritmica.Catalog.ServiceStaff do
   end
 
   def save(_, _, _, _, _), do: {:error, :invalid_selection}
+
+  defp save_row(actor, org, branch, service, %{"selected" => "removed"} = row) do
+    target = branch || id(row["branch_id"])
+
+    with performer when is_integer(performer) <- id(row["performer_id"]),
+         offering <-
+           Repo.get_by(Offering,
+             organization_id: org,
+             branch_id: target,
+             service_id: service.id,
+             performer_id: performer
+           ),
+         :ok <- Repo.check_revision(offering, row["revision"]),
+         {:ok, removed} <- Repo.delete(offering),
+         {:ok, _} <- Audit.record(actor, org, "offering.removed", removed.id, target) do
+      {:ok, removed}
+    else
+      nil -> {:error, :invalid_selection}
+      error -> error
+    end
+  end
 
   defp save_row(actor, org, branch, service, row) when is_map(row) do
     target = branch || id(row["branch_id"])

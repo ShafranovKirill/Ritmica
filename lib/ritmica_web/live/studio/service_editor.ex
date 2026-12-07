@@ -32,11 +32,12 @@ defmodule RitmicaWeb.StudioLive.ServiceEditor do
         else: assigns.data.staff
 
     chosen =
-      Enum.filter(
-        staff,
-        &(&1.offer || assigns.values["staff_picker"] == &1.key ||
-            get_in(assigns.values, ["staff", &1.key, "selected"]) == "true")
-      )
+      Enum.filter(staff, fn r ->
+        selected = get_in(assigns.values, ["staff", r.key, "selected"])
+
+        assigns.values["staff_picker"] == r.key or
+          selected == "true" or (is_nil(selected) and not is_nil(r.offer))
+      end)
 
     assigns
     |> assign(
@@ -60,12 +61,20 @@ defmodule RitmicaWeb.StudioLive.ServiceEditor do
   def staff_params(params, staff) do
     existing = Map.new(staff, &{&1.key, &1.offer})
 
-    for {key, row} <- Map.get(params, "staff", %{}),
-        row["selected"] == "true",
-        price <- [if(row["price"] in ["", nil], do: nil, else: minor(row["price"]))],
-        changed_staff?(existing[key], price, row["duration_minutes"]) do
-      Map.put(row, "price_minor", price)
-    end
+    Enum.flat_map(Map.get(params, "staff", %{}), fn
+      {_key, %{"selected" => "removed"} = row} ->
+        [row]
+
+      {key, %{"selected" => "true"} = row} ->
+        price = if row["price"] not in ["", nil], do: minor(row["price"])
+
+        if changed_staff?(existing[key], price, row["duration_minutes"]),
+          do: [Map.put(row, "price_minor", price)],
+          else: []
+
+      _ ->
+        []
+    end)
   end
 
   defp changed_staff?(nil, _, _), do: true

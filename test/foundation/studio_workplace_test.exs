@@ -89,6 +89,41 @@ defmodule Ritmica.StudioWorkplaceTest do
                service_id: service.id,
                performer_id: person.id
              )
+
+    {:ok, edit, _} =
+      live(conn, "/admin/organizations/#{s.org.id}/network/services?service=#{service.id}")
+
+    editor = "#editor-service-#{service.id}"
+    assert has_element?(edit, ".service-team-action [data-remove-service-staff='#{key}']")
+
+    offering =
+      Ritmica.Repo.get_by!(Ritmica.Catalog.Offering,
+        service_id: service.id,
+        performer_id: person.id
+      )
+
+    removed = %{
+      "staff" => %{
+        key => %{
+          "selected" => "removed",
+          "performer_id" => to_string(person.id),
+          "branch_id" => to_string(s.branch.id),
+          "revision" => Ritmica.Repo.revision(offering)
+        }
+      }
+    }
+
+    render_change(element(edit, editor), removed)
+    refute has_element?(edit, ".service-staff-row", person.name)
+    assert Ritmica.Repo.get(Ritmica.Catalog.Offering, offering.id)
+    render_submit(form(edit, editor))
+    refute has_element?(edit, "dialog")
+    refute Ritmica.Repo.get(Ritmica.Catalog.Offering, offering.id)
+
+    assert Ritmica.Repo.get_by!(Ritmica.Catalog.Offering,
+             service_id: s.service.id,
+             performer_id: person.id
+           )
   end
 
   test "the role dialog changes an existing administrator's permissions" do
