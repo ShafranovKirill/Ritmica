@@ -10,6 +10,7 @@ export class JournalBookingPreview {
   constructor(el, pushEvent) {
     this.el = el;
     this.pushEvent = pushEvent;
+    this.dragging = false;
   }
 
   button(event) {
@@ -19,7 +20,9 @@ export class JournalBookingPreview {
     clock.className = "journal-booking-clock";
     clock.setAttribute("aria-label", t("Статус и детали записи на ") + props.start.slice(11, 16));
     clock.setAttribute("aria-haspopup", "dialog");
-    clock.onpointerenter = e => { if (e.pointerType === "mouse") this.show(clock, event); };
+    clock.onpointerenter = e => {
+      if (e.pointerType === "mouse" && e.buttons === 0) this.show(clock, event);
+    };
     clock.onpointerleave = clock.onblur = () => this.scheduleClose(clock);
     clock.onpointerdown = clock.onmousedown = clock.onkeydown = e => e.stopPropagation();
     clock.onclick = e => { e.stopPropagation(); this.show(clock, event, true); };
@@ -46,6 +49,7 @@ export class JournalBookingPreview {
   }
 
   show(anchor, event, moveFocus = false) {
+    if (this.dragging) return;
     clearTimeout(this.timer);
     const id = String(event.id);
     if (this.panel?.dataset.booking === id && this.panel.matches(":popover-open")) {

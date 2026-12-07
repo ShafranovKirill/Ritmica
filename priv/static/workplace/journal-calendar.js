@@ -317,6 +317,13 @@ export const journalCalendar = {
         eventClick: ({event, jsEvent}) => {
           if (event.display !== "background" && !jsEvent.target.closest(".journal-booking-clock")) this.openEvent(event.id);
         },
+        eventDragStart: () => {
+          this.preview.dragging = true;
+          this.preview.close();
+        },
+        eventDragStop: () => {
+          this.preview.dragging = false;
+        },
         eventDrop: ({event, oldEvent, revert}) => {
           const staff = String(event.resourceIds[0]);
           const starts = slotWallTime(event.start);
