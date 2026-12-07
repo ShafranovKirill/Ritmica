@@ -32,7 +32,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
 
   def load_network(actor, org, params, location) do
     with {:ok, categories} <- Catalog.list_categories(actor, org),
-         {:ok, services} <- Catalog.list_services(actor, org),
+         {:ok, services} <- Catalog.list_services(actor, org, with_photos: true),
          {:ok, assignments} <- Assignments.list(actor, org, :service) do
       catalog = filter(services, categories, params)
 

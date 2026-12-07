@@ -208,15 +208,20 @@ defmodule Ritmica.Catalog do
     end)
   end
 
-  def list_services(actor, organization_id) do
+  def list_services(actor, organization_id, opts \\ []) do
     Access.run(actor, organization_id, :network_catalog, fn _ ->
-      {:ok,
-       Repo.all(
-         from(s in Service,
-           where: s.organization_id == ^organization_id and is_nil(s.owner_branch_id),
-           order_by: s.id
-         )
-       )}
+      query =
+        from(s in Service,
+          where: s.organization_id == ^organization_id and is_nil(s.owner_branch_id),
+          order_by: s.id
+        )
+
+      query =
+        if opts[:with_photos],
+          do: from(s in query, select_merge: %{photo_data: s.photo_data}),
+          else: query
+
+      {:ok, Repo.all(query)}
     end)
   end
 
@@ -255,12 +260,16 @@ defmodule Ritmica.Catalog do
     end)
   end
 
-  def list_performers(actor, organization_id) do
+  def list_performers(actor, organization_id, opts \\ []) do
     Access.run(actor, organization_id, :manage, fn _ ->
-      {:ok,
-       Repo.all(
-         from(p in Performer, where: p.organization_id == ^organization_id, order_by: p.id)
-       )}
+      query = from(p in Performer, where: p.organization_id == ^organization_id, order_by: p.id)
+
+      query =
+        if opts[:with_photos],
+          do: from(p in query, select_merge: %{photo_data: p.photo_data}),
+          else: query
+
+      {:ok, Repo.all(query)}
     end)
   end
 
@@ -275,7 +284,8 @@ defmodule Ritmica.Catalog do
              join: a in "service_branches",
              on: a.service_id == s.id and a.organization_id == s.organization_id,
              where: s.organization_id == ^org and a.branch_id == ^branch.id and a.active == true,
-             order_by: [s.name, s.id]
+             order_by: [s.name, s.id],
+             select_merge: %{photo_data: s.photo_data}
            )
          )}
       end
