@@ -607,6 +607,10 @@ defmodule Ritmica.JournalLiveTest do
 
     render_hook(view, "calendar-cancel-break", %{"key" => key})
     assert has_element?(view, ".journal-save-result", "Перерыв отменён")
+    render_hook(view, "dismiss-journal-result", %{"token" => "outdated"})
+    assert has_element?(view, ".journal-save-result", "Перерыв отменён")
+    view |> element(".journal-save-result button") |> render_click()
+    refute has_element?(view, ".journal-save-result")
 
     assert {:ok, %{breaks: [], windows: [%{from: from, to: to}]}} =
              Ritmica.Scheduling.Journal.free_windows(

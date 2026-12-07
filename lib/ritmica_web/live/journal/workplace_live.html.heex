@@ -41,7 +41,7 @@
 
         <section :if={@branch && !@error} id="work-journal">
           <% params = journal_params(assigns) %>
-          <div :if={@journal_result} class="journal-save-result" role="status"
+          <div :if={@journal_result} id={"journal-result-#{@result_token}"} phx-hook="ResultToast" class="journal-save-result" role="status"
             data-visit-id={if is_tuple(@journal_result), do: elem(@journal_result, 1)}>
             <span>{case @journal_result do
               :break -> gettext("Перерыв добавлен")
@@ -50,7 +50,7 @@
               {:booking, _} -> gettext("Запись создана")
             end}</span>
             <.link :if={is_tuple(@journal_result)} patch={visit_path(@organization.id, elem(@journal_result, 1), Map.put(params, "edit", "1"))} class="work-inline-link">{gettext("К записи")}</.link>
-            <SaladUI.Button.button type="button" phx-click="dismiss-journal-result" aria-label={gettext("Скрыть сообщение")}>×</SaladUI.Button.button>
+            <SaladUI.Button.button type="button" variant="ghost" phx-click="dismiss-journal-result" phx-value-token={@result_token} aria-label={gettext("Скрыть сообщение")}>×</SaladUI.Button.button>
           </div>
           <h1 class="work-sr-only" id="journal-heading" tabindex="-1">{journal_title(@organization.role)}</h1>
           <header class="journal-topline" aria-label={gettext("Управление расписанием")}>

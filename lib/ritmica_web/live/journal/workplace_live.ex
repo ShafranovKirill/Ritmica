@@ -53,6 +53,7 @@ defmodule RitmicaWeb.WorkplaceLive do
        feed_active?: false,
        feed_notice: nil,
        journal_result: nil,
+       result_token: nil,
        pending_result: nil,
        new_booking: nil,
        rows: [],
@@ -79,9 +80,9 @@ defmodule RitmicaWeb.WorkplaceLive do
        socket
        |> assign(
          params: params,
-         journal_result: socket.assigns.pending_result,
          pending_result: nil
        )
+       |> put_result(socket.assigns.pending_result)
        |> refresh()}
 
   @impl true
@@ -165,7 +166,7 @@ defmodule RitmicaWeb.WorkplaceLive do
          {:ok, performer} <- id_param(staff),
          {:ok, date} <- Date.from_iso8601(day),
          {:ok, :saved} <- Scheduling.cancel_break(actor, org, branch, performer, date, {from, to}) do
-      {:reply, %{ok: true}, socket |> refresh() |> assign(journal_result: :break_cancelled)}
+      {:reply, %{ok: true}, socket |> refresh() |> put_result(:break_cancelled)}
     else
       _ -> {:reply, %{ok: false, error: gettext("Не удалось отменить перерыв.")}, socket}
     end
@@ -266,8 +267,11 @@ defmodule RitmicaWeb.WorkplaceLive do
     end
   end
 
-  def handle_event("dismiss-journal-result", _, socket),
-    do: {:noreply, assign(socket, journal_result: nil)}
+  def handle_event("dismiss-journal-result", %{"token" => token}, socket) do
+    if token == socket.assigns.result_token,
+      do: {:noreply, put_result(socket, nil)},
+      else: {:noreply, socket}
+  end
 
   def handle_event(_, _, socket), do: {:noreply, refresh(socket)}
 
@@ -276,7 +280,7 @@ defmodule RitmicaWeb.WorkplaceLive do
     do: {:noreply, refresh(socket)}
 
   def handle_info({:journal_moved, id}, socket),
-    do: {:noreply, socket |> refresh() |> assign(journal_result: {:moved, id})}
+    do: {:noreply, socket |> refresh() |> put_result({:moved, id})}
 
   def handle_info({:journal_created, id, day}, socket),
     do: {:noreply, return_to_saved_day(socket, day, {:booking, id})}
@@ -918,6 +922,11 @@ defmodule RitmicaWeb.WorkplaceLive do
 
   defp color_mode(value) when value in @colors, do: value
   defp color_mode(_), do: "status"
+
+  defp put_result(socket, result) do
+    token = if result, do: System.unique_integer([:positive]) |> Integer.to_string()
+    assign(socket, journal_result: result, result_token: token)
+  end
 
   defp controls_context(assigns) do
     Map.take(assigns, [
