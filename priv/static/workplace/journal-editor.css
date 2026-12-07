@@ -266,9 +266,12 @@ html[data-theme="dark"] #new-booking-sheet.appointment-dialog { background:var(-
 .appointment-footer { flex-wrap:wrap; border-radius:0 0 1rem 1rem; }
 .appointment-actions { margin-inline-start:auto; flex-wrap:wrap; }
 .appointment-break { grid-template-columns:1fr; }
-#new-booking-sheet.appointment-dialog:has(.appointment-break) { width:min(27rem,calc(100vw - 5.5rem)); height:auto; }
+#new-booking-sheet.appointment-dialog:has(.appointment-break) {
+  width:min(27rem,calc(100vw - 5.5rem)); height:fit-content; max-height:calc(100dvh - 2rem);
+}
 @media(max-width:760px) {
   #new-booking-sheet.appointment-dialog { width:calc(100vw - 1rem); height:calc(100dvh - 2.85rem); margin:2.55rem auto .3rem; border-radius:.8rem; }
+  #new-booking-sheet.appointment-dialog:has(.appointment-break) { max-height:calc(100dvh - 2.85rem); }
   .appointment-close { inset-inline-start:auto; inset-inline-end:0; inset-block-start:-2.45rem; }
   .appointment-columns { display:flex; flex-direction:column; }
   .appointment-column { flex:none; overflow:visible; padding:.8rem; }
