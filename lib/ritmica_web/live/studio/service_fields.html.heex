@@ -136,7 +136,7 @@
             id={@id <> "-minutes"}
             label={gettext("Минуты")}
             value={Map.get(@values, "duration_part", rem(total, 60))}
-            options={duration_options(0..59, gettext("мин"))}
+            options={duration_options(Enum.sort(Enum.uniq([rem(total, 60) | Enum.to_list(0..55//5)])), gettext("мин"))}
           />
         </div>
       </div>

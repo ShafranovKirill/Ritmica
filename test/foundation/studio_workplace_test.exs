@@ -127,6 +127,23 @@ defmodule Ritmica.StudioWorkplaceTest do
            )
   end
 
+  test "editing a service preserves an existing duration outside the five-minute interval" do
+    s = studio("legacy-service-duration")
+
+    {:ok, service} =
+      Ritmica.Catalog.update_service(s.owner.id, s.org.id, s.service.id, %{duration_minutes: 67})
+
+    conn = staff_conn(s.owner, "legacy-service-duration@example.test")
+
+    {:ok, view, _} =
+      live(conn, "/admin/organizations/#{s.org.id}/network/services?service=#{service.id}")
+
+    assert has_element?(view, "input[name=duration_part][value='7'][checked]")
+    refute has_element?(view, "input[name=duration_part][value='8']")
+    render_submit(form(view, "#editor-service-#{service.id}", %{name: "Другое название"}))
+    assert %{name: "Другое название", duration_minutes: 67} = Ritmica.Repo.reload!(service)
+  end
+
   test "the role dialog changes an existing administrator's permissions" do
     s = studio("role-editor")
     admin = account("Administrator")
