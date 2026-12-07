@@ -75,12 +75,17 @@ defmodule Ritmica.StaffProfileTest do
 
     {:ok, _} =
       Catalog.update_performer(studio.owner.id, studio.org.id, person.id, %{
+        position: "Тренер",
+        specialization: "Пилатес",
         public_description: "Прежний текст"
       })
 
     conn = staff_conn(studio.owner, "profile-bio@example.test")
     path = "/admin/organizations/#{studio.org.id}/network/team/#{person.id}"
     {:ok, view, _} = live(conn, path)
+    assert has_element?(view, ".staff-extra dd", "Тренер")
+    assert has_element?(view, ".staff-extra dd", "Пилатес")
+    assert has_element?(view, ".staff-extra dd", "Без доступа")
     view |> element(".staff-section-heading #staff-edit") |> render_click()
     assert has_element?(view, "input[name=public_description][value='Прежний текст']")
 
@@ -129,6 +134,26 @@ defmodule Ritmica.StaffProfileTest do
     assert {:ok, member_view, _} = live(conn, "#{path}/members/#{member.id}")
     assert has_element?(member_view, ".staff-profile-header", "Администратор")
     assert has_element?(member_view, "main", studio.branch.name)
+
+    for {label, index} <-
+          Enum.with_index(
+            [
+              "Имя сотрудника",
+              "Должность",
+              "Роль в кабинете",
+              "Филиалы",
+              "Специализация",
+              "Описание для онлайн-записи"
+            ],
+            1
+          ) do
+      assert has_element?(member_view, ".staff-extra > div:nth-child(#{index}) dt", label)
+    end
+
+    for index <- [2, 5, 6] do
+      assert has_element?(member_view, ".staff-extra > div:nth-child(#{index}) dd", "—")
+    end
+
     refute has_element?(member_view, ".staff-profile-tabs a", "Записи")
   end
 

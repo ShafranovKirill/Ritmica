@@ -172,6 +172,9 @@ defmodule RitmicaWeb.StaffProfileLive do
 
   defp unavailable(socket), do: assign(socket, error: gettext("Сотрудник недоступен"))
 
+  defp info_value(nil), do: "—"
+  defp info_value(value), do: if(String.trim(value) == "", do: "—", else: value)
+
   defp tabs(profile, org) do
     for {key, label, enabled} <- [
           {"info", gettext("Информация"), true},

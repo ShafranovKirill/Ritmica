@@ -49,9 +49,12 @@
             <.link :if={@org.role == :owner && !@profile.dismissed_at} id="staff-edit" patch={path(assigns, "info", %{"action" => "edit"})} class="work-button work-outline">{gettext("Изменить")}</.link>
           </header>
           <dl class="staff-extra">
-            <div><dt>{gettext("Филиалы")}</dt><dd>{if @profile.branches == [], do: "—", else: Enum.map_join(@profile.branches, ", ", & &1.name)}</dd></div>
-            <div :if={@profile.person && @profile.person.specialization}><dt>{gettext("Специализация")}</dt><dd>{@profile.person.specialization}</dd></div>
-            <div :if={@profile.person && @profile.person.public_description}><dt>{gettext("Описание для онлайн-записи")}</dt><dd class="staff-biography">{Phoenix.HTML.raw(Ritmica.Catalog.StaffDescription.html(@profile.person.public_description))}</dd></div>
+            <div><dt>{gettext("Имя сотрудника")}</dt><dd>{info_value(@profile.name)}</dd></div>
+            <div><dt>{gettext("Должность")}</dt><dd>{info_value(@profile.person && @profile.person.position)}</dd></div>
+            <div><dt>{gettext("Роль в кабинете")}</dt><dd>{if @profile.role, do: WorkplaceLayout.role_label(@profile.role), else: gettext("Без доступа")}</dd></div>
+            <div><dt>{gettext("Филиалы")}</dt><dd>{info_value(Enum.map_join(@profile.branches, ", ", & &1.name))}</dd></div>
+            <div><dt>{gettext("Специализация")}</dt><dd>{info_value(@profile.person && @profile.person.specialization)}</dd></div>
+            <div><dt>{gettext("Описание для онлайн-записи")}</dt><dd class="staff-biography">{Phoenix.HTML.raw(Ritmica.Catalog.StaffDescription.html(info_value(@profile.person && @profile.person.public_description)))}</dd></div>
           </dl>
         </SaladUI.Card.card>
         <.live_component :if={@tab == "personnel"} module={RitmicaWeb.StaffPersonnelEditor}
