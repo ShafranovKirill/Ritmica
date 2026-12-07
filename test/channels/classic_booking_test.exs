@@ -6,7 +6,7 @@ defmodule Ritmica.ClassicBookingTest do
   import Ritmica.SchedulingFixtures
   import Ritmica.TestFixtures, only: [add_branch: 2]
 
-  alias Ritmica.{Bookings, Catalog, Publication, Repo, SiteAddresses}
+  alias Ritmica.{Bookings, Identity, Publication, Repo, SiteAddresses}
   alias Ritmica.Scheduling.{Booking, BookingWeek, Calendar, Projection}
 
   @endpoint RitmicaWeb.Endpoint
@@ -156,8 +156,8 @@ defmodule Ritmica.ClassicBookingTest do
     assert %{"data" => [visit]} = book(c, fresh, "stale") |> json_response(200)
     assert Repo.get!(Booking, visit).price_minor == 420_000
 
-    {:ok, _} =
-      Catalog.update_performer(c.studio.owner.id, c.studio.org.id, c.ira.id, %{archived: true})
+    assert {:ok, :dismissed} =
+             Identity.dismiss_staff(c.studio.owner.id, c.studio.org.id, {:performer, c.ira.id})
 
     assert [%{"performer" => %{"id" => anna}}] = catalog(c)["offerings"]
     assert anna == c.anna.id
