@@ -6,6 +6,95 @@ defmodule Ritmica.OrganizationsTest do
   alias Ritmica.Identity.Membership
   alias Ritmica.Organizations.Organization
 
+  test "custom roles are local to the organization and apply their current features and flags" do
+    s = business(operator())
+    person = account()
+    policy = %{"book" => true, "view_contacts" => true, "network_catalog" => true}
+
+    assert {:ok, key} =
+             Identity.create_role(s.owner.id, s.org.id, " Координатор ", :admin, policy, :any)
+
+    assert {:error, %Ecto.Changeset{errors: [name: _]}} =
+             Identity.create_role(s.owner.id, s.org.id, "координатор", :performer, %{}, :any)
+
+    assert {:error, %Ecto.Changeset{errors: [name: _]}} =
+             Identity.create_role(s.owner.id, s.org.id, "Администратор", :admin, %{}, :any)
+
+    assert {:error, :invalid_role} =
+             Identity.create_role(s.owner.id, s.org.id, "Второй", :owner, %{}, :any)
+
+    assert {:error, :invalid_role} =
+             Identity.create_role(
+               s.owner.id,
+               s.org.id,
+               "Второй",
+               :performer,
+               %{"network_catalog" => true},
+               :any
+             )
+
+    other = business(operator(), "other-org")
+
+    assert {:error, :invalid_role} =
+             Identity.invite(other.owner.id, other.org.id, person.id, key, [other.branch.id])
+
+    assert {:error, :invalid_role} =
+             Identity.update_custom_role(other.owner.id, other.org.id, key, "X", %{}, :any)
+
+    assert {:ok, invite} = Identity.invite(s.owner.id, s.org.id, person.id, key, [s.branch.id])
+
+    assert {:ok, %{role: ^key, role_name: "Координатор"}} =
+             Identity.invitation_details(person.id, invite.token)
+
+    assert {:ok, member} = Identity.accept_invitation(person.id, invite.token)
+    assert member.custom_role == key
+    assert {:ok, %{view_contacts: true}} = Ritmica.Access.authorize(person.id, s.org.id, :book)
+    assert {:error, :forbidden} = Ritmica.Access.authorize(person.id, s.org.id, :finance)
+    assert {:error, :forbidden} = Ritmica.Access.authorize(person.id, s.org.id, :network_catalog)
+
+    assert {:error, :forbidden} =
+             Identity.create_role(person.id, s.org.id, "Другая", :admin, %{}, :any)
+
+    assert {:ok, settings} = Identity.role_settings(s.owner.id, s.org.id)
+
+    assert {:ok, ^key} =
+             Identity.update_custom_role(
+               s.owner.id,
+               s.org.id,
+               key,
+               "Консультант",
+               %{},
+               settings.role_revision
+             )
+
+    assert {:error, :stale_editor} =
+             Identity.update_custom_role(
+               s.owner.id,
+               s.org.id,
+               key,
+               "Другая",
+               policy,
+               settings.role_revision
+             )
+
+    assert {:ok, %{view_contacts: false}} = Ritmica.Access.authorize(person.id, s.org.id, :member)
+    assert {:error, :forbidden} = Ritmica.Access.authorize(person.id, s.org.id, :book)
+
+    assert {:ok, %{custom_role: nil}} =
+             Identity.update_member_access(s.owner.id, s.org.id, member.id, [s.branch.id], %{
+               "role" => "admin"
+             })
+
+    assert {:ok, _} = Ritmica.Access.authorize(person.id, s.org.id, :book)
+
+    assert {:ok, %{custom_role: ^key}} =
+             Identity.update_member_access(s.owner.id, s.org.id, member.id, [s.branch.id], %{
+               "role" => key
+             })
+
+    assert {:error, :forbidden} = Ritmica.Access.authorize(person.id, s.org.id, :book)
+  end
+
   test "reception has its own preset, policy and branch scope through invitation and reassignment" do
     s = business(operator())
     person = account()

@@ -7071,8 +7071,8 @@ msgstr "Invite"
 msgid "Отзыв закроет сотруднику доступ к организации."
 msgstr "Revoking access removes this employee from the organization."
 
-msgid "Регистратор"
-msgstr "Receptionist"
+msgid "Координатор записи"
+msgstr "Booking coordinator"
 
 msgid "Запись и журнал"
 msgstr "Bookings and calendar"
@@ -7292,3 +7292,30 @@ msgstr "Link"
 
 msgid "Хранилище документов недоступно."
 msgstr "Document storage is unavailable."
+
+msgid "Создать роль"
+msgstr "Create role"
+
+msgid "Название роли"
+msgstr "Role name"
+
+msgid "Взять права из роли"
+msgstr "Copy permissions from"
+
+msgid "Пользовательская роль"
+msgstr "Custom role"
+
+msgid "Основа — %{role}"
+msgstr "Based on %{role}"
+
+msgid "Полный доступ к организации и управлению правами."
+msgstr "Full access to the organization and its permissions."
+
+msgid "Управление работой назначенных филиалов."
+msgstr "Manage operations at the assigned locations."
+
+msgid "Работа с клиентами, записями и расписанием."
+msgstr "Work with clients, bookings and schedules."
+
+msgid "Работа со своими визитами и занятиями."
+msgstr "Work with your own appointments and classes."

@@ -35,7 +35,7 @@
           <RitmicaWeb.StaffAvatar.avatar name={@profile.name} photo={@profile.person && @profile.person.photo_data} size={:large} />
           <div>
             <strong :if={@profile.person && @profile.person.position}>{@profile.person.position}</strong>
-            <p>{if @profile.role, do: WorkplaceLayout.role_label(@profile.role), else: gettext("Без доступа в кабинет")}</p>
+            <p>{if @profile.role, do: WorkplaceLayout.role_label(@profile.role, @org.role_policies), else: gettext("Без доступа в кабинет")}</p>
             <p :if={@profile.pending}>{gettext("Ожидает принятия")}</p>
             <p :if={@profile.dismissed_at}>{gettext("Уволен")} · {Calendar.strftime(@profile.dismissed_at, "%d.%m.%Y")}</p>
           </div>
@@ -51,7 +51,7 @@
           <dl class="staff-extra">
             <div><dt>{gettext("Имя сотрудника")}</dt><dd>{info_value(@profile.name)}</dd></div>
             <div><dt>{gettext("Должность")}</dt><dd>{info_value(@profile.person && @profile.person.position)}</dd></div>
-            <div><dt>{gettext("Роль в кабинете")}</dt><dd>{if @profile.role, do: WorkplaceLayout.role_label(@profile.role), else: gettext("Без доступа")}</dd></div>
+            <div><dt>{gettext("Роль в кабинете")}</dt><dd>{if @profile.role, do: WorkplaceLayout.role_label(@profile.role, @org.role_policies), else: gettext("Без доступа")}</dd></div>
             <div><dt>{gettext("Филиалы")}</dt><dd>{info_value(Enum.map_join(@profile.branches, ", ", & &1.name))}</dd></div>
             <div><dt>{gettext("Специализация")}</dt><dd>{info_value(@profile.person && @profile.person.specialization)}</dd></div>
             <div><dt>{gettext("Описание для онлайн-записи")}</dt><dd class="staff-biography">{Phoenix.HTML.raw(Ritmica.Catalog.StaffDescription.html(info_value(@profile.person && @profile.person.public_description)))}</dd></div>

@@ -6,7 +6,7 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
   import RitmicaWeb.StudioLive.Editor, only: [editor: 1]
 
   import RitmicaWeb.AdminFields, only: [id: 1]
-  import RitmicaWeb.WorkplaceLayout, only: [role_label: 1]
+  import RitmicaWeb.WorkplaceLayout, only: [role_label: 2]
 
   alias Ritmica.{Catalog, Identity, Permissions}
   alias RitmicaWeb.{NetworkWorkspace, StudioLive}
@@ -19,16 +19,18 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
 
   def section(assigns) do
     rows = rows(assigns.data)
-    filters = filters(assigns.params)
+    filters = filters(assigns.params, assigns.data.org.role_policies)
 
     assigns
     |> assign(rows: visible_rows(rows, filters), filters: filters)
     |> team_section()
   end
 
-  def filters(params) do
+  def filters(params, policies) do
+    roles = Enum.map([:owner, :none | Permissions.editable_roles(policies)], &to_string/1)
+
     %{
-      "team_role" => choice(params["team_role"], ~w(owner admin reception performer none), ""),
+      "team_role" => choice(params["team_role"], roles, ""),
       "team_branch" =>
         case id(params["team_branch"]) do
           nil -> ""
@@ -100,7 +102,14 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
         row(:invite, invite, invite.name, false, invite, branches, branch_names, invite)
       end
 
-    performers ++ members ++ invites
+    Enum.map(performers ++ members ++ invites, fn row ->
+      label =
+        if row.role == :none,
+          do: gettext("Без доступа"),
+          else: role_label(row.role, data.org.role_policies)
+
+      Map.put(row, :role_label, label)
+    end)
   end
 
   defp row(kind, record, name, dismissed?, access, branches, names, invite) do
@@ -114,7 +123,6 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
       position: Map.get(record, :position),
       role: role,
       invite: invite,
-      role_label: if(role == :none, do: gettext("Без доступа"), else: role_label(role)),
       branches: branches,
       branch_names: branches |> Enum.map(&Map.fetch!(names, &1)) |> Enum.sort(),
       dismissed?: dismissed?
@@ -174,14 +182,61 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
 
   embed_templates("roles.html")
 
-  defp save_role(actor, org, role, params) do
-    policy =
-      for {_title, items} <- Permissions.groups(role),
-          {key, _} <- items,
-          into: %{},
-          do: {to_string(key), params[to_string(key)] == "true"}
+  defp role_description(:owner), do: gettext("Полный доступ к организации и управлению правами.")
+  defp role_description(:admin), do: gettext("Управление работой назначенных филиалов.")
+  defp role_description(:reception), do: gettext("Работа с клиентами, записями и расписанием.")
+  defp role_description(:performer), do: gettext("Работа со своими визитами и занятиями.")
 
-    Identity.update_role(actor, org.id, role, policy, params["revision"])
+  defp role_template(value) do
+    Enum.find(Permissions.editable_roles(), &(to_string(&1) == value))
+  end
+
+  defp role_form_checked?(values, role, policies, key) do
+    if values["policy_for"] == to_string(role),
+      do: values[to_string(key)] == "true",
+      else: Permissions.checked?(role, policies, key)
+  end
+
+  defp save_role(actor, org, role, params) do
+    template = if role == :new, do: role_template(params["base"]), else: role
+    policies = org.role_policies
+
+    if template do
+      base = Permissions.base_role(template, policies)
+
+      policy =
+        for {_title, items} <- Permissions.groups(base),
+            {key, _} <- items,
+            into: %{},
+            do: {to_string(key), role_form_checked?(params, template, policies, key)}
+
+      cond do
+        role == :new ->
+          Identity.create_role(
+            actor,
+            org.id,
+            params["name"],
+            template,
+            policy,
+            params["revision"]
+          )
+
+        is_binary(role) ->
+          Identity.update_custom_role(
+            actor,
+            org.id,
+            role,
+            params["name"],
+            policy,
+            params["revision"]
+          )
+
+        true ->
+          Identity.update_role(actor, org.id, role, policy, params["revision"])
+      end
+    else
+      {:error, :invalid_role}
+    end
   end
 
   def load(actor, org) do

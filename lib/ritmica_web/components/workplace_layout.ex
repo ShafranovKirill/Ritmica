@@ -114,7 +114,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
         <% {:ok, invite} -> %>
           <p class="work-invitation-org">{invite.org}</p>
           <div class="work-invitation-details">
-            <SaladUI.Badge.badge variant="secondary" class="work-badge">{role_label(invite.role)}</SaladUI.Badge.badge>
+            <SaladUI.Badge.badge variant="secondary" class="work-badge">{invite[:role_name] || role_label(invite.role)}</SaladUI.Badge.badge>
             <span>{if invite.branches == [], do: gettext("Все филиалы"), else: Enum.join(invite.branches, ", ")}</span>
           </div>
           <form :if={@authenticated} method="post" action="/admin/invitation">
@@ -139,9 +139,14 @@ defmodule RitmicaWeb.WorkplaceLayout do
   end
 
   def role_label(:owner), do: gettext("Владелец")
-  def role_label(:reception), do: gettext("Регистратор")
+  def role_label(:reception), do: gettext("Координатор записи")
   def role_label(:admin), do: gettext("Администратор")
   def role_label(:performer), do: gettext("Сотрудник")
+
+  def role_label(role, policies) when is_binary(role),
+    do: Ritmica.Permissions.custom_name(role, policies) || gettext("Пользовательская роль")
+
+  def role_label(role, _policies), do: role_label(role)
 
   defp invitation_error(:email_verification_required),
     do:

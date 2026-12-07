@@ -199,6 +199,89 @@ defmodule Ritmica.Identity do
     end
   end
 
+  def create_role(actor, org, name, base, policy, expected) do
+    key = "custom-" <> Ecto.UUID.generate()
+    save_custom_role(actor, org, key, name, {:new, base}, policy, expected)
+  end
+
+  def update_custom_role(actor, org, "custom-" <> _ = key, name, policy, expected),
+    do: save_custom_role(actor, org, key, name, :existing, policy, expected)
+
+  def update_custom_role(_, _, _, _, _, _), do: {:error, :invalid_role}
+
+  defp save_custom_role(actor, org, key, name, source, policy, expected) do
+    result =
+      Access.run_locked(actor, org, :manage, "FOR NO KEY UPDATE", fn _ ->
+        organization = Repo.get!(Organization, org)
+        policies = organization.role_policies
+
+        with :ok <- Repo.check_revision(organization, expected),
+             base <- custom_role_base(source, policies[key]),
+             true <- Permissions.valid?(base, policy),
+             {:ok, %{name: name}} <- validate_role_name(name, key, policies),
+             definition = %{"name" => name, "base" => to_string(base), "permissions" => policy},
+             {:ok, _} <-
+               organization
+               |> change(role_policies: Map.put(policies, key, definition))
+               |> Repo.update(),
+             action =
+               if(source == :existing, do: "role.permissions_updated", else: "role.created"),
+             {:ok, _} <- Audit.record(actor, org, action, org) do
+          {:ok,
+           Repo.all(
+             from(m in Membership,
+               where:
+                 m.organization_id == ^org and m.custom_role == ^key and is_nil(m.revoked_at),
+               select: m.account_id
+             )
+           )}
+        else
+          false -> {:error, :invalid_role}
+          error -> error
+        end
+      end)
+
+    with {:ok, accounts} <- result do
+      Enum.each(
+        accounts,
+        &Phoenix.PubSub.broadcast(
+          Ritmica.PubSub,
+          Workplace.access_topic(&1),
+          :workplace_access_changed
+        )
+      )
+
+      {:ok, key}
+    end
+  end
+
+  defp custom_role_base({:new, base}, nil), do: base
+
+  defp custom_role_base(:existing, %{"base" => base}),
+    do: Enum.find(Permissions.editable_roles(), &(to_string(&1) == base))
+
+  defp custom_role_base(_, _), do: nil
+
+  defp validate_role_name(name, key, policies) do
+    existing = for {other, %{"name" => name}} <- policies, other != key, do: String.downcase(name)
+
+    reserved =
+      ~w(владелец администратор сотрудник регистратор owner admin administrator reception performer) ++
+        ["координатор записи", "booking coordinator", "staff member"]
+
+    {%{}, %{name: :string}}
+    |> cast(%{name: name}, [:name])
+    |> update_change(:name, &String.trim/1)
+    |> validate_required(:name)
+    |> validate_length(:name, max: 80)
+    |> validate_change(:name, fn :name, value ->
+      if String.downcase(value) in (existing ++ reserved),
+        do: [name: "has already been taken"],
+        else: []
+    end)
+    |> apply_action(:validate)
+  end
+
   defp access_payment_scope(org, true) do
     if Ritmica.Blocks.enabled?(org, :payments), do: :ok, else: {:error, :block_disabled}
   end
@@ -222,9 +305,11 @@ defmodule Ritmica.Identity do
              :ok <- Repo.check_revision(member, expected),
              :ok <- access_payment_scope(org, require_payments?),
              profile_name = Map.get(attrs, "role", to_string(Permissions.profile(member))),
-             profile = Enum.find(Permissions.editable_roles(), &(to_string(&1) == profile_name)),
+             policies = Repo.get!(Organization, org).role_policies,
+             profile =
+               Enum.find(Permissions.editable_roles(policies), &(to_string(&1) == profile_name)),
              true <- not is_nil(profile),
-             role = Permissions.base_role(profile),
+             role = Permissions.base_role(profile, policies),
              all? =
                Map.get(attrs, "all_branches", Map.get(attrs, :all_branches, member.all_branches)),
              :ok <- validate_scope(org, role, branches, all?),
@@ -238,6 +323,7 @@ defmodule Ritmica.Identity do
                )
                |> reset_profile_flags(member, profile)
                |> reset_admin_flags(role)
+               |> put_change(:custom_role, Permissions.custom_key(profile))
                |> put_change(:role_profile, Permissions.stored_profile(profile))
                |> put_change(:role, role)
                |> put_change(:all_branches, all?)
@@ -294,6 +380,7 @@ defmodule Ritmica.Identity do
           id: i.id,
           role: i.role,
           role_profile: i.role_profile,
+          custom_role: i.custom_role,
           performer_id: i.performer_id,
           all_branches: i.all_branches,
           name: a.name,
@@ -355,22 +442,22 @@ defmodule Ritmica.Identity do
   def invite(actor, organization_id, account_id, role, branch_ids \\ [], opts \\ [])
 
   def invite(actor, organization_id, account_id, role, branch_ids, opts)
-      when is_integer(account_id) and role in [:owner, :admin, :reception, :performer] and
-             is_list(branch_ids) do
+      when is_integer(account_id) and is_list(branch_ids) do
     Repo.transact(fn ->
       with {:ok, organization} <- Organizations.lock(organization_id),
            :ok <- can_invite(actor, organization_id, role),
+           {:ok, base} <- assignment_base(organization, role),
            {:ok, _} <- Access.found(Repo.get(Account, account_id)),
            :ok <-
              validate_scope(
                organization_id,
-               role,
+               base,
                branch_ids,
                Keyword.get(opts, :all_branches, false)
              ),
            :ok <- active_member_absent(organization_id, account_id),
            :ok <-
-             validate_invited_performer(organization_id, account_id, role, opts[:performer_id]) do
+             validate_invited_performer(organization_id, account_id, base, opts[:performer_id]) do
         issue_invitation(actor, organization, account_id, role, Enum.uniq(branch_ids), opts)
       end
     end)
@@ -379,11 +466,12 @@ defmodule Ritmica.Identity do
   def invite(_, _, _, _, _, _), do: {:error, :invalid_invitation}
 
   def invite_staff(actor, org, address, name, role, branch_ids, opts \\ [])
-      when role in [:owner, :admin, :reception, :performer] and is_list(branch_ids) do
+      when is_list(branch_ids) do
     Repo.transact(fn ->
-      with {:ok, _} <- Organizations.lock(org),
+      with {:ok, organization} <- Organizations.lock(org),
            :ok <- can_invite(actor, org, role),
-           :ok <- validate_scope(org, role, branch_ids, Keyword.get(opts, :all_branches, false)),
+           {:ok, base} <- assignment_base(organization, role),
+           :ok <- validate_scope(org, base, branch_ids, Keyword.get(opts, :all_branches, false)),
            {:ok, account_id} <- Workplace.find_or_provision(address, name),
            {:ok, invitation} <- invite(actor, org, account_id, role, branch_ids, opts) do
         {:ok, Map.put(invitation, :account_id, account_id)}
@@ -391,21 +479,22 @@ defmodule Ritmica.Identity do
     end)
   end
 
-  def create_staff(actor, org, email, name, role, branches, password, opts)
-      when role in [:owner, :admin, :reception, :performer] do
+  def create_staff(actor, org, email, name, role, branches, password, opts) do
     Repo.transact(fn ->
-      with {:ok, _} <- Organizations.lock(org),
+      with {:ok, organization} <- Organizations.lock(org),
            :ok <- can_invite(actor, org, role),
-           :ok <- validate_scope(org, role, branches, Keyword.get(opts, :all_branches, false)),
+           {:ok, base} <- assignment_base(organization, role),
+           :ok <- validate_scope(org, base, branches, Keyword.get(opts, :all_branches, false)),
            {:ok, account} <- create_account(%{name: name}),
            {:ok, _} <- Workplace.provision_staff_password(account.id, org, email, password),
-           :ok <- validate_invited_performer(org, account.id, role, opts[:performer_id]),
-           :ok <- link_invited_performer(org, account.id, role, opts[:performer_id]),
+           :ok <- validate_invited_performer(org, account.id, base, opts[:performer_id]),
+           :ok <- link_invited_performer(org, account.id, base, opts[:performer_id]),
            {:ok, member} <-
              Repo.insert(%Membership{
                organization_id: org,
                account_id: account.id,
-               role: Permissions.base_role(role),
+               role: base,
+               custom_role: Permissions.custom_key(role),
                role_profile: Permissions.stored_profile(role),
                all_branches: Keyword.get(opts, :all_branches, false)
              }),
@@ -443,6 +532,7 @@ defmodule Ritmica.Identity do
          org: org.name,
          id: org.id,
          role: Permissions.profile(invitation),
+         role_name: Permissions.custom_name(Permissions.profile(invitation), org.role_policies),
          branches: branches,
          state: state
        }}
@@ -481,8 +571,10 @@ defmodule Ritmica.Identity do
         from(i in Invitation, where: i.token_hash == ^hash(token) and i.account_id == ^actor)
 
       with %Invitation{organization_id: organization_id} <- Repo.one(query),
-           {:ok, _} <- Organizations.lock(organization_id),
+           {:ok, organization} <- Organizations.lock(organization_id),
            %Invitation{accepted_at: nil, revoked_at: nil} = invitation <- Repo.one(query),
+           {:ok, base} <- assignment_base(organization, Permissions.profile(invitation)),
+           true <- base == invitation.role,
            :gt <- DateTime.compare(invitation.expires_at, DateTime.utc_now()),
            :ok <- active_member_absent(organization_id, actor) do
         case Repo.one(
@@ -603,6 +695,13 @@ defmodule Ritmica.Identity do
     end)
   end
 
+  defp assignment_base(organization, profile) do
+    case Permissions.base_role(profile, organization.role_policies) do
+      nil -> {:error, :invalid_role}
+      base -> {:ok, base}
+    end
+  end
+
   defp can_invite(actor, organization_id, :owner) do
     case Access.operator(actor) do
       :ok -> :ok
@@ -695,7 +794,8 @@ defmodule Ritmica.Identity do
       invited_by_id: actor,
       all_branches: Keyword.get(opts, :all_branches, false),
       performer_id: opts[:performer_id],
-      role: Permissions.base_role(role),
+      role: Permissions.base_role(role, organization.role_policies),
+      custom_role: Permissions.custom_key(role),
       role_profile: Permissions.stored_profile(role),
       view_contacts: Keyword.get(opts, :view_contacts, false) == true,
       token_hash: hash(token),
@@ -747,6 +847,7 @@ defmodule Ritmica.Identity do
            |> change(
              role: invitation.role,
              role_profile: invitation.role_profile,
+             custom_role: invitation.custom_role,
              all_branches: invitation.all_branches,
              refund_payments: false,
              view_contacts: invitation.view_contacts,

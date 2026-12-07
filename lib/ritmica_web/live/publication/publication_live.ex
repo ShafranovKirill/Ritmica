@@ -938,6 +938,7 @@ defmodule RitmicaWeb.PublicationLive do
         Map.take(member, [
           :role,
           :role_profile,
+          :custom_role,
           :all_branches,
           :manage_notifications,
           :refund_payments,

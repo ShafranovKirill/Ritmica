@@ -1,7 +1,7 @@
 <section class="work-card admin-card admin-stack team-directory">
   <RitmicaWeb.FilterBar.form id="team-filters" phx-change="team-filters" phx-submit="team-filters">
     <RitmicaWeb.FilterBar.select id="team-role-filter" name="team_role" label={gettext("Роль в кабинете")} value={@filters["team_role"]}
-      options={[{gettext("Все роли"), ""}, {gettext("Без доступа"), "none"}] ++ Enum.map([:owner | Permissions.editable_roles()], &{role_label(&1), to_string(&1)})} />
+      options={[{gettext("Все роли"), ""}, {gettext("Без доступа"), "none"}] ++ Enum.map([:owner | Permissions.editable_roles(@data.org.role_policies)], &{role_label(&1, @data.org.role_policies), to_string(&1)})} />
     <RitmicaWeb.FilterBar.branch name="team_branch" branches={@data.branches} value={@filters["team_branch"]} />
     <RitmicaWeb.FilterBar.select id="team-status-filter" name="team_status" label={gettext("Статус сотрудника")} value={@filters["team_status"]}
       options={[{gettext("Действующие"), "active"}, {gettext("Уволенные"), "dismissed"}, {gettext("Все сотрудники"), "all"}]} />

@@ -173,7 +173,12 @@ defmodule Ritmica.EmailIdentity do
       link = uri |> URI.append_query(URI.encode_query(%{token: token})) |> URI.to_string()
       organization_name = organization.name
       deadline = invitation_deadline(invitation, organization)
-      role = invitation_role(Ritmica.Permissions.profile(invitation))
+      profile = Ritmica.Permissions.profile(invitation)
+
+      role =
+        Ritmica.Permissions.custom_name(profile, organization.role_policies) ||
+          invitation_role(profile)
+
       subject = "Вас пригласили в кабинет Ritmica"
 
       body =
@@ -194,7 +199,7 @@ defmodule Ritmica.EmailIdentity do
   defp invitation_role(:owner), do: "владелец"
   defp invitation_role(:admin), do: "администратор"
   defp invitation_role(:performer), do: "сотрудник"
-  defp invitation_role(:reception), do: "регистратор"
+  defp invitation_role(:reception), do: "координатор записи"
 
   defp invitation_deadline(invitation, organization) do
     zone =

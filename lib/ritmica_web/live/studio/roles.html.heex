@@ -1,24 +1,44 @@
 <section class="work-card admin-card">
-  <h2>{gettext("Права ролей")}</h2>
+  <% policies = @data.role_policies %>
+  <% roles = Permissions.editable_roles(policies) %>
   <ul class="studio-branch-list">
-    <li :for={role <- [:owner | Permissions.editable_roles()]}>
-      <strong>{role_label(role)}</strong>
-      <span :if={role == :owner} class="work-hint">{gettext("Полный доступ")}</span>
-      <.dialog_link :if={role != :owner} data={@data} params={@params} action="edit_role" item={role}/>
+    <li :for={role <- [:owner | roles]}>
+      <div class="category-summary">
+        <strong>{RitmicaWeb.WorkplaceLayout.role_label(role, policies)}</strong>
+        <span class="work-hint">
+          {if is_binary(role),
+            do: gettext("Основа — %{role}", role: RitmicaWeb.WorkplaceLayout.role_label(role_template(policies[role]["base"]))),
+            else: role_description(role)}
+        </span>
+      </div>
+      <.dialog_link :if={role != :owner} data={@data} params={@params} action="edit_role" item={role} />
     </li>
   </ul>
-  <%= for role <- Permissions.editable_roles(), @params["edit_role"] == to_string(role) do %>
-    <RitmicaWeb.AdminFields.create_dialog id="role-dialog" trigger={"edit_role-#{role}"} title={role_label(role)} close_path={StudioLive.dialog_path(@data,@params)}>
-      <.editor :let={{values,_}} id={"editor-role-#{role}"} context={@context} revision={@data.role_revision} save={&save_role(@context.actor,&2,role,&1)}>
-        <fieldset :for={{title, items} <- Permissions.groups(role)} class="admin-options role-permission-grid">
-          <legend>{Gettext.gettext(Ritmica.Gettext, title)}</legend>
-          <SaladUI.Label.label :for={{key, label} <- items}>
-            <RitmicaWeb.WorkplaceControls.checkbox name={to_string(key)} value="true"
-              checked={if values == %{}, do: Permissions.checked?(role, @data.role_policies, key), else: values[to_string(key)] == "true"} />
-            {Gettext.gettext(Ritmica.Gettext, label)}
-          </SaladUI.Label.label>
-        </fieldset>
-      </.editor>
-    </RitmicaWeb.AdminFields.create_dialog>
-  <% end %>
+  <% editing = Enum.find(roles, &(to_string(&1) == @params["edit_role"])) %>
+  <% new? = is_nil(editing) && @params["add_role"] == "1" %>
+  <RitmicaWeb.AdminFields.create_dialog :if={editing || new?}
+    id="role-dialog" trigger={if new?, do: "add_role-trigger", else: "edit_role-#{editing}"}
+    title={if new?, do: gettext("Создать роль"), else: RitmicaWeb.WorkplaceLayout.role_label(editing, policies)}
+    close_path={StudioLive.dialog_path(@data, @params)}>
+    <.editor :let={{values, errors}} id={"editor-role-#{editing || :new}"} context={@context}
+      button={if new?, do: gettext("Создать роль"), else: gettext("Сохранить")}
+      revision={@data.role_revision} save={&save_role(@context.actor, &2, editing || :new, &1)}>
+      <% template = editing || role_template(values["base"]) || :reception %>
+      <RitmicaWeb.AdminFields.field :if={new? || is_binary(editing)} name="name"
+        label={gettext("Название роли")} value={Map.get(values, "name", get_in(policies, [editing, "name"]))}
+        maxlength="80" required error={errors["name"]} />
+      <RitmicaWeb.AdminFields.field :if={new?} type="select" name="base" id="new-role-base"
+        label={gettext("Взять права из роли")} value={to_string(template)}
+        options={Enum.map(Permissions.editable_roles(), &{RitmicaWeb.WorkplaceLayout.role_label(&1), to_string(&1)})} />
+      <input type="hidden" name="policy_for" value={template} />
+      <fieldset :for={{title, items} <- Permissions.groups(Permissions.base_role(template, policies))} class="admin-options role-permission-grid">
+        <legend>{Gettext.gettext(Ritmica.Gettext, title)}</legend>
+        <SaladUI.Label.label :for={{key, label} <- items}>
+          <RitmicaWeb.WorkplaceControls.checkbox name={to_string(key)} value="true"
+            checked={role_form_checked?(values, template, policies, key)} />
+          {Gettext.gettext(Ritmica.Gettext, label)}
+        </SaladUI.Label.label>
+      </fieldset>
+    </.editor>
+  </RitmicaWeb.AdminFields.create_dialog>
 </section>

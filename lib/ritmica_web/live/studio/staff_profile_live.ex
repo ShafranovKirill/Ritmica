@@ -106,7 +106,7 @@ defmodule RitmicaWeb.StaffProfileLive do
                     Enum.find_value(team.standalone_members, fn {m, _} -> if m.id == id, do: m end)
 
               %{
-                data: Map.put(team, :branches, branches),
+                data: Map.merge(team, %{org: org, branches: branches}),
                 member: m,
                 pending: profile.person && team.pending_by_performer[id],
                 context: %{

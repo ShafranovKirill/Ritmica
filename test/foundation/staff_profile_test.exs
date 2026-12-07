@@ -157,6 +157,41 @@ defmodule Ritmica.StaffProfileTest do
     refute has_element?(member_view, ".staff-profile-tabs a", "Записи")
   end
 
+  test "a standalone login can be assigned a custom performer role and found in the team" do
+    studio = studio("custom-role-profile")
+    person = performer(studio, "Галина")
+    member = grant(studio.owner, studio.org, account("Специалист"), :admin, [studio.branch])
+    conn = staff_conn(studio.owner, "assign-role@example.test")
+    path = "/admin/organizations/#{studio.org.id}/network/team"
+
+    {:ok, settings} = Ritmica.Identity.role_settings(studio.owner.id, studio.org.id)
+
+    {:ok, role} =
+      Ritmica.Identity.create_role(
+        studio.owner.id,
+        studio.org.id,
+        "Инструктор",
+        :performer,
+        %{"journal" => true},
+        settings.role_revision
+      )
+
+    {:ok, view, _} = live(conn, "#{path}/members/#{member.id}?action=edit")
+    editor = "#editor-access-#{member.id}"
+    assert has_element?(view, editor <> " [role=option]", "Инструктор")
+    render_change(form(view, editor, %{role: role}))
+    assert has_element?(view, editor <> " input[name=profile_id]")
+    render_change(form(view, editor, %{profile_id: to_string(person.id)}))
+    render_submit(form(view, editor))
+    assert has_element?(view, ".staff-profile-header", "Инструктор")
+
+    {:ok, team, _} = live(conn, path)
+    render_change(form(team, "#team-filters", %{team_role: role}))
+    assert has_element?(team, "#team-performer-#{person.id}", "Инструктор")
+    assert has_element?(team, "#team-filters input[name=team_role][value='#{role}'][checked]")
+    refute has_element?(team, "#team-table td", "Владелец")
+  end
+
   test "branch administrator can view assigned employee without owner editing controls" do
     studio = studio("staff-profile-admin")
     person = performer(studio, "Анна Демо")

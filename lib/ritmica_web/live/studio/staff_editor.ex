@@ -4,7 +4,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
   use Phoenix.LiveComponent
 
   import RitmicaWeb.AdminFields, only: [field: 1]
-  import RitmicaWeb.WorkplaceLayout, only: [role_label: 1]
+  import RitmicaWeb.WorkplaceLayout, only: [role_label: 1, role_label: 2]
   alias Ritmica.{Access, Catalog, Identity, Permissions, Repo, Workplace}
   alias Ritmica.Catalog.Assignments
   alias RitmicaWeb.{AdminFields, StaffPhotoUpload, StudioLive}
@@ -22,7 +22,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
   @impl true
   def update(input, socket) do
     if Map.has_key?(socket.assigns, :values) do
-      {:ok, assign(socket, :context, input.context)}
+      {:ok, assign(socket, context: input.context, data: input.data)}
     else
       %{data: data, context: context, person: person, member: member, pending: pending} = input
       assigned = if person, do: data.assignments[person.id] || [], else: []
@@ -138,7 +138,9 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
     values = merge_values(socket, params)
 
     target =
-      if a.standalone && values["role"] == "performer", do: values["profile_id"] || "", else: ""
+      if a.standalone && performer_role?(values["role"], a.data.org.role_policies),
+        do: values["profile_id"] || "",
+        else: ""
 
     if target != (a.values["profile_id"] || "") do
       person = Enum.find(available_profiles(a.data), &(to_string(&1.id) == target))
@@ -158,6 +160,13 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
       assign(socket, :values, values)
     end
   end
+
+  defp performer_role?("performer", _policies), do: true
+
+  defp performer_role?("custom-" <> _ = role, policies),
+    do: Permissions.base_role(role, policies) == :performer
+
+  defp performer_role?(_, _), do: false
 
   defp available_profiles(data),
     do:
@@ -210,7 +219,13 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
     Access.run_locked(actor, org, :manage, "FOR NO KEY UPDATE", fn _ ->
       with :ok <- valid_link(a, values),
            :ok <- current_member(a),
-           {:ok, person} <- profile(a, attrs, branches, values["role"]),
+           {:ok, person} <-
+             profile(
+               a,
+               attrs,
+               branches,
+               performer_role?(values["role"], a.data.org.role_policies)
+             ),
            {:ok, _} <- link_existing_profile(a, person),
            {:ok, _} <- access(a, person, values, branches, password) do
         {:ok, person}
@@ -244,10 +259,10 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
          %{person: nil, member: member, name: name},
          %{"name" => name, "position" => position, "public_description" => biography} = attrs,
          [],
-         role
+         false
        )
        when not is_nil(member) and position in [nil, ""] and not is_map_key(attrs, "photo_data") and
-              role != "performer" and biography in [nil, ""],
+              biography in [nil, ""],
        do: {:ok, nil}
 
   defp profile(%{person: nil, context: c, member: member}, attrs, branches, _role) do
@@ -290,7 +305,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
 
   defp access(a, person, values, branches, password) do
     %{actor: actor, org: org} = a.context
-    roles = [:owner | Permissions.editable_roles()]
+    roles = [:owner | Permissions.editable_roles(a.data.org.role_policies)]
     role = Enum.find(roles, &(to_string(&1) == values["role"]))
     all = values["scope"] == "organization" && role != :owner
 
@@ -378,6 +393,15 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
     RitmicaWeb.GroupsLive.session_path(org, branch.id, row.id, %{"day" => day})
   end
 
+  defp staff_role_options(member, policies) do
+    roles = Permissions.editable_roles(policies)
+    options = Enum.map(roles, &{role_label(&1, policies), to_string(&1)})
+
+    if member,
+      do: options,
+      else: [{gettext("Без доступа в кабинет"), "none"}, {role_label(:owner), "owner"} | options]
+  end
+
   defp branches(assigns) do
     ~H"""
     <fieldset class="admin-options"><legend>{@label}</legend>
@@ -394,7 +418,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
   def render(assigns) do
     ~H"""
     <form id={@form_id} class="admin-stack staff-editor-form" phx-target={@myself} phx-change="validate" phx-submit="save" data-admin-editor>
-      <.field :if={@standalone && @values["role"] == "performer"} id={@id <> "-profile"} name="profile_id" type="select" label={gettext("Карточка сотрудника")} value={@values["profile_id"] || ""} options={[{gettext("Новая карточка"), ""} | AdminFields.options(available_profiles(@data))]} />
+      <.field :if={@standalone && performer_role?(@values["role"], @data.org.role_policies)} id={@id <> "-profile"} name="profile_id" type="select" label={gettext("Карточка сотрудника")} value={@values["profile_id"] || ""} options={[{gettext("Новая карточка"), ""} | AdminFields.options(available_profiles(@data))]} />
       <div class="staff-editor-photo">
         <RitmicaWeb.StaffAvatar.avatar :if={@uploads.photo.entries == []} name={@values["name"] || ""} photo={@photo || (@person && @person.thumbnail_data)} size={:large} />
         <.live_img_preview :for={entry <- @uploads.photo.entries} :if={entry.valid?} entry={entry} class="staff-editor-preview" />
@@ -420,8 +444,8 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
       <p :if={@errors["public_description"]} role="alert" class="admin-error">{@errors["public_description"]}</p>
       <.branches name="branch_ids" label={gettext("Филиалы")} branches={@data.branches} selected={@values["branch_ids"]}/>
       <.field :if={!@pending && !(@member && @member.role == :owner)} id={@id <> "-role"} name="role" type="select" label={gettext("Роль")} value={@values["role"]}
-        options={if(@member, do: [], else: [{gettext("Без доступа в кабинет"),"none"}]) ++ (for role <- if(@member, do: Permissions.editable_roles(), else: [:owner | Permissions.editable_roles()]), do: {role_label(role),to_string(role)})} error={@errors["role"]}/>
-      <p :if={@pending}>{role_label(Permissions.profile(@pending))} · {gettext("Ожидает принятия")} · {@pending.recipient}</p>
+        options={staff_role_options(@member, @data.org.role_policies)} error={@errors["role"]}/>
+      <p :if={@pending}>{role_label(Permissions.profile(@pending), @data.org.role_policies)} · {gettext("Ожидает принятия")} · {@pending.recipient}</p>
       <p :if={@member && @member.role == :owner}>{role_label(:owner)} · {gettext("Вся организация")}</p>
       <div :if={!@pending && @values["role"] != "none"} class="admin-stack">
         <.field :if={@values["role"] != "owner"} id={@id <> "-scope"} name="scope" type="select" label={gettext("Доступ к филиалам")} value={@values["scope"]}

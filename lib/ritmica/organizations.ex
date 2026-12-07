@@ -119,6 +119,7 @@ defmodule Ritmica.Organizations do
           slug: o.slug,
           role: m.role,
           role_profile: m.role_profile,
+          custom_role: m.custom_role,
           all_branches: m.all_branches,
           role_policies: o.role_policies,
           view_contacts: m.view_contacts,

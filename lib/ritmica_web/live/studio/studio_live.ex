@@ -323,7 +323,7 @@ defmodule RitmicaWeb.StudioLive do
        ) do
     query =
       params
-      |> TeamSection.filters()
+      |> TeamSection.filters(data.org.role_policies)
       |> Map.reject(fn {k, v} ->
         v == "" or {k, v} in [{"team_sort", "name"}, {"team_status", "active"}]
       end)
@@ -466,6 +466,8 @@ defmodule RitmicaWeb.StudioLive do
 
   defp create_actions(%{action: :network_branches}),
     do: [{gettext("Добавить филиал"), "add_branch"}]
+
+  defp create_actions(%{action: :network_roles}), do: [{gettext("Создать роль"), "add_role"}]
 
   defp create_actions(%{action: :network_team}),
     do: [{gettext("Добавить сотрудника"), "add_performer"}]

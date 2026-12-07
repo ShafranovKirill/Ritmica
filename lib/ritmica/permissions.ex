@@ -68,10 +68,40 @@ defmodule Ritmica.Permissions do
   @reception_grants ~w(journal book reschedule transition visit_comment waitlist publication customers create_customer edit_customer view_contacts consent notes write_notes catalog schedule groups attendance)a
 
   def editable_roles, do: @editable_roles
+
+  def editable_roles(policies) do
+    custom =
+      for {"custom-" <> _ = key, %{"name" => name}} <- policies,
+          not is_nil(base_role(key, policies)),
+          is_binary(name),
+          do: {String.downcase(name), key}
+
+    @editable_roles ++ (custom |> Enum.sort() |> Enum.map(&elem(&1, 1)))
+  end
+
+  def custom_name("custom-" <> _ = key, policies), do: get_in(policies, [key, "name"])
+  def custom_name(_, _), do: nil
+
+  def profile(%{custom_role: "custom-" <> _ = key}), do: key
   def profile(%{role_profile: :reception}), do: :reception
   def profile(%{role: role}), do: role
   def base_role(:reception), do: :admin
   def base_role(role), do: role
+
+  def base_role("custom-" <> _ = key, policies) do
+    case get_in(policies, [key, "base"]) do
+      base when base in ["reception", "admin"] -> :admin
+      "performer" -> :performer
+      _ -> nil
+    end
+  end
+
+  def base_role(role, _) when role in [:owner | @editable_roles], do: base_role(role)
+  def base_role(_, _), do: nil
+
+  def custom_key("custom-" <> _ = key), do: key
+  def custom_key(_), do: nil
+
   def stored_profile(:reception), do: :reception
   def stored_profile(_), do: nil
 
@@ -93,6 +123,10 @@ defmodule Ritmica.Permissions do
   def default?(role, key),
     do: Keyword.has_key?(features(role), key) and key not in [:network_catalog, :edit_branch]
 
+  def checked?("custom-" <> _ = role, policies, key) do
+    get_in(policies, [role, "permissions", to_string(key)]) == true
+  end
+
   def checked?(role, policies, key),
     do: Map.get(Map.get(policies, to_string(role), %{}), to_string(key), default?(role, key))
 
@@ -101,32 +135,44 @@ defmodule Ritmica.Permissions do
   def flags(:performer), do: Keyword.take(@flags, [:view_contacts])
   def flags(_), do: []
 
-  def allowed?(%{role: role}, _, :member), do: role in [:owner, :admin, :performer]
-  def allowed?(%{role: role}, _, :manage), do: role == :owner
-  def allowed?(%{role: :owner}, _, key), do: key in @keys
+  def allowed?(%{custom_role: key, role: base} = member, policies, action) when is_binary(key) do
+    base in [:admin, :performer] and base_role(key, policies) == base and
+      allowed_for_role?(member, policies, action)
+  end
 
-  def allowed?(%{role: :performer}, _, key) when key in @admin_features, do: false
+  def allowed?(member, policies, action), do: allowed_for_role?(member, policies, action)
 
-  def allowed?(%{role: :admin, all_branches: true} = member, policies, :network_catalog),
-    do: checked?(profile(member), policies, :network_catalog)
+  defp allowed_for_role?(%{role: role}, _, :member), do: role in [:owner, :admin, :performer]
+  defp allowed_for_role?(%{role: role}, _, :manage), do: role == :owner
+  defp allowed_for_role?(%{role: :owner}, _, key), do: key in @keys
 
-  def allowed?(_, _, :network_catalog), do: false
+  defp allowed_for_role?(%{role: :performer}, _, key) when key in @admin_features, do: false
 
-  def allowed?(%{role: role} = member, policies, key)
-      when role in [:admin, :performer] and key in @keys do
+  defp allowed_for_role?(
+         %{role: :admin, all_branches: true} = member,
+         policies,
+         :network_catalog
+       ),
+       do: checked?(profile(member), policies, :network_catalog)
+
+  defp allowed_for_role?(_, _, :network_catalog), do: false
+
+  defp allowed_for_role?(%{role: role} = member, policies, key)
+       when role in [:admin, :performer] and key in @keys do
     checked?(profile(member), policies, key)
   end
 
-  def allowed?(_, _, _), do: false
+  defp allowed_for_role?(_, _, _), do: false
 
   def apply_flags(member, policies) do
     role = profile(member)
     policy = Map.get(policies, to_string(role), %{})
 
     Enum.reduce(flags(member.role), member, fn {key, _}, acc ->
-      if Map.has_key?(acc, key) and (role == :reception or Map.has_key?(policy, to_string(key))),
-        do: Map.put(acc, key, checked?(role, policies, key)),
-        else: acc
+      if Map.has_key?(acc, key) and
+           (is_binary(role) or role == :reception or Map.has_key?(policy, to_string(key))),
+         do: Map.put(acc, key, checked?(role, policies, key)),
+         else: acc
     end)
   end
 

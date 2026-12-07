@@ -182,6 +182,36 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert has_element?(view, "#role-dialog input[name=network_catalog][checked]")
   end
 
+  test "owners create a named role from a template and edit its permissions" do
+    s = studio("role-templates")
+    conn = staff_conn(s.owner, "role-templates@example.test")
+    {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/team/roles")
+    assert has_element?(view, "li", "Координатор записи")
+    view |> element("#add_role-trigger") |> render_click()
+    editor = "#editor-role-new"
+    assert has_element?(view, editor <> " input[name=journal][checked]")
+    refute has_element?(view, editor <> " input[name=finance][checked]")
+
+    view
+    |> form(editor, %{"name" => "Старший администратор", "base" => "admin"})
+    |> render_change()
+
+    assert has_element?(view, editor <> " input[name=finance][checked]")
+    view |> form(editor, %{"finance" => false}) |> render_submit()
+    refute has_element?(view, "#role-dialog")
+    assert {:ok, %{role_policies: policies}} = Identity.role_settings(s.owner.id, s.org.id)
+    [key] = Enum.filter(Map.keys(policies), &String.starts_with?(&1, "custom-"))
+    refute Ritmica.Permissions.checked?(key, policies, :finance)
+    view |> element("#edit_role-#{key}") |> render_click()
+
+    view
+    |> form("#editor-role-#{key}", %{"name" => "Менеджер студии", "reports" => false})
+    |> render_submit()
+
+    assert has_element?(view, "li", "Менеджер студии")
+    refute has_element?(view, "li", "Старший администратор")
+  end
+
   test "team directory filters, sorts and keeps dismissed employees in the archive" do
     s = studio("team-directory")
     second = add_branch(s)

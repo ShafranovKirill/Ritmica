@@ -6,6 +6,7 @@ defmodule Ritmica.Identity.Membership do
 
   schema "memberships" do
     field(:organization_id, :id)
+    field(:custom_role, :string)
     field(:role_profile, Ecto.Enum, values: [:reception])
     field(:all_branches, :boolean, default: false)
     field(:account_id, :id)
