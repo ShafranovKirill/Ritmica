@@ -167,6 +167,11 @@ export const workspaceSwitcher = {
 };
 
 export function installSidebar() {
+  document.addEventListener("change", event => {
+    if (event.target.matches("[data-language-form] input[name=locale]:checked")) {
+      event.target.form.requestSubmit();
+    }
+  });
   document.addEventListener("submit", event => {
     if (event.target.matches("[data-language-form]")) {
       event.target.elements.return_to.value = location.pathname + location.search + location.hash;

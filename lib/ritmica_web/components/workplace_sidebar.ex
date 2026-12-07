@@ -198,28 +198,24 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     <div class="work-sidebar-footer">
       <SaladUI.Button.button type="button" class="work-account-trigger" aria-label={gettext("Аккаунт · ") <> @profile.name}
         aria-controls="work-account-menu" {%{popovertarget: "work-account-menu"}}>
-        <SaladUI.Avatar.avatar class="work-account-avatar" aria-hidden="true">
-          <img :if={@profile.photo} src={@profile.photo} alt="" />
-          <span :if={!@profile.photo}>{RitmicaWeb.AdminFields.initials(@profile.name)}</span>
-        </SaladUI.Avatar.avatar>
+        <.account_avatar profile={@profile} />
         <span class="work-nav-label">{@profile.name}</span>
         <.icon name="chevrons-up-down" />
       </SaladUI.Button.button>
       <div id="work-account-menu" class="work-account-menu" popover="auto" aria-label={gettext("Меню аккаунта")}>
-        <div class="work-account-heading"><strong>{@profile.name}</strong><small :if={@role}>{@role}</small></div>
+        <div class="work-account-heading">
+          <.account_avatar profile={@profile} />
+          <div><strong>{@profile.name}</strong><small :if={@role}>{@role}</small></div>
+        </div>
         <SaladUI.Button.button type="button" aria-pressed="false" data-theme-toggle>
           <.icon name="moon" />{gettext("Тёмная тема")}<span class="work-theme-switch" aria-hidden="true"></span>
         </SaladUI.Button.button>
         <form class="work-language" action={@home <> "/language"} method="post" data-language-form>
           <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
           <input type="hidden" name="return_to" value={@home} />
-          <fieldset>
-            <legend>{gettext("Язык интерфейса")}</legend>
-            <SaladUI.Button.button :for={{code, label} <- [{"ru", "Русский"}, {"en", "English"}]}
-              type="submit" name="locale" value={code} lang={code} aria-pressed={to_string(Ritmica.Gettext.locale() == code)}>
-              {label}
-            </SaladUI.Button.button>
-          </fieldset>
+          <.icon name="globe" />
+          <RitmicaWeb.SelectField.select id="work-account-language" name="locale" label={gettext("Язык интерфейса")}
+            value={Ritmica.Gettext.locale()} options={[{"Русский", "ru"}, {"English", "en"}]} />
         </form>
         <form method="post" action={@home <> "/sign-out"} data-work-signout>
           <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
@@ -227,6 +223,15 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         </form>
       </div>
     </div>
+    """
+  end
+
+  defp account_avatar(assigns) do
+    ~H"""
+    <SaladUI.Avatar.avatar class="work-account-avatar" aria-hidden="true">
+          <img :if={@profile.photo} src={@profile.photo} alt="" />
+          <span :if={!@profile.photo}>{RitmicaWeb.AdminFields.initials(@profile.name)}</span>
+        </SaladUI.Avatar.avatar>
     """
   end
 

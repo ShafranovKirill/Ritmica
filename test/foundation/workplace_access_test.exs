@@ -245,7 +245,12 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert has_element?(settings, "h1", "Settings")
     assert has_element?(settings, ".work-account-trigger", s.owner.name)
     assert has_element?(settings, "#work-account-menu", "Dark mode")
-    assert has_element?(settings, "button[name=locale][value=en][aria-pressed=true]")
+
+    assert has_element?(
+             settings,
+             "#work-account-language [role=option][data-value=en][aria-selected=true]"
+           )
+
     assert has_element?(settings, "main nav a", "Services")
 
     assert {:ok, services, _} =
@@ -260,7 +265,11 @@ defmodule Ritmica.WorkplaceAccessTest do
     russian = post(recycle(page), "/admin/language", %{"locale" => "ru", "return_to" => path})
     assert {:ok, settings, _} = live(recycle(russian), path)
     assert has_element?(settings, "h1", "Настройки")
-    assert has_element?(settings, "button[name=locale][value=ru][aria-pressed=true]")
+
+    assert has_element?(
+             settings,
+             "#work-account-language [role=option][data-value=ru][aria-selected=true]"
+           )
   end
 
   test "operator language retains the selected tab and accepts supported locales only" do
@@ -270,7 +279,12 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert redirected_to(english) == path
     assert {:ok, view, _} = live(recycle(english), path)
     assert has_element?(view, "#work-account-menu", "Sign out")
-    assert has_element?(view, "#work-account-menu button[value=en][aria-pressed=true]")
+
+    assert has_element?(
+             view,
+             "#work-account-language [role=option][data-value=en][aria-selected=true]"
+           )
+
     assert response(post(conn, "/operator/language", %{"locale" => "unknown"}), 400) == ""
   end
 
