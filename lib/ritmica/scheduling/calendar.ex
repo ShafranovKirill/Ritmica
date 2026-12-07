@@ -113,13 +113,33 @@ defmodule Ritmica.Scheduling.Calendar do
       |> Enum.group_by(&elem(&1, 0), fn {_, starts, ends} -> {starts, ends} end)
 
     for id <- performers, day <- days, into: %{} do
-      working = working(branch, day, Map.get(rules, id, []))
-      {{id, day}, %{working: working, free: subtract(working, Map.get(occupied, id, []))}}
+      {shifts, breaks} = shift_intervals(branch, day, Map.get(rules, id, []))
+      working = subtract(shifts, breaks)
+
+      pauses =
+        for {a, b} <- shifts,
+            {from, to} <- breaks,
+            left = max(a, us(from)),
+            right = min(b, us(to)),
+            left < right,
+            do: {left, right}
+
+      {{id, day},
+       %{
+         working: working,
+         free: subtract(working, Map.get(occupied, id, [])),
+         breaks: merge(pauses)
+       }}
     end
   end
 
   @doc false
   def working(branch, day, rules) do
+    {shifts, breaks} = shift_intervals(branch, day, rules)
+    subtract(shifts, breaks)
+  end
+
+  defp shift_intervals(branch, day, rules) do
     days = [Date.add(day, -1), day]
     {from, to} = bounds(day, branch)
 
@@ -130,12 +150,17 @@ defmodule Ritmica.Scheduling.Calendar do
       end)
       |> Enum.split_with(fn {kind, _} -> kind == :shift end)
 
-    shifts
-    |> Enum.map(&elem(&1, 1))
-    |> Enum.map(fn {a, b} -> {max(us(from), us(a)), min(us(to), us(b))} end)
-    |> Enum.filter(fn {a, b} -> a < b end)
-    |> merge()
-    |> subtract(Enum.map(cuts, &elem(&1, 1)))
+    {closures, breaks} = Enum.split_with(cuts, fn {kind, _} -> kind == :closed end)
+
+    active_shifts =
+      shifts
+      |> Enum.map(&elem(&1, 1))
+      |> Enum.map(fn {a, b} -> {max(us(from), us(a)), min(us(to), us(b))} end)
+      |> Enum.filter(fn {a, b} -> a < b end)
+      |> merge()
+      |> subtract(Enum.map(closures, &elem(&1, 1)))
+
+    {active_shifts, Enum.map(breaks, &elem(&1, 1))}
   end
 
   def workday_available?(rules, day) do

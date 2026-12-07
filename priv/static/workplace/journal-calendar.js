@@ -13,7 +13,7 @@ const resourceColors = [
   ["#edc0a3", t("Персиковый")], ["#dfadc5", t("Светло-розовый")], ["#b4c0dc", t("Серо-голубой")]
 ];
 
-function staffHeading(resource, day) {
+function staffHeading(resource, day, dateLabel) {
   const editable = resource.extendedProps?.scheduleActions;
   const label = document.createElement(editable ? "button" : "span");
   label.className = "journal-staff-heading";
@@ -21,7 +21,12 @@ function staffHeading(resource, day) {
     label.type = "button";
     label.id = `journal-staff-${resource.id}-${day}`;
     label.setAttribute("popovertarget", `${label.id}-menu`);
-    label.setAttribute("aria-label", `${t("График")} · ${resource.title}`);
+    label.setAttribute("aria-label", [t("График"), resource.title, dateLabel].filter(Boolean).join(" · "));
+  }
+  if (dateLabel) {
+    label.classList.add("journal-week-staff-heading");
+    label.textContent = dateLabel;
+    return label;
   }
   const badge = document.createElement("span");
   badge.className = "journal-staff-initials";
@@ -41,7 +46,7 @@ function staffHeading(resource, day) {
 }
 
 function calendarHours(data) {
-  const intervals = [...data.workingWindows, ...data.events];
+  const intervals = [...data.workingWindows, ...(data.breaks ?? []), ...data.events];
   if (!intervals.length) return {slotMinTime: "00:00", slotMaxTime: "24:00"};
   const hour = value => Number(value.slice(11, 13));
   let first = 24, last = 0;
@@ -151,6 +156,10 @@ export const journalCalendar = {
     const shifts = data.workingWindows.map(interval => ({
       ...interval, display: "background", backgroundColor: "var(--surface)", extendedProps: {working: true}
     }));
+    const breaks = (data.breaks ?? []).map(interval => ({
+      ...interval, display: "background", backgroundColor: "var(--background)", extendedProps: {scheduleBreak: true}
+    }));
+    const calendarEvents = [...shifts, ...breaks, ...windows, ...events];
     const hours = calendarHours(data);
     const selectedDates = {date, firstDay: 1};
     const columnWidth = data.view === "week" ? "minmax(0, 1fr)" : data.resources.length > 4 ? "188px" : undefined;
@@ -175,12 +184,8 @@ export const journalCalendar = {
           const month = date.toLocaleDateString(document.documentElement.lang, {month: "short"});
           const resource = this.data.resources[0];
           if (this.data.view === "week" && this.data.resources.length === 1 && resource.extendedProps?.scheduleActions) {
-            const heading = staffHeading(resource, slotWallTime(date).slice(0, 10));
-            heading.classList.add("journal-week-staff-heading");
-            const caption = document.createElement("span");
-            caption.className = "journal-week-staff-date";
-            caption.textContent = `${weekday} ${date.getDate()} ${month}`;
-            heading.prepend(caption);
+            const heading = staffHeading(resource, slotWallTime(date).slice(0, 10),
+              `${weekday} ${date.getDate()} ${month}`);
             return {domNodes: [heading]};
           }
           return {html: `<span class="journal-weekday">${weekday}</span> ${date.getDate()}<span class="journal-day-month"> ${month}</span>`};
@@ -206,9 +211,10 @@ export const journalCalendar = {
         eventDurationEditable: false,
         eventStartEditable: true,
         resources: data.resources,
-        events: [...shifts, ...windows, ...events],
+        events: calendarEvents,
         eventClassNames: ({event}) => {
           if (event.extendedProps.working) return ["journal-working-hours"];
+          if (event.extendedProps.scheduleBreak) return ["journal-calendar-break"];
           if (event.display !== "pointer") return event.startEditable ? ["journal-movable"] : [];
           return freeWindowAt(this.data, event.resourceIds[0], slotWallTime(event.start))
             ? ["journal-free-pointer"] : ["journal-hidden-pointer"];
@@ -216,6 +222,12 @@ export const journalCalendar = {
         displayEventTime: false,
         eventContent: ({event}) => {
           if (event.extendedProps.working) return {domNodes: []};
+          if (event.extendedProps.scheduleBreak) {
+            const label = document.createElement("span");
+            label.className = "journal-calendar-break-label";
+            label.textContent = t("Перерыв");
+            return {domNodes: [label]};
+          }
           if (event.display === "background") return this.slots.windowControl(event);
           if (event.display === "pointer") {
             const starts = slotWallTime(event.start);
@@ -270,7 +282,7 @@ export const journalCalendar = {
         this.calendar.setOption("resources", data.resources);
         this.calendar.setOption("columnWidth", columnWidth);
       }
-      this.calendar.setOption("events", [...shifts, ...windows, ...events]);
+      this.calendar.setOption("events", calendarEvents);
     }
     this.hours = hours;
     this.signature = signature;

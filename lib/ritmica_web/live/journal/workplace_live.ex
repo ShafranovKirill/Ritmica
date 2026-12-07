@@ -681,7 +681,8 @@ defmodule RitmicaWeb.WorkplaceLive do
   defp calendar_data(_, %{role: :performer}, _, _, _, _, _, _), do: {:ok, nil}
 
   defp calendar_data(actor, org, branch, day, view, filters, rows, groups) do
-    with {:ok, %{people: people, windows: windows, working_windows: working_windows}} <-
+    with {:ok,
+          %{people: people, windows: windows, working_windows: working_windows, breaks: breaks}} <-
            calendar_windows(actor, org, branch, day, view, filters) do
       staff_ids = MapSet.new(people, & &1.id)
 
@@ -721,6 +722,7 @@ defmodule RitmicaWeb.WorkplaceLive do
              }
            end),
          workingWindows: Enum.map(working_windows, &calendar_window(&1, branch)),
+         breaks: Enum.map(breaks, &calendar_window(&1, branch)),
          windows:
            Enum.map(windows, fn window ->
              Map.merge(calendar_window(window, branch), %{
@@ -792,7 +794,7 @@ defmodule RitmicaWeb.WorkplaceLive do
   end
 
   defp calendar_windows(_, _, _, _, "list", _),
-    do: {:ok, %{people: [], windows: [], working_windows: []}}
+    do: {:ok, %{people: [], windows: [], working_windows: [], breaks: []}}
 
   defp calendar_windows(actor, org, branch, day, view, filters),
     do: Journal.free_windows(actor, org.id, branch.id, day, period_size(view), filters)
