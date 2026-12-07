@@ -236,6 +236,7 @@ html[data-theme="dark"] #new-booking-sheet.appointment-dialog { background:var(-
 
 .appointment-columns { flex:1; display:grid; gap:.65rem; padding:.75rem .75rem 0; grid-template-columns:minmax(0,1fr) minmax(0,1.22fr) minmax(0,1fr); min-height:0; overflow:auto; }
 .appointment-column { min-width:0; overflow:auto; padding:.8rem; display:flex; flex-direction:column; gap:.65rem; }
+.appointment-columns:not(.appointment-break) > .appointment-column:first-child { padding:0; }
 .appointment-column + .appointment-column { background:var(--surface); border:1px solid #00000029; border-radius:16px; }
 .appointment-stack,.appointment-nav,.appointment-contact,.appointment-schedule,.appointment-pins { display:grid; gap:.45rem; }
 .appointment-editor [hidden] { display:none !important; }
