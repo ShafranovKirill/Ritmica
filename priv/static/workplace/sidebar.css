@@ -106,7 +106,7 @@ dialog.staff-schedule-dialog { width:min(34rem,calc(100vw - 1.5rem)); max-height
 .work-account-menu .work-segments button + button { margin-inline-start:-1px; }
 .work-account-menu .work-segments button:first-child { border-radius:8px 0 0 8px; }
 .work-account-menu .work-segments button:last-child { border-radius:0 8px 8px 0; }
-.work-account-menu .work-segments button[aria-pressed=true] { background:var(--ink); color:var(--surface); }
+.work-account-menu .work-segments button[aria-pressed=true] { background:var(--primary); color:var(--on-primary); }
 .work-account-menu .work-segments button svg { color:inherit; }
 .work-account-menu .work-segments button:focus-visible { z-index:1; }
 .work-account-menu [data-work-signout] { margin:.5rem .6rem .35rem; }
