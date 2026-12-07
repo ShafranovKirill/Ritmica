@@ -205,9 +205,9 @@
         </SaladUI.Accordion.accordion>
         <div :if={Enum.any?(@data.organization.enabled_blocks, &(&1 in [:online_booking, :payments]))} class="operator-tools">
           <.link :if={:online_booking in @data.organization.enabled_blocks}
-            navigate={"/operator/organizations/#{@data.organization.id}/site"} class="work-inline-link">{gettext("Адрес и публикация")}</.link>
+            navigate={"/operator/organizations/#{@data.organization.id}/site"} class="work-button work-outline">{gettext("Адрес и публикация")}</.link>
           <.link :if={:payments in @data.organization.enabled_blocks}
-            navigate={"/operator/organizations/#{@data.organization.id}/payment-stores"} class="work-inline-link">{gettext("Платёжные магазины")}</.link>
+            navigate={"/operator/organizations/#{@data.organization.id}/payment-stores"} class="work-button work-outline">{gettext("Платёжные магазины")}</.link>
         </div>
       </SaladUI.Card.card>
       <RitmicaWeb.AdminFields.create_dialog :if={@data.tab == "contacts"} id="operator-profile-dialog"

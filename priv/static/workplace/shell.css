@@ -384,7 +384,11 @@ ritmica-rail-toggle { display:inline-flex; flex:none; }
 .operator-branches { display:grid; gap:.75rem; list-style:none; padding:0 0 .85rem; margin:0; }
 .operator-branches li { display:grid; gap:.15rem; overflow-wrap:anywhere; }
 .operator-branches small { color:var(--muted); }
-.operator-tools { display:flex; flex-wrap:wrap; gap:.75rem 1.5rem; border-top:1px solid var(--border); padding-top:1rem; }
+.operator-tools { display:flex; flex-wrap:wrap; gap:.5rem; border-top:1px solid var(--border); padding-top:1rem; }
+@media (max-width:480px) {
+  .operator-tools { display:grid; }
+  .operator-tools .work-button { width:100%; min-height:2.75rem; }
+}
 .operator-extra { border-block:1px solid var(--border); }
 .operator-extra summary { cursor:pointer; padding:.8rem 0; font-weight:550; }
 .operator-extra .admin-stack { padding-bottom:1rem; }
