@@ -182,16 +182,21 @@ defmodule RitmicaWeb.JournalComponents do
 
   def status_filter(assigns) do
     ~H"""
-    <details id="journal-status-filter" phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")} class="journal-pop journal-settings">
+    <details id="journal-status-filter" phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
+      class="journal-pop journal-preferences">
       <summary class="journal-control journal-icon-control" aria-label={gettext("Дополнительные фильтры")} data-tooltip={gettext("Дополнительные фильтры")}>
         <.journal_icon name="settings-2" />
       </summary>
-      <form class="journal-pop-panel" phx-change="journal-statuses">
+      <form class="journal-pop-panel journal-preferences-panel" phx-change="journal-statuses">
+        <h2>{gettext("Дополнительные фильтры")}</h2>
         <input type="hidden" name="filter" value="statuses" />
-        <SaladUI.Label.label :for={status <- @statuses} class="journal-staff-option">
-          <RitmicaWeb.WorkplaceControls.checkbox name="statuses[]" value={status} checked={status in @selected_statuses} />
-          {status_label(status)}
-        </SaladUI.Label.label>
+        <fieldset class="journal-preference-statuses">
+          <legend>{gettext("Статус")}</legend>
+          <SaladUI.Label.label :for={status <- @statuses}>
+            <RitmicaWeb.WorkplaceControls.checkbox name="statuses[]" value={status} checked={status in @selected_statuses} />
+            <span>{status_label(status)}</span>
+          </SaladUI.Label.label>
+        </fieldset>
       </form>
     </details>
     """
