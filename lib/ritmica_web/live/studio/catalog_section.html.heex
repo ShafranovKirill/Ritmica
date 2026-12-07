@@ -32,7 +32,7 @@
         <li :for={service <- @data.filtered} id={"detail-service-#{service.id}"}>
           <div class="studio-row-with-photo">
             <img :if={service.photo_data} class="studio-row-class" src={service.photo_data} alt="" width="84" height="56" loading="lazy" />
-            <div><strong>{service.name}</strong><span :if={!network && !service.owner_branch_id} class="work-hint">{gettext("Из сети")}</span><span class="work-hint">{names[service.category_id]} · {service.duration_minutes} {gettext("мин")}</span></div>
+            <div><strong>{service.name}</strong><span :if={!network && !service.owner_branch_id} class="work-hint">{gettext("Из сети")}</span><span class="work-hint">{names[service.category_id] || gettext("Без категории")} · {service.duration_minutes} {gettext("мин")}</span></div>
           </div>
           <.link :if={!network && !service.owner_branch_id && Ritmica.Permissions.available?(@data.org, :network_catalog)}
             navigate={NetworkWorkspace.path(@data.org.id, :services, @data.branch.id, %{"service" => service.id})} class="work-inline-link">{gettext("Изменить в сети")}</.link>
@@ -52,7 +52,7 @@
         context={@context} save={&save_service(@context.actor, &2.id, service, &1, @data)}
         validate={&service_changeset(service, ServiceEditor.attributes(&1))} revision={service && Repo.revision(service)}>
         <ServiceEditor.fields id={"service-fields-#{if service, do: service.id, else: "new"}"} service={service}
-          data={@data} values={values} errors={errors} default_category={@data.category || default_category(@data.categories)} />
+          data={@data} values={values} errors={errors} />
         <:review_details :let={rows}>
           <AssignmentEditor.withdrawal_review rows={rows} branches={@data.branches} org={@data.org.id} />
         </:review_details>
@@ -89,7 +89,7 @@
       <% shared = service(@data.services, offering.service_id) %>
       <p class="work-hint">
         {gettext("Услуга · %{category} · %{minutes} мин. по умолчанию",
-          category: row_name(@data.categories, shared.category_id), minutes: shared.duration_minutes)}
+          category: if(shared.category_id, do: row_name(@data.categories, shared.category_id), else: gettext("Без категории")), minutes: shared.duration_minutes)}
       </p>
       <p class="work-hint">
         {gettext("В этом филиале · %{minutes} мин.", minutes: offering.duration_minutes || shared.duration_minutes)}

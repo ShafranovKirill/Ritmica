@@ -111,10 +111,6 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
     }
   end
 
-  defp default_category([]), do: "new"
-  defp default_category([category]), do: category.id
-  defp default_category(_), do: nil
-
   defp service_changeset(service, %{"category_id" => "new"} = params) do
     category = Category.changeset(%Category{}, %{name: params["category_name"]})
     changeset = Service.changeset(service || %Service{}, Map.delete(params, "category_id"))

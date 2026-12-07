@@ -60,6 +60,22 @@ defmodule Ritmica.IndividualBookingTest do
     }
   end
 
+  test "an uncategorized service appears in the public booking catalog", %{s: s} do
+    {:ok, service} =
+      Catalog.create_service(s.owner.id, s.org.id, %{name: "Консультация", duration_minutes: 30})
+
+    person = performer(%{s | service: service}, "Консультант")
+    assert {:ok, catalog} = Catalog.public_catalog(s.org.slug)
+    compact = Ritmica.Publication.PublishedForm.compact_catalog(catalog)
+
+    assert Enum.any?(compact.offers, fn [branch, category, item, staff | _] ->
+             branch == s.branch.id and is_nil(category) and item == service.id and
+               staff == person.id
+           end)
+
+    assert Enum.all?(compact.categories, & &1.id)
+  end
+
   test "time before service uses real starts, exact viable pairs and the final quoted terms", c do
     live =
       deploy(c, %{

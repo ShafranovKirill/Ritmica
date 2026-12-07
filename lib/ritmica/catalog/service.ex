@@ -67,7 +67,6 @@ defmodule Ritmica.Catalog.Service do
     |> update_change(:public_name_en, &trim_name/1)
     |> update_change(:receipt_name, &trim_name/1)
     |> validate_required([
-      :category_id,
       :name,
       :duration_minutes,
       :buffer_before_minutes,

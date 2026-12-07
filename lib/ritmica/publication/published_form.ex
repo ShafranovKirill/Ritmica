@@ -206,7 +206,7 @@ defmodule Ritmica.Publication.PublishedForm do
         Enum.map(offers, fn offer ->
           [
             offer.branch.id,
-            offer.category.id,
+            get_in(offer, [:category, :id]),
             offer.service.id,
             offer.performer.id,
             offer.duration_minutes,
@@ -259,7 +259,7 @@ defmodule Ritmica.Publication.PublishedForm do
   end
 
   defp catalog_entities(offers, key) do
-    offers |> Enum.map(&Map.fetch!(&1, key)) |> Enum.uniq_by(& &1.id)
+    offers |> Enum.map(&Map.fetch!(&1, key)) |> Enum.reject(&is_nil/1) |> Enum.uniq_by(& &1.id)
   end
 
   def limit_catalog(catalog, content) do

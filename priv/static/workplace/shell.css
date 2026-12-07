@@ -327,7 +327,9 @@ ritmica-rail-toggle { display:inline-flex; flex:none; }
 .service-person small, .service-team .work-hint { color:var(--muted); font-size:.79rem; font-weight:400; }
 .service-team .work-hint { margin:0; }
 .service-team-table .service-team-action { width:2.5rem; text-align:right; }
-.service-team-table .service-remove { min-height:2rem; min-width:2rem; padding:0; }
+.service-team-table .service-remove { width:2rem; min-height:2rem; padding:0; border:0; background:transparent; box-shadow:none; color:var(--muted); font-size:1.25rem; font-weight:400; line-height:1; }
+.service-team-table .service-remove:hover, .service-team-table .service-remove:focus-visible { background:transparent; color:var(--ink); }
+.service-team-table .service-remove:focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
 @media(max-width:600px) {
   .service-tabs { width:100%; }
   .service-tabs [role="tab"] { flex:1; padding:.3rem; white-space:normal; }

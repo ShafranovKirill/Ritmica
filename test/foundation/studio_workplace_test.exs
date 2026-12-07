@@ -41,7 +41,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     params =
       Map.merge(options, %{
         "name" => "Групповая растяжка",
-        "category_id" => to_string(s.service.category_id),
+        "category_id" => "",
         "price_min" => "800",
         "price_max" => "1200",
         "duration_hours" => "1",
@@ -74,6 +74,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert %{
              price_min_minor: 80000,
              price_max_minor: 120_000,
+             category_id: nil,
              capacity: 8,
              duration_minutes: 75,
              trial_price_minor: 0,

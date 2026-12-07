@@ -122,7 +122,7 @@ defmodule Ritmica.Catalog.Assignments do
     end
   end
 
-  defp category_targets(%Service{category_id: id}, selected) do
+  defp category_targets(%Service{category_id: id}, selected) when not is_nil(id) do
     case Repo.get!(Ritmica.Catalog.Category, id).branch_ids do
       [] -> :ok
       ids -> if Enum.all?(selected, &(&1 in ids)), do: :ok, else: {:error, :invalid_selection}

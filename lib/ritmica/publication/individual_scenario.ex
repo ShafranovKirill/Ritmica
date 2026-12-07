@@ -217,7 +217,8 @@ defmodule Ritmica.Publication.IndividualScenario do
 
       scenario ->
         allowed_lock?(locked(content), offer) and
-          (scenario["category_ids"] == [] or offer.category.id in scenario["category_ids"])
+          (scenario["category_ids"] == [] or
+             get_in(offer, [:category, :id]) in scenario["category_ids"])
     end
   end
 

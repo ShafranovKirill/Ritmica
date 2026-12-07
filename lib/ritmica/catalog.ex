@@ -138,8 +138,14 @@ defmodule Ritmica.Catalog do
   end
 
   defp category_scope(%{data: %Service{}, valid?: true} = changeset, org, branch) do
-    category = get_field(changeset, :category_id)
+    validate_category_scope(get_field(changeset, :category_id), changeset, org, branch)
+  end
 
+  defp category_scope(_, _, _), do: :ok
+
+  defp validate_category_scope(nil, _, _, _), do: :ok
+
+  defp validate_category_scope(category, changeset, org, branch) do
     case Repo.get_by(Category, id: category, organization_id: org) do
       %{owner_branch_id: owner, branch_ids: ids} when is_nil(owner) or owner == branch ->
         if is_nil(branch) or ids == [] or branch in ids,
@@ -150,8 +156,6 @@ defmodule Ritmica.Catalog do
         {:error, add_error(changeset, :category_id, "is invalid")}
     end
   end
-
-  defp category_scope(_, _, _), do: :ok
 
   defp first_owner_performer(
          %{role: :owner, account_id: actor, organization_id: org},
@@ -557,8 +561,11 @@ defmodule Ritmica.Catalog do
       [{organization, _} | _] = rows ->
         offerings =
           for {_, %{price_minor: price, performer_visible: true} = offer} <- rows,
-              not is_nil(price),
-              do: Map.delete(offer, :performer_visible)
+              not is_nil(price) do
+            offer
+            |> Map.delete(:performer_visible)
+            |> Map.update!(:category, fn category -> if category[:id], do: category end)
+          end
 
         {:ok, Map.put(organization, :offerings, offerings)}
     end

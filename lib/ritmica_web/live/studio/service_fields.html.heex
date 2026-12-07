@@ -35,7 +35,7 @@
         required
         maxlength="160"
       />
-      <% cat = @v["category_id"] || @default_category %>
+      <% cat = @v["category_id"] || "" %>
       <.field
         type="select"
         name="category_id"
@@ -43,10 +43,9 @@
         label={gettext("Категория")}
         value={cat}
         options={
-          [{gettext("Выберите категорию"), ""} | options(@data.categories)] ++
+          [{gettext("Без категории"), ""} | options(@data.categories)] ++
             [{gettext("Новая категория"), "new"}]
         }
-        required
         error={@errors["category_id"]}
       />
       <.field
