@@ -266,8 +266,16 @@ defmodule Ritmica.Identity do
     existing = for {other, %{"name" => name}} <- policies, other != key, do: String.downcase(name)
 
     reserved =
-      ~w(владелец администратор сотрудник регистратор owner admin administrator reception performer) ++
-        ["координатор записи", "booking coordinator", "staff member"]
+      ~w(владелец администратор управляющий сотрудник регистратор owner manager admin administrator reception performer) ++
+        [
+          "владелец организации",
+          "администратор ritmica",
+          "organization owner",
+          "ritmica administrator",
+          "координатор записи",
+          "booking coordinator",
+          "staff member"
+        ]
 
     {%{}, %{name: :string}}
     |> cast(%{name: name}, [:name])

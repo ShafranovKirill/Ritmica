@@ -6,6 +6,31 @@ defmodule Ritmica.OrganizationsTest do
   alias Ritmica.Identity.Membership
   alias Ritmica.Organizations.Organization
 
+  test "platform administration and ownership use separate grants" do
+    platform = operator()
+    s = business(platform)
+    branch = add_branch(s)
+    manager = account()
+    grant(s.owner, s.org, manager, :admin, [s.branch])
+    assert {:ok, _} = Organizations.list_for_operator(platform.id)
+    assert {:error, :forbidden} = Organizations.list_for_operator(s.owner.id)
+    assert {:error, :forbidden} = Organizations.list_for_operator(manager.id)
+    assert {:error, :forbidden} = Identity.role_settings(platform.id, s.org.id)
+    assert {:ok, _} = Identity.role_settings(s.owner.id, s.org.id)
+    assert {:ok, _} = Organizations.get_branch(s.owner.id, s.org.id, branch.id)
+    assert {:error, :not_found} = Organizations.get_branch(manager.id, s.org.id, branch.id)
+
+    assert {:error, %Ecto.Changeset{}} =
+             Identity.create_role(
+               s.owner.id,
+               s.org.id,
+               "Администратор Ritmica",
+               :admin,
+               %{},
+               :any
+             )
+  end
+
   test "custom roles are local to the organization and apply their current features and flags" do
     s = business(operator())
     person = account()

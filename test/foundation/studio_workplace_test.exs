@@ -305,7 +305,7 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert render(team) =~ "Ожидает принятия"
     {:ok, team, _} = live(conn, team_path)
-    assert has_element?(team, "#team-performer-#{person.id}", "Администратор")
+    assert has_element?(team, "#team-performer-#{person.id}", "Управляющий")
     refute has_element?(team, "a", "Назначить роль")
 
     job =
@@ -321,7 +321,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert {:ok, %{role: :admin}} = Identity.accept_invitation(actor, token)
     assert {:ok, [%{account_id: ^actor}]} = Ritmica.Catalog.list_performers(s.owner.id, s.org.id)
     {:ok, team, _} = live(conn, team_path)
-    assert has_element?(team, "#team-performer-#{person.id}", "Администратор")
+    assert has_element?(team, "#team-performer-#{person.id}", "Управляющий")
   end
 
   test "one employee form saves profile, work branches and login atomically" do

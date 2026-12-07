@@ -161,7 +161,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         <% end %>
       </nav>
       <.account_footer actor={@actor} org_id={@organization && @organization.id}
-        role={if @organization, do: WorkplaceLayout.role_label(Ritmica.Permissions.profile(@organization), Map.get(@organization, :role_policies, %{})), else: if(@operator, do: gettext("Оператор"))}
+        role={if @organization, do: WorkplaceLayout.role_label(Ritmica.Permissions.profile(@organization), Map.get(@organization, :role_policies, %{})), else: if(@operator, do: WorkplaceLayout.role_label(:operator))}
         home={@home} />
     </aside>
     """

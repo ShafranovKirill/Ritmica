@@ -132,7 +132,7 @@ defmodule Ritmica.StaffProfileTest do
     refute has_element?(archived, ".staff-profile-tabs a", "Расписание")
     member = grant(studio.owner, studio.org, account("Участник"), :admin, [studio.branch])
     assert {:ok, member_view, _} = live(conn, "#{path}/members/#{member.id}")
-    assert has_element?(member_view, ".staff-profile-header", "Администратор")
+    assert has_element?(member_view, ".staff-profile-header", "Управляющий")
     assert has_element?(member_view, "main", studio.branch.name)
 
     for {label, index} <-

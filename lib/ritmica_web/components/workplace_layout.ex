@@ -41,7 +41,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
           @recovery && @verified -> gettext("Новый пароль")
           @recovery && @challenge -> gettext("Введите код подтверждения")
           @recovery -> gettext("Восстановление пароля")
-          @prefix == "/operator" -> gettext("Вход оператора")
+          @prefix == "/operator" -> gettext("Вход администратора Ritmica")
           true -> gettext("Вход в сервис")
         end}</h1>
         <p :if={@recovery && !@challenge} class="work-subtitle">{if @registration, do: gettext("Отправим код на почту из приглашения"), else: gettext("Отправим код подтверждения на указанный телефон или почту")}</p>
@@ -138,9 +138,10 @@ defmodule RitmicaWeb.WorkplaceLayout do
     """
   end
 
-  def role_label(:owner), do: gettext("Владелец")
+  def role_label(:owner), do: gettext("Владелец организации")
+  def role_label(:operator), do: gettext("Администратор Ritmica")
   def role_label(:reception), do: gettext("Координатор записи")
-  def role_label(:admin), do: gettext("Администратор")
+  def role_label(:admin), do: gettext("Управляющий")
   def role_label(:performer), do: gettext("Сотрудник")
 
   def role_label(role, policies) when is_binary(role),

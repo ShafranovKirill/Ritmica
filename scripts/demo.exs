@@ -73,11 +73,18 @@ defmodule RitmicaDemo.Fixtures do
     owner = Repo.get_by!(Credential, address: "owner@example.test")
     actor = owner.account_id
 
+    platform = Repo.get_by!(Credential, address: "operator@example.test")
+    account = Repo.get!(Identity.Account, platform.account_id)
+
+    if account.operator && account.name == "Демо-оператор" do
+      account |> Identity.Account.changeset(%{name: "Администратор Ritmica"}) |> Repo.update!()
+    end
+
     if admin = Repo.get_by(Credential, address: "admin@example.test") do
       account = Repo.get!(Identity.Account, admin.account_id)
 
-      if account.name == "Администратор Петроградской" do
-        account |> Identity.Account.changeset(%{name: "Администратор"}) |> Repo.update!()
+      if account.name in ["Администратор Петроградской", "Администратор"] do
+        account |> Identity.Account.changeset(%{name: "Управляющий"}) |> Repo.update!()
       end
     end
 
@@ -250,7 +257,7 @@ defmodule RitmicaDemo.Fixtures do
           actor,
           org.id,
           "admin@example.test",
-          "Администратор",
+          "Управляющий",
           :admin,
           [branch.id],
           @password,
@@ -357,7 +364,7 @@ slug = "ritmica-demo"
     Repo.query!("SELECT pg_advisory_xact_lock(98323015)")
 
     unless Repo.get_by(Organization, slug: slug) do
-      {:ok, operator} = Identity.provision_operator("Демо-оператор")
+      {:ok, operator} = Identity.provision_operator("Администратор Ritmica")
       {:ok, owner} = Identity.create_account(%{name: "Владелец студии"})
       {:ok, _} = Workplace.provision_address(owner.id, "owner@example.test")
       {:ok, _} = Workplace.provision_address(operator.id, "operator@example.test")

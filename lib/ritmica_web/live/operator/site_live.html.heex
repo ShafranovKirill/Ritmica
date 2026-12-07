@@ -112,7 +112,7 @@
           <SaladUI.Button.button variant="outline" id="site-review" class="work-button work-outline" phx-click="review">{gettext("Открыть предпросмотр")}</SaladUI.Button.button>
         </div>
         <p :if={@data.page && @data.page.ready_at} class="work-hint">
-          {gettext("Ревизия")} {@data.page.ready_revision} · {if @data.page.ready_source == "owner", do: gettext("Владелец"), else: gettext("Оператор")} № {@data.page.ready_by} ·
+          {gettext("Ревизия")} {@data.page.ready_revision} · {if @data.page.ready_source == "owner", do: gettext("Владелец организации"), else: gettext("Администратор Ritmica")} № {@data.page.ready_by} ·
           {Calendar.strftime(@data.page.ready_at, "%d.%m.%Y %H:%M")} UTC
           <span :if={@data.page.ready_reason}> · {@data.page.ready_reason}</span>
         </p>

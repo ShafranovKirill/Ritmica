@@ -7319,3 +7319,18 @@ msgstr "Work with clients, bookings and schedules."
 
 msgid "Работа со своими визитами и занятиями."
 msgstr "Work with your own appointments and classes."
+
+msgid "Вход администратора Ritmica"
+msgstr "Ritmica administrator sign-in"
+
+msgid "Администратор Ritmica"
+msgstr "Ritmica administrator"
+
+msgid "Владелец организации"
+msgstr "Organization owner"
+
+msgid "Управляющий"
+msgstr "Manager"
+
+msgid "Название для администратора Ritmica"
+msgstr "Name for the Ritmica administrator"

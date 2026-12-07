@@ -196,8 +196,8 @@ defmodule Ritmica.EmailIdentity do
     end
   end
 
-  defp invitation_role(:owner), do: "владелец"
-  defp invitation_role(:admin), do: "администратор"
+  defp invitation_role(:owner), do: "владелец организации"
+  defp invitation_role(:admin), do: "управляющий"
   defp invitation_role(:performer), do: "сотрудник"
   defp invitation_role(:reception), do: "координатор записи"
 
