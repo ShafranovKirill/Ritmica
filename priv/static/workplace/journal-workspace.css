@@ -71,7 +71,26 @@ button.journal-staff-heading { width:100%; min-height:2.75rem; border:0; border-
 .journal-calendar .ec-header :is(.ec-col-head,.ec-col-group):has(button.journal-staff-heading) { padding:0; }
 .journal-calendar .ec-header :is(.ec-col-head,.ec-col-group) > span:has(button.journal-staff-heading) { display:block; width:100%; }
 button.journal-staff-heading:is(:hover,:focus-visible) { background:var(--hover); }
-.sidebar-person-actions.journal-staff-actions { position-area:bottom span-right; }
+.journal-staff-actions {
+  position:fixed; inset:auto; position-area:bottom span-right;
+  position-try-fallbacks:flip-inline,flip-block,flip-inline flip-block;
+  width:min(21rem,calc(100vw - 1rem)); max-height:calc(100dvh - 1rem);
+  overflow:auto; margin:4px 0; padding:6px; border:1px solid var(--border);
+  border-radius:var(--radius); background:var(--surface); color:var(--ink);
+  box-shadow:0 6px 24px #15151920;
+}
+.journal-staff-action-group { display:grid; gap:2px; }
+.journal-staff-action-separator { height:1px; margin:5px 8px; background:var(--border); }
+.journal-staff-actions .journal-staff-action {
+  display:flex; align-items:center; justify-content:flex-start; gap:.65rem;
+  width:100%; min-height:2.5rem; height:auto; padding:.45rem .65rem;
+  border:0; border-radius:.4rem; background:transparent; color:inherit;
+  font:inherit; font-size:.9rem; line-height:1.35; text-align:start;
+  text-decoration:none; white-space:normal;
+}
+.journal-staff-actions .journal-staff-action:is(:hover,:focus-visible) { background:var(--hover); }
+.journal-staff-actions .journal-staff-action:focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }
+.journal-staff-action svg { flex:none; width:1rem; height:1rem; color:var(--muted); }
 .journal-staff-initials { display:inline-grid; place-items:center; width:24px; height:24px; border-radius:7px; background:color-mix(in srgb,var(--staff-color,var(--primary)) 18%,var(--surface)); color:var(--ink); font-size:.68rem; }
 @media (min-width:761px) {
   .work-shell.journal-rail-compact { --rail-width:3.6rem; }
