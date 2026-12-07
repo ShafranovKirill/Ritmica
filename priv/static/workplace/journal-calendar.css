@@ -13,6 +13,7 @@
   .journal-free-pointer .ec-event-body { gap:0; padding-inline:0; letter-spacing:-.05em; }
 }
 body:has(dialog:modal) .journal-calendar { pointer-events:none; }
+.journal-calendar:has(.journal-slot-menu:popover-open) .ec-pointer,
 body:has(dialog:modal) .journal-calendar .ec-pointer { display:none; }
 .journal-window-control:not(:focus-visible) { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
 .journal-window-control:focus-visible { background:var(--accent); color:var(--ink); border:0; padding:.25rem .4rem; }

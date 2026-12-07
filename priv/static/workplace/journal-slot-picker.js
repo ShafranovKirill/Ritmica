@@ -12,11 +12,6 @@ export function freeWindowAt(data, staff, starts) {
     interval.start.slice(0, 19) <= starts && starts < interval.end.slice(0, 19));
 }
 
-export function bookableStart(data, starts) {
-  return (!data.earliest || starts >= data.earliest.slice(0, 19)) &&
-    (!data.lastDay || starts.slice(0, 10) <= data.lastDay);
-}
-
 const nonSlotTarget = ".ec-event:not(.ec-pointer), button, a, select, [popover]";
 
 export class JournalSlotPicker {
@@ -91,13 +86,6 @@ export class JournalSlotPicker {
     close.setAttribute("aria-label", t("Закрыть"));
     close.onclick = () => menu.hidePopover();
     menu.append(close);
-    const updateBooking = () => {
-      const booking = menu.querySelector('[data-slot-action="booking"]');
-      booking.disabled = !bookableStart(this.getData(), choices.length ? time.value : starts);
-      booking.dataset.tooltip = booking.disabled ? t("Время вне доступного периода записи") : "";
-    };
-    updateBooking();
-    if (choices.length) time.addEventListener("change", updateBooking);
     menu.addEventListener("toggle", event => {
       if (event.newState === "closed" && this.slotMenu === menu) this.close();
     });

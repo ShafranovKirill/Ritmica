@@ -772,18 +772,12 @@ defmodule RitmicaWeb.WorkplaceLive do
               & &1.id
             )
 
-      now = DateTime.utc_now()
-      today = now |> DateTime.shift_zone!(branch.time_zone) |> DateTime.to_date()
-
       {:ok,
        %{
          branch: branch.id,
          day: Date.to_iso8601(day),
          view: view,
          step: branch.booking_step_minutes,
-         earliest:
-           calendar_time(DateTime.add(now, branch.booking_notice_minutes, :minute), branch),
-         lastDay: Date.to_iso8601(Date.add(today, branch.booking_horizon_days)),
          resources:
            Enum.map(people, fn person ->
              %{
