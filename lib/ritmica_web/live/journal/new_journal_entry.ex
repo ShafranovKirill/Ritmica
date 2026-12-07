@@ -671,7 +671,7 @@ defmodule RitmicaWeb.NewJournalEntry do
         </div>
       </div>
       <SaladUI.Button.button type="button" class="work-button appointment-pin" aria-label={if @pinned, do: gettext("Открепить поле"), else: gettext("Закрепить поле")}
-        aria-pressed={@pinned} phx-click="pin" phx-target={@target} phx-value-field={@field}><.glyph name="paperclip"/></SaladUI.Button.button>
+        aria-pressed={@pinned} phx-click="pin" phx-target={@target} phx-value-field={@field}><.glyph name="pin"/></SaladUI.Button.button>
     </div>
     """
   end

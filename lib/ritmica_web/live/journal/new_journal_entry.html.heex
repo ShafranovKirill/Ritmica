@@ -97,7 +97,6 @@
       </div>
       <footer class="booking-footer appointment-footer">
         <p :if={@error} role="alert" class="work-alert work-alert-error">{@error}</p>
-        <.link :if={@context.visit} patch={RitmicaWeb.JournalPaths.visit_path(@context.organization.id,@context.visit.id,@context.journal_params)} class="work-inline-link">{gettext("Карточка визита")}</.link>
         <div class="appointment-actions">
           <SaladUI.Button.button :if={(@context.visit || @initial["reservation_id"]) && !@deleting} type="button" class="work-button work-outline" phx-click="remove" phx-target={@myself}>{gettext("Удалить запись")}</SaladUI.Button.button>
           <span :if={@deleting}>{gettext("Отменить этот визит?")}</span>

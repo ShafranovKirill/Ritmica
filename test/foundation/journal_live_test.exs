@@ -108,8 +108,8 @@ defmodule Ritmica.JournalLiveTest do
 
     assert view |> element("#open-visit-#{id}") |> render_click() =~ "Комментарий к записи"
     assert assert_patch(view) =~ "edit=1"
-    view |> element("a", "Карточка визита") |> render_click()
-    assert_patch(view, visit)
+    refute has_element?(view, "#new-booking-sheet footer a", "Карточка визита")
+    render_patch(view, visit)
     assert has_element?(view, "#visit-sheet .saved-visit-time", trainer.name)
     assert has_element?(view, "#visit-sheet .saved-visit-service", s.service.name)
     assert has_element?(view, "#visit-sheet .saved-visit-client", s.customer.name)
@@ -187,6 +187,7 @@ defmodule Ritmica.JournalLiveTest do
 
     conn = staff_conn(s.owner, "journal-correction@example.test")
     assert {:ok, view, _} = live(conn, "/admin/organizations/#{org}/visits/#{id}")
+
     editor = "#visit-actions-#{id}"
     render_click(element(view, "#{editor} button", "Исправить результат"))
     render_click(element(view, "#{editor} button", "Предварительный расчёт"))
@@ -374,14 +375,18 @@ defmodule Ritmica.JournalLiveTest do
     assert visit_path =~ "&staff=#{trainer.id}&view=week"
     assert visit_path =~ "/visits/"
     assert has_element?(a, "button", "Сохранить запись")
-    a |> element("a", "Карточка визита") |> render_click()
-    assert_patch(a)
 
     assert b |> form("#new-journal-entry-form", entry: entry) |> render_submit() =~
              "Время уже занято или недоступно"
 
     assert has_element?(b, "textarea[name='entry[comment]']", "Черновик")
     %{id: id, revision: revision} = Repo.one!(Ritmica.Scheduling.Booking)
+
+    render_patch(
+      a,
+      "/admin/organizations/#{s.org.id}/visits/#{id}?day=#{day}&staff=#{trainer.id}&view=week"
+    )
+
     editor = "#visit-actions-#{id}"
     assert a |> element("#{editor} button", "Перенести") |> render_click() =~ "Было"
 
