@@ -208,8 +208,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
           <div><strong>{@profile.name}</strong><small :if={@role}>{@role}</small></div>
         </div>
         <div class="work-preference-row">
-          <span id="account-theme-label">{gettext("Тема")}</span>
-          <div class="work-segments" role="group" aria-labelledby="account-theme-label">
+          <div class="work-segments" role="group" aria-label={gettext("Тема")}>
             <SaladUI.Button.button :for={{mode, icon, label} <- [{"system", "monitor", gettext("Системная тема")}, {"dark", "moon", gettext("Тёмная тема")}, {"light", "sun", gettext("Светлая тема")}]}
               type="button" data-theme-mode={mode} aria-label={label} data-tooltip={label}
               aria-pressed={to_string(mode == "system")} phx-mounted={Phoenix.LiveView.JS.ignore_attributes("aria-pressed")}>
@@ -220,8 +219,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         <form class="work-preference-row" action={@home <> "/language"} method="post" data-language-form>
           <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
           <input type="hidden" name="return_to" value={@home} />
-          <span id="account-language-label">{gettext("Язык интерфейса")}</span>
-          <div class="work-segments" role="group" aria-labelledby="account-language-label">
+          <div class="work-segments" role="group" aria-label={gettext("Язык интерфейса")}>
             <SaladUI.Button.button :for={{code, label} <- [{"ru", "Русский"}, {"en", "English"}]}
               type="submit" name="locale" value={code} lang={code} aria-pressed={to_string(Ritmica.Gettext.locale() == code)}>{label}</SaladUI.Button.button>
           </div>
