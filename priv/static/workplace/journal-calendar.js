@@ -174,10 +174,11 @@ export const journalCalendar = {
     end.textContent = "–" + props.end.slice(11, 16);
     when.append(end);
     header.append(when);
-    if (!group) header.append(this.preview.button(event));
+    if (!group && !props.reservation) header.append(this.preview.button(event));
     const service = document.createElement("span");
     service.className = "journal-event-title";
     service.textContent = group ? props.customer + " · " + props.label : props.service;
+    if (props.reservation) service.textContent += " · " + props.label;
     card.append(header, service);
     return {domNodes: [card]};
   },
@@ -197,14 +198,16 @@ export const journalCalendar = {
     const step = data.scale;
     const events = data.events.map(event => {
       const props = event.extendedProps;
-      const [backgroundColor, colorName] = color === "status" ? journalColors[props.status] :
+      const [ruleColor, colorName] = color === "status" ? journalColors[props.status] :
         resourceColors[Number(props[color + "_id"]) % resourceColors.length];
+      const custom = /^#[0-9a-f]{6}$/i.test(props.customColor);
+      const backgroundColor = custom ? props.customColor : ruleColor;
       return {
         ...event,
         backgroundColor: `color-mix(in srgb, ${backgroundColor} 18%, var(--surface))`,
         textColor: "var(--ink)",
         extendedProps: {...props, stripe: backgroundColor, end: event.end,
-          colorLabel: colorName + " — " + {status: t("по статусу визита"), service: t("по услуге"), performer: t("по сотруднику")}[color]}
+          colorLabel: custom ? props.customColor : colorName + " — " + {status: t("по статусу визита"), service: t("по услуге"), performer: t("по сотруднику")}[color]}
       };
     });
     const windows = data.windows.map(interval => ({

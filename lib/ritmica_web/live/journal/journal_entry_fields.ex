@@ -118,6 +118,8 @@ defmodule RitmicaWeb.JournalEntryFields do
   def error_message(%Ecto.Changeset{}, _),
     do: gettext("Проверьте заполненные поля, включая формат телефона.")
 
+  def error_message(:missing_visitor, _), do: gettext("Введите имя посетителя.")
+
   def error_message(:same_slot, _), do: gettext("Выберите другое время или исполнителя.")
 
   def error_message(:break_unavailable, _),
@@ -125,6 +127,12 @@ defmodule RitmicaWeb.JournalEntryFields do
 
   def error_message(:invalid_performer, _), do: gettext("Сначала выберите исполнителя.")
   def error_message(:invalid_reason, _), do: gettext("Укажите основание длиной до 255 символов.")
+
+  def error_message(:invalid_series, _),
+    do: gettext("Проверьте даты, интервал и окончание повторения.")
+
+  def error_message({:invalid_field, :category}, _),
+    do: gettext("Проверьте название категории записи.")
 
   def error_message(:invalid_recurrence, _),
     do: gettext("Укажите дату, время, интервал от 1 до 52 недель и от 1 до 104 повторений.")

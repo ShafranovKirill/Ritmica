@@ -49,7 +49,7 @@
               {:moved, _} -> gettext("Запись перенесена")
               {:booking, _} -> gettext("Запись создана")
             end}</span>
-            <.link :if={is_tuple(@journal_result)} patch={visit_path(@organization.id, elem(@journal_result, 1), params)} class="work-inline-link">{gettext("К записи")}</.link>
+            <.link :if={is_tuple(@journal_result)} patch={visit_path(@organization.id, elem(@journal_result, 1), Map.put(params, "edit", "1"))} class="work-inline-link">{gettext("К записи")}</.link>
             <SaladUI.Button.button type="button" phx-click="dismiss-journal-result" aria-label={gettext("Скрыть сообщение")}>×</SaladUI.Button.button>
           </div>
           <h1 class="work-sr-only" id="journal-heading" tabindex="-1">{journal_title(@organization.role)}</h1>
@@ -269,7 +269,7 @@
             >{icon}</.link>
           </nav>
           <SaladUI.Card.card
-            :if={@calendar_data && (@view != "list" || @rows != [] || @group_rows != [])}
+            :if={@calendar_data && (@view != "list" || @rows != [] || @group_rows != [] || @reservation_rows != [])}
             id="journal-calendar"
             phx-hook="JournalCalendar"
             phx-update="ignore"
@@ -300,7 +300,7 @@
                 target={"#sidebar-staff-#{@organization.id}-#{@branch.id}-actions"} />
             <% end %>
           <% end %>
-          <.results org={@organization} rows={@rows} group_rows={@group_rows} filtered?={map_size(@filters) > 0} view={@view}
+          <.results org={@organization} rows={@rows} group_rows={@group_rows} reservation_rows={@reservation_rows} filtered?={map_size(@filters) > 0} view={@view}
             organization_id={@organization.id} branch_id={@branch.id} time_zone={@branch.time_zone} params={params} />
         </section>
       </main>
@@ -312,39 +312,25 @@
     rows={@rows} performers={@performers} period_start={@period_start} view={@view} params={@params}
     work_token={@work_token} purpose={@purpose} />
 
+  <% edit_visit = @visit && @params["edit"] == "1" && @organization.role in [:owner, :admin] &&
+    !@visit.session_id && @visit.status in [:booked, :confirmed] %>
   <RitmicaWeb.WorkplaceControls.dialog
-    :if={@new_booking && @branch && !@error}
+    :if={(@new_booking || edit_visit) && @branch && !@error}
     id="new-booking-sheet"
     phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
-    class="work-sheet booking-dialog"
-    aria-labelledby="new-booking-title"
+    class="work-sheet booking-dialog appointment-dialog"
+    aria-label={if edit_visit, do: gettext("Редактирование записи"), else: gettext("Новая запись")}
   >
-    <% return_to = journal_path(@organization.id, @branch.id, journal_params(assigns)) %>
-    <div class="work-sheet-heading">
-      <div>
-        <h2 id="new-booking-title">{gettext("Новая запись")}</h2>
-        <p class="work-hint">{@organization.name} · {@branch.name}</p>
-      </div>
-      <.link
-        patch={return_to}
-        replace
-        data-close-visit
-        aria-label={gettext("Закрыть новую запись")}
-        class="ritmica-dialog-close"
-      ></.link>
-    </div>
+    <.link patch={journal_path(@organization.id, @branch.id, journal_params(assigns))} replace
+      data-close-visit aria-label={gettext("Закрыть")} class="ritmica-dialog-close appointment-close"></.link>
     <div class="booking-editor-container">
-      <.live_component
-        module={RitmicaWeb.NewJournalEntry}
-        id="new-journal-entry"
-        context={controls_context(assigns)}
-        initial={@new_booking}
-      />
+      <.live_component module={RitmicaWeb.NewJournalEntry} id="new-journal-entry"
+        context={controls_context(assigns)} initial={@new_booking || %{"id" => @visit.id}} />
     </div>
   </RitmicaWeb.WorkplaceControls.dialog>
 
   <VisitSheet.visit_sheet
-    :if={@visit}
+    :if={@visit && !edit_visit}
     visit={@visit}
     organization={@organization}
     branch_name={@branch.name}

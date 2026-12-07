@@ -28,7 +28,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
 
     conflicts =
       for {request, {:error, :unavailable}} <- results,
-          do: Map.drop(request, [:comment, :offer_token])
+          do: Map.drop(request, [:comment, :offer_token, :editor_fields])
 
     failure =
       Enum.find_value(results, fn
@@ -75,6 +75,11 @@ defmodule Ritmica.Scheduling.BookingAllocation do
          {:ok, _} <- Ritmica.Analytics.capture(booking, context[:attribution]) do
       {:ok, booking, terms.occupancy}
     end
+  end
+
+  @doc false
+  def reserve_series_slot(%Membership{} = member, branch, %{service_id: _} = request, context) do
+    allocate(member, branch, request, nil, Map.put(context, :quoted, nil))
   end
 
   defp allocate(scope, branch, %{session_id: id} = request, customer_id, context) do
@@ -131,6 +136,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
 
   defp reserve_individual(scope, branch, request, context, offers, ids) do
     Enum.reduce_while(offers, {:error, :unavailable}, fn offer, unavailable ->
+      offer = Map.merge(offer, Map.take(request, [:duration_minutes, :buffer_after_minutes]))
       ends_at = DateTime.add(request.starts_at, offer.duration_minutes, :minute)
       span = Calendar.occupied_span(request.starts_at, ends_at, offer)
 
@@ -211,6 +217,14 @@ defmodule Ritmica.Scheduling.BookingAllocation do
       })
       |> stringify_keys()
 
+    snapshot =
+      Map.merge(
+        snapshot,
+        Map.new(Map.take(request, [:duration_minutes, :buffer_after_minutes]), fn {k, v} ->
+          {"editor_#{k}", v}
+        end)
+      )
+
     snapshot = if form, do: Map.put(snapshot, "booking_form", form), else: snapshot
 
     snapshot =
@@ -257,6 +271,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
         seats: Map.get(request, :seats, 1),
         price_minor: total,
         currency: terms.offer.currency,
+        editor_fields: Map.get(request, :editor_fields, %{}),
         comment: request.comment,
         rescheduled_from_id: original_id,
         source: source,
@@ -295,12 +310,14 @@ defmodule Ritmica.Scheduling.BookingAllocation do
     end)
   end
 
-  def normalize_requests(requests) when is_list(requests) and length(requests) in 1..104 do
-    requests
-    |> Enum.map(&normalize_request/1)
-    |> Enum.reduce_while({:ok, []}, fn
-      {:ok, request}, {:ok, acc} -> {:cont, {:ok, [request | acc]}}
-      error, _ -> {:halt, error}
+  def normalize_requests(requests), do: normalize_requests(requests, nil)
+
+  def normalize_requests(requests, scope) when is_list(requests) and length(requests) in 1..104 do
+    Enum.reduce_while(requests, {:ok, []}, fn request, {:ok, acc} ->
+      case normalize_request(request, scope) do
+        {:ok, request} -> {:cont, {:ok, [request | acc]}}
+        error -> {:halt, error}
+      end
     end)
     |> case do
       {:ok, reversed} -> {:ok, Enum.reverse(reversed)}
@@ -308,20 +325,26 @@ defmodule Ritmica.Scheduling.BookingAllocation do
     end
   end
 
-  def normalize_requests(_), do: {:error, :invalid_requests}
+  def normalize_requests(_, _), do: {:error, :invalid_requests}
 
-  defp normalize_request(%{branch_id: branch_id} = request) when is_integer(branch_id) do
+  defp normalize_request(%{branch_id: branch_id} = request, scope) when is_integer(branch_id) do
     comment = Map.get(request, :comment)
 
     with true <- is_nil(comment) or valid_text?(comment, 5_000),
-         {:ok, selection} <- selection(request) do
-      {:ok, Map.merge(selection, %{branch_id: branch_id, comment: comment})}
+         {:ok, selection} <- selection(request),
+         {:ok, options} <- staff_options(scope, selection, request) do
+      {:ok, Map.merge(selection, Map.merge(options, %{branch_id: branch_id, comment: comment}))}
     else
       _ -> {:error, :invalid_selection}
     end
   end
 
-  defp normalize_request(_), do: {:error, :invalid_selection}
+  defp normalize_request(_, _), do: {:error, :invalid_selection}
+
+  defp staff_options(%Membership{}, selection, request),
+    do: Ritmica.Scheduling.BookingEditor.options(selection, request)
+
+  defp staff_options(_, _, _), do: {:ok, %{}}
 
   defp selection(%{session_id: id} = attrs) when is_integer(id) do
     seats = Map.get(attrs, :seats, 1)

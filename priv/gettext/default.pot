@@ -41,6 +41,21 @@ msgstr ""
 msgid " п. п."
 msgstr ""
 
+#: lib/ritmica_web/live/journal/new_journal_entry.ex:376
+#, elixir-autogen, elixir-format
+msgid "%{hours} ч"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/new_journal_entry.ex:377
+#, elixir-autogen, elixir-format
+msgid "%{hours} ч %{minutes} мин"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/new_journal_entry.ex:375
+#, elixir-autogen, elixir-format
+msgid "%{minutes} мин"
+msgstr ""
+
 #: lib/ritmica_web/live/studio/work_schedule_live.ex:450
 #, elixir-autogen, elixir-format
 msgid "%{person_name}, %{value2}: %{value3}"
@@ -523,6 +538,11 @@ msgstr ""
 msgid "Без категории"
 msgstr ""
 
+#: lib/ritmica_web/live/journal/booking_series_fields.ex:58
+#, elixir-autogen, elixir-format
+msgid "Без клиента"
+msgstr ""
+
 #: lib/ritmica_web/live/operations/customer_editor.ex:115
 #, elixir-autogen, elixir-format
 msgid "Без назначения"
@@ -754,6 +774,11 @@ msgstr ""
 msgid "Введите адрес в формате name@example.com."
 msgstr ""
 
+#: lib/ritmica_web/live/journal/journal_entry_fields.ex:121
+#, elixir-autogen, elixir-format
+msgid "Введите имя посетителя."
+msgstr ""
+
 #: lib/ritmica_web/components/workplace_layout.ex:41
 #, elixir-autogen, elixir-format
 msgid "Введите код подтверждения"
@@ -767,6 +792,11 @@ msgstr ""
 #: lib/ritmica_web/controllers/workplace_controller.ex:121
 #, elixir-autogen, elixir-format
 msgid "Введите минимум 12 символов."
+msgstr ""
+
+#: lib/ritmica_web/live/journal/booking_series_fields.ex:40
+#, elixir-autogen, elixir-format
+msgid "Введите название шаблона"
 msgstr ""
 
 #: lib/ritmica_web/live/journal/visit_comment.ex:142
@@ -1260,6 +1290,11 @@ msgstr ""
 msgid "Время для онлайн-записи"
 msgstr ""
 
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:8
+#, elixir-autogen, elixir-format
+msgid "Время записи"
+msgstr ""
+
 #: lib/ritmica_web/browser_translations.ex:9
 #, elixir-autogen, elixir-format
 msgid "Время начала"
@@ -1325,6 +1360,11 @@ msgstr ""
 #: lib/ritmica_web/live/finance/finance_live.html.heex:93
 #, elixir-autogen, elixir-format
 msgid "Все клиенты"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:56
+#, elixir-autogen, elixir-format
+msgid "Все поля закреплены слева."
 msgstr ""
 
 #: lib/ritmica_web/live/finance/finance_live.html.heex:79
@@ -1727,6 +1767,11 @@ msgstr ""
 msgid "Выбрать месяц"
 msgstr ""
 
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:26
+#, elixir-autogen, elixir-format
+msgid "Выбрать поля"
+msgstr ""
+
 #: lib/ritmica_web/live/journal/journal_editor.html.heex:122
 #: lib/ritmica_web/live/journal/new_journal_entry.html.heex:71
 #, elixir-autogen, elixir-format
@@ -2004,6 +2049,16 @@ msgstr ""
 #: lib/ritmica_web/live/groups/weekly_list.html.heex:72
 #, elixir-autogen, elixir-format
 msgid "Дата на неделе"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/booking_series_fields.ex:50
+#, elixir-autogen, elixir-format
+msgid "Дата начала"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/booking_series_fields.ex:55
+#, elixir-autogen, elixir-format
+msgid "Дата окончания"
 msgstr ""
 
 #: lib/ritmica_web/live/finance/ledger.ex:83
@@ -2566,6 +2621,21 @@ msgstr ""
 msgid "Доступных услуг нет."
 msgstr ""
 
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:65
+#, elixir-autogen, elixir-format
+msgid "Другие каналы"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/booking_series_fields.ex:43
+#, elixir-autogen, elixir-format
+msgid "Ежедневно"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/booking_series_fields.ex:43
+#, elixir-autogen, elixir-format
+msgid "Ежемесячно"
+msgstr ""
+
 #: lib/ritmica_web/live/groups/date_editor.html.heex:76
 #, elixir-autogen, elixir-format
 msgid "Еженедельно"
@@ -2645,6 +2715,11 @@ msgstr ""
 #: lib/ritmica_web/live/payroll/payroll_live.html.heex:34
 #, elixir-autogen, elixir-format
 msgid "За этот расчётный период ревизий пока нет."
+msgstr ""
+
+#: lib/ritmica_web/live/journal/new_journal_entry.ex:626
+#, elixir-autogen, elixir-format
+msgid "Завершение"
 msgstr ""
 
 #: lib/ritmica_web/live/journal/journal_editor.html.heex:22
@@ -2759,6 +2834,16 @@ msgstr ""
 #: lib/ritmica_web/live/journal/workplace_live.html.heex:249
 #, elixir-autogen, elixir-format
 msgid "Загрузка…"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/new_journal_entry.ex:656
+#, elixir-autogen, elixir-format
+msgid "Закрепить поле"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:25
+#, elixir-autogen, elixir-format
+msgid "Закреплённые поля"
 msgstr ""
 
 #: lib/ritmica_web/live/groups/session_card.html.heex:118
@@ -2988,6 +3073,11 @@ msgstr ""
 #: lib/ritmica_web/live/groups/session_card.html.heex:181
 #, elixir-autogen, elixir-format
 msgid "Записываем…"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:87
+#, elixir-autogen, elixir-format
+msgid "Записывает другого посетителя"
 msgstr ""
 
 #: lib/ritmica_web/browser_translations.ex:17
@@ -3225,6 +3315,17 @@ msgstr ""
 msgid "Изменена карточка клиента"
 msgstr ""
 
+#: lib/ritmica_web/live/journal/new_journal_entry.ex:629
+#, elixir-autogen, elixir-format
+msgid "Изменение"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/new_journal_entry.ex:620
+#: lib/ritmica_web/live/journal/visit_sheet.ex:40
+#, elixir-autogen, elixir-format
+msgid "Изменение записи"
+msgstr ""
+
 #: lib/ritmica_web/live/studio/staff_profile_live.ex:100
 #, elixir-autogen, elixir-format
 msgid "Изменение сотрудника недоступно"
@@ -3394,6 +3495,11 @@ msgstr ""
 msgid "Имя получателя"
 msgstr ""
 
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:88
+#, elixir-autogen, elixir-format
+msgid "Имя посетителя"
+msgstr ""
+
 #: lib/ritmica_web/live/studio/team_section.html.heex:120
 #, elixir-autogen, elixir-format
 msgid "Имя сотрудника"
@@ -3512,6 +3618,11 @@ msgstr ""
 #: lib/ritmica_web/live/operations/customer_card.html.heex:20
 #, elixir-autogen, elixir-format
 msgid "История визитов"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/new_journal_entry.ex:574
+#, elixir-autogen, elixir-format
+msgid "История изменений"
 msgstr ""
 
 #: lib/ritmica_web/live/operations/operations_live.ex:38
@@ -3745,6 +3856,11 @@ msgstr ""
 msgid "Как в услуге"
 msgstr ""
 
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:63
+#, elixir-autogen, elixir-format
+msgid "Как внести согласие · База знаний"
+msgstr ""
+
 #: lib/ritmica_web/live/publication/publication_live.html.heex:175
 #, elixir-autogen, elixir-format
 msgid "Как клиент записывается"
@@ -3806,6 +3922,11 @@ msgstr ""
 #: lib/ritmica_web/live/growth/growth_live.ex:415
 #, elixir-autogen, elixir-format
 msgid "Канал отключён"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:62
+#, elixir-autogen, elixir-format
+msgid "Канал подтверждения определяется настройками уведомлений филиала."
 msgstr ""
 
 #: lib/ritmica_web/live/growth/growth_live.html.heex:131
@@ -3870,6 +3991,11 @@ msgstr ""
 #: lib/ritmica_web/live/studio/catalog_section.html.heex:33
 #, elixir-autogen, elixir-format
 msgid "Категории"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/new_journal_entry.ex:644
+#, elixir-autogen, elixir-format
+msgid "Категории записи"
 msgstr ""
 
 #: lib/ritmica_web/live/growth/growth_live.html.heex:39
@@ -4065,6 +4191,11 @@ msgstr ""
 #: lib/ritmica_web/live/groups/date_editor.html.heex:100
 #, elixir-autogen, elixir-format
 msgid "Количество занятий"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/booking_series_fields.ex:53
+#, elixir-autogen, elixir-format
+msgid "Количество повторов"
 msgstr ""
 
 #: lib/ritmica_web/live/finance/finance_live.html.heex:255
@@ -4278,6 +4409,11 @@ msgstr ""
 #: lib/ritmica_web/live/publication/publication_live.ex:61
 #, elixir-autogen, elixir-format
 msgid "Макет сайта"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/booking_series_fields.ex:52
+#, elixir-autogen, elixir-format
+msgid "Макс. повторов"
 msgstr ""
 
 #: lib/ritmica_web/live/operations/customer_card.ex:134
@@ -4543,6 +4679,11 @@ msgstr ""
 msgid "Название формы"
 msgstr ""
 
+#: lib/ritmica_web/live/journal/booking_series_fields.ex:39
+#, elixir-autogen, elixir-format
+msgid "Название шаблона"
+msgstr ""
+
 #: lib/ritmica_web/live/studio/catalog_section.html.heex:144
 #, elixir-autogen, elixir-format
 msgid "Назначения и цены ·"
@@ -4556,6 +4697,11 @@ msgstr ""
 #: lib/ritmica_web/live/studio/catalog_section.html.heex:223
 #, elixir-autogen, elixir-format
 msgid "Назначить исполнителя в филиал"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/journal_components.ex:256
+#, elixir-autogen, elixir-format
+msgid "Назначить клиента"
 msgstr ""
 
 #: lib/ritmica_web/live/operator/site_live.html.heex:95
@@ -4607,6 +4753,11 @@ msgstr ""
 #: lib/ritmica_web/live/operations/delivery_registry.ex:15
 #, elixir-autogen, elixir-format
 msgid "Напоминание"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:63
+#, elixir-autogen, elixir-format
+msgid "Напоминание перед визитом"
 msgstr ""
 
 #: lib/ritmica_web/live/operator/site_live.html.heex:88
@@ -5056,6 +5207,11 @@ msgstr ""
 msgid "Ниже: %{value1}"
 msgstr ""
 
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:83
+#, elixir-autogen, elixir-format
+msgid "Ничего не найдено"
+msgstr ""
+
 #: lib/ritmica_web/live/journal/workplace_live.html.heex:205
 #: lib/ritmica_web/live/journal/workplace_live.html.heex:303
 #, elixir-autogen, elixir-format
@@ -5145,6 +5301,11 @@ msgstr ""
 #: lib/ritmica_web/live/groups/trainer_replacement.html.heex:58
 #, elixir-autogen, elixir-format
 msgid "Новый тренер —"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/booking_series_fields.ex:26
+#, elixir-autogen, elixir-format
+msgid "Новый шаблон"
 msgstr ""
 
 #: lib/ritmica_web/live/finance/stores_live.html.heex:44
@@ -5665,6 +5826,11 @@ msgstr ""
 msgid "Основной язык формы"
 msgstr ""
 
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:97
+#, elixir-autogen, elixir-format
+msgid "Оставить"
+msgstr ""
+
 #: lib/ritmica_web/live/operator/site_live.html.heex:60
 #, elixir-autogen, elixir-format
 msgid "Оставить опубликованным"
@@ -5724,6 +5890,11 @@ msgstr ""
 #: lib/ritmica_web/live/growth/growth_live.html.heex:194
 #, elixir-autogen, elixir-format
 msgid "Отключён"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/new_journal_entry.ex:656
+#, elixir-autogen, elixir-format
+msgid "Открепить поле"
 msgstr ""
 
 #: lib/ritmica_web/live/operator/site_live.ex:285
@@ -5876,6 +6047,11 @@ msgstr ""
 msgid "Отмена запущена."
 msgstr ""
 
+#: lib/ritmica_web/live/journal/new_journal_entry.ex:531
+#, elixir-autogen, elixir-format
+msgid "Отмена из журнала"
+msgstr ""
+
 #: lib/ritmica_web/live/groups/session_card.ex:236
 #, elixir-autogen, elixir-format
 msgid "Отмена недоступна. Откройте визит для просмотра."
@@ -5940,6 +6116,11 @@ msgstr ""
 #: lib/ritmica_web/live/groups/session_card.html.heex:285
 #, elixir-autogen, elixir-format
 msgid "Отменить участие: %{row_name}?"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:96
+#, elixir-autogen, elixir-format
+msgid "Отменить этот визит?"
 msgstr ""
 
 #: lib/ritmica_web/live/reports/analytics_components.ex:16
@@ -6149,6 +6330,11 @@ msgstr ""
 #: lib/ritmica_web/live/growth/fields.ex:56
 #, elixir-autogen, elixir-format
 msgid "Параметры"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:29
+#, elixir-autogen, elixir-format
+msgid "Параметры записи"
 msgstr ""
 
 #: lib/ritmica_web/components/workplace_layout.ex:52
@@ -6468,6 +6654,11 @@ msgstr ""
 msgid "Повторение"
 msgstr ""
 
+#: lib/ritmica_web/live/journal/new_journal_entry.ex:572
+#, elixir-autogen, elixir-format
+msgid "Повторение записи"
+msgstr ""
+
 #: lib/ritmica_web/controllers/workplace_controller.ex:68
 #: lib/ritmica_web/live/studio/studio_live.ex:222
 #, elixir-autogen, elixir-format
@@ -6497,6 +6688,21 @@ msgstr ""
 #: lib/ritmica_web/live/reports/analytics_components.ex:143
 #, elixir-autogen, elixir-format
 msgid "Повторные посещения"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/booking_series_fields.ex:57
+#, elixir-autogen, elixir-format
+msgid "Повторять записи"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/booking_series_fields.ex:34
+#, elixir-autogen, elixir-format
+msgid "Повторять запись"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/booking_series_fields.ex:36
+#, elixir-autogen, elixir-format
+msgid "Повторять по шаблону"
 msgstr ""
 
 #: lib/ritmica_web/live/journal/journal_sales.ex:71
@@ -6678,6 +6884,11 @@ msgstr ""
 msgid "Подтвердить резерв"
 msgstr ""
 
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:98
+#, elixir-autogen, elixir-format
+msgid "Подтвердить удаление"
+msgstr ""
+
 #: lib/ritmica_web/live/groups/session_card.html.heex:417
 #: lib/ritmica_web/live/studio/schedule_section.html.heex:201
 #, elixir-autogen, elixir-format
@@ -6698,6 +6909,11 @@ msgstr ""
 #: lib/ritmica_web/live/publication/publication_live.html.heex:381
 #, elixir-autogen, elixir-format
 msgid "Подтверждение"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:61
+#, elixir-autogen, elixir-format
+msgid "Подтверждение записи"
 msgstr ""
 
 #: lib/ritmica_web/live/publication/publication_live.html.heex:539
@@ -6921,6 +7137,11 @@ msgstr ""
 msgid "Получено · возвращено · итог"
 msgstr ""
 
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:64
+#, elixir-autogen, elixir-format
+msgid "Получите согласие клиента на сервисные уведомления и зарегистрируйте его в разделе согласий в карточке клиента."
+msgstr ""
+
 #: lib/ritmica_web/components/workplace_layout.ex:206
 #: lib/ritmica_web/live/groups/session_card.html.heex:398
 #, elixir-autogen, elixir-format
@@ -7077,6 +7298,11 @@ msgstr ""
 #: lib/ritmica_web/live/studio/schedule_section.ex:308
 #, elixir-autogen, elixir-format
 msgid "Правило"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/new_journal_entry.ex:665
+#, elixir-autogen, elixir-format
+msgid "Правило выбирается в журнале в разделе «Цвет карточек»."
 msgstr ""
 
 #: lib/ritmica_web/live/operations/operations_live.ex:494
@@ -7525,6 +7751,11 @@ msgstr ""
 msgid "Проверьте даты периода."
 msgstr ""
 
+#: lib/ritmica_web/live/journal/journal_entry_fields.ex:130
+#, elixir-autogen, elixir-format
+msgid "Проверьте даты, интервал и окончание повторения."
+msgstr ""
+
 #: lib/ritmica_web/components/sidebar_staff.ex:323
 #, elixir-autogen, elixir-format
 msgid "Проверьте даты, рабочие часы и время перерывов."
@@ -7555,6 +7786,11 @@ msgstr ""
 #: lib/ritmica_web/live/journal/journal_entry_fields.ex:116
 #, elixir-autogen, elixir-format
 msgid "Проверьте местное время в эти даты: %{value1}."
+msgstr ""
+
+#: lib/ritmica_web/live/journal/journal_entry_fields.ex:133
+#, elixir-autogen, elixir-format
+msgid "Проверьте название категории записи."
 msgstr ""
 
 #: lib/ritmica_web/live/publication/publication_live.ex:298
@@ -7681,6 +7917,21 @@ msgstr ""
 #: lib/ritmica_web/live/journal/workplace_live.html.heex:350
 #, elixir-autogen, elixir-format
 msgid "Продолжить редактирование"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/booking_series_fields.ex:21
+#, elixir-autogen, elixir-format
+msgid "Пропускать дней"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/booking_series_fields.ex:23
+#, elixir-autogen, elixir-format
+msgid "Пропускать месяцев"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/booking_series_fields.ex:22
+#, elixir-autogen, elixir-format
+msgid "Пропускать недель"
 msgstr ""
 
 #: lib/ritmica_web/live/growth/fields.ex:20
@@ -7999,6 +8250,11 @@ msgstr ""
 msgid "Расчёт сохранён. Ревизия %{statement_revision}."
 msgstr ""
 
+#: lib/ritmica_web/live/journal/new_journal_entry.ex:571
+#, elixir-autogen, elixir-format
+msgid "Расширенные поля"
+msgstr ""
+
 #: lib/ritmica_web/live/operator/site_live.html.heex:110
 #: lib/ritmica_web/live/operator/site_live.html.heex:115
 #: lib/ritmica_web/live/payroll/payroll_live.html.heex:37
@@ -8025,6 +8281,11 @@ msgstr ""
 #: lib/ritmica_web/components/workplace_layout.ex:39
 #, elixir-autogen, elixir-format
 msgid "Регистрация сотрудника"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/workplace_live.html.heex:322
+#, elixir-autogen, elixir-format
+msgid "Редактирование записи"
 msgstr ""
 
 #: lib/ritmica_web/browser_translations.ex:28
@@ -8061,6 +8322,12 @@ msgstr ""
 #: lib/ritmica_web/live/groups/session_card.html.heex:365
 #, elixir-autogen, elixir-format
 msgid "Резерв"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/journal_components.ex:252
+#: lib/ritmica_web/live/journal/workplace_live.ex:838
+#, elixir-autogen, elixir-format
+msgid "Резерв без клиента"
 msgstr ""
 
 #: lib/ritmica_web/live/finance/finance_live.ex:458
@@ -8210,6 +8477,11 @@ msgstr ""
 #: lib/ritmica_web/live/publication/publication_live.ex:654
 #, elixir-autogen, elixir-format
 msgid "С вариантом «Любой»"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/booking_series_fields.ex:58
+#, elixir-autogen, elixir-format
+msgid "С выбранным клиентом"
 msgstr ""
 
 #: lib/ritmica_web/live/finance/finance_live.html.heex:76
@@ -8712,6 +8984,11 @@ msgstr ""
 msgid "Смена на конкретную дату заменяет недельный график этого дня."
 msgstr ""
 
+#: lib/ritmica_web/live/journal/new_journal_entry.ex:622
+#, elixir-autogen, elixir-format
+msgid "Смена статуса"
+msgstr ""
+
 #: lib/ritmica_web/components/workplace_layout.ex:129
 #, elixir-autogen, elixir-format
 msgid "Сменить аккаунт"
@@ -8888,6 +9165,11 @@ msgstr ""
 #: lib/ritmica_web/live/operations/audit_registry.ex:74
 #, elixir-autogen, elixir-format
 msgid "Создан клиент"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/new_journal_entry.ex:616
+#, elixir-autogen, elixir-format
+msgid "Создание"
 msgstr ""
 
 #: lib/ritmica_web/live/groups/date_editor.html.heex:149
@@ -9122,6 +9404,11 @@ msgstr ""
 msgid "Сохранить"
 msgstr ""
 
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:101
+#, elixir-autogen, elixir-format
+msgid "Сохранить запись"
+msgstr ""
+
 #: lib/ritmica_web/live/journal/visit_sheet.html.heex:227
 #, elixir-autogen, elixir-format
 msgid "Сохранить комментарий"
@@ -9182,6 +9469,11 @@ msgstr ""
 #: lib/ritmica_web/live/publication/publication_live.html.heex:773
 #, elixir-autogen, elixir-format
 msgid "Сохранить черновик"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/booking_series_fields.ex:47
+#, elixir-autogen, elixir-format
+msgid "Сохранить шаблон"
 msgstr ""
 
 #: lib/ritmica_web/live/growth/growth_live.html.heex:103
@@ -9407,6 +9699,11 @@ msgstr ""
 msgid "Статус доставки недоступен"
 msgstr ""
 
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:36
+#, elixir-autogen, elixir-format
+msgid "Статус записи"
+msgstr ""
+
 #: lib/ritmica_web/browser_translations.ex:43
 #, elixir-autogen, elixir-format
 msgid "Статус и детали записи на "
@@ -9591,6 +9888,11 @@ msgstr ""
 msgid "Тестовый сценарий"
 msgstr ""
 
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:19
+#, elixir-autogen, elixir-format
+msgid "Технический перерыв"
+msgstr ""
+
 #: lib/ritmica_web/live/finance/finance_live.html.heex:110
 #: lib/ritmica_web/live/finance/finance_live.html.heex:115
 #: lib/ritmica_web/live/finance/finance_live.html.heex:236
@@ -9685,6 +9987,11 @@ msgstr ""
 msgid "У вас пока нет доступных организаций. Чтобы подключиться, откройте ссылку из рабочего приглашения."
 msgstr ""
 
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:62
+#, elixir-autogen, elixir-format
+msgid "У клиента не найдены согласия для отправки уведомлений"
+msgstr ""
+
 #: lib/ritmica_web/live/studio/studio_live.ex:235
 #, elixir-autogen, elixir-format
 msgid "У получателя уже есть доступ."
@@ -9727,6 +10034,11 @@ msgstr ""
 msgid "Убрать рабочие дни"
 msgstr ""
 
+#: lib/ritmica_web/live/journal/new_journal_entry.ex:573
+#, elixir-autogen, elixir-format
+msgid "Уведомления о визите"
+msgstr ""
+
 #: lib/ritmica_web/live/studio/staff_profile_live.html.heex:42
 #: lib/ritmica_web/live/studio/staff_profile_live.html.heex:51
 #, elixir-autogen, elixir-format
@@ -9761,6 +10073,11 @@ msgstr ""
 #: lib/ritmica_web/live/groups/date_editor.html.heex:118
 #, elixir-autogen, elixir-format
 msgid "Удалить дату %{index}"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:95
+#, elixir-autogen, elixir-format
+msgid "Удалить запись"
 msgstr ""
 
 #: lib/ritmica_web/live/publication/publication_live.html.heex:352
@@ -9967,6 +10284,11 @@ msgstr ""
 msgid "Услуги"
 msgstr ""
 
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:34
+#, elixir-autogen, elixir-format
+msgid "Услуги и параметры записи"
+msgstr ""
+
 #: lib/ritmica_web/live/publication/publication_live.html.heex:714
 #, elixir-autogen, elixir-format
 msgid "Услуги на странице"
@@ -9975,6 +10297,11 @@ msgstr ""
 #: lib/ritmica_web/live/studio/staff_profile_live.html.heex:58
 #, elixir-autogen, elixir-format
 msgid "Услуги не назначены"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:48
+#, elixir-autogen, elixir-format
+msgid "Услуги не найдены"
 msgstr ""
 
 #: lib/ritmica_web/live/journal/new_journal_entry.html.heex:98
@@ -10234,6 +10561,11 @@ msgstr ""
 msgid "Цвет выбранных элементов"
 msgstr ""
 
+#: lib/ritmica_web/live/journal/new_journal_entry.ex:664
+#, elixir-autogen, elixir-format
+msgid "Цвет задан по правилу окрашивания"
+msgstr ""
+
 #: lib/ritmica_web/live/journal/workplace_live.html.heex:247
 #, elixir-autogen, elixir-format
 msgid "Цвет записи"
@@ -10383,6 +10715,11 @@ msgstr ""
 msgid "Чтобы запрашивать почту при записи, настройте отправку писем."
 msgstr ""
 
+#: lib/ritmica_web/live/journal/workplace_live.html.heex:235
+#, elixir-autogen, elixir-format
+msgid "Чтобы открыть запись, добавьте услугу и рабочие часы."
+msgstr ""
+
 #: lib/ritmica_web/live/operations/availability.html.heex:114
 #, elixir-autogen, elixir-format
 msgid "Шаблон"
@@ -10432,6 +10769,11 @@ msgstr ""
 #: lib/ritmica_web/live/operations/exchange.html.heex:36
 #, elixir-autogen, elixir-format
 msgid "Экспорт"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/new_journal_entry.html.heex:80
+#, elixir-autogen, elixir-format
+msgid "Электронная почта"
 msgstr ""
 
 #: lib/ritmica_web/live/operator/site_live.ex:290

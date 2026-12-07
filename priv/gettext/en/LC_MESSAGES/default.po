@@ -23,11 +23,20 @@ msgstr " • Only this option"
 msgid " п. п."
 msgstr " p.p."
 
+msgid "%{hours} ч"
+msgstr "%{hours} h"
+
+msgid "%{hours} ч %{minutes} мин"
+msgstr "%{hours} h %{minutes} min"
+
 msgid "%{hours} ч."
 msgstr "%{hours} hr"
 
 msgid "%{hours} ч. %{minutes} мин."
 msgstr "%{hours} hr %{minutes} min"
+
+msgid "%{minutes} мин"
+msgstr "%{minutes} min"
 
 msgid "%{person_name}, %{value2}: %{value3}"
 msgstr "%{person_name}, %{value2}: %{value3}"
@@ -317,6 +326,9 @@ msgstr "No position"
 msgid "Без категории"
 msgstr "No category"
 
+msgid "Без клиента"
+msgstr "Without a client"
+
 msgid "Без назначения"
 msgstr "No appointment"
 
@@ -446,6 +458,9 @@ msgstr "Enter"
 msgid "Введите адрес в формате name@example.com."
 msgstr "Enter the address in name@example.com."
 
+msgid "Введите имя посетителя."
+msgstr "Enter the visitor’s name."
+
 msgid "Введите код подтверждения"
 msgstr "Enter the confirmation code"
 
@@ -454,6 +469,9 @@ msgstr "Enter the correct phone"
 
 msgid "Введите минимум 12 символов."
 msgstr "Enter a minimum of 12 characters."
+
+msgid "Введите название шаблона"
+msgstr "Enter a template name"
 
 msgid "Введите не более 5000 символов."
 msgstr "Enter no more than 5,000 characters."
@@ -725,6 +743,9 @@ msgstr "Online booking hours"
 msgid "Время для онлайн-записи"
 msgstr "Time for online booking"
 
+msgid "Время записи"
+msgstr "Appointment time"
+
 msgid "Время начала"
 msgstr "Start time"
 
@@ -757,6 +778,9 @@ msgstr "All categories"
 
 msgid "Все клиенты"
 msgstr "All clients"
+
+msgid "Все поля закреплены слева."
+msgstr "All fields are pinned on the left."
 
 msgid "Все состояния"
 msgstr "All states"
@@ -986,6 +1010,9 @@ msgstr "Select a date"
 msgid "Выбрать месяц"
 msgstr "Choose a month"
 
+msgid "Выбрать поля"
+msgstr "Choose fields"
+
 msgid "Выбрать свободное начало"
 msgstr "Choosing a free beginning"
 
@@ -1135,6 +1162,12 @@ msgstr "Date and time"
 
 msgid "Дата на неделе"
 msgstr "Date of the week"
+
+msgid "Дата начала"
+msgstr "Start date"
+
+msgid "Дата окончания"
+msgstr "End date"
 
 msgid "Дата окончания должна быть не раньше начала."
 msgstr "The end date should not be before the start."
@@ -1451,6 +1484,15 @@ msgstr "Available balance"
 msgid "Доступных услуг нет."
 msgstr "No services available."
 
+msgid "Другие каналы"
+msgstr "Other channels"
+
+msgid "Ежедневно"
+msgstr "Daily"
+
+msgid "Ежемесячно"
+msgstr "Monthly"
+
 msgid "Еженедельно"
 msgstr "Weekly"
 
@@ -1498,6 +1540,9 @@ msgstr "Loyalty points have already been awarded for this visit."
 
 msgid "За этот расчётный период ревизий пока нет."
 msgstr "There are no audits yet during this calculation period."
+
+msgid "Завершение"
+msgstr "Completion"
 
 msgid "Завершение доступно после"
 msgstr "Completion is available after"
@@ -1561,6 +1606,12 @@ msgstr "Uploading a photo"
 
 msgid "Загрузка…"
 msgstr "Loading..."
+
+msgid "Закрепить поле"
+msgstr "Pin field"
+
+msgid "Закреплённые поля"
+msgstr "Pinned fields"
 
 msgid "Закрываем…"
 msgstr "Closing..."
@@ -1690,6 +1741,9 @@ msgstr "Campaign bookings"
 
 msgid "Записываем…"
 msgstr "Booking…"
+
+msgid "Записывает другого посетителя"
+msgstr "Booking for someone else"
 
 msgid "Запись"
 msgstr "Booking"
@@ -1826,6 +1880,12 @@ msgstr "Class is being canceled."
 msgid "Изменена карточка клиента"
 msgstr "Changed customer card"
 
+msgid "Изменение"
+msgstr "Change"
+
+msgid "Изменение записи"
+msgstr "Appointment updated"
+
 msgid "Изменение сотрудника недоступно"
 msgstr "Employee Change Unavailable"
 
@@ -1919,6 +1979,9 @@ msgstr "Subdomain name"
 msgid "Имя получателя"
 msgstr "Name of recipient"
 
+msgid "Имя посетителя"
+msgstr "Visitor name"
+
 msgid "Имя сотрудника"
 msgstr "Name of staff member"
 
@@ -1981,6 +2044,9 @@ msgstr "History of the visit"
 
 msgid "История визитов"
 msgstr "History of visits"
+
+msgid "История изменений"
+msgstr "Change history"
 
 msgid "История операций"
 msgstr "History of operations"
@@ -2105,6 +2171,9 @@ msgstr "Every week, weeks"
 msgid "Как в услуге"
 msgstr "Use service settings"
 
+msgid "Как внести согласие · База знаний"
+msgstr "How to record consent · Knowledge base"
+
 msgid "Как клиент записывается"
 msgstr "How clients book"
 
@@ -2141,6 +2210,9 @@ msgstr "Channel's not set up"
 msgid "Канал отключён"
 msgstr "The channel is down"
 
+msgid "Канал подтверждения определяется настройками уведомлений филиала."
+msgstr "The branch notification settings determine the confirmation channel."
+
 msgid "Каналы маркетинговых кампаний"
 msgstr "Marketing Campaign Channels"
 
@@ -2176,6 +2248,9 @@ msgstr "Cash register "
 
 msgid "Категории"
 msgstr "Categories"
+
+msgid "Категории записи"
+msgstr "Appointment categories"
 
 msgid "Категории клиентов"
 msgstr "Categories of customers"
@@ -2275,6 +2350,9 @@ msgstr "Number of"
 
 msgid "Количество занятий"
 msgstr "Number of classes"
+
+msgid "Количество повторов"
+msgstr "Number of repeats"
 
 msgid "Количество посещений"
 msgstr "Number of visits"
@@ -2389,6 +2467,9 @@ msgstr "May"
 
 msgid "Макет сайта"
 msgstr "Web site layout"
+
+msgid "Макс. повторов"
+msgstr "Maximum number of repeats"
 
 msgid "Маркетинг"
 msgstr "Marketing"
@@ -2537,6 +2618,9 @@ msgstr "Name of branch"
 msgid "Название формы"
 msgstr "Name of form"
 
+msgid "Название шаблона"
+msgstr "Template name"
+
 msgid "Назначения и цены ·"
 msgstr "Appointments and prices ·"
 
@@ -2545,6 +2629,9 @@ msgstr "Appoint a branch"
 
 msgid "Назначить исполнителя в филиал"
 msgstr "Appoint an executor to a branch"
+
+msgid "Назначить клиента"
+msgstr "Assign a client"
 
 msgid "Назначить основной адрес?"
 msgstr "Assign a primary address?"
@@ -2575,6 +2662,9 @@ msgstr "Find the windows"
 
 msgid "Напоминание"
 msgstr "Reminder"
+
+msgid "Напоминание перед визитом"
+msgstr "Appointment reminder"
 
 msgid "Направьте домен на"
 msgstr "Direct the domain to"
@@ -2825,6 +2915,9 @@ msgstr "No-shows"
 msgid "Ниже: %{value1}"
 msgstr "Move down: %{value1}"
 
+msgid "Ничего не найдено"
+msgstr "No matches found"
+
 msgid "Новая запись"
 msgstr "New booking"
 
@@ -2875,6 +2968,9 @@ msgstr "New coach"
 
 msgid "Новый тренер —"
 msgstr "The new coach"
+
+msgid "Новый шаблон"
+msgstr "New template"
 
 msgid "Номер магазина продавца"
 msgstr "Seller's shop number"
@@ -3152,6 +3248,9 @@ msgstr "Main language"
 msgid "Основной язык формы"
 msgstr "The primary language of the form"
 
+msgid "Оставить"
+msgstr "Keep appointment"
+
 msgid "Оставить опубликованным"
 msgstr "Leave it published"
 
@@ -3184,6 +3283,9 @@ msgstr "Disable the connection"
 
 msgid "Отключён"
 msgstr "Down"
+
+msgid "Открепить поле"
+msgstr "Unpin field"
 
 msgid "Откройте нужную версию и повторите действие."
 msgstr "Open the correct version and repeat the action."
@@ -3266,6 +3368,9 @@ msgstr "Cancellation of the class"
 msgid "Отмена запущена."
 msgstr "Cancel's up and running."
 
+msgid "Отмена из журнала"
+msgstr "Cancelled from the calendar"
+
 msgid "Отмена недоступна. Откройте визит для просмотра."
 msgstr "Cancellation unavailable. Open the visit for viewing."
 
@@ -3301,6 +3406,9 @@ msgstr "Cancel participation"
 
 msgid "Отменить участие: %{row_name}?"
 msgstr "Cancel participation for %{row_name}?"
+
+msgid "Отменить этот визит?"
+msgstr "Cancel this appointment?"
 
 msgid "Отмены"
 msgstr "Cancellations"
@@ -3415,6 +3523,9 @@ msgstr "Connection error. Repeat request."
 
 msgid "Параметры"
 msgstr "Parameters"
+
+msgid "Параметры записи"
+msgstr "Appointment settings"
 
 msgid "Пароль"
 msgstr "Password"
@@ -3608,6 +3719,9 @@ msgstr "Repeat"
 msgid "Повторение"
 msgstr "Repetition"
 
+msgid "Повторение записи"
+msgstr "Recurring appointment"
+
 msgid "Повторите запрос позже."
 msgstr "Repeat the request later."
 
@@ -3619,6 +3733,15 @@ msgstr "Repeat the booking"
 
 msgid "Повторные посещения"
 msgstr "Repeated visits"
+
+msgid "Повторять записи"
+msgstr "Book repeats"
+
+msgid "Повторять запись"
+msgstr "Repeat appointment"
+
+msgid "Повторять по шаблону"
+msgstr "Use a repeat template"
 
 msgid "Подарочный сертификат"
 msgstr "Gift certificate"
@@ -3722,6 +3845,9 @@ msgstr "Confirm admission"
 msgid "Подтвердить резерв"
 msgstr "Confirm the reserve"
 
+msgid "Подтвердить удаление"
+msgstr "Confirm deletion"
+
 msgid "Подтверждаем…"
 msgstr "Confirm..."
 
@@ -3733,6 +3859,9 @@ msgstr "Individual booking confirmed"
 
 msgid "Подтверждение"
 msgstr "Confirmation"
+
+msgid "Подтверждение записи"
+msgstr "Appointment confirmation"
 
 msgid "Подтверждение клиента"
 msgstr "Customer confirmation"
@@ -3857,6 +3986,9 @@ msgstr "Got it"
 msgid "Получено · возвращено · итог"
 msgstr "Received · returned · result"
 
+msgid "Получите согласие клиента на сервисные уведомления и зарегистрируйте его в разделе согласий в карточке клиента."
+msgstr "Obtain the client’s consent to service notifications and record it in the consent section of the client profile."
+
 msgid "Получить код"
 msgstr "Get the code"
 
@@ -3943,6 +4075,9 @@ msgstr "Notification rules"
 
 msgid "Правило"
 msgstr "Rule"
+
+msgid "Правило выбирается в журнале в разделе «Цвет карточек»."
+msgstr "Choose the rule under “Card colors” in the calendar."
 
 msgid "Правило сохранено."
 msgstr "Rule retained."
@@ -4190,6 +4325,9 @@ msgstr "Check the dates and filters."
 msgid "Проверьте даты периода."
 msgstr "Check the period dates."
 
+msgid "Проверьте даты, интервал и окончание повторения."
+msgstr "Check the dates, repeat interval and end of the series."
+
 msgid "Проверьте даты, рабочие часы и время перерывов."
 msgstr "Check the dates, working hours and break times."
 
@@ -4207,6 +4345,9 @@ msgstr "Check the number of points, the reason and access to the visit."
 
 msgid "Проверьте местное время в эти даты: %{value1}."
 msgstr "Check your local time on these dates: %{value1}."
+
+msgid "Проверьте название категории записи."
+msgstr "Check the appointment category name."
 
 msgid "Проверьте название, адрес, тип и филиалы формы."
 msgstr "Check the name, address, type and branches of the form."
@@ -4279,6 +4420,15 @@ msgstr "Continue"
 
 msgid "Продолжить редактирование"
 msgstr "Continue editing"
+
+msgid "Пропускать дней"
+msgstr "Days to skip"
+
+msgid "Пропускать месяцев"
+msgstr "Months to skip"
+
+msgid "Пропускать недель"
+msgstr "Weeks to skip"
 
 msgid "Пропущено"
 msgstr "Missed"
@@ -4466,6 +4616,9 @@ msgstr "Payroll"
 msgid "Расчёт сохранён. Ревизия %{statement_revision}."
 msgstr "Payroll calculation saved. Revision %{statement_revision}."
 
+msgid "Расширенные поля"
+msgstr "Advanced fields"
+
 msgid "Ревизия"
 msgstr "Audit"
 
@@ -4480,6 +4633,9 @@ msgstr "Registry"
 
 msgid "Регистрация сотрудника"
 msgstr "Registration of staff"
+
+msgid "Редактирование записи"
+msgstr "Edit appointment"
 
 msgid "Редактор"
 msgstr "Editorial"
@@ -4501,6 +4657,9 @@ msgstr "Class appointments are saved."
 
 msgid "Резерв"
 msgstr "Reserve"
+
+msgid "Резерв без клиента"
+msgstr "Reserved slot without a client"
 
 msgid "Резерв освобождён"
 msgstr "Reserve released"
@@ -4585,6 +4744,9 @@ msgstr "VAT"
 
 msgid "С вариантом «Любой»"
 msgstr "With the \"any\" option"
+
+msgid "С выбранным клиентом"
+msgstr "With the selected client"
 
 msgid "С даты"
 msgstr "Start date"
@@ -4877,6 +5039,9 @@ msgstr "Shift closed, cancellations processed"
 msgid "Смена на конкретную дату заменяет недельный график этого дня."
 msgstr "A change to a specific date replaces the weekly schedule of that day."
 
+msgid "Смена статуса"
+msgstr "Status change"
+
 msgid "Сменить аккаунт"
 msgstr "Change your account"
 
@@ -4984,6 +5149,9 @@ msgstr "Visit created"
 
 msgid "Создан клиент"
 msgstr "Created a client"
+
+msgid "Создание"
+msgstr "Created"
 
 msgid "Создано повторных записей: %{count}."
 msgstr "Recurring bookings created: %{count}."
@@ -5108,6 +5276,9 @@ msgstr "Save the draft to open the preview."
 msgid "Сохранить"
 msgstr "Save"
 
+msgid "Сохранить запись"
+msgstr "Save appointment"
+
 msgid "Сохранить комментарий"
 msgstr "Save the comment"
 
@@ -5143,6 +5314,9 @@ msgstr "Save goals"
 
 msgid "Сохранить черновик"
 msgstr "Save the draft"
+
+msgid "Сохранить шаблон"
+msgstr "Save template"
 
 msgid "Сохранить этап"
 msgstr "Save the stage"
@@ -5255,6 +5429,9 @@ msgstr "Status of visit"
 msgid "Статус доставки недоступен"
 msgstr "Delivery status not available"
 
+msgid "Статус записи"
+msgstr "Appointment status"
+
 msgid "Статус и детали записи на "
 msgstr "Booking status and details for "
 
@@ -5357,6 +5534,9 @@ msgstr "Testing"
 msgid "Тестовый сценарий"
 msgstr "Test scenario"
 
+msgid "Технический перерыв"
+msgstr "Buffer time"
+
 msgid "Тип"
 msgstr "Type"
 
@@ -5408,6 +5588,9 @@ msgstr "At"
 msgid "У вас пока нет доступных организаций. Чтобы подключиться, откройте ссылку из рабочего приглашения."
 msgstr "You don't have any organizations available yet. To connect, open a link from your work invitation."
 
+msgid "У клиента не найдены согласия для отправки уведомлений"
+msgstr "This client has no recorded consent for notifications"
+
 msgid "У получателя уже есть доступ."
 msgstr "The recipient already has access."
 
@@ -5432,6 +5615,9 @@ msgstr "Remove break"
 msgid "Убрать рабочие дни"
 msgstr "Remove working days"
 
+msgid "Уведомления о визите"
+msgstr "Appointment notifications"
+
 msgid "Уволен"
 msgstr "Fired"
 
@@ -5452,6 +5638,9 @@ msgstr "Delete"
 
 msgid "Удалить дату %{index}"
 msgstr "Delete the date %{index}"
+
+msgid "Удалить запись"
+msgstr "Delete appointment"
 
 msgid "Удалить ссылку"
 msgstr "Delete the link"
@@ -5561,11 +5750,17 @@ msgstr "Service, specialist, then date and time"
 msgid "Услуги"
 msgstr "Services"
 
+msgid "Услуги и параметры записи"
+msgstr "Services and appointment settings"
+
 msgid "Услуги на странице"
 msgstr "On-page services"
 
 msgid "Услуги не назначены"
 msgstr "Services not assigned"
+
+msgid "Услуги не найдены"
+msgstr "No services found"
 
 msgid "Услуги по запросу не найдены."
 msgstr "No services were found on request."
@@ -5702,6 +5897,9 @@ msgstr "Accent color"
 msgid "Цвет выбранных элементов"
 msgstr "Color of selected elements"
 
+msgid "Цвет задан по правилу окрашивания"
+msgstr "Color follows the calendar color rule"
+
 msgid "Цвет записи"
 msgstr "Color"
 
@@ -5789,6 +5987,9 @@ msgstr "Thu"
 msgid "Чтобы запрашивать почту при записи, настройте отправку писем."
 msgstr "To request mail when booking, set up sending emails."
 
+msgid "Чтобы открыть запись, добавьте услугу и рабочие часы."
+msgstr "Add a service and working hours to enable booking."
+
 msgid "Шаблон"
 msgstr "Template"
 
@@ -5818,6 +6019,9 @@ msgstr "Fines"
 
 msgid "Экспорт"
 msgstr "Export"
+
+msgid "Электронная почта"
+msgstr "Email"
 
 msgid "Эта ревизия ещё не согласована."
 msgstr "This audit has not yet been agreed."

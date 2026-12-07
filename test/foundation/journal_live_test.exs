@@ -107,6 +107,8 @@ defmodule Ritmica.JournalLiveTest do
       "/admin/organizations/#{s.org.id}/visits/#{id}?day=#{day}&performer=#{trainer.id}&view=week"
 
     assert view |> element("#open-visit-#{id}") |> render_click() =~ "Комментарий к записи"
+    assert assert_patch(view) =~ "edit=1"
+    view |> element("a", "Карточка визита") |> render_click()
     assert_patch(view, visit)
     assert has_element?(view, "#visit-sheet .saved-visit-time", trainer.name)
     assert has_element?(view, "#visit-sheet .saved-visit-service", s.service.name)
@@ -197,31 +199,38 @@ defmodule Ritmica.JournalLiveTest do
     assert Enum.count(events, &(&1.kind == :attendance_corrected)) == 1
   end
 
-  test "the booking editor can create and keep one customer before staff selection" do
+  test "the booking editor creates one customer with the visit and finds them by email" do
     s = studio("booking-quick-customer")
-    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?new=1"
-    {:ok, view, _} = live(staff_conn(s.owner, "quick-customer@example.test"), path)
-    assert has_element?(view, "#new-journal-entry-editor[data-initial-panel=time]")
-    render_click(element(view, "#new-journal-entry button", "Новый клиент"))
+    staff = performer(s)
+    shift(s, staff)
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?new=1&day=#{s.day}"
+    conn = staff_conn(s.owner, "quick-customer@example.test")
+    {:ok, view, _} = live(conn, path)
 
-    [key] =
-      view
-      |> render()
-      |> LazyHTML.from_document()
-      |> LazyHTML.query("input[name=customer_key]")
-      |> LazyHTML.attribute("value")
+    form = %{
+      name: "Тестовый клиент",
+      phone: "+79990002211",
+      email: "editor@example.test",
+      performer: staff.id,
+      service: s.service.id,
+      time: "11:00",
+      comment: "Новый визит"
+    }
 
-    attrs = %{"name" => "Тестовый клиент", "phone" => "+79990002211"}
-    view |> form("#new-journal-entry-customer", customer: attrs) |> render_submit()
+    render_submit(form(view, "#new-journal-entry-form", entry: form))
+    assert_patch(view)
+    customer = Repo.get_by!(Ritmica.Customers.Customer, phone: form.phone)
+    assert customer.contact_email == form.email
+    assert Repo.one!(Ritmica.Scheduling.Booking).customer_id == customer.id
 
-    assert {:ok, customer} =
-             Ritmica.Customers.create(s.owner.id, s.org.id, s.branch.id, attrs, key)
+    {:ok, again, _} = live(conn, path)
 
-    assert is_nil(customer.performer_id)
-    assert has_element?(view, "input[name='entry[customer]'][value='#{customer.id}'][checked]")
+    render_change(form(again, "#new-journal-entry-form", entry: %{email: form.email}), %{
+      "_target" => ["entry", "email"]
+    })
 
-    %{id: id} = Repo.get_by!(Ritmica.Customers.Customer, phone: attrs["phone"])
-    assert id == customer.id
+    render_click(element(again, "button[phx-click=pick]", form.name))
+    assert has_element?(again, "input[name='entry[customer]'][value='#{customer.id}']")
   end
 
   test "journal status checkboxes apply immediately and preserve the time scale" do
@@ -345,9 +354,16 @@ defmodule Ritmica.JournalLiveTest do
       "time" => "11:00",
       "performer" => trainer.id,
       "service" => s.service.id,
-      "customer" => s.customer.id,
       "comment" => "Черновик"
     }
+
+    for desk <- [a, b] do
+      render_change(form(desk, "#new-journal-entry-form", entry: %{name: s.customer.name}), %{
+        "_target" => ["entry", "name"]
+      })
+
+      render_click(element(desk, "button[phx-click=pick]", s.customer.name))
+    end
 
     a |> form("#new-journal-entry-form", entry: entry) |> render_submit()
     assert_patch(a, journal)
@@ -357,6 +373,9 @@ defmodule Ritmica.JournalLiveTest do
     visit_path = assert_patch(a)
     assert visit_path =~ "&staff=#{trainer.id}&view=week"
     assert visit_path =~ "/visits/"
+    assert has_element?(a, "button", "Сохранить запись")
+    a |> element("a", "Карточка визита") |> render_click()
+    assert_patch(a)
 
     assert b |> form("#new-journal-entry-form", entry: entry) |> render_submit() =~
              "Время уже занято или недоступно"

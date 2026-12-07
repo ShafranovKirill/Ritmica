@@ -212,3 +212,40 @@
   .journal-fields { grid-template-columns: minmax(0, 1fr); }
   .journal-performer-tools > details { width: 100%; }
 }
+
+#new-booking-sheet.appointment-dialog {
+  width:min(73rem,calc(100vw - 5.5rem)); height:min(43rem,calc(100dvh - 4.5rem));
+  overflow:visible; background:var(--surface);
+}
+.appointment-close { position:absolute; inset-inline-start:calc(100% + 3px); inset-block-start:0; color:white; }
+.appointment-dialog .appointment-close { background:var(--surface); color:var(--ink); border-radius:50%; width:36px; height:36px; }
+.appointment-shell,.appointment-editor,.appointment-form { display:flex; flex:1; flex-direction:column; min-height:0; }
+.appointment-form { margin:0; }
+.appointment-columns { flex:1; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.22fr) minmax(0,1fr); min-height:0; overflow:auto; }
+.appointment-column { min-width:0; overflow:auto; padding:1.15rem; display:flex; flex-direction:column; gap:1rem; }
+.appointment-column + .appointment-column { border-inline-start:1px solid var(--border); }
+.appointment-stack,.appointment-nav,.appointment-contact,.appointment-schedule,.appointment-pins { display:grid; gap:.7rem; }
+.appointment-editor [hidden] { display:none !important; }
+.appointment-schedule { padding:.85rem; background:var(--background); border-radius:.75rem; }
+.appointment-statuses { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem; }
+.appointment-statuses button,.appointment-nav button { width:100%; justify-content:flex-start; }
+.appointment-editor button[aria-pressed=true] { background:var(--accent); color:var(--primary-hover); border-color:var(--primary); }
+.appointment-panel-heading,.appointment-actions { display:flex; gap:.5rem; align-items:center; justify-content:space-between; }
+.appointment-advanced-field { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem; align-items:start; }
+.appointment-editor .appointment-pin { width:2rem; min-height:2rem; padding:.25rem; }
+.appointment-editor details.appointment-service-group { padding:0; }
+.appointment-service-group summary { font-weight:600; cursor:pointer; padding:.5rem 0; }
+.appointment-contact { position:relative; }
+.appointment-matches { position:absolute; inset:100% 0 auto; z-index:2; padding:.6rem; border:1px solid var(--border); border-radius:.5rem; box-shadow:0 6px 20px #0002; background:var(--surface); display:grid; gap:.3rem; max-height:12rem; overflow:auto; }
+.appointment-footer { flex-wrap:wrap; border-radius:0 0 1rem 1rem; }
+.appointment-actions { margin-inline-start:auto; flex-wrap:wrap; }
+.appointment-break { grid-template-columns:1fr; }
+#new-booking-sheet.appointment-dialog:has(.appointment-break) { width:min(27rem,calc(100vw - 5.5rem)); height:auto; }
+@media(max-width:760px) {
+  #new-booking-sheet.appointment-dialog { width:calc(100vw - 1rem); height:calc(100dvh - 4rem); margin:3.25rem auto .5rem; border-radius:.8rem; }
+  .appointment-close { inset-inline-start:auto; inset-inline-end:0; inset-block-start:-2.8rem; }
+  .appointment-columns { display:block; }
+  .appointment-column { overflow:visible; padding:.8rem; }
+  .appointment-column + .appointment-column { border-inline-start:0; border-top:1px solid var(--border); }
+  .appointment-actions { gap:.3rem; }
+}

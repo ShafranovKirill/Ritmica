@@ -7,7 +7,9 @@ defmodule Ritmica.Bookings do
   import Ecto.Changeset
   import Ecto.Query
   import Ritmica.Scheduling.BookingTransition, only: [funding_transition: 5]
-  import Ritmica.Scheduling.BookingAllocation, only: [create_all: 7, normalize_requests: 1]
+
+  import Ritmica.Scheduling.BookingAllocation,
+    only: [create_all: 7, normalize_requests: 1, normalize_requests: 2]
 
   import Ritmica.Scheduling.BookingScope,
     only: [admission: 2, identity: 1, lock_resources: 3, replay: 3]
@@ -249,7 +251,7 @@ defmodule Ritmica.Bookings do
   defdelegate reschedule_own(scope, org, key, booking_id, request), to: Reschedule
 
   defp book_as(scope, org, key, customer_ref, requests, funding \\ :none) do
-    with {:ok, requests} <- normalize_requests(requests) do
+    with {:ok, requests} <- normalize_requests(requests, scope) do
       payload_customer = without_contact_flow(customer_ref)
 
       payload =

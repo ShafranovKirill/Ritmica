@@ -14,6 +14,47 @@ defmodule Ritmica.Notifications.DeliveryIntent do
     end
   end
 
+  def refresh_reminders(previous, booking) do
+    keys = ~w(email_reminder_hours other_reminder_hours)
+
+    if Map.take(previous.editor_fields, keys) != Map.take(booking.editor_fields, keys) do
+      from(d in Delivery,
+        join: r in Rule,
+        on: r.id == d.rule_id,
+        join: e in Event,
+        on: e.id == d.event_id,
+        where:
+          r.enabled and d.status in [:pending, :skipped] and r.event == :reminder and
+            ((e.kind == :confirmed and e.booking_id == ^booking.id) or
+               (e.kind == :rescheduled and e.related_booking_id == ^booking.id)),
+        select: {d, r, e},
+        lock: fragment("FOR UPDATE OF ?", d)
+      )
+      |> Repo.all()
+      |> Enum.each(fn {delivery, rule, event} ->
+        due_at = Rule.due_at(rule, booking, event.inserted_at)
+
+        enabled = Rule.enabled_for_visit?(rule, booking)
+
+        cond do
+          not enabled and delivery.status == :pending ->
+            Repo.update!(Ecto.Changeset.change(delivery, status: :skipped))
+
+          enabled and
+              ((delivery.status == :pending and DateTime.compare(due_at, delivery.due_at) != :eq) or
+                 (delivery.status == :skipped and not Rule.enabled_for_visit?(rule, previous))) ->
+            Repo.update!(Ecto.Changeset.change(delivery, status: :pending, due_at: due_at))
+            %{delivery_id: delivery.id} |> Worker.new(scheduled_at: due_at) |> Oban.insert!()
+
+          true ->
+            :ok
+        end
+      end)
+    end
+
+    :ok
+  end
+
   defp cancel_pending_reminders(%Event{kind: kind, booking_id: booking_id})
        when kind in [:cancelled, :no_show, :completed, :rescheduled] do
     Repo.update_all(
@@ -71,21 +112,26 @@ defmodule Ritmica.Notifications.DeliveryIntent do
 
   defp enqueue(rule, event, target) do
     due_at = Rule.due_at(rule, target, event.inserted_at)
+    enabled = Rule.enabled_for_visit?(rule, target)
     recipient = if rule.channel == :email, do: EmailContacts.for_booking(target)
 
     with {:ok, delivery} <-
            Repo.insert(%Delivery{
              rule_id: rule.id,
              event_id: event.id,
-             status: :pending,
+             status: if(enabled, do: :pending, else: :skipped),
              due_at: due_at,
              email_recipient: recipient && Ritmica.Mail.mask(recipient.address),
              recipient_version: recipient && recipient.version,
              email_template_version: if(rule.channel == :email, do: "visit-ru-v1")
            }) do
-      %{delivery_id: delivery.id}
-      |> Worker.new(scheduled_at: due_at)
-      |> Oban.insert()
+      if enabled do
+        %{delivery_id: delivery.id}
+        |> Worker.new(scheduled_at: due_at)
+        |> Oban.insert()
+      else
+        {:ok, delivery}
+      end
     end
   end
 end

@@ -2,7 +2,8 @@ defmodule RitmicaWeb.NewJournalEntry do
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
-  import RitmicaWeb.AdminFields, only: [booking_price: 2]
+  import RitmicaWeb.AdminFields, only: [booking_price: 2, field: 1]
+  alias Ritmica.Scheduling.{BookingEditor, BookingSeries, Journal}
   import RitmicaWeb.JournalEntryFields
   alias Ritmica.{Bookings, Catalog, Customers, Scheduling, Workplace}
 
@@ -37,146 +38,643 @@ defmodule RitmicaWeb.NewJournalEntry do
        )}
   end
 
-  defp dispatch("action", %{"mode" => mode}, socket) when mode in ["book", "break"] do
-    if mode == socket.assigns.mode, do: socket, else: reset(socket, mode)
+  @panels ~w(services advanced series notifications history)
+  @advanced ~w(comment categories color)
+  defp dispatch("edit", %{"entry" => attrs} = params, socket) do
+    target = List.last(params["_target"] || [])
+    old = socket.assigns.form
+    form = Map.merge(old, attrs)
+
+    form =
+      case target do
+        "series_template" -> BookingSeries.apply_template(form, socket.assigns.templates)
+        "service" -> set_service_time(form, socket.assigns.context.services)
+        "end" -> duration_from_end(form)
+        key when key in ["duration", "time"] -> sync_end(form)
+        _ -> form
+      end
+
+    form =
+      if target in ["day", "time"] && old["series_" <> target] in [nil, "", old[target]],
+        do: Map.put(form, "series_" <> target, form[target]),
+        else: form
+
+    socket = assign(socket, form: form, error: nil)
+    if target in ["phone", "email", "name"], do: lookup(socket, target), else: socket
   end
 
-  defp dispatch("edit", %{"entry" => attrs}, socket) when is_map(attrs) do
-    socket |> assign(form: attrs, error: nil) |> load_choices()
+  defp dispatch("panel", %{"panel" => panel}, socket) when panel in @panels do
+    socket
+    |> assign(panel: panel, matches: [], searching: false)
+    |> push_event("appointment:panel", %{panel: panel})
   end
 
-  defp dispatch("save", %{"entry" => attrs, "key" => key, "operation" => mode}, socket)
-       when mode in ["book", "break"] and is_map(attrs) and is_binary(key) do
+  defp dispatch("status", %{"status" => status}, socket) do
+    if Enum.any?(statuses(), &(elem(&1, 0) == status)),
+      do: put_form(socket, "status", status),
+      else: socket
+  end
+
+  defp dispatch("pins", %{"fields" => pins}, socket) when is_list(pins),
+    do: assign(socket, pins: Enum.filter(@advanced, &(&1 in pins)))
+
+  defp dispatch("pin", %{"field" => field}, socket) when field in @advanced do
+    pins = socket.assigns.pins
+    pins = if field in pins, do: List.delete(pins, field), else: pins ++ [field]
+    socket |> assign(pins: pins) |> push_event("appointment:pins", %{fields: pins})
+  end
+
+  defp dispatch("pick", %{"id" => id}, socket) do
+    case Enum.find(socket.assigns.matches, &(to_string(&1.id) == id)) do
+      nil ->
+        socket
+
+      client ->
+        socket
+        |> assign(
+          matches: [],
+          searching: false,
+          consent: consent?(socket.assigns.context, client.id)
+        )
+        |> assign(
+          form:
+            Map.merge(socket.assigns.form, %{
+              "customer" => id,
+              "name" => client.name,
+              "phone" => client.phone,
+              "email" => client.contact_email || verified_email(socket.assigns.context, client.id)
+            })
+        )
+    end
+  end
+
+  defp dispatch("dismiss-search", _, socket), do: assign(socket, matches: [], searching: false)
+
+  defp dispatch("add-category", _, socket) do
+    %{context: ctx, form: f} = socket.assigns
+
+    case BookingEditor.create_category(ctx.actor, ctx.organization.id, f["category_name"] || "") do
+      {:ok, name} ->
+        socket
+        |> assign(categories: Enum.uniq(socket.assigns.categories ++ [name]), error: nil)
+        |> put_form("categories", Enum.uniq(List.wrap(f["categories"]) ++ [name]))
+        |> put_form("category_name", "")
+
+      {:error, reason} ->
+        assign(socket, error: error_message(reason, ctx.branch))
+    end
+  end
+
+  defp dispatch("save-series-template", _, socket) do
+    %{context: ctx, form: f} = socket.assigns
+
+    case BookingSeries.save_template(ctx.actor, ctx.organization.id, ctx.branch.id, f) do
+      {:ok, template} ->
+        socket
+        |> assign(
+          templates: rows(BookingSeries.templates(ctx.actor, ctx.organization.id, ctx.branch.id)),
+          error: nil
+        )
+        |> put_form("series_template", to_string(template.id))
+
+      {:error, reason} ->
+        assign(socket, error: error_message(reason, ctx.branch))
+    end
+  end
+
+  defp dispatch("remove", _, socket), do: assign(socket, deleting: true)
+  defp dispatch("keep", _, socket), do: assign(socket, deleting: false)
+
+  defp dispatch(
+         "confirm-remove",
+         _,
+         %{assigns: %{deleting: true, context: %{visit: %{id: id}} = ctx}} = socket
+       ) do
+    case Bookings.staff_transition(
+           ctx.actor,
+           ctx.organization.id,
+           socket.assigns.key,
+           id,
+           socket.assigns.revision,
+           :cancelled,
+           "Отмена из журнала",
+           :studio
+         ) do
+      {:ok, _} ->
+        send(self(), {:journal_editor_closed, socket.assigns.form["day"]})
+        socket
+
+      {:error, reason} ->
+        assign(socket, error: error_message(reason, ctx.branch), deleting: false)
+    end
+  end
+
+  defp dispatch(
+         "confirm-remove",
+         _,
+         %{assigns: %{deleting: true, initial: %{"reservation_id" => id}, context: ctx}} = socket
+       ) do
+    case Ritmica.Scheduling.BookingReservations.cancel(
+           ctx.actor,
+           ctx.organization.id,
+           ctx.branch.id,
+           id,
+           socket.assigns.key
+         ) do
+      {:ok, _} ->
+        send(self(), {:journal_editor_closed, socket.assigns.form["day"]})
+        socket
+
+      {:error, reason} ->
+        assign(socket, deleting: false, error: error_message(reason, ctx.branch))
+    end
+  end
+
+  defp dispatch(
+         "save",
+         %{"entry" => attrs, "key" => key, "operation" => mode} = payload,
+         %{assigns: %{mode: mode}} = socket
+       )
+       when is_map(attrs) and is_binary(key) do
     ctx = socket.assigns.context
+    form = Map.merge(socket.assigns.form, attrs)
 
-    case execute(mode, attrs, ctx, key) do
+    form =
+      if mode == "book" && !ctx.visit && !Map.has_key?(attrs, "duration") &&
+           !Map.has_key?(attrs, "buffer"), do: set_service_time(form, ctx.services), else: form
+
+    result =
+      if mode == "break",
+        do: execute("break", form, ctx, key),
+        else:
+          save_booking(
+            ctx,
+            form,
+            key,
+            number(Map.get(payload, "revision", socket.assigns.revision)),
+            socket.assigns.initial["reservation_id"]
+          )
+
+    case result do
       {:ok, id, _} ->
         message =
-          if mode == "book",
-            do: {:journal_created, id, attrs["day"]},
-            else: {:journal_break_saved, attrs["day"]}
+          cond do
+            mode == "break" -> {:journal_break_saved, form["day"]}
+            ctx.visit -> {:journal_editor_closed, form["day"]}
+            true -> {:journal_created, id, form["day"]}
+          end
 
         send(self(), message)
         push_event(socket, "journal:entry-result", %{key: key})
 
       {:error, reason} ->
-        socket
-        |> assign(mode: mode, form: attrs, error: error_message(reason, ctx.branch))
-        |> load_choices()
+        assign(socket, form: form, error: error_message(reason, ctx.branch))
         |> push_event("journal:entry-result", %{key: key})
     end
   end
 
-  defp dispatch(
-         "create-customer",
-         %{"customer" => attrs, "customer_key" => key},
-         %{assigns: %{mode: "book", adding_customer: true, customer_key: key}} = socket
-       )
-       when is_map(attrs) do
-    %{context: ctx, form: form} = socket.assigns
-    attrs = Map.take(attrs, ["name", "phone"])
+  defp dispatch(_, _, socket), do: socket
 
-    attrs =
-      case positive_id(form["performer"]) do
-        {:ok, id} -> Map.put(attrs, "performer_id", id)
-        _ -> attrs
+  defp validate_visitor(%{"other" => "true"} = form) do
+    if String.trim(form["visitor_name"] || "") == "", do: {:error, :missing_visitor}, else: :ok
+  end
+
+  defp validate_visitor(_), do: :ok
+
+  defp save_booking(ctx, form, key, revision, reservation) do
+    with :ok <- validate_visitor(form),
+         {:ok, req} <- request(%{ctx | visit: nil}, form),
+         {:ok, status} <- status_atom(form["status"]),
+         {:ok, duration} <- positive_id(form["duration"]) do
+      opts = %{
+        "color" => form["color"],
+        "categories" => List.wrap(form["categories"]) |> Enum.reject(&(&1 == "")),
+        "visitor_name" => if(form["other"] == "true", do: form["visitor_name"], else: ""),
+        "confirmation" => form["confirmation"] == "true",
+        "email_reminder_hours" => number(form["mail_hours"]),
+        "other_reminder_hours" => number(form["other_hours"])
+      }
+
+      req =
+        Map.merge(req, %{
+          duration_minutes: duration,
+          buffer_after_minutes: number(form["buffer"]),
+          attendance: status,
+          editor_fields: opts
+        })
+
+      case Ritmica.Repo.transaction(fn ->
+             with {:ok, customer} <- customer_id(ctx, form, key),
+                  {:ok, ids} <-
+                    write_booking(ctx, key, customer, req, form, revision, reservation) do
+               hd(ids)
+             else
+               {:error, reason} -> Ritmica.Repo.rollback(reason)
+             end
+           end) do
+        {:ok, id} -> {:ok, id, nil}
+        error -> error
       end
-
-    case Customers.create(ctx.actor, ctx.organization.id, ctx.branch.id, attrs, key) do
-      {:ok, customer} ->
-        assign(socket,
-          adding_customer: false,
-          selected_customer: customer,
-          form: Map.put(form, "customer", to_string(customer.id)),
-          customer_error: nil
-        )
-
-      {:error, reason} ->
-        assign(socket, customer_error: error_message(reason, ctx.branch))
     end
   end
 
-  defp dispatch("new-customer", _, %{assigns: %{mode: "book"}} = socket),
+  defp write_booking(ctx, key, customer, req, form, revision, reservation) do
+    org = ctx.organization.id
+
+    with {:ok, [base | repeats]} <- BookingSeries.requests(ctx.branch, req, form) do
+      cond do
+        ctx.visit || reservation || form["series_client"] == "none" ->
+          with {:ok, [id]} <- save_base(ctx, key, customer, base, revision, reservation),
+               {:ok, _} <- save_repeats(ctx, key, customer, id, repeats, form["series_client"]),
+               do: {:ok, [id]}
+
+        true ->
+          BookingEditor.create(ctx.actor, org, key, customer, [base | repeats])
+      end
+    end
+  end
+
+  defp save_base(ctx, key, customer, req, revision, reservation) do
+    cond do
+      ctx.visit ->
+        BookingEditor.update(
+          ctx.actor,
+          ctx.organization.id,
+          key,
+          ctx.visit.id,
+          revision,
+          customer,
+          req
+        )
+
+      reservation ->
+        Ritmica.Scheduling.BookingReservations.convert(
+          ctx.actor,
+          ctx.organization.id,
+          ctx.branch.id,
+          reservation,
+          key,
+          customer,
+          req
+        )
+
+      true ->
+        BookingEditor.create(ctx.actor, ctx.organization.id, key, customer, [req])
+    end
+  end
+
+  defp save_repeats(_, _, _, _, [], _), do: {:ok, []}
+
+  defp save_repeats(ctx, key, _customer, id, repeats, "none"),
     do:
-      assign(socket,
-        adding_customer: true,
-        customer_error: nil,
-        customer_key: Workplace.random_token()
+      Ritmica.Scheduling.BookingReservations.create(
+        ctx.actor,
+        ctx.organization.id,
+        key,
+        id,
+        repeats
       )
 
-  defp dispatch("existing-customer", _, %{assigns: %{mode: "book"}} = socket),
-    do: assign(socket, adding_customer: false, customer_error: nil)
+  defp save_repeats(ctx, key, customer, _, repeats, _),
+    do: BookingEditor.create(ctx.actor, ctx.organization.id, key <> "-repeats", customer, repeats)
 
-  defp dispatch(_, _, socket), do: socket
+  defp customer_id(ctx, form, key) do
+    if form["customer"] in [nil, ""] do
+      attrs = %{
+        "name" => form["name"],
+        "phone" => form["phone"],
+        "contact_email" => form["email"]
+      }
+
+      with {:ok, customer} <-
+             Customers.create(
+               ctx.actor,
+               ctx.organization.id,
+               ctx.branch.id,
+               attrs,
+               key <> "-customer"
+             ),
+           do: {:ok, customer.id}
+    else
+      positive_id(form["customer"])
+    end
+  end
+
+  defp status_atom(value) do
+    if Enum.any?(statuses(), &(elem(&1, 0) == value)),
+      do: {:ok, String.to_existing_atom(value)},
+      else: {:error, :invalid_input}
+  end
+
+  defp put_form(socket, field, value),
+    do: assign(socket, form: Map.put(socket.assigns.form, field, value))
+
+  defp number(value) do
+    case Integer.parse(to_string(value)) do
+      {n, ""} -> n
+      _ -> -1
+    end
+  end
+
+  defp rows({:ok, list}), do: list
+  defp rows(_), do: []
+
+  defp duration_label(n) when n < 60, do: gettext("%{minutes} мин", minutes: n)
+  defp duration_label(n) when rem(n, 60) == 0, do: gettext("%{hours} ч", hours: div(n, 60))
+
+  defp duration_label(n),
+    do: gettext("%{hours} ч %{minutes} мин", hours: div(n, 60), minutes: rem(n, 60))
+
+  defp sync_end(form) do
+    with {:ok, start} <- time(form["time"]), {:ok, n} <- positive_id(form["duration"]) do
+      Map.put(form, "end", Calendar.strftime(Time.add(start, n, :minute), "%H:%M"))
+    else
+      _ -> form
+    end
+  end
+
+  defp duration_from_end(form) do
+    with {:ok, start} <- time(form["time"]), {:ok, stop} <- time(form["end"]) do
+      mins = Integer.mod(Time.diff(stop, start, :minute), 1440)
+      Map.put(form, "duration", to_string(mins))
+    else
+      _ -> form
+    end
+  end
+
+  defp set_service_time(form, services) do
+    case Enum.find(services, &(to_string(&1.id) == form["service"])) do
+      nil ->
+        form
+
+      s ->
+        form
+        |> Map.put("duration", to_string(s.duration_minutes))
+        |> Map.put("buffer", to_string(s.buffer_after_minutes))
+        |> sync_end()
+    end
+  end
 
   defp reset(socket, mode) do
     %{context: ctx, initial: initial} = socket.assigns
-    {day, starts} = parse_local(initial["local"], ctx.day)
+    v = ctx.visit
+    local = if v, do: local_input(v.starts_at, ctx.branch), else: initial["local"]
+    {day, start} = parse_local(local, ctx.day)
+    fields = (v && Map.get(v, :editor_fields)) || %{}
+    client = (v && v.customer) || %{}
 
     form = %{
-      "day" => Date.to_iso8601(day),
-      "time" => Elixir.Calendar.strftime(starts, "%H:%M"),
-      "end" => Elixir.Calendar.strftime(Time.add(starts, 30, :minute), "%H:%M"),
-      "performer" => initial["performer"] || default_id(people(ctx))
+      "day" => to_string(day),
+      "time" => Calendar.strftime(start, "%H:%M"),
+      "duration" =>
+        to_string(
+          if(v,
+            do: DateTime.diff(v.ends_at, v.starts_at, :minute),
+            else: number(initial["duration"] || "60")
+          )
+        ),
+      "performer" =>
+        if(v,
+          do: to_string(v.performer.id),
+          else: initial["performer"] || default_id(people(ctx))
+        ),
+      "service" => if(v, do: to_string(v.service_id), else: initial["service"]),
+      "customer" => v && to_string(client.id),
+      "name" => client[:name],
+      "phone" => client[:phone],
+      "email" => client[:email] || (v && verified_email(ctx, client.id)),
+      "comment" => v && v.comment,
+      "status" => to_string((v && v.attendance) || :waiting),
+      "buffer" => to_string((v && Map.get(v, :buffer_after_minutes)) || initial["buffer"] || 0),
+      "color" => fields["color"] || "default",
+      "categories" => fields["categories"] || [],
+      "visitor_name" => fields["visitor_name"],
+      "other" => to_string(fields["visitor_name"] not in [nil, ""]),
+      "confirmation" => to_string(Map.get(fields, "confirmation", true)),
+      "mail_hours" => to_string(fields["email_reminder_hours"] || 12),
+      "other_hours" => to_string(fields["other_reminder_hours"] || 1)
     }
 
-    socket
-    |> assign(
+    form = if mode == "break", do: Map.put(form, "duration", "30"), else: form
+
+    assign(socket,
       mode: mode,
-      form: form,
+      form: sync_end(form),
       key: Workplace.random_token(),
       error: nil,
-      slots: [],
-      customers: [],
-      selected_customer: nil,
-      adding_customer: false,
-      customer_key: nil,
-      offerings: if(mode == "book", do: offerings(ctx), else: []),
-      customer_error: nil,
-      choice_error: nil
+      panel: "services",
+      revision: v && v.revision,
+      pins: [],
+      searching: false,
+      matches: [],
+      deleting: false,
+      consent: v && consent?(ctx, client.id),
+      history:
+        if(v, do: rows(Journal.editor_history(ctx.actor, ctx.organization.id, v.id)), else: []),
+      templates:
+        if(mode == "book",
+          do: rows(BookingSeries.templates(ctx.actor, ctx.organization.id, ctx.branch.id)),
+          else: []
+        ),
+      categories:
+        if(mode == "book",
+          do: rows(BookingEditor.categories(ctx.actor, ctx.organization.id)),
+          else: []
+        ),
+      service_categories:
+        Map.new(
+          rows(Catalog.branch_categories(ctx.actor, ctx.organization.id, ctx.branch.id)),
+          &{&1.id, &1.name}
+        ),
+      offerings: if(mode == "book", do: offerings(ctx), else: [])
     )
-    |> load_choices()
   end
 
-  defp load_choices(%{assigns: %{mode: mode, context: ctx, form: form}} = socket)
-       when mode == "book" do
-    slots =
-      with {:ok, day} <- date(form["day"]),
-           {:ok, staff} <- positive_id(form["performer"]),
-           {:ok, service} <- service_id(ctx, form),
-           {:ok, %{slots: slots}} <- available_slots(ctx, day, staff, service) do
-        slots
+  defp lookup(socket, target) do
+    %{context: ctx, form: form} = socket.assigns
+    text = String.trim(form[target] || "")
+    kind = %{"name" => :name, "phone" => :phone_prefix, "email" => :email}[target]
+    allowed = kind == :name || contact_access?(ctx.organization)
+
+    matches =
+      if allowed && String.length(text) >= 2 do
+        case Customers.search(ctx.actor, ctx.organization.id, ctx.branch.id, {kind, text}, 8) do
+          {:ok, page} -> page.rows
+          _ -> []
+        end
       else
-        _ -> []
+        []
       end
 
-    selected =
-      Enum.find([socket.assigns.selected_customer | socket.assigns.customers], fn
-        nil -> false
-        client -> to_string(client.id) == form["customer"]
-      end)
+    socket
+    |> put_form("customer", "")
+    |> assign(matches: matches, searching: allowed && String.length(text) >= 2, consent: false)
+  end
 
-    customers = search_customers(ctx, form["query"] || "")
-
-    case customers do
-      {:ok, rows} ->
-        assign(socket,
-          slots: slots,
-          customers: rows,
-          selected_customer: selected,
-          choice_error: nil
-        )
-
-      {:error, _} ->
-        assign(socket,
-          slots: slots,
-          customers: [],
-          choice_error: gettext("Не удалось загрузить клиентов.")
-        )
+  defp verified_email(ctx, id) do
+    case Ritmica.EmailContacts.staff_status(ctx.actor, ctx.organization.id, id) do
+      {:ok, %{address: email}} -> email
+      _ -> nil
     end
   end
 
-  defp load_choices(socket), do: socket
+  defp history_snapshot(event, visit) do
+    case (event.change || %{})["snapshot"] do
+      %{"starts_at" => iso} = data ->
+        with {:ok, date, _} <- DateTime.from_iso8601(iso) do
+          [
+            format_local(date, %{time_zone: visit.timezone}, "%d.%m.%Y %H:%M"),
+            data["performer_name"],
+            duration_label(data["duration_minutes"]),
+            attendance_label(data["attendance"])
+          ]
+        else
+          _ -> []
+        end
+
+      _ ->
+        []
+    end
+  end
+
+  defp history_reason(%{reason: "Отмена из журнала"}), do: gettext("Отмена из журнала")
+  defp history_reason(%{reason: "Неявка"}), do: gettext("Неявка")
+  defp history_reason(%{kind: :rescheduled, reason: "rescheduled"}), do: nil
+  defp history_reason(event), do: event.reason
+
+  defp history_value(%{kind: :comment_changed, change: %{"current" => value}}), do: value
+
+  defp history_value(%{kind: :attendance_changed, change: %{"current" => status} = change}) do
+    unless change["snapshot"], do: attendance_label(status)
+  end
+
+  defp history_value(_event), do: nil
+
+  defp attendance_label("cancelled"), do: gettext("Запись отменена")
+
+  defp attendance_label(key),
+    do: Enum.find_value(statuses(), fn {k, label, _} -> if key == k, do: label end)
+
+  defp consent?(ctx, id) do
+    email? =
+      match?(
+        {:ok, %{verified: true}},
+        Ritmica.EmailContacts.staff_status(ctx.actor, ctx.organization.id, id)
+      )
+
+    email? ||
+      case Customers.list_consents(ctx.actor, ctx.organization.id, id) do
+        {:ok, entries} ->
+          case Enum.find(Enum.reverse(entries), &(&1.purpose == "service_contact")) do
+            nil -> false
+            entry -> entry.granted
+          end
+
+        _ ->
+          false
+      end
+  end
+
+  defp panel_labels,
+    do: [
+      {"advanced", gettext("Расширенные поля")},
+      {"series", gettext("Повторение записи")},
+      {"notifications", gettext("Уведомления о визите")},
+      {"history", gettext("История изменений")}
+    ]
+
+  defp statuses do
+    [
+      {"waiting", gettext("Ожидание"), "clock"},
+      {"arrived", gettext("Пришёл"), "users-round"},
+      {"no_show", gettext("Не пришёл"), "x"},
+      {"acknowledged", gettext("Подтвердил"), "list-checks"}
+    ]
+  end
+
+  defp advanced_keys, do: @advanced
+
+  defp hour_options,
+    do:
+      Enum.map(0..72, &{if(&1 == 0, do: gettext("Отключено"), else: duration_label(&1 * 60)), &1})
+
+  defp minute_options(value, range) do
+    values = Enum.to_list(range)
+
+    values =
+      if number(value) > 0, do: Enum.sort(Enum.uniq([number(value) | values])), else: values
+
+    Enum.map(values, &{duration_label(&1), &1})
+  end
+
+  defp grouped_services(assigns) do
+    booking_services(assigns)
+    |> Enum.filter(fn {s, _} ->
+      service_matches?(s, assigns.form["service_query"]) ||
+        to_string(s.id) == assigns.form["service"]
+    end)
+    |> Enum.group_by(fn {s, _} ->
+      assigns.service_categories[s.category_id] || gettext("Услуги")
+    end)
+    |> Enum.sort_by(&elem(&1, 0))
+  end
+
+  defp history_label(kind),
+    do:
+      Map.get(
+        %{
+          confirmed: gettext("Создание"),
+          attendance_corrected: gettext("Результат посещения исправлен"),
+          refund_started: gettext("Возврат начат"),
+          refund_completed: gettext("Возврат выполнен"),
+          details_changed: gettext("Изменение записи"),
+          rescheduled: gettext("Перенос"),
+          attendance_changed: gettext("Смена статуса"),
+          comment_changed: gettext("Комментарий"),
+          no_show: gettext("Неявка"),
+          cancelled: gettext("Отмена"),
+          completed: gettext("Завершение")
+        },
+        kind,
+        gettext("Изменение")
+      )
+
+  defp glyph(assigns) do
+    ~H"""
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><use href={"/work-assets/vendor/lucide.svg#" <> @name} /></svg>
+    """
+  end
+
+  defp advanced_field(assigns) do
+    ~H"""
+    <div class="appointment-advanced-field">
+      <div class="appointment-stack">
+        <.field :if={@field == "comment"} type="textarea" name="entry[comment]" label={gettext("Комментарий к записи")} maxlength="5000" value={@form["comment"]} />
+        <div :if={@field == "categories"} class="appointment-stack">
+          <strong>{gettext("Категории записи")}</strong>
+          <input type="hidden" name="entry[categories][]" value="" />
+          <label :for={name <- @categories}><RitmicaWeb.WorkplaceControls.checkbox name="entry[categories][]" value={name} checked={name in List.wrap(@form["categories"])} /> {name}</label>
+          <.field label={gettext("Новая категория")} name="entry[category_name]" maxlength="80" value={@form["category_name"]} />
+          <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="add-category" phx-target={@target}>{gettext("Добавить категорию")}</SaladUI.Button.button>
+        </div>
+        <div :if={@field == "color"} class="appointment-stack">
+          <.field type="select" name="entry[color]" label={gettext("Цвет записи")} value={@form["color"]}
+            options={[{gettext("По умолчанию"),"default"},{gettext("Светло-бирюзовый"),"#9bded7"},{gettext("Розовый"),"#e7b4cb"},{gettext("Голубой"),"#9fbff3"},{gettext("Песочный"),"#ecd8a7"},{gettext("Сиреневый"),"#c7b4e8"}]} />
+          <details :if={@form["color"] == "default"} class="appointment-help">
+            <summary>{gettext("Цвет задан по правилу окрашивания")}</summary>
+            <small>{gettext("Правило выбирается в журнале в разделе «Цвет карточек».")} {case @color_mode do
+              "performer" -> gettext("По сотруднику")
+              "service" -> gettext("По услуге")
+              _ -> gettext("По статусу")
+            end}</small>
+          </details>
+        </div>
+      </div>
+      <SaladUI.Button.button type="button" class="work-button appointment-pin" aria-label={if @pinned, do: gettext("Открепить поле"), else: gettext("Закрепить поле")}
+        aria-pressed={@pinned} phx-click="pin" phx-target={@target} phx-value-field={@field}><.glyph name="paperclip"/></SaladUI.Button.button>
+    </div>
+    """
+  end
 
   defp offerings(ctx) do
     case Catalog.list_offerings(ctx.actor, ctx.organization.id, ctx.branch.id) do
@@ -205,31 +703,7 @@ defmodule RitmicaWeb.NewJournalEntry do
     |> Enum.sort_by(fn {service, _} -> service.name end)
   end
 
-  defp available_slots(ctx, day, staff, service),
-    do:
-      Scheduling.availability(ctx.actor, ctx.organization.id, ctx.branch.id, service, day, staff)
-
-  defp search_customers(ctx, value) when is_binary(value) do
-    phone? = contact_access?(ctx.organization) && Regex.match?(~r/^\+?[0-9][0-9 ().-]*$/u, value)
-    criteria = if phone?, do: {:phone, value}, else: {:name, value}
-
-    case Customers.search(ctx.actor, ctx.organization.id, ctx.branch.id, criteria) do
-      {:ok, %{rows: rows}} -> {:ok, rows}
-      {:error, :invalid_phone} -> {:ok, []}
-      error -> error
-    end
-  end
-
-  defp search_customers(_, _), do: {:error, :invalid_input}
-
   defp contact_access?(org), do: org.role == :owner || org.view_contacts
-
-  defp execute("book", form, ctx, key) when ctx.organization.role != :performer do
-    with {:ok, customer} <- positive_id(form["customer"]),
-         {:ok, request} <- request(ctx, form) do
-      booking_result(Bookings.book(ctx.actor, ctx.organization.id, key, customer, [request]))
-    end
-  end
 
   defp execute("break", form, ctx, key) when ctx.organization.role != :performer do
     with {:ok, day} <- date(form["day"]),
@@ -250,10 +724,4 @@ defmodule RitmicaWeb.NewJournalEntry do
       {:ok, nil, gettext("Перерыв добавлен. Интервал закрыт для записи.")}
     end
   end
-
-  defp booking_result({:ok, [id]}), do: {:ok, id, nil}
-  defp booking_result(error), do: error
-
-  defp submit_label("break"), do: gettext("Добавить перерыв")
-  defp submit_label("book"), do: gettext("Создать запись")
 end

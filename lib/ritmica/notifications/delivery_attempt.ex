@@ -66,7 +66,7 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
       rule.channel == :email and attempts >= 4 ->
         save(d, :failed, nil, :ok)
 
-      not current?(rule, booking, now) ->
+      not Rule.enabled_for_visit?(rule, booking) or not current?(rule, booking, now) ->
         save(d, :skipped, nil, :ok)
 
       delay > 0 ->
@@ -111,7 +111,8 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
            lock_delivery(id),
          {:ok, branch} <- branch_for(booking) do
       cond do
-        not current?(rule, booking, DateTime.utc_now()) ->
+        not Rule.enabled_for_visit?(rule, booking) or
+            not current?(rule, booking, DateTime.utc_now()) ->
           save(delivery, :skipped, nil, :ok)
 
         rule.channel == :email ->
@@ -348,6 +349,28 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
 
   defp current?(%Rule{event: kind}, _, _) when kind in [:refund_started, :refund_completed],
     do: true
+
+  defp current?(
+         %Rule{event: kind, channel: channel},
+         %{editor_fields: %{"confirmation" => _}} = booking,
+         now
+       )
+       when kind in [:confirmed, :reminder] do
+    consent =
+      if channel == :email do
+        not is_nil(Ritmica.EmailContacts.for_booking(booking))
+      else
+        customer = %Ritmica.Customers.Customer{
+          id: booking.customer_id,
+          organization_id: booking.organization_id
+        }
+
+        Ritmica.Customers.consent_granted?(customer, "service_contact")
+      end
+
+    consent and booking.status == :confirmed and
+      (kind != :reminder or DateTime.compare(booking.starts_at, now) == :gt)
+  end
 
   defp current?(%Rule{event: :cancelled}, booking, _), do: booking.status == :cancelled
 

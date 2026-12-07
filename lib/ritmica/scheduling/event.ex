@@ -20,6 +20,7 @@ defmodule Ritmica.Scheduling.Event do
         :no_show,
         :rescheduled,
         :comment_changed,
+        :details_changed,
         :attendance_changed,
         :attendance_corrected,
         :refund_started,
@@ -43,7 +44,7 @@ defmodule Ritmica.Scheduling.Event do
         initiative: :staff,
         kind: kind,
         reason: reason,
-        change: details
+        change: Map.put(details, "snapshot", snapshot(booking, kind))
       },
       log: false
     )
@@ -66,6 +67,7 @@ defmodule Ritmica.Scheduling.Event do
              actor_id: actor,
              initiative: initiative,
              kind: kind,
+             change: %{"snapshot" => snapshot(booking, kind)},
              reason: reason,
              refund_id: refund_id,
              refund_amount_minor: refund_amount_minor
@@ -73,5 +75,30 @@ defmodule Ritmica.Scheduling.Event do
          {:ok, _} <- Notifications.record(event, booking) do
       Analytics.record(event)
     end
+  end
+
+  defp snapshot(booking, kind) do
+    status =
+      case kind do
+        :rescheduled -> :cancelled
+        state when state in [:confirmed, :cancelled, :no_show, :completed] -> state
+        _ -> booking.status
+      end
+
+    attendance =
+      case status do
+        :confirmed -> booking.attendance
+        :completed -> :arrived
+        other -> other
+      end
+
+    %{
+      "starts_at" => DateTime.to_iso8601(booking.starts_at),
+      "duration_minutes" => DateTime.diff(booking.ends_at, booking.starts_at, :minute),
+      "performer_id" => booking.performer_id || booking.terms["performer_id"],
+      "performer_name" => booking.terms["performer_name"],
+      "attendance" => to_string(attendance),
+      "status" => to_string(status)
+    }
   end
 end

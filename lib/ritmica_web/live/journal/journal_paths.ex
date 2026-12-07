@@ -2,7 +2,7 @@ defmodule RitmicaWeb.JournalPaths do
   @moduledoc false
 
   @journal_params ~w(day view performer staff service status statuses payment_status color scale)
-  @new_params ~w(new starts staff_id kind)
+  @new_params ~w(new starts staff_id kind reservation)
 
   def filter_keys, do: @journal_params
 
@@ -21,6 +21,7 @@ defmodule RitmicaWeb.JournalPaths do
         params,
         [
           "tab",
+          "edit",
           "from_client",
           "network_return",
           "customer_history_return",

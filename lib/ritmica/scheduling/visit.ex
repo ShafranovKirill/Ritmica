@@ -13,7 +13,8 @@ defmodule Ritmica.Scheduling.Visit do
     Access.run(actor, org, :journal, fn member ->
       with {booking, customer, performer} <- Repo.one(card_query(member, id)),
            {:ok, branch} <- Access.branch(member, booking.branch_id) do
-        customer = if Access.contacts?(member), do: customer, else: Map.delete(customer, :phone)
+        customer =
+          if Access.contacts?(member), do: customer, else: Map.drop(customer, [:phone, :email])
 
         with {:ok, starts_at} <- DateTime.shift_zone(booking.starts_at, branch.time_zone),
              {:ok, ends_at} <- DateTime.shift_zone(booking.ends_at, branch.time_zone) do
@@ -33,6 +34,9 @@ defmodule Ritmica.Scheduling.Visit do
              performer: performer,
              customer: customer,
              comment: booking.comment,
+             editor_fields: booking.editor_fields,
+             duration_minutes: DateTime.diff(booking.ends_at, booking.starts_at, :minute),
+             buffer_after_minutes: booking.terms["buffer_after_minutes"] || 0,
              status: booking.status,
              payment_hold: booking.payment_hold,
              attendance: attendance(booking),
@@ -183,7 +187,9 @@ defmodule Ritmica.Scheduling.Visit do
       join: p in Performer,
       on: p.id == coalesce(s.performer_id, b.performer_id),
       where: b.id == ^id,
-      select: {b, %{id: c.id, name: c.name, phone: c.phone}, %{id: p.id, name: p.name}}
+      select:
+        {b, %{id: c.id, name: c.name, phone: c.phone, email: c.contact_email},
+         %{id: p.id, name: p.name}}
     )
   end
 

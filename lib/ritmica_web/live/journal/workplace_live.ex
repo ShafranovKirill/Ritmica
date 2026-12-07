@@ -8,7 +8,7 @@ defmodule RitmicaWeb.WorkplaceLive do
   import RitmicaWeb.JournalComponents
 
   alias Ritmica.{CalendarFeed, Catalog, Organizations, Scheduling}
-  alias Ritmica.Scheduling.{Journal, Visit}
+  alias Ritmica.Scheduling.{BookingReservations, Journal, Visit}
 
   alias RitmicaWeb.{
     GrowthLive,
@@ -57,6 +57,7 @@ defmodule RitmicaWeb.WorkplaceLive do
        new_booking: nil,
        rows: [],
        group_rows: [],
+       reservation_rows: [],
        day: nil,
        today: nil,
        view: "day",
@@ -170,6 +171,19 @@ defmodule RitmicaWeb.WorkplaceLive do
     end
   end
 
+  def handle_event("calendar-open", %{"id" => "reservation-" <> raw_id}, socket) do
+    with true <- authenticated?(socket),
+         %{organization: %{role: role} = org, branch: branch, visit: nil, reservation_rows: rows}
+         when role in [:owner, :admin] <- socket.assigns,
+         {:ok, id} <- id_param(raw_id),
+         true <- Enum.any?(rows, &(&1.reservation.id == id)) do
+      params = Map.merge(journal_params(socket.assigns), %{"new" => "1", "reservation" => raw_id})
+      {:noreply, push_patch(socket, to: journal_path(org.id, branch.id, params))}
+    else
+      _ -> {:noreply, refresh(socket)}
+    end
+  end
+
   def handle_event("calendar-open", %{"id" => "group-" <> raw_id}, socket) do
     with true <- authenticated?(socket),
          {:ok, id} <- id_param(raw_id),
@@ -189,7 +203,10 @@ defmodule RitmicaWeb.WorkplaceLive do
          {:ok, id} <- id_param(raw_id),
          %{organization: org, rows: rows, visit: nil} <- socket.assigns,
          true <- Enum.any?(rows, &(&1.booking.id == id)) do
-      {:noreply, push_patch(socket, to: visit_path(org.id, id, journal_params(socket.assigns)))}
+      {:noreply,
+       push_patch(socket,
+         to: visit_path(org.id, id, Map.put(journal_params(socket.assigns), "edit", "1"))
+       )}
     else
       _ -> {:noreply, refresh(socket)}
     end
@@ -264,6 +281,9 @@ defmodule RitmicaWeb.WorkplaceLive do
   def handle_info({:journal_created, id, day}, socket),
     do: {:noreply, return_to_saved_day(socket, day, {:booking, id})}
 
+  def handle_info({:journal_editor_closed, day}, socket),
+    do: {:noreply, return_to_saved_day(socket, day, nil)}
+
   def handle_info({:journal_break_saved, day}, socket),
     do: {:noreply, return_to_saved_day(socket, day, :break)}
 
@@ -321,7 +341,7 @@ defmodule RitmicaWeb.WorkplaceLive do
       socket
       |> load_journal(org, branches, branch, params)
       |> clear_visit()
-      |> assign(new_booking: new_booking(org, params))
+      |> assign(new_booking: new_booking(org, params, socket.assigns.actor, branch))
     else
       _ -> unavailable(socket)
     end
@@ -382,6 +402,7 @@ defmodule RitmicaWeb.WorkplaceLive do
         view: "day",
         rows: [],
         group_rows: [],
+        reservation_rows: [],
         performers: [],
         services: [],
         calendar_data: nil,
@@ -403,16 +424,20 @@ defmodule RitmicaWeb.WorkplaceLive do
          {:ok, services} <- Catalog.branch_services(actor, org.id, branch.id),
          {:ok, rows} <- Journal.list(actor, org.id, branch.id, first, @views[view], filters),
          {:ok, group_rows} <- journal_groups(actor, org, branch, first, view, filters),
+         {:ok, reservations} <-
+           BookingReservations.list(actor, org.id, branch.id, first, period_size(view), filters),
+         reservations = if(:confirmed in selected, do: reservations, else: []),
          rows = Enum.filter(rows, &(row_status(&1.booking) in selected)),
          group_rows = Enum.filter(group_rows, &(group_display_status(&1.session) in selected)),
          {:ok, calendar} <-
-           calendar_data(actor, org, branch, first, view, filters, rows, group_rows) do
+           calendar_data(actor, org, branch, first, view, filters, rows, group_rows, reservations) do
       assign(socket,
         filters: filters,
         period_start: first,
         view: view,
         rows: rows,
         group_rows: group_rows,
+        reservation_rows: reservations,
         performers: performers,
         services: services,
         calendar_data: calendar,
@@ -449,6 +474,7 @@ defmodule RitmicaWeb.WorkplaceLive do
       branch: nil,
       rows: [],
       group_rows: [],
+      reservation_rows: [],
       new_booking: nil,
       calendar_data: nil,
       feed_url: nil,
@@ -680,14 +706,31 @@ defmodule RitmicaWeb.WorkplaceLive do
     end
   end
 
-  defp new_booking(%{role: role}, %{"new" => "1"} = params) when role != :performer,
+  defp new_booking(%{role: role} = org, %{"new" => "1", "reservation" => raw_id}, actor, branch)
+       when role in [:owner, :admin] do
+    with {:ok, id} <- id_param(raw_id),
+         {:ok, row} <- BookingReservations.get(actor, org.id, branch.id, id) do
+      %{
+        "reservation_id" => row.id,
+        "local" => local(row.starts_at, branch.time_zone, "%Y-%m-%dT%H:%M"),
+        "performer" => to_string(row.performer_id),
+        "service" => to_string(row.service_id),
+        "duration" => to_string(DateTime.diff(row.ends_at, row.starts_at, :minute)),
+        "buffer" => to_string(row.buffer_after_minutes)
+      }
+    else
+      _ -> nil
+    end
+  end
+
+  defp new_booking(%{role: role}, %{"new" => "1"} = params, _, _) when role != :performer,
     do: %{
       "local" => params["starts"],
       "performer" => params["staff_id"],
       "kind" => params["kind"]
     }
 
-  defp new_booking(_, _), do: nil
+  defp new_booking(_, _, _, _), do: nil
 
   defp journal_groups(actor, org, branch, day, view, filters) do
     if GroupsLive.enabled?(org) and !Map.has_key?(filters, :status) and
@@ -705,9 +748,9 @@ defmodule RitmicaWeb.WorkplaceLive do
     end
   end
 
-  defp calendar_data(_, %{role: :performer}, _, _, _, _, _, _), do: {:ok, nil}
+  defp calendar_data(_, %{role: :performer}, _, _, _, _, _, _, _), do: {:ok, nil}
 
-  defp calendar_data(actor, org, branch, day, view, filters, rows, groups) do
+  defp calendar_data(actor, org, branch, day, view, filters, rows, groups, reservations) do
     with {:ok,
           %{people: people, windows: windows, working_windows: working_windows, breaks: breaks}} <-
            calendar_windows(actor, org, branch, day, view, filters) do
@@ -720,7 +763,8 @@ defmodule RitmicaWeb.WorkplaceLive do
             Enum.uniq_by(
               people ++
                 Enum.map(rows, & &1.performer) ++
-                Enum.map(groups, &%{id: &1.session.performer_id, name: &1.trainer}),
+                Enum.map(groups, &%{id: &1.session.performer_id, name: &1.trainer}) ++
+                Enum.map(reservations, &%{id: &1.reservation.performer_id, name: &1.trainer}),
               & &1.id
             )
 
@@ -773,6 +817,7 @@ defmodule RitmicaWeb.WorkplaceLive do
                extendedProps: %{
                  start: calendar_time(b.starts_at, branch),
                  status: status,
+                 customColor: b.editor_fields["color"],
                  label: status_label(status),
                  customer: c.name,
                  service: b.terms["service_name"],
@@ -781,9 +826,36 @@ defmodule RitmicaWeb.WorkplaceLive do
                  service_id: b.service_id
                }
              }
-           end) ++ Enum.map(groups, &group_event(&1, branch))
+           end) ++
+             Enum.map(groups, &group_event(&1, branch)) ++
+             Enum.map(reservations, &reservation_event(&1, branch))
        }}
     end
+  end
+
+  defp reservation_event(%{reservation: row, trainer: trainer, service: service}, branch) do
+    start = calendar_time(row.starts_at, branch)
+    label = gettext("Резерв без клиента")
+
+    %{
+      id: "reservation-#{row.id}",
+      resourceId: to_string(row.performer_id),
+      start: start,
+      end: calendar_time(row.ends_at, branch),
+      title: "#{service} · #{label}",
+      startEditable: false,
+      extendedProps: %{
+        reservation: true,
+        start: start,
+        status: :confirmed,
+        label: label,
+        customer: label,
+        service: service,
+        performer: trainer,
+        performer_id: row.performer_id,
+        service_id: row.service_id
+      }
+    }
   end
 
   defp group_display_status(session),
@@ -859,6 +931,7 @@ defmodule RitmicaWeb.WorkplaceLive do
       :services,
       :visit
     ])
+    |> Map.put(:journal_params, journal_params(assigns))
   end
 
   defp shift_path(org, branch, day, selected_staff) do

@@ -177,6 +177,7 @@ defmodule Ritmica.Scheduling.Journal do
 
             %{
               booking: booking,
+              editor_color: booking.editor_fields["color"],
               customer: customer,
               performer: performer,
               colors: %{
@@ -359,25 +360,45 @@ defmodule Ritmica.Scheduling.Journal do
 
   def booking_history(actor, org, booking_id) do
     Access.run(actor, org, :journal, fn member ->
-      with {:ok, booking} <- note_target(member, booking_id) do
-        events =
-          Repo.all(
-            from(e in Event,
-              left_join: a in Account,
-              on: a.id == e.actor_id,
-              where: e.organization_id == ^org and e.booking_id == ^booking.id,
-              order_by: e.id,
-              select_merge: %{actor_name: a.name}
-            )
-          )
+      with {:ok, booking} <- note_target(member, booking_id),
+           do: history_events(member, [booking.id])
+    end)
+  end
 
-        if member.role == :owner or member.refund_payments do
-          {:ok, events}
-        else
-          {:ok, Enum.map(events, &%{&1 | refund_id: nil, refund_amount_minor: nil})}
-        end
+  def editor_history(actor, org, booking_id) do
+    Access.run(actor, org, :journal, fn member ->
+      with {:ok, booking} <- note_target(member, booking_id) do
+        history_events(member, predecessor_ids(member, booking, [booking.id]))
       end
     end)
+  end
+
+  defp predecessor_ids(_member, %{rescheduled_from_id: nil}, ids), do: ids
+
+  defp predecessor_ids(member, %{rescheduled_from_id: previous}, ids) do
+    case note_target(member, previous) do
+      {:ok, booking} -> predecessor_ids(member, booking, [previous | ids])
+      {:error, :not_found} -> ids
+    end
+  end
+
+  defp history_events(member, ids) do
+    events =
+      Repo.all(
+        from(e in Event,
+          left_join: a in Account,
+          on: a.id == e.actor_id,
+          where: e.organization_id == ^member.organization_id and e.booking_id in ^ids,
+          order_by: e.id,
+          select_merge: %{actor_name: a.name}
+        )
+      )
+
+    if member.role == :owner or member.refund_payments do
+      {:ok, events}
+    else
+      {:ok, Enum.map(events, &%{&1 | refund_id: nil, refund_amount_minor: nil})}
+    end
   end
 
   @doc false

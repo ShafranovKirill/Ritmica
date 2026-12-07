@@ -205,6 +205,7 @@ defmodule RitmicaWeb.JournalComponents do
   attr(:org, :map, required: true)
   attr(:rows, :list, required: true)
   attr(:group_rows, :list, required: true)
+  attr(:reservation_rows, :list, default: [])
   attr(:filtered?, :boolean, required: true)
   attr(:view, :string, required: true)
   attr(:organization_id, :integer, required: true)
@@ -213,14 +214,22 @@ defmodule RitmicaWeb.JournalComponents do
   attr(:params, :map, required: true)
 
   def results(assigns) do
+    assigns =
+      assign(
+        assigns,
+        :entries,
+        standalone_rows(assigns.rows, assigns.group_rows) ++
+          assigns.group_rows ++ assigns.reservation_rows
+      )
+
     ~H"""
     <SaladUI.Card.card
       class="work-card work-journal-results"
-      data-has-rows={(@rows != [] || @group_rows != []) && "true"}
+      data-has-rows={@entries != [] && "true"}
       aria-label={gettext("Визиты")}
     >
-      <.live_component :if={@rows != [] || @group_rows != []} :let={page_rows} module={RitmicaWeb.TableCollection}
-        id="journal-list-rows" rows={standalone_rows(@rows, @group_rows) ++ @group_rows}
+      <.live_component :if={@entries != []} :let={page_rows} module={RitmicaWeb.TableCollection}
+        id="journal-list-rows" rows={@entries}
         orders={[{"date", gettext("По дате"), &journal_time/1}, {"service", gettext("По услуге"), &journal_service/1}]}>
         <RitmicaWeb.DataTable.table class="work-table">
           <SaladUI.Table.table_header>
@@ -234,6 +243,20 @@ defmodule RitmicaWeb.JournalComponents do
           </SaladUI.Table.table_header>
           <SaladUI.Table.table_body>
             <%= for row <- page_rows do %>
+            <SaladUI.Table.table_row :if={Map.has_key?(row, :reservation)}>
+              <SaladUI.Table.table_cell class="work-row-time">
+                {local(row.reservation.starts_at, @time_zone, if(@view == "week", do: "%d.%m %H:%M", else: "%H:%M"))}
+              </SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell>{row.service}</SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell>{row.trainer}</SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell>{gettext("Резерв без клиента")}</SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell>
+                <.link :if={@org.role in [:owner, :admin]} class="work-button work-outline"
+                  patch={journal_path(@organization_id, @branch_id, Map.merge(@params, %{"new" => "1", "reservation" => to_string(row.reservation.id)}))}>
+                  {gettext("Назначить клиента")}
+                </.link>
+              </SaladUI.Table.table_cell>
+            </SaladUI.Table.table_row>
             <SaladUI.Table.table_row :if={Map.has_key?(row, :booking)}>
               <SaladUI.Table.table_cell class="work-row-time">
                 {local(
@@ -256,7 +279,7 @@ defmodule RitmicaWeb.JournalComponents do
                 <.link
                   id={"open-visit-#{row.booking.id}"}
                   class="work-button work-outline"
-                  patch={visit_path(@organization_id, row.booking.id, @params)}
+                  patch={visit_path(@organization_id, row.booking.id, Map.put(@params, "edit", "1"))}
                   aria-label={gettext("Открыть визит: %{row_customer_name}", row_customer_name: row.customer.name)}
                 >
                   {gettext("К записи")}
@@ -297,7 +320,7 @@ defmodule RitmicaWeb.JournalComponents do
           </SaladUI.Table.table_body>
         </RitmicaWeb.DataTable.table>
       </.live_component>
-      <div :if={@rows == [] && @group_rows == []} class="work-empty" role="status">
+      <div :if={@entries == []} class="work-empty" role="status">
         <strong>
           {if !@filtered?,
             do:
@@ -312,6 +335,7 @@ defmodule RitmicaWeb.JournalComponents do
     """
   end
 
+  defp journal_time(%{reservation: r}), do: DateTime.to_unix(r.starts_at)
   defp journal_time(%{booking: b}), do: DateTime.to_unix(b.starts_at)
   defp journal_time(%{session: s}), do: DateTime.to_unix(s.starts_at)
   defp journal_service(%{booking: b}), do: String.downcase(b.terms["service_name"] || "")

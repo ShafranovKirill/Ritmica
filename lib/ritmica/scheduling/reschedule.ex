@@ -1,7 +1,7 @@
 defmodule Ritmica.Scheduling.Reschedule do
   @moduledoc false
 
-  import Ritmica.Scheduling.BookingAllocation, only: [create_all: 6, normalize_requests: 1]
+  import Ritmica.Scheduling.BookingAllocation, only: [create_all: 6, normalize_requests: 2]
 
   import Ritmica.Scheduling.BookingScope,
     only: [
@@ -34,26 +34,42 @@ defmodule Ritmica.Scheduling.Reschedule do
     end)
   end
 
+  def staff_edit(actor, org, key, booking_id, revision, request, customer_id)
+      when is_integer(revision) and is_integer(customer_id) do
+    Access.run_locked(actor, org, :reschedule, "FOR SHARE", fn member ->
+      with {:ok, _} <- Ritmica.Customers.scoped_customer(member, customer_id),
+           do: reschedule_as(member, org, key, booking_id, request, revision, customer_id)
+    end)
+  end
+
   def reschedule_own({:customer, account_id} = scope, org, key, booking_id, request)
       when is_integer(account_id) and is_integer(org) do
     Repo.transact(fn -> reschedule_as(scope, org, key, booking_id, request) end)
   end
 
-  defp reschedule_as(scope, org, key, booking_id, request, revision \\ nil)
+  defp reschedule_as(scope, org, key, booking_id, request, revision \\ nil, customer_id \\ nil)
 
-  defp reschedule_as(scope, org, key, booking_id, request, revision)
+  defp reschedule_as(scope, org, key, booking_id, request, revision, customer_id)
        when is_integer(booking_id) do
-    with {:ok, [request]} <- normalize_requests([request]) do
+    with {:ok, [request]} <- normalize_requests([request], scope) do
       Command.run(
         org,
         "reschedule",
         key,
-        with_revision({identity(scope), booking_id, request}, revision),
+        with_revision(
+          if(customer_id,
+            do: {identity(scope), booking_id, customer_id, request},
+            else: {identity(scope), booking_id, request}
+          ),
+          revision
+        ),
         fn ->
           with :ok <- admission(scope, org),
                {:ok, original} <- lock_booking(scope, org, booking_id),
                :ok <- check_revision(original, revision),
                :ok <- confirm_active(original),
+               :ok <- allow_customer_change(original, customer_id),
+               request = keep_editor_options(request, original),
                {:ok, request} <- preserve_seats(request, original),
                {:ok, context} <- lock_resources(scope, org, [request], original),
                :ok <- can_change(scope, original, context, :reschedule),
@@ -65,9 +81,16 @@ defmodule Ritmica.Scheduling.Reschedule do
                    conditional_path: original.terms["conditional_path"]
                  }),
                {:ok, [id]} <-
-                 create_all(scope, original.customer_id, [request], context, original.id, [
-                   old_span
-                 ]),
+                 create_all(
+                   scope,
+                   customer_id || original.customer_id,
+                   [request],
+                   context,
+                   original.id,
+                   [
+                     old_span
+                   ]
+                 ),
                replacement = Repo.get!(Booking, id),
                :ok <- Refunds.move(original, replacement),
                :ok <- Passes.move(original, replacement),
@@ -84,7 +107,28 @@ defmodule Ritmica.Scheduling.Reschedule do
     end
   end
 
-  defp reschedule_as(_, _, _, _, _, _), do: {:error, :not_found}
+  defp reschedule_as(_, _, _, _, _, _, _), do: {:error, :not_found}
+
+  defp allow_customer_change(original, id) when is_nil(id) or original.customer_id == id, do: :ok
+
+  defp allow_customer_change(original, _) do
+    if Refunds.allocation(original.id) || Passes.covered?(original.id) ||
+         Certificates.credit(original.id) > 0,
+       do: {:error, :payment_adjustment_required},
+       else: :ok
+  end
+
+  defp keep_editor_options(%{service_id: id} = request, %{service_id: id} = booking) do
+    options =
+      for key <- [:duration_minutes, :buffer_after_minutes],
+          value = booking.terms["editor_#{key}"],
+          into: %{},
+          do: {key, value}
+
+    Map.merge(Map.put(options, :editor_fields, booking.editor_fields), request)
+  end
+
+  defp keep_editor_options(request, _), do: request
 
   defp preserve_seats(%{session_id: _} = request, %{seats: seats}) when seats > 1,
     do: {:ok, Map.put(request, :seats, seats)}

@@ -18,7 +18,7 @@ defmodule Ritmica.Customers do
                actor,
                %Customer{organization_id: organization_id, branch_id: branch.id},
                attrs,
-               [:name, :phone, :performer_id]
+               [:name, :phone, :performer_id, :contact_email]
              ) do
         {:ok, visible_customer(customer, membership)}
       end
@@ -194,6 +194,42 @@ defmodule Ritmica.Customers do
     with :ok <- can_view_contacts(member),
          {:ok, phone} <- Phone.normalize(value) do
       {:ok, from(c in query, where: c.phone == ^phone)}
+    end
+  end
+
+  def customer_filter(query, member, {:phone_prefix, value})
+      when is_binary(value) and byte_size(value) <= 64 do
+    digits = String.replace(value, ~r/[+ ().-]/u, "")
+
+    with :ok <- can_view_contacts(member),
+         true <- Regex.match?(~r/^[0-9]{3,15}$/, digits) do
+      digits =
+        if String.starts_with?(digits, "8"),
+          do: String.replace_prefix(digits, "8", "7"),
+          else: digits
+
+      {:ok, from(c in query, where: like(c.phone, ^("+" <> digits <> "%")))}
+    else
+      false -> {:error, :invalid_phone}
+      error -> error
+    end
+  end
+
+  def customer_filter(query, member, {:email, value})
+      when is_binary(value) and byte_size(value) in 1..254 do
+    with :ok <- can_view_contacts(member) do
+      {:ok,
+       from(c in query,
+         left_join: p in Ritmica.EmailContacts.Preference,
+         on: p.customer_id == c.id and p.organization_id == c.organization_id,
+         left_join: a in Ritmica.EmailIdentity.EmailCredential,
+         on: p.choice == "account" and a.account_id == c.account_id and is_nil(a.revoked_at),
+         where:
+           fragment("strpos(lower(?), lower(?)) > 0", c.contact_email, ^value) or
+             (p.choice == "local" and
+                fragment("strpos(lower(?), lower(?)) > 0", p.address, ^value)) or
+             fragment("strpos(lower(?), lower(?)) > 0", a.address, ^value)
+       )}
     end
   end
 
@@ -400,7 +436,7 @@ defmodule Ritmica.Customers do
   def visible_customer(customer, membership) do
     if Access.contacts?(membership),
       do: customer,
-      else: %{customer | phone: nil, phone_source: nil}
+      else: %{customer | phone: nil, phone_source: nil, contact_email: nil}
   end
 
   defp staff_manager(%Membership{role: role}) when role in [:owner, :admin], do: :ok
