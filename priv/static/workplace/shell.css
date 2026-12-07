@@ -106,8 +106,8 @@ html[data-theme=dark] .work-danger { background:#9a3244; }
 }
 .work-organization-name { flex:0 0 100%; margin:0; overflow-wrap:anywhere; font-size:1.04rem; font-weight:650; }
 .work-organization-summary :is(.work-organization-switch,.work-organization-settings) {
-  flex:1 1 0; min-width:0; display:inline-flex; align-items:center; justify-content:flex-start; gap:.35rem;
-  height:2rem; min-height:2rem; padding:0 .55rem; border:1px solid var(--border); border-radius:.4rem;
+  flex:none; display:inline-flex; align-items:center; justify-content:flex-start; gap:.35rem;
+  height:auto; min-height:2.4rem; padding:.35rem .7rem; border:1px solid var(--border); border-radius:.4rem;
   background:var(--surface); color:var(--ink); box-shadow:none; font-size:.86rem; font-weight:500;
   line-height:1.2; text-align:start; white-space:nowrap; text-decoration:none;
 }
@@ -115,7 +115,7 @@ html[data-theme=dark] .work-danger { background:#9a3244; }
 .work-organization-summary :is(a,button):hover { background:var(--hover); color:var(--ink); }
 @media (max-width:410px) {
   .work-organization-summary { margin-inline:.55rem; gap:.5rem .3rem; }
-  .work-organization-summary :is(.work-organization-switch,.work-organization-settings) { flex:1 0 auto; padding-inline:.35rem; gap:.25rem; }
+  .work-organization-summary :is(.work-organization-switch,.work-organization-settings) { padding-inline:.35rem; gap:.25rem; }
 }
 .work-organization-summary + .work-branch-group h2 { font-size:.95rem; }
 .work-branch-heading {
