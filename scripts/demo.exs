@@ -149,7 +149,7 @@ defmodule RitmicaDemo.Fixtures do
           org.id,
           "demo-spa-certificate",
           %{
-            name: "Подарочный сертификат · 5 000 ₽",
+            name: "Подарочный сертификат на 5 000 ₽",
             kind: :certificate,
             currency: "RUB",
             nominal_minor: 500_000
@@ -182,10 +182,10 @@ defmodule RitmicaDemo.Fixtures do
       first_day = Calendar.local_date(DateTime.utc_now(), branch) |> Date.add(1)
 
       for {location, person, item, hour, label, capacity} <- [
-            {original, reformer, pilates, ~T[10:00:00], "Реформер · утренняя группа", 4},
-            {branch, reformer, pilates, ~T[17:00:00], "Реформер · вечерняя группа", 6},
-            {branch, yogi, yoga, ~T[12:00:00], "Йога · первый уровень", 8},
-            {branch, coach, functional, ~T[15:00:00], "Функциональная тренировка · группа", 6}
+            {original, reformer, pilates, ~T[10:00:00], "Реформер (утренняя группа)", 4},
+            {branch, reformer, pilates, ~T[17:00:00], "Реформер (вечерняя группа)", 6},
+            {branch, yogi, yoga, ~T[12:00:00], "Йога для начинающих", 8},
+            {branch, coach, functional, ~T[15:00:00], "Групповая функциональная тренировка", 6}
           ] do
         # Three populated days, followed by weekly meetings for the next twelve weeks.
         days =
@@ -388,7 +388,7 @@ slug = "ritmica-demo"
       {:ok, _} = Workplace.provision_address(operator.id, "owner@example.test")
 
       {:ok, org} =
-        Organizations.create(operator.id, slug, %{name: "Ритмика · Демо", slug: slug}, %{
+        Organizations.create(operator.id, slug, %{name: "Ритмика (демо)", slug: slug}, %{
           name: "Студия на Арбате",
           time_zone: "Europe/Moscow"
         })
@@ -415,7 +415,7 @@ slug = "ritmica-demo"
         {:ok, trainer} =
           Catalog.create_performer(owner.id, org.id, %{
             name: trainer_name,
-            position: "Тренер · #{service_name}",
+            position: "Тренер (#{service_name})",
             specialization: service_name
           })
 
@@ -440,7 +440,7 @@ slug = "ritmica-demo"
         for {name, day} <- [{"Мария", 1}, {"Александр", 2}, {"Дарья", 3}] do
           {:ok, customer} =
             Customers.create(owner.id, org.id, branch.id, %{
-              name: "#{name} · #{service_name}",
+              name: "#{name} (#{service_name})",
               phone: "+7900000#{hour}0#{day}"
             })
 

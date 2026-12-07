@@ -22,6 +22,16 @@ document.addEventListener("load", event => syncStaffPhoto(event.target), true);
 document.addEventListener("error", event => syncStaffPhoto(event.target), true);
 document.querySelectorAll(".staff-avatar img").forEach(syncStaffPhoto);
 
+// The SaladUI trigger and panel are siblings. Reveal invalid controls before browser focus.
+document.addEventListener("invalid", event => {
+  let panel = event.target.closest(".work-disclosure-content");
+  while (panel) {
+    const item = panel.closest(".work-disclosure-item");
+    item.querySelector(":scope > details").open = true;
+    panel = item.parentElement.closest(".work-disclosure-content");
+  }
+}, true);
+
 const csrf = document.querySelector("meta[name='csrf-token']")?.content;
 
 if (csrf) {
@@ -88,8 +98,13 @@ if (csrf) {
           to.classList.toggle("journal-rail-compact", sessionStorage.getItem("work-rail-compact") === "true");
         }
         if (from.matches('dialog[phx-hook="GroupSheet"]:modal') && from.id === to.id) to.open = true;
-        if (from.matches("details.operator-extra[open]") && to.matches("details.operator-extra")) to.open = true;
-        if (from.matches("details.admin-detail[id]") && from.id === to.id) to.open = from.open;
+        if (from.matches(".work-disclosure") && from.id === to.id &&
+            from.dataset.defaultOpen === to.dataset.defaultOpen) {
+          const selector = ":scope > div > .work-disclosure-item > details";
+          const current = from.querySelector(selector);
+          const next = to.querySelector(selector);
+          if (current && next) next.open = current.open;
+        }
         if (from.matches(".publication-workbench") && from.id === to.id) {
           to.toggleAttribute("data-view-preview", from.hasAttribute("data-view-preview"));
         }

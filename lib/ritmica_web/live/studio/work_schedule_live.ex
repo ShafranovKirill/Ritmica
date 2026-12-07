@@ -366,8 +366,8 @@ defmodule RitmicaWeb.WorkScheduleLive do
           <main class="work-main work-schedule-main">
             <p :if={@error} class="work-alert work-alert-error" role="alert">{@error}</p>
             <div :if={@data}>
-                <details class="work-schedule-filters" phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}>
-                  <summary class="work-button work-outline">{gettext("Фильтры")}</summary>
+                <RitmicaWeb.Disclosure.section class="work-schedule-filters" trigger_class="work-button work-outline">
+                  <:title>{gettext("Фильтры")}</:title>
                   <RitmicaWeb.FilterBar.form phx-change="filter" class="work-card work-schedule-filter-form">
                     <input type="hidden" name="month" value={month_value(@data.month)} />
                     <input type="hidden" name="date" value={@data.anchor} />
@@ -391,7 +391,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
                     <RitmicaWeb.FilterBar.select id="schedule-filter-schedule" name="schedule" label={gettext("Есть график / Нет графика")}
                       value={@data.filters.schedule} options={[{gettext("Все"), "all"}, {gettext("Есть график"), "yes"}, {gettext("Нет графика"), "no"}]} />
                   </RitmicaWeb.FilterBar.form>
-                </details>
+                </RitmicaWeb.Disclosure.section>
               <div class="work-schedule-toolbar">
                 <.link patch={period_path(@data, -1)} class="work-button work-outline" aria-label={if(@data.view == "week", do: gettext("Предыдущая неделя"), else: gettext("Предыдущий месяц"))}>‹</.link>
                 <strong>{if @data.view == "week", do: hd(@data.periods).label, else: month_label(@data.month)}</strong>

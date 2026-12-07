@@ -156,8 +156,8 @@
                       {branch.name}
                     </.link>
                   </nav>
-                  <details id="calendar-subscription" class="admin-detail work-card">
-                    <summary>{gettext("Подписать календарь")}</summary>
+                  <RitmicaWeb.Disclosure.section id="calendar-subscription" class="admin-detail work-card">
+                    <:title>{gettext("Подписать календарь")}</:title>
                     <div class="work-stack">
                       <p class="work-hint">
                         {gettext("Apple Calendar и Google Calendar получают время и название услуги. Изменения появятся после следующего обновления календаря.")}
@@ -202,7 +202,7 @@
                         {gettext("Отозвать ссылку")}
                       </SaladUI.Button.button>
                     </div>
-                  </details>
+                  </RitmicaWeb.Disclosure.section>
                 </div>
                 <div :if={@organization.role != :performer} class="journal-preference-footer journal-preference-list">
                   <.link id="journal-new-booking" data-new-booking

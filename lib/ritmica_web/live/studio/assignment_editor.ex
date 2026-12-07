@@ -53,7 +53,7 @@ defmodule RitmicaWeb.StudioLive.AssignmentEditor do
         <li :for={row <- @rows}>
           <% branch = Enum.find(@branches, &(&1.id == row.branch_id)) %>
           <.link navigate={source_path(@org, branch, row)} class="work-inline-link">
-            {branch.name} · {local_time(row.starts_at, branch)} ·
+            {branch.name} {local_time(row.starts_at, branch)} 
             {if row.type == :visit, do: gettext("Визит"), else: gettext("Занятие")} №{row.id}
           </.link>
         </li>

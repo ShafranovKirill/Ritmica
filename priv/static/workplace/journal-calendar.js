@@ -21,7 +21,7 @@ function staffHeading(resource, day, dateLabel) {
     label.type = "button";
     label.id = `journal-staff-${resource.id}-${day}`;
     label.setAttribute("popovertarget", `${label.id}-menu`);
-    label.setAttribute("aria-label", [t("График"), resource.title, dateLabel].filter(Boolean).join(" · "));
+    label.setAttribute("aria-label", [t("График"), resource.title, dateLabel].filter(Boolean).join(" "));
   }
   if (dateLabel) {
     label.classList.add("journal-week-staff-heading");
@@ -117,7 +117,6 @@ export const journalCalendar = {
     const interval = `${starts}–${ends}`;
     const card = document.createElement(key ? "button" : "div");
     card.className = "journal-calendar-break-card";
-    card.title = `${t("Перерыв")} · ${interval}`;
 
     const time = document.createElement("time");
     time.className = "journal-calendar-break-time";
@@ -131,7 +130,7 @@ export const journalCalendar = {
 
     if (key) {
       card.type = "button";
-      card.setAttribute("aria-label", card.title);
+      card.setAttribute("aria-label", `${label.textContent} ${interval}`);
       card.setAttribute("popovertarget", "journal-break-menu");
       card.addEventListener("click", () => {
         const menu = this.el.closest("#work-journal").querySelector("#journal-break-menu");
@@ -182,8 +181,8 @@ export const journalCalendar = {
     if (!group && !props.reservation) header.append(this.preview.button(event));
     const service = document.createElement("span");
     service.className = "journal-event-title";
-    service.textContent = group ? props.customer + " · " + props.label : props.service;
-    if (props.reservation) service.textContent += " · " + props.label;
+    service.textContent = group ? props.customer + " " + props.label : props.service;
+    if (props.reservation) service.textContent += " " + props.label;
     card.append(header, service);
     return {domNodes: [card]};
   },
@@ -320,7 +319,7 @@ export const journalCalendar = {
           }
           el.setAttribute("role", "button");
           const time = event.extendedProps.start.slice(11, 16);
-          el.setAttribute("aria-label", `${time} · ${event.title} · ${event.extendedProps.performer} · ${event.extendedProps.label}`);
+          el.setAttribute("aria-label", `${time} ${event.title} ${event.extendedProps.performer} ${event.extendedProps.label}`);
         },
         eventClick: ({event, jsEvent}) => {
           if (event.display !== "background" && !jsEvent.target.closest(".journal-booking-clock")) this.openEvent(event.id);

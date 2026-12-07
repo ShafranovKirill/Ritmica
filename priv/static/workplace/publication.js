@@ -1,7 +1,7 @@
 import {t} from "./translations.js";
 export const publicationForms = {
   mounted() {
-    this.el.open = window.matchMedia("(min-width: 741px)").matches;
+    this.el.querySelector("details").open = window.matchMedia("(min-width: 741px)").matches;
   }
 };
 

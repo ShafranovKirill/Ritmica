@@ -23,6 +23,5 @@
   .finance-table th, .finance-table td { padding: .65rem; }
 }
 .finance-actions { display: grid; gap: .65rem; }
-.finance-actions details[open] { padding-bottom: .65rem; }
 .finance-actions .finance-form { padding-top: .65rem; }
 .finance-actions summary { cursor: pointer; width: fit-content; }

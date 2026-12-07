@@ -172,7 +172,7 @@ export function installSidebar() {
       event.target.elements.return_to.value = location.pathname + location.search + location.hash;
     }
   });
-  const groupSelector = ".work-nav-group > details";
+  const groupSelector = ".work-nav-disclosure details";
   const directLink = ".work-nav-group > a.work-nav-item";
   const flyoutTrigger = groupSelector + " > summary, " + directLink;
   let flyout;
@@ -196,7 +196,7 @@ export function installSidebar() {
     if (flyout?.trigger === trigger) return true;
     closeFlyout();
     const details = trigger.closest("details");
-    const menu = details ? details.querySelector(":scope > .work-nav-children") : trigger.querySelector(".work-nav-label");
+    const menu = details ? details.closest(".work-nav-disclosure").querySelector(".work-nav-children") : trigger.querySelector(".work-nav-label");
     flyout = {details, menu, trigger, group: trigger.closest(".work-nav-group"), wasOpen: details?.open};
     if (details) details.open = true;
     menu.popover = "manual";
@@ -233,7 +233,7 @@ export function installSidebar() {
   window.addEventListener("resize", closeFlyout);
   window.addEventListener("phx:page-loading-start", closeFlyout);
   function closePreview(except) {
-    for (const details of document.querySelectorAll(".work-nav-group:not(.is-active) > details[open]")) {
+    for (const details of document.querySelectorAll(".work-nav-group:not(.is-active) .work-nav-disclosure details[open]")) {
       if (details !== except) details.open = false;
     }
   }
@@ -256,7 +256,7 @@ export function installSidebar() {
   document.addEventListener("click", event => {
     const button = event.target.closest("[data-sidebar-toggle]");
     const shell = event.target.closest(".work-shell");
-    const summary = event.target.closest(".work-nav-group > details > summary");
+    const summary = event.target.closest(".work-nav-disclosure details > summary");
     if (summary && showFlyout(summary)) {
       event.preventDefault();
       if (event.detail === 0) flyout.menu.querySelector("a[href],button")?.focus();

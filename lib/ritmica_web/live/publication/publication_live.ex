@@ -645,7 +645,7 @@ defmodule RitmicaWeb.PublicationLive do
         case Enum.find(link_options(catalog, key), fn {_, id} ->
                id != "" && to_string(id) == to_string(selected)
              end) do
-          {name, _} -> label <> " · " <> name
+          {name, _} -> label <> " " <> name
           nil -> label
         end
 

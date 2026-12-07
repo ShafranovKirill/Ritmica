@@ -43,15 +43,15 @@
         </div>
       </li>
     </ul>
-    <details
+    <RitmicaWeb.Disclosure.section
       :for={branch <- if(@mode == :settings, do: List.wrap(@data[:branch_profile]), else: [])}
       open
       class="admin-detail"
       id={"detail-branch-#{branch.id}"}
     >
-      <summary>
+      <:title>
         <strong>{branch.name}</strong><span>{branch.address || branch.time_zone}</span>
-      </summary>
+      </:title>
       <.editor
         :let={{values, errors}}
         id={"editor-branch-#{branch.id}"}
@@ -61,7 +61,7 @@
       >
         <.branch_fields branch={branch} values={values} errors={errors} default_zone={nil} />
       </.editor>
-    </details>
+    </RitmicaWeb.Disclosure.section>
     <RitmicaWeb.AdminFields.create_dialog :if={@mode == :network_branches && @params["add_branch"] == "1"} id="branch-create-dialog"
       title={gettext("Добавить филиал")} trigger="add_branch-trigger" close_path={RitmicaWeb.StudioLive.dialog_path(@data, @params)}>
       <.editor

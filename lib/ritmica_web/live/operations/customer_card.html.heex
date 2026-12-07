@@ -23,7 +23,7 @@
       <li :for={%{booking: visit, performer: performer, performer_id: performer_id, zone: zone} <- @data.visits.rows}>
         <div>
           <strong><RitmicaWeb.TableLinks.entity kind={:service} org={org} branch={visit.branch_id} id={visit.service_id} label={visit.terms["service_name"]} /></strong>
-          <br />{time(visit.starts_at, zone)} · <RitmicaWeb.TableLinks.entity kind={:staff} org={org} branch={visit.branch_id} id={performer_id} label={performer} /> · {booking_status(visit)}
+          <br />{time(visit.starts_at, zone)} <RitmicaWeb.TableLinks.entity kind={:staff} org={org} branch={visit.branch_id} id={performer_id} label={performer} /> {booking_status(visit)}
         </div>
         <.link
           navigate={visit_path(org.id, visit.id, client.id, @params)}
@@ -53,7 +53,7 @@
       <li :for={note <- @data.notes}>
         <div>
           <strong>{note.author || gettext("Сотрудник №%{note_author_id}", note_author_id: note.author_id)}</strong>
-          · {time(note.inserted_at, branch.time_zone)}
+          {time(note.inserted_at, branch.time_zone)}
           <p class="work-note-text">{note.body}</p>
         </div>
       </li>
@@ -88,7 +88,7 @@
       <p :if={@data.loyalty.entries == []} class="work-empty">{gettext("Начислений пока нет.")}</p>
       <ul class="ops-items">
         <li :for={entry <- Enum.reverse(@data.loyalty.entries)}>
-          <div><strong>+{entry.points}</strong> · {entry.reason}<br />{time(entry.inserted_at, branch.time_zone)}</div>
+          <div><strong>+{entry.points}</strong> {entry.reason}<br />{time(entry.inserted_at, branch.time_zone)}</div>
           <.link navigate={visit_path(org.id, entry.booking_id, client.id, @params)} class="work-inline-link">{gettext("К записи")}</.link>
         </li>
       </ul>
@@ -111,13 +111,13 @@
     <dl class="ops-facts">
       <dt>{gettext("Телефон")}</dt>
       <dd>
-        {client.phone} · {if client.phone_source == :verified,
+        {client.phone} {if client.phone_source == :verified,
           do: gettext("Подтверждён"),
           else: gettext("Введён вручную")}
       </dd>
       <dt>{gettext("Почта для уведомлений")}</dt>
       <dd>
-        {if @data.email, do: @data.email.address <> gettext(" · Подтверждён"), else: gettext("Не подключён")}
+        {if @data.email, do: @data.email.address <> gettext(" Подтверждён"), else: gettext("Не подключён")}
       </dd>
       <dt>{gettext("Согласие на письма с уведомлениями")}</dt>
       <dd>{if @data.email, do: gettext("Действует"), else: gettext("Нет действующего согласия")}</dd>
@@ -126,9 +126,9 @@
     <p :if={@data.consents == []}>{gettext("Согласия пока не зарегистрированы.")}</p>
     <ul :if={@data.consents != []} class="ops-items">
       <li :for={consent <- Enum.reverse(@data.consents)}>
-        <span>{consent_label(consent.purpose)} · {consent.policy_version}</span>
+        <span>{consent_label(consent.purpose)} {consent.policy_version}</span>
         <span>
-          {if consent.granted, do: gettext("Предоставлено"), else: gettext("Отозвано")} · {time(
+          {if consent.granted, do: gettext("Предоставлено"), else: gettext("Отозвано")} {time(
             consent.inserted_at,
             branch.time_zone
           )}

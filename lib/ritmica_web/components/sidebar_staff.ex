@@ -74,7 +74,7 @@ defmodule RitmicaWeb.SidebarStaff do
   def journal_actions(assigns) do
     ~H"""
     <SaladUI.Menu.menu class="journal-action-menu journal-staff-actions" id={@id <> "-menu"} popover="auto"
-      role="group" aria-label={gettext("График · ") <> @person.name}>
+      role="group" aria-label={gettext("График: ") <> @person.name}>
       <SaladUI.Menu.menu_group class="journal-action-group">
         <.action id={@id} person={@person} day={@day} target={@target} action="edit" label={gettext("Изменить рабочее время")} icon="clock" />
         <.action id={@id} person={@person} day={@day} target={@target} action="cancel" label={gettext("Отменить рабочий день")} icon="x" />

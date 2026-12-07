@@ -135,7 +135,7 @@
           {@date_error}
         </p>
         <div :if={@preview != []} id="group-date-preview">
-          <h3>{gettext("Даты занятий ·")} {@data.branch.time_zone}</h3>
+          <h3>{gettext("Даты занятий:")} {@data.branch.time_zone}</h3>
           <ul>
             <li :for={moment <- @preview}>{local(moment, @data.branch)}</li>
           </ul>

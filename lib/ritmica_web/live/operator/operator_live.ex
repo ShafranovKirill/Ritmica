@@ -442,12 +442,12 @@ defmodule RitmicaWeb.OperatorLive do
 
     ~H"""
     <.contact_field :for={field <- @primary} field={field} values={@values} errors={@errors} />
-    <details class="operator-extra" open={Enum.any?(@additional, fn {key, _, _} -> @errors[key] end)}>
-      <summary>{gettext("Дополнительные сведения")}</summary>
+    <RitmicaWeb.Disclosure.section class="operator-extra" open={Enum.any?(@additional, fn {key, _, _} -> @errors[key] end)}>
+      <:title>{gettext("Дополнительные сведения")}</:title>
       <div class="admin-stack">
         <.contact_field :for={field <- @additional} field={field} values={@values} errors={@errors} />
       </div>
-    </details>
+    </RitmicaWeb.Disclosure.section>
     """
   end
 

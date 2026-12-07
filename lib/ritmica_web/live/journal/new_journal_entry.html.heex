@@ -36,17 +36,17 @@
         <section :if={@mode == "book"} class="appointment-column appointment-middle" aria-label={gettext("Услуги и параметры записи")}>
           <div hidden={@panel != "services"} class="appointment-stack">
             <div class="appointment-statuses" role="group" aria-label={gettext("Статус записи")}>
-              <SaladUI.Button.button :for={{k,label,icon} <- statuses()} type="button" class="work-button work-outline" aria-pressed={@form["status"] == k}
+              <SaladUI.Button.button :for={{k,label,icon} <- statuses()} type="button" class="work-button work-outline" aria-pressed={to_string(@form["status"] == k)}
                 phx-click="status" phx-value-status={k} phx-target={@myself}><.glyph name={icon} />{label}</SaladUI.Button.button>
             </div>
             <.field name="entry[service_query]" label={gettext("Поиск по услугам")} value={@form["service_query"]} phx-debounce="150" />
-            <details :for={{category, items} <- grouped_services(assigns)} open class="appointment-service-group">
-              <summary>{category}</summary>
+            <RitmicaWeb.Disclosure.section :for={{category, items} <- grouped_services(assigns)} id={"appointment-category-#{Base.url_encode64(category, padding: false)}"} open class="appointment-service-group">
+              <:title>{category}</:title>
               <SaladUI.Label.label :for={{service, offer} <- items} class="booking-option">
                 <RitmicaWeb.WorkplaceControls.input type="radio" name="entry[service]" value={service.id} checked={@form["service"] == to_string(service.id)} />
                 <span><strong>{service.name}</strong><small>{duration_label(service.duration_minutes)}</small></span><span class="booking-price">{booking_price(offer.price_minor, offer.currency)}</span>
               </SaladUI.Label.label>
-            </details>
+            </RitmicaWeb.Disclosure.section>
             <p :if={grouped_services(assigns) == []} class="work-hint">{gettext("Услуги не найдены")}</p>
           </div>
           <header :if={@panel != "services"} class="appointment-panel-heading">
@@ -61,9 +61,9 @@
           <div hidden={@panel != "notifications"} class="appointment-stack">
             <div :if={!@consent} class="work-hint">
               {gettext("У клиента не найдены согласия для отправки уведомлений")}
-              <details class="appointment-help"><summary>{gettext("Как внести согласие · База знаний")}</summary>
+              <RitmicaWeb.Disclosure.section class="appointment-help"><:title>{gettext("Как внести согласие (база знаний)")}</:title>
                 <small>{gettext("Получите согласие клиента на сервисные уведомления и зарегистрируйте его в разделе согласий в карточке клиента.")}</small>
-              </details>
+              </RitmicaWeb.Disclosure.section>
             </div>
             <label><RitmicaWeb.WorkplaceControls.checkbox name="entry[confirmation]" value="true" checked={@form["confirmation"] == "true"} /> {gettext("Подтверждение записи")}</label>
             <small>{gettext("Канал подтверждения определяется настройками уведомлений филиала.")}</small>
@@ -72,7 +72,7 @@
             <.field type="select" label={gettext("Другие каналы")} name="entry[other_hours]" value={@form["other_hours"]} options={hour_options()} />
           </div>
           <ol :if={@panel == "history"} class="work-history">
-            <li :for={event <- Enum.reverse(@history)}><strong>{event.actor_name || gettext("Система")} · {history_label(event.kind)}</strong>
+            <li :for={event <- Enum.reverse(@history)}><strong>{event.actor_name || gettext("Система")} {history_label(event.kind)}</strong>
               <time>{format_local(event.inserted_at,@context.branch,"%d.%m.%Y %H:%M")}</time>
               <span :for={item <- history_snapshot(event,@context.visit)} :if={item}>{item}</span>
               <span :if={reason = history_reason(event)}>{reason}</span><span :if={value = history_value(event)}>{value}</span>

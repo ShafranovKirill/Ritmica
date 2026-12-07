@@ -40,14 +40,14 @@
       <p :if={!Enum.any?(@data.rules, &relevant?(&1, @data.day))} class="work-hint">
         {gettext("На выбранный день нет правил.")}
       </p>
-      <details
+      <RitmicaWeb.Disclosure.section
         :for={rule <- Enum.filter(@data.rules, &relevant?(&1, @data.day))}
         class="admin-detail"
         id={"detail-rule-#{rule.id}"}
       >
-        <summary>
-          <strong>{kind_label(rule.kind)}</strong><span>{date_label(rule)} <%= if rule.starts_at do %> · {hour(rule.starts_at)}–{hour(rule.ends_at)}<% end %></span>
-        </summary>
+        <:title>
+          <strong>{kind_label(rule.kind)}</strong><span>{date_label(rule)} <%= if rule.starts_at do %> {hour(rule.starts_at)}–{hour(rule.ends_at)}<% end %></span>
+        </:title>
         <.editor
           :let={{values, errors}}
           id={"editor-schedule-rule-#{rule.id}"}
@@ -57,9 +57,9 @@
         >
           <.schedule_fields rule={rule} day={nil} values={values} errors={errors} />
         </.editor>
-      </details>
-      <details class="admin-detail" id="detail-rule-new" open={@params["add_shift"] == "1"}>
-        <summary>{gettext("Добавить смену, перерыв или исключение")}</summary>
+      </RitmicaWeb.Disclosure.section>
+      <RitmicaWeb.Disclosure.section class="admin-detail" id="detail-rule-new" open={@params["add_shift"] == "1"}>
+        <:title>{gettext("Добавить смену, перерыв или исключение")}</:title>
         <.editor
           :let={{values, errors}}
           id="editor-schedule-rule-new"
@@ -69,7 +69,7 @@
         >
           <.schedule_fields rule={nil} day={@data.day} values={values} errors={errors} />
         </.editor>
-      </details>
+      </RitmicaWeb.Disclosure.section>
       <SaladUI.Button.button
         :if={@data.can_cancel && !@preview}
         variant="outline"
@@ -130,14 +130,14 @@
    role="region">
     <h2 id="shift-impact">{gettext("Последствия снятия смены")}</h2>
     <p>
-      {gettext("Индивидуальные визиты")} {@preview.summary["visit_count"]} {gettext("· Занятия")} {length(
+      {gettext("Индивидуальные визиты")} {@preview.summary["visit_count"]} {gettext(" Занятия")} {length(
         @preview.summary["sessions"]
-      )} {gettext("· Участники")} {@preview.summary["participant_count"]} {gettext("· Оплаты в обработке")} {@preview.summary[
+      )} {gettext(" Участники")} {@preview.summary["participant_count"]} {gettext(" Оплаты в обработке")} {@preview.summary[
         "pending_payment_count"
       ]}
     </p>
     <p :for={{state, currency, amount} <- amounts(@preview)}>
-      {payment_label(state)} · {money(amount)} {currency}
+      {payment_label(state)} {money(amount)} {currency}
     </p>
     <div :if={@preview.summary["bookings"] != []} class="admin-actions">
       <.link
@@ -199,7 +199,7 @@
   <SaladUI.Card.card :if={@data.progress} class="work-card admin-card admin-stack">
     <h2>{gettext("Ход операции №")}{@data.progress.cancellation.id}</h2>
     <p>
-      {@data.progress.cancellation.day} {gettext("· Оператор №")}{@data.progress.cancellation.actor_id}
+      {@data.progress.cancellation.day} {gettext(" Оператор №")}{@data.progress.cancellation.actor_id}
     </p>
     <p>
       {if @data.progress.cancellation.status == :done,
@@ -209,12 +209,12 @@
     <p :for={item <- @data.progress.items}>
       {if item.booking_id,
         do: gettext("Запись №%{item_booking_id}", item_booking_id: item.booking_id),
-        else: gettext("Занятие №%{item_session_id}", item_session_id: item.session_id)} · {if item.status == :done,
+        else: gettext("Занятие №%{item_session_id}", item_session_id: item.session_id)} {if item.status == :done,
         do: gettext("Отменено"),
         else: gettext("В очереди")}
     </p>
     <p :for={payment <- @data.progress.obligations["payments"] || []}>
-      {gettext("Запись №")}{payment["booking_id"]} · {payment_label(payment["payment"])}
+      {gettext("Запись №")}{payment["booking_id"]} {payment_label(payment["payment"])}
       <span :if={payment["refund"]}>{refund_text(payment)}</span>
     </p>
     <SaladUI.Button.button variant="outline" class="work-button work-outline" phx-click="retry">

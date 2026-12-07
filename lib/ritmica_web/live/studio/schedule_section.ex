@@ -287,7 +287,7 @@ defmodule RitmicaWeb.StudioLive.ScheduleSection do
   defp payment_label(_), do: gettext("Оплата")
 
   defp refund_text(payment) do
-    " · #{refund_label(payment["refund"])} #{money(payment["refund_minor"])} #{payment["currency"]}"
+    " #{refund_label(payment["refund"])} #{money(payment["refund_minor"])} #{payment["currency"]}"
   end
 
   defp refund_label("succeeded"), do: gettext("Возвращено")

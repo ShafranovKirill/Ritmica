@@ -149,7 +149,7 @@ export class JournalSlotPicker {
     button.dataset.staff = staff;
     button.dataset.start = start;
     const person = this.getData().resources.find(item => String(item.id) === staff);
-    button.textContent = `${t("Выбрать время")} · ${person?.title ?? ""} · ${start.slice(8,10)}.${start.slice(5,7)} · ${choices[0].slice(11,16)}–${end.slice(11,16)}`;
+    button.textContent = `${t("Выбрать время")} ${person?.title ?? ""} ${start.slice(8,10)}.${start.slice(5,7)} ${choices[0].slice(11,16)}–${end.slice(11,16)}`;
     button.onclick = event => {
       event.stopPropagation();
       this.showMenu(staff, choices[0], button, null, choices);

@@ -354,7 +354,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
              Ritmica.Bookings.complete(actor, org, "growth-complete", discounted, "visited")
 
     assert {:ok, receipt, html} = live(conn, "/admin/organizations/#{org}/visits/#{discounted}")
-    assert html =~ "Постоянным · 10%"
+    assert html =~ "Постоянным (10%)"
 
     assert render_submit(
              form(receipt, "#visit-bonus-#{discounted}-form", %{

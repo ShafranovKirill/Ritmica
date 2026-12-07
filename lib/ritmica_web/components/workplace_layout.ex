@@ -12,7 +12,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="csrf-token" content={Plug.CSRFProtection.get_csrf_token()} />
         <meta :if={Ritmica.Gettext.locale() == "en"} name="workplace-messages" content={Jason.encode!(RitmicaWeb.BrowserTranslations.messages())} />
-        <title>{gettext("Рабочий кабинет · Ritmica")}</title>
+        <title>{gettext("Рабочий кабинет — Ritmica")}</title>
         <script src="/work-assets/vendor/theme.js"></script>
         <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-icon.svg" />
         <link rel="stylesheet" href="/work-assets/workplace.css" />
@@ -180,7 +180,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="referrer" content="no-referrer" />
-        <title>{gettext("Рабочий вход · Ritmica")}</title>
+        <title>{gettext("Рабочий вход — Ritmica")}</title>
         <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-icon.svg" />
         <link rel="stylesheet" href="/work-assets/workplace.css" />
         <RitmicaWeb.WorkplaceControls.focus_assets />

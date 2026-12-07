@@ -173,51 +173,51 @@ defmodule RitmicaWeb.VisitFinance do
           </div>
           <FinanceLive.checkout_link checkout={entry.checkout} />
           <p :for={refund <- entry.refunds} class="work-hint">
-            {gettext("Возврат ·")} {FinanceLive.label(refund.status)} · {booking_price(refund.amount_minor, currency)}
+            {gettext("Возврат:")} {FinanceLive.label(refund.status)} {booking_price(refund.amount_minor, currency)}
           </p>
           <p :if={entry.decision && entry.decision.status == :review} class="work-hint">
-            {gettext("Ожидает решения · предложено вернуть")} {booking_price(entry.decision.suggested_minor, currency)}
+            {gettext("Ожидает решения. Предложено вернуть")} {booking_price(entry.decision.suggested_minor, currency)}
           </p>
           <.link :if={item.refunds && entry.refundable_minor > 0}
             navigate={FinanceLive.path(@org, :payments, item.booking.branch_id, %{"detail" => entry.payment.id, "op" => @key})}
             data-visit-exit class="work-inline-link">{gettext("Оформить возврат")}</.link>
         </div>
         <div :if={open_to_charge?(item)} class="finance-actions">
-          <details>
-            <summary class="work-button work-outline">{gettext("Оплата на месте")}</summary>
+          <RitmicaWeb.Disclosure.section trigger_class="work-button work-outline">
+            <:title>{gettext("Оплата на месте")}</:title>
             <form id="visit-finance-cash" class="finance-form" phx-submit="cash" phx-target={@myself}>
               <p class="work-hint">{gettext("Принять")} {booking_price(item.balance, currency)}</p>
               <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Подтвердить приём")}</SaladUI.Button.button>
             </form>
-          </details>
-          <details :if={item.stores != []}>
-            <summary class="work-button work-outline">{gettext("Создать ссылку")}</summary>
+          </RitmicaWeb.Disclosure.section>
+          <RitmicaWeb.Disclosure.section :if={item.stores != []} trigger_class="work-button work-outline">
+            <:title>{gettext("Создать ссылку")}</:title>
             <form id="visit-finance-link" class="finance-form" phx-submit="link" phx-target={@myself}>
               <p class="work-hint">{gettext("К оплате")} {booking_price(item.balance, currency)}</p>
               <.field label={gettext("Магазин продавца")} name="values[store]" type="select" value={@draft["store"]}
-                options={Enum.map(item.stores, &{"#{&1.provider} · №#{&1.account_ref}", &1.id})} required />
+                options={Enum.map(item.stores, &{"#{&1.provider}, №#{&1.account_ref}", &1.id})} required />
               <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Создаём…")}>{gettext("Создать ссылку")}</SaladUI.Button.button>
             </form>
-          </details>
+          </RitmicaWeb.Disclosure.section>
         </div>
         <div :if={open_to_cover?(item)} class="finance-actions">
-          <details :if={item.passes != []}>
-            <summary class="work-button work-outline">{gettext("Применить абонемент")}</summary>
+          <RitmicaWeb.Disclosure.section :if={item.passes != []} trigger_class="work-button work-outline">
+            <:title>{gettext("Применить абонемент")}</:title>
             <form id="visit-finance-pass" class="finance-form" phx-submit="apply-pass" phx-target={@myself}>
-              <.field name="values[pass]" label={gettext("Абонемент · остаток после резерва")} type="select" value={@draft["pass"]}
-                options={Enum.map(item.passes, &{gettext("№%{value1} · %{value2} из %{value3}", value1: &1.id, value2: &1.available - 1, value3: &1.total), &1.id})} required />
+              <.field name="values[pass]" label={gettext("Абонемент, остаток после резерва")} type="select" value={@draft["pass"]}
+                options={Enum.map(item.passes, &{gettext("№%{value1}, %{value2} из %{value3}", value1: &1.id, value2: &1.available - 1, value3: &1.total), &1.id})} required />
               <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Резервируем…")}>{gettext("Подтвердить резерв")}</SaladUI.Button.button>
             </form>
-          </details>
-          <details :if={item.cards != []}>
-            <summary class="work-button work-outline">{gettext("Применить сертификат")}</summary>
+          </RitmicaWeb.Disclosure.section>
+          <RitmicaWeb.Disclosure.section :if={item.cards != []} trigger_class="work-button work-outline">
+            <:title>{gettext("Применить сертификат")}</:title>
             <form id="visit-finance-certificate" class="finance-form" phx-submit="apply-certificate" phx-target={@myself}>
-              <.field name="values[card]" label={gettext("Сертификат · доступный остаток")} type="select" value={@draft["card"]}
-                options={Enum.map(item.cards, &{"№#{&1.id} · #{booking_price(&1.available_minor, currency)}", &1.id})} required />
+              <.field name="values[card]" label={gettext("Сертификат, доступный остаток")} type="select" value={@draft["card"]}
+                options={Enum.map(item.cards, &{"№#{&1.id}, #{booking_price(&1.available_minor, currency)}", &1.id})} required />
               <.field name="values[credit]" label={gettext("Сумма зачёта, %{currency}", currency: currency)} inputmode="decimal" value={@draft["credit"]} required />
               <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Применяем…")}>{gettext("Подтвердить зачёт")}</SaladUI.Button.button>
             </form>
-          </details>
+          </RitmicaWeb.Disclosure.section>
         </div>
       </section>
     </div>

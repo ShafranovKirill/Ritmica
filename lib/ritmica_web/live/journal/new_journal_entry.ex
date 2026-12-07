@@ -660,14 +660,14 @@ defmodule RitmicaWeb.NewJournalEntry do
         <div :if={@field == "color"} class="appointment-stack">
           <.field type="select" name="entry[color]" label={gettext("Цвет записи")} value={@form["color"]}
             options={[{gettext("По умолчанию"),"default"},{gettext("Светло-бирюзовый"),"#9bded7"},{gettext("Розовый"),"#e7b4cb"},{gettext("Голубой"),"#9fbff3"},{gettext("Песочный"),"#ecd8a7"},{gettext("Сиреневый"),"#c7b4e8"}]} />
-          <details :if={@form["color"] == "default"} class="appointment-help">
-            <summary>{gettext("Цвет задан по правилу окрашивания")}</summary>
+          <RitmicaWeb.Disclosure.section :if={@form["color"] == "default"} class="appointment-help">
+            <:title>{gettext("Цвет задан по правилу окрашивания")}</:title>
             <small>{gettext("Правило выбирается в журнале в разделе «Цвет карточек».")} {case @color_mode do
               "performer" -> gettext("По сотруднику")
               "service" -> gettext("По услуге")
               _ -> gettext("По статусу")
             end}</small>
-          </details>
+          </RitmicaWeb.Disclosure.section>
         </div>
       </div>
       <SaladUI.Button.button type="button" class="work-button appointment-pin" aria-label={if @pinned, do: gettext("Открепить поле"), else: gettext("Закрепить поле")}

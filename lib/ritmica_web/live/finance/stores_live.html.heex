@@ -31,7 +31,7 @@
             </div>
             <p :if={@data.stores == []} class="work-empty">{gettext("Магазины ещё не подключены.")}</p>
             <div :for={store <- @data.stores} class="finance-line">
-              <span><strong>{store.provider} · №{store.account_ref}</strong><small>{if store.mode == :test, do: gettext("Тестовый"), else: gettext("Рабочий")}</small></span>
+              <span><strong>{store.provider} №{store.account_ref}</strong><small>{if store.mode == :test, do: gettext("Тестовый"), else: gettext("Рабочий")}</small></span>
               <SaladUI.Badge.badge class="work-badge">{if store.active, do: gettext("Активен"), else: gettext("Отключён")}</SaladUI.Badge.badge>
               <SaladUI.Button.button type="button" phx-click="activate-store" phx-value-id={store.id}
                 phx-value-active={to_string(!store.active)} class="work-button work-outline">

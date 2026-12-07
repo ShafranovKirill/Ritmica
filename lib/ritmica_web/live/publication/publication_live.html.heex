@@ -35,11 +35,11 @@
           <% section = tab(@data, @tab, @live_action)
              adjacent_preview = @data.editor && @data.page && section in ~w(scenario layout fields login theme) %>
           <SaladUI.Card.card class="work-card admin-card admin-stack publication-form-picker" aria-label={gettext("Формы записи")} role="region">
-            <details :if={@data.forms != []} id={"publication-form-list-#{@data.form_id}"} class="admin-detail" phx-hook="PublicationForms" data-copy-group>
-              <summary>
+            <RitmicaWeb.Disclosure.section :if={@data.forms != []} id={"publication-form-list-#{@data.form_id}"} class="admin-detail" phx-hook="PublicationForms" data-copy-group>
+              <:title>
                 <span>{gettext("Формы")} <span class="work-hint">({length(@data.forms)})</span></span>
-                <strong :if={@data.page} class="publication-current-form">{@data.page.name} · {form_type(@data.page.content)}</strong>
-              </summary>
+                <strong :if={@data.page} class="publication-current-form">{@data.page.name} {form_type(@data.page.content)}</strong>
+              </:title>
               <ul class="publication-forms">
                 <li :for={form <- @data.forms} class="publication-form-row" data-current={to_string(@data.form_id == form.id)}>
                   <div class="publication-form-description">
@@ -47,7 +47,7 @@
                       aria-current={if @data.form_id == form.id, do: "page"} class="work-inline-link">
                       {form.name}
                     </.link>
-                    <span class="work-hint">{form_type(form.content)} · {form_branches(form, @data.branches)}</span>
+                    <span class="work-hint">{form_type(form.content)} {form_branches(form, @data.branches)}</span>
                     <SaladUI.Input.input :if={form.url} id={"publication-form-url-#{form.id}"} class="publication-form-address"
                       aria-label={gettext("Адрес формы «%{form_name}»", form_name: form.name)} title={form.url} readonly value={form.url} />
                   </div>
@@ -62,10 +62,10 @@
                 </li>
               </ul>
               <p class="work-hint publication-copy-status" role="status" data-copy-feedback></p>
-            </details>
+            </RitmicaWeb.Disclosure.section>
             <p :if={@data.forms == []} class="work-hint">{gettext("Пока нет доступных форм.")}</p>
-            <details :if={@data.can_create} id="publication-new-form" class="admin-detail">
-              <summary>{gettext("Создать форму")}</summary>
+            <RitmicaWeb.Disclosure.section :if={@data.can_create} id="publication-new-form" class="admin-detail">
+              <:title>{gettext("Создать форму")}</:title>
               <form :if={!@creating} id="publication-choose-type" phx-submit="choose-form-type" class="admin-stack">
                 <fieldset class="publication-choices">
                   <legend>{gettext("Какую форму записи создать?")}</legend>
@@ -101,7 +101,7 @@
                   <SaladUI.Button.button class="work-button work-primary">{gettext("Создать черновик")}</SaladUI.Button.button>
                 </div>
               </form>
-            </details>
+            </RitmicaWeb.Disclosure.section>
           </SaladUI.Card.card>
           <nav
             :if={@data.editor && @data.page}
@@ -137,7 +137,7 @@
             <p :if={assigns[:address_check]} role="status">{assigns[:address_check]}</p>
             <p :if={@data.org.requested_site_slug} class="work-hint">{gettext("Запрошен адрес https://")}{@data.org.requested_site_slug}.{SiteAddresses.public_domain()}</p>
             <SaladUI.Card.card :for={address <- @data.addresses} class="admin-detail admin-card admin-stack" role="article">
-              <strong>{address.host}<span :if={address.primary}> {gettext("· Основной")}</span></strong>
+              <strong>{address.host}<span :if={address.primary}> {gettext(" Основной")}</span></strong>
               <dl class="publication-checks">
                 <div :for={{label, status} <- [{gettext("Владение"), address.ownership}, {"DNS", address.dns}, {"HTTPS", address.https}]}>
                   <dt>{label}</dt><dd>{SiteAddresses.status_label(status)}</dd>
@@ -189,20 +189,20 @@
                 <SaladUI.Label.label :for={branch <- @data.branches}>
                   <RitmicaWeb.WorkplaceControls.checkbox name="settings[branch_ids][]" value={branch.id}
                     checked={to_string(branch.id) in @values["branch_ids"]} />
-                  {branch.name}<span :if={branch.address}> · {branch.address}</span>
+                  {branch.name}<span :if={branch.address}> {branch.address}</span>
                 </SaladUI.Label.label>
                 <p class="work-hint">{gettext("Без выбора доступны все филиалы.")}</p>
               </fieldset>
               <p :if={@values["form_type"] == "classic"} class="work-hint">
-                {gettext("Индивидуальная запись · услуга или специалист → время.")}
+                {gettext("Индивидуальная запись: услуга или специалист → время.")}
               </p>
               <div hidden={@values["form_type"] != "custom"} class="admin-stack">
                 <% conditional = @values["conditional"] %>
                 <.field name="settings[conditional][kind]" label={gettext("Вид записи")} type="select"
                   value={conditional["kind"]}
                   options={[{gettext("Индивидуальная"), "individual"}, {gettext("Групповая"), "group"}, {gettext("Смешанная"), "mixed"}]} />
-                <details id="publication-group-settings" class="admin-detail">
-                  <summary>{gettext("Группы, абонементы и предоплата")}</summary>
+                <RitmicaWeb.Disclosure.section id="publication-group-settings" class="admin-detail">
+                  <:title>{gettext("Группы, абонементы и предоплата")}</:title>
                   <div class="admin-form-grid">
                   <.field name="settings[conditional][group_layout]" label={gettext("Расписание групп")} type="select"
                     value={conditional["group_layout"]}
@@ -222,16 +222,16 @@
                   <p class="work-hint">{gettext("Предоплата применяется по действующим правилам услуги и магазина.")}</p>
                   <p :for={policy <- @data.payment_policies} class="work-hint">
                     {Enum.find_value(@data.services, fn {name, id} -> if id == policy.service_id, do: name end)}
-                    · {if policy.available, do: gettext("полная предоплата"), else: gettext("платёжный магазин недоступен")}
+                    {if policy.available, do: gettext("полная предоплата"), else: gettext("платёжный магазин недоступен")}
                   </p>
                   </div>
-                </details>
+                </RitmicaWeb.Disclosure.section>
                 <% individual = @values["individual"] %>
                 <.field name="settings[individual][format]" label={gettext("Формат")} type="select"
                   value={individual["format"]}
                   options={[{gettext("Меню"), "menu"}, {gettext("Пошаговый"), "steps"}, {gettext("Короткий пошаговый"), "short"}]} />
-                <details :if={length(@data.branches) > 1}>
-                  <summary>{gettext("Список и карта филиалов")}</summary>
+                <RitmicaWeb.Disclosure.section :if={length(@data.branches) > 1}>
+                  <:title>{gettext("Список и карта филиалов")}</:title>
                   <.field name="settings[individual][branch_view]" label={gettext("Первый вид выбора филиала")} type="select"
                     value={individual["branch_view"] || "list"} options={[{gettext("Список"), "list"}, {gettext("Карта"), "map"}]} />
                   <p class="work-hint">{gettext("Укажите координаты каждого филиала формы, чтобы посетители могли открыть карту.")}</p>
@@ -244,16 +244,16 @@
                     <.field name={input <> "[lon]"} label={gettext("Долгота")} inputmode="decimal"
                       value={get_in(individual, ["branch_locations", key, "lon"])} />
                   </fieldset>
-                </details>
+                </RitmicaWeb.Disclosure.section>
                 <ol id="individual-booking-steps" class="admin-stack" phx-hook="BookingStepOrder">
                   <li :for={{step, position} <- Enum.with_index(if individual["format"] == "short", do: IndividualScenario.steps(), else: individual["order"])}
                       id={"publication-order-#{step}"} data-step={step} draggable={to_string(individual["format"] != "short")} class="admin-card admin-stack">
                     <div class="publication-step-row">
-                    <details id={"publication-step-#{step}"} class="admin-detail">
-                      <summary>
+                    <RitmicaWeb.Disclosure.section id={"publication-step-#{step}"} class="admin-detail">
+                      <:title>
                         <span>{position + 1}. <strong>{individual["labels"][step]}</strong></span>
                         <small class="work-hint">{step_choice(step, individual, @data.scenario_catalog)}</small>
-                      </summary>
+                      </:title>
                       <.field name={"settings[individual][labels][#{step}]"}
                         label={IndividualScenario.step_label(step)} value={individual["labels"][step]} maxlength="80" required phx-debounce="250" />
                     <div :if={step == "service"} class="admin-form-grid">
@@ -276,7 +276,7 @@
                       <.field name="settings[individual][performer_caption]" label={gettext("Подпись под именем")} type="select"
                         value={individual["performer_caption"]} options={[{gettext("Специализация"), "specialization"}, {gettext("Должность"), "position"}]} />
                     </div>
-                    </details>
+                    </RitmicaWeb.Disclosure.section>
                     <div :if={individual["format"] != "short"} class="publication-step-buttons">
                       <input type="hidden" name="settings[individual][order][]" value={step} />
                       <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="move-booking-step"
@@ -314,8 +314,8 @@
                     {name}
                   </SaladUI.Label.label>
                 </fieldset>
-                <details :if={length(@data.branches) > 1}>
-                  <summary>{gettext("Подбор «Любой специалист» в отдельных филиалах")}</summary>
+                <RitmicaWeb.Disclosure.section :if={length(@data.branches) > 1}>
+                  <:title>{gettext("Подбор «Любой специалист» в отдельных филиалах")}</:title>
                   <fieldset :for={branch <- @data.branches} class="admin-form-grid">
                     <legend>{branch.name}</legend>
                     <% key = to_string(branch.id)
@@ -328,7 +328,7 @@
                       {gettext("Исключить")} {name}
                     </SaladUI.Label.label>
                   </fieldset>
-                </details>
+                </RitmicaWeb.Disclosure.section>
                 <section class="admin-stack" aria-labelledby="individual-target-links">
                   <h3 id="individual-target-links">{gettext("Целевые ссылки")}</h3>
                   <SaladUI.Card.card :for={{target, index} <- Enum.with_index(individual["links"])} class="admin-card admin-stack">
@@ -577,7 +577,7 @@
                 <small class="work-hint" id={"brand-#{key}-hint"}>
                   <span id={"brand-#{key}-count"}>{String.length(@values[key] || "")} / {limit}</span>
                   <span :if={@values[key] == previous[key] && Ritmica.Publication.Branding.legacy_text?(key, previous[key])}>
-                    {gettext("· Ранее сохранённый текст превышает лимит. При изменении сократите его до")} {limit} {gettext("знаков.")}
+                    {gettext(" Ранее сохранённый текст превышает лимит. При изменении сократите его до")} {limit} {gettext("знаков.")}
                   </span>
                 </small>
               </div>
@@ -622,7 +622,7 @@
                 <SaladUI.Label.label class="work-field">
                   <span>{gettext("Логотип")}</span>
                   <.live_file_input upload={@uploads.logo} disabled={!is_nil(@media_task) || !is_nil(@crop)} aria-describedby="booking-logo-hint" />
-                  <small class="work-hint" id="booking-logo-hint">{gettext("Квадратный PNG, JPEG или WebP · от 128 × 128 px · до 4 МиБ")}</small>
+                  <small class="work-hint" id="booking-logo-hint">{gettext("Квадратный PNG, JPEG или WebP, от 128 × 128 px, до 4 МиБ")}</small>
                 </SaladUI.Label.label>
                 <p :if={@logo_error} class="admin-error" role="alert">{@logo_error}</p>
                 <p :if={match?({:booking_media, _, "logo"}, @media_task)} role="status">{gettext("Обработка логотипа…")}</p>
@@ -842,7 +842,7 @@
               <ul :if={@data.editor && IndividualScenario.active(@data.published.content)}>
                 <li :for={{key, target} <- Enum.sort(@data.published.content["individual"]["links"])}>
                   <a href={@data.published.url <> "/l/" <> key} target="_blank" rel="noopener">{key}</a>
-                  <span>{if target["mode"] == "fixed", do: gettext(" · Только этот вариант"), else: gettext(" · Предвыбор")}</span>
+                  <span>{if target["mode"] == "fixed", do: gettext(" Только этот вариант"), else: gettext(" Предвыбор")}</span>
                   <SaladUI.Button.button type="button" class="work-button work-outline" data-copy-field={"target-booking-" <> key}>{gettext("Скопировать")}</SaladUI.Button.button>
                   <SaladUI.Input.input id={"target-booking-" <> key} aria-label={gettext("Ссылка ") <> key} readonly value={@data.published.url <> "/l/" <> key} />
                 </li>
@@ -886,12 +886,12 @@
                 <.field :if={@embed == "modal" && @placement["trigger"] != "custom"} name="corner" label={gettext("Положение кнопки")} type="select" value={@placement["corner"]} options={[{gettext("Справа снизу"), "bottom-right"}, {gettext("Слева снизу"), "bottom-left"}, {gettext("Справа сверху"), "top-right"}, {gettext("Слева сверху"), "top-left"}]} />
                 <.field :if={@embed == "modal"} name="panel" label={gettext("Сторона панели")} type="select" value={@placement["panel"]} options={[{gettext("Справа"), "right"}, {gettext("Слева"), "left"}]} />
                 <.field :if={@embed == "modal"} name="motion" label={gettext("Анимация")} type="select" value={@placement["motion"]} options={[{gettext("Выключена"), "off"}, {gettext("Включена"), "on"}]} />
-                <details>
-                  <summary>{gettext("Метки кампании")}</summary>
+                <RitmicaWeb.Disclosure.section>
+                  <:title>{gettext("Метки кампании")}</:title>
                   <div class="admin-form-grid">
                     <.field :for={key <- ~w(utm_source utm_medium utm_campaign utm_content utm_term campaign_id)} name={key} label={key} maxlength={if key == "campaign_id", do: 18, else: 80} value={@placement[key]} />
                   </div>
-                </details>
+                </RitmicaWeb.Disclosure.section>
               </form>
               <% url = placement_link(@data.published.url, @selection, @placement) %>
               <SaladUI.Label.label class="work-field">
@@ -931,8 +931,8 @@
                 </SaladUI.Button.button>
               </div>
               <p class="work-hint" role="status" data-copy-feedback></p>
-              <details :if={@funnel} id="publication-funnel">
-                <summary>{gettext("Воронка записи за 30 дней")}</summary>
+              <RitmicaWeb.Disclosure.section :if={@funnel} id="publication-funnel">
+                <:title>{gettext("Воронка записи за 30 дней")}</:title>
                 <p :if={@funnel == []}>{gettext("Пока нет событий с согласием на аналитику.")}</p>
                 <RitmicaWeb.DataTable.table :if={@funnel != []} class="admin-table">
                   <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Версия")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Источник")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Целевая ссылка")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Шаг")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Количество")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
@@ -943,9 +943,9 @@
                     </SaladUI.Table.table_row>
                   </SaladUI.Table.table_body>
                 </RitmicaWeb.DataTable.table>
-              </details>
-              <details :if={@data.editor && @embed in ~w(inline modal)}>
-                <summary>{gettext("Предпросмотр виджета")}</summary>
+              </RitmicaWeb.Disclosure.section>
+              <RitmicaWeb.Disclosure.section :if={@data.editor && @embed in ~w(inline modal)}>
+                <:title>{gettext("Предпросмотр виджета")}</:title>
                 <BookingAppearance.preview
                   org={@data.org.id}
                   role={@live_action}
@@ -954,7 +954,7 @@
                   name={@data.published.name}
                   options={@selection |> Map.merge(Map.take(@placement, ~w(panel language))) |> Map.put("container", @embed)}
                 />
-              </details>
+              </RitmicaWeb.Disclosure.section>
             </div>
           </SaladUI.Card.card>
             </div>

@@ -14,7 +14,7 @@
   <% duration = DateTime.diff(@visit.ends_at, @visit.starts_at, :minute) %>
   <header class="work-sheet-heading saved-visit-heading">
     <div>
-      <p class="work-context-caption">{@organization.name} · {@branch_name}</p>
+      <p class="work-context-caption">{@organization.name} {@branch_name}</p>
       <h2 id="visit-title">{gettext("Запись №")}{@visit.id}</h2>
     </div>
     <.link
@@ -56,7 +56,7 @@
             {Calendar.strftime(@visit.starts_at, "%H:%M")}–{Calendar.strftime(
               @visit.ends_at,
               "%H:%M"
-            )} <small>· {duration} {gettext("мин")}</small>
+            )} <small> {duration} {gettext("мин")}</small>
           </dd>
         </div>
       </dl>
@@ -110,7 +110,7 @@
           <dt>{gettext("Исходная цена")}</dt>
           <dd>{RitmicaWeb.AdminFields.booking_price(@visit.discount["base_minor"], @visit.currency)}</dd>
           <dt>{gettext("Применённые скидки")}</dt>
-          <dd>{Enum.map_join(@visit.discount["rules"], ", ", &"#{&1["name"]} · #{&1["percent"]}%")}</dd>
+          <dd>{Enum.map_join(@visit.discount["rules"], ", ", &"#{&1["name"]} (#{&1["percent"]}%)")}</dd>
         </dl>
       </section>
       <.live_component

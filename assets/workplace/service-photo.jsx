@@ -13,7 +13,7 @@ function metadata(url, unit) {
   const encoded = url.slice(offset + 1);
   const bytes = Math.floor(encoded.length * .75) - (encoded.match(/=*$/)[0].length);
   return url.slice(6, url.indexOf(";")).split("/").pop().toUpperCase() +
-    " · " + Math.ceil(bytes / 1024) + " " + unit;
+    " " + Math.ceil(bytes / 1024) + " " + unit;
 }
 
 function Thumbnail({src}) {

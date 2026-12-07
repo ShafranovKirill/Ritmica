@@ -142,7 +142,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert has_element?(
              picker,
              "[data-field-name=time_zone] [aria-selected=true]",
-             "GMT+05:00 · Екатеринбург"
+             "GMT+05:00 (Екатеринбург)"
            )
 
     render_click(element(picker, "button", "Все часовые пояса"))

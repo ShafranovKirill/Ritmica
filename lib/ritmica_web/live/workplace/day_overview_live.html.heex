@@ -99,7 +99,7 @@
                     <.link navigate={operation_path(scope, :waitlist, %{"entry" => entry.id, "day" => scope.day})} class="work-inline-link">
                       {entry.customer}
                     </.link>
-                    <p>{entry.service} · {entry.performer_name}</p>
+                    <p>{entry.service} {entry.performer_name}</p>
                   </div>
                 </li>
               </:rows>

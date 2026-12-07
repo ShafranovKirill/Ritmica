@@ -34,7 +34,7 @@ defmodule RitmicaDemo.Sorella do
     unless Repo.get_by(Organization, slug: @slug) do
       {:ok, org} =
         Organizations.create(operator, @slug, %{name: "Sorella Space", slug: @slug}, %{
-          name: "Sorella Space · Орёл",
+          name: "Sorella Space в Орле",
           time_zone: "Europe/Moscow"
         })
 

@@ -7,7 +7,7 @@
       id="wait-entry-picker"
       class="work-card admin-card admin-stack"
     >
-      <h2>{entry.customer} · {entry.service}</h2>
+      <h2>{entry.customer} {entry.service}</h2>
       <RitmicaWeb.FilterBar.form id="find-entry-slots" phx-submit="find-entry-slots" phx-target={@myself}>
         <.field
           type="date"
@@ -29,7 +29,7 @@
           <legend>{gettext("Доступное время")}</legend>
           <SaladUI.Label.label :for={slot <- @slots}>
             <RitmicaWeb.WorkplaceControls.input name="slot" type="radio" value={slot_key(slot)} required />
-            {time(slot.starts_at, branch.time_zone)} · {slot.performer_name}
+            {time(slot.starts_at, branch.time_zone)} {slot.performer_name}
           </SaladUI.Label.label>
         </fieldset>
         <p :if={match?({:ok, _}, @data.recipient)} class="work-hint">
@@ -96,14 +96,14 @@
         class="work-card admin-card admin-stack"
       >
         <fieldset class="ops-slot-list">
-          <legend>{gettext("Свободные окна · выбрано")} {length(@selection)} {gettext("из 20")}</legend>
+          <legend>{gettext("Свободные окна, выбрано")} {length(@selection)} {gettext("из 20")}</legend>
           <SaladUI.Label.label :for={slot <- @slots}>
             <RitmicaWeb.WorkplaceControls.checkbox
               name="slots[]"
               value={slot_key(slot)}
               checked={slot_key(slot) in @selection}
             />
-            {time(slot.starts_at, branch.time_zone)} · {slot.performer_name}
+            {time(slot.starts_at, branch.time_zone)} {slot.performer_name}
           </SaladUI.Label.label>
         </fieldset>
         <.field

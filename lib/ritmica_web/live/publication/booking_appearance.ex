@@ -38,7 +38,7 @@ defmodule RitmicaWeb.BookingAppearance do
             <SaladUI.Label.label class="work-field">
               <span>{if settings, do: gettext("Заменить фотографию"), else: gettext("Загрузить фотографию")}</span>
               <.live_file_input upload={@uploads[kind]} disabled={@processing || !is_nil(@crop)} />
-              <small>{gettext("JPEG, PNG или WebP · от 640 × 360 · до 12 МиБ")}</small>
+              <small>{gettext("JPEG, PNG или WebP, от 640 × 360, до 12 МиБ")}</small>
             </SaladUI.Label.label>
             <p :for={problem <- upload_errors(@uploads[kind])} class="admin-error" role="alert">{error(problem)}</p>
             <div :for={entry <- @uploads[kind].entries} class="admin-actions">
@@ -160,8 +160,8 @@ defmodule RitmicaWeb.BookingAppearance do
     <section class="admin-stack">
       <p :if={!@editor} class="work-hint">
         {@name}
-        <span :if={@revision}> {gettext("· Ревизия")} {@revision}</span>
-        <span :if={@saved_at}> · {Calendar.strftime(@saved_at, "%d.%m.%Y %H:%M")} UTC</span>
+        <span :if={@revision}> {gettext(" Ревизия")} {@revision}</span>
+        <span :if={@saved_at}> {Calendar.strftime(@saved_at, "%d.%m.%Y %H:%M")} UTC</span>
       </p>
       <form :if={@controls} id="booking-preview-options" phx-change="preview-options" class="admin-form-grid">
         <RitmicaWeb.SelectField.select id="booking-appearance-container" name="container" label={gettext("Контейнер")}>
@@ -172,8 +172,8 @@ defmodule RitmicaWeb.BookingAppearance do
             <:option value="left" selected={@options["panel"] == "left"} label={gettext("Слева")} />
           </RitmicaWeb.SelectField.select>
         <RitmicaWeb.SelectField.select :if={@mode == "modal"} id="booking-appearance-viewport" name="viewport" label={gettext("Размер площадки")}>
-            <:option value="desktop" selected={@options["viewport"] != "phone"} label={gettext("Компьютер · 1440 × 900")} />
-            <:option value="phone" selected={@options["viewport"] == "phone"} label={gettext("Телефон · 390 × 844")} />
+            <:option value="desktop" selected={@options["viewport"] != "phone"} label={gettext("Компьютер, 1440 × 900")} />
+            <:option value="phone" selected={@options["viewport"] == "phone"} label={gettext("Телефон, 390 × 844")} />
           </RitmicaWeb.SelectField.select>
         <RitmicaWeb.SelectField.select id="booking-appearance-language" name="language" label={gettext("Язык")}>
             <:option value="" label={gettext("Основной язык формы")} />
@@ -198,7 +198,7 @@ defmodule RitmicaWeb.BookingAppearance do
           <iframe
             src={@source}
             height={if @editor, do: 600, else: @height}
-            title={gettext("Предпросмотр · %{name}", name: @name)}
+            title={gettext("Предпросмотр, %{name}", name: @name)}
             sandbox="allow-scripts allow-same-origin allow-forms"
             referrerpolicy="no-referrer"
           />

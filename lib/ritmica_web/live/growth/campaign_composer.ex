@@ -32,7 +32,7 @@ defmodule RitmicaWeb.GrowthLive.CampaignComposer do
       </form>
       <SaladUI.Card.card :if={@preview} class="work-card admin-card admin-stack" id="growth-preview">
         <h3>{gettext("Предпросмотр рассылки")}</h3>
-        <p class="work-hint">{label(options(@segments), @preview.segment)} · {label(@channels, @preview.channel)}</p>
+        <p class="work-hint">{label(options(@segments), @preview.segment)} {label(@channels, @preview.channel)}</p>
         <p class="growth-message">{@preview.body}</p>
         <dl class="growth-metrics">
           <div><dt>{gettext("К отправке")}</dt><dd>{Map.get(@preview.counts, nil, 0)}</dd></div>

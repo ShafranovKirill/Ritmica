@@ -344,7 +344,7 @@ defmodule RitmicaWeb.ReportWorkspace do
 
       [_, _ | _] ->
         if ids != allowed and MapSet.subset?(ids, allowed) do
-          {"current", [{gettext("Текущий выбор · %{count}", count: MapSet.size(ids)), "current"}]}
+          {"current", [{gettext("Выбрано (%{count})", count: MapSet.size(ids)), "current"}]}
         else
           {"all", []}
         end

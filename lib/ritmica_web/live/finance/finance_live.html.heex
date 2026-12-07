@@ -52,7 +52,7 @@
             </div>
             <p :if={@data.stores == []} class="work-empty">{gettext("Магазины ещё не подключены.")}</p>
             <div :for={store <- @data.stores} class="finance-line">
-              <span><strong>{store.provider} · №{store.account_ref}</strong><small>{if store.mode == :test, do: gettext("Тестовый"), else: gettext("Рабочий")}</small></span>
+              <span><strong>{store.provider} №{store.account_ref}</strong><small>{if store.mode == :test, do: gettext("Тестовый"), else: gettext("Рабочий")}</small></span>
               <SaladUI.Badge.badge class="work-badge">{if store.active, do: gettext("Активен"), else: gettext("Отключён")}</SaladUI.Badge.badge>
               </div>
           </SaladUI.Card.card>
@@ -78,7 +78,7 @@
               <RitmicaWeb.FilterBar.select id="finance-filters-status" :if={section != :cash} label={gettext("Состояние")} name="status"
                 value={@params["status"]} options={[{gettext("Все состояния"), ""} | Enum.map(@statuses, fn {key, text} -> {text, key} end)]} />
               <RitmicaWeb.FilterBar.select id="finance-filters-source" :if={section == :cash} label={gettext("Источник")} name="source" value={@params["source"]}
-                options={[{gettext("Все источники"), ""}, {gettext("Касса · ") <> branch.name, "cash"}, {gettext("Онлайн-оплата"), "online"}]} />
+                options={[{gettext("Все источники"), ""}, {gettext("Касса: ") <> branch.name, "cash"}, {gettext("Онлайн-оплата"), "online"}]} />
               <RitmicaWeb.FilterBar.select id="finance-filters-sort" name="sort" label={gettext("Сортировка")} value={@params["sort"]}
                 options={[{gettext("Сначала ранние"), ""}, {gettext("Сначала новые"), "newest"}]} />
               <SaladUI.Button.button class="work-button work-outline" phx-disable-with={gettext("Загружаем…")}>{gettext("Показать")}</SaladUI.Button.button>
@@ -191,7 +191,7 @@
                 <SaladUI.Label.label><RitmicaWeb.WorkplaceControls.checkbox name="values[enabled]" checked={if @draft == %{}, do: !is_nil(policy), else: @draft["enabled"] == "on"} /> {gettext("Обязательная предоплата 100%")}</SaladUI.Label.label>
                 <.field label={gettext("Магазин")} name="values[store]" type="select"
                   value={@draft["store"] || (policy && policy.store_id)}
-                  options={[{gettext("Выберите магазин"), ""} | Enum.map(@data.stores, &{gettext("%{value1} · №%{value2}%{value3}", value1: &1.provider, value2: &1.account_ref, value3: if(&1.active, do: "", else: gettext(" (отключён)"))), &1.id})]} />
+                  options={[{gettext("Выберите магазин"), ""} | Enum.map(@data.stores, &{gettext("%{value1}, №%{value2}%{value3}", value1: &1.provider, value2: &1.account_ref, value3: if(&1.active, do: "", else: gettext(" (отключён)"))), &1.id})]} />
                 <.field label={gettext("Возврат при поздней отмене, %")} name="values[late]" type="number" min="0" max="100"
                   value={@draft["late"] || (policy && policy.late_refund_percent) || 0} />
                 <.field label={gettext("Возврат при неявке, %")} name="values[no_show]" type="number" min="0" max="100"
@@ -208,7 +208,7 @@
                 </dl>
                 <.checkout_link :if={item.checkout && item.checkout.checkout_url} checkout={item.checkout} show_status={false} />
                 <.link :for={receipt <- item.sale_receipts} patch={path(org.id, :receipts, branch.id, %{"detail" => receipt.id})}
-                  class="work-inline-link">{gettext("Чек №")}{receipt.id} · {label(receipt.status)}</.link>
+                  class="work-inline-link">{gettext("Чек №")}{receipt.id} {label(receipt.status)}</.link>
                 <SaladUI.Button.button type="button" phx-click="refresh" class="work-button work-outline">{gettext("Обновить состояние")}</SaladUI.Button.button>
                 <SaladUI.Card.card :for={entry <- item.entries} class="work-card admin-card admin-stack" role="article">
                   <div class="finance-line">
@@ -217,14 +217,14 @@
                   </div>
                   <p :if={entry.decision} class="work-hint">
                     {if entry.decision.status == :review, do: gettext("Решение о возврате ожидается"), else: gettext("Решение о возврате сохранено")}
-                    · {booking_price(entry.decision.suggested_minor || 0, item.row.currency)}
+                    {booking_price(entry.decision.suggested_minor || 0, item.row.currency)}
                   </p>
                   <p :for={refund <- entry.refunds} class="finance-line">
-                    <span>{gettext("Возврат №")}{refund.id} · {label(refund.status)}</span>
+                    <span>{gettext("Возврат №")}{refund.id} {label(refund.status)}</span>
                     <strong>{booking_price(refund.amount_minor, item.row.currency)}</strong>
                   </p>
                   <.link :for={receipt <- entry.receipts} patch={path(org.id, :receipts, branch.id, %{"detail" => receipt.id})}
-                    class="work-inline-link">{gettext("Чек №")}{receipt.id} · {label(receipt.status)}</.link>
+                    class="work-inline-link">{gettext("Чек №")}{receipt.id} {label(receipt.status)}</.link>
                   <.live_component
                     :if={org.role == :owner || org.refund_payments}
                     module={RefundForm}
@@ -264,7 +264,7 @@
                 <% current_kind = @data[:catalog] || @data[:local_kind] %>
                 <input :if={@params["edit"]} type="hidden" name="values[revision]" value={@draft["revision"]} />
                 <fieldset :if={@data[:catalog] && length(@data.branches) > 1}>
-                  <legend>{gettext("Филиалы · без выбора действует во всех")}</legend>
+                  <legend>{gettext("Филиалы (без выбора действует во всех)")}</legend>
                   <SaladUI.Label.label :for={location <- @data.branches}>
                     <RitmicaWeb.WorkplaceControls.checkbox name="values[locations][]" value={location.id} checked={to_string(location.id) in Enum.map(@draft["locations"] || [], &to_string/1)} />
                     {location.name}

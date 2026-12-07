@@ -8,17 +8,17 @@ msgstr ""
 msgid " (отключён)"
 msgstr " (Switched off)"
 
-msgid " · Автор №%{entry_actor_id}"
-msgstr " · Author #%{entry_actor_id}"
+msgid " Автор №%{entry_actor_id}"
+msgstr " Author #%{entry_actor_id}"
 
-msgid " · Подтверждён"
+msgid " Подтверждён"
 msgstr " Confirmed"
 
-msgid " · Предвыбор"
-msgstr " · Preselected"
+msgid " Предвыбор"
+msgstr " Preselected"
 
-msgid " · Только этот вариант"
-msgstr " • Only this option"
+msgid " Только этот вариант"
+msgstr " Only this option"
 
 msgid " п. п."
 msgstr " p.p."
@@ -44,8 +44,8 @@ msgstr "%{person_name}, %{value2}: %{value3}"
 msgid "%{row_available} из %{row_total}"
 msgstr "%{row_available} of %{row_total}"
 
-msgid "%{row_expired} завершились · %{row_renewed} продлено из %{row_mature} · %{row_waiting} ждут закрытия окна · %{row_uncovered} с неполной историей"
-msgstr "%{row_expired} expired · %{row_renewed} of %{row_mature} renewed · %{row_waiting} still in the renewal window · %{row_uncovered} with incomplete history"
+msgid "%{row_expired} завершились, %{row_renewed} продлено из %{row_mature}, %{row_waiting} ждут закрытия окна, %{row_uncovered} с неполной историей"
+msgstr "%{row_expired} expired, %{row_renewed} of %{row_mature} renewed, %{row_waiting} still in the renewal window, %{row_uncovered} with incomplete history"
 
 msgid "%{visits} посещений"
 msgstr "Visits: %{visits}"
@@ -56,8 +56,8 @@ msgstr "%{item} №%{record_id} issued to the client."
 msgid "%{value1} / %{session_capacity} мест"
 msgstr "%{value1} / %{session_capacity} places"
 
-msgid "%{value1} · №%{value2}%{value3}"
-msgstr "%{value1} · №%{value2}%{value3}"
+msgid "%{value1}, №%{value2}%{value3}"
+msgstr "%{value1}, №%{value2}%{value3}"
 
 msgid "+ Добавить интервал"
 msgstr "+ Add the interval"
@@ -98,8 +98,8 @@ msgstr "Counter ID"
 msgid "ID счётчика Метрики"
 msgstr "Metrica meter ID"
 
-msgid "JPEG, PNG или WebP · от 640 × 360 · до 12 МиБ"
-msgstr "JPEG, PNG, or WebP · from 640×360 · to 12 MiB"
+msgid "JPEG, PNG или WebP, от 640 × 360, до 12 МиБ"
+msgstr "JPEG, PNG, or WebP, from 640×360, to 12 MiB"
 
 msgid "PNG, JPG или WebP до 512 КБ"
 msgstr "PNG, JPG or WebP up to 512 KB"
@@ -116,68 +116,68 @@ msgstr "SMS channel not available"
 msgid "UTM-кампания"
 msgstr "UTM campaign"
 
-msgid "· Абонемент ·"
-msgstr "· Membership pass ·"
+msgid " Абонемент "
+msgstr " Membership pass "
 
-msgid "· Возвраты"
-msgstr "· Refunds"
+msgid " Возвраты"
+msgstr " Refunds"
 
-msgid "· Восстановлено"
-msgstr "• Restored"
+msgid " Восстановлено"
+msgstr " Restored"
 
-msgid "· Занятия"
-msgstr "• Classes"
+msgid " Занятия"
+msgstr " Classes"
 
-msgid "· Зачтено"
-msgstr "• Credited"
+msgid " Зачтено"
+msgstr " Credited"
 
-msgid "· Клиент №"
-msgstr "• Client No"
+msgid " Клиент №"
+msgstr " Client No"
 
-msgid "· Оператор №"
-msgstr "• Operator No"
+msgid " Оператор №"
+msgstr " Operator No"
 
-msgid "· Оплаты в обработке"
-msgstr "• Payments in processing"
+msgid " Оплаты в обработке"
+msgstr " Payments in processing"
 
-msgid "· Основная"
-msgstr "· Primary"
+msgid " Основная"
+msgstr " Primary"
 
-msgid "· Основной"
-msgstr "· Primary"
+msgid " Основной"
+msgstr " Primary"
 
-msgid "· Приглашение из очереди · SMS ·"
-msgstr "• Invitation from the queue · SMS ·"
+msgid " Приглашение из очереди SMS "
+msgstr " Invitation from the queue SMS "
 
-msgid "· Ранее сохранённый текст превышает лимит. При изменении сократите его до"
+msgid " Ранее сохранённый текст превышает лимит. При изменении сократите его до"
 msgstr "The text you saved before exceeds the limit. When you change it, reduce it to"
 
-msgid "· Ревизия"
-msgstr "· Revision"
+msgid " Ревизия"
+msgstr " Revision"
 
-msgid "· С ошибками:"
-msgstr "• Mistakes:"
+msgid "с ошибками:"
+msgstr "with errors:"
 
-msgid "· Сертификат"
-msgstr "• Certificate"
+msgid " Сертификат"
+msgstr " Certificate"
 
-msgid "· Событие №"
-msgstr "• Event No"
+msgid " Событие №"
+msgstr " Event No"
 
-msgid "· Участники"
-msgstr "• Participants"
+msgid " Участники"
+msgstr " Participants"
 
-msgid "· Участников к отмене"
-msgstr "• Participants to be cancelled"
+msgid " Участников к отмене"
+msgstr " Participants to be cancelled"
 
-msgid "· Чеки"
-msgstr "· Receipts"
+msgid " Чеки"
+msgstr " Receipts"
 
-msgid "· буферы"
-msgstr "• buffers"
+msgid " буферы"
+msgstr " buffers"
 
-msgid "· мест"
-msgstr "• Places"
+msgid " мест"
+msgstr " Places"
 
 msgid "» перестанет действовать."
 msgstr "\"will cease to operate.\""
@@ -185,8 +185,8 @@ msgstr "\"will cease to operate.\""
 msgid "Абонемент"
 msgstr "Membership pass"
 
-msgid "Абонемент · остаток после резерва"
-msgstr "Membership pass · remaining visits after reservation"
+msgid "Абонемент, остаток после резерва"
+msgstr "Membership pass, remaining visits after reservation"
 
 msgid "Абонемент не подходит по условиям или остатку."
 msgstr "This pass does not meet the booking requirements or has insufficient visits remaining."
@@ -239,8 +239,8 @@ msgstr "URL for “%{form_name}”"
 msgid "Аккаунт"
 msgstr "Account"
 
-msgid "Аккаунт · "
-msgstr "Account · "
+msgid "Аккаунт: "
+msgstr "Account: "
 
 msgid "Аккаунт связан"
 msgstr "Account linked"
@@ -383,7 +383,7 @@ msgstr "Loyalty points for this visit"
 msgid "Будут сохранены"
 msgstr "To be preserved"
 
-msgid "Буфер до и после услуги ·"
+msgid "Буфер до и после услуги:"
 msgstr "Buffer before and after service"
 
 msgid "Буфер до, мин"
@@ -653,8 +653,8 @@ msgstr "Internal note"
 msgid "Возврат"
 msgstr "Refund"
 
-msgid "Возврат ·"
-msgstr "Refund ·"
+msgid "Возврат:"
+msgstr "Refund:"
 
 msgid "Возврат в обработке"
 msgstr "Refund in progress"
@@ -812,8 +812,8 @@ msgstr "Pop-up widget"
 msgid "Встроенный блок"
 msgstr "Built-in unit"
 
-msgid "Вся организация · UTC"
-msgstr "Entire Organization · UTC"
+msgid "Вся организация, UTC"
+msgstr "Entire Organization, UTC"
 
 msgid "Вся форма"
 msgstr "Entire form"
@@ -977,7 +977,7 @@ msgstr "Selection of the period"
 msgid "Выбор сотрудника"
 msgstr "Selection of staff"
 
-msgid "Выбор сотрудника · "
+msgid "Выбор сотрудника: "
 msgstr "Selection of employee "
 
 msgid "Выбор специалиста"
@@ -989,8 +989,8 @@ msgstr "Choice of service"
 msgid "Выбор филиала"
 msgstr "Selection of branch"
 
-msgid "Выбор филиала · "
-msgstr "Select branch · "
+msgid "Выбор филиала: "
+msgstr "Select branch: "
 
 msgid "Выбранная комбинация отсутствует в публичном каталоге."
 msgstr "The selected combination is not in the public catalog."
@@ -1097,8 +1097,8 @@ msgstr "Ready for publication"
 msgid "График"
 msgstr "Schedule"
 
-msgid "График · "
-msgstr "Schedule · "
+msgid "График: "
+msgstr "Schedule: "
 
 msgid "График изменился или на это время есть записи. Проверьте расписание и перенесите записи."
 msgstr "The schedule has changed or there are bookings at this time. Check the schedule and reschedule the affected bookings."
@@ -1187,8 +1187,8 @@ msgstr "Dates added."
 msgid "Даты занятий"
 msgstr "Class dates"
 
-msgid "Даты занятий ·"
-msgstr "Class dates ·"
+msgid "Даты занятий:"
+msgstr "Class dates:"
 
 msgid "Даты изменились. Проверьте список и подтвердите замену заново."
 msgstr "Dates have changed. Check the list and confirm the replacement again."
@@ -1208,7 +1208,7 @@ msgstr "The action is not yet available at the time of the visit."
 msgid "Действия"
 msgstr "Actions"
 
-msgid "Действия · "
+msgid "Действия: "
 msgstr "Actions "
 
 msgid "Действия свободного времени"
@@ -1991,8 +1991,8 @@ msgstr "Name of staff member"
 msgid "Индивидуальная"
 msgstr "Individual"
 
-msgid "Индивидуальная запись · услуга или специалист → время."
-msgstr "Individual entry · service or specialist → time."
+msgid "Индивидуальная запись: услуга или специалист → время."
+msgstr "Individual booking: service or specialist → time."
 
 msgid "Индивидуальные визиты"
 msgstr "Individual visits"
@@ -2174,8 +2174,8 @@ msgstr "Every week, weeks"
 msgid "Как в услуге"
 msgstr "Use service settings"
 
-msgid "Как внести согласие · База знаний"
-msgstr "How to record consent · Knowledge base"
+msgid "Как внести согласие (база знаний)"
+msgstr "How to record consent (knowledge base)"
 
 msgid "Как клиент записывается"
 msgstr "How clients book"
@@ -2246,7 +2246,7 @@ msgstr "The card was changed in another window, so check the current data before
 msgid "Карты"
 msgstr "Maps"
 
-msgid "Касса · "
+msgid "Касса: "
 msgstr "Cash register "
 
 msgid "Категории"
@@ -2276,8 +2276,8 @@ msgstr "Category and stage maintained."
 msgid "Категория сохранена."
 msgstr "Category retained."
 
-msgid "Квадратный PNG, JPEG или WebP · от 128 × 128 px · до 4 МиБ"
-msgstr "Square PNG, JPEG or WebP · 128 × 128 px · to 4 MiB"
+msgid "Квадратный PNG, JPEG или WebP, от 128 × 128 px, до 4 МиБ"
+msgstr "Square PNG, JPEG or WebP, 128 × 128 px, to 4 MiB"
 
 msgid "Классическая"
 msgstr "Classical"
@@ -2396,8 +2396,8 @@ msgstr "No comment yet."
 msgid "Компьютер"
 msgstr "Computer"
 
-msgid "Компьютер · 1440 × 900"
-msgstr "Computer · 1440×900"
+msgid "Компьютер, 1440 × 900"
+msgstr "Computer, 1440×900"
 
 msgid "Конверсии"
 msgstr "Conversions"
@@ -2555,8 +2555,8 @@ msgstr "Mint"
 msgid "НДС"
 msgstr "VAT"
 
-msgid "НДС в расходах · RUB"
-msgstr "VAT in expenditures · RUB"
+msgid "НДС в расходах (RUB)"
+msgstr "VAT in expenditures, RUB"
 
 msgid "На выбранный день нет правил."
 msgstr "There are no rules for the chosen day."
@@ -2624,8 +2624,8 @@ msgstr "Name of form"
 msgid "Название шаблона"
 msgstr "Template name"
 
-msgid "Назначения и цены ·"
-msgstr "Appointments and prices ·"
+msgid "Назначения и цены:"
+msgstr "Appointments and prices:"
 
 msgid "Назначить в филиал"
 msgstr "Appoint a branch"
@@ -3104,7 +3104,7 @@ msgstr "Waiting for confirmation"
 msgid "Ожидает принятия"
 msgstr "Waiting for adoption"
 
-msgid "Ожидает решения · предложено вернуть"
+msgid "Ожидает решения. Предложено вернуть"
 msgstr "Awaiting the decision; Responding to the request"
 
 msgid "Ожидается"
@@ -3365,7 +3365,7 @@ msgstr "Cancellation complete"
 msgid "Отмена завершена."
 msgstr "Cancellation complete."
 
-msgid "Отмена занятия ·"
+msgid "Отмена занятия:"
 msgstr "Cancellation of the class"
 
 msgid "Отмена запущена."
@@ -3881,8 +3881,8 @@ msgstr "Confirmed"
 msgid "Подтверждённые"
 msgstr "Confirmed"
 
-msgid "Поздняя оплата · возврат"
-msgstr "Late payment · refund"
+msgid "Поздняя оплата, возврат"
+msgstr "Late payment, refund"
 
 msgid "Поиск клиента"
 msgstr "Searching for a client"
@@ -3986,8 +3986,8 @@ msgstr "Recipient of the invitation"
 msgid "Получено"
 msgstr "Got it"
 
-msgid "Получено · возвращено · итог"
-msgstr "Received · returned · result"
+msgid "Получено, возвращено, итог"
+msgstr "Received, returned, result"
 
 msgid "Получите согласие клиента на сервисные уведомления и зарегистрируйте его в разделе согласий в карточке клиента."
 msgstr "Obtain the client’s consent to service notifications and record it in the consent section of the client profile."
@@ -4121,8 +4121,8 @@ msgstr "Preferred channel"
 msgid "Предпросмотр"
 msgstr "Preview"
 
-msgid "Предпросмотр · %{name}"
-msgstr "Preview · %{name}"
+msgid "Предпросмотр, %{name}"
+msgstr "Preview, %{name}"
 
 msgid "Предпросмотр версии"
 msgstr "Preview of version"
@@ -4187,7 +4187,7 @@ msgstr "Invitation for"
 msgid "Приглашение из очереди"
 msgstr "Invitation from the queue"
 
-msgid "Приглашение из очереди ·"
+msgid "Приглашение из очереди:"
 msgstr "Invitation from the queue"
 
 msgid "Приглашение не выдано"
@@ -4493,8 +4493,8 @@ msgstr "Working sections"
 msgid "Рабочий"
 msgstr "Worker"
 
-msgid "Рабочий вход · Ritmica"
-msgstr "Working entrance · Ritmica"
+msgid "Рабочий вход — Ritmica"
+msgstr "Working entrance — Ritmica"
 
 msgid "Рабочий день"
 msgstr "Working day"
@@ -4502,7 +4502,7 @@ msgstr "Working day"
 msgid "Рабочий день сотрудника будет отменён."
 msgstr "The employee’s working day will be cancelled."
 
-msgid "Рабочий кабинет · Ritmica"
+msgid "Рабочий кабинет — Ritmica"
 msgstr "Ritmica workspace"
 
 msgid "Рабочий телефон"
@@ -4568,14 +4568,14 @@ msgstr "Previous commitments will continue to be processed."
 msgid "Ранее сохранённые контакты"
 msgstr "Previously saved contacts"
 
-msgid "Ранее: %{previous} · изменение %{change} (%{relative})"
-msgstr "Previously: %{previous} · change: %{change} (%{relative})"
+msgid "Ранее: %{previous}, изменение %{change} (%{relative})"
+msgstr "Previously: %{previous}, change: %{change} (%{relative})"
 
-msgid "Ранее: %{value1} · изменение %{change}"
-msgstr "Previously: %{value1} · change: %{change}"
+msgid "Ранее: %{value1}, изменение %{change}"
+msgstr "Previously: %{value1}, change: %{change}"
 
-msgid "Ранее: нет данных · изменение —"
-msgstr "Previously, no data · change"
+msgid "Ранее: нет данных, изменение —"
+msgstr "Previously, no data, change"
 
 msgid "Расписание"
 msgstr "Schedule"
@@ -4832,8 +4832,8 @@ msgstr "Free beginnings"
 msgid "Свободные окна"
 msgstr "Free windows"
 
-msgid "Свободные окна · выбрано"
-msgstr "Free windows · selected"
+msgid "Свободные окна, выбрано"
+msgstr "Free windows, selected"
 
 msgid "Свободные окна для публикации"
 msgstr "Free windows for publication"
@@ -4901,11 +4901,11 @@ msgstr "Today there are no free windows for individual booking."
 msgid "Сегодня служебных уведомлений нет."
 msgstr "There are no official notifications today."
 
-msgid "Сейчас: %{current} · ранее: нет данных · изменение —"
-msgstr "Current: %{current} · previous: no data · change: —"
+msgid "Сейчас: %{current}, ранее: нет данных, изменение —"
+msgstr "Current: %{current}, previous: no data, change: —"
 
-msgid "Сейчас: нет данных · ранее: %{previous} · изменение —"
-msgstr "Current: no data · previous: %{previous} · change: —"
+msgid "Сейчас: нет данных, ранее: %{previous}, изменение —"
+msgstr "Current: no data, previous: %{previous}, change: —"
 
 msgid "Сентябрь"
 msgstr "September"
@@ -4919,8 +4919,8 @@ msgstr "Gray-blue"
 msgid "Сертификат"
 msgstr "Gift certificate"
 
-msgid "Сертификат · доступный остаток"
-msgstr "Gift certificate · available balance"
+msgid "Сертификат, доступный остаток"
+msgstr "Gift certificate, available balance"
 
 msgid "Сертификат не подходит по условиям или остатку."
 msgstr "This gift certificate does not meet the requirements or has insufficient balance."
@@ -5252,8 +5252,8 @@ msgstr "Staff No%{note_author_id}"
 msgid "Сотрудники"
 msgstr "Staff"
 
-msgid "Сотрудники · %{count}"
-msgstr "Staff · %{count}"
+msgid "Сотрудники (%{count})"
+msgstr "Staff, %{count}"
 
 msgid "Сотрудники и должности"
 msgstr "Staff and posts"
@@ -5519,8 +5519,8 @@ msgstr "Current logo"
 msgid "Телефон"
 msgstr "Phone"
 
-msgid "Телефон · 390 × 844"
-msgstr "Telephone · 390 × 844"
+msgid "Телефон, 390 × 844"
+msgstr "Telephone, 390 × 844"
 
 msgid "Телефон или почта"
 msgstr "Phone or email"
@@ -5876,7 +5876,7 @@ msgstr "Forms"
 msgid "Формы записи"
 msgstr "Booking forms"
 
-msgid "Фото · "
+msgid "Фото: "
 msgstr "Photo "
 
 msgid "Фото сотрудника"
@@ -6125,7 +6125,7 @@ msgstr "in"
 msgid "в день визита."
 msgstr "on the day of the visit."
 
-msgid "вернувшихся ·"
+msgid "вернувшихся,"
 msgstr "returned"
 
 msgid "воскресенье"
@@ -6206,19 +6206,19 @@ msgstr "March"
 msgid "мая"
 msgstr "May"
 
-msgid "мест ·"
+msgid "мест,"
 msgstr "placement"
 
-msgid "мест · ведомости закрыты для"
+msgid "мест, ведомости закрыты для"
 msgstr "● The records are closed for"
 
 msgid "мин"
 msgstr "mine"
 
-msgid "мин ·"
+msgid "мин,"
 msgstr "min"
 
-msgid "мин · ранее"
+msgid "мин, ранее"
 msgstr "min"
 
 msgid "на кнопку сайта. Оставьте код диалога и прямую ссылку."
@@ -6329,14 +6329,14 @@ msgstr "January"
 msgid "января"
 msgstr "January"
 
-msgid "№%{pass_id} · срок истёк %{value2} (UTC)"
-msgstr "#%{pass_id} · expired %{value2} (UTC)"
+msgid "№%{pass_id}, срок истёк %{value2} (UTC)"
+msgstr "#%{pass_id}, expired %{value2} (UTC)"
 
-msgid "№%{value1} · %{value2}"
-msgstr "№%{value1} · %{value2}"
+msgid "№%{value1}, %{value2}"
+msgstr "№%{value1}, %{value2}"
 
-msgid "№%{value1} · %{value2} из %{value3}"
-msgstr "#%{value1} · %{value2} of %{value3}"
+msgid "№%{value1}, %{value2} из %{value3}"
+msgstr "#%{value1}, %{value2} of %{value3}"
 
 msgid "_<имя>."
 msgstr "_<name>."
@@ -6485,11 +6485,11 @@ msgstr "Create membership pass"
 msgid "Управление организацией"
 msgstr "Manage organization"
 
-msgid "Организация · %{name}"
-msgstr "Organization · %{name}"
+msgid "Организация, %{name}"
+msgstr "Organization, %{name}"
 
-msgid "В филиал · %{name}"
-msgstr "Back to branch · %{name}"
+msgid "В филиал, %{name}"
+msgstr "Back to branch, %{name}"
 
 msgid "Виды сертификатов"
 msgstr "Certificate types"
@@ -6500,8 +6500,8 @@ msgstr "Pass types"
 msgid "Настроить в организации"
 msgstr "Manage in organization"
 
-msgid "Выбор рабочего пространства · %{name}"
-msgstr "Switch workspace · %{name}"
+msgid "Выбор рабочего пространства, %{name}"
+msgstr "Switch workspace, %{name}"
 
 msgid "Действует по (%{zone})"
 msgstr "Valid through (%{zone})"
@@ -6512,8 +6512,8 @@ msgstr "Branch settings"
 msgid "Сводка"
 msgstr "Overview"
 
-msgid "Филиал · %{name}"
-msgstr "Branch · %{name}"
+msgid "Филиал, %{name}"
+msgstr "Branch, %{name}"
 
 msgid "Сначала добавьте филиал."
 msgstr "Add a branch first."
@@ -6552,8 +6552,8 @@ msgid "Кабинет оператора"
 msgstr "Operator workspace"
 
 #: lib/ritmica_web/live/studio/catalog_section.html.heex:190
-msgid "В этом филиале · %{minutes} мин."
-msgstr "At this branch · %{minutes} min"
+msgid "В этом филиале, %{minutes} мин."
+msgstr "At this branch, %{minutes} min"
 
 #: lib/ritmica_web/live/studio/studio_live.ex:295
 msgid "Данные изменились. Обновите страницу и проверьте изменения перед сохранением."
@@ -6568,8 +6568,8 @@ msgid "Добавьте филиал в организации, чтобы на�
 msgstr "Add a branch to the organization to set service prices and availability."
 
 #: lib/ritmica_web/live/studio/catalog_section.html.heex:186
-msgid "Из каталога организации · %{category} · %{minutes} мин. по умолчанию"
-msgstr "From the organization catalog · %{category} · %{minutes} min by default"
+msgid "Из каталога организации, %{category}, %{minutes} мин. по умолчанию"
+msgstr "From the organization catalog, %{category}, %{minutes} min by default"
 
 #: lib/ritmica_web/live/studio/staff_profile_live.html.heex:6
 msgid "Команда организации"
@@ -6633,8 +6633,8 @@ msgid "Управлять услугами в организации"
 msgstr "Manage services in the organization"
 
 #: lib/ritmica_web/live/studio/catalog_section.html.heex:121
-msgid "Цены и доступность · %{branch}"
-msgstr "Prices and availability · %{branch}"
+msgid "Цены и доступность в филиале «%{branch}»"
+msgstr "Prices and availability, %{branch}"
 
 msgid "Открыть в филиале"
 msgstr "Open in branch"
@@ -6750,8 +6750,8 @@ msgstr "Organization settings"
 msgid "По неделям"
 msgstr "By week"
 
-msgid "Push · недоступен"
-msgstr "Push · unavailable"
+msgid "Push, недоступен"
+msgstr "Push, unavailable"
 
 msgid "недоступен"
 msgstr "unavailable"

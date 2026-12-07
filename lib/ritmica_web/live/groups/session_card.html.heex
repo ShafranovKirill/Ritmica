@@ -63,7 +63,7 @@
       <div :for={note <- @data.notes} class="admin-detail">
         <p>{note.body}</p>
         <p class="work-hint">
-          {note.author || gettext("Сотрудник")} · {local(note.inserted_at, @data.branch)}
+          {note.author || gettext("Сотрудник")} {local(note.inserted_at, @data.branch)}
         </p>
       </div>
       <form
@@ -125,8 +125,8 @@
         }
         class="admin-stack"
       >
-        <details class="admin-detail" id="group-booking" open={@search != ""}>
-          <summary>{gettext("Записать участника")}</summary>
+        <RitmicaWeb.Disclosure.section class="admin-detail" id="group-booking" open={@search != ""}>
+          <:title>{gettext("Записать участника")}</:title>
           <RitmicaWeb.FilterBar.form
             id="group-participant-search"
             phx-change="participant-search"
@@ -162,7 +162,7 @@
               aria-pressed={@selected && @selected.id == customer.id && "true"}
               class="work-button work-outline"
             >
-              {customer.name}{if Map.get(customer, :phone), do: " · #{customer.phone}"}
+              {customer.name}{if Map.get(customer, :phone), do: " #{customer.phone}"}
             </SaladUI.Button.button>
           </div>
           <form
@@ -181,7 +181,7 @@
               {gettext("Записать")}
             </SaladUI.Button.button>
           </form>
-        </details>
+        </RitmicaWeb.Disclosure.section>
       </div>
 
       <p :if={details.participants == []} class="work-hint">{gettext("Участников пока нет.")}</p>
@@ -198,7 +198,7 @@
           <SaladUI.Table.table_body>
             <SaladUI.Table.table_row :for={row <- page_rows} id={"group-participant-#{row.booking.id}"}>
               <SaladUI.Table.table_cell data-label={gettext("Клиент")}>
-                <RitmicaWeb.TableLinks.entity kind={:customer} org={@data.org} branch={row.branch_id} id={if row.card?, do: row.booking.customer_id} label={row.name} /><span :if={row.booking.seats > 1} class="work-hint"> {gettext("· мест")} {row.booking.seats}</span>
+                <RitmicaWeb.TableLinks.entity kind={:customer} org={@data.org} branch={row.branch_id} id={if row.card?, do: row.booking.customer_id} label={row.name} /><span :if={row.booking.seats > 1} class="work-hint"> {gettext(" мест")} {row.booking.seats}</span>
               </SaladUI.Table.table_cell>
               <SaladUI.Table.table_cell data-label={gettext("Статус")}>
                 <SaladUI.Badge.badge class="work-badge" data-status={status(row.booking)}>
@@ -213,9 +213,9 @@
                   >
                     {gettext("К записи")}
                   </.link>
-                  <details :if={session.attendance_closed_at && !session.cancelled_at && manager?(@data.org) &&
+                  <RitmicaWeb.Disclosure.section :if={session.attendance_closed_at && !session.cancelled_at && manager?(@data.org) &&
                     row.booking.status in [:confirmed, :completed] && !row.booking.payment_hold}>
-                    <summary>{gettext("Исправить явку")}</summary>
+                    <:title>{gettext("Исправить явку")}</:title>
                     <form phx-submit="correct-attendance" phx-target={@myself} class="admin-stack"
                       id={"group-correct-attendance-#{row.booking.id}"}>
                       <input type="hidden" name="booking" value={row.booking.id} />
@@ -226,8 +226,8 @@
                       <.field name="reason" label={gettext("Причина исправления")} maxlength="125" required />
                       <SaladUI.Button.button class="work-button work-outline" phx-disable-with={gettext("Сохраняем…")}>{gettext("Сохранить")}</SaladUI.Button.button>
                     </form>
-                  </details>
-                  <details
+                  </RitmicaWeb.Disclosure.section>
+                  <RitmicaWeb.Disclosure.section
                     :if={
                       row.booking.status == :confirmed && !row.booking.payment_hold &&
                         !details.closing? &&
@@ -236,7 +236,7 @@
                     }
                     class="group-attendance-menu"
                   >
-                    <summary>{gettext("Управление")}</summary>
+                    <:title>{gettext("Управление")}</:title>
                     <form
                       :if={
                         row.booking.status == :confirmed && !row.booking.payment_hold &&
@@ -288,7 +288,7 @@
                     >
                       {gettext("Отменить участие")}
                     </SaladUI.Button.button>
-                  </details>
+                  </RitmicaWeb.Disclosure.section>
                 </div>
               </SaladUI.Table.table_cell>
             </SaladUI.Table.table_row>
@@ -304,8 +304,8 @@
       }
       class="work-card admin-card admin-stack"
     >
-      <details class="admin-detail">
-        <summary>{gettext("Отменить занятие")}</summary>
+      <RitmicaWeb.Disclosure.section class="admin-detail">
+        <:title>{gettext("Отменить занятие")}</:title>
         <form
           id="group-cancel-preview"
           phx-submit="cancel-preview"
@@ -323,7 +323,7 @@
             </SaladUI.Button.button>
           </div>
         </form>
-      </details>
+      </RitmicaWeb.Disclosure.section>
     </SaladUI.Card.card>
 
     <SaladUI.Card.card
@@ -332,16 +332,16 @@
       id="group-cancellation"
     >
       <% cancellation = @data.operation.cancellation %>
-      <h2>{gettext("Отмена занятия ·")} {local(session.starts_at, @data.branch)}</h2>
+      <h2>{gettext("Отмена занятия:")} {local(session.starts_at, @data.branch)}</h2>
       <p>
-        {cancellation.reason} {gettext("· Участников к отмене")} {cancellation.summary["participant_count"]}
+        {cancellation.reason} {gettext(" Участников к отмене")} {cancellation.summary["participant_count"]}
       </p>
       <ul>
         <li
           :for={row <- details.participants}
           :if={row.booking.id in cancellation.summary["bookings"]}
         >
-          {row.name} · {label(status(row.booking))}
+          {row.name} {label(status(row.booking))}
         </li>
       </ul>
       <p :if={
@@ -352,17 +352,17 @@
       </p>
       <ul :if={@data.operation.obligations["payments"] not in [nil, []]}>
         <li :for={payment <- @data.operation.obligations["payments"]}>
-          {gettext("Визит №")}{payment["booking_id"]} · {div(payment["amount_minor"], 100)}.{String.pad_leading(
+          {gettext("Визит №")}{payment["booking_id"]} {div(payment["amount_minor"], 100)}.{String.pad_leading(
             to_string(rem(payment["amount_minor"], 100)),
             2,
             "0"
           )} {payment["currency"]}
-          <span :if={payment["refund"]}>· {refund_label(payment["refund"])}</span>
+          <span :if={payment["refund"]}> {refund_label(payment["refund"])}</span>
         </li>
       </ul>
       <ul :if={@data.operation.obligations["visits"] not in [nil, []]}>
         <li :for={visit <- @data.operation.obligations["visits"]}>
-          {gettext("Визит №")}{visit["booking_id"]} {gettext("· Абонемент ·")} {case visit["status"] do
+          {gettext("Визит №")}{visit["booking_id"]} {gettext(" Абонемент ")} {case visit["status"] do
             "reserved" -> gettext("Резерв")
             "spent" -> gettext("Списано")
             "restored" -> gettext("Восстановлено")
@@ -371,15 +371,15 @@
       </ul>
       <ul :if={@data.operation.obligations["certificates"] not in [nil, []]}>
         <li :for={credit <- @data.operation.obligations["certificates"]}>
-          {gettext("Визит №")}{credit["booking_id"]} {gettext("· Сертификат")}
+          {gettext("Визит №")}{credit["booking_id"]} {gettext(" Сертификат")}
           <span :if={credit["credit_minor"] > 0}>
-            {gettext("· Зачтено")} {RitmicaWeb.AdminFields.booking_price(
+            {gettext(" Зачтено")} {RitmicaWeb.AdminFields.booking_price(
               credit["credit_minor"],
               credit["currency"]
             )}
           </span>
           <span :if={credit["restored_minor"] > 0}>
-            {gettext("· Восстановлено")} {RitmicaWeb.AdminFields.booking_price(
+            {gettext(" Восстановлено")} {RitmicaWeb.AdminFields.booking_price(
               credit["restored_minor"],
               credit["currency"]
             )}

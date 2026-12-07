@@ -808,7 +808,7 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert has_element?(
              service_view,
-             "details[open] .work-nav-children a[aria-current=page]",
+             "details[open] + div .work-nav-children a[aria-current=page]",
              "Настройки услуг"
            )
 
@@ -945,13 +945,13 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert has_element?(
              services,
-             ~s(#work-sidebar-nav details[open] a[aria-current=page][href="#{root}/services#{query}"]),
+             ~s(#work-sidebar-nav details[open] + div a[aria-current=page][href="#{root}/services#{query}"]),
              "Услуги"
            )
 
     assert has_element?(
              services,
-             ~s(#work-sidebar-nav details[open] a[href="#{root}/categories#{query}"]),
+             ~s(#work-sidebar-nav details[open] + div a[href="#{root}/categories#{query}"]),
              "Категории"
            )
 

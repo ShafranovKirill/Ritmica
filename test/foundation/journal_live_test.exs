@@ -208,6 +208,10 @@ defmodule Ritmica.JournalLiveTest do
     conn = staff_conn(s.owner, "quick-customer@example.test")
     {:ok, view, _} = live(conn, path)
 
+    assert has_element?(view, ".appointment-statuses button[aria-pressed=true]", "Ожидание")
+    render_click(element(view, ".appointment-statuses button[aria-pressed=true]"))
+    assert has_element?(view, ".appointment-statuses button[aria-pressed=true]", "Ожидание")
+
     form = %{
       name: "Тестовый клиент",
       phone: "+79990002211",
@@ -222,7 +226,9 @@ defmodule Ritmica.JournalLiveTest do
     assert_patch(view)
     customer = Repo.get_by!(Ritmica.Customers.Customer, phone: form.phone)
     assert customer.contact_email == form.email
-    assert Repo.one!(Ritmica.Scheduling.Booking).customer_id == customer.id
+    booking = Repo.one!(Ritmica.Scheduling.Booking)
+    assert booking.customer_id == customer.id
+    assert booking.attendance == :waiting
 
     {:ok, again, _} = live(conn, path)
 

@@ -51,7 +51,7 @@ defmodule RitmicaWeb.VisitBonus do
       <SaladUI.Card.card class="work-card admin-card admin-stack">
         <h3>{gettext("Бонусы за визит")}</h3>
         <p :if={@error} class="work-alert" role="alert">{@error}</p>
-        <p :if={@entry} role="status"><strong>+{@entry.points}</strong> · {@entry.reason}</p>
+        <p :if={@entry} role="status"><strong>+{@entry.points}</strong> {@entry.reason}</p>
         <form :if={!@entry} id={"#{@id}-form"} phx-submit="award" phx-target={@myself} class="finance-filters">
           <.field name="points" label={gettext("Баллы")} type="number" min="1" max="1000000" required />
           <.field name="reason" label={gettext("Причина")} required maxlength="200" />

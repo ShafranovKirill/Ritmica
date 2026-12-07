@@ -809,7 +809,7 @@ defmodule RitmicaWeb.WorkplaceLive do
                resourceId: to_string(p.id),
                start: calendar_time(b.starts_at, branch),
                end: calendar_time(b.ends_at, branch),
-               title: "#{c.name} · #{b.terms["service_name"]}",
+               title: "#{c.name}, #{b.terms["service_name"]}",
                startEditable:
                  view != "list" && b.status == :confirmed && !b.payment_hold &&
                    is_nil(b.session_id),
@@ -841,7 +841,7 @@ defmodule RitmicaWeb.WorkplaceLive do
       resourceId: to_string(row.performer_id),
       start: start,
       end: calendar_time(row.ends_at, branch),
-      title: "#{service} · #{label}",
+      title: "#{service}, #{label}",
       startEditable: false,
       extendedProps: %{
         reservation: true,

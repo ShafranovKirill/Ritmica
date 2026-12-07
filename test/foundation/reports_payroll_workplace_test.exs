@@ -57,17 +57,17 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     assert has_element?(
              report,
-             ~s|#work-sidebar-nav details:has(summary[aria-label="Аналитика"]) a[href="#{branch_path}"]|
+             ~s|#work-sidebar-nav .work-nav-disclosure[aria-label="Аналитика"] a[href="#{branch_path}"]|
            )
 
     assert has_element?(
              report,
-             ~s|#work-sidebar-nav details:has(summary[aria-label="Расчёт зарплат"]) a[href="#{payroll_path}"]|
+             ~s|#work-sidebar-nav .work-nav-disclosure[aria-label="Расчёт зарплат"] a[href="#{payroll_path}"]|
            )
 
     assert has_element?(
              report,
-             ~s(#work-sidebar-nav details[open] a[aria-current="page"]),
+             ~s(#work-sidebar-nav details[open] + div a[aria-current="page"]),
              "Отчёт по филиалу"
            )
 
@@ -200,7 +200,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     assert has_element?(
              analytics,
-             ~s|#work-sidebar-nav details[open]:has(summary[aria-label="Аналитика"]) a[aria-current="page"]|,
+             ~s|#work-sidebar-nav .work-nav-disclosure[aria-label="Аналитика"] details[open] + div a[aria-current="page"]|,
              "Организация"
            )
 
@@ -329,7 +329,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     refute has_element?(
              admin_report,
-             ~s(#work-sidebar-nav summary[aria-label="Аналитика"])
+             ~s(#work-sidebar-nav .work-nav-disclosure[aria-label="Аналитика"] summary)
            )
 
     refute has_element?(admin_report, ~s(#work-sidebar-nav [aria-label="Расчёт зарплат"]))

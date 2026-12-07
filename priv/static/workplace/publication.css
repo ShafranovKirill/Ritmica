@@ -86,7 +86,7 @@
 .publication-step-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: .5rem; }
 .publication-step-row summary { cursor: pointer; overflow-wrap: anywhere; padding-block: .25rem; }
 .publication-step-row summary small { display: block; margin-inline-start: 1rem; }
-.publication-step-row details[open] > :is(.work-field, .admin-form-grid) { margin-top: .5rem; }
+.publication-step-row .work-disclosure-content > :is(.work-field, .admin-form-grid) { margin-top: .5rem; }
 .publication-step-buttons { display: flex; gap: .25rem; }
 .publication-step-buttons button { padding: .35rem; min-width: 2rem; }
 

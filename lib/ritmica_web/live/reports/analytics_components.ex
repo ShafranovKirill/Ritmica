@@ -114,7 +114,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
           <span>{row}</span>
         </div>
         <span :if={key == :utilization}>
-          {@now.occupied_minutes} {gettext("из")} {@now.scheduled_minutes} {gettext("мин · ранее")} {@before.occupied_minutes} {gettext("из")} {@before.scheduled_minutes} {gettext("мин")}
+          {@now.occupied_minutes} {gettext("из")} {@now.scheduled_minutes} {gettext("мин, ранее")} {@before.occupied_minutes} {gettext("из")} {@before.scheduled_minutes} {gettext("мин")}
         </span>
         <span :if={key == :utilization && is_nil(@now.utilization)}>
           {gettext("За выбранный период нет рассчитанных рабочих минут.")}
@@ -130,14 +130,14 @@ defmodule RitmicaWeb.AnalyticsComponents do
         value={percent(Reports.ratio(groups.visits, groups.seats))}
         patch={link(@data, @params, %{"detail" => "groups"})}
       >
-        {groups.visits} {gettext("из")} {groups.seats} {gettext("мест · ведомости закрыты для")} {groups.closed} {gettext("из")} {groups.completed} {gettext("занятий")}
+        {groups.visits} {gettext("из")} {groups.seats} {gettext("мест, ведомости закрыты для")} {groups.closed} {gettext("из")} {groups.completed} {gettext("занятий")}
       </.card>
       <.card
         title={gettext("Повторные посещения")}
         value={percent(audience_ratio(audience))}
         patch={link(@data, @params, %{"detail" => "audience"})}
       >
-        {audience.returning.customers} {gettext("вернувшихся ·")} {audience.new.customers} {gettext("новых")}
+        {audience.returning.customers} {gettext("вернувшихся,")} {audience.new.customers} {gettext("новых")}
       </.card>
       <.card
         :if={@data.content.renewals}
@@ -210,10 +210,10 @@ defmodule RitmicaWeb.AnalyticsComponents do
           <span>{chart.min}</span><span>{chart.max}</span>
         </div>
       </div>
-      <details class="admin-detail">
-        <summary>{gettext("Значения графика в таблице")}</summary>
+      <RitmicaWeb.Disclosure.section class="admin-detail">
+        <:title>{gettext("Значения графика в таблице")}</:title>
         <.points_table points={@points} series={@series} />
-      </details>
+      </RitmicaWeb.Disclosure.section>
     </SaladUI.Card.card>
     """
   end
@@ -414,10 +414,10 @@ defmodule RitmicaWeb.AnalyticsComponents do
   end
 
   defp slice_label(%{detail: :visits, status: status}) when not is_nil(status),
-    do: " · " <> Keyword.fetch!(localized_statuses(), status)
+    do: " " <> Keyword.fetch!(localized_statuses(), status)
 
   defp slice_label(%{detail: :visits, source: source}) when not is_nil(source),
-    do: " · " <> Keyword.fetch!(localized_sources(), source)
+    do: " " <> Keyword.fetch!(localized_sources(), source)
 
   defp slice_label(_), do: ""
 
@@ -446,7 +446,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
             <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Филиал")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Статус")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Источник")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head :if={@filters.detail == :revenue} {%{scope: "col"}}>{gettext("Получено · возвращено · итог")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head :if={@filters.detail == :revenue} {%{scope: "col"}}>{gettext("Получено, возвращено, итог")}</SaladUI.Table.table_head>
           </SaladUI.Table.table_row>
         </SaladUI.Table.table_header>
         <SaladUI.Table.table_body>
@@ -466,7 +466,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
             <SaladUI.Table.table_cell>{source_label(row.source)}</SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell :if={@filters.detail == :revenue}>
               <div :for={{currency, funds} <- Enum.sort(row.revenue)}>
-                {money(funds.charged_minor, currency)} · {money(funds.refunded_minor, currency)} · {money(
+                {money(funds.charged_minor, currency)} {money(funds.refunded_minor, currency)} {money(
                   funds.net_minor,
                   currency
                 )}
@@ -505,7 +505,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
       </SaladUI.Button.button>
     </RitmicaWeb.FilterBar.form>
     <p>
-      {summary.visits} {gettext("из")} {summary.seats} {gettext("мест ·")} {percent(
+      {summary.visits} {gettext("из")} {summary.seats} {gettext("мест,")} {percent(
         Reports.ratio(summary.visits, summary.seats)
       )}{gettext(". Ведомости закрыты для")} {summary.closed} {gettext("из")} {summary.completed} {gettext("занятий.")}
     </p>
@@ -641,7 +641,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
   defp renewal_detail(assigns) do
     ~H"""
     <% renewals = @data.content.renewals %>
-    <p>{renewal_value(renewals.summary)} · {renewal_counts(renewals.summary)}</p>
+    <p>{renewal_value(renewals.summary)} {renewal_counts(renewals.summary)}</p>
     <p :if={renewals.detail.rows == []} class="work-empty">
       {gettext("Завершившихся абонементов за этот период нет.")}
     </p>
@@ -678,7 +678,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
                 }
                 class="work-inline-link"
               >
-                {gettext("Абонемент №")}{row.next_id} · {Calendar.strftime(row.purchased_at, "%d.%m.%Y %H:%M")} UTC
+                {gettext("Абонемент №")}{row.next_id} {Calendar.strftime(row.purchased_at, "%d.%m.%Y %H:%M")} UTC
               </.link>
               <span :if={row.next_attempt_id && :payments not in @data.org.enabled_blocks}>
                 {gettext("Абонемент №")}{row.next_id}
@@ -739,7 +739,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
   defp renewal_counts(row),
     do:
       gettext(
-        "%{row_expired} завершились · %{row_renewed} продлено из %{row_mature} · %{row_waiting} ждут закрытия окна · %{row_uncovered} с неполной историей",
+        "%{row_expired} завершились, %{row_renewed} продлено из %{row_mature}, %{row_waiting} ждут закрытия окна, %{row_uncovered} с неполной историей",
         row_expired: row.expired,
         row_renewed: row.renewed,
         row_mature: row.mature,
@@ -772,7 +772,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
     do:
       revenue
       |> Enum.sort()
-      |> Enum.map_join(" · ", fn {currency, row} -> money(row.net_minor, currency) end)
+      |> Enum.map_join(" ", fn {currency, row} -> money(row.net_minor, currency) end)
 
   defp currencies(rows),
     do: rows |> Enum.flat_map(&Map.keys(&1.revenue)) |> Enum.uniq() |> Enum.sort()
@@ -787,7 +787,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
       end
 
     [
-      gettext("Ранее: %{value1} · изменение %{change}",
+      gettext("Ранее: %{value1}, изменение %{change}",
         value1: percent(before.utilization),
         change: change
       )
@@ -797,7 +797,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
   defp comparison(now, before, :revenue) do
     case currencies([now, before]) do
       [] ->
-        [gettext("Ранее: нет данных · изменение —")]
+        [gettext("Ранее: нет данных, изменение —")]
 
       currencies ->
         Enum.map(currencies, fn currency ->
@@ -814,13 +814,13 @@ defmodule RitmicaWeb.AnalyticsComponents do
 
   defp change(nil, previous, format),
     do:
-      gettext("Сейчас: нет данных · ранее: %{previous} · изменение —",
+      gettext("Сейчас: нет данных, ранее: %{previous}, изменение —",
         previous: shown(previous, format)
       )
 
   defp change(current, nil, format),
     do:
-      gettext("Сейчас: %{current} · ранее: нет данных · изменение —",
+      gettext("Сейчас: %{current}, ранее: нет данных, изменение —",
         current: format.(current)
       )
 
@@ -832,7 +832,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
         do: "—",
         else: signed(Decimal.mult(Reports.ratio(diff, abs(previous)), 100), &decimal/1) <> " %"
 
-    gettext("Ранее: %{previous} · изменение %{change} (%{relative})",
+    gettext("Ранее: %{previous}, изменение %{change} (%{relative})",
       previous: format.(previous),
       change: signed(diff, format),
       relative: relative

@@ -29,7 +29,7 @@ defmodule Ritmica.SlotPost do
             local = DateTime.shift_zone!(slot.starts_at, branch.time_zone)
 
             Elixir.Calendar.strftime(local, "%d.%m.%Y %H:%M") <>
-              " · " <> slot.service_name <> " · " <> slot.performer_name <> " · " <> branch.name
+              " " <> slot.service_name <> " " <> slot.performer_name <> " " <> branch.name
           end)
 
         title = organization.name <> " — свободные окна"

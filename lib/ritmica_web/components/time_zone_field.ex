@@ -66,7 +66,7 @@ defmodule RitmicaWeb.TimeZoneField do
         city = Map.get_lazy(cities, zone, fn -> String.replace(zone, "_", " ") end)
         {hours, minutes} = String.split_at(Calendar.strftime(local, "%z"), 3)
         gmt = "GMT#{hours}:#{minutes}"
-        label = if String.starts_with?(zone, "Etc/GMT"), do: gmt, else: "#{gmt} · #{city}"
+        label = if String.starts_with?(zone, "Etc/GMT"), do: gmt, else: "#{gmt} (#{city})"
         {offset, {label, zone}}
       end
 

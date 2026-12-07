@@ -445,8 +445,8 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
       <.branches name="branch_ids" label={gettext("Филиалы")} branches={@data.branches} selected={@values["branch_ids"]}/>
       <.field :if={!@pending && !(@member && @member.role == :owner)} id={@id <> "-role"} name="role" type="select" label={gettext("Роль")} value={@values["role"]}
         options={staff_role_options(@member, @data.org.role_policies)} error={@errors["role"]}/>
-      <p :if={@pending}>{role_label(Permissions.profile(@pending), @data.org.role_policies)} · {gettext("Ожидает принятия")} · {@pending.recipient}</p>
-      <p :if={@member && @member.role == :owner}>{role_label(:owner)} · {gettext("Вся организация")}</p>
+      <p :if={@pending}>{role_label(Permissions.profile(@pending), @data.org.role_policies)} {gettext("Ожидает принятия")} {@pending.recipient}</p>
+      <p :if={@member && @member.role == :owner}>{role_label(:owner)} {gettext("Вся организация")}</p>
       <div :if={!@pending && @values["role"] != "none"} class="admin-stack">
         <.field :if={@values["role"] != "owner"} id={@id <> "-scope"} name="scope" type="select" label={gettext("Доступ к филиалам")} value={@values["scope"]}
           options={[{gettext("Выбранные филиалы"),"selected"},{gettext("Вся организация"),"organization"},{gettext("Другие филиалы"),"custom"}]}/>
@@ -457,7 +457,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
         </div>
         <small :if={@login.editable && !@member && @values["role"] != "owner"} class="work-hint">{gettext("Для приглашения по почте оставьте пароль пустым. Если сотрудник уже работает в другой вашей организации, укажите его действующую рабочую почту.")}</small>
         <small :if={!@member && @values["role"] == "owner"} class="work-hint">{gettext("Владелец получит приглашение на указанную почту.")}</small>
-        <p :if={!@login.editable && @login.email not in [nil, ""]} class="work-hint">{gettext("Почта для входа")} · {@login.email}</p>
+        <p :if={!@login.editable && @login.email not in [nil, ""]} class="work-hint">{gettext("Почта для входа")} {@login.email}</p>
       </div>
       <div :if={@review} class="admin-stack" role="status">
         <p>{gettext("Подтвердите снятие сотрудника с выбранных филиалов. Уже созданные записи сохранятся.")}</p>
@@ -465,7 +465,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
           <% branch = Enum.find(@data.branches, &(&1.id == row.branch_id)) %>
           <% local = DateTime.shift_zone!(row.starts_at, branch.time_zone) %>
           <.link class="work-inline-link" navigate={impact_path(@context.org, branch, row, DateTime.to_date(local))}>
-            {branch.name} · {Calendar.strftime(local, "%d.%m.%Y %H:%M")} · {if row.type == :visit, do: gettext("Визит"), else: gettext("Занятие")} №{row.id}
+            {branch.name} {Calendar.strftime(local, "%d.%m.%Y %H:%M")} {if row.type == :visit, do: gettext("Визит"), else: gettext("Занятие")} №{row.id}
           </.link>
         </li></ul>
       </div>

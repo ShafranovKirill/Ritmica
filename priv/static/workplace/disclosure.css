@@ -1,0 +1,24 @@
+.work-disclosure { min-width: 0; }
+.work-disclosure-item { border: 0; }
+.work-disclosure-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .65rem 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+  list-style: none;
+}
+.work-disclosure-trigger:hover { color: var(--primary, currentColor); text-decoration: none; }
+.work-disclosure-trigger:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+.work-disclosure-trigger::-webkit-details-marker { display: none; }
+.work-disclosure-trigger > p { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .65rem; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.work-disclosure-trigger > svg { width: 1rem; height: 1rem; flex: none; color: var(--muted, currentColor); }
+.work-disclosure-item > details[open] > summary > svg { transform: rotate(180deg); }
+.work-disclosure-item > details:not([open]) + div { display: none; }
+.work-disclosure-item > details[open] + div,
+.work-disclosure-item > details[open] + div > div { display: block; overflow: visible; }
+.work-disclosure-content { padding: .25rem 0 .75rem; }

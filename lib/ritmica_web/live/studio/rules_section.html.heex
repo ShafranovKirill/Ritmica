@@ -33,12 +33,12 @@
     <p class="work-hint">
       {gettext("Равнозначный оплаченный визит можно перенести до его начала с зачётом оплаты.")}
     </p>
-    <details
+    <RitmicaWeb.Disclosure.section
       :for={{policy, name} <- @data.payment_policies}
       class="admin-detail"
       id={"detail-payment-policy-#{policy.id}"}
     >
-      <summary>{name}</summary>
+      <:title>{name}</:title>
       <.editor
         :let={{values, errors}}
         id={"editor-payment-policy-#{policy.id}"}
@@ -66,5 +66,5 @@
           error={errors["no_show_refund_percent"]}
         />
       </.editor>
-    </details>
+    </RitmicaWeb.Disclosure.section>
 </SaladUI.Card.card>

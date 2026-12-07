@@ -2,6 +2,7 @@
 /* Imports follow the original cascade. */
 @import "./workplace/salad-utilities.css" layer(salad);
 @import "./workplace/base.css";
+@import "./workplace/disclosure.css";
 @import "./workplace/journal-editor.css";
 @import "./workplace/operations.css";
 @import "./workplace/groups.css";

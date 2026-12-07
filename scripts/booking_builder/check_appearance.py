@@ -168,7 +168,7 @@ with sync_playwright() as playwright:
 
         page.get_by_role("link", name="Предпросмотр", exact=True).click()
         frame = page.frame_locator(".publication-preview-device iframe")
-        expect(frame.get_by_text("Предпросмотр · запись не создаётся")).to_be_visible()
+        expect(frame.get_by_text("Предпросмотр без создания записи")).to_be_visible()
         for kind, width in [("desktop", 1280), ("phone", 390), ("inline", 340), ("modal", 480)]:
             choose(page, "container", kind)
             expect(page.locator(".publication-preview-device iframe")).to_have_css("width", f"{width}px")

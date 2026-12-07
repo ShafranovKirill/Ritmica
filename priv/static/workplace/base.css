@@ -245,9 +245,8 @@ body:has(.admin-screen) { margin: 0; background: var(--background); color: var(-
 .admin-options input { accent-color: var(--primary); }
 .admin-error { color: var(--error); font-weight: 500; }
 .admin-detail { border: 1px solid var(--border); border-radius: var(--radius); padding: .65rem .85rem; }
-.admin-detail > summary { cursor: pointer; overflow-wrap: anywhere; color: var(--ink); }
-.admin-detail > summary span { color: var(--muted); margin-inline-start: .65rem; }
-.admin-detail[open] > :not(summary) { margin-top: .8rem; }
+.admin-detail .work-disclosure-trigger { color: var(--ink); }
+.admin-detail .work-disclosure-trigger p > strong + span { color: var(--muted); }
 .admin-steps { list-style-position: inside; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
 .admin-steps li { padding: .38rem .6rem; color: var(--muted); border: 1px solid var(--border); border-radius: .4rem; }
 .admin-steps [aria-current] { background: var(--accent); color: var(--primary-hover); border-color: var(--primary); font-weight: 650; }

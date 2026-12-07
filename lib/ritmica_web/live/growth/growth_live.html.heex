@@ -160,7 +160,7 @@
           <SaladUI.Card.card :if={section == :campaigns && !@data.result} class="work-card admin-card admin-stack">
             <p :if={@data.campaigns == []} class="work-empty">{gettext("Кампаний пока нет.")}</p>
             <div :for={campaign <- @data.campaigns} class="growth-row growth-heading">
-              <div><strong>{gettext("Кампания №")}{campaign.id}</strong><p class="work-hint">{label(options(@data.segments), campaign.segment_id)} · {label(@channels, campaign.channel)}</p></div>
+              <div><strong>{gettext("Кампания №")}{campaign.id}</strong><p class="work-hint">{label(options(@data.segments), campaign.segment_id)} {label(@channels, campaign.channel)}</p></div>
               <.link patch={towards(@data, %{"campaign" => campaign.id})} class="work-inline-link">{gettext("Результаты")}</.link>
             </div>
           </SaladUI.Card.card>
@@ -172,7 +172,7 @@
                 <h2>{gettext("Кампания №")}{campaign.id}</h2>
                 <.link patch={towards(@data)} class="work-inline-link">{gettext("К списку")}</.link>
               </div>
-              <p class="work-hint">{label(options(@data.segments), campaign.segment_id)} · {label(@channels, campaign.channel)}</p>
+              <p class="work-hint">{label(options(@data.segments), campaign.segment_id)} {label(@channels, campaign.channel)}</p>
               <p class="growth-message">{campaign.body}</p>
               <dl class="growth-metrics">
                 <div><dt>{gettext("Получателей в сегменте")}</dt><dd>{Enum.sum(Map.values(counts))}</dd></div>
@@ -235,7 +235,7 @@
                     <.field name="secret_ref" label={gettext("Имя переменной с учётными данными")} autocomplete="off" required maxlength="80" />
                     <.field name="time_zone" label={gettext("Часовой пояс")} value={@draft["time_zone"] || @data.zone}
                       type="select" options={Enum.map(AdminFields.zones(), &{&1, &1})} required />
-                    <.field name="include_vat" label={gettext("НДС в расходах · RUB")} type="select"
+                    <.field name="include_vat" label={gettext("НДС в расходах (RUB)")} type="select"
                       value={Map.get(@draft, "include_vat", (@data.active && @data.active.include_vat) || false)}
                       options={[{gettext("Без НДС"), "false"}, {gettext("С НДС"), "true"}]} />
                   </div>
@@ -260,7 +260,7 @@
               <h2>{gettext("История подключений")}</h2>
               <p :if={@data.connections == []} class="work-empty">{gettext("Подключений пока нет.")}</p>
               <div :for={connection <- @data.connections} class="growth-row growth-heading">
-                <span>№{connection.id} · {connection.counter_id || gettext("Без счётчика")} · {connection.direct_login || gettext("Без Директа")}</span>
+                <span>№{connection.id} {connection.counter_id || gettext("Без счётчика")} {connection.direct_login || gettext("Без Директа")}</span>
                 <SaladUI.Badge.badge class="work-badge">{if connection.active, do: gettext("Активно"), else: gettext("Отключено")}</SaladUI.Badge.badge>
               </div>
             </SaladUI.Card.card>
@@ -271,7 +271,7 @@
               <p :if={!@data.selected} class="work-empty">{gettext("Сначала настройте подключение.")}</p>
               <RitmicaWeb.FilterBar.form :if={@data.selected} id="growth-report-filters" phx-submit="filters">
                 <RitmicaWeb.FilterBar.select id="growth-report-filters-connection" name="connection" label={gettext("Подключение")} value={@data.selected.id}
-                  options={Enum.map(@data.connections, &{gettext("№%{value1} · %{value2}", value1: &1.id, value2: if(&1.active, do: gettext("активно"), else: gettext("отключено"))), &1.id})} />
+                  options={Enum.map(@data.connections, &{gettext("№%{value1}, %{value2}", value1: &1.id, value2: if(&1.active, do: gettext("активно"), else: gettext("отключено"))), &1.id})} />
                 <RitmicaWeb.FilterBar.select :if={section == :conversions} id="growth-conversions-order" name="sort" label={gettext("Сортировка")} value={@params["sort"]}
                   options={[{gettext("Сначала новые"), ""}, {gettext("Сначала ранние"), "oldest"}]} />
                 <RitmicaWeb.FilterBar.period id="growth-report-period" from_name="from" to_name="to"
@@ -305,7 +305,7 @@
                 </.live_component>
               </div>
               <div :for={job <- Enum.take(@data.imports, 5)} class="growth-row growth-heading">
-                <span>{gettext("Импорт №")}{job.id} · {job.starts_on} — {job.ends_on}</span>
+                <span>{gettext("Импорт №")}{job.id} {job.starts_on} — {job.ends_on}</span>
                 <SaladUI.Badge.badge class="work-badge">{status(job.status)}</SaladUI.Badge.badge>
               </div>
               <SaladUI.Button.button :if={@data.imports != []} type="button" phx-click="refresh" class="work-button work-outline">{gettext("Обновить состояние")}</SaladUI.Button.button>

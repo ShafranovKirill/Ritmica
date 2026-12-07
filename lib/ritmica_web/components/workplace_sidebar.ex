@@ -42,10 +42,10 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       |> assign(
         :workspace_name,
         if(assigns.network && assigns.organization,
-          do: gettext("Организация · %{name}", name: assigns.organization.name),
+          do: gettext("Организация, %{name}", name: assigns.organization.name),
           else:
             if(assigns.branch,
-              do: gettext("Филиал · %{name}", name: assigns.branch.name),
+              do: gettext("Филиал, %{name}", name: assigns.branch.name),
               else: gettext("Выбор филиала")
             )
         )
@@ -63,7 +63,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       <div class="work-sidebar-brand">
         <SaladUI.Button.button :if={@organization} type="button" class="work-branch-trigger"
           {%{popovertarget: "work-branch-menu"}} aria-controls="work-branch-menu" aria-expanded="false"
-          aria-label={gettext("Выбор рабочего пространства · %{name}", name: @workspace_name)}>
+          aria-label={gettext("Выбор рабочего пространства, %{name}", name: @workspace_name)}>
           <img src="/work-assets/brand/ritmica-graphite.svg" alt="" width="32" height="32" />
           <span class="work-nav-label">
             {if @network, do: @organization.name, else: (@branch && @branch.name) || @workspace_name}
@@ -146,16 +146,15 @@ defmodule RitmicaWeb.WorkplaceSidebar do
                     <.icon name={icon} /><span class="work-nav-label">{title}</span>
                   </.link>
                 <% _ -> %>
-                  <details open={active?(links, @current)}>
-                    <summary class="work-nav-item" data-tooltip={title} aria-label={title}>
-                      <.icon name={icon} /><span class="work-nav-label">{title}</span><.icon name="chevron-down" />
-                    </summary>
+                  <RitmicaWeb.Disclosure.section open={active?(links, @current)} class="work-nav-disclosure"
+                    trigger_class="work-nav-item" role="group" aria-label={title}>
+                    <:title><.icon name={icon} /><span class="work-nav-label">{title}</span></:title>
                     <div class="work-nav-children">
                       <.link :for={{key, name, target} <- links}
                         navigate={unless @registry_paths[key], do: target} patch={@registry_paths[key]} class="work-nav-item"
                         aria-current={if key == @current, do: "page"}>{name}</.link>
                     </div>
-                  </details>
+                  </RitmicaWeb.Disclosure.section>
               <% end %>
             </div>
         <% end %>
@@ -196,7 +195,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
 
     ~H"""
     <div class="work-sidebar-footer">
-      <SaladUI.Button.button type="button" variant="ghost" class="work-account-trigger" aria-label={gettext("Аккаунт · ") <> @profile.name}
+      <SaladUI.Button.button type="button" variant="ghost" class="work-account-trigger" aria-label={gettext("Аккаунт: ") <> @profile.name}
         aria-controls="work-account-menu" {%{popovertarget: "work-account-menu"}}>
         <.account_avatar profile={@profile} />
         <span class="work-nav-label">{@profile.name}</span>

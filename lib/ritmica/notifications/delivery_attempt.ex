@@ -224,7 +224,7 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
     lines =
       timing ++
         [
-          "#{org.name} · #{branch.name}",
+          "#{org.name}, #{branch.name}",
           branch.address,
           message.service,
           message.performer,

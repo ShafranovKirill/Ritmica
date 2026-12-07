@@ -100,7 +100,7 @@ defmodule RitmicaWeb.OperationsLive.Exchange do
         {gettext("Проверьте формат, имена колонок и допустимое количество строк.")}
       </p>
       <div :if={rows = result_rows(@result)} class="ops-table">
-        <p>{gettext("Успешно:")} {Enum.count(rows, fn {_, result} -> Map.has_key?(result, "id") end)} {gettext("· С ошибками:")} {Enum.count(rows, fn {_, result} -> Map.has_key?(result, "error") end)}</p>
+        <p>{gettext("Успешно:")} {Enum.count(rows, fn {_, result} -> Map.has_key?(result, "id") end)}, {gettext("с ошибками:")} {Enum.count(rows, fn {_, result} -> Map.has_key?(result, "error") end)}</p>
         <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="import-row-list" rows={rows}
           orders={[{"row", gettext("По номеру строки"), fn {number, _} -> String.to_integer(number) end}, {"errors", gettext("Сначала ошибки"), fn {number, result} -> {is_nil(result["error"]), String.to_integer(number)} end}]}>
           <RitmicaWeb.DataTable.table :if={rows != []}>

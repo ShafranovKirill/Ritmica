@@ -11,7 +11,7 @@
         options={[
           {gettext("Добавить сотрудника"), ""}
           | Enum.map(@available, fn r ->
-              {if(@network, do: "#{r.person.name} · #{r.branch.name}", else: r.person.name), r.key}
+              {if(@network, do: "#{r.person.name}, #{r.branch.name}", else: r.person.name), r.key}
             end)
         ]}
       />
@@ -56,7 +56,7 @@
             label={gettext("Цена, %{currency}", currency: currency)}
             placeholder={@base_price}
             inputmode="decimal"
-            aria-label={gettext("Цена · %{name}, %{currency}", name: r.person.name, currency: currency)}
+            aria-label={gettext("Цена, %{name}, %{currency}", name: r.person.name, currency: currency)}
             value={
               Map.get(values, "price", if(r.offer && !r.offer.inherits_price, do: amount(r.offer.price_minor)))
             }
@@ -70,7 +70,7 @@
             type="number"
             min="1"
             placeholder={@base_duration}
-            aria-label={gettext("Длительность · %{name}, мин", name: r.person.name)}
+            aria-label={gettext("Длительность, %{name}, мин", name: r.person.name)}
             value={Map.get(values, "duration_minutes", r.offer && r.offer.duration_minutes)}
             error={@errors["staff_duration"]}
           />

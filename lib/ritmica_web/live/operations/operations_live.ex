@@ -578,7 +578,7 @@ defmodule RitmicaWeb.OperationsLive do
 
   defp customer_options(rows) do
     Enum.map(rows, fn client ->
-      label = if client.phone, do: client.name <> " · " <> client.phone, else: client.name
+      label = if client.phone, do: client.name <> " " <> client.phone, else: client.name
       {label, client.id}
     end)
   end

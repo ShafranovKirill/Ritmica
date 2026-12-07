@@ -556,7 +556,7 @@ import {positionMenu} from "./workplace/select-menu.js";
       const from = related.reduce((low, offer) => offer.price_minor < low.price_minor ? offer : low);
       const prefix = related.every(offer => offer.price_minor === from.price_minor) ? "" : t("от ");
       const shown = row.price_max_minor != null && !performer ? money(row.price_min_minor, "RUB") + "–" + money(row.price_max_minor, "RUB") : prefix + price(from);
-      return classicRow(row, "service", groupMode ? shown : row.duration_minutes + t(" мин · ") + shown, "service", () => {
+      return classicRow(row, "service", groupMode ? shown : row.duration_minutes + t(" мин, ") + shown, "service", () => {
         service = row;
         selected = [];
         next("service");
@@ -721,15 +721,15 @@ import {positionMenu} from "./workplace/select-menu.js";
       const phoneLink = aboutDialog?.querySelector('a[href^="tel:"]');
       const contact = phoneLink?.cloneNode(true) || content.theme.contacts;
       return node("div", {class: "booking-summary"}, [
-        node("strong", {}, [localTime(row) + " · " + (serviceName(lookup("service", row.service_id), row.service_name))]),
-        node("p", {}, [row.performer_name + t(" · Запись по телефону")]),
+        node("strong", {}, [localTime(row) + " " + (serviceName(lookup("service", row.service_id), row.service_name))]),
+        node("p", {}, [row.performer_name + t(" Запись по телефону")]),
         contact && node("p", {}, [contact])
       ]);
     }
     const anchor = selected[0];
     const compatible = !anchor || (anchor.service_id === row.service_id && anchor.performer_id === row.performer_id);
-    const button = choice(localTime(row) + " · " + (serviceName(lookup("service", row.service_id), row.service_name)),
-      row.performer_name + " · " + (row.remaining > 0 ? t("Мест: ") + row.remaining + " · " + price(row) : t("Мест нет")), "calendar", () => {
+    const button = choice(localTime(row) + " " + (serviceName(lookup("service", row.service_id), row.service_name)),
+      row.performer_name + " " + (row.remaining > 0 ? t("Мест: ") + row.remaining + " " + price(row) : t("Мест нет")), "calendar", () => {
         setStatus("");
         if (picked) selected = selected.filter(item => item !== picked);
         else selected = [...selected, {...row, seats: 1}];
@@ -836,7 +836,7 @@ import {positionMenu} from "./workplace/select-menu.js";
     }
 
     const list = rows.map(row =>
-      choice(row.name, [row.address, row.time_zone].filter(Boolean).join(" · "), "pin", () => select(row)));
+      choice(row.name, [row.address, row.time_zone].filter(Boolean).join(" "), "pin", () => select(row)));
     const map = hasMap && branchView === "map" && branchMap(rows, select, () => {
       toggleTo("list");
       setStatus(t("Не удалось загрузить карту. Выберите филиал из списка."));
@@ -883,7 +883,7 @@ import {positionMenu} from "./workplace/select-menu.js";
       const point = points[index];
       const marker = action("", () => select(row), {
         class: "booking-map-marker", style: position(point.x - left, point.y - top),
-        "aria-label": row.name + (row.address ? " · " + row.address : ""), title: row.name
+        "aria-label": row.name + (row.address ? " " + row.address : ""), title: row.name
       });
       marker.append(icon("pin"));
       map.append(marker);
@@ -913,7 +913,7 @@ import {positionMenu} from "./workplace/select-menu.js";
       ...individualOrder.map(step => {
         const value = values[step];
         const description = step === "time"
-          ? value && dateLabel(date) + " · " + localTime({starts_at: value.start})
+          ? value && dateLabel(date) + " " + localTime({starts_at: value.start})
           : (step === "service" ? serviceName(value) : value?.name);
         return individualFixed(step)
           ? node("p", {class: "booking-muted"}, [description])
@@ -969,14 +969,14 @@ import {positionMenu} from "./workplace/select-menu.js";
       const related = available.filter(offer => offer[step].id === row.id);
       const terms = classicTerms(related, !people && !performer ? row : null);
       const description = people ? row[individual.performer_caption || "specialization"] : null;
-      const title = [description, (!people || service) && terms].filter(Boolean).join(" · ");
+      const title = [description, (!people || service) && terms].filter(Boolean).join(" ");
       const entry = classicRow(row, step, title, people ? "person" : "service", () => choose(row),
         [node("p", {}, [terms])]);
       if (people && individual.format === "menu" && individual.nearby) {
         const hours = node("div", {class: "booking-actions booking-nearby"});
         const fill = () => hours.replaceChildren(...(nearby.starts?.[row.id] || []).map(start => {
           const day = new Intl.DateTimeFormat("sv-SE", {timeZone: branch.time_zone}).format(new Date(start));
-          return action((day === today(branch.time_zone) ? "" : dateLabel(day) + " · ") + localTime({starts_at: start}), () => {
+          return action((day === today(branch.time_zone) ? "" : dateLabel(day) + " ") + localTime({starts_at: start}), () => {
             performer = row;
             individualTime = null;
             selected = [];
@@ -1017,7 +1017,7 @@ import {positionMenu} from "./workplace/select-menu.js";
   function individualProgress() {
     return node("p", {class: "booking-muted"}, [
       [serviceName(service), performer?.name, individualTime && localTime({starts_at: individualTime.start})]
-        .filter(Boolean).join(" · ")
+        .filter(Boolean).join(" ")
     ]);
   }
 
@@ -1039,7 +1039,7 @@ import {positionMenu} from "./workplace/select-menu.js";
     };
     if (options.length === 1 && !individualTime.reconfirm) return choose(options[0]);
     show("options", t("Варианты на ") + localTime({starts_at: individualTime.start}), options.map(row =>
-      choice(row.performer_name + " · " + price(row), row.duration_minutes + t(" мин · ") +
+      choice(row.performer_name + " " + price(row), row.duration_minutes + t(" мин, ") +
         (branch.address || branch.name), "person", () => choose(row))), classicWeek);
   }
 
@@ -1098,7 +1098,7 @@ import {positionMenu} from "./workplace/select-menu.js";
       performer: () => classicPerformers(classicHome, !!service)
     }[step] || classicHome;
     show("branch", t("Выберите филиал"), rows.map(row =>
-      choice(row.name, [row.address, row.time_zone].filter(Boolean).join(" · "), "pin", () => {
+      choice(row.name, [row.address, row.time_zone].filter(Boolean).join(" "), "pin", () => {
         const changed = branch && branch.id !== row.id;
         if (branch?.id === row.id && step) return back();
         branch = row;
@@ -1167,7 +1167,7 @@ import {positionMenu} from "./workplace/select-menu.js";
       const high = range ? definition.price_max_minor : Math.max(...rows.filter(row => row.currency === currency).map(row => ceiling(row) ?? row.price_minor));
       return low === high ? money(low, currency) : money(low, currency) + "–" + money(high, currency);
     });
-    return (min === max ? min : min + "–" + max) + t(" мин · ") + prices.join(" / ");
+    return (min === max ? min : min + "–" + max) + t(" мин, ") + prices.join(" / ");
   }
 
   function classicList(rows, label, render, grouping = null, alwaysSearch = false) {
@@ -1264,7 +1264,7 @@ import {positionMenu} from "./workplace/select-menu.js";
     };
     const render = row => {
       const related = available.filter(offer => offer.performer.id === row.id);
-      const subtitle = [row.specialization, forService && classicTerms(related)].filter(Boolean).join(" · ");
+      const subtitle = [row.specialization, forService && classicTerms(related)].filter(Boolean).join(" ");
       return classicRow(row, "performer", subtitle, "person",
         () => choose(row),
         [subtitle && node("p", {}, [subtitle]),
@@ -1349,7 +1349,7 @@ import {positionMenu} from "./workplace/select-menu.js";
     const back = individual ? individualBack("time") : calendarBack;
     const header = [
       node("p", {class: "booking-muted booking-calendar-caption"}, [
-        [serviceName(service), performer?.name].filter(Boolean).join(" · ")
+        [serviceName(service), performer?.name].filter(Boolean).join(" ")
       ]),
       node("div", {class: "booking-context booking-calendar-caption"}, [
         branch.address || branch.name,
@@ -1458,8 +1458,8 @@ import {positionMenu} from "./workplace/select-menu.js";
       }
       if (options.length === 1 && !reconfirm) return choose(options[0]);
       show("options", t("Варианты на ") + localTime({starts_at: starts}), options.map(row =>
-        choice(row.performer_name + " · " + price(row),
-          row.duration_minutes + t(" мин · до ") + clock(row.ends_at, branch.time_zone) + " · " + (branch.address || branch.name),
+        choice(row.performer_name + " " + price(row),
+          row.duration_minutes + t(" мин, до ") + clock(row.ends_at, branch.time_zone) + " " + (branch.address || branch.name),
           "person", () => choose(row))), classicWeek);
     }, () => classicTime(starts, reconfirm));
   }
@@ -1518,8 +1518,8 @@ import {positionMenu} from "./workplace/select-menu.js";
 
   function chooser(row) {
     const isSelected = selected.some(item => item.session_id === row.session_id);
-    return choice(localTime(row) + " · " + performerName(row), row.remaining > 0 ?
-      t("Мест: ") + row.remaining + " · " + price(row) : t("Мест нет"), "calendar", () => {
+    return choice(localTime(row) + " " + performerName(row), row.remaining > 0 ?
+      t("Мест: ") + row.remaining + " " + price(row) : t("Мест нет"), "calendar", () => {
       selected = isSelected ? selected.filter(item => item.session_id !== row.session_id) : [...selected, row];
       renderAvailability();
     }, {disabled: row.remaining < 1, "aria-pressed": isSelected ? "true" : "false"});
@@ -1531,7 +1531,7 @@ import {positionMenu} from "./workplace/select-menu.js";
 
     if (groupMode) {
       items.push(...choices.map(chooser));
-      if (selected.length) items.push(action(t("Продолжить · ") + selected.length, contacts, {class: "booking-button booking-primary"}));
+      if (selected.length) items.push(action(t("Продолжить: ") + selected.length, contacts, {class: "booking-button booking-primary"}));
     } else {
       const byTime = (!performer || performer.id === "any") ? unique(choices, "starts_at") : choices;
       const periods = [[t("Утро"), 0, 12], [t("День"), 12, 18], [t("Вечер"), 18, 24]];
@@ -1589,7 +1589,7 @@ import {positionMenu} from "./workplace/select-menu.js";
     const terms = row => {
       const duration = row.duration_minutes || (row.ends_at && (Date.parse(row.ends_at) - Date.parse(row.starts_at)) / 60000) ||
         service?.duration_minutes;
-      return [duration && duration + t(" мин"), (trialPrice() == null ? price(row) : money(trialPrice(), "RUB")) + (row.seats > 1 ? " × " + row.seats : "")].filter(Boolean).join(" · ");
+      return [duration && duration + t(" мин"), (trialPrice() == null ? price(row) : money(trialPrice(), "RUB")) + (row.seats > 1 ? " × " + row.seats : "")].filter(Boolean).join(" ");
     };
 
     return node("div", {class: "booking-visit"}, [
@@ -1600,8 +1600,8 @@ import {positionMenu} from "./workplace/select-menu.js";
           edit("performer", () => classicPerformers(contacts, true)), "Изменить специалиста"),
         summaryRow("Когда и где", [
           single && node("div", {}, [dateTime(first)]),
-          node("div", {}, [[branch.name, branch.address].filter((value, i, all) => value && all.indexOf(value) === i).join(" · ")]),
-          single && node("small", {class: "booking-muted"}, [zone + " · " + terms(first)])
+          node("div", {}, [[branch.name, branch.address].filter((value, i, all) => value && all.indexOf(value) === i).join(" ")]),
+          single && node("small", {class: "booking-muted"}, [zone + " " + terms(first)])
         ], edit("time", classicWeek), "Изменить время"),
         editable && single && changeBranch && (classic || individual) &&
           action(t("Изменить адрес"), () => individual ? individualBranches(contacts) : classicBranch("contact"),
@@ -1635,7 +1635,7 @@ import {positionMenu} from "./workplace/select-menu.js";
       const [min, max] = totals.get(visit.currency) || [0, 0];
       totals.set(visit.currency, [min + visit.price_minor, max + (visit.price_ceiling_minor == null ? visit.price_minor : visit.price_ceiling_minor * visit.seats)]);
       const address = [visit.branch_name, visit.branch_address].filter((value, i, all) =>
-        value && all.indexOf(value) === i).join(" · ");
+        value && all.indexOf(value) === i).join(" ");
       return node("div", {class: "booking-summary"}, [
         summaryRow(visit.session_id ? "Занятие" : "Услуга", serviceName(visit, visit.service_name)),
         summaryRow("Специалист", visit.performer_name),
@@ -1644,7 +1644,7 @@ import {positionMenu} from "./workplace/select-menu.js";
           node("div", {}, [address]),
           node("small", {class: "booking-muted"}, [
             (Date.parse(visit.ends_at) - Date.parse(visit.starts_at)) / 60000 + t(" мин"),
-            visit.seats > 1 && " · " + t("Мест: ") + visit.seats
+            visit.seats > 1 && " " + t("Мест: ") + visit.seats
           ])
         ])
       ]);
@@ -1750,9 +1750,9 @@ import {positionMenu} from "./workplace/select-menu.js";
         const bookable = offers.some(offer => offer.branch.id === visit.branch_id && offer.service.id === visit.service_id);
         return node("li", {}, [
           node("strong", {}, [serviceName(lookup("service", visit.service_id), visit.service_name) || t("Запись №") + visit.id]),
-          node("p", {}, [visitTime(visit.starts_at, visit.time_zone), " · ", visit.branch_name]),
+          node("p", {}, [visitTime(visit.starts_at, visit.time_zone), " ", visit.branch_name]),
           node("p", {}, [visit.payment_hold ? t("Ожидает оплаты") : statuses[visit.status],
-            visit.pass_status ? t(" · Абонемент") : visit.price_minor > 0 && " · " + money(visit.price_minor, visit.currency)]),
+            visit.pass_status ? t(" Абонемент") : visit.price_minor > 0 && " " + money(visit.price_minor, visit.currency)]),
           visit.seats > 1 && node("p", {}, [t("Мест: ") + visit.seats]),
           visit.status === "confirmed" && !visit.payment_hold && !visit.can_reschedule &&
             visit.change_deadline && Date.parse(visit.change_deadline) <= Date.now() &&
@@ -1786,7 +1786,7 @@ import {positionMenu} from "./workplace/select-menu.js";
   function cancelVisit(visit) {
     setStatus("");
     show("history-edit", t("Отменить запись?"), [
-      node("p", {}, [serviceName(lookup("service", visit.service_id), visit.service_name), " · ", visitTime(visit.starts_at, visit.time_zone)]),
+      node("p", {}, [serviceName(lookup("service", visit.service_id), visit.service_name), " ", visitTime(visit.starts_at, visit.time_zone)]),
       action(t("Подтвердить отмену"), event => pending(event.currentTarget, () =>
         changeVisit(visit, "cancel", {reason: "Отмена клиентом"}, t("Запись отменена."))),
       {class: "booking-button booking-primary"})
@@ -1805,7 +1805,7 @@ import {positionMenu} from "./workplace/select-menu.js";
     const dates = node("label", {class: "booking-field"}, [t("Новая дата"), field]);
     const options = node("div", {class: "booking-stack"}, [node("p", {role: "status"}, [t("Загружаем время…")])]);
     show("history-edit", t("Перенести запись"), [
-      node("p", {}, [serviceName(lookup("service", visit.service_id), visit.service_name), " · ", visit.branch_name]), dates, options
+      node("p", {}, [serviceName(lookup("service", visit.service_id), visit.service_name), " ", visit.branch_name]), dates, options
     ], history);
     setStatus("");
     const request = rendered;
@@ -1831,7 +1831,7 @@ import {positionMenu} from "./workplace/select-menu.js";
             performer_id: row.performer_id, starts_at: row.starts_at
           };
           show("history-edit", t("Подтвердить перенос?"), [
-            node("p", {}, [visitTime(row.starts_at, visit.time_zone), " · ", performerName(row)]),
+            node("p", {}, [visitTime(row.starts_at, visit.time_zone), " ", performerName(row)]),
             action(t("Подтвердить перенос"), event => pending(event.currentTarget, () =>
               changeVisit(visit, "reschedule", {selection}, t("Запись перенесена."))),
             {class: "booking-button booking-primary"})
@@ -2064,9 +2064,9 @@ import {positionMenu} from "./workplace/select-menu.js";
       passOptions && !passOptions.length && conditional?.pass_shop_url && node("a", {
         href: conditional.pass_shop_url, target: "_blank", rel: "noopener noreferrer"
       }, [t("Открыть витрину абонементов")]),
-      passOptions?.map(pass => action(t("Абонемент №") + pass.id + t(" · осталось ") + pass.available +
+      passOptions?.map(pass => action(t("Абонемент №") + pass.id + t(" осталось ") + pass.available +
         t(", будет использовано ") + visits +
-        (pass.expires_at ? t(" · действует до ") + visitTime(pass.expires_at, branch.time_zone) : ""),
+        (pass.expires_at ? t(" действует до ") + visitTime(pass.expires_at, branch.time_zone) : ""),
         () => { passId = pass.id; contacts(); },
         {"aria-pressed": passId === pass.id ? "true" : "false"})),
       passId && passMode() === "optional" && action(t("Продолжить без абонемента"), () => { passId = null; contacts(); })
@@ -2109,17 +2109,19 @@ import {positionMenu} from "./workplace/select-menu.js";
 
     const methodButtons = methods.filter(method => method !== "guest" && (!content.contact_required || method !== "email"));
     if (!canBook || (!identity?.authenticated && methodButtons.length)) {
-      form.append(node("details", {open: !canBook}, [
-        node("summary", {}, [canBook ? t("Войти перед записью") : t("Подтвердите контакт")]),
-        node("div", {class: "booking-actions"}, methodButtons.length ? methodButtons.map(method =>
-          action(providers[method], event => pending(event.currentTarget, () => login(method))))
-          : [node("p", {class: "booking-muted"}, [t("Способы подтверждения сейчас недоступны. Свяжитесь со студией.")])])
-      ]));
+      const panel = document.getElementById("booking-contact-disclosure").content.cloneNode(true);
+      panel.querySelector("details").open = !canBook;
+      panel.querySelector("[data-contact-title]").textContent = canBook ? t("Войти перед записью") : t("Подтвердите контакт");
+      const actions = methodButtons.length ? methodButtons.map(method =>
+        action(providers[method], event => pending(event.currentTarget, () => login(method))))
+        : [node("p", {class: "booking-muted"}, [t("Способы подтверждения сейчас недоступны. Свяжитесь со студией.")])];
+      panel.querySelector("[data-contact-methods]").append(...actions);
+      form.append(panel);
     }
     let primary;
     if (canBook) {
       if (service?.trial_enabled) {
-        form.append(checkbox(t("Пробное посещение") + " · " + money(service.trial_price_minor, "RUB"), trialPrice() != null, checked => {
+        form.append(checkbox(t("Пробное посещение") + " " + money(service.trial_price_minor, "RUB"), trialPrice() != null, checked => {
           trialServiceId = checked ? service.id : null;
           contacts();
         }));
@@ -2205,7 +2207,7 @@ import {positionMenu} from "./workplace/select-menu.js";
 
   async function login(method, {back = contacts, done = contacts, forHistory = false} = {}) {
     if (preview) {
-      show("login", t("Тестовое подтверждение · ") + providers[method], [
+      show("login", t("Тестовое подтверждение: ") + providers[method], [
         action(t("Подтвердить"), () => {
           identity = {authenticated: true, contact_verified: true};
           done();

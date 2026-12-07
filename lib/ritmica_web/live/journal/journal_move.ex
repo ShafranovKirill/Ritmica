@@ -153,7 +153,7 @@ defmodule RitmicaWeb.JournalMove do
       <%= if @move[:error] do %>
         <p role="alert">{@move.error}</p>
       <% else %>
-        <p>{@move.customer} · {@move.service}</p>
+        <p>{@move.customer} {@move.service}</p>
         <dl>
           <div :for={{label, value} <- [{gettext("Было"), @move.original}, {gettext("Станет"), @move.target}]}>
             <dt>{label}</dt><dd><strong>{value.time}</strong><span>{value.performer}</span></dd>

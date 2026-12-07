@@ -21,7 +21,7 @@ fixture = json.loads((args.work / "fixture.json").read_text())
 def group(page, title, time):
     expect(page.get_by_role("heading", name="Расписание занятий")).to_be_visible()
     page.get_by_role("button", name="Следующая неделя").click()
-    page.get_by_role("button", name=re.compile(f"{time} · {title}")).click()
+    page.get_by_role("button", name=re.compile(rf"{re.escape(time)}\s+{re.escape(title)}")).click()
     page.get_by_role("combobox", name="Количество мест").click()
     page.get_by_role("option", name="2", exact=True).click()
     page.get_by_role("button", name="Продолжить", exact=True).click()
@@ -51,7 +51,7 @@ with sync_playwright() as playwright:
     owner.wait_for_url(re.compile(r".*/admin(?!/verify).*"))
     preview_path = f"/admin/organizations/{fixture['org']}/booking-preview/{fixture['payment']['id']}"
     owner.goto(args.origin + preview_path + "?example=payment&revision=2")
-    expect(owner.get_by_text("Предпросмотр · запись не создаётся")).to_be_visible()
+    expect(owner.get_by_text("Предпросмотр без создания записи")).to_be_visible()
     group(owner, "Пилатес с предоплатой", "11:00")
     owner.get_by_role("button", name="Звонок", exact=True).click()
     owner.get_by_role("button", name="Подтвердить", exact=True).click()

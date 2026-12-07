@@ -117,8 +117,8 @@
       />
 
       <section :if={section == :waitlist} class="admin-stack">
-        <details class="work-card admin-card admin-detail" id="add-wait-entry">
-          <summary>{gettext("Добавить запрос")}</summary>
+        <RitmicaWeb.Disclosure.section class="work-card admin-card admin-detail" id="add-wait-entry">
+          <:title>{gettext("Добавить запрос")}</:title>
           <RitmicaWeb.FilterBar.form id="wait-customer-search" phx-change="search" phx-submit="search">
             <.field
               name="query"
@@ -179,7 +179,7 @@
             />
             <SaladUI.Button.button class="work-button work-primary">{gettext("Добавить")}</SaladUI.Button.button>
           </form>
-        </details>
+        </RitmicaWeb.Disclosure.section>
         <.live_component
           :if={@data.entry}
           module={Availability}

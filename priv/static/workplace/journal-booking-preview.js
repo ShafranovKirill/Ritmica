@@ -95,7 +95,7 @@ export class JournalBookingPreview {
         return;
       }
       message.textContent = "";
-      panel.querySelector(".booking-preview-time").textContent = time + " · " + journalDuration(details.durationMinutes);
+      panel.querySelector(".booking-preview-time").textContent = time + " " + journalDuration(details.durationMinutes);
       for (const row of panel.querySelectorAll("[data-money]")) {
         const amount = details[row.dataset.money];
         row.hidden = false;

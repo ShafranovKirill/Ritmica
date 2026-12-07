@@ -51,9 +51,10 @@ defmodule RitmicaWeb.PublicPage do
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>{name(@form.content, @form.catalog.name)} · {copy(@locale, "Онлайн-запись", "Online booking")}</title>
+        <title>{name(@form.content, @form.catalog.name)} {copy(@locale, "Онлайн-запись", "Online booking")}</title>
         <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-icon.svg" />
         <link rel="stylesheet" href="/work-assets/workplace/filter-bar.css" />
+        <link rel="stylesheet" href="/work-assets/workplace/disclosure.css" />
         <link rel="stylesheet" href="/work-assets/public-booking.css" />
         <RitmicaWeb.WorkplaceControls.focus_assets />
         <script :if={@locale == "en"} src="/work-assets/public-booking-en.js" defer></script>
@@ -68,7 +69,7 @@ defmodule RitmicaWeb.PublicPage do
         <.photo :if={@background && @mode == "page"} media={@media} settings={@background} layer="backdrop" />
         <main class="booking-page">
           <div :if={@preview} class="booking-preview-notice">
-            <strong>{copy(@locale, "Предпросмотр · запись не создаётся", "Preview · no booking will be made")}</strong>
+            <strong>{copy(@locale, "Предпросмотр без создания записи", "Preview without creating a booking")}</strong>
             <button type="button" class="booking-button" data-preview-reset>{copy(@locale, "Начать заново", "Start over")}</button>
           </div>
           <.photo :if={@background} media={@media} settings={@background} layer="band" />
@@ -84,6 +85,12 @@ defmodule RitmicaWeb.PublicPage do
             </div>
           </div>
           <.catalog_sections content={@form.content} catalog={@form.catalog} locale={@locale} />
+          <template id="booking-contact-disclosure">
+            <RitmicaWeb.Disclosure.section class="booking-disclosure">
+              <:title><span data-contact-title></span></:title>
+              <div class="booking-actions" data-contact-methods></div>
+            </RitmicaWeb.Disclosure.section>
+          </template>
           <template id="booking-seat-picker">
             <RitmicaWeb.SelectField.select id="booking-seats" name="seats" label={copy(@locale, "Количество мест", "Number of seats")}
               value="1" options={[{"1", "1"}]} />
@@ -162,7 +169,7 @@ defmodule RitmicaWeb.PublicPage do
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>{copy(@locale, "Статус оплаты", "Payment status")} · Ritmica</title>
+        <title>{copy(@locale, "Статус оплаты", "Payment status")} — Ritmica</title>
         <link rel="stylesheet" href="/work-assets/public-booking.css" />
         <RitmicaWeb.WorkplaceControls.focus_assets />
       </head>
@@ -176,7 +183,7 @@ defmodule RitmicaWeb.PublicPage do
                   <div>
                     <strong>{(@locale == "en" && visit.public_name_en) || visit.service_name}</strong>
                     <div>{visit.performer_name}</div>
-                    <div>{Enum.join(Enum.uniq(Enum.reject([visit.branch_name, visit.branch_address], &is_nil/1)), " · ")}</div>
+                    <div>{Enum.join(Enum.uniq(Enum.reject([visit.branch_name, visit.branch_address], &is_nil/1)), " ")}</div>
                     <div>{payment_visit_time(visit, @locale)}</div>
                   </div>
                 </div>
@@ -207,7 +214,7 @@ defmodule RitmicaWeb.PublicPage do
   defp payment_visit_time(visit, locale) do
     start = DateTime.shift_zone!(visit.starts_at, visit.time_zone)
     finish = DateTime.shift_zone!(visit.ends_at, visit.time_zone)
-    pattern = if locale == "en", do: "%Y-%m-%d · %H:%M", else: "%d.%m.%Y · %H:%M"
+    pattern = if locale == "en", do: "%Y-%m-%d %H:%M", else: "%d.%m.%Y %H:%M"
     Calendar.strftime(start, pattern) <> "–" <> Calendar.strftime(finish, "%H:%M")
   end
 
@@ -272,14 +279,14 @@ defmodule RitmicaWeb.PublicPage do
   defp catalog_sections(assigns) do
     ~H"""
     <div :if={@content["blocks"]["services"] || @content["blocks"]["team"]} class="booking-catalog">
-      <details :if={@content["blocks"]["services"]}>
-        <summary>{copy(@locale, "Услуги", "Services")}</summary>
+      <RitmicaWeb.Disclosure.section :if={@content["blocks"]["services"]} class="booking-disclosure">
+        <:title>{copy(@locale, "Услуги", "Services")}</:title>
         <ul><li :for={service <- block_entries(@catalog, @content, "services", :service)}>{if(@locale == "en", do: text(service[:public_name_en]) || service.name, else: service.name)}</li></ul>
-      </details>
-      <details :if={@content["blocks"]["team"]}>
-        <summary>{copy(@locale, "Команда", "Team")}</summary>
+      </RitmicaWeb.Disclosure.section>
+      <RitmicaWeb.Disclosure.section :if={@content["blocks"]["team"]} class="booking-disclosure">
+        <:title>{copy(@locale, "Команда", "Team")}</:title>
         <ul><li :for={person <- block_entries(@catalog, @content, "team", :performer)}>{person.name}</li></ul>
-      </details>
+      </RitmicaWeb.Disclosure.section>
     </div>
     """
   end
@@ -494,7 +501,7 @@ defmodule RitmicaWeb.PublicPage do
         low = Enum.min_by(related, & &1.price_minor)
         prefix = if Enum.all?(related, &(&1.price_minor == low.price_minor)), do: "", else: "от "
         price = prefix <> RitmicaWeb.AdminFields.booking_price(low.price_minor, low.currency)
-        detail = if groups, do: price, else: "#{service.duration_minutes} мин · #{price}"
+        detail = if groups, do: price, else: "#{service.duration_minutes} мин, #{price}"
         {service.name, detail, "≡"}
       end
 

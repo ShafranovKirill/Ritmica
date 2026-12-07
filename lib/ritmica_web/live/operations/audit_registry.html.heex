@@ -22,8 +22,8 @@
   <ul class="ops-items">
     <li :for={entry <- @data.audit.rows} id={"operation-#{entry.source}-#{entry.id}"}>
       <.link patch={path(org.id, branch.id, Map.put(@params, "record", "#{entry.source}:#{entry.id}"))} class="work-inline-link">
-        {time(entry.date, branch.time_zone)} · {entry.actor || gettext("Система")} · {audit_label(entry.action)}
-        <span :if={entry.subject}>· №{entry.subject}</span>
+        {time(entry.date, branch.time_zone)} {entry.actor || gettext("Система")} {audit_label(entry.action)}
+        <span :if={entry.subject}> №{entry.subject}</span>
       </.link>
     </li>
   </ul>
@@ -34,8 +34,8 @@
     <%= if entry = @data.audit_detail do %>
       <div class="admin-stack">
         <span>
-          {entry.action} {gettext("· Событие №")}{entry.id}{if entry.actor_id,
-            do: gettext(" · Автор №%{entry_actor_id}", entry_actor_id: entry.actor_id)}
+          {entry.action} {gettext(" Событие №")}{entry.id}{if entry.actor_id,
+            do: gettext(" Автор №%{entry_actor_id}", entry_actor_id: entry.actor_id)}
         </span>
         <.link
           :if={entry.booking}

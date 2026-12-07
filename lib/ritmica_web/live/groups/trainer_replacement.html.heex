@@ -58,7 +58,7 @@
         <p>{gettext("Новый тренер —")} {@replacement.trainer.name}</p>
         <ul>
           <li :for={row <- @replacement.dates}>
-            {local(row.session.starts_at, @data.branch)} · {row.trainer}
+            {local(row.session.starts_at, @data.branch)} {row.trainer}
           </li>
         </ul>
         <div class="admin-actions">

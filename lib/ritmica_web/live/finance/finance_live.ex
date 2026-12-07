@@ -544,7 +544,7 @@ defmodule RitmicaWeb.FinanceLive do
     do: Enum.find_value(statuses, fn {key, _} -> if to_string(key) == raw, do: key end)
 
   def label(status), do: Keyword.get(localized_statuses(), status, extra_label(status))
-  defp extra_label(:refund_due), do: gettext("Поздняя оплата · возврат")
+  defp extra_label(:refund_due), do: gettext("Поздняя оплата, возврат")
   defp extra_label(:released), do: gettext("Резерв освобождён")
   defp extra_label(:reconciling), do: gettext("На сверке")
   defp extra_label(:reserved), do: gettext("Зарезервировано")
@@ -680,7 +680,7 @@ defmodule RitmicaWeb.FinanceLive do
 
   def type_summary(%{kind: :pass} = row) do
     price =
-      if row.price_minor, do: " · " <> booking_price(row.price_minor, row.currency), else: ""
+      if row.price_minor, do: " " <> booking_price(row.price_minor, row.currency), else: ""
 
     gettext("%{visits} посещений", visits: row.terms["visits"]) <> price
   end

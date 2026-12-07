@@ -4,7 +4,7 @@
   <p :if={@data.promotions == []} class="work-hint">{gettext("Пока нет акций.")}</p>
   <ul class="studio-branch-list">
     <li :for={item <- @data.promotions}>
-      <div><strong>{item.name}</strong> · {item.percent}%
+      <div><strong>{item.name}</strong> {item.percent}%
         <span :if={!item.active}>{gettext("Выключена")}</span>
         <span :if={!network && !item.owner_branch_id} class="work-hint">{gettext("Из сети")}</span>
       </div>
@@ -27,7 +27,7 @@
       <SaladUI.Label.label><RitmicaWeb.WorkplaceControls.checkbox name="active" value="true"
         checked={Map.get(values,"active",if(item, do: item.active, else: true)) in [true,"true"]} />{gettext("Акция действует")}</SaladUI.Label.label>
       <fieldset :if={network && length(@data.branches) > 1}>
-        <legend>{gettext("Филиалы · без выбора действует во всех")}</legend>
+        <legend>{gettext("Филиалы (без выбора действует во всех)")}</legend>
         <SaladUI.Label.label :for={branch <- @data.branches}>
           <RitmicaWeb.WorkplaceControls.checkbox name="locations[]" value={branch.id}
             checked={to_string(branch.id) in Enum.map(values["locations"] || (item && item.branch_ids) || [], &to_string/1)} />{branch.name}

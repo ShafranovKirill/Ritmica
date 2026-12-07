@@ -3,22 +3,22 @@
   <SaladUI.Card.card class="work-card admin-card admin-stack">
     <h2>{gettext("Правила уведомлений")}</h2>
     <ul class="admin-actions ops-channel-status">
-      <li class="work-badge">{gettext("Push · недоступен")}</li>
+      <li class="work-badge">{gettext("Push, недоступен")}</li>
       <li class="work-badge">
-        SMS · {if @data.sms?, do: gettext("подключён"), else: gettext("недоступен")}
+        SMS {if @data.sms?, do: gettext("подключён"), else: gettext("недоступен")}
       </li>
       <li class="work-badge">
-        Email · {if @data.email_transport.configured,
+        Email {if @data.email_transport.configured,
           do: @data.email_transport.sender,
           else: gettext("недоступен")}
       </li>
     </ul>
-    <details
+    <RitmicaWeb.Disclosure.section
       :for={{event, label} <- @data.events}
       id={"notify-#{event}"}
       class="admin-detail"
     >
-      <summary>{label}</summary>
+      <:title>{label}</:title>
       <form id={"notify-form-#{event}"} phx-submit="save-rules" class="admin-filters">
         <input type="hidden" name="event" value={event} />
         <SaladUI.Label.label :for={{channel, name} <- channels()} class="ops-check">
@@ -39,7 +39,7 @@
         />
         <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить правило")}</SaladUI.Button.button>
       </form>
-    </details>
+    </RitmicaWeb.Disclosure.section>
   </SaladUI.Card.card>
   <SaladUI.Card.card class="work-card admin-card admin-stack">
     <h2>{gettext("Доставка")}</h2>
@@ -73,12 +73,12 @@
     <ul class="ops-items">
       <li :for={row <- @data.delivery} id={"delivery-#{row.id}"}>
         <.link patch={path(org.id, branch.id, Map.put(@params, "record", "delivery:#{row.id}"))} class="work-inline-link">
-          {time(row.date, branch.time_zone)} · {event_label(row.event)} · {Keyword.get(channels(), row.channel)} · {state(row.status)}
+          {time(row.date, branch.time_zone)} {event_label(row.event)} {Keyword.get(channels(), row.channel)} {state(row.status)}
         </.link>
       </li>
       <li :for={row <- @data.wait_sms} id={"wait-delivery-#{row.id}"}>
         <.link patch={path(org.id, branch.id, Map.put(@params, "record", "wait:#{row.id}"))} class="work-inline-link">
-          {time(row.date, branch.time_zone)} {gettext("· Приглашение из очереди · SMS ·")} {state(row.status)}
+          {time(row.date, branch.time_zone)} {gettext(" Приглашение из очереди SMS ")} {state(row.status)}
         </.link>
       </li>
     </ul>
@@ -87,12 +87,12 @@
       <h3>{gettext("Доставка")}</h3>
       <%= case @data.delivery_detail do %>
         <% {"delivery", row} -> %>
-          <p>{event_label(row.event)} · {state(row.status)}</p>
+          <p>{event_label(row.event)} {state(row.status)}</p>
           <p :if={row.recipient}>{gettext("Получатель")} {row.recipient}</p>
           <p :if={row.reason}>{gettext("Результат:")} {delivery_reason(row.reason)}</p>
           <.link navigate={"/admin/organizations/#{org.id}/visits/#{row.booking_id}"} class="work-inline-link">{gettext("К записи")}</.link>
         <% {"wait", row} -> %>
-          <p>{gettext("Приглашение из очереди ·")} {state(row.status)}</p>
+          <p>{gettext("Приглашение из очереди:")} {state(row.status)}</p>
           <p :if={row.recipient}>{gettext("Получатель")} {row.recipient}</p>
           <.link :if={!row.closed_at} patch={OperationsLive.path(org.id, :waitlist, branch.id, %{"entry" => row.entry_id})}
             class="work-inline-link">{gettext("Открыть запрос")}</.link>

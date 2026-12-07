@@ -222,7 +222,7 @@ defmodule RitmicaDemo.Showcase do
       })
 
     for {kind, title, attrs, terms} <- [
-          {:pass, "Персональная программа · 4 визита", %{price_minor: 640_000},
+          {:pass, "Персональная программа на 4 визита", %{price_minor: 640_000},
            %{visits: 4, service_id: hd(services).id}},
           {:certificate, "Сертификат на занятия", %{nominal_minor: 300_000},
            %{expires_on: nil, partial: true, combine: false}}

@@ -23,7 +23,7 @@
           patch={"/operator/organizations/#{@data.org}/site?form=#{form.id}"}
           aria-current={if @data.page && @data.page.id == form.id, do: "page"}
         >
-          {form.name} <span :if={form.primary}>{gettext("· Основная")}</span>
+          {form.name} <span :if={form.primary}>{gettext(" Основная")}</span>
         </.link>
       </nav>
 
@@ -112,12 +112,12 @@
           <SaladUI.Button.button variant="outline" id="site-review" class="work-button work-outline" phx-click="review">{gettext("Открыть предпросмотр")}</SaladUI.Button.button>
         </div>
         <p :if={@data.page && @data.page.ready_at} class="work-hint">
-          {gettext("Ревизия")} {@data.page.ready_revision} · {if @data.page.ready_source == "owner", do: gettext("Владелец организации"), else: gettext("Администратор Ritmica")} № {@data.page.ready_by} ·
+          {gettext("Ревизия")} {@data.page.ready_revision} {if @data.page.ready_source == "owner", do: gettext("Владелец организации"), else: gettext("Администратор Ritmica")} № {@data.page.ready_by} 
           {Calendar.strftime(@data.page.ready_at, "%d.%m.%Y %H:%M")} UTC
-          <span :if={@data.page.ready_reason}> · {@data.page.ready_reason}</span>
+          <span :if={@data.page.ready_reason}> {@data.page.ready_reason}</span>
         </p>
         <div :if={@site_review} id="site-reviewed" class="admin-stack">
-          <p class="work-hint">{gettext("Проверяемая ревизия")} {@site_review.revision} · {@site_review.page.url}</p>
+          <p class="work-hint">{gettext("Проверяемая ревизия")} {@site_review.revision} {@site_review.page.url}</p>
           <div class="publication-preview">
             <RitmicaWeb.BookingAppearance.preview org={@site_review.org} form={@site_review.page.id} name={@site_review.page.content["theme"]["name"] || @data.name} revision={@site_review.revision} role={:operator} />
           </div>

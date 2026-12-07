@@ -105,7 +105,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerEditor do
     <div id={"customer-editor-#{@id}"} class="admin-stack">
       <p :if={@notice} class="work-alert" role="status">{@notice}</p>
       <p :if={@stale?} class="work-hint">
-        {gettext("Текущие данные:")} {@client.name}<span :if={@client.phone}> · {@client.phone}</span> · {person_name(@data.people, @client.performer_id)}
+        {gettext("Текущие данные:")} {@client.name}<span :if={@client.phone}> {@client.phone}</span> {person_name(@data.people, @client.performer_id)}
       </p>
       <form id="customer-editor" data-admin-editor phx-submit="save-client" phx-target={@myself} class={["admin-stack", @client && "work-card admin-card"]}>
         <input type="hidden" name="key" value={@key} />

@@ -46,7 +46,7 @@ defmodule RitmicaWeb.FinanceLive.Issue do
           options={[{gettext("Выберите вид"), ""} | Enum.map(types, &{&1.name, &1.id})]} required />
         <p :if={selected_type} class="work-hint">{type_summary(selected_type)}</p>
         <.field :if={@mode == "sell"} name="values[store]" label={gettext("Магазин")} type="select" value={@draft["store"]}
-          options={[{gettext("Выберите магазин"), ""} | Enum.map(@stores, &{"#{&1.provider} · №#{&1.account_ref}", &1.id})]} required />
+          options={[{gettext("Выберите магазин"), ""} | Enum.map(@stores, &{"#{&1.provider}, №#{&1.account_ref}", &1.id})]} required />
         <.field :if={@mode == "sell" && @renewals != []} name="values[renewed_from]" label={gettext("Продлить абонемент")}
           type="select" value={@draft["renewed_from"]}
           options={[{gettext("Новая продажа"), ""} | Enum.map(@renewals, &renewal_option/1)]} />
@@ -167,7 +167,7 @@ defmodule RitmicaWeb.FinanceLive.Issue do
 
   defp renewal_option(pass),
     do:
-      {gettext("№%{pass_id} · срок истёк %{value2} (UTC)",
+      {gettext("№%{pass_id}, срок истёк %{value2} (UTC)",
          pass_id: pass.id,
          value2: Calendar.strftime(pass.expires_at, "%d.%m.%Y")
        ), pass.id}

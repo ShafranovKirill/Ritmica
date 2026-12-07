@@ -106,18 +106,18 @@
               selected={@form["time"] == value} label={value} />
           </RitmicaWeb.SelectField.select>
         <p :if={@mode == "move"} class="work-hint">
-          {gettext("Было")} {format_local(@context.visit.starts_at, @context.branch, "%d.%m.%Y %H:%M")} · {@context.visit.performer.name}{gettext(". Станет")} {@form["day"]} {gettext("в")} {@form["time"]}.
+          {gettext("Было")} {format_local(@context.visit.starts_at, @context.branch, "%d.%m.%Y %H:%M")} {@context.visit.performer.name}{gettext(". Станет")} {@form["day"]} {gettext("в")} {@form["time"]}.
         </p>
         <p :if={@mode == "move" && @context.visit.payment_hold == false} class="work-hint">
           {gettext("Для оплаченного визита сервер проверит условия переноса и перенесёт оплату при подтверждении.")}
         </p>
         <p :if={slot = List.first(matching)} class="work-hint">
-          {gettext("Окончание")} {clock(slot.ends_at, @context.branch)} · {slot.duration_minutes} {gettext("мин ·")} {:erlang.float_to_binary(
+          {gettext("Окончание")} {clock(slot.ends_at, @context.branch)} {slot.duration_minutes} {gettext("мин,")} {:erlang.float_to_binary(
             slot.price_minor / 100,
             decimals: 2
           )} {slot.currency}
           <span :if={slot.buffer_before_minutes > 0 || slot.buffer_after_minutes > 0}>
-            {gettext("· буферы")} {slot.buffer_before_minutes} / {slot.buffer_after_minutes} {gettext("мин")}
+            {gettext(" буферы")} {slot.buffer_before_minutes} / {slot.buffer_after_minutes} {gettext("мин")}
           </span>
         </p>
         <p
@@ -160,7 +160,7 @@
             <:option value="customer" selected={@form["initiative"] == "customer"} label={gettext("Клиент")} />
           </RitmicaWeb.SelectField.select>
         <p class="work-hint">
-          {@context.visit.customer.name} · {format_local(
+          {@context.visit.customer.name} {format_local(
             @context.visit.starts_at,
             @context.branch,
             "%d.%m.%Y %H:%M"

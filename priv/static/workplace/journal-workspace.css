@@ -142,7 +142,7 @@ button.journal-staff-heading:is(:hover,:focus-visible) { background:var(--hover)
 .journal-action svg { flex:none; width:1rem; height:1rem; color:var(--muted); }
 @media (min-width:761px) {
   .work-shell.journal-rail-compact { --rail-width:3.6rem; }
-  .journal-rail-compact .work-sidebar :is(.work-nav-label:not(:popover-open),.work-nav-children:not(:popover-open),ritmica-calendar,.work-nav-group summary svg:last-child) { display:none; }
+  .journal-rail-compact .work-sidebar :is(.work-nav-label:not(:popover-open),.work-nav-children:not(:popover-open),ritmica-calendar,.work-nav-disclosure summary > svg) { display:none; }
   .journal-rail-compact .work-sidebar :is(.work-nav-children,.work-nav-label):popover-open {
     display:grid; position:fixed; inset:auto; margin:0; width:max-content;
     max-width:min(13rem, calc(100vw - 4.5rem)); max-height:calc(100dvh - 8px); overflow:auto;
@@ -153,12 +153,15 @@ button.journal-staff-heading:is(:hover,:focus-visible) { background:var(--hover)
     padding:.45rem .7rem; font-size:.875rem; line-height:1.35; font-weight:400;
     overflow-wrap:anywhere; cursor:pointer;
   }
+  .journal-rail-compact .work-sidebar .work-nav-disclosure summary .work-nav-label {
+    display:block; position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+  }
   .journal-rail-compact .work-sidebar .work-nav-children:popover-open > a {
     padding-inline:.55rem; justify-content:flex-start; overflow-wrap:anywhere;
   }
   .journal-rail-compact .work-sidebar .work-brand { padding:1rem 0; margin:auto; }
   .journal-rail-compact .work-sidebar :is(.work-nav-item,button) { justify-content:center; padding-inline:0; }
-  .journal-rail-compact .work-nav-group > details[open] { padding:0; background:none; box-shadow:none; }
+  .journal-rail-compact .work-nav-disclosure:has(details[open]) { padding:0; background:none; box-shadow:none; }
   .journal-rail-compact .work-sidebar-nav,.journal-rail-compact .work-sidebar-footer { padding-inline:.35rem; }
 }
 @media (max-width:870px) {
