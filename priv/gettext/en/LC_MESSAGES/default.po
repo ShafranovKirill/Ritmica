@@ -7334,3 +7334,21 @@ msgstr "Manager"
 
 msgid "Название для администратора Ritmica"
 msgstr "Name for the Ritmica administrator"
+
+msgid "Поиск по названию"
+msgstr "Search by name"
+
+msgid "Редактировать организацию"
+msgstr "Edit organization"
+
+msgid "Дополнительные сведения"
+msgstr "Additional details"
+
+msgid "Редактировать"
+msgstr "Edit"
+
+msgid "Модули"
+msgstr "Modules"
+
+msgid "Обзор"
+msgstr "Overview"

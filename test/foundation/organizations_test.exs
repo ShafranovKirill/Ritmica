@@ -6,6 +6,67 @@ defmodule Ritmica.OrganizationsTest do
   alias Ritmica.Identity.Membership
   alias Ritmica.Organizations.Organization
 
+  test "the platform administrator edits the organization name and private contacts atomically" do
+    platform = operator()
+    s = business(platform)
+    rename = %{"name" => "Студия танца"}
+    revision = Repo.revision(s.org)
+
+    assert {:error, :forbidden} =
+             Organizations.update_operator_profile(s.owner.id, s.org.id, rename, revision, :new)
+
+    assert {:ok, renamed} =
+             Organizations.update_operator_profile(platform.id, s.org.id, rename, revision, :new)
+
+    assert renamed.name == rename["name"]
+    assert {:error, :not_found} = Organizations.get_onboarding_card(platform.id, s.org.id)
+
+    assert {:error, :stale_editor} =
+             Organizations.update_operator_profile(platform.id, s.org.id, rename, revision, :new)
+
+    revision = Repo.revision(renamed)
+    invalid = %{"name" => "Пилатес", "contact_name" => "Анна", "email" => "invalid"}
+
+    assert {:error, %Ecto.Changeset{}} =
+             Organizations.update_operator_profile(platform.id, s.org.id, invalid, revision, :new)
+
+    assert Repo.reload!(renamed).name == renamed.name
+    attrs = Map.merge(invalid, %{"email" => "anna@example.test", "position" => "Директор"})
+
+    assert {:ok, org} =
+             Organizations.update_operator_profile(platform.id, s.org.id, attrs, revision, :new)
+
+    revision = Repo.revision(org)
+    assert {:ok, card} = Organizations.get_onboarding_card(platform.id, org.id)
+    assert card.position == "Директор"
+    assert card.email == "anna@example.test"
+    assert org.name == "Пилатес"
+
+    assert {:error, :stale_editor} =
+             Organizations.update_operator_profile(platform.id, org.id, rename, revision, :new)
+
+    assert {:ok, _} =
+             Organizations.update_operator_profile(
+               platform.id,
+               org.id,
+               %{"email" => "new@example.test"},
+               revision,
+               Repo.revision(card)
+             )
+
+    assert {:ok, changed} = Organizations.get_onboarding_card(platform.id, org.id)
+    assert changed.position == "Директор" and changed.email == "new@example.test"
+
+    assert {:error, :stale_editor} =
+             Organizations.update_operator_profile(
+               platform.id,
+               org.id,
+               rename,
+               revision,
+               Repo.revision(card)
+             )
+  end
+
   test "platform administration and ownership use separate grants" do
     platform = operator()
     s = business(platform)

@@ -87,6 +87,8 @@ if (csrf) {
         if (from.matches(".work-shell") && to.matches(".work-shell")) {
           to.classList.toggle("journal-rail-compact", sessionStorage.getItem("work-rail-compact") === "true");
         }
+        if (from.matches('dialog[phx-hook="GroupSheet"]:modal') && from.id === to.id) to.open = true;
+        if (from.matches("details.operator-extra[open]") && to.matches("details.operator-extra")) to.open = true;
         if (from.matches("details.admin-detail[id]") && from.id === to.id) to.open = from.open;
         if (from.matches(".publication-workbench") && from.id === to.id) {
           to.toggleAttribute("data-view-preview", from.hasAttribute("data-view-preview"));

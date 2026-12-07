@@ -16,6 +16,10 @@
             {gettext("Подключить организацию")}
           </SaladUI.Button.button>
         </:action>
+        <:action :if={@live_action == :organization}>
+          <.link id="operator-edit-organization" class="work-button work-primary" aria-haspopup="dialog"
+            patch={organization_tab(@data.organization.id, "contacts", @params)}>{gettext("Редактировать")}</.link>
+        </:action>
       </RitmicaWeb.AdminFields.page_header>
 
   <main class="work-main admin-main">
@@ -25,10 +29,10 @@
     </p>
 
     <section :if={@live_action == :organizations && @data} class="admin-stack">
-      <RitmicaWeb.FilterBar.form id="operator-search" phx-change="search" phx-submit="search">
+      <RitmicaWeb.FilterBar.form id="operator-search" class="operator-search" phx-change="search" phx-submit="search">
         <.field
           name="q"
-          label={gettext("Название организации")}
+          label={gettext("Поиск по названию")}
           type="search"
           value={search_term(@params)}
           phx-debounce="300"
@@ -47,21 +51,15 @@
             do: gettext("Пока нет подключённых организаций."),
             else: gettext("По вашему запросу ничего не найдено.")}
         </p>
-        <div :for={org <- @data.orgs} class="admin-row">
-          <div>
-            <.link class="work-inline-link" navigate={with_query("/operator/organizations/#{org.id}", registry_context(@params))}>
-              {org.name}
+        <ul class="operator-directory">
+          <li :for={org <- @data.orgs}>
+            <.link class="operator-directory-link" navigate={with_query("/operator/organizations/#{org.id}", registry_context(@params))}>
+              <span class="operator-entry-name"><strong>{org.name}</strong><small :if={org.branch}>{org.branch}</small></span>
+              <span :if={!org.accepted_at} class="operator-entry-status">{registry_status(org)}</span>
+              <span class="operator-chevron" aria-hidden="true">›</span>
             </.link>
-            <p class="work-hint">{org.branch || gettext("Филиал пока не добавлен")}</p>
-          </div>
-          <SaladUI.Badge.badge variant="secondary" class="admin-tag">{registry_status(org)}</SaladUI.Badge.badge>
-          <a :if={org.published_url} href={org.published_url} class="work-inline-link">
-            {org.published_url}
-          </a>
-          <span :if={!org.published_url} class="work-hint">
-            {if org.online, do: gettext("Сайт готовится"), else: gettext("Ручной кабинет")}
-          </span>
-        </div>
+          </li>
+        </ul>
       </SaladUI.Card.card>
       <SaladUI.Card.card :if={list_tab(@params) == "drafts"} class="work-card admin-stack admin-card">
         <p :if={@data.drafts == []}>
@@ -69,10 +67,10 @@
             do: gettext("Нет черновиков подключения."),
             else: gettext("По вашему запросу ничего не найдено.")}
         </p>
-        <div :for={draft <- @data.drafts} class="admin-row">
+        <div :for={draft <- @data.drafts} class="operator-draft-row">
           <strong>{draft.name || gettext("Новая организация")}</strong>
           <SaladUI.Badge.badge variant="secondary" class="admin-tag">{step_name(min(draft.step, 3))}</SaladUI.Badge.badge>
-          <.link class="work-button work-outline" navigate={with_query("/operator/drafts/#{draft.id}", registry_context(@params))}>
+          <.link class="work-inline-link" navigate={with_query("/operator/drafts/#{draft.id}", registry_context(@params))}>
             {gettext("Продолжить")}
           </.link>
         </div>
@@ -106,7 +104,7 @@
           <% 1 -> %>
             <.field
               name="name"
-              label={gettext("Название для администратора Ritmica")}
+              label={gettext("Название организации")}
               value={@values["name"]}
               error={@errors["name"]}
             />
@@ -180,62 +178,44 @@
     <section :if={@live_action == :organization && @data} class="admin-stack">
       <.link navigate={registry_link("/operator", @params)} class="work-inline-link">{gettext("К организациям")}</.link>
       <nav class="admin-tabs" aria-label={gettext("Карточка организации")}>
-        <.link
-          :for={
-            {tab, label} <- [
-              {"overview", gettext("Подключение")},
-              {"contacts", gettext("Служебные контакты")},
-              {"access", gettext("Доступ владельца")},
-              {"blocks", gettext("Блоки")}
-            ]
-          }
+        <.link :for={{tab, label} <- [{"overview", gettext("Обзор")}, {"access", gettext("Доступ владельца")}, {"blocks", gettext("Модули")}]}
           patch={organization_tab(@data.organization.id, tab, @params)}
-          aria-current={if @data.tab == tab, do: "page"}
-        >
+          aria-current={if @data.tab == tab || (@data.tab == "contacts" && tab == "overview"), do: "page"}>
           {label}
         </.link>
       </nav>
-      <.link :if={:payments in @data.organization.enabled_blocks}
-        navigate={"/operator/organizations/#{@data.organization.id}/payment-stores"}
-        class="work-button work-outline">{gettext("Платёжные магазины")}</.link>
-      <SaladUI.Card.card :if={@data.tab == "overview"} class="work-card admin-card admin-stack">
-        <h2>{gettext("Кабинет подключён")}</h2>
-        <p :if={@data.summary.branch}>{gettext("Первый филиал")} <strong>{@data.summary.branch}</strong></p>
-        <a
-          :if={@data.summary.published_url}
-          href={@data.summary.published_url}
-          class="work-inline-link"
-        >
-          {gettext("Открыть опубликованный сайт")}
-        </a>
-        <.link
-          patch={organization_tab(@data.organization.id, "access", @params)}
-          class="work-inline-link"
-        >
-          {invite_status(@data.invitation)}
-        </.link>
-        <.link
-          :if={:online_booking in @data.organization.enabled_blocks}
-          navigate={"/operator/organizations/#{@data.organization.id}/site"}
-          class="work-inline-link"
-        >
-          {gettext("Адрес и публикация")}
-        </.link>
-        <p :if={:online_booking not in @data.organization.enabled_blocks}>{gettext("Ручная запись")}</p>
+      <SaladUI.Card.card :if={@data.tab in ["overview", "contacts"]} class="work-card admin-card operator-overview">
+        <dl class="operator-facts">
+          <div><dt>{gettext("Доступ владельца")}</dt><dd><.link patch={organization_tab(@data.organization.id, "access", @params)} class="work-inline-link">{invite_status(@data.invitation)}</.link></dd></div>
+          <div :for={{key, label} <- [{"contact_name", gettext("Ответственное лицо")}, {"phone", gettext("Рабочий телефон")}, {"email", gettext("Почта")}]}
+            :if={@data.values[key] not in [nil, ""]}><dt>{label}</dt><dd>{@data.values[key]}</dd></div>
+          <div :if={@data.summary.published_url}><dt>{gettext("Сайт")}</dt><dd><a href={@data.summary.published_url} class="work-inline-link">{@data.summary.published_url}</a></dd></div>
+        </dl>
+        <details :if={@data.branches != []} class="operator-extra">
+          <summary>{gettext("Филиалы")} · {length(@data.branches)}</summary>
+          <ul class="operator-branches">
+            <li :for={branch <- @data.branches}><strong>{branch.name}</strong><small>{Enum.join(Enum.reject([branch.address, branch.time_zone], &(&1 in [nil, ""])), " · ")}</small></li>
+          </ul>
+        </details>
+        <div :if={Enum.any?(@data.organization.enabled_blocks, &(&1 in [:online_booking, :payments]))} class="operator-tools">
+          <.link :if={:online_booking in @data.organization.enabled_blocks}
+            navigate={"/operator/organizations/#{@data.organization.id}/site"} class="work-inline-link">{gettext("Адрес и публикация")}</.link>
+          <.link :if={:payments in @data.organization.enabled_blocks}
+            navigate={"/operator/organizations/#{@data.organization.id}/payment-stores"} class="work-inline-link">{gettext("Платёжные магазины")}</.link>
+        </div>
       </SaladUI.Card.card>
-      <form
-        :if={@data.tab == "contacts"}
-        id="operator-contacts"
-        phx-change="validate-contacts"
-        phx-submit="contacts"
-        data-admin-editor
-        class="work-card admin-card admin-stack admin-editor"
-      >
-        <.contact_fields values={@values} errors={@errors} />
-        <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>
-          {gettext("Сохранить контакты")}
-        </SaladUI.Button.button>
-      </form>
+      <RitmicaWeb.AdminFields.create_dialog :if={@data.tab == "contacts"} id="operator-profile-dialog"
+        title={gettext("Редактировать организацию")} trigger="operator-edit-organization"
+        close_path={organization_tab(@data.organization.id, "overview", @params)}>
+        <form id="operator-contacts" phx-change="validate-contacts" phx-submit="contacts" data-admin-editor class="admin-stack">
+          <input type="hidden" name="revision" value={Ritmica.Repo.revision(@data.organization)} />
+          <input type="hidden" name="card_revision" value={@data.card_revision} />
+          <.field name="name" label={gettext("Название организации")} value={@values["name"]} required maxlength="160" error={@errors["name"]} />
+          <.contact_fields values={@values} errors={@errors} />
+          <p :if={@notice && map_size(@errors) == 0} role="alert" class="admin-error">{@notice}</p>
+          <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Сохранить")}</SaladUI.Button.button>
+        </form>
+      </RitmicaWeb.AdminFields.create_dialog>
       <SaladUI.Card.card :if={@data.tab == "access"} class="work-card admin-card admin-stack admin-editor">
         <h2>{invite_status(@data.invitation)}</h2>
         <div :if={@data.invitation} class="admin-stack">
@@ -250,7 +230,7 @@
           >
             {gettext("Отправить повторно")}
           </SaladUI.Button.button>
-          <SaladUI.Button.button variant="outline" phx-click="retry" class="work-button work-outline">{gettext("Обновить состояние")}</SaladUI.Button.button>
+          <SaladUI.Button.button variant="outline" :if={!@data.invitation.accepted} phx-click="retry" class="work-button work-outline">{gettext("Обновить состояние")}</SaladUI.Button.button>
         </div>
         <form
           :if={!@data.invitation}

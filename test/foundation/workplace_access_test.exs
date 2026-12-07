@@ -14,6 +14,22 @@ defmodule Ritmica.WorkplaceAccessTest do
 
   setup do: capture_workplace_mail()
 
+  test "operator edits an organization in the dialog and returns to its updated overview" do
+    s = studio("operator-profile")
+    conn = work_conn(s.operator, "operator-profile@example.test", "operator")
+    {:ok, view, _} = live(conn, "/operator/organizations/#{s.org.id}")
+    view |> element("#operator-edit-organization") |> render_click()
+    assert has_element?(view, "dialog #operator-contacts")
+    form(view, "#operator-contacts", %{name: "Название", email: "wrong"}) |> render_submit()
+    assert has_element?(view, "dialog input[name=email][aria-invalid=true]")
+    assert Repo.reload!(s.org).name == s.org.name
+
+    form(view, "#operator-contacts", %{name: "Новое название", email: ""}) |> render_submit()
+    assert has_element?(view, "h1", "Новое название")
+    refute has_element?(view, "#operator-contacts")
+    assert {:error, :not_found} = Organizations.get_onboarding_card(s.operator.id, s.org.id)
+  end
+
   test "work code is bound to the browser and purpose, and logout revokes the token" do
     s = studio("work-account")
     email = "owner@example.test"

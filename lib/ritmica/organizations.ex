@@ -106,6 +106,19 @@ defmodule Ritmica.Organizations do
     end)
   end
 
+  def branches_for_operator(actor, organization_id) do
+    Access.run_operator(actor, fn ->
+      {:ok,
+       Repo.all(
+         from(b in Branch,
+           where: b.organization_id == ^organization_id,
+           order_by: [desc: b.default, asc: b.name, asc: b.id],
+           select: map(b, [:id, :name, :address, :time_zone])
+         )
+       )}
+    end)
+  end
+
   def list_for_account(actor) when is_integer(actor) do
     query =
       from(m in Membership,
@@ -136,18 +149,46 @@ defmodule Ritmica.Organizations do
     Access.run_locked(actor, organization_id, :manage, "FOR NO KEY UPDATE", fn _ ->
       org = Repo.get!(Organization, organization_id)
 
-      with {:ok, org} <-
-             org
-             |> cast(attrs, [:name])
-             |> update_change(:name, &(&1 && String.trim(&1)))
-             |> validate_required(:name)
-             |> validate_length(:name, max: 160)
-             |> Repo.update(),
+      with {:ok, org} <- org |> name_changeset(attrs) |> Repo.update(),
            {:ok, _} <- Audit.record(actor, organization_id, "organization.updated", org.id) do
         {:ok, org}
       end
     end)
   end
+
+  def name_changeset(org, attrs) do
+    org
+    |> cast(attrs, [:name])
+    |> update_change(:name, &(&1 && String.trim(&1)))
+    |> validate_required(:name)
+    |> validate_length(:name, max: 160)
+  end
+
+  def operator_contact_changeset(org, card, attrs) do
+    changeset = OnboardingCard.changeset(card || %OnboardingCard{organization_id: org.id}, attrs)
+
+    invalid_type? =
+      Enum.any?(changeset.errors, fn {_, {_, opts}} -> opts[:validation] == :cast end)
+
+    if card || changeset.changes != %{} || invalid_type?, do: changeset
+  end
+
+  def update_operator_profile(actor, organization_id, attrs, revision, card_revision) do
+    Access.run_operator(actor, fn ->
+      with {:ok, org} <- lock(organization_id),
+           :ok <- Repo.check_revision(org, revision),
+           card = Repo.get(OnboardingCard, org.id),
+           :ok <- Repo.check_revision(card, card_revision),
+           {:ok, updated} <- org |> name_changeset(attrs) |> Repo.update(),
+           {:ok, _} <- save_operator_contacts(operator_contact_changeset(org, card, attrs)),
+           {:ok, _} <- Audit.record(actor, org.id, "organization.profile_updated", org.id) do
+        {:ok, updated}
+      end
+    end)
+  end
+
+  defp save_operator_contacts(nil), do: {:ok, nil}
+  defp save_operator_contacts(changeset), do: Repo.insert_or_update(changeset)
 
   def list_branches(actor, organization_id) do
     Access.run(actor, organization_id, :member, fn membership ->

@@ -3,7 +3,7 @@ defmodule RitmicaWeb.OperatorLive do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
-  alias Ritmica.{Identity, Organizations, Workplace}
+  alias Ritmica.{Identity, Organizations, Repo, Workplace}
   alias RitmicaWeb.AdminFields
   import AdminFields, only: [field: 1]
   alias Ritmica.Organizations.{Onboarding, Organization}
@@ -131,27 +131,48 @@ defmodule RitmicaWeb.OperatorLive do
   defp command(
          "contacts",
          params,
-         %{assigns: %{actor: actor, data: %{organization: org}}} = socket
+         %{assigns: %{actor: actor, data: %{organization: org, tab: "contacts"}}} = socket
        ) do
-    values = Map.take(params, field_names(localized_contact_fields()))
+    values = Map.take(params, ["name" | field_names(localized_contact_fields())])
+    card_revision = if params["card_revision"] == "new", do: :new, else: params["card_revision"]
 
-    editor_outcome(
-      assign(socket, values: values),
-      Organizations.put_onboarding_card(actor, org.id, values),
-      "operator-contacts"
-    )
+    case Organizations.update_operator_profile(
+           actor,
+           org.id,
+           values,
+           params["revision"],
+           card_revision
+         ) do
+      {:ok, _} ->
+        {:noreply,
+         socket
+         |> push_event("admin:saved", %{id: "operator-contacts"})
+         |> push_patch(to: organization_tab(org.id, "overview", socket.assigns.params))}
+
+      error ->
+        editor_outcome(assign(socket, values: values), error, "operator-contacts")
+    end
   end
 
-  defp command("validate-contacts", params, %{assigns: %{data: %{organization: _}}} = socket) do
-    values = Map.take(params, field_names(localized_contact_fields()))
+  defp command(
+         "validate-contacts",
+         params,
+         %{assigns: %{data: %{organization: org} = data}} = socket
+       ) do
+    values = Map.take(params, ["name" | field_names(localized_contact_fields())])
 
-    changeset =
-      Ritmica.Organizations.OnboardingCard.changeset(
-        %Ritmica.Organizations.OnboardingCard{},
-        values
-      )
+    changesets = [
+      Organizations.name_changeset(org, values),
+      Organizations.operator_contact_changeset(org, data.card, values)
+    ]
 
-    {:noreply, assign(socket, values: values, errors: AdminFields.errors({:error, changeset}))}
+    errors =
+      changesets
+      |> Enum.reject(&is_nil/1)
+      |> Enum.map(&AdminFields.errors({:error, &1}))
+      |> Enum.reduce(%{}, &Map.merge/2)
+
+    {:noreply, assign(socket, values: values, errors: errors)}
   end
 
   defp command(
@@ -259,24 +280,28 @@ defmodule RitmicaWeb.OperatorLive do
     with id when is_integer(id) <- AdminFields.id(raw),
          {:ok, org} <- Organizations.get_for_operator(actor, id),
          {:ok, [summary]} <- Organizations.operator_registry(actor, id),
+         {:ok, branches} <- Organizations.branches_for_operator(actor, id),
          {:ok, invite} <- Identity.owner_invitation(actor, id) do
-      values =
+      card =
         case Organizations.get_onboarding_card(actor, id) do
-          {:ok, card} ->
-            Map.new(localized_contact_fields(), fn {key, _, _} ->
-              {key, Map.fetch!(card, String.to_existing_atom(key))}
-            end)
-
-          {:error, :not_found} ->
-            %{}
+          {:ok, card} -> card
+          {:error, :not_found} -> nil
         end
+
+      values =
+        Map.new(localized_contact_fields(), fn {key, _, _} ->
+          {key, card && Map.fetch!(card, String.to_existing_atom(key))}
+        end)
 
       {:ok,
        %{
          organization: org,
          summary: summary,
+         branches: branches,
          invitation: invite,
-         values: values,
+         values: Map.put(values, "name", org.name),
+         card: card,
+         card_revision: if(card, do: Repo.revision(card), else: "new"),
          tab: organization_tab(params)
        }}
     else
@@ -313,6 +338,8 @@ defmodule RitmicaWeb.OperatorLive do
 
   defp outcome(socket, {:error, reason} = error),
     do: {:noreply, assign(socket, notice: error_text(reason), errors: AdminFields.errors(error))}
+
+  defp error_text(:stale_editor), do: gettext("Данные изменились. Откройте актуальную версию.")
 
   defp error_text({:stale, _}), do: gettext("Данные изменились. Откройте актуальную версию.")
 
@@ -410,12 +437,28 @@ defmodule RitmicaWeb.OperatorLive do
       )
 
   defp contact_fields(assigns) do
-    assigns = assign(assigns, :fields, localized_contact_fields())
+    {primary, additional} = Enum.split(localized_contact_fields(), 3)
+    assigns = assign(assigns, primary: primary, additional: additional)
 
     ~H"""
-    <.field :for={{name, label, type} <- @fields} name={name} label={label} type={type}
+    <.contact_field :for={field <- @primary} field={field} values={@values} errors={@errors} />
+    <details class="operator-extra" open={Enum.any?(@additional, fn {key, _, _} -> @errors[key] end)}>
+      <summary>{gettext("Дополнительные сведения")}</summary>
+      <div class="admin-stack">
+        <.contact_field :for={field <- @additional} field={field} values={@values} errors={@errors} />
+      </div>
+    </details>
+    """
+  end
+
+  defp contact_field(assigns) do
+    {name, label, type} = assigns.field
+    assigns = assign(assigns, name: name, label: label, type: type)
+
+    ~H"""
+    <.field name={@name} label={@label} type={@type}
       options={[{gettext("Не выбран"), ""}, {gettext("Почта"), "email"}, {gettext("Телефон"), "phone"}]}
-      value={@values[name]} error={@errors[name]} />
+      value={@values[@name]} error={@errors[@name]} />
     """
   end
 
@@ -423,7 +466,6 @@ defmodule RitmicaWeb.OperatorLive do
     ~H"""
     <fieldset class="admin-options">
       <legend>{gettext("Состав кабинета")}</legend>
-      <SaladUI.Badge.badge variant="secondary" class="admin-tag">{gettext("Базовый кабинет подключён всегда")}</SaladUI.Badge.badge>
       <SaladUI.Label.label :for={{block, title} <- @blocks}>
         <RitmicaWeb.WorkplaceControls.checkbox name="blocks[]" value={block} checked={block in @selected} />
         {title}
