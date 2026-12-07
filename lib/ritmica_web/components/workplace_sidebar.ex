@@ -85,7 +85,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
             <h2 class="work-organization-name">{@organization.name}</h2>
             <SaladUI.Button.button :if={@choices.others != []} type="button" class="work-organization-switch"
               data-workspace-show="organizations" aria-label={gettext("Сменить организацию")}>
-              {gettext("Сменить")}<.icon name="chevron-down" />
+              <.icon name="refresh-cw" /><span>{gettext("Сменить")}</span>
             </SaladUI.Button.button>
             <.link :if={@organization.role == :owner || Ritmica.Permissions.available?(@organization,:network_catalog)}
               class="work-organization-settings" navigate={NetworkWorkspace.landing(@organization, @branch && @branch.id)}

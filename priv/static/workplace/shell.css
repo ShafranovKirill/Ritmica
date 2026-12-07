@@ -102,20 +102,20 @@ html[data-theme=dark] .work-danger { background:#9a3244; }
 [data-workspace-panel="organizations"] nav { display:grid; gap:8px; }
 .work-organization-summary {
   margin:0 .85rem; padding:.85rem 0 .7rem; border-bottom:1px solid var(--border);
-  display:flex; flex-wrap:wrap; align-items:center; gap:.55rem .4rem;
+  display:flex; flex-wrap:wrap; align-items:stretch; gap:.55rem .4rem;
 }
 .work-organization-name { flex:0 0 100%; margin:0; overflow-wrap:anywhere; font-size:1.04rem; font-weight:650; }
-.work-organization-switch,.work-organization-settings {
-  display:inline-flex; align-items:center; justify-content:center; gap:.35rem; min-height:2.3rem;
-  padding:.3rem .55rem; border:1px solid var(--border); border-radius:.45rem;
-  background:var(--surface); color:var(--ink); font-size:.86rem; font-weight:550; text-decoration:none;
+.work-organization-summary :is(.work-organization-switch,.work-organization-settings) {
+  flex:1 1 0; min-width:0; display:inline-flex; align-items:center; justify-content:flex-start; gap:.35rem;
+  height:2rem; min-height:2rem; padding:0 .55rem; border:1px solid var(--border); border-radius:.4rem;
+  background:var(--surface); color:var(--ink); box-shadow:none; font-size:.86rem; font-weight:500;
+  line-height:1.2; text-align:start; white-space:nowrap; text-decoration:none;
 }
-.work-organization-settings { background:var(--background); }
-.work-organization-switch svg,.work-organization-settings svg { flex:none; width:.95rem; height:.95rem; color:var(--muted); }
+.work-organization-summary :is(a,button) svg { flex:none; width:.9rem; height:.9rem; color:var(--muted); }
 .work-organization-summary :is(a,button):hover { background:var(--hover); color:var(--ink); }
-@media (max-width:360px) {
+@media (max-width:410px) {
   .work-organization-summary { margin-inline:.55rem; gap:.5rem .3rem; }
-  .work-organization-summary :is(.work-organization-switch,.work-organization-settings) { padding-inline:.3rem; gap:.2rem; }
+  .work-organization-summary :is(.work-organization-switch,.work-organization-settings) { flex:1 0 auto; padding-inline:.35rem; gap:.25rem; }
 }
 .work-organization-summary + .work-branch-group h2 { font-size:.95rem; }
 .work-branch-heading {
