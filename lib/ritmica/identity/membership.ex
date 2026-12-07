@@ -14,6 +14,7 @@ defmodule Ritmica.Identity.Membership do
     field(:cancel_in_bulk, :boolean, default: false)
     field(:view_contacts, :boolean, default: false)
     field(:manage_notifications, :boolean, default: false)
+    field(:dismissed_at, :utc_datetime_usec)
     field(:revoked_at, :utc_datetime_usec)
     timestamps(type: :utc_datetime_usec)
   end

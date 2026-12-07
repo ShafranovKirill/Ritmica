@@ -121,11 +121,16 @@ defmodule Ritmica.Scheduling.Journal do
           name: p.name,
           position: p.position,
           specialization: p.specialization,
+          active: a.active and is_nil(p.dismissed_at),
           thumbnail_data: p.thumbnail_data
         }
       )
 
-    query = if scope == :history, do: query, else: where(query, [_p, a], a.active == true)
+    query =
+      if scope == :history,
+        do: query,
+        else: where(query, [p, a], a.active == true and is_nil(p.dismissed_at))
+
     Repo.all(query)
   end
 

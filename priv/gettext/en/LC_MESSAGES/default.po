@@ -7133,3 +7133,72 @@ msgstr "The owner will receive an invitation at this email address."
 
 msgid "Подтвердите снятие сотрудника с выбранных филиалов. Уже созданные записи сохранятся."
 msgstr "Confirm removal of the employee from the selected branches. Existing appointments will be retained."
+
+msgid "%{name} исчезнет из активного списка. Доступ к кабинету этой организации будет закрыт. Карточка и история сохранятся."
+msgstr "%{name} will leave the active team and lose access to this organization’s workspace. Their profile and history will be kept."
+
+msgid "Без доступа"
+msgstr "No access"
+
+msgid "Ближайшие"
+msgstr "Upcoming"
+
+msgid "Бронь"
+msgstr "Reservation"
+
+msgid "В карточку"
+msgstr "View profile"
+
+msgid "Все роли"
+msgstr "All roles"
+
+msgid "Действующие"
+msgstr "Active"
+
+msgid "Должность: А–Я"
+msgstr "Job title: A–Z"
+
+msgid "Должность: Я–А"
+msgstr "Job title: Z–A"
+
+msgid "Записей нет"
+msgstr "No appointments"
+
+msgid "Имя: А–Я"
+msgstr "Name: A–Z"
+
+msgid "Имя: Я–А"
+msgstr "Name: Z–A"
+
+msgid "Прошедшие"
+msgstr "Past"
+
+msgid "Роль в кабинете"
+msgstr "Workspace role"
+
+msgid "Роль: А–Я"
+msgstr "Role: A–Z"
+
+msgid "Роль: Я–А"
+msgstr "Role: Z–A"
+
+msgid "Сначала перенесите или отмените будущие записи, занятия и брони сотрудника."
+msgstr "Reschedule or cancel this employee’s upcoming appointments, classes and reservations first."
+
+msgid "Сотрудник уволен."
+msgstr "Employee dismissed."
+
+msgid "Сотрудники не найдены."
+msgstr "No employees found."
+
+msgid "Статус сотрудника"
+msgstr "Employment status"
+
+msgid "Страницы"
+msgstr "Pages"
+
+msgid "Уволить"
+msgstr "Dismiss"
+
+msgid "Уволить сотрудника?"
+msgstr "Dismiss this employee?"

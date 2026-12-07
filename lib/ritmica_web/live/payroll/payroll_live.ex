@@ -59,7 +59,7 @@ defmodule RitmicaWeb.PayrollLive do
 
     with {:ok, start, stop} <- dates(data.filters),
          {:ok, statements} <- Payroll.history(actor, org.id, branch.id, start, stop),
-         {:ok, performers} <- Catalog.list_performers(actor, org.id) do
+         {:ok, performers} <- Catalog.list_performers(actor, org.id, include_dismissed: true) do
       {:ok, %{statements: statements, names: Map.new(performers, &{&1.id, &1.name})}}
     end
   end

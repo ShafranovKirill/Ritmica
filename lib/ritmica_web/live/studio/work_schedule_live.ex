@@ -117,7 +117,8 @@ defmodule RitmicaWeb.WorkScheduleLive do
            Enum.find(organizations, &(&1.id == org_id)),
          {:ok, branches} <- Organizations.list_branches(actor, org_id),
          %{id: ^branch_id} = branch <- Enum.find(branches, &(&1.id == branch_id)),
-         {:ok, performers} <- Catalog.branch_performers(actor, org_id, branch_id),
+         {:ok, performers} <-
+           Catalog.branch_performers(actor, org_id, branch_id, include_dismissed: true),
          {:ok, rules} <- load_rules(org_id, branch_id, performers) do
       today = Calendar.local_date(DateTime.utc_now(), branch)
       anchor = parse_date(params["date"], today)
@@ -241,7 +242,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
         (filters.position == "" or person.position == filters.position) and
         (filters.specialization == "" or person.specialization == filters.specialization) and
         state_match?(person.archived, filters.archived) and
-        state_match?(person.dismissed, filters.dismissed) and
+        state_match?(person.dismissed or not is_nil(person.dismissed_at), filters.dismissed) and
         schedule_match?(rules[person.id], branch, days, filters.schedule)
     end)
   end

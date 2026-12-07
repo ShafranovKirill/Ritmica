@@ -99,6 +99,7 @@ defmodule RitmicaWeb.StudioLive do
      socket
      |> assign(
        params: params,
+       dismissal_error: nil,
        status: Phoenix.Flash.get(socket.assigns.flash, :info),
        scope: socket.assigns.scope + 1
      )
@@ -311,6 +312,55 @@ defmodule RitmicaWeb.StudioLive do
 
   defp command("retry", _, socket), do: {:noreply, socket |> assign(status: nil) |> refresh()}
 
+  defp command(
+         "team-filters",
+         params,
+         %{assigns: %{data: data, live_action: :network_team}} = socket
+       ) do
+    query =
+      params
+      |> TeamSection.filters()
+      |> Map.reject(fn {k, v} ->
+        v == "" or {k, v} in [{"team_sort", "name"}, {"team_status", "active"}]
+      end)
+
+    branch = NetworkWorkspace.return_context(data.branch, socket.assigns.params)
+
+    {:noreply,
+     push_patch(socket,
+       to: NetworkWorkspace.path(data.org.id, :team, branch, query),
+       replace: true
+     )}
+  end
+
+  defp command(
+         "dismiss-staff",
+         _,
+         %{assigns: %{data: data, live_action: :network_team, params: params, actor: actor}} =
+           socket
+       ) do
+    target =
+      cond do
+        performer = id(params["dismiss_performer"]) -> {:performer, performer}
+        member = id(params["dismiss_member"]) -> {:member, member}
+        true -> nil
+      end
+
+    case target && Ritmica.Identity.dismiss_staff(actor, data.org.id, target) do
+      {:ok, _} ->
+        {:noreply,
+         socket
+         |> put_flash(:info, gettext("Сотрудник уволен."))
+         |> push_patch(to: dialog_path(data, params), replace: true)}
+
+      {:error, reason} ->
+        {:noreply, assign(socket, dismissal_error: reason)}
+
+      nil ->
+        {:noreply, socket}
+    end
+  end
+
   defp command("filters", params, %{assigns: %{data: data, live_action: :settings}} = socket) do
     branch = id(params["branch"]) || (data.branch && data.branch.id)
 
@@ -414,7 +464,7 @@ defmodule RitmicaWeb.StudioLive do
   defp open_dialog?(data, params) do
     (data.action in [:network_team, :network_roles] and
        Enum.any?(
-         ~w(edit_performer edit_member revoke_invite edit_role),
+         ~w(edit_performer edit_member dismiss_performer dismiss_member revoke_invite edit_role),
          &Map.has_key?(params, &1)
        )) or
       Enum.any?(create_actions(data), fn {_, key} -> params[key] == "1" end) or
@@ -425,7 +475,7 @@ defmodule RitmicaWeb.StudioLive do
   end
 
   def dialog_path(data, params, key \\ nil, value \\ "1") do
-    query = Map.take(params, ~w(q category location))
+    query = Map.take(params, ~w(q category location team_role team_branch team_status team_sort))
     query = if key, do: Map.put(query, key, value), else: query
 
     builder = if network?(data.action), do: &NetworkWorkspace.path/4, else: &path/4

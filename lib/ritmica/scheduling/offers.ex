@@ -17,7 +17,7 @@ defmodule Ritmica.Scheduling.Offers do
         on: p.id == o.performer_id and p.organization_id == o.organization_id,
         where:
           o.organization_id == ^branch.organization_id and o.branch_id == ^branch.id and
-            not p.dismissed and not p.archived,
+            is_nil(p.dismissed_at) and not p.dismissed and not p.archived,
         order_by: o.performer_id,
         select: %{
           performer_id: o.performer_id,

@@ -25,7 +25,9 @@ defmodule Ritmica.Identity do
     Repo.one!(
       from(a in Account,
         left_join: p in Ritmica.Catalog.Performer,
-        on: p.account_id == a.id and p.organization_id == ^organization_id and not p.archived,
+        on:
+          p.account_id == a.id and p.organization_id == ^organization_id and not p.archived and
+            is_nil(p.dismissed_at),
         where: a.id == ^account_id,
         select: %{name: a.name, photo: p.thumbnail_data}
       )
@@ -67,7 +69,8 @@ defmodule Ritmica.Identity do
           from(m in Membership,
             join: a in Account,
             on: a.id == m.account_id,
-            where: m.organization_id == ^org and is_nil(m.revoked_at),
+            where:
+              m.organization_id == ^org and (is_nil(m.revoked_at) or not is_nil(m.dismissed_at)),
             order_by: m.id,
             select: {m, a.name}
           )
@@ -82,7 +85,26 @@ defmodule Ritmica.Identity do
         )
         |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
 
-      {:ok, %{members: members, grants: grants, invitations: invitation_rows(org)}}
+      {members, dismissed} =
+        Enum.split_with(members, fn {member, _} -> is_nil(member.dismissed_at) end)
+
+      invitation_grants =
+        Repo.all(
+          from(g in "invitation_branches",
+            where: g.organization_id == ^org,
+            select: {g.invitation_id, g.branch_id}
+          )
+        )
+        |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+
+      {:ok,
+       %{
+         members: members,
+         dismissed_members: dismissed,
+         grants: grants,
+         invitation_grants: invitation_grants,
+         invitations: invitation_rows(org)
+       }}
     end)
   end
 
@@ -273,6 +295,7 @@ defmodule Ritmica.Identity do
           role: i.role,
           role_profile: i.role_profile,
           performer_id: i.performer_id,
+          all_branches: i.all_branches,
           name: a.name,
           recipient: d.email_recipient,
           delivery: d.status,
@@ -288,7 +311,7 @@ defmodule Ritmica.Identity do
   defp validate_invited_performer(org, account, _role, id) when is_integer(id) do
     with {:ok, performer} <-
            Access.found(Repo.get_by(Ritmica.Catalog.Performer, organization_id: org, id: id)),
-         true <- performer.account_id in [nil, account] do
+         true <- is_nil(performer.dismissed_at) and performer.account_id in [nil, account] do
       now = DateTime.utc_now()
 
       if Repo.exists?(
@@ -314,7 +337,7 @@ defmodule Ritmica.Identity do
   defp link_invited_performer(org, account, _role, id) when is_integer(id) do
     with {:ok, performer} <-
            Access.found(Repo.get_by(Ritmica.Catalog.Performer, organization_id: org, id: id)),
-         true <- performer.account_id in [nil, account],
+         true <- is_nil(performer.dismissed_at) and performer.account_id in [nil, account],
          {:ok, _} <-
            performer
            |> change(account_id: account)
@@ -530,6 +553,8 @@ defmodule Ritmica.Identity do
     end)
   end
 
+  defdelegate dismiss_staff(actor, org, target), to: Ritmica.Identity.StaffDismissal, as: :run
+
   def revoke_member(actor, organization_id, account_id) when is_integer(account_id) do
     result =
       Repo.transact(fn ->
@@ -727,7 +752,8 @@ defmodule Ritmica.Identity do
              view_contacts: invitation.view_contacts,
              manage_notifications: false,
              cancel_in_bulk: false,
-             revoked_at: nil
+             revoked_at: nil,
+             dismissed_at: nil
            )
            |> Repo.insert_or_update(),
          {:ok, _} <- invitation |> change(accepted_at: DateTime.utc_now()) |> Repo.update(),

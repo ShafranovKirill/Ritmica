@@ -17,6 +17,7 @@ defmodule Ritmica.Catalog do
   def update_performer(actor, organization_id, performer_id, attrs, expected \\ :any) do
     save(actor, organization_id, :performer, fn ->
       with {:ok, performer} <- lock_record(Performer, organization_id, performer_id),
+           :ok <- active_performer(performer),
            :ok <- Repo.check_revision(performer, expected) do
         performer |> Performer.changeset(attrs) |> Repo.update()
       end
@@ -25,7 +26,8 @@ defmodule Ritmica.Catalog do
 
   def link_performer_account(actor, organization_id, performer_id, account_id) do
     save(actor, organization_id, :performer, fn ->
-      with {:ok, performer} <- find(Performer, organization_id, performer_id),
+      with {:ok, performer} <- lock_record(Performer, organization_id, performer_id),
+           :ok <- active_performer(performer),
            {:ok, _} <- Access.authorize(account_id, organization_id, :member) do
         performer
         |> change(account_id: account_id)
@@ -34,6 +36,9 @@ defmodule Ritmica.Catalog do
       end
     end)
   end
+
+  defp active_performer(%Performer{dismissed_at: nil}), do: :ok
+  defp active_performer(_), do: {:error, :not_found}
 
   defdelegate assign_performer(actor, organization_id, branch_id, performer_id), to: Assignments
 
@@ -273,6 +278,9 @@ defmodule Ritmica.Catalog do
       query = from(p in Performer, where: p.organization_id == ^organization_id, order_by: p.id)
 
       query =
+        if opts[:include_dismissed], do: query, else: where(query, [p], is_nil(p.dismissed_at))
+
+      query =
         if opts[:with_photos],
           do: from(p in query, select_merge: %{photo_data: p.photo_data}),
           else: query
@@ -300,12 +308,13 @@ defmodule Ritmica.Catalog do
     end)
   end
 
-  def branch_performers(actor, org, branch_id) do
+  def branch_performers(actor, org, branch_id, opts \\ []) do
     Access.run(actor, org, :catalog, fn member ->
       with {:ok, branch} <- Access.branch(member, branch_id) do
         {:ok,
          Repo.all(
            from(p in Ritmica.Scheduling.Scope.performers(member),
+             where: is_nil(p.dismissed_at) or ^(opts[:include_dismissed] == true),
              join: a in "performer_branches",
              on: a.performer_id == p.id and a.organization_id == p.organization_id,
              where: a.branch_id == ^branch.id and a.active == true,
@@ -521,7 +530,9 @@ defmodule Ritmica.Catalog do
             performer:
               map(performer, [:id, :name, :public_description, :specialization, :position]),
             duration_minutes: coalesce(offer.duration_minutes, service.duration_minutes),
-            performer_visible: not performer.dismissed and not performer.archived,
+            performer_visible:
+              is_nil(performer.dismissed_at) and not performer.dismissed and
+                not performer.archived,
             price_minor: offer.price_minor,
             currency: offer.currency
           }

@@ -11,6 +11,7 @@ defmodule Ritmica.Catalog.Performer do
     field(:specialization, :string)
     field(:photo_data, :string, load_in_query: false)
     field(:thumbnail_data, :string)
+    field(:dismissed_at, :utc_datetime_usec)
     field(:dismissed, :boolean, default: false)
     field(:archived, :boolean, default: false)
     timestamps(type: :utc_datetime_usec)
@@ -23,9 +24,7 @@ defmodule Ritmica.Catalog.Performer do
       :public_description,
       :position,
       :specialization,
-      :photo_data,
-      :dismissed,
-      :archived
+      :photo_data
     ])
     |> update_change(:name, &String.trim/1)
     |> validate_required(:name)

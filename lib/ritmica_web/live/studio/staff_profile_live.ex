@@ -3,227 +3,143 @@ defmodule RitmicaWeb.StaffProfileLive do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
-  alias Ritmica.{Catalog, Organizations, Workplace}
-  alias Ritmica.Repo
-  alias RitmicaWeb.{NetworkWorkspace, StudioLive}
+  alias Ritmica.{Catalog, Organizations, Permissions, StaffDirectoryProfile}
 
-  @tabs ~w(info services online extra settings)
-
-  @impl true
-  def mount(_params, _session, socket) do
-    {:ok,
-     socket
-     |> assign(:profile, nil)
-     |> assign(:error, nil)
-     |> assign(:notice, nil)
-     |> assign(:draft, %{})
-     |> allow_upload(:photo,
-       accept: ~w(.png .jpg .jpeg .webp),
-       max_entries: 1,
-       max_file_size: 512_000
-     )}
-  end
+  alias RitmicaWeb.{
+    AdminFields,
+    JournalComponents,
+    JournalPaths,
+    NetworkWorkspace,
+    WorkplaceLayout,
+    WorkplaceScope
+  }
 
   @impl true
-  def handle_params(params, _uri, socket) do
-    network = socket.assigns.live_action == :network_profile
-    tabs = if network, do: ["info", "settings"], else: @tabs
+  def mount(_params, _session, socket), do: {:ok, assign(socket, profile: nil, error: nil)}
 
-    {:noreply,
-     socket
-     |> assign(network: network, draft: %{}, notice: nil)
-     |> assign(:tab, if(params["tab"] in tabs, do: params["tab"], else: "info"))
-     |> load(params)}
-  end
+  @impl true
+  def handle_params(params, _uri, socket), do: {:noreply, load(socket, params)}
 
   @impl true
   def handle_info(:workplace_access_changed, socket) do
-    if authenticated?(socket) do
-      {:noreply, load(socket, socket.assigns.params)}
-    else
-      {:noreply, redirect(socket, to: "/admin/sign-in")}
-    end
+    if WorkplaceScope.authenticated?(socket),
+      do: {:noreply, load(socket, socket.assigns.params)},
+      else: {:noreply, redirect(socket, to: "/admin/sign-in")}
   end
 
-  @impl true
-  def handle_event("validate", %{"performer" => params}, %{assigns: %{network: true}} = socket),
-    do: {:noreply, assign(socket, draft: params)}
+  defp load(socket, params) do
+    actor = socket.assigns.actor
+    network = socket.assigns.live_action in [:network_profile, :network_member]
+    member? = socket.assigns.live_action == :network_member
 
-  def handle_event("validate", _, socket), do: {:noreply, socket}
-
-  def handle_event(
-        "save",
-        %{"performer" => submitted},
-        %{assigns: %{network: true, profile: %{id: _}, org: %{role: :owner}, tab: tab}} = socket
+    socket =
+      assign(socket,
+        params: params,
+        network: network,
+        profile: nil,
+        org: nil,
+        branch: nil,
+        branches: [],
+        performers: []
       )
-      when tab in ["info", "settings"] do
-    %{org: org, profile: profile, actor: actor} = socket.assigns
 
-    if authenticated?(socket) do
-      attrs =
-        Map.take(
-          submitted,
-          if(tab == "info",
-            do: ["name", "specialization", "position", "public_description"],
-            else: ["dismissed", "archived"]
+    with true <- WorkplaceScope.authenticated?(socket),
+         {:ok, org_id} <- WorkplaceScope.id_param(params["org"]),
+         {:ok, id} <-
+           WorkplaceScope.id_param(params[if(member?, do: "member", else: "performer")]),
+         {:ok, orgs} <- Organizations.list_for_account(actor),
+         %{} = org <- Enum.find(orgs, &(&1.id == org_id)),
+         {:ok, branches} <- Organizations.list_branches(actor, org_id),
+         branch = NetworkWorkspace.source(branches, params["branch"]),
+         true <- network or !is_nil(branch),
+         scope = if(network, do: :network, else: branch.id),
+         target = {if(member?, do: :member, else: :performer), id},
+         {:ok, profile} <- StaffDirectoryProfile.get(actor, org_id, scope, target),
+         {:ok, performers} <- sidebar_performers(actor, org_id, scope) do
+      tabs = tabs(profile, org)
+      requested = if params["tab"] == "online", do: "services", else: params["tab"]
+      tab = if List.keymember?(tabs, requested, 0), do: requested, else: "info"
+
+      page =
+        case WorkplaceScope.id_param(params["page"]) do
+          {:ok, n} when n <= 100_000 -> n
+          _ -> 1
+        end
+
+      period = if params["period"] == "past", do: :past, else: :upcoming
+
+      result =
+        case tab do
+          "services" ->
+            StaffDirectoryProfile.services(actor, org_id, scope, profile.person.id)
+
+          "visits" ->
+            StaffDirectoryProfile.visits(actor, org_id, scope, profile.person.id, period, page)
+
+          _ ->
+            {:ok, nil}
+        end
+
+      case result do
+        {:ok, data} ->
+          assign(socket,
+            tab: tab,
+            tabs: tabs,
+            org: org,
+            branches: branches,
+            branch: branch,
+            profile: profile,
+            performers: performers,
+            target: target,
+            content: data,
+            page: page,
+            period: period,
+            error: nil
           )
-        )
 
-      photo =
-        if tab == "info" do
-          consume_uploaded_entries(socket, :photo, fn %{path: path}, _entry ->
-            {:ok, RitmicaWeb.StaffPhotoUpload.read(path)}
-          end)
-          |> List.first()
-        end
-
-      attrs = if is_binary(photo), do: Map.put(attrs, "photo_data", photo), else: attrs
-
-      if photo == :invalid do
-        {:noreply,
-         assign(socket,
-           error: gettext("Файл фотографии повреждён"),
-           notice: nil,
-           draft: submitted
-         )}
-      else
-        case Catalog.update_performer(actor, org.id, profile.id, attrs, submitted["revision"]) do
-          {:ok, _} ->
-            {:noreply,
-             socket
-             |> load(socket.assigns.params)
-             |> assign(notice: gettext("Данные сотрудника сохранены"), error: nil, draft: %{})
-             |> push_event("admin:saved", %{id: "network-profile-form"})}
-
-          {:error, %Ecto.Changeset{} = changeset} ->
-            message =
-              changeset.errors
-              |> Enum.map_join(", ", fn {field, {text, _}} -> "#{field}: #{text}" end)
-
-            {:noreply, assign(socket, error: message, notice: nil, draft: submitted)}
-
-          {:error, reason} ->
-            {:noreply,
-             assign(socket,
-               error: StudioLive.error_message(reason),
-               notice: nil,
-               draft: submitted
-             )}
-        end
+        _ ->
+          unavailable(socket)
       end
     else
-      {:noreply, redirect(socket, to: "/admin/sign-in")}
+      _ -> unavailable(socket)
     end
   end
 
-  def handle_event("save", _, socket) do
-    {:noreply, assign(socket, error: gettext("Изменение сотрудника недоступно"))}
+  defp sidebar_performers(_, _, :network), do: {:ok, []}
+  defp sidebar_performers(actor, org, id), do: Catalog.branch_performers(actor, org, id)
+
+  defp unavailable(socket), do: assign(socket, error: gettext("Сотрудник недоступен"))
+
+  defp tabs(profile, org) do
+    for {key, label, enabled} <- [
+          {"info", gettext("Информация"), true},
+          {"visits", gettext("Записи"), profile.person && Permissions.available?(org, :journal)},
+          {"services", gettext("Услуги"),
+           profile.person && Permissions.available?(org, :catalog)},
+          {"schedule", gettext("Расписание"),
+           profile.person && !profile.dismissed_at && profile.branches != [] &&
+             Permissions.available?(org, :schedule)}
+        ],
+        enabled,
+        do: {key, label}
   end
 
-  defp authenticated?(socket) do
-    %{actor: actor, work_token: token} = socket.assigns
-    match?({:ok, %{account_id: ^actor}}, Workplace.authenticate(token, "staff"))
-  end
+  defp path(assigns, tab, opts \\ %{}) do
+    params = Map.put(opts, "tab", tab)
+    {kind, id} = assigns.target
 
-  defp load(%{assigns: %{network: true, actor: actor}} = socket, params) do
-    with {org_id, ""} <- Integer.parse(params["org"]),
-         {performer_id, ""} <- Integer.parse(params["performer"]),
-         {:ok, orgs} <- Organizations.list_for_account(actor),
-         %{role: :owner} = org <- Enum.find(orgs, &(&1.id == org_id)),
-         {:ok, branches} <- Organizations.list_branches(actor, org_id),
-         {:ok, profile} <- Catalog.performer_profile(actor, org_id, performer_id) do
-      branch = NetworkWorkspace.source(branches, params["branch"])
+    if assigns.network do
+      segment = if kind == :member, do: "team/members/#{id}", else: "team/#{id}"
 
-      assign(socket,
-        params: params,
-        org: org,
-        branches: branches,
-        branch: branch,
-        profile: profile,
-        performers: [],
-        offerings: [],
-        services: %{},
-        error: nil
+      NetworkWorkspace.path(
+        assigns.org.id,
+        segment,
+        NetworkWorkspace.return_context(assigns.branch, assigns.params),
+        params
       )
     else
-      _ -> unavailable(socket, params)
+      "/admin/organizations/#{assigns.org.id}/branches/#{assigns.branch.id}/staff/#{id}?" <>
+        Plug.Conn.Query.encode(params)
     end
   end
-
-  defp load(
-         socket,
-         %{"org" => raw_org, "branch" => raw_branch, "performer" => raw_performer} = params
-       ) do
-    actor = socket.assigns.actor
-
-    with {org_id, ""} <- Integer.parse(raw_org),
-         {branch_id, ""} <- Integer.parse(raw_branch),
-         {performer_id, ""} <- Integer.parse(raw_performer),
-         {:ok, orgs} <- Organizations.list_for_account(actor),
-         %{role: role} = org when role in [:owner, :admin] <- Enum.find(orgs, &(&1.id == org_id)),
-         {:ok, branches} <- Organizations.list_branches(actor, org_id),
-         %{id: ^branch_id} = branch <- Enum.find(branches, &(&1.id == branch_id)),
-         {:ok, performers} <- Catalog.branch_performers(actor, org_id, branch_id),
-         %{id: ^performer_id} = profile <- Enum.find(performers, &(&1.id == performer_id)),
-         {:ok, photo_data} <- Catalog.performer_photo(actor, org_id, branch_id, performer_id),
-         {:ok, offerings} <- Catalog.list_offerings(actor, org_id, branch_id),
-         {:ok, services} <- Catalog.branch_services(actor, org_id, branch_id) do
-      assign(socket,
-        params: params,
-        org: org,
-        branches: branches,
-        branch: branch,
-        performers: performers,
-        profile: %{profile | photo_data: photo_data},
-        offerings: Enum.filter(offerings, &(&1.performer_id == performer_id)),
-        services: Map.new(services, &{&1.id, &1}),
-        error: nil
-      )
-    else
-      _ -> unavailable(socket, params)
-    end
-  end
-
-  defp unavailable(socket, params) do
-    assign(socket,
-      params: params,
-      profile: nil,
-      org: nil,
-      branch: nil,
-      branches: [],
-      performers: [],
-      offerings: [],
-      services: %{},
-      notice: nil,
-      error: gettext("Сотрудник недоступен")
-    )
-  end
-
-  defp path(%{network: true} = assigns, tab) do
-    branch = NetworkWorkspace.return_context(assigns.branch, assigns.params)
-    params = if tab == "info", do: %{}, else: %{"tab" => tab}
-    NetworkWorkspace.path(assigns.org.id, "team/#{assigns.profile.id}", branch, params)
-  end
-
-  defp path(assigns, tab) do
-    base =
-      "/admin/organizations/#{assigns.org.id}/branches/#{assigns.branch.id}/staff/#{assigns.profile.id}"
-
-    if tab == "info", do: base, else: base <> "?tab=" <> tab
-  end
-
-  defp draft(assigns, key) do
-    Map.get(assigns.draft, to_string(key), Map.fetch!(assigns.profile, key))
-  end
-
-  defp checked(assigns, key) do
-    if map_size(assigns.draft) > 0,
-      do: assigns.draft[to_string(key)] == "true",
-      else: draft(assigns, key)
-  end
-
-  defp photo_error(:too_large), do: gettext("Файл больше 512 КБ.")
-  defp photo_error(:not_accepted), do: gettext("Выберите изображение PNG, JPG или WebP.")
-  defp photo_error(:too_many_files), do: gettext("Выберите одну фотографию.")
-  defp photo_error(_), do: gettext("Не удалось загрузить фото. Выберите файл ещё раз.")
 end

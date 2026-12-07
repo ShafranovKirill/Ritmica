@@ -1,7 +1,8 @@
 <% selected_staff = @filters[:performer_ids] || List.wrap(@filters[:performer_id]) %>
+<% active_performers = Enum.filter(@performers, & &1.active) %>
 <div id="workplace" phx-hook="Workplace">
   <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} performers={@performers} selected_staff={selected_staff} organization={@organization} branch={@branch} branches={@branches}
+    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} performers={active_performers} selected_staff={selected_staff} organization={@organization} branch={@branch} branches={@branches}
       calendar_path={if @branch && @day && !@error, do: journal_path(@organization.id, @branch.id, journal_params(assigns))}
       day={@day} week_start={if @view == "week" && @day, do: period_start("week", @day)}
       section={if @live_action == :visit, do: :journal, else: @live_action} />
@@ -10,7 +11,7 @@
         <.live_component :if={@branch && @day && !@error && @organization.role in [:owner, :admin]}
           module={RitmicaWeb.SidebarStaff} id={"sidebar-staff-#{@organization.id}-#{@branch.id}"}
           actor={@actor} work_token={@work_token} org={@organization.id} branch={@branch}
-          day={@day} performers={@performers} journal={journal_path(@organization.id,@branch.id,journal_params(assigns))} />
+          day={@day} performers={active_performers} journal={journal_path(@organization.id,@branch.id,journal_params(assigns))} />
         <RitmicaWeb.WorkplaceControls.loading />
         <section :if={@error} class="work-alert" role="alert">
           {work_error(@error)}
@@ -309,7 +310,7 @@
 
   <.live_component :if={@branch && !@error && !@visit && !@new_booking && @organization.role in [:owner, :admin] && @view in ["day", "week"]}
     module={RitmicaWeb.JournalMove} id="journal-move-editor" actor={@actor} organization={@organization} branch={@branch}
-    rows={@rows} performers={@performers} period_start={@period_start} view={@view} params={@params}
+    rows={@rows} performers={active_performers} period_start={@period_start} view={@view} params={@params}
     work_token={@work_token} purpose={@purpose} />
 
   <% edit_visit = @visit && @params["edit"] == "1" && @organization.role in [:owner, :admin] &&

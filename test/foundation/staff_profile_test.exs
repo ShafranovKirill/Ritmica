@@ -8,10 +8,6 @@ defmodule Ritmica.StaffProfileTest do
   alias Ritmica.{Catalog, Mail, Workplace}
 
   @endpoint RitmicaWeb.Endpoint
-  @png Base.decode64!(
-         "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACAQMAAABIeJ9nAAAAA1BMVEXVsJVImANyAAAADElEQVQI12NgYGAAAAAEAAEnNCcKAAAAAElFTkSuQmCC"
-       )
-
   defmodule Adapter do
     def deliver(envelope) do
       send(self(), {:work_mail, envelope})
@@ -30,88 +26,69 @@ defmodule Ritmica.StaffProfileTest do
     end)
   end
 
-  test "profile photo and fields persist, while staff lists omit photo data" do
+  test "owner can browse information, assigned services, bookings and schedule" do
     studio = studio("staff-profile")
     person = performer(studio, "Анна Демо")
-    conn = staff_conn(studio.owner, "profile@example.test")
-    path = "/admin/organizations/#{studio.org.id}/branches/#{studio.branch.id}/staff/#{person.id}"
+    shift(studio, person)
 
-    assert {:ok, local, html} = live(conn, path)
-    refute html =~ "staff-profile-form"
-
-    assert {:ok, view, html} =
-             local
-             |> element("a", "Управлять профилем в организации")
-             |> render_click()
-             |> follow_redirect(conn)
-
-    assert html =~ "Фото сотрудника"
-
-    upload =
-      file_input(view, ".staff-profile-form", :photo, [
-        %{name: "avatar.png", content: @png, type: "image/png"}
-      ])
-
-    render_upload(upload, "avatar.png")
-
-    assert view
-           |> form(".staff-profile-form",
-             performer: %{name: "Анна Демо", specialization: "Пилатес", position: "Тренер"}
-           )
-           |> render_submit() =~ "Данные сотрудника сохранены"
-
-    assert {:ok, [listed]} =
-             Catalog.branch_performers(studio.owner.id, studio.org.id, studio.branch.id)
-
-    assert listed.photo_data == nil
-    assert listed.position == "Тренер"
-
-    assert {:ok, photo} =
-             Catalog.performer_photo(studio.owner.id, studio.org.id, studio.branch.id, person.id)
-
-    assert String.starts_with?(photo, "data:image/png;base64,")
-    assert {:ok, _, reloaded} = live(conn, path)
-    assert reloaded =~ "data:image/png;base64,"
-
-    assert {:ok, settings, _} =
-             live(
-               conn,
-               "/admin/organizations/#{studio.org.id}/network/team/#{person.id}?tab=settings"
+    assert {:ok, [booking_id]} =
+             Ritmica.Bookings.book(
+               studio.owner.id,
+               studio.org.id,
+               "profile",
+               studio.customer.id,
+               [
+                 selection(studio, moment(studio, ~T[10:00:00]), person)
+               ]
              )
 
-    assert settings
-           |> form(".staff-profile-form", performer: %{dismissed: "true", archived: "false"})
-           |> render_submit() =~ "Данные сотрудника сохранены"
+    conn = staff_conn(studio.owner, "profile@example.test")
 
-    assert {:ok, [updated]} =
-             Catalog.branch_performers(studio.owner.id, studio.org.id, studio.branch.id)
+    path =
+      "/admin/organizations/#{studio.org.id}/network/team/#{person.id}?branch=#{studio.branch.id}"
 
-    assert updated.dismissed
-    refute updated.archived
+    assert {:ok, view, _} = live(conn, path)
+    assert has_element?(view, "main", studio.branch.name)
+    refute has_element?(view, "main form")
+    view |> element(".staff-profile-tabs a", "Услуги") |> render_click()
+    assert has_element?(view, ".staff-profile-rows li", studio.service.name)
+    view |> element(".staff-profile-tabs a", "Записи") |> render_click()
+
+    assert has_element?(
+             view,
+             ".staff-profile-rows a[href*='/visits/#{booking_id}']",
+             studio.service.name
+           )
+
+    view |> element(".staff-profile-period a", "Прошедшие") |> render_click()
+    assert has_element?(view, "[aria-current=page]", "Прошедшие")
+    assert has_element?(view, "main", "Записей нет")
+    view |> element(".staff-profile-tabs a", "Расписание") |> render_click()
+    assert has_element?(view, "main a[href*='staff=#{person.id}']", studio.branch.name)
   end
 
-  test "invalid image signature does not update employee" do
-    studio = studio("staff-profile-invalid-image")
-    person = performer(studio, "Анна Демо")
-    conn = staff_conn(studio.owner, "profile-invalid@example.test")
-    path = "/admin/organizations/#{studio.org.id}/network/team/#{person.id}"
-    assert {:ok, view, _} = live(conn, path)
+  test "owner can review dismissed staff and a membership without a performer" do
+    studio = studio("archived-profile")
+    person = performer(studio)
+    conn = staff_conn(studio.owner, "profile-archive@example.test")
 
-    upload =
-      file_input(view, ".staff-profile-form", :photo, [
-        %{name: "avatar.png", content: "invalid-image", type: "image/png"}
-      ])
+    assert {:ok, _} =
+             Ritmica.Identity.StaffDismissal.run(
+               studio.owner.id,
+               studio.org.id,
+               {:performer, person.id}
+             )
 
-    render_upload(upload, "avatar.png")
-
-    assert view
-           |> form(".staff-profile-form", performer: %{name: "Другое имя"})
-           |> render_submit() =~ "Файл фотографии повреждён"
-
-    assert {:ok, [listed]} =
-             Catalog.branch_performers(studio.owner.id, studio.org.id, studio.branch.id)
-
-    assert listed.name == "Анна Демо"
+    path = "/admin/organizations/#{studio.org.id}/network/team"
+    assert {:ok, archived, _} = live(conn, "#{path}/#{person.id}")
+    assert has_element?(archived, ".staff-profile-header", "Уволен")
+    assert has_element?(archived, ".staff-profile-tabs a", "Записи")
+    refute has_element?(archived, ".staff-profile-tabs a", "Расписание")
+    member = grant(studio.owner, studio.org, account("Участник"), :admin, [studio.branch])
+    assert {:ok, member_view, _} = live(conn, "#{path}/members/#{member.id}")
+    assert has_element?(member_view, ".staff-profile-header", "Администратор")
+    assert has_element?(member_view, "main", studio.branch.name)
+    refute has_element?(member_view, ".staff-profile-tabs a", "Записи")
   end
 
   test "branch administrator can view assigned employee without owner editing controls" do
@@ -125,6 +102,11 @@ defmodule Ritmica.StaffProfileTest do
     assert {:ok, _, html} = live(conn, path)
     assert html =~ "Анна Демо"
     refute html =~ "staff-profile-form"
+
+    assert {:ok, denied, _} =
+             live(conn, "/admin/organizations/#{studio.org.id}/network/team/#{person.id}")
+
+    assert has_element?(denied, "[role=alert]", "Сотрудник недоступен")
 
     assert {:ok, nil} =
              Catalog.performer_photo(admin.id, studio.org.id, studio.branch.id, person.id)

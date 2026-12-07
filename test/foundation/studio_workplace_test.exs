@@ -52,6 +52,71 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert has_element?(view, "#role-dialog input[name=network_catalog][checked]")
   end
 
+  test "team directory filters, sorts and keeps dismissed employees in the archive" do
+    s = studio("team-directory")
+    second = add_branch(s)
+    anna = performer(s, "Анна", second)
+    zoe = performer(s, "Зоя", second)
+    other = performer(s, "Борис")
+    conn = staff_conn(s.owner, "directory-owner@example.test")
+    path = "/admin/organizations/#{s.org.id}/network/team?branch=#{s.branch.id}"
+    {:ok, view, _} = live(conn, path)
+
+    render_change(element(view, "#team-filters"), %{
+      "team_role" => "none",
+      "team_sort" => "name_desc",
+      "team_branch" => to_string(second.id)
+    })
+
+    assert has_element?(view, "#team-table tbody tr:first-child", zoe.name)
+    assert has_element?(view, "#team-table tbody tr:last-child", anna.name)
+    refute has_element?(view, "#team-performer-#{other.id}")
+
+    assert has_element?(
+             view,
+             "#team-performer-#{anna.id} a[href$='team/#{anna.id}?branch=#{s.branch.id}']"
+           )
+
+    render_click(element(view, "#dismiss_performer-#{anna.id}"))
+    assert has_element?(view, "#dismiss-staff-dialog", anna.name)
+    render_click(element(view, "#dismiss-staff-dialog button[phx-click=dismiss-staff]"))
+    refute has_element?(view, "#team-performer-#{anna.id}")
+    render_change(element(view, "#team-filters"), %{"team_status" => "dismissed"})
+    assert has_element?(view, "#team-performer-#{anna.id}", "Уволен")
+    refute has_element?(view, "#edit_performer-#{anna.id}")
+    refute has_element?(view, "#dismiss_performer-#{anna.id}")
+  end
+
+  test "dismissal links to appointments that must be reassigned" do
+    s = studio("team-dismissal-conflicts")
+    person = performer(s)
+    shift(s, person)
+
+    {:ok, [booking]} =
+      Ritmica.Bookings.book(s.owner.id, s.org.id, "dismiss-conflict", s.customer.id, [
+        %{
+          branch_id: s.branch.id,
+          performer_id: person.id,
+          service_id: s.service.id,
+          starts_at: moment(s, ~T[10:00:00])
+        }
+      ])
+
+    conn = staff_conn(s.owner, "dismiss-conflict@example.test")
+    {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/team")
+    render_click(element(view, "#dismiss_performer-#{person.id}"))
+    render_click(element(view, "#dismiss-staff-dialog button[phx-click=dismiss-staff]"))
+    assert has_element?(view, "#dismiss-staff-dialog [role=alert]")
+
+    assert has_element?(
+             view,
+             "#dismiss-staff-dialog a[href*='/visits/#{booking}?']",
+             s.branch.name
+           )
+
+    assert is_nil(Repo.get!(Ritmica.Catalog.Performer, person.id).dismissed_at)
+  end
+
   test "an employee can accept a branch role from their employee editor" do
     s = studio("profile-role")
     person = performer(s)
@@ -69,9 +134,9 @@ defmodule Ritmica.StudioWorkplaceTest do
     })
     |> render_submit()
 
-    assert has_element?(team, "li", "Ожидает принятия")
+    assert has_element?(team, "#team-performer-#{person.id}", "Ожидает принятия")
     {:ok, team, _} = live(conn, team_path)
-    assert has_element?(team, "li", "Администратор · Ожидает принятия")
+    assert has_element?(team, "#team-performer-#{person.id}", "Администратор")
     refute has_element?(team, "a", "Назначить роль")
 
     job =
@@ -87,7 +152,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert {:ok, %{role: :admin}} = Identity.accept_invitation(actor, token)
     assert {:ok, [%{account_id: ^actor}]} = Ritmica.Catalog.list_performers(s.owner.id, s.org.id)
     {:ok, team, _} = live(conn, team_path)
-    assert has_element?(team, "li", "Администратор")
+    assert has_element?(team, "#team-performer-#{person.id}", "Администратор")
   end
 
   test "one employee form saves profile, work branches and login atomically" do
