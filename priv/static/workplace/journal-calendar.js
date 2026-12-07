@@ -78,6 +78,10 @@ export const journalCalendar = {
       signal
     );
     this.el.addEventListener("scroll", event => this.preview.onScroll(event), {capture: true, signal});
+    this.el.closest("#work-journal").addEventListener("click", event => {
+      const cancel = event.target.closest("[data-cancel-break]");
+      if (cancel && this.breakSelection) this.cancelBreak(cancel);
+    }, {signal});
     this.updateCalendar();
   },
 
@@ -99,6 +103,60 @@ export const journalCalendar = {
   openEvent(id) {
     this.remember(`journal-event-${id}`);
     this.pushEvent("calendar-open", {id});
+  },
+
+  breakCard({key, start, end}) {
+    const starts = start.slice(11, 16);
+    const ends = end.slice(11, 16) === "00:00" && start.slice(0, 10) !== end.slice(0, 10)
+      ? "24:00" : end.slice(11, 16);
+    const interval = `${starts}–${ends}`;
+    const card = document.createElement(key ? "button" : "div");
+    card.className = "journal-calendar-break-card";
+    card.title = `${t("Перерыв")} · ${interval}`;
+
+    const time = document.createElement("time");
+    time.className = "journal-calendar-break-time";
+    const finish = document.createElement("span");
+    finish.textContent = "–" + ends;
+    time.append(starts, finish);
+    const label = document.createElement("span");
+    label.className = "journal-calendar-break-label";
+    label.textContent = t("Перерыв");
+    card.append(time, label);
+
+    if (key) {
+      card.type = "button";
+      card.setAttribute("aria-label", card.title);
+      card.setAttribute("popovertarget", "journal-break-menu");
+      card.addEventListener("click", () => {
+        const menu = this.el.closest("#work-journal").querySelector("#journal-break-menu");
+        this.breakSelection = {key};
+        menu.querySelector("[data-break-interval]").textContent = interval;
+        menu.querySelector("[data-break-error]").hidden = true;
+      });
+    }
+
+    return {domNodes: [card]};
+  },
+
+  cancelBreak(button) {
+    const selection = this.breakSelection;
+    const menu = button.closest("#journal-break-menu");
+    button.disabled = true;
+    this.pushEvent("calendar-cancel-break", {key: selection.key}, reply => {
+      button.disabled = false;
+      if (this.breakSelection !== selection) return;
+      if (reply.ok) {
+        menu.hidePopover();
+        this.breakSelection = null;
+        this.el.closest("#work-journal")?.querySelector("#journal-heading")?.focus({preventScroll: true});
+      } else {
+        const error = menu.querySelector("[data-break-error]");
+        error.textContent = reply.error;
+        error.hidden = false;
+        button.focus({preventScroll: true});
+      }
+    });
   },
 
   gridCard(event) {
@@ -157,7 +215,8 @@ export const journalCalendar = {
       ...interval, display: "background", backgroundColor: "var(--surface)", extendedProps: {working: true}
     }));
     const breaks = (data.breaks ?? []).map(interval => ({
-      ...interval, display: "background", backgroundColor: "var(--background)", extendedProps: {scheduleBreak: true}
+      ...interval, display: "background", startEditable: false, backgroundColor: "var(--background)",
+      extendedProps: {scheduleBreak: interval}
     }));
     const calendarEvents = [...shifts, ...breaks, ...windows, ...events];
     const hours = calendarHours(data);
@@ -222,12 +281,7 @@ export const journalCalendar = {
         displayEventTime: false,
         eventContent: ({event}) => {
           if (event.extendedProps.working) return {domNodes: []};
-          if (event.extendedProps.scheduleBreak) {
-            const label = document.createElement("span");
-            label.className = "journal-calendar-break-label";
-            label.textContent = t("Перерыв");
-            return {domNodes: [label]};
-          }
+          if (event.extendedProps.scheduleBreak) return this.breakCard(event.extendedProps.scheduleBreak);
           if (event.display === "background") return this.slots.windowControl(event);
           if (event.display === "pointer") {
             const starts = slotWallTime(event.start);

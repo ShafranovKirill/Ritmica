@@ -45,6 +45,7 @@
             data-visit-id={if is_tuple(@journal_result), do: elem(@journal_result, 1)}>
             <span>{case @journal_result do
               :break -> gettext("Перерыв добавлен")
+              :break_cancelled -> gettext("Перерыв отменён")
               {:moved, _} -> gettext("Запись перенесена")
               {:booking, _} -> gettext("Запись создана")
             end}</span>
@@ -278,6 +279,18 @@
             aria-label={gettext("Календарь визитов")}
           >
           </SaladUI.Card.card>
+          <SaladUI.Menu.menu :if={@calendar_data && @view != "list" && @organization.role in [:owner, :admin]}
+            id="journal-break-menu" class="journal-action-menu" popover="auto"
+            role="group" aria-label={gettext("Перерыв")}>
+            <div class="journal-break-menu-heading">
+              <strong>{gettext("Перерыв")}</strong>
+              <time data-break-interval></time>
+            </div>
+            <SaladUI.Button.button type="button" variant="ghost" class="journal-action" data-cancel-break>
+              <.journal_icon name="x" /> {gettext("Отменить перерыв")}
+            </SaladUI.Button.button>
+            <p data-break-error role="alert" hidden></p>
+          </SaladUI.Menu.menu>
           <%= if @calendar_data && @view in ["day", "week"] do %>
             <%= for person <- @calendar_data.resources, person.extendedProps.scheduleActions,
                     date <- Date.range(@period_start, Date.add(@period_start, period_size(@view) - 1)) do %>

@@ -6,7 +6,8 @@ defmodule Ritmica.Scheduling.Rule do
     field(:organization_id, :id)
     field(:branch_id, :id)
     field(:performer_id, :id)
-    field(:kind, Ecto.Enum, values: [:shift, :break, :closed])
+    field(:kind, Ecto.Enum, values: [:shift, :break, :closed, :skip_break])
+    field(:source_rule_id, :id)
     field(:day, :date)
     field(:weekday, :integer)
     field(:starts_at, :time)
@@ -37,10 +38,10 @@ defmodule Ritmica.Scheduling.Rule do
   end
 
   defp validate_times(changeset) do
-    if get_field(changeset, :kind) == :closed do
-      changeset |> put_change(:starts_at, nil) |> put_change(:ends_at, nil)
-    else
-      validate_required(changeset, [:starts_at, :ends_at])
+    case get_field(changeset, :kind) do
+      :closed -> changeset |> put_change(:starts_at, nil) |> put_change(:ends_at, nil)
+      :skip_break -> validate_required(changeset, [:day, :source_rule_id])
+      _ -> validate_required(changeset, [:starts_at, :ends_at])
     end
   end
 end

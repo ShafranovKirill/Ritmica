@@ -303,6 +303,32 @@ defmodule Ritmica.Scheduling do
     end)
   end
 
+  def cancel_break(actor, org, branch_id, performer, %Date{} = day, interval) do
+    manage_workdays(actor, org, branch_id, performer, fn branch, rules ->
+      with {:ok, occurrences} <- Calendar.break_occurrences(branch, day, rules, interval) do
+        run_workday_changes(occurrences, &cancel_break_occurrence(actor, &1))
+      end
+    end)
+  end
+
+  defp cancel_break_occurrence(actor, {%Rule{day: nil} = rule, day}) do
+    exception = %Rule{
+      organization_id: rule.organization_id,
+      branch_id: rule.branch_id,
+      performer_id: rule.performer_id,
+      source_rule_id: rule.id
+    }
+
+    with {:ok, skipped} <- Repo.insert(Rule.changeset(exception, %{kind: :skip_break, day: day})),
+         :ok <- Projection.invalidate_rules([skipped]),
+         {:ok, _} <- Audit.record(actor, rule.organization_id, "schedule.break_skipped", rule.id) do
+      {:ok, skipped}
+    end
+  end
+
+  defp cancel_break_occurrence(actor, {rule, _day}),
+    do: delete_rule(actor, rule.organization_id, rule.branch_id, rule.performer_id, rule.id)
+
   def availability(actor, org, branch_id, service_id, %Date{} = day, performer \\ :any) do
     Access.run(actor, org, :schedule, fn membership ->
       available(membership, org, branch_id, service_id, day, performer)
