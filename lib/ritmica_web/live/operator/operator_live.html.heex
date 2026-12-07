@@ -191,12 +191,18 @@
             :if={@data.values[key] not in [nil, ""]}><dt>{label}</dt><dd>{@data.values[key]}</dd></div>
           <div :if={@data.summary.published_url}><dt>{gettext("Сайт")}</dt><dd><a href={@data.summary.published_url} class="work-inline-link">{@data.summary.published_url}</a></dd></div>
         </dl>
-        <details :if={@data.branches != []} class="operator-extra">
-          <summary>{gettext("Филиалы")} · {length(@data.branches)}</summary>
-          <ul class="operator-branches">
-            <li :for={branch <- @data.branches}><strong>{branch.name}</strong><small>{Enum.join(Enum.reject([branch.address, branch.time_zone], &(&1 in [nil, ""])), " · ")}</small></li>
-          </ul>
-        </details>
+        <SaladUI.Accordion.accordion :if={@data.branches != []} class="operator-branch-accordion">
+          <SaladUI.Accordion.accordion_item>
+            <SaladUI.Accordion.accordion_trigger class="operator-branch-trigger">
+              {gettext("Филиалы")} · {length(@data.branches)}
+            </SaladUI.Accordion.accordion_trigger>
+            <SaladUI.Accordion.accordion_content>
+              <ul class="operator-branches">
+                <li :for={branch <- @data.branches}><strong>{branch.name}</strong><small>{Enum.join(Enum.reject([branch.address, branch.time_zone], &(&1 in [nil, ""])), " · ")}</small></li>
+              </ul>
+            </SaladUI.Accordion.accordion_content>
+          </SaladUI.Accordion.accordion_item>
+        </SaladUI.Accordion.accordion>
         <div :if={Enum.any?(@data.organization.enabled_blocks, &(&1 in [:online_booking, :payments]))} class="operator-tools">
           <.link :if={:online_booking in @data.organization.enabled_blocks}
             navigate={"/operator/organizations/#{@data.organization.id}/site"} class="work-inline-link">{gettext("Адрес и публикация")}</.link>

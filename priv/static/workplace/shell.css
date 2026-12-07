@@ -376,6 +376,11 @@ ritmica-rail-toggle { display:inline-flex; flex:none; }
 .operator-facts > div { display:grid; grid-template-columns:minmax(8rem,11rem) minmax(0,1fr); gap:.5rem 1rem; align-items:baseline; }
 .operator-facts dt { color:var(--muted); }
 .operator-facts dd { margin:0; overflow-wrap:anywhere; }
+.operator-branch-trigger { display:flex; justify-content:space-between; align-items:center; padding:.75rem 0; cursor:pointer; }
+.operator-branch-trigger p { margin:0; }
+.operator-branch-trigger svg { width:1rem; height:1rem; color:var(--muted); }
+.operator-branch-accordion details[open] .operator-branch-trigger svg { transform:rotate(180deg); }
+.operator-branch-accordion details:not([open]) + div { display:none; }
 .operator-branches { display:grid; gap:.75rem; list-style:none; padding:0 0 .85rem; margin:0; }
 .operator-branches li { display:grid; gap:.15rem; overflow-wrap:anywhere; }
 .operator-branches small { color:var(--muted); }
