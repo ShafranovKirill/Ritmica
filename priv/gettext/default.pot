@@ -11,16 +11,6 @@
 msgid ""
 msgstr ""
 
-#: lib/ritmica_web/browser_translations.ex:6
-#, elixir-autogen, elixir-format
-msgid "  · Перерыв"
-msgstr ""
-
-#: lib/ritmica_web/browser_translations.ex:7
-#, elixir-autogen, elixir-format
-msgid "  ＋ Новый сеанс"
-msgstr ""
-
 #: lib/ritmica_web/live/finance/finance_live.html.heex:182
 #, elixir-autogen, elixir-format
 msgid " (отключён)"

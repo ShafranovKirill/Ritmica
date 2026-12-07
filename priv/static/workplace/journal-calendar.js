@@ -1,6 +1,6 @@
 import {t} from "./translations.js";
 import {JournalBookingPreview} from "./journal-booking-preview.js";
-import {JournalSlotPicker, bookableStart, freeWindowAt, slotWallTime} from "./journal-slot-picker.js";
+import {JournalSlotPicker, freeWindowAt, slotWallTime} from "./journal-slot-picker.js";
 
 const journalColors = {
   waiting: ["#9bded7", t("Светло-бирюзовый")], acknowledged: ["#9fbff3", t("Голубой")],
@@ -285,7 +285,7 @@ export const journalCalendar = {
           if (event.display === "background") return this.slots.windowControl(event);
           if (event.display === "pointer") {
             const starts = slotWallTime(event.start);
-            return starts.slice(11, 16) + (bookableStart(this.data, starts) ? t("  ＋ Новый сеанс") : t("  · Перерыв"));
+            return `${starts.slice(11, 16)} +`;
           }
           if (data.view !== "list") return this.gridCard(event);
           const props = event.extendedProps;

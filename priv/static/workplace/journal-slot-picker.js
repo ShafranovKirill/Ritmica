@@ -68,9 +68,13 @@ export class JournalSlotPicker {
       time.textContent = starts.slice(11, 16);
     }
     menu.append(context, time);
-    for (const [kind, label] of [["booking", t("Запись")], ["break", t("Перерыв")]]) {
+    for (const [kind, label, style] of [
+      ["break", t("Перерыв"), "work-outline"],
+      ["booking", t("Запись"), "work-primary"]
+    ]) {
       const action = document.createElement("button");
       action.type = "button";
+      action.className = `work-button ${style}`;
       action.dataset.slotAction = kind;
       action.textContent = label;
       action.onclick = () => {

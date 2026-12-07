@@ -3,8 +3,6 @@ defmodule RitmicaWeb.BrowserTranslations do
   use Gettext, backend: Ritmica.Gettext
 
   @messages [
-    gettext_noop("  · Перерыв"),
-    gettext_noop("  ＋ Новый сеанс"),
     gettext_noop("Время вне доступного периода записи"),
     gettext_noop("Время начала"),
     gettext_noop("Выберите клиента или создайте нового."),
