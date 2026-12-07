@@ -244,11 +244,11 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert {:ok, settings, _} = live(page)
     assert has_element?(settings, "h1", "Settings")
     assert has_element?(settings, ".work-account-trigger", s.owner.name)
-    assert has_element?(settings, "#work-account-menu", "Dark mode")
+    assert has_element?(settings, "#work-account-menu button[aria-label='Dark mode']")
 
     assert has_element?(
              settings,
-             "#work-account-language [role=option][data-value=en][aria-selected=true]"
+             "#work-account-menu button[name=locale][value=en][aria-pressed=true]"
            )
 
     assert has_element?(settings, "main nav a", "Services")
@@ -268,7 +268,7 @@ defmodule Ritmica.WorkplaceAccessTest do
 
     assert has_element?(
              settings,
-             "#work-account-language [role=option][data-value=ru][aria-selected=true]"
+             "#work-account-menu button[name=locale][value=ru][aria-pressed=true]"
            )
   end
 
@@ -282,7 +282,7 @@ defmodule Ritmica.WorkplaceAccessTest do
 
     assert has_element?(
              view,
-             "#work-account-language [role=option][data-value=en][aria-selected=true]"
+             "#work-account-menu button[name=locale][value=en][aria-pressed=true]"
            )
 
     assert response(post(conn, "/operator/language", %{"locale" => "unknown"}), 400) == ""
@@ -327,7 +327,7 @@ defmodule Ritmica.WorkplaceAccessTest do
              )
 
       assert has_element?(view, ~s(.work-account-avatar img[src="#{photo}"]))
-      assert has_element?(view, "#work-account-menu [data-theme-toggle]")
+      assert has_element?(view, "#work-account-menu [data-theme-mode=system]")
       assert has_element?(view, "#work-sidebar-nav a[aria-current=page][href='#{path}']")
 
       for href <- [journal, clients, settings, groups] do

@@ -1,25 +1,27 @@
 (() => {
-  const root = document.documentElement;
   const key = "ritmica.admin.theme";
-  const setTheme = (value) => {
-    root.dataset.theme = value === "dark" ? "dark" : "light";
-    for (const button of document.querySelectorAll("[data-theme-toggle]")) {
-      button.setAttribute("aria-pressed", String(root.dataset.theme === "dark"));
-    }
-  };
+  const system = window.matchMedia("(prefers-color-scheme: dark)");
+  let mode = "system";
 
-  let initial = "light";
-  try { initial = localStorage.getItem(key); } catch { /* Storage can be disabled. */ }
-  setTheme(initial);
-  document.addEventListener("DOMContentLoaded", () => setTheme(root.dataset.theme));
+  function apply(value) {
+    mode = value === "dark" || value === "light" ? value : "system";
+    document.documentElement.dataset.theme = mode === "system" ? (system.matches ? "dark" : "light") : mode;
+    for (const button of document.querySelectorAll("[data-theme-mode]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.themeMode === mode));
+    }
+  }
+
+  try { apply(localStorage.getItem(key)); } catch { apply(mode); }
+  system.addEventListener("change", () => { if (mode === "system") apply(mode); });
+  document.addEventListener("DOMContentLoaded", () => apply(mode));
+  window.addEventListener("phx:page-loading-stop", () => apply(mode));
   window.addEventListener("storage", event => {
-    if (event.key === key || event.key === null) setTheme(event.newValue);
+    if (event.key === key || event.key === null) apply(event.newValue);
   });
   document.addEventListener("click", event => {
-    if (event.target.closest("[data-theme-toggle]")) {
-      setTheme(root.dataset.theme === "dark" ? "light" : "dark");
-      try { localStorage.setItem(key, root.dataset.theme); } catch { /* Use the session choice. */ }
-    }
+    const button = event.target.closest("[data-theme-mode]");
+    if (!button) return;
+    apply(button.dataset.themeMode);
+    try { localStorage.setItem(key, mode); } catch { /* Keep the choice for this page. */ }
   });
-  window.addEventListener("phx:page-loading-stop", () => setTheme(root.dataset.theme));
 })();

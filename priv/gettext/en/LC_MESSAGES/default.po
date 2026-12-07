@@ -7097,3 +7097,9 @@ msgstr "Role permissions"
 
 msgid "Назначить роль"
 msgstr "Assign role"
+
+msgid "Системная тема"
+msgstr "System theme"
+
+msgid "Светлая тема"
+msgstr "Light mode"

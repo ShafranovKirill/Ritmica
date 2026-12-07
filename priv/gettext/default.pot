@@ -12044,3 +12044,9 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Время и длительность"
 msgstr ""
+
+msgid "Системная тема"
+msgstr ""
+
+msgid "Светлая тема"
+msgstr ""

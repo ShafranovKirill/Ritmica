@@ -100,20 +100,17 @@ dialog.staff-schedule-dialog { width:min(34rem,calc(100vw - 1.5rem)); max-height
 .work-account-heading > div:last-child { display:grid; min-width:0; overflow-wrap:anywhere; }
 .work-account-heading strong { font-size:1rem; font-weight:650; }
 .work-account-heading small { color:var(--muted); font-size:.8rem; }
-.work-account-menu .work-language {
-  display:flex; align-items:center; justify-content:flex-start; min-height:2.65rem; padding:.3rem .6rem; gap:.6rem;
-}
-.work-account-menu [data-theme-toggle],.work-account-menu [data-work-signout] button { width:auto; height:auto; box-shadow:none; }
-.work-account-menu [data-theme-toggle] { margin:.4rem .6rem 0; }
-.work-account-menu [data-work-signout] { margin:.4rem .6rem; }
-.work-account-menu .work-language .work-field { flex:1; display:flex; align-items:center; justify-content:space-between; gap:.35rem; }
-.work-account-menu .work-language .work-field > span { font-size:.91rem; font-weight:520; }
-.work-account-menu .work-language .work-filter-select-trigger { width:auto; height:auto; box-shadow:none; }
-.work-account-menu .work-language .work-filter-select { width:auto; }
-.work-theme-switch { width: 1.9rem; padding: 3px; border-radius: 1rem; background: var(--muted); margin-left: auto; }
-.work-theme-switch::before { content: ""; display: block; width: .7rem; height: .7rem; background: white; border-radius: 50%; }
-[aria-pressed=true] .work-theme-switch { background: var(--brand); }
-[aria-pressed=true] .work-theme-switch::before { margin-left: auto; }
+.work-preference-row { display:flex; align-items:center; justify-content:space-between; gap:.4rem; margin:0; padding:.35rem .6rem; font-size:.88rem; }
+.work-segments { display:inline-flex; flex:none; }
+.work-account-menu .work-segments button { width:auto; min-width:2.1rem; height:auto; border-radius:0; box-shadow:none; }
+.work-account-menu .work-segments button + button { margin-inline-start:-1px; }
+.work-account-menu .work-segments button:first-child { border-radius:8px 0 0 8px; }
+.work-account-menu .work-segments button:last-child { border-radius:0 8px 8px 0; }
+.work-account-menu .work-segments button[aria-pressed=true] { background:var(--ink); color:var(--surface); }
+.work-account-menu .work-segments button svg { color:inherit; }
+.work-account-menu .work-segments button:focus-visible { z-index:1; }
+.work-account-menu [data-work-signout] { margin:.5rem .6rem .35rem; }
+.work-account-menu [data-work-signout] button { width:100%; height:auto; box-shadow:none; }
 @media (min-width:761px) {
   .journal-rail-compact .work-account-trigger > svg { display: none; }
 }

@@ -207,15 +207,24 @@ defmodule RitmicaWeb.WorkplaceSidebar do
           <.account_avatar profile={@profile} />
           <div><strong>{@profile.name}</strong><small :if={@role}>{@role}</small></div>
         </div>
-        <SaladUI.Button.button type="button" aria-pressed="false" data-theme-toggle>
-          <.icon name="moon" />{gettext("Тёмная тема")}<span class="work-theme-switch" aria-hidden="true"></span>
-        </SaladUI.Button.button>
-        <form class="work-language" action={@home <> "/language"} method="post" data-language-form>
+        <div class="work-preference-row">
+          <span id="account-theme-label">{gettext("Тема")}</span>
+          <div class="work-segments" role="group" aria-labelledby="account-theme-label">
+            <SaladUI.Button.button :for={{mode, icon, label} <- [{"system", "monitor", gettext("Системная тема")}, {"dark", "moon", gettext("Тёмная тема")}, {"light", "sun", gettext("Светлая тема")}]}
+              type="button" data-theme-mode={mode} aria-label={label} data-tooltip={label}
+              aria-pressed={to_string(mode == "system")} phx-mounted={Phoenix.LiveView.JS.ignore_attributes("aria-pressed")}>
+              <.icon name={icon} />
+            </SaladUI.Button.button>
+          </div>
+        </div>
+        <form class="work-preference-row" action={@home <> "/language"} method="post" data-language-form>
           <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
           <input type="hidden" name="return_to" value={@home} />
-          <.icon name="globe" />
-          <RitmicaWeb.SelectField.select id="work-account-language" name="locale" label={gettext("Язык интерфейса")}
-            value={Ritmica.Gettext.locale()} options={[{"Русский", "ru"}, {"English", "en"}]} />
+          <span id="account-language-label">{gettext("Язык интерфейса")}</span>
+          <div class="work-segments" role="group" aria-labelledby="account-language-label">
+            <SaladUI.Button.button :for={{code, label} <- [{"ru", "Русский"}, {"en", "English"}]}
+              type="submit" name="locale" value={code} lang={code} aria-pressed={to_string(Ritmica.Gettext.locale() == code)}>{label}</SaladUI.Button.button>
+          </div>
         </form>
         <form method="post" action={@home <> "/sign-out"} data-work-signout>
           <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
