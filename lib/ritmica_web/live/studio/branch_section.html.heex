@@ -44,7 +44,7 @@
       </li>
     </ul>
     <details
-      :for={branch <- if(@mode == :settings, do: List.wrap(@data.branch), else: [])}
+      :for={branch <- if(@mode == :settings, do: List.wrap(@data[:branch_profile]), else: [])}
       open
       class="admin-detail"
       id={"detail-branch-#{branch.id}"}
@@ -59,9 +59,7 @@
         save={&save_branch(@context.actor, &2.id, branch, &1)}
         validate={&Branch.changeset(branch, &1)}
       >
-        <.field name="name" label={gettext("Название")} value={value(values, branch, "name")} error={errors["name"]} />
-        <.live_component module={RitmicaWeb.TimeZoneField} id={"branch-zone-#{branch.id}"} value={value(values, branch, "time_zone")} error={errors["time_zone"]} />
-        <.field name="address" label={gettext("Адрес")} value={value(values, branch, "address")} error={errors["address"]} />
+        <.branch_fields branch={branch} values={values} errors={errors} default_zone={nil} />
       </.editor>
     </details>
     <RitmicaWeb.AdminFields.create_dialog :if={@mode == :network_branches && @params["add_branch"] == "1"} id="branch-create-dialog"
@@ -74,9 +72,8 @@
         save={&save_branch(@context.actor, &2.id, nil, &1)}
         validate={&Branch.changeset(%Branch{}, &1)}
       >
-        <.field name="name" label={gettext("Название")} value={values["name"]} error={errors["name"]} />
-        <.live_component module={RitmicaWeb.TimeZoneField} id={"branch-zone-new"} value={values["time_zone"]} error={errors["time_zone"]} />
-        <.field name="address" label={gettext("Адрес")} value={values["address"]} error={errors["address"]} />
+        <.branch_fields branch={nil} values={values} errors={errors}
+          default_zone={Enum.find_value(@data.branches, &(&1.default && &1.time_zone))} />
       </.editor>
     </RitmicaWeb.AdminFields.create_dialog>
   </SaladUI.Card.card>

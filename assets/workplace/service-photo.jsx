@@ -132,6 +132,6 @@ function PhotoAttachment({input, labels}) {
 
 export function mountServicePhoto(container) {
   const root = createRoot(container.querySelector("[data-surface]"));
-  root.render(<PhotoAttachment input={container.querySelector("[name=photo_data]")} labels={container.dataset}/>);
+  root.render(<PhotoAttachment input={container.querySelector('input[type=hidden]')} labels={container.dataset}/>);
   return () => root.unmount();
 }

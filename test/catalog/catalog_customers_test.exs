@@ -401,7 +401,7 @@ defmodule Ritmica.CatalogCustomersTest do
     {:ok, _} =
       Organizations.put_onboarding_card(operator.id, first.org.id, %{
         contact_name: "Closed contact",
-        phone: "Secret phone"
+        phone: "+79129990001"
       })
 
     {:ok, customer} =
@@ -461,7 +461,7 @@ defmodule Ritmica.CatalogCustomersTest do
 
     for secret <- [
           "Closed contact",
-          "Secret phone",
+          "+79129990001",
           "Hidden service",
           "Private client",
           "Internal note",

@@ -173,7 +173,9 @@ defmodule Ritmica.Organizations do
   end
 
   def get_branch(actor, organization_id, branch_id) do
-    Access.run(actor, organization_id, :member, &Access.branch(&1, branch_id))
+    Access.run(actor, organization_id, :member, fn membership ->
+      branch_profile(membership, branch_id) |> Repo.one() |> Access.found()
+    end)
   end
 
   def create_branch(actor, organization_id, attrs) do
@@ -188,8 +190,12 @@ defmodule Ritmica.Organizations do
 
   def update_branch(actor, organization_id, branch_id, attrs) do
     Access.run(actor, organization_id, :edit_branch, fn membership ->
-      with {:ok, branch} <-
-             Ritmica.Scheduling.Scope.branch(membership, organization_id, branch_id, :write),
+      query =
+        from(b in branch_profile(membership, branch_id),
+          lock: fragment("FOR NO KEY UPDATE OF ?", b)
+        )
+
+      with {:ok, branch} <- Access.found(Repo.one(query)),
            changeset = Branch.changeset(branch, attrs),
            {:ok, branch} <- Repo.update(changeset),
            :ok <- invalidate_branch_zone(changeset, branch.id),
@@ -198,6 +204,15 @@ defmodule Ritmica.Organizations do
       end
     end)
   end
+
+  defp branch_profile(membership, branch_id) when is_integer(branch_id) do
+    from(b in Access.branches(membership),
+      where: b.id == ^branch_id,
+      select_merge: %{logo_data: b.logo_data, description: b.description}
+    )
+  end
+
+  defp branch_profile(membership, _), do: from(b in Access.branches(membership), where: false)
 
   defp invalidate_branch_zone(changeset, branch_id) do
     if Ecto.Changeset.changed?(changeset, :time_zone),

@@ -21,7 +21,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
     native_dropdown =
       ~r/<(?:select|datalist)\b|(?:createElement|node)\s*\(\s*["'](?:select|datalist)["']/i
 
-    for path <- source_files do
+    for path <- source_files, "node_modules" not in Path.split(path) do
       refute File.read!(path) =~ native_dropdown,
              "Use RitmicaWeb.SelectField for dropdowns in #{path}"
     end
@@ -105,6 +105,11 @@ defmodule Ritmica.NetworkWorkspaceTest do
     refute has_element?(safe, "header a[href='/admin/organizations/#{a_id}']")
     assert has_element?(safe, "#report-network tbody tr", second.name)
 
+    assert {:ok, _} =
+             Organizations.update_branch(a.owner.id, b_id, b.branch.id, %{
+               time_zone: "Asia/Yekaterinburg"
+             })
+
     assert {:ok, picker, _} = live(conn, directory)
     refute has_element?(picker, "#report-results")
 
@@ -137,7 +142,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert has_element?(
              picker,
              "[data-field-name=time_zone] [aria-selected=true]",
-             "GMT+03:00 · Москва"
+             "GMT+05:00 · Екатеринбург"
            )
 
     render_click(element(picker, "button", "Все часовые пояса"))
@@ -151,13 +156,44 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert render_submit(form(picker, "#editor-branch-new", %{name: "", time_zone: "UTC"})) =~
              "aria-invalid"
 
+    logo =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACAQMAAABIeJ9nAAAAA1BMVEXVsJVImANyAAAADElEQVQI12NgYGAAAAAEAAEnNCcKAAAAAElFTkSuQmCC"
+
+    description =
+      ~s(tiptap:{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Описание"}]}]})
+
+    assert has_element?(picker, "dialog [phx-hook=StaffDescription]")
+    assert has_element?(picker, "dialog [phx-hook=ImageAttachment]")
+
     render_submit(
-      form(picker, "#editor-branch-new", %{name: "New branch", time_zone: "Australia/Eucla"})
+      form(picker, "#editor-branch-new", %{
+        name: "New branch",
+        address: "Невский, 5",
+        time_zone: "Australia/Eucla",
+        phone: "8 (912) 112-21-23"
+      }),
+      %{"logo_data" => logo, "description" => description}
     )
 
     assert {:ok, branches} = Organizations.list_branches(a.owner.id, b_id)
     created = Enum.find(branches, &(&1.name == "New branch"))
     assert created.time_zone == "Australia/Eucla"
+    assert created.address == "Невский, 5"
+    assert created.phone == "+79121122123"
+
+    assert {:ok, %{logo_data: ^logo, description: ^description}} =
+             Organizations.get_branch(a.owner.id, b_id, created.id)
+
+    assert {:ok, settings, _} = live(conn, StudioLive.path(b_id, "branches", created.id))
+    assert has_element?(settings, "input[name=logo_data][value='#{logo}']")
+
+    render_submit(form(settings, "#editor-branch-#{created.id}"), %{
+      "logo_data" => "",
+      "description" => ""
+    })
+
+    assert {:ok, %{logo_data: nil, description: nil, phone: "+79121122123"}} =
+             Organizations.get_branch(a.owner.id, b_id, created.id)
 
     assert has_element?(
              picker,

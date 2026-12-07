@@ -29,14 +29,12 @@ defmodule Ritmica.Publication.Branding do
     for key <- @contacts, value = theme[key], href = contact_href(key, value), do: {value, href}
   end
 
-  def phone_href(value) when is_binary(value) do
-    number = String.replace(value, ~r/[ ().-]/, "")
-
-    if byte_size(value) <= 64 and Regex.match?(~r/\A\+?[0-9]{5,15}\z/, number),
-      do: "tel:" <> number
+  def phone_href(value) do
+    case Ritmica.Customers.Phone.normalize(value) do
+      {:ok, number} -> "tel:" <> number
+      {:error, _} -> nil
+    end
   end
-
-  def phone_href(_), do: nil
 
   defp error(_, value) when value in [nil, ""], do: nil
   defp error(key, value) when is_map_key(@text_limits, key), do: text_error(key, value)

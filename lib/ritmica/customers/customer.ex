@@ -21,30 +21,14 @@ defmodule Ritmica.Customers.Customer do
     customer
     |> cast(attrs, fields)
     |> update_change(:name, &String.trim/1)
+    |> Phone.normalize_change()
     |> validate_required([:name, :phone])
     |> validate_length(:name, max: 160)
     |> update_change(:contact_email, &String.trim/1)
     |> validate_length(:contact_email, max: 254)
     |> validate_format(:contact_email, ~r/^[^\s@]+@[^\s@]+\.[^\s@]+$/u)
-    |> normalize_phone()
     |> foreign_key_constraint(:performer_id)
     |> foreign_key_constraint(:account_id)
     |> unique_constraint([:organization_id, :account_id])
-  end
-
-  defp normalize_phone(changeset) do
-    case fetch_change(changeset, :phone) do
-      {:ok, phone} ->
-        case Phone.normalize(phone) do
-          {:ok, normalized} ->
-            put_change(changeset, :phone, normalized)
-
-          {:error, :invalid_phone} ->
-            add_error(changeset, :phone, "must be a valid contact number")
-        end
-
-      :error ->
-        changeset
-    end
   end
 end

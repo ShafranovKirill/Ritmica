@@ -1,0 +1,31 @@
+<div class="branch-profile-fields admin-stack">
+  <% key = if @branch, do: @branch.id, else: "new" %>
+  <.field name="name" label={gettext("Название")} value={value(@values, @branch, "name")}
+    required maxlength="160" error={@errors["name"]} />
+  <.field name="address" label={gettext("Адрес")} value={value(@values, @branch, "address")}
+    maxlength="255" error={@errors["address"]} />
+  <.live_component module={RitmicaWeb.TimeZoneField} id={"branch-zone-#{key}"}
+    value={value(@values, @branch, "time_zone") || @default_zone} error={@errors["time_zone"]} />
+  <div class="work-field">
+    <span>{gettext("Логотип")}</span>
+    <div id={"branch-logo-#{key}"} phx-hook="ImageAttachment" phx-update="ignore"
+      data-drop={gettext("Перетащите логотип сюда")} data-saved={gettext("Логотип загружен")}
+      data-formats={gettext("PNG, JPEG или WebP, до 500 КБ")} data-kib={gettext("КБ")}
+      data-invalid={gettext("Выберите изображение PNG, JPEG или WebP до 500 КБ.")}
+      data-reading={gettext("Загрузка логотипа…")} data-choose={gettext("Выбрать файл")}
+      data-replace={gettext("Заменить")} data-remove={gettext("Удалить логотип")}>
+      <input type="hidden" name="logo_data" value={value(@values, @branch, "logo_data")} />
+      <div data-surface></div>
+    </div>
+    <RitmicaWeb.WorkplaceControls.field_error :if={@errors["logo_data"]}>{@errors["logo_data"]}</RitmicaWeb.WorkplaceControls.field_error>
+  </div>
+  <.field name="phone" type="tel" label={gettext("Телефон филиала")}
+    value={value(@values, @branch, "phone")} error={@errors["phone"]} />
+  <div id={"branch-description-#{key}"} phx-hook="StaffDescription" phx-update="ignore"
+    class="staff-rich-editor" data-label={gettext("Описание")} data-toolbar={gettext("Форматирование текста")}>
+    <strong>{gettext("Описание")}</strong>
+    <input type="hidden" name="description" value={value(@values, @branch, "description")} />
+    <div data-surface></div>
+  </div>
+  <RitmicaWeb.WorkplaceControls.field_error :if={@errors["description"]}>{@errors["description"]}</RitmicaWeb.WorkplaceControls.field_error>
+</div>

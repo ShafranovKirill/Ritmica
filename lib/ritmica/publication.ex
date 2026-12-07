@@ -206,6 +206,7 @@ defmodule Ritmica.Publication do
          :ok <- expected(page, revision),
          :ok <- authorize_settings(actor, page, content),
          {:ok, content} <- validate(content),
+         content = Map.update!(content, "theme", &Ritmica.Customers.Phone.normalize_draft/1),
          :ok <- validate_branches(org, content),
          :ok <-
            Ritmica.Publication.Branding.validate(

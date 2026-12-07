@@ -7,6 +7,9 @@ defmodule Ritmica.Organizations.Branch do
     field(:name, :string)
     field(:time_zone, :string)
     field(:address, :string)
+    field(:phone, :string)
+    field(:logo_data, :string, load_in_query: false)
+    field(:description, :string, load_in_query: false)
     field(:default, :boolean, default: false)
     field(:booking_step_minutes, :integer, default: 15)
     field(:booking_horizon_days, :integer, default: 60)
@@ -24,7 +27,12 @@ defmodule Ritmica.Organizations.Branch do
     ]
 
     branch
-    |> cast(attrs, [:name, :time_zone, :address | fields])
+    |> cast(attrs, [:name, :time_zone, :address, :phone, :logo_data, :description | fields])
+    |> Ritmica.Customers.Phone.normalize_change()
+    |> validate_length(:description, max: 30_000)
+    |> validate_change(:logo_data, fn :logo_data, image ->
+      if Ritmica.Catalog.Photo.valid_data_url?(image), do: [], else: [logo_data: "is invalid"]
+    end)
     |> validate_required(fields)
     |> validate_number(:booking_step_minutes, greater_than: 0, less_than_or_equal_to: 1440)
     |> validate_number(:booking_horizon_days,

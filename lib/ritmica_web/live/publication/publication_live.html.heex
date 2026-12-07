@@ -585,7 +585,7 @@
                 {"phone", gettext("Публичный телефон"), "tel", "+7 900 000-00-00"},
                 {"website", gettext("Сайт студии"), "url", "https://studio.example"},
                 {"email", gettext("Почта для связи"), "email", "studio@example.com"}
-              ]} name={"settings[#{key}]"} label={label} inputmode={inputmode}
+              ]} name={"settings[#{key}]"} label={label} type={if inputmode == "tel", do: "tel", else: "text"} inputmode={inputmode}
                 placeholder={placeholder} value={@values[key]} error={brand_errors[key]} />
               <.field
                 :if={@values["contacts"] != "" || previous["contacts"] not in [nil, ""]}

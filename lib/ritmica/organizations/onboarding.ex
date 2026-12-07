@@ -55,7 +55,7 @@ defmodule Ritmica.Organizations.Onboarding do
       with {:ok, draft} <- lock(id),
            :ok <- editable(draft, revision),
            true <- step <= draft.step + 1 and valid_input?(attrs),
-           data = Map.merge(draft.data, attrs),
+           data = Ritmica.Customers.Phone.normalize_draft(Map.merge(draft.data, attrs)),
            :ok <- validate_steps(data, step - 1) do
         Repo.update(
           change(draft, data: data, step: step, revision: revision + 1, actor_id: actor),
@@ -79,7 +79,7 @@ defmodule Ritmica.Organizations.Onboarding do
       with {:ok, draft} <- lock(id),
            :ok <- editable(draft, revision),
            true <- min(draft.step, 3) == step and valid_input?(attrs),
-           data = Map.merge(draft.data, attrs),
+           data = Ritmica.Customers.Phone.normalize_draft(Map.merge(draft.data, attrs)),
            :ok <- validate_wizard(data, step, direction) do
         target = %{stay: step, back: max(1, step - 1), next: min(3, step + 1)}[direction]
 

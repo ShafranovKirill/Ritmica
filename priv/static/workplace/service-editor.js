@@ -36,10 +36,6 @@ export const serviceEditor = {
         this.setTab(tabs[next].dataset.serviceTab, true);
       }
     };
-    const photo = this.el.querySelector("[data-photo-editor]");
-    if (photo) import("../vendor/staff-description.js").then(({mountServicePhoto}) => {
-      if (photo.isConnected) this.unmountPhoto = mountServicePhoto(photo);
-    });
     this.el.addEventListener("click", this.onClick);
     this.el.addEventListener("keydown", this.onKey);
     this.handleEvent("admin:invalid", ({id}) => {
@@ -62,7 +58,6 @@ export const serviceEditor = {
     }
   },
   destroyed() {
-    this.unmountPhoto?.();
     this.el.removeEventListener("click", this.onClick);
     this.el.removeEventListener("keydown", this.onKey);
   }

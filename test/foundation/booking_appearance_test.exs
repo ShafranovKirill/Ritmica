@@ -12,6 +12,26 @@ defmodule Ritmica.BookingAppearanceTest do
 
   setup do: capture_workplace_mail()
 
+  test "branding stores canonical contact numbers and rejects incomplete Russian numbers" do
+    s = studio("contact-format")
+    public!(s)
+    page = form(s, "contacts")
+
+    save = fn phone, revision ->
+      Publication.save_draft(
+        s.owner.id,
+        s.org.id,
+        page.id,
+        %{"theme" => %{"phone" => phone}},
+        revision
+      )
+    end
+
+    assert {:ok, _} = save.("8 (912) 112-21-23", 1)
+    assert Repo.get!(Publication.Page, page.id).draft["theme"]["phone"] == "+79121122123"
+    assert {:error, {:invalid_branding, %{"phone" => _}}} = save.("+79121122", 2)
+  end
+
   test "photos are private until release, survive replacement and rollback, and close on withdrawal" do
     s = studio("photo-version")
     other = studio("photo-other")

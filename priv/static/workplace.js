@@ -1,3 +1,4 @@
+import {installPhoneFields, preparePhone} from "./workplace/phone-field.js";
 import {serviceEditor} from "./workplace/service-editor.js";
 import {categoryOrder} from "./workplace/category-order.js";
 import {publicationForms, publicationWorkbench} from "./workplace/publication.js";
@@ -80,7 +81,9 @@ if (csrf) {
   const socket = new window.LiveView.LiveSocket("/work-live", window.Phoenix.Socket, {
     params: {_csrf_token: csrf},
     dom: {
+      onNodeAdded(node) { preparePhone(node); },
       onBeforeElUpdated(from, to) {
+        if (to.matches('input[type="tel"]')) queueMicrotask(() => preparePhone(from));
         if (from.matches(".work-shell") && to.matches(".work-shell")) {
           to.classList.toggle("journal-rail-compact", sessionStorage.getItem("work-rail-compact") === "true");
         }
@@ -101,6 +104,13 @@ if (csrf) {
           requestAnimationFrame(() => document.getElementById("staff-more")?.focus({preventScroll: true}));
         }
       },
+      ImageAttachment: {
+        async mounted() {
+          const {mountServicePhoto} = await import("./vendor/staff-description.js");
+          if (this.el.isConnected) this.unmountAttachment = mountServicePhoto(this.el);
+        },
+        destroyed() { this.unmountAttachment?.(); }
+      },
       StaffDescription: { async mounted() { const {StaffDescription} = await import("./vendor/staff-description.js"); if (this.el.isConnected) { this.staffEditorHook = StaffDescription; StaffDescription.mounted.call(this); } }, destroyed() { this.staffEditorHook?.destroyed.call(this); } },
       CommentDraft: commentDraft,
       Workplace: workplace,
@@ -118,5 +128,6 @@ if (csrf) {
   socket.connect();
 }
 
+installPhoneFields();
 installSidebar();
 installWorkTooltip();

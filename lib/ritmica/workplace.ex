@@ -368,16 +368,10 @@ defmodule Ritmica.Workplace do
     if String.contains?(value, "@") do
       EmailChallenges.normalize(value)
     else
-      number = String.replace(value, ~r/[ ()-]/, "")
-
-      number =
-        if Regex.match?(~r/^8[0-9]{10}$/, number),
-          do: "+7" <> String.slice(number, 1..-1//1),
-          else: number
-
-      if Regex.match?(~r/^\+[1-9][0-9]{7,14}$/, number),
-        do: {:ok, number},
-        else: {:error, :invalid_email}
+      case Ritmica.Customers.Phone.normalize(value) do
+        {:ok, number} -> {:ok, number}
+        {:error, _} -> {:error, :invalid_email}
+      end
     end
   end
 

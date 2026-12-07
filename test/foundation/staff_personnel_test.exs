@@ -15,6 +15,7 @@ defmodule Ritmica.StaffPersonnelTest do
       "passport" => "Тестовый документ",
       "hired_on" => "2026-03-01",
       "gender" => "female",
+      "phone" => "8 (912) 112-21-23",
       "tax_id" => "000000000001"
     }
 
@@ -31,6 +32,7 @@ defmodule Ritmica.StaffPersonnelTest do
     refute stored_tax_id == fields["tax_id"]
     assert row.hired_on == ~D[2026-03-01]
     assert row.gender == :female
+    assert row.phone == "+79121122123"
 
     assert {:error, :stale_editor} =
              StaffPersonnel.save(s.owner.id, s.org.id, :network, target, fields, :new)

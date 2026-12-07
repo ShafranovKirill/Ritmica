@@ -149,11 +149,12 @@ defmodule Ritmica.OrganizationsTest do
     assert {:ok, _} =
              Organizations.put_onboarding_card(operator.id, org.id, %{
                contact_name: manager.name,
+               phone: "+1 (202) 555-0142",
                email: "manager@example.test",
                internal_note: "private"
              })
 
-    assert {:ok, %{email: "manager@example.test"}} =
+    assert {:ok, %{email: "manager@example.test", phone: "+12025550142"}} =
              Organizations.get_onboarding_card(operator.id, org.id)
 
     assert {:error, :forbidden} = Organizations.get_onboarding_card(owner.id, org.id)

@@ -307,6 +307,11 @@ defmodule RitmicaWeb.StudioLive do
   defp load_section(actor, org, "services", branch, params, _),
     do: CatalogSection.load_branch(actor, org, branch, params)
 
+  defp load_section(actor, org, "branches", %{id: id}, _, :settings) do
+    with {:ok, profile} <- Organizations.get_branch(actor, org, id),
+         do: {:ok, %{branch_profile: profile}}
+  end
+
   defp load_section(_, _, _, _, _, _), do: {:ok, %{}}
 
   defp command("retry", _, socket), do: {:noreply, socket |> assign(status: nil) |> refresh()}

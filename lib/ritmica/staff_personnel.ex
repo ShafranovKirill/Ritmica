@@ -36,7 +36,7 @@ defmodule Ritmica.StaffPersonnel do
         |> cast(params, @fields)
         |> validate_required([:gender])
         |> validate_length(:passport, max: 2000)
-        |> validate_length(:phone, max: 40)
+        |> Ritmica.Customers.Phone.normalize_change()
         |> validate_length(:tax_id, max: 32)
         |> validate_length(:insurance_number, max: 32)
         |> validate_length(:first_name, max: 160)

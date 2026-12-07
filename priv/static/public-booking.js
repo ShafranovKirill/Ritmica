@@ -1,8 +1,10 @@
+import {installPhoneFields, phoneValue, preparePhone} from "./workplace/phone-field.js";
 import {positionMenu} from "./workplace/select-menu.js";
 
 (() => {
   const root = document.querySelector("#public-booking");
   if (!root) return;
+  installPhoneFields();
 
   const config = JSON.parse(root.dataset.config);
   const preview = root.dataset.preview && JSON.parse(root.dataset.preview);
@@ -345,8 +347,9 @@ import {positionMenu} from "./workplace/select-menu.js";
       name: key, type: type === "textarea" ? null : type, ...attributes
     });
     field.value = details[key] || "";
+    if (type === "tel") preparePhone(field);
     field.addEventListener("input", () => {
-      details[key] = field.value;
+      details[key] = type === "tel" ? phoneValue(field.value) : field.value;
       dirty = Object.values(details).some(Boolean);
       notifyParent("ritmica:dirty", {value: dirty, language: locale});
       if (field.hasAttribute("aria-invalid")) {

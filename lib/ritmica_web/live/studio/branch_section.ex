@@ -10,6 +10,7 @@ defmodule RitmicaWeb.StudioLive.BranchSection do
   alias Ritmica.Organizations.Branch
 
   embed_templates("branch_section.html")
+  embed_templates("branch_fields.html")
 
   attr(:data, :map, required: true)
   attr(:context, :map, required: true)
@@ -18,7 +19,7 @@ defmodule RitmicaWeb.StudioLive.BranchSection do
   def section(assigns), do: branch_section(assigns)
 
   defp save_branch(actor, org, branch, params) do
-    attrs = Map.take(params, ~w(name address time_zone))
+    attrs = Map.take(params, ~w(name address time_zone logo_data phone description))
 
     if branch,
       do: Organizations.update_branch(actor, org, branch.id, attrs),
