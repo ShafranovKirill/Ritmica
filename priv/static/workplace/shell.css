@@ -99,6 +99,7 @@ html[data-theme=dark] .work-danger { background:#9a3244; }
   background:var(--surface); box-shadow:0 6px 24px #15151920;
 }
 .work-branch-group { padding:.55rem .85rem .7rem; }
+[data-workspace-panel="organizations"] nav { display:grid; gap:8px; }
 .work-organization-summary {
   margin:0 .85rem; padding:1.1rem 0 .8rem; border-bottom:1px solid var(--border);
   display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:.65rem .8rem;
