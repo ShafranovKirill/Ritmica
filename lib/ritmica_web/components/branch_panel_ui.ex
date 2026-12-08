@@ -67,7 +67,7 @@ defmodule RitmicaWeb.BranchPanelUI do
               <button type="button" class="branch-panel-remove"
                 data-panel-remove={key} phx-value-key={key} phx-target="#workplace-sidebar" phx-click="panel-remove"
                 aria-label={gettext("Убрать из избранного: %{name}", name: label)} title={gettext("Убрать из избранного")}>
-                <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="m12 3 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3 9.6l6.2-.9Z" /></svg>
+                <.favorite_icon />
               </button>
             </div>
           </div>
@@ -90,6 +90,18 @@ defmodule RitmicaWeb.BranchPanelUI do
         </.link>
       </div>
     </nav>
+    """
+  end
+
+  attr(:filled, :boolean, default: true)
+
+  def favorite_icon(assigns) do
+    ~H"""
+    <svg class="favorite-star-icon" aria-hidden="true" width="23" height="23" viewBox="0 0 24 24"
+      fill={if @filled, do: "currentColor", else: "none"} stroke="currentColor"
+      stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M11.1 3.5a1 1 0 0 1 1.8 0l2.4 4.9 5.4.8a1 1 0 0 1 .6 1.7l-3.9 3.8.9 5.4a1 1 0 0 1-1.5 1l-4.8-2.5-4.8 2.5a1 1 0 0 1-1.5-1l.9-5.4-3.9-3.8a1 1 0 0 1 .6-1.7l5.4-.8Z" />
+    </svg>
     """
   end
 

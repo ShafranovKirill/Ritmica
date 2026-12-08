@@ -54,10 +54,7 @@
           </RitmicaWeb.WorkplaceControls.toast>
           <header class="journal-topline" aria-label={gettext("Управление расписанием")}>
             <RitmicaWeb.WorkplaceSidebar.rail_toggle />
-            <div class="work-page-title journal-page-title">
-              <h1 id="journal-heading" tabindex="-1">{journal_title(@organization.role)}</h1>
-              <span id="branch-panel-header"></span>
-            </div>
+            <h1 class="work-sr-only" id="journal-heading" tabindex="-1">{journal_title(@organization.role)}</h1>
             <nav class="journal-days" aria-label={gettext("Выбор периода")}>
               <.link
                 class="journal-control"
@@ -97,6 +94,7 @@
             <.date_filter params={params} day={@day} view={@view} selected_staff={selected_staff} />
             <.staff_filter :if={@performers != []} performers={@performers} selected_staff={selected_staff}
               organization_id={@organization.id} branch_id={@branch.id} params={params} />
+            <span id="branch-panel-header"></span>
             <details class="journal-pop journal-settings journal-preferences">
               <summary class="journal-control journal-icon-control" aria-label={gettext("Настройки журнала")} data-tooltip={gettext("Настройки журнала")}>
                 <.journal_icon name="settings" />

@@ -83,12 +83,10 @@ defmodule RitmicaWeb.BranchPanelLive do
     ~H"""
     <.portal id="branch-panel-star-portal" target="#branch-panel-header" container="span">
       <SaladUI.Button.button id="branch-panel-star" type="button" variant="ghost"
-        class="branch-header-star" phx-click="panel-favorite" phx-target="#workplace-sidebar"
+        class={if @current == "journal", do: "journal-control journal-icon-control", else: "branch-header-star"} phx-click="panel-favorite" phx-target="#workplace-sidebar"
         phx-value-key={@current} phx-value-selected={to_string(!@active)}
         aria-pressed={to_string(@active)} aria-label={@label} data-tooltip={@label}>
-        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"
-          fill={if @active, do: "currentColor", else: "none"} stroke="currentColor"
-          stroke-width="1.7" stroke-linejoin="round"><path d="m12 3 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3 9.6l6.2-.9Z" /></svg>
+        <RitmicaWeb.BranchPanelUI.favorite_icon filled={@active} />
       </SaladUI.Button.button>
     </.portal>
     """
