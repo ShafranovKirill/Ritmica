@@ -411,6 +411,17 @@ defmodule Ritmica.StudioWorkplaceTest do
              "#team-performer-#{anna.id} a[href*='team/#{anna.id}?branch=#{s.branch.id}']"
            )
 
+    row = "#team-performer-#{anna.id}"
+
+    assert has_element?(
+             view,
+             row <>
+               " a[href='/admin/organizations/#{s.org.id}/settings/branches?branch=#{second.id}']",
+             second.name
+           )
+
+    refute has_element?(view, row <> " a", "Без доступа")
+
     actions = "#team-actions-performer-#{anna.id}"
     assert has_element?(view, actions <> " a", "Открыть карточку")
 
