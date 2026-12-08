@@ -97,7 +97,9 @@ defmodule Ritmica.Audit do
 
   def overview(actor, org, filters, before) do
     Access.run(actor, org, :manage, fn _ ->
-      audit = filter(audit_rows(org), filters, before, "audit")
+      # Comment undo also emits a booking event; keep its legacy detail URL accessible.
+      rows = from(e in audit_rows(org), where: e.action != "visit.comment_undo")
+      audit = filter(rows, filters, before, "audit")
       visits = filter(visit_rows(org), filters, before, "visit")
 
       rows =
@@ -135,7 +137,7 @@ defmodule Ritmica.Audit do
       on: i.id == e.subject_id and e.action == "wait_invitation.created",
       left_join: invited in Ritmica.Waitlist.Entry,
       on: invited.id == i.entry_id and invited.organization_id == e.organization_id,
-      where: e.organization_id == ^org and e.action != "visit.comment_undo",
+      where: e.organization_id == ^org,
       select: %{
         id: e.id,
         date: e.inserted_at,

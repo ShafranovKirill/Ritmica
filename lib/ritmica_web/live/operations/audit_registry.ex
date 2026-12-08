@@ -88,6 +88,21 @@ defmodule RitmicaWeb.OperationsLive.AuditRegistry do
   defp audit_value(value) when is_list(value), do: Enum.join(value, ", ")
   defp audit_value(value), do: to_string(value)
 
+  defp event_label(%{action: "category.saved", operation: "insert"}),
+    do: gettext("Создана категория")
+
+  defp event_label(%{action: "category.saved", operation: "update"}),
+    do: gettext("Изменена категория")
+
+  defp event_label(entry), do: audit_label(entry.action)
+
+  defp field_label("name"), do: gettext("Название")
+  defp field_label("favorites"), do: gettext("Избранное")
+  defp field_label("enabled"), do: gettext("Включено")
+  defp field_label(field), do: field
+
+  defp audit_label("category.saved"), do: gettext("Сохранена категория")
+  defp audit_label("note.created"), do: gettext("Добавлена заметка")
   defp audit_label("branch_panel.updated"), do: gettext("Изменены настройки быстрой панели")
   defp audit_label("dashboard_layout.updated"), do: gettext("Изменена сводка организации")
   defp audit_label("branch_overview_layout.updated"), do: gettext("Изменена сводка филиала")

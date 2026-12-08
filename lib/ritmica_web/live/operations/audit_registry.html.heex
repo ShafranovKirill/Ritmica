@@ -24,7 +24,7 @@
   <ul class="ops-items">
     <li :for={entry <- @data.audit.rows} id={"operation-#{entry.source}-#{entry.id}"}>
       <.link patch={path(org.id, branch.id, Map.put(@params, "record", "#{entry.source}:#{entry.id}"))} class="work-inline-link">
-        {time(entry.date, branch.time_zone)} {author(entry)} {audit_label(entry.action)}
+        {time(entry.date, branch.time_zone)} {author(entry)} {event_label(entry)}
         <span :if={entry.subject || entry.subject_key}> {entry.subject_type} №{entry.subject || entry.subject_key}</span>
       </.link>
     </li>
@@ -44,7 +44,7 @@
         <span :if={entry.subject || entry.subject_key}>{entry.subject_type} №{entry.subject || entry.subject_key}</span>
         <dl :if={entry.changes != %{}}>
           <div :for={{field, change} <- Enum.sort(entry.changes)}>
-            <dt>{field}</dt>
+            <dt>{field_label(field)}</dt>
             <dd>{if Map.has_key?(change, "after"), do: audit_value(change["before"]) <> " → " <> audit_value(change["after"]), else: gettext("Изменено")}</dd>
           </div>
         </dl>
