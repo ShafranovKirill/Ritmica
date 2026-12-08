@@ -47,12 +47,15 @@ defmodule RitmicaWeb.BranchPanelUI do
 
   def toggle(assigns) do
     ~H"""
-    <label class="work-preference-row branch-panel-toggle">
-      <span>{gettext("Быстрая панель")}</span>
-      <RitmicaWeb.WorkplaceControls.checkbox id="branch-panel-toggle" role="switch" name="quick_panel"
-        checked={@enabled} data-panel-action="enable" aria-label={gettext("Быстрая панель")}
-        phx-target="#workplace-sidebar" phx-click="panel-toggle" phx-value-enabled={to_string(!@enabled)} />
-    </label>
+    <div class="work-preference-row">
+      <div class="work-segments" role="group" aria-label={gettext("Боковая панель")}>
+        <SaladUI.Button.button :for={{quick, label} <- [{false, gettext("Обычная панель")}, {true, gettext("Быстрая панель")}]}
+          type="button" aria-pressed={to_string(@enabled == quick)}
+          phx-target="#workplace-sidebar" phx-click="panel-toggle" phx-value-enabled={to_string(quick)}>
+          {label}
+        </SaladUI.Button.button>
+      </div>
+    </div>
     """
   end
 

@@ -1,9 +1,3 @@
-.branch-panel-toggle { display:flex; flex:none; align-items:center; justify-content:space-between; gap:.625rem; color:var(--ink); cursor:pointer; font-size:.9rem; font-weight:550; }
-.branch-panel-toggle input[type=checkbox] { appearance:none; flex:none; width:2.1rem; height:1.2rem; padding:2px; margin:0; border:1px solid var(--border); border-radius:1rem; background:var(--hover); cursor:pointer; }
-.branch-panel-toggle input::before { content:""; display:block; height:100%; aspect-ratio:1; border-radius:50%; background:var(--muted); }
-.branch-panel-toggle input:checked { background:var(--primary); }
-.branch-panel-toggle input:checked::before { margin-left:auto; background:var(--on-primary); }
-.branch-panel-toggle input:focus-visible { outline:2px solid var(--focus); outline-offset:3px; }
 .branch-quick-panel { display:grid; gap:.45rem; padding:0 .5rem .75rem; }
 .branch-panel-section { min-width:0; }
 .branch-panel-group-icon { display:inline-grid; place-items:center; width:1.3rem; height:1.3rem; color:var(--muted); font-size:1.3rem; line-height:1; }

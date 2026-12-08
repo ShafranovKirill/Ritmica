@@ -7656,3 +7656,6 @@ msgstr "Book a service"
 
 msgid "Не удалось сохранить настройки быстрой панели."
 msgstr "Could not save your quick panel settings."
+
+msgid "Обычная панель"
+msgstr "Standard panel"
