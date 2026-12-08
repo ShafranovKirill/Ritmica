@@ -26,10 +26,13 @@
         </section>
 
         <section :if={@live_action == :branches && @organization && !@error}>
-          <p :if={@branches == []} class="work-card work-empty">{gettext("Нет доступных филиалов.")}</p>
-          <ul :if={@branches != []} class="work-card work-choice-list">
-            <li :for={branch <- @branches}>
-              <.link navigate={journal_path(@organization.id, branch.id, %{})}>
+          <p :if={@branches == []} class="work-card work-empty">{if Ritmica.Permissions.own_only?(@organization), do: gettext("Для работы нужна активная карточка сотрудника в доступном вам филиале. Обратитесь к владельцу организации."), else: gettext("Нет доступных филиалов.")}</p>
+          <p :if={@branches != [] && @entries == []} class="work-card work-empty">
+            {gettext("Для вашей роли не открыт ни один рабочий раздел. Обратитесь к владельцу организации.")}
+          </p>
+          <ul :if={@entries != []} class="work-card work-choice-list">
+            <li :for={{branch, path} <- @entries}>
+              <.link navigate={path}>
                 <strong>{branch.name}</strong><span aria-hidden="true">›</span>
               </.link>
             </li>

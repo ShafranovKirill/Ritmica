@@ -21,7 +21,18 @@
     <% %{section: section, branch: branch} = @data %>
     <.filter_form branch={branch} section={section} data={@data} draft={@draft} params={@params} />
     <.staff_report :if={@data.content && section == :staff_analytics} data={@data} />
-    <div :if={@data.content && section != :staff_analytics} class="admin-stack" id="report-results">
+    <div :if={@data.content && section == :personal_stats} id="personal-statistics" class="report-metrics">
+      <SaladUI.Card.card :for={{label, value} <- [
+        {gettext("Визиты"), total_visits(@data.content)},
+        {gettext("Завершённые"), Map.get(@data.content.visits, :completed, 0)},
+        {gettext("Неявки"), Map.get(@data.content.visits, :no_show, 0)},
+        {gettext("Отмены"), Map.get(@data.content.visits, :cancelled, 0)},
+        {gettext("Выручка"), net(@data.content.revenue)}
+      ]} class="work-card admin-card report-metric">
+        <h3>{label}</h3><strong>{value}</strong>
+      </SaladUI.Card.card>
+    </div>
+    <div :if={@data.content && section not in [:staff_analytics, :personal_stats]} class="admin-stack" id="report-results">
       <% network = network_report?(section) %>
       <% compact = compact?(@data, @params) %>
       <% report = @data.content.totals %>

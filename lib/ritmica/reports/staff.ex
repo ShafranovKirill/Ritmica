@@ -2,10 +2,10 @@ defmodule Ritmica.Reports.Staff do
   @moduledoc false
   import Ecto.Query
 
-  alias Ritmica.{Access, Repo, Reports}
+  alias Ritmica.{Access, Permissions, Repo, Reports}
   alias Ritmica.Catalog.Performer
   alias Ritmica.Reports.{Analytics, Finance}
-  alias Ritmica.Scheduling.{Booking, Session}
+  alias Ritmica.Scheduling.{Booking, Scope, Session}
 
   def read(actor, org, branch_ids, start, stop, performer_id) do
     Analytics.snapshot(fn ->
@@ -19,6 +19,33 @@ defmodule Ritmica.Reports.Staff do
         end
       end)
     end)
+  end
+
+  def personal(actor, org, branch_id, start, stop) do
+    Analytics.snapshot(fn ->
+      Access.run_in_block(actor, org, :personal_stats, :reports_and_payroll, fn member ->
+        with true <- Permissions.own_only?(member),
+             {:ok, days} <- Reports.validate_period(start, stop),
+             {:ok, performer} <- linked_performer(member),
+             {:ok, branch} <- Access.branch(member, branch_id),
+             true <- Scope.assigned?(branch, performer.id) do
+          [row] = rows(org, [branch], days, [performer])
+          {:ok, row}
+        else
+          false -> {:error, :forbidden}
+          error -> error
+        end
+      end)
+    end)
+  end
+
+  defp linked_performer(member) do
+    query = from(p in Scope.performers(member), select: map(p, [:id, :name]))
+
+    case Repo.one(query) do
+      nil -> {:error, :staff_profile_required}
+      performer -> {:ok, performer}
+    end
   end
 
   defp performers(org) do

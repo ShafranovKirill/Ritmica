@@ -9,6 +9,129 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
   setup do: capture_workplace_mail()
 
+  test "personal statistics use the signed-in employee and never include a colleague's visits" do
+    alias Ritmica.{Bookings, Catalog, Identity, Organizations, Payments}
+    alias Ritmica.Reports.Staff
+    alias RitmicaWeb.ReportsLive
+
+    s = studio("personal-stats")
+    org = s.org.id
+    branch = s.branch.id
+
+    assert {:ok, _} =
+             Organizations.set_blocks(s.operator.id, org, [:payments, :reports_and_payroll])
+
+    anna = account("Anna")
+    boris = account("Boris")
+    grant(s.owner, s.org, anna, :performer, [s.branch])
+    grant(s.owner, s.org, boris, :performer, [s.branch])
+    person = performer(s, "Анна")
+    colleague = performer(s, "Борис")
+    shift(s, person)
+    shift(s, colleague)
+
+    assert {:ok, _} = Catalog.link_performer_account(s.owner.id, org, person.id, anna.id)
+    assert {:ok, _} = Catalog.link_performer_account(s.owner.id, org, colleague.id, boris.id)
+
+    assert {:ok, booking_ids} =
+             Bookings.book(s.owner.id, org, "staff-stats-visits", s.customer.id, [
+               selection(s, moment(s, ~T[10:00:00]), person),
+               selection(s, moment(s, ~T[11:00:00]), colleague),
+               selection(s, moment(s, ~T[12:00:00]), colleague)
+             ])
+
+    assert {:ok, _} = Payments.charge(s.owner.id, org, "mixed-staff-payment", booking_ids, :cash)
+
+    assert {:ok,
+            %{
+              performer_id: id,
+              visits: %{confirmed: 1},
+              revenue: %{"RUB" => %{net_minor: 150_000}}
+            }} =
+             Staff.personal(anna.id, org, branch, s.day, s.day)
+
+    assert id == person.id
+
+    assert {:ok, %{visits: %{confirmed: 2}, revenue: %{"RUB" => %{net_minor: 300_000}}}} =
+             Staff.personal(boris.id, org, branch, s.day, s.day)
+
+    other = add_branch(s)
+    assert {:error, _} = Staff.personal(anna.id, org, other.id, s.day, s.day)
+
+    conn = staff_conn(anna, "anna-stats@example.test")
+    params = %{"starts_on" => s.day, "ends_on" => s.day, "performer" => colleague.id}
+    path = ReportsLive.path(org, :personal_stats, branch, params)
+    assert {:ok, view, _} = live(conn, path)
+    assert has_element?(view, "#personal-statistics .report-metric:first-child strong", "1")
+    assert has_element?(view, "#work-sidebar-nav a", "Моя статистика")
+    refute has_element?(view, "#report-filters-performer")
+    refute render(view) =~ colleague.name
+    assert {:ok, _, html} = live(conn, ReportsLive.path(org, :staff_analytics, branch))
+    assert html =~ "Раздел или филиал недоступен"
+
+    unlinked = account("Unlinked")
+    grant(s.owner, s.org, unlinked, :performer, [s.branch])
+    assert {:ok, _, html} = live(staff_conn(unlinked, "unlinked-stats@example.test"), path)
+    assert html =~ "привязать ваш аккаунт к карточке сотрудника"
+
+    assert {:ok, :performer} =
+             Identity.update_role(s.owner.id, org, :performer, %{"personal_stats" => false}, :any)
+
+    refute has_element?(view, "#personal-statistics")
+    assert has_element?(view, "[role=alert]", "Раздел или филиал недоступен")
+    assert {:error, :forbidden} = Staff.personal(anna.id, org, branch, s.day, s.day)
+    assert {:ok, _, html} = live(conn, path)
+    assert html =~ "Раздел или филиал недоступен"
+  end
+
+  test "changing an administrator to own scope clears their open branch report" do
+    alias Ritmica.{Catalog, Identity, Organizations}
+    alias RitmicaWeb.ReportsLive
+
+    s = studio("personal-stats-switch")
+    org = s.org.id
+    branch = s.branch.id
+    {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:reports_and_payroll])
+
+    admin = account("Administrator and trainer")
+    grant(s.owner, s.org, admin, :admin, [s.branch])
+    person = performer(s)
+    {:ok, _} = Catalog.link_performer_account(s.owner.id, org, person.id, admin.id)
+
+    conn = staff_conn(admin, "reports-switch@example.test")
+    assert {:ok, view, _} = live(conn, ReportsLive.path(org, :branch_report, branch))
+    assert has_element?(view, "#report-results")
+
+    policy = %{"data_scope" => "own", "personal_stats" => true, "journal" => false}
+    assert {:ok, :admin} = Identity.update_role(s.owner.id, org, :admin, policy, :any)
+    refute has_element?(view, "#report-results")
+    assert has_element?(view, "[role=alert]", "Раздел или филиал недоступен")
+
+    assert {:ok, own, _} = live(conn, ReportsLive.path(org, :personal_stats, branch))
+    assert has_element?(own, "#personal-statistics")
+    refute has_element?(own, "ritmica-calendar")
+    refute has_element?(own, "#work-sidebar-nav a[href*='/reports/branch_report']")
+    refute has_element?(own, "#work-sidebar-nav a[href*='/day-overview']")
+    refute has_element?(own, "#work-sidebar-nav a[href$='/journal']")
+
+    schedule = "/admin/organizations/#{org}/branches/#{branch}/work-schedule"
+    assert {:error, {:redirect, %{to: ^schedule}}} = live(conn, "/admin")
+    assert has_element?(own, "#work-branch-menu a[href='#{schedule}']")
+
+    stats_only = Map.put(policy, "schedule", false)
+    assert {:ok, :admin} = Identity.update_role(s.owner.id, org, :admin, stats_only, :any)
+    personal = ReportsLive.path(org, :personal_stats, branch)
+    assert {:error, {:redirect, %{to: ^personal}}} = live(conn, "/admin")
+    assert has_element?(own, "#work-branch-menu a[href='#{personal}']")
+
+    no_sections = Map.merge(stats_only, %{"personal_stats" => false, "customers" => false})
+    assert {:ok, :admin} = Identity.update_role(s.owner.id, org, :admin, no_sections, :any)
+    picker = "/admin/organizations/#{org}"
+    assert {:error, {:redirect, %{to: ^picker}}} = live(conn, "/admin")
+    assert {:ok, _, html} = live(conn, picker)
+    assert html =~ "Для вашей роли не открыт ни один рабочий раздел"
+  end
+
   test "reports reconcile closed visits and refunds and payroll preserves reviewed revisions" do
     alias Ritmica.{Bookings, Organizations, Payroll, Payments, Reports}
     alias RitmicaWeb.ReportsLive
