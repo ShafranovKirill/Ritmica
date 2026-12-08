@@ -5,7 +5,7 @@
 .schedule-filter-panel {min-width:0}
 .schedule-filter-toggle.work-button,.schedule-week-short {display:none}
 .schedule-controls[data-compact] .schedule-filter-toggle {display:inline-flex; padding:.45rem; margin-left:auto}
-.schedule-filter-toggle.has-filters {color:var(--brand-text); background:var(--brand-tint)}
+.schedule-filter-toggle.has-filters {color:var(--ink); background:var(--hover)}
 .schedule-filter-panel[popover] {
   position:fixed; inset:auto; position-area:bottom span-left; position-try-fallbacks:flip-inline,flip-block;
   margin:.35rem 0; padding:.75rem; width:min(21rem,calc(100vw - 1rem)); max-height:65dvh; overflow:auto;
@@ -54,7 +54,7 @@
 .work-schedule-table tbody td button {display:flex; align-items:center; justify-content:center; width:100%; height:2.8rem; padding:0; background:transparent; border:0; color:var(--muted); box-shadow:none; cursor:pointer}
 .work-schedule-table tbody td button:hover {background:var(--hover); color:var(--ink)}
 .work-schedule-table tbody td button:focus-visible {outline:2px solid var(--focus); outline-offset:-2px}
-.work-schedule-shift-mark {display:inline-flex; align-items:center; justify-content:center; min-width:2.1rem; padding:.2rem; border-radius:999px; color:var(--brand-text); background:var(--brand-tint); font-size:.76rem; font-weight:650; font-variant-numeric:tabular-nums}
+.work-schedule-shift-mark {display:inline-flex; align-items:center; justify-content:center; min-width:2.1rem; padding:.2rem; border-radius:999px; color:var(--ink); background:var(--hover); font-size:.76rem; font-weight:650; font-variant-numeric:tabular-nums}
 .work-schedule-table th[aria-current=date] b {display:inline-grid; place-items:center; min-width:1.55rem; height:1.55rem; border-radius:50%; color:var(--on-primary); background:var(--primary)}
 .work-schedule-table .work-schedule-empty {color:var(--muted)}
 @media (max-width:760px) {

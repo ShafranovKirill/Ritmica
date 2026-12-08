@@ -22,7 +22,7 @@
 }
 .work-nav-group.is-active > a.work-nav-item,
 .work-nav-group.is-active .work-nav-disclosure summary {
-  color:var(--on-primary); background:color-mix(in srgb,var(--brand) 78%,#aaa); font-weight:650;
+  color:var(--on-primary); background:color-mix(in srgb,var(--work-sidebar-brand) 78%,#aaa); font-weight:650;
 }
 .work-nav-group:not(.is-active) .work-nav-disclosure details[open] > summary { background:var(--hover); }
 .work-nav-disclosure details[open] > summary { box-shadow:inset 0 -1px var(--border); }
@@ -277,7 +277,7 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
 #category-order .category-drop-slot > * { visibility:hidden; }
 #category-order .category-drop-slot::after {
   content:""; position:absolute; inset-inline:.6rem; top:.25rem; height:2px;
-  border-radius:1px; background:var(--brand-text); opacity:.55;
+  border-radius:1px; background:var(--muted);
 }
 #category-order .category-drag-preview {
   opacity:1 !important; color:var(--ink); background:var(--surface);
@@ -285,7 +285,7 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
   box-shadow:0 2px 4px #0001, 0 8px 20px #0002; cursor:grabbing;
 }
 #category-order .category-drag-preview [data-category-grip] {
-  background:var(--brand-tint); color:var(--brand-text); cursor:grabbing;
+  background:var(--hover); color:var(--ink); cursor:grabbing;
 }
 #category-order .category-drag-preview .admin-actions { visibility:hidden; }
 
@@ -395,7 +395,7 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
 .operator-directory-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; width:100%; margin-top:auto; }
 .operator-directory-actions .work-button { width:100%; justify-content:center; }
 .work-operator-return { margin:.5rem; }
-.work-operator-return .work-nav-item { width:100%; }
+.work-operator-return .work-button { width:100%; }
 .operator-overview { display:grid; gap:1rem; }
 .operator-facts { margin:0; display:grid; gap:.85rem; }
 .operator-facts:not(:has(> div)) { display:none; }

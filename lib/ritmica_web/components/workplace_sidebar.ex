@@ -141,14 +141,12 @@ defmodule RitmicaWeb.WorkplaceSidebar do
             </.link>
           </nav>
         </div>
+        <form :if={@operator_visit} action="/operator/return" method="post" class="work-operator-return">
+          <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
+          <SaladUI.Button.button type="submit" class="work-button work-primary">{gettext("Панель администратора Ritmica")}</SaladUI.Button.button>
+        </form>
       </div>
       <div class="work-sidebar-scroll">
-      <form :if={@operator_visit} action="/operator/return" method="post" class="work-operator-return">
-        <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-        <SaladUI.Button.button type="submit" class="work-nav-item" aria-label={gettext("Панель администратора Ritmica")} data-tooltip={gettext("Панель администратора Ritmica")}>
-          <.icon name="arrow-left" /><span class="work-nav-label">{gettext("Панель администратора Ritmica")}</span>
-        </SaladUI.Button.button>
-      </form>
       <ritmica-calendar :if={@branch && !@network} data-journal={@calendar_path || journal(@organization, @branch)} data-day={@calendar_date} data-week-start={@week_start}></ritmica-calendar>
       <nav class="work-sidebar-nav" id="work-sidebar-nav" aria-label={gettext("Рабочие разделы")}>
         <%= for {icon, title, links} <- @groups do %>

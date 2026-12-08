@@ -152,8 +152,8 @@
 .loyalty-actions .loyalty-primary {
   width: 100%;
   min-height: 2.85rem;
-  border-color: var(--brand-text);
-  color: var(--brand-text);
+  border-color: var(--border);
+  color: var(--ink);
   text-align: center;
 }
 
@@ -166,8 +166,8 @@
   text-align: center;
 }
 
-.loyalty-actions .loyalty-primary:hover { background: var(--brand-tint); }
-.loyalty-secondary:hover { color: var(--brand-text); text-decoration: underline; }
+.loyalty-actions .loyalty-primary:hover { background: var(--hover); }
+.loyalty-secondary:hover { color: var(--ink); text-decoration: underline; }
 
 @container (max-width: 36rem) {
   .loyalty-card { grid-template-columns: minmax(0, 1fr); gap: 1rem; }

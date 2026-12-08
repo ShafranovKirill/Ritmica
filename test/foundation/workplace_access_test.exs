@@ -31,7 +31,7 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert {:error, :forbidden} = Ritmica.Access.authorize(actor, other.org.id, :manage)
     assert Workplace.audit_actor(actor) == s.operator.id
     {:ok, view, _} = live(recycle(entered), "/admin/organizations/#{id}/network/branches")
-    assert has_element?(view, ".work-sidebar-scroll form[action='/operator/return'] button")
+    assert has_element?(view, "#work-branch-menu form[action='/operator/return'] button")
 
     assert redirected_to(post(recycle(entered), "/operator/return")) == "/operator"
     assert {:error, :unauthenticated} = Workplace.authenticate(token, "staff")

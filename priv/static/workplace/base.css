@@ -7,9 +7,6 @@
   --muted: #65656e;
   --border: #dedee3;
   --hover: #eeeef1;
-  --brand: #48010c;
-  --brand-text: #681a29;
-  --brand-tint: #f6edef;
   --primary: #484848;
   --on-primary: #fff;
   --primary-hover: #484848;
@@ -29,8 +26,6 @@ html[data-theme="dark"] {
   --muted: #b6b4bd;
   --border: #404047;
   --hover: #343439;
-  --brand-text: #ff9a9d;
-  --brand-tint: #452b31;
   --primary-hover: #ddd;
   --accent: #383838;
   --focus: #bbb;
@@ -55,7 +50,7 @@ body.work-auth, body:has(#workplace) { margin: 0; background: var(--background);
 .work-context-caption { font-size: .86rem; font-weight: 600; }
 
 .work-shell { display: grid; min-height: 100dvh; grid-template-columns: 15rem minmax(0, 1fr); }
-.work-sidebar { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 1.75rem; padding: 1.25rem 1rem; border-right: 1px solid var(--border); background: var(--sidebar); }
+.work-sidebar { --work-sidebar-brand: #48010c; position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 1.75rem; padding: 1.25rem 1rem; border-right: 1px solid var(--border); background: var(--sidebar); }
 .work-brand { display: inline-flex; align-items: center; gap: .65rem; width: fit-content; margin-left: .3rem; color: var(--ink); font-size: 1.25rem; font-weight: 750; letter-spacing: -.045em; }
 .work-brand > span { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: .55rem; color: white; background: var(--primary); font-weight: 700; }
 .work-nav { display: grid; gap: .28rem; }
@@ -110,7 +105,7 @@ body.work-auth, body:has(#workplace) { margin: 0; background: var(--background);
 html.work-page-loading .work-loading, .phx-submit-loading .report-loading { display:grid; }
 .work-loading > .work-spinner { position:absolute; top:var(--loading-center,50%); margin-top:-13px; }
 .work-spinner {
-  width:26px; height:26px; border:3px solid var(--border); border-top-color:var(--brand-text);
+  width:26px; height:26px; border:3px solid var(--border); border-top-color:var(--muted);
   border-radius:50%; background:var(--surface); box-shadow:0 0 0 5px var(--surface);
   animation:work-loading-spin .8s linear infinite;
 }

@@ -14,7 +14,7 @@ module.exports = {
         foreground: "var(--ink)",
         input: "var(--border)",
         ring: "var(--focus)",
-        primary: { DEFAULT: "var(--brand)", foreground: "var(--on-primary)" },
+        primary: { DEFAULT: "var(--primary)", foreground: "var(--on-primary)" },
         secondary: { DEFAULT: "var(--hover)", foreground: "var(--ink)" },
         accent: { DEFAULT: "var(--accent)", foreground: "var(--ink)" },
         muted: { DEFAULT: "var(--hover)", foreground: "var(--muted)" },
