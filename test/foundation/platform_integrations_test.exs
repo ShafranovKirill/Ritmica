@@ -13,6 +13,32 @@ defmodule Ritmica.PlatformIntegrationsTest do
       {:ok, %{"suggestions" => [%{"value" => "г Москва"}]}}
     end
 
+    def post_json(
+          "https://suggestions.dadata.ru/suggestions/api/4_1/rs/suggest/address",
+          %{query: "Москва", count: 1},
+          [{"authorization", "Token " <> token}]
+        ) do
+      send(self(), {:checked_dadata, token})
+
+      if token == "local-test",
+        do: {:ok, %{"suggestions" => []}},
+        else: {:error, :rejected}
+    end
+
+    def post("https://api.reg.ru/api/regru2/get_user_id", %{
+          username: "test",
+          password: password,
+          input_format: "json",
+          output_format: "json",
+          input_data: "{}"
+        }) do
+      send(self(), :checked_reg_ru)
+
+      if password == "test-secret",
+        do: {:ok, %{"result" => "success", "answer" => %{"user_id" => 0}}},
+        else: {:ok, %{"result" => "error", "error_code" => "ACCESS_DENIED_FROM_IP"}}
+    end
+
     def post(url, %{input_data: json}) do
       %{"domains" => [%{"dname" => zone}], "password" => "test-secret"} = Jason.decode!(json)
       method = Path.basename(url)
@@ -40,6 +66,68 @@ defmodule Ritmica.PlatformIntegrationsTest do
              PlatformIntegrations.save(operator().id, "dadata", %{"token" => "local-test"})
 
     assert {:ok, ["г Москва"]} = PlatformIntegrations.suggest("Москва")
+  end
+
+  test "connection checks require operator access and leave stored credentials untouched" do
+    actor = operator()
+    %{owner: owner} = business(actor, "connection-check")
+
+    for key <- [:dadata_http, :reg_ru_http] do
+      previous = Application.fetch_env(:ritmica, key)
+      Application.put_env(:ritmica, key, Provider)
+
+      on_exit(fn ->
+        case previous do
+          {:ok, old} -> Application.put_env(:ritmica, key, old)
+          :error -> Application.delete_env(:ritmica, key)
+        end
+      end)
+    end
+
+    assert {:error, :forbidden} =
+             PlatformIntegrations.check_connection(owner.id, "dadata", %{"token" => "local-test"})
+
+    refute_receive {:checked_dadata, _}, 0
+
+    assert {:error, :credentials_unavailable} =
+             PlatformIntegrations.check_connection(actor.id, "dadata", %{"token" => ""})
+
+    assert :ok =
+             PlatformIntegrations.check_connection(actor.id, "dadata", %{"token" => "local-test"})
+
+    assert_receive {:checked_dadata, "local-test"}
+    refute PlatformIntegrations.configured?("dadata")
+
+    assert {:ok, _} = PlatformIntegrations.save(actor.id, "dadata", %{"token" => "local-test"})
+
+    assert {:error, :rejected} =
+             PlatformIntegrations.check_connection(actor.id, "dadata", %{"token" => "other-token"})
+
+    assert_receive {:checked_dadata, "other-token"}
+    assert :ok = PlatformIntegrations.check_connection(actor.id, "dadata", %{})
+    assert_receive {:checked_dadata, "local-test"}
+
+    assert {:error, :invalid_settings} =
+             PlatformIntegrations.check_connection(actor.id, "regru", %{"username" => "test"})
+
+    refute_receive :checked_reg_ru, 0
+
+    assert {:error, :ip_denied} =
+             PlatformIntegrations.check_connection(actor.id, "regru", %{
+               "username" => "test",
+               "password" => "denied-ip"
+             })
+
+    assert_receive :checked_reg_ru
+
+    assert :ok =
+             PlatformIntegrations.check_connection(actor.id, "regru", %{
+               "username" => "test",
+               "password" => "test-secret"
+             })
+
+    assert_receive :checked_reg_ru
+    refute PlatformIntegrations.configured?("regru")
   end
 
   test "production provisioning creates only missing CNAME records and never overwrites a conflict" do

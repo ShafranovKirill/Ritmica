@@ -7533,3 +7533,24 @@ msgstr "Archive"
 
 msgid "Добавить рабочий день"
 msgstr "Add working day"
+
+msgid "Подключение работает."
+msgstr "Connection works."
+
+msgid "Введите учётные данные для проверки подключения."
+msgstr "Enter credentials to check the connection."
+
+msgid "Заполните все поля для проверки подключения."
+msgstr "Fill in all fields to check the connection."
+
+msgid "Рег.ру запрещает доступ с IP-адреса сервера."
+msgstr "Reg.ru blocks access from the server IP address."
+
+msgid "Рег.ру отклонил запрос. Проверьте логин, пароль API и настройки доступа."
+msgstr "Reg.ru rejected the request. Check the username, API password and access settings."
+
+msgid "DaData отклонила запрос. Проверьте API-ключ, подтверждение почты и лимит подсказок."
+msgstr "DaData rejected the request. Check the API key, email verification and suggestion quota."
+
+msgid "Сервис временно недоступен. Повторите проверку позже."
+msgstr "The service is temporarily unavailable. Try again later."

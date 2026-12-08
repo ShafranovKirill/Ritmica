@@ -292,6 +292,18 @@ defmodule RitmicaWeb.OperatorLive do
 
   defp command(
          "integration",
+         %{"provider" => provider, "intent" => "check"} = params,
+         %{assigns: %{live_action: :integrations, params: %{"configure" => provider}}} = socket
+       )
+       when provider in ["regru", "dadata"] do
+    result = Ritmica.PlatformIntegrations.check_connection(socket.assigns.actor, provider, params)
+    {:noreply, assign(socket, notice: integration_check_message(provider, result))}
+  end
+
+  defp command("integration", %{"intent" => "check"}, socket), do: {:noreply, socket}
+
+  defp command(
+         "integration",
          %{"provider" => provider} = params,
          %{assigns: %{live_action: :integrations}} = socket
        )
@@ -456,6 +468,29 @@ defmodule RitmicaWeb.OperatorLive do
     event = if match?({:ok, _}, result), do: "admin:saved", else: "admin:invalid"
     outcome(push_event(socket, event, %{id: id}), result)
   end
+
+  defp integration_check_message(_, :ok), do: gettext("Подключение работает.")
+
+  defp integration_check_message(_, {:error, :credentials_unavailable}),
+    do: gettext("Введите учётные данные для проверки подключения.")
+
+  defp integration_check_message(_, {:error, :invalid_settings}),
+    do: gettext("Заполните все поля для проверки подключения.")
+
+  defp integration_check_message("regru", {:error, :ip_denied}),
+    do: gettext("Рег.ру запрещает доступ с IP-адреса сервера.")
+
+  defp integration_check_message("regru", {:error, :rejected}),
+    do: gettext("Рег.ру отклонил запрос. Проверьте логин, пароль API и настройки доступа.")
+
+  defp integration_check_message("dadata", {:error, :rejected}),
+    do:
+      gettext(
+        "DaData отклонила запрос. Проверьте API-ключ, подтверждение почты и лимит подсказок."
+      )
+
+  defp integration_check_message(_, {:error, _}),
+    do: gettext("Сервис временно недоступен. Повторите проверку позже.")
 
   defp outcome(socket, {:ok, _}),
     do:

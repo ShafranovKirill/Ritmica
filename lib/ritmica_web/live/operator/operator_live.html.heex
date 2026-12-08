@@ -53,7 +53,13 @@
             <.field :if={provider == "regru"} name="username" label={gettext("Логин REG.RU")} required autocomplete="off" />
             <.field :if={provider == "regru"} name="password" label={gettext("Пароль API REG.RU")} type="password" required autocomplete="new-password" />
             <.field :if={provider == "dadata"} name="token" label={gettext("API-ключ DaData")} type="password" required autocomplete="new-password" />
-            <SaladUI.Button.button type="submit" class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
+            <div class="work-confirm-actions">
+              <SaladUI.Button.button type="submit" class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
+              <SaladUI.Button.button type="submit" name="intent" value="check" variant="outline"
+                class="work-button work-outline" phx-disable-with={gettext("Проверяем…")} {%{formnovalidate: true}}>
+                {gettext("Проверить подключение")}
+              </SaladUI.Button.button>
+            </div>
           </form>
         </RitmicaWeb.AdminFields.create_dialog>
       </SaladUI.Card.card>
