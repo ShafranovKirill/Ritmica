@@ -323,6 +323,13 @@ defmodule RitmicaWeb.WorkplaceLive do
 
   defp work_error(:access), do: gettext("Объект недоступен. Возможно, ваши права изменились.")
   defp work_error(:read), do: gettext("Не удалось загрузить данные кабинета.")
+
+  defp work_error(:staff_profile_required),
+    do:
+      gettext(
+        "Для работы нужна активная карточка сотрудника в доступном вам филиале. Обратитесь к владельцу организации."
+      )
+
   defp work_error(:filters), do: gettext("Проверьте фильтры журнала.")
 
   defp refresh(socket) do
@@ -340,21 +347,25 @@ defmodule RitmicaWeb.WorkplaceLive do
   end
 
   defp load(socket, :journal, %{"org" => raw_org, "branch" => raw_branch} = params) do
-    with {:ok, org, branches} <- context(socket, raw_org),
+    with {:ok, org, branches} <- journal_context(socket, raw_org),
          {:ok, branch} <- branch_in(branches, raw_branch) do
       socket
       |> load_journal(org, branches, branch, params)
       |> clear_visit()
       |> assign(new_booking: new_booking(org, params, socket.assigns.actor, branch))
     else
-      _ -> unavailable(socket)
+      {:error, :staff_profile_required} ->
+        socket |> clear_context() |> assign(error: :staff_profile_required)
+
+      _ ->
+        unavailable(socket)
     end
   end
 
   defp load(socket, :visit, %{"org" => raw_org, "id" => raw_id} = params) do
     actor = socket.assigns.actor
 
-    with {:ok, org, branches} <- context(socket, raw_org),
+    with {:ok, org, branches} <- journal_context(socket, raw_org),
          {:ok, id} <- id_param(raw_id),
          {:ok, visit} <- Visit.get(actor, org.id, id),
          %{} = branch <- Enum.find(branches, &(&1.id == visit.branch_id)),
@@ -372,7 +383,21 @@ defmodule RitmicaWeb.WorkplaceLive do
       )
       |> subscribe_visit(Visit.topic(org.id, id))
     else
-      _ -> unavailable(socket)
+      {:error, :staff_profile_required} ->
+        socket |> clear_context() |> assign(error: :staff_profile_required)
+
+      _ ->
+        unavailable(socket)
+    end
+  end
+
+  defp journal_context(socket, raw_org) do
+    case context(socket, raw_org) do
+      {:ok, org, []} = result ->
+        if Ritmica.Permissions.own_only?(org), do: {:error, :staff_profile_required}, else: result
+
+      result ->
+        result
     end
   end
 
@@ -425,7 +450,7 @@ defmodule RitmicaWeb.WorkplaceLive do
          view = if(org.role == :performer, do: "day", else: staff_view(staff, params["view"])),
          first = period_start(view, day),
          {:ok, performers} <- journal_performers(actor, org, branch),
-         {:ok, services} <- Catalog.branch_services(actor, org.id, branch.id),
+         {:ok, services} <- journal_services(actor, org, branch),
          {:ok, rows} <- Journal.list(actor, org.id, branch.id, first, @views[view], filters),
          {:ok, group_rows} <- journal_groups(actor, org, branch, first, view, filters),
          {:ok, reservations} <-
@@ -448,13 +473,28 @@ defmodule RitmicaWeb.WorkplaceLive do
         feed_active?: org.role == :performer && CalendarFeed.active?(actor, org.id) == {:ok, true}
       )
     else
-      {:error, :forbidden} -> assign(socket, filters: %{}, error: :access)
-      {:error, :invalid_filters} -> assign(socket, filters: %{}, error: :filters)
-      _ -> assign(socket, filters: %{}, error: :read)
+      {:error, :staff_profile_required} ->
+        assign(socket, filters: %{}, error: :staff_profile_required)
+
+      {:error, :forbidden} ->
+        assign(socket, filters: %{}, error: :access)
+
+      {:error, :invalid_filters} ->
+        assign(socket, filters: %{}, error: :filters)
+
+      _ ->
+        assign(socket, filters: %{}, error: :read)
     end
   end
 
-  defp journal_performers(_actor, %{role: :performer}, _branch), do: {:ok, []}
+  defp journal_services(actor, org, branch) do
+    if Ritmica.Permissions.available?(org, :catalog),
+      do: Catalog.branch_services(actor, org.id, branch.id),
+      else: {:ok, []}
+  end
+
+  defp journal_performers(actor, %{role: :performer} = org, branch),
+    do: Journal.performers(actor, org.id, branch.id)
 
   defp journal_performers(actor, org, branch),
     do: Journal.performers(actor, org.id, branch.id, :history)
@@ -476,6 +516,9 @@ defmodule RitmicaWeb.WorkplaceLive do
       organization: nil,
       branches: [],
       branch: nil,
+      performers: [],
+      services: [],
+      journal_result: nil,
       rows: [],
       group_rows: [],
       reservation_rows: [],
@@ -727,12 +770,17 @@ defmodule RitmicaWeb.WorkplaceLive do
     end
   end
 
-  defp new_booking(%{role: role}, %{"new" => "1"} = params, _, _) when role != :performer,
-    do: %{
-      "local" => params["starts"],
-      "performer" => params["staff_id"],
-      "kind" => params["kind"]
-    }
+  defp new_booking(org, %{"new" => "1"} = params, _, _) do
+    action = if params["kind"] == "break", do: :edit_schedule, else: :book
+
+    if Ritmica.Permissions.available?(org, action) do
+      %{
+        "local" => params["starts"],
+        "performer" => params["staff_id"],
+        "kind" => params["kind"]
+      }
+    end
+  end
 
   defp new_booking(_, _, _, _), do: nil
 
@@ -935,6 +983,11 @@ defmodule RitmicaWeb.WorkplaceLive do
       :services,
       :visit
     ])
+    |> Map.put(
+      :editor_access,
+      {assigns.organization, Enum.map(assigns.branches, & &1.id),
+       Enum.map(assigns.performers, & &1.id), Enum.map(assigns.services, & &1.id)}
+    )
     |> Map.put(:journal_params, journal_params(assigns))
   end
 

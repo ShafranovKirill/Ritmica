@@ -7527,3 +7527,33 @@ msgstr "Archive"
 
 msgid "Добавить рабочий день"
 msgstr "Add working day"
+
+msgid "Своя статистика"
+msgstr "View personal statistics"
+
+msgid "Моя статистика"
+msgstr "My statistics"
+
+msgid "Область доступа"
+msgstr "Data access scope"
+
+msgid "Только свои"
+msgstr "Own records only"
+
+msgid "Назначенные филиалы"
+msgstr "Assigned branches"
+
+msgid "Записи, занятия, график и статистика доступны по карточке сотрудника, привязанной к его аккаунту."
+msgstr "Appointments, classes, schedules and statistics are limited to the employee profile linked to the account."
+
+msgid "Для работы нужна карточка сотрудника, привязанная к вашему аккаунту. Обратитесь к владельцу организации."
+msgstr "Ask the organization owner to link your account to an employee profile."
+
+msgid "Чтобы увидеть свою статистику, попросите владельца привязать ваш аккаунт к карточке сотрудника."
+msgstr "To view your statistics, ask the owner to link your account to your employee profile."
+
+msgid "Для вашей роли не открыт ни один рабочий раздел. Обратитесь к владельцу организации."
+msgstr "Your role has no workspace sections enabled. Contact the organization owner."
+
+msgid "Для работы нужна активная карточка сотрудника в доступном вам филиале. Обратитесь к владельцу организации."
+msgstr "You need an active employee profile in an assigned branch. Contact the organization owner."

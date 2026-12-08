@@ -102,6 +102,93 @@ defmodule Ritmica.WorkScheduleTest do
     assert has_element?(restored, target, "3:30")
   end
 
+  test "own scope restricts the schedule and enforces separate write permission" do
+    s = studio("own-work-schedule")
+    mine = performer(s, "Своя карточка")
+    peer = performer(s, "Коллега")
+    actor = account()
+    grant(s.owner, s.org, actor, :admin, [s.branch])
+    {:ok, _} = Ritmica.Catalog.link_performer_account(s.owner.id, s.org.id, mine.id, actor.id)
+    scope = %{"data_scope" => "own", "catalog" => false, "edit_schedule" => true}
+    conn = staff_conn(actor)
+    base = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}"
+    path = base <> "/work-schedule?date=#{s.day}&view=week"
+    {:ok, view, _} = live(conn, path)
+    view |> element("#schedule-cell-#{peer.id}-#{s.day}") |> render_click()
+    assert has_element?(view, "#staff-schedule-dialog")
+
+    {:ok, journal, _} = live(conn, base <> "/journal?new=1&staff_id=#{peer.id}")
+
+    journal
+    |> form("#new-journal-entry-form", entry: %{name: "Черновик коллеги"})
+    |> render_change()
+
+    assert has_element?(journal, "input[value='Черновик коллеги']")
+
+    {:ok, :admin} = Ritmica.Identity.update_role(s.owner.id, s.org.id, :admin, scope, :any)
+    refute has_element?(view, "#staff-schedule-dialog")
+    refute has_element?(journal, "input[value='Черновик коллеги']")
+    refute has_element?(journal, "#new-journal-entry [role=option]", peer.name)
+    assert has_element?(journal, "#new-journal-entry-form")
+    assert has_element?(view, "tbody th", mine.name)
+    refute has_element?(view, "tbody th", peer.name)
+    assert has_element?(view, "#schedule-cell-#{mine.id}-#{s.day}")
+
+    hours = [{~T[09:00:00], ~T[12:00:00]}]
+
+    assert {:ok, :saved} =
+             Ritmica.Scheduling.change_workdays(
+               actor.id,
+               s.org.id,
+               s.branch.id,
+               mine.id,
+               :add,
+               [s.day],
+               hours,
+               []
+             )
+
+    assert {:error, :not_found} =
+             Ritmica.Scheduling.change_workdays(
+               actor.id,
+               s.org.id,
+               s.branch.id,
+               peer.id,
+               :add,
+               [s.day],
+               hours,
+               []
+             )
+
+    assert {:error, :not_found} =
+             Ritmica.Scheduling.list_rules(actor.id, s.org.id, s.branch.id, peer.id)
+
+    {:ok, :admin} =
+      Ritmica.Identity.update_role(
+        s.owner.id,
+        s.org.id,
+        :admin,
+        Map.put(scope, "edit_schedule", false),
+        :any
+      )
+
+    {:ok, view, _} = live(conn, path)
+    assert has_element?(view, "tbody th", mine.name)
+    refute has_element?(view, "#schedule-cell-#{mine.id}-#{s.day}")
+
+    assert {:error, :forbidden} =
+             Ritmica.Scheduling.change_workdays(
+               actor.id,
+               s.org.id,
+               s.branch.id,
+               mine.id,
+               :remove,
+               [s.day],
+               [],
+               []
+             )
+  end
+
   defp staff_conn(account) do
     email = "work-schedule-#{System.unique_integer([:positive])}@example.test"
     assert {:ok, _} = Workplace.provision_address(account.id, email)

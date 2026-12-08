@@ -61,8 +61,14 @@ defmodule Ritmica.Scheduling.Offers do
   defp restrict(query, {:customer, _}),
     do: from([o] in query, where: o.public)
 
-  defp restrict(query, %Membership{role: :performer, account_id: account_id}),
-    do: from([_, _, p] in query, where: p.account_id == ^account_id)
+  defp restrict(query, %Membership{} = member) do
+    if Ritmica.Permissions.own_only?(member),
+      do:
+        from([_, _, p] in query,
+          where: p.account_id == ^member.account_id and is_nil(p.dismissed_at) and not p.archived
+        ),
+      else: query
+  end
 
   defp restrict(query, _), do: query
 end

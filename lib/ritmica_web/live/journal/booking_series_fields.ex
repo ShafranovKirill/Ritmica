@@ -5,6 +5,7 @@ defmodule RitmicaWeb.BookingSeriesFields do
   alias RitmicaWeb.AdminFields
 
   attr(:form, :map, required: true)
+  attr(:shared_settings?, :boolean, default: true)
   attr(:templates, :list, default: [])
   attr(:target, :any, required: true)
 
@@ -35,7 +36,7 @@ defmodule RitmicaWeb.BookingSeriesFields do
       </SaladUI.Label.label>
       <AdminFields.field type="select" name="entry[series_template]" label={gettext("Повторять по шаблону")}
         value={@form["series_template"] || "new"} options={@template_options} />
-      <SaladUI.Label.label class="work-field">
+      <SaladUI.Label.label :if={@shared_settings?} class="work-field">
         <span>{gettext("Название шаблона")}</span>
         <SaladUI.Input.input name="entry[series_name]" placeholder={gettext("Введите название шаблона")} maxlength="100" value={@form["series_name"]} />
       </SaladUI.Label.label>
@@ -43,7 +44,7 @@ defmodule RitmicaWeb.BookingSeriesFields do
         options={[{gettext("Ежедневно"), "day"}, {gettext("Еженедельно"), "week"}, {gettext("Ежемесячно"), "month"}]} />
       <AdminFields.field type="number" name="entry[series_gap]" label={@gap_label}
         min="0" max="364" value={@form["series_gap"] || "0"} />
-      <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="save-series-template" phx-target={@target}>
+      <SaladUI.Button.button :if={@shared_settings?} type="button" class="work-button work-outline" phx-click="save-series-template" phx-target={@target}>
         {gettext("Сохранить шаблон")}
       </SaladUI.Button.button>
       <AdminFields.field type="time" name="entry[series_time]" label={gettext("Время")} value={@form["series_time"] || @form["time"]} />

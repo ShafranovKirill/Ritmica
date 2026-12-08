@@ -21,6 +21,34 @@ defmodule Ritmica.Scheduling do
     Session
   }
 
+  def work_schedule(actor, org, branch_id) do
+    Access.run(actor, org, :schedule, fn member ->
+      with {:ok, _} <- Access.branch(member, branch_id) do
+        assigned =
+          from(p in Scope.performers(member),
+            join: a in "performer_branches",
+            on: a.organization_id == p.organization_id and a.performer_id == p.id,
+            where:
+              a.branch_id == ^branch_id and a.active and not p.archived and is_nil(p.dismissed_at),
+            order_by: [p.name, p.id]
+          )
+
+        people = Repo.all(assigned)
+
+        rules =
+          Repo.all(
+            from(r in Rule,
+              where:
+                r.branch_id == ^branch_id and r.organization_id == ^org and
+                  r.performer_id in subquery(select(assigned, [p], p.id))
+            )
+          )
+
+        {:ok, {people, Enum.group_by(rules, & &1.performer_id)}}
+      end
+    end)
+  end
+
   def list_rules(actor, org, branch_id, performer_id) when is_integer(performer_id) do
     scoped_schedule(actor, org, branch_id, performer_id, :read, fn branch ->
       list_branch_rules(branch, performer_id)
@@ -100,15 +128,10 @@ defmodule Ritmica.Scheduling do
   def set_online_hours(_, _, _, _, _, _, _), do: {:error, :invalid_workdays}
 
   defp manage_workdays(actor, org, branch, performer, change) do
-    Access.run_locked(actor, org, :edit_schedule, "FOR SHARE", fn
-      %{role: role} when role in [:owner, :admin] ->
-        scoped_schedule(actor, org, branch, performer, :write, fn branch ->
-          with {:ok, rules} <- list_rules(actor, org, branch.id, performer),
-               do: change.(branch, rules)
-        end)
-
-      _ ->
-        {:error, :forbidden}
+    Access.run_locked(actor, org, :edit_schedule, "FOR SHARE", fn _member ->
+      scoped_schedule(actor, org, branch, performer, :write, fn branch ->
+        with {:ok, rules} <- list_branch_rules(branch, performer), do: change.(branch, rules)
+      end)
     end)
   end
 
@@ -209,36 +232,28 @@ defmodule Ritmica.Scheduling do
   end
 
   def add_workdays(actor, org, branch, performer, days, %Time{} = starts, %Time{} = ends) do
-    Access.run_locked(actor, org, :edit_schedule, "FOR SHARE", fn member ->
-      cond do
-        member.role not in [:owner, :admin] ->
-          {:error, :forbidden}
+    manage_workdays(actor, org, branch, performer, fn branch, rules ->
+      if days == [] or Time.compare(starts, ends) != :lt do
+        {:error, :invalid_workdays}
+      else
+        with dates = Enum.uniq(days),
+             true <-
+               Enum.all?(
+                 dates,
+                 &(is_struct(&1, Date) and Calendar.workday_available?(rules, &1))
+               ) do
+          changes = Enum.flat_map(dates, &workday_changes(rules, &1, starts, ends))
 
-        days == [] or Time.compare(starts, ends) != :lt ->
-          {:error, :invalid_workdays}
-
-        true ->
-          scoped_schedule(actor, org, branch, performer, :write, fn _ ->
-            with {:ok, rules} <- list_rules(actor, org, branch, performer),
-                 dates = Enum.uniq(days),
-                 true <-
-                   Enum.all?(
-                     dates,
-                     &(is_struct(&1, Date) and Calendar.workday_available?(rules, &1))
-                   ) do
-              changes = Enum.flat_map(dates, &workday_changes(rules, &1, starts, ends))
-
-              Enum.reduce_while(changes, {:ok, []}, fn attrs, {:ok, ids} ->
-                case save_rule(actor, org, branch, performer, attrs) do
-                  {:ok, rule} -> {:cont, {:ok, [rule.id | ids]}}
-                  error -> {:halt, error}
-                end
-              end)
-            else
-              false -> {:error, :day_unavailable}
-              error -> error
+          Enum.reduce_while(changes, {:ok, []}, fn attrs, {:ok, ids} ->
+            case save_rule(actor, org, branch.id, performer, attrs) do
+              {:ok, rule} -> {:cont, {:ok, [rule.id | ids]}}
+              error -> {:halt, error}
             end
           end)
+        else
+          false -> {:error, :day_unavailable}
+          error -> error
+        end
       end
     end)
   end
@@ -267,39 +282,35 @@ defmodule Ritmica.Scheduling do
   end
 
   def add_break(actor, org, branch_id, performer, day, starts, ends, key) do
-    Access.run_locked(actor, org, :edit_schedule, "FOR SHARE", fn member ->
-      if member.role in [:owner, :admin] do
-        scoped_schedule(actor, org, branch_id, performer, :write, fn branch ->
-          Command.run(
-            org,
-            "journal_break",
-            key,
-            {actor, branch_id, performer, day, starts, ends},
-            fn ->
-              with [from] <- Calendar.local_times(day, starts, branch),
-                   [to] <- Calendar.local_times(day, ends, branch),
-                   true <- DateTime.before?(from, to),
-                   true <-
-                     Calendar.fits?(branch, {from, to}, &Calendar.free(branch, performer, &1)),
-                   {:ok, rule} <-
-                     save_rule(actor, org, branch_id, performer, %{
-                       kind: :break,
-                       day: day,
-                       starts_at: starts,
-                       ends_at: ends
-                     }) do
-                {:ok, [rule.id]}
-              else
-                {:error, _} = error -> error
-                _ -> {:error, :break_unavailable}
-              end
-            end,
-            &{:ok, &1}
-          )
-        end)
-      else
-        {:error, :forbidden}
-      end
+    Access.run_locked(actor, org, :edit_schedule, "FOR SHARE", fn _member ->
+      scoped_schedule(actor, org, branch_id, performer, :write, fn branch ->
+        Command.run(
+          org,
+          "journal_break",
+          key,
+          {actor, branch_id, performer, day, starts, ends},
+          fn ->
+            with [from] <- Calendar.local_times(day, starts, branch),
+                 [to] <- Calendar.local_times(day, ends, branch),
+                 true <- DateTime.before?(from, to),
+                 true <-
+                   Calendar.fits?(branch, {from, to}, &Calendar.free(branch, performer, &1)),
+                 {:ok, rule} <-
+                   save_rule(actor, org, branch_id, performer, %{
+                     kind: :break,
+                     day: day,
+                     starts_at: starts,
+                     ends_at: ends
+                   }) do
+              {:ok, [rule.id]}
+            else
+              {:error, _} = error -> error
+              _ -> {:error, :break_unavailable}
+            end
+          end,
+          &{:ok, &1}
+        )
+      end)
     end)
   end
 
@@ -538,15 +549,14 @@ defmodule Ritmica.Scheduling do
 
   def note_target(_, _, _), do: {:error, :not_found}
 
-  defp series_allowed?(%Membership{role: :performer} = member, series) do
+  defp series_allowed?(%Membership{} = member, series) do
     ids = from(p in Scope.performers(member), select: p.id)
 
-    Repo.exists?(
-      from(s in Session, where: s.series_id == ^series.id and s.performer_id in subquery(ids))
-    )
+    not Ritmica.Permissions.own_only?(member) or
+      Repo.exists?(
+        from(s in Session, where: s.series_id == ^series.id and s.performer_id in subquery(ids))
+      )
   end
-
-  defp series_allowed?(_, _), do: true
 
   defp scoped_schedule(actor, org, branch_id, performer_id, mode, fun) do
     action = if mode == :write, do: :edit_schedule, else: :schedule

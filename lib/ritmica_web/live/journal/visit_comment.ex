@@ -8,8 +8,12 @@ defmodule RitmicaWeb.VisitComment do
 
   @impl true
   def update(assigns, socket) do
+    reset? =
+      !Map.has_key?(socket.assigns, :expected) ||
+        socket.assigns.editor_access != assigns.editor_access
+
     socket = assign(socket, assigns)
-    {:ok, if(Map.has_key?(socket.assigns, :expected), do: socket, else: reset(socket))}
+    {:ok, if(reset?, do: reset(socket), else: socket)}
   end
 
   defp reset(socket) do

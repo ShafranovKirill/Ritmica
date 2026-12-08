@@ -36,7 +36,7 @@ defmodule RitmicaWeb.JournalEntryFields do
     end
   end
 
-  def people(%{organization: %{role: :performer}, visit: visit}), do: [visit.performer]
+  def people(%{organization: %{role: :performer}, visit: %{performer: person}}), do: [person]
   def people(%{performers: performers}), do: performers
 
   def default_id([%{id: id}]), do: to_string(id)

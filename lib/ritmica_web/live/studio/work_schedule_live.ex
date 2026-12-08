@@ -2,10 +2,9 @@ defmodule RitmicaWeb.WorkScheduleLive do
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
-  import Ecto.Query
 
-  alias Ritmica.{Catalog, Organizations, Repo, Workplace}
-  alias Ritmica.Scheduling.{Calendar, Rule}
+  alias Ritmica.{Organizations, Permissions, Scheduling, Workplace}
+  alias Ritmica.Scheduling.Calendar
   alias RitmicaWeb.AdminFields
 
   defp localized_months(),
@@ -76,8 +75,20 @@ defmodule RitmicaWeb.WorkScheduleLive do
   defp refresh(socket) do
     if authorized?(socket) do
       case load(socket.assigns.actor, socket.assigns.params) do
-        {:ok, data} -> assign(socket, data: data, error: nil)
-        {:error, _} -> assign(socket, data: nil, error: gettext("График недоступен."))
+        {:ok, data} ->
+          assign(socket, data: data, error: nil)
+
+        {:error, :staff_profile_required} ->
+          assign(socket,
+            data: nil,
+            error:
+              gettext(
+                "Для работы нужна активная карточка сотрудника в доступном вам филиале. Обратитесь к владельцу организации."
+              )
+          )
+
+        {:error, _} ->
+          assign(socket, data: nil, error: gettext("График недоступен."))
       end
     else
       redirect(socket, to: "/admin/sign-in")
@@ -94,14 +105,12 @@ defmodule RitmicaWeb.WorkScheduleLive do
     branch_id = AdminFields.id(raw_branch)
 
     with {:ok, organizations} <- Organizations.list_for_account(actor),
-         %{id: ^org_id, role: role} = org when role in [:owner, :admin] <-
-           Enum.find(organizations, &(&1.id == org_id)),
+         %{id: ^org_id} = org <- Enum.find(organizations, &(&1.id == org_id)),
          {:ok, branches} <- Organizations.list_branches(actor, org_id),
+         true <-
+           branches != [] || !Permissions.own_only?(org) || {:error, :staff_profile_required},
          %{id: ^branch_id} = branch <- Enum.find(branches, &(&1.id == branch_id)),
-         {:ok, performers} <-
-           Catalog.branch_performers(actor, org_id, branch_id),
-         performers = Enum.reject(performers, &(&1.archived || &1.dismissed)),
-         {:ok, rules} <- load_rules(org_id, branch_id, performers) do
+         {:ok, {performers, rules}} <- Scheduling.work_schedule(actor, org_id, branch_id) do
       today = Calendar.local_date(DateTime.utc_now(), branch)
       anchor = parse_date(params["date"], today)
       month = parse_month(params["month"], anchor)
@@ -112,7 +121,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
 
       cells =
         for person <- filtered, day <- days, into: %{} do
-          intervals = Calendar.working(branch, day, rules[person.id])
+          intervals = Calendar.working(branch, day, Map.get(rules, person.id, []))
           {{person.id, day}, %{intervals: intervals, minutes: minutes(intervals)}}
         end
 
@@ -121,6 +130,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
          org: org,
          branch: branch,
          branches: branches,
+         can_edit?: Permissions.available?(org, :edit_schedule),
          performers: filtered,
          all_performers: performers,
          days: days,
@@ -138,22 +148,9 @@ defmodule RitmicaWeb.WorkScheduleLive do
            )
        }}
     else
+      {:error, _} = error -> error
       _ -> {:error, :forbidden}
     end
-  end
-
-  # The branch and all performer IDs have already been checked through scoped APIs.
-  defp load_rules(org, branch, performers) do
-    ids = Enum.map(performers, & &1.id)
-
-    rules =
-      Repo.all(
-        from(r in Rule,
-          where: r.organization_id == ^org and r.branch_id == ^branch and r.performer_id in ^ids
-        )
-      )
-
-    {:ok, Map.merge(Map.new(ids, &{&1, []}), Enum.group_by(rules, & &1.performer_id))}
   end
 
   defp parse_date(raw, fallback) when is_binary(raw) do
@@ -369,9 +366,9 @@ defmodule RitmicaWeb.WorkScheduleLive do
                   </RitmicaWeb.FilterBar.form>
                 </div>
               </div>
-              <.live_component module={RitmicaWeb.SidebarStaff} id="schedule-day-editor" actor={@actor}
+              <.live_component :if={@data.can_edit?} module={RitmicaWeb.SidebarStaff} id="schedule-day-editor" actor={@actor}
                 work_token={@work_token} org={@data.org.id} branch={@data.branch}
-                performers={@data.performers} on_saved={:workday_saved} />
+                access={@data.org} performers={@data.performers} on_saved={:workday_saved} />
               <div class="work-schedule-table-wrap" id="schedule-grid" phx-hook="ScheduleGrid" data-period={hd(@data.days)}>
                 <SaladUI.Table.table class="work-schedule-table">
                   <SaladUI.Table.table_header>
@@ -392,14 +389,15 @@ defmodule RitmicaWeb.WorkScheduleLive do
                   <SaladUI.Table.table_body>
                     <SaladUI.Table.table_row :for={person <- @data.performers}>
                       <SaladUI.Table.table_head {%{scope: "row"}}>
-                        <.link navigate={profile_path(@data, person)}><span class="staff-person-label"><RitmicaWeb.StaffAvatar.avatar name={person.name} photo={person.thumbnail_data} />{person.name}</span></.link>
+                        <.link :if={!Permissions.own_only?(@data.org)} navigate={profile_path(@data, person)}><span class="staff-person-label"><RitmicaWeb.StaffAvatar.avatar name={person.name} photo={person.thumbnail_data} />{person.name}</span></.link>
+                        <span :if={Permissions.own_only?(@data.org)} class="staff-person-label"><RitmicaWeb.StaffAvatar.avatar name={person.name} photo={person.thumbnail_data} />{person.name}</span>
                         <small :if={person.position}>{person.position}</small>
                       </SaladUI.Table.table_head>
                       <%= for period <- @data.periods do %>
                         <SaladUI.Table.table_cell :for={day <- period.days}>
                           <% cell = @data.cells[{person.id, day}] %>
                           <% trigger = "schedule-cell-#{person.id}-#{day}" %>
-                          <SaladUI.Button.button id={trigger} type="button" variant="ghost" aria-haspopup="dialog"
+                          <SaladUI.Button.button :if={@data.can_edit?} id={trigger} type="button" variant="ghost" aria-haspopup="dialog"
                             phx-click="open" phx-target="#schedule-day-editor-actions" phx-value-person={person.id}
                             phx-value-mode={if cell.minutes > 0, do: "edit", else: "add_day"} phx-value-day={day} phx-value-trigger={trigger}
                             class={if cell.minutes > 0, do: "work-schedule-shift", else: "work-schedule-empty"}
@@ -409,6 +407,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
                               <span class="work-schedule-shift-mark" aria-hidden="true">{if rem(cell.minutes, 60) == 0, do: gettext("%{hours} ч", hours: div(cell.minutes, 60)), else: "#{div(cell.minutes, 60)}:#{String.pad_leading(to_string(rem(cell.minutes, 60)), 2, "0")}"}</span>
                             <% else %>+<% end %>
                           </SaladUI.Button.button>
+                          <span :if={!@data.can_edit?}>{if cell.minutes > 0, do: human_minutes(cell.minutes), else: "—"}</span>
                         </SaladUI.Table.table_cell>
                         <% {worked_days, worked_minutes} = period_total(@data, person, period) %>
                         <SaladUI.Table.table_cell class="work-schedule-person-total"><b>{worked_days} {gettext("дн.")}</b><span>{human_minutes(worked_minutes)}</span></SaladUI.Table.table_cell>

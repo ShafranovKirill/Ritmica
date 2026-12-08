@@ -50,6 +50,7 @@
         {gettext("Участники")}
       </.link>
       <.link
+        :if={Ritmica.Permissions.available?(@data.org, :notes)}
         patch={current_session(@data, @params, %{"tab" => "notes"})}
         aria-current={if @params["tab"] == "notes", do: "page"}
       >
@@ -57,7 +58,7 @@
       </.link>
     </nav>
 
-    <SaladUI.Card.card class="work-card admin-card admin-stack group-session-notes">
+    <SaladUI.Card.card :if={Ritmica.Permissions.available?(@data.org, :notes)} class="work-card admin-card admin-stack group-session-notes">
       <h2>{gettext("Заметки к занятию")}</h2>
       <p :if={@data.notes == []} class="work-hint">{gettext("Заметок пока нет.")}</p>
       <div :for={note <- @data.notes} class="admin-detail">

@@ -557,6 +557,8 @@ defmodule Ritmica.WorkplaceAccessTest do
 
     user = account("Trainer navigation")
     grant(s.owner, s.org, user, :performer, [branch])
+    linked = performer(s, "Trainer navigation", branch)
+    {:ok, _} = Ritmica.Catalog.link_performer_account(s.owner.id, s.org.id, linked.id, user.id)
     trainer_conn = staff_conn(user, "trainer-navigation@example.test")
     assert {:ok, view, _} = live(trainer_conn, clients)
     assert has_element?(view, "#work-sidebar-nav a[href='#{journal}']", "Мой график")
@@ -572,10 +574,24 @@ defmodule Ritmica.WorkplaceAccessTest do
     conn = staff_conn(user, "only-performer@example.test")
 
     path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
-    assert {:error, {:redirect, %{to: ^path}}} = live(conn, "/admin")
+    picker = "/admin/organizations/#{s.org.id}"
+    assert {:error, {:redirect, %{to: ^picker}}} = live(conn, "/admin")
+    assert {:ok, _, picker_html} = live(conn, picker)
+    assert picker_html =~ "Для работы нужна активная карточка сотрудника"
     assert {:ok, view, html} = live(conn, path)
-    assert html =~ "Мой график"
-    assert html =~ "На этот день визитов нет"
+    assert html =~ "Для работы нужна активная карточка сотрудника"
+    assert has_element?(view, "[role=alert]", "Для работы нужна активная карточка сотрудника")
+    refute has_element?(view, "#work-journal")
+
+    person = performer(s)
+    {:ok, _} = Ritmica.Catalog.link_performer_account(s.owner.id, s.org.id, person.id, user.id)
+    {:ok, view, _} = live(conn, path)
+    assert has_element?(view, "#work-journal", "На этот день визитов нет")
+    assert has_element?(view, "#journal-new-booking")
+    view |> element("#journal-new-booking") |> render_click()
+    assert has_element?(view, "#new-booking-sheet")
+    refute has_element?(view, "#new-booking-sheet button[phx-click=add-category]")
+    refute has_element?(view, "#new-booking-sheet button[phx-click=save-series-template]")
     assert has_element?(view, "#work-account-menu", user.name)
     refute has_element?(view, ".journal-add-person")
     refute has_element?(view, ".journal-settings a", "Лист ожидания")

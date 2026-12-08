@@ -493,6 +493,60 @@ defmodule Ritmica.BookingsTest do
              Journal.list(s.owner.id, s.org.id, foreign.branch.id, s.day, :day)
   end
 
+  test "own-scoped admin sees only linked appointments and cannot move between employees" do
+    s = studio("own-bookings")
+    mine = performer(s)
+    colleague = performer(s, "Peer")
+    shift(s, mine)
+    shift(s, colleague)
+    actor = account()
+    grant(s.owner, s.org, actor, :admin, [s.branch])
+    {:ok, _} = Catalog.link_performer_account(s.owner.id, s.org.id, mine.id, actor.id)
+
+    {:ok, :admin} =
+      Ritmica.Identity.update_role(s.owner.id, s.org.id, :admin, %{"data_scope" => "own"}, :any)
+
+    {:ok, _} = Customers.update(s.owner.id, s.org.id, s.customer.id, %{performer_id: mine.id})
+    for_user = selection(s, moment(s, ~T[10:00:00]), mine)
+    for_peer = selection(s, moment(s, ~T[12:00:00]), colleague)
+    {:ok, [own_id]} = book(s, "own-booking", [for_user])
+    {:ok, [peer_id]} = book(s, "peer-booking", [for_peer])
+
+    assert {:ok, [%{booking: %{id: ^own_id}}]} =
+             Journal.list(actor.id, s.org.id, s.branch.id, s.day, :day)
+
+    assert {:error, :not_found} =
+             Bookings.cancel(actor.id, s.org.id, "cancel-peer", peer_id, "reason")
+
+    assert {:error, :not_found} =
+             Bookings.reschedule(actor.id, s.org.id, "move-peer", peer_id, for_user)
+
+    peer_slot = %{for_peer | starts_at: moment(s, ~T[15:00:00])}
+
+    assert {:error, {:unavailable, _}} =
+             Bookings.reschedule(actor.id, s.org.id, "move-to-peer", own_id, peer_slot)
+
+    assert {:error, {:unavailable, _}} =
+             Bookings.book(actor.id, s.org.id, "book-peer", s.customer.id, [peer_slot])
+
+    assert {:ok, [_]} =
+             Bookings.reschedule(actor.id, s.org.id, "move-own", own_id, %{
+               for_user
+               | starts_at: moment(s, ~T[14:00:00])
+             })
+
+    assert {:ok, [_]} =
+             Bookings.book(actor.id, s.org.id, "book-own", s.customer.id, [
+               %{for_user | starts_at: moment(s, ~T[17:00:00])}
+             ])
+
+    assert {:error, :forbidden} =
+             Ritmica.Scheduling.BookingEditor.create_category(actor.id, s.org.id, "Общая")
+
+    assert {:error, :forbidden} =
+             Ritmica.Scheduling.BookingSeries.save_template(actor.id, s.org.id, s.branch.id, %{})
+  end
+
   defp new_customer(s) do
     {:ok, customer} =
       Customers.create(s.owner.id, s.org.id, s.branch.id, %{

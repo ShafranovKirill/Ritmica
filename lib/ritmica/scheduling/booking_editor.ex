@@ -2,7 +2,7 @@ defmodule Ritmica.Scheduling.BookingEditor do
   @moduledoc "Staff commands for the individual booking editor."
   import Ecto.Query
   import Ecto.Changeset, only: [change: 2]
-  alias Ritmica.{Access, Bookings, Customers, Repo}
+  alias Ritmica.{Access, Bookings, Repo}
 
   alias Ritmica.Scheduling.{
     Booking,
@@ -36,15 +36,20 @@ defmodule Ritmica.Scheduling.BookingEditor do
   def create_category(actor, org, name) when is_binary(name) do
     name = String.trim(name)
 
-    Access.run(actor, org, :book, fn _ ->
-      if valid_name?(name, 100) do
-        Repo.insert_all("booking_categories", [%{organization_id: org, name: name}],
-          on_conflict: :nothing
-        )
+    Access.run(actor, org, :book, fn member ->
+      cond do
+        Ritmica.Permissions.own_only?(member) ->
+          {:error, :forbidden}
 
-        {:ok, name}
-      else
-        {:error, {:invalid_field, :category}}
+        valid_name?(name, 100) ->
+          Repo.insert_all("booking_categories", [%{organization_id: org, name: name}],
+            on_conflict: :nothing
+          )
+
+          {:ok, name}
+
+        true ->
+          {:error, {:invalid_field, :category}}
       end
     end)
   end
@@ -104,7 +109,6 @@ defmodule Ritmica.Scheduling.BookingEditor do
                :ok <- BookingScope.check_revision(original, revision),
                :ok <- BookingTransition.confirm_active(original),
                true <- is_nil(original.session_id),
-               {:ok, _} <- Customers.scoped_customer(member, customer_id),
                :ok <- authorize_details(actor, org, original, request),
                {:ok, booking} <- update_slot(actor, org, key, original, customer_id, request),
                {:ok, booking} <- update_fields(actor, org, key, booking, request),
