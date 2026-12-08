@@ -162,7 +162,7 @@ defmodule RitmicaWeb.StaffProfileLive do
         a.org.id,
         :team,
         NetworkWorkspace.return_context(a.branch, a.params),
-        Map.take(a.params, ~w(team_role team_branch team_status team_sort))
+        Map.take(a.params, ~w(team_role team_branch team_status))
       )
 
   defp back_path(a), do: "/admin/organizations/#{a.org.id}/branches/#{a.branch.id}/work-schedule"
@@ -193,7 +193,7 @@ defmodule RitmicaWeb.StaffProfileLive do
   defp path(assigns, tab, opts \\ %{}) do
     params =
       assigns.params
-      |> Map.take(~w(team_role team_branch team_status team_sort))
+      |> Map.take(~w(team_role team_branch team_status))
       |> Map.merge(opts)
       |> Map.put("tab", tab)
 
