@@ -163,7 +163,7 @@ button.journal-staff-heading:is(:hover,:focus-visible) { background:var(--hover)
   }
   .journal-rail-compact .work-sidebar .work-brand { padding:1rem 0; margin:auto; }
   .journal-rail-compact .work-sidebar :is(.work-nav-item,button) { justify-content:center; padding-inline:0; }
-  .journal-rail-compact .work-nav-disclosure:has(details[open]) { padding:0; background:none; box-shadow:none; }
+  .journal-rail-compact .work-sidebar .work-nav-disclosure { padding:0; background:none; box-shadow:none; }
   .journal-rail-compact .work-sidebar-nav,.journal-rail-compact .work-sidebar-footer { padding-inline:.35rem; }
 }
 @media (max-width:870px) {
