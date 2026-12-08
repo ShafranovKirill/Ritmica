@@ -4,7 +4,6 @@ defmodule Ritmica.Customers do
   import Ecto.Query
 
   alias Ritmica.{Access, Audit, Blocks, Repo}
-  alias Ritmica.Catalog.Performer
   alias Ritmica.Customers.{Consent, Customer, Phone}
   alias Ritmica.Identity.{Account, Membership}
   alias Ritmica.Organizations.Branch
@@ -415,9 +414,8 @@ defmodule Ritmica.Customers do
 
     if member.role == :performer do
       from(c in query,
-        join: p in Performer,
-        on: p.organization_id == c.organization_id and p.id == c.performer_id,
-        where: p.account_id == ^member.account_id
+        join: p in subquery(Ritmica.Scheduling.Scope.performers(member)),
+        on: p.organization_id == c.organization_id and p.id == c.performer_id
       )
     else
       query

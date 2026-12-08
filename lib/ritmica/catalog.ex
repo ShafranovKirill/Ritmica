@@ -603,22 +603,18 @@ defmodule Ritmica.Catalog do
 
   def note_target(%Membership{role: :performer} = membership, :performer, performer_id)
       when is_integer(performer_id) do
-    Access.found(
-      Repo.get_by(Performer,
-        organization_id: membership.organization_id,
-        id: performer_id,
-        account_id: membership.account_id
-      )
-    )
+    membership
+    |> Ritmica.Scheduling.Scope.performers()
+    |> Repo.get(performer_id)
+    |> Access.found()
   end
 
   def note_target(_, _, _), do: {:error, :not_found}
 
   defp restrict_offerings(query, %Membership{role: :performer} = member) do
     from(offer in query,
-      join: p in Performer,
-      on: p.id == offer.performer_id and p.organization_id == offer.organization_id,
-      where: p.account_id == ^member.account_id
+      join: p in subquery(Ritmica.Scheduling.Scope.performers(member)),
+      on: p.id == offer.performer_id and p.organization_id == offer.organization_id
     )
   end
 

@@ -70,13 +70,22 @@ defmodule Ritmica.Access do
 
     with {member, policies} <- Repo.one(query) || visit_permissions(account_id, organization_id),
          true <- Ritmica.Permissions.allowed?(member, policies, action) do
-      {:ok, Ritmica.Permissions.apply_flags(member, policies)}
+      authorize_profile(Ritmica.Permissions.apply_flags(member, policies), action)
     else
       _ -> {:error, :forbidden}
     end
   end
 
   def authorize(_, _, _), do: {:error, :forbidden}
+
+  # Membership itself remains available so the workplace can explain a missing profile.
+  defp authorize_profile(member, :member), do: {:ok, member}
+
+  defp authorize_profile(%Membership{role: :performer} = member, _) do
+    if Repo.exists?(branches(member)), do: {:ok, member}, else: {:error, :staff_profile_required}
+  end
+
+  defp authorize_profile(member, _), do: {:ok, member}
 
   defp visit_permissions(actor, org) do
     case Ritmica.Workplace.operator_visit(actor) do
@@ -98,15 +107,31 @@ defmodule Ritmica.Access do
     }
   end
 
-  def branches(%Membership{organization_id: organization_id, role: :owner}) do
+  def branches(%Membership{role: :performer} = member) do
+    assigned =
+      from(a in "performer_branches",
+        join: p in Ritmica.Catalog.Performer,
+        on: p.organization_id == a.organization_id and p.id == a.performer_id,
+        where:
+          a.organization_id == ^member.organization_id and a.active == true and
+            p.account_id == ^member.account_id and not p.archived and is_nil(p.dismissed_at),
+        select: a.branch_id
+      )
+
+    from(b in granted_branches(member), where: b.id in subquery(assigned))
+  end
+
+  def branches(member), do: granted_branches(member)
+
+  defp granted_branches(%Membership{organization_id: organization_id, role: :owner}) do
     from(b in Branch, where: b.organization_id == ^organization_id)
   end
 
-  def branches(%Membership{organization_id: organization_id, all_branches: true}) do
+  defp granted_branches(%Membership{organization_id: organization_id, all_branches: true}) do
     from(b in Branch, where: b.organization_id == ^organization_id)
   end
 
-  def branches(%Membership{organization_id: organization_id, id: membership_id}) do
+  defp granted_branches(%Membership{organization_id: organization_id, id: membership_id}) do
     from(b in Branch,
       join: grant in "membership_branches",
       on: grant.branch_id == b.id and grant.organization_id == b.organization_id,

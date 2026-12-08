@@ -31,6 +31,7 @@ defmodule Ritmica.Permissions do
     finance: gettext_noop("Платежи, абонементы и сертификаты"),
     crm: gettext_noop("CRM"),
     reports: gettext_noop("Отчёты"),
+    personal_stats: gettext_noop("Своя статистика"),
     exchange: gettext_noop("Обмен данными"),
     notifications: gettext_noop("Служебные уведомления"),
     publication: gettext_noop("Онлайн-запись")
@@ -64,8 +65,9 @@ defmodule Ritmica.Permissions do
     {gettext_noop("Филиалы и каталог"), ~w(catalog network_catalog edit_branch)a},
     {gettext_noop("Финансы"), ~w(finance payment_stores refund_payments)a},
     {gettext_noop("Уведомления"), ~w(notifications manage_notifications)a},
-    {gettext_noop("Отчёты и обмен данными"), ~w(reports exchange)a}
+    {gettext_noop("Отчёты и обмен данными"), ~w(reports personal_stats exchange)a}
   ]
+  @own_actions ~w(member catalog customers notes write_notes journal book reschedule transition visit_comment calendar schedule edit_schedule groups attendance personal_stats)a
   @editable_roles [:admin, :reception, :performer]
   @reception_grants ~w(journal book reschedule transition visit_comment waitlist publication customers create_customer edit_customer view_contacts consent notes write_notes catalog schedule groups attendance)a
 
@@ -86,7 +88,43 @@ defmodule Ritmica.Permissions do
 
   def profile(%{custom_role: "custom-" <> _ = key}), do: key
   def profile(%{role_profile: :reception}), do: :reception
+  def profile(%{assigned_role: role}) when role in [:admin, :performer], do: role
   def profile(%{role: role}), do: role
+
+  def data_scope(:owner, _policies), do: "branches"
+
+  def data_scope(role, policies) do
+    policy =
+      if is_binary(role),
+        do: get_in(policies, [role, "permissions"]),
+        else: policies[to_string(role)]
+
+    if base_role(role, policies) == :performer or (policy || %{})["data_scope"] == "own",
+      do: "own",
+      else: "branches"
+  end
+
+  def own_only?(%{role: :performer}), do: true
+
+  def own_only?(member),
+    do: data_scope(profile(member), Map.get(member, :role_policies, %{})) == "own"
+
+  def scope_actions(role, scope) do
+    groups = groups(role)
+
+    if scope == "own" do
+      for {title, items} <- groups,
+          allowed = Keyword.take(items, [:view_contacts | @own_actions]),
+          allowed != [],
+          do: {title, allowed}
+    else
+      for {title, items} <- groups,
+          allowed = Keyword.delete(items, :personal_stats),
+          allowed != [],
+          do: {title, allowed}
+    end
+  end
+
   def base_role(:reception), do: :admin
   def base_role(role), do: role
 
@@ -120,6 +158,7 @@ defmodule Ritmica.Permissions do
   def features(:performer), do: Keyword.drop(@features, @admin_features)
   def features(role) when role in [:admin, :reception], do: @features
 
+  def default?(_, :personal_stats), do: true
   def default?(:reception, key), do: key in @reception_grants
 
   def default?(role, key),
@@ -139,12 +178,23 @@ defmodule Ritmica.Permissions do
   def flags(:performer), do: Keyword.take(@flags, [:view_contacts])
   def flags(_), do: []
 
-  def allowed?(%{custom_role: key, role: base} = member, policies, action) when is_binary(key) do
+  def allowed?(member, policies, action) do
+    scope = data_scope(profile(member), policies)
+
+    permitted_scope =
+      if scope == "own", do: action in @own_actions, else: action != :personal_stats
+
+    permitted_scope and role_allows?(member, policies, action)
+  end
+
+  defp role_allows?(%{custom_role: key} = member, policies, action) when is_binary(key) do
+    base = Map.get(member, :assigned_role) || member.role
+
     base in [:admin, :performer] and base_role(key, policies) == base and
       allowed_for_role?(member, policies, action)
   end
 
-  def allowed?(member, policies, action), do: allowed_for_role?(member, policies, action)
+  defp role_allows?(member, policies, action), do: allowed_for_role?(member, policies, action)
 
   defp allowed_for_role?(%{role: role}, _, :member), do: role in [:owner, :admin, :performer]
   defp allowed_for_role?(%{role: role}, _, :manage), do: role == :owner
@@ -170,7 +220,22 @@ defmodule Ritmica.Permissions do
 
   def apply_flags(member, policies) do
     role = profile(member)
+    member = Map.put(member, :role_policies, policies)
     policy = Map.get(policies, to_string(role), %{})
+
+    # Existing domain checks use the effective role. Keep the assigned role for
+    # looking up its permissions and displaying its name in the workplace.
+    member =
+      if data_scope(role, policies) == "own" do
+        member
+        |> Map.put(:assigned_role, Map.get(member, :assigned_role) || member.role)
+        |> Map.put(:role, :performer)
+        |> Map.replace(:refund_payments, false)
+        |> Map.replace(:cancel_in_bulk, false)
+        |> Map.replace(:manage_notifications, false)
+      else
+        member
+      end
 
     Enum.reduce(flags(member.role), member, fn {key, _}, acc ->
       if Map.has_key?(acc, key) and
@@ -182,7 +247,11 @@ defmodule Ritmica.Permissions do
 
   def valid?(role, policy) when role in @editable_roles and is_map(policy) do
     keys = Enum.map(features(role) ++ flags(role), fn {key, _} -> to_string(key) end)
-    Enum.all?(policy, fn {key, value} -> key in keys and is_boolean(value) end)
+
+    Enum.all?(policy, fn
+      {"data_scope", scope} -> scope == "own" or (scope == "branches" and role != :performer)
+      {key, value} -> key in keys and is_boolean(value)
+    end)
   end
 
   def valid?(_, _), do: false

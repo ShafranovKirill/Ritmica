@@ -192,6 +192,16 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
       else: Permissions.checked?(role, policies, key)
   end
 
+  defp form_scope(role, policies, values) do
+    if Permissions.base_role(role, policies) == :performer do
+      "own"
+    else
+      if values["policy_for"] == to_string(role),
+        do: Map.get(values, "data_scope", Permissions.data_scope(role, policies)),
+        else: Permissions.data_scope(role, policies)
+    end
+  end
+
   defp save_role(actor, org, role, params) do
     template = if role == :new, do: role_template(params["base"]), else: role
     policies = org.role_policies
@@ -199,10 +209,12 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
     if template do
       base = Permissions.base_role(template, policies)
 
+      scope = form_scope(template, policies, params)
+
       policy =
-        for {_title, items} <- Permissions.groups(base),
+        for {_title, items} <- Permissions.scope_actions(base, scope),
             {key, _} <- items,
-            into: %{},
+            into: %{"data_scope" => scope},
             do: {to_string(key), role_form_checked?(params, template, policies, key)}
 
       cond do
