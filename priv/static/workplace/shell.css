@@ -16,10 +16,16 @@
   color:var(--primary-hover); background:var(--accent); font-weight:660;
 }
 .work-nav-icon { width:1.25rem; height:1.25rem; color:var(--muted); }
+.work-nav-disclosure:has(details[open]) {
+  border-radius:var(--radius); background:var(--surface);
+  box-shadow:inset 0 0 0 1px var(--border);
+}
 .work-nav-group.is-active > a.work-nav-item,
 .work-nav-group.is-active .work-nav-disclosure summary {
   color:var(--on-primary); background:color-mix(in srgb,var(--work-sidebar-brand) 78%,#aaa); font-weight:650;
 }
+.work-nav-group:not(.is-active) .work-nav-disclosure details[open] > summary { background:var(--hover); }
+.work-nav-disclosure details[open] > summary { box-shadow:inset 0 -1px var(--border); }
 .work-nav-disclosure summary svg, .work-nav-group.is-active > a.work-nav-item svg { color:inherit; }
 .work-nav-children { display:grid; gap:.375rem; padding:.375rem .25rem; }
 .work-nav-children a { display:flex; align-items:center; min-height:2.45rem; padding:.4rem .8rem; border-radius:.45rem; text-decoration:none; font-size:.9rem; color:var(--muted); }
@@ -37,7 +43,7 @@
 .admin-stack { gap:1.15rem; }
 .admin-card { padding:clamp(1rem,1.7vw,1.5rem); }
 .admin-card > h2 { font-size:1.1rem; line-height:1.35; }
-.admin-detail:not(.work-disclosure) { background:var(--surface); }
+.admin-detail { background:var(--surface); }
 .work-button { font-weight:580; letter-spacing:-.01em; }
 .work-outline { background:var(--surface); box-shadow:0 1px 2px #17171c09; }
 .work-inline-link { text-decoration:none; font-weight:580; }

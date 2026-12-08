@@ -117,7 +117,7 @@
       />
 
       <section :if={section == :waitlist} class="admin-stack">
-        <RitmicaWeb.Disclosure.section class="admin-detail" id="add-wait-entry">
+        <RitmicaWeb.Disclosure.section class="work-card admin-card admin-detail" id="add-wait-entry">
           <:title>{gettext("Добавить запрос")}</:title>
           <RitmicaWeb.FilterBar.form id="wait-customer-search" phx-change="search" phx-submit="search">
             <.field
