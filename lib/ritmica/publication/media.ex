@@ -40,17 +40,29 @@ defmodule Ritmica.Publication.Media do
 
   def upload(actor, org, form, kind, data) when kind in @kinds do
     with {:ok, _} <- Publication.preview(actor, org, form),
-         {:ok, variants} <- process(kind, data),
-         {:ok, _} <- Publication.preview(actor, org, form),
-         {:ok, asset} <-
-           Repo.insert(
-             struct!(
-               __MODULE__,
-               Map.merge(variants, %{form_id: form, kind: kind, original: data})
-             ),
-             log: false
-           ) do
-      {:ok, asset.id}
+         {:ok, variants} <- process(kind, data) do
+      Ritmica.Audit.transact_as(:account, actor, fn ->
+        with {:ok, _} <- Publication.preview(actor, org, form),
+             {:ok, asset} <-
+               Repo.insert(
+                 struct!(
+                   __MODULE__,
+                   Map.merge(variants, %{form_id: form, kind: kind, original: data})
+                 ),
+                 log: false
+               ),
+             {:ok, _} <-
+               Ritmica.Audit.record(
+                 actor,
+                 org,
+                 "booking_media.uploaded",
+                 asset.id,
+                 nil,
+                 "booking_media"
+               ) do
+          {:ok, asset.id}
+        end
+      end)
     end
   end
 

@@ -195,7 +195,15 @@ defmodule Ritmica.Catalog do
            {:ok, item} <- Repo.insert_or_update(changeset),
            :ok <- assign_new_service(actor, item, id, branch),
            :ok <- first_owner_performer(member, item, id, branch),
-           {:ok, _} <- Audit.record(actor, org, "branch_catalog.saved", item.id, branch) do
+           {:ok, _} <-
+             Audit.record(
+               actor,
+               org,
+               "branch_catalog.saved",
+               item.id,
+               branch,
+               if(schema == Category, do: "category", else: "service")
+             ) do
         {:ok, item}
       end
     end)

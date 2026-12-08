@@ -73,7 +73,7 @@ defmodule Ritmica.ClientLogin.Session do
                  ),
                {:ok, flow} <- load(org.id, token),
                true <- matches_form?(flow, page) do
-            callback.(flow, org, nil)
+            as_client(flow, fn -> callback.(flow, org, nil) end)
           else
             false -> {:error, :not_found}
             error -> error
@@ -89,13 +89,21 @@ defmodule Ritmica.ClientLogin.Session do
     PublishedForm.with_version(ref, fn org, page, version ->
       with {:ok, flow} <- load(org.id, token, purpose),
            true <- matches_form?(flow, page) do
-        callback.(flow, org, page, version)
+        as_client(flow, fn -> callback.(flow, org, page, version) end)
       else
         false -> {:error, :not_found}
         error -> error
       end
     end)
   end
+
+  defp as_client(flow, fun),
+    do:
+      Ritmica.Audit.with_source(
+        if(flow.account_id, do: :customer, else: :guest),
+        flow.account_id,
+        fun
+      )
 
   defp matches_form?(%Flow{form_id: nil}, page), do: page.legacy
   defp matches_form?(flow, page), do: flow.form_id == page.id

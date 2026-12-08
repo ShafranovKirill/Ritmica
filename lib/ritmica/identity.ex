@@ -461,7 +461,7 @@ defmodule Ritmica.Identity do
 
   def invite(actor, organization_id, account_id, role, branch_ids, opts)
       when is_integer(account_id) and is_list(branch_ids) do
-    Repo.transact(fn ->
+    Audit.transact_as(:account, actor, fn ->
       with {:ok, organization} <- Organizations.lock(organization_id),
            :ok <- can_invite(actor, organization_id, role),
            {:ok, base} <- assignment_base(organization, role),
@@ -485,7 +485,7 @@ defmodule Ritmica.Identity do
 
   def invite_staff(actor, org, address, name, role, branch_ids, opts \\ [])
       when is_list(branch_ids) do
-    Repo.transact(fn ->
+    Audit.transact_as(:account, actor, fn ->
       with {:ok, organization} <- Organizations.lock(org),
            :ok <- can_invite(actor, org, role),
            {:ok, base} <- assignment_base(organization, role),
@@ -498,7 +498,7 @@ defmodule Ritmica.Identity do
   end
 
   def create_staff(actor, org, email, name, role, branches, password, opts) do
-    Repo.transact(fn ->
+    Audit.transact_as(:account, actor, fn ->
       with {:ok, organization} <- Organizations.lock(org),
            :ok <- can_invite(actor, org, role),
            {:ok, base} <- assignment_base(organization, role),
@@ -584,7 +584,7 @@ defmodule Ritmica.Identity do
 
   def accept_invitation(actor, token)
       when is_integer(actor) and is_binary(token) and byte_size(token) == 43 do
-    Repo.transact(fn ->
+    Audit.transact_as(:account, actor, fn ->
       query =
         from(i in Invitation, where: i.token_hash == ^hash(token) and i.account_id == ^actor)
 
@@ -667,7 +667,7 @@ defmodule Ritmica.Identity do
 
   def revoke_member(actor, organization_id, account_id) when is_integer(account_id) do
     result =
-      Repo.transact(fn ->
+      Audit.transact_as(:account, actor, fn ->
         with {:ok, _} <- Organizations.lock(organization_id),
              {:ok, _} <- Access.authorize(actor, organization_id, :manage),
              :ok <- allow_revocation(actor, account_id),
@@ -692,7 +692,7 @@ defmodule Ritmica.Identity do
   end
 
   def revoke_invitation(actor, organization_id, invitation_id) when is_integer(invitation_id) do
-    Repo.transact(fn ->
+    Audit.transact_as(:account, actor, fn ->
       with {:ok, _} <- Organizations.lock(organization_id),
            {:ok, invitation} <-
              Access.found(

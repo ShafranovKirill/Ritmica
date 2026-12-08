@@ -252,33 +252,35 @@ defmodule Ritmica.Workplace do
                )
              ),
            {:ok, _} <- authenticate(token, "staff") do
-        case choice do
-          :skip ->
-            credential |> change(offer_password_change: false) |> Repo.update()
+        Audit.with_source(:staff, session.account_id, fn ->
+          case choice do
+            :skip ->
+              credential |> change(offer_password_change: false) |> Repo.update()
 
-          password ->
-            with :ok <- validate_password(password) do
-              now = DateTime.utc_now()
+            password ->
+              with :ok <- validate_password(password) do
+                now = DateTime.utc_now()
 
-              Repo.update_all(
-                from(s in Session,
-                  where:
-                    s.account_id == ^session.account_id and s.digest != ^session.digest and
-                      is_nil(s.revoked_at)
-                ),
-                set: [revoked_at: now]
-              )
+                Repo.update_all(
+                  from(s in Session,
+                    where:
+                      s.account_id == ^session.account_id and s.digest != ^session.digest and
+                        is_nil(s.revoked_at)
+                  ),
+                  set: [revoked_at: now]
+                )
 
-              credential
-              |> change(
-                password_hash: encode_password(password),
-                offer_password_change: false,
-                password_failures: 0,
-                last_failure: nil
-              )
-              |> Repo.update()
-            end
-        end
+                credential
+                |> change(
+                  password_hash: encode_password(password),
+                  offer_password_change: false,
+                  password_failures: 0,
+                  last_failure: nil
+                )
+                |> Repo.update()
+              end
+          end
+        end)
       else
         _ -> {:error, :unauthenticated}
       end
@@ -776,21 +778,23 @@ defmodule Ritmica.Workplace do
           if password do
             credential = Repo.get!(Credential, challenge.account_id)
 
-            Repo.update!(
-              change(credential,
-                password_hash: encode_password(password),
-                offer_password_change: false,
-                provisioning_org_id:
-                  if(
-                    challenge.address_key ==
-                      Crypto.digest("workplace:address", credential.address),
-                    do: nil,
-                    else: credential.provisioning_org_id
-                  ),
-                password_failures: 0,
-                last_failure: nil
+            Audit.with_source(:account, challenge.account_id, fn ->
+              Repo.update!(
+                change(credential,
+                  password_hash: encode_password(password),
+                  offer_password_change: false,
+                  provisioning_org_id:
+                    if(
+                      challenge.address_key ==
+                        Crypto.digest("workplace:address", credential.address),
+                      do: nil,
+                      else: credential.provisioning_org_id
+                    ),
+                  password_failures: 0,
+                  last_failure: nil
+                )
               )
-            )
+            end)
 
             Repo.update_all(
               from(s in Session,

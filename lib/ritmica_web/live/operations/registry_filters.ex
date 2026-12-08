@@ -3,7 +3,7 @@ defmodule RitmicaWeb.OperationsLive.RegistryFilters do
 
   alias RitmicaWeb.PeriodFilters
 
-  @audit_fields ~w(from to actor action filter_branch)
+  @audit_fields ~w(from to actor action filter_branch subject_type subject)
   @delivery_fields ~w(from to event channel status)
 
   def params(:audit, params), do: filters(params, @audit_fields ++ ~w(before record))

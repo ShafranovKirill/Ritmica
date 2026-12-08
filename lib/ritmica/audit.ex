@@ -1,5 +1,5 @@
 defmodule Ritmica.Audit do
-  @moduledoc "Server-generated audit events. Only identifiers and action names are stored."
+  @moduledoc "Server-generated audit events. Includes transactional business changes and the existing booking event stream."
   use Ecto.Schema
   import Ecto.Query
 
@@ -9,20 +9,78 @@ defmodule Ritmica.Audit do
     field(:organization_id, :id)
     field(:actor_id, :id)
     field(:branch_id, :id)
+    field(:operation, :string)
     field(:action, :string)
+    field(:subject_key, :string)
+    field(:subject_type, :string)
+    field(:initiator, :string)
+    field(:changes, :map, default: %{})
     field(:subject_id, :id)
     timestamps(type: :utc_datetime_usec, updated_at: false)
   end
 
+  def transact_as(kind, actor, fun), do: Repo.transact(fn -> with_source(kind, actor, fun) end)
+
+  # Scope PostgreSQL triggers to the authenticated command, including bulk writes.
+  # Restore an outer scope when commands nest inside the same transaction.
+  def with_source(kind, actor, fun)
+      when kind in [:staff, :operator, :guest, :customer, :account, :system] do
+    actual_actor =
+      if kind in [:staff, :account], do: Ritmica.Workplace.audit_actor(actor), else: actor
+
+    kind = if actual_actor != actor, do: :operator, else: kind
+
+    %{rows: [[previous_actor, previous_kind]]} =
+      Repo.query!(
+        """
+        WITH previous AS MATERIALIZED (
+          SELECT current_setting('ritmica.actor', true) AS actor,
+                 current_setting('ritmica.initiator', true) AS kind
+        )
+        SELECT actor, kind FROM previous
+        WHERE set_config('ritmica.actor',$1,true) IS NOT NULL
+          AND set_config('ritmica.initiator',$2,true) IS NOT NULL
+        """,
+        [to_string(actual_actor), to_string(kind)]
+      )
+
+    case fun.() do
+      {:error, _} = error ->
+        # A failed nested Ecto transaction can already be rollback-only.
+        # PostgreSQL restores the previous settings on rollback.
+        error
+
+      result ->
+        Repo.query!(
+          "SELECT set_config('ritmica.actor',$1,true), set_config('ritmica.initiator',$2,true)",
+          [previous_actor || "", previous_kind || ""]
+        )
+
+        result
+    end
+  end
+
   @doc false
-  def record(actor_id, organization_id, action, subject_id \\ nil, branch_id \\ nil) do
-    Repo.insert(%__MODULE__{
-      actor_id: Ritmica.Workplace.audit_actor(actor_id),
-      organization_id: organization_id,
-      action: action,
-      subject_id: subject_id,
-      branch_id: branch_id
-    })
+  def record(
+        actor_id,
+        organization_id,
+        action,
+        subject_id \\ nil,
+        branch_id \\ nil,
+        subject_type \\ nil
+      ) do
+    Repo.insert(
+      %__MODULE__{
+        actor_id: Ritmica.Workplace.audit_actor(actor_id),
+        organization_id: organization_id,
+        action: action,
+        subject_type: subject_type,
+        subject_id: if(is_integer(subject_id), do: subject_id),
+        subject_key: if(is_binary(subject_id), do: subject_id),
+        branch_id: branch_id
+      },
+      returning: true
+    )
   end
 
   def list_for_organization(actor, organization_id) do
@@ -77,15 +135,20 @@ defmodule Ritmica.Audit do
       on: i.id == e.subject_id and e.action == "wait_invitation.created",
       left_join: invited in Ritmica.Waitlist.Entry,
       on: invited.id == i.entry_id and invited.organization_id == e.organization_id,
-      where: e.organization_id == ^org,
+      where: e.organization_id == ^org and e.action != "visit.comment_undo",
       select: %{
         id: e.id,
         date: e.inserted_at,
         action: e.action,
+        operation: e.operation,
         actor: a.name,
         actor_id: e.actor_id,
         source: "audit",
+        subject_key: e.subject_key,
         subject: e.subject_id,
+        subject_type: e.subject_type,
+        initiator: e.initiator,
+        changes: e.changes,
         booking: type(^nil, :integer),
         customer: c.id,
         branch:
@@ -102,16 +165,37 @@ defmodule Ritmica.Audit do
       join: b in Ritmica.Scheduling.Booking,
       on: b.id == e.booking_id and b.organization_id == e.organization_id,
       left_join: a in Ritmica.Identity.Account,
-      on: a.id == e.actor_id,
+      on:
+        a.id ==
+          fragment(
+            "CASE WHEN ? IS NULL THEN ? ELSE ? END",
+            e.audit_initiator,
+            e.actor_id,
+            e.audit_actor_id
+          ),
       where: e.organization_id == ^org,
       select: %{
         id: e.id,
         date: e.inserted_at,
+        operation: type(^nil, :string),
         action: fragment("'visit.' || CAST(? AS text)", e.kind),
         actor: a.name,
-        actor_id: e.actor_id,
+        actor_id:
+          type(
+            fragment(
+              "CASE WHEN ? IS NULL THEN ? ELSE ? END",
+              e.audit_initiator,
+              e.actor_id,
+              e.audit_actor_id
+            ),
+            :integer
+          ),
         source: "visit",
+        subject_key: type(^nil, :string),
         subject: b.id,
+        subject_type: type(^"booking", :string),
+        initiator: coalesce(e.audit_initiator, fragment("CAST(? AS text)", e.initiative)),
+        changes: e.audit_changes,
         booking: b.id,
         customer: type(^nil, :integer),
         branch: b.branch_id
@@ -127,6 +211,9 @@ defmodule Ritmica.Audit do
         {:from, value}, q -> where(q, [row], row.date >= ^value)
         {:until, value}, q -> where(q, [row], row.date < ^value)
         {:actor, value}, q -> where(q, [row], row.actor_id == ^value)
+        {:subject_type, value}, q -> where(q, [row], row.subject_type == ^value)
+        {:subject_key, value}, q -> where(q, [row], row.subject_key == ^value)
+        {:subject, value}, q -> where(q, [row], row.subject == ^value)
         {:action, value}, q -> where(q, [row], row.action == ^value)
         {:branch, value}, q -> where(q, [row], row.branch == ^value)
       end)

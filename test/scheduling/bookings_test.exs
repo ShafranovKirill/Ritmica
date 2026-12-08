@@ -370,6 +370,23 @@ defmodule Ritmica.BookingsTest do
     assert {:ok, [id]} = Bookings.public_book(s.org.slug, "guest", guest, requests)
     assert {:ok, [^id]} = Bookings.public_book(s.org.slug, "guest", guest, requests)
     assert %{customer_id: guest_id} = Repo.get!(Booking, id)
+
+    assert %{initiator: "guest", actor_id: nil, changes: %{"phone" => %{}}} =
+             Repo.get_by!(Ritmica.Audit,
+               organization_id: s.org.id,
+               subject_type: "customer",
+               subject_id: guest_id,
+               action: "customer.created"
+             )
+
+    assert {:ok, %{rows: [%{source: "visit", initiator: "guest"}]}} =
+             Ritmica.Audit.overview(
+               s.owner.id,
+               s.org.id,
+               %{subject_type: "booking", subject: id},
+               nil
+             )
+
     refute guest_id in [own.id, s.customer.id]
     assert count(s, Customer) == 3
     assert {:error, :not_found} = Journal.own_history(scope, s.org.id, guest_id)

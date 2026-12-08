@@ -16,7 +16,14 @@ defmodule RitmicaWeb.OperationsLive.AuditRegistry do
 
     filters =
       period(params)
-      |> Map.merge(%{branch: branch, actor: id(params["actor"]), action: params["action"]})
+      |> Map.merge(%{
+        branch: branch,
+        actor: id(params["actor"]),
+        action: params["action"],
+        subject_type: params["subject_type"],
+        subject: id(params["subject"]),
+        subject_key: if(id(params["subject"]), do: nil, else: params["subject"])
+      })
       |> Map.reject(fn {_, value} -> is_nil(value) end)
 
     with {:ok, page} <-
@@ -59,6 +66,31 @@ defmodule RitmicaWeb.OperationsLive.AuditRegistry do
 
   defp parse_audit_cursor(_), do: nil
 
+  defp author(%{actor: name}) when is_binary(name), do: name
+  defp author(%{initiator: "guest"}), do: gettext("Гость")
+  defp author(%{initiator: "system"}), do: gettext("Система")
+  defp author(_), do: gettext("Автор не указан")
+
+  defp operation("insert"), do: gettext("Создание")
+  defp operation("update"), do: gettext("Изменение")
+  defp operation("delete"), do: gettext("Удаление")
+  defp operation(_), do: nil
+
+  defp initiator("guest"), do: gettext("Гость")
+  defp initiator("system"), do: gettext("Система")
+  defp initiator("customer"), do: gettext("Клиент")
+  defp initiator("staff"), do: gettext("Сотрудник")
+  defp initiator("operator"), do: gettext("Оператор платформы")
+  defp initiator("account"), do: gettext("Пользователь")
+  defp initiator(_), do: gettext("Не указан")
+
+  defp audit_value(nil), do: "—"
+  defp audit_value(value) when is_list(value), do: Enum.join(value, ", ")
+  defp audit_value(value), do: to_string(value)
+
+  defp audit_label("branch_panel.updated"), do: gettext("Изменены настройки быстрой панели")
+  defp audit_label("dashboard_layout.updated"), do: gettext("Изменена сводка организации")
+  defp audit_label("branch_overview_layout.updated"), do: gettext("Изменена сводка филиала")
   defp audit_label("workplace.staff_login"), do: gettext("Вход в кабинет")
   defp audit_label("visit.confirmed"), do: gettext("Создан визит")
   defp audit_label("visit.comment_changed"), do: gettext("Изменён комментарий к визиту")
