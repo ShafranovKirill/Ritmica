@@ -168,6 +168,36 @@ if (csrf) {
       BookingStepOrder: bookingStepOrder,
       CategoryOrder: categoryOrder,
       ServiceEditor: serviceEditor,
+      TeamActionMenu: {
+        mounted() {
+          const menu = this.el;
+          const trigger = menu.parentElement.querySelector("[popovertarget]");
+          const place = () => {
+            const box = trigger.getBoundingClientRect();
+            const gap = 4;
+            const below = window.innerHeight - box.bottom;
+            const above = below < menu.offsetHeight + gap && box.top > below;
+            const top = above ? box.top - menu.offsetHeight - gap : box.bottom + gap;
+            menu.style.top = Math.max(gap, top) + "px";
+            menu.style.left = Math.max(gap, Math.min(box.right, document.documentElement.clientWidth - gap) - menu.offsetWidth) + "px";
+          };
+          const events = new AbortController();
+          this.stopMenuEvents = () => events.abort();
+          menu.addEventListener("toggle", () => {
+            this.stopTracking?.();
+            if (!menu.matches(":popover-open")) return;
+            place();
+            const tracking = new AbortController();
+            this.stopTracking = () => tracking.abort();
+            window.addEventListener("resize", place, {signal: tracking.signal});
+            window.addEventListener("scroll", place, {capture: true, passive: true, signal: tracking.signal});
+          }, {signal: events.signal});
+        },
+        destroyed() {
+          this.stopTracking?.();
+          this.stopMenuEvents();
+        }
+      },
       StaffDismissFocus: {
         destroyed() {
           requestAnimationFrame(() => document.getElementById("staff-more")?.focus({preventScroll: true}));

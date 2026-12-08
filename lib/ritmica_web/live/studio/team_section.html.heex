@@ -45,7 +45,7 @@
             aria-label={gettext("Действия для %{name}", name: row.name)} {%{"popovertarget" => "team-actions-#{row.kind}-#{row.id}"}}>
             <span aria-hidden="true">⋯</span>
           </SaladUI.Button.button>
-          <div :if={row.kind != :invite} popover id={"team-actions-#{row.kind}-#{row.id}"} class="team-action-popover">
+          <div :if={row.kind != :invite} popover id={"team-actions-#{row.kind}-#{row.id}"} class="team-action-popover" phx-hook="TeamActionMenu">
             <.link navigate={profile_path(@data, row, @params)}>{gettext("Открыть карточку")}</.link>
             <.link :if={@data.org.role == :owner && !row.dismissed? && row.role != :owner}
               class="team-dismiss" navigate={profile_path(@data, row, @params, %{"action" => "dismiss"})}>{gettext("Уволить")}</.link>
