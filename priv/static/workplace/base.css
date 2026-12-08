@@ -239,7 +239,7 @@ body:has(.admin-screen) { margin: 0; background: var(--background); color: var(-
 .admin-options label { display: flex; align-items: start; gap: .5rem; }
 .admin-options input { accent-color: var(--primary); }
 .admin-error { color: var(--error); font-weight: 500; }
-.admin-detail { border: 1px solid var(--border); border-radius: var(--radius); padding: .65rem .85rem; }
+.admin-detail:not(.work-disclosure) { border: 1px solid var(--border); border-radius: var(--radius); padding: .65rem .85rem; }
 .admin-detail .work-disclosure-trigger { color: var(--ink); }
 .admin-detail .work-disclosure-trigger p > strong + span { color: var(--muted); }
 .admin-steps { list-style-position: inside; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
