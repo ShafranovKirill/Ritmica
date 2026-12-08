@@ -14,6 +14,10 @@ defmodule RitmicaWeb.BranchPanelUI do
     schedule = if Ritmica.Permissions.available?(org, :catalog), do: path.("work_schedule")
     journal = path.("journal")
 
+    staff_journal =
+      if org.role in [:owner, :admin] && Ritmica.Permissions.available?(org, :catalog),
+        do: journal
+
     shortcuts =
       [
         {"clipboard-list", gettext("Список услуг"), path.("services")},
@@ -27,8 +31,8 @@ defmodule RitmicaWeb.BranchPanelUI do
     Map.merge(panel, %{
       favorites: favorites,
       shortcuts: shortcuts,
-      schedule: schedule,
-      staff: if(schedule, do: staff(actor, org.id, branch.id), else: [])
+      staff_journal: staff_journal,
+      staff: if(staff_journal, do: staff(actor, org.id, branch.id), else: [])
     })
   end
 
@@ -73,13 +77,13 @@ defmodule RitmicaWeb.BranchPanelUI do
           </div>
         </RitmicaWeb.Disclosure.section>
       </div>
-      <div :if={@panel.schedule} class="work-nav-group">
+      <div :if={@panel.staff_journal} class="work-nav-group">
         <RitmicaWeb.Disclosure.section class="branch-panel-section work-nav-disclosure" trigger_class="work-nav-item branch-panel-heading">
           <:title><span class="branch-panel-group-icon" aria-hidden="true"><.icon name="users-round" /></span><span class="work-nav-label">{gettext("Сотрудники")}</span></:title>
           <div class="work-nav-children">
             <p :if={@panel.staff == []} class="branch-panel-empty">{gettext("В филиале пока нет сотрудников.")}</p>
             <.link :for={person <- @panel.staff} class="branch-panel-person"
-              navigate={@panel.schedule <> "?" <> URI.encode_query(%{"view" => "week", "staff" => person.id})}>{person.name}</.link>
+              navigate={@panel.staff_journal <> "?" <> URI.encode_query(%{"view" => "week", "staff" => person.id})}>{person.name}</.link>
           </div>
         </RitmicaWeb.Disclosure.section>
       </div>

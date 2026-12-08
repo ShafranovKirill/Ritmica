@@ -526,6 +526,7 @@ defmodule Ritmica.WorkplaceAccessTest do
 
   test "branch quick panel seeds five favorites, supports removal, and adds from a section header" do
     s = studio("branch-panel-navigation")
+    person = performer(s)
     conn = staff_conn(s.owner, "panel-navigation@example.test")
     path = RitmicaWeb.StudioLive.path(s.org.id, "categories", s.branch.id)
     {:ok, view, _} = live(conn, path)
@@ -535,6 +536,11 @@ defmodule Ritmica.WorkplaceAccessTest do
     refute has_element?(view, ".branch-quick-panel")
     render_click(element(view, "#branch-panel-toggle"))
     assert has_element?(view, "#branch-panel-toggle[checked]")
+
+    journal =
+      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?staff=#{person.id}&view=week"
+
+    assert has_element?(view, ".branch-panel-person[href='#{journal}']", person.name)
 
     for key <- ~w(journal clients services work_schedule day_overview) do
       assert has_element?(view, ".branch-quick-panel [data-panel-remove='#{key}']")
