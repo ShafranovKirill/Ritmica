@@ -146,10 +146,15 @@ defmodule Ritmica.Catalog.Assignments do
 
     service =
       from(a in "service_branches",
+        join: s in Service,
+        on: s.id == a.service_id,
+        left_join: pref in "branch_category_settings",
+        on: pref.branch_id == a.branch_id and pref.category_id == s.category_id,
         where:
           a.organization_id == parent_as(^binding).organization_id and
             a.branch_id == parent_as(^binding).branch_id and
-            a.service_id == parent_as(^binding).service_id and a.active == true,
+            a.service_id == parent_as(^binding).service_id and a.active == true and
+            a.visible == true and coalesce(pref.visible, true),
         select: 1
       )
 

@@ -7,21 +7,14 @@
 >
   <:header>
     <AdminFields.page_header :if={@data} title={@data.title}>
-      <:action :if={@data.section == :network_report}>
-        <.link
-          navigate={path(@data.org.id, :network_analytics, @data.branch && @data.branch.id, ReportWorkspace.navigation_params(:network_report, :network_analytics, @params))}
-          class="work-button work-primary"
-        >
-          {gettext("Открыть аналитику")}
-        </.link>
-      </:action>
     </AdminFields.page_header>
   </:header>
   <div :if={@data} class="admin-stack">
     <% %{section: section, branch: branch} = @data %>
-    <.filter_form branch={branch} section={section} data={@data} draft={@draft} params={@params} />
+    <RitmicaWeb.TodayDashboard.dashboard :if={section == :network_report} data={@data} actor={@actor} />
+    <.filter_form :if={section != :network_report} branch={branch} section={section} data={@data} draft={@draft} params={@params} />
     <.staff_report :if={@data.content && section == :staff_analytics} data={@data} />
-    <div :if={@data.content && section != :staff_analytics} class="admin-stack" id="report-results">
+    <div :if={@data.content && section not in [:staff_analytics, :network_report]} class="admin-stack" id="report-results">
       <% network = network_report?(section) %>
       <% compact = compact?(@data, @params) %>
       <% report = @data.content.totals %>

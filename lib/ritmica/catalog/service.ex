@@ -11,6 +11,7 @@ defmodule Ritmica.Catalog.Service do
                ~w(2m 3m 4m 6m 12m)
 
   schema "services" do
+    field(:branch_visible, :boolean, virtual: true, default: true)
     field(:owner_branch_id, :id)
     field(:organization_id, :id)
     field(:category_id, :id)

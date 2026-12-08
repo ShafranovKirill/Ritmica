@@ -7659,3 +7659,124 @@ msgstr "Could not save your quick panel settings."
 
 msgid "Обычная панель"
 msgstr "Standard panel"
+
+msgid "Блоки сводки"
+msgstr "Dashboard sections"
+
+msgid "Быстрые переходы"
+msgstr "Quick links"
+
+msgid "Выберите хотя бы один блок сводки."
+msgstr "Choose at least one dashboard section."
+
+msgid "Выручка за визиты"
+msgstr "Visit revenue"
+
+msgid "Выше"
+msgstr "Move up"
+
+msgid "Добавьте переход или скройте блок быстрых переходов."
+msgstr "Add a link or hide the quick links section."
+
+msgid "Журнал филиала %{name}"
+msgstr "Open the schedule for %{name}"
+
+msgid "На сегодня записей нет."
+msgstr "No bookings today."
+
+msgid "Настроить сводку"
+msgstr "Customize dashboard"
+
+msgid "Настройки изменились в другом окне. Загружена актуальная версия."
+msgstr "Your settings changed in another window. The latest version has been loaded."
+
+msgid "Не удалось сохранить настройки сводки."
+msgstr "Could not save your dashboard settings."
+
+msgid "Ниже"
+msgstr "Move down"
+
+msgid "Показатели дня"
+msgstr "Today's metrics"
+
+msgid "Показатели филиалов"
+msgstr "Branch metrics"
+
+msgid "Сводка за сегодня"
+msgstr "Today's overview"
+
+msgid "Ближайшая запись"
+msgstr "Next booking"
+
+msgid "Нет записей впереди"
+msgstr "No upcoming bookings"
+
+msgid "Половина ширины"
+msgstr "Half width"
+
+msgid "Вся ширина"
+msgstr "Full width"
+
+msgid "Переместить"
+msgstr "Drag to reorder"
+
+msgid "Без отметки о приходе"
+msgstr "Awaiting check-in"
+
+msgid "Ближайшие визиты"
+msgstr "Upcoming visits"
+
+msgid "Блоки обзора"
+msgstr "Overview sections"
+
+msgid "Всего без отмен"
+msgstr "Total excluding cancellations"
+
+msgid "Занято мест"
+msgstr "Seats booked"
+
+msgid "Заявка клиента"
+msgstr "Customer request"
+
+msgid "Индивидуальные визиты за сегодня"
+msgstr "Individual visits today"
+
+msgid "На сегодня нет предстоящих визитов и записей без отметки о приходе."
+msgstr "No upcoming visits or outstanding check-ins today."
+
+msgid "Настроить обзор"
+msgstr "Customize overview"
+
+msgid "Открыть визит %{name} в %{time}"
+msgstr "Open the visit for %{name} at %{time}"
+
+msgid "Пора отметить приход"
+msgstr "Awaiting check-in"
+
+msgid "Предстоят"
+msgstr "Upcoming"
+
+msgid "Пришли"
+msgstr "Checked in"
+
+msgid "Выберите хотя бы один блок."
+msgstr "Choose at least one section."
+
+msgid "Не удалось сохранить настройки."
+msgstr "Could not save your settings."
+
+#, elixir-autogen, elixir-format
+msgid "Переместить шаг %{name}"
+msgstr "Move step %{name}"
+
+#, elixir-autogen, elixir-format
+msgid "Показывать в филиале: %{name}"
+msgstr "Show in this branch: %{name}"
+
+#, elixir-autogen, elixir-format
+msgid "Показывать в филиале"
+msgstr "Show in this branch"
+
+#, elixir-autogen, elixir-format
+msgid "Категория скрыта в филиале"
+msgstr "Category hidden in this branch"

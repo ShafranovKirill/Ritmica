@@ -30,12 +30,14 @@
     <input :if={selected != "false"} type="hidden" name={prefix <> "[branch_id]"} value={r.branch.id} />
     <input :if={selected != "false"} type="hidden" name={prefix <> "[revision]"} value={revision} />
   </div>
-  <table :if={@rows != []} class="service-team-table">
+  <table :if={@rows != []} class={["service-team-table", @network && "network-service-terms"]}>
     <thead>
       <tr>
         <th scope="col">{gettext("Сотрудник")}</th>
         <th scope="col">{gettext("Цена")}</th>
+        <th :if={@network} scope="col">{gettext("Валюта")}</th>
         <th scope="col">{gettext("Длительность, мин")}</th>
+        <th :if={@network && @online} scope="col">{gettext("Доступна онлайн")}</th>
         <th scope="col" class="service-team-action"></th>
       </tr>
     </thead>
@@ -43,7 +45,9 @@
       <tr :for={r <- @rows} class="service-staff-row">
         <% prefix = "staff[#{r.key}]" %>
         <% values = get_in(@values, ["staff", r.key]) || %{} %>
-        <% currency = if r.offer && r.offer.currency != "RUB", do: r.offer.currency, else: "₽" %>
+        <% price = Map.get(values, "price", if(r.offer && !r.offer.inherits_price, do: amount(r.offer.price_minor))) %>
+        <% code = if price in [nil, ""], do: "RUB", else: Map.get(values, "currency", (r.offer && r.offer.currency) || "RUB") %>
+        <% currency = if code == "RUB", do: "₽", else: code %>
         <th scope="row">
           <div class="service-person">
             <RitmicaWeb.StaffAvatar.avatar name={r.person.name} photo={Map.get(r.person, :thumbnail_data)} />
@@ -57,11 +61,14 @@
             placeholder={@base_price}
             inputmode="decimal"
             aria-label={gettext("Цена, %{name}, %{currency}", name: r.person.name, currency: currency)}
-            value={
-              Map.get(values, "price", if(r.offer && !r.offer.inherits_price, do: amount(r.offer.price_minor)))
-            }
+            value={price}
             error={@errors["staff_price"]}
           />
+        </td>
+        <td :if={@network}>
+          <.field name={prefix <> "[currency]"} label={gettext("Валюта")}
+            value={code} readonly={price in [nil, ""]} maxlength="3"
+            aria-label={"#{gettext("Валюта")} · #{r.person.name}"} error={@errors["staff_currency"]} />
         </td>
         <td>
           <.field
@@ -74,6 +81,14 @@
             value={Map.get(values, "duration_minutes", r.offer && r.offer.duration_minutes)}
             error={@errors["staff_duration"]}
           />
+        </td>
+        <td :if={@network && @online}>
+          <SaladUI.Label.label class="service-toggle">
+            <RitmicaWeb.WorkplaceControls.checkbox name={prefix <> "[public]"} role="switch" value="true"
+              aria-label={"#{gettext("Доступна онлайн")} · #{r.person.name}"}
+              checked={Map.get(values, "public", to_string(!!(r.offer && r.offer.public))) == "true"} />
+            <span class="service-online-label">{gettext("Доступна онлайн")}</span>
+          </SaladUI.Label.label>
         </td>
         <td class="service-team-action">
           <SaladUI.Button.button

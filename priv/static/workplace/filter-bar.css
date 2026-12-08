@@ -59,7 +59,7 @@
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--ink);
-  box-shadow: 0 .45rem 1.25rem rgb(0 0 0 / 12%);
+  box-shadow: 0 .45rem 1.25rem var(--shadow-popover);
 }
 .work-filter-select[data-state=closed] .work-filter-select-list,
 .work-filter-period-panel[data-state=closed] { display: none; }

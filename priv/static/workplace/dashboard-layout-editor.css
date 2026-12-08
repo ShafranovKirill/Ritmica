@@ -1,0 +1,10 @@
+.dashboard-layout { display: grid; gap: 1rem; min-width: 0; }
+.dashboard-layout-toolbar { display: flex; justify-content: flex-end; }
+.dashboard-layout-dialog { width: min(32rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 2rem); overflow: auto; }
+.dashboard-layout-sections { display: grid; gap: 1rem; }
+.dashboard-layout-fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.dashboard-layout-fieldset legend { font-weight: 650; padding: 0; margin-bottom: .35rem; }
+.dashboard-layout-choice { display:flex; align-items:center; flex:1 1 8rem; gap:.6rem; padding-block:.35rem; cursor:pointer; }
+.dashboard-layout-row .dashboard-layout-width { margin-inline-start:auto; padding:.25rem .5rem; font-size:.8rem; }
+.dashboard-layout-footer { display:flex; align-items:center; flex-wrap:wrap; gap:.35rem; justify-content:flex-end; margin-top:1rem; }
+.dashboard-layout-footer > :first-child { margin-inline-end:auto; }

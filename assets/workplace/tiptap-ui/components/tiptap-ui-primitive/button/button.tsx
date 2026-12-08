@@ -45,7 +45,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     return (
       <button
         type="button"
-        className={cn("tiptap-button", className)}
+        className={cn("work-button work-outline tiptap-button", className)}
         ref={ref}
         aria-label={ariaLabel}
         title={showTooltip && typeof tooltip === "string" ? tooltip : undefined}

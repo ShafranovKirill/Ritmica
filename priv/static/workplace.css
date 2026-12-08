@@ -1,6 +1,8 @@
 @import "./workplace/dialog-close.css";
 /* Imports follow the original cascade. */
 @import "./workplace/salad-utilities.css" layer(salad);
+@import "./workplace/theme.css";
+@import "./workplace/status-colors.css";
 @import "./workplace/base.css";
 @import "./workplace/disclosure.css";
 @import "./workplace/journal-editor.css";
@@ -20,14 +22,15 @@
 @import "./workplace/finance.css";
 @import "./workplace/growth.css";
 @import "./workplace/reports-payroll.css";
+@import "./workplace/dashboard-layout-editor.css";
 @import "./workplace/data-tables.css";
 @import "./workplace/day-overview.css";
 @import "./workplace/filter-bar.css";
 @import "./workplace/service-attachment.css";
 
 body.work-auth { display: block; padding: 0; min-height: 100vh; }
-.ritmica-login-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem clamp(1rem, 4vw, 4rem); border-bottom: 1px solid #d8dee1; background: white; }
-.ritmica-login-header > a:last-child { border: 1px solid #ccd5d5; border-radius: var(--radius); padding: .55rem .9rem; }
+.ritmica-login-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem clamp(1rem, 4vw, 4rem); border-bottom: 1px solid var(--border); background: var(--surface); }
+.ritmica-login-header > a:last-child { border: 1px solid var(--border); border-radius: var(--radius); padding: .55rem .9rem; }
 .ritmica-login-main { width: min(calc(100% - 32px), 488px); margin: clamp(2rem, 7vh, 5rem) auto; }
 .ritmica-login-panel { display: grid; gap: 1.2rem; }
 .ritmica-login-panel h1 { font-size: clamp(22px, 3vw, 26px); line-height: 1.2; margin: 0; }
@@ -78,14 +81,14 @@ body.work-auth { display: block; padding: 0; min-height: 100vh; }
 .work-alert-popup, dialog#journal-move-confirm, #dismiss-staff-dialog .staff-confirm {
   box-sizing:border-box; width:min(32rem,calc(100vw - 2rem)); max-height:calc(100dvh - 2rem);
   overflow:auto; padding:1.5rem; border:1px solid var(--border); border-radius:.75rem;
-  background:var(--surface); color:var(--ink); box-shadow:0 12px 40px rgb(0 0 0 / 14%);
+  background:var(--surface); color:var(--ink); box-shadow:0 12px 40px var(--shadow-popover);
 }
 .work-alert-popup {
   position:fixed; z-index:151; top:50%; left:50%; transform:translate(-50%,-50%);
   display:grid; gap:1rem; outline:none;
 }
 .work-alert-overlay, dialog#journal-move-confirm::backdrop,
-#dismiss-staff-dialog .alert-dialog-content > div { background:rgb(0 0 0 / 12%); backdrop-filter:blur(2px); }
+#dismiss-staff-dialog .alert-dialog-content > div { background:var(--backdrop-subtle); backdrop-filter:blur(2px); }
 .work-alert-overlay { position:fixed; z-index:150; inset:0; }
 .work-alert-popup :is(h2,p,dl,dd) { margin:0; }
 .work-alert-popup h2, dialog#journal-move-confirm h2 { font-size:1.125rem; font-weight:600; line-height:1.4; }

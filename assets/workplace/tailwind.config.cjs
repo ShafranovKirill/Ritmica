@@ -18,7 +18,7 @@ module.exports = {
         secondary: { DEFAULT: "var(--hover)", foreground: "var(--ink)" },
         accent: { DEFAULT: "var(--accent)", foreground: "var(--ink)" },
         muted: { DEFAULT: "var(--hover)", foreground: "var(--muted)" },
-        destructive: { DEFAULT: "var(--error)", foreground: "white" },
+        destructive: { DEFAULT: "var(--danger-fill)", foreground: "var(--on-danger)" },
         card: { DEFAULT: "var(--surface)", foreground: "var(--ink)" },
       },
       borderRadius: { md: "var(--radius)" },

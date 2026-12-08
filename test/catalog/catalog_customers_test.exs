@@ -103,13 +103,14 @@ defmodule Ritmica.CatalogCustomersTest do
         "revision" => Repo.revision(offer)
       })
 
-    assert {:ok, _} = ServiceStaff.save(actor, org, branch, service, [override])
+    assert {:error, :not_found} = ServiceStaff.save(actor, org, branch, service, [override])
+    assert {:ok, _} = ServiceStaff.save(actor, org, nil, service, [override])
     {:ok, _} = Catalog.update_service(actor, org, service.id, %{price_min_minor: 170_000})
 
     assert %{price_minor: 190_000, duration_minutes: nil, inherits_price: false} =
              Repo.reload!(offer)
 
-    assert {:error, :stale_editor} = ServiceStaff.save(actor, org, branch, service, [override])
+    assert {:error, :stale_editor} = ServiceStaff.save(actor, org, nil, service, [override])
   end
 
   test "service photos can be replaced and removed and require a matching image type", %{

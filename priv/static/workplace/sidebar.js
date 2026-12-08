@@ -16,7 +16,7 @@ class SidebarCalendar extends HTMLElement {
           span {font-size:.67rem; color:var(--muted); line-height:1.75}
           a {display:grid; place-items:center; height:1.55rem; text-decoration:none; line-height:1}
           button:hover, a:hover {background:var(--hover)}
-          a[aria-current], a.in-week {background:var(--work-sidebar-brand); color:var(--on-primary); font-weight:700}
+          a[aria-current], a.in-week {background:var(--brand-burgundy); color:var(--on-primary); font-weight:700}
           :host([data-week-start]) .grid {column-gap:0}
           a.in-week {border-radius:0}
           a.in-week:nth-child(7n+1) {border-radius:.4rem 0 0 .4rem}

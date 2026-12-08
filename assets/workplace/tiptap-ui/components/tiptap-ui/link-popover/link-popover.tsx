@@ -78,7 +78,6 @@ export const LinkButton = React.forwardRef<HTMLButtonElement, ButtonProps>(
       <Button
         type="button"
         className={className}
-        data-style="ghost"
         role="button"
         tabIndex={-1}
         aria-label="Link"
@@ -150,7 +149,6 @@ const LinkMain: React.FC<LinkMainProps> = ({
               onClick={setLink}
               title={english ? "Apply link" : "Применить ссылку"}
               disabled={!valid || (!url && !isActive)}
-              data-style="ghost"
             >
               <CornerDownLeftIcon className="tiptap-button-icon" />
             </Button>
@@ -164,7 +162,6 @@ const LinkMain: React.FC<LinkMainProps> = ({
               onClick={openLink}
               title={english ? "Open in new window" : "Открыть ссылку"}
               disabled={!valid || (!url && !isActive)}
-              data-style="ghost"
             >
               <ExternalLinkIcon className="tiptap-button-icon" />
             </Button>
@@ -174,7 +171,6 @@ const LinkMain: React.FC<LinkMainProps> = ({
               onClick={removeLink}
               title={english ? "Remove link" : "Убрать ссылку"}
               disabled={!url && !isActive}
-              data-style="ghost"
             >
               <TrashIcon className="tiptap-button-icon" />
             </Button>

@@ -76,9 +76,9 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert {:ok, report, _} = live(conn, overview)
     assert has_element?(report, "header h1", "Сводка")
     today = RitmicaWeb.ReportWorkspace.local_today(a.branch) |> Date.to_iso8601()
-    assert has_element?(report, "#report-period [data-period-value]", "Сегодня")
-    assert has_element?(report, ~s(#report-period input[name=starts_on][value="#{today}"]))
-    assert has_element?(report, ~s(#report-period input[name=ends_on][value="#{today}"]))
+    assert has_element?(report, "#today-dashboard", "Сегодня")
+    refute has_element?(report, "#report-period")
+    assert has_element?(report, ~s(#today-branches a[href*="day=#{today}"]))
     refute has_element?(report, "header a[href='#{journal}']")
     assert has_element?(report, "#work-branch-menu a[href='#{journal}']", second.name)
 
@@ -90,15 +90,15 @@ defmodule Ritmica.NetworkWorkspaceTest do
 
     assert has_element?(report, "#report-network tbody tr", a.branch.name)
     assert has_element?(report, "#report-network tbody tr", second.name)
-    assert has_element?(report, "#report-network tfoot", "Нет данных")
+    assert has_element?(report, "#today-metrics", "Нет данных")
     refute has_element?(report, "ritmica-calendar")
 
     foreign_filter =
       NetworkWorkspace.path(a_id, :overview, second.id, %{"branches" => [b.branch.id]})
 
     assert {:ok, invalid, _} = live(conn, foreign_filter)
-    refute has_element?(invalid, "#report-results")
-    assert has_element?(invalid, "[role=alert]", "Раздел или филиал недоступен.")
+    assert has_element?(invalid, "#today-branches", second.name)
+    refute has_element?(invalid, ~s(#today-branches a[href*="/branches/#{b.branch.id}/journal"]))
 
     foreign_source = NetworkWorkspace.path(a_id, :overview, b.branch.id)
     assert {:ok, safe, _} = live(conn, foreign_source)

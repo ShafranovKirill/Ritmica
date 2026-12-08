@@ -52,7 +52,7 @@
   padding: .9rem;
   display: grid;
   gap: .75rem;
-  box-shadow: 0 .45rem 1.25rem rgb(0 0 0 / 12%);
+  box-shadow: 0 .45rem 1.25rem var(--shadow-popover);
 }
 @media (max-width: 760px) {
   .register-options { width:100%; }

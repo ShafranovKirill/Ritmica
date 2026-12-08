@@ -16,7 +16,7 @@
 .service-attachment [data-slot="attachment-description"] { display:block; margin-top:.12rem; white-space:normal; font-size:.8rem; color:var(--muted); }
 .service-attachment[data-state="error"] [data-slot="attachment-description"] { color:var(--error); }
 .service-attachment [data-slot="attachment-actions"] { display:flex; align-items:center; gap:.35rem; }
-.service-attachment .service-attachment-remove { display:grid; place-items:center; width:2rem; height:2rem; border:0; border-radius:.4rem; color:var(--muted); background:transparent; cursor:pointer; }
+.service-attachment .service-attachment-remove { display:grid; place-items:center; width:2rem; min-height:2rem; padding:.35rem; color:var(--muted); cursor:pointer; }
 .service-attachment .service-attachment-remove:hover { color:var(--error); background:var(--hover); }
 
 .branch-profile-fields { gap:1.35rem; min-width:0; }

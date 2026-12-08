@@ -1,9 +1,9 @@
 .journal-move-confirm {
   width:min(28rem, calc(100vw - 2rem)); margin:auto; padding:1.35rem;
   color:var(--ink); background:var(--surface); border:1px solid var(--border);
-  border-radius:.85rem; box-shadow:0 12px 60px #0003;
+  border-radius:.85rem; box-shadow:0 12px 60px var(--shadow-dialog);
 }
-.journal-move-confirm::backdrop { background:#15152075; }
+.journal-move-confirm::backdrop { background:var(--backdrop); }
 .journal-move-confirm h2 { font-size:1.35rem; margin:0; }
 .journal-move-confirm p { color:var(--muted); margin:.35rem 0 1.15rem; overflow-wrap:anywhere; }
 .journal-move-confirm dl { margin:0; }

@@ -1,7 +1,7 @@
 #group-sheet.group-session-modal {
   position:fixed; inset:0; margin:auto; width:min(80rem,calc(100vw - 3rem));
   height:min(47rem,calc(100dvh - 4rem)); border-radius:1rem;
-  background:var(--background); box-shadow:0 1.5rem 5rem #0004;
+  background:var(--background); box-shadow:0 1.5rem 5rem var(--shadow-dialog);
 }
 #group-sheet.group-session-modal > .work-sheet-body {
   padding:0; display:flex; flex-direction:column; gap:0;

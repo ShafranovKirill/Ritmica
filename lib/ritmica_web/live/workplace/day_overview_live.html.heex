@@ -21,112 +21,17 @@
 
       <main class="work-main admin-main admin-stack">
         <%= if scope do %>
-          <div class="day-overview-grid">
-            <.panel
-              id="day-upcoming" title={gettext("Ближайшие занятия")} block="groups"
-              result={group_rows(@blocks[:groups], :upcoming)}
-              empty={gettext("Сегодня больше нет занятий.")}
-            >
-              <:rows :let={groups}>
-                <li :for={group <- groups}>
-                  <time datetime={group.starts_at}>{local_time(group.starts_at, scope.branch)}</time>
-                  <div>
-                    <.link navigate={group_path(scope, group)} class="work-inline-link">
-                      {group.course}
-                    </.link>
-                    <p>{group.trainer}</p>
-                  </div>
-                  <span class="work-hint">{group.booked} {gettext("из")} {group.capacity} {gettext("записано")}</span>
-                </li>
-              </:rows>
-            </.panel>
-
-            <.panel
-              id="day-seats" title={gettext("Свободные места в группах")} block="groups"
-              result={group_rows(@blocks[:groups], :seats)}
-              empty={gettext("Сегодня свободных мест в группах нет.")}
-            >
-              <:rows :let={groups}>
-                <li :for={group <- groups}>
-                  <time datetime={group.starts_at}>{local_time(group.starts_at, scope.branch)}</time>
-                  <div>
-                    <.link navigate={group_path(scope, group)} class="work-inline-link">
-                      {group.course}
-                    </.link>
-                    <p>{group.trainer}</p>
-                  </div>
-                  <span class="work-hint">{gettext("Свободно")} {group.capacity - group.booked}</span>
-                </li>
-              </:rows>
-            </.panel>
-
-            <.panel
-              id="day-windows" title={gettext("Окна для индивидуальной записи")} block="windows"
-              result={@blocks[:windows]} empty={gettext("Сегодня свободных окон для индивидуальной записи нет.")}
-            >
-              <:action>
-                <.link navigate={operation_path(scope, :windows, %{"day" => scope.day})} class="work-inline-link">
-                  {gettext("Поиск окон")}
-                </.link>
-              </:action>
-              <:rows :let={slots}>
-                <li :for={slot <- slots}>
-                  <time datetime={slot.starts_at}>{local_time(slot.starts_at, scope.branch)}</time>
-                  <div>
-                    <.link
-                      navigate={operation_path(scope, :windows, %{"day" => scope.day, "service" => slot.service_id, "performer" => slot.performer_id})}
-                      class="work-inline-link"
-                    >
-                      {slot.service_name}
-                    </.link>
-                    <p>{slot.performer_name}</p>
-                  </div>
-                </li>
-              </:rows>
-            </.panel>
-
-            <.panel
-              id="day-waitlist" title={gettext("Лист ожидания")} block="waitlist"
-              result={@blocks[:waitlist]} empty={gettext("На сегодня нет подходящих окон для заявок.")}
-            >
-              <:action>
-                <.link navigate={operation_path(scope, :waitlist)} class="work-inline-link">{gettext("Все заявки")}</.link>
-              </:action>
-              <:rows :let={entries}>
-                <li :for={entry <- entries}>
-                  <time datetime={entry.starts_at}>{local_time(entry.starts_at, scope.branch)}</time>
-                  <div>
-                    <.link navigate={operation_path(scope, :waitlist, %{"entry" => entry.id, "day" => scope.day})} class="work-inline-link">
-                      {entry.customer}
-                    </.link>
-                    <p>{entry.service} {entry.performer_name}</p>
-                  </div>
-                </li>
-              </:rows>
-            </.panel>
-
-            <.panel
-              id="day-notifications" title={gettext("Служебные уведомления")} block="notifications"
-              result={@blocks[:notifications]} empty={gettext("Сегодня служебных уведомлений нет.")}
-            >
-              <:action>
-                <.link navigate={operation_path(scope, :notifications)} class="work-inline-link">
-                  {gettext("Все уведомления")}
-                </.link>
-              </:action>
-              <:rows :let={rows}>
-                <li :for={row <- rows}>
-                  <time datetime={row.date}>{local_time(row.date, scope.branch)}</time>
-                  <div>
-                    <.link navigate={operation_path(scope, :notifications, %{"record" => "#{row.source}:#{row.id}"})} class="work-inline-link">
-                      {DeliveryRegistry.event_label(row.event)}
-                    </.link>
-                    <p>{DeliveryRegistry.state(row.status)}</p>
-                  </div>
-                </li>
-              </:rows>
-            </.panel>
+          <div class="branch-day-heading">
+            <h2>{scope.branch.name}</h2>
           </div>
+          <.live_component :let={layout} module={RitmicaWeb.DashboardLayoutEditor}
+            id={"branch-day-layout-#{scope.branch.id}"} actor={@actor} org_id={scope.org.id} branch_id={scope.branch.id}
+            available_widgets={for key <- [:metrics, :visits, :groups, :waitlist], @blocks[key] != nil, do: Atom.to_string(key)}>
+            <div class="branch-day-grid">
+              <RitmicaWeb.BranchDayCards.card :for={widget <- layout.widgets}
+                widget={widget} blocks={@blocks} scope={scope} />
+            </div>
+          </.live_component>
         <% else %>
           <p class="work-alert" role="alert">
             {if @scope == :offline, do: gettext("Не удалось загрузить филиал."), else: gettext("Обзор дня недоступен.")}

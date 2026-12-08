@@ -33,7 +33,7 @@
 .staff-rich-editor .tiptap-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem; padding:.35rem; background:var(--surface); border-bottom:1px solid var(--border); }
 .staff-rich-editor .tiptap-toolbar-group,.staff-rich-editor .tiptap-button-group,.staff-rich-editor .tiptap-card-item-group { display:flex; align-items:center; gap:.125rem; }
 .staff-rich-editor .tiptap-toolbar [data-orientation="vertical"] { width:1px; height:1.25rem; background:var(--border); }
-.staff-rich-editor .tiptap-button { display:inline-grid; place-items:center; height:2rem; min-width:2rem; padding:.35rem; border:0; border-radius:.35rem; background:transparent; color:inherit; cursor:pointer; }
+.staff-rich-editor .tiptap-button { display:inline-grid; place-items:center; min-height:2rem; min-width:2rem; padding:.35rem; cursor:pointer; }
 .staff-rich-editor .tiptap-button svg { width:1.05rem; height:1.05rem; }
 .staff-rich-editor .tiptap-button:disabled { opacity:.35; cursor:default; }
 .staff-rich-editor .tiptap-button:is(:hover,[aria-pressed="true"],[aria-expanded="true"]):enabled { background:var(--hover); }

@@ -9,6 +9,57 @@ defmodule Ritmica.WorkplaceAnalyticsTest do
   alias Ritmica.Reports.{Analytics, Staff}
   alias Ritmica.Scheduling.{AttendanceSheet, Booking, Event, Session}
 
+  test "today counts only the current local day of each branch across midnight" do
+    s = studio("dashboard-midnight")
+    activate(s)
+    east = %{s | branch: add_branch(s)}
+    west_trainer = performer(s)
+    east_trainer = performer(east, "East")
+    shift(s, west_trainer)
+    shift(east, east_trainer)
+    book(s, west_trainer, s.customer.id, "west-today", ~T[10:00:00])
+    book(east, east_trainer, s.customer.id, "east-yesterday", ~T[10:00:00])
+
+    now = DateTime.new!(s.day, ~T[20:00:00], "Etc/UTC")
+    assert {:ok, result} = Reports.today(s.owner.id, s.org.id, now)
+    west_row = Enum.find(result.branches, &(&1.branch_id == s.branch.id))
+    east_row = Enum.find(result.branches, &(&1.branch_id == east.branch.id))
+    assert west_row.day == s.day
+    assert east_row.day == Date.add(s.day, 1)
+    assert west_row.visits == %{confirmed: 1}
+    assert east_row.visits == %{}
+    assert result.totals.visits == %{confirmed: 1}
+  end
+
+  test "next visit is the first available confirmed booking remaining today" do
+    s = studio("dashboard-next")
+    activate(s)
+    trainer = performer(s)
+    shift(s, trainer)
+
+    [_, held, moved, cancelled, first, later] =
+      for hour <- 9..14 do
+        book(s, trainer, s.customer.id, "visit-#{hour}", Time.new!(hour, 0, 0))
+      end
+
+    update(held, payment_hold: true)
+    update(later, rescheduled_from_id: moved.id)
+    update(cancelled, status: :cancelled)
+    tomorrow = %{s | day: Date.add(s.day, 1)}
+    shift(tomorrow, trainer)
+    book(tomorrow, trainer, s.customer.id, "tomorrow", ~T[10:00:00])
+
+    assert {:ok, %{branches: [row]}} =
+             Reports.today(s.owner.id, s.org.id, moment(s, ~T[09:30:00]))
+
+    assert row.next_visit == %{id: first.id, starts_at: first.starts_at}
+
+    assert {:ok, %{branches: [row]}} =
+             Reports.today(s.owner.id, s.org.id, moment(s, ~T[15:00:00]))
+
+    assert row.next_visit == nil
+  end
+
   test "comparison and daily series reconcile two local zones, transferred visits and refunds" do
     s = studio("analytics-series")
     activate(s, [:payments])

@@ -233,48 +233,42 @@
                       value={get_in(individual, ["branch_locations", key, "lon"])} />
                   </fieldset>
                 </RitmicaWeb.Disclosure.section>
-                <ol id="individual-booking-steps" class="admin-stack" phx-hook="BookingStepOrder">
+                <ol id="individual-booking-steps" class="order-list" phx-hook="BookingStepOrder">
                   <li :for={{step, position} <- Enum.with_index(if individual["format"] == "short", do: IndividualScenario.steps(), else: individual["order"])}
-                      id={"publication-order-#{step}"} data-step={step} draggable={to_string(individual["format"] != "short")} class="admin-card admin-stack">
-                    <div class="publication-step-row">
-                    <RitmicaWeb.Disclosure.section id={"publication-step-#{step}"} class="admin-detail">
-                      <:title>
-                        <span>{position + 1}. <strong>{individual["labels"][step]}</strong></span>
-                        <small class="work-hint">{step_choice(step, individual, @data.scenario_catalog)}</small>
-                      </:title>
-                      <.field name={"settings[individual][labels][#{step}]"}
-                        label={IndividualScenario.step_label(step)} value={individual["labels"][step]} maxlength="80" required phx-debounce="250" />
-                    <div :if={step == "service"} class="admin-form-grid">
-                      <.field name="settings[individual][service_mode]" label={gettext("Выбор услуги")} type="select"
-                        value={individual["service_mode"]}
-                        options={[{gettext("Клиент выбирает"), "choose"}, {gettext("Предложить услугу"), "suggest"}, {gettext("Зафиксировать и скрыть шаг"), "fixed"}]} />
-                      <.field name="settings[individual][service_id]" label={gettext("Услуга для предвыбора")} type="select"
-                        value={individual["service_id"]} options={link_options(@data.scenario_catalog, :service)} />
-                    </div>
-                    <div :if={step == "performer"} class="admin-form-grid">
-                      <.field name="settings[individual][performer_mode]" label={gettext("Выбор специалиста")} type="select"
-                        value={individual["performer_mode"]}
-                        options={[
-                          {gettext("Показывать «Любой специалист»"), "show_any"}, {gettext("Скрыть кнопку «Любой специалист»"), "hide_any"},
-                          {gettext("Автоматически выбрать «Любой»"), "auto_any"}, {gettext("Предложить специалиста"), "suggest"},
-                          {gettext("Зафиксировать и скрыть шаг"), "fixed"}
-                        ]} />
-                      <.field name="settings[individual][performer_id]" label={gettext("Специалист для предвыбора")} type="select"
-                        value={individual["performer_id"]} options={link_options(@data.scenario_catalog, :performer)} />
-                      <.field name="settings[individual][performer_caption]" label={gettext("Подпись под именем")} type="select"
-                        value={individual["performer_caption"]} options={[{gettext("Специализация"), "specialization"}, {gettext("Должность"), "position"}]} />
-                    </div>
-                    </RitmicaWeb.Disclosure.section>
-                    <div :if={individual["format"] != "short"} class="publication-step-buttons">
-                      <input type="hidden" name="settings[individual][order][]" value={step} />
-                      <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="move-booking-step"
-                        phx-value-step={step} phx-value-direction="up" disabled={position == 0}
-                        aria-label={gettext("Выше: %{value1}", value1: IndividualScenario.step_label(step))}>↑</SaladUI.Button.button>
-                      <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="move-booking-step"
-                        phx-value-step={step} phx-value-direction="down" disabled={position == 2}
-                        aria-label={gettext("Ниже: %{value1}", value1: IndividualScenario.step_label(step))}>↓</SaladUI.Button.button>
-                    </div>
-                    </div>
+                      id={"publication-order-#{step}"} data-step={step}>
+                    <SaladUI.Card.card class="order-card publication-step-row shadow-none">
+                      <RitmicaWeb.OrderGrip.grip :if={individual["format"] != "short"} data-step-grip
+                        label={gettext("Переместить шаг %{name}", name: individual["labels"][step])} />
+                      <RitmicaWeb.Disclosure.section id={"publication-step-#{step}"} class="admin-detail">
+                        <:title>
+                          <span>{position + 1}. <strong>{individual["labels"][step]}</strong></span>
+                          <small class="work-hint">{step_choice(step, individual, @data.scenario_catalog)}</small>
+                        </:title>
+                        <.field name={"settings[individual][labels][#{step}]"}
+                          label={IndividualScenario.step_label(step)} value={individual["labels"][step]} maxlength="80" required phx-debounce="250" />
+                        <div :if={step == "service"} class="admin-form-grid">
+                          <.field name="settings[individual][service_mode]" label={gettext("Выбор услуги")} type="select"
+                            value={individual["service_mode"]}
+                            options={[{gettext("Клиент выбирает"), "choose"}, {gettext("Предложить услугу"), "suggest"}, {gettext("Зафиксировать и скрыть шаг"), "fixed"}]} />
+                          <.field name="settings[individual][service_id]" label={gettext("Услуга для предвыбора")} type="select"
+                            value={individual["service_id"]} options={link_options(@data.scenario_catalog, :service)} />
+                        </div>
+                        <div :if={step == "performer"} class="admin-form-grid">
+                          <.field name="settings[individual][performer_mode]" label={gettext("Выбор специалиста")} type="select"
+                            value={individual["performer_mode"]}
+                            options={[
+                              {gettext("Показывать «Любой специалист»"), "show_any"}, {gettext("Скрыть кнопку «Любой специалист»"), "hide_any"},
+                              {gettext("Автоматически выбрать «Любой»"), "auto_any"}, {gettext("Предложить специалиста"), "suggest"},
+                              {gettext("Зафиксировать и скрыть шаг"), "fixed"}
+                            ]} />
+                          <.field name="settings[individual][performer_id]" label={gettext("Специалист для предвыбора")} type="select"
+                            value={individual["performer_id"]} options={link_options(@data.scenario_catalog, :performer)} />
+                          <.field name="settings[individual][performer_caption]" label={gettext("Подпись под именем")} type="select"
+                            value={individual["performer_caption"]} options={[{gettext("Специализация"), "specialization"}, {gettext("Должность"), "position"}]} />
+                        </div>
+                      </RitmicaWeb.Disclosure.section>
+                      <input :if={individual["format"] != "short"} type="hidden" name="settings[individual][order][]" value={step} />
+                    </SaladUI.Card.card>
                   </li>
                 </ol>
                 <input :for={step <- individual["order"]} :if={individual["format"] == "short"}

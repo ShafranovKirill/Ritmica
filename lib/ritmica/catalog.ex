@@ -4,7 +4,7 @@ defmodule Ritmica.Catalog do
   import Ecto.Query
 
   alias Ritmica.{Access, Audit, Repo}
-  alias Ritmica.Catalog.{Assignments, Category, Offering, Performer, Service}
+  alias Ritmica.Catalog.{Assignments, BranchSettings, Category, Offering, Performer, Service}
   alias Ritmica.Identity.Membership
   alias Ritmica.Organizations.{Branch, Organization}
 
@@ -164,16 +164,22 @@ defmodule Ritmica.Catalog do
   defp network_owned(%{owner_branch_id: nil}), do: :ok
   defp network_owned(_), do: {:error, :not_found}
 
-  def branch_categories(actor, org, branch) do
-    Access.run(actor, org, :edit_branch, fn member ->
+  defdelegate move_branch_category(actor, org, branch, source, target), to: BranchSettings
+  defdelegate set_branch_visibility(actor, org, branch, kind, id, visible), to: BranchSettings
+
+  def branch_categories(actor, org, branch, opts \\ []) do
+    permission = if opts[:include_hidden], do: :edit_branch, else: :catalog
+
+    Access.run(actor, org, permission, fn member ->
       with {:ok, _} <- Access.branch(member, branch) do
-        {:ok,
-         Repo.all(
-           from(c in Ritmica.Catalog.BranchScope.visible(Category, branch),
-             where: c.organization_id == ^org,
-             order_by: [asc_nulls_last: c.position, asc: c.id]
-           )
-         )}
+        query = BranchSettings.categories(org, branch)
+
+        query =
+          if opts[:include_hidden],
+            do: query,
+            else: where(query, [category_setting: pref], coalesce(pref.visible, true))
+
+        {:ok, Repo.all(query)}
       end
     end)
   end
@@ -256,33 +262,6 @@ defmodule Ritmica.Catalog do
       where: c.organization_id == ^org and is_nil(c.owner_branch_id),
       order_by: [asc_nulls_last: c.position, asc: c.id]
     )
-  end
-
-  def move_category(actor, org, source, target) do
-    Access.run_locked(actor, org, :network_catalog, "FOR NO KEY UPDATE", fn _ ->
-      ids = Repo.all(from(c in ordered_categories(org), select: c.id))
-
-      with true <- source in ids,
-           index when is_integer(index) <- Enum.find_index(ids, &(&1 == target)) do
-        ordered = ids |> List.delete(source) |> List.insert_at(index, source)
-
-        Repo.update_all(
-          from(c in Category,
-            where: c.organization_id == ^org and c.id in ^ordered,
-            update: [
-              set: [
-                position: fragment("array_position(?, ?)", type(^ordered, {:array, :id}), c.id)
-              ]
-            ]
-          ),
-          []
-        )
-
-        Audit.record(actor, org, "category.reordered", source)
-      else
-        _ -> {:error, :not_found}
-      end
-    end)
   end
 
   def list_services(actor, organization_id, opts \\ []) do
@@ -373,7 +352,7 @@ defmodule Ritmica.Catalog do
              on: a.service_id == s.id and a.organization_id == s.organization_id,
              where: s.organization_id == ^org and a.branch_id == ^branch.id and a.active == true,
              order_by: [s.name, s.id],
-             select_merge: %{photo_data: s.photo_data}
+             select_merge: %{photo_data: s.photo_data, branch_visible: a.visible}
            )
          )}
       end
@@ -444,9 +423,49 @@ defmodule Ritmica.Catalog do
         expected,
         online_editor?
       ) do
+    save_offering(
+      actor,
+      org,
+      branch,
+      performer,
+      service,
+      attrs,
+      expected,
+      online_editor?,
+      :branch
+    )
+  end
+
+  @doc false
+  def save_network_offering(actor, org, branch, performer, service, attrs, expected) do
+    save_offering(
+      actor,
+      org,
+      branch,
+      performer,
+      service,
+      attrs,
+      expected,
+      Map.has_key?(attrs, :public),
+      :network
+    )
+  end
+
+  defp save_offering(
+         actor,
+         org,
+         branch,
+         performer,
+         service,
+         attrs,
+         expected,
+         online_editor?,
+         scope
+       ) do
     # The lock order matches booking admission and entitlement changes.
     access = fn member ->
       with {:ok, _} <- Assignments.lock_branch(member, branch),
+           {:ok, _} <- branch_item(Service, org, if(scope == :branch, do: branch), service),
            true <- Assignments.assigned?(org, :performer, performer, branch),
            true <- Assignments.assigned?(org, :service, service, branch),
            offering <- %Offering{
@@ -471,9 +490,11 @@ defmodule Ritmica.Catalog do
       end
     end
 
+    permission = if scope == :network, do: :network_catalog, else: :edit_branch
+
     if online_editor?,
-      do: Access.run_in_block(actor, org, :edit_branch, :online_booking, access),
-      else: Access.run(actor, org, :edit_branch, access)
+      do: Access.run_in_block(actor, org, permission, :online_booking, access),
+      else: Access.run(actor, org, permission, access)
   end
 
   defp save_local_terms(nil, offering, attrs),
@@ -564,12 +585,15 @@ defmodule Ritmica.Catalog do
         on: service.organization_id == o.id and service.id == offer.service_id,
         left_join: category in Category,
         on: category.organization_id == o.id and category.id == service.category_id,
+        left_join: pref in "branch_category_settings",
+        on: pref.branch_id == offer.branch_id and pref.category_id == category.id,
         left_join: performer in Performer,
         on: performer.organization_id == o.id and performer.id == offer.performer_id,
         left_join: branch in Branch,
         on: branch.organization_id == o.id and branch.id == offer.branch_id,
         order_by: [
           asc: branch.id,
+          asc_nulls_last: pref.position,
           asc_nulls_last: category.position,
           asc: category.id,
           asc: service.id,

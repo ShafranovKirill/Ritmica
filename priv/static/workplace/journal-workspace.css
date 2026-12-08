@@ -30,7 +30,7 @@
   display:grid; gap:4px; position:absolute; top:calc(100% + 6px); left:0; z-index:10;
   min-width:12rem; width:max-content; max-width:min(20rem,90vw); max-height:72dvh; overflow-y:auto;
   padding:7px; background:var(--surface); color:var(--ink); border:1px solid var(--border);
-  border-radius:10px; box-shadow:0 8px 32px #14141e24; font-size:.86rem;
+  border-radius:10px; box-shadow:0 8px 32px var(--shadow-popover); font-size:.86rem;
 }
 .journal-pop-panel > a,.journal-pop-panel > form > .journal-control { padding:8px 9px; color:var(--ink); border-radius:6px; text-decoration:none; font-weight:500; }
 .journal-pop-panel > a:hover,.journal-pop-panel > a[aria-current] { background:var(--hover); }
@@ -127,7 +127,7 @@ button.journal-staff-heading:is(:hover,:focus-visible) { background:var(--hover)
   max-height:calc(100dvh - 1rem);
   overflow:auto; margin:4px 0; padding:6px; border:1px solid var(--border);
   border-radius:var(--radius); background:var(--surface); color:var(--ink);
-  box-shadow:0 6px 24px #15151920;
+  box-shadow:0 6px 24px var(--shadow-popover);
 }
 .journal-staff-actions { --journal-action-menu-width:21rem; position-area:bottom span-right; }
 .journal-action-group { display:grid; gap:2px; }
@@ -149,7 +149,7 @@ button.journal-staff-heading:is(:hover,:focus-visible) { background:var(--hover)
     display:grid; position:fixed; inset:auto; margin:0; width:max-content;
     max-width:min(13rem, calc(100vw - 4.5rem)); max-height:calc(100dvh - 8px); overflow:auto;
     padding:.3rem; background:var(--surface); color:var(--ink); border:1px solid var(--border);
-    border-radius:8px; box-shadow:0 8px 32px #14141e24;
+    border-radius:8px; box-shadow:0 8px 32px var(--shadow-popover);
   }
   .journal-rail-compact .work-sidebar .work-nav-label:popover-open {
     padding:.45rem .7rem; font-size:.875rem; line-height:1.35; font-weight:400;
@@ -202,7 +202,7 @@ button.journal-staff-heading:is(:hover,:focus-visible) { background:var(--hover)
 }
 
 dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min(28rem, calc(100vw - 2rem)); max-height: 90dvh; padding: 1.4rem; background: var(--surface); color: var(--ink); overflow: auto; white-space: normal; }
-.journal-sale-dialog::backdrop { background: rgb(16 24 40 / 48%); }
+.journal-sale-dialog::backdrop { background: var(--backdrop); }
 .sale-heading { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
 .sale-heading h2 { font-size: 1.2rem; margin: 0; }
 

@@ -140,7 +140,7 @@ defmodule RitmicaWeb.StaffScheduleDialog do
           <SaladUI.Label.label class="work-field"><span>{gettext("До")}</span><SaladUI.Input.input type="time" name={"#{@field}[#{index}][to]"} value={row["to"]} required
             aria-invalid={if index == @conflict, do: "true"}
             aria-describedby={if index == @conflict, do: "staff-shift-conflict"} /></SaladUI.Label.label>
-          <SaladUI.Button.button :if={@field == "breaks" || length(@rows) > 1} type="button" variant="ghost" class="ritmica-dialog-close workdays-remove"
+          <SaladUI.Button.button :if={@field == "breaks" || length(@rows) > 1} type="button" variant="outline" class="ritmica-dialog-close workdays-remove"
             aria-label={if @field == "breaks", do: gettext("Убрать перерыв"), else: gettext("Убрать интервал")}
             phx-click="remove_interval" phx-value-field={@field} phx-value-index={index} phx-target={@target}></SaladUI.Button.button>
         </div>

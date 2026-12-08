@@ -4,7 +4,7 @@
     id={"visit-comment-toast-#{@visit.id}"} kind="success">
     {@visit_notice}
     <:action :if={@undo_comment}>
-      <SaladUI.Button.button type="button" variant="ghost" phx-click="undo-comment"
+      <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" phx-click="undo-comment"
         phx-target={@myself} phx-value-token={@undo_comment.token}>
         {gettext("Отменить")}
       </SaladUI.Button.button>

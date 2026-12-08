@@ -98,7 +98,12 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     render_click(element(report, "#work-sidebar-nav .work-nav-children a", "Сводка организации"))
     assert_redirect(report, network_path)
-    assert {:ok, network, _} = live(conn, network_path)
+    assert {:ok, overview, _} = live(conn, network_path)
+    assert has_element?(overview, "#today-dashboard")
+    refute has_element?(overview, "#report-period")
+
+    analytics_path = ReportsLive.path(org, :network_analytics, branch, period)
+    assert {:ok, network, _} = live(conn, analytics_path)
     assert has_element?(network, "#report-period label[for=report-period-trigger]", "Период")
 
     assert has_element?(
@@ -138,8 +143,10 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     refute has_element?(network, "#report-branch-#{other.id}")
     assert render(element(network, "#report-network tfoot")) =~ "8,3 %"
     subset = Map.put(period, "branches", [to_string(branch)])
-    assert_patch(network, ReportsLive.path(org, :network_report, branch, subset))
-    assert {:ok, reloaded, _} = live(conn, ReportsLive.path(org, :network_report, branch, subset))
+    assert_patch(network, ReportsLive.path(org, :network_analytics, branch, subset))
+
+    assert {:ok, reloaded, _} =
+             live(conn, ReportsLive.path(org, :network_analytics, branch, subset))
 
     assert has_element?(
              reloaded,
@@ -148,7 +155,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     refute has_element?(reloaded, "#report-branch-#{other.id}")
 
-    assert has_element?(reloaded, ~s(#work-sidebar-nav a[aria-current=page]), "Сводка")
+    assert has_element?(reloaded, ~s(#work-sidebar-nav a[aria-current=page]), "Организация")
 
     assert has_element?(
              reloaded,
@@ -159,14 +166,14 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
       "/admin/organizations/#{org}/reports/network_report?" <> Plug.Conn.Query.encode(subset)
 
     assert {:ok, alias_view, _} = live(conn, legacy)
-    assert has_element?(alias_view, "#report-network tfoot", "8,3 %")
-    refute has_element?(alias_view, "#report-branch-#{other.id}")
+    assert has_element?(alias_view, "#today-dashboard")
+    refute has_element?(alias_view, "#report-period")
 
     assert render_submit(network, "filters", period) =~ "Выберите хотя бы один доступный филиал"
     assert has_element?(network, "#report-network tfoot", "8,3 %")
 
     render_submit(network, "filters", Map.put(period, "branches", ["all"]))
-    assert_patch(network, network_path)
+    assert_patch(network, analytics_path)
     assert has_element?(network, "#report-branch-#{other.id}")
 
     assert {:error, :not_found} =
@@ -189,12 +196,11 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     assert {:ok, %{branches: rows, totals: totals}} = Reports.network(actor, org, s.day, s.day)
     assert Enum.find(rows, &(&1.branch_id == other.id)).visits.cancelled == 1
-    assert {:ok, both, _} = live(conn, network_path)
+    assert {:ok, both, _} = live(conn, analytics_path)
     assert has_element?(both, "#report-branch-#{other.id} td:nth-child(3)", "1")
     assert totals.visits.cancelled == 2
     assert has_element?(both, "#report-network tfoot td:nth-child(3)", "2")
 
-    analytics_path = ReportsLive.path(org, :network_analytics, branch, period)
     staff_path = ReportsLive.path(org, :staff_analytics, branch, period)
     assert {:ok, analytics, _} = live(conn, analytics_path)
 

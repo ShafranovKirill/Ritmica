@@ -39,8 +39,10 @@ defmodule Ritmica.Catalog.ServiceStaff do
         _ -> nil
       end)
 
+    permission = if is_nil(branch), do: :network_catalog, else: :edit_branch
+
     with false <- nil in targets,
-         {:ok, member} <- Access.authorize(actor, org, :edit_branch) do
+         {:ok, member} <- Access.authorize(actor, org, permission) do
       targets
       |> Enum.uniq()
       |> Enum.sort()
@@ -67,15 +69,22 @@ defmodule Ritmica.Catalog.ServiceStaff do
   def save(actor, org, branch, %Service{organization_id: org, id: service_id}, rows)
       when is_list(rows) do
     Repo.transact(fn ->
-      with :ok <- lock_branches(actor, org, branch, rows),
-           {:ok, service} <- locked_service(org, service_id) do
+      permission = if is_nil(branch), do: :network_catalog, else: :edit_branch
+
+      with {:ok, _} <- Access.authorize(actor, org, permission),
+           :ok <- lock_branches(actor, org, branch, rows),
+           {:ok, %{owner_branch_id: ^branch} = service} <- locked_service(org, service_id) do
         Enum.reduce_while(rows, {:ok, service}, fn row, result ->
           case save_row(actor, org, branch, service, row) do
             {:ok, _} ->
               {:cont, result}
 
             {:error, %Ecto.Changeset{} = invalid} ->
-              fields = %{price_minor: :staff_price, duration_minutes: :staff_duration}
+              fields = %{
+                price_minor: :staff_price,
+                duration_minutes: :staff_duration,
+                currency: :staff_currency
+              }
 
               errors =
                 Enum.map(invalid.errors, fn {key, message} ->
@@ -88,6 +97,9 @@ defmodule Ritmica.Catalog.ServiceStaff do
               {:halt, error}
           end
         end)
+      else
+        {:ok, _} -> {:error, :not_found}
+        error -> error
       end
     end)
   end
@@ -122,6 +134,7 @@ defmodule Ritmica.Catalog.ServiceStaff do
     with true <- is_integer(target) and is_integer(performer),
          :ok <- ensure_network_assignment(actor, org, branch, target, service.id) do
       inherit? = row["price_minor"] in [nil, ""]
+      expected = if row["revision"] in [nil, "", "new"], do: :new, else: row["revision"]
 
       attrs = %{
         duration_minutes: row["duration_minutes"],
@@ -129,19 +142,35 @@ defmodule Ritmica.Catalog.ServiceStaff do
         inherits_price: inherit?
       }
 
-      attrs = if inherit?, do: Map.put(attrs, :currency, "RUB"), else: attrs
-      expected = if row["revision"] in [nil, "", "new"], do: :new, else: row["revision"]
+      attrs =
+        cond do
+          inherit? ->
+            Map.put(attrs, :currency, "RUB")
 
-      Catalog.save_branch_offering(
-        actor,
-        org,
-        target,
-        performer,
-        service.id,
-        attrs,
-        expected,
-        false
-      )
+          is_nil(branch) and Map.has_key?(row, "currency") ->
+            Map.put(attrs, :currency, row["currency"])
+
+          true ->
+            attrs
+        end
+
+      if is_nil(branch) do
+        attrs =
+          if Map.has_key?(row, "public"), do: Map.put(attrs, :public, row["public"]), else: attrs
+
+        Catalog.save_network_offering(actor, org, target, performer, service.id, attrs, expected)
+      else
+        Catalog.save_branch_offering(
+          actor,
+          org,
+          branch,
+          performer,
+          service.id,
+          attrs,
+          expected,
+          false
+        )
+      end
     else
       false -> {:error, :invalid_selection}
       error -> error

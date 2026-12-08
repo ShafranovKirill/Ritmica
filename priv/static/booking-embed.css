@@ -1,3 +1,4 @@
+@import "./booking-palette.css";
 @import "./workplace/dialog-close.css";
 @import "./workplace/focus-visibility.css";
 html.ritmica-booking-open { overflow: hidden; }
@@ -29,6 +30,8 @@ html.ritmica-booking-open { overflow: hidden; }
 [data-ritmica-corner="top-left"] > button { top: calc(1rem + var(--ritmica-offset, 0px)); }
 
 [data-ritmica-panel] dialog {
+  color: var(--booking-text);
+  background: var(--booking-surface);
   box-sizing: border-box;
   width: min(calc(100% - 1rem), 38rem);
   height: 100dvh;
@@ -41,7 +44,7 @@ html.ritmica-booking-open { overflow: hidden; }
 }
 
 [data-ritmica-panel="left"] dialog { margin: 0 auto 0 0; }
-[data-ritmica-panel] dialog::backdrop { background: rgb(0 0 0 / 48%); }
+[data-ritmica-panel] dialog::backdrop { background: var(--booking-scrim); }
 [data-ritmica-panel] dialog form { display: flex; justify-content: flex-end; }
 [data-ritmica-panel] dialog iframe {
   display: block;
@@ -59,13 +62,13 @@ html.ritmica-booking-open { overflow: hidden; }
 .ritmica-placement-preview {
   margin: 0;
   min-height: 100dvh;
-  background: #f5f6f8;
+  background: var(--booking-background);
 }
 
 .ritmica-placement-preview [data-ritmica-booking] > a {
   display: inline-block;
   margin: 1rem;
-  color: #18202a;
+  color: var(--booking-text);
   font: 1rem system-ui, sans-serif;
 }
 

@@ -91,7 +91,6 @@ export const ListButton = React.forwardRef<HTMLButtonElement, ListButtonProps>(
     return (
       <Button
         type="button"
-        data-style="ghost"
         data-active-state={isActive ? "on" : "off"}
         role="button"
         tabIndex={-1}

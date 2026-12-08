@@ -32,8 +32,8 @@
 .publication-images { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }
 .publication-crop-sample { max-width: 100%; }
 .publication-crop-sample.booking-embedded { width: min(390px, 100%); }
-.publication-preview-scroll { overflow: auto; padding: 1rem; background: #e8eaef; border: 1px solid #d5d9e3; border-radius: .75rem; }
-.publication-preview-device { margin-inline: auto; background: #fff; }
+.publication-preview-scroll { overflow: auto; padding: 1rem; background: var(--background); border: 1px solid var(--border); border-radius: .75rem; }
+.publication-preview-device { margin-inline: auto; background: var(--surface); }
 .publication-preview-device iframe { display: block; width: 100%; border: 0; }
 .publication-crop-wide .booking-photo img { object-position: var(--wide-x) var(--wide-y); transform: scale(var(--wide-zoom)); transform-origin: var(--wide-x) var(--wide-y); }
 
@@ -82,14 +82,11 @@
 .site-address-form { width:min(100%, 32rem); }
 .publication-save { align-items: center; z-index: 1; }
 .publication-save > .work-hint { margin-inline-end: auto; }
-#individual-booking-steps { list-style: none; padding: 0; gap: .5rem; }
-#individual-booking-steps > li { padding: .5rem; }
-.publication-step-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: .5rem; }
+.publication-step-row .order-grip { align-self: flex-start; }
+.publication-step-row .admin-detail { flex: 1; min-width: 0; }
 .publication-step-row summary { cursor: pointer; overflow-wrap: anywhere; padding-block: .25rem; }
 .publication-step-row summary small { display: block; margin-inline-start: 1rem; }
 .publication-step-row .work-disclosure-content > :is(.work-field, .admin-form-grid) { margin-top: .5rem; }
-.publication-step-buttons { display: flex; gap: .25rem; }
-.publication-step-buttons button { padding: .35rem; min-width: 2rem; }
 
 @media (min-width: 981px) {
   .publication-with-preview { grid-template-columns: minmax(0, 1.25fr) minmax(20rem, 1fr); }

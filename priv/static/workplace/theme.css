@@ -1,0 +1,57 @@
+:root {
+  color-scheme: light;
+  --background: #f7f7f8;
+  --surface: #fff;
+  --ink: #232329;
+  --muted: #65656e;
+  --border: #dedee3;
+  --hover: #eeeef1;
+  --primary: #484848;
+  --on-primary: #fff;
+  --primary-hover: var(--primary);
+  --accent: #eee;
+  --focus: var(--primary);
+  --error: #a12c3c;
+  --brand-burgundy: #48010c;
+  --brand-selected: color-mix(in srgb, var(--brand-burgundy) 78%, var(--muted));
+  --shadow-subtle: rgb(0 0 0 / 5%);
+  --shadow-popover: rgb(0 0 0 / 14%);
+  --shadow-dialog: rgb(0 0 0 / 24%);
+  --backdrop: rgb(0 0 0 / 48%);
+  --backdrop-subtle: rgb(0 0 0 / 12%);
+  --calendar-aqua: #9bded7;
+  --calendar-blue: #9fbff3;
+  --calendar-green: #94d4ae;
+  --calendar-sage: #abc3b2;
+  --calendar-gray: #bfc4ce;
+  --calendar-rose: #e6a3ab;
+  --calendar-sand: #efcb8d;
+  --calendar-sky: #a0c9df;
+  --calendar-lilac: #c9b0e1;
+  --calendar-mint: #a4d6bb;
+  --calendar-peach: #edc0a3;
+  --calendar-pink: #dfadc5;
+  --calendar-slate: #b4c0dc;
+  --logo-backplate: #fff;
+  --radius: 12px;
+  font: 15px/1.5 Inter, "Segoe UI", system-ui, sans-serif;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #18181c;
+  --surface: #232327;
+  --ink: #f5f4f4;
+  --muted: #b6b4bd;
+  --border: #404047;
+  --hover: #343439;
+  --shadow-subtle: rgb(0 0 0 / 18%);
+  --shadow-popover: rgb(0 0 0 / 32%);
+  --shadow-dialog: rgb(0 0 0 / 48%);
+  --backdrop: rgb(0 0 0 / 64%);
+  --backdrop-subtle: rgb(0 0 0 / 36%);
+  --primary-hover: #ddd;
+  --accent: #383838;
+  --focus: #bbb;
+  --error: #ff969d;
+}

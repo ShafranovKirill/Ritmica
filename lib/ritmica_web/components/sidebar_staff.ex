@@ -105,7 +105,7 @@ defmodule RitmicaWeb.SidebarStaff do
 
   defp action(assigns) do
     ~H"""
-    <SaladUI.Button.button type="button" variant="ghost" class="journal-action"
+    <SaladUI.Button.button type="button" variant="outline" class="journal-action"
       id={@id <> "-" <> @action} {%{popovertarget: @id <> "-menu", popovertargetaction: "hide"}}
       phx-click="open" phx-target={@target} phx-value-person={@person.id}
       phx-value-mode={@action} phx-value-day={@day} phx-value-trigger={@id}>

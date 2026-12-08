@@ -1,0 +1,217 @@
+defmodule RitmicaWeb.DashboardLayoutEditor do
+  @moduledoc false
+  use Phoenix.LiveComponent
+  use Gettext, backend: Ritmica.Gettext
+
+  alias Ritmica.Reports.{BranchOverviewLayout, DashboardLayout}
+  alias RitmicaWeb.WorkplaceControls
+
+  @impl true
+  def update(assigns, socket) do
+    branch = Map.get(assigns, :branch_id)
+
+    available =
+      if branch do
+        Enum.filter(BranchOverviewLayout.default().widgets, &(&1 in assigns.available_widgets))
+      else
+        DashboardLayout.catalog(:widgets)
+      end
+
+    scope = {assigns.actor, assigns.org_id, branch, available}
+    new_scope? = socket.assigns[:scope] != scope
+    socket = socket |> assign(assigns) |> assign(branch_id: branch, available: available)
+
+    if new_scope? do
+      case read_layout(socket.assigns) do
+        {:ok, layout} ->
+          {:ok, assign(socket, scope: scope, layout: layout, draft: nil, error: nil)}
+
+        {:error, _} ->
+          {:ok, assign(socket, scope: scope, layout: nil, draft: nil, error: nil)}
+      end
+    else
+      {:ok, socket}
+    end
+  end
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <section id={@id} class="dashboard-layout">
+      <%= if @layout do %>
+        <div class="dashboard-layout-toolbar">
+          <SaladUI.Button.button id={@id <> "-trigger"} type="button" class="work-button work-outline"
+            aria-haspopup="dialog" phx-click="edit" phx-target={@myself}>
+            {title(@branch_id)}
+          </SaladUI.Button.button>
+        </div>
+        {render_slot(@inner_block, visible_layout(@layout, @branch_id, @available))}
+        <WorkplaceControls.dialog :if={@draft} id={@id <> "-dialog"} phx-hook="GroupSheet"
+          data-return-focus={@id <> "-trigger"} class="work-card work-confirm studio-create-dialog dashboard-layout-dialog"
+          aria-labelledby={@id <> "-title"}>
+          <header class="studio-create-dialog-header">
+            <h2 id={@id <> "-title"}>{title(@branch_id)}</h2>
+            <SaladUI.Button.button type="button" variant="outline" class="ritmica-dialog-close" data-group-close
+              aria-label={gettext("Закрыть")} phx-click="cancel" phx-target={@myself}></SaladUI.Button.button>
+          </header>
+          <div class="dashboard-layout-sections">
+            <fieldset :for={{kind, heading} <- sections(@branch_id)} class="dashboard-layout-fieldset">
+              <legend>{heading}</legend>
+              <% selected = Map.fetch!(@draft, kind) %>
+              <div id={"#{@id}-order-#{kind}"} class="order-list" phx-hook="DashboardOrder" phx-target={@myself} data-kind={kind}>
+                <SaladUI.Card.card :for={item <- selected ++ (catalog(kind, assigns) -- selected)} id={"#{@id}-#{kind}-#{item}"} class="order-card dashboard-layout-row shadow-none" data-layout-item={item} data-enabled={to_string(item in selected)}>
+                  <RitmicaWeb.OrderGrip.grip :if={item in selected} data-layout-grip label={"#{gettext("Переместить")} · #{label(item)}"} />
+                  <SaladUI.Label.label class="dashboard-layout-choice">
+                    <SaladUI.Checkbox.checkbox value={item in selected} phx-click="toggle" phx-target={@myself}
+                      phx-value-kind={kind} phx-value-item={item} />
+                    {label(item)}
+                  </SaladUI.Label.label>
+                  <SaladUI.Button.button :if={item in selected && kind == :widgets && is_nil(@branch_id)} type="button" variant="outline" class="work-button work-outline dashboard-layout-width"
+                      phx-click="width" phx-target={@myself} phx-value-item={item}
+                      aria-label={"#{gettext("Половина ширины")} · #{label(item)}"} aria-pressed={to_string(item in @draft.compact_widgets)}>
+                      {if item in @draft.compact_widgets, do: gettext("Половина ширины"), else: gettext("Вся ширина")}
+                    </SaladUI.Button.button>
+                </SaladUI.Card.card>
+              </div>
+            </fieldset>
+          </div>
+          <p :if={@error} role="alert" class="work-alert work-alert-error">{@error}</p>
+          <footer class="dashboard-layout-footer">
+            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" phx-click="reset" phx-target={@myself}>
+              {gettext("По умолчанию")}
+            </SaladUI.Button.button>
+            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" phx-click="cancel" phx-target={@myself}>
+              {gettext("Отмена")}
+            </SaladUI.Button.button>
+            <SaladUI.Button.button type="button" class="work-button work-primary" phx-click="save" phx-target={@myself}>
+              {gettext("Сохранить")}
+            </SaladUI.Button.button>
+          </footer>
+        </WorkplaceControls.dialog>
+      <% end %>
+    </section>
+    """
+  end
+
+  @impl true
+  def handle_event("edit", _, %{assigns: a} = socket),
+    do: draft(socket, visible_layout(a.layout, a.branch_id, a.available))
+
+  def handle_event("cancel", _, socket), do: draft(socket, nil)
+  def handle_event(_, _, %{assigns: %{draft: nil}} = socket), do: {:noreply, socket}
+
+  def handle_event("reset", _, %{assigns: %{branch_id: id} = a} = socket) when not is_nil(id),
+    do: draft(socket, %{widgets: a.available})
+
+  def handle_event("reset", _, socket), do: draft(socket, DashboardLayout.default())
+
+  def handle_event("save", _, %{assigns: a} = socket) do
+    case save_layout(a) do
+      {:ok, layout} ->
+        draft(assign(socket, :layout, layout), nil)
+
+      {:error, {:layout_changed, latest}} ->
+        {:noreply,
+         assign(socket,
+           layout: latest,
+           draft: visible_layout(latest, a.branch_id, a.available),
+           error: gettext("Настройки изменились в другом окне. Загружена актуальная версия.")
+         )}
+
+      {:error, reason} ->
+        {:noreply, assign(socket, :error, error(reason))}
+    end
+  end
+
+  def handle_event("width", %{"item" => item}, %{assigns: %{draft: draft}} = socket) do
+    if is_nil(socket.assigns.branch_id) and item in draft.widgets do
+      draft(socket, Map.update!(draft, :compact_widgets, &change(&1, "toggle", item, %{})))
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event(event, %{"kind" => kind, "item" => item} = params, socket)
+      when kind in ["widgets", "shortcuts"] and event in ["toggle", "drop"] do
+    key = String.to_existing_atom(kind)
+
+    if item in catalog(key, socket.assigns) do
+      layout = Map.update!(socket.assigns.draft, key, &change(&1, event, item, params))
+      draft(socket, layout)
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event(_, _, socket), do: {:noreply, socket}
+
+  defp read_layout(%{branch_id: nil} = a), do: DashboardLayout.read(a.actor, a.org_id)
+  defp read_layout(a), do: BranchOverviewLayout.read(a.actor, a.org_id, a.branch_id)
+
+  defp save_layout(%{branch_id: nil} = a),
+    do: DashboardLayout.save(a.actor, a.org_id, a.layout, a.draft)
+
+  defp save_layout(%{draft: %{widgets: []}}), do: {:error, :empty_widgets}
+
+  defp save_layout(a) do
+    # Keep choices for temporarily unavailable modules until they are enabled again.
+    widgets = a.draft.widgets ++ (a.layout.widgets -- a.available)
+    BranchOverviewLayout.save(a.actor, a.org_id, a.branch_id, a.layout, %{widgets: widgets})
+  end
+
+  defp visible_layout(layout, nil, _available), do: layout
+
+  defp visible_layout(%{widgets: widgets}, _, available) do
+    case Enum.filter(widgets, &(&1 in available)) do
+      [] -> %{widgets: available}
+      visible -> %{widgets: visible}
+    end
+  end
+
+  defp catalog(:widgets, a), do: a.available
+  defp catalog(:shortcuts, %{branch_id: nil}), do: DashboardLayout.catalog(:shortcuts)
+  defp catalog(:shortcuts, _), do: []
+
+  defp title(nil), do: gettext("Настроить сводку")
+  defp title(_), do: gettext("Настроить обзор")
+
+  defp sections(nil),
+    do: [{:widgets, gettext("Блоки сводки")}, {:shortcuts, gettext("Быстрые переходы")}]
+
+  defp sections(_), do: [{:widgets, gettext("Блоки обзора")}]
+
+  defp draft(socket, value), do: {:noreply, assign(socket, draft: value, error: nil)}
+
+  defp change(selected, "toggle", item, _),
+    do: if(item in selected, do: List.delete(selected, item), else: selected ++ [item])
+
+  defp change(selected, "drop", item, %{"target" => target}) do
+    with true <- item in selected,
+         destination when is_integer(destination) <- Enum.find_index(selected, &(&1 == target)) do
+      selected |> List.delete(item) |> List.insert_at(destination, item)
+    else
+      _ -> selected
+    end
+  end
+
+  defp change(selected, _, _, _), do: selected
+
+  defp label("visits"), do: gettext("Индивидуальные визиты")
+  defp label("groups"), do: gettext("Групповые занятия")
+  defp label("waitlist"), do: gettext("Лист ожидания")
+  defp label("metrics"), do: gettext("Показатели дня")
+  defp label("statuses"), do: gettext("Визиты по статусам")
+  defp label("branches"), do: gettext("Филиалы")
+  defp label("shortcuts"), do: gettext("Быстрые переходы")
+  defp label("records"), do: gettext("Записи")
+  defp label("customers"), do: gettext("Клиенты")
+  defp label("team"), do: gettext("Команда")
+  defp label("analytics"), do: gettext("Аналитика")
+
+  defp error(:empty_widgets), do: gettext("Выберите хотя бы один блок.")
+
+  defp error(:empty_shortcuts),
+    do: gettext("Добавьте переход или скройте блок быстрых переходов.")
+
+  defp error(_), do: gettext("Не удалось сохранить настройки.")
+end

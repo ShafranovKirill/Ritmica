@@ -37,7 +37,7 @@ defmodule RitmicaWeb.JournalSales do
     ~H"""
     <div>
       <div class="journal-sales">
-        <SaladUI.Button.button id="journal-sale-trigger" type="button" variant="ghost"
+        <SaladUI.Button.button id="journal-sale-trigger" type="button" variant="outline"
           class="journal-control journal-icon-control" aria-label={gettext("Продажа")} data-tooltip={gettext("Продажа")}
           aria-controls="journal-sale-menu" {%{popovertarget: "journal-sale-menu"}}>
           <.journal_icon name="plus" />
@@ -45,7 +45,7 @@ defmodule RitmicaWeb.JournalSales do
         <SaladUI.Menu.menu id="journal-sale-menu" class="journal-action-menu" popover="auto"
           role="group" aria-label={gettext("Продажа")}>
           <SaladUI.Menu.menu_group class="journal-action-group">
-            <SaladUI.Button.button :for={{kind, label, icon} <- @items} type="button" variant="ghost"
+            <SaladUI.Button.button :for={{kind, label, icon} <- @items} type="button" variant="outline"
               class="journal-action" {%{popovertarget: "journal-sale-menu", popovertargetaction: "hide"}}
               phx-target={@myself} phx-click="open" phx-value-kind={kind}>
               <.journal_icon name={icon} /> <span>{label}</span>

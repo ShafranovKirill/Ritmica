@@ -61,7 +61,7 @@ defmodule RitmicaWeb.JournalComponents do
       <.link :for={{name, _icon, path} <- @links} navigate={path} class="journal-control">{name}</.link>
     </nav>
     <div :if={@links != []} class="journal-operations-more">
-      <SaladUI.Button.button type="button" variant="ghost" class="journal-control"
+      <SaladUI.Button.button type="button" variant="outline" class="journal-control"
         aria-controls="journal-operations-menu" {%{popovertarget: "journal-operations-menu"}}>
         {gettext("Ещё")}
       </SaladUI.Button.button>

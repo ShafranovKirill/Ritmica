@@ -59,7 +59,7 @@ defmodule Ritmica.WorkspaceCatalogTest do
     assert get(conn, RitmicaWeb.StaffAvatar.path(org, other_branch.id, person.id)).status == 404
   end
 
-  test "a shared edit and a local price change preserve the other branch and booked financial terms" do
+  test "a network edit of branch-specific terms preserves the other branch and booked financial terms" do
     s = studio("workspace-shared-terms")
     org = s.org.id
     owner = s.owner.id
@@ -103,17 +103,22 @@ defmodule Ritmica.WorkspaceCatalogTest do
     assert has_element?(network, "#service-edit-dialog #editor-service-#{s.service.id}")
 
     network
-    |> form("#editor-service-#{s.service.id}", %{"name" => "Общий пилатес"})
+    |> form("#editor-service-#{s.service.id}", %{
+      "name" => "Общий пилатес",
+      "staff" => %{"#{s.branch.id}-#{trainer.id}" => %{"price" => "1700"}}
+    })
     |> render_submit()
 
     assert {:ok, local, html} = live(conn, local_path)
     assert html =~ "Общий пилатес"
-    local |> form("#editor-offering-#{a_offer.id}", %{"price" => "1700"}) |> render_submit()
-    assert render(local) =~ "1700,00 RUB"
+    refute has_element?(local, "#editor-offering-#{a_offer.id}")
+    assert Repo.reload!(a_offer).price_minor == 170_000
+    {:ok, direct, _} = live(conn, local_path <> "&service=#{s.service.id}")
+    refute has_element?(direct, "#service-edit-dialog")
 
     assert {:ok, _, second_html} = live(conn, StudioLive.path(org, "services", second.id))
     assert second_html =~ "Общий пилатес"
-    assert second_html =~ "1800,00 RUB"
+    assert second_html =~ "Показывать в филиале"
     assert Repo.reload!(b_offer) == b_offer
 
     {:ok, [a_id]} =
@@ -148,6 +153,30 @@ defmodule Ritmica.WorkspaceCatalogTest do
               [%{share: %{amount_minor: ^price}, payment: %{kind: :cash, status: :succeeded}}]} =
                Payments.booking_details(owner, org, id)
     end
+
+    render_click(element(network, "#edit-service-#{s.service.id}"))
+    form_id = "#editor-service-#{s.service.id}"
+    row_key = "#{s.branch.id}-#{trainer.id}"
+
+    render_submit(
+      form(network, form_id, %{"staff" => %{row_key => %{"currency" => "EUR", "public" => false}}})
+    )
+
+    assert %{currency: "EUR", public: false} = Repo.reload!(a_offer)
+    assert Repo.reload!(b_offer) == b_offer
+
+    assert {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:payments])
+
+    {:ok, offline, _} =
+      live(conn, NetworkWorkspace.path(org, :services, second.id, %{"service" => s.service.id}))
+
+    refute has_element?(offline, form_id <> " input[role=switch][name$='[public]']")
+
+    render_submit(
+      form(offline, form_id, %{"staff" => %{"#{second.id}-#{trainer.id}" => %{"price" => "1950"}}})
+    )
+
+    assert %{price_minor: 195_000, public: true} = Repo.reload!(b_offer)
   end
 
   test "withdrawal requires a current review, removes only local availability and keeps source work accessible" do
@@ -300,7 +329,18 @@ defmodule Ritmica.WorkspaceCatalogTest do
     render_change(form(first, "#studio-service-filters", %{"location" => ""}))
     assert has_element?(first, "#edit-service-#{s.service.id}")
 
-    local = Repo.get_by!(Catalog.Offering, organization_id: org, branch_id: branch)
+    {:ok, local_service} =
+      Catalog.save_branch_item(
+        owner,
+        org,
+        branch,
+        Catalog.Service,
+        nil,
+        %{name: "Local offering", duration_minutes: 45},
+        :new
+      )
+
+    local = offer(%{s | service: local_service}, trainer, s.branch)
     assert {:ok, local_view, _} = live(conn, StudioLive.path(org, "services", branch))
     selector = "#editor-offering-#{local.id}"
     assert {:ok, _} = Organizations.set_blocks(s.operator.id, org, [])

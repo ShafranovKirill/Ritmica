@@ -35,8 +35,8 @@ defmodule RitmicaWeb.ReportWorkspace do
 
   def path(org, section, branch, params \\ %{})
 
-  def path(org, :network_report, branch, params),
-    do: NetworkWorkspace.path(org, :overview, branch, params)
+  def path(org, :network_report, branch, _params),
+    do: NetworkWorkspace.path(org, :overview, branch)
 
   def path(org, section, branch, params) when section in [:network_analytics, :staff_analytics],
     do: NetworkWorkspace.path(org, section, branch, params)
@@ -52,6 +52,8 @@ defmodule RitmicaWeb.ReportWorkspace do
 
   def navigation_sections(org),
     do: Enum.split_with(sections(org), &analytics_section?(elem(&1, 0)))
+
+  def navigation_params(_, :network_report, _), do: %{}
 
   def navigation_params(from, to, params) do
     cond do
@@ -214,6 +216,18 @@ defmodule RitmicaWeb.ReportWorkspace do
   rescue
     DBConnection.ConnectionError ->
       assign(socket, data: nil, load_error: gettext("Ошибка загрузки. Повторите запрос."))
+  end
+
+  def load(actor, %{section: :network_report} = context, _params, content) do
+    today = local_today(List.first(context.branches)) |> Date.to_iso8601()
+
+    data =
+      Map.merge(context, %{filters: %{"starts_on" => today, "ends_on" => today}, content: nil})
+
+    case content.(actor, data, %{}) do
+      {:ok, result} -> {%{data | content: result}, nil}
+      {:error, reason} -> {data, message(reason)}
+    end
   end
 
   def load(actor, context, params, content) do

@@ -1,0 +1,32 @@
+:root {
+  --success: #205334;
+  --success-surface: #e6f6ec;
+  --success-border: #c2e5cf;
+  --warning: #694712;
+  --warning-surface: #fcf3dd;
+  --warning-border: #eedeb5;
+  --error-surface: #fff0f2;
+  --error-border: #efcbd3;
+  --danger-fill: var(--error);
+  --danger-hover: #7e1f30;
+  --on-danger: #fff;
+  --status-confirmed: #688aad;
+  --status-completed: #548b71;
+  --status-no-show: #bc7959;
+}
+
+html[data-theme="dark"] {
+  --success: #b4ecc5;
+  --success-surface: #243c2f;
+  --success-border: #395840;
+  --warning: #f5dc9e;
+  --warning-surface: #3c3425;
+  --warning-border: #645536;
+  --error-surface: #40272c;
+  --error-border: #67404b;
+  --danger-fill: #9a3244;
+  --danger-hover: #ac3e53;
+  --status-confirmed: #89a9ca;
+  --status-completed: #78ad90;
+  --status-no-show: #d49574;
+}

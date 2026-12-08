@@ -26,6 +26,33 @@ defmodule Ritmica.Reports do
     end)
   end
 
+  def today(actor, org, now \\ DateTime.utc_now()) do
+    Ritmica.Reports.Analytics.snapshot(fn ->
+      Access.run_in_block(actor, org, :manage, :reports_and_payroll, fn member ->
+        branches =
+          for branch <- Repo.all(Access.branches(member)) do
+            day = Calendar.local_date(now, branch)
+            {_, midnight} = Calendar.bounds(day, branch)
+
+            branch_report(branch, Date.range(day, day))
+            |> Map.merge(%{day: day, next_visit: next_visit(branch, now, midnight)})
+          end
+
+        {:ok, %{branches: branches, totals: totals(branches)}}
+      end)
+    end)
+  end
+
+  defp next_visit(branch, now, midnight) do
+    from(b in counted(cohort(branch, now, midnight)),
+      where: b.status == :confirmed,
+      order_by: [asc: b.starts_at, asc: b.id],
+      limit: 1,
+      select: %{id: b.id, starts_at: b.starts_at}
+    )
+    |> Repo.one()
+  end
+
   def select_branches(branches, :all), do: {:ok, branches}
 
   def select_branches(branches, [_ | _] = ids) do

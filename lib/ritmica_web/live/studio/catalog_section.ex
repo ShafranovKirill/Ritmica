@@ -75,21 +75,41 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
   end
 
   def load_branch(_, _, nil, params) do
-    {:ok, Map.merge(filter([], [], params), %{performers: [], offerings: []})}
+    {:ok, Map.merge(filter([], [], params), %{local_services: [], performers: [], offerings: []})}
   end
 
   def load_branch(actor, org, branch, params) do
-    with {:ok, categories} <- Catalog.branch_categories(actor, org, branch.id),
+    with {:ok, categories} <-
+           Catalog.branch_categories(actor, org, branch.id, include_hidden: true),
          {:ok, services} <- Catalog.branch_service_definitions(actor, org, branch.id),
          {:ok, performers} <- Catalog.branch_performers(actor, org, branch.id),
          {:ok, offerings} <- Catalog.list_offerings(actor, org, branch.id) do
       {:ok,
        Map.merge(filter(services, categories, params), %{
+         local_services: Enum.filter(services, &(&1.owner_branch_id == branch.id)),
          performers: performers,
          staff: ServiceEditor.staff_rows(branch, performers, offerings, id(params["service"])),
          offerings: offerings
        })}
     end
+  end
+
+  attr(:kind, :string, required: true)
+  attr(:item, :map, required: true)
+
+  defp visibility(assigns) do
+    ~H"""
+    <SaladUI.Label.label class="service-toggle">
+      <RitmicaWeb.WorkplaceControls.checkbox
+        id={"visibility-#{@kind}-#{@item.id}"} name="visible" role="switch"
+        checked={@item.branch_visible}
+        aria-label={gettext("Показывать в филиале: %{name}", name: @item.name)}
+        phx-click="branch-visibility" phx-value-id={@item.id}
+        phx-value-visible={to_string(!@item.branch_visible)}
+      />
+      {gettext("Показывать в филиале")}
+    </SaladUI.Label.label>
+    """
   end
 
   defp filter(services, categories, params) do
@@ -274,7 +294,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
       else: Catalog.create_service(actor, org, params)
   end
 
-  defp save_offering(actor, org, branch, offering, params, online?) do
+  defp save_offering(actor, data, offering, params, online?) do
     online? = online? or params["online_editor"] == "true"
 
     {performer, service} =
@@ -283,7 +303,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
         else: {id(params["performer_id"]), id(params["service_id"])}
 
     with {:ok, price} <- ServiceEditor.price_minor(params["price"]),
-         true <- is_integer(performer) and is_integer(service) do
+         true <- is_integer(performer) and Enum.any?(data.local_services, &(&1.id == service)) do
       attrs = %{
         currency: params["currency"],
         price_minor: price,
@@ -297,8 +317,8 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
 
       Catalog.save_branch_offering(
         actor,
-        org.id,
-        branch,
+        data.org.id,
+        data.branch.id,
         performer,
         service,
         attrs,

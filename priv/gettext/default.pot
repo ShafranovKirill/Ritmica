@@ -12242,3 +12242,124 @@ msgstr ""
 
 msgid "Обычная панель"
 msgstr ""
+
+msgid "Блоки сводки"
+msgstr ""
+
+msgid "Быстрые переходы"
+msgstr ""
+
+msgid "Выберите хотя бы один блок сводки."
+msgstr ""
+
+msgid "Выручка за визиты"
+msgstr ""
+
+msgid "Выше"
+msgstr ""
+
+msgid "Добавьте переход или скройте блок быстрых переходов."
+msgstr ""
+
+msgid "Журнал филиала %{name}"
+msgstr ""
+
+msgid "На сегодня записей нет."
+msgstr ""
+
+msgid "Настроить сводку"
+msgstr ""
+
+msgid "Настройки изменились в другом окне. Загружена актуальная версия."
+msgstr ""
+
+msgid "Не удалось сохранить настройки сводки."
+msgstr ""
+
+msgid "Ниже"
+msgstr ""
+
+msgid "Показатели дня"
+msgstr ""
+
+msgid "Показатели филиалов"
+msgstr ""
+
+msgid "Сводка за сегодня"
+msgstr ""
+
+msgid "Ближайшая запись"
+msgstr ""
+
+msgid "Нет записей впереди"
+msgstr ""
+
+msgid "Половина ширины"
+msgstr ""
+
+msgid "Вся ширина"
+msgstr ""
+
+msgid "Переместить"
+msgstr ""
+
+msgid "Без отметки о приходе"
+msgstr ""
+
+msgid "Ближайшие визиты"
+msgstr ""
+
+msgid "Блоки обзора"
+msgstr ""
+
+msgid "Всего без отмен"
+msgstr ""
+
+msgid "Занято мест"
+msgstr ""
+
+msgid "Заявка клиента"
+msgstr ""
+
+msgid "Индивидуальные визиты за сегодня"
+msgstr ""
+
+msgid "На сегодня нет предстоящих визитов и записей без отметки о приходе."
+msgstr ""
+
+msgid "Настроить обзор"
+msgstr ""
+
+msgid "Открыть визит %{name} в %{time}"
+msgstr ""
+
+msgid "Пора отметить приход"
+msgstr ""
+
+msgid "Предстоят"
+msgstr ""
+
+msgid "Пришли"
+msgstr ""
+
+msgid "Выберите хотя бы один блок."
+msgstr ""
+
+msgid "Не удалось сохранить настройки."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "Переместить шаг %{name}"
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "Показывать в филиале: %{name}"
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "Показывать в филиале"
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "Категория скрыта в филиале"
+msgstr ""

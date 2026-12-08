@@ -22,7 +22,7 @@ defmodule RitmicaWeb.ReportsLive do
   defdelegate path(org, section, branch, params \\ %{}), to: ReportWorkspace
 
   @impl true
-  def mount(_, _, socket), do: {:ok, socket}
+  def mount(_, _, socket), do: {:ok, assign(socket, :day_timer, nil)}
 
   @impl true
   def handle_params(params, _, socket) do
@@ -38,12 +38,44 @@ defmodule RitmicaWeb.ReportsLive do
           params
       end
 
-    {:noreply, socket |> assign(params: params) |> reset() |> refresh(&load/3)}
+    params =
+      if params["section"] == "network_report",
+        do: Map.take(params, ~w(org section branch)),
+        else: params
+
+    {:noreply, socket |> assign(params: params) |> refresh_screen()}
   end
 
   @impl true
   def handle_info(:workplace_access_changed, socket),
-    do: {:noreply, socket |> reset() |> refresh(&load/3)}
+    do: {:noreply, refresh_screen(socket)}
+
+  def handle_info({:timeout, timer, :refresh_today}, %{assigns: %{day_timer: timer}} = socket),
+    do: {:noreply, refresh_screen(socket)}
+
+  def handle_info({:timeout, _, :refresh_today}, socket), do: {:noreply, socket}
+
+  defp refresh_screen(socket) do
+    if socket.assigns.day_timer, do: Process.cancel_timer(socket.assigns.day_timer)
+    socket = socket |> reset() |> refresh(&load/3)
+    assign(socket, :day_timer, day_timer(socket))
+  end
+
+  defp day_timer(
+         %{assigns: %{data: %{section: :network_report, content: %{branches: rows}}}} = socket
+       ) do
+    if connected?(socket) && rows != [] do
+      next_day =
+        rows
+        |> Enum.map(fn row -> Ritmica.Scheduling.Calendar.bounds(row.day, row) |> elem(1) end)
+        |> Enum.min(DateTime)
+
+      delay = max(DateTime.diff(next_day, DateTime.utc_now(), :millisecond) + 1, 1)
+      :erlang.start_timer(min(delay, :timer.minutes(1)), self(), :refresh_today)
+    end
+  end
+
+  defp day_timer(_), do: nil
 
   @impl true
   def handle_event(event, params, socket),
@@ -52,6 +84,9 @@ defmodule RitmicaWeb.ReportsLive do
   defp reset(socket), do: assign(socket, draft: %{}, error: nil)
 
   defp load(actor, context, params), do: ReportWorkspace.load(actor, context, params, &content/3)
+
+  defp content(actor, %{section: :network_report, org: org}, _params),
+    do: Ritmica.Reports.today(actor, org.id)
 
   defp content(actor, %{section: :staff_analytics} = data, params) do
     performer = params["performer"]
@@ -71,7 +106,7 @@ defmodule RitmicaWeb.ReportsLive do
           :branch_report ->
             {:branch, branch.id}
 
-          section when section in [:network_report, :network_analytics] ->
+          :network_analytics ->
             {:network, selected_ids(data, params)}
         end
 
@@ -79,6 +114,8 @@ defmodule RitmicaWeb.ReportsLive do
       Analytics.read(actor, org.id, scope, start, stop, filters)
     end
   end
+
+  defp command(_, _, socket, %{section: :network_report}), do: socket
 
   defp command("filters", params, socket, context), do: filters(params, socket, context)
 

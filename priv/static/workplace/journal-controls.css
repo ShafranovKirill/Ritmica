@@ -4,7 +4,7 @@
 .journal-more { position:relative; }
 .journal-more summary { list-style:none; }
 .journal-more summary::-webkit-details-marker { display:none; }
-.journal-more nav { position:absolute; z-index:5; right:0; top:calc(100% + .35rem); width:max-content; display:grid; gap:.2rem; padding:.3rem; box-shadow:0 6px 20px #0002; }
+.journal-more nav { position:absolute; z-index:5; right:0; top:calc(100% + .35rem); width:max-content; display:grid; gap:.2rem; padding:.3rem; box-shadow:0 6px 20px var(--shadow-popover); }
 .journal-more nav a { width:100%; justify-content:flex-start; border:0; box-shadow:none; }
 .journal-calendar .ec { --ec-day-bg-color:var(--hover); --ec-today-bg-color:var(--hover); }
 @media (max-width:760px) {

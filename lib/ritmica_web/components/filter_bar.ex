@@ -100,7 +100,7 @@ defmodule RitmicaWeb.FilterBar do
       data-empty-label={gettext("Весь период")}>
       <label id={@id <> "-label"} for={@id <> "-trigger"}>{gettext("Период")}</label>
       <SaladUI.Popover.popover_trigger target={@panel_id}>
-        <SaladUI.Button.button id={@id <> "-trigger"} type="button" class="work-filter-period-trigger" variant="ghost"
+        <SaladUI.Button.button id={@id <> "-trigger"} type="button" class="work-filter-period-trigger" variant="outline"
           data-period-trigger aria-labelledby={@id <> "-label " <> @id <> "-value"} aria-expanded="false" aria-controls={@panel_id}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
             <use href="/work-assets/vendor/lucide.svg#calendar-days" />
@@ -115,12 +115,12 @@ defmodule RitmicaWeb.FilterBar do
         class="work-filter-period-panel" data-period-panel
         data-period-open={JS.set_attribute({"data-state", "open"})}
         data-period-close={JS.set_attribute({"data-state", "closed"})}>
-        <SaladUI.Button.button :for={{label, from, to} <- @presets} type="button" variant="ghost" class="work-filter-period-option"
+        <SaladUI.Button.button :for={{label, from, to} <- @presets} type="button" variant="outline" class="work-filter-period-option"
           data-period-from={from} data-period-to={to} aria-pressed={to_string(@from == from and @to == to)}>
           {label}
         </SaladUI.Button.button>
         <div>
-          <SaladUI.Button.button type="button" variant="ghost" class="work-filter-period-option"
+          <SaladUI.Button.button type="button" variant="outline" class="work-filter-period-option"
             data-period-custom-toggle aria-expanded="false" aria-controls={@id <> "-custom"}>
             {gettext("За период")}
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
@@ -138,7 +138,7 @@ defmodule RitmicaWeb.FilterBar do
             </SaladUI.Button.button>
           </div>
         </div>
-        <SaladUI.Button.button :if={!@required} type="button" variant="ghost" class="work-filter-period-option"
+        <SaladUI.Button.button :if={!@required} type="button" variant="outline" class="work-filter-period-option"
           data-period-from="" data-period-to="" aria-pressed={to_string(@from == "" and @to == "")}>
           {gettext("Весь период")}
         </SaladUI.Button.button>

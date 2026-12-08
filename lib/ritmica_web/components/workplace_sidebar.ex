@@ -94,7 +94,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
           <img :if={@operator} src="/work-assets/brand/ritmica-graphite-wordmark.svg" alt="" width="137" height="32" />
           <img :if={!@operator} src="/work-assets/brand/ritmica-graphite.svg" alt="" width="32" height="32" />
         </.link>
-        <SaladUI.Button.button type="button" variant="ghost" class="work-sidebar-toggle work-menu-toggle" data-sidebar-toggle aria-controls="work-sidebar-nav"
+        <SaladUI.Button.button type="button" variant="outline" class="work-sidebar-toggle work-menu-toggle" data-sidebar-toggle aria-controls="work-sidebar-nav"
           aria-label={gettext("Развернуть или свернуть меню")} aria-expanded="false" data-tooltip={gettext("Развернуть или свернуть меню")}>
           <.icon name="panel-left" />
         </SaladUI.Button.button>
@@ -296,7 +296,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
 
     ~H"""
     <div class="work-sidebar-footer">
-      <SaladUI.Button.button type="button" variant="ghost" class="work-account-trigger" aria-label={gettext("Аккаунт: ") <> @profile.name}
+      <SaladUI.Button.button type="button" variant="outline" class="work-account-trigger" aria-label={gettext("Аккаунт: ") <> @profile.name}
         aria-controls="work-account-menu" {%{popovertarget: "work-account-menu"}}>
         <.account_avatar profile={@profile} />
         <span class="work-nav-label">{@profile.name}</span>
@@ -343,7 +343,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   def rail_toggle(assigns) do
     ~H"""
     <ritmica-rail-toggle>
-      <SaladUI.Button.button type="button" variant="ghost" class="work-menu-toggle"
+      <SaladUI.Button.button type="button" variant="outline" class="work-menu-toggle"
         data-journal-rail aria-controls="work-sidebar-nav" aria-expanded="true"
         aria-label={gettext("Свернуть или развернуть меню")} data-tooltip={gettext("Боковое меню")}>
         <.icon name="panel-left" />

@@ -68,7 +68,7 @@ defmodule RitmicaWeb.StudioLive.ServiceEditor do
       {key, %{"selected" => "true"} = row} ->
         price = if row["price"] not in ["", nil], do: minor(row["price"])
 
-        if changed_staff?(existing[key], price, row["duration_minutes"]),
+        if changed_staff?(existing[key], price, row),
           do: [Map.put(row, "price_minor", price)],
           else: []
 
@@ -79,9 +79,11 @@ defmodule RitmicaWeb.StudioLive.ServiceEditor do
 
   defp changed_staff?(nil, _, _), do: true
 
-  defp changed_staff?(offer, price, duration) do
+  defp changed_staff?(offer, price, row) do
     price != if(!offer.inherits_price, do: offer.price_minor) or
-      to_string(offer.duration_minutes) != to_string(duration)
+      to_string(offer.duration_minutes) != to_string(row["duration_minutes"]) or
+      (is_integer(price) and Map.get(row, "currency", offer.currency) != offer.currency) or
+      Map.get(row, "public", to_string(offer.public)) != to_string(offer.public)
   end
 
   def attributes(params) do

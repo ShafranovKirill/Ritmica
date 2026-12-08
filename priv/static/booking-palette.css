@@ -1,0 +1,38 @@
+:where(.booking-body, .booking-page-preview, .ritmica-placement-preview, [data-ritmica-panel]) {
+  --booking-background: #f5f6f8;
+  --booking-surface: #fff;
+  --booking-field: #f5f6f8;
+  --booking-text: #18202a;
+  --booking-muted: #505d6b;
+  --booking-border: #d7dce3;
+  --booking-control-border: #818d9c;
+  --booking-focus: #2457c5;
+  --booking-error: #a12036;
+  --booking-success: #23804c;
+  --booking-shadow: rgb(0 0 0 / 18%);
+  --booking-accent: #2457c5;
+  --booking-accent-ink: #fff;
+  --booking-button: var(--booking-accent);
+  --booking-button-ink: var(--booking-accent-ink);
+  --booking-selection: var(--booking-accent);
+  --booking-selection-ink: var(--booking-accent-ink);
+  --booking-soft: color-mix(in srgb, var(--booking-accent) 9%, var(--booking-surface));
+  --booking-scrim: rgb(0 0 0 / 48%);
+}
+
+:is(.booking-body, .booking-page-preview).booking-dark,
+[data-ritmica-panel][data-ritmica-theme="dark"],
+.ritmica-placement-preview:has([data-ritmica-theme="dark"]) {
+  --booking-background: #15191f;
+  --booking-surface: #222830;
+  --booking-field: #1b2027;
+  --booking-text: #f5f6f8;
+  --booking-muted: #c4ccd6;
+  --booking-border: #454f5e;
+  --booking-control-border: #8290a1;
+  --booking-focus: #a8c8ff;
+  --booking-error: #ffb1b1;
+  --booking-success: #9adead;
+  --booking-shadow: rgb(0 0 0 / 36%);
+  color-scheme: dark;
+}

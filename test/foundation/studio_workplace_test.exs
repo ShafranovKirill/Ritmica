@@ -970,13 +970,25 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert has_element?(categories_view, "#category-order strong", "Подготовка")
     first = List.first(elem(Ritmica.Catalog.list_categories(s.owner.id, org), 1))
 
-    render_click(categories_view, "move-category", %{
-      "source" => to_string(category.id),
-      "target" => to_string(first.id)
-    })
+    refute has_element?(categories_view, "[data-category-grip]")
+    move = %{"source" => to_string(category.id), "target" => to_string(first.id)}
+    render_click(categories_view, "move-category", move)
+    assert {:ok, [^first | _]} = Ritmica.Catalog.list_categories(s.owner.id, org)
+    {:ok, local_categories, _} = live(conn, "#{root}/categories?branch=#{branch}")
+    assert has_element?(local_categories, "#category-#{category.id} [data-category-grip]")
+    render_hook(element(local_categories, "#category-order"), "move-category", move)
 
-    assert {:ok, [moved | _]} = Ritmica.Catalog.list_categories(s.owner.id, org)
-    assert moved.id == category.id
+    assert has_element?(
+             local_categories,
+             "#category-order > li:first-child#category-#{category.id}"
+           )
+
+    assert {:ok, [^first | _]} = Ritmica.Catalog.list_categories(s.owner.id, org)
+    visibility = "#visibility-category-#{category.id}"
+    render_click(element(local_categories, visibility))
+    refute has_element?(local_categories, visibility <> "[checked]")
+    render_click(element(local_categories, visibility))
+    assert has_element?(local_categories, visibility <> "[checked]")
     assert {:ok, service_view, _} = live(conn, "/admin/organizations/#{org}/network/services")
 
     assert has_element?(
@@ -1025,14 +1037,20 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert {:ok, services, _} = live(conn, "#{root}/services")
 
-    payload = %{
-      "service_id" => to_string(s.service.id),
-      "price" => "1250,50",
-      "currency" => "RUB"
-    }
+    refute has_element?(services, "#editor-offering-new")
+    visibility = "#visibility-service-#{s.service.id}"
+    render_click(element(services, visibility))
+    refute has_element?(services, visibility <> "[checked]")
+    render_click(element(services, visibility))
+    assert has_element?(services, visibility <> "[checked]")
 
-    services |> form("#editor-offering-new", payload) |> render_submit()
-    assert render(services) =~ "1250,50 RUB"
+    render_click(element(service_view, "#edit-service-#{s.service.id}"))
+    key = "#{branch}-#{trainer.id}"
+    render_change(form(service_view, assignment, %{"staff_picker" => key}))
+    render_submit(form(service_view, assignment, %{"staff" => %{key => %{"price" => "1250,50"}}}))
+
+    assert %{price_minor: 125_050} =
+             Repo.get_by!(Ritmica.Catalog.Offering, service_id: s.service.id)
 
     assert {:ok, schedule, _} = live(conn, "#{root}/schedule?day=#{s.day}")
 
@@ -1064,17 +1082,41 @@ defmodule Ritmica.StudioWorkplaceTest do
     s = studio("offer-isolation")
     trainer = performer(s)
 
-    {:ok, second} =
-      Ritmica.Catalog.create_service(s.owner.id, s.org.id, %{
-        category_id: s.service.category_id,
-        name: "Stretching",
-        duration_minutes: 30
-      })
+    [first, other] =
+      for name <- ["Pilates local", "Stretching local"] do
+        {:ok, local_service} =
+          Ritmica.Catalog.save_branch_item(
+            s.owner.id,
+            s.org.id,
+            s.branch.id,
+            Ritmica.Catalog.Service,
+            nil,
+            %{name: name, duration_minutes: 30},
+            :new
+          )
 
-    other = offer(%{s | service: second}, trainer, s.branch, %{price_minor: 200_000})
-    first = Repo.get_by!(Ritmica.Catalog.Offering, service_id: s.service.id)
+        offer(%{s | service: local_service}, trainer, s.branch)
+      end
+
     root = "/admin/organizations/#{s.org.id}/settings/services"
     {:ok, view, _} = live(staff_conn(s.owner, "offer-isolation@example.test"), root)
+
+    shared = Repo.get_by!(Ritmica.Catalog.Offering, service_id: s.service.id)
+    refute has_element?(view, "#editor-offering-#{shared.id}")
+
+    refute has_element?(
+             view,
+             "#editor-offering-new [name=service_id] option[value='#{s.service.id}']"
+           )
+
+    render_submit(element(view, "#editor-offering-new"), %{
+      "service_id" => to_string(s.service.id),
+      "performer_id" => to_string(trainer.id),
+      "price" => "3000",
+      "currency" => "RUB"
+    })
+
+    assert Repo.reload!(shared) == shared
 
     first_form = "#editor-offering-#{first.id}"
     second_form = "#editor-offering-#{other.id}"

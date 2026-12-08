@@ -48,3 +48,59 @@
 .report-chart circle { fill: currentColor; }
 .report-chart-range { display: flex; justify-content: space-between; }
 .report-main .report-table:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+.today-dashboard { position:relative; min-width:0; }
+.today-dashboard .dashboard-layout { grid-template-columns:minmax(0,1fr); }
+.today-sections { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.today-widget { grid-column:1 / -1; }
+.today-widget-half { grid-column:span 1; }
+.today-widget-half > .today-card { height:100%; }
+.today-widget-half .today-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.today-branch-day { display:block; font-size:.8rem; color:var(--muted); }
+.today-sections > div { min-width:0; }
+.today-dashboard .dashboard-layout-toolbar { margin-top:-2.7rem; }
+.today-dashboard .today-date { min-height:2.4rem; margin-bottom:.3rem; padding-inline-end:10rem; }
+.today-date, .today-shortcuts, .today-metric dt, .today-status-list dt { display:flex; align-items:center; gap:.55rem; }
+.today-date { color:var(--ink); font-weight:650; margin-bottom:.8rem; }
+.today-date time { color:var(--muted); font-weight:400; font-variant-numeric:tabular-nums; }
+.today-icon { flex:none; width:1.15rem; height:1.15rem; fill:none; stroke:currentColor; stroke-width:1.7; }
+.today-sections { display:grid; gap:1rem; margin-top:.8rem; }
+.today-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.8rem; margin:0; }
+.today-metric,.today-card { min-width:0; padding:1.15rem; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); }
+.today-metric dt { color:var(--muted); font-size:.9rem; }
+.today-metric dd { margin:.65rem 0 0; color:var(--ink); font-size:clamp(1.3rem,2.4vw,2.25rem); font-weight:650; line-height:1.2; letter-spacing:-.03em; overflow-wrap:anywhere; }
+.today-card h2 { margin:0 0 1rem; font-size:1.05rem; }
+.today-status-track { display:flex; gap:2px; height:.65rem; overflow:hidden; border-radius:1rem; margin-bottom:1rem; }
+.today-status-track span,.today-status-list i { background:var(--muted); }
+.today-status-track [data-status=confirmed],.today-status-list [data-status=confirmed] { background:var(--status-confirmed); }
+.today-status-track [data-status=completed],.today-status-list [data-status=completed] { background:var(--status-completed); }
+.today-status-track [data-status=no_show],.today-status-list [data-status=no_show] { background:var(--status-no-show); }
+.today-status-list { display:flex; flex-wrap:wrap; gap:.7rem 2rem; margin:0; }
+.today-status-list div { display:flex; align-items:center; gap:.55rem; }
+.today-status-list dt { color:var(--muted); }
+.today-status-list dd { margin:0; font-weight:650; }
+.today-status-list i { width:.55rem; height:.55rem; border-radius:50%; }
+.today-table { border-collapse:collapse; width:100%; text-align:start; font-variant-numeric:tabular-nums; }
+.today-table :is(td,th) { text-align:start; padding:.7rem .5rem; border-bottom:1px solid var(--border); }
+.today-table th { font-weight:600; }
+.today-table thead th { color:var(--muted); font-size:.85rem; }
+.today-table tbody tr:last-child > * { border-bottom:0; }
+.today-shortcuts { flex-wrap:wrap; }
+@media (max-width:900px) { .today-widget-half { grid-column:1 / -1; } .today-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:600px) {
+  .today-metric,.today-card { padding:.85rem; }
+  .today-metrics,.today-sections { gap:.6rem; }
+  .today-status-list { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; font-size:.85rem; }
+  .today-table { min-width:32rem; }
+}
+@media (max-width:600px) {
+  .today-table { min-width:0; }
+  .today-table,.today-table tbody { display:block; }
+  .today-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .today-table tbody tr { display:grid; gap:.3rem; padding:.75rem 0; }
+  .today-table tbody tr + tr { border-top:1px solid var(--border); }
+  .today-table tbody :is(td,th) { padding:0; border:0; }
+  .today-table td[data-label] { display:flex; justify-content:space-between; gap:.75rem; }
+  .today-table td[data-label]::before { content:attr(data-label); color:var(--muted); }
+  .today-table td:last-child { padding-top:.35rem; }
+}

@@ -40,14 +40,15 @@
                 phx-click="status" phx-value-status={k} phx-target={@myself}><.glyph name={icon} />{label}</SaladUI.Button.button>
             </div>
             <.field name="entry[service_query]" label={gettext("Поиск по услугам")} value={@form["service_query"]} phx-debounce="150" />
-            <RitmicaWeb.Disclosure.section :for={{category, items} <- grouped_services(assigns)} id={"appointment-category-#{Base.url_encode64(category, padding: false)}"} open class="appointment-service-group">
-              <:title>{category}</:title>
+            <% groups = grouped_services(assigns) %>
+            <RitmicaWeb.Disclosure.section :for={{category, items} <- groups} id={"appointment-category-#{category.id || "other"}"} open class="appointment-service-group">
+              <:title>{category.name}</:title>
               <SaladUI.Label.label :for={{service, offer} <- items} class="booking-option">
                 <RitmicaWeb.WorkplaceControls.input type="radio" name="entry[service]" value={service.id} checked={@form["service"] == to_string(service.id)} />
                 <span><strong>{service.name}</strong><small>{duration_label(service.duration_minutes)}</small></span><span class="booking-price">{booking_price(offer.price_minor, offer.currency)}</span>
               </SaladUI.Label.label>
             </RitmicaWeb.Disclosure.section>
-            <p :if={grouped_services(assigns) == []} class="work-hint">{gettext("Услуги не найдены")}</p>
+            <p :if={groups == []} class="work-hint">{gettext("Услуги не найдены")}</p>
           </div>
           <header :if={@panel != "services"} class="appointment-panel-heading">
             <h3>{Enum.find_value(panel_labels(), fn {k,l} -> if k == @panel, do: l end)}</h3>

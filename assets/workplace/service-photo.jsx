@@ -122,7 +122,7 @@ function PhotoAttachment({input, labels}) {
       <AttachmentActions>
         <AttachmentAction ref={choose} type="button" className="work-button work-outline" size="sm"
           onClick={() => picker.current.click()}>{src ? labels.replace : labels.choose}</AttachmentAction>
-        {src && <AttachmentAction type="button" className="service-attachment-remove" aria-label={labels.remove} title={labels.remove} onClick={remove}>
+        {src && <AttachmentAction type="button" className="work-button work-outline service-attachment-remove" aria-label={labels.remove} title={labels.remove} onClick={remove}>
           <svg width="16" height="16" aria-hidden="true"><use href="/work-assets/vendor/lucide.svg#x"/></svg>
         </AttachmentAction>}
       </AttachmentActions>

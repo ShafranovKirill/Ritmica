@@ -298,8 +298,11 @@ defmodule RitmicaWeb.StudioLive do
          do: {:ok, %{categories: categories}}
   end
 
+  defp load_section(_, _, "categories", nil, _, _), do: {:ok, %{categories: []}}
+
   defp load_section(actor, org, "categories", branch, _, _) do
-    with {:ok, categories} <- Ritmica.Catalog.branch_categories(actor, org, branch.id),
+    with {:ok, categories} <-
+           Ritmica.Catalog.branch_categories(actor, org, branch.id, include_hidden: true),
          do: {:ok, %{categories: categories}}
   end
 
@@ -460,12 +463,54 @@ defmodule RitmicaWeb.StudioLive do
   defp command(
          "move-category",
          %{"source" => source, "target" => target},
-         %{assigns: %{live_action: :network_service_categories, data: data, actor: actor}} =
+         %{
+           assigns: %{
+             live_action: :settings,
+             data: %{section: "categories", branch: %{id: branch}} = data,
+             actor: actor
+           }
+         } =
            socket
        ) do
     status =
-      case Ritmica.Catalog.move_category(actor, data.org.id, id(source), id(target)) do
+      case Ritmica.Catalog.move_branch_category(
+             actor,
+             data.org.id,
+             branch,
+             id(source),
+             id(target)
+           ) do
         {:ok, _} -> gettext("Порядок сохранён.")
+        {:error, reason} -> error_message(reason)
+      end
+
+    {:noreply, socket |> assign(status: status) |> refresh()}
+  end
+
+  defp command(
+         "branch-visibility",
+         %{"id" => item, "visible" => visible},
+         %{
+           assigns: %{
+             live_action: :settings,
+             data: %{section: section, branch: %{id: branch}} = data,
+             actor: actor
+           }
+         } = socket
+       )
+       when section in ["categories", "services"] and visible in ["true", "false"] do
+    kind = if section == "categories", do: :category, else: :service
+
+    status =
+      case Ritmica.Catalog.set_branch_visibility(
+             actor,
+             data.org.id,
+             branch,
+             kind,
+             id(item),
+             visible == "true"
+           ) do
+        {:ok, _} -> gettext("Сохранено.")
         {:error, reason} -> error_message(reason)
       end
 

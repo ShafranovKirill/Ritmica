@@ -43,7 +43,7 @@ defmodule RitmicaWeb.WorkplaceControls do
       end}</span>
       <span data-toast-message>{render_slot(@inner_block)}</span>
       {render_slot(@action)}
-      <SaladUI.Button.button type="button" variant="ghost" aria-label={gettext("Скрыть сообщение")}
+      <SaladUI.Button.button type="button" variant="outline" aria-label={gettext("Скрыть сообщение")}
         class="ritmica-toast-close" data-toast-close phx-click={@close_event} phx-value-token={@close_token}>×</SaladUI.Button.button>
     </ritmica-toast>
     """

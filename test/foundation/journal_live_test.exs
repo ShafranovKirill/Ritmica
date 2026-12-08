@@ -275,6 +275,45 @@ defmodule Ritmica.JournalLiveTest do
     assert Enum.count(events, &(&1.kind == :attendance_corrected)) == 1
   end
 
+  test "new bookings show service groups in the branch's chosen order" do
+    alias Ritmica.Catalog
+
+    s = studio("journal-category-order")
+    staff = performer(s)
+    {:ok, category} = Catalog.create_category(s.owner.id, s.org.id, %{name: "Yoga"})
+
+    {:ok, service} =
+      Catalog.create_service(s.owner.id, s.org.id, %{
+        name: "Yoga class",
+        category_id: category.id,
+        duration_minutes: 30
+      })
+
+    offer(%{s | service: service}, staff, s.branch)
+
+    assert {:ok, _} =
+             Catalog.move_branch_category(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               category.id,
+               s.service.category_id
+             )
+
+    conn = staff_conn(s.owner, "journal-category-order@example.test")
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?new=1&day=#{s.day}"
+    {:ok, view, _} = live(conn, path)
+
+    assert view
+           |> render()
+           |> LazyHTML.from_document()
+           |> LazyHTML.query(".appointment-service-group")
+           |> LazyHTML.attribute("id") == [
+             "appointment-category-#{category.id}",
+             "appointment-category-#{s.service.category_id}"
+           ]
+  end
+
   test "the booking editor creates one customer with the visit and finds them by email" do
     s = studio("booking-quick-customer")
     staff = performer(s)

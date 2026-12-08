@@ -27,18 +27,26 @@
   <div :if={network || @data.branch} class="admin-stack">
     <p :if={@data.filtered == []} class="work-hint">{gettext("В этой выборке пока нет услуг.")}</p>
     <section :if={@data.filtered != []} class="work-card admin-card studio-catalog-group">
-      <% names = Map.new(@data.categories, &{&1.id, &1.name}) %>
+      <% categories = Map.new(@data.categories, &{&1.id, &1}) %>
       <ul class="studio-branch-list">
         <li :for={service <- @data.filtered} id={"detail-service-#{service.id}"}>
           <div class="studio-row-with-photo">
             <img :if={service.photo_data} class="studio-row-class" src={service.photo_data} alt="" width="84" height="56" loading="lazy" />
-            <div><strong>{service.name}</strong><span :if={!network && !service.owner_branch_id} class="work-hint">{gettext("Из сети")}</span><span class="work-hint">{names[service.category_id] || gettext("Без категории")} {service.duration_minutes} {gettext("мин")}</span></div>
+            <div>
+              <strong>{service.name}</strong>
+              <span :if={!network && !service.owner_branch_id} class="work-hint">{gettext("Из сети")}</span>
+              <span class="work-hint">{if category = categories[service.category_id], do: category.name, else: gettext("Без категории")} {service.duration_minutes} {gettext("мин")}</span>
+              <span :if={!network && match?(%{branch_visible: false}, categories[service.category_id])} class="work-hint">{gettext("Категория скрыта в филиале")}</span>
+            </div>
           </div>
-          <.link :if={!network && !service.owner_branch_id && Ritmica.Permissions.available?(@data.org, :network_catalog)}
-            navigate={NetworkWorkspace.path(@data.org.id, :services, @data.branch.id, %{"service" => service.id})} class="work-inline-link">{gettext("Изменить в сети")}</.link>
-          <.link :if={network || service.owner_branch_id} id={"edit-service-#{service.id}"} class="work-button work-outline"
-            aria-label={gettext("Изменить услугу %{name}", name: service.name)} aria-haspopup="dialog"
-            patch={StudioLive.dialog_path(@data, @params, "service", service.id)}>{gettext("Изменить")}</.link>
+          <div class="admin-actions">
+            <.visibility :if={!network && !service.owner_branch_id} item={service} kind="service" />
+            <.link :if={!network && !service.owner_branch_id && Ritmica.Permissions.available?(@data.org, :network_catalog)}
+              navigate={NetworkWorkspace.path(@data.org.id, :services, @data.branch.id, %{"service" => service.id})} class="work-inline-link">{gettext("Изменить в сети")}</.link>
+            <.link :if={network || service.owner_branch_id} id={"edit-service-#{service.id}"} class="work-button work-outline"
+              aria-label={gettext("Изменить услугу %{name}", name: service.name)} aria-haspopup="dialog"
+              patch={StudioLive.dialog_path(@data, @params, "service", service.id)}>{gettext("Изменить")}</.link>
+          </div>
         </li>
       </ul>
     </section>
@@ -61,14 +69,14 @@
   </div>
 
   <p :if={!network && !@data.branch} class="work-hint">{gettext("Добавьте филиал в организации, чтобы настроить цены и доступность услуг.")}</p>
-  <SaladUI.Card.card :if={!network && @data.branch} class="work-card admin-card admin-stack">
+  <SaladUI.Card.card :if={!network && @data.branch && @data.local_services != []} class="work-card admin-card admin-stack">
     <h2>{gettext("Назначения и цены:")} {@data.branch.name}</h2>
-    <p :if={@data.offerings == []} class="work-hint">
+    <p :if={!Enum.any?(@data.offerings, &service(@data.local_services, &1.service_id))} class="work-hint">
       {gettext("В филиале пока нет назначенных услуг.")}
     </p>
     <RitmicaWeb.Disclosure.section
       :for={offering <- @data.offerings}
-      :if={service(@data.filtered, offering.service_id)}
+      :if={service(@data.local_services, offering.service_id) && service(@data.filtered, offering.service_id)}
       class="admin-detail"
       id={"detail-offering-#{offering.id}"}
     >
@@ -99,7 +107,7 @@
         revision={Repo.revision(offering)}
         id={"editor-offering-#{offering.id}"}
         context={@context}
-        save={&save_offering(@context.actor, &2, @data.branch.id, offering, &1, online)}
+        save={fn params, _org -> save_offering(@context.actor, @data, offering, params, online) end}
         validate={&offering_changeset/1}
       >
         <.price_fields
@@ -111,7 +119,7 @@
       </.editor>
     </RitmicaWeb.Disclosure.section>
     <RitmicaWeb.Disclosure.section
-      :if={@data.performers != [] && @data.services != []}
+      :if={@data.performers != []}
       class="admin-detail"
       id="detail-offering-new"
       open={id(@params["performer"]) != nil}
@@ -121,14 +129,14 @@
         :let={{values, errors}}
         id="editor-offering-new"
         context={@context}
-        save={&save_offering(@context.actor, &2, @data.branch.id, nil, &1, online)}
+        save={fn params, _org -> save_offering(@context.actor, @data, nil, params, online) end}
         validate={&offering_changeset/1}
       >
         <.field
           type="select"
           name="service_id"
           label={gettext("Услуга")}
-          options={options(@data.services)}
+          options={options(@data.local_services)}
           value={values["service_id"]}
         />
         <.field

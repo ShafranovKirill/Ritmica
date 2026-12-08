@@ -98,7 +98,6 @@ export const HeadingButton = React.forwardRef<
     return (
       <Button
         type="button"
-        data-style="ghost"
         data-active-state={isActive ? "on" : "off"}
         role="button"
         tabIndex={-1}

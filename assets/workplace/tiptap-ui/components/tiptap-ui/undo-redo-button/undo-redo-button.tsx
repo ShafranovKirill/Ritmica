@@ -96,7 +96,6 @@ export const UndoRedoButton = React.forwardRef<
       <Button
         type="button"
         disabled={!canExecute}
-        data-style="ghost"
         data-disabled={!canExecute}
         role="button"
         tabIndex={-1}

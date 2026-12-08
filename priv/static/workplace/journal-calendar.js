@@ -3,14 +3,14 @@ import {JournalBookingPreview} from "./journal-booking-preview.js";
 import {JournalSlotPicker, freeWindowAt, slotWallTime} from "./journal-slot-picker.js";
 
 const journalColors = {
-  waiting: ["#9bded7", t("Светло-бирюзовый")], acknowledged: ["#9fbff3", t("Голубой")],
-  arrived: ["#94d4ae", t("Светло-зелёный")], completed: ["#abc3b2", t("Шалфейный")],
-  cancelled: ["#bfc4ce", t("Серый")], no_show: ["#e6a3ab", t("Розовый")],
-  payment_hold: ["#efcb8d", t("Песочный")], confirmed: ["#9bded7", t("Светло-бирюзовый")]
+  waiting: ["var(--calendar-aqua)", t("Светло-бирюзовый")], acknowledged: ["var(--calendar-blue)", t("Голубой")],
+  arrived: ["var(--calendar-green)", t("Светло-зелёный")], completed: ["var(--calendar-sage)", t("Шалфейный")],
+  cancelled: ["var(--calendar-gray)", t("Серый")], no_show: ["var(--calendar-rose)", t("Розовый")],
+  payment_hold: ["var(--calendar-sand)", t("Песочный")], confirmed: ["var(--calendar-aqua)", t("Светло-бирюзовый")]
 };
 const resourceColors = [
-  ["#a0c9df", t("Светло-голубой")], ["#c9b0e1", t("Сиреневый")], ["#a4d6bb", t("Мятный")],
-  ["#edc0a3", t("Персиковый")], ["#dfadc5", t("Светло-розовый")], ["#b4c0dc", t("Серо-голубой")]
+  ["var(--calendar-sky)", t("Светло-голубой")], ["var(--calendar-lilac)", t("Сиреневый")], ["var(--calendar-mint)", t("Мятный")],
+  ["var(--calendar-peach)", t("Персиковый")], ["var(--calendar-pink)", t("Светло-розовый")], ["var(--calendar-slate)", t("Серо-голубой")]
 ];
 
 function staffHeading(resource, day, dateLabel) {

@@ -24,7 +24,7 @@ body:has(dialog:modal) .journal-calendar .ec-pointer { display:none; }
 .journal-slot-menu {
   position:fixed; inset:auto; margin:0; width:min(15rem,calc(100vw - 1rem)); padding:.65rem;
   border:1px solid var(--border); border-radius:.65rem; background:var(--surface);
-  color:var(--ink); box-shadow:0 6px 24px #15151929; font-size:.87rem;
+  color:var(--ink); box-shadow:0 6px 24px var(--shadow-popover); font-size:.87rem;
 }
 .journal-slot-menu:popover-open { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:.65rem; }
 .journal-slot-menu strong { min-width:0; overflow-wrap:anywhere; font-weight:600; }
@@ -41,7 +41,7 @@ body:has(dialog:modal) .journal-calendar .ec-pointer { display:none; }
 .journal-grid-entry .journal-event-title { padding:2px 5px; font-size:.8rem; line-height:1.2; overflow:hidden; overflow-wrap:anywhere; }
 .journal-card-header {
   display:flex; align-items:center; justify-content:space-between; flex:none; gap:2px;
-  min-width:0; padding:0 2px 0 5px; background:var(--entry-color); color:#19252b;
+  min-width:0; padding:0 2px 0 5px; background:color-mix(in srgb, var(--entry-color) 32%, var(--surface)); color:var(--ink);
 }
 .journal-card-header time { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.74rem; font-weight:650; font-variant-numeric:tabular-nums; }
 .journal-booking-clock {
@@ -50,11 +50,11 @@ body:has(dialog:modal) .journal-calendar .ec-pointer { display:none; }
 }
 .journal-booking-clock::before { content:""; position:absolute; inset:3px; border:1.5px solid currentColor; border-radius:50%; }
 .journal-booking-clock::after { content:""; position:absolute; top:5px; left:9px; width:4px; height:5px; border-left:1.5px solid; border-bottom:1.5px solid; }
-.journal-booking-clock:is(:hover,:focus-visible) { background:#ffffff75; }
+.journal-booking-clock:is(:hover,:focus-visible) { background:color-mix(in srgb, var(--ink) 10%, transparent); }
 .booking-preview {
   position:fixed; inset:auto; margin:0; width:min(19rem,calc(100vw - 8px)); max-height:calc(100dvh - 8px);
   overflow:auto; padding:.85rem; border:1px solid var(--border); border-radius:.65rem; background:var(--surface);
-  color:var(--ink); box-shadow:0 6px 24px #15151929; font-size:.87rem;
+  color:var(--ink); box-shadow:0 6px 24px var(--shadow-popover); font-size:.87rem;
 }
 .booking-preview:popover-open { display:grid; gap:.7rem; }
 .booking-preview-client { font-size:1rem; overflow-wrap:anywhere; }

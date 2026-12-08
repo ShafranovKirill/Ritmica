@@ -186,6 +186,7 @@
       values={@values}
       errors={@errors}
       network={@data.action == :network_services}
+      online={:online_booking in @data.org.enabled_blocks}
       base_price={price_hint(@values, @v, range)}
       base_duration={duration_hint(@values, total)}
     />

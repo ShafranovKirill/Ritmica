@@ -1,9 +1,11 @@
 import {installActionConfirmations, moduleConfirmation} from "./workplace/confirmation.js";
 import {installPhoneFields, preparePhone} from "./workplace/phone-field.js";
 import {serviceEditor} from "./workplace/service-editor.js";
+import {dashboardOrder} from "./workplace/dashboard-order.js";
 import {categoryOrder} from "./workplace/category-order.js";
 import {publicationForms, publicationWorkbench} from "./workplace/publication.js";
 import {adminForms, guardAdminHistory} from "./workplace/admin-forms.js";
+import {sortableOrder} from "./workplace/sortable-order.js";
 import {bookingEditor} from "./workplace/booking-editor.js";
 import {commentDraft} from "./workplace/comment-draft.js";
 import {groupSheet, journalMoveConfirm} from "./workplace/dialog-hooks.js";
@@ -69,26 +71,13 @@ if (csrf) {
     window.removeEventListener("resize", centerPageSpinner);
     window.removeEventListener("scroll", centerPageSpinner, true);
   });
-  const bookingStepOrder = {
-    mounted() {
-      this.el.addEventListener("dragstart", event => {
-        const row = event.target.closest("[data-step][draggable=true]");
-        if (row) event.dataTransfer.setData("text/x-ritmica-booking-step", row.dataset.step);
-      });
-      this.el.addEventListener("dragover", event => {
-        if (event.target.closest("[data-step][draggable=true]") &&
-            event.dataTransfer.types.includes("text/x-ritmica-booking-step")) event.preventDefault();
-      });
-      this.el.addEventListener("drop", event => {
-        const row = event.target.closest("[data-step][draggable=true]");
-        const step = event.dataTransfer.getData("text/x-ritmica-booking-step");
-        if (row && step) {
-          event.preventDefault();
-          this.pushEvent("move-booking-step", {step, target: row.dataset.step});
-        }
-      });
+  const bookingStepOrder = sortableOrder({
+    rows: "[data-step]",
+    handle: "[data-step-grip]",
+    move(hook, row, target) {
+      hook.pushEvent("move-booking-step", {step: row.dataset.step, target: target.dataset.step});
     }
-  };
+  });
   const socket = new window.LiveView.LiveSocket("/work-live", window.Phoenix.Socket, {
     params: {_csrf_token: csrf},
     dom: {
@@ -206,6 +195,7 @@ if (csrf) {
       PublicationForms: publicationForms,
       PublicationWorkbench: publicationWorkbench,
       JournalCalendar: journalCalendar,
+      DashboardOrder: dashboardOrder,
       GroupSheet: groupSheet,
       FilterPeriod: filterPeriod,
       FilterSelect: filterSelect

@@ -53,8 +53,8 @@ defmodule Ritmica.DayOverviewLiveTest do
 
     assert has_element?(view, ~s(a[href="#{path}"][aria-current="page"]), "Обзор дня")
     assert has_element?(view, "header time[datetime='#{s.day}']")
-    assert has_element?(view, "#day-upcoming li", "0 из 1 записано")
-    assert has_element?(view, "#day-seats li", "Свободно 1")
+    assert has_element?(view, "#day-upcoming tr", "Reformer")
+    refute has_element?(view, "#day-seats")
 
     for excluded <- [cancelled, tomorrow] do
       refute has_element?(view, "#day-upcoming a[href*='session=#{excluded.id}']")
@@ -82,7 +82,7 @@ defmodule Ritmica.DayOverviewLiveTest do
 
     assert {:ok, card, _} =
              view
-             |> element("#day-seats a", "Reformer")
+             |> element("#day-upcoming a", "Reformer")
              |> render_click()
              |> follow_redirect(conn, group)
 
@@ -97,22 +97,9 @@ defmodule Ritmica.DayOverviewLiveTest do
              |> render_click()
              |> follow_redirect(conn, path)
 
-    assert has_element?(updated, "#day-upcoming li", "1 из 1 записано")
-    assert has_element?(updated, "#day-seats p", "Сегодня свободных мест в группах нет.")
-
-    {:ok, _} = Notifications.delegate(s.owner.id, s.org.id, desk.id, true)
-    assert {:ok, updated, _} = live(conn, path)
-    assert has_element?(updated, "#day-notifications li", "Подтверждение")
+    assert has_element?(updated, "#day-upcoming tr", "Reformer")
+    refute has_element?(updated, "#day-notifications")
     refute render(updated) =~ s.customer.phone
-
-    assert {:ok, registry, _} =
-             updated
-             |> element("#day-notifications li a")
-             |> render_click()
-             |> follow_redirect(conn)
-
-    assert has_element?(registry, "h1", "Служебные уведомления")
-    assert render(registry) =~ "Подтверждение"
   end
 
   test "matching requests remain actionable when the branch has no upcoming classes" do
@@ -133,8 +120,9 @@ defmodule Ritmica.DayOverviewLiveTest do
     path = DayOverviewLive.path(s.org.id, s.branch.id)
     assert {:ok, view, _} = live(conn, path)
 
-    assert has_element?(view, "#day-upcoming p", "Сегодня больше нет занятий.")
-    assert has_element?(view, "#day-windows li", "Доступный тренер")
+    assert has_element?(view, "#day-upcoming")
+    refute has_element?(view, "#day-upcoming tbody tr")
+    refute has_element?(view, "#day-windows")
 
     for excluded <- [unavailable, future, closed] do
       refute has_element?(view, "#day-waitlist a[href*='entry=#{excluded.id}']")
@@ -148,7 +136,7 @@ defmodule Ritmica.DayOverviewLiveTest do
 
     assert {:ok, picker, _} =
              view
-             |> element("#day-waitlist li a", s.customer.name)
+             |> element("#day-waitlist tbody a", s.customer.name)
              |> render_click()
              |> follow_redirect(conn, target)
 
@@ -156,24 +144,6 @@ defmodule Ritmica.DayOverviewLiveTest do
     assert has_element?(picker, "#find-entry-slots input[value='#{s.day}']")
     assert has_element?(picker, "#invite-sms label", trainer.name)
     assert Repo.aggregate(Waitlist.Invitation, :count) == 0
-
-    windows =
-      OperationsLive.path(s.org.id, :windows, s.branch.id, %{
-        "day" => s.day,
-        "service" => s.service.id,
-        "performer" => trainer.id
-      })
-
-    assert {:ok, view, _} = live(conn, path)
-
-    assert {:ok, search, _} =
-             view
-             |> element("#day-windows li a")
-             |> render_click()
-             |> follow_redirect(conn, windows)
-
-    assert has_element?(search, "#window-selection")
-    assert has_element?(search, "#window-filters input[value='#{s.day}']")
 
     second_path = DayOverviewLive.path(s.org.id, second.id)
     assert {:ok, denied, _} = live(conn, second_path)
@@ -201,19 +171,15 @@ defmodule Ritmica.DayOverviewLiveTest do
 
     today = Calendar.local_date(DateTime.utc_now(), second)
     assert has_element?(switched, "header time[datetime='#{today}']")
-    assert has_element?(switched, "#day-waitlist p", "На сегодня нет подходящих окон для заявок.")
-
-    assert has_element?(
-             switched,
-             "#day-windows p",
-             "Сегодня свободных окон для индивидуальной записи нет."
-           )
+    assert has_element?(switched, "#day-waitlist")
+    refute has_element?(switched, "#day-waitlist tbody tr")
+    refute has_element?(switched, "#day-windows")
 
     {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [])
     assert {:ok, no_groups, _} = live(owner_conn, path)
     refute has_element?(no_groups, "#day-upcoming")
     refute has_element?(no_groups, "#day-seats")
-    assert has_element?(no_groups, "#day-waitlist li", s.customer.name)
+    assert has_element?(no_groups, "#day-waitlist tr", s.customer.name)
 
     coach = account("Исполнитель")
     grant(s.owner, s.org, coach, :performer, [s.branch])
@@ -228,7 +194,7 @@ defmodule Ritmica.DayOverviewLiveTest do
   end
 
   @tag capture_log: true
-  test "a failed waitlist query can be retried while windows and classes stay visible" do
+  test "a failed waitlist query can be retried while visits and classes stay visible" do
     s = today_studio("overview-retry")
     trainer = performer(s)
     shift(s, trainer)
@@ -240,15 +206,104 @@ defmodule Ritmica.DayOverviewLiveTest do
 
     Repo.query!("ALTER TABLE wait_entries RENAME TO wait_entries_test_unavailable")
     assert {:ok, view, _} = live(conn, DayOverviewLive.path(s.org.id, s.branch.id))
-    assert has_element?(view, "#day-upcoming p", "Сегодня больше нет занятий.")
-    assert has_element?(view, "#day-windows li", trainer.name)
+    assert has_element?(view, "#day-upcoming")
+    refute has_element?(view, "#day-upcoming tbody tr")
+    assert has_element?(view, "#day-visits")
     assert has_element?(view, "#day-waitlist [role=alert]", "Не удалось загрузить данные.")
     Repo.query!("ALTER TABLE wait_entries_test_unavailable RENAME TO wait_entries")
 
     view |> element("#day-waitlist button", "Повторить") |> render_click()
-    assert has_element?(view, "#day-waitlist li", s.customer.name)
-    assert has_element?(view, "#day-windows li", trainer.name)
+    assert has_element?(view, "#day-waitlist tr", s.customer.name)
+    assert has_element?(view, "#day-visits")
     refute has_element?(view, "#day-waitlist [role=alert]")
+  end
+
+  test "the visit row links directly to the visit, customer, service and staff" do
+    s = today_studio("overview-links")
+    trainer = performer(s)
+    shift(s, trainer)
+
+    {:ok, [id]} =
+      Ritmica.Bookings.book(s.owner.id, s.org.id, "visit-linked", s.customer.id, [
+        selection(s, moment(s, ~T[14:00:00]), trainer)
+      ])
+
+    conn = staff_conn(s.owner, "overview-links@example.test")
+    assert {:ok, view, _} = live(conn, DayOverviewLive.path(s.org.id, s.branch.id))
+    assert has_element?(view, "#day-visits a", s.customer.name)
+    assert has_element?(view, "#day-visits a", s.service.name)
+    assert has_element?(view, "#day-visits a", trainer.name)
+    visit = JournalPaths.visit_path(s.org.id, id, %{})
+
+    assert {:ok, card, _} =
+             view
+             |> element(~s(#day-visits a[href="#{visit}"]))
+             |> render_click()
+             |> follow_redirect(conn, visit)
+
+    assert has_element?(card, "#visit-sheet[data-visit-id='#{id}']")
+  end
+
+  test "individual day metrics and lists separate outstanding arrivals from future appointments" do
+    s = studio("overview-individual")
+    trainer = performer(s)
+    shift(s, trainer)
+
+    [pending, arrived, held, moved, upcoming, cancelled, missed, early] =
+      for hour <- 9..16 do
+        {:ok, [id]} =
+          Ritmica.Bookings.book(s.owner.id, s.org.id, "visit-#{hour}", s.customer.id, [
+            selection(s, moment(s, Time.new!(hour, 0, 0)), trainer)
+          ])
+
+        Repo.get!(Ritmica.Scheduling.Booking, id)
+      end
+
+    Repo.update!(change(arrived, attendance: :arrived))
+    Repo.update!(change(held, payment_hold: true))
+    Repo.update!(change(upcoming, rescheduled_from_id: moved.id))
+    Repo.update!(change(cancelled, status: :cancelled))
+    Repo.update!(change(missed, status: :no_show))
+    Repo.update!(change(early, attendance: :arrived))
+    time = moment(s, ~T[12:15:00])
+
+    assert {:ok, %{total: 5, arrived: 2, upcoming: 1, pending: 1}} =
+             Ritmica.Scheduling.BranchDay.read(s.owner.id, s.org.id, s.branch.id, :metrics, time)
+
+    assert {:ok, %{pending: [late], upcoming: [later]}} =
+             Ritmica.Scheduling.BranchDay.read(s.owner.id, s.org.id, s.branch.id, :visits, time)
+
+    assert {late.id, late.customer_id, late.performer_id} ==
+             {pending.id, s.customer.id, trainer.id}
+
+    assert later.id == upcoming.id
+  end
+
+  test "the pending and upcoming visit lists each have their own preview limit" do
+    s = studio("overview-preview")
+    trainer = performer(s)
+    shift(s, trainer, %{starts_at: ~T[05:00:00], ends_at: ~T[22:00:00]})
+
+    ids =
+      for hour <- 6..19 do
+        {:ok, [id]} =
+          Ritmica.Bookings.book(s.owner.id, s.org.id, "preview-#{hour}", s.customer.id, [
+            selection(s, moment(s, Time.new!(hour, 0, 0)), trainer)
+          ])
+
+        id
+      end
+
+    now = moment(s, ~T[12:15:00])
+
+    assert {:ok, %{pending: 7, upcoming: 7}} =
+             Ritmica.Scheduling.BranchDay.read(s.owner.id, s.org.id, s.branch.id, :metrics, now)
+
+    assert {:ok, %{pending: pending, upcoming: upcoming}} =
+             Ritmica.Scheduling.BranchDay.read(s.owner.id, s.org.id, s.branch.id, :visits, now)
+
+    assert Enum.map(pending, & &1.id) == Enum.slice(ids, 0, 6)
+    assert Enum.map(upcoming, & &1.id) == Enum.slice(ids, 7, 6)
   end
 
   defp today_studio(slug) do

@@ -346,7 +346,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
                   <RitmicaWeb.FilterBar.form id="schedule-filters" phx-change="filter" phx-submit="filter" class="work-schedule-filter-form">
                     <div class="work-field">
                       <label for="schedule-staff-trigger">{gettext("Сотрудники")}</label>
-                      <SaladUI.Button.button id="schedule-staff-trigger" type="button" variant="ghost" class="work-filter-period-trigger"
+                      <SaladUI.Button.button id="schedule-staff-trigger" type="button" variant="outline" class="work-filter-period-trigger"
                         {%{popovertarget: "schedule-staff-list"}} aria-controls="schedule-staff-list">
                         <span>{staff_selection(@data)}</span>
                         <svg width="15" height="15" aria-hidden="true"><use href="/work-assets/vendor/lucide.svg#chevron-down" /></svg>
@@ -399,7 +399,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
                         <SaladUI.Table.table_cell :for={day <- period.days}>
                           <% cell = @data.cells[{person.id, day}] %>
                           <% trigger = "schedule-cell-#{person.id}-#{day}" %>
-                          <SaladUI.Button.button id={trigger} type="button" variant="ghost" aria-haspopup="dialog"
+                          <SaladUI.Button.button id={trigger} type="button" variant="outline" aria-haspopup="dialog"
                             phx-click="open" phx-target="#schedule-day-editor-actions" phx-value-person={person.id}
                             phx-value-mode={if cell.minutes > 0, do: "edit", else: "add_day"} phx-value-day={day} phx-value-trigger={trigger}
                             class={if cell.minutes > 0, do: "work-schedule-shift", else: "work-schedule-empty"}

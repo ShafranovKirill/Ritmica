@@ -34,6 +34,7 @@ defmodule Ritmica.Scheduling.Groups do
                starts_at: s.starts_at,
                course: series.name,
                trainer: trainer.name,
+               trainer_id: trainer.id,
                capacity: s.capacity,
                booked: coalesce(sum(seat.seats), 0),
                closing?:

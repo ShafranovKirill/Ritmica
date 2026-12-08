@@ -482,10 +482,7 @@ defmodule RitmicaWeb.NewJournalEntry do
           else: []
         ),
       service_categories:
-        Map.new(
-          rows(Catalog.branch_categories(ctx.actor, ctx.organization.id, ctx.branch.id)),
-          &{&1.id, &1.name}
-        ),
+        rows(Catalog.branch_categories(ctx.actor, ctx.organization.id, ctx.branch.id)),
       offerings: if(mode == "book", do: offerings(ctx), else: [])
     )
   end
@@ -608,15 +605,19 @@ defmodule RitmicaWeb.NewJournalEntry do
   end
 
   defp grouped_services(assigns) do
-    booking_services(assigns)
-    |> Enum.filter(fn {s, _} ->
-      service_matches?(s, assigns.form["service_query"]) ||
-        to_string(s.id) == assigns.form["service"]
-    end)
-    |> Enum.group_by(fn {s, _} ->
-      assigns.service_categories[s.category_id] || gettext("Услуги")
-    end)
-    |> Enum.sort_by(&elem(&1, 0))
+    by_category =
+      booking_services(assigns)
+      |> Enum.filter(fn {service, _} ->
+        service_matches?(service, assigns.form["service_query"]) ||
+          to_string(service.id) == assigns.form["service"]
+      end)
+      |> Enum.group_by(fn {service, _} -> service.category_id end)
+
+    categories = assigns.service_categories ++ [%{id: nil, name: gettext("Услуги")}]
+
+    for category <- categories, items = Map.get(by_category, category.id, []), items != [] do
+      {category, items}
+    end
   end
 
   defp history_label(kind),

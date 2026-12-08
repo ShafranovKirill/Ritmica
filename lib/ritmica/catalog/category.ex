@@ -4,6 +4,7 @@ defmodule Ritmica.Catalog.Category do
 
   schema "service_categories" do
     field(:branch_ids, {:array, :id}, default: [])
+    field(:branch_visible, :boolean, virtual: true, default: true)
     field(:owner_branch_id, :id)
     field(:organization_id, :id)
     field(:position, :integer)

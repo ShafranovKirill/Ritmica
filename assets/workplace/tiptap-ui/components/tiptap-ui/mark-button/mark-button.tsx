@@ -94,7 +94,6 @@ export const MarkButton = React.forwardRef<HTMLButtonElement, MarkButtonProps>(
       <Button
         type="button"
         disabled={!canToggle}
-        data-style="ghost"
         data-active-state={isActive ? "on" : "off"}
         data-disabled={!canToggle}
         role="button"

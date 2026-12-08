@@ -5,10 +5,9 @@ defmodule RitmicaWeb.DayOverviewLive do
 
   import RitmicaWeb.WorkplaceScope, only: [authenticated?: 1, id_param: 1]
 
-  alias Ritmica.{Catalog, Notifications, Organizations, Scheduling, Waitlist}
-  alias Ritmica.Scheduling.{Calendar, Groups}
+  alias Ritmica.{Organizations, Scheduling, Waitlist}
+  alias Ritmica.Scheduling.{BranchDay, Calendar, Groups}
   alias RitmicaWeb.{GroupsLive, OperationsLive}
-  alias RitmicaWeb.OperationsLive.DeliveryRegistry
 
   require Logger
 
@@ -20,21 +19,42 @@ defmodule RitmicaWeb.DayOverviewLive do
   def path(org, branch), do: "/admin/organizations/#{org}/branches/#{branch}/day-overview"
 
   @impl true
-  def mount(_, _, socket), do: {:ok, assign(socket, scope: nil, blocks: %{})}
+  def mount(_, _, socket), do: {:ok, assign(socket, scope: nil, blocks: %{}, tick: nil)}
 
   @impl true
-  def handle_params(params, _, socket), do: {:noreply, refresh(assign(socket, params: params))}
+  def handle_params(params, _, socket),
+    do: {:noreply, refresh_and_schedule(assign(socket, params: params))}
 
   @impl true
-  def handle_info(:workplace_access_changed, socket), do: {:noreply, refresh(socket)}
+  def handle_info(:workplace_access_changed, socket), do: {:noreply, refresh_and_schedule(socket)}
+
+  def handle_info({:timeout, timer, :refresh_day}, %{assigns: %{tick: timer}} = socket),
+    do: {:noreply, refresh_and_schedule(socket)}
+
+  def handle_info({:timeout, _, :refresh_day}, socket), do: {:noreply, socket}
+
+  defp refresh_and_schedule(socket, retry \\ nil) do
+    if socket.assigns.tick, do: Process.cancel_timer(socket.assigns.tick)
+    socket = refresh(socket, retry)
+
+    tick =
+      if connected?(socket) && is_map(socket.assigns.scope) do
+        %{day: day, branch: branch} = socket.assigns.scope
+        {_, midnight} = Calendar.bounds(day, branch)
+        delay = DateTime.diff(midnight, DateTime.utc_now(), :millisecond) |> min(60_000) |> max(1)
+        :erlang.start_timer(delay, self(), :refresh_day)
+      end
+
+    assign(socket, :tick, tick)
+  end
 
   @impl true
   def handle_event("retry-block", %{"block" => block}, socket),
-    do: {:noreply, refresh(socket, block)}
+    do: {:noreply, refresh_and_schedule(socket, block)}
 
   def handle_event(_, _, socket), do: {:noreply, socket}
 
-  defp refresh(socket, retry \\ nil) do
+  defp refresh(socket, retry) do
     if authenticated?(socket) do
       actor = socket.assigns.actor
       now = DateTime.utc_now()
@@ -86,8 +106,9 @@ defmodule RitmicaWeb.DayOverviewLive do
   defp visible(org) do
     sections = OperationsLive.sections(org)
 
-    [:groups, :windows, :waitlist, :notifications]
+    [:metrics, :visits, :groups, :waitlist]
     |> Enum.filter(fn
+      key when key in [:metrics, :visits] -> true
       :groups -> GroupsLive.enabled?(org)
       section -> Keyword.has_key?(sections, section)
     end)
@@ -110,44 +131,18 @@ defmodule RitmicaWeb.DayOverviewLive do
     :error
   end
 
+  defp read(key, actor, scope, now) when key in [:metrics, :visits],
+    do: BranchDay.read(actor, scope.org.id, scope.branch.id, key, now)
+
   defp read(:groups, actor, scope, now) do
     with {:ok, groups} <- Groups.upcoming(actor, scope.org.id, scope.branch.id, scope.day, now) do
-      seats =
-        Enum.filter(groups, fn group ->
-          group.booked < group.capacity and not group.closing? and
-            Calendar.in_booking_window?(group.starts_at, scope.branch, now)
-        end)
-
-      {:ok, %{upcoming: Enum.take(groups, @preview_size), seats: Enum.take(seats, @preview_size)}}
-    end
-  end
-
-  defp read(:windows, actor, scope, _) do
-    with {:ok, services} <- Catalog.branch_services(actor, scope.org.id, scope.branch.id) do
-      collect_slots(services, & &1.id, actor, scope, fn _, slots -> Enum.take(slots, 1) end)
+      {:ok, Enum.take(groups, @preview_size)}
     end
   end
 
   defp read(:waitlist, actor, scope, _) do
     with {:ok, entries} <- Waitlist.overview(actor, scope.org.id, scope.branch.id, scope.day) do
       collect_slots(entries, & &1.service_id, actor, scope, &match_entries/2)
-    end
-  end
-
-  defp read(:notifications, actor, %{org: org, branch: branch, day: day}, _) do
-    {from, until} = Calendar.bounds(day, branch)
-    filters = %{branch: branch.id, from: from, until: until, limit: @preview_size}
-
-    with {:ok, deliveries} <- Notifications.delivery_overview(actor, org.id, filters),
-         {:ok, invitations} <- Waitlist.sms_deliveries(actor, org.id, branch.id, filters) do
-      rows =
-        Enum.map(deliveries, &Map.put(&1, :source, "delivery")) ++
-          Enum.map(invitations, &Map.merge(&1, %{source: "wait", event: :waitlist}))
-
-      {:ok,
-       rows
-       |> Enum.sort_by(&{DateTime.to_unix(&1.date, :microsecond), &1.id}, :desc)
-       |> Enum.take(@preview_size)}
     end
   end
 
@@ -182,54 +177,8 @@ defmodule RitmicaWeb.DayOverviewLive do
         slot =
           if(entry.performer_id, do: by_performer[entry.performer_id], else: List.first(slots)),
         slot do
-      Map.take(slot, [:starts_at, :performer_name])
+      Map.take(slot, [:starts_at, :performer_name, :performer_id])
       |> Map.merge(Map.take(entry, [:id, :customer, :service, :service_id]))
     end
-  end
-
-  defp group_path(scope, group),
-    do:
-      GroupsLive.session_path(scope.org.id, scope.branch.id, group.id, %{
-        "day" => scope.day,
-        "from" => "day-overview"
-      })
-
-  defp operation_path(scope, section, params \\ %{}),
-    do: OperationsLive.path(scope.org.id, section, scope.branch.id, params)
-
-  defp local_time(time, branch),
-    do: time |> DateTime.shift_zone!(branch.time_zone) |> Elixir.Calendar.strftime("%H:%M")
-
-  defp group_rows({:ok, rows}, key), do: {:ok, Map.fetch!(rows, key)}
-  defp group_rows(result, _), do: result
-
-  attr(:id, :string, required: true)
-  attr(:title, :string, required: true)
-  attr(:block, :string, required: true)
-  attr(:result, :any, required: true)
-  attr(:empty, :string, required: true)
-  slot(:action)
-  slot(:rows, required: true)
-
-  defp panel(assigns) do
-    ~H"""
-    <SaladUI.Card.card :if={@result} id={@id} class="work-card admin-card day-overview-panel" aria-labelledby={@id <> "-title"} role="region">
-      <header>
-        <h2 id={@id <> "-title"}>{@title}</h2>
-        {render_slot(@action)}
-      </header>
-      <%= case @result do %>
-        <% :error -> %>
-          <div class="day-overview-error">
-            <p role="alert">{gettext("Не удалось загрузить данные.")}</p>
-            <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="retry-block" phx-value-block={@block}>{gettext("Повторить")}</SaladUI.Button.button>
-          </div>
-        <% {:ok, []} -> %>
-          <p class="work-hint">{@empty}</p>
-        <% {:ok, rows} -> %>
-          <ul class="day-overview-list">{render_slot(@rows, rows)}</ul>
-      <% end %>
-    </SaladUI.Card.card>
-    """
   end
 end

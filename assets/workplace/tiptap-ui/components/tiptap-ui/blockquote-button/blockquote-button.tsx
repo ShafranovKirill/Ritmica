@@ -93,7 +93,6 @@ export const BlockquoteButton = React.forwardRef<
     return (
       <Button
         type="button"
-        data-style="ghost"
         data-active-state={isActive ? "on" : "off"}
         role="button"
         tabIndex={-1}
