@@ -91,8 +91,8 @@ defmodule RitmicaWeb.WorkplaceSidebar do
           <.icon name="chevrons-up-down" />
         </SaladUI.Button.button>
         <.link :if={!@organization} navigate={@home} class="work-brand" aria-label="Ritmica">
-          <img src="/work-assets/brand/ritmica-graphite.svg" alt="" width="32" height="32" />
-          <strong :if={@operator} class="work-nav-label">Ritmica</strong>
+          <img :if={@operator} src="/work-assets/brand/ritmica-graphite-wordmark.svg" alt="" width="137" height="32" />
+          <img :if={!@operator} src="/work-assets/brand/ritmica-graphite.svg" alt="" width="32" height="32" />
         </.link>
         <SaladUI.Button.button type="button" variant="ghost" class="work-sidebar-toggle work-menu-toggle" data-sidebar-toggle aria-controls="work-sidebar-nav"
           aria-label={gettext("Развернуть или свернуть меню")} aria-expanded="false" data-tooltip={gettext("Развернуть или свернуть меню")}>
