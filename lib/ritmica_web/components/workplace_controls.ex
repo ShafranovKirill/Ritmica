@@ -24,6 +24,38 @@ defmodule RitmicaWeb.WorkplaceControls do
     """
   end
 
+  attr(:id, :string, default: nil)
+  attr(:class, :string, default: nil)
+  attr(:close_event, :string, default: nil)
+  attr(:close_token, :any, default: nil)
+  attr(:kind, :string, default: "info", values: ~w(info success error))
+  attr(:rest, :global)
+  slot(:action)
+  slot(:inner_block, required: true)
+
+  def toast(assigns) do
+    ~H"""
+    <ritmica-toast id={@id} class={["ritmica-toast", @class]} popover="manual" role={if @kind == "error", do: "alert", else: "status"} data-kind={@kind} {@rest}>
+      <span class="ritmica-toast-icon" aria-hidden="true">{case @kind do
+        "success" -> "✓"
+        "error" -> "!"
+        _ -> "i"
+      end}</span>
+      <span data-toast-message>{render_slot(@inner_block)}</span>
+      {render_slot(@action)}
+      <SaladUI.Button.button type="button" variant="ghost" aria-label={gettext("Скрыть сообщение")}
+        class="ritmica-toast-close" data-toast-close phx-click={@close_event} phx-value-token={@close_token}>×</SaladUI.Button.button>
+    </ritmica-toast>
+    """
+  end
+
+  def toast_assets(assigns) do
+    ~H"""
+    <link rel="stylesheet" href="/work-assets/workplace/toast.css" />
+    <script type="module" src="/work-assets/workplace/toast.js"></script>
+    """
+  end
+
   def validation_template(assigns) do
     ~H"""
     <template id="ritmica-field-error-template"><.field_error> </.field_error></template>

@@ -14,6 +14,125 @@ defmodule Ritmica.StudioWorkplaceTest do
 
   setup do: capture_workplace_mail()
 
+  test "network category can be undone from the success toast" do
+    s = studio("category-undo-toast")
+    conn = staff_conn(s.owner, "category-undo-toast@example.test")
+
+    {:ok, view, _} =
+      live(conn, "/admin/organizations/#{s.org.id}/network/services/categories")
+
+    render_click(element(view, "#add_category-trigger"))
+    render_submit(form(view, "#editor-category-new", %{name: "Временная категория"}))
+
+    assert has_element?(view, "#category-order strong", "Временная категория")
+    assert has_element?(view, "[phx-click=undo-studio]", "Отменить")
+
+    render_click(element(view, "[phx-click=undo-studio]"))
+
+    refute has_element?(view, "#category-order strong", "Временная категория")
+    assert has_element?(view, "[role=status]", "Действие отменено.")
+    refute has_element?(view, "[phx-click=undo-studio]")
+  end
+
+  test "category edit can be restored from the success toast" do
+    s = studio("category-edit-undo-toast")
+
+    {:ok, category} =
+      Ritmica.Catalog.create_category(s.owner.id, s.org.id, %{name: "Первое название"})
+
+    conn = staff_conn(s.owner, "category-edit-undo-toast@example.test")
+
+    {:ok, view, _} =
+      live(conn, "/admin/organizations/#{s.org.id}/network/services/categories")
+
+    render_click(element(view, "#edit-category-#{category.id}"))
+    render_submit(form(view, "#editor-category-#{category.id}", %{name: "Второе название"}))
+
+    assert has_element?(view, "#category-order strong", "Второе название")
+    render_click(element(view, "[phx-click=undo-studio]"))
+
+    assert has_element?(view, "#category-order strong", "Первое название")
+    refute has_element?(view, "#category-order strong", "Второе название")
+  end
+
+  test "new branch can be undone from the success toast" do
+    s = studio("branch-undo-toast")
+    conn = staff_conn(s.owner, "branch-undo-toast@example.test")
+
+    {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/branches")
+    render_click(element(view, "#add_branch-trigger"))
+
+    render_submit(
+      form(view, "#editor-branch-new", %{
+        name: "Временный филиал",
+        address: "Невский, 5",
+        time_zone: "Europe/Moscow"
+      })
+    )
+
+    assert has_element?(view, ".studio-branch-list strong", "Временный филиал")
+    render_click(element(view, "[phx-click=undo-studio]"))
+
+    refute has_element?(view, ".studio-branch-list strong", "Временный филиал")
+    assert has_element?(view, "[role=status]", "Действие отменено.")
+  end
+
+  test "organization rename can be restored from the success toast" do
+    s = studio("organization-name-undo-toast")
+    original_name = s.org.name
+    conn = staff_conn(s.owner, "organization-name-undo-toast@example.test")
+
+    {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/settings")
+
+    render_submit(form(view, "#editor-organization-new", %{name: "Временное название"}))
+    assert has_element?(view, "input[name=name][value='Временное название']")
+
+    render_click(element(view, "[phx-click=undo-studio]"))
+
+    assert has_element?(view, "input[name=name][value='#{original_name}']")
+    assert has_element?(view, "[role=status]", "Действие отменено.")
+  end
+
+  test "booking rules can be restored from the success toast" do
+    s = studio("booking-rules-undo-toast")
+    original_step = Ritmica.Repo.reload!(s.branch).booking_step_minutes
+    changed_step = if original_step == 15, do: 20, else: 15
+    conn = staff_conn(s.owner, "booking-rules-undo-toast@example.test")
+
+    {:ok, view, _} =
+      live(conn, "/admin/organizations/#{s.org.id}/settings/rules?branch=#{s.branch.id}")
+
+    render_submit(form(view, "#editor-booking-rules-new", %{booking_step_minutes: changed_step}))
+
+    assert Ritmica.Repo.reload!(s.branch).booking_step_minutes == changed_step
+    render_click(element(view, "[phx-click=undo-studio]"))
+
+    assert Ritmica.Repo.reload!(s.branch).booking_step_minutes == original_step
+    assert has_element?(view, "[role=status]", "Действие отменено.")
+  end
+
+  test "category undo action clears when navigating to another editor" do
+    s = studio("category-undo-navigation")
+    conn = staff_conn(s.owner, "category-undo-navigation@example.test")
+
+    {:ok, view, _} =
+      live(conn, "/admin/organizations/#{s.org.id}/network/services/categories")
+
+    render_click(element(view, "#add_category-trigger"))
+    render_submit(form(view, "#editor-category-new", %{name: "Временная категория"}))
+    assert has_element?(view, "[phx-click=undo-studio]")
+
+    category =
+      Ritmica.Repo.get_by!(Ritmica.Catalog.Category,
+        organization_id: s.org.id,
+        name: "Временная категория"
+      )
+
+    render_click(element(view, "#edit-category-#{category.id}"))
+
+    refute has_element?(view, "[phx-click=undo-studio]")
+  end
+
   test "one service form saves online settings, group capacity and inherited staff terms" do
     s = studio("service-tabs")
     person = performer(s)

@@ -1,5 +1,5 @@
 <div id={@id} class="work-journal-editor">
-  <p :if={@notice} class="work-alert" role="status">{@notice}</p>
+  <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
 
   <div :if={@kind == :visit && !@mode} class="work-visit-actions">
     <SaladUI.Button.button variant="outline"

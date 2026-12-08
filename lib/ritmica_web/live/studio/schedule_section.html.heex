@@ -1,5 +1,5 @@
 <section class="admin-stack">
-  <p :if={@status} class="work-alert" role="status">{@status}</p>
+  <RitmicaWeb.WorkplaceControls.toast :if={@status}>{@status}</RitmicaWeb.WorkplaceControls.toast>
   <RitmicaWeb.FilterBar.form
     id="studio-schedule-filters"
     phx-change="filters"

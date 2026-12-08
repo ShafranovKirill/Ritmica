@@ -38,7 +38,10 @@
       </RitmicaWeb.AdminFields.page_header>
 
       <main class="work-main admin-main admin-stack">
-        <p :if={@status} class="work-alert" role="status">{@status}</p>
+        <RitmicaWeb.WorkplaceControls.toast :if={@status} kind={if @undo_token, do: "success", else: "info"}>
+          {@status}
+          <:action :if={@undo_token}><SaladUI.Button.button type="button" variant="outline" phx-click="undo-studio" phx-value-token={@undo_token} class="work-button work-outline">{gettext("Отменить")}</SaladUI.Button.button></:action>
+        </RitmicaWeb.WorkplaceControls.toast>
         <div :if={!@data} class="admin-actions">
           <.link navigate="/admin" class="work-inline-link">{gettext("В рабочий кабинет")}</.link>
           <SaladUI.Button.button

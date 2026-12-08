@@ -1,0 +1,17 @@
+.ritmica-toast:popover-open {
+  box-sizing:border-box; position:fixed; z-index:90; inset:auto max(1rem,env(safe-area-inset-right)) calc(max(1rem,env(safe-area-inset-bottom)) + var(--toast-offset,0px)) auto;
+  margin:0; display:flex; align-items:center; gap:.7rem; width:max-content; max-width:min(28rem,calc(100vw - 2rem));
+  padding:.75rem; border:1px solid var(--border,var(--booking-border,#dedee4)); border-radius:.8rem;
+  color:var(--ink,var(--booking-text,#18181b)); background:var(--surface,var(--booking-surface,#fff));
+  box-shadow:0 2px 6px #0001,0 8px 26px #0002; font:inherit; font-size:.9rem; line-height:1.45; overflow-wrap:anywhere;
+}
+.ritmica-toast-icon { display:grid; place-items:center; flex:none; width:1.25rem; height:1.25rem; border:1px solid currentColor; border-radius:50%; font-weight:700; font-size:.8rem; }
+.ritmica-toast[data-kind="success"] .ritmica-toast-icon { color:var(--success,#23804c); }
+.ritmica-toast[data-kind="error"] .ritmica-toast-icon { color:var(--danger,#b74143); }
+.ritmica-toast .ritmica-toast-close { display:grid; place-items:center; flex:none; width:2rem; height:2rem; padding:0; margin-left:auto; background:transparent; color:inherit; border:0; border-radius:.4rem; cursor:pointer; font:inherit; font-size:1.25rem; }
+.ritmica-toast .ritmica-toast-close:hover { background:color-mix(in srgb,currentColor 8%,transparent); }
+.ritmica-toast :focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+@media (prefers-reduced-motion:no-preference) {
+  .ritmica-toast:popover-open { animation:ritmica-toast-in .16s ease-out; }
+  @keyframes ritmica-toast-in { from { opacity:0; transform:translateY(.4rem); } }
+}

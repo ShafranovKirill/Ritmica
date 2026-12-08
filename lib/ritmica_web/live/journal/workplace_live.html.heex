@@ -42,7 +42,7 @@
 
         <section :if={@branch && !@error} id="work-journal">
           <% params = journal_params(assigns) %>
-          <div :if={@journal_result} id={"journal-result-#{@result_token}"} phx-hook="ResultToast" class="journal-save-result" role="status"
+          <RitmicaWeb.WorkplaceControls.toast :if={@journal_result} id={"journal-result-#{@result_token}"} class="journal-save-result" kind="success" close_event="dismiss-journal-result" close_token={@result_token}
             data-visit-id={if is_tuple(@journal_result), do: elem(@journal_result, 1)}>
             <span>{case @journal_result do
               :break -> gettext("Перерыв добавлен")
@@ -51,8 +51,7 @@
               {:booking, _} -> gettext("Запись создана")
             end}</span>
             <.link :if={is_tuple(@journal_result)} patch={visit_path(@organization.id, elem(@journal_result, 1), Map.put(params, "edit", "1"))} class="work-inline-link">{gettext("К записи")}</.link>
-            <SaladUI.Button.button type="button" variant="ghost" phx-click="dismiss-journal-result" phx-value-token={@result_token} aria-label={gettext("Скрыть сообщение")}>×</SaladUI.Button.button>
-          </div>
+          </RitmicaWeb.WorkplaceControls.toast>
           <h1 class="work-sr-only" id="journal-heading" tabindex="-1">{journal_title(@organization.role)}</h1>
           <header class="journal-topline" aria-label={gettext("Управление расписанием")}>
             <RitmicaWeb.WorkplaceSidebar.rail_toggle />
@@ -162,7 +161,7 @@
                       <p class="work-hint">
                         {gettext("Apple Calendar и Google Calendar получают время и название услуги. Изменения появятся после следующего обновления календаря.")}
                       </p>
-                      <p :if={@feed_notice} role="status">{@feed_notice}</p>
+                      <RitmicaWeb.WorkplaceControls.toast :if={@feed_notice}>{@feed_notice}</RitmicaWeb.WorkplaceControls.toast>
                       <SaladUI.Label.label :if={@feed_url} class="work-field">
                         <span>{gettext("Ссылка iCalendar")}</span>
                         <SaladUI.Input.input id="calendar-feed-url" type="url" readonly value={@feed_url} />

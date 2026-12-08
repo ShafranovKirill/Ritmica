@@ -90,8 +90,6 @@
 .booking-utilities .booking-button, .booking-utilities select { padding-inline: 8px; }
 .booking-stage h2 + .booking-paths { margin-top: 16px; }
 .booking-stage { padding: 24px var(--booking-gutter); }
-[data-booking-status]:empty { margin: 0; }
-[data-booking-status]:not(:empty) { margin: 16px var(--booking-gutter) 0; padding: 12px; border-radius: 10px; background: var(--booking-soft); }
 .booking-stage h2, .booking-dialog h2 { margin: 0 0 16px; font-size: 20px; line-height: 26px; }
 .booking-stage h2[tabindex="-1"]:focus { outline: 0; }
 .booking-stage h3 { margin: 16px 0 8px; font-size: 16px; line-height: 22px; }

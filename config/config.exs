@@ -21,7 +21,10 @@ config :ritmica, RitmicaWeb.Endpoint,
 config :ritmica, Oban,
   repo: Ritmica.Repo,
   queues: [default: 5, notifications: 5, payments: 5, analytics: 2],
-  plugins: [{Oban.Plugins.Cron, crontab: [{"35 2 * * *", Ritmica.Publication.MediaPrune}]}],
+  plugins: [
+    {Oban.Plugins.Cron,
+     crontab: [{"35 2 * * *", Ritmica.Publication.MediaPrune}, {"* * * * *", Ritmica.Undo.Prune}]}
+  ],
   lifeline: [rescue_after: {5, :minutes}]
 
 config :elixir, :time_zone_database, Tzdata.TimeZoneDatabase

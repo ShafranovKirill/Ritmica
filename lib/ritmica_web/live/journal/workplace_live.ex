@@ -279,6 +279,17 @@ defmodule RitmicaWeb.WorkplaceLive do
   def handle_info(message, socket) when message in [:visit_changed, :workplace_access_changed],
     do: {:noreply, refresh(socket)}
 
+  def handle_info({:visit_comment_undo_expired, id, token}, socket) do
+    if match?(%{id: ^id}, socket.assigns.visit) do
+      send_update(RitmicaWeb.VisitComment,
+        id: "comment-editor-#{id}",
+        expire_undo: token
+      )
+    end
+
+    {:noreply, socket}
+  end
+
   def handle_info({:journal_moved, id}, socket),
     do: {:noreply, socket |> refresh() |> put_result({:moved, id})}
 

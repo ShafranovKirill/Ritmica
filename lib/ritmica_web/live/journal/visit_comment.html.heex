@@ -1,8 +1,15 @@
 <div id={@id}>
   <%= if @visit do %>
-  <p :if={@visit_notice} class="work-alert work-visit-notice" role="status">
+  <RitmicaWeb.WorkplaceControls.toast :if={@visit_notice}
+    id={"visit-comment-toast-#{@visit.id}"} kind="success">
     {@visit_notice}
-  </p>
+    <:action :if={@undo_comment}>
+      <SaladUI.Button.button type="button" variant="ghost" phx-click="undo-comment"
+        phx-target={@myself} phx-value-token={@undo_comment.token}>
+        {gettext("Отменить")}
+      </SaladUI.Button.button>
+    </:action>
+  </RitmicaWeb.WorkplaceControls.toast>
       <.form
         :let={f}
         phx-target={@myself}

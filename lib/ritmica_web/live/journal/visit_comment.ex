@@ -9,7 +9,21 @@ defmodule RitmicaWeb.VisitComment do
   @impl true
   def update(assigns, socket) do
     socket = assign(socket, assigns)
-    {:ok, if(Map.has_key?(socket.assigns, :expected), do: socket, else: reset(socket))}
+    socket = if Map.has_key?(socket.assigns, :expected), do: socket, else: reset(socket)
+
+    socket =
+      case {socket.assigns[:undo_comment], assigns[:expire_undo], socket.assigns[:visit]} do
+        {%{token: token}, expired_token, _} when token == expired_token and not is_nil(token) ->
+          assign(socket, undo_comment: nil)
+
+        {%{revision: revision}, _, %{revision: current}} when revision != current ->
+          assign(socket, undo_comment: nil)
+
+        _ ->
+          socket
+      end
+
+    {:ok, socket}
   end
 
   defp reset(socket) do
@@ -21,6 +35,7 @@ defmodule RitmicaWeb.VisitComment do
       draft: visit.comment || "",
       saved_comment: visit.comment || "",
       visit_notice: nil,
+      undo_comment: nil,
       field_error: nil
     )
   end
@@ -66,6 +81,28 @@ defmodule RitmicaWeb.VisitComment do
     end
   end
 
+  def handle_event("undo-comment", %{"token" => token}, socket) do
+    case {authenticated?(socket), socket.assigns[:undo_comment], socket.assigns.visit} do
+      {true,
+       %{
+         token: ^token,
+         actor: actor,
+         org: org,
+         id: id,
+         comment: previous,
+         revision: revision,
+         expires_at: expires_at
+       }, %{id: id, revision: revision}}
+      when actor == socket.assigns.actor and org == socket.assigns.organization.id ->
+        if DateTime.compare(DateTime.utc_now(), expires_at) == :lt,
+          do: undo_comment(socket, id, revision, previous),
+          else: {:noreply, assign(socket, undo_comment: nil, visit_notice: nil)}
+
+      _ ->
+        {:noreply, assign(socket, undo_comment: nil)}
+    end
+  end
+
   def handle_event("apply-to-current", %{"comment" => comment, "revision" => compared}, socket)
       when is_binary(comment) do
     socket = refresh(socket)
@@ -101,11 +138,33 @@ defmodule RitmicaWeb.VisitComment do
 
   defp save_comment(socket, actor, org, id, revision, key, comment) do
     case Visit.change_comment(actor, org, id, revision, key, comment) do
-      {:ok, _} ->
+      {:ok, %{"revision" => saved_revision}} ->
+        previous = socket.assigns.visit
         socket = refresh(socket)
 
         if socket.assigns.visit do
           socket = reset(socket)
+
+          socket =
+            if saved_revision > previous.revision and previous.comment != comment and
+                 socket.assigns.visit.revision == saved_revision do
+              token = Workplace.random_token()
+              Process.send_after(self(), {:visit_comment_undo_expired, id, token}, 30_000)
+
+              assign(socket,
+                undo_comment: %{
+                  token: token,
+                  actor: actor,
+                  org: org,
+                  id: id,
+                  revision: saved_revision,
+                  comment: previous.comment,
+                  expires_at: DateTime.add(DateTime.utc_now(), 30, :second)
+                }
+              )
+            else
+              socket
+            end
 
           {:noreply,
            socket
@@ -156,6 +215,37 @@ defmodule RitmicaWeb.VisitComment do
          visit_notice: gettext("Нет подтверждения сохранения. Повторите запрос с тем же ключом.")
        )
        |> push_event("visit:rejected", %{key: key})}
+  end
+
+  defp undo_comment(socket, id, revision, previous) do
+    %{actor: actor, organization: %{id: org}} = socket.assigns
+
+    case Visit.undo_comment(actor, org, id, revision, Workplace.random_token(), previous) do
+      {:ok, _} ->
+        {:noreply,
+         socket
+         |> refresh()
+         |> reset()
+         |> assign(visit_notice: gettext("Изменение комментария отменено."))}
+
+      {:error, {:stale, _}} ->
+        {:noreply,
+         socket
+         |> refresh()
+         |> assign(
+           undo_comment: nil,
+           visit_notice: gettext("Визит изменился. Отмена недоступна.")
+         )}
+
+      {:error, _} ->
+        {:noreply,
+         socket
+         |> refresh()
+         |> assign(
+           undo_comment: nil,
+           visit_notice: gettext("Не удалось отменить изменение комментария.")
+         )}
+    end
   end
 
   defp comment_error(comment) do

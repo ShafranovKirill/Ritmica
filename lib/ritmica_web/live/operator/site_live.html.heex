@@ -9,7 +9,7 @@
       </RitmicaWeb.AdminFields.page_header>
 
   <main class="work-main admin-main">
-    <p :if={@notice} class="work-alert" role="status">{@notice}</p>
+    <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
     <p :if={!@data}>
       <SaladUI.Button.button variant="outline" phx-click="retry" class="work-button work-outline">{gettext("Повторить")}</SaladUI.Button.button>
     </p>
@@ -47,7 +47,7 @@
           <a class="work-inline-link" href={@data.published.url} target="_blank" rel="noopener">{gettext("Открыть как клиент")}</a>
           <SaladUI.Input.input id="site-published-url" aria-label={gettext("Адрес опубликованной формы")} readonly value={@data.published.url} />
           <SaladUI.Button.button type="button" class="work-button work-outline" data-copy-field="site-published-url">{gettext("Скопировать")}</SaladUI.Button.button>
-          <p class="work-hint" role="status" data-copy-feedback></p>
+          <RitmicaWeb.WorkplaceControls.toast><span data-copy-feedback></span></RitmicaWeb.WorkplaceControls.toast>
           <a :if={@data.page.primary && @data.ready_url && !Application.get_env(:ritmica, :local_site_addresses, false)} class="work-inline-link" href={String.replace_suffix(@data.ready_url, "/form", "/")} target="_blank" rel="noopener">{gettext("Открыть корень сайта")}</a>
           <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-open-admin-dialog="publication-withdraw">{gettext("Снять с публикации")}</SaladUI.Button.button>
           <RitmicaWeb.WorkplaceControls.dialog data-action-confirmation id="publication-withdraw" class="journal-sale-dialog admin-card admin-stack" aria-labelledby="publication-withdraw-title">

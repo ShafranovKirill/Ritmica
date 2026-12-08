@@ -32,7 +32,7 @@ defmodule RitmicaWeb.FinanceLive.Issue do
     ~H"""
     <div class="admin-stack">
       <p :if={@error} class="work-alert" role="alert">{@error}</p>
-      <p :if={@notice} class="work-alert" role="status">{@notice}</p>
+      <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
       <% types = sale_types(@types, @section, @mode) %>
       <% selected_type = Enum.find(types, &(&1.id == id(@draft["type"]))) %>
       <p :if={types == []} class="work-empty">{gettext("Создайте подходящий вид в разделе «Виды».")}</p>

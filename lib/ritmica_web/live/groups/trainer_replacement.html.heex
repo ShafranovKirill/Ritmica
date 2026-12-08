@@ -1,5 +1,5 @@
 <div class="admin-stack">
-  <p :if={@notice} class="work-alert" role="status">{@notice}</p>
+  <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
   <%= if @data do %>
     <SaladUI.Card.card
       :if={Enum.any?(@data.details.dates, &upcoming?(&1.session))}

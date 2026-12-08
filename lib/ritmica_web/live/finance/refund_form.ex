@@ -16,7 +16,7 @@ defmodule RitmicaWeb.FinanceLive.RefundForm do
     ~H"""
     <div>
       <p :if={@error} class="work-alert" role="alert">{@error}</p>
-      <p :if={@notice} class="work-alert" role="status">{@notice}</p>
+      <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
       <form :if={@refundable > 0}
         id={"finance-refund-#{@booking}"} phx-submit="refund" phx-target={@myself} class="finance-form">
         <h3>{gettext("Оформить возврат")}</h3>

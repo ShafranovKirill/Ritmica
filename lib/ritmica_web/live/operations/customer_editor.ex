@@ -103,7 +103,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerEditor do
   def render(assigns) do
     ~H"""
     <div id={"customer-editor-#{@id}"} class="admin-stack">
-      <p :if={@notice} class="work-alert" role="status">{@notice}</p>
+      <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
       <p :if={@stale?} class="work-hint">
         {gettext("Текущие данные:")} {@client.name}<span :if={@client.phone}> {@client.phone}</span> {person_name(@data.people, @client.performer_id)}
       </p>

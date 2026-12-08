@@ -8,7 +8,6 @@ import {bookingEditor} from "./workplace/booking-editor.js";
 import {commentDraft} from "./workplace/comment-draft.js";
 import {groupSheet, journalMoveConfirm} from "./workplace/dialog-hooks.js";
 import {filterSelect, filterPeriod} from "./workplace/filter-bar.js";
-import {resultToast} from "./workplace/result-toast.js";
 import {journalCalendar} from "./workplace/journal-calendar.js";
 import {guardJournalHistory, workplace} from "./workplace/journal-workplace.js";
 import {installSidebar, workspaceSwitcher} from "./workplace/sidebar.js";
@@ -206,7 +205,6 @@ if (csrf) {
       AdminForms: adminForms,
       PublicationForms: publicationForms,
       PublicationWorkbench: publicationWorkbench,
-      ResultToast: resultToast,
       JournalCalendar: journalCalendar,
       GroupSheet: groupSheet,
       FilterPeriod: filterPeriod,

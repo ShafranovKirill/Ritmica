@@ -20,6 +20,7 @@ defmodule Ritmica.Scheduling.Event do
         :no_show,
         :rescheduled,
         :comment_changed,
+        :comment_undone,
         :details_changed,
         :attendance_changed,
         :attendance_corrected,

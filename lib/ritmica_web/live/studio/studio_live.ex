@@ -75,6 +75,9 @@ defmodule RitmicaWeb.StudioLive do
        browser: session["workplace_browser"],
        ip: peer && peer.address,
        status: nil,
+       undo_token: nil,
+       undo_path: nil,
+       current_path: nil,
        scope: 0,
        schedule_version: 0,
        data: nil
@@ -82,7 +85,11 @@ defmodule RitmicaWeb.StudioLive do
   end
 
   @impl true
-  def handle_params(params, _, socket) do
+  def handle_params(params, uri, socket) do
+    location = URI.parse(uri)
+    current_path = location.path <> if(location.query, do: "?" <> location.query, else: "")
+    keep_undo = socket.assigns.undo_path == current_path
+
     params =
       case socket.assigns.live_action do
         action when is_map_key(@network_sections, action) ->
@@ -100,6 +107,9 @@ defmodule RitmicaWeb.StudioLive do
      |> assign(
        params: params,
        status: Phoenix.Flash.get(socket.assigns.flash, :info),
+       current_path: current_path,
+       undo_token: if(keep_undo, do: socket.assigns.undo_token),
+       undo_path: if(keep_undo, do: socket.assigns.undo_path),
        scope: socket.assigns.scope + 1
      )
      |> clear_flash(:info)
@@ -111,28 +121,38 @@ defmodule RitmicaWeb.StudioLive do
     {:noreply, socket |> update(:schedule_version, &(&1 + 1)) |> refresh()}
   end
 
-  def handle_info({:studio_saved, scope}, %{assigns: %{data: data}} = socket)
+  def handle_info({:studio_saved, scope, token}, %{assigns: %{data: data}} = socket)
       when not is_nil(data) do
     cond do
       editor_context(socket.assigns).scope != scope ->
         {:noreply, socket}
 
       open_dialog?(data, socket.assigns.params) ->
+        target = dialog_path(data, socket.assigns.params)
+
         {:noreply,
          socket
+         |> assign(undo_token: token, undo_path: target)
          |> put_flash(:info, gettext("Сохранено."))
-         |> push_patch(to: dialog_path(data, socket.assigns.params), replace: true)}
+         |> push_patch(to: target, replace: true)}
 
       true ->
         {:noreply,
          socket
-         |> assign(status: gettext("Сохранено."))
+         |> assign(
+           status: gettext("Сохранено."),
+           undo_token: token,
+           undo_path: socket.assigns.current_path
+         )
          |> update(:schedule_version, &(&1 + 1))
          |> refresh()}
     end
   end
 
-  def handle_info({:studio_saved, _scope}, socket), do: {:noreply, socket}
+  def handle_info({:studio_saved, _scope, _token}, socket), do: {:noreply, socket}
+
+  def handle_info({:studio_saved, scope}, socket),
+    do: handle_info({:studio_saved, scope, nil}, socket)
 
   @impl true
   def handle_event(event, params, socket) do
@@ -315,6 +335,26 @@ defmodule RitmicaWeb.StudioLive do
   defp load_section(_, _, _, _, _, _), do: {:ok, %{}}
 
   defp command("retry", _, socket), do: {:noreply, socket |> assign(status: nil) |> refresh()}
+
+  defp command("undo-studio", %{"token" => token}, %{assigns: %{undo_token: token}} = socket) do
+    case Ritmica.Undo.apply(socket.assigns.actor, token) do
+      {:ok, _} ->
+        {:noreply,
+         socket
+         |> assign(status: gettext("Действие отменено."), undo_token: nil, undo_path: nil)
+         |> refresh()}
+
+      {:error, reason} ->
+        {:noreply,
+         assign(socket,
+           status: RitmicaWeb.AdminFields.undo_message(reason),
+           undo_token: nil,
+           undo_path: nil
+         )}
+    end
+  end
+
+  defp command("undo-studio", _, socket), do: {:noreply, socket}
 
   defp command(
          "team-filters",

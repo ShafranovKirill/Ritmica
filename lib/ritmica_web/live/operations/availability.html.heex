@@ -1,6 +1,6 @@
 <div id={@id} class="admin-stack">
   <% %{branch: branch, section: section} = @data %>
-  <p :if={@notice} class="work-alert" role="status">{@notice}</p>
+  <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
   <%= if section == :waitlist do %>
     <% entry = @data.entry %>
     <SaladUI.Card.card
@@ -158,7 +158,7 @@
             {gettext("Скопировать ссылку")}
           </SaladUI.Button.button>
         </div>
-        <p class="work-hint" data-copy-feedback role="status"></p>
+        <RitmicaWeb.WorkplaceControls.toast><span data-copy-feedback></span></RitmicaWeb.WorkplaceControls.toast>
       </SaladUI.Card.card>
     </section>
   <% end %>

@@ -59,6 +59,7 @@ defmodule RitmicaWeb.PublicPage do
         <RitmicaWeb.WorkplaceControls.focus_assets />
         <script :if={@locale == "en"} src="/work-assets/public-booking-en.js" defer></script>
         <script type="module" src="/work-assets/public-booking.js"></script>
+        <RitmicaWeb.WorkplaceControls.toast_assets />
       </head>
       <body
         data-ritmica-focus-scope
@@ -97,7 +98,7 @@ defmodule RitmicaWeb.PublicPage do
           </template>
           <div id="public-booking" data-mode={@mode} data-api={@api} data-frame-origins={Jason.encode!(Map.get(@form, :frame_ancestors, []))} data-funnel-token={@funnel_token} data-first-step={@first} data-config={Jason.encode!(@browser_form)} data-preview={@preview && Jason.encode!(@preview)}>
             <noscript>{copy(@locale, "Для записи включите JavaScript в браузере.", "Enable JavaScript to book online.")}</noscript>
-            <p data-booking-status role="status" aria-live="polite"></p>
+            <RitmicaWeb.WorkplaceControls.toast><span data-booking-status></span></RitmicaWeb.WorkplaceControls.toast>
             <div data-booking-stage>
               <section :if={@compact} class="booking-stage">
                 <h2>{copy(@locale, "Онлайн-запись", "Online booking")}</h2>
@@ -172,6 +173,7 @@ defmodule RitmicaWeb.PublicPage do
         <title>{copy(@locale, "Статус оплаты", "Payment status")} — Ritmica</title>
         <link rel="stylesheet" href="/work-assets/public-booking.css" />
         <RitmicaWeb.WorkplaceControls.focus_assets />
+        <RitmicaWeb.WorkplaceControls.toast_assets />
       </head>
       <body class="booking-body" data-ritmica-focus-scope>
         <main class="booking-page">

@@ -71,7 +71,7 @@ defmodule RitmicaWeb.JournalSales do
             <p :if={@error} role="alert" class="work-alert">{@error}</p>
             <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Оформляем…")}>{gettext("Выдать клиенту")}</SaladUI.Button.button>
           </form>
-          <p :if={@stage == :done} role="status">{@result}</p>
+          <RitmicaWeb.WorkplaceControls.toast :if={@stage == :done} kind="success">{@result}</RitmicaWeb.WorkplaceControls.toast>
         </div>
       </RitmicaWeb.WorkplaceControls.dialog>
     </div>

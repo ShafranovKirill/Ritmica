@@ -1,12 +1,7 @@
 <div class="group-session-layout" data-section={@params["tab"] || "participants"}>
-  <p
-    :if={@notice}
-    id="group-session-notice"
-    class="work-alert group-session-feedback"
-    role="status"
-  >
+  <RitmicaWeb.WorkplaceControls.toast :if={@notice} id="group-session-notice">
     {@notice}
-  </p>
+  </RitmicaWeb.WorkplaceControls.toast>
   <%= if @data do %>
     <% details = @data.details %>
     <% session = details.session %>

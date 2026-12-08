@@ -16,7 +16,7 @@
 
       <main class="work-main admin-main admin-stack finance-main">
         <RitmicaWeb.WorkplaceControls.loading />
-        <p :if={@notice} class="work-alert" role="status">{@notice}</p>
+        <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
         <p :if={@error} class="work-alert" role="alert">{@error}</p>
         <div :if={!@data} class="admin-actions">
           <.link navigate="/admin" class="work-inline-link">{gettext("К организациям")}</.link>

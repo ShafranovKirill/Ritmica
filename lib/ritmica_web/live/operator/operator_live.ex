@@ -45,6 +45,11 @@ defmodule RitmicaWeb.OperatorLive do
      assign(socket,
        data: nil,
        params: %{},
+       toast_sequence: 0,
+       branch_undo: nil,
+       pending_branch_undo: nil,
+       integration_undo: nil,
+       toast_kind: "info",
        notice: nil,
        values: %{},
        errors: %{},
@@ -64,18 +69,30 @@ defmodule RitmicaWeb.OperatorLive do
      socket
      |> assign(
        params: params,
+       branch_undo: socket.assigns.pending_branch_undo,
+       pending_branch_undo: nil,
+       integration_undo: nil,
        branch_values: %{},
        access_method: "invite",
        owner_access_form: %{},
-       notice: nil,
+       notice: Phoenix.Flash.get(socket.assigns.flash, :info),
        errors: %{},
        plan: nil
      )
+     |> clear_flash(:info)
      |> refresh()}
   end
 
   @impl true
   def handle_info(:workplace_access_changed, socket), do: {:noreply, refresh(socket)}
+
+  def handle_info(
+        {:expire_integration_undo, id},
+        %{assigns: %{integration_undo: %{event: id}}} = socket
+      ),
+      do: {:noreply, assign(socket, integration_undo: nil)}
+
+  def handle_info({:expire_integration_undo, _}, socket), do: {:noreply, socket}
 
   @impl true
   def handle_event(event, params, socket) do
@@ -258,16 +275,43 @@ defmodule RitmicaWeb.OperatorLive do
       changes = Ritmica.Organizations.Branch.changeset(%Ritmica.Organizations.Branch{}, attrs)
       {:noreply, assign(socket, errors: AdminFields.errors({:error, changes}))}
     else
-      case Organizations.create_branch_for_operator(actor, org.id, attrs) do
-        {:ok, branch} ->
+      case Ritmica.Undo.run(actor, org.id, :operator_branch, nil, fn ->
+             Organizations.create_branch_for_operator(actor, org.id, attrs)
+           end) do
+        {:ok, %{value: branch, token: token}} ->
           {:noreply,
-           push_patch(socket, to: branch_path(org.id, branch.id, socket.assigns.params))}
+           socket
+           |> assign(pending_branch_undo: token)
+           |> put_flash(:info, gettext("Филиал создан."))
+           |> push_patch(to: branch_path(org.id, branch.id, socket.assigns.params))}
 
         error ->
           outcome(socket, error)
       end
     end
   end
+
+  defp command(
+         "undo-operator-branch",
+         %{"token" => token},
+         %{assigns: %{branch_undo: token, actor: actor, data: %{organization: org}}} = socket
+       )
+       when is_binary(token) do
+    socket = assign(socket, branch_undo: nil)
+
+    case Ritmica.Undo.apply(actor, token) do
+      {:ok, _} ->
+        {:noreply,
+         socket
+         |> put_flash(:info, gettext("Действие отменено."))
+         |> push_patch(to: organization_tab(org.id, "branches", socket.assigns.params))}
+
+      {:error, reason} ->
+        {:noreply, assign(socket, notice: RitmicaWeb.AdminFields.undo_message(reason))}
+    end
+  end
+
+  defp command("undo-operator-branch", _, socket), do: {:noreply, socket}
 
   defp command("change-blocks", _, socket), do: {:noreply, assign(socket, plan: nil, notice: nil)}
 
@@ -296,8 +340,15 @@ defmodule RitmicaWeb.OperatorLive do
          %{assigns: %{live_action: :integrations, params: %{"configure" => provider}}} = socket
        )
        when provider in ["regru", "dadata"] do
+    socket = update(socket, :toast_sequence, &(&1 + 1))
     result = Ritmica.PlatformIntegrations.check_connection(socket.assigns.actor, provider, params)
-    {:noreply, assign(socket, notice: integration_check_message(provider, result))}
+
+    {:noreply,
+     assign(socket,
+       notice: integration_check_message(provider, result),
+       integration_undo: nil,
+       toast_kind: if(result == :ok, do: "success", else: "info")
+     )}
   end
 
   defp command("integration", %{"intent" => "check"}, socket), do: {:noreply, socket}
@@ -308,14 +359,45 @@ defmodule RitmicaWeb.OperatorLive do
          %{assigns: %{live_action: :integrations}} = socket
        )
        when provider in ["regru", "dadata"] do
-    case Ritmica.PlatformIntegrations.save(socket.assigns.actor, provider, params) do
-      {:ok, _} = result ->
-        outcome(push_event(socket, "integration:saved", %{provider: provider}), result)
+    socket = update(socket, :toast_sequence, &(&1 + 1))
+
+    case Ritmica.PlatformIntegrations.save_with_undo(socket.assigns.actor, provider, params) do
+      {:ok, {row, receipt}} ->
+        Process.send_after(self(), {:expire_integration_undo, receipt.event}, 30_000)
+        socket = assign(socket, integration_undo: receipt, toast_kind: "success")
+        outcome(push_event(socket, "integration:saved", %{provider: provider}), {:ok, row})
 
       error ->
-        outcome(socket, error)
+        outcome(assign(socket, integration_undo: nil, toast_kind: "error"), error)
     end
   end
+
+  defp command(
+         "undo-integration",
+         %{"event" => id},
+         %{assigns: %{integration_undo: %{event: event} = receipt}} = socket
+       ) do
+    if Integer.to_string(event) == id do
+      result = Ritmica.PlatformIntegrations.undo_save(socket.assigns.actor, receipt)
+
+      {kind, message} =
+        case result do
+          {:ok, _} -> {"success", gettext("Действие отменено.")}
+          {:error, :forbidden} -> {"error", gettext("Нет доступа для отмены действия.")}
+          _ -> {"info", gettext("Отмена недоступна. Настройки изменились или время истекло.")}
+        end
+
+      {:noreply,
+       socket
+       |> refresh()
+       |> update(:toast_sequence, &(&1 + 1))
+       |> assign(integration_undo: nil, toast_kind: kind, notice: message)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  defp command("undo-integration", _, socket), do: {:noreply, socket}
 
   defp command(
          "change-subdomain",

@@ -467,7 +467,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
           </.link>
         </li></ul>
       </div>
-      <p :if={@notice} role="alert" class="admin-error">{@notice}</p>
+      <RitmicaWeb.WorkplaceControls.toast :if={@notice} kind="error">{@notice}</RitmicaWeb.WorkplaceControls.toast>
       <SaladUI.Button.button type="submit" class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{if @review, do: gettext("Подтвердить назначения"), else: gettext("Сохранить")}</SaladUI.Button.button>
     </form>
     """

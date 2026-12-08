@@ -25,6 +25,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
         <link rel="stylesheet" href="/work-assets/vendor/event-calendar/event-calendar.min.css" />
         <script defer src="/work-assets/vendor/event-calendar/event-calendar.min.js"></script>
         <script type="module" src="/work-assets/workplace.js"></script>
+        <RitmicaWeb.WorkplaceControls.toast_assets />
       </head>
       <body data-ritmica-focus-scope><RitmicaWeb.WorkplaceControls.validation_template />{@inner_content}</body>
     </html>
@@ -45,7 +46,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
           true -> gettext("Вход в сервис")
         end}</h1>
         <p :if={@recovery && !@challenge} class="work-subtitle">{if @registration, do: gettext("Отправим код на почту из приглашения"), else: gettext("Отправим код подтверждения на указанный телефон или почту")}</p>
-        <p :if={@message && !@error?} class="work-alert" role="status">{@message}</p>
+        <RitmicaWeb.WorkplaceControls.toast :if={@message && !@error?}>{@message}</RitmicaWeb.WorkplaceControls.toast>
         <RitmicaWeb.WorkplaceControls.field_error :if={@message && @error?}>{@message}</RitmicaWeb.WorkplaceControls.field_error>
         <form :if={!@recovery} method="post" action={@prefix <> "/sign-in"} class="work-stack">
           <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
@@ -184,6 +185,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
         <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-icon.svg" />
         <link rel="stylesheet" href="/work-assets/workplace.css" />
         <RitmicaWeb.WorkplaceControls.focus_assets />
+        <RitmicaWeb.WorkplaceControls.toast_assets />
       </head>
       <body class="work-auth" data-ritmica-focus-scope>
         <RitmicaWeb.WorkplaceControls.validation_template />

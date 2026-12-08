@@ -75,5 +75,14 @@ defmodule RitmicaWeb.OperationsLive.AuditRegistry do
   defp audit_label("customer.updated"), do: gettext("Изменена карточка клиента")
   defp audit_label("customer.consent_recorded"), do: gettext("Записано согласие клиента")
   defp audit_label("notification_rule.saved"), do: gettext("Сохранено правило уведомлений")
+  defp audit_label("service.undo"), do: gettext("Отменено изменение услуги")
+  defp audit_label("visit.comment_undo"), do: gettext("Отменено изменение комментария к визиту")
+  defp audit_label("visit.comment_undone"), do: gettext("Отменено изменение комментария к визиту")
+  defp audit_label("category.undo"), do: gettext("Отменено изменение категории")
+
+  defp audit_label(action) when action in ["branch.undo", "operator_branch.undo"],
+    do: gettext("Отменено изменение филиала")
+
+  defp audit_label("organization_name.undo"), do: gettext("Отменено переименование организации")
   defp audit_label(action), do: action
 end

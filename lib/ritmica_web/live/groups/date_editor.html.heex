@@ -1,6 +1,6 @@
 <section>
   <SaladUI.Card.card class="work-card admin-card admin-stack">
-    <p :if={@notice} class="work-alert" role="status">{@notice}</p>
+    <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
     <%= if @data do %>
       <h2 :if={@data.page == :series}>{gettext("Добавить даты")}</h2>
       <p :if={@data.page == :create && @data.services == []} class="work-hint">

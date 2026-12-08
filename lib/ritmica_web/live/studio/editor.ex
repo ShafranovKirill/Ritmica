@@ -16,6 +16,8 @@ defmodule RitmicaWeb.StudioLive.Editor do
   attr(:button, :string, default: nil)
   attr(:track_changes, :boolean, default: true)
   attr(:danger, :boolean, default: false)
+  attr(:undo_kind, :any, default: nil)
+  attr(:undo_id, :integer, default: nil)
   slot(:inner_block, required: true)
 
   def editor(assigns) do
@@ -33,6 +35,8 @@ defmodule RitmicaWeb.StudioLive.Editor do
       button={@button || gettext("Сохранить")}
       track_changes={@track_changes}
       danger={@danger}
+      undo_kind={@undo_kind}
+      undo_id={@undo_id}
       fields={@inner_block}
     />
     """
@@ -59,7 +63,9 @@ defmodule RitmicaWeb.StudioLive.Editor do
         <input type="hidden" name="confirmation" value={@reviewed.token} />
         {render_slot(@review_details, @reviewed.rows)}
       </div>
-      <p :if={@notice} class="admin-error" role="alert">{@notice}</p>
+      <RitmicaWeb.WorkplaceControls.toast :if={@notice} id={@form_id <> "-notice"}>
+        {@notice}
+      </RitmicaWeb.WorkplaceControls.toast>
       <SaladUI.Button.button variant={if @danger, do: "destructive", else: "default"} class={["work-button", if(@danger, do: "work-danger", else: "work-primary")]} phx-disable-with={if @danger, do: gettext("Отзываем…"), else: gettext("Сохраняем…")}>
         {if @reviewed, do: gettext("Подтвердить назначения"), else: @button}
       </SaladUI.Button.button>
@@ -92,12 +98,20 @@ defmodule RitmicaWeb.StudioLive.Editor do
          %{} = org <- Enum.find(orgs, &(&1.id == context.org)),
          true <- StudioLive.allowed_section?(org, context.section, context.action),
          false <- Map.has_key?(params, "organization_id") or Map.has_key?(params, "branch_id") do
-      case submit(socket, params, org) do
+      case submit_with_undo(socket, params, org) do
         {:review, reviewed} ->
           {:noreply, assign(socket, reviewed: reviewed, values: params, errors: %{}, notice: nil)}
 
+        {:ok, %{token: token}} ->
+          send(self(), {:studio_saved, context.scope, token})
+
+          {:noreply,
+           socket
+           |> clear()
+           |> push_event("admin:saved", %{id: form_id, reset: Map.has_key?(params, "password")})}
+
         {:ok, _} ->
-          send(self(), {:studio_saved, context.scope})
+          send(self(), {:studio_saved, context.scope, nil})
 
           {:noreply,
            socket
@@ -111,6 +125,32 @@ defmodule RitmicaWeb.StudioLive.Editor do
       {:error, :unauthenticated} -> {:noreply, redirect(socket, to: "/admin/sign-in")}
       {:error, reason} -> invalid(socket, params, reason)
       _ -> invalid(socket, params, :forbidden)
+    end
+  end
+
+  defp submit_with_undo(%{assigns: %{undo_kind: nil}} = socket, params, org),
+    do: submit(socket, params, org)
+
+  # Creating a category inline is a second mutation in the service transaction.
+  defp submit_with_undo(
+         %{assigns: %{undo_kind: :service}} = socket,
+         %{"category_id" => "new"} = params,
+         org
+       ),
+       do: submit(socket, params, org)
+
+  defp submit_with_undo(%{assigns: assigns} = socket, params, org) do
+    result =
+      Ritmica.Undo.run(assigns.context.actor, org.id, assigns.undo_kind, assigns.undo_id, fn ->
+        case submit(socket, params, org) do
+          {:review, preview} -> {:error, {:undo_review, preview}}
+          other -> other
+        end
+      end)
+
+    case result do
+      {:error, {:undo_review, preview}} -> {:review, preview}
+      other -> other
     end
   end
 

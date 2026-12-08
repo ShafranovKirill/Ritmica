@@ -30,6 +30,8 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert {:ok, _} = Ritmica.Access.authorize(actor, id, :manage)
     assert {:error, :forbidden} = Ritmica.Access.authorize(actor, other.org.id, :manage)
     assert Workplace.audit_actor(actor) == s.operator.id
+    {:ok, view, _} = live(recycle(entered), "/admin/organizations/#{id}/network/branches")
+    assert has_element?(view, ".work-sidebar-scroll form[action='/operator/return'] button")
 
     assert redirected_to(post(recycle(entered), "/operator/return")) == "/operator"
     assert {:error, :unauthenticated} = Workplace.authenticate(token, "staff")
@@ -77,6 +79,14 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert has_element?(view, "h2", "Второй филиал")
     assert has_element?(view, "dd", "Садовая 2")
     assert has_element?(view, "a", "Открыть журнал филиала")
+    view |> element("ritmica-toast button[phx-click=undo-operator-branch]") |> render_click()
+
+    refute Repo.get_by(Ritmica.Organizations.Branch,
+             organization_id: s.org.id,
+             name: "Второй филиал"
+           )
+
+    assert has_element?(view, "ritmica-toast", "Действие отменено.")
     view |> element(".admin-tabs a", "Модули") |> render_click()
     before = Repo.reload!(s.org).enabled_blocks
     key = "advertising"
@@ -91,6 +101,18 @@ defmodule Ritmica.WorkplaceAccessTest do
     render_change(view, "toggle-block", %{"block" => key})
     view |> element("dialog button", "Отключить") |> render_click()
     assert Enum.sort(Repo.reload!(s.org).enabled_blocks) == Enum.sort(before -- [:advertising])
+  end
+
+  test "operator can undo saving new integration credentials directly from the toast" do
+    actor = operator()
+    conn = work_conn(actor, "integration-toast@example.test", "operator")
+    {:ok, view, _} = live(conn, "/operator/integrations?configure=dadata")
+    view |> form("#integration-dadata", %{"token" => "local-token"}) |> render_submit()
+    assert Ritmica.PlatformIntegrations.configured?("dadata")
+    view |> element("ritmica-toast button[phx-click=undo-integration]") |> render_click()
+    assert has_element?(view, "ritmica-toast", "Действие отменено.")
+    refute Ritmica.PlatformIntegrations.configured?("dadata")
+    refute has_element?(view, "ritmica-toast button[phx-click=undo-integration]")
   end
 
   test "work code is bound to the browser and purpose, and logout revokes the token" do

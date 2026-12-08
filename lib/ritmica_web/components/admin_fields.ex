@@ -3,6 +3,16 @@ defmodule RitmicaWeb.AdminFields do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
+  def undo_message(:forbidden), do: gettext("Нет доступа для отмены действия.")
+
+  def undo_message(:undo_has_dependencies),
+    do: gettext("У записи появились связанные данные. Отмена недоступна.")
+
+  def undo_message(reason) when reason in [:undo_expired, :undo_unavailable],
+    do: gettext("Время для отмены истекло или действие уже отменено.")
+
+  def undo_message(_), do: gettext("Данные изменились. Отмена действия недоступна.")
+
   attr(:title, :string, required: true)
   attr(:sidebar, :boolean, default: true)
   attr(:heading_id, :string, default: nil)

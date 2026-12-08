@@ -42,7 +42,7 @@ defmodule RitmicaWeb.SidebarStaff do
   def render(assigns) do
     ~H"""
     <div id={@id <> "-actions"}>
-      <p :if={@notice} role="status" class="work-hint">{@notice}</p>
+      <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
       <StaffScheduleDialog.dialog :if={@person} person={@person} mode={@mode} day={@selected_day}
         target={@myself} trigger={@trigger} month={@month} days={@selected}
         working={@working} shifts={@shifts} breaks={@breaks} slots={@slots} range={@range}

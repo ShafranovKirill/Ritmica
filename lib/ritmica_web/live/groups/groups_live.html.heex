@@ -27,9 +27,7 @@
       </RitmicaWeb.AdminFields.page_header>
 
       <main class="work-main admin-main admin-stack">
-        <p :if={!@data && @notice} id="groups-notice" class="work-alert" role="status">
-          {@notice}
-        </p>
+        <RitmicaWeb.WorkplaceControls.toast :if={!@data && @notice} id="groups-notice">{@notice}</RitmicaWeb.WorkplaceControls.toast>
         <div :if={!@data} class="admin-actions">
           <.link navigate="/admin" class="work-inline-link">{gettext("В рабочий кабинет")}</.link>
           <SaladUI.Button.button
@@ -85,7 +83,7 @@
             </.link>
           </nav>
 
-          <p :if={@notice} id="groups-notice" class="work-alert" role="status">{@notice}</p>
+          <RitmicaWeb.WorkplaceControls.toast :if={@notice} id="groups-notice">{@notice}</RitmicaWeb.WorkplaceControls.toast>
 
 
           <RitmicaWeb.AdminFields.page_header

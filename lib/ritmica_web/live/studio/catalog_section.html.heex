@@ -49,7 +49,7 @@
       trigger={if service, do: "edit-service-#{service.id}", else: "add_service-trigger"}
       close_path={StudioLive.dialog_path(@data, @params)}>
       <.editor :let={{values, errors}} id={"editor-service-#{if service, do: service.id, else: "new"}"}
-        context={@context} save={&save_service(@context.actor, &2.id, service, &1, @data)}
+        context={@context} undo_kind={if @data.action == :network_services, do: :service} undo_id={service && service.id} save={&save_service(@context.actor, &2.id, service, &1, @data)}
         validate={&service_changeset(service, ServiceEditor.attributes(&1))} revision={service && Repo.revision(service)}>
         <ServiceEditor.fields id={"service-fields-#{if service, do: service.id, else: "new"}"} service={service}
           data={@data} values={values} errors={errors} />

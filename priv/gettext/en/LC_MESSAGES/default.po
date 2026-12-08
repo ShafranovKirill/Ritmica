@@ -7554,3 +7554,51 @@ msgstr "DaData rejected the request. Check the API key, email verification and s
 
 msgid "Сервис временно недоступен. Повторите проверку позже."
 msgstr "The service is temporarily unavailable. Try again later."
+
+msgid "Отменено изменение категории"
+msgstr "Category change undone"
+
+msgid "Отменено изменение филиала"
+msgstr "Branch change undone"
+
+msgid "Отменено переименование организации"
+msgstr "Organization rename undone"
+
+msgid "Действие отменено."
+msgstr "Action undone."
+
+msgid "Нет доступа для отмены действия."
+msgstr "You do not have permission to undo this action."
+
+msgid "Действие уже недоступно для отмены."
+msgstr "This action can no longer be undone."
+
+msgid "Данные изменились. Отмена действия недоступна."
+msgstr "The data has changed. This action can no longer be undone."
+
+msgid "Отмена недоступна. Настройки изменились или время истекло."
+msgstr "Undo is unavailable. The settings changed or the time limit expired."
+
+msgid "Отменено изменение услуги"
+msgstr "Service change undone"
+
+msgid "Отменено изменение комментария к визиту"
+msgstr "Visit comment change undone"
+
+msgid "У записи появились связанные данные. Отмена недоступна."
+msgstr "This record has related data and can no longer be undone."
+
+msgid "Время для отмены истекло или действие уже отменено."
+msgstr "The undo period expired or the action was already undone."
+
+msgid "Изменение комментария отменено"
+msgstr "Comment change undone"
+
+msgid "Изменение комментария отменено."
+msgstr "Comment change undone."
+
+msgid "Визит изменился. Отмена недоступна."
+msgstr "The visit has changed and the comment can no longer be restored."
+
+msgid "Не удалось отменить изменение комментария."
+msgstr "Could not undo the comment change."

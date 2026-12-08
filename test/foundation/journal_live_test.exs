@@ -158,6 +158,81 @@ defmodule Ritmica.JournalLiveTest do
     assert has_element?(view, "#open-visit-#{id}")
   end
 
+  test "visit comment can be undone once with a revision check and audit entry" do
+    s = studio("journal-comment-undo")
+    trainer = performer(s)
+    shift(s, trainer)
+
+    assert {:ok, [id]} =
+             Ritmica.Bookings.book(s.owner.id, s.org.id, "journal-comment-undo", s.customer.id, [
+               selection(s, moment(s, ~T[10:00:00]), trainer)
+             ])
+
+    conn = staff_conn(s.owner, "comment-undo@example.test")
+    path = "/admin/organizations/#{s.org.id}/visits/#{id}?day=#{Date.to_iso8601(s.day)}"
+    assert {:ok, view, _} = live(conn, path)
+    assert {:ok, %{revision: revision}} = Ritmica.Scheduling.Visit.get(s.owner.id, s.org.id, id)
+
+    assert render_submit(form(view, "#visit-comment-#{id}"), %{
+             "revision" => to_string(revision),
+             "key" => Workplace.random_token(),
+             "comment" => "Новый комментарий"
+           }) =~ "Комментарий сохранён"
+
+    assert has_element?(view, "#visit-comment-toast-#{id} [phx-click=undo-comment]", "Отменить")
+    render_click(element(view, "#visit-comment-toast-#{id} [phx-click=undo-comment]"))
+
+    assert {:ok, %{comment: nil, revision: restored_revision}} =
+             Ritmica.Scheduling.Visit.get(s.owner.id, s.org.id, id)
+
+    assert restored_revision == revision + 2
+    refute has_element?(view, "#visit-comment-toast-#{id} [phx-click=undo-comment]")
+    assert {:ok, history} = Ritmica.Scheduling.Journal.booking_history(s.owner.id, s.org.id, id)
+    assert Enum.count(history, &(&1.kind == :comment_undone)) == 1
+    assert {:ok, events} = Ritmica.Audit.list_for_organization(s.owner.id, s.org.id)
+    assert Enum.count(events, &(&1.action == "visit.comment_undo" and &1.subject_id == id)) == 1
+
+    assert render_submit(form(view, "#visit-comment-#{id}"), %{
+             "revision" => to_string(restored_revision),
+             "key" => Workplace.random_token(),
+             "comment" => "Ещё один комментарий"
+           }) =~ "Комментарий сохранён"
+
+    assert {:ok, _} =
+             Ritmica.Scheduling.Visit.change_comment(
+               s.owner.id,
+               s.org.id,
+               id,
+               restored_revision + 1,
+               Workplace.random_token(),
+               "Позднее изменение"
+             )
+
+    render(view)
+    refute has_element?(view, "#visit-comment-toast-#{id} [phx-click=undo-comment]")
+
+    assert {:ok, %{comment: "Позднее изменение"}} =
+             Ritmica.Scheduling.Visit.get(s.owner.id, s.org.id, id)
+
+    assert render_submit(form(view, "#visit-comment-#{id}"), %{
+             "revision" => to_string(restored_revision + 2),
+             "key" => Workplace.random_token(),
+             "comment" => "Третий комментарий"
+           }) =~ "Комментарий сохранён"
+
+    token =
+      view
+      |> element("#visit-comment-toast-#{id} [phx-click=undo-comment]")
+      |> render()
+      |> then(&Regex.run(~r/phx-value-token="([^"]+)"/, &1))
+      |> List.last()
+
+    assert is_binary(token)
+    send(view.pid, {:visit_comment_undo_expired, id, token})
+    render(view)
+    refute has_element?(view, "#visit-comment-toast-#{id} [phx-click=undo-comment]")
+  end
+
   test "the visit editor publishes one change when correcting attendance" do
     alias Ritmica.Bookings
     alias Ritmica.Scheduling.{Booking, Journal, Visit}

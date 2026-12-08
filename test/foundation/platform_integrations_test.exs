@@ -130,6 +130,49 @@ defmodule Ritmica.PlatformIntegrationsTest do
     refute PlatformIntegrations.configured?("regru")
   end
 
+  test "credential undo checks actor, current access, latest event and expiry; both writes are audited" do
+    actor = operator()
+    other = operator()
+    provider = "dadata"
+
+    assert {:ok, {_, first}} =
+             PlatformIntegrations.save_with_undo(actor.id, provider, %{"token" => "original"})
+
+    assert {:error, :forbidden} = PlatformIntegrations.undo_save(other.id, first)
+
+    assert {:ok, {_, second}} =
+             PlatformIntegrations.save_with_undo(actor.id, provider, %{"token" => "updated"})
+
+    assert {:error, :undo_conflict} = PlatformIntegrations.undo_save(actor.id, first)
+
+    assert {:error, :undo_conflict} =
+             PlatformIntegrations.undo_save(actor.id, %{
+               second
+               | expires: System.monotonic_time(:second) - 1
+             })
+
+    assert {:ok, %{"token" => "updated"}} = PlatformIntegrations.credentials(provider)
+
+    Repo.update!(Ecto.Changeset.change(actor, operator: false))
+    assert {:error, :forbidden} = PlatformIntegrations.undo_save(actor.id, second)
+    Repo.update!(Ecto.Changeset.change(Repo.reload!(actor), operator: true))
+
+    assert {:ok, :undone} = PlatformIntegrations.undo_save(actor.id, second)
+    assert {:ok, %{"token" => "original"}} = PlatformIntegrations.credentials(provider)
+    assert {:error, :undo_conflict} = PlatformIntegrations.undo_save(actor.id, second)
+    assert {:error, :undo_conflict} = PlatformIntegrations.undo_save(actor.id, first)
+    assert Repo.get_by!(Ritmica.Audit, action: "integration.dadata.undone").actor_id == actor.id
+
+    assert {:ok, {_, created}} =
+             PlatformIntegrations.save_with_undo(actor.id, "regru", %{
+               "username" => "login",
+               "password" => "local"
+             })
+
+    assert {:ok, :undone} = PlatformIntegrations.undo_save(actor.id, created)
+    refute PlatformIntegrations.configured?("regru")
+  end
+
   test "production provisioning creates only missing CNAME records and never overwrites a conflict" do
     actor = operator()
     %{org: org, owner: owner} = business(actor, "integration-studio")

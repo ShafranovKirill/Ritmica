@@ -25,7 +25,7 @@
       </RitmicaWeb.AdminFields.page_header>
 
       <main class="work-main admin-main admin-stack">
-        <p :if={@notice} class="work-alert" role="status">{@notice}</p>
+        <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
         <div :if={@data} class="admin-stack">
           <% section = tab(@data, @tab, @live_action)
              adjacent_preview = @data.editor && @data.page && section in ~w(scenario layout fields login theme) %>
@@ -57,7 +57,7 @@
                   </div>
                 </li>
               </ul>
-              <p class="work-hint publication-copy-status" role="status" data-copy-feedback></p>
+              <RitmicaWeb.WorkplaceControls.toast><span data-copy-feedback></span></RitmicaWeb.WorkplaceControls.toast>
             </RitmicaWeb.Disclosure.section>
             <p :if={@data.forms == []} class="work-hint">{gettext("Пока нет доступных форм.")}</p>
             <RitmicaWeb.Disclosure.section :if={@data.can_create} id="publication-new-form" class="admin-detail">
@@ -916,7 +916,7 @@
                   {gettext("Скопировать код")}
                 </SaladUI.Button.button>
               </div>
-              <p class="work-hint" role="status" data-copy-feedback></p>
+              <RitmicaWeb.WorkplaceControls.toast><span data-copy-feedback></span></RitmicaWeb.WorkplaceControls.toast>
               <RitmicaWeb.Disclosure.section :if={@funnel} id="publication-funnel">
                 <:title>{gettext("Воронка записи за 30 дней")}</:title>
                 <p :if={@funnel == []}>{gettext("Пока нет событий с согласием на аналитику.")}</p>

@@ -38,7 +38,7 @@
       trigger={if category, do: "edit-category-#{category.id}", else: "add_category-trigger"}
       close_path={StudioLive.dialog_path(@data, @params)}>
       <.editor :let={{values, errors}} id={"editor-category-#{if category, do: category.id, else: "new"}"}
-        context={@context} save={&save_category(@context.actor, &2.id, category, &1, @data)}
+        context={@context} undo_kind={:category} undo_id={category && category.id} save={&save_category(@context.actor, &2.id, category, &1, @data)}
         validate={&Category.changeset(category || %Category{}, &1)} revision={category && Repo.revision(category)}>
         <div class="category-editor">
           <.field name="name" label={gettext("Название категории")} value={value(values, category, "name")}

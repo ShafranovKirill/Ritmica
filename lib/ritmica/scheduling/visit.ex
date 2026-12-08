@@ -3,7 +3,7 @@ defmodule Ritmica.Scheduling.Visit do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Access, Repo}
+  alias Ritmica.{Access, Audit, Repo}
   alias Ritmica.Catalog.Performer
   alias Ritmica.Organizations.Branch
   alias Ritmica.Customers.Customer
@@ -71,6 +71,32 @@ defmodule Ritmica.Scheduling.Visit do
   end
 
   def change_comment(_, _, _, _, _, _), do: {:error, :invalid_input}
+
+  @doc "Restores a visit comment only while the saved revision is still current."
+  def undo_comment(actor, org, id, revision, key, previous_comment)
+      when is_integer(actor) and is_integer(org) and is_integer(id) and is_integer(revision) do
+    comment = if previous_comment == "", do: nil, else: previous_comment
+
+    if is_nil(comment) or valid_comment?(comment) do
+      Repo.transact(fn ->
+        with {:ok, %{"revision" => next_revision} = result} <-
+               mutate(actor, org, id, revision, key, :comment_undone, comment, fn booking ->
+                 change(booking, comment: comment)
+               end),
+             true <- next_revision == revision + 1,
+             {:ok, _} <- Audit.record(actor, org, "visit.comment_undo", id) do
+          {:ok, result}
+        else
+          false -> {:error, :undo_unavailable}
+          error -> error
+        end
+      end)
+    else
+      {:error, {:invalid_field, :comment}}
+    end
+  end
+
+  def undo_comment(_, _, _, _, _, _), do: {:error, :invalid_input}
 
   def mark_attendance(actor, org, id, revision, key, attendance)
       when is_integer(id) and is_integer(revision) and
@@ -169,7 +195,8 @@ defmodule Ritmica.Scheduling.Visit do
     end
   end
 
-  defp edit_details(:comment_changed, previous, current) do
+  defp edit_details(operation, previous, current)
+       when operation in [:comment_changed, :comment_undone] do
     %{"previous" => previous.comment, "current" => current.comment}
   end
 

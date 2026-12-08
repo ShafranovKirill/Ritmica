@@ -130,7 +130,7 @@ defmodule RitmicaWeb.StaffPersonnelEditor do
         <h2>{gettext("Доп. информация")}</h2>
         <SaladUI.Button.button :if={!@editing && !@archived} type="button" class="work-button work-outline" phx-click="edit" phx-target={@myself}>{gettext("Изменить")}</SaladUI.Button.button>
       </header>
-      <p :if={@notice} role="status">{@notice}</p>
+      <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
       <form :if={@editing} phx-submit="save" phx-target={@myself} autocomplete="off" class="admin-stack">
         <fieldset :for={{title, fields} <- groups()} class="staff-personnel-group">
           <legend>{title}</legend>

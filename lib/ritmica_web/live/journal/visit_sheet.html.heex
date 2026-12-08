@@ -140,7 +140,7 @@
             <span :if={event.actor_id} class="work-hint">
               {event.actor_name || gettext("Сотрудник №%{event_actor_id}", event_actor_id: event.actor_id)}
             </span>
-            <p :if={event.kind == :comment_changed} class="work-history-change">
+            <p :if={event.kind in [:comment_changed, :comment_undone]} class="work-history-change">
               {event.change["current"] || gettext("Комментарий очищен")}
             </p>
             <p

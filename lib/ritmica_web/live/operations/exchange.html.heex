@@ -1,5 +1,5 @@
 <div id={@id} class="admin-stack">
-  <p :if={@notice} class="work-alert" role="status">{@notice}</p>
+  <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
   <section class="admin-columns">
     <SaladUI.Card.card class="work-card admin-card admin-stack">
       <h2>{gettext("Импорт")}</h2>

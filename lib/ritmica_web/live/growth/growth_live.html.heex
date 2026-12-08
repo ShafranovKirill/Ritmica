@@ -29,7 +29,7 @@
 
       <main class="work-main admin-main admin-stack growth-main">
         <RitmicaWeb.WorkplaceControls.loading />
-        <p :if={@notice} class="work-alert" role="status">{@notice}</p>
+        <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
         <p :if={@load_error || @error} class="work-alert" role="alert">{@load_error || @error}</p>
         <.link :if={!@data} navigate="/admin" class="work-inline-link">{gettext("В рабочий кабинет")}</.link>
         <div :if={@data} class="admin-stack">
@@ -350,7 +350,7 @@
             </header>
             <div class="work-sheet-body admin-stack">
               <p :if={@error} class="work-alert" role="alert">{@error}</p>
-              <p :if={@notice} class="work-alert" role="status">{@notice}</p>
+              <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
               <form :if={section == :categories} id="growth-category" phx-submit="category" class="admin-stack">
                 <.field name="name" label={gettext("Название")} required maxlength="100" />
                 <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>

@@ -391,7 +391,7 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
 .operator-directory-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; width:100%; margin-top:auto; }
 .operator-directory-actions .work-button { width:100%; justify-content:center; }
 .work-operator-return { margin:.5rem; }
-.work-operator-return .work-button { width:100%; }
+.work-operator-return .work-nav-item { width:100%; }
 .operator-overview { display:grid; gap:1rem; }
 .operator-facts { margin:0; display:grid; gap:.85rem; }
 .operator-facts:not(:has(> div)) { display:none; }

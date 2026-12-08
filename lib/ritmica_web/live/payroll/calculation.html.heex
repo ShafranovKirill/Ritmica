@@ -44,7 +44,7 @@
       <p :if={!@state.preview} class="work-hint">{gettext("Рассчитайте итог перед фиксацией.")}</p>
       <.payroll_breakdown :if={@state.preview} base={@state.preview.base} total={@state.preview.total}
         currency={@state.preview.currency} items={@state.preview.items} />
-      <p :if={@state.notice} class="work-alert" role="status">{@state.notice}</p>
+      <RitmicaWeb.WorkplaceControls.toast :if={@state.notice}>{@state.notice}</RitmicaWeb.WorkplaceControls.toast>
       <SaladUI.Button.button class="work-button work-outline" name="action" value="preview" phx-disable-with={gettext("Рассчитываем…")}>{gettext("Рассчитать")}</SaladUI.Button.button>
       <SaladUI.Button.button :if={@state.preview} class="work-button work-primary" name="action" value="record" phx-disable-with={gettext("Сохраняем…")}>{gettext("Зафиксировать расчёт")}</SaladUI.Button.button>
       <.link :if={@state.notice && @state.preview} patch={path(@data.org.id, :payroll_history, @data.branch.id, %{"starts_on" => @state.preview.start, "ends_on" => @state.preview.stop})}

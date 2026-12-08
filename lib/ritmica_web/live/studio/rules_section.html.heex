@@ -5,7 +5,7 @@
   </p>
   <.editor
     :let={{values, errors}}
-    id="editor-booking-rules-new"
+    id="editor-booking-rules-new" undo_kind={:branch} undo_id={@data.branch.id}
     context={@context}
     save={&save_booking_rules(@context.actor, &2.id, @data.branch.id, &1)}
     validate={&Branch.changeset(@data.branch, &1)}

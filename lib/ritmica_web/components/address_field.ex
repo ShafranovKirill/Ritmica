@@ -25,7 +25,7 @@ defmodule RitmicaWeb.AddressField do
     <div id={@id} phx-hook="AddressField">
       <AdminFields.field name={@name} label={gettext("Адрес")} value={@value} maxlength="255" error={@error} />
       <SaladUI.Button.button :if={@configured} type="button" class="work-button work-outline" phx-click="suggest" phx-target={@myself}>{gettext("Найти адрес")}</SaladUI.Button.button>
-      <p :if={@notice} role="status">{@notice}</p>
+      <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
       <ul :if={@choices != []}>
         <li :for={address <- @choices}><SaladUI.Button.button type="button" class="work-button work-outline" data-address-choice={address}>{address}</SaladUI.Button.button></li>
       </ul>

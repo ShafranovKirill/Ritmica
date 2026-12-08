@@ -39,6 +39,7 @@ defmodule RitmicaWeb.VisitSheet do
   defp event_label(:attendance_corrected), do: gettext("Результат посещения исправлен")
   defp event_label(:details_changed), do: gettext("Изменение записи")
   defp event_label(:comment_changed), do: gettext("Комментарий изменён")
+  defp event_label(:comment_undone), do: gettext("Изменение комментария отменено")
   defp event_label(:attendance_changed), do: gettext("Отметка посещения изменена")
   defp event_label(:confirmed), do: gettext("Запись подтверждена")
   defp event_label(:completed), do: gettext("Визит завершён")
