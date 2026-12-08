@@ -161,7 +161,7 @@ html[data-theme=dark] .work-danger { background:#9a3244; }
 .branch-header-star { display:inline-grid; place-items:center; width:2.25rem; height:2.25rem; padding:0; border:0; border-radius:.5rem; background:transparent; color:var(--muted); cursor:pointer; }
 .branch-header-star[aria-pressed=true], .branch-header-star:hover { color:var(--ink); }
 .branch-header-star:hover { background:var(--hover); }
-.journal-topline .favorite-star-icon, .branch-header-star .favorite-star-icon { width:23px; height:23px; }
+.journal-topline .favorite-star-icon, .branch-header-star .favorite-star-icon { width:18px; height:18px; }
 .work-page-title { display:flex; align-items:center; gap:.5rem; min-width:0; }
 .work-workspace > .admin-page-heading .work-page-title h1 { margin:0; font-size:clamp(19px, 2vw, 22px); line-height:1.3; font-weight:620; letter-spacing:-.015em; overflow-wrap:anywhere; }
 ritmica-rail-toggle { display:inline-flex; align-items:center; flex:none; gap:.5rem; }
