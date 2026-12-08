@@ -1,4 +1,4 @@
-.branch-panel-toggle { display:flex; flex:none; align-items:center; gap:.625rem; padding:.65rem .9rem; color:var(--ink); cursor:pointer; font-size:.9rem; font-weight:550; }
+.branch-panel-toggle { display:flex; flex:none; align-items:center; justify-content:space-between; gap:.625rem; color:var(--ink); cursor:pointer; font-size:.9rem; font-weight:550; }
 .branch-panel-toggle input[type=checkbox] { appearance:none; flex:none; width:2.1rem; height:1.2rem; padding:2px; margin:0; border:1px solid var(--border); border-radius:1rem; background:var(--hover); cursor:pointer; }
 .branch-panel-toggle input::before { content:""; display:block; height:100%; aspect-ratio:1; border-radius:50%; background:var(--muted); }
 .branch-panel-toggle input:checked { background:var(--primary); }
@@ -28,6 +28,5 @@
 .branch-panel-shortcut span { display:block; overflow-wrap:anywhere; }
 @media (min-width:761px) {
   .journal-rail-compact .branch-panel-grid { grid-template-columns:1fr; }
-  .journal-rail-compact .branch-panel-toggle { justify-content:center; padding-inline:0; }
-  .journal-rail-compact :is(.branch-panel-toggle > span, .branch-panel-shortcut > span) { display:none; }
+  .journal-rail-compact .branch-panel-shortcut > span { display:none; }
 }

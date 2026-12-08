@@ -188,9 +188,8 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       </nav>
       </div>
       <RitmicaWeb.WorkplaceControls.toast :if={assigns[:panel_error]} kind="error">{assigns[:panel_error]}</RitmicaWeb.WorkplaceControls.toast>
-      <RitmicaWeb.BranchPanelUI.toggle :if={@panel} enabled={@panel.prefs.enabled} />
       <RitmicaWeb.BranchPanelLive.star :if={@panel && @panel.current} current={@panel.current} favorites={@panel.prefs.favorites} />
-      <.account_footer actor={@actor} org_id={@organization && @organization.id}
+      <.account_footer quick_panel={@panel && @panel.prefs.enabled} actor={@actor} org_id={@organization && @organization.id}
         role={if @organization, do: WorkplaceLayout.role_label(Ritmica.Permissions.profile(@organization), Map.get(@organization, :role_policies, %{})), else: if(@operator, do: WorkplaceLayout.role_label(:operator))}
         home={@home} />
     </aside>
@@ -308,6 +307,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
           <.account_avatar profile={@profile} />
           <div><strong>{@profile.name}</strong><small :if={@role}>{@role}</small></div>
         </div>
+        <RitmicaWeb.BranchPanelUI.toggle :if={!is_nil(@quick_panel)} enabled={@quick_panel} />
         <div class="work-preference-row">
           <div class="work-segments" role="group" aria-label={gettext("Тема")}>
             <SaladUI.Button.button :for={{mode, icon, label} <- [{"system", "monitor", gettext("Системная тема")}, {"dark", "moon", gettext("Тёмная тема")}, {"light", "sun", gettext("Светлая тема")}]}

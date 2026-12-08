@@ -534,7 +534,7 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert has_element?(view, "#branch-panel-header")
     assert render(element(view, "#branch-panel-star-portal")) =~ "Добавить в избранное"
     refute has_element?(view, ".branch-quick-panel")
-    render_click(element(view, "#branch-panel-toggle"))
+    render_click(element(view, "#work-account-menu #branch-panel-toggle"))
     assert has_element?(view, "#branch-panel-toggle[checked]")
 
     journal =
@@ -565,7 +565,7 @@ defmodule Ritmica.WorkplaceAccessTest do
              ".branch-panel-grid a[aria-label='Записать на услугу'][href*='new=1']"
            )
 
-    render_click(element(reopened, "#branch-panel-toggle"))
+    render_click(element(reopened, "#work-account-menu #branch-panel-toggle"))
     assert has_element?(reopened, "nav[aria-label='Рабочие разделы']")
     refute has_element?(reopened, ".branch-quick-panel")
   end
