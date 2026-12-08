@@ -8,6 +8,11 @@
       branch={@data && @data.branch}
       branches={if @data, do: @data.branches, else: []}
       network={@live_action == :network_catalog}
+      panel_section={case @data && @data[:local_kind] do
+        "certificate" -> :certificate_types
+        "pass" -> :pass_types
+        _ -> @data && @data.section
+      end}
       section={cond do
         @data && @data[:catalog] == "certificate" -> :network_certificates
         @data && @data[:catalog] == "pass" -> :network_passes

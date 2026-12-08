@@ -1,0 +1,102 @@
+defmodule RitmicaWeb.BranchPanelUI do
+  use Phoenix.Component
+  use Gettext, backend: Ritmica.Gettext
+
+  def build(panel, destinations, actor, org, branch) do
+    by_key = Map.new(destinations, fn {key, label, path} -> {key, {label, path}} end)
+
+    favorites =
+      for key <- panel.prefs.favorites,
+          {label, path} <- List.wrap(by_key[key]),
+          do: {key, label, path}
+
+    path = fn key -> if item = by_key[key], do: elem(item, 1) end
+    schedule = if Ritmica.Permissions.available?(org, :catalog), do: path.("work_schedule")
+    journal = path.("journal")
+
+    shortcuts =
+      [
+        {"clipboard-list", gettext("Список услуг"), path.("services")},
+        {"plus", gettext("Записать на услугу"),
+         if(journal && org.role != :performer, do: journal <> "?new=1")},
+        {"calendar-range", gettext("Расписание сотрудников"), schedule},
+        {"book-user", gettext("Список клиентов"), path.("clients")}
+      ]
+      |> Enum.reject(&is_nil(elem(&1, 2)))
+
+    Map.merge(panel, %{
+      favorites: favorites,
+      shortcuts: shortcuts,
+      schedule: schedule,
+      staff: if(schedule, do: staff(actor, org.id, branch.id), else: [])
+    })
+  end
+
+  defp staff(actor, org, branch) do
+    case Ritmica.Catalog.branch_performers(actor, org, branch) do
+      {:ok, people} -> Enum.reject(people, &(&1.archived || &1.dismissed))
+      _ -> []
+    end
+  end
+
+  attr(:enabled, :boolean, required: true)
+
+  def toggle(assigns) do
+    ~H"""
+    <label class="branch-panel-toggle">
+      <RitmicaWeb.WorkplaceControls.checkbox id="branch-panel-toggle" role="switch" name="quick_panel"
+        checked={@enabled} data-panel-action="enable" aria-label={gettext("Быстрая панель")}
+        phx-target="#workplace-sidebar" phx-click="panel-toggle" phx-value-enabled={to_string(!@enabled)} />
+      <span>{gettext("Быстрая панель")}</span>
+    </label>
+    """
+  end
+
+  attr(:panel, :map, required: true)
+
+  def navigation(assigns) do
+    ~H"""
+    <nav id="work-sidebar-nav" class="branch-quick-panel" aria-label={gettext("Быстрая панель")}>
+      <div class="work-nav-group">
+        <RitmicaWeb.Disclosure.section class="branch-panel-section work-nav-disclosure" open trigger_class="work-nav-item branch-panel-heading">
+          <:title><span class="branch-panel-group-icon" aria-hidden="true"><.icon name="pin" /></span><span class="work-nav-label">{gettext("Избранное")}</span></:title>
+          <div class="work-nav-children">
+            <p :if={@panel.favorites == []} class="branch-panel-empty">{gettext("Избранных вкладок пока нет.")}</p>
+            <div :for={{key, label, path} <- @panel.favorites} class="branch-panel-favorite">
+              <.link navigate={path} aria-current={if key == @panel.current, do: "page"}>{label}</.link>
+              <SaladUI.Button.button type="button" variant="ghost" class="branch-panel-remove"
+                data-panel-remove={key} phx-value-key={key} phx-target="#workplace-sidebar" phx-click="panel-remove"
+                aria-label={gettext("Убрать из избранного: %{name}", name: label)} title={gettext("Убрать из избранного")}>
+                <span aria-hidden="true">★</span>
+              </SaladUI.Button.button>
+            </div>
+          </div>
+        </RitmicaWeb.Disclosure.section>
+      </div>
+      <div :if={@panel.schedule} class="work-nav-group">
+        <RitmicaWeb.Disclosure.section class="branch-panel-section work-nav-disclosure" trigger_class="work-nav-item branch-panel-heading">
+          <:title><span class="branch-panel-group-icon" aria-hidden="true"><.icon name="users-round" /></span><span class="work-nav-label">{gettext("Сотрудники")}</span></:title>
+          <div class="work-nav-children">
+            <p :if={@panel.staff == []} class="branch-panel-empty">{gettext("В филиале пока нет сотрудников.")}</p>
+            <.link :for={person <- @panel.staff} class="branch-panel-person"
+              navigate={@panel.schedule <> "?" <> URI.encode_query(%{"view" => "week", "staff" => person.id})}>{person.name}</.link>
+          </div>
+        </RitmicaWeb.Disclosure.section>
+      </div>
+      <div :if={@panel.shortcuts != []} class="branch-panel-grid">
+        <.link :for={{icon, label, path} <- @panel.shortcuts} navigate={path} class="branch-panel-shortcut" aria-label={label} title={label}>
+          <.icon name={icon} />
+          <span><span :for={line <- String.split(label, " ", parts: 2)}>{line}</span></span>
+        </.link>
+      </div>
+    </nav>
+    """
+  end
+
+  defp icon(assigns) do
+    ~H"""
+    <svg aria-hidden="true" width="21" height="21" fill="none" stroke="currentColor"
+      stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href={"/work-assets/vendor/lucide.svg#" <> @name} /></svg>
+    """
+  end
+end

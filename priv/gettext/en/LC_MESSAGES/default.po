@@ -7623,3 +7623,36 @@ msgstr "Move the services to another category before deleting this one."
 
 msgid "Категория используется в форме записи. Сначала измените настройки формы."
 msgstr "Update the booking form that uses this category before deleting it."
+
+msgid "Быстрая панель"
+msgstr "Quick panel"
+
+msgid "Добавить в избранное"
+msgstr "Add to favorites"
+
+msgid "Убрать из избранного"
+msgstr "Remove from favorites"
+
+msgid "Избранное"
+msgstr "Favorites"
+
+msgid "Избранных вкладок пока нет."
+msgstr "No favorite tabs yet."
+
+msgid "Убрать из избранного: %{name}"
+msgstr "Remove %{name} from favorites"
+
+msgid "Расписание сотрудников"
+msgstr "Staff schedule"
+
+msgid "Список клиентов"
+msgstr "Customer list"
+
+msgid "Список услуг"
+msgstr "Service list"
+
+msgid "Записать на услугу"
+msgstr "Book a service"
+
+msgid "Не удалось сохранить настройки быстрой панели."
+msgstr "Could not save your quick panel settings."

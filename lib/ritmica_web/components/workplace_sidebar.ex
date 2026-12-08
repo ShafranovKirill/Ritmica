@@ -26,6 +26,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   attr(:branch, :any, default: nil)
   attr(:branches, :list, default: [])
   attr(:section, :any, required: true)
+  attr(:panel_section, :any, default: nil)
   attr(:calendar_path, :string, default: nil)
   attr(:week_start, :any, default: nil)
   attr(:day, :any, default: nil)
@@ -36,6 +37,16 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   attr(:report_params, :map, default: %{})
 
   def sidebar(assigns) do
+    ~H"""
+    <%= if @branch && @organization && !@operator && !@network do %>
+      <.live_component module={RitmicaWeb.BranchPanelLive} id="branch-panel-live" {assigns} />
+    <% else %>
+      <.sidebar_contents {assigns} />
+    <% end %>
+    """
+  end
+
+  def sidebar_contents(assigns) do
     assigns =
       assigns
       |> assign(:home, if(assigns.operator, do: "/operator", else: "/admin"))
@@ -60,8 +71,12 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       |> assign(:calendar_date, calendar_date(assigns))
       |> assign(:choices, workspace_choices(assigns))
 
+    assigns = assign(assigns, :panel, panel_data(assigns))
+
     ~H"""
     <aside id="workplace-sidebar" phx-hook="WorkspaceSwitcher" class="work-sidebar" aria-label={gettext("Боковая панель")}
+      data-panel-current={@panel && @panel.current}
+      data-panel-enabled={@panel && to_string(@panel.prefs.enabled)}
       data-workspace-actor={if @organization, do: @actor}
       data-workspace-org={@organization && @organization.id}
       data-workspace-branch={if !@network && @branch, do: @branch.id}>
@@ -148,7 +163,8 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       </div>
       <div class="work-sidebar-scroll">
       <ritmica-calendar :if={@branch && !@network} data-journal={@calendar_path || journal(@organization, @branch)} data-day={@calendar_date} data-week-start={@week_start}></ritmica-calendar>
-      <nav class="work-sidebar-nav" id="work-sidebar-nav" aria-label={gettext("Рабочие разделы")}>
+      <RitmicaWeb.BranchPanelUI.navigation :if={@panel && @panel.prefs.enabled} panel={@panel} />
+      <nav :if={!@panel || !@panel.prefs.enabled} class="work-sidebar-nav" id="work-sidebar-nav" aria-label={gettext("Рабочие разделы")}>
         <%= for {icon, title, links} <- @groups do %>
             <div class={["work-nav-group", active?(links, @current) && "is-active"]}>
               <%= case links do %>
@@ -171,12 +187,86 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         <% end %>
       </nav>
       </div>
+      <RitmicaWeb.WorkplaceControls.toast :if={assigns[:panel_error]} kind="error">{assigns[:panel_error]}</RitmicaWeb.WorkplaceControls.toast>
+      <RitmicaWeb.BranchPanelUI.toggle :if={@panel} enabled={@panel.prefs.enabled} />
+      <RitmicaWeb.BranchPanelLive.star :if={@panel && @panel.current} current={@panel.current} favorites={@panel.prefs.favorites} />
       <.account_footer actor={@actor} org_id={@organization && @organization.id}
         role={if @organization, do: WorkplaceLayout.role_label(Ritmica.Permissions.profile(@organization), Map.get(@organization, :role_policies, %{})), else: if(@operator, do: WorkplaceLayout.role_label(:operator))}
         home={@home} />
     </aside>
     """
   end
+
+  def branch_destinations(org, branch) do
+    groups = nav_groups(%{organization: org, branch: branch, section: nil, report_params: %{}})
+    panel_destinations(org, branch, groups)
+  end
+
+  defp panel_destinations(org, branch, groups) do
+    navigation =
+      for {_, _, links} <- groups,
+          {key, label, path} <- links,
+          key != :stores and
+            not String.starts_with?(path, "/admin/organizations/#{org.id}/network"),
+          do: {catalog_panel_key(key), label, path}
+
+    settings =
+      for {key, label} <- StudioLive.sections(org),
+          do: {key, label, StudioLive.path(org.id, key, branch.id)}
+
+    loyalty =
+      if RitmicaWeb.LoyaltyLive.available?(org),
+        do: [
+          {"loyalty_index", gettext("Лояльность"), RitmicaWeb.LoyaltyLive.path(org.id, branch.id)}
+        ],
+        else: []
+
+    benefits =
+      for {key, label} <- FinanceLive.benefit_sections(org),
+          do: {to_string(key), label, FinanceLive.path(org.id, key, branch.id)}
+
+    exchange =
+      for {kind, key, label, section, params} <- [
+            {:visits, "visit_exchange", gettext("Обмен визитов с Excel"), :visit_exchange, %{}},
+            {:customers, "customer_exchange", gettext("Обмен клиентами с Excel"), :clients,
+             %{"exchange" => "1"}}
+          ],
+          Ritmica.Permissions.available?(org, :exchange),
+          Ritmica.DataExchange.Policy.authorize_kind(org, kind) == :ok,
+          kind != :customers or Ritmica.Permissions.available?(org, :customers),
+          do: {key, label, OperationsLive.path(org.id, section, branch.id, params)}
+
+    Enum.uniq_by(navigation ++ settings ++ loyalty ++ benefits ++ exchange, &elem(&1, 0))
+  end
+
+  # Sidebar catalog links share their navigation group with the separate issued-item registers.
+  defp catalog_panel_key(:passes), do: "pass_types"
+  defp catalog_panel_key(:certificates), do: "certificate_types"
+  defp catalog_panel_key(key), do: to_string(key)
+
+  def panel_defaults(destinations) do
+    keys = Enum.map(destinations, &elem(&1, 0))
+    basic = Enum.filter(~w(journal clients services work_schedule day_overview), &(&1 in keys))
+    Enum.take(basic ++ (keys -- basic), 5)
+  end
+
+  defp panel_data(%{branch: branch, organization: org, network: false, operator: false} = assigns)
+       when not is_nil(branch) and not is_nil(org) do
+    destinations = assigns.destinations
+    prefs = assigns.panel_preferences
+    section = assigns[:panel_section] || assigns.section
+    key = if section == "promotions", do: "branch_promotions", else: to_string(section)
+    current = if List.keymember?(destinations, key, 0), do: key
+    panel = %{prefs: prefs, current: current}
+
+    if prefs.enabled do
+      RitmicaWeb.BranchPanelUI.build(panel, destinations, assigns.actor, org, branch)
+    else
+      panel
+    end
+  end
+
+  defp panel_data(_assigns), do: nil
 
   defp workspace_choices(%{organization: nil}), do: %{branches: [], others: []}
 

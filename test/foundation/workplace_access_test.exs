@@ -524,6 +524,46 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert response(post(conn, "/operator/language", %{"locale" => "unknown"}), 400) == ""
   end
 
+  test "branch quick panel seeds five favorites, supports removal, and adds from a section header" do
+    s = studio("branch-panel-navigation")
+    conn = staff_conn(s.owner, "panel-navigation@example.test")
+    path = RitmicaWeb.StudioLive.path(s.org.id, "categories", s.branch.id)
+    {:ok, view, _} = live(conn, path)
+
+    assert has_element?(view, "#branch-panel-header")
+    assert render(element(view, "#branch-panel-star-portal")) =~ "Добавить в избранное"
+    refute has_element?(view, ".branch-quick-panel")
+    render_click(element(view, "#branch-panel-toggle"))
+    assert has_element?(view, "#branch-panel-toggle[checked]")
+
+    for key <- ~w(journal clients services work_schedule day_overview) do
+      assert has_element?(view, ".branch-quick-panel [data-panel-remove='#{key}']")
+    end
+
+    refute has_element?(view, ".branch-quick-panel [phx-click=panel-favorite]")
+
+    render_click(with_target(view, "#workplace-sidebar"), "panel-favorite", %{
+      "key" => "categories",
+      "selected" => "true"
+    })
+
+    assert has_element?(view, ".branch-quick-panel a[href='#{path}']")
+    render_click(element(view, "[data-panel-remove='categories']"))
+    refute has_element?(view, ".branch-quick-panel a[href='#{path}']")
+
+    {:ok, reopened, _} = live(conn, path)
+    assert has_element?(reopened, ".branch-quick-panel")
+
+    assert has_element?(
+             reopened,
+             ".branch-panel-grid a[aria-label='Записать на услугу'][href*='new=1']"
+           )
+
+    render_click(element(reopened, "#branch-panel-toggle"))
+    assert has_element?(reopened, "nav[aria-label='Рабочие разделы']")
+    refute has_element?(reopened, ".branch-quick-panel")
+  end
+
   test "the sidebar keeps authorized destinations and the selected branch across workspaces" do
     alias RitmicaWeb.{GroupsLive, OperationsLive, StudioLive}
 

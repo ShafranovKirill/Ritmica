@@ -24,6 +24,7 @@ defmodule RitmicaWeb.AdminFields do
       <div class="work-page-title">
         <RitmicaWeb.WorkplaceSidebar.rail_toggle :if={@sidebar} />
         <h1 id={@heading_id}>{@title}</h1>
+        <span id="branch-panel-header"></span>
       </div>
       <div :if={@action != []} class="admin-actions">{render_slot(@action)}</div>
     </header>

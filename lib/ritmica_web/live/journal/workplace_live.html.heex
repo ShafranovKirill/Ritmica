@@ -5,7 +5,7 @@
     <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} performers={active_performers} selected_staff={selected_staff} organization={@organization} branch={@branch} branches={@branches}
       calendar_path={if @branch && @day && !@error, do: journal_path(@organization.id, @branch.id, journal_params(assigns))}
       day={@day} week_start={if @view == "week" && @day, do: period_start("week", @day)}
-      section={if @live_action == :visit, do: :journal, else: @live_action} />
+      section={unless @error, do: if(@live_action == :visit, do: :journal, else: @live_action)} />
     <div class="work-workspace">
       <main class="work-main" id="work-main">
         <.live_component :if={@branch && @day && !@error && @organization.role in [:owner, :admin]}
@@ -52,9 +52,12 @@
             end}</span>
             <.link :if={is_tuple(@journal_result)} patch={visit_path(@organization.id, elem(@journal_result, 1), Map.put(params, "edit", "1"))} class="work-inline-link">{gettext("К записи")}</.link>
           </RitmicaWeb.WorkplaceControls.toast>
-          <h1 class="work-sr-only" id="journal-heading" tabindex="-1">{journal_title(@organization.role)}</h1>
           <header class="journal-topline" aria-label={gettext("Управление расписанием")}>
             <RitmicaWeb.WorkplaceSidebar.rail_toggle />
+            <div class="work-page-title journal-page-title">
+              <h1 id="journal-heading" tabindex="-1">{journal_title(@organization.role)}</h1>
+              <span id="branch-panel-header"></span>
+            </div>
             <nav class="journal-days" aria-label={gettext("Выбор периода")}>
               <.link
                 class="journal-control"
