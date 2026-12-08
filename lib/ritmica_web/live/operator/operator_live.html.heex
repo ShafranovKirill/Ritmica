@@ -27,23 +27,36 @@
       </RitmicaWeb.AdminFields.page_header>
 
   <main class="work-main admin-main">
-    <p :if={@notice} class="work-alert" role="status">{@notice}</p>
+    <p :if={@notice && !(@live_action == :integrations && @params["configure"] in ["regru", "dadata"])} class="work-alert" role="status">{@notice}</p>
     <p :if={!@data}>
       <SaladUI.Button.button variant="outline" phx-click="retry" class="work-button work-outline">{gettext("Повторить")}</SaladUI.Button.button>
     </p>
 
-    <section :if={@live_action == :integrations && @data} class="admin-stack admin-editor">
-      <form :for={{provider, title} <- [{"regru", "REG.RU"}, {"dadata", "DaData"}]} id={"integration-" <> provider}
-        phx-submit="integration" class="work-card admin-card admin-stack" phx-hook="IntegrationCredentials">
-        <input type="hidden" name="provider" value={provider} />
-        <h2>{title}</h2>
+    <section :if={@live_action == :integrations && @data} class="operator-card-grid">
+      <SaladUI.Card.card
+        :for={{provider, title, logo} <- [{"regru", "Рег.ру", "regru.png"}, {"dadata", "DaData", "dadata.svg"}]}
+        class="work-card admin-card operator-directory-card"
+        aria-label={title}
+      >
+        <img class="operator-integration-logo" src={"/work-assets/brand/integrations/" <> logo} alt={title} />
         <p>{if provider in @data.providers, do: gettext("Учётные данные сохранены"), else: gettext("Учётные данные не заданы")}</p>
         <p :if={provider == "regru"}>{if Ritmica.SiteAddresses.RegRu.enabled?(), do: gettext("Автоматическая настройка DNS включена."), else: gettext("Локальный режим. Поддомены резервируются только в базе Ritmica.")}</p>
-        <.field :if={provider == "regru"} name="username" label={gettext("Логин REG.RU")} required autocomplete="off" />
-        <.field :if={provider == "regru"} name="password" label={gettext("Пароль API REG.RU")} type="password" required autocomplete="new-password" />
-        <.field :if={provider == "dadata"} name="token" label={gettext("API-ключ DaData")} type="password" required autocomplete="new-password" />
-        <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
-      </form>
+        <.link id={"configure-" <> provider} patch={with_query("/operator/integrations", %{configure: provider})}
+          class="work-button work-primary" aria-label={gettext("Настроить %{provider}", provider: title)} aria-haspopup="dialog">
+          {gettext("Настроить")}
+        </.link>
+        <RitmicaWeb.AdminFields.create_dialog :if={@params["configure"] == provider} id={"integration-dialog-" <> provider}
+          title={gettext("Настройки %{provider}", provider: title)} trigger={"configure-" <> provider} close_path="/operator/integrations">
+          <p :if={@notice} class="work-alert" role="status">{@notice}</p>
+          <form id={"integration-" <> provider} phx-submit="integration" class="admin-stack" phx-hook="IntegrationCredentials">
+            <input type="hidden" name="provider" value={provider} />
+            <.field :if={provider == "regru"} name="username" label={gettext("Логин REG.RU")} required autocomplete="off" />
+            <.field :if={provider == "regru"} name="password" label={gettext("Пароль API REG.RU")} type="password" required autocomplete="new-password" />
+            <.field :if={provider == "dadata"} name="token" label={gettext("API-ключ DaData")} type="password" required autocomplete="new-password" />
+            <SaladUI.Button.button type="submit" class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
+          </form>
+        </RitmicaWeb.AdminFields.create_dialog>
+      </SaladUI.Card.card>
     </section>
 
     <section :if={@live_action == :organizations && @data} class="admin-stack">

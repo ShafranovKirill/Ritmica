@@ -2702,6 +2702,12 @@ msgstr "Configured"
 msgid "Настроить"
 msgstr "Set up"
 
+msgid "Настроить %{provider}"
+msgstr "Set up %{provider}"
+
+msgid "Настройки %{provider}"
+msgstr "%{provider} settings"
+
 msgid "Настроить адрес сайта"
 msgstr "Set up a website address"
 

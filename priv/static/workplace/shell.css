@@ -386,6 +386,7 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
 .operator-directory-card { display:flex; flex-direction:column; align-items:flex-start; gap:.85rem; }
 .operator-directory-card h2, .operator-directory-card p { margin:0; overflow-wrap:anywhere; }
 .operator-directory-card p { color:var(--muted); }
+.operator-integration-logo { display:block; width:9rem; max-width:100%; height:3.25rem; object-fit:contain; padding:.4rem; border-radius:.4rem; background:#fff; }
 .operator-directory-card .work-button { margin-top:auto; }
 .operator-directory-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; width:100%; margin-top:auto; }
 .operator-directory-actions .work-button { width:100%; justify-content:center; }
