@@ -5,8 +5,6 @@
     <RitmicaWeb.FilterBar.branch name="team_branch" branches={@data.branches} value={@filters["team_branch"]} />
     <RitmicaWeb.FilterBar.select id="team-status-filter" name="team_status" label={gettext("Статус сотрудника")} value={@filters["team_status"]}
       options={[{gettext("Действующие"), "active"}, {gettext("Уволенные"), "dismissed"}, {gettext("Все сотрудники"), "all"}]} />
-    <RitmicaWeb.FilterBar.select id="team-sort" name="team_sort" label={gettext("Сортировка")} value={@filters["team_sort"]}
-      options={[{gettext("Имя: А–Я"), "name"}, {gettext("Имя: Я–А"), "name_desc"}, {gettext("Должность: А–Я"), "position"}, {gettext("Должность: Я–А"), "position_desc"}, {gettext("Роль: А–Я"), "role"}, {gettext("Роль: Я–А"), "role_desc"}]} />
   </RitmicaWeb.FilterBar.form>
   <p :if={@rows == []} class="work-hint" role="status">{gettext("Сотрудники не найдены.")}</p>
   <table :if={@rows != []} id="team-table" class="ops-table team-table" aria-label={gettext("Сотрудники")}>
@@ -16,7 +14,7 @@
         <th scope="row">
           <.link :if={row.kind != :invite} id={"open-#{row.kind}-#{row.id}"} navigate={profile_path(@data,row,@params)} class="staff-person-label team-open">
             <RitmicaWeb.StaffAvatar.avatar name={row.name} photo={row.photo} size={:medium}/>
-            <span>{row.name}<small :if={row.dismissed?}>{gettext("Уволен")}</small></span><span aria-hidden="true">→</span>
+            <span>{row.name}<small :if={row.dismissed?}>{gettext("Уволен")}</small></span>
           </.link>
           <span :if={row.kind == :invite}>{row.name}</span>
           <.dialog_link :if={row.kind == :invite} data={@data} params={@params} action="revoke_invite" item={row.id} label={gettext("Отозвать приглашение")}/>

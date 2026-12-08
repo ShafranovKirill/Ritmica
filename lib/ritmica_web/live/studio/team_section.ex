@@ -36,13 +36,7 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
           nil -> ""
           n -> to_string(n)
         end,
-      "team_status" => choice(params["team_status"], ~w(active dismissed all), "active"),
-      "team_sort" =>
-        choice(
-          params["team_sort"],
-          ~w(name name_desc position position_desc role role_desc),
-          "name"
-        )
+      "team_status" => choice(params["team_status"], ~w(active dismissed all), "active")
     }
   end
 
@@ -132,15 +126,6 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
   defp visible_rows(rows, filters) do
     branch = id(filters["team_branch"])
 
-    field =
-      case filters["team_sort"] do
-        sort when sort in ["position", "position_desc"] -> :position
-        sort when sort in ["role", "role_desc"] -> :role_label
-        _ -> :name
-      end
-
-    direction = if String.ends_with?(filters["team_sort"], "_desc"), do: :desc, else: :asc
-
     rows
     |> Enum.filter(fn row ->
       (filters["team_role"] == "" or filters["team_role"] == to_string(row.role)) and
@@ -148,12 +133,7 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
         (filters["team_status"] == "all" or
            row.dismissed? == (filters["team_status"] == "dismissed"))
     end)
-    |> Enum.sort_by(
-      fn row ->
-        {String.downcase(row[field] || ""), String.downcase(row.name), row.kind, row.id}
-      end,
-      direction
-    )
+    |> Enum.sort_by(&{String.downcase(&1.name), &1.kind, &1.id})
   end
 
   defp profile_path(data, row, params) do
@@ -163,7 +143,7 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
       data.org.id,
       path,
       NetworkWorkspace.return_context(data.branch, params),
-      Map.take(params, ~w(team_role team_branch team_status team_sort))
+      Map.take(params, ~w(team_role team_branch team_status))
     )
   end
 

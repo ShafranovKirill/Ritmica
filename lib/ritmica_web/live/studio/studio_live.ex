@@ -325,7 +325,7 @@ defmodule RitmicaWeb.StudioLive do
       params
       |> TeamSection.filters(data.org.role_policies)
       |> Map.reject(fn {k, v} ->
-        v == "" or {k, v} in [{"team_sort", "name"}, {"team_status", "active"}]
+        v == "" or {k, v} == {"team_status", "active"}
       end)
 
     branch = NetworkWorkspace.return_context(data.branch, socket.assigns.params)
@@ -451,7 +451,7 @@ defmodule RitmicaWeb.StudioLive do
   end
 
   def dialog_path(data, params, key \\ nil, value \\ "1") do
-    query = Map.take(params, ~w(q category location team_role team_branch team_status team_sort))
+    query = Map.take(params, ~w(q category location team_role team_branch team_status))
     query = if key, do: Map.put(query, key, value), else: query
 
     builder = if network?(data.action), do: &NetworkWorkspace.path/4, else: &path/4

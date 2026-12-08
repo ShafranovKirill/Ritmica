@@ -212,7 +212,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     refute has_element?(view, "li", "Старший администратор")
   end
 
-  test "team directory filters, sorts and keeps dismissed employees in the archive" do
+  test "team directory filters and keeps dismissed employees in the archive" do
     s = studio("team-directory")
     second = add_branch(s)
     anna = performer(s, "Анна", second)
@@ -222,14 +222,16 @@ defmodule Ritmica.StudioWorkplaceTest do
     path = "/admin/organizations/#{s.org.id}/network/team?branch=#{s.branch.id}"
     {:ok, view, _} = live(conn, path)
 
+    refute has_element?(view, "#team-sort")
+    refute has_element?(view, "#team-table a", "→")
+
     render_change(element(view, "#team-filters"), %{
       "team_role" => "none",
-      "team_sort" => "name_desc",
       "team_branch" => to_string(second.id)
     })
 
-    assert has_element?(view, "#team-table tbody tr:first-child", zoe.name)
-    assert has_element?(view, "#team-table tbody tr:last-child", anna.name)
+    assert has_element?(view, "#team-table tbody tr:first-child", anna.name)
+    assert has_element?(view, "#team-table tbody tr:last-child", zoe.name)
     refute has_element?(view, "#team-performer-#{other.id}")
 
     assert has_element?(
