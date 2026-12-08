@@ -20,9 +20,26 @@
         </th>
         <td data-label={gettext("Должность")}>{row.position || "—"}</td>
         <td data-label={gettext("Роль в кабинете")}>
-          {row.role_label}<small :if={row.invite}>{if row.invite.expired, do: gettext("Истекло"), else: gettext("Ожидает принятия")}</small>
+          <%= if @can_open_roles && row.role != :none do %>
+            <.link navigate={role_path(@data, row.role, @params)} class="team-cell-link">{row.role_label}</.link>
+          <% else %>
+            {row.role_label}
+          <% end %>
+          <small :if={row.invite}>{if row.invite.expired, do: gettext("Истекло"), else: gettext("Ожидает принятия")}</small>
         </td>
-        <td data-label={gettext("Филиалы")}>{if row.branch_names == [], do: "—", else: Enum.join(row.branch_names, ", ")}</td>
+        <td data-label={gettext("Филиалы")}>
+          <%= if row.branch_labels == [] do %>
+            —
+          <% else %>
+            <span :for={{branch_id, name} <- row.branch_labels} class="team-branch-label">
+              <%= if @can_open_branches do %>
+                <.link navigate={StudioLive.path(@data.org.id, "branches", branch_id)} class="team-cell-link">{name}</.link>
+              <% else %>
+                {name}
+              <% end %>
+            </span>
+          <% end %>
+        </td>
         <td class="team-action-cell">
           <SaladUI.Button.button :if={row.kind != :invite} type="button" variant="outline" class="work-button work-outline team-more"
             aria-label={gettext("Действия для %{name}", name: row.name)} {%{"popovertarget" => "team-actions-#{row.kind}-#{row.id}"}}>

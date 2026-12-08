@@ -2,7 +2,7 @@
   <% policies = @data.role_policies %>
   <% roles = Permissions.editable_roles(policies) %>
   <ul class="studio-branch-list">
-    <li :for={role <- [:owner | roles]}>
+    <li :for={role <- [:owner | roles]} id={"role-#{role}"}>
       <div class="category-summary">
         <strong>{RitmicaWeb.WorkplaceLayout.role_label(role, policies)}</strong>
         <span class="work-hint">

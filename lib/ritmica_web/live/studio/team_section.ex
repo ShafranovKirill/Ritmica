@@ -22,7 +22,12 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
     filters = filters(assigns.params, assigns.data.org.role_policies)
 
     assigns
-    |> assign(rows: visible_rows(rows, filters), filters: filters)
+    |> assign(
+      rows: visible_rows(rows, filters),
+      filters: filters,
+      can_open_roles: StudioLive.allowed_section?(assigns.data.org, "team/roles", :network_roles),
+      can_open_branches: StudioLive.allowed_section?(assigns.data.org, "branches", :settings)
+    )
     |> team_section()
   end
 
@@ -118,7 +123,7 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
       role: role,
       invite: invite,
       branches: branches,
-      branch_names: branches |> Enum.map(&Map.fetch!(names, &1)) |> Enum.sort(),
+      branch_labels: names |> Map.take(branches) |> Enum.sort_by(fn {id, name} -> {name, id} end),
       dismissed?: dismissed?
     }
   end
@@ -134,6 +139,16 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
            row.dismissed? == (filters["team_status"] == "dismissed"))
     end)
     |> Enum.sort_by(&{String.downcase(&1.name), &1.kind, &1.id})
+  end
+
+  defp role_path(data, role, params) do
+    branch = NetworkWorkspace.return_context(data.branch, params)
+
+    if role == :owner do
+      NetworkWorkspace.path(data.org.id, "team/roles", branch) <> "#role-owner"
+    else
+      NetworkWorkspace.path(data.org.id, "team/roles", branch, %{"edit_role" => role})
+    end
   end
 
   defp profile_path(data, row, params, extra \\ %{}) do
