@@ -751,6 +751,10 @@ defmodule Ritmica.JournalLiveTest do
     shift(s, trainer)
     visitor = account("Another performer")
     grant(s.owner, s.org, visitor, :performer, [s.branch])
+    own_card = performer(s, "Other instructor")
+
+    {:ok, _} =
+      Ritmica.Catalog.link_performer_account(s.owner.id, s.org.id, own_card.id, visitor.id)
 
     assert {:ok, [id]} =
              Ritmica.Bookings.book(s.owner.id, s.org.id, "journal-source", s.customer.id, [

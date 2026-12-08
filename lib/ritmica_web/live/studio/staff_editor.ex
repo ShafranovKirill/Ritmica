@@ -139,7 +139,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
     values = merge_values(socket, params)
 
     target =
-      if a.standalone && performer_role?(values["role"], a.data.org.role_policies),
+      if a.standalone && own_profile_role?(values["role"], a.data.org.role_policies),
         do: values["profile_id"] || "",
         else: ""
 
@@ -162,18 +162,17 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
     end
   end
 
-  defp performer_role?("performer", _policies), do: true
-
-  defp performer_role?("custom-" <> _ = role, policies),
-    do: Permissions.base_role(role, policies) == :performer
-
-  defp performer_role?(_, _), do: false
+  defp own_profile_role?(value, policies) do
+    role = Enum.find(Permissions.editable_roles(policies), &(to_string(&1) == value))
+    role != nil and Permissions.data_scope(role, policies) == "own"
+  end
 
   defp available_profiles(data),
     do:
       Enum.filter(
         data.performers,
-        &(is_nil(&1.account_id) and !Map.has_key?(data.pending_by_performer, &1.id))
+        &(is_nil(&1.account_id) and is_nil(&1.dismissed_at) and not &1.archived and
+            !Map.has_key?(data.pending_by_performer, &1.id))
       )
 
   defp merge_values(socket, params) do
@@ -225,7 +224,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
                a,
                attrs,
                branches,
-               performer_role?(values["role"], a.data.org.role_policies)
+               own_profile_role?(values["role"], a.data.org.role_policies)
              ),
            {:ok, _} <- link_existing_profile(a, person),
            {:ok, _} <- access(a, person, values, branches, password) do
@@ -416,7 +415,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
   def render(assigns) do
     ~H"""
     <form id={@form_id} class="admin-stack staff-editor-form" phx-target={@myself} phx-change="validate" phx-submit="save" data-admin-editor>
-      <.field :if={@standalone && performer_role?(@values["role"], @data.org.role_policies)} id={@id <> "-profile"} name="profile_id" type="select" label={gettext("Карточка сотрудника")} value={@values["profile_id"] || ""} options={[{gettext("Новая карточка"), ""} | AdminFields.options(available_profiles(@data))]} />
+      <.field :if={@standalone && own_profile_role?(@values["role"], @data.org.role_policies)} id={@id <> "-profile"} name="profile_id" type="select" label={gettext("Карточка сотрудника")} value={@values["profile_id"] || ""} options={[{gettext("Новая карточка"), ""} | AdminFields.options(available_profiles(@data))]} />
       <div class="staff-editor-photo">
         <RitmicaWeb.StaffAvatar.avatar :if={@uploads.photo.entries == []} name={@values["name"] || ""} photo={@photo || (@person && @person.thumbnail_data)} size={:large} />
         <.live_img_preview :for={entry <- @uploads.photo.entries} :if={entry.valid?} entry={entry} class="staff-editor-preview" />

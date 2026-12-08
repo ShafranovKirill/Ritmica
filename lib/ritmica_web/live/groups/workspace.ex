@@ -54,7 +54,7 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
   defp load_page(actor, data, %{"session" => raw} = params) do
     with session_id when is_integer(session_id) <- id(raw),
          {:ok, details} <- Groups.session(actor, data.org.id, data.branch.id, session_id),
-         {:ok, notes} <- Notes.session_notes(actor, data.org.id, session_id) do
+         {:ok, notes} <- session_notes(actor, data.org, session_id) do
       operation = operation(actor, data.org.id, session_id, id(params["operation"]))
 
       {:ok,
@@ -89,6 +89,12 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
     else
       {:error, :forbidden}
     end
+  end
+
+  defp session_notes(actor, org, id) do
+    if Ritmica.Permissions.available?(org, :notes),
+      do: Notes.session_notes(actor, org.id, id),
+      else: {:ok, []}
   end
 
   defp catalog(actor, data) do

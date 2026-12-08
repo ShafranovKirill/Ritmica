@@ -13,9 +13,12 @@ defmodule RitmicaWeb.JournalEditor do
 
   @impl true
   def update(assigns, socket) do
-    first? = !Map.has_key?(socket.assigns, :context)
+    reset? =
+      !Map.has_key?(socket.assigns, :context) ||
+        socket.assigns.context.editor_access != assigns.context.editor_access
+
     socket = assign(socket, assigns)
-    {:ok, if(first?, do: reset(socket, if(assigns.kind == :notes, do: "note")), else: socket)}
+    {:ok, if(reset?, do: reset(socket, if(assigns.kind == :notes, do: "note")), else: socket)}
   end
 
   @impl true
@@ -397,7 +400,21 @@ defmodule RitmicaWeb.JournalEditor do
   defp action_label("no-show"), do: gettext("Не пришёл")
   defp action_label("correct"), do: gettext("Исправить результат")
 
-  defp actions(%{visit: %{can_edit_comment: true} = visit}) do
+  defp actions(%{organization: org} = context) do
+    Enum.filter(visit_actions(context), fn mode ->
+      permission =
+        case mode do
+          "move" -> :reschedule
+          "repeat" -> :book
+          "attendance" -> :attendance
+          _ -> :transition
+        end
+
+      Ritmica.Permissions.available?(org, permission)
+    end)
+  end
+
+  defp visit_actions(%{visit: %{can_edit_comment: true} = visit}) do
     ["cancel"] ++
       if(is_nil(visit.session_id), do: ["move", "repeat"], else: []) ++
       if(DateTime.before?(DateTime.utc_now(), visit.ends_at),
@@ -407,11 +424,11 @@ defmodule RitmicaWeb.JournalEditor do
       if(DateTime.before?(DateTime.utc_now(), visit.starts_at), do: [], else: ["no-show"])
   end
 
-  defp actions(%{visit: %{status: status}, organization: %{role: role}})
+  defp visit_actions(%{visit: %{status: status}, organization: %{role: role}})
        when status in [:completed, :no_show] and role in [:owner, :admin],
        do: ["correct"]
 
-  defp actions(_), do: []
+  defp visit_actions(_), do: []
 
   defp correction_target(%{status: :completed}), do: :no_show
 

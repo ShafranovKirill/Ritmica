@@ -2,7 +2,6 @@ defmodule RitmicaWeb.WorkplacePickerLive do
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
-  import RitmicaWeb.JournalPaths, only: [journal_path: 3]
   import RitmicaWeb.WorkplaceScope
   alias Ritmica.{Organizations, Identity}
   alias RitmicaWeb.WorkplaceLayout
@@ -67,7 +66,12 @@ defmodule RitmicaWeb.WorkplacePickerLive do
 
   defp load(socket, :branches, %{"org" => raw_org}) do
     with {:ok, organization, branches} <- context(socket, raw_org) do
-      assign(socket, organization: organization, branches: branches)
+      entries =
+        for branch <- branches,
+            path = branch_entry_path(organization, branch.id),
+            do: {branch, path}
+
+      assign(socket, organization: organization, branches: branches, entries: entries)
     else
       _ -> assign(socket, error: :access)
     end

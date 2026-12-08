@@ -60,10 +60,10 @@
           </dd>
         </div>
       </dl>
-      <.live_component :if={@visit.can_edit_comment} module={RitmicaWeb.VisitComment}
-        id={"comment-editor-#{@visit.id}"} visit={@visit} organization={@organization}
+      <.live_component :if={@visit.can_edit_comment && Ritmica.Permissions.available?(@organization, :visit_comment)} module={RitmicaWeb.VisitComment}
+        id={"comment-editor-#{@visit.id}"} visit={@visit} organization={@organization} editor_access={@context.editor_access}
         actor={@context.actor} work_token={@context.work_token} purpose={@context.purpose} />
-      <div :if={!@visit.can_edit_comment} class="work-visit-readonly">
+      <div :if={!@visit.can_edit_comment || !Ritmica.Permissions.available?(@organization, :visit_comment)} class="work-visit-readonly">
         <h3>{gettext("Комментарий к записи")}</h3>
         <p>{@visit.comment || gettext("Комментария пока нет.")}</p>
       </div>
@@ -81,6 +81,7 @@
           {gettext("Визит")}
         </.link>
         <.link
+          :if={Ritmica.Permissions.available?(@organization, :notes)}
           patch={visit_path(@organization.id, @visit.id, Map.put(@navigation.params, "tab", "notes"))}
           replace
           aria-current={if @tab == "notes", do: "page"}
@@ -122,7 +123,7 @@
         initial={nil}
       />
       <.live_component
-        :if={@tab == "notes"}
+        :if={@tab == "notes" && Ritmica.Permissions.available?(@organization, :notes)}
         module={RitmicaWeb.JournalEditor}
         id={"visit-notes-#{@visit.id}"}
         kind={:notes}
@@ -211,7 +212,7 @@
       {@navigation.label}
     </.link>
     <SaladUI.Button.button
-      :if={@visit.can_edit_comment}
+      :if={@visit.can_edit_comment && Ritmica.Permissions.available?(@organization, :visit_comment)}
       form={"visit-comment-#{@visit.id}"}
       class="work-button work-primary"
       type="submit"

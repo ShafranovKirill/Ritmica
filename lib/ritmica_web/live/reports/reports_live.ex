@@ -88,6 +88,12 @@ defmodule RitmicaWeb.ReportsLive do
   defp content(actor, %{section: :network_report, org: org}, _params),
     do: Ritmica.Reports.today(actor, org.id)
 
+  defp content(actor, %{section: :personal_stats} = data, _) do
+    with {:ok, start, stop} <- dates(data.filters) do
+      Staff.personal(actor, data.org.id, data.branch && data.branch.id, start, stop)
+    end
+  end
+
   defp content(actor, %{section: :staff_analytics} = data, params) do
     performer = params["performer"]
     performer = if performer in [nil, ""], do: nil, else: AdminFields.id(performer) || :invalid

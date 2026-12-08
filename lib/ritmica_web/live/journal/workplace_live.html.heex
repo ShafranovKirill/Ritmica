@@ -11,7 +11,7 @@
         <.live_component :if={@branch && @day && !@error && @organization.role in [:owner, :admin]}
           module={RitmicaWeb.SidebarStaff} id={"sidebar-staff-#{@organization.id}-#{@branch.id}"}
           actor={@actor} work_token={@work_token} org={@organization.id} branch={@branch}
-          day={@day} performers={active_performers} journal={journal_path(@organization.id,@branch.id,journal_params(assigns))} />
+          access={@organization} day={@day} performers={active_performers} journal={journal_path(@organization.id,@branch.id,journal_params(assigns))} />
         <RitmicaWeb.WorkplaceControls.loading />
         <section :if={@error} class="work-alert" role="alert">
           {work_error(@error)}
@@ -92,7 +92,7 @@
               </span>
             </nav>
             <.date_filter params={params} day={@day} view={@view} selected_staff={selected_staff} />
-            <.staff_filter :if={@performers != []} performers={@performers} selected_staff={selected_staff}
+            <.staff_filter :if={@performers != [] && !Ritmica.Permissions.own_only?(@organization)} performers={@performers} selected_staff={selected_staff}
               organization_id={@organization.id} branch_id={@branch.id} params={params} />
             <span id="branch-panel-header"></span>
             <details class="journal-pop journal-settings journal-preferences">
@@ -156,7 +156,7 @@
                       {branch.name}
                     </.link>
                   </nav>
-                  <RitmicaWeb.Disclosure.section id="calendar-subscription" class="admin-detail work-card">
+                  <RitmicaWeb.Disclosure.section :if={Ritmica.Permissions.available?(@organization, :calendar)} id="calendar-subscription" class="admin-detail work-card">
                     <:title>{gettext("Подписать календарь")}</:title>
                     <div class="work-stack">
                       <p class="work-hint">
@@ -204,12 +204,12 @@
                     </div>
                   </RitmicaWeb.Disclosure.section>
                 </div>
-                <div :if={@organization.role != :performer} class="journal-preference-footer journal-preference-list">
+                <div :if={Ritmica.Permissions.available?(@organization, :book)} class="journal-preference-footer journal-preference-list">
                   <.link id="journal-new-booking" data-new-booking
                     patch={journal_path(@organization.id, @branch.id, Map.put(params, "new", "1"))}>
                     <.journal_icon name="plus" /> {gettext("Новая запись")}
                   </.link>
-                  <.link :if={@view == "list"}
+                  <.link :if={@view == "list" && Ritmica.Permissions.available?(@organization, :exchange)}
                     navigate={OperationsLive.path(@organization.id, :visit_exchange, @branch.id, params)}>
                     <.journal_icon name="clipboard-list" /> {gettext("Обмен с Excel")}
                   </.link>
@@ -308,7 +308,7 @@
     </div>
   </div>
 
-  <.live_component :if={@branch && !@error && !@visit && !@new_booking && @organization.role in [:owner, :admin] && @view in ["day", "week"]}
+  <.live_component :if={@branch && !@error && !@visit && !@new_booking && @organization.role in [:owner, :admin] && Ritmica.Permissions.available?(@organization, :reschedule) && @view in ["day", "week"]}
     module={RitmicaWeb.JournalMove} id="journal-move-editor" actor={@actor} organization={@organization} branch={@branch}
     rows={@rows} performers={active_performers} period_start={@period_start} view={@view} params={@params}
     work_token={@work_token} purpose={@purpose} />

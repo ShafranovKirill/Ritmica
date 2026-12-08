@@ -11,7 +11,8 @@ defmodule RitmicaWeb.NewJournalEntry do
   def update(assigns, socket) do
     reset? =
       !Map.has_key?(socket.assigns, :context) || socket.assigns.initial != assigns.initial ||
-        socket.assigns.context.branch.id != assigns.context.branch.id
+        socket.assigns.context.branch.id != assigns.context.branch.id ||
+        socket.assigns.context.editor_access != assigns.context.editor_access
 
     socket = assign(socket, assigns)
     mode = if assigns.initial["kind"] == "break", do: "break", else: "book"
@@ -436,7 +437,7 @@ defmodule RitmicaWeb.NewJournalEntry do
       "performer" =>
         if(v,
           do: to_string(v.performer.id),
-          else: initial["performer"] || default_id(people(ctx))
+          else: initial_performer(initial["performer"], people(ctx))
         ),
       "service" => if(v, do: to_string(v.service_id), else: initial["service"]),
       "customer" => v && to_string(client.id),
@@ -485,6 +486,10 @@ defmodule RitmicaWeb.NewJournalEntry do
         rows(Catalog.branch_categories(ctx.actor, ctx.organization.id, ctx.branch.id)),
       offerings: if(mode == "book", do: offerings(ctx), else: [])
     )
+  end
+
+  defp initial_performer(id, people) do
+    if Enum.any?(people, &(to_string(&1.id) == id)), do: id, else: default_id(people)
   end
 
   defp lookup(socket, target) do
@@ -655,8 +660,8 @@ defmodule RitmicaWeb.NewJournalEntry do
           <strong>{gettext("Категории записи")}</strong>
           <input type="hidden" name="entry[categories][]" value="" />
           <label :for={name <- @categories}><RitmicaWeb.WorkplaceControls.checkbox name="entry[categories][]" value={name} checked={name in List.wrap(@form["categories"])} /> {name}</label>
-          <.field label={gettext("Новая категория")} name="entry[category_name]" maxlength="80" value={@form["category_name"]} />
-          <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="add-category" phx-target={@target}>{gettext("Добавить категорию")}</SaladUI.Button.button>
+          <.field :if={@shared_settings?} label={gettext("Новая категория")} name="entry[category_name]" maxlength="80" value={@form["category_name"]} />
+          <SaladUI.Button.button :if={@shared_settings?} type="button" class="work-button work-outline" phx-click="add-category" phx-target={@target}>{gettext("Добавить категорию")}</SaladUI.Button.button>
         </div>
         <div :if={@field == "color"} class="appointment-stack">
           <.field type="select" name="entry[color]" label={gettext("Цвет записи")} value={@form["color"]}
@@ -706,7 +711,7 @@ defmodule RitmicaWeb.NewJournalEntry do
 
   defp contact_access?(org), do: org.role == :owner || org.view_contacts
 
-  defp execute("break", form, ctx, key) when ctx.organization.role != :performer do
+  defp execute("break", form, ctx, key) do
     with {:ok, day} <- date(form["day"]),
          {:ok, starts} <- time(form["time"]),
          {:ok, ends} <- time(form["end"]),

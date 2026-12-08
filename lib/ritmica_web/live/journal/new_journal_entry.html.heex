@@ -1,5 +1,5 @@
 <div id={@id} class="work-journal-editor appointment-shell">
-  <div id={"#{@id}-editor"} class="appointment-editor" phx-hook="BookingEditor" data-actor={@context.actor}
+  <div id={"#{@id}-editor-#{@key}"} class="appointment-editor" phx-hook="BookingEditor" data-actor={@context.actor}
     data-org={@context.organization.id} >
     <form id={"#{@id}-form"} class="booking-fields appointment-form" phx-target={@myself} phx-change="edit" phx-submit="save">
       <input type="hidden" name="key" value={@key} /><input type="hidden" name="operation" value={@mode} />
@@ -26,7 +26,7 @@
           <div :if={@mode == "book"} class="appointment-pins">
             <strong class="appointment-pins-label"><.glyph name="pin" />{gettext("Закреплённые поля")}</strong>
             <SaladUI.Button.button :if={@pins == []} type="button" class="work-button work-outline appointment-empty-pins" phx-click="panel" phx-value-panel="advanced" phx-target={@myself}>{gettext("Нажмите здесь, чтобы закрепить расширенные поля")}</SaladUI.Button.button>
-            <.advanced_field :for={k <- @pins} field={k} form={@form} categories={@categories} color_mode={@context.journal_params["color"]} target={@myself} pinned />
+            <.advanced_field :for={k <- @pins} field={k} form={@form} categories={@categories} shared_settings?={!Ritmica.Permissions.own_only?(@context.organization)} color_mode={@context.journal_params["color"]} target={@myself} pinned />
           </div>
           <nav :if={@mode == "book"} class="appointment-nav" aria-label={gettext("Параметры записи")}>
             <SaladUI.Button.button :for={{k,label} <- panel_labels()} :if={k != "history" || @history != []}
@@ -55,10 +55,10 @@
             <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="panel" phx-value-panel="services" phx-target={@myself}>{gettext("Закрыть")}</SaladUI.Button.button>
           </header>
           <div hidden={@panel != "advanced"} class="appointment-stack">
-            <.advanced_field :for={k <- advanced_keys() -- @pins} field={k} form={@form} categories={@categories} color_mode={@context.journal_params["color"]} target={@myself} pinned={false} />
+            <.advanced_field :for={k <- advanced_keys() -- @pins} field={k} form={@form} categories={@categories} shared_settings?={!Ritmica.Permissions.own_only?(@context.organization)} color_mode={@context.journal_params["color"]} target={@myself} pinned={false} />
             <p :if={length(@pins) == 3} class="work-hint">{gettext("Все поля закреплены слева.")}</p>
           </div>
-          <div hidden={@panel != "series"}><RitmicaWeb.BookingSeriesFields.panel form={@form} templates={@templates} target={@myself}/></div>
+          <div hidden={@panel != "series"}><RitmicaWeb.BookingSeriesFields.panel form={@form} templates={@templates} shared_settings?={!Ritmica.Permissions.own_only?(@context.organization)} target={@myself}/></div>
           <div hidden={@panel != "notifications"} class="appointment-stack">
             <div :if={!@consent} class="work-hint">
               {gettext("У клиента не найдены согласия для отправки уведомлений")}
@@ -89,7 +89,7 @@
             <div :if={@searching} class="appointment-matches" aria-label={gettext("Поиск клиента")}>
               <SaladUI.Button.button :for={c <- @matches} type="button" class="work-button work-outline" phx-click="pick" phx-target={@myself} phx-value-id={c.id}>{c.name} {c.phone}</SaladUI.Button.button>
               <p :if={@matches == []}>{gettext("Ничего не найдено")}</p>
-              <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="dismiss-search" phx-target={@myself}>{gettext("Новый клиент")}</SaladUI.Button.button>
+              <SaladUI.Button.button :if={Ritmica.Permissions.available?(@context.organization, :create_customer)} type="button" class="work-button work-outline" phx-click="dismiss-search" phx-target={@myself}>{gettext("Новый клиент")}</SaladUI.Button.button>
             </div>
           </div>
           <label><RitmicaWeb.WorkplaceControls.checkbox name="entry[other]" value="true" checked={@form["other"] == "true"} /> {gettext("Записывает другого посетителя")}</label>

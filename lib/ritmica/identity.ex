@@ -174,6 +174,7 @@ defmodule Ritmica.Identity do
         organization = Repo.get!(Organization, org)
         key = to_string(role)
         base_role = Permissions.base_role(role)
+        policy = preserve_scope(policy, organization.role_policies[key])
 
         with true <- Ritmica.Permissions.valid?(role, policy),
              :ok <- Repo.check_revision(organization, expected),
@@ -209,6 +210,12 @@ defmodule Ritmica.Identity do
     end
   end
 
+  # Older callers submit permissions without an explicit change of data scope.
+  defp preserve_scope(policy, %{"data_scope" => scope}) when is_map(policy),
+    do: Map.put_new(policy, "data_scope", scope)
+
+  defp preserve_scope(policy, _), do: policy
+
   def create_role(actor, org, name, base, policy, expected) do
     key = "custom-" <> Ecto.UUID.generate()
     save_custom_role(actor, org, key, name, {:new, base}, policy, expected)
@@ -227,6 +234,12 @@ defmodule Ritmica.Identity do
 
         with :ok <- Repo.check_revision(organization, expected),
              base <- custom_role_base(source, policies[key]),
+             prior =
+               if(source == :existing,
+                 do: get_in(policies, [key, "permissions"]),
+                 else: policies[to_string(base)]
+               ),
+             policy = preserve_scope(policy, prior),
              true <- Permissions.valid?(base, policy),
              {:ok, %{name: name}} <- validate_role_name(name, key, policies),
              definition = %{"name" => name, "base" => to_string(base), "permissions" => policy},

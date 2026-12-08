@@ -15,7 +15,8 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     PublicationLive,
     ReportWorkspace,
     StudioLive,
-    WorkplaceLayout
+    WorkplaceLayout,
+    WorkplaceScope
   }
 
   attr(:actor, :integer, required: true)
@@ -124,7 +125,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
               </.link>
             </div>
             <nav aria-label={gettext("Филиалы")}>
-              <.link :for={item <- @choices.branches} navigate={journal(@organization, item)}
+              <.link :for={item <- @choices.branches} :if={target = WorkplaceScope.branch_entry_path(@organization, item.id)} navigate={target}
                 data-visit-exit
                 data-workspace-option={item.id} class="work-nav-item"
                 aria-current={if !@network && @branch && @branch.id == item.id, do: "true"}>
@@ -162,7 +163,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         </form>
       </div>
       <div class="work-sidebar-scroll">
-      <ritmica-calendar :if={@branch && !@network} data-journal={@calendar_path || journal(@organization, @branch)} data-day={@calendar_date} data-week-start={@week_start}></ritmica-calendar>
+      <ritmica-calendar :if={@branch && !@network && Ritmica.Permissions.available?(@organization, :journal)} data-journal={@calendar_path || journal(@organization, @branch)} data-day={@calendar_date} data-week-start={@week_start}></ritmica-calendar>
       <RitmicaWeb.BranchPanelUI.navigation :if={@panel && @panel.prefs.enabled} panel={@panel} />
       <nav :if={!@panel || !@panel.prefs.enabled} class="work-sidebar-nav" id="work-sidebar-nav" aria-label={gettext("Рабочие разделы")}>
         <%= for {icon, title, links} <- @groups do %>
@@ -283,12 +284,13 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     %{branches: Map.get(branches, current.id, []), others: others}
   end
 
-  defp organization_target(org, [branch]), do: journal(org, branch)
+  defp organization_target(org, [branch]),
+    do: WorkplaceScope.branch_entry_path(org, branch.id) || "/admin/organizations/#{org.id}"
 
   defp organization_target(%{role: :owner} = org, _branches),
     do: NetworkWorkspace.landing(org, nil)
 
-  defp organization_target(org, [branch | _]), do: journal(org, branch)
+  defp organization_target(org, [branch | _]), do: organization_target(org, [branch])
 
   defp account_footer(assigns) do
     assigns =
@@ -496,6 +498,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
           Enum.map(clients, fn {key, _, target} -> {key, gettext("Клиентская база"), target} end)
 
     {analytics, payroll} = ReportWorkspace.navigation_sections(org)
+    own_only = Ritmica.Permissions.own_only?(org)
 
     [
       {"credit-card", gettext("Касса и платежи"),
@@ -512,7 +515,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       {"book-user", gettext("Клиенты"), clients ++ growth_links(crm, org.id, bid)},
       {"clipboard-list", gettext("Услуги"), ServiceNavigation.links(org, branch)},
       {"clock", gettext("График работы"),
-       if(branch && org.role in [:owner, :admin],
+       if(branch && (org.role in [:owner, :admin] || own_only),
          do: [
            {:work_schedule, gettext("График работы"),
             "/admin/organizations/#{org.id}/branches/#{bid}/work-schedule"}
@@ -527,7 +530,8 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       {"gift", gettext("Лояльность"), loyalty_links(org, bid)},
       {"wallet", gettext("Финансы"),
        finance_links(FinanceLive.finance_sections(org), org.id, bid)},
-      {"chart-no-axes-column-increasing", gettext("Аналитика"),
+      {"chart-no-axes-column-increasing",
+       if(own_only, do: gettext("Моя статистика"), else: gettext("Аналитика")),
        report_links(analytics, org.id, bid, assigns)},
       {"calculator", gettext("Расчёт зарплат"), report_links(payroll, org.id, bid, assigns)},
       {"megaphone", gettext("Реклама"),

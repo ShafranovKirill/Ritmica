@@ -6,7 +6,7 @@ defmodule RitmicaWeb.ReportWorkspace do
   import Phoenix.LiveView, only: [push_patch: 2, push_navigate: 2, redirect: 2]
   import RitmicaWeb.AdminFields, only: [id: 1, options: 1, booking_price: 2]
 
-  alias Ritmica.{Organizations, Reports, Workplace}
+  alias Ritmica.{Organizations, Permissions, Reports, Workplace}
   alias RitmicaWeb.{FilterBar, NetworkWorkspace}
 
   defp localized_sections(),
@@ -22,12 +22,24 @@ defmodule RitmicaWeb.ReportWorkspace do
   @analytics_keys ~w(series detail status source)
   @network_reports [:network_report, :network_analytics, :staff_analytics]
 
-  def sections(%{role: role, enabled_blocks: blocks} = org) when role in [:owner, :admin] do
+  def sections(%{role: role, enabled_blocks: blocks} = org) do
     cond do
-      :reports_and_payroll not in blocks -> []
-      role == :admin and not Ritmica.Permissions.available?(org, :reports) -> []
-      role == :admin -> Keyword.take(localized_sections(), [:branch_report])
-      true -> localized_sections()
+      :reports_and_payroll not in blocks ->
+        []
+
+      Permissions.own_only?(org) ->
+        if Permissions.available?(org, :personal_stats),
+          do: [personal_stats: gettext("Моя статистика")],
+          else: []
+
+      role == :owner ->
+        localized_sections()
+
+      role == :admin and Permissions.available?(org, :reports) ->
+        Keyword.take(localized_sections(), [:branch_report])
+
+      true ->
+        []
     end
   end
 
@@ -80,7 +92,8 @@ defmodule RitmicaWeb.ReportWorkspace do
     end
   end
 
-  defp analytics_section?(section), do: section in [:branch_report | @network_reports]
+  defp analytics_section?(section),
+    do: section in [:personal_stats, :branch_report | @network_reports]
 
   def event(socket, event, params, load, command, reset) do
     case access(socket) do
@@ -181,6 +194,8 @@ defmodule RitmicaWeb.ReportWorkspace do
   defp scope(org, branches, params, _) do
     with {section, title} <-
            Enum.find(sections(org), fn {key, _} -> to_string(key) == params["section"] end),
+         true <-
+           (section != :personal_stats or branches != []) || {:error, :staff_profile_required},
          {:ok, branch} <- select_branch(branches, params["branch"]) do
       {:ok, %{org: org, section: section, title: title, branches: branches, branch: branch}}
     else
@@ -251,7 +266,8 @@ defmodule RitmicaWeb.ReportWorkspace do
       period != Map.take(params, @period_keys) ->
         {data, message(:invalid_period)}
 
-      date_branch || (network_report?(context.section) && Map.has_key?(params, "branches")) ->
+      context.section == :personal_stats || date_branch ||
+          (network_report?(context.section) && Map.has_key?(params, "branches")) ->
         case content.(actor, data, params) do
           {:ok, result} -> {Map.put(data, :content, result), nil}
           {:error, reason} -> {data, message(reason)}
@@ -372,6 +388,12 @@ defmodule RitmicaWeb.ReportWorkspace do
     do:
       gettext(
         "Укажите период до 366 дней включительно. Дата окончания должна быть не раньше начала."
+      )
+
+  def message(:staff_profile_required),
+    do:
+      gettext(
+        "Чтобы увидеть свою статистику, попросите владельца привязать ваш аккаунт к карточке сотрудника."
       )
 
   def message(:report_changed),

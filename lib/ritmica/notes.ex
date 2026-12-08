@@ -18,7 +18,8 @@ defmodule Ritmica.Notes do
 
   def create(actor, organization_id, {type, id}, attrs) do
     Access.run(actor, organization_id, :write_notes, fn membership ->
-      with {:ok, target} <- target(membership, type, id),
+      with :ok <- writable_target(membership, type),
+           {:ok, target} <- target(membership, type, id),
            field = Map.fetch!(@target_fields, type),
            note =
              struct!(Note, [
@@ -32,6 +33,11 @@ defmodule Ritmica.Notes do
       end
     end)
   end
+
+  defp writable_target(%Membership{role: :performer}, type) when type in [:service, :series],
+    do: {:error, :forbidden}
+
+  defp writable_target(_, _), do: :ok
 
   def list(actor, organization_id, {type, id}) do
     Access.run(actor, organization_id, :notes, fn membership ->

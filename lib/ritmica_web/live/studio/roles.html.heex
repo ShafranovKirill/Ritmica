@@ -30,8 +30,14 @@
       <RitmicaWeb.AdminFields.field :if={new?} type="select" name="base" id="new-role-base"
         label={gettext("Взять права из роли")} value={to_string(template)}
         options={Enum.map(Permissions.editable_roles(), &{RitmicaWeb.WorkplaceLayout.role_label(&1), to_string(&1)})} />
+      <% base = Permissions.base_role(template, policies) %>
+      <% scope = form_scope(template, policies, values) %>
+      <RitmicaWeb.AdminFields.field type="select" name="data_scope" id="role-data-scope"
+        label={gettext("Область доступа")} value={scope}
+        options={if base == :performer, do: [{gettext("Только свои"), "own"}], else: [{gettext("Назначенные филиалы"), "branches"}, {gettext("Только свои"), "own"}]} />
+      <p :if={scope == "own"} class="work-hint">{gettext("Записи, занятия, график и статистика доступны по карточке сотрудника, привязанной к его аккаунту.")}</p>
       <input type="hidden" name="policy_for" value={template} />
-      <fieldset :for={{title, items} <- Permissions.groups(Permissions.base_role(template, policies))} class="admin-options role-permission-grid">
+      <fieldset :for={{title, items} <- Permissions.scope_actions(base, scope)} class="admin-options role-permission-grid">
         <legend>{Gettext.gettext(Ritmica.Gettext, title)}</legend>
         <SaladUI.Label.label :for={{key, label} <- items}>
           <RitmicaWeb.WorkplaceControls.checkbox name={to_string(key)} value="true"

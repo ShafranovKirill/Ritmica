@@ -24,7 +24,8 @@ defmodule Ritmica.Scheduling.BookingSeries do
 
   def save_template(actor, org, branch_id, form) do
     Access.run_locked(actor, org, :book, "FOR SHARE", fn member ->
-      with {:ok, _branch} <- Access.branch(member, branch_id),
+      with false <- Ritmica.Permissions.own_only?(member),
+           {:ok, _branch} <- Access.branch(member, branch_id),
            {:ok, template} <- template_for_edit(branch_id, form["series_template"]),
            {:ok, frequency, interval} <- pattern(form) do
         template = %{template | organization_id: org, branch_id: branch_id}
@@ -36,6 +37,9 @@ defmodule Ritmica.Scheduling.BookingSeries do
           interval: interval
         })
         |> Repo.insert_or_update()
+      else
+        true -> {:error, :forbidden}
+        error -> error
       end
     end)
   end

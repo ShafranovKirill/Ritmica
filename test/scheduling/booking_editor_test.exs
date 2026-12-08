@@ -65,6 +65,52 @@ defmodule Ritmica.BookingEditorTest do
              ])
   end
 
+  test "the assigned employee can move an existing visit without opening its customer's card", %{
+    s: s,
+    req: req
+  } do
+    employee = account("Trainer")
+    grant(s.owner, s.org, employee, :performer, [s.branch])
+
+    {:ok, _} =
+      Ritmica.Catalog.link_performer_account(s.owner.id, s.org.id, req.performer_id, employee.id)
+
+    {:ok, [id]} =
+      BookingEditor.create(s.owner.id, s.org.id, "assigned-by-owner", s.customer.id, [req])
+
+    booked = Repo.get!(Booking, id)
+    moved = %{req | starts_at: moment(s, ~T[13:00:00])}
+    assert {:error, :not_found} = Ritmica.Customers.get(employee.id, s.org.id, s.customer.id)
+
+    {:ok, other} =
+      Ritmica.Customers.create(s.owner.id, s.org.id, s.branch.id, %{
+        name: "Other",
+        phone: "+79991234566"
+      })
+
+    assert {:error, :not_found} =
+             BookingEditor.update(
+               employee.id,
+               s.org.id,
+               "other-customer",
+               id,
+               booked.revision,
+               other.id,
+               moved
+             )
+
+    assert {:ok, [_]} =
+             BookingEditor.update(
+               employee.id,
+               s.org.id,
+               "move-assigned",
+               id,
+               booked.revision,
+               s.customer.id,
+               moved
+             )
+  end
+
   test "editing an appointment preserves a duration between the five-minute presets", %{
     s: s,
     req: req

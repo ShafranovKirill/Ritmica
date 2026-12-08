@@ -9,7 +9,12 @@ defmodule RitmicaWeb.JournalMove do
 
   @impl true
   def update(assigns, socket) do
-    move = if socket.assigns[:params] == assigns.params, do: socket.assigns[:move]
+    move =
+      if socket.assigns[:params] == assigns.params &&
+           socket.assigns[:organization] == assigns.organization &&
+           socket.assigns[:performers] == assigns.performers,
+         do: socket.assigns[:move]
+
     {:ok, socket |> assign(assigns) |> assign(move: move)}
   end
 

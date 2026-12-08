@@ -338,7 +338,7 @@ defmodule Ritmica.StudioWorkplaceTest do
              "Клиенты и CRM"
            )
 
-    refute has_element?(view, "#role-dialog [role=combobox]")
+    assert has_element?(view, "#role-dialog [name=data_scope][value=branches]")
 
     view
     |> form("#editor-role-admin", %{"view_contacts" => "true", "network_catalog" => true})
@@ -352,6 +352,94 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert {:error, :forbidden} = Ritmica.Catalog.list_services(admin.id, s.org.id)
     view |> element("#edit_role-admin") |> render_click()
     assert has_element?(view, "#role-dialog input[name=network_catalog][checked]")
+  end
+
+  test "an owner limits a role to its linked employee and permission-only updates preserve the scope" do
+    s = studio("role-data-scope")
+    admin = account("Инструктор")
+    grant(s.owner, s.org, admin, :admin, [s.branch])
+    own = performer(s, "Своя карточка")
+    peer = performer(s, "Другой сотрудник")
+    conn = staff_conn(s.owner, "role-scope-owner@example.test")
+
+    {:ok, view, _} =
+      live(conn, "/admin/organizations/#{s.org.id}/network/team/roles?edit_role=admin")
+
+    render_change(element(view, "#editor-role-admin"), %{
+      "policy_for" => "admin",
+      "data_scope" => "own"
+    })
+
+    refute has_element?(view, "#editor-role-admin input[name=reports]")
+    assert has_element?(view, "#editor-role-admin input[name=personal_stats]")
+    view |> form("#editor-role-admin", %{"catalog" => true, "journal" => true}) |> render_submit()
+
+    assert {:error, :staff_profile_required} =
+             Ritmica.Access.authorize(admin.id, s.org.id, :journal)
+
+    assert {:ok, _} =
+             Ritmica.Catalog.link_performer_account(s.owner.id, s.org.id, own.id, admin.id)
+
+    assert {:ok, [visible]} = Ritmica.Catalog.branch_performers(admin.id, s.org.id, s.branch.id)
+    assert visible.id == own.id
+
+    assert {:ok, _} =
+             Identity.update_role(s.owner.id, s.org.id, :admin, %{"finance" => true}, :any)
+
+    assert {:error, :forbidden} = Ritmica.Access.authorize(admin.id, s.org.id, :finance)
+    assert {:ok, scope} = Ritmica.Access.authorize(admin.id, s.org.id, :journal)
+    refute Ritmica.Scheduling.Scope.performer_allowed?(scope, peer.id)
+    assert {:ok, [workspace]} = Ritmica.Organizations.list_for_account(admin.id)
+    assert Ritmica.Permissions.own_only?(workspace)
+    assert Ritmica.Permissions.profile(workspace) == :admin
+
+    assert {:ok, _} =
+             Identity.update_role(
+               s.owner.id,
+               s.org.id,
+               :admin,
+               %{"data_scope" => "branches"},
+               :any
+             )
+
+    assert {:ok, list} = Ritmica.Catalog.branch_performers(admin.id, s.org.id, s.branch.id)
+    assert Enum.any?(list, &(&1.id == peer.id))
+  end
+
+  test "an own-scoped custom role requires a common branch between profile and membership" do
+    s = studio("role-branch-intersection")
+    second = add_branch(s)
+    employee = account("Инструктор")
+    performer = performer(s, "Своя карточка", second)
+    policy = %{"data_scope" => "own", "journal" => true}
+    {:ok, key} = Identity.create_role(s.owner.id, s.org.id, "Инструктор", :admin, policy, :any)
+    grant(s.owner, s.org, employee, key, [s.branch])
+
+    {:ok, _} =
+      Ritmica.Catalog.link_performer_account(s.owner.id, s.org.id, performer.id, employee.id)
+
+    assert {:ok, []} = Ritmica.Organizations.list_branches(employee.id, s.org.id)
+    assert [] == Ritmica.Organizations.workplace_branches(employee.id)
+
+    assert {:error, :staff_profile_required} =
+             Ritmica.Access.authorize(employee.id, s.org.id, :journal)
+
+    {:ok, _} = Ritmica.Catalog.assign_performer(s.owner.id, s.org.id, s.branch.id, performer.id)
+
+    {:ok, ^key} =
+      Identity.update_custom_role(
+        s.owner.id,
+        s.org.id,
+        key,
+        "Инструктор",
+        %{"journal" => true},
+        :any
+      )
+
+    assert {:ok, member} = Ritmica.Access.authorize(employee.id, s.org.id, :journal)
+    assert Ritmica.Permissions.own_only?(member)
+    assert Ritmica.Permissions.profile(member) == key
+    assert {:error, :not_found} = Ritmica.Access.branch(member, second.id)
   end
 
   test "owners create a named role from a template and edit its permissions" do

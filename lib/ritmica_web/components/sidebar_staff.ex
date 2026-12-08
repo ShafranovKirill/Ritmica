@@ -32,10 +32,30 @@ defmodule RitmicaWeb.SidebarStaff do
           list
       end
 
-    {:ok,
-     socket
-     |> assign(assigns)
-     |> assign(people: people)}
+    socket =
+      if socket.assigns.person &&
+           (socket.assigns[:access] != assigns[:access] ||
+              socket.assigns.branch.id != assigns.branch.id ||
+              Enum.all?(people, &(&1.id != socket.assigns.person.id))) do
+        assign(socket,
+          person: nil,
+          rules: [],
+          shifts: [],
+          breaks: [],
+          working: [],
+          slots: [],
+          online: nil,
+          initial_online: nil,
+          range: nil,
+          initial_range: nil,
+          error: nil,
+          notice: nil
+        )
+      else
+        socket
+      end
+
+    {:ok, socket |> assign(assigns) |> assign(people: people)}
   end
 
   @impl true

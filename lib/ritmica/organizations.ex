@@ -232,20 +232,12 @@ defmodule Ritmica.Organizations do
   end
 
   defp staff_branches(actor) do
-    Repo.all(
-      from(b in Branch,
-        join: member in Membership,
-        on: member.organization_id == b.organization_id,
-        left_join: grant in "membership_branches",
-        on:
-          grant.membership_id == member.id and grant.branch_id == b.id and
-            grant.organization_id == b.organization_id,
-        where: member.account_id == ^actor and is_nil(member.revoked_at),
-        where: member.role == :owner or member.all_branches or not is_nil(grant.branch_id),
-        order_by: [asc: b.organization_id, desc: b.default, asc: b.id],
-        select: %{id: b.id, name: b.name, organization_id: b.organization_id}
-      )
-    )
+    with {:ok, organizations} <- staff_organizations(actor) do
+      for org <- Enum.sort_by(organizations, & &1.id),
+          {:ok, branches} <- [list_branches(actor, org.id)],
+          branch <- branches,
+          do: Map.take(branch, [:id, :name, :organization_id])
+    end
   end
 
   def get_branch(actor, organization_id, branch_id) do

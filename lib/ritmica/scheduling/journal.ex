@@ -441,7 +441,7 @@ defmodule Ritmica.Scheduling.Journal do
         where: b.organization_id == ^member.organization_id and b.branch_id in subquery(branches)
       )
 
-    if member.role == :performer do
+    if Ritmica.Permissions.own_only?(member) do
       performers = from(p in Scope.performers(member), select: p.id)
 
       from([b, s] in query,

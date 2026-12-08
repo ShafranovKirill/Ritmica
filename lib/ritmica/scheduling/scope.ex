@@ -49,8 +49,9 @@ defmodule Ritmica.Scheduling.Scope do
 
   def branch(_, _, _, _), do: {:error, :not_found}
 
-  def performer_allowed?(%Membership{role: :performer} = member, id) do
-    Repo.exists?(from(p in performers(member), where: p.id == ^id))
+  def performer_allowed?(%Membership{} = member, id) do
+    not Ritmica.Permissions.own_only?(member) or
+      Repo.exists?(from(p in performers(member), where: p.id == ^id))
   end
 
   def performer_allowed?(_, _), do: true
@@ -58,8 +59,11 @@ defmodule Ritmica.Scheduling.Scope do
   def performers(%Membership{} = member) do
     query = from(p in Performer, where: p.organization_id == ^member.organization_id)
 
-    if member.role == :performer,
-      do: from(p in query, where: p.account_id == ^member.account_id),
+    if Ritmica.Permissions.own_only?(member),
+      do:
+        from(p in query,
+          where: p.account_id == ^member.account_id and is_nil(p.dismissed_at) and not p.archived
+        ),
       else: query
   end
 

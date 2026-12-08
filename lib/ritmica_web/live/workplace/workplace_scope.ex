@@ -1,7 +1,7 @@
 defmodule RitmicaWeb.WorkplaceScope do
   @moduledoc false
-  alias Ritmica.{Organizations, Workplace}
-  alias RitmicaWeb.{JournalPaths, NetworkWorkspace}
+  alias Ritmica.{Organizations, Permissions, Workplace}
+  alias RitmicaWeb.{JournalPaths, NetworkWorkspace, OperationsLive, ReportWorkspace}
 
   def entry_path(actor, organizations) do
     case Enum.find(organizations, &(&1.role == :owner)) do
@@ -12,21 +12,54 @@ defmodule RitmicaWeb.WorkplaceScope do
         end
 
       nil ->
-        first_branch_path(actor)
+        first_branch_path(actor, organizations)
     end
   end
 
-  defp first_branch_path(actor) do
-    case Organizations.workplace_branches(actor) do
-      [%{id: branch, organization_id: org} | _] -> JournalPaths.journal_path(org, branch, %{})
-      [] -> nil
+  defp first_branch_path(actor, organizations) do
+    branches = Organizations.workplace_branches(actor)
+    orgs = Map.new(organizations, &{&1.id, &1})
+
+    Enum.find_value(branches, fn branch ->
+      if org = orgs[branch.organization_id], do: branch_entry_path(org, branch.id)
+    end) ||
+      case branches do
+        [first | _] ->
+          "/admin/organizations/#{first.organization_id}"
+
+        [] ->
+          if org = Enum.find(organizations, &Permissions.own_only?/1),
+            do: "/admin/organizations/#{org.id}"
+      end
+  end
+
+  def organization_entry_path(actor, org_id) do
+    with {:ok, [%{id: branch}]} <- Organizations.list_branches(actor, org_id),
+         {:ok, organizations} <- Organizations.list_for_account(actor),
+         org when not is_nil(org) <- Enum.find(organizations, &(&1.id == org_id)),
+         path when is_binary(path) <- branch_entry_path(org, branch) do
+      path
+    else
+      _ -> "/admin/organizations/#{org_id}"
     end
   end
 
-  def organization_entry_path(actor, org) do
-    case Organizations.list_branches(actor, org) do
-      {:ok, [%{id: branch}]} -> JournalPaths.journal_path(org, branch, %{})
-      _ -> "/admin/organizations/#{org}"
+  def branch_entry_path(org, branch_id) do
+    cond do
+      not Permissions.own_only?(org) or Permissions.available?(org, :journal) ->
+        JournalPaths.journal_path(org.id, branch_id, %{})
+
+      Permissions.available?(org, :schedule) ->
+        "/admin/organizations/#{org.id}/branches/#{branch_id}/work-schedule"
+
+      Keyword.has_key?(ReportWorkspace.sections(org), :personal_stats) ->
+        ReportWorkspace.path(org.id, :personal_stats, branch_id)
+
+      Permissions.available?(org, :customers) ->
+        OperationsLive.path(org.id, :clients, branch_id)
+
+      true ->
+        nil
     end
   end
 

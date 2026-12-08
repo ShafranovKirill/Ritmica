@@ -37,8 +37,7 @@ defmodule Ritmica.Scheduling.Reschedule do
   def staff_edit(actor, org, key, booking_id, revision, request, customer_id)
       when is_integer(revision) and is_integer(customer_id) do
     Access.run_locked(actor, org, :reschedule, "FOR SHARE", fn member ->
-      with {:ok, _} <- Ritmica.Customers.scoped_customer(member, customer_id),
-           do: reschedule_as(member, org, key, booking_id, request, revision, customer_id)
+      reschedule_as(member, org, key, booking_id, request, revision, customer_id)
     end)
   end
 
@@ -68,7 +67,7 @@ defmodule Ritmica.Scheduling.Reschedule do
                {:ok, original} <- lock_booking(scope, org, booking_id),
                :ok <- check_revision(original, revision),
                :ok <- confirm_active(original),
-               :ok <- allow_customer_change(original, customer_id),
+               :ok <- allow_customer_change(scope, original, customer_id),
                request = keep_editor_options(request, original),
                {:ok, request} <- preserve_seats(request, original),
                {:ok, context} <- lock_resources(scope, org, [request], original),
@@ -109,13 +108,16 @@ defmodule Ritmica.Scheduling.Reschedule do
 
   defp reschedule_as(_, _, _, _, _, _, _), do: {:error, :not_found}
 
-  defp allow_customer_change(original, id) when is_nil(id) or original.customer_id == id, do: :ok
+  defp allow_customer_change(_scope, original, id) when is_nil(id) or original.customer_id == id,
+    do: :ok
 
-  defp allow_customer_change(original, _) do
-    if Refunds.allocation(original.id) || Passes.covered?(original.id) ||
-         Certificates.credit(original.id) > 0,
-       do: {:error, :payment_adjustment_required},
-       else: :ok
+  defp allow_customer_change(member, original, id) do
+    with {:ok, _} <- Ritmica.Customers.scoped_customer(member, id) do
+      if Refunds.allocation(original.id) || Passes.covered?(original.id) ||
+           Certificates.credit(original.id) > 0,
+         do: {:error, :payment_adjustment_required},
+         else: :ok
+    end
   end
 
   defp keep_editor_options(%{service_id: id} = request, %{service_id: id} = booking) do
