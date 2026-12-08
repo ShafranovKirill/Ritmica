@@ -9,7 +9,7 @@ defmodule Ritmica.Access do
   def run(account_id, organization_id, action, fun) do
     Repo.transact(fn ->
       with {:ok, membership} <- authorize(account_id, organization_id, action) do
-        fun.(membership)
+        Ritmica.Audit.with_source(:staff, account_id, fn -> fun.(membership) end)
       end
     end)
   end
@@ -34,7 +34,7 @@ defmodule Ritmica.Access do
     Repo.transact(fn ->
       with {:ok, organization} <- found(Ritmica.Blocks.lock_organization(organization_id, lock)),
            {:ok, membership} <- authorize(account_id, organization_id, action) do
-        fun.(membership, organization)
+        Ritmica.Audit.with_source(:staff, account_id, fn -> fun.(membership, organization) end)
       end
     end)
   end
@@ -43,7 +43,7 @@ defmodule Ritmica.Access do
 
   def run_operator(account_id, fun) do
     Repo.transact(fn ->
-      with :ok <- operator(account_id), do: fun.()
+      with :ok <- operator(account_id), do: Ritmica.Audit.with_source(:operator, account_id, fun)
     end)
   end
 

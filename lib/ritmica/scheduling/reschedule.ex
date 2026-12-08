@@ -43,7 +43,9 @@ defmodule Ritmica.Scheduling.Reschedule do
 
   def reschedule_own({:customer, account_id} = scope, org, key, booking_id, request)
       when is_integer(account_id) and is_integer(org) do
-    Repo.transact(fn -> reschedule_as(scope, org, key, booking_id, request) end)
+    Ritmica.Audit.transact_as(:customer, account_id, fn ->
+      reschedule_as(scope, org, key, booking_id, request)
+    end)
   end
 
   defp reschedule_as(scope, org, key, booking_id, request, revision \\ nil, customer_id \\ nil)

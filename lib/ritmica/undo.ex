@@ -29,7 +29,7 @@ defmodule Ritmica.Undo do
              (is_integer(subject_id) or is_nil(subject_id)) and is_function(operation, 0) do
     prune_expired()
 
-    Repo.transact(fn ->
+    Ritmica.Audit.transact_as(:account, actor, fn ->
       with :ok <- authorize(actor, organization_id, :service),
            {:ok, before} <- UndoService.snapshot(organization_id, subject_id),
            before_simple? = UndoService.simple?(organization_id, before),
@@ -57,7 +57,7 @@ defmodule Ritmica.Undo do
              is_function(operation, 0) do
     prune_expired()
 
-    Repo.transact(fn ->
+    Ritmica.Audit.transact_as(:account, actor, fn ->
       with :ok <- authorize_run(actor, organization_id, kind, subject_id),
            {:ok, before} <- snapshot(kind, organization_id, subject_id),
            :ok <- authorize_scope(actor, organization_id, kind, before),
@@ -77,7 +77,7 @@ defmodule Ritmica.Undo do
   def apply(actor, token) when is_integer(actor) and is_binary(token) do
     prune_expired()
 
-    Repo.transact(fn ->
+    Ritmica.Audit.transact_as(:account, actor, fn ->
       digest = :crypto.hash(:sha256, token)
 
       receipt =

@@ -10,6 +10,9 @@ defmodule Ritmica.Scheduling.Event do
     field(:related_booking_id, :id)
     field(:actor_id, :id)
     field(:actor_name, :string, virtual: true)
+    field(:audit_changes, :map, default: %{})
+    field(:audit_actor_id, :id)
+    field(:audit_initiator, :string)
     field(:initiative, Ecto.Enum, values: [:staff, :guest, :customer])
 
     field(:kind, Ecto.Enum,

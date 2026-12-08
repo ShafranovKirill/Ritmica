@@ -264,7 +264,13 @@ defmodule Ritmica.Bookings do
         "book",
         key,
         payload,
-        fn -> execute_book(scope, org, customer_ref, requests, funding) end,
+        fn ->
+          {kind, actor} = identity(scope)
+
+          Audit.with_source(kind, actor, fn ->
+            execute_book(scope, org, customer_ref, requests, funding)
+          end)
+        end,
         &replay(scope, org, &1)
       )
       |> case do

@@ -68,7 +68,7 @@ defmodule Ritmica.Catalog.ServiceStaff do
 
   def save(actor, org, branch, %Service{organization_id: org, id: service_id}, rows)
       when is_list(rows) do
-    Repo.transact(fn ->
+    Ritmica.Audit.transact_as(:account, actor, fn ->
       permission = if is_nil(branch), do: :network_catalog, else: :edit_branch
 
       with {:ok, _} <- Access.authorize(actor, org, permission),

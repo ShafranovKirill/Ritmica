@@ -542,9 +542,10 @@ defmodule Ritmica.Publication do
     Repo.transact(fn ->
       with {:ok, organization} <- Organizations.lock(org) do
         if Access.operator(actor) == :ok do
-          fun.(organization)
+          Audit.with_source(:operator, actor, fn -> fun.(organization) end)
         else
-          with {:ok, _} <- Access.authorize(actor, org, :manage), do: fun.(organization)
+          with {:ok, _} <- Access.authorize(actor, org, :manage),
+               do: Audit.with_source(:staff, actor, fn -> fun.(organization) end)
         end
       end
     end)

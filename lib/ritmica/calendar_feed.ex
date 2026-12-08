@@ -43,11 +43,13 @@ defmodule Ritmica.CalendarFeed do
 
   def revoke(actor, org) do
     Access.run(actor, org, :calendar, fn _ ->
-      Repo.delete_all(
-        from(l in Link, where: l.organization_id == ^org and l.account_id == ^actor)
-      )
+      query =
+        from(l in Link, where: l.organization_id == ^org and l.account_id == ^actor, select: l.id)
 
-      Audit.record(actor, org, "calendar_link.revoked")
+      case Repo.delete_all(query) do
+        {1, [id]} -> Audit.record(actor, org, "calendar_link.revoked", id)
+        {0, []} -> {:ok, nil}
+      end
     end)
   end
 

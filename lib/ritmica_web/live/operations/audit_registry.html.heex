@@ -16,14 +16,16 @@
       maxlength="100"
       value={@params["action"]}
     />
+    <.field name="subject_type" label={gettext("Тип объекта")} maxlength="100" value={@params["subject_type"]} />
+    <.field name="subject" label={gettext("ID объекта")} maxlength="100" value={@params["subject"]} />
     <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Применить")}</SaladUI.Button.button>
   </RitmicaWeb.FilterBar.form>
   <p :if={@data.audit.rows == []}>{gettext("Операций по выбранным условиям нет.")}</p>
   <ul class="ops-items">
     <li :for={entry <- @data.audit.rows} id={"operation-#{entry.source}-#{entry.id}"}>
       <.link patch={path(org.id, branch.id, Map.put(@params, "record", "#{entry.source}:#{entry.id}"))} class="work-inline-link">
-        {time(entry.date, branch.time_zone)} {entry.actor || gettext("Система")} {audit_label(entry.action)}
-        <span :if={entry.subject}> №{entry.subject}</span>
+        {time(entry.date, branch.time_zone)} {author(entry)} {audit_label(entry.action)}
+        <span :if={entry.subject || entry.subject_key}> {entry.subject_type} №{entry.subject || entry.subject_key}</span>
       </.link>
     </li>
   </ul>
@@ -37,6 +39,15 @@
           {entry.action} {gettext(" Событие №")}{entry.id}{if entry.actor_id,
             do: gettext(" Автор №%{entry_actor_id}", entry_actor_id: entry.actor_id)}
         </span>
+        <span :if={entry.operation}>{operation(entry.operation)}</span>
+        <span>{gettext("Инициатор")} · {initiator(entry.initiator)}</span>
+        <span :if={entry.subject || entry.subject_key}>{entry.subject_type} №{entry.subject || entry.subject_key}</span>
+        <dl :if={entry.changes != %{}}>
+          <div :for={{field, change} <- Enum.sort(entry.changes)}>
+            <dt>{field}</dt>
+            <dd>{if Map.has_key?(change, "after"), do: audit_value(change["before"]) <> " → " <> audit_value(change["after"]), else: gettext("Изменено")}</dd>
+          </div>
+        </dl>
         <.link
           :if={entry.booking}
           navigate={"/admin/organizations/#{org.id}/visits/#{entry.booking}"}

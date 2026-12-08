@@ -251,12 +251,14 @@ defmodule Ritmica.Customers do
       with {:ok, _} <- Access.found(Repo.get(Account, actor)),
            {:ok, _} <-
              Access.found(Repo.get_by(Branch, id: branch_id, organization_id: organization_id)) do
-        insert_customer(
-          actor,
-          %Customer{organization_id: organization_id, branch_id: branch_id, account_id: actor},
-          attrs,
-          [:name, :phone]
-        )
+        Audit.with_source(:customer, actor, fn ->
+          insert_customer(
+            actor,
+            %Customer{organization_id: organization_id, branch_id: branch_id, account_id: actor},
+            attrs,
+            [:name, :phone]
+          )
+        end)
       end
     end)
   end
