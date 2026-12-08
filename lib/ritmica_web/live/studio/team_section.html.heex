@@ -8,7 +8,7 @@
   </RitmicaWeb.FilterBar.form>
   <p :if={@rows == []} class="work-hint" role="status">{gettext("Сотрудники не найдены.")}</p>
   <table :if={@rows != []} id="team-table" class="ops-table team-table" aria-label={gettext("Сотрудники")}>
-    <thead><tr><th scope="col">{gettext("Сотрудник")}</th><th scope="col">{gettext("Должность")}</th><th scope="col">{gettext("Роль в кабинете")}</th><th scope="col">{gettext("Филиалы")}</th></tr></thead>
+    <thead><tr><th scope="col">{gettext("Сотрудник")}</th><th scope="col">{gettext("Должность")}</th><th scope="col">{gettext("Роль в кабинете")}</th><th scope="col">{gettext("Филиалы")}</th><th scope="col"><span class="work-sr-only">{gettext("Действия")}</span></th></tr></thead>
     <tbody>
       <tr :for={row <- @rows} id={"team-#{row.kind}-#{row.id}"}>
         <th scope="row">
@@ -17,13 +17,24 @@
             <span>{row.name}<small :if={row.dismissed?}>{gettext("Уволен")}</small></span>
           </.link>
           <span :if={row.kind == :invite}>{row.name}</span>
-          <.dialog_link :if={row.kind == :invite} data={@data} params={@params} action="revoke_invite" item={row.id} label={gettext("Отозвать приглашение")}/>
         </th>
         <td data-label={gettext("Должность")}>{row.position || "—"}</td>
         <td data-label={gettext("Роль в кабинете")}>
           {row.role_label}<small :if={row.invite}>{if row.invite.expired, do: gettext("Истекло"), else: gettext("Ожидает принятия")}</small>
         </td>
         <td data-label={gettext("Филиалы")}>{if row.branch_names == [], do: "—", else: Enum.join(row.branch_names, ", ")}</td>
+        <td class="team-action-cell">
+          <SaladUI.Button.button :if={row.kind != :invite} type="button" variant="outline" class="work-button work-outline team-more"
+            aria-label={gettext("Действия для %{name}", name: row.name)} {%{"popovertarget" => "team-actions-#{row.kind}-#{row.id}"}}>
+            <span aria-hidden="true">⋯</span>
+          </SaladUI.Button.button>
+          <div :if={row.kind != :invite} popover id={"team-actions-#{row.kind}-#{row.id}"} class="team-action-popover">
+            <.link navigate={profile_path(@data, row, @params)}>{gettext("Открыть карточку")}</.link>
+            <.link :if={@data.org.role == :owner && !row.dismissed? && row.role != :owner}
+              class="team-dismiss" navigate={profile_path(@data, row, @params, %{"action" => "dismiss"})}>{gettext("Уволить")}</.link>
+          </div>
+          <.dialog_link :if={row.kind == :invite} data={@data} params={@params} action="revoke_invite" item={row.id} label={gettext("Отозвать приглашение")}/>
+        </td>
       </tr>
     </tbody>
   </table>
