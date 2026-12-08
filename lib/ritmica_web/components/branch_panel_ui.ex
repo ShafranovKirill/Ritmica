@@ -64,11 +64,11 @@ defmodule RitmicaWeb.BranchPanelUI do
             <p :if={@panel.favorites == []} class="branch-panel-empty">{gettext("Избранных вкладок пока нет.")}</p>
             <div :for={{key, label, path} <- @panel.favorites} class="branch-panel-favorite">
               <.link navigate={path} aria-current={if key == @panel.current, do: "page"}>{label}</.link>
-              <SaladUI.Button.button type="button" variant="ghost" class="branch-panel-remove"
+              <button type="button" class="branch-panel-remove"
                 data-panel-remove={key} phx-value-key={key} phx-target="#workplace-sidebar" phx-click="panel-remove"
                 aria-label={gettext("Убрать из избранного: %{name}", name: label)} title={gettext("Убрать из избранного")}>
-                <span aria-hidden="true">★</span>
-              </SaladUI.Button.button>
+                <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="m12 3 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3 9.6l6.2-.9Z" /></svg>
+              </button>
             </div>
           </div>
         </RitmicaWeb.Disclosure.section>
