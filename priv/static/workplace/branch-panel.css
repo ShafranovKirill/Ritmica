@@ -14,7 +14,7 @@
 .branch-panel-favorite > a[aria-current] { font-weight:650; }
 .branch-panel-person:hover, .branch-panel-favorite:is(:hover,:focus-within) { background:var(--hover); }
 .branch-panel-favorite > a:hover { background:transparent; }
-.branch-panel-remove .favorite-star-icon { width:23px; height:23px; }
+.branch-panel-remove .favorite-star-icon { width:18px; height:18px; }
 .branch-panel-favorite .branch-panel-remove { appearance:none; display:inline-grid; place-items:center; flex:none; width:2rem; height:2rem; padding:0; border:0; background:transparent; box-shadow:none; color:var(--muted); cursor:pointer; }
 .branch-panel-remove:is(:hover,:focus-visible) { color:var(--ink); }
 .branch-panel-remove:focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }
