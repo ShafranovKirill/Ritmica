@@ -411,10 +411,12 @@ defmodule Ritmica.StudioWorkplaceTest do
              "#team-performer-#{anna.id} a[href*='team/#{anna.id}?branch=#{s.branch.id}']"
            )
 
-    {:ok, card, _} =
-      view |> element("#open-performer-#{anna.id}") |> render_click() |> follow_redirect(conn)
+    actions = "#team-actions-performer-#{anna.id}"
+    assert has_element?(view, actions <> " a", "Открыть карточку")
 
-    render_click(element(card, "#staff-dismiss"))
+    {:ok, card, _} =
+      view |> element(actions <> " a", "Уволить") |> render_click() |> follow_redirect(conn)
+
     assert has_element?(card, "#dismiss-staff-dialog", anna.name)
     render_click(element(card, "#dismiss-staff-dialog button[phx-click=dismiss-staff]"))
     {:ok, view, _} = live(conn, path)
@@ -422,7 +424,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     render_change(element(view, "#team-filters"), %{"team_status" => "dismissed"})
     assert has_element?(view, "#team-performer-#{anna.id}", "Уволен")
     refute has_element?(view, "#edit_performer-#{anna.id}")
-    refute has_element?(view, "#dismiss_performer-#{anna.id}")
+    refute has_element?(view, actions <> " a", "Уволить")
   end
 
   test "dismissal links to appointments that must be reassigned" do

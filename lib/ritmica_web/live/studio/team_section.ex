@@ -136,14 +136,14 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
     |> Enum.sort_by(&{String.downcase(&1.name), &1.kind, &1.id})
   end
 
-  defp profile_path(data, row, params) do
+  defp profile_path(data, row, params, extra \\ %{}) do
     path = if row.kind == :member, do: "team/members/#{row.id}", else: "team/#{row.id}"
 
     NetworkWorkspace.path(
       data.org.id,
       path,
       NetworkWorkspace.return_context(data.branch, params),
-      Map.take(params, ~w(team_role team_branch team_status))
+      Map.merge(Map.take(params, ~w(team_role team_branch team_status)), extra)
     )
   end
 
