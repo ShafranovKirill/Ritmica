@@ -258,7 +258,12 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
 .studio-category-options label:has(:checked) { color:var(--ink); background:var(--hover); border-color:currentColor; }
 .studio-category-options label:focus-within { outline:2px solid currentColor; outline-offset:2px; }
 .studio-category-name { display:flex; align-items:center; gap:.75rem; min-width:0; }
-#category-order > li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.5rem; position:relative; padding-inline:.5rem; border-radius:.6rem; }
+.category-list { list-style:none; margin:0; padding:0; display:grid; gap:.625rem; }
+.category-list > li { min-width:0; position:relative; }
+.category-list .category-card { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.65rem 1rem; padding:.75rem 1rem; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:none; }
+.category-summary strong { overflow-wrap:anywhere; }
+.category-card .studio-category-name { flex:1 1 11rem; }
+
 #category-order [data-category-grip] {
   display:grid; place-items:center; flex:none; width:2.5rem; height:2.75rem; padding:0;
   color:var(--muted); background:transparent; border:0; border-radius:.5rem;
@@ -374,7 +379,6 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
 
 .category-summary { display:grid; min-width:0; gap:.2rem; }
 .category-summary .work-hint { font-size:.8rem; overflow-wrap:anywhere; }
-.category-edit-link { display:inline-flex; align-items:center; min-height:2.5rem; }
 .studio-create-dialog:has(.category-editor) { width:min(32rem,calc(100vw - 1.5rem)); }
 .category-editor { display:grid; gap:1.35rem; min-width:0; }
 .category-editor .work-hint { margin:0; }

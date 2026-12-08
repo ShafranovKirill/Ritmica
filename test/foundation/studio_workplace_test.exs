@@ -14,6 +14,59 @@ defmodule Ritmica.StudioWorkplaceTest do
 
   setup do: capture_workplace_mail()
 
+  test "deleting an empty category requires confirmation and leaves an audit event" do
+    s = studio("category-delete")
+    {:ok, category} = Ritmica.Catalog.create_category(s.owner.id, s.org.id, %{name: "Временная"})
+    conn = staff_conn(s.owner, "category-delete@example.test")
+    {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/services/categories")
+
+    render_click(element(view, "#delete-category-#{category.id}"))
+    assert has_element?(view, "#category-delete-dialog", "Временная")
+    render_click(element(view, "#category-delete-dialog [phx-click=delete-category]"))
+    refute has_element?(view, "#category-#{category.id}")
+    assert has_element?(view, "[role=status]", "Категория удалена.")
+
+    assert Ritmica.Repo.get_by(Ritmica.Audit,
+             organization_id: s.org.id,
+             subject_id: category.id,
+             action: "category.deleted"
+           )
+  end
+
+  test "deletion respects category ownership, revision and services" do
+    s = studio("category-delete-guards")
+    actor = s.owner.id
+    org = s.org.id
+    {:ok, category} = Ritmica.Catalog.create_category(actor, org, %{name: "Yoga"})
+    revision = Ritmica.Repo.revision(category)
+
+    assert {:error, :not_found} =
+             Ritmica.Catalog.delete_category(actor, org, s.branch.id, category.id, revision)
+
+    {:ok, edited} = Ritmica.Catalog.update_category(actor, org, category.id, %{name: "Dance"})
+
+    assert {:error, :stale_editor} =
+             Ritmica.Catalog.delete_category(actor, org, nil, category.id, revision)
+
+    {:ok, _} =
+      Ritmica.Catalog.create_service(actor, org, %{
+        name: "Class",
+        category_id: category.id,
+        duration_minutes: 60
+      })
+
+    assert {:error, :category_in_use} =
+             Ritmica.Catalog.delete_category(
+               actor,
+               org,
+               nil,
+               category.id,
+               Ritmica.Repo.revision(edited)
+             )
+
+    assert Ritmica.Repo.get!(Ritmica.Catalog.Category, category.id).name == "Dance"
+  end
+
   test "network category can be undone from the success toast" do
     s = studio("category-undo-toast")
     conn = staff_conn(s.owner, "category-undo-toast@example.test")

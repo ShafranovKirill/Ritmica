@@ -1,63 +1,78 @@
-<section class="work-card admin-card">
+<section>
   <% network = StudioLive.network?(@data.action) %>
   <p :if={@data.categories == []} class="work-hint">{gettext("Пока нет категорий.")}</p>
-  <ul id="category-order" phx-hook={if network, do: "CategoryOrder"} class="studio-branch-list">
+  <ul id="category-order" phx-hook={if network, do: "CategoryOrder"} class="category-list">
     <li :for={category <- @data.categories} id={"category-#{category.id}"} data-category={category.id}>
-      <div class="studio-category-name">
-        <SaladUI.Button.button :if={network} type="button" variant="ghost" data-category-grip
-          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-          aria-label={gettext("Переместить категорию %{name}", name: category.name)}
-          title={gettext("Потяните для перемещения или используйте Alt + ↑ / ↓")}>
-          <svg aria-hidden="true" focusable="false" width="16" height="20" viewBox="0 0 16 20" fill="currentColor">
-            <circle cx="5" cy="4" r="1.5" /><circle cx="11" cy="4" r="1.5" />
-            <circle cx="5" cy="10" r="1.5" /><circle cx="11" cy="10" r="1.5" />
-            <circle cx="5" cy="16" r="1.5" /><circle cx="11" cy="16" r="1.5" />
-          </svg>
-        </SaladUI.Button.button>
-        <div class="category-summary">
-          <strong>{category.name}</strong>
-          <span :if={network && length(@data.branches) > 1} class="work-hint">
-            {if category.branch_ids == [], do: gettext("Все филиалы"), else: @data.branches |> Enum.filter(&(&1.id in category.branch_ids)) |> Enum.map_join(", ", & &1.name)}
-          </span>
-          <span :if={!network && !category.owner_branch_id} class="work-hint">{gettext("Из сети")}</span>
+      <SaladUI.Card.card class="category-card shadow-none">
+        <div class="studio-category-name">
+          <SaladUI.Button.button :if={network} type="button" variant="ghost" data-category-grip
+            aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+            aria-label={gettext("Переместить категорию %{name}", name: category.name)}
+            title={gettext("Потяните для перемещения или используйте Alt + ↑ / ↓")}>
+            <svg aria-hidden="true" focusable="false" width="16" height="20" viewBox="0 0 16 20" fill="currentColor">
+              <circle cx="5" cy="4" r="1.5" /><circle cx="11" cy="4" r="1.5" />
+              <circle cx="5" cy="10" r="1.5" /><circle cx="11" cy="10" r="1.5" />
+              <circle cx="5" cy="16" r="1.5" /><circle cx="11" cy="16" r="1.5" />
+            </svg>
+          </SaladUI.Button.button>
+          <div class="category-summary">
+            <strong>{category.name}</strong>
+            <span :if={network && length(@data.branches) > 1} class="work-hint">
+              {if category.branch_ids == [], do: gettext("Все филиалы"), else: @data.branches |> Enum.filter(&(&1.id in category.branch_ids)) |> Enum.map_join(", ", & &1.name)}
+            </span>
+            <span :if={!network && !category.owner_branch_id} class="work-hint">{gettext("Из сети")}</span>
+          </div>
         </div>
-      </div>
-      <div class="admin-actions">
-        <.link :if={!network && !category.owner_branch_id && Ritmica.Permissions.available?(@data.org, :network_catalog)}
-          navigate={NetworkWorkspace.path(@data.org.id, "services/categories", @data.branch.id, %{"edit_category" => category.id})} class="work-inline-link">{gettext("Изменить в сети")}</.link>
-        <.link :if={network || category.owner_branch_id} id={"edit-category-#{category.id}"} class="work-inline-link category-edit-link" aria-haspopup="dialog"
-          aria-label={gettext("Изменить категорию %{name}", name: category.name)}
-          patch={StudioLive.dialog_path(@data, @params, "edit_category", category.id)}>{gettext("Изменить")}</.link>
-      </div>
+        <div class="admin-actions">
+          <.link :if={!network && !category.owner_branch_id && Ritmica.Permissions.available?(@data.org, :network_catalog)}
+            navigate={NetworkWorkspace.path(@data.org.id, "services/categories", @data.branch.id, %{"edit_category" => category.id})} class="work-inline-link">{gettext("Изменить в сети")}</.link>
+          <.link :if={network || category.owner_branch_id} id={"edit-category-#{category.id}"} class="work-button work-outline" aria-haspopup="dialog"
+            aria-label={gettext("Изменить категорию %{name}", name: category.name)}
+            patch={StudioLive.dialog_path(@data, @params, "edit_category", category.id)}>{gettext("Изменить")}</.link>
+          <.link :if={network || category.owner_branch_id} id={"delete-category-#{category.id}"} class="work-button work-outline"
+            aria-haspopup="dialog" aria-label={gettext("Удалить категорию %{name}", name: category.name)}
+            patch={StudioLive.dialog_path(@data, @params, "delete_category", category.id)}>{gettext("Удалить")}</.link>
+        </div>
+      </SaladUI.Card.card>
     </li>
   </ul>
-    <% category = editable_item(@data.categories, @params["edit_category"], @data) %>
-    <RitmicaWeb.AdminFields.create_dialog :if={category || @params["add_category"] == "1"}
-      id={if category, do: "category-edit-dialog", else: "category-create-dialog"}
-      title={if category, do: gettext("Изменить категорию"), else: gettext("Добавить категорию")}
-      trigger={if category, do: "edit-category-#{category.id}", else: "add_category-trigger"}
-      close_path={StudioLive.dialog_path(@data, @params)}>
-      <.editor :let={{values, errors}} id={"editor-category-#{if category, do: category.id, else: "new"}"}
-        context={@context} undo_kind={:category} undo_id={category && category.id} save={&save_category(@context.actor, &2.id, category, &1, @data)}
-        validate={&Category.changeset(category || %Category{}, &1)} revision={category && Repo.revision(category)}>
-        <div class="category-editor">
-          <.field name="name" label={gettext("Название категории")} value={value(values, category, "name")}
-            required maxlength="160" error={errors["name"]} />
-          <section :if={network && length(@data.branches) > 1} class="service-branch-section" aria-labelledby="category-branches-title">
-            <h3 id="category-branches-title">{gettext("Доступность в филиалах")}</h3>
-            <p class="work-hint" id="category-branches-hint">{gettext("Оставьте список пустым, чтобы категория действовала во всех филиалах.")}</p>
-            <% selected = Enum.map(values["locations"] || (category && category.branch_ids) || [], &to_string/1) %>
-            <input type="hidden" name="locations[]" value="" />
-            <div class="service-branch-options" role="group" aria-labelledby="category-branches-title" aria-describedby="category-branches-hint">
-              <SaladUI.Label.label :for={branch <- @data.branches} class="service-toggle">
-                <RitmicaWeb.WorkplaceControls.checkbox name="locations[]" value={branch.id}
-                  checked={to_string(branch.id) in selected} />
-                {branch.name}
-              </SaladUI.Label.label>
-            </div>
-          </section>
-        </div>
-      </.editor>
-    </RitmicaWeb.AdminFields.create_dialog>
-
+  <% deleting = editable_item(@data.categories, @params["delete_category"], @data) %>
+  <RitmicaWeb.AdminFields.create_dialog :if={deleting} id="category-delete-dialog"
+    title={gettext("Удалить категорию «%{name}»?", name: deleting.name)} trigger={"delete-category-#{deleting.id}"}
+    close_path={StudioLive.dialog_path(@data, @params)}>
+    <p>{gettext("Удаление категории нельзя отменить.")}</p>
+    <div class="admin-actions">
+      <.link patch={StudioLive.dialog_path(@data, @params)} class="work-button work-outline">{gettext("Отмена")}</.link>
+      <SaladUI.Button.button type="button" class="work-button work-danger" variant="destructive"
+        phx-click="delete-category" phx-value-revision={Repo.revision(deleting)}>{gettext("Удалить")}</SaladUI.Button.button>
+    </div>
+  </RitmicaWeb.AdminFields.create_dialog>
+  <% category = editable_item(@data.categories, @params["edit_category"], @data) %>
+  <RitmicaWeb.AdminFields.create_dialog :if={category || @params["add_category"] == "1"}
+    id={if category, do: "category-edit-dialog", else: "category-create-dialog"}
+    title={if category, do: gettext("Изменить категорию"), else: gettext("Добавить категорию")}
+    trigger={if category, do: "edit-category-#{category.id}", else: "add_category-trigger"}
+    close_path={StudioLive.dialog_path(@data, @params)}>
+    <.editor :let={{values, errors}} id={"editor-category-#{if category, do: category.id, else: "new"}"}
+      context={@context} undo_kind={:category} undo_id={category && category.id} save={&save_category(@context.actor, &2.id, category, &1, @data)}
+      validate={&Category.changeset(category || %Category{}, &1)} revision={category && Repo.revision(category)}>
+      <div class="category-editor">
+        <.field name="name" label={gettext("Название категории")} value={value(values, category, "name")}
+          required maxlength="160" error={errors["name"]} />
+        <section :if={network && length(@data.branches) > 1} class="service-branch-section" aria-labelledby="category-branches-title">
+          <h3 id="category-branches-title">{gettext("Доступность в филиалах")}</h3>
+          <p class="work-hint" id="category-branches-hint">{gettext("Оставьте список пустым, чтобы категория действовала во всех филиалах.")}</p>
+          <% selected = Enum.map(values["locations"] || (category && category.branch_ids) || [], &to_string/1) %>
+          <input type="hidden" name="locations[]" value="" />
+          <div class="service-branch-options" role="group" aria-labelledby="category-branches-title" aria-describedby="category-branches-hint">
+            <SaladUI.Label.label :for={branch <- @data.branches} class="service-toggle">
+              <RitmicaWeb.WorkplaceControls.checkbox name="locations[]" value={branch.id}
+                checked={to_string(branch.id) in selected} />
+              {branch.name}
+            </SaladUI.Label.label>
+          </div>
+        </section>
+      </div>
+    </.editor>
+  </RitmicaWeb.AdminFields.create_dialog>
 </section>

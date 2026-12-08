@@ -423,6 +423,41 @@ defmodule RitmicaWeb.StudioLive do
   end
 
   defp command(
+         "delete-category",
+         %{"revision" => revision},
+         %{
+           assigns: %{
+             data: %{section: section} = data,
+             actor: actor,
+             params: %{"delete_category" => key} = params
+           }
+         } = socket
+       )
+       when section in ["categories", "services/categories"] do
+    branch = if section == "categories", do: data.branch.id
+
+    status =
+      case Ritmica.Catalog.delete_category(actor, data.org.id, branch, id(key), revision) do
+        {:ok, _} ->
+          gettext("Категория удалена.")
+
+        {:error, :category_in_use} ->
+          gettext("В категории есть услуги. Сначала перенесите их в другую категорию.")
+
+        {:error, :category_in_form} ->
+          gettext("Категория используется в форме записи. Сначала измените настройки формы.")
+
+        {:error, reason} ->
+          error_message(reason)
+      end
+
+    {:noreply,
+     socket
+     |> put_flash(:info, status)
+     |> push_patch(to: dialog_path(data, params), replace: true)}
+  end
+
+  defp command(
          "move-category",
          %{"source" => source, "target" => target},
          %{assigns: %{live_action: :network_service_categories, data: data, actor: actor}} =

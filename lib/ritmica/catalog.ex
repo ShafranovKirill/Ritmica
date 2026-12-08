@@ -58,6 +58,74 @@ defmodule Ritmica.Catalog do
     end)
   end
 
+  def delete_category(actor, org, branch, id, revision)
+      when is_integer(id) and is_binary(revision) do
+    permission = if is_nil(branch), do: :network_catalog, else: :edit_branch
+
+    Access.run_locked(actor, org, permission, "FOR NO KEY UPDATE", fn member ->
+      with :ok <- category_delete_scope(member, branch),
+           {:ok, category} <- lock_record(Category, org, id),
+           true <- category.owner_branch_id == branch,
+           :ok <- Repo.check_revision(category, revision),
+           {:ok, deleted} <- delete_unused_category(category),
+           {:ok, _} <- Audit.record(actor, org, "category.deleted", id, branch) do
+        {:ok, deleted}
+      else
+        false -> {:error, :not_found}
+        error -> error
+      end
+    end)
+  end
+
+  def delete_category(_, _, _, _, _), do: {:error, :not_found}
+
+  defp category_delete_scope(_member, nil), do: :ok
+
+  defp category_delete_scope(member, branch) do
+    with {:ok, _} <- Access.branch(member, branch), do: :ok
+  end
+
+  @doc false
+  def delete_unused_category(%Category{id: id, organization_id: org} = category) do
+    query =
+      from(p in "publications",
+        left_join: v in "publication_versions",
+        on: v.id == p.version_id,
+        where:
+          p.organization_id == ^org and
+            (fragment(
+               "jsonb_path_exists(?, '$.**.category_ids[*] \\? (@ == $id)', jsonb_build_object('id', ?::bigint))",
+               p.draft,
+               ^id
+             ) or
+               fragment(
+                 "jsonb_path_exists(?, '$.**.category_ids[*] \\? (@ == $id)', jsonb_build_object('id', ?::bigint))",
+                 v.content,
+                 ^id
+               ))
+      )
+
+    Repo.one!(from(c in Category, where: c.id == ^id, select: c.id, lock: "FOR UPDATE"))
+
+    cond do
+      Repo.exists?(from(s in Service, where: s.category_id == ^id)) ->
+        {:error, :category_in_use}
+
+      Repo.exists?(query) ->
+        {:error, :category_in_form}
+
+      true ->
+        category
+        |> change()
+        |> foreign_key_constraint(:id, name: :services_category_id_fkey)
+        |> Repo.delete()
+        |> case do
+          {:error, %Ecto.Changeset{}} -> {:error, :category_in_use}
+          result -> result
+        end
+    end
+  end
+
   def save_network_category(actor, org, item, attrs, targets, revision) do
     Access.run_locked(actor, org, :network_catalog, "FOR NO KEY UPDATE", fn member ->
       with {:ok, ids} <- Ritmica.Catalog.BranchScope.targets(member, nil, targets),

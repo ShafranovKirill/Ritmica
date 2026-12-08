@@ -354,22 +354,13 @@ defmodule Ritmica.Undo do
   defp restore(%{kind: "service"} = receipt, %{"service" => _} = current),
     do: UndoService.restore(receipt, current)
 
-  defp restore(%{kind: "category", before: nil, organization_id: org}, %Category{} = category) do
-    if Repo.exists?(
-         from(s in Ritmica.Catalog.Service,
-           where: s.organization_id == ^org and s.category_id == ^category.id
-         )
-       ) do
-      {:error, :undo_has_dependencies}
-    else
-      category
-      |> Ecto.Changeset.change()
-      |> Ecto.Changeset.foreign_key_constraint(:id, name: :services_category_id_fkey)
-      |> Repo.delete()
-      |> case do
-        {:error, %Ecto.Changeset{}} -> {:error, :undo_has_dependencies}
-        result -> result
-      end
+  defp restore(%{kind: "category", before: nil}, %Category{} = category) do
+    case Ritmica.Catalog.delete_unused_category(category) do
+      {:error, reason} when reason in [:category_in_use, :category_in_form] ->
+        {:error, :undo_has_dependencies}
+
+      result ->
+        result
     end
   end
 
