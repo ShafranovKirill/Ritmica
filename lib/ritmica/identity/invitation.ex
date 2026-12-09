@@ -1,6 +1,7 @@
 defmodule Ritmica.Identity.Invitation do
   use Ecto.Schema
 
+  @schema_prefix "public"
   schema "invitations" do
     field(:organization_id, :id)
     field(:custom_role, :string)
@@ -8,6 +9,7 @@ defmodule Ritmica.Identity.Invitation do
     field(:all_branches, :boolean, default: false)
     field(:account_id, :id)
     field(:performer_id, :id)
+    field(:studio_performer_id, :id)
     field(:invited_by_id, :id)
     field(:role, Ecto.Enum, values: Ritmica.Identity.Membership.roles())
     field(:view_contacts, :boolean, default: false)

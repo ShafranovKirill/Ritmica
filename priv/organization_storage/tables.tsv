@@ -17,6 +17,7 @@ branch_category_settings	studio	direct
 branch_overview_layouts	studio	direct
 branch_panel_preferences	studio	through:branches:branch_id
 branches	studio	direct
+calendar_link_routes	platform	global
 calendar_links	studio	direct
 campaign_recipients	studio	direct
 campaigns	studio	direct
@@ -24,6 +25,7 @@ cash_entries	studio	direct
 certificate_entries	studio	direct
 class_series	studio	direct
 class_sessions	studio	direct
+client_attempt_routes	platform	global
 client_attempts	studio	through:client_flows:flow_id
 client_credentials	studio	direct
 client_email_changes	studio	through:client_flows:flow_id
@@ -41,6 +43,7 @@ data_exchange_files	studio	direct
 direct_costs	studio	direct
 direct_imports	studio	direct
 email_audit_events	split	optional:organization_id
+email_challenge_budget	platform	global
 email_challenge_failures	platform	global
 email_challenges	studio	direct
 email_contact_drafts	studio	direct
@@ -48,6 +51,7 @@ email_delivery_transitions	split	through:notification_deliveries:delivery_id
 gift_certificates	studio	direct
 invitation_branches	studio	direct
 invitations	platform	global
+legacy_email_delivery_routes	platform	global
 membership_branches	studio	direct
 memberships	platform	global
 notes	studio	direct
@@ -59,6 +63,8 @@ offerings	studio	direct
 onboarding_cards	platform	global
 onboarding_drafts	platform	global
 online_booking_hours	studio	through:branches:branch_id
+organization_branch_paths	platform	global
+organization_routes	platform	global
 organizations	platform	global
 pass_entries	studio	direct
 pass_visits	studio	direct
@@ -68,7 +74,9 @@ payment_inbox	platform	global
 payment_policies	studio	direct
 payment_receipts	studio	direct
 payment_refunds	studio	direct
+payment_routes	platform	global
 payment_shares	studio	direct
+payment_store_routes	platform	global
 payment_stores	studio	direct
 payroll_rules	studio	direct
 payroll_statements	studio	direct

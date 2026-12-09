@@ -78,7 +78,7 @@ defmodule Ritmica.Scheduling.Visit do
     comment = if previous_comment == "", do: nil, else: previous_comment
 
     if is_nil(comment) or valid_comment?(comment) do
-      Repo.transact(fn ->
+      Ritmica.OrganizationStorage.run(org, fn ->
         with {:ok, %{"revision" => next_revision} = result} <-
                mutate(actor, org, id, revision, key, :comment_undone, comment, fn booking ->
                  change(booking, comment: comment)

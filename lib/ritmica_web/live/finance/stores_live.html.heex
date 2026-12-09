@@ -35,7 +35,11 @@
               <SaladUI.Badge.badge class="work-badge">{if store.active, do: gettext("Активен"), else: gettext("Отключён")}</SaladUI.Badge.badge>
               <SaladUI.Button.button type="button" phx-click="activate-store" phx-value-id={store.id}
                 phx-value-active={to_string(!store.active)} class="work-button work-outline">
-                {if store.active, do: gettext("Отключить"), else: gettext("Активировать")}
+                {cond do
+                  store.active -> gettext("Отключить")
+                  Enum.any?(@data.stores, & &1.active) -> gettext("Сделать активным вместо текущего")
+                  true -> gettext("Активировать")
+                end}
               </SaladUI.Button.button>
               <.field :if={store.provider == "yookassa"} name={"webhook-#{store.id}"} label={gettext("URL для уведомлений ЮKassa")}
                 value={RitmicaWeb.Endpoint.url() <> "/payments/webhooks/" <> store.webhook_token} readonly />

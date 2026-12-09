@@ -273,7 +273,7 @@ defmodule Ritmica.Passes do
   end
 
   defp schedule(visit, booking),
-    do: Worker.enqueue(:visit, visit.id, scheduled_at: booking.ends_at)
+    do: Worker.enqueue(:visit, visit.id, booking.organization_id, scheduled_at: booking.ends_at)
 
   def covered?(booking_id), do: Repo.exists?(from(v in Visit, where: v.booking_id == ^booking_id))
 

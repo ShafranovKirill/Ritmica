@@ -3,10 +3,10 @@ defmodule Ritmica.DataExchange do
   use Ecto.Schema
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, Customers, Repo}
+  alias Ritmica.{Access, Audit, Customers, OrganizationStorage, Repo}
   alias Ritmica.DataExchange.{Import, ImportExecution, Spreadsheet}
   alias Ritmica.Scheduling.Journal
-  import Ritmica.DataExchange.Policy, only: [authorize: 5]
+  import Ritmica.DataExchange.Policy, only: [authorize: 5, authorize_kind: 2]
 
   @max_rows 1000
   @kinds [:customers, :bookings]
@@ -50,68 +50,91 @@ defmodule Ritmica.DataExchange do
   end
 
   def prepare_export(actor, org, branch, kind) when kind in @kinds do
-    authorize(actor, org, branch, kind, fn member, selected ->
-      with {:ok, rows} <- export_rows(kind, member, selected.id),
+    OrganizationStorage.for_account(actor, org, :exchange, fn context, member ->
+      opts = [prefix: OrganizationStorage.prefix(context)]
+
+      with :ok <- authorize_kind(member, kind),
+           {:ok, selected} <- Access.branch(member, branch, opts),
+           {:ok, rows} <- export_rows(kind, member, selected.id, opts),
            {:ok, bytes} <- Spreadsheet.workbook(kind, rows, :export),
            {:ok, file} <-
-             Repo.insert(%__MODULE__{
-               organization_id: org,
-               branch_id: selected.id,
-               actor_id: actor,
-               kind: kind,
-               operation: :export,
-               content: bytes
-             }),
-           {:ok, _} <- Audit.record(actor, org, "xlsx.export_prepared", file.id) do
+             Repo.insert(
+               %__MODULE__{
+                 organization_id: org,
+                 branch_id: selected.id,
+                 actor_id: actor,
+                 kind: kind,
+                 operation: :export,
+                 content: bytes
+               },
+               opts
+             ),
+           {:ok, _} <- Audit.record(actor, org, "xlsx.export_prepared", file.id, nil, nil, opts) do
         {:ok, file.id}
       end
     end)
   end
 
   def download(actor, org, id) when is_integer(id) do
-    with {:ok, %__MODULE__{operation: :export} = file} <- owned_file(actor, org, id) do
-      authorize(actor, org, file.branch_id, file.kind, fn _, _ ->
-        with {:ok, _} <- Audit.record(actor, org, "xlsx.export_downloaded", file.id) do
-          {:ok,
-           %{
-             name: "#{file.kind}-#{file.id}.xlsx",
-             mime_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-             bytes: file.content
-           }}
-        end
-      end)
-    else
-      {:ok, _} -> {:error, :not_found}
-      error -> error
-    end
+    OrganizationStorage.for_account(actor, org, :exchange, fn context, member ->
+      opts = [prefix: OrganizationStorage.prefix(context)]
+
+      with %__MODULE__{} = file <-
+             Repo.get_by(
+               __MODULE__,
+               [organization_id: org, actor_id: actor, id: id, operation: :export],
+               opts
+             ),
+           :ok <- authorize_kind(member, file.kind),
+           {:ok, _} <- Access.branch(member, file.branch_id, opts),
+           {:ok, _} <- Audit.record(actor, org, "xlsx.export_downloaded", file.id, nil, nil, opts) do
+        {:ok,
+         %{
+           name: "#{file.kind}-#{file.id}.xlsx",
+           mime_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+           bytes: file.content
+         }}
+      else
+        nil -> {:error, :not_found}
+        error -> error
+      end
+    end)
   end
 
   defp owned_file(actor, org, id) when is_integer(actor) and is_integer(org) do
-    Access.found(Repo.get_by(__MODULE__, organization_id: org, actor_id: actor, id: id))
+    OrganizationStorage.for_account(actor, org, :exchange, fn context, _ ->
+      Access.found(
+        Repo.get_by(__MODULE__, [organization_id: org, actor_id: actor, id: id],
+          prefix: OrganizationStorage.prefix(context)
+        )
+      )
+    end)
   end
 
   defp owned_file(_, _, _), do: {:error, :forbidden}
 
-  defp export_rows(:customers, member, branch) do
+  defp export_rows(:customers, member, branch, opts) do
     Repo.all(
       from(c in Customers.scoped_customers(member),
         where: c.branch_id == ^branch,
         order_by: c.id,
         limit: @max_rows + 1,
         select: [c.name, c.phone]
-      )
+      ),
+      opts
     )
     |> limit_export()
   end
 
-  defp export_rows(:bookings, member, branch) do
+  defp export_rows(:bookings, member, branch, opts) do
     Repo.all(
       from([b, _] in Journal.scoped_bookings(member),
         where: b.branch_id == ^branch,
         order_by: [b.starts_at, b.id],
         limit: @max_rows + 1,
         select: b
-      )
+      ),
+      opts
     )
     |> Enum.map(fn b ->
       if b.session_id do
@@ -143,6 +166,9 @@ defmodule Ritmica.DataExchange do
     use Oban.Worker, queue: :analytics, unique: [period: :infinity, states: :incomplete]
 
     @impl Oban.Worker
+    def perform(%Oban.Job{args: %{"version" => 1, "organization_id" => org, "file_id" => id}}),
+      do: Ritmica.DataExchange.ImportExecution.process(org, id)
+
     def perform(%Oban.Job{args: %{"file_id" => id}}),
       do: Ritmica.DataExchange.ImportExecution.process(id)
   end

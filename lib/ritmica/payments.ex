@@ -3,12 +3,13 @@ defmodule Ritmica.Payments do
   import Ecto.Query
   import Ritmica.Payments.Queries, only: [view: 1]
 
-  alias Ritmica.{Access, Blocks, Certificates, Passes, Publication, Repo}
+  alias Ritmica.{Access, Blocks, Certificates, OrganizationStorage, Passes, Publication, Repo}
   alias Ritmica.Scheduling.{Booking, Command, Journal}
 
   alias Ritmica.Payments.{
     Attempt,
     Inbox,
+    Route,
     Policy,
     Provider,
     Queries,
@@ -67,31 +68,39 @@ defmodule Ritmica.Payments do
 
   @doc false
   def public_result(org, ids) do
-    query =
-      from(s in Share,
-        join: a in Attempt,
-        on: a.id == s.attempt_id,
-        where: s.organization_id == ^org and s.booking_id == ^hd(ids) and a.kind == :reserve,
-        order_by: a.id,
-        limit: 1,
-        select: a
-      )
+    in_organization(org, fn ->
+      query =
+        from(s in Share,
+          join: a in Attempt,
+          on: a.id == s.attempt_id,
+          where: s.organization_id == ^org and s.booking_id == ^hd(ids) and a.kind == :reserve,
+          order_by: a.id,
+          limit: 1,
+          select: a
+        )
 
-    case Repo.one(query) do
-      nil -> {:ok, ids}
-      attempt -> {:ok, view(attempt)}
-    end
+      case Repo.one(query) do
+        nil -> {:ok, ids}
+        attempt -> {:ok, view(attempt)}
+      end
+    end)
   end
 
   def status(reference) do
     with {:ok, reference} <- Ecto.UUID.cast(reference),
-         {:ok, attempt} <-
+         {:ok, route} <- Access.found(Repo.get(Route, reference)),
+         {:ok, result} <-
+           in_organization(route.organization_id, fn -> status_in_store(reference) end) do
+      {:ok, result}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
+  defp status_in_store(reference) do
+    with {:ok, attempt} <-
            Access.found(
-             Repo.one(
-               from(a in Attempt,
-                 where: a.reference == ^reference and a.kind != :cash
-               )
-             )
+             Repo.one(from(a in Attempt, where: a.reference == ^reference and a.kind != :cash))
            ) do
       result = view(attempt)
 
@@ -103,12 +112,23 @@ defmodule Ritmica.Payments do
       else
         {:ok, result}
       end
-    else
-      _ -> {:error, :not_found}
     end
   end
 
   def booking_form_context(reference) do
+    with {:ok, reference} <- Ecto.UUID.cast(reference),
+         %Route{} = route <- Repo.get(Route, reference),
+         {:ok, context} <-
+           in_organization(route.organization_id, fn ->
+             booking_form_context_in_store(reference)
+           end) do
+      context
+    else
+      _ -> {nil, %{}}
+    end
+  end
+
+  defp booking_form_context_in_store(reference) do
     query =
       from(a in Attempt,
         join: share in Share,
@@ -239,25 +259,45 @@ defmodule Ritmica.Payments do
   defdelegate journal(actor, org, branch_id, filters), to: Queries
 
   def webhook(token, payload) do
-    Repo.transact(fn ->
-      with {:ok, token} <- Ecto.UUID.cast(token),
-           {:ok, store} <- Access.found(Repo.get_by(Store, webhook_token: token)),
-           {:ok, event} <- Provider.adapter(store).event(payload) do
-        now = DateTime.utc_now()
+    with {:ok, route} <- Settings.webhook_route(token),
+         {:ok, result} <-
+           in_organization(route.organization_id, fn ->
+             with {:ok, store} <-
+                    Access.found(
+                      Repo.get_by(Store,
+                        organization_id: route.organization_id,
+                        id: route.store_id
+                      )
+                    ),
+                  {:ok, event} <- Provider.adapter(store).event(payload) do
+               now = DateTime.utc_now()
 
-        row =
-          Map.merge(event, %{
-            store_id: store.id,
-            organization_id: store.organization_id,
-            inserted_at: now,
-            updated_at: now
-          })
+               row =
+                 Map.merge(event, %{
+                   store_id: store.id,
+                   organization_id: store.organization_id,
+                   inserted_at: now,
+                   updated_at: now
+                 })
 
-        case Repo.insert_all(Inbox, [row], on_conflict: :nothing, returning: [:id]) do
-          {1, [inbox]} -> Worker.enqueue(:inbox, inbox.id)
-          {0, []} -> {:ok, :duplicate}
+               case Repo.insert_all(Inbox, [row], on_conflict: :nothing, returning: [:id]) do
+                 {1, [inbox]} -> Worker.enqueue(:inbox, inbox.id, store.organization_id, [])
+                 {0, []} -> {:ok, :duplicate}
+               end
+             end
+           end),
+         do: {:ok, result}
+  end
+
+  defp in_organization(organization_id, callback) do
+    OrganizationStorage.for_organization(organization_id, fn context ->
+      Repo.with_organization(context, fn ->
+        case callback.() do
+          {:ok, _} = result -> result
+          {:error, _} = error -> error
+          value -> {:ok, value}
         end
-      end
+      end)
     end)
   end
 
@@ -310,21 +350,31 @@ defmodule Ritmica.Payments do
     expires = if kind == :reserve, do: DateTime.add(now, 10, :minute)
     release = if expires, do: DateTime.add(expires, 5, :minute)
 
-    Repo.insert(%Attempt{
-      organization_id: org,
-      store_id: store && store.id,
-      customer_id: customer,
-      actor_id: actor,
-      kind: kind,
-      status: :pending,
-      reference: reference,
-      amount_minor: amount,
-      currency: currency,
-      package_terms: terms,
-      expires_at: expires,
-      release_at: release,
-      return_url: if(store, do: Publication.base_url() <> "/payments/status/" <> reference)
-    })
+    with {:ok, attempt} <-
+           Repo.insert(%Attempt{
+             organization_id: org,
+             store_id: store && store.id,
+             customer_id: customer,
+             actor_id: actor,
+             kind: kind,
+             status: :pending,
+             reference: reference,
+             amount_minor: amount,
+             currency: currency,
+             package_terms: terms,
+             expires_at: expires,
+             release_at: release,
+             return_url: if(store, do: Publication.base_url() <> "/payments/status/" <> reference)
+           }),
+         {:ok, _route} <-
+           Repo.insert(%Route{
+             reference: reference,
+             organization_id: org,
+             attempt_id: attempt.id,
+             store_id: store && store.id
+           }) do
+      {:ok, attempt}
+    end
   end
 
   defp allocate(attempt, pairs) do
@@ -359,14 +409,20 @@ defmodule Ritmica.Payments do
   defp finish_new(%Attempt{kind: :cash} = attempt), do: Settlement.succeed(attempt)
 
   defp finish_new(attempt) do
-    with {:ok, _} <- Worker.enqueue(:payment, attempt.id),
+    with {:ok, _} <- Worker.enqueue(:payment, attempt.id, attempt.organization_id, []),
          {:ok, _} <- enqueue_deadlines(attempt),
          do: {:ok, attempt}
   end
 
   defp enqueue_deadlines(%Attempt{kind: :reserve} = attempt) do
-    with {:ok, _} <- Worker.enqueue(:payment, attempt.id, scheduled_at: attempt.expires_at),
-         do: Worker.enqueue(:expire, attempt.id, scheduled_at: attempt.release_at)
+    with {:ok, _} <-
+           Worker.enqueue(:payment, attempt.id, attempt.organization_id,
+             scheduled_at: attempt.expires_at
+           ),
+         do:
+           Worker.enqueue(:expire, attempt.id, attempt.organization_id,
+             scheduled_at: attempt.release_at
+           )
   end
 
   defp enqueue_deadlines(_), do: {:ok, :no_deadline}

@@ -6,7 +6,7 @@ defmodule Ritmica.Scheduling.Projection do
   use Ecto.Schema
   import Ecto.Query
 
-  alias Ritmica.Repo
+  alias Ritmica.{OrganizationStorage, Repo}
   alias Ritmica.Organizations.Branch
   alias Ritmica.Scheduling.{Calendar, Scope}
 
@@ -28,7 +28,8 @@ defmodule Ritmica.Scheduling.Projection do
       day: day
     }
 
-    row = Repo.get_by(__MODULE__, keys) || register(keys)
+    prefix = Ecto.get_meta(branch, :prefix)
+    row = Repo.get_by(__MODULE__, keys, prefix: prefix) || register(keys, prefix)
 
     case row do
       %{revision: same, projected_revision: same, intervals: intervals} ->
@@ -56,7 +57,7 @@ defmodule Ritmica.Scheduling.Projection do
       # Only a rebuilding reader needs performer locks. Other readers wait
       # for the same branch calculation and recheck the published revisions.
       Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
-        "booking-week:#{branch.id}"
+        "booking-week:#{branch.organization_id}:#{branch.id}"
       ])
 
       case window_data(branch, performers, days, keys) do
@@ -64,7 +65,10 @@ defmodule Ritmica.Scheduling.Projection do
           cached
 
         {_, _, _} ->
-          Scope.lock_performers(branch.organization_id, performers, :read)
+          Scope.lock_performers(branch.organization_id, performers, :read,
+            prefix: Ecto.get_meta(branch, :prefix)
+          )
+
           {cached, missing, rows} = window_data(branch, performers, days, keys)
           fill_window(branch, days, cached, missing, rows)
       end
@@ -78,7 +82,8 @@ defmodule Ritmica.Scheduling.Projection do
           where:
             p.organization_id == ^branch.organization_id and p.branch_id == ^branch.id and
               p.performer_id in ^performers and p.day >= ^first and p.day <= ^last
-        )
+        ),
+        prefix: Ecto.get_meta(branch, :prefix)
       )
       |> Map.new(&{{&1.performer_id, &1.day}, &1})
 
@@ -137,6 +142,7 @@ defmodule Ritmica.Scheduling.Projection do
       )
 
     Repo.insert_all(__MODULE__, new_rows,
+      prefix: Ecto.get_meta(branch, :prefix),
       on_conflict: update_current,
       conflict_target: [:organization_id, :branch_id, :performer_id, :day]
     )
@@ -149,19 +155,28 @@ defmodule Ritmica.Scheduling.Projection do
     Map.merge(cached, Map.take(computed, missing))
   end
 
-  defp register(keys) do
-    case Repo.insert_all(__MODULE__, [keys], on_conflict: :nothing, returning: true) do
+  defp register(keys, prefix) do
+    case Repo.insert_all(__MODULE__, [keys],
+           prefix: prefix,
+           on_conflict: :nothing,
+           returning: true
+         ) do
       {1, [row]} ->
         enqueue(row)
         row
 
       {0, []} ->
-        Repo.get_by!(__MODULE__, keys)
+        Repo.get_by!(__MODULE__, keys, prefix: prefix)
     end
   end
 
-  def invalidate_branch(branch_id) do
-    bump(from(p in __MODULE__, where: p.branch_id == ^branch_id))
+  def invalidate_branch(%Branch{} = branch) do
+    query =
+      from(p in __MODULE__,
+        where: p.organization_id == ^branch.organization_id and p.branch_id == ^branch.id
+      )
+
+    bump(query, prefix: Ecto.get_meta(branch, :prefix))
   end
 
   def invalidate_rules(rules) do
@@ -220,50 +235,87 @@ defmodule Ritmica.Scheduling.Projection do
     bump(from(p in __MODULE__, join: b in Branch, on: b.id == p.branch_id, where: ^filter))
   end
 
-  defp bump(query) do
+  defp bump(query, opts \\ []) do
     # Stable row order across bookings spanning multiple sessions, days or branches.
     ids =
       Repo.all(
-        from(p in query, order_by: p.id, lock: fragment("FOR UPDATE OF ?", p), select: p.id)
+        from(p in query, order_by: p.id, lock: fragment("FOR UPDATE OF ?", p), select: p.id),
+        opts
       )
 
     {_, rows} =
-      Repo.update_all(from(p in __MODULE__, where: p.id in ^ids, select: p), inc: [revision: 1])
+      Repo.update_all(
+        from(p in __MODULE__, where: p.id in ^ids, select: p),
+        [inc: [revision: 1]],
+        opts
+      )
 
     Enum.each(rows, &enqueue/1)
     :ok
   end
 
   defp enqueue(row) do
-    {:ok, _} = %{id: row.id, revision: row.revision} |> new() |> Oban.insert()
+    {:ok, _} =
+      %{version: 1, organization_id: row.organization_id, id: row.id, revision: row.revision}
+      |> new()
+      |> Oban.insert()
   end
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"id" => id, "revision" => revision}}) do
-    case Repo.get(__MODULE__, id) do
-      %{revision: ^revision, projected_revision: projected} = row when projected != revision ->
-        with {:ok, intervals} <- snapshot(row), do: publish(id, revision, intervals)
-
-      _ ->
-        :ok
+  def perform(%Oban.Job{
+        args: %{"version" => 1, "organization_id" => org, "id" => id, "revision" => revision}
+      }) do
+    case OrganizationStorage.for_organization(org, fn context ->
+           project(org, id, revision, OrganizationStorage.prefix(context))
+         end) do
+      {:ok, _} -> :ok
+      {:error, :organization_paused} -> {:snooze, 60}
+      {:error, :not_found} -> :ok
+      error -> error
     end
   end
 
-  defp snapshot(row) do
-    Repo.transact(fn ->
-      with {:ok, branch} <- Scope.branch(:system, row.organization_id, row.branch_id) do
-        Scope.lock_performers(row.organization_id, [row.performer_id], :read)
-        {:ok, Calendar.free(branch, row.performer_id, row.day)}
-      end
-    end)
+  # Earlier jobs contain a globally assigned legacy ID.
+  def perform(%Oban.Job{args: %{"id" => id, "revision" => revision} = args})
+      when not is_map_key(args, "version") do
+    case Repo.get(__MODULE__, id, prefix: "public") do
+      nil ->
+        :ok
+
+      row ->
+        perform(%Oban.Job{
+          args: %{
+            "version" => 1,
+            "organization_id" => row.organization_id,
+            "id" => id,
+            "revision" => revision
+          }
+        })
+    end
+  end
+
+  defp project(org, id, revision, prefix) do
+    case Repo.get_by(__MODULE__, [id: id, organization_id: org], prefix: prefix) do
+      %{revision: ^revision, projected_revision: projected} = row when projected != revision ->
+        with {:ok, branch} <- Scope.branch(:system, org, row.branch_id, :read, prefix: prefix) do
+          Scope.lock_performers(org, [row.performer_id], :read, prefix: prefix)
+          intervals = Calendar.free(branch, row.performer_id, row.day)
+          {:ok, publish(id, revision, intervals, prefix: prefix)}
+        end
+
+      _ ->
+        {:ok, :obsolete}
+    end
   end
 
   @doc false
-  def publish(id, revision, intervals) do
+  def publish(id, revision, intervals, opts \\ []) do
     intervals = Enum.map(intervals, fn {from, to} -> %{"from" => from, "to" => to} end)
 
-    Repo.update_all(from(p in __MODULE__, where: p.id == ^id and p.revision == ^revision),
-      set: [projected_revision: revision, intervals: intervals]
+    Repo.update_all(
+      from(p in __MODULE__, where: p.id == ^id and p.revision == ^revision),
+      [set: [projected_revision: revision, intervals: intervals]],
+      opts
     )
 
     :ok

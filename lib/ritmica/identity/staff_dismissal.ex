@@ -141,7 +141,12 @@ defmodule Ritmica.Identity.StaffDismissal do
 
   defp revoke_invitations(org, person, member, now) do
     filter = dynamic(false)
-    filter = if person, do: dynamic([i], ^filter or i.performer_id == ^person.id), else: filter
+
+    filter =
+      if person,
+        do:
+          dynamic([i], ^filter or coalesce(i.studio_performer_id, i.performer_id) == ^person.id),
+        else: filter
 
     filter =
       if member, do: dynamic([i], ^filter or i.account_id == ^member.account_id), else: filter

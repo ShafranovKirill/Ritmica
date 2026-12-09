@@ -27,9 +27,9 @@ defmodule Ritmica.Scheduling.Scope do
     end
   end
 
-  def branch(scope, organization_id, id, mode \\ :read)
+  def branch(scope, organization_id, id, mode \\ :read, opts \\ [])
 
-  def branch(scope, organization_id, id, mode) when is_integer(id) do
+  def branch(scope, organization_id, id, mode, opts) when is_integer(id) do
     query =
       case scope do
         %Membership{} -> Access.branches(scope)
@@ -44,10 +44,10 @@ defmodule Ritmica.Scheduling.Scope do
         :write -> from(b in query, lock: fragment("FOR NO KEY UPDATE OF ?", b))
       end
 
-    Access.found(Repo.one(query))
+    Access.found(Repo.one(query, opts))
   end
 
-  def branch(_, _, _, _), do: {:error, :not_found}
+  def branch(_, _, _, _, _), do: {:error, :not_found}
 
   def performer_allowed?(%Membership{} = member, id) do
     not Ritmica.Permissions.own_only?(member) or
@@ -76,7 +76,7 @@ defmodule Ritmica.Scheduling.Scope do
     )
   end
 
-  def lock_performers(organization_id, ids, mode) do
+  def lock_performers(organization_id, ids, mode, opts \\ []) do
     ids = Enum.uniq(ids)
 
     query =
@@ -91,7 +91,7 @@ defmodule Ritmica.Scheduling.Scope do
         :write -> from(p in query, lock: "FOR NO KEY UPDATE")
       end
 
-    Repo.all(query)
+    Repo.all(query, opts)
   end
 
   def customer({:customer, account_id}, organization_id, id)

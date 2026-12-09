@@ -369,16 +369,19 @@ defmodule Ritmica.Scheduling do
         scope \\ :public
       )
       when scope in [:public, :classic] do
-    Repo.transact(fn ->
-      with {:ok, org} <- Scope.public_organization(slug),
-           :ok <- Scope.allow_public(org.id) do
-        available(scope, org.id, branch_id, service_id, day, performer)
-      end
-    end)
+    with {:ok, org} <- Scope.public_organization(slug) do
+      Ritmica.OrganizationStorage.run(org.id, fn ->
+        with :ok <- Scope.allow_public(org.id) do
+          available(scope, org.id, branch_id, service_id, day, performer)
+        end
+      end)
+    end
   end
 
   def preview_availability(org, branch, service, %Date{} = day, performer) do
-    Repo.transact(fn -> available(:public, org, branch, service, day, performer) end)
+    Ritmica.OrganizationStorage.run(org, fn ->
+      available(:public, org, branch, service, day, performer)
+    end)
   end
 
   defp available(scope, org, branch_id, service_id, day, performer, ignored \\ nil)

@@ -49,5 +49,5 @@ defmodule RitmicaWeb.MailController do
   end
 
   defp respond(conn, {:ok, _}), do: send_resp(conn, 204, "")
-  defp respond(conn, {:error, :try_again}), do: send_resp(conn, 503, "")
+  defp respond(conn, {:error, _}), do: send_resp(conn, 503, "")
 end

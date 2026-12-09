@@ -17,6 +17,7 @@ defmodule Ritmica.Organizations.Organization do
   def block_keys, do: @block_keys
   def reserved_slug?(name), do: name in @reserved_slugs
 
+  @schema_prefix "public"
   schema "organizations" do
     field(:role_policies, :map, default: %{})
     field(:name, :string)

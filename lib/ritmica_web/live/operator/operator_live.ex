@@ -3,7 +3,7 @@ defmodule RitmicaWeb.OperatorLive do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
-  alias Ritmica.{Identity, OrganizationStorage, Organizations, Repo, SiteAddresses, Workplace}
+  alias Ritmica.{Identity, Organizations, Repo, SiteAddresses, Workplace}
   alias RitmicaWeb.AdminFields
   import AdminFields, only: [field: 1]
   alias Ritmica.Organizations.{Onboarding, Organization}
@@ -300,7 +300,7 @@ defmodule RitmicaWeb.OperatorLive do
        when is_binary(token) do
     socket = assign(socket, branch_undo: nil)
 
-    case Ritmica.Undo.apply(actor, token) do
+    case Ritmica.Undo.apply(actor, org.id, token) do
       {:ok, _} ->
         {:noreply,
          socket
@@ -433,14 +433,9 @@ defmodule RitmicaWeb.OperatorLive do
   defp command(_, _, socket), do: {:noreply, refresh(socket)}
 
   defp add_branch(actor, org, attrs) do
-    if OrganizationStorage.studio?(org) do
-      with {:ok, branch} <- Organizations.create_branch_for_operator(actor, org, attrs),
-           do: {:ok, %{value: branch, token: nil}}
-    else
-      Ritmica.Undo.run(actor, org, :operator_branch, nil, fn ->
-        Organizations.create_branch_for_operator(actor, org, attrs)
-      end)
-    end
+    Ritmica.Undo.run(actor, org, :operator_branch, nil, fn ->
+      Organizations.create_branch_for_operator(actor, org, attrs)
+    end)
   end
 
   defp draft_values(draft, params) do

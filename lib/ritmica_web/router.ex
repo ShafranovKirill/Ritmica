@@ -158,7 +158,13 @@ defmodule RitmicaWeb.Router do
     get("/client-login/:provider", ClientLoginController, :callback, log: false)
   end
 
-  for base <- ["/public/:slug/form", "/form", "/public/:slug/f/:form_slug", "/f/:form_slug"],
+  for base <- [
+        "/public/:slug/form",
+        "/form",
+        "/public/:slug/f/:form_slug",
+        "/f/:form_slug",
+        "/:branch_path"
+      ],
       prefix <- [base <> "/l/:booking_link", base] do
     scope prefix, RitmicaWeb do
       pipe_through(:form_api)

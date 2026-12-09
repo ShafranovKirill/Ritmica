@@ -222,6 +222,10 @@ defmodule Ritmica.OrganizationProvisioningTest do
       "GRANT SELECT, UPDATE (lock_placeholder) ON platform.organization_routes TO ritmica_provision_test"
     )
 
+    Repo.query!(
+      "GRANT SELECT, INSERT ON platform.organization_branch_paths TO ritmica_provision_test"
+    )
+
     assert %{rows: [[false, false]]} =
              Repo.query!("""
              SELECT has_function_privilege('ritmica_provision_test', 'platform.provision_studio(bigint)', 'EXECUTE'),

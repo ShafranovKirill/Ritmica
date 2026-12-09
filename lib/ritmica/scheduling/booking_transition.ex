@@ -36,8 +36,10 @@ defmodule Ritmica.Scheduling.BookingTransition do
 
   def cancel_own({:customer, account_id} = scope, org, key, booking_id, reason)
       when is_integer(account_id) and is_integer(org) do
-    Ritmica.Audit.transact_as(:customer, account_id, fn ->
-      transition_as(scope, org, key, booking_id, :cancelled, reason)
+    Ritmica.OrganizationStorage.run(org, fn ->
+      Ritmica.Audit.with_source(:customer, account_id, fn ->
+        transition_as(scope, org, key, booking_id, :cancelled, reason)
+      end)
     end)
   end
 

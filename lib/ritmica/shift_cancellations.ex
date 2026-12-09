@@ -91,7 +91,7 @@ defmodule Ritmica.ShiftCancellations do
          :ok <- close_scope(row, branch, plan),
          {:ok, row} <- Repo.update(change(row, status: :running)),
          :ok <- create_items(row, plan),
-         {:ok, _} <- Worker.enqueue(:shift, row.id) do
+         {:ok, _} <- Worker.enqueue(:shift, row.id, row.organization_id, []) do
       {:ok, row}
     end
   end

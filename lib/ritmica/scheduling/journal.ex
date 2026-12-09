@@ -2,7 +2,7 @@ defmodule Ritmica.Scheduling.Journal do
   @moduledoc "Staff journal, booking details and history scoped by current grants."
   import Ecto.Query
 
-  alias Ritmica.{Access, Repo}
+  alias Ritmica.{Access, OrganizationStorage, Repo}
   alias Ritmica.Catalog.Performer
   alias Ritmica.Customers
   alias Ritmica.Customers.Customer
@@ -36,12 +36,12 @@ defmodule Ritmica.Scheduling.Journal do
   def page(_, _, _, _, _, _, _), do: {:error, :invalid_filters}
 
   def payment_filter_available?(actor, org) do
-    with_payment_access(actor, org, fn _member -> {:ok, true} end) == {:ok, true}
+    with_payment_access(actor, org, fn _, _ -> {:ok, true} end) == {:ok, true}
   end
 
   def booking_due(actor, org, id) do
-    with_payment_access(actor, org, fn member ->
-      with {:ok, booking} <- note_target(member, id) do
+    with_payment_access(actor, org, fn opts, member ->
+      with {:ok, booking} <- note_target(member, id, opts) do
         pass = from(v in Visit, where: v.booking_id == ^id and v.status in [:reserved, :spent])
 
         due =
@@ -49,17 +49,17 @@ defmodule Ritmica.Scheduling.Journal do
             booking.status not in [:confirmed, :completed] or booking.price_minor == 0 ->
               0
 
-            Repo.exists?(pass) ->
+            Repo.exists?(pass, opts) ->
               0
 
             true ->
               paid =
-                case Ritmica.Payments.Refunds.allocation(id) do
+                case Ritmica.Payments.Refunds.allocation(id, opts) do
                   {share, %{status: :succeeded}} -> share.amount_minor
                   _ -> 0
                 end
 
-              max(0, booking.price_minor - paid - Ritmica.Certificates.credit(id))
+              max(0, booking.price_minor - paid - Ritmica.Certificates.credit(id, opts))
           end
 
         {:ok, due}
@@ -68,20 +68,20 @@ defmodule Ritmica.Scheduling.Journal do
   end
 
   def performers(actor, org, branch_id, scope \\ :active) do
-    Access.run(actor, org, :journal, fn member ->
-      with {:ok, branch} <- Access.branch(member, branch_id),
-           do: {:ok, branch_performers(member, branch.id, scope)}
+    with_storage(actor, org, fn opts, member ->
+      with {:ok, branch} <- Access.branch(member, branch_id, opts),
+           do: {:ok, branch_performers(member, branch.id, scope, opts)}
     end)
   end
 
   def free_windows(actor, org, branch_id, day, days, filters) when days in [1, 7] do
-    Access.run(actor, org, :journal, fn member ->
-      with {:ok, branch} <- Access.branch(member, branch_id) do
+    with_storage(actor, org, fn opts, member ->
+      with {:ok, branch} <- Access.branch(member, branch_id, opts) do
         ids = filters[:performer_ids] || List.wrap(filters[:performer_id])
 
         people =
           member
-          |> branch_performers(branch.id, :active)
+          |> branch_performers(branch.id, :active, opts)
           |> Enum.filter(&(ids == [] or &1.id in ids))
 
         dates = Date.range(day, Date.add(day, days - 1))
@@ -109,7 +109,7 @@ defmodule Ritmica.Scheduling.Journal do
     end
   end
 
-  defp branch_performers(member, branch_id, scope) do
+  defp branch_performers(member, branch_id, scope, opts) do
     query =
       from(p in Scope.performers(member),
         join: a in "performer_branches",
@@ -131,13 +131,20 @@ defmodule Ritmica.Scheduling.Journal do
         do: query,
         else: where(query, [p, a], a.active == true and is_nil(p.dismissed_at))
 
-    Repo.all(query)
+    Repo.all(query, opts)
+  end
+
+  defp with_storage(actor, org, fun) do
+    OrganizationStorage.for_account(actor, org, :journal, fn context, member ->
+      fun.([prefix: OrganizationStorage.prefix(context)], member)
+    end)
   end
 
   defp with_payment_access(actor, org, fun) do
-    Access.run_in_block(actor, org, :journal, :payments, fn member ->
+    OrganizationStorage.for_account_in_block(actor, org, :journal, :payments, fn context,
+                                                                                 member ->
       if member.role == :owner or (member.role == :admin and member.refund_payments),
-        do: fun.(member),
+        do: fun.([prefix: OrganizationStorage.prefix(context)], member),
         else: {:error, :forbidden}
     end)
   end
@@ -145,11 +152,11 @@ defmodule Ritmica.Scheduling.Journal do
   defp read_bookings(actor, org, %{payment_status: _}, fun),
     do: with_payment_access(actor, org, fun)
 
-  defp read_bookings(actor, org, _, fun), do: Access.run(actor, org, :journal, fun)
+  defp read_bookings(actor, org, _, fun), do: with_storage(actor, org, fun)
 
   defp book_rows(actor, org, branch_id, day, view, filters, page) do
-    read_bookings(actor, org, filters, fn member ->
-      with {:ok, branch} <- Access.branch(member, branch_id),
+    read_bookings(actor, org, filters, fn opts, member ->
+      with {:ok, branch} <- Access.branch(member, branch_id, opts),
            {:ok, filters} <- validate_filters(filters) do
         {from, to} = window(day, branch, view, filters)
         contacts? = Access.contacts?(member)
@@ -181,7 +188,8 @@ defmodule Ritmica.Scheduling.Journal do
                    branch_id: c.branch_id,
                    card?: c.id in subquery(visible_customers)
                  }, %{id: p.id, name: p.name}}
-            )
+            ),
+            opts
           )
           |> Enum.map(fn {booking, customer, performer} ->
             customer = if contacts?, do: customer, else: Map.delete(customer, :phone)
@@ -206,8 +214,8 @@ defmodule Ritmica.Scheduling.Journal do
 
   def sessions(actor, org, branch_id, %Date{} = day, view, filters \\ %{})
       when view in [:day, :week, :list] do
-    Access.run(actor, org, :journal, fn member ->
-      with {:ok, branch} <- Access.branch(member, branch_id),
+    with_storage(actor, org, fn opts, member ->
+      with {:ok, branch} <- Access.branch(member, branch_id, opts),
            {:ok, filters} <- validate_session_filters(filters) do
         {from, to} = window(day, branch, view, filters)
         performers = from(p in Scope.performers(member), select: p.id)
@@ -240,7 +248,8 @@ defmodule Ritmica.Scheduling.Journal do
                trainer: p.name,
                service: service.name
              }
-           )
+           ),
+           opts
          )}
       end
     end)
@@ -267,20 +276,22 @@ defmodule Ritmica.Scheduling.Journal do
   end
 
   def customer_history(actor, org, customer_id) when is_integer(customer_id) do
-    Access.run(actor, org, :journal, fn member ->
+    with_storage(actor, org, fn opts, member ->
       {:ok,
        Repo.all(
          from([b, _] in scoped_bookings(member),
            where: b.customer_id == ^customer_id,
            order_by: [desc: b.starts_at, desc: b.id]
-         )
+         ),
+         opts
        )}
     end)
   end
 
   def customer_visits(actor, org, customer_id, before_id) do
-    Access.run(actor, org, :journal, fn member ->
-      with {:ok, _} <- Customers.scoped_customer(member, customer_id) do
+    with_storage(actor, org, fn opts, member ->
+      with {:ok, _} <-
+             Access.found(Repo.get(Customers.scoped_customers(member), customer_id, opts)) do
         rows =
           Repo.all(
             from([b, s] in scoped_bookings(member),
@@ -292,7 +303,8 @@ defmodule Ritmica.Scheduling.Journal do
               order_by: [desc: b.id],
               limit: 31,
               select: %{booking: b, performer: p.name, performer_id: p.id, zone: branch.time_zone}
-            )
+            ),
+            opts
           )
 
         {:ok, %{rows: Enum.take(rows, 30), more?: length(rows) > 30}}
@@ -302,7 +314,7 @@ defmodule Ritmica.Scheduling.Journal do
 
   def own_history({:customer, account_id} = scope, org, customer_id)
       when is_integer(account_id) do
-    Repo.transact(fn ->
+    OrganizationStorage.run(org, fn ->
       with {:ok, _} <- Scope.customer(scope, org, customer_id) do
         query =
           from(b in Booking,
@@ -370,39 +382,41 @@ defmodule Ritmica.Scheduling.Journal do
   defp pending_payment(_), do: nil
 
   def booking_history(actor, org, booking_id) do
-    Access.run(actor, org, :journal, fn member ->
-      with {:ok, booking} <- note_target(member, booking_id),
-           do: history_events(member, [booking.id])
+    with_storage(actor, org, fn opts, member ->
+      with {:ok, booking} <- note_target(member, booking_id, opts),
+           do: history_events(member, [booking.id], opts)
     end)
   end
 
   def editor_history(actor, org, booking_id) do
-    Access.run(actor, org, :journal, fn member ->
-      with {:ok, booking} <- note_target(member, booking_id) do
-        history_events(member, predecessor_ids(member, booking, [booking.id]))
+    with_storage(actor, org, fn opts, member ->
+      with {:ok, booking} <- note_target(member, booking_id, opts) do
+        history_events(member, predecessor_ids(member, booking, [booking.id], opts), opts)
       end
     end)
   end
 
-  defp predecessor_ids(_member, %{rescheduled_from_id: nil}, ids), do: ids
+  defp predecessor_ids(_member, %{rescheduled_from_id: nil}, ids, _opts), do: ids
 
-  defp predecessor_ids(member, %{rescheduled_from_id: previous}, ids) do
-    case note_target(member, previous) do
-      {:ok, booking} -> predecessor_ids(member, booking, [previous | ids])
+  defp predecessor_ids(member, %{rescheduled_from_id: previous}, ids, opts) do
+    case note_target(member, previous, opts) do
+      {:ok, booking} -> predecessor_ids(member, booking, [previous | ids], opts)
       {:error, :not_found} -> ids
     end
   end
 
-  defp history_events(member, ids) do
+  defp history_events(member, ids, opts) do
     events =
       Repo.all(
         from(e in Event,
           left_join: a in Account,
+          prefix: "public",
           on: a.id == e.actor_id,
           where: e.organization_id == ^member.organization_id and e.booking_id in ^ids,
           order_by: e.id,
           select_merge: %{actor_name: a.name}
-        )
+        ),
+        opts
       )
 
     if member.role == :owner or member.refund_payments do
@@ -413,10 +427,12 @@ defmodule Ritmica.Scheduling.Journal do
   end
 
   @doc false
-  def note_target(member, id) when is_integer(id),
-    do: Access.found(Repo.one(from(b in scoped_bookings(member), where: b.id == ^id)))
+  def note_target(member, id, opts \\ [])
 
-  def note_target(_, _), do: {:error, :not_found}
+  def note_target(member, id, opts) when is_integer(id),
+    do: Access.found(Repo.one(from(b in scoped_bookings(member), where: b.id == ^id), opts))
+
+  def note_target(_, _, _), do: {:error, :not_found}
 
   @doc false
   def benefit_booking_branches(member, entries) do

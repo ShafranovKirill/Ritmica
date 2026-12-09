@@ -3,7 +3,7 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
   import Ecto.Query
   import Ecto.Changeset
 
-  alias Ritmica.{Access, EmailContacts, Repo}
+  alias Ritmica.{Access, EmailContacts, OrganizationJobs, Repo}
   alias Ritmica.Customers.Customer
   alias Ritmica.Notifications.{Delivery, Rule}
   alias Ritmica.Organizations.Branch
@@ -12,13 +12,29 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
 
   @doc false
   def process(id) do
-    case Repo.transact(fn ->
+    org =
+      Repo.one(
+        from(d in Delivery,
+          join: r in Rule,
+          on: r.id == d.rule_id,
+          where: d.id == ^id,
+          select: r.organization_id
+        ),
+        prefix: "public"
+      )
+
+    if org, do: process(org, id), else: :ok
+  end
+
+  def process(org, id) do
+    case OrganizationJobs.transaction(org, fn ->
            with {:ok, data} <- lock_delivery(id), do: claim(data)
          end) do
-      {:ok, :send} -> deliver(id)
-      {:ok, :reconcile} -> reconcile(id)
+      {:ok, :send} -> deliver(org, id)
+      {:ok, :reconcile} -> reconcile(org, id)
       {:ok, result} -> result
       {:error, :not_found} -> :ok
+      {:error, :organization_paused} -> {:snooze, 60}
       {:error, _} -> {:error, :delivery_processing_failed}
     end
   end
@@ -91,15 +107,20 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
   defp claim({%Delivery{status: :accepted}, _, _, _}), do: {:ok, :reconcile}
   defp claim(_), do: {:ok, :ok}
 
-  defp deliver(id) do
-    case Repo.transact(fn -> deliver_transaction(id) end) do
+  defp deliver(org, id) do
+    case OrganizationJobs.transaction(org, fn -> deliver_transaction(id) end) do
       {:ok, {:send_email, delivery, message}} ->
-        delivery.id
-        |> then(&dispatch(:email, Map.put(message, :key, "ritmica-delivery-#{&1}")))
-        |> then(&finalize_delivery(delivery.id, &1))
+        key = Ritmica.Mail.delivery_key(delivery, org)
+        outcome = dispatch(:email, Map.put(message, :key, key))
+
+        OrganizationJobs.transaction(org, fn -> {:ok, finalize_delivery(delivery.id, outcome)} end)
+        |> OrganizationJobs.result()
 
       {:ok, result} ->
         result
+
+      {:error, :organization_paused} ->
+        {:snooze, 60}
 
       {:error, _} ->
         {:error, :delivery_processing_failed}
@@ -327,8 +348,8 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
     if count == 1, do: result, else: :ok
   end
 
-  defp reconcile(id) do
-    Repo.transact(fn ->
+  defp reconcile(org, id) do
+    OrganizationJobs.transaction(org, fn ->
       with {:ok, {%Delivery{status: :accepted} = d, rule, _, _}} <- lock_delivery(id) do
         case delivery_status(rule.channel, rule.organization_id, d.provider_id) do
           :delivered ->
@@ -431,5 +452,6 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
   defp mark_sending(delivery, _rule), do: save(delivery, :sending, nil, :send)
 
   defp result({:ok, result}), do: result
+  defp result({:error, :organization_paused}), do: {:snooze, 60}
   defp result({:error, _}), do: {:error, :delivery_processing_failed}
 end

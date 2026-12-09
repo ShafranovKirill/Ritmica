@@ -111,8 +111,8 @@ defmodule Ritmica.Certificates do
   end
 
   @doc false
-  def credit(booking_id) do
-    Enum.sum(for {_, amount} <- credits(booking_id), do: amount)
+  def credit(booking_id, opts \\ []) do
+    Enum.sum(for {_, amount} <- credits(booking_id, opts), do: amount)
   end
 
   @doc false
@@ -372,14 +372,15 @@ defmodule Ritmica.Certificates do
 
   defp applies?(_, _), do: false
 
-  defp credits(booking_id) do
+  defp credits(booking_id, opts \\ []) do
     Repo.all(
       from(e in CertificateEntry,
         where: e.booking_id == ^booking_id,
         group_by: e.certificate_id,
         having: sum(e.delta_minor) < 0,
         select: {e.certificate_id, type(0 - sum(e.delta_minor), :integer)}
-      )
+      ),
+      opts
     )
   end
 

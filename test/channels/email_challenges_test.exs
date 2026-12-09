@@ -74,7 +74,8 @@ defmodule Ritmica.EmailChallengesTest do
              )
 
     assert [job] = all_enqueued(worker: Mail.Worker)
-    assert Map.keys(job.args) == ["delivery_id"]
+    assert %{"delivery_id" => _, "organization_id" => org_id, "version" => 1} = job.args
+    assert org_id == s.org.id
     assert :ok = Mail.Worker.perform(job)
     assert_receive {:mail, %{address: "Guest+R@Example.org", text: text}}
 

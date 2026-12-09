@@ -2,7 +2,8 @@ defmodule Ritmica.Undo do
   @moduledoc "Short-lived, audited compensation for supported local edits."
   use Ecto.Schema
   import Ecto.Query
-  alias Ritmica.{Access, Audit, Repo}
+  import Kernel, except: [apply: 3]
+  alias Ritmica.{Access, Audit, OrganizationStorage, Repo}
   alias Ritmica.Catalog.Category
   alias Ritmica.Catalog.Service
   alias Ritmica.UndoService
@@ -27,26 +28,29 @@ defmodule Ritmica.Undo do
   def run(actor, organization_id, :service, subject_id, operation)
       when is_integer(actor) and is_integer(organization_id) and
              (is_integer(subject_id) or is_nil(subject_id)) and is_function(operation, 0) do
-    prune_expired()
+    OrganizationStorage.for_organization(organization_id, fn context ->
+      prefix = OrganizationStorage.prefix(context)
+      prune_expired(prefix)
 
-    Ritmica.Audit.transact_as(:account, actor, fn ->
-      with :ok <- authorize(actor, organization_id, :service),
-           {:ok, before} <- UndoService.snapshot(organization_id, subject_id),
-           before_simple? = UndoService.simple?(organization_id, before),
-           {:ok, saved} <- operation.(),
-           :ok <- validate_result(:service, organization_id, subject_id, saved),
-           {:ok, after_data} <- UndoService.snapshot(organization_id, saved.id) do
-        if (is_nil(before) or before["branches"] == after_data["branches"]) and
-             before_simple? and
-             UndoService.simple?(organization_id, after_data) do
-          with {:ok, token} <-
-                 receipt(actor, organization_id, :service, saved.id, before, after_data) do
-            {:ok, %{value: saved, token: token}}
+      Audit.with_source(:account, actor, fn ->
+        with :ok <- authorize(actor, organization_id, :service, prefix),
+             {:ok, before} <- UndoService.snapshot(organization_id, subject_id, prefix),
+             before_simple? = UndoService.simple?(organization_id, before, prefix),
+             {:ok, saved} <- operation.(),
+             :ok <- validate_result(:service, organization_id, subject_id, saved, prefix),
+             {:ok, after_data} <- UndoService.snapshot(organization_id, saved.id, prefix) do
+          if (is_nil(before) or before["branches"] == after_data["branches"]) and
+               before_simple? and
+               UndoService.simple?(organization_id, after_data, prefix) do
+            with {:ok, token} <-
+                   receipt(actor, organization_id, :service, saved.id, before, after_data, prefix) do
+              {:ok, %{value: saved, token: token}}
+            end
+          else
+            {:ok, %{value: saved, token: nil}}
           end
-        else
-          {:ok, %{value: saved, token: nil}}
         end
-      end
+      end)
     end)
   end
 
@@ -55,19 +59,23 @@ defmodule Ritmica.Undo do
              is_integer(actor) and
              is_integer(organization_id) and (is_integer(subject_id) or is_nil(subject_id)) and
              is_function(operation, 0) do
-    prune_expired()
+    OrganizationStorage.for_organization(organization_id, fn context ->
+      prefix = OrganizationStorage.prefix(context)
+      prune_expired(prefix)
 
-    Ritmica.Audit.transact_as(:account, actor, fn ->
-      with :ok <- authorize_run(actor, organization_id, kind, subject_id),
-           {:ok, before} <- snapshot(kind, organization_id, subject_id),
-           :ok <- authorize_scope(actor, organization_id, kind, before),
-           {:ok, saved} <- operation.(),
-           :ok <- validate_result(kind, organization_id, subject_id, saved),
-           {:ok, after_data} <- snapshot(kind, organization_id, saved.id),
-           :ok <- authorize_scope(actor, organization_id, kind, after_data),
-           {:ok, token} <- receipt(actor, organization_id, kind, saved.id, before, after_data) do
-        {:ok, %{value: saved, token: token}}
-      end
+      Audit.with_source(:account, actor, fn ->
+        with :ok <- authorize_run(actor, organization_id, kind, subject_id, prefix),
+             {:ok, before} <- snapshot(kind, organization_id, subject_id, prefix),
+             :ok <- authorize_scope(actor, organization_id, kind, before, prefix),
+             {:ok, saved} <- operation.(),
+             :ok <- validate_result(kind, organization_id, subject_id, saved, prefix),
+             {:ok, after_data} <- snapshot(kind, organization_id, saved.id, prefix),
+             :ok <- authorize_scope(actor, organization_id, kind, after_data, prefix),
+             {:ok, token} <-
+               receipt(actor, organization_id, kind, saved.id, before, after_data, prefix) do
+          {:ok, %{value: saved, token: token}}
+        end
+      end)
     end)
   end
 
@@ -75,98 +83,107 @@ defmodule Ritmica.Undo do
 
   @doc "Undo once while the original actor retains permission and the record is unchanged."
   def apply(actor, token) when is_integer(actor) and is_binary(token) do
-    prune_expired()
+    digest = :crypto.hash(:sha256, token)
 
-    Ritmica.Audit.transact_as(:account, actor, fn ->
-      digest = :crypto.hash(:sha256, token)
-
-      receipt =
-        Repo.one(from(r in __MODULE__, where: r.token_digest == ^digest, lock: "FOR UPDATE"))
-
-      with {:ok, receipt} <- valid_receipt(receipt, actor),
-           :ok <- authorize_receipt(actor, receipt),
-           :ok <-
-             authorize_scope(
-               actor,
-               receipt.organization_id,
-               String.to_existing_atom(receipt.kind),
-               receipt.after
-             ),
-           {:ok, current} <- locked_snapshot(receipt),
-           :ok <- same?(current, receipt.after),
-           {:ok, _} <- restore(receipt, current),
-           {:ok, _} <-
-             Audit.record(
-               actor,
-               receipt.organization_id,
-               "#{receipt.kind}.undo",
-               receipt.subject_id
-             ),
-           {:ok, _} <- Repo.delete(receipt) do
-        {:ok, :undone}
-      end
-    end)
+    case Repo.one(
+           from(r in __MODULE__,
+             where: r.actor_id == ^actor and r.token_digest == ^digest,
+             select: r.organization_id
+           ),
+           prefix: "public"
+         ) do
+      nil -> {:error, :undo_unavailable}
+      org -> apply(actor, org, token)
+    end
   end
 
   def apply(_, _), do: {:error, :undo_unavailable}
 
-  defp authorize_run(actor, org, :branch, nil),
-    do: Access.authorize(actor, org, :manage) |> permission()
+  def apply(actor, org, token) when is_integer(actor) and is_integer(org) and is_binary(token) do
+    digest = :crypto.hash(:sha256, token)
 
-  defp authorize_run(actor, org, kind, _), do: authorize(actor, org, kind)
+    OrganizationStorage.for_organization(org, fn context ->
+      prefix = OrganizationStorage.prefix(context)
 
-  defp authorize_receipt(actor, %{kind: "branch", before: nil, organization_id: org}),
-    do: Access.authorize(actor, org, :manage) |> permission()
+      Audit.with_source(:account, actor, fn ->
+        receipt =
+          Repo.one(
+            from(r in __MODULE__,
+              where:
+                r.organization_id == ^org and r.actor_id == ^actor and r.token_digest == ^digest,
+              lock: "FOR UPDATE"
+            ),
+            prefix: prefix
+          )
 
-  defp authorize_receipt(actor, receipt),
-    do: authorize(actor, receipt.organization_id, String.to_existing_atom(receipt.kind))
+        with {:ok, receipt} <- valid_receipt(receipt, actor),
+             kind = String.to_existing_atom(receipt.kind),
+             :ok <-
+               authorize_run(actor, org, kind, if(receipt.before, do: receipt.subject_id), prefix),
+             :ok <- authorize_scope(actor, org, kind, receipt.after, prefix),
+             {:ok, current} <- locked_snapshot(receipt),
+             :ok <- same?(current, receipt.after),
+             {:ok, _} <- restore(receipt, current),
+             {:ok, _} <-
+               Audit.record(actor, org, "#{receipt.kind}.undo", receipt.subject_id, nil, nil,
+                 prefix: prefix
+               ),
+             {:ok, _} <- Repo.delete(receipt) do
+          {:ok, :undone}
+        end
+      end)
+    end)
+  end
 
-  defp authorize(actor, organization_id, :category),
-    do: Access.authorize(actor, organization_id, :edit_branch) |> permission()
+  def apply(_, _, _), do: {:error, :undo_unavailable}
 
-  defp authorize(actor, organization_id, :service),
-    do: Access.authorize(actor, organization_id, :network_catalog) |> permission()
+  defp authorize_run(actor, org, :branch, nil, prefix),
+    do: Access.authorize(actor, org, :manage, prefix) |> permission()
 
-  defp authorize(actor, organization_id, :branch),
-    do: Access.authorize(actor, organization_id, :edit_branch) |> permission()
+  defp authorize_run(actor, org, kind, _, prefix), do: authorize(actor, org, kind, prefix)
 
-  defp authorize(actor, _organization_id, :operator_branch), do: Access.operator(actor)
+  defp authorize(actor, org, kind, prefix) when kind in [:category, :branch],
+    do: Access.authorize(actor, org, :edit_branch, prefix) |> permission()
 
-  defp authorize(actor, organization_id, :organization_name),
-    do: Access.authorize(actor, organization_id, :manage) |> permission()
+  defp authorize(actor, org, :service, prefix),
+    do: Access.authorize(actor, org, :network_catalog, prefix) |> permission()
 
-  defp authorize_scope(actor, org, :category, %{"owner_branch_id" => nil}),
-    do: Access.authorize(actor, org, :network_catalog) |> permission()
+  defp authorize(actor, _org, :operator_branch, _), do: Access.operator(actor)
 
-  defp authorize_scope(actor, org, :category, %{"owner_branch_id" => branch_id}) do
-    with {:ok, member} <- Access.authorize(actor, org, :edit_branch),
-         true <- Repo.exists?(from(b in Access.branches(member), where: b.id == ^branch_id)) do
+  defp authorize(actor, org, :organization_name, prefix),
+    do: Access.authorize(actor, org, :manage, prefix) |> permission()
+
+  defp authorize_scope(actor, org, :category, %{"owner_branch_id" => nil}, prefix),
+    do: Access.authorize(actor, org, :network_catalog, prefix) |> permission()
+
+  defp authorize_scope(actor, org, :category, %{"owner_branch_id" => branch_id}, prefix),
+    do: authorize_branch(actor, org, branch_id, prefix)
+
+  defp authorize_scope(actor, org, :branch, %{"id" => branch_id}, prefix),
+    do: authorize_branch(actor, org, branch_id, prefix)
+
+  defp authorize_scope(_, _, _, _, _), do: :ok
+
+  defp authorize_branch(actor, org, branch_id, prefix) do
+    with {:ok, member} <- Access.authorize(actor, org, :edit_branch, prefix),
+         true <-
+           Repo.exists?(from(b in Access.branches(member), where: b.id == ^branch_id),
+             prefix: prefix
+           ) do
       :ok
     else
       _ -> {:error, :forbidden}
     end
   end
-
-  defp authorize_scope(actor, org, :branch, %{"id" => branch_id}) do
-    with {:ok, member} <- Access.authorize(actor, org, :edit_branch),
-         true <- Repo.exists?(from(b in Access.branches(member), where: b.id == ^branch_id)) do
-      :ok
-    else
-      _ -> {:error, :forbidden}
-    end
-  end
-
-  defp authorize_scope(_, _, :operator_branch, _), do: :ok
-
-  defp authorize_scope(_, _, _, nil), do: :ok
-  defp authorize_scope(_, _, _, _), do: :ok
 
   defp permission({:ok, _}), do: :ok
   defp permission(error), do: error
 
   @doc "Delete expired receipts and their snapshots. Also called when issuing or applying receipts."
-  def prune_expired do
-    Repo.delete_all(from(r in __MODULE__, where: r.expires_at <= ^DateTime.utc_now()))
+  def prune_expired(prefix \\ "public") do
+    Repo.delete_all(from(r in __MODULE__, where: r.expires_at <= ^DateTime.utc_now()),
+      prefix: prefix
+    )
   end
 
   defp valid_receipt(nil, _), do: {:error, :undo_unavailable}
@@ -179,38 +196,39 @@ defmodule Ritmica.Undo do
 
   defp valid_receipt(_, _), do: {:error, :undo_unavailable}
 
-  defp snapshot(:category, _organization_id, nil), do: {:ok, nil}
+  defp snapshot(kind, _organization_id, nil, _prefix) when kind in [:category, :branch],
+    do: {:ok, nil}
 
-  defp snapshot(:category, organization_id, id) do
+  defp snapshot(:category, organization_id, id, prefix) do
     case Repo.one(
            from(c in Category,
              where: c.id == ^id and c.organization_id == ^organization_id,
              lock: "FOR NO KEY UPDATE"
-           )
+           ),
+           prefix: prefix
          ) do
       nil -> {:error, :not_found}
       category -> {:ok, category_data(category)}
     end
   end
 
-  defp snapshot(:operator_branch, org, id), do: snapshot(:branch, org, id)
+  defp snapshot(:operator_branch, org, id, prefix), do: snapshot(:branch, org, id, prefix)
 
-  defp snapshot(:branch, _organization_id, nil), do: {:ok, nil}
-
-  defp snapshot(:branch, organization_id, id) do
+  defp snapshot(:branch, organization_id, id, prefix) do
     case Repo.one(
            from(b in Branch,
              where: b.id == ^id and b.organization_id == ^organization_id,
              select_merge: %{logo_data: b.logo_data, description: b.description},
              lock: "FOR NO KEY UPDATE"
-           )
+           ),
+           prefix: prefix
          ) do
       nil -> {:error, :not_found}
       branch -> {:ok, branch_data(branch)}
     end
   end
 
-  defp snapshot(:organization_name, org, org) do
+  defp snapshot(:organization_name, org, org, _) do
     case Repo.one(from(o in Organization, where: o.id == ^org, lock: "FOR NO KEY UPDATE")) do
       nil ->
         {:error, :not_found}
@@ -220,7 +238,7 @@ defmodule Ritmica.Undo do
     end
   end
 
-  defp snapshot(_, _, _), do: {:error, :unsupported_undo}
+  defp snapshot(_, _, _, _), do: {:error, :unsupported_undo}
 
   defp category_data(category) do
     %{
@@ -251,76 +269,70 @@ defmodule Ritmica.Undo do
     |> Map.put("revision", Repo.revision(branch))
   end
 
-  defp validate_result(:category, organization_id, subject_id, %Category{} = saved) do
-    if saved.organization_id == organization_id and (is_nil(subject_id) or saved.id == subject_id),
-      do: :ok,
-      else: {:error, :unsupported_undo}
+  @subjects %{category: Category, service: Service, branch: Branch, operator_branch: Branch}
+  defp validate_result(kind, organization_id, subject_id, %{__struct__: type} = saved, prefix)
+       when :erlang.map_get(kind, @subjects) == type do
+    if saved.organization_id == organization_id and
+         (is_nil(subject_id) or saved.id == subject_id) and
+         (Ecto.get_meta(saved, :prefix) || "public") == prefix,
+       do: :ok,
+       else: {:error, :unsupported_undo}
   end
 
-  defp validate_result(:service, organization_id, subject_id, %Service{} = saved) do
-    if saved.organization_id == organization_id and (is_nil(subject_id) or saved.id == subject_id),
-      do: :ok,
-      else: {:error, :unsupported_undo}
-  end
+  defp validate_result(:organization_name, org, org, %Organization{id: org}, _), do: :ok
 
-  defp validate_result(:operator_branch, org, id, saved),
-    do: validate_result(:branch, org, id, saved)
+  defp validate_result(_, _, _, _, _), do: {:error, :unsupported_undo}
 
-  defp validate_result(:branch, organization_id, subject_id, %Branch{} = saved) do
-    if saved.organization_id == organization_id and (is_nil(subject_id) or saved.id == subject_id),
-      do: :ok,
-      else: {:error, :unsupported_undo}
-  end
-
-  defp validate_result(:organization_name, org, org, %Organization{id: org}), do: :ok
-
-  defp validate_result(_, _, _, _), do: {:error, :unsupported_undo}
-
-  defp receipt(actor, organization_id, kind, id, before, after_data) do
+  defp receipt(actor, organization_id, kind, id, before, after_data, prefix) do
     token = Ritmica.Workplace.random_token()
 
-    case Repo.insert(%__MODULE__{
-           token_digest: :crypto.hash(:sha256, token),
-           actor_id: actor,
-           organization_id: organization_id,
-           kind: Atom.to_string(kind),
-           subject_id: id,
-           before: before,
-           after: after_data,
-           expires_at: DateTime.add(DateTime.utc_now(), @lifetime_seconds)
-         }) do
+    case Repo.insert(
+           %__MODULE__{
+             token_digest: :crypto.hash(:sha256, token),
+             actor_id: actor,
+             organization_id: organization_id,
+             kind: Atom.to_string(kind),
+             subject_id: id,
+             before: before,
+             after: after_data,
+             expires_at: DateTime.add(DateTime.utc_now(), @lifetime_seconds)
+           },
+           prefix: prefix
+         ) do
       {:ok, _} -> {:ok, token}
       error -> error
     end
   end
 
-  defp locked_snapshot(%{kind: "category", organization_id: org, subject_id: id}) do
+  defp locked_snapshot(%{kind: "category", organization_id: org, subject_id: id} = receipt) do
     case Repo.one(
            from(c in Category,
              where: c.id == ^id and c.organization_id == ^org,
              lock: "FOR UPDATE"
-           )
+           ),
+           prefix: Ecto.get_meta(receipt, :prefix)
          ) do
       nil -> {:error, :undo_conflict}
       category -> {:ok, category}
     end
   end
 
-  defp locked_snapshot(%{kind: "service", organization_id: org, subject_id: id}) do
-    case UndoService.snapshot(org, id, "FOR UPDATE") do
+  defp locked_snapshot(%{kind: "service", organization_id: org, subject_id: id} = receipt) do
+    case UndoService.snapshot(org, id, Ecto.get_meta(receipt, :prefix), "FOR UPDATE") do
       {:error, :not_found} -> {:error, :undo_conflict}
       result -> result
     end
   end
 
-  defp locked_snapshot(%{kind: kind, organization_id: org, subject_id: id})
+  defp locked_snapshot(%{kind: kind, organization_id: org, subject_id: id} = receipt)
        when kind in ["branch", "operator_branch"] do
     case Repo.one(
            from(b in Branch,
              where: b.id == ^id and b.organization_id == ^org,
              lock: "FOR UPDATE",
              select_merge: %{logo_data: b.logo_data, description: b.description}
-           )
+           ),
+           prefix: Ecto.get_meta(receipt, :prefix)
          ) do
       nil -> {:error, :undo_conflict}
       branch -> {:ok, branch}
@@ -377,14 +389,28 @@ defmodule Ritmica.Undo do
 
   defp restore(%{kind: kind, before: nil}, %Branch{} = branch)
        when kind in ["branch", "operator_branch"] do
+    prefix = Ecto.get_meta(branch, :prefix)
+
     with false <- branch.default,
-         :ok <- lock_soft_reference_tables(),
+         false <-
+           Repo.exists?(from(p in branch_paths(branch), where: not is_nil(p.first_published_at))),
+         :ok <- lock_soft_reference_tables(prefix),
          false <-
            Repo.exists?(
-             from(h in "online_booking_hours", where: field(h, :branch_id) == ^branch.id)
+             from(h in "online_booking_hours", where: field(h, :branch_id) == ^branch.id),
+             prefix: prefix
            ),
          false <- branch_in_array?(branch),
-         {:ok, deleted} <- delete_unreferenced_branch(branch) do
+         {:ok, deleted} <- delete_unreferenced_branch(branch),
+         {:ok, :released} <-
+           OrganizationStorage.run(branch.organization_id, fn ->
+             with :ok <-
+                    Ritmica.SiteAddresses.delete_unpublished_branch_path(
+                      branch.organization_id,
+                      branch.id
+                    ),
+                  do: {:ok, :released}
+           end) do
       {:ok, deleted}
     else
       true -> {:error, :undo_has_dependencies}
@@ -402,19 +428,31 @@ defmodule Ritmica.Undo do
 
     with {:ok, restored} <- branch |> Branch.changeset(changes) |> Repo.update() do
       if branch.time_zone != restored.time_zone,
-        do: Ritmica.Scheduling.Projection.invalidate_branch(branch.id),
+        do: Ritmica.Scheduling.Projection.invalidate_branch(restored),
         else: :ok
 
       {:ok, restored}
     end
   end
 
+  defp branch_paths(branch) do
+    from(p in "organization_branch_paths",
+      prefix: "platform",
+      where: p.organization_id == ^branch.organization_id and p.branch_id == ^branch.id
+    )
+  end
+
   # These tables hold branch identifiers outside foreign keys. A SHARE lock serializes
   # their current writes with the dependency check and deletion in this transaction.
-  defp lock_soft_reference_tables do
-    case Repo.query(
-           "LOCK TABLE benefit_types, bookings, gift_certificates, promotions, publications, publication_versions, service_categories, visit_passes, online_booking_hours IN SHARE MODE"
-         ) do
+  defp lock_soft_reference_tables(prefix) do
+    tables =
+      Enum.map_join(
+        ~w(benefit_types bookings gift_certificates promotions publications publication_versions service_categories visit_passes online_booking_hours),
+        ", ",
+        &"#{prefix}.#{&1}"
+      )
+
+    case Repo.query("LOCK TABLE #{tables} IN SHARE MODE") do
       {:ok, _} -> :ok
       error -> error
     end
@@ -427,7 +465,8 @@ defmodule Ritmica.Undo do
           where:
             field(row, :organization_id) == ^branch.organization_id and
               ^branch.id in field(row, :branch_ids)
-        )
+        ),
+        prefix: Ecto.get_meta(branch, :prefix)
       )
     end) or branch_in_json?(branch)
   end
@@ -442,7 +481,7 @@ defmodule Ritmica.Undo do
       ],
       fn {table, column} ->
         query =
-          "SELECT EXISTS (SELECT 1 FROM #{table} WHERE organization_id = $1 AND COALESCE(#{column}->'branch_ids', '[]'::jsonb) @> jsonb_build_array($2::bigint))"
+          "SELECT EXISTS (SELECT 1 FROM #{Ecto.get_meta(branch, :prefix)}.#{table} WHERE organization_id = $1 AND COALESCE(#{column}->'branch_ids', '[]'::jsonb) @> jsonb_build_array($2::bigint))"
 
         {:ok, %{rows: [[found?]]}} = Repo.query(query, [branch.organization_id, branch.id])
         found?

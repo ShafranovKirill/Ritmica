@@ -2,7 +2,7 @@ defmodule Ritmica.Notifications.DeliveryIntent do
   @moduledoc false
   import Ecto.Query
 
-  alias Ritmica.{EmailContacts, Repo}
+  alias Ritmica.{EmailContacts, OrganizationJobs, Repo}
   alias Ritmica.Notifications.{Delivery, Rule, Worker}
   alias Ritmica.Scheduling.{Booking, Event}
 
@@ -44,7 +44,11 @@ defmodule Ritmica.Notifications.DeliveryIntent do
               ((delivery.status == :pending and DateTime.compare(due_at, delivery.due_at) != :eq) or
                  (delivery.status == :skipped and not Rule.enabled_for_visit?(rule, previous))) ->
             Repo.update!(Ecto.Changeset.change(delivery, status: :pending, due_at: due_at))
-            %{delivery_id: delivery.id} |> Worker.new(scheduled_at: due_at) |> Oban.insert!()
+
+            booking.organization_id
+            |> OrganizationJobs.args(:delivery_id, delivery.id)
+            |> Worker.new(scheduled_at: due_at)
+            |> Oban.insert!()
 
           true ->
             :ok
@@ -127,9 +131,11 @@ defmodule Ritmica.Notifications.DeliveryIntent do
              email_recipient: recipient && Ritmica.Mail.mask(recipient.address),
              recipient_version: recipient && recipient.version,
              email_template_version: if(rule.channel == :email, do: "visit-ru-v1")
-           }) do
+           }),
+         :ok <- Ritmica.Mail.bind_legacy_delivery(event.organization_id, delivery.id) do
       if enabled do
-        %{delivery_id: delivery.id}
+        event.organization_id
+        |> OrganizationJobs.args(:delivery_id, delivery.id)
         |> Worker.new(scheduled_at: due_at)
         |> Oban.insert()
       else

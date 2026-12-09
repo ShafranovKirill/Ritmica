@@ -4,42 +4,35 @@ defmodule Ritmica.Access do
 
   alias Ritmica.Identity.{Account, Membership}
   alias Ritmica.Organizations.Branch
-  alias Ritmica.Repo
+  alias Ritmica.{OrganizationStorage, Repo}
 
   def run(account_id, organization_id, action, fun) do
-    Repo.transact(fn ->
-      with {:ok, membership} <- authorize(account_id, organization_id, action) do
-        Ritmica.Audit.with_source(:staff, account_id, fn -> fun.(membership) end)
-      end
-    end)
+    OrganizationStorage.for_account(account_id, organization_id, action, scoped(fun))
+    |> access_result()
   end
 
   def run_locked(account_id, organization_id, action, lock, fun) do
-    with_organization(account_id, organization_id, action, lock, fn membership, _ ->
-      fun.(membership)
-    end)
+    OrganizationStorage.for_account_locked(account_id, organization_id, action, lock, scoped(fun))
+    |> access_result()
   end
 
   def run_in_block(account_id, organization_id, action, block, fun, lock \\ "FOR SHARE") do
-    with_organization(account_id, organization_id, action, lock, fn membership, organization ->
-      if block in organization.enabled_blocks,
-        do: fun.(membership),
-        else: {:error, :block_disabled}
-    end)
+    OrganizationStorage.for_account_in_block(
+      account_id,
+      organization_id,
+      action,
+      block,
+      scoped(fun),
+      lock
+    )
+    |> access_result()
   end
 
-  # Keep the same order as membership revocation for commands that lock the organization.
-  defp with_organization(account_id, organization_id, action, lock, fun)
-       when is_integer(organization_id) do
-    Repo.transact(fn ->
-      with {:ok, organization} <- found(Ritmica.Blocks.lock_organization(organization_id, lock)),
-           {:ok, membership} <- authorize(account_id, organization_id, action) do
-        Ritmica.Audit.with_source(:staff, account_id, fn -> fun.(membership, organization) end)
-      end
-    end)
-  end
+  defp scoped(fun),
+    do: fn context, membership -> Repo.with_organization(context, fn -> fun.(membership) end) end
 
-  defp with_organization(_, _, _, _, _), do: {:error, :forbidden}
+  defp access_result({:error, :organization_required}), do: {:error, :forbidden}
+  defp access_result(result), do: result
 
   def run_operator(account_id, fun) do
     Repo.transact(fn ->
@@ -55,7 +48,12 @@ defmodule Ritmica.Access do
 
   def operator(_), do: {:error, :forbidden}
 
-  def authorize(account_id, organization_id, action, local_prefix \\ "public")
+  def authorize(
+        account_id,
+        organization_id,
+        action,
+        local_prefix \\ Repo.organization_prefix() || "public"
+      )
 
   def authorize(account_id, organization_id, action, local_prefix)
       when is_integer(account_id) and is_integer(organization_id) do
@@ -144,14 +142,16 @@ defmodule Ritmica.Access do
     )
   end
 
-  def branch(membership, branch_id) when is_integer(branch_id) do
+  def branch(membership, branch_id, opts \\ [])
+
+  def branch(membership, branch_id, opts) when is_integer(branch_id) do
     membership
     |> branches()
-    |> Repo.get(branch_id)
+    |> Repo.get(branch_id, opts)
     |> found()
   end
 
-  def branch(_, _), do: {:error, :not_found}
+  def branch(_, _, _), do: {:error, :not_found}
 
   def contacts?(membership), do: membership.role == :owner or membership.view_contacts
 

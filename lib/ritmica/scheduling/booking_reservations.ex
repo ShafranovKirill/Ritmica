@@ -2,7 +2,7 @@ defmodule Ritmica.Scheduling.BookingReservations do
   @moduledoc "Staff-only series slots held until a customer is assigned or the slot is released."
   use Ecto.Schema
   import Ecto.Query
-  alias Ritmica.{Access, Repo}
+  alias Ritmica.{Access, OrganizationStorage, Repo}
   alias Ritmica.Catalog.Service
 
   alias Ritmica.Scheduling.{
@@ -157,8 +157,10 @@ defmodule Ritmica.Scheduling.BookingReservations do
     do: from(r in __MODULE__, where: is_nil(r.cancelled_at) and is_nil(r.converted_booking_id))
 
   def list(actor, org, branch_id, day, days, filters) do
-    Access.run(actor, org, :journal, fn member ->
-      with {:ok, branch} <- Access.branch(member, branch_id) do
+    OrganizationStorage.for_account(actor, org, :journal, fn context, member ->
+      opts = [prefix: OrganizationStorage.prefix(context)]
+
+      with {:ok, branch} <- Access.branch(member, branch_id, opts) do
         {first, _} = Calendar.bounds(day, branch)
         {_, last} = Calendar.bounds(Date.add(day, days - 1), branch)
 
@@ -180,7 +182,7 @@ defmodule Ritmica.Scheduling.BookingReservations do
         if Enum.any?(
              [:payment_status, :payment_hold, :attendance, :status],
              &Map.has_key?(filters, &1)
-           ), do: {:ok, []}, else: {:ok, Repo.all(q)}
+           ), do: {:ok, []}, else: {:ok, Repo.all(q, opts)}
       end
     end)
   end

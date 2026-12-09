@@ -5,7 +5,7 @@ defmodule RitmicaWeb.StudioLive do
 
   import RitmicaWeb.AdminFields, only: [id: 1]
 
-  alias Ritmica.{Access, OrganizationStorage, Organizations, Workplace}
+  alias Ritmica.{Access, Organizations, Workplace}
   alias RitmicaWeb.NetworkWorkspace
   alias __MODULE__.{BranchSection, CatalogSection, RulesSection, ScheduleSection, TeamSection}
 
@@ -201,9 +201,6 @@ defmodule RitmicaWeb.StudioLive do
         params["add_branch"] == "1" ->
           NetworkWorkspace.path(data.org.id, :branches, branch, %{"add_branch" => "1"})
 
-        data.studio_storage ->
-          NetworkWorkspace.path(data.org.id, :branches, branch)
-
         true ->
           NetworkWorkspace.landing(data.org, branch)
       end
@@ -247,8 +244,7 @@ defmodule RitmicaWeb.StudioLive do
          section: section,
          action: action,
          branches: branches,
-         branch: branch,
-         studio_storage: OrganizationStorage.studio?(org.id)
+         branch: branch
        })}
     else
       {:error, _} = error -> error
@@ -340,15 +336,20 @@ defmodule RitmicaWeb.StudioLive do
 
   defp load_section(actor, org, "branches", %{id: id}, _, :settings) do
     with {:ok, profile} <- Organizations.get_branch(actor, org, id),
-         do: {:ok, %{branch_profile: profile}}
+         {:ok, paths} <- Ritmica.Publication.branch_paths(actor, org),
+         do: {:ok, %{branch_profile: profile, branch_paths: paths}}
   end
 
   defp load_section(_, _, _, _, _, _), do: {:ok, %{}}
 
   defp command("retry", _, socket), do: {:noreply, socket |> assign(status: nil) |> refresh()}
 
-  defp command("undo-studio", %{"token" => token}, %{assigns: %{undo_token: token}} = socket) do
-    case Ritmica.Undo.apply(socket.assigns.actor, token) do
+  defp command(
+         "undo-studio",
+         %{"token" => token},
+         %{assigns: %{undo_token: token, actor: actor, data: %{org: org}}} = socket
+       ) do
+    case Ritmica.Undo.apply(actor, org.id, token) do
       {:ok, _} ->
         {:noreply,
          socket

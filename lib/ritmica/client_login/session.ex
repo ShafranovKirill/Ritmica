@@ -15,11 +15,12 @@ defmodule Ritmica.ClientLogin.Session do
     PublishedForm.with_version(slug, fn org, page, version ->
       content = version.content
 
-      with {:ok, return_to} <-
-             PublishedForm.return_to(org.slug, content, attrs["return_to"], page),
+      with {:ok, return_to, branch_id} <-
+             flow_return(slug, org, content, attrs["return_to"], page),
            {:ok, catalog} <- PublishedForm.catalog(org.slug, content),
+           {:ok, raw_selection} <- scope_selection(slug, Map.get(attrs, "selection", %{})),
            {:ok, selection} <-
-             PublishedForm.selection(org.id, catalog.offerings, Map.get(attrs, "selection", %{})) do
+             PublishedForm.selection(org.id, catalog.offerings, raw_selection) do
         token = Tokens.generate()
 
         with {:ok, flow} <-
@@ -28,7 +29,11 @@ defmodule Ritmica.ClientLogin.Session do
                  form_id: page.id,
                  token_hash: Tokens.hash(token),
                  return_to: return_to,
-                 selection: selection,
+                 selection:
+                   if(branch_id,
+                     do: Map.put(selection, "public_branch", branch_id),
+                     else: selection
+                   ),
                  attribution:
                    Analytics.pin_context(org.id, Analytics.public_context(content, attrs, nil)),
                  expires_at: expires_in(@flow_seconds)
@@ -65,20 +70,21 @@ defmodule Ritmica.ClientLogin.Session do
   def with_flow(ref, token, callback, :allow_paused) do
     case PublishedForm.reference(ref) do
       {slug, :legacy, nil} ->
-        Repo.transact(fn ->
-          with {:ok, org} <- Ritmica.Scheduling.Scope.public_organization(slug),
-               {:ok, page} <-
-                 Access.found(
-                   Repo.get_by(Ritmica.Publication.Page, organization_id: org.id, legacy: true)
-                 ),
-               {:ok, flow} <- load(org.id, token),
-               true <- matches_form?(flow, page) do
-            as_client(flow, fn -> callback.(flow, org, nil) end)
-          else
-            false -> {:error, :not_found}
-            error -> error
-          end
-        end)
+        with {:ok, org} <- Ritmica.Scheduling.Scope.public_organization(slug) do
+          Ritmica.OrganizationStorage.run(org.id, fn ->
+            with {:ok, page} <-
+                   Access.found(
+                     Repo.get_by(Ritmica.Publication.Page, organization_id: org.id, legacy: true)
+                   ),
+                 {:ok, flow} <- load(org.id, token),
+                 true <- matches_form?(flow, page) do
+              as_client(flow, fn -> callback.(flow, org, nil) end)
+            else
+              false -> {:error, :not_found}
+              error -> error
+            end
+          end)
+        end
 
       _ ->
         with_flow(ref, token, callback, :active)
@@ -88,7 +94,7 @@ defmodule Ritmica.ClientLogin.Session do
   def with_version(ref, token, callback, purpose \\ "booking") do
     PublishedForm.with_version(ref, fn org, page, version ->
       with {:ok, flow} <- load(org.id, token, purpose),
-           true <- matches_form?(flow, page) do
+           true <- matches_form?(flow, page) and matches_branch?(ref, flow) do
         as_client(flow, fn -> callback.(flow, org, page, version) end)
       else
         false -> {:error, :not_found}
@@ -107,6 +113,48 @@ defmodule Ritmica.ClientLogin.Session do
 
   defp matches_form?(%Flow{form_id: nil}, page), do: page.legacy
   defp matches_form?(flow, page), do: flow.form_id == page.id
+
+  defp scope_selection(ref, selection) when is_map(selection) do
+    case PublishedForm.reference(ref) do
+      {_, {:branch, _base, branch}, _} ->
+        case Ecto.Type.cast(:id, Map.get(selection, "branch_id", branch)) do
+          {:ok, ^branch} -> {:ok, Map.put(selection, "branch_id", branch)}
+          _ -> {:error, :invalid_preselection}
+        end
+
+      _ ->
+        {:ok, selection}
+    end
+  end
+
+  defp scope_selection(_, _), do: {:error, :invalid_preselection}
+
+  defp matches_branch?(ref, flow) do
+    case PublishedForm.reference(ref) do
+      {_, {:branch, _, branch}, _} -> flow.selection["branch_id"] == branch
+      _ -> true
+    end
+  end
+
+  defp flow_return(ref, org, content, url, page) do
+    case PublishedForm.reference(ref) do
+      {_, {:branch, _, branch}, _} ->
+        case branch_url(org.id, branch) do
+          nil -> {:error, :invalid_return}
+          return_url -> {:ok, return_url, branch}
+        end
+
+      _ ->
+        with {:ok, return_url} <- PublishedForm.return_to(org.slug, content, url, page),
+             do: {:ok, return_url, nil}
+    end
+  end
+
+  @doc false
+  def branch_url(org, branch) when is_integer(branch),
+    do: Ritmica.SiteAddresses.branch_url(org, branch)
+
+  def branch_url(_, _), do: nil
 
   def active_form(flow) do
     selector = if flow.form_id, do: {:id, flow.form_id}, else: :legacy

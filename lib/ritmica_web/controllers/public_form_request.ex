@@ -42,22 +42,38 @@ defmodule RitmicaWeb.PublicFormRequest do
   defp scope(conn) do
     requested = conn.path_params["slug"]
     form_slug = conn.path_params["form_slug"]
+    branch_path = conn.path_params["branch_path"]
 
     selector =
       cond do
         is_binary(form_slug) -> {:slug, form_slug}
+        is_binary(branch_path) -> :primary
         conn.path_info == [] -> :primary
         true -> :legacy
       end
 
     with {:ok, slug} <- organization_slug(conn.host, requested, selector == :legacy) do
-      selector =
-        case conn.path_params["booking_link"] do
-          key when is_binary(key) -> {:link, selector, key}
-          _ -> selector
-        end
+      selector = booking_link_selector(selector, conn.path_params["booking_link"])
 
-      {:ok, slug, selector}
+      with {:ok, selector} <- branch_selector(slug, branch_path, selector) do
+        {:ok, slug, selector}
+      end
+    end
+  end
+
+  defp booking_link_selector(selector, key) when is_binary(key), do: {:link, selector, key}
+  defp booking_link_selector(selector, _), do: selector
+
+  defp branch_selector(_, nil, selector), do: {:ok, selector}
+
+  defp branch_selector(slug, path, selector) do
+    with {:ok, organization} <- Ritmica.Scheduling.Scope.public_organization(slug),
+         {:ok, %{branch_id: branch_id, currently_published: true}} <-
+           Ritmica.SiteAddresses.resolve_branch_path(organization.id, path) do
+      {:ok, {:branch, selector, branch_id}}
+    else
+      {:ok, %{currently_published: false}} -> {:error, :branch_closed}
+      _ -> {:error, :not_found}
     end
   end
 
@@ -155,6 +171,9 @@ defmodule RitmicaWeb.PublicFormRequest do
           404
 
         :block_disabled ->
+          404
+
+        :branch_closed ->
           404
 
         :origin_forbidden ->

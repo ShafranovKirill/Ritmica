@@ -133,6 +133,10 @@ defmodule RitmicaWeb.FormController do
   defp page_response(conn, {:error, reason}, _) do
     {status, russian, english} =
       case reason do
+        :branch_closed ->
+          {200, "Филиал не принимает новые записи.",
+           "This location is no longer accepting bookings."}
+
         :temporarily_unavailable ->
           {503, "Не удалось загрузить форму. Обновите страницу для повтора.",
            "Unable to load the form. Reload the page to try again."}
@@ -151,8 +155,27 @@ defmodule RitmicaWeb.FormController do
 
     locale = RitmicaWeb.PublicPage.locale(conn.query_params["lang"], %{})
 
+    root_unavailable? =
+      conn.path_info == [] and reason in [:not_found, :block_disabled] and
+        match?({:ok, _}, RitmicaWeb.PublicFormRequest.organization_slug(conn.host, nil))
+
     {title, message} =
-      if locale == "en", do: {"Online booking", english}, else: {"Онлайн-запись", russian}
+      cond do
+        root_unavailable? and locale == "en" ->
+          {"Online booking", "Online booking is currently unavailable."}
+
+        root_unavailable? ->
+          {"Онлайн-запись", "Онлайн-запись сейчас недоступна."}
+
+        locale == "en" ->
+          {"Online booking", english}
+
+        true ->
+          {"Онлайн-запись", russian}
+      end
+
+    status =
+      if root_unavailable?, do: 200, else: status
 
     conn
     |> put_resp_header("content-security-policy", "frame-ancestors 'none'")

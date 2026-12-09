@@ -13,6 +13,7 @@ defmodule Ritmica.Workplace do
     use Ecto.Schema
 
     @primary_key {:account_id, :id, autogenerate: false}
+    @schema_prefix "public"
     schema "workplace_credentials" do
       field(:address, :string, redact: true)
       field(:verified_recovery_phone, :string, redact: true)
@@ -29,6 +30,7 @@ defmodule Ritmica.Workplace do
     use Ecto.Schema
 
     @primary_key {:id, :binary_id, autogenerate: false}
+    @schema_prefix "public"
     schema "workplace_challenges" do
       field(:account_id, :id)
       field(:address_key, :binary, redact: true)
@@ -48,6 +50,7 @@ defmodule Ritmica.Workplace do
     use Ecto.Schema
 
     @primary_key {:digest, :binary, autogenerate: false}
+    @schema_prefix "public"
     schema "workplace_sessions" do
       field(:operator_digest, :binary, redact: true)
       field(:organization_id, :id)
@@ -502,25 +505,27 @@ defmodule Ritmica.Workplace do
   # Each visit has a distinct, credential-free actor so concurrent operators and their
   # regular staff sessions never share authority. The parent login bounds the visit.
   def enter_organization(token, org) do
-    Repo.transact(fn ->
-      with {:ok, parent} <- authenticate(token, "operator"),
-           {:ok, _} <- Access.found(Repo.get(Ritmica.Organizations.Organization, org)),
-           {:ok, actor} <- Ritmica.Identity.create_account(%{name: "Администратор Ritmica"}),
-           visit = random_token(),
-           {:ok, _} <-
-             Repo.insert(%Session{
-               digest: session_digest(visit),
-               operator_digest: parent.digest,
-               organization_id: org,
-               purpose: "staff",
-               account_id: actor.id,
-               expires_at: parent.expires_at
-             }),
-           {:ok, _} <-
-             Audit.record(parent.account_id, org, "workplace.operator_entered", actor.id) do
-        {:ok, visit}
-      end
-    end)
+    with {:ok, parent} <- authenticate(token, "operator") do
+      Ritmica.OrganizationStorage.run(org, fn ->
+        with {:ok, ^parent} <- authenticate(token, "operator"),
+             {:ok, _} <- Access.found(Repo.get(Ritmica.Organizations.Organization, org)),
+             {:ok, actor} <- Ritmica.Identity.create_account(%{name: "Администратор Ritmica"}),
+             visit = random_token(),
+             {:ok, _} <-
+               Repo.insert(%Session{
+                 digest: session_digest(visit),
+                 operator_digest: parent.digest,
+                 organization_id: org,
+                 purpose: "staff",
+                 account_id: actor.id,
+                 expires_at: parent.expires_at
+               }),
+             {:ok, _} <-
+               Audit.record(parent.account_id, org, "workplace.operator_entered", actor.id) do
+          {:ok, visit}
+        end
+      end)
+    end
   end
 
   def audit_actor(nil), do: nil
@@ -847,9 +852,14 @@ defmodule Ritmica.Workplace do
 
   defp audit_staff_login(%{purpose: "staff", account_id: actor}) do
     with {:ok, organizations} <- Ritmica.Organizations.list_for_account(actor) do
-      Enum.reduce_while(organizations, :ok, fn org, :ok ->
-        case Audit.record(actor, org.id, "workplace.staff_login") do
+      organizations
+      |> Enum.sort_by(& &1.id)
+      |> Enum.reduce_while(:ok, fn org, :ok ->
+        case Ritmica.OrganizationStorage.run(org.id, fn ->
+               Audit.record(actor, org.id, "workplace.staff_login")
+             end) do
           {:ok, _} -> {:cont, :ok}
+          {:error, :organization_paused} -> {:cont, :ok}
           error -> {:halt, error}
         end
       end)

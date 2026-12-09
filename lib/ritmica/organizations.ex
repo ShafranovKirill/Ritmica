@@ -62,6 +62,9 @@ defmodule Ritmica.Organizations do
       query =
         from(o in Organization,
           as: :organization,
+          join: route in "organization_routes",
+          prefix: "platform",
+          on: route.organization_id == o.id,
           left_join: b in subquery(branches),
           on: b.org == o.id,
           left_join: p in Ritmica.Publication.Page,
@@ -72,6 +75,8 @@ defmodule Ritmica.Organizations do
           select: %{
             id: o.id,
             name: o.name,
+            storage: route.source,
+            public?: o.catalog_public,
             branch: b.name,
             owner_access:
               exists(
@@ -87,9 +92,40 @@ defmodule Ritmica.Organizations do
         )
 
       query = if organization_id, do: where(query, [o], o.id == ^organization_id), else: query
-      {:ok, Repo.all(query)}
+      {:ok, Enum.map(Repo.all(query), &registry_row/1)}
     end)
   end
+
+  defp registry_row(%{storage: "studio", id: org, public?: public?} = row) do
+    details =
+      OrganizationStorage.run(org, fn ->
+        branch =
+          Repo.one(
+            from(b in Branch,
+              where: b.organization_id == ^org and b.default,
+              select: b.name
+            )
+          )
+
+        published_url =
+          with true <- public?,
+               {:ok, _, version} <- Ritmica.Publication.PublishedForm.active(org, :primary),
+               do: version.release_url,
+               else: (_ -> nil)
+
+        {:ok, %{branch: branch, published_url: published_url}}
+      end)
+
+    details =
+      case details do
+        {:ok, values} -> values
+        _ -> %{branch: nil, published_url: nil}
+      end
+
+    row |> Map.merge(details) |> Map.drop([:storage, :public?])
+  end
+
+  defp registry_row(row), do: Map.drop(row, [:storage, :public?])
 
   def get_for_operator(actor, organization_id) when is_integer(organization_id) do
     Access.run_operator(actor, fn ->
@@ -253,7 +289,7 @@ defmodule Ritmica.Organizations do
 
   def create_branch(actor, organization_id, attrs) do
     OrganizationStorage.for_account(actor, organization_id, :manage, fn context, _ ->
-      insert_branch(actor, organization_id, attrs, OrganizationStorage.prefix(context))
+      Repo.with_organization(context, fn -> insert_branch(actor, organization_id, attrs) end)
     end)
   end
 
@@ -261,17 +297,20 @@ defmodule Ritmica.Organizations do
     Access.run_operator(actor, fn ->
       OrganizationStorage.for_organization(organization_id, fn context ->
         with {:ok, _} <- lock(organization_id),
-             do: insert_branch(actor, organization_id, attrs, OrganizationStorage.prefix(context))
+             do:
+               Repo.with_organization(context, fn ->
+                 insert_branch(actor, organization_id, attrs)
+               end)
       end)
     end)
   end
 
-  defp insert_branch(actor, organization_id, attrs, prefix) do
+  defp insert_branch(actor, organization_id, attrs) do
     with {:ok, branch} <-
-           Repo.insert(Branch.changeset(%Branch{organization_id: organization_id}, attrs),
-             prefix: prefix
-           ),
-         {:ok, _} <- Audit.record(actor, organization_id, "branch.created", branch.id) do
+           Repo.insert(Branch.changeset(%Branch{organization_id: organization_id}, attrs)),
+         {:ok, _} <- SiteAddresses.ensure_branch_path(organization_id, branch.id, branch.name),
+         {:ok, _} <-
+           Audit.record(actor, organization_id, "branch.created", branch.id) do
       {:ok, branch}
     end
   end
@@ -289,8 +328,11 @@ defmodule Ritmica.Organizations do
       with {:ok, branch} <- Access.found(Repo.one(query, prefix: prefix)),
            changeset = Branch.changeset(branch, attrs),
            {:ok, branch} <- Repo.update(changeset),
-           :ok <- invalidate_branch_zone(changeset, branch.id, prefix),
-           {:ok, _} <- Audit.record(actor, organization_id, "branch.updated", branch.id) do
+           :ok <- invalidate_branch_zone(changeset, branch),
+           {:ok, _} <-
+             Audit.record(actor, organization_id, "branch.updated", branch.id, nil, nil,
+               prefix: prefix
+             ) do
         {:ok, branch}
       end
     end)
@@ -305,13 +347,11 @@ defmodule Ritmica.Organizations do
 
   defp branch_profile(membership, _), do: from(b in Access.branches(membership), where: false)
 
-  defp invalidate_branch_zone(changeset, branch_id, "public") do
+  defp invalidate_branch_zone(changeset, branch) do
     if Ecto.Changeset.changed?(changeset, :time_zone),
-      do: Ritmica.Scheduling.Projection.invalidate_branch(branch_id),
+      do: Ritmica.Scheduling.Projection.invalidate_branch(branch),
       else: :ok
   end
-
-  defp invalidate_branch_zone(_, _, _), do: :ok
 
   def put_onboarding_card(actor, organization_id, attrs) do
     Access.run_operator(actor, fn ->
@@ -492,10 +532,18 @@ defmodule Ritmica.Organizations do
          {:ok, _} <- SiteAddresses.reserve_permanent(actor, organization.id, host),
          {:ok, %{rows: [[1]]}} <-
            Repo.query("SELECT platform.provision_studio($1)", [organization.id]),
-         {:ok, _} <-
+         {:ok, created_branch} <-
            Repo.insert(put_change(branch, :organization_id, organization.id),
              prefix: OrganizationStorage.studio_prefix(organization.id)
            ),
+         {:ok, _} <-
+           OrganizationStorage.run(organization.id, fn ->
+             SiteAddresses.ensure_branch_path(
+               organization.id,
+               created_branch.id,
+               created_branch.name
+             )
+           end),
          {:ok, _} <- Audit.record(actor, organization.id, "organization.created", organization.id) do
       {:ok, organization}
     end

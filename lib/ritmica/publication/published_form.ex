@@ -2,7 +2,7 @@ defmodule Ritmica.Publication.PublishedForm do
   @moduledoc false
   import Ecto.Query
 
-  alias Ritmica.{Catalog, Repo, SiteAddresses}
+  alias Ritmica.{Catalog, OrganizationStorage, Repo, SiteAddresses}
   alias Ritmica.Organizations.Organization
   alias Ritmica.Publication.ConditionalPaths
   alias Ritmica.Publication.{IndividualScenario, Page, PublicCache, Version}
@@ -14,6 +14,12 @@ defmodule Ritmica.Publication.PublishedForm do
   end
 
   def active(org, selector) do
+    {selector, branch_id} =
+      case selector do
+        {:branch, base, id} -> {base, id}
+        value -> {value, nil}
+      end
+
     query =
       from(p in Page,
         join: v in Version,
@@ -40,32 +46,63 @@ defmodule Ritmica.Publication.PublishedForm do
           where(query, [p], p.slug == ^slug)
 
         :primary ->
-          where(
-            query,
-            [p],
-            p.id ==
-              subquery(from(o in Organization, where: o.id == ^org, select: o.primary_form_id))
-          )
+          if is_nil(branch_id) do
+            primary_id = primary_form_id(org)
+            where(query, [p], p.id == ^primary_id)
+          else
+            query
+          end
       end
 
-    case Repo.one(query) do
-      nil ->
-        {:error, :not_found}
+    candidates =
+      if branch_id && selector == :primary do
+        primary_id = primary_form_id(org)
 
+        query
+        |> Repo.all()
+        |> Enum.sort_by(fn {page, _} -> if page.id == primary_id, do: 0, else: 1 end)
+      else
+        List.wrap(Repo.one(query))
+      end
+
+    Enum.find_value(candidates, {:error, :not_found}, fn
       {page, version} when is_binary(link) ->
-        with {:ok, content} <- IndividualScenario.scope_link(version.content, link) do
-          {:ok, page, %{version | content: content}}
+        with {:ok, content} <- IndividualScenario.scope_link(version.content, link),
+             :ok <- branch_allowed(content, branch_id) do
+          {:ok, page, %{version | content: branch_content(content, branch_id)}}
+        else
+          _ -> nil
         end
 
       {page, version} ->
-        {:ok, page, version}
-    end
+        with :ok <- branch_allowed(version.content, branch_id) do
+          {:ok, page, %{version | content: branch_content(version.content, branch_id)}}
+        else
+          _ -> nil
+        end
+    end)
   end
 
   def required?(org) do
     case current(org) do
       {:ok, _, content} -> content["contact_required"]
       _ -> false
+    end
+  end
+
+  def primary_form_id(organization_id) do
+    route =
+      Repo.one(
+        from(r in "organization_routes",
+          prefix: "platform",
+          where: r.organization_id == ^organization_id,
+          select: {r.source, r.primary_form_id}
+        )
+      )
+
+    case route do
+      {"studio", id} -> id
+      _ -> Repo.get!(Organization, organization_id).primary_form_id
     end
   end
 
@@ -78,15 +115,27 @@ defmodule Ritmica.Publication.PublishedForm do
   def with_version(ref, callback) do
     {slug, selector, origin} = reference(ref)
 
-    Repo.transact(fn ->
-      with {:ok, org} <- Scope.public_organization(slug),
-           :ok <- Scope.allow_public(org.id),
-           {:ok, page, version} <- active(org.id, selector),
-           :ok <- allow_display(version.content, "page", origin) do
-        callback.(org, page, version)
-      end
-    end)
+    with {:ok, org} <- Scope.public_organization(slug) do
+      OrganizationStorage.for_organization(org.id, fn context ->
+        Repo.with_organization(context, fn ->
+          with :ok <- Scope.allow_public(org.id),
+               {:ok, page, version} <- active(org.id, selector),
+               :ok <- allow_display(version.content, "page", origin) do
+            callback.(org, page, version)
+          end
+        end)
+      end)
+    end
   end
+
+  defp branch_allowed(_, nil), do: :ok
+
+  defp branch_allowed(content, branch_id) do
+    if branch?(content, branch_id), do: :ok, else: {:error, :not_found}
+  end
+
+  defp branch_content(content, nil), do: content
+  defp branch_content(content, branch_id), do: Map.put(content, "branch_ids", [branch_id])
 
   def reference({slug, selector, origin}), do: {slug, selector, origin}
   def reference({slug, origin}), do: {slug, :legacy, origin}
@@ -95,43 +144,93 @@ defmodule Ritmica.Publication.PublishedForm do
   def form(ref, mode, origin, preselection \\ %{}) do
     with_version(ref, fn org, page, version ->
       content = version.content
+      branch_id = branch_id(ref)
+      root? = primary_selector?(ref)
 
-      with :ok <- allow_display(content, mode, origin),
-           {:ok, catalog} <- catalog(org, content),
-           {:ok, selection} <- form_selection(org.id, catalog.offerings, content, preselection) do
-        configuration =
-          PublicCache.configuration(version, fn ->
-            content
-            |> Map.drop(~w(origins telegram))
-            |> IndividualScenario.public_content()
-            |> put_branding()
-          end)
-
-        {:ok,
-         %{
-           form_id: page.id,
-           form_type: content["form_type"] || "legacy",
-           schema_version: version.schema_version,
-           version: version.id,
-           version_number: version.number,
-           groups: :group_classes in org.enabled_blocks,
-           url: base_url() <> scoped_path(org.slug, page, content),
-           content: configuration,
-           catalog: catalog,
-           preselection: selection,
-           locked: IndividualScenario.locked(content),
-           locations: IndividualScenario.locations(content, catalog.offerings),
-           restricted: get_in(content, ["target_link", "mode"]) == "fixed",
-           session: selected_session(org.id, selection),
-           prepayment: ConditionalPaths.policies(org.id, content, catalog.offerings),
-           passes: :passes_and_gift_cards in org.enabled_blocks,
-           login_methods: login_methods(content),
-           available_login_methods: available_login_methods(org.id, content),
-           frame_ancestors: content["origins"]
-         }}
+      with {:ok, preselection} <- pin_branch(preselection, branch_id) do
+        form_content(org, page, version, content, branch_id, root?, mode, origin, preselection)
       end
     end)
   end
+
+  defp form_content(org, page, version, content, branch_id, root?, mode, origin, preselection) do
+    with :ok <- allow_display(content, mode, origin),
+         {:ok, catalog} <- catalog(org, content),
+         {:ok, preselection} <- default_branch(catalog.offerings, branch_id, root?, preselection),
+         {:ok, selection} <- form_selection(org.id, catalog.offerings, content, preselection) do
+      configuration =
+        PublicCache.configuration(version, fn ->
+          content
+          |> Map.drop(~w(origins telegram))
+          |> IndividualScenario.public_content()
+          |> put_branding()
+        end)
+
+      {:ok,
+       %{
+         form_id: page.id,
+         form_type: content["form_type"] || "legacy",
+         schema_version: version.schema_version,
+         version: version.id,
+         version_number: version.number,
+         groups: :group_classes in org.enabled_blocks,
+         url: form_url(org, page, content, branch_id),
+         content: configuration,
+         catalog: catalog,
+         preselection: selection,
+         locked: IndividualScenario.locked(content),
+         locations: IndividualScenario.locations(content, catalog.offerings),
+         restricted: get_in(content, ["target_link", "mode"]) == "fixed",
+         session: selected_session(org.id, selection),
+         prepayment: ConditionalPaths.policies(org.id, content, catalog.offerings),
+         passes: :passes_and_gift_cards in org.enabled_blocks,
+         login_methods: login_methods(content),
+         available_login_methods: available_login_methods(org.id, content),
+         frame_ancestors: content["origins"]
+       }}
+    end
+  end
+
+  defp branch_id({_, {:branch, _, id}, _}), do: id
+  defp branch_id(_), do: nil
+
+  defp primary_selector?({_, :primary, _}), do: true
+  defp primary_selector?({_, {:branch, :primary, _}, _}), do: true
+  defp primary_selector?(_), do: false
+
+  defp form_url(org, page, content, branch_id) when is_integer(branch_id) do
+    SiteAddresses.branch_url(org.id, branch_id) ||
+      base_url() <> scoped_path(org.slug, page, content)
+  end
+
+  defp form_url(org, page, content, nil),
+    do: base_url() <> scoped_path(org.slug, page, content)
+
+  defp pin_branch(raw, nil), do: {:ok, raw}
+
+  defp pin_branch(raw, branch_id) when is_map(raw) do
+    case Map.get(raw, "branch_id") do
+      nil ->
+        {:ok, Map.put(raw, "branch_id", branch_id)}
+
+      value ->
+        case Ecto.Type.cast(:id, value) do
+          {:ok, ^branch_id} -> {:ok, Map.put(raw, "branch_id", branch_id)}
+          _ -> {:error, :invalid_preselection}
+        end
+    end
+  end
+
+  defp pin_branch(_, _), do: {:error, :invalid_preselection}
+
+  defp default_branch(offerings, nil, true, selection) do
+    case offerings |> Enum.map(& &1.branch.id) |> Enum.uniq() do
+      [id] -> {:ok, Map.put_new(selection, "branch_id", id)}
+      _ -> {:ok, selection}
+    end
+  end
+
+  defp default_branch(_, _, _, selection), do: {:ok, selection}
 
   def form_selection(org, offerings, %{"form_type" => "classic"}, raw) do
     if Map.has_key?(raw, "session_id"),
@@ -306,7 +405,9 @@ defmodule Ritmica.Publication.PublishedForm do
       url in [nil, path, base_url() <> path] ->
         {:ok, path}
 
-      is_binary(url) and known_target_path?(url, slug, page, content) ->
+      is_binary(url) and
+          (known_target_path?(url, slug, page, content) or
+             SiteAddresses.known_branch_path?(slug, url)) ->
         {:ok, url}
 
       is_binary(url) and byte_size(url) <= 2048 and safe_url?(url) and
@@ -337,6 +438,13 @@ defmodule Ritmica.Publication.PublishedForm do
     do: "/public/" <> slug <> "/f/" <> form_slug
 
   def permanent_path(slug, _), do: "/public/" <> slug <> "/form"
+
+  def branch_path(organization_id, branch_id) do
+    case SiteAddresses.branch_path(organization_id, branch_id) do
+      nil -> nil
+      path -> "/" <> path
+    end
+  end
 
   def permanent_url(slug, page \\ nil), do: base_url() <> permanent_path(slug, page)
 

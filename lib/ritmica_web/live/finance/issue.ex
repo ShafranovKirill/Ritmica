@@ -45,8 +45,9 @@ defmodule RitmicaWeb.FinanceLive.Issue do
         <.field name="values[type]" label={gettext("Вид")} type="select" value={@draft["type"]}
           options={[{gettext("Выберите вид"), ""} | Enum.map(types, &{&1.name, &1.id})]} required />
         <p :if={selected_type} class="work-hint">{type_summary(selected_type)}</p>
-        <.field :if={@mode == "sell"} name="values[store]" label={gettext("Магазин")} type="select" value={@draft["store"]}
-          options={[{gettext("Выберите магазин"), ""} | Enum.map(@stores, &{"#{&1.provider}, №#{&1.account_ref}", &1.id})]} required />
+        <p :if={@mode == "sell"} class="work-hint">
+          {gettext("Оплата поступит в активный магазин организации.")}
+        </p>
         <.field :if={@mode == "sell" && @renewals != []} name="values[renewed_from]" label={gettext("Продлить абонемент")}
           type="select" value={@draft["renewed_from"]}
           options={[{gettext("Новая продажа"), ""} | Enum.map(@renewals, &renewal_option/1)]} />
@@ -84,7 +85,7 @@ defmodule RitmicaWeb.FinanceLive.Issue do
       work_token: token
     } = socket.assigns
 
-    store = if mode == "sell", do: id(values["store"])
+    store = if mode == "sell", do: List.first(socket.assigns.stores)
     renewed_from = id(values["renewed_from"])
 
     result =
@@ -92,10 +93,19 @@ defmodule RitmicaWeb.FinanceLive.Issue do
            type when is_integer(type) <- id(values["type"]),
            true <- Enum.any?(sale_types(types, section, mode), &(&1.id == type)),
            customer when is_integer(customer) <- id(values["customer"]),
-           true <- mode != "sell" or is_integer(store),
+           true <- mode != "sell" or is_map(store),
            true <-
              values["renewed_from"] in [nil, ""] or (mode == "sell" and is_integer(renewed_from)) do
-        BenefitTypes.issue(actor, org, branch, key, type, customer, store, renewed_from)
+        BenefitTypes.issue(
+          actor,
+          org,
+          branch,
+          key,
+          type,
+          customer,
+          store && store.id,
+          renewed_from
+        )
       else
         {:error, reason} -> {:error, reason}
         _ -> {:error, :invalid_input}

@@ -107,7 +107,9 @@ defmodule Ritmica.StaffDirectoryProfile do
             Repo.one(
               from(i in Invitation,
                 where:
-                  i.organization_id == ^org and i.performer_id == ^id and is_nil(i.revoked_at) and
+                  i.organization_id == ^org and
+                    coalesce(i.studio_performer_id, i.performer_id) == ^id and
+                    is_nil(i.revoked_at) and
                     is_nil(i.accepted_at) and i.expires_at > ^now,
                 order_by: [desc: i.id],
                 limit: 1

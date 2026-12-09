@@ -194,9 +194,12 @@
                 <% policy = Enum.find(@data.policies, &(&1.service_id == service.id)) %>
                 <h3>{service.name}</h3>
                 <SaladUI.Label.label><RitmicaWeb.WorkplaceControls.checkbox name="values[enabled]" checked={if @draft == %{}, do: !is_nil(policy), else: @draft["enabled"] == "on"} /> {gettext("Обязательная предоплата 100%")}</SaladUI.Label.label>
-                <.field label={gettext("Магазин")} name="values[store]" type="select"
-                  value={@draft["store"] || (policy && policy.store_id)}
-                  options={[{gettext("Выберите магазин"), ""} | Enum.map(@data.stores, &{gettext("%{value1}, №%{value2}%{value3}", value1: &1.provider, value2: &1.account_ref, value3: if(&1.active, do: "", else: gettext(" (отключён)"))), &1.id})]} />
+                <p :if={store = Enum.find(@data.stores, & &1.active)} class="work-hint">
+                  {gettext("Магазин организации")}: {store.provider} №{store.account_ref}
+                </p>
+                <p :if={!Enum.any?(@data.stores, & &1.active)} class="work-hint">
+                  {gettext("Подключите активный магазин в настройках организации.")}
+                </p>
                 <.field label={gettext("Возврат при поздней отмене, %")} name="values[late]" type="number" min="0" max="100"
                   value={@draft["late"] || (policy && policy.late_refund_percent) || 0} />
                 <.field label={gettext("Возврат при неявке, %")} name="values[no_show]" type="number" min="0" max="100"

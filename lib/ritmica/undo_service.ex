@@ -16,24 +16,25 @@ defmodule Ritmica.UndoService do
   @consumers ~w(offerings notes class_series class_sessions bookings wait_entries
     payment_policies visit_passes customer_discounts booking_reservations)
 
-  def snapshot(org, id, lock \\ "FOR NO KEY UPDATE")
+  def snapshot(org, id, prefix, lock \\ "FOR NO KEY UPDATE")
 
-  def snapshot(_org, nil, _lock), do: {:ok, nil}
+  def snapshot(_org, nil, _prefix, _lock), do: {:ok, nil}
 
-  def snapshot(org, id, lock) do
-    case Repo.one(service_query(org, id, lock)) do
+  def snapshot(org, id, prefix, lock) do
+    case Repo.one(service_query(org, id, lock), prefix: prefix) do
       nil ->
         {:error, :not_found}
 
       service ->
-        with :ok <- lock_links(lock) do
+        with :ok <- lock_links(lock, prefix) do
           branches =
             Repo.all(
               from(a in "service_branches",
                 where: a.organization_id == ^org and a.service_id == ^id,
                 order_by: a.branch_id,
                 select: %{"branch_id" => a.branch_id, "active" => a.active}
-              )
+              ),
+              prefix: prefix
             )
 
           data =
@@ -63,31 +64,37 @@ defmodule Ritmica.UndoService do
     )
   end
 
-  def simple?(_org, nil), do: true
+  def simple?(_org, nil, _prefix), do: true
 
   def simple?(
         org,
-        %{"service" => %{"owner_branch_id" => nil, "prepayment_required" => false}} = data
+        %{"service" => %{"owner_branch_id" => nil, "prepayment_required" => false}} = data,
+        prefix
       ) do
     id = service_id(data)
 
     Enum.all?(@consumers, fn table ->
       not Repo.exists?(
-        from(row in table, where: row.organization_id == ^org and row.service_id == ^id)
+        from(row in table, where: row.organization_id == ^org and row.service_id == ^id),
+        prefix: prefix
       )
-    end) and not soft_referenced?(org, id)
+    end) and not soft_referenced?(org, id, prefix)
   end
 
-  def simple?(_, _), do: false
+  def simple?(_, _, _), do: false
 
-  def restore(%{before: nil, organization_id: org, subject_id: id}, current) do
-    with :ok <- lock_soft_references(),
-         true <- simple?(org, current) do
+  def restore(%{before: nil, organization_id: org, subject_id: id} = receipt, current) do
+    prefix = Ecto.get_meta(receipt, :prefix)
+
+    with :ok <- lock_soft_references(prefix),
+         true <- simple?(org, current, prefix) do
       Repo.delete_all(
-        from(a in "service_branches", where: a.organization_id == ^org and a.service_id == ^id)
+        from(a in "service_branches", where: a.organization_id == ^org and a.service_id == ^id),
+        prefix: prefix
       )
 
-      case Repo.get_by(Service, organization_id: org, id: id) |> Repo.delete() do
+      case Repo.get_by(Service, [organization_id: org, id: id], prefix: prefix)
+           |> Repo.delete() do
         {:error, _} -> {:error, :undo_has_dependencies}
         result -> result
       end
@@ -97,9 +104,11 @@ defmodule Ritmica.UndoService do
     end
   end
 
-  def restore(%{before: before, organization_id: org, subject_id: id}, current) do
-    with :ok <- lock_soft_references(),
-         true <- simple?(org, current) do
+  def restore(%{before: before, organization_id: org, subject_id: id} = receipt, current) do
+    prefix = Ecto.get_meta(receipt, :prefix)
+
+    with :ok <- lock_soft_references(prefix),
+         true <- simple?(org, current, prefix) do
       attrs = Map.take(before["service"], @fields)
 
       service =
@@ -107,7 +116,8 @@ defmodule Ritmica.UndoService do
           from(s in Service,
             where: s.organization_id == ^org and s.id == ^id,
             select_merge: %{photo_data: s.photo_data}
-          )
+          ),
+          prefix: prefix
         )
 
       case service
@@ -122,7 +132,7 @@ defmodule Ritmica.UndoService do
     end
   end
 
-  defp soft_referenced?(org, id) do
+  defp soft_referenced?(org, id, prefix) do
     Enum.any?(
       [
         {"benefit_types", "terms"},
@@ -132,7 +142,7 @@ defmodule Ritmica.UndoService do
       ],
       fn {table, column} ->
         query =
-          "SELECT EXISTS (SELECT 1 FROM #{table} WHERE organization_id = $1 AND (" <>
+          "SELECT EXISTS (SELECT 1 FROM #{prefix}.#{table} WHERE organization_id = $1 AND (" <>
             "jsonb_path_exists(#{column}, '$.**.service_id ? (@ == $id)', jsonb_build_object('id', $2::bigint)) OR " <>
             "jsonb_path_exists(#{column}, '$.**.service_ids[*] ? (@ == $id)', jsonb_build_object('id', $2::bigint))))"
 
@@ -142,10 +152,15 @@ defmodule Ritmica.UndoService do
     )
   end
 
-  defp lock_soft_references do
-    case Repo.query(
-           "LOCK TABLE benefit_types, gift_certificates, publications, publication_versions IN SHARE MODE"
-         ) do
+  defp lock_soft_references(prefix) do
+    tables =
+      Enum.map_join(
+        ~w(benefit_types gift_certificates publications publication_versions),
+        ", ",
+        &"#{prefix}.#{&1}"
+      )
+
+    case Repo.query("LOCK TABLE #{tables} IN SHARE MODE") do
       {:ok, _} -> :ok
       error -> error
     end
@@ -157,12 +172,12 @@ defmodule Ritmica.UndoService do
     data["id"]
   end
 
-  defp lock_links("FOR UPDATE") do
-    case Repo.query("LOCK TABLE service_branches IN SHARE ROW EXCLUSIVE MODE") do
+  defp lock_links("FOR UPDATE", prefix) do
+    case Repo.query("LOCK TABLE #{prefix}.service_branches IN SHARE ROW EXCLUSIVE MODE") do
       {:ok, _} -> :ok
       error -> error
     end
   end
 
-  defp lock_links(_), do: :ok
+  defp lock_links(_, _), do: :ok
 end

@@ -467,10 +467,9 @@ defmodule RitmicaWeb.FinanceLive do
     do: assign(socket, error: message(error), draft: values, notice: nil)
 
   defp policy(%{"enabled" => "on"} = v) do
-    with store when is_integer(store) <- id(v["store"]),
-         late when is_integer(late) <- integer(v["late"]),
+    with late when is_integer(late) <- integer(v["late"]),
          no_show when is_integer(no_show) <- integer(v["no_show"]) do
-      {:ok, %{store_id: store, late_refund_percent: late, no_show_refund_percent: no_show}}
+      {:ok, %{late_refund_percent: late, no_show_refund_percent: no_show}}
     else
       _ -> {:error, :invalid_input}
     end

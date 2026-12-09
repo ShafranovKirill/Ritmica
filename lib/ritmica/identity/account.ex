@@ -2,6 +2,7 @@ defmodule Ritmica.Identity.Account do
   use Ecto.Schema
   import Ecto.Changeset
 
+  @schema_prefix "public"
   schema "accounts" do
     field(:name, :string)
     field(:operator, :boolean, default: false)

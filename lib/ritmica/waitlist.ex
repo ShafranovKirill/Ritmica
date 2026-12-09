@@ -198,7 +198,7 @@ defmodule Ritmica.Waitlist do
       with {:ok, entry} <- lock_entry(org, entry_id),
            {:ok, _} <- Access.branch(member, entry.branch_id),
            {:ok, phone} <- sms_contact(member, entry) do
-        token = sms_token(entry.id, performer, starts_at)
+        token = sms_token(entry.id, performer, starts_at, Repo.studio_id())
 
         case Repo.get_by(Invitation, token_hash: Tokens.hash(token)) do
           %Invitation{} = invitation ->
@@ -280,17 +280,17 @@ defmodule Ritmica.Waitlist do
 
         case outcome do
           {:accepted, provider_id} ->
-            set_sms_status(id, "unknown", "accepted", provider_id)
+            set_sms_status(org, id, "unknown", "accepted", provider_id)
             {:snooze, 60}
 
           {:delivered, provider_id} ->
-            set_sms_status(id, "unknown", "delivered", provider_id)
+            set_sms_status(org, id, "unknown", "delivered", provider_id)
 
           :failed ->
-            set_sms_status(id, "unknown", "failed")
+            set_sms_status(org, id, "unknown", "failed")
 
           :unavailable ->
-            set_sms_status(id, "unknown", "channel_unavailable")
+            set_sms_status(org, id, "unknown", "channel_unavailable")
 
           _ ->
             :ok
@@ -299,30 +299,40 @@ defmodule Ritmica.Waitlist do
       {:ok, :reconcile} ->
         reconcile_sms(org, id)
 
+      {:error, :organization_paused} ->
+        {:snooze, 60}
+
       {:error, reason} ->
         status =
           if reason in [:forbidden, :channel_unavailable, :recipient_changed],
             do: Atom.to_string(reason),
             else: "unavailable"
 
-        set_sms_status(id, "pending", status)
+        set_sms_status(org, id, "pending", status)
     end
   end
 
   defp reconcile_sms(org, id) do
-    invitation = Repo.get!(Invitation, id)
+    case Ritmica.OrganizationStorage.run(org, fn -> Access.found(Repo.get(Invitation, id)) end) do
+      {:ok, invitation} ->
+        case Ritmica.Notifications.delivery_status(:sms, org, invitation.provider_id) do
+          :delivered ->
+            set_sms_status(org, id, "accepted", "delivered", invitation.provider_id)
 
-    case Ritmica.Notifications.delivery_status(:sms, org, invitation.provider_id) do
-      :delivered ->
-        set_sms_status(id, "accepted", "delivered", invitation.provider_id)
+          :failed ->
+            set_sms_status(org, id, "accepted", "failed", invitation.provider_id)
 
-      :failed ->
-        set_sms_status(id, "accepted", "failed", invitation.provider_id)
+          _ ->
+            if DateTime.diff(DateTime.utc_now(), invitation.requested_at, :minute) < 30,
+              do: {:snooze, 60},
+              else: :ok
+        end
 
-      _ ->
-        if DateTime.diff(DateTime.utc_now(), invitation.requested_at, :minute) < 30,
-          do: {:snooze, 60},
-          else: :ok
+      {:error, :not_found} ->
+        :ok
+
+      error ->
+        Ritmica.OrganizationJobs.result(error)
     end
   end
 
@@ -338,10 +348,16 @@ defmodule Ritmica.Waitlist do
                {:error, :recipient_changed},
            {:ok, organization} <-
              bookable(actor, member, entry, invitation.performer_id, invitation.starts_at) do
-        token = sms_token(entry.id, invitation.performer_id, invitation.starts_at)
+        token =
+          Enum.find([Repo.studio_id(), nil], fn scope ->
+            Tokens.hash(sms_token(entry.id, invitation.performer_id, invitation.starts_at, scope)) ==
+              invitation.token_hash
+          end)
+
+        token = sms_token(entry.id, invitation.performer_id, invitation.starts_at, token)
 
         if Tokens.hash(token) == invitation.token_hash do
-          set_sms_status(id, "pending", "unknown")
+          set_sms_status(org, id, "pending", "unknown")
 
           {:ok,
            {phone,
@@ -357,12 +373,15 @@ defmodule Ritmica.Waitlist do
     end)
   end
 
-  defp set_sms_status(id, from, status, provider_id \\ nil) do
-    Repo.update_all(from(i in Invitation, where: i.id == ^id and i.delivery_status == ^from),
-      set: [delivery_status: status, provider_id: provider_id]
-    )
+  defp set_sms_status(org, id, from, status, provider_id \\ nil) do
+    Ritmica.OrganizationStorage.run(org, fn ->
+      Repo.update_all(from(i in Invitation, where: i.id == ^id and i.delivery_status == ^from),
+        set: [delivery_status: status, provider_id: provider_id]
+      )
 
-    :ok
+      {:ok, :ok}
+    end)
+    |> Ritmica.OrganizationJobs.result()
   end
 
   defp sms_contact(member, entry) do
@@ -436,8 +455,10 @@ defmodule Ritmica.Waitlist do
 
   defp phone_digest(entry, phone), do: digest("wait-sms-recipient:#{entry}:" <> phone)
 
-  defp sms_token(entry, performer, time) do
-    digest("wait-sms:#{entry}:#{performer}:#{DateTime.to_unix(time, :microsecond)}")
+  defp sms_token(entry, performer, time, studio) do
+    source = if studio, do: "org-#{studio}:", else: ""
+
+    digest("wait-sms:#{source}#{entry}:#{performer}:#{DateTime.to_unix(time, :microsecond)}")
     |> Base.url_encode64(padding: false)
   end
 

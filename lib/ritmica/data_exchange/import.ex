@@ -1,7 +1,7 @@
 defmodule Ritmica.DataExchange.Import do
   @moduledoc false
 
-  alias Ritmica.{Audit, DataExchange, Repo}
+  alias Ritmica.{Audit, DataExchange, OrganizationJobs, Repo}
   alias Ritmica.DataExchange.Worker
   import Ritmica.DataExchange.Policy, only: [authorize: 5]
 
@@ -64,6 +64,7 @@ defmodule Ritmica.DataExchange.Import do
   defp enqueue(file) do
     if file.result["status"] in ["complete", "invalid_workbook"],
       do: {:ok, nil},
-      else: Oban.insert(Worker.new(%{file_id: file.id}))
+      else:
+        Oban.insert(Worker.new(OrganizationJobs.args(file.organization_id, :file_id, file.id)))
   end
 end

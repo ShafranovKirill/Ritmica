@@ -3,21 +3,22 @@ defmodule Ritmica.Customers do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, Blocks, Repo}
+  alias Ritmica.{Access, Audit, Blocks, OrganizationStorage, Repo}
   alias Ritmica.Customers.{Consent, Customer, Phone}
   alias Ritmica.Identity.{Account, Membership}
   alias Ritmica.Organizations.Branch
 
   def create(actor, organization_id, branch_id, attrs) do
-    Access.run(actor, organization_id, :create_customer, fn membership ->
+    with_storage(actor, organization_id, :create_customer, fn opts, membership ->
       with :ok <- staff_manager(membership),
-           {:ok, branch} <- Access.branch(membership, branch_id),
+           {:ok, branch} <- Access.branch(membership, branch_id, opts),
            {:ok, customer} <-
              insert_customer(
                actor,
                %Customer{organization_id: organization_id, branch_id: branch.id},
                attrs,
-               [:name, :phone, :performer_id, :contact_email]
+               [:name, :phone, :performer_id, :contact_email],
+               opts
              ) do
         {:ok, visible_customer(customer, membership)}
       end
@@ -25,9 +26,9 @@ defmodule Ritmica.Customers do
   end
 
   def create(actor, org, branch, attrs, key) do
-    Access.run_locked(actor, org, :create_customer, "FOR SHARE", fn member ->
+    with_locked_storage(actor, org, :create_customer, fn opts, member ->
       with :ok <- staff_manager(member),
-           {:ok, _} <- Access.branch(member, branch),
+           {:ok, _} <- Access.branch(member, branch, opts),
            {:ok, [id]} <-
              Ritmica.Scheduling.Command.run(
                org,
@@ -38,7 +39,8 @@ defmodule Ritmica.Customers do
                  with {:ok, customer} <- create(actor, org, branch, attrs),
                       do: {:ok, [customer.id]}
                end,
-               &{:ok, &1}
+               &{:ok, &1},
+               opts
              ) do
         get(actor, org, id)
       end
@@ -46,9 +48,9 @@ defmodule Ritmica.Customers do
   end
 
   def update(actor, organization_id, customer_id, attrs) do
-    Access.run(actor, organization_id, :edit_customer, fn membership ->
+    with_storage(actor, organization_id, :edit_customer, fn opts, membership ->
       with :ok <- staff_manager(membership),
-           {:ok, customer} <- scoped_customer(membership, customer_id),
+           {:ok, customer} <- scoped_customer(membership, customer_id, opts),
            fields =
              if(Access.contacts?(membership),
                do: [:name, :phone, :performer_id],
@@ -61,16 +63,17 @@ defmodule Ritmica.Customers do
                else: changeset
              ),
            {:ok, customer} <- Repo.update(changeset),
-           {:ok, _} <- Audit.record(actor, organization_id, "customer.updated", customer.id) do
+           {:ok, _} <-
+             Audit.record(actor, organization_id, "customer.updated", customer.id, nil, nil, opts) do
         {:ok, visible_customer(customer, membership)}
       end
     end)
   end
 
   def update(actor, org, id, attrs, %DateTime{} = expected, key) do
-    Access.run_locked(actor, org, :edit_customer, "FOR SHARE", fn member ->
+    with_locked_storage(actor, org, :edit_customer, fn opts, member ->
       with :ok <- staff_manager(member),
-           {:ok, _} <- scoped_customer(member, id),
+           {:ok, _} <- scoped_customer(member, id, opts),
            :ok <- allow_contact_change(member, attrs),
            {:ok, [_]} <-
              Ritmica.Scheduling.Command.run(
@@ -79,7 +82,7 @@ defmodule Ritmica.Customers do
                key,
                {actor, id, attrs, expected},
                fn ->
-                 case lock_contact(org, id) do
+                 case lock_contact(org, id, opts) do
                    %{updated_at: ^expected} ->
                      with {:ok, _} <- update(actor, org, id, attrs), do: {:ok, [id]}
 
@@ -87,7 +90,8 @@ defmodule Ritmica.Customers do
                      {:error, :stale_customer}
                  end
                end,
-               &{:ok, &1}
+               &{:ok, &1},
+               opts
              ) do
         get(actor, org, id)
       end
@@ -101,14 +105,14 @@ defmodule Ritmica.Customers do
   end
 
   def get(actor, organization_id, customer_id) do
-    Access.run(actor, organization_id, :customers, fn membership ->
-      with {:ok, customer} <- scoped_customer(membership, customer_id),
+    with_storage(actor, organization_id, :customers, fn opts, membership ->
+      with {:ok, customer} <- scoped_customer(membership, customer_id, opts),
            do: {:ok, visible_customer(customer, membership)}
     end)
   end
 
   def search_phone(actor, organization_id, phone) do
-    Access.run(actor, organization_id, :customers, fn membership ->
+    with_storage(actor, organization_id, :customers, fn opts, membership ->
       with :ok <- can_view_contacts(membership),
            {:ok, phone} <- Phone.normalize(phone) do
         results =
@@ -116,7 +120,8 @@ defmodule Ritmica.Customers do
             from(customer in scoped_customers(membership),
               where: customer.phone == ^phone,
               order_by: customer.id
-            )
+            ),
+            opts
           )
 
         {:ok, results}
@@ -133,8 +138,8 @@ defmodule Ritmica.Customers do
       when is_integer(branch_id) and is_integer(limit) and limit in 1..100 and
              is_integer(after_id) and after_id in 0..9_223_372_036_854_775_807 and
              sort in [:id, :newest, :name] do
-    Access.run(actor, organization_id, :customers, fn member ->
-      with {:ok, _} <- Access.branch(member, branch_id),
+    with_storage(actor, organization_id, :customers, fn opts, member ->
+      with {:ok, _} <- Access.branch(member, branch_id, opts),
            {:ok, query} <- customer_filter(scoped_customers(member), member, criteria) do
         page =
           customer_page(
@@ -142,7 +147,8 @@ defmodule Ritmica.Customers do
             member,
             limit,
             after_id,
-            sort
+            sort,
+            opts
           )
 
         {:ok, Map.put(page, :filter, elem(criteria, 0))}
@@ -152,7 +158,7 @@ defmodule Ritmica.Customers do
 
   def search(_, _, _, _, _, _, _), do: {:error, :invalid_filters}
 
-  def customer_page(query, member, limit, cursor, sort) do
+  def customer_page(query, member, limit, cursor, sort, opts \\ []) do
     query = exclude(query, :order_by)
 
     ordered =
@@ -179,7 +185,7 @@ defmodule Ritmica.Customers do
           from(c in query, where: c.id > ^cursor, order_by: c.id)
       end
 
-    {rows, rest} = ordered |> limit(^(limit + 1)) |> Repo.all() |> Enum.split(limit)
+    {rows, rest} = ordered |> limit(^(limit + 1)) |> Repo.all(opts) |> Enum.split(limit)
 
     %{
       rows: Enum.map(rows, &visible_customer(&1, member)),
@@ -222,6 +228,7 @@ defmodule Ritmica.Customers do
          left_join: p in Ritmica.EmailContacts.Preference,
          on: p.customer_id == c.id and p.organization_id == c.organization_id,
          left_join: a in Ritmica.EmailIdentity.EmailCredential,
+         prefix: "public",
          on: p.choice == "account" and a.account_id == c.account_id and is_nil(a.revoked_at),
          where:
            fragment("strpos(lower(?), lower(?)) > 0", c.contact_email, ^value) or
@@ -328,9 +335,15 @@ defmodule Ritmica.Customers do
 
   def get_own(actor, organization_id, customer_id)
       when is_integer(actor) and is_integer(organization_id) and is_integer(customer_id) do
-    Access.found(
-      Repo.get_by(Customer, id: customer_id, organization_id: organization_id, account_id: actor)
-    )
+    OrganizationStorage.run(organization_id, fn ->
+      Access.found(
+        Repo.get_by(Customer,
+          id: customer_id,
+          organization_id: organization_id,
+          account_id: actor
+        )
+      )
+    end)
   end
 
   def get_own(_, _, _), do: {:error, :not_found}
@@ -388,20 +401,23 @@ defmodule Ritmica.Customers do
   end
 
   @doc false
-  def lock_contact(org, id) do
+  def lock_contact(org, id, opts \\ []) do
     Repo.one(
       from(c in Customer,
         where: c.organization_id == ^org and c.id == ^id,
         lock: "FOR NO KEY UPDATE"
-      )
+      ),
+      opts
     )
   end
 
   @doc false
-  def scoped_customer(membership, id) when is_integer(id),
-    do: membership |> scoped_customers() |> Repo.get(id) |> Access.found()
+  def scoped_customer(membership, id, opts \\ [])
 
-  def scoped_customer(_, _), do: {:error, :not_found}
+  def scoped_customer(membership, id, opts) when is_integer(id),
+    do: membership |> scoped_customers() |> Repo.get(id, opts) |> Access.found()
+
+  def scoped_customer(_, _, _), do: {:error, :not_found}
 
   @doc false
   def scoped_customers(%Membership{} = member) do
@@ -424,12 +440,32 @@ defmodule Ritmica.Customers do
     end
   end
 
-  defp insert_customer(actor, customer, attrs, fields) do
-    with {:ok, customer} <- customer |> Customer.changeset(attrs, fields) |> Repo.insert(),
+  defp insert_customer(actor, customer, attrs, fields, opts \\ []) do
+    with {:ok, customer} <- customer |> Customer.changeset(attrs, fields) |> Repo.insert(opts),
          {:ok, _} <-
-           Audit.record(actor, customer.organization_id, "customer.created", customer.id) do
+           Audit.record(
+             actor,
+             customer.organization_id,
+             "customer.created",
+             customer.id,
+             nil,
+             nil,
+             opts
+           ) do
       {:ok, customer}
     end
+  end
+
+  defp with_storage(actor, org, action, fun) do
+    OrganizationStorage.for_account(actor, org, action, fn context, member ->
+      fun.([prefix: OrganizationStorage.prefix(context)], member)
+    end)
+  end
+
+  defp with_locked_storage(actor, org, action, fun) do
+    OrganizationStorage.for_account_locked(actor, org, action, "FOR SHARE", fn context, member ->
+      fun.([prefix: OrganizationStorage.prefix(context)], member)
+    end)
   end
 
   @doc false

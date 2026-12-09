@@ -13,7 +13,7 @@ defmodule Ritmica.Publication.PublicCache do
   # Scope and publication are checked by the caller before consulting the cache.
   def catalog(org, slug) do
     revision = revision(org)
-    key = {:catalog, org, revision}
+    key = {:catalog, org, Repo.organization_prefix(), revision}
 
     case get(key) do
       {:ok, _} = result ->
@@ -28,7 +28,7 @@ defmodule Ritmica.Publication.PublicCache do
   end
 
   def configuration(version, build) do
-    key = {:configuration, version.id}
+    key = {:configuration, version.organization_id, version.id, Ecto.get_meta(version, :prefix)}
     get(key) || remember(key, build.())
   end
 

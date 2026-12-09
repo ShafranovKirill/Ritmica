@@ -6,7 +6,7 @@ defmodule Ritmica.Identity do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, Organizations, Repo, Workplace}
+  alias Ritmica.{Access, Audit, OrganizationStorage, Organizations, Repo, Workplace}
   alias Ritmica.Identity.{Account, Invitation, Membership}
   alias Ritmica.Organizations.{Branch, Organization}
 
@@ -412,7 +412,7 @@ defmodule Ritmica.Identity do
           role: i.role,
           role_profile: i.role_profile,
           custom_role: i.custom_role,
-          performer_id: i.performer_id,
+          performer_id: coalesce(i.studio_performer_id, i.performer_id),
           all_branches: i.all_branches,
           name: a.name,
           recipient: d.email_recipient,
@@ -435,7 +435,8 @@ defmodule Ritmica.Identity do
       if Repo.exists?(
            from(i in Invitation,
              where:
-               i.organization_id == ^org and i.performer_id == ^id and
+               i.organization_id == ^org and
+                 coalesce(i.studio_performer_id, i.performer_id) == ^id and
                  i.account_id != ^account and is_nil(i.accepted_at) and is_nil(i.revoked_at) and
                  i.expires_at > ^now
            )
@@ -474,7 +475,7 @@ defmodule Ritmica.Identity do
 
   def invite(actor, organization_id, account_id, role, branch_ids, opts)
       when is_integer(account_id) and is_list(branch_ids) do
-    Audit.transact_as(:account, actor, fn ->
+    in_organization(organization_id, actor, fn ->
       with {:ok, organization} <- Organizations.lock(organization_id),
            :ok <- can_invite(actor, organization_id, role),
            {:ok, base} <- assignment_base(organization, role),
@@ -498,7 +499,7 @@ defmodule Ritmica.Identity do
 
   def invite_staff(actor, org, address, name, role, branch_ids, opts \\ [])
       when is_list(branch_ids) do
-    Audit.transact_as(:account, actor, fn ->
+    in_organization(org, actor, fn ->
       with {:ok, organization} <- Organizations.lock(org),
            :ok <- can_invite(actor, org, role),
            {:ok, base} <- assignment_base(organization, role),
@@ -511,7 +512,7 @@ defmodule Ritmica.Identity do
   end
 
   def create_staff(actor, org, email, name, role, branches, password, opts) do
-    Audit.transact_as(:account, actor, fn ->
+    in_organization(org, actor, fn ->
       with {:ok, organization} <- Organizations.lock(org),
            :ok <- can_invite(actor, org, role),
            {:ok, base} <- assignment_base(organization, role),
@@ -547,26 +548,28 @@ defmodule Ritmica.Identity do
     with %Invitation{} = invitation <- Repo.get_by(Invitation, token_hash: hash(token)),
          {:ok, state} <- invitation_state(actor, invitation),
          %Organization{} = org <- Repo.get(Organization, invitation.organization_id) do
-      branches =
-        Repo.all(
-          from(g in "invitation_branches",
-            join: b in Branch,
-            on: b.id == g.branch_id and b.organization_id == g.organization_id,
-            where: g.invitation_id == ^invitation.id and g.organization_id == ^org.id,
-            order_by: b.id,
-            select: b.name
+      OrganizationStorage.run(org.id, fn ->
+        branches =
+          Repo.all(
+            from(g in "invitation_branches",
+              join: b in Branch,
+              on: b.id == g.branch_id and b.organization_id == g.organization_id,
+              where: g.invitation_id == ^invitation.id and g.organization_id == ^org.id,
+              order_by: b.id,
+              select: b.name
+            )
           )
-        )
 
-      {:ok,
-       %{
-         org: org.name,
-         id: org.id,
-         role: Permissions.profile(invitation),
-         role_name: Permissions.custom_name(Permissions.profile(invitation), org.role_policies),
-         branches: branches,
-         state: state
-       }}
+        {:ok,
+         %{
+           org: org.name,
+           id: org.id,
+           role: Permissions.profile(invitation),
+           role_name: Permissions.custom_name(Permissions.profile(invitation), org.role_policies),
+           branches: branches,
+           state: state
+         }}
+      end)
     else
       {:error, _} = error -> error
       _ -> {:error, :invalid_invitation}
@@ -597,12 +600,19 @@ defmodule Ritmica.Identity do
 
   def accept_invitation(actor, token)
       when is_integer(actor) and is_binary(token) and byte_size(token) == 43 do
-    Audit.transact_as(:account, actor, fn ->
-      query =
-        from(i in Invitation, where: i.token_hash == ^hash(token) and i.account_id == ^actor)
+    query = from(i in Invitation, where: i.token_hash == ^hash(token) and i.account_id == ^actor)
 
-      with %Invitation{organization_id: organization_id} <- Repo.one(query),
-           {:ok, organization} <- Organizations.lock(organization_id),
+    case Repo.one(select(query, [i], i.organization_id)) do
+      nil -> {:error, :invalid_invitation}
+      org -> accept_for_organization(actor, org, query)
+    end
+  end
+
+  def accept_invitation(_, _), do: {:error, :invalid_invitation}
+
+  defp accept_for_organization(actor, organization_id, query) do
+    in_organization(organization_id, actor, fn ->
+      with {:ok, organization} <- Organizations.lock(organization_id),
            %Invitation{accepted_at: nil, revoked_at: nil} = invitation <- Repo.one(query),
            {:ok, base} <- assignment_base(organization, Permissions.profile(invitation)),
            true <- base == invitation.role,
@@ -629,8 +639,6 @@ defmodule Ritmica.Identity do
       end
     end)
   end
-
-  def accept_invitation(_, _), do: {:error, :invalid_invitation}
 
   @doc false
   def owns_organizations?(actor, ids) do
@@ -680,7 +688,7 @@ defmodule Ritmica.Identity do
 
   def revoke_member(actor, organization_id, account_id) when is_integer(account_id) do
     result =
-      Audit.transact_as(:account, actor, fn ->
+      in_organization(organization_id, actor, fn ->
         with {:ok, _} <- Organizations.lock(organization_id),
              {:ok, _} <- Access.authorize(actor, organization_id, :manage),
              :ok <- allow_revocation(actor, account_id),
@@ -705,7 +713,7 @@ defmodule Ritmica.Identity do
   end
 
   def revoke_invitation(actor, organization_id, invitation_id) when is_integer(invitation_id) do
-    Audit.transact_as(:account, actor, fn ->
+    in_organization(organization_id, actor, fn ->
       with {:ok, _} <- Organizations.lock(organization_id),
            {:ok, invitation} <-
              Access.found(
@@ -824,7 +832,8 @@ defmodule Ritmica.Identity do
       account_id: account_id,
       invited_by_id: actor,
       all_branches: Keyword.get(opts, :all_branches, false),
-      performer_id: opts[:performer_id],
+      performer_id: if(is_nil(Repo.studio_id()), do: opts[:performer_id]),
+      studio_performer_id: if(Repo.studio_id(), do: opts[:performer_id]),
       role: Permissions.base_role(role, organization.role_policies),
       custom_role: Permissions.custom_key(role),
       role_profile: Permissions.stored_profile(role),
@@ -871,7 +880,7 @@ defmodule Ritmica.Identity do
              organization_id,
              account_id,
              invitation.role,
-             invitation.performer_id
+             invitation.studio_performer_id || invitation.performer_id
            ),
          {:ok, membership} <-
            membership
@@ -920,6 +929,10 @@ defmodule Ritmica.Identity do
 
   defp allow_revocation(actor, actor), do: {:error, :cannot_revoke_self}
   defp allow_revocation(_, _), do: :ok
+
+  defp in_organization(org, actor, callback) do
+    OrganizationStorage.run(org, fn -> Audit.with_source(:account, actor, callback) end)
+  end
 
   defp hash(token), do: :crypto.hash(:sha256, token)
 end

@@ -3,7 +3,7 @@ defmodule Ritmica.Publication do
   import Ecto.Query
   import Ecto.Changeset
 
-  alias Ritmica.{Access, Audit, Catalog, Organizations, Repo, SiteAddresses}
+  alias Ritmica.{Access, Audit, Catalog, OrganizationStorage, Organizations, Repo, SiteAddresses}
   alias Ritmica.Organizations.Branch
   alias Ritmica.Publication.{ConditionalPaths, IndividualScenario, PublishedForm}
 
@@ -127,32 +127,103 @@ defmodule Ritmica.Publication do
   end
 
   def published_links(actor, org) do
-    Access.run_in_block(actor, org, :publication, :online_booking, fn member ->
-      organization = Repo.get!(Ritmica.Organizations.Organization, org)
-      branch_ids = MapSet.new(Repo.all(select(Access.branches(member), [b], b.id)))
-      address = ready_address(org)
+    OrganizationStorage.for_account_in_block(
+      actor,
+      org,
+      :publication,
+      :online_booking,
+      fn context, member ->
+        Repo.with_organization(context, fn ->
+          organization = Repo.get!(Ritmica.Organizations.Organization, org)
+          branch_ids = MapSet.new(Repo.all(select(Access.branches(member), [b], b.id)))
+          address = ready_address(org)
 
-      links =
-        for page <- pages(org),
-            organization.catalog_public and not is_nil(page.version_id),
-            version = Repo.get!(Version, page.version_id),
-            selected = visible_branches(version.content, branch_ids),
-            member.role == :owner or selected != [] do
-          %{
-            id: page.id,
-            name: page.name,
-            version: version.id,
-            number: version.number,
-            draft_revision: version.draft_revision,
-            content: version.content,
-            url: current_url(organization, page, address),
-            branch_ids: selected
-          }
+          links =
+            for page <- pages(org),
+                organization.catalog_public and not is_nil(page.version_id),
+                version = Repo.get!(Version, page.version_id),
+                selected = visible_branches(version.content, branch_ids),
+                member.role == :owner or selected != [] do
+              %{
+                id: page.id,
+                name: page.name,
+                version: version.id,
+                number: version.number,
+                draft_revision: version.draft_revision,
+                content: version.content,
+                url: current_url(organization, page, address),
+                branch_ids: selected,
+                branch_paths:
+                  selected
+                  |> Enum.map(fn branch_id ->
+                    %{branch_id: branch_id, path: PublishedForm.branch_path(org, branch_id)}
+                  end)
+                  |> Enum.reject(&is_nil(&1.path))
+              }
+            end
+
+          {:ok, links}
+        end)
+      end
+    )
+  end
+
+  def branch_paths(actor, org) do
+    OrganizationStorage.for_account(actor, org, :edit_branch, fn context, member ->
+      Repo.with_organization(context, fn ->
+        prefix = OrganizationStorage.prefix(context)
+        branches = Repo.all(Access.branches(member), prefix: prefix)
+
+        with :ok <-
+               Enum.reduce_while(branches, :ok, fn branch, :ok ->
+                 case SiteAddresses.ensure_branch_path(org, branch.id, branch.name) do
+                   {:ok, _} -> {:cont, :ok}
+                   error -> {:halt, error}
+                 end
+               end) do
+          paths = Map.new(SiteAddresses.branch_paths_for_editing(org), &{&1.branch_id, &1})
+
+          {:ok,
+           Enum.map(branches, fn branch ->
+             Map.merge(
+               Map.take(branch, [:id, :name]),
+               Map.merge(
+                 Map.take(paths[branch.id], [:path, :first_published_at, :currently_published]),
+                 %{url: SiteAddresses.branch_url(org, branch.id)}
+               )
+             )
+           end)}
         end
-
-      {:ok, links}
+      end)
     end)
   end
+
+  def update_branch_path(actor, org, branch_id, path)
+      when is_integer(branch_id) and is_binary(path) do
+    OrganizationStorage.for_account_locked(
+      actor,
+      org,
+      :edit_branch,
+      "FOR UPDATE",
+      fn context, member ->
+        Repo.with_organization(context, fn ->
+          prefix = OrganizationStorage.prefix(context)
+
+          with {:ok, branch} <- Access.branch(member, branch_id, prefix: prefix),
+               {:ok, _} <- SiteAddresses.ensure_branch_path(org, branch.id, branch.name),
+               {:ok, path} <- SiteAddresses.update_branch_path(org, branch.id, path),
+               {:ok, _} <-
+                 Audit.record(actor, org, "branch.public_path_updated", branch.id, nil, nil,
+                   prefix: prefix
+                 ) do
+            {:ok, %{branch_id: branch.id, path: path}}
+          end
+        end)
+      end
+    )
+  end
+
+  def update_branch_path(_, _, _, _), do: {:error, :invalid_branch_path}
 
   defp visible_branches(%{"branch_ids" => [_ | _] = ids}, allowed) do
     Enum.filter(ids, &MapSet.member?(allowed, &1))
@@ -365,9 +436,10 @@ defmodule Ritmica.Publication do
 
   defp expected_release(organization, page, {:reviewed, version, primary, url}) do
     with :ok <- expected_version(page, version) do
-      if organization.primary_form_id == primary and ready_address(organization.id) == url,
-        do: :ok,
-        else: {:error, :stale_address}
+      if PublishedForm.primary_form_id(organization.id) == primary and
+           ready_address(organization.id) == url,
+         do: :ok,
+         else: {:error, :stale_address}
     end
   end
 
@@ -432,14 +504,15 @@ defmodule Ritmica.Publication do
 
   defp result(organization, page) do
     address = ready_address(organization.id)
+    primary_form_id = PublishedForm.primary_form_id(organization.id)
 
     %{
       id: page.id,
       slug: page.slug,
       name: page.name,
       legacy: page.legacy,
-      primary: organization.primary_form_id == page.id,
-      primary_form_id: organization.primary_form_id,
+      primary: primary_form_id == page.id,
+      primary_form_id: primary_form_id,
       address: address,
       version_id: page.version_id,
       content: page.draft,
@@ -488,6 +561,7 @@ defmodule Ritmica.Publication do
            :ok <- expected_version(page, current),
            {:ok, _} <- Repo.update(change(page, version_id: nil)),
            :ok <- close_catalog_if_unpublished(actor, organization),
+           :ok <- sync_branch_paths(organization),
            {:ok, _} <- Audit.record(actor, org, "publication.withdrawn", page.id) do
         {:ok, page.id}
       end
@@ -510,7 +584,7 @@ defmodule Ritmica.Publication do
     manage(actor, org, fn organization ->
       with :ok <- online(organization),
            {:ok, %{version_id: version}} when not is_nil(version) <- get_page(org, form_id),
-           {:ok, _} <- Repo.update(change(organization, primary_form_id: form_id)),
+           {:ok, _} <- update_primary_form(org, form_id),
            {:ok, _} <- Audit.record(actor, org, "publication.primary", form_id) do
         {:ok, form_id}
       else
@@ -539,31 +613,74 @@ defmodule Ritmica.Publication do
   defdelegate available_login_methods(org, content), to: PublishedForm
 
   defp manage(actor, org, fun) do
-    Repo.transact(fn ->
-      with {:ok, organization} <- Organizations.lock(org) do
-        if Access.operator(actor) == :ok do
-          Audit.with_source(:operator, actor, fn -> fun.(organization) end)
-        else
-          with {:ok, _} <- Access.authorize(actor, org, :manage),
-               do: Audit.with_source(:staff, actor, fn -> fun.(organization) end)
+    callback = fn context ->
+      Repo.with_organization(context, fn ->
+        with {:ok, organization} <- Organizations.lock(org) do
+          source = if Access.operator(actor) == :ok, do: :operator, else: :staff
+          Audit.with_source(source, actor, fn -> fun.(organization) end)
         end
-      end
-    end)
+      end)
+    end
+
+    if Access.operator(actor) == :ok do
+      OrganizationStorage.for_organization(org, callback)
+    else
+      OrganizationStorage.for_account(actor, org, :manage, fn context, _ -> callback.(context) end)
+    end
   end
 
   defp activate(actor, organization, page, version) do
     org = organization.id
+    primary_form_id = PublishedForm.primary_form_id(org) || page.id
 
     with {:ok, address} <- SiteAddresses.ready_url(org),
          {:ok, _} <- Organizations.set_form_visibility(actor, org, true),
          {:ok, _} <- Repo.update(change(page, version_id: version.id)),
-         {:ok, _} <-
-           Repo.update(
-             change(organization, primary_form_id: organization.primary_form_id || page.id)
-           ),
+         {:ok, _} <- update_primary_form(org, primary_form_id),
+         :ok <- sync_branch_paths(organization),
          {:ok, _} <- Audit.record(actor, org, "publication.activated", version.id) do
       {:ok, %{version: version.id, url: PublishedForm.address_url(address, page)}}
     end
+  end
+
+  defp update_primary_form(organization_id, form_id) do
+    if Repo.organization_prefix() == "public" do
+      case Repo.get(Ritmica.Organizations.Organization, organization_id) do
+        nil ->
+          {:error, :not_found}
+
+        organization ->
+          Repo.update(change(organization, primary_form_id: form_id))
+      end
+    else
+      {count, _} =
+        Repo.update_all(
+          from(r in "organization_routes",
+            prefix: "platform",
+            where: r.organization_id == ^organization_id
+          ),
+          set: [primary_form_id: form_id]
+        )
+
+      if count == 1, do: {:ok, form_id}, else: {:error, :not_found}
+    end
+  end
+
+  defp sync_branch_paths(organization) do
+    ids =
+      pages(organization.id)
+      |> Enum.flat_map(fn page ->
+        with version_id when is_integer(version_id) <- page.version_id,
+             %Version{} = version <- Repo.get(Version, version_id),
+             {:ok, catalog} <- PublishedForm.catalog(organization, version.content) do
+          Enum.map(catalog.offerings, & &1.branch.id)
+        else
+          _ -> []
+        end
+      end)
+      |> Enum.uniq()
+
+    SiteAddresses.sync_public_branch_paths(organization.id, ids)
   end
 
   defp validate_release(org, content) do

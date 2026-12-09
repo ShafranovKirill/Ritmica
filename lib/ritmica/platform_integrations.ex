@@ -5,6 +5,7 @@ defmodule Ritmica.PlatformIntegrations do
   alias Ritmica.Mail.Crypto
 
   @primary_key {:provider, :string, autogenerate: false}
+  @schema_prefix "public"
   schema "platform_integrations" do
     field(:payload, :binary, redact: true)
   end

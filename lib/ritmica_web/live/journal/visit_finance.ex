@@ -69,17 +69,13 @@ defmodule RitmicaWeb.VisitFinance do
     finish(socket, values, result)
   end
 
-  defp command("link", %{"values" => values}, %{assigns: %{data: %{money: true}}} = socket) do
+  defp command("link", _, %{assigns: %{data: %{money: true}}} = socket) do
     %{actor: actor, org: org, key: key, visit: visit} = socket.assigns
 
     result =
-      with store when is_integer(store) <- id(values["store"]) do
-        in_block(socket, :payments, fn ->
-          Payments.charge(actor, org, key, [visit], :link, store)
-        end)
-      end
+      in_block(socket, :payments, fn -> Payments.charge(actor, org, key, [visit], :link) end)
 
-    finish(socket, values, result)
+    finish(socket, %{}, result)
   end
 
   defp command(
@@ -194,8 +190,9 @@ defmodule RitmicaWeb.VisitFinance do
             <:title>{gettext("Создать ссылку")}</:title>
             <form id="visit-finance-link" class="finance-form" phx-submit="link" phx-target={@myself}>
               <p class="work-hint">{gettext("К оплате")} {booking_price(item.balance, currency)}</p>
-              <.field label={gettext("Магазин продавца")} name="values[store]" type="select" value={@draft["store"]}
-                options={Enum.map(item.stores, &{"#{&1.provider}, №#{&1.account_ref}", &1.id})} required />
+              <p :for={store <- item.stores} class="work-hint">
+                {gettext("Магазин организации")}: {store.provider} №{store.account_ref}
+              </p>
               <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Создаём…")}>{gettext("Создать ссылку")}</SaladUI.Button.button>
             </form>
           </RitmicaWeb.Disclosure.section>

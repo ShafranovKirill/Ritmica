@@ -9,6 +9,7 @@ defmodule Ritmica.SiteAddresses do
   alias Ritmica.Organizations.Organization
 
   @states [:pending, :verified, :failed]
+  @schema_prefix "public"
 
   schema "site_addresses" do
     field(:organization_id, :id)
@@ -252,12 +253,350 @@ defmodule Ritmica.SiteAddresses do
         on: a.organization_id == org.id,
         where:
           a.host == ^host and
-            ((a.ownership == :verified and a.dns == :verified and a.https == :verified) or
+            (a.permanent or
+               (a.ownership == :verified and a.dns == :verified and a.https == :verified) or
                (^legacy? and a.legacy_alias)),
         select: org.slug
       )
 
     Access.found(Repo.one(query))
+  end
+
+  @doc "Resolves a public branch path within an already resolved organization."
+  def resolve_branch_path(organization_id, path)
+      when is_integer(organization_id) and organization_id > 0 and is_binary(path) do
+    normalized = String.downcase(path)
+
+    query =
+      from(p in "organization_branch_paths",
+        prefix: "platform",
+        where: p.organization_id == ^organization_id and p.path == ^normalized,
+        select: %{branch_id: p.branch_id, currently_published: p.currently_published}
+      )
+
+    Access.found(Repo.one(query))
+  end
+
+  def resolve_branch_path(_, _), do: {:error, :not_found}
+
+  @doc "Creates permanent paths for branches at first publication and syncs their visibility."
+  def sync_public_branch_paths(organization_id, branch_ids) do
+    prefix = Repo.organization_prefix()
+
+    if not Repo.in_transaction?() or is_nil(prefix) do
+      {:error, :organization_required}
+    else
+      do_sync_public_branch_paths(prefix, organization_id, branch_ids)
+    end
+  end
+
+  @doc false
+  def ensure_branch_path(organization_id, branch_id, branch_name) do
+    prefix = Repo.organization_prefix()
+
+    if not Repo.in_transaction?() or is_nil(prefix) do
+      {:error, :organization_required}
+    else
+      lock_branch_paths(organization_id)
+
+      case branch_path(organization_id, branch_id) do
+        path when is_binary(path) -> {:ok, path}
+        nil -> insert_branch_path(organization_id, branch_id, branch_name)
+      end
+    end
+  end
+
+  @doc false
+  def update_branch_path(organization_id, branch_id, path) do
+    changeset = branch_path_changeset(path)
+
+    if changeset.valid? do
+      normalized = Ecto.Changeset.get_change(changeset, :path)
+
+      with {:ok, %{first_published_at: nil}} <- lock_branch_path(organization_id, branch_id) do
+        if branch_path_taken?(organization_id, branch_id, normalized) do
+          {:error, Ecto.Changeset.add_error(changeset, :path, "Этот путь уже занят.")}
+        else
+          Repo.query!(
+            """
+            UPDATE platform.organization_branch_paths
+            SET path = $3
+            WHERE organization_id = $1 AND branch_id = $2 AND first_published_at IS NULL
+            """,
+            [organization_id, branch_id, normalized]
+          )
+
+          {:ok, normalized}
+        end
+      else
+        {:ok, %{first_published_at: _}} ->
+          {:error,
+           Ecto.Changeset.add_error(changeset, :path, "Опубликованный путь изменить нельзя.")}
+
+        error ->
+          error
+      end
+    else
+      {:error, changeset}
+    end
+  end
+
+  @doc false
+  def delete_unpublished_branch_path(organization_id, branch_id) do
+    if not Repo.in_transaction?() or is_nil(Repo.organization_prefix()) do
+      {:error, :organization_required}
+    else
+      lock_branch_paths(organization_id)
+
+      case Repo.query!(
+             """
+             DELETE FROM platform.organization_branch_paths
+             WHERE organization_id = $1 AND branch_id = $2 AND first_published_at IS NULL
+             RETURNING branch_id
+             """,
+             [organization_id, branch_id]
+           ) do
+        %{num_rows: 1} ->
+          :ok
+
+        _ ->
+          if branch_path(organization_id, branch_id),
+            do: {:error, :branch_path_published},
+            else: :ok
+      end
+    end
+  end
+
+  def branch_path_changeset(path) do
+    {%{path: nil}, %{path: :string}}
+    |> cast(%{"path" => path}, [:path])
+    |> update_change(:path, &normalize_branch_path/1)
+    |> validate_required(:path, message: "Укажите путь филиала.")
+    |> validate_length(:path, max: 63, message: "Путь должен содержать не более 63 символов.")
+    |> validate_format(:path, ~r/\A[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\z/,
+      message: "Используйте строчные латинские буквы, цифры и дефис внутри пути."
+    )
+    |> validate_change(:path, fn :path, value ->
+      if reserved_branch_path?(value), do: [path: "Этот путь зарезервирован."], else: []
+    end)
+  end
+
+  defp do_sync_public_branch_paths(prefix, organization_id, branch_ids) do
+    ids = Enum.uniq(branch_ids)
+
+    lock_branch_paths(organization_id)
+
+    with branches when length(branches) == length(ids) <-
+           Repo.all(
+             from(b in Ritmica.Organizations.Branch,
+               where: b.organization_id == ^organization_id and b.id in ^ids,
+               order_by: b.id
+             ),
+             prefix: prefix
+           ),
+         {:ok, _} <- reserve_branch_paths(organization_id, branches),
+         {:ok, _} <- set_published_branch_paths(organization_id, ids) do
+      :ok
+    else
+      _ -> {:error, :branch_path_unavailable}
+    end
+  end
+
+  def branch_path(organization_id, branch_id) do
+    query =
+      from(p in "organization_branch_paths",
+        prefix: "platform",
+        where: p.organization_id == ^organization_id and p.branch_id == ^branch_id,
+        select: p.path
+      )
+
+    Repo.one(query)
+  end
+
+  def branch_url(organization_id, branch_id) do
+    with path when is_binary(path) <- branch_path(organization_id, branch_id),
+         %__MODULE__{host: host} <- permanent(organization_id) do
+      local? = Application.get_env(:ritmica, :local_site_addresses, false)
+      scheme = if local?, do: "http", else: "https"
+      port = if local?, do: ":4000", else: ""
+      "#{scheme}://#{host}#{port}/#{path}"
+    end
+  end
+
+  def known_branch_path?(organization_slug, path)
+      when is_binary(organization_slug) and is_binary(path) do
+    path = String.trim_leading(path, "/")
+
+    Repo.exists?(
+      from(p in "organization_branch_paths",
+        prefix: "platform",
+        join: org in Organization,
+        on: org.id == p.organization_id,
+        where: org.slug == ^organization_slug and p.path == ^path
+      )
+    )
+  end
+
+  def branch_paths_for(organization_id) when is_integer(organization_id) do
+    Repo.all(
+      from(p in "organization_branch_paths",
+        prefix: "platform",
+        where: p.organization_id == ^organization_id and p.currently_published,
+        order_by: p.branch_id,
+        select: %{branch_id: p.branch_id, path: p.path}
+      )
+    )
+  end
+
+  def branch_paths_for_editing(organization_id) when is_integer(organization_id) do
+    Repo.all(
+      from(p in "organization_branch_paths",
+        prefix: "platform",
+        where: p.organization_id == ^organization_id,
+        order_by: p.branch_id,
+        select: %{
+          branch_id: p.branch_id,
+          path: p.path,
+          first_published_at: p.first_published_at,
+          currently_published: p.currently_published
+        }
+      )
+    )
+  end
+
+  defp lock_branch_paths(organization_id) do
+    Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+      "booking-paths:#{organization_id}"
+    ])
+  end
+
+  defp reserve_branch_paths(organization_id, branches) do
+    Enum.reduce_while(branches, {:ok, []}, fn branch, {:ok, saved} ->
+      existing =
+        Repo.one(
+          from(p in "organization_branch_paths",
+            prefix: "platform",
+            where: p.organization_id == ^organization_id and p.branch_id == ^branch.id,
+            select: p.branch_id
+          )
+        )
+
+      case existing do
+        nil ->
+          case insert_branch_path(organization_id, branch.id, branch.name) do
+            {:ok, _} -> {:cont, {:ok, [branch.id | saved]}}
+            error -> {:halt, error}
+          end
+
+        _ ->
+          {:cont, {:ok, [branch.id | saved]}}
+      end
+    end)
+  end
+
+  defp set_published_branch_paths(organization_id, branch_ids) do
+    Repo.query!(
+      """
+      UPDATE platform.organization_branch_paths
+      SET currently_published = branch_id = ANY($2::bigint[]),
+          first_published_at = CASE WHEN branch_id = ANY($2::bigint[])
+                                    THEN COALESCE(first_published_at, now())
+                                    ELSE first_published_at END
+      WHERE organization_id = $1
+      """,
+      [organization_id, branch_ids]
+    )
+
+    {:ok, branch_ids}
+  end
+
+  defp insert_branch_path(organization_id, branch_id, branch_name) do
+    path = unique_branch_path(organization_id, branch_name, branch_id)
+
+    case Repo.insert_all(
+           "organization_branch_paths",
+           [
+             %{
+               organization_id: organization_id,
+               branch_id: branch_id,
+               path: path,
+               first_published_at: nil,
+               currently_published: false
+             }
+           ],
+           prefix: "platform",
+           on_conflict: :nothing,
+           conflict_target: [:organization_id, :branch_id]
+         ) do
+      {1, _} -> {:ok, path}
+      _ -> {:error, :branch_path_unavailable}
+    end
+  end
+
+  defp lock_branch_path(organization_id, branch_id) do
+    lock_branch_paths(organization_id)
+
+    Repo.one(
+      from(p in "organization_branch_paths",
+        prefix: "platform",
+        where: p.organization_id == ^organization_id and p.branch_id == ^branch_id,
+        select: %{branch_id: p.branch_id, first_published_at: p.first_published_at}
+      )
+    )
+    |> case do
+      nil -> {:error, :not_found}
+      path -> {:ok, path}
+    end
+  end
+
+  defp normalize_branch_path(path) when is_binary(path), do: String.downcase(String.trim(path))
+  defp normalize_branch_path(_), do: ""
+
+  defp unique_branch_path(organization_id, name, branch_id) do
+    base = branch_path_segment(name)
+    candidate = if reserved_branch_path?(base), do: "location-#{branch_id}", else: base
+
+    exists? =
+      Repo.exists?(
+        from(p in "organization_branch_paths",
+          prefix: "platform",
+          where: p.organization_id == ^organization_id and p.path == ^candidate
+        )
+      )
+
+    if exists? or reserved_branch_path?(candidate),
+      do: String.slice(candidate, 0, 43) <> "-#{branch_id}",
+      else: candidate
+  end
+
+  defp branch_path_taken?(organization_id, branch_id, path) do
+    Repo.exists?(
+      from(p in "organization_branch_paths",
+        prefix: "platform",
+        where:
+          p.organization_id == ^organization_id and p.branch_id != ^branch_id and p.path == ^path
+      )
+    )
+  end
+
+  defp branch_path_segment(name) do
+    (name || "")
+    |> String.downcase()
+    |> String.normalize(:nfd)
+    |> then(&Regex.replace(~r/\p{Mn}/u, &1, ""))
+    |> String.graphemes()
+    |> Enum.map_join(&Map.get(@transliteration, &1, &1))
+    |> then(&Regex.replace(~r/[^a-z0-9]+/, &1, "-"))
+    |> String.trim("-")
+    |> String.slice(0, 50)
+    |> case do
+      "" -> "location"
+      value -> value
+    end
+  end
+
+  defp reserved_branch_path?(path) do
+    path in ~w(admin operator form f public payments calendar client-login mail health booking-media work-assets assets api)
   end
 
   @doc false

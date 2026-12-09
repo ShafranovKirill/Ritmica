@@ -292,7 +292,11 @@ defmodule Ritmica.Analytics do
                    connection_id: connection.id,
                    status: :pending
                  }),
-               {:ok, _} <- Oban.insert(Ritmica.Analytics.Worker.new(%{delivery_id: delivery.id})) do
+               {:ok, _} <-
+                 event.organization_id
+                 |> Ritmica.OrganizationJobs.args(:delivery_id, delivery.id)
+                 |> Ritmica.Analytics.Worker.new()
+                 |> Oban.insert() do
             {:ok, event}
           end
         else
@@ -356,7 +360,11 @@ defmodule Ritmica.Analytics do
                  status: :pending
                })
            ),
-         {:ok, _} <- Oban.insert(Ritmica.Analytics.Worker.new(%{import_id: job.id})) do
+         {:ok, _} <-
+           job.organization_id
+           |> Ritmica.OrganizationJobs.args(:import_id, job.id)
+           |> Ritmica.Analytics.Worker.new()
+           |> Oban.insert() do
       {:ok, job}
     end
   end

@@ -141,7 +141,11 @@ defmodule Ritmica.Payments.Fiscal do
              amount_minor: amount,
              payload: payload
            }),
-         {:ok, _} <- if(automatic, do: Worker.enqueue(:receipt, receipt.id), else: {:ok, nil}) do
+         {:ok, _} <-
+           if(automatic,
+             do: Worker.enqueue(:receipt, receipt.id, attempt.organization_id, []),
+             else: {:ok, nil}
+           ) do
       {:ok, receipt}
     end
   end

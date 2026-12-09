@@ -25,7 +25,7 @@ defmodule Ritmica.Mail do
   @moduledoc "Encrypted system mail and transport for transactional email."
   import Ecto.Query
 
-  alias Ritmica.{EmailChallenges, EmailIdentity, Repo}
+  alias Ritmica.{EmailChallenges, EmailIdentity, OrganizationJobs, Repo}
   alias Ritmica.Mail.{Crypto, Postbox, SystemDelivery}
 
   @max_attempts 4
@@ -107,10 +107,27 @@ defmodule Ritmica.Mail do
   defp enqueue_jobs(nil, _), do: :ok
 
   defp enqueue_jobs(id, expires_at) do
-    with {:ok, _} <- Oban.insert(__MODULE__.Worker.new(%{delivery_id: id})),
+    args = OrganizationJobs.args(Repo.organization_id(), :delivery_id, id)
+
+    with :ok <- bind_legacy_delivery(Repo.organization_id(), id),
+         {:ok, _} <- Oban.insert(__MODULE__.Worker.new(args)),
          {:ok, _} <-
-           Oban.insert(__MODULE__.Expiry.new(%{delivery_id: id}, scheduled_at: expires_at)),
+           Oban.insert(__MODULE__.Expiry.new(args, scheduled_at: expires_at)),
          do: :ok
+  end
+
+  @doc false
+  def bind_legacy_delivery(nil, _), do: :ok
+
+  def bind_legacy_delivery(org, id) do
+    if is_nil(Repo.studio_id()) do
+      Repo.insert_all("legacy_email_delivery_routes", [%{organization_id: org, delivery_id: id}],
+        prefix: "platform",
+        on_conflict: :nothing
+      )
+    end
+
+    :ok
   end
 
   def cancel_challenges([]), do: :ok
@@ -137,22 +154,28 @@ defmodule Ritmica.Mail do
     :ok
   end
 
-  def process(id) do
-    case Repo.transact(fn -> claim(id) end) do
+  def process(id), do: process(legacy_organization(id), id)
+
+  def process(org, id) do
+    case OrganizationJobs.transaction(org, fn -> claim(id) end) do
       {:ok, {:send, delivery, envelope}} ->
-        delivery_result(
-          delivery,
+        outcome =
           deliver(
-            id,
+            delivery_key(delivery, org),
             envelope["address"],
             envelope["subject"],
             envelope["text"],
             envelope["html"]
           )
-        )
+
+        OrganizationJobs.transaction(org, fn -> {:ok, delivery_result(delivery, outcome)} end)
+        |> OrganizationJobs.result()
 
       {:ok, other} ->
         other
+
+      {:error, :organization_paused} ->
+        {:snooze, 60}
 
       {:error, _} ->
         {:error, :email_processing_failed}
@@ -258,7 +281,14 @@ defmodule Ritmica.Mail do
     :ok
   end
 
-  def expire(id) do
+  def expire(id), do: expire(legacy_organization(id), id)
+
+  def expire(org, id) do
+    OrganizationJobs.transaction(org, fn -> {:ok, expire_delivery(id)} end)
+    |> OrganizationJobs.result()
+  end
+
+  defp expire_delivery(id) do
     now = DateTime.utc_now()
 
     Repo.update_all(
@@ -277,7 +307,13 @@ defmodule Ritmica.Mail do
   def report_delivery(id, provider_id, status)
       when is_integer(id) and is_binary(provider_id) and provider_id != "" and
              status in ["delivered", "failed"] do
-    Repo.transact(fn ->
+    report_delivery({legacy_organization(id), id}, provider_id, status)
+  end
+
+  def report_delivery({org, id}, provider_id, status)
+      when is_integer(id) and is_binary(provider_id) and provider_id != "" and
+             status in ["delivered", "failed"] do
+    OrganizationJobs.transaction(org, fn ->
       query = from(d in SystemDelivery, where: d.id == ^id)
 
       delivery =
@@ -313,9 +349,29 @@ defmodule Ritmica.Mail do
     end)
   end
 
-  def message_id(id) when is_integer(id) do
-    key = Integer.to_string(id)
+  def delivery_key(delivery, org) do
+    case Ecto.get_meta(delivery, :prefix) do
+      "org_" <> _ when is_integer(org) -> {org, delivery.id}
+      _ -> delivery.id
+    end
+  end
 
+  defp legacy_organization(id) do
+    Repo.one(
+      from(r in "legacy_email_delivery_routes",
+        prefix: "platform",
+        where: r.delivery_id == ^id,
+        select: r.organization_id
+      )
+    )
+  end
+
+  def message_id(id) when is_integer(id), do: signed_message_id(Integer.to_string(id))
+
+  def message_id({org, id}) when is_integer(org) and is_integer(id),
+    do: signed_message_id("org-#{org}-#{id}")
+
+  defp signed_message_id(key) do
     signature =
       Crypto.digest("email:message-id", key) |> binary_part(0, 16) |> Base.encode16(case: :lower)
 
@@ -324,14 +380,29 @@ defmodule Ritmica.Mail do
 
   def from_message_id(value) do
     with true <- Crypto.configured?(),
-         [_, key] <- Regex.run(~r/\A<([0-9]{1,19})\.[a-f0-9]{32}@mail\.ritmica\.pro>\z/, value),
-         id = String.to_integer(key),
-         true <- id in 1..9_223_372_036_854_775_807,
-         true <- Plug.Crypto.secure_compare(message_id(id), value) do
-      {:ok, id}
+         [_, key] <-
+           Regex.run(
+             ~r/\A<((?:org-[0-9]{1,19}-)?[0-9]{1,19})\.[a-f0-9]{32}@mail\.ritmica\.pro>\z/,
+             value
+           ),
+         true <- Plug.Crypto.secure_compare(signed_message_id(key), value) do
+      case String.split(key, "-") do
+        ["org", org, id] ->
+          with {:ok, org_id} <- message_id_integer(org),
+               {:ok, delivery_id} <- message_id_integer(id),
+               do: {:ok, {org_id, delivery_id}}
+
+        [id] ->
+          message_id_integer(id)
+      end
     else
       _ -> nil
     end
+  end
+
+  defp message_id_integer(digits) do
+    id = String.to_integer(digits)
+    if id in 1..9_223_372_036_854_775_807, do: {:ok, id}
   end
 
   def mask(address) do
@@ -345,6 +416,11 @@ defmodule Ritmica.Mail do
     use Oban.Worker, queue: :notifications, max_attempts: 8
 
     @impl Oban.Worker
+    def perform(%Oban.Job{
+          args: %{"version" => 1, "organization_id" => org, "delivery_id" => id}
+        }),
+        do: Ritmica.Mail.process(org, id)
+
     def perform(%Oban.Job{args: %{"delivery_id" => id}}), do: Ritmica.Mail.process(id)
   end
 
@@ -352,6 +428,11 @@ defmodule Ritmica.Mail do
     use Oban.Worker, queue: :notifications, max_attempts: 4
 
     @impl Oban.Worker
+    def perform(%Oban.Job{
+          args: %{"version" => 1, "organization_id" => org, "delivery_id" => id}
+        }),
+        do: Ritmica.Mail.expire(org, id)
+
     def perform(%Oban.Job{args: %{"delivery_id" => id}}), do: Ritmica.Mail.expire(id)
   end
 end

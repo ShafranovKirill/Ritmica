@@ -3,6 +3,7 @@ defmodule Ritmica.Organizations.OnboardingCard do
   import Ecto.Changeset
 
   @primary_key {:organization_id, :id, autogenerate: false}
+  @schema_prefix "public"
   schema "onboarding_cards" do
     field(:contact_name, :string, redact: true)
     field(:phone, :string, redact: true)

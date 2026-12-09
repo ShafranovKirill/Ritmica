@@ -82,6 +82,7 @@ defmodule Ritmica.Scheduling.Calendar do
     {_, to} = bounds(last, branch)
     rule_days = Date.range(Date.add(first, -1), last)
     weekdays = rule_days |> Enum.map(&Date.day_of_week/1) |> Enum.uniq()
+    opts = [prefix: Ecto.get_meta(branch, :prefix)]
 
     rules =
       Repo.all(
@@ -90,7 +91,8 @@ defmodule Ritmica.Scheduling.Calendar do
             r.organization_id == ^branch.organization_id and r.branch_id == ^branch.id and
               r.performer_id in ^performers and
               ((r.day >= ^rule_days.first and r.day <= ^last) or r.weekday in ^weekdays)
-        )
+        ),
+        opts
       )
       |> Enum.group_by(& &1.performer_id)
 
@@ -108,7 +110,8 @@ defmodule Ritmica.Scheduling.Calendar do
                 type(^to, :utc_datetime_usec)
               ),
           select: {o.performer_id, o.starts_at, o.ends_at}
-        )
+        ),
+        opts
       )
       |> Enum.group_by(&elem(&1, 0), fn {_, starts, ends} -> {starts, ends} end)
 

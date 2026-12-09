@@ -1,7 +1,7 @@
 defmodule Ritmica.Payments.Transaction do
   @moduledoc "Organization lock and cash journal writes shared by payment commands."
 
-  alias Ritmica.{Access, Blocks, Repo}
+  alias Ritmica.{Access, Blocks, OrganizationStorage, Repo}
   alias Ritmica.Payments.CashEntry
 
   @write "FOR NO KEY UPDATE"
@@ -13,8 +13,10 @@ defmodule Ritmica.Payments.Transaction do
   end
 
   def transact(org, fun) do
-    Repo.transact(fn ->
-      with {:ok, _} <- Access.found(Blocks.lock_organization(org, @write)), do: fun.()
+    OrganizationStorage.for_organization(org, fn context ->
+      Repo.with_organization(context, fn ->
+        with {:ok, _} <- Access.found(Blocks.lock_organization(org, @write)), do: fun.()
+      end)
     end)
   end
 

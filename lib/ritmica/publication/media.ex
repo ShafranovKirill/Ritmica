@@ -41,27 +41,29 @@ defmodule Ritmica.Publication.Media do
   def upload(actor, org, form, kind, data) when kind in @kinds do
     with {:ok, _} <- Publication.preview(actor, org, form),
          {:ok, variants} <- process(kind, data) do
-      Ritmica.Audit.transact_as(:account, actor, fn ->
-        with {:ok, _} <- Publication.preview(actor, org, form),
-             {:ok, asset} <-
-               Repo.insert(
-                 struct!(
-                   __MODULE__,
-                   Map.merge(variants, %{form_id: form, kind: kind, original: data})
+      Ritmica.OrganizationStorage.run(org, fn ->
+        Ritmica.Audit.with_source(:account, actor, fn ->
+          with {:ok, _} <- Publication.preview(actor, org, form),
+               {:ok, asset} <-
+                 Repo.insert(
+                   struct!(
+                     __MODULE__,
+                     Map.merge(variants, %{form_id: form, kind: kind, original: data})
+                   ),
+                   log: false
                  ),
-                 log: false
-               ),
-             {:ok, _} <-
-               Ritmica.Audit.record(
-                 actor,
-                 org,
-                 "booking_media.uploaded",
-                 asset.id,
-                 nil,
-                 "booking_media"
-               ) do
-          {:ok, asset.id}
-        end
+               {:ok, _} <-
+                 Ritmica.Audit.record(
+                   actor,
+                   org,
+                   "booking_media.uploaded",
+                   asset.id,
+                   nil,
+                   "booking_media"
+                 ) do
+            {:ok, asset.id}
+          end
+        end)
       end)
     end
   end
@@ -128,10 +130,12 @@ defmodule Ritmica.Publication.Media do
   defp valid_frame?(_), do: false
 
   def private_variant(actor, org, form, id, variant) do
-    with {:ok, _} <- Publication.preview(actor, org, form),
-         {:ok, id} <- Ecto.UUID.cast(id),
+    with {:ok, id} <- Ecto.UUID.cast(id),
          {:ok, field} <- Map.fetch(@variants, variant) do
-      bytes(form, id, field)
+      Ritmica.OrganizationStorage.run(org, fn ->
+        with {:ok, _} <- Publication.preview(actor, org, form),
+             do: bytes(form, id, field)
+      end)
     else
       _ -> {:error, :not_found}
     end
@@ -196,10 +200,27 @@ defmodule Ritmica.Publication.Media do
         select: {p.organization_id, p.id, m.id}
       )
 
-    query
-    |> Repo.all()
+    prune_candidates(Repo.all(query), unattached, attached)
+
+    Repo.all(
+      from(r in "organization_routes",
+        prefix: "platform",
+        where: r.source == "studio" and r.state == "active",
+        select: r.organization_id
+      )
+    )
+    |> Enum.each(fn org ->
+      with {:ok, rows} <- Ritmica.OrganizationStorage.run(org, fn -> {:ok, Repo.all(query)} end),
+           do: prune_candidates(rows, unattached, attached)
+    end)
+
+    :ok
+  end
+
+  defp prune_candidates(candidates, unattached, attached) do
+    candidates
     |> Enum.each(fn {org, form, id} ->
-      Repo.transact(fn ->
+      Ritmica.OrganizationStorage.run(org, fn ->
         with {:ok, _} <- Organizations.lock(org) do
           draft = Repo.one(from(p in Page, where: p.id == ^form, select: p.draft))
           referenced = Enum.any?(@kinds, &(get_in(draft, ["theme", "media", &1, "id"]) == id))

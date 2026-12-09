@@ -18,6 +18,7 @@ defmodule Ritmica.Bookings do
     Access,
     Audit,
     Customers,
+    OrganizationStorage,
     Payments,
     Repo,
     Scheduling
@@ -62,7 +63,9 @@ defmodule Ritmica.Bookings do
         pass_id
       )
       when is_integer(actor) and is_integer(org) and is_integer(pass_id) do
-    Repo.transact(fn -> book_as(scope, org, key, customer_id, requests, {:pass, pass_id}) end)
+    OrganizationStorage.run(org, fn ->
+      book_as(scope, org, key, customer_id, requests, {:pass, pass_id})
+    end)
   end
 
   def book_weekly(actor, org, key, customer_id, %{branch_id: branch_id} = request, recurrence)
@@ -90,12 +93,14 @@ defmodule Ritmica.Bookings do
 
   def book_for_customer({:customer, account_id} = scope, org, key, customer_id, requests)
       when is_integer(account_id) and is_integer(org) do
-    Repo.transact(fn -> book_as(scope, org, key, customer_id, requests, :public_checkout) end)
+    OrganizationStorage.run(org, fn ->
+      book_as(scope, org, key, customer_id, requests, :public_checkout)
+    end)
   end
 
   def public_book(slug, key, contact, requests) when is_map(contact) do
-    Repo.transact(fn ->
-      with {:ok, org} <- Scope.public_organization(slug) do
+    with {:ok, org} <- Scope.public_organization(slug) do
+      OrganizationStorage.run(org.id, fn ->
         book_as(
           :guest,
           org.id,
@@ -104,14 +109,16 @@ defmodule Ritmica.Bookings do
           requests,
           :public_checkout
         )
-      end
-    end)
+      end)
+    end
   end
 
   @doc false
   def book_published_guest(org, key, contact, requests)
       when is_integer(org) and is_map(contact) do
-    Repo.transact(fn -> book_as(:guest, org, key, contact, requests, :public_checkout) end)
+    OrganizationStorage.run(org, fn ->
+      book_as(:guest, org, key, contact, requests, :public_checkout)
+    end)
   end
 
   @doc false
@@ -119,7 +126,7 @@ defmodule Ritmica.Bookings do
       when is_integer(account_id) and is_map(contact) and (is_nil(pass_id) or is_integer(pass_id)) do
     funding = if pass_id, do: {:pass, pass_id}, else: :public_checkout
 
-    Repo.transact(fn ->
+    OrganizationStorage.run(org, fn ->
       book_as({:customer, account_id}, org, key, {:contact, contact}, requests, funding)
     end)
   end

@@ -68,7 +68,27 @@ defmodule Ritmica.PublicBooking do
     end
   end
 
-  def availability(slug, %{"view" => "groups"} = filters) do
+  def availability(form, filters) when is_map(filters) do
+    with {:ok, scoped} <- pin_requested_branch(form, filters),
+         do: availability_in_form(form, scoped)
+  end
+
+  def availability(_, _), do: {:error, :invalid_selection}
+
+  defp pin_requested_branch(form, filters) do
+    case PublishedForm.reference(form) do
+      {_, {:branch, _, branch}, _} ->
+        case Ecto.Type.cast(:id, Map.get(filters, "branch_id", branch)) do
+          {:ok, ^branch} -> {:ok, Map.put(filters, "branch_id", Integer.to_string(branch))}
+          _ -> {:error, :invalid_selection}
+        end
+
+      _ ->
+        {:ok, filters}
+    end
+  end
+
+  defp availability_in_form(slug, %{"view" => "groups"} = filters) do
     PublishedForm.with_version(slug, fn org, page, version ->
       with true <- :group_classes in org.enabled_blocks do
         with {:ok, week} <- group_week(org.id, org.slug, version.content, filters) do
@@ -88,8 +108,8 @@ defmodule Ritmica.PublicBooking do
     end)
   end
 
-  def availability(slug, %{"view" => view} = filters)
-      when view in ["week", "time", "matches", "nearby"] do
+  defp availability_in_form(slug, %{"view" => view} = filters)
+       when view in ["week", "time", "matches", "nearby"] do
     PublishedForm.with_version(slug, fn org, page, version ->
       with true <- ConditionalPaths.individual?(version.content),
            {:ok, result} <- read_week(org.id, org.slug, version.content, filters) do
@@ -123,7 +143,7 @@ defmodule Ritmica.PublicBooking do
     end)
   end
 
-  def availability(slug, %{"date" => date} = filters) when is_binary(date) do
+  defp availability_in_form(slug, %{"date" => date} = filters) when is_binary(date) do
     Publication.with_form(slug, fn org, _, content ->
       with {:ok, id} <- id(filters["branch_id"]),
            {:ok, service} <- id(filters["service_id"]),
@@ -157,7 +177,7 @@ defmodule Ritmica.PublicBooking do
     end)
   end
 
-  def availability(_, _), do: {:error, :invalid_selection}
+  defp availability_in_form(_, _), do: {:error, :invalid_selection}
 
   defp read_week(org, slug, content, %{"view" => view} = filters) do
     classic = content["form_type"] == "classic"
@@ -385,8 +405,18 @@ defmodule Ritmica.PublicBooking do
     own(
       slug,
       token,
-      fn scope, org, customer, _ ->
-        Journal.own_history(scope, org.id, customer.id)
+      fn scope, org, customer, content ->
+        case Journal.own_history(scope, org.id, customer.id) do
+          {:ok, rows} ->
+            if is_list(content["branch_ids"]) and length(content["branch_ids"]) == 1 do
+              {:ok, Enum.filter(rows, &(&1.branch_id == hd(content["branch_ids"])))}
+            else
+              {:ok, rows}
+            end
+
+          error ->
+            error
+        end
       end,
       allow_empty: true
     )
@@ -394,8 +424,18 @@ defmodule Ritmica.PublicBooking do
 
   def cancel(slug, token, key, booking, reason) do
     with {:ok, booking} <- id(booking) do
-      own(slug, token, fn scope, org, _, _ ->
-        Bookings.cancel_own(scope, org.id, key, booking, reason)
+      own(slug, token, fn scope, org, customer, content ->
+        with %Booking{branch_id: branch_id} <-
+               Repo.get_by(Booking,
+                 organization_id: org.id,
+                 customer_id: customer.id,
+                 id: booking
+               ),
+             true <- PublishedForm.branch?(content, branch_id) do
+          Bookings.cancel_own(scope, org.id, key, booking, reason)
+        else
+          _ -> {:error, :not_found}
+        end
       end)
     end
   end
@@ -403,10 +443,20 @@ defmodule Ritmica.PublicBooking do
   def reschedule(slug, token, key, booking, attrs) do
     with {:ok, booking} <- id(booking),
          {:ok, request} <- request(attrs) do
-      own(slug, token, fn scope, org, _, content ->
-        with :ok <- branches_allowed(content, [request]),
-             :ok <- valid_reschedule(org, content, [request]),
-             do: Bookings.reschedule_own(scope, org.id, key, booking, request)
+      own(slug, token, fn scope, org, customer, content ->
+        with %Booking{branch_id: source_branch} <-
+               Repo.get_by(Booking,
+                 organization_id: org.id,
+                 customer_id: customer.id,
+                 id: booking
+               ),
+             true <- PublishedForm.branch?(content, source_branch),
+             :ok <- branches_allowed(content, [request]),
+             :ok <- valid_reschedule(org, content, [request]) do
+          Bookings.reschedule_own(scope, org.id, key, booking, request)
+        else
+          _ -> {:error, :not_found}
+        end
       end)
     end
   end

@@ -90,6 +90,11 @@ defmodule Ritmica.Notifications do
     def timeout(_job), do: :timer.seconds(15)
 
     @impl Oban.Worker
+    def perform(%Oban.Job{
+          args: %{"version" => 1, "organization_id" => org, "delivery_id" => id}
+        }),
+        do: Ritmica.Notifications.DeliveryAttempt.process(org, id)
+
     def perform(%Oban.Job{args: %{"delivery_id" => id}}),
       do: Ritmica.Notifications.DeliveryAttempt.process(id)
   end

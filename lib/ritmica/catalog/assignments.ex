@@ -69,15 +69,17 @@ defmodule Ritmica.Catalog.Assignments do
   defp permission(:performer), do: :manage
 
   def assign_performer(actor, org, branch_id, performer_id) do
-    Access.run(actor, org, :manage, fn member ->
-      with {:ok, branch} <- lock_branch(member, branch_id),
-           {:ok, performer} <- record(org, :performer, performer_id, true) do
+    Ritmica.OrganizationStorage.for_account(actor, org, :manage, fn context, member ->
+      opts = [prefix: Ritmica.OrganizationStorage.prefix(context)]
+
+      with {:ok, branch} <- lock_branch(member, branch_id, opts),
+           {:ok, performer} <- record(org, :performer, performer_id, true, opts) do
         row = %{organization_id: org, branch_id: branch.id, performer_id: performer.id}
 
-        if assigned?(org, :performer, performer.id, branch.id) do
+        if assigned?(org, :performer, performer.id, branch.id, opts) do
           {:ok, row}
         else
-          with :ok <- write(actor, org, :performer, performer.id, branch.id, true),
+          with :ok <- write(actor, org, :performer, performer.id, branch.id, true, opts),
                {:ok, _} <- touch(%{record: performer, add: [branch.id], remove: []}),
                do: {:ok, row}
         end
@@ -85,28 +87,30 @@ defmodule Ritmica.Catalog.Assignments do
     end)
   end
 
-  def lock_branch(member, branch_id),
-    do: Ritmica.Scheduling.Scope.branch(member, member.organization_id, branch_id, :write)
+  def lock_branch(member, branch_id, opts \\ []),
+    do: Ritmica.Scheduling.Scope.branch(member, member.organization_id, branch_id, :write, opts)
 
-  def assigned?(org, kind, id, branch) do
+  def assigned?(org, kind, id, branch, opts \\ []) do
     {table, key, _} = scope(kind)
 
     Repo.exists?(
-      where(rows(table, key, org, id), [a], a.branch_id == ^branch and a.active == true)
+      where(rows(table, key, org, id), [a], a.branch_id == ^branch and a.active == true),
+      opts
     )
   end
 
   # Keep the existing programmatic offering upsert usable for imports and seeds.
   # An explicit withdrawal always wins. The workplace editor requires prior assignment.
-  def assign_legacy_service(actor, org, service_id, branch_id) do
-    with {:ok, service} <- record(org, :service, service_id, true),
+  def assign_legacy_service(actor, org, service_id, branch_id, opts \\ []) do
+    with {:ok, service} <- record(org, :service, service_id, true, opts),
          :ok <- local_assignment(service, branch_id),
          :ok <- category_targets(service, [branch_id]) do
       case Repo.one(
              from(a in rows("service_branches", :service_id, org, service_id),
                where: a.branch_id == ^branch_id,
                select: a.active
-             )
+             ),
+             opts
            ) do
         true ->
           :ok
@@ -115,15 +119,15 @@ defmodule Ritmica.Catalog.Assignments do
           {:error, :not_found}
 
         nil ->
-          with :ok <- write(actor, org, :service, service_id, branch_id, true),
+          with :ok <- write(actor, org, :service, service_id, branch_id, true, opts),
                {:ok, _} <- touch(%{record: service, add: [branch_id], remove: []}),
                do: :ok
       end
     end
   end
 
-  defp category_targets(%Service{category_id: id}, selected) when not is_nil(id) do
-    case Repo.get!(Ritmica.Catalog.Category, id).branch_ids do
+  defp category_targets(%Service{category_id: id} = service, selected) when not is_nil(id) do
+    case Repo.get!(Ritmica.Catalog.Category, id, prefix: Ecto.get_meta(service, :prefix)).branch_ids do
       [] -> :ok
       ids -> if Enum.all?(selected, &(&1 in ids)), do: :ok, else: {:error, :invalid_selection}
     end
@@ -230,14 +234,16 @@ defmodule Ritmica.Catalog.Assignments do
     end
   end
 
-  defp record(org, kind, id, lock?) when is_integer(id) do
+  defp record(org, kind, id, lock?, opts \\ [])
+
+  defp record(org, kind, id, lock?, opts) when is_integer(id) do
     {_, _, schema} = scope(kind)
     query = from(r in schema, where: r.organization_id == ^org and r.id == ^id)
     query = if lock?, do: lock(query, "FOR NO KEY UPDATE"), else: query
-    Access.found(Repo.one(query))
+    Access.found(Repo.one(query, opts))
   end
 
-  defp record(_, _, _, _), do: {:error, :not_found}
+  defp record(_, _, _, _, _), do: {:error, :not_found}
 
   defp rows(table, key, org, id) do
     from(a in table, where: a.organization_id == ^org and field(a, ^key) == ^id)
@@ -296,13 +302,17 @@ defmodule Ritmica.Catalog.Assignments do
     end)
   end
 
-  defp write(actor, org, kind, id, branch, active) do
+  defp write(actor, org, kind, id, branch, active, opts \\ []) do
     {table, key, _} = scope(kind)
     row = %{key => id, organization_id: org, branch_id: branch, active: active}
 
-    Repo.insert_all(table, [row],
-      conflict_target: [:organization_id, key, :branch_id],
-      on_conflict: {:replace, [:active]}
+    Repo.insert_all(
+      table,
+      [row],
+      Keyword.merge(opts,
+        conflict_target: [:organization_id, key, :branch_id],
+        on_conflict: {:replace, [:active]}
+      )
     )
 
     unless active do
@@ -313,12 +323,12 @@ defmodule Ritmica.Catalog.Assignments do
               o.public
         )
 
-      Repo.update_all(query, set: [public: false, updated_at: DateTime.utc_now()])
+      Repo.update_all(query, [set: [public: false, updated_at: DateTime.utc_now()]], opts)
     end
 
     action = if active, do: "branch_assigned", else: "branch_withdrawn"
 
-    with {:ok, _} <- Audit.record(actor, org, "#{kind}.#{action}", id, branch), do: :ok
+    with {:ok, _} <- Audit.record(actor, org, "#{kind}.#{action}", id, branch, nil, opts), do: :ok
   end
 
   defp touch(%{record: record, add: [], remove: []}), do: {:ok, record}

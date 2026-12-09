@@ -3,7 +3,7 @@ defmodule Ritmica.EmailIdentity do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{ClientLogin, EmailAudit, EmailChallenges, Identity, Mail, Repo}
+  alias Ritmica.{ClientLogin, EmailAudit, EmailChallenges, Identity, Mail, OrganizationJobs, Repo}
   alias Ritmica.ClientLogin.Credential
   alias Ritmica.Identity.{Account, Invitation}
   alias Ritmica.Mail.Crypto
@@ -12,6 +12,7 @@ defmodule Ritmica.EmailIdentity do
     @moduledoc false
     use Ecto.Schema
 
+    @schema_prefix "public"
     schema "client_email_credentials" do
       field(:account_id, :id)
       field(:address, :string, redact: true)
@@ -494,7 +495,12 @@ defmodule Ritmica.EmailIdentity do
                    operation: id
                  )
                ),
-             {:ok, _} <- Oban.insert(__MODULE__.Expiry.new(%{id: id}, scheduled_at: expires_at)) do
+             {:ok, _} <-
+               Oban.insert(
+                 __MODULE__.Expiry.new(OrganizationJobs.args(flow.organization_id, :id, id),
+                   scheduled_at: expires_at
+                 )
+               ) do
           {:ok, operation}
         end
     end
@@ -660,12 +666,35 @@ defmodule Ritmica.EmailIdentity do
     use Oban.Worker, queue: :notifications
 
     @impl Oban.Worker
+    def perform(%Oban.Job{args: %{"version" => 1, "organization_id" => org, "id" => id}}),
+      do: expire(org, id)
+
     def perform(%Oban.Job{args: %{"id" => id}}) do
-      now = DateTime.utc_now()
+      org =
+        Repo.one(
+          from(r in Replacement,
+            join: f in Ritmica.ClientLogin.Flow,
+            on: r.flow_id == f.id,
+            where: r.operation == ^id,
+            select: f.organization_id
+          ),
+          prefix: "public"
+        )
 
-      Repo.delete_all(from(r in Replacement, where: r.operation == ^id and r.expires_at <= ^now))
+      if org, do: expire(org, id), else: :ok
+    end
 
-      :ok
+    defp expire(org, id) do
+      OrganizationJobs.transaction(org, fn ->
+        now = DateTime.utc_now()
+
+        Repo.delete_all(
+          from(r in Replacement, where: r.operation == ^id and r.expires_at <= ^now)
+        )
+
+        {:ok, :ok}
+      end)
+      |> OrganizationJobs.result()
     end
   end
 end

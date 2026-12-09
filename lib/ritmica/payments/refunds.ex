@@ -237,7 +237,8 @@ defmodule Ritmica.Payments.Refunds do
           if attempt.kind == :cash do
             succeed(refund, attempt)
           else
-            with {:ok, _} <- Worker.enqueue(:refund, refund.id), do: {:ok, refund}
+            with {:ok, _} <- Worker.enqueue(:refund, refund.id, attempt.organization_id, []),
+                 do: {:ok, refund}
           end
         end
 
@@ -455,14 +456,15 @@ defmodule Ritmica.Payments.Refunds do
 
   defp supersede(_, _, _), do: :ok
 
-  def allocation(booking_id) do
+  def allocation(booking_id, opts \\ []) do
     Repo.one(
       from(s in Share,
         join: a in Attempt,
         on: a.id == s.attempt_id,
         where: s.booking_id == ^booking_id and s.active,
         select: {s, a}
-      )
+      ),
+      opts
     )
   end
 

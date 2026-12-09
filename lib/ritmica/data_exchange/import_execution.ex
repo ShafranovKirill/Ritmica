@@ -3,21 +3,36 @@ defmodule Ritmica.DataExchange.ImportExecution do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Bookings, Customers, DataExchange, Repo}
+  alias Ritmica.{Bookings, Customers, DataExchange, OrganizationJobs, Repo}
   alias Ritmica.DataExchange.Spreadsheet
   import Ritmica.DataExchange.Policy, only: [authorize: 5]
 
   @doc false
   def process(id) do
-    case Repo.get(DataExchange, id) do
-      %{operation: :import, result: %{"status" => "pending"}} = file ->
+    case Repo.get(DataExchange, id, prefix: "public") do
+      %{organization_id: org} -> process(org, id)
+      nil -> :ok
+    end
+  end
+
+  def process(org, id) do
+    loaded =
+      OrganizationJobs.transaction(org, fn ->
+        {:ok, Repo.get_by(DataExchange, id: id, organization_id: org, operation: :import)}
+      end)
+
+    case loaded do
+      {:ok, %{result: %{"status" => "pending"}} = file} ->
         case Spreadsheet.read_rows(file.kind, file.content) do
           {:ok, rows} -> process_rows(file, rows)
           {:error, _} -> finish(file, "invalid_workbook")
         end
 
-      _ ->
+      {:ok, _} ->
         :ok
+
+      other ->
+        OrganizationJobs.result(other)
     end
   end
 
@@ -43,7 +58,7 @@ defmodule Ritmica.DataExchange.ImportExecution do
         {:cancel, :import_access_revoked}
 
       error ->
-        error
+        OrganizationJobs.result(error)
     end
   end
 

@@ -21,6 +21,7 @@ defmodule Ritmica.Organizations.Onboarding do
   @fields ~w(subdomain name branch_name time_zone branch_address contact_name phone email internal_note position secondary_contact preferred_channel owner_name owner_email blocks)
   @blocks Map.new(Organization.block_keys(), &{Atom.to_string(&1), &1})
 
+  @schema_prefix "public"
   schema "onboarding_drafts" do
     field(:step, :integer, default: 1)
     field(:data, :map, redact: true, default: %{})

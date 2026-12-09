@@ -199,7 +199,7 @@ defmodule Ritmica.Campaigns do
             )
           )
 
-        enqueue(ids)
+        enqueue(org, ids)
       end
     end)
   end
@@ -241,16 +241,18 @@ defmodule Ritmica.Campaigns do
                  end),
                  returning: [:id, :status]
                ),
-             {:ok, _} <- enqueue(for(row <- rows, row.status == :pending, do: row.id)),
+             {:ok, _} <- enqueue(org, for(row <- rows, row.status == :pending, do: row.id)),
              {:ok, _} <- Audit.record(actor, org, "campaign.started", campaign.id) do
           {:ok, campaign.id}
         end
     end
   end
 
-  defp enqueue(ids) do
+  defp enqueue(org, ids) do
     Enum.reduce_while(ids, {:ok, 0}, fn id, {:ok, count} ->
-      case %{recipient_id: id} |> Ritmica.Campaigns.Worker.new() |> Oban.insert() do
+      args = Ritmica.OrganizationJobs.args(org, :recipient_id, id)
+
+      case args |> Ritmica.Campaigns.Worker.new() |> Oban.insert() do
         {:ok, _} -> {:cont, {:ok, count + 1}}
         error -> {:halt, error}
       end
@@ -259,7 +261,14 @@ defmodule Ritmica.Campaigns do
 
   @doc false
   def process(id) do
-    case Repo.transact(fn ->
+    case Repo.get(Recipient, id, prefix: "public") do
+      %{organization_id: org} -> process(org, id)
+      nil -> :ok
+    end
+  end
+
+  def process(org, id) do
+    case Ritmica.OrganizationJobs.transaction(org, fn ->
            case locked(id) do
              %Recipient{status: :pending} = row ->
                save(row, :sending, nil, :send)
@@ -276,9 +285,17 @@ defmodule Ritmica.Campaigns do
                {:ok, :ok}
            end
          end) do
-      {:ok, :send} -> Repo.transact(fn -> deliver(locked(id)) end) |> unwrap()
-      {:ok, :poll} -> Repo.transact(fn -> reconcile(locked(id)) end) |> unwrap()
-      result -> unwrap(result)
+      {:ok, :send} ->
+        Ritmica.OrganizationJobs.transaction(org, fn -> deliver(locked(id)) end) |> unwrap()
+
+      {:ok, :poll} ->
+        Ritmica.OrganizationJobs.transaction(org, fn -> reconcile(locked(id)) end) |> unwrap()
+
+      {:error, :organization_paused} ->
+        {:snooze, 60}
+
+      result ->
+        unwrap(result)
     end
   end
 
@@ -372,6 +389,7 @@ defmodule Ritmica.Campaigns do
   end
 
   defp unwrap({:ok, result}), do: result
+  defp unwrap({:error, :organization_paused}), do: {:snooze, 60}
   defp unwrap(error), do: error
 
   defmodule Worker do
@@ -381,6 +399,11 @@ defmodule Ritmica.Campaigns do
     def timeout(_), do: :timer.seconds(15)
 
     @impl Oban.Worker
+    def perform(%Oban.Job{
+          args: %{"version" => 1, "organization_id" => org, "recipient_id" => id}
+        }),
+        do: Ritmica.Campaigns.process(org, id)
+
     def perform(%Oban.Job{args: %{"recipient_id" => id}}), do: Ritmica.Campaigns.process(id)
   end
 end

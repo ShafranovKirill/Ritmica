@@ -16,7 +16,8 @@ defmodule Ritmica.PaymentsTest do
     Publication,
     Registries,
     Repo,
-    ShiftCancellations
+    ShiftCancellations,
+    SiteAddresses
   }
 
   alias Ritmica.Payments.{
@@ -26,17 +27,20 @@ defmodule Ritmica.PaymentsTest do
     Decision,
     Fiscal,
     Inbox,
+    Policy,
     Pass,
     Receipt,
+    Route,
     Refund,
     Refunds,
     Share,
+    Store,
     Visit,
     Worker,
     YooKassa
   }
 
-  alias Ritmica.Scheduling.{Booking, Event}
+  alias Ritmica.Scheduling.{Booking, Event, Journal}
 
   defmodule Provider do
     @behaviour Ritmica.Payments.Provider
@@ -68,6 +72,211 @@ defmodule Ritmica.PaymentsTest do
     %{s: s, trainer: trainer, store: store}
   end
 
+  test "payment callbacks resolve colliding local IDs to the originating studio" do
+    first = schema_payment_studio("payment-schema-first")
+    second = schema_payment_studio("payment-schema-second")
+
+    assert first.branch.id == second.branch.id
+    assert first.service.id == second.service.id
+    assert first.customer.id == second.customer.id
+
+    first_trainer = performer(first)
+    second_trainer = performer(second)
+    offer(second, second_trainer, second.branch, %{price_minor: 270_000, public: true})
+    shift(first, first_trainer)
+    shift(second, second_trainer)
+
+    {:ok, first_store} = register(first, "551")
+    {:ok, second_store} = register(second, "552")
+    activate(%{s: first, store: first_store})
+    activate(%{s: second, store: second_store})
+    assert first_store.id == second_store.id
+    assert Repo.get!(Store, first_store.id, prefix: "org_#{first.org.id}").active
+
+    assert Repo.get_by!(
+             Policy,
+             [organization_id: first.org.id, service_id: first.service.id],
+             prefix: "org_#{first.org.id}"
+           ).store_id == first_store.id
+
+    first_checkout = checkout_on_branch(first, first_trainer)
+    second_checkout = checkout_on_branch(second, second_trainer)
+
+    first_attempt = get_attempt(first_checkout, "org_#{first.org.id}")
+    second_attempt = get_attempt(second_checkout, "org_#{second.org.id}")
+    assert first_attempt.id == second_attempt.id
+    assert first_attempt.store_id == second_attempt.store_id
+    refute first_attempt.reference == second_attempt.reference
+
+    assert {:ok, %{status: :pending, amount_minor: 150_000}} =
+             Payments.status(first_attempt.reference)
+
+    assert {:ok, %{status: :pending, amount_minor: 270_000}} =
+             Payments.status(second_attempt.reference)
+
+    first_payload = success(first_attempt, first_store)
+    second_payload = success(second_attempt, second_store)
+    first_external_id = "pay-#{first_attempt.id}"
+    second_external_id = "pay-#{second_attempt.id}"
+
+    Process.put(:provider, fn
+      {:fetch, :payment, %{account_ref: "551"}, ^first_external_id} ->
+        {:ok, first_payload}
+
+      {:fetch, :payment, %{account_ref: "552"}, ^second_external_id} ->
+        {:ok, second_payload}
+
+      {:create, :refund, %{account_ref: "551", id: store_id}, _, data} ->
+        assert store_id == first_store.id
+
+        {:ok,
+         %{
+           "id" => "refund-original-store",
+           "payment_id" => data["payment_id"],
+           "status" => "succeeded",
+           "amount" => data["amount"],
+           "metadata" => data["metadata"]
+         }}
+    end)
+
+    assert {:ok, _} = Payments.webhook(first_store.webhook_token, event(first_payload))
+    assert {:ok, :duplicate} = Payments.webhook(first_store.webhook_token, event(first_payload))
+    assert {:ok, _} = Payments.webhook(second_store.webhook_token, event(second_payload))
+
+    first_inbox = Repo.get_by!(Inbox, organization_id: first.org.id, store_id: first_store.id)
+    second_inbox = Repo.get_by!(Inbox, organization_id: second.org.id, store_id: second_store.id)
+    assert first_inbox.external_id == second_inbox.external_id
+
+    first_job =
+      Enum.find(
+        queued_jobs("inbox", first_inbox.id),
+        &(&1.args["organization_id"] == first.org.id)
+      )
+
+    second_job =
+      Enum.find(
+        queued_jobs("inbox", second_inbox.id),
+        &(&1.args["organization_id"] == second.org.id)
+      )
+
+    assert :ok = Worker.perform(first_job)
+    assert :ok = Worker.perform(second_job)
+
+    assert {:ok, %{status: :succeeded, amount_minor: 150_000, booking_ids: [booking_id]}} =
+             Payments.status(first_attempt.reference)
+
+    assert {:ok, %{status: :succeeded, amount_minor: 270_000, booking_ids: [second_booking_id]}} =
+             Payments.status(second_attempt.reference)
+
+    assert booking_id == second_booking_id
+
+    for {studio, amount} <- [{first, 150_000}, {second, 270_000}] do
+      assert {:ok, [%{booking: booking}]} =
+               Journal.list(studio.owner.id, studio.org.id, studio.branch.id, studio.day, :list)
+
+      assert booking.organization_id == studio.org.id
+      assert booking.id == booking_id
+      assert booking.price_minor == amount
+    end
+
+    {:ok, replacement} = register(first, "553")
+
+    assert {:ok, _} =
+             Payments.set_store_active(first.operator.id, first.org.id, replacement.id, true)
+
+    assert %Attempt{store_id: original_store_id} =
+             Repo.get!(Attempt, first_attempt.id, prefix: "org_#{first.org.id}")
+
+    assert original_store_id == first_store.id
+
+    assert {:ok, refund} =
+             Ritmica.Payments.Refunds.decide(
+               first.owner.id,
+               first.org.id,
+               "partial-refund-original-store",
+               booking_id,
+               10_000,
+               "partial refund"
+             )
+
+    [refund_job] = queued_jobs("refund", refund.id)
+    assert :ok = Worker.perform(refund_job)
+
+    assert Repo.get!(Ritmica.Payments.Refund, refund.id, prefix: "org_#{first.org.id}").status ==
+             :succeeded
+  end
+
+  test "replacing the active store keeps old webhooks and partial refunds on the original store",
+       %{s: s, trainer: trainer, store: first} = ctx do
+    activate(ctx)
+    [original, sibling, next] = class_requests(s, trainer)
+    assert {:ok, checkout} = public(s, "before-store-replacement", [original, sibling])
+    original_attempt = get_attempt(checkout)
+    assert original_attempt.store_id == first.id
+
+    assert {:ok, replacement} = register(s, "145")
+    assert {:ok, _} = Payments.change_store_active(s.owner.id, s.org.id, replacement.id, true)
+    assert [%Store{id: active_id}] = Repo.all(from(store in Store, where: store.active))
+    assert active_id == replacement.id
+    refute Repo.reload!(first).active
+    assert [%Policy{store_id: ^active_id}] = Repo.all(Policy)
+
+    assert {:error, changeset} =
+             first
+             |> Ecto.Changeset.change(active: true)
+             |> Ecto.Changeset.unique_constraint(:active, name: :payment_stores_one_active)
+             |> Repo.update(mode: :savepoint)
+
+    assert Keyword.has_key?(changeset.errors, :active)
+    assert {:ok, checkout} = public(s, "after-store-replacement", [next])
+    assert get_attempt(checkout).store_id == replacement.id
+
+    old_token = first.webhook_token
+    payload = success(original_attempt, first)
+
+    Process.put(:provider, fn
+      {:fetch, :payment, %{webhook_token: ^old_token}, _external} -> {:ok, payload}
+    end)
+
+    assert webhook(old_token, payload).status == 200
+    assert :ok = job(:inbox, Repo.one!(Inbox).id)
+    assert %{status: :succeeded, store_id: original_store_id} = Repo.reload!(original_attempt)
+    assert original_store_id == first.id
+
+    [canceled, remaining] = Payments.shares(original_attempt)
+
+    assert {:ok, [_]} =
+             Bookings.cancel(
+               s.owner.id,
+               s.org.id,
+               "cancel-after-store-change",
+               canceled.booking_id,
+               "studio"
+             )
+
+    refund = Repo.one!(Refund)
+    assert refund.amount_minor == canceled.amount_minor
+    assert Repo.get!(Booking, remaining.booking_id).status == :confirmed
+
+    Process.put(:provider, fn
+      {:create, :refund, %{id: ^original_store_id}, key, data} ->
+        assert key == refund.reference
+        assert data["amount"] == YooKassa.amount(canceled.amount_minor, "RUB")
+
+        {:ok,
+         %{
+           "id" => "refund-after-store-change",
+           "payment_id" => data["payment_id"],
+           "status" => "succeeded",
+           "amount" => data["amount"],
+           "metadata" => data["metadata"]
+         }}
+    end)
+
+    assert :ok = job(:refund, refund.id)
+    assert Repo.reload!(refund).status == :succeeded
+  end
+
   test "inactive admission, exact shares, webhook before create response, wrong store and amount, block disable",
        ctx do
     %{s: s, trainer: trainer, store: store} = ctx
@@ -81,6 +290,16 @@ defmodule Ritmica.PaymentsTest do
     assert checkout.status == :pending
     assert {:ok, ^checkout} = public(s, "three", requests)
     attempt = get_attempt(checkout)
+
+    assert %Route{
+             organization_id: organization_id,
+             attempt_id: attempt_id,
+             store_id: store_id
+           } = Repo.get!(Route, attempt.reference)
+
+    assert organization_id == s.org.id
+    assert attempt_id == attempt.id
+    assert store_id == store.id
     shares = Payments.shares(attempt)
     assert length(shares) == 3
     assert Enum.sum(Enum.map(shares, & &1.amount_minor)) == attempt.amount_minor
@@ -918,6 +1137,100 @@ defmodule Ritmica.PaymentsTest do
     })
   end
 
+  defp schema_payment_studio(slug) do
+    legacy = studio(slug)
+    assert {:ok, 1} = Ritmica.OrganizationSchema.create(legacy.org.id)
+
+    Repo.update_all(
+      from(route in "organization_routes",
+        prefix: "platform",
+        where: route.organization_id == ^legacy.org.id
+      ),
+      set: [source: "studio"]
+    )
+
+    {:ok, branch} =
+      Organizations.create_branch(legacy.owner.id, legacy.org.id, %{
+        name: "Studio branch",
+        time_zone: "Europe/Moscow"
+      })
+
+    {:ok, category} =
+      Ritmica.Catalog.create_category(legacy.owner.id, legacy.org.id, %{name: "Movement"})
+
+    {:ok, service} =
+      Ritmica.Catalog.create_service(legacy.owner.id, legacy.org.id, %{
+        name: "Pilates",
+        category_id: category.id,
+        duration_minutes: 30,
+        buffer_before_minutes: 15,
+        buffer_after_minutes: 15
+      })
+
+    {:ok, customer} =
+      Customers.create(legacy.owner.id, legacy.org.id, branch.id, %{
+        name: "Local client",
+        phone: "+79991234568"
+      })
+
+    day = Date.add(Ritmica.Scheduling.Calendar.local_date(DateTime.utc_now(), branch), 7)
+    studio = %{legacy | branch: branch, service: service, customer: customer, day: day}
+
+    assert {:ok, _} =
+             Organizations.set_blocks(studio.operator.id, studio.org.id, [
+               :online_booking,
+               :payments
+             ])
+
+    assert {:ok, _} = Organizations.set_catalog_public(studio.operator.id, studio.org.id, true)
+    studio
+  end
+
+  defp checkout_on_branch(studio, trainer) do
+    assert {:ok, _} =
+             Publication.save_draft(studio.owner.id, studio.org.id, %{
+               "branch_ids" => [studio.branch.id]
+             })
+
+    assert {:ok, _} =
+             Ritmica.TestFixtures.publish_site(studio.operator, studio.owner, studio.org)
+
+    host = studio.org.slug <> "." <> SiteAddresses.public_domain()
+    path = SiteAddresses.branch_path(studio.org.id, studio.branch.id)
+    branch_id = studio.branch.id
+
+    assert %{"data" => %{"preselection" => %{"branch_id" => ^branch_id}}} =
+             conn(:get, "/#{path}")
+             |> Map.put(:host, host)
+             |> RitmicaWeb.Endpoint.call([])
+             |> Phoenix.ConnTest.json_response(200)
+
+    request =
+      conn(:post, "/#{path}/bookings", %{
+        "name" => "Guest",
+        "phone" => "+79999991234",
+        "requests" => [
+          %{
+            "branch_id" => branch_id,
+            "service_id" => studio.service.id,
+            "performer_id" => trainer.id,
+            "starts_at" => DateTime.to_iso8601(moment(studio, ~T[10:00:00]))
+          }
+        ]
+      })
+      |> Map.put(:host, host)
+      |> Plug.Conn.put_req_header("idempotency-key", "same-checkout-key")
+
+    assert %{"data" => %{"status" => "pending", "payment_reference" => reference}} =
+             response =
+             request |> RitmicaWeb.Endpoint.call([]) |> Phoenix.ConnTest.json_response(200)
+
+    assert response ==
+             request |> RitmicaWeb.Endpoint.call([]) |> Phoenix.ConnTest.json_response(200)
+
+    %{payment_reference: reference}
+  end
+
   defp activate(%{s: s, store: store}) do
     assert {:ok, _} = Payments.set_store_active(s.operator.id, s.org.id, store.id, true)
 
@@ -934,18 +1247,18 @@ defmodule Ritmica.PaymentsTest do
   defp public(s, key, requests),
     do: Bookings.public_book(s.org.slug, key, %{name: "Guest", phone: "+79999991234"}, requests)
 
-  defp get_attempt(checkout), do: Repo.get_by!(Attempt, reference: checkout.payment_reference)
+  defp get_attempt(checkout, prefix \\ "public"),
+    do: Repo.get_by!(Attempt, [reference: checkout.payment_reference], prefix: prefix)
 
   defp job(kind, id),
     do: Worker.perform(%Oban.Job{args: %{"kind" => Atom.to_string(kind), "id" => id}})
 
   defp queued_jobs(kind, id) do
-    args = %{"kind" => kind, "id" => id}
-
     Repo.all(
       from(j in Oban.Job,
         where:
-          j.worker == "Ritmica.Payments.Worker" and j.queue == "payments" and j.args == ^args,
+          j.worker == "Ritmica.Payments.Worker" and j.queue == "payments" and
+            fragment("?->>'kind' = ? AND ?->>'id' = ?", j.args, ^kind, j.args, ^to_string(id)),
         order_by: j.id
       )
     )

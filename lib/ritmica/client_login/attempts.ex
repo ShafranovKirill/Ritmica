@@ -3,9 +3,9 @@ defmodule Ritmica.ClientLogin.Attempts do
   import Ecto.Query
   import Ecto.Changeset
 
-  alias Ritmica.{Access, Audit, Identity, Publication, Repo}
+  alias Ritmica.{Access, Audit, Identity, OrganizationStorage, Publication, Repo}
   alias Ritmica.Channels.Tokens
-  alias Ritmica.ClientLogin.{Attempt, Credential, Flow, ProviderGateway}
+  alias Ritmica.ClientLogin.{Attempt, AttemptRoute, Credential, Flow, ProviderGateway}
   alias Ritmica.Customers.Phone
   alias Ritmica.Identity.Account
   alias Ritmica.Organizations.Organization
@@ -56,59 +56,79 @@ defmodule Ritmica.ClientLogin.Attempts do
 
   @doc false
   def launch(ticket) do
-    Repo.transact(fn ->
-      with true <- Tokens.valid?(ticket),
-           hash = Tokens.hash(ticket),
-           {:ok, attempt} <- Access.found(Repo.get_by(Attempt, launch_hash: hash)),
-           {:ok, flow} <- lock_flow(attempt.flow_id),
-           true <- usable?(flow, "booking"),
-           {:ok, %{status: :pending} = attempt} <-
-             Access.found(Repo.get_by(Attempt, id: attempt.id, launch_hash: hash)),
-           false <- expired?(attempt),
-           url when is_binary(url) <- attempt.provider_data["authorization_url"] do
-        token = Tokens.generate()
+    with true <- Tokens.valid?(ticket),
+         hash = Tokens.hash(ticket),
+         {:ok, route} <- AttemptRoute.launch(hash) do
+      OrganizationStorage.run(route.organization_id, fn ->
+        with {:ok, attempt} <-
+               Access.found(Repo.get_by(Attempt, id: route.attempt_id, launch_hash: hash)),
+             {:ok, flow} <- lock_flow(attempt.flow_id),
+             true <- flow.organization_id == route.organization_id,
+             true <- usable?(flow, "booking"),
+             {:ok, %{status: :pending} = attempt} <-
+               Access.found(Repo.get_by(Attempt, id: attempt.id, launch_hash: hash)),
+             false <- expired?(attempt),
+             url when is_binary(url) <- attempt.provider_data["authorization_url"] do
+          token = Tokens.generate()
 
-        with {:ok, _} <-
-               Repo.update(change(attempt, launch_hash: nil, callback_hash: Tokens.hash(token))) do
-          {:ok, %{url: url, state: attempt.state, token: token}}
+          with {:ok, _} <-
+                 Repo.update(change(attempt, launch_hash: nil, callback_hash: Tokens.hash(token))),
+               :ok <- AttemptRoute.put_launch(attempt.state, nil) do
+            {:ok, %{url: url, state: attempt.state, token: token}}
+          end
+        else
+          _ -> {:error, :not_found}
         end
-      else
-        _ -> {:error, :not_found}
-      end
-    end)
+      end)
+    else
+      _ -> {:error, :not_found}
+    end
   end
 
   @doc false
   def oauth_callback(provider, token, %{"state" => state} = proof)
       when provider in [:vk, :telegram] and is_binary(state) and byte_size(state) == 43 do
-    Repo.transact(fn ->
-      with true <- Tokens.valid?(token),
-           {:ok, attempt} <- Access.found(Repo.get_by(Attempt, state: state, provider: provider)),
-           {:ok, flow} <- lock_flow(attempt.flow_id),
-           true <- usable?(flow, "booking"),
-           {:ok, attempt} <- attempt(flow, provider, state),
-           expected when is_binary(expected) <- attempt.callback_hash,
-           true <- Plug.Crypto.secure_compare(expected, Tokens.hash(token)),
-           {:ok, organization} <- Access.found(Repo.get(Organization, flow.organization_id)),
-           {:ok, page, version} <- Ritmica.ClientLogin.Session.active_form(flow),
-           :ok <- allowed(provider, version.content),
-           {:ok, %{return_to: url} = result} <- check_attempt(flow, organization, attempt, proof) do
-        alias Ritmica.Publication.PublishedForm
+    with true <- Tokens.valid?(token),
+         {:ok, route} <- AttemptRoute.callback(provider, state) do
+      OrganizationStorage.run(route.organization_id, fn ->
+        with {:ok, attempt} <-
+               Access.found(
+                 Repo.get_by(Attempt, id: route.attempt_id, state: state, provider: provider)
+               ),
+             {:ok, flow} <- lock_flow(attempt.flow_id),
+             true <- flow.organization_id == route.organization_id,
+             true <- usable?(flow, "booking"),
+             {:ok, attempt} <- attempt(flow, provider, state),
+             expected when is_binary(expected) <- attempt.callback_hash,
+             true <- Plug.Crypto.secure_compare(expected, Tokens.hash(token)),
+             {:ok, organization} <- Access.found(Repo.get(Organization, flow.organization_id)),
+             {:ok, page, version} <- Ritmica.ClientLogin.Session.active_form(flow),
+             :ok <- allowed(provider, version.content),
+             {:ok, %{return_to: url} = result} <-
+               check_attempt(flow, organization, attempt, proof) do
+          alias Ritmica.Publication.PublishedForm
 
-        path =
-          case PublishedForm.return_to(organization.slug, version.content, url, page) do
-            {:ok, path} -> path
-            _ -> PublishedForm.permanent_path(organization.slug, page)
-          end
+          path =
+            Ritmica.ClientLogin.Session.branch_url(
+              organization.id,
+              flow.selection["public_branch"]
+            ) ||
+              case PublishedForm.return_to(organization.slug, version.content, url, page) do
+                {:ok, path} -> path
+                _ -> PublishedForm.permanent_path(organization.slug, page)
+              end
 
-        {:ok, %{result | return_to: path}}
-      else
-        {:ok, {:rejected, _}} = result -> result
-        {:error, _} = error -> error
-        _ -> {:error, :not_found}
-      end
-    end)
-    |> unwrap()
+          {:ok, %{result | return_to: path}}
+        else
+          {:ok, {:rejected, _}} = result -> result
+          {:error, _} = error -> error
+          _ -> {:error, :not_found}
+        end
+      end)
+      |> unwrap()
+    else
+      _ -> {:error, :not_found}
+    end
   end
 
   def oauth_callback(_, _, _), do: {:error, :not_found}
@@ -144,7 +164,7 @@ defmodule Ritmica.ClientLogin.Attempts do
       if phone do
         # Serialize the limit across concurrent flows, including across tenants.
         advisory_lock("client-login:phone:" <> phone)
-        Repo.aggregate(from(a in recent, where: a.phone == ^phone), :count)
+        AttemptRoute.recent_phone_count(phone, cutoff)
       else
         0
       end
@@ -179,7 +199,8 @@ defmodule Ritmica.ClientLogin.Attempts do
              expires_at: expires_in(@attempt_seconds),
              phone: phone,
              code_digest: digest
-           }) do
+           }),
+         {:ok, _} <- AttemptRoute.register(org.id, attempt) do
       case ProviderGateway.start(provider, org, state, phone, code) do
         {:ok, private, instructions} ->
           prepare_instructions(attempt, private, instructions)
@@ -199,7 +220,8 @@ defmodule Ritmica.ClientLogin.Attempts do
                launch_hash: Tokens.hash(ticket),
                provider_data: Map.put(private, "authorization_url", url)
              )
-           ) do
+           ),
+         :ok <- AttemptRoute.put_launch(attempt.state, Tokens.hash(ticket)) do
       {:ok,
        %{
          action: "redirect",

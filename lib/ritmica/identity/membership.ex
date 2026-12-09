@@ -4,6 +4,7 @@ defmodule Ritmica.Identity.Membership do
   @roles [:owner, :admin, :performer]
   def roles, do: @roles
 
+  @schema_prefix "public"
   schema "memberships" do
     field(:organization_id, :id)
     field(:custom_role, :string)

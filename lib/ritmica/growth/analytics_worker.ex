@@ -7,7 +7,7 @@ defmodule Ritmica.Analytics.Worker do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Analytics, Repo}
+  alias Ritmica.{Analytics, OrganizationJobs, Repo}
   alias Ritmica.Analytics.{Attribution, Connection, Cost, Delivery, Import}
   alias Ritmica.Scheduling.Event
 
@@ -15,11 +15,28 @@ defmodule Ritmica.Analytics.Worker do
   def timeout(_), do: :timer.seconds(35)
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"delivery_id" => id}}), do: deliver(id)
-  def perform(%Oban.Job{args: %{"import_id" => id}}), do: import_costs(id)
+  def perform(%Oban.Job{args: %{"version" => 1, "organization_id" => org, "delivery_id" => id}}),
+    do: deliver(org, id)
 
-  defp deliver(id) do
-    Repo.transact(fn ->
+  def perform(%Oban.Job{args: %{"version" => 1, "organization_id" => org, "import_id" => id}}),
+    do: import_costs(org, id)
+
+  def perform(%Oban.Job{args: %{"delivery_id" => id}}) do
+    case Repo.get(Delivery, id, prefix: "public") do
+      %{organization_id: org} -> deliver(org, id)
+      nil -> :ok
+    end
+  end
+
+  def perform(%Oban.Job{args: %{"import_id" => id}}) do
+    case Repo.get(Import, id, prefix: "public") do
+      %{organization_id: org} -> import_costs(org, id)
+      nil -> :ok
+    end
+  end
+
+  defp deliver(org, id) do
+    OrganizationJobs.transaction(org, fn ->
       case lock_delivery(id) do
         %Delivery{status: :pending} = row ->
           save(row, :sending, :send)
@@ -40,10 +57,18 @@ defmodule Ritmica.Analytics.Worker do
       end
     end)
     |> case do
-      {:ok, :send} -> Repo.transact(fn -> send_conversion(lock_delivery(id)) end) |> unwrap()
-      {:ok, :lookup} -> Repo.transact(fn -> lookup(lock_delivery(id)) end) |> unwrap()
-      {:ok, :poll} -> Repo.transact(fn -> poll(lock_delivery(id)) end) |> unwrap()
-      other -> unwrap(other)
+      {:ok, :send} ->
+        OrganizationJobs.transaction(org, fn -> send_conversion(lock_delivery(id)) end)
+        |> unwrap()
+
+      {:ok, :lookup} ->
+        OrganizationJobs.transaction(org, fn -> lookup(lock_delivery(id)) end) |> unwrap()
+
+      {:ok, :poll} ->
+        OrganizationJobs.transaction(org, fn -> poll(lock_delivery(id)) end) |> unwrap()
+
+      other ->
+        unwrap(other)
     end
   end
 
@@ -144,8 +169,8 @@ defmodule Ritmica.Analytics.Worker do
   defp comment(row), do: "ritmica#{row.organization_id}event#{row.event_id}"
   defp stale?(row), do: DateTime.diff(DateTime.utc_now(), row.updated_at, :hour) >= 24
 
-  defp import_costs(id) do
-    Repo.transact(fn ->
+  defp import_costs(org, id) do
+    OrganizationJobs.transaction(org, fn ->
       case Repo.get(Import, id) do
         %Import{status: :pending} = job -> sync(job)
         _ -> {:ok, :ok}
@@ -262,5 +287,6 @@ defmodule Ritmica.Analytics.Worker do
   end
 
   defp unwrap({:ok, result}), do: result
+  defp unwrap({:error, :organization_paused}), do: {:snooze, 60}
   defp unwrap(error), do: error
 end

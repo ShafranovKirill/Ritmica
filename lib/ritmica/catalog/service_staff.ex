@@ -68,11 +68,10 @@ defmodule Ritmica.Catalog.ServiceStaff do
 
   def save(actor, org, branch, %Service{organization_id: org, id: service_id}, rows)
       when is_list(rows) do
-    Ritmica.Audit.transact_as(:account, actor, fn ->
-      permission = if is_nil(branch), do: :network_catalog, else: :edit_branch
+    permission = if is_nil(branch), do: :network_catalog, else: :edit_branch
 
-      with {:ok, _} <- Access.authorize(actor, org, permission),
-           :ok <- lock_branches(actor, org, branch, rows),
+    Access.run(actor, org, permission, fn _ ->
+      with :ok <- lock_branches(actor, org, branch, rows),
            {:ok, %{owner_branch_id: ^branch} = service} <- locked_service(org, service_id) do
         Enum.reduce_while(rows, {:ok, service}, fn row, result ->
           case save_row(actor, org, branch, service, row) do

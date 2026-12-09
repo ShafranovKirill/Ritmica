@@ -25,6 +25,7 @@ defmodule Ritmica.EmailChallenges.Failure do
   @moduledoc false
   use Ecto.Schema
 
+  @schema_prefix "public"
   schema "email_challenge_failures" do
     field(:address_key, :binary, redact: true)
     timestamps(type: :utc_datetime_usec, updated_at: false)
@@ -37,12 +38,24 @@ defmodule Ritmica.EmailChallenges do
   import Ecto.Query
   import Ecto.Changeset
 
-  alias Ritmica.{EmailAudit, Mail, Repo}
+  alias Ritmica.{EmailAudit, Mail, OrganizationJobs, Repo}
   alias Ritmica.Identity.Account
   alias Ritmica.EmailChallenges.{Attempt, Failure}
   alias Ritmica.ClientLogin.Attempt, as: ProviderAttempt
   alias Ritmica.ClientLogin.Flow
   alias Ritmica.Mail.Crypto
+
+  defmodule Budget do
+    @moduledoc false
+    use Ecto.Schema
+    @schema_prefix "platform"
+    @primary_key {:id, :binary_id, autogenerate: false}
+    schema "email_challenge_budget" do
+      field(:address_key, :binary, redact: true)
+      field(:ip_key, :binary, redact: true)
+      field(:inserted_at, :utc_datetime_usec)
+    end
+  end
 
   @window 600
   @cooldown 60
@@ -170,11 +183,12 @@ defmodule Ritmica.EmailChallenges do
   defp issue_budget(scope, purpose, address, ip, now) do
     earliest = DateTime.add(now, -@window, :second)
     recent = from(a in Attempt, where: a.inserted_at > ^earliest)
+    shared = from(a in Budget, where: a.inserted_at > ^earliest)
 
     limits = [
-      {from(a in recent, where: a.address_key == ^address), 4, @window},
+      {from(a in shared, where: a.address_key == ^address), 4, @window},
       {from(a in recent, where: a.flow_id == ^scope.flow_id), 6, @window},
-      {from(a in recent, where: a.ip_key == ^ip), 20, @window},
+      {from(a in shared, where: a.ip_key == ^ip), 20, @window},
       {from(a in recent, where: a.flow_id == ^scope.flow_id and a.purpose == ^purpose), 1,
        @cooldown}
     ]
@@ -241,11 +255,24 @@ defmodule Ritmica.EmailChallenges do
              inserted_at: now
            }),
          {:ok, _} <-
+           Repo.insert(%Budget{
+             id: id,
+             address_key: attempt.address_key,
+             ip_key: attempt.ip_key,
+             inserted_at: now
+           }),
+         {:ok, _} <-
            Mail.enqueue("challenge", id, address, subject, body, "<p>" <> body <> "</p>",
              expires_at: expires
            ),
          {:ok, _} <- audit(attempt, "requested"),
-         {:ok, _} <- Oban.insert(__MODULE__.Expiry.new(%{attempt_id: id}, scheduled_at: expires)) do
+         {:ok, _} <-
+           Oban.insert(
+             __MODULE__.Expiry.new(
+               OrganizationJobs.args(attempt.organization_id, :attempt_id, id),
+               scheduled_at: expires
+             )
+           ) do
       {:ok, attempt}
     end
   end
@@ -382,12 +409,25 @@ defmodule Ritmica.EmailChallenges do
   end
 
   def expire(id) do
+    case Repo.get(Attempt, id, prefix: "public") do
+      %{organization_id: org} -> expire(org, id)
+      nil -> :ok
+    end
+  end
+
+  def expire(org, id) do
+    OrganizationJobs.transaction(org, fn -> {:ok, expire_attempt(id)} end)
+    |> OrganizationJobs.result()
+  end
+
+  defp expire_attempt(id) do
     now = DateTime.utc_now()
     supersede(from(a in Attempt, where: a.id == ^id and a.expires_at <= ^now), "expired")
 
     # Failures are used only for the sliding verification window.
     cutoff = DateTime.add(now, -1, :day)
     Repo.delete_all(from(f in Failure, where: f.inserted_at < ^cutoff))
+    Repo.delete_all(from(b in Budget, where: b.inserted_at < ^cutoff))
     :ok
   end
 
@@ -433,6 +473,9 @@ defmodule Ritmica.EmailChallenges do
     use Oban.Worker, queue: :notifications, max_attempts: 4
 
     @impl Oban.Worker
+    def perform(%Oban.Job{args: %{"version" => 1, "organization_id" => org, "attempt_id" => id}}),
+      do: Ritmica.EmailChallenges.expire(org, id)
+
     def perform(%Oban.Job{args: %{"attempt_id" => id}}), do: Ritmica.EmailChallenges.expire(id)
   end
 end

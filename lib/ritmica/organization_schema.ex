@@ -58,6 +58,11 @@ defmodule Ritmica.OrganizationSchema do
     end
 
     Repo.query!("""
+    CREATE UNIQUE INDEX payment_stores_one_active
+    ON #{prefix}.payment_stores (organization_id) WHERE active
+    """)
+
+    Repo.query!("""
     CREATE TABLE #{prefix}.schema_migrations (
       version bigint PRIMARY KEY, inserted_at timestamp(0) without time zone
     )

@@ -3,7 +3,7 @@ defmodule Ritmica.Audit do
   use Ecto.Schema
   import Ecto.Query
 
-  alias Ritmica.{Access, Repo}
+  alias Ritmica.{Access, OrganizationStorage, Repo}
 
   schema "audit_events" do
     field(:organization_id, :id)
@@ -67,8 +67,11 @@ defmodule Ritmica.Audit do
         action,
         subject_id \\ nil,
         branch_id \\ nil,
-        subject_type \\ nil
+        subject_type \\ nil,
+        opts \\ []
       ) do
+    opts = if is_nil(organization_id), do: Keyword.put(opts, :prefix, "public"), else: opts
+
     Repo.insert(
       %__MODULE__{
         actor_id: Ritmica.Workplace.audit_actor(actor_id),
@@ -79,31 +82,34 @@ defmodule Ritmica.Audit do
         subject_key: if(is_binary(subject_id), do: subject_id),
         branch_id: branch_id
       },
-      returning: true
+      Keyword.put(opts, :returning, true)
     )
   end
 
   def list_for_organization(actor, organization_id) do
-    Access.run(actor, organization_id, :manage, fn _ ->
+    OrganizationStorage.for_account(actor, organization_id, :manage, fn context, _ ->
       {:ok,
        Repo.all(
          from(event in __MODULE__,
            where: event.organization_id == ^organization_id,
            order_by: event.id
-         )
+         ),
+         prefix: OrganizationStorage.prefix(context)
        )}
     end)
   end
 
   def overview(actor, org, filters, before) do
-    Access.run(actor, org, :manage, fn _ ->
+    OrganizationStorage.for_account(actor, org, :manage, fn context, _ ->
       # Comment undo also emits a booking event; keep its legacy detail URL accessible.
       rows = from(e in audit_rows(org), where: e.action != "visit.comment_undo")
       audit = filter(rows, filters, before, "audit")
       visits = filter(visit_rows(org), filters, before, "visit")
 
+      opts = [prefix: OrganizationStorage.prefix(context)]
+
       rows =
-        (Repo.all(audit) ++ Repo.all(visits))
+        (Repo.all(audit, opts) ++ Repo.all(visits, opts))
         |> Enum.sort_by(&{DateTime.to_unix(&1.date, :microsecond), &1.source, &1.id}, :desc)
 
       {:ok, %{rows: Enum.take(rows, 50), more?: length(rows) > 50}}
@@ -111,15 +117,20 @@ defmodule Ritmica.Audit do
   end
 
   def detail(actor, org, source, id) when source in ["audit", "visit"] do
-    Access.run(actor, org, :manage, fn _ ->
+    OrganizationStorage.for_account(actor, org, :manage, fn context, _ ->
       rows = if source == "audit", do: audit_rows(org), else: visit_rows(org)
-      {:ok, Repo.one(from(row in subquery(rows), where: row.id == ^id))}
+
+      {:ok,
+       Repo.one(from(row in subquery(rows), where: row.id == ^id),
+         prefix: OrganizationStorage.prefix(context)
+       )}
     end)
   end
 
   defp audit_rows(org) do
     from(e in __MODULE__,
       left_join: a in Ritmica.Identity.Account,
+      prefix: "public",
       on: a.id == e.actor_id,
       left_join: c in Ritmica.Customers.Customer,
       on:
@@ -167,6 +178,7 @@ defmodule Ritmica.Audit do
       join: b in Ritmica.Scheduling.Booking,
       on: b.id == e.booking_id and b.organization_id == e.organization_id,
       left_join: a in Ritmica.Identity.Account,
+      prefix: "public",
       on:
         a.id ==
           fragment(

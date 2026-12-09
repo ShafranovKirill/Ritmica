@@ -13,7 +13,7 @@ defmodule Ritmica.Blocks do
 
   def with_enabled(organization_id, block, fun)
       when block in @keys and is_integer(organization_id) do
-    Repo.transact(fn ->
+    Ritmica.OrganizationStorage.run(organization_id, fn ->
       case lock_organization(organization_id, "FOR SHARE") do
         %Organization{enabled_blocks: blocks} ->
           if block in blocks, do: fun.(), else: {:error, :block_disabled}

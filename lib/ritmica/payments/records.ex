@@ -150,6 +150,7 @@ defmodule Ritmica.Payments.Inbox do
   @moduledoc false
   use Ecto.Schema
 
+  @schema_prefix "public"
   schema "payment_inbox" do
     field(:organization_id, :id)
     field(:store_id, :id)
@@ -157,6 +158,19 @@ defmodule Ritmica.Payments.Inbox do
     field(:external_id, :string)
     field(:event, :string)
     timestamps(type: :utc_datetime_usec)
+  end
+end
+
+defmodule Ritmica.Payments.Route do
+  @moduledoc false
+  use Ecto.Schema
+
+  @schema_prefix "platform"
+  @primary_key {:reference, Ecto.UUID, autogenerate: false}
+  schema "payment_routes" do
+    field(:organization_id, :id)
+    field(:attempt_id, :id)
+    field(:store_id, :id)
   end
 end
 
