@@ -3,7 +3,7 @@ defmodule Ritmica.Publication.Media do
   use Ecto.Schema
   import Ecto.Query
 
-  alias Ritmica.{Access, Organizations, Publication, Repo}
+  alias Ritmica.{Access, Organizations, OrganizationStorage, Publication, Repo}
   alias Ritmica.Publication.{Page, PublishedForm, Version}
 
   @primary_key {:id, :binary_id, autogenerate: true}
@@ -200,7 +200,8 @@ defmodule Ritmica.Publication.Media do
         select: {p.organization_id, p.id, m.id}
       )
 
-    prune_candidates(Repo.all(query), unattached, attached)
+    if OrganizationStorage.legacy_routes?(),
+      do: prune_candidates(Repo.all(query), unattached, attached)
 
     Repo.all(
       from(r in "organization_routes",
@@ -210,7 +211,7 @@ defmodule Ritmica.Publication.Media do
       )
     )
     |> Enum.each(fn org ->
-      with {:ok, rows} <- Ritmica.OrganizationStorage.run(org, fn -> {:ok, Repo.all(query)} end),
+      with {:ok, rows} <- OrganizationStorage.run(org, fn -> {:ok, Repo.all(query)} end),
            do: prune_candidates(rows, unattached, attached)
     end)
 
@@ -220,7 +221,7 @@ defmodule Ritmica.Publication.Media do
   defp prune_candidates(candidates, unattached, attached) do
     candidates
     |> Enum.each(fn {org, form, id} ->
-      Ritmica.OrganizationStorage.run(org, fn ->
+      OrganizationStorage.run(org, fn ->
         with {:ok, _} <- Organizations.lock(org) do
           draft = Repo.one(from(p in Page, where: p.id == ^form, select: p.draft))
           referenced = Enum.any?(@kinds, &(get_in(draft, ["theme", "media", &1, "id"]) == id))

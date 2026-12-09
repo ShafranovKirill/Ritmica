@@ -30,7 +30,7 @@ defmodule Ritmica.Undo do
              (is_integer(subject_id) or is_nil(subject_id)) and is_function(operation, 0) do
     OrganizationStorage.for_organization(organization_id, fn context ->
       prefix = OrganizationStorage.prefix(context)
-      prune_expired(prefix)
+      prune_expired(context)
 
       Audit.with_source(:account, actor, fn ->
         with :ok <- authorize(actor, organization_id, :service, prefix),
@@ -61,7 +61,7 @@ defmodule Ritmica.Undo do
              is_function(operation, 0) do
     OrganizationStorage.for_organization(organization_id, fn context ->
       prefix = OrganizationStorage.prefix(context)
-      prune_expired(prefix)
+      prune_expired(context)
 
       Audit.with_source(:account, actor, fn ->
         with :ok <- authorize_run(actor, organization_id, kind, subject_id, prefix),
@@ -179,11 +179,11 @@ defmodule Ritmica.Undo do
   defp permission({:ok, _}), do: :ok
   defp permission(error), do: error
 
-  @doc "Delete expired receipts and their snapshots. Also called when issuing or applying receipts."
-  def prune_expired(prefix \\ "public") do
-    Repo.delete_all(from(r in __MODULE__, where: r.expires_at <= ^DateTime.utc_now()),
-      prefix: prefix
-    )
+  @doc "Delete expired receipts and their snapshots under the locked organization route."
+  def prune_expired(context) do
+    from(r in __MODULE__, where: r.expires_at <= ^DateTime.utc_now())
+    |> then(&OrganizationStorage.scope(context, &1))
+    |> Repo.delete_all()
   end
 
   defp valid_receipt(nil, _), do: {:error, :undo_unavailable}

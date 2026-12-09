@@ -8,19 +8,15 @@ defmodule Ritmica.Undo.Prune do
   @batch 100
 
   @impl true
-  def perform(%Oban.Job{args: %{"after_organization_id" => last}}), do: prune_studios(last)
+  def perform(%Oban.Job{args: %{"after_organization_id" => last}}), do: prune_batch(last)
+  def perform(_job), do: prune_batch(0)
 
-  def perform(_job) do
-    Undo.prune_expired()
-    prune_studios(0)
-  end
-
-  defp prune_studios(last) do
+  defp prune_batch(last) do
     ids =
       Repo.all(
         from(r in "organization_routes",
           prefix: "platform",
-          where: r.source == "studio" and r.state == "active" and r.organization_id > ^last,
+          where: r.state == "active" and r.organization_id > ^last,
           order_by: r.organization_id,
           select: r.organization_id,
           limit: @batch
@@ -29,7 +25,7 @@ defmodule Ritmica.Undo.Prune do
 
     Enum.each(ids, fn org ->
       OrganizationStorage.for_organization(org, fn context ->
-        {:ok, Undo.prune_expired(OrganizationStorage.prefix(context))}
+        {:ok, Undo.prune_expired(context)}
       end)
     end)
 

@@ -153,6 +153,13 @@ defmodule Ritmica.OrganizationStorage do
     )
   end
 
+  @doc "Whether any organization still uses the shared business tables."
+  def legacy_routes? do
+    Repo.exists?(
+      from(r in "organization_routes", prefix: "platform", where: r.source == "legacy")
+    )
+  end
+
   def shared_prefix, do: "public"
 
   defp active_context(%{state: "paused"}), do: {:error, :organization_paused}

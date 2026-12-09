@@ -96,6 +96,76 @@ defmodule Ritmica.OrganizationStorageTest do
     assert is_integer(member_id)
   end
 
+  test "scheduled cleanup skips shared business tables after the last legacy route moves" do
+    studio = business(operator(), "storage-cleanup")
+    prefix = OrganizationStorage.studio_prefix(studio.org.id)
+    handler = {__MODULE__, self()}
+
+    :telemetry.attach(
+      handler,
+      Repo.config()[:telemetry_prefix] ++ [:query],
+      &__MODULE__.report_cleanup_query/4,
+      {self(), prefix}
+    )
+
+    try do
+      assert :ok = Undo.Prune.perform(%Oban.Job{})
+      assert :ok = Publication.MediaPrune.perform(%Oban.Job{})
+      assert_received {:cleanup_query, "undo_receipts", false}
+      assert_received {:cleanup_query, "booking_media", false}
+
+      assert {:ok, _} = provision(studio, "North")
+      assert :ok = Undo.Prune.perform(%Oban.Job{})
+      assert :ok = Publication.MediaPrune.perform(%Oban.Job{})
+      assert_received {:cleanup_query, "undo_receipts", true}
+      assert_received {:cleanup_query, "booking_media", true}
+      refute_received {:cleanup_query, _, false}
+    after
+      :telemetry.detach(handler)
+    end
+  end
+
+  def report_cleanup_query(_event, _measurements, %{source: table, query: sql}, {pid, prefix})
+      when table in ["undo_receipts", "booking_media"] do
+    send(pid, {:cleanup_query, table, String.contains?(sql, ~s("#{prefix}"."#{table}"))})
+  end
+
+  def report_cleanup_query(_event, _measurements, _metadata, _config), do: :ok
+
+  test "receipt cleanup leaves a paused legacy organization intact" do
+    operator = operator()
+    paused = business(operator, "storage-paused-cleanup")
+    active = business(operator, "storage-active-cleanup")
+    expired_at = DateTime.add(DateTime.utc_now(), -60)
+
+    for studio <- [paused, active] do
+      assert {:ok, _} =
+               Undo.run(studio.owner.id, studio.org.id, :branch, studio.branch.id, fn ->
+                 Organizations.update_branch(studio.owner.id, studio.org.id, studio.branch.id, %{
+                   name: "Renamed"
+                 })
+               end)
+
+      assert {1, _} =
+               Repo.update_all(from(r in Undo, where: r.organization_id == ^studio.org.id),
+                 set: [expires_at: expired_at]
+               )
+    end
+
+    set_route(paused.org.id, state: "paused")
+
+    assert :ok = Undo.Prune.perform(%Oban.Job{})
+    assert Repo.exists?(from(r in Undo, where: r.organization_id == ^paused.org.id))
+    refute Repo.exists?(from(r in Undo, where: r.organization_id == ^active.org.id))
+
+    assert {:ok, _} =
+             Undo.run(active.owner.id, active.org.id, :branch, active.branch.id, fn ->
+               Organizations.update_branch(active.owner.id, active.org.id, active.branch.id, %{
+                 name: "Open"
+               })
+             end)
+  end
+
   test "public branch forms write visits into the matching studio journal with overlapping IDs" do
     operator = operator()
     north = published_studio(operator, "scope-public-north", "North pilates")
