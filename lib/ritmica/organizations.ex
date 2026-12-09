@@ -255,23 +255,7 @@ defmodule Ritmica.Organizations do
   end
 
   def workplace_branches(actor) do
-    case Ritmica.Workplace.operator_visit(actor) do
-      %{organization_id: org} ->
-        case branches_for_operator(actor, org) do
-          {:ok, branches} ->
-            Enum.map(branches, &%{id: &1.id, name: &1.name, organization_id: org})
-
-          _ ->
-            []
-        end
-
-      nil ->
-        staff_branches(actor)
-    end
-  end
-
-  defp staff_branches(actor) do
-    with {:ok, organizations} <- staff_organizations(actor) do
+    with {:ok, organizations} <- list_for_account(actor) do
       for org <- Enum.sort_by(organizations, & &1.id),
           {:ok, branches} <- [list_branches(actor, org.id)],
           branch <- branches,

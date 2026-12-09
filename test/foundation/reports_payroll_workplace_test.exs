@@ -197,6 +197,8 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     refute has_element?(report, ~s(main nav[aria-label="Аналитика"]))
     refute render(report) =~ "Отчёты и зарплаты"
 
+    refute has_element?(report, "#report-filters [data-field-name=branch]")
+    assert has_element?(report, "#report-services tbody tr")
     assert render(element(report, "#report-revenue tbody")) =~ "3 000 ₽"
     assert render(element(report, "#report-revenue tbody")) =~ "1 500 ₽"
     assert render(element(report, ".report-metrics")) =~ "8,3 %"

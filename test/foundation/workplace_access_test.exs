@@ -79,6 +79,14 @@ defmodule Ritmica.WorkplaceAccessTest do
     {:ok, view, _} = live(recycle(entered), "/admin/organizations/#{id}/network/branches")
     assert has_element?(view, "#work-branch-menu form[action='/operator/return'] button")
 
+    assert has_element?(
+             view,
+             "#work-branch-menu [data-workspace-option='#{s.branch.id}']",
+             s.branch.name
+           )
+
+    assert length(Organizations.workplace_branches(actor)) == 1
+
     assert redirected_to(post(recycle(entered), "/operator/return")) == "/operator"
     assert {:error, :unauthenticated} = Workplace.authenticate(token, "staff")
     assert {:ok, second} = Workplace.enter_organization(parent, id)

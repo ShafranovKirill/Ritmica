@@ -7810,3 +7810,24 @@ msgstr "Your role has no workspace sections enabled. Contact the organization ow
 
 msgid "Для работы нужна активная карточка сотрудника в доступном вам филиале. Обратитесь к владельцу организации."
 msgstr "You need an active employee profile in an assigned branch. Contact the organization owner."
+
+msgid "Доля отмен"
+msgstr "Cancellation rate"
+
+msgid "Сравнение с предыдущим периодом"
+msgstr "Compare with the previous period"
+
+msgid "Топ-10 услуг по числу записей"
+msgstr "Top 10 services by bookings"
+
+msgid "За этот период записей нет."
+msgstr "No bookings in this period."
+
+msgid "Доля вернувшихся клиентов"
+msgstr "Returning customer share"
+
+msgid "%{visits} из %{seats} мест"
+msgstr "%{visits} of %{seats} places"
+
+msgid "Продлено: %{count}"
+msgstr "Renewed: %{count}"

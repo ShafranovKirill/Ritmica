@@ -124,6 +124,8 @@ defmodule Ritmica.WorkplaceAnalyticsTest do
     assert previous.visits == %{confirmed: 1}
     assert overview.previous_days.first == Date.add(s.day, -1)
     assert sources == %{customer: 1, guest: 1, staff: 4}
+    assert Enum.sum_by(overview.services, & &1.visits) == 6
+    assert Enum.sum_by(overview.services, & &1.cancelled) == 1
     assert totals.revenue["RUB"].net_minor == 125_000
     assert totals.revenue["USD"].net_minor == 0
     assert totals.revenue["USD"].charged_minor == 300_000

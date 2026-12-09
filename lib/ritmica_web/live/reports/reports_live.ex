@@ -127,12 +127,17 @@ defmodule RitmicaWeb.ReportsLive do
 
   defp command(
          "report-order",
-         %{"sort" => sort},
+         %{"sort" => sort} = submitted,
          %{assigns: %{data: data, params: current}} = socket,
          _
        )
        when sort in ["", "newest"] do
-    options = current |> Map.take(~w(course trainer status source)) |> Map.put("sort", sort)
+    options =
+      Map.merge(
+        Map.take(current, ~w(course trainer status source)),
+        Map.take(submitted, ~w(status source sort))
+      )
+
     push_patch(socket, to: AnalyticsComponents.link(data, current, options))
   end
 

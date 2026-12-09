@@ -42,7 +42,7 @@
 .report-comparison { display: grid; gap: .4rem; overflow-wrap: anywhere; }
 .report-extra-metrics { display: grid; gap: .85rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
 .report-chart { min-width: 0; display: grid; gap: .45rem; }
-.report-chart svg { display: block; width: 100%; height: clamp(7rem, 26vw, 12rem); color: var(--primary); }
+.report-chart svg { display: block; width: 100%; height: clamp(7rem, 26vw, 12rem); color: var(--ink); }
 .report-chart-axis { stroke: var(--border); }
 .report-chart polyline { stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .report-chart circle { fill: currentColor; }
