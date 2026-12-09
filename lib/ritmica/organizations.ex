@@ -3,7 +3,7 @@ defmodule Ritmica.Organizations do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, Blocks, Repo}
+  alias Ritmica.{Access, Audit, Blocks, OrganizationStorage, Repo}
   alias Ritmica.Identity.Membership
   alias Ritmica.Organizations.{Branch, OnboardingCard, Organization}
 
@@ -209,9 +209,9 @@ defmodule Ritmica.Organizations do
   defp save_operator_contacts(changeset), do: Repo.insert_or_update(changeset)
 
   def list_branches(actor, organization_id) do
-    Access.run(actor, organization_id, :member, fn membership ->
-      {:ok,
-       Repo.all(from(b in Access.branches(membership), order_by: [desc: b.default, asc: b.id]))}
+    OrganizationStorage.for_account(actor, organization_id, :member, fn context, membership ->
+      query = from(b in Access.branches(membership), order_by: [desc: b.default, asc: b.id])
+      {:ok, Repo.all(query, prefix: OrganizationStorage.prefix(context))}
     end)
   end
 

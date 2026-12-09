@@ -55,7 +55,9 @@ defmodule Ritmica.Access do
 
   def operator(_), do: {:error, :forbidden}
 
-  def authorize(account_id, organization_id, action)
+  def authorize(account_id, organization_id, action, local_prefix \\ "public")
+
+  def authorize(account_id, organization_id, action, local_prefix)
       when is_integer(account_id) and is_integer(organization_id) do
     query =
       from(m in Membership,
@@ -68,24 +70,27 @@ defmodule Ritmica.Access do
         lock: fragment("FOR SHARE OF ?", m)
       )
 
-    with {member, policies} <- Repo.one(query) || visit_permissions(account_id, organization_id),
+    with {member, policies} <-
+           Repo.one(query, prefix: "public") || visit_permissions(account_id, organization_id),
          true <- Ritmica.Permissions.allowed?(member, policies, action) do
-      authorize_profile(Ritmica.Permissions.apply_flags(member, policies), action)
+      authorize_profile(Ritmica.Permissions.apply_flags(member, policies), action, local_prefix)
     else
       _ -> {:error, :forbidden}
     end
   end
 
-  def authorize(_, _, _), do: {:error, :forbidden}
+  def authorize(_, _, _, _), do: {:error, :forbidden}
 
   # Membership itself remains available so the workplace can explain a missing profile.
-  defp authorize_profile(member, :member), do: {:ok, member}
+  defp authorize_profile(member, :member, _), do: {:ok, member}
 
-  defp authorize_profile(%Membership{role: :performer} = member, _) do
-    if Repo.exists?(branches(member)), do: {:ok, member}, else: {:error, :staff_profile_required}
+  defp authorize_profile(%Membership{role: :performer} = member, _, prefix) do
+    if Repo.exists?(branches(member), prefix: prefix),
+      do: {:ok, member},
+      else: {:error, :staff_profile_required}
   end
 
-  defp authorize_profile(member, _), do: {:ok, member}
+  defp authorize_profile(member, _, _), do: {:ok, member}
 
   defp visit_permissions(actor, org) do
     case Ritmica.Workplace.operator_visit(actor) do
