@@ -13,13 +13,15 @@ defmodule Ritmica.Repo.Migrations.AddBranchCatalogSettings do
           references(:branches,
             with: [organization_id: :organization_id],
             on_delete: :delete_all
-          ), primary_key: true
+          ),
+          primary_key: true
 
       add :category_id,
           references(:service_categories,
             with: [organization_id: :organization_id],
             on_delete: :delete_all
-          ), primary_key: true
+          ),
+          primary_key: true
 
       add :position, :integer
       add :visible, :boolean, null: false, default: true
