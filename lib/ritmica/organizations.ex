@@ -371,7 +371,7 @@ defmodule Ritmica.Organizations do
   end
 
   def set_blocks(actor, organization_id, blocks) when is_list(blocks) do
-    Access.run_operator(actor, fn ->
+    with_block_scope(actor, organization_id, fn ->
       with {:ok, organization} <- lock(organization_id),
            {:ok, organization} <- save_blocks(organization, blocks),
            {:ok, _} <-
@@ -382,7 +382,7 @@ defmodule Ritmica.Organizations do
   end
 
   def toggle_block(actor, org, key, enabled) when is_boolean(enabled) do
-    Access.run_operator(actor, fn ->
+    with_block_scope(actor, org, fn ->
       with {:ok, organization} <- lock(org),
            block when not is_nil(block) <-
              Enum.find(Organization.block_keys(), &(to_string(&1) == key)) do
@@ -409,14 +409,14 @@ defmodule Ritmica.Organizations do
   end
 
   def preview_blocks(actor, organization_id, blocks) when is_list(blocks) do
-    Access.run_operator(actor, fn ->
+    with_block_scope(actor, organization_id, fn ->
       with {:ok, organization} <- lock(organization_id), do: block_plan(organization, blocks)
     end)
   end
 
   def set_blocks(actor, organization_id, blocks, expected)
       when is_list(blocks) and is_binary(expected) do
-    Access.run_operator(actor, fn ->
+    with_block_scope(actor, organization_id, fn ->
       with {:ok, organization} <- lock(organization_id),
            {:ok, plan} <- block_plan(organization, blocks),
            true <- plan.revision == expected do
@@ -426,6 +426,10 @@ defmodule Ritmica.Organizations do
         error -> error
       end
     end)
+  end
+
+  defp with_block_scope(actor, org, callback) do
+    Access.run_operator(actor, fn -> OrganizationStorage.run(org, callback) end)
   end
 
   defp block_plan(organization, requested) do

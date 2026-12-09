@@ -101,6 +101,15 @@ defmodule Ritmica.PublicBranchPathsTest do
     closed_branch = request(host, "/#{closed_path}") |> json_response(404)
     assert closed_branch["error"] == "branch_closed"
 
+    closed_with_alternative =
+      build_conn()
+      |> Map.put(:host, host)
+      |> put_req_header("accept", "text/html")
+      |> get("/#{closed_path}")
+
+    assert html_response(closed_with_alternative, 200) =~ ~s(href="/" class="booking-button")
+    assert html_response(closed_with_alternative, 200) =~ ~s(name="viewport")
+
     assert {:ok, _} = Publication.unpublish(studio.owner.id, studio.org.id)
 
     closed =
@@ -110,6 +119,7 @@ defmodule Ritmica.PublicBranchPathsTest do
       |> get("/#{closed_path}")
 
     assert html_response(closed, 200) =~ "не принимает новые записи"
+    refute html_response(closed, 200) =~ "Выбрать другой филиал"
 
     assert {:error, :not_found} =
              SiteAddresses.resolve_branch_path(studio.org.id, "not-a-known-location")

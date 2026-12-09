@@ -5509,7 +5509,7 @@ msgstr ""
 
 #: lib/ritmica_web/live/operator/operator_live.ex:210
 #, elixir-autogen, elixir-format
-msgid "Обязательства изменились. Рассчитайте изменения заново."
+msgid "Обязательства изменились. Проверьте обновлённые условия."
 msgstr ""
 
 #: lib/ritmica_web/live/publication/publication_live.html.heex:618

@@ -9,6 +9,78 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
   setup do: capture_workplace_mail()
 
+  test "two payment tabs replay a partial refund once using the same operation key" do
+    import Ritmica.AdminPaymentFixtures
+    import Oban.Testing, only: [all_enqueued: 2]
+    alias Ritmica.Payments.{Refund, Worker}
+    alias Ritmica.Scheduling.Command
+    alias RitmicaWeb.FinanceLive
+
+    previous = Application.get_env(:ritmica, :payment_adapters)
+    Application.put_env(:ritmica, :payment_adapters, %{"admin_fixture" => __MODULE__})
+
+    on_exit(fn ->
+      if previous,
+        do: Application.put_env(:ritmica, :payment_adapters, previous),
+        else: Application.delete_env(:ritmica, :payment_adapters)
+    end)
+
+    {s, store, trainer} = payment_studio("admin_fixture")
+    {attempt, booking} = pending_payment(s, store, trainer, "tab-payment", ~T[10:00:00])
+    complete_payment(attempt, store)
+
+    conn = staff_conn(s.owner, "refund-tabs@example.test")
+    {:ok, first, _} = live(conn, FinanceLive.path(s.org.id, :payments, s.branch.id))
+    first |> element("#finance-row-#{attempt.id}") |> render_click()
+    detail_path = assert_patch(first)
+    %{"op" => key} = detail_path |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
+    {:ok, second, _} = live(conn, detail_path)
+    selector = "#finance-refund-#{booking}"
+
+    for tab <- [first, second] do
+      assert has_element?(tab, selector, "Доступно 1 500 ₽")
+    end
+
+    for tab <- [first, second] do
+      tab
+      |> form(selector, values: %{amount: "125,05", reason: "Частичный возврат"})
+      |> render_submit()
+
+      assert has_element?(tab, "ritmica-toast", "Операция сохранена.")
+    end
+
+    prefix = Ritmica.OrganizationStorage.studio_prefix(s.org.id)
+
+    assert %{id: refund_id, amount_minor: 12_505, status: :pending} =
+             Repo.get_by!(Refund, [attempt_id: attempt.id], prefix: prefix)
+
+    command_key = "#{key}:#{booking}"
+
+    assert %Command{key: ^command_key} =
+             Repo.get_by!(Command, [operation: "payment.refund"], prefix: prefix)
+
+    assert [job] =
+             all_enqueued(Repo,
+               worker: Worker,
+               args: %{kind: "refund", organization_id: s.org.id}
+             )
+
+    assert job.args["id"] == refund_id
+    assert :ok = Worker.perform(job)
+    assert Repo.get!(Refund, refund_id, prefix: prefix).status == :succeeded
+
+    for tab <- [first, second] do
+      tab |> element("button", "Обновить состояние") |> render_click()
+      assert has_element?(tab, "p.finance-line", "Возврат №#{refund_id}")
+      assert has_element?(tab, "p.finance-line strong", "125,05 ₽")
+      assert has_element?(tab, selector, "Доступно 1 374,95 ₽")
+    end
+  end
+
+  def create(:refund, _store, _key, payload) do
+    {:ok, Map.merge(payload, %{"id" => "admin-fixture-refund", "status" => "succeeded"})}
+  end
+
   test "loyalty navigation follows the enabled modules and preserves the branch" do
     alias Ritmica.Organizations
     alias RitmicaWeb.{FinanceLive, GrowthLive, LoyaltyLive}

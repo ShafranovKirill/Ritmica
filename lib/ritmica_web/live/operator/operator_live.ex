@@ -324,11 +324,19 @@ defmodule RitmicaWeb.OperatorLive do
        when not is_nil(plan) do
     case Organizations.set_blocks(actor, org.id, plan.selected, plan.revision) do
       {:error, :stale_preview} ->
+        refreshed_plan =
+          case Organizations.toggle_block(actor, org.id, to_string(hd(plan.disabled)), false) do
+            {:ok, {:confirm, current}} -> current
+            _ -> nil
+          end
+
         {:noreply,
          socket
-         |> assign(plan: nil)
          |> refresh()
-         |> assign(notice: gettext("Обязательства изменились. Рассчитайте изменения заново."))}
+         |> assign(
+           plan: refreshed_plan,
+           notice: gettext("Обязательства изменились. Проверьте обновлённые условия.")
+         )}
 
       result ->
         outcome(assign(socket, plan: nil), result)

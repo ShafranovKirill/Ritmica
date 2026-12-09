@@ -17,7 +17,8 @@ defmodule Ritmica.Payments.YooKassa do
   @impl true
   def create(kind, store, reference, payload) do
     with {:ok, auth} <- auth(store) do
-      HTTP.post_json(@url <> @paths[kind], payload, [auth, {"idempotence-key", reference}])
+      http = Application.get_env(:ritmica, :yookassa_http, HTTP)
+      http.post_json(@url <> @paths[kind], payload, [auth, {"idempotence-key", reference}])
     end
   end
 

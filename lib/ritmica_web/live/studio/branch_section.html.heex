@@ -94,7 +94,8 @@
       </div>
     </RitmicaWeb.Disclosure.section>
     <RitmicaWeb.AdminFields.create_dialog :if={@mode == :network_branches && @params["add_branch"] == "1"} id="branch-create-dialog"
-      title={gettext("Добавить филиал")} trigger="add_branch-trigger" close_path={RitmicaWeb.StudioLive.dialog_path(@data, @params)}>
+      title={gettext("Добавить филиал")} trigger={if @params["branch_trigger"] == "sidebar", do: "sidebar-add-branch", else: "add_branch-trigger"}
+      close_path={RitmicaWeb.StudioLive.dialog_path(@data, @params)}>
       <.editor
         :let={{values, errors}}
         id="editor-branch-new"

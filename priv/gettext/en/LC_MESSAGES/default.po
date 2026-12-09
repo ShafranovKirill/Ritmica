@@ -3116,8 +3116,8 @@ msgstr "Definitely: %{title}"
 msgid "Обязательное согласие"
 msgstr "Mandatory consent"
 
-msgid "Обязательства изменились. Рассчитайте изменения заново."
-msgstr "Commitments have changed. Calculate the changes again."
+msgid "Обязательства изменились. Проверьте обновлённые условия."
+msgstr "Outstanding obligations changed. Review the updated details."
 
 msgid "Однотонный"
 msgstr "Monotonous"

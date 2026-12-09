@@ -53,6 +53,20 @@ defmodule Ritmica.TestFixtures do
     %{org: organization, owner: owner, branch: branch}
   end
 
+  def provisioned_business(slug, owner \\ account("Owner")) do
+    operator = operator()
+
+    {:ok, org} =
+      Organizations.create(operator.id, slug, %{name: slug, slug: slug}, %{
+        name: "Main",
+        time_zone: "Europe/Moscow"
+      })
+
+    grant(operator, org, owner, :owner)
+    {:ok, [branch]} = Organizations.list_branches(owner.id, org.id)
+    %{operator: operator, org: org, owner: owner, branch: branch}
+  end
+
   def grant(actor, organization, recipient, role, branches \\ [], opts \\ []) do
     {:ok, invitation} =
       Identity.invite(

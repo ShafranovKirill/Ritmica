@@ -1,5 +1,6 @@
 defmodule Ritmica.AdminDeploymentTest do
-  use Ritmica.DataCase, async: true
+  # The onboarding tests install foreign keys to shared tables.
+  use Ritmica.DataCase, async: false
 
   alias Ritmica.{Organizations, Publication, SiteAddresses}
   alias Ritmica.Organizations.Onboarding

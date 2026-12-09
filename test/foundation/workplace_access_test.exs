@@ -14,6 +14,52 @@ defmodule Ritmica.WorkplaceAccessTest do
 
   setup do: capture_workplace_mail()
 
+  test "operator sees recalculated obligations when a module disable plan becomes stale" do
+    import Ritmica.AdminPaymentFixtures
+
+    {s, store, trainer} = payment_studio("yookassa")
+    pending_payment(s, store, trainer, "first-obligation", ~T[10:00:00])
+    path = "/operator/organizations/#{s.org.id}?tab=blocks"
+    conn = work_conn(s.operator, "operator-stale-block-plan@example.test", "operator")
+    {:ok, view, _} = live(conn, path)
+
+    view |> form("#toggle-payments") |> render_change(%{"enabled" => "false"})
+
+    assert has_element?(
+             view,
+             ".operator-block-confirm .module-confirm-summary dt",
+             "Платежи"
+           )
+
+    assert has_element?(view, ".operator-block-confirm .module-confirm-summary dd", "1")
+
+    pending_payment(s, store, trainer, "second-obligation", ~T[12:00:00])
+    view |> element(".operator-block-confirm button", "Отключить") |> render_click()
+
+    assert :payments in Repo.reload!(s.org).enabled_blocks
+    assert has_element?(view, "ritmica-toast", "Обязательства изменились.")
+    assert has_element?(view, ".operator-block-confirm .module-confirm-summary dd", "2")
+    view |> element(".operator-block-confirm button", "Отмена") |> render_click()
+    refute has_element?(view, ".operator-block-confirm")
+    assert has_element?(view, "#module-payments[checked]")
+
+    {:ok, reopened, _} = live(conn, path)
+    assert has_element?(reopened, "#module-payments[checked]")
+    assert :payments in Repo.reload!(s.org).enabled_blocks
+    reopened |> form("#toggle-payments") |> render_change(%{"enabled" => "false"})
+
+    assert has_element?(
+             reopened,
+             ".operator-block-confirm .module-confirm-summary dd",
+             "2"
+           )
+
+    reopened |> element(".operator-block-confirm button", "Отключить") |> render_click()
+    refute :payments in Repo.reload!(s.org).enabled_blocks
+    {:ok, disabled, _} = live(conn, path)
+    assert has_element?(disabled, "#module-payments:not([checked])")
+  end
+
   test "platform visit is limited to one organization and the lifetime of the operator login" do
     s = studio("operator-visit")
     other = studio("outside-visit")
@@ -787,15 +833,57 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert render_submit(resumed, "save", %{request | "subdomain" => "not a label"}) =~
              "Используйте буквы"
 
-    assert render_submit(resumed, "save", request) =~ "Кабинет создан"
-    assert render_submit(resumed, "save", request) =~ "Кабинет создан"
+    assert {:ok, _} = Ritmica.SiteAddresses.validate_subdomain("neva")
+
+    resumed
+    |> form("#onboarding-step-3", subdomain: "neva")
+    |> render_change()
+
+    refute has_element?(resumed, "#onboarding-step-3 input[name=subdomain][aria-invalid=true]")
+    reserved = provisioned_business("neva")
+
+    resumed
+    |> form("#onboarding-step-3", subdomain: "neva")
+    |> put_submitter("button[value=finish]")
+    |> render_submit()
+
+    assert has_element?(resumed, "#onboarding-step-3 input[name=subdomain][aria-invalid=true]")
+    assert has_element?(resumed, "#onboarding-step-3 strong", "Первый филиал")
+    draft_id = draft_url |> String.split("/") |> List.last() |> String.to_integer()
+
+    assert {:ok, %{organization_id: nil, step: 3, data: saved}} =
+             Organizations.Onboarding.get(operator.id, draft_id)
+
+    assert saved["email"] == "office-stage02@example.test"
+    assert saved["branch_name"] == "Первый филиал"
+    assert saved["contact_name"] == "Руководитель"
+
+    resumed
+    |> element("#onboarding-step-3 button[phx-click=use-address-suggestion]")
+    |> render_click()
+
+    [suggestion] =
+      resumed
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#onboarding-step-3 input[name=subdomain]")
+      |> LazyHTML.attribute("value")
+
+    assert {:ok, host} = Ritmica.SiteAddresses.validate_subdomain(suggestion)
+    refute suggestion == "neva"
+
+    assert resumed
+           |> form("#onboarding-step-3")
+           |> put_submitter("button[value=finish]")
+           |> render_submit() =~ "Кабинет создан"
+
+    assert render_submit(resumed, "save", %{request | "subdomain" => suggestion, "blocks" => []}) =~
+             "Кабинет создан"
 
     assert {:ok, orgs} = Ritmica.Organizations.list_for_operator(operator.id)
     assert [%{id: org}] = Enum.filter(orgs, &(&1.name == "Студия на Неве"))
-
-    assert [%{organization_id: ^org}] =
-             Repo.all(Ritmica.SiteAddresses)
-             |> Enum.filter(&String.starts_with?(&1.host, "neva."))
+    assert %{host: ^host} = Ritmica.SiteAddresses.permanent(org)
+    assert String.starts_with?(Ritmica.SiteAddresses.permanent(reserved.org.id).host, "neva.")
 
     assert [] == all_enqueued(worker: Ritmica.SiteAddresses.RegRu)
 

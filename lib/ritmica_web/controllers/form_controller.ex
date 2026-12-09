@@ -1,6 +1,7 @@
 defmodule RitmicaWeb.FormController do
   @moduledoc false
   use Phoenix.Controller, formats: [:json, :html]
+  alias Ritmica.Publication.PublishedForm
   alias Ritmica.PublicBooking
 
   import RitmicaWeb.PublicFormRequest,
@@ -11,6 +12,7 @@ defmodule RitmicaWeb.FormController do
       effective_origin: 1,
       own_origin?: 2,
       origin_without_path: 1,
+      private_headers: 1,
       frame_ancestors: 2
     ]
 
@@ -19,6 +21,45 @@ defmodule RitmicaWeb.FormController do
 
   def show(conn, params) do
     html? = Enum.any?(get_req_header(conn, "accept"), &String.contains?(&1, "text/html"))
+
+    if html? and conn.path_info == [] and html_mode(params["embed"]) == "page" do
+      show_booking_root(conn, params)
+    else
+      show_form(conn, params, html?)
+    end
+  end
+
+  defp show_booking_root(conn, params) do
+    case booking_locations(conn) do
+      {:ok, %{locations: [%{primary?: false, path: path}]}} ->
+        conn
+        |> private_headers()
+        |> vary_accept()
+        |> redirect(to: path_with_locale(path, params["lang"]))
+
+      {:ok, %{name: name, locations: [_, _ | _] = locations}} ->
+        if Enum.all?(locations, & &1.primary?) do
+          show_form(conn, params, true)
+        else
+          locator_page(conn, name, locations)
+        end
+
+      _ ->
+        show_form(conn, params, true)
+    end
+  end
+
+  defp booking_locations(conn) do
+    with {:ok, slug} <- RitmicaWeb.PublicFormRequest.organization_slug(conn.host, nil, false),
+         do: PublishedForm.booking_locations(slug)
+  rescue
+    DBConnection.ConnectionError -> {:error, :temporarily_unavailable}
+  end
+
+  defp path_with_locale(path, "en"), do: path <> "?lang=en"
+  defp path_with_locale(path, _), do: path
+
+  defp show_form(conn, params, html?) do
     reply = if html?, do: &page_response(&1, &2, html_mode(params["embed"])), else: &response/2
 
     serve(
@@ -130,13 +171,14 @@ defmodule RitmicaWeb.FormController do
     |> html(Phoenix.HTML.Safe.to_iodata(body))
   end
 
+  defp page_response(conn, {:error, :branch_closed}, _) do
+    fallback? = match?({:ok, %{locations: [_ | _]}}, booking_locations(conn))
+    locator_page(conn, nil, [], closed?: true, fallback?: fallback?)
+  end
+
   defp page_response(conn, {:error, reason}, _) do
     {status, russian, english} =
       case reason do
-        :branch_closed ->
-          {200, "Филиал не принимает новые записи.",
-           "This location is no longer accepting bookings."}
-
         :temporarily_unavailable ->
           {503, "Не удалось загрузить форму. Обновите страницу для повтора.",
            "Unable to load the form. Reload the page to try again."}
@@ -177,13 +219,30 @@ defmodule RitmicaWeb.FormController do
     status =
       if root_unavailable?, do: 200, else: status
 
+    locator_page(put_status(conn, status), nil, [], title: title, message: message)
+  end
+
+  defp locator_page(conn, name, locations, options \\ []) do
+    locale = RitmicaWeb.PublicPage.locale(conn.query_params["lang"], %{})
+
+    body =
+      RitmicaWeb.PublicPage.location_document(%{
+        name: name,
+        locations:
+          Enum.map(
+            locations,
+            &Map.update!(&1, :path, fn path -> path_with_locale(path, locale) end)
+          ),
+        locale: locale,
+        options: options,
+        root: path_with_locale("/", locale)
+      })
+
     conn
+    |> private_headers()
     |> put_resp_header("content-security-policy", "frame-ancestors 'none'")
     |> vary_accept()
-    |> put_status(status)
-    |> html(
-      "<!doctype html><html lang=#{locale}><meta charset=utf-8><title>#{title}</title><p>#{message}</p></html>"
-    )
+    |> html(Phoenix.HTML.Safe.to_iodata(body))
   end
 
   defp root_api(form) do

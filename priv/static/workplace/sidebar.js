@@ -102,6 +102,19 @@ function toggleRail(shell, expanded) {
   shell.querySelector(focusTarget)?.focus({preventScroll:true});
 }
 
+export function restoreWorkspaceMenuFocus(trigger, menu) {
+  const shell = menu.closest(".work-shell");
+  if (window.matchMedia("(max-width:760px)").matches) toggleRail(shell, true);
+
+  if (menu.matches(":popover-open")) {
+    trigger.focus({preventScroll:true});
+    return;
+  }
+
+  menu.addEventListener("toggle", () => trigger.focus({preventScroll:true}), {once:true});
+  menu.showPopover();
+}
+
 export const workspaceSwitcher = {
   mounted() {
     this.showPanel = (menu, name) => {

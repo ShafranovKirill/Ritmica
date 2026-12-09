@@ -118,9 +118,9 @@ defmodule RitmicaWeb.WorkplaceSidebar do
           <div class="work-branch-group">
             <div class="work-branch-heading">
               <h2>{gettext("Филиалы")}</h2>
-              <.link :if={@organization.role == :owner}
+              <.link :if={@organization.role == :owner} id="sidebar-add-branch"
                 data-visit-exit aria-haspopup="dialog" aria-label={gettext("Добавить филиал")}
-                navigate={StudioLive.network_path(@organization.id, @branch && @branch.id, %{"add_branch" => "1"})}>
+                navigate={StudioLive.network_path(@organization.id, @branch && @branch.id, %{"add_branch" => "1", "branch_trigger" => "sidebar"})}>
                 <span aria-hidden="true">+</span>{gettext("Добавить")}
               </.link>
             </div>

@@ -256,7 +256,7 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
   .role-permission-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .role-permission-grid label { align-items: center; }
-#operator-block-confirm { width:min(30rem,calc(100vw - 2rem)); padding:1.5rem; }
+.operator-block-confirm { width:min(30rem,calc(100vw - 2rem)); padding:1.5rem; }
 .module-confirm-content { display:grid; gap:1.25rem; }
 .module-confirm-content h2 { margin:0; font-size:1.25rem; line-height:1.35; }
 .module-confirm-summary { display:grid; gap:.75rem; }
@@ -431,7 +431,7 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
 .work-operator-return { margin:.5rem; }
 .work-operator-return .work-button { width:100%; }
 .operator-overview { display:grid; gap:1rem; }
-.permanent-address-host { overflow-wrap:anywhere; }
+.permanent-address-host { min-width: 0; overflow-wrap: anywhere; }
 .operator-facts { margin:0; display:grid; gap:.85rem; }
 .operator-facts:not(:has(> div)) { display:none; }
 .operator-facts > div { display:grid; grid-template-columns:minmax(8rem,11rem) minmax(0,1fr); gap:.5rem 1rem; align-items:baseline; }

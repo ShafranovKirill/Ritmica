@@ -157,9 +157,11 @@
             <.block_fields blocks={@blocks} selected={@values["blocks"] || []} />
             <.field name="subdomain" label={gettext("Постоянный поддомен")}
               required maxlength="63" hint_id="registration-domain" value={@values["subdomain"]} error={@errors["subdomain"]} />
-            <small id="registration-domain">
-              {String.downcase(String.trim(@values["subdomain"] || ""), :ascii) <> "." <> Ritmica.SiteAddresses.public_domain()}
-              · {gettext("После создания изменить поддомен нельзя.")}
+            <small id="registration-domain" class="permanent-address-host">
+              <span :if={(label = String.trim(@values["subdomain"] || "")) != ""}>
+                {String.downcase(label, :ascii) <> "." <> Ritmica.SiteAddresses.public_domain()} ·
+              </span>
+              {gettext("После создания изменить поддомен нельзя.")}
             </small>
             <div :if={@suggested_label} class="admin-actions">
               <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" phx-click="use-address-suggestion">
@@ -333,8 +335,8 @@
             </SaladUI.Label.label>
           </form>
         </div>
-        <RitmicaWeb.WorkplaceControls.dialog :if={@plan} id="operator-block-confirm" phx-hook="ModuleConfirmation"
-          class="work-card work-confirm studio-create-dialog" aria-labelledby="operator-block-question"
+        <RitmicaWeb.WorkplaceControls.dialog :if={@plan} id={"operator-block-confirm-#{@plan.revision}"} phx-hook="ModuleConfirmation"
+          class="work-card work-confirm studio-create-dialog operator-block-confirm" aria-labelledby="operator-block-question"
           data-return-focus={"module-#{hd(@plan.disabled)}"}>
           <div class="module-confirm-content">
             <h2 id="operator-block-question">{gettext("Отключить модуль «%{name}»?", name: block_title(hd(@plan.disabled)))}</h2>

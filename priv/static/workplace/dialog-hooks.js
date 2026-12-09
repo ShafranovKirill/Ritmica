@@ -1,3 +1,5 @@
+import {restoreWorkspaceMenuFocus} from "./sidebar.js";
+
 export const journalMoveConfirm = {
   mounted() {
     this.el.showModal();
@@ -40,6 +42,11 @@ export const groupSheet = {
     this.el.removeEventListener("cancel", this.cancel);
     if (this.el.open) this.el.close();
     const focused = this.el.dataset.returnFocus;
-    if (focused) requestAnimationFrame(() => document.getElementById(focused)?.focus());
+    if (focused) requestAnimationFrame(() => {
+      const trigger = document.getElementById(focused);
+      const menu = trigger?.closest("#work-branch-menu");
+      if (menu) restoreWorkspaceMenuFocus(trigger, menu);
+      else trigger?.focus();
+    });
   }
 };

@@ -11,6 +11,90 @@ defmodule Ritmica.JournalLiveTest do
 
   setup do: capture_workplace_mail()
 
+  test "an employee edits only the visit in the journal's organization with matching local IDs" do
+    alias Ritmica.OrganizationStorage
+    alias Ritmica.Scheduling.{Booking, Event, Visit}
+
+    first = provisioned_studio("journal-isolation-one")
+    second = provisioned_studio("journal-isolation-two")
+    employee = account("Reception")
+
+    pages =
+      for {s, comment} <- [{first, "Первый комментарий"}, {second, "Второй комментарий"}] do
+        grant(s.owner, s.org, employee, :admin, [s.branch])
+        trainer = performer(s)
+        shift(s, trainer)
+
+        assert {:ok, [id]} =
+                 Ritmica.Bookings.book(s.owner.id, s.org.id, "same-local-visit", s.customer.id, [
+                   selection(s, moment(s, ~T[10:00:00]), trainer)
+                 ])
+
+        assert {:ok, %{revision: revision}} = Visit.get(s.owner.id, s.org.id, id)
+
+        assert {:ok, _} =
+                 Visit.change_comment(s.owner.id, s.org.id, id, revision, "seed-comment", comment)
+
+        journal =
+          "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}&view=list"
+
+        {id, journal, OrganizationStorage.studio_prefix(s.org.id)}
+      end
+
+    [{id, first_path, first_prefix}, {same_id, second_path, second_prefix}] = pages
+    assert id == same_id
+    conn = staff_conn(employee, "journal-isolation@example.test")
+
+    open_visit = fn path ->
+      {:ok, view, _} = live(conn, path)
+      view |> element("#open-visit-#{id}") |> render_click()
+      target = assert_patch(view)
+      uri = URI.parse(target)
+      assert uri.path =~ ~r{/visits/#{id}$}
+      # The list action opens the full editor. The visit card has the independent comment form.
+      query = uri.query |> URI.decode_query() |> Map.delete("edit") |> URI.encode_query()
+      render_patch(view, URI.to_string(%{uri | query: query}))
+      view
+    end
+
+    first_tab = open_visit.(first_path)
+    second_tab = open_visit.(second_path)
+    assert has_element?(first_tab, "#visit-comment-input", "Первый комментарий")
+    assert has_element?(second_tab, "#visit-comment-input", "Второй комментарий")
+
+    first_tab
+    |> form("#visit-comment-#{id}", comment: "Новый комментарий первой студии")
+    |> render_submit()
+
+    assert has_element?(
+             open_visit.(first_path),
+             "#visit-comment-input",
+             "Новый комментарий первой студии"
+           )
+
+    assert has_element?(open_visit.(second_path), "#visit-comment-input", "Второй комментарий")
+
+    assert Repo.get!(Booking, id, prefix: first_prefix).comment ==
+             "Новый комментарий первой студии"
+
+    assert Repo.get!(Booking, id, prefix: second_prefix).comment == "Второй комментарий"
+
+    criteria = [booking_id: id, kind: :comment_changed, actor_id: employee.id]
+
+    employee_id = employee.id
+
+    assert %{
+             audit_actor_id: ^employee_id,
+             audit_initiator: "staff",
+             change: %{
+               "previous" => "Первый комментарий",
+               "current" => "Новый комментарий первой студии"
+             }
+           } = Repo.get_by!(Event, criteria, prefix: first_prefix)
+
+    refute Repo.get_by(Event, criteria, prefix: second_prefix)
+  end
+
   test "journal operations carry the branch, search day and return filters" do
     alias Ritmica.Scheduling.Calendar
     alias RitmicaWeb.JournalPaths

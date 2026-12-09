@@ -27,6 +27,57 @@ defmodule Ritmica.WorkScheduleTest do
     end)
   end
 
+  test "a shift submitted from an open editor is rejected after write access is revoked" do
+    s = provisioned_studio("schedule-revoked")
+    trainer = performer(s)
+    original = shift(s, trainer)
+    employee = account("Schedule manager")
+    grant(s.owner, s.org, employee, :admin, [s.branch])
+
+    {:ok, :admin} =
+      Ritmica.Identity.update_role(s.owner.id, s.org.id, :admin, %{"edit_schedule" => true}, :any)
+
+    path =
+      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule?date=#{s.day}&view=week"
+
+    {:ok, view, _} = live(staff_conn(employee), path)
+    view |> element("#schedule-cell-#{trainer.id}-#{s.day}") |> render_click()
+    assert has_element?(view, "#staff-schedule-dialog input[value='20:00']")
+
+    # Exercise the submission before the tab receives the access-change notification.
+    :sys.replace_state(view.pid, fn state ->
+      Phoenix.PubSub.unsubscribe(Ritmica.PubSub, Workplace.access_topic(employee.id))
+      state
+    end)
+
+    owner_conn =
+      Ritmica.WorkplaceFixtures.staff_conn(s.owner, "schedule-revoking-owner@example.test")
+
+    {:ok, roles, _} = live(owner_conn, "/admin/organizations/#{s.org.id}/network/team/roles")
+    roles |> element("#edit_role-admin") |> render_click()
+    roles |> form("#editor-role-admin", %{"edit_schedule" => "false"}) |> render_submit()
+
+    refute has_element?(roles, "#role-dialog")
+    assert {:error, :forbidden} = Ritmica.Access.authorize(employee.id, s.org.id, :edit_schedule)
+
+    view
+    |> form("#staff-schedule-dialog form",
+      shifts: %{"0" => %{"from" => "09:00", "to" => "14:00"}}
+    )
+    |> render_submit()
+
+    assert has_element?(
+             view,
+             "#staff-schedule-dialog [role=alert]",
+             "Не удалось сохранить. Проверьте права доступа."
+           )
+
+    assert Repo.reload!(original) == original
+
+    assert {:ok, [^original]} =
+             Ritmica.Scheduling.list_rules(s.owner.id, s.org.id, s.branch.id, trainer.id)
+  end
+
   test "monthly work schedule shows actual shifts and filters employees" do
     studio = studio("work-schedule-page")
     trainer = performer(studio, "График Тренер")

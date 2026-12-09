@@ -74,6 +74,7 @@ defmodule Ritmica.PublicBookingFormsTest do
     {:ok, legacy_page} =
       Publication.save_draft(owner, org, %{
         "paths" => ["performer_first"],
+        "branch_ids" => [studio.branch.id],
         "theme" => %{"name" => "Арбат"}
       })
 
@@ -156,7 +157,16 @@ defmodule Ritmica.PublicBookingFormsTest do
     assert form(site(host), "/f/classes")["content"]["theme"]["name"] == "Сокол"
 
     html = site(host) |> put_req_header("accept", "text/html") |> get("/")
-    assert html_response(html, 200) =~ ~s(data-api="/f/classes")
+    root = html_response(html, 200)
+    assert root =~ "Выберите филиал"
+    assert root =~ "Сокол"
+
+    for location <- Ritmica.SiteAddresses.branch_paths_for(org) do
+      assert root =~ ~s(href="/#{location.path}")
+
+      assert form(site(host), "/#{location.path}")["preselection"]["branch_id"] ==
+               location.branch_id
+    end
 
     for path <- ["/public/#{other.org.slug}/form", "/public/#{other.org.slug}/catalog"] do
       assert response(get(site(host), path), 404)
@@ -212,6 +222,9 @@ defmodule Ritmica.PublicBookingFormsTest do
     assert Repo.get!(Booking, first_visit).terms["booking_form"]["form_id"] == legacy_page.id
 
     {:ok, _} = Publication.unpublish(operator, org, custom.id, live.version)
+    remaining = Ritmica.SiteAddresses.branch_path(org, studio.branch.id)
+    root = site(host) |> put_req_header("accept", "text/html") |> get("/?lang=en")
+    assert redirected_to(root, 302) == "/#{remaining}?lang=en"
     assert response(get(site(host), "/"), 404)
     assert response(get(site(host), "/f/classes"), 404)
     assert form(site(host), "/form")["version"] == legacy.version

@@ -7,6 +7,12 @@ defmodule Ritmica.SchedulingFixtures do
   def studio(slug \\ "scheduling-studio") do
     operator = operator()
     %{org: org, owner: owner, branch: branch} = business(operator, slug)
+    with_catalog(%{operator: operator, org: org, owner: owner, branch: branch})
+  end
+
+  def provisioned_studio(slug), do: slug |> provisioned_business() |> with_catalog()
+
+  defp with_catalog(%{org: org, owner: owner, branch: branch} = studio) do
     {:ok, category} = Catalog.create_category(owner.id, org.id, %{name: "Movement"})
 
     {:ok, service} =
@@ -23,15 +29,7 @@ defmodule Ritmica.SchedulingFixtures do
 
     day = Date.add(Calendar.local_date(DateTime.utc_now(), branch), 7)
 
-    %{
-      operator: operator,
-      org: org,
-      owner: owner,
-      branch: branch,
-      service: service,
-      customer: customer,
-      day: day
-    }
+    Map.merge(studio, %{service: service, customer: customer, day: day})
   end
 
   def performer(studio, name \\ "Trainer", branch \\ nil) do

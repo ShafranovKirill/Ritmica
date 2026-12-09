@@ -1,5 +1,6 @@
 defmodule Ritmica.OrganizationsTest do
-  use Ritmica.DataCase, async: true
+  # Creating a schema takes locks on shared tables while its foreign keys are installed.
+  use Ritmica.DataCase, async: false
   import Ecto.Query
 
   alias Ritmica.{Audit, Identity, Organizations}

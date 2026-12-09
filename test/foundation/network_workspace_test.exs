@@ -12,6 +12,63 @@ defmodule Ritmica.NetworkWorkspaceTest do
   @endpoint RitmicaWeb.Endpoint
   setup do: capture_workplace_mail()
 
+  test "the header and sidebar open the same branch form and a validation error preserves input" do
+    s = provisioned_business("branch-dialog-entry")
+    conn = staff_conn(s.owner, "branch-dialog-entry@example.test")
+    path = NetworkWorkspace.path(s.org.id, :branches, s.branch.id)
+    {:ok, header, _} = live(conn, path)
+
+    header |> element("#add_branch-trigger") |> render_click()
+
+    assert has_element?(
+             header,
+             "#branch-create-dialog[data-return-focus=add_branch-trigger] #editor-branch-new"
+           )
+
+    assert [{_, _, _}] =
+             header
+             |> render()
+             |> LazyHTML.from_fragment()
+             |> LazyHTML.query("#branch-create-dialog form")
+             |> LazyHTML.to_tree()
+
+    {:ok, journal, _} = live(conn, JournalPaths.journal_path(s.org.id, s.branch.id, %{}))
+
+    assert {:ok, sidebar, _} =
+             journal
+             |> element("#work-branch-menu a[aria-label='Добавить филиал']")
+             |> render_click()
+             |> follow_redirect(conn)
+
+    assert has_element?(
+             sidebar,
+             "#branch-create-dialog[data-return-focus=sidebar-add-branch] #editor-branch-new"
+           )
+
+    assert [{_, _, _}] =
+             sidebar
+             |> render()
+             |> LazyHTML.from_fragment()
+             |> LazyHTML.query("#branch-create-dialog form")
+             |> LazyHTML.to_tree()
+
+    sidebar
+    |> form("#editor-branch-new", %{name: " ", address: "Садовая 42"})
+    |> render_submit()
+
+    assert has_element?(sidebar, "#editor-branch-new input[name=name][aria-invalid=true]")
+    assert has_element?(sidebar, "#editor-branch-new input[name=address][value='Садовая 42']")
+
+    sidebar |> form("#editor-branch-new", name: "Филиал на Садовой") |> render_submit()
+    {:ok, reopened, _} = live(conn, path)
+    assert has_element?(reopened, ".studio-branch-list strong", "Филиал на Садовой")
+
+    prefix = Ritmica.OrganizationStorage.studio_prefix(s.org.id)
+
+    assert %{address: "Садовая 42"} =
+             Repo.get_by!(Organizations.Branch, [name: "Филиал на Садовой"], prefix: prefix)
+  end
+
   test "application templates and scripts use the shared dropdown component" do
     source_files =
       Path.wildcard("lib/ritmica_web/**/*.{ex,heex}") ++

@@ -3,7 +3,8 @@ defmodule Ritmica.SiteAddresses.PermanentCheck do
   use Oban.Worker, queue: :default, max_attempts: 6
   import Ecto.Query
 
-  alias Ritmica.{Access, Repo, SiteAddresses, Workplace}
+  alias Ritmica.{Access, OrganizationStorage, Repo, SiteAddresses, Workplace}
+  alias Ritmica.Publication.PublishedForm
   alias Ritmica.Organizations.Organization
   alias Ritmica.SiteAddresses.{DNSVerifier, RegRu}
 
@@ -23,7 +24,12 @@ defmodule Ritmica.SiteAddresses.PermanentCheck do
            %Organization{} = organization <- Repo.get(Organization, org) do
         state = job(address)
         booking = :online_booking in organization.enabled_blocks
-        published = booking and organization.catalog_public
+
+        published =
+          booking and organization.catalog_public and
+            OrganizationStorage.for_organization(org, fn context ->
+              Repo.with_organization(context, fn -> {:ok, PublishedForm.published?(org)} end)
+            end) == {:ok, true}
 
         {:ok,
          %{
@@ -32,7 +38,7 @@ defmodule Ritmica.SiteAddresses.PermanentCheck do
            next_at: if(state && state.state in ~w(retryable scheduled), do: state.scheduled_at),
            booking: booking,
            published: published,
-           link: if(published && address.verified_at, do: "https://#{address.host}/form")
+           link: if(published && address.verified_at, do: "https://#{address.host}/")
          }}
       end
     end)

@@ -20,13 +20,7 @@ defmodule Ritmica.Publication.PublishedForm do
         value -> {value, nil}
       end
 
-    query =
-      from(p in Page,
-        join: v in Version,
-        on: p.version_id == v.id and p.id == v.form_id,
-        where: p.organization_id == ^org and is_nil(p.archived_at),
-        select: {struct(p, [:id, :slug, :legacy]), v}
-      )
+    query = published_versions(org)
 
     {selector, link} =
       case selector do
@@ -60,7 +54,7 @@ defmodule Ritmica.Publication.PublishedForm do
 
         query
         |> Repo.all()
-        |> Enum.sort_by(fn {page, _} -> if page.id == primary_id, do: 0, else: 1 end)
+        |> Enum.sort_by(fn {page, _} -> {page.id != primary_id, page.id} end)
       else
         List.wrap(Repo.one(query))
       end
@@ -81,6 +75,50 @@ defmodule Ritmica.Publication.PublishedForm do
           _ -> nil
         end
     end)
+  end
+
+  defp published_versions(org) do
+    from(p in Page,
+      join: v in Version,
+      on: p.version_id == v.id and p.id == v.form_id,
+      where: p.organization_id == ^org and is_nil(p.archived_at),
+      select: {struct(p, [:id, :slug, :legacy]), v}
+    )
+  end
+
+  def published?(org) do
+    Repo.exists?(published_versions(org))
+  end
+
+  def booking_locations(slug) do
+    with {:ok, org} <- Scope.public_organization(slug) do
+      OrganizationStorage.for_organization(org.id, fn context ->
+        Repo.with_organization(context, fn ->
+          with :ok <- Scope.allow_public(org.id),
+               {:ok, catalog} <- PublicCache.catalog(org.id, org.slug) do
+            primary = primary_form_id(org.id)
+            paths = Map.new(SiteAddresses.branch_paths_for(org.id), &{&1.branch_id, &1.path})
+
+            locations =
+              org.id
+              |> published_versions()
+              |> order_by([p], asc: p.id)
+              |> Repo.all()
+              |> Enum.flat_map(fn {page, version} ->
+                for %{branch: branch} <-
+                      catalog_for_content(org.id, catalog, version.content).offerings,
+                    path = paths[branch.id] do
+                  %{branch: branch, path: "/" <> path, primary?: page.id == primary}
+                end
+              end)
+              |> Enum.sort_by(&{not &1.primary?, &1.branch.name, &1.branch.id})
+              |> Enum.uniq_by(& &1.branch.id)
+
+            {:ok, %{name: org.name, locations: locations}}
+          end
+        end)
+      end)
+    end
   end
 
   def required?(org) do

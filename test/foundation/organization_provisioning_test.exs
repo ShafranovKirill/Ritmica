@@ -157,6 +157,20 @@ defmodule Ritmica.OrganizationProvisioningTest do
     assert %{check_reason: nil, verified_at: verified} = current = Repo.reload!(address)
     assert %DateTime{} = verified
 
+    assert {:ok, _} = Organizations.set_blocks(operator.id, org, [:online_booking])
+    assert {:ok, _} = Organizations.set_catalog_public(operator.id, org, true)
+
+    assert {:ok, %{booking: true, published: false, link: nil}} =
+             PermanentCheck.summary(owner, org, :owner)
+
+    assert {:ok, page} = Ritmica.Publication.save_draft(owner, org, %{})
+    assert {:ok, _} = Ritmica.Publication.mark_ready(owner, org, page.revision)
+    assert {:ok, _} = Ritmica.Publication.publish(owner, org, page.revision, "check-root")
+    expected = "https://#{address.host}/"
+
+    assert {:ok, %{published: true, link: ^expected}} =
+             PermanentCheck.summary(owner, org, :owner)
+
     Process.put({Verifier, address.id}, {:conflict, :tls_invalid})
     assert :ok = PermanentCheck.perform(%{job | id: job.id + 1, attempt: 3})
     assert :ok = PermanentCheck.perform(%{job | attempt: 1})

@@ -75,7 +75,15 @@ defmodule RitmicaWeb.PermanentAddressCard do
     <section id={@id} class="admin-stack">
       <div :if={@summary} class="admin-stack">
         <h2>{gettext("Постоянный поддомен")}</h2>
-        <p class="permanent-address-host"><strong>{@summary.address.host}</strong></p>
+        <div data-copy-group class="admin-stack">
+          <SaladUI.Input.input id={@id <> "-host"} aria-label={gettext("Постоянный поддомен")}
+            readonly value={@summary.address.host} />
+          <div class="admin-actions">
+            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
+              data-copy-field={@id <> "-host"}>{gettext("Скопировать поддомен")}</SaladUI.Button.button>
+          </div>
+          <span data-copy-feedback role="status"></span>
+        </div>
         <dl class="operator-facts" aria-live="polite">
           <div><dt>{gettext("Подключение")}</dt><dd>{address_status(@summary)}</dd></div>
           <div :if={@summary.state in ~w(executing available scheduled retryable)}>
@@ -101,7 +109,16 @@ defmodule RitmicaWeb.PermanentAddressCard do
             end}</dd>
           </div>
         </dl>
-        <a :if={@summary.link} href={@summary.link} class="work-inline-link">{gettext("Открыть форму записи")}</a>
+        <div :if={@summary.link} data-copy-group class="admin-stack">
+          <SaladUI.Input.input id={@id <> "-url"} aria-label={gettext("Ссылка для записи")}
+            readonly value={@summary.link} />
+          <div class="admin-actions">
+            <a href={@summary.link} class="work-button work-outline">{gettext("Открыть форму записи")}</a>
+            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
+              data-copy-field={@id <> "-url"}>{gettext("Скопировать ссылку")}</SaladUI.Button.button>
+          </div>
+          <span data-copy-feedback role="status"></span>
+        </div>
         <div class="admin-actions">
           <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
             phx-click="verify-address" phx-target={@myself}>

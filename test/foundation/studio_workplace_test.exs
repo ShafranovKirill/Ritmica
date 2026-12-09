@@ -14,6 +14,40 @@ defmodule Ritmica.StudioWorkplaceTest do
 
   setup do: capture_workplace_mail()
 
+  test "an old undo does not overwrite a category saved by another owner" do
+    s = provisioned_studio("category-undo-conflict")
+    second_owner = account("Second owner")
+    grant(s.owner, s.org, second_owner, :owner)
+    category_id = s.service.category_id
+    path = "/admin/organizations/#{s.org.id}/network/services/categories"
+    first_conn = staff_conn(s.owner, "category-first@example.test")
+    second_conn = staff_conn(second_owner, "category-second@example.test")
+    {:ok, first, _} = live(first_conn, path)
+    first |> element("#edit-category-#{category_id}") |> render_click()
+    first |> form("#editor-category-#{category_id}", name: "Первая правка") |> render_submit()
+    assert has_element?(first, "#category-order strong", "Первая правка")
+    assert has_element?(first, "ritmica-toast button[phx-click=undo-studio]", "Отменить")
+
+    {:ok, second, _} = live(second_conn, path)
+    second |> element("#edit-category-#{category_id}") |> render_click()
+    second |> form("#editor-category-#{category_id}", name: "Свежая правка") |> render_submit()
+    assert has_element?(second, "#category-order strong", "Свежая правка")
+
+    first |> element("ritmica-toast button[phx-click=undo-studio]", "Отменить") |> render_click()
+    assert has_element?(first, "ritmica-toast", "Данные изменились. Отмена действия недоступна.")
+    {:ok, reopened, _} = live(first_conn, path)
+    assert has_element?(reopened, "#category-order strong", "Свежая правка")
+
+    prefix = Ritmica.OrganizationStorage.studio_prefix(s.org.id)
+
+    assert Repo.get!(Ritmica.Catalog.Category, category_id, prefix: prefix).name ==
+             "Свежая правка"
+
+    refute Repo.get_by(Ritmica.Audit, [action: "category.undo", subject_id: category_id],
+             prefix: prefix
+           )
+  end
+
   test "deleting an empty category requires confirmation and leaves an audit event" do
     s = studio("category-delete")
     {:ok, category} = Ritmica.Catalog.create_category(s.owner.id, s.org.id, %{name: "Временная"})

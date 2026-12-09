@@ -12,14 +12,16 @@ defmodule Ritmica.SiteAddresses.DNSVerifier do
     end
   end
 
-  def permanent_dns(host, target, mode) do
-    with {:ok, cnames} <- records(host, :cname) do
+  def permanent_dns(host, target, mode, resolver \\ {&:inet_res.resolve/5, &:inet.getaddrs/2}) do
+    {resolve, getaddrs} = resolver
+
+    with {:ok, cnames} <- records(host, :cname, resolve) do
       case {cnames, mode} do
         {[], :wildcard} ->
-          address_records_match(host, target)
+          address_records_match(host, target, resolve, getaddrs)
 
         {[], :individual_cname} ->
-          missing_cname(host)
+          missing_cname(host, resolve)
 
         {[_], _} ->
           if state(cnames, &(normalize(to_string(&1)) == normalize(target))) == :verified,
@@ -34,11 +36,11 @@ defmodule Ritmica.SiteAddresses.DNSVerifier do
     end
   end
 
-  defp address_records_match(host, target) do
-    with {:ok, actual} <- addresses(host) do
+  defp address_records_match(host, target, resolve, getaddrs) do
+    with {:ok, actual} <- addresses(host, resolve) do
       expected =
         Enum.flat_map([:inet, :inet6], fn family ->
-          case :inet.getaddrs(String.to_charlist(target), family) do
+          case getaddrs.(String.to_charlist(target), family) do
             {:ok, ips} -> ips
             {:error, _} -> []
           end
@@ -54,16 +56,16 @@ defmodule Ritmica.SiteAddresses.DNSVerifier do
     end
   end
 
-  defp missing_cname(host) do
-    case addresses(host) do
+  defp missing_cname(host, resolve) do
+    case addresses(host, resolve) do
       {:ok, [_ | _]} -> {:conflict, :dns_conflict}
       _ -> {:retry, :dns_pending}
     end
   end
 
-  defp addresses(host) do
-    with {:ok, ipv4} <- records(host, :a),
-         {:ok, ipv6} <- records(host, :aaaa),
+  defp addresses(host, resolve) do
+    with {:ok, ipv4} <- records(host, :a, resolve),
+         {:ok, ipv6} <- records(host, :aaaa, resolve),
          do: {:ok, ipv4 ++ ipv6}
   end
 
@@ -81,10 +83,10 @@ defmodule Ritmica.SiteAddresses.DNSVerifier do
     end
   end
 
-  defp records(host, type) do
+  defp records(host, type, resolve \\ &:inet_res.resolve/5) do
     name = String.to_charlist(normalize(host) <> ".")
 
-    case :inet_res.resolve(name, :in, type, [], @timeout) do
+    case resolve.(name, :in, type, [], @timeout) do
       {:ok, response} ->
         {:ok,
          for(

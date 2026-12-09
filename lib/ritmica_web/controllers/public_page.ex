@@ -2,6 +2,42 @@ defmodule RitmicaWeb.PublicPage do
   @moduledoc false
   use Phoenix.Component
 
+  def location_document(assigns) do
+    ~H"""
+    <!DOCTYPE html>
+    <html lang={@locale}>
+      <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>{@options[:title] || copy(@locale, "Онлайн-запись", "Online booking")}</title>
+        <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-icon.svg" />
+        <link rel="stylesheet" href="/work-assets/public-booking.css" />
+      </head>
+      <body class="booking-body">
+        <main class="booking-page">
+          <div :if={@name} class="booking-studio"><strong>{@name}</strong></div>
+          <section class="booking-stage">
+            <h2 :if={@locations != []}>{copy(@locale, "Выберите филиал", "Choose a location")}</h2>
+            <a :for={location <- @locations} href={location.path} class="booking-choice booking-location-link">
+              <span class="booking-choice-copy">
+                <strong>{location.branch.name}</strong>
+                <small :if={location.branch.address}>{location.branch.address}</small>
+              </span>
+            </a>
+            <p :if={@options[:closed?]}>
+              {copy(@locale, "Филиал не принимает новые записи.", "This location is no longer accepting bookings.")}
+            </p>
+            <p :if={@options[:message]}>{@options[:message]}</p>
+            <a :if={@options[:fallback?]} href={@root} class="booking-button">
+              {copy(@locale, "Выбрать другой филиал", "Choose another location")}
+            </a>
+          </section>
+        </main>
+      </body>
+    </html>
+    """
+  end
+
   attr(:form, :map, required: true)
   attr(:api, :string, required: true)
   attr(:mode, :string, required: true)
