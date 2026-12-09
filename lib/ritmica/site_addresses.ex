@@ -19,9 +19,90 @@ defmodule Ritmica.SiteAddresses do
     field(:https, Ecto.Enum, values: @states, default: :pending)
     field(:verification_token, :string, redact: true)
     field(:verified_at, :utc_datetime_usec)
+    field(:permanent, :boolean, default: false)
+    field(:check_job_id, :integer)
+    field(:check_attempt, :integer, default: 0)
+    field(:check_requested_at, :utc_datetime_usec)
+    field(:checked_at, :utc_datetime_usec)
+    field(:check_reason, :string)
     field(:primary, :boolean, default: false)
     field(:legacy_alias, :boolean, default: false)
     timestamps(type: :utc_datetime_usec)
+  end
+
+  def permanent(org), do: Repo.get_by(__MODULE__, organization_id: org, permanent: true)
+
+  def subdomain_host(label), do: host(:subdomain, label)
+
+  def validate_subdomain(label) do
+    with {:ok, host} <- subdomain_host(label),
+         :ok <- available_legacy_address(:subdomain, label, nil),
+         false <- Repo.exists?(from(a in __MODULE__, where: a.host == ^host)) do
+      {:ok, host}
+    else
+      true -> {:error, :address_unavailable}
+      error -> error
+    end
+  end
+
+  @ru_letters String.graphemes("абвгдеёжзийклмнопрстуфхцчшщъыьэюя")
+  @latin_letters ~w(a b v g d e yo zh z i y k l m n o p r s t u f kh ts ch sh shch - y - e yu ya)
+  @transliteration Map.new(Enum.zip(@ru_letters, @latin_letters))
+
+  def suggest_subdomain(name) do
+    label =
+      (name || "")
+      |> String.downcase()
+      |> String.normalize(:nfd)
+      |> then(&Regex.replace(~r/\p{Mn}/u, &1, ""))
+      |> String.graphemes()
+      |> Enum.map_join(&Map.get(@transliteration, &1, &1))
+      |> then(&Regex.replace(~r/[^a-z0-9]+/, &1, "-"))
+      |> String.slice(0, 55)
+      |> String.trim("-")
+
+    label = if label == "", do: "studio", else: label
+
+    Stream.iterate(1, &(&1 + 1))
+    |> Enum.find_value(fn i ->
+      candidate = if i == 1, do: label, else: "#{label}-#{i}"
+      if match?({:ok, _}, validate_subdomain(candidate)), do: candidate
+    end)
+  end
+
+  def lock_creation_hosts(slug, host) do
+    [slug <> "." <> public_domain(), host]
+    |> Enum.uniq()
+    |> Enum.sort()
+    |> Enum.each(&lock_host/1)
+  end
+
+  def reserve_permanent(actor, org, host) do
+    label = String.split(host, ".", parts: 2) |> hd()
+
+    with {:ok, ^host} <- subdomain_host(label),
+         :ok <- available_legacy_address(:subdomain, label, org),
+         {:ok, %{id: id} = address} when not is_nil(id) <-
+           Repo.insert(
+             %__MODULE__{
+               organization_id: org,
+               host: host,
+               kind: :subdomain,
+               ownership: :verified,
+               permanent: true,
+               primary: true,
+               verification_token: Workplace.random_token()
+             },
+             on_conflict: :nothing,
+             conflict_target: [:host]
+           ),
+         {:ok, _} <- Audit.record(actor, org, "site_address.claimed", address.id),
+         {:ok, _} <- Ritmica.SiteAddresses.PermanentCheck.enqueue_initial(actor, address) do
+      {:ok, address}
+    else
+      {:ok, %{id: nil}} -> {:error, :address_unavailable}
+      error -> error
+    end
   end
 
   def owner_status(actor, org) do
@@ -58,6 +139,7 @@ defmodule Ritmica.SiteAddresses do
       when kind in [:subdomain, :custom] and is_binary(requested) do
     Access.run_operator(actor, fn ->
       with {:ok, organization} <- Organizations.lock(org),
+           :ok <- allow_address_kind(org, kind),
            :ok <- online(organization),
            {:ok, host} <- host(kind, requested),
            :ok <- lock_host(host),
@@ -79,8 +161,15 @@ defmodule Ritmica.SiteAddresses do
 
   def claim(_, _, _, _), do: {:error, :invalid_address}
 
+  defp allow_address_kind(org, :subdomain) do
+    if permanent(org), do: {:error, :permanent_address}, else: :ok
+  end
+
+  defp allow_address_kind(_, :custom), do: :ok
+
   def verify(actor, org, id) when is_integer(id) do
-    with {:ok, address} <- Access.run_operator(actor, fn -> get(org, id) end),
+    with {:ok, %{permanent: false} = address} <-
+           Access.run_operator(actor, fn -> get(org, id) end),
          {:ok, states} <- check(address) do
       Access.run_operator(actor, fn ->
         with {:ok, organization} <- Organizations.lock(org),
@@ -103,6 +192,9 @@ defmodule Ritmica.SiteAddresses do
           error -> error
         end
       end)
+    else
+      {:ok, _} -> {:error, :permanent_address}
+      error -> error
     end
   end
 
@@ -241,6 +333,8 @@ defmodule Ritmica.SiteAddresses do
 
   defp ready?(%__MODULE__{ownership: :verified, dns: :verified, https: :verified}), do: true
 
+  defp ready?(%__MODULE__{permanent: true}), do: false
+
   defp ready?(%__MODULE__{kind: :subdomain}),
     do: Application.get_env(:ritmica, :local_site_addresses, false)
 
@@ -317,6 +411,8 @@ defmodule Ritmica.SiteAddresses do
   def public_domain do
     Application.get_env(:ritmica, :public_domain, "ritmica.local") |> String.downcase()
   end
+
+  def error_message(:permanent_address), do: gettext("После создания изменить поддомен нельзя.")
 
   def error_message(:invalid_address),
     do: gettext("Используйте буквы a–z, цифры и дефис внутри имени.")

@@ -16,7 +16,8 @@ defmodule Ritmica.DataCase do
 end
 
 defmodule Ritmica.TestFixtures do
-  alias Ritmica.{Identity, Organizations}
+  alias Ritmica.{Identity, Organizations, Repo}
+  alias Ritmica.Organizations.{Branch, Organization}
 
   def account(name \\ "User") do
     {:ok, account} = Identity.create_account(%{name: name})
@@ -29,11 +30,23 @@ defmodule Ritmica.TestFixtures do
   end
 
   def business(operator, slug \\ "test-studio", owner \\ account("Owner")) do
-    {:ok, organization} =
-      Organizations.create(operator.id, slug, %{name: slug, slug: slug}, %{
-        name: "Main",
-        time_zone: "Europe/Moscow"
-      })
+    # Fixtures for workflows that still exercise the existing public tables.
+    organization =
+      %Organization{
+        created_by_id: operator.id,
+        creation_key: slug,
+        creation_fingerprint:
+          Organizations.fingerprint({slug, slug, "Main", "Europe/Moscow", nil})
+      }
+      |> Organization.changeset(%{name: slug, slug: slug})
+      |> Repo.insert!()
+
+    Repo.insert!(%Branch{
+      organization_id: organization.id,
+      default: true,
+      name: "Main",
+      time_zone: "Europe/Moscow"
+    })
 
     grant(operator, organization, owner, :owner)
     {:ok, [branch]} = Organizations.list_branches(owner.id, organization.id)

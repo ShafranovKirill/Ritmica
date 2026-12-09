@@ -1,0 +1,116 @@
+defmodule RitmicaWeb.PermanentAddressCard do
+  use Phoenix.LiveComponent
+  use Gettext, backend: Ritmica.Gettext
+
+  alias Ritmica.SiteAddresses.PermanentCheck
+
+  @impl true
+  def update(%{poll: true}, socket) do
+    {:ok, socket |> assign(polling: false) |> refresh()}
+  end
+
+  def update(assigns, socket) do
+    {:ok, socket |> assign(assigns) |> assign_new(:notice, fn -> nil end) |> refresh()}
+  end
+
+  @impl true
+  def handle_event("verify-address", _, socket) do
+    %{actor: actor, org: org, scope: scope} = socket.assigns
+
+    notice =
+      case PermanentCheck.request(actor, org, scope) do
+        {:ok, _} -> gettext("Проверка поддомена в очереди.")
+        {:error, :rate_limited} -> gettext("Повторить проверку можно через минуту.")
+        _ -> gettext("Не удалось запустить проверку.")
+      end
+
+    {:noreply, socket |> assign(notice: notice) |> refresh()}
+  end
+
+  defp refresh(socket) do
+    %{id: id, actor: actor, org: org, scope: scope} = socket.assigns
+
+    summary =
+      case PermanentCheck.summary(actor, org, scope) do
+        {:ok, summary} -> summary
+        _ -> nil
+      end
+
+    socket = assign(socket, summary: summary)
+
+    if summary && summary.state in ~w(available scheduled executing retryable) &&
+         !socket.assigns[:polling] && connected?(socket) do
+      send_update_after(__MODULE__, [id: id, poll: true], 3_000)
+      assign(socket, polling: true)
+    else
+      socket
+    end
+  end
+
+  defp address_status(%{address: address, state: state}) do
+    cond do
+      address.verified_at && is_nil(address.check_reason) -> gettext("Адрес готов")
+      state in ~w(available scheduled executing retryable) -> gettext("Подключается")
+      address.check_reason -> gettext("Требуется внимание")
+      true -> gettext("Подключается")
+    end
+  end
+
+  defp reason("dns_disabled"), do: gettext("Проверка DNS выключена в этом окружении.")
+  defp reason("dns_pending"), do: gettext("Запись DNS ещё не найдена.")
+  defp reason("dns_conflict"), do: gettext("Запись DNS указывает на другой сервер.")
+  defp reason("tls_invalid"), do: gettext("Сертификат HTTPS для этого имени не прошёл проверку.")
+  defp reason("route_pending"), do: gettext("Публичный сервер пока не отвечает.")
+
+  defp reason("route_mismatch"),
+    do: gettext("Публичный сервер не подтвердил привязку к этой организации.")
+
+  defp reason(_), do: nil
+
+  defp timestamp(value), do: Calendar.strftime(value, "%d.%m.%Y %H:%M UTC")
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <section id={@id} class="admin-stack">
+      <div :if={@summary} class="admin-stack">
+        <h2>{gettext("Постоянный поддомен")}</h2>
+        <p class="permanent-address-host"><strong>{@summary.address.host}</strong></p>
+        <dl class="operator-facts" aria-live="polite">
+          <div><dt>{gettext("Подключение")}</dt><dd>{address_status(@summary)}</dd></div>
+          <div :if={@summary.state in ~w(executing available scheduled retryable)}>
+            <dt>{gettext("Текущая проверка")}</dt>
+            <dd>{if @summary.state == "executing", do: gettext("Проверяем…"), else: gettext("Ожидает запуска")}</dd>
+          </div>
+          <div :if={@summary.next_at}>
+            <dt>{gettext("Следующая попытка")}</dt><dd>{timestamp(@summary.next_at)}</dd>
+          </div>
+          <div :if={@summary.address.checked_at}>
+            <dt>{gettext("Последняя проверка")}</dt>
+            <dd>{timestamp(@summary.address.checked_at)} {reason(@summary.address.check_reason)}</dd>
+          </div>
+          <div :if={@summary.address.verified_at && @summary.address.check_reason}>
+            <dt>{gettext("Последняя успешная проверка")}</dt><dd>{timestamp(@summary.address.verified_at)}</dd>
+          </div>
+          <div>
+            <dt>{gettext("Публикация")}</dt>
+            <dd>{cond do
+              @summary.published -> gettext("Опубликовано")
+              @summary.booking -> gettext("Черновик")
+              true -> gettext("Запись выключена")
+            end}</dd>
+          </div>
+        </dl>
+        <a :if={@summary.link} href={@summary.link} class="work-inline-link">{gettext("Открыть форму записи")}</a>
+        <div class="admin-actions">
+          <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
+            phx-click="verify-address" phx-target={@myself}>
+            {gettext("Проверить поддомен")}
+          </SaladUI.Button.button>
+        </div>
+        <p :if={@notice} role="status">{@notice}</p>
+      </div>
+    </section>
+    """
+  end
+end

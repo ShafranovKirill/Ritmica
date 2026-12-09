@@ -3,7 +3,7 @@ defmodule Ritmica.Organizations do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, Blocks, OrganizationStorage, Repo}
+  alias Ritmica.{Access, Audit, Blocks, OrganizationStorage, Repo, SiteAddresses}
   alias Ritmica.Identity.Membership
   alias Ritmica.Organizations.{Branch, OnboardingCard, Organization}
 
@@ -15,25 +15,25 @@ defmodule Ritmica.Organizations do
 
       branch = Branch.changeset(%Branch{default: true}, first_branch)
 
+      label = attrs[:subdomain] || attrs["subdomain"]
+
       with {:ok, draft} <- apply_action(organization, :insert),
            {:ok, branch_data} <- apply_action(branch, :insert),
-           :ok <- Ritmica.SiteAddresses.reserve_legacy_slug(draft.slug) do
-        fingerprint =
-          :crypto.hash(
-            :sha256,
-            :erlang.term_to_binary(
-              {draft.name, draft.slug, branch_data.name, branch_data.time_zone,
-               branch_data.address}
-            )
-          )
+           {:ok, host} <-
+             SiteAddresses.subdomain_host(label || draft.slug) do
+        legacy_fields =
+          {draft.name, draft.slug, branch_data.name, branch_data.time_zone, branch_data.address}
 
+        fingerprint = fingerprint({legacy_fields, host, branch.changes})
+        previous = if is_nil(label), do: fingerprint(legacy_fields)
         draft = put_change(organization, :creation_fingerprint, fingerprint)
+        SiteAddresses.lock_creation_hosts(get_field(draft, :slug), host)
 
         # A simultaneous retry can hit either the creation key or the slug.
         # Handle both indexes without aborting the transaction before replay.
         case Repo.insert(draft, on_conflict: :nothing) do
-          {:ok, %{id: nil}} -> replay_creation(actor, key, fingerprint, draft)
-          {:ok, organization} -> finish_creation(organization, actor, branch)
+          {:ok, %{id: nil}} -> replay_creation(actor, key, fingerprint, previous, draft)
+          {:ok, organization} -> finish_creation(organization, actor, branch, host)
           error -> error
         end
       end
@@ -99,14 +99,17 @@ defmodule Ritmica.Organizations do
 
   def branches_for_operator(actor, organization_id) do
     Access.run_operator(actor, fn ->
-      {:ok,
-       Repo.all(
-         from(b in Branch,
-           where: b.organization_id == ^organization_id,
-           order_by: [desc: b.default, asc: b.name, asc: b.id],
-           select: map(b, [:id, :name, :address, :time_zone, :phone, :default])
-         )
-       )}
+      OrganizationStorage.for_organization(organization_id, fn context ->
+        {:ok,
+         Repo.all(
+           from(b in Branch,
+             where: b.organization_id == ^organization_id,
+             order_by: [desc: b.default, asc: b.name, asc: b.id],
+             select: map(b, [:id, :name, :address, :time_zone, :phone, :default])
+           ),
+           prefix: OrganizationStorage.prefix(context)
+         )}
+      end)
     end)
   end
 
@@ -218,13 +221,13 @@ defmodule Ritmica.Organizations do
   def workplace_branches(actor) do
     case Ritmica.Workplace.operator_visit(actor) do
       %{organization_id: org} ->
-        Repo.all(
-          from(b in Branch,
-            where: b.organization_id == ^org,
-            order_by: [desc: b.default, asc: b.id],
-            select: map(b, [:id, :name, :organization_id])
-          )
-        )
+        case branches_for_operator(actor, org) do
+          {:ok, branches} ->
+            Enum.map(branches, &%{id: &1.id, name: &1.name, organization_id: org})
+
+          _ ->
+            []
+        end
 
       nil ->
         staff_branches(actor)
@@ -241,42 +244,52 @@ defmodule Ritmica.Organizations do
   end
 
   def get_branch(actor, organization_id, branch_id) do
-    Access.run(actor, organization_id, :member, fn membership ->
-      branch_profile(membership, branch_id) |> Repo.one() |> Access.found()
+    OrganizationStorage.for_account(actor, organization_id, :member, fn context, membership ->
+      branch_profile(membership, branch_id)
+      |> Repo.one(prefix: OrganizationStorage.prefix(context))
+      |> Access.found()
     end)
   end
 
   def create_branch(actor, organization_id, attrs) do
-    Access.run(actor, organization_id, :manage, fn _ ->
-      insert_branch(actor, organization_id, attrs)
+    OrganizationStorage.for_account(actor, organization_id, :manage, fn context, _ ->
+      insert_branch(actor, organization_id, attrs, OrganizationStorage.prefix(context))
     end)
   end
 
   def create_branch_for_operator(actor, organization_id, attrs) do
     Access.run_operator(actor, fn ->
-      with {:ok, _} <- lock(organization_id), do: insert_branch(actor, organization_id, attrs)
+      OrganizationStorage.for_organization(organization_id, fn context ->
+        with {:ok, _} <- lock(organization_id),
+             do: insert_branch(actor, organization_id, attrs, OrganizationStorage.prefix(context))
+      end)
     end)
   end
 
-  defp insert_branch(actor, organization_id, attrs) do
+  defp insert_branch(actor, organization_id, attrs, prefix) do
     with {:ok, branch} <-
-           %Branch{organization_id: organization_id} |> Branch.changeset(attrs) |> Repo.insert(),
+           Repo.insert(Branch.changeset(%Branch{organization_id: organization_id}, attrs),
+             prefix: prefix
+           ),
          {:ok, _} <- Audit.record(actor, organization_id, "branch.created", branch.id) do
       {:ok, branch}
     end
   end
 
   def update_branch(actor, organization_id, branch_id, attrs) do
-    Access.run(actor, organization_id, :edit_branch, fn membership ->
+    OrganizationStorage.for_account(actor, organization_id, :edit_branch, fn context,
+                                                                             membership ->
+      prefix = OrganizationStorage.prefix(context)
+
       query =
         from(b in branch_profile(membership, branch_id),
           lock: fragment("FOR NO KEY UPDATE OF ?", b)
         )
 
-      with {:ok, branch} <- Access.found(Repo.one(query)),
+      with {:ok, branch} <- Access.found(Repo.one(query, prefix: prefix)),
            changeset = Branch.changeset(branch, attrs),
            {:ok, branch} <- Repo.update(changeset),
-           :ok <- invalidate_branch_zone(changeset, branch.id),
+           :ok <- invalidate_branch_zone(changeset, branch.id, prefix),
            {:ok, _} <- Audit.record(actor, organization_id, "branch.updated", branch.id) do
         {:ok, branch}
       end
@@ -292,11 +305,13 @@ defmodule Ritmica.Organizations do
 
   defp branch_profile(membership, _), do: from(b in Access.branches(membership), where: false)
 
-  defp invalidate_branch_zone(changeset, branch_id) do
+  defp invalidate_branch_zone(changeset, branch_id, "public") do
     if Ecto.Changeset.changed?(changeset, :time_zone),
       do: Ritmica.Scheduling.Projection.invalidate_branch(branch_id),
       else: :ok
   end
+
+  defp invalidate_branch_zone(_, _, _), do: :ok
 
   def put_onboarding_card(actor, organization_id, attrs) do
     Access.run_operator(actor, fn ->
@@ -447,10 +462,18 @@ defmodule Ritmica.Organizations do
 
   def lock(_), do: {:error, :not_found}
 
-  defp replay_creation(actor, key, fingerprint, changeset) do
+  def fingerprint(fields),
+    do: :crypto.hash(:sha256, :erlang.term_to_binary(fields, [:deterministic]))
+
+  defp replay_creation(actor, key, fingerprint, previous, changeset) do
     case Repo.get_by(Organization, created_by_id: actor, creation_key: key) do
       %Organization{creation_fingerprint: ^fingerprint} = organization ->
         {:ok, organization}
+
+      %Organization{creation_fingerprint: ^previous} = organization when is_binary(previous) ->
+        if SiteAddresses.permanent(organization.id),
+          do: {:error, :idempotency_conflict},
+          else: {:ok, organization}
 
       nil ->
         {:error,
@@ -464,8 +487,15 @@ defmodule Ritmica.Organizations do
     end
   end
 
-  defp finish_creation(organization, actor, branch) do
-    with {:ok, _} <- branch |> put_change(:organization_id, organization.id) |> Repo.insert(),
+  defp finish_creation(organization, actor, branch, host) do
+    with :ok <- SiteAddresses.reserve_legacy_slug(organization.slug),
+         {:ok, _} <- SiteAddresses.reserve_permanent(actor, organization.id, host),
+         {:ok, %{rows: [[1]]}} <-
+           Repo.query("SELECT platform.provision_studio($1)", [organization.id]),
+         {:ok, _} <-
+           Repo.insert(put_change(branch, :organization_id, organization.id),
+             prefix: OrganizationStorage.studio_prefix(organization.id)
+           ),
          {:ok, _} <- Audit.record(actor, organization.id, "organization.created", organization.id) do
       {:ok, organization}
     end

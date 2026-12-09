@@ -144,6 +144,7 @@ defmodule RitmicaWeb.Router do
   )
 
   get("/health/ready", RitmicaWeb.HealthController, :ready)
+  get("/.well-known/ritmica-address", RitmicaWeb.HealthController, :address, log: false)
   get("/public/:slug/catalog", RitmicaWeb.CatalogController, :show)
   get("/calendar/:feed", RitmicaWeb.CalendarFeedController, :calendar, log: false)
   get("/client-login/launch/:ticket", RitmicaWeb.ClientLoginController, :launch_login, log: false)

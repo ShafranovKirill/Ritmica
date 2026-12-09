@@ -91,6 +91,15 @@ defmodule Ritmica.OrganizationStorage do
   end
 
   @doc "Shared identity stays in its existing physical tables during compatibility."
+  def studio?(organization_id) do
+    Repo.exists?(
+      from(r in "organization_routes",
+        prefix: "platform",
+        where: r.organization_id == ^organization_id and r.source == "studio"
+      )
+    )
+  end
+
   def shared_prefix, do: "public"
 
   defp route_prefix(%{source: "studio", organization_id: organization_id}),

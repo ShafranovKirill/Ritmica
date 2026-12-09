@@ -5,7 +5,7 @@ defmodule Ritmica.FoundationConcurrencyTest do
   import Ritmica.TestFixtures
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias Ritmica.{Identity, Organizations, Repo}
+  alias Ritmica.{Identity, OrganizationStorage, Organizations, Repo, SiteAddresses}
   alias Ritmica.Organizations.Organization
 
   test "concurrent onboarding retries and invitation acceptance commit once" do
@@ -38,13 +38,47 @@ defmodule Ritmica.FoundationConcurrencyTest do
     end)
   end
 
+  test "competing organizations cannot confirm the same permanent address" do
+    {operator, recipient} = unboxed(fn -> {operator(), account()} end)
+    on_exit(fn -> unboxed(fn -> clean_up(operator.id, recipient.id) end) end)
+    host = "same-label-#{operator.id}"
+    branch = %{name: "Main", time_zone: "Europe/Moscow"}
+
+    results =
+      [1, 2]
+      |> Enum.map(fn offset ->
+        fn ->
+          slug = "race-#{operator.id}-#{offset}"
+
+          Organizations.create(
+            operator.id,
+            slug,
+            %{name: slug, slug: slug, subdomain: host},
+            branch
+          )
+        end
+      end)
+      |> run_concurrently()
+
+    assert [{:ok, org}] = Enum.filter(results, &match?({:ok, _}, &1))
+    assert {:error, :address_unavailable} in results
+
+    unboxed(fn ->
+      assert {:ok, [%{id: org_id}]} = Organizations.list_for_operator(operator.id)
+      assert org_id == org.id
+      assert %{permanent: true} = SiteAddresses.permanent(org_id)
+    end)
+  end
+
   # Each task checks out a real connection without a surrounding sandbox
   # transaction. The two commands are free to contend on PostgreSQL locks.
-  defp concurrent(command) do
+  defp concurrent(command), do: run_concurrently([command, command])
+
+  defp run_concurrently(commands) do
     caller = self()
 
     tasks =
-      for _ <- 1..2 do
+      for command <- commands do
         Task.async(fn ->
           unboxed(fn ->
             send(caller, {:connected, self()})
@@ -65,11 +99,27 @@ defmodule Ritmica.FoundationConcurrencyTest do
     ids = Repo.all(from(o in Organization, where: o.created_by_id == ^operator_id, select: o.id))
 
     for table <-
-          ~w(audit_events invitation_branches membership_branches invitations memberships branches) do
+          ~w(invitation_branches membership_branches invitations memberships branches) do
       Repo.delete_all(from(row in table, where: row.organization_id in ^ids))
     end
 
+    for org <- ids do
+      prefix = OrganizationStorage.studio_prefix(org)
+      Repo.query!("DROP SCHEMA IF EXISTS #{prefix} CASCADE", [], log: false)
+    end
+
+    # Release permanent addresses only when removing synthetic test rows.
+    Repo.transaction(fn ->
+      addresses = Repo.all(from(a in SiteAddresses, where: a.organization_id in ^ids))
+      job_ids = Enum.map(addresses, & &1.check_job_id)
+      Repo.delete_all(from(j in Oban.Job, where: j.id in ^job_ids))
+      Repo.query!("ALTER TABLE public.site_addresses DISABLE TRIGGER protect_permanent_address")
+      Repo.delete_all(from(a in SiteAddresses, where: a.organization_id in ^ids))
+      Repo.query!("ALTER TABLE public.site_addresses ENABLE TRIGGER protect_permanent_address")
+    end)
+
     Repo.delete_all(from(o in Organization, where: o.id in ^ids))
+    Repo.delete_all(from(e in Ritmica.Audit, where: e.organization_id in ^ids))
 
     Repo.delete_all(
       from(a in Ritmica.Identity.Account, where: a.id in ^[operator_id, recipient_id])

@@ -5,7 +5,17 @@ defmodule Ritmica.Organizations.Onboarding do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, EmailChallenges, Identity, Organizations, Repo}
+  alias Ritmica.{
+    Access,
+    Audit,
+    EmailChallenges,
+    Identity,
+    OrganizationStorage,
+    Organizations,
+    Repo,
+    SiteAddresses
+  }
+
   alias Ritmica.Organizations.{Branch, OnboardingCard, Organization}
 
   @fields ~w(subdomain name branch_name time_zone branch_address contact_name phone email internal_note position secondary_contact preferred_channel owner_name owner_email blocks)
@@ -18,6 +28,8 @@ defmodule Ritmica.Organizations.Onboarding do
     field(:actor_id, :id)
     field(:organization_id, :id)
     field(:branch_id, :id)
+    field(:studio_branch_id, :id)
+    field(:finish_fingerprint, :binary, redact: true)
     field(:invitation_id, :id)
     field(:finish_key, :string, redact: true)
     timestamps(type: :utc_datetime_usec)
@@ -28,14 +40,17 @@ defmodule Ritmica.Organizations.Onboarding do
   end
 
   def get(actor, id) when is_integer(id),
-    do: Access.run_operator(actor, fn -> Access.found(Repo.get(__MODULE__, id)) end)
+    do:
+      Access.run_operator(actor, fn ->
+        Access.found(Repo.get_by(__MODULE__, id: id, actor_id: actor))
+      end)
 
   def active(actor) do
     Access.run_operator(actor, fn ->
       {:ok,
        Repo.all(
          from(d in __MODULE__,
-           where: is_nil(d.organization_id),
+           where: d.actor_id == ^actor and is_nil(d.organization_id),
            order_by: [desc: d.updated_at, desc: d.id],
            limit: 100,
            select: %{
@@ -52,7 +67,7 @@ defmodule Ritmica.Organizations.Onboarding do
   def save(actor, id, revision, step, attrs)
       when is_integer(id) and is_integer(revision) and step in 1..4 and is_map(attrs) do
     Access.run_operator(actor, fn ->
-      with {:ok, draft} <- lock(id),
+      with {:ok, draft} <- lock_draft(actor, id),
            :ok <- editable(draft, revision),
            true <- step <= draft.step + 1 and valid_input?(attrs),
            data = Ritmica.Customers.Phone.normalize_draft(Map.merge(draft.data, attrs)),
@@ -76,12 +91,13 @@ defmodule Ritmica.Organizations.Onboarding do
       when is_integer(id) and is_integer(revision) and step in 1..3 and
              direction in [:stay, :back, :next] and is_map(attrs) do
     Access.run_operator(actor, fn ->
-      with {:ok, draft} <- lock(id),
+      with {:ok, draft} <- lock_draft(actor, id),
            :ok <- editable(draft, revision),
            true <- min(draft.step, 3) == step and valid_input?(attrs),
            data = Ritmica.Customers.Phone.normalize_draft(Map.merge(draft.data, attrs)),
            :ok <- validate_wizard(data, step, direction) do
         target = %{stay: step, back: max(1, step - 1), next: min(3, step + 1)}[direction]
+        data = if target == 3, do: suggest_address(data), else: data
 
         Repo.update(
           change(draft, data: data, step: target, revision: revision + 1, actor_id: actor),
@@ -103,6 +119,13 @@ defmodule Ritmica.Organizations.Onboarding do
          do: validate_owner(data, 3)
   end
 
+  def validate_wizard(%{"subdomain" => label}, 3, :next) do
+    case SiteAddresses.validate_subdomain(label) do
+      {:ok, _} -> :ok
+      {:error, reason} -> {:error, {:subdomain, reason}}
+    end
+  end
+
   def validate_wizard(_, _, _), do: :ok
 
   defp validate_name(%{"name" => name}) when is_binary(name) do
@@ -114,82 +137,113 @@ defmodule Ritmica.Organizations.Onboarding do
   defp validate_name(_), do: {:error, {:invalid_field, :name}}
 
   def finish_wizard(actor, id, revision, attrs, password \\ nil) do
-    Access.run_operator(actor, fn ->
-      with {:ok, draft} <- lock(id) do
-        if draft.organization_id do
-          {:ok, result(draft)}
-        else
-          with {:ok, saved} <- save_wizard(actor, id, revision, 3, :stay, attrs),
-               do: finish(actor, id, saved.revision, "wizard:#{id}", password)
-        end
-      end
-    end)
+    finish(actor, id, revision, "wizard:#{id}", attrs, password)
   end
 
-  def finish(actor, id, revision, key), do: finish(actor, id, revision, key, nil)
+  def finish(actor, id, revision, key), do: finish(actor, id, revision, key, %{}, nil)
 
-  defp finish(actor, id, revision, key, password)
+  defp finish(actor, id, revision, key, attrs, password)
        when is_integer(id) and is_integer(revision) and is_binary(key) and
-              byte_size(key) in 1..120 do
+              byte_size(key) in 1..120 and is_map(attrs) do
     Access.run_operator(actor, fn ->
-      with {:ok, draft} <- lock(id) do
-        case draft do
-          %{finish_key: ^key, actor_id: ^actor, revision: current} when current == revision + 1 ->
-            {:ok, result(draft)}
-
-          _ ->
-            with :ok <- editable(draft, revision),
-                 :ok <- validate_steps(draft.data, 3) do
-              create_workspace(actor, draft, key, password)
-            end
+      with {:ok, draft} <- lock_draft(actor, id),
+           true <- valid_input?(attrs) do
+        if draft.organization_id do
+          replay_finish(draft, revision, key, attrs, password)
+        else
+          with :ok <- editable(draft, revision),
+               data = Ritmica.Customers.Phone.normalize_draft(Map.merge(draft.data, attrs)),
+               data = suggest_address(data),
+               :ok <- validate_steps(data, 3),
+               {:ok, data, hash} <- creation_details(data, password) do
+            create_workspace(actor, draft, data, key, password, hash)
+          end
         end
+      else
+        false -> {:error, :invalid_draft}
+        error -> error
       end
     end)
   end
 
-  defp finish(_, _, _, _, _), do: {:error, :invalid_draft}
+  defp finish(_, _, _, _, _, _), do: {:error, :invalid_draft}
 
-  defp create_workspace(actor, draft, key, password) do
-    data = draft.data
+  defp replay_finish(%{finish_key: key} = draft, revision, key, attrs, password) do
+    # Older wizard completions incremented the revision twice.
+    case draft.finish_fingerprint do
+      nil when revision in [draft.revision - 1, draft.revision - 2] ->
+        if Map.merge(draft.data, attrs) == draft.data and
+             is_nil(password) != is_nil(draft.invitation_id),
+           do: {:ok, result(draft)},
+           else: {:error, :idempotency_conflict}
 
+      hash when revision == draft.revision - 1 ->
+        data = Ritmica.Customers.Phone.normalize_draft(Map.merge(draft.data, attrs))
+
+        case creation_details(data, password) do
+          {:ok, _, ^hash} -> {:ok, result(draft)}
+          _ -> {:error, :idempotency_conflict}
+        end
+
+      _ ->
+        {:error, :already_finished}
+    end
+  end
+
+  defp replay_finish(_, _, _, _, _), do: {:error, :already_finished}
+
+  defp suggest_address(%{"subdomain" => label} = data) when is_binary(label), do: data
+
+  defp suggest_address(data),
+    do: Map.put(data, "subdomain", SiteAddresses.suggest_subdomain(data["name"]))
+
+  defp creation_details(data, password) do
+    with {:ok, host} <- SiteAddresses.subdomain_host(data["subdomain"]),
+         {:ok, email} <- EmailChallenges.normalize(data["owner_email"]) do
+      data =
+        data
+        |> Map.put("subdomain", hd(String.split(host, ".", parts: 2)))
+        |> Map.put("blocks", (data["blocks"] || []) |> Enum.uniq() |> Enum.sort())
+        |> Map.put("owner_email", email)
+
+      method = if is_nil(password), do: :invitation, else: :password
+      {:ok, data, Organizations.fingerprint({host, data, method})}
+    end
+  end
+
+  defp create_workspace(actor, draft, data, key, password, hash) do
     with {:ok, blocks} <- parse_blocks(data["blocks"]),
          {:ok, org} <-
            Organizations.create(
              actor,
              "onboarding:#{draft.id}",
-             %{name: data["name"], slug: internal_slug(draft)},
+             %{name: data["name"], slug: internal_slug(draft), subdomain: data["subdomain"]},
              branch_attrs(data)
            ),
-         %Branch{id: branch_id} <- Repo.get_by!(Branch, organization_id: org.id, default: true),
+         %Branch{id: branch_id} <-
+           Repo.get_by!(Branch, [organization_id: org.id, default: true],
+             prefix: OrganizationStorage.studio_prefix(org.id)
+           ),
          {:ok, _} <- Organizations.put_onboarding_card(actor, org.id, contact_attrs(data)),
          {:ok, _} <- Organizations.set_blocks(actor, org.id, blocks),
-         {:ok, _} <- reserve_address(actor, org.id, data, blocks),
          {:ok, invitation_id} <- setup_owner(actor, org.id, data, password),
          {:ok, finished} <-
            Repo.update(
              change(draft,
+               data: data,
                organization_id: org.id,
-               branch_id: branch_id,
+               studio_branch_id: branch_id,
                invitation_id: invitation_id,
                finish_key: key,
-               actor_id: actor,
+               finish_fingerprint: hash,
                revision: draft.revision + 1
-             )
+             ),
+             log: false
            ),
          {:ok, _} <- Audit.record(actor, org.id, "onboarding.finished", draft.id) do
       {:ok, result(finished)}
     end
   end
-
-  defp reserve_address(actor, org, %{"subdomain" => name}, blocks) do
-    if :online_booking in blocks do
-      Ritmica.SiteAddresses.change_subdomain(actor, org, name)
-    else
-      {:ok, nil}
-    end
-  end
-
-  defp reserve_address(_, _, _, _), do: {:ok, nil}
 
   defp setup_owner(actor, org, data, nil) do
     with {:ok, invitation} <-
@@ -209,8 +263,13 @@ defmodule Ritmica.Organizations.Onboarding do
          do: {:ok, nil}
   end
 
-  defp lock(id),
-    do: Access.found(Repo.one(from(d in __MODULE__, where: d.id == ^id, lock: "FOR UPDATE")))
+  defp lock_draft(actor, id),
+    do:
+      Access.found(
+        Repo.one(
+          from(d in __MODULE__, where: d.id == ^id and d.actor_id == ^actor, lock: "FOR UPDATE")
+        )
+      )
 
   defp editable(%{organization_id: id}, _) when not is_nil(id), do: {:error, :already_finished}
   defp editable(%{revision: revision}, revision), do: :ok
@@ -303,7 +362,8 @@ defmodule Ritmica.Organizations.Onboarding do
       id: draft.id,
       revision: draft.revision,
       organization_id: draft.organization_id,
-      branch_id: draft.branch_id,
+      branch_id: draft.studio_branch_id || draft.branch_id,
+      host: (address = SiteAddresses.permanent(draft.organization_id)) && address.host,
       invitation_id: draft.invitation_id,
       next: if("online_booking" in (draft.data["blocks"] || []), do: :address, else: :done)
     }

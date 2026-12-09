@@ -5,7 +5,7 @@ defmodule RitmicaWeb.StudioLive do
 
   import RitmicaWeb.AdminFields, only: [id: 1]
 
-  alias Ritmica.{Access, Organizations, Workplace}
+  alias Ritmica.{Access, OrganizationStorage, Organizations, Workplace}
   alias RitmicaWeb.NetworkWorkspace
   alias __MODULE__.{BranchSection, CatalogSection, RulesSection, ScheduleSection, TeamSection}
 
@@ -197,9 +197,16 @@ defmodule RitmicaWeb.StudioLive do
     branch = NetworkWorkspace.return_context(data.branch, params)
 
     target =
-      if params["add_branch"] == "1",
-        do: NetworkWorkspace.path(data.org.id, :branches, branch, %{"add_branch" => "1"}),
-        else: NetworkWorkspace.landing(data.org, branch)
+      cond do
+        params["add_branch"] == "1" ->
+          NetworkWorkspace.path(data.org.id, :branches, branch, %{"add_branch" => "1"})
+
+        data.studio_storage ->
+          NetworkWorkspace.path(data.org.id, :branches, branch)
+
+        true ->
+          NetworkWorkspace.landing(data.org, branch)
+      end
 
     push_navigate(socket, to: target, replace: true)
   end
@@ -240,7 +247,8 @@ defmodule RitmicaWeb.StudioLive do
          section: section,
          action: action,
          branches: branches,
-         branch: branch
+         branch: branch,
+         studio_storage: OrganizationStorage.studio?(org.id)
        })}
     else
       {:error, _} = error -> error

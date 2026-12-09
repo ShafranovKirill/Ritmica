@@ -431,6 +431,7 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
 .work-operator-return { margin:.5rem; }
 .work-operator-return .work-button { width:100%; }
 .operator-overview { display:grid; gap:1rem; }
+.permanent-address-host { overflow-wrap:anywhere; }
 .operator-facts { margin:0; display:grid; gap:.85rem; }
 .operator-facts:not(:has(> div)) { display:none; }
 .operator-facts > div { display:grid; grid-template-columns:minmax(8rem,11rem) minmax(0,1fr); gap:.5rem 1rem; align-items:baseline; }

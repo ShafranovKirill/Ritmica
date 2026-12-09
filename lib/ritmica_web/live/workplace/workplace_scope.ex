@@ -1,14 +1,18 @@
 defmodule RitmicaWeb.WorkplaceScope do
   @moduledoc false
-  alias Ritmica.{Organizations, Permissions, Workplace}
+  alias Ritmica.{OrganizationStorage, Organizations, Permissions, Workplace}
   alias RitmicaWeb.{JournalPaths, NetworkWorkspace, OperationsLive, ReportWorkspace}
 
   def entry_path(actor, organizations) do
     case Enum.find(organizations, &(&1.role == :owner)) do
       %{id: id} = network ->
-        case Organizations.list_branches(actor, id) do
-          {:ok, [branch]} -> JournalPaths.journal_path(id, branch.id, %{})
-          _ -> NetworkWorkspace.landing(network, nil)
+        if OrganizationStorage.studio?(id) do
+          NetworkWorkspace.path(id, :branches, nil)
+        else
+          case Organizations.list_branches(actor, id) do
+            {:ok, [branch]} -> JournalPaths.journal_path(id, branch.id, %{})
+            _ -> NetworkWorkspace.landing(network, nil)
+          end
         end
 
       nil ->
@@ -46,6 +50,9 @@ defmodule RitmicaWeb.WorkplaceScope do
 
   def branch_entry_path(org, branch_id) do
     cond do
+      org.role == :owner and OrganizationStorage.studio?(org.id) ->
+        NetworkWorkspace.path(org.id, :branches, branch_id)
+
       not Permissions.own_only?(org) or Permissions.available?(org, :journal) ->
         JournalPaths.journal_path(org.id, branch_id, %{})
 

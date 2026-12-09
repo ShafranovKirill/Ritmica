@@ -2,9 +2,19 @@ defmodule Ritmica.SiteAddresses.RegRu do
   use Oban.Worker,
     queue: :default,
     max_attempts: 20,
-    unique: [period: :infinity, states: [:available, :scheduled, :executing, :retryable]]
+    unique: [
+      period: :infinity,
+      keys: [:address_id],
+      states: [:available, :scheduled, :executing, :retryable]
+    ]
 
   alias Ritmica.{PlatformIntegrations, SiteAddresses, Repo}
+
+  def enqueue(actor, %{kind: :subdomain, permanent: true, id: id}) do
+    if Ritmica.SiteAddresses.PermanentCheck.provider_mode() == :individual_cname,
+      do: Oban.insert(new(%{actor: actor, address_id: id})),
+      else: {:ok, :no_provisioning}
+  end
 
   def enqueue(actor, %{kind: :subdomain, id: id}) do
     if enabled?() do
@@ -19,24 +29,29 @@ defmodule Ritmica.SiteAddresses.RegRu do
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"actor" => actor, "address_id" => id}}) do
-    if enabled?(), do: provision(actor, Repo.get(SiteAddresses, id)), else: :ok
+    case Repo.get(SiteAddresses, id) do
+      %{permanent: true} = address ->
+        if Ritmica.SiteAddresses.PermanentCheck.provider_mode() == :individual_cname do
+          case ensure_record(address) do
+            {:error, :dns_conflict} -> {:cancel, :dns_conflict}
+            result -> result
+          end
+        else
+          :ok
+        end
+
+      address ->
+        if enabled?(), do: provision(actor, address), else: :ok
+    end
   end
 
   defp provision(_, nil), do: :ok
 
   defp provision(actor, %{kind: :subdomain} = address) do
-    zone = SiteAddresses.public_domain()
-
-    with [label, ^zone] <- String.split(address.host, ".", parts: 2),
-         target when is_binary(target) and target != "" <-
-           Application.get_env(:ritmica, :site_dns_target),
-         {:ok, organization} <-
+    with {:ok, organization} <-
            Ritmica.Organizations.get_for_operator(actor, address.organization_id),
          true <- :online_booking in organization.enabled_blocks,
-         {:ok, credentials} <- PlatformIntegrations.credentials("regru"),
-         {:ok, %{"rrs" => records}} when is_list(records) <-
-           call("get_resource_records", zone, credentials, %{}),
-         :ok <- ensure_cname(records, zone, label, target, credentials),
+         :ok <- ensure_record(address),
          {:ok, verified} <- SiteAddresses.verify(actor, address.organization_id, address.id),
          true <- verified.dns == :verified and verified.https == :verified do
       case SiteAddresses.set_primary(
@@ -49,6 +64,21 @@ defmodule Ritmica.SiteAddresses.RegRu do
         {:error, :stale_address} -> :ok
         error -> error
       end
+    else
+      _ -> {:error, :dns_provisioning_pending}
+    end
+  end
+
+  defp ensure_record(address) do
+    zone = SiteAddresses.public_domain()
+
+    with [label, ^zone] <- String.split(address.host, ".", parts: 2),
+         target when is_binary(target) and target != "" <-
+           Application.get_env(:ritmica, :site_dns_target),
+         {:ok, credentials} <- PlatformIntegrations.credentials("regru"),
+         {:ok, %{"rrs" => records}} when is_list(records) <-
+           call("get_resource_records", zone, credentials, %{}) do
+      ensure_cname(records, zone, label, target, credentials)
     else
       _ -> {:error, :dns_provisioning_pending}
     end

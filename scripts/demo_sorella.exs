@@ -32,11 +32,13 @@ defmodule RitmicaDemo.Sorella do
 
   def prepare(operator, owner) do
     unless Repo.get_by(Organization, slug: @slug) do
-      {:ok, org} =
-        Organizations.create(operator, @slug, %{name: "Sorella Space", slug: @slug}, %{
-          name: "Sorella Space в Орле",
-          time_zone: "Europe/Moscow"
-        })
+      org =
+        RitmicaDemo.Fixtures.legacy_studio!(
+          operator,
+          "Sorella Space",
+          @slug,
+          "Sorella Space в Орле"
+        )
 
       {:ok, invitation} = Identity.invite(operator, org.id, owner, :owner, [])
       {:ok, _} = Identity.accept_invitation(owner, invitation.token)

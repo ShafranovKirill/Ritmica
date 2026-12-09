@@ -1,5 +1,19 @@
 import Config
 
+case System.get_env("RITMICA_PERMANENT_ADDRESS_MODE", "disabled") do
+  "disabled" -> config :ritmica, :permanent_address_mode, :disabled
+  "wildcard" -> config :ritmica, :permanent_address_mode, :wildcard
+  "individual_cname" -> config :ritmica, :permanent_address_mode, :individual_cname
+  _ -> raise "invalid RITMICA_PERMANENT_ADDRESS_MODE"
+end
+
+if target = System.get_env("RITMICA_SITE_DNS_TARGET") do
+  config :ritmica, :site_dns_target, target
+
+  if config_env() == :prod,
+    do: config(:ritmica, :site_address_verifier, Ritmica.SiteAddresses.DNSVerifier)
+end
+
 if config_env() == :prod do
   config :ritmica, :provision_dns, true
 
@@ -8,12 +22,6 @@ if config_env() == :prod do
       public_base_url: "https://" <> host,
       public_domain: System.get_env("RITMICA_PUBLIC_DOMAIN", host),
       branding_url: System.get_env("RITMICA_BRANDING_URL", "https://" <> host)
-  end
-
-  if target = System.get_env("RITMICA_SITE_DNS_TARGET") do
-    config :ritmica,
-      site_dns_target: target,
-      site_address_verifier: Ritmica.SiteAddresses.DNSVerifier
   end
 
   if secret = System.get_env("SECRET_KEY_BASE") do

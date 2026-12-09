@@ -3,7 +3,7 @@ defmodule RitmicaWeb.OperatorLive do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
-  alias Ritmica.{Identity, Organizations, Repo, Workplace}
+  alias Ritmica.{Identity, OrganizationStorage, Organizations, Repo, SiteAddresses, Workplace}
   alias RitmicaWeb.AdminFields
   import AdminFields, only: [field: 1]
   alias Ritmica.Organizations.{Onboarding, Organization}
@@ -53,6 +53,7 @@ defmodule RitmicaWeb.OperatorLive do
        notice: nil,
        values: %{},
        errors: %{},
+       suggested_label: nil,
        plan: nil,
        blocks:
          Enum.map(
@@ -77,6 +78,7 @@ defmodule RitmicaWeb.OperatorLive do
        owner_access_form: %{},
        notice: Phoenix.Flash.get(socket.assigns.flash, :info),
        errors: %{},
+       suggested_label: nil,
        plan: nil
      )
      |> clear_flash(:info)
@@ -124,7 +126,8 @@ defmodule RitmicaWeb.OperatorLive do
      assign(socket,
        values: Map.merge(draft.data, values),
        access_method: access_method(params),
-       errors: AdminFields.errors(result)
+       suggested_label: suggest_correction(draft, result),
+       errors: draft_errors(result)
      )}
   end
 
@@ -275,9 +278,7 @@ defmodule RitmicaWeb.OperatorLive do
       changes = Ritmica.Organizations.Branch.changeset(%Ritmica.Organizations.Branch{}, attrs)
       {:noreply, assign(socket, errors: AdminFields.errors({:error, changes}))}
     else
-      case Ritmica.Undo.run(actor, org.id, :operator_branch, nil, fn ->
-             Organizations.create_branch_for_operator(actor, org.id, attrs)
-           end) do
+      case add_branch(actor, org.id, attrs) do
         {:ok, %{value: branch, token: token}} ->
           {:noreply,
            socket
@@ -399,6 +400,15 @@ defmodule RitmicaWeb.OperatorLive do
 
   defp command("undo-integration", _, socket), do: {:noreply, socket}
 
+  defp command("use-address-suggestion", _, %{assigns: %{suggested_label: label}} = socket)
+       when is_binary(label) do
+    {:noreply,
+     socket
+     |> assign(suggested_label: nil)
+     |> update(:values, &Map.put(&1, "subdomain", label))
+     |> update(:errors, &Map.delete(&1, "subdomain"))}
+  end
+
   defp command(
          "change-subdomain",
          %{"host" => host},
@@ -422,6 +432,17 @@ defmodule RitmicaWeb.OperatorLive do
 
   defp command(_, _, socket), do: {:noreply, refresh(socket)}
 
+  defp add_branch(actor, org, attrs) do
+    if OrganizationStorage.studio?(org) do
+      with {:ok, branch} <- Organizations.create_branch_for_operator(actor, org, attrs),
+           do: {:ok, %{value: branch, token: nil}}
+    else
+      Ritmica.Undo.run(actor, org, :operator_branch, nil, fn ->
+        Organizations.create_branch_for_operator(actor, org, attrs)
+      end)
+    end
+  end
+
   defp draft_values(draft, params) do
     case min(draft.step, 3) do
       1 ->
@@ -433,10 +454,31 @@ defmodule RitmicaWeb.OperatorLive do
       3 ->
         %{
           "blocks" => Map.get(params, "blocks", []),
-          "subdomain" => Map.get(params, "subdomain", draft.data["subdomain"] || "")
+          "subdomain" =>
+            Map.get(
+              params,
+              "subdomain",
+              draft.data["subdomain"] || SiteAddresses.suggest_subdomain(draft.data["name"])
+            )
         }
     end
   end
+
+  defp initial_draft_values(%{step: step, organization_id: nil, data: data}) when step >= 3 do
+    Map.put_new_lazy(data, "subdomain", fn -> SiteAddresses.suggest_subdomain(data["name"]) end)
+  end
+
+  defp initial_draft_values(draft), do: draft.data
+
+  defp draft_errors({:error, {:subdomain, reason}}),
+    do: %{"subdomain" => SiteAddresses.error_message(reason)}
+
+  defp draft_errors(result), do: AdminFields.errors(result)
+
+  defp suggest_correction(draft, {:error, {:subdomain, _}}),
+    do: SiteAddresses.suggest_subdomain(draft.data["name"])
+
+  defp suggest_correction(_, _), do: nil
 
   defp field_names(fields), do: Enum.map(fields, &elem(&1, 0))
 
@@ -482,7 +524,7 @@ defmodule RitmicaWeb.OperatorLive do
   defp load(actor, :draft, %{"id" => id}) do
     with {:ok, id} <- id_param(id),
          {:ok, draft} <- Onboarding.get(actor, id),
-         do: {:ok, %{draft: draft, values: draft.data}}
+         do: {:ok, %{draft: draft, values: initial_draft_values(draft)}}
   end
 
   defp load(actor, :organization, %{"id" => raw} = params) do
@@ -507,6 +549,8 @@ defmodule RitmicaWeb.OperatorLive do
       tab = organization_tab(params)
       primary = Enum.find(addresses, & &1.primary)
 
+      permanent = Enum.find(addresses, & &1.permanent)
+
       target =
         Enum.find(
           addresses,
@@ -521,6 +565,7 @@ defmodule RitmicaWeb.OperatorLive do
          summary: summary,
          address: address,
          primary: primary,
+         permanent: permanent,
          branches: branches,
          branch: Enum.find(branches, &(&1.id == AdminFields.id(params["branch"]))),
          invitation: invite,
@@ -581,11 +626,14 @@ defmodule RitmicaWeb.OperatorLive do
        |> refresh()
        |> assign(notice: gettext("Сохранено."), errors: %{}, plan: nil)}
 
+  defp outcome(socket, {:error, {:subdomain, reason}}), do: outcome(socket, {:error, reason})
+
   defp outcome(socket, {:error, reason})
        when reason in [:invalid_address, :reserved_address, :address_unavailable] do
     {:noreply,
      assign(socket,
        notice: nil,
+       suggested_label: SiteAddresses.suggest_subdomain(socket.assigns.data.draft.data["name"]),
        errors: %{"subdomain" => Ritmica.SiteAddresses.error_message(reason)}
      )}
   end
@@ -604,6 +652,9 @@ defmodule RitmicaWeb.OperatorLive do
 
   defp error_text(:invalid_settings),
     do: gettext("Заполните все поля и проверьте настройку серверного ключа шифрования.")
+
+  defp error_text(:idempotency_conflict),
+    do: gettext("Кабинет уже создан по этому подтверждению. Откройте актуальную версию.")
 
   defp error_text(:already_invited),
     do: gettext("У организации уже есть владелец или приглашение.")

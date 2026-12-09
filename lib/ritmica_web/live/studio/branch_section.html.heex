@@ -56,7 +56,7 @@
       <.editor
         :let={{values, errors}}
         id={"editor-branch-#{branch.id}"}
-        undo_kind={:branch} undo_id={branch.id}
+        undo_kind={if(!@data.studio_storage, do: :branch)} undo_id={branch.id}
         context={@context}
         save={&save_branch(@context.actor, &2.id, branch, &1)}
         validate={&Branch.changeset(branch, &1)}
@@ -69,7 +69,7 @@
       <.editor
         :let={{values, errors}}
         id="editor-branch-new"
-        undo_kind={:branch}
+        undo_kind={if(!@data.studio_storage, do: :branch)}
         button={gettext("Создать филиал")}
         context={@context}
         save={&save_branch(@context.actor, &2.id, nil, &1)}

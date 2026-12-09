@@ -76,6 +76,9 @@
             class="work-inline-link" navigate={NetworkWorkspace.landing(@data.org, @data.branch && @data.branch.id)}>
             {gettext("Управление организацией")}
           </.link>
+          <.live_component :if={@live_action == :network_branches && @data.org.role == :owner}
+            module={RitmicaWeb.PermanentAddressCard} id={"owner-permanent-address-#{@data.org.id}"}
+            actor={@actor} org={@data.org.id} scope={:owner} />
           <BranchSection.section
             :if={@data.section == "branches"}
             data={@data}

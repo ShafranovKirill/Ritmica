@@ -291,7 +291,12 @@ defmodule Ritmica.OrganizationsTest do
     assert {:ok, %{id: id}} = Organizations.create(operator.id, "studio-key", attrs, branch)
     assert org.id == id
     assert Repo.aggregate(Organization, :count) == 1
-    assert Repo.aggregate(Ritmica.Organizations.Branch, :count) == 1
+    assert {:ok, [%{default: true}]} = Organizations.branches_for_operator(operator.id, org.id)
+
+    assert %{host: "fit-studio.ritmica.local", permanent: true} =
+             Ritmica.SiteAddresses.permanent(org.id)
+
+    assert Repo.aggregate(Ritmica.Organizations.Branch, :count) == 0
 
     assert {:error, :idempotency_conflict} =
              Organizations.create(operator.id, "studio-key", %{attrs | name: "Different"}, branch)

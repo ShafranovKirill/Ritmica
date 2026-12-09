@@ -18,7 +18,6 @@ unless Mix.env() == :dev and Repo.config()[:database] == "ritmica_demo" and
          Repo.config()[:hostname] == "127.0.0.1",
        do: raise("Use scripts/demo.sh")
 
-Code.require_file("demo_sorella.exs", __DIR__)
 Code.require_file("demo_showcase.exs", __DIR__)
 
 defmodule RitmicaDemo.Mail do
@@ -68,6 +67,27 @@ defmodule RitmicaDemo.Fixtures do
 
   # Public test value for the loopback-only demo defined by demo.sh.
   @password "Ritmica-Demo-2026!"
+
+  # These showcase fixtures exercise existing studios before their data is migrated.
+  def legacy_studio!(actor, name, slug, branch_name) do
+    alias Ritmica.Organizations.{Branch, Organization}
+
+    branch = %{name: branch_name, time_zone: "Europe/Moscow"}
+
+    fingerprint =
+      Organizations.fingerprint({name, slug, branch.name, branch.time_zone, nil})
+
+    org =
+      %Organization{created_by_id: actor, creation_key: slug, creation_fingerprint: fingerprint}
+      |> Organization.changeset(%{name: name, slug: slug})
+      |> Repo.insert!()
+
+    %Branch{organization_id: org.id, default: true}
+    |> Branch.changeset(branch)
+    |> Repo.insert!()
+
+    org
+  end
 
   # Upgrade the two original fixture logins without moving memberships between accounts.
   # The outer seed transaction and advisory lock cover both updates.
@@ -369,6 +389,8 @@ defmodule RitmicaDemo.Fixtures do
   defp derive(salt), do: salt <> :crypto.pbkdf2_hmac(:sha256, @password, salt, 600_000, 32)
 end
 
+Code.require_file("demo_sorella.exs", __DIR__)
+
 Application.put_env(:ritmica, :workplace_sms_adapter, RitmicaDemo.SMS)
 Application.put_env(:ritmica, :mail_adapter, RitmicaDemo.Mail)
 Application.put_env(:ritmica, :site_address_verifier, RitmicaDemo.Address)
@@ -387,11 +409,13 @@ slug = "ritmica-demo"
       {:ok, _} = Workplace.provision_address(owner.id, "studio.owner@example.test")
       {:ok, _} = Workplace.provision_address(operator.id, "owner@example.test")
 
-      {:ok, org} =
-        Organizations.create(operator.id, slug, %{name: "Ритмика (демо)", slug: slug}, %{
-          name: "Студия на Арбате",
-          time_zone: "Europe/Moscow"
-        })
+      org =
+        RitmicaDemo.Fixtures.legacy_studio!(
+          operator.id,
+          "Ритмика (демо)",
+          slug,
+          "Студия на Арбате"
+        )
 
       {:ok, invite} = Identity.invite(operator.id, org.id, owner.id, :owner, [])
       {:ok, _} = Identity.accept_invitation(owner.id, invite.token)
