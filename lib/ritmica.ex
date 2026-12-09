@@ -18,7 +18,7 @@ defmodule Ritmica do
        AND to_regclass('public.client_email_credentials') IS NOT NULL
        AND to_regclass('public.email_delivery_transitions') IS NOT NULL
        AND to_regclass('public.booking_funnel_events') IS NOT NULL
-       AND EXISTS (SELECT 1 FROM public.schema_migrations WHERE version = 20261209133000)
+       AND EXISTS (SELECT 1 FROM public.schema_migrations WHERE version = 20261209134000)
     """
 
     case Ritmica.Repo.query(sql, [], timeout: 1_000) do
