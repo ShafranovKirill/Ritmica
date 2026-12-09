@@ -164,6 +164,14 @@ defmodule RitmicaWeb.PublicFormRequest do
 
   def response(conn, {:error, %Ecto.Changeset{}}), do: response(conn, {:error, :invalid_input})
 
+  def response(conn, {:error, :organization_paused}) do
+    conn
+    |> put_status(503)
+    |> put_resp_header("retry-after", "5")
+    |> put_resp_header("access-control-expose-headers", "retry-after")
+    |> json(%{error: :temporarily_unavailable})
+  end
+
   def response(conn, {:error, reason}) when is_atom(reason) do
     status =
       case reason do

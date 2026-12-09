@@ -118,7 +118,7 @@ defmodule Ritmica.OrganizationStorage do
     locked =
       case mode do
         :command -> lock(query, "FOR SHARE")
-        :transition -> lock(query, "FOR UPDATE")
+        :transition -> lock(query, "FOR NO KEY UPDATE")
       end
 
     Access.found(Repo.one(locked))
@@ -163,9 +163,10 @@ defmodule Ritmica.OrganizationStorage do
   defp active_context(%{
          organization_id: organization_id,
          source: "studio",
-         schema_version: 1
-       }),
-       do: {:ok, %__MODULE__{organization_id: organization_id, source: :studio}}
-
-  defp active_context(_), do: {:error, :unsupported_organization_schema}
+         schema_version: version
+       }) do
+    if Ritmica.OrganizationMigrator.supported?(version),
+      do: {:ok, %__MODULE__{organization_id: organization_id, source: :studio}},
+      else: {:error, :unsupported_organization_schema}
+  end
 end

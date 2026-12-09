@@ -106,6 +106,47 @@ defmodule Ritmica.SiteAddresses do
     end
   end
 
+  @doc false
+  def check_transfer_host(organization_id, host) do
+    label = host |> String.split(".", parts: 2) |> hd()
+    lock_host(host)
+
+    with {:ok, ^host} <- subdomain_host(label),
+         :ok <- available_legacy_address(:subdomain, label, organization_id) do
+      case Repo.get_by(__MODULE__, host: host) do
+        nil -> :ok
+        %__MODULE__{organization_id: ^organization_id, kind: :subdomain} -> :ok
+        _ -> {:error, :address_unavailable}
+      end
+    end
+  end
+
+  @doc false
+  def bind_transfer_host(organization_id, host) do
+    with :ok <- check_transfer_host(organization_id, host) do
+      case {permanent(organization_id), Repo.get_by(__MODULE__, host: host)} do
+        {%__MODULE__{host: ^host} = address, _} ->
+          {:ok, address}
+
+        {nil, %__MODULE__{} = address} ->
+          Repo.update(change(address, permanent: true))
+
+        {nil, nil} ->
+          Repo.insert(%__MODULE__{
+            organization_id: organization_id,
+            host: host,
+            kind: :subdomain,
+            permanent: true,
+            ownership: :verified,
+            verification_token: Workplace.random_token()
+          })
+
+        _ ->
+          {:error, :permanent_address}
+      end
+    end
+  end
+
   def owner_status(actor, org) do
     Access.run_in_block(actor, org, :manage, :online_booking, fn _ ->
       {:ok,

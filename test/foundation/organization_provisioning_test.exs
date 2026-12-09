@@ -74,7 +74,9 @@ defmodule Ritmica.OrganizationProvisioningTest do
              Repo.get!(Branch, result.branch_id, prefix: prefix)
 
     refute Repo.exists?(from(b in Branch, where: b.organization_id == ^org))
-    assert {:ok, %{rows: [[1]]}} = Repo.query("SELECT version FROM #{prefix}.schema_migrations")
+
+    assert {:ok, %{rows: [[1], [2]]}} =
+             Repo.query("SELECT version FROM #{prefix}.schema_migrations ORDER BY version")
 
     assert {:error, :permanent_address} =
              SiteAddresses.change_subdomain(operator.id, org, "another")
@@ -189,7 +191,7 @@ defmodule Ritmica.OrganizationProvisioningTest do
     assert %{status: 404} = RitmicaWeb.Endpoint.call(absent, [])
   end
 
-  test "provisioning matches the existing version-one installer and cannot be called on a legacy studio" do
+  test "fresh provisioning matches an upgraded schema and refuses an existing legacy studio" do
     operator = operator()
     legacy = business(operator, "legacy-structure")
 
@@ -197,6 +199,7 @@ defmodule Ritmica.OrganizationProvisioningTest do
              Repo.query("SELECT platform.provision_studio($1)", [legacy.org.id], mode: :savepoint)
 
     assert {:ok, 1} = OrganizationSchema.create(legacy.org.id)
+    assert {:ok, 2} = Ritmica.OrganizationMigrator.advance_history(legacy.org.id)
     draft = draft(operator, "new-structure")
 
     assert {:ok, %{organization_id: org}} =

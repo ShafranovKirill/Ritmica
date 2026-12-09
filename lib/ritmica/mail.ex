@@ -313,6 +313,24 @@ defmodule Ritmica.Mail do
   def report_delivery({org, id}, provider_id, status)
       when is_integer(id) and is_binary(provider_id) and provider_id != "" and
              status in ["delivered", "failed"] do
+    case apply_delivery_report(org, id, provider_id, status) do
+      {:error, :organization_paused} ->
+        args = %{
+          "organization_id" => org,
+          "delivery_id" => id,
+          "provider_id" => provider_id,
+          "status" => status
+        }
+
+        with {:ok, _} <- Oban.insert(__MODULE__.ReportWorker.new(args)), do: {:ok, :queued}
+
+      result ->
+        result
+    end
+  end
+
+  @doc false
+  def apply_delivery_report(org, id, provider_id, status) do
     OrganizationJobs.transaction(org, fn ->
       query = from(d in SystemDelivery, where: d.id == ^id)
 
@@ -422,6 +440,30 @@ defmodule Ritmica.Mail do
         do: Ritmica.Mail.process(org, id)
 
     def perform(%Oban.Job{args: %{"delivery_id" => id}}), do: Ritmica.Mail.process(id)
+  end
+
+  defmodule ReportWorker do
+    use Oban.Worker,
+      queue: :notifications,
+      max_attempts: 20,
+      unique: [period: :infinity, states: :incomplete]
+
+    @impl Oban.Worker
+    def perform(%Oban.Job{
+          args: %{
+            "organization_id" => org,
+            "delivery_id" => id,
+            "provider_id" => provider_id,
+            "status" => status
+          }
+        }) do
+      case Ritmica.Mail.apply_delivery_report(org, id, provider_id, status) do
+        {:ok, _} -> :ok
+        {:error, :organization_paused} -> {:snooze, 60}
+        {:error, :try_again} -> {:snooze, 30}
+        error -> error
+      end
+    end
   end
 
   defmodule Expiry do

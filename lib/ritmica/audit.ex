@@ -70,20 +70,30 @@ defmodule Ritmica.Audit do
         subject_type \\ nil,
         opts \\ []
       ) do
-    opts = if is_nil(organization_id), do: Keyword.put(opts, :prefix, "public"), else: opts
+    audit = %__MODULE__{
+      actor_id: Ritmica.Workplace.audit_actor(actor_id),
+      organization_id: organization_id,
+      action: action,
+      subject_type: subject_type,
+      subject_id: if(is_integer(subject_id), do: subject_id),
+      subject_key: if(is_binary(subject_id), do: subject_id),
+      branch_id: branch_id
+    }
 
-    Repo.insert(
-      %__MODULE__{
-        actor_id: Ritmica.Workplace.audit_actor(actor_id),
-        organization_id: organization_id,
-        action: action,
-        subject_type: subject_type,
-        subject_id: if(is_integer(subject_id), do: subject_id),
-        subject_key: if(is_binary(subject_id), do: subject_id),
-        branch_id: branch_id
-      },
-      Keyword.put(opts, :returning, true)
-    )
+    opts = Keyword.put(opts, :returning, true)
+
+    cond do
+      is_nil(organization_id) ->
+        Repo.insert(audit, Keyword.put(opts, :prefix, "public"))
+
+      Repo.organization_id() == organization_id or Keyword.has_key?(opts, :prefix) ->
+        Repo.insert(audit, opts)
+
+      true ->
+        OrganizationStorage.for_organization(organization_id, fn context ->
+          Repo.insert(audit, Keyword.put(opts, :prefix, OrganizationStorage.prefix(context)))
+        end)
+    end
   end
 
   def list_for_organization(actor, organization_id) do

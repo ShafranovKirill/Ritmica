@@ -30,13 +30,11 @@ defmodule Ritmica.OrganizationSchema do
   to grant access to data. DDL errors roll back the schema and version update.
   """
   def create(organization_id, opts \\ []) do
-    prefix = OrganizationStorage.studio_prefix(organization_id)
-
     Repo.transact(fn ->
       with {:ok, %{source: "legacy", schema_version: nil}} <-
              OrganizationStorage.lock_route(organization_id, :transition) do
-        create_baseline(prefix, organization_id)
-        grant_application_access(prefix, Keyword.get(opts, :application_role))
+        install_baseline(organization_id, Keyword.get(opts, :application_role))
+        update_route(organization_id)
         {:ok, @version}
       else
         {:ok, _} -> {:error, :organization_schema_registered}
@@ -45,7 +43,13 @@ defmodule Ritmica.OrganizationSchema do
     end)
   end
 
-  defp create_baseline(prefix, organization_id) do
+  @doc false
+  def install_baseline(organization_id, application_role) do
+    if not Repo.in_transaction?(),
+      do: raise(ArgumentError, "schema creation requires a transaction")
+
+    prefix = OrganizationStorage.studio_prefix(organization_id)
+
     for statement <- @statements do
       Repo.query!(String.replace(statement, "__studio__", prefix))
     end
@@ -73,6 +77,10 @@ defmodule Ritmica.OrganizationSchema do
       [@version]
     )
 
+    grant_application_access(organization_id, application_role)
+  end
+
+  defp update_route(organization_id) do
     from(r in "organization_routes",
       prefix: "platform",
       where: r.organization_id == ^organization_id
@@ -80,9 +88,11 @@ defmodule Ritmica.OrganizationSchema do
     |> Repo.update_all(set: [schema_version: @version])
   end
 
-  defp grant_application_access(_, nil), do: :ok
+  @doc false
+  def grant_application_access(_, nil), do: :ok
 
-  defp grant_application_access(prefix, role) when is_binary(role) do
+  def grant_application_access(organization_id, role) when is_binary(role) do
+    prefix = OrganizationStorage.studio_prefix(organization_id)
     %{rows: [[role_identifier]]} = Repo.query!("SELECT quote_ident($1)", [role])
 
     Repo.query!("GRANT USAGE ON SCHEMA #{prefix} TO #{role_identifier}")

@@ -27,5 +27,5 @@ done
 docker exec "$container" pg_isready -h 127.0.0.1 -U postgres
 mix deps.loadpaths || mix deps.get --check-locked
 mix ecto.create
-mix ecto.migrate
+mix run --no-start -e "Ritmica.Release.migrate()"
 exec mix run --no-start --no-halt scripts/demo.exs

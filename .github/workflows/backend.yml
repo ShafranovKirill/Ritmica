@@ -92,7 +92,7 @@ jobs:
           version-type: strict
       - run: mix deps.get --check-locked
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick
-      - run: mix ecto.create && mix ecto.migrate
+      - run: mix ecto.create && mix run --no-start -e "Ritmica.Release.migrate()"
       - name: Run assigned tests
         env:
           TEST_GROUP: ${{ matrix.group }}

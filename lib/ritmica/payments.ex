@@ -14,7 +14,6 @@ defmodule Ritmica.Payments do
     Provider,
     Queries,
     Share,
-    Store,
     Worker,
     Settlement,
     Settings,
@@ -260,33 +259,24 @@ defmodule Ritmica.Payments do
 
   def webhook(token, payload) do
     with {:ok, route} <- Settings.webhook_route(token),
-         {:ok, result} <-
-           in_organization(route.organization_id, fn ->
-             with {:ok, store} <-
-                    Access.found(
-                      Repo.get_by(Store,
-                        organization_id: route.organization_id,
-                        id: route.store_id
-                      )
-                    ),
-                  {:ok, event} <- Provider.adapter(store).event(payload) do
-               now = DateTime.utc_now()
+         {:ok, event} <- Provider.adapter(route).event(payload) do
+      Repo.transact(fn ->
+        now = DateTime.utc_now()
 
-               row =
-                 Map.merge(event, %{
-                   store_id: store.id,
-                   organization_id: store.organization_id,
-                   inserted_at: now,
-                   updated_at: now
-                 })
+        row =
+          Map.merge(event, %{
+            store_id: route.store_id,
+            organization_id: route.organization_id,
+            inserted_at: now,
+            updated_at: now
+          })
 
-               case Repo.insert_all(Inbox, [row], on_conflict: :nothing, returning: [:id]) do
-                 {1, [inbox]} -> Worker.enqueue(:inbox, inbox.id, store.organization_id, [])
-                 {0, []} -> {:ok, :duplicate}
-               end
-             end
-           end),
-         do: {:ok, result}
+        case Repo.insert_all(Inbox, [row], on_conflict: :nothing, returning: [:id]) do
+          {1, [inbox]} -> Worker.enqueue(:inbox, inbox.id, route.organization_id, [])
+          {0, []} -> {:ok, :duplicate}
+        end
+      end)
+    end
   end
 
   defp in_organization(organization_id, callback) do

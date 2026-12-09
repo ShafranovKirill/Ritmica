@@ -64,7 +64,9 @@ onboarding_cards	platform	global
 onboarding_drafts	platform	global
 online_booking_hours	studio	through:branches:branch_id
 organization_branch_paths	platform	global
+organization_migration_failures	platform	global
 organization_routes	platform	global
+organization_transfers	platform	global
 organizations	platform	global
 pass_entries	studio	direct
 pass_visits	studio	direct

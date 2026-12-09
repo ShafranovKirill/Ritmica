@@ -3,7 +3,7 @@ defmodule Ritmica.OrganizationCatalog do
 
   @directory Path.expand("../../priv/organization_storage", __DIR__)
 
-  for file <- ["catalog.sql", "catalog.tsv", "tables.tsv"] do
+  for file <- ["catalog.sql", "catalog.tsv", "catalog-restored-variants.tsv", "tables.tsv"] do
     @external_resource Path.join(@directory, file)
   end
 
@@ -12,6 +12,11 @@ defmodule Ritmica.OrganizationCatalog do
            |> String.split("\n", trim: true)
            |> Enum.map(&String.split(&1, "\t"))
            |> MapSet.new()
+
+  @restored_variants File.read!(Path.join(@directory, "catalog-restored-variants.tsv"))
+                     |> String.split("\n", trim: true)
+                     |> Enum.map(&String.split(&1, "\t"))
+                     |> MapSet.new()
 
   @rules File.read!(Path.join(@directory, "tables.tsv"))
          |> String.split("\n", trim: true)
@@ -36,8 +41,20 @@ defmodule Ritmica.OrganizationCatalog do
 
   defp verify_objects do
     actual = Repo.query!(@catalog_query).rows |> MapSet.new()
-    missing = MapSet.difference(@catalog, actual) |> Enum.sort()
-    unknown = MapSet.difference(actual, @catalog) |> Enum.sort()
+    accepted = MapSet.union(@catalog, @restored_variants)
+
+    keys =
+      for [kind, name, relation, _] <- MapSet.intersection(actual, accepted),
+          into: MapSet.new(),
+          do: {kind, name, relation}
+
+    missing =
+      Enum.reject(@catalog, fn [kind, name, relation, _] ->
+        MapSet.member?(keys, {kind, name, relation})
+      end)
+      |> Enum.sort()
+
+    unknown = MapSet.difference(actual, accepted) |> Enum.sort()
 
     case {missing, unknown} do
       {[], []} -> :ok

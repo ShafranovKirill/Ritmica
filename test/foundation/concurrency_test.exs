@@ -103,11 +103,6 @@ defmodule Ritmica.FoundationConcurrencyTest do
       Repo.delete_all(from(row in table, where: row.organization_id in ^ids))
     end
 
-    for org <- ids do
-      prefix = OrganizationStorage.studio_prefix(org)
-      Repo.query!("DROP SCHEMA IF EXISTS #{prefix} CASCADE", [], log: false)
-    end
-
     # Release permanent addresses only when removing synthetic test rows.
     Repo.transaction(fn ->
       addresses = Repo.all(from(a in SiteAddresses, where: a.organization_id in ^ids))
@@ -117,6 +112,15 @@ defmodule Ritmica.FoundationConcurrencyTest do
       Repo.delete_all(from(a in SiteAddresses, where: a.organization_id in ^ids))
       Repo.query!("ALTER TABLE public.site_addresses ENABLE TRIGGER protect_permanent_address")
     end)
+
+    Repo.delete_all(
+      from(r in "organization_routes", prefix: "platform", where: r.organization_id in ^ids)
+    )
+
+    for org <- ids do
+      prefix = OrganizationStorage.studio_prefix(org)
+      Repo.query!("DROP SCHEMA IF EXISTS #{prefix} CASCADE", [], log: false)
+    end
 
     Repo.delete_all(from(o in Organization, where: o.id in ^ids))
     Repo.delete_all(from(e in Ritmica.Audit, where: e.organization_id in ^ids))
