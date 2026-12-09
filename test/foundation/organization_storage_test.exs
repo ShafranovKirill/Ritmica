@@ -12,7 +12,7 @@ defmodule Ritmica.OrganizationStorageTest do
     Customers,
     DataExchange,
     Notifications,
-    OrganizationSchema,
+    OrganizationSchemaFixture,
     OrganizationStorage,
     Organizations,
     Payments,
@@ -494,7 +494,7 @@ defmodule Ritmica.OrganizationStorageTest do
     Repo.query!("CREATE ROLE ritmica_storage_test_app NOLOGIN")
 
     assert {:ok, 1} =
-             OrganizationSchema.create(studio.org.id,
+             OrganizationSchemaFixture.create(studio.org.id,
                application_role: "ritmica_storage_test_app"
              )
 
@@ -513,7 +513,7 @@ defmodule Ritmica.OrganizationStorageTest do
   end
 
   defp provision(studio, name) do
-    assert {:ok, 1} = OrganizationSchema.create(studio.org.id)
+    assert {:ok, 1} = OrganizationSchemaFixture.create(studio.org.id)
     set_route(studio.org.id, source: "studio")
 
     OrganizationStorage.for_organization(studio.org.id, fn context ->

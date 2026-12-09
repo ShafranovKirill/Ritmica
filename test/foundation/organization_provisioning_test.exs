@@ -3,7 +3,7 @@ defmodule Ritmica.OrganizationProvisioningTest do
   use Oban.Testing, repo: Ritmica.Repo
   import Ecto.Query
 
-  alias Ritmica.{OrganizationSchema, OrganizationStorage, Organizations, SiteAddresses}
+  alias Ritmica.{OrganizationSchemaFixture, OrganizationStorage, Organizations, SiteAddresses}
   alias Ritmica.Organizations.{Branch, Onboarding, Organization}
   alias Ritmica.SiteAddresses.PermanentCheck
 
@@ -193,7 +193,7 @@ defmodule Ritmica.OrganizationProvisioningTest do
     assert {:error, %Postgrex.Error{postgres: %{code: :check_violation}}} =
              Repo.query("SELECT platform.provision_studio($1)", [legacy.org.id], mode: :savepoint)
 
-    assert {:ok, 1} = OrganizationSchema.create(legacy.org.id)
+    assert {:ok, 1} = OrganizationSchemaFixture.create(legacy.org.id)
     assert {:ok, 2} = Ritmica.OrganizationMigrator.advance_history(legacy.org.id)
     draft = draft(operator, "new-structure")
 

@@ -1139,7 +1139,7 @@ defmodule Ritmica.PaymentsTest do
 
   defp schema_payment_studio(slug) do
     legacy = studio(slug)
-    assert {:ok, 1} = Ritmica.OrganizationSchema.create(legacy.org.id)
+    assert {:ok, 1} = Ritmica.OrganizationSchemaFixture.create(legacy.org.id)
 
     Repo.update_all(
       from(route in "organization_routes",

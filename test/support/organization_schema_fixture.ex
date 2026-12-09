@@ -1,5 +1,5 @@
-defmodule Ritmica.OrganizationSchema do
-  @moduledoc "Transactional studio DDL for the migration role."
+defmodule Ritmica.OrganizationSchemaFixture do
+  @moduledoc false
 
   import Ecto.Query
 
@@ -22,13 +22,7 @@ defmodule Ritmica.OrganizationSchema do
                     end)
                     |> Enum.map(&hd/1)
 
-  def version, do: @version
-
-  @doc """
-  Creates version 1 for a registered legacy organization. Caller must use the
-  migration role. Pass the configured runtime role as `:application_role`
-  to grant access to data. DDL errors roll back the schema and version update.
-  """
+  # Build a version-one schema to exercise upgrades and scoped workflows.
   def create(organization_id, opts \\ []) do
     Repo.transact(fn ->
       with {:ok, %{source: "legacy", schema_version: nil}} <-
