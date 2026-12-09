@@ -1,7 +1,7 @@
 defmodule Ritmica.Release do
   @moduledoc false
 
-  alias Ritmica.{OrganizationMigrator, OrganizationTransfer, Repo}
+  alias Ritmica.{OrganizationMigrator, Repo}
 
   def migrate do
     with_repo(fn repo ->
@@ -15,18 +15,6 @@ defmodule Ritmica.Release do
   end
 
   def studio_migrations, do: with_repo(fn _ -> OrganizationMigrator.status() end)
-
-  def transfer(action, arguments)
-      when action in [
-             :begin,
-             :copy,
-             :switch,
-             :cancel,
-             :pause_after_switch,
-             :resume_after_reconciliation
-           ] do
-    with_repo(fn _ -> apply(OrganizationTransfer, action, arguments) end)
-  end
 
   defp with_repo(fun) do
     Application.load(:ritmica)

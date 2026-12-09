@@ -105,11 +105,11 @@ defmodule Ritmica.VisitEmailTest do
     Process.put(:visit_email_result, :temporary)
 
     for _attempt <- 1..4 do
-      assert {:snooze, 60} = Notifications.process(delivery.id)
+      assert {:snooze, 60} = Notifications.process(studio.org.id, delivery.id)
       assert_receive {:email, _, false}
     end
 
-    assert :ok = Notifications.process(delivery.id)
+    assert :ok = Notifications.process(studio.org.id, delivery.id)
     assert Repo.reload!(delivery).status == :failed
     refute_receive {:email, _, _}
   end
@@ -171,14 +171,14 @@ defmodule Ritmica.VisitEmailTest do
     end
 
     verified = record_refund.("known-share", 12_345)
-    assert {:snooze, 60} = Notifications.process(verified.id)
+    assert {:snooze, 60} = Notifications.process(studio.org.id, verified.id)
     assert_receive {:email, envelope, false}
     assert envelope.text =~ "123.45 RUB"
     assert envelope.html =~ "123.45 RUB"
     refute envelope.text =~ "500.00 RUB"
 
     unverified = record_refund.("unknown-share", nil)
-    assert :ok = Notifications.process(unverified.id)
+    assert :ok = Notifications.process(studio.org.id, unverified.id)
     assert %{status: :skipped, email_result: "refund_share_unverified"} = Repo.reload!(unverified)
     refute_receive {:email, _, _}
   end

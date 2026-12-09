@@ -299,9 +299,6 @@ defmodule Ritmica.Waitlist do
       {:ok, :reconcile} ->
         reconcile_sms(org, id)
 
-      {:error, :organization_paused} ->
-        {:snooze, 60}
-
       {:error, reason} ->
         status =
           if reason in [:forbidden, :channel_unavailable, :recipient_changed],

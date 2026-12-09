@@ -109,25 +109,10 @@ defmodule Ritmica.Mail do
   defp enqueue_jobs(id, expires_at) do
     args = OrganizationJobs.args(Repo.organization_id(), :delivery_id, id)
 
-    with :ok <- bind_legacy_delivery(Repo.organization_id(), id),
-         {:ok, _} <- Oban.insert(__MODULE__.Worker.new(args)),
+    with {:ok, _} <- Oban.insert(__MODULE__.Worker.new(args)),
          {:ok, _} <-
            Oban.insert(__MODULE__.Expiry.new(args, scheduled_at: expires_at)),
          do: :ok
-  end
-
-  @doc false
-  def bind_legacy_delivery(nil, _), do: :ok
-
-  def bind_legacy_delivery(org, id) do
-    if is_nil(Repo.studio_id()) do
-      Repo.insert_all("legacy_email_delivery_routes", [%{organization_id: org, delivery_id: id}],
-        prefix: "platform",
-        on_conflict: :nothing
-      )
-    end
-
-    :ok
   end
 
   def cancel_challenges([]), do: :ok
@@ -154,7 +139,7 @@ defmodule Ritmica.Mail do
     :ok
   end
 
-  def process(id), do: process(legacy_organization(id), id)
+  def process(id), do: process(nil, id)
 
   def process(org, id) do
     case OrganizationJobs.transaction(org, fn -> claim(id) end) do
@@ -173,9 +158,6 @@ defmodule Ritmica.Mail do
 
       {:ok, other} ->
         other
-
-      {:error, :organization_paused} ->
-        {:snooze, 60}
 
       {:error, _} ->
         {:error, :email_processing_failed}
@@ -281,7 +263,7 @@ defmodule Ritmica.Mail do
     :ok
   end
 
-  def expire(id), do: expire(legacy_organization(id), id)
+  def expire(id), do: expire(nil, id)
 
   def expire(org, id) do
     OrganizationJobs.transaction(org, fn -> {:ok, expire_delivery(id)} end)
@@ -307,30 +289,12 @@ defmodule Ritmica.Mail do
   def report_delivery(id, provider_id, status)
       when is_integer(id) and is_binary(provider_id) and provider_id != "" and
              status in ["delivered", "failed"] do
-    report_delivery({legacy_organization(id), id}, provider_id, status)
+    report_delivery({nil, id}, provider_id, status)
   end
 
   def report_delivery({org, id}, provider_id, status)
       when is_integer(id) and is_binary(provider_id) and provider_id != "" and
              status in ["delivered", "failed"] do
-    case apply_delivery_report(org, id, provider_id, status) do
-      {:error, :organization_paused} ->
-        args = %{
-          "organization_id" => org,
-          "delivery_id" => id,
-          "provider_id" => provider_id,
-          "status" => status
-        }
-
-        with {:ok, _} <- Oban.insert(__MODULE__.ReportWorker.new(args)), do: {:ok, :queued}
-
-      result ->
-        result
-    end
-  end
-
-  @doc false
-  def apply_delivery_report(org, id, provider_id, status) do
     OrganizationJobs.transaction(org, fn ->
       query = from(d in SystemDelivery, where: d.id == ^id)
 
@@ -372,16 +336,6 @@ defmodule Ritmica.Mail do
       "org_" <> _ when is_integer(org) -> {org, delivery.id}
       _ -> delivery.id
     end
-  end
-
-  defp legacy_organization(id) do
-    Repo.one(
-      from(r in "legacy_email_delivery_routes",
-        prefix: "platform",
-        where: r.delivery_id == ^id,
-        select: r.organization_id
-      )
-    )
   end
 
   def message_id(id) when is_integer(id), do: signed_message_id(Integer.to_string(id))
@@ -440,30 +394,6 @@ defmodule Ritmica.Mail do
         do: Ritmica.Mail.process(org, id)
 
     def perform(%Oban.Job{args: %{"delivery_id" => id}}), do: Ritmica.Mail.process(id)
-  end
-
-  defmodule ReportWorker do
-    use Oban.Worker,
-      queue: :notifications,
-      max_attempts: 20,
-      unique: [period: :infinity, states: :incomplete]
-
-    @impl Oban.Worker
-    def perform(%Oban.Job{
-          args: %{
-            "organization_id" => org,
-            "delivery_id" => id,
-            "provider_id" => provider_id,
-            "status" => status
-          }
-        }) do
-      case Ritmica.Mail.apply_delivery_report(org, id, provider_id, status) do
-        {:ok, _} -> :ok
-        {:error, :organization_paused} -> {:snooze, 60}
-        {:error, :try_again} -> {:snooze, 30}
-        error -> error
-      end
-    end
   end
 
   defmodule Expiry do

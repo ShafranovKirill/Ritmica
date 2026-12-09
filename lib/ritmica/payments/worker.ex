@@ -14,15 +14,10 @@ defmodule Ritmica.Payments.Worker do
     Receipt,
     Refund,
     Refunds,
-    ShiftCancellation,
     Store,
     Transaction,
-    Visit,
     YooKassa
   }
-
-  def enqueue(kind, id, opts \\ []),
-    do: %{"kind" => to_string(kind), "id" => id} |> new(opts) |> Oban.insert()
 
   def enqueue(kind, id, organization_id, opts) when is_integer(organization_id),
     do:
@@ -36,8 +31,7 @@ defmodule Ritmica.Payments.Worker do
          do: perform_scoped(org_id, args)
   end
 
-  # Jobs queued before organization routing always refer to the legacy layout.
-  def perform(%Oban.Job{args: args}), do: perform_legacy(args)
+  def perform(_job), do: {:cancel, :unsupported_job}
 
   defp perform_scoped(org_id, %{"kind" => "payment", "id" => id}) do
     with {:ok, attempt} <- scoped(org_id, fn -> Repo.get!(Attempt, id) end),
@@ -100,38 +94,13 @@ defmodule Ritmica.Payments.Worker do
            Repo.with_organization(context, fn -> {:ok, callback.()} end)
          end) do
       {:ok, value} -> {:ok, value}
-      {:error, :organization_paused} -> {:snooze, 60}
       {:error, :unsupported_organization_schema} -> {:snooze, 60}
       error -> error
     end
   end
 
-  defp perform_legacy(%{"kind" => kind, "id" => id} = args) do
-    case legacy_organization_id(kind, id) do
-      {:ok, organization_id} -> perform_scoped(organization_id, args)
-      :error -> {:cancel, :legacy_job_row_missing}
-    end
-  end
-
-  defp legacy_organization_id("payment", id), do: row_organization(Attempt, id)
-  defp legacy_organization_id("refund", id), do: row_organization(Refund, id)
-  defp legacy_organization_id("receipt", id), do: row_organization(Receipt, id)
-  defp legacy_organization_id("expire", id), do: row_organization(Attempt, id)
-  defp legacy_organization_id("inbox", id), do: row_organization(Inbox, id)
-  defp legacy_organization_id("visit", id), do: row_organization(Visit, id)
-  defp legacy_organization_id("shift", id), do: row_organization(ShiftCancellation, id)
-  defp legacy_organization_id(_, _), do: :error
-
-  defp row_organization(schema, id) do
-    case Repo.get(schema, id, prefix: "public") do
-      %{organization_id: organization_id} -> {:ok, organization_id}
-      nil -> :error
-    end
-  end
-
   defp organization_job(organization_id, callback) do
     case OrganizationStorage.run(organization_id, callback) do
-      {:error, :organization_paused} -> {:snooze, 60}
       {:error, :unsupported_organization_schema} -> {:snooze, 60}
       result -> done(result)
     end

@@ -8,8 +8,6 @@ defmodule Ritmica.Repo.Migrations.CreateOrganizationRoutes do
     CREATE TABLE platform.organization_routes (
       organization_id bigint PRIMARY KEY REFERENCES public.organizations(id) ON DELETE CASCADE,
       source text NOT NULL DEFAULT 'legacy' CHECK (source IN ('legacy', 'studio')),
-      state text NOT NULL DEFAULT 'active' CHECK (state IN ('active', 'paused')),
-      generation bigint NOT NULL DEFAULT 0 CHECK (generation >= 0),
       schema_version bigint CHECK (schema_version > 0),
       CHECK (source <> 'studio' OR schema_version IS NOT NULL)
     )

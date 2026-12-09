@@ -408,13 +408,6 @@ defmodule Ritmica.EmailChallenges do
     )
   end
 
-  def expire(id) do
-    case Repo.get(Attempt, id, prefix: "public") do
-      %{organization_id: org} -> expire(org, id)
-      nil -> :ok
-    end
-  end
-
   def expire(org, id) do
     OrganizationJobs.transaction(org, fn -> {:ok, expire_attempt(id)} end)
     |> OrganizationJobs.result()
@@ -476,6 +469,7 @@ defmodule Ritmica.EmailChallenges do
     def perform(%Oban.Job{args: %{"version" => 1, "organization_id" => org, "attempt_id" => id}}),
       do: Ritmica.EmailChallenges.expire(org, id)
 
-    def perform(%Oban.Job{args: %{"attempt_id" => id}}), do: Ritmica.EmailChallenges.expire(id)
+    def perform(%Oban.Job{args: %{"attempt_id" => id}}),
+      do: Ritmica.EmailChallenges.expire(nil, id)
   end
 end

@@ -131,8 +131,7 @@ defmodule Ritmica.Notifications.DeliveryIntent do
              email_recipient: recipient && Ritmica.Mail.mask(recipient.address),
              recipient_version: recipient && recipient.version,
              email_template_version: if(rule.channel == :email, do: "visit-ru-v1")
-           }),
-         :ok <- Ritmica.Mail.bind_legacy_delivery(event.organization_id, delivery.id) do
+           }) do
       if enabled do
         event.organization_id
         |> OrganizationJobs.args(:delivery_id, delivery.id)

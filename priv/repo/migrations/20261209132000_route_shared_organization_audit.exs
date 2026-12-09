@@ -13,9 +13,6 @@ defmodule Ritmica.Repo.Migrations.RouteSharedOrganizationAudit do
       IF route.source IS DISTINCT FROM 'studio' THEN
         RETURN NEW;
       END IF;
-      IF route.state = 'paused' THEN
-        RAISE EXCEPTION 'organization audit writes are paused' USING ERRCODE = '55000';
-      END IF;
 
       EXECUTE format('INSERT INTO %I.audit_events
         (organization_id, actor_id, action, subject_id, inserted_at, branch_id, operation,
@@ -31,8 +28,7 @@ defmodule Ritmica.Repo.Migrations.RouteSharedOrganizationAudit do
 
     execute("REVOKE ALL ON FUNCTION platform.route_shared_organization_audit() FROM PUBLIC")
 
-    # Fire before guard_legacy_route. Only capture triggers (which do not
-    # consume a RETURNING id) use this path.
+    # Only capture triggers, which do not consume RETURNING, use this path.
     execute("""
     CREATE TRIGGER capture_shared_organization_audit BEFORE INSERT ON public.audit_events
     FOR EACH ROW WHEN (NEW.organization_id IS NOT NULL AND NEW.capture_transaction IS NOT NULL

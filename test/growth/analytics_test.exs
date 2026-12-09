@@ -86,7 +86,7 @@ defmodule Ritmica.AnalyticsTest do
     end)
 
     assert_raise RuntimeError, "interrupted after provider success", fn ->
-      job(:delivery_id, first.id)
+      job(:delivery_id, first)
     end
 
     assert Repo.get!(Delivery, first.id).status == :sending
@@ -100,9 +100,9 @@ defmodule Ritmica.AnalyticsTest do
       {:ok, "123"}
     end)
 
-    assert {:snooze, 60} = job(:delivery_id, first.id)
-    assert :ok = job(:delivery_id, first.id)
-    assert :ok = job(:delivery_id, first.id)
+    assert {:snooze, 60} = job(:delivery_id, first)
+    assert :ok = job(:delivery_id, first)
+    assert :ok = job(:delivery_id, first)
     assert Repo.get!(Delivery, first.id).status == :processed
 
     Process.put(:upload, fn connection, conversion ->
@@ -110,7 +110,7 @@ defmodule Ritmica.AnalyticsTest do
       {:error, :rejected}
     end)
 
-    assert :ok = job(:delivery_id, other.id)
+    assert :ok = job(:delivery_id, other)
     assert Repo.get!(Delivery, other.id).status == :failed
     assert Repo.get!(Booking, second).status == :confirmed
 
@@ -166,8 +166,8 @@ defmodule Ritmica.AnalyticsTest do
 
     assert {:ok, import_job} = Analytics.import_costs(a.s.owner.id, a.s.org.id, date, date)
     assert {:ok, ^import_job} = Analytics.import_costs(a.s.owner.id, a.s.org.id, date, date)
-    assert :ok = job(:import_id, import_job.id)
-    assert :ok = job(:import_id, import_job.id)
+    assert :ok = job(:import_id, import_job)
+    assert :ok = job(:import_id, import_job)
 
     assert {:ok,
             %{
@@ -182,13 +182,13 @@ defmodule Ritmica.AnalyticsTest do
 
     Process.put(:costs, fn _, _ -> {:error, :provider_unavailable} end)
     assert {:ok, retry} = Analytics.import_costs(a.s.owner.id, a.s.org.id, date, date)
-    assert {:error, :direct_unavailable} = job(:import_id, retry.id)
+    assert {:error, :direct_unavailable} = job(:import_id, retry)
 
     Process.put(:costs, fn _, _ ->
       {:ok, [%{day: date, campaign_ref: 701, campaign_name: "Pilot", amount_minor: 10_000}]}
     end)
 
-    assert :ok = job(:import_id, retry.id)
+    assert :ok = job(:import_id, retry)
 
     assert {:ok, %{campaigns: [%{spend_minor: 10_000, cpa_minor: cpa}]}} =
              Analytics.report(a.s.owner.id, a.s.org.id, a.connection.id, date, date)
@@ -250,5 +250,13 @@ defmodule Ritmica.AnalyticsTest do
     Map.merge(attrs, extra)
   end
 
-  defp job(key, id), do: Worker.perform(%Oban.Job{args: %{Atom.to_string(key) => id}})
+  defp job(key, row) do
+    Worker.perform(%Oban.Job{
+      args: %{
+        Atom.to_string(key) => row.id,
+        "version" => 1,
+        "organization_id" => row.organization_id
+      }
+    })
+  end
 end

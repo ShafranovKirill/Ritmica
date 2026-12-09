@@ -10,22 +10,6 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
   alias Ritmica.Scheduling.{Booking, Event}
   import Ritmica.Notifications, only: [dispatch: 2, delivery_status: 3]
 
-  @doc false
-  def process(id) do
-    org =
-      Repo.one(
-        from(d in Delivery,
-          join: r in Rule,
-          on: r.id == d.rule_id,
-          where: d.id == ^id,
-          select: r.organization_id
-        ),
-        prefix: "public"
-      )
-
-    if org, do: process(org, id), else: :ok
-  end
-
   def process(org, id) do
     case OrganizationJobs.transaction(org, fn ->
            with {:ok, data} <- lock_delivery(id), do: claim(data)
@@ -34,7 +18,6 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
       {:ok, :reconcile} -> reconcile(org, id)
       {:ok, result} -> result
       {:error, :not_found} -> :ok
-      {:error, :organization_paused} -> {:snooze, 60}
       {:error, _} -> {:error, :delivery_processing_failed}
     end
   end
@@ -118,9 +101,6 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
 
       {:ok, result} ->
         result
-
-      {:error, :organization_paused} ->
-        {:snooze, 60}
 
       {:error, _} ->
         {:error, :delivery_processing_failed}
@@ -452,6 +432,5 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
   defp mark_sending(delivery, _rule), do: save(delivery, :sending, nil, :send)
 
   defp result({:ok, result}), do: result
-  defp result({:error, :organization_paused}), do: {:snooze, 60}
   defp result({:error, _}), do: {:error, :delivery_processing_failed}
 end

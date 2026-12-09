@@ -309,7 +309,7 @@ defmodule Ritmica.BookingEditorTest do
              )
 
     assert Repo.get!(Delivery, delivery.id).status == :pending
-    assert :ok = Ritmica.Notifications.process(delivery.id)
+    assert :ok = Ritmica.Notifications.process(s.org.id, delivery.id)
     assert Repo.get!(Delivery, delivery.id).status == :skipped
   end
 

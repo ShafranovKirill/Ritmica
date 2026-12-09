@@ -859,7 +859,6 @@ defmodule Ritmica.Workplace do
                Audit.record(actor, org.id, "workplace.staff_login")
              end) do
           {:ok, _} -> {:cont, :ok}
-          {:error, :organization_paused} -> {:cont, :ok}
           error -> {:halt, error}
         end
       end)

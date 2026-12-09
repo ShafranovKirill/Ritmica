@@ -21,19 +21,7 @@ defmodule Ritmica.Analytics.Worker do
   def perform(%Oban.Job{args: %{"version" => 1, "organization_id" => org, "import_id" => id}}),
     do: import_costs(org, id)
 
-  def perform(%Oban.Job{args: %{"delivery_id" => id}}) do
-    case Repo.get(Delivery, id, prefix: "public") do
-      %{organization_id: org} -> deliver(org, id)
-      nil -> :ok
-    end
-  end
-
-  def perform(%Oban.Job{args: %{"import_id" => id}}) do
-    case Repo.get(Import, id, prefix: "public") do
-      %{organization_id: org} -> import_costs(org, id)
-      nil -> :ok
-    end
-  end
+  def perform(_job), do: {:cancel, :unsupported_job}
 
   defp deliver(org, id) do
     OrganizationJobs.transaction(org, fn ->
@@ -287,6 +275,5 @@ defmodule Ritmica.Analytics.Worker do
   end
 
   defp unwrap({:ok, result}), do: result
-  defp unwrap({:error, :organization_paused}), do: {:snooze, 60}
   defp unwrap(error), do: error
 end

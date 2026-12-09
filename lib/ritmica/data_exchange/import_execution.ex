@@ -7,14 +7,6 @@ defmodule Ritmica.DataExchange.ImportExecution do
   alias Ritmica.DataExchange.Spreadsheet
   import Ritmica.DataExchange.Policy, only: [authorize: 5]
 
-  @doc false
-  def process(id) do
-    case Repo.get(DataExchange, id, prefix: "public") do
-      %{organization_id: org} -> process(org, id)
-      nil -> :ok
-    end
-  end
-
   def process(org, id) do
     loaded =
       OrganizationJobs.transaction(org, fn ->

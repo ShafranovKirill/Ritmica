@@ -669,20 +669,7 @@ defmodule Ritmica.EmailIdentity do
     def perform(%Oban.Job{args: %{"version" => 1, "organization_id" => org, "id" => id}}),
       do: expire(org, id)
 
-    def perform(%Oban.Job{args: %{"id" => id}}) do
-      org =
-        Repo.one(
-          from(r in Replacement,
-            join: f in Ritmica.ClientLogin.Flow,
-            on: r.flow_id == f.id,
-            where: r.operation == ^id,
-            select: f.organization_id
-          ),
-          prefix: "public"
-        )
-
-      if org, do: expire(org, id), else: :ok
-    end
+    def perform(%Oban.Job{args: %{"id" => id}}), do: expire(nil, id)
 
     defp expire(org, id) do
       OrganizationJobs.transaction(org, fn ->

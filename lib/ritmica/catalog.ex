@@ -615,21 +615,6 @@ defmodule Ritmica.Catalog do
   def preview_catalog(org),
     do: public_catalog_for(org, from(o in Organization, where: o.id == ^org))
 
-  @doc false
-  def transfer_catalog(org) do
-    if Repo.organization_id() != org or Repo.organization_prefix() != "public" do
-      raise ArgumentError, "transfer catalog requires the legacy organization scope"
-    end
-
-    public_catalog_query(
-      from(o in Organization,
-        where:
-          o.id == ^org and o.catalog_public and
-            fragment("? = ANY(?)", "online_booking", o.enabled_blocks)
-      )
-    )
-  end
-
   defp public_catalog_for(org, query) do
     OrganizationStorage.run(org, fn -> public_catalog_query(query) end)
   end

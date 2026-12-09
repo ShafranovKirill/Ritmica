@@ -39,7 +39,7 @@ defmodule Ritmica.ShiftCancellations.Execution do
       if Repo.exists?(
            from(i in ShiftItem, where: i.cancellation_id == ^row.id and i.status == :pending)
          ) do
-        Worker.enqueue(:shift, row.id)
+        Worker.enqueue(:shift, row.id, row.organization_id, [])
       else
         Repo.update(change(row, status: :done))
       end

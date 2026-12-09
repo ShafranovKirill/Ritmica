@@ -98,7 +98,7 @@ defmodule Ritmica.OrganizationStorage do
     for_organization(organization_id, &Repo.with_organization(&1, callback))
   end
 
-  @doc "Acquires the route lock before all other locks in a switching transaction."
+  @doc "Acquires the route lock before all other locks during provisioning and schema upgrades."
   def lock_route(organization_id, mode) when mode in [:command, :transition] do
     if not Repo.in_transaction?(), do: raise(ArgumentError, "route lock requires a transaction")
 
@@ -109,8 +109,6 @@ defmodule Ritmica.OrganizationStorage do
         select: %{
           organization_id: r.organization_id,
           source: r.source,
-          state: r.state,
-          generation: r.generation,
           schema_version: r.schema_version
         }
       )
@@ -161,8 +159,6 @@ defmodule Ritmica.OrganizationStorage do
   end
 
   def shared_prefix, do: "public"
-
-  defp active_context(%{state: "paused"}), do: {:error, :organization_paused}
 
   defp active_context(%{organization_id: organization_id, source: "legacy"}),
     do: {:ok, %__MODULE__{organization_id: organization_id, source: :legacy}}

@@ -11,29 +11,6 @@ defmodule Ritmica.Repo.Migrations.CoordinateOrganizationStorage do
     """)
 
     execute("""
-    CREATE TABLE platform.organization_transfers (
-      id uuid PRIMARY KEY,
-      organization_id bigint NOT NULL REFERENCES platform.organization_routes(organization_id),
-      generation bigint NOT NULL,
-      schema_version bigint NOT NULL,
-      revision text NOT NULL,
-      backup_reference text NOT NULL,
-      host text NOT NULL,
-      phase text NOT NULL CHECK (phase IN ('paused', 'verified', 'switched', 'cancelled')),
-      paused_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-      verified_at timestamptz,
-      opened_at timestamptz,
-      report jsonb
-    )
-    """)
-
-    execute("""
-    CREATE UNIQUE INDEX organization_transfer_in_progress
-    ON platform.organization_transfers (organization_id)
-    WHERE phase IN ('paused', 'verified')
-    """)
-
-    execute("""
     CREATE FUNCTION platform.apply_studio_v2(org_id bigint) RETURNS void
     LANGUAGE plpgsql SET search_path = pg_catalog AS $$
     DECLARE
@@ -73,6 +50,6 @@ defmodule Ritmica.Repo.Migrations.CoordinateOrganizationStorage do
   end
 
   def down do
-    raise Ecto.MigrationError, message: "preserve studio migration histories and transfer records"
+    raise Ecto.MigrationError, message: "preserve studio migration histories"
   end
 end

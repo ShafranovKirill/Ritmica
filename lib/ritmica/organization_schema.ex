@@ -43,8 +43,7 @@ defmodule Ritmica.OrganizationSchema do
     end)
   end
 
-  @doc false
-  def install_baseline(organization_id, application_role) do
+  defp install_baseline(organization_id, application_role) do
     if not Repo.in_transaction?(),
       do: raise(ArgumentError, "schema creation requires a transaction")
 
@@ -88,10 +87,9 @@ defmodule Ritmica.OrganizationSchema do
     |> Repo.update_all(set: [schema_version: @version])
   end
 
-  @doc false
-  def grant_application_access(_, nil), do: :ok
+  defp grant_application_access(_, nil), do: :ok
 
-  def grant_application_access(organization_id, role) when is_binary(role) do
+  defp grant_application_access(organization_id, role) when is_binary(role) do
     prefix = OrganizationStorage.studio_prefix(organization_id)
     %{rows: [[role_identifier]]} = Repo.query!("SELECT quote_ident($1)", [role])
 

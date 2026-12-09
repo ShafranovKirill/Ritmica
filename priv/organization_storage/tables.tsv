@@ -51,7 +51,6 @@ email_delivery_transitions	split	through:notification_deliveries:delivery_id
 gift_certificates	studio	direct
 invitation_branches	studio	direct
 invitations	platform	global
-legacy_email_delivery_routes	platform	global
 membership_branches	studio	direct
 memberships	platform	global
 notes	studio	direct
@@ -66,7 +65,6 @@ online_booking_hours	studio	through:branches:branch_id
 organization_branch_paths	platform	global
 organization_migration_failures	platform	global
 organization_routes	platform	global
-organization_transfers	platform	global
 organizations	platform	global
 pass_entries	studio	direct
 pass_visits	studio	direct

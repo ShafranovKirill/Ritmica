@@ -230,7 +230,15 @@ defmodule Ritmica.AvailabilityTest do
   end
 
   defp perform(row),
-    do: Projection.perform(%Oban.Job{args: %{"id" => row.id, "revision" => row.revision}})
+    do:
+      Projection.perform(%Oban.Job{
+        args: %{
+          "version" => 1,
+          "organization_id" => row.organization_id,
+          "id" => row.id,
+          "revision" => row.revision
+        }
+      })
 
   defp times(studio, day) do
     assert {:ok, %{slots: slots}} =

@@ -259,14 +259,6 @@ defmodule Ritmica.Campaigns do
     end)
   end
 
-  @doc false
-  def process(id) do
-    case Repo.get(Recipient, id, prefix: "public") do
-      %{organization_id: org} -> process(org, id)
-      nil -> :ok
-    end
-  end
-
   def process(org, id) do
     case Ritmica.OrganizationJobs.transaction(org, fn ->
            case locked(id) do
@@ -290,9 +282,6 @@ defmodule Ritmica.Campaigns do
 
       {:ok, :poll} ->
         Ritmica.OrganizationJobs.transaction(org, fn -> reconcile(locked(id)) end) |> unwrap()
-
-      {:error, :organization_paused} ->
-        {:snooze, 60}
 
       result ->
         unwrap(result)
@@ -389,7 +378,6 @@ defmodule Ritmica.Campaigns do
   end
 
   defp unwrap({:ok, result}), do: result
-  defp unwrap({:error, :organization_paused}), do: {:snooze, 60}
   defp unwrap(error), do: error
 
   defmodule Worker do
@@ -404,6 +392,6 @@ defmodule Ritmica.Campaigns do
         }),
         do: Ritmica.Campaigns.process(org, id)
 
-    def perform(%Oban.Job{args: %{"recipient_id" => id}}), do: Ritmica.Campaigns.process(id)
+    def perform(_job), do: {:cancel, :unsupported_job}
   end
 end

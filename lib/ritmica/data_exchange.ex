@@ -27,7 +27,7 @@ defmodule Ritmica.DataExchange do
     do: authorize(actor, org, branch, kind, fn _, _ -> {:ok, true} end) == {:ok, true}
 
   defdelegate import_file(actor, org, branch, kind, bytes), to: Import
-  defdelegate process(id), to: ImportExecution
+  defdelegate process(org, id), to: ImportExecution
   defdelegate workbook(kind, rows, mode \\ :import), to: Spreadsheet
 
   def import_result(actor, org, id) when is_integer(id) do
@@ -169,7 +169,6 @@ defmodule Ritmica.DataExchange do
     def perform(%Oban.Job{args: %{"version" => 1, "organization_id" => org, "file_id" => id}}),
       do: Ritmica.DataExchange.ImportExecution.process(org, id)
 
-    def perform(%Oban.Job{args: %{"file_id" => id}}),
-      do: Ritmica.DataExchange.ImportExecution.process(id)
+    def perform(_job), do: {:cancel, :unsupported_job}
   end
 end

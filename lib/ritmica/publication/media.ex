@@ -206,7 +206,7 @@ defmodule Ritmica.Publication.Media do
     Repo.all(
       from(r in "organization_routes",
         prefix: "platform",
-        where: r.source == "studio" and r.state == "active",
+        where: r.source == "studio",
         select: r.organization_id
       )
     )

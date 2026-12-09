@@ -20,7 +20,7 @@ defmodule Ritmica.Notifications do
   defdelegate list_deliveries(actor, org), to: DeliveryQueries
   defdelegate delivery_overview(actor, org, filters), to: DeliveryQueries
   defdelegate record(event, booking), to: DeliveryIntent
-  defdelegate process(id), to: DeliveryAttempt
+  defdelegate process(org, id), to: DeliveryAttempt
 
   @doc false
   def dispatch(:email, %{to: address, subject: subject, text: text, html: html, key: key}),
@@ -95,7 +95,6 @@ defmodule Ritmica.Notifications do
         }),
         do: Ritmica.Notifications.DeliveryAttempt.process(org, id)
 
-    def perform(%Oban.Job{args: %{"delivery_id" => id}}),
-      do: Ritmica.Notifications.DeliveryAttempt.process(id)
+    def perform(_job), do: {:cancel, :unsupported_job}
   end
 end

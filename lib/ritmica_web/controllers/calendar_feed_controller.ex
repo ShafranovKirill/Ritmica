@@ -13,7 +13,7 @@ defmodule RitmicaWeb.CalendarFeedController do
       |> put_resp_content_type("text/calendar")
       |> send_resp(200, calendar)
     else
-      {:error, reason} when reason in [:organization_paused, :unsupported_organization_schema] ->
+      {:error, :unsupported_organization_schema} ->
         response(conn, {:error, :temporarily_unavailable})
 
       _ ->

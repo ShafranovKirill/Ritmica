@@ -334,7 +334,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
     assert_patch(view, operation_path)
     assert length(all_enqueued(worker: DataExchange.Worker)) == 1
 
-    assert :ok = DataExchange.process(String.to_integer(operation))
+    assert :ok = DataExchange.process(s.org.id, String.to_integer(operation))
     assert render_click(element(view, "#import-result button")) =~ "Успешно: 1, с ошибками: 1"
     assert {:ok, view, html} = live(conn, operation_path)
     assert html =~ "Успешно: 1, с ошибками: 1"

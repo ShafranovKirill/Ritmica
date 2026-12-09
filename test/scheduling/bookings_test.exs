@@ -254,7 +254,12 @@ defmodule Ritmica.BookingsTest do
 
     assert :ok =
              Projection.perform(%Oban.Job{
-               args: %{"id" => projection.id, "revision" => projection.revision}
+               args: %{
+                 "version" => 1,
+                 "organization_id" => projection.organization_id,
+                 "id" => projection.id,
+                 "revision" => projection.revision
+               }
              })
 
     first = selection(s, starts, p)

@@ -1250,8 +1250,10 @@ defmodule Ritmica.PaymentsTest do
   defp get_attempt(checkout, prefix \\ "public"),
     do: Repo.get_by!(Attempt, [reference: checkout.payment_reference], prefix: prefix)
 
-  defp job(kind, id),
-    do: Worker.perform(%Oban.Job{args: %{"kind" => Atom.to_string(kind), "id" => id}})
+  defp job(kind, id) do
+    [job | _] = queued_jobs(Atom.to_string(kind), id)
+    Worker.perform(job)
+  end
 
   defp queued_jobs(kind, id) do
     Repo.all(

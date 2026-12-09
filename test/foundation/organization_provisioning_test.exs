@@ -93,11 +93,6 @@ defmodule Ritmica.OrganizationProvisioningTest do
                mode: :savepoint
              )
 
-    Repo.query!(
-      "UPDATE platform.organization_routes SET state = 'paused' WHERE organization_id = $1",
-      [org]
-    )
-
     assert {:error, :address_unavailable} = SiteAddresses.validate_subdomain("first-studio")
   end
 
@@ -263,7 +258,7 @@ defmodule Ritmica.OrganizationProvisioningTest do
 
     assert {:error, %Postgrex.Error{postgres: %{code: :insufficient_privilege}}} =
              Repo.query(
-               "UPDATE platform.organization_routes SET generation = 10 WHERE organization_id = $1",
+               "UPDATE platform.organization_routes SET schema_version = 10 WHERE organization_id = $1",
                [org.id],
                mode: :savepoint
              )

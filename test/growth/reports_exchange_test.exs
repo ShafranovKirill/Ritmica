@@ -125,7 +125,7 @@ defmodule Ritmica.ReportsExchangeTest do
       ])
 
     assert {:ok, id} = DataExchange.import_file(admin.id, s.org.id, s.branch.id, :customers, file)
-    job = %Oban.Job{args: %{"file_id" => id}}
+    job = %Oban.Job{args: %{"version" => 1, "organization_id" => s.org.id, "file_id" => id}}
     assert :ok = DataExchange.Worker.perform(job)
     assert :ok = DataExchange.Worker.perform(job)
 
@@ -153,7 +153,7 @@ defmodule Ritmica.ReportsExchangeTest do
       ])
 
     assert {:ok, id} = DataExchange.import_file(admin.id, s.org.id, s.branch.id, :bookings, file)
-    assert :ok = DataExchange.process(id)
+    assert :ok = DataExchange.process(s.org.id, id)
 
     assert {:ok, %{"rows" => %{"2" => %{"id" => _}, "3" => %{"error" => "invalid_id"}}}} =
              DataExchange.import_result(admin.id, s.org.id, id)

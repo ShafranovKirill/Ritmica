@@ -16,7 +16,7 @@ defmodule Ritmica.Undo.Prune do
       Repo.all(
         from(r in "organization_routes",
           prefix: "platform",
-          where: r.state == "active" and r.organization_id > ^last,
+          where: r.organization_id > ^last,
           order_by: r.organization_id,
           select: r.organization_id,
           limit: @batch

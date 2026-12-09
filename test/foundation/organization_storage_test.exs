@@ -96,7 +96,7 @@ defmodule Ritmica.OrganizationStorageTest do
     assert is_integer(member_id)
   end
 
-  test "scheduled cleanup skips shared business tables after the last legacy route moves" do
+  test "scheduled cleanup uses the schema of provisioned organizations" do
     studio = business(operator(), "storage-cleanup")
     prefix = OrganizationStorage.studio_prefix(studio.org.id)
     handler = {__MODULE__, self()}
@@ -131,40 +131,6 @@ defmodule Ritmica.OrganizationStorageTest do
   end
 
   def report_cleanup_query(_event, _measurements, _metadata, _config), do: :ok
-
-  test "receipt cleanup leaves a paused legacy organization intact" do
-    operator = operator()
-    paused = business(operator, "storage-paused-cleanup")
-    active = business(operator, "storage-active-cleanup")
-    expired_at = DateTime.add(DateTime.utc_now(), -60)
-
-    for studio <- [paused, active] do
-      assert {:ok, _} =
-               Undo.run(studio.owner.id, studio.org.id, :branch, studio.branch.id, fn ->
-                 Organizations.update_branch(studio.owner.id, studio.org.id, studio.branch.id, %{
-                   name: "Renamed"
-                 })
-               end)
-
-      assert {1, _} =
-               Repo.update_all(from(r in Undo, where: r.organization_id == ^studio.org.id),
-                 set: [expires_at: expired_at]
-               )
-    end
-
-    set_route(paused.org.id, state: "paused")
-
-    assert :ok = Undo.Prune.perform(%Oban.Job{})
-    assert Repo.exists?(from(r in Undo, where: r.organization_id == ^paused.org.id))
-    refute Repo.exists?(from(r in Undo, where: r.organization_id == ^active.org.id))
-
-    assert {:ok, _} =
-             Undo.run(active.owner.id, active.org.id, :branch, active.branch.id, fn ->
-               Organizations.update_branch(active.owner.id, active.org.id, active.branch.id, %{
-                 name: "Open"
-               })
-             end)
-  end
 
   test "public branch forms write visits into the matching studio journal with overlapping IDs" do
     operator = operator()
@@ -338,11 +304,6 @@ defmodule Ritmica.OrganizationStorageTest do
     assert backend_pid() == connection
     assert {:ok, [%{name: "West"}]} = Organizations.list_branches(second.owner.id, second.org.id)
     assert {:ok, [%{name: "East"}]} = Organizations.list_branches(first.owner.id, first.org.id)
-
-    set_route(first.org.id, state: "paused")
-
-    assert {:error, :organization_paused} =
-             Organizations.list_branches(first.owner.id, first.org.id)
   end
 
   test "branch undo, calendar tokens and journal reads stay with their studio when IDs match" do

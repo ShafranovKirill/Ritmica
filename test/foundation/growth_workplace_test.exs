@@ -203,7 +203,13 @@ defmodule Ritmica.GrowthWorkplaceTest do
                granted: false
              })
 
-    assert :ok = perform_job(Campaigns.Worker, %{"recipient_id" => queued})
+    assert :ok =
+             perform_job(Campaigns.Worker, %{
+               "version" => 1,
+               "organization_id" => org,
+               "recipient_id" => queued
+             })
+
     assert render_click(campaigns, "refresh") =~ "Нет согласия на маркетинг"
 
     assert {:ok, %{rows: [%{status: :skipped, skip_reason: "consent"} | _]}} =

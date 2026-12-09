@@ -269,30 +269,12 @@ defmodule Ritmica.Scheduling.Projection do
            project(org, id, revision, OrganizationStorage.prefix(context))
          end) do
       {:ok, _} -> :ok
-      {:error, :organization_paused} -> {:snooze, 60}
       {:error, :not_found} -> :ok
       error -> error
     end
   end
 
-  # Earlier jobs contain a globally assigned legacy ID.
-  def perform(%Oban.Job{args: %{"id" => id, "revision" => revision} = args})
-      when not is_map_key(args, "version") do
-    case Repo.get(__MODULE__, id, prefix: "public") do
-      nil ->
-        :ok
-
-      row ->
-        perform(%Oban.Job{
-          args: %{
-            "version" => 1,
-            "organization_id" => row.organization_id,
-            "id" => id,
-            "revision" => revision
-          }
-        })
-    end
-  end
+  def perform(_job), do: {:cancel, :unsupported_job}
 
   defp project(org, id, revision, prefix) do
     case Repo.get_by(__MODULE__, [id: id, organization_id: org], prefix: prefix) do

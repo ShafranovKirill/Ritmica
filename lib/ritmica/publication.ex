@@ -666,22 +666,13 @@ defmodule Ritmica.Publication do
     end
   end
 
-  @doc false
-  def sync_transferred_branch_paths(organization) do
-    sync_branch_paths(organization, fn org, content ->
-      with {:ok, catalog} <- Catalog.transfer_catalog(org.id) do
-        {:ok, PublishedForm.catalog_for_content(org.id, catalog, content)}
-      end
-    end)
-  end
-
-  defp sync_branch_paths(organization, catalog_for \\ &PublishedForm.catalog/2) do
+  defp sync_branch_paths(organization) do
     ids =
       pages(organization.id)
       |> Enum.flat_map(fn page ->
         with version_id when is_integer(version_id) <- page.version_id,
              %Version{} = version <- Repo.get(Version, version_id),
-             {:ok, catalog} <- catalog_for.(organization, version.content) do
+             {:ok, catalog} <- PublishedForm.catalog(organization, version.content) do
           Enum.map(catalog.offerings, & &1.branch.id)
         else
           _ -> []

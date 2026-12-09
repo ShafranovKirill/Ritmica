@@ -100,12 +100,12 @@ defmodule Ritmica.CRMTest do
     assert {:ok, _} = CRM.save_segment(a.owner.id, a.org.id, "New", %{"stage" => "lost"})
 
     [active, excluded] = Repo.all(from(r in Recipient, order_by: r.customer_id))
-    assert {:snooze, 60} = Campaigns.process(active.id)
+    assert {:snooze, 60} = Campaigns.process(a.org.id, active.id)
     assert_received {:campaign_sent, %{event: :campaign, phone: "+79991234567"}}
     assert {:ok, 2} = Campaigns.resume(a.owner.id, a.org.id, id)
-    assert :ok = Campaigns.process(active.id)
-    assert :ok = Campaigns.process(excluded.id)
-    assert :ok = Campaigns.process(active.id)
+    assert :ok = Campaigns.process(a.org.id, active.id)
+    assert :ok = Campaigns.process(a.org.id, excluded.id)
+    assert :ok = Campaigns.process(a.org.id, active.id)
     refute_received {:campaign_sent, _}
     assert {:ok, 0} = Campaigns.resume(a.owner.id, a.org.id, id)
 

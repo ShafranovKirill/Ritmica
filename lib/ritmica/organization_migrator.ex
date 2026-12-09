@@ -1,7 +1,7 @@
 defmodule Ritmica.OrganizationMigrator do
   @moduledoc "Advances studio histories after platform migrations have committed."
 
-  alias Ritmica.{OrganizationSchema, OrganizationStorage, Repo}
+  alias Ritmica.{OrganizationStorage, Repo}
 
   @versions [1, 2]
   @batch_size 10
@@ -36,7 +36,7 @@ defmodule Ritmica.OrganizationMigrator do
   @doc "Reads the last checked versions and errors using the migration role."
   def status do
     Repo.query!("""
-    SELECT r.organization_id, r.source, r.state, r.schema_version,
+    SELECT r.organization_id, r.source, r.schema_version,
            greatest(r.migration_checked_at, e.checked_at), e.reason
     FROM platform.organization_routes r
     LEFT JOIN platform.organization_migration_failures e USING (organization_id)
@@ -198,11 +198,5 @@ defmodule Ritmica.OrganizationMigrator do
       [] -> :ok
       rows -> {:error, {:unexpected_studio_versions, List.flatten(rows)}}
     end
-  end
-
-  @doc false
-  def prepare_transfer(organization_id) do
-    OrganizationSchema.install_baseline(organization_id, nil)
-    advance_history(organization_id)
   end
 end
