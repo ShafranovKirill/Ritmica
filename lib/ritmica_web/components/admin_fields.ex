@@ -61,7 +61,7 @@ defmodule RitmicaWeb.AdminFields do
 
   attr(:rest, :global,
     include:
-      ~w(min max step maxlength autocomplete inputmode placeholder list required accept readonly)
+      ~w(min max step maxlength autocomplete inputmode pattern placeholder list required accept readonly)
   )
 
   def field(assigns) do

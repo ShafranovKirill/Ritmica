@@ -75,7 +75,7 @@ defmodule Ritmica.OrganizationProvisioningTest do
 
     refute Repo.exists?(from(b in Branch, where: b.organization_id == ^org))
 
-    assert {:ok, %{rows: [[1], [2]]}} =
+    assert {:ok, %{rows: [[1], [2], [3]]}} =
              Repo.query("SELECT version FROM #{prefix}.schema_migrations ORDER BY version")
 
     assert {:error, :permanent_address} =
@@ -208,7 +208,7 @@ defmodule Ritmica.OrganizationProvisioningTest do
              Repo.query("SELECT platform.provision_studio($1)", [legacy.org.id], mode: :savepoint)
 
     assert {:ok, 1} = OrganizationSchemaFixture.create(legacy.org.id)
-    assert {:ok, 2} = Ritmica.OrganizationMigrator.advance_history(legacy.org.id)
+    assert {:ok, 3} = Ritmica.OrganizationMigrator.advance_history(legacy.org.id)
     draft = draft(operator, "new-structure")
 
     assert {:ok, %{organization_id: org}} =
@@ -306,9 +306,11 @@ defmodule Ritmica.OrganizationProvisioningTest do
       definition = String.replace(definition, prefix, "org_schema")
 
       definition =
-        if name == "studio_owner",
-          do: String.replace(definition, " = #{org}", " = ORGANIZATION"),
-          else: definition
+        if name == "studio_owner" or
+             (table == "journal_windows" and
+                String.starts_with?(definition, "CHECK ((organization_id = ")),
+           do: String.replace(definition, " = #{org}", " = ORGANIZATION"),
+           else: definition
 
       {kind, table, name, definition}
     end

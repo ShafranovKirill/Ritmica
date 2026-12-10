@@ -224,6 +224,8 @@ defmodule Ritmica.BookingsTest do
     assert later.id == blocked.id and later.performer_id == new.id
     assert Repo.get!(Session, previous.id).performer_id == p.id
     assert %Booking{session_id: session_id, status: :confirmed} = Repo.get!(Booking, participant)
+    assert Repo.get!(Booking, participant).terms["performer_id"] == new.id
+    assert Repo.get!(Booking, participant).terms["performer_name"] == new.name
     assert session_id == to_change.id
 
     assert {:ok, [%{id: same_id, performer_id: performer_id}]} =

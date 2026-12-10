@@ -11,6 +11,95 @@ defmodule Ritmica.JournalLiveTest do
 
   setup do: capture_workplace_mail()
 
+  test "selected calendar intervals stay visible and save only the chosen service" do
+    s = studio("selected-windows")
+    person = performer(s)
+    conn = staff_conn(s.owner, "selected-windows@example.test")
+
+    path =
+      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?mode=windows&day=#{s.day}"
+
+    {:ok, view, _} = live(conn, path)
+    view |> element("#window-create-menu [phx-click=window-select]") |> render_click()
+    slot = %{"starts" => "#{s.day}T09:00:00", "staff_id" => to_string(person.id)}
+    render_click(view, "calendar-new", slot)
+    render_click(view, "calendar-new", %{slot | "starts" => "#{s.day}T13:00:00"})
+
+    selection = fn ->
+      view
+      |> render()
+      |> LazyHTML.from_document()
+      |> LazyHTML.query("#journal-calendar")
+      |> LazyHTML.attribute("data-calendar")
+      |> List.first()
+      |> Jason.decode!()
+      |> Map.fetch!("selectedWindows")
+    end
+
+    assert length(selection.()) == 2
+    render_click(view, "calendar-new", slot)
+    assert [%{"starts" => remaining}] = selection.()
+    assert remaining == "#{s.day}T13:00:00"
+
+    view |> element("#window-batch-trigger") |> render_click()
+    assert has_element?(view, "#window-editor .window-editor-intervals li", "13:00")
+    refute has_element?(view, "#window-editor [name='w[kind]']")
+
+    view
+    |> element("#window-editor form")
+    |> render_submit(%{"w" => %{"service" => to_string(s.service.id)}})
+
+    view |> element("#window-editor [phx-click=apply]") |> render_click()
+
+    assert {:ok, [%{kind: :open, service_ids: ids}]} =
+             Ritmica.Scheduling.Windows.list(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               Date.range(s.day, s.day),
+               [person.id]
+             )
+
+    assert ids == [s.service.id]
+    assert selection.() == []
+    assert has_element?(view, ".journal-save-result", "Сохранено окон: 1")
+
+    assert [%{"start" => start, "extendedProps" => %{"manualLabel" => label}}] =
+             view
+             |> render()
+             |> LazyHTML.from_document()
+             |> LazyHTML.query("#journal-calendar")
+             |> LazyHTML.attribute("data-calendar")
+             |> hd()
+             |> Jason.decode!()
+             |> Map.fetch!("manualWindows")
+
+    assert start == "#{s.day}T13:00:00Z"
+    assert label == s.service.name
+
+    # Reopen the saved interval from another day and apply the same rule again.
+    render_patch(view, String.replace(path, to_string(s.day), to_string(Date.add(s.day, -1))))
+    render_click(view, "calendar-new", %{slot | "starts" => remaining})
+
+    view
+    |> element("#window-editor form")
+    |> render_submit(%{"w" => %{"service" => to_string(s.service.id)}})
+
+    assert has_element?(view, ".window-review-status", "Уже открыто")
+    view |> element("#window-editor [phx-click=apply]") |> render_click()
+    assert has_element?(view, ".journal-save-result", "Это время уже открыто")
+    assert has_element?(view, "#journal-calendar[data-calendar*='#{start}']")
+
+    assert {:ok, [_one]} =
+             Ritmica.Scheduling.Windows.list(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               Date.range(s.day, s.day),
+               [person.id]
+             )
+  end
+
   test "an employee edits only the visit in the journal's organization with matching local IDs" do
     alias Ritmica.OrganizationStorage
     alias Ritmica.Scheduling.{Booking, Event, Visit}
@@ -119,16 +208,25 @@ defmodule Ritmica.JournalLiveTest do
     assert has_element?(
              waiting,
              ~s(.admin-page-heading a[href="#{journal}"]),
-             "Вернуться в журнал"
+             "Вернуться в расписание"
            )
 
     assert {:ok, view, _} = live(conn, journal)
 
+    refute has_element?(view, ".journal-operations a", "Свободные окна")
+
     assert {:ok, windows, _} =
-             view
-             |> element(".journal-operations a", "Свободные окна")
-             |> render_click()
-             |> follow_redirect(conn)
+             live(
+               conn,
+               RitmicaWeb.OperationsLive.from_journal(
+                 s.org.id,
+                 :windows,
+                 s.branch,
+                 past,
+                 today,
+                 params
+               )
+             )
 
     assert has_element?(windows, ~s(#window-filters input[name="day"][value="#{today}"]))
     assert has_element?(windows, ~s(#window-suggested-day time[datetime="#{today}"]))
@@ -141,25 +239,34 @@ defmodule Ritmica.JournalLiveTest do
     assert has_element?(
              windows,
              ~s(.admin-page-heading a[href="#{journal}"]),
-             "Вернуться в журнал"
+             "Вернуться в расписание"
            )
 
     refute has_element?(windows, "#window-suggested-day")
 
     assert {:ok, _, _} =
              windows
-             |> element(~s(.admin-page-heading a[href="#{journal}"]), "Вернуться в журнал")
+             |> element(~s(.admin-page-heading a[href="#{journal}"]), "Вернуться в расписание")
              |> render_click()
              |> follow_redirect(conn, journal)
 
     upcoming = JournalPaths.journal_path(s.org.id, s.branch.id, %{params | "day" => s.day})
     assert {:ok, future, _} = live(conn, upcoming)
 
+    refute has_element?(future, ".journal-operations a", "Свободные окна")
+
     assert {:ok, available, _} =
-             future
-             |> element(".journal-operations a", "Свободные окна")
-             |> render_click()
-             |> follow_redirect(conn)
+             live(
+               conn,
+               RitmicaWeb.OperationsLive.from_journal(
+                 s.org.id,
+                 :windows,
+                 s.branch,
+                 s.day,
+                 today,
+                 %{params | "day" => s.day}
+               )
+             )
 
     assert has_element?(available, ~s(#window-filters input[name="day"][value="#{s.day}"]))
     refute has_element?(available, "#window-suggested-day")
@@ -236,7 +343,9 @@ defmodule Ritmica.JournalLiveTest do
     assert {:ok, events} = Ritmica.Scheduling.Journal.booking_history(first.id, s.org.id, id)
     assert Enum.count(events, &(&1.kind == :comment_changed)) == 2
 
-    assert view |> element("#visit-sheet a", "Вернуться в журнал") |> render_click() =~ "Журнал"
+    assert view |> element("#visit-sheet a", "Вернуться в расписание") |> render_click() =~
+             "Расписание"
+
     assert_patch(view, journal)
     refute has_element?(view, "#visit-sheet")
     assert has_element?(view, "#open-visit-#{id}")
@@ -619,7 +728,7 @@ defmodule Ritmica.JournalLiveTest do
              Repo.get_by!(Ritmica.Scheduling.Booking, rescheduled_from_id: id)
 
     assert DateTime.compare(starts_at, moment(s, ~T[12:00:00])) == :eq
-    a |> element("#visit-sheet a", "Вернуться в журнал") |> render_click()
+    a |> element("#visit-sheet a", "Вернуться в расписание") |> render_click()
     assert_patch(a, journal)
   end
 

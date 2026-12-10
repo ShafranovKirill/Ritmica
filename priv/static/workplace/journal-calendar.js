@@ -52,7 +52,7 @@ function staffHeading(resource, day, dateLabel) {
 
 function calendarHours(data) {
   const intervals = [...data.workingWindows, ...(data.breaks ?? []), ...data.events];
-  if (!intervals.length) return {slotMinTime: "00:00", slotMaxTime: "24:00"};
+  if (data.windowsMode || !intervals.length) return {slotMinTime: "00:00", slotMaxTime: "24:00"};
   const hour = value => Number(value.slice(11, 13));
   let first = 24, last = 0;
   for (const {start, end} of intervals) {
@@ -225,7 +225,11 @@ export const journalCalendar = {
       ...interval, display: "background", startEditable: false, backgroundColor: "var(--background)",
       extendedProps: {scheduleBreak: interval}
     }));
-    const calendarEvents = [...shifts, ...breaks, ...windows, ...events];
+    const selected = data.selectedWindows.map(({person, starts, finish}) => ({
+      resourceId: person, start: starts + "Z", end: finish + "Z", display: "background",
+      extendedProps: {selectedTime: starts.slice(11, 16) + "–" + finish.slice(11, 16)}
+    }));
+    const calendarEvents = [...shifts, ...breaks, ...windows, ...(data.manualWindows ?? []), ...selected, ...events];
     const hours = calendarHours(data);
     const selectedDates = {date, firstDay: 1};
     const columnWidth = data.view === "week" ? "minmax(0, 1fr)" : data.resources.length > 4 ? "188px" : undefined;
@@ -234,7 +238,7 @@ export const journalCalendar = {
     this.data = data;
     this.preview.close();
     this.slots.close();
-    if (!this.calendar || previous.branch !== data.branch || previous.view !== data.view) {
+    if (!this.calendar || previous.branch !== data.branch || previous.view !== data.view || previous.windowsMode !== data.windowsMode) {
       if (this.calendar) window.EventCalendar.destroy(this.calendar);
       this.calendar = window.EventCalendar.create(this.el, {
         ...selectedDates,
@@ -271,7 +275,7 @@ export const journalCalendar = {
           return {html: `${label}<small>${minute}</small>`};
         },
         ...hours,
-        scrollTime: hours.slotMinTime,
+        scrollTime: data.savedWindow?.time ?? (data.windowsMode ? "08:00" : hours.slotMinTime),
         pointer: data.view !== "list",
         editable: true,
         eventDurationEditable: false,
@@ -279,14 +283,21 @@ export const journalCalendar = {
         resources: data.resources,
         events: calendarEvents,
         eventClassNames: ({event}) => {
+          if (event.extendedProps.manualLabel) return ["journal-manual-window", ...(event.extendedProps.closed ? ["is-closed"] : [])];
+          if (event.extendedProps.selectedTime) return ["journal-selected-window"];
           if (event.extendedProps.working) return ["journal-working-hours"];
           if (event.extendedProps.scheduleBreak) return ["journal-calendar-break"];
           if (event.display !== "pointer") return event.startEditable ? ["journal-movable"] : [];
-          return freeWindowAt(this.data, event.resourceIds[0], slotWallTime(event.start))
+          return this.data.windowsMode && this.data.editWindows || freeWindowAt(this.data, event.resourceIds[0], slotWallTime(event.start))
             ? ["journal-free-pointer"] : ["journal-hidden-pointer"];
         },
         displayEventTime: false,
         eventContent: ({event}) => {
+          if (event.extendedProps.manualLabel) {
+            const range = slotWallTime(event.start).slice(11, 16) + "–" + slotWallTime(event.end).slice(11, 16);
+            return {domNodes: [document.createTextNode(range + " · " + event.extendedProps.manualLabel)]};
+          }
+          if (event.extendedProps.selectedTime) return {domNodes: [document.createTextNode("✓ " + event.extendedProps.selectedTime)]};
           if (event.extendedProps.working) return {domNodes: []};
           if (event.extendedProps.scheduleBreak) return this.breakCard(event.extendedProps.scheduleBreak);
           if (event.display === "background") return this.slots.windowControl(event);
@@ -311,6 +322,16 @@ export const journalCalendar = {
           return {domNodes: [content]};
         },
         eventDidMount: ({el, event}) => {
+          if (event.extendedProps.manualLabel) {
+            el.id = `journal-${event.id}`;
+            const saved = this.data.savedWindow;
+            const isSaved = saved && String(event.resourceIds[0]) === String(saved.person) &&
+              slotWallTime(event.start).slice(0, 16) === `${saved.day}T${saved.time}`;
+            if ((isSaved && saved.token !== this.lastWindowToken) || location.hash === "#" + el.id) {
+              if (isSaved) this.lastWindowToken = saved.token;
+              requestAnimationFrame(() => el.scrollIntoView({block: "center", inline: "nearest"}));
+            }
+          }
           if (event.display === "background" || event.display === "pointer") return;
           el.id = `journal-event-${event.id}`;
           el.tabIndex = 0;
@@ -354,6 +375,9 @@ export const journalCalendar = {
         this.calendar.setOption("columnWidth", columnWidth);
       }
       this.calendar.setOption("events", calendarEvents);
+      if (data.savedWindow && previous.savedWindow?.token !== data.savedWindow.token) {
+        this.calendar.setOption("scrollTime", data.savedWindow.time);
+      }
     }
     this.hours = hours;
     this.signature = signature;

@@ -106,3 +106,20 @@ button.journal-calendar-break-card:focus-visible { outline:2px solid var(--focus
 .journal-break-menu-heading strong { color:var(--ink); }
 .journal-break-menu-heading time { font-variant-numeric:tabular-nums; }
 #journal-break-menu [data-break-error] { margin:3px 8px; color:var(--error); font-size:.8rem; }
+
+.journal-calendar .ec-bg-event.journal-selected-window {
+  z-index:2; pointer-events:none; padding:1px 5px; overflow:hidden;
+  border:2px solid var(--focus); border-radius:4px;
+  background:color-mix(in srgb,var(--ink) 15%,var(--surface)); color:var(--ink);
+  font-size:.78rem; font-weight:650; font-variant-numeric:tabular-nums;
+}
+
+.journal-calendar .ec-bg-event.journal-manual-window {
+  z-index:1; pointer-events:none; padding:0 4px; overflow:hidden; border-radius:4px;
+  border:1px solid var(--success-border); border-inline-start:3px solid var(--success);
+  background:var(--success-surface); color:var(--success); font-size:.78rem;
+  font-weight:650; line-height:1.15; font-variant-numeric:tabular-nums;
+}
+.journal-calendar .ec-bg-event.journal-manual-window.is-closed {
+  background:var(--background); color:var(--muted); border-color:var(--border); border-inline-start-color:var(--muted);
+}

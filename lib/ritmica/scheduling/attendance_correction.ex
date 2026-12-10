@@ -238,7 +238,14 @@ defmodule Ritmica.Scheduling.AttendanceCorrection do
     if previous.active, do: Occupancy.release(previous.id)
 
     with true <- Scope.assigned?(branch, booking.performer_id),
-         true <- Scheduling.fits?(branch, booking.performer_id, span),
+         true <-
+           Scheduling.fits?(
+             branch,
+             booking.performer_id,
+             span,
+             booking.service_id,
+             booking.starts_at
+           ),
          {:ok, occupancy} <- Occupancy.reserve(branch, booking.performer_id, span) do
       {:ok, [status: :confirmed, attendance: :arrived, occupancy_id: occupancy.id], [occupancy]}
     else

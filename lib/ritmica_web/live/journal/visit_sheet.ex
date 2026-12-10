@@ -13,7 +13,7 @@ defmodule RitmicaWeb.VisitSheet do
 
   def navigation(params, org, branch, client_path, origins) do
     {url, label} =
-      Enum.find(origins, {nil, gettext("Вернуться в журнал")}, fn {url, _} -> url end)
+      Enum.find(origins, {nil, gettext("Вернуться в расписание")}, fn {url, _} -> url end)
 
     %Navigation{
       params: params,

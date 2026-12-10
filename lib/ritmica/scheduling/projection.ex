@@ -232,7 +232,14 @@ defmodule Ritmica.Scheduling.Projection do
         )
       end)
 
-    bump(from(p in __MODULE__, join: b in Branch, on: b.id == p.branch_id, where: ^filter))
+    with :ok <-
+           bump(from(p in __MODULE__, join: b in Branch, on: b.id == p.branch_id, where: ^filter)) do
+      # A performer may be listed in another branch of the same organization.
+      for org <- Enum.uniq(Enum.map(spans, & &1.organization_id)),
+          do: Oban.Notifier.notify(:journal_schedule, %{org: org})
+
+      :ok
+    end
   end
 
   defp bump(query, opts \\ []) do

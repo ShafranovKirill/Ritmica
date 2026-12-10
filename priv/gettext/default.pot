@@ -12413,3 +12413,95 @@ msgstr ""
 
 msgid "Продлено: %{count}"
 msgstr ""
+
+msgid "Окна"
+msgstr ""
+
+msgid "Добавить окно"
+msgstr ""
+
+msgid "Добавить окна"
+msgstr ""
+
+msgid "Изменить окна"
+msgstr ""
+
+msgid "Одно окно"
+msgstr ""
+
+msgid "Несколько окон"
+msgstr ""
+
+msgid "Добавить несколько окон"
+msgstr ""
+
+msgid "Отменить выбор"
+msgstr ""
+
+msgid "Выберите интервалы в расписании. Повторное нажатие снимет выбор."
+msgstr ""
+
+msgid "Снять выбор, %{time}"
+msgstr ""
+
+msgid "Интервалы"
+msgstr ""
+
+msgid "Настройки расписания"
+msgstr ""
+
+msgid "Вид расписания"
+msgstr ""
+
+msgid "Масштаб расписания"
+msgstr ""
+
+msgid "Режим расписания"
+msgstr ""
+
+msgid "Вернуться в расписание"
+msgstr ""
+
+msgid "Открыть расписание филиала"
+msgstr ""
+
+msgid "Сотрудник и услуга"
+msgstr ""
+
+msgid "Выбранные интервалы"
+msgstr ""
+
+msgid "Повторять еженедельно"
+msgstr ""
+
+msgid "Количество недель (включая первую)"
+msgstr ""
+
+msgid "Тип окна"
+msgstr ""
+
+msgid "Индивидуальная запись"
+msgstr ""
+
+
+msgid "Для выбранных интервалов нет общей услуги."
+msgstr ""
+
+msgid "У сотрудника нет назначенных индивидуальных услуг в этом филиале."
+msgstr ""
+
+
+msgid "Любая услуга"
+msgstr ""
+
+msgid "Доступно окон: %{available} из %{total}"
+msgstr ""
+
+msgid "Это время уже открыто"
+msgstr ""
+
+msgid "Сохранено окон: %{count}"
+msgstr ""
+
+msgid "Интервал короче услуги. Для записи требуется %{minutes} мин."
+msgstr ""

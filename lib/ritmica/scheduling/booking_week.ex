@@ -1,7 +1,7 @@
 defmodule Ritmica.Scheduling.BookingWeek do
   @moduledoc false
 
-  alias Ritmica.Scheduling.{Calendar, Offers, OnlineHours, Projection, Scope}
+  alias Ritmica.Scheduling.{Calendar, Offers, OnlineHours, Projection, Scope, Window}
 
   def read(org, branch_id, service, performer, week, day, starts_at, now \\ DateTime.utc_now()) do
     read_scoped(org, branch_id, service, performer, week, day, starts_at, :classic, nil, now)
@@ -75,7 +75,12 @@ defmodule Ritmica.Scheduling.BookingWeek do
         {person,
          Enum.frequencies_by(
            offers,
-           &Map.take(&1, [:duration_minutes, :buffer_before_minutes, :buffer_after_minutes])
+           &Map.take(&1, [
+             :service_id,
+             :duration_minutes,
+             :buffer_before_minutes,
+             :buffer_after_minutes
+           ])
          )}
       end)
 
@@ -156,6 +161,25 @@ defmodule Ritmica.Scheduling.BookingWeek do
     end
   end
 
+  def journal_slots(branch, offers, dates, public?) do
+    now = DateTime.utc_now()
+    context = window(branch, offers, dates, now)
+    context = Map.put(context, :staff, !public?)
+    context = if public?, do: context, else: %{context | hours: %{}}
+    today = Calendar.local_date(now, branch)
+
+    for date <- dates,
+        Date.diff(date, today) in 0..branch.booking_horizon_days,
+        offer <- offers,
+        starts <- starts(context, branch, offer.performer_id, date, nil),
+        fits_offer?(context, branch, offer.performer_id, starts, offer),
+        do:
+          Map.merge(offer, %{
+            starts_at: starts,
+            ends_at: DateTime.add(starts, offer.duration_minutes, :minute)
+          })
+  end
+
   defp window(branch, offers, days, now) do
     performers = Enum.uniq(Enum.map(offers, & &1.performer_id))
     first = Date.add(days.first, -1)
@@ -180,10 +204,33 @@ defmodule Ritmica.Scheduling.BookingWeek do
       end)
 
     %{
+      rules:
+        Window.overlapping(
+          branch,
+          performers,
+          {DateTime.add(
+             left,
+             -Enum.max([0 | Enum.map(offers, & &1.buffer_before_minutes)]),
+             :minute
+           ),
+           DateTime.add(
+             right,
+             Enum.max([0 | Enum.map(offers, &(&1.duration_minutes + &1.buffer_after_minutes))]),
+             :minute
+           )}
+        )
+        |> Enum.group_by(& &1.performer_id),
       windows: windows,
       hours: hours,
       intervals: intervals,
       boundaries: {stamp(left), stamp(right)},
+      # On a regular local day the UTC offset is constant. Keep the timezone database
+      # path for short and long days so gaps and repeated wall times stay distinct.
+      regular_days:
+        Map.new(days, fn day ->
+          {first, last} = Calendar.bounds(day, branch)
+          {day, if(DateTime.diff(last, first, :second) == 86400, do: DateTime.to_unix(first))}
+        end),
       earliest: stamp(DateTime.add(now, branch.booking_notice_minutes, :minute))
     }
   end
@@ -194,11 +241,29 @@ defmodule Ritmica.Scheduling.BookingWeek do
     else
       grid = Map.get(context.hours, {person, day}, 0..1439//branch.booking_step_minutes)
 
-      for minute <- grid,
-          start <- Calendar.local_times(day, Time.add(~T[00:00:00], minute, :minute), branch),
-          stamp(start) >= context.earliest,
-          is_nil(exact) or DateTime.compare(exact, start) == :eq,
-          do: start
+      midnight = context.regular_days[day]
+
+      candidates =
+        Stream.flat_map(grid, fn minute ->
+          if midnight,
+            do: [DateTime.from_unix!(midnight + minute * 60) |> Calendar.utc()],
+            else: Calendar.local_times(day, Time.add(~T[00:00:00], minute, :minute), branch)
+        end)
+
+      extra =
+        if context[:staff],
+          do: Window.exact_starts(Map.get(context.rules, person, []), branch, day),
+          else: []
+
+      candidates =
+        if extra == [],
+          do: candidates,
+          else: Stream.concat(candidates, extra) |> Stream.uniq_by(&stamp/1)
+
+      candidates
+      |> Stream.filter(
+        &(stamp(&1) >= context.earliest and (is_nil(exact) or DateTime.compare(exact, &1) == :eq))
+      )
     end
   end
 
@@ -209,9 +274,20 @@ defmodule Ritmica.Scheduling.BookingWeek do
   end
 
   defp fits_offer?(context, branch, person, start, offer) do
-    ends = DateTime.add(start, offer.duration_minutes, :minute)
-    span = Calendar.occupied_span(start, ends, offer)
-    fits?(branch, span, person, context.intervals, context.windows, context.boundaries)
+    {left, right} = context.boundaries
+    from = stamp(start) - offer.buffer_before_minutes * 60_000_000
+    to = stamp(start) + (offer.duration_minutes + offer.buffer_after_minutes) * 60_000_000
+    rules = Map.get(context.rules, person, [])
+
+    if rules == [] and from >= left and to <= right do
+      Enum.any?(context.intervals[person], fn {a, b} -> a <= from and b >= to end)
+    else
+      ends = DateTime.add(start, offer.duration_minutes, :minute)
+      span = Calendar.occupied_span(start, ends, offer)
+
+      Window.permits?(rules, offer.service_id, start, span) and
+        fits?(branch, span, person, context.intervals, context.windows, context.boundaries)
+    end
   end
 
   defp fits?(branch, {starts, ends} = span, performer, intervals, windows, {left, right}) do

@@ -104,3 +104,4 @@ wait_invitations	studio	through:wait_entries:entry_id
 workplace_challenges	platform	global
 workplace_credentials	platform	global
 workplace_sessions	platform	global
+journal_windows	studio	direct:v3

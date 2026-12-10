@@ -89,7 +89,7 @@ defmodule RitmicaWeb.TodayDashboard do
       <h2>{gettext("По филиалам")}</h2>
       <div class="report-table" tabindex="0" role="region" aria-label={gettext("Показатели филиалов")}>
         <table id="report-network" class="today-table">
-          <thead><tr><th>{gettext("Филиал")}</th><th>{gettext("Визиты")}</th><th>{gettext("Загрузка")}</th><th>{gettext("Выручка")}</th><th>{gettext("Ближайшая запись")}</th><th>{gettext("Журнал")}</th></tr></thead>
+          <thead><tr><th>{gettext("Филиал")}</th><th>{gettext("Визиты")}</th><th>{gettext("Загрузка")}</th><th>{gettext("Выручка")}</th><th>{gettext("Ближайшая запись")}</th><th>{gettext("Расписание")}</th></tr></thead>
           <tbody><tr :for={row <- @data.content.branches}>
             <th scope="row">{@names[row.branch_id]}
               <time :if={@mixed_days?} class="today-branch-day" datetime={row.day}>{Calendar.strftime(row.day, "%d.%m.%Y")}</time>

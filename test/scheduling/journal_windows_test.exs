@@ -1,0 +1,173 @@
+defmodule Ritmica.JournalWindowsTest do
+  use Ritmica.DataCase, async: false
+  import Ritmica.SchedulingFixtures
+  alias Ritmica.{Bookings, Scheduling}
+  alias Ritmica.Scheduling.Windows
+
+  for storage <- [:legacy, :studio] do
+    @storage storage
+    test "exact window picks one start, survives replay, and disappears on removal in #{storage}" do
+      s = if @storage == :studio, do: provisioned_studio("windows-schema"), else: studio()
+      person = performer(s)
+      public!(s)
+      actor = s.owner.id
+      org = s.org.id
+      branch = s.branch.id
+      start = moment(s, ~T[10:00:00])
+
+      row = %{
+        performer_id: person.id,
+        kind: :exact,
+        service_ids: [s.service.id],
+        session_start: start,
+        starts_at: DateTime.add(start, -15, :minute),
+        ends_at: DateTime.add(start, 45, :minute)
+      }
+
+      assert {:ok, [%{conflict: nil}] = plan} = Windows.preview(actor, org, branch, [row])
+      assert {:ok, [id]} = Windows.apply(actor, org, branch, [row], plan, "exact")
+      assert {:ok, [^id]} = Windows.apply(actor, org, branch, [row], plan, "exact")
+
+      assert {:ok, %{slots: [%{starts_at: ^start}]}} =
+               Scheduling.public_availability(s.org.slug, branch, s.service.id, s.day)
+
+      assert {:ok, ^id} = Windows.remove(actor, org, branch, id, 1)
+
+      assert {:ok, %{slots: []}} =
+               Scheduling.public_availability(s.org.slug, branch, s.service.id, s.day)
+    end
+  end
+
+  test "booking after preview rejects the entire closure batch" do
+    s = studio()
+    p = performer(s)
+    shift(s, p)
+    public!(s)
+
+    rows =
+      for time <- [~T[09:00:00], ~T[14:00:00]] do
+        left = moment(s, time)
+
+        %{
+          kind: :closed,
+          performer_id: p.id,
+          service_ids: nil,
+          starts_at: left,
+          ends_at: DateTime.add(left, 60, :minute)
+        }
+      end
+
+    assert {:ok, plan} = Windows.preview(s.owner.id, s.org.id, s.branch.id, rows)
+
+    assert {:ok, [_]} =
+             Bookings.public_book(
+               s.org.slug,
+               "after-preview",
+               %{name: "Guest", phone: "+79991234568"},
+               [selection(s, moment(s, ~T[14:15:00]), p)]
+             )
+
+    assert {:error, {:review, [%{conflict: nil}, %{conflict: :occupied}]}} =
+             Windows.apply(s.owner.id, s.org.id, s.branch.id, rows, plan, "close")
+
+    assert {:ok, []} =
+             Windows.list(s.owner.id, s.org.id, s.branch.id, Date.range(s.day, s.day), [p.id])
+  end
+
+  test "replacing the center of a manual interval preserves both ends and its service restriction" do
+    s = studio()
+    p = performer(s)
+    args = [s.owner.id, s.org.id, s.branch.id]
+
+    original = %{
+      kind: :open,
+      performer_id: p.id,
+      starts_at: moment(s, ~T[09:00:00]),
+      ends_at: moment(s, ~T[12:00:00]),
+      service_ids: [s.service.id]
+    }
+
+    commit = fn row, key ->
+      assert {:ok, [%{conflict: nil}] = preview} = apply(Windows, :preview, args ++ [[row]])
+      assert {:ok, [_]} = apply(Windows, :apply, args ++ [[row], preview, key])
+    end
+
+    commit.(original, "original")
+
+    closure = %{
+      original
+      | kind: :closed,
+        starts_at: moment(s, ~T[10:00:00]),
+        ends_at: moment(s, ~T[11:00:00]),
+        service_ids: nil
+    }
+
+    assert {:ok, [%{conflict: :overlap}]} = apply(Windows, :preview, args ++ [[closure]])
+    commit.(Map.put(closure, :replace, true), "replace")
+
+    assert {:ok, [first, middle, last]} =
+             Windows.list(s.owner.id, s.org.id, s.branch.id, Date.range(s.day, s.day), [p.id])
+
+    assert {first.starts_at, first.ends_at, first.service_ids} ==
+             {original.starts_at, closure.starts_at, original.service_ids}
+
+    assert middle.kind == :closed
+
+    assert {last.starts_at, last.ends_at, last.service_ids} ==
+             {closure.ends_at, original.ends_at, original.service_ids}
+  end
+
+  test "performer edit is opt-in and restricted to the performer's own individual windows" do
+    s = studio()
+    person = performer(s)
+    peer = performer(s, "Peer")
+
+    {:ok, member} =
+      Ritmica.Identity.create_staff(
+        s.owner.id,
+        s.org.id,
+        "windows-master@example.test",
+        "Master",
+        :performer,
+        [s.branch.id],
+        "local fixture password",
+        performer_id: person.id
+      )
+
+    row = %{
+      kind: :open,
+      performer_id: person.id,
+      starts_at: moment(s, ~T[10:00:00]),
+      ends_at: moment(s, ~T[11:00:00]),
+      service_ids: nil
+    }
+
+    preview = fn item -> Windows.preview(member.account_id, s.org.id, s.branch.id, [item]) end
+    assert {:error, _} = preview.(row)
+
+    assert {:ok, :performer} =
+             Ritmica.Identity.update_role(
+               s.owner.id,
+               s.org.id,
+               :performer,
+               %{"edit_own_windows" => true},
+               :any
+             )
+
+    assert {:ok, [%{conflict: nil}] = plan} = preview.(row)
+
+    assert {:ok, [_]} =
+             Windows.apply(member.account_id, s.org.id, s.branch.id, [row], plan, "own-window")
+
+    assert {:error, _} = preview.(%{row | performer_id: peer.id})
+
+    assert {:error, _} =
+             preview.(
+               Map.merge(row, %{
+                 kind: :group,
+                 session_start: row.starts_at,
+                 service_ids: [s.service.id]
+               })
+             )
+  end
+end

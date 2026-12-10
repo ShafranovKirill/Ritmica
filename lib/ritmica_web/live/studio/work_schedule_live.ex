@@ -119,10 +119,32 @@ defmodule RitmicaWeb.WorkScheduleLive do
       days = Enum.flat_map(periods, & &1.days)
       filtered = filter_performers(performers, params)
 
+      {:ok, windows} =
+        Ritmica.Scheduling.Windows.list(
+          actor,
+          org_id,
+          branch_id,
+          Date.range(hd(days), List.last(days)),
+          Enum.map(filtered, & &1.id),
+          :schedule
+        )
+
+      by_person = Enum.group_by(windows, & &1.performer_id)
+
       cells =
         for person <- filtered, day <- days, into: %{} do
-          intervals = Calendar.working(branch, day, Map.get(rules, person.id, []))
-          {{person.id, day}, %{intervals: intervals, minutes: minutes(intervals)}}
+          {left, right} = Calendar.bounds(day, branch)
+
+          exceptions =
+            Enum.filter(
+              Map.get(by_person, person.id, []),
+              &(DateTime.before?(&1.starts_at, right) and DateTime.after?(&1.ends_at, left))
+            )
+
+          intervals = Calendar.working(branch, day, Map.get(rules, person.id, []), exceptions)
+
+          {{person.id, day},
+           %{intervals: intervals, minutes: minutes(intervals), exceptions: exceptions != []}}
         end
 
       {:ok,
@@ -407,6 +429,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
                               <span class="work-schedule-shift-mark" aria-hidden="true">{if rem(cell.minutes, 60) == 0, do: gettext("%{hours} ч", hours: div(cell.minutes, 60)), else: "#{div(cell.minutes, 60)}:#{String.pad_leading(to_string(rem(cell.minutes, 60)), 2, "0")}"}</span>
                             <% else %>+<% end %>
                           </SaladUI.Button.button>
+                          <.link :if={cell.exceptions} class="work-inline-link" navigate={RitmicaWeb.JournalPaths.journal_path(@data.org.id,@data.branch.id,%{"mode"=>"windows","day"=>day,"staff"=>to_string(person.id)})}>{gettext("Есть исключения")}</.link>
                           <span :if={!@data.can_edit?}>{if cell.minutes > 0, do: human_minutes(cell.minutes), else: "—"}</span>
                         </SaladUI.Table.table_cell>
                         <% {worked_days, worked_minutes} = period_total(@data, person, period) %>

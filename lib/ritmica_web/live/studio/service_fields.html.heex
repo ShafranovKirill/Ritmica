@@ -1,4 +1,7 @@
 <div id={@id} class="admin-stack service-editor" phx-hook="ServiceEditor">
+  <% target_branch = @data[:branch] || Enum.find_value(@data.staff, fn row -> if row.offer && @service && row.offer.service_id == @service.id, do: row.branch end) %>
+  <.link :if={RitmicaWeb.JournalPaths.windows_enabled?() && @service && @service.service_type == "group" && target_branch} class="work-inline-link"
+    navigate={RitmicaWeb.JournalPaths.journal_path(@data.org.id,target_branch.id,%{"mode"=>"windows","window"=>"1","kind"=>"group","group_service"=>to_string(@service.id)})}>{gettext("Перейти в окна")}</.link>
   <% tabs = [
     {"main", gettext("Основные")},
     {"online", gettext("Онлайн-запись")},

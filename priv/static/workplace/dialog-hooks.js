@@ -19,6 +19,8 @@ export const journalMoveConfirm = {
 
 export const groupSheet = {
   mounted() {
+    if (this.el.id === "window-editor" && document.activeElement !== document.body &&
+        !this.el.contains(document.activeElement)) this.opener = document.activeElement;
     this.showModal();
     this.el.querySelector("[data-group-close]")?.focus();
     this.cancel = (event) => {
@@ -43,7 +45,7 @@ export const groupSheet = {
     if (this.el.open) this.el.close();
     const focused = this.el.dataset.returnFocus;
     if (focused) requestAnimationFrame(() => {
-      const trigger = document.getElementById(focused);
+      const trigger = this.opener?.isConnected ? this.opener : document.getElementById(focused);
       const menu = trigger?.closest("#work-branch-menu");
       if (menu) restoreWorkspaceMenuFocus(trigger, menu);
       else trigger?.focus();

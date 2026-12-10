@@ -473,7 +473,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
 
   defp nav_groups(%{organization: org, branch: branch} = assigns) do
     bid = branch && branch.id
-    journal_title = if org.role == :performer, do: gettext("Мой график"), else: gettext("Журнал")
+    journal_title = gettext("Расписание")
 
     operations =
       Enum.map(OperationsLive.sections(org), fn {key, name} ->

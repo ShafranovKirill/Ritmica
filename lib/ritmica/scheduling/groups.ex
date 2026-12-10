@@ -116,9 +116,141 @@ defmodule Ritmica.Scheduling.Groups do
             )
           )
 
+        ids = Enum.map(dates, & &1.session.id)
+
+        participants =
+          Repo.all(
+            from(b in Ritmica.Scheduling.Booking,
+              where: b.session_id in ^ids and b.status in [:confirmed, :completed],
+              order_by: b.id,
+              select: {b.session_id, b.seats}
+            )
+          )
+          |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+
+        dates =
+          Enum.map(
+            dates,
+            &Map.put(&1, :seats, Enum.sum(Map.get(participants, &1.session.id, [])))
+          )
+
         {:ok, %{series: series, service: service.name, dates: dates}}
       end
     end)
+  end
+
+  def change_session(actor, org, branch_id, id, start, capacity, expected)
+      when is_struct(start, DateTime) and capacity in 1..2_147_483_647 do
+    Access.run_in_block(
+      actor,
+      org,
+      :edit_groups,
+      :group_classes,
+      fn member ->
+        with :ok <- manager(member),
+             {:ok, branch} <- Scope.branch(member, org, branch_id),
+             [session] <- Session.lock_many(org, [id]),
+             true <-
+               session.branch_id == branch.id and is_nil(session.cancelled_at) and
+                 is_nil(session.attendance_closed_at),
+             true <-
+               DateTime.after?(session.starts_at, DateTime.utc_now()) and
+                 DateTime.after?(start, DateTime.utc_now()) and
+                 not ShiftCancellations.session_closing?(id),
+             rows =
+               Repo.all(
+                 from(b in Ritmica.Scheduling.Booking,
+                   where: b.session_id == ^id and b.status in [:confirmed, :completed],
+                   order_by: b.id,
+                   lock: "FOR NO KEY UPDATE"
+                 )
+               ),
+             true <-
+               session_revision(session, rows) == expected and
+                 Enum.sum_by(rows, & &1.seats) <= capacity,
+             :ok <- move_session_time(actor, branch, member, session, rows, start),
+             {:ok, updated} <-
+               Repo.update(
+                 Ecto.Changeset.change(session,
+                   capacity: capacity,
+                   starts_at: start,
+                   ends_at:
+                     DateTime.add(
+                       start,
+                       DateTime.diff(session.ends_at, session.starts_at, :microsecond),
+                       :microsecond
+                     )
+                 )
+               ),
+             {:ok, _} <- Ritmica.Audit.record(actor, org, "class_session.changed", id, branch_id) do
+          {:ok, updated}
+        else
+          {:error, _} = error -> error
+          _ -> {:error, :stale_selection}
+        end
+      end,
+      "FOR NO KEY UPDATE"
+    )
+  end
+
+  def session_revision(session, rows),
+    do: {session.updated_at, Enum.map(rows, &{&1.id, &1.revision})}
+
+  defp move_session_time(_actor, _branch, _member, %{starts_at: start}, _rows, start), do: :ok
+
+  defp move_session_time(actor, branch, member, session, rows, start) do
+    alias Ritmica.Scheduling.{Event, Occupancy, Projection}
+
+    finish =
+      DateTime.add(
+        start,
+        DateTime.diff(session.ends_at, session.starts_at, :microsecond),
+        :microsecond
+      )
+
+    {left, right} = span = Calendar.occupied_span(start, finish, session)
+    old = Repo.get!(Occupancy, session.occupancy_id)
+
+    with true <- Enum.all?(rows, &(&1.status == :confirmed and not &1.payment_hold)),
+         true <- Scope.assigned?(branch, session.performer_id),
+         [_] <- Scope.lock_performers(branch.organization_id, [session.performer_id], :write),
+         false <-
+           Repo.exists?(
+             from(s in Session,
+               where:
+                 s.series_id == ^session.series_id and s.starts_at == ^start and
+                   s.id != ^session.id
+             )
+           ),
+         true <-
+           Scheduling.session_time_available?(
+             branch,
+             session,
+             start,
+             span,
+             Ritmica.Permissions.available?(member, :edit_schedule)
+           ),
+         {:ok, moved} <-
+           old
+           |> Ecto.Changeset.change(starts_at: left, ends_at: right)
+           |> Ecto.Changeset.exclusion_constraint(:performer_id,
+             name: :performer_occupancies_no_overlap
+           )
+           |> Repo.update(mode: :savepoint),
+         :ok <- Projection.invalidate_spans([old, moved]) do
+      Enum.reduce_while(rows, :ok, fn previous, :ok ->
+        with {:ok, booking} <-
+               Repo.update(Ecto.Changeset.change(previous, starts_at: start, ends_at: finish)),
+             :ok <- Ritmica.Passes.retime_group_visit(booking),
+             {:ok, _} <- Event.group_moved(previous, booking, actor) do
+          {:cont, :ok}
+        else
+          error -> {:halt, error}
+        end
+      end)
+    else
+      _ -> {:error, :unavailable}
+    end
   end
 
   def set_public_booking_mode(actor, org, branch, session_id, mode)

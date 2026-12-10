@@ -14,6 +14,42 @@ defmodule Ritmica.GroupsWorkplaceTest do
 
   setup do: capture_workplace_mail()
 
+  test "rolling back the navigation keeps the original date editor and honors saved closures" do
+    previous = Application.fetch_env!(:ritmica, :journal_windows_ui)
+    Application.put_env(:ritmica, :journal_windows_ui, false)
+    on_exit(fn -> Application.put_env(:ritmica, :journal_windows_ui, previous) end)
+    s = studio("windows-ui-rollback")
+    p = performer(s)
+    shift(s, p)
+    public!(s)
+
+    {:ok, _} =
+      Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [:group_classes, :online_booking])
+
+    row = %{
+      kind: :closed,
+      performer_id: p.id,
+      service_ids: nil,
+      starts_at: moment(s, ~T[08:00:00]),
+      ends_at: moment(s, ~T[20:00:00])
+    }
+
+    {:ok, plan} = Ritmica.Scheduling.Windows.preview(s.owner.id, s.org.id, s.branch.id, [row])
+
+    {:ok, [_]} =
+      Ritmica.Scheduling.Windows.apply(s.owner.id, s.org.id, s.branch.id, [row], plan, "rollback")
+
+    conn = staff_conn(s.owner, "windows-rollback@example.test")
+    base = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}"
+    {:ok, grid, _} = live(conn, base <> "/journal?mode=windows&day=#{s.day}")
+    refute has_element?(grid, "#window-open")
+    {:ok, groups, _} = live(conn, base <> "/groups?create=1&day=#{s.day}")
+    assert has_element?(groups, "#group-dates")
+
+    assert {:ok, %{slots: []}} =
+             Ritmica.Scheduling.public_availability(s.org.slug, s.branch.id, s.service.id, s.day)
+  end
+
   test "group dates open the same card from series and journal; adding and replacement keep the other dates" do
     s = studio("stage05-series")
     trainer = performer(s)
@@ -33,37 +69,35 @@ defmodule Ritmica.GroupsWorkplaceTest do
 
     assert has_element?(view, "#branch-service-tabs a[aria-current=page]", "Групповые занятия")
     refute has_element?(view, "#work-sidebar-nav", "Курсы и серии")
-    render_click(element(view, "#group-create"))
-    assert assert_patch(view) =~ "create=1"
 
-    input = %{
-      "name" => "Reformer course",
-      "service" => to_string(s.service.id),
-      "trainer" => to_string(trainer.id),
-      "capacity" => "2",
-      "mode" => "weekly",
-      "day" => to_string(s.day),
-      "time" => "10:00",
-      "interval" => "1",
-      "count" => "2"
-    }
+    assert {:error, {:live_redirect, %{to: windows}}} =
+             render_click(element(view, "#group-create"))
 
-    view |> form("#group-dates", Map.take(input, ~w(service mode))) |> render_change()
-    assert view |> form("#group-dates", input) |> render_change() =~ "Даты занятий"
-    view |> form("#group-dates", input) |> render_submit()
-    assert assert_patch(view) =~ "series="
-    assert render(view) =~ "Reformer course"
-    assert [first, second] = Repo.all(Ritmica.Scheduling.Session) |> Enum.sort_by(& &1.id)
+    assert windows =~ "mode=windows"
+    assert {:ok, editor, _} = live(conn, windows)
+    assert has_element?(editor, "#window-editor")
 
-    view |> form("#group-dates", %{"mode" => "dates"}) |> render_change()
+    %{series: series, sessions: [first, second]} =
+      series(s, trainer, [moment(s, ~T[10:00:00]), moment(s, ~T[10:00:00], Date.add(s.day, 7))])
 
-    add =
-      Map.take(input, ~w(trainer capacity time))
-      |> Map.merge(%{"mode" => "dates", "dates" => [to_string(Date.add(s.day, 14))]})
+    assert {:ok, view, _} = live(conn, "#{groups}?series=#{series.id}&day=#{s.day}")
+    assert has_element?(view, "a[href*='group_series=#{series.id}']", "Добавить даты в окнах")
 
-    view |> form("#group-dates", add) |> render_submit()
-    assert assert_patch(view) =~ "series="
-    assert render(view) =~ "Даты добавлены"
+    assert {:ok, [_]} =
+             Ritmica.Scheduling.Groups.add(
+               s.owner.id,
+               s.org.id,
+               series.id,
+               [
+                 %{
+                   starts_at: moment(s, ~T[10:00:00], Date.add(s.day, 14)),
+                   performer_id: trainer.id,
+                   capacity: 2
+                 }
+               ],
+               "series-extra"
+             )
+
     assert length(Repo.all(Ritmica.Scheduling.Session)) == 3
 
     assert view

@@ -225,7 +225,7 @@ defmodule Ritmica.PublicationWorkplaceTest do
     staff = staff_conn(staff, "site-trainer@example.test")
     journal = "/admin/organizations/#{org}/branches/#{s.branch.id}/journal?day=#{s.day}&view=list"
     assert {:ok, _, journal_html} = live(staff, journal)
-    assert journal_html =~ "Мой график"
+    assert journal_html =~ "Расписание"
     assert journal_html =~ "Публичный клиент"
 
     assert render_click(release_view, "unpublish", %{}) =~ "Форма снята с публикации"

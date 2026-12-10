@@ -277,6 +277,25 @@ defmodule Ritmica.Passes do
 
   def covered?(booking_id), do: Repo.exists?(from(v in Visit, where: v.booking_id == ^booking_id))
 
+  def retime_group_visit(booking) do
+    case Repo.get_by(Visit, booking_id: booking.id) do
+      nil ->
+        :ok
+
+      %Visit{status: :reserved} = visit ->
+        with {:ok, pass} <- lock_pass(visit.organization_id, visit.pass_id),
+             true <- eligible?(pass, selling_branch(pass), booking),
+             {:ok, _} <- schedule(visit, booking) do
+          :ok
+        else
+          _ -> {:error, :pass_unavailable}
+        end
+
+      _ ->
+        {:error, :pass_unavailable}
+    end
+  end
+
   def move(original, replacement) do
     case Repo.get_by(Visit, booking_id: original.id) do
       nil ->

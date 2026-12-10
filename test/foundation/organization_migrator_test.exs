@@ -23,12 +23,18 @@ defmodule Ritmica.OrganizationMigratorTest do
     previous = Repo.put_dynamic_repo(repo)
 
     try do
-      Ecto.Migrator.run(Repo, :up, all: true, log: false, log_migrations_sql: false)
+      Ecto.Migrator.run(Repo, :up, to: 20_261_210_000_099, log: false, log_migrations_sql: false)
       first = provisioned_business("stale-summary")
+      assert [1, 2] = OrganizationMigrator.history(first.org.id)
+      Ecto.Migrator.run(Repo, :up, all: true, log: false, log_migrations_sql: false)
+      assert {:ok, %{errors: errors}} = OrganizationMigrator.run()
+      assert errors == %{}
+      assert {:ok, [branch]} = Organizations.list_branches(first.owner.id, first.org.id)
+      assert branch.id == first.branch.id
       second = provisioned_business("other-cabinet")
       target = OrganizationMigrator.target()
 
-      assert [1, ^target] = OrganizationMigrator.history(first.org.id)
+      assert [1, 2, ^target] = OrganizationMigrator.history(first.org.id)
 
       Repo.query!(
         "UPDATE platform.organization_routes SET schema_version = 1 WHERE organization_id = $1",
@@ -55,7 +61,7 @@ defmodule Ritmica.OrganizationMigratorTest do
           refute worker_backend == reader_backend
         end)
 
-        assert [1, ^target] = OrganizationMigrator.history(first.org.id)
+        assert [1, 2, ^target] = OrganizationMigrator.history(first.org.id)
 
         first_id = first.org.id
 

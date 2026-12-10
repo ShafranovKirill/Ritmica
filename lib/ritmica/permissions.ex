@@ -23,6 +23,7 @@ defmodule Ritmica.Permissions do
     schedule: gettext_noop("Рабочий график и доступное время"),
     groups: gettext_noop("Просматривать групповые занятия"),
     edit_groups: gettext_noop("Настраивать групповые занятия"),
+    edit_own_windows: gettext_noop("Изменять собственные окна записи"),
     edit_schedule: gettext_noop("Изменять график работы"),
     attendance: gettext_noop("Посещаемость занятий"),
     bulk: gettext_noop("Снятие смен"),
@@ -61,13 +62,13 @@ defmodule Ritmica.Permissions do
     {gettext_noop("Клиенты и CRM"),
      ~w(customers create_customer edit_customer view_contacts consent notes write_notes crm)a},
     {gettext_noop("Расписание и занятия"),
-     ~w(schedule edit_schedule groups edit_groups attendance bulk cancel_in_bulk calendar)a},
+     ~w(schedule edit_schedule edit_own_windows groups edit_groups attendance bulk cancel_in_bulk calendar)a},
     {gettext_noop("Филиалы и каталог"), ~w(catalog network_catalog edit_branch)a},
     {gettext_noop("Финансы"), ~w(finance payment_stores refund_payments)a},
     {gettext_noop("Уведомления"), ~w(notifications manage_notifications)a},
     {gettext_noop("Отчёты и обмен данными"), ~w(reports personal_stats exchange)a}
   ]
-  @own_actions ~w(member catalog customers notes write_notes journal book reschedule transition visit_comment calendar schedule edit_schedule groups attendance personal_stats)a
+  @own_actions ~w(member catalog customers notes write_notes journal book reschedule transition visit_comment calendar schedule edit_schedule edit_own_windows groups attendance personal_stats)a
   @editable_roles [:admin, :reception, :performer]
   @reception_grants ~w(journal book reschedule transition visit_comment waitlist publication customers create_customer edit_customer view_contacts consent notes write_notes catalog schedule groups attendance)a
 
@@ -158,6 +159,7 @@ defmodule Ritmica.Permissions do
   def features(:performer), do: Keyword.drop(@features, @admin_features)
   def features(role) when role in [:admin, :reception], do: @features
 
+  def default?(_, :edit_own_windows), do: false
   def default?(_, :personal_stats), do: true
   def default?(:reception, key), do: key in @reception_grants
 

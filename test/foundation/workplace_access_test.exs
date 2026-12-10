@@ -132,7 +132,7 @@ defmodule Ritmica.WorkplaceAccessTest do
 
     assert has_element?(view, "h2", "Второй филиал")
     assert has_element?(view, "dd", "Садовая 2")
-    assert has_element?(view, "a", "Открыть журнал филиала")
+    assert has_element?(view, "a", "Открыть расписание филиала")
     view |> element("ritmica-toast button[phx-click=undo-operator-branch]") |> render_click()
 
     refute Repo.get_by(Ritmica.Organizations.Branch,
@@ -649,7 +649,8 @@ defmodule Ritmica.WorkplaceAccessTest do
       assert {:ok, view, _} = live(conn, path)
 
       if path == journal do
-        assert has_element?(view, ".journal-add-person[href*='add_shift=1']")
+        refute has_element?(view, ".journal-add-person")
+        assert has_element?(view, ".journal-modes a[aria-current=page]", "Записи")
       else
         refute has_element?(view, ".journal-topline")
       end
@@ -683,7 +684,7 @@ defmodule Ritmica.WorkplaceAccessTest do
     {:ok, _} = Ritmica.Catalog.link_performer_account(s.owner.id, s.org.id, linked.id, user.id)
     trainer_conn = staff_conn(user, "trainer-navigation@example.test")
     assert {:ok, view, _} = live(trainer_conn, clients)
-    assert has_element?(view, "#work-sidebar-nav a[href='#{journal}']", "Мой график")
+    assert has_element?(view, "#work-sidebar-nav a[href='#{journal}']", "Расписание")
     refute has_element?(view, "#work-branch-menu a", s.branch.name)
     refute has_element?(view, "#work-sidebar-nav a[href='#{settings}']")
     refute has_element?(view, "#work-sidebar-nav a[href='#{groups}']")

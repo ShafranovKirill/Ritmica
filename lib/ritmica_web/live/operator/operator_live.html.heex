@@ -262,7 +262,7 @@
           <dl class="operator-facts">
             <div :for={{label, value} <- [{gettext("Адрес"), @data.branch.address}, {gettext("Телефон"), @data.branch.phone}, {gettext("Часовой пояс"), @data.branch.time_zone}]} :if={value not in [nil, ""]}><dt>{label}</dt><dd>{value}</dd></div>
           </dl>
-          <.link navigate={RitmicaWeb.JournalPaths.journal_path(@data.organization.id, @data.branch.id, %{})} class="work-inline-link">{gettext("Открыть журнал филиала")}</.link>
+          <.link navigate={RitmicaWeb.JournalPaths.journal_path(@data.organization.id, @data.branch.id, %{})} class="work-inline-link">{gettext("Открыть расписание филиала")}</.link>
         </SaladUI.Card.card>
       </section>
       <RitmicaWeb.AdminFields.create_dialog :if={@data.tab == "new_branch"} id="operator-branch-dialog" title={gettext("Добавить филиал")}

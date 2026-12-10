@@ -93,7 +93,10 @@ if (csrf) {
           const selector = ":scope > div > .work-disclosure-item > details";
           const current = from.querySelector(selector);
           const next = to.querySelector(selector);
-          if (current && next) next.open = current.open;
+          if (current && next) {
+            if (to.dataset.searchQuery && from.dataset.searchQuery !== to.dataset.searchQuery) current.open = true;
+            next.open = current.open;
+          }
         }
         if (from.matches(".publication-workbench") && from.id === to.id) {
           to.toggleAttribute("data-view-preview", from.hasAttribute("data-view-preview"));

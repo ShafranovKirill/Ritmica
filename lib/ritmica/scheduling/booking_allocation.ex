@@ -142,10 +142,32 @@ defmodule Ritmica.Scheduling.BookingAllocation do
       ends_at = DateTime.add(request.starts_at, offer.duration_minutes, :minute)
       span = Calendar.occupied_span(request.starts_at, ends_at, offer)
 
+      rules = Ritmica.Scheduling.Window.overlapping(branch, [offer.performer_id], span)
+
+      staff_exact =
+        match?(%Membership{}, scope) and
+          Calendar.in_booking_window?(request.starts_at, branch, context.now) and
+          Enum.any?(
+            rules,
+            &(&1.kind == :exact and DateTime.compare(&1.session_start, request.starts_at) == :eq)
+          )
+
       with true <-
              offer.performer_id in ids and
-               allowed_start?(scope, branch, offer.performer_id, request.starts_at, context.now) and
-               Scheduling.fits?(branch, offer.performer_id, span),
+               (staff_exact or
+                  allowed_start?(
+                    scope,
+                    branch,
+                    offer.performer_id,
+                    request.starts_at,
+                    context.now
+                  )) and
+               Ritmica.Scheduling.Window.permits?(
+                 rules,
+                 offer.service_id,
+                 request.starts_at,
+                 span
+               ) and Scheduling.fits?(branch, offer.performer_id, span),
            {:ok, occupancy} <- Occupancy.reserve(branch, offer.performer_id, span) do
         {:halt,
          {:ok,

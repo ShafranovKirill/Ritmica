@@ -111,7 +111,10 @@ defmodule Ritmica.Scheduling do
   def set_online_hours(actor, org, branch, performer, %Date{} = day, minutes, {from, to} = range)
       when is_integer(from) and is_integer(to) and from >= 0 and from < to and to <= 1440 do
     manage_workdays(actor, org, branch, performer, fn branch, rules ->
-      allowed = MapSet.new(OnlineHours.working_minutes(branch, day, rules))
+      windows =
+        Ritmica.Scheduling.Window.overlapping(branch, [performer], Calendar.bounds(day, branch))
+
+      allowed = MapSet.new(OnlineHours.working_minutes(branch, day, rules, windows))
 
       if Enum.all?(minutes, &(&1 >= from and &1 < to and MapSet.member?(allowed, &1))) do
         with {:ok, entry} <-
@@ -207,6 +210,8 @@ defmodule Ritmica.Scheduling do
     {first, _} = Calendar.bounds(Enum.min(affected, Date), branch)
     {_, last} = Calendar.bounds(Enum.max(affected, Date), branch)
 
+    windows = Ritmica.Scheduling.Window.overlapping(branch, [performer], {first, last})
+
     Repo.all(
       from(o in Occupancy,
         where:
@@ -216,8 +221,8 @@ defmodule Ritmica.Scheduling do
       )
     )
     |> Enum.all?(fn span ->
-      not Calendar.fits?(branch, span, &Calendar.working(branch, &1, old)) or
-        Calendar.fits?(branch, span, &Calendar.working(branch, &1, current))
+      not Calendar.fits?(branch, span, &Calendar.working(branch, &1, old, windows)) or
+        Calendar.fits?(branch, span, &Calendar.working(branch, &1, current, windows))
     end)
   end
 
@@ -420,6 +425,13 @@ defmodule Ritmica.Scheduling do
         else: Projection.read(branch, offer.performer_id, date)
     end
 
+    {left, right} = Calendar.bounds(day, branch)
+
+    limits =
+      {DateTime.add(left, -offer.buffer_before_minutes, :minute),
+       DateTime.add(right, offer.duration_minutes + offer.buffer_after_minutes, :minute)}
+
+    rules = Ritmica.Scheduling.Window.overlapping(branch, [offer.performer_id], limits)
     today = read.(day)
 
     if today == [] do
@@ -434,6 +446,12 @@ defmodule Ritmica.Scheduling do
       |> Enum.flat_map(fn minute ->
         Calendar.local_times(day, Time.add(~T[00:00:00], minute, :minute), branch)
       end)
+      |> Enum.concat(
+        if match?(%Membership{}, scope),
+          do: Ritmica.Scheduling.Window.exact_starts(rules, branch, day),
+          else: []
+      )
+      |> Enum.uniq_by(&DateTime.to_unix(&1, :microsecond))
       |> Enum.filter(&Calendar.in_booking_window?(&1, branch, now))
       |> Enum.flat_map(fn starts_at ->
         ends_at = DateTime.add(starts_at, offer.duration_minutes, :minute)
@@ -445,7 +463,9 @@ defmodule Ritmica.Scheduling do
             adjacent -> read.(adjacent)
           end)
 
-        if fits, do: [Map.merge(offer, %{starts_at: starts_at, ends_at: ends_at})], else: []
+        if fits and Ritmica.Scheduling.Window.permits?(rules, offer.service_id, starts_at, span),
+          do: [Map.merge(offer, %{starts_at: starts_at, ends_at: ends_at})],
+          else: []
       end)
     end
   end
@@ -491,6 +511,7 @@ defmodule Ritmica.Scheduling do
       with :ok <- manage_series(member),
            {:ok, branch} <- Scope.branch(member, org, branch_id),
            {:ok, specs} <- weekly_specs(branch, attrs),
+           :ok <- authorize_group_time(member, specs),
            {:ok, series} <- save_series(branch, service_id, attrs),
            {:ok, sessions} <- insert_sessions(series, branch, specs),
            {:ok, _} <- Audit.record(actor, org, "class_series.created", series.id) do
@@ -505,6 +526,7 @@ defmodule Ritmica.Scheduling do
            {:ok, series} <- Access.found(Repo.get_by(Series, organization_id: org, id: series_id)),
            {:ok, branch} <- Scope.branch(member, org, series.branch_id),
            :ok <- lock_series(series),
+           :ok <- authorize_group_time(member, specs),
            {:ok, sessions} <- insert_sessions(series, branch, specs),
            {:ok, _} <- Audit.record(actor, org, "class_series.sessions_added", series.id) do
         {:ok, sessions}
@@ -520,7 +542,7 @@ defmodule Ritmica.Scheduling do
            {:ok, branch} <- Scope.branch(member, org, series.branch_id),
            :ok <- lock_series(series),
            {:ok, sessions} <- selected_sessions(series, branch, selection),
-           {:ok, updated} <- replace_sessions(branch, sessions, performer_id),
+           {:ok, updated} <- replace_sessions(actor, branch, sessions, performer_id),
            {:ok, _} <- Audit.record(actor, org, "class_series.trainer_replaced", series.id) do
         {:ok, updated}
       end
@@ -647,7 +669,66 @@ defmodule Ritmica.Scheduling do
 
     if Enum.all?(specs, &valid_spec?/1) do
       Scope.lock_performers(series.organization_id, Enum.map(specs, & &1.performer_id), :write)
-      apply_each(specs, &insert_session(series, branch, &1))
+
+      offers =
+        Offers.for_service(branch, series.service_id, :any, :system, true)
+        |> Map.new(&{&1.performer_id, &1})
+
+      occupied =
+        Enum.map(specs, fn spec ->
+          if offer = offers[spec.performer_id] do
+            Calendar.occupied_span(
+              spec.starts_at,
+              DateTime.add(spec.starts_at, offer.duration_minutes, :minute),
+              offer
+            )
+          end
+        end)
+
+      if Enum.any?(occupied, &is_nil/1) do
+        {:error, :unavailable}
+      else
+        ids = Enum.map(specs, & &1.performer_id) |> Enum.uniq()
+        left = occupied |> Enum.map(&elem(&1, 0)) |> Enum.min(DateTime)
+        right = occupied |> Enum.map(&elem(&1, 1)) |> Enum.max(DateTime)
+
+        windows =
+          Ritmica.Scheduling.Window.overlapping(branch, ids, {left, right})
+          |> Enum.group_by(& &1.performer_id)
+
+        start_times = Enum.map(specs, & &1.starts_at)
+
+        existing =
+          Repo.exists?(
+            from(s in Session, where: s.series_id == ^series.id and s.starts_at in ^start_times)
+          )
+
+        if existing or Enum.uniq(start_times) != start_times do
+          {:error, :unavailable}
+        else
+          days =
+            occupied
+            |> Enum.flat_map(fn {a, b} ->
+              Date.range(Calendar.local_date(a, branch), Calendar.local_date(b, branch))
+              |> Enum.to_list()
+            end)
+            |> Enum.uniq()
+            |> Enum.sort(Date)
+
+          # Only load days touched by this batch, including the halo for buffers.
+          free =
+            days
+            |> Enum.chunk_by(&Date.beginning_of_week/1)
+            |> Enum.reduce(%{}, fn week, acc ->
+              Map.merge(
+                acc,
+                Calendar.free_windows(branch, ids, Date.range(hd(week), List.last(week)))
+              )
+            end)
+
+          insert_group_batch(series, branch, Enum.zip(specs, occupied), offers, windows, free)
+        end
+      end
     else
       {:error, :invalid_sessions}
     end
@@ -660,36 +741,116 @@ defmodule Ritmica.Scheduling do
 
   defp valid_spec?(_), do: false
 
-  defp insert_session(series, branch, spec) do
-    starts_at = Calendar.utc(spec.starts_at)
+  defp authorize_group_time(member, specs) when is_list(specs) do
+    if Enum.any?(specs, &(is_map(&1) and Map.get(&1, :open_group_time) == true)) and
+         not (Ritmica.Permissions.available?(member, :edit_schedule) and
+                Ritmica.Blocks.enabled?(member.organization_id, :group_classes)),
+       do: {:error, :forbidden},
+       else: :ok
+  end
 
-    with false <-
-           Repo.exists?(
-             from(s in Session, where: s.series_id == ^series.id and s.starts_at == ^starts_at)
-           ),
-         [offer] <-
-           Offers.for_service(branch, series.service_id, spec.performer_id, :system, true),
-         ends_at = DateTime.add(starts_at, offer.duration_minutes, :minute),
-         span = Calendar.occupied_span(starts_at, ends_at, offer),
-         true <- fits?(branch, spec.performer_id, span),
-         {:ok, occupancy} <- Occupancy.reserve(branch, spec.performer_id, span),
-         {:ok, session} <-
-           Repo.insert(%Session{
-             organization_id: series.organization_id,
-             branch_id: branch.id,
-             service_id: series.service_id,
-             series_id: series.id,
-             performer_id: spec.performer_id,
-             capacity: spec.capacity,
-             starts_at: starts_at,
-             ends_at: ends_at,
-             occupancy_id: occupancy.id,
-             buffer_before_minutes: offer.buffer_before_minutes,
-             buffer_after_minutes: offer.buffer_after_minutes
-           }) do
-      {:ok, session, [occupancy]}
+  defp authorize_group_time(_, _), do: {:error, :invalid_sessions}
+
+  defp group_fits?(branch, service, spec, {left, right} = span, windows, free) do
+    Ritmica.Scheduling.Window.permits?(windows, service, spec.starts_at, span) and
+      (Calendar.fits?(branch, span, &Map.get(free, {spec.performer_id, &1}, [])) or
+         (spec[:open_group_time] == true and
+            group_extension?(branch, spec, left, right, windows)))
+  end
+
+  def session_time_available?(branch, session, start, span, allow_extension) do
+    windows = Ritmica.Scheduling.Window.overlapping(branch, [session.performer_id], span)
+    spec = %{performer_id: session.performer_id}
+
+    Ritmica.Scheduling.Window.permits?(windows, session.service_id, start, span) and
+      (Calendar.fits?(
+         branch,
+         span,
+         &Calendar.free(branch, session.performer_id, &1, session.occupancy_id)
+       ) or
+         (allow_extension and
+            group_extension?(branch, spec, elem(span, 0), elem(span, 1), windows)))
+  end
+
+  defp group_extension?(branch, spec, left, right, windows) do
+    {:ok, rules} = list_branch_rules(branch, spec.performer_id)
+    addition = %{starts_at: left, ends_at: right, kind: :open}
+
+    Calendar.fits?(branch, {left, right}, fn day ->
+      if spec[:override_day_off] == true or Calendar.workday_available?(rules, day),
+        do: Calendar.working(branch, day, rules, [addition | windows]),
+        else: []
+    end)
+  end
+
+  defp insert_group_batch(series, branch, entries, offers, windows, free) do
+    conflicts =
+      for {spec, span} <- entries,
+          not group_fits?(
+            branch,
+            series.service_id,
+            spec,
+            span,
+            Map.get(windows, spec.performer_id, []),
+            free
+          ),
+          do: spec.starts_at
+
+    if conflicts != [] do
+      {:error, {:unavailable, conflicts}}
     else
-      _ -> {:error, :unavailable}
+      spans =
+        for {spec, {left, right}} <- entries,
+            do: %{
+              organization_id: series.organization_id,
+              branch_id: branch.id,
+              performer_id: spec.performer_id,
+              starts_at: Calendar.utc(left),
+              ends_at: Calendar.utc(right)
+            }
+
+      {_, reserved} = Repo.insert_all(Occupancy, spans, on_conflict: :nothing, returning: true)
+
+      occupancy =
+        Map.new(
+          reserved,
+          &{{&1.performer_id, DateTime.to_unix(&1.starts_at, :microsecond)}, &1.id}
+        )
+
+      now = DateTime.utc_now()
+
+      rows =
+        for {spec, {left, _}} <- entries do
+          start = Calendar.utc(spec.starts_at)
+          offer = Map.fetch!(offers, spec.performer_id)
+
+          %{
+            organization_id: series.organization_id,
+            branch_id: branch.id,
+            service_id: series.service_id,
+            series_id: series.id,
+            performer_id: spec.performer_id,
+            capacity: spec.capacity,
+            starts_at: start,
+            ends_at: DateTime.add(start, offer.duration_minutes, :minute),
+            buffer_before_minutes: offer.buffer_before_minutes,
+            buffer_after_minutes: offer.buffer_after_minutes,
+            inserted_at: now,
+            updated_at: now,
+            occupancy_id: occupancy[{spec.performer_id, DateTime.to_unix(left, :microsecond)}]
+          }
+        end
+
+      case for row <- rows, is_nil(row.occupancy_id), do: row.starts_at do
+        [] ->
+          {_, sessions} = Repo.insert_all(Session, rows, returning: true)
+          by_id = Map.new(sessions, &{&1.occupancy_id, &1})
+          :ok = Projection.invalidate_spans(reserved)
+          {:ok, Enum.map(rows, &Map.fetch!(by_id, &1.occupancy_id))}
+
+        conflicts ->
+          {:error, {:unavailable, conflicts}}
+      end
     end
   end
 
@@ -735,33 +896,65 @@ defmodule Ritmica.Scheduling do
     end
   end
 
-  defp replace_sessions(branch, sessions, performer_id) do
+  defp replace_sessions(actor, branch, sessions, performer_id) do
     ids = [performer_id | Enum.map(sessions, & &1.performer_id)]
     Scope.lock_performers(branch.organization_id, ids, :write)
 
     case Offers.for_service(branch, hd(sessions).service_id, performer_id, :system, true) do
-      [_] -> apply_each(sessions, &replace_session(branch, &1, performer_id))
+      [offer] -> apply_each(sessions, &replace_session(actor, branch, &1, offer))
       [] -> {:error, :not_found}
     end
   end
 
-  defp replace_session(_, %Session{performer_id: id} = session, id), do: {:ok, session, []}
+  defp replace_session(_, _, %Session{performer_id: id} = session, %{performer_id: id}),
+    do: {:ok, session, []}
 
-  defp replace_session(branch, session, performer_id) do
+  defp replace_session(actor, branch, session, %{performer_id: performer_id} = offer) do
     old = Repo.get!(Occupancy, session.occupancy_id)
     span = {old.starts_at, old.ends_at}
 
-    with true <- fits?(branch, performer_id, span),
+    with true <- fits?(branch, performer_id, span, session.service_id, session.starts_at),
          {:ok, updated} <-
            old
            |> change(performer_id: performer_id)
            |> exclusion_constraint(:performer_id, name: :performer_occupancies_no_overlap)
            |> Repo.update(mode: :savepoint),
-         {:ok, session} <- session |> change(performer_id: performer_id) |> Repo.update() do
+         {:ok, session} <- session |> change(performer_id: performer_id) |> Repo.update(),
+         :ok <- replace_participant_trainer(actor, session, offer) do
       {:ok, session, [old, updated]}
     else
       _ -> {:error, :unavailable}
     end
+  end
+
+  defp replace_participant_trainer(actor, session, offer) do
+    rows =
+      Repo.all(
+        from(b in Ritmica.Scheduling.Booking,
+          where: b.session_id == ^session.id and b.status in [:confirmed, :completed],
+          order_by: b.id,
+          lock: "FOR UPDATE"
+        )
+      )
+
+    Enum.reduce_while(rows, :ok, fn previous, :ok ->
+      terms =
+        Map.merge(previous.terms, %{
+          "performer_id" => offer.performer_id,
+          "performer_name" => offer.performer_name
+        })
+
+      with true <- previous.status == :confirmed and not previous.payment_hold,
+           {:ok, b} <-
+             Repo.update(change(previous, terms: terms)),
+           :ok <- Ritmica.Passes.retime_group_visit(b),
+           {:ok, _} <-
+             Ritmica.Scheduling.Event.group_moved(previous, b, actor, "group_trainer_changed") do
+        {:cont, :ok}
+      else
+        _ -> {:halt, {:error, :unavailable}}
+      end
+    end)
   end
 
   defp apply_each(items, fun) do
@@ -778,6 +971,15 @@ defmodule Ritmica.Scheduling do
       conflicts ->
         {:error, {:unavailable, conflicts}}
     end
+  end
+
+  def fits?(branch, performer_id, span, service_id, start) do
+    Ritmica.Scheduling.Window.permits?(
+      Ritmica.Scheduling.Window.overlapping(branch, [performer_id], span),
+      service_id,
+      start,
+      span
+    ) and fits?(branch, performer_id, span)
   end
 
   @doc false

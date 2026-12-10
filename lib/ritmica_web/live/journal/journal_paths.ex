@@ -1,8 +1,10 @@
 defmodule RitmicaWeb.JournalPaths do
   @moduledoc false
 
-  @journal_params ~w(day view performer staff service status statuses payment_status color scale)
-  @new_params ~w(new starts staff_id kind reservation)
+  @journal_params ~w(day view mode window_form window_service return_view performer staff service status statuses payment_status color scale)
+  @new_params ~w(window group_service group_series new starts finish staff_id kind reservation)
+
+  def windows_enabled?, do: Application.get_env(:ritmica, :journal_windows_ui, true)
 
   def filter_keys, do: @journal_params
 

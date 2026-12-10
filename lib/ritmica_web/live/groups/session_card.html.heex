@@ -36,6 +36,19 @@
           </.link><span :if={!manager?(@data.org)}>{details.series.name}</span>
         </dd>
       </dl>
+      <details phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")} :if={RitmicaWeb.JournalPaths.windows_enabled?() && @params["mode"] == "windows" && manager?(@data.org) && !session.cancelled_at && Ritmica.Permissions.available?(@data.org,:edit_groups)}>
+        <summary>{gettext("Изменить расписание занятия")}</summary>
+        <form phx-submit="preview-schedule" phx-target={@myself} class="work-stack">
+          <.field name="day" type="date" label={gettext("Дата")} value={local(session.starts_at,@data.branch,"%Y-%m-%d")} required/>
+          <.field name="time" type="time" label={gettext("Начало")} value={local(session.starts_at,@data.branch,"%H:%M")} required/>
+          <.field name="capacity" type="number" label={gettext("Вместимость")} value={session.capacity} min={max(1,session.capacity-details.remaining)} required/>
+          <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Предпросмотр")}</SaladUI.Button.button>
+        </form>
+        <section :if={@schedule_preview} aria-live="polite">
+          <p>{local(@schedule_preview.start,@data.branch)} · {gettext("Занято мест")} {@schedule_preview.seats} / {@schedule_preview.capacity}</p>
+          <SaladUI.Button.button class="work-button work-primary" phx-click="apply-schedule" phx-target={@myself}>{gettext("Применить")}</SaladUI.Button.button>
+        </section>
+      </details>
     </aside>
     <nav class="admin-tabs group-session-mobile-tabs" aria-label={gettext("Карточка занятия")}>
       <.link

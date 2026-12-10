@@ -42,8 +42,8 @@ defmodule RitmicaWeb.JournalComponents do
   def operation_actions(assigns) do
     links =
       for {section, name} <- OperationsLive.sections(assigns.organization),
-          section in [:waitlist, :windows] do
-        {name, if(section == :waitlist, do: "list-checks", else: "calendar-range"),
+          section == :waitlist do
+        {name, "list-checks",
          OperationsLive.from_journal(
            assigns.organization.id,
            section,
@@ -407,6 +407,29 @@ defmodule RitmicaWeb.JournalComponents do
 
   defp period_label(_, day),
     do: "#{date_caption(day)}, #{Enum.at(localized_weekday_names(), Date.day_of_week(day) - 1)}"
+
+  def window_date_label(day) do
+    weekday = Enum.at(localized_weekday_names(), Date.day_of_week(day) - 1)
+    "#{date_caption(day)} #{day.year}, #{weekday}"
+  end
+
+  def window_selection_label(item) do
+    window_interval_label(
+      NaiveDateTime.from_iso8601!(item.starts),
+      NaiveDateTime.from_iso8601!(item.finish)
+    )
+  end
+
+  def window_interval_label(from, finish) do
+    start_label = window_date_label(from) <> " · " <> Calendar.strftime(from, "%H:%M")
+    finish_time = Calendar.strftime(finish, "%H:%M")
+
+    if Date.compare(from, finish) == :eq do
+      start_label <> "–" <> finish_time
+    else
+      start_label <> " — " <> window_date_label(finish) <> " · " <> finish_time
+    end
+  end
 
   defp date_caption(day), do: "#{day.day} #{Enum.at(localized_month_names(), day.month - 1)}"
 

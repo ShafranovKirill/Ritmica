@@ -149,6 +149,13 @@ defmodule Ritmica.Reports do
       )
       |> Enum.group_by(& &1.performer_id)
 
+    windows =
+      (Ritmica.Scheduling.Window.overlapping(branch, :all, {left, right}) ++
+         Ritmica.Scheduling.Window.group_intervals(branch, {left, right}))
+      |> Enum.group_by(& &1.performer_id)
+
+    performers = (Map.keys(rules) ++ Map.keys(windows)) |> Enum.uniq()
+
     occupied =
       Repo.all(
         from(o in Occupancy,
@@ -196,8 +203,14 @@ defmodule Ritmica.Reports do
 
     for day <- days, into: %{} do
       totals =
-        for {performer, schedule} <- rules,
-            range <- Calendar.working(branch, day, schedule),
+        for performer <- performers,
+            range <-
+              Calendar.working(
+                branch,
+                day,
+                Map.get(rules, performer, []),
+                Map.get(windows, performer, [])
+              ),
             reduce: {0, 0} do
           {scheduled, busy} ->
             {from, to} = range

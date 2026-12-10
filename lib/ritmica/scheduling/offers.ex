@@ -24,6 +24,7 @@ defmodule Ritmica.Scheduling.Offers do
           performer_name: p.name,
           service_id: s.id,
           service_name: s.name,
+          category_id: s.category_id,
           service_type: s.service_type,
           price_ceiling_minor:
             fragment("CASE WHEN ? THEN ? ELSE NULL END", o.inherits_price, s.price_max_minor),

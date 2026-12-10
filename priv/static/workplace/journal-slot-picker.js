@@ -23,6 +23,21 @@ export class JournalSlotPicker {
       this.press = event.isPrimary && event.button === 0 && !event.target.closest(nonSlotTarget)
         ? {x: event.clientX, y: event.clientY} : null;
     }, {capture: true, signal});
+    el.addEventListener("pointerup", event => {
+      const press = this.press;
+      if (!press || !this.getData().windowsMode || !this.getData().editWindows ||
+          Math.abs(event.clientY - press.y) <= 5) return;
+      this.press = null;
+      const first = getSlot(press.x, press.y);
+      const last = getSlot(event.clientX, event.clientY);
+      if (!first?.resource || first.resource.id !== last?.resource?.id || first.allDay || last.allDay) return;
+      const [start, end] = [first.date, last.date].sort((a, b) => a - b);
+      if (slotWallTime(start).slice(0, 10) !== slotWallTime(end).slice(0, 10)) return;
+      const finish = new Date(end);
+      finish.setMinutes(finish.getMinutes() + this.getData().step);
+      this.openEditor({starts: slotWallTime(start), finish: slotWallTime(finish),
+        staff_id: String(first.resource.id), kind: "window"});
+    }, {capture: true, signal});
     // Wait for the completed click. The gesture that opens the popover can also
     // dismiss it if it opens in EventCalendar's pointerup callback.
     el.addEventListener("click", event => {
@@ -45,6 +60,10 @@ export class JournalSlotPicker {
   }
 
   showMenu(staff, starts, anchor, point, choices = []) {
+    if (this.getData().windowsMode) {
+      if (this.getData().editWindows) this.openEditor({starts, staff_id: String(staff), kind: "window"});
+      return;
+    }
     const interval = freeWindowAt(this.getData(), staff, starts);
     if (!interval) return;
     this.close();

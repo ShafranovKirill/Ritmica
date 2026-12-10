@@ -7831,3 +7831,95 @@ msgstr "%{visits} of %{seats} places"
 
 msgid "Продлено: %{count}"
 msgstr "Renewed: %{count}"
+
+msgid "Окна"
+msgstr "Windows"
+
+msgid "Добавить окно"
+msgstr "Add window"
+
+msgid "Добавить окна"
+msgstr "Add windows"
+
+msgid "Изменить окна"
+msgstr "Edit windows"
+
+msgid "Одно окно"
+msgstr "One window"
+
+msgid "Несколько окон"
+msgstr "Multiple windows"
+
+msgid "Добавить несколько окон"
+msgstr "Add multiple windows"
+
+msgid "Отменить выбор"
+msgstr "Cancel selection"
+
+msgid "Выберите интервалы в расписании. Повторное нажатие снимет выбор."
+msgstr "Select intervals in the schedule. Select an interval again to remove it."
+
+msgid "Снять выбор, %{time}"
+msgstr "Deselect %{time}"
+
+msgid "Интервалы"
+msgstr "Intervals"
+
+msgid "Настройки расписания"
+msgstr "Schedule settings"
+
+msgid "Вид расписания"
+msgstr "Schedule view"
+
+msgid "Масштаб расписания"
+msgstr "Schedule scale"
+
+msgid "Режим расписания"
+msgstr "Schedule mode"
+
+msgid "Вернуться в расписание"
+msgstr "Return to schedule"
+
+msgid "Открыть расписание филиала"
+msgstr "Open branch schedule"
+
+msgid "Сотрудник и услуга"
+msgstr "Staff member and service"
+
+msgid "Выбранные интервалы"
+msgstr "Selected intervals"
+
+msgid "Повторять еженедельно"
+msgstr "Repeat weekly"
+
+msgid "Количество недель (включая первую)"
+msgstr "Number of weeks (including the first)"
+
+msgid "Тип окна"
+msgstr "Window type"
+
+msgid "Индивидуальная запись"
+msgstr "Individual booking"
+
+
+msgid "Для выбранных интервалов нет общей услуги."
+msgstr "The selected intervals have no service in common."
+
+msgid "У сотрудника нет назначенных индивидуальных услуг в этом филиале."
+msgstr "This staff member has no individual services assigned at this branch."
+
+
+msgid "Любая услуга"
+msgstr "Any service"
+
+msgid "Доступно окон: %{available} из %{total}"
+msgstr "Available windows: %{available} of %{total}"
+
+msgid "Это время уже открыто"
+msgstr "This time is already open"
+
+msgid "Сохранено окон: %{count}"
+msgstr "Windows saved: %{count}"
+
+msgid "Интервал короче услуги. Для записи требуется %{minutes} мин."
+msgstr "This interval is shorter than the service. A booking needs %{minutes} min."
