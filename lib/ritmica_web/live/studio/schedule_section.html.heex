@@ -70,16 +70,13 @@
           <.schedule_fields rule={nil} day={@data.day} values={values} errors={errors} />
         </.editor>
       </RitmicaWeb.Disclosure.section>
-      <SaladUI.Button.button
-        :if={@data.can_cancel && !@preview}
-        variant="outline"
-        class="work-button work-outline"
-        phx-click="preview-shift"
-        phx-target={@myself}
-        phx-disable-with={gettext("Рассчитываем…")}
-      >
-        {gettext("Рассчитать снятие смены")}
-      </SaladUI.Button.button>
+      <RitmicaWeb.Disclosure.section :if={@data.can_cancel && !@preview} id="shift-cancellation-actions" class="admin-detail">
+        <:title>{gettext("Отмена смены")}</:title>
+        <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
+          phx-click="preview-shift" phx-target={@myself} phx-disable-with={gettext("Проверяем…")}>
+          {gettext("Посмотреть, какие записи будут отменены")}
+        </SaladUI.Button.button>
+      </RitmicaWeb.Disclosure.section>
     </SaladUI.Card.card>
     <SaladUI.Card.card class="work-card admin-card admin-stack">
       <h2>{gettext("Свободное время")}</h2>

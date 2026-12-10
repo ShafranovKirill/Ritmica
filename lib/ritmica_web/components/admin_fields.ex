@@ -69,7 +69,8 @@ defmodule RitmicaWeb.AdminFields do
       assign(
         assigns,
         :error_id,
-        assigns.error && Phoenix.HTML.Form.input_id(nil, assigns.name) <> "-error"
+        assigns.error &&
+          (assigns.rest[:id] || Phoenix.HTML.Form.input_id(nil, assigns.name)) <> "-error"
       )
 
     assigns =
@@ -155,7 +156,11 @@ defmodule RitmicaWeb.AdminFields do
 
   def errors({:error, %Ecto.Changeset{errors: errors}}) do
     for {field, {message, _}} <- Enum.reverse(errors), into: %{} do
-      {to_string(field), validation_message(message)}
+      {to_string(field),
+       if(field == :path,
+         do: message,
+         else: validation_message(message)
+       )}
     end
   end
 
@@ -175,6 +180,9 @@ defmodule RitmicaWeb.AdminFields do
     do: gettext("Укажите телефон или почту.")
 
   defp validation_message("provide day or weekday"), do: gettext("Укажите дату или день недели.")
+
+  defp validation_message("invalid opening hours"),
+    do: gettext("Укажите для рабочего дня время закрытия позже открытия.")
 
   defp validation_message("provide only one"),
     do: gettext("Укажите только дату или только день недели.")

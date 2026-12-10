@@ -37,7 +37,11 @@ defmodule Ritmica.Scheduling.Offers do
       )
 
     query =
-      if is_nil(service_id), do: query, else: where(query, [o], o.service_id == ^service_id)
+      case service_id do
+        nil -> query
+        ids when is_list(ids) -> where(query, [o], o.service_id in ^ids)
+        id -> where(query, [o], o.service_id == ^id)
+      end
 
     query =
       if performer == :any,

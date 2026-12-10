@@ -540,16 +540,16 @@ defmodule Ritmica.WorkplaceAccessTest do
              "#work-account-menu button[name=locale][value=en][aria-pressed=true]"
            )
 
-    assert has_element?(settings, "main nav a", "Services")
+    assert has_element?(settings, "main nav a", "Branch settings")
 
-    assert {:ok, services, _} =
+    assert {:ok, rules, _} =
              settings
-             |> element("main nav a", "Services")
+             |> element("main nav a", "Branch settings")
              |> render_click()
              |> follow_redirect(page)
 
-    assert has_element?(services, "header a", "Back to settings")
-    assert has_element?(services, "h1", "Services")
+    assert has_element?(rules, "header a", "Back to settings")
+    assert has_element?(rules, "h1", "Branch settings")
 
     russian = post(recycle(page), "/admin/language", %{"locale" => "ru", "return_to" => path})
     assert {:ok, settings, _} = live(recycle(russian), path)

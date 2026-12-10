@@ -7,8 +7,12 @@
       organization={@data && @data.org}
       branch={@data && @data.branch}
       branches={if @data, do: @data.branches, else: []}
-      section={if network, do: @live_action, else: @data && @data.section}
-      network={network}
+      section={cond do
+        network -> @live_action
+        @live_action == :online_availability -> :publication
+        true -> @data && @data.section
+      end}
+      network={network || @live_action == :online_availability}
       day={@data && @data[:day]}
     />
     <div class="work-workspace">
@@ -20,12 +24,24 @@
           :network_services -> gettext("Настройки услуг")
           :network_service_categories -> gettext("Категории")
           :network_branches -> gettext("Филиалы")
-          :network_settings -> gettext("Настройки организации")
+          :network_settings -> gettext("Настройки")
+          :channel_site -> gettext("Сайт")
+          :channel_app -> gettext("Приложение")
+          :network_profile -> gettext("Настройки организации")
+          :online_availability -> gettext("Доступное время для онлайн-записи")
           :network_payments -> gettext("Правила оплаты")
           _ -> title(@data.section)
         end}
       >
-        <:action :if={@data.section != :settings_index && !network}>
+        <:action :if={@live_action == :online_availability && RitmicaWeb.PublicationLive.enabled?(@data.org)}>
+          <.link navigate={RitmicaWeb.PublicationLive.path(@data.org.id, @data.branch && @data.branch.id)} class="work-button work-outline">{gettext("Онлайн-запись")}</.link>
+        </:action>
+        <:action :if={@live_action == :network_profile}>
+          <.link navigate={NetworkWorkspace.path(@data.org.id, :settings, @data.branch && @data.branch.id)} class="work-button work-outline">
+            <span aria-hidden="true">←</span> {gettext("Назад к настройкам")}
+          </.link>
+        </:action>
+        <:action :if={@live_action == :settings}>
           <.link navigate={path(@data.org.id, :settings_index, @data.branch && @data.branch.id)}
             class="work-button work-outline">
             <span aria-hidden="true">←</span> {gettext("Назад к настройкам")}
@@ -53,34 +69,29 @@
           </SaladUI.Button.button>
         </div>
         <div :if={@data} class="admin-stack">
+          <SaladUI.Card.card :if={@live_action in [:channel_site, :channel_app]} class="work-card admin-card">
+            <p>{gettext("В разработке")}</p>
+          </SaladUI.Card.card>
           <nav :if={@data.section == :settings_index} class="studio-settings-grid" aria-label={gettext("Разделы настроек")}>
-            <SaladUI.Card.card :for={{group, icon, links} <- settings_groups(@data.org)} class="work-card studio-settings-card">
+            <SaladUI.Card.card :for={{group, icon, links} <- directory_groups(@data)} class="work-card studio-settings-card">
               <h2>
                 <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                   <use href={"/work-assets/vendor/lucide.svg#" <> icon} />
                 </svg>
                 {group}
               </h2>
-              <.link :for={{section, label} <- links} navigate={path(@data.org.id, section, @data.branch && @data.branch.id)}>
+              <.link :for={{label, target} <- links} navigate={target}>
                 {label}
               </.link>
             </SaladUI.Card.card>
           </nav>
-          <.link :if={(@data.section == :settings_index || @live_action in [:network_settings, :network_payments]) && RitmicaWeb.StoresLive.available?(@data.org)}
+          <.link :if={@live_action == :network_payments && RitmicaWeb.StoresLive.available?(@data.org)}
             class="work-inline-link" navigate={RitmicaWeb.StoresLive.path(@data.org.id)}>{gettext("Касса и платежи")}</.link>
-          <.link :if={(@data.section == :settings_index || @live_action == :network_settings) && @data.org.role == :owner && RitmicaWeb.PublicationLive.enabled?(@data.org)}
-            class="work-inline-link" navigate={RitmicaWeb.PublicationLive.path(@data.org.id)}>
-            {gettext("Онлайн-запись")}
-          </.link>
-          <.link :if={@data.org.role == :owner && !network && @data.section in [:settings_index, "branches"]}
-            class="work-inline-link" navigate={NetworkWorkspace.landing(@data.org, @data.branch && @data.branch.id)}>
-            {gettext("Управление организацией")}
-          </.link>
           <.live_component :if={@live_action == :network_branches && @data.org.role == :owner}
             module={RitmicaWeb.PermanentAddressCard} id={"owner-permanent-address-#{@data.org.id}"}
             actor={@actor} org={@data.org.id} scope={:owner} />
           <BranchSection.section
-            :if={@data.section == "branches"}
+            :if={@data.section in ["branches", "profile"]}
             data={@data}
             params={@params}
             context={editor_context(assigns)}
@@ -105,7 +116,7 @@
           />
 
           <RulesSection.section
-            :if={@data.section in ["rules", "payments"]}
+            :if={@data.section in ["availability", "payments"]}
             data={@data}
             context={editor_context(assigns)}
           />

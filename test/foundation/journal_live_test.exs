@@ -11,6 +11,42 @@ defmodule Ritmica.JournalLiveTest do
 
   setup do: capture_workplace_mail()
 
+  test "window filters combine available starts for the chosen services" do
+    s = studio("window-service-filters")
+    staff = performer(s)
+    shift(s, staff)
+
+    [second, third] =
+      for name <- ["Yoga", "Stretching"] do
+        {:ok, service} =
+          Ritmica.Catalog.create_service(s.owner.id, s.org.id, %{
+            name: name,
+            category_id: s.service.category_id,
+            duration_minutes: 30
+          })
+
+        offer(%{s | service: service}, staff, s.branch)
+        service
+      end
+
+    conn = staff_conn(s.owner, "window-service-filters@example.test")
+
+    path =
+      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?mode=windows&day=#{s.day}&window_service=#{s.service.id}"
+
+    {:ok, view, _} = live(conn, path)
+    assert has_element?(view, "#window-service-filter input[value='#{s.service.id}'][checked]")
+
+    view
+    |> form("#window-service-filter form")
+    |> render_submit(%{"ids" => [to_string(s.service.id), to_string(second.id)]})
+
+    assert_patch(view)
+    assert has_element?(view, ".window-starts span", s.service.name)
+    assert has_element?(view, ".window-starts span", second.name)
+    refute has_element?(view, ".window-starts span", third.name)
+  end
+
   test "selected calendar intervals stay visible and save only the chosen service" do
     s = studio("selected-windows")
     person = performer(s)
@@ -215,40 +251,24 @@ defmodule Ritmica.JournalLiveTest do
 
     refute has_element?(view, ".journal-operations a", "Свободные окна")
 
-    assert {:ok, windows, _} =
-             live(
-               conn,
-               RitmicaWeb.OperationsLive.from_journal(
-                 s.org.id,
-                 :windows,
-                 s.branch,
-                 past,
-                 today,
-                 params
-               )
-             )
+    refute has_element?(view, "#work-sidebar-nav a[href*='/operations/windows']")
+    refute has_element?(view, "#work-sidebar-nav a[href*='/online-booking']")
 
-    assert has_element?(windows, ~s(#window-filters input[name="day"][value="#{today}"]))
-    assert has_element?(windows, ~s(#window-suggested-day time[datetime="#{today}"]))
+    view |> element("#journal-window-post") |> render_click()
+    assert_patch(view)
+    assert has_element?(view, "dialog#journal-window-post-dialog")
+    assert has_element?(view, ~s(#window-filters input[name="day"][value="#{today}"]))
+    assert has_element?(view, ~s(#window-suggested-day time[datetime="#{today}"]))
 
-    render_submit(form(windows, "#window-filters"), %{
+    render_submit(form(view, "#window-filters"), %{
       "day" => Date.to_iso8601(s.day),
       "service_id" => to_string(s.service.id)
     })
 
-    assert has_element?(
-             windows,
-             ~s(.admin-page-heading a[href="#{journal}"]),
-             "Вернуться в расписание"
-           )
-
-    refute has_element?(windows, "#window-suggested-day")
-
-    assert {:ok, _, _} =
-             windows
-             |> element(~s(.admin-page-heading a[href="#{journal}"]), "Вернуться в расписание")
-             |> render_click()
-             |> follow_redirect(conn, journal)
+    refute has_element?(view, "#window-suggested-day")
+    view |> element("#journal-window-post-dialog [data-group-close]") |> render_click()
+    assert_patch(view, journal)
+    refute has_element?(view, "#journal-window-post-dialog")
 
     upcoming = JournalPaths.journal_path(s.org.id, s.branch.id, %{params | "day" => s.day})
     assert {:ok, future, _} = live(conn, upcoming)
@@ -602,7 +622,10 @@ defmodule Ritmica.JournalLiveTest do
     assert MapSet.new(people, & &1["id"]) ==
              MapSet.new([to_string(trainer.id), to_string(other.id)])
 
-    view |> element("#journal-staff-filter a", trainer.name) |> render_click()
+    view
+    |> form("#journal-staff-filter form")
+    |> render_submit(%{"field" => "staff", "all" => "", "ids" => [to_string(trainer.id)]})
+
     assert assert_patch(view) =~ "view=week"
     assert %{"view" => "week", "resources" => [%{"id" => id}], "day" => monday} = read_grid.()
     assert id == to_string(trainer.id)
@@ -617,7 +640,14 @@ defmodule Ritmica.JournalLiveTest do
 
     refute has_element?(view, "#staff-more-#{trainer.id}-menu button[phx-value-mode=edit]")
 
-    view |> element("#journal-staff-filter a", other.name) |> render_click()
+    view
+    |> form("#journal-staff-filter form")
+    |> render_submit(%{
+      "field" => "staff",
+      "all" => "",
+      "ids" => [to_string(trainer.id), to_string(other.id)]
+    })
+
     assert assert_patch(view) =~ "view=day"
     assert %{"day" => ^anchor, "view" => "day"} = read_grid.()
 
@@ -629,13 +659,13 @@ defmodule Ritmica.JournalLiveTest do
     assert %{"view" => "day"} = read_grid.()
     render_patch(view, "#{path}?day=#{day}&staff=#{trainer.id}&view=day")
     assert %{"view" => "week", "day" => ^monday} = read_grid.()
-    assert has_element?(view, "#journal-staff-filter a[aria-current=true]", trainer.name)
-    refute has_element?(view, "#journal-staff-filter a[aria-current=true]", other.name)
+    assert has_element?(view, "#journal-staff-filter input[value='#{trainer.id}'][checked]")
+    refute has_element?(view, "#journal-staff-filter input[value='#{other.id}'][checked]")
     assert has_element?(view, "ritmica-calendar[data-journal*='staff=#{trainer.id}']")
     view |> element("a[aria-label='Сбросить выбор сотрудников']") |> render_click()
     assert_patch(view, "#{path}?day=#{day}&view=day")
     assert %{"day" => ^anchor, "view" => "day", "resources" => ^people} = read_grid.()
-    assert has_element?(view, "#journal-staff-filter a[aria-current=true]", "Все сотрудники")
+    assert has_element?(view, "#journal-staff-filter input[name=all][checked]")
     refute has_element?(view, "a[aria-label='Сбросить выбор сотрудников']")
   end
 
@@ -997,44 +1027,65 @@ defmodule Ritmica.JournalLiveTest do
              Ritmica.Notes.create_booking_note(visitor.id, s.org.id, id, "Чужая", key)
   end
 
-  test "journal quick actions issue a pass and certificate for the selected customer" do
-    alias Ritmica.{BenefitTypes, Organizations}
+  test "branch opening hours determine the window defaults and closed weekdays" do
+    s = studio("journal-branch-hours")
+    performer(s)
+    conn = staff_conn(s.owner, "hours-owner@example.test")
+    path = "/admin/organizations/#{s.org.id}/settings/branches?branch=#{s.branch.id}"
+    weekday = to_string(Date.day_of_week(s.day))
+    legacy = %{"days" => [weekday], "from" => "12:35", "to" => "13:00"}
 
-    s = studio("journal-issue")
-    {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:passes_and_gift_cards])
+    {:ok, _} =
+      Ritmica.Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
+        "opening_hours" => legacy
+      })
+
+    {:ok, settings, _} = live(conn, path)
+    form = "#editor-branch-#{s.branch.id}"
+    assert has_element?(settings, "input[name='opening_hours[#{weekday}][enabled]'][checked]")
+    assert has_element?(settings, "input[name='opening_hours[#{weekday}][from]'][value='12:35']")
+    other = to_string(Date.day_of_week(Date.add(s.day, 2)))
+
+    hours =
+      Map.new(1..7, fn index ->
+        day = to_string(index)
+
+        {day,
+         %{
+           "enabled" => to_string(day in [weekday, other]),
+           "from" => if(day == other, do: "08:00", else: "12:35"),
+           "to" => "13:00"
+         }}
+      end)
+
+    settings |> form(form, %{"opening_hours" => hours}) |> render_submit()
+
+    assert {:ok, %{opening_hours: ^hours}} =
+             Ritmica.Organizations.get_branch(s.owner.id, s.org.id, s.branch.id)
+
+    journal = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?mode=windows"
+    {:ok, view, _} = live(conn, journal <> "&day=#{s.day}&window=1")
+    assert has_element?(view, "#window-editor [name='w[start]'][value='12:35']")
+    assert has_element?(view, "#window-editor [name='w[end]'][value='13:00']")
+    assert has_element?(view, "#journal-calendar")
+
+    {:ok, early, _} = live(conn, journal <> "&day=#{Date.add(s.day, 2)}&window=1")
+    assert has_element?(early, "#window-editor [name='w[start]'][value='08:00']")
+
+    {:ok, closed, _} = live(conn, journal <> "&day=#{Date.add(s.day, 1)}")
+    assert has_element?(closed, ".work-hint", "Филиал закрыт в этот день")
+    refute has_element?(closed, "#journal-calendar")
+  end
+
+  test "booking action opens the booking form directly" do
+    s = studio("journal-create")
     conn = staff_conn(s.owner, "issue-owner@example.test")
 
-    assert {:ok, view, _} =
-             live(conn, "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal")
+    {:ok, view, _} =
+      live(conn, "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal")
 
-    for {kind, attrs, terms, label} <- [
-          {"pass", %{}, %{visits: 5}, "Абонемент"},
-          {"certificate", %{nominal_minor: 25_000},
-           %{expires_on: nil, partial: true, combine: true}, "Подарочный сертификат"}
-        ] do
-      {:ok, [type]} =
-        BenefitTypes.create(
-          s.owner.id,
-          s.org.id,
-          kind,
-          Map.merge(%{kind: kind, name: label, currency: "RUB"}, attrs),
-          terms
-        )
-
-      view |> element(".journal-sales [phx-value-kind='#{kind}']") |> render_click()
-      view |> element("#journal-sale-dialog [phx-click=prepare]") |> render_click()
-
-      assert has_element?(
-               view,
-               "#journal-sale-dialog[open] [role=option][data-value='#{s.customer.id}']"
-             )
-
-      view
-      |> form("#journal-sale-dialog form", %{type: type, customer: s.customer.id})
-      |> render_submit()
-
-      assert has_element?(view, "#journal-sale-dialog [role=status]", label)
-      view |> element("#journal-sale-dialog [data-group-close]") |> render_click()
-    end
+    refute has_element?(view, "#journal-sale-menu")
+    view |> element("#journal-new-booking", "Добавить запись") |> render_click()
+    assert has_element?(view, "#new-booking-sheet")
   end
 end

@@ -1,6 +1,6 @@
 <div class="admin-screen" id="site-screen" phx-hook="AdminForms">
   <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} organization={@data && @data.organization} section={:publication} />
+    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} organization={@data && @data.organization} network={true} section={:publication} />
     <div class="work-workspace">
       <RitmicaWeb.AdminFields.page_header :if={@data} title={gettext("Публикация формы")}>
         <:action>

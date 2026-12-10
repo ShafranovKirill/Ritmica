@@ -199,7 +199,12 @@ defmodule RitmicaWeb.WorkplaceLive do
          true <- Enum.any?(a.performers, &(&1.id == id)),
          {:ok, left} <- NaiveDateTime.from_iso8601(date <> "T" <> from <> ":00"),
          {:ok, right} <- NaiveDateTime.from_iso8601(date <> "T" <> to <> ":00"),
-         true <- NaiveDateTime.compare(left, right) == :lt do
+         true <- NaiveDateTime.compare(left, right) == :lt,
+         {opens, closes} <-
+           Ritmica.Organizations.Branch.window_bounds(a.branch, NaiveDateTime.to_date(left)),
+         true <-
+           NaiveDateTime.compare(left, opens) != :lt and
+             NaiveDateTime.compare(right, closes) != :gt do
       entry = %{
         person: id,
         starts: NaiveDateTime.to_iso8601(left),
@@ -228,12 +233,13 @@ defmodule RitmicaWeb.WorkplaceLive do
 
   def handle_event("window-batch", _, socket), do: {:noreply, open_window_editor(socket)}
 
-  def handle_event("window-explain", %{"person" => person, "start" => raw}, socket) do
+  def handle_event("window-explain", %{"person" => person, "start" => raw} = inputs, socket) do
     a = socket.assigns
 
     reason =
       with {:ok, person} <- id_param(person),
-           {:ok, service} <- id_param(a.params["window_service"]),
+           {:ok, service} <- id_param(inputs["service"] || a.params["window_service"]),
+           true <- service in a.window_service_ids,
            {:ok, wall} <-
              NaiveDateTime.from_iso8601(if(byte_size(raw) == 16, do: raw <> ":00", else: raw)),
            {:ok, start} <- DateTime.from_naive(wall, a.branch.time_zone),
@@ -263,7 +269,31 @@ defmodule RitmicaWeb.WorkplaceLive do
     {:noreply, assign(socket, window_reason: reason)}
   end
 
-  def handle_event("window-filter", %{"window_service" => _} = inputs, socket) do
+  def handle_event("apply-journal-filter", %{"field" => field} = inputs, socket)
+      when field in ["staff", "window_service"] do
+    a = socket.assigns
+
+    items =
+      if field == "staff",
+        do: a.performers,
+        else: Enum.reject(a.services, &(&1.service_type == "group"))
+
+    requested = MapSet.new(List.wrap(inputs["ids"]))
+
+    selected =
+      for item <- items, inputs["all"] != "all", to_string(item.id) in requested, do: item.id
+
+    params = journal_params(a) |> Map.put(field, Enum.join(selected, ","))
+
+    params =
+      if field == "staff",
+        do: params |> Map.delete("performer") |> Map.put("view", staff_view(selected, nil)),
+        else: params
+
+    {:noreply, push_patch(socket, to: journal_path(a.organization.id, a.branch.id, params))}
+  end
+
+  def handle_event("window-filter", %{"window_form" => form}, socket) do
     a = socket.assigns
 
     {:noreply,
@@ -272,7 +302,7 @@ defmodule RitmicaWeb.WorkplaceLive do
          journal_path(
            a.organization.id,
            a.branch.id,
-           Map.merge(journal_params(a), Map.take(inputs, ~w(window_service window_form)))
+           Map.put(journal_params(a), "window_form", form)
          )
      )}
   end
@@ -306,13 +336,19 @@ defmodule RitmicaWeb.WorkplaceLive do
 
     with {:ok, id} <- id_param(staff),
          true <- Enum.any?(a.performers, &(&1.id == id)),
-         {:ok, time} <- NaiveDateTime.from_iso8601(starts) do
+         {:ok, time} <- NaiveDateTime.from_iso8601(starts),
+         {opens, closes} <-
+           Ritmica.Organizations.Branch.window_bounds(a.branch, NaiveDateTime.to_date(time)),
+         true <-
+           NaiveDateTime.compare(time, opens) != :lt and
+             NaiveDateTime.compare(time, closes) == :lt do
       finish =
         case NaiveDateTime.from_iso8601(attrs["finish"] || "") do
           {:ok, finish} -> finish
           _ -> NaiveDateTime.add(time, a.branch.booking_step_minutes, :minute)
         end
 
+      finish = Enum.min([finish, closes], NaiveDateTime)
       entry = %{person: id, starts: starts, finish: NaiveDateTime.to_iso8601(finish)}
 
       if a.window_selecting do
@@ -593,7 +629,8 @@ defmodule RitmicaWeb.WorkplaceLive do
 
   defp load(socket, :journal, %{"org" => raw_org, "branch" => raw_branch} = params) do
     with {:ok, org, branches} <- journal_context(socket, raw_org),
-         {:ok, branch} <- branch_in(branches, raw_branch) do
+         {:ok, selected} <- branch_in(branches, raw_branch),
+         {:ok, branch} <- Organizations.get_branch(socket.assigns.actor, org.id, selected.id) do
       socket
       |> load_journal(org, branches, branch, params)
       |> clear_visit()
@@ -613,7 +650,7 @@ defmodule RitmicaWeb.WorkplaceLive do
     with {:ok, org, branches} <- journal_context(socket, raw_org),
          {:ok, id} <- id_param(raw_id),
          {:ok, visit} <- Visit.get(actor, org.id, id),
-         %{} = branch <- Enum.find(branches, &(&1.id == visit.branch_id)),
+         {:ok, branch} <- Organizations.get_branch(actor, org.id, visit.branch_id),
          {:ok, history} <- history(params["tab"], actor, org.id, id) do
       params = Map.put_new(params, "day", Date.to_iso8601(DateTime.to_date(visit.starts_at)))
 
@@ -739,6 +776,7 @@ defmodule RitmicaWeb.WorkplaceLive do
          first = period_start(view, day),
          {:ok, performers} <- journal_performers(actor, org, branch),
          {:ok, services} <- journal_services(actor, org, branch),
+         {:ok, window_services} <- window_services(params["window_service"], services),
          {:ok, rows} <- Journal.list(actor, org.id, branch.id, first, @views[view], filters),
          {:ok, group_rows} <- journal_groups(actor, org, branch, first, view, filters),
          {:ok, reservations} <-
@@ -778,8 +816,16 @@ defmodule RitmicaWeb.WorkplaceLive do
           do: Ritmica.Scheduling.Windows.public_forms(actor, org.id, branch.id),
           else: {:ok, []}
 
+      manual =
+        Enum.filter(manual, fn w ->
+          window_services == [] or is_nil(w.service_ids) or
+            Enum.any?(w.service_ids, &(&1 in window_services))
+        end)
+
       slots =
-        if windows_mode, do: window_slots(actor, org, branch, people, dates, params), else: []
+        if windows_mode,
+          do: window_slots(actor, org, branch, people, dates, window_services, params),
+          else: []
 
       calendar =
         if windows_mode and
@@ -808,10 +854,9 @@ defmodule RitmicaWeb.WorkplaceLive do
 
       manual_events =
         if windows_mode && params["window_form"] in [nil, ""] do
-          service = RitmicaWeb.AdminFields.id(params["window_service"])
           names = Map.new(services, &{&1.id, &1.name})
 
-          for w <- manual, !service || is_nil(w.service_ids) || service in w.service_ids do
+          for w <- manual do
             label =
               cond do
                 w.kind == :closed -> gettext("Закрыто")
@@ -840,6 +885,7 @@ defmodule RitmicaWeb.WorkplaceLive do
       assign(socket,
         filters: filters,
         windows_mode: windows_mode,
+        window_service_ids: window_services,
         window_forms: forms,
         manual_windows: manual,
         window_slots: slots,
@@ -869,10 +915,20 @@ defmodule RitmicaWeb.WorkplaceLive do
     end
   end
 
-  defp window_slots(actor, org, branch, people, dates, params) do
+  defp window_services(raw, _) when raw in [nil, ""], do: {:ok, []}
+
+  defp window_services(raw, services) when is_binary(raw) do
+    ids = MapSet.new(String.split(raw, ","))
+    selected = for s <- services, s.service_type != "group", to_string(s.id) in ids, do: s.id
+    if length(selected) == MapSet.size(ids), do: {:ok, selected}, else: {:error, :invalid_filters}
+  end
+
+  defp window_services(_, _), do: {:error, :invalid_filters}
+
+  defp window_slots(actor, org, branch, people, dates, services, params) do
     form = id_param_value(params["window_form"])
 
-    service = id_param_value(params["window_service"])
+    service = if services != [], do: services
 
     with true <- not is_nil(service) or not is_nil(form),
          {:ok, slots} <-
@@ -1228,6 +1284,7 @@ defmodule RitmicaWeb.WorkplaceLive do
 
       {:ok,
        %{
+         openingHours: Ritmica.Organizations.Branch.opening_hours(branch),
          windowsMode: filters[:windows_mode],
          editWindows: Ritmica.Scheduling.Windows.can_edit?(org),
          branch: branch.id,

@@ -36,7 +36,7 @@ defmodule RitmicaWeb.OperatorLive do
       passes_and_gift_cards: gettext("Абонементы и сертификаты"),
       crm: gettext("CRM и лояльность"),
       advertising: gettext("Реклама и атрибуция"),
-      reports_and_payroll: gettext("Управленческие отчёты и зарплаты")
+      reports_and_payroll: gettext("Управленческие отчёты")
     ]
 
   @impl true
@@ -271,7 +271,7 @@ defmodule RitmicaWeb.OperatorLive do
          %{assigns: %{actor: actor, data: %{organization: org, tab: "new_branch"}}} = socket
        )
        when event in ["validate-branch", "create-branch"] do
-    attrs = Map.take(params, ~w(name address time_zone logo_data phone description))
+    attrs = Map.take(params, ~w(name address time_zone logo_data phone description opening_hours))
     socket = assign(socket, branch_values: attrs)
 
     if event == "validate-branch" do

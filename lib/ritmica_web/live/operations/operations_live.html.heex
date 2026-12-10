@@ -1,6 +1,6 @@
 <div id="operations-screen" class="admin-screen" phx-hook="AdminForms">
   <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} organization={@data && @data.org} branch={@data && @data.branch} branches={if @data, do: @data.branches, else: []} exchange={@data && @data[:exchange_kind] == :customers} section={@data && @data.section} panel_section={if @data && @data[:exchange_kind] == :customers, do: :customer_exchange, else: @data && @data.section} registry_paths={registry_paths(@data, @registry_history)} />
+    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} organization={@data && @data.org} branch={@data && @data.branch} branches={if @data, do: @data.branches, else: []} exchange={@data && @data[:exchange_kind] == :customers} section={if @data && @data.section == :windows, do: :journal, else: @data && @data.section} panel_section={if @data && @data[:exchange_kind] == :customers, do: :customer_exchange, else: @data && @data.section} registry_paths={registry_paths(@data, @registry_history)} />
     <div class="work-workspace">
       <RitmicaWeb.AdminFields.page_header :if={@data}
         title={cond do

@@ -72,6 +72,9 @@ defmodule RitmicaWeb.Router do
       live("/organizations/:org/network/customer-history", NetworkRecordsLive, :customer_history)
       live("/organizations/:org/network/branches", StudioLive, :network_branches)
       live("/organizations/:org/network/settings/payments", StoresLive, :stores)
+      live("/organizations/:org/network/channels/site", StudioLive, :channel_site)
+      live("/organizations/:org/network/channels/app", StudioLive, :channel_app)
+      live("/organizations/:org/network/settings/profile", StudioLive, :network_profile)
       live("/organizations/:org/network/settings", StudioLive, :network_settings)
 
       live(
@@ -98,6 +101,7 @@ defmodule RitmicaWeb.Router do
       live("/organizations/:org/reports/:section", ReportsLive, :reports)
       live("/organizations/:org/finance/:section", FinanceLive, :finance)
       live("/organizations/:id/online-booking/release", SiteLive, :release)
+      live("/organizations/:org/online-booking/availability", StudioLive, :online_availability)
       live("/organizations/:org/online-booking", PublicationLive, :staff)
       live("/organizations/:org/settings", StudioLive, :settings_index)
       live("/organizations/:org/settings/:section", StudioLive, :settings)

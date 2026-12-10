@@ -33,7 +33,6 @@ defmodule RitmicaWeb.OperationsLive do
     do: [
       {:clients, gettext("Клиенты")},
       {:waitlist, gettext("Лист ожидания")},
-      {:windows, gettext("Свободные окна")},
       {:notifications, gettext("Служебные уведомления")},
       {:audit, gettext("История операций")}
     ]
@@ -45,8 +44,8 @@ defmodule RitmicaWeb.OperationsLive do
       {:clients, _} ->
         Ritmica.Permissions.available?(org, :customers)
 
-      {name, _} when name in [:waitlist, :windows] ->
-        manager?(org) and Ritmica.Permissions.available?(org, :waitlist)
+      {:waitlist, _} ->
+        window_post_available?(org)
 
       {:notifications, _} ->
         Ritmica.Permissions.available?(org, :notifications) and
@@ -72,8 +71,7 @@ defmodule RitmicaWeb.OperationsLive do
           %{}
 
         :windows ->
-          search_day =
-            if Date.diff(day, today) in 0..branch.booking_horizon_days, do: day, else: today
+          search_day = if Date.before?(day, today), do: today, else: day
 
           params |> Map.take(~w(performer service)) |> Map.put("day", search_day)
       end
@@ -250,8 +248,15 @@ defmodule RitmicaWeb.OperationsLive do
 
   defp put_journal_return(data, _), do: data
 
+  def window_post_available?(org),
+    do: manager?(org) and Ritmica.Permissions.available?(org, :waitlist)
+
   defp available_sections(org) do
+    posts =
+      if window_post_available?(org), do: [windows: gettext("Картинка свободных окон")], else: []
+
     sections(org) ++
+      posts ++
       if manager?(org) and Ritmica.Permissions.available?(org, :exchange),
         do: [{:visit_exchange, gettext("Обмен визитов с Excel")}],
         else: []

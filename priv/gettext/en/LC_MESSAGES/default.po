@@ -7923,3 +7923,51 @@ msgstr "Windows saved: %{count}"
 
 msgid "Интервал короче услуги. Для записи требуется %{minutes} мин."
 msgstr "This interval is shorter than the service. A booking needs %{minutes} min."
+
+msgid "Смены и перерывы"
+msgstr "Shifts and breaks"
+
+msgid "Отмена смены"
+msgstr "Shift cancellation"
+
+msgid "Посмотреть, какие записи будут отменены"
+msgstr "Preview affected bookings"
+
+msgid "На сколько дней вперёд клиент может записаться. При значении 7 доступны сегодня и следующие семь дней, при 0 — только сегодня. Даты считаются по времени филиала."
+msgstr "How far ahead clients can book. A value of 7 includes today and the next seven days. A value of 0 allows booking for today only. Dates use the branch’s time zone."
+
+msgid "Роли и права доступа"
+msgstr "Roles and permissions"
+
+msgid "Доступное время для онлайн-записи"
+msgstr "Available times for online booking"
+
+msgid "Интервал между вариантами начала. Например, при шаге 15 минут клиент может выбрать 10:00, 10:15 или 10:30, если время свободно."
+msgstr "Interval between start times. With a 15-minute interval, clients can choose 10:00, 10:15 or 10:30 if available."
+
+msgid "За сколько минут до визита ещё можно записаться. При значении 60 запись на 15:00 доступна до 14:00 включительно."
+msgstr "How far in advance a visit must be booked. With 60 minutes, clients can book a 15:00 visit until 14:00 inclusive."
+
+msgid "За сколько минут до визита отмена становится поздней. При значении 60 отмена визита на 15:00 считается поздней с 14:00. Для уже созданных записей сохраняется прежний срок."
+msgstr "How long before a visit cancellation becomes late. With 60 minutes, cancelling a 15:00 visit counts as late from 14:00. Existing bookings keep their original deadline."
+
+msgid "Моя организация"
+msgstr "My organization"
+
+msgid "Каналы продаж"
+msgstr "Sales channels"
+
+msgid "Приложение"
+msgstr "App"
+
+msgid "В разработке"
+msgstr "In development"
+
+msgid "Картинка свободных окон"
+msgstr "Available slots image"
+
+msgid "Создать картинку свободных окон"
+msgstr "Create an image of available slots"
+
+msgid "Услуги (%{count})"
+msgstr "Services (%{count})"

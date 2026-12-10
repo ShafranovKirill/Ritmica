@@ -2,7 +2,7 @@ defmodule RitmicaWeb.JournalPaths do
   @moduledoc false
 
   @journal_params ~w(day view mode window_form window_service return_view performer staff service status statuses payment_status color scale)
-  @new_params ~w(window group_service group_series new starts finish staff_id kind reservation)
+  @new_params ~w(window_post window group_service group_series new starts finish staff_id kind reservation)
 
   def windows_enabled?, do: Application.get_env(:ritmica, :journal_windows_ui, true)
 

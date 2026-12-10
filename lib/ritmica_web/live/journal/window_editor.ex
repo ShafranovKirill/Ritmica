@@ -2,6 +2,7 @@ defmodule RitmicaWeb.WindowEditor do
   use Phoenix.LiveComponent
   use Gettext, backend: Ritmica.Gettext
   alias Ritmica.Scheduling.{Calendar, Windows}
+  alias Ritmica.Organizations.Branch
   alias RitmicaWeb.AdminFields
 
   @impl true
@@ -12,7 +13,10 @@ defmodule RitmicaWeb.WindowEditor do
       {:ok, socket}
     else
       selected = List.first(assigns.selection) || %{}
-      start = selected[:starts] || assigns.params["starts"] || "#{assigns.day}T10:00:00"
+      {opens, closes} = Branch.default_window(assigns.branch, assigns.day)
+
+      start =
+        selected[:starts] || assigns.params["starts"] || "#{assigns.day}T#{opens}:00"
 
       person =
         Enum.find(
@@ -26,7 +30,8 @@ defmodule RitmicaWeb.WindowEditor do
         "start" => String.slice(start, 11, 5),
         "end" =>
           String.slice(
-            selected[:finish] || assigns.params["finish"] || end_clock(start),
+            selected[:finish] || assigns.params["finish"] ||
+              if(assigns.params["starts"], do: end_clock(start), else: closes <> ":00"),
             -8..-4//1
           ),
         "kind" =>
@@ -155,10 +160,21 @@ defmodule RitmicaWeb.WindowEditor do
   def handle_event("day", %{"date" => value}, socket) do
     case Date.from_iso8601(value) do
       {:ok, date} ->
+        draft = Map.put(socket.assigns.draft, "date", value)
+
+        draft =
+          if socket.assigns.selection == [] &&
+               date != Date.from_iso8601!(socket.assigns.draft["date"]) do
+            {from, to} = Branch.default_window(socket.assigns.branch, date)
+            Map.merge(draft, %{"start" => from, "end" => to})
+          else
+            draft
+          end
+
         {:noreply,
          assign(socket,
            date_month: nil,
-           draft: Map.put(socket.assigns.draft, "date", Date.to_iso8601(date)),
+           draft: draft,
            plan: nil,
            error: nil
          )}
@@ -292,7 +308,15 @@ defmodule RitmicaWeb.WindowEditor do
           })
 
         with {:ok, offers} <- Map.fetch!(offers, entry.person),
-             {:ok, [row]} <- instances(%{a | draft: one, selection: [], offers: offers}) do
+             {:ok, [row]} <-
+               instances(
+                 Map.merge(a, %{
+                   draft: one,
+                   selection: [],
+                   offers: offers,
+                   editing_existing: !!entry[:source_id]
+                 })
+               ) do
           if MapSet.new(one["services"] || []) !=
                MapSet.new(Enum.map(row.service_ids || [], &to_string/1)) and row.kind != :closed do
             {:halt, {:error, :offer}}
@@ -336,7 +360,8 @@ defmodule RitmicaWeb.WindowEditor do
               MapSet.new(d["services"] || []) == MapSet.new(services, &to_string/1)) do
         Enum.reduce_while(days, {:ok, []}, fn day, {:ok, acc} ->
           with {:ok, instant} <- resolve(day, start, a.branch, d["fold"]),
-               {:ok, left, right} <- bounds(kind, instant, day, start, start, services, a) do
+               {:ok, left, right} <- bounds(kind, instant, day, start, start, services, a),
+               :ok <- within_branch_hours(a, day, left, right) do
             item = %{
               performer_id: person,
               kind: kind,
@@ -376,6 +401,20 @@ defmodule RitmicaWeb.WindowEditor do
 
   defp clock(<<hour, ?:, minutes::binary-size(2)>>), do: clock("0" <> <<hour, ?:>> <> minutes)
   defp clock(value), do: Time.from_iso8601((value || "") <> ":00")
+
+  defp within_branch_hours(%{editing_existing: true}, _, _, _), do: :ok
+
+  defp within_branch_hours(a, day, left, right) do
+    local = fn time -> time |> DateTime.shift_zone!(a.branch.time_zone) |> DateTime.to_naive() end
+
+    with {opens, closes} <- Branch.window_bounds(a.branch, day),
+         true <- NaiveDateTime.compare(local.(left), opens) != :lt,
+         true <- NaiveDateTime.compare(local.(right), closes) != :gt do
+      :ok
+    else
+      _ -> {:error, :branch_closed}
+    end
+  end
 
   defp dates(first, %{"repeats" => "true"} = draft) do
     case capacity(draft["count"] || "2") do
@@ -446,6 +485,8 @@ defmodule RitmicaWeb.WindowEditor do
     do: gettext("Размещение вне смены требует права изменения графика")
 
   defp message(:break), do: gettext("Интервал пересекает перерыв")
+
+  defp message(:branch_closed), do: gettext("Выберите интервал в часы работы филиала.")
 
   defp message(:offer),
     do: gettext("Проверьте назначение услуги. Для точного старта выберите одну услугу.")
@@ -531,6 +572,7 @@ defmodule RitmicaWeb.WindowEditor do
 
     assigns =
       assign(assigns,
+        hours: Branch.hours_on(assigns.branch, Date.from_iso8601!(assigns.draft["date"])),
         available_count: Enum.count(assigns.plan || [], &is_nil(&1.conflict)),
         choose_type: choose_type?(assigns),
         batch: batch,
@@ -566,7 +608,8 @@ defmodule RitmicaWeb.WindowEditor do
             <SaladUI.Button.button :if={!@batch} id="window-date-trigger" variant="outline" type="button" class="work-button work-outline" aria-haspopup="dialog" phx-click="open-date" phx-target={@myself}>
               <RitmicaWeb.JournalComponents.journal_icon name="calendar-days"/> {RitmicaWeb.JournalComponents.window_date_label(Date.from_iso8601!(@draft["date"]))}
             </SaladUI.Button.button>
-            <div :if={!@batch} class="window-editor-times">
+            <p :if={!@batch} class="work-hint">{if @hours, do: gettext("Часы филиала: %{from}–%{to}", from: @hours["from"], to: @hours["to"]), else: gettext("Филиал закрыт в этот день")}</p>
+            <div :if={!@batch && (@hours || @editing)} class="window-editor-times">
               <AdminFields.field name="w[start]" type="text" maxlength="5" pattern="([01]?[0-9]|2[0-3]):[0-5][0-9]" placeholder="09:30" label={gettext("Начало")} value={@draft["start"]} required/>
               <AdminFields.field :if={@draft["kind"] not in ["exact","group"]} name="w[end]" type="text" maxlength="5" pattern="([01]?[0-9]|2[0-3]):[0-5][0-9]" placeholder="09:30" label={gettext("Конец")} value={@draft["end"]} required/>
             </div>

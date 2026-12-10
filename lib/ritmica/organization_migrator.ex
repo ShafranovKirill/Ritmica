@@ -3,7 +3,7 @@ defmodule Ritmica.OrganizationMigrator do
 
   alias Ritmica.{OrganizationStorage, Repo}
 
-  @versions [1, 2, 3]
+  @versions [1, 2, 3, 4]
   @batch_size 10
   @error_limit 2
 
@@ -68,6 +68,10 @@ defmodule Ritmica.OrganizationMigrator do
 
       [1, 2] ->
         Repo.query!("SELECT platform.apply_studio_v3($1)", [organization_id])
+        advance_history(organization_id)
+
+      [1, 2, 3] ->
+        Repo.query!("SELECT platform.apply_studio_v4($1)", [organization_id])
         {:ok, target()}
 
       @versions ->

@@ -16,6 +16,8 @@
   .journal-free-pointer .ec-event-body { gap:0; padding-inline:0; letter-spacing:-.05em; }
 }
 body:has(dialog:modal) .journal-calendar { pointer-events:none; }
+.journal-calendar:not(:hover) .ec-pointer,
+body:has([popover]:popover-open:hover) .journal-calendar .ec-pointer,
 .journal-calendar:has(.journal-slot-menu:popover-open) .ec-pointer,
 .journal-calendar:has(.journal-calendar-break:hover) .ec-pointer,
 body:has(dialog:modal) .journal-calendar .ec-pointer { display:none; }

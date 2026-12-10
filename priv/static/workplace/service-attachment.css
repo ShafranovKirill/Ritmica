@@ -21,3 +21,27 @@
 
 .branch-profile-fields { gap:1.35rem; min-width:0; }
 .branch-profile-fields .service-attachment [data-slot="attachment-media"] img { object-fit:contain; }
+
+.branch-settings-page { width:100%; max-width:56rem; }
+.branch-settings-card { min-width:0; padding:1rem 1.25rem; }
+.branch-settings-card h3, .branch-settings-profile > h2 { margin:0; }
+.branch-settings-card h3 { font-size:1rem; }
+.branch-contact-grid, .branch-hours-times { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+.branch-contact-grid { margin-top:1rem; align-items:start; }
+.branch-contact-grid .work-field > span:first-child { line-height:1.4; }
+.branch-contact-grid > *, .branch-hours-times input { min-width:0; }
+.branch-settings-card .work-disclosure-trigger { padding:.15rem 0; }
+.branch-settings-card .work-disclosure-content { padding:1rem 0 0; }
+.branch-hours-row { display:grid; grid-template-columns:minmax(10rem,1fr) minmax(0,1.25fr); align-items:center; gap:.75rem; padding:.75rem 0; border-top:1px solid var(--border); }
+.branch-hours-row:last-child { padding-bottom:0; }
+.branch-hours-times[hidden] { display:none; }
+.branch-hours-error { color:var(--error); }
+.branch-day-toggle { display:inline-flex; align-items:center; gap:.65rem; cursor:pointer; }
+.branch-day-toggle input:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+.branch-settings-profile form > button[type=submit], .branch-settings-profile form > .work-primary { justify-self:start; }
+@media (max-width:640px) {
+  .branch-settings-card { padding:.9rem; }
+  .branch-contact-grid { grid-template-columns:minmax(0,1fr); }
+  .branch-hours-row { grid-template-columns:1fr auto; }
+  .branch-hours-times { grid-column:1/-1; }
+}

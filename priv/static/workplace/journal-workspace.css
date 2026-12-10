@@ -35,15 +35,15 @@
 .journal-pop-panel > a,.journal-pop-panel > form > .journal-control { padding:8px 9px; color:var(--ink); border-radius:6px; text-decoration:none; font-weight:500; }
 .journal-pop-panel > a:hover,.journal-pop-panel > a[aria-current] { background:var(--hover); }
 .journal-pop-panel > a[aria-current] { font-weight:650; }
-.journal-date > summary { background:var(--surface); border-color:var(--border); }
-.journal-date > summary { font-size:.94rem; font-weight:650; }
+.journal-date > .journal-control { background:var(--surface); border-color:var(--border); }
+.journal-date > .journal-control { font-size:.94rem; font-weight:650; }
 .journal-date-short { display:none; }
-.journal-date .journal-pop-panel,.journal-profile .journal-pop-panel { padding:12px; gap:10px; }
+.journal-profile .journal-pop-panel { padding:12px; gap:10px; }
 .journal-staff-picker { display:flex; align-items:center; }
 .journal-staff-picker.is-selected { border:1px solid var(--border); border-radius:8px; background:var(--surface); }
-.journal-staff-picker.is-selected summary { min-height:30px; border:0; border-radius:7px; background:transparent; }
-.journal-staff-picker.is-selected :is(summary,.journal-clear-staff):hover { background:var(--hover); }
-.journal-staff-picker.is-selected :is(summary,.journal-clear-staff):focus-visible {
+.journal-staff-picker.is-selected .journal-control { min-height:30px; border:0; border-radius:7px; background:transparent; }
+.journal-staff-picker.is-selected :is(.journal-control,.journal-clear-staff):hover { background:var(--hover); }
+.journal-staff-picker.is-selected :is(.journal-control,.journal-clear-staff):focus-visible {
   outline:2px solid var(--focus); outline-offset:-2px;
 }
 .journal-clear-staff {
@@ -52,8 +52,8 @@
 }
 .journal-clear-staff svg { width:14px; height:14px; }
 .journal-staff .journal-pop-panel > a[aria-current] { color:var(--ink); background:var(--hover); }
-.journal-staff > summary span { max-width:13rem; overflow:hidden; text-overflow:ellipsis; }
-.journal-staff > summary svg:last-child { width:13px; }
+.journal-staff > .journal-control span { max-width:13rem; overflow:hidden; text-overflow:ellipsis; }
+.journal-staff > .journal-control svg:last-child { width:13px; }
 .journal-preferences { --journal-preference-anchor:--journal-settings-button; --journal-preference-width:19rem; }
 #journal-status-filter { --journal-preference-anchor:--journal-filters-button; --journal-preference-width:16rem; }
 .journal-preferences > summary { anchor-name:var(--journal-preference-anchor); }
@@ -97,8 +97,8 @@
 }
 .journal-preferences-panel .journal-performer-tools { display:grid; min-width:0; margin:0; }
 .journal-preferences-panel .work-stack { gap:8px; }
-.journal-topline-end { margin-left:auto; }
-.journal-topline-end #journal-sale-trigger { height:var(--header-action-height); }
+.journal-topline-end { margin-inline-start:auto; justify-content:flex-end; }
+.journal-header-icons { display:flex; align-items:center; gap:inherit; }
 .journal-operations { display:flex; gap:5px; }
 .journal-operations-more { display:none; }
 @media (max-width:1199px) {
@@ -164,7 +164,7 @@ button.journal-staff-heading:is(:hover,:focus-visible) { background:var(--hover)
   .journal-rail-compact .work-sidebar-nav,.journal-rail-compact .work-sidebar-footer { padding-inline:.35rem; }
 }
 @media (max-width:870px) {
-  .journal-staff > summary span { max-width:8rem; }
+  .journal-staff > .journal-control span { max-width:8rem; }
   .journal-topline, .work-workspace > .admin-page-heading { padding-inline:6px; }
 }
 @media (max-width:660px) {
@@ -177,10 +177,10 @@ button.journal-staff-heading:is(:hover,:focus-visible) { background:var(--hover)
   .journal-date { min-width:0; }
   .journal-date-full { display:none; }
   .journal-date-short { display:inline; }
-  .journal-date > summary { display:block; min-height:auto; padding:5px 3px; font-size:.78rem; overflow:hidden; text-overflow:ellipsis; }
-  .journal-staff-picker.is-selected summary { min-height:28px; }
-  .journal-staff > summary { width:27px; padding:0; }
-  .journal-staff > summary .journal-staff-name,.journal-staff > summary svg:last-child { display:none; }
+  .journal-date > .journal-control { display:block; min-height:auto; padding:5px 3px; font-size:.78rem; overflow:hidden; text-overflow:ellipsis; }
+  .journal-staff-picker.is-selected .journal-control { min-height:28px; }
+  .journal-staff > .journal-control { width:27px; padding:0; }
+  .journal-staff > .journal-control .journal-staff-name,.journal-staff > .journal-control svg:last-child { display:none; }
   .journal-profile > summary { min-width:28px; }
   .journal-topline .journal-pop-panel { position:fixed; top:45px; left:auto; right:4px; max-width:calc(100vw - 12px); }
 }
@@ -261,7 +261,32 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 .journal-staff-heading.journal-week-staff-heading { min-height:2rem; padding-inline:0; }
 
 
-.journal-topline {flex-wrap:wrap; --schedule-control-size:32px}
+.journal-topline {
+  flex-wrap:wrap;
+  --schedule-control-size:32px;
+  --schedule-control-font:.9rem;
+  --schedule-control-padding:9px;
+}
+.journal-topline :is(.journal-days > .journal-control, .journal-date > .journal-control,
+  .journal-staff > .journal-control, .journal-window-filters .journal-service-trigger, .journal-window-filters .work-filter-select-trigger,
+  .schedule-intervals > summary, .journal-operations > a, .journal-operations-more > button,
+  .window-create > .work-primary, .journal-topline-end > .work-primary) {
+  box-sizing:border-box;
+  height:var(--schedule-control-size);
+  min-height:var(--schedule-control-size);
+  padding:0 var(--schedule-control-padding);
+  font-size:var(--schedule-control-font);
+  font-weight:550;
+  line-height:1.2;
+}
+.journal-topline .journal-date > .journal-control {display:inline-flex; align-items:center}
+.journal-topline .journal-staff-picker.is-selected .journal-control {height:calc(var(--schedule-control-size) - 2px); min-height:0}
+.journal-topline :is(.journal-staff .journal-pop-panel > a, .journal-window-filters .work-filter-select-option) {
+  font-size:var(--schedule-control-font);
+  line-height:1.3;
+}
+.journal-topline .schedule-segments {align-items:stretch; height:var(--schedule-control-size); box-sizing:border-box}
+.journal-topline .journal-mode {font-size:var(--schedule-control-font); line-height:1.2; padding-block:0}
 .schedule-segments {display:inline-flex; padding:3px; gap:0; border:1px solid var(--border); border-radius:9px; background:var(--hover)}
 .journal-mode {display:grid; place-items:center; min-width:4.4rem; padding:3px 9px; border-radius:6px; color:var(--muted); font-size:.84rem; font-weight:550; text-decoration:none}
 .journal-mode[aria-current="page"] {background:var(--surface);color:var(--ink);box-shadow:0 1px 3px var(--shadow-popover);font-weight:700}
@@ -273,7 +298,6 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 .journal-window-filters .work-field {min-width:0}
 .journal-window-filters .work-field > span:first-child {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .journal-window-filters .work-filter-select-trigger {height:var(--schedule-control-size);min-height:var(--schedule-control-size);max-width:13rem}
-.window-create {margin-inline-start:auto}
 .window-create svg {width:14px;height:14px}
 .schedule-intervals .journal-pop-panel {inset-inline:auto 0;max-width:min(26rem,94vw);padding:12px}
 .window-starts,.window-rules,.window-selection,.window-selection form {display:grid;gap:8px}
@@ -284,10 +308,14 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 .window-chips {display:flex;flex-wrap:wrap;gap:4px;max-height:9rem;overflow:auto}
 .window-chips:empty {display:none}
 @media (max-width:660px) {
-  .journal-topline {--schedule-control-size:30px}
+  .journal-topline {--schedule-control-size:32px; --schedule-control-padding:7px}
+  .journal-topline .journal-staff-picker .journal-staff > .journal-control {width:var(--schedule-control-size); padding:0}
   .journal-modes {margin-inline-end:auto}
   .journal-topline :is(.journal-days,.journal-date,.journal-staff) {order:2}
-  .journal-topline .window-create {order:2}
+  .journal-topline .journal-topline-end {display:contents}
+  .journal-topline .window-create {margin-inline-start:auto}
+  .journal-topline .journal-header-icons {margin-inline-start:auto}
+  .journal-topline :is(.window-create,#journal-new-booking,.journal-operations,.journal-operations-more) {order:2}
   .journal-topline .journal-window-filters,.journal-topline .schedule-intervals {order:3}
   .journal-topline .journal-window-filters {flex:1 1 auto}
   .journal-topline:has(.journal-window-filters) .journal-days {margin-inline-start:0}
@@ -336,3 +364,27 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
   .window-review-status { max-width:100%; }
   .window-review-actions { flex-wrap:wrap; gap:.5rem; }
 }
+
+[popovertarget="journal-staff-filter"] {anchor-name:--journal-staff-filter}
+#journal-staff-filter {position-anchor:--journal-staff-filter}
+[popovertarget="window-service-filter"] {anchor-name:--journal-service-filter}
+#window-service-filter {position-anchor:--journal-service-filter}
+.journal-filter-menu {
+  position-try-fallbacks:none;
+  --journal-action-menu-width:26rem;
+  position:absolute;
+  position-area:none;
+  top:anchor(bottom);
+  left:clamp(.5rem,anchor(left),calc(100% - min(var(--journal-action-menu-width),100% - 1rem) - .5rem));
+  max-height:none;
+  overflow:visible;
+}
+.journal-filter-menu form {display:grid; gap:.4rem}
+.journal-filter-options {display:grid; min-width:0}
+.journal-filter-menu label.journal-action {display:flex; align-items:center; gap:.5rem; cursor:pointer; overflow-wrap:anywhere}
+.journal-filter-menu .work-button {justify-self:end}
+.journal-window-filters .journal-service-trigger {max-width:min(13rem,45vw)}
+.journal-service-trigger .journal-service-name {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+
+#journal-date-trigger {anchor-name:--journal-date}
+#journal-date-calendar {position-anchor:--journal-date; --journal-action-menu-width:18rem; padding:.75rem}

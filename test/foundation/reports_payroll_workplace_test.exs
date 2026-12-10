@@ -183,7 +183,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
              ~s|#work-sidebar-nav .work-nav-disclosure[aria-label="Аналитика"] a[href="#{branch_path}"]|
            )
 
-    assert has_element?(
+    refute has_element?(
              report,
              ~s|#work-sidebar-nav .work-nav-disclosure[aria-label="Расчёт зарплат"] a[href="#{payroll_path}"]|
            )
@@ -380,6 +380,14 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert has_element?(denied, "[role=alert]", "Раздел или филиал недоступен")
     refute has_element?(denied, "#report-staff")
 
+    for section <- [:payroll_rules, :payroll_calculation, :payroll_history] do
+      {:ok, hidden, _} = live(conn, ReportsLive.path(org, section, branch))
+      assert has_element?(hidden, "[role=alert]")
+      refute has_element?(hidden, "#payroll-add-rule, #payroll-calculation, #payroll-history")
+    end
+
+    Application.put_env(:ritmica, :payroll_workspace_enabled, true)
+    on_exit(fn -> Application.delete_env(:ritmica, :payroll_workspace_enabled) end)
     assert {:ok, rules, _} = live(conn, ReportsLive.path(org, :payroll_rules, branch))
     render_click(element(rules, "#payroll-add-rule"))
 

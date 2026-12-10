@@ -34,7 +34,7 @@ defmodule Ritmica.OrganizationMigratorTest do
       second = provisioned_business("other-cabinet")
       target = OrganizationMigrator.target()
 
-      assert [1, 2, ^target] = OrganizationMigrator.history(first.org.id)
+      assert [1, 2, 3, ^target] = OrganizationMigrator.history(first.org.id)
 
       Repo.query!(
         "UPDATE platform.organization_routes SET schema_version = 1 WHERE organization_id = $1",
@@ -61,7 +61,7 @@ defmodule Ritmica.OrganizationMigratorTest do
           refute worker_backend == reader_backend
         end)
 
-        assert [1, 2, ^target] = OrganizationMigrator.history(first.org.id)
+        assert [1, 2, 3, ^target] = OrganizationMigrator.history(first.org.id)
 
         first_id = first.org.id
 

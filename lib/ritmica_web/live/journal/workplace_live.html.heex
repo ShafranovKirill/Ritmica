@@ -66,12 +66,6 @@
             </nav>
             <h1 class="work-sr-only" id="journal-heading" tabindex="-1">{journal_title(@organization.role)}</h1>
             <nav class="journal-days" aria-label={gettext("Выбор периода")}>
-              <.link
-                class="journal-control"
-                patch={journal_path(@organization.id, @branch.id, Map.put(params, "day", @today))}
-              >
-                {gettext("Сегодня")}
-              </.link>
               <span class="journal-arrows">
                 <.link
                   class="journal-control journal-icon-control"
@@ -101,23 +95,25 @@
                 </.link>
               </span>
             </nav>
-            <.date_filter params={params} day={@day} view={@view} selected_staff={selected_staff} />
+            <.date_filter path={journal_path(@organization.id, @branch.id, params)} day={@day} view={@view} />
             <.staff_filter :if={@performers != [] && !Ritmica.Permissions.own_only?(@organization)} performers={@performers} selected_staff={selected_staff}
               organization_id={@organization.id} branch_id={@branch.id} params={params} />
-            <form :if={@windows_mode} class="journal-window-filters" phx-change="window-filter">
-              <RitmicaWeb.FilterBar.select id="window-service-filter" name="window_service" label={gettext("Услуга")}
-                options={[{gettext("Все услуги"),""} | for(s <- @services, s.service_type != "group", do: {s.name,s.id})]} value={@params["window_service"]}/>
-              <RitmicaWeb.FilterBar.select :if={@window_forms != []} id="window-form-filter" name="window_form" label={gettext("Как видит клиент")}
-                options={[{gettext("В кабинете"),""} | @window_forms]} value={@params["window_form"]}/>
-            </form>
-            <div :if={@windows_mode && !@window_selecting && active_performers != [] && (Ritmica.Scheduling.Windows.can_edit?(@organization) || (RitmicaWeb.GroupsLive.enabled?(@organization) && Ritmica.Scheduling.Windows.can_place_groups?(@organization)))} class="window-create">
-              <SaladUI.Button.button id="window-open" type="button" class="work-button work-primary" aria-controls="window-create-menu" {%{popovertarget: "window-create-menu"}}>
-                {gettext("Добавить окно")} <.journal_icon name="chevron-down" />
+            <div :if={@windows_mode} class="journal-window-filters">
+              <% window_services = Enum.reject(@services, &(&1.service_type == "group"))
+                 label = case @window_service_ids do
+                   [] -> gettext("Все услуги")
+                   [id] -> Enum.find_value(window_services, gettext("Услуга"), fn s -> if s.id == id, do: s.name end)
+                   ids -> gettext("Услуги (%{count})", count: length(ids))
+                 end %>
+              <SaladUI.Button.button type="button" variant="outline" class="journal-control journal-service-trigger" aria-label={label}
+                aria-controls="window-service-filter" {%{popovertarget: "window-service-filter"}}>
+                <span class="journal-service-name">{label}</span><.journal_icon name="chevron-down" />
               </SaladUI.Button.button>
-              <SaladUI.Menu.menu id="window-create-menu" class="journal-action-menu" popover="auto" role="group" aria-label={gettext("Добавить окно")}>
-                <SaladUI.Button.button variant="outline" type="button" class="journal-action" phx-click="window-new" {%{popovertarget: "window-create-menu", popovertargetaction: "hide"}}>{gettext("Одно окно")}</SaladUI.Button.button>
-                <SaladUI.Button.button :if={Ritmica.Scheduling.Windows.can_edit?(@organization)} variant="outline" type="button" class="journal-action" phx-click="window-select" {%{popovertarget: "window-create-menu", popovertargetaction: "hide"}}>{gettext("Несколько окон")}</SaladUI.Button.button>
-              </SaladUI.Menu.menu>
+              <.filter_menu id="window-service-filter" field="window_service" all={gettext("Все услуги")} selected={@window_service_ids} items={window_services} />
+              <form :if={@window_forms != []} phx-change="window-filter">
+                <RitmicaWeb.FilterBar.select id="window-form-filter" name="window_form" label={gettext("Как видит клиент")}
+                  options={[{gettext("В кабинете"),""} | @window_forms]} value={@params["window_form"]}/>
+              </form>
             </div>
             <SaladUI.Card.card :if={@window_selecting} class="window-selection" role="region" aria-label={gettext("Добавить несколько окон")}>
               <div class="window-selection-heading"><strong>{gettext("Добавить несколько окон")}</strong>
@@ -126,11 +122,12 @@
               <strong aria-live="polite">{@branch.name} · {gettext("Выбрано")} {length(@window_selection)}</strong>
               <RitmicaWeb.Disclosure.section :if={active_performers != []} id="window-manual-entry">
                 <:title>{gettext("Выбрать интервал по времени")}</:title>
+                <% {opens, closes} = Ritmica.Organizations.Branch.default_window(@branch, @day) %>
                 <form id="window-manual-form" phx-submit="window-add-selection" class="work-stack">
                   <RitmicaWeb.AdminFields.field type="select" id="window-selection-person" name="person" label={gettext("Сотрудник")} options={for p <- active_performers, do: {p.name,p.id}} value={List.first(selected_staff) || hd(active_performers).id}/>
                   <RitmicaWeb.AdminFields.field type="date" name="date" value={@day} label={gettext("Дата")} required/>
-                  <RitmicaWeb.AdminFields.field type="time" name="start" value="10:00" label={gettext("Начало")} required/>
-                  <RitmicaWeb.AdminFields.field type="time" name="end" value="11:00" label={gettext("Конец")} required/>
+                  <RitmicaWeb.AdminFields.field type="time" name="start" value={opens} label={gettext("Начало")} required/>
+                  <RitmicaWeb.AdminFields.field type="time" name="end" value={closes} label={gettext("Конец")} required/>
                   <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Добавить или снять интервал")}</SaladUI.Button.button>
                 </form>
               </RitmicaWeb.Disclosure.section>
@@ -143,11 +140,13 @@
             <div :if={@params["window_service"] not in [nil,""]} class="window-starts" aria-live="polite">
               <strong>{gettext("Доступное начало")}</strong>
               <span :if={@window_slots == []}>{gettext("Нет доступного времени")}</span>
-              <span :for={slot <- @window_slots}>{slot.performer_name} · {local(slot.starts_at,@branch.time_zone,"%d.%m %H:%M")}</span>
+              <span :for={slot <- @window_slots}><span :if={length(@window_service_ids) > 1}>{slot.service_name} · </span>{slot.performer_name} · {local(slot.starts_at,@branch.time_zone,"%d.%m %H:%M")}</span>
             </div>
             <details phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")} :if={@params["window_service"] not in [nil,""] and active_performers != []}>
               <summary>{gettext("Проверить конкретное время")}</summary>
               <form phx-submit="window-explain">
+                <RitmicaWeb.AdminFields.field :if={length(@window_service_ids) > 1} type="select" id="window-check-service" name="service" label={gettext("Услуга")}
+                  options={for s <- @services, s.id in @window_service_ids, do: {s.name,s.id}} value={hd(@window_service_ids)} />
                 <RitmicaWeb.AdminFields.field type="select" id="window-check-person" name="person" label={gettext("Сотрудник")} options={for p <- active_performers, do: {p.name,p.id}} value={List.first(selected_staff) || hd(active_performers).id}/>
                 <RitmicaWeb.AdminFields.field type="datetime-local" name="start" label={gettext("Начало")} value={"#{@day}T10:00"} required/>
                 <SaladUI.Button.button class="work-button work-outline" variant="outline">{gettext("Проверить время")}</SaladUI.Button.button>
@@ -168,117 +167,143 @@
             </ul>
               </div>
             </details>
-            <span id="branch-panel-header"></span>
-            <details class="journal-pop journal-settings journal-preferences">
-              <summary class="journal-control journal-icon-control" aria-label={gettext("Настройки расписания")} data-tooltip={gettext("Настройки расписания")}>
-                <.journal_icon name="settings" />
-              </summary>
-              <div class="journal-pop-panel journal-preferences-panel">
-                <h2>{gettext("Настройки расписания")}</h2>
-                <div :if={@organization.role != :performer && length(selected_staff) != 1}
-                  class="journal-preference-section">
-                  <p>{gettext("Вид расписания")}</p>
-                  <nav aria-label={gettext("Вид расписания")} class="journal-preference-choices">
-                    <.link
-                      :for={{name, label} <- [{"day", gettext("День")}, {"list", gettext("Список")}]}
-                      patch={journal_path(@organization.id, @branch.id, Map.put(params, "view", name))}
-                      aria-current={if @view == name, do: "page"}
-                    >
-                      {label}
-                    </.link>
-                  </nav>
-                </div>
-                <div :if={@calendar_data && @view != "list"} class="journal-preference-section">
-                  <p>{gettext("Масштаб")}</p>
-                  <nav class="journal-preference-choices" aria-label={gettext("Масштаб расписания")}>
-                    <.link :for={minutes <- [5, 10, 15]}
-                      patch={journal_path(@organization.id, @branch.id, Map.put(params, "scale", to_string(minutes)))}
-                      aria-current={if @scale == minutes, do: "true"}>
-                      {minutes} {gettext("мин")}
-                    </.link>
-                  </nav>
-                </div>
-                <div :if={@organization.role == :performer} class="journal-performer-tools">
-                  <nav
-                    :if={length(@branches) > 1}
-                    aria-label={gettext("Выбор филиала")}
-                    class="journal-preference-list"
-                  >
-                    <.link
-                      :for={branch <- @branches}
-                      data-confirm={if @window_selection != [] and branch.id != @branch.id, do: gettext("Отбросить выбранные окна и сменить филиал?")} patch={journal_path(@organization.id, branch.id, params)}
-                      aria-current={if @branch.id == branch.id, do: "page"}
-                    >
-                      {branch.name}
-                    </.link>
-                  </nav>
-                  <RitmicaWeb.Disclosure.section :if={Ritmica.Permissions.available?(@organization, :calendar)} id="calendar-subscription" class="admin-detail work-card">
-                    <:title>{gettext("Подписать календарь")}</:title>
-                    <div class="work-stack">
-                      <p class="work-hint">
-                        {gettext("Apple Calendar и Google Calendar получают время и название услуги. Изменения появятся после следующего обновления календаря.")}
-                      </p>
-                      <RitmicaWeb.WorkplaceControls.toast :if={@feed_notice}>{@feed_notice}</RitmicaWeb.WorkplaceControls.toast>
-                      <SaladUI.Label.label :if={@feed_url} class="work-field">
-                        <span>{gettext("Ссылка iCalendar")}</span>
-                        <SaladUI.Input.input id="calendar-feed-url" type="url" readonly value={@feed_url} />
-                      </SaladUI.Label.label>
-                      <SaladUI.Button.button
-                        :if={@feed_url}
-                        variant="outline"
-                        type="button"
-                        class="work-button work-outline"
-                        data-copy-calendar
-                      >
-                        {gettext("Скопировать ссылку")}
-                      </SaladUI.Button.button>
-                      <SaladUI.Button.button
-                        :if={!@feed_url}
-                        variant="outline"
-                        type="button"
-                        class="work-button work-outline"
-                        phx-click="calendar-issue"
-                        phx-disable-with={gettext("Получаем…")}
-                        data-confirm={
-                          if @feed_active?,
-                            do: gettext("Заменить ссылку? Прежняя подписка перестанет обновляться.")
-                        }
-                      >
-                        {if @feed_active?, do: gettext("Заменить ссылку"), else: gettext("Получить ссылку")}
-                      </SaladUI.Button.button>
-                      <SaladUI.Button.button
-                        :if={@feed_active?}
-                        variant="outline"
-                        type="button"
-                        class="work-button work-outline"
-                        phx-click="calendar-revoke"
-                        phx-disable-with={gettext("Отзываем…")}
-                        data-confirm={gettext("Отозвать ссылку? Подписанный календарь перестанет получать обновления.")}
-                      >
-                        {gettext("Отозвать ссылку")}
-                      </SaladUI.Button.button>
-                    </div>
-                  </RitmicaWeb.Disclosure.section>
-                </div>
-                <div :if={Ritmica.Permissions.available?(@organization, :book)} class="journal-preference-footer journal-preference-list">
-                  <.link id="journal-new-booking" data-new-booking
-                    patch={journal_path(@organization.id, @branch.id, Map.put(params, "new", "1"))}>
-                    <.journal_icon name="plus" /> {gettext("Новая запись")}
-                  </.link>
-                  <.link :if={@view == "list" && Ritmica.Permissions.available?(@organization, :exchange)}
-                    navigate={OperationsLive.path(@organization.id, :visit_exchange, @branch.id, params)}>
-                    <.journal_icon name="clipboard-list" /> {gettext("Обмен с Excel")}
-                  </.link>
-                </div>
-              </div>
-            </details>
-            <.status_filter :if={!@windows_mode} statuses={@statuses} selected_statuses={@selected_statuses} />
             <.operation_actions :if={!@windows_mode} organization={@organization} branch={@branch} day={@day} today={@today} params={params} />
-            <div :if={!@windows_mode} class="journal-topline-end">
-              <.live_component :if={@organization.role in [:owner, :admin]} module={RitmicaWeb.JournalSales} id={"journal-sales-#{@branch.id}"} actor={@actor} purpose={@purpose} work_token={@work_token} organization={@organization} branch={@branch} />
-
+            <div class="journal-topline-end">
+              <div :if={@windows_mode && !@window_selecting && active_performers != [] && (Ritmica.Scheduling.Windows.can_edit?(@organization) || (RitmicaWeb.GroupsLive.enabled?(@organization) && Ritmica.Scheduling.Windows.can_place_groups?(@organization)))} class="window-create">
+                <SaladUI.Button.button id="window-open" type="button" class="work-button work-primary" aria-controls="window-create-menu" {%{popovertarget: "window-create-menu"}}>
+                  {gettext("Добавить окно")} <.journal_icon name="chevron-down" />
+                </SaladUI.Button.button>
+                <SaladUI.Menu.menu id="window-create-menu" class="journal-action-menu" popover="auto" role="group" aria-label={gettext("Добавить окно")}>
+                  <SaladUI.Button.button variant="outline" type="button" class="journal-action" phx-click="window-new" {%{popovertarget: "window-create-menu", popovertargetaction: "hide"}}>{gettext("Одно окно")}</SaladUI.Button.button>
+                  <SaladUI.Button.button :if={Ritmica.Scheduling.Windows.can_edit?(@organization)} variant="outline" type="button" class="journal-action" phx-click="window-select" {%{popovertarget: "window-create-menu", popovertargetaction: "hide"}}>{gettext("Несколько окон")}</SaladUI.Button.button>
+                </SaladUI.Menu.menu>
+              </div>
+              <SaladUI.Button.button :if={!@windows_mode && Ritmica.Permissions.available?(@organization, :book)} id="journal-new-booking" type="button" data-new-booking class="work-button work-primary"
+                phx-click={Phoenix.LiveView.JS.patch(journal_path(@organization.id, @branch.id, Map.put(params, "new", "1")))}>
+                {gettext("Добавить запись")}
+              </SaladUI.Button.button>
+              <div class="journal-header-icons">
+                <span id="branch-panel-header"></span>
+                <.link :if={OperationsLive.window_post_available?(@organization)}
+                  class="journal-control journal-icon-control" id="journal-window-post"
+                  aria-label={gettext("Создать картинку свободных окон")} data-tooltip={gettext("Создать картинку свободных окон")}
+                  aria-haspopup="dialog" patch={journal_path(@organization.id, @branch.id, Map.put(params, "window_post", "1"))}>
+                  <.journal_icon name="image" />
+                </.link>
+                <details class="journal-pop journal-settings journal-preferences">
+                  <summary class="journal-control journal-icon-control" aria-label={gettext("Настройки расписания")} data-tooltip={gettext("Настройки расписания")}>
+                    <.journal_icon name="settings" />
+                  </summary>
+                  <div class="journal-pop-panel journal-preferences-panel">
+                    <h2>{gettext("Настройки расписания")}</h2>
+                    <div :if={@organization.role != :performer && length(selected_staff) != 1}
+                      class="journal-preference-section">
+                      <p>{gettext("Вид расписания")}</p>
+                      <nav aria-label={gettext("Вид расписания")} class="journal-preference-choices">
+                        <.link
+                          :for={{name, label} <- [{"day", gettext("День")}, {"list", gettext("Список")}]}
+                          patch={journal_path(@organization.id, @branch.id, Map.put(params, "view", name))}
+                          aria-current={if @view == name, do: "page"}
+                        >
+                          {label}
+                        </.link>
+                      </nav>
+                    </div>
+                    <div :if={@calendar_data && @view != "list"} class="journal-preference-section">
+                      <p>{gettext("Масштаб")}</p>
+                      <nav class="journal-preference-choices" aria-label={gettext("Масштаб расписания")}>
+                        <.link :for={minutes <- [5, 10, 15]}
+                          patch={journal_path(@organization.id, @branch.id, Map.put(params, "scale", to_string(minutes)))}
+                          aria-current={if @scale == minutes, do: "true"}>
+                          {minutes} {gettext("мин")}
+                        </.link>
+                      </nav>
+                    </div>
+                    <div :if={@organization.role == :performer} class="journal-performer-tools">
+                      <nav
+                        :if={length(@branches) > 1}
+                        aria-label={gettext("Выбор филиала")}
+                        class="journal-preference-list"
+                      >
+                        <.link
+                          :for={branch <- @branches}
+                          data-confirm={if @window_selection != [] and branch.id != @branch.id, do: gettext("Отбросить выбранные окна и сменить филиал?")} patch={journal_path(@organization.id, branch.id, params)}
+                          aria-current={if @branch.id == branch.id, do: "page"}
+                        >
+                          {branch.name}
+                        </.link>
+                      </nav>
+                      <RitmicaWeb.Disclosure.section :if={Ritmica.Permissions.available?(@organization, :calendar)} id="calendar-subscription" class="admin-detail work-card">
+                        <:title>{gettext("Подписать календарь")}</:title>
+                        <div class="work-stack">
+                          <p class="work-hint">
+                            {gettext("Apple Calendar и Google Calendar получают время и название услуги. Изменения появятся после следующего обновления календаря.")}
+                          </p>
+                          <RitmicaWeb.WorkplaceControls.toast :if={@feed_notice}>{@feed_notice}</RitmicaWeb.WorkplaceControls.toast>
+                          <SaladUI.Label.label :if={@feed_url} class="work-field">
+                            <span>{gettext("Ссылка iCalendar")}</span>
+                            <SaladUI.Input.input id="calendar-feed-url" type="url" readonly value={@feed_url} />
+                          </SaladUI.Label.label>
+                          <SaladUI.Button.button
+                            :if={@feed_url}
+                            variant="outline"
+                            type="button"
+                            class="work-button work-outline"
+                            data-copy-calendar
+                          >
+                            {gettext("Скопировать ссылку")}
+                          </SaladUI.Button.button>
+                          <SaladUI.Button.button
+                            :if={!@feed_url}
+                            variant="outline"
+                            type="button"
+                            class="work-button work-outline"
+                            phx-click="calendar-issue"
+                            phx-disable-with={gettext("Получаем…")}
+                            data-confirm={
+                              if @feed_active?,
+                                do: gettext("Заменить ссылку? Прежняя подписка перестанет обновляться.")
+                            }
+                          >
+                            {if @feed_active?, do: gettext("Заменить ссылку"), else: gettext("Получить ссылку")}
+                          </SaladUI.Button.button>
+                          <SaladUI.Button.button
+                            :if={@feed_active?}
+                            variant="outline"
+                            type="button"
+                            class="work-button work-outline"
+                            phx-click="calendar-revoke"
+                            phx-disable-with={gettext("Отзываем…")}
+                            data-confirm={gettext("Отозвать ссылку? Подписанный календарь перестанет получать обновления.")}
+                          >
+                            {gettext("Отозвать ссылку")}
+                          </SaladUI.Button.button>
+                        </div>
+                      </RitmicaWeb.Disclosure.section>
+                    </div>
+                    <div :if={@view == "list" && Ritmica.Permissions.available?(@organization, :book) && Ritmica.Permissions.available?(@organization, :exchange)} class="journal-preference-footer journal-preference-list">
+                      <.link
+                        navigate={OperationsLive.path(@organization.id, :visit_exchange, @branch.id, params)}>
+                        <.journal_icon name="clipboard-list" /> {gettext("Обмен с Excel")}
+                      </.link>
+                    </div>
+                  </div>
+                </details>
+                <.status_filter :if={!@windows_mode} statuses={@statuses} selected_statuses={@selected_statuses} />
+              </div>
             </div>
           </header>
+          <RitmicaWeb.AdminFields.create_dialog :if={@params["window_post"] == "1" && OperationsLive.window_post_available?(@organization)}
+            id="journal-window-post-dialog" title={gettext("Создать картинку свободных окон")} trigger="journal-window-post"
+            close_path={journal_path(@organization.id, @branch.id, params)}>
+            <div id="window-post-actions" phx-hook="AdminForms">
+              <.live_component module={RitmicaWeb.OperationsLive.Availability} id={"journal-post-#{@organization.id}-#{@branch.id}"}
+                modal={true} actor={@actor} work_token={@work_token}
+                params={%{"section" => "windows", "day" => to_string(if(Date.before?(@day, @today), do: @today, else: @day)),
+                  "service" => params["window_service"] || params["service"], "performer" => params["performer"]}}
+                data={%{section: :windows, org: @organization, branch: @branch, journal_day: to_string(@day), services: @services, people: active_performers}} />
+            </div>
+          </RitmicaWeb.AdminFields.create_dialog>
           <div :if={@organization.role in [:owner, :admin] && @performers == []} class="work-card work-empty">
             <p>{gettext("Чтобы открыть запись, добавьте услугу и рабочие часы.")}</p>
             <.link :if={@organization.role == :owner} class="work-inline-link"
@@ -319,8 +344,10 @@
               data-tooltip={label}
             >{icon}</.link>
           </nav>
+          <% closed_day = @view == "day" && is_nil(Ritmica.Organizations.Branch.hours_on(@branch, @day)) %>
+          <p :if={closed_day} class="work-hint">{gettext("Филиал закрыт в этот день")}</p>
           <SaladUI.Card.card
-            :if={@calendar_data && (@view != "list" || @rows != [] || @group_rows != [] || @reservation_rows != [])}
+            :if={@calendar_data && (!closed_day || @calendar_data.events != [] || @manual_windows != [] || (!@windows_mode && @calendar_data.workingWindows != [])) && (@view != "list" || @rows != [] || @group_rows != [] || @reservation_rows != [])}
             id="journal-calendar"
             phx-hook="JournalCalendar"
             phx-update="ignore"

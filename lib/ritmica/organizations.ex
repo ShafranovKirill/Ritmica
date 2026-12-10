@@ -312,6 +312,7 @@ defmodule Ritmica.Organizations do
       with {:ok, branch} <- Access.found(Repo.one(query, prefix: prefix)),
            changeset = Branch.changeset(branch, attrs),
            {:ok, branch} <- Repo.update(changeset),
+           :ok <- update_profile_path(actor, branch, attrs, prefix),
            :ok <- invalidate_branch_zone(changeset, branch),
            {:ok, _} <-
              Audit.record(actor, organization_id, "branch.updated", branch.id, nil, nil,
@@ -322,10 +323,37 @@ defmodule Ritmica.Organizations do
     end)
   end
 
+  defp update_profile_path(actor, branch, %{"path" => path} = attrs, prefix) do
+    with {:ok, _} <-
+           SiteAddresses.update_branch_path(
+             branch.organization_id,
+             branch.id,
+             path,
+             Map.get(attrs, "previous_path", :any)
+           ),
+         {:ok, _} <-
+           Audit.record(
+             actor,
+             branch.organization_id,
+             "branch.public_path_updated",
+             branch.id,
+             nil,
+             nil,
+             prefix: prefix
+           ),
+         do: :ok
+  end
+
+  defp update_profile_path(_, _, _, _), do: :ok
+
   defp branch_profile(membership, branch_id) when is_integer(branch_id) do
     from(b in Access.branches(membership),
       where: b.id == ^branch_id,
-      select_merge: %{logo_data: b.logo_data, description: b.description}
+      select_merge: %{
+        logo_data: b.logo_data,
+        description: b.description,
+        opening_hours: fragment("to_jsonb(?) -> 'opening_hours'", b)
+      }
     )
   end
 

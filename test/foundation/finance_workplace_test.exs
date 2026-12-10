@@ -160,7 +160,20 @@ defmodule Ritmica.FinanceWorkplaceTest do
     assert has_element?(directory, "#add_branch-trigger")
     settings_path = RitmicaWeb.NetworkWorkspace.path(s.org.id, :settings, branch.id)
     assert {:ok, settings, _} = live(conn, settings_path)
-    assert has_element?(settings, "#editor-organization-new")
+    refute has_element?(settings, "#editor-organization-new")
+    assert has_element?(settings, "main nav h2", "Моя организация")
+    profile_path = RitmicaWeb.NetworkWorkspace.path(s.org.id, "settings/profile", branch.id)
+
+    assert {:ok, profile, _} =
+             settings
+             |> element("main nav a[href='#{profile_path}']", "Настройки организации")
+             |> render_click()
+             |> follow_redirect(conn)
+
+    assert has_element?(profile, "#editor-organization-new")
+    assert has_element?(profile, "header a[href='#{settings_path}']", "Назад к настройкам")
+    assert {:ok, denied, _} = live(desk, profile_path)
+    refute has_element?(denied, "#editor-organization-new")
     assert {:ok, restricted, _} = live(desk, network)
     refute has_element?(restricted, "#editor-branch-new")
 

@@ -1,31 +1,59 @@
 <div class="branch-profile-fields admin-stack">
   <% key = if @branch, do: @branch.id, else: "new" %>
-  <.field name="name" label={gettext("Название")} value={value(@values, @branch, "name")}
-    required maxlength="160" error={@errors["name"]} />
-  <.live_component module={RitmicaWeb.AddressField} id={"branch-address-#{key}"} name="address"
-    value={value(@values, @branch, "address")} error={@errors["address"]} token={@context.token} purpose={Map.get(@context, :purpose, "staff")} org={@context.org} />
-  <.live_component module={RitmicaWeb.TimeZoneField} id={"branch-zone-#{key}"}
-    value={value(@values, @branch, "time_zone") || @default_zone} error={@errors["time_zone"]} />
-  <div class="work-field">
-    <span>{gettext("Логотип")}</span>
-    <div id={"branch-logo-#{key}"} phx-hook="ImageAttachment" phx-update="ignore"
-      data-drop={gettext("Перетащите логотип сюда")} data-saved={gettext("Логотип загружен")}
-      data-formats={gettext("PNG, JPEG или WebP, до 500 КБ")} data-kib={gettext("КБ")}
-      data-invalid={gettext("Выберите изображение PNG, JPEG или WebP до 500 КБ.")}
-      data-reading={gettext("Загрузка логотипа…")} data-choose={gettext("Выбрать файл")}
-      data-replace={gettext("Заменить")} data-remove={gettext("Удалить логотип")}>
-      <input type="hidden" name="logo_data" value={value(@values, @branch, "logo_data")} />
-      <div data-surface></div>
+  <SaladUI.Card.card class="work-card branch-settings-card">
+    <h3>{gettext("Основные сведения")}</h3>
+    <div class="branch-contact-grid">
+      <.field name="name" label={gettext("Название")} value={value(@values, @branch, "name")}
+        required maxlength="160" error={@errors["name"]} />
+      <.live_component module={RitmicaWeb.AddressField} id={"branch-address-#{key}"} name="address"
+        value={value(@values, @branch, "address")} error={@errors["address"]} token={@context.token} purpose={Map.get(@context, :purpose, "staff")} org={@context.org} />
+      <.live_component module={RitmicaWeb.TimeZoneField} id={"branch-zone-#{key}"}
+        value={value(@values, @branch, "time_zone") || @default_zone} error={@errors["time_zone"]} />
+      <.field name="phone" type="tel" label={gettext("Телефон филиала")}
+        value={value(@values, @branch, "phone")} error={@errors["phone"]} />
     </div>
-    <RitmicaWeb.WorkplaceControls.field_error :if={@errors["logo_data"]}>{@errors["logo_data"]}</RitmicaWeb.WorkplaceControls.field_error>
-  </div>
-  <.field name="phone" type="tel" label={gettext("Телефон филиала")}
-    value={value(@values, @branch, "phone")} error={@errors["phone"]} />
-  <div id={"branch-description-#{key}"} phx-hook="StaffDescription" phx-update="ignore"
-    class="staff-rich-editor" data-label={gettext("Описание")} data-toolbar={gettext("Форматирование текста")}>
-    <strong>{gettext("Описание")}</strong>
-    <input type="hidden" name="description" value={value(@values, @branch, "description")} />
-    <div data-surface></div>
-  </div>
-  <RitmicaWeb.WorkplaceControls.field_error :if={@errors["description"]}>{@errors["description"]}</RitmicaWeb.WorkplaceControls.field_error>
+  </SaladUI.Card.card>
+  <% hours = @values["opening_hours"] || Branch.opening_hours(@branch || %Branch{}) %>
+  <RitmicaWeb.Disclosure.section id={"branch-hours-#{key}"} class="work-card branch-settings-card">
+    <:title><strong>{gettext("Рабочее время")}</strong><span class="work-hint">{gettext("Рабочих дней: %{count} из 7", count: Enum.count(hours, fn {_day, row} -> is_map(row) && row["enabled"] == "true" end))}</span><span :if={@errors["opening_hours"]} class="branch-hours-error">{gettext("Проверьте часы работы")}</span></:title>
+    <div :for={{label, index} <- Enum.with_index([gettext("Понедельник"), gettext("Вторник"), gettext("Среда"), gettext("Четверг"), gettext("Пятница"), gettext("Суббота"), gettext("Воскресенье")], 1)} class="branch-hours-row">
+      <% row = hours[to_string(index)] || %{} %>
+      <% prefix = "opening_hours[#{index}]" %>
+      <SaladUI.Label.label class="service-toggle branch-day-toggle">
+        <RitmicaWeb.WorkplaceControls.checkbox role="switch" value="true" name={prefix <> "[enabled]"} checked={row["enabled"] == "true"}/>
+        <span>{label}</span>
+      </SaladUI.Label.label>
+      <div class="branch-hours-times" hidden={row["enabled"] != "true"}>
+        <.field type="time" name={prefix <> "[from]"} label={gettext("Открытие")} aria-label={gettext("%{day}, открытие", day: label)} value={row["from"]}/>
+        <.field type="time" name={prefix <> "[to]"} label={gettext("Закрытие")} aria-label={gettext("%{day}, закрытие", day: label)} value={row["to"]}
+          error={if @errors["opening_hours"] && row["enabled"] == "true" && !Branch.valid_interval?(row["from"], row["to"]), do: @errors["opening_hours"]}/>
+      </div>
+      <span :if={row["enabled"] != "true"} class="work-hint">{gettext("Выходной")}</span>
+    </div>
+  </RitmicaWeb.Disclosure.section>
+  <RitmicaWeb.Disclosure.section id={"branch-presentation-#{key}"} class="work-card branch-settings-card" open={!!(@errors["logo_data"] || @errors["description"])}>
+    <:title><strong>{gettext("Логотип и описание")}</strong></:title>
+    <div class="admin-stack">
+      <div class="work-field">
+        <span>{gettext("Логотип")}</span>
+        <div id={"branch-logo-#{key}"} phx-hook="ImageAttachment" phx-update="ignore"
+          data-drop={gettext("Перетащите логотип сюда")} data-saved={gettext("Логотип загружен")}
+          data-formats={gettext("PNG, JPEG или WebP, до 500 КБ")} data-kib={gettext("КБ")}
+          data-invalid={gettext("Выберите изображение PNG, JPEG или WebP до 500 КБ.")}
+          data-reading={gettext("Загрузка логотипа…")} data-choose={gettext("Выбрать файл")}
+          data-replace={gettext("Заменить")} data-remove={gettext("Удалить логотип")}>
+          <input type="hidden" name="logo_data" value={value(@values, @branch, "logo_data")} />
+          <div data-surface></div>
+        </div>
+        <RitmicaWeb.WorkplaceControls.field_error :if={@errors["logo_data"]}>{@errors["logo_data"]}</RitmicaWeb.WorkplaceControls.field_error>
+      </div>
+      <div id={"branch-description-#{key}"} phx-hook="StaffDescription" phx-update="ignore"
+        class="staff-rich-editor" data-label={gettext("Описание")} data-toolbar={gettext("Форматирование текста")}>
+        <strong>{gettext("Описание")}</strong>
+        <input type="hidden" name="description" value={value(@values, @branch, "description")} />
+        <div data-surface></div>
+      </div>
+      <RitmicaWeb.WorkplaceControls.field_error :if={@errors["description"]}>{@errors["description"]}</RitmicaWeb.WorkplaceControls.field_error>
+    </div>
+  </RitmicaWeb.Disclosure.section>
 </div>

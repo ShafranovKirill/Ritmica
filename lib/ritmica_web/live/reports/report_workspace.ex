@@ -33,7 +33,9 @@ defmodule RitmicaWeb.ReportWorkspace do
           else: []
 
       role == :owner ->
-        localized_sections()
+        if payroll_enabled?(),
+          do: localized_sections(),
+          else: Keyword.take(localized_sections(), [:branch_report, :network_report])
 
       role == :admin and Permissions.available?(org, :reports) ->
         Keyword.take(localized_sections(), [:branch_report])
@@ -44,6 +46,8 @@ defmodule RitmicaWeb.ReportWorkspace do
   end
 
   def sections(_), do: []
+
+  defp payroll_enabled?, do: Application.get_env(:ritmica, :payroll_workspace_enabled, false)
 
   def path(org, section, branch, params \\ %{})
 
@@ -175,7 +179,7 @@ defmodule RitmicaWeb.ReportWorkspace do
     do: {:error, :forbidden}
 
   defp scope(%{role: :owner} = org, branches, %{"section" => "payroll_rules"} = params, _) do
-    if NetworkWorkspace.reports?(org) do
+    if payroll_enabled?() and NetworkWorkspace.reports?(org) do
       branch = NetworkWorkspace.source(branches, params["branch"])
 
       {:ok,

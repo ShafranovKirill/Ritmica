@@ -1,4 +1,4 @@
-<SaladUI.Card.card :if={@mode == :network_settings} class="work-card admin-editor studio-organization-profile">
+<SaladUI.Card.card :if={@mode == :network_profile} class="work-card admin-editor studio-organization-profile">
   <header class="studio-organization-profile-header">
     <span aria-hidden="true">
       <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7">
@@ -27,8 +27,11 @@
   </div>
 </SaladUI.Card.card>
 
-<section :if={@mode != :network_settings} class="admin-columns">
-  <SaladUI.Card.card
+<div :if={@mode == :settings && @data.branch && @data.org.role == :owner && :payments not in @data.org.enabled_blocks} class="admin-actions">
+  <.link class="work-inline-link" navigate={RitmicaWeb.NetworkWorkspace.path(@data.org.id, "payments", @data.branch.id)}>{gettext("Правила оплаты")}</.link>
+</div>
+<section :if={@mode != :network_profile} class={if @mode == :settings, do: "branch-settings-page", else: "admin-columns"}>
+  <SaladUI.Card.card :if={@mode != :settings}
     class={"work-card admin-card admin-stack" <> if(@mode == :network_branches, do: " studio-branch-directory", else: "")}>
     <p :if={@mode == :network_branches && @data.branches == []} class="work-empty">{gettext("Нет доступных филиалов.")}</p>
     <ul :if={@mode == :network_branches && @data.branches != []} class="studio-branch-list">
@@ -44,70 +47,49 @@
         </div>
       </li>
     </ul>
-    <RitmicaWeb.Disclosure.section
-      :for={branch <- if(@mode == :settings, do: List.wrap(@data[:branch_profile]), else: [])}
-      open
-      class="admin-detail"
-      id={"detail-branch-#{branch.id}"}
-    >
-      <:title>
-        <strong>{branch.name}</strong><span>{branch.address || branch.time_zone}</span>
-      </:title>
-      <.editor
-        :let={{values, errors}}
-        id={"editor-branch-#{branch.id}"}
-        undo_kind={:branch} undo_id={branch.id}
-        context={@context}
-        save={&save_branch(@context.actor, &2.id, branch, &1)}
-        validate={&Branch.changeset(branch, &1)}
-      >
-        <.branch_fields context={@context} branch={branch} values={values} errors={errors} default_zone={nil} />
-      </.editor>
-      <div :for={public_path <- [branch_path(@data, branch.id)]} class="admin-stack">
-        <h3>{gettext("Публичная ссылка филиала")}</h3>
-        <.editor
-          :if={is_nil(public_path.first_published_at)}
-          :let={{values, errors}}
-          id={"editor-branch-path-#{branch.id}"}
-          context={@context}
-          save={&save_branch_path(@context.actor, &2.id, branch, &1)}
-          validate={&SiteAddresses.branch_path_changeset(&1["path"])}
-        >
-          <.field
-            name="path"
-            label={gettext("Путь после /")}
-            value={Map.get(values, "path", public_path.path)}
-            error={errors["path"]}
-            maxlength="63"
-            required
-          />
-          <p class="work-hint">{gettext("После первой публикации путь станет постоянным.")}</p>
-        </.editor>
-        <div :if={not is_nil(public_path.first_published_at)} class="work-field">
-          <span>{gettext("Путь после /")}</span>
-          <p><code>{public_path.path}</code></p>
-          <a :if={public_path.url} href={public_path.url} target="_blank" rel="noopener noreferrer">
-            {gettext("Открыть ссылку")}
-          </a>
-          <p class="work-hint">{gettext("Путь закреплён первой публикацией.")}</p>
-        </div>
-      </div>
-    </RitmicaWeb.Disclosure.section>
-    <RitmicaWeb.AdminFields.create_dialog :if={@mode == :network_branches && @params["add_branch"] == "1"} id="branch-create-dialog"
-      title={gettext("Добавить филиал")} trigger={if @params["branch_trigger"] == "sidebar", do: "sidebar-add-branch", else: "add_branch-trigger"}
-      close_path={RitmicaWeb.StudioLive.dialog_path(@data, @params)}>
-      <.editor
-        :let={{values, errors}}
-        id="editor-branch-new"
-        undo_kind={:branch}
-        button={gettext("Создать филиал")}
-        context={@context}
-        save={&save_branch(@context.actor, &2.id, nil, &1)}
-        validate={&Branch.changeset(%Branch{}, &1)}
-      >
-        <.branch_fields context={@context} branch={nil} values={values} errors={errors}
-          default_zone={Enum.find_value(@data.branches, &(&1.default && &1.time_zone))} />
-      </.editor>
-    </RitmicaWeb.AdminFields.create_dialog>
   </SaladUI.Card.card>
+  <section :for={branch <- if(@mode == :settings, do: List.wrap(@data[:branch_profile]), else: [])}
+    class="admin-stack branch-settings-profile" id={"detail-branch-#{branch.id}"}>
+    <h2>{branch.name}</h2>
+    <% public_path = branch_path(@data, branch.id) %>
+    <.editor
+      :let={{values, errors}}
+      id={"editor-branch-#{branch.id}"}
+      undo_kind={:branch} undo_id={branch.id}
+      context={@context}
+      save={&save_profile(@context.actor, &2.id, branch, public_path.path, &1)}
+      validate={&validate_profile(branch, &1)}
+    >
+      <.branch_fields context={@context} branch={branch} values={values} errors={errors} default_zone={nil} />
+      <RitmicaWeb.Disclosure.section id={"branch-slug-#{branch.id}"} class="work-card branch-settings-card" open={!!errors["path"]}>
+        <:title><strong>{gettext("Слаг филиала")}</strong><span class="work-hint">/{public_path.path}</span></:title>
+        <div :if={is_nil(public_path.first_published_at)} class="admin-stack">
+          <.field name="path" label={gettext("Слаг")} value={Map.get(values, "path", public_path.path)}
+            error={errors["path"]} maxlength="63" required />
+          <p class="work-hint">{gettext("Слаг — часть публичной ссылки после /. После первой публикации он станет постоянным.")}</p>
+        </div>
+        <div :if={public_path.first_published_at} class="admin-stack">
+          <a :if={public_path.url} href={public_path.url} target="_blank" rel="noopener noreferrer">{gettext("Открыть публичную ссылку")}</a>
+          <p class="work-hint">{gettext("Слаг закреплён при первой публикации.")}</p>
+        </div>
+      </RitmicaWeb.Disclosure.section>
+    </.editor>
+
+  </section>
+  <RitmicaWeb.AdminFields.create_dialog :if={@mode == :network_branches && @params["add_branch"] == "1"} id="branch-create-dialog"
+    title={gettext("Добавить филиал")} trigger={if @params["branch_trigger"] == "sidebar", do: "sidebar-add-branch", else: "add_branch-trigger"}
+    close_path={RitmicaWeb.StudioLive.dialog_path(@data, @params)}>
+    <.editor
+      :let={{values, errors}}
+      id="editor-branch-new"
+      undo_kind={:branch}
+      button={gettext("Создать филиал")}
+      context={@context}
+      save={&create_branch(@context.actor, &2.id, &1)}
+      validate={&Branch.changeset(%Branch{}, &1)}
+    >
+      <.branch_fields context={@context} branch={nil} values={values} errors={errors}
+        default_zone={Enum.find_value(@data.branches, &(&1.default && &1.time_zone))} />
+    </.editor>
+  </RitmicaWeb.AdminFields.create_dialog>
 </section>

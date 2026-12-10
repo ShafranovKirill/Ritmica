@@ -1,3 +1,4 @@
+import {journalFilterMenu} from "./workplace/journal-filter-menu.js";
 import {installActionConfirmations, moduleConfirmation} from "./workplace/confirmation.js";
 import {installPhoneFields, preparePhone} from "./workplace/phone-field.js";
 import {serviceEditor} from "./workplace/service-editor.js";
@@ -12,7 +13,7 @@ import {groupSheet, journalMoveConfirm} from "./workplace/dialog-hooks.js";
 import {filterSelect, filterPeriod} from "./workplace/filter-bar.js";
 import {journalCalendar} from "./workplace/journal-calendar.js";
 import {guardJournalHistory, workplace} from "./workplace/journal-workplace.js";
-import {installSidebar, workspaceSwitcher} from "./workplace/sidebar.js";
+import {installSidebar, journalDateCalendar, workspaceSwitcher} from "./workplace/sidebar.js";
 import {installWorkTooltip} from "./workplace/tooltip.js";
 
 function syncStaffPhoto(image) {
@@ -229,6 +230,8 @@ if (csrf) {
       PublicationWorkbench: publicationWorkbench,
       JournalCalendar: journalCalendar,
       DashboardOrder: dashboardOrder,
+      JournalFilterMenu: journalFilterMenu,
+      JournalDateCalendar: journalDateCalendar,
       GroupSheet: groupSheet,
       FilterPeriod: filterPeriod,
       FilterSelect: filterSelect

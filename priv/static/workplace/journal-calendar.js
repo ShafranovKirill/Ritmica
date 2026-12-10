@@ -1,6 +1,6 @@
 import {t} from "./translations.js";
 import {JournalBookingPreview} from "./journal-booking-preview.js";
-import {JournalSlotPicker, freeWindowAt, slotWallTime} from "./journal-slot-picker.js";
+import {JournalSlotPicker, branchOpenAt, freeWindowAt, slotWallTime} from "./journal-slot-picker.js";
 
 const journalColors = {
   waiting: ["var(--calendar-aqua)", t("Светло-бирюзовый")], acknowledged: ["var(--calendar-blue)", t("Голубой")],
@@ -51,20 +51,19 @@ function staffHeading(resource, day, dateLabel) {
 }
 
 function calendarHours(data) {
-  const intervals = [...data.workingWindows, ...(data.breaks ?? []), ...data.events];
-  if (data.windowsMode || !intervals.length) return {slotMinTime: "00:00", slotMaxTime: "24:00"};
-  const hour = value => Number(value.slice(11, 13));
-  let first = 24, last = 0;
+  const hours = data.openingHours;
+  const weekday = new Date(data.day + "T12:00:00Z").getUTCDay() || 7;
+  const days = data.view === "week" ? Object.values(hours) : [hours[weekday]];
+  const open = days.filter(day => day.enabled === "true");
+  const starts = open.map(day => day.from), ends = open.map(day => day.to);
+  const intervals = [...data.events, ...(data.manualWindows ?? [])];
+  if (!data.windowsMode) intervals.push(...data.workingWindows);
   for (const {start, end} of intervals) {
-    if (start.slice(0, 10) !== end.slice(0, 10)) {
-      last = 24;
-      if (end.slice(11, 19) !== "00:00:00") first = 0;
-    }
-    first = Math.min(first, hour(start));
-    last = Math.max(last, hour(end) + (end.slice(14, 19) === "00:00" ? 0 : 1));
+    const overnight = start.slice(0, 10) !== end.slice(0, 10);
+    starts.push(overnight && end.slice(11, 16) !== "00:00" ? "00:00" : start.slice(11, 16));
+    ends.push(overnight ? "24:00" : end.slice(11, 16));
   }
-  const clock = value => String(value).padStart(2, "0") + ":00";
-  return {slotMinTime: clock(Math.max(0, first - 1)), slotMaxTime: clock(Math.min(24, Math.max(first + 1, last + 1)))};
+  return {slotMinTime: starts.sort()[0] ?? "09:00", slotMaxTime: ends.sort().at(-1) ?? "21:00"};
 }
 
 export const journalCalendar = {
@@ -275,7 +274,7 @@ export const journalCalendar = {
           return {html: `${label}<small>${minute}</small>`};
         },
         ...hours,
-        scrollTime: data.savedWindow?.time ?? (data.windowsMode ? "08:00" : hours.slotMinTime),
+        scrollTime: data.savedWindow?.time ?? hours.slotMinTime,
         pointer: data.view !== "list",
         editable: true,
         eventDurationEditable: false,
@@ -288,7 +287,7 @@ export const journalCalendar = {
           if (event.extendedProps.working) return ["journal-working-hours"];
           if (event.extendedProps.scheduleBreak) return ["journal-calendar-break"];
           if (event.display !== "pointer") return event.startEditable ? ["journal-movable"] : [];
-          return this.data.windowsMode && this.data.editWindows || freeWindowAt(this.data, event.resourceIds[0], slotWallTime(event.start))
+          return (this.data.windowsMode ? this.data.editWindows && branchOpenAt(this.data, slotWallTime(event.start)) : freeWindowAt(this.data, event.resourceIds[0], slotWallTime(event.start)))
             ? ["journal-free-pointer"] : ["journal-hidden-pointer"];
         },
         displayEventTime: false,
