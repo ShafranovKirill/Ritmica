@@ -3,10 +3,50 @@ defmodule RitmicaWeb.OperatorLive do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
-  alias Ritmica.{Identity, Organizations, Repo, SiteAddresses, Workplace}
+  alias Ritmica.{Counterparties, Identity, Organizations, Repo, SiteAddresses, Workplace}
   alias RitmicaWeb.AdminFields
   import AdminFields, only: [field: 1]
   alias Ritmica.Organizations.{Onboarding, Organization}
+
+  attr(:values, :map, required: true)
+  attr(:errors, :map, required: true)
+  attr(:new, :boolean, default: false)
+  attr(:email, :string, default: nil)
+
+  defp party_form(assigns) do
+    ~H"""
+    <form id="counterparty-form" phx-change="change-party" phx-submit="save-party" class="work-card admin-card admin-stack" novalidate>
+      <h2>{gettext("Данные контрагента")}</h2>
+      <.field name="name" label={gettext("Имя в списке контрагентов")} value={@values["name"]} required error={@errors["name"]}/>
+      <.field :if={@new} name="email" type="email" label={gettext("Почта для входа")} required value={@values["email"]} error={@errors["address"] || @errors["email"] || @errors["owner_email"]}/>
+      <.field :if={@new} name="password" type="password" autocomplete="new-password" label={gettext("Начальный пароль (минимум 12 символов)")} required error={@errors["password"]}/>
+      <p :if={!@new}>{gettext("Почта для входа")} · {@email}</p>
+      <.field name="owner_kind" type="select" label={gettext("Статус контрагента")} required value={@values["owner_kind"]} error={@errors["owner_kind"]} options={[{gettext("Физлицо"),"individual"},{gettext("Самозанятый"),"self_employed"},{gettext("ИП"),"sole_trader"},{gettext("Юрлицо"),"legal_entity"}]}/>
+      <div class="staff-editor-fields">
+        <.field :for={{key,label} <- [{"director_last_name",gettext("Фамилия")},{"director_first_name",gettext("Имя")},{"director_patronymic",gettext("Отчество")},{"phone",gettext("Личный телефон")},{"country",gettext("Страна")},{"tax_id",gettext("ИНН")}]} name={key} label={label} type={if key == "phone",do: "tel",else: "text"} value={@values[key]} required={key == "tax_id" && @values["owner_kind"] == "legal_entity"} error={@errors[key]}/>
+      </div>
+      <.field :if={@values["owner_kind"] == "legal_entity"} name="legal_name" label={gettext("Название юридического лица")} required value={@values["legal_name"]} error={@errors["legal_name"]}/>
+      <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
+    </form>
+    """
+  end
+
+  attr(:title, :string, required: true)
+  attr(:path, :string, required: true)
+  attr(:trigger, :string, default: nil)
+  slot(:inner_block, required: true)
+
+  defp overview_card(assigns) do
+    ~H"""
+    <SaladUI.Card.card class="work-card admin-card operator-overview-card" aria-label={@title}>
+      <div class="operator-overview-heading">
+        <h2>{@title}</h2>
+        <.link id={@trigger} patch={@path} aria-haspopup={@trigger && "dialog"} aria-label={gettext("Настроить: %{section}", section: @title)} class="work-button work-outline">{gettext("Настроить")}</.link>
+      </div>
+      {render_slot(@inner_block)}
+    </SaladUI.Card.card>
+    """
+  end
 
   defp localized_contact_fields(),
     do: [
@@ -87,7 +127,7 @@ defmodule RitmicaWeb.OperatorLive do
 
   @impl true
   def handle_info(:business_settings_saved, socket) do
-    {:noreply, socket |> refresh() |> assign(notice: gettext("Настройки организации сохранены."))}
+    {:noreply, socket |> refresh() |> assign(notice: gettext("Настройки сохранены."))}
   end
 
   def handle_info(:workplace_access_changed, socket), do: {:noreply, refresh(socket)}
@@ -105,6 +145,75 @@ defmodule RitmicaWeb.OperatorLive do
     if authorized?(socket), do: command(event, params, socket), else: {:noreply, refresh(socket)}
   end
 
+  defp command("change-party", params, socket),
+    do: {:noreply, assign(socket, values: Map.drop(params, ["password", "_target"]))}
+
+  defp command(
+         "save-party",
+         params,
+         %{assigns: %{live_action: :counterparties, actor: actor}} = socket
+       ) do
+    case Counterparties.create(actor, params) do
+      {:ok, party} ->
+        {:noreply, push_navigate(socket, to: "/operator/counterparties/#{party.account_id}")}
+
+      error ->
+        outcome(assign(socket, values: Map.delete(params, "password")), error)
+    end
+  end
+
+  defp command(
+         "save-party",
+         params,
+         %{assigns: %{live_action: :counterparty, actor: actor, data: data}} = socket
+       ),
+       do:
+         outcome(
+           assign(socket, values: params),
+           Counterparties.update(actor, data.party.id, params)
+         )
+
+  defp command(
+         event,
+         params,
+         %{assigns: %{live_action: action, actor: actor, data: data}} = socket
+       )
+       when event in ["assign-party", "revoke-party"] and action in [:counterparty, :organization] do
+    {org, id} =
+      case action do
+        :counterparty -> {AdminFields.id(params["organization"]), data.party.id}
+        :organization -> {data.organization.id, AdminFields.id(params["counterparty"])}
+      end
+
+    result =
+      if event == "assign-party",
+        do: Counterparties.assign_owner(actor, org, id),
+        else: Counterparties.revoke(actor, org, id)
+
+    case {action, event, result} do
+      {:counterparty, "assign-party", {:ok, _}} ->
+        {:noreply,
+         socket
+         |> put_flash(:info, gettext("Организация добавлена."))
+         |> push_patch(to: "/operator/counterparties/#{id}?tab=organizations")}
+
+      {:counterparty, "assign-party", {:error, reason}} ->
+        {:noreply, assign(socket, errors: %{"organization" => error_text(reason)})}
+
+      {:organization, "assign-party", {:ok, _}} ->
+        {:noreply,
+         socket
+         |> put_flash(:info, gettext("Владелец добавлен."))
+         |> push_patch(to: organization_tab(org, "owners", socket.assigns.params))}
+
+      {:organization, "assign-party", {:error, reason}} ->
+        {:noreply, assign(socket, errors: %{"counterparty" => error_text(reason)})}
+
+      _ ->
+        outcome(socket, result)
+    end
+  end
+
   defp command(
          "provision-owner",
          params,
@@ -112,32 +221,16 @@ defmodule RitmicaWeb.OperatorLive do
        ) do
     setup = Ritmica.Organizations.OwnerSetup
     key = socket.assigns.finish_key
-    mode = Map.get(params, "mode", "owner")
 
-    result =
-      case mode do
-        "owner" ->
-          setup.provision(actor, key, params, params["password"])
-
-        selected when selected in ["master", "pro"] ->
-          setup.provision_with_mode(actor, key, params, params["password"], selected)
-
-        _ ->
-          {:error, {:invalid_field, :mode}}
-      end
-
-    case result do
+    case setup.provision(actor, key, params, params["password"] || "") do
       {:ok, id} ->
-        target =
-          if mode == "owner",
-            do: "/operator/organizations/#{id}",
-            else: organization_tab(id, "profile", %{})
-
-        {:noreply, push_navigate(socket, to: target)}
+        {:noreply, push_navigate(socket, to: organization_tab(id, "profile", %{}))}
 
       error ->
         outcome(
-          assign(socket, values: Map.take(params, ["name", "owner_name", "email", "mode"])),
+          assign(socket,
+            values: Map.take(params, ["name", "owner_name", "email", "mode", "counterparty"])
+          ),
           error
         )
     end
@@ -563,7 +656,33 @@ defmodule RitmicaWeb.OperatorLive do
 
   defp load(actor, :organizations, params) do
     with {:ok, orgs} <- Organizations.operator_registry(actor),
-         do: {:ok, %{orgs: filter(orgs, params)}}
+         {:ok, parties} <- Counterparties.directory(actor),
+         do: {:ok, %{orgs: filter(orgs, params), parties: parties}}
+  end
+
+  defp load(actor, :counterparties, _) do
+    with {:ok, parties} <- Counterparties.directory(actor),
+         do: {:ok, %{parties: parties, values: %{"owner_kind" => "individual"}}}
+  end
+
+  defp load(actor, :counterparty, %{"id" => raw} = params) do
+    with {:ok, id} <- id_param(raw),
+         {:ok, parties} <- Counterparties.directory(actor),
+         {:ok, party} <- Ritmica.Access.found(Enum.find(parties, &(&1.id == id))),
+         {:ok, orgs} <- Organizations.operator_registry(actor) do
+      values =
+        Map.new(Ritmica.Counterparties.__schema__(:fields), fn key ->
+          {Atom.to_string(key), Map.fetch!(party.profile, key)}
+        end)
+
+      {:ok,
+       %{
+         party: party,
+         tab: if(params["tab"] == "organizations", do: "organizations", else: "data"),
+         orgs: unassigned(orgs, party.organizations),
+         values: Map.put(values, "name", party.name)
+       }}
+    end
   end
 
   defp load(actor, :draft, %{"id" => id}) do
@@ -576,6 +695,7 @@ defmodule RitmicaWeb.OperatorLive do
     with id when is_integer(id) <- AdminFields.id(raw),
          {:ok, org} <- Organizations.get_for_operator(actor, id),
          {:ok, settings} <- Ritmica.Organizations.OwnerSetup.operator_details(actor, id),
+         {:ok, parties} <- Counterparties.directory(actor),
          {:ok, [summary]} <- Organizations.operator_registry(actor, id),
          {:ok, branches} <- Organizations.branches_for_operator(actor, id),
          {:ok, invite} <- Identity.owner_invitation(actor, id),
@@ -592,7 +712,13 @@ defmodule RitmicaWeb.OperatorLive do
         end)
 
       owner_setup? = !summary.owner_access && !match?(%{accepted: true}, invite)
-      tab = organization_tab(params)
+      requested_tab = organization_tab(params)
+
+      tab =
+        if org.mode == :master && requested_tab in ["branches", "new_branch"],
+          do: "profile",
+          else: requested_tab
+
       primary = Enum.find(addresses, & &1.primary)
 
       permanent = Enum.find(addresses, & &1.permanent)
@@ -610,6 +736,7 @@ defmodule RitmicaWeb.OperatorLive do
          organization: org,
          summary: summary,
          settings: settings,
+         parties: unassigned(parties, settings.owners),
          address: address,
          primary: primary,
          permanent: permanent,
@@ -620,7 +747,7 @@ defmodule RitmicaWeb.OperatorLive do
          values: Map.put(values, "name", org.name),
          card: card,
          card_revision: if(card, do: Repo.revision(card), else: "new"),
-         tab: if(tab == "access" && !owner_setup?, do: "overview", else: tab)
+         tab: if(tab == "access" && !owner_setup?, do: "owners", else: tab)
        }}
     else
       _ -> {:error, :not_found}
@@ -628,9 +755,20 @@ defmodule RitmicaWeb.OperatorLive do
   end
 
   defp organization_tab(%{"tab" => tab})
-       when tab in ~w(contacts access blocks domain branches new_branch profile), do: tab
+       when tab in ~w(contacts access owners add_owner blocks domain branches new_branch profile),
+       do: tab
 
   defp organization_tab(_), do: "overview"
+
+  defp active_section(tab) when tab in ~w(owners add_owner access), do: "owners"
+  defp active_section("new_branch"), do: "branches"
+  defp active_section(tab) when tab in ~w(contacts domain), do: "overview"
+  defp active_section(tab), do: tab
+
+  defp unassigned(rows, assigned) do
+    ids = MapSet.new(assigned, & &1.id)
+    Enum.reject(rows, &MapSet.member?(ids, &1.id))
+  end
 
   defp filter(rows, params) do
     query = params |> search_term() |> String.trim() |> String.downcase()
@@ -702,6 +840,9 @@ defmodule RitmicaWeb.OperatorLive do
 
   defp error_text(:idempotency_conflict),
     do: gettext("Кабинет уже создан по этому подтверждению. Откройте актуальную версию.")
+
+  defp error_text(:role_conflict),
+    do: gettext("У пользователя уже есть другая роль в этой организации.")
 
   defp error_text(:already_invited),
     do: gettext("У организации уже есть владелец или приглашение.")

@@ -52,7 +52,7 @@ defmodule Ritmica.Organizations do
 
       with {:ok, draft} <- apply_action(changeset, :insert),
            {:ok, host} <- SiteAddresses.subdomain_host(draft.slug) do
-        hash = fingerprint({:owner_setup, draft.name, draft.slug, owner_details})
+        hash = fingerprint({:owner_setup, draft.mode, draft.name, draft.slug, owner_details})
         changeset = put_change(changeset, :creation_fingerprint, hash)
         SiteAddresses.lock_creation_hosts(draft.slug, host)
 
@@ -98,6 +98,7 @@ defmodule Ritmica.Organizations do
           select: %{
             id: o.id,
             name: o.name,
+            mode: o.mode,
             storage: route.source,
             public?: o.catalog_public,
             branch: b.name,
@@ -219,7 +220,7 @@ defmodule Ritmica.Organizations do
           slug: o.slug,
           policy_admin: account.operator,
           setup_pending:
-            profile.setup_owner_id == m.account_id and profile.setup_step in [:mode, :profile],
+            profile.setup_owner_id == m.account_id and profile.setup_step == :profile,
           managed_schedule: not is_nil(profile.setup_owner_id),
           owner_setup: not is_nil(profile.setup_step),
           mode: o.mode,
@@ -363,7 +364,7 @@ defmodule Ritmica.Organizations do
 
   defp branch_setup_allowed(org, first?) do
     case Repo.get(Ritmica.Organizations.OwnerSetup, org.id, prefix: "public") do
-      %{setup_step: step} when step in [:mode, :profile] ->
+      %{setup_step: :profile} ->
         {:error, :setup_incomplete}
 
       %{setup_step: :complete} when org.mode == :master and not first? ->

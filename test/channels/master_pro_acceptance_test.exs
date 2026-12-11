@@ -10,10 +10,9 @@ defmodule Ritmica.MasterProAcceptanceTest do
 
   defp setup_business(mode) do
     op = operator()
-    attrs = %{"email" => "acceptance@example.test", "name" => "Организация"}
+    attrs = %{"mode" => mode, "email" => "acceptance@example.test", "name" => "Организация"}
     {:ok, id} = OwnerSetup.provision(op.id, "acceptance", attrs, "Acceptance-test-1234")
     actor = Repo.get!(OwnerSetup, id).setup_owner_id
-    {:ok, _} = OwnerSetup.select_mode(actor, id, 1, mode)
 
     {:ok, _} =
       OwnerSetup.finish(actor, id, 2, %{"name" => "Организация", "owner_kind" => "individual"})

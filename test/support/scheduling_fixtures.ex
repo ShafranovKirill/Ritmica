@@ -4,13 +4,14 @@ defmodule Ritmica.SchedulingFixtures do
   alias Ritmica.{Catalog, Customers, Organizations, Scheduling}
   alias Ritmica.Scheduling.Calendar
 
-  def studio(slug \\ "scheduling-studio") do
+  def studio(slug \\ "scheduling-studio", mode \\ :pro) do
     operator = operator()
-    %{org: org, owner: owner, branch: branch} = business(operator, slug)
+    %{org: org, owner: owner, branch: branch} = business(operator, slug, account("Owner"), mode)
     with_catalog(%{operator: operator, org: org, owner: owner, branch: branch})
   end
 
-  def provisioned_studio(slug), do: slug |> provisioned_business() |> with_catalog()
+  def provisioned_studio(slug, mode \\ :pro),
+    do: slug |> provisioned_business(account("Owner"), mode) |> with_catalog()
 
   defp with_catalog(%{org: org, owner: owner, branch: branch} = studio) do
     {:ok, category} = Catalog.create_category(owner.id, org.id, %{name: "Movement"})

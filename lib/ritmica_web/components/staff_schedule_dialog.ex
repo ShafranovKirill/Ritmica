@@ -36,7 +36,7 @@ defmodule RitmicaWeb.StaffScheduleDialog do
       <section :if={@windows != []}>
         <strong>{gettext("Ручные окна на выбранные даты")}</strong>
         <ul><li :for={w <- @windows}>{Calendar.strftime(DateTime.shift_zone!(w.starts_at,@branch.time_zone),"%d.%m %H:%M")} – {Calendar.strftime(DateTime.shift_zone!(w.ends_at,@branch.time_zone),"%H:%M")} · {if w.kind == :closed, do: gettext("Закрыто"), else: gettext("Открыто")}</li></ul>
-        <.link :if={RitmicaWeb.JournalPaths.windows_enabled?()} navigate={RitmicaWeb.JournalPaths.journal_path(@org,@branch.id,%{"day"=>@day,"mode"=>"windows","staff"=>to_string(@person.id)})} class="work-inline-link">{gettext("Перейти в окна")}</.link>
+        <.link :if={RitmicaWeb.JournalPaths.windows_enabled?()} navigate={RitmicaWeb.JournalPaths.journal_path(@org,@branch.id,%{"day"=>@day,"mode"=>"windows","staff"=>to_string(@person.id)})} class="work-button work-outline">{gettext("Перейти в окна")}</.link>
       </section>
       <form phx-submit="save" phx-change="change" phx-target={@target} class="staff-dialog-form">
         <p :if={@mode in [:cancel, :remove]} class="work-hint">

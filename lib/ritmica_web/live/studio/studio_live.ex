@@ -203,7 +203,7 @@ defmodule RitmicaWeb.StudioLive do
 
     target =
       cond do
-        params["add_branch"] == "1" ->
+        params["add_branch"] == "1" && data.org.mode != :master ->
           NetworkWorkspace.path(data.org.id, :branches, branch, %{"add_branch" => "1"})
 
         true ->
@@ -211,6 +211,14 @@ defmodule RitmicaWeb.StudioLive do
       end
 
     push_navigate(socket, to: target, replace: true)
+  end
+
+  defp enter(socket, %{org: %{mode: :master} = org, action: action, section: "branches"} = data)
+       when action in [:network_branches, :settings] do
+    push_navigate(socket,
+      to: NetworkWorkspace.path(org.id, :settings, data.branch && data.branch.id),
+      replace: true
+    )
   end
 
   defp enter(
@@ -312,7 +320,8 @@ defmodule RitmicaWeb.StudioLive do
     local =
       for {title, icon, keys} <- [
             {gettext("Мой филиал"), "building-2", ["branches"]}
-          ] do
+          ],
+          Map.get(org, :mode) != :master do
         links =
           for key <- keys, {^key, label} <- available, do: {label, path(org.id, key, branch_id)}
 

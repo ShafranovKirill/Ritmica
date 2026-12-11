@@ -4,7 +4,7 @@
     <div class="work-workspace">
       <RitmicaWeb.AdminFields.page_header :if={@data} title={gettext("Публикация формы")}>
         <:action>
-          <.link navigate={RitmicaWeb.PublicationLive.path(@data.org) <> if(@data.page, do: "?form=#{@data.page.id}", else: "")} class="work-inline-link">{gettext("Вернуться к оформлению")}</.link>
+          <.link navigate={RitmicaWeb.PublicationLive.path(@data.org) <> if(@data.page, do: "?form=#{@data.page.id}", else: "")} class="work-button work-outline">{gettext("Вернуться к оформлению")}</.link>
         </:action>
       </RitmicaWeb.AdminFields.page_header>
 
@@ -44,11 +44,11 @@
               <SaladUI.Button.button type="button" class="work-button work-primary" phx-click="primary-form" phx-value-id={@data.page.id}>{gettext("Сделать основной")}</SaladUI.Button.button>
             </form>
           </RitmicaWeb.WorkplaceControls.dialog>
-          <a class="work-inline-link" href={@data.published.url} target="_blank" rel="noopener">{gettext("Открыть как клиент")}</a>
+          <a class="work-button work-outline" href={@data.published.url} target="_blank" rel="noopener">{gettext("Открыть как клиент")}</a>
           <SaladUI.Input.input id="site-published-url" aria-label={gettext("Адрес опубликованной формы")} readonly value={@data.published.url} />
           <SaladUI.Button.button type="button" class="work-button work-outline" data-copy-field="site-published-url">{gettext("Скопировать")}</SaladUI.Button.button>
           <RitmicaWeb.WorkplaceControls.toast><span data-copy-feedback></span></RitmicaWeb.WorkplaceControls.toast>
-          <a :if={@data.page.primary && @data.ready_url && !Application.get_env(:ritmica, :local_site_addresses, false)} class="work-inline-link" href={String.replace_suffix(@data.ready_url, "/form", "/")} target="_blank" rel="noopener">{gettext("Открыть корень сайта")}</a>
+          <a :if={@data.page.primary && @data.ready_url && !Application.get_env(:ritmica, :local_site_addresses, false)} class="work-button work-outline" href={String.replace_suffix(@data.ready_url, "/form", "/")} target="_blank" rel="noopener">{gettext("Открыть корень сайта")}</a>
           <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-open-admin-dialog="publication-withdraw">{gettext("Снять с публикации")}</SaladUI.Button.button>
           <RitmicaWeb.WorkplaceControls.dialog data-action-confirmation id="publication-withdraw" class="journal-sale-dialog admin-card admin-stack" aria-labelledby="publication-withdraw-title">
             <h3 id="publication-withdraw-title">{gettext("Снять форму с публикации?")}</h3>

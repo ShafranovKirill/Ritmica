@@ -52,7 +52,7 @@
                     <SaladUI.Badge.badge variant="secondary" :if={Map.get(form, :primary)} class="admin-tag">{gettext("Основная")}</SaladUI.Badge.badge>
                     <SaladUI.Badge.badge variant="secondary" class="admin-tag">{form_status(form, @data.releases[form.id])}</SaladUI.Badge.badge>
                     <a :if={@data.releases[form.id]}
-                      href={@data.releases[form.id].url} target="_blank" rel="noopener" class="work-inline-link">{gettext("Открыть")}</a>
+                      href={@data.releases[form.id].url} target="_blank" rel="noopener" class="work-button work-outline">{gettext("Открыть")}</a>
                     <SaladUI.Button.button :if={@data.releases[form.id]}
                       type="button" class="work-button work-outline" data-copy-field={"publication-form-url-#{form.id}"}>{gettext("Копировать")}</SaladUI.Button.button>
                   </div>
@@ -134,7 +134,7 @@
                 </div>
               </dl>
             </SaladUI.Card.card>
-            <a :if={@data.published} class="work-inline-link" href={@data.published.url} target="_blank" rel="noopener">{gettext("Открыть как клиент")}</a>
+            <a :if={@data.published} class="work-button work-outline" href={@data.published.url} target="_blank" rel="noopener">{gettext("Открыть как клиент")}</a>
           </SaladUI.Card.card>
 
           <BookingAppearance.images

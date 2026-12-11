@@ -359,7 +359,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
           <main class="work-main work-schedule-main">
             <p :if={@error} class="work-alert work-alert-error" role="alert">{@error}</p>
             <div :if={@data} class="schedule-content">
-              <.link :if={@data.journal_return} navigate={@data.journal_return} class="work-inline-link">{gettext("Вернуться в журнал")}</.link>
+              <.link :if={@data.journal_return} navigate={@data.journal_return} class="work-button work-outline">{gettext("Вернуться в журнал")}</.link>
               <div id="schedule-controls" class="schedule-controls" phx-hook="ScheduleControls">
                 <div id="schedule-period" class="work-schedule-toolbar">
                   <.link patch={period_path(@data, -1)} class="schedule-period-arrow" aria-label={if(@data.view == "week", do: gettext("Предыдущая неделя"), else: gettext("Предыдущий месяц"))}>‹</.link>

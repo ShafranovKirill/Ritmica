@@ -13,7 +13,7 @@
       <section :if={@error} class="work-alert" role="alert">
         <%= if @error == :access do %>
           {gettext("Объект недоступен. Возможно, ваши права изменились.")}
-          <.link navigate="/admin" class="work-inline-link">{gettext("В рабочий кабинет")}</.link>
+          <.link navigate="/admin" class="work-button work-outline">{gettext("В рабочий кабинет")}</.link>
         <% else %>
           {gettext("Не удалось загрузить данные кабинета.")}
           <SaladUI.Button.button type="button" phx-click="retry" class="work-button work-outline">{gettext("Повторить")}</SaladUI.Button.button>
@@ -31,12 +31,14 @@
         </section>
 
         <SaladUI.Card.card :if={@setup} class="work-card admin-card admin-editor admin-stack">
-          <h2>{if @setup.setup_step == :mode, do: gettext("Выберите режим работы"), else: gettext("Профиль владельца")}</h2>
+          <h2>{gettext("Данные организации")}</h2>
           <form id="owner-setup" phx-change="profile-change" phx-submit="owner-setup" class="admin-stack">
-            <RitmicaWeb.AdminFields.field :if={@setup.setup_step == :mode} name="mode" type="select" label={gettext("Режим")} options={[{gettext("Master · Работаю один, открываю время сам"),"master"},{gettext("Pro · Команда, расписание по сменам"),"pro"}]} required />
             <div :if={@setup.setup_step == :profile} class="admin-stack">
-              <RitmicaWeb.AdminFields.field name="owner_kind" type="select" label={gettext("Вид владельца")} options={[{gettext("Физлицо"),"individual"},{gettext("Самозанятый"),"self_employed"},{gettext("ИП"),"sole_trader"},{gettext("Юрлицо"),"legal_entity"}]} value={@values["owner_kind"]} error={@errors["owner_kind"]} required />
-              <RitmicaWeb.AdminFields.field :for={{key,label} <- [{"name",gettext("Название")},{"tax_id",gettext("ИНН")},{"country",gettext("Страна")},{"director",gettext("Руководитель")},{"phone",gettext("Телефон")},{"email",gettext("Email")}]} name={key} label={label} value={Map.get(@values,key,if(key == "name",do: @setup.name))} error={@errors[key]} required={key == "name" || (key == "tax_id" && @values["owner_kind"] == "legal_entity")}/>
+              <RitmicaWeb.AdminFields.field :for={{key,label} <- [{"name",gettext("Название организации")},{"phone",gettext("Рабочий телефон организации")},{"email",gettext("Контактная почта организации")}]} name={key} label={label} type={case key do
+                "phone" -> "tel"
+                "email" -> "email"
+                _ -> "text"
+              end} value={Map.get(@values,key,if(key == "name",do: @setup.name))} error={@errors[key]} required={key == "name"}/>
               <SaladUI.Label.label class="work-button work-outline gallery-upload">{gettext("Загрузить логотип до 5 МБ")}<.live_file_input upload={@uploads.owner_logo} class="work-sr-only" /></SaladUI.Label.label>
               <div :for={entry <- @uploads.owner_logo.entries} class="admin-actions">
                 <.live_img_preview :if={entry.valid?} entry={entry} width="80" />

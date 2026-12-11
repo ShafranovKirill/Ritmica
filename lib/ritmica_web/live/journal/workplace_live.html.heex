@@ -15,7 +15,7 @@
         <RitmicaWeb.WorkplaceControls.loading />
         <section :if={@error} class="work-alert" role="alert">
           {work_error(@error)}
-          <.link :if={@error == :access} navigate="/admin" class="work-inline-link">
+          <.link :if={@error == :access} navigate="/admin" class="work-button work-outline">
             {gettext("В рабочий кабинет")}
           </.link>
           <SaladUI.Button.button variant="outline"
@@ -34,7 +34,7 @@
                 "view" => @view
               })
             }
-            class="work-inline-link"
+            class="work-button work-outline"
           >
             {gettext("Сбросить фильтры")}
           </.link>
@@ -43,12 +43,12 @@
         <section :if={@branch && !@error} id="work-journal">
           <% params = journal_params(assigns) %>
           <div :if={@setup_action in [:create_staff, :create_category, :create_service, :open_window, :set_schedule, :preview_booking]} class="admin-actions">
-            <.link :if={@setup_action == :create_staff} class="work-inline-link" navigate={RitmicaWeb.NetworkWorkspace.path(@organization.id, :team, @branch.id, %{"add_performer" => "1"})}>{gettext("Добавить первого сотрудника")}</.link>
-            <.link :if={@setup_action == :create_category} class="work-inline-link" navigate={RitmicaWeb.NetworkWorkspace.path(@organization.id, "services/categories", @branch.id, %{"add_category" => "1"})}>{gettext("Создать первую категорию")}</.link>
-            <.link :if={@setup_action == :create_service} class="work-inline-link" navigate={RitmicaWeb.NetworkWorkspace.path(@organization.id, :services, @branch.id, %{"add_service" => "1"})}>{gettext("Добавить первую услугу")}</.link>
-            <.link :if={@setup_action == :open_window} class="work-inline-link" patch={journal_path(@organization.id,@branch.id, Map.merge(params,%{"mode" => "windows","window" => "1"}))}>{gettext("Открыть первое время для записи")}</.link>
-            <.link :if={@setup_action == :set_schedule} class="work-inline-link" navigate={"/admin/organizations/#{@organization.id}/branches/#{@branch.id}/work-schedule?date=#{@day}"}>{gettext("Настроить смены")}</.link>
-            <.link :if={@setup_action == :preview_booking} class="work-inline-link" navigate={RitmicaWeb.PublicationLive.path(@organization.id)}>{gettext("Проверить онлайн-запись")}</.link>
+            <.link :if={@setup_action == :create_staff} class="work-button work-outline" navigate={RitmicaWeb.NetworkWorkspace.path(@organization.id, :team, @branch.id, %{"add_performer" => "1"})}>{gettext("Добавить первого сотрудника")}</.link>
+            <.link :if={@setup_action == :create_category} class="work-button work-outline" navigate={RitmicaWeb.NetworkWorkspace.path(@organization.id, "services/categories", @branch.id, %{"add_category" => "1"})}>{gettext("Создать первую категорию")}</.link>
+            <.link :if={@setup_action == :create_service} class="work-button work-outline" navigate={RitmicaWeb.NetworkWorkspace.path(@organization.id, :services, @branch.id, %{"add_service" => "1"})}>{gettext("Добавить первую услугу")}</.link>
+            <.link :if={@setup_action == :open_window} class="work-button work-outline" patch={journal_path(@organization.id,@branch.id, Map.merge(params,%{"mode" => "windows","window" => "1"}))}>{gettext("Открыть первое время для записи")}</.link>
+            <.link :if={@setup_action == :set_schedule} class="work-button work-outline" navigate={"/admin/organizations/#{@organization.id}/branches/#{@branch.id}/work-schedule?date=#{@day}"}>{gettext("Настроить смены")}</.link>
+            <.link :if={@setup_action == :preview_booking} class="work-button work-outline" navigate={RitmicaWeb.PublicationLive.path(@organization.id)}>{gettext("Проверить онлайн-запись")}</.link>
           </div>
           <RitmicaWeb.WorkplaceControls.toast :if={@journal_result} id={"journal-result-#{@result_token}"} class="journal-save-result" kind="success" close_event="dismiss-journal-result" close_token={@result_token}
             data-visit-id={if is_tuple(@journal_result), do: elem(@journal_result, 1)}>
@@ -329,7 +329,7 @@
           </RitmicaWeb.AdminFields.create_dialog>
           <div :if={@organization.role in [:owner, :admin] && @performers == []} class="work-card work-empty">
             <p>{gettext("Чтобы открыть запись, добавьте услугу и рабочие часы.")}</p>
-            <.link :if={@organization.role == :owner} class="work-inline-link"
+            <.link :if={@organization.role == :owner} class="work-button work-outline"
               navigate={RitmicaWeb.StudioLive.path(@organization.id, "services", @branch.id, %{"add_service" => "1"})}>
               {gettext("Добавить услугу")}
             </.link>

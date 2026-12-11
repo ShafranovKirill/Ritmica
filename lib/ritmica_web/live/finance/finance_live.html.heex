@@ -44,7 +44,7 @@
         <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
         <p :if={@load_error || @error} class="work-alert" role="alert">{@load_error || @error}</p>
         <div :if={!@data} class="admin-actions">
-          <.link navigate="/admin" class="work-inline-link">{gettext("В рабочий кабинет")}</.link>
+          <.link navigate="/admin" class="work-button work-outline">{gettext("В рабочий кабинет")}</.link>
           <SaladUI.Button.button type="button" phx-click="retry" class="work-button work-outline">{gettext("Повторить")}</SaladUI.Button.button>
         </div>
         <div :if={@data} class="admin-stack">
@@ -71,7 +71,7 @@
               <strong>{service.name}</strong>
               <span>{if policy, do: gettext("Предоплата 100%"), else: gettext("Без предоплаты")}</span>
               <.link id={"finance-row-#{service.id}"} patch={towards(@data, @params, %{"detail" => service.id})}
-                class="work-inline-link">{gettext("Настроить")}</.link>
+                class="work-button work-outline">{gettext("Настроить")}</.link>
             </div>
           </SaladUI.Card.card>
 
@@ -91,7 +91,7 @@
               <RitmicaWeb.FilterBar.select id="finance-filters-sort" name="sort" label={gettext("Сортировка")} value={@params["sort"]}
                 options={[{gettext("Сначала ранние"), ""}, {gettext("Сначала новые"), "newest"}]} />
               <SaladUI.Button.button class="work-button work-outline" phx-disable-with={gettext("Загружаем…")}>{gettext("Показать")}</SaladUI.Button.button>
-              <.link :if={map_size(params_for(@params)) > 0} patch={path(org.id, section, branch.id)} class="work-inline-link">{gettext("Сбросить")}</.link>
+              <.link :if={map_size(params_for(@params)) > 0} patch={path(org.id, section, branch.id)} class="work-button work-outline">{gettext("Сбросить")}</.link>
             </RitmicaWeb.FilterBar.form>
             <nav :if={section == :cash} class="admin-actions" aria-label={gettext("Применённые фильтры")}>
               <.link :for={{key,label} <- [{"operation", gettext("Операция")},{"status",gettext("Состояние")},{"source",gettext("Источник")},{"actor",gettext("Сотрудник")},{"customer",gettext("Клиент")}]}
@@ -112,7 +112,7 @@
               <RitmicaWeb.FilterBar.select id="finance-benefit-filters-sort" name="sort" label={gettext("Сортировка")} value={@params["sort"]}
                 options={[{gettext("Сначала ранние"), ""}, {gettext("Сначала новые"), "newest"}]} />
               <SaladUI.Button.button class="work-button work-outline">{gettext("Показать")}</SaladUI.Button.button>
-              <.link :if={@params["customer"] || @params["status"]} patch={path(org.id, section, branch.id)} class="work-inline-link">{gettext("Сбросить")}</.link>
+              <.link :if={@params["customer"] || @params["status"]} patch={path(org.id, section, branch.id)} class="work-button work-outline">{gettext("Сбросить")}</.link>
             </RitmicaWeb.FilterBar.form>
           </SaladUI.Card.card>
 
@@ -120,8 +120,8 @@
             class="work-card admin-card admin-stack" aria-label={gettext("Реестр")} role="region">
             <p :if={@data.rows == []} class="work-empty">
               {if map_size(params_for(@params)) == 0 && @data[:period_filters] in [nil, %{}], do: gettext("В реестре пока нет записей."), else: gettext("По выбранным параметрам записей нет.")}
-              <.link :if={section == :cash && map_size(params_for(@params)) > 0} patch={path(org.id, section, branch.id)} class="work-inline-link">{gettext("Очистить фильтры")}</.link>
-              <.link :if={section == :cash && map_size(params_for(@params)) == 0} patch={path(org.id, section, branch.id, %{"all_dates" => "1"})} class="work-inline-link">{gettext("Посмотреть за всё время")}</.link>
+              <.link :if={section == :cash && map_size(params_for(@params)) > 0} patch={path(org.id, section, branch.id)} class="work-button work-outline">{gettext("Очистить фильтры")}</.link>
+              <.link :if={section == :cash && map_size(params_for(@params)) == 0} patch={path(org.id, section, branch.id, %{"all_dates" => "1"})} class="work-button work-outline">{gettext("Посмотреть за всё время")}</.link>
             </p>
             <div :if={@data.rows != []} class="finance-table-wrap">
               <RitmicaWeb.TableCollection.collection :let={page_rows} enabled={section == :types} id="finance-type-rows" rows={@data.rows}
@@ -163,9 +163,9 @@
                           <strong :if={section == :types}>{row.name}</strong>
                           <span :if={section == :types && !@data[:catalog] && !row.owner_branch_id} class="work-hint">{gettext("Из сети")}</span>
                           <.link :if={section == :types && (@data[:catalog] || (row.owner_branch_id && Ritmica.Permissions.available?(org, :edit_branch)))}
-                            id={"finance-edit-type-#{row.id}"} class="work-inline-link" patch={towards(@data, @params, %{"edit" => row.id,"kind" => to_string(row.kind)})}>{gettext("Изменить")}</.link>
+                            id={"finance-edit-type-#{row.id}"} class="work-button work-outline" patch={towards(@data, @params, %{"edit" => row.id,"kind" => to_string(row.kind)})}>{gettext("Изменить")}</.link>
                           <.link :if={section == :types && !@data[:catalog] && !row.owner_branch_id && org.role == :owner}
-                            class="work-inline-link" navigate={catalog_path(org.id, row.kind, branch.id, %{"edit" => row.id})}>{gettext("Изменить в сети")}</.link>
+                            class="work-button work-outline" navigate={catalog_path(org.id, row.kind, branch.id, %{"edit" => row.id})}>{gettext("Изменить в сети")}</.link>
                           <.link :if={section != :types} id={"finance-row-#{row.id}"} patch={towards(@data, @params, %{"detail" => row.id, "op" => @key})}
                             class="work-inline-link">№{row.id}</.link>
                           <div :if={section != :types}><RitmicaWeb.TableLinks.entity kind={:customer} org={org} branch={branch.id} id={row.customer_id} label={row.customer_name} /></div>
@@ -275,7 +275,7 @@
                   <div><dt>{gettext("Идентификатор чека")}</dt><dd>{item.external_id || "—"}</dd></div>
                 </dl>
                 <.link patch={path(org.id, :payments, branch.id, %{"detail" => item.attempt_id, "op" => @key})}
-                  class="work-inline-link">{gettext("Открыть платёж №")}{item.attempt_id}</.link>
+                  class="work-button work-outline">{gettext("Открыть платёж №")}{item.attempt_id}</.link>
                 <form :if={item.status in [:pending, :review] && item.manual} id="finance-receipt"
                   phx-submit="register-receipt" class="finance-form">
                   <.field label={gettext("Номер чека после фискализации")} name="values[number]" value={@draft["number"]} required />

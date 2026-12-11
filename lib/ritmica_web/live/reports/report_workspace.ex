@@ -459,7 +459,7 @@ defmodule RitmicaWeb.ReportWorkspace do
       <main class="work-main admin-main admin-stack report-main">
         <RitmicaWeb.WorkplaceControls.loading />
         <p :if={@error} class="work-alert" role="alert">{@error}</p>
-        <.link :if={!@data} navigate="/admin" class="work-inline-link">{gettext("В рабочий кабинет")}</.link>
+        <.link :if={!@data} navigate="/admin" class="work-button work-outline">{gettext("В рабочий кабинет")}</.link>
         {render_slot(@inner_block)}
       </main>
     </div>

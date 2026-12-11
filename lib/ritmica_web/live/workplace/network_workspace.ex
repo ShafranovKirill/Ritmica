@@ -11,6 +11,9 @@ defmodule RitmicaWeb.NetworkWorkspace do
 
   def landing(%{role: :admin} = org, branch), do: path(org.id, :services, branch)
 
+  def landing(%{mode: :master} = org, branch),
+    do: path(org.id, if(reports?(org), do: :overview, else: :settings), branch)
+
   def landing(org, branch),
     do: path(org.id, if(reports?(org), do: :overview, else: :branches), branch)
 

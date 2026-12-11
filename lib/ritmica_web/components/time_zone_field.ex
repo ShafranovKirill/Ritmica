@@ -20,7 +20,7 @@ defmodule RitmicaWeb.TimeZoneField do
     <div id={@id} class="studio-time-zone">
       <RitmicaWeb.AdminFields.field id={@id <> "-select"} type="select" name="time_zone" label={gettext("Часовой пояс")}
         value={@value} options={@options} error={@error} />
-      <button :if={!@all?} type="button" class="work-inline-link" phx-click="show-all" phx-target={@myself}>{gettext("Все часовые пояса")}</button>
+      <SaladUI.Button.button variant="outline" :if={!@all?} type="button" class="work-button work-outline" phx-click="show-all" phx-target={@myself}>{gettext("Все часовые пояса")}</SaladUI.Button.button>
     </div>
     """
   end

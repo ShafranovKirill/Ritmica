@@ -145,7 +145,7 @@ defmodule RitmicaWeb.VisitFinance do
         <% item = @data %>
         <% currency = item.booking.currency %>
         <div class="finance-heading"><h3>{gettext("Оплата")}</h3>
-          <SaladUI.Button.button :if={item.entries != []} type="button" class="work-inline-link" phx-click="refresh" phx-target={@myself}>{gettext("Обновить")}</SaladUI.Button.button>
+          <SaladUI.Button.button variant="outline" :if={item.entries != []} type="button" class="work-button work-outline" phx-click="refresh" phx-target={@myself}>{gettext("Обновить")}</SaladUI.Button.button>
         </div>
         <dl class="finance-summary">
           <div><dt>{gettext("Стоимость")}</dt><dd>{booking_price(item.booking.price_minor, currency)}</dd></div>
@@ -176,7 +176,7 @@ defmodule RitmicaWeb.VisitFinance do
           </p>
           <.link :if={item.refunds && entry.refundable_minor > 0}
             navigate={FinanceLive.path(@org, :payments, item.booking.branch_id, %{"detail" => entry.payment.id, "op" => @key})}
-            data-visit-exit class="work-inline-link">{gettext("Оформить возврат")}</.link>
+            data-visit-exit class="work-button work-outline">{gettext("Оформить возврат")}</.link>
         </div>
         <div :if={open_to_charge?(item)} class="finance-actions">
           <RitmicaWeb.Disclosure.section trigger_class="work-button work-outline">

@@ -42,7 +42,7 @@
           <div class="admin-actions">
             <.visibility :if={!network && !service.owner_branch_id} item={service} kind="service" />
             <.link :if={!network && !service.owner_branch_id && Ritmica.Permissions.available?(@data.org, :network_catalog)}
-              navigate={NetworkWorkspace.path(@data.org.id, :services, @data.branch.id, %{"service" => service.id})} class="work-inline-link">{gettext("Изменить в сети")}</.link>
+              navigate={NetworkWorkspace.path(@data.org.id, :services, @data.branch.id, %{"service" => service.id})} class="work-button work-outline">{gettext("Изменить в сети")}</.link>
             <.link :if={network || service.owner_branch_id} id={"edit-service-#{service.id}"} class="work-button work-outline"
               aria-label={gettext("Изменить услугу %{name}", name: service.name)} aria-haspopup="dialog"
               patch={StudioLive.dialog_path(@data, @params, "service", service.id)}>{gettext("Изменить")}</.link>
@@ -157,7 +157,7 @@
     <.link
       :if={@data.performers == []}
       navigate={NetworkWorkspace.path(@data.org.id, :team, @data.branch.id)}
-      class="work-inline-link"
+      class="work-button work-outline"
     >
       {gettext("Назначить исполнителя в филиал")}
     </.link>

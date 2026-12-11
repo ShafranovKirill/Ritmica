@@ -33,15 +33,17 @@ defmodule RitmicaWeb.WorkplacePickerLive do
   def handle_event(
         "owner-setup",
         params,
-        %{assigns: %{setup: %{setup_revision: rev} = setup, organization: org, actor: actor}} =
+        %{
+          assigns: %{
+            setup: %{setup_revision: rev, setup_step: :profile},
+            organization: org,
+            actor: actor
+          }
+        } =
           socket
       ) do
     if authenticated?(socket) do
-      result =
-        case setup.setup_step do
-          :mode -> OwnerSetup.select_mode(actor, org.id, rev, params["mode"])
-          :profile -> finish_profile(socket, actor, org.id, rev, params)
-        end
+      result = finish_profile(socket, actor, org.id, rev, params)
 
       case result do
         {:ok, %{setup_step: :complete}} ->

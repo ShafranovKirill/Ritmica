@@ -32,7 +32,7 @@
         <RitmicaWeb.WorkplaceControls.loading />
         <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
         <p :if={@load_error || @error} class="work-alert" role="alert">{@load_error || @error}</p>
-        <.link :if={!@data} navigate="/admin" class="work-inline-link">{gettext("В рабочий кабинет")}</.link>
+        <.link :if={!@data} navigate="/admin" class="work-button work-outline">{gettext("В рабочий кабинет")}</.link>
         <div :if={@data} class="admin-stack">
           <% %{section: section, org: org, branch: branch} = @data %>
 
@@ -73,7 +73,7 @@
                 </fieldset>
                 <RitmicaWeb.FilterBar.customer_sort id="segment-customer-order" value={@params["sort"]} />
                 <SaladUI.Button.button class="work-button work-outline">{gettext("Показать клиентов")}</SaladUI.Button.button>
-                <.link patch={towards(@data)} class="work-inline-link">{gettext("Сбросить")}</.link>
+                <.link patch={towards(@data)} class="work-button work-outline">{gettext("Сбросить")}</.link>
               </RitmicaWeb.FilterBar.form>
               <nav class="admin-actions" aria-label={gettext("Применённые фильтры")}>
                 <.link :for={{key, label} <- [{"name", gettext("Имя")}, {"branch_id", gettext("Филиал")}, {"category_id", gettext("Категория")}, {"stage", gettext("Этап")}, {"tag", gettext("Тег")}, {"last_visit_from", gettext("Последний визит с")}, {"last_visit_until", gettext("Последний визит по")}, {"pass_status", gettext("Абонемент")}, {"turnover_min", gettext("Оборот")}]}

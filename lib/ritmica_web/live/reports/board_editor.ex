@@ -366,7 +366,7 @@ defmodule RitmicaWeb.ReportBoardEditor do
               </RitmicaWeb.Disclosure.section>
               <SaladUI.Button.button :if={report.state in [:available,:no_history,:small_sample,:immature_cohort,:no_paid_analogues]} variant="outline" type="button" class="work-button work-outline"
                 phx-click="export" phx-target={@myself} phx-value-number={card.number}>{gettext("Подготовить Excel")}</SaladUI.Button.button>
-              <a :if={@exports[card.number]} href={"/admin/organizations/#{@org}/report-exports/#{@exports[card.number]}"} target="_blank" rel="noopener" class="work-inline-link">{gettext("Открыть файл Excel")}</a>
+              <a :if={@exports[card.number]} href={"/admin/organizations/#{@org}/report-exports/#{@exports[card.number]}"} target="_blank" rel="noopener" class="work-button work-outline">{gettext("Открыть файл Excel")}</a>
               <p :for={goal <- report.goals}>{gettext("Цель")} · {series_label(goal.goal["series"])} · {goal.goal["target"]} {unit_label(goal.goal["unit"])} · {if Map.has_key?(goal, :progress), do: "#{round(goal.progress * 100)}%", else: gettext("Нет сопоставимого значения за период цели")}</p>
               <RitmicaWeb.Disclosure.section :if={@view.role != :viewer && report.totals != []} id={"report-goals-#{card.number}"}>
                 <:title>{gettext("Задать цель")}</:title>

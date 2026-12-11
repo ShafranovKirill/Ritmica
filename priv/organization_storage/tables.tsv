@@ -31,6 +31,7 @@ client_credentials	studio	direct
 client_email_changes	studio	through:client_flows:flow_id
 client_email_credentials	platform	global
 client_flows	studio	direct
+counterparties	platform	global
 customer_bonus_entries	studio	direct
 customer_categories	studio	direct
 customer_consents	studio	direct

@@ -360,7 +360,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
 
     ~H"""
     <SaladUI.Card.card class="work-card admin-card admin-stack" id="analytics-detail">
-      <.link patch={link(@data, @params, %{"detail" => nil})} class="work-inline-link">
+      <.link patch={link(@data, @params, %{"detail" => nil})} class="work-button work-outline">
         {gettext("Вернуться к показателям")}
       </.link>
       <h2>{@title}</h2>

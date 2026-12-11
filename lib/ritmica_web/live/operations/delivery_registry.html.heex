@@ -95,7 +95,7 @@
           <p>{gettext("Приглашение из очереди:")} {state(row.status)}</p>
           <p :if={row.recipient}>{gettext("Получатель")} {row.recipient}</p>
           <.link :if={!row.closed_at} patch={OperationsLive.path(org.id, :waitlist, branch.id, %{"entry" => row.entry_id})}
-            class="work-inline-link">{gettext("Открыть запрос")}</.link>
+            class="work-button work-outline">{gettext("Открыть запрос")}</.link>
         <% nil -> %>
           <p>{gettext("Объект недоступен.")}</p>
       <% end %>

@@ -29,7 +29,7 @@ defmodule Ritmica.TestFixtures do
     account
   end
 
-  def business(operator, slug \\ "test-studio", owner \\ account("Owner")) do
+  def business(operator, slug \\ "test-studio", owner \\ account("Owner"), mode \\ :pro) do
     # Fixtures for workflows that still exercise the existing public tables.
     organization =
       %Organization{
@@ -38,7 +38,7 @@ defmodule Ritmica.TestFixtures do
         creation_fingerprint:
           Organizations.fingerprint({slug, slug, "Main", "Europe/Moscow", nil})
       }
-      |> Organization.changeset(%{name: slug, slug: slug})
+      |> Organization.changeset(%{name: slug, slug: slug, mode: mode})
       |> Repo.insert!()
 
     Repo.insert!(%Branch{
@@ -53,11 +53,11 @@ defmodule Ritmica.TestFixtures do
     %{org: organization, owner: owner, branch: branch}
   end
 
-  def provisioned_business(slug, owner \\ account("Owner")) do
+  def provisioned_business(slug, owner \\ account("Owner"), mode \\ :pro) do
     operator = operator()
 
     {:ok, org} =
-      Organizations.create(operator.id, slug, %{name: slug, slug: slug}, %{
+      Organizations.create(operator.id, slug, %{name: slug, slug: slug, mode: mode}, %{
         name: "Main",
         time_zone: "Europe/Moscow"
       })

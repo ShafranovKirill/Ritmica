@@ -10,7 +10,7 @@
       </div>
       <.link :if={item.owner_branch_id == owner} class="work-button work-outline" id={"edit-promotion-#{item.id}"}
         patch={StudioLive.dialog_path(@data, @params, "edit_promotion", item.id)}>{gettext("Изменить")}</.link>
-      <.link :if={!network && !item.owner_branch_id && @data.org.role == :owner} class="work-inline-link"
+      <.link :if={!network && !item.owner_branch_id && @data.org.role == :owner} class="work-button work-outline"
         navigate={NetworkWorkspace.path(@data.org.id, "loyalty/promotions", owner, %{"edit_promotion" => item.id})}>{gettext("Изменить в сети")}</.link>
     </li>
   </ul>

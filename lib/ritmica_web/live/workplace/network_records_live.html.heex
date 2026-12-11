@@ -44,7 +44,7 @@
           </div>
         </RitmicaWeb.FilterBar.form>
         <p :if={@error} class="work-alert" role="alert">{error_message(@error)}</p>
-        <.link :if={!@org} navigate="/admin" class="work-inline-link">{gettext("В рабочий кабинет")}</.link>
+        <.link :if={!@org} navigate="/admin" class="work-button work-outline">{gettext("В рабочий кабинет")}</.link>
         <section :if={@result} id="network-register-results" class="work-card admin-card admin-stack">
           <nav :if={@kind == :customers} class="admin-actions" aria-label={gettext("Применённые фильтры")}>
             <.link :for={{key,label} <- [{"customer_name",gettext("Имя")},{"customer_phone",gettext("Телефон")},{"location",gettext("Филиал")}]}

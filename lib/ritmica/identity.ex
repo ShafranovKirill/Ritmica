@@ -880,7 +880,8 @@ defmodule Ritmica.Identity do
     end
   end
 
-  defp revoke_pending_invitations(organization_id, account_id) do
+  @doc false
+  def revoke_pending_invitations(organization_id, account_id) do
     query =
       from(i in Invitation,
         where: i.organization_id == ^organization_id and i.account_id == ^account_id,

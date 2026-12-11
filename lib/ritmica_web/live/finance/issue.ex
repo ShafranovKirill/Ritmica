@@ -70,7 +70,7 @@ defmodule RitmicaWeb.FinanceLive.Issue do
       </form>
       <.checkout_link :if={@result} checkout={@result} />
       <.link :if={@result} patch={path(@org, :payments, @branch, %{"detail" => @result.id, "op" => @key})}
-        class="work-inline-link">{gettext("Открыть платёж и обновить состояние")}</.link>
+        class="work-button work-outline">{gettext("Открыть платёж и обновить состояние")}</.link>
     </div>
     """
   end

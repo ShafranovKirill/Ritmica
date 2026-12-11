@@ -967,8 +967,7 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert {:ok, %{role: :owner}} = Ritmica.Access.authorize(owner, org, :manage)
 
     assert {:ok, access, _} = live(conn, "/operator/organizations/#{org}?tab=access")
-    assert has_element?(access, ".admin-tabs a[aria-current=page]", "Обзор")
-    refute has_element?(access, ".admin-tabs a", "Владелец")
+    assert has_element?(access, ".admin-tabs a[aria-current=page]", "Владельцы")
     refute has_element?(access, "#operator-invite")
   end
 
@@ -995,8 +994,7 @@ defmodule Ritmica.WorkplaceAccessTest do
       })
     )
 
-    assert has_element?(access, ".admin-tabs a[aria-current=page]", "Обзор")
-    refute has_element?(access, ".admin-tabs a", "Владелец")
+    assert has_element?(access, ".admin-tabs a[aria-current=page]", "Владельцы")
     refute has_element?(access, "#operator-invite")
     assert {:ok, nil} = Identity.owner_invitation(operator.id, org.id)
 

@@ -49,12 +49,15 @@ defmodule Ritmica.FoundationConcurrencyTest do
           OwnerSetup.provision(
             op.id,
             "owner-race",
-            %{"name" => "Owner race", "email" => "race-#{op.id}@example.test"},
+            %{
+              "mode" => "master",
+              "name" => "Owner race",
+              "email" => "race-#{op.id}@example.test"
+            },
             "Initial-owner-race"
           )
 
         owner = Repo.get!(OwnerSetup, org).setup_owner_id
-        {:ok, _} = OwnerSetup.select_mode(owner, org, 1, "master")
         {op.id, org, owner}
       end)
 

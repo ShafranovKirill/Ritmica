@@ -116,7 +116,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
             </.link>
           </div>
           <div class="work-branch-group">
-            <div class="work-branch-heading">
+            <div :if={Map.get(@organization,:mode) != :master} class="work-branch-heading">
               <h2>{gettext("Филиалы")}</h2>
               <.link :if={@organization.role == :owner} id="sidebar-add-branch"
                 data-visit-exit aria-haspopup="dialog" aria-label={gettext("Добавить филиал")}
@@ -124,12 +124,12 @@ defmodule RitmicaWeb.WorkplaceSidebar do
                 <span aria-hidden="true">+</span>{gettext("Добавить")}
               </.link>
             </div>
-            <nav aria-label={gettext("Филиалы")}>
+            <nav aria-label={if Map.get(@organization,:mode) == :master, do: gettext("Рабочий кабинет"), else: gettext("Филиалы")}>
               <.link :for={item <- @choices.branches} :if={target = WorkplaceScope.branch_entry_path(@organization, item.id)} navigate={target}
                 data-visit-exit
                 data-workspace-option={item.id} class="work-nav-item"
                 aria-current={if !@network && @branch && @branch.id == item.id, do: "true"}>
-                <span>{item.name}</span>
+                <span>{if Map.get(@organization,:mode) == :master, do: gettext("Рабочий кабинет"), else: item.name}</span>
                 <span :if={!@network && @branch && @branch.id == item.id} aria-hidden="true">✓</span>
               </.link>
             </nav>
@@ -423,7 +423,10 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       {"megaphone", gettext("Реклама"),
        growth_links(GrowthLive.advertising_sections(org), org.id, bid)},
       {"map-pin", branches,
-       [{:network_branches, branches, NetworkWorkspace.path(org.id, :branches, bid)}]},
+       if(Map.get(org, :mode) == :master,
+         do: [],
+         else: [{:network_branches, branches, NetworkWorkspace.path(org.id, :branches, bid)}]
+       )},
       {"clipboard-list", services,
        [
          {:network_services, gettext("Настройки услуг"),
@@ -474,6 +477,8 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     [
       {"building-2", gettext("Организации"),
        [{:organizations, gettext("Организации"), "/operator"}]},
+      {"book-user", gettext("Контрагенты"),
+       [{:counterparties, gettext("Контрагенты"), "/operator/counterparties"}]},
       {"plug", gettext("Интеграции"),
        [{:integrations, gettext("Интеграции"), "/operator/integrations"}]}
     ]

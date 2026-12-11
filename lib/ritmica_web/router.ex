@@ -138,6 +138,8 @@ defmodule RitmicaWeb.Router do
 
     live_session :operator, on_mount: {RitmicaWeb.WorkplaceAuth, :operator} do
       live("/", OperatorLive, :organizations)
+      live("/counterparties", OperatorLive, :counterparties)
+      live("/counterparties/:id", OperatorLive, :counterparty)
       live("/integrations", OperatorLive, :integrations)
       live("/drafts/:id", OperatorLive, :draft)
       live("/organizations/:id", OperatorLive, :organization)

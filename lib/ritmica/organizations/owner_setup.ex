@@ -20,8 +20,9 @@ defmodule Ritmica.Organizations.OwnerSetup do
     field(:phone, :string, redact: true)
     field(:tax_id, :string, redact: true)
     field(:logo_url, :string)
+    field(:counterparty_id, :id)
     field(:setup_owner_id, :id)
-    field(:setup_step, Ecto.Enum, values: [:mode, :profile, :complete])
+    field(:setup_step, Ecto.Enum, values: [:profile, :complete])
     field(:setup_revision, :integer)
     field(:setup_fingerprint, :binary, redact: true)
   end
@@ -46,22 +47,23 @@ defmodule Ritmica.Organizations.OwnerSetup do
         prefix: "public"
       )
 
-  def provision(actor, key, attrs, password)
-      when is_binary(key) and byte_size(key) in 1..120 and is_map(attrs) and is_binary(password) do
+  def provision(actor, key, %{"mode" => mode} = attrs, password)
+      when mode in ["master", "pro"] and is_binary(key) and byte_size(key) in 1..120 and
+             is_map(attrs) and is_binary(password) do
     Access.run_operator(actor, fn ->
-      with {:ok, email} <- EmailChallenges.normalize(attrs["email"]),
+      with {:ok, {email, owner_name, existing}} <- provision_contact(attrs),
            slug =
              "studio-" <>
                (Organizations.fingerprint({actor, key})
                 |> Base.encode16(case: :lower)
                 |> binary_part(0, 20)),
-           owner_name = attrs["owner_name"] || attrs["name"],
-           owner_details = if(attrs["owner_name"], do: {email, owner_name}, else: email),
+           owner_details =
+             if(attrs["owner_name"] || existing, do: {email, owner_name}, else: email),
            {:ok, org} <-
              Organizations.provision_empty(
                actor,
                key,
-               %{name: attrs["name"], slug: slug},
+               %{name: attrs["name"], slug: slug, mode: mode},
                owner_details
              ),
            profile =
@@ -72,27 +74,47 @@ defmodule Ritmica.Organizations.OwnerSetup do
           {:ok, org.id}
         else
           with {:ok, member} <-
-                 Identity.create_first_owner(actor, org.id, email, owner_name, password),
+                 provision_access(actor, org.id, existing, email, owner_name, password),
                {:ok, _} <-
                  Repo.update(
-                   change(profile, setup_owner_id: member.account_id, setup_step: :mode)
+                   change(profile,
+                     setup_owner_id: member.account_id,
+                     counterparty_id: member.account_id,
+                     setup_step: :profile,
+                     setup_revision: 2
+                   )
                  ),
-               {:ok, _} <- Repo.update(change(org, mode: nil)),
                do: {:ok, org.id}
         end
       end
     end)
   end
 
-  def provision(_, _, _, _), do: {:error, :invalid_draft}
+  def provision(_, _, _, _), do: {:error, {:invalid_field, :mode}}
 
-  def provision_with_mode(actor, key, attrs, password, mode) when mode in ["master", "pro"] do
-    Access.run_operator(actor, fn ->
-      with {:ok, id} <- provision(actor, key, attrs, password),
-           {:ok, _} <- operator_mode(actor, id, 1, mode),
-           do: {:ok, id}
-    end)
+  defp provision_contact(%{"counterparty" => id}) when is_binary(id) and byte_size(id) in 1..19 do
+    with {id, ""} <- Integer.parse(id),
+         %Ritmica.Counterparties{} <- Repo.get(Ritmica.Counterparties, id),
+         %{address: email} <- Repo.get(Ritmica.Workplace.Credential, id) do
+      {:ok, {email, Identity.account_name(id), id}}
+    else
+      _ -> {:error, :not_found}
+    end
   end
+
+  defp provision_contact(%{"counterparty" => id}) when id not in [nil, ""],
+    do: {:error, :not_found}
+
+  defp provision_contact(attrs) do
+    with {:ok, email} <- EmailChallenges.normalize(attrs["email"]),
+         do: {:ok, {email, attrs["owner_name"] || attrs["name"], nil}}
+  end
+
+  defp provision_access(actor, org, nil, email, name, password),
+    do: Identity.create_first_owner(actor, org, email, name, password)
+
+  defp provision_access(actor, org, id, _, _, _),
+    do: Ritmica.Counterparties.assign_owner(actor, org, id)
 
   def operator_details(actor, org) do
     Access.run_operator(actor, fn ->
@@ -108,7 +130,7 @@ defmodule Ritmica.Organizations.OwnerSetup do
                 on: c.account_id == a.id,
                 where: m.organization_id == ^org and m.role == :owner and is_nil(m.revoked_at),
                 order_by: a.id,
-                select: %{name: a.name, email: c.address}
+                select: %{id: a.id, name: a.name, email: c.address}
               )
             )
 
@@ -121,24 +143,13 @@ defmodule Ritmica.Organizations.OwnerSetup do
     end)
   end
 
-  def operator_mode(actor, org, revision, mode) do
-    operator_change(actor, org, fn profile, _business ->
-      if profile.setup_owner_id do
-        select_mode(profile.setup_owner_id, org, revision, mode)
-      else
-        {:error, :mode_restricted}
-      end
-    end)
-  end
-
   def operator_save(actor, org, revision, attrs) do
+    attrs = Map.take(attrs, ~w(name email phone logo_data time_zone previous_zone))
+
     operator_change(actor, org, fn p, business ->
       cond do
         revision != p.setup_revision ->
           {:error, {:stale, p.setup_revision}}
-
-        p.setup_step == :mode ->
-          {:error, :setup_incomplete}
 
         p.setup_step == :profile ->
           finish(p.setup_owner_id, org, revision, attrs)
@@ -210,7 +221,7 @@ defmodule Ritmica.Organizations.OwnerSetup do
           p.setup_revision != revision ->
             {:error, {:stale, p.setup_revision}}
 
-          p.setup_step in [:mode, :profile] ->
+          p.setup_step == :profile ->
             {:error, :setup_incomplete}
 
           true ->
@@ -251,7 +262,7 @@ defmodule Ritmica.Organizations.OwnerSetup do
     }
   end
 
-  defp next_action(%{setup_step: step}, _, _) when step in [:mode, :profile], do: step
+  defp next_action(%{setup_step: :profile}, _, _), do: :profile
 
   defp next_action(_, %{mode: mode, id: org, enabled_blocks: blocks}, published) do
     cond do
@@ -300,27 +311,6 @@ defmodule Ritmica.Organizations.OwnerSetup do
     end
   end
 
-  def select_mode(actor, org, revision, mode) when mode in ["master", "pro"] do
-    value = if mode == "master", do: :master, else: :pro
-
-    with_owner(actor, org, fn p ->
-      cond do
-        p.setup_step == :mode and p.setup_revision == revision ->
-          with {:ok, _} <- Repo.update(change(Repo.get!(Organization, org), mode: value)),
-               do: Repo.update(change(p, setup_step: :profile, setup_revision: revision + 1))
-
-        p.setup_step == :profile and revision == p.setup_revision - 1 and
-            Repo.get!(Organization, org).mode == value ->
-          {:ok, p}
-
-        true ->
-          {:error, {:stale, p.setup_revision}}
-      end
-    end)
-  end
-
-  def select_mode(_, _, _, _), do: {:error, :invalid_mode}
-
   def finish(actor, org, revision, attrs) when is_integer(revision) and is_map(attrs) do
     with_owner(actor, org, fn p ->
       organization = Repo.get!(Organization, org)
@@ -345,7 +335,8 @@ defmodule Ritmica.Organizations.OwnerSetup do
           {:error, {:stale, p.setup_revision}}
 
         true ->
-          with {:ok, updated} <-
+          with :ok <- capture_initial_details(p, attrs),
+               {:ok, updated} <-
                  changes
                  |> change(
                    setup_step: :complete,
@@ -361,6 +352,31 @@ defmodule Ritmica.Organizations.OwnerSetup do
     end)
   end
 
+  defp capture_initial_details(
+         %{counterparty_id: id, setup_owner_id: id},
+         %{"owner_kind" => kind} = attrs
+       )
+       when is_integer(id) do
+    names = director_names(%{director: attrs["director"]})
+    values = for key <- @director_fields, do: {key, attrs[Atom.to_string(key)] || names[key]}
+
+    Repo.update_all(
+      from(c in Ritmica.Counterparties, where: c.account_id == ^id and is_nil(c.owner_kind)),
+      set:
+        values ++
+          [
+            owner_kind: kind,
+            country: attrs["country"],
+            tax_id: attrs["tax_id"],
+            legal_name: attrs["name"]
+          ]
+    )
+
+    :ok
+  end
+
+  defp capture_initial_details(_, _), do: :ok
+
   defp profile_changeset(p, attrs) do
     changes =
       p
@@ -368,12 +384,12 @@ defmodule Ritmica.Organizations.OwnerSetup do
       |> cast(attrs, @director_fields)
       |> sync_director(attrs)
       |> profile_logo(Map.get(attrs, "logo_data", Map.get(attrs, :logo_data, :keep)))
-      |> validate_required([:name, :owner_kind])
+      |> validate_required(:name)
       |> validate_length(:name, max: 160)
       |> validate_inclusion(:owner_kind, ~w(individual self_employed sole_trader legal_entity))
       |> validate_format(:email, ~r/^[^\s@]+@[^\s@]+$/)
 
-    if get_field(changes, :owner_kind) == "legal_entity",
+    if Map.has_key?(attrs, "owner_kind") and get_field(changes, :owner_kind) == "legal_entity",
       do: changes |> validate_required(:tax_id) |> validate_format(:tax_id, ~r/\A[0-9]{10}\z/),
       else: changes
   end

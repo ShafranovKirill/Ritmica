@@ -58,7 +58,7 @@
         <.link
           :if={entry.customer}
           patch={OperationsLive.path(org.id, :clients, entry.branch, %{"client" => entry.customer})}
-          class="work-inline-link"
+          class="work-button work-outline"
         >
           {gettext("Открыть клиента")}
         </.link>

@@ -5,7 +5,7 @@ defmodule Ritmica.Scheduling.MasterProTest do
   alias Ritmica.Scheduling.{BookingWeek, Calendar, GroupScheduleCopy, Windows}
 
   defp managed(mode, duration) do
-    s = if mode == :master, do: provisioned_studio("master-availability"), else: studio()
+    s = if mode == :master, do: provisioned_studio("master-availability", :master), else: studio()
     p = performer(s)
     public!(s)
 
@@ -23,7 +23,6 @@ defmodule Ritmica.Scheduling.MasterProTest do
       Ecto.Changeset.change(profile, setup_owner_id: s.owner.id, setup_step: :complete)
     )
 
-    Repo.update!(Ecto.Changeset.change(s.org, mode: mode))
     {s, p}
   end
 

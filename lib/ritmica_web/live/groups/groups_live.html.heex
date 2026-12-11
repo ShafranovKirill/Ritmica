@@ -28,7 +28,7 @@
       <main class="work-main admin-main admin-stack">
         <RitmicaWeb.WorkplaceControls.toast :if={!@data && @notice} id="groups-notice">{@notice}</RitmicaWeb.WorkplaceControls.toast>
         <div :if={!@data} class="admin-actions">
-          <.link navigate="/admin" class="work-inline-link">{gettext("В рабочий кабинет")}</.link>
+          <.link navigate="/admin" class="work-button work-outline">{gettext("В рабочий кабинет")}</.link>
           <SaladUI.Button.button
             variant="outline"
             phx-click="retry"

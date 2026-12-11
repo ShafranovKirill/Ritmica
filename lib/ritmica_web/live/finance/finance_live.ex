@@ -613,7 +613,7 @@ defmodule RitmicaWeb.FinanceLive do
     ~H"""
     <div class="finance-checkout">
       <SaladUI.Badge.badge :if={@show_status} class="work-badge">{label(@checkout.status)}</SaladUI.Badge.badge>
-      <a :if={@checkout.checkout_url} href={@checkout.checkout_url} target="_blank" rel="noopener noreferrer" class="work-inline-link">{gettext("Открыть оплату")}</a>
+      <a :if={@checkout.checkout_url} href={@checkout.checkout_url} target="_blank" rel="noopener noreferrer" class="work-button work-outline">{gettext("Открыть оплату")}</a>
       <SaladUI.Input.input :if={@checkout.checkout_url} id={"checkout-url-#{@checkout.payment_reference}"} type="url" readonly value={@checkout.checkout_url} aria-label={gettext("Платёжная ссылка")} />
       <SaladUI.Button.button :if={@checkout.checkout_url} type="button" data-copy-field={"checkout-url-#{@checkout.payment_reference}"} class="work-button work-outline">{gettext("Скопировать ссылку")}</SaladUI.Button.button>
       <RitmicaWeb.WorkplaceControls.toast :if={@checkout.checkout_url}><span data-copy-feedback></span></RitmicaWeb.WorkplaceControls.toast>

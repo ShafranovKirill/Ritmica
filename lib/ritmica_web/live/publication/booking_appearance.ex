@@ -204,7 +204,7 @@ defmodule RitmicaWeb.BookingAppearance do
           />
         </div>
       </div>
-      <a :if={@controls} class="work-inline-link" href={@source} target="_blank" rel="noopener">
+      <a :if={@controls} class="work-button work-outline" href={@source} target="_blank" rel="noopener">
         {gettext("Открыть предпросмотр в новой вкладке")}
       </a>
     </section>

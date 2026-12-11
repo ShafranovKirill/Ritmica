@@ -59,7 +59,7 @@
           <:action :if={@undo_token}><SaladUI.Button.button type="button" variant="outline" phx-click="undo-studio" phx-value-token={@undo_token} class="work-button work-outline">{gettext("Отменить")}</SaladUI.Button.button></:action>
         </RitmicaWeb.WorkplaceControls.toast>
         <div :if={!@data} class="admin-actions">
-          <.link navigate="/admin" class="work-inline-link">{gettext("В рабочий кабинет")}</.link>
+          <.link navigate="/admin" class="work-button work-outline">{gettext("В рабочий кабинет")}</.link>
           <SaladUI.Button.button
             variant="outline"
             phx-click="retry"
@@ -89,7 +89,7 @@
           </nav>
           <.link :if={@live_action == :network_payments && RitmicaWeb.StoresLive.available?(@data.org)}
             class="work-inline-link" navigate={RitmicaWeb.StoresLive.path(@data.org.id)}>{gettext("Касса и платежи")}</.link>
-          <.live_component :if={@live_action == :network_branches && @data.org.role == :owner}
+          <.live_component :if={@data.org.role == :owner && (@live_action == :network_branches || (@live_action == :network_settings && @data.org.mode == :master))}
             module={RitmicaWeb.PermanentAddressCard} id={"owner-permanent-address-#{@data.org.id}"}
             actor={@actor} org={@data.org.id} scope={:owner} />
           <BranchSection.section

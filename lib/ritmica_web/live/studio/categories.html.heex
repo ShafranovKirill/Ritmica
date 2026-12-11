@@ -18,7 +18,7 @@
         <div class="admin-actions">
           <.visibility :if={!network && !category.owner_branch_id} item={category} kind="category" />
           <.link :if={!network && !category.owner_branch_id && Ritmica.Permissions.available?(@data.org, :network_catalog)}
-            navigate={NetworkWorkspace.path(@data.org.id, "services/categories", @data.branch.id, %{"edit_category" => category.id})} class="work-inline-link">{gettext("Изменить в сети")}</.link>
+            navigate={NetworkWorkspace.path(@data.org.id, "services/categories", @data.branch.id, %{"edit_category" => category.id})} class="work-button work-outline">{gettext("Изменить в сети")}</.link>
           <.link :if={network || category.owner_branch_id} id={"edit-category-#{category.id}"} class="work-button work-outline" aria-haspopup="dialog"
             aria-label={gettext("Изменить категорию %{name}", name: category.name)}
             patch={StudioLive.dialog_path(@data, @params, "edit_category", category.id)}>{gettext("Изменить")}</.link>

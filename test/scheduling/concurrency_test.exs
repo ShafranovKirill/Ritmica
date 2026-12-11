@@ -173,7 +173,7 @@ defmodule Ritmica.SchedulingConcurrencyTest do
   end
 
   test "two clients choosing the same managed Master interval commit one booking and event" do
-    s = setup_studio!("race-master")
+    s = setup_studio!("race-master", :master)
 
     req =
       unboxed(fn ->
@@ -184,8 +184,6 @@ defmodule Ritmica.SchedulingConcurrencyTest do
         Repo.update!(
           Ecto.Changeset.change(profile, setup_owner_id: s.owner.id, setup_step: :complete)
         )
-
-        Repo.update!(Ecto.Changeset.change(s.org, mode: :master))
 
         row = %{
           performer_id: trainer.id,
@@ -461,8 +459,8 @@ defmodule Ritmica.SchedulingConcurrencyTest do
     end
   end
 
-  defp setup_studio!(slug) do
-    s = unboxed(fn -> studio(slug) end)
+  defp setup_studio!(slug, mode \\ :pro) do
+    s = unboxed(fn -> studio(slug, mode) end)
     on_exit(fn -> unboxed(fn -> clean_up(s) end) end)
     s
   end

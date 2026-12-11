@@ -8,7 +8,7 @@ defmodule Ritmica.OwnerSetupTest do
     @mode mode
     test "#{mode} owner resumes after login and completes once with current permissions" do
       op = operator().id
-      attrs = %{"email" => "owner-setup@example.test", "name" => "Новая студия"}
+      attrs = %{"mode" => @mode, "email" => "owner-setup@example.test", "name" => "Новая студия"}
       password = "Example-setup-12345"
       {:ok, org} = OwnerSetup.provision(op, "new", attrs, password)
       assert {:ok, ^org} = OwnerSetup.provision(op, "new", attrs, password)
@@ -18,17 +18,22 @@ defmodule Ritmica.OwnerSetupTest do
 
       owner = Repo.get!(OwnerSetup, org).setup_owner_id
       assert {:ok, [%{setup_pending: true}]} = Organizations.list_for_account(owner)
-      assert {:error, :forbidden} = OwnerSetup.select_mode(account().id, org, 1, @mode)
-      assert {:ok, %{setup_step: :profile}} = OwnerSetup.select_mode(owner, org, 1, @mode)
-      assert {:ok, %{setup_step: :profile}} = OwnerSetup.select_mode(owner, org, 1, @mode)
 
-      assert {:error, {:stale, 2}} =
-               OwnerSetup.select_mode(
-                 owner,
-                 org,
-                 1,
-                 if(@mode == "master", do: "pro", else: "master")
-               )
+      assert {:error, {:invalid_field, :mode}} =
+               OwnerSetup.provision(op, "missing", Map.delete(attrs, "mode"), password)
+
+      other = if @mode == "master", do: "pro", else: "master"
+
+      assert {:error, :idempotency_conflict} =
+               OwnerSetup.provision(op, "new", Map.put(attrs, "mode", other), password)
+
+      assert {:error, :forbidden} = OwnerSetup.get(account().id, org)
+
+      assert_raise Postgrex.Error, ~r/immutable/, fn ->
+        Repo.query!("UPDATE organizations SET mode=$1 WHERE id=$2", [other, org],
+          mode: :savepoint
+        )
+      end
 
       assert {:ok, %{setup_revision: 2}} = OwnerSetup.get(owner, org)
       profile = %{"name" => "Моя студия", "owner_kind" => "legal_entity"}
