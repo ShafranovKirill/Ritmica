@@ -897,6 +897,7 @@ defmodule RitmicaWeb.WorkplaceLive do
         reservation_rows: reservations,
         performers: performers,
         services: services,
+        setup_action: setup_action(actor, org),
         calendar_data: calendar && Map.put(calendar, :manualWindows, manual_events),
         feed_active?: org.role == :performer && CalendarFeed.active?(actor, org.id) == {:ok, true}
       )
@@ -947,10 +948,19 @@ defmodule RitmicaWeb.WorkplaceLive do
     end
   end
 
+  defp setup_action(actor, %{id: id, role: :owner, managed_schedule: true}) do
+    case Ritmica.Organizations.OwnerSetup.progress(actor, id) do
+      {:ok, %{next: action}} -> action
+      _ -> nil
+    end
+  end
+
+  defp setup_action(_, _), do: nil
+
   defp journal_services(actor, org, branch) do
     if Ritmica.Permissions.available?(org, :catalog),
       do: Catalog.branch_services(actor, org.id, branch.id),
-      else: {:ok, []}
+      else: Ritmica.Scheduling.Windows.journal_services(actor, org.id, branch.id)
   end
 
   defp journal_performers(actor, %{role: :performer} = org, branch),
@@ -1286,7 +1296,7 @@ defmodule RitmicaWeb.WorkplaceLive do
        %{
          openingHours: Ritmica.Organizations.Branch.opening_hours(branch),
          windowsMode: filters[:windows_mode],
-         editWindows: Ritmica.Scheduling.Windows.can_edit?(org),
+         editWindows: Ritmica.Scheduling.Windows.can_open?(org),
          branch: branch.id,
          day: Date.to_iso8601(day),
          view: view,
@@ -1304,6 +1314,25 @@ defmodule RitmicaWeb.WorkplaceLive do
                }
              }
            end),
+         scheduleSummary: %{
+           planned: interval_minutes(working_windows),
+           free: interval_minutes(windows),
+           outside:
+             for(
+               %{booking: b} <- standalone_rows(rows, groups),
+               b.status != :cancelled &&
+                 !Enum.any?(working_windows, fn w ->
+                   w.performer_id == b.performer_id && !DateTime.after?(w.from, b.starts_at) &&
+                     !DateTime.before?(w.to, b.ends_at)
+                 end),
+               do: %{
+                 id: b.id,
+                 label:
+                   local(b.starts_at, branch.time_zone, "%d.%m %H:%M") <>
+                     " · " <> (b.terms["service_name"] || "")
+               }
+             )
+         },
          workingWindows: Enum.map(working_windows, &calendar_window(&1, branch)),
          breaks: Enum.map(breaks, &calendar_break(&1, branch, org.role)),
          windows:
@@ -1314,7 +1343,8 @@ defmodule RitmicaWeb.WorkplaceLive do
              })
            end),
          events:
-           Enum.map(standalone_rows(rows, groups), fn %{booking: b, customer: c, performer: p} ->
+           Enum.map(standalone_rows(rows, groups), fn %{booking: b, customer: c, performer: p} =
+                                                        row ->
              status = row_status(b)
 
              %{
@@ -1331,6 +1361,8 @@ defmodule RitmicaWeb.WorkplaceLive do
                  start: calendar_time(b.starts_at, branch),
                  status: status,
                  customColor: b.editor_fields["color"],
+                 performerColor: p[:schedule_color],
+                 serviceColor: row[:service_color],
                  label: status_label(status),
                  customer: c.name,
                  service: b.terms["service_name"],
@@ -1408,6 +1440,9 @@ defmodule RitmicaWeb.WorkplaceLive do
       }
     }
   end
+
+  defp interval_minutes(rows),
+    do: div(Enum.sum(Enum.map(rows, &DateTime.diff(&1.to, &1.from, :second))), 60)
 
   defp calendar_window(window, branch) do
     %{

@@ -107,6 +107,9 @@
             </:action>
           </RitmicaWeb.AdminFields.page_header>
           <WeeklyList.list :if={@data.page == :list} data={@data} />
+          <.live_component :if={@data.page == :list && parse_day(@params["copy_day"]) && Ritmica.Scheduling.Windows.can_place_groups?(@data.org)}
+            module={RitmicaWeb.GroupsLive.CopyEditor} id={"copy-#{@revision}"} data={@data} actor={@actor}
+            day={parse_day(@params["copy_day"])} row={@params["copy_row"]} />
           <SeriesDates.list :if={@data.page == :series} data={@data} />
           <.live_component
             :if={@data.page == :series}

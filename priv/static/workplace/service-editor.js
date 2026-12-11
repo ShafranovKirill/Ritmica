@@ -2,6 +2,7 @@ export const serviceEditor = {
   mounted() {
     this.active = "main";
     this.setTab = (name, focus = false) => {
+      if (this.el.dataset.sections === "true") return;
       this.active = name;
       for (const tab of this.el.querySelectorAll("[data-service-tab]")) {
         const selected = tab.dataset.serviceTab === name;

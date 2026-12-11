@@ -35,10 +35,12 @@ defmodule RitmicaWeb.WindowEditor do
             -8..-4//1
           ),
         "kind" =>
-          if(assigns.params["kind"] == "group" or not Windows.can_edit?(assigns.org),
-            do: "group",
-            else: to_string(selected[:kind] || :open)
-          ),
+          cond do
+            selected[:kind] -> to_string(selected.kind)
+            assigns.params["kind"] == "closed" && Windows.can_edit?(assigns.org) -> "closed"
+            assigns.params["kind"] == "group" or not Windows.can_open?(assigns.org) -> "group"
+            true -> "open"
+          end,
         "services" =>
           Enum.map(
             selected[:services] || List.wrap(assigns.params["group_service"]),
@@ -104,7 +106,8 @@ defmodule RitmicaWeb.WindowEditor do
   end
 
   defp choose_type?(a) do
-    Windows.can_edit?(a.org) && RitmicaWeb.GroupsLive.enabled?(a.org) &&
+    Windows.can_open?(a.org) && a.params["kind"] != "closed" &&
+      RitmicaWeb.GroupsLive.enabled?(a.org) &&
       Windows.can_place_groups?(a.org) && is_nil(a.params["group_series"]) &&
       !Enum.any?(a.selection, & &1[:source_id])
   end
@@ -589,6 +592,8 @@ defmodule RitmicaWeb.WindowEditor do
       @plan -> gettext("Предпросмотр")
       @editing -> gettext("Изменить окна")
       @batch -> gettext("Добавить несколько окон")
+      @draft["kind"] == "closed" -> gettext("Техническое закрытие")
+      @draft["kind"] == "group" -> gettext("Групповое занятие")
       true -> gettext("Добавить окно")
     end} close_path={@close_path}>
       <form :if={is_nil(@plan)} id="window-editor-form" phx-mounted={@reviewed && Phoenix.LiveView.JS.focus(to: "#window-preview-trigger")} class="window-editor-form" phx-change="change" phx-submit="preview" phx-target={@myself}>

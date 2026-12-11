@@ -43,6 +43,10 @@ defmodule RitmicaWeb.Router do
       :staff_avatar
     )
 
+    get("/organizations/:org/report-exports/:id", WorkplaceController, :report_download,
+      log: false
+    )
+
     get("/organizations/:org/exports/:id", WorkplaceController, :download, log: false)
 
     get("/organizations/:org/network/:kind/export", WorkplaceController, :network_export,

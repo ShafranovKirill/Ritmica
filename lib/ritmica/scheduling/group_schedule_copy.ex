@@ -39,20 +39,26 @@ defmodule Ritmica.Scheduling.GroupScheduleCopy do
     end)
   end
 
-  defp review(
-         actor,
-         org,
-         id,
-         rows,
-         %Date.Range{first: first, last: last, step: 1} = range,
-         weekdays,
-         callback
-       )
-       when is_list(rows) and rows != [] and is_list(weekdays) and weekdays != [] do
+  defp selected_dates(%Date.Range{first: first, last: last, step: 1} = range, weekdays)
+       when is_list(weekdays) and weekdays != [] do
+    if Date.diff(last, first) in 0..727 && Enum.all?(weekdays, &(&1 in 1..7)),
+      do: {:ok, Enum.filter(range, &(Date.day_of_week(&1) in weekdays))},
+      else: {:error, :invalid_selection}
+  end
+
+  defp selected_dates(dates, []) when is_list(dates) and length(dates) in 1..104 do
+    if Enum.all?(dates, &is_struct(&1, Date)),
+      do: {:ok, dates |> Enum.uniq() |> Enum.sort(Date)},
+      else: {:error, :invalid_selection}
+  end
+
+  defp selected_dates(_, _), do: {:error, :invalid_selection}
+
+  defp review(actor, org, id, rows, selection, weekdays, callback)
+       when is_list(rows) and rows != [] do
     Access.run(actor, org, :edit_groups, fn member ->
       with {:ok, branch} <- Scope.branch(member, org, id),
-           true <- Date.diff(last, first) in 0..727 and Enum.all?(weekdays, &(&1 in 1..7)),
-           dates = Enum.filter(range, &(Date.day_of_week(&1) in weekdays)),
+           {:ok, dates} <- selected_dates(selection, weekdays),
            true <- (length(rows) * length(dates)) in 1..104,
            {:ok, items} <- build(branch, member, rows, dates),
            {:ok, entries} <- Windows.preview(actor, org, id, items) do

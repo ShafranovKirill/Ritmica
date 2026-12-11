@@ -18,13 +18,16 @@ defmodule RitmicaWeb.StudioLive.BranchSection do
   attr(:mode, :atom, required: true)
   def section(assigns), do: branch_section(assigns)
 
-  @profile_fields ~w(name address time_zone logo_data phone description opening_hours)
+  @profile_fields ~w(name address time_zone logo_data phone description opening_hours booking_visible landmarks directions map_url media)
+
+  defp profile_attrs(params),
+    do: params |> RitmicaWeb.PhotoGallery.decode("media") |> Map.take(@profile_fields)
 
   defp create_branch(actor, org, params),
-    do: Organizations.create_branch(actor, org, Map.take(params, @profile_fields))
+    do: Organizations.create_branch(actor, org, profile_attrs(params))
 
   defp save_profile(actor, org, branch, current_path, params) do
-    attrs = Map.take(params, @profile_fields)
+    attrs = profile_attrs(params)
 
     attrs =
       if Map.has_key?(params, "path") && params["path"] != current_path,

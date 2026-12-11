@@ -177,11 +177,13 @@ defmodule Ritmica.Organizations do
       %{organization_id: id} ->
         org = Repo.get!(Organization, id)
         membership = Access.visit_membership(actor, id)
+        profile = Repo.get(Ritmica.Organizations.OwnerSetup, id)
 
         {:ok,
          [
            Map.merge(
-             Map.take(org, [:id, :name, :slug, :role_policies, :enabled_blocks])
+             Map.take(org, [:id, :name, :slug, :mode, :role_policies, :enabled_blocks])
+             |> Map.put(:managed_schedule, profile != nil and not is_nil(profile.setup_owner_id))
              |> Map.put(:policy_admin, true),
              Map.take(membership, [
                :role,
@@ -218,6 +220,7 @@ defmodule Ritmica.Organizations do
           policy_admin: account.operator,
           setup_pending:
             profile.setup_owner_id == m.account_id and profile.setup_step in [:mode, :profile],
+          managed_schedule: not is_nil(profile.setup_owner_id),
           owner_setup: not is_nil(profile.setup_step),
           mode: o.mode,
           role: m.role,

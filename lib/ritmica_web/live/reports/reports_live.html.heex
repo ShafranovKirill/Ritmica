@@ -13,6 +13,14 @@
     <% %{section: section, branch: branch} = @data %>
     <RitmicaWeb.TodayDashboard.dashboard :if={section == :network_report} data={@data} actor={@actor} />
     <.filter_form :if={section != :network_report} branch={branch} section={section} data={@data} draft={@draft} params={@params} />
+    <.live_component :if={(section == :network_analytics || (section == :branch_report && @data.org.role == :admin)) && @data.org.mode == :pro && @data.content}
+      module={RitmicaWeb.ReportBoardEditor} id={"report-boards-#{@data.org.id}"} actor={@actor} org={@data.org.id}
+      branches={@data.branches} first={Date.from_iso8601!(@data.filters["starts_on"])} last={Date.from_iso8601!(@data.filters["ends_on"])}
+      filters={cond do
+        section == :branch_report -> %{"branch_ids" => [@data.branch.id]}
+        @params["branches"] -> %{"branch_ids" => selected_ids(@data, @params)}
+        true -> %{}
+      end} />
     <.staff_report :if={@data.content && section == :staff_analytics} data={@data} />
     <div :if={@data.content && section == :personal_stats} id="personal-statistics" class="report-metrics">
       <SaladUI.Card.card :for={{label, value} <- [

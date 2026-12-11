@@ -1,3 +1,4 @@
+import {photoGallery} from "./workplace/photo-gallery.js";
 import {journalFilterMenu} from "./workplace/journal-filter-menu.js";
 import {installActionConfirmations, moduleConfirmation} from "./workplace/confirmation.js";
 import {installPhoneFields, preparePhone} from "./workplace/phone-field.js";
@@ -195,6 +196,27 @@ if (csrf) {
           requestAnimationFrame(() => document.getElementById("staff-more")?.focus({preventScroll: true}));
         }
       },
+      SectionNavigation: {
+        mounted() {
+          this.form = this.el.closest("form");
+          this.mark = event => {
+            const buttons = Array.from(this.el.querySelectorAll("[aria-controls]"));
+            const selected = buttons.find(button => button.contains(event.target) ||
+              document.getElementById(button.getAttribute("aria-controls"))?.contains(event.target));
+            if (selected) this.active = selected.getAttribute("aria-controls");
+            for (const button of buttons) {
+              if (button.getAttribute("aria-controls") === this.active) button.setAttribute("aria-current", "location");
+              else button.removeAttribute("aria-current");
+            }
+          };
+          this.active = this.el.querySelector("[aria-controls]")?.getAttribute("aria-controls");
+          this.mark({target: this.el});
+          this.form.addEventListener("focusin", this.mark);
+        },
+        updated() { this.mark({target: document.activeElement}); },
+        destroyed() { this.form.removeEventListener("focusin", this.mark); }
+      },
+      PhotoGallery: photoGallery,
       ImageAttachment: {
         async mounted() {
           const {mountServicePhoto} = await import("./vendor/staff-description.js");

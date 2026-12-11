@@ -92,6 +92,88 @@ defmodule RitmicaWeb.AdminFields do
     """
   end
 
+  attr(:start_name, :string, required: true)
+  attr(:end_name, :string, required: true)
+  attr(:start_value, :any, required: true)
+  attr(:end_value, :any, required: true)
+  attr(:start_label, :string, required: true)
+  attr(:end_label, :string, required: true)
+  attr(:type, :string, default: "date")
+
+  def interval(assigns) do
+    ~H"""
+    <div class="branch-contact-grid">
+      <.field name={@start_name} type={@type} label={@start_label} value={@start_value} required />
+      <.field name={@end_name} type={@type} label={@end_label} value={@end_value} required />
+    </div>
+    """
+  end
+
+  attr(:label, :string, required: true)
+  attr(:danger, :boolean, default: false)
+  slot(:inner_block)
+
+  def save_bar(assigns) do
+    ~H"""
+    <footer class="form-save-bar">
+      {render_slot(@inner_block)}
+      <SaladUI.Button.button type="submit" variant={if @danger, do: "destructive", else: "default"}
+        class={["work-button", if(@danger, do: "work-danger", else: "work-primary")]} phx-disable-with={gettext("Сохраняем…")}>{@label}</SaladUI.Button.button>
+    </footer>
+    """
+  end
+
+  attr(:sections, :list, required: true)
+
+  def section_nav(assigns) do
+    ~H"""
+    <nav id={elem(hd(@sections), 0) <> "-navigation"} phx-hook="SectionNavigation" class="work-section-nav" aria-label={gettext("Разделы формы")}>
+      <SaladUI.Button.button :for={{id, label, error} <- @sections} type="button" variant="outline"
+        class="work-button work-outline" aria-controls={id} phx-click={Phoenix.LiveView.JS.focus(to: "#" <> id)}>
+        {label}<span :if={error}>{gettext(" · Проверьте поля")}</span>
+      </SaladUI.Button.button>
+    </nav>
+    """
+  end
+
+  attr(:id, :string, required: true)
+  attr(:value, :string, default: nil)
+  attr(:sample, :string, default: nil)
+  attr(:error, :string, default: nil)
+
+  attr(:name, :string, default: "schedule_color")
+  attr(:label, :string, default: nil)
+
+  def schedule_palette(assigns) do
+    colors = [
+      {gettext("По умолчанию"), ""},
+      {gettext("Синий"), "#5177a4"},
+      {gettext("Зелёный"), "#498269"},
+      {gettext("Охра"), "#aa7942"},
+      {gettext("Сиреневый"), "#896fa3"}
+    ]
+
+    custom =
+      assigns.value not in [nil, ""] && Enum.all?(colors, fn {_, hex} -> hex != assigns.value end)
+
+    colors = if custom, do: colors ++ [{assigns.value, assigns.value}], else: colors
+
+    assigns =
+      assign(assigns,
+        colors: colors,
+        color: if(Regex.match?(~r/\A#[a-fA-F0-9]{6}\z/, assigns.value || ""), do: assigns.value)
+      )
+
+    ~H"""
+    <div class="staff-editor-fields">
+      <.field name={@name} type="select" id={@id} label={@label || gettext("Цвет в журнале")} value={@value || ""} options={@colors} error={@error} />
+      <div class="schedule-color-sample" style={@color && "--sample-color: #{@color}"}>
+        <small>{gettext("Образец записи в журнале")}</small><strong>{@sample}</strong>
+      </div>
+    </div>
+    """
+  end
+
   def initials(name) do
     name
     |> String.split()

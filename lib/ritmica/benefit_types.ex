@@ -135,7 +135,8 @@ defmodule Ritmica.BenefitTypes do
     Payments.start_pass_sale(actor, org, key, customer, store, price, terms)
   end
 
-  defp deliver(%Type{kind: :certificate} = type, actor, org, key, customer, nil, nil) do
+  defp deliver(%Type{kind: :certificate} = type, actor, org, key, customer, payment, nil)
+       when payment in [nil, :cash] do
     fields =
       ~w(partial combine minimum_minor maximum_minor service_ids branch_ids restore_studio restore_timely restore_late restore_no_show)a
 
@@ -148,7 +149,13 @@ defmodule Ritmica.BenefitTypes do
         ids -> Map.merge(terms, %{branch_ids: ids, shared_catalog: true})
       end
 
-    Certificates.issue(actor, org, key, customer, type.nominal_minor, type.currency, terms)
+    case payment do
+      :cash ->
+        Certificates.sell(actor, org, key, customer, type.nominal_minor, type.currency, terms)
+
+      nil ->
+        Certificates.issue(actor, org, key, customer, type.nominal_minor, type.currency, terms)
+    end
   end
 
   defp deliver(_, _, _, _, _, _, _), do: {:error, :sale_unavailable}

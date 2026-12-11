@@ -381,12 +381,25 @@ defmodule RitmicaWeb.PublicPage do
         <ul :if={@branches != []}>
           <li :for={branch <- @branches}>
             {branch.name}
-            <p :if={branch.address}>{branch.address} · <a href={"https://yandex.ru/maps/?" <> URI.encode_query(%{text: branch.address})} target="_blank" rel="noopener noreferrer">{copy(@locale, "На карте", "View on map")}</a></p>
+            <p :if={branch.address}>{branch.address}</p>
+            <div :if={Map.get(branch, :description)}>{Phoenix.HTML.raw(Ritmica.Catalog.StaffDescription.html(branch.description))}</div>
+            <p :for={field <- [:landmarks, :directions]} :if={Map.get(branch, field)}>{Map.get(branch, field)}</p>
+            <a :if={map_link(branch)} href={map_link(branch)} target="_blank" rel="noopener noreferrer">{copy(@locale, "На карте", "View on map")}</a>
+            <img :for={photo <- Map.get(branch, :media) || []} src={photo["data"]} loading="lazy"
+              class="booking-location-photo" alt={if photo["purpose"] == "directions", do: copy(@locale, "Как пройти", "Directions"), else: branch.name} />
           </li>
         </ul>
       </dialog>
     </header>
     """
+  end
+
+  defp map_link(branch) do
+    cond do
+      Ritmica.Organizations.Branch.map_provider(Map.get(branch, :map_url)) -> branch.map_url
+      branch.address -> "https://yandex.ru/maps/?" <> URI.encode_query(%{text: branch.address})
+      true -> nil
+    end
   end
 
   attr(:content, :map, required: true)

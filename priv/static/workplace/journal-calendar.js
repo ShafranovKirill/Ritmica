@@ -203,14 +203,15 @@ export const journalCalendar = {
       const props = event.extendedProps;
       const [ruleColor, colorName] = color === "status" ? journalColors[props.status] :
         resourceColors[Number(props[color + "_id"]) % resourceColors.length];
-      const custom = /^#[0-9a-f]{6}$/i.test(props.customColor);
-      const backgroundColor = custom ? props.customColor : ruleColor;
+      const chosenColor = props.customColor || props[color + "Color"];
+      const custom = /^#[0-9a-f]{6}$/i.test(chosenColor);
+      const backgroundColor = custom ? chosenColor : ruleColor;
       return {
         ...event,
         backgroundColor: `color-mix(in srgb, ${backgroundColor} 18%, var(--surface))`,
         textColor: "var(--ink)",
         extendedProps: {...props, stripe: backgroundColor, end: event.end,
-          colorLabel: custom ? props.customColor : colorName + " — " + {status: t("по статусу визита"), service: t("по услуге"), performer: t("по сотруднику")}[color]}
+          colorLabel: custom ? chosenColor : colorName + " — " + {status: t("по статусу визита"), service: t("по услуге"), performer: t("по сотруднику")}[color]}
       };
     });
     const windows = data.windows.map(interval => ({

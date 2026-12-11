@@ -39,22 +39,34 @@ defmodule RitmicaWeb.FinanceLive.Issue do
       <RitmicaWeb.FilterBar.form :if={types != []} id="finance-issue-search" phx-change="search" phx-target={@myself}>
         <.field name="q" label={gettext("Поиск клиента по имени")} value={@search} maxlength="160" phx-debounce="250" />
       </RitmicaWeb.FilterBar.form>
-      <form :if={types != []} id="finance-issue" phx-change="draft" phx-submit="issue" phx-target={@myself} class="finance-form">
+      <form :if={types != []} id="finance-issue" phx-change="draft" phx-submit="issue" phx-target={@myself} class="finance-form finance-issue-grid">
+        <section class="admin-stack">
         <.field name="values[customer]" label={gettext("Клиент")} type="select" value={@draft["customer"]}
           options={[{gettext("Выберите клиента"), ""} | Enum.map(@people, &{&1.name, &1.id})]} required />
         <.field name="values[type]" label={gettext("Вид")} type="select" value={@draft["type"]}
           options={[{gettext("Выберите вид"), ""} | Enum.map(types, &{&1.name, &1.id})]} required />
         <p :if={selected_type} class="work-hint">{type_summary(selected_type)}</p>
-        <p :if={@mode == "sell"} class="work-hint">
+        </section>
+        <section class="admin-stack finance-issue-summary">
+        <p :if={@section == :certificates && @mode == "sell"}>{gettext("Оплата в кассу при продаже сертификата")}</p>
+        <strong :if={selected_type && @section == :certificates}>
+          {gettext("К оплате")} · {RitmicaWeb.AdminFields.booking_price(if(@mode == "sell", do: selected_type.nominal_minor, else: 0), selected_type.currency)}
+        </strong>
+        <p :if={@section == :passes && @mode == "sell"} class="work-hint">
           {gettext("Оплата поступит в активный магазин организации.")}
         </p>
         <.field :if={@mode == "sell" && @renewals != []} name="values[renewed_from]" label={gettext("Продлить абонемент")}
           type="select" value={@draft["renewed_from"]}
           options={[{gettext("Новая продажа"), ""} | Enum.map(@renewals, &renewal_option/1)]} />
-        <p :if={@mode == "sell"} class="work-hint">{gettext("Абонемент появится у клиента после подтверждения оплаты.")}</p>
+        <p :if={@section == :passes && @mode == "sell"} class="work-hint">{gettext("Абонемент появится у клиента после подтверждения оплаты.")}</p>
         <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Оформляем…")}>
-          {if @mode == "sell", do: gettext("Создать ссылку на оплату"), else: gettext("Выдать клиенту")}
+          {cond do
+            @mode != "sell" -> gettext("Выдать клиенту")
+            @section == :certificates -> gettext("Принять оплату и выдать сертификат")
+            true -> gettext("Создать ссылку на оплату")
+          end}
         </SaladUI.Button.button>
+        </section>
       </form>
       <.checkout_link :if={@result} checkout={@result} />
       <.link :if={@result} patch={path(@org, :payments, @branch, %{"detail" => @result.id, "op" => @key})}
@@ -93,7 +105,7 @@ defmodule RitmicaWeb.FinanceLive.Issue do
            type when is_integer(type) <- id(values["type"]),
            true <- Enum.any?(sale_types(types, section, mode), &(&1.id == type)),
            customer when is_integer(customer) <- id(values["customer"]),
-           true <- mode != "sell" or is_map(store),
+           true <- mode != "sell" or section == :certificates or is_map(store),
            true <-
              values["renewed_from"] in [nil, ""] or (mode == "sell" and is_integer(renewed_from)) do
         BenefitTypes.issue(
@@ -103,7 +115,7 @@ defmodule RitmicaWeb.FinanceLive.Issue do
           key,
           type,
           customer,
-          store && store.id,
+          if(mode == "sell" && section == :certificates, do: :cash, else: store && store.id),
           renewed_from
         )
       else
@@ -197,7 +209,8 @@ defmodule RitmicaWeb.FinanceLive.Issue do
     Enum.filter(types, fn t ->
       ((section == :passes and t.kind == :pass) or
          (section == :certificates and t.kind == :certificate)) and
-        (mode != "sell" or (t.kind == :pass and t.currency == "RUB" and is_integer(t.price_minor)))
+        (mode != "sell" or t.kind == :certificate or
+           (t.kind == :pass and t.currency == "RUB" and is_integer(t.price_minor)))
     end)
   end
 end

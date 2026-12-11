@@ -193,6 +193,39 @@ defmodule Ritmica.FinanceWorkplaceTest do
     assert {:error, {:redirect, %{to: "/admin"}}} = live(conn, path)
   end
 
+  test "cash sale posts once and a gift issues a separate certificate without a cash entry" do
+    alias Ritmica.{BenefitTypes, Organizations}
+    alias Ritmica.Payments.{CashEntry, Certificate}
+    alias RitmicaWeb.FinanceLive
+    s = studio("certificate-at-counter")
+    actor = s.owner.id
+    org = s.org.id
+    {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:payments, :passes_and_gift_cards])
+
+    {:ok, [type]} =
+      BenefitTypes.create(
+        actor,
+        org,
+        "type",
+        %{kind: :certificate, name: "Подарочный", currency: "RUB", nominal_minor: 150_000},
+        %{expires_on: nil, partial: true, combine: true}
+      )
+
+    conn = staff_conn(s.owner, "certificate-counter@example.test")
+
+    for mode <- ["sell", "issue"] do
+      {:ok, view, _} =
+        live(conn, FinanceLive.path(org, :certificates, s.branch.id, %{"new" => mode}))
+
+      sale = form(view, "#finance-issue", values: %{customer: s.customer.id, type: type})
+      assert render_submit(sale) =~ "Операция сохранена"
+      assert render_submit(sale) =~ "Операция сохранена"
+    end
+
+    assert Repo.aggregate(Certificate, :count) == 2
+    assert [%{amount_minor: 150_000}] = Repo.all(CashEntry)
+  end
+
   test "finance sheets apply benefits, accept the balance and review a receipt and idempotent refund" do
     alias Ritmica.{BenefitTypes, Bookings, Organizations, Payments, Registries, Repo}
     alias Ritmica.Payments.{CashEntry, Receipt, Refund}

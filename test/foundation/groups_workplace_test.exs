@@ -14,6 +14,61 @@ defmodule Ritmica.GroupsWorkplaceTest do
 
   setup do: capture_workplace_mail()
 
+  for scope <- [:row, :day] do
+    @scope scope
+    test "copy #{@scope} through the weekly timetable keeps clients in their original session" do
+      s = studio("weekly-copy-#{@scope}")
+      person = performer(s)
+      shift(s, person)
+      {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [:group_classes])
+      Repo.update!(Ecto.Changeset.change(s.service, service_type: "group", capacity: 4))
+
+      %{sessions: [first, _]} =
+        series(s, person, [moment(s, ~T[10:00:00]), moment(s, ~T[12:00:00])])
+
+      {:ok, [booking_id]} =
+        Ritmica.Bookings.book(s.owner.id, s.org.id, "source", s.customer.id, [
+          %{branch_id: s.branch.id, session_id: first.id}
+        ])
+
+      target = Date.add(s.day, 7)
+      path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/groups?day=#{s.day}"
+      conn = staff_conn(s.owner, "weekly-#{@scope}@example.test")
+      {:ok, view, _} = live(conn, path)
+      trigger = if @scope == :row, do: "#copy-row-#{first.id}", else: "#copy-day-#{s.day}"
+      render_click(element(view, trigger))
+
+      count =
+        if @scope == :row do
+          for day <- [target, Date.add(target, 14)] do
+            render_change(form(view, "#group-copy form"), %{
+              "selection" => "dates",
+              "date" => to_string(day)
+            })
+
+            render_click(element(view, "#group-copy [phx-click=add-date]"))
+          end
+
+          render_submit(form(view, "#group-copy form"), %{"selection" => "dates"})
+          2
+        else
+          render_submit(form(view, "#group-copy form"), %{
+            "first" => to_string(target),
+            "last" => to_string(target),
+            "weekdays" => [to_string(Date.day_of_week(target))]
+          })
+
+          2
+        end
+
+      assert render(view) =~ "Занятий к созданию: #{count}"
+      render_click(element(view, "#group-copy [phx-click=confirm]"))
+      assert Repo.aggregate(Ritmica.Scheduling.Session, :count) == count + 2
+      assert Repo.aggregate(Ritmica.Scheduling.Booking, :count) == 1
+      assert Repo.get!(Ritmica.Scheduling.Booking, booking_id).session_id == first.id
+    end
+  end
+
   test "rolling back the navigation keeps the original date editor and honors saved closures" do
     previous = Application.fetch_env!(:ritmica, :journal_windows_ui)
     Application.put_env(:ritmica, :journal_windows_ui, false)

@@ -42,6 +42,14 @@
 
         <section :if={@branch && !@error} id="work-journal">
           <% params = journal_params(assigns) %>
+          <div :if={@setup_action in [:create_staff, :create_category, :create_service, :open_window, :set_schedule, :preview_booking]} class="admin-actions">
+            <.link :if={@setup_action == :create_staff} class="work-inline-link" navigate={RitmicaWeb.NetworkWorkspace.path(@organization.id, :team, @branch.id, %{"add_performer" => "1"})}>{gettext("Добавить первого сотрудника")}</.link>
+            <.link :if={@setup_action == :create_category} class="work-inline-link" navigate={RitmicaWeb.NetworkWorkspace.path(@organization.id, "services/categories", @branch.id, %{"add_category" => "1"})}>{gettext("Создать первую категорию")}</.link>
+            <.link :if={@setup_action == :create_service} class="work-inline-link" navigate={RitmicaWeb.NetworkWorkspace.path(@organization.id, :services, @branch.id, %{"add_service" => "1"})}>{gettext("Добавить первую услугу")}</.link>
+            <.link :if={@setup_action == :open_window} class="work-inline-link" patch={journal_path(@organization.id,@branch.id, Map.merge(params,%{"mode" => "windows","window" => "1"}))}>{gettext("Открыть первое время для записи")}</.link>
+            <.link :if={@setup_action == :set_schedule} class="work-inline-link" navigate={"/admin/organizations/#{@organization.id}/branches/#{@branch.id}/work-schedule?date=#{@day}"}>{gettext("Настроить смены")}</.link>
+            <.link :if={@setup_action == :preview_booking} class="work-inline-link" navigate={RitmicaWeb.PublicationLive.path(@organization.id)}>{gettext("Проверить онлайн-запись")}</.link>
+          </div>
           <RitmicaWeb.WorkplaceControls.toast :if={@journal_result} id={"journal-result-#{@result_token}"} class="journal-save-result" kind="success" close_event="dismiss-journal-result" close_token={@result_token}
             data-visit-id={if is_tuple(@journal_result), do: elem(@journal_result, 1)}>
             <span>{case @journal_result do
@@ -59,9 +67,9 @@
             <nav :if={RitmicaWeb.JournalPaths.windows_enabled?()} class="journal-modes" aria-label={gettext("Режим расписания")}>
               <SaladUI.ToggleGroup.toggle_group class="schedule-segments" value={if @windows_mode, do: "windows", else: "bookings"}>
               <.link class="journal-mode" aria-current={if !@windows_mode, do: "page"} data-confirm={if @window_selection != [], do: gettext("Отбросить выбранные окна и перейти к записям?")}
-                patch={journal_path(@organization.id,@branch.id,params |> Map.put("view",params["return_view"] || @view) |> Map.drop(~w(mode return_view window_service window_form)))}>{gettext("Записи")}</.link>
+                patch={journal_path(@organization.id,@branch.id,params |> Map.put("view",params["return_view"] || @view) |> Map.drop(~w(mode return_view window_service window_form)))}>{if Ritmica.Scheduling.Windows.calculated?(@organization), do: gettext("Факт"), else: gettext("Записи")}</.link>
               <.link class="journal-mode" aria-current={if @windows_mode, do: "page"}
-                patch={journal_path(@organization.id,@branch.id,Map.merge(params,%{"mode"=>"windows","return_view"=>params["return_view"] || @view}))}>{gettext("Окна")}</.link>
+                patch={journal_path(@organization.id,@branch.id,Map.merge(params,%{"mode"=>"windows","return_view"=>params["return_view"] || @view}))}>{if Ritmica.Scheduling.Windows.calculated?(@organization), do: gettext("План"), else: gettext("Окна")}</.link>
               </SaladUI.ToggleGroup.toggle_group>
             </nav>
             <h1 class="work-sr-only" id="journal-heading" tabindex="-1">{journal_title(@organization.role)}</h1>
@@ -171,11 +179,14 @@
             <div class="journal-topline-end">
               <div :if={@windows_mode && !@window_selecting && active_performers != [] && (Ritmica.Scheduling.Windows.can_edit?(@organization) || (RitmicaWeb.GroupsLive.enabled?(@organization) && Ritmica.Scheduling.Windows.can_place_groups?(@organization)))} class="window-create">
                 <SaladUI.Button.button id="window-open" type="button" class="work-button work-primary" aria-controls="window-create-menu" {%{popovertarget: "window-create-menu"}}>
-                  {gettext("Добавить окно")} <.journal_icon name="chevron-down" />
+                  {if Ritmica.Scheduling.Windows.calculated?(@organization), do: gettext("Действия с планом"), else: gettext("Добавить окно")} <.journal_icon name="chevron-down" />
                 </SaladUI.Button.button>
                 <SaladUI.Menu.menu id="window-create-menu" class="journal-action-menu" popover="auto" role="group" aria-label={gettext("Добавить окно")}>
-                  <SaladUI.Button.button variant="outline" type="button" class="journal-action" phx-click="window-new" {%{popovertarget: "window-create-menu", popovertargetaction: "hide"}}>{gettext("Одно окно")}</SaladUI.Button.button>
-                  <SaladUI.Button.button :if={Ritmica.Scheduling.Windows.can_edit?(@organization)} variant="outline" type="button" class="journal-action" phx-click="window-select" {%{popovertarget: "window-create-menu", popovertargetaction: "hide"}}>{gettext("Несколько окон")}</SaladUI.Button.button>
+                  <.link :if={Ritmica.Scheduling.Windows.calculated?(@organization) && Ritmica.Permissions.available?(@organization, :edit_schedule)} class="journal-action" navigate={"/admin/organizations/#{@organization.id}/branches/#{@branch.id}/work-schedule?#{URI.encode_query(%{"date" => @day, "journal" => URI.encode_query(Map.take(params, RitmicaWeb.JournalPaths.filter_keys()))})}"}>{gettext("Редактировать смену")}</.link>
+                  <.link :if={Ritmica.Scheduling.Windows.can_edit?(@organization)} class="journal-action" patch={journal_path(@organization.id,@branch.id,Map.merge(params,%{"window"=>"1","kind"=>"closed"}))}>{gettext("Техническое закрытие")}</.link>
+                  <.link :if={Ritmica.Scheduling.Windows.calculated?(@organization) && RitmicaWeb.GroupsLive.enabled?(@organization) && Ritmica.Scheduling.Windows.can_place_groups?(@organization)} class="journal-action" patch={journal_path(@organization.id,@branch.id,Map.merge(params,%{"window"=>"1","kind"=>"group"}))}>{gettext("Групповое занятие")}</.link>
+                  <SaladUI.Button.button :if={!Ritmica.Scheduling.Windows.calculated?(@organization)} variant="outline" type="button" class="journal-action" phx-click="window-new" {%{popovertarget: "window-create-menu", popovertargetaction: "hide"}}>{gettext("Одно окно")}</SaladUI.Button.button>
+                  <SaladUI.Button.button :if={Ritmica.Scheduling.Windows.can_open?(@organization)} variant="outline" type="button" class="journal-action" phx-click="window-select" {%{popovertarget: "window-create-menu", popovertargetaction: "hide"}}>{gettext("Несколько окон")}</SaladUI.Button.button>
                 </SaladUI.Menu.menu>
               </div>
               <SaladUI.Button.button :if={!@windows_mode && Ritmica.Permissions.available?(@organization, :book)} id="journal-new-booking" type="button" data-new-booking class="work-button work-primary"
@@ -378,6 +389,16 @@
                 target={"#sidebar-staff-#{@organization.id}-#{@branch.id}-actions"} />
             <% end %>
           <% end %>
+          <.link :if={@windows_mode && OperationsLive.window_post_available?(@organization)} navigate={OperationsLive.path(@organization.id, :waitlist, @branch.id, %{"journal" => URI.encode_query(params)})} class="work-inline-link">{gettext("Лист ожидания")}</.link>
+          <RitmicaWeb.Disclosure.section :if={Ritmica.Scheduling.Windows.calculated?(@organization) && @calendar_data && @view != "list"}
+            id="schedule-summary" class="work-card admin-card">
+            <:title>{if @windows_mode, do: gettext("Смены и исключения"), else: gettext("Занятость и записи вне плана")}</:title>
+            <% summary = @calendar_data.scheduleSummary %>
+            <p>{gettext("По плану %{plan} мин · Занято %{busy} мин · Свободно %{free} мин", plan: summary.planned, busy: summary.planned - summary.free, free: summary.free)}</p>
+            <ul :if={@windows_mode}><li :for={w <- @calendar_data.workingWindows}>{Enum.find_value(@performers, "", &(to_string(&1.id) == w.resourceId && &1.name))} · {String.slice(w.start, 0, 10)} · {String.slice(w.start, 11, 5)}–{String.slice(w.end, 11, 5)}</li></ul>
+            <p :if={!@windows_mode && summary.outside == []}>{gettext("Записей вне плана нет.")}</p>
+            <ul :if={!@windows_mode}><li :for={item <- summary.outside}><.link class="work-inline-link" patch={visit_path(@organization.id, item.id, params)}>{item.label}</.link></li></ul>
+          </RitmicaWeb.Disclosure.section>
           <.results :if={!@windows_mode} org={@organization} rows={@rows} group_rows={@group_rows} reservation_rows={@reservation_rows} filtered?={map_size(@filters) > 0} view={@view}
             organization_id={@organization.id} branch_id={@branch.id} time_zone={@branch.time_zone} params={params} />
         </section>

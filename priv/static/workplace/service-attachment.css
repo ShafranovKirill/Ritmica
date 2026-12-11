@@ -45,3 +45,32 @@
   .branch-hours-row { grid-template-columns:1fr auto; }
   .branch-hours-times { grid-column:1/-1; }
 }
+
+.work-section-nav { display:flex; flex-wrap:wrap; gap:.5rem; align-items:flex-start; }
+.branch-profile-fields [tabindex="-1"]:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+@media (min-width: 900px) {
+  .branch-profile-fields { display:grid; grid-template-columns:minmax(8rem, 11rem) minmax(0, 1fr); align-items:start; }
+  .branch-profile-fields .work-section-nav { position:sticky; top:1rem; flex-direction:column; }
+}
+
+.schedule-color-sample { display:grid; border-inline-start:.35rem solid var(--sample-color,var(--border)); background:var(--hover); border-radius:.4rem; padding:.5rem 1rem; align-content:center; }
+
+.photo-gallery-row { display:flex; gap:1rem; align-items:center; padding:.5rem; }
+.photo-gallery-row img { max-width:6rem; height:4rem; object-fit:contain; }
+.gallery-upload:focus-within { outline:2px solid var(--focus); }
+
+@media (min-width:1000px) {
+  .catalog-workspace { display:grid; grid-template-columns:minmax(13rem, 18rem) minmax(0,1fr); align-items:start; gap:1.5rem; }
+  .catalog-workspace > form { display:grid; align-content:start; }
+  .catalog-workspace > :nth-child(n+3) { grid-column:2; }
+}
+
+.form-save-bar { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:1rem; }
+.work-section-nav [aria-current="location"] { background:var(--hover); font-weight:700; text-decoration:underline; }
+.service-editor[data-sections="true"] section:focus-visible { outline:2px solid var(--focus); }
+@media (min-width:900px) {
+  .studio-create-dialog:has(.service-editor[data-sections="true"]), .studio-create-dialog:has(.branch-profile-fields) { width:min(64rem, calc(100vw - 3rem)); }
+  .service-editor[data-sections="true"] { display:grid; grid-template-columns:11rem minmax(0,1fr); align-items:start; }
+  .service-editor[data-sections="true"] .work-section-nav { position:sticky; top:0; grid-column:1; grid-row:1/span 4; flex-direction:column; }
+  .service-editor[data-sections="true"] > :not(.work-section-nav) { grid-column:2; }
+}

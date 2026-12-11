@@ -303,6 +303,30 @@ defmodule RitmicaWeb.WorkplaceController do
     end
   end
 
+  def report_download(conn, %{"org" => raw, "id" => id}) do
+    conn = put_resp_header(conn, "cache-control", "no-store")
+
+    with {:ok, session} <- Workplace.authenticate(get_session(conn, "workplace_staff"), "staff"),
+         {:ok, org} <- download_id(raw),
+         {:ok, file} <- Ritmica.Reports.Exports.download(session.account_id, org, id) do
+      send_download(conn, {:binary, file.bytes},
+        filename: file.name,
+        content_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      )
+    else
+      {:error, :unauthenticated} ->
+        redirect(conn, to: "/admin/sign-in")
+
+      {:error, :pending} ->
+        conn
+        |> put_status(:accepted)
+        |> text(gettext("Файл ещё готовится. Обновите страницу через минуту."))
+
+      _ ->
+        conn |> put_status(:not_found) |> text(gettext("Файл недоступен."))
+    end
+  end
+
   def download(conn, %{"org" => raw_org, "id" => raw_id}) do
     with {:ok, session} <- Workplace.authenticate(get_session(conn, "workplace_staff"), "staff"),
          {:ok, org} <- download_id(raw_org),

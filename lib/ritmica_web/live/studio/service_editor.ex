@@ -88,6 +88,9 @@ defmodule RitmicaWeb.StudioLive.ServiceEditor do
 
   def attributes(params) do
     params
+    |> RitmicaWeb.PhotoGallery.decode("gallery")
+    |> booking_policy()
+    |> collection_fields()
     |> convert_duration()
     |> convert_price("price_min", "price_min_minor")
     |> convert_price("price_max", "price_max_minor")
@@ -97,6 +100,29 @@ defmodule RitmicaWeb.StudioLive.ServiceEditor do
     |> maybe_clear(params["service_type"] == "individual", "capacity")
     |> description()
   end
+
+  defp collection_fields(params) do
+    Enum.reduce(["payment_modes", "pass_type_ids"], params, fn key, acc ->
+      case acc[key] do
+        values when is_list(values) -> Map.put(acc, key, Enum.reject(values, &(&1 == "")))
+        _ -> acc
+      end
+    end)
+  end
+
+  defp booking_policy(%{"booking_policy" => policy} = params) when is_map(policy) do
+    policy =
+      for {key, value} <- policy, value != "", into: %{} do
+        case is_binary(value) && Integer.parse(value) do
+          {number, ""} -> {key, number}
+          _ -> {key, :invalid}
+        end
+      end
+
+    Map.put(params, "booking_policy", policy)
+  end
+
+  defp booking_policy(params), do: params
 
   defp convert_duration(%{"duration_hours" => h, "duration_part" => m} = p) do
     minutes =
@@ -182,6 +208,15 @@ defmodule RitmicaWeb.StudioLive.ServiceEditor do
 
   defp amount(nil), do: ""
   defp amount(n), do: "#{div(n, 100)},#{String.pad_leading(to_string(rem(n, 100)), 2, "0")}"
+
+  @online_fields ~w(preparation schedule_color gallery public_name public_name_en public_description public_description_html payment_modes active_pass_only pass_type_ids prepayment_required pass_required)
+  @extra_fields ~w(receipt_name reminder_interval auto_redeem)
+  defp section_error?("main", errors),
+    do: map_size(Map.drop(errors, @online_fields ++ @extra_fields)) > 0
+
+  defp section_error?("online", errors), do: Enum.any?(@online_fields, &errors[&1])
+  defp section_error?("extra", errors), do: Enum.any?(@extra_fields, &errors[&1])
+
   defp enabled?(v), do: v in [true, "true"]
   defp duration_options(values, unit), do: Enum.map(values, &{"#{&1} #{unit}", &1})
 

@@ -46,6 +46,12 @@
         <p :if={@error} class="work-alert" role="alert">{error_message(@error)}</p>
         <.link :if={!@org} navigate="/admin" class="work-inline-link">{gettext("В рабочий кабинет")}</.link>
         <section :if={@result} id="network-register-results" class="work-card admin-card admin-stack">
+          <nav :if={@kind == :customers} class="admin-actions" aria-label={gettext("Применённые фильтры")}>
+            <.link :for={{key,label} <- [{"customer_name",gettext("Имя")},{"customer_phone",gettext("Телефон")},{"location",gettext("Филиал")}]}
+              :if={@filters[key]} patch={remove_filter(assigns,key)} class="work-button work-outline">
+              {label} · {if key == "location", do: Enum.find_value(@branches, @filters[key], &(to_string(&1.id) == @filters[key] && &1.name)), else: @filters[key]} ×
+            </.link>
+          </nav>
           <div class="report-heading">
             <p id="network-register-count" role="status">{gettext("Найдено: %{count}", count: @result.total)}</p>
             <.link :if={@kind != :customer_history && @result.total in 1..NetworkRecords.export_limit()} href={export_path(assigns)} class="work-button work-outline" id="network-register-export">
@@ -58,8 +64,12 @@
             <table class="network-register-table" style={if @kind == :customers, do: "--columns:4", else: "--columns:6"} role="table">
               <thead role="rowgroup"><tr role="row">
                 <th scope="col" role="columnheader">{gettext("Филиал")}</th>
-                <th scope="col" role="columnheader">{gettext("Клиент")}</th>
-                <th :if={@kind == :customers} scope="col" role="columnheader">{gettext("Телефон")}</th>
+                <th scope="col" role="columnheader">{gettext("Клиент")}
+                  <.column_filter :if={@kind == :customers} field="customer_name" label={gettext("Поиск по имени")} filters={@filters} />
+                </th>
+                <th :if={@kind == :customers} scope="col" role="columnheader">{gettext("Телефон")}
+                  <.column_filter field="customer_phone" label={gettext("Поиск по телефону")} filters={@filters} />
+                </th>
                 <th :if={visit_rows?(@kind)} scope="col" role="columnheader">{gettext("Услуга")}</th>
                 <th :if={visit_rows?(@kind)} scope="col" role="columnheader">{gettext("Дата и время")}</th>
                 <th :if={visit_rows?(@kind)} scope="col" role="columnheader">{gettext("Статус")}</th>

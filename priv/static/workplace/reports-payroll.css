@@ -104,3 +104,13 @@
   .today-table td[data-label]::before { content:attr(data-label); color:var(--muted); }
   .today-table td:last-child { padding-top:.35rem; }
 }
+
+@media (min-width:900px) {
+  .report-board-grid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:1rem; }
+  .report-board-grid > * { grid-column:span 6; }
+  .report-board-grid > [data-width="1/2"] { grid-column:span 3; }
+  .report-board-grid > [data-width="1/3"] { grid-column:span 2; }
+  .report-board-grid > [data-width="2/3"] { grid-column:span 4; }
+}
+.report-trend-row { display:grid; grid-template-columns:auto minmax(2rem,1fr) auto; align-items:center; gap:.75rem; }
+.report-trend-row meter { width:100%; }

@@ -17,6 +17,10 @@ defmodule RitmicaWeb.FinanceLive.Ledger do
              Map.merge(period, %{
                direction: if(params["sort"] == "newest", do: :desc, else: :asc),
                after_id: id(params["after"]) || 0,
+               customer_id: identifier(params["customer"]),
+               actor_id: identifier(params["actor"]),
+               status: RitmicaWeb.FinanceLive.status(params["status"]),
+               refund: %{"refund" => true, "charge" => false}[params["operation"]],
                source: %{"cash" => :cash, "online" => :online}[params["source"]]
              })
            ) do
@@ -39,6 +43,9 @@ defmodule RitmicaWeb.FinanceLive.Ledger do
       end
     end
   end
+
+  defp identifier(value) when value in [nil, ""], do: nil
+  defp identifier(value), do: id(value) || :invalid
 
   defp detail(_, _, _, _, nil), do: nil
 

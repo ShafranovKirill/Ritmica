@@ -163,10 +163,11 @@ defmodule RitmicaWeb.WorkScheduleLive do
          anchor: anchor,
          view: view,
          filters: filters(params),
+         journal_return: journal_return(org_id, branch_id, params["journal"]),
          query:
            Map.take(
              params,
-             ~w(date month view staff position specialization)
+             ~w(date month view staff position specialization journal)
            )
        }}
     else
@@ -174,6 +175,16 @@ defmodule RitmicaWeb.WorkScheduleLive do
       _ -> {:error, :forbidden}
     end
   end
+
+  defp journal_return(org, branch, query) when is_binary(query) and byte_size(query) <= 4096,
+    do:
+      RitmicaWeb.JournalPaths.journal_path(
+        org,
+        branch,
+        Map.take(URI.decode_query(query), RitmicaWeb.JournalPaths.filter_keys())
+      )
+
+  defp journal_return(_, _, _), do: nil
 
   defp parse_date(raw, fallback) when is_binary(raw) do
     case Date.from_iso8601(raw) do
@@ -247,7 +258,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
 
   defp path(data, params) do
     query =
-      params
+      Map.merge(Map.take(data.query, ["journal"]), params)
       |> Enum.reject(fn {_key, value} -> value in [nil, "", []] end)
       |> Enum.map(fn {key, value} ->
         {key, if(is_list(value), do: Enum.join(value, ","), else: value)}
@@ -348,6 +359,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
           <main class="work-main work-schedule-main">
             <p :if={@error} class="work-alert work-alert-error" role="alert">{@error}</p>
             <div :if={@data} class="schedule-content">
+              <.link :if={@data.journal_return} navigate={@data.journal_return} class="work-inline-link">{gettext("Вернуться в журнал")}</.link>
               <div id="schedule-controls" class="schedule-controls" phx-hook="ScheduleControls">
                 <div id="schedule-period" class="work-schedule-toolbar">
                   <.link patch={period_path(@data, -1)} class="schedule-period-arrow" aria-label={if(@data.view == "week", do: gettext("Предыдущая неделя"), else: gettext("Предыдущий месяц"))}>‹</.link>

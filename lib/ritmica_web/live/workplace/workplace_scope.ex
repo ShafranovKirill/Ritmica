@@ -9,10 +9,13 @@ defmodule RitmicaWeb.WorkplaceScope do
       %{id: id, setup_pending: true} ->
         "/admin/organizations/#{id}"
 
+      %{mode: :master, owner_setup: true} = org ->
+        owner_entry_path(actor, org)
+
       %{id: id, owner_setup: true} = org ->
         case Ritmica.Organizations.OwnerSetup.progress(actor, id) do
           {:ok, %{next: :create_branch}} ->
-            "/admin/organizations/#{id}"
+            RitmicaWeb.StudioLive.network_path(id, nil, %{"add_branch" => "1"})
 
           {:ok, %{next: action}}
           when action in [:create_staff, :create_category, :create_service] ->

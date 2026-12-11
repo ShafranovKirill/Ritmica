@@ -21,6 +21,25 @@ defmodule Ritmica.Scheduling.Windows do
         if(Permissions.own_only?(member), do: :edit_own_windows, else: :edit_schedule)
       )
 
+  def calculated?(%{managed_schedule: true, mode: :pro}), do: true
+  def calculated?(_), do: false
+
+  def can_open?(member), do: can_edit?(member) and not calculated?(member)
+
+  def journal_services(actor, org, branch_id) do
+    Access.run(actor, org, :journal, fn member ->
+      with {:ok, branch} <- Scope.branch(member, org, branch_id) do
+        offers = Offers.for_service(branch, nil, :any, member)
+
+        services =
+          for o <- Enum.uniq_by(offers, & &1.service_id),
+              do: %{id: o.service_id, name: o.service_name, service_type: o.service_type}
+
+        {:ok, Enum.sort_by(services, & &1.name)}
+      end
+    end)
+  end
+
   def can_place_groups?(member),
     do:
       member.role in [:owner, :admin] and not Permissions.own_only?(member) and

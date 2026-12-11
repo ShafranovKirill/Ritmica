@@ -178,6 +178,8 @@ defmodule Ritmica.Scheduling.Journal do
               on: c.id == b.customer_id and c.organization_id == b.organization_id,
               join: p in Performer,
               on: p.id == coalesce(s.performer_id, b.performer_id),
+              left_join: service in Ritmica.Catalog.Service,
+              on: service.id == b.service_id and service.organization_id == b.organization_id,
               order_by: [b.starts_at, b.id],
               select:
                 {b,
@@ -187,16 +189,22 @@ defmodule Ritmica.Scheduling.Journal do
                    phone: c.phone,
                    branch_id: c.branch_id,
                    card?: c.id in subquery(visible_customers)
-                 }, %{id: p.id, name: p.name}}
+                 },
+                 %{
+                   id: p.id,
+                   name: p.name,
+                   schedule_color: fragment("to_jsonb(?) ->> 'schedule_color'", p)
+                 }, fragment("to_jsonb(?) ->> 'schedule_color'", service)}
             ),
             opts
           )
-          |> Enum.map(fn {booking, customer, performer} ->
+          |> Enum.map(fn {booking, customer, performer, service_color} ->
             customer = if contacts?, do: customer, else: Map.delete(customer, :phone)
 
             %{
               booking: booking,
               editor_color: booking.editor_fields["color"],
+              service_color: service_color,
               customer: customer,
               performer: performer,
               colors: %{

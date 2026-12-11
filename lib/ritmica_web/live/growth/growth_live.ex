@@ -43,7 +43,7 @@ defmodule RitmicaWeb.GrowthLive do
       {gettext("Неявка"), "no_show"}
     ]
 
-  @criteria ~w(name branch_id category_id stage)
+  @criteria ~w(name branch_id category_id stage tag last_visit_from last_visit_until pass_status turnover_min turnover_max currency)
 
   def stages, do: localized_stages()
   def goals, do: localized_goals()
@@ -394,8 +394,38 @@ defmodule RitmicaWeb.GrowthLive do
     do: path(data.org.id, data.section, data.branch && data.branch.id, query)
 
   defp criteria(params) do
-    Map.take(params, @criteria)
-    |> nonempty()
+    with {:ok, turnover} <- turnover_filter(params) do
+      criteria =
+        Map.take(params, @criteria -- ~w(turnover_min turnover_max currency)) |> nonempty()
+
+      parse_criteria(Map.merge(criteria, turnover))
+    end
+  end
+
+  defp turnover_filter(params) do
+    case {params["turnover_min"], params["turnover_max"]} do
+      {lo, hi} when lo in [nil, ""] and hi in [nil, ""] ->
+        {:ok, %{}}
+
+      {lo, hi} ->
+        with lo when is_integer(lo) <- AdminFields.amount_minor(lo),
+             hi when is_integer(hi) and hi >= lo <- AdminFields.amount_minor(hi) do
+          {:ok,
+           %{
+             "turnover" => %{
+               "currency" => params["currency"],
+               "min_minor" => lo,
+               "max_minor" => hi
+             }
+           }}
+        else
+          _ -> {:error, :invalid_input}
+        end
+    end
+  end
+
+  defp parse_criteria(criteria) do
+    criteria
     |> Enum.reduce_while({:ok, %{}}, fn
       {key, raw}, {:ok, acc} when key in ["category_id", "branch_id"] ->
         if value = id(raw),

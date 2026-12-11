@@ -1,16 +1,35 @@
 <div class="branch-profile-fields admin-stack">
   <% key = if @branch, do: @branch.id, else: "new" %>
-  <SaladUI.Card.card class="work-card branch-settings-card">
-    <h3>{gettext("Основные сведения")}</h3>
+  <% sections = [
+    {"branch-main-#{key}", gettext("Основное"), !!(@errors["name"] || @errors["phone"])},
+    {"branch-location-#{key}", gettext("Адрес и время"), Enum.any?(~w(address time_zone map_url landmarks directions opening_hours), &@errors[&1])},
+    {"branch-photos-#{key}", gettext("Описание и фото"), !!(@errors["logo_data"] || @errors["description"] || @errors["media"])}
+  ] %>
+  <RitmicaWeb.AdminFields.section_nav sections={sections} />
+  <div class="admin-stack">
+  <SaladUI.Card.card id={"branch-main-#{key}"} tabindex="-1" class="work-card branch-settings-card">
+    <h3>{gettext("Основное")}</h3>
     <div class="branch-contact-grid">
       <.field name="name" label={gettext("Название")} value={value(@values, @branch, "name")}
         required maxlength="160" error={@errors["name"]} />
+      <.field name="phone" type="tel" label={gettext("Телефон филиала")}
+        value={value(@values, @branch, "phone")} error={@errors["phone"]} />
+      <.field type="select" id={"branch-visible-#{key}"} name="booking_visible" label={gettext("Видимость в онлайн-записи")}
+        value={to_string(Map.get(@values, "booking_visible", is_nil(@branch) || @branch.booking_visible))}
+        options={[{gettext("Доступен клиентам"), "true"}, {gettext("Скрыт от клиентов"), "false"}]}
+        hint_id={"branch-visible-hint-#{key}"} />
+      <p class="work-hint" id={"branch-visible-hint-#{key}"}>{gettext("В скрытый филиал нельзя записаться через сайт или виджет.")}</p>
+    </div>
+  </SaladUI.Card.card>
+  <SaladUI.Card.card id={"branch-location-#{key}"} tabindex="-1" class="work-card branch-settings-card">
+    <h3>{gettext("Адрес и время")}</h3>
+    <div class="branch-contact-grid">
+      <.field :for={{field, label} <- [{"landmarks", gettext("Ориентиры")}, {"directions", gettext("Как пройти")}, {"map_url", gettext("Ссылка на карту")}]} name={field} label={label} value={value(@values, @branch, field)} error={@errors[field]} />
       <.live_component module={RitmicaWeb.AddressField} id={"branch-address-#{key}"} name="address"
         value={value(@values, @branch, "address")} error={@errors["address"]} token={@context.token} purpose={Map.get(@context, :purpose, "staff")} org={@context.org} />
       <.live_component module={RitmicaWeb.TimeZoneField} id={"branch-zone-#{key}"}
         value={value(@values, @branch, "time_zone") || @default_zone} error={@errors["time_zone"]} />
-      <.field name="phone" type="tel" label={gettext("Телефон филиала")}
-        value={value(@values, @branch, "phone")} error={@errors["phone"]} />
+
     </div>
   </SaladUI.Card.card>
   <% hours = @values["opening_hours"] || Branch.opening_hours(@branch || %Branch{}) %>
@@ -31,8 +50,8 @@
       <span :if={row["enabled"] != "true"} class="work-hint">{gettext("Выходной")}</span>
     </div>
   </RitmicaWeb.Disclosure.section>
-  <RitmicaWeb.Disclosure.section id={"branch-presentation-#{key}"} class="work-card branch-settings-card" open={!!(@errors["logo_data"] || @errors["description"])}>
-    <:title><strong>{gettext("Логотип и описание")}</strong></:title>
+  <SaladUI.Card.card id={"branch-photos-#{key}"} tabindex="-1" class="work-card branch-settings-card">
+    <h3>{gettext("Описание и фото")}</h3>
     <div class="admin-stack">
       <div class="work-field">
         <span>{gettext("Логотип")}</span>
@@ -47,6 +66,7 @@
         </div>
         <RitmicaWeb.WorkplaceControls.field_error :if={@errors["logo_data"]}>{@errors["logo_data"]}</RitmicaWeb.WorkplaceControls.field_error>
       </div>
+      <RitmicaWeb.PhotoGallery.gallery id={"branch-gallery-#{key}"} name="media" photos={(@branch && @branch.media) || []} error={@errors["media"]} />
       <div id={"branch-description-#{key}"} phx-hook="StaffDescription" phx-update="ignore"
         class="staff-rich-editor" data-label={gettext("Описание")} data-toolbar={gettext("Форматирование текста")}>
         <strong>{gettext("Описание")}</strong>
@@ -55,5 +75,9 @@
       </div>
       <RitmicaWeb.WorkplaceControls.field_error :if={@errors["description"]}>{@errors["description"]}</RitmicaWeb.WorkplaceControls.field_error>
     </div>
-  </RitmicaWeb.Disclosure.section>
+  </SaladUI.Card.card>
+    <p class="work-hint" aria-live="polite">
+      {value(@values, @branch, "name")} · {value(@values, @branch, "address")} · {value(@values, @branch, "time_zone") || @default_zone || "Europe/Moscow"}
+    </p>
+  </div>
 </div>

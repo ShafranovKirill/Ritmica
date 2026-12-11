@@ -299,7 +299,7 @@ defmodule RitmicaWeb.FinanceLive do
   defp command("filters", values, %{assigns: %{data: data, live_action: :finance}} = socket) do
     params =
       values
-      |> Map.take(~w(from until status customer source sort))
+      |> Map.take(~w(from until status customer actor operation source sort))
       |> Map.reject(fn {_, v} -> v == "" end)
       |> RitmicaWeb.PeriodFilters.preserve_clear(values, "from", "until")
 
@@ -562,8 +562,19 @@ defmodule RitmicaWeb.FinanceLive do
   def kind(:pass), do: gettext("Абонемент")
   def kind(:certificate), do: gettext("Сертификат")
 
+  defp cash_filter_label("source", "cash"), do: gettext("Касса")
+  defp cash_filter_label("source", "online"), do: gettext("Онлайн")
+  defp cash_filter_label("operation", "refund"), do: gettext("Возврат")
+  defp cash_filter_label("operation", "charge"), do: gettext("Приход")
+  defp cash_filter_label("status", value), do: label(status(value))
+  defp cash_filter_label(_, value), do: value
+
   defp params_for(params),
-    do: Map.take(params, ~w(from until all_dates status customer source after sort kind))
+    do:
+      Map.take(
+        params,
+        ~w(from until all_dates status customer actor operation source after sort kind)
+      )
 
   defp towards(data, params, extra \\ %{})
 
@@ -661,6 +672,7 @@ defmodule RitmicaWeb.FinanceLive do
   defp sheet_title(:types, %{"kind" => "pass"}), do: gettext("Создать абонемент")
   defp sheet_title(:types, _), do: gettext("Новый вид")
   defp sheet_title(_, %{"new" => "issue"}), do: gettext("Выдать клиенту")
+  defp sheet_title(:certificates, %{"new" => "sell"}), do: gettext("Продать сертификат")
   defp sheet_title(_, %{"new" => "sell"}), do: gettext("Продать абонемент")
 
   defp sheet_title(:payments, params),

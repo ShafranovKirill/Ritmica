@@ -50,6 +50,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
       values = %{
         "name" => input.name,
         "position" => person && person.position,
+        "schedule_color" => person && person.schedule_color,
         "public_description" => person && person.public_description,
         "role" => if(role, do: to_string(Permissions.profile(role)), else: "none"),
         "access_method" => "invite",
@@ -152,6 +153,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
           "profile_id" => target,
           "name" => if(person, do: person.name, else: a.name),
           "position" => person && person.position,
+          "schedule_color" => person && person.schedule_color,
           "public_description" => person && person.public_description,
           "branch_ids" => Enum.map(assigned, &to_string/1)
         })
@@ -180,7 +182,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
       socket.assigns.values,
       Map.take(
         params,
-        ~w(name position public_description role access_method email scope branch_ids grant_ids profile_id)
+        ~w(name position schedule_color public_description role access_method email scope branch_ids grant_ids profile_id)
       )
     )
   end
@@ -213,7 +215,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
 
   defp persist(a, values, branches, password) do
     %{actor: actor, org: org} = a.context
-    attrs = Map.take(values, ["name", "position", "public_description"])
+    attrs = Map.take(values, ["name", "position", "public_description", "schedule_color"])
     attrs = if a.photo, do: Map.put(attrs, "photo_data", a.photo), else: attrs
 
     Access.run_locked(actor, org, :manage, "FOR NO KEY UPDATE", fn _ ->
@@ -262,6 +264,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
          false
        )
        when not is_nil(member) and position in [nil, ""] and not is_map_key(attrs, "photo_data") and
+              :erlang.map_get("schedule_color", attrs) in [nil, ""] and
               biography in [nil, ""],
        do: {:ok, nil}
 
@@ -433,6 +436,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
         <.field name="name" label={gettext("Имя сотрудника")} value={@values["name"]} required maxlength="160" error={@errors["name"]}/>
         <.field name="position" label={gettext("Должность")} value={@values["position"]} maxlength="160" error={@errors["position"]}/>
       </div>
+      <AdminFields.schedule_palette id={@id <> "-color"} value={@values["schedule_color"]} sample={@values["name"]} error={@errors["schedule_color"]} />
       <div id={@id <> "-description-" <> to_string(@person && @person.id)} phx-hook="StaffDescription" phx-update="ignore" class="staff-rich-editor" data-label={gettext("Описание для онлайн-записи")} data-toolbar={gettext("Форматирование текста")}>
         <strong>{gettext("Описание для онлайн-записи")}</strong>
         <input type="hidden" name="public_description" value={@values["public_description"]} />
