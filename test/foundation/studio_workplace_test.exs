@@ -1361,6 +1361,25 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert has_element?(directory, ~s(main nav a[href="#{root}/branches#{query}"]))
 
+    assert {:ok, history, _} =
+             directory
+             |> element("#branch-settings-tabs a", "Служебное")
+             |> render_click()
+             |> follow_redirect(owner_conn)
+
+    assert has_element?(history, "h1", "История операций")
+    assert has_element?(history, "#audit-filter")
+    refute has_element?(history, "#work-sidebar-nav", "Операции")
+
+    assert {:ok, directory, _} =
+             history
+             |> element("#branch-settings-tabs a", "Основные")
+             |> render_click()
+             |> follow_redirect(owner_conn)
+
+    assert {:ok, restricted, _} = live(admin_conn, root <> "/service" <> query)
+    refute has_element?(restricted, "#audit-filter")
+
     refute has_element?(directory, ~s(main nav a[href*="/team/roles"]))
 
     for {section, title} <- [{"team", "Сотрудники"}] do

@@ -126,7 +126,42 @@ defmodule Ritmica.JournalLiveTest do
     assert has_element?(view, ".journal-save-result", "Это время уже открыто")
     assert has_element?(view, "#journal-calendar[data-calendar*='#{start}']")
 
-    assert {:ok, [_one]} =
+    assert {:ok, [original]} =
+             Ritmica.Scheduling.Windows.list(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               Date.range(s.day, s.day),
+               [person.id]
+             )
+
+    open_existing = fn id ->
+      render_click(view, "window-existing", %{"id" => to_string(id), "scope" => "one"})
+    end
+
+    open_existing.(original.id)
+    assert has_element?(view, "#window-editor", "Изменить окно")
+
+    view |> form("#window-editor-form") |> render_submit(%{"w" => %{"end" => "15:45"}})
+    view |> element("#window-editor [phx-click=apply]") |> render_click()
+
+    assert {:ok, [changed]} =
+             Ritmica.Scheduling.Windows.list(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               Date.range(s.day, s.day),
+               [person.id]
+             )
+
+    assert DateTime.compare(changed.ends_at, moment(s, ~T[15:45:00])) == :eq
+
+    refute has_element?(view, "#window-editor")
+    open_existing.(changed.id)
+    view |> element("#window-editor [phx-click=remove]") |> render_click()
+    refute has_element?(view, "#window-editor")
+
+    assert {:ok, []} =
              Ritmica.Scheduling.Windows.list(
                s.owner.id,
                s.org.id,
@@ -233,23 +268,31 @@ defmodule Ritmica.JournalLiveTest do
     journal = JournalPaths.journal_path(s.org.id, s.branch.id, params)
     assert {:ok, view, _} = live(conn, journal)
 
-    assert {:ok, waiting, _} =
-             view
-             |> element(".journal-operations a", "Лист ожидания")
-             |> render_click()
-             |> follow_redirect(conn)
+    refute has_element?(view, "#work-sidebar-nav a[href*='/operations/waitlist']")
 
-    render_change(form(waiting, "#wait-customer-search"), %{"query" => "Клиент"})
+    view |> element("#journal-waitlist") |> render_click()
+    assert has_element?(view, "#journal-waitlist-dialog")
+    render_change(form(view, "#wait-customer-search"), %{"query" => s.customer.name})
 
-    assert has_element?(
-             waiting,
-             ~s(.admin-page-heading a[href="#{journal}"]),
-             "Вернуться в расписание"
-           )
+    view
+    |> form("#wait-entry-form", %{
+      "customer_id" => to_string(s.customer.id),
+      "service_id" => to_string(s.service.id),
+      "from_date" => to_string(s.day),
+      "to_date" => to_string(s.day)
+    })
+    |> render_submit()
 
-    assert {:ok, view, _} = live(conn, journal)
+    assert has_element?(view, "#journal-waitlist-dialog", "Запрос добавлен.")
+    view |> element("#journal-waitlist-dialog a", "Подобрать время") |> render_click()
+    assert has_element?(view, "#journal-waitlist-dialog #find-entry-slots")
+    view |> element("#find-entry-slots") |> render_submit(%{"day" => to_string(s.day)})
+    assert has_element?(view, "#journal-waitlist-dialog")
+    view |> element("#journal-waitlist-dialog [data-group-close]") |> render_click()
+    assert_patch(view, journal)
+    refute has_element?(view, "#journal-waitlist-dialog")
 
-    refute has_element?(view, ".journal-operations a", "Свободные окна")
+    refute has_element?(view, ".journal-topline a", "Свободные окна")
 
     refute has_element?(view, "#work-sidebar-nav a[href*='/operations/windows']")
     refute has_element?(view, "#work-sidebar-nav a[href*='/online-booking']")
@@ -273,7 +316,7 @@ defmodule Ritmica.JournalLiveTest do
     upcoming = JournalPaths.journal_path(s.org.id, s.branch.id, %{params | "day" => s.day})
     assert {:ok, future, _} = live(conn, upcoming)
 
-    refute has_element?(future, ".journal-operations a", "Свободные окна")
+    refute has_element?(future, ".journal-topline a", "Свободные окна")
 
     assert {:ok, available, _} =
              live(

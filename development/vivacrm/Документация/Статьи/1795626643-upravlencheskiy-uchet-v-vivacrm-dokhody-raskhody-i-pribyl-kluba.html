@@ -1,0 +1,499 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><style>body{max-width:54rem;margin:2rem auto;font:18px/1.5 system-ui}img{max-width:100%;height:auto}</style><h1>Управленческий учёт в vivaCRM: доходы, расходы и прибыль клуба</h1><a href="https://help.vivacrm.ru/hc/userhelp/articles/1795626643-upravlencheskiy-uchet-v-vivacrm-dokhody-raskhody-i-pribyl-kluba">Источник VivaCRM</a><div class="prose dark:prose-invert max-w-none break-words prose-headings:font-620 prose-p:font-420 prose-li:font-420 prose-blockquote:font-420 prose-td:font-420 prose-a:text-n-portal prose-a:no-underline hover:prose-a:underline [&amp;_li&gt;p]:m-0 [&amp;_.tableWrapper]:overflow-x-auto [&amp;_.tableWrapper]:mb-4 [&amp;_.tableWrapper]:rounded-lg [&amp;_.tableWrapper]:border [&amp;_.tableWrapper]:border-solid [&amp;_.tableWrapper]:border-n-weak [&amp;_table]:!my-0 [&amp;_table]:!min-w-full [&amp;_table]:!border-separate [&amp;_table]:!border-spacing-0 [&amp;_th]:!bg-n-slate-2 [&amp;_th]:!text-n-slate-12 [&amp;_th]:!font-semibold [&amp;_th]:!text-start [&amp;_th]:!px-3 [&amp;_th]:!py-2 [&amp;_th]:!border-0 [&amp;_th]:!border-b [&amp;_th]:!border-solid [&amp;_th]:!border-n-weak [&amp;_td]:!text-n-slate-11 [&amp;_td]:!align-top [&amp;_td]:!text-start [&amp;_td]:!px-3 [&amp;_td]:!py-2 [&amp;_td]:!border-0 [&amp;_td]:!border-b [&amp;_td]:!border-solid [&amp;_td]:!border-n-weak [&amp;_th:not(:last-child)]:!border-e [&amp;_td:not(:last-child)]:!border-e [&amp;_tr:last-child_td]:!border-b-0" id="cw-article-content">
+<p>Касса знает, сколько клуб заработал. Но аренда, коммуналка, реклама, бухгалтер и сервисы обычно оплачиваются с расчётного счёта, мимо кассы. Без них непонятно, сколько клуб на самом деле оставляет себе.</p>
+<p><span class="article-param">Управленческий учёт</span> — это таблица таких денег по месяцам. Вы один раз вносите аренду «каждый месяц», раз в месяц дописываете коммуналку, а остальное система подтягивает сама: изъятия из кассы по статьям и зарплату из расчёта зарплат. Затраты потом вычитаются из оборота в аналитике, и вы видите прибыль.</p>
+<div class="article-cards"><div class="article-card"><div class="article-card__body"><p>Меню <span class="article-param">Управление</span> → <span class="article-param">Маркетинг и финансы</span> → <span class="article-param">Управленческий учёт</span>.</p>
+</div></div><div class="article-card"><div class="article-card__body"><p>Сотрудники с правом <span class="article-param">Затраты</span> в должности.</p>
+</div></div><div class="article-card"><div class="article-card__body"><p>Изъятия из кассы по статьям и зарплату из расчёта зарплат.</p>
+</div></div></div>
+<p>В праве <span class="article-param">Затраты</span> две галочки:</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Галочка</th>
+<th>Что даёт</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Смотреть затраты и прибыль</td>
+<td>Открыть раздел и графики прибыли в аналитике</td>
+</tr>
+<tr>
+<td>Вносить затраты и размечать статьи</td>
+<td>Добавлять, менять и удалять записи, статьи, контрагентов</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Если сотрудник привязан только к части локаций, он видит и вносит затраты только по ним. <span class="article-param">Общие затраты сети</span> ему недоступны, контрагентов он только смотрит.</p>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Здесь не нужно дублировать то, что прошло через кассу. Изъятие из кассы на «Хозтовары» уже попадёт в таблицу само, если у статьи указана группа затрат.</p>
+</div>
+</div>
+<h2>Как устроена таблица «По месяцам»</h2>
+<p>Это главный экран раздела. Ниже — пример студии йоги, где за полгода внесены аренда, субаренда, коммуналка, реклама и взнос собственника.</p>
+<p><img alt="Таблица «По месяцам» по студии йоги" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/83abc3b9-f5e8-4833-abda-a41dd80441e3"/></p>
+<ol>
+<li>
+<p><strong>Вкладки.</strong> <span class="article-param">По месяцам</span> — сводная таблица. <span class="article-param">Внесённые затраты</span> — список всех записей. <span class="article-param">Статьи</span> и <span class="article-param">Контрагенты</span> — справочники.</p>
+</li>
+<li>
+<p><strong>Период.</strong> По умолчанию — последние 6 месяцев, можно выбрать до 24.</p>
+</li>
+<li>
+<p><strong>Место.</strong> Конкретная локация или <span class="article-param">Общие затраты сети</span> (о них — ниже).</p>
+</li>
+<li>
+<p><strong>Поступление по договору</strong> — быстро внести приход от контрагента: субаренда, займ, инвестиция.</p>
+</li>
+<li>
+<p><strong>Внести</strong> — новая запись расхода или прихода.</p>
+</li>
+<li>
+<p><strong>Подсказка-напоминание:</strong> изъятия и внесения в кассу по статьям учёта уже учтены, руками их не вносим.</p>
+</li>
+<li>
+<p><strong>Строка статьи.</strong> Под суммой мелким шрифтом — контрагент и договор, если они указаны. Зелёная сумма со знаком «+» — приход.</p>
+</li>
+<li>
+<p><strong>Итоги:</strong> <span class="article-param">Итого расходы</span>, <span class="article-param">Итого приходы</span> и <span class="article-param">Разница</span> между ними по каждому месяцу и за весь период.</p>
+</li>
+</ol>
+<p>Строки сгруппированы: сначала идёт группа затрат (<span class="article-param">Аренда помещений</span>, <span class="article-param">Коммунальные услуги</span>, <span class="article-param">Маркетинг и реклама</span> и т. д.) с суммой по группе, под ней — статьи этой группы.</p>
+<p><strong>Как читать цифры в ячейке:</strong></p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Что видно</th>
+<th>Что это значит</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>120 000 ₽</td>
+<td>Расход, внесённый вручную</td>
+</tr>
+<tr>
+<td>+18 000 ₽ (зелёным)</td>
+<td>Приход: субаренда, займ, взнос собственника</td>
+</tr>
+<tr>
+<td>серым «из кассы 3 500 ₽»</td>
+<td>Изъятия из кассы по этой статье — подтянулись сами</td>
+</tr>
+<tr>
+<td>ООО «БЦ Северный»</td>
+<td>Контрагент записи</td>
+</tr>
+<tr>
+<td>перечёркнутая сумма</td>
+<td>Ручная зарплата за месяц, по которому уже пришёл расчёт зарплат — в итог не входит</td>
+</tr>
+<tr>
+<td>—</td>
+<td>В этом месяце по статье ничего нет</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>Клик по ячейке.</strong> Если в ячейке одна запись — откроется её редактирование. Если пусто или записей несколько — откроется новая запись, где уже выбраны статья, место и месяц.</p>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>В этой таблице только деньги вне продаж: затраты и прочие приходы. Выручки здесь нет. Прибыль (выручка минус затраты) смотрите в аналитике, блок <span class="article-param">Расходы и доходы</span> — см. раздел «Откуда берутся цифры».</p>
+</div>
+</div>
+<h3>Общие затраты сети</h3>
+<p>Если у вас несколько локаций, часть расходов не относится ни к одной: CRM, бухгалтер на аутсорсе, сайт, управляющий. Их вносите в место <span class="article-param">Общие затраты сети</span>.</p>
+<ul>
+<li>
+<p><span class="article-param">Общие затраты сети</span> — это <strong>не сумма</strong> по локациям, а отдельная «корзина».</p>
+</li>
+<li>
+<p>По локациям они не распределяются: в таблице студии йоги строки «CRM и бухгалтерия» будут пустыми, хотя в сети там 15 000 ₽ в месяц.</p>
+</li>
+<li>
+<p>Чтобы увидеть полную картину сети, смотрите и локации, и <span class="article-param">Общие затраты сети</span>.</p>
+</li>
+</ul>
+<h2>Откуда берутся цифры</h2>
+<p>В таблицу деньги попадают тремя путями. Два из них работают сами.</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Источник</th>
+<th>Как попадает</th>
+<th>Что делать вам</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Изъятия и внесения в кассу</td>
+<td>Сами, если у статьи кассы выбрана группа затрат</td>
+<td>Ничего. Просто выбирайте статью при изъятии</td>
+</tr>
+<tr>
+<td>Зарплата</td>
+<td>Сама, из Расчёт зарплат, раз в сутки ночью, за закрытые месяцы</td>
+<td>Настроить шаблоны зарплат</td>
+</tr>
+<tr>
+<td>Всё остальное: аренда, коммуналка, реклама, займы</td>
+<td>Вручную, кнопкой <strong>Внести</strong></td>
+<td>Вносить раз в месяц или один раз «каждый месяц»</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="article-tabs" data-article-tabs="">
+<div class="article-tabs__nav" role="tablist"><button class="article-tabs__tab is-active" data-tab-index="0" type="button">Вкладка 1</button><button class="article-tabs__tab" data-tab-index="1" type="button">Вкладка 2</button></div>
+<div class="article-tabs__panel" data-tab-panel="0"><p>Администратор берёт из кассы 3 500 ₽ на хозтовары и при изъятии выбирает статью «Хозтовары». Если у этой статьи стоит группа <span class="article-param">Расходники и хозтовары</span>, сумма сама появится в таблице серой строкой «из кассы 3 500 ₽». Вносить её второй раз не нужно — иначе она посчитается дважды.</p>
+<p>Если статья кассы не затрата (например, «Инкассация» — деньги просто уехали в банк), поставьте ей группу <span class="article-param">Не затрата</span>. Тогда в таблицу она не попадёт.</p>
+</div><div class="article-tabs__panel" data-tab-panel="1" hidden=""><p>Если в клубе настроен <span class="article-param">Расчёт зарплат</span>, внизу таблицы появляется строка <span class="article-param">Зарплата из расчёта зарплат</span>. Она заполняется ночью и только за прошедшие месяцы: текущий месяц ещё не закрыт, поэтому там пусто.</p>
+<p>Можно вносить зарплату и руками, по статье группы <span class="article-param">Зарплата и налоги на ФОТ</span>. Но когда за этот месяц придёт расчёт, ручная сумма станет перечёркнутой с подсказкой «Внесено вручную, но за этот месяц зарплату прислал расчёт зарплат — в итог не входит». Так зарплата не задвоится.</p>
+</div>
+</div>
+<h3>Где увидеть прибыль</h3>
+<p>Прибыль считается в разделе <span class="article-param">Аналитика</span>, раздел <span class="article-param">Деньги</span>, график <span class="article-param">Расходы и доходы</span>. Если его нет на экране, добавьте кнопкой <strong>Добавить график</strong>. Формула простая:</p>
+<div class="article-callout article-callout--success" data-callout-type="success">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p><strong>Прибыль = оборот + прочие приходы − затраты</strong></p>
+</div>
+</div>
+<ul>
+<li>
+<p><strong>Оборот</strong> — продажи из кассы, их вносить не надо.</p>
+</li>
+<li>
+<p><strong>Прочие приходы</strong> — зелёные суммы из этой таблицы: субаренда, проценты банка.</p>
+</li>
+<li>
+<p><strong>Затраты</strong> — всё из таблицы: ручные, из кассы и зарплата.</p>
+</li>
+<li>
+<p>Группа <span class="article-param">Финансирование</span> (займы, инвестиции, взносы собственника) в прибыль <strong>не идёт</strong>. Взнос 300 000 ₽ на ремонт — это не заработок клуба. В «Итого» таблицы учёта он при этом виден, чтобы сходились деньги.</p>
+</li>
+<li>
+<p>Если за месяц не внесено ни одной ручной затраты, прибыль за этот месяц не показывается. Иначе месяц без аренды выглядел бы сверхприбыльным.</p>
+</li>
+</ul>
+<div class="article-callout article-callout--tip" data-callout-type="tip">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Оборот по кассе 260 000 ₽. Затраты по таблице: аренда 120 000 + коммуналка 13 800 + реклама 25 000 = 158 800 ₽. Субаренда +18 000 ₽.</p>
+<p>Прибыль = 260 000 + 18 000 − 158 800 = <strong>119 200 ₽</strong> (без зарплаты; когда закроется ноябрь, расчёт зарплат добавит её сам).</p>
+</div>
+</div>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Расходы на рекламу из кабинетов (Яндекс Директ, VK Реклама) в эту таблицу не попадают. Они нужны только для отчёта <span class="article-param">Окупаемость рекламы</span>. Если хотите видеть рекламу в прибыли — вносите сумму пополнения кабинета в статью группы <span class="article-param">Маркетинг и реклама</span>.</p>
+</div>
+</div>
+<h2>Как внести расход или приход</h2>
+<p>Нажмите <strong>Внести</strong> в шапке или кликните по пустой ячейке таблицы. На скрине — аренда 120 000 ₽ в месяц.</p>
+<p><img alt="Окно «Новая затрата»: аренда каждый месяц" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/bbd55083-669d-4833-9f84-905fe00ffb4a"/></p>
+<p><strong>Блок «Что и где»</strong></p>
+<ol>
+<li>
+<p><span class="article-param">Статья</span> — на что потратили. В списке только статьи с группой затрат. Нет нужной — внизу списка есть <strong>Создать статью</strong>, она сразу подставится в форму.</p>
+</li>
+<li>
+<p><span class="article-param">Сторона</span> — <span class="article-param">Расход</span> или <span class="article-param">Приход</span>. Зависит от типа статьи: у статьи только для расхода приход выбрать нельзя (подсказка «Тип статьи не допускает»).</p>
+</li>
+<li>
+<p><span class="article-param">Где</span> — локация или <span class="article-param">Общие затраты сети</span>.</p>
+</li>
+<li>
+<p><span class="article-param">Контрагент</span> и <span class="article-param">Договор</span> — необязательно. Нужны, чтобы потом видеть, кому платите и по какому договору.</p>
+</li>
+</ol>
+<p><strong>Блок «Сумма и месяцы»</strong></p>
+<ol>
+<li>
+<p><span class="article-param">Сумма</span> в рублях. Для <span class="article-param">Каждый месяц</span> — сумма за один месяц.</p>
+</li>
+<li>
+<p><span class="article-param">Разово</span> или <span class="article-param">Каждый месяц</span>. Разово — для коммуналки, ремонта, закупки. Каждый месяц — для аренды, связи, подписок: сумма сама появляется в каждом новом месяце.</p>
+</li>
+<li>
+<p><span class="article-param">По какой месяц</span> — можно оставить пустым («Пока не отмените»). Когда договор закончится, откройте запись и поставьте последний месяц.</p>
+</li>
+<li>
+<p><span class="article-param">С какого месяца</span> (для разовой — просто <span class="article-param">Месяц</span>). Можно выбрать прошлый месяц, если вносите задним числом.</p>
+</li>
+</ol>
+<p><span class="article-param">Комментарий</span> — для себя: «договор аренды до конца 2027», «включили отопление».</p>
+<h3>Как изменить сумму ежемесячной записи</h3>
+<p>Арендодатель поднял цену с 120 000 до 130 000 ₽ с января. Откройте запись (кликом по ячейке или <strong>Изменить</strong> во вкладке <span class="article-param">Внесённые затраты</span>), поменяйте сумму и выберите, куда её применить:</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Вариант</th>
+<th>Что станет с цифрами</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Новая сумма с месяца + январь</td>
+<td>Июнь–декабрь останутся по 120 000 ₽, с января — 130 000 ₽. Это правильный вариант для повышения цены</td>
+</tr>
+<tr>
+<td>Во всех месяцах</td>
+<td>Все месяцы с июня станут по 130 000 ₽. Подходит, если вы сразу ошиблись в сумме</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3>Удаление</h3>
+<div class="article-callout article-callout--danger" data-callout-type="danger">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Удалить запись можно во вкладке <span class="article-param">Внесённые затраты</span>. Если запись ежемесячная, она исчезнет из <strong>всех</strong> месяцев, включая прошедшие. Если аренда просто закончилась — не удаляйте, а поставьте <span class="article-param">По какой месяц</span>.</p>
+</div>
+</div>
+<h3>Вкладка «Внесённые затраты»</h3>
+<p>Все ручные записи списком: статья и группа, локация, сторона, контрагент с договором, сумма в месяц, период («Разово · ноябрь 2026», «Каждый месяц с июня 2026»), кто и когда внёс, комментарий. Удобно, чтобы проверить, кто и что внёс, и найти задвоенную запись.</p>
+<p><img alt="Вкладка «Внесённые затраты»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/eea9cd39-fd44-48a4-90d7-fbfa810801ab"/></p>
+<h2>Статьи, контрагенты и договоры</h2>
+<h3>Статьи</h3>
+<p>Статьи учёта — это <strong>те же самые</strong> статьи, что администратор выбирает при изъятии из кассы. Список один: завели статью здесь — она появилась и в кассе, и наоборот.</p>
+<p><img alt="Вкладка «Статьи»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/00f49eb1-44cb-4ac4-adb6-18e8ea064d4f"/></p>
+<p>У статьи три настройки:</p>
+<ul>
+<li>
+<p><span class="article-param">Тип</span>: <span class="article-param">Расход</span>, <span class="article-param">Приход</span> или <span class="article-param">Приход и расход</span>. «Субаренде» и «Займу» нужен тип с приходом, иначе в форме нельзя будет выбрать <span class="article-param">Приход</span>.</p>
+</li>
+<li>
+<p><span class="article-param">Группа затрат</span> — в какую строку таблицы попадёт статья. Или <span class="article-param">Не затрата — например, инкассация</span>, тогда статья живёт только в кассе.</p>
+</li>
+<li>
+<p><span class="article-param">Где действует</span> — вся сеть или только часть локаций.</p>
+</li>
+</ul>
+<p>Группы затрат заданы заранее, свои добавить нельзя:</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Группа</th>
+<th>Примеры статей</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Аренда помещений</td>
+<td>Аренда зала, склад, субаренда (приход)</td>
+</tr>
+<tr>
+<td>Коммунальные услуги</td>
+<td>Свет, вода, отопление, вывоз мусора</td>
+</tr>
+<tr>
+<td>Зарплата и налоги на ФОТ</td>
+<td>Налоги с зарплаты, премии не из расчёта</td>
+</tr>
+<tr>
+<td>Маркетинг и реклама</td>
+<td>Таргет, Директ, листовки, блогеры</td>
+</tr>
+<tr>
+<td>Расходники и хозтовары</td>
+<td>Полотенца, бытовая химия, вода</td>
+</tr>
+<tr>
+<td>Ремонт и обслуживание</td>
+<td>Ремонт тренажёров, уборка, кондиционеры</td>
+</tr>
+<tr>
+<td>Связь, софт и сервисы</td>
+<td>CRM, интернет, телефония, бухгалтер на аутсорсе</td>
+</tr>
+<tr>
+<td>Банк, эквайринг и налоги</td>
+<td>Комиссии банка, эквайринг, УСН</td>
+</tr>
+<tr>
+<td>Прочее</td>
+<td>Всё, что не подошло</td>
+</tr>
+<tr>
+<td>Финансирование (инвестиции, займы, взносы собственника)</td>
+<td>Займ, возврат займа, взнос собственника. В прибыль не идёт</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Есть ещё группа <span class="article-param">Себестоимость товаров</span>, но её выбрать нельзя: система считает её сама.</p>
+<h3>Контрагенты и договоры</h3>
+<p>Контрагент — тот, с кем клуб работает вне кассы: арендодатель, банк, инвестор, собственник, поставщик. Корпоративных клиентов сюда заводить не нужно: их оплаты уже в обороте.</p>
+<p><img alt="Вкладка «Контрагенты»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/6aff1ee6-5e10-4104-b3b1-03502d87268c"/></p>
+<ol>
+<li>
+<p><strong>Новый контрагент</strong> — название, ИНН и комментарий.</p>
+</li>
+<li>
+<p><strong>Добавить договор</strong> — номер, название и дата подписания.</p>
+</li>
+<li>
+<p><strong>Записи</strong> — все суммы, внесённые по этому договору.</p>
+</li>
+</ol>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Сам по себе он денег в таблицу не добавляет и не напоминает о платежах. Деньги по договору вносятся обычной записью: через <strong>Поступление по договору</strong> или <strong>Внести</strong> с выбранным договором.</p>
+</div>
+</div>
+<p>Карточка договора показывает, что именно проходит по нему:</p>
+<p><img alt="Карточка договора №5" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/2193ec80-3682-45df-930c-8c0fa7bf5d5c"/></p>
+<p><strong>Удаление.</strong> Удалите контрагента — его договоры удалятся вместе с ним. Внесённые суммы при этом не пропадут, и имя в них останется.</p>
+<h2>Рецепты</h2>
+<p>Таблица «ситуация → что сделать», дальше — подробно с цифрами.</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Ситуация</th>
+<th>Что сделать</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Аренда каждый месяц одна и та же</td>
+<td>Одна запись Каждый месяц</td>
+</tr>
+<tr>
+<td>Коммуналка каждый месяц разная</td>
+<td>Раз в месяц запись Разово по квитанции</td>
+</tr>
+<tr>
+<td>Администратор купил воду на деньги из кассы</td>
+<td>Изъятие из кассы по статье с группой. Здесь ничего не вносить</td>
+</tr>
+<tr>
+<td>CRM и бухгалтер на всю сеть</td>
+<td>Запись с местом Общие затраты сети</td>
+</tr>
+<tr>
+<td>Сдаём зал в субаренду</td>
+<td>Контрагент + договор, потом <strong>Поступление по договору</strong> каждый месяц</td>
+</tr>
+<tr>
+<td>Собственник добавил денег или взяли займ</td>
+<td>Приход по статье группы Финансирование</td>
+</tr>
+<tr>
+<td>Зарплату считает vivaCRM</td>
+<td>Ничего, строка заполнится сама после закрытия месяца</td>
+</tr>
+<tr>
+<td>Зарплату считаете в Excel или 1С</td>
+<td>Раз в месяц разовая запись в группу Зарплата и налоги на ФОТ</td>
+</tr>
+<tr>
+<td>Инкассация</td>
+<td>Статье кассы — группа Не затрата</td>
+</tr>
+</tbody>
+</table>
+</div>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">🏢 1. Аренда: одна запись на годы</span></summary>
+<div class="article-collapse__content"><p>Студия снимает зал у ООО «БЦ Северный» за 120 000 ₽ в месяц с июня.</p>
+<ol>
+<li>
+<p>Во вкладке <span class="article-param">Контрагенты</span> заведите «ООО «БЦ Северный»» (необязательно, но потом видно, кому платите).</p>
+</li>
+<li>
+<p><strong>Внести</strong> → статья «Аренда помещения», локация, контрагент.</p>
+</li>
+<li>
+<p>Сумма 120 000, <span class="article-param">Каждый месяц</span>, с июня, <span class="article-param">По какой месяц</span> — пусто.</p>
+</li>
+</ol>
+<p>Итог: в каждом месяце с июня появляется 120 000 ₽, за полгода — 720 000 ₽. В январе сумма появится сама, вносить её заново не нужно.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">💡 2. Коммуналка: по квитанции</span></summary>
+<div class="article-collapse__content"><p>Сумма каждый месяц разная: сентябрь 9 500 ₽, октябрь 11 200 ₽, ноябрь 13 800 ₽ (включили отопление). Каждый месяц, когда приходит квитанция, вносите разовую запись с этим месяцем.</p>
+<p>Быстрее всего — кликнуть по пустой ячейке «Коммунальные платежи / ноябрь»: статья, локация и месяц уже будут выбраны, останется ввести сумму.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">🌐 3. Общие расходы сети</span></summary>
+<div class="article-collapse__content"><p>У вас три студии и одна подписка на CRM и бухгалтера за 15 000 ₽ в месяц. Внесите её одной записью <span class="article-param">Каждый месяц</span> с местом <span class="article-param">Общие затраты сети</span>. Не делите её на три студии по 5 000 ₽: так при повышении цены придётся править три записи, а студии будут выглядеть дороже, чем есть.</p>
+<p>Итого сети за месяц = затраты всех студий + общие затраты сети. Их нужно сложить самому, переключая место в фильтре.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">🤝 4. Субаренда по договору</span></summary>
+<div class="article-collapse__content"><p>По вечерам малый зал снимает ИП Иванов за 18 000 ₽ в месяц.</p>
+<ol>
+<li>
+<p>Статья «Субаренда зала», тип <span class="article-param">Приход и расход</span>, группа <span class="article-param">Аренда помещений</span>.</p>
+</li>
+<li>
+<p>Контрагент «ИП Иванов А. С.», у него договор №5 «Субаренда малого зала» от 1 июня.</p>
+</li>
+<li>
+<p><strong>Поступление по договору</strong> → статья, контрагент, договор, 18 000, <span class="article-param">Каждый месяц</span> с июля.</p>
+</li>
+</ol>
+<p>В таблице в строке <span class="article-param">Аренда помещений</span> будет видно и расход 120 000 ₽, и приход +18 000 ₽. Реальная аренда обходится в 102 000 ₽.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">💰 5. Взнос собственника или займ</span></summary>
+<div class="article-collapse__content"><p>В августе собственник добавил 300 000 ₽ на ремонт раздевалок. Заведите статью «Взнос собственника» в группе <span class="article-param">Финансирование</span> и внесите разовый приход в августе. Ремонт вносите расходом в <span class="article-param">Ремонт и обслуживание</span>.</p>
+<p>В таблице август покажет <span class="article-param">Разница</span> +198 000 ₽ — деньги пришли. А в прибыль в аналитике взнос не попадёт: август не станет лучшим месяцем года из-за чужих денег. Так же с займом: получили — приход в <span class="article-param">Финансирование</span>, возвращаете — расход там же.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">🧴 6. Расходники из кассы</span></summary>
+<div class="article-collapse__content"><p>Администратор два раза за месяц берёт из кассы на полотенца и воду: 2 000 и 1 500 ₽. Если он выбрал статью с группой <span class="article-param">Расходники и хозтовары</span>, в таблице само появится «из кассы 3 500 ₽».</p>
+<p>Если при этом ещё купили химию на 15 000 ₽ с расчётного счёта — внесите только эти 15 000, и в ячейке будет 18 500 ₽.</p>
+</div>
+</details>
+<h2>Частые вопросы</h2>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Почему в таблице локации нет затрат, которые я вносил?</span></summary>
+<div class="article-collapse__content"><p>Скорее всего, они внесены в <span class="article-param">Общие затраты сети</span> или в другую локацию. Проверьте фильтр места и период. Если у вас две локации с одинаковым названием, легко выбрать не ту — лучше переименуйте одну из них.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Изъятие из кассы не попало в таблицу</span></summary>
+<div class="article-collapse__content"><p>У статьи не указана группа затрат или стоит <span class="article-param">Не затрата</span>. Откройте вкладку <span class="article-param">Статьи</span> и выберите группу. Изъятие без статьи в учёт не попадёт никогда.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Зарплата за текущий месяц пустая</span></summary>
+<div class="article-collapse__content"><p>Так и должно быть: расчёт зарплат присылает сумму только за закрытый месяц, ночью после его окончания.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Я внёс зарплату руками, а сумма перечёркнута</span></summary>
+<div class="article-collapse__content"><p>За этот месяц уже пришла зарплата из расчёта, и ручная сумма не считается, чтобы не было двойного учёта. Если ручная сумма — это что-то другое (налоги с зарплаты, премия в конверте), заведите для неё отдельную статью.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Чем «Разница» отличается от прибыли?</span></summary>
+<div class="article-collapse__content"><p><span class="article-param">Разница</span> — это приходы минус расходы из этой таблицы, без продаж. Обычно она минусовая, и это нормально. Прибыль с учётом оборота — в аналитике, блок <span class="article-param">Расходы и доходы</span>.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">В аналитике нет прибыли за какой-то месяц</span></summary>
+<div class="article-collapse__content"><p>За этот месяц не внесено ни одной ручной затраты. Система не считает прибыль, чтобы не показать оборот без аренды как прибыль. Внесите хотя бы аренду — а лучше сразу записью <span class="article-param">Каждый месяц</span>, тогда такого больше не случится.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Нужно ли вносить оплаты корпоративных клиентов по счёту?</span></summary>
+<div class="article-collapse__content"><p>Нет. Если оплата проведена в vivaCRM, она уже в обороте. В учёт вносите только деньги, которые не проходят через продажи: субаренда, проценты банка, займы.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Можно ли выгрузить таблицу в Excel?</span></summary>
+<div class="article-collapse__content"><p>Пока нет, кнопки выгрузки в разделе нет.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Расходы на Директ и VK Рекламу подтянутся сами?</span></summary>
+<div class="article-collapse__content"><p>В эту таблицу — нет. Они идут только в отчёт <span class="article-param">Окупаемость рекламы</span>. Для прибыли вносите пополнение рекламного кабинета вручную.</p>
+</div>
+</details>
+</div>

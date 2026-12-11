@@ -1,0 +1,396 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><style>body{max-width:54rem;margin:2rem auto;font:18px/1.5 system-ui}img{max-width:100%;height:auto}</style><h1>Справочник отчётов vivaCRM: что показывает каждый отчёт</h1><a href="https://help.vivacrm.ru/hc/userhelp/articles/1795835608-spravochnik-otchetov-vivacrm-chto-pokazyvaet-kazhdyy-otchet">Источник VivaCRM</a><div class="prose dark:prose-invert max-w-none break-words prose-headings:font-620 prose-p:font-420 prose-li:font-420 prose-blockquote:font-420 prose-td:font-420 prose-a:text-n-portal prose-a:no-underline hover:prose-a:underline [&amp;_li&gt;p]:m-0 [&amp;_.tableWrapper]:overflow-x-auto [&amp;_.tableWrapper]:mb-4 [&amp;_.tableWrapper]:rounded-lg [&amp;_.tableWrapper]:border [&amp;_.tableWrapper]:border-solid [&amp;_.tableWrapper]:border-n-weak [&amp;_table]:!my-0 [&amp;_table]:!min-w-full [&amp;_table]:!border-separate [&amp;_table]:!border-spacing-0 [&amp;_th]:!bg-n-slate-2 [&amp;_th]:!text-n-slate-12 [&amp;_th]:!font-semibold [&amp;_th]:!text-start [&amp;_th]:!px-3 [&amp;_th]:!py-2 [&amp;_th]:!border-0 [&amp;_th]:!border-b [&amp;_th]:!border-solid [&amp;_th]:!border-n-weak [&amp;_td]:!text-n-slate-11 [&amp;_td]:!align-top [&amp;_td]:!text-start [&amp;_td]:!px-3 [&amp;_td]:!py-2 [&amp;_td]:!border-0 [&amp;_td]:!border-b [&amp;_td]:!border-solid [&amp;_td]:!border-n-weak [&amp;_th:not(:last-child)]:!border-e [&amp;_td:not(:last-child)]:!border-e [&amp;_tr:last-child_td]:!border-b-0" id="cw-article-content">
+<p>В разделе <span class="article-param">Отчёты</span> 37 отчётов. Здесь каждый разобран коротко: на какой вопрос отвечает, что в строке, какие колонки самые полезные и что нужно знать. Номер отчёта (#5, #44) — как в каталоге, по нему удобно искать.</p>
+<p><img alt="Каталог отчётов: категории, поиск и избранное" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/e700118c-6bb2-45c9-a695-ee88acdeae3e"/></p>
+<p>Как работать с таблицей (период, фильтры, группировка, представления, Excel), рассказано в статье «Отчёты в vivaCRM: как пользоваться и настраивать представления».</p>
+<h3>Быстрый выбор: вопрос → отчёт</h3>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Вопрос</th>
+<th>Отчёт</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Сколько заработали и какими способами приняли оплату</td>
+<td>#2 Бухгалтерский сводный</td>
+</tr>
+<tr>
+<td>Найти конкретный платёж или возврат</td>
+<td>#4 Транзакции</td>
+</tr>
+<tr>
+<td>Кто пришёл, кто нет, кто не заплатил</td>
+<td>#5 Отчёт по посещениям</td>
+</tr>
+<tr>
+<td>Сколько занятий провели и насколько они заполнены</td>
+<td>#29 Отчёт по записям, #15 Конверсия заполняемости</td>
+</tr>
+<tr>
+<td>Когда залы пустуют</td>
+<td>#36 Загрузка пространств, #17 Эффективность локаций</td>
+</tr>
+<tr>
+<td>Сколько денег на депозитах клиентов</td>
+<td>#8 Депозитные балансы</td>
+</tr>
+<tr>
+<td>Сколько предоплат ещё не отработано</td>
+<td>#10 Абонементы и их балансы, #32 Неиспользованные услуги</td>
+</tr>
+<tr>
+<td>Кто из пробников купил, а кому позвонить</td>
+<td>#13, #12, #19</td>
+</tr>
+<tr>
+<td>Кто уходит или ходит без абонемента</td>
+<td>#14, #16</td>
+</tr>
+<tr>
+<td>Сколько начислить зарплаты</td>
+<td>#44 Отчёт по зарплатам, #50 Работа тренеров</td>
+</tr>
+<tr>
+<td>Кто из администраторов лучше продаёт</td>
+<td>#33, #34</td>
+</tr>
+<tr>
+<td>У какого тренера больше отмен</td>
+<td>#20</td>
+</tr>
+<tr>
+<td>Сработали ли промокоды и акции</td>
+<td>#39, #40</td>
+</tr>
+<tr>
+<td>Что с товарами</td>
+<td>#23–#26</td>
+</tr>
+<tr>
+<td>Выбит ли чек по каждой оплате</td>
+<td>#47 Выпущенные ОФД чеки</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Названия колонок и описания отчётов приходят с сервера. Если отчёт обновят, колонки могут добавиться — справочник составлен по состоянию на конец ноября 2026.</p>
+</div>
+</div>
+<h2>Деньги: финансы и продажи</h2>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">💰 #2 Бухгалтерский сводный отчёт</span></summary>
+<div class="article-collapse__content"><p><strong>Отвечает на вопрос:</strong> сколько денег пришло и каким способом — по каждой организации и локации.</p>
+<p>Приходит сгруппированным: Организация → Локация → Тип услуги или товара → Название → День недели. Строка — одна продажа с датой и временем. Деньги разложены по колонкам: приход и возврат наличными, картой, онлайн, депозитом, «виртуальная», оплачено баллами и <strong>Итого (нетто)</strong> — приход минус возвраты.</p>
+<p><strong>Когда брать:</strong> сверка с банковской выпиской и кассой, выручка по юрлицам для бухгалтера.</p>
+<p><strong>Совет:</strong> уберите группировки ниже <span class="article-param">Локация</span> — получится короткая сводка «сколько и как приняла каждая студия».</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">💳 #4 Транзакции: отчёт по платежам</span></summary>
+<div class="article-collapse__content"><p><strong>Отвечает на вопрос:</strong> что именно произошло с каждым платежом и возвратом.</p>
+<p>Самый подробный денежный отчёт: около 40 колонок. В строке: услуга и наименование в чеке, клиент и телефон, тип (оплата или возврат), метод оплаты, сотрудник, цена, скидка и её причина, акция, промокод, сколько списано с депозита и бонусами, итог, НДС, сумма за исполнителя, данные чека (ФН, ФД, номер чека, касса), ID транзакции в vivaCRM и в банке, UTM-метки.</p>
+<p><strong>Когда брать:</strong> клиент говорит «я платил»; банк прислал платёж и надо найти, что за ним (фильтр по <span class="article-param">ID транзакции банка</span>); нужно понять, с какой рекламы пришли оплаты (UTM). Сгруппирован по локации.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">🔄 #7 Депозит: движение по депозитам</span></summary>
+<div class="article-collapse__content"><p><strong>Отвечает на вопрос:</strong> когда и почему менялся депозит клиента.</p>
+<p>Строка — одно начисление или списание: дата, действие, сумма, баланс до и после, клиент, сотрудник, который начислил, услуга и дата записи, если депозит ушёл на оплату. Удобен для разбора споров «куда делись мои деньги»: фильтр по телефону — и вся история на экране.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">🏦 #8 Депозит: депозитные балансы клиентов</span></summary>
+<div class="article-collapse__content"><p><strong>Отвечает на вопрос:</strong> сколько денег клиентов лежит на депозитах прямо сейчас.</p>
+<p>Три колонки: телефон, ФИО, баланс. <strong>Период на отчёт не влияет</strong> — всегда балансы на сегодня. Сумма в <span class="article-param">Итого</span> — сколько клуб должен клиентам услугами. Сортировка по балансу по убыванию покажет клиентов, у которых скопились деньги, а фильтр «до 0» — тех, кто ушёл в минус.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">🎟️ #32 Неиспользованные услуги для оплаты записей</span></summary>
+<div class="article-collapse__content"><p><strong>Отвечает на вопрос:</strong> какие услуги клиенты уже оплатили, но ещё не потратили на запись.</p>
+<p>Строка — купленная разовая услуга: клиент (телефон, имя, e-mail), название, локация, дата покупки, откуда она взялась, стоимость. Это предоплаты, которые клуб ещё должен отработать. Хороший список для обзвона: «у вас оплачено занятие, давайте запишемся».</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">🏷️ #39 Использование промокодов</span></summary>
+<div class="article-collapse__content"><p><strong>Отвечает на вопрос:</strong> сколько раз и на какую сумму сработал каждый промокод.</p>
+<p>Сгруппирован по промокоду и статусу заказа — видны и успешные, и неуспешные покупки. В строке: дата, способ оплаты, клиент, сумма заказа, размер промокода, общая скидка, к доплате, что купили и где. Много неуспешных — повод проверить условия промокода.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">🎁 #40 Акции: конверсия и использование</span></summary>
+<div class="article-collapse__content"><p>То же, что #39, но для акций: группировка по акции и статусу заказа, срок действия акции, размер скидки и каждая покупка. Помогает понять, окупилась ли акция.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">👛 #44 Отчёт по зарплатам</span></summary>
+<div class="article-collapse__content"><p><strong>Отвечает на вопрос:</strong> сколько начислить каждому сотруднику за период.</p>
+<p>Считает по правилам из раздела <span class="article-param">Расчёт зарплат</span> (шаблоны и связки). Расчёт долгий: на экране виден ход, иногда это несколько минут. Как настроить правила — в статье «Зарплата в vivaCRM» (ссылка ниже).</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">🧾 #47 Выпущенные ОФД чеки</span></summary>
+<div class="article-collapse__content"><p><strong>Отвечает на вопрос:</strong> по каким оплатам чек выбит, а по каким нет. Полезен перед проверкой или сверкой с ОФД.</p>
+</div>
+</details>
+<h3>Отчёты со своей формой (сразу файлом)</h3>
+<div class="article-tabs" data-article-tabs="">
+<div class="article-tabs__nav" role="tablist"><button class="article-tabs__tab is-active" data-tab-index="0" type="button">Вкладка 1</button><button class="article-tabs__tab" data-tab-index="1" type="button">Вкладка 2</button><button class="article-tabs__tab" data-tab-index="2" type="button">Вкладка 3</button></div>
+<div class="article-tabs__panel" data-tab-panel="0"><p>Эффективность всех пространств: заполняемость, оборот, продажи по исполнителям, частота покупок.</p>
+<ul>
+<li>
+<p><span class="article-param">По факту оплат</span> — оборот дня складывается из денег, принятых в этот день.</p>
+</li>
+<li>
+<p><span class="article-param">По факту посещений</span> — из занятий, которые прошли в этот день.</p>
+</li>
+</ul>
+<p>Галочка <span class="article-param">Учитывать оплаты с депозита</span> добавляет их в оборот и колонку «Депозит» в файл.</p>
+</div><div class="article-tabs__panel" data-tab-panel="1" hidden=""><p><strong>#9 Отчёт по сменам кассира.</strong> Офлайн-кассы: выбираете кассу и смену (по дате или по номеру) и качаете <span class="article-param">Отчёт кассира</span> (поступления наличных) или <span class="article-param">Отчёт возвратов</span>.</p>
+</div><div class="article-tabs__panel" data-tab-panel="2" hidden=""><p><strong>#11 Франшизы: агентские выплаты по абонементам.</strong> Для сетей с абонементами «во все локации» и разными юрлицами: помогает распределить выплаты между ними. Параметры — период и организация или <span class="article-param">Все организации</span>.</p>
+</div>
+</div>
+<h2>Клиенты, пробники и абонементы</h2>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">👥 #3 База клиентов</span></summary>
+<div class="article-collapse__content"><p><strong>Отвечает на вопрос:</strong> всё о клиентах одной таблицей — для выгрузки, рассылки или анализа.</p>
+<p>Около 35 колонок: контакты, категории, пол, дата рождения, сколько посещений и часов, дата последнего визита, оборот, баланс депозита, любимая услуга, локация, дата регистрации, источник привлечения, UTM-метки, согласия на обработку данных и на рассылки, менеджер клиента, комментарий и дополнительные поля карточки.</p>
+<p><strong>Важно:</strong> период здесь — это <strong>дата регистрации</strong> клиента. За <span class="article-param">Текущий месяц</span> вы получите только новых клиентов. Чтобы выгрузить всех, возьмите <span class="article-param">Диапазон дат</span> от даты, когда клуб начал работать в vivaCRM, до сегодня.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">📒 #10 Абонементы: отчёт по абонементам и их балансам</span></summary>
+<div class="article-collapse__content"><p><strong>Отвечает на вопрос:</strong> сколько из проданных абонементов уже отработано и сколько ещё должны клиентам.</p>
+<p>Строка — один абонемент: клиент, дата продажи и окончания, тариф, цена по прейскуранту, срок в днях, число посещений и цена одного. Дальше — бухгалтерские колонки: остаток аванса на начало и конец периода, продано и возвращено за период, сколько посещений реализовано, признание дохода (по посещениям и по окончанию срока), комиссии.</p>
+<p><strong>Пример.</strong> Абонемент на 8 занятий за 8 000 ₽, за месяц клиент сходил 3 раза: признано 3 000 ₽, остаток аванса 5 000 ₽. Этот отчёт обычно просит бухгалтер.</p>
+<p>В отчёт попадают только абонементы, <strong>купленные в выбранный период</strong>.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">🏆 #33 Продажи абонементов менеджерами и администраторами</span></summary>
+<div class="article-collapse__content"><p><strong>Отвечает на вопрос:</strong> кто сколько абонементов продал. Сгруппирован по продавцу и абонементу: дата продажи, стоимость, сумма к возврату, итого с учётом возврата, клиент. Удобная база для бонуса администраторам за продажи.</p>
+</div>
+</details>
+<h3>Пробники: воронка из трёх отчётов</h3>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Отчёт</th>
+<th>Что показывает</th>
+<th>Что с ним делать</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>#13 Конверсия из пробных</td>
+<td>По каждой локации: сколько пробников, сколько оплачено и посещено, % посещённых, % конверсии, что купили после и сколько ничего не купили</td>
+<td>Сравнить студии между собой</td>
+</tr>
+<tr>
+<td>#12 Купили абонемент после пробного</td>
+<td>Конкретные клиенты: дата пробного, дата покупки, абонемент, <strong>дней до покупки</strong>, локация первого визита</td>
+<td>Понять, сколько дней обычно думают клиенты, и звонить чуть раньше</td>
+</tr>
+<tr>
+<td>#19 После пробного ничего не делают</td>
+<td>Клиенты без покупок и новых записей: дата пробного, <strong>дней молчания</strong>, локация, услуга, исполнитель</td>
+<td>Список на обзвон. Исполнитель в строке — кто вёл пробное, ему и звонить</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3>Кто уходит: #14 и #16</h3>
+<div class="article-columns"><div class="article-column"><p><strong>#14 Перестали покупать абонементы и посещать записи</strong></p>
+<p>Телефон, ФИО, дата последнего абонемента и его название. Период здесь задаёт, как давно человек без абонемента. Отчёт тяжёлый — на большой базе считается долго.</p>
+</div><div class="article-column"><p><strong>#16 Посещают без абонементов</strong></p>
+<p>Клиенты, у которых нет действующего абонемента, но они ходят разово: дата последнего визита и сколько разовых. Кто ходит разово 4+ раза в месяц — готовый покупатель абонемента: фильтр <span class="article-param">Кол-во разовых</span> от 4.</p>
+</div></div>
+<h2>Записи, посещения и пространства</h2>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">📋 #5 Отчёт по посещениям</span></summary>
+<div class="article-collapse__content"><p><strong>Отвечает на вопрос:</strong> кто из клиентов куда записался, пришёл ли и как заплатил.</p>
+<p>Самый большой отчёт — около 70 колонок. <strong>Строка — один клиент на одной записи.</strong> Колонки удобно делить на блоки:</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Блок</th>
+<th>Что в нём</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Клиент</td>
+<td>Телефон, ФИО, категория гостя, первое посещение клиента, первое использование этой услуги</td>
+</tr>
+<tr>
+<td>Запись</td>
+<td>Статус посещения, услуга, тип записи, дата, время, часы, локация, пространство, вместимость и факт, кто создал, метод записи</td>
+</tr>
+<tr>
+<td>Деньги за пространство</td>
+<td>Стоимость часа, итог до и после скидки, скидка в % и ₽, баланс пространства</td>
+</tr>
+<tr>
+<td>Деньги за исполнителя</td>
+<td>Исполнитель, их число и часы, цена, итог до и после скидки, оплачено, баланс исполнителя</td>
+</tr>
+<tr>
+<td>Как оплатили</td>
+<td>Сумма к оплате, скидка, оплатили депозитом / абонементом / бонусами / деньгами / по договору, итого, дата оплаты, способ, чем оплачено, статус оплаты</td>
+</tr>
+<tr>
+<td>Прочее</td>
+<td>Комментарии к посещению, записи и расписанию, договор, UTM-метки, дополнительные поля клиента, ID</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>Совет:</strong> не работайте со всеми 70 колонками сразу. Соберите 2–3 представления под задачи: «Неоплаченные посещения», «Долг по исполнителям», «Откуда пришли новички» (UTM + первое посещение).</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">🗓️ #29 Отчёт по записям</span></summary>
+<div class="article-collapse__content"><p><strong>Отвечает на вопрос:</strong> какие занятия и записи были в расписании.</p>
+<p>В отличие от #5, <strong>строка — одна запись целиком</strong>, без разбивки по клиентам: тренер и его телефон, начало и длительность, услуга, локация, пространство, категория, тип группы, вместимость, факт гостей, отмена, кто создал и кто отменил. Групповое занятие на 12 человек в #5 — 12 строк, в #29 — одна.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">❌ #18 Отчёт по отменам записей</span></summary>
+<div class="article-collapse__content"><p><strong>Отвечает на вопрос:</strong> какие записи отменили, кто и когда. Полезен, чтобы разобраться с жалобой «меня отменили без предупреждения». Сводка по тренерам — в #20.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">⭐ #6 Отзывы гостей</span></summary>
+<div class="article-collapse__content"><p><strong>Отвечает на вопрос:</strong> что клиенты думают о занятиях. Строка — один отзыв: дата записи, клиент, услуга, тренер, оценка, выбранные варианты ответа и комментарий.</p>
+<p>Сгруппируйте по <span class="article-param">ФИО тренера</span> — и в итоге группы увидите среднюю оценку каждого. Фильтр <span class="article-param">Оценка</span> до 3 — список недовольных, которым стоит перезвонить.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">🏢 #17 Эффективность локаций</span></summary>
+<div class="article-collapse__content"><p><strong>Отвечает на вопрос:</strong> насколько хорошо используется каждый зал и сколько денег теряется на недошедших.</p>
+<p>Сгруппирован по локации и пространству. В строке: сколько часов зал мог работать (max) и сколько реально занят персональными и групповыми записями, ёмкость в гостях, сколько записалось и дошло, визиты без оплаты, <strong>выручка с недошедших</strong> и выручка с тех, кто пришёл.</p>
+<p><strong>Пример.</strong> Зал 1: max 600 ч за месяц, факт 330 ч — занят на 55%. 4% оплативших не пришли. Значит, есть 45% времени для новых занятий.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">📊 #36 Загрузка пространств в % по времени и дням недели</span></summary>
+<div class="article-collapse__content"><p><strong>Отвечает на вопрос:</strong> в какие часы и дни залы пустуют. Сгруппирован Локация → Пространство → День недели, строка — час и заполняемость в %. Из него растут решения «дать скидку на дневные часы» или «добавить вечернюю группу».</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">🔑 #49 Выданные браслеты и ключи доступа</span></summary>
+<div class="article-collapse__content"><p><strong>Отвечает на вопрос:</strong> у кого сейчас на руках браслет или карта доступа. В строке: локация, дата выдачи и сдачи, статус, клиент, номер браслета, тип, шкафчик, сколько минут был у клиента, кто выдал и принял, где сдали. Фильтр по статусу в конце дня покажет несданные браслеты.</p>
+</div>
+</details>
+<h2>Команда: тренеры и администраторы</h2>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">📈 #15 Конверсия заполняемости групп по исполнителям</span></summary>
+<div class="article-collapse__content"><p><strong>Отвечает на вопрос:</strong> у кого из тренеров группы заполняются лучше.</p>
+<p>Сгруппирован Тренер → Локация, строка — услуга: сколько мест было, сколько человек пришло, сколько занятий, сколько занятий набрали 80% и 90% гостей, средняя заполняемость в %. Сразу видно, какая услуга у тренера «заходит», а какая нет.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">🚫 #20 % отмен в разрезе исполнителей, локаций и услуг</span></summary>
+<div class="article-collapse__content"><p><strong>Отвечает на вопрос:</strong> у кого и где чаще отменяют записи.</p>
+<p>Сгруппирован Исполнитель → Локация → Услуга: всего записей, отмен, % отмен и успешных записей. Подробный пример работы с этим отчётом — в статье про интерфейс отчётов (рецепт «Отмены по локациям»).</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">🎯 #34 KPI менеджеров и администраторов по пробным клиентам</span></summary>
+<div class="article-collapse__content"><p><strong>Отвечает на вопрос:</strong> каких клиентов привёл каждый сотрудник и сколько они потратили.</p>
+<p>В строке: сотрудник, клиент (телефон, ФИО), дата регистрации, локация, сколько транзакций и на какую сумму клиент сделал за тот же период. Сгруппируйте по сотруднику — в итоге группы будет оборот всех его клиентов. В паре с #33 это основа для мотивации администраторов.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">🏋️ #50 Работа тренеров</span></summary>
+<div class="article-collapse__content"><p><strong>Отвечает на вопрос:</strong> кто из тренеров сколько отработал и сколько за это начислено.</p>
+<p>Строка — один тренер на одной тренировке: время начала и окончания, часы, цена исполнителя, сколько клиент за него заплатил и баланс исполнителя. По балансу видно, где услугу тренера забыли выставить клиенту. Сгруппируйте по <span class="article-param">Исполнитель</span> — итог группы даст часы и деньги за период.</p>
+<p>Расчёт зарплаты по правилам — в #44 (раздел «Деньги»).</p>
+</div>
+</details>
+<h2>Товары и контрагенты</h2>
+<h3>Товары: четыре отчёта</h3>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Отчёт</th>
+<th>Что показывает</th>
+<th>Период</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>#23 Продажи товаров</td>
+<td>По категориям: товар, остаток, сколько поступило, себестоимость, продано штук, доход, чистая выручка, поставщик</td>
+<td>Влияет на продажи</td>
+</tr>
+<tr>
+<td>#24 Остатки по товарам</td>
+<td>По локациям и категориям: остаток и <strong>прогноз расхода</strong></td>
+<td>Не влияет: всегда на сегодня</td>
+</tr>
+<tr>
+<td>#25 Списание товаров</td>
+<td>Каждое списание: товар, количество, дата и время, кто списал</td>
+<td>Влияет</td>
+</tr>
+<tr>
+<td>#26 Перемещения</td>
+<td>Откуда и куда перевезли товар, сколько, когда и кто</td>
+<td>Влияет</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="article-callout article-callout--tip" data-callout-type="tip">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Отсортируйте по <span class="article-param">Прогноз расхода</span> — наверху окажутся товары, которые скоро закончатся. Сохраните как представление «Что заказать».</p>
+</div>
+</div>
+<h3>#46 Общий отчёт по контрагентам</h3>
+<p><strong>Отвечает на вопрос:</strong> что с договорами корпоративных клиентов: сроки, оплата, баланс.</p>
+<p>Строка — один договор, сгруппировано по контрагенту. По контрагенту: наименование, тип, ИНН, ответственное лицо с телефоном, число участников. По договору: номер, тип (депозитный или на услуги), услуги, срок, сумма, статус и дата оплаты, способ оплаты и выставления счёта, баланс, оборот и менеджер.</p>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Это компании, которые покупают услуги для сотрудников. Арендодатели и поставщики из «Управленческого учёта» сюда не попадают.</p>
+</div>
+</div>
+<h2>Частые вопросы: почему цифры расходятся</h2>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Выручка в «Сводном» (#1) не равна «Бухгалтерскому» (#2)</span></summary>
+<div class="article-collapse__content"><p>Проверьте режим #1. <span class="article-param">По факту посещений</span> считает деньги в день занятия, а #2 — в день оплаты. Абонемент, купленный 30 ноября, в #2 целиком в ноябре, а в #1 по посещениям — размазан по декабрю. Ещё галочка <span class="article-param">Учитывать оплаты с депозита</span>: в #2 депозит всегда отдельной колонкой.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">В «Посещениях» (#5) строк в разы больше, чем в «Записях» (#29)</span></summary>
+<div class="article-collapse__content"><p>Так и должно быть: в #5 строка — клиент на записи, в #29 — запись целиком.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">В «Абонементах и их балансах» (#10) нет абонемента клиента</span></summary>
+<div class="article-collapse__content"><p>Отчёт показывает только абонементы, купленные в выбранный период. Расширьте период до даты покупки.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">В «Базе клиентов» (#3) всего несколько человек</span></summary>
+<div class="article-collapse__content"><p>Период здесь — дата регистрации. За текущий месяц — только новые клиенты.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Поменял период, а цифры те же</span></summary>
+<div class="article-collapse__content"><p>У #8 «Депозитные балансы» и #24 «Остатки по товарам» периода нет: они всегда на сегодня.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Цифры в отчётах не совпадают с разделом «Аналитика»</span></summary>
+<div class="article-collapse__content"><p>Аналитика считает показатели по своим правилам, а отчёт — это выгрузка конкретных операций на момент запроса. Для сверки конкретных денег опирайтесь на #2 и #4.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">В отчёте нет данных по одной из студий</span></summary>
+<div class="article-collapse__content"><p>У вашей должности нет доступа к этой локации — отчёты показывают только открытые вам локации.</p>
+</div>
+</details>
+</div>

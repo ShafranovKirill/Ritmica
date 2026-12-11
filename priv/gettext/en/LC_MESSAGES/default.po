@@ -7972,6 +7972,27 @@ msgstr "Create an image of available slots"
 msgid "Услуги (%{count})"
 msgstr "Services (%{count})"
 
+msgid "Уведомления"
+msgstr "Notifications"
+
+msgid "Основные"
+msgstr "General"
+
+msgid "Служебное"
+msgstr "Administration"
+
+msgid "Изменить окно"
+msgstr "Edit window"
+
+msgid "Отменить окно"
+msgstr "Cancel window"
+
+msgid "Отменить это окно?"
+msgstr "Cancel this window?"
+
+msgid "Не удалось отменить окно. Проверьте, что оно ещё свободно и не изменилось."
+msgstr "Could not cancel the window. Check that it is still free and has not changed."
+
 msgid "Начало работы"
 msgstr "Getting started"
 

@@ -45,7 +45,8 @@ export const groupSheet = {
     if (this.el.open) this.el.close();
     const focused = this.el.dataset.returnFocus;
     if (focused) requestAnimationFrame(() => {
-      const trigger = this.opener?.isConnected ? this.opener : document.getElementById(focused);
+      const trigger = this.opener?.isConnected ? this.opener : document.getElementById(focused) ||
+        (this.el.id === "window-editor" ? document.getElementById("window-open") : null);
       const menu = trigger?.closest("#work-branch-menu");
       if (menu) restoreWorkspaceMenuFocus(trigger, menu);
       else trigger?.focus();

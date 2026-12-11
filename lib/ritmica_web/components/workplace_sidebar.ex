@@ -169,8 +169,8 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         <%= for {icon, title, links} <- @groups do %>
             <div class={["work-nav-group", active?(links, @current) && "is-active"]}>
               <%= case links do %>
-                <% [{key, _name, target}] when key not in [:publication, :bonuses, :loyalty, :branch_promotions, :passes, :certificates] -> %>
-                  <.link navigate={target} class="work-nav-item" data-tooltip={title} aria-label={title} aria-current={if key == @current, do: "page"}>
+                <% [{key, _name, target}] when key not in [:audit, :notifications, :publication, :bonuses, :loyalty, :branch_promotions, :passes, :certificates] -> %>
+                  <.link navigate={unless @registry_paths[key], do: target} patch={@registry_paths[key]} class="work-nav-item" data-tooltip={title} aria-label={title} aria-current={if key == @current, do: "page"}>
                     <.icon name={icon} /><span class="work-nav-label">{title}</span>
                   </.link>
                 <% _ -> %>
@@ -237,7 +237,11 @@ defmodule RitmicaWeb.WorkplaceSidebar do
           kind != :customers or Ritmica.Permissions.available?(org, :customers),
           do: {key, label, OperationsLive.path(org.id, section, branch.id, params)}
 
-    Enum.uniq_by(navigation ++ settings ++ loyalty ++ benefits ++ exchange, &elem(&1, 0))
+    audit =
+      for {:audit, label} <- OperationsLive.sections(org),
+          do: {"audit", label, OperationsLive.path(org.id, :audit, branch.id)}
+
+    Enum.uniq_by(navigation ++ settings ++ loyalty ++ benefits ++ exchange ++ audit, &elem(&1, 0))
   end
 
   # Sidebar catalog links share their navigation group with the separate issued-item registers.
@@ -376,6 +380,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
        when key in [:network_profile, :network_payments, :payroll_rules],
        do: :network_settings
 
+  defp current_section(%{section: :audit}), do: :settings_index
   defp current_section(%{section: :visit_exchange}), do: :journal
   defp current_section(%{section: :groups, organization: %{role: :performer}}), do: :journal
   defp current_section(%{section: section}), do: section
@@ -415,6 +420,8 @@ defmodule RitmicaWeb.WorkplaceSidebar do
          else: []
        )},
       {"globe", gettext("Каналы продаж"), sales_channels(org, bid)},
+      {"megaphone", gettext("Реклама"),
+       growth_links(GrowthLive.advertising_sections(org), org.id, bid)},
       {"map-pin", branches,
        [{:network_branches, branches, NetworkWorkspace.path(org.id, :branches, bid)}]},
       {"clipboard-list", services,
@@ -495,12 +502,13 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         ],
         else: []
 
-    {clients, operations} = Enum.split_with(operations, fn {key, _, _} -> key == :clients end)
+    clients = Enum.filter(operations, fn {key, _, _} -> key == :clients end)
+    notifications = Enum.filter(operations, fn {key, _, _} -> key == :notifications end)
 
     crm = Keyword.drop(GrowthLive.crm_sections(org), [:loyalty, :bonuses])
 
     clients =
-      if crm == [],
+      if crm == [] and notifications == [],
         do: clients,
         else:
           Enum.map(clients, fn {key, _, target} -> {key, gettext("Клиентская база"), target} end)
@@ -520,7 +528,8 @@ defmodule RitmicaWeb.WorkplaceSidebar do
          do: [{:day_overview, gettext("Обзор дня"), DayOverviewLive.path(org.id, bid)}],
          else: []
        )},
-      {"book-user", gettext("Клиенты"), clients ++ growth_links(crm, org.id, bid)},
+      {"book-user", gettext("Клиенты"),
+       clients ++ growth_links(crm, org.id, bid) ++ notifications},
       {"clipboard-list", gettext("Услуги"), ServiceNavigation.links(org, branch)},
       {"clock", gettext("График работы"),
        if(branch && (org.role in [:owner, :admin] || own_only),
@@ -537,9 +546,6 @@ defmodule RitmicaWeb.WorkplaceSidebar do
        if(own_only, do: gettext("Моя статистика"), else: gettext("Аналитика")),
        report_links(analytics, org.id, bid, assigns)},
       {"calculator", gettext("Расчёт зарплат"), report_links(payroll, org.id, bid, assigns)},
-      {"megaphone", gettext("Реклама"),
-       growth_links(GrowthLive.advertising_sections(org), org.id, bid)},
-      {"list-checks", gettext("Операции"), operations},
       {"settings", gettext("Настройки"), settings}
     ]
     |> Enum.map(fn {icon, title, links} ->

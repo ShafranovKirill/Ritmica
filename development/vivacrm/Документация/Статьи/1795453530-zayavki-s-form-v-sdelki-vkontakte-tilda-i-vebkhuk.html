@@ -1,0 +1,454 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><style>body{max-width:54rem;margin:2rem auto;font:18px/1.5 system-ui}img{max-width:100%;height:auto}</style><h1>Заявки с форм в сделки: ВКонтакте, Тильда и вебхук</h1><a href="https://help.vivacrm.ru/hc/userhelp/articles/1795453530-zayavki-s-form-v-sdelki-vkontakte-tilda-i-vebkhuk">Источник VivaCRM</a><div class="prose dark:prose-invert max-w-none break-words prose-headings:font-620 prose-p:font-420 prose-li:font-420 prose-blockquote:font-420 prose-td:font-420 prose-a:text-n-portal prose-a:no-underline hover:prose-a:underline [&amp;_li&gt;p]:m-0 [&amp;_.tableWrapper]:overflow-x-auto [&amp;_.tableWrapper]:mb-4 [&amp;_.tableWrapper]:rounded-lg [&amp;_.tableWrapper]:border [&amp;_.tableWrapper]:border-solid [&amp;_.tableWrapper]:border-n-weak [&amp;_table]:!my-0 [&amp;_table]:!min-w-full [&amp;_table]:!border-separate [&amp;_table]:!border-spacing-0 [&amp;_th]:!bg-n-slate-2 [&amp;_th]:!text-n-slate-12 [&amp;_th]:!font-semibold [&amp;_th]:!text-start [&amp;_th]:!px-3 [&amp;_th]:!py-2 [&amp;_th]:!border-0 [&amp;_th]:!border-b [&amp;_th]:!border-solid [&amp;_th]:!border-n-weak [&amp;_td]:!text-n-slate-11 [&amp;_td]:!align-top [&amp;_td]:!text-start [&amp;_td]:!px-3 [&amp;_td]:!py-2 [&amp;_td]:!border-0 [&amp;_td]:!border-b [&amp;_td]:!border-solid [&amp;_td]:!border-n-weak [&amp;_th:not(:last-child)]:!border-e [&amp;_td:not(:last-child)]:!border-e [&amp;_tr:last-child_td]:!border-b-0" id="cw-article-content">
+<p>Заявка из лид-формы ВКонтакте, с формы на Тильде или с любого сайта сама становится сделкой в нужной воронке и нужном статусе. Клиент находится по телефону, а если его нет, создаётся новая карточка. Рекламные метки сохраняются в сделке и попадают в аналитику рекламы.</p>
+<p>Всё настраивается в одном месте: <span class="article-param">Воронки</span> → нужная воронка → <span class="article-param">Настройки проекта</span> → вкладка <span class="article-param">Интеграции</span>. Там три источника:</p>
+<div class="article-cards"><div class="article-card"><div class="article-card__body"><p><strong>Когда:</strong> реклама во ВКонтакте с лид-формой из VK Рекламы (<a href="http://ads.vk.ru">ads.vk.ru</a>).</p>
+<p><strong>Нужно заранее:</strong> ключ API VK Рекламы, один раз на всю сеть.</p>
+</div></div><div class="article-card"><div class="article-card__body"><p><strong>Когда:</strong> сайт сделан на Тильде.</p>
+<p><strong>Нужно заранее:</strong> доступ к настройкам сайта в Тильде.</p>
+</div></div><div class="article-card"><div class="article-card__body"><p><strong>Когда:</strong> любой другой сайт, конструктор форм или сервис, который умеет отправлять заявку по ссылке.</p>
+<p><strong>Нужно заранее:</strong> разработчик сайта или настройка в этом сервисе.</p>
+</div></div></div>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>В одной воронке можно включить все три источника. Каждая заявка придёт со своей пометкой, откуда она.</p>
+</div>
+</div>
+<h2>Что одинаково у всех источников</h2>
+<p>Откройте вкладку <span class="article-param">Интеграции</span> (1) и нажмите <strong>Подключить</strong> у нужного источника (2). У уже подключённого источника на этом месте кнопка <strong>Настроить</strong> и дата последней заявки.</p>
+<p><img alt="Список интеграций в настройках воронки: 1 — вкладка «Интеграции», 2 — кнопка «Подключить»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/1ec868f3-8ad8-4ee7-8b2c-dcd2494d1e14"/></p>
+<p>У каждого источника три вкладки слева: <span class="article-param">Подключение</span>, <span class="article-param">Поля</span> и <span class="article-param">Проверка</span>. На них одни и те же настройки:</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Настройка</th>
+<th>Что делает</th>
+<th>Пример</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Статус по умолчанию</td>
+<td>В этот статус попадает каждая новая сделка</td>
+<td>«Новая заявка»</td>
+</tr>
+<tr>
+<td>Разные формы в разные статусы</td>
+<td>Заявки одной формы идут в свой статус, остальные — в статус по умолчанию</td>
+<td>Форма «Пробное занятие» → статус «Пробное занятие»</td>
+</tr>
+<tr>
+<td>Действие сделки</td>
+<td>Что хочет клиент: по нему менеджеру проще разобрать сделки</td>
+<td>«Пробное занятие», «Абонемент»</td>
+</tr>
+<tr>
+<td>Канал заявки</td>
+<td>Так заявка подпишется в карточке клиента</td>
+<td>«Сайт», «VK Реклама»</td>
+</tr>
+<tr>
+<td>Страница с формой</td>
+<td>Ссылка, по которой менеджер откроет форму из сделки</td>
+<td><a href="https://club.ru/trial">https://club.ru/trial</a></td>
+</tr>
+<tr>
+<td>Поля</td>
+<td>Куда перенести ответ из формы: в имя, телефон, описание сделки, поле клиента или рекламную метку</td>
+<td>«Удобное время» → «Описание»</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="article-callout article-callout--tip" data-callout-type="tip">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>На вкладке <span class="article-param">Проверка</span> нажмите <strong>Поймать заявку</strong> и отправьте форму сами. Ожидание длится 10 минут. Экран покажет, что пришло в заявке и какая получилась сделка. Пойманная заявка создаёт настоящую сделку, потом её можно удалить.</p>
+</div>
+</div>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Если в заявке нет телефона, сделка создастся, но без клиента. Поэтому в каждой форме делайте телефон обязательным полем.</p>
+</div>
+</div>
+<h2>ВКонтакте: заявки из лид-форм в нужный статус</h2>
+<p>Лид-формы сейчас создаются в кабинете VK Рекламы (<a href="http://ads.vk.ru">ads.vk.ru</a>). vivaCRM раз в минуту сама забирает оттуда новые заявки и создаёт сделки. Для этого нужен ключ API вашего рекламного кабинета. Ключ вводится один раз, дальше в каждой воронке выбирается, какие формы в неё идут.</p>
+<h3>Шаг 1. Получите ключ API в VK Рекламе</h3>
+<ol>
+<li>
+<p>В кабинете VK Рекламы откройте <span class="article-param">Настройки</span> → <span class="article-param">Доступ к API</span> и нажмите <strong>Запросить доступ к API</strong>.</p>
+</li>
+<li>
+<p>Укажите имя и контакты сотрудника, который отвечает за кабинет. Реквизиты кабинета к этому моменту должны быть проверены VK.</p>
+</li>
+<li>
+<p>После запроса в настройках появятся <code>client_id</code> и кнопка для <code>client_secret</code>.</p>
+</li>
+</ol>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Сразу скопируйте <code>client_secret</code>, пока он виден.</p>
+</div>
+</div>
+<p>Если кабинет ведёт рекламное агентство, ключ нужно просить у агентства. Подробнее — в <a href="https://ads.vk.ru/help/features/help_api">справке VK Рекламы</a>.</p>
+<h3>Шаг 2. Вставьте ключ в vivaCRM</h3>
+<ol>
+<li>
+<p>Откройте <span class="article-param">Основные настройки</span> → <span class="article-param">Реклама</span>, в поле <span class="article-param">Уровень</span> оставьте «Вся сеть».</p>
+</li>
+<li>
+<p>Включите карточку <span class="article-param">VK Реклама + заявки</span>.</p>
+</li>
+<li>
+<p>В строке <span class="article-param">Доступ к API</span> (1) вставьте <code>client_id</code> и <code>client_secret</code> и нажмите <strong>Сохранить</strong> внизу карточки.</p>
+</li>
+</ol>
+<p><img alt="Карточка «VK Реклама + заявки»: 1 — доступ к API, 2 — заявки из лид-форм" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/9bc9c35a-9ad7-49b7-bce9-835930338382"/></p>
+<p>В строке <span class="article-param">Заявки из лид-форм</span> (2) после настройки воронки будет видно, когда заявки забирали последний раз.</p>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Для событий пикселя ключ не нужен, а для заявок из лид-форм он обязателен. <span class="article-param">ID пикселя</span> для заявок заполнять не нужно.</p>
+</div>
+</div>
+<h3>Шаг 3. Создайте лид-форму в VK Рекламе</h3>
+<p>В кабинете откройте <span class="article-param">Лид-формы и опросы</span> → <strong>Создать лид-форму</strong>. Редактор состоит из четырёх шагов:</p>
+<ol>
+<li>
+<p><strong>Оформление.</strong> Название формы, логотип, заголовок и обложка. Название формы дайте понятное, например «Пробное занятие»: именно его вы увидите в vivaCRM и по нему можно выбрать статус.</p>
+</li>
+<li>
+<p><strong>Вопросы.</strong> Имя и телефон стоят по умолчанию, телефон не убирайте. Можно добавить email, дату рождения, город и свои вопросы, например «Удобное время для занятия».</p>
+</li>
+<li>
+<p><strong>Результат.</strong> Текст, который человек увидит после отправки.</p>
+</li>
+<li>
+<p><strong>Настройки.</strong> Данные компании для согласия на обработку персональных данных.</p>
+</li>
+</ol>
+<p>Потом подключите форму к рекламной кампании, как обычно.</p>
+<h3>Шаг 4. Включите интеграцию в воронке</h3>
+<ol>
+<li>
+<p>В воронке откройте <span class="article-param">Настройки проекта</span> → <span class="article-param">Интеграции</span> → <span class="article-param">ВКонтакте: лид-формы</span> → <strong>Подключить</strong>.</p>
+</li>
+<li>
+<p>Выберите <span class="article-param">Статус новых сделок</span> (1).</p>
+</li>
+<li>
+<p>В <span class="article-param">Где сделана форма</span> оставьте «VK Реклама» (2).</p>
+</li>
+<li>
+<p>Оставьте «Все формы» или снимите галочку и отметьте только нужные (3). Рядом с формой показано, сколько заявок в неё уже пришло.</p>
+</li>
+<li>
+<p>Нажмите <strong>Включить</strong> (4).</p>
+</li>
+</ol>
+<p><img alt="Включение интеграции ВКонтакте: 1 — статус, 2 — VK Реклама, 3 — формы, 4 — «Включить»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/4d0903d6-6629-4bb3-bb16-c21d78a4cd51"/></p>
+<p>Заявки начнут приходить с момента включения, с задержкой до минуты. Заявки, которые пришли до включения, в воронку не попадут. Под вариантом «VK Реклама» (1) видно, когда заявки забирали последний раз или почему не получилось. Список форм (2) можно менять в любой момент.</p>
+<p><img alt="Интеграция включена: 1 — состояние, 2 — выбранные формы" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/4bc6b3be-fe72-4c71-84c6-706fe531f3e1"/></p>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Одну форму можно подключить только к одной воронке. Если форма уже выбрана в другой воронке, vivaCRM назовёт её и не даст сохранить. Вариант «Все формы» тоже можно выбрать только в одной воронке.</p>
+</div>
+</div>
+<h3>Шаг 5. Разложите формы по статусам</h3>
+<p>Это ответ на вопрос «как класть заявки из ВК в конкретный статус». Если форма одна, достаточно <span class="article-param">Статус по умолчанию</span> (1). Если форм несколько:</p>
+<ol>
+<li>
+<p>В блоке <span class="article-param">Куда попадают сделки</span> в <span class="article-param">Поле для выбора статуса</span> (2) выберите <code>vk_form_name</code> — название формы.</p>
+</li>
+<li>
+<p>Нажмите <strong>Добавить форму</strong>, слева впишите название формы точно как в VK Рекламе, справа выберите статус (3).</p>
+</li>
+<li>
+<p>Нажмите <strong>Сохранить</strong> внизу.</p>
+</li>
+</ol>
+<p><img alt="Форма «Пробное занятие» идёт в статус «Пробное занятие», остальные — в «Новая заявка»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/3b99e2ab-ddc2-4ff1-9f57-928633e81afa"/></p>
+<p>Пример для клуба с тремя формами:</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Форма в VK Рекламе</th>
+<th>Статус сделки</th>
+<th>Нужна строка в «Добавить форму»</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Пробное занятие</td>
+<td>Пробное занятие</td>
+<td>Да</td>
+</tr>
+<tr>
+<td>Консультация тренера</td>
+<td>Перезвонить</td>
+<td>Да</td>
+</tr>
+<tr>
+<td>Все остальные</td>
+<td>Новая заявка</td>
+<td>Нет, это статус по умолчанию</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="article-callout article-callout--tip" data-callout-type="tip">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Если потом переименуете форму в VK Рекламе, поменяйте название и здесь — иначе её заявки пойдут в статус по умолчанию. Надёжнее выбрать <code>vk_form_id</code> — номер формы — и вписывать номера форм.</p>
+</div>
+</div>
+<h3>Шаг 6. Перенесите ответы на свои вопросы</h3>
+<p>Имя, телефон и email переносятся в карточку клиента сами. Дата рождения, город и ответы на свои вопросы тоже не потеряются: без настройки они ложатся в дополнительные данные сделки вместе с текстом вопроса. Чтобы ответ попал в конкретное место:</p>
+<ol>
+<li>
+<p>Поймайте тестовую заявку (шаг 7). У своих вопросов ключи вида <code>q_201</code>.</p>
+</li>
+<li>
+<p>На вкладке <span class="article-param">Поля</span> нажмите <strong>Добавить поле</strong>, слева выберите ключ, справа — куда перенести (1). Например, «Удобное время» → «Описание» сделки или в своё поле клиента.</p>
+</li>
+<li>
+<p>Нажмите <strong>Сохранить</strong>.</p>
+</li>
+</ol>
+<p><img alt="Ответ на свой вопрос q_201 идёт в описание сделки" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/2f435063-bab7-4149-bd08-7db924893807"/></p>
+<h3>Шаг 7. Проверьте на своей заявке</h3>
+<ol>
+<li>
+<p>На вкладке <span class="article-param">Проверка</span> нажмите <strong>Поймать заявку</strong> (1).</p>
+</li>
+<li>
+<p>Отправьте свою лид-форму со своего телефона. Форму можно открыть из предпросмотра объявления в VK Рекламе.</p>
+</li>
+<li>
+<p>Через 1–2 минуты появится ссылка «Создана сделка» (2) и строка с номерами кампании и объявления (3). Ниже видно, что пришло в заявке и какой получилась сделка.</p>
+</li>
+</ol>
+<p><img alt="Заявка поймана, сделка создана: 1 — «Поймать новую заявку», 2 — ссылка на сделку, 3 — метки" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/cc8cefb3-92c5-4d61-a9f7-be3574963750"/></p>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>У каждой сделки из VK Рекламы есть метки: источник vk, тип lead_form, номер кампании и номер объявления. По ним раздел «Аналитика» сводит заявки с расходами на кампанию.</p>
+</div>
+</div>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Старые формы из приложения сообщества</span></summary>
+<div class="article-collapse__content"><p>Если форма сделана не в VK Рекламе, а в старом приложении сообщества «Форма сбора заявок», выберите «Приложение сообщества» и вставьте ссылку на сообщество. vivaCRM покажет четыре шага с подсказками:</p>
+<ol>
+<li>
+<p>В сообществе: <span class="article-param">Управление</span> → <span class="article-param">Дополнительно</span> → <span class="article-param">Работа с API</span> → <span class="article-param">Callback API</span> → <strong>Добавить сервер</strong>. Вставьте адрес из vivaCRM, а строку подтверждения из ВК — в vivaCRM.</p>
+</li>
+<li>
+<p>Нажмите <strong>Подтвердить</strong> в ВК.</p>
+</li>
+<li>
+<p>Скопируйте готовый секретный ключ из vivaCRM в ВК и сохраните в обоих местах.</p>
+</li>
+<li>
+<p>Во вкладке <span class="article-param">Типы событий</span> сервера включите новые заявки лид-форм и нажмите <strong>Поймать заявку</strong>.</p>
+</li>
+</ol>
+<p>Рекламу на такую форму запустить нельзя. Для новых форм используйте VK Рекламу.</p>
+</div>
+</details>
+<h2>Тильда: заявки с форм сайта</h2>
+<p>Тильда отправляет каждую заявку по ссылке из vivaCRM. Имя, телефон, email и комментарий со стандартных полей формы (Name, Phone, Email, Comment) разбираются сами.</p>
+<div class="article-columns"><div class="article-column"><p><strong>В vivaCRM</strong></p>
+<ol>
+<li>
+<p><span class="article-param">Интеграции</span> → <span class="article-param">Тильда</span> → <strong>Подключить</strong>.</p>
+</li>
+<li>
+<p>Выберите статус новых сделок и нажмите <strong>Включить</strong>.</p>
+</li>
+<li>
+<p>Скопируйте <span class="article-param">Ссылка для заявок</span> (1): щёлкните по ней.</p>
+</li>
+</ol>
+</div><div class="article-column"><p><strong>В Тильде</strong></p>
+<ol>
+<li>
+<p><span class="article-param">Настройки сайта</span> → <span class="article-param">Формы</span> → <span class="article-param">Webhook</span>. Вставьте ссылку и добавьте сервис. Тильда отправит проверочный запрос, сделка по нему не создаётся.</p>
+</li>
+<li>
+<p>В настройках вебхука включите <span class="article-param">Посылать Cookie</span>.</p>
+</li>
+<li>
+<p>В каждом блоке с формой: <span class="article-param">Контент</span> → <span class="article-param">Сервисы приёма данных</span> → отметьте Webhook. Опубликуйте страницу.</p>
+</li>
+</ol>
+</div></div>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Если не включить <span class="article-param">Посылать Cookie</span>, в сделку не придут utm-метки, ClientID Метрики и roistat.</p>
+</div>
+</div>
+<p><strong>Разные формы в разные статусы.</strong> Нажмите <strong>Добавить форму</strong>, слева впишите название формы, справа выберите статус (2). Точное название, которое присылает Тильда, видно на вкладке <span class="article-param">Проверка</span> после первой пойманной заявки. Заявки с остальных форм идут в статус по умолчанию.</p>
+<p><img alt="Ссылка для Тильды (1) и форма со своим статусом (2)" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/8901eb07-c45e-402d-95c4-6ec153920ed1"/></p>
+<p>На вкладке <span class="article-param">Рекламные метки</span> видно, доходят ли метки с сайта. Если там подсказка про «Посылать Cookie», вернитесь ко второму шагу в Тильде.</p>
+<p><img alt="Вкладка «Рекламные метки» с подсказкой про «Посылать Cookie»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/15e31bbc-85bc-4343-bf28-fb6aec1510eb"/></p>
+<p>Другие поля формы, например «Возраст ребёнка», настройте на вкладке <span class="article-param">Поля</span> так же, как для ВКонтакте. Проверка — через <strong>Поймать заявку</strong> и отправку формы на опубликованном сайте.</p>
+<h2>Любая другая форма: вебхук</h2>
+<p>Вебхук подходит для любого сайта, конструктора форм или сервиса, который умеет «отправить заявку на вебхук» или делать HTTP-запрос. Сайт отправляет заявку по ссылке, а вы в vivaCRM указываете, какое поле заявки куда перенести.</p>
+<h3>Подключение</h3>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p><span class="article-param">Интеграции</span> → <span class="article-param">Вебхук</span> → <strong>Подключить</strong>. Выберите статус новых сделок. <span class="article-param">Метка источника</span> можно оставить пустой. Нажмите <strong>Включить</strong>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Скопируйте <span class="article-param">Ссылка для заявок</span> (1) и вставьте её в настройки формы или отдайте разработчику.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Добавьте к ссылке <code>&amp;test=test</code> и откройте её или отправьте на неё запрос. Придёт ответ OK, сделка не создастся.</p>
+</div>
+</div>
+<p>Ссылка принимает POST-запрос с JSON или обычными данными формы. Пример заявки:</p>
+<div class="article-code"><div class="article-code__bar"><span class="article-code__title"></span><button aria-label="Copy" class="article-code__copy" data-code-copy="" type="button"><svg fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="14"><rect height="13" rx="2" width="13" x="9" y="9"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></button></div><pre class="article-code__pre"><code>{
+  "name": "Анна Петрова",
+  "phone": "+7 900 000-00-01",
+  "email": "anna@mail.ru",
+  "comment": "Хочу на пробное вечером",
+  "form": "Пробное занятие",
+  "type": "trial",
+  "utm_source": "yandex",
+  "utm_campaign": "fitness_trial"
+}
+</code></pre></div>
+<p>Названия полей могут быть любыми: их сопоставление задаётся на вкладке <span class="article-param">Поля</span>. Метки <code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code>, <code>utm_content</code>, <code>utm_term</code>, <code>yclid</code> и <code>roistat</code> распознаются сами.</p>
+<h3>Поля</h3>
+<p>У вебхука ничего не переносится само, кроме меток. На вкладке <span class="article-param">Поля</span> добавьте строку на каждое поле: слева имя поля в заявке, справа куда его положить. Для примера выше:</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Поле в заявке</th>
+<th>Куда в vivaCRM</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>Имя и фамилия одной строкой</td>
+</tr>
+<tr>
+<td><code>phone</code></td>
+<td>Телефон</td>
+</tr>
+<tr>
+<td><code>email</code></td>
+<td>Email</td>
+</tr>
+<tr>
+<td><code>comment</code></td>
+<td>Описание</td>
+</tr>
+<tr>
+<td><code>form</code></td>
+<td>Название формы</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><img alt="Поля заявки и куда они переносятся" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/10443c41-b65d-4605-b224-40a396c72923"/></p>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Без телефона сделка не привяжется к клиенту.</p>
+</div>
+</div>
+<div class="article-callout article-callout--tip" data-callout-type="tip">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Если сайт передаёт номер заявки, положите его в <span class="article-param">Номер заявки у источника</span>: тогда повторная отправка той же заявки не создаст вторую сделку.</p>
+</div>
+</div>
+<h3>Разные заявки в разные статусы</h3>
+<p>Если сайт передаёт тип обращения, в <span class="article-param">Поле для выбора статуса</span> (2) впишите имя этого поля, например <code>type</code>. Потом <strong>Добавить значение</strong>: <code>trial</code> → «Пробное занятие» (3). Заявки с другим значением или без этого поля идут в статус по умолчанию. Так же можно раскладывать по полю <code>form</code>.</p>
+<p><img alt="Ссылка для заявок (1) и статус по значению поля type (2, 3)" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/68e1bea5-d8ef-418c-a878-c22272599599"/></p>
+<h3>Пример для разработчика</h3>
+<p>На вкладке <span class="article-param">Пример запроса</span> выберите статус и набор полей и нажмите <strong>Собрать пример</strong>. vivaCRM соберёт готовый запрос под ваши правила, его можно переслать разработчику сайта.</p>
+<p><img alt="Вкладка «Пример запроса»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/bde8c8dd-c944-4070-9408-e8d5aa3a3137"/></p>
+<h2>Проблемы и решения</h2>
+<div class="article-tabs" data-article-tabs="">
+<div class="article-tabs__nav" role="tablist"><button class="article-tabs__tab is-active" data-tab-index="0" type="button">Вкладка 1</button><button class="article-tabs__tab" data-tab-index="1" type="button">Вкладка 2</button><button class="article-tabs__tab" data-tab-index="2" type="button">Вкладка 3</button></div>
+<div class="article-tabs__panel" data-tab-panel="0"><div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Что видите</th>
+<th>Что сделать</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>«Укажите ключ API VK Рекламы в Настройки → Реклама» под списком форм</td>
+<td>Ключ API не введён. Шаг 2: Основные настройки → Реклама → VK Реклама + заявки</td>
+</tr>
+<tr>
+<td>«Ключ VK Рекламы не подключён или не принят»</td>
+<td><code>client_secret</code> скопирован с ошибкой или ключ отозван. Получите новый ключ в VK Рекламе и вставьте снова</td>
+</tr>
+<tr>
+<td>«У ключа нет доступа к лид-формам»</td>
+<td>Напишите в поддержку VK Рекламы (ads_api@vk.team) и попросите доступ к API с лид-формами</td>
+</tr>
+<tr>
+<td>Заявка есть в VK Рекламе, а сделки нет</td>
+<td>Подождите 2 минуты. Проверьте, что форма отмечена в этой воронке и что заявка пришла после включения интеграции</td>
+</tr>
+<tr>
+<td>Тестовая заявка из кабинета не дошла</td>
+<td>Отправьте настоящую заявку со своего телефона из предпросмотра объявления</td>
+</tr>
+<tr>
+<td>«Форма уже подключена к проекту…» при сохранении</td>
+<td>Снимите форму в названной воронке или выберите другую</td>
+</tr>
+</tbody>
+</table>
+</div></div><div class="article-tabs__panel" data-tab-panel="1" hidden=""><div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Что видите</th>
+<th>Что сделать</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Тильда: нет utm-меток в сделках</td>
+<td>В настройках вебхука Тильды включите Посылать Cookie</td>
+</tr>
+<tr>
+<td>После <strong>Выпустить новую ссылку</strong> заявки перестали приходить</td>
+<td>Старая ссылка больше не работает. Вставьте новую в Тильду или на сайт</td>
+</tr>
+<tr>
+<td>Одна заявка создала две сделки (вебхук)</td>
+<td>Сайт отправил её дважды. Передавайте номер заявки и положите его в Номер заявки у источника</td>
+</tr>
+</tbody>
+</table>
+</div></div><div class="article-tabs__panel" data-tab-panel="2" hidden=""><div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Что видите</th>
+<th>Что сделать</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Сделка попала не в тот статус</td>
+<td>Название формы или значение поля не совпало. Сравните с тем, что показано на вкладке Проверка, вплоть до буквы</td>
+</tr>
+<tr>
+<td>Сделка есть, а клиента в ней нет</td>
+<td>В заявке не было телефона, или у вебхука не настроено поле «Телефон»</td>
+</tr>
+<tr>
+<td>Сделка не создаётся, хотя заявка приходит</td>
+<td>Откройте Настройки проекта → Обязательные поля. Каждое обязательное поле должно заполняться из заявки через Поля</td>
+</tr>
+</tbody>
+</table>
+</div></div>
+</div>
+</div>

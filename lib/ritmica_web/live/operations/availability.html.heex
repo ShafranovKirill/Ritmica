@@ -40,9 +40,9 @@
         </SaladUI.Button.button>
       </form>
       <div class="admin-actions">
-        <SaladUI.Button.button variant="outline" phx-click="retry" class="work-button work-outline">{gettext("Обновить доставку")}</SaladUI.Button.button>
+        <SaladUI.Button.button variant="outline" phx-click="retry" phx-target={@waitlist_target} class="work-button work-outline">{gettext("Обновить доставку")}</SaladUI.Button.button>
         <SaladUI.Button.button variant="outline"
-          phx-click="close-entry"
+          phx-click="close-entry" phx-target={@waitlist_target}
           data-confirm={gettext("Закрыть запрос в листе ожидания?")}
           class="work-button work-outline"
         >

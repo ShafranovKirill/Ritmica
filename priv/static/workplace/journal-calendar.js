@@ -63,7 +63,9 @@ function calendarHours(data) {
     starts.push(overnight && end.slice(11, 16) !== "00:00" ? "00:00" : start.slice(11, 16));
     ends.push(overnight ? "24:00" : end.slice(11, 16));
   }
-  return {slotMinTime: starts.sort()[0] ?? "09:00", slotMaxTime: ends.sort().at(-1) ?? "21:00"};
+  // EventCalendar spaces the half-hour labels relative to the first visible slot.
+  const firstStart = starts.sort()[0] ?? "09:00";
+  return {slotMinTime: firstStart.slice(0, 2) + ":00", slotMaxTime: ends.sort().at(-1) ?? "21:00"};
 }
 
 export const journalCalendar = {
@@ -295,7 +297,17 @@ export const journalCalendar = {
         eventContent: ({event}) => {
           if (event.extendedProps.manualLabel) {
             const range = slotWallTime(event.start).slice(11, 16) + "–" + slotWallTime(event.end).slice(11, 16);
-            return {domNodes: [document.createTextNode(range + " · " + event.extendedProps.manualLabel)]};
+            const label = range + " · " + event.extendedProps.manualLabel;
+            const button = this.data.editWindows &&
+              document.getElementById("journal-manual-window-trigger")?.content.firstElementChild.cloneNode(true);
+            if (!button) return {domNodes: [document.createTextNode(label)]};
+
+            button.textContent = label;
+            button.id = `journal-${event.id}-trigger`;
+            button.addEventListener("click", () => {
+              this.pushEvent("window-existing", {id: event.extendedProps.windowId, scope: "one"});
+            });
+            return {domNodes: [button]};
           }
           if (event.extendedProps.selectedTime) return {domNodes: [document.createTextNode("✓ " + event.extendedProps.selectedTime)]};
           if (event.extendedProps.working) return {domNodes: []};

@@ -1,0 +1,325 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><style>body{max-width:54rem;margin:2rem auto;font:18px/1.5 system-ui}img{max-width:100%;height:auto}</style><h1>Оплата исполнителя: как настроить</h1><a href="https://help.vivacrm.ru/hc/userhelp/articles/1794145467-oplata-ispolnitelya-kak-nastroit">Источник VivaCRM</a><div class="prose dark:prose-invert max-w-none break-words prose-headings:font-620 prose-p:font-420 prose-li:font-420 prose-blockquote:font-420 prose-td:font-420 prose-a:text-n-portal prose-a:no-underline hover:prose-a:underline [&amp;_li&gt;p]:m-0 [&amp;_.tableWrapper]:overflow-x-auto [&amp;_.tableWrapper]:mb-4 [&amp;_.tableWrapper]:rounded-lg [&amp;_.tableWrapper]:border [&amp;_.tableWrapper]:border-solid [&amp;_.tableWrapper]:border-n-weak [&amp;_table]:!my-0 [&amp;_table]:!min-w-full [&amp;_table]:!border-separate [&amp;_table]:!border-spacing-0 [&amp;_th]:!bg-n-slate-2 [&amp;_th]:!text-n-slate-12 [&amp;_th]:!font-semibold [&amp;_th]:!text-start [&amp;_th]:!px-3 [&amp;_th]:!py-2 [&amp;_th]:!border-0 [&amp;_th]:!border-b [&amp;_th]:!border-solid [&amp;_th]:!border-n-weak [&amp;_td]:!text-n-slate-11 [&amp;_td]:!align-top [&amp;_td]:!text-start [&amp;_td]:!px-3 [&amp;_td]:!py-2 [&amp;_td]:!border-0 [&amp;_td]:!border-b [&amp;_td]:!border-solid [&amp;_td]:!border-n-weak [&amp;_th:not(:last-child)]:!border-e [&amp;_td:not(:last-child)]:!border-e [&amp;_tr:last-child_td]:!border-b-0" id="cw-article-content">
+<p>Оплата исполнителя — это <strong>отдельная цена за работу тренера или мастера</strong> сверх цены самой записи. В чеке и в карточке записи она идёт отдельной строкой. Ниже — когда она нужна, как её создать и подключить к услуге и как она выглядит в записи.</p>
+<h2>Коротко</h2>
+<p>Пример. Корт на час стоит 2 000 ₽. Клиент может играть сам, а может взять тренера — тогда к записи добавляется «Работа тренера на корте — 1 000 ₽». Клиент видит один итог — 3 000 ₽, а в чеке две строки: за корт и за тренера.</p>
+<h3>Когда нужна отдельная оплата исполнителя</h3>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Исполнитель в услуге</th>
+<th>Что делать</th>
+<th>Пример</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Обязателен</strong> — без него услуги не бывает</td>
+<td>Работа по умолчанию <strong>входит в цену услуги</strong>. Отдельная оплата не нужна</td>
+<td>Массаж 60 минут — 3 500 ₽</td>
+</tr>
+<tr>
+<td><strong>Не обязателен</strong> — можно с ним, можно без</td>
+<td>Рекомендуем <strong>отдельную оплату исполнителя</strong> со своим ценообразованием</td>
+<td>Корт 2 000 ₽ + тренер 1 000 ₽</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>В обоих случаях клиент видит <strong>одну итоговую стоимость</strong>. То, что исполнитель входит в цену услуги, никак не влияет на расчёт его зарплаты.</p>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Клиент оплатил корт онлайн, а на месте решил взять тренера. Администратор добавляет тренера в запись — и система <strong>сама показывает, что работу тренера нужно доплатить</strong>. Если бы тренер входил в цену корта, запись осталась бы «оплаченной», и о доплате пришлось бы помнить самому.</p>
+</div>
+</div>
+<h2>Вкладка «Оплата исполнителя»</h2>
+<p>Вкладка есть в групповых и персональных категориях. Здесь собраны все цены за работу исполнителей в категории:</p>
+<p><img alt="Вкладка «Оплата исполнителя»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/ecff7397-8b88-47f3-a16c-fd5d3c11673b"/></p>
+<ol>
+<li>
+<p>Вкладка <span class="article-param">Оплата исполнителя</span> со счётчиком.</p>
+</li>
+<li>
+<p><strong>+ Оплата исполнителя</strong> — <strong>Новая услуга оплаты исполнителя</strong> или <strong>Привязать существующее</strong>.</p>
+</li>
+<li>
+<p><strong>Название.</strong> Клик открывает настройки.</p>
+</li>
+<li>
+<p><strong>Где действует</strong> — локации.</p>
+</li>
+<li>
+<p><strong>Цена со знаком «+»</strong> — сколько добавится к цене записи по ценам, которые действуют сейчас. Если цена зависит от должности или времени, здесь основная цена без наценок.</p>
+</li>
+</ol>
+<p>Меню <strong>⋯</strong> у карточки — как у других элементов каталога, см. «Общие действия».</p>
+<h2>Как создать и подключить к услуге</h2>
+<p>Оплата исполнителя сама по себе ничего не делает — её нужно подключить к услуге (или направлению). Проще всего делать это прямо из формы услуги.</p>
+<h3>Способ 1. Из формы услуги (рекомендуем)</h3>
+<p>Откройте услугу, где исполнитель не обязателен, — например «Корт на час, тренер по желанию». В разделе <span class="article-param">Стоимость</span> есть блок <span class="article-param">Оплата за исполнителя</span>:</p>
+<p><img alt="«Оплата за исполнителя» в форме услуги" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/ba1cd8ac-4818-452f-a77c-699a41a30563"/></p>
+<ol>
+<li>
+<p><strong>Входит в цену услуги</strong> — клиент платит одну сумму.</p>
+</li>
+<li>
+<p><strong>Оплачивается отдельно</strong> — в чеке появится вторая строка за работу исполнителя.</p>
+</li>
+<li>
+<p><strong>Выбор услуги оплаты исполнителя.</strong> Выберите готовую или создайте новую из списка. <strong>Изменить</strong> открывает её форму поверх формы услуги.</p>
+</li>
+</ol>
+<p>Так оплата исполнителя <strong>сама берёт категории, направления и локации</strong> из услуги — их не нужно заполнять ещё раз:</p>
+<p><img alt="Сводка «Где действует»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/932ba849-76d1-4d5f-bea8-eb18b294e943"/></p>
+<ol>
+<li>
+<p><strong>«Эта услуга оплаты исполнителя действует ещё в 6 услугах»</strong> — одна цена тренера может работать сразу в нескольких услугах: открытый корт, крытый корт, аренда поля.</p>
+</li>
+<li>
+<p><strong>Раскрытая сводка:</strong> в каких услугах, категориях и локациях она сработает. Чтобы добавить категорию или локацию, меняйте основную услугу — изменение появится и здесь.</p>
+</li>
+</ol>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Раз цена общая, то изменив её из одной услуги, вы меняете её во всех шести. Нужна другая цена тренера для падела? Создайте отдельную оплату исполнителя.</p>
+</div>
+</div>
+<h3>Способ 2. Из вкладки каталога</h3>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Перейдите на вкладку <span class="article-param">Оплата исполнителя</span> в нужной категории.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Наведите курсор на <strong>+ Оплата исполнителя</strong> → <strong>Новая услуга оплаты исполнителя</strong>. Откроется форма (1): сверху <span class="article-param">Основное</span>, ниже <span class="article-param">Сколько платим исполнителю</span> (2).</p>
+<p><img alt="Как открыть форму новой оплаты исполнителя" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/e84c6c0f-ca26-4751-ba67-19393c898037"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Заполните поля и нажмите <strong>Создать</strong>.</p>
+</div>
+</div>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Здесь категории и направления выбираются вручную. Потом не забудьте выбрать эту оплату в форме услуги — иначе она нигде не сработает.</p>
+</div>
+</div>
+<h2>Поля формы</h2>
+<p>В форме два блока: <span class="article-param">Основное</span> и <span class="article-param">Сколько платим исполнителю</span>. Всё на одном экране — никуда переходить не нужно.</p>
+<h3>Основное</h3>
+<p><img alt="Блок «Основное»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/d2f0f7c3-6c0a-48e7-8a3e-e7e9972f5f2b"/></p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>№</th>
+<th>Поле</th>
+<th>Что указать</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Название услуги</td>
+<td>Его видит клиент: «Работа тренера на корте»</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Название в чеке</td>
+<td>Если в чеке нужно короче или иначе: «Работа тренера»</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Агентские чеки (оплата исполнителю)</td>
+<td>Включите, если тренер работает как самозанятый или ИП и деньги за его работу вы принимаете как агент</td>
+</tr>
+<tr>
+<td>4</td>
+<td>База цены, минут</td>
+<td>За сколько минут указана цена. Итог считается по времени, которое исполнитель реально отработал. Обязательное поле</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Категории записей</td>
+<td>И направления, если они есть. Если форма открыта из услуги, вместо этих полей будет сводка Где действует</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Чтобы такой чек прошёл, у тренера должны быть заполнены ИНН (10 или 12 цифр) и телефон, а касса — зарегистрирована с поддержкой агентских чеков («Иной агент»). Иначе оплата не пройдёт.</p>
+</div>
+</div>
+<p><strong>Как работает база цены.</strong> База 60 минут, цена 1 000 ₽:</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Сколько работал тренер</th>
+<th>Сколько заплатит клиент</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Всю игру на час</td>
+<td>1 000 ₽</td>
+</tr>
+<tr>
+<td>Всю игру на 1,5 часа</td>
+<td>1 500 ₽</td>
+</tr>
+<tr>
+<td>Только первые 30 минут часовой игры</td>
+<td>500 ₽</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Часть игры с тренером отмечают в карточке записи, в блоке <span class="article-param">Интервалы работы исполнителей</span>. Не заполнили — считается, что тренер работал всё занятие.</p>
+<h3>Сколько платим исполнителю</h3>
+<p>Цена задаётся <strong>периодами</strong>: у каждого периода своя дата начала и свои правила. Форма цен встроена прямо сюда:</p>
+<p><img alt="Блок «Сколько платим исполнителю»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/d5a125cd-c910-467d-ba15-a2dc78fd599c"/></p>
+<ol>
+<li>
+<p><strong>Период «Цены с 6 июня 2026»</strong> с меткой <strong>Сейчас действует</strong>. Клик по заголовку сворачивает и разворачивает период. Открыт всегда один.</p>
+</li>
+<li>
+<p><span class="article-param">Действует с</span> — с какого дня работают эти цены.</p>
+</li>
+<li>
+<p><span class="article-param">Основная цена</span> — здесь 1 000 ₽ за базу (60 минут). <strong>Изменить</strong> превращает её в таблицу: например, по должности тренера.</p>
+</li>
+<li>
+<p><span class="article-param">Наценки и скидки</span>. В примере цена растёт с числом игроков: один — 1 000 + 1 000 = 2 000 ₽, двое — 3 000 ₽, трое и больше — 4 000 ₽ за час.</p>
+</li>
+<li>
+<p><strong>Проверить расчёт цены</strong> — выберите день, время, длительность, тренера и число людей — и увидите итог до сохранения.</p>
+</li>
+<li>
+<p><strong>Добавить цены с другой даты</strong> — заранее запланировать новые цены.</p>
+</li>
+</ol>
+<p>Пример периодов: сейчас тренер стоит 1 000 ₽, а с 1 января — 1 200 ₽. Добавьте период с датой 1 января и новой ценой — до нового года будет действовать старая.</p>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Два периода с одной даты нельзя: форма подсветит «С этой даты уже начинается другой период». Лишний период убирается значком корзины в его заголовке.</p>
+</div>
+</div>
+<p>Как устроены сами правила цены — в статье «Динамическое ценообразование».</p>
+<h2>Как это выглядит в записи</h2>
+<p>Когда в записи есть исполнитель с отдельной оплатой, в карточке появляется блок <span class="article-param">Оплата записи и исполнителя</span>:</p>
+<p><img alt="Блок «Оплата записи и исполнителя»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/f98e8d09-dfb6-45f4-82e5-abde9ea9b3ba"/></p>
+<ol>
+<li>
+<p><strong>Запись</strong> — своя строка и свой статус оплаты.</p>
+</li>
+<li>
+<p><strong>Исполнитель</strong> — отдельная строка: «Оплачено», «Не оплачено» или кнопка оплаты.</p>
+</li>
+<li>
+<p><strong>Плашка о доплате</strong> — если сумма за исполнителя изменилась после оплаты: тренера добавили, заменили на старшего или занятие стало длиннее. В ней видно, на сколько и кто доплачивает.</p>
+</li>
+<li>
+<p><strong>Оплатить 2 000 ₽</strong> — открывает продажу с нужной суммой.</p>
+</li>
+</ol>
+<p>Пример целиком:</p>
+<ol>
+<li>
+<p>Клиент бронирует корт без тренера и платит 2 000 ₽ онлайн.</p>
+</li>
+<li>
+<p>На месте просит тренера. Администратор добавляет его в запись.</p>
+</li>
+<li>
+<p>Появляется плашка о доплате за работу тренера.</p>
+</li>
+<li>
+<p>Администратор нажимает <strong>Оплатить</strong> — и клиент доплачивает только за тренера. За корт дважды брать не нужно.</p>
+</li>
+</ol>
+<p>Если один гость оплатил запись за всю группу, за тренера доплачивает тоже он — плашка пишет это прямо. Как делить оплату между гостями — в статье «Запись на компанию и оплата долями».</p>
+<h2>Рецепты</h2>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Задача</th>
+<th>Как настроить</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Корт с тренером по желанию</td>
+<td>В услуге корта — <strong>Оплачивается отдельно</strong> + «Работа тренера на корте», 1 000 ₽ за 60 минут</td>
+</tr>
+<tr>
+<td>Массаж, где мастер есть всегда</td>
+<td>Оплата исполнителя не нужна: <strong>Входит в цену услуги</strong></td>
+</tr>
+<tr>
+<td>Старший тренер дороже</td>
+<td>Основная цена зависит от «Должности»: тренер 1 000 ₽, старший 1 500 ₽</td>
+</tr>
+<tr>
+<td>Вечером тренер дороже</td>
+<td>Правило «будни 18:00–22:00 — наценка 300 ₽»</td>
+</tr>
+<tr>
+<td>Тренер для компании дороже</td>
+<td>Правила по «Количеству человек», как в примере выше</td>
+</tr>
+<tr>
+<td>Тренер только на половину игры</td>
+<td>База 60 минут + Интервалы работы исполнителей в записи: 30 минут = половина цены</td>
+</tr>
+<tr>
+<td>С 1 января новые цены тренера</td>
+<td><strong>Добавить цены с другой даты</strong> → Действует с 1 января</td>
+</tr>
+<tr>
+<td>Тренер — самозанятый, чек агентский</td>
+<td>Включите Агентские чеки и проверьте ИНН и телефон тренера</td>
+</tr>
+<tr>
+<td>Одна цена тренера для всех кортов</td>
+<td>Выберите одну и ту же оплату исполнителя в каждой услуге корта</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2>Частые вопросы</h2>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Влияет ли оплата исполнителя на зарплату тренера?</span></summary>
+<div class="article-collapse__content"><p>То, что платит клиент, и то, сколько вы платите тренеру, настраивается отдельно: зарплата считается по правилам в разделе зарплат. В правиле можно выбрать, от чего считать: от всей стоимости, только от записи или только от оплаты исполнителя.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">В правилах цены услуги пропали условия «Должность» и «Исполнитель»</span></summary>
+<div class="article-collapse__content"><p>Так и должно быть, когда исполнитель оплачивается отдельно: цена корта зависит от времени, а цена тренера — от его должности. Эти условия задаются в оплате исполнителя.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Поменял цену тренера — она поменялась сразу в нескольких услугах</span></summary>
+<div class="article-collapse__content"><p>Оплата исполнителя общая для всех услуг, где она выбрана. Это видно по сводке «действует ещё в N услугах». Нужна своя цена для одной услуги — создайте для неё отдельную оплату исполнителя.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Не могу поменять категории и локации — вместо полей сводка</span></summary>
+<div class="article-collapse__content"><p>Форма открыта из услуги, и оплата берёт их оттуда. Меняйте их в самой услуге.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Карточка показывает «+0 ₽»</span></summary>
+<div class="article-collapse__content"><p>У действующего периода не задана основная цена или услугу давно не пересохраняли. Откройте её, проверьте цену и нажмите <strong>Сохранить</strong>.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Агентский чек не проходит</span></summary>
+<div class="article-collapse__content"><p>Проверьте ИНН (10 или 12 цифр) и телефон в карточке сотрудника и что касса зарегистрирована с признаком «Иной агент».</p>
+</div>
+</details>
+<h2>Что дальше</h2>
+<p>Услуга внутри мастер-услуги — исполнитель в цене услуги или отдельно:</p>
+<p>Абонементы: как настроить — абонементы на работу исполнителя:</p>
+<p>Матрица доступа: что можно запретить и кому:</p>
+</div>

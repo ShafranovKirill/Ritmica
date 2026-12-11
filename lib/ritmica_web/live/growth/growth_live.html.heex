@@ -6,6 +6,7 @@
       organization={@data && @data.org}
       branch={@data && @data.branch}
       branches={if @data, do: @data.branches, else: []}
+      network={@live_action == :advertising}
       registry_paths={advertising_paths(@data, @params)}
       section={if @data, do: @data.section, else: :organizations}
     />

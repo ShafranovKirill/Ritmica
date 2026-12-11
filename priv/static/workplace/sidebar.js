@@ -363,6 +363,12 @@ export function installSidebar() {
   document.addEventListener("keydown", event => {
     if (event.key !== "Escape") return;
     const menu = document.querySelector(".journal-topline details.journal-pop[open]");
+    const statuses = menu?.querySelector("#journal-status-options details[open]");
+    if (statuses) {
+      statuses.open = false;
+      statuses.querySelector("summary").focus();
+      return;
+    }
     if (menu) {
       menu.open = false;
       menu.querySelector("summary").focus();

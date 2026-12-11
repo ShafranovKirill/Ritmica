@@ -538,6 +538,15 @@ defmodule RitmicaWeb.WorkplaceLive do
     end
   end
 
+  def handle_info(:window_removed, socket) do
+    a = socket.assigns
+
+    {:noreply,
+     socket
+     |> assign(window_selection: [], split_series: false)
+     |> push_patch(to: journal_path(a.organization.id, a.branch.id, journal_params(a)))}
+  end
+
   def handle_info({:windows_applied, day, time, person, count}, socket) do
     socket = assign(socket, window_selection: [], window_selecting: false, split_series: false)
 
@@ -870,7 +879,11 @@ defmodule RitmicaWeb.WorkplaceLive do
               start: calendar_time(w.starts_at, branch),
               end: calendar_time(w.ends_at, branch),
               display: "background",
-              extendedProps: %{manualLabel: label, closed: w.kind == :closed}
+              extendedProps: %{
+                manualLabel: label,
+                closed: w.kind == :closed,
+                windowId: to_string(w.id)
+              }
             }
           end
         else

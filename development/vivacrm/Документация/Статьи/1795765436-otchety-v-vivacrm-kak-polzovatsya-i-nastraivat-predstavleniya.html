@@ -1,0 +1,382 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><style>body{max-width:54rem;margin:2rem auto;font:18px/1.5 system-ui}img{max-width:100%;height:auto}</style><h1>Отчёты в vivaCRM: как пользоваться и настраивать представления</h1><a href="https://help.vivacrm.ru/hc/userhelp/articles/1795765436-otchety-v-vivacrm-kak-polzovatsya-i-nastraivat-predstavleniya">Источник VivaCRM</a><div class="prose dark:prose-invert max-w-none break-words prose-headings:font-620 prose-p:font-420 prose-li:font-420 prose-blockquote:font-420 prose-td:font-420 prose-a:text-n-portal prose-a:no-underline hover:prose-a:underline [&amp;_li&gt;p]:m-0 [&amp;_.tableWrapper]:overflow-x-auto [&amp;_.tableWrapper]:mb-4 [&amp;_.tableWrapper]:rounded-lg [&amp;_.tableWrapper]:border [&amp;_.tableWrapper]:border-solid [&amp;_.tableWrapper]:border-n-weak [&amp;_table]:!my-0 [&amp;_table]:!min-w-full [&amp;_table]:!border-separate [&amp;_table]:!border-spacing-0 [&amp;_th]:!bg-n-slate-2 [&amp;_th]:!text-n-slate-12 [&amp;_th]:!font-semibold [&amp;_th]:!text-start [&amp;_th]:!px-3 [&amp;_th]:!py-2 [&amp;_th]:!border-0 [&amp;_th]:!border-b [&amp;_th]:!border-solid [&amp;_th]:!border-n-weak [&amp;_td]:!text-n-slate-11 [&amp;_td]:!align-top [&amp;_td]:!text-start [&amp;_td]:!px-3 [&amp;_td]:!py-2 [&amp;_td]:!border-0 [&amp;_td]:!border-b [&amp;_td]:!border-solid [&amp;_td]:!border-n-weak [&amp;_th:not(:last-child)]:!border-e [&amp;_td:not(:last-child)]:!border-e [&amp;_tr:last-child_td]:!border-b-0" id="cw-article-content">
+<p><span class="article-param">Отчёты</span> — это готовые выгрузки по продажам, деньгам, записям, клиентам, команде и товарам. Каждый отчёт — большая таблица за выбранный период. Её можно сгруппировать, отфильтровать, посчитать итоги, скрыть лишние колонки и скачать в Excel. А удобную раскладку — сохранить как <strong>представление</strong>, чтобы в следующий раз открыть отчёт сразу в нужном виде.</p>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Это разобрано в отдельной статье — «Справочник отчётов vivaCRM». Здесь — как с ними работать.</p>
+</div>
+</div>
+<div class="article-cards"><div class="article-card"><div class="article-card__body"><p>Меню <span class="article-param">Управление</span> → <span class="article-param">Маркетинг и финансы</span> → <span class="article-param">Отчёты</span>.</p>
+</div></div><div class="article-card"><div class="article-card__body"><p>Нужны два права в должности: доступ к разделу <span class="article-param">Управление</span> и <span class="article-param">Аналитика</span> → просмотр. Без второго пункта <span class="article-param">Отчёты</span> в меню нет.</p>
+</div></div><div class="article-card"><div class="article-card__body"><p><strong>Скачать в Excel</strong> работает только при праве <span class="article-param">Аналитика</span> → <span class="article-param">Скачивание отчётов</span>. Без него при нажатии появится «Нет доступа к скачиванию отчётов».</p>
+</div></div></div>
+<p><strong>Чьи данные в отчёте.</strong> Если в должности включён доступ ко всем локациям, отчёт строится по всей сети. Если сотруднику открыты только некоторые локации, он видит в отчётах только их. Если не открыто ни одной, отчёт не построится: «Нет доступа ни к одной локации».</p>
+<h3>Каталог отчётов</h3>
+<p>На первом экране — список всех отчётов карточками: номер, название и описание.</p>
+<p><img alt="Каталог отчётов" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/e700118c-6bb2-45c9-a695-ee88acdeae3e"/></p>
+<ol>
+<li>
+<p><strong>Категории</strong> — Продажи, Финансы, Локации, Записи, Команда, Клиенты, Товары, Абонементы, Контрагенты. Нажмите, чтобы оставить только отчёты этой темы.</p>
+</li>
+<li>
+<p><strong>Поиск</strong> — по названию, описанию или номеру. Номер удобен, если коллега сказал «посмотри 44-й».</p>
+</li>
+<li>
+<p><strong>Звёздочка</strong> — добавить отчёт в избранное. Избранные всегда стоят первыми.</p>
+</li>
+</ol>
+<p>Нажмите на карточку — откроется отчёт.</p>
+<h2>Как получить отчёт</h2>
+<p>Отчёт не считается сам при открытии: сначала выбираете период, потом нажимаете <strong>Получить</strong>. Так не приходится ждать расчёта за ненужный месяц.</p>
+<p><img alt="Отчёт до нажатия «Получить»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/9b2e53cd-61a8-4bfb-8a46-55e2e0e35b48"/></p>
+<ol>
+<li>
+<p><strong>Период чипами:</strong> <span class="article-param">Вчера</span>, <span class="article-param">Сегодня</span>, <span class="article-param">Текущая неделя</span>, <span class="article-param">Прошлая неделя</span>, <span class="article-param">Текущий месяц</span>. По умолчанию — текущий месяц.</p>
+</li>
+<li>
+<p><strong>Ещё</strong> — прошлый месяц, текущий и прошлый квартал, текущий и прошлый год, <span class="article-param">Диапазон дат</span> и <span class="article-param">Одна дата</span>.</p>
+</li>
+<li>
+<p><strong>Получить</strong> — посчитать отчёт за выбранный период.</p>
+</li>
+<li>
+<p><strong>Представление</strong> — ваши сохранённые раскладки таблицы (см. ниже). <span class="article-param">Стандартный вид</span> — как отчёт приходит из системы.</p>
+</li>
+<li>
+<p><strong>Скачать в Excel.</strong></p>
+</li>
+<li>
+<p><strong>Звёздочка</strong> у названия — избранное, как в каталоге.</p>
+</li>
+</ol>
+<p>После первого <strong>Получить</strong> смена периода пересчитывает отчёт сразу, без кнопки.</p>
+<div class="article-callout article-callout--tip" data-callout-type="tip">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Если у отчёта есть представление «по умолчанию», отчёт считается сразу при открытии за текущий месяц и сразу в сохранённом виде. Удобно для отчётов, которые смотрите каждый день.</p>
+</div>
+</div>
+<div class="article-tabs" data-article-tabs="">
+<div class="article-tabs__nav" role="tablist"><button class="article-tabs__tab is-active" data-tab-index="0" type="button">Вкладка 1</button><button class="article-tabs__tab" data-tab-index="1" type="button">Вкладка 2</button><button class="article-tabs__tab" data-tab-index="2" type="button">Вкладка 3</button></div>
+<div class="article-tabs__panel" data-tab-panel="0"><p>Тяжёлые отчёты (платежи, посещения, зарплаты) за большой период считаются от нескольких секунд до нескольких минут. Пока идёт расчёт, на экране видно, на каком он этапе («Долго? И это нормально — данных много :)»). Если расчёт длится дольше 5 минут, появится просьба уменьшить период.</p>
+<p>Совет: для таких отчётов берите месяц, а не год.</p>
+</div><div class="article-tabs__panel" data-tab-panel="1" hidden=""><p>На некоторые отчёты период не влияет — они показывают состояние «на сейчас». Например, «Депозитные балансы клиентов» и «Остатки по товарам». Это написано в описании отчёта.</p>
+</div><div class="article-tabs__panel" data-tab-panel="2" hidden=""><p>Три отчёта устроены иначе: по клику открывается боковая панель с параметрами, а результат сразу скачивается файлом, без таблицы на экране:</p>
+<ul>
+<li>
+<p><strong>№1 «Сводный отчёт»</strong> — период, локации и два режима подсчёта: <span class="article-param">По факту оплат</span> или <span class="article-param">По факту посещений</span>, и галочка <span class="article-param">Учитывать оплаты с депозита</span>;</p>
+</li>
+<li>
+<p><strong>№9 «Отчёт по сменам кассира»</strong> — касса, смена (по дате или по номеру), дальше <span class="article-param">Отчёт кассира</span> или <span class="article-param">Отчёт возвратов</span>;</p>
+</li>
+<li>
+<p><strong>№11 «Франшизы: агентские выплаты по абонементам»</strong> — период и организация (или все).</p>
+</li>
+</ul>
+<p>Представлений и фильтров по колонкам у них нет.</p>
+</div>
+</div>
+<h2>Работа с таблицей</h2>
+<p>Пример — отчёт №20 «% отмен в разрезе исполнителей, локаций и услуг» на демо-данных.</p>
+<p><img alt="Таблица с группами и итогами" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/aa7c5a65-cdcc-4caa-a363-1ec30b290e2a"/></p>
+<ol>
+<li>
+<p><strong>Группы.</strong> Многие отчёты приходят уже сгруппированными: здесь Исполнитель → Локация → Услуга. «+» раскрывает группу, цифра рядом с названием — сколько строк внутри. Кнопка группы стоит в колонке, по которой она собрана.</p>
+</li>
+<li>
+<p><strong>Итоги группы.</strong> У чисел — сумма (Σ) и среднее (⌀). У процентов — только среднее: складывать проценты бессмысленно.</p>
+</li>
+<li>
+<p><strong>Строка «Итого»</strong> — по всему отчёту с учётом фильтров. В текстовых колонках — число разных значений: «4 варианта» значит четыре исполнителя.</p>
+</li>
+<li>
+<p><strong>Шестерёнка в шапке</strong> — меню колонки.</p>
+</li>
+<li>
+<p><strong>Управление столбцами</strong> — какие колонки показывать и в каком порядке.</p>
+</li>
+</ol>
+<p>Над таблицей видно, сколько строк в отчёте после фильтров («16 записей»).</p>
+<h3>Меню колонки</h3>
+<p><img alt="Меню колонки" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/600abb8e-c0ba-4de8-8993-0f251e016356"/></p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Пункт</th>
+<th>Что делает</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Сгруппировать данные</td>
+<td>Добавить уровень группировки по этой колонке. У уже сгруппированной колонки на его месте Убрать группировку. У дат можно выбрать шаг: по дням, неделям, месяцам, кварталам, годам или по дню недели</td>
+</tr>
+<tr>
+<td>По возрастанию / По убыванию</td>
+<td>Сортировка по этой колонке</td>
+</tr>
+<tr>
+<td>Закрепить слева / Закрепить справа</td>
+<td>Колонка не уезжает при горизонтальной прокрутке. Удобно для ФИО в широких отчётах</td>
+</tr>
+<tr>
+<td>Скрыть колонку</td>
+<td>Убрать с экрана. Вернуть — через Управление столбцами</td>
+</tr>
+<tr>
+<td>Настроить фильтры</td>
+<td>Оставить только нужные строки (см. ниже)</td>
+</tr>
+<tr>
+<td>Сбросить все группировки</td>
+<td>Показать плоский список строк</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Ещё колонку можно перетащить за шапку на другое место и растянуть за правый край.</p>
+<h3>Фильтры по колонкам</h3>
+<p>Фильтр строится из данных отчёта, поэтому появляется после <strong>Получить</strong>. Вид окна зависит от типа колонки:</p>
+<p><img alt="Фильтр по колонке «Услуга»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/6263635a-fdb4-478f-8356-1ce790acdea9"/></p>
+<ul>
+<li>
+<p><strong>Текст</strong> (услуга, локация, сотрудник) — список значений с галочками и поиском. <strong>Выбрать найденные</strong> отмечает всё, что нашлось поиском: написали «абонемент» — и выбрали все абонементы разом.</p>
+</li>
+<li>
+<p><strong>Число</strong> — диапазон «от – до». Например, только клиенты с оборотом от 50 000 ₽.</p>
+</li>
+<li>
+<p><strong>Дата</strong> — диапазон дат внутри периода отчёта.</p>
+</li>
+</ul>
+<p>Фильтры связаны между собой: если в <span class="article-param">Локации</span> выбрана одна студия, в фильтре <span class="article-param">Услуги</span> будут только услуги этой студии. Сняли фильтр локации — список услуг вернулся.</p>
+<p>Снять фильтр — <strong>Сбросить</strong> в окне фильтра или <span class="article-param">Сбросить фильтры</span> в меню колонки: этот пункт появляется только у колонок с активным фильтром.</p>
+<h3>Управление столбцами</h3>
+<p>Кнопка с иконкой таблицы справа над отчётом. Галочкой включаете и выключаете колонки, перетаскиванием меняете порядок. <strong>Скрыть все</strong> + несколько галочек — быстрый способ оставить 5 нужных колонок из 70 в «Отчёте по посещениям».</p>
+<p><img alt="Управление столбцами" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/288ef25a-048d-48b8-ad2e-ca605e75fcc6"/></p>
+<h2>Представления: свои виды отчёта</h2>
+<p>Представление — это сохранённая раскладка таблицы. Один раз настроили отчёт под свой вопрос — дальше открываете его в один клик.</p>
+<div class="article-columns"><div class="article-column"><p><strong>✅ Что сохраняется</strong></p>
+<ul>
+<li>
+<p>какие колонки показаны, их порядок и закрепление;</p>
+</li>
+<li>
+<p>группировка (вместе с шагом для дат);</p>
+</li>
+<li>
+<p>сортировка;</p>
+</li>
+<li>
+<p>фильтры по колонкам;</p>
+</li>
+<li>
+<p>сколько строк на странице.</p>
+</li>
+</ul>
+</div><div class="article-column"><p><strong>🚫 Что НЕ сохраняется</strong></p>
+<p>Период. Представление описывает, <em>как</em> смотреть, а не <em>за какое время</em>. Одно и то же представление работает и за вчера, и за прошлый квартал.</p>
+</div></div>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Их видите только вы. У коллеги в том же отчёте свой список. Чтобы у администратора был такой же вид, ему нужно собрать его у себя (рецепты ниже помогут сделать это за минуту).</p>
+</div>
+</div>
+<h3>Как сохранить</h3>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Откройте отчёт, нажмите <strong>Получить</strong>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Скройте лишнее, сгруппируйте, поставьте фильтры.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>После первого же изменения появится плашка «Сохранить настройки этого отчёта?». Нажмите <strong>Сохранить</strong>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Введите понятное название: не «Вид 1», а «Отмены по тренерам».</p>
+</div>
+</div>
+<p><img alt="Плашка «Сохранить настройки этого отчёта?»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/daa3aa8a-0208-4f7c-90b1-5fd39ac0c274"/></p>
+<h3>Как пользоваться</h3>
+<ul>
+<li>
+<p><strong>Выбрать вид</strong> — в выпадающем списке <span class="article-param">Стандартный вид</span>. Там же можно вернуться к исходному виду отчёта.</p>
+</li>
+<li>
+<p><strong>Звёздочка рядом с видом</strong> — <span class="article-param">Открывать этот вид сразу</span>. Такой вид помечен «по умолчанию»: отчёт откроется сразу в нём и сразу посчитается за текущий месяц, без <strong>Получить</strong>. Повторное нажатие — <span class="article-param">Не открывать по умолчанию</span>.</p>
+</li>
+<li>
+<p><strong>переименовать</strong> и <strong>удалить</strong> — рядом с выбранным видом.</p>
+</li>
+</ul>
+<h3>Как изменить сохранённый вид</h3>
+<p>Выберите вид и поменяйте таблицу. Появится плашка «Вид «…» изменён» с двумя кнопками:</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Кнопка</th>
+<th>Что будет</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Обновить</strong></td>
+<td>Изменения запишутся в этот же вид</td>
+</tr>
+<tr>
+<td><strong>Сохранить как новый</strong></td>
+<td>Старый вид останется как был, появится ещё один</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Если ничего не нажимать, вид не меняется: следующий раз откроется в сохранённом состоянии.</p>
+<h2>Выгрузка в Excel</h2>
+<p><strong>Скачать в Excel</strong> собирает файл <strong>так, как таблица выглядит на экране</strong>:</p>
+<ul>
+<li>
+<p>только видимые колонки и в том же порядке;</p>
+</li>
+<li>
+<p>с теми же фильтрами, сортировкой и группировкой;</p>
+</li>
+<li>
+<p>за тот же период.</p>
+</li>
+</ul>
+<div class="article-callout article-callout--tip" data-callout-type="tip">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Сначала настройте таблицу (или выберите представление), потом качайте. Хотите все 70 колонок — вернитесь в <span class="article-param">Стандартный вид</span>.</p>
+</div>
+</div>
+<p>Файл собирается на сервере. Пока идёт сборка, на экране окно «Готовим файл» с полоской. Потом файл скачается сам. Кнопка работает только когда отчёт уже посчитан (иначе «Дождитесь загрузки отчёта») и только с правом <span class="article-param">Скачивание отчётов</span>.</p>
+<p>Отдельной кнопки печати нет: чтобы распечатать, скачайте Excel и печатайте из него.</p>
+<h2>Рецепты представлений</h2>
+<p>Готовые раскладки под частые вопросы. Соберите один раз и сохраните — каждый следующий раз ответ будет в один клик.</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Вопрос</th>
+<th>Отчёт</th>
+<th>Что настроить</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Сколько денег приняли сегодня и каким способом</td>
+<td>№2 Бухгалтерский сводный</td>
+<td>Оставить группировку Организация → Локация, скрыть Дата и Время. Звёздочкой сделать видом по умолчанию</td>
+</tr>
+<tr>
+<td>Кто пришёл и не заплатил</td>
+<td>№5 Отчёт по посещениям</td>
+<td>Фильтр Статус оплаты — неоплаченные, фильтр Статус посещения — пришёл. Колонки: ФИО, телефон, дата, услуга, сумма к оплате</td>
+</tr>
+<tr>
+<td>Кто из администраторов продаёт больше абонементов</td>
+<td>№33 Продажи абонементов менеджерами</td>
+<td>Убрать группировку по абонементу, оставить по сотруднику. Итог группы в Итого с учётом возврата — выручка продавца</td>
+</tr>
+<tr>
+<td>Какие были возвраты и каким способом</td>
+<td>№4 Транзакции</td>
+<td>Фильтр Тип — возврат, группировка по Способ возврата. Скрыть UTM, НДС и фискальные колонки</td>
+</tr>
+<tr>
+<td>Когда залы пустуют по выходным</td>
+<td>№36 Загрузка пространств в %</td>
+<td>Фильтр День недели — сб и вс, сортировка Заполняемость % по возрастанию</td>
+</tr>
+<tr>
+<td>Кому из пробников позвонить</td>
+<td>№19 Пробники: клиенты, которые после пробного ничего не делают</td>
+<td>Фильтр Дней молчания — от 3 до 14, группировка по Исполнитель, чтобы тренер звонил своим</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3>Пример по шагам: «Отмены по локациям»</h3>
+<p>Управляющему нужно раз в неделю понимать, в какой студии больше всего отмен. Отчёт №20 приходит сгруппированным Исполнитель → Локация → Услуга, а нужно наоборот.</p>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Откройте №20, выберите <span class="article-param">Прошлая неделя</span>, <strong>Получить</strong>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В меню любой колонки — <span class="article-param">Сбросить все группировки</span>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В меню <span class="article-param">Локация</span> — <span class="article-param">Сгруппировать данные</span>. Потом то же в меню <span class="article-param">Исполнитель</span>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В меню <span class="article-param">% отмен</span> — <span class="article-param">По убыванию</span>: наверху будут самые проблемные.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Скройте <span class="article-param">Успешных записей</span> — она дублирует «Всего − отмены».</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p><strong>Сохранить</strong> → «Отмены по локациям» → звёздочка «по умолчанию».</p>
+</div>
+</div>
+<p>В строке локации сразу видно средний % отмен и сумма записей. Пример: «Студия на Ленина» — Σ 160 записей, Σ 13 отмен, ⌀ 7,43%; «Студия на Мира» — Σ 177, Σ 11, ⌀ 6,66%. Раскрыли «Ленина» — видно, у какого тренера отмены.</p>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>⌀ у процентов — это среднее по строкам, а не «отмены ÷ записи». Если в одной строке 2 записи и 50% отмен, а в другой 100 записей и 0%, среднее будет 25%, хотя на деле отменили 1 из 102. Для точного процента делите Σ отмен на Σ записей.</p>
+</div>
+</div>
+<h2>Частые вопросы</h2>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Нет пункта «Отчёты» в меню</span></summary>
+<div class="article-collapse__content"><p>В должности не включено право <span class="article-param">Аналитика</span> → просмотр или доступ к <span class="article-param">Управление</span>. Попросите владельца аккаунта включить.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Отчёт пустой, хотя данные есть</span></summary>
+<div class="article-collapse__content"><p>Проверьте по порядку: период; фильтры по колонкам (в сохранённом виде мог остаться фильтр); доступ к локациям у вашей должности. Переключитесь на <span class="article-param">Стандартный вид</span> — если там данные есть, дело в фильтрах вида.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Коллега не видит моё представление</span></summary>
+<div class="article-collapse__content"><p>Представления личные. Перешлите ему рецепт из этой статьи или скачайте Excel.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Я выбрал представление, а период не поменялся</span></summary>
+<div class="article-collapse__content"><p>Так и задумано: период в представление не входит. Выбирайте его каждый раз чипами.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">В Excel не те колонки, что я ждал</span></summary>
+<div class="article-collapse__content"><p>Файл повторяет экран. Если колонка скрыта в таблице, её не будет и в файле. Верните её через <span class="article-param">Управление столбцами</span> и скачайте снова.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Отчёт считается очень долго или обрывается</span></summary>
+<div class="article-collapse__content"><p>Уменьшите период: вместо года — месяц или неделя. Тяжелее всего отчёты по посещениям, платежам и зарплатам.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Можно ли открыть карточку клиента из строки отчёта?</span></summary>
+<div class="article-collapse__content"><p>Пока нет — отчёты показывают только таблицу. Ищите клиента по телефону в разделе <span class="article-param">Клиенты</span>.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Что такое «номер» отчёта?</span></summary>
+<div class="article-collapse__content"><p>Постоянный номер в каталоге. По нему удобно искать и общаться с поддержкой: «в 44-м отчёте не сходится…».</p>
+</div>
+</details>
+</div>

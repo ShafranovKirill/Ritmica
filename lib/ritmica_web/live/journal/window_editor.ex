@@ -219,6 +219,36 @@ defmodule RitmicaWeb.WindowEditor do
   def handle_event("back-to-form", _, socket),
     do: {:noreply, assign(socket, plan: nil, error: nil, reviewed: true)}
 
+  def handle_event(
+        "remove",
+        _,
+        %{
+          assigns:
+            %{
+              selection: [%{source_id: id, source_revision: revision}],
+              selecting: false,
+              split_series: false
+            } = a
+        } = socket
+      ) do
+    actor = a.actor
+
+    with {:ok, %{account_id: ^actor}} <- Ritmica.Workplace.authenticate(a.work_token, "staff"),
+         {:ok, _} <- Windows.remove(actor, a.org.id, a.branch.id, id, revision) do
+      send(self(), :window_removed)
+      {:noreply, socket}
+    else
+      _ ->
+        {:noreply,
+         assign(socket,
+           error:
+             gettext("Не удалось отменить окно. Проверьте, что оно ещё свободно и не изменилось.")
+         )}
+    end
+  end
+
+  def handle_event("remove", _, socket), do: {:noreply, socket}
+
   def handle_event("apply", _, socket) do
     a = socket.assigns
     checked = Enum.filter(a.plan || [], &is_nil(&1.conflict))
@@ -580,6 +610,9 @@ defmodule RitmicaWeb.WindowEditor do
         choose_type: choose_type?(assigns),
         batch: batch,
         editing: editing,
+        single_window:
+          !batch && !assigns.split_series && length(selected) == 1 &&
+            List.first(selected)[:source_id],
         group: group,
         shortcuts: shortcuts,
         items: items,
@@ -588,8 +621,13 @@ defmodule RitmicaWeb.WindowEditor do
 
     ~H"""
     <div>
-    <AdminFields.create_dialog id="window-editor" trigger={if @batch, do: "window-batch-trigger", else: "window-open"} title={cond do
+    <AdminFields.create_dialog id="window-editor" trigger={cond do
+      @batch -> "window-batch-trigger"
+      @single_window -> "journal-manual-#{@single_window}-trigger"
+      true -> "window-open"
+    end} title={cond do
       @plan -> gettext("Предпросмотр")
+      @single_window -> gettext("Изменить окно")
       @editing -> gettext("Изменить окна")
       @batch -> gettext("Добавить несколько окон")
       @draft["kind"] == "closed" -> gettext("Техническое закрытие")
@@ -631,7 +669,10 @@ defmodule RitmicaWeb.WindowEditor do
           </SaladUI.Card.card>
         </div>
         <p :if={@error} class="work-alert" role="alert">{@error}</p>
-        <footer class="window-editor-actions"><SaladUI.Button.button id="window-preview-trigger" class="work-button work-primary">{gettext("Предпросмотр")}</SaladUI.Button.button></footer>
+        <footer class="window-editor-actions">
+          <SaladUI.Button.button :if={@single_window} type="button" variant="outline" class="work-button work-outline"
+            phx-click="remove" phx-target={@myself} data-confirm={gettext("Отменить это окно?")}>{gettext("Отменить окно")}</SaladUI.Button.button>
+          <SaladUI.Button.button id="window-preview-trigger" class="work-button work-primary">{gettext("Предпросмотр")}</SaladUI.Button.button></footer>
       </form>
       <section :if={@plan} id="window-preview" class="window-editor-review" tabindex="-1" aria-labelledby="window-editor-title" phx-mounted={Phoenix.LiveView.JS.focus()}>
         <div class="window-review-summary">

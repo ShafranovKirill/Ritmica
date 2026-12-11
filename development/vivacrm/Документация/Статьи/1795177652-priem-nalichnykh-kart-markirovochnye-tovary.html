@@ -1,0 +1,475 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><style>body{max-width:54rem;margin:2rem auto;font:18px/1.5 system-ui}img{max-width:100%;height:auto}</style><h1>Приём наличных, карт + маркировочные товары</h1><a href="https://help.vivacrm.ru/hc/userhelp/articles/1795177652-priem-nalichnykh-kart-markirovochnye-tovary">Источник VivaCRM</a><div class="prose dark:prose-invert max-w-none break-words prose-headings:font-620 prose-p:font-420 prose-li:font-420 prose-blockquote:font-420 prose-td:font-420 prose-a:text-n-portal prose-a:no-underline hover:prose-a:underline [&amp;_li&gt;p]:m-0 [&amp;_.tableWrapper]:overflow-x-auto [&amp;_.tableWrapper]:mb-4 [&amp;_.tableWrapper]:rounded-lg [&amp;_.tableWrapper]:border [&amp;_.tableWrapper]:border-solid [&amp;_.tableWrapper]:border-n-weak [&amp;_table]:!my-0 [&amp;_table]:!min-w-full [&amp;_table]:!border-separate [&amp;_table]:!border-spacing-0 [&amp;_th]:!bg-n-slate-2 [&amp;_th]:!text-n-slate-12 [&amp;_th]:!font-semibold [&amp;_th]:!text-start [&amp;_th]:!px-3 [&amp;_th]:!py-2 [&amp;_th]:!border-0 [&amp;_th]:!border-b [&amp;_th]:!border-solid [&amp;_th]:!border-n-weak [&amp;_td]:!text-n-slate-11 [&amp;_td]:!align-top [&amp;_td]:!text-start [&amp;_td]:!px-3 [&amp;_td]:!py-2 [&amp;_td]:!border-0 [&amp;_td]:!border-b [&amp;_td]:!border-solid [&amp;_td]:!border-n-weak [&amp;_th:not(:last-child)]:!border-e [&amp;_td:not(:last-child)]:!border-e [&amp;_tr:last-child_td]:!border-b-0" id="cw-article-content">
+<p>Клуб продаёт воду, батончики или другие маркированные товары. Перед продажей касса должна спросить «Честный ЗНАК» (ГИС МТ), можно ли продать именно эту бутылку. Это называется <strong>разрешительный режим</strong>. В vivaCRM проверку делает программа <strong>vivaPOS</strong> на кассовом компьютере.</p>
+<h2>Порядок настройки</h2>
+<div class="article-cards"><div class="article-card"><div class="article-card__body"><p>На компьютер, к которому подключены касса и терминал.</p>
+</div></div><div class="article-card"><div class="article-card__body"><p>Кодом активации из vivaPOS.</p>
+</div></div><div class="article-card"><div class="article-card__body"><p>Устройства, которые нашла vivaPOS, — в кабинет.</p>
+</div></div><div class="article-card"><div class="article-card__body"><p>Установите модуль и выберите его в настройках организации.</p>
+</div></div><div class="article-card"><div class="article-card__body"><p>Переведите его в режим ALT Mode.</p>
+</div></div><div class="article-card"><div class="article-card__body"><p>Отметьте товары как маркировочные и сканируйте коды при продаже.</p>
+</div></div></div>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Первый раз на всё уходит около часа. Дольше всего обычно ждать установку ТС ПИоТ от его поставщика.</p>
+</div>
+</div>
+<h2>Что нужно заранее</h2>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Что</th>
+<th>Зачем</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Компьютер на Windows рядом с кассой</td>
+<td>На нём работает vivaPOS</td>
+</tr>
+<tr>
+<td>vivaPOS версии <strong>0.2.166 или новее</strong></td>
+<td>Старые версии не умеют проверять коды. vivaCRM покажет: «Проверка кодов маркировки недоступна — обновите vivaPOS на компьютере»</td>
+</tr>
+<tr>
+<td>Онлайн-касса <strong>АТОЛ</strong>, подключённая к этому компьютеру</td>
+<td>Печатает чек и передаёт код в ОФД</td>
+</tr>
+<tr>
+<td><strong>2D-сканер</strong> штрихкодов</td>
+<td>Считывает DataMatrix с упаковки. Обычный 1D-сканер код маркировки не прочитает</td>
+</tr>
+<tr>
+<td>Модуль <strong>ТС ПИоТ</strong>, настроенный на ИНН вашей организации</td>
+<td>Через него касса спрашивает «Честный ЗНАК»</td>
+</tr>
+<tr>
+<td>ИНН организации в vivaCRM</td>
+<td>Без него касса не поймёт, от чьего имени проверять код</td>
+</tr>
+<tr>
+<td>Права менеджера или руководителя клуба в vivaCRM</td>
+<td>Подключать компьютер и кассу может только менеджер, руководитель или администратор</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="article-callout article-callout--tip" data-callout-type="tip">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Терминал нужен, если клуб принимает карты. Для проверки кодов он не обязателен.</p>
+</div>
+</div>
+<h2>Шаг 1. Установите vivaPOS</h2>
+<p>vivaPOS — программа vivaCRM для кассового компьютера. Она печатает чеки на кассе, принимает оплату по карте и СБП через терминал и проверяет коды маркировки.</p>
+<div class="article-file" data-ext="EXE" data-name="vivaCRM-POS-Setup.exe" data-size="" data-url="https://appload.vivacrm.ru/pos/vivaCRM-POS-Setup.exe">
+<div class="article-file__icon"><span class="article-file__icon-label">EXE</span></div>
+<div class="article-file__meta">
+<div class="article-file__name">vivaCRM-POS-Setup.exe</div>
+<div class="article-file__type">EXE</div>
+</div>
+<div class="article-file__actions">
+<a class="article-file__btn" download="vivaCRM-POS-Setup.exe" href="https://appload.vivacrm.ru/pos/vivaCRM-POS-Setup.exe" rel="noopener noreferrer" target="_blank">Скачать</a>
+<a class="article-file__btn article-file__btn--secondary" href="https://appload.vivacrm.ru/pos/vivaCRM-POS-Setup.exe" rel="noopener noreferrer" target="_blank">Открыть</a>
+</div>
+</div>
+<ol>
+<li>
+<p>Скачайте установщик на компьютер, к которому по USB подключены касса АТОЛ и терминал оплаты.</p>
+</li>
+<li>
+<p>Запустите файл и пройдите установку. После неё на рабочем столе появится ярлык vivaPOS.</p>
+</li>
+<li>
+<p>Откройте vivaPOS двойным щелчком по ярлыку. Если ярлыка нет, найдите программу через поиск в меню <strong>Пуск</strong>.</p>
+</li>
+<li>
+<p>На экране программы появятся <strong>шесть цифр</strong>. Это код активации — он понадобится на следующем шаге.</p>
+</li>
+</ol>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Держите программу запущенной, пока работает касса. Если она закрыта, vivaCRM не сможет напечатать чек и проверить код. Тогда в кабинете появится плашка «Внимание! Запустите программу vivaPOS».</p>
+</div>
+</div>
+<h2>Шаг 2. Привяжите компьютер к клубу</h2>
+<p>Теперь vivaCRM должна узнать, что этот компьютер — ваш.</p>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В vivaCRM откройте <span class="article-param">Управление</span> → <span class="article-param">Основные настройки</span> → <span class="article-param">Приём оплаты</span>. В блоке <span class="article-param">vivaPOS</span> нажмите <strong>Активировать vivaPOS</strong>. Если один компьютер уже подключён (1), кнопка называется <strong>Добавить ещё агента vivaPOS</strong>.</p>
+<p><img alt="Блок vivaPOS в настройках: 1 — уже подключённый компьютер, ниже — кнопка «Добавить ещё агента vivaPOS»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/1cb28e45-9be6-4957-9845-364028d7f569"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Откроется страница «Подключение компьютера». Введите шесть цифр с экрана vivaPOS в поле <span class="article-param">Код активации</span> (1).</p>
+<p><img alt="Страница «Подключение компьютера» с полем для кода активации" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/85cdc134-9edb-4d40-90ff-a4d2f0591700"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>vivaCRM найдёт кассу и покажет «Нашли кассу». Впишите название, например «Касса на ресепшене», и выберите локации, где стоит этот компьютер.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажмите <strong>Привязать</strong>. Через несколько секунд появится «Компьютер подключён».</p>
+</div>
+</div>
+<h3>Если что-то пошло не так</h3>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Что видите</th>
+<th>Что делать</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>«Неверный код. Проверьте цифры на экране кассы»</td>
+<td>Сверьте все шесть цифр и введите заново</td>
+</tr>
+<tr>
+<td>«Код больше не действует, возьмите новый с экрана кассы»</td>
+<td>Код живёт недолго. Нажмите <strong>Ввести новый код</strong> и возьмите свежие цифры из vivaPOS</td>
+</tr>
+<tr>
+<td>«Слишком много попыток…»</td>
+<td>Подождите пару минут и попробуйте снова</td>
+</tr>
+<tr>
+<td>«Компьютер уже привязан»</td>
+<td>Этот компьютер подключён к другой организации. Напишите в поддержку</td>
+</tr>
+<tr>
+<td>«Недостаточно прав»</td>
+<td>Войдите под менеджером или руководителем клуба</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2>Шаг 3. Подключите кассу и терминал оплаты</h2>
+<p>Сразу после привязки vivaCRM проверяет, что подключено к компьютеру. На экране будет надпись «Смотрим, что подключено к этому компьютеру…». При первом запуске поиск идёт до пары минут, а если vivaPOS давно не обновлялась — до 10 минут.</p>
+<p>В списке <span class="article-param">Нашли на этом компьютере</span> появятся устройства:</p>
+<ul>
+<li>
+<p><strong>Касса</strong> — с номером «ККТ № …» и ИНН владельца;</p>
+</li>
+<li>
+<p><strong>Терминал оплаты</strong> — для карт и СБП.</p>
+</li>
+</ul>
+<p>Чтобы добавить их в кабинет:</p>
+<ol>
+<li>
+<p>Отметьте галочку <span class="article-param">Добавить в кабинет</span> у кассы и у терминала.</p>
+</li>
+<li>
+<p>Дайте каждому понятное имя: «Касса на ресепшене», «Терминал на ресепшене». Эти имена администратор увидит при оплате.</p>
+</li>
+<li>
+<p>Нажмите <strong>Добавить выбранные</strong>.</p>
+</li>
+</ol>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Если касса и терминал в одном корпусе, вместо одной галочки будет две: <span class="article-param">Как касса</span> и <span class="article-param">Как терминал оплаты</span>. Отметьте обе.</p>
+</div>
+</div>
+<div class="article-callout article-callout--tip" data-callout-type="tip">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><ul>
+<li>
+<p>Проверьте, что касса и терминал включены и кабели вставлены в этот компьютер.</p>
+</li>
+<li>
+<p>Нажмите <strong>Повторить поиск</strong>.</p>
+</li>
+<li>
+<p>Если касса подключена по сети, а не по USB, нажмите <strong>Не нашли кассу? Поискать в сети</strong>.</p>
+</li>
+</ul>
+</div>
+</div>
+<h3>Где потом найти компьютер и устройства</h3>
+<p>Всё подключённое видно в <span class="article-param">Основные настройки</span> → <span class="article-param">Приём оплаты</span> → <span class="article-param">vivaPOS</span>. Нажмите на строку компьютера, чтобы раскрыть её:</p>
+<p><img alt="Карточка компьютера: 1 — локации, 2 — подключённые устройства, 3 — проверка связи" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/110df54e-2c0c-4319-bbcb-fff3c37786f0"/></p>
+<ol>
+<li>
+<p><strong>Локации</strong> — где работает компьютер. Убрать локацию можно крестиком, добавить — кнопкой <strong>+ Добавить</strong>.</p>
+</li>
+<li>
+<p><strong>Устройства</strong> — кассы и терминалы этого компьютера.</p>
+</li>
+<li>
+<p><strong>Проверить соединение</strong> — если статус «Не работает». Сначала убедитесь, что vivaPOS запущена на компьютере.</p>
+</li>
+</ol>
+<p>На скриншоте компьютер давно не выходил на связь, поэтому видна подсказка «Запустите программу…». У работающего компьютера статус «Работает».</p>
+<p>Настройки одной кассы открываются по клику на неё. Там есть кнопка <strong>Проверить связь</strong>. Если всё хорошо, будет написано «Касса на связи, ошибок нет».</p>
+<h2>Шаг 4. Подключите модуль ТС ПИоТ</h2>
+<p><strong>ТС ПИоТ</strong> — это программа-посредник между кассой и «Честным ЗНАКом». Касса передаёт ей код с упаковки, а она отвечает, можно ли продать этот товар. Модуль не относится к vivaCRM: его выпускают сертифицированные разработчики из реестра Оператора ЦРПТ.</p>
+<h3>Установка</h3>
+<ol>
+<li>
+<p>Выберите поставщика ТС ПИоТ. Список и общая инструкция — в базе знаний «Честного ЗНАКа»: <a href="https://markirovka.ru/knowledge/tovarnye-gruppy/obschie-voprosy-gis/tekhnicheskie-sredstva-polucheniya-informatsii-o-tovare-ts-piot">Технические средства получения информации о товаре (ТС ПИоТ)</a>. Там же стоит прочитать <a href="https://markirovka.ru/community/rezhim-proverok-na-kassakh/top-10-voprosov-po-ts-piot">топ-10 вопросов по ТС ПИоТ</a>.</p>
+</li>
+<li>
+<p>Установите модуль по инструкции поставщика. Проще всего ставить его <strong>на тот же компьютер, где vivaPOS</strong>. Часто поставщик ставит и настраивает модуль сам.</p>
+</li>
+<li>
+<p>Настройте модуль на <strong>ИНН организации</strong>, которая продаёт товар. ИНН должен совпадать с ИНН кассы и с ИНН организации в vivaCRM.</p>
+</li>
+<li>
+<p>Запишите адрес модуля. Обычно это <code>https://localhost:51401</code>.</p>
+</li>
+</ol>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Например, ООО для услуг и ИП для бара: ТС ПИоТ нужен той, что продаёт маркированные товары. Кассы другой организации через этот модуль не проверяются.</p>
+</div>
+</div>
+<h3>Настройка в vivaCRM</h3>
+<ol>
+<li>
+<p>Откройте <span class="article-param">Основные настройки</span> → <span class="article-param">Приём оплаты</span>.</p>
+</li>
+<li>
+<p>В блоке <span class="article-param">Приём оплаты и фискализация по организациям</span> раскройте свою организацию.</p>
+</li>
+<li>
+<p>Раскройте <span class="article-param">Маркировочные товары и разрешительный режим</span>. Блок есть только у организаций, чеки которых печатает vivaPOS. Если его нет, вернитесь к шагам 2 и 3.</p>
+</li>
+</ol>
+<p><img alt="Блок «Маркировочные товары и разрешительный режим» с выбранным ТС ПИоТ" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/cf99db01-4bc2-4d91-a707-b42aa30cfaf6"/></p>
+<ol>
+<li>
+<p>В <span class="article-param">Как проверять коды</span> выберите <strong>ТС ПИоТ</strong>. Настройка сохранится сразу, а в шапке блока появится плашка «Через ТС ПИоТ». Токен ГИС МТ в этом случае не нужен.</p>
+</li>
+<li>
+<p><span class="article-param">Адрес ТС ПИоТ</span>:</p>
+<ul>
+<li>
+<p>модуль стоит на том же компьютере, что и vivaPOS, — оставьте поле пустым. Будет адрес по умолчанию <code>https://localhost:51401</code>;</p>
+</li>
+<li>
+<p>модуль на другом компьютере или на другом порту — впишите его адрес, например <code>https://192.168.1.20:51401</code>, и нажмите <strong>Сохранить адрес</strong>. Если адрес с ошибкой, причина появится под полем.</p>
+</li>
+</ul>
+</li>
+<li>
+<p>Подсказка про сканер — подробно в шаге 5.</p>
+</li>
+<li>
+<p>В <span class="article-param">Что проверять</span> выберите <strong>Все маркированные товары</strong>. Тогда касса проверит любой отсканированный код. Вариант «Только выбранные товарные группы» нужен редко: коды остальных групп тогда продаются без проверки.</p>
+</li>
+</ol>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Сначала заполните ИНН в данных организации. Без него касса не поймёт, от имени какой организации проверять код.</p>
+</div>
+</div>
+<h2>Шаг 5. Переведите сканер в режим ALT Mode</h2>
+<p>Код маркировки — это длинная строка из десятков символов. В ней есть невидимый служебный символ-разделитель, заглавные и строчные латинские буквы, цифры и знаки.</p>
+<p>Обычный сканер работает как клавиатура: «нажимает клавиши» подряд. Из-за этого часть кода ломается:</p>
+<ul>
+<li>
+<p>невидимый разделитель теряется — у него нет клавиши;</p>
+</li>
+<li>
+<p>при русской раскладке вместо <code>Ab7Cd</code> придёт <code>Фи7Св</code>;</p>
+</li>
+<li>
+<p>если нажат Caps Lock, большие и маленькие буквы поменяются местами.</p>
+</li>
+</ul>
+<p>С испорченным кодом «Честный ЗНАК» не найдёт товар, и продать бутылку не получится.</p>
+<p>В режиме <strong>ALT Mode</strong> сканер передаёт каждый символ не клавишей, а его номером через <code>Alt</code>. Код доходит целиком при любой раскладке и вместе с разделителем.</p>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Бумажную из коробки или PDF на сайте производителя для вашей модели.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>С подписью вроде «ALT Mode», «Alt+Keypad» или «Эмуляция клавиатуры через Alt-коды». У разных производителей название разное.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Отсканируйте этот штрихкод самим сканером. Обычно сканер пискнет в подтверждение.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Откройте Блокнот, включите русскую раскладку и отсканируйте код с бутылки. Если пришли латинские буквы и цифры, а не кириллица, — режим включён.</p>
+</div>
+</div>
+<div class="article-callout article-callout--tip" data-callout-type="tip">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Проверьте, что на клавиатуре включён <code>Num Lock</code>.</p>
+</div>
+</div>
+<h2>Шаг 6. Продавайте маркированный товар</h2>
+<h3>Отметьте товар как маркировочный</h3>
+<p>Это делают один раз для каждого товара. Откройте <span class="article-param">Товары</span> → <span class="article-param">Список товаров</span>, нажмите карандаш у товара и включите <span class="article-param">Маркировочный товар</span> (1). Нажмите <strong>Сохранить</strong>.</p>
+<p><img alt="Карточка товара с включённым переключателем «Маркировочный товар»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/fc2dcc80-fc2c-41c9-816b-bef080dcd603"/></p>
+<p>В списке товаров в колонке «Маркировочный товар» появится «Да».</p>
+<h3>Пробейте товар</h3>
+<ol>
+<li>
+<p>Откройте новую транзакцию: кнопка <strong>+</strong> рядом с «Транзакции» в меню слева.</p>
+</li>
+<li>
+<p>В поле <span class="article-param">Поиск товара или услуги</span> найдите товар (1), например «Вода 0.5» за 100 ₽.</p>
+</li>
+<li>
+<p>Под товаром появится поле <span class="article-param">Маркировка</span> (2). Поставьте в него курсор и отсканируйте DataMatrix-код с упаковки.</p>
+</li>
+</ol>
+<p><img alt="Товар в продаже: 1 — маркировочный товар, 2 — поле для кода маркировки" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/f86d649f-027f-4c2c-a8bf-ebccffdd1cb3"/></p>
+<p>Нажимать <code>Enter</code> не нужно: проверка начинается сама, как только сканер закончил ввод.</p>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Если клиент берёт 3 бутылки, поставьте <span class="article-param">Кол-во</span> 3. Появятся три поля <span class="article-param">Маркировка</span>, и в каждое нужно отсканировать код своей бутылки. Один и тот же код дважды не подойдёт.</p>
+</div>
+</div>
+<h3>Что видит кассир</h3>
+<p>Результат показывает значок справа в поле и текст под ним.</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Значок</th>
+<th>Что значит</th>
+<th>Что делать</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>⏳ Крутилка</td>
+<td>Идёт проверка: «Спрашиваем ГИС МТ, можно ли продать этот код». Обычно несколько секунд</td>
+<td>Подождать</td>
+</tr>
+<tr>
+<td>✅ Зелёная галочка</td>
+<td>«Код маркировки проверен, продажа разрешена»</td>
+<td>Принять оплату как обычно</td>
+</tr>
+<tr>
+<td>❌ Красный крестик</td>
+<td>Продажа запрещена. Причина написана под полем</td>
+<td>Не продавать эту штуку, взять другую. См. «Когда продажа запрещена»</td>
+</tr>
+<tr>
+<td>❗ Восклицательный знак</td>
+<td>Проверить не удалось, например «Не удалось проверить код маркировки — касса не ответила»</td>
+<td>Нажать значок <strong>Повторить проверку</strong> в поле. Если не помогло — см. «Проблемы и решения»</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3>Когда продажа запрещена</h3>
+<p>Решение принимает «Честный ЗНАК», а не vivaCRM. vivaCRM показывает причину так, как её прислала касса. Чаще всего бывает так:</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Причина</th>
+<th>Пример</th>
+<th>Что делать</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Код заблокирован</td>
+<td>Партию отозвали или товар уже числится проданным</td>
+<td>Убрать бутылку с полки и сообщить поставщику</td>
+</tr>
+<tr>
+<td>Истёк срок годности</td>
+<td>Вода годна до 15.11, а сегодня 20.11</td>
+<td>Списать товар</td>
+</tr>
+<tr>
+<td>Цена ниже минимальной</td>
+<td>Минимальная цена товара 120 ₽, а в продаже 100 ₽ или скидка опустила цену ниже</td>
+<td>Убрать скидку или поднять цену в карточке товара</td>
+</tr>
+<tr>
+<td>Код не найден</td>
+<td>Сканер испортил код или товар не введён в оборот</td>
+<td>Проверить ALT Mode (шаг 5). Если сканер в порядке — обратиться к поставщику</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Поля <span class="article-param">Маркировка</span> в vivaCRM нет. Вместо него видна надпись «Марку отсканируют на терминале»: код сканируют прямо на кассе.</p>
+</div>
+</div>
+<h2>Проблемы и решения</h2>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">«Модуль недоступен» или проверка не отвечает</span></summary>
+<div class="article-collapse__content"><p>vivaPOS не достучалась до ТС ПИоТ. Проверьте по порядку:</p>
+<ol>
+<li>
+<p><strong>Модуль запущен.</strong> После перезагрузки компьютера он мог не стартовать. Как это проверить — в инструкции поставщика ТС ПИоТ.</p>
+</li>
+<li>
+<p><strong>Адрес верный.</strong> Откройте настройки организации (шаг 4) и сверьте <span class="article-param">Адрес ТС ПИоТ</span> с адресом из инструкции поставщика. Частая ошибка — <code>http</code> вместо <code>https</code> или другой порт.</p>
+</li>
+<li>
+<p><strong>Модуль на другом компьютере.</strong> Тот компьютер включён и в той же сети, а антивирус или брандмауэр не закрывает порт модуля.</p>
+</li>
+<li>
+<p><strong>vivaPOS на связи.</strong> В <span class="article-param">Основные настройки</span> → <span class="article-param">Приём оплаты</span> → <span class="article-param">vivaPOS</span> у компьютера статус «Работает». Если «Не работает» — запустите vivaPOS и нажмите <strong>Проверить соединение</strong>.</p>
+</li>
+</ol>
+<p>После исправления нажмите <strong>Повторить проверку</strong> в поле <span class="article-param">Маркировка</span>. Отсканировать код заново не нужно.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Ошибка сертификата</span></summary>
+<div class="article-collapse__content"><p>ТС ПИоТ работает по защищённому соединению (<code>https</code>), и для этого у него есть сертификат. Ошибка бывает, когда:</p>
+<ul>
+<li>
+<p>срок сертификата модуля закончился;</p>
+</li>
+<li>
+<p>на компьютере неправильные дата и время — из-за них сертификат кажется просроченным;</p>
+</li>
+<li>
+<p>в адресе стоит IP-адрес, а сертификат выпущен на имя компьютера, или наоборот.</p>
+</li>
+</ul>
+<p>Что делать: поправьте дату и время на компьютере. Если не помогло, попросите поставщика ТС ПИоТ обновить сертификат и уточните у него точный адрес модуля. Потом впишите его в <span class="article-param">Адрес ТС ПИоТ</span>.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Сканер теряет символы</span></summary>
+<div class="article-collapse__content"><p>Признаки: код в поле короче обычного, в нём русские буквы, или «Честный ЗНАК» отвечает, что код не найден, хотя с бутылкой всё в порядке.</p>
+<ol>
+<li>
+<p>Включите ALT Mode (шаг 5). Это решает проблему в большинстве случаев.</p>
+</li>
+<li>
+<p>Проверьте, что включён <code>Num Lock</code>.</p>
+</li>
+<li>
+<p>Перед сканированием очистите поле крестиком и не трогайте клавиатуру, пока сканер вводит код.</p>
+</li>
+<li>
+<p>Если сканер беспроводной, попробуйте подключить его кабелем: иногда радиоканал теряет символы.</p>
+</li>
+</ol>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">«Проверка кодов маркировки недоступна — обновите vivaPOS на компьютере»</span></summary>
+<div class="article-collapse__content"><p>На компьютере старая vivaPOS. Версия видна в строке компьютера в настройках, например «0.2.134». Нужна 0.2.166 или новее: установите свежую версию (шаг 1) и запустите проверку кода ещё раз.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Блока «Маркировочные товары…» нет в настройках</span></summary>
+<div class="article-collapse__content"><p>Организация печатает чеки не через vivaPOS. Проверьте, что касса этой организации добавлена через vivaPOS (шаг 3) и что ИНН кассы совпадает с ИНН организации.</p>
+</div>
+</details>
+</div>

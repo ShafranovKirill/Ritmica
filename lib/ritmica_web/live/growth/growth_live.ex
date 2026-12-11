@@ -64,7 +64,7 @@ defmodule RitmicaWeb.GrowthLive do
   def advertising_sections(_), do: []
 
   def path(org, section, branch, params \\ %{}) do
-    area = if Keyword.has_key?(localized_crm(), section), do: "crm", else: "advertising"
+    area = if Keyword.has_key?(localized_crm(), section), do: "crm", else: "network/advertising"
     params = if branch, do: Map.put(params, "branch", branch), else: params
     base = "/admin/organizations/#{org}/#{area}/#{section}"
     if map_size(params) == 0, do: base, else: base <> "?" <> URI.encode_query(params)

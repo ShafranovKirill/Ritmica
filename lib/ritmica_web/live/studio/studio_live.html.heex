@@ -72,6 +72,8 @@
           <SaladUI.Card.card :if={@live_action in [:channel_site, :channel_app]} class="work-card admin-card">
             <p>{gettext("В разработке")}</p>
           </SaladUI.Card.card>
+          <RitmicaWeb.BranchSettingsNavigation.tabs :if={@live_action == :settings_index}
+            org={@data.org} branch_id={@data.branch && @data.branch.id} current={:settings_index} />
           <nav :if={@data.section == :settings_index} class="studio-settings-grid" aria-label={gettext("Разделы настроек")}>
             <SaladUI.Card.card :for={{group, icon, links} <- directory_groups(@data)} class="work-card studio-settings-card">
               <h2>

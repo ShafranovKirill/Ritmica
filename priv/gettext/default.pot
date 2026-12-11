@@ -12554,6 +12554,27 @@ msgstr ""
 msgid "Услуги (%{count})"
 msgstr ""
 
+msgid "Уведомления"
+msgstr ""
+
+msgid "Основные"
+msgstr ""
+
+msgid "Служебное"
+msgstr ""
+
+msgid "Изменить окно"
+msgstr ""
+
+msgid "Отменить окно"
+msgstr ""
+
+msgid "Отменить это окно?"
+msgstr ""
+
+msgid "Не удалось отменить окно. Проверьте, что оно ещё свободно и не изменилось."
+msgstr ""
+
 msgid "Начало работы"
 msgstr ""
 

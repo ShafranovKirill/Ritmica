@@ -175,7 +175,6 @@
             </ul>
               </div>
             </details>
-            <.operation_actions :if={!@windows_mode} organization={@organization} branch={@branch} day={@day} today={@today} params={params} />
             <div class="journal-topline-end">
               <div :if={@windows_mode && !@window_selecting && active_performers != [] && (Ritmica.Scheduling.Windows.can_edit?(@organization) || (RitmicaWeb.GroupsLive.enabled?(@organization) && Ritmica.Scheduling.Windows.can_place_groups?(@organization)))} class="window-create">
                 <SaladUI.Button.button id="window-open" type="button" class="work-button work-primary" aria-controls="window-create-menu" {%{popovertarget: "window-create-menu"}}>
@@ -195,6 +194,12 @@
               </SaladUI.Button.button>
               <div class="journal-header-icons">
                 <span id="branch-panel-header"></span>
+                <.link :if={!@windows_mode && OperationsLive.waitlist_available?(@organization)}
+                  id="journal-waitlist" class="journal-control journal-icon-control"
+                  aria-haspopup="dialog" patch={journal_path(@organization.id, @branch.id, Map.put(params, "waitlist", "1"))}
+                  aria-label={gettext("Лист ожидания")} data-tooltip={gettext("Лист ожидания")}>
+                  <.journal_icon name="clock" />
+                </.link>
                 <.link :if={OperationsLive.window_post_available?(@organization)}
                   class="journal-control journal-icon-control" id="journal-window-post"
                   aria-label={gettext("Создать картинку свободных окон")} data-tooltip={gettext("Создать картинку свободных окон")}
@@ -304,6 +309,13 @@
               </div>
             </div>
           </header>
+          <RitmicaWeb.AdminFields.create_dialog :if={!@windows_mode && @params["waitlist"] == "1" && OperationsLive.waitlist_available?(@organization)}
+            id="journal-waitlist-dialog" title={gettext("Лист ожидания")} trigger="journal-waitlist"
+            close_path={journal_path(@organization.id, @branch.id, params)}>
+            <.live_component module={RitmicaWeb.WaitlistPanel} id={"waitlist-#{@organization.id}-#{@branch.id}"}
+              actor={@actor} work_token={@work_token} org={@organization} branch={@branch} journal={params}
+              params={%{"q" => @params["wait_q"], "entry" => @params["wait_entry"]}} />
+          </RitmicaWeb.AdminFields.create_dialog>
           <RitmicaWeb.AdminFields.create_dialog :if={@params["window_post"] == "1" && OperationsLive.window_post_available?(@organization)}
             id="journal-window-post-dialog" title={gettext("Создать картинку свободных окон")} trigger="journal-window-post"
             close_path={journal_path(@organization.id, @branch.id, params)}>
@@ -323,9 +335,13 @@
             </.link>
             <p :if={@organization.role == :admin}>{gettext("Попросите владельца назначить сотрудника в филиал.")}</p>
           </div>
+            <% first_window = List.first(@window_selection) || %{} %>
             <.live_component :if={@windows_mode && @params["window"] == "1" && (Ritmica.Scheduling.Windows.can_edit?(@organization) || (RitmicaWeb.GroupsLive.enabled?(@organization) && Ritmica.Scheduling.Windows.can_place_groups?(@organization)))}
-              module={RitmicaWeb.WindowEditor} work_token={@work_token} id={"window-form-#{@branch.id}-#{@params["staff_id"]}-#{@params["starts"]}"} actor={@actor} org={@organization} branch={@branch} day={@day} params={@params}
+              module={RitmicaWeb.WindowEditor} work_token={@work_token} id={"window-form-#{@branch.id}-#{@params["staff_id"]}-#{@params["starts"]}-#{first_window[:source_id]}-#{first_window[:source_revision]}"} actor={@actor} org={@organization} branch={@branch} day={@day} params={@params}
               selecting={@window_selecting} selection={@window_selection} performer_names={Map.new(@performers, &{&1.id,&1.name})} split_series={@split_series} people={Enum.filter(active_performers,&(selected_staff == [] or &1.id in selected_staff))} close_path={journal_path(@organization.id,@branch.id, params)} />
+          <template :if={@windows_mode && Ritmica.Scheduling.Windows.can_open?(@organization)} id="journal-manual-window-trigger">
+            <SaladUI.Button.button type="button" variant="outline" class="journal-manual-window-trigger"></SaladUI.Button.button>
+          </template>
           <template id="journal-booking-preview">
             <section class="booking-preview" popover="auto" role="dialog" aria-label={gettext("Информация о записи")}>
               <strong class="booking-preview-client"></strong>

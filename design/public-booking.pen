@@ -9,846 +9,841 @@
         {
           "type": "frame",
           "id": "r36",
-          "name": "Тёплая тема",
           "x": 0,
           "y": 0,
+          "name": "Тёплая тема",
           "width": 390,
           "height": 812,
-          "layout": "none",
           "fill": "#FAF6F0",
+          "layout": "none",
           "children": [
             {
               "type": "text",
               "id": "r1",
-              "name": "Ritmica Studio",
               "x": 24,
               "y": 28,
+              "name": "Ritmica Studio",
+              "fill": "#302626",
               "content": "Ritmica Studio",
-              "fontSize": 19,
               "fontFamily": "Georgia",
-              "fontWeight": "600",
-              "fill": "#302626"
+              "fontSize": 19,
+              "fontWeight": "600"
             },
             {
               "type": "rectangle",
               "id": "r2",
-              "name": "Разделитель",
               "x": 24,
               "y": 69,
-              "width": 342,
-              "height": 1,
+              "name": "Разделитель",
               "fill": "#DAD0C8",
-              "cornerRadius": 0
+              "width": 342,
+              "height": 1
             },
             {
               "type": "text",
               "id": "r3",
-              "name": "Онлайн-запись",
               "x": 24,
               "y": 96,
+              "name": "Онлайн-запись",
+              "fill": "#665C59",
               "content": "Онлайн-запись",
-              "fontSize": 14,
               "fontFamily": "Inter",
-              "fontWeight": "normal",
-              "fill": "#665C59"
+              "fontSize": 14,
+              "fontWeight": "normal"
             },
             {
               "type": "text",
               "id": "r4",
-              "name": "Выберите время",
               "x": 24,
               "y": 123,
+              "name": "Выберите время",
+              "fill": "#302626",
               "content": "Выберите время",
-              "fontSize": 35,
               "fontFamily": "Georgia",
-              "fontWeight": "normal",
-              "fill": "#302626"
+              "fontSize": 35,
+              "fontWeight": "normal"
             },
             {
               "type": "text",
               "id": "r5",
-              "name": "Пилатес на реформере",
               "x": 24,
               "y": 195,
+              "name": "Пилатес на реформере",
+              "fill": "#302626",
               "content": "Пилатес на реформере",
-              "fontSize": 20,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#302626"
+              "fontSize": 20,
+              "fontWeight": "600"
             },
             {
               "type": "text",
               "id": "r6",
-              "name": "55 минут  ·  2 200 ₽",
               "x": 24,
               "y": 227,
+              "name": "55 минут  ·  2 200 ₽",
+              "fill": "#665C59",
               "content": "55 минут  ·  2 200 ₽",
-              "fontSize": 16,
               "fontFamily": "Inter",
-              "fontWeight": "normal",
-              "fill": "#665C59"
+              "fontSize": 16,
+              "fontWeight": "normal"
             },
             {
               "type": "rectangle",
               "id": "r7",
-              "name": "Разделитель",
               "x": 24,
               "y": 268,
-              "width": 342,
-              "height": 1,
+              "name": "Разделитель",
               "fill": "#DAD0C8",
-              "cornerRadius": 0
+              "width": 342,
+              "height": 1
             },
             {
               "type": "text",
               "id": "r8",
-              "name": "Декабрь 2026",
               "x": 24,
               "y": 296,
+              "name": "Декабрь 2026",
+              "fill": "#302626",
               "content": "Декабрь 2026",
-              "fontSize": 19,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#302626"
+              "fontSize": 19,
+              "fontWeight": "600"
             },
             {
               "type": "rectangle",
+              "cornerRadius": 12,
               "id": "r9",
-              "name": "Дата 9",
               "x": 24,
               "y": 340,
-              "width": 62,
-              "height": 70,
+              "name": "Дата 9",
               "fill": "#DAD0C8",
-              "cornerRadius": 12
+              "width": 62,
+              "height": 70
             },
             {
               "type": "text",
               "id": "r10",
-              "name": "Ср",
               "x": 44,
               "y": 348,
+              "name": "Ср",
+              "fill": "#665C59",
               "content": "Ср",
-              "fontSize": 14,
               "fontFamily": "Inter",
-              "fontWeight": "normal",
-              "fill": "#665C59"
+              "fontSize": 14,
+              "fontWeight": "normal"
             },
             {
               "type": "text",
               "id": "r11",
-              "name": "9",
               "x": 48,
               "y": 372,
+              "name": "9",
+              "fill": "#302626",
               "content": "9",
-              "fontSize": 22,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#302626"
+              "fontSize": 22,
+              "fontWeight": "600"
             },
             {
               "type": "rectangle",
+              "cornerRadius": 12,
               "id": "r12",
-              "name": "Дата 10",
               "x": 94,
               "y": 340,
-              "width": 62,
-              "height": 70,
+              "name": "Дата 10",
               "fill": "#60253B",
-              "cornerRadius": 12
+              "width": 62,
+              "height": 70
             },
             {
               "type": "text",
               "id": "r13",
-              "name": "Чт",
               "x": 114,
               "y": 348,
+              "name": "Чт",
+              "fill": "#FFFFFF",
               "content": "Чт",
-              "fontSize": 14,
               "fontFamily": "Inter",
-              "fontWeight": "normal",
-              "fill": "#FFFFFF"
+              "fontSize": 14,
+              "fontWeight": "normal"
             },
             {
               "type": "text",
               "id": "r14",
-              "name": "10",
               "x": 113,
               "y": 372,
+              "name": "10",
+              "fill": "#FFFFFF",
               "content": "10",
-              "fontSize": 22,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#FFFFFF"
+              "fontSize": 22,
+              "fontWeight": "600"
             },
             {
               "type": "rectangle",
+              "cornerRadius": 12,
               "id": "r15",
-              "name": "Дата 11",
               "x": 164,
               "y": 340,
-              "width": 62,
-              "height": 70,
+              "name": "Дата 11",
               "fill": "#DAD0C8",
-              "cornerRadius": 12
+              "width": 62,
+              "height": 70
             },
             {
               "type": "text",
               "id": "r16",
-              "name": "Пт",
               "x": 184,
               "y": 348,
+              "name": "Пт",
+              "fill": "#665C59",
               "content": "Пт",
-              "fontSize": 14,
               "fontFamily": "Inter",
-              "fontWeight": "normal",
-              "fill": "#665C59"
+              "fontSize": 14,
+              "fontWeight": "normal"
             },
             {
               "type": "text",
               "id": "r17",
-              "name": "11",
               "x": 183,
               "y": 372,
+              "name": "11",
+              "fill": "#302626",
               "content": "11",
-              "fontSize": 22,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#302626"
+              "fontSize": 22,
+              "fontWeight": "600"
             },
             {
               "type": "rectangle",
+              "cornerRadius": 12,
               "id": "r18",
-              "name": "Дата 12",
               "x": 234,
               "y": 340,
-              "width": 62,
-              "height": 70,
+              "name": "Дата 12",
               "fill": "#DAD0C8",
-              "cornerRadius": 12
+              "width": 62,
+              "height": 70
             },
             {
               "type": "text",
               "id": "r19",
-              "name": "Сб",
               "x": 254,
               "y": 348,
+              "name": "Сб",
+              "fill": "#665C59",
               "content": "Сб",
-              "fontSize": 14,
               "fontFamily": "Inter",
-              "fontWeight": "normal",
-              "fill": "#665C59"
+              "fontSize": 14,
+              "fontWeight": "normal"
             },
             {
               "type": "text",
               "id": "r20",
-              "name": "12",
               "x": 253,
               "y": 372,
+              "name": "12",
+              "fill": "#302626",
               "content": "12",
-              "fontSize": 22,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#302626"
+              "fontSize": 22,
+              "fontWeight": "600"
             },
             {
               "type": "rectangle",
+              "cornerRadius": 12,
               "id": "r21",
-              "name": "Дата 13",
               "x": 304,
               "y": 340,
-              "width": 62,
-              "height": 70,
+              "name": "Дата 13",
               "fill": "#DAD0C8",
-              "cornerRadius": 12
+              "width": 62,
+              "height": 70
             },
             {
               "type": "text",
               "id": "r22",
-              "name": "Вс",
               "x": 324,
               "y": 348,
+              "name": "Вс",
+              "fill": "#665C59",
               "content": "Вс",
-              "fontSize": 14,
               "fontFamily": "Inter",
-              "fontWeight": "normal",
-              "fill": "#665C59"
+              "fontSize": 14,
+              "fontWeight": "normal"
             },
             {
               "type": "text",
               "id": "r23",
-              "name": "13",
               "x": 323,
               "y": 372,
+              "name": "13",
+              "fill": "#302626",
               "content": "13",
-              "fontSize": 22,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#302626"
+              "fontSize": 22,
+              "fontWeight": "600"
             },
             {
               "type": "text",
               "id": "r24",
-              "name": "Свободное время",
               "x": 24,
               "y": 452,
+              "name": "Свободное время",
+              "fill": "#302626",
               "content": "Свободное время",
-              "fontSize": 20,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#302626"
+              "fontSize": 20,
+              "fontWeight": "600"
             },
             {
               "type": "rectangle",
+              "cornerRadius": 10,
               "id": "r25",
-              "name": "10:00",
               "x": 24,
               "y": 495,
-              "width": 108,
-              "height": 48,
+              "name": "10:00",
               "fill": "#DAD0C8",
-              "cornerRadius": 10
+              "width": 108,
+              "height": 48
             },
             {
               "type": "text",
               "id": "r26",
-              "name": "10:00",
               "x": 52,
               "y": 508,
+              "name": "10:00",
+              "fill": "#302626",
               "content": "10:00",
-              "fontSize": 17,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#302626"
+              "fontSize": 17,
+              "fontWeight": "600"
             },
             {
               "type": "rectangle",
+              "cornerRadius": 10,
               "id": "r27",
-              "name": "14:00",
               "x": 141,
               "y": 495,
-              "width": 108,
-              "height": 48,
+              "name": "14:00",
               "fill": "#DAD0C8",
-              "cornerRadius": 10
+              "width": 108,
+              "height": 48
             },
             {
               "type": "text",
               "id": "r28",
-              "name": "14:00",
               "x": 169,
               "y": 508,
+              "name": "14:00",
+              "fill": "#302626",
               "content": "14:00",
-              "fontSize": 17,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#302626"
+              "fontSize": 17,
+              "fontWeight": "600"
             },
             {
               "type": "rectangle",
+              "cornerRadius": 10,
               "id": "r29",
-              "name": "18:30",
               "x": 258,
               "y": 495,
-              "width": 108,
-              "height": 48,
+              "name": "18:30",
               "fill": "#60253B",
-              "cornerRadius": 10
+              "width": 108,
+              "height": 48
             },
             {
               "type": "text",
               "id": "r30",
-              "name": "18:30",
               "x": 286,
               "y": 508,
+              "name": "18:30",
+              "fill": "#FFFFFF",
               "content": "18:30",
-              "fontSize": 17,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#FFFFFF"
+              "fontSize": 17,
+              "fontWeight": "600"
             },
             {
               "type": "rectangle",
               "id": "r31",
-              "name": "Разделитель",
               "x": 24,
               "y": 624,
-              "width": 342,
-              "height": 1,
+              "name": "Разделитель",
               "fill": "#DAD0C8",
-              "cornerRadius": 0
+              "width": 342,
+              "height": 1
             },
             {
               "type": "text",
               "id": "r32",
-              "name": "Четверг, 10 декабря",
               "x": 24,
               "y": 651,
+              "name": "Четверг, 10 декабря",
+              "fill": "#302626",
               "content": "Четверг, 10 декабря",
-              "fontSize": 17,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#302626"
+              "fontSize": 17,
+              "fontWeight": "600"
             },
             {
               "type": "text",
               "id": "r33",
-              "name": "18:30–19:25",
               "x": 24,
               "y": 679,
+              "name": "18:30–19:25",
+              "fill": "#665C59",
               "content": "18:30–19:25",
-              "fontSize": 16,
               "fontFamily": "Inter",
-              "fontWeight": "normal",
-              "fill": "#665C59"
+              "fontSize": 16,
+              "fontWeight": "normal"
             },
             {
               "type": "rectangle",
+              "cornerRadius": 13,
               "id": "r34",
-              "name": "Продолжить",
               "x": 24,
               "y": 731,
-              "width": 342,
-              "height": 54,
+              "name": "Продолжить",
               "fill": "#60253B",
-              "cornerRadius": 13
+              "width": 342,
+              "height": 54
             },
             {
               "type": "text",
               "id": "r35",
-              "name": "Продолжить · 2 200 ₽",
               "x": 96,
               "y": 747,
+              "name": "Продолжить · 2 200 ₽",
+              "fill": "#FFFFFF",
               "content": "Продолжить · 2 200 ₽",
-              "fontSize": 17,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#FFFFFF"
+              "fontSize": 17,
+              "fontWeight": "600"
             }
           ]
         },
         {
           "type": "frame",
           "id": "r72",
-          "name": "Строгая тема",
           "x": 440,
           "y": 0,
+          "name": "Строгая тема",
           "width": 390,
           "height": 812,
-          "layout": "none",
           "fill": "#FFFFFF",
+          "layout": "none",
           "children": [
             {
               "type": "text",
               "id": "r37",
-              "name": "Ritmica Studio",
               "x": 24,
               "y": 28,
+              "name": "Ritmica Studio",
+              "fill": "#20242C",
               "content": "Ritmica Studio",
-              "fontSize": 19,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#20242C"
+              "fontSize": 19,
+              "fontWeight": "600"
             },
             {
               "type": "rectangle",
               "id": "r38",
-              "name": "Разделитель",
               "x": 24,
               "y": 69,
-              "width": 342,
-              "height": 1,
+              "name": "Разделитель",
               "fill": "#D8DDE3",
-              "cornerRadius": 0
+              "width": 342,
+              "height": 1
             },
             {
               "type": "text",
               "id": "r39",
-              "name": "Онлайн-запись",
               "x": 24,
               "y": 96,
+              "name": "Онлайн-запись",
+              "fill": "#555E69",
               "content": "Онлайн-запись",
-              "fontSize": 14,
               "fontFamily": "Inter",
-              "fontWeight": "normal",
-              "fill": "#555E69"
+              "fontSize": 14,
+              "fontWeight": "normal"
             },
             {
               "type": "text",
               "id": "r40",
-              "name": "Выберите время",
               "x": 24,
               "y": 123,
+              "name": "Выберите время",
+              "fill": "#20242C",
               "content": "Выберите время",
-              "fontSize": 35,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#20242C"
+              "fontSize": 35,
+              "fontWeight": "600"
             },
             {
               "type": "text",
               "id": "r41",
-              "name": "Пилатес на реформере",
               "x": 24,
               "y": 195,
+              "name": "Пилатес на реформере",
+              "fill": "#20242C",
               "content": "Пилатес на реформере",
-              "fontSize": 20,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#20242C"
+              "fontSize": 20,
+              "fontWeight": "600"
             },
             {
               "type": "text",
               "id": "r42",
-              "name": "55 минут  ·  2 200 ₽",
               "x": 24,
               "y": 227,
+              "name": "55 минут  ·  2 200 ₽",
+              "fill": "#555E69",
               "content": "55 минут  ·  2 200 ₽",
-              "fontSize": 16,
               "fontFamily": "Inter",
-              "fontWeight": "normal",
-              "fill": "#555E69"
+              "fontSize": 16,
+              "fontWeight": "normal"
             },
             {
               "type": "rectangle",
               "id": "r43",
-              "name": "Разделитель",
               "x": 24,
               "y": 268,
-              "width": 342,
-              "height": 1,
+              "name": "Разделитель",
               "fill": "#D8DDE3",
-              "cornerRadius": 0
+              "width": 342,
+              "height": 1
             },
             {
               "type": "text",
               "id": "r44",
-              "name": "Декабрь 2026",
               "x": 24,
               "y": 296,
+              "name": "Декабрь 2026",
+              "fill": "#20242C",
               "content": "Декабрь 2026",
-              "fontSize": 19,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#20242C"
+              "fontSize": 19,
+              "fontWeight": "600"
             },
             {
               "type": "rectangle",
+              "cornerRadius": 12,
               "id": "r45",
-              "name": "Дата 9",
               "x": 24,
               "y": 340,
-              "width": 62,
-              "height": 70,
+              "name": "Дата 9",
               "fill": "#D8DDE3",
-              "cornerRadius": 12
+              "width": 62,
+              "height": 70
             },
             {
               "type": "text",
               "id": "r46",
-              "name": "Ср",
               "x": 44,
               "y": 348,
+              "name": "Ср",
+              "fill": "#555E69",
               "content": "Ср",
-              "fontSize": 14,
               "fontFamily": "Inter",
-              "fontWeight": "normal",
-              "fill": "#555E69"
+              "fontSize": 14,
+              "fontWeight": "normal"
             },
             {
               "type": "text",
               "id": "r47",
-              "name": "9",
               "x": 48,
               "y": 372,
+              "name": "9",
+              "fill": "#20242C",
               "content": "9",
-              "fontSize": 22,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#20242C"
+              "fontSize": 22,
+              "fontWeight": "600"
             },
             {
               "type": "rectangle",
+              "cornerRadius": 12,
               "id": "r48",
-              "name": "Дата 10",
               "x": 94,
               "y": 340,
-              "width": 62,
-              "height": 70,
+              "name": "Дата 10",
               "fill": "#243447",
-              "cornerRadius": 12
+              "width": 62,
+              "height": 70
             },
             {
               "type": "text",
               "id": "r49",
-              "name": "Чт",
               "x": 114,
               "y": 348,
+              "name": "Чт",
+              "fill": "#FFFFFF",
               "content": "Чт",
-              "fontSize": 14,
               "fontFamily": "Inter",
-              "fontWeight": "normal",
-              "fill": "#FFFFFF"
+              "fontSize": 14,
+              "fontWeight": "normal"
             },
             {
               "type": "text",
               "id": "r50",
-              "name": "10",
               "x": 113,
               "y": 372,
+              "name": "10",
+              "fill": "#FFFFFF",
               "content": "10",
-              "fontSize": 22,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#FFFFFF"
+              "fontSize": 22,
+              "fontWeight": "600"
             },
             {
               "type": "rectangle",
+              "cornerRadius": 12,
               "id": "r51",
-              "name": "Дата 11",
               "x": 164,
               "y": 340,
-              "width": 62,
-              "height": 70,
+              "name": "Дата 11",
               "fill": "#D8DDE3",
-              "cornerRadius": 12
+              "width": 62,
+              "height": 70
             },
             {
               "type": "text",
               "id": "r52",
-              "name": "Пт",
               "x": 184,
               "y": 348,
+              "name": "Пт",
+              "fill": "#555E69",
               "content": "Пт",
-              "fontSize": 14,
               "fontFamily": "Inter",
-              "fontWeight": "normal",
-              "fill": "#555E69"
+              "fontSize": 14,
+              "fontWeight": "normal"
             },
             {
               "type": "text",
               "id": "r53",
-              "name": "11",
               "x": 183,
               "y": 372,
+              "name": "11",
+              "fill": "#20242C",
               "content": "11",
-              "fontSize": 22,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#20242C"
+              "fontSize": 22,
+              "fontWeight": "600"
             },
             {
               "type": "rectangle",
+              "cornerRadius": 12,
               "id": "r54",
-              "name": "Дата 12",
               "x": 234,
               "y": 340,
-              "width": 62,
-              "height": 70,
+              "name": "Дата 12",
               "fill": "#D8DDE3",
-              "cornerRadius": 12
+              "width": 62,
+              "height": 70
             },
             {
               "type": "text",
               "id": "r55",
-              "name": "Сб",
               "x": 254,
               "y": 348,
+              "name": "Сб",
+              "fill": "#555E69",
               "content": "Сб",
-              "fontSize": 14,
               "fontFamily": "Inter",
-              "fontWeight": "normal",
-              "fill": "#555E69"
+              "fontSize": 14,
+              "fontWeight": "normal"
             },
             {
               "type": "text",
               "id": "r56",
-              "name": "12",
               "x": 253,
               "y": 372,
+              "name": "12",
+              "fill": "#20242C",
               "content": "12",
-              "fontSize": 22,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#20242C"
+              "fontSize": 22,
+              "fontWeight": "600"
             },
             {
               "type": "rectangle",
+              "cornerRadius": 12,
               "id": "r57",
-              "name": "Дата 13",
               "x": 304,
               "y": 340,
-              "width": 62,
-              "height": 70,
+              "name": "Дата 13",
               "fill": "#D8DDE3",
-              "cornerRadius": 12
+              "width": 62,
+              "height": 70
             },
             {
               "type": "text",
               "id": "r58",
-              "name": "Вс",
               "x": 324,
               "y": 348,
+              "name": "Вс",
+              "fill": "#555E69",
               "content": "Вс",
-              "fontSize": 14,
               "fontFamily": "Inter",
-              "fontWeight": "normal",
-              "fill": "#555E69"
+              "fontSize": 14,
+              "fontWeight": "normal"
             },
             {
               "type": "text",
               "id": "r59",
-              "name": "13",
               "x": 323,
               "y": 372,
+              "name": "13",
+              "fill": "#20242C",
               "content": "13",
-              "fontSize": 22,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#20242C"
+              "fontSize": 22,
+              "fontWeight": "600"
             },
             {
               "type": "text",
               "id": "r60",
-              "name": "Свободное время",
               "x": 24,
               "y": 452,
+              "name": "Свободное время",
+              "fill": "#20242C",
               "content": "Свободное время",
-              "fontSize": 20,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#20242C"
+              "fontSize": 20,
+              "fontWeight": "600"
             },
             {
               "type": "rectangle",
+              "cornerRadius": 10,
               "id": "r61",
-              "name": "10:00",
               "x": 24,
               "y": 495,
-              "width": 108,
-              "height": 48,
+              "name": "10:00",
               "fill": "#D8DDE3",
-              "cornerRadius": 10
+              "width": 108,
+              "height": 48
             },
             {
               "type": "text",
               "id": "r62",
-              "name": "10:00",
               "x": 52,
               "y": 508,
+              "name": "10:00",
+              "fill": "#20242C",
               "content": "10:00",
-              "fontSize": 17,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#20242C"
+              "fontSize": 17,
+              "fontWeight": "600"
             },
             {
               "type": "rectangle",
+              "cornerRadius": 10,
               "id": "r63",
-              "name": "14:00",
               "x": 141,
               "y": 495,
-              "width": 108,
-              "height": 48,
+              "name": "14:00",
               "fill": "#D8DDE3",
-              "cornerRadius": 10
+              "width": 108,
+              "height": 48
             },
             {
               "type": "text",
               "id": "r64",
-              "name": "14:00",
               "x": 169,
               "y": 508,
+              "name": "14:00",
+              "fill": "#20242C",
               "content": "14:00",
-              "fontSize": 17,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#20242C"
+              "fontSize": 17,
+              "fontWeight": "600"
             },
             {
               "type": "rectangle",
+              "cornerRadius": 10,
               "id": "r65",
-              "name": "18:30",
               "x": 258,
               "y": 495,
-              "width": 108,
-              "height": 48,
+              "name": "18:30",
               "fill": "#243447",
-              "cornerRadius": 10
+              "width": 108,
+              "height": 48
             },
             {
               "type": "text",
               "id": "r66",
-              "name": "18:30",
               "x": 286,
               "y": 508,
+              "name": "18:30",
+              "fill": "#FFFFFF",
               "content": "18:30",
-              "fontSize": 17,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#FFFFFF"
+              "fontSize": 17,
+              "fontWeight": "600"
             },
             {
               "type": "rectangle",
               "id": "r67",
-              "name": "Разделитель",
               "x": 24,
               "y": 624,
-              "width": 342,
-              "height": 1,
+              "name": "Разделитель",
               "fill": "#D8DDE3",
-              "cornerRadius": 0
+              "width": 342,
+              "height": 1
             },
             {
               "type": "text",
               "id": "r68",
-              "name": "Четверг, 10 декабря",
               "x": 24,
               "y": 651,
+              "name": "Четверг, 10 декабря",
+              "fill": "#20242C",
               "content": "Четверг, 10 декабря",
-              "fontSize": 17,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#20242C"
+              "fontSize": 17,
+              "fontWeight": "600"
             },
             {
               "type": "text",
               "id": "r69",
-              "name": "18:30–19:25",
               "x": 24,
               "y": 679,
+              "name": "18:30–19:25",
+              "fill": "#555E69",
               "content": "18:30–19:25",
-              "fontSize": 16,
               "fontFamily": "Inter",
-              "fontWeight": "normal",
-              "fill": "#555E69"
+              "fontSize": 16,
+              "fontWeight": "normal"
             },
             {
               "type": "rectangle",
+              "cornerRadius": 13,
               "id": "r70",
-              "name": "Продолжить",
               "x": 24,
               "y": 731,
-              "width": 342,
-              "height": 54,
+              "name": "Продолжить",
               "fill": "#243447",
-              "cornerRadius": 13
+              "width": 342,
+              "height": 54
             },
             {
               "type": "text",
               "id": "r71",
-              "name": "Продолжить · 2 200 ₽",
               "x": 96,
               "y": 747,
+              "name": "Продолжить · 2 200 ₽",
+              "fill": "#FFFFFF",
               "content": "Продолжить · 2 200 ₽",
-              "fontSize": 17,
               "fontFamily": "Inter",
-              "fontWeight": "600",
-              "fill": "#FFFFFF"
+              "fontSize": 17,
+              "fontWeight": "600"
             }
           ]
         }
       ]
     }
-  ]
+  ],
+  "fileToken": "f4356aba-f70f-4cd6-a113-6881f3156a4d"
 }
