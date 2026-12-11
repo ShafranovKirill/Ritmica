@@ -7971,3 +7971,54 @@ msgstr "Create an image of available slots"
 
 msgid "Услуги (%{count})"
 msgstr "Services (%{count})"
+
+msgid "Начало работы"
+msgstr "Getting started"
+
+msgid "Передайте владельцу логин и начальный пароль. При первом входе он выберет режим работы и заполнит профиль."
+msgstr "Give the owner their login and initial password. They will choose a mode and complete their profile when they first sign in."
+
+msgid "Email владельца (логин)"
+msgstr "Owner email (login)"
+
+msgid "Данные изменились. Проверьте текущий шаг."
+msgstr "The information has changed. Review the current step."
+
+msgid "Выберите режим работы"
+msgstr "Choose a workspace mode"
+
+msgid "Профиль владельца"
+msgstr "Owner profile"
+
+msgid "Физлицо"
+msgstr "Individual"
+
+msgid "Самозанятый"
+msgstr "Self-employed"
+
+msgid "ИП"
+msgstr "Sole proprietor"
+
+msgid "Юрлицо"
+msgstr "Legal entity"
+
+msgid "Вид владельца"
+msgstr "Owner type"
+
+msgid "Страна"
+msgstr "Country"
+
+msgid "Руководитель"
+msgstr "Director"
+
+msgid "Ссылка на логотип"
+msgstr "Logo URL"
+
+msgid "Нет доступных филиалов. Обратитесь к администратору."
+msgstr "You have no accessible branches. Contact your administrator."
+
+msgid "Создать организацию"
+msgstr "Create organization"
+
+msgid "Email"
+msgstr "Email"

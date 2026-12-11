@@ -428,7 +428,11 @@ defmodule RitmicaWeb.WorkplaceSidebar do
        [
          {:network_team, gettext("Сотрудники"), NetworkWorkspace.path(org.id, :team, bid)},
          {:network_roles, gettext("Роли"), NetworkWorkspace.path(org.id, "team/roles", bid)}
-       ]},
+       ]
+       |> Enum.reject(fn {key, _, _} ->
+         key == :network_roles and
+           not StudioLive.allowed_section?(org, "team/roles", :network_roles)
+       end)},
       {"calendar-days", records,
        [{:network_records, records, NetworkWorkspace.path(org.id, :records, bid)}]},
       {"book-user", customers,

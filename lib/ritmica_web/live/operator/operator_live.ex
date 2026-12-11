@@ -101,6 +101,22 @@ defmodule RitmicaWeb.OperatorLive do
     if authorized?(socket), do: command(event, params, socket), else: {:noreply, refresh(socket)}
   end
 
+  defp command(
+         "provision-owner",
+         params,
+         %{assigns: %{live_action: :organizations, actor: actor}} = socket
+       ) do
+    case Ritmica.Organizations.OwnerSetup.provision(
+           actor,
+           socket.assigns.finish_key,
+           params,
+           params["password"]
+         ) do
+      {:ok, id} -> {:noreply, push_navigate(socket, to: "/operator/organizations/#{id}")}
+      error -> outcome(assign(socket, values: Map.take(params, ["name", "email"])), error)
+    end
+  end
+
   defp command("start", _, %{assigns: %{live_action: :organizations, actor: actor}} = socket) do
     case Onboarding.start(actor) do
       {:ok, draft} ->

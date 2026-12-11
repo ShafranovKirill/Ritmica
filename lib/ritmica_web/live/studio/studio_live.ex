@@ -271,6 +271,9 @@ defmodule RitmicaWeb.StudioLive do
 
   def network?(action), do: Map.has_key?(@network_sections, action)
 
+  def allowed_section?(org, "team/roles", :network_roles),
+    do: Map.get(org, :policy_admin, false)
+
   def allowed_section?(org, section, action)
       when action in [:network_services, :network_service_categories],
       do:

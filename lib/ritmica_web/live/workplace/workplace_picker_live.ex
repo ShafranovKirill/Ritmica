@@ -4,6 +4,7 @@ defmodule RitmicaWeb.WorkplacePickerLive do
   use Phoenix.LiveView, log: false
   import RitmicaWeb.WorkplaceScope
   alias Ritmica.{Organizations, Identity}
+  alias Ritmica.Organizations.OwnerSetup
   alias RitmicaWeb.WorkplaceLayout
 
   @impl true
@@ -14,12 +15,65 @@ defmodule RitmicaWeb.WorkplacePickerLive do
   def handle_params(params, _, socket), do: {:noreply, refresh(assign(socket, params: params))}
   @impl true
   def handle_event("retry", _, socket), do: {:noreply, refresh(socket)}
+
+  def handle_event(
+        "owner-setup",
+        params,
+        %{assigns: %{setup: %{setup_revision: rev} = setup, organization: org, actor: actor}} =
+          socket
+      ) do
+    if authenticated?(socket) do
+      result =
+        case setup.setup_step do
+          :mode -> OwnerSetup.select_mode(actor, org.id, rev, params["mode"])
+          :profile -> OwnerSetup.finish(actor, org.id, rev, params)
+        end
+
+      case result do
+        {:ok, %{setup_step: :complete}} ->
+          {:noreply,
+           redirect(socket,
+             to:
+               if(org.mode == :master,
+                 do: RitmicaWeb.NetworkWorkspace.path(org.id, :services, nil),
+                 else: "/admin/organizations/#{org.id}"
+               )
+           )}
+
+        {:ok, _} ->
+          {:noreply, refresh(socket)}
+
+        {:error, %Ecto.Changeset{}} = err ->
+          {:noreply,
+           assign(socket,
+             values:
+               Map.take(
+                 params,
+                 ~w(name country director email phone tax_id logo_url owner_kind time_zone)
+               ),
+             errors: RitmicaWeb.AdminFields.errors(err)
+           )}
+
+        _ ->
+          {:noreply,
+           refresh(socket)
+           |> put_flash(:error, gettext("Данные изменились. Проверьте текущий шаг."))}
+      end
+    else
+      {:noreply, refresh(socket)}
+    end
+  end
+
+  def handle_event("owner-setup", _, socket), do: {:noreply, refresh(socket)}
   @impl true
   def handle_info(:workplace_access_changed, socket), do: {:noreply, refresh(socket)}
 
   defp refresh(socket) do
     socket =
       assign(socket,
+        setup: nil,
+        values: %{},
+        errors: %{},
         organization: nil,
         branches: [],
         organizations: [],
@@ -71,7 +125,20 @@ defmodule RitmicaWeb.WorkplacePickerLive do
             path = branch_entry_path(organization, branch.id),
             do: {branch, path}
 
-      assign(socket, organization: organization, branches: branches, entries: entries)
+      setup =
+        if Map.get(organization, :setup_pending) do
+          case OwnerSetup.get(socket.assigns.actor, organization.id) do
+            {:ok, profile} -> profile
+            _ -> nil
+          end
+        end
+
+      assign(socket,
+        organization: organization,
+        branches: branches,
+        entries: entries,
+        setup: setup
+      )
     else
       _ -> assign(socket, error: :access)
     end

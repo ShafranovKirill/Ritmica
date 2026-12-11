@@ -388,7 +388,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     s = studio("role-editor")
     admin = account("Administrator")
     grant(s.owner, s.org, admin, :admin, [s.branch])
-    conn = staff_conn(s.owner, "role-editor@example.test")
+    conn = Ritmica.WorkplaceFixtures.operator_visit_conn(s, "role-editor@example.test")
 
     {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/team/roles")
     view |> element("#edit_role-admin") |> render_click()
@@ -422,13 +422,13 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert has_element?(view, "#role-dialog input[name=network_catalog][checked]")
   end
 
-  test "an owner limits a role to its linked employee and permission-only updates preserve the scope" do
+  test "an operator limits a role to its linked employee and permission-only updates preserve the scope" do
     s = studio("role-data-scope")
     admin = account("Инструктор")
     grant(s.owner, s.org, admin, :admin, [s.branch])
     own = performer(s, "Своя карточка")
     peer = performer(s, "Другой сотрудник")
-    conn = staff_conn(s.owner, "role-scope-owner@example.test")
+    conn = Ritmica.WorkplaceFixtures.operator_visit_conn(s, "role-scope-owner@example.test")
 
     {:ok, view, _} =
       live(conn, "/admin/organizations/#{s.org.id}/network/team/roles?edit_role=admin")
@@ -452,7 +452,13 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert visible.id == own.id
 
     assert {:ok, _} =
-             Identity.update_role(s.owner.id, s.org.id, :admin, %{"finance" => true}, :any)
+             Identity.update_role(
+               s.org.created_by_id,
+               s.org.id,
+               :admin,
+               %{"finance" => true},
+               :any
+             )
 
     assert {:error, :forbidden} = Ritmica.Access.authorize(admin.id, s.org.id, :finance)
     assert {:ok, scope} = Ritmica.Access.authorize(admin.id, s.org.id, :journal)
@@ -463,7 +469,7 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert {:ok, _} =
              Identity.update_role(
-               s.owner.id,
+               s.org.created_by_id,
                s.org.id,
                :admin,
                %{"data_scope" => "branches"},
@@ -480,7 +486,10 @@ defmodule Ritmica.StudioWorkplaceTest do
     employee = account("Инструктор")
     performer = performer(s, "Своя карточка", second)
     policy = %{"data_scope" => "own", "journal" => true}
-    {:ok, key} = Identity.create_role(s.owner.id, s.org.id, "Инструктор", :admin, policy, :any)
+
+    {:ok, key} =
+      Identity.create_role(s.org.created_by_id, s.org.id, "Инструктор", :admin, policy, :any)
+
     grant(s.owner, s.org, employee, key, [s.branch])
 
     {:ok, _} =
@@ -496,7 +505,7 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     {:ok, ^key} =
       Identity.update_custom_role(
-        s.owner.id,
+        s.org.created_by_id,
         s.org.id,
         key,
         "Инструктор",
@@ -510,9 +519,9 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert {:error, :not_found} = Ritmica.Access.branch(member, second.id)
   end
 
-  test "owners create a named role from a template and edit its permissions" do
+  test "operators create a named role from a template and edit its permissions" do
     s = studio("role-templates")
-    conn = staff_conn(s.owner, "role-templates@example.test")
+    conn = Ritmica.WorkplaceFixtures.operator_visit_conn(s, "role-templates@example.test")
     {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/team/roles")
     assert has_element?(view, "li", "Координатор записи")
     view |> element("#add_role-trigger") |> render_click()
@@ -527,7 +536,10 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert has_element?(view, editor <> " input[name=finance][checked]")
     view |> form(editor, %{"finance" => false}) |> render_submit()
     refute has_element?(view, "#role-dialog")
-    assert {:ok, %{role_policies: policies}} = Identity.role_settings(s.owner.id, s.org.id)
+
+    assert {:ok, %{role_policies: policies}} =
+             Identity.role_settings(s.org.created_by_id, s.org.id)
+
     [key] = Enum.filter(Map.keys(policies), &String.starts_with?(&1, "custom-"))
     refute Ritmica.Permissions.checked?(key, policies, :finance)
     view |> element("#edit_role-#{key}") |> render_click()
@@ -1083,7 +1095,10 @@ defmodule Ritmica.StudioWorkplaceTest do
     refute has_element?(team, "#create_staff-trigger")
 
     {:ok, roles, _} =
-      live(conn, "/admin/organizations/#{org}/network/team/roles?branch=#{branch}")
+      live(
+        Ritmica.WorkplaceFixtures.operator_visit_conn(s, "role-visit@example.test"),
+        "/admin/organizations/#{org}/network/team/roles?branch=#{branch}"
+      )
 
     refute has_element?(roles, "#invite_staff-trigger")
     refute render(roles) =~ "Назначения ролей"
@@ -1346,7 +1361,9 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert has_element?(directory, ~s(main nav a[href="#{root}/branches#{query}"]))
 
-    for {section, title} <- [{"team", "Сотрудники"}, {"team/roles", "Роли"}] do
+    refute has_element?(directory, ~s(main nav a[href*="/team/roles"]))
+
+    for {section, title} <- [{"team", "Сотрудники"}] do
       {:ok, entry, _} = live(owner_conn, root <> query)
 
       selector =

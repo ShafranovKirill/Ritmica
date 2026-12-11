@@ -75,7 +75,13 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert html =~ "привязать ваш аккаунт к карточке сотрудника"
 
     assert {:ok, :performer} =
-             Identity.update_role(s.owner.id, org, :performer, %{"personal_stats" => false}, :any)
+             Identity.update_role(
+               s.org.created_by_id,
+               org,
+               :performer,
+               %{"personal_stats" => false},
+               :any
+             )
 
     refute has_element?(view, "#personal-statistics")
     assert has_element?(view, "[role=alert]", "Раздел или филиал недоступен")
@@ -103,7 +109,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert has_element?(view, "#report-results")
 
     policy = %{"data_scope" => "own", "personal_stats" => true, "journal" => false}
-    assert {:ok, :admin} = Identity.update_role(s.owner.id, org, :admin, policy, :any)
+    assert {:ok, :admin} = Identity.update_role(s.org.created_by_id, org, :admin, policy, :any)
     refute has_element?(view, "#report-results")
     assert has_element?(view, "[role=alert]", "Раздел или филиал недоступен")
 
@@ -119,13 +125,19 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert has_element?(own, "#work-branch-menu a[href='#{schedule}']")
 
     stats_only = Map.put(policy, "schedule", false)
-    assert {:ok, :admin} = Identity.update_role(s.owner.id, org, :admin, stats_only, :any)
+
+    assert {:ok, :admin} =
+             Identity.update_role(s.org.created_by_id, org, :admin, stats_only, :any)
+
     personal = ReportsLive.path(org, :personal_stats, branch)
     assert {:error, {:redirect, %{to: ^personal}}} = live(conn, "/admin")
     assert has_element?(own, "#work-branch-menu a[href='#{personal}']")
 
     no_sections = Map.merge(stats_only, %{"personal_stats" => false, "customers" => false})
-    assert {:ok, :admin} = Identity.update_role(s.owner.id, org, :admin, no_sections, :any)
+
+    assert {:ok, :admin} =
+             Identity.update_role(s.org.created_by_id, org, :admin, no_sections, :any)
+
     picker = "/admin/organizations/#{org}"
     assert {:error, {:redirect, %{to: ^picker}}} = live(conn, "/admin")
     assert {:ok, _, html} = live(conn, picker)

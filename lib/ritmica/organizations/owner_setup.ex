@@ -1,0 +1,229 @@
+defmodule Ritmica.Organizations.OwnerSetup do
+  @moduledoc "First-login setup for a workspace provisioned by a platform operator."
+  use Ecto.Schema
+  import Ecto.Query
+  import Ecto.Changeset
+  alias Ritmica.{Access, Audit, Catalog, EmailChallenges, Identity, Organizations, Repo}
+  alias Ritmica.Organizations.Organization
+
+  @schema_prefix "public"
+  @primary_key {:organization_id, :id, autogenerate: false}
+  schema "organization_profiles" do
+    field(:name, :string)
+    field(:country, :string)
+    field(:owner_kind, :string)
+    field(:director, :string, redact: true)
+    field(:email, :string, redact: true)
+    field(:phone, :string, redact: true)
+    field(:tax_id, :string, redact: true)
+    field(:logo_url, :string)
+    field(:setup_owner_id, :id)
+    field(:setup_step, Ecto.Enum, values: [:mode, :profile, :complete])
+    field(:setup_revision, :integer)
+    field(:setup_fingerprint, :binary, redact: true)
+  end
+
+  def provision(actor, key, attrs, password)
+      when is_binary(key) and byte_size(key) in 1..120 and is_map(attrs) and is_binary(password) do
+    Access.run_operator(actor, fn ->
+      with {:ok, email} <- EmailChallenges.normalize(attrs["email"]),
+           slug =
+             "studio-" <>
+               (Organizations.fingerprint({actor, key})
+                |> Base.encode16(case: :lower)
+                |> binary_part(0, 20)),
+           {:ok, org} <-
+             Organizations.provision_empty(actor, key, %{name: attrs["name"], slug: slug}, email),
+           profile =
+             Repo.one!(
+               from(p in __MODULE__, where: p.organization_id == ^org.id, lock: "FOR UPDATE")
+             ) do
+        if profile.setup_owner_id do
+          {:ok, org.id}
+        else
+          with {:ok, member} <-
+                 Identity.create_first_owner(actor, org.id, email, attrs["name"], password),
+               {:ok, _} <-
+                 Repo.update(
+                   change(profile, setup_owner_id: member.account_id, setup_step: :mode)
+                 ),
+               {:ok, _} <- Repo.update(change(org, mode: nil)),
+               do: {:ok, org.id}
+        end
+      end
+    end)
+  end
+
+  def provision(_, _, _, _), do: {:error, :invalid_draft}
+
+  def get(actor, org), do: with_owner(actor, org, fn profile -> {:ok, profile} end)
+
+  def progress(actor, org) do
+    with_owner(actor, org, fn profile ->
+      business = Repo.get!(Organization, org)
+
+      published =
+        business.catalog_public and :online_booking in business.enabled_blocks and
+          match?({:ok, _, _}, Ritmica.Publication.PublishedForm.active(org, :primary))
+
+      {:ok,
+       %{
+         organization_ready?: profile.setup_step == :complete,
+         published?: published,
+         next: next_action(profile, business, published)
+       }}
+    end)
+  end
+
+  defp next_action(%{setup_step: step}, _, _) when step in [:mode, :profile], do: step
+
+  defp next_action(_, %{mode: mode, id: org, enabled_blocks: blocks}, published) do
+    cond do
+      not Repo.exists?(from(b in Ritmica.Organizations.Branch, where: b.organization_id == ^org)) ->
+        :create_branch
+
+      mode == :pro and
+          not Repo.exists?(
+            from(p in Ritmica.Catalog.Performer,
+              where: p.organization_id == ^org and not p.archived and is_nil(p.dismissed_at)
+            )
+          ) ->
+        :create_staff
+
+      mode == :pro and
+          not Repo.exists?(from(c in Ritmica.Catalog.Category, where: c.organization_id == ^org)) ->
+        :create_category
+
+      not Repo.exists?(from(s in Ritmica.Catalog.Service, where: s.organization_id == ^org)) ->
+        :create_service
+
+      mode == :master and
+          not Repo.exists?(
+            from(w in Ritmica.Scheduling.Window,
+              where: w.organization_id == ^org and w.kind in [:open, :exact]
+            )
+          ) ->
+        :open_window
+
+      mode == :pro and
+          not Repo.exists?(
+            from(r in Ritmica.Scheduling.Rule,
+              where: r.organization_id == ^org and r.kind == :shift
+            )
+          ) ->
+        :set_schedule
+
+      :online_booking not in blocks ->
+        :enable_booking
+
+      not published ->
+        :preview_booking
+
+      true ->
+        :workplace
+    end
+  end
+
+  def select_mode(actor, org, revision, mode) when mode in ["master", "pro"] do
+    value = if mode == "master", do: :master, else: :pro
+
+    with_owner(actor, org, fn p ->
+      cond do
+        p.setup_step == :mode and p.setup_revision == revision ->
+          with {:ok, _} <- Repo.update(change(Repo.get!(Organization, org), mode: value)),
+               do: Repo.update(change(p, setup_step: :profile, setup_revision: revision + 1))
+
+        p.setup_step == :profile and revision == p.setup_revision - 1 and
+            Repo.get!(Organization, org).mode == value ->
+          {:ok, p}
+
+        true ->
+          {:error, {:stale, p.setup_revision}}
+      end
+    end)
+  end
+
+  def select_mode(_, _, _, _), do: {:error, :invalid_mode}
+
+  def finish(actor, org, revision, attrs) when is_integer(revision) and is_map(attrs) do
+    with_owner(actor, org, fn p ->
+      organization = Repo.get!(Organization, org)
+      changes = profile_changeset(p, attrs)
+      fields = [:name, :country, :owner_kind, :director, :phone, :email, :tax_id, :logo_url]
+      # Hash the submitted fields independently of the stored profile for exact replay.
+      hash =
+        Organizations.fingerprint(
+          {organization.mode, Map.take(attrs, Enum.map(fields, &Atom.to_string/1)),
+           attrs["time_zone"]}
+        )
+
+      cond do
+        p.setup_step == :complete and p.setup_revision == revision + 1 ->
+          if p.setup_fingerprint == hash, do: {:ok, p}, else: {:error, :idempotency_conflict}
+
+        p.setup_step != :profile or p.setup_revision != revision ->
+          {:error, {:stale, p.setup_revision}}
+
+        true ->
+          with {:ok, updated} <-
+                 changes
+                 |> change(
+                   setup_step: :complete,
+                   setup_revision: revision + 1,
+                   setup_fingerprint: hash
+                 )
+                 |> Repo.update(),
+               {:ok, _} <- Organizations.update_name(actor, org, %{name: updated.name}),
+               :ok <- workspace(organization.mode, actor, org, updated.name, attrs["time_zone"]),
+               {:ok, _} <- Audit.record(actor, org, "owner_setup.completed", org),
+               do: {:ok, updated}
+      end
+    end)
+  end
+
+  defp profile_changeset(p, attrs) do
+    changes =
+      p
+      |> cast(attrs, [:name, :country, :owner_kind, :director, :email, :phone, :tax_id, :logo_url])
+      |> validate_required([:name, :owner_kind])
+      |> validate_length(:name, max: 160)
+      |> validate_inclusion(:owner_kind, ~w(individual self_employed sole_trader legal_entity))
+      |> validate_format(:email, ~r/^[^\s@]+@[^\s@]+$/)
+
+    if get_field(changes, :owner_kind) == "legal_entity",
+      do: changes |> validate_required(:tax_id) |> validate_format(:tax_id, ~r/\A[0-9]{10}\z/),
+      else: changes
+  end
+
+  defp workspace(:pro, _, _, _, _), do: :ok
+
+  defp workspace(:master, actor, org, name, zone) do
+    with {:ok, b} <-
+           Organizations.create_branch(actor, org, %{
+             name: name,
+             time_zone: zone || "Europe/Moscow"
+           }),
+         {:ok, p} <- Catalog.create_performer(actor, org, %{name: name}),
+         {:ok, _} <- Catalog.link_performer_account(actor, org, p.id, actor),
+         {:ok, _} <- Catalog.assign_performer(actor, org, b.id, p.id),
+         do: :ok
+  end
+
+  defp with_owner(actor, org, fun) do
+    Access.run_locked(actor, org, :manage, "FOR NO KEY UPDATE", fn member ->
+      with true <- member.role == :owner,
+           %__MODULE__{} = p <-
+             Repo.one(
+               from(p in __MODULE__,
+                 prefix: "public",
+                 where: p.organization_id == ^org and p.setup_owner_id == ^actor,
+                 lock: "FOR UPDATE"
+               )
+             ) do
+        fun.(p)
+      else
+        _ -> {:error, :forbidden}
+      end
+    end)
+  end
+end

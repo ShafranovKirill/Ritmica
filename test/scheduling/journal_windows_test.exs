@@ -147,7 +147,7 @@ defmodule Ritmica.JournalWindowsTest do
 
     assert {:ok, :performer} =
              Ritmica.Identity.update_role(
-               s.owner.id,
+               s.org.created_by_id,
                s.org.id,
                :performer,
                %{"edit_own_windows" => true},

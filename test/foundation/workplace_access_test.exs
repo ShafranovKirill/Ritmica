@@ -799,8 +799,9 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert {:ok, view, _} = live(conn, "/operator")
     refute has_element?(view, "#operator-organizations h2", "Студия на Неве")
 
-    assert {:error, {:live_redirect, %{to: draft_url}}} =
-             view |> element("button", "Подключить организацию") |> render_click()
+    assert has_element?(view, "#connect-owner")
+    {:ok, old_draft} = Ritmica.Organizations.Onboarding.start(operator.id)
+    draft_url = "/operator/drafts/#{old_draft.id}"
 
     assert {:ok, draft, _} = live(conn, draft_url)
 

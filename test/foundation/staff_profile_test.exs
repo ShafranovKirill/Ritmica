@@ -164,11 +164,11 @@ defmodule Ritmica.StaffProfileTest do
     conn = staff_conn(studio.owner, "assign-role@example.test")
     path = "/admin/organizations/#{studio.org.id}/network/team"
 
-    {:ok, settings} = Ritmica.Identity.role_settings(studio.owner.id, studio.org.id)
+    {:ok, settings} = Ritmica.Identity.role_settings(studio.org.created_by_id, studio.org.id)
 
     {:ok, role} =
       Ritmica.Identity.create_role(
-        studio.owner.id,
+        studio.org.created_by_id,
         studio.org.id,
         "Инструктор",
         :performer,

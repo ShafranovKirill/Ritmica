@@ -38,6 +38,53 @@ defmodule Ritmica.FoundationConcurrencyTest do
     end)
   end
 
+  test "two owner tabs finish the same Master profile in independent transactions" do
+    alias Ritmica.Organizations.OwnerSetup
+
+    {operator, org, owner} =
+      unboxed(fn ->
+        op = operator()
+
+        {:ok, org} =
+          OwnerSetup.provision(
+            op.id,
+            "owner-race",
+            %{"name" => "Owner race", "email" => "race-#{op.id}@example.test"},
+            "Initial-owner-race"
+          )
+
+        owner = Repo.get!(OwnerSetup, org).setup_owner_id
+        {:ok, _} = OwnerSetup.select_mode(owner, org, 1, "master")
+        {op.id, org, owner}
+      end)
+
+    on_exit(fn ->
+      unboxed(fn ->
+        Repo.delete_all(from(c in Ritmica.Workplace.Credential, where: c.account_id == ^owner))
+        clean_up(operator, owner)
+      end)
+    end)
+
+    results =
+      run_concurrently(
+        for name <- ["First", "Second"],
+            do: fn ->
+              OwnerSetup.finish(owner, org, 2, %{"name" => name, "owner_kind" => "individual"})
+            end
+      )
+
+    assert [{:ok, %{setup_revision: 3}}] = Enum.filter(results, &match?({:ok, _}, &1))
+    assert {:error, :idempotency_conflict} in results
+
+    unboxed(fn ->
+      assert {:ok, [_]} = Organizations.list_branches(owner, org)
+
+      assert Repo.aggregate(Ritmica.Catalog.Performer, :count,
+               prefix: OrganizationStorage.studio_prefix(org)
+             ) == 1
+    end)
+  end
+
   test "competing organizations cannot confirm the same permanent address" do
     {operator, recipient} = unboxed(fn -> {operator(), account()} end)
     on_exit(fn -> unboxed(fn -> clean_up(operator.id, recipient.id) end) end)

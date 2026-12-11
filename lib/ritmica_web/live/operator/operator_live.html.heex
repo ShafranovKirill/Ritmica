@@ -9,13 +9,7 @@
         :organizations -> gettext("Организации")
       end}>
         <:action :if={@live_action == :organizations}>
-          <SaladUI.Button.button
-            phx-click="start"
-            phx-disable-with={gettext("Открываем…")}
-            class="work-button work-primary"
-          >
-            {gettext("Подключить организацию")}
-          </SaladUI.Button.button>
+          <.link id="connect-owner" patch="/operator?owner_setup=1" aria-haspopup="dialog" class="work-button work-primary">{gettext("Подключить организацию")}</.link>
         </:action>
         <:action :if={@live_action == :organization && @data.tab in ["branches", "new_branch"] && !@data.branch}>
           <.link id="add-operator-branch" patch={organization_tab(@data.organization.id, "new_branch", @params)} aria-haspopup="dialog" class="work-button work-primary">{gettext("Добавить филиал")}</.link>
@@ -78,6 +72,16 @@
     </section>
 
     <section :if={@live_action == :organizations && @data} class="admin-stack">
+      <RitmicaWeb.AdminFields.create_dialog :if={@params["owner_setup"] == "1"} id="connect-owner-dialog" trigger="connect-owner" close_path="/operator" title={gettext("Подключить организацию")}>
+        <form id="provision-owner" phx-submit="provision-owner" class="admin-stack">
+          <p>{gettext("Передайте владельцу логин и начальный пароль. При первом входе он выберет режим работы и заполнит профиль.")}</p>
+          <.field name="name" label={gettext("Название организации")} value={@values["name"]} error={@errors["name"]} required />
+          <.field name="email" type="email" label={gettext("Email владельца (логин)")} value={@values["email"]} error={@errors["email"]} required />
+          <.field name="password" type="password" label={gettext("Начальный пароль (минимум 12 символов)")} autocomplete="new-password" error={@errors["password"]} required />
+          <p :if={@notice} role="alert">{@notice}</p>
+          <SaladUI.Button.button type="submit" class="work-button work-primary">{gettext("Создать организацию")}</SaladUI.Button.button>
+        </form>
+      </RitmicaWeb.AdminFields.create_dialog>
       <RitmicaWeb.FilterBar.form id="operator-search" class="operator-search" role="search" phx-change="search" phx-submit="search">
         <.field
           name="q"

@@ -455,7 +455,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
     assert {:ok, :admin} =
              Ritmica.Identity.update_role(
-               s.owner.id,
+               s.org.created_by_id,
                org,
                :admin,
                %{"payment_stores" => true},

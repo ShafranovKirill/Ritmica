@@ -77,14 +77,14 @@ defmodule Ritmica.OrganizationsTest do
     assert {:ok, _} = Organizations.list_for_operator(platform.id)
     assert {:error, :forbidden} = Organizations.list_for_operator(s.owner.id)
     assert {:error, :forbidden} = Organizations.list_for_operator(manager.id)
-    assert {:error, :forbidden} = Identity.role_settings(platform.id, s.org.id)
-    assert {:ok, _} = Identity.role_settings(s.owner.id, s.org.id)
+    assert {:error, :forbidden} = Identity.role_settings(s.owner.id, s.org.id)
+    assert {:ok, _} = Identity.role_settings(s.org.created_by_id, s.org.id)
     assert {:ok, _} = Organizations.get_branch(s.owner.id, s.org.id, branch.id)
     assert {:error, :not_found} = Organizations.get_branch(manager.id, s.org.id, branch.id)
 
     assert {:error, %Ecto.Changeset{}} =
              Identity.create_role(
-               s.owner.id,
+               s.org.created_by_id,
                s.org.id,
                "Администратор Ritmica",
                :admin,
@@ -99,20 +99,41 @@ defmodule Ritmica.OrganizationsTest do
     policy = %{"book" => true, "view_contacts" => true, "network_catalog" => true}
 
     assert {:ok, key} =
-             Identity.create_role(s.owner.id, s.org.id, " Координатор ", :admin, policy, :any)
+             Identity.create_role(
+               s.org.created_by_id,
+               s.org.id,
+               " Координатор ",
+               :admin,
+               policy,
+               :any
+             )
 
     assert {:error, %Ecto.Changeset{errors: [name: _]}} =
-             Identity.create_role(s.owner.id, s.org.id, "координатор", :performer, %{}, :any)
+             Identity.create_role(
+               s.org.created_by_id,
+               s.org.id,
+               "координатор",
+               :performer,
+               %{},
+               :any
+             )
 
     assert {:error, %Ecto.Changeset{errors: [name: _]}} =
-             Identity.create_role(s.owner.id, s.org.id, "Администратор", :admin, %{}, :any)
+             Identity.create_role(
+               s.org.created_by_id,
+               s.org.id,
+               "Администратор",
+               :admin,
+               %{},
+               :any
+             )
 
     assert {:error, :invalid_role} =
-             Identity.create_role(s.owner.id, s.org.id, "Второй", :owner, %{}, :any)
+             Identity.create_role(s.org.created_by_id, s.org.id, "Второй", :owner, %{}, :any)
 
     assert {:error, :invalid_role} =
              Identity.create_role(
-               s.owner.id,
+               s.org.created_by_id,
                s.org.id,
                "Второй",
                :performer,
@@ -126,7 +147,14 @@ defmodule Ritmica.OrganizationsTest do
              Identity.invite(other.owner.id, other.org.id, person.id, key, [other.branch.id])
 
     assert {:error, :invalid_role} =
-             Identity.update_custom_role(other.owner.id, other.org.id, key, "X", %{}, :any)
+             Identity.update_custom_role(
+               other.org.created_by_id,
+               other.org.id,
+               key,
+               "X",
+               %{},
+               :any
+             )
 
     assert {:ok, invite} = Identity.invite(s.owner.id, s.org.id, person.id, key, [s.branch.id])
 
@@ -142,11 +170,11 @@ defmodule Ritmica.OrganizationsTest do
     assert {:error, :forbidden} =
              Identity.create_role(person.id, s.org.id, "Другая", :admin, %{}, :any)
 
-    assert {:ok, settings} = Identity.role_settings(s.owner.id, s.org.id)
+    assert {:ok, settings} = Identity.role_settings(s.org.created_by_id, s.org.id)
 
     assert {:ok, ^key} =
              Identity.update_custom_role(
-               s.owner.id,
+               s.org.created_by_id,
                s.org.id,
                key,
                "Консультант",
@@ -156,7 +184,7 @@ defmodule Ritmica.OrganizationsTest do
 
     assert {:error, :stale_editor} =
              Identity.update_custom_role(
-               s.owner.id,
+               s.org.created_by_id,
                s.org.id,
                key,
                "Другая",
@@ -193,13 +221,19 @@ defmodule Ritmica.OrganizationsTest do
     assert {:error, :not_found} = Organizations.get_branch(person.id, s.org.id, other.id)
 
     assert {:ok, :admin} =
-             Identity.update_role(s.owner.id, s.org.id, :admin, %{"finance" => true}, :any)
+             Identity.update_role(
+               s.org.created_by_id,
+               s.org.id,
+               :admin,
+               %{"finance" => true},
+               :any
+             )
 
     assert {:error, :forbidden} = Ritmica.Access.authorize(person.id, s.org.id, :finance)
 
     assert {:ok, :reception} =
              Identity.update_role(
-               s.owner.id,
+               s.org.created_by_id,
                s.org.id,
                :reception,
                %{"book" => false, "view_contacts" => false},
@@ -237,7 +271,8 @@ defmodule Ritmica.OrganizationsTest do
       "edit_branch" => true
     }
 
-    assert {:ok, :admin} = Identity.update_role(s.owner.id, s.org.id, :admin, rules, :any)
+    assert {:ok, :admin} =
+             Identity.update_role(s.org.created_by_id, s.org.id, :admin, rules, :any)
 
     assert {:ok, _} = Ritmica.Catalog.create_category(peer.id, s.org.id, %{name: "Shared"})
 
@@ -258,10 +293,16 @@ defmodule Ritmica.OrganizationsTest do
     end
 
     assert {:error, :stale_editor} =
-             Identity.update_role(s.owner.id, s.org.id, :admin, %{}, "old")
+             Identity.update_role(s.org.created_by_id, s.org.id, :admin, %{}, "old")
 
     assert {:error, :invalid_role} =
-             Identity.update_role(s.owner.id, s.org.id, :admin, %{"unknown" => true}, :any)
+             Identity.update_role(
+               s.org.created_by_id,
+               s.org.id,
+               :admin,
+               %{"unknown" => true},
+               :any
+             )
 
     assert {:ok, _} =
              Identity.update_member_access(s.owner.id, s.org.id, member.id, [], %{

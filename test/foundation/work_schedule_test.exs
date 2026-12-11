@@ -35,7 +35,13 @@ defmodule Ritmica.WorkScheduleTest do
     grant(s.owner, s.org, employee, :admin, [s.branch])
 
     {:ok, :admin} =
-      Ritmica.Identity.update_role(s.owner.id, s.org.id, :admin, %{"edit_schedule" => true}, :any)
+      Ritmica.Identity.update_role(
+        s.org.created_by_id,
+        s.org.id,
+        :admin,
+        %{"edit_schedule" => true},
+        :any
+      )
 
     path =
       "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule?date=#{s.day}&view=week"
@@ -51,7 +57,7 @@ defmodule Ritmica.WorkScheduleTest do
     end)
 
     owner_conn =
-      Ritmica.WorkplaceFixtures.staff_conn(s.owner, "schedule-revoking-owner@example.test")
+      Ritmica.WorkplaceFixtures.operator_visit_conn(s, "schedule-revoking-operator@example.test")
 
     {:ok, roles, _} = live(owner_conn, "/admin/organizations/#{s.org.id}/network/team/roles")
     roles |> element("#edit_role-admin") |> render_click()
@@ -176,7 +182,9 @@ defmodule Ritmica.WorkScheduleTest do
 
     assert has_element?(journal, "input[value='Черновик коллеги']")
 
-    {:ok, :admin} = Ritmica.Identity.update_role(s.owner.id, s.org.id, :admin, scope, :any)
+    {:ok, :admin} =
+      Ritmica.Identity.update_role(s.org.created_by_id, s.org.id, :admin, scope, :any)
+
     refute has_element?(view, "#staff-schedule-dialog")
     refute has_element?(journal, "input[value='Черновик коллеги']")
     refute has_element?(journal, "#new-journal-entry [role=option]", peer.name)
@@ -216,7 +224,7 @@ defmodule Ritmica.WorkScheduleTest do
 
     {:ok, :admin} =
       Ritmica.Identity.update_role(
-        s.owner.id,
+        s.org.created_by_id,
         s.org.id,
         :admin,
         Map.put(scope, "edit_schedule", false),

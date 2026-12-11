@@ -108,8 +108,22 @@ defmodule Ritmica.Identity do
     end)
   end
 
+  defp with_policy_admin(actor, org, fun) do
+    operator =
+      case Workplace.operator_visit(actor) do
+        %{organization_id: ^org, operator_id: id} -> id
+        _ -> actor
+      end
+
+    Access.run_operator(operator, fn ->
+      Ritmica.OrganizationStorage.run(org, fn ->
+        with {:ok, _} <- Organizations.lock(org), do: fun.()
+      end)
+    end)
+  end
+
   def role_settings(actor, org) do
-    Access.run(actor, org, :manage, fn _ ->
+    with_policy_admin(actor, org, fn ->
       organization = Repo.get!(Organization, org)
 
       {:ok,
@@ -170,7 +184,7 @@ defmodule Ritmica.Identity do
 
   def update_role(actor, org, role, policy, expected) do
     result =
-      Access.run_locked(actor, org, :manage, "FOR NO KEY UPDATE", fn _ ->
+      with_policy_admin(actor, org, fn ->
         organization = Repo.get!(Organization, org)
         key = to_string(role)
         base_role = Permissions.base_role(role)
@@ -228,7 +242,7 @@ defmodule Ritmica.Identity do
 
   defp save_custom_role(actor, org, key, name, source, policy, expected) do
     result =
-      Access.run_locked(actor, org, :manage, "FOR NO KEY UPDATE", fn _ ->
+      with_policy_admin(actor, org, fn ->
         organization = Repo.get!(Organization, org)
         policies = organization.role_policies
 

@@ -12553,3 +12553,54 @@ msgstr ""
 
 msgid "Услуги (%{count})"
 msgstr ""
+
+msgid "Начало работы"
+msgstr ""
+
+msgid "Передайте владельцу логин и начальный пароль. При первом входе он выберет режим работы и заполнит профиль."
+msgstr ""
+
+msgid "Email владельца (логин)"
+msgstr ""
+
+msgid "Данные изменились. Проверьте текущий шаг."
+msgstr ""
+
+msgid "Выберите режим работы"
+msgstr ""
+
+msgid "Профиль владельца"
+msgstr ""
+
+msgid "Физлицо"
+msgstr ""
+
+msgid "Самозанятый"
+msgstr ""
+
+msgid "ИП"
+msgstr ""
+
+msgid "Юрлицо"
+msgstr ""
+
+msgid "Вид владельца"
+msgstr ""
+
+msgid "Страна"
+msgstr ""
+
+msgid "Руководитель"
+msgstr ""
+
+msgid "Ссылка на логотип"
+msgstr ""
+
+msgid "Нет доступных филиалов. Обратитесь к администратору."
+msgstr ""
+
+msgid "Создать организацию"
+msgstr ""
+
+msgid "Email"
+msgstr ""

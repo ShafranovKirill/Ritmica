@@ -1,0 +1,74 @@
+defmodule Ritmica.OwnerSetupTest do
+  use Ritmica.DataCase, async: false
+
+  alias Ritmica.{Identity, Organizations}
+  alias Ritmica.Organizations.OwnerSetup
+
+  for mode <- ["pro", "master"] do
+    @mode mode
+    test "#{mode} owner resumes after login and completes once with current permissions" do
+      op = operator().id
+      attrs = %{"email" => "owner-setup@example.test", "name" => "Новая студия"}
+      password = "Example-setup-12345"
+      {:ok, org} = OwnerSetup.provision(op, "new", attrs, password)
+      assert {:ok, ^org} = OwnerSetup.provision(op, "new", attrs, password)
+
+      assert {:error, :idempotency_conflict} =
+               OwnerSetup.provision(op, "new", %{attrs | "name" => "Other"}, password)
+
+      owner = Repo.get!(OwnerSetup, org).setup_owner_id
+      assert {:ok, [%{setup_pending: true}]} = Organizations.list_for_account(owner)
+      assert {:error, :forbidden} = OwnerSetup.select_mode(account().id, org, 1, @mode)
+      assert {:ok, %{setup_step: :profile}} = OwnerSetup.select_mode(owner, org, 1, @mode)
+      assert {:ok, %{setup_step: :profile}} = OwnerSetup.select_mode(owner, org, 1, @mode)
+
+      assert {:error, {:stale, 2}} =
+               OwnerSetup.select_mode(
+                 owner,
+                 org,
+                 1,
+                 if(@mode == "master", do: "pro", else: "master")
+               )
+
+      assert {:ok, %{setup_revision: 2}} = OwnerSetup.get(owner, org)
+      profile = %{"name" => "Моя студия", "owner_kind" => "legal_entity"}
+      assert {:error, %Ecto.Changeset{errors: errors}} = OwnerSetup.finish(owner, org, 2, profile)
+      assert errors[:tax_id]
+      profile = Map.put(profile, "tax_id", "1234567890")
+      assert {:ok, %{setup_step: :complete}} = OwnerSetup.finish(owner, org, 2, profile)
+      assert {:ok, %{setup_step: :complete}} = OwnerSetup.finish(owner, org, 2, profile)
+
+      assert {:error, :idempotency_conflict} =
+               OwnerSetup.finish(owner, org, 2, %{profile | "name" => "Other"})
+
+      assert {:ok, [%{setup_pending: false, policy_admin: false}]} =
+               Organizations.list_for_account(owner)
+
+      assert {:error, :forbidden} = Identity.update_role(owner, org, :admin, %{}, :any)
+      assert {:ok, :admin} = Identity.update_role(op, org, :admin, %{}, :any)
+      next = if @mode == "pro", do: :create_branch, else: :create_service
+
+      assert {:ok, %{next: ^next, organization_ready?: true, published?: false}} =
+               OwnerSetup.progress(owner, org)
+
+      assert {:ok, branches} = Organizations.list_branches(owner, org)
+
+      if @mode == "pro" do
+        assert branches == []
+
+        assert {:ok, %{default: true}} =
+                 Organizations.create_branch(owner, org, %{
+                   name: "Филиал",
+                   time_zone: "Europe/Moscow"
+                 })
+      else
+        assert [%{default: true}] = branches
+
+        assert [%{account_id: ^owner}] =
+                 Repo.all(Ritmica.Catalog.Performer,
+                   prefix: Ritmica.OrganizationStorage.studio_prefix(org)
+                 )
+      end
+    end
+  end
+end
