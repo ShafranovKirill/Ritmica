@@ -41,20 +41,7 @@ defmodule Ritmica.Scheduling.Scope do
         do: Branch.visible_for_booking(query),
         else: query
 
-    query =
-      from(b in query,
-        where: b.id == ^id,
-        left_join: profile in Ritmica.Organizations.OwnerSetup,
-        prefix: "public",
-        on: profile.organization_id == b.organization_id and not is_nil(profile.setup_owner_id),
-        left_join: org in Organization,
-        prefix: "public",
-        on: org.id == profile.organization_id,
-        select_merge: %{
-          schedule_mode: org.mode,
-          opening_hours: fragment("to_jsonb(?) -> 'opening_hours'", b)
-        }
-      )
+    query = from(b in with_schedule_mode(query), where: b.id == ^id)
 
     query =
       case mode do
@@ -66,6 +53,21 @@ defmodule Ritmica.Scheduling.Scope do
   end
 
   def branch(_, _, _, _, _), do: {:error, :not_found}
+
+  def with_schedule_mode(query) do
+    from(b in query,
+      left_join: profile in Ritmica.Organizations.OwnerSetup,
+      prefix: "public",
+      on: profile.organization_id == b.organization_id and not is_nil(profile.setup_owner_id),
+      left_join: org in Organization,
+      prefix: "public",
+      on: org.id == profile.organization_id,
+      select_merge: %{
+        schedule_mode: org.mode,
+        opening_hours: fragment("to_jsonb(?) -> 'opening_hours'", b)
+      }
+    )
+  end
 
   def performer_allowed?(%Membership{} = member, id) do
     not Ritmica.Permissions.own_only?(member) or

@@ -64,7 +64,14 @@ defmodule Ritmica.Payments.Queries do
       entry
       | refunds: Enum.filter(entry.refunds, &(&1.share_id == entry.share.id)),
         receipts: Enum.filter(entry.receipts, &(&1.share_id == entry.share.id)),
-        checkout: Map.put(entry.checkout, :checkout_url, nil)
+        checkout: %{
+          entry.checkout
+          | checkout_url: nil,
+            status_url: nil,
+            payment_reference: nil,
+            amount_minor: entry.share.amount_minor,
+            booking_ids: [entry.share.booking_id]
+        }
     }
   end
 
@@ -141,7 +148,25 @@ defmodule Ritmica.Payments.Queries do
     financial_read(actor, org, fn member ->
       with {:ok, booking} <- Journal.note_target(member, booking_id) do
         shares = Repo.all(from(s in Share, where: s.booking_id == ^booking.id, order_by: s.id))
-        {:ok, Enum.map(shares, &share_details/1)}
+        visible = from(b in Journal.scoped_bookings(member), select: b.id)
+
+        entries =
+          Enum.map(shares, fn share ->
+            entry = share_details(share)
+
+            if Repo.exists?(
+                 from(s in Share,
+                   where:
+                     s.attempt_id == ^share.attempt_id and s.booking_id not in subquery(visible)
+                 )
+               ) do
+              restrict_share_details(entry)
+            else
+              entry
+            end
+          end)
+
+        {:ok, entries}
       end
     end)
   end
@@ -208,7 +233,8 @@ defmodule Ritmica.Payments.Queries do
       ) do
     Access.run_in_block(actor, org, :finance, :payments, fn member ->
       with true <- member.role in [:owner, :admin],
-           {:ok, _} <- Access.branch(member, branch_id) do
+           {:ok, _} <- Access.branch(member, branch_id),
+           :ok <- validate_journal_filters(opts) do
         direction = if opts[:direction] == :desc, do: :desc, else: :asc
         base = exclude(cash_journal(member, branch_id), :order_by)
         query = from(e in base, order_by: [{^direction, e.id}], limit: 31)
@@ -230,6 +256,16 @@ defmodule Ritmica.Payments.Queries do
             nil -> query
           end
 
+        query =
+          Enum.reduce(opts, query, fn
+            {:customer_id, id}, q when is_integer(id) -> where(q, [_, a], a.customer_id == ^id)
+            {:actor_id, id}, q when is_integer(id) -> where(q, [e], e.actor_id == ^id)
+            {:status, status}, q when not is_nil(status) -> where(q, [_, a], a.status == ^status)
+            {:refund, true}, q -> where(q, [e], not is_nil(e.refund_id))
+            {:refund, false}, q -> where(q, [e], is_nil(e.refund_id))
+            _, q -> q
+          end)
+
         {rows, rest} = query |> Repo.all() |> Enum.split(30)
         {:ok, %{rows: rows, next: if(rest != [], do: List.last(rows).id)}}
       else
@@ -239,7 +275,28 @@ defmodule Ritmica.Payments.Queries do
     end)
   end
 
+  defp validate_journal_filters(opts) do
+    valid? =
+      opts.source in [nil, :cash, :online] and
+        opts[:status] in [nil, :pending, :succeeded, :canceled, :review] and
+        opts[:refund] in [nil, true, false] and
+        Enum.all?(
+          [opts[:actor_id], opts[:customer_id]],
+          &(is_nil(&1) or (is_integer(&1) and &1 > 0))
+        )
+
+    if valid?, do: :ok, else: {:error, :invalid_filters}
+  end
+
   defp cash_journal(member, branch_id) do
+    from([e, _, c] in scoped_cash_entries(member),
+      where: c.branch_id == ^branch_id,
+      order_by: e.id
+    )
+  end
+
+  @doc false
+  def scoped_cash_entries(member) do
     branches = from(b in Access.branches(member), select: b.id)
 
     from(e in CashEntry,
@@ -249,7 +306,7 @@ defmodule Ritmica.Payments.Queries do
       join: c in Ritmica.Customers.Customer,
       on: c.id == a.customer_id,
       where:
-        e.organization_id == ^member.organization_id and c.branch_id == ^branch_id and
+        e.organization_id == ^member.organization_id and c.branch_id in subquery(branches) and
           not exists(
             from(s in Share,
               as: :share,
@@ -259,8 +316,7 @@ defmodule Ritmica.Payments.Queries do
                 s.attempt_id == parent_as(:entry).attempt_id and
                   b.branch_id not in subquery(branches)
             )
-          ),
-      order_by: e.id
+          )
     )
   end
 

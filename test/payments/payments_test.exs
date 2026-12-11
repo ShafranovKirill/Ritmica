@@ -558,6 +558,25 @@ defmodule Ritmica.PaymentsTest do
     assert {:ok, decision} = Refunds.decide(admin.id, s.org.id, "review", id, 5_000, "decision")
     assert {:ok, ^decision} = Refunds.decide(admin.id, s.org.id, "review", id, 5_000, "decision")
     assert %Refund{amount_minor: 5_000, status: :succeeded} = Repo.one!(Refund)
+
+    opts = %{
+      from: nil,
+      until: nil,
+      after_id: 0,
+      source: :cash,
+      customer_id: s.customer.id,
+      status: :succeeded
+    }
+
+    journal = fn filter ->
+      Payments.journal(s.owner.id, s.org.id, s.branch.id, Map.merge(opts, filter))
+    end
+
+    assert {:ok, %{rows: [%{kind: :refund, amount_minor: 5_000}]}} = journal.(%{refund: true})
+    assert {:ok, %{rows: [%{kind: :charge}]}} = journal.(%{refund: false, actor_id: actor})
+    assert {:ok, %{rows: []}} = journal.(%{source: :online})
+    assert {:ok, %{rows: []}} = journal.(%{customer_id: s.customer.id + 1})
+    assert {:error, :invalid_filters} = journal.(%{status: :unknown})
     assert Repo.aggregate(Receipt, :count) == 2
   end
 
@@ -680,6 +699,13 @@ defmodule Ritmica.PaymentsTest do
               entries: []
             }} =
              Payments.operation_details(s.owner.id, s.org.id, s.branch.id, attempt.id)
+
+    other_branch = add_branch(s)
+    admin = account("Other branch administrator")
+    grant(s.owner, s.org, admin, :admin, [other_branch])
+
+    assert {:error, :not_found} =
+             Payments.operation_details(admin.id, s.org.id, other_branch.id, attempt.id)
 
     assert {:ok, %{rows: [%{id: ^receipt_id}]}} =
              Registries.list(s.owner.id, s.org.id, :receipts, %{branch_id: s.branch.id})

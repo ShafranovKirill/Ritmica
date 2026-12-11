@@ -10,6 +10,7 @@ defmodule Ritmica.Customers.Customer do
     field(:account_id, :id)
     field(:name, :string)
     field(:category_id, :id)
+    field(:tags, {:array, :string}, load_in_query: false)
     field(:stage, :string, default: "new")
     field(:contact_email, :string, redact: true)
     field(:phone, :string, redact: true)

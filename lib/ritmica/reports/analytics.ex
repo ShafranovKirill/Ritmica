@@ -49,11 +49,16 @@ defmodule Ritmica.Reports.Analytics do
   end
 
   defp branches(member, {:branch, id}) do
-    with {:ok, branch} <- Access.branch(member, id), do: {:ok, [branch]}
+    with {:ok, branch} <- Ritmica.Scheduling.Scope.branch(member, member.organization_id, id),
+         do: {:ok, [branch]}
   end
 
   defp branches(member, {:network, ids}),
-    do: Reports.select_branches(Repo.all(Access.branches(member)), ids)
+    do:
+      Reports.select_branches(
+        Repo.all(Ritmica.Scheduling.Scope.with_schedule_mode(Access.branches(member))),
+        ids
+      )
 
   defp report(member, branches, days, %{detail: detail} = filters) when not is_nil(detail) do
     base = %{branches: Enum.map(branches, &%{branch_id: &1.id}), totals: nil}

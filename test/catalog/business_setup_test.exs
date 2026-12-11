@@ -124,7 +124,11 @@ defmodule Ritmica.BusinessSetupTest do
     org = s.org.id
 
     {:ok, _} =
-      Organizations.set_blocks(s.operator.id, org, [:passes_and_gift_cards, :group_classes])
+      Organizations.set_blocks(s.operator.id, org, [
+        :passes_and_gift_cards,
+        :group_classes,
+        :reports_and_payroll
+      ])
 
     {:ok, [type]} =
       BenefitTypes.create(
@@ -156,7 +160,14 @@ defmodule Ritmica.BusinessSetupTest do
     assert {:ok, [id]} = Bookings.book(actor, org, "free", s.customer.id, requests)
     assert Repo.get!(Booking, id).price_minor == 0
     assert Repo.get!(Pass, pass.id).available == 2
+
+    assert {:ok, %{totals: [%{series: "occupied", value: 1, denominator: 2}]}} =
+             Ritmica.Reports.CardQuery.read(actor, org, 13, s.day, s.day)
+
     assert {:ok, _} = Bookings.cancel(actor, org, "cancel-free", id, "test")
+
+    assert {:ok, %{state: :available, totals: [%{value: 0, denominator: 2}]}} =
+             Ritmica.Reports.CardQuery.read(actor, org, 13, s.day, s.day)
 
     {:ok, _} =
       Catalog.update_service(actor, org, s.service.id, %{

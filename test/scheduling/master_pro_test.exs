@@ -100,6 +100,14 @@ defmodule Ritmica.Scheduling.MasterProTest do
              Windows.preview(s.owner.id, s.org.id, s.branch.id, [
                row(s, p, ~T[17:00:00], ~T[20:00:00])
              ])
+
+    {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:reports_and_payroll])
+
+    assert {:ok, %{scheduled_minutes: 210, occupied_minutes: 60}} =
+             Ritmica.Reports.branch(s.owner.id, s.org.id, s.branch.id, s.day, s.day)
+
+    assert {:ok, %{totals: [%{value: 3600.0, denominator: 12600.0}]}} =
+             Ritmica.Reports.CardQuery.read(s.owner.id, s.org.id, 7, s.day, s.day)
   end
 
   test "Pro dated shift supersedes the previous weekly shift carrying into the local date" do
@@ -125,6 +133,11 @@ defmodule Ritmica.Scheduling.MasterProTest do
     assert_times(s, p, expected)
     shift(s, p)
     assert_times(s, p, expected)
+    {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:reports_and_payroll])
+
+    assert {:ok, %{scheduled_minutes: 180, occupied_minutes: 0}} =
+             Ritmica.Reports.branch(s.owner.id, s.org.id, s.branch.id, s.day, s.day)
+
     req = selection(s, moment(s, ~T[10:00:00]), p)
 
     assert {:error, {:unavailable, [_]}} =
