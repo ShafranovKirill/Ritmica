@@ -6,6 +6,67 @@ defmodule Ritmica.Reports.CustomerActivity do
   alias Ritmica.Reports.{CardQuery, VisitCohorts}
   alias Ritmica.Scheduling.Calendar
 
+  def read(branches, days, 31, filters) do
+    zones = Map.new(branches, &{&1.id, &1.time_zone})
+    now = DateTime.utc_now()
+    limit = DateTime.new!(Date.add(days.last, 92), ~T[00:00:00], "Etc/UTC")
+
+    visits =
+      VisitCohorts.history(Map.keys(zones), Enum.min([now, limit], DateTime))
+      |> Enum.group_by(& &1.customer)
+
+    rows =
+      for {_, history} <- visits,
+          {v, next} <- Enum.zip(history, tl(history) ++ [nil]),
+          local = DateTime.shift_zone!(v.at, zones[v.branch_id]),
+          date = DateTime.to_date(local),
+          date in days,
+          VisitCohorts.match_filter?(v, local, filters),
+          Date.diff(Calendar.local_date(now, %{time_zone: zones[v.branch_id]}), date) > 90,
+          gap =
+            if(next,
+              do: Date.diff(Calendar.local_date(next.at, %{time_zone: zones[v.branch_id]}), date),
+              else: nil
+            ),
+          threshold <- [7, 14, 30, 60],
+          is_nil(gap) or gap > threshold do
+        Map.put(
+          CardQuery.row(
+            v.id,
+            v.at,
+            "after_#{threshold}d_by_90d",
+            "customers",
+            if(gap && gap <= 90, do: 1, else: 0),
+            1
+          ),
+          :branch_id,
+          v.branch_id
+        )
+        |> Map.put(:customer_id, v.customer)
+      end
+
+    rows = rows |> Enum.sort_by(&{&1.at, &1.id}) |> Enum.uniq_by(&{&1.customer_id, &1.series})
+
+    totals =
+      for t <- CardQuery.totals(rows),
+          do:
+            Map.merge(t, %{
+              sample_size: t.denominator,
+              comparison_note: if(t.denominator < 15, do: "Мало данных для сравнения")
+            })
+
+    %{
+      rows: rows,
+      totals: totals,
+      state:
+        cond do
+          totals != [] and Enum.all?(totals, &(&1.denominator < 15)) -> :small_sample
+          totals != [] -> :available
+          true -> :no_history
+        end
+    }
+  end
+
   def read(branches, days, n, f) do
     zones = Map.new(branches, &{&1.id, &1.time_zone})
     cutoff = DateTime.new!(Date.add(days.last, 2), ~T[00:00:00], "Etc/UTC")
@@ -24,8 +85,7 @@ defmodule Ritmica.Reports.CustomerActivity do
     rows =
       case n do
         19 -> registration(branches, days, clients)
-        31 -> gaps(clients, days, zones, f, false)
-        32 -> gaps(clients, days, zones, f, true)
+        32 -> gaps(clients, days, zones, f)
         36 -> former_instructors(clients, visits, days, zones, f)
       end
 
@@ -94,7 +154,7 @@ defmodule Ritmica.Reports.CustomerActivity do
           )
   end
 
-  defp gaps(clients, days, zones, f, details?) do
+  defp gaps(clients, days, zones, f) do
     for {_, visits} <- clients,
         [previous, next] <- Enum.chunk_every(visits, 2, 1, :discard),
         local = DateTime.shift_zone!(next.at, zones[next.branch_id]),
@@ -106,20 +166,16 @@ defmodule Ritmica.Reports.CustomerActivity do
             date,
             Calendar.local_date(previous.at, %{time_zone: zones[previous.branch_id]})
           ),
-        gap > 0 and (not details? or gap >= 14) do
-      series =
-        if details? do
-          payment =
-            cond do
-              next.admission -> "free_admission"
-              next.pass_status in [:reserved, :spent] -> "pass"
-              true -> "single"
-            end
-
-          "#{payment}/#{if next.discount, do: "discount", else: "full_price"}/#{if previous.performer == next.performer, do: "same", else: "different"}"
-        else
-          "gap_#{gap}d"
+        gap >= 14 do
+      payment =
+        cond do
+          next.admission -> "free_admission"
+          next.pass_status in [:reserved, :spent] -> "pass"
+          true -> "single"
         end
+
+      series =
+        "#{payment}/#{if next.discount, do: "discount", else: "full_price"}/#{if previous.performer == next.performer, do: "same", else: "different"}"
 
       Map.put(CardQuery.row(next.id, next.at, series, "returns", 1), :branch_id, next.branch_id)
     end

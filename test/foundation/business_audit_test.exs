@@ -8,7 +8,7 @@ defmodule Ritmica.BusinessAuditTest do
       booking_commands booking_funnel_events campaign_recipients client_attempts client_email_changes
       client_flows email_audit_events email_challenge_failures email_challenges email_contact_drafts
       email_delivery_transitions notification_deliveries oban_jobs oban_peers payment_inbox
-      report_exports performer_occupancies public_catalog_revisions schema_migrations shift_cancellation_items
+      report_exports report_nightly_facts performer_occupancies public_catalog_revisions schema_migrations shift_cancellation_items
       undo_receipts workplace_challenges workplace_sessions)
 
     %{rows: rows} =

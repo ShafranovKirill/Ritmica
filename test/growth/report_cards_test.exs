@@ -153,6 +153,269 @@ defmodule Ritmica.ReportCardsTest do
     assert {:error, :unknown_report} = CardQuery.read(s.owner.id, s.org.id, 6, day, day)
   end
 
+  test "nightly cutoff is shared, a visit at the boundary is counted once and replay is idempotent" do
+    alias Ritmica.Reports.Nightly
+    assert Nightly.cutoff(~U[2026-06-01 23:59:59Z]) == ~U[2026-06-01 00:00:00Z]
+    assert Nightly.cutoff(~U[2026-06-02 00:00:00Z]) == ~U[2026-06-02 00:00:00Z]
+    s = studio("nightly-report")
+
+    {:ok, _} =
+      Organizations.set_blocks(s.operator.id, s.org.id, [:reports_and_payroll, :payments])
+
+    p = performer(s)
+    shift(s, p)
+
+    {:ok, ids} =
+      Bookings.book(
+        s.owner.id,
+        s.org.id,
+        "night-visits",
+        s.customer.id,
+        Enum.map(
+          [~T[10:00:00], ~T[12:00:00], ~T[14:00:00], ~T[16:00:00]],
+          &selection(s, moment(s, &1), p)
+        )
+      )
+
+    now = DateTime.utc_now()
+    at = Nightly.cutoff(now)
+    day = Ritmica.Scheduling.Calendar.local_date(at, s.branch)
+
+    for {id, days_ago} <- Enum.zip(ids, [23, 17, 9, 0]) do
+      time =
+        if days_ago == 0,
+          do: %{at | microsecond: {0, 6}},
+          else: moment(s, ~T[12:00:00], Date.add(day, -days_ago))
+
+      Repo.update!(
+        Ecto.Changeset.change(Repo.get!(Ritmica.Scheduling.Booking, id),
+          starts_at: time,
+          ends_at: DateTime.add(time, 30, :minute),
+          attendance: :arrived
+        )
+      )
+    end
+
+    job = %Oban.Job{
+      args: %{"org" => s.org.id, "branch" => s.branch.id, "cutoff" => DateTime.to_iso8601(at)}
+    }
+
+    assert {:ok, %{state: :updating}} = CardQuery.read(s.owner.id, s.org.id, 30, day, day)
+    assert :ok = Nightly.perform(job)
+    assert :ok = Nightly.perform(job)
+    yesterday = Date.add(day, -1)
+
+    assert {:ok, %{rows: [%{gap_days: 8, median_days: 7.0}]}} =
+             CardQuery.read(s.owner.id, s.org.id, 30, yesterday, yesterday)
+
+    assert {:ok, %{rows: []}} = CardQuery.read(s.owner.id, s.org.id, 30, day, day)
+    assert {:ok, %{estimate: true}} = CardQuery.read(s.owner.id, s.org.id, 63, yesterday, day)
+  end
+
+  test "empty-hour estimate uses the paid hourly rate in the selected branch" do
+    alias Ritmica.Reports.Nightly
+    s = studio("empty-hour-rate")
+
+    {:ok, _} =
+      Organizations.set_blocks(s.operator.id, s.org.id, [:payments, :reports_and_payroll])
+
+    p = performer(s)
+    shift(s, p)
+
+    {:ok, [id]} =
+      Bookings.book(s.owner.id, s.org.id, "paid-hour", s.customer.id, [
+        selection(s, moment(s, ~T[10:00:00]), p)
+      ])
+
+    {:ok, _} = Payments.charge(s.owner.id, s.org.id, "cash-hour", [id], :cash)
+    day = Date.add(s.day, -21)
+    later = Date.add(day, 7)
+    time = moment(s, ~T[10:00:00], day)
+
+    Repo.update!(
+      Ecto.Changeset.change(Repo.get!(Ritmica.Scheduling.Booking, id),
+        starts_at: time,
+        ends_at: DateTime.add(time, 30, :minute),
+        attendance: :arrived
+      )
+    )
+
+    at = Nightly.cutoff(DateTime.utc_now())
+
+    assert :ok =
+             Nightly.perform(%Oban.Job{
+               args: %{
+                 "org" => s.org.id,
+                 "branch" => s.branch.id,
+                 "cutoff" => DateTime.to_iso8601(at)
+               }
+             })
+
+    assert {:ok,
+            %{
+              estimate: true,
+              totals: [%{series: "estimated_personal", unit: "RUB", value: 300_000}]
+            }} = CardQuery.read(s.owner.id, s.org.id, 63, later, later, %{"hours" => [10]})
+
+    assert {:ok, %{state: :no_paid_analogues, totals: []}} =
+             CardQuery.read(s.owner.id, s.org.id, 63, later, later, %{"hours" => [11]})
+  end
+
+  test "group estimates use vacant seats and a paid seat for the same service" do
+    alias Ritmica.Reports.Nightly
+    s = studio("empty-group-seats")
+
+    {:ok, _} =
+      Organizations.set_blocks(s.operator.id, s.org.id, [:payments, :reports_and_payroll])
+
+    p = performer(s)
+    shift(s, p)
+
+    %{sessions: [first, second]} =
+      series(s, p, [moment(s, ~T[10:00:00]), moment(s, ~T[12:00:00])], 3)
+
+    {:ok, [id]} =
+      Bookings.book(s.owner.id, s.org.id, "group", s.customer.id, [
+        %{branch_id: s.branch.id, session_id: first.id}
+      ])
+
+    {:ok, _} = Payments.charge(s.owner.id, s.org.id, "paid-seat", [id], :cash)
+    day = Date.add(s.day, -21)
+    later = Date.add(day, 7)
+
+    for {session, d} <- [{first, day}, {second, later}] do
+      time = moment(s, ~T[10:00:00], d)
+      attrs = [starts_at: time, ends_at: DateTime.add(time, 30, :minute)]
+      Repo.update!(Ecto.Changeset.change(session, attrs))
+
+      if session.id == first.id do
+        Repo.update!(
+          Ecto.Changeset.change(
+            Repo.get!(Ritmica.Scheduling.Booking, id),
+            [attendance: :arrived] ++ attrs
+          )
+        )
+      end
+    end
+
+    at = Nightly.cutoff(DateTime.utc_now())
+
+    assert :ok =
+             Nightly.perform(%Oban.Job{
+               args: %{
+                 "org" => s.org.id,
+                 "branch" => s.branch.id,
+                 "cutoff" => DateTime.to_iso8601(at)
+               }
+             })
+
+    assert {:ok, %{totals: totals}} =
+             CardQuery.read(s.owner.id, s.org.id, 63, later, later, %{"hours" => [10]})
+
+    assert Enum.any?(
+             totals,
+             &(&1.series == "estimated_group_#{s.service.id}" and &1.value == 450_000)
+           )
+  end
+
+  test "a rebooked personal slot removes the estimated loss from an earlier cancellation" do
+    s = studio("rebooked-report")
+
+    {:ok, _} =
+      Organizations.set_blocks(s.operator.id, s.org.id, [:payments, :reports_and_payroll])
+
+    p = performer(s)
+    shift(s, p)
+    request = [selection(s, moment(s, ~T[10:00:00]), p)]
+    {:ok, [original]} = Bookings.book(s.owner.id, s.org.id, "first", s.customer.id, request)
+    {:ok, [_]} = Bookings.cancel(s.owner.id, s.org.id, "cancel", original, "studio")
+    assert {:ok, %{totals: totals}} = CardQuery.read(s.owner.id, s.org.id, 15, s.day, s.day)
+    assert Enum.any?(totals, &(&1.series == "estimated_loss" and &1.value == 150_000))
+    {:ok, [replacement]} = Bookings.book(s.owner.id, s.org.id, "second", s.customer.id, request)
+    {:ok, _} = Payments.charge(s.owner.id, s.org.id, "paid-replacement", [replacement], :cash)
+    assert {:ok, %{totals: totals}} = CardQuery.read(s.owner.id, s.org.id, 15, s.day, s.day)
+    assert Enum.any?(totals, &(&1.series == "estimated_loss" and &1.value == 0))
+  end
+
+  test "a paid certificate enters cash once; complimentary issue and redemption add no receipts to cash" do
+    alias Ritmica.Certificates
+    s = studio("certificate-report")
+
+    {:ok, _} =
+      Organizations.set_blocks(s.operator.id, s.org.id, [
+        :payments,
+        :passes_and_gift_cards,
+        :reports_and_payroll
+      ])
+
+    p = performer(s)
+    shift(s, p)
+
+    {:ok, [booking]} =
+      Bookings.book(s.owner.id, s.org.id, "visit", s.customer.id, [
+        selection(s, moment(s, ~T[10:00:00]), p)
+      ])
+
+    policy = %{expires_on: nil, partial: true, combine: true}
+    attrs = [s.owner.id, s.org.id, "gift", s.customer.id, 150_000, "RUB", policy]
+    assert {:ok, free} = apply(Certificates, :issue, attrs)
+    assert {:ok, card} = apply(Certificates, :sell, attrs)
+    assert card.id != free.id
+    assert {:ok, ^card} = apply(Certificates, :sell, attrs)
+
+    assert {:ok, _} =
+             Certificates.redeem(s.owner.id, s.org.id, "redeem", card.id, booking, 150_000)
+
+    assert {:ok, %{certificate: %{available_minor: 0}}} =
+             Certificates.history(s.owner.id, s.org.id, card.id)
+
+    assert [entry] = Repo.all(Ritmica.Payments.CashEntry)
+    assert entry.amount_minor == 150_000
+
+    assert {:ok, %{certificate_id: certificate_id, sale_receipts: [%{id: _}]}} =
+             Payments.operation_details(s.owner.id, s.org.id, s.branch.id, entry.attempt_id)
+
+    assert certificate_id == card.id
+    day = Ritmica.Scheduling.Calendar.local_date(entry.inserted_at, s.branch)
+
+    assert {:ok, %{totals: [%{series: "certificate_charge", value: 150_000}]}} =
+             CardQuery.read(s.owner.id, s.org.id, 60, day, day)
+
+    {:ok, file} = Exports.queue(s.owner.id, s.org.id, 4, day, day)
+    assert :ok = Exports.process(s.org.id, file, "generate")
+    {:ok, %{bytes: bytes}} = Exports.download(s.owner.id, s.org.id, file)
+    {:ok, book} = XlsxReader.open(bytes, source: :binary)
+    {:ok, rows} = XlsxReader.sheet(book, "Ritmica")
+    assert Enum.count(rows, &(Enum.take(&1, 4) == ["Детализация", "charge", "RUB", 150_000])) == 1
+  end
+
+  test "nightly snapshots isolate equal branch IDs in separate studios" do
+    alias Ritmica.Reports.Nightly
+    a = provisioned_studio("snapshot-a")
+    b = provisioned_studio("snapshot-b")
+    assert a.branch.id == b.branch.id
+    for s <- [a, b], do: Organizations.set_blocks(s.operator.id, s.org.id, [:reports_and_payroll])
+    at = Nightly.cutoff(DateTime.utc_now())
+
+    assert :ok =
+             Nightly.perform(%Oban.Job{
+               args: %{
+                 "org" => a.org.id,
+                 "branch" => a.branch.id,
+                 "cutoff" => DateTime.to_iso8601(at)
+               }
+             })
+
+    today = DateTime.to_date(at)
+
+    assert {:ok, %{state: :no_history, nightly_cutoffs: cutoffs}} =
+             CardQuery.read(a.owner.id, a.org.id, 30, today, today)
+
+    assert cutoffs[a.branch.id] == DateTime.to_iso8601(at)
+    assert {:ok, %{state: :updating}} = CardQuery.read(b.owner.id, b.org.id, 30, today, today)
+    assert {:error, _} = CardQuery.read(b.owner.id, a.org.id, 30, today, today)
+  end
+
   test "catalog queries run in a provisioned studio and preserve empty data states" do
     s = provisioned_studio("new-card-queries")
 

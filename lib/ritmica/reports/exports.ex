@@ -117,26 +117,48 @@ defmodule Ritmica.Reports.Exports do
            true <- :reports_and_payroll in blocks,
            {:ok, member} <- Access.authorize(file.actor_id, file.organization_id, :reports),
            {:ok, r} <- CardQuery.read_for_member(member, n, first, last, f),
-           true <- r.state in [:available, :no_history, :small_sample, :immature_cohort],
+           :ok <- export_state(r),
            {:ok, bytes} <- workbook(r),
            do: {:ok, bytes}
 
-    attrs =
-      case result do
-        {:ok, bytes} -> %{content: bytes, status: :ready}
-        false -> %{status: :failed, error: "unavailable"}
-        {:error, reason} -> %{status: :failed, error: inspect(reason)}
-      end
+    case result do
+      {:ok, bytes} ->
+        Repo.update!(Ecto.Changeset.change(file, content: bytes, status: :ready))
+        {:ok, :ok}
 
-    Repo.update!(Ecto.Changeset.change(file, attrs))
-    {:ok, :ok}
+      :updating ->
+        {:ok, {:snooze, 60}}
+
+      error ->
+        reason = if match?({:error, _}, error), do: inspect(elem(error, 1)), else: "unavailable"
+        Repo.update!(Ecto.Changeset.change(file, status: :failed, error: reason))
+        {:ok, :ok}
+    end
   end
+
+  defp export_state(%{state: :updating}), do: :updating
+  defp export_state(%{comparison: %{state: :updating}}), do: :updating
+
+  defp export_state(%{state: state})
+       when state in [
+              :available,
+              :no_history,
+              :small_sample,
+              :immature_cohort,
+              :no_paid_analogues
+            ],
+       do: :ok
+
+  defp export_state(_), do: false
 
   defp workbook(r) do
     header = [
       ["Отчёт", r.card.number, r.card.name],
       ["Период", Date.to_iso8601(r.first), Date.to_iso8601(r.last)],
       ["Состояние", to_string(r.state)],
+      ["Методика", r.card.method],
+      ["Граница ночного расчёта по филиалам", Jason.encode!(r[:nightly_cutoffs] || %{})],
+      ["Характер значения", if(r[:estimate], do: "Оценка", else: "Расчёт")],
       ["Фильтры", Jason.encode!(r.filters)],
       ["Часовые пояса", Jason.encode!(r.zones)],
       ["Применённые фильтры", Jason.encode!(r.applied_filters)],
@@ -184,7 +206,10 @@ defmodule Ritmica.Reports.Exports do
             row.denominator,
             row.branch_id,
             DateTime.to_iso8601(row.at),
-            row.id
+            row.id,
+            if(row[:customer_id] && row[:gap_days],
+              do: "Перерыв #{row.gap_days} дн., обычный интервал #{row.median_days} дн."
+            )
           ]
 
     breakdown =
@@ -220,18 +245,70 @@ defmodule Ritmica.Reports.Exports do
                 Date.to_iso8601(day)
               ]
 
-        cash ++ cohorts ++ dates
+        coverage =
+          if period[:spend_coverage],
+            do: [
+              [
+                label,
+                "Покрытие расходов Директа",
+                to_string(period.spend_coverage),
+                period.imported_days
+              ]
+            ],
+            else: []
+
+        missing =
+          if period[:estimate],
+            do: [
+              [label, "Интервалы без оплаченного аналога", "intervals", period.unpriced_intervals]
+            ],
+            else: []
+
+        coverage ++ missing ++ cash ++ cohorts ++ dates
       end)
 
     Spreadsheet.write("report.xlsx", header ++ totals ++ breakdown ++ details)
   end
 
+  @doc false
+  def record_failed_generation(org, id) do
+    OrganizationStorage.run(org, fn ->
+      Repo.update_all(
+        from(f in __MODULE__,
+          where: f.organization_id == ^org and f.id == ^id and f.status == :pending
+        ),
+        set: [status: :failed, error: "calculation_failed"]
+      )
+
+      {:ok, :ok}
+    end)
+    |> Ritmica.OrganizationJobs.result()
+  end
+
   defmodule Worker do
     use Oban.Worker, queue: :analytics
+    alias Ritmica.Reports.Exports
+
     @impl true
-    def perform(%Oban.Job{args: %{"id" => id, "organization_id" => org, "action" => action}})
-        when action in ["generate", "expire"],
-        do: Ritmica.Reports.Exports.process(org, id, action)
+    def perform(
+          %Oban.Job{args: %{"id" => id, "organization_id" => org, "action" => "generate"}} = job
+        ) do
+      case Exports.process(org, id, "generate") do
+        {:error, _} when job.attempt >= job.max_attempts ->
+          Exports.record_failed_generation(org, id)
+
+        result ->
+          result
+      end
+    rescue
+      error ->
+        if job.attempt >= job.max_attempts,
+          do: Exports.record_failed_generation(org, id),
+          else: reraise(error, __STACKTRACE__)
+    end
+
+    def perform(%Oban.Job{args: %{"id" => id, "organization_id" => org, "action" => "expire"}}),
+      do: Exports.process(org, id, "expire")
 
     def perform(_), do: {:cancel, :unsupported_job}
   end

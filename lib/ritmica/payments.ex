@@ -349,6 +349,56 @@ defmodule Ritmica.Payments do
     end
   end
 
+  @doc false
+  def record_certificate_payment(%Ritmica.Payments.Certificate{id: id, organization_id: org}) do
+    with true <- Repo.in_transaction?() and Repo.organization_id() == org,
+         %{policy: %{"issuance" => "sell"}} = card <-
+           Repo.one(
+             from(c in Ritmica.Payments.Certificate,
+               where: c.id == ^id and c.organization_id == ^org,
+               lock: "FOR UPDATE"
+             )
+           ) do
+      existing =
+        Repo.one(
+          from(a in Attempt,
+            where:
+              a.organization_id == ^org and a.kind == :cash and
+                fragment(
+                  "? @> ?",
+                  a.package_terms,
+                  type(^%{"certificate_id" => id, "product" => "certificate"}, :map)
+                )
+          )
+        )
+
+      if existing, do: {:ok, existing}, else: insert_certificate_payment(card)
+    else
+      _ -> {:error, :invalid_certificate_sale}
+    end
+  end
+
+  defp insert_certificate_payment(card) do
+    terms = %{
+      "product" => "certificate",
+      "certificate_id" => card.id,
+      "branch_id" => card.account_branch_id
+    }
+
+    with {:ok, attempt} <-
+           insert_attempt(
+             card.organization_id,
+             card.customer_id,
+             :cash,
+             nil,
+             card.actor_id,
+             card.nominal_minor,
+             card.currency,
+             terms
+           ),
+         do: Settlement.succeed(attempt)
+  end
+
   defp insert_attempt(org, customer, kind, store, actor, amount, currency, terms) do
     now = DateTime.utc_now()
     reference = Ecto.UUID.generate()

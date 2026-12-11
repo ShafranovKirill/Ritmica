@@ -37,7 +37,14 @@ defmodule Ritmica.Payments.Queries do
            row: row,
            entries: entries,
            checkout: checkout,
-           sale_receipts: if(attempt.kind == :package, do: sale_receipts(attempt), else: []),
+           certificate_id: (attempt.package_terms || %{})["certificate_id"],
+           sale_receipts:
+             if(
+               attempt.kind == :package or
+                 (attempt.package_terms || %{})["product"] == "certificate",
+               do: sale_receipts(attempt),
+               else: []
+             ),
            provider_id: if(all_shares, do: attempt.external_id)
          }}
       else

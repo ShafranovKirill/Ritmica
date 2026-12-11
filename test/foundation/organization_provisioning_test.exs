@@ -75,7 +75,7 @@ defmodule Ritmica.OrganizationProvisioningTest do
 
     refute Repo.exists?(from(b in Branch, where: b.organization_id == ^org))
 
-    assert {:ok, %{rows: [[1], [2], [3], [4], [5], [6], [7]]}} =
+    assert {:ok, %{rows: [[1], [2], [3], [4], [5], [6], [7], [8]]}} =
              Repo.query("SELECT version FROM #{prefix}.schema_migrations ORDER BY version")
 
     assert {:error, :permanent_address} =
@@ -208,7 +208,7 @@ defmodule Ritmica.OrganizationProvisioningTest do
              Repo.query("SELECT platform.provision_studio($1)", [legacy.org.id], mode: :savepoint)
 
     assert {:ok, 1} = OrganizationSchemaFixture.create(legacy.org.id)
-    assert {:ok, 7} = Ritmica.OrganizationMigrator.advance_history(legacy.org.id)
+    assert {:ok, 8} = Ritmica.OrganizationMigrator.advance_history(legacy.org.id)
     draft = draft(operator, "new-structure")
 
     assert {:ok, %{organization_id: org}} =

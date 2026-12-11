@@ -19,7 +19,8 @@ defmodule Ritmica.Registries.Finance do
       where: a.organization_id == ^org,
       where:
         (s.booking_id in subquery(bookings) and (s.active or not is_nil(a.released_at))) or
-          (a.kind == :package and a.customer_id in subquery(customers)),
+          ((a.kind == :package or fragment("?->>'product' = 'certificate'", a.package_terms)) and
+             a.customer_id in subquery(customers)),
       group_by: a.id,
       select: %{
         id: a.id,
@@ -55,7 +56,8 @@ defmodule Ritmica.Registries.Finance do
       where: r.organization_id == ^org,
       where:
         coalesce(r.share_id, f.share_id) in subquery(shares) or
-          (a.kind == :package and a.customer_id in subquery(customers)) or
+          ((a.kind == :package or fragment("?->>'product' = 'certificate'", a.package_terms)) and
+             a.customer_id in subquery(customers)) or
           (is_nil(r.share_id) and is_nil(f.share_id) and
              exists(
                from(s in Share,

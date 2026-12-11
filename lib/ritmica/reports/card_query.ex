@@ -7,7 +7,7 @@ defmodule Ritmica.Reports.CardQuery do
   alias Ritmica.Reports.{Analytics, Catalog}
   alias Ritmica.Scheduling.{Booking, Scope, Session}
 
-  @financial [1, 2, 4, 5, 14, 15, 29, 37, 48, 50, 52, 54, 55, 57, 60]
+  @financial [1, 2, 4, 5, 14, 15, 29, 37, 48, 50, 52, 54, 55, 57, 60, 63]
   @operations [
     1,
     2,
@@ -60,6 +60,19 @@ defmodule Ritmica.Reports.CardQuery do
       previous = Date.range(Date.add(first, -Enum.count(days)), Date.add(first, -1))
       current = period(member, branches, days, number, filters)
 
+      current =
+        if number in [30, 63] do
+          Map.put(
+            current,
+            :nightly_cutoffs,
+            Map.new(branches, fn b ->
+              {b.id, (Ritmica.Reports.Nightly.boundary(b) || %{})["cutoff"]}
+            end)
+          )
+        else
+          current
+        end
+
       {:ok,
        Map.merge(current, %{
          card: card,
@@ -103,10 +116,28 @@ defmodule Ritmica.Reports.CardQuery do
 
   def authorize(_, _, _, _, _), do: {:error, :invalid_period}
 
+  defp money_access(member, n) when n in [21, 22, 23, 24] do
+    cond do
+      not Blocks.enabled?(member.organization_id, :advertising) ->
+        :ok
+
+      not Permissions.available?(member, :manage) ->
+        {:error, :forbidden}
+
+      n != 22 and
+          not (Permissions.available?(member, :finance) and
+                   Blocks.enabled?(member.organization_id, :payments)) ->
+        {:error, :forbidden}
+
+      true ->
+        :ok
+    end
+  end
+
   defp money_access(member, n) when n in [32, 39, 40, 41, 42, 43, 44, 45, 46, 47, 58] do
     if Permissions.available?(member, :finance) and
          Blocks.enabled?(member.organization_id, :passes_and_gift_cards) and
-         (n not in [39, 40, 45] or Blocks.enabled?(member.organization_id, :payments)),
+         (n not in [39, 40, 41, 43, 45, 58] or Blocks.enabled?(member.organization_id, :payments)),
        do: :ok,
        else: {:error, :forbidden}
   end
@@ -138,7 +169,9 @@ defmodule Ritmica.Reports.CardQuery do
   defp applicable(n) when n in [4, 40, 54, 60], do: ~w(branch_ids day_type hours cash_kinds)
   defp applicable(n) when n in [7, 8, 9, 10], do: ~w(branch_ids day_type hours)
   defp applicable(n) when n in [41, 42, 43, 46, 47], do: ~w(branch_ids)
-  defp applicable(n) when n in [19, 58], do: ~w(branch_ids)
+  defp applicable(37), do: ~w(branch_ids day_type hours)
+  defp applicable(63), do: ~w(branch_ids day_type hours)
+  defp applicable(n) when n in [19, 21, 22, 23, 24, 30, 45, 58], do: ~w(branch_ids)
   defp applicable(n) when n in [1, 39, 57], do: @filters
   defp applicable(_), do: @filters -- ["cash_kinds"]
 
@@ -196,6 +229,9 @@ defmodule Ritmica.Reports.CardQuery do
     }
   end
 
+  defp period(_, branches, days, n, f) when n in [30, 63],
+    do: Ritmica.Reports.NightlyFacts.read(branches, days, n, f, DateTime.utc_now())
+
   defp period(_, branches, days, n, f) when n in [19, 31, 32, 36],
     do: Ritmica.Reports.CustomerActivity.read(branches, days, n, f)
 
@@ -238,22 +274,8 @@ defmodule Ritmica.Reports.CardQuery do
     Ritmica.Reports.VisitCohorts.read(member, branches, days, n, filters, DateTime.utc_now())
   end
 
-  defp period(member, _, _, n, _) when n in [21, 22, 23, 24] do
-    state =
-      if Blocks.enabled?(member.organization_id, :advertising) and
-           Permissions.available?(member, :manage) and
-           Repo.exists?(
-             from(c in Ritmica.Analytics.Connection,
-               where: c.organization_id == ^member.organization_id and c.active
-             )
-           ) do
-        if n == 22, do: :external_source_required, else: :method_pending
-      else
-        :source_disabled
-      end
-
-    %{state: state, rows: [], totals: []}
-  end
+  defp period(member, branches, days, n, _) when n in [21, 22, 23, 24],
+    do: Ritmica.Reports.Advertising.read(member, branches, days, n)
 
   defp period(_, _, _, n, _) do
     state =
@@ -328,14 +350,16 @@ defmodule Ritmica.Reports.CardQuery do
   defp facts(60, member, branch, left, right, f) do
     from([e, a, c] in Queries.scoped_cash_entries(member),
       where: c.branch_id == ^branch.id and e.inserted_at >= ^left and e.inserted_at < ^right,
-      select: {e.id, e.inserted_at, a.kind, e.kind, e.amount_minor, e.currency}
+      select:
+        {e.id, e.inserted_at, a.kind, e.kind, e.amount_minor, e.currency,
+         fragment("?->>'product'", a.package_terms)}
     )
     |> Repo.all()
-    |> Enum.filter(fn {_, _, _, kind, _, _} ->
+    |> Enum.filter(fn {_, _, _, kind, _, _, _} ->
       f["cash_kinds"] == nil or to_string(kind) in f["cash_kinds"]
     end)
-    |> Enum.map(fn {id, at, kind, op, amount, currency} ->
-      product = if kind == :package, do: "pass", else: "booking"
+    |> Enum.map(fn {id, at, kind, op, amount, currency, item} ->
+      product = item || if(kind == :package, do: "pass", else: "booking")
       row(id, at, "#{product}_#{op}", currency, amount)
     end)
   end
@@ -422,25 +446,8 @@ defmodule Ritmica.Reports.CardQuery do
     facts(40, member, b, left, right, f) ++ arrivals
   end
 
-  defp facts(45, _, b, left, right, f) do
-    query =
-      from(v in Reports.attended(Reports.cohort(b, left, right)),
-        left_join: usage in Ritmica.Payments.Visit,
-        on: usage.organization_id == v.organization_id and usage.booking_id == v.id,
-        select: {v.id, v.starts_at, v.currency, v.price_minor, v.terms, usage.status}
-      )
-
-    for {id, at, currency, amount, terms, status} <-
-          Repo.all(services(query, f, b.organization_id)),
-        group =
-          (cond do
-             terms["active_pass_only"] -> "admission"
-             status in [:reserved, :spent] -> "pass"
-             true -> "single"
-           end),
-        {unit, value} <- [{"visits", 1}, {currency, amount}],
-        do: row(id, at, group, unit, value)
-  end
+  defp facts(45, member, b, left, right, _),
+    do: Ritmica.Reports.PassFacts.customers(member, b, left, right)
 
   defp facts(37, member, b, left, right, _) do
     cash =
@@ -464,7 +471,73 @@ defmodule Ritmica.Reports.CardQuery do
       |> Repo.all()
       |> Enum.map(fn {id, actor, at} -> row(id, at, "#{actor}_booked", "bookings", 1) end)
 
-    cash ++ recorded
+    marks =
+      from(e in Ritmica.Scheduling.Event,
+        join: v in Booking,
+        on: v.organization_id == e.organization_id and v.id == e.booking_id,
+        where:
+          e.organization_id == ^b.organization_id and v.branch_id == ^b.id and
+            not is_nil(e.actor_id) and
+            e.kind in [:completed, :no_show, :attendance_changed, :attendance_corrected] and
+            e.inserted_at >= ^left and e.inserted_at < ^right,
+        select: {e.id, e.actor_id, e.inserted_at}
+      )
+      |> Repo.all()
+      |> Enum.map(fn {id, actor, at} -> row(id, at, "#{actor}_attendance", "events", 1) end)
+
+    cohort = Reports.cohort(b, left, right)
+    actors = Repo.all(from(v in cohort, select: {v.id, v.actor_id})) |> Map.new()
+
+    debts =
+      for item <- Ritmica.Reports.BookingBalances.read(cohort, 55, DateTime.utc_now()),
+          actor = actors[item.id],
+          do: %{item | series: "#{actor}_debt"}
+
+    history =
+      from(v in Reports.attended(Booking),
+        where:
+          v.organization_id == ^b.organization_id and v.branch_id == ^b.id and
+            v.starts_at <= ^DateTime.utc_now()
+      )
+
+    first =
+      from(v in history,
+        distinct: v.customer_id,
+        order_by: [v.customer_id, v.starts_at, v.id],
+        select: %{id: v.id, client: v.customer_id, actor: v.actor_id, at: v.starts_at}
+      )
+
+    newcomers =
+      Repo.all(
+        from(v in subquery(first), where: not is_nil(v.actor) and v.at >= ^left and v.at < ^right)
+      )
+
+    ids = Enum.map(newcomers, & &1.client)
+
+    subsequent =
+      Repo.all(
+        from(v in history,
+          where:
+            v.customer_id in ^ids and v.starts_at >= ^left and
+              v.starts_at < ^DateTime.add(right, 91, :day),
+          select: {v.customer_id, v.starts_at}
+        )
+      )
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+
+    new_rows = for v <- newcomers, do: row(v.id, v.at, "#{v.actor}_new", "customers", 1)
+
+    returns =
+      for v <- newcomers, DateTime.diff(DateTime.utc_now(), v.at, :day) >= 90 do
+        returned =
+          Enum.any?(subsequent[v.client] || [], fn t ->
+            DateTime.after?(t, v.at) and DateTime.diff(t, v.at, :second) <= 90 * 86400
+          end)
+
+        row(v.id, v.at, "#{v.actor}_returned_90d", "customers", if(returned, do: 1, else: 0), 1)
+      end
+
+    cash ++ recorded ++ marks ++ debts ++ new_rows ++ returns
   end
 
   defp facts(58, _, b, left, right, _) do
@@ -474,19 +547,22 @@ defmodule Ritmica.Reports.CardQuery do
     if DateTime.before?(at, left) do
       []
     else
-      from(e in Ritmica.Payments.CertificateEntry,
-        join: card in Ritmica.Payments.Certificate,
-        on: card.id == e.certificate_id and card.organization_id == e.organization_id,
-        where:
-          e.organization_id == ^b.organization_id and card.account_branch_id == ^b.id and
-            e.inserted_at < ^cutoff,
-        group_by: [card.id, card.currency],
-        select: {card.id, card.currency, type(sum(e.delta_minor), :integer)}
-      )
-      |> Repo.all()
-      |> Enum.map(fn {id, currency, remaining} ->
-        row(id, at, "certificate_obligation", currency, remaining)
-      end)
+      certificates =
+        from(e in Ritmica.Payments.CertificateEntry,
+          join: card in Ritmica.Payments.Certificate,
+          on: card.id == e.certificate_id and card.organization_id == e.organization_id,
+          where:
+            e.organization_id == ^b.organization_id and card.account_branch_id == ^b.id and
+              e.inserted_at < ^cutoff,
+          group_by: [card.id, card.currency],
+          select: {card.id, card.currency, type(sum(e.delta_minor), :integer)}
+        )
+        |> Repo.all()
+        |> Enum.map(fn {id, currency, remaining} ->
+          row(id, at, "certificate_obligation", currency, remaining)
+        end)
+
+      certificates ++ Ritmica.Reports.PassFacts.read(58, b, left, right)
     end
   end
 
@@ -588,7 +664,8 @@ defmodule Ritmica.Reports.CardQuery do
   end
 
   # Local hour boundaries can be missing or repeated on a DST transition.
-  defp hour_slices(day, b, a, z) do
+  @doc false
+  def hour_slices(day, b, a, z) do
     boundaries =
       for hour <- 0..23,
           instant <- Ritmica.Scheduling.Calendar.local_times(day, Time.new!(hour, 0, 0), b),

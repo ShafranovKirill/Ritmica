@@ -110,3 +110,4 @@ journal_windows	studio	direct:v3
 report_boards	studio	direct:v7
 report_board_views	studio	direct:v7
 report_exports	studio	direct:v7
+report_nightly_facts	studio	direct:v8

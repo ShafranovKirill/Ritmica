@@ -180,6 +180,27 @@ defmodule Ritmica.AnalyticsTest do
 
     assert Decimal.equal?(cpa, 12_300)
 
+    {:ok, _} =
+      Ritmica.Organizations.set_blocks(a.s.operator.id, a.s.org.id, [
+        :advertising,
+        :reports_and_payroll,
+        :payments,
+        :online_booking
+      ])
+
+    for n <- [21, 23] do
+      assert {:ok,
+              %{spend_coverage: :complete, totals: [%{series: "direct_spend", value: 13_100}]}} =
+               Ritmica.Reports.CardQuery.read(a.s.owner.id, a.s.org.id, n, date, date)
+    end
+
+    assert {:ok,
+            %{
+              totals: [%{series: "marked_campaign/booked", value: 1}],
+              external_steps: %{clicks: :source_required}
+            }} =
+             Ritmica.Reports.CardQuery.read(a.s.owner.id, a.s.org.id, 22, date, date)
+
     Process.put(:costs, fn _, _ -> {:error, :provider_unavailable} end)
     assert {:ok, retry} = Analytics.import_costs(a.s.owner.id, a.s.org.id, date, date)
     assert {:error, :direct_unavailable} = job(:import_id, retry)

@@ -669,6 +669,65 @@ defmodule Ritmica.PaymentsTest do
     assert Repo.aggregate(Refund, :count) == 1
   end
 
+  test "report uses a three-month expiry baseline and identifies a second pass purchase", ctx do
+    %{s: s, store: store} = ctx
+    activate(ctx)
+
+    {:ok, _} =
+      Organizations.set_blocks(s.operator.id, s.org.id, [
+        :payments,
+        :passes_and_gift_cards,
+        :reports_and_payroll
+      ])
+
+    today = Ritmica.Scheduling.Calendar.local_date(DateTime.utc_now(), s.branch)
+    month = Date.beginning_of_month(today)
+    prior_month = Date.shift(month, month: -1)
+    old_issue = moment(s, ~T[10:00:00], Date.add(prior_month, -2))
+    old_expiry = moment(s, ~T[10:00:00], Date.add(prior_month, 8))
+    future = moment(s, ~T[10:00:00], Date.add(today, 3))
+
+    [old, _new] =
+      for {key, expiry} <- [{"first", old_expiry}, {"again", future}] do
+        {:ok, checkout} =
+          Payments.start_pass_sale(s.owner.id, s.org.id, key, s.customer.id, store.id, 100_000, %{
+            visits: 4,
+            expires_at: expiry
+          })
+
+        attempt = get_attempt(checkout)
+        {:ok, _} = Payments.settle(attempt, success(attempt, store))
+        Repo.get_by!(Pass, attempt_id: attempt.id)
+      end
+
+    Repo.update!(Ecto.Changeset.change(old, inserted_at: old_issue, available: 2))
+    entry = Repo.get_by!(Ritmica.Payments.PassEntry, pass_id: old.id, operation: "issue")
+    Repo.update!(Ecto.Changeset.change(entry, inserted_at: old_issue))
+
+    Repo.insert!(%Ritmica.Payments.PassEntry{
+      organization_id: s.org.id,
+      pass_id: old.id,
+      actor_id: s.owner.id,
+      operation: "test_consumption",
+      delta: -2,
+      inserted_at: DateTime.add(old_expiry, -1, :day)
+    })
+
+    assert {:ok, %{totals: totals}} =
+             Ritmica.Reports.CardQuery.read(s.owner.id, s.org.id, 43, today, Date.add(today, 4))
+
+    assert Enum.any?(totals, &(&1.series == "at_risk" and &1.value == 100_000))
+    assert Enum.any?(totals, &(&1.series == "estimated_expiry" and &1.value == 50_000))
+
+    assert {:ok, %{totals: totals}} =
+             Ritmica.Reports.CardQuery.read(s.owner.id, s.org.id, 45, today, today)
+
+    assert Enum.any?(
+             totals,
+             &(&1.series == "repeat_purchase" and &1.value == 1 and &1.denominator == 1)
+           )
+  end
+
   test "a sold pass reserves once, carries across transfer and restores after late no-show",
        ctx do
     %{s: s, trainer: trainer, store: store} = ctx
