@@ -15,6 +15,7 @@ defmodule Ritmica.Organizations.Branch do
     field(:phone, :string)
     field(:logo_data, :string, load_in_query: false)
     field(:description, :string, load_in_query: false)
+    field(:schedule_mode, Ecto.Enum, values: [:master, :pro], virtual: true)
     field(:opening_hours, :map, load_in_query: false)
     field(:default, :boolean, default: false)
     field(:booking_step_minutes, :integer, default: 15)

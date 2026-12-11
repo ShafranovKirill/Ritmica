@@ -8,7 +8,6 @@ defmodule Ritmica.Scheduling.Windows do
     Command,
     Occupancy,
     Offers,
-    OnlineHours,
     Projection,
     Rule,
     Scope,
@@ -72,6 +71,7 @@ defmodule Ritmica.Scheduling.Windows do
                (can_place_groups?(member) and Enum.all?(rows, &match?(%{kind: :group}, &1))),
            {:ok, b} <- Scope.branch(member, org, branch),
            true <- Window.installed?(b) and Enum.all?(rows, &valid?/1),
+           :ok <- allow_mode(b, rows),
            true <-
              Enum.all?(rows, &(&1.kind != :group)) or
                (can_place_groups?(member) and
@@ -98,6 +98,12 @@ defmodule Ritmica.Scheduling.Windows do
   end
 
   defp scoped(_, _, _, _, _), do: {:error, :invalid_selection}
+
+  defp allow_mode(%{schedule_mode: :pro}, rows) do
+    if Enum.any?(rows, &(&1.kind in [:open, :exact])), do: {:error, :mode_restricted}, else: :ok
+  end
+
+  defp allow_mode(_, _), do: :ok
 
   defp valid?(
          %{
@@ -212,6 +218,11 @@ defmodule Ritmica.Scheduling.Windows do
             )
           )
 
+      compatible = fn other ->
+        branch.schedule_mode == :master and row.kind == :open and other.kind == :open and
+          row[:replace] != true
+      end
+
       conflict =
         cond do
           row[:source_id] &&
@@ -238,10 +249,10 @@ defmodule Ritmica.Scheduling.Windows do
           Enum.any?(occupied, collision) ->
             :occupied
 
-          Enum.any?(rows, &(&1 != row and collision.(&1))) ->
+          Enum.any?(rows, &(&1 != row and collision.(&1) and not compatible.(&1))) ->
             :overlap
 
-          existing != [] and is_nil(same) and
+          Enum.any?(existing, &(not compatible.(&1))) and is_nil(same) and
               (row[:replace] != true or row.kind == :group or
                  Enum.any?(existing, fn w ->
                    w.id in source_ids or
@@ -284,18 +295,41 @@ defmodule Ritmica.Scheduling.Windows do
             nil
         end
 
+      affected_ids = occupied |> Enum.filter(collision) |> Enum.map(& &1.id)
+
+      affected_bookings =
+        if affected_ids == [] do
+          []
+        else
+          Repo.all(
+            from(b in Ritmica.Scheduling.Booking,
+              left_join: s in Ritmica.Scheduling.Session,
+              on: s.id == b.session_id,
+              where:
+                b.branch_id == ^branch.id and b.status == :confirmed and
+                  (b.occupancy_id in ^affected_ids or s.occupancy_id in ^affected_ids),
+              order_by: b.id,
+              select: b.id
+            )
+          )
+        end
+
       cabinet_only =
         row.kind == :exact and
           (not MapSet.member?(public_pairs, {row.performer_id, hd(row.service_ids)}) or
-             not OnlineHours.public_start?(
+             not Window.allowed_start?(
                branch,
                row.performer_id,
+               hd(row.service_ids),
                row.session_start,
-               DateTime.utc_now()
+               DateTime.utc_now(),
+               [row],
+               false
              ))
 
       %{
         item: row,
+        affected_bookings: affected_bookings,
         source: source,
         conflict: conflict,
         existing: same && same.id,
@@ -587,9 +621,10 @@ defmodule Ritmica.Scheduling.Windows do
 
   def public_forms(actor, org, branch_id) do
     Access.run(actor, org, :journal, fn member ->
-      with {:ok, _} <- Scope.branch(member, org, branch_id) do
+      with {:ok, branch} <- Scope.branch(member, org, branch_id) do
         forms =
-          if can_edit?(member) and Scope.allow_public(org) == :ok do
+          if (branch.schedule_mode == :pro or can_edit?(member)) and
+               Scope.allow_public(org) == :ok do
             Repo.all(
               from(p in Ritmica.Publication.Page,
                 join: v in Ritmica.Publication.Version,
@@ -621,9 +656,14 @@ defmodule Ritmica.Scheduling.Windows do
 
         offers =
           cond do
-            is_nil(form) -> offers
-            can_edit?(member) -> published_offers(org, branch_id, form, offers)
-            true -> []
+            is_nil(form) ->
+              offers
+
+            branch.schedule_mode == :pro or can_edit?(member) ->
+              published_offers(org, branch_id, form, offers)
+
+            true ->
+              []
           end
 
         {:ok,
@@ -661,6 +701,8 @@ defmodule Ritmica.Scheduling.Windows do
       with {:ok, branch} <- Scope.branch(member, org, branch_id),
            true <- Scope.performer_allowed?(member, person),
            [offer] <- Offers.for_service(branch, service, person, member) do
+        branch = Ritmica.Catalog.Service.apply_policy(branch, service)
+
         span =
           Calendar.occupied_span(
             start,
@@ -685,10 +727,17 @@ defmodule Ritmica.Scheduling.Windows do
         result =
           cond do
             form &&
-                (not can_edit?(member) or published_offers(org, branch_id, form, [offer]) == []) ->
+                ((branch.schedule_mode != :pro and not can_edit?(member)) or
+                   published_offers(org, branch_id, form, [offer]) == []) ->
               :unpublished
 
-            not Window.permits?(Window.overlapping(branch, [person], span), service, start, span) ->
+            not Window.permits?(
+              branch,
+              Window.overlapping(branch, [person], span),
+              service,
+              start,
+              span
+            ) ->
               :restricted
 
             not DateTime.after?(finish, left) ->
@@ -697,7 +746,15 @@ defmodule Ritmica.Scheduling.Windows do
             DateTime.before?(finish, right) ->
               {:short, div(DateTime.diff(right, finish, :second) + 59, 60)}
 
-            form && not OnlineHours.public_start?(branch, person, start, DateTime.utc_now()) ->
+            not Window.allowed_start?(
+              branch,
+              person,
+              service,
+              start,
+              DateTime.utc_now(),
+              Window.overlapping(branch, [person], span),
+              is_nil(form)
+            ) ->
               :outside_online
 
             not Calendar.in_booking_window?(start, branch, DateTime.utc_now()) ->

@@ -401,10 +401,20 @@ defmodule Ritmica.Scheduling do
         offers = Offers.for_service(branch, service_id, performer, scope)
         Scope.lock_performers(org, Enum.map(offers, & &1.performer_id), :read)
 
+        individual = Enum.reject(offers, &(&1.service_type == "group"))
+
         slots =
-          offers
-          |> Enum.reject(&(&1.service_type == "group"))
-          |> Enum.flat_map(&slots(branch, &1, day, now, ignored, scope))
+          if branch.schedule_mode && is_nil(ignored) do
+            Ritmica.Scheduling.BookingWeek.service_slots(
+              branch,
+              individual,
+              Date.range(day, day),
+              now,
+              not match?(%Membership{}, scope)
+            )
+          else
+            Enum.flat_map(individual, &slots(branch, &1, day, now, ignored, scope))
+          end
           |> Enum.sort_by(&{DateTime.to_unix(&1.starts_at, :microsecond), &1.performer_id})
 
         sessions =
@@ -439,7 +449,7 @@ defmodule Ritmica.Scheduling do
       []
     else
       minutes =
-        if match?(%Membership{}, scope),
+        if branch.schedule_mode != nil or match?(%Membership{}, scope),
           do: 0..1439//branch.booking_step_minutes,
           else: OnlineHours.minutes(branch, offer.performer_id, day)
 
@@ -448,12 +458,26 @@ defmodule Ritmica.Scheduling do
         Calendar.local_times(day, Time.add(~T[00:00:00], minute, :minute), branch)
       end)
       |> Enum.concat(
-        if match?(%Membership{}, scope),
+        if branch.schedule_mode != nil or match?(%Membership{}, scope),
           do: Ritmica.Scheduling.Window.exact_starts(rules, branch, day),
           else: []
       )
       |> Enum.uniq_by(&DateTime.to_unix(&1, :microsecond))
-      |> Enum.filter(&Calendar.in_booking_window?(&1, branch, now))
+      |> Enum.filter(fn start ->
+        if branch.schedule_mode do
+          Ritmica.Scheduling.Window.allowed_start?(
+            branch,
+            offer.performer_id,
+            offer.service_id,
+            start,
+            now,
+            rules,
+            true
+          )
+        else
+          Calendar.in_booking_window?(start, branch, now)
+        end
+      end)
       |> Enum.flat_map(fn starts_at ->
         ends_at = DateTime.add(starts_at, offer.duration_minutes, :minute)
         span = Calendar.occupied_span(starts_at, ends_at, offer)
@@ -464,9 +488,10 @@ defmodule Ritmica.Scheduling do
             adjacent -> read.(adjacent)
           end)
 
-        if fits and Ritmica.Scheduling.Window.permits?(rules, offer.service_id, starts_at, span),
-          do: [Map.merge(offer, %{starts_at: starts_at, ends_at: ends_at})],
-          else: []
+        if fits and
+             Ritmica.Scheduling.Window.permits?(branch, rules, offer.service_id, starts_at, span),
+           do: [Map.merge(offer, %{starts_at: starts_at, ends_at: ends_at})],
+           else: []
       end)
     end
   end
@@ -976,6 +1001,7 @@ defmodule Ritmica.Scheduling do
 
   def fits?(branch, performer_id, span, service_id, start) do
     Ritmica.Scheduling.Window.permits?(
+      branch,
       Ritmica.Scheduling.Window.overlapping(branch, [performer_id], span),
       service_id,
       start,

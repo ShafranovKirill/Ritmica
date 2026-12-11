@@ -170,11 +170,15 @@ defmodule Ritmica.Scheduling.Calendar do
     days = [Date.add(day, -1), day]
     {from, to} = bounds(day, branch)
 
+    dated_shift? =
+      branch.schedule_mode == :pro and
+        Enum.any?(rules, &(&1.day == day and &1.kind in [:shift, :closed]))
+
     intervals =
-      days
-      |> Enum.flat_map(fn date ->
-        for rule <- effective_rules(rules, date), do: {rule, date, interval(rule, date, branch)}
-      end)
+      for date <- days,
+          rule <- effective_rules(rules, date),
+          not (dated_shift? and date != day and is_nil(rule.day)),
+          do: {rule, date, interval(rule, date, branch)}
 
     closures = for {%{kind: :closed}, _, interval} <- intervals, do: interval
     breaks = for {%{kind: :break}, _, _} = occurrence <- intervals, do: occurrence
@@ -195,7 +199,27 @@ defmodule Ritmica.Scheduling.Calendar do
           do: {left, right}
 
     cuts = for w <- windows, w.kind == :closed, do: {w.starts_at, w.ends_at}
-    {subtract(merge(active_shifts ++ additions), cuts), breaks}
+
+    source =
+      case branch.schedule_mode do
+        :master -> subtract(merge(additions), closures)
+        :pro -> intersect_hours(active_shifts, branch, day)
+        nil -> merge(active_shifts ++ additions)
+      end
+
+    {subtract(source, cuts), breaks}
+  end
+
+  defp intersect_hours(shifts, branch, day) do
+    case Ritmica.Organizations.Branch.hours_on(branch, day) do
+      nil ->
+        []
+
+      hours ->
+        left = us(boundary(day, Time.from_iso8601!(hours["from"] <> ":00"), branch))
+        right = us(boundary(day, Time.from_iso8601!(hours["to"] <> ":00"), branch, :end))
+        for {a, b} <- shifts, max(a, left) < min(b, right), do: {max(a, left), min(b, right)}
+    end
   end
 
   def workday_available?(rules, day) do

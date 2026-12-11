@@ -69,6 +69,51 @@ defmodule Ritmica.Scheduling.Window do
         do: instant
   end
 
+  def allowed_start?(branch, performer, service, starts, now, windows, staff?) do
+    alias Ritmica.Scheduling.{Calendar, OnlineHours}
+
+    if staff? or branch.schedule_mode != nil do
+      Calendar.allowed_start?(starts, branch, now) or
+        (Calendar.in_booking_window?(starts, branch, now) and
+           exact_start?(windows, service, starts))
+    else
+      OnlineHours.public_start?(branch, performer, starts, now)
+    end
+  end
+
+  def exact_start?(windows, service, starts) do
+    Enum.any?(
+      windows,
+      &(&1.kind == :exact and (is_nil(&1.service_ids) or service in &1.service_ids) and
+          DateTime.compare(&1.session_start, starts) == :eq)
+    )
+  end
+
+  def permits?(%{schedule_mode: :master}, windows, service, starts, {left, right}) do
+    compatible =
+      Enum.filter(windows, fn w ->
+        w.kind != :closed and (is_nil(w.service_ids) or service in w.service_ids) and
+          exact_fits?(w, starts, left, right)
+      end)
+
+    covered =
+      Enum.sort_by(compatible, & &1.starts_at, DateTime)
+      |> Enum.reduce(left, fn w, through ->
+        if not DateTime.after?(w.starts_at, through) and DateTime.after?(w.ends_at, through),
+          do: w.ends_at,
+          else: through
+      end)
+
+    not DateTime.before?(covered, right) and
+      not Enum.any?(
+        windows,
+        &(&1.kind == :closed and DateTime.before?(&1.starts_at, right) and
+            DateTime.after?(&1.ends_at, left))
+      )
+  end
+
+  def permits?(_, windows, service, starts, span), do: permits?(windows, service, starts, span)
+
   def permits?(windows, service, starts, {left, right}) do
     Enum.all?(windows, fn window ->
       !DateTime.before?(window.starts_at, right) or !DateTime.after?(window.ends_at, left) or

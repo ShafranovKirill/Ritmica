@@ -41,7 +41,20 @@ defmodule Ritmica.Scheduling.Scope do
         do: Branch.visible_for_booking(query),
         else: query
 
-    query = from(b in query, where: b.id == ^id)
+    query =
+      from(b in query,
+        where: b.id == ^id,
+        left_join: profile in Ritmica.Organizations.OwnerSetup,
+        prefix: "public",
+        on: profile.organization_id == b.organization_id and not is_nil(profile.setup_owner_id),
+        left_join: org in Organization,
+        prefix: "public",
+        on: org.id == profile.organization_id,
+        select_merge: %{
+          schedule_mode: org.mode,
+          opening_hours: fragment("to_jsonb(?) -> 'opening_hours'", b)
+        }
+      )
 
     query =
       case mode do

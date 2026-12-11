@@ -185,21 +185,22 @@ defmodule Ritmica.Catalog.Service do
     )
   end
 
-  def apply_policy(branch, id) when is_integer(id) do
+  def apply_policy(branch, id, lock? \\ false)
+
+  def apply_policy(branch, id, lock?) when is_integer(id) do
     import Ecto.Query
 
-    policy =
-      Ritmica.Repo.one(
-        from(s in __MODULE__,
-          where: s.organization_id == ^branch.organization_id and s.id == ^id,
-          select: fragment("to_jsonb(?) -> 'booking_policy'", s)
-        )
+    query =
+      from(s in __MODULE__,
+        where: s.organization_id == ^branch.organization_id and s.id == ^id,
+        select: fragment("to_jsonb(?) -> 'booking_policy'", s)
       )
 
+    policy = Ritmica.Repo.one(if lock?, do: lock(query, "FOR SHARE"), else: query)
     Map.merge(branch, effective_policy(branch, %{booking_policy: policy}))
   end
 
-  def apply_policy(branch, _), do: branch
+  def apply_policy(branch, _, _), do: branch
 
   def effective_policy(branch, service),
     do:

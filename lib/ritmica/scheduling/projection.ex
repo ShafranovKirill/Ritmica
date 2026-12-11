@@ -20,6 +20,9 @@ defmodule Ritmica.Scheduling.Projection do
     field(:intervals, {:array, :map})
   end
 
+  def read(%{schedule_mode: mode} = branch, performer, day) when mode in [:pro, :master],
+    do: Calendar.free(branch, performer, day)
+
   def read(branch, performer_id, day) do
     keys = %{
       organization_id: branch.organization_id,
@@ -41,6 +44,9 @@ defmodule Ritmica.Scheduling.Projection do
   end
 
   def read_window(_, [], _), do: %{}
+
+  def read_window(%{schedule_mode: mode} = branch, performers, days) when mode in [:pro, :master],
+    do: Calendar.free_windows(branch, performers, days)
 
   def read_window(branch, performers, days) do
     keys = for performer <- Enum.sort(performers), day <- days, do: {performer, day}

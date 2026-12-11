@@ -12,7 +12,6 @@ defmodule Ritmica.Scheduling.BookingAllocation do
     Event,
     Occupancy,
     Offers,
-    OnlineHours,
     Projection,
     Session
   }
@@ -57,7 +56,11 @@ defmodule Ritmica.Scheduling.BookingAllocation do
   end
 
   defp create(scope, customer_id, request, context, original_id) do
-    branch = Service.apply_policy(context.branches[request.branch_id], request[:service_id])
+    service_id =
+      request[:service_id] ||
+        get_in(context, [:sessions, request[:session_id], Access.key(:service_id)])
+
+    branch = Service.apply_policy(context.branches[request.branch_id], service_id, true)
 
     with {:ok, quoted} <-
            OfferQuote.validate(context[:booking_form], request, context[:classic] == true),
@@ -80,7 +83,13 @@ defmodule Ritmica.Scheduling.BookingAllocation do
 
   @doc false
   def reserve_series_slot(%Membership{} = member, branch, %{service_id: _} = request, context) do
-    allocate(member, branch, request, nil, Map.put(context, :quoted, nil))
+    allocate(
+      member,
+      Service.apply_policy(branch, request.service_id, true),
+      request,
+      nil,
+      Map.put(context, :quoted, nil)
+    )
   end
 
   defp allocate(scope, branch, %{session_id: id} = request, customer_id, context) do
@@ -144,25 +153,19 @@ defmodule Ritmica.Scheduling.BookingAllocation do
 
       rules = Ritmica.Scheduling.Window.overlapping(branch, [offer.performer_id], span)
 
-      staff_exact =
-        match?(%Membership{}, scope) and
-          Calendar.in_booking_window?(request.starts_at, branch, context.now) and
-          Enum.any?(
-            rules,
-            &(&1.kind == :exact and DateTime.compare(&1.session_start, request.starts_at) == :eq)
-          )
-
       with true <-
              offer.performer_id in ids and
-               (staff_exact or
-                  allowed_start?(
-                    scope,
-                    branch,
-                    offer.performer_id,
-                    request.starts_at,
-                    context.now
-                  )) and
+               Ritmica.Scheduling.Window.allowed_start?(
+                 branch,
+                 offer.performer_id,
+                 offer.service_id,
+                 request.starts_at,
+                 context.now,
+                 rules,
+                 match?(%Membership{}, scope)
+               ) and
                Ritmica.Scheduling.Window.permits?(
+                 branch,
                  rules,
                  offer.service_id,
                  request.starts_at,
@@ -188,12 +191,6 @@ defmodule Ritmica.Scheduling.BookingAllocation do
       end
     end)
   end
-
-  defp allowed_start?(%Membership{}, branch, _, starts_at, now),
-    do: Calendar.allowed_start?(starts_at, branch, now)
-
-  defp allowed_start?(_, branch, performer, starts_at, now),
-    do: OnlineHours.public_start?(branch, performer, starts_at, now)
 
   defp verify_group_terms(nil, _, _, _), do: :ok
 

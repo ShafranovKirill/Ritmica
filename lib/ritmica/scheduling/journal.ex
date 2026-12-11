@@ -76,7 +76,7 @@ defmodule Ritmica.Scheduling.Journal do
 
   def free_windows(actor, org, branch_id, day, days, filters) when days in [1, 7] do
     with_storage(actor, org, fn opts, member ->
-      with {:ok, branch} <- Access.branch(member, branch_id, opts) do
+      with {:ok, branch} <- Scope.branch(member, org, branch_id, :read, opts) do
         ids = filters[:performer_ids] || List.wrap(filters[:performer_id])
 
         people =
@@ -229,6 +229,7 @@ defmodule Ritmica.Scheduling.Journal do
 
         query =
           Enum.reduce(filters, query, fn
+            {:category_id, id}, q -> by_category(q, id)
             {:days, _}, q -> q
             {:performer_ids, ids}, q -> from(s in q, where: s.performer_id in ^ids)
             {field, value}, q -> from(s in q, where: field(s, ^field) == ^value)
@@ -482,9 +483,10 @@ defmodule Ritmica.Scheduling.Journal do
   end
 
   defp validate_session_filters(filters) when is_map(filters) do
-    if Map.keys(filters) -- [:performer_id, :performer_ids, :service_id, :days] == [],
-      do: validate_filters(filters),
-      else: {:error, :invalid_filters}
+    if Map.keys(filters) -- [:performer_id, :performer_ids, :service_id, :category_id, :days] ==
+         [],
+       do: validate_filters(filters),
+       else: {:error, :invalid_filters}
   end
 
   defp validate_session_filters(_), do: {:error, :invalid_filters}
@@ -510,7 +512,8 @@ defmodule Ritmica.Scheduling.Journal do
         {:days, days} ->
           is_integer(days) and days in 1..366
 
-        {field, id} when field in [:performer_id, :service_id, :customer_id, :session_id] ->
+        {field, id}
+        when field in [:performer_id, :service_id, :category_id, :customer_id, :session_id] ->
           is_integer(id)
 
         _ ->
@@ -560,6 +563,9 @@ defmodule Ritmica.Scheduling.Journal do
       {:performer_ids, ids}, q ->
         from([b, s] in q, where: coalesce(s.performer_id, b.performer_id) in ^ids)
 
+      {:category_id, id}, q ->
+        by_category(q, id)
+
       {:payment_status, value}, q ->
         payment_filter(q, value)
 
@@ -574,6 +580,11 @@ defmodule Ritmica.Scheduling.Journal do
       {field, value}, q ->
         from(b in q, where: field(b, ^field) == ^value)
     end)
+  end
+
+  defp by_category(query, category) do
+    ids = from(s in Ritmica.Catalog.Service, where: s.category_id == ^category, select: s.id)
+    from(entry in query, where: entry.service_id in subquery(ids))
   end
 
   defp payment_filter(query, status) do
