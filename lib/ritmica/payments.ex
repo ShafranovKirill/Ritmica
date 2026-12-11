@@ -38,9 +38,17 @@ defmodule Ritmica.Payments do
 
   @doc false
   def hold(organization_id, bookings) do
-    if Enum.all?(bookings, &(&1.price_minor == 0)),
-      do: {:ok, false},
-      else: hold_priced(organization_id, bookings)
+    online =
+      Enum.filter(
+        bookings,
+        &(is_nil(&1.terms["payment_modes"]) or "online" in &1.terms["payment_modes"])
+      )
+
+    cond do
+      online == [] or Enum.all?(bookings, &(&1.price_minor == 0)) -> {:ok, false}
+      length(online) == length(bookings) -> hold_priced(organization_id, bookings)
+      true -> {:error, :mixed_payment_requirements}
+    end
   end
 
   defp hold_priced(organization_id, bookings) do
@@ -174,6 +182,13 @@ defmodule Ritmica.Payments do
                    bookings,
                    &(&1.status in [:confirmed, :completed] and not &1.payment_hold)
                  ),
+               true <-
+                 Enum.all?(bookings, fn b ->
+                   modes = b.terms["payment_modes"]
+
+                   is_nil(modes) or
+                     if(kind == :cash, do: "onsite" in modes, else: "online" in modes)
+                 end),
                :ok <- no_charge(bookings),
                {:ok, attempt} <-
                  new_attempt(

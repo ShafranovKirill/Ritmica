@@ -7,6 +7,11 @@ defmodule Ritmica.Organizations.Branch do
     field(:name, :string)
     field(:time_zone, :string)
     field(:address, :string)
+    field(:booking_visible, :boolean, load_in_query: false)
+    field(:media, {:array, :map}, load_in_query: false)
+    field(:landmarks, :string, load_in_query: false)
+    field(:directions, :string, load_in_query: false)
+    field(:map_url, :string, load_in_query: false)
     field(:phone, :string)
     field(:logo_data, :string, load_in_query: false)
     field(:description, :string, load_in_query: false)
@@ -32,12 +37,23 @@ defmodule Ritmica.Organizations.Branch do
       :name,
       :time_zone,
       :address,
+      :media,
+      :booking_visible,
+      :landmarks,
+      :directions,
+      :map_url,
       :phone,
       :logo_data,
       :description,
       :opening_hours | fields
     ])
     |> Ritmica.Customers.Phone.normalize_change()
+    |> Ritmica.Catalog.Gallery.prepare(:media)
+    |> validate_length(:landmarks, max: 2000)
+    |> validate_length(:directions, max: 4000)
+    |> validate_change(:map_url, fn _, url ->
+      if map_provider(url), do: [], else: [map_url: "unsupported map link"]
+    end)
     |> validate_length(:description, max: 30_000)
     |> validate_change(:logo_data, fn :logo_data, image ->
       if Ritmica.Catalog.Photo.valid_data_url?(image), do: [], else: [logo_data: "is invalid"]
@@ -69,6 +85,41 @@ defmodule Ritmica.Organizations.Branch do
         {:error, _} -> [time_zone: "must be an IANA time zone"]
       end
     end)
+  end
+
+  def map_provider(url) when is_binary(url) do
+    case URI.new(url) do
+      {:ok, %URI{scheme: "https", userinfo: nil, port: 443, host: host, path: path}} ->
+        cond do
+          host in ~w(yandex.ru yandex.com ya.ru) and String.starts_with?(path || "", "/maps/") ->
+            :yandex
+
+          host in ~w(www.google.com google.com) and String.starts_with?(path || "", "/maps") ->
+            :google
+
+          host in ~w(maps.google.com maps.app.goo.gl) ->
+            :google
+
+          host in ~w(2gis.ru 2gis.com go.2gis.com) ->
+            :two_gis
+
+          true ->
+            nil
+        end
+
+      _ ->
+        nil
+    end
+  end
+
+  def map_provider(_), do: nil
+
+  def visible_for_booking(query) do
+    import Ecto.Query
+
+    from(b in query,
+      where: fragment("coalesce((to_jsonb(?) ->> 'booking_visible')::boolean,true)", b)
+    )
   end
 
   @weekdays ~w(1 2 3 4 5 6 7)

@@ -15,14 +15,24 @@ defmodule Ritmica.Catalog.Category do
     timestamps(type: :utc_datetime_usec)
   end
 
-  def changeset(category, attrs) do
-    # Existing mixed categories are split separately after operator review.
-    fields = [:name, :color, :internal_description]
-    fields = if is_nil(category.id), do: [:format | fields], else: fields
+  def with_details(query) do
+    import Ecto.Query
 
+    from(c in query,
+      select_merge: %{
+        format: fragment("to_jsonb(?) ->> 'format'", c),
+        color: fragment("to_jsonb(?) ->> 'color'", c),
+        internal_description: fragment("to_jsonb(?) ->> 'internal_description'", c)
+      }
+    )
+  end
+
+  def changeset(category, attrs) do
     category
-    |> cast(attrs, fields)
+    |> cast(attrs, [:name, :format, :color, :internal_description])
     |> validate_inclusion(:format, ~w(individual group))
+    |> validate_format(:color, ~r/\A#[0-9a-fA-F]{6}\z/)
+    |> validate_length(:internal_description, max: 4000)
     |> update_change(:name, &String.trim/1)
     |> validate_required(:name)
     |> validate_length(:name, max: 160)

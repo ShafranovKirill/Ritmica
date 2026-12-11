@@ -36,6 +36,11 @@ defmodule Ritmica.Scheduling.Scope do
         _ -> from(b in Branch, where: b.organization_id == ^organization_id)
       end
 
+    query =
+      if scope in [:public, :classic, :guest] or match?({:customer, _}, scope),
+        do: Branch.visible_for_booking(query),
+        else: query
+
     query = from(b in query, where: b.id == ^id)
 
     query =

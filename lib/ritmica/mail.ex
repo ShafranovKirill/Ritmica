@@ -217,6 +217,19 @@ defmodule Ritmica.Mail do
   defp current?(%SystemDelivery{system_purpose: "challenge", system_key: id}),
     do: EmailChallenges.current?(id)
 
+  defp current?(%SystemDelivery{
+         email_guard: %{
+           "certificate_customer" => customer,
+           "organization_id" => org,
+           "version" => version
+         }
+       }) do
+    match?(
+      %{version: ^version},
+      Ritmica.EmailContacts.for_booking(%{organization_id: org, customer_id: customer})
+    )
+  end
+
   defp current?(%SystemDelivery{email_guard: %{"invitation_id" => _} = guard}),
     do: EmailIdentity.invitation_current?(guard)
 

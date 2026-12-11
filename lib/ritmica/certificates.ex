@@ -31,9 +31,10 @@ defmodule Ritmica.Certificates do
                      nominal_minor: nominal,
                      available_minor: nominal,
                      currency: currency,
-                     policy: policy
+                     policy: certificate_brand(org, policy)
                    }),
                  {:ok, _} <- entry(card, nil, actor, "issue", nominal),
+                 :ok <- notify_recipient(card),
                  do: {:ok, [card.id]}
           end,
           &{:ok, &1}
@@ -47,6 +48,62 @@ defmodule Ritmica.Certificates do
         error -> error
       end
     end)
+  end
+
+  defp certificate_brand(org, policy) do
+    case Repo.get(Ritmica.Organizations.OwnerSetup, org, prefix: "public") do
+      %{logo_url: logo} ->
+        if Ritmica.Catalog.Photo.valid_data_url?(logo),
+          do: Map.put(policy, "logo", logo),
+          else: policy
+
+      _ ->
+        policy
+    end
+  end
+
+  defp notify_recipient(card) do
+    if Ritmica.Organizations.OwnerSetup.managed?(card.organization_id) and
+         Ritmica.Mail.Crypto.configured?() do
+      case Ritmica.EmailContacts.for_booking(card) do
+        %{address: address, version: version} ->
+          subject = "Подарочный сертификат №#{card.id}"
+
+          amount =
+            "#{div(card.nominal_minor, 100)},#{String.pad_leading(to_string(rem(card.nominal_minor, 100)), 2, "0")} #{card.currency}"
+
+          text = "#{subject} на сумму #{amount}."
+
+          logo =
+            if card.policy["logo"],
+              do: ~s(<img alt="Логотип" src="#{card.policy["logo"]}">),
+              else: ""
+
+          guard = %{
+            organization_id: card.organization_id,
+            certificate_customer: card.customer_id,
+            version: version
+          }
+
+          with {:ok, _} <-
+                 Ritmica.Mail.enqueue(
+                   "certificate",
+                   "#{card.organization_id}:#{card.id}",
+                   address,
+                   subject,
+                   text,
+                   logo <> "<p>" <> text <> "</p>",
+                   guard: guard,
+                   expires_at: DateTime.add(DateTime.utc_now(), 24, :hour)
+                 ),
+               do: :ok
+
+        _ ->
+          :ok
+      end
+    else
+      :ok
+    end
   end
 
   def preview_policy(actor, org, attrs) do

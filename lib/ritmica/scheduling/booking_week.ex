@@ -20,6 +20,7 @@ defmodule Ritmica.Scheduling.BookingWeek do
         now \\ DateTime.utc_now()
       ) do
     with {:ok, branch} <- Scope.branch(:public, org, branch_id) do
+      branch = Ritmica.Catalog.Service.apply_policy(branch, service)
       today = Calendar.local_date(now, branch)
       last = Date.add(today, branch.booking_horizon_days)
       first = week || today

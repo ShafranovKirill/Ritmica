@@ -56,13 +56,30 @@ defmodule Ritmica.OwnerSetupTest do
       if @mode == "pro" do
         assert branches == []
 
+        assert {:error, changes} =
+                 Organizations.create_branch(owner, org, %{name: "Без адреса", time_zone: "UTC"})
+
+        assert changes.errors[:address]
+
+        assert {:error, changes} =
+                 Ritmica.Catalog.create_service(owner, org, %{
+                   name: "Без категории",
+                   duration_minutes: 20
+                 })
+
+        assert changes.errors[:category_id]
+
         assert {:ok, %{default: true}} =
                  Organizations.create_branch(owner, org, %{
                    name: "Филиал",
+                   address: "Адрес филиала",
                    time_zone: "Europe/Moscow"
                  })
       else
         assert [%{default: true}] = branches
+
+        assert {:error, :mode_restricted} =
+                 Ritmica.Catalog.create_performer(owner, org, %{name: "Второй мастер"})
 
         assert [%{account_id: ^owner}] =
                  Repo.all(Ritmica.Catalog.Performer,

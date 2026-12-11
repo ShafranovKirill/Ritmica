@@ -172,6 +172,7 @@ defmodule Ritmica.BenefitTypes do
       end
 
     %{
+      benefit_type_id: type.id,
       visits: terms["visits"],
       service_id: terms["service_id"],
       expires_at: expiry,

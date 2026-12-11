@@ -329,7 +329,9 @@ defmodule Ritmica.Organizations do
          :ok <- branch_setup_allowed(organization, first?),
          {:ok, branch} <-
            Repo.insert(
-             Branch.changeset(%Branch{organization_id: organization_id, default: first?}, attrs)
+             %Branch{organization_id: organization_id, default: first?}
+             |> Branch.changeset(attrs)
+             |> require_branch_address(organization)
            ),
          {:ok, _} <- SiteAddresses.ensure_branch_path(organization_id, branch.id, branch.name),
          {:ok, _} <-
@@ -337,6 +339,14 @@ defmodule Ritmica.Organizations do
       {:ok, branch}
     end
   end
+
+  defp require_branch_address(changeset, %{mode: :pro, id: org}) do
+    if Ritmica.Organizations.OwnerSetup.managed?(org),
+      do: Ecto.Changeset.validate_required(changeset, :address),
+      else: changeset
+  end
+
+  defp require_branch_address(changeset, _), do: changeset
 
   defp branch_setup_allowed(org, first?) do
     case Repo.get(Ritmica.Organizations.OwnerSetup, org.id, prefix: "public") do
@@ -362,7 +372,9 @@ defmodule Ritmica.Organizations do
         )
 
       with {:ok, branch} <- Access.found(Repo.one(query, prefix: prefix)),
-           changeset = Branch.changeset(branch, attrs),
+           changeset =
+             Branch.changeset(branch, attrs)
+             |> require_branch_address(Repo.get!(Organization, organization_id, prefix: "public")),
            {:ok, branch} <- Repo.update(changeset),
            :ok <- update_profile_path(actor, branch, attrs, prefix),
            :ok <- invalidate_branch_zone(changeset, branch),
@@ -402,6 +414,12 @@ defmodule Ritmica.Organizations do
     from(b in Access.branches(membership),
       where: b.id == ^branch_id,
       select_merge: %{
+        booking_visible:
+          fragment("coalesce((to_jsonb(?) ->> 'booking_visible')::boolean,true)", b),
+        media: fragment("coalesce(to_jsonb(?) -> 'media','[]'::jsonb)", b),
+        landmarks: fragment("to_jsonb(?) ->> 'landmarks'", b),
+        directions: fragment("to_jsonb(?) ->> 'directions'", b),
+        map_url: fragment("to_jsonb(?) ->> 'map_url'", b),
         logo_data: b.logo_data,
         description: b.description,
         opening_hours: fragment("to_jsonb(?) -> 'opening_hours'", b)

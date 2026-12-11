@@ -762,7 +762,14 @@ defmodule Ritmica.Identity do
     end
   end
 
-  defp can_invite(actor, organization_id, _), do: owner_permission(actor, organization_id)
+  defp can_invite(actor, organization_id, _) do
+    with :ok <- owner_permission(actor, organization_id) do
+      if Repo.get!(Organization, organization_id).mode == :master and
+           Organizations.OwnerSetup.managed?(organization_id),
+         do: {:error, :mode_restricted},
+         else: :ok
+    end
+  end
 
   defp owner_permission(actor, organization_id) do
     with {:ok, _} <- Access.authorize(actor, organization_id, :manage), do: :ok

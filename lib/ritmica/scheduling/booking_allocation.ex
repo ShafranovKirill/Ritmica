@@ -57,7 +57,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
   end
 
   defp create(scope, customer_id, request, context, original_id) do
-    branch = context.branches[request.branch_id]
+    branch = Service.apply_policy(context.branches[request.branch_id], request[:service_id])
 
     with {:ok, quoted} <-
            OfferQuote.validate(context[:booking_form], request, context[:classic] == true),
@@ -223,7 +223,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
   end
 
   defp insert_booking(scope, branch, request, customer_id, original_id, terms, context) do
-    service = Repo.get!(Service, terms.offer.service_id)
+    service = Repo.get!(Service.with_terms(Service), terms.offer.service_id)
 
     with :ok <- validate_trial(request, service) do
       insert_visit(scope, branch, request, customer_id, original_id, terms, context, service)
@@ -251,12 +251,21 @@ defmodule Ritmica.Scheduling.BookingAllocation do
       snapshot
       |> Map.merge(
         Map.take(service, [
+          :active_pass_only,
+          :payment_modes,
           :receipt_name,
           :reminder_interval,
           :auto_redeem,
           :pass_required,
           :prepayment_required
         ])
+      )
+      |> Map.put(:pass_type_ids, Service.allowed_pass_types(service))
+      |> Map.put(
+        :prepayment_required,
+        service.prepayment_required ||
+          (is_list(service.payment_modes) and "online" in service.payment_modes and
+             "onsite" not in service.payment_modes)
       )
       |> Map.merge(Map.take(request, [:trial_price_minor]))
       |> Map.put(
@@ -294,6 +303,9 @@ defmodule Ritmica.Scheduling.BookingAllocation do
 
     {price, discount} =
       cond do
+        service.active_pass_only ->
+          {0, nil}
+
         Map.has_key?(request, :trial_price_minor) ->
           {request.trial_price_minor, nil}
 
@@ -343,7 +355,11 @@ defmodule Ritmica.Scheduling.BookingAllocation do
     end
   end
 
-  defp fund(_, :none, _, original_id) when is_integer(original_id), do: {:ok, false}
+  defp fund(bookings, :none, scope, original_id) when is_integer(original_id) do
+    if Enum.any?(bookings, & &1.terms["active_pass_only"]),
+      do: fund(bookings, :none, scope, nil),
+      else: {:ok, false}
+  end
 
   defp fund(bookings, funding, scope, _) when funding in [:none, :public_checkout] do
     Enum.reduce_while(bookings, {:ok, []}, fn booking, {:ok, remaining} ->
@@ -354,11 +370,22 @@ defmodule Ritmica.Scheduling.BookingAllocation do
       pass = auto && Enum.find(Passes.candidates(booking), &(&1.available >= booking.seats))
 
       cond do
-        pass ->
+        booking.terms["active_pass_only"] ->
+          if scope != :guest and
+               Ritmica.Blocks.enabled?(booking.organization_id, :passes_and_gift_cards) and
+               Passes.candidates(booking) != [],
+             do: {:cont, {:ok, remaining}},
+             else: {:halt, {:error, :pass_required}}
+
+        pass &&
+            (is_nil(booking.terms["payment_modes"]) or "pass" in booking.terms["payment_modes"]) ->
           case Passes.reserve(pass.id, [booking]) do
             :ok -> {:cont, {:ok, remaining}}
             error -> {:halt, error}
           end
+
+        booking.terms["payment_modes"] == ["pass"] ->
+          {:halt, {:error, :pass_required}}
 
         funding == :public_checkout && booking.terms["pass_required"] ->
           {:halt, {:error, :pass_required}}
@@ -394,7 +421,13 @@ defmodule Ritmica.Scheduling.BookingAllocation do
   end
 
   defp fund(bookings, {:pass, id}, _, _) do
-    with :ok <- Passes.reserve(id, bookings), do: {:ok, false}
+    reserve = fn -> with :ok <- Passes.reserve(id, bookings), do: {:ok, false} end
+
+    if Enum.any?(bookings, &(&1.terms["payment_modes"] || &1.terms["active_pass_only"])) do
+      Ritmica.Blocks.with_enabled(hd(bookings).organization_id, :passes_and_gift_cards, reserve)
+    else
+      reserve.()
+    end
   end
 
   defp record_created(bookings, true, _) do

@@ -10,9 +10,16 @@ defmodule Ritmica.Catalog do
 
   def create_performer(actor, organization_id, attrs) do
     save(actor, organization_id, :performer, fn opts ->
-      %Performer{organization_id: organization_id}
-      |> Performer.changeset(attrs)
-      |> Repo.insert(opts)
+      with {:ok, org} <- Ritmica.Organizations.lock(organization_id) do
+        if org.mode == :master and Ritmica.Organizations.OwnerSetup.managed?(org.id) and
+             Repo.exists?(from(p in Performer, where: p.organization_id == ^org.id), opts) do
+          {:error, :mode_restricted}
+        else
+          %Performer{organization_id: organization_id}
+          |> Performer.changeset(attrs)
+          |> Repo.insert(opts)
+        end
+      end
     end)
   end
 
@@ -48,6 +55,7 @@ defmodule Ritmica.Catalog do
     save(actor, organization_id, :category, fn opts ->
       %Category{organization_id: organization_id}
       |> Category.changeset(attrs)
+      |> category_default(organization_id)
       |> Repo.insert(opts)
     end)
   end
@@ -57,7 +65,10 @@ defmodule Ritmica.Catalog do
       with {:ok, category} <- lock_record(Category, organization_id, category_id, opts),
            :ok <- network_owned(category),
            :ok <- Repo.check_revision(category, expected) do
-        category |> Category.changeset(attrs) |> Repo.update()
+        changeset = Category.changeset(category, attrs) |> category_default(organization_id)
+
+        with :ok <- category_scope(changeset, organization_id, nil, opts),
+             do: Repo.update(changeset)
       end
     end)
   end
@@ -199,9 +210,10 @@ defmodule Ritmica.Catalog do
       with {:ok, _} <- Assignments.lock_branch(member, branch),
            {:ok, record} <- branch_item(schema, org, branch, id),
            :ok <- Repo.check_revision(if(id, do: record), expected),
-           changeset <- schema.changeset(record, attrs),
+           changeset <- schema.changeset(record, attrs) |> category_default(org),
            :ok <- category_scope(changeset, org, branch),
            {:ok, item} <- Repo.insert_or_update(changeset),
+           {:ok, item} <- save_pass_types(changeset, item, []),
            :ok <- assign_new_service(actor, item, id, branch),
            :ok <- first_owner_performer(member, item, id, branch),
            {:ok, _} <-
@@ -228,15 +240,62 @@ defmodule Ritmica.Catalog do
     end
   end
 
+  defp category_default(%{data: %Category{id: nil}} = changes, org) do
+    if Ritmica.Organizations.OwnerSetup.managed?(org) and is_nil(get_field(changes, :format)),
+      do: put_change(changes, :format, "individual"),
+      else: changes
+  end
+
+  defp category_default(%{data: %Category{}} = changes, org) do
+    if changed?(changes, :format) and Ritmica.Organizations.OwnerSetup.managed?(org),
+      do: validate_required(changes, :format),
+      else: changes
+  end
+
+  defp category_default(changes, _), do: changes
+
   defp category_scope(changeset, org, branch, opts \\ [])
 
   defp category_scope(%{data: %Service{}, valid?: true} = changeset, org, branch, opts) do
-    validate_category_scope(get_field(changeset, :category_id), changeset, org, branch, opts)
+    modes = get_change(changeset, :payment_modes) || []
+
+    cond do
+      "online" in modes and not Ritmica.Blocks.enabled?(org, :payments) ->
+        {:error, :block_disabled}
+
+      ("pass" in modes or get_change(changeset, :pass_type_ids) not in [nil, []] or
+         get_change(changeset, :active_pass_only) == true) and
+          not Ritmica.Blocks.enabled?(org, :passes_and_gift_cards) ->
+        {:error, :block_disabled}
+
+      get_field(changeset, :active_pass_only) == true and
+          get_field(changeset, :service_type) != "group" ->
+        {:error, add_error(changeset, :active_pass_only, "requires a group service")}
+
+      true ->
+        validate_category_scope(get_field(changeset, :category_id), changeset, org, branch, opts)
+    end
+  end
+
+  defp category_scope(%{data: %Category{id: id}} = changeset, org, _, opts) when is_integer(id) do
+    if changed?(changeset, :format) and
+         Repo.exists?(
+           from(s in Service, where: s.organization_id == ^org and s.category_id == ^id),
+           opts
+         ) do
+      {:error, add_error(changeset, :format, "cannot change while services use this category")}
+    else
+      :ok
+    end
   end
 
   defp category_scope(_, _, _, _), do: :ok
 
-  defp validate_category_scope(nil, _, _, _, _), do: :ok
+  defp validate_category_scope(nil, changeset, org, _, _) do
+    if Ritmica.Organizations.OwnerSetup.managed?(org),
+      do: {:error, add_error(changeset, :category_id, "is required")},
+      else: :ok
+  end
 
   defp validate_category_scope(category, changeset, org, branch, opts) do
     # Older studio versions are readable while a migration is pending.
@@ -298,6 +357,7 @@ defmodule Ritmica.Catalog do
       where: c.organization_id == ^org and is_nil(c.owner_branch_id),
       order_by: [asc_nulls_last: c.position, asc: c.id]
     )
+    |> Category.with_details()
   end
 
   def list_services(actor, organization_id, opts \\ []) do
@@ -313,7 +373,11 @@ defmodule Ritmica.Catalog do
           do: from(s in query, select_merge: %{photo_data: s.photo_data}),
           else: query
 
-      {:ok, Repo.all(query)}
+      {:ok,
+       Enum.map(
+         Repo.all(Service.with_details(query)),
+         &%{&1 | pass_type_ids: Service.allowed_pass_types(&1)}
+       )}
     end)
   end
 
@@ -353,7 +417,10 @@ defmodule Ritmica.Catalog do
         Repo.one(
           from(p in Performer,
             where: p.organization_id == ^org and p.id == ^id,
-            select_merge: %{photo_data: p.photo_data}
+            select_merge: %{
+              photo_data: p.photo_data,
+              schedule_color: fragment("to_jsonb(?) ->> 'schedule_color'", p)
+            }
           )
         )
       )
@@ -362,7 +429,12 @@ defmodule Ritmica.Catalog do
 
   def list_performers(actor, organization_id, opts \\ []) do
     Access.run(actor, organization_id, :manage, fn _ ->
-      query = from(p in Performer, where: p.organization_id == ^organization_id, order_by: p.id)
+      query =
+        from(p in Performer,
+          where: p.organization_id == ^organization_id,
+          order_by: p.id,
+          select_merge: %{schedule_color: fragment("to_jsonb(?) ->> 'schedule_color'", p)}
+        )
 
       query =
         if opts[:include_dismissed], do: query, else: where(query, [p], is_nil(p.dismissed_at))
@@ -390,6 +462,7 @@ defmodule Ritmica.Catalog do
              order_by: [s.name, s.id],
              select_merge: %{photo_data: s.photo_data, branch_visible: a.visible}
            )
+           |> Service.with_details()
          )}
       end
     end)
@@ -405,6 +478,7 @@ defmodule Ritmica.Catalog do
              join: a in "performer_branches",
              on: a.performer_id == p.id and a.organization_id == p.organization_id,
              where: a.branch_id == ^branch.id and a.active == true,
+             select_merge: %{schedule_color: fragment("to_jsonb(?) ->> 'schedule_color'", p)},
              order_by: p.name
            )
          )}
@@ -417,7 +491,8 @@ defmodule Ritmica.Catalog do
       changeset = Service.changeset(%Service{organization_id: organization_id}, attrs)
 
       with :ok <- category_scope(changeset, organization_id, nil, opts),
-           do: Repo.insert(changeset, opts)
+           {:ok, service} <- Repo.insert(changeset, opts),
+           do: save_pass_types(changeset, service, opts)
     end)
   end
 
@@ -429,10 +504,59 @@ defmodule Ritmica.Catalog do
         changeset = Service.changeset(service, attrs)
 
         with :ok <- category_scope(changeset, organization_id, nil, opts),
-             do: Repo.update(changeset)
+             {:ok, service} <- Repo.update(changeset),
+             do: save_pass_types(changeset, service, opts)
       end
     end)
   end
+
+  defp save_pass_types(changeset, %Service{} = service, opts) do
+    case fetch_change(changeset, :pass_type_ids) do
+      {:ok, ids} when is_list(ids) ->
+        org = service.organization_id
+
+        query =
+          from(t in Ritmica.BenefitTypes.Type,
+            where: t.organization_id == ^org and t.kind == :pass and t.id in ^ids,
+            select: t.id,
+            lock: "FOR SHARE"
+          )
+
+        query =
+          if service.owner_branch_id,
+            do: Ritmica.Catalog.BranchScope.visible(query, service.owner_branch_id),
+            else: from(t in query, where: is_nil(t.owner_branch_id))
+
+        if Enum.sort(ids) == Enum.sort(Repo.all(query, opts)) and
+             (ids == [] or service.active_pass_only == true or
+                "pass" in (service.payment_modes || [])) do
+          Repo.delete_all(
+            from(t in "service_pass_types",
+              where: t.organization_id == ^org and t.service_id == ^service.id
+            ),
+            opts
+          )
+
+          Repo.insert_all(
+            "service_pass_types",
+            Enum.map(ids, &%{organization_id: org, service_id: service.id, benefit_type_id: &1}),
+            opts
+          )
+
+          {:ok, service}
+        else
+          {:error, add_error(changeset, :pass_type_ids, "invalid pass selection")}
+        end
+
+      :error ->
+        {:ok, service}
+
+      _ ->
+        {:error, add_error(changeset, :pass_type_ids, "is invalid")}
+    end
+  end
+
+  defp save_pass_types(_, record, _), do: {:ok, record}
 
   def put_offering(actor, org, branch, performer, service, attrs)
       when is_integer(branch) and is_integer(performer) and is_integer(service) do
@@ -641,7 +765,12 @@ defmodule Ritmica.Catalog do
     prefix = Repo.organization_prefix() || "public"
 
     active_offers =
-      from(offer in Offering, as: :offering, where: ^Assignments.available(:offering))
+      from(offer in Offering,
+        as: :offering,
+        where: ^Assignments.available(:offering),
+        join: b in subquery(Branch.visible_for_booking(Branch)),
+        on: b.id == offer.branch_id and b.organization_id == offer.organization_id
+      )
       |> put_query_prefix(prefix)
 
     query =
@@ -676,35 +805,62 @@ defmodule Ritmica.Catalog do
           map(o, [:slug, :name]),
           %{
             branch:
-              map(branch, [
-                :id,
-                :name,
-                :time_zone,
-                :address,
-                :booking_horizon_days,
-                :cancellation_notice_minutes
-              ]),
+              merge(
+                map(branch, [
+                  :id,
+                  :name,
+                  :time_zone,
+                  :address,
+                  :booking_horizon_days,
+                  :cancellation_notice_minutes
+                ]),
+                %{
+                  landmarks: fragment("to_jsonb(?) ->> 'landmarks'", branch),
+                  directions: fragment("to_jsonb(?) ->> 'directions'", branch),
+                  map_url: fragment("to_jsonb(?) ->> 'map_url'", branch),
+                  media: fragment("to_jsonb(?) -> 'media'", branch),
+                  description: branch.description
+                }
+              ),
             category: map(category, [:id, :name]),
             service:
-              map(service, [
-                :id,
-                :name,
-                :public_description,
-                :public_name_en,
-                :public_name,
-                :public_description_html,
-                :price_min_minor,
-                :price_max_minor,
-                :trial_enabled,
-                :trial_price_minor,
-                :service_type,
-                :capacity,
-                :pass_required,
-                :prepayment_required,
-                :duration_minutes,
-                :buffer_before_minutes,
-                :buffer_after_minutes
-              ]),
+              merge(
+                map(service, [
+                  :id,
+                  :name,
+                  :public_description,
+                  :public_name_en,
+                  :public_name,
+                  :public_description_html,
+                  :price_min_minor,
+                  :price_max_minor,
+                  :trial_enabled,
+                  :trial_price_minor,
+                  :service_type,
+                  :capacity,
+                  :pass_required,
+                  :prepayment_required,
+                  :duration_minutes,
+                  :buffer_before_minutes,
+                  :buffer_after_minutes
+                ]),
+                %{
+                  preparation: fragment("to_jsonb(?) ->> 'preparation'", service),
+                  payment_modes: fragment("to_jsonb(?) -> 'payment_modes'", service),
+                  active_pass_only:
+                    fragment(
+                      "coalesce((to_jsonb(?) ->> 'active_pass_only')::boolean,false)",
+                      service
+                    ),
+                  gallery:
+                    fragment(
+                      "coalesce(nullif(to_jsonb(?) -> 'gallery','[]'::jsonb),CASE WHEN ? IS NOT NULL THEN jsonb_build_array(jsonb_build_object('id','legacy','data',?)) ELSE '[]'::jsonb END)",
+                      service,
+                      service.photo_data,
+                      service.photo_data
+                    )
+                }
+              ),
             performer:
               map(performer, [:id, :name, :public_description, :specialization, :position]),
             duration_minutes: coalesce(offer.duration_minutes, service.duration_minutes),
@@ -808,9 +964,16 @@ defmodule Ritmica.Catalog do
       )
 
     query =
-      if schema == Service,
-        do: from(s in query, select_merge: %{photo_data: s.photo_data}),
-        else: query
+      case schema do
+        Service ->
+          from(s in query, select_merge: %{photo_data: s.photo_data}) |> Service.with_details()
+
+        Category ->
+          Category.with_details(query)
+
+        _ ->
+          query
+      end
 
     Access.found(Repo.one(query, opts))
   end

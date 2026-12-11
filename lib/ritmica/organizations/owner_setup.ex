@@ -23,6 +23,13 @@ defmodule Ritmica.Organizations.OwnerSetup do
     field(:setup_fingerprint, :binary, redact: true)
   end
 
+  def managed?(org),
+    do:
+      Repo.exists?(
+        from(p in __MODULE__, where: p.organization_id == ^org and not is_nil(p.setup_owner_id)),
+        prefix: "public"
+      )
+
   def provision(actor, key, attrs, password)
       when is_binary(key) and byte_size(key) in 1..120 and is_map(attrs) and is_binary(password) do
     Access.run_operator(actor, fn ->
@@ -57,6 +64,33 @@ defmodule Ritmica.Organizations.OwnerSetup do
   def provision(_, _, _, _), do: {:error, :invalid_draft}
 
   def get(actor, org), do: with_owner(actor, org, fn profile -> {:ok, profile} end)
+
+  def update_profile(actor, org, revision, attrs) do
+    Access.run_locked(actor, org, :manage, "FOR NO KEY UPDATE", fn member ->
+      with true <- member.role == :owner,
+           %__MODULE__{} = p <- Repo.get(__MODULE__, org, prefix: "public") do
+        cond do
+          p.setup_revision != revision ->
+            {:error, {:stale, p.setup_revision}}
+
+          p.setup_step in [:mode, :profile] ->
+            {:error, :setup_incomplete}
+
+          true ->
+            with {:ok, saved} <-
+                   p
+                   |> profile_changeset(attrs)
+                   |> put_change(:setup_revision, revision + 1)
+                   |> Repo.update(),
+                 {:ok, _} <- Organizations.update_name(actor, org, %{name: saved.name}),
+                 {:ok, _} <- Audit.record(actor, org, "organization.profile_updated", org),
+                 do: {:ok, saved}
+        end
+      else
+        _ -> {:error, :forbidden}
+      end
+    end)
+  end
 
   def progress(actor, org) do
     with_owner(actor, org, fn profile ->
@@ -149,7 +183,7 @@ defmodule Ritmica.Organizations.OwnerSetup do
     with_owner(actor, org, fn p ->
       organization = Repo.get!(Organization, org)
       changes = profile_changeset(p, attrs)
-      fields = [:name, :country, :owner_kind, :director, :phone, :email, :tax_id, :logo_url]
+      fields = [:name, :country, :owner_kind, :director, :phone, :email, :tax_id, :logo_data]
       # Hash the submitted fields independently of the stored profile for exact replay.
       hash =
         Organizations.fingerprint(
@@ -184,7 +218,8 @@ defmodule Ritmica.Organizations.OwnerSetup do
   defp profile_changeset(p, attrs) do
     changes =
       p
-      |> cast(attrs, [:name, :country, :owner_kind, :director, :email, :phone, :tax_id, :logo_url])
+      |> cast(attrs, [:name, :country, :owner_kind, :director, :email, :phone, :tax_id])
+      |> profile_logo(Map.get(attrs, "logo_data", Map.get(attrs, :logo_data, :keep)))
       |> validate_required([:name, :owner_kind])
       |> validate_length(:name, max: 160)
       |> validate_inclusion(:owner_kind, ~w(individual self_employed sole_trader legal_entity))
@@ -193,6 +228,16 @@ defmodule Ritmica.Organizations.OwnerSetup do
     if get_field(changes, :owner_kind) == "legal_entity",
       do: changes |> validate_required(:tax_id) |> validate_format(:tax_id, ~r/\A[0-9]{10}\z/),
       else: changes
+  end
+
+  defp profile_logo(changes, :keep), do: changes
+  defp profile_logo(changes, nil), do: put_change(changes, :logo_url, nil)
+
+  defp profile_logo(changes, bytes) do
+    case Ritmica.Publication.Media.catalog_photo(bytes) do
+      {:ok, image} -> put_change(changes, :logo_url, image)
+      _ -> add_error(changes, :logo_url, "invalid image or larger than 5 MB")
+    end
   end
 
   defp workspace(:pro, _, _, _, _), do: :ok

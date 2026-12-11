@@ -22,11 +22,12 @@ defmodule RitmicaWeb.AddressField do
   @impl true
   def render(assigns) do
     ~H"""
-    <div id={@id} phx-hook="AddressField">
+    <div id={@id} phx-hook="AddressField" data-pending={gettext("Определяем часовой пояс…")} data-manual={gettext("Уточните часовой пояс вручную.")}>
       <AdminFields.field name={@name} label={gettext("Адрес")} value={@value} maxlength="255" error={@error} />
       <SaladUI.Button.button :if={@configured} type="button" class="work-button work-outline" phx-click="suggest" phx-target={@myself}>{gettext("Найти адрес")}</SaladUI.Button.button>
       <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
-      <ul :if={@choices != []}>
+      <span data-zone-status role="status" class="work-hint" phx-update="ignore" id={@id <> "-zone-status"}></span>
+      <ul :if={@choices != []} data-query={@value}>
         <li :for={address <- @choices}><SaladUI.Button.button type="button" class="work-button work-outline" data-address-choice={address}>{address}</SaladUI.Button.button></li>
       </ul>
     </div>
@@ -53,6 +54,18 @@ defmodule RitmicaWeb.AddressField do
            notice: gettext("Подсказки недоступны. Введите адрес вручную.")
          )}
     end
+  end
+
+  def handle_event("resolve-zone", %{"address" => selected}, socket) do
+    a = socket.assigns
+
+    result =
+      with {:ok, %{account_id: actor}} <- Workplace.authenticate(a.token, a.purpose),
+           {:ok, {:suggested, zone}} <-
+             PlatformIntegrations.resolve_address_zone(actor, a.org, selected, selected, nil),
+           do: zone
+
+    {:reply, %{zone: if(is_binary(result), do: result)}, socket}
   end
 
   defp allowed(actor, nil), do: Access.operator(actor)

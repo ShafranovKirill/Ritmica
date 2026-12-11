@@ -215,14 +215,58 @@ if (csrf) {
       },
       AddressField: {
         mounted() {
+          const form = this.el.closest("form");
+          const status = () => this.el.querySelector("[data-zone-status]");
+          let manual = false;
+          let generation = 0;
+          this.onFormChange = event => {
+            if (event.target.name === "time_zone" && !this.applyingZone) {
+              manual = true;
+              generation++;
+              status().textContent = "";
+            }
+          };
+          this.onZoneClick = event => {
+            if (event.target.closest('[data-field-name="time_zone"] [role=option]')) {
+              manual = true;
+              generation++;
+              status().textContent = "";
+            }
+          };
+          this.form = form;
+          form?.addEventListener("click", this.onZoneClick);
+          form?.addEventListener("change", this.onFormChange);
+          this.el.addEventListener("input", () => {
+            generation++;
+            status().textContent = "";
+          });
           this.el.addEventListener("click", event => {
             const option = event.target.closest("[data-address-choice]");
-            if (!option) return;
             const input = this.el.querySelector("input");
-            input.value = option.dataset.addressChoice;
+            if (!option || input.value !== option.closest("[data-query]").dataset.query) return;
+            const address = option.dataset.addressChoice;
+            input.value = address;
             input.dispatchEvent(new Event("input", {bubbles: true}));
             input.focus();
+            if (manual || !form?.querySelector('[name="time_zone"]')) return;
+            const request = ++generation;
+            status().textContent = this.el.dataset.pending;
+            this.pushEventTo(this.el, "resolve-zone", {address}, reply => {
+              if (generation !== request || input.value !== address || !this.el.isConnected) return;
+              const radio = [...form.querySelectorAll('[name="time_zone"]')].find(item => item.value === reply.zone);
+              status().textContent = radio ? "" : this.el.dataset.manual;
+              if (radio) {
+                this.applyingZone = true;
+                radio.checked = true;
+                radio.dispatchEvent(new Event("change", {bubbles:true}));
+                this.applyingZone = false;
+              }
+            });
           });
+        },
+        destroyed() {
+          this.form?.removeEventListener("change", this.onFormChange);
+          this.form?.removeEventListener("click", this.onZoneClick);
         }
       },
       AdminForms: adminForms,

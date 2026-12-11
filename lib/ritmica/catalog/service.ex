@@ -29,6 +29,13 @@ defmodule Ritmica.Catalog.Service do
     field(:prepayment_required, :boolean, default: false)
     field(:pass_required, :boolean, default: false)
     field(:auto_redeem, :boolean, default: false)
+    field(:preparation, :string, load_in_query: false)
+    field(:schedule_color, :string, load_in_query: false)
+    field(:active_pass_only, :boolean, load_in_query: false)
+    field(:pass_type_ids, {:array, :id}, virtual: true)
+    field(:payment_modes, {:array, :string}, load_in_query: false)
+    field(:booking_policy, :map, load_in_query: false)
+    field(:gallery, {:array, :map}, load_in_query: false)
     field(:receipt_name, :string)
     field(:reminder_interval, :string)
     field(:photo_data, :string, load_in_query: false)
@@ -41,6 +48,13 @@ defmodule Ritmica.Catalog.Service do
   def changeset(service, attrs) do
     service
     |> cast(attrs, [
+      :pass_type_ids,
+      :preparation,
+      :schedule_color,
+      :active_pass_only,
+      :payment_modes,
+      :booking_policy,
+      :gallery,
       :category_id,
       :name,
       :public_description,
@@ -87,6 +101,23 @@ defmodule Ritmica.Catalog.Service do
     |> validate_inclusion(:reminder_interval, @reminders)
     |> validate_inclusion(:service_type, ["individual", "group"])
     |> validate_settings()
+    |> validate_length(:preparation, max: 4000)
+    |> validate_format(:schedule_color, ~r/\A#[0-9a-fA-F]{6}\z/)
+    |> validate_subset(:payment_modes, ~w(online onsite pass))
+    |> validate_length(:payment_modes, min: 1)
+    |> validate_change(:booking_policy, fn _, policy ->
+      if Enum.all?(policy, fn
+           {"booking_step_minutes", n} ->
+             is_integer(n) and n in 1..1440
+
+           {key, n} when key in ~w(booking_horizon_days booking_notice_minutes) ->
+             is_integer(n) and n in 0..2_147_483_647
+
+           _ ->
+             false
+         end), do: [], else: [booking_policy: "invalid booking policy"]
+    end)
+    |> Ritmica.Catalog.Gallery.prepare(:gallery)
     |> validate_length(:name, max: 160)
     |> validate_length(:public_name_en, max: 160)
     |> validate_length(:public_description, max: 2000)
@@ -105,6 +136,77 @@ defmodule Ritmica.Catalog.Service do
     )
     |> foreign_key_constraint(:category_id)
   end
+
+  def with_terms(query) do
+    import Ecto.Query
+
+    from(s in query,
+      select_merge: %{
+        payment_modes: fragment("to_jsonb(?) -> 'payment_modes'", s),
+        active_pass_only:
+          fragment("coalesce((to_jsonb(?) ->> 'active_pass_only')::boolean,false)", s)
+      }
+    )
+  end
+
+  def allowed_pass_types(service) do
+    import Ecto.Query
+
+    if service.active_pass_only || "pass" in (service.payment_modes || []) do
+      Ritmica.Repo.all(
+        from(t in "service_pass_types",
+          where: t.organization_id == ^service.organization_id and t.service_id == ^service.id,
+          select: t.benefit_type_id,
+          order_by: t.benefit_type_id
+        ),
+        prefix: Ecto.get_meta(service, :prefix) || Ritmica.Repo.organization_prefix() || "public"
+      )
+    else
+      []
+    end
+  end
+
+  def with_details(query) do
+    import Ecto.Query
+
+    from(s in with_terms(query),
+      select_merge: %{
+        preparation: fragment("to_jsonb(?) ->> 'preparation'", s),
+        schedule_color: fragment("to_jsonb(?) ->> 'schedule_color'", s),
+        booking_policy: fragment("to_jsonb(?) -> 'booking_policy'", s),
+        gallery:
+          fragment(
+            "coalesce(nullif(to_jsonb(?) -> 'gallery','[]'::jsonb),CASE WHEN ? IS NOT NULL THEN jsonb_build_array(jsonb_build_object('id','legacy','data',?)) ELSE '[]'::jsonb END)",
+            s,
+            s.photo_data,
+            s.photo_data
+          )
+      }
+    )
+  end
+
+  def apply_policy(branch, id) when is_integer(id) do
+    import Ecto.Query
+
+    policy =
+      Ritmica.Repo.one(
+        from(s in __MODULE__,
+          where: s.organization_id == ^branch.organization_id and s.id == ^id,
+          select: fragment("to_jsonb(?) -> 'booking_policy'", s)
+        )
+      )
+
+    Map.merge(branch, effective_policy(branch, %{booking_policy: policy}))
+  end
+
+  def apply_policy(branch, _), do: branch
+
+  def effective_policy(branch, service),
+    do:
+      Map.new([:booking_step_minutes, :booking_horizon_days, :booking_notice_minutes], fn key ->
+        {key,
+         Map.get(service.booking_policy || %{}, Atom.to_string(key), Map.fetch!(branch, key))}
+      end)
 
   defp trim_name(nil), do: nil
   defp trim_name(name), do: String.trim(name)

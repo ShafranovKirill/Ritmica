@@ -394,6 +394,7 @@ defmodule Ritmica.Scheduling do
   defp available(scope, org, branch_id, service_id, day, performer, ignored)
        when is_integer(service_id) and (performer == :any or is_integer(performer)) do
     with {:ok, branch} <- Scope.branch(scope, org, branch_id) do
+      branch = Ritmica.Catalog.Service.apply_policy(branch, service_id)
       now = DateTime.utc_now()
 
       if Date.diff(day, Calendar.local_date(now, branch)) in 0..branch.booking_horizon_days do
