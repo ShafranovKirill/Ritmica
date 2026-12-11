@@ -173,7 +173,7 @@ defmodule RitmicaWeb.WorkplaceController do
     |> redirect(to: path)
   end
 
-  def enter_organization(conn, %{"org" => raw}) do
+  def enter_organization(conn, %{"org" => raw} = params) do
     with {:ok, org} <- WorkplaceScope.id_param(raw),
          {:ok, visit} <-
            Workplace.enter_organization(get_session(conn, "workplace_operator"), org) do
@@ -183,12 +183,48 @@ defmodule RitmicaWeb.WorkplaceController do
       |> put_session("previous_staff", get_session(conn, "workplace_staff"))
       |> put_session("workplace_visit", true)
       |> put_session("workplace_staff", visit)
-      |> redirect(to: "/admin/organizations/#{org}/network")
+      |> redirect(to: operator_destination(org, visit, params))
     else
       {:error, :unauthenticated} -> redirect(conn, to: "/operator/sign-in")
       _ -> send_resp(conn, 404, "")
     end
   end
+
+  defp operator_destination(org, _visit, %{"section" => section})
+       when section in ["team", "services"],
+       do: RitmicaWeb.NetworkWorkspace.path(org, section, nil)
+
+  defp operator_destination(org, visit, %{"section" => section} = params)
+       when section in ["journal", "schedule", "branch", "master_profile"] do
+    with {:ok, %{account_id: actor}} <- Workplace.authenticate(visit, "staff"),
+         {:ok, branches} <- Ritmica.Organizations.list_branches(actor, org),
+         %{} = branch <-
+           if(params["branch"],
+             do: Enum.find(branches, &(to_string(&1.id) == params["branch"])),
+             else: Enum.find(branches, & &1.default)
+           ) do
+      case section do
+        "journal" ->
+          RitmicaWeb.JournalPaths.journal_path(org, branch.id, %{})
+
+        "schedule" ->
+          "/admin/organizations/#{org}/branches/#{branch.id}/work-schedule"
+
+        "branch" ->
+          RitmicaWeb.StudioLive.path(org, "branches", branch.id)
+
+        "master_profile" ->
+          case Ritmica.Catalog.list_performers(actor, org) do
+            {:ok, [person]} -> "/admin/organizations/#{org}/network/team/#{person.id}"
+            _ -> RitmicaWeb.NetworkWorkspace.path(org, :team, branch.id)
+          end
+      end
+    else
+      _ -> "/admin/organizations/#{org}/network"
+    end
+  end
+
+  defp operator_destination(org, _, _), do: "/admin/organizations/#{org}/network"
 
   def leave_organization(conn, _), do: conn |> end_visit() |> redirect(to: "/operator")
 

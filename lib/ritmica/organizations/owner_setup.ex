@@ -39,8 +39,15 @@ defmodule Ritmica.Organizations.OwnerSetup do
                (Organizations.fingerprint({actor, key})
                 |> Base.encode16(case: :lower)
                 |> binary_part(0, 20)),
+           owner_name = attrs["owner_name"] || attrs["name"],
+           owner_details = if(attrs["owner_name"], do: {email, owner_name}, else: email),
            {:ok, org} <-
-             Organizations.provision_empty(actor, key, %{name: attrs["name"], slug: slug}, email),
+             Organizations.provision_empty(
+               actor,
+               key,
+               %{name: attrs["name"], slug: slug},
+               owner_details
+             ),
            profile =
              Repo.one!(
                from(p in __MODULE__, where: p.organization_id == ^org.id, lock: "FOR UPDATE")
@@ -49,7 +56,7 @@ defmodule Ritmica.Organizations.OwnerSetup do
           {:ok, org.id}
         else
           with {:ok, member} <-
-                 Identity.create_first_owner(actor, org.id, email, attrs["name"], password),
+                 Identity.create_first_owner(actor, org.id, email, owner_name, password),
                {:ok, _} <-
                  Repo.update(
                    change(profile, setup_owner_id: member.account_id, setup_step: :mode)
@@ -62,6 +69,120 @@ defmodule Ritmica.Organizations.OwnerSetup do
   end
 
   def provision(_, _, _, _), do: {:error, :invalid_draft}
+
+  def provision_with_mode(actor, key, attrs, password, mode) when mode in ["master", "pro"] do
+    Access.run_operator(actor, fn ->
+      with {:ok, id} <- provision(actor, key, attrs, password),
+           {:ok, _} <- operator_mode(actor, id, 1, mode),
+           do: {:ok, id}
+    end)
+  end
+
+  def operator_details(actor, org) do
+    Access.run_operator(actor, fn ->
+      Ritmica.OrganizationStorage.run(org, fn ->
+        with %__MODULE__{} = profile <- Repo.get(__MODULE__, org),
+             business <- Repo.get!(Organization, org) do
+          owners =
+            Repo.all(
+              from(m in Identity.Membership,
+                join: a in Identity.Account,
+                on: a.id == m.account_id,
+                left_join: c in Ritmica.Workplace.Credential,
+                on: c.account_id == a.id,
+                where: m.organization_id == ^org and m.role == :owner and is_nil(m.revoked_at),
+                order_by: a.id,
+                select: %{name: a.name, email: c.address}
+              )
+            )
+
+          next = if profile.setup_owner_id, do: progress_for(profile, business).next
+          {:ok, %{profile: profile, owners: owners, next: next}}
+        else
+          _ -> {:error, :not_found}
+        end
+      end)
+    end)
+  end
+
+  def operator_mode(actor, org, revision, mode) do
+    operator_change(actor, org, fn profile, _business ->
+      if profile.setup_owner_id do
+        select_mode(profile.setup_owner_id, org, revision, mode)
+      else
+        {:error, :mode_restricted}
+      end
+    end)
+  end
+
+  def operator_save(actor, org, revision, attrs) do
+    operator_change(actor, org, fn p, business ->
+      cond do
+        revision != p.setup_revision ->
+          {:error, {:stale, p.setup_revision}}
+
+        p.setup_step == :mode ->
+          {:error, :setup_incomplete}
+
+        p.setup_step == :profile ->
+          finish(p.setup_owner_id, org, revision, attrs)
+
+        true ->
+          with {:ok, saved} <-
+                 p
+                 |> profile_changeset(attrs)
+                 |> put_change(:setup_revision, revision + 1)
+                 |> Repo.update(),
+               {:ok, _} <-
+                 business |> Organizations.name_changeset(%{name: saved.name}) |> Repo.update(),
+               :ok <- save_master_zone(business, p, attrs),
+               do: {:ok, saved}
+      end
+    end)
+  end
+
+  defp save_master_zone(
+         %{mode: :master, id: org},
+         %{setup_step: :complete},
+         %{"time_zone" => zone} = attrs
+       ) do
+    alias Ritmica.Organizations.Branch
+
+    branch =
+      Repo.one(
+        from(b in Branch, where: b.organization_id == ^org and b.default, lock: "FOR UPDATE")
+      )
+
+    with %Branch{} <- branch,
+         true <- attrs["previous_zone"] == branch.time_zone,
+         changes = Branch.changeset(branch, %{"time_zone" => zone}),
+         {:ok, saved} <- Repo.update(changes) do
+      if changed?(changes, :time_zone),
+        do: Ritmica.Scheduling.Projection.invalidate_branch(saved),
+        else: :ok
+    else
+      false -> {:error, :stale_revision}
+      nil -> {:error, :not_found}
+      error -> error
+    end
+  end
+
+  defp save_master_zone(_, _, _), do: :ok
+
+  defp operator_change(actor, org, fun) do
+    Access.run_operator(actor, fn ->
+      Ritmica.OrganizationStorage.run(org, fn ->
+        with {:ok, business} <- Organizations.lock(org),
+             %__MODULE__{} = p <-
+               Repo.one(
+                 from(p in __MODULE__, where: p.organization_id == ^org, lock: "FOR UPDATE")
+               ),
+             {:ok, saved} <- fun.(p, business),
+             {:ok, _} <- Audit.record(actor, org, "operator.business_settings_updated", org),
+             do: {:ok, saved}
+      end)
+    end)
+  end
 
   def get(actor, org), do: with_owner(actor, org, fn profile -> {:ok, profile} end)
 
@@ -96,17 +217,22 @@ defmodule Ritmica.Organizations.OwnerSetup do
     with_owner(actor, org, fn profile ->
       business = Repo.get!(Organization, org)
 
-      published =
-        business.catalog_public and :online_booking in business.enabled_blocks and
-          match?({:ok, _, _}, Ritmica.Publication.PublishedForm.active(org, :primary))
-
-      {:ok,
-       %{
-         organization_ready?: profile.setup_step == :complete,
-         published?: published,
-         next: next_action(profile, business, published)
-       }}
+      {:ok, progress_for(profile, business)}
     end)
+  end
+
+  defp progress_for(profile, business) do
+    org = business.id
+
+    published =
+      business.catalog_public and :online_booking in business.enabled_blocks and
+        match?({:ok, _, _}, Ritmica.Publication.PublishedForm.active(org, :primary))
+
+    %{
+      organization_ready?: profile.setup_step == :complete,
+      published?: published,
+      next: next_action(profile, business, published)
+    }
   end
 
   defp next_action(%{setup_step: step}, _, _) when step in [:mode, :profile], do: step

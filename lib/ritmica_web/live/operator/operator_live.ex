@@ -86,6 +86,10 @@ defmodule RitmicaWeb.OperatorLive do
   end
 
   @impl true
+  def handle_info(:business_settings_saved, socket) do
+    {:noreply, socket |> refresh() |> assign(notice: gettext("Настройки организации сохранены."))}
+  end
+
   def handle_info(:workplace_access_changed, socket), do: {:noreply, refresh(socket)}
 
   def handle_info(
@@ -106,14 +110,36 @@ defmodule RitmicaWeb.OperatorLive do
          params,
          %{assigns: %{live_action: :organizations, actor: actor}} = socket
        ) do
-    case Ritmica.Organizations.OwnerSetup.provision(
-           actor,
-           socket.assigns.finish_key,
-           params,
-           params["password"]
-         ) do
-      {:ok, id} -> {:noreply, push_navigate(socket, to: "/operator/organizations/#{id}")}
-      error -> outcome(assign(socket, values: Map.take(params, ["name", "email"])), error)
+    setup = Ritmica.Organizations.OwnerSetup
+    key = socket.assigns.finish_key
+    mode = Map.get(params, "mode", "owner")
+
+    result =
+      case mode do
+        "owner" ->
+          setup.provision(actor, key, params, params["password"])
+
+        selected when selected in ["master", "pro"] ->
+          setup.provision_with_mode(actor, key, params, params["password"], selected)
+
+        _ ->
+          {:error, {:invalid_field, :mode}}
+      end
+
+    case result do
+      {:ok, id} ->
+        target =
+          if mode == "owner",
+            do: "/operator/organizations/#{id}",
+            else: organization_tab(id, "profile", %{})
+
+        {:noreply, push_navigate(socket, to: target)}
+
+      error ->
+        outcome(
+          assign(socket, values: Map.take(params, ["name", "owner_name", "email", "mode"])),
+          error
+        )
     end
   end
 
@@ -549,6 +575,7 @@ defmodule RitmicaWeb.OperatorLive do
   defp load(actor, :organization, %{"id" => raw} = params) do
     with id when is_integer(id) <- AdminFields.id(raw),
          {:ok, org} <- Organizations.get_for_operator(actor, id),
+         {:ok, settings} <- Ritmica.Organizations.OwnerSetup.operator_details(actor, id),
          {:ok, [summary]} <- Organizations.operator_registry(actor, id),
          {:ok, branches} <- Organizations.branches_for_operator(actor, id),
          {:ok, invite} <- Identity.owner_invitation(actor, id),
@@ -582,6 +609,7 @@ defmodule RitmicaWeb.OperatorLive do
        %{
          organization: org,
          summary: summary,
+         settings: settings,
          address: address,
          primary: primary,
          permanent: permanent,
@@ -600,7 +628,7 @@ defmodule RitmicaWeb.OperatorLive do
   end
 
   defp organization_tab(%{"tab" => tab})
-       when tab in ~w(contacts access blocks domain branches new_branch), do: tab
+       when tab in ~w(contacts access blocks domain branches new_branch profile), do: tab
 
   defp organization_tab(_), do: "overview"
 

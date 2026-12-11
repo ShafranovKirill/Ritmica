@@ -273,11 +273,21 @@ defmodule Ritmica.Organizations do
            card = Repo.get(OnboardingCard, org.id),
            :ok <- Repo.check_revision(card, card_revision),
            {:ok, updated} <- org |> name_changeset(attrs) |> Repo.update(),
+           :ok <- sync_operator_profile_name(updated),
            {:ok, _} <- save_operator_contacts(operator_contact_changeset(org, card, attrs)),
            {:ok, _} <- Audit.record(actor, org.id, "organization.profile_updated", org.id) do
         {:ok, updated}
       end
     end)
+  end
+
+  defp sync_operator_profile_name(org) do
+    from(p in Ritmica.Organizations.OwnerSetup,
+      where: p.organization_id == ^org.id and p.name != ^org.name
+    )
+    |> Repo.update_all(set: [name: org.name], inc: [setup_revision: 1])
+
+    :ok
   end
 
   defp save_operator_contacts(nil), do: {:ok, nil}
