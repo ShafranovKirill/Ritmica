@@ -52,61 +52,107 @@ defmodule Ritmica.Reports.BookingBalances do
 
     losses = if number == 15, do: cancellation_losses(cohort), else: %{}
 
-    Enum.flat_map(rows, fn {id, at, finish, status, attendance, price, unit, cash, credit, pass,
-                            pending} ->
-      payable = if pass in [:reserved, :spent], do: 0, else: max(price - cash - credit, 0)
+    balances =
+      Enum.flat_map(rows, fn {id, at, finish, status, attendance, price, unit, cash, credit, pass,
+                              pending} ->
+        payable = if pass in [:reserved, :spent], do: 0, else: max(price - cash - credit, 0)
 
-      cond do
-        number == 14 and status == :confirmed and DateTime.after?(at, now) and
-            DateTime.diff(at, now, :day) < 90 ->
-          [
-            CardQuery.row(id, at, "paid", unit, cash),
-            CardQuery.row(id, at, "certificate", unit, credit),
-            CardQuery.row(id, at, "pending_link", unit, min(payable, pending)),
-            CardQuery.row(id, at, "expected", unit, max(0, payable - pending))
-          ]
+        cond do
+          number == 14 and status == :confirmed and DateTime.after?(at, now) and
+              DateTime.diff(at, now, :day) < 90 ->
+            [
+              CardQuery.row(id, at, "paid", unit, cash),
+              CardQuery.row(id, at, "certificate", unit, credit),
+              CardQuery.row(id, at, "pending_link", unit, min(payable, pending)),
+              CardQuery.row(id, at, "expected", unit, max(0, payable - pending))
+            ]
 
-        number == 55 and status in [:confirmed, :completed] and payable > 0 ->
-          [
-            CardQuery.row(
-              id,
-              at,
-              if(DateTime.after?(at, now), do: "future", else: "past"),
-              unit,
-              payable
-            )
-          ]
+          number == 55 and status in [:confirmed, :completed] and payable > 0 ->
+            [
+              CardQuery.row(
+                id,
+                at,
+                if(DateTime.after?(at, now), do: "future", else: "past"),
+                unit,
+                payable
+              )
+            ]
 
-        number == 15 and status == :cancelled ->
-          [
-            CardQuery.row(id, at, "cancelled", "minutes", DateTime.diff(finish, at, :minute))
-            | Map.get(losses, id, [])
-          ]
+          number == 15 and status == :cancelled ->
+            [
+              CardQuery.row(id, at, "cancelled", "minutes", DateTime.diff(finish, at, :minute))
+              | Map.get(losses, id, [])
+            ]
 
-        number == 15 and (attendance == :arrived or status == :no_show) ->
-          group = if status == :no_show, do: "no_show", else: "attended"
+          number == 15 and (attendance == :arrived or status == :no_show) ->
+            group = if status == :no_show, do: "no_show", else: "attended"
 
-          details =
-            if payable > 0,
-              do: [
-                CardQuery.row(id, at, "#{group}_unpaid", unit, payable),
-                CardQuery.row(
-                  id,
-                  at,
-                  "#{group}_unpaid",
-                  "minutes",
-                  DateTime.diff(finish, at, :minute)
-                )
-              ],
-              else: []
+            details =
+              if payable > 0,
+                do: [
+                  CardQuery.row(id, at, "#{group}_unpaid", unit, payable),
+                  CardQuery.row(
+                    id,
+                    at,
+                    "#{group}_unpaid",
+                    "minutes",
+                    DateTime.diff(finish, at, :minute)
+                  )
+                ],
+                else: []
 
-          if status == :no_show,
-            do: [CardQuery.row(id, at, group, "visits", 1) | details],
-            else: details
+            if status == :no_show,
+              do: [CardQuery.row(id, at, group, "visits", 1) | details],
+              else: details
 
-        true ->
-          []
-      end
+          true ->
+            []
+        end
+      end)
+
+    if number == 15, do: balances ++ group_changes(cohort), else: balances
+  end
+
+  defp group_changes(cohort) do
+    alias Ritmica.Scheduling.{Booking, Event, Session}
+
+    cancellations =
+      from(v in Reports.counted(cohort),
+        join: e in Event,
+        on:
+          e.organization_id == v.organization_id and e.booking_id == v.id and e.kind == :cancelled,
+        where: not is_nil(v.session_id) and v.status == :cancelled,
+        group_by: [v.organization_id, v.session_id],
+        select: %{
+          org: v.organization_id,
+          session: v.session_id,
+          first: min(e.inserted_at),
+          count: count(v.id, :distinct)
+        }
+      )
+
+    from(v in Reports.counted(Booking),
+      join: c in subquery(cancellations),
+      on: c.org == v.organization_id and c.session == v.session_id,
+      join: s in Session,
+      on: s.id == v.session_id and s.organization_id == v.organization_id,
+      where: is_nil(s.cancelled_at),
+      group_by: [s.id, s.starts_at, s.attendance_capacity, s.capacity, c.count, c.first],
+      select:
+        {s.id, s.starts_at, c.count,
+         filter(count(v.id), v.inserted_at > c.first and is_nil(v.rescheduled_from_id)),
+         type(
+           coalesce(filter(sum(v.seats), v.status in [:confirmed, :completed, :no_show]), 0),
+           :integer
+         ), coalesce(s.attendance_capacity, s.capacity)}
+    )
+    |> Repo.all()
+    |> Enum.flat_map(fn {id, at, cancelled, new, occupied, capacity} ->
+      [
+        CardQuery.row(id, at, "group_cancelled", "bookings", cancelled),
+        CardQuery.row(id, at, "group_new_after_cancellation", "bookings", new),
+        CardQuery.row(id, at, "group_occupied", "seats", occupied, capacity)
+      ]
     end)
   end
 

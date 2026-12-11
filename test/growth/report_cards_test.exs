@@ -318,6 +318,65 @@ defmodule Ritmica.ReportCardsTest do
            )
   end
 
+  test "group cancellations, new bookings and occupancy remain independent in the report and Excel" do
+    s = studio("group-movements")
+
+    {:ok, _} =
+      Organizations.set_blocks(s.operator.id, s.org.id, [:payments, :reports_and_payroll])
+
+    p = performer(s)
+    shift(s, p)
+    %{sessions: [session]} = series(s, p, [moment(s, ~T[10:00:00])], 10)
+
+    book = fn index ->
+      {:ok, customer} =
+        Ritmica.Customers.create(s.owner.id, s.org.id, s.branch.id, %{
+          name: "Client #{index}",
+          phone: "+7999765432#{index}"
+        })
+
+      {:ok, [id]} =
+        Bookings.book(s.owner.id, s.org.id, "group-#{index}", customer.id, [
+          %{branch_id: s.branch.id, session_id: session.id}
+        ])
+
+      id
+    end
+
+    [first | _] = Enum.map(1..7, book)
+    {:ok, [_]} = Bookings.cancel(s.owner.id, s.org.id, "cancel", first, "studio")
+    assert {:ok, %{totals: earlier}} = CardQuery.read(s.owner.id, s.org.id, 15, s.day, s.day)
+    assert Enum.any?(earlier, &(&1.series == "group_new_after_cancellation" and &1.value == 0))
+    book.(8)
+    {:ok, %{totals: totals}} = CardQuery.read(s.owner.id, s.org.id, 15, s.day, s.day)
+
+    expected = [
+      {"group_cancelled", "bookings", 1, nil},
+      {"group_new_after_cancellation", "bookings", 1, nil},
+      {"group_occupied", "seats", 7, 10}
+    ]
+
+    {:ok, id} = Exports.queue(s.owner.id, s.org.id, 15, s.day, s.day)
+    assert :ok = Exports.process(s.org.id, id, "generate")
+    {:ok, %{bytes: bytes}} = Exports.download(s.owner.id, s.org.id, id)
+    {:ok, book} = XlsxReader.open(bytes, source: :binary)
+    {:ok, rows} = XlsxReader.sheet(book, "Ritmica")
+
+    for {series, unit, value, denom} <- expected do
+      assert Enum.any?(
+               totals,
+               &(&1.series == series and &1.unit == unit and &1.value == value and
+                   &1.denominator == denom)
+             )
+
+      assert Enum.any?(rows, fn row ->
+               Enum.take(row, 4) == ["Итого", series, unit, value] and Enum.at(row, 4) == denom
+             end)
+    end
+
+    refute Enum.any?(totals, &(&1.series == "estimated_loss"))
+  end
+
   test "a rebooked personal slot removes the estimated loss from an earlier cancellation" do
     s = studio("rebooked-report")
 
