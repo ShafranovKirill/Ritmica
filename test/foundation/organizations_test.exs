@@ -283,6 +283,31 @@ defmodule Ritmica.OrganizationsTest do
              Ritmica.Access.authorize(person.id, other.org.id, :create_customer)
   end
 
+  test "mode is persisted, checked on replay, and retained by resumable drafts" do
+    platform = operator()
+    attrs = %{name: "Solo", slug: "solo", mode: :master}
+    branch = %{name: "Main", time_zone: "Europe/Moscow"}
+
+    assert {:ok, %{mode: :master, id: id}} =
+             Organizations.create(platform.id, "mode", attrs, branch)
+
+    assert {:ok, %{id: ^id}} = Organizations.create(platform.id, "mode", attrs, branch)
+
+    assert {:error, :idempotency_conflict} =
+             Organizations.create(platform.id, "mode", Map.delete(attrs, :mode), branch)
+
+    assert [["Solo"]] =
+             Repo.query!(
+               "SELECT name FROM public.organization_profiles WHERE organization_id=$1",
+               [id]
+             ).rows
+
+    assert {:ok, draft} = Ritmica.Organizations.Onboarding.start(platform.id, :master)
+
+    assert {:ok, %{scenario_version: 1, revision: 1, mode: :master}} =
+             Ritmica.Organizations.Onboarding.get(platform.id, draft.id)
+  end
+
   test "onboarding is idempotent and creates one default branch" do
     operator = operator()
     attrs = %{name: "Studio", slug: "Fit-Studio"}

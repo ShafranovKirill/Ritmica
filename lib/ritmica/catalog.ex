@@ -239,7 +239,24 @@ defmodule Ritmica.Catalog do
   defp validate_category_scope(nil, _, _, _, _), do: :ok
 
   defp validate_category_scope(category, changeset, org, branch, opts) do
-    case Repo.get_by(Category, [id: category, organization_id: org], opts) do
+    # Older studio versions are readable while a migration is pending.
+    query =
+      from(c in Category,
+        where: c.id == ^category and c.organization_id == ^org,
+        select: %{
+          owner_branch_id: c.owner_branch_id,
+          branch_ids: c.branch_ids,
+          format: fragment("to_jsonb(?) ->> 'format'", c)
+        },
+        lock: "FOR SHARE"
+      )
+
+    type = get_field(changeset, :service_type)
+
+    case Repo.one(query, opts) do
+      %{format: format} when not is_nil(format) and format != type ->
+        {:error, add_error(changeset, :service_type, "must match the category format")}
+
       %{owner_branch_id: owner, branch_ids: ids} when is_nil(owner) or owner == branch ->
         if is_nil(branch) or ids == [] or branch in ids,
           do: :ok,

@@ -24,8 +24,10 @@ defmodule Ritmica.Organizations do
         legacy_fields =
           {draft.name, draft.slug, branch_data.name, branch_data.time_zone, branch_data.address}
 
-        fingerprint = fingerprint({legacy_fields, host, branch.changes})
-        previous = if is_nil(label), do: fingerprint(legacy_fields)
+        details = {legacy_fields, host, branch.changes}
+        # Historical requests implicitly used Pro. Preserve their replay keys.
+        fingerprint = fingerprint(if draft.mode == :pro, do: details, else: {draft.mode, details})
+        previous = if is_nil(label) and draft.mode == :pro, do: fingerprint(legacy_fields)
         draft = put_change(organization, :creation_fingerprint, fingerprint)
         SiteAddresses.lock_creation_hosts(get_field(draft, :slug), host)
 
@@ -47,7 +49,7 @@ defmodule Ritmica.Organizations do
       query =
         from(o in Organization,
           order_by: o.id,
-          select: map(o, [:id, :name, :slug, :enabled_blocks, :catalog_public])
+          select: map(o, [:id, :name, :slug, :mode, :enabled_blocks, :catalog_public])
         )
 
       {:ok, Repo.all(query)}

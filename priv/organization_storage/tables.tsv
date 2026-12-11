@@ -64,6 +64,7 @@ onboarding_drafts	platform	global
 online_booking_hours	studio	through:branches:branch_id
 organization_branch_paths	platform	global
 organization_migration_failures	platform	global
+organization_profiles	platform	global
 organization_routes	platform	global
 organizations	platform	global
 pass_entries	studio	direct
@@ -92,6 +93,7 @@ schedule_rules	studio	direct
 schema_migrations	infrastructure	global
 service_branches	studio	direct
 service_categories	studio	direct
+service_pass_types	studio	through:services:service_id
 services	studio	direct
 shift_cancellation_items	studio	direct
 shift_cancellations	studio	direct

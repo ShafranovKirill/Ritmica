@@ -20,6 +20,7 @@ defmodule Ritmica.Organizations.Organization do
   @schema_prefix "public"
   schema "organizations" do
     field(:role_policies, :map, default: %{})
+    field(:mode, Ecto.Enum, values: [:master, :pro], default: :pro)
     field(:name, :string)
     field(:slug, :string)
     field(:created_by_id, :id)
@@ -35,7 +36,8 @@ defmodule Ritmica.Organizations.Organization do
 
   def changeset(organization, attrs) do
     organization
-    |> cast(attrs, [:name, :slug])
+    |> cast(attrs, [:name, :slug, :mode])
+    |> validate_required(:mode)
     |> update_change(:name, &String.trim/1)
     |> update_change(:slug, &normalize_slug/1)
     |> validate_required([:name, :slug])
