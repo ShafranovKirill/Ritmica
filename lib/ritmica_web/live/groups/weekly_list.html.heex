@@ -16,6 +16,15 @@
         {label}
       </.link>
     </nav>
+    <RitmicaWeb.Disclosure.section :if={Ritmica.Scheduling.Windows.can_place_groups?(@data.org)} id="group-copy-days">
+      <:title>{gettext("Скопировать расписание дня")}</:title>
+      <nav class="admin-actions" aria-label={gettext("Исходный день")}>
+        <.link :for={day <- Date.range(@data.day, Date.add(@data.day, 6))} class="work-button work-outline"
+          id={"copy-day-#{day}"} patch={GroupsLive.path(@data.org.id, @data.branch.id, %{"day" => @data.day, "copy_day" => day})}>
+          {Calendar.strftime(day, "%d.%m")}
+        </.link>
+      </nav>
+    </RitmicaWeb.Disclosure.section>
     <RitmicaWeb.FilterBar.form id="groups-period" phx-submit="period">
       <RitmicaWeb.FilterBar.branch :if={length(@data.branches) > 1} branches={@data.branches} value={@data.branch.id} include_all={false} />
       <.field name="day" label={gettext("Неделя")} type="date" value={@data.day} required />
@@ -67,6 +76,11 @@
             <SaladUI.Table.table_cell data-label={gettext("Тренер")}><RitmicaWeb.TableLinks.entity kind={:staff} org={@data.org} branch={@data.branch.id} id={row.session.performer_id} label={row.trainer} /></SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Дата на неделе")}>
               {local(row.session.starts_at, @data.branch)}
+              <.link :if={is_nil(row.session.cancelled_at) && Ritmica.Scheduling.Windows.can_place_groups?(@data.org)}
+                class="work-button work-outline" id={"copy-row-#{row.session.id}"}
+                patch={GroupsLive.path(@data.org.id, @data.branch.id, %{"day" => @data.day, "copy_day" => DateTime.to_date(DateTime.shift_zone!(row.session.starts_at, @data.branch.time_zone)), "copy_row" => row.session.id})}>
+                {gettext("Копировать строку")}
+              </.link>
             </SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Всего дат")}>{row.count}</SaladUI.Table.table_cell>
           </SaladUI.Table.table_row>

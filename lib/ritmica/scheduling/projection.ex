@@ -20,6 +20,9 @@ defmodule Ritmica.Scheduling.Projection do
     field(:intervals, {:array, :map})
   end
 
+  def read(%{schedule_mode: mode} = branch, performer, day) when mode in [:pro, :master],
+    do: Calendar.free(branch, performer, day)
+
   def read(branch, performer_id, day) do
     keys = %{
       organization_id: branch.organization_id,
@@ -41,6 +44,9 @@ defmodule Ritmica.Scheduling.Projection do
   end
 
   def read_window(_, [], _), do: %{}
+
+  def read_window(%{schedule_mode: mode} = branch, performers, days) when mode in [:pro, :master],
+    do: Calendar.free_windows(branch, performers, days)
 
   def read_window(branch, performers, days) do
     keys = for performer <- Enum.sort(performers), day <- days, do: {performer, day}
@@ -232,7 +238,14 @@ defmodule Ritmica.Scheduling.Projection do
         )
       end)
 
-    bump(from(p in __MODULE__, join: b in Branch, on: b.id == p.branch_id, where: ^filter))
+    with :ok <-
+           bump(from(p in __MODULE__, join: b in Branch, on: b.id == p.branch_id, where: ^filter)) do
+      # A performer may be listed in another branch of the same organization.
+      for org <- Enum.uniq(Enum.map(spans, & &1.organization_id)),
+          do: Oban.Notifier.notify(:journal_schedule, %{org: org})
+
+      :ok
+    end
   end
 
   defp bump(query, opts \\ []) do

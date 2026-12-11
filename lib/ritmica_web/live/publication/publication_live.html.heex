@@ -6,7 +6,7 @@
       organization={@data && @data.org}
       branch={@data && @data.branch}
       branches={if @data, do: @data.branches, else: []}
-      section={:publication}
+      network={true} section={:publication}
     />
     <div class="work-workspace">
       <RitmicaWeb.AdminFields.page_header :if={@data} heading_id="publication-title" title={if @data.page, do: @data.page.name, else: gettext("Онлайн-запись")}>
@@ -29,6 +29,7 @@
         <div :if={@data} class="admin-stack">
           <% section = tab(@data, @tab, @live_action)
              adjacent_preview = @data.editor && @data.page && section in ~w(scenario layout fields login theme) %>
+          <.link :if={@data.org.role == :owner} navigate={RitmicaWeb.StudioLive.availability_path(@data.org.id, nil)} class="work-inline-link">{gettext("Доступное время для онлайн-записи")}</.link>
           <.link :if={@data.editor && @data.page} navigate={"/admin/organizations/#{@data.org.id}/online-booking/release?form=#{@data.page.id}"} class="work-button work-primary">{gettext("Публикация формы")}</.link>
           <SaladUI.Card.card class="work-card admin-card admin-stack publication-form-picker" aria-label={gettext("Формы записи")} role="region">
             <RitmicaWeb.Disclosure.section :if={@data.forms != []} id={"publication-form-list-#{@data.form_id}"} class="admin-detail" phx-hook="PublicationForms" data-copy-group>

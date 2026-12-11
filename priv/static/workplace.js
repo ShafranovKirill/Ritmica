@@ -1,3 +1,5 @@
+import {photoGallery} from "./workplace/photo-gallery.js";
+import {journalFilterMenu} from "./workplace/journal-filter-menu.js";
 import {installActionConfirmations, moduleConfirmation} from "./workplace/confirmation.js";
 import {installPhoneFields, preparePhone} from "./workplace/phone-field.js";
 import {serviceEditor} from "./workplace/service-editor.js";
@@ -12,7 +14,7 @@ import {groupSheet, journalMoveConfirm} from "./workplace/dialog-hooks.js";
 import {filterSelect, filterPeriod} from "./workplace/filter-bar.js";
 import {journalCalendar} from "./workplace/journal-calendar.js";
 import {guardJournalHistory, workplace} from "./workplace/journal-workplace.js";
-import {installSidebar, workspaceSwitcher} from "./workplace/sidebar.js";
+import {installSidebar, journalDateCalendar, workspaceSwitcher} from "./workplace/sidebar.js";
 import {installWorkTooltip} from "./workplace/tooltip.js";
 
 function syncStaffPhoto(image) {
@@ -93,7 +95,10 @@ if (csrf) {
           const selector = ":scope > div > .work-disclosure-item > details";
           const current = from.querySelector(selector);
           const next = to.querySelector(selector);
-          if (current && next) next.open = current.open;
+          if (current && next) {
+            if (to.dataset.searchQuery && from.dataset.searchQuery !== to.dataset.searchQuery) current.open = true;
+            next.open = current.open;
+          }
         }
         if (from.matches(".publication-workbench") && from.id === to.id) {
           to.toggleAttribute("data-view-preview", from.hasAttribute("data-view-preview"));
@@ -191,6 +196,27 @@ if (csrf) {
           requestAnimationFrame(() => document.getElementById("staff-more")?.focus({preventScroll: true}));
         }
       },
+      SectionNavigation: {
+        mounted() {
+          this.form = this.el.closest("form");
+          this.mark = event => {
+            const buttons = Array.from(this.el.querySelectorAll("[aria-controls]"));
+            const selected = buttons.find(button => button.contains(event.target) ||
+              document.getElementById(button.getAttribute("aria-controls"))?.contains(event.target));
+            if (selected) this.active = selected.getAttribute("aria-controls");
+            for (const button of buttons) {
+              if (button.getAttribute("aria-controls") === this.active) button.setAttribute("aria-current", "location");
+              else button.removeAttribute("aria-current");
+            }
+          };
+          this.active = this.el.querySelector("[aria-controls]")?.getAttribute("aria-controls");
+          this.mark({target: this.el});
+          this.form.addEventListener("focusin", this.mark);
+        },
+        updated() { this.mark({target: document.activeElement}); },
+        destroyed() { this.form.removeEventListener("focusin", this.mark); }
+      },
+      PhotoGallery: photoGallery,
       ImageAttachment: {
         async mounted() {
           const {mountServicePhoto} = await import("./vendor/staff-description.js");
@@ -211,14 +237,58 @@ if (csrf) {
       },
       AddressField: {
         mounted() {
+          const form = this.el.closest("form");
+          const status = () => this.el.querySelector("[data-zone-status]");
+          let manual = false;
+          let generation = 0;
+          this.onFormChange = event => {
+            if (event.target.name === "time_zone" && !this.applyingZone) {
+              manual = true;
+              generation++;
+              status().textContent = "";
+            }
+          };
+          this.onZoneClick = event => {
+            if (event.target.closest('[data-field-name="time_zone"] [role=option]')) {
+              manual = true;
+              generation++;
+              status().textContent = "";
+            }
+          };
+          this.form = form;
+          form?.addEventListener("click", this.onZoneClick);
+          form?.addEventListener("change", this.onFormChange);
+          this.el.addEventListener("input", () => {
+            generation++;
+            status().textContent = "";
+          });
           this.el.addEventListener("click", event => {
             const option = event.target.closest("[data-address-choice]");
-            if (!option) return;
             const input = this.el.querySelector("input");
-            input.value = option.dataset.addressChoice;
+            if (!option || input.value !== option.closest("[data-query]").dataset.query) return;
+            const address = option.dataset.addressChoice;
+            input.value = address;
             input.dispatchEvent(new Event("input", {bubbles: true}));
             input.focus();
+            if (manual || !form?.querySelector('[name="time_zone"]')) return;
+            const request = ++generation;
+            status().textContent = this.el.dataset.pending;
+            this.pushEventTo(this.el, "resolve-zone", {address}, reply => {
+              if (generation !== request || input.value !== address || !this.el.isConnected) return;
+              const radio = [...form.querySelectorAll('[name="time_zone"]')].find(item => item.value === reply.zone);
+              status().textContent = radio ? "" : this.el.dataset.manual;
+              if (radio) {
+                this.applyingZone = true;
+                radio.checked = true;
+                radio.dispatchEvent(new Event("change", {bubbles:true}));
+                this.applyingZone = false;
+              }
+            });
           });
+        },
+        destroyed() {
+          this.form?.removeEventListener("change", this.onFormChange);
+          this.form?.removeEventListener("click", this.onZoneClick);
         }
       },
       AdminForms: adminForms,
@@ -226,6 +296,8 @@ if (csrf) {
       PublicationWorkbench: publicationWorkbench,
       JournalCalendar: journalCalendar,
       DashboardOrder: dashboardOrder,
+      JournalFilterMenu: journalFilterMenu,
+      JournalDateCalendar: journalDateCalendar,
       GroupSheet: groupSheet,
       FilterPeriod: filterPeriod,
       FilterSelect: filterSelect

@@ -33,7 +33,9 @@ defmodule RitmicaWeb.ReportWorkspace do
           else: []
 
       role == :owner ->
-        localized_sections()
+        if payroll_enabled?(),
+          do: localized_sections(),
+          else: Keyword.take(localized_sections(), [:branch_report, :network_report])
 
       role == :admin and Permissions.available?(org, :reports) ->
         Keyword.take(localized_sections(), [:branch_report])
@@ -44,6 +46,8 @@ defmodule RitmicaWeb.ReportWorkspace do
   end
 
   def sections(_), do: []
+
+  defp payroll_enabled?, do: Application.get_env(:ritmica, :payroll_workspace_enabled, false)
 
   def path(org, section, branch, params \\ %{})
 
@@ -175,7 +179,7 @@ defmodule RitmicaWeb.ReportWorkspace do
     do: {:error, :forbidden}
 
   defp scope(%{role: :owner} = org, branches, %{"section" => "payroll_rules"} = params, _) do
-    if NetworkWorkspace.reports?(org) do
+    if payroll_enabled?() and NetworkWorkspace.reports?(org) do
       branch = NetworkWorkspace.source(branches, params["branch"])
 
       {:ok,
@@ -251,11 +255,17 @@ defmodule RitmicaWeb.ReportWorkspace do
         do: List.first(context.branches),
         else: context.branch
 
-    today = date_branch |> local_today() |> Date.to_iso8601()
+    today = local_today(date_branch)
+
+    start =
+      if context.section in [:branch_report, :network_analytics, :staff_analytics] and
+           not Map.has_key?(params, "ends_on"),
+         do: Date.add(today, -29),
+         else: today
 
     default = %{
-      "starts_on" => today,
-      "ends_on" => today
+      "starts_on" => Date.to_iso8601(start),
+      "ends_on" => Date.to_iso8601(today)
     }
 
     period = text_fields(params, @period_keys)
@@ -343,6 +353,8 @@ defmodule RitmicaWeb.ReportWorkspace do
 
   defp filter_branch(section, context, _) when section in @network_reports,
     do: {:ok, context.branch}
+
+  defp filter_branch(:branch_report, context, _), do: {:ok, context.branch}
 
   defp filter_branch(_, context, params),
     do: select_branch(context.branches, params["branch"] || "")
@@ -472,7 +484,7 @@ defmodule RitmicaWeb.ReportWorkspace do
       <% {choice, extra_options} = branch_choice(@data, Map.merge(@params, @draft)) %>
       <FilterBar.branch :if={network} name="branches[]" branches={@data.branches}
         value={choice} all_value="all" extra_options={extra_options} required />
-      <FilterBar.branch :if={!network} branches={@data.branches}
+      <FilterBar.branch :if={!network && @section != :branch_report} branches={@data.branches}
         value={filters["branch"] || @branch.id} include_all={false} required />
       <FilterBar.period :if={@section != :payroll_calculation} id="report-period"
         from={filters["starts_on"]} to={filters["ends_on"]}

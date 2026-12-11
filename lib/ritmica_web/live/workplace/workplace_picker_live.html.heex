@@ -2,9 +2,14 @@
   <div class="work-shell">
     <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} organization={@organization} branches={@branches} section={@live_action} />
     <div class="work-workspace">
-      <RitmicaWeb.AdminFields.page_header title={if @live_action == :branches, do: gettext("Филиалы"), else: gettext("Рабочий кабинет")} />
+      <RitmicaWeb.AdminFields.page_header title={cond do
+        @setup -> gettext("Начало работы")
+        @live_action == :branches -> gettext("Филиалы")
+        true -> gettext("Рабочий кабинет")
+      end} />
       <main class="work-main" id="work-main">
       <RitmicaWeb.WorkplaceControls.loading />
+      <p :if={message = Phoenix.Flash.get(@flash, :error)} role="alert" class="work-alert">{message}</p>
       <section :if={@error} class="work-alert" role="alert">
         <%= if @error == :access do %>
           {gettext("Объект недоступен. Возможно, ваши права изменились.")}
@@ -25,8 +30,28 @@
           </p>
         </section>
 
-        <section :if={@live_action == :branches && @organization && !@error}>
-          <p :if={@branches == []} class="work-card work-empty">{if Ritmica.Permissions.own_only?(@organization), do: gettext("Для работы нужна активная карточка сотрудника в доступном вам филиале. Обратитесь к владельцу организации."), else: gettext("Нет доступных филиалов.")}</p>
+        <SaladUI.Card.card :if={@setup} class="work-card admin-card admin-editor admin-stack">
+          <h2>{if @setup.setup_step == :mode, do: gettext("Выберите режим работы"), else: gettext("Профиль владельца")}</h2>
+          <form id="owner-setup" phx-change="profile-change" phx-submit="owner-setup" class="admin-stack">
+            <RitmicaWeb.AdminFields.field :if={@setup.setup_step == :mode} name="mode" type="select" label={gettext("Режим")} options={[{gettext("Master · Работаю один, открываю время сам"),"master"},{gettext("Pro · Команда, расписание по сменам"),"pro"}]} required />
+            <div :if={@setup.setup_step == :profile} class="admin-stack">
+              <RitmicaWeb.AdminFields.field name="owner_kind" type="select" label={gettext("Вид владельца")} options={[{gettext("Физлицо"),"individual"},{gettext("Самозанятый"),"self_employed"},{gettext("ИП"),"sole_trader"},{gettext("Юрлицо"),"legal_entity"}]} value={@values["owner_kind"]} error={@errors["owner_kind"]} required />
+              <RitmicaWeb.AdminFields.field :for={{key,label} <- [{"name",gettext("Название")},{"tax_id",gettext("ИНН")},{"country",gettext("Страна")},{"director",gettext("Руководитель")},{"phone",gettext("Телефон")},{"email",gettext("Email")}]} name={key} label={label} value={Map.get(@values,key,if(key == "name",do: @setup.name))} error={@errors[key]} required={key == "name" || (key == "tax_id" && @values["owner_kind"] == "legal_entity")}/>
+              <SaladUI.Label.label class="work-button work-outline gallery-upload">{gettext("Загрузить логотип до 5 МБ")}<.live_file_input upload={@uploads.owner_logo} class="work-sr-only" /></SaladUI.Label.label>
+              <div :for={entry <- @uploads.owner_logo.entries} class="admin-actions">
+                <.live_img_preview :if={entry.valid?} entry={entry} width="80" />
+                <p :if={!entry.valid?} role="alert">{gettext("Выберите фотографию PNG, JPEG или WebP до 5 МБ.")}</p>
+                <SaladUI.Button.button type="button" class="work-button work-outline" variant="outline" phx-click="cancel-logo" phx-value-ref={entry.ref}>{gettext("Убрать логотип")}</SaladUI.Button.button>
+              </div>
+              <p :if={@errors["logo_url"]} role="alert">{@errors["logo_url"]}</p>
+              <.live_component :if={@organization.mode == :master} module={RitmicaWeb.TimeZoneField} id="owner-time-zone" value={@values["time_zone"]} error={@errors["time_zone"]} />
+            </div>
+            <SaladUI.Button.button type="submit" class="work-button work-primary">{gettext("Продолжить")}</SaladUI.Button.button>
+          </form>
+        </SaladUI.Card.card>
+        <section :if={@live_action == :branches && @organization && !@error && !@setup}>
+          <.link :if={@branches == [] && @organization.role == :owner} navigate={RitmicaWeb.StudioLive.network_path(@organization.id,nil,%{"add_branch" => "1"})} class="work-button work-primary">{gettext("Создать филиал")}</.link>
+          <p :if={@branches == [] && @organization.role != :owner} class="work-card work-empty">{if Ritmica.Permissions.own_only?(@organization), do: gettext("Для работы нужна активная карточка сотрудника в доступном вам филиале. Обратитесь к владельцу организации."), else: gettext("Нет доступных филиалов. Обратитесь к администратору.")}</p>
           <p :if={@branches != [] && @entries == []} class="work-card work-empty">
             {gettext("Для вашей роли не открыт ни один рабочий раздел. Обратитесь к владельцу организации.")}
           </p>

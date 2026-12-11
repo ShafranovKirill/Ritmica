@@ -1,31 +1,34 @@
-<SaladUI.Card.card :if={@data.section == "rules" && @data.branch} class="work-card admin-card admin-stack admin-editor">
-  <h2>{@data.branch.name}</h2>
-  <p class="work-hint">
-    {gettext("Изменения применяются к новым предложениям времени. Условия действующих записей сохраняются.")}
-  </p>
+<SaladUI.Card.card :for={branch <- if(@data.branch, do: [@data.branch], else: @data.branches)} class="work-card admin-card admin-stack admin-editor">
+  <h2>{branch.name}</h2>
   <.editor
     :let={{values, errors}}
-    id="editor-booking-rules-new" undo_kind={:branch} undo_id={@data.branch.id}
+    id={"editor-#{@data.section}-#{branch.id}"} undo_kind={:branch} undo_id={branch.id}
     context={@context}
-    save={&save_booking_rules(@context.actor, &2.id, @data.branch.id, &1)}
-    validate={&Branch.changeset(@data.branch, &1)}
-    button={gettext("Сохранить правила")}
+    save={&save_booking_rules(@context.actor, &2.id, branch.id, @data.section, &1)}
+    validate={&Branch.changeset(branch, &1)}
   >
-    <.field
-      :for={{key, label, type} <- rule_fields()}
-      name={key}
-      label={label}
-      type={type}
-      value={value(values, @data.branch, key)}
-      error={errors[key]}
-    />
+    <div :for={{key, label, type} <- rule_fields(@data.section)} class="work-field">
+      <.field
+        id={"#{key}-#{branch.id}"}
+        name={key}
+        label={label}
+        type={type}
+        value={value(values, branch, key)}
+        error={errors[key]}
+        hint_id={"#{key}-hint-#{branch.id}"}
+      />
+      <p id={"#{key}-hint-#{branch.id}"} class="work-hint">
+        {case key do
+          "booking_step_minutes" -> gettext("Интервал между вариантами начала. Например, при шаге 15 минут клиент может выбрать 10:00, 10:15 или 10:30, если время свободно.")
+          "booking_notice_minutes" -> gettext("За сколько минут до визита ещё можно записаться. При значении 60 запись на 15:00 доступна до 14:00 включительно.")
+          "cancellation_notice_minutes" -> gettext("За сколько минут до визита отмена становится поздней. При значении 60 отмена визита на 15:00 считается поздней с 14:00. Для уже созданных записей сохраняется прежний срок.")
+          "booking_horizon_days" -> gettext("На сколько дней вперёд клиент может записаться. При значении 7 доступны сегодня и следующие семь дней, при 0 — только сегодня. Даты считаются по времени филиала.")
+        end}
+      </p>
+    </div>
   </.editor>
-  <.link :if={:payments in @data.org.enabled_blocks}
-    navigate={NetworkWorkspace.path(@data.org.id, :payments, @data.branch.id)} class="work-inline-link">
-    {gettext("Управлять правилами оплаты в организации")}
-  </.link>
 </SaladUI.Card.card>
-<SaladUI.Card.card :if={@data.section == "payments"} class="work-card admin-card admin-stack">
+<SaladUI.Card.card :if={@data.section == "payments" && :payments in @data.org.enabled_blocks} class="work-card admin-card admin-stack">
     <h2>{gettext("Возвраты при поздней отмене и неявке")}</h2>
     <p :if={@data.payment_policies == []} class="work-hint">
       {gettext("Условия появятся после настройки предоплаты для услуги.")}

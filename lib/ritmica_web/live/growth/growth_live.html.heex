@@ -6,6 +6,7 @@
       organization={@data && @data.org}
       branch={@data && @data.branch}
       branches={if @data, do: @data.branches, else: []}
+      network={@live_action == :advertising}
       registry_paths={advertising_paths(@data, @params)}
       section={if @data, do: @data.section, else: :organizations}
     />
@@ -60,10 +61,27 @@
                   options={[{gettext("Все категории"), ""} | options(@data.categories)]} />
                 <RitmicaWeb.FilterBar.select id="growth-audience-stage" name="stage" label={gettext("Этап")} value={@data.filters["stage"]}
                   options={[{gettext("Все этапы"), ""} | @stages]} />
+                <.field name="tag" label={gettext("Тег")} value={@data.filters["tag"]} />
+                <.field type="date" name="last_visit_from" label={gettext("Последний визит с")} value={@data.filters["last_visit_from"]} />
+                <.field type="date" name="last_visit_until" label={gettext("Последний визит по")} value={@data.filters["last_visit_until"]} />
+                <RitmicaWeb.FilterBar.select :if={:passes_and_gift_cards in org.enabled_blocks && Ritmica.Permissions.available?(org, :finance)}
+                  id="audience-pass" name="pass_status" label={gettext("Абонемент")} value={@data.filters["pass_status"]}
+                  options={[{gettext("Любой"), ""},{gettext("Действует"), "active"},{gettext("Закончился"), "ended"},{gettext("Не было"), "never"}]} />
+                <fieldset :if={:payments in org.enabled_blocks && Ritmica.Permissions.available?(org, :finance)}><legend>{gettext("Оборот клиента")}</legend>
+                  <.field :for={{key, label} <- [{"turnover_min", gettext("От")}, {"turnover_max", gettext("До")}]} name={key} label={label} inputmode="decimal" value={@params[key]} />
+                  <.field name="currency" label={gettext("Валюта оборота")} value={@params["currency"] || "RUB"} maxlength="3" />
+                </fieldset>
                 <RitmicaWeb.FilterBar.customer_sort id="segment-customer-order" value={@params["sort"]} />
                 <SaladUI.Button.button class="work-button work-outline">{gettext("Показать клиентов")}</SaladUI.Button.button>
                 <.link patch={towards(@data)} class="work-inline-link">{gettext("Сбросить")}</.link>
               </RitmicaWeb.FilterBar.form>
+              <nav class="admin-actions" aria-label={gettext("Применённые фильтры")}>
+                <.link :for={{key, label} <- [{"name", gettext("Имя")}, {"branch_id", gettext("Филиал")}, {"category_id", gettext("Категория")}, {"stage", gettext("Этап")}, {"tag", gettext("Тег")}, {"last_visit_from", gettext("Последний визит с")}, {"last_visit_until", gettext("Последний визит по")}, {"pass_status", gettext("Абонемент")}, {"turnover_min", gettext("Оборот")}]}
+                  :if={@params[key] not in [nil, ""]} class="work-button work-outline"
+                  patch={towards(@data, Map.drop(Map.take(@params, @criteria_keys ++ ["sort"]), if(key == "turnover_min", do: ~w(turnover_min turnover_max currency), else: [key])))}>
+                  {label} · {@params[key]} ×
+                </.link>
+              </nav>
               <p :if={@data.rows == []} class="work-empty">{gettext("По выбранным условиям клиентов нет.")}</p>
               <div :if={@data.rows != []} class="growth-table">
                 <RitmicaWeb.DataTable.table>

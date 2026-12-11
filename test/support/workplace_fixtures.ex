@@ -31,6 +31,13 @@ defmodule Ritmica.WorkplaceFixtures do
     work_conn(account, email, "staff", extra_session)
   end
 
+  def operator_visit_conn(studio, email) do
+    conn = work_conn(studio.operator, email, "operator")
+    parent = Plug.Conn.get_session(conn, "workplace_operator")
+    {:ok, visit} = Workplace.enter_organization(parent, studio.org.id)
+    Plug.Conn.put_session(conn, "workplace_staff", visit)
+  end
+
   def work_conn(account, email, purpose, extra_session \\ %{}) do
     assert {:ok, _} = Workplace.provision_address(account.id, email)
     browser = Workplace.random_token()

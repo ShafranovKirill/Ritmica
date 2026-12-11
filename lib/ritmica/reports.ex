@@ -10,7 +10,7 @@ defmodule Ritmica.Reports do
     Access.run_in_block(actor, org, :reports, :reports_and_payroll, fn member ->
       with :ok <- CRM.staff_manager(member),
            {:ok, days} <- validate_period(start, stop),
-           {:ok, branch} <- Access.branch(member, id) do
+           {:ok, branch} <- Ritmica.Scheduling.Scope.branch(member, member.organization_id, id) do
         {:ok, branch_report(branch, days)}
       end
     end)
@@ -19,7 +19,11 @@ defmodule Ritmica.Reports do
   def network(actor, org, %Date{} = start, %Date{} = stop, branch_ids \\ :all) do
     Access.run_in_block(actor, org, :manage, :reports_and_payroll, fn member ->
       with {:ok, days} <- validate_period(start, stop),
-           {:ok, selected} <- select_branches(Repo.all(Access.branches(member)), branch_ids) do
+           {:ok, selected} <-
+             select_branches(
+               Repo.all(Ritmica.Scheduling.Scope.with_schedule_mode(Access.branches(member))),
+               branch_ids
+             ) do
         branches = Enum.map(selected, &branch_report(&1, days))
         {:ok, %{branches: branches, totals: totals(branches)}}
       end
@@ -30,7 +34,8 @@ defmodule Ritmica.Reports do
     Ritmica.Reports.Analytics.snapshot(fn ->
       Access.run_in_block(actor, org, :manage, :reports_and_payroll, fn member ->
         branches =
-          for branch <- Repo.all(Access.branches(member)) do
+          for branch <-
+                Repo.all(Ritmica.Scheduling.Scope.with_schedule_mode(Access.branches(member))) do
             day = Calendar.local_date(now, branch)
             {_, midnight} = Calendar.bounds(day, branch)
 
@@ -136,6 +141,18 @@ defmodule Ritmica.Reports do
   end
 
   def utilization_by_day(branch, days, left, right) do
+    for {day, rows} <- personal_intervals(branch, days, left, right), into: %{} do
+      totals =
+        Enum.reduce(rows, {0, 0}, fn {_performer, {a, b}, used}, {planned, busy} ->
+          {planned + b - a, busy + Enum.sum_by(used, fn {x, y} -> y - x end)}
+        end)
+
+      {day, totals}
+    end
+  end
+
+  @doc false
+  def personal_intervals(branch, days, left, right) do
     first = Date.add(days.first, -1)
 
     rules =
@@ -148,6 +165,42 @@ defmodule Ritmica.Reports do
         )
       )
       |> Enum.group_by(& &1.performer_id)
+
+    groups = Ritmica.Scheduling.Window.group_intervals(branch, {left, right})
+
+    # In managed studios a scheduled class reserves the instructor for the group.
+    # Legacy studios historically included class intervals in the working day.
+    group_windows =
+      if branch.schedule_mode, do: Enum.map(groups, &%{&1 | kind: :closed}), else: groups
+
+    local = Ritmica.Scheduling.Window.overlapping(branch, :all, {left, right})
+    performers = Enum.uniq(Map.keys(rules) ++ Enum.map(local, & &1.performer_id))
+
+    other_branches =
+      if branch.schedule_mode && performers != [] do
+        Repo.all(
+          from(o in Occupancy,
+            where:
+              o.organization_id == ^branch.organization_id and o.performer_id in ^performers and
+                o.branch_id != ^branch.id and o.active and o.starts_at < ^right and
+                o.ends_at > ^left,
+            select: %{
+              kind: :closed,
+              performer_id: o.performer_id,
+              starts_at: o.starts_at,
+              ends_at: o.ends_at
+            }
+          )
+        )
+      else
+        []
+      end
+
+    windows =
+      (local ++ group_windows ++ other_branches)
+      |> Enum.group_by(& &1.performer_id)
+
+    performers = (Map.keys(rules) ++ Map.keys(windows)) |> Enum.uniq()
 
     occupied =
       Repo.all(
@@ -195,22 +248,26 @@ defmodule Ritmica.Reports do
       end)
 
     for day <- days, into: %{} do
-      totals =
-        for {performer, schedule} <- rules,
-            range <- Calendar.working(branch, day, schedule),
-            reduce: {0, 0} do
-          {scheduled, busy} ->
-            {from, to} = range
+      rows =
+        for performer <- performers,
+            {a, b} <-
+              Calendar.working(
+                branch,
+                day,
+                Map.get(rules, performer, []),
+                Map.get(windows, performer, [])
+              ) do
+          used =
+            for {x, y} <- Map.get(occupied, {performer, day}, []),
+                l = max(a, x),
+                r = min(b, y),
+                l < r,
+                do: {l, r}
 
-            use =
-              Enum.sum_by(Map.get(occupied, {performer, day}, []), fn {a, b} ->
-                max(0, min(to, b) - max(from, a))
-              end)
-
-            {scheduled + to - from, busy + use}
+          {performer, {a, b}, used}
         end
 
-      {day, totals}
+      {day, rows}
     end
   end
 

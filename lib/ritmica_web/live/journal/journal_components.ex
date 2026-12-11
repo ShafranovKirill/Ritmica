@@ -4,7 +4,7 @@ defmodule RitmicaWeb.JournalComponents do
   use Phoenix.Component
 
   import RitmicaWeb.JournalPaths
-  alias RitmicaWeb.{GroupsLive, OperationsLive}
+  alias RitmicaWeb.GroupsLive
 
   defp localized_month_names(),
     do: [
@@ -33,76 +33,52 @@ defmodule RitmicaWeb.JournalComponents do
       gettext("воскресенье")
     ]
 
-  attr(:organization, :map, required: true)
-  attr(:branch, :map, required: true)
-  attr(:day, Date, required: true)
-  attr(:today, Date, required: true)
-  attr(:params, :map, required: true)
+  attr(:path, :string, required: true)
+  attr(:day, :any, required: true)
+  attr(:view, :string, required: true)
 
-  def operation_actions(assigns) do
-    links =
-      for {section, name} <- OperationsLive.sections(assigns.organization),
-          section in [:waitlist, :windows] do
-        {name, if(section == :waitlist, do: "list-checks", else: "calendar-range"),
-         OperationsLive.from_journal(
-           assigns.organization.id,
-           section,
-           assigns.branch,
-           assigns.day,
-           assigns.today,
-           assigns.params
-         )}
-      end
-
-    assigns = assign(assigns, :links, links)
-
+  def date_filter(assigns) do
     ~H"""
-    <nav :if={@links != []} class="journal-operations" aria-label={gettext("Операции журнала")}>
-      <.link :for={{name, _icon, path} <- @links} navigate={path} class="journal-control">{name}</.link>
-    </nav>
-    <div :if={@links != []} class="journal-operations-more">
-      <SaladUI.Button.button type="button" variant="outline" class="journal-control"
-        aria-controls="journal-operations-menu" {%{popovertarget: "journal-operations-menu"}}>
-        {gettext("Ещё")}
+    <div class="journal-date">
+      <SaladUI.Button.button type="button" variant="outline" id="journal-date-trigger" class="journal-control"
+        data-tooltip={gettext("Выбрать дату")} aria-label={period_label(@view, @day)}
+        aria-controls="journal-date-calendar" {%{popovertarget: "journal-date-calendar"}}>
+        <span class="journal-date-full">{period_label(@view, @day)}</span>
+        <span class="journal-date-short">{compact_period_label(@view, @day)}</span>
       </SaladUI.Button.button>
-      <SaladUI.Menu.menu id="journal-operations-menu" class="journal-action-menu" popover="auto"
-        role="group" aria-label={gettext("Операции журнала")}>
-        <SaladUI.Menu.menu_group class="journal-action-group">
-          <.link :for={{name, icon, path} <- @links} navigate={path} class="journal-action">
-            <.journal_icon name={icon} /> <span>{name}</span>
-          </.link>
-        </SaladUI.Menu.menu_group>
+      <SaladUI.Menu.menu id="journal-date-calendar" popover="auto" class="journal-action-menu" role="group"
+        aria-label={gettext("Выбрать дату")} phx-hook="JournalDateCalendar">
+        <ritmica-calendar data-journal={@path} data-day={@day} data-week-start={if @view == "week", do: period_start("week", @day)}></ritmica-calendar>
       </SaladUI.Menu.menu>
     </div>
     """
   end
 
-  attr(:params, :map, required: true)
-  attr(:day, :any, required: true)
-  attr(:view, :string, required: true)
-  attr(:selected_staff, :list, required: true)
+  attr(:id, :string, required: true)
+  attr(:field, :string, required: true)
+  attr(:all, :string, required: true)
+  attr(:selected, :list, required: true)
+  attr(:items, :list, required: true)
 
-  def date_filter(assigns) do
+  def filter_menu(assigns) do
     ~H"""
-    <details class="journal-pop journal-date">
-      <summary class="journal-control" data-tooltip={gettext("Выбрать дату")} aria-label={period_label(@view, @day)}>
-        <span class="journal-date-full">{period_label(@view, @day)}</span>
-        <span class="journal-date-short">{compact_period_label(@view, @day)}</span>
-      </summary>
-      <form class="journal-pop-panel" phx-submit="journal-filters">
-        <input
-          :for={{k, v} <- Map.drop(@params, ["day", "staff", "performer"])}
-          type="hidden"
-          name={k}
-          value={v}
-        />
-        <input :for={id <- @selected_staff} type="hidden" name="staff[]" value={id} />
-        <SaladUI.Label.label class="work-field">
-          <span>{gettext("Дата")}</span> <SaladUI.Input.input type="date" name="day" value={@day} required />
+    <SaladUI.Menu.menu id={@id} class="journal-action-menu journal-filter-menu" popover="auto" role="group"
+      aria-label={@all} phx-hook="JournalFilterMenu" data-applied={Enum.join(@selected, ",")}>
+      <form phx-submit="apply-journal-filter">
+        <input type="hidden" name="field" value={@field} />
+        <SaladUI.Label.label class="journal-action">
+          <RitmicaWeb.WorkplaceControls.checkbox name="all" value="all" checked={@selected == []} /> {@all}
         </SaladUI.Label.label>
-        <SaladUI.Button.button class="work-button work-primary">{gettext("Перейти")}</SaladUI.Button.button>
+        <div class="journal-filter-options">
+          <SaladUI.Label.label :for={item <- @items} class="journal-action">
+            <RitmicaWeb.WorkplaceControls.checkbox name="ids[]" value={to_string(item.id)} checked={item.id in @selected} />
+            <RitmicaWeb.StaffAvatar.avatar :if={@field == "staff"} name={item.name} photo={item.thumbnail_data} />
+            {item.name}
+          </SaladUI.Label.label>
+        </div>
+        <SaladUI.Button.button type="submit" class="work-button work-primary">{gettext("Применить")}</SaladUI.Button.button>
       </form>
-    </details>
+    </SaladUI.Menu.menu>
     """
   end
 
@@ -138,38 +114,19 @@ defmodule RitmicaWeb.JournalComponents do
       end %>
     <div class={["journal-staff-picker", @selected_staff != [] && "is-selected"]}>
       <% all_staff_path = journal_path(@organization_id, @branch_id, Map.drop(@params, ["staff", "performer"]) |> Map.put("view", "day")) %>
-      <details id="journal-staff-filter" class="journal-pop journal-staff">
-        <summary
-          class="journal-control"
-          data-tooltip={staff_name}
-          aria-label={gettext("Выбор сотрудника: ") <> staff_name}
-        >
-          <.journal_icon :if={length(@selected_staff) != 1} name="users-round" />
-          <RitmicaWeb.StaffAvatar.avatar :if={length(@selected_staff) == 1} name={staff_name} photo={@selected && @selected.thumbnail_data} />
-          <span class="journal-staff-name">
-            <span>{staff_name}</span>
+      <div class="journal-staff">
+        <SaladUI.Button.button id="journal-staff-trigger" type="button" variant="outline" class="journal-control"
+          data-tooltip={staff_name} aria-label={gettext("Выбор сотрудника: ") <> staff_name} aria-controls="journal-staff-filter"
+          {%{popovertarget: "journal-staff-filter"}}>
+          <.journal_icon :if={is_nil(@selected)} name="users-round" />
+          <RitmicaWeb.StaffAvatar.avatar :if={@selected} name={staff_name} photo={@selected.thumbnail_data} />
+          <span class="journal-staff-name"><span>{staff_name}</span>
             <small :if={@selected}>{RitmicaWeb.StaffScheduleDialog.label(@selected) || gettext("Без должности")}</small>
           </span>
           <.journal_icon :if={@selected_staff == []} name="chevron-down" />
-        </summary>
-        <nav class="journal-pop-panel" aria-label={gettext("Выбор сотрудника")}>
-          <.link
-            patch={all_staff_path}
-            aria-current={if @selected_staff == [], do: "true"}
-          >
-            {gettext("Все сотрудники")}
-          </.link>
-          <.link
-            :for={person <- @performers}
-            patch={toggle_staff_path(@organization_id, @branch_id, @params, @selected_staff, person.id)}
-            aria-current={if person.id in @selected_staff, do: "true"}
-          >
-            <span aria-hidden="true">{if person.id in @selected_staff, do: "✓"}</span>
-            <RitmicaWeb.StaffAvatar.avatar name={person.name} photo={person.thumbnail_data} />
-            {person.name}
-          </.link>
-        </nav>
-      </details>
+        </SaladUI.Button.button>
+        <.filter_menu id="journal-staff-filter" field="staff" all={gettext("Все сотрудники")} selected={@selected_staff} items={@performers} />
+      </div>
       <.link :if={@selected_staff != []} patch={all_staff_path} class="journal-clear-staff"
         aria-label={gettext("Сбросить выбор сотрудников")} data-tooltip={gettext("Все сотрудники")}>
         <.journal_icon name="x" />
@@ -191,13 +148,26 @@ defmodule RitmicaWeb.JournalComponents do
       <form class="journal-pop-panel journal-preferences-panel" phx-change="journal-statuses">
         <h2>{gettext("Дополнительные фильтры")}</h2>
         <input type="hidden" name="filter" value="statuses" />
-        <fieldset class="journal-preference-statuses">
-          <legend>{gettext("Статус")}</legend>
-          <SaladUI.Label.label :for={status <- @statuses}>
-            <RitmicaWeb.WorkplaceControls.checkbox name="statuses[]" value={status} checked={status in @selected_statuses} />
-            <span>{status_label(status)}</span>
-          </SaladUI.Label.label>
-        </fieldset>
+        <RitmicaWeb.Disclosure.section id="journal-status-options" trigger_class="journal-status-trigger">
+          <:title>
+            <span>{gettext("Статусы")}</span>
+            <span class="journal-status-selection">
+              {cond do
+                @selected_statuses == @statuses -> gettext("Все")
+                @selected_statuses == [] -> gettext("Не выбраны")
+                length(@selected_statuses) == 1 -> status_label(hd(@selected_statuses))
+                true -> gettext("Выбрано: %{count}", count: length(@selected_statuses))
+              end}
+            </span>
+          </:title>
+          <fieldset class="journal-preference-statuses">
+            <legend class="work-sr-only">{gettext("Статусы")}</legend>
+            <SaladUI.Label.label :for={status <- @statuses}>
+              <RitmicaWeb.WorkplaceControls.checkbox name="statuses[]" value={status} checked={status in @selected_statuses} />
+              <span>{status_label(status)}</span>
+            </SaladUI.Label.label>
+          </fieldset>
+        </RitmicaWeb.Disclosure.section>
       </form>
     </details>
     """
@@ -392,12 +362,6 @@ defmodule RitmicaWeb.JournalComponents do
   def status_label(:no_show), do: gettext("Неявка")
   def status_label(:rescheduled), do: gettext("Перенесён")
 
-  defp toggle_staff_path(org, branch, params, selected, id) do
-    staff = if id in selected, do: List.delete(selected, id), else: selected ++ [id]
-    query = params |> Map.delete("performer") |> Map.put("staff", Enum.join(staff, ","))
-    journal_path(org, branch, Map.put(query, "view", staff_view(staff, nil)))
-  end
-
   defp period_label("week", day) do
     first = period_start("week", day)
     last = Date.add(first, 6)
@@ -407,6 +371,29 @@ defmodule RitmicaWeb.JournalComponents do
 
   defp period_label(_, day),
     do: "#{date_caption(day)}, #{Enum.at(localized_weekday_names(), Date.day_of_week(day) - 1)}"
+
+  def window_date_label(day) do
+    weekday = Enum.at(localized_weekday_names(), Date.day_of_week(day) - 1)
+    "#{date_caption(day)} #{day.year}, #{weekday}"
+  end
+
+  def window_selection_label(item) do
+    window_interval_label(
+      NaiveDateTime.from_iso8601!(item.starts),
+      NaiveDateTime.from_iso8601!(item.finish)
+    )
+  end
+
+  def window_interval_label(from, finish) do
+    start_label = window_date_label(from) <> " · " <> Calendar.strftime(from, "%H:%M")
+    finish_time = Calendar.strftime(finish, "%H:%M")
+
+    if Date.compare(from, finish) == :eq do
+      start_label <> "–" <> finish_time
+    else
+      start_label <> " — " <> window_date_label(finish) <> " · " <> finish_time
+    end
+  end
 
   defp date_caption(day), do: "#{day.day} #{Enum.at(localized_month_names(), day.month - 1)}"
 

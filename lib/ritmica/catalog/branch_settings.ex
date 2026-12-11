@@ -15,6 +15,7 @@ defmodule Ritmica.Catalog.BranchSettings do
       order_by: [asc_nulls_last: pref.position, asc_nulls_last: c.position, asc: c.id],
       select_merge: %{branch_visible: coalesce(pref.visible, true)}
     )
+    |> Category.with_details()
   end
 
   def move_branch_category(actor, org, branch, source, target) do

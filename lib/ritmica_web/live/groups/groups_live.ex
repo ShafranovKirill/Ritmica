@@ -6,9 +6,9 @@ defmodule RitmicaWeb.GroupsLive do
   import RitmicaWeb.AdminFields, only: [id: 1]
   import __MODULE__.Workspace, only: [refresh: 1, parse_day: 1]
 
-  alias __MODULE__.{DateEditor, SeriesDates, SessionCard, TrainerReplacement, WeeklyList}
+  alias __MODULE__.{SeriesDates, SessionCard, TrainerReplacement, WeeklyList}
 
-  @journal_params ~w(day view performer staff service status payment_status color)
+  @journal_params RitmicaWeb.JournalPaths.filter_keys()
 
   def enabled?(%{enabled_blocks: blocks} = org),
     do: :group_classes in blocks and Ritmica.Permissions.available?(org, :groups)
@@ -21,6 +21,24 @@ defmodule RitmicaWeb.GroupsLive do
   def path(org, branch, params \\ %{}) do
     base = "/admin/organizations/#{org}/branches/#{branch}/groups"
     if map_size(params) == 0, do: base, else: base <> "?" <> URI.encode_query(params)
+  end
+
+  def windows_path(data) do
+    params = %{"mode" => "windows", "window" => "1", "kind" => "group", "day" => data.day}
+
+    params =
+      case data do
+        %{page: :series, details: %{series: s}} ->
+          Map.merge(params, %{
+            "group_service" => to_string(s.service_id),
+            "group_series" => to_string(s.id)
+          })
+
+        _ ->
+          params
+      end
+
+    RitmicaWeb.JournalPaths.journal_path(data.org.id, data.branch.id, params)
   end
 
   def session_path(org, branch, session, params \\ %{}),
@@ -99,7 +117,15 @@ defmodule RitmicaWeb.GroupsLive do
       )
       |> refresh()
 
-    {:noreply, socket}
+    case socket.assigns.data do
+      %{page: :create} = data ->
+        if RitmicaWeb.JournalPaths.windows_enabled?(),
+          do: {:noreply, push_navigate(socket, to: windows_path(data), replace: true)},
+          else: {:noreply, socket}
+
+      _ ->
+        {:noreply, socket}
+    end
   end
 
   @impl true

@@ -24,6 +24,7 @@ defmodule Ritmica.Scheduling.Offers do
           performer_name: p.name,
           service_id: s.id,
           service_name: s.name,
+          category_id: s.category_id,
           service_type: s.service_type,
           price_ceiling_minor:
             fragment("CASE WHEN ? THEN ? ELSE NULL END", o.inherits_price, s.price_max_minor),
@@ -36,7 +37,11 @@ defmodule Ritmica.Scheduling.Offers do
       )
 
     query =
-      if is_nil(service_id), do: query, else: where(query, [o], o.service_id == ^service_id)
+      case service_id do
+        nil -> query
+        ids when is_list(ids) -> where(query, [o], o.service_id in ^ids)
+        id -> where(query, [o], o.service_id == ^id)
+      end
 
     query =
       if performer == :any,

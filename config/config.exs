@@ -23,7 +23,12 @@ config :ritmica, Oban,
   queues: [default: 5, notifications: 5, payments: 5, analytics: 2],
   plugins: [
     {Oban.Plugins.Cron,
-     crontab: [{"35 2 * * *", Ritmica.Publication.MediaPrune}, {"* * * * *", Ritmica.Undo.Prune}]}
+     crontab: [
+       {"0 3 * * *", Ritmica.Reports.Nightly, timezone: "Europe/Moscow"},
+       {"@reboot", Ritmica.Reports.Nightly},
+       {"35 2 * * *", Ritmica.Publication.MediaPrune},
+       {"* * * * *", Ritmica.Undo.Prune}
+     ]}
   ],
   lifeline: [rescue_after: {5, :minutes}]
 

@@ -221,7 +221,29 @@ defmodule Ritmica.GrowthWorkplaceTest do
              })
 
     assert {:ok, _} = Ritmica.TestFixtures.publish_site(s.operator, s.owner, s.org)
-    assert {:ok, connections, _} = live(conn, GrowthLive.path(org, :connections, branch))
+
+    assert {:ok, network, _} =
+             live(conn, "/admin/organizations/#{org}/network/channels/site?branch=#{branch}")
+
+    assert {:ok, connections, _} =
+             network
+             |> element(~s([aria-label="Реклама"] a), "Подключения")
+             |> render_click()
+             |> follow_redirect(conn)
+
+    assert has_element?(
+             connections,
+             ~s([aria-label="Реклама"] a[aria-current=page]),
+             "Подключения"
+           )
+
+    refute has_element?(connections, "ritmica-calendar[data-journal]")
+    refute has_element?(campaigns, ~s(#work-sidebar-nav [aria-label="Реклама"]))
+
+    assert {:ok, legacy, _} =
+             live(conn, "/admin/organizations/#{org}/advertising/connections?branch=#{branch}")
+
+    assert has_element?(legacy, "#growth-connection")
 
     assert render_submit(
              form(connections, "#growth-connection", %{

@@ -28,6 +28,21 @@ defmodule Ritmica.PublicationWorkplaceTest do
     owner = staff_conn(s.owner, "address-owner@example.test")
     {:ok, editor, _} = live(owner, "/admin/organizations/#{org}/online-booking?tab=address")
     assert render(editor) =~ "new-address.ritmica.local"
+
+    for {section, label} <- [{"site", "Сайт"}, {"app", "Приложение"}] do
+      path = "/admin/organizations/#{org}/network/channels/#{section}"
+
+      assert has_element?(
+               editor,
+               "#work-sidebar-nav [aria-label='Каналы продаж'] a[href^='#{path}']",
+               label
+             )
+
+      assert {:ok, channel, _} = live(owner, path)
+      assert has_element?(channel, "h1", label)
+      assert has_element?(channel, "main", "В разработке")
+    end
+
     refute has_element?(editor, "#publication-address-request")
   end
 
@@ -225,7 +240,7 @@ defmodule Ritmica.PublicationWorkplaceTest do
     staff = staff_conn(staff, "site-trainer@example.test")
     journal = "/admin/organizations/#{org}/branches/#{s.branch.id}/journal?day=#{s.day}&view=list"
     assert {:ok, _, journal_html} = live(staff, journal)
-    assert journal_html =~ "Мой график"
+    assert journal_html =~ "Расписание"
     assert journal_html =~ "Публичный клиент"
 
     assert render_click(release_view, "unpublish", %{}) =~ "Форма снята с публикации"

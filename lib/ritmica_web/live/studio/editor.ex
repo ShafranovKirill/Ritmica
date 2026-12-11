@@ -66,9 +66,7 @@ defmodule RitmicaWeb.StudioLive.Editor do
       <RitmicaWeb.WorkplaceControls.toast :if={@notice} id={@form_id <> "-notice"}>
         {@notice}
       </RitmicaWeb.WorkplaceControls.toast>
-      <SaladUI.Button.button variant={if @danger, do: "destructive", else: "default"} class={["work-button", if(@danger, do: "work-danger", else: "work-primary")]} phx-disable-with={if @danger, do: gettext("Отзываем…"), else: gettext("Сохраняем…")}>
-        {if @reviewed, do: gettext("Подтвердить назначения"), else: @button}
-      </SaladUI.Button.button>
+      <AdminFields.save_bar danger={@danger} label={if @reviewed, do: gettext("Подтвердить назначения"), else: @button} />
     </form>
     """
   end

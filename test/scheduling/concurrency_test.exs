@@ -172,6 +172,57 @@ defmodule Ritmica.SchedulingConcurrencyTest do
     end)
   end
 
+  test "two clients choosing the same managed Master interval commit one booking and event" do
+    s = setup_studio!("race-master")
+
+    req =
+      unboxed(fn ->
+        trainer = performer(s)
+        public!(s)
+        profile = Repo.get!(Ritmica.Organizations.OwnerSetup, s.org.id)
+
+        Repo.update!(
+          Ecto.Changeset.change(profile, setup_owner_id: s.owner.id, setup_step: :complete)
+        )
+
+        Repo.update!(Ecto.Changeset.change(s.org, mode: :master))
+
+        row = %{
+          performer_id: trainer.id,
+          kind: :open,
+          starts_at: moment(s, ~T[10:00:00]),
+          ends_at: moment(s, ~T[12:00:00]),
+          service_ids: [s.service.id]
+        }
+
+        {:ok, plan} = Ritmica.Scheduling.Windows.preview(s.owner.id, s.org.id, s.branch.id, [row])
+
+        {:ok, [_]} =
+          Ritmica.Scheduling.Windows.apply(s.owner.id, s.org.id, s.branch.id, [row], plan, "open")
+
+        selection(s, moment(s, ~T[10:15:00]), trainer)
+      end)
+
+    commands = [
+      fn -> Bookings.book(s.owner.id, s.org.id, "first", s.customer.id, [req]) end,
+      fn ->
+        Bookings.public_book(s.org.slug, "second", %{name: "Guest", phone: "+79991234569"}, [req])
+      end
+    ]
+
+    results = race(commands)
+
+    assert [{{:ok, [id]}, winner}] =
+             results |> Enum.with_index() |> Enum.filter(&match?({{:ok, [_]}, _}, &1))
+
+    assert {:error, {:unavailable, [^req]}} = Enum.at(results, 1 - winner)
+    assert {:ok, [^id]} = unboxed(Enum.at(commands, winner))
+
+    assert unboxed(fn ->
+             Repo.aggregate(from(e in Event, where: e.organization_id == ^s.org.id), :count)
+           end) == 1
+  end
+
   test "two waitlist invitees race through the published booking command" do
     s = setup_studio!("race-invite")
 
@@ -478,7 +529,7 @@ defmodule Ritmica.SchedulingConcurrencyTest do
     )
 
     for table <-
-          ~w(notes booking_events booking_commands bookings class_sessions class_series performer_occupancies availability_days schedule_rules customer_consents customers offerings service_branches services service_categories performer_branches performers audit_events invitation_branches membership_branches invitations memberships branches) do
+          ~w(notes booking_events booking_commands bookings class_sessions class_series performer_occupancies availability_days journal_windows schedule_rules customer_consents customers offerings service_branches services service_categories performer_branches performers audit_events invitation_branches membership_branches invitations memberships branches) do
       Repo.delete_all(from(row in table, where: row.organization_id == ^s.org.id))
     end
 

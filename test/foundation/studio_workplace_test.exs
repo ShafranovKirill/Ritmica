@@ -142,6 +142,35 @@ defmodule Ritmica.StudioWorkplaceTest do
     refute has_element?(view, "#category-order strong", "Второе название")
   end
 
+  test "branch profile and slug save and undo together" do
+    s = studio("branch-profile-slug")
+    conn = staff_conn(s.owner, "slug-profile@example.test")
+
+    {:ok, view, _} =
+      live(conn, "/admin/organizations/#{s.org.id}/settings/branches?branch=#{s.branch.id}")
+
+    form_id = "#editor-branch-#{s.branch.id}"
+    slug = fn -> Ritmica.SiteAddresses.branch_path(s.org.id, s.branch.id) end
+
+    name = fn ->
+      elem(Ritmica.Organizations.get_branch(s.owner.id, s.org.id, s.branch.id), 1).name
+    end
+
+    original = slug.()
+
+    view |> form(form_id, %{name: "Renamed", path: "invalid slug!"}) |> render_submit()
+    assert has_element?(view, "#{form_id} [name=path][aria-invalid=true]")
+    assert name.() == s.branch.name
+    assert slug.() == original
+
+    view |> form(form_id, %{name: "Renamed", path: "weekday-studio"}) |> render_submit()
+    assert name.() == "Renamed"
+    assert slug.() == "weekday-studio"
+    view |> element("[phx-click=undo-studio]") |> render_click()
+    assert name.() == s.branch.name
+    assert slug.() == original
+  end
+
   test "new branch can be undone from the success toast" do
     s = studio("branch-undo-toast")
     conn = staff_conn(s.owner, "branch-undo-toast@example.test")
@@ -169,7 +198,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     original_name = s.org.name
     conn = staff_conn(s.owner, "organization-name-undo-toast@example.test")
 
-    {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/settings")
+    {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/settings/profile")
 
     render_submit(form(view, "#editor-organization-new", %{name: "Временное название"}))
     assert has_element?(view, "input[name=name][value='Временное название']")
@@ -187,9 +216,14 @@ defmodule Ritmica.StudioWorkplaceTest do
     conn = staff_conn(s.owner, "booking-rules-undo-toast@example.test")
 
     {:ok, view, _} =
-      live(conn, "/admin/organizations/#{s.org.id}/settings/rules?branch=#{s.branch.id}")
+      live(
+        conn,
+        "/admin/organizations/#{s.org.id}/online-booking/availability?branch=#{s.branch.id}"
+      )
 
-    render_submit(form(view, "#editor-booking-rules-new", %{booking_step_minutes: changed_step}))
+    render_submit(
+      form(view, "#editor-availability-#{s.branch.id}", %{booking_step_minutes: changed_step})
+    )
 
     assert Ritmica.Repo.reload!(s.branch).booking_step_minutes == changed_step
     render_click(element(view, "[phx-click=undo-studio]"))
@@ -354,7 +388,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     s = studio("role-editor")
     admin = account("Administrator")
     grant(s.owner, s.org, admin, :admin, [s.branch])
-    conn = staff_conn(s.owner, "role-editor@example.test")
+    conn = Ritmica.WorkplaceFixtures.operator_visit_conn(s, "role-editor@example.test")
 
     {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/team/roles")
     view |> element("#edit_role-admin") |> render_click()
@@ -388,13 +422,13 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert has_element?(view, "#role-dialog input[name=network_catalog][checked]")
   end
 
-  test "an owner limits a role to its linked employee and permission-only updates preserve the scope" do
+  test "an operator limits a role to its linked employee and permission-only updates preserve the scope" do
     s = studio("role-data-scope")
     admin = account("Инструктор")
     grant(s.owner, s.org, admin, :admin, [s.branch])
     own = performer(s, "Своя карточка")
     peer = performer(s, "Другой сотрудник")
-    conn = staff_conn(s.owner, "role-scope-owner@example.test")
+    conn = Ritmica.WorkplaceFixtures.operator_visit_conn(s, "role-scope-owner@example.test")
 
     {:ok, view, _} =
       live(conn, "/admin/organizations/#{s.org.id}/network/team/roles?edit_role=admin")
@@ -418,7 +452,13 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert visible.id == own.id
 
     assert {:ok, _} =
-             Identity.update_role(s.owner.id, s.org.id, :admin, %{"finance" => true}, :any)
+             Identity.update_role(
+               s.org.created_by_id,
+               s.org.id,
+               :admin,
+               %{"finance" => true},
+               :any
+             )
 
     assert {:error, :forbidden} = Ritmica.Access.authorize(admin.id, s.org.id, :finance)
     assert {:ok, scope} = Ritmica.Access.authorize(admin.id, s.org.id, :journal)
@@ -429,7 +469,7 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert {:ok, _} =
              Identity.update_role(
-               s.owner.id,
+               s.org.created_by_id,
                s.org.id,
                :admin,
                %{"data_scope" => "branches"},
@@ -446,7 +486,10 @@ defmodule Ritmica.StudioWorkplaceTest do
     employee = account("Инструктор")
     performer = performer(s, "Своя карточка", second)
     policy = %{"data_scope" => "own", "journal" => true}
-    {:ok, key} = Identity.create_role(s.owner.id, s.org.id, "Инструктор", :admin, policy, :any)
+
+    {:ok, key} =
+      Identity.create_role(s.org.created_by_id, s.org.id, "Инструктор", :admin, policy, :any)
+
     grant(s.owner, s.org, employee, key, [s.branch])
 
     {:ok, _} =
@@ -462,7 +505,7 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     {:ok, ^key} =
       Identity.update_custom_role(
-        s.owner.id,
+        s.org.created_by_id,
         s.org.id,
         key,
         "Инструктор",
@@ -476,9 +519,9 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert {:error, :not_found} = Ritmica.Access.branch(member, second.id)
   end
 
-  test "owners create a named role from a template and edit its permissions" do
+  test "operators create a named role from a template and edit its permissions" do
     s = studio("role-templates")
-    conn = staff_conn(s.owner, "role-templates@example.test")
+    conn = Ritmica.WorkplaceFixtures.operator_visit_conn(s, "role-templates@example.test")
     {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/team/roles")
     assert has_element?(view, "li", "Координатор записи")
     view |> element("#add_role-trigger") |> render_click()
@@ -493,7 +536,10 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert has_element?(view, editor <> " input[name=finance][checked]")
     view |> form(editor, %{"finance" => false}) |> render_submit()
     refute has_element?(view, "#role-dialog")
-    assert {:ok, %{role_policies: policies}} = Identity.role_settings(s.owner.id, s.org.id)
+
+    assert {:ok, %{role_policies: policies}} =
+             Identity.role_settings(s.org.created_by_id, s.org.id)
+
     [key] = Enum.filter(Map.keys(policies), &String.starts_with?(&1, "custom-"))
     refute Ritmica.Permissions.checked?(key, policies, :finance)
     view |> element("#edit_role-#{key}") |> render_click()
@@ -1049,7 +1095,10 @@ defmodule Ritmica.StudioWorkplaceTest do
     refute has_element?(team, "#create_staff-trigger")
 
     {:ok, roles, _} =
-      live(conn, "/admin/organizations/#{org}/network/team/roles?branch=#{branch}")
+      live(
+        Ritmica.WorkplaceFixtures.operator_visit_conn(s, "role-visit@example.test"),
+        "/admin/organizations/#{org}/network/team/roles?branch=#{branch}"
+      )
 
     refute has_element?(roles, "#invite_staff-trigger")
     refute render(roles) =~ "Назначения ролей"
@@ -1310,36 +1359,71 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert {:ok, directory, _} =
              services |> element(sidebar_link) |> render_click() |> follow_redirect(owner_conn)
 
-    for section <- ~w(services schedule rules branches) do
-      assert has_element?(directory, ~s(main nav a[href="#{root}/#{section}#{query}"]))
+    assert has_element?(directory, ~s(main nav a[href="#{root}/branches#{query}"]))
+
+    assert {:ok, history, _} =
+             directory
+             |> element("#branch-settings-tabs a", "Служебное")
+             |> render_click()
+             |> follow_redirect(owner_conn)
+
+    assert has_element?(history, "h1", "История операций")
+    assert has_element?(history, "#audit-filter")
+    refute has_element?(history, "#work-sidebar-nav", "Операции")
+
+    assert {:ok, directory, _} =
+             history
+             |> element("#branch-settings-tabs a", "Основные")
+             |> render_click()
+             |> follow_redirect(owner_conn)
+
+    assert {:ok, restricted, _} = live(admin_conn, root <> "/service" <> query)
+    refute has_element?(restricted, "#audit-filter")
+
+    refute has_element?(directory, ~s(main nav a[href*="/team/roles"]))
+
+    for {section, title} <- [{"team", "Сотрудники"}] do
+      {:ok, entry, _} = live(owner_conn, root <> query)
+
+      selector =
+        ~s(main nav a[href="/admin/organizations/#{s.org.id}/network/#{section}#{query}"])
+
+      assert {:ok, team, _} =
+               entry |> element(selector) |> render_click() |> follow_redirect(owner_conn)
+
+      assert has_element?(team, "h1", title)
     end
 
-    refute has_element?(
-             directory,
-             ~s(main nav a[href="/admin/organizations/#{s.org.id}/network/team#{query}"])
-           )
+    for section <- ~w(rules schedule services categories) do
+      refute has_element?(directory, ~s(main nav a[href="#{root}/#{section}#{query}"]))
+    end
 
-    assert {:ok, services, _} =
+    for label <- ["Касса и платежи", "Онлайн-запись", "Управление организацией"] do
+      refute has_element?(directory, "main a", label)
+    end
+
+    assert {:ok, rules, _} =
              directory
-             |> element(~s(main nav a[href="#{root}/services#{query}"]))
+             |> element(~s(main nav a[href="#{root}/branches#{query}"]))
              |> render_click()
              |> follow_redirect(owner_conn)
 
     back_link = ~s(.admin-page-heading a[href="#{root}#{query}"])
 
     assert {:ok, returned, _} =
-             services
+             rules
              |> element(back_link, "Назад к настройкам")
              |> render_click()
              |> follow_redirect(owner_conn)
 
-    assert has_element?(returned, "main nav", "Настройки записи")
+    assert has_element?(returned, "main nav", "Мой филиал")
     refute has_element?(returned, back_link)
 
     assert {:ok, limited, _} = live(admin_conn, root <> query)
-    assert has_element?(limited, ~s(main nav a[href="#{root}/schedule#{query}"]))
+    refute has_element?(limited, ~s(main nav a[href="#{root}/schedule#{query}"]))
     refute has_element?(limited, "main nav a:nth-of-type(2)")
     refute has_element?(limited, "main h2", "Мой филиал")
+    refute has_element?(limited, "main a[href*='/network/team']")
   end
 
   test "leaving settings drops the current draft and direct URLs enforce branch grants" do
@@ -1377,7 +1461,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert html =~ "Выбранный объект недоступен."
   end
 
-  test "branch booking rules link to the owner-only network cancellation policy" do
+  test "branch booking rules explain the horizon and payment policies stay in the network workspace" do
     alias Ritmica.{Organizations, Payments}
     alias Ritmica.Payments.Policy
 
@@ -1402,18 +1486,37 @@ defmodule Ritmica.StudioWorkplaceTest do
         no_show_refund_percent: 0
       })
 
-    path = "/admin/organizations/#{org}/settings/rules?branch=#{s.branch.id}"
+    path = "/admin/organizations/#{org}/online-booking/availability?branch=#{s.branch.id}"
 
     conn = staff_conn(s.owner, "payment-rules@example.test")
+
+    assert {:error, {:live_redirect, %{to: ^path}}} =
+             live(conn, "/admin/organizations/#{org}/settings/rules?branch=#{s.branch.id}")
+
     assert {:ok, local, _} = live(conn, path)
     selector = "#editor-payment-policy-#{policy.id}"
     refute has_element?(local, selector)
 
+    refute has_element?(local, "main a", "Управлять правилами оплаты в организации")
+
+    assert has_element?(
+             local,
+             "input[name=booking_horizon_days][aria-describedby=booking_horizon_days-hint-#{s.branch.id}]"
+           )
+
+    assert has_element?(local, "#booking_horizon_days-hint-#{s.branch.id}", "только сегодня")
+
     assert {:ok, view, _} =
-             local
-             |> element("main a", "Управлять правилами оплаты в организации")
-             |> render_click()
-             |> follow_redirect(conn)
+             live(conn, "/admin/organizations/#{org}/network/payments?branch=#{s.branch.id}")
+
+    refute has_element?(local, "input[name=cancellation_notice_minutes]")
+    refute has_element?(view, "input[name=booking_step_minutes]")
+
+    view
+    |> form("#editor-payments-#{s.branch.id}", %{"cancellation_notice_minutes" => "90"})
+    |> render_submit()
+
+    assert Repo.reload!(s.branch).cancellation_notice_minutes == 90
 
     view
     |> form(selector, %{"late_refund_percent" => "55", "no_show_refund_percent" => "25"})

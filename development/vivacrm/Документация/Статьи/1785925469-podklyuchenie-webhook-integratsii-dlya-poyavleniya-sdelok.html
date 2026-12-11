@@ -1,0 +1,135 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><style>body{max-width:54rem;margin:2rem auto;font:18px/1.5 system-ui}img{max-width:100%;height:auto}</style><h1>Подключение webHook интеграции для появления сделок</h1><a href="https://help.vivacrm.ru/hc/userhelp/articles/1785925469-podklyuchenie-webhook-integratsii-dlya-poyavleniya-sdelok">Источник VivaCRM</a><div class="prose dark:prose-invert max-w-none break-words prose-headings:font-620 prose-p:font-420 prose-li:font-420 prose-blockquote:font-420 prose-td:font-420 prose-a:text-n-portal prose-a:no-underline hover:prose-a:underline [&amp;_li&gt;p]:m-0 [&amp;_.tableWrapper]:overflow-x-auto [&amp;_.tableWrapper]:mb-4 [&amp;_.tableWrapper]:rounded-lg [&amp;_.tableWrapper]:border [&amp;_.tableWrapper]:border-solid [&amp;_.tableWrapper]:border-n-weak [&amp;_table]:!my-0 [&amp;_table]:!min-w-full [&amp;_table]:!border-separate [&amp;_table]:!border-spacing-0 [&amp;_th]:!bg-n-slate-2 [&amp;_th]:!text-n-slate-12 [&amp;_th]:!font-semibold [&amp;_th]:!text-start [&amp;_th]:!px-3 [&amp;_th]:!py-2 [&amp;_th]:!border-0 [&amp;_th]:!border-b [&amp;_th]:!border-solid [&amp;_th]:!border-n-weak [&amp;_td]:!text-n-slate-11 [&amp;_td]:!align-top [&amp;_td]:!text-start [&amp;_td]:!px-3 [&amp;_td]:!py-2 [&amp;_td]:!border-0 [&amp;_td]:!border-b [&amp;_td]:!border-solid [&amp;_td]:!border-n-weak [&amp;_th:not(:last-child)]:!border-e [&amp;_td:not(:last-child)]:!border-e [&amp;_tr:last-child_td]:!border-b-0" id="cw-article-content">
+<p>Статья описывает, как подключить входящий вебхук к проекту в vivaVision: настроить маппинг полей, задать роутинг сделок по значению и получить готовый URL для интеграции.</p>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Интеграция WebHook позволяет автоматически создавать сделки в нужном статусе при получении POST-запроса от внешней системы.</p>
+</div>
+</div>
+<h2>Открытие настроек интеграции</h2>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В левом меню нажмите на название нужного проекта, чтобы открыть его настройки.</p>
+<p><img alt="Шаг 1" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/824e139d-cb7e-4630-9a00-36dbb28e16f7"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В настройках проекта перейдите на вкладку <span class="article-param">Интеграция</span>.</p>
+<p><img alt="Шаг 2" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/1a9efd8b-2cfd-4a87-837d-85f886f007c6"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажмите на стрелку рядом с пунктом <strong>Интеграция Вебхук</strong>, чтобы развернуть блок настроек.</p>
+<p><img alt="Шаг 3" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/e3423396-b16f-4f22-bce9-3e59fde1e89e"/></p>
+</div>
+</div>
+<h2>Основные параметры</h2>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Укажите статус, в который будут создаваться новые сделки, поступающие через вебхук. Нажмите на поле <span class="article-param">Статус по умолчанию</span> и выберите нужный вариант из списка.</p>
+<p><img alt="Шаг 4" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/0c639652-40c9-4552-831e-f2919770ebfc"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Укажите действие, которое будет присваиваться сделке при срабатывании вебхука. Это поле определяет тип ожидаемого действия от клиента.</p>
+<p><img alt="Шаг 6" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/81a698e5-d9dd-48f7-8d7a-34af7ff37c58"/></p>
+<!-- raw HTML omitted -->
+</div>
+</div>
+<p>:::</p>
+<h2>Маппинг входящих полей</h2>
+<p>В блоке <span class="article-param">Маппинг входящих полей</span> вы определяете, как данные из входящего payload будут сохраняться в карточке сделки.</p>
+<p><img alt="Шаг 9" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/a96e3e5d-5229-48f6-8c11-8bb698300092"/></p>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажмите <strong>Добавить поле</strong> и введите название параметра из входящего payload — например, <code>name</code>. Это имя вы задаёте самостоятельно и будете использовать его при отправке запроса.</p>
+<p><img alt="Шаг 10" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/f83aa231-bba7-47ab-952f-82e8c3276acd"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В поле <span class="article-param">Тип значения</span> выберите, куда будут сохраняться данные. Доступные варианты:</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Тип</th>
+<th>Описание</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Поле тикета</strong></td>
+<td>Стандартное поле карточки сделки</td>
+</tr>
+<tr>
+<td><strong>Телефон клиента</strong></td>
+<td>Номер телефона</td>
+</tr>
+<tr>
+<td><strong>Кастомные поля</strong></td>
+<td>Дополнительные поля проекта</td>
+</tr>
+<tr>
+<td><strong>Маркетинговое значение</strong></td>
+<td>Метка для аналитики</td>
+</tr>
+<tr>
+<td><strong>Игнорировать</strong></td>
+<td>Значение не сохраняется</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Для параметра <code>name</code> выберите <strong>Поле тикета</strong>.</p>
+<p><img alt="Шаг 11" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/7671af6e-e598-4429-b2ba-93ab8e950ae8"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>После выбора типа <strong>Поле тикета</strong> появится дополнительный список. Выберите, куда именно сохранять значение — например, <span class="article-param">Название (name)</span>, чтобы параметр <code>name</code> записывался в название задачи.</p>
+<p><img alt="Шаг 14" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/9fe8a473-62ee-486c-8214-94335002da3c"/></p>
+</div>
+</div>
+<h2>Роутинг по значению поля</h2>
+<p>Роутинг позволяет направлять сделку в разные статусы в зависимости от значения одного из входящих параметров. Это необязательный блок — настраивайте его, только если нужна такая логика.</p>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В блоке <span class="article-param">Роутинг по значению поля</span> выберите поле из маппинга, которое будет использоваться как условие — например, <code>name</code>.</p>
+<p><img alt="Шаг 16" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/26b4624e-acbe-473f-ac89-3b5faf06b173"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажмите <strong>Добавить правило</strong>. Введите значение поля-роутера, при котором должно срабатывать правило, и выберите статус назначения.</p>
+<p><img alt="Шаг 18" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/58f30bc5-8848-4265-ae9f-6425868e25a2"/></p>
+<p>Например: если в параметре <code>name</code> придёт значение <code>Пробное занятие</code> — сделка будет направлена в статус <strong>Черновик</strong>.</p>
+<p><img alt="Шаг 22" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/8d5949a4-a116-4f60-93a9-0a1ab614d2bb"/></p>
+</div>
+</div>
+<h2>Включение интеграции и получение URL</h2>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажмите кнопку <strong>Включить интеграцию</strong>. Система автоматически сформирует адрес вебхука.</p>
+<p><img alt="Шаг 23" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/bae2de09-8498-44b8-8a06-56f70b6d75ac"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажмите кнопку копирования рядом с полем <span class="article-param">Webhook URL</span>. Этот адрес используется как точка приёма запросов во внешней системе.</p>
+<!-- raw HTML omitted -->
+</div>
+</div>
+<p><img alt="Шаг 24" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/d1d40c17-fe25-4af3-99bb-197cdd545b4c"/></p>
+<p><br/>
+:::</p>
+<p>По желанию скопируйте пример запроса из блока <span class="article-param">Пример запроса</span> — он поможет протестировать интеграцию.</p>
+<p><img alt="Шаг 25" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/ea8afd87-e310-4d32-b587-dfdf531335f6"/></p>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажмите <strong>Сохранить</strong>, чтобы применить все настройки интеграции.</p>
+<p><img alt="Шаг 26" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/2d184c6d-6660-40f3-91f1-afde270093c5"/></p>
+</div>
+</div>
+</div>

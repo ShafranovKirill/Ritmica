@@ -1,0 +1,119 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><style>body{max-width:54rem;margin:2rem auto;font:18px/1.5 system-ui}img{max-width:100%;height:auto}</style><h1>Инфраструктура платформы</h1><a href="https://help.vivacrm.ru/hc/userhelp/articles/1783536689-infrastruktura-platformy">Источник VivaCRM</a><div class="prose dark:prose-invert max-w-none break-words prose-headings:font-620 prose-p:font-420 prose-li:font-420 prose-blockquote:font-420 prose-td:font-420 prose-a:text-n-portal prose-a:no-underline hover:prose-a:underline [&amp;_li&gt;p]:m-0 [&amp;_.tableWrapper]:overflow-x-auto [&amp;_.tableWrapper]:mb-4 [&amp;_.tableWrapper]:rounded-lg [&amp;_.tableWrapper]:border [&amp;_.tableWrapper]:border-solid [&amp;_.tableWrapper]:border-n-weak [&amp;_table]:!my-0 [&amp;_table]:!min-w-full [&amp;_table]:!border-separate [&amp;_table]:!border-spacing-0 [&amp;_th]:!bg-n-slate-2 [&amp;_th]:!text-n-slate-12 [&amp;_th]:!font-semibold [&amp;_th]:!text-start [&amp;_th]:!px-3 [&amp;_th]:!py-2 [&amp;_th]:!border-0 [&amp;_th]:!border-b [&amp;_th]:!border-solid [&amp;_th]:!border-n-weak [&amp;_td]:!text-n-slate-11 [&amp;_td]:!align-top [&amp;_td]:!text-start [&amp;_td]:!px-3 [&amp;_td]:!py-2 [&amp;_td]:!border-0 [&amp;_td]:!border-b [&amp;_td]:!border-solid [&amp;_td]:!border-n-weak [&amp;_th:not(:last-child)]:!border-e [&amp;_td:not(:last-child)]:!border-e [&amp;_tr:last-child_td]:!border-b-0" id="cw-article-content">
+<h1>Серверная инфраструктура и локализация данных</h1>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>В соответствии с п. 5 ст. 18 Федерального закона №152-ФЗ первичная запись, систематизация, накопление, хранение, уточнение и извлечение персональных данных пользователей осуществляется на территории Российской Федерации.</p>
+</div>
+</div>
+<p>Viva AI (vivaCRM) размещает серверную инфраструктуру и данные в облаке <strong>VK Cloud</strong>:</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Параметр</th>
+<th>Значение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Провайдер</strong></td>
+<td>ООО «Цифровое облако» (VK Cloud, группа VK Tech), ИНН 7751169490, ОГРН 1197746546568</td>
+</tr>
+<tr>
+<td><strong>Юридический адрес</strong></td>
+<td>125167, г. Москва, Ленинградский проспект, д. 39, стр. 80</td>
+</tr>
+<tr>
+<td><strong>Размещение</strong></td>
+<td>Регион «Москва», зона доступности PA2 — отдельный дата-центр уровня надёжности Tier III</td>
+</tr>
+<tr>
+<td><strong>Защита</strong></td>
+<td>Информационная система VK Cloud аттестована по требованиям Приказа ФСТЭК России №21 для работы с персональными данными</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="article-callout article-callout--success" data-callout-type="success">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Обработка и хранение персональных данных осуществляется исключительно на территории Российской Федерации.</p>
+</div>
+</div>
+<h1>Меры защиты персональных данных</h1>
+<p>В целях исполнения требований №152-ФЗ и подзаконных актов применяются следующие организационные и технические меры защиты.</p>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Шифрование данных</span></summary>
+<div class="article-collapse__content"><ul>
+<li>
+<p>Передача данных между клиентскими устройствами и серверами осуществляется по защищённому протоколу HTTPS с использованием TLS.</p>
+</li>
+<li>
+<p>Данные, хранящиеся на серверах, защищены с использованием современных криптографических алгоритмов (в том числе AES-256).</p>
+</li>
+<li>
+<p>Доступ к административным интерфейсам ограничен по защищённым каналам связи.</p>
+</li>
+</ul>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Управление доступом</span></summary>
+<div class="article-collapse__content"><ul>
+<li>
+<p>Реализована ролевая модель разграничения прав доступа.</p>
+</li>
+<li>
+<p>Доступ сотрудников к данным предоставляется по принципу минимально необходимого уровня.</p>
+</li>
+<li>
+<p>Все действия пользователей логируются.</p>
+</li>
+</ul>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Аутентификация</span></summary>
+<div class="article-collapse__content"><ul>
+<li>
+<p>Поддерживается двухфакторная аутентификация (2FA).</p>
+</li>
+<li>
+<p>Пароли хранятся в хешированном виде с использованием стойких алгоритмов.</p>
+</li>
+</ul>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Резервное копирование</span></summary>
+<div class="article-collapse__content"><ul>
+<li>
+<p>Выполняется регулярное автоматическое резервное копирование.</p>
+</li>
+<li>
+<p>Резервные копии хранятся в защищённом контуре на территории РФ.</p>
+</li>
+<li>
+<p>Реализованы процедуры восстановления данных.</p>
+</li>
+</ul>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Защита инфраструктуры</span></summary>
+<div class="article-collapse__content"><ul>
+<li>
+<p>Используются межсетевые экраны и средства защиты от несанкционированного доступа.</p>
+</li>
+<li>
+<p>Применяются механизмы мониторинга и выявления инцидентов ИБ.</p>
+</li>
+<li>
+<p>Обновления безопасности устанавливаются в регламентном порядке.</p>
+</li>
+</ul>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Раскрыть</span></summary>
+<div class="article-collapse__content"></div>
+</details>
+</div>

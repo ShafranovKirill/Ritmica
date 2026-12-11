@@ -79,6 +79,14 @@ defmodule Ritmica.WorkplaceAccessTest do
     {:ok, view, _} = live(recycle(entered), "/admin/organizations/#{id}/network/branches")
     assert has_element?(view, "#work-branch-menu form[action='/operator/return'] button")
 
+    assert has_element?(
+             view,
+             "#work-branch-menu [data-workspace-option='#{s.branch.id}']",
+             s.branch.name
+           )
+
+    assert length(Organizations.workplace_branches(actor)) == 1
+
     assert redirected_to(post(recycle(entered), "/operator/return")) == "/operator"
     assert {:error, :unauthenticated} = Workplace.authenticate(token, "staff")
     assert {:ok, second} = Workplace.enter_organization(parent, id)
@@ -124,7 +132,7 @@ defmodule Ritmica.WorkplaceAccessTest do
 
     assert has_element?(view, "h2", "Второй филиал")
     assert has_element?(view, "dd", "Садовая 2")
-    assert has_element?(view, "a", "Открыть журнал филиала")
+    assert has_element?(view, "a", "Открыть расписание филиала")
     view |> element("ritmica-toast button[phx-click=undo-operator-branch]") |> render_click()
 
     refute Repo.get_by(Ritmica.Organizations.Branch,
@@ -532,16 +540,16 @@ defmodule Ritmica.WorkplaceAccessTest do
              "#work-account-menu button[name=locale][value=en][aria-pressed=true]"
            )
 
-    assert has_element?(settings, "main nav a", "Services")
+    assert has_element?(settings, "main nav a", "Branch settings")
 
-    assert {:ok, services, _} =
+    assert {:ok, rules, _} =
              settings
-             |> element("main nav a", "Services")
+             |> element("main nav a", "Branch settings")
              |> render_click()
              |> follow_redirect(page)
 
-    assert has_element?(services, "header a", "Back to settings")
-    assert has_element?(services, "h1", "Services")
+    assert has_element?(rules, "header a", "Back to settings")
+    assert has_element?(rules, "h1", "Branch settings")
 
     russian = post(recycle(page), "/admin/language", %{"locale" => "ru", "return_to" => path})
     assert {:ok, settings, _} = live(recycle(russian), path)
@@ -641,7 +649,8 @@ defmodule Ritmica.WorkplaceAccessTest do
       assert {:ok, view, _} = live(conn, path)
 
       if path == journal do
-        assert has_element?(view, ".journal-add-person[href*='add_shift=1']")
+        refute has_element?(view, ".journal-add-person")
+        assert has_element?(view, ".journal-modes a[aria-current=page]", "Записи")
       else
         refute has_element?(view, ".journal-topline")
       end
@@ -675,7 +684,7 @@ defmodule Ritmica.WorkplaceAccessTest do
     {:ok, _} = Ritmica.Catalog.link_performer_account(s.owner.id, s.org.id, linked.id, user.id)
     trainer_conn = staff_conn(user, "trainer-navigation@example.test")
     assert {:ok, view, _} = live(trainer_conn, clients)
-    assert has_element?(view, "#work-sidebar-nav a[href='#{journal}']", "Мой график")
+    assert has_element?(view, "#work-sidebar-nav a[href='#{journal}']", "Расписание")
     refute has_element?(view, "#work-branch-menu a", s.branch.name)
     refute has_element?(view, "#work-sidebar-nav a[href='#{settings}']")
     refute has_element?(view, "#work-sidebar-nav a[href='#{groups}']")
@@ -790,8 +799,9 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert {:ok, view, _} = live(conn, "/operator")
     refute has_element?(view, "#operator-organizations h2", "Студия на Неве")
 
-    assert {:error, {:live_redirect, %{to: draft_url}}} =
-             view |> element("button", "Подключить организацию") |> render_click()
+    assert has_element?(view, "#connect-owner")
+    {:ok, old_draft} = Ritmica.Organizations.Onboarding.start(operator.id)
+    draft_url = "/operator/drafts/#{old_draft.id}"
 
     assert {:ok, draft, _} = live(conn, draft_url)
 

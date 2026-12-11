@@ -23,6 +23,8 @@ defmodule Ritmica.Organizations.Onboarding do
 
   @schema_prefix "public"
   schema "onboarding_drafts" do
+    field(:mode, Ecto.Enum, values: [:master, :pro], default: :pro)
+    field(:scenario_version, :integer, default: 1)
     field(:step, :integer, default: 1)
     field(:data, :map, redact: true, default: %{})
     field(:revision, :integer, default: 1)
@@ -36,9 +38,13 @@ defmodule Ritmica.Organizations.Onboarding do
     timestamps(type: :utc_datetime_usec)
   end
 
-  def start(actor) do
-    Access.run_operator(actor, fn -> Repo.insert(%__MODULE__{actor_id: actor}) end)
+  def start(actor), do: start(actor, :pro)
+
+  def start(actor, mode) when mode in [:master, :pro] do
+    Access.run_operator(actor, fn -> Repo.insert(%__MODULE__{actor_id: actor, mode: mode}) end)
   end
+
+  def start(_, _), do: {:error, :invalid_mode}
 
   def get(actor, id) when is_integer(id),
     do:
@@ -156,7 +162,7 @@ defmodule Ritmica.Organizations.Onboarding do
                data = Ritmica.Customers.Phone.normalize_draft(Map.merge(draft.data, attrs)),
                data = suggest_address(data),
                :ok <- validate_steps(data, 3),
-               {:ok, data, hash} <- creation_details(data, password) do
+               {:ok, data, hash} <- creation_details(data, password, draft.mode) do
             create_workspace(actor, draft, data, key, password, hash)
           end
         end
@@ -181,7 +187,7 @@ defmodule Ritmica.Organizations.Onboarding do
       hash when revision == draft.revision - 1 ->
         data = Ritmica.Customers.Phone.normalize_draft(Map.merge(draft.data, attrs))
 
-        case creation_details(data, password) do
+        case creation_details(data, password, draft.mode) do
           {:ok, _, ^hash} -> {:ok, result(draft)}
           _ -> {:error, :idempotency_conflict}
         end
@@ -198,7 +204,7 @@ defmodule Ritmica.Organizations.Onboarding do
   defp suggest_address(data),
     do: Map.put(data, "subdomain", SiteAddresses.suggest_subdomain(data["name"]))
 
-  defp creation_details(data, password) do
+  defp creation_details(data, password, mode) do
     with {:ok, host} <- SiteAddresses.subdomain_host(data["subdomain"]),
          {:ok, email} <- EmailChallenges.normalize(data["owner_email"]) do
       data =
@@ -208,7 +214,11 @@ defmodule Ritmica.Organizations.Onboarding do
         |> Map.put("owner_email", email)
 
       method = if is_nil(password), do: :invitation, else: :password
-      {:ok, data, Organizations.fingerprint({host, data, method})}
+
+      {:ok, data,
+       Organizations.fingerprint(
+         if mode == :pro, do: {host, data, method}, else: {host, data, method, mode}
+       )}
     end
   end
 
@@ -218,7 +228,12 @@ defmodule Ritmica.Organizations.Onboarding do
            Organizations.create(
              actor,
              "onboarding:#{draft.id}",
-             %{name: data["name"], slug: internal_slug(draft), subdomain: data["subdomain"]},
+             %{
+               mode: draft.mode,
+               name: data["name"],
+               slug: internal_slug(draft),
+               subdomain: data["subdomain"]
+             },
              branch_attrs(data)
            ),
          %Branch{id: branch_id} <-

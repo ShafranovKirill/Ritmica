@@ -14,7 +14,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
   alias Ritmica.Scheduling.{AttendanceSheet, Calendar, Visit}
   alias RitmicaWeb.GroupsLive
 
-  @journal_params ~w(day view performer staff service status payment_status color)
+  @journal_params RitmicaWeb.JournalPaths.filter_keys()
 
   @impl true
   def mount(socket), do: {:ok, assign(socket, revision: nil, pending_notice: nil)}
@@ -31,6 +31,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
 
         assign(socket,
           key: Workplace.random_token(),
+          schedule_preview: nil,
           search: "",
           matches: nil,
           selected: nil,
@@ -78,6 +79,59 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
       end
     else
       socket
+    end
+  end
+
+  defp command("preview-schedule", params, socket) do
+    a = socket.assigns
+
+    with {:ok, day} <- Date.from_iso8601(params["day"] || ""),
+         {:ok, time} <- Time.from_iso8601((params["time"] || "") <> ":00"),
+         [instant] <- Calendar.local_times(day, time, a.data.branch),
+         capacity when is_integer(capacity) and capacity > 0 <- id(params["capacity"]) do
+      d = a.data.details
+      bookings = for %{booking: b} <- d.participants, b.status in [:confirmed, :completed], do: b
+
+      preview = %{
+        start: instant,
+        capacity: capacity,
+        seats: Enum.sum_by(bookings, & &1.seats),
+        expected: Ritmica.Scheduling.Groups.session_revision(d.session, bookings)
+      }
+
+      assign(socket, schedule_preview: preview, notice: nil)
+    else
+      _ ->
+        assign(socket,
+          schedule_preview: nil,
+          notice: gettext("Проверьте дату, время и вместимость.")
+        )
+    end
+  end
+
+  defp command("apply-schedule", _, %{assigns: %{schedule_preview: %{} = preview}} = socket) do
+    a = socket.assigns
+
+    case Ritmica.Scheduling.Groups.change_session(
+           a.actor,
+           a.data.org.id,
+           a.data.branch.id,
+           a.data.details.session.id,
+           preview.start,
+           preview.capacity,
+           preview.expected
+         ) do
+      {:ok, _} ->
+        socket
+        |> refresh()
+        |> assign(schedule_preview: nil, notice: gettext("Расписание занятия обновлено."))
+
+      _ ->
+        assign(socket,
+          schedule_preview: nil,
+          notice:
+            gettext("Сохранить не удалось. Проверьте состав, доступность тренера и вместимость.")
+        )
     end
   end
 

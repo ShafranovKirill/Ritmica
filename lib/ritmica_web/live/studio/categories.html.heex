@@ -52,6 +52,12 @@
       <div class="category-editor">
         <.field name="name" label={gettext("Название категории")} value={value(values, category, "name")}
           required maxlength="160" error={errors["name"]} />
+        <.field name="format" id={"category-format-#{if category, do: category.id, else: "new"}"} type="select"
+          label={gettext("Формат услуг")} value={value(values, category, "format")}
+          options={[{gettext("Без ограничения"), ""}, {gettext("Персональные"), "individual"}, {gettext("Групповые"), "group"}]} error={errors["format"]} />
+        <RitmicaWeb.AdminFields.schedule_palette id={"category-color-#{if category, do: category.id, else: "new"}"} name="color" label={gettext("Цвет категории")}
+          sample={value(values, category, "name")} value={value(values, category, "color")} error={errors["color"]} />
+        <.field name="internal_description" type="textarea" label={gettext("Внутреннее описание")} value={value(values, category, "internal_description")} error={errors["internal_description"]} />
         <section :if={network && length(@data.branches) > 1} class="service-branch-section" aria-labelledby="category-branches-title">
           <h3 id="category-branches-title">{gettext("Доступность в филиалах")}</h3>
           <p class="work-hint" id="category-branches-hint">{gettext("Оставьте список пустым, чтобы категория действовала во всех филиалах.")}</p>

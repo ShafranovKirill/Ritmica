@@ -1,4 +1,4 @@
-<section class="admin-stack">
+<section class="admin-stack catalog-workspace">
   <% network = @data.action == :network_services %>
   <% online = :online_booking in @data.org.enabled_blocks %>
   <RitmicaWeb.FilterBar.form
@@ -13,7 +13,7 @@
     <RitmicaWeb.FilterBar.select id="studio-service-filters-category"
       name="category"
       label={gettext("Категория")}
-      options={[{gettext("Все категории"), ""} | options(@data.categories)]}
+      options={[{gettext("Все категории"), ""} | Enum.map(@data.categories, fn c -> {Enum.join(Enum.reject([c.name, %{"group" => gettext("Групповые"), "individual" => gettext("Персональные")}[c.format], if(c.owner_branch_id, do: gettext("В филиале"), else: gettext("В организации"))], &is_nil/1), " · "), c.id} end)]}
       value={@data.category}
     />
     <.field

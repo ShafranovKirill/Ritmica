@@ -40,9 +40,9 @@
         </SaladUI.Button.button>
       </form>
       <div class="admin-actions">
-        <SaladUI.Button.button variant="outline" phx-click="retry" class="work-button work-outline">{gettext("Обновить доставку")}</SaladUI.Button.button>
+        <SaladUI.Button.button variant="outline" phx-click="retry" phx-target={@waitlist_target} class="work-button work-outline">{gettext("Обновить доставку")}</SaladUI.Button.button>
         <SaladUI.Button.button variant="outline"
-          phx-click="close-entry"
+          phx-click="close-entry" phx-target={@waitlist_target}
           data-confirm={gettext("Закрыть запрос в листе ожидания?")}
           class="work-button work-outline"
         >
@@ -58,6 +58,7 @@
       </p>
       <RitmicaWeb.FilterBar.form
         id="window-filters"
+        phx-change={if @modal, do: "window-draft"}
         phx-submit="find-windows"
         phx-target={@myself}
         class="work-card"
@@ -69,7 +70,10 @@
           value={@draft["day"] || today(branch)}
           required
         />
-        <RitmicaWeb.FilterBar.select id="window-filters-service_id"
+        <RitmicaWeb.ServicePicker.picker :if={@modal} id="window-post-services" name="service_id"
+          value={@draft["service_id"]} query_name="service_query" query={@draft["service_query"]}
+          categories={@picker.categories} items={@picker.items} />
+        <RitmicaWeb.FilterBar.select :if={!@modal} id="window-filters-service_id"
           name="service_id"
           label={gettext("Услуга")}
           options={[{gettext("Выберите услугу"), ""} | options(@data.services)]}

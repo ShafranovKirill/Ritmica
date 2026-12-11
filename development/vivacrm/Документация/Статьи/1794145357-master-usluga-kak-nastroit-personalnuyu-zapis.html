@@ -1,0 +1,321 @@
+<!doctype html><meta charset=utf-8><h1>Мастер-услуга: как настроить персональную запись</h1><a href="https://help.vivacrm.ru/hc/userhelp/articles/1794145357-master-usluga-kak-nastroit-personalnuyu-zapis">Источник VivaCRM</a><div class="prose dark:prose-invert max-w-none break-words prose-headings:font-620 prose-p:font-420 prose-li:font-420 prose-blockquote:font-420 prose-td:font-420 prose-a:text-n-portal prose-a:no-underline hover:prose-a:underline [&amp;_li&gt;p]:m-0 [&amp;_.tableWrapper]:overflow-x-auto [&amp;_.tableWrapper]:mb-4 [&amp;_.tableWrapper]:rounded-lg [&amp;_.tableWrapper]:border [&amp;_.tableWrapper]:border-solid [&amp;_.tableWrapper]:border-n-weak [&amp;_table]:!my-0 [&amp;_table]:!min-w-full [&amp;_table]:!border-separate [&amp;_table]:!border-spacing-0 [&amp;_th]:!bg-n-slate-2 [&amp;_th]:!text-n-slate-12 [&amp;_th]:!font-semibold [&amp;_th]:!text-start [&amp;_th]:!px-3 [&amp;_th]:!py-2 [&amp;_th]:!border-0 [&amp;_th]:!border-b [&amp;_th]:!border-solid [&amp;_th]:!border-n-weak [&amp;_td]:!text-n-slate-11 [&amp;_td]:!align-top [&amp;_td]:!text-start [&amp;_td]:!px-3 [&amp;_td]:!py-2 [&amp;_td]:!border-0 [&amp;_td]:!border-b [&amp;_td]:!border-solid [&amp;_td]:!border-n-weak [&amp;_th:not(:last-child)]:!border-e [&amp;_td:not(:last-child)]:!border-e [&amp;_tr:last-child_td]:!border-b-0" id="cw-article-content">
+<p>Мастер-услуга — это <strong>папка для персональных услуг с общими правилами записи</strong>. Внутри лежат конкретные услуги, которые покупает клиент, а сама мастер-услуга решает, как клиенту показывается свободное время.</p>
+<p>Пример. Мастер-услуга «Массаж», внутри три услуги:</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Услуга</th>
+<th>Длительность</th>
+<th>Цена</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Массаж 20 мин</td>
+<td>20 минут</td>
+<td>2 500 ₽</td>
+</tr>
+<tr>
+<td>Массаж 40 мин</td>
+<td>40 минут</td>
+<td>3 500 ₽</td>
+</tr>
+<tr>
+<td>Массаж 60 мин</td>
+<td>1 час</td>
+<td>4 500 ₽</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Клиент открывает виджет, выбирает «Массаж 60 мин», мастера и свободное время. Какие варианты времени он увидит и насколько далеко вперёд сможет записаться — это настройки мастер-услуги. А цена, длительность и нужен ли мастер — настройки услуги внутри.</p>
+<p>Эта статья про саму мастер-услугу. Про услуги внутри — следующая статья серии.</p>
+<h2>Вкладка «Мастер услуги»</h2>
+<p>В персональной категории вкладка <span class="article-param">Мастер услуги</span> открывается первой — вместо вкладки <span class="article-param">Направления</span> у групповых.</p>
+<p><img alt="Вкладка «Мастер услуги»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/c52f54a9-83e8-4e6c-952f-269a49575fe7"/></p>
+<ol>
+<li>
+<p><strong>Вкладка <span class="article-param">Мастер услуги</span></strong> со счётчиком.</p>
+</li>
+<li>
+<p><strong>Поиск</strong> по названию.</p>
+</li>
+<li>
+<p><strong>+ Мастер услуга</strong> — создать новую или привязать существующую из другой категории.</p>
+</li>
+<li>
+<p><strong>Название.</strong></p>
+</li>
+<li>
+<p><strong>Сколько внутри услуг и тренеров.</strong> Тренеры считаются по всем услугам без повторов.</p>
+</li>
+<li>
+<p><strong>В скольких категориях</strong> лежит мастер-услуга. Цветные точки — цвета этих категорий, по наведению видны названия.</p>
+</li>
+<li>
+<p><strong>Услуги внутри.</strong> Если их нет, будет написано «Услуги не привязаны» — тогда клиенту не на что записаться.</p>
+</li>
+</ol>
+<h3>Что внутри мастер-услуги</h3>
+<p>Клик по карточке открывает не форму, а содержимое: какие услуги и абонементы в ней лежат.</p>
+<p><img alt="Содержимое мастер-услуги «Массаж»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/5203ec57-3b0d-43a8-9492-96ddac6f24f2"/></p>
+<ol>
+<li>
+<p><strong>К мастер-услугам</strong> — вернуться к списку.</p>
+</li>
+<li>
+<p><strong>Настройки</strong> — открыть форму мастер-услуги (о ней ниже).</p>
+</li>
+<li>
+<p><span class="article-param">В категориях</span> — где лежит мастер-услуга. <strong>+ Добавить</strong> кладёт её ещё в одну персональную категорию. Крестик у категории появляется, когда их две и больше.</p>
+</li>
+<li>
+<p>Вкладка <span class="article-param">Услуги</span> — то, что покупает клиент.</p>
+</li>
+<li>
+<p>Вкладка <span class="article-param">Абонементы</span> — абонементы на эти услуги.</p>
+</li>
+<li>
+<p><strong>+ Услуга</strong> — добавить услугу внутрь. На вкладке абонементов здесь будет <strong>+ Абонемент</strong>.</p>
+</li>
+<li>
+<p><strong>Подсказка</strong> — именно этот список клиент увидит при записи в эту категорию.</p>
+</li>
+<li>
+<p><strong>Карточка услуги:</strong> название, длительность, цена и нужен ли исполнитель. Клик открывает настройки услуги.</p>
+</li>
+</ol>
+<p>У карточки мастер-услуги в списке есть меню <strong>⋯</strong>: настройки, ссылка, история изменений, привязка к другим категориям и удаление. Скопировать мастер-услугу целиком нельзя — копируются услуги внутри неё. Подробнее — в статье «Общие действия с элементами каталога».</p>
+<h2>Как создать мастер-услугу</h2>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Вкладка <span class="article-param">Мастер услуги</span> откроется сразу.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Наведите курсор на <strong>+ Мастер услуга</strong> и выберите <strong>Новая мастер услуга</strong>.</p>
+<p><img alt="Как открыть форму новой мастер-услуги" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/803dbdab-6955-4967-9c8d-4e5b1fc49c75"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Укажите <span class="article-param">Название</span> и <span class="article-param">Размер слота</span> — это обязательные поля. Категория уже подставлена.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажмите <strong>Создать</strong>. Появится сообщение «Мастер услуга успешно создана».</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Откройте новую мастер-услугу и добавьте услуги кнопкой <strong>+ Услуга</strong>.</p>
+</div>
+</div>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Пока внутри мастер-услуги нет ни одной услуги, клиент не сможет на неё записаться.</p>
+</div>
+</div>
+<h2>Поля формы</h2>
+<p>В форме три блока. Обязательны название, категория и размер слота. У полей со значком «?» есть подсказка — наведите на него курсор.</p>
+<h3>Основное</h3>
+<p><img alt="Блок «Основное»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/5348e15f-7153-4e23-b505-0dcc54fb1c22"/></p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>№</th>
+<th>Поле</th>
+<th>Что задаёт</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Название</td>
+<td>Как мастер-услуга будет называться: «Массаж», «Аренда корта», «Персональная тренировка»</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Категории записей</td>
+<td>Только персональные. Можно выбрать несколько</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Описание</td>
+<td>Необязательно</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3>Настройки временных слотов</h3>
+<p>Этот блок решает, какое время клиент увидит при записи.</p>
+<p><img alt="Блок «Настройки временных слотов»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/78ef9421-7d60-48ee-8f8b-ca16747574ee"/></p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>№</th>
+<th>Поле</th>
+<th>Что задаёт</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Размер слота</td>
+<td>Шаг, с которым показывается свободное время в виджете и при записи администратором. 60 минут — клиент видит 10:00, 11:00, 12:00. 30 минут — 10:00, 10:30, 11:00</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Максимальное количество дней для бронирования</td>
+<td>Насколько вперёд можно записаться. 14 дней — ближайшие две недели, 30 — месяц</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Минимальная длительность бронирования</td>
+<td>Короче нельзя. Пример: корт сдаётся с шагом 30 минут и ценой за полчаса, но брать меньше часа нельзя. Тогда клиент может взять час или полтора, но не полчаса. Максимум — 5 часов</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Защита от ночных бронирований любых слотов</td>
+<td>Чтобы никто не записался ночью на раннее утро, когда администратор уже ушёл. Укажите время и часы, а под полями появится подсказка: «После 23:00, первый слот для записи будет доступен с 07:00». Другой пример: 21:00 и 12 часов — клиент, который записывается в 21:30, увидит свободное время только с 09:00, и администратор успеет узнать о записи до начала смены</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Защита от ночных бронирований с исполнителем</td>
+<td>То же самое, но только для записи к конкретному тренеру или мастеру. Работает независимо от общей: например, корт без тренера можно брать на раннее утро, а тренера на утро ночью забронировать нельзя</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3>Правила оформления</h3>
+<p><img alt="Блок «Правила оформления» и кнопка «Сохранить»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/c16bbea8-8ef4-4d09-8b4e-e415304dea62"/></p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>№</th>
+<th>Поле</th>
+<th>Что задаёт</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Время на дорогу исполнителя</td>
+<td>Сколько минут тренеру нужно, чтобы доехать из одной студии в другую. Пример: 30 минут. Тренер заканчивает в 15:00 в одной студии — в другой его можно записать не раньше 15:30</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Включить онлайн-оплату</td>
+<td>Клиент сможет оплатить запись прямо в виджете</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Разрешить выбирать пространства</td>
+<td>Клиент выберет не только студию, но и конкретный зал, корт или кабинет. Например, «Корт 3 у окна»</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Чтобы клиент мог оплатить запись в виджете, должен быть подключён эквайринг в <span class="article-param">Управление</span> → <span class="article-param">Компания</span>.</p>
+</div>
+</div>
+<p>Нажмите <strong>Сохранить</strong> (4), для новой мастер-услуги — <strong>Создать</strong>. Форма закроется, изменения сразу появятся в списке.</p>
+<h2>Что настраивается в мастер-услуге, а что в услуге</h2>
+<p>Простое правило: <strong>мастер-услуга — про время и правила записи, услуга — про то, что именно покупают</strong>.</p>
+<div class="article-columns"><div class="article-column"><p><strong>Мастер-услуга</strong></p>
+<ul>
+<li>
+<p>Шаг свободного времени (размер слота)</p>
+</li>
+<li>
+<p>Насколько вперёд можно записаться</p>
+</li>
+<li>
+<p>Минимальная длительность записи</p>
+</li>
+<li>
+<p>Защита от ночных записей</p>
+</li>
+<li>
+<p>Время на дорогу исполнителя</p>
+</li>
+<li>
+<p>Онлайн-оплата и выбор пространства</p>
+</li>
+</ul>
+</div><div class="article-column"><p><strong>Услуга</strong></p>
+<ul>
+<li>
+<p>Длительность и цена</p>
+</li>
+<li>
+<p>Нужен ли исполнитель и какие именно</p>
+</li>
+<li>
+<p>Локации и пространства</p>
+</li>
+<li>
+<p>Перерыв до и после записи, часы продажи</p>
+</li>
+<li>
+<p>Скрытие от клиентов, цвет, фото</p>
+</li>
+</ul>
+</div></div>
+<p>Поэтому в форме мастер-услуги нет цены, исполнителей и локаций — их ищите в услугах внутри.</p>
+<h3>Как клиент видит свободное время</h3>
+<p>Разберём на примере. У «Массажа» размер слота 60 минут и запись на 30 дней вперёд. Мастер Анна работает по субботам с 10:00 до 18:00, и у неё уже есть запись в 12:00.</p>
+<ol>
+<li>
+<p>Клиент выбирает «Массаж 60 мин» и Анну.</p>
+</li>
+<li>
+<p>Виджет предлагает время с шагом в час: 10:00, 11:00, 13:00, 14:00 и далее. 12:00 занято.</p>
+</li>
+<li>
+<p>Даты дальше 30 дней от сегодня выбрать нельзя.</p>
+</li>
+</ol>
+<div class="article-callout article-callout--tip" data-callout-type="tip">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Сначала проверьте график работы исполнителя, а потом — настройки временных слотов и часы продажи в самой услуге.</p>
+</div>
+</div>
+<h2>Частые вопросы</h2>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Где указать цену и тренеров?</span></summary>
+<div class="article-collapse__content"><p>Не в мастер-услуге, а в услугах внутри неё: откройте мастер-услугу и нажмите на нужную услугу или <strong>+ Услуга</strong>.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Клиенты видят время с шагом в час, а нужно каждые 30 минут</span></summary>
+<div class="article-collapse__content"><p>Поставьте <span class="article-param">Размер слота</span> 30 минут.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Клиент не может записаться на следующий месяц</span></summary>
+<div class="article-collapse__content"><p>Увеличьте <span class="article-param">Максимальное количество дней для бронирования</span>, например до 60.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Можно ли скопировать мастер-услугу вместе с услугами?</span></summary>
+<div class="article-collapse__content"><p>Нет. Создайте новую мастер-услугу, а услуги копируйте по одной через <strong>⋯</strong> → <strong>Скопировать</strong>.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Одна мастер-услуга нужна в двух категориях</span></summary>
+<div class="article-collapse__content"><p>Откройте её и нажмите <strong>+ Добавить</strong> рядом с <span class="article-param">В категориях</span>. Это будет одна и та же мастер-услуга с теми же услугами, а не копия.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Где смотреть, кто поменял настройки?</span></summary>
+<div class="article-collapse__content"><p><strong>⋯</strong> на карточке → <strong>История изменений</strong>.</p>
+</div>
+</details>
+<h2>Что дальше</h2>
+<p>Если клиент ходит в одно и то же время каждую неделю, оформите ему персональную длинную запись:</p>
+</div>

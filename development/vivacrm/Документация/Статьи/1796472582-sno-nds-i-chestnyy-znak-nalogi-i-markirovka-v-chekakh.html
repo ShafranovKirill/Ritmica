@@ -1,0 +1,412 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><style>body{max-width:54rem;margin:2rem auto;font:18px/1.5 system-ui}img{max-width:100%;height:auto}</style><h1>СНО, НДС и Честный знак: налоги и маркировка в чеках</h1><a href="https://help.vivacrm.ru/hc/userhelp/articles/1796472582-sno-nds-i-chestnyy-znak-nalogi-i-markirovka-v-chekakh">Источник VivaCRM</a><div class="prose dark:prose-invert max-w-none break-words prose-headings:font-620 prose-p:font-420 prose-li:font-420 prose-blockquote:font-420 prose-td:font-420 prose-a:text-n-portal prose-a:no-underline hover:prose-a:underline [&amp;_li&gt;p]:m-0 [&amp;_.tableWrapper]:overflow-x-auto [&amp;_.tableWrapper]:mb-4 [&amp;_.tableWrapper]:rounded-lg [&amp;_.tableWrapper]:border [&amp;_.tableWrapper]:border-solid [&amp;_.tableWrapper]:border-n-weak [&amp;_table]:!my-0 [&amp;_table]:!min-w-full [&amp;_table]:!border-separate [&amp;_table]:!border-spacing-0 [&amp;_th]:!bg-n-slate-2 [&amp;_th]:!text-n-slate-12 [&amp;_th]:!font-semibold [&amp;_th]:!text-start [&amp;_th]:!px-3 [&amp;_th]:!py-2 [&amp;_th]:!border-0 [&amp;_th]:!border-b [&amp;_th]:!border-solid [&amp;_th]:!border-n-weak [&amp;_td]:!text-n-slate-11 [&amp;_td]:!align-top [&amp;_td]:!text-start [&amp;_td]:!px-3 [&amp;_td]:!py-2 [&amp;_td]:!border-0 [&amp;_td]:!border-b [&amp;_td]:!border-solid [&amp;_td]:!border-n-weak [&amp;_th:not(:last-child)]:!border-e [&amp;_td:not(:last-child)]:!border-e [&amp;_tr:last-child_td]:!border-b-0" id="cw-article-content">
+<p>Каждый чек, который vivaCRM отправляет в кассу, должен содержать систему налогообложения (СНО) и ставку НДС, а для маркированных товаров ещё и проверенный код Честного знака. В этой статье разберём, где это настраивается, как выбрать СНО и НДС для разных товаров и услуг и как подключить проверку маркировки.</p>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Включите приём оплаты и чеки для компании — как это сделать, описано в статье «Приём оплаты». Блок налогов появляется только у компаний, где включены чеки.</p>
+</div>
+</div>
+<div class="article-callout article-callout--tip" data-callout-type="tip">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Все изменения на этой странице сохраняются сразу, отдельной кнопки <strong>Сохранить</strong> нет.</p>
+</div>
+</div>
+<h2>Где найти настройки</h2>
+<p>Налоги и маркировка настраиваются отдельно для каждой организации: у разных юрлиц могут быть разные системы налогообложения.</p>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Меню <span class="article-param">Управление</span> → <span class="article-param">Основные настройки</span>, вкладка <span class="article-param">Приём оплаты</span>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Прокрутите до раздела <span class="article-param">Приём оплаты и фискализация по организациям</span>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажмите на карточку нужной организации, чтобы её раскрыть. Под названием видно, что у неё уже включено: платежи и чеки, онлайн и офлайн.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Внутри карточки найдите блок <span class="article-param">Общие настройки чеков</span> — в нём таблица <span class="article-param">Система НО и ставка НДС по типам продуктов</span>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Ниже, в блоке <span class="article-param">Маркировочные товары и разрешительный режим</span>, настраивается Честный знак.</p>
+</div>
+</div>
+<p><img alt="Раздел «Приём оплаты и фискализация по организациям»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/546a1fa1-ede6-46a4-98ee-9a46033e7dc5"/></p>
+<ol>
+<li>
+<p>Раздел с организациями.</p>
+</li>
+<li>
+<p>Карточка организации.</p>
+</li>
+<li>
+<p>Что у неё включено.</p>
+</li>
+</ol>
+<h2>СНО и НДС по типам продуктов</h2>
+<p>Для каждого типа продукта выбираются две вещи: система налогообложения и ставка НДС. Новая организация получает <span class="article-param">УСН «Доходы»</span> и <span class="article-param">Без НДС</span> во всех строках — поменяйте только то, что у вас отличается.</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Строка в таблице</th>
+<th>Что в неё входит</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Товары</td>
+<td>Товары из каталога: вода, батончики, экипировка</td>
+</tr>
+<tr>
+<td>Доп. услуги</td>
+<td>Разовые услуги с полной оплатой сразу</td>
+</tr>
+<tr>
+<td>Авансовые разовые услуги</td>
+<td>Разовые групповые занятия, которые оплачиваются заранее</td>
+</tr>
+<tr>
+<td>Мастер-услуги</td>
+<td>Персональные услуги у мастера или тренера</td>
+</tr>
+<tr>
+<td>Авансовые персональные услуги</td>
+<td>Персональные услуги, оплаченные заранее</td>
+</tr>
+<tr>
+<td>Абонементы</td>
+<td>Абонементы и пакеты посещений</td>
+</tr>
+<tr>
+<td>Комиссии</td>
+<td>Комиссии с продажи и возврата</td>
+</tr>
+<tr>
+<td>Депозит</td>
+<td>Пополнение депозита клиента</td>
+</tr>
+<tr>
+<td>Подарочные сертификаты</td>
+<td>Продажа подарочных сертификатов</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><img alt="Таблица «Система НО и ставка НДС по типам продуктов»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/d6ea3c19-b9b8-4cce-bded-33d3cde5ae32"/></p>
+<ol>
+<li>
+<p>Тип продукта.</p>
+</li>
+<li>
+<p>Система налогообложения.</p>
+</li>
+<li>
+<p>Ставка НДС.</p>
+</li>
+</ol>
+<p><strong>Системы налогообложения:</strong> <span class="article-param">ОСНО</span>, <span class="article-param">УСН «Доходы»</span>, <span class="article-param">УСН «Доходы минус расходы»</span>, <span class="article-param">ЕСХН</span>, <span class="article-param">ПСН</span> (патент).</p>
+<p><img alt="Выбор системы налогообложения" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/8cc65e38-4ea8-4b8a-9c78-71e5a582aa93"/></p>
+<p><strong>Ставки НДС:</strong> <span class="article-param">Без НДС</span>, <span class="article-param">0%</span>, <span class="article-param">5%</span>, <span class="article-param">7%</span>, <span class="article-param">10%</span>, <span class="article-param">20%</span>, <span class="article-param">22%</span> и расчётные ставки <span class="article-param">5/105</span>, <span class="article-param">7/107</span>, <span class="article-param">10/110</span>, <span class="article-param">20/120</span>, <span class="article-param">22/122</span> — их применяют для предоплаты.</p>
+<p><img alt="Выбор ставки НДС" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/391f4ef7-8682-44f4-913f-8df21f33324a"/></p>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Если для упрощёнки или патента выбрать ставку, отличную от <span class="article-param">Без НДС</span>, под строкой появится подсказка «На выбранной системе НО обычно применяется «Без НДС»». Это предупреждение, а не запрет: если вы на УСН платите НДС, выберите свою ставку.</p>
+</div>
+</div>
+<div class="article-callout article-callout--danger" data-callout-type="danger">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Система налогообложения в vivaCRM должна совпадать с той, на которую зарегистрирована касса. Иначе продажа не пройдёт, а касса вернёт ошибку «У вашей кассы стоит налогообложение, отличное от настроек в vivaCRM». Если вы её увидели — сверьте СНО в таблице с регистрационной карточкой кассы.</p>
+</div>
+</div>
+<h2>Особые условия для отдельных товаров и услуг</h2>
+<p>Когда часть товаров облагается иначе, чем весь тип, задайте для них особое условие. Пример: студия работает на УСН, а бар с водой и батончиками — на патенте.</p>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В блоке <span class="article-param">Особые условия НО для отдельных товаров и услуг</span> нажмите <strong>Добавить особое условие</strong>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В верхнем поле выберите товары или услуги — можно несколько сразу.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Ниже выберите для них систему налогообложения и ставку НДС.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Лишнее условие удаляется значком корзины справа.</p>
+</div>
+</div>
+<p><img alt="Блок «Особые условия НО для отдельных товаров и услуг»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/361bdde1-e74b-4215-86d9-9a78c86bfebf"/></p>
+<ol>
+<li>
+<p>Товары с особым условием.</p>
+</li>
+<li>
+<p>Добавить условие.</p>
+</li>
+</ol>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Для выбранных товаров в чек попадут СНО и НДС из особого условия, для остальных — значения из таблицы выше.</p>
+</div>
+</div>
+<h2>ИНН компании</h2>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>ИНН нужен для проверки маркировки и для онлайн-чеков, поэтому заполните его до настройки Честного знака.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Меню <span class="article-param">Управление</span> → <span class="article-param">Компании</span>, выберите организацию.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В карточке компании заполните поле <span class="article-param">ИНН</span> — 9, 10 или 12 цифр, без пробелов.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Поля <span class="article-param">Название</span> и <span class="article-param">Руководитель</span> тоже попадают в документы и чеки.</p>
+</div>
+</div>
+<p><img alt="Поле ИНН в карточке компании" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/3deb18af-aaad-42ab-b52a-a979f20f01f0"/></p>
+<ol>
+<li>Поле <span class="article-param">ИНН</span>.</li>
+</ol>
+<h2>Агентские чеки за тренера</h2>
+<p>Если клиент платит через клуб, а деньги получает тренер как самостоятельный исполнитель, чек пробивается как агентский: клуб в нём агент, тренер — поставщик.</p>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В каталоге откройте услугу с типом <span class="article-param">Оплата исполнителя</span>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В поле <span class="article-param">Тип чека</span> включите <span class="article-param">Агентские чеки (оплата исполнителю)</span>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>У каждого тренера, который оказывает эту услугу, заполните в карточке сотрудника ИНН (10 или 12 цифр) и телефон.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Убедитесь, что касса зарегистрирована с признаком агента <span class="article-param">Иной агент</span> — это делается при регистрации или перерегистрации кассы в ФНС.</p>
+</div>
+</div>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Если чего-то из этого нет, оплата не пройдёт. При неверном ИНН тренера касса сообщит об ошибке: исправьте ИНН в карточке сотрудника или выключите агентские чеки у услуги.</p>
+</div>
+</div>
+<h2>Честный знак: разрешительный режим</h2>
+<p>Перед продажей маркированного товара касса спрашивает у ГИС МТ, можно ли продать этот код. Без проверки такой товар не продать. Настройка — в блоке <span class="article-param">Маркировочные товары и разрешительный режим</span>, справа от заголовка видно её текущее состояние.</p>
+<h3>Как проверять коды</h3>
+<p>Выберите один из двух способов.</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Способ</th>
+<th>Когда подходит</th>
+<th>Что нужно</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ТС ПИоТ</td>
+<td>В клубе установлен модуль ТС ПИоТ</td>
+<td>Адрес модуля. Токен не нужен</td>
+</tr>
+<tr>
+<td>Токен ГИС МТ</td>
+<td>Модуля нет, касса ходит в ГИС МТ напрямую</td>
+<td>Токен из личного кабинета ГИС МТ</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="article-tabs" data-article-tabs="">
+<div class="article-tabs__nav" role="tablist"><button class="article-tabs__tab is-active" data-tab-index="0" type="button">Вкладка 1</button><button class="article-tabs__tab" data-tab-index="1" type="button">Вкладка 2</button></div>
+<div class="article-tabs__panel" data-tab-panel="0"><p>Выберите вариант <span class="article-param">ТС ПИоТ</span>, впишите адрес модуля в поле <span class="article-param">Адрес ТС ПИоТ</span> и нажмите <strong>Сохранить адрес</strong>. Модуль настраивают под ИНН конкретной организации, поэтому кассы других организаций через него не проверяются.</p>
+<p><img alt="Проверка кодов через ТС ПИоТ" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/4a42b610-3508-4bbc-a380-3fdd725617ca"/></p>
+<ol>
+<li>
+<p>Состояние.</p>
+</li>
+<li>
+<p>Способ проверки.</p>
+</li>
+<li>
+<p>Адрес ТС ПИоТ.</p>
+</li>
+<li>
+<p>Режим сканера.</p>
+</li>
+<li>
+<p>Что проверять.</p>
+</li>
+</ol>
+</div><div class="article-tabs__panel" data-tab-panel="1" hidden=""><p>Выберите вариант <span class="article-param">Токен ГИС МТ</span>, скопируйте токен из личного кабинета ГИС МТ, вставьте в поле и нажмите <strong>Сохранить токен</strong>. После сохранения токен больше не показывается — его можно только заменить кнопкой <strong>Изменить токен</strong> или удалить.</p>
+<p><img alt="Сохранённый токен ГИС МТ" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/6f3572a2-4bb5-4ff1-b116-e1285219d5e8"/></p>
+<ol>
+<li>
+<p>Срок действия токена.</p>
+</li>
+<li>
+<p>Сохранённый токен ГИС МТ.</p>
+</li>
+</ol>
+</div>
+</div>
+<p>Состояние токена видно в плашке справа от заголовка блока:</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Плашка</th>
+<th>Что значит</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Токена нет</td>
+<td>Касса не продаст маркированные товары — вставьте токен</td>
+</tr>
+<tr>
+<td>Токен сохранён</td>
+<td>Токен есть, срок действия неизвестен</td>
+</tr>
+<tr>
+<td>Действует до …</td>
+<td>Всё в порядке</td>
+</tr>
+<tr>
+<td>Истекает …</td>
+<td>Скоро истечёт — получите новый токен в ГИС МТ заранее</td>
+</tr>
+<tr>
+<td>Истёк …</td>
+<td>Касса не продаёт маркированные товары, пока не вставите новый токен</td>
+</tr>
+<tr>
+<td>Через ТС ПИоТ</td>
+<td>Проверка идёт через модуль</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3>Что проверять</h3>
+<ul>
+<li>
+<p><span class="article-param">Все маркированные товары</span> — касса спрашивает ГИС МТ про любой отсканированный код.</p>
+</li>
+<li>
+<p><span class="article-param">Только выбранные товарные группы</span> — отметьте группы, которые нужно проверять. Коды остальных групп продаются без проверки. Пока ни одна группа не выбрана, касса проверяет все товары.</p>
+</li>
+</ul>
+<h3>Сканер</h3>
+<p>Считыватель маркировки должен работать в режиме <span class="article-param">ALT Mode</span> — в нём сканер передаёт каждый символ Alt-кодом, и код DataMatrix читается без искажений. Режим включается в настройках сканера по инструкции производителя.</p>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Если у организации не заполнен ИНН, проверка не заработает: касса не поймёт, к какой организации относится запрос.</p>
+</div>
+</div>
+<h2>Маркированный товар в каталоге и на кассе</h2>
+<p>Касса просит код маркировки только у товаров с отметкой <span class="article-param">Маркировочный товар</span>.</p>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Меню <span class="article-param">Управление</span> → <span class="article-param">Товары</span>, нажмите карандаш у нужного товара.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Включите <span class="article-param">Маркировочный товар</span>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>По желанию заполните <span class="article-param">Штрихкод (GTIN)</span> — EAN-13 или GTIN-14. Тогда при продаже товар найдётся сканером.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажмите <strong>Сохранить</strong>.</p>
+</div>
+</div>
+<p><img alt="Маркировочный товар в карточке товара" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/cf6723ac-d337-4b99-8bef-91f5e2bafd52"/></p>
+<ol>
+<li>
+<p>Отметка <span class="article-param">Маркировочный товар</span>.</p>
+</li>
+<li>
+<p><span class="article-param">Штрихкод (GTIN)</span>.</p>
+</li>
+</ol>
+<p><strong>При продаже</strong> администратор добавляет товар в чек и сканирует квадратный код DataMatrix на упаковке. vivaCRM показывает «Спрашиваем ГИС МТ, можно ли продать этот код» и пропускает продажу только после ответа.</p>
+<ul>
+<li>
+<p>У каждой единицы своя марка: три бутылки воды — три сканирования. Повторный код vivaCRM не примет.</p>
+</li>
+<li>
+<p>Если отсканировали обычный штрихкод, а не марку, появится подсказка найти на товаре код DataMatrix.</p>
+</li>
+<li>
+<p>Если проверка не прошла из-за связи, нажмите <strong>Повторить проверку</strong>.</p>
+</li>
+</ul>
+<h2>Частые ошибки</h2>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Что видите</th>
+<th>Что сделать</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Нет блока Система НО и ставка НДС</td>
+<td>Включите чеки у организации</td>
+</tr>
+<tr>
+<td>«У вашей кассы стоит налогообложение, отличное от настроек в vivaCRM»</td>
+<td>Сверьте СНО в таблице с регистрацией кассы</td>
+</tr>
+<tr>
+<td>Плашка Токена нет или Истёк…</td>
+<td>Вставьте свежий токен из личного кабинета ГИС МТ</td>
+</tr>
+<tr>
+<td>«У организации не заполнен ИНН»</td>
+<td>Заполните ИНН в карточке компании</td>
+</tr>
+<tr>
+<td>Касса не спрашивает марку</td>
+<td>Проверьте отметку Маркировочный товар у товара</td>
+</tr>
+<tr>
+<td>Код маркировки читается с ошибками</td>
+<td>Переведите сканер в режим ALT Mode</td>
+</tr>
+<tr>
+<td>Агентский чек не проходит</td>
+<td>Проверьте ИНН и телефон тренера и признак Иной агент у кассы</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2>Что дальше</h2>
+<p>Подключение кассы и терминала через vivaPOS:</p>
+<p>Как включить онлайн-оплату, чеки, кассу и терминалы vivaPOS — в статье «Приём оплаты: онлайн-оплата, чеки, касса и терминалы vivaPOS».</p>
+</div>

@@ -49,11 +49,16 @@ defmodule Ritmica.Reports.Analytics do
   end
 
   defp branches(member, {:branch, id}) do
-    with {:ok, branch} <- Access.branch(member, id), do: {:ok, [branch]}
+    with {:ok, branch} <- Ritmica.Scheduling.Scope.branch(member, member.organization_id, id),
+         do: {:ok, [branch]}
   end
 
   defp branches(member, {:network, ids}),
-    do: Reports.select_branches(Repo.all(Access.branches(member)), ids)
+    do:
+      Reports.select_branches(
+        Repo.all(Ritmica.Scheduling.Scope.with_schedule_mode(Access.branches(member))),
+        ids
+      )
 
   defp report(member, branches, days, %{detail: detail} = filters) when not is_nil(detail) do
     base = %{branches: Enum.map(branches, &%{branch_id: &1.id}), totals: nil}
@@ -85,12 +90,34 @@ defmodule Ritmica.Reports.Analytics do
          {:ok, renewals} <- Renewals.read(member, branches, days, filters) do
       extra = %{
         groups: groups,
+        services: popular_services(member, branches, days),
         audience: Audiences.read(member, branches, days, filters),
         renewals: renewals
       }
 
       {:ok, Map.merge(overview(branches, days), extra)}
     end
+  end
+
+  defp popular_services(member, branches, days) do
+    visits = branches |> bounded(days, Ritmica.Scheduling.Booking) |> Reports.counted()
+
+    Repo.all(
+      from(b in visits,
+        join: service in Ritmica.Catalog.Service,
+        on: service.id == b.service_id and service.organization_id == b.organization_id,
+        where: b.organization_id == ^member.organization_id,
+        group_by: [service.id, service.name],
+        order_by: [desc: count(b.id), asc: service.name, asc: service.id],
+        limit: 10,
+        select: %{
+          name: service.name,
+          visits: count(b.id),
+          completed: filter(count(b.id), b.status == :completed),
+          cancelled: filter(count(b.id), b.status == :cancelled)
+        }
+      )
+    )
   end
 
   defp utilization_details(branches, days, filters) do
@@ -309,13 +336,14 @@ defmodule Ritmica.Reports.Analytics do
 
   defp details(_, _, _, _), do: nil
 
-  defp visit_slice(query, %{status: status}) when not is_nil(status),
-    do: from(b in query, where: b.status == ^status)
-
-  defp visit_slice(query, %{source: source}) when not is_nil(source),
-    do: from(b in query, where: b.source == ^source)
-
-  defp visit_slice(query, _), do: query
+  defp visit_slice(query, filters) do
+    Enum.reduce([:status, :source], query, fn key, query ->
+      case filters[key] do
+        nil -> query
+        value -> from(b in query, where: field(b, ^key) == ^value)
+      end
+    end)
+  end
 
   def direction(%{direction: :desc}), do: :desc
   def direction(_), do: :asc

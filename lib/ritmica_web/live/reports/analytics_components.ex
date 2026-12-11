@@ -43,13 +43,23 @@ defmodule RitmicaWeb.AnalyticsComponents do
     ]
 
   defp metrics, do: localized_metrics()
+
+  defp trend_metrics do
+    metrics() ++
+      [
+        completed: gettext("Завершённые"),
+        no_show: gettext("Неявки"),
+        cancellation_rate: gettext("Доля отмен")
+      ]
+  end
+
   defp sources, do: localized_sources()
   defp status_label(status), do: Keyword.get(localized_statuses(), status)
   defp source_label(source), do: Keyword.get(localized_sources(), source)
 
   def filters(params) do
     %{
-      series: choice(localized_metrics(), params["series"]) || :visits,
+      series: choice(trend_metrics(), params["series"]) || :visits,
       detail: choice(localized_details(), params["detail"]),
       status: choice(localized_statuses(), params["status"]),
       source: choice(localized_sources(), params["source"]),
@@ -110,17 +120,16 @@ defmodule RitmicaWeb.AnalyticsComponents do
         value={value(@now, key)}
         patch={link(@data, @params, %{"detail" => key})}
       >
-        <div :for={row <- comparison(@now, @before, key)}>
-          <span>{row}</span>
-        </div>
-        <span :if={key == :utilization}>
-          {@now.occupied_minutes} {gettext("из")} {@now.scheduled_minutes} {gettext("мин, ранее")} {@before.occupied_minutes} {gettext("из")} {@before.scheduled_minutes} {gettext("мин")}
-        </span>
-        <span :if={key == :utilization && is_nil(@now.utilization)}>
-          {gettext("За выбранный период нет рассчитанных рабочих минут.")}
-        </span>
       </.card>
     </div>
+    <RitmicaWeb.Disclosure.section class="admin-detail">
+      <:title>{gettext("Сравнение с предыдущим периодом")}</:title>
+      <dl class="report-breakdown">
+        <div :for={{key, label} <- metrics()}>
+          <dt>{label}</dt><dd>{Enum.join(comparison(@now, @before, key), " · ")}</dd>
+        </div>
+      </dl>
+    </RitmicaWeb.Disclosure.section>
     <.trend :if={!@compact} points={@data.content.points} series={@series} data={@data} params={@params} />
     <div :if={!@compact} class="report-extra-metrics">
       <% groups = @data.content.groups.summary %>
@@ -130,10 +139,10 @@ defmodule RitmicaWeb.AnalyticsComponents do
         value={percent(Reports.ratio(groups.visits, groups.seats))}
         patch={link(@data, @params, %{"detail" => "groups"})}
       >
-        {groups.visits} {gettext("из")} {groups.seats} {gettext("мест, ведомости закрыты для")} {groups.closed} {gettext("из")} {groups.completed} {gettext("занятий")}
+        {gettext("%{visits} из %{seats} мест", visits: groups.visits, seats: groups.seats)}
       </.card>
       <.card
-        title={gettext("Повторные посещения")}
+        title={gettext("Доля вернувшихся клиентов")}
         value={percent(audience_ratio(audience))}
         patch={link(@data, @params, %{"detail" => "audience"})}
       >
@@ -145,7 +154,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
         value={renewal_value(@data.content.renewals.summary)}
         patch={link(@data, @params, %{"detail" => "renewals"})}
       >
-        {renewal_counts(@data.content.renewals.summary)}
+        {gettext("Продлено: %{count}", count: @data.content.renewals.summary.renewed)}
       </.card>
     </div>
     """
@@ -154,14 +163,14 @@ defmodule RitmicaWeb.AnalyticsComponents do
   attr(:title, :string, required: true)
   attr(:value, :any, required: true)
   attr(:patch, :string, required: true)
-  slot(:inner_block, required: true)
+  slot(:inner_block)
 
   defp card(assigns) do
     ~H"""
     <SaladUI.Card.card class="work-card admin-card report-metric">
       <h3><.link patch={@patch} class="work-inline-link">{@title}</.link></h3>
       <strong>{@value}</strong>
-      <div class="work-hint report-comparison">{render_slot(@inner_block)}</div>
+      <div :if={@inner_block != []} class="work-hint report-comparison">{render_slot(@inner_block)}</div>
     </SaladUI.Card.card>
     """
   end
@@ -179,7 +188,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
       <h2>{gettext("Динамика показателей")}</h2>
       <nav class="work-tabs" aria-label={gettext("Показатель графика")}>
         <.link
-          :for={{series, title} <- metrics()}
+          :for={{series, title} <- trend_metrics()}
           patch={link(@data, @params, %{"series" => series})}
           aria-current={if series == @series, do: "true"}
         >
@@ -203,11 +212,15 @@ defmodule RitmicaWeb.AnalyticsComponents do
         >
           <path d="M 12 12 V 132 H 588" class="report-chart-axis" fill="none" />
           <polyline :for={segment <- chart.segments} points={segment} fill="none" />
-          <circle :for={{x, y} <- chart.points} cx={x} cy={y} r="3" />
+          <circle :for={{x, y, index, label} <- chart.points} cx={x} cy={y} r="3">
+            <title>{period(Enum.at(@points, index).first, Enum.at(@points, index).last)} · {label}</title>
+          </circle>
         </svg>
         <p :if={chart.points == []} class="work-empty">{gettext("Нет данных для графика за выбранный период.")}</p>
         <div :if={chart.points != []} class="work-hint report-chart-range">
-          <span>{chart.min}</span><span>{chart.max}</span>
+          <span>{Calendar.strftime(hd(@points).first, "%d.%m")}</span>
+          <span>{chart.min} – {chart.max}</span>
+          <span>{Calendar.strftime(List.last(@points).last, "%d.%m")}</span>
         </div>
       </div>
       <RitmicaWeb.Disclosure.section class="admin-detail">
@@ -230,8 +243,8 @@ defmodule RitmicaWeb.AnalyticsComponents do
 
   defp charts(points, key) do
     raw = Enum.map(points, &number(&1, key))
-    formatter = if key == :utilization, do: &percent/1, else: &to_string/1
-    [{Keyword.fetch!(localized_metrics(), key), coordinates(raw, formatter)}]
+    formatter = if key in [:utilization, :cancellation_rate], do: &percent/1, else: &to_string/1
+    [{Keyword.fetch!(trend_metrics(), key), coordinates(raw, formatter)}]
   end
 
   defp coordinates(values, formatter) do
@@ -257,14 +270,15 @@ defmodule RitmicaWeb.AnalyticsComponents do
                 else: 12 + round(576 * index / (length(values) - 1))
 
             {x,
-             if(min == max, do: 72, else: 132 - round(120 * (float(value) - float(min)) / span))}
+             if(min == max, do: 72, else: 132 - round(120 * (float(value) - float(min)) / span)),
+             index, formatter.(value)}
         end)
 
       lines =
         points
         |> Enum.chunk_by(&is_nil/1)
         |> Enum.reject(&(hd(&1) == nil))
-        |> Enum.map(&Enum.map_join(&1, " ", fn {x, y} -> "#{x},#{y}" end))
+        |> Enum.map(&Enum.map_join(&1, " ", fn {x, y, _, _} -> "#{x},#{y}" end))
 
       %{
         points: Enum.reject(points, &is_nil/1),
@@ -293,7 +307,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
         <SaladUI.Table.table_header>
           <SaladUI.Table.table_row>
             <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Интервал")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head {%{scope: "col"}}>{Keyword.fetch!(metrics(), @series)}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{Keyword.fetch!(trend_metrics(), @series)}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head :if={@series == :utilization} {%{scope: "col"}}>{gettext("Занято, мин")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head :if={@series == :utilization} {%{scope: "col"}}>{gettext("Рабочее время, мин")}</SaladUI.Table.table_head>
           </SaladUI.Table.table_row>
@@ -349,10 +363,15 @@ defmodule RitmicaWeb.AnalyticsComponents do
       <.link patch={link(@data, @params, %{"detail" => nil})} class="work-inline-link">
         {gettext("Вернуться к показателям")}
       </.link>
-      <h2>{@title}{slice_label(@filters)}</h2>
-      <form class="table-order-form" phx-change="report-order">
+      <h2>{@title}</h2>
+      <form class="report-filters" phx-change={if @filters.detail != :visits, do: "report-order"} phx-submit="report-order">
+        <RitmicaWeb.FilterBar.select :if={@filters.detail == :visits} id="report-visit-status" name="status" label={gettext("Статус")} value={@params["status"] || ""}
+          options={[{gettext("Все статусы"), ""} | Enum.map(localized_statuses(), fn {k, v} -> {v, to_string(k)} end)]} />
+        <RitmicaWeb.FilterBar.select :if={@filters.detail == :visits} id="report-visit-source" name="source" label={gettext("Источник")} value={@params["source"] || ""}
+          options={[{gettext("Все источники"), ""} | Enum.map(sources(), fn {k, v} -> {v, to_string(k)} end)]} />
         <RitmicaWeb.FilterBar.select id="report-detail-order" name="sort" label={gettext("Сортировка")} value={@params["sort"]}
           options={[{gettext("Сначала ранние"), ""}, {gettext("Сначала новые"), "newest"}]} />
+        <SaladUI.Button.button :if={@filters.detail == :visits} type="submit" class="work-button work-primary">{gettext("Показать")}</SaladUI.Button.button>
       </form>
       <.utilization_detail :if={@filters.detail == :utilization} data={@data} params={@params} />
       <.visits_detail
@@ -412,14 +431,6 @@ defmodule RitmicaWeb.AnalyticsComponents do
     <.next_page next={@data.content.detail.next} data={@data} params={@params} />
     """
   end
-
-  defp slice_label(%{detail: :visits, status: status}) when not is_nil(status),
-    do: " " <> Keyword.fetch!(localized_statuses(), status)
-
-  defp slice_label(%{detail: :visits, source: source}) when not is_nil(source),
-    do: " " <> Keyword.fetch!(localized_sources(), source)
-
-  defp slice_label(_), do: ""
 
   attr(:data, :map, required: true)
   attr(:params, :map, required: true)
@@ -748,10 +759,19 @@ defmodule RitmicaWeb.AnalyticsComponents do
       )
 
   defp value(report, :revenue), do: net(report.revenue)
-  defp value(report, :utilization), do: percent(report.utilization)
+
+  defp value(report, key) when key in [:utilization, :cancellation_rate],
+    do: percent(number(report, key))
+
   defp value(report, key), do: number(report, key)
   defp number(report, :visits), do: total_visits(report)
-  defp number(report, :cancelled), do: Map.get(report.visits, :cancelled, 0)
+
+  defp number(report, key) when key in [:cancelled, :completed, :no_show],
+    do: Map.get(report.visits, key, 0)
+
+  defp number(report, :cancellation_rate),
+    do: Reports.ratio(number(report, :cancelled), total_visits(report))
+
   defp number(report, :utilization), do: report.utilization
 
   def total_visits(report), do: Enum.sum(Map.values(report.visits))

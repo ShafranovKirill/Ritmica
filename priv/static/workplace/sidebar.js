@@ -84,6 +84,26 @@ class SidebarCalendar extends HTMLElement {
   }
 }
 
+export const journalDateCalendar = {
+  mounted() {
+    const calendar = this.el.querySelector("ritmica-calendar");
+    this.el.addEventListener("toggle", event => {
+      if (event.newState === "open") {
+        calendar.resetMonth();
+        calendar.shadowRoot.querySelector('[aria-current="date"]')?.focus({preventScroll:true});
+      }
+    });
+    this.el.addEventListener("click", event => {
+      const link = event.composedPath().find(node => node instanceof HTMLAnchorElement);
+      if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      event.preventDefault();
+      this.el.hidePopover();
+      document.getElementById("journal-date-trigger")?.focus({preventScroll:true});
+      this.js().patch(link.href);
+    });
+  }
+};
+
 export function syncJournalRail(shell) {
   const button = shell?.querySelector("[data-journal-rail]");
   if (!button) return;
@@ -343,6 +363,12 @@ export function installSidebar() {
   document.addEventListener("keydown", event => {
     if (event.key !== "Escape") return;
     const menu = document.querySelector(".journal-topline details.journal-pop[open]");
+    const statuses = menu?.querySelector("#journal-status-options details[open]");
+    if (statuses) {
+      statuses.open = false;
+      statuses.querySelector("summary").focus();
+      return;
+    }
     if (menu) {
       menu.open = false;
       menu.querySelector("summary").focus();

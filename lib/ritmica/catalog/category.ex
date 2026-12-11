@@ -9,12 +9,30 @@ defmodule Ritmica.Catalog.Category do
     field(:organization_id, :id)
     field(:position, :integer)
     field(:name, :string)
+    field(:format, :string, load_in_query: false)
+    field(:color, :string, load_in_query: false)
+    field(:internal_description, :string, load_in_query: false)
     timestamps(type: :utc_datetime_usec)
+  end
+
+  def with_details(query) do
+    import Ecto.Query
+
+    from(c in query,
+      select_merge: %{
+        format: fragment("to_jsonb(?) ->> 'format'", c),
+        color: fragment("to_jsonb(?) ->> 'color'", c),
+        internal_description: fragment("to_jsonb(?) ->> 'internal_description'", c)
+      }
+    )
   end
 
   def changeset(category, attrs) do
     category
-    |> cast(attrs, [:name])
+    |> cast(attrs, [:name, :format, :color, :internal_description])
+    |> validate_inclusion(:format, ~w(individual group))
+    |> validate_format(:color, ~r/\A#[0-9a-fA-F]{6}\z/)
+    |> validate_length(:internal_description, max: 4000)
     |> update_change(:name, &String.trim/1)
     |> validate_required(:name)
     |> validate_length(:name, max: 160)

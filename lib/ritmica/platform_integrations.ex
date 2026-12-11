@@ -188,6 +188,55 @@ defmodule Ritmica.PlatformIntegrations do
 
   def suggest(_), do: {:ok, []}
 
+  def resolve_address_zone(actor, org, selected, current, manual) do
+    with :ok <- address_permission(actor, org) do
+      cond do
+        current != selected ->
+          {:error, :stale_address}
+
+        is_binary(manual) and manual != "" ->
+          if match?({:ok, _}, DateTime.now(manual)),
+            do: {:ok, {:manual, manual}},
+            else: {:error, :invalid_zone}
+
+        is_binary(selected) and byte_size(selected) in 5..510 ->
+          selected_zone(selected)
+
+        true ->
+          {:ok, :manual_required}
+      end
+    end
+  end
+
+  defp address_permission(actor, nil), do: Ritmica.Access.operator(actor)
+
+  defp address_permission(actor, org) do
+    with {:ok, :allowed} <-
+           Ritmica.Access.run(actor, org, :edit_branch, fn _ -> {:ok, :allowed} end),
+         do: :ok
+  end
+
+  defp selected_zone(selected) do
+    with {:ok, %{"token" => token}} <- credentials("dadata"),
+         {:ok, %{"suggestions" => [%{"value" => ^selected, "data" => data}]}} <-
+           address_suggestions(selected, 1, token),
+         zone when is_binary(zone) <- iana_zone(data),
+         {:ok, _} <- DateTime.now(zone) do
+      {:ok, {:suggested, zone}}
+    else
+      _ -> {:ok, :manual_required}
+    end
+  end
+
+  defp iana_zone(%{"timezone" => zone} = data) when is_binary(zone) and zone != "" do
+    if String.contains?(zone, "/"), do: zone, else: iana_zone(Map.delete(data, "timezone"))
+  end
+
+  defp iana_zone(%{"region_iso_code" => region})
+       when region in ["RU-MOW", "RU-MOS", "RU-SPE", "RU-LEN"], do: "Europe/Moscow"
+
+  defp iana_zone(_), do: nil
+
   defp address_suggestions(query, count, token) do
     http = Application.get_env(:ritmica, :dadata_http, Ritmica.Channels.HTTP)
 

@@ -609,22 +609,6 @@ defmodule RitmicaWeb.NewJournalEntry do
     Enum.map(values, &{duration_label(&1), &1})
   end
 
-  defp grouped_services(assigns) do
-    by_category =
-      booking_services(assigns)
-      |> Enum.filter(fn {service, _} ->
-        service_matches?(service, assigns.form["service_query"]) ||
-          to_string(service.id) == assigns.form["service"]
-      end)
-      |> Enum.group_by(fn {service, _} -> service.category_id end)
-
-    categories = assigns.service_categories ++ [%{id: nil, name: gettext("Услуги")}]
-
-    for category <- categories, items = Map.get(by_category, category.id, []), items != [] do
-      {category, items}
-    end
-  end
-
   defp history_label(kind),
     do:
       Map.get(
@@ -668,7 +652,7 @@ defmodule RitmicaWeb.NewJournalEntry do
             options={[{gettext("По умолчанию"),"default"},{gettext("Светло-бирюзовый"),"#9bded7"},{gettext("Розовый"),"#e7b4cb"},{gettext("Голубой"),"#9fbff3"},{gettext("Песочный"),"#ecd8a7"},{gettext("Сиреневый"),"#c7b4e8"}]} />
           <RitmicaWeb.Disclosure.section :if={@form["color"] == "default"} class="appointment-help">
             <:title>{gettext("Цвет задан по правилу окрашивания")}</:title>
-            <small>{gettext("Правило выбирается в журнале в разделе «Цвет карточек».")} {case @color_mode do
+            <small>{case @color_mode do
               "performer" -> gettext("По сотруднику")
               "service" -> gettext("По услуге")
               _ -> gettext("По статусу")
@@ -689,10 +673,6 @@ defmodule RitmicaWeb.NewJournalEntry do
     end
   end
 
-  defp service_matches?(service, query) do
-    String.contains?(String.downcase(service.name), String.downcase(String.trim(query || "")))
-  end
-
   defp booking_services(assigns) do
     services = Map.new(assigns.context.services, &{&1.id, &1})
     staff = assigns.form["performer"]
@@ -702,11 +682,22 @@ defmodule RitmicaWeb.NewJournalEntry do
     |> Enum.uniq_by(& &1.service_id)
     |> Enum.flat_map(fn offer ->
       case services[offer.service_id] do
-        nil -> []
-        service -> [{service, offer}]
+        nil ->
+          []
+
+        service ->
+          [
+            %{
+              id: service.id,
+              category_id: service.category_id,
+              name: service.name,
+              duration: duration_label(service.duration_minutes),
+              price: booking_price(offer.price_minor, offer.currency)
+            }
+          ]
       end
     end)
-    |> Enum.sort_by(fn {service, _} -> service.name end)
+    |> Enum.sort_by(& &1.name)
   end
 
   defp contact_access?(org), do: org.role == :owner || org.view_contacts

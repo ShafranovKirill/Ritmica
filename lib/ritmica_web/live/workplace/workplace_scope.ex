@@ -4,15 +4,50 @@ defmodule RitmicaWeb.WorkplaceScope do
   alias RitmicaWeb.{JournalPaths, NetworkWorkspace, OperationsLive, ReportWorkspace}
 
   def entry_path(actor, organizations) do
-    case Enum.find(organizations, &(&1.role == :owner)) do
-      %{id: id} = network ->
-        case Organizations.list_branches(actor, id) do
-          {:ok, [branch]} -> JournalPaths.journal_path(id, branch.id, %{})
-          _ -> NetworkWorkspace.landing(network, nil)
+    case Enum.find(organizations, &Map.get(&1, :setup_pending)) ||
+           Enum.find(organizations, &(&1.role == :owner)) do
+      %{id: id, setup_pending: true} ->
+        "/admin/organizations/#{id}"
+
+      %{mode: :master, owner_setup: true} = org ->
+        owner_entry_path(actor, org)
+
+      %{id: id, owner_setup: true} = org ->
+        case Ritmica.Organizations.OwnerSetup.progress(actor, id) do
+          {:ok, %{next: :create_branch}} ->
+            RitmicaWeb.StudioLive.network_path(id, nil, %{"add_branch" => "1"})
+
+          {:ok, %{next: action}}
+          when action in [:create_staff, :create_category, :create_service] ->
+            section =
+              %{
+                create_staff: :team,
+                create_category: "services/categories",
+                create_service: :services
+              }[action]
+
+            NetworkWorkspace.path(id, section, nil)
+
+          {:ok, %{next: :preview_booking}} ->
+            RitmicaWeb.PublicationLive.path(id)
+
+          _ ->
+            owner_entry_path(actor, org)
         end
+
+      %{id: _} = network ->
+        owner_entry_path(actor, network)
 
       nil ->
         first_branch_path(actor, organizations)
+    end
+  end
+
+  defp owner_entry_path(actor, %{id: id} = network) do
+    case Organizations.list_branches(actor, id) do
+      {:ok, [branch]} -> JournalPaths.journal_path(id, branch.id, %{})
+      {:ok, []} -> "/admin/organizations/#{id}"
+      _ -> NetworkWorkspace.landing(network, nil)
     end
   end
 
@@ -28,7 +63,7 @@ defmodule RitmicaWeb.WorkplaceScope do
           "/admin/organizations/#{first.organization_id}"
 
         [] ->
-          if org = Enum.find(organizations, &Permissions.own_only?/1),
+          if org = List.first(organizations),
             do: "/admin/organizations/#{org.id}"
       end
   end

@@ -25,6 +25,26 @@ defmodule Ritmica.PlatformIntegrationsTest do
         else: {:error, :rejected}
     end
 
+    def post_json(_, %{query: query, count: 1}, [{"authorization", "Token local-test"}])
+        when query in ["Пермь", "Омск", "Таймаут"] do
+      case query do
+        "Таймаут" ->
+          {:error, :timeout}
+
+        "Пермь" ->
+          {:ok,
+           %{
+             "suggestions" => [
+               %{"value" => query, "data" => %{"timezone" => "Asia/Yekaterinburg"}}
+             ]
+           }}
+
+        "Омск" ->
+          {:ok,
+           %{"suggestions" => [%{"value" => query, "data" => %{"timezone" => "unknown/zone"}}]}}
+      end
+    end
+
     def post("https://api.reg.ru/api/regru2/get_user_id", %{
           username: "test",
           password: password,
@@ -66,6 +86,21 @@ defmodule Ritmica.PlatformIntegrationsTest do
              PlatformIntegrations.save(operator().id, "dadata", %{"token" => "local-test"})
 
     assert {:ok, ["г Москва"]} = PlatformIntegrations.suggest("Москва")
+  end
+
+  test "address selection resolves a valid IANA zone, preserves manual input and survives provider errors" do
+    Application.put_env(:ritmica, :dadata_http, Provider)
+    on_exit(fn -> Application.delete_env(:ritmica, :dadata_http) end)
+    actor = operator()
+    %{owner: owner, org: org} = business(actor, "address-zone")
+    {:ok, _} = PlatformIntegrations.save(actor.id, "dadata", %{"token" => "local-test"})
+    resolve = &PlatformIntegrations.resolve_address_zone(owner.id, org.id, &1, &2, &3)
+    assert {:ok, {:suggested, "Asia/Yekaterinburg"}} = resolve.("Пермь", "Пермь", nil)
+    assert {:ok, {:manual, "Europe/Moscow"}} = resolve.("Пермь", "Пермь", "Europe/Moscow")
+    assert {:ok, :manual_required} = resolve.("Омск", "Омск", nil)
+    assert {:ok, :manual_required} = resolve.("Таймаут", "Таймаут", nil)
+    assert {:error, :stale_address} = resolve.("Пермь", "Омск", nil)
+    assert {:error, :invalid_zone} = resolve.("Омск", "Омск", "invalid")
   end
 
   test "connection checks require operator access and leave stored credentials untouched" do

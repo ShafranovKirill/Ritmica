@@ -1,6 +1,6 @@
 <div id="operations-screen" class="admin-screen" phx-hook="AdminForms">
   <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} organization={@data && @data.org} branch={@data && @data.branch} branches={if @data, do: @data.branches, else: []} exchange={@data && @data[:exchange_kind] == :customers} section={@data && @data.section} panel_section={if @data && @data[:exchange_kind] == :customers, do: :customer_exchange, else: @data && @data.section} registry_paths={registry_paths(@data, @registry_history)} />
+    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} organization={@data && @data.org} branch={@data && @data.branch} branches={if @data, do: @data.branches, else: []} exchange={@data && @data[:exchange_kind] == :customers} section={if @data && @data.section in [:windows, :waitlist], do: :journal, else: @data && @data.section} panel_section={if @data && @data[:exchange_kind] == :customers, do: :customer_exchange, else: @data && @data.section} registry_paths={registry_paths(@data, @registry_history)} />
     <div class="work-workspace">
       <RitmicaWeb.AdminFields.page_header :if={@data}
         title={cond do
@@ -16,7 +16,7 @@
           </.link>
         </:action>
         <:action :if={@data[:journal_return]}>
-          <.link navigate={@data.journal_return} class="work-button work-outline">{gettext("Вернуться в журнал")}</.link>
+          <.link navigate={@data.journal_return} class="work-button work-outline">{gettext("Вернуться в расписание")}</.link>
         </:action>
       </RitmicaWeb.AdminFields.page_header>
 
@@ -29,6 +29,7 @@
     </div>
     <div :if={@data} class="admin-stack">
       <% %{org: org, branch: branch, section: section} = @data %>
+      <RitmicaWeb.BranchSettingsNavigation.tabs :if={section == :audit} org={org} branch_id={branch.id} current={:audit} />
       <section
         :if={section == :clients && !@data[:client] && !@data[:exchange_kind]}
         class="admin-stack"
@@ -116,129 +117,9 @@
         editor_id={@editor_id}
       />
 
-      <section :if={section == :waitlist} class="admin-stack">
-        <RitmicaWeb.Disclosure.section class="work-card admin-card admin-detail" id="add-wait-entry">
-          <:title>{gettext("Добавить запрос")}</:title>
-          <RitmicaWeb.FilterBar.form id="wait-customer-search" phx-change="search" phx-submit="search">
-            <.field
-              name="query"
-              label={gettext("Найти клиента в филиале")}
-              type="search"
-              value={@client_filters["q"]}
-              phx-debounce="300"
-              maxlength="160"
-            />
-          </RitmicaWeb.FilterBar.form>
-          <form
-            id="wait-entry-form"
-            data-admin-editor
-            phx-submit="add-entry"
-            class="admin-filters"
-          >
-            <input type="hidden" name="key" value={@form_key} />
-            <.field
-              type="select"
-              name="customer_id"
-              label={gettext("Клиент")}
-              options={[{gettext("Выберите клиента"), ""} | customer_options(@data.page.rows)]}
-              value={@draft["customer_id"]}
-              error={@errors["customer_id"]}
-              required
-            />
-            <.field
-              type="select"
-              name="service_id"
-              label={gettext("Услуга")}
-              options={[{gettext("Выберите услугу"), ""} | options(@data.services)]}
-              value={@draft["service_id"]}
-              error={@errors["service_id"]}
-              required
-            />
-            <.field
-              type="select"
-              name="performer_id" staff={@data.people}
-              label={gettext("Исполнитель")}
-              options={[{gettext("Любой"), ""} | options(@data.people)]}
-              value={@draft["performer_id"]}
-            />
-            <.field
-              type="date"
-              name="from_date"
-              label={gettext("С даты")}
-              value={@draft["from_date"] || today(branch)}
-              error={@errors["from_date"]}
-              required
-            />
-            <.field
-              type="date"
-              name="to_date"
-              label={gettext("По дату")}
-              value={@draft["to_date"] || Date.add(today(branch), 7)}
-              error={@errors["to_date"]}
-              required
-            />
-            <SaladUI.Button.button class="work-button work-primary">{gettext("Добавить")}</SaladUI.Button.button>
-          </form>
-        </RitmicaWeb.Disclosure.section>
-        <.live_component
-          :if={@data.entry}
-          module={Availability}
-          id={"wait-entry-#{org.id}-#{branch.id}-#{@data.entry.id}-#{@editor_id}"}
-          actor={@actor}
-          work_token={@work_token}
-          params={@params}
-          data={@data}
-        />
-        <p :if={@data.entries == []} class="work-card work-empty">
-          {gettext("В листе ожидания пока нет запросов.")}
-        </p>
-        <SaladUI.Card.card :if={@data.entries != []} class="work-card ops-table">
-          <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="waitlist-rows" rows={@data.entries}
-            orders={[{"customer", gettext("По имени клиента"), &String.downcase(&1.customer)}, {"service", gettext("По услуге"), &String.downcase(&1.service)}, {"date", gettext("По дате"), &Date.to_gregorian_days(&1.from_date)}]}>
-            <RitmicaWeb.DataTable.table>
-              <SaladUI.Table.table_header>
-                <SaladUI.Table.table_row>
-                  <SaladUI.Table.table_head>{gettext("Клиент")}</SaladUI.Table.table_head>
-                  <SaladUI.Table.table_head>{gettext("Услуга")}</SaladUI.Table.table_head>
-                  <SaladUI.Table.table_head>{gettext("Исполнитель")}</SaladUI.Table.table_head>
-                  <SaladUI.Table.table_head>{gettext("Период")}</SaladUI.Table.table_head>
-                  <SaladUI.Table.table_head>{gettext("Состояние")}</SaladUI.Table.table_head>
-                  <SaladUI.Table.table_head></SaladUI.Table.table_head>
-                </SaladUI.Table.table_row>
-              </SaladUI.Table.table_header>
-              <SaladUI.Table.table_body>
-                <SaladUI.Table.table_row :for={entry <- page_rows}>
-                  <SaladUI.Table.table_cell>
-                    <.link
-                      patch={path(org.id, :clients, branch.id, %{"client" => entry.customer_id})}
-                      class="work-inline-link"
-                    >
-                      {entry.customer}
-                    </.link>
-                  </SaladUI.Table.table_cell>
-                  <SaladUI.Table.table_cell><RitmicaWeb.TableLinks.entity kind={:service} org={org} branch={branch.id} id={entry.service_id} label={entry.service} /></SaladUI.Table.table_cell>
-                  <SaladUI.Table.table_cell><RitmicaWeb.TableLinks.entity kind={:staff} org={org} branch={branch.id} id={entry.performer_id} label={entry.performer || gettext("Любой")} /></SaladUI.Table.table_cell>
-                  <SaladUI.Table.table_cell>{entry.from_date} — {entry.to_date}</SaladUI.Table.table_cell>
-                  <SaladUI.Table.table_cell>
-                    {if delivery = @data.deliveries[entry.id],
-                      do: state(delivery.status),
-                      else: gettext("Ожидает подбора")}
-                  </SaladUI.Table.table_cell>
-                  <SaladUI.Table.table_cell>
-                    <.link
-                      patch={path(org.id, :waitlist, branch.id,
-                        @client_filters |> Map.take(["q"]) |> Map.put("entry", entry.id) |> keep_journal(@params))}
-                      class="work-inline-link"
-                    >
-                      {gettext("Подобрать время")}
-                    </.link>
-                  </SaladUI.Table.table_cell>
-                </SaladUI.Table.table_row>
-              </SaladUI.Table.table_body>
-            </RitmicaWeb.DataTable.table>
-          </.live_component>
-        </SaladUI.Card.card>
-      </section>
+      <.live_component :if={section == :waitlist} module={RitmicaWeb.WaitlistPanel}
+        id={"waitlist-#{org.id}-#{branch.id}"} actor={@actor} work_token={@work_token}
+        org={org} branch={branch} params={@params} />
 
       <.live_component
         :if={section == :windows}

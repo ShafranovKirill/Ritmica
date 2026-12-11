@@ -319,7 +319,7 @@ defmodule Ritmica.PublicBooking do
 
         with :ok <- branches_allowed(content, requests),
              :ok <-
-               booking_type(content, requests, pass_id, service_pass_required?(org.id, requests)),
+               booking_type(content, requests, pass_id, service_accepts_pass?(org.id, requests)),
              {:ok, _} <- group_selections(org, content, requests),
              :ok <- individual_requests(org, content, requests),
              :ok <- required_fields(content, requests, slug, token),
@@ -383,7 +383,7 @@ defmodule Ritmica.PublicBooking do
         slug,
         token,
         fn _, org, customer, content ->
-          with required = service_pass_required?(org.id, items),
+          with required = service_accepts_pass?(org.id, items),
                true <- required or ConditionalPaths.pass_mode(content) != "standard",
                true <- :passes_and_gift_cards in org.enabled_blocks,
                :ok <- branches_allowed(content, items),
@@ -511,7 +511,7 @@ defmodule Ritmica.PublicBooking do
 
   defp booking_field_errors(result, _), do: result
 
-  defp service_pass_required?(org, requests) do
+  defp service_accepts_pass?(org, requests) do
     import Ecto.Query
     sessions = for %{session_id: id} <- requests, do: id
     services = for %{service_id: id} <- requests, do: id
@@ -525,7 +525,12 @@ defmodule Ritmica.PublicBooking do
     Repo.exists?(
       from(s in Ritmica.Catalog.Service,
         where:
-          s.organization_id == ^org and s.pass_required and
+          s.organization_id == ^org and
+            (s.pass_required or
+               fragment(
+                 "coalesce(to_jsonb(?) -> 'payment_modes' @> '[\"pass\"]'::jsonb,false)",
+                 s
+               )) and
             (s.id in ^services or s.id in subquery(session_services))
       )
     )

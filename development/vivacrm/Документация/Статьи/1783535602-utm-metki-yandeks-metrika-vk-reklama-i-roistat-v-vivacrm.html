@@ -1,0 +1,928 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><style>body{max-width:54rem;margin:2rem auto;font:18px/1.5 system-ui}img{max-width:100%;height:auto}</style><h1>UTM-метки, Яндекс Метрика, VK Реклама и Roistat в vivaCRM</h1><a href="https://help.vivacrm.ru/hc/userhelp/articles/1783535602-utm-metki-yandeks-metrika-vk-reklama-i-roistat-v-vivacrm">Источник VivaCRM</a><div class="prose dark:prose-invert max-w-none break-words prose-headings:font-620 prose-p:font-420 prose-li:font-420 prose-blockquote:font-420 prose-td:font-420 prose-a:text-n-portal prose-a:no-underline hover:prose-a:underline [&amp;_li&gt;p]:m-0 [&amp;_.tableWrapper]:overflow-x-auto [&amp;_.tableWrapper]:mb-4 [&amp;_.tableWrapper]:rounded-lg [&amp;_.tableWrapper]:border [&amp;_.tableWrapper]:border-solid [&amp;_.tableWrapper]:border-n-weak [&amp;_table]:!my-0 [&amp;_table]:!min-w-full [&amp;_table]:!border-separate [&amp;_table]:!border-spacing-0 [&amp;_th]:!bg-n-slate-2 [&amp;_th]:!text-n-slate-12 [&amp;_th]:!font-semibold [&amp;_th]:!text-start [&amp;_th]:!px-3 [&amp;_th]:!py-2 [&amp;_th]:!border-0 [&amp;_th]:!border-b [&amp;_th]:!border-solid [&amp;_th]:!border-n-weak [&amp;_td]:!text-n-slate-11 [&amp;_td]:!align-top [&amp;_td]:!text-start [&amp;_td]:!px-3 [&amp;_td]:!py-2 [&amp;_td]:!border-0 [&amp;_td]:!border-b [&amp;_td]:!border-solid [&amp;_td]:!border-n-weak [&amp;_th:not(:last-child)]:!border-e [&amp;_td:not(:last-child)]:!border-e [&amp;_tr:last-child_td]:!border-b-0" id="cw-article-content">
+<p>vivaCRM запоминает, откуда пришёл клиент, и сообщает рекламным системам, чем закончился его клик: заявкой, записью, оплатой. Так Яндекс Директ и VK Реклама учатся на настоящих продажах, а вы видите в аналитике, какая реклама окупается.</p>
+<div class="article-cards"><div class="article-card"><div class="article-card__body"><p>UTM, метки кликов и ClientID сохраняются у клиента и у каждой его записи и покупки.</p>
+</div></div><div class="article-card"><div class="article-card__body"><p>Пока клиент в виджете, виджет сам отправляет цели в Метрику и пиксель VK.</p>
+</div></div><div class="article-card"><div class="article-card__body"><p>Записи, оплаты и заявки vivaCRM отправляет сама — в том числе оплаты на ресепшене.</p>
+</div></div><div class="article-card"><div class="article-card__body"><p>Журнал показывает, что ушло и что нет, а аналитика — CAC, ROMI и окупаемость.</p>
+</div></div></div>
+<h2>Что сохраняется и откуда</h2>
+<p>Когда клиент регистрируется или входит в виджете, vivaCRM запоминает рекламные метки его визита:</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Метка</th>
+<th>Что это</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code>, <code>utm_content</code>, <code>utm_term</code></td>
+<td>Стандартные UTM-метки из ссылки</td>
+</tr>
+<tr>
+<td><code>roistat_visit</code></td>
+<td>Номер визита Roistat</td>
+</tr>
+<tr>
+<td><code>yclid</code></td>
+<td>Метка клика в Яндекс Директе</td>
+</tr>
+<tr>
+<td><code>rb_clickid</code></td>
+<td>Метка клика в VK Рекламе</td>
+</tr>
+<tr>
+<td>ClientID Яндекс Метрики</td>
+<td>Идентификатор посетителя сайта в Метрике</td>
+</tr>
+<tr>
+<td>Страница входа и источник перехода</td>
+<td>С какой страницы клиент пришёл</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Как это работает:</p>
+<ul>
+<li>
+<p>Виджет берёт метки из адреса страницы или из cookie, если сайт уже их сохранил.</p>
+</li>
+<li>
+<p>Метки хранятся 90 дней.</p>
+</li>
+<li>
+<p>Побеждает последний клик: если клиент снова пришёл по ссылке с метками, новые метки заменяют старые.</p>
+</li>
+<li>
+<p>Метки привязываются к клиенту и к каждой его записи и покупке. Если клиент потом купит абонемент на ресепшене, покупка тоже получит его последние метки.</p>
+</li>
+</ul>
+<div class="article-callout article-callout--success" data-callout-type="success">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Метки сохраняются всегда, без подключения площадок.</p>
+</div>
+</div>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>ClientID появится, только если счётчик Метрики стоит на той же странице сайта, где открыт виджет. Без счётчика на странице vivaCRM не узнает ClientID. Тогда оплаты можно будет связать с рекламой только по метке клика Директа <code>yclid</code>.</p>
+</div>
+</div>
+<p>Метки видны в отчётах vivaVision (<a href="http://vision.vivacrm.ru">vision.vivacrm.ru</a>):</p>
+<ul>
+<li>
+<p>отчёт №3 «Клиентская база» — метки, с которыми клиент зарегистрировался;</p>
+</li>
+<li>
+<p>отчёт №5 «Визиты» — метки каждой записи и визита.</p>
+</li>
+</ul>
+<h2>Где подключить Метрику, VK и Roistat</h2>
+<p>Площадки подключаются в кабинете, в разделе <span class="article-param">Реклама и аналитика</span>. Раздел доступен сотрудникам с правом управлять рекламными интеграциями.</p>
+<div class="article-callout article-callout--danger" data-callout-type="danger">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Точный путь к разделу в меню кабинета (например, <span class="article-param">Настройки</span> → <span class="article-param">Реклама и аналитика</span>) и его название: «Реклама и аналитика» или «Рекламные интеграции».</p>
+</div>
+</div>
+<h3>Сеть и локации</h3>
+<p>У каждой площадки две настройки:</p>
+<div class="article-columns"><div class="article-column"><p><strong>Сеть</strong></p>
+<p>Общая для всего клуба. Её видит и меняет только сотрудник с доступом ко всем локациям.</p>
+</div><div class="article-column"><p><strong>Локация</strong></p>
+<p>По умолчанию повторяет сеть («как у сети»). Её можно выключить или задать локации свой счётчик, пиксель или проект.</p>
+</div></div>
+<p>Если у локации свой счётчик или пиксель, появляется галочка <span class="article-param">Также отправлять в сеть</span>. По умолчанию она включена: события локации уходят и в её счётчик, и в счётчик сети. Снимите галочку, если сеть не должна видеть события этой локации.</p>
+<p>Событие уходит в настройки той локации, где прошла запись или продажа.</p>
+<h3>Что заполнить</h3>
+<div class="article-tabs" data-article-tabs="">
+<div class="article-tabs__nav" role="tablist"><button class="article-tabs__tab is-active" data-tab-index="0" type="button">Вкладка 1</button><button class="article-tabs__tab" data-tab-index="1" type="button">Вкладка 2</button><button class="article-tabs__tab" data-tab-index="2" type="button">Вкладка 3</button><button class="article-tabs__tab" data-tab-index="3" type="button">Вкладка 4</button></div>
+<div class="article-tabs__panel" data-tab-panel="0"><p><strong>Что ввести.</strong> Номер счётчика, затем нажмите <strong>Войти через Яндекс</strong>.</p>
+<p><strong>Что произойдёт.</strong> vivaCRM проверит, что у аккаунта есть право на запись в счётчик, и сама создаст в нём цели <code>viva_*</code> (см. «Что vivaCRM отправляет сама, с сервера»). Создавать их вручную не нужно.</p>
+</div><div class="article-tabs__panel" data-tab-panel="1" hidden=""><p><strong>Что ввести.</strong> ID пикселя; по желанию — <code>client_id</code> и <code>client_secret</code> из раздела API кабинета VK Рекламы.</p>
+<p><strong>Что произойдёт.</strong> С доступом к API vivaCRM сама создаст в пикселе события <code>viva_*</code>, будет отправлять продажи по контактам и загружать расходы.</p>
+<p>Кнопка <strong>Отправить тестовое событие</strong> проверяет пиксель: событие <code>viva_test</code> появится в кабинете VK в течение нескольких часов.</p>
+</div><div class="article-tabs__panel" data-tab-panel="2" hidden=""><p><strong>Что ввести.</strong> Номер проекта и API-ключ.</p>
+<p><strong>Что произойдёт.</strong> vivaCRM добавит в проект три статуса сделок: «Ожидает оплаты», «Оплачено», «Отменено». Ваши собственные статусы не меняются.</p>
+<p>Перед сохранением подключите в Roistat интеграцию «API» из каталога интеграций.</p>
+</div><div class="article-tabs__panel" data-tab-panel="3" hidden=""><p><strong>Что ввести.</strong> Нажмите <strong>Подключить Яндекс Директ</strong> и войдите аккаунтом, в котором ведётся реклама. Для агентского аккаунта затем выберите клиента.</p>
+<p><strong>Что произойдёт.</strong> vivaCRM раз в сутки загружает расходы, показы и клики по кампаниям (см. «Где смотреть результат»). События в Директ не отправляются: Директ берёт конверсии из Метрики.</p>
+</div>
+</div>
+<h3>Какие события отправлять</h3>
+<p>Галочками выбираются события. По умолчанию включены все:</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Событие</th>
+<th>Цель в Метрике и событие в VK</th>
+<th>Когда</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Заявка</td>
+<td><code>viva_lead</code></td>
+<td>Заявка с формы сайта, звонок или чат</td>
+</tr>
+<tr>
+<td>Запись</td>
+<td><code>viva_booking</code></td>
+<td>Клиент записался</td>
+</tr>
+<tr>
+<td>Первая запись</td>
+<td><code>viva_first_booking</code></td>
+<td>Первая запись клиента в клубе</td>
+</tr>
+<tr>
+<td>Оплата</td>
+<td><code>viva_purchase</code></td>
+<td>Продажа оплачена</td>
+</tr>
+<tr>
+<td>Первая покупка</td>
+<td><code>viva_first_purchase</code></td>
+<td>Первая оплаченная покупка клиента в клубе</td>
+</tr>
+<tr>
+<td>Первый визит</td>
+<td><code>viva_first_visit</code></td>
+<td>Пока не отправляется</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3>Продажи без визита на сайт</h3>
+<p>Переключатель <span class="article-param">Продажи без визита на сайт</span> по умолчанию выключен. Он решает, что делать с покупками клиентов, у которых нет рекламной метки, например с теми, кто пришёл в клуб сам.</p>
+<p>Если его включить, vivaCRM передаёт хеши телефона и email таких клиентов:</p>
+<ul>
+<li>
+<p>в VK Рекламу — для сопоставления по контактам (нужен доступ к API);</p>
+</li>
+<li>
+<p>в CRM Метрики — как контакты к заказам.</p>
+</li>
+</ul>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Передаются только хеши телефона и email. Переключатель локации можно оставить «как у сети» или задать отдельно.</p>
+</div>
+</div>
+<h2>Цели в браузере: что отправляют виджеты</h2>
+<p>Пока клиент работает в виджете на сайте, виджет сам отправляет цели в счётчики Метрики на странице.</p>
+<ul>
+<li>
+<p>Цели не теряются, даже если счётчик загрузился позже виджета.</p>
+</li>
+<li>
+<p>Для вошедшего клиента виджет передаёт UserID, и Метрика склеивает его визиты с разных устройств.</p>
+</li>
+</ul>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Каждую цель создайте в Метрике сами: условие «JavaScript-событие», идентификатор — название цели. Регистр букв важен.</p>
+</div>
+</div>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Если в коде вставки виджета указан его ID, цель приходит в Метрику с этим ID через двоеточие: <code>PAYMENT_COMPLETED_SUCCESSFULLY:&lt;ID виджета&gt;</code>. Так можно различить два одинаковых виджета на одном сайте. Создавая цель в Метрике, укажите полное название вместе с ID. ID виджета также приходит в параметре цели <code>widget_id</code>.</p>
+</div>
+</div>
+<div class="article-callout article-callout--danger" data-callout-type="danger">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Где клиент видит ID виджета в кабинете vivaCRM, и есть ли ID во всех кодах вставки. Если в старых кодах вставки ID нет, их цели приходят без двоеточия и ID.</p>
+</div>
+</div>
+<div class="article-callout article-callout--danger" data-callout-type="danger">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Откуда виджеты сейчас берут номер счётчика Метрики и ID пикселя VK. Сейчас в настройках виджета ещё есть поле <span class="article-param">Яндекс Метрика ID</span>. Нужно выбрать один из вариантов:</p>
+<ol>
+<li>
+<p>«Номер счётчика и пикселя виджеты берут из раздела «Реклама и аналитика». Поле в настройках виджета больше не нужно».</p>
+</li>
+<li>
+<p>«Пока укажите номер счётчика Метрики и ID пикселя VK в настройках виджета, а также в разделе «Реклама и аналитика». Номера должны совпадать».</p>
+</li>
+</ol>
+</div>
+</div>
+<h3>Главные цели: с чего начать</h3>
+<div class="article-callout article-callout--tip" data-callout-type="tip">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Для отчётов о продажах достаточно целей из этой таблицы.</p>
+</div>
+</div>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Что произошло</th>
+<th>Персональная запись</th>
+<th>Остальные виджеты</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Клиент открыл виджет</td>
+<td><code>personal_widget_start</code></td>
+<td><code>WIDGET_OPENED</code></td>
+</tr>
+<tr>
+<td>Клиент вошёл</td>
+<td><code>final_check_phone_done</code></td>
+<td><code>AUTH_SUCCESS</code></td>
+</tr>
+<tr>
+<td>Клиент нажал <strong>Оплатить</strong></td>
+<td><code>final_press_button_pay</code></td>
+<td><code>CLICK_PAYMENT_BUTTON…</code> (своя у каждого виджета, см. «Цели отдельных виджетов»)</td>
+</tr>
+<tr>
+<td>Клиент ушёл на страницу банка</td>
+<td><code>payment_redirect</code></td>
+<td><code>PAYMENT_REDIRECT</code></td>
+</tr>
+<tr>
+<td><strong>Оплата прошла</strong></td>
+<td><code>final_payment_success</code></td>
+<td><code>PAYMENT_COMPLETED_SUCCESSFULLY</code></td>
+</tr>
+<tr>
+<td><strong>Запись без онлайн-оплаты</strong></td>
+<td><code>booking_created</code></td>
+<td><code>BOOKING_CREATED</code> (только групповые занятия)</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Названия общих целей одинаковы в разных виджетах. Например, <code>WIDGET_OPENED</code> отправляют и групповые занятия, и каталог абонементов. Различить их можно по ID виджета в названии цели или по параметру <code>widget_type</code>.</p>
+<h3>Общие цели групповых занятий, каталога, кабинета и сертификатов</h3>
+<p>У персональной записи свои названия целей — они на вкладке «Персональная запись» ниже.</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Цель</th>
+<th>Когда срабатывает</th>
+<th>Групповые</th>
+<th>Абонементы</th>
+<th>Кабинет</th>
+<th>Сертификаты</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Открытие и закрытие</strong></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>WIDGET_OPENED</code></td>
+<td>Клиент открыл окно виджета</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td><code>WIDGET_CLOSED</code></td>
+<td>Клиент закрыл окно виджета. В групповых занятиях в параметре <code>last_step</code> — шаг, на котором клиент закрыл окно</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td><strong>Вход</strong></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>AUTH_PHONE_ENTERED</code></td>
+<td>Клиент ввёл телефон и запросил код</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td><code>AUTH_CODE_ENTERED</code></td>
+<td>Клиент ввёл код подтверждения</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td><code>AUTH_SUCCESS</code></td>
+<td>Клиент вошёл: по коду или через внешний сервис. Способ входа — в параметре <code>auth_method</code></td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td><strong>Оплата</strong></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>CLICK_PAYMENT_BUTTON</code></td>
+<td>Клиент нажал <strong>Оплатить</strong></td>
+<td></td>
+<td>✓</td>
+<td></td>
+<td>✓</td>
+</tr>
+<tr>
+<td><code>PAYMENT_REDIRECT</code></td>
+<td>Оплата создана, клиента переводят на страницу банка</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td><code>PAYMENT_COMPLETED_SUCCESSFULLY</code></td>
+<td>Оплата прошла</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td><code>PAYMENT_FAILED</code></td>
+<td>Оплата не прошла или клиент её отменил. Причина — в параметре <code>reason</code></td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td><code>PAYMENT_PENDING</code></td>
+<td>Клиент вернулся из банка, но за 30 секунд банк не сообщил результат. Если результат придёт позже, виджет отправит <code>PAYMENT_COMPLETED_SUCCESSFULLY</code> или <code>PAYMENT_FAILED</code></td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3>Цели отдельных виджетов</h3>
+<div class="article-tabs" data-article-tabs="">
+<div class="article-tabs__nav" role="tablist"><button class="article-tabs__tab is-active" data-tab-index="0" type="button">Вкладка 1</button><button class="article-tabs__tab" data-tab-index="1" type="button">Вкладка 2</button><button class="article-tabs__tab" data-tab-index="2" type="button">Вкладка 3</button><button class="article-tabs__tab" data-tab-index="3" type="button">Вкладка 4</button><button class="article-tabs__tab" data-tab-index="4" type="button">Вкладка 5</button></div>
+<div class="article-tabs__panel" data-tab-panel="0"><div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Цель</th>
+<th>Когда срабатывает</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>STUDIO_SELECTED</code></td>
+<td>Клиент выбрал студию в фильтре расписания</td>
+</tr>
+<tr>
+<td><code>EXERCISE_SELECTED</code></td>
+<td>Клиент открыл занятие в расписании</td>
+</tr>
+<tr>
+<td><code>NO_SPOTS</code></td>
+<td>На занятии нет мест, клиенту показано сообщение об этом</td>
+</tr>
+<tr>
+<td><code>ALREADY_BOOKED</code></td>
+<td>Клиент уже записан на это занятие</td>
+</tr>
+<tr>
+<td><code>USER_ADDED_TO_WAITLIST</code></td>
+<td>Клиент встал в лист ожидания</td>
+</tr>
+<tr>
+<td><code>USER_REMOVED_FROM_WAITLIST</code></td>
+<td>Клиент вышел из листа ожидания</td>
+</tr>
+<tr>
+<td><code>CLICK_PAYMENT_BUTTON_SERVICE</code></td>
+<td>Клиент нажал <strong>Оплатить</strong> на вкладке разовых посещений</td>
+</tr>
+<tr>
+<td><code>CLICK_PAYMENT_BUTTON_SUBSCRIPTION</code></td>
+<td>Клиент нажал <strong>Оплатить</strong> на вкладке абонементов</td>
+</tr>
+<tr>
+<td><code>BOOKING_CREATED</code></td>
+<td>Запись создана без онлайн-оплаты: по абонементу, по разовому посещению, бесплатно или с оплатой в клубе. Способ — в параметре <code>paid_by</code></td>
+</tr>
+<tr>
+<td><code>USER_CANCELLED_BOOKING</code></td>
+<td>Клиент отменил запись</td>
+</tr>
+<tr>
+<td><code>CANCEL_UNAVAILABLE</code></td>
+<td>Клиент хотел отменить запись, но отменить её уже нельзя</td>
+</tr>
+</tbody>
+</table>
+</div></div><div class="article-tabs__panel" data-tab-panel="1" hidden=""><div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Цель</th>
+<th>Когда срабатывает</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SUBSCRIPTION_SELECTED</code></td>
+<td>Клиент открыл абонемент, чтобы купить его</td>
+</tr>
+</tbody>
+</table>
+</div></div><div class="article-tabs__panel" data-tab-panel="2" hidden=""><div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Цель</th>
+<th>Когда срабатывает</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SUBSCRIPTION_CONSTRUCTOR_MODAL_OPENED</code></td>
+<td>Клиент открыл конструктор абонемента</td>
+</tr>
+<tr>
+<td><code>CLICK_PAYMENT_BUTTON_SUBSCRIPTION</code></td>
+<td>Клиент нажал <strong>Оплатить</strong> в конструкторе абонемента</td>
+</tr>
+<tr>
+<td><code>GIFT_CERTIFICATES_MODAL_OPENED</code></td>
+<td>Клиент открыл покупку подарочного сертификата</td>
+</tr>
+<tr>
+<td><code>CLICK_PAYMENT_BUTTON_CERTIFICATE</code></td>
+<td>Клиент нажал <strong>Оплатить</strong> сертификат</td>
+</tr>
+<tr>
+<td><code>DEPOSIT_TOP_UP_MODAL_OPENED</code></td>
+<td>Клиент открыл пополнение депозита</td>
+</tr>
+<tr>
+<td><code>CLICK_PAYMENT_BUTTON_DEPOSIT</code></td>
+<td>Клиент нажал <strong>Оплатить</strong> пополнение депозита</td>
+</tr>
+<tr>
+<td><code>BOOKING_CANCELLED</code></td>
+<td>Клиент отменил запись</td>
+</tr>
+<tr>
+<td><code>CANCEL_UNAVAILABLE</code></td>
+<td>Клиент хотел отменить запись, но отменить её уже нельзя</td>
+</tr>
+<tr>
+<td><code>BOOKING_REVIEWED</code></td>
+<td>Клиент оценил визит</td>
+</tr>
+<tr>
+<td><code>USER_DATA_HAS_BEEN_CHANGED</code></td>
+<td>Клиент изменил и сохранил личные данные</td>
+</tr>
+<tr>
+<td><code>USER_LOGGED_OUT</code></td>
+<td>Клиент вышел из аккаунта</td>
+</tr>
+</tbody>
+</table>
+</div></div><div class="article-tabs__panel" data-tab-panel="3" hidden=""><div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Цель</th>
+<th>Когда срабатывает</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CERTIFICATE_SELECTED</code></td>
+<td>Клиент выбрал номинал и дизайн сертификата. Отправляется один раз на каждое сочетание номинала и дизайна</td>
+</tr>
+</tbody>
+</table>
+</div></div><div class="article-tabs__panel" data-tab-panel="4" hidden=""><p>Цели идут в порядке шагов виджета. Порядок шагов «услуга», «студия» и «тренер» зависит от настроек виджета. Ветка «с тренером» или «без тренера» тоже зависит от настроек: клиент проходит только одну из них.</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Цель</th>
+<th>Когда срабатывает</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Открытие и закрытие</strong></td>
+<td></td>
+</tr>
+<tr>
+<td><code>personal_widget_start</code></td>
+<td>Клиент открыл окно виджета</td>
+</tr>
+<tr>
+<td><code>personal_widget_closed</code></td>
+<td>Клиент закрыл окно виджета. В параметре <code>last_step</code> — шаг, на котором клиент закрыл окно</td>
+</tr>
+<tr>
+<td><strong>Услуга и студия</strong></td>
+<td></td>
+</tr>
+<tr>
+<td><code>step_choose_the_services</code></td>
+<td>Клиенту показан список услуг</td>
+</tr>
+<tr>
+<td><code>choose_user_done</code></td>
+<td>Клиент выбрал услугу</td>
+</tr>
+<tr>
+<td><code>step_studio_choice</code></td>
+<td>Клиенту показан список студий</td>
+</tr>
+<tr>
+<td><code>studio_selected</code></td>
+<td>Клиент выбрал студию</td>
+</tr>
+<tr>
+<td><strong>Время с выбором тренера</strong></td>
+<td></td>
+</tr>
+<tr>
+<td><code>step_employee</code></td>
+<td>Клиенту показан список тренеров</td>
+</tr>
+<tr>
+<td><code>employee_selected</code></td>
+<td>Клиент выбрал тренера</td>
+</tr>
+<tr>
+<td><code>employee_date_selected</code></td>
+<td>Клиент выбрал дату</td>
+</tr>
+<tr>
+<td><code>employee_time_selected_with_employee</code></td>
+<td>Клиент выбрал время</td>
+</tr>
+<tr>
+<td><strong>Время без выбора тренера</strong></td>
+<td></td>
+</tr>
+<tr>
+<td><code>step_without_employee</code></td>
+<td>Клиенту показан выбор времени</td>
+</tr>
+<tr>
+<td><code>without_employee_dateselected</code></td>
+<td>Клиент выбрал дату. В названии нет подчёркивания между <code>date</code> и <code>selected</code></td>
+</tr>
+<tr>
+<td><code>without_employee_time_selected</code></td>
+<td>Клиент выбрал время</td>
+</tr>
+<tr>
+<td><strong>Подтверждение</strong></td>
+<td></td>
+</tr>
+<tr>
+<td><code>step_final</code></td>
+<td>Клиент перешёл на экран подтверждения записи</td>
+</tr>
+<tr>
+<td><code>addon_added</code></td>
+<td>Клиент добавил дополнительную услугу</td>
+</tr>
+<tr>
+<td><code>promo_code_applied</code></td>
+<td>Промокод принят</td>
+</tr>
+<tr>
+<td><code>final_check_phone</code></td>
+<td>Клиент ввёл телефон и запросил код</td>
+</tr>
+<tr>
+<td><code>final_check_phone_done</code></td>
+<td>Клиент вошёл. Способ входа — в параметре <code>auth_method</code></td>
+</tr>
+<tr>
+<td><strong>Запись и оплата</strong></td>
+<td></td>
+</tr>
+<tr>
+<td><code>final_book_one_time</code></td>
+<td>Клиент записывается по уже купленному разовому посещению</td>
+</tr>
+<tr>
+<td><code>final_book_subscription</code></td>
+<td>Клиент записывается по своему абонементу</td>
+</tr>
+<tr>
+<td><code>final_press_button_pay</code></td>
+<td>Клиент нажал <strong>Оплатить</strong></td>
+</tr>
+<tr>
+<td><code>payment_redirect</code></td>
+<td>Оплата создана, клиента переводят на страницу банка</td>
+</tr>
+<tr>
+<td><code>final_payment_success</code></td>
+<td>Оплата прошла</td>
+</tr>
+<tr>
+<td><code>final_payment_fail</code></td>
+<td>Оплата не прошла или клиент её отменил. Причина — в параметре <code>reason</code></td>
+</tr>
+<tr>
+<td><code>payment_pending</code></td>
+<td>Клиент вернулся из банка, но за 30 секунд банк не сообщил результат. Если результат придёт позже, виджет отправит <code>final_payment_success</code> или <code>final_payment_fail</code></td>
+</tr>
+<tr>
+<td><code>booking_created</code></td>
+<td>Запись создана без онлайн-оплаты: по абонементу, по разовому посещению, бесплатно или с оплатой в клубе. Способ — в параметре <code>paid_by</code></td>
+</tr>
+</tbody>
+</table>
+</div></div>
+</div>
+<h3>Параметры целей</h3>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Группа</th>
+<th>Параметры</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Общие</td>
+<td><code>widget</code>, <code>widget_id</code>, <code>widget_type</code> (<code>personal-booking</code>, <code>group-classes</code>, <code>catalog-abonements</code>, <code>cabinet</code>, <code>gift-certificates</code>), <code>studio_id</code>, <code>studio_name</code>, <code>city</code>, <code>is_authorized</code>, <code>is_new_client</code></td>
+</tr>
+<tr>
+<td>Отдельных целей</td>
+<td><code>last_step</code> (шаг, на котором закрыт виджет), <code>auth_method</code> (способ входа), <code>paid_by</code> (как оплачена запись без онлайн-оплаты)</td>
+</tr>
+<tr>
+<td>Услуга, занятие, абонемент или сертификат</td>
+<td><code>item_type</code>, <code>item_id</code>, <code>item_name</code>, <code>category</code>, <code>direction</code>, <code>direction_id</code>, <code>trainer_id</code>, <code>trainer_name</code>, <code>trainer_grade</code>, <code>price</code>, <code>currency</code>, <code>slot_date</code>, <code>slot_time</code>, <code>duration_min</code>, <code>group_size</code>, <code>seats_left</code></td>
+</tr>
+<tr>
+<td>Корзина и оплата</td>
+<td><code>items</code>, <code>total</code>, <code>to_pay</code>, <code>discount</code>, <code>bonus</code>, <code>deposit</code>, <code>certificate</code>, <code>promo_code</code>, <code>transaction_id</code>, <code>revenue</code>, <code>reason</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Цель с результатом оплаты отправляется один раз на оплату, даже если клиент перезагрузит страницу.</p>
+<h3>Электронная коммерция Метрики</h3>
+<p>Виджеты передают события электронной коммерции через <code>window.dataLayer</code>.</p>
+<div class="article-callout article-callout--tip" data-callout-type="tip">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Чтобы видеть эти события, включите в настройках счётчика <span class="article-param">Электронная коммерция</span> с контейнером <code>dataLayer</code>.</p>
+</div>
+</div>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Событие</th>
+<th>Когда</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>detail</code></td>
+<td>Клиент смотрит товар</td>
+</tr>
+<tr>
+<td><code>add</code></td>
+<td>Товар добавлен в корзину</td>
+</tr>
+<tr>
+<td><code>remove</code></td>
+<td>Товар убран из корзины или окно покупки закрыто без оплаты</td>
+</tr>
+<tr>
+<td><code>purchase</code></td>
+<td>Оплата прошла или запись создана без оплаты</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Категории товаров: «Персональные / направление / категория», «Групповые / направление», «Абонементы / тип / вид», «Сертификаты», «Допы».</p>
+<h3>Пиксель VK Рекламы</h3>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Событие</th>
+<th>Когда</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>viva_view_item</code></td>
+<td>Клиент смотрит товар</td>
+</tr>
+<tr>
+<td><code>viva_add_to_cart</code></td>
+<td>Товар добавлен в корзину</td>
+</tr>
+<tr>
+<td><code>viva_checkout</code></td>
+<td>Нажата кнопка <strong>Оплатить</strong></td>
+</tr>
+<tr>
+<td><code>viva_purchase_client</code></td>
+<td>Оплата прошла</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>В событиях передаются сумма, ID товара и, для вошедшего клиента, его ID. Если в коде вставки есть ID виджета, события приходят с ним через двоеточие, как и цели Метрики: <code>viva_purchase_client:&lt;ID виджета&gt;</code>.</p>
+<h2>Что vivaCRM отправляет сама, с сервера</h2>
+<p>Цели из браузера теряются, если на сайте стоит блокировщик рекламы или клиент ушёл на страницу банка и не вернулся. Кроме того, браузер ничего не знает об оплатах на ресепшене. Поэтому vivaCRM отправляет главные события со своего сервера, независимо от браузера.</p>
+<h3>Что попадает в отправку</h3>
+<ul>
+<li>
+<p><strong>Записи</strong> — из виджета и созданные администратором.</p>
+</li>
+<li>
+<p><strong>Оплаты</strong> — онлайн, картой на терминале и наличными на ресепшене, включая продления. Неважно, где прошла оплата: событие получит метки клиента.</p>
+</li>
+<li>
+<p><strong>Сумма оплаты</strong> — только реальные деньги: карта и наличные. Бонусы, депозит и подарочные сертификаты в сумму не входят.</p>
+</li>
+<li>
+<p><strong>Заявки</strong> — с форм сайта (Тильда и другие формы через vivaVision), звонки и чаты.</p>
+</li>
+<li>
+<p><strong>Не отправляются</strong> корпоративные продажи по договору.</p>
+</li>
+</ul>
+<h3>Куда и в каком виде</h3>
+<div class="article-tabs" data-article-tabs="">
+<div class="article-tabs__nav" role="tablist"><button class="article-tabs__tab is-active" data-tab-index="0" type="button">Вкладка 1</button><button class="article-tabs__tab" data-tab-index="1" type="button">Вкладка 2</button><button class="article-tabs__tab" data-tab-index="2" type="button">Вкладка 3</button><button class="article-tabs__tab" data-tab-index="3" type="button">Вкладка 4</button><button class="article-tabs__tab" data-tab-index="4" type="button">Вкладка 5</button></div>
+<div class="article-tabs__panel" data-tab-panel="0"><p>Цели <code>viva_*</code> (см. «Какие события отправлять») с временем события, а для оплат и с суммой.</p>
+<p>Метрика привязывает событие к визиту по метке <code>yclid</code> или по ClientID. Если у события нет ни того ни другого, его нельзя связать с рекламой: оно не отправляется и помечается в журнале «нет метки визита».</p>
+<p>При первом подключении счётчика vivaCRM дозагружает записи и оплаты за последние 21 день.</p>
+</div><div class="article-tabs__panel" data-tab-panel="1" hidden=""><p>Заказы со статусами «Ожидает оплаты», «Оплачен частично», «Оплачен», «Частичный возврат», «Возврат на депозит или бонусы», «Возврат», «Не оплачен». Статус обновляется при каждом изменении, в том числе при возврате.</p>
+<p>Заказы видны в отчётах Метрики «Заказы» и «Клиенты», и Директ может учиться на CRM-цели «Заказ оплачен», где возвраты уже учтены.</p>
+</div><div class="article-tabs__panel" data-tab-panel="2" hidden=""><p>События <code>viva_*</code> по метке клика <code>rb_clickid</code>, а без неё — по ID клиента. VK принимает события не старше 7 дней.</p>
+</div><div class="article-tabs__panel" data-tab-panel="3" hidden=""><p>Оплаты и заявки клиентов по хешам телефона и email. Нужны доступ к API и включённый переключатель <span class="article-param">Продажи без визита на сайт</span>.</p>
+</div><div class="article-tabs__panel" data-tab-panel="4" hidden=""><p>Сделки по каждой продаже с её статусом «Ожидает оплаты», «Оплачено» или «Отменено»; сумма и статус обновляются, когда меняется продажа.</p>
+<p>Звонки уходят в Roistat как звонки. Заявки с форм сайта в Roistat не отправляются: Roistat собирает их сам.</p>
+</div>
+</div>
+<h3>Заявки</h3>
+<p>Заявка уходит в Метрику, только если в ней есть метка Директа или ClientID, а в VK — только если есть метка клика VK. В Roistat уходят только звонки.</p>
+<p>Если один человек обратился несколько раз за 30 дней, например оставил заявку на сайте, а потом позвонил, рекламные системы получат одну заявку. Заявки старше 21 дня не отправляются.</p>
+<h3>Почему так важен ClientID</h3>
+<p>Яндекс Директ узнаёт о продаже только через Метрику, а Метрика связывает продажу с рекламой по <code>yclid</code> или ClientID.</p>
+<p><code>yclid</code> есть только у тех, кто пришёл по клику в Директе. ClientID есть у каждого посетителя сайта, на котором стоит счётчик. Он связывает оплату с визитом даже тогда, когда клиент пришёл не напрямую из рекламы.</p>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Счётчик Метрики должен стоять на той же странице, что и виджет.</p>
+</div>
+</div>
+<h2>Журнал отправки</h2>
+<p>В разделе <span class="article-param">Реклама и аналитика</span> есть журнал отправки: каждая запись, оплата и заявка, отправленная в Метрику, VK или Roistat, с её статусом. Новые строки показываются сверху. Журнал можно отфильтровать по площадке, счётчику или пикселю, локации, событию, статусу и периоду.</p>
+<div class="article-cards"><div class="article-card"><div class="article-card__body"><p>Площадка приняла событие. У Метрики дополнительно показан итог обработки файла: «Метрика обрабатывает», «обработано», «не привязано» или «Метрика не дала итог за 7 дней».</p>
+</div></div><div class="article-card"><div class="article-card__body"><p>Событие в очереди или ждёт повторной попытки. Если площадка не отвечает, vivaCRM повторяет отправку сама.</p>
+</div></div><div class="article-card"><div class="article-card__body"><p>Площадка отклонила событие. Нажмите <strong>Отправить ещё раз</strong> у строки или повторите все ошибки счётчика сразу.</p>
+</div></div><div class="article-card"><div class="article-card__body"><p>Показываются серым и ошибками не считаются. Это события, которые нельзя связать с рекламой (см. «Частые вопросы»).</p>
+</div></div></div>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Если площадка не ответила и событие могло уже дойти, vivaCRM предупредит об этом перед повторной отправкой.</p>
+</div>
+</div>
+<p>Над журналом показана сводка по каждой площадке: сколько событий отправлено и есть ли ошибки. Если у площадки отозвали доступ, отправка встаёт на паузу. Войдите заново или сохраните ключи ещё раз, и накопившиеся события уйдут.</p>
+<p>Строки журнала хранятся 90 дней.</p>
+<h2>Где смотреть результат</h2>
+<h3>В рекламных системах</h3>
+<ul>
+<li>
+<p><strong>Метрика</strong> — отчёт «Конверсии» по целям <code>viva_*</code>, отчёты «Заказы» и «Клиенты».</p>
+</li>
+<li>
+<p><strong>Директ</strong> — выберите цель <code>viva_purchase</code> или CRM-цель «Заказ оплачен» как ключевую в стратегии.</p>
+</li>
+<li>
+<p><strong>VK Реклама</strong> — события <code>viva_*</code> пикселя.</p>
+</li>
+<li>
+<p><strong>Roistat</strong> — сделки и их статусы.</p>
+</li>
+</ul>
+<h3>В аналитике vivaCRM — раздел «Реклама»</h3>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>График</th>
+<th>Что показывает</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Окупаемость рекламы</strong></td>
+<td>Сколько стоил новый клиент (CAC), сколько он принёс за 30, 90, 180 и 365 дней, ROMI, срок окупаемости и сколько клуб может тратить на рекламу. Есть разрезы по каналам, кампаниям, локациям и месяцам привлечения</td>
+</tr>
+<tr>
+<td><strong>Реклама: источники</strong></td>
+<td>Какая реклама приводит новичков, которые остаются и платят</td>
+</tr>
+<tr>
+<td><strong>Откуда приходят клиенты</strong></td>
+<td>Как приходят новички и кто из них остаётся</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Только реальные деньги: карта, наличные и онлайн-оплаты за вычетом возвратов. Бонусы, сертификаты, депозит и корпоративные продажи не считаются.</p>
+</div>
+</div>
+<h3>Что нужно для CAC и ROMI</h3>
+<p>Без расходов на рекламу CAC и ROMI не считаются. Расходы попадают в аналитику двумя способами:</p>
+<div class="article-columns"><div class="article-column"><p><strong>✍️ Вручную</strong></p>
+<p>Внесите их в управленческий учёт по статьям группы «Маркетинг». Так же вносятся блогеры, Авито, листовки и любая другая реклама. Если указать канал, CAC и ROMI считаются по каналам, а не только по клубу.</p>
+</div><div class="article-column"><p><strong>⚙️ Автоматически</strong></p>
+<p>Подключите Яндекс Директ или VK Рекламу с доступом к API. vivaCRM загрузит расходы, показы и клики по кампаниям за последний год и дальше будет обновлять их каждый день. Площадки отдают расходы без НДС, а аналитика добавляет НДС по ставке на день расхода. Учитываются только расходы в рублях.</p>
+</div></div>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Укажите в настройках площадки статью маркетинга, по которой их вносили. Тогда в месяцах, где есть загруженные расходы, ручные суммы этой статьи не сложатся с загруженными, и деньги не посчитаются дважды.</p>
+</div>
+</div>
+<h2>Частые вопросы</h2>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">В журнале много событий «нет метки визита». Это ошибка?</span></summary>
+<div class="article-collapse__content"><p>Нет. Это записи и оплаты клиентов, у которых нет ни метки клика Директа, ни ClientID Метрики. Например, клиент пришёл в клуб сам, записался по телефону или открыл виджет на странице без счётчика. Метрике не к чему привязать такое событие, поэтому оно не отправляется. Чтобы таких событий было меньше:</p>
+<ul>
+<li>
+<p>поставьте счётчик Метрики на каждую страницу с виджетом;</p>
+</li>
+<li>
+<p>включите <span class="article-param">Продажи без визита на сайт</span>, и такие покупки уйдут в CRM Метрики и в VK по контактам.</p>
+</li>
+</ul>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Что значит «нет контактов»?</span></summary>
+<div class="article-collapse__content"><p>У клиента нет телефона и email, поэтому VK не может найти его по контактам. Если позже добавить клиенту телефон, отправьте событие ещё раз. Для звонков в Roistat это значит, что у звонка нет номера звонящего.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Почему в Директе мало конверсий?</span></summary>
+<div class="article-collapse__content"><p>Частые причины:</p>
+<ul>
+<li>
+<p>Счётчик Метрики не стоит на странице с виджетом, поэтому ClientID нет и оплаты привязываются только к кликам с <code>yclid</code>.</p>
+</li>
+<li>
+<p>Метрика не подключена в <span class="article-param">Реклама и аналитика</span> или вход через Яндекс выполнен аккаунтом без права на запись в счётчик.</p>
+</li>
+<li>
+<p>В стратегии Директа выбрана не та цель. Выберите <code>viva_purchase</code> или CRM-цель «Заказ оплачен».</p>
+</li>
+<li>
+<p>Метрике нужно время: загруженные конверсии появляются в отчётах не сразу. Статус обработки виден в журнале.</p>
+</li>
+<li>
+<p>Клиент кликнул по рекламе давно. Метрика привязывает конверсии только к визитам за последние 21 день.</p>
+</li>
+</ul>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Почему в Метрике цель сработала, а в журнале её нет?</span></summary>
+<div class="article-collapse__content"><p>Цели из браузера и события с сервера — разные вещи. Журнал показывает только события с сервера.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">У локации свой счётчик. События попадут и в счётчик сети?</span></summary>
+<div class="article-collapse__content"><p>Да, если у локации включена галочка <span class="article-param">Также отправлять в сеть</span>. Она включена по умолчанию.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Нужно ли создавать цели viva_* вручную?</span></summary>
+<div class="article-collapse__content"><p>В Метрике не нужно: vivaCRM создаёт их сама при подключении. В VK они создаются сами, если указан доступ к API. Без него создайте в пикселе события <code>viva_lead</code>, <code>viva_booking</code>, <code>viva_first_booking</code>, <code>viva_purchase</code> и <code>viva_first_purchase</code> вручную, с условием «JS-событие».</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Нужен ли Roistat?</span></summary>
+<div class="article-collapse__content"><p>Нет, это по желанию. Без Roistat метки всё равно сохраняются и видны в отчётах и аналитике.</p>
+</div>
+</details>
+</div>

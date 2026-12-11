@@ -1,0 +1,469 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><style>body{max-width:54rem;margin:2rem auto;font:18px/1.5 system-ui}img{max-width:100%;height:auto}</style><h1>Создание и выпуск Android-приложения в Google Play Market</h1><a href="https://help.vivacrm.ru/hc/userhelp/articles/1783332554-sozdanie-i-vypusk-android-prilozheniya-v-google-play-market">Источник VivaCRM</a><div class="prose dark:prose-invert max-w-none break-words prose-headings:font-620 prose-p:font-420 prose-li:font-420 prose-blockquote:font-420 prose-td:font-420 prose-a:text-n-portal prose-a:no-underline hover:prose-a:underline [&amp;_li&gt;p]:m-0 [&amp;_.tableWrapper]:overflow-x-auto [&amp;_.tableWrapper]:mb-4 [&amp;_.tableWrapper]:rounded-lg [&amp;_.tableWrapper]:border [&amp;_.tableWrapper]:border-solid [&amp;_.tableWrapper]:border-n-weak [&amp;_table]:!my-0 [&amp;_table]:!min-w-full [&amp;_table]:!border-separate [&amp;_table]:!border-spacing-0 [&amp;_th]:!bg-n-slate-2 [&amp;_th]:!text-n-slate-12 [&amp;_th]:!font-semibold [&amp;_th]:!text-start [&amp;_th]:!px-3 [&amp;_th]:!py-2 [&amp;_th]:!border-0 [&amp;_th]:!border-b [&amp;_th]:!border-solid [&amp;_th]:!border-n-weak [&amp;_td]:!text-n-slate-11 [&amp;_td]:!align-top [&amp;_td]:!text-start [&amp;_td]:!px-3 [&amp;_td]:!py-2 [&amp;_td]:!border-0 [&amp;_td]:!border-b [&amp;_td]:!border-solid [&amp;_td]:!border-n-weak [&amp;_th:not(:last-child)]:!border-e [&amp;_td:not(:last-child)]:!border-e [&amp;_tr:last-child_td]:!border-b-0" id="cw-article-content">
+<p>Эта инструкция проведёт тебя через все шаги: от настройки основных параметров в vivaCRM до создания приложения в Google Play Console и подключения Firebase для пуш-уведомлений.</p>
+<div class="article-callout article-callout--tip" data-callout-type="tip">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Убедись, что у тебя уже есть зарегистрированный аккаунт разработчика в Google Play Console и проект в Firebase. Если нет — сначала прочитай нашу статью о регистрации в Google Play Console.</p>
+</div>
+</div>
+<h2>Шаг 1. Открой настройки мобильного приложения в vivaCRM</h2>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажми на раздел <span class="article-param">Управление</span> в верхнем меню, чтобы перейти к настройкам системы.</p>
+<p><img alt="Шаг 1" src="https://562807.selcdn.ru/smstretching/d470226b-2d13-48f7-943a-f730a0b9e1dd"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В выпадающем меню выбери <span class="article-param">Основные настройки</span>.</p>
+<p><img alt="Шаг 2" src="https://562807.selcdn.ru/smstretching/d4d9d1a3-cc91-49b1-80c5-e8b56c3b90df"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажми на вкладку <span class="article-param">Мобильное приложение</span>.</p>
+<p><img alt="Шаг 3" src="https://562807.selcdn.ru/smstretching/8884b7c1-ae3c-4e35-89d6-8f2b37b4acd2"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажми на блок <span class="article-param">Сертификаты доступов и основная информация</span> — именно с этого шага начинается подготовка к запуску релиза Android-приложения.</p>
+<p><img alt="Шаг 4" src="https://562807.selcdn.ru/smstretching/6fb9fd9b-176f-4ab1-990e-f1d41c334325"/></p>
+</div>
+</div>
+<hr/>
+<h2>Шаг 2. Заполни основные параметры приложения</h2>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажми на поле <span class="article-param">Название приложения</span> и введи название своего приложения. Запомни его — оно понадобится при создании приложения в Google Play Console.</p>
+<p><img alt="Шаг 5" src="https://562807.selcdn.ru/smstretching/f82ae4c3-9072-40dc-8332-80e97d740c32"/></p>
+</div>
+</div>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Поля <span class="article-param">Публичный номер версии</span> и <span class="article-param">Внутренний код версии</span> заполнять на этом этапе не обязательно. Настройки под iOS можно пропустить и сразу перейти к блоку Android.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Найди поле <span class="article-param">Android Application ID</span> и нажми на иконку копирования рядом с ним. Этот идентификатор понадобится при создании приложения в Google Play Console и в Firebase.</p>
+<p><img alt="Шаг 8" src="https://562807.selcdn.ru/smstretching/a77d5df6-2a96-4c34-935b-33add38fd3a5"/></p>
+</div>
+</div>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Один и тот же Android Application ID должен использоваться <strong>везде</strong>: в vivaCRM, при создании приложения в Google Play Console и при добавлении приложения в Firebase. После первой публикации в Google Play изменить его невозможно — если он где-то разойдётся хоть на один символ, публикация упадёт с ошибкой «denied access to this app».</p>
+</div>
+</div>
+<hr/>
+<h2>Шаг 3. Создай приложение в Google Play Console</h2>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Перейди в <a href="https://play.google.com/console">Google Play Console</a> и нажми кнопку <span class="article-param">Создать приложение</span>.</p>
+<p><img alt="Шаг 10" src="https://562807.selcdn.ru/smstretching/849db5ae-3d39-4a7b-b459-7900c633e29a"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В поле <span class="article-param">Название приложения</span> введи то же название, которое ты указывал в настройках vivaCRM.</p>
+<p><img alt="Шаг 11" src="https://562807.selcdn.ru/smstretching/b28292a9-75df-4e6a-aeba-50ec97c959da"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажми на поле <span class="article-param">App package name</span> и вставь скопированный ранее Android Application ID из настроек vivaCRM.</p>
+<p><img alt="Шаг 13" src="https://562807.selcdn.ru/smstretching/1d03debf-1f63-47bb-b8c0-96c8bd8ee753"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажми на поле языка (по умолчанию стоит <span class="article-param">Английский (Соединенные Штаты) – en-US</span>) и выбери <span class="article-param">Русский – ru-RU</span> или другой язык, актуальный для твоего приложения.</p>
+<p><img alt="Шаг 15" src="https://562807.selcdn.ru/smstretching/bb606b03-05a9-441f-bb7b-4921bf6a9b86"/></p>
+<p><img alt="Шаг 17" src="https://562807.selcdn.ru/smstretching/6af85438-684f-4e6a-9f13-dc9d2bbd58e1"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><ul>
+<li>Выбери тип <strong>«Приложение»</strong> (не «Игра»).</li>
+</ul>
+<p><img alt="Шаг 19" src="https://562807.selcdn.ru/smstretching/929084ae-0c69-431c-a66d-1c1f66e45814"/></p>
+<ul>
+<li>Выбери <strong>«Бесплатно»</strong> — само приложение скачивается бесплатно, платные услуги внутри него при этом возможны.</li>
+</ul>
+<p><img alt="Шаг 20" src="https://562807.selcdn.ru/smstretching/7841cdc6-3d09-41b0-9a0a-881d1f91f08a"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Поставь обе галочки: согласие с правилами программы для разработчиков Google Play и с экспортным законодательством США.</p>
+<p><img alt="Шаг 24" src="https://562807.selcdn.ru/smstretching/323810ae-52ee-4ac7-8e1a-a57c3beccae5"/></p>
+<p><img alt="Шаг 25" src="https://562807.selcdn.ru/smstretching/1a8f2d6f-9985-4ccb-87b7-a837e82d42c8"/></p>
+<p>Нажми кнопку <span class="article-param">Создать приложение</span>.</p>
+<p><img alt="Шаг 26" src="https://562807.selcdn.ru/smstretching/82f5b407-9944-48b1-be55-36c69a44909e"/></p>
+</div>
+</div>
+<hr/>
+<h2>Шаг 4. Настрой внутреннее тестирование</h2>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>После создания приложения ты попадёшь в панель управления. Нажми <span class="article-param">Просмотреть задачи</span>, чтобы развернуть список необходимых шагов.</p>
+<p><img alt="Шаг 29" src="https://562807.selcdn.ru/smstretching/d95cfce6-fbe8-46bd-9c0d-d8aae7925a5f"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажми <span class="article-param">Выберите тестировщиков</span>, чтобы добавить участников внутреннего тестирования.</p>
+<p><img alt="Шаг 30" src="https://562807.selcdn.ru/smstretching/b63d5a12-6a40-4406-93a2-ad0dd93a1c5c"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажми <span class="article-param">Создать список рассылки</span>.</p>
+<p><img alt="Шаг 33" src="https://562807.selcdn.ru/smstretching/12bd4b45-beb1-4b48-b9c0-a93bc22e6129"/></p>
+<p>Введи любое название списка в поле <span class="article-param">Название списка</span>, например <code>vivaCRM Test</code>.</p>
+<p><img alt="Шаг 34" src="https://562807.selcdn.ru/smstretching/60223c14-4192-42dd-908c-03bd9afcb9a6"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В поле <span class="article-param">Добавьте адреса электронной почты</span> введи e-mail и нажми Enter.</p>
+<p><img alt="Шаг 36" src="https://562807.selcdn.ru/smstretching/bae2cd36-24ac-4a12-9562-15eca79f4427"/></p>
+<!-- raw HTML omitted -->
+</div>
+</div>
+<p>Нажми <span class="article-param">Сохранить изменения</span>.</p>
+<p><img alt="Шаг 38" src="https://562807.selcdn.ru/smstretching/881e1987-39b3-492a-8cc8-8ed208945cac"/></p>
+<p>Нажми <span class="article-param">Создать</span>, чтобы подтвердить создание списка.</p>
+<p><img alt="Шаг 39" src="https://562807.selcdn.ru/smstretching/0915ddd3-da60-41b6-87f3-70f7a0caeb35"/></p>
+<p><br/>
+:::</p>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>При необходимости добавь ещё один e-mail в поле <span class="article-param">Добавьте адреса электронной почты</span>, нажми Enter для подтверждения.</p>
+<p><img alt="Шаг 40" src="https://562807.selcdn.ru/smstretching/f80267dd-eaf3-48f2-b4b9-c4cb31c8534f"/></p>
+<p><img alt="Шаг 42" src="https://562807.selcdn.ru/smstretching/70c0101b-7c92-4d2a-9b7b-5b6e08342f89"/></p>
+<p>Нажми <span class="article-param">Сохранить изменения</span>, затем <span class="article-param">Создать</span> и финально <span class="article-param">Сохранить</span>.</p>
+<p><img alt="Шаг 43" src="https://562807.selcdn.ru/smstretching/b0cc2379-29d5-4fc2-8372-8467cff1f9ca"/></p>
+<p><img alt="Шаг 44" src="https://562807.selcdn.ru/smstretching/0a70b6b2-aa63-4ddc-8f5d-574a97721f50"/></p>
+<p><img alt="Шаг 45" src="https://562807.selcdn.ru/smstretching/84941417-bbe5-44dd-bdb5-b0e47d9f6f74"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Пункт <span class="article-param">Выберите тестировщиков</span> должен быть отмечен как выполненный.</p>
+<p><img alt="Шаг 47" src="https://562807.selcdn.ru/smstretching/8b71752a-a71e-46b4-991c-ffad51895f58"/></p>
+<p>Нажми <span class="article-param">Создайте новый выпуск</span>, чтобы перейти к загрузке первой версии приложения. Пока что оставь эту страницу открытой — вернёшься к ней позже.</p>
+<p><img alt="Шаг 48" src="https://562807.selcdn.ru/smstretching/5ca624aa-cea0-4cd7-a5ab-51ad0daf0f5f"/></p>
+</div>
+</div>
+<hr/>
+<h2>Шаг 5. Настрой ссылки интеграции в vivaCRM</h2>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Вернись в vivaCRM → <span class="article-param">Основные настройки</span> → <span class="article-param">Мобильное приложение</span> → <span class="article-param">Сертификаты доступов и основная информация</span>.</p>
+<p>Найди поле <span class="article-param">URL-схема</span> и введи удобное название — оно будет использоваться для открытия приложения по прямым ссылкам на Android и iOS (например, <code>embargopp://</code>).</p>
+<p><img alt="Шаг 51" src="https://562807.selcdn.ru/smstretching/86a670b9-5e67-4486-b57b-f8b43a2f261f"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Поле <span class="article-param">Домен Universal Links (iOS)</span> можно пропустить, если не знаешь, для чего оно нужно.</p>
+<p><img alt="Шаг 53" src="https://562807.selcdn.ru/smstretching/38905655-ae01-42e4-913d-c65df08ac89a"/></p>
+</div>
+</div>
+<hr/>
+<h2>Шаг 6. Подключи Firebase для пуш-уведомлений</h2>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Перейди на <a href="https://console.firebase.google.com">console.firebase.google.com</a>. Выбери свой существующий проект из списка или создай новый с помощью <strong>Create a new Firebase project</strong>.</p>
+<p><img alt="Шаг 59" src="https://562807.selcdn.ru/smstretching/1b2d8910-d27a-48d7-9ef6-00dd434320ad"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Внутри проекта нажми кнопку <strong>Add app</strong> и выбери платформу <strong>Android</strong>.</p>
+<p><img alt="Шаг 60" src="https://562807.selcdn.ru/smstretching/b60b9bd2-4d97-4f72-9756-46f8317e4fcd"/></p>
+<p>В поле <strong>Android Package Name</strong> вставь скопированный ранее Android Application ID из vivaCRM.</p>
+<p><img alt="Шаг 62" src="https://562807.selcdn.ru/smstretching/58b9c2ee-00b4-452f-b874-9e641c8dff50"/></p>
+<p>В поле <strong>App Nickname</strong> введи название своего мобильного приложения.</p>
+<p><img alt="Шаг 70" src="https://562807.selcdn.ru/smstretching/3befe554-6743-4114-9577-cf84dfc8f049"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажми <strong>Register app</strong>.</p>
+<p><img alt="Шаг 80" src="https://562807.selcdn.ru/smstretching/90937d2d-0e46-4c7a-84a5-becf492e0a35"/></p>
+<p>На следующем шаге нажми <strong>Download google-services.json</strong> — этот файл понадобится для загрузки в vivaCRM.</p>
+<p><img alt="Шаг 81" src="https://562807.selcdn.ru/smstretching/d846987b-b40e-4490-a82d-63450ee39a8b"/></p>
+<p>Нажми <strong>Next</strong>, пропусти шаг с настройкой Firebase SDK и нажми <strong>Next</strong> ещё раз.</p>
+<p><img alt="Шаг 82" src="https://562807.selcdn.ru/smstretching/0c1ce03b-d034-41f6-8d21-b150670d5eea"/></p>
+<p><img alt="Шаг 84" src="https://562807.selcdn.ru/smstretching/2ab6edfa-dc69-4e90-80ca-8aaca3629540"/></p>
+<p>Нажми <strong>Continue to console</strong>.</p>
+<p><img alt="Шаг 86" src="https://562807.selcdn.ru/smstretching/92e24d05-52ec-4492-9b8d-e0c813b7dd5e"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В Firebase перейди в <strong>Settings</strong> → <strong>General</strong>.</p>
+<p><img alt="Шаг 87" src="https://562807.selcdn.ru/smstretching/74e38edf-c57d-4565-a96a-32826653a0a2"/></p>
+<p><img alt="Шаг 88" src="https://562807.selcdn.ru/smstretching/d86442ef-0650-4f1b-bd60-69cd1cdcbd83"/></p>
+<p>Скопируй значение <strong>Project ID</strong> — оно понадобится для поля <span class="article-param">FCM Sender ID</span> в vivaCRM.</p>
+<p><img alt="Шаг 89" src="https://562807.selcdn.ru/smstretching/cea40e0b-cd8d-424f-94e2-dcc35c777221"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Вернись в vivaCRM и вставь скопированный Project ID в поле <span class="article-param">FCM Sender ID</span>.</p>
+<p><img alt="Шаг 93" src="https://562807.selcdn.ru/smstretching/7dc8179c-2078-40c9-8e72-ba05194dff8f"/></p>
+<p><img alt="Шаг 94" src="https://562807.selcdn.ru/smstretching/797881c8-e417-4cfd-8392-fa93cc645652"/></p>
+</div>
+</div>
+<hr/>
+<h2>Шаг 7. Загрузи иконки и конфигурационные файлы</h2>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажми <span class="article-param">Загрузить</span> рядом с полем иконки приложения и выбери файл размером <strong>1024×1024 пикселей</strong>.</p>
+<p><img alt="Шаг 99" src="https://562807.selcdn.ru/smstretching/7875e75e-49fb-4dc3-91ba-c49d9963027b"/></p>
+<!-- raw HTML omitted -->
+</div>
+</div>
+<p>:::</p>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Сплэш-экран — это первое, что видит пользователь при открытии приложения.</p>
+<ul>
+<li>Нажми <span class="article-param">Загрузить</span> для <strong>светлой темы</strong> и выбери логотип на светлом фоне.</li>
+</ul>
+<p><img alt="Шаг 105" src="https://562807.selcdn.ru/smstretching/e7980f7d-cb3e-4801-af33-483c2e757efe"/></p>
+<ul>
+<li>Нажми <span class="article-param">Загрузить</span> для <strong>тёмной темы</strong> и выбери логотип, хорошо видимый на тёмном фоне.</li>
+</ul>
+<p><img alt="Шаг 108" src="https://562807.selcdn.ru/smstretching/fb64de37-c0ed-4ecb-8f91-59c2774acfa9"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажми <span class="article-param">Загрузить</span> рядом с полем <span class="article-param">google-services.json (Android)</span> и выбери скачанный ранее из Firebase конфигурационный файл.</p>
+<p><img alt="Шаг 112" src="https://562807.selcdn.ru/smstretching/91ff09a6-da4d-4120-b2eb-838c68a5928e"/></p>
+<p><img alt="Шаг 114" src="https://562807.selcdn.ru/smstretching/a3efca28-db7b-4e78-957f-cb145033be11"/></p>
+</div>
+</div>
+<hr/>
+<h2>Шаг 8. Получи и загрузи Service Account из Firebase</h2>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В Firebase Console открой <strong>Settings</strong> → <strong>Service Accounts</strong>.</p>
+<p><img alt="Шаг 118" src="https://562807.selcdn.ru/smstretching/eb6b51f3-0b38-49c5-8729-6eecd95cb868"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажми <strong>Generate new private key</strong>.</p>
+<p><img alt="Шаг 119" src="https://562807.selcdn.ru/smstretching/709f9756-49bd-477b-86cf-1d8f7f03ae5a"/></p>
+<p>В появившемся окне подтверди, нажав <strong>Generate key</strong> — файл JSON автоматически скачается.</p>
+<p><img alt="Шаг 120" src="https://562807.selcdn.ru/smstretching/9f651f8c-d721-47c1-970c-ec41b3ac5755"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Вернись в vivaCRM. Нажми <span class="article-param">Загрузить</span> рядом с полем <span class="article-param">Service Account (JSON, отправка push)</span> и выбери скачанный файл.</p>
+<p><img alt="Шаг 122" src="https://562807.selcdn.ru/smstretching/7871668c-02ec-415a-b6bf-83948868c075"/></p>
+<p><img alt="Шаг 124" src="https://562807.selcdn.ru/smstretching/218eaa07-7f4b-4654-886b-3819f933afd1"/></p>
+</div>
+</div>
+<hr/>
+<h2>Шаг 9. Получи ключ сервис-аккаунта Google Play</h2>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><ul>
+<li>
+<p><strong>Service Account из Firebase</strong> (Шаг 8) — нужен только для <strong>отправки push-уведомлений</strong>.</p>
+</li>
+<li>
+<p><strong>Ключ сервис-аккаунта Google Play</strong> (этот шаг) — нужен для <strong>автоматической публикации сборок</strong> в Google Play.</p>
+</li>
+</ul>
+<p>Это разные файлы из разных мест. Ниже — про второй, публикующий.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Перейди на главную страницу <a href="https://play.google.com/console">Google Play Console</a> (не внутрь конкретного приложения) и нажми <span class="article-param">Настройки</span> (Setup) в левом меню, затем — раздел <strong>API access</strong> (Доступ к API).</p>
+<p><img alt="Шаг 132" src="https://562807.selcdn.ru/smstretching/78b9ee5e-e250-4b45-b3c0-1d9b533c80b0"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В разделе <strong>API access</strong> нажми <strong>Create new service account</strong> (Создать сервисный аккаунт). Google Play откроет ссылку на <strong>Google Cloud Console</strong> — перейди по ней, чтобы создать аккаунт на стороне Google Cloud.</p>
+<ul>
+<li>
+<p>В Google Cloud Console нажми <strong>Create service account</strong> (Создать сервисный аккаунт).</p>
+</li>
+<li>
+<p>Задай любое имя (например, <code>google-play-publisher</code>) и нажми <strong>Done</strong> (Готово).</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В Google Cloud Console, в списке сервисных аккаунтов, открой только что созданный аккаунт → вкладка <strong>Keys</strong> (Ключи) → <strong>Add key</strong> → <strong>Create new key</strong> → тип <strong>JSON</strong> → <strong>Create</strong>.</p>
+<p>JSON-файл ключа скачается автоматически. <strong>Сохрани его</strong> — именно его ты загрузишь в vivaCRM, и из него же берётся email аккаунта для выдачи доступа.</p>
+</div>
+</div>
+<div class="article-callout article-callout--tip" data-callout-type="tip">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Email нужен на следующих шагах (выдача доступа). Взять его можно двумя способами:</p>
+<ul>
+<li>
+<p><strong>Из JSON-файла</strong> — открой его текстовым редактором и найди поле <code>client_email</code>. Значение вида <code>имя@проект.iam.gserviceaccount.com</code>.</p>
+</li>
+<li>
+<p><strong>Из Google Cloud Console</strong> — ☰ → <strong>IAM &amp; Admin → Service Accounts</strong>, колонка <strong>Email</strong>.</p>
+</li>
+</ul>
+</div>
+</div>
+<hr/>
+<h2>Шаг 9а. Включи Google Play Android Developer API</h2>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Мало создать ключ — в том же проекте Google Cloud нужно <strong>включить API</strong>, через который идёт публикация. Если этого не сделать, сборка соберётся, но шаг выгрузки в Google Play упадёт с ошибкой <code>PERMISSION_DENIED</code>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Перейди в <a href="https://console.cloud.google.com">console.cloud.google.com</a>. Вверху убедись, что выбран <strong>тот же проект</strong>, в котором ты создавал сервисный аккаунт.</p>
+<p>Слева ☰ → <strong>APIs &amp; Services → Library</strong> (APIs и сервисы → Библиотека).</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В поиске введи <strong>Google Play Android Developer API</strong> (в русском интерфейсе — «API для разработчиков Android в Google Play»).</p>
+<p>Открой его и нажми <strong>Enable</strong> (Включить). Если API уже включён — увидишь статус <strong>«API включён»</strong> и кнопку <strong>Управлять</strong>, дополнительно ничего делать не нужно.</p>
+</div>
+</div>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>После включения подожди <strong>2–5 минут</strong> — правам нужно время, чтобы распространиться.</p>
+</div>
+</div>
+<hr/>
+<h2>Шаг 9б. Выдай сервис-аккаунту доступ к приложению</h2>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Даже с включённым API и рабочим ключом Google Play не пустит сервис-аккаунт к твоему приложению, пока ты явно не выдашь ему доступ. Симптом в vivaCRM: «Ключ отклонён: Google Play denied access to this app».</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Вернись в <a href="https://play.google.com/console">Google Play Console</a> → раздел <strong>API access</strong> (там же, где создавал аккаунт). Напротив своего сервис-аккаунта нажми <strong>Grant access</strong> (Выдать доступ).</p>
+<p>Либо через общий раздел: слева внизу <strong>Users and permissions</strong> (Пользователи и разрешения) → <strong>Invite new user</strong> (Пригласить нового пользователя) → в поле email вставь адрес сервис-аккаунта (<code>…@…iam.gserviceaccount.com</code> из Шага 9).</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>На вкладке <strong>App permissions</strong> (Разрешения для приложений) → <strong>Add app</strong> → выбери своё приложение.</p>
+<p>Отметь права на выпуск:</p>
+<ul>
+<li>
+<p><strong>Release to testing tracks</strong> — публикация в тестовые треки (минимум для Internal testing),</p>
+</li>
+<li>
+<p>при желании <strong>Release to production</strong> — публикация в продакшн.</p>
+</li>
+</ul>
+<p>Либо на вкладке <strong>Account permissions</strong> дай <strong>Admin (all permissions)</strong>, если не хочешь разбираться с отдельными галочками.</p>
+<p>Нажми <strong>Invite user</strong> → <strong>Send invitation</strong> (или <strong>Apply</strong> для Grant access).</p>
+</div>
+</div>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Сервис-аккаунт — не человек, письмо ему не приходит и подтверждать ничего не нужно. Доступ активен сразу после сохранения.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Вернись в vivaCRM. Нажми <span class="article-param">Загрузить</span> рядом с полем <span class="article-param">Ключ сервис-аккаунта Google Play (.json)</span> и выбери скачанный на Шаге 9 JSON-файл.</p>
+<p><img alt="Шаг 134" src="https://562807.selcdn.ru/smstretching/cab858af-78d1-4e13-9871-71d08520d0db"/></p>
+<p><img alt="Шаг 135" src="https://562807.selcdn.ru/smstretching/fe94e8c8-c943-4c58-a6c3-233da66481ea"/></p>
+<p>После загрузки vivaCRM проверит ключ. Если API включён (Шаг 9а) и доступ выдан (Шаг 9б) — ключ будет принят.</p>
+</div>
+</div>
+<hr/>
+<h2>Шаг 10. Сохрани настройки и перейди к сборке</h2>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажми кнопку <span class="article-param">Сохранить</span>, чтобы сохранить все заполненные параметры.</p>
+<p><img alt="Шаг 138" src="https://562807.selcdn.ru/smstretching/b612e80c-b1ec-49de-87af-6a2b50cd9124"/></p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Прокрути страницу вниз и нажми на раздел <strong>«Соберите готовое приложение и скачайте файлы для публикации в App Store и Google Play»</strong>, чтобы перейти к сборке Android-приложения.</p>
+<p><img alt="Шаг 140" src="https://562807.selcdn.ru/smstretching/ef786808-5cd8-4f47-91ba-ab780e74cef4"/></p>
+</div>
+</div>
+<hr/>
+<h2>Шаг 11. Загрузи первый релиз вручную</h2>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Автоматическая публикация из vivaCRM <strong>не умеет</strong> создавать самый первый релиз приложения. Пока в Google Play Console нет ни одной загруженной версии, автопубликация будет отклоняться. Первый AAB нужно загрузить вручную — <strong>один раз</strong>. После этого все последующие сборки публикуются автоматически.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>После завершения сборки в vivaCRM скачай файл <strong>.aab</strong> (Android App Bundle) — это готовый пакет приложения для Google Play.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Вернись в Google Play Console → <strong>Testing → Internal testing</strong> (Тестирование → Внутреннее тестирование) → <strong>Create new release</strong> (Создать новый выпуск).</p>
+<p>Загрузи скачанный <strong>.aab</strong> в блок <strong>App bundles</strong>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажми <strong>Next</strong> / <strong>Review release</strong>, при необходимости заполни описание изменений и нажми <strong>Start rollout to Internal testing</strong> (Начать публикацию во внутреннем тестировании).</p>
+</div>
+</div>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Перед первым релизом Google Play может потребовать заполнить обязательные разделы: политика конфиденциальности, контент-рейтинг, целевая аудитория, безопасность данных и т.д. Заполни их — без этого выпуск не запустится.</p>
+</div>
+</div>
+<div class="article-callout article-callout--success" data-callout-type="success">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Все необходимые настройки для Android-приложения заполнены, API включён, сервис-аккаунту выдан доступ, а первый релиз загружен вручную. Теперь все последующие сборки из vivaCRM будут публиковаться в Google Play автоматически.</p>
+</div>
+</div>
+<hr/>
+<h2>Частые ошибки при публикации</h2>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Ошибка в vivaCRM</th>
+<th>Причина</th>
+<th>Что сделать</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PERMISSION_DENIED</code></td>
+<td>Не включён Google Play Android Developer API</td>
+<td>Шаг 9а — включить API в том же проекте Google Cloud, подождать 2–5 минут</td>
+</tr>
+<tr>
+<td><code>Google Play denied access to this app</code></td>
+<td>Сервис-аккаунт не приглашён к приложению, либо приложение ещё не создано / нет первого релиза</td>
+<td>Шаг 9б — выдать доступ (Grant access) с правом релиза; Шаг 11 — загрузить первый AAB вручную</td>
+</tr>
+<tr>
+<td>Ключ принят, но публикация не идёт</td>
+<td>Не совпадает Application ID между vivaCRM, Google Play и Firebase</td>
+<td>Проверить, что Application ID везде <strong>идентичен</strong> (Шаг 2)</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>

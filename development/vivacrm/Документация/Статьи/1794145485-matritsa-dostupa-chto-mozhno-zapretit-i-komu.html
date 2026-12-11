@@ -1,0 +1,332 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><style>body{max-width:54rem;margin:2rem auto;font:18px/1.5 system-ui}img{max-width:100%;height:auto}</style><h1>Матрица доступа: что можно запретить и кому</h1><a href="https://help.vivacrm.ru/hc/userhelp/articles/1794145485-matritsa-dostupa-chto-mozhno-zapretit-i-komu">Источник VivaCRM</a><div class="prose dark:prose-invert max-w-none break-words prose-headings:font-620 prose-p:font-420 prose-li:font-420 prose-blockquote:font-420 prose-td:font-420 prose-a:text-n-portal prose-a:no-underline hover:prose-a:underline [&amp;_li&gt;p]:m-0 [&amp;_.tableWrapper]:overflow-x-auto [&amp;_.tableWrapper]:mb-4 [&amp;_.tableWrapper]:rounded-lg [&amp;_.tableWrapper]:border [&amp;_.tableWrapper]:border-solid [&amp;_.tableWrapper]:border-n-weak [&amp;_table]:!my-0 [&amp;_table]:!min-w-full [&amp;_table]:!border-separate [&amp;_table]:!border-spacing-0 [&amp;_th]:!bg-n-slate-2 [&amp;_th]:!text-n-slate-12 [&amp;_th]:!font-semibold [&amp;_th]:!text-start [&amp;_th]:!px-3 [&amp;_th]:!py-2 [&amp;_th]:!border-0 [&amp;_th]:!border-b [&amp;_th]:!border-solid [&amp;_th]:!border-n-weak [&amp;_td]:!text-n-slate-11 [&amp;_td]:!align-top [&amp;_td]:!text-start [&amp;_td]:!px-3 [&amp;_td]:!py-2 [&amp;_td]:!border-0 [&amp;_td]:!border-b [&amp;_td]:!border-solid [&amp;_td]:!border-n-weak [&amp;_th:not(:last-child)]:!border-e [&amp;_td:not(:last-child)]:!border-e [&amp;_tr:last-child_td]:!border-b-0" id="cw-article-content">
+<p>Права в vivaCRM выдаются не каждому сотруднику, а <strong>должности</strong>. У должности есть <strong>матрица доступов</strong> — список разделов с переключателями «можно / нельзя». Все сотрудники на этой должности получают одинаковые права. В этой статье — где настраиваются должности, как устроена матрица и <strong>какие права отвечают за каталог услуг, цены и записи</strong>.</p>
+<h2>Коротко</h2>
+<p>Пример. У вас три должности:</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Должность</th>
+<th>Что может в каталоге и записях</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Администратор</td>
+<td>Всё: создаёт услуги, меняет цены, записывает клиентов</td>
+</tr>
+<tr>
+<td>Менеджер</td>
+<td>Записывает и продаёт, но не меняет каталог и цены</td>
+</tr>
+<tr>
+<td>Тренер</td>
+<td>Видит свои занятия и записи, в каталог не заходит</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2>Где настраивается</h2>
+<p>Откройте <span class="article-param">Управление</span> → <span class="article-param">Должности и доступы</span>. Появится список должностей:</p>
+<p><img alt="Список должностей" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/e663a0a0-160a-444c-a70f-5aea75eefd18"/></p>
+<ol>
+<li>
+<p><strong>Создать новую должность</strong>.</p>
+</li>
+<li>
+<p><span class="article-param">Наличие грейдов</span> — галочка, если у должности есть уровни: «тренер», «старший тренер».</p>
+</li>
+<li>
+<p><span class="article-param">Должность-исполнитель</span> — сотрудников этой должности можно ставить исполнителями в занятия и услуги.</p>
+</li>
+<li>
+<p><strong>Редактировать</strong> — открывает должность и её матрицу доступов.</p>
+</li>
+<li>
+<p><strong>Удалить</strong>.</p>
+</li>
+</ol>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Раздел виден тем, у кого есть право «Доступ к разделу Управление». Менять права может только тот, у кого включено «Управление матрицей доступов». Иначе переключатели неактивны с подсказкой «У вас нет доступа к изменению».</p>
+</div>
+</div>
+<h2>Должность и матрица доступов</h2>
+<h3>Основная информация</h3>
+<p><img alt="Основная информация должности" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/de19402b-0f0c-4916-a546-34e7986ba961"/></p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>№</th>
+<th>Поле</th>
+<th>Что значит</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Название</td>
+<td>Как должность показывается в списках</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Тип должности</td>
+<td>Администратор, исполнитель, менеджер или руководитель. Выбирается при создании</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Грейды</td>
+<td>Уровни внутри должности. По грейду можно сделать старшего тренера дороже в ценах и дать ему больше прав</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Кнопка <strong>Редактировать должность</strong> (4) сохраняет название и грейды.</p>
+<h3>Матрица доступов</h3>
+<p>Ниже на той же странице — матрица. Слева разделы, справа переключатели выбранного раздела:</p>
+<p><img alt="Матрица доступов" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/d3c4f8e6-601a-461e-99ee-35186dee05c7"/></p>
+<ol>
+<li>
+<p><span class="article-param">Поиск по правам</span> — например, «цены» или «удаление».</p>
+</li>
+<li>
+<p><strong>Скопировать из…</strong> — взять все права другой должности. Удобно, когда новая должность похожа на старую.</p>
+</li>
+<li>
+<p><strong>Грейд: «Базовая должность» или конкретный грейд.</strong> Грейды наследуют права должности, пока вы не поменяете их для грейда отдельно.</p>
+</li>
+<li>
+<p>Подсказка под грейдами напоминает, что именно вы сейчас редактируете.</p>
+</li>
+<li>
+<p><strong>Разделы прав.</strong> Число справа — сколько переключателей внутри.</p>
+</li>
+</ol>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Переключатели сохраняются сразу, отдельной кнопки нет. Права меняются для всех сотрудников должности. Свою должность редактировать нельзя — это делает другой администратор.</p>
+</div>
+</div>
+<p>Рядом с переключателем иногда есть метка: <strong>по умолчанию</strong> — никто не менял это право, <strong>от «Должности»</strong> — грейд берёт его из должности.</p>
+<h2>Права на каталог услуг</h2>
+<p>У большинства разделов каталога четыре переключателя:</p>
+<p><img alt="Раздел «Абонементы и услуги»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/931e4c32-65e6-44f0-9762-bd02e3eea088"/></p>
+<ol>
+<li>
+<p>Раздел в левом списке.</p>
+</li>
+<li>
+<p><strong>Создание</strong> — добавлять новое.</p>
+</li>
+<li>
+<p><strong>Получение</strong> — видеть список и открывать.</p>
+</li>
+<li>
+<p><strong>Обновление</strong> — менять настройки.</p>
+</li>
+<li>
+<p><strong>Удаление</strong>.</p>
+</li>
+</ol>
+<p>Какой раздел прав отвечает за какую часть каталога:</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Раздел прав</th>
+<th>Что в каталоге</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Сотрудники → Доступ к разделу Управление</td>
+<td>Без него в меню нет «Управления», а значит и каталога</td>
+</tr>
+<tr>
+<td>Типы занятий</td>
+<td>Категории записи</td>
+</tr>
+<tr>
+<td>Групповые направления</td>
+<td>Направления групповых категорий</td>
+</tr>
+<tr>
+<td>Персональные направления</td>
+<td>Мастер-услуги и услуги внутри них</td>
+</tr>
+<tr>
+<td>Абонементы и услуги</td>
+<td>Абонементы и услуги оплаты: разовая оплата, доп. услуги, оплата исполнителя</td>
+</tr>
+<tr>
+<td>Цены → Управление ценами</td>
+<td>Динамическое ценообразование</td>
+</tr>
+<tr>
+<td>Абонементы клиентов</td>
+<td>Уже купленные абонементы: заморозка, срок, баланс</td>
+</tr>
+<tr>
+<td>Локации и пространства</td>
+<td>Какие студии видит сотрудник и может ли их менять</td>
+</tr>
+<tr>
+<td>Дополнительные поля</td>
+<td>Поля анкеты, которые спрашивают при записи</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>У <span class="article-param">Цены</span> один переключатель — им удобно закрыть цены от всех, кроме руководителя:</p>
+<p><img alt="Раздел «Цены»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/55f7cbe5-608a-4b23-afe4-fb2be6f90101"/></p>
+<ol>
+<li><strong>Управление ценами</strong> — создавать и менять ценообразования, применять новую цену «ко всем записям» или «с даты».</li>
+</ol>
+<div class="article-callout article-callout--tip" data-callout-type="tip">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Менеджеру нужно видеть абонементы, чтобы их продавать, но не нужно менять их цену. В <span class="article-param">Абонементы и услуги</span> оставьте только <strong>Получение</strong>, а в <span class="article-param">Цены</span> выключите <strong>Управление ценами</strong>.</p>
+</div>
+</div>
+<h2>Права на расписание и записи</h2>
+<p>За расписание отвечают три раздела:</p>
+<ul>
+<li>
+<p><span class="article-param">Расписание</span> — создавать, менять и удалять сами занятия.</p>
+</li>
+<li>
+<p><span class="article-param">Действия с записями</span> — длинные записи, записи клиентов и «окна операций».</p>
+</li>
+<li>
+<p><span class="article-param">Записи клиентов на свободные посещения</span>.</p>
+</li>
+</ul>
+<p><img alt="Раздел «Действия с записями»" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/67770311-1d4f-4090-b64a-2f1cc21d830f"/></p>
+<ol>
+<li>
+<p><strong>Длинные записи</strong> — видеть, создавать, менять и удалять записи на несколько дат сразу.</p>
+</li>
+<li>
+<p><strong>Записи клиентов</strong> — то же для обычных записей клиентов на занятия.</p>
+</li>
+<li>
+<p><strong>Окно операций с разовыми занятиями</strong> — сколько дней назад можно менять и отменять занятия и записи на них, а также создавать их задним числом.</p>
+</li>
+<li>
+<p><strong>Число дней.</strong> 0 — без ограничений.</p>
+</li>
+<li>
+<p><strong>Окно для длинных записей</strong> — то же для длинных записей.</p>
+</li>
+<li>
+<p><strong>Окно для свободных посещений</strong> — сколько дней назад можно их отменить или изменить.</p>
+</li>
+</ol>
+<p><strong>Как работает окно.</strong> Окно 3 дня, сегодня 10 ноября:</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Запись на</th>
+<th>Можно изменить или отменить?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>12 ноября</td>
+<td>Да — будущая</td>
+</tr>
+<tr>
+<td>8 ноября</td>
+<td>Да — 2 дня назад</td>
+</tr>
+<tr>
+<td>1 ноября</td>
+<td>Нет — 9 дней назад, больше окна</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="article-callout article-callout--tip" data-callout-type="tip">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Так можно защитить прошлые записи: администратор исправит вчерашнюю ошибку, но не перепишет прошлый месяц, по которому уже посчитана зарплата.</p>
+</div>
+</div>
+<h2>Рецепты по ролям</h2>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Задача</th>
+<th>Как настроить</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Администратор записывает и продаёт, но не меняет каталог</td>
+<td>В Типы занятий, Групповые направления и Персональные направления, Абонементы и услуги оставьте только <strong>Получение</strong></td>
+</tr>
+<tr>
+<td>Цены меняет только руководитель</td>
+<td>Цены → <strong>Управление ценами</strong> включено только у должности «Руководитель»</td>
+</tr>
+<tr>
+<td>Никто, кроме руководителя, не удаляет услуги</td>
+<td>Выключите <strong>Удаление</strong> в разделах каталога у всех остальных должностей</td>
+</tr>
+<tr>
+<td>Тренер не видит каталог</td>
+<td>Выключите Сотрудники → <strong>Доступ к разделу Управление</strong></td>
+</tr>
+<tr>
+<td>Администратор не меняет прошлые недели</td>
+<td>Окно операций с разовыми занятиями — 3 дня</td>
+</tr>
+<tr>
+<td>Старший администратор может больше</td>
+<td>Грейд «Старший» в должности и отдельные права для него: окно 14 дней вместо 3</td>
+</tr>
+<tr>
+<td>Новая должность «как менеджер, но без зарплат»</td>
+<td>Создайте должность, <strong>Скопировать из…</strong> → «Менеджер», затем выключите Зарплаты</td>
+</tr>
+<tr>
+<td>Менеджер не меняет баланс абонемента клиента</td>
+<td>Абонементы клиентов → выключите <strong>Баланс абонемента</strong></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2>Частые вопросы</h2>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Сотрудник не видит каталог в меню</span></summary>
+<div class="article-collapse__content"><p>Проверьте у его должности <span class="article-param">Сотрудники</span> → <strong>Доступ к разделу Управление</strong> и <strong>Получение</strong> в нужных разделах каталога.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Поменял права должности, а у сотрудника всё по-старому</span></summary>
+<div class="article-collapse__content"><p>Проверьте его грейд: если для грейда это право задано отдельно, изменение базовой должности его не затронет. Выберите его грейд в матрице и посмотрите метку рядом с переключателем.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Не могу поменять права своей должности</span></summary>
+<div class="article-collapse__content"><p>Так и задумано: нельзя случайно забрать доступ у самого себя. Обратитесь к другому администратору.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Администратор не может отменить запись недельной давности</span></summary>
+<div class="article-collapse__content"><p>Сработало окно операций. Увеличьте число дней в <span class="article-param">Действия с записями</span> или попросите сотрудника с большим окном.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Как быстро найти нужное право?</span></summary>
+<div class="article-collapse__content"><p>Начните печатать в <span class="article-param">Поиск по правам</span>: «цен», «удал», «телефон». Слева останутся только подходящие разделы.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Что будет по «Скопировать из…»?</span></summary>
+<div class="article-collapse__content"><p>Система попросит подтвердить, что вы хотите скопировать доступы из выбранной должности. После подтверждения появится «Доступы скопированы», и матрица обновится. Удобнее всего копировать сразу после создания должности, а потом править отдельные переключатели.</p>
+</div>
+</details>
+<h2>Что дальше</h2>
+<p>Каталог услуг: как устроен раздел:</p>
+<p>Динамическое ценообразование — что открывает право «Управление ценами»:</p>
+<p>Абонементы: как настроить:</p>
+<p>Оплата исполнителя: как настроить:</p>
+<p>Общие действия с элементами каталога:</p>
+</div>

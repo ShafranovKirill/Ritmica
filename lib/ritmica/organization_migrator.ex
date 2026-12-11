@@ -3,7 +3,7 @@ defmodule Ritmica.OrganizationMigrator do
 
   alias Ritmica.{OrganizationStorage, Repo}
 
-  @versions [1, 2]
+  @versions [1, 2, 3, 4, 5, 6, 7, 8]
   @batch_size 10
   @error_limit 2
 
@@ -61,15 +61,25 @@ defmodule Ritmica.OrganizationMigrator do
 
   @doc false
   def advance_history(organization_id) do
-    case history(organization_id) do
-      [1] ->
-        Repo.query!("SELECT platform.apply_studio_v2($1)", [organization_id])
+    case advance_one(organization_id) do
+      {:ok, :advanced} -> advance_history(organization_id)
+      result -> result
+    end
+  end
+
+  defp advance_one(id) do
+    versions = history(id)
+
+    cond do
+      versions == @versions ->
         {:ok, target()}
 
-      @versions ->
-        {:ok, target()}
+      versions != [] and versions == Enum.take(@versions, length(versions)) ->
+        next = Enum.at(@versions, length(versions))
+        Repo.query!("SELECT platform.apply_studio_v#{next}($1)", [id])
+        {:ok, :advanced}
 
-      _ ->
+      true ->
         {:error, :unsupported_migration_history}
     end
   end
@@ -148,8 +158,12 @@ defmodule Ritmica.OrganizationMigrator do
       lock_timeout()
 
       with {:ok, _} <- OrganizationStorage.lock_route(id, :transition),
-           do: advance_history(id)
+           do: advance_one(id)
     end)
+    |> case do
+      {:ok, :advanced} -> migrate(id)
+      result -> result
+    end
   rescue
     error in Postgrex.Error -> {:error, error.postgres.code}
   end

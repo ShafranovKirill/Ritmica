@@ -336,7 +336,7 @@ defmodule Ritmica.Publication.PublishedForm do
       categories: catalog_entities(offers, :category),
       services:
         catalog_entities(offers, :service)
-        |> Enum.map(&Map.drop(&1, [:public_description, :public_description_html])),
+        |> Enum.map(&Map.drop(&1, [:gallery, :public_description, :public_description_html])),
       performers:
         catalog_entities(offers, :performer) |> Enum.map(&Map.delete(&1, :public_description)),
       offers:

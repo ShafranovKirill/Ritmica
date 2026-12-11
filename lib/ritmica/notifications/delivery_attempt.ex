@@ -197,6 +197,7 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
       refund_id: event.refund_id,
       refund_amount_minor: event.refund_amount_minor,
       old_booking_id: event.booking_id,
+      previous_start: (event.change || %{})["previous_start"],
       service: booking.terms["service_name"],
       performer: booking.terms["performer_name"]
     }
@@ -256,6 +257,12 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
   end
 
   defp refund_detail(_, _), do: nil
+
+  defp previous_time(%{previous_start: stamp, starts_at: %{time_zone: zone}})
+       when is_binary(stamp) do
+    {:ok, instant, _} = DateTime.from_iso8601(stamp)
+    "Было: " <> view_time(instant, zone)
+  end
 
   defp previous_time(message) do
     with %Booking{organization_id: org} = old when org == message.organization_id <-

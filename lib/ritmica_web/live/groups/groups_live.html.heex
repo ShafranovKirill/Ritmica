@@ -15,9 +15,8 @@
       >
         <:action :if={@data.page == :list}>
           <.link
-            patch={
-              path(@data.org.id, @data.branch.id, %{"day" => @data.day, "create" => "1"})
-            }
+            navigate={if RitmicaWeb.JournalPaths.windows_enabled?(), do: windows_path(@data)}
+            patch={unless RitmicaWeb.JournalPaths.windows_enabled?(), do: path(@data.org.id,@data.branch.id,%{"day"=>@data.day,"create"=>"1"})}
             class="work-button work-primary"
             id="group-create"
           >
@@ -59,7 +58,7 @@
                   "true"
               }
             >
-              {if manager?(@data.org), do: gettext("Журнал"), else: gettext("Мой график")}
+              {gettext("Расписание")}
             </.link>
             <.link
               :if={manager?(@data.org)}
@@ -108,6 +107,9 @@
             </:action>
           </RitmicaWeb.AdminFields.page_header>
           <WeeklyList.list :if={@data.page == :list} data={@data} />
+          <.live_component :if={@data.page == :list && parse_day(@params["copy_day"]) && Ritmica.Scheduling.Windows.can_place_groups?(@data.org)}
+            module={RitmicaWeb.GroupsLive.CopyEditor} id={"copy-#{@revision}"} data={@data} actor={@actor}
+            day={parse_day(@params["copy_day"])} row={@params["copy_row"]} />
           <SeriesDates.list :if={@data.page == :series} data={@data} />
           <.live_component
             :if={@data.page == :series}
@@ -119,16 +121,9 @@
             actor={@actor}
             work_token={@work_token}
           />
-          <.live_component
-            :if={@data.page in [:create, :series]}
-            module={DateEditor}
-            id={"group-date-editor-#{@data.branch.id}-#{@data.page}"}
-            revision={@revision}
-            data={@data}
-            params={@params}
-            actor={@actor}
-            work_token={@work_token}
-          />
+          <.live_component :if={!RitmicaWeb.JournalPaths.windows_enabled?() && @data.page in [:create,:series]} module={RitmicaWeb.GroupsLive.DateEditor}
+            id={"group-date-editor-#{@data.branch.id}-#{@data.page}"} revision={@revision} data={@data} params={@params} actor={@actor} work_token={@work_token}/>
+          <.link :if={RitmicaWeb.JournalPaths.windows_enabled?() && @data.page == :series} navigate={windows_path(@data)} class="work-button work-outline">{gettext("Добавить даты в окнах")}</.link>
           <.live_component
             :if={@data.page == :session}
             module={SessionCard}

@@ -45,7 +45,6 @@ defmodule Ritmica.Campaigns do
 
     selected =
       from(c in query,
-        as: :audience,
         left_lateral_join: consent in subquery(latest),
         on: true,
         limit: 1001,

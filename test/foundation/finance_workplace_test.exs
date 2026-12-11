@@ -160,7 +160,20 @@ defmodule Ritmica.FinanceWorkplaceTest do
     assert has_element?(directory, "#add_branch-trigger")
     settings_path = RitmicaWeb.NetworkWorkspace.path(s.org.id, :settings, branch.id)
     assert {:ok, settings, _} = live(conn, settings_path)
-    assert has_element?(settings, "#editor-organization-new")
+    refute has_element?(settings, "#editor-organization-new")
+    assert has_element?(settings, "main nav h2", "Моя организация")
+    profile_path = RitmicaWeb.NetworkWorkspace.path(s.org.id, "settings/profile", branch.id)
+
+    assert {:ok, profile, _} =
+             settings
+             |> element("main nav a[href='#{profile_path}']", "Настройки организации")
+             |> render_click()
+             |> follow_redirect(conn)
+
+    assert has_element?(profile, "#editor-organization-new")
+    assert has_element?(profile, "header a[href='#{settings_path}']", "Назад к настройкам")
+    assert {:ok, denied, _} = live(desk, profile_path)
+    refute has_element?(denied, "#editor-organization-new")
     assert {:ok, restricted, _} = live(desk, network)
     refute has_element?(restricted, "#editor-branch-new")
 
@@ -178,6 +191,39 @@ defmodule Ritmica.FinanceWorkplaceTest do
     assert has_element?(crm, "main a", "Баланс клиента")
     assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [])
     assert {:error, {:redirect, %{to: "/admin"}}} = live(conn, path)
+  end
+
+  test "cash sale posts once and a gift issues a separate certificate without a cash entry" do
+    alias Ritmica.{BenefitTypes, Organizations}
+    alias Ritmica.Payments.{CashEntry, Certificate}
+    alias RitmicaWeb.FinanceLive
+    s = studio("certificate-at-counter")
+    actor = s.owner.id
+    org = s.org.id
+    {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:payments, :passes_and_gift_cards])
+
+    {:ok, [type]} =
+      BenefitTypes.create(
+        actor,
+        org,
+        "type",
+        %{kind: :certificate, name: "Подарочный", currency: "RUB", nominal_minor: 150_000},
+        %{expires_on: nil, partial: true, combine: true}
+      )
+
+    conn = staff_conn(s.owner, "certificate-counter@example.test")
+
+    for mode <- ["sell", "issue"] do
+      {:ok, view, _} =
+        live(conn, FinanceLive.path(org, :certificates, s.branch.id, %{"new" => mode}))
+
+      sale = form(view, "#finance-issue", values: %{customer: s.customer.id, type: type})
+      assert render_submit(sale) =~ "Операция сохранена"
+      assert render_submit(sale) =~ "Операция сохранена"
+    end
+
+    assert Repo.aggregate(Certificate, :count) == 2
+    assert [%{amount_minor: 150_000}] = Repo.all(CashEntry)
   end
 
   test "finance sheets apply benefits, accept the balance and review a receipt and idempotent refund" do
@@ -442,7 +488,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
     assert {:ok, :admin} =
              Ritmica.Identity.update_role(
-               s.owner.id,
+               s.org.created_by_id,
                org,
                :admin,
                %{"payment_stores" => true},

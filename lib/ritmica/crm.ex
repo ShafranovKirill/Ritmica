@@ -35,6 +35,30 @@ defmodule Ritmica.CRM do
     classify_fields(actor, org, customer_id, %{category_id: category_id, stage: stage})
   end
 
+  def tags(actor, org, customer_id) do
+    Access.run_in_block(actor, org, :crm, :crm, fn member ->
+      result =
+        Repo.one(
+          from(c in Customers.scoped_customers(member),
+            where: c.id == ^customer_id,
+            select: fragment("COALESCE(to_jsonb(?) -> 'tags', '[]'::jsonb)", c)
+          )
+        )
+
+      Access.found(result)
+    end)
+  end
+
+  def set_tags(actor, org, customer_id, tags) when is_list(tags) and length(tags) <= 40 do
+    if Enum.all?(tags, &valid_text?(&1, 60)) do
+      classify_fields(actor, org, customer_id, %{tags: Enum.uniq(Enum.map(tags, &String.trim/1))})
+    else
+      {:error, :invalid_tags}
+    end
+  end
+
+  def set_tags(_, _, _, _), do: {:error, :invalid_tags}
+
   def move_stage(actor, org, customer_id, stage) when stage in @stages do
     classify_fields(actor, org, customer_id, %{stage: stage})
   end
@@ -44,7 +68,12 @@ defmodule Ritmica.CRM do
       with :ok <- staff_manager(member),
            {:ok, customer} <- Customers.scoped_customer(member, customer_id),
            :ok <- category_exists(org, attrs[:category_id]),
-           {:ok, _} <- Repo.update(change(customer, attrs)),
+           {:ok, _} <-
+             Repo.update(
+               Enum.reduce(attrs, change(customer), fn {key, value}, cs ->
+                 force_change(cs, key, value)
+               end)
+             ),
            {:ok, _} <- Audit.record(actor, org, "customer.classified", customer.id) do
         {:ok, customer.id}
       end
@@ -122,7 +151,7 @@ defmodule Ritmica.CRM do
 
   @doc false
   def audience(member, criteria) when is_map(criteria) do
-    query = from(c in Customers.scoped_customers(member), order_by: c.id)
+    query = from(c in Customers.scoped_customers(member), as: :audience, order_by: c.id)
 
     Enum.reduce_while(criteria, {:ok, query}, fn
       {"name", name}, {:ok, q} ->
@@ -138,6 +167,9 @@ defmodule Ritmica.CRM do
           {:halt, {:error, :invalid_criteria}}
         end
 
+      {"tag", tag}, {:ok, q} when is_binary(tag) ->
+        {:cont, {:ok, from(c in q, where: ^tag in c.tags)}}
+
       {"stage", stage}, {:ok, q} when stage in @stages ->
         {:cont, {:ok, from(c in q, where: c.stage == ^stage)}}
 
@@ -148,6 +180,13 @@ defmodule Ritmica.CRM do
       {"branch_id", id}, {:ok, q}
       when is_integer(id) and id > 0 and id <= 9_223_372_036_854_775_807 ->
         {:cont, {:ok, from(c in q, where: c.branch_id == ^id)}}
+
+      {key, value}, {:ok, q}
+      when key in ~w(last_visit_from last_visit_until turnover pass_status marketing_consent) ->
+        case Ritmica.CRM.AudienceFilters.apply(q, member, key, value) do
+          {:ok, filtered} -> {:cont, {:ok, filtered}}
+          error -> {:halt, error}
+        end
 
       _, _ ->
         {:halt, {:error, :invalid_criteria}}

@@ -257,6 +257,13 @@ defmodule Ritmica.Publication.Media do
 
   def staff_thumbnail(_), do: {:error, :invalid_image}
 
+  def catalog_photo(bytes) when is_binary(bytes) and byte_size(bytes) <= 5 * 1024 * 1024 do
+    with {:ok, image} <- process_image("catalog", bytes),
+         do: {:ok, "data:image/webp;base64," <> Base.encode64(image)}
+  end
+
+  def catalog_photo(_), do: {:error, :too_large}
+
   defp process(kind, data) when is_binary(data) and byte_size(data) <= @max_bytes do
     if kind == "logo" and byte_size(data) > @logo_max_bytes do
       {:error, :too_large}
@@ -283,6 +290,8 @@ defmodule Ritmica.Publication.Media do
       end
     end
   end
+
+  defp variants(input, directory, "catalog"), do: encode(input, directory, 1280, 350 * 1024)
 
   defp variants(input, directory, "staff") do
     path = Path.join(directory, "portrait.webp")

@@ -53,7 +53,8 @@ defmodule Ritmica.Scheduling.BookingScope do
       Enum.flat_map(requests, &optional_id(&1, :session_id)) ++
         original_value(original, :session_id)
 
-    with {:ok, branches} <- lock_branches(scope, org, branch_ids) do
+    with {:ok, branches} <-
+           lock_branches(scope, org, branch_ids, Enum.map(requests, & &1.branch_id)) do
       sessions = Map.new(Session.lock_many(org, session_ids), &{&1.id, &1})
       performers = candidate_performers(branches, requests, scope)
       ids = Map.values(performers) |> List.flatten()
@@ -74,12 +75,15 @@ defmodule Ritmica.Scheduling.BookingScope do
     end
   end
 
-  defp lock_branches(scope, org, ids) do
+  defp lock_branches(scope, org, ids, destinations) do
     ids
     |> Enum.uniq()
     |> Enum.sort()
     |> Enum.reduce_while({:ok, %{}}, fn id, {:ok, branches} ->
-      case Scope.branch(scope, org, id) do
+      lock_scope =
+        if match?({:customer, _}, scope) and id not in destinations, do: :system, else: scope
+
+      case Scope.branch(lock_scope, org, id) do
         {:ok, branch} -> {:cont, {:ok, Map.put(branches, id, branch)}}
         error -> {:halt, error}
       end

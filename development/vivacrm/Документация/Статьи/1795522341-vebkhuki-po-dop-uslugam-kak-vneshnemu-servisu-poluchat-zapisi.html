@@ -1,0 +1,725 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><style>body{max-width:54rem;margin:2rem auto;font:18px/1.5 system-ui}img{max-width:100%;height:auto}</style><h1>Вебхуки по доп. услугам: как внешнему сервису получать записи</h1><a href="https://help.vivacrm.ru/hc/userhelp/articles/1795522341-vebkhuki-po-dop-uslugam-kak-vneshnemu-servisu-poluchat-zapisi">Источник VivaCRM</a><div class="prose dark:prose-invert max-w-none break-words prose-headings:font-620 prose-p:font-420 prose-li:font-420 prose-blockquote:font-420 prose-td:font-420 prose-a:text-n-portal prose-a:no-underline hover:prose-a:underline [&amp;_li&gt;p]:m-0 [&amp;_.tableWrapper]:overflow-x-auto [&amp;_.tableWrapper]:mb-4 [&amp;_.tableWrapper]:rounded-lg [&amp;_.tableWrapper]:border [&amp;_.tableWrapper]:border-solid [&amp;_.tableWrapper]:border-n-weak [&amp;_table]:!my-0 [&amp;_table]:!min-w-full [&amp;_table]:!border-separate [&amp;_table]:!border-spacing-0 [&amp;_th]:!bg-n-slate-2 [&amp;_th]:!text-n-slate-12 [&amp;_th]:!font-semibold [&amp;_th]:!text-start [&amp;_th]:!px-3 [&amp;_th]:!py-2 [&amp;_th]:!border-0 [&amp;_th]:!border-b [&amp;_th]:!border-solid [&amp;_th]:!border-n-weak [&amp;_td]:!text-n-slate-11 [&amp;_td]:!align-top [&amp;_td]:!text-start [&amp;_td]:!px-3 [&amp;_td]:!py-2 [&amp;_td]:!border-0 [&amp;_td]:!border-b [&amp;_td]:!border-solid [&amp;_td]:!border-n-weak [&amp;_th:not(:last-child)]:!border-e [&amp;_td:not(:last-child)]:!border-e [&amp;_tr:last-child_td]:!border-b-0" id="cw-article-content">
+<p>Если доп. услугу оказывает не клуб, а партнёрский сервис, vivaCRM может сама сообщать ему о каждом таком занятии. В статье — как администратору подключить сервис и как разработчику сервиса принимать и проверять события.</p>
+<h2>Коротко</h2>
+<p>Если доп. услугу оказывает не клуб, а внешний сервис, vivaCRM сама сообщает ему о каждом таком занятии: когда и где оно, кто записан, кто отменил. Для этого в vivaCRM создаётся <strong>подписка</strong>: адрес сервиса и доп. услуги, по которым он работает.</p>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Падел-клуб продаёт доп. услугу «Видеозапись игры», а снимает партнёрский сервис с камерами на кортах. Клиент записался на корт 2 в 19:00 и докупил видеозапись. Через несколько секунд сервис получает от vivaCRM запрос: занятие на корте 2 в 19:00, 60 минут, участник, его email и телефон. Если клиент отменит запись, придёт новый запрос, и камера не включится.</p>
+</div>
+</div>
+<p>Статья для двоих:</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Кто</th>
+<th>Что делает</th>
+<th>Разделы</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Администратор клуба</td>
+<td>Создаёт подписку и передаёт сервису секрет</td>
+<td>«Подписка в vivaCRM»</td>
+</tr>
+<tr>
+<td>Разработчик сервиса</td>
+<td>Пишет приёмник: проверяет подпись и разбирает события</td>
+<td>Все остальные</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Как создать саму доп. услугу, сделать её обязательной и вывести в виджет, описано в статье «Доп. услуги: как настроить».</p>
+<h2>Подписка в vivaCRM</h2>
+<p>Подписки живут в <span class="article-param">Основные настройки</span> → вкладка <span class="article-param">Вебхуки</span>. Вкладку видят только должности с правом <span class="article-param">Управление клубом</span>.</p>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Заранее создайте доп. услугу в формате <span class="article-param">С привязкой к записи</span>: подписаться можно только на такие.</p>
+</div>
+</div>
+<h3>Создать подписку</h3>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Нажмите <strong>Подключить сервис</strong>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><ul>
+<li>
+<p><span class="article-param">Название</span> — для себя, например «Видеозапись тренировок».</p>
+</li>
+<li>
+<p><span class="article-param">Адрес сервиса</span> — его даёт разработчик сервиса. Только https и только публичный адрес: localhost и адреса внутренней сети vivaCRM не примет (1).</p>
+</li>
+<li>
+<p><span class="article-param">Доп. услуги</span> — одна или несколько. Сервис будет получать только занятия, где есть хотя бы одна из них (2). Обязательные доп. услуги в списке помечены.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Оставьте <span class="article-param">Включена</span> и нажмите <strong>Подключить</strong> (3).</p>
+<p><img alt="Форма подписки" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/901c12a4-22d6-4234-87af-9a5377b0cb53"/></p>
+</div>
+</div>
+<h3>Секрет подписи</h3>
+<p>Сразу после сохранения vivaCRM покажет секрет вида <code>whsec_…</code>. Скопируйте его и передайте разработчику сервиса: по нему сервис проверяет, что запрос пришёл именно от вашего клуба.</p>
+<p><img alt="Окно с секретом" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/c4f417ad-8327-46c1-9c2a-ddd0c566a98e"/></p>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>После закрытия окна секрет нигде не увидеть.</p>
+</div>
+</div>
+<p>Секрет потеряли или он попал к посторонним — нажмите <strong>Выпустить новый секрет</strong>. Старый продолжит работать ещё 24 часа: за это время нужно передать сервису новый.</p>
+<h3>Кнопки у подписки</h3>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Кнопка</th>
+<th>Что делает</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Отправить тестовое событие</strong></td>
+<td>Сразу шлёт сервису пробный запрос и показывает, что он ответил</td>
+</tr>
+<tr>
+<td><strong>Журнал</strong></td>
+<td>Все отправки за 90 дней: какое событие, дошло ли, сколько было попыток</td>
+</tr>
+<tr>
+<td><strong>Изменить</strong></td>
+<td>Поменять адрес или доп. услуги; секрет при этом не меняется</td>
+</tr>
+<tr>
+<td><strong>Выпустить новый секрет</strong></td>
+<td>Новый секрет, старый работает ещё 24 часа</td>
+</tr>
+<tr>
+<td><strong>Включена / Выключить</strong></td>
+<td>Выключенная подписка ничего не шлёт. Неотправленные события отменятся и после включения не придут</td>
+</tr>
+<tr>
+<td><strong>Удалить</strong></td>
+<td>Удаляет подписку, неотправленные события отменяются</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>На скриншоте тестовое событие (1) доставлено за 184 мс (2); рядом журнал (3) и переключатель подписки (4). <strong>Выпустить новый секрет</strong> и <strong>Удалить</strong> — в меню <strong>⋯</strong>.</p>
+<p><img alt="Подписка после тестового события" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/6d1a1f18-4c9e-4b9b-829a-e151dd452344"/></p>
+<h3>Журнал отправок</h3>
+<p>В журнале видно каждое событие и его судьбу. Само содержимое события журнал не показывает.</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Статус</th>
+<th>Что значит</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>В очереди</td>
+<td>Ещё не доставлено, идут повторы; видно время следующей попытки</td>
+</tr>
+<tr>
+<td>Доставлено</td>
+<td>Сервис ответил кодом 2xx</td>
+</tr>
+<tr>
+<td>Не доставлено</td>
+<td>Сутки повторов не помогли</td>
+</tr>
+<tr>
+<td>Отменено</td>
+<td>Подписку выключили или удалили</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>У доставленных и недоставленных событий есть <strong>Отправить ещё раз</strong>: сервис получит то же событие с тем же id. Пригодится, если сервис лежал и что-то потерял. На скриншоте событие ждёт повтора (1), а доставленное можно отправить ещё раз (2).</p>
+<p><img alt="Журнал отправок" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/b99f6e23-df86-4c78-8f05-564dd460ac46"/></p>
+<h2>Какие события приходят</h2>
+<p>Сервис видит только «свои» занятия — те, где есть доп. услуга из подписки. Так бывает в двух случаях:</p>
+<ul>
+<li>
+<p>доп. услуга <strong>обязательная</strong> и подходит занятию по ограничениям (например, все игры на корте 3) — тогда она есть у каждого записанного;</p>
+</li>
+<li>
+<p>хотя бы один записавшийся <strong>купил</strong> доп. услугу к своей записи.</p>
+</li>
+</ul>
+<p>По такому занятию приходят события трёх типов (поле <code>type</code>):</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th><code>type</code></th>
+<th>Когда приходит</th>
+<th>Что сделать сервису</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>exercise.created</code></td>
+<td>Занятие впервые стало «с доп. услугой» для этой подписки или снова стало таким после <code>exercise.deleted</code></td>
+<td>Добавить занятие себе в расписание</td>
+</tr>
+<tr>
+<td><code>exercise.changed</code></td>
+<td>У уже известного занятия что-то поменялось: запись, отмена, оплата, доп. услуга, перенос</td>
+<td>Обновить время, место и список участников</td>
+</tr>
+<tr>
+<td><code>exercise.deleted</code></td>
+<td>Занятие отменено или на нём не осталось ни одной доп. услуги подписки</td>
+<td>Убрать занятие из своего расписания</td>
+</tr>
+<tr>
+<td><code>webhook.test</code></td>
+<td>Клуб нажал <strong>Отправить тестовое событие</strong></td>
+<td>Проверить подпись и ответить 200</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Внутри каждого события есть <code>action</code> — что именно случилось:</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th><code>action.type</code></th>
+<th>Что случилось</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>booking.created</code></td>
+<td>Кто-то записался</td>
+</tr>
+<tr>
+<td><code>booking.cancelled</code></td>
+<td>Запись отменили</td>
+</tr>
+<tr>
+<td><code>booking.paid</code></td>
+<td>Запись оплатили</td>
+</tr>
+<tr>
+<td><code>addon.gained</code></td>
+<td>К записи добавили доп. услугу подписки</td>
+</tr>
+<tr>
+<td><code>addon.lost</code></td>
+<td>Доп. услугу сняли или вернули деньги за неё</td>
+</tr>
+<tr>
+<td><code>exercise.created</code> / <code>exercise.changed</code></td>
+<td>Занятие создали или изменили: перенесли, поменяли зал</td>
+</tr>
+<tr>
+<td><code>exercise.cancelled</code></td>
+<td>Занятие отменили целиком</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Правила, которые стоит знать:</p>
+<ul>
+<li>
+<p>Одно изменение в vivaCRM даёт не больше одного события на подписку.</p>
+</li>
+<li>
+<p>Запись или отмена человека <strong>без</strong> доп. услуги из подписки события не даёт.</p>
+</li>
+<li>
+<p>Отмена занятия с записями — одно <code>exercise.deleted</code>, без отдельных событий по каждой записи.</p>
+</li>
+<li>
+<p>Когда занятие уже началось, новые события по нему не создаются.</p>
+</li>
+<li>
+<p>Включение подписки само ничего не шлёт: сервис узнает о занятии при следующем изменении по нему, например новой записи.</p>
+</li>
+<li>
+<p>Занятия, импортированные из других систем, не отправляются.</p>
+</li>
+</ul>
+<h2>Формат запроса</h2>
+<p>vivaCRM шлёт <code>POST</code> на адрес подписки с телом в JSON (UTF-8) и тремя заголовками по стандарту <a href="https://www.standardwebhooks.com/">Standard Webhooks</a>:</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Заголовок</th>
+<th>Что в нём</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>webhook-id</code></td>
+<td>id события (UUID). Один и тот же при всех повторах — по нему ловят дубли</td>
+</tr>
+<tr>
+<td><code>webhook-timestamp</code></td>
+<td>Время отправки в Unix-секундах, новое при каждой попытке</td>
+</tr>
+<tr>
+<td><code>webhook-signature</code></td>
+<td>Подпись вида <code>v1,&lt;base64&gt;</code>. Пока действует старый секрет, подписей две через пробел</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3>Пример: клиент записался с видеозаписью</h3>
+<div class="article-code"><div class="article-code__bar"><span class="article-code__title"></span><button aria-label="Copy" class="article-code__copy" data-code-copy="" type="button"><svg fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="14"><rect height="13" rx="2" width="13" x="9" y="9"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></button></div><pre class="article-code__pre"><code>{
+  "type": "exercise.changed",
+  "timestamp": "2026-11-09T07:15:02Z",
+  "data": {
+    "tenant_id": "AbC123",
+    "studio_id": "7c1e5a10-0000-4000-8000-000000000001",
+    "exercise_id": "7c1e5a10-0000-4000-8000-000000000002",
+    "version": 7,
+    "status": "active",
+    "space": { "id": "7c1e5a10-0000-4000-8000-000000000003", "name": "Падел-зал" },
+    "court": { "id": "7c1e5a10-0000-4000-8000-000000000004", "name": "Корт 2" },
+    "starts_at": "2026-11-20T19:00:00+05:00",
+    "duration_minutes": 60,
+    "addons": [
+      { "id": "7c1e5a10-0000-4000-8000-000000000005", "name": "Видеозапись игры", "mandatory": false }
+    ],
+    "action": {
+      "type": "booking.created",
+      "occurred_at": "2026-11-09T07:14:51Z",
+      "booking_id": "7c1e5a10-0000-4000-8000-000000000006",
+      "client_id": "7c1e5a10-0000-4000-8000-000000000007",
+      "paid": false
+    },
+    "participants": [
+      {
+        "booking_id": "7c1e5a10-0000-4000-8000-000000000006",
+        "client_id": "7c1e5a10-0000-4000-8000-000000000007",
+        "name": "Маша Иванова",
+        "email": "masha@example.com",
+        "phone": "+79991234567",
+        "category": { "id": 3, "name": "Постоянный клиент" },
+        "paid": false,
+        "addons": ["7c1e5a10-0000-4000-8000-000000000005"]
+      }
+    ]
+  }
+}
+</code></pre></div>
+<p>Как читать этот пример: занятие уже было у сервиса (<code>exercise.changed</code>), на него записалась Маша (<code>action.type: booking.created</code>), она взяла видеозапись и пока не оплатила. Игра на корте 2, 20 ноября в 19:00 по местному времени, 60 минут.</p>
+<h3>Что значит каждое поле</h3>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Поле</th>
+<th>Что это</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>type</code></td>
+<td>Тип события: <code>exercise.created</code>, <code>exercise.changed</code>, <code>exercise.deleted</code></td>
+</tr>
+<tr>
+<td><code>timestamp</code></td>
+<td>Когда vivaCRM собрала событие, UTC</td>
+</tr>
+<tr>
+<td><code>data.tenant_id</code></td>
+<td>Ключ клуба: по нему можно различать клубы, если их несколько</td>
+</tr>
+<tr>
+<td><code>data.studio_id</code>, <code>data.exercise_id</code></td>
+<td>id локации и занятия</td>
+</tr>
+<tr>
+<td><code>data.version</code></td>
+<td>Номер события по этому занятию; только растёт</td>
+</tr>
+<tr>
+<td><code>data.status</code></td>
+<td><code>active</code> или <code>cancelled</code></td>
+</tr>
+<tr>
+<td><code>data.space</code>, <code>data.court</code></td>
+<td>Зал и часть зала (корт). <code>court</code> может быть <code>null</code></td>
+</tr>
+<tr>
+<td><code>data.starts_at</code></td>
+<td>Начало в часовом поясе локации, со смещением</td>
+</tr>
+<tr>
+<td><code>data.duration_minutes</code></td>
+<td>Длительность в минутах</td>
+</tr>
+<tr>
+<td><code>data.addons</code></td>
+<td>Доп. услуги подписки на этом занятии; <code>mandatory: true</code> — обязательная</td>
+</tr>
+<tr>
+<td><code>data.action</code></td>
+<td>Что случилось. <code>booking_id</code> и <code>client_id</code> есть только у <code>booking.*</code> и <code>addon.*</code>, <code>paid</code> — только у <code>booking.*</code></td>
+</tr>
+<tr>
+<td><code>data.participants</code></td>
+<td>Записанные с доп. услугой подписки: имя, email, телефон, категория, оплачено ли, какие доп. услуги</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Про участников: у записи ребёнка <code>name</code> — имя ребёнка, а <code>client_id</code>, <code>email</code> и <code>phone</code> — родителя. Если записан член семьи со своей карточкой клиента, <code>phone</code> — его собственный номер, а <code>client_id</code> и <code>email</code> — того, кто записал. Имя приходит одной строкой, как его хранит клуб, разбирать его на фамилию и имя не нужно. Если поля нет у данного <code>action.type</code>, его нет и в теле.</p>
+<p>Телефон приходит в международном формате: <code>+</code> и цифры, без пробелов и скобок, например <code>+79991234567</code>. Если у клиента нет телефона или он записан некорректно, придёт <code>"phone": null</code>, так же как <code>email</code>. Поле <code>phone</code> есть в событиях с ДАТА_ВЫКАТКИ. В событиях, отправленных раньше, и в их повторах через <strong>Отправить ещё раз</strong> его нет.</p>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><ol>
+<li>
+<p><strong>Список <code>participants</code> — это состояние на момент отправки, а не история.</strong> Просто заменяйте им свой список целиком. В событии «запись создана» человека может уже не быть в списке, если он успел отмениться.</p>
+</li>
+<li>
+<p><strong>Верьте событию с большим <code>version</code>.</strong> События могут прийти не по порядку. Если уже пришла версия 8, а потом пришла 7 — список из 7 отбросьте.</p>
+</li>
+</ol>
+</div>
+</div>
+<h3>Другие события</h3>
+<div class="article-tabs" data-article-tabs="">
+<div class="article-tabs__nav" role="tablist"><button class="article-tabs__tab is-active" data-tab-index="0" type="button">Вкладка 1</button><button class="article-tabs__tab" data-tab-index="1" type="button">Вкладка 2</button></div>
+<div class="article-tabs__panel" data-tab-panel="0"><p>Занятие убрано — списки пустые, <code>status</code> говорит, отменено ли занятие целиком:</p>
+<div class="article-code"><div class="article-code__bar"><span class="article-code__title"></span><button aria-label="Copy" class="article-code__copy" data-code-copy="" type="button"><svg fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="14"><rect height="13" rx="2" width="13" x="9" y="9"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></button></div><pre class="article-code__pre"><code>{
+  "type": "exercise.deleted",
+  "timestamp": "2026-11-12T10:02:11Z",
+  "data": {
+    "tenant_id": "AbC123",
+    "studio_id": "7c1e5a10-0000-4000-8000-000000000001",
+    "exercise_id": "7c1e5a10-0000-4000-8000-000000000002",
+    "version": 9,
+    "status": "cancelled",
+    "space": { "id": "7c1e5a10-0000-4000-8000-000000000003", "name": "Падел-зал" },
+    "court": { "id": "7c1e5a10-0000-4000-8000-000000000004", "name": "Корт 2" },
+    "starts_at": "2026-11-20T19:00:00+05:00",
+    "duration_minutes": 60,
+    "addons": [],
+    "action": { "type": "exercise.cancelled", "occurred_at": "2026-11-12T10:02:05Z" },
+    "participants": []
+  }
+}
+</code></pre></div></div><div class="article-tabs__panel" data-tab-panel="1" hidden=""><p>Тестовое событие из кабинета подписано так же, но данных в нём минимум:</p>
+<div class="article-code"><div class="article-code__bar"><span class="article-code__title"></span><button aria-label="Copy" class="article-code__copy" data-code-copy="" type="button"><svg fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="14"><rect height="13" rx="2" width="13" x="9" y="9"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></button></div><pre class="article-code__pre"><code>{
+  "type": "webhook.test",
+  "timestamp": "2026-11-09T07:00:00Z",
+  "data": { "tenant_id": "AbC123", "subscription_id": "3e4c2c11-0000-4000-8000-000000000009" }
+}
+</code></pre></div></div>
+</div>
+<h2>Подпись, ответ и повторы</h2>
+<h3>Зачем проверять подпись</h3>
+<p>Адрес сервиса открыт в интернет, и послать на него запрос может кто угодно. Подпись доказывает, что запрос прислала vivaCRM и что по дороге в нём не поменялось ни одного байта.</p>
+<div class="article-callout article-callout--danger" data-callout-type="danger">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Запрос, подпись которого не сошлась, нужно отклонить.</p>
+</div>
+</div>
+<h3>Как проверить, по шагам</h3>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Возьмите секрет <code>whsec_…</code>, отрежьте <code>whsec_</code> и раскодируйте остаток из base64. Получится ключ длиной 32 байта.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p><code>&lt;webhook-id&gt;.&lt;webhook-timestamp&gt;.&lt;тело запроса&gt;</code>. Тело берите ровно таким, каким оно пришло, <strong>до</strong> разбора JSON: после <code>JSON.parse</code> и обратной сборки подпись уже не сойдётся.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Посчитайте HMAC-SHA256 этой строки ключом из первого шага и закодируйте результат в base64.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В заголовке <code>webhook-signature</code> может быть одна или две подписи через пробел, каждая вида <code>v1,&lt;base64&gt;</code>. Запрос настоящий, если хотя бы одна совпала с вашей.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>На всякий случай отклоняйте запросы, где <code>webhook-timestamp</code> отличается от текущего времени больше чем на 5 минут: так чужой перехваченный запрос нельзя повторить позже. Повторы от vivaCRM этому не мешают: у каждой попытки своё свежее время.</p>
+</div>
+</div>
+<p>Вот эта проверка на Node.js одной функцией:</p>
+<div class="article-code"><div class="article-code__bar"><span class="article-code__title"></span><button aria-label="Copy" class="article-code__copy" data-code-copy="" type="button"><svg fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="14"><rect height="13" rx="2" width="13" x="9" y="9"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></button></div><pre class="article-code__pre"><code>import crypto from 'node:crypto'
+
+export function isSignatureValid(secret, id, timestamp, rawBody, signatureHeader) {
+  // Шаг 1: ключ — раскодированная часть секрета после whsec_
+  const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64')
+  // Шаги 2–3: HMAC от «id.timestamp.тело»
+  const expected = crypto.createHmac('sha256', key).update(`${id}.${timestamp}.`).update(rawBody).digest()
+  // Шаг 4: хотя бы одна подпись из заголовка должна совпасть
+  return signatureHeader.split(' ').some(part =&gt; {
+    const [version, signature] = part.split(',')
+    if (version !== 'v1' || !signature) return false
+    const received = Buffer.from(signature, 'base64')
+    return received.length === expected.length &amp;&amp; crypto.timingSafeEqual(received, expected)
+  })
+}
+</code></pre></div>
+<p><code>timingSafeEqual</code> сравнивает подписи за одинаковое время, чтобы по скорости ответа нельзя было угадать подпись.</p>
+<div class="article-callout article-callout--tip" data-callout-type="tip">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Если у вас есть готовая библиотека Standard Webhooks для вашего языка, можно взять её: формат совпадает.</p>
+</div>
+</div>
+<h3>Что отвечать</h3>
+<ul>
+<li>
+<p><strong>Любой код 2xx</strong> — событие доставлено. Тело ответа vivaCRM не читает.</p>
+</li>
+<li>
+<p><strong>Любой другой код, таймаут или обрыв</strong> — vivaCRM повторит позже.</p>
+</li>
+<li>
+<p><strong>Отвечайте быстро.</strong> На весь запрос даётся 15 секунд, на ответ — 10. Долгую работу (настроить камеру, отправить письмо) делайте уже после ответа, в фоне или через свою очередь.</p>
+</li>
+<li>
+<p>Редиректы не выполняются: адрес должен отвечать сам.</p>
+</li>
+</ul>
+<h3>Повторы и дубли</h3>
+<p>Недоставленное событие vivaCRM повторяет сутки: первая пауза 30 секунд, дальше каждая вдвое длиннее (1 минута, 2, 4…) до 6 часов. Последняя попытка — через 24 часа, потом статус «Не доставлено».</p>
+<p>События одной подписки идут по очереди. Пока сервис не отвечает, остальные события ждут; когда он оживёт, они придут пачкой.</p>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Например, сервис всё сделал, но ответ потерялся в сети, или клуб нажал <strong>Отправить ещё раз</strong>. Поэтому запоминайте <code>webhook-id</code> уже обработанных событий и на повтор просто отвечайте 200.</p>
+</div>
+</div>
+<h2>Готовый приёмник: Node.js и Python</h2>
+<p>Ниже два рабочих приёмника, на Node.js и на Python. Они проверяют подпись, отсекают дубли и старые события и ведут простое «расписание» в памяти. Сторонние библиотеки не нужны: хватит Node.js 18+ или Python 3.9+. Оба примера проверены: настоящий запрос проходит, повтор отвечает «duplicate», чужая подпись получает 401, запрос часовой давности — 400.</p>
+<p>Запуск: положите секрет в переменную окружения и запустите файл.</p>
+<div class="article-code"><div class="article-code__bar"><span class="article-code__title"></span><button aria-label="Copy" class="article-code__copy" data-code-copy="" type="button"><svg fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="14"><rect height="13" rx="2" width="13" x="9" y="9"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></button></div><pre class="article-code__pre"><code>export VIVA_WEBHOOK_SECRET="whsec_..."
+node server.mjs        # или: python3 server.py
+</code></pre></div>
+<p>Сервер слушает порт 8080 по адресу <code>/webhooks/viva</code>. Наружу его нужно открыть по https, например через nginx с сертификатом. Этот публичный адрес и указывается в подписке.</p>
+<div class="article-tabs" data-article-tabs="">
+<div class="article-tabs__nav" role="tablist"><button class="article-tabs__tab is-active" data-tab-index="0" type="button">Вкладка 1</button><button class="article-tabs__tab" data-tab-index="1" type="button">Вкладка 2</button></div>
+<div class="article-tabs__panel" data-tab-panel="0"><div class="article-code"><div class="article-code__bar"><span class="article-code__title"></span><button aria-label="Copy" class="article-code__copy" data-code-copy="" type="button"><svg fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="14"><rect height="13" rx="2" width="13" x="9" y="9"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></button></div><pre class="article-code__pre"><code>import http from 'node:http'
+import crypto from 'node:crypto'
+<p>const SECRET = process.env.VIVA_WEBHOOK_SECRET // whsec_..., выдан в кабинете vivaCRM
+const KEY = Buffer.from(SECRET.replace(/^whsec_/, ''), 'base64')
+const TOLERANCE_SECONDS = 5 * 60</p>
+<p>const processedIds = new Set() // в бою — таблица в базе или Redis
+const sessions = new Map() // exercise_id → занятие у нас</p>
+<p>function isSignatureValid(id, timestamp, rawBody, signatureHeader) {
+const expected = crypto.createHmac('sha256', KEY).update(<code>${id}.${timestamp}.</code>).update(rawBody).digest()
+return signatureHeader.split(' ').some(part =&gt; {
+const [version, signature] = part.split(',')
+if (version !== 'v1' || !signature) return false
+const received = Buffer.from(signature, 'base64')
+return received.length === expected.length &amp;&amp; crypto.timingSafeEqual(received, expected)
+})
+}</p>
+<p>function handleEvent(event) {
+if (event.type === 'webhook.test') return console.log('тест из кабинета клуба', event.data.tenant_id)</p>
+<p>const data = event.data
+const known = sessions.get(data.exercise_id)
+if (known &amp;&amp; known.version &gt;= data.version) return // пришло устаревшее событие</p>
+<p>if (event.type === 'exercise.deleted') {
+sessions.set(data.exercise_id, { version: data.version, deleted: true })
+return console.log('снять с расписания', data.exercise_id)
+}</p>
+<p>sessions.set(data.exercise_id, {
+version: data.version,
+deleted: false,
+court: data.court?.name ?? data.space.name,
+startsAt: data.starts_at,
+durationMinutes: data.duration_minutes,
+participants: data.participants.map(person =&gt; ({ name: person.name, email: person.email, phone: person.phone, paid: person.paid })),
+})
+console.log('расписание обновлено', data.exercise_id, data.action.type, sessions.get(data.exercise_id))
+}</p>
+<p>http.createServer((request, response) =&gt; {
+if (request.method !== 'POST' || request.url !== '/webhooks/viva') {
+response.writeHead(404).end()
+return
+}
+const chunks = []
+request.on('data', chunk =&gt; chunks.push(chunk))
+request.on('end', () =&gt; {
+const rawBody = Buffer.concat(chunks)
+const id = request.headers['webhook-id']
+const timestamp = request.headers['webhook-timestamp']
+const signature = request.headers['webhook-signature'] ?? ''</p>
+<div class="article-code"><div class="article-code__bar"><span class="article-code__title"></span><button aria-label="Copy" class="article-code__copy" data-code-copy="" type="button"><svg fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="14"><rect height="13" rx="2" width="13" x="9" y="9"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></button></div><pre class="article-code__pre"><code>if (!id || !timestamp || Math.abs(Date.now() / 1000 - Number(timestamp)) &amp;gt; TOLERANCE_SECONDS) {
+  response.writeHead(400).end('bad timestamp')
+  return
+}
+if (!isSignatureValid(id, timestamp, rawBody, signature)) {
+  response.writeHead(401).end('bad signature')
+  return
+}
+if (processedIds.has(id)) {
+  response.writeHead(200).end('duplicate')
+  return
+}
+
+processedIds.add(id)
+response.writeHead(200).end('ok')
+handleEvent(JSON.parse(rawBody.toString('utf8')))
+</code></pre></div>
+<p>})
+}).listen(8080, () =&gt; console.log('слушаю http://localhost:8080/webhooks/viva'))
+</p></code></pre></div></div><div class="article-tabs__panel" data-tab-panel="1" hidden=""><div class="article-code"><div class="article-code__bar"><span class="article-code__title"></span><button aria-label="Copy" class="article-code__copy" data-code-copy="" type="button"><svg fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="14"><rect height="13" rx="2" width="13" x="9" y="9"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></button></div><pre class="article-code__pre"><code>import base64
+import hashlib
+import hmac
+import json
+import os
+import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
+<p>SECRET = os.environ["VIVA_WEBHOOK_SECRET"]  # whsec_..., выдан в кабинете vivaCRM
+KEY = base64.b64decode(SECRET.removeprefix("whsec_"))
+TOLERANCE_SECONDS = 5 * 60</p>
+<p>processed_ids = set()  # в бою — таблица в базе или Redis
+sessions = {}  # exercise_id → занятие у нас</p>
+<p>def is_signature_valid(webhook_id, timestamp, raw_body, signature_header):
+signed = f"{webhook_id}.{timestamp}.".encode() + raw_body
+expected = base64.b64encode(hmac.new(KEY, signed, hashlib.sha256).digest()).decode()
+return any(
+part.startswith("v1,") and hmac.compare_digest(part[3:], expected)
+for part in signature_header.split()
+)</p>
+<p>def handle_event(event):
+if event["type"] == "webhook.test":
+print("тест из кабинета клуба", event["data"]["tenant_id"])
+return</p>
+<div class="article-code"><div class="article-code__bar"><span class="article-code__title"></span><button aria-label="Copy" class="article-code__copy" data-code-copy="" type="button"><svg fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="14"><rect height="13" rx="2" width="13" x="9" y="9"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></button></div><pre class="article-code__pre"><code>data = event[&amp;quot;data&amp;quot;]
+known = sessions.get(data[&amp;quot;exercise_id&amp;quot;])
+if known and known[&amp;quot;version&amp;quot;] &amp;gt;= data[&amp;quot;version&amp;quot;]:
+    return  # пришло устаревшее событие
+
+if event[&amp;quot;type&amp;quot;] == &amp;quot;exercise.deleted&amp;quot;:
+    sessions[data[&amp;quot;exercise_id&amp;quot;]] = {&amp;quot;version&amp;quot;: data[&amp;quot;version&amp;quot;], &amp;quot;deleted&amp;quot;: True}
+    print(&amp;quot;снять с расписания&amp;quot;, data[&amp;quot;exercise_id&amp;quot;])
+    return
+
+sessions[data[&amp;quot;exercise_id&amp;quot;]] = {
+    &amp;quot;version&amp;quot;: data[&amp;quot;version&amp;quot;],
+    &amp;quot;deleted&amp;quot;: False,
+    &amp;quot;court&amp;quot;: (data.get(&amp;quot;court&amp;quot;) or data[&amp;quot;space&amp;quot;])[&amp;quot;name&amp;quot;],
+    &amp;quot;starts_at&amp;quot;: data[&amp;quot;starts_at&amp;quot;],
+    &amp;quot;duration_minutes&amp;quot;: data[&amp;quot;duration_minutes&amp;quot;],
+    &amp;quot;participants&amp;quot;: [
+        {&amp;quot;name&amp;quot;: person[&amp;quot;name&amp;quot;], &amp;quot;email&amp;quot;: person[&amp;quot;email&amp;quot;], &amp;quot;phone&amp;quot;: person[&amp;quot;phone&amp;quot;], &amp;quot;paid&amp;quot;: person[&amp;quot;paid&amp;quot;]}
+        for person in data[&amp;quot;participants&amp;quot;]
+    ],
+}
+print(&amp;quot;расписание обновлено&amp;quot;, data[&amp;quot;exercise_id&amp;quot;], data[&amp;quot;action&amp;quot;][&amp;quot;type&amp;quot;], sessions[data[&amp;quot;exercise_id&amp;quot;]])
+</code></pre></div>
+<p>class VivaWebhook(BaseHTTPRequestHandler):
+def do_POST(self):
+if self.path != "/webhooks/viva":
+return self.reply(404, "not found")</p>
+<div class="article-code"><div class="article-code__bar"><span class="article-code__title"></span><button aria-label="Copy" class="article-code__copy" data-code-copy="" type="button"><svg fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="14"><rect height="13" rx="2" width="13" x="9" y="9"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></button></div><pre class="article-code__pre"><code>    raw_body = self.rfile.read(int(self.headers.get(&amp;quot;Content-Length&amp;quot;, 0)))
+    webhook_id = self.headers.get(&amp;quot;webhook-id&amp;quot;, &amp;quot;&amp;quot;)
+    timestamp = self.headers.get(&amp;quot;webhook-timestamp&amp;quot;, &amp;quot;&amp;quot;)
+    signature = self.headers.get(&amp;quot;webhook-signature&amp;quot;, &amp;quot;&amp;quot;)
+
+    if not webhook_id or not timestamp.isdigit() or abs(time.time() - int(timestamp)) &amp;gt; TOLERANCE_SECONDS:
+        return self.reply(400, &amp;quot;bad timestamp&amp;quot;)
+    if not is_signature_valid(webhook_id, timestamp, raw_body, signature):
+        return self.reply(401, &amp;quot;bad signature&amp;quot;)
+    if webhook_id in processed_ids:
+        return self.reply(200, &amp;quot;duplicate&amp;quot;)
+
+    processed_ids.add(webhook_id)
+    self.reply(200, &amp;quot;ok&amp;quot;)
+    handle_event(json.loads(raw_body))
+
+def reply(self, status, text):
+    self.send_response(status)
+    self.end_headers()
+    self.wfile.write(text.encode())
+</code></pre></div>
+<p>HTTPServer(("", 8080), VivaWebhook).serve_forever()
+</p></code></pre></div></div>
+</div>
+<h3>Что происходит, по шагам</h3>
+<ol>
+<li>
+<p><strong>Сырое тело.</strong> Сначала собираем тело запроса как байты и ничего с ним не делаем: подпись считается именно по нему.</p>
+</li>
+<li>
+<p><strong>Время.</strong> Если <code>webhook-timestamp</code> отстаёт или спешит больше чем на 5 минут, отвечаем 400. Так старый перехваченный запрос нельзя прислать заново.</p>
+</li>
+<li>
+<p><strong>Подпись.</strong> Считаем HMAC-SHA256 от строки «id.время.тело» и сравниваем с каждой подписью из заголовка. Не совпала ни одна — отвечаем 401.</p>
+</li>
+<li>
+<p><strong>Дубли.</strong> Если событие с таким <code>webhook-id</code> уже обработано, отвечаем 200 и больше ничего не делаем. В бою храните id не в памяти, а в базе: после перезапуска сервиса память пустая.</p>
+</li>
+<li>
+<p><strong>Ответ.</strong> Отвечаем 200 сразу, а событие разбираем уже после ответа, чтобы уложиться в 10 секунд.</p>
+</li>
+<li>
+<p><strong>Порядок.</strong> У каждого занятия храним последний <code>version</code>. Пришло событие со старым номером — пропускаем: у нас уже есть более свежий список.</p>
+</li>
+<li>
+<p><strong>Разбор.</strong> <code>exercise.deleted</code> — снимаем занятие с расписания. Остальные события — записываем время, корт и список участников целиком, заменяя старый.</p>
+</li>
+</ol>
+<p>В этом месте ваш сервис делает свою работу: ставит камеру на запись, заводит страховку, отправляет участникам письма. <code>action.type</code> подскажет, что именно поменялось. Например, <code>booking.cancelled</code> — кто-то отказался, и ему не нужно присылать ссылку на видео.</p>
+<h2>Проблемы и решения</h2>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Что видите</th>
+<th>Что сделать</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>При сохранении ошибка под адресом</td>
+<td>Адрес должен начинаться с https:// и вести на публичный сервер. localhost, 10.x.x.x, 192.168.x.x и несуществующие домены не принимаются</td>
+</tr>
+<tr>
+<td>В списке доп. услуг нет нужной</td>
+<td>Подписаться можно только на доп. услуги формата «С привязкой к записи». Проверьте формат в карточке услуги</td>
+</tr>
+<tr>
+<td>Тестовое событие: «Не доставлено», код 401</td>
+<td>Сервис не принял подпись. Проверьте, что сервису передан секрет целиком, вместе с <code>whsec_</code>, и что подпись считается по сырому телу</td>
+</tr>
+<tr>
+<td>Тестовое событие: «Не доставлено» без кода</td>
+<td>Сервис недоступен из интернета или не успел ответить за 10 секунд. Проверьте адрес и сертификат</td>
+</tr>
+<tr>
+<td>Клиент записался, а события нет</td>
+<td>У него нет доп. услуги из подписки или занятие уже началось. Обязательная доп. услуга даёт события, только если занятие подходит по её ограничениям</td>
+</tr>
+<tr>
+<td>В журнале много «В очереди»</td>
+<td>Сервис не отвечает или отвечает не 2xx. Пока он лежит, события накапливаются; те, что не дошли за сутки, станут «Не доставлено»</td>
+</tr>
+<tr>
+<td>Сервис потерял события, пока лежал</td>
+<td>В журнале нажмите <strong>Отправить ещё раз</strong> у нужных событий. Список участников в них может быть устаревшим, ориентируйтесь на <code>version</code></td>
+</tr>
+<tr>
+<td>После нового секрета сервис через сутки перестал принимать события</td>
+<td>Старый секрет перестал действовать, а новый сервису не передали. Выпустите ещё один и сразу передайте</td>
+</tr>
+<tr>
+<td>У участника <code>phone: null</code></td>
+<td>У клиента в карточке нет телефона или он некорректный, например это дубль после импорта. Исправьте номер в карточке клиента: в следующих событиях он придёт. Ещё так бывает в событиях, отправленных до ДАТА_ВЫКАТКИ</td>
+</tr>
+<tr>
+<td>После включения подписки старые занятия не пришли</td>
+<td>Так и задумано: сервис узнаёт о занятии при первом изменении по нему, например новой записи</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>

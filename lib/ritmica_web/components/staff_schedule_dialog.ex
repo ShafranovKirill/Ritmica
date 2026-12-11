@@ -3,22 +3,6 @@ defmodule RitmicaWeb.StaffScheduleDialog do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
-  defp localized_months(),
-    do: [
-      gettext("Январь"),
-      gettext("Февраль"),
-      gettext("Март"),
-      gettext("Апрель"),
-      gettext("Май"),
-      gettext("Июнь"),
-      gettext("Июль"),
-      gettext("Август"),
-      gettext("Сентябрь"),
-      gettext("Октябрь"),
-      gettext("Ноябрь"),
-      gettext("Декабрь")
-    ]
-
   def label(person), do: Map.get(person, :position) || Map.get(person, :specialization)
 
   def title(:edit), do: gettext("Изменить рабочее время")
@@ -46,13 +30,21 @@ defmodule RitmicaWeb.StaffScheduleDialog do
         <div><strong>{@person.name}</strong><small>{label(@person) || gettext("Без должности")}</small></div>
       </div>
 
+      <section :if={@occupied != []}><strong>{gettext("Занятые интервалы")}</strong>
+        <ul><li :for={o <- @occupied}>{Calendar.strftime(DateTime.shift_zone!(o.starts_at,@branch.time_zone),"%d.%m %H:%M")} – {Calendar.strftime(DateTime.shift_zone!(o.ends_at,@branch.time_zone),"%d.%m %H:%M")}</li></ul>
+      </section>
+      <section :if={@windows != []}>
+        <strong>{gettext("Ручные окна на выбранные даты")}</strong>
+        <ul><li :for={w <- @windows}>{Calendar.strftime(DateTime.shift_zone!(w.starts_at,@branch.time_zone),"%d.%m %H:%M")} – {Calendar.strftime(DateTime.shift_zone!(w.ends_at,@branch.time_zone),"%H:%M")} · {if w.kind == :closed, do: gettext("Закрыто"), else: gettext("Открыто")}</li></ul>
+        <.link :if={RitmicaWeb.JournalPaths.windows_enabled?()} navigate={RitmicaWeb.JournalPaths.journal_path(@org,@branch.id,%{"day"=>@day,"mode"=>"windows","staff"=>to_string(@person.id)})} class="work-inline-link">{gettext("Перейти в окна")}</.link>
+      </section>
       <form phx-submit="save" phx-change="change" phx-target={@target} class="staff-dialog-form">
         <p :if={@mode in [:cancel, :remove]} class="work-hint">
           {if @mode == :cancel, do: gettext("Рабочий день сотрудника будет отменён."), else: gettext("Выберите рабочие дни, которые хотите убрать.")}
           {gettext("Записи за это время сначала нужно перенести на другое время или к другому сотруднику.")}
         </p>
 
-        <.calendar :if={@mode in [:add, :remove]} month={@month} target={@target} days={@days} working={@working} mode={@mode} />
+        <RitmicaWeb.MonthCalendar.calendar :if={@mode in [:add, :remove]} month={@month} target={@target} days={@days} working={@working} mode={@mode} />
 
         <div :if={@mode in [:edit, :add, :add_day]} class="staff-dialog-fields">
           <.intervals title={gettext("Рабочее время")} field="shifts" rows={@shifts} target={@target} conflict={shift_conflict(@error)} />
@@ -98,34 +90,6 @@ defmodule RitmicaWeb.StaffScheduleDialog do
     </RitmicaWeb.WorkplaceControls.dialog>
     """
   end
-
-  defp calendar(assigns) do
-    ~H"""
-    <div class="workdays-month">
-      <div>
-        <SaladUI.Button.button type="button" aria-label={gettext("Предыдущий месяц")} phx-click="month" phx-value-by="-1" phx-target={@target}>‹</SaladUI.Button.button>
-        <span>{month_name(@month)}</span>
-        <SaladUI.Button.button type="button" aria-label={gettext("Следующий месяц")} phx-click="month" phx-value-by="1" phx-target={@target}>›</SaladUI.Button.button>
-      </div>
-      <div>
-        <SaladUI.Button.button type="button" aria-label={gettext("Предыдущий год")} phx-click="month" phx-value-by="-12" phx-target={@target}>‹</SaladUI.Button.button>
-        <span>{@month.year}</span>
-        <SaladUI.Button.button type="button" aria-label={gettext("Следующий год")} phx-click="month" phx-value-by="12" phx-target={@target}>›</SaladUI.Button.button>
-      </div>
-    </div>
-    <div class="workdays-grid">
-      <small :for={label <- [gettext("Пн"), gettext("Вт"), gettext("Ср"), gettext("Чт"), gettext("Пт"), gettext("Сб"), gettext("Вс")]}>{label}</small>
-      <SaladUI.Button.button :for={date <- Date.range(Date.beginning_of_week(@month), Date.end_of_week(Date.end_of_month(@month)))}
-        type="button" aria-label={Date.to_iso8601(date)} aria-pressed={to_string(MapSet.member?(@days, date))}
-        data-working={MapSet.member?(@working, date)}
-        disabled={date.month != @month.month || (MapSet.member?(@working, date) != (@mode == :remove))}
-        phx-click="day" phx-value-date={date} phx-target={@target}>{date.day}</SaladUI.Button.button>
-    </div>
-    <p :if={@mode == :remove} class="staff-working-legend">{gettext("Рабочий день")}</p>
-    """
-  end
-
-  defp month_name(month), do: Enum.at(localized_months(), month.month - 1)
 
   defp shift_conflict({:overlapping_shift, index}), do: index
   defp shift_conflict(_), do: nil

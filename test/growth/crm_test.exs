@@ -116,6 +116,71 @@ defmodule Ritmica.CRMTest do
              Campaigns.results(a.owner.id, a.org.id, id, :delivered, 10, 0)
   end
 
+  test "customer filters use local visit dates, cash after refunds and the exact pass expiry" do
+    s = studio("crm-filter")
+
+    {:ok, _} =
+      Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [
+        :crm,
+        :payments,
+        :passes_and_gift_cards
+      ])
+
+    performer = performer(s)
+    shift(s, performer)
+
+    {:ok, [id]} =
+      Bookings.book(s.owner.id, s.org.id, "book", s.customer.id, [
+        selection(s, moment(s, ~T[10:00:00]), performer)
+      ])
+
+    {:ok, _} = Ritmica.Payments.charge(s.owner.id, s.org.id, "cash", [id], :cash)
+    booking = Repo.get!(Booking, id)
+    Repo.update!(Ecto.Changeset.change(booking, attendance: :arrived))
+    search = fn filters -> CRM.search(s.owner.id, s.org.id, filters) end
+
+    filters = %{
+      "last_visit_from" => Date.to_iso8601(s.day),
+      "last_visit_until" => Date.to_iso8601(s.day),
+      "turnover" => %{"currency" => "RUB", "min_minor" => 150_000, "max_minor" => 150_000},
+      "pass_status" => "never"
+    }
+
+    assert {:ok, id} = CRM.set_tags(s.owner.id, s.org.id, s.customer.id, ["постоянный"])
+    assert {:ok, ["постоянный"]} = CRM.tags(s.owner.id, s.org.id, id)
+    assert {:ok, [%{id: ^id}]} = search.(Map.put(filters, "tag", "постоянный"))
+    assert {:ok, ^id} = CRM.set_tags(s.owner.id, s.org.id, id, [])
+    assert {:ok, []} = search.(%{"tag" => "постоянный"})
+    assert {:ok, [_]} = search.(filters)
+
+    assert {:ok, []} =
+             search.(Map.put(filters, "last_visit_until", Date.to_iso8601(Date.add(s.day, -1))))
+
+    assert {:ok, []} = search.(%{"marketing_consent" => true})
+    expires = DateTime.add(DateTime.utc_now(), 60, :second)
+
+    {:ok, _} =
+      Ritmica.Passes.issue(s.owner.id, s.org.id, "pass", s.customer.id, %{
+        visits: 2,
+        expires_at: expires
+      })
+
+    assert {:ok, [_]} = search.(%{"pass_status" => "active"})
+    assert {:ok, []} = search.(filters)
+
+    base = from(c in Ritmica.Customers.Customer, as: :audience, where: c.id == ^s.customer.id)
+
+    for {offset, state} <- [{-1, "active"}, {0, "ended"}, {1, "ended"}] do
+      assert Repo.exists?(
+               Ritmica.CRM.AudienceFilters.pass_filter(
+                 base,
+                 state,
+                 DateTime.add(expires, offset, :microsecond)
+               )
+             )
+    end
+  end
+
   test "discount priority and compatibility, immutable snapshots and idempotent bonus" do
     s = studio("loyalty")
     {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [:crm])

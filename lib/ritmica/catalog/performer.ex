@@ -7,6 +7,7 @@ defmodule Ritmica.Catalog.Performer do
     field(:account_id, :id)
     field(:name, :string)
     field(:public_description, :string)
+    field(:schedule_color, :string, load_in_query: false)
     field(:position, :string)
     field(:specialization, :string)
     field(:photo_data, :string, load_in_query: false)
@@ -23,10 +24,12 @@ defmodule Ritmica.Catalog.Performer do
       :name,
       :public_description,
       :position,
+      :schedule_color,
       :specialization,
       :photo_data
     ])
     |> update_change(:name, &String.trim/1)
+    |> validate_format(:schedule_color, ~r/\A#[0-9a-fA-F]{6}\z/)
     |> validate_required(:name)
     |> validate_length(:name, max: 160)
     |> validate_length(:public_description, max: 40_000)

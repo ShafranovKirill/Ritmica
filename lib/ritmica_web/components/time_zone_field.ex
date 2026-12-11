@@ -18,7 +18,7 @@ defmodule RitmicaWeb.TimeZoneField do
 
     ~H"""
     <div id={@id} class="studio-time-zone">
-      <RitmicaWeb.AdminFields.field type="select" name="time_zone" label={gettext("Часовой пояс")}
+      <RitmicaWeb.AdminFields.field id={@id <> "-select"} type="select" name="time_zone" label={gettext("Часовой пояс")}
         value={@value} options={@options} error={@error} />
       <button :if={!@all?} type="button" class="work-inline-link" phx-click="show-all" phx-target={@myself}>{gettext("Все часовые пояса")}</button>
     </div>

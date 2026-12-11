@@ -307,13 +307,15 @@ defmodule Ritmica.SiteAddresses do
   end
 
   @doc false
-  def update_branch_path(organization_id, branch_id, path) do
+  def update_branch_path(organization_id, branch_id, path, expected \\ :any) do
     changeset = branch_path_changeset(path)
 
     if changeset.valid? do
       normalized = Ecto.Changeset.get_change(changeset, :path)
 
-      with {:ok, %{first_published_at: nil}} <- lock_branch_path(organization_id, branch_id) do
+      with {:ok, %{first_published_at: nil, path: current}} <-
+             lock_branch_path(organization_id, branch_id),
+           true <- expected == :any or current == expected do
         if branch_path_taken?(organization_id, branch_id, normalized) do
           {:error, Ecto.Changeset.add_error(changeset, :path, "Этот путь уже занят.")}
         else
@@ -329,6 +331,10 @@ defmodule Ritmica.SiteAddresses do
           {:ok, normalized}
         end
       else
+        false ->
+          {:error,
+           Ecto.Changeset.add_error(changeset, :path, "Слаг уже изменён. Обновите страницу.")}
+
         {:ok, %{first_published_at: _}} ->
           {:error,
            Ecto.Changeset.add_error(changeset, :path, "Опубликованный путь изменить нельзя.")}
@@ -400,6 +406,12 @@ defmodule Ritmica.SiteAddresses do
     else
       _ -> {:error, :branch_path_unavailable}
     end
+  end
+
+  @doc false
+  def locked_branch_path(organization_id, branch_id) do
+    lock_branch_paths(organization_id)
+    branch_path(organization_id, branch_id)
   end
 
   def branch_path(organization_id, branch_id) do
@@ -540,7 +552,7 @@ defmodule Ritmica.SiteAddresses do
       from(p in "organization_branch_paths",
         prefix: "platform",
         where: p.organization_id == ^organization_id and p.branch_id == ^branch_id,
-        select: %{branch_id: p.branch_id, first_published_at: p.first_published_at}
+        select: %{branch_id: p.branch_id, first_published_at: p.first_published_at, path: p.path}
       )
     )
     |> case do

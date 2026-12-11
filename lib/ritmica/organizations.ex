@@ -24,8 +24,10 @@ defmodule Ritmica.Organizations do
         legacy_fields =
           {draft.name, draft.slug, branch_data.name, branch_data.time_zone, branch_data.address}
 
-        fingerprint = fingerprint({legacy_fields, host, branch.changes})
-        previous = if is_nil(label), do: fingerprint(legacy_fields)
+        details = {legacy_fields, host, branch.changes}
+        # Historical requests implicitly used Pro. Preserve their replay keys.
+        fingerprint = fingerprint(if draft.mode == :pro, do: details, else: {draft.mode, details})
+        previous = if is_nil(label) and draft.mode == :pro, do: fingerprint(legacy_fields)
         draft = put_change(organization, :creation_fingerprint, fingerprint)
         SiteAddresses.lock_creation_hosts(get_field(draft, :slug), host)
 
@@ -42,12 +44,33 @@ defmodule Ritmica.Organizations do
 
   def create(_, _, _, _), do: {:error, :invalid_idempotency_key}
 
+  @doc false
+  def provision_empty(actor, key, attrs, owner_details) do
+    Access.run_operator(actor, fn ->
+      changeset =
+        Organization.changeset(%Organization{created_by_id: actor, creation_key: key}, attrs)
+
+      with {:ok, draft} <- apply_action(changeset, :insert),
+           {:ok, host} <- SiteAddresses.subdomain_host(draft.slug) do
+        hash = fingerprint({:owner_setup, draft.name, draft.slug, owner_details})
+        changeset = put_change(changeset, :creation_fingerprint, hash)
+        SiteAddresses.lock_creation_hosts(draft.slug, host)
+
+        case Repo.insert(changeset, on_conflict: :nothing) do
+          {:ok, %{id: nil}} -> replay_creation(actor, key, hash, nil, changeset)
+          {:ok, org} -> finish_creation(org, actor, nil, host)
+          error -> error
+        end
+      end
+    end)
+  end
+
   def list_for_operator(actor) do
     Access.run_operator(actor, fn ->
       query =
         from(o in Organization,
           order_by: o.id,
-          select: map(o, [:id, :name, :slug, :enabled_blocks, :catalog_public])
+          select: map(o, [:id, :name, :slug, :mode, :enabled_blocks, :catalog_public])
         )
 
       {:ok, Repo.all(query)}
@@ -154,11 +177,14 @@ defmodule Ritmica.Organizations do
       %{organization_id: id} ->
         org = Repo.get!(Organization, id)
         membership = Access.visit_membership(actor, id)
+        profile = Repo.get(Ritmica.Organizations.OwnerSetup, id)
 
         {:ok,
          [
            Map.merge(
-             Map.take(org, [:id, :name, :slug, :role_policies, :enabled_blocks]),
+             Map.take(org, [:id, :name, :slug, :mode, :role_policies, :enabled_blocks])
+             |> Map.put(:managed_schedule, profile != nil and not is_nil(profile.setup_owner_id))
+             |> Map.put(:policy_admin, true),
              Map.take(membership, [
                :role,
                :role_profile,
@@ -181,12 +207,22 @@ defmodule Ritmica.Organizations do
       from(m in Membership,
         join: o in Organization,
         on: o.id == m.organization_id,
+        left_join: profile in Ritmica.Organizations.OwnerSetup,
+        on: profile.organization_id == o.id,
+        join: account in Ritmica.Identity.Account,
+        on: account.id == m.account_id,
         where: m.account_id == ^actor and is_nil(m.revoked_at),
         order_by: o.id,
         select: %{
           id: o.id,
           name: o.name,
           slug: o.slug,
+          policy_admin: account.operator,
+          setup_pending:
+            profile.setup_owner_id == m.account_id and profile.setup_step in [:mode, :profile],
+          managed_schedule: not is_nil(profile.setup_owner_id),
+          owner_setup: not is_nil(profile.setup_step),
+          mode: o.mode,
           role: m.role,
           role_profile: m.role_profile,
           custom_role: m.custom_role,
@@ -237,11 +273,21 @@ defmodule Ritmica.Organizations do
            card = Repo.get(OnboardingCard, org.id),
            :ok <- Repo.check_revision(card, card_revision),
            {:ok, updated} <- org |> name_changeset(attrs) |> Repo.update(),
+           :ok <- sync_operator_profile_name(updated),
            {:ok, _} <- save_operator_contacts(operator_contact_changeset(org, card, attrs)),
            {:ok, _} <- Audit.record(actor, org.id, "organization.profile_updated", org.id) do
         {:ok, updated}
       end
     end)
+  end
+
+  defp sync_operator_profile_name(org) do
+    from(p in Ritmica.Organizations.OwnerSetup,
+      where: p.organization_id == ^org.id and p.name != ^org.name
+    )
+    |> Repo.update_all(set: [name: org.name], inc: [setup_revision: 1])
+
+    :ok
   end
 
   defp save_operator_contacts(nil), do: {:ok, nil}
@@ -255,23 +301,7 @@ defmodule Ritmica.Organizations do
   end
 
   def workplace_branches(actor) do
-    case Ritmica.Workplace.operator_visit(actor) do
-      %{organization_id: org} ->
-        case branches_for_operator(actor, org) do
-          {:ok, branches} ->
-            Enum.map(branches, &%{id: &1.id, name: &1.name, organization_id: org})
-
-          _ ->
-            []
-        end
-
-      nil ->
-        staff_branches(actor)
-    end
-  end
-
-  defp staff_branches(actor) do
-    with {:ok, organizations} <- staff_organizations(actor) do
+    with {:ok, organizations} <- list_for_account(actor) do
       for org <- Enum.sort_by(organizations, & &1.id),
           {:ok, branches} <- [list_branches(actor, org.id)],
           branch <- branches,
@@ -306,12 +336,41 @@ defmodule Ritmica.Organizations do
   end
 
   defp insert_branch(actor, organization_id, attrs) do
-    with {:ok, branch} <-
-           Repo.insert(Branch.changeset(%Branch{organization_id: organization_id}, attrs)),
+    with {:ok, organization} <- lock(organization_id),
+         first? =
+           not Repo.exists?(from(b in Branch, where: b.organization_id == ^organization_id)),
+         :ok <- branch_setup_allowed(organization, first?),
+         {:ok, branch} <-
+           Repo.insert(
+             %Branch{organization_id: organization_id, default: first?}
+             |> Branch.changeset(attrs)
+             |> require_branch_address(organization)
+           ),
          {:ok, _} <- SiteAddresses.ensure_branch_path(organization_id, branch.id, branch.name),
          {:ok, _} <-
            Audit.record(actor, organization_id, "branch.created", branch.id) do
       {:ok, branch}
+    end
+  end
+
+  defp require_branch_address(changeset, %{mode: :pro, id: org}) do
+    if Ritmica.Organizations.OwnerSetup.managed?(org),
+      do: Ecto.Changeset.validate_required(changeset, :address),
+      else: changeset
+  end
+
+  defp require_branch_address(changeset, _), do: changeset
+
+  defp branch_setup_allowed(org, first?) do
+    case Repo.get(Ritmica.Organizations.OwnerSetup, org.id, prefix: "public") do
+      %{setup_step: step} when step in [:mode, :profile] ->
+        {:error, :setup_incomplete}
+
+      %{setup_step: :complete} when org.mode == :master and not first? ->
+        {:error, :mode_restricted}
+
+      _ ->
+        :ok
     end
   end
 
@@ -326,8 +385,11 @@ defmodule Ritmica.Organizations do
         )
 
       with {:ok, branch} <- Access.found(Repo.one(query, prefix: prefix)),
-           changeset = Branch.changeset(branch, attrs),
+           changeset =
+             Branch.changeset(branch, attrs)
+             |> require_branch_address(Repo.get!(Organization, organization_id, prefix: "public")),
            {:ok, branch} <- Repo.update(changeset),
+           :ok <- update_profile_path(actor, branch, attrs, prefix),
            :ok <- invalidate_branch_zone(changeset, branch),
            {:ok, _} <-
              Audit.record(actor, organization_id, "branch.updated", branch.id, nil, nil,
@@ -338,10 +400,43 @@ defmodule Ritmica.Organizations do
     end)
   end
 
+  defp update_profile_path(actor, branch, %{"path" => path} = attrs, prefix) do
+    with {:ok, _} <-
+           SiteAddresses.update_branch_path(
+             branch.organization_id,
+             branch.id,
+             path,
+             Map.get(attrs, "previous_path", :any)
+           ),
+         {:ok, _} <-
+           Audit.record(
+             actor,
+             branch.organization_id,
+             "branch.public_path_updated",
+             branch.id,
+             nil,
+             nil,
+             prefix: prefix
+           ),
+         do: :ok
+  end
+
+  defp update_profile_path(_, _, _, _), do: :ok
+
   defp branch_profile(membership, branch_id) when is_integer(branch_id) do
     from(b in Access.branches(membership),
       where: b.id == ^branch_id,
-      select_merge: %{logo_data: b.logo_data, description: b.description}
+      select_merge: %{
+        booking_visible:
+          fragment("coalesce((to_jsonb(?) ->> 'booking_visible')::boolean,true)", b),
+        media: fragment("coalesce(to_jsonb(?) -> 'media','[]'::jsonb)", b),
+        landmarks: fragment("to_jsonb(?) ->> 'landmarks'", b),
+        directions: fragment("to_jsonb(?) ->> 'directions'", b),
+        map_url: fragment("to_jsonb(?) ->> 'map_url'", b),
+        logo_data: b.logo_data,
+        description: b.description,
+        opening_hours: fragment("to_jsonb(?) -> 'opening_hours'", b)
+      }
     )
   end
 
@@ -536,21 +631,24 @@ defmodule Ritmica.Organizations do
          {:ok, _} <- SiteAddresses.reserve_permanent(actor, organization.id, host),
          {:ok, %{rows: [[1]]}} <-
            Repo.query("SELECT platform.provision_studio($1)", [organization.id]),
-         {:ok, created_branch} <-
-           Repo.insert(put_change(branch, :organization_id, organization.id),
-             prefix: OrganizationStorage.studio_prefix(organization.id)
-           ),
-         {:ok, _} <-
-           OrganizationStorage.run(organization.id, fn ->
-             SiteAddresses.ensure_branch_path(
-               organization.id,
-               created_branch.id,
-               created_branch.name
-             )
-           end),
+         :ok <- insert_initial_branch(organization, branch),
          {:ok, _} <- Audit.record(actor, organization.id, "organization.created", organization.id) do
       {:ok, organization}
     end
+  end
+
+  defp insert_initial_branch(_, nil), do: :ok
+
+  defp insert_initial_branch(org, branch) do
+    with {:ok, created} <-
+           Repo.insert(put_change(branch, :organization_id, org.id),
+             prefix: OrganizationStorage.studio_prefix(org.id)
+           ),
+         {:ok, _} <-
+           OrganizationStorage.run(org.id, fn ->
+             SiteAddresses.ensure_branch_path(org.id, created.id, created.name)
+           end),
+         do: :ok
   end
 
   defp save_blocks(organization, blocks) do

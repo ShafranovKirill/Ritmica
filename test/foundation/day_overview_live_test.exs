@@ -43,7 +43,7 @@ defmodule Ritmica.DayOverviewLiveTest do
     path = DayOverviewLive.path(s.org.id, s.branch.id)
     journal = JournalPaths.journal_path(s.org.id, s.branch.id, %{})
     assert {:ok, initial, _} = live(conn, journal)
-    assert has_element?(initial, ~s(a[aria-label="Журнал"][aria-current="page"]))
+    assert has_element?(initial, ~s(a[aria-label="Расписание"][aria-current="page"]))
 
     assert {:ok, view, _} =
              initial

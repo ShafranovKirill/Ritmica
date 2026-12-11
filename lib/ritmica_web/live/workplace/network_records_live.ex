@@ -185,6 +185,26 @@ defmodule RitmicaWeb.NetworkRecordsLive do
     NetworkWorkspace.path(assigns.org.id, assigns.kind, assigns.source, query)
   end
 
+  defp column_filter(assigns) do
+    ~H"""
+    <form phx-submit="filter" phx-change="filter">
+      <input :for={{k, v} <- @filters} :if={k != @field} type="hidden" name={k} value={v} />
+      <AdminFields.field type="search" name={@field} label={@label} value={@filters[@field]} phx-debounce="400" />
+    </form>
+    """
+  end
+
+  defp remove_filter(assigns, key) do
+    query =
+      NetworkWorkspace.record_params(
+        assigns.kind,
+        assigns.params,
+        Map.delete(assigns.filters, key)
+      )
+
+    NetworkWorkspace.path(assigns.org.id, assigns.kind, assigns.source, query)
+  end
+
   defp reset_path(assigns) do
     query = NetworkWorkspace.record_params(assigns.kind, assigns.params, %{})
     NetworkWorkspace.path(assigns.org.id, assigns.kind, assigns.source, query)

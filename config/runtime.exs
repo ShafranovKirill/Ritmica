@@ -1,5 +1,9 @@
 import Config
 
+config :ritmica,
+       :journal_windows_ui,
+       System.get_env("RITMICA_JOURNAL_WINDOWS_UI", "true") != "false"
+
 case System.get_env("RITMICA_PERMANENT_ADDRESS_MODE", "disabled") do
   "disabled" -> config :ritmica, :permanent_address_mode, :disabled
   "wildcard" -> config :ritmica, :permanent_address_mode, :wildcard

@@ -5,6 +5,24 @@ defmodule Ritmica.Catalog.BranchSettingsTest do
   alias Ritmica.{Catalog, Organizations}
   alias Ritmica.Catalog.Category
 
+  test "a legacy service form receives a field error for an incompatible category" do
+    s = studio()
+
+    {:ok, category} =
+      Catalog.create_category(s.owner.id, s.org.id, %{name: "Group", format: "group"})
+
+    attrs = %{name: "Lesson", category_id: category.id, duration_minutes: 30}
+    assert {:error, changeset} = Catalog.create_service(s.owner.id, s.org.id, attrs)
+    assert {"must match the category format", _} = changeset.errors[:service_type]
+
+    assert {:ok, _} =
+             Catalog.create_service(
+               s.owner.id,
+               s.org.id,
+               Map.merge(attrs, %{service_type: "group", capacity: 2})
+             )
+  end
+
   test "a branch orders local and network categories independently, including future categories" do
     s = studio()
     org = s.org.id

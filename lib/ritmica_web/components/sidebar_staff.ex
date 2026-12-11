@@ -66,7 +66,7 @@ defmodule RitmicaWeb.SidebarStaff do
       <StaffScheduleDialog.dialog :if={@person} person={@person} mode={@mode} day={@selected_day}
         target={@myself} trigger={@trigger} month={@month} days={@selected}
         working={@working} shifts={@shifts} breaks={@breaks} slots={@slots} range={@range}
-        online={@online} error={@error} />
+        occupied={@occupied} windows={@windows} branch={@branch} org={@org} online={@online} error={@error} />
 
     </div>
     """
@@ -152,7 +152,15 @@ defmodule RitmicaWeb.SidebarStaff do
       effective = Calendar.effective_rules(rules, day)
       month = Date.beginning_of_month(day)
       shifts = intervals(effective, :shift)
-      slots = if mode == :online, do: OnlineHours.working_minutes(a.branch, day, rules), else: []
+
+      {:ok, {windows, occupied}} =
+        Ritmica.Scheduling.Windows.schedule_impact(a.actor, a.org, a.branch.id, pid, [day])
+
+      slots =
+        if mode == :online,
+          do: OnlineHours.working_minutes(a.branch, day, rules, windows),
+          else: []
+
       configured = if mode == :online, do: OnlineHours.get(a.branch, pid, day)
 
       enabled =
@@ -167,6 +175,8 @@ defmodule RitmicaWeb.SidebarStaff do
 
       {:noreply,
        assign(socket,
+         windows: windows,
+         occupied: occupied,
          person: person,
          mode: mode,
          selected_day: day,
@@ -225,7 +235,26 @@ defmodule RitmicaWeb.SidebarStaff do
       selected = toggle(a.selected, day)
 
       if MapSet.size(selected) <= 62,
-        do: {:noreply, assign(socket, selected: selected, error: nil)},
+        do:
+          (case Ritmica.Scheduling.Windows.schedule_impact(
+                  a.actor,
+                  a.org,
+                  a.branch.id,
+                  a.person.id,
+                  selected
+                ) do
+             {:ok, {windows, occupied}} ->
+               {:noreply,
+                assign(socket,
+                  selected: selected,
+                  windows: windows,
+                  occupied: occupied,
+                  error: nil
+                )}
+
+             _ ->
+               {:noreply, assign(socket, error: gettext("Нет доступа к графику"))}
+           end),
         else: {:noreply, assign(socket, error: gettext("Выберите до 62 дней за один раз."))}
     else
       _ -> {:noreply, socket}

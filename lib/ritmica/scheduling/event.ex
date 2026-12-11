@@ -54,6 +54,26 @@ defmodule Ritmica.Scheduling.Event do
     )
   end
 
+  def group_moved(previous, booking, actor, reason \\ "group_moved") do
+    with {:ok, event} <-
+           Repo.insert(%__MODULE__{
+             organization_id: booking.organization_id,
+             booking_id: booking.id,
+             related_booking_id: booking.id,
+             actor_id: actor,
+             initiative: :staff,
+             kind: :rescheduled,
+             reason: reason,
+             change: %{
+               "previous_start" => DateTime.to_iso8601(previous.starts_at),
+               "previous_performer" => previous.terms["performer_name"],
+               "snapshot" => snapshot(booking, :confirmed)
+             }
+           }),
+         {:ok, _} <- Notifications.record(event, booking),
+         do: Analytics.record(event)
+  end
+
   def record(
         booking,
         {initiative, actor},

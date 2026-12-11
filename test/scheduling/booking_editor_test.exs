@@ -320,7 +320,7 @@ defmodule Ritmica.BookingEditorTest do
 
     {:ok, :admin} =
       Ritmica.Identity.update_role(
-        s.owner.id,
+        s.org.created_by_id,
         s.org.id,
         :admin,
         %{"visit_comment" => false},

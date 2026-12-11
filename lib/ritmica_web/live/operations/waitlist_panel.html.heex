@@ -1,0 +1,129 @@
+<div id={@id} class="admin-stack" phx-hook={@journal && "AdminForms"}>
+  <% %{org: org, branch: branch} = assigns %>
+  <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
+  <SaladUI.Button.button :if={!@data} variant="outline" class="work-button work-outline" phx-click="retry" phx-target={@myself}>{gettext("Повторить")}</SaladUI.Button.button>
+  <section :if={@data} class="admin-stack">
+    <RitmicaWeb.Disclosure.section class="work-card admin-card admin-detail" id="add-wait-entry">
+      <:title>{gettext("Добавить запрос")}</:title>
+      <RitmicaWeb.FilterBar.form id="wait-customer-search" phx-change="search" phx-submit="search" phx-target={@myself}>
+        <.field
+          name="query"
+          label={gettext("Найти клиента в филиале")}
+          type="search"
+          value={@params["q"]}
+          phx-debounce="300"
+          maxlength="160"
+        />
+      </RitmicaWeb.FilterBar.form>
+      <form
+        id="wait-entry-form"
+        novalidate
+        data-admin-editor
+        phx-submit="add-entry" phx-target={@myself}
+        class="admin-filters"
+      >
+        <input type="hidden" name="key" value={@form_key} />
+        <.field
+          type="select"
+          name="customer_id"
+          label={gettext("Клиент")}
+          options={[{gettext("Выберите клиента"), ""} | customer_options(@data.page.rows)]}
+          value={@draft["customer_id"]}
+          error={@errors["customer_id"]}
+          required
+        />
+        <.field
+          type="select"
+          name="service_id"
+          label={gettext("Услуга")}
+          options={[{gettext("Выберите услугу"), ""} | options(@data.services)]}
+          value={@draft["service_id"]}
+          error={@errors["service_id"]}
+          required
+        />
+        <.field
+          type="select"
+          name="performer_id" staff={@data.people}
+          label={gettext("Исполнитель")}
+          options={[{gettext("Любой"), ""} | options(@data.people)]}
+          value={@draft["performer_id"]}
+        />
+        <.field
+          type="date"
+          name="from_date"
+          label={gettext("С даты")}
+          value={@draft["from_date"] || today(branch)}
+          error={@errors["from_date"]}
+          required
+        />
+        <.field
+          type="date"
+          name="to_date"
+          label={gettext("По дату")}
+          value={@draft["to_date"] || Date.add(today(branch), 7)}
+          error={@errors["to_date"]}
+          required
+        />
+        <SaladUI.Button.button class="work-button work-primary">{gettext("Добавить")}</SaladUI.Button.button>
+      </form>
+    </RitmicaWeb.Disclosure.section>
+    <.live_component
+      :if={@data.entry}
+      module={Availability}
+      id={"wait-entry-#{org.id}-#{branch.id}-#{@data.entry.id}"}
+      actor={@actor}
+      work_token={@work_token}
+      params={@params}
+      waitlist_target={@myself}
+      data={@data}
+    />
+    <p :if={@data.entries == []} class="work-card work-empty">
+      {gettext("В листе ожидания пока нет запросов.")}
+    </p>
+    <SaladUI.Card.card :if={@data.entries != []} class="work-card ops-table">
+      <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="waitlist-rows" rows={@data.entries}
+        orders={[{"customer", gettext("По имени клиента"), &String.downcase(&1.customer)}, {"service", gettext("По услуге"), &String.downcase(&1.service)}, {"date", gettext("По дате"), &Date.to_gregorian_days(&1.from_date)}]}>
+        <RitmicaWeb.DataTable.table>
+          <SaladUI.Table.table_header>
+            <SaladUI.Table.table_row>
+              <SaladUI.Table.table_head>{gettext("Клиент")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head>{gettext("Услуга")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head>{gettext("Исполнитель")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head>{gettext("Период")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head>{gettext("Состояние")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head></SaladUI.Table.table_head>
+            </SaladUI.Table.table_row>
+          </SaladUI.Table.table_header>
+          <SaladUI.Table.table_body>
+            <SaladUI.Table.table_row :for={entry <- page_rows}>
+              <SaladUI.Table.table_cell>
+                <.link
+                  navigate={OperationsLive.path(org.id, :clients, branch.id, %{"client" => entry.customer_id})}
+                  class="work-inline-link"
+                >
+                  {entry.customer}
+                </.link>
+              </SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell><RitmicaWeb.TableLinks.entity kind={:service} org={org} branch={branch.id} id={entry.service_id} label={entry.service} /></SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell><RitmicaWeb.TableLinks.entity kind={:staff} org={org} branch={branch.id} id={entry.performer_id} label={entry.performer || gettext("Любой")} /></SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell>{entry.from_date} — {entry.to_date}</SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell>
+                {if delivery = @data.deliveries[entry.id],
+                  do: state(delivery.status),
+                  else: gettext("Ожидает подбора")}
+              </SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell>
+                <.link
+                  patch={panel_path(assigns, Map.put(@params, "entry", to_string(entry.id)))}
+                  class="work-inline-link"
+                >
+                  {gettext("Подобрать время")}
+                </.link>
+              </SaladUI.Table.table_cell>
+            </SaladUI.Table.table_row>
+          </SaladUI.Table.table_body>
+        </RitmicaWeb.DataTable.table>
+      </.live_component>
+    </SaladUI.Card.card>
+  </section>
+</div>

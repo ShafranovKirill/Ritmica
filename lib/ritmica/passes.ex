@@ -99,7 +99,19 @@ defmodule Ritmica.Passes do
 
     targets = attrs[:branch_ids]
 
-    if (is_nil(targets) or (is_list(targets) and Enum.all?(targets, &is_integer/1))) and
+    type_id = attrs[:benefit_type_id]
+
+    valid_type =
+      is_nil(type_id) or
+        (is_integer(type_id) and
+           Repo.exists?(
+             from(t in Ritmica.BenefitTypes.Type,
+               where: t.organization_id == ^org and t.id == ^type_id and t.kind == :pass
+             )
+           ))
+
+    if valid_type and
+         (is_nil(targets) or (is_list(targets) and Enum.all?(targets, &is_integer/1))) and
          is_boolean(late) and is_boolean(no_show) and
          (is_nil(renewal) or (is_integer(renewal) and renewal > 0)) and
          (is_nil(expiry) or match?(%DateTime{}, expiry)) and
@@ -118,6 +130,7 @@ defmodule Ritmica.Passes do
          "no_show_restore" => no_show,
          "expires_at" => expiry && DateTime.to_iso8601(expiry)
        }
+       |> Map.merge(if type_id, do: %{"benefit_type_id" => type_id}, else: %{})
        |> Map.merge(if targets, do: %{"branch_ids" => targets}, else: %{})
        |> Map.merge(if renewal, do: %{"renewed_from_id" => renewal}, else: %{})}
     else
@@ -153,6 +166,7 @@ defmodule Ritmica.Passes do
              customer_id: customer,
              actor_id: actor,
              attempt_id: attempt,
+             benefit_type_id: terms["benefit_type_id"],
              service_id: terms["service_id"],
              renewed_from_id: attempt && PassRenewals.confirmed_link(org, customer, terms),
              branch_ids: terms["branch_ids"],
@@ -173,7 +187,12 @@ defmodule Ritmica.Passes do
 
     with {:ok, pass} <- lock_pass(first.organization_id, id),
          branch <- selling_branch(pass),
-         true <- Enum.all?(bookings, &eligible?(pass, branch, &1)),
+         true <-
+           Enum.all?(bookings, fn booking ->
+             booking.terms["active_pass_only"] != true and
+               (is_nil(booking.terms["payment_modes"]) or "pass" in booking.terms["payment_modes"]) and
+               eligible?(pass, branch, booking)
+           end),
          true <- pass.available >= visits,
          {:ok, pass} <- Repo.update(change(pass, available: pass.available - visits)) do
       Enum.reduce_while(bookings, :ok, fn booking, :ok ->
@@ -205,8 +224,11 @@ defmodule Ritmica.Passes do
 
   @doc false
   def candidates(booking) do
+    ids = booking.terms["pass_type_ids"] || []
+
     Repo.all(
       from(p in Pass,
+        where: ^(ids == []) or fragment("(to_jsonb(?) ->> 'benefit_type_id')::bigint", p) in ^ids,
         join: c in Customer,
         on: c.organization_id == p.organization_id and c.id == p.customer_id,
         where:
@@ -226,7 +248,22 @@ defmodule Ritmica.Passes do
   def public_candidates(org, customer, selections) do
     visits = Enum.sum_by(selections, &Map.get(&1, :seats, 1))
 
-    for {pass, branch} <-
+    ids = Enum.map(selections, & &1.service_id)
+
+    services =
+      from(s in Service, where: s.organization_id == ^org and s.id in ^ids)
+      |> Service.with_terms()
+      |> Repo.all()
+      |> Map.new(fn s ->
+        {s.id,
+         %{
+           allowed:
+             not s.active_pass_only and (is_nil(s.payment_modes) or "pass" in s.payment_modes),
+           types: Service.allowed_pass_types(s)
+         }}
+      end)
+
+    for {pass, branch, type} <-
           Repo.all(
             from(p in Pass,
               join: c in Customer,
@@ -235,15 +272,23 @@ defmodule Ritmica.Passes do
                 p.organization_id == ^org and p.customer_id == ^customer and
                   p.available >= ^visits,
               order_by: p.id,
-              select: {p, c.branch_id}
+              select: {p, c.branch_id, fragment("(to_jsonb(?) ->> 'benefit_type_id')::bigint", p)}
             )
           ),
-        Enum.all?(selections, &eligible?(pass, branch, Map.put(&1, :customer_id, customer))),
+        Enum.all?(selections, fn selection ->
+          policy = services[selection.service_id]
+
+          not is_nil(policy) and policy.allowed and (policy.types == [] or type in policy.types) and
+            eligible?(pass, branch, Map.put(selection, :customer_id, customer))
+        end),
         do: Map.take(pass, [:id, :available, :expires_at])
   end
 
   defp eligible?(pass, branch, booking) do
-    allowed_branch?(pass, branch, booking.branch_id) and pass.customer_id == booking.customer_id and
+    types = (Map.get(booking, :terms) || %{})["pass_type_ids"] || []
+
+    (types == [] or pass.benefit_type_id in types) and
+      allowed_branch?(pass, branch, booking.branch_id) and pass.customer_id == booking.customer_id and
       pass.service_id in [nil, booking.service_id] and
       (is_nil(pass.expires_at) or DateTime.compare(pass.expires_at, booking.starts_at) == :gt)
   end
@@ -266,6 +311,9 @@ defmodule Ritmica.Passes do
       Repo.one(
         from(p in Pass,
           where: p.id == ^id and p.organization_id == ^org,
+          select_merge: %{
+            benefit_type_id: fragment("(to_jsonb(?) ->> 'benefit_type_id')::bigint", p)
+          },
           lock: "FOR NO KEY UPDATE"
         )
       )
@@ -276,6 +324,25 @@ defmodule Ritmica.Passes do
     do: Worker.enqueue(:visit, visit.id, booking.organization_id, scheduled_at: booking.ends_at)
 
   def covered?(booking_id), do: Repo.exists?(from(v in Visit, where: v.booking_id == ^booking_id))
+
+  def retime_group_visit(booking) do
+    case Repo.get_by(Visit, booking_id: booking.id) do
+      nil ->
+        :ok
+
+      %Visit{status: :reserved} = visit ->
+        with {:ok, pass} <- lock_pass(visit.organization_id, visit.pass_id),
+             true <- eligible?(pass, selling_branch(pass), booking),
+             {:ok, _} <- schedule(visit, booking) do
+          :ok
+        else
+          _ -> {:error, :pass_unavailable}
+        end
+
+      _ ->
+        {:error, :pass_unavailable}
+    end
+  end
 
   def move(original, replacement) do
     case Repo.get_by(Visit, booking_id: original.id) do

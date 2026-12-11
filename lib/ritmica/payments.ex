@@ -38,9 +38,17 @@ defmodule Ritmica.Payments do
 
   @doc false
   def hold(organization_id, bookings) do
-    if Enum.all?(bookings, &(&1.price_minor == 0)),
-      do: {:ok, false},
-      else: hold_priced(organization_id, bookings)
+    online =
+      Enum.filter(
+        bookings,
+        &(is_nil(&1.terms["payment_modes"]) or "online" in &1.terms["payment_modes"])
+      )
+
+    cond do
+      online == [] or Enum.all?(bookings, &(&1.price_minor == 0)) -> {:ok, false}
+      length(online) == length(bookings) -> hold_priced(organization_id, bookings)
+      true -> {:error, :mixed_payment_requirements}
+    end
   end
 
   defp hold_priced(organization_id, bookings) do
@@ -174,6 +182,13 @@ defmodule Ritmica.Payments do
                    bookings,
                    &(&1.status in [:confirmed, :completed] and not &1.payment_hold)
                  ),
+               true <-
+                 Enum.all?(bookings, fn b ->
+                   modes = b.terms["payment_modes"]
+
+                   is_nil(modes) or
+                     if(kind == :cash, do: "onsite" in modes, else: "online" in modes)
+                 end),
                :ok <- no_charge(bookings),
                {:ok, attempt} <-
                  new_attempt(
@@ -332,6 +347,56 @@ defmodule Ritmica.Payments do
       false -> {:error, :invalid_payment_total}
       error -> error
     end
+  end
+
+  @doc false
+  def record_certificate_payment(%Ritmica.Payments.Certificate{id: id, organization_id: org}) do
+    with true <- Repo.in_transaction?() and Repo.organization_id() == org,
+         %{policy: %{"issuance" => "sell"}} = card <-
+           Repo.one(
+             from(c in Ritmica.Payments.Certificate,
+               where: c.id == ^id and c.organization_id == ^org,
+               lock: "FOR UPDATE"
+             )
+           ) do
+      existing =
+        Repo.one(
+          from(a in Attempt,
+            where:
+              a.organization_id == ^org and a.kind == :cash and
+                fragment(
+                  "? @> ?",
+                  a.package_terms,
+                  type(^%{"certificate_id" => id, "product" => "certificate"}, :map)
+                )
+          )
+        )
+
+      if existing, do: {:ok, existing}, else: insert_certificate_payment(card)
+    else
+      _ -> {:error, :invalid_certificate_sale}
+    end
+  end
+
+  defp insert_certificate_payment(card) do
+    terms = %{
+      "product" => "certificate",
+      "certificate_id" => card.id,
+      "branch_id" => card.account_branch_id
+    }
+
+    with {:ok, attempt} <-
+           insert_attempt(
+             card.organization_id,
+             card.customer_id,
+             :cash,
+             nil,
+             card.actor_id,
+             card.nominal_minor,
+             card.currency,
+             terms
+           ),
+         do: Settlement.succeed(attempt)
   end
 
   defp insert_attempt(org, customer, kind, store, actor, amount, currency, terms) do

@@ -5,6 +5,14 @@ export function slotWallTime(date) {
   return `${date.getFullYear()}-${part(date.getMonth()+1)}-${part(date.getDate())}T${part(date.getHours())}:${part(date.getMinutes())}:00`;
 }
 
+export function branchOpenAt(data, starts) {
+  const hours = data.openingHours;
+  const weekday = new Date(starts.slice(0, 10) + "T12:00:00Z").getUTCDay() || 7;
+  const clock = starts.slice(11, 16);
+  const day = hours[weekday];
+  return day.enabled === "true" && day.from <= clock && clock < day.to;
+}
+
 export function freeWindowAt(data, staff, starts) {
   const minutes = Number(starts.slice(11, 13)) * 60 + Number(starts.slice(14, 16));
   if (minutes % data.step !== 0) return null;
@@ -22,6 +30,22 @@ export class JournalSlotPicker {
     el.addEventListener("pointerdown", event => {
       this.press = event.isPrimary && event.button === 0 && !event.target.closest(nonSlotTarget)
         ? {x: event.clientX, y: event.clientY} : null;
+    }, {capture: true, signal});
+    el.addEventListener("pointerup", event => {
+      const press = this.press;
+      if (!press || !this.getData().windowsMode || !this.getData().editWindows ||
+          Math.abs(event.clientY - press.y) <= 5) return;
+      this.press = null;
+      const first = getSlot(press.x, press.y);
+      const last = getSlot(event.clientX, event.clientY);
+      if (!first?.resource || first.resource.id !== last?.resource?.id || first.allDay || last.allDay) return;
+      const [start, end] = [first.date, last.date].sort((a, b) => a - b);
+      if (slotWallTime(start).slice(0, 10) !== slotWallTime(end).slice(0, 10)) return;
+      if (![start, end].every(date => branchOpenAt(this.getData(), slotWallTime(date)))) return;
+      const finish = new Date(end);
+      finish.setMinutes(finish.getMinutes() + this.getData().step);
+      this.openEditor({starts: slotWallTime(start), finish: slotWallTime(finish),
+        staff_id: String(first.resource.id), kind: "window"});
     }, {capture: true, signal});
     // Wait for the completed click. The gesture that opens the popover can also
     // dismiss it if it opens in EventCalendar's pointerup callback.
@@ -45,6 +69,10 @@ export class JournalSlotPicker {
   }
 
   showMenu(staff, starts, anchor, point, choices = []) {
+    if (this.getData().windowsMode) {
+      if (this.getData().editWindows && branchOpenAt(this.getData(), starts)) this.openEditor({starts, staff_id: String(staff), kind: "window"});
+      return;
+    }
     const interval = freeWindowAt(this.getData(), staff, starts);
     if (!interval) return;
     this.close();

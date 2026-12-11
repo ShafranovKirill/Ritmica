@@ -1,10 +1,14 @@
-<div id={@id} class="admin-stack service-editor" phx-hook="ServiceEditor">
+<div id={@id} class="admin-stack service-editor" phx-hook="ServiceEditor" data-sections={@data.org[:managed_schedule] && "true"}>
+  <% target_branch = @data[:branch] || Enum.find_value(@data.staff, fn row -> if row.offer && @service && row.offer.service_id == @service.id, do: row.branch end) %>
+  <.link :if={RitmicaWeb.JournalPaths.windows_enabled?() && @service && @service.service_type == "group" && target_branch} class="work-inline-link"
+    navigate={RitmicaWeb.JournalPaths.journal_path(@data.org.id,target_branch.id,%{"mode"=>"windows","window"=>"1","kind"=>"group","group_service"=>to_string(@service.id)})}>{gettext("Перейти в окна")}</.link>
   <% tabs = [
     {"main", gettext("Основные")},
     {"online", gettext("Онлайн-запись")},
     {"extra", gettext("Расширенные настройки")}
   ] %>
-  <div class="work-tabs service-tabs" role="tablist" aria-label={gettext("Настройки услуги")}>
+  <RitmicaWeb.AdminFields.section_nav :if={@data.org[:managed_schedule]} sections={for {key,title} <- tabs, do: {@id <> "-" <> key, title, section_error?(key, @errors)}} />
+  <div :if={!@data.org[:managed_schedule]} class="work-tabs service-tabs" role="tablist" aria-label={gettext("Настройки услуги")}>
     <SaladUI.Button.button
       :for={{key, title} <- tabs}
       id={@id <> "-tab-" <> key}
@@ -22,10 +26,11 @@
   <section
     id={@id <> "-main"}
     class="admin-stack"
-    role="tabpanel"
+    role={if @data.org[:managed_schedule], do: "region", else: "tabpanel"} tabindex="-1"
     data-panel="main"
     aria-labelledby={@id <> "-tab-main"}
   >
+    <h3 :if={@data.org[:managed_schedule]} id={@id <> "-tab-main"}>{gettext("Основные")}</h3>
     <div class="service-field-grid service-identity">
       <.field
         name="name"
@@ -172,6 +177,22 @@
         error={@errors["buffer_after_minutes"]}
       />
     </div>
+    <RitmicaWeb.Disclosure.section :if={@v["service_type"] != "group"} id={@id <> "-booking-policy"} open={!!@errors["booking_policy"]}>
+      <:title>{gettext("Когда можно записаться")}</:title>
+      <p class="work-hint">{gettext("Длительность определяет, сколько времени займёт визит. Оставьте поля ниже пустыми, чтобы использовать правила филиала.")}</p>
+      <div class="service-field-grid">
+        <div :for={{key, label, min, hint} <- [
+          {"booking_step_minutes", gettext("Шаг, мин"), 1, gettext("Интервал между предложенными началами визита.")},
+          {"booking_horizon_days", gettext("Горизонт, дни"), 0, gettext("На сколько дней вперёд открывается запись.")},
+          {"booking_notice_minutes", gettext("Минимальный срок, мин"), 0, gettext("Сколько времени должно оставаться до начала визита.")}
+        ]}>
+          <.field name={"booking_policy[#{key}]"} id={@id <> "-" <> key} label={label}
+            value={(@v["booking_policy"] || %{})[key]} type="number" min={min} hint_id={@id <> "-hint-" <> key} />
+          <small class="work-hint" id={@id <> "-hint-" <> key}>{hint}</small>
+        </div>
+      </div>
+      <p :if={@errors["booking_policy"]} role="alert">{gettext("Проверьте шаг, горизонт и минимальный срок.")}</p>
+    </RitmicaWeb.Disclosure.section>
     <RitmicaWeb.StudioLive.AssignmentEditor.service_branches
       :if={@data.action == :network_services && @data.branches != []}
       branches={@data.branches}
@@ -194,35 +215,32 @@
   <section
     id={@id <> "-online"}
     class="admin-stack"
-    role="tabpanel"
+    role={if @data.org[:managed_schedule], do: "region", else: "tabpanel"} tabindex="-1"
     data-panel="online"
     aria-labelledby={@id <> "-tab-online"}
-    hidden
+    hidden={!@data.org[:managed_schedule]}
   >
-    <div class="work-field">
-      <span>{gettext("Фото услуги")}</span>
-      <div
-        id={@id <> "-photo"}
-        phx-update="ignore"
-        phx-hook="ImageAttachment"
-        data-photo-editor
-        data-drop={gettext("Перетащите фото сюда")}
-        data-saved={gettext("Фото загружено")}
-        data-formats={gettext("PNG, JPEG или WebP, до 500 КБ")}
-        data-kib={gettext("КБ")}
-        data-invalid={gettext("Выберите изображение PNG, JPEG или WebP до 500 КБ.")}
-        data-reading={gettext("Обработка фото…")}
-        data-choose={gettext("Выбрать файл")}
-        data-replace={gettext("Заменить")}
-        data-remove={gettext("Удалить фото")}
-      >
-        <input type="hidden" name="photo_data" value={@v["photo_data"]} />
-        <div data-surface></div>
-      </div>
-      <RitmicaWeb.WorkplaceControls.field_error :if={@errors["photo_data"]}>
-        {@errors["photo_data"]}
-      </RitmicaWeb.WorkplaceControls.field_error>
+    <h3 :if={@data.org[:managed_schedule]} id={@id <> "-tab-online"}>{gettext("Онлайн-запись")}</h3>
+    <.field name="preparation" label={gettext("Что взять с собой")} type="textarea" value={@v["preparation"]} error={@errors["preparation"]} />
+    <RitmicaWeb.AdminFields.schedule_palette id={@id <> "-color"} sample={@v["name"]} value={@v["schedule_color"]} error={@errors["schedule_color"]} />
+    <fieldset><legend>{gettext("Способы оплаты")}</legend>
+      <input type="hidden" name="payment_modes[]" value="" />
+      <SaladUI.Label.label :for={{mode,label} <- [{"onsite",gettext("На месте")},{"online",gettext("Онлайн")},{"pass",gettext("Посещением абонемента")}]} class="service-toggle"
+        :if={mode == "onsite" || (mode == "online" && :payments in @data.org.enabled_blocks) || (mode == "pass" && :passes_and_gift_cards in @data.org.enabled_blocks)}>
+        <RitmicaWeb.WorkplaceControls.checkbox name="payment_modes[]" value={mode} checked={mode in (@v["payment_modes"] || ["onsite"])} />{label}
+      </SaladUI.Label.label>
+      <p :if={@errors["payment_modes"]} role="alert">{@errors["payment_modes"]}</p>
+    </fieldset>
+    <div :if={:passes_and_gift_cards in @data.org.enabled_blocks} class="admin-stack">
+      <.toggle switch name="active_pass_only" label={gettext("Только с действующим абонементом, без списания")} checked={@v["active_pass_only"]} />
+      <fieldset :if={(@data[:pass_types] || []) != [] && (enabled?(@v["active_pass_only"]) || "pass" in (@v["payment_modes"] || []))}>
+        <legend>{gettext("Допустимые абонементы")}</legend><input type="hidden" name="pass_type_ids[]" value="" />
+        <SaladUI.Label.label :for={type <- @data.pass_types} class="service-toggle">
+          <RitmicaWeb.WorkplaceControls.checkbox name="pass_type_ids[]" value={to_string(type.id)} checked={to_string(type.id) in Enum.map(@v["pass_type_ids"] || [], &to_string/1)} />{type.name}
+        </SaladUI.Label.label>
+      </fieldset>
     </div>
+    <RitmicaWeb.PhotoGallery.gallery id={@id <> "-gallery"} name="gallery" photos={(@service && @service.gallery) || []} error={@errors["gallery"]} />
     <.field
       name="public_name"
       label={gettext("Название для онлайн-записи")}
@@ -277,11 +295,12 @@
   <section
     id={@id <> "-extra"}
     class="admin-stack"
-    role="tabpanel"
+    role={if @data.org[:managed_schedule], do: "region", else: "tabpanel"} tabindex="-1"
     data-panel="extra"
     aria-labelledby={@id <> "-tab-extra"}
-    hidden
+    hidden={!@data.org[:managed_schedule]}
   >
+    <h3 :if={@data.org[:managed_schedule]} id={@id <> "-tab-extra"}>{gettext("Расширенные настройки")}</h3>
     <.field
       name="receipt_name"
       label={gettext("Название в чеке")}

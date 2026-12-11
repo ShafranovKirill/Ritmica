@@ -17,6 +17,8 @@ defmodule RitmicaWeb.OperationsLive.Availability do
     {:ok,
      assign(socket,
        purpose: "staff",
+       modal: false,
+       source_filters: nil,
        filters: %{},
        draft: %{},
        notice: nil,
@@ -31,14 +33,21 @@ defmodule RitmicaWeb.OperationsLive.Availability do
   @impl true
   def update(%{params: params, data: data} = assigns, socket) do
     socket = assign(socket, assigns)
+
+    socket =
+      if socket.assigns.modal,
+        do: assign_new(socket, :picker, fn -> service_picker(assigns) end),
+        else: socket
+
     filters = window_filters(params)
 
     socket =
       case data.section do
-        :windows when filters != socket.assigns.filters ->
+        :windows when filters != socket.assigns.source_filters ->
           socket
           |> assign(
             filters: filters,
+            source_filters: filters,
             slots: [],
             searched?: false,
             selection: [],
@@ -62,6 +71,28 @@ defmodule RitmicaWeb.OperationsLive.Availability do
     if authenticated?(socket),
       do: {:noreply, command(event, params, socket)},
       else: {:noreply, redirect(socket, to: "/admin/sign-in")}
+  end
+
+  defp service_picker(%{actor: actor, data: data}) do
+    categories =
+      case Ritmica.Catalog.branch_categories(actor, data.org.id, data.branch.id) do
+        {:ok, rows} -> rows
+        _ -> []
+      end
+
+    category_ids = MapSet.new(categories, & &1.id)
+
+    items =
+      for service <- data.services do
+        %{
+          id: service.id,
+          name: service.name,
+          category_id:
+            if(MapSet.member?(category_ids, service.category_id), do: service.category_id)
+        }
+      end
+
+    %{categories: categories, items: items}
   end
 
   defp window_filters(%{"section" => "windows"} = params) do
@@ -115,6 +146,22 @@ defmodule RitmicaWeb.OperationsLive.Availability do
     end
   end
 
+  defp command("window-draft", attrs, socket) do
+    draft = Map.take(attrs, ~w(day service_id service_query performer_id))
+    socket = assign(socket, draft: draft)
+
+    if window_filters(%{
+         "section" => "windows",
+         "day" => draft["day"],
+         "service" => draft["service_id"],
+         "performer" => draft["performer_id"]
+       }) == socket.assigns.filters do
+      socket
+    else
+      assign(socket, slots: [], selection: [], post: nil, searched?: false, notice: nil)
+    end
+  end
+
   defp command("find-windows", attrs, %{assigns: %{data: %{section: :windows} = data}} = socket) do
     with {:ok, day} <- date(attrs["day"]),
          service when is_integer(service) <- id(attrs["service_id"]) do
@@ -122,8 +169,8 @@ defmodule RitmicaWeb.OperationsLive.Availability do
       performer = id(attrs["performer_id"])
       params = if performer, do: Map.put(params, "performer", performer), else: params
 
-      if params == socket.assigns.filters do
-        search_windows(socket, params)
+      if socket.assigns.modal || params == socket.assigns.filters do
+        search_windows(assign(socket, filters: params), params)
       else
         params = OperationsLive.keep_journal(params, socket.assigns.params)
         push_patch(socket, to: OperationsLive.path(data.org.id, :windows, data.branch.id, params))
@@ -142,7 +189,10 @@ defmodule RitmicaWeb.OperationsLive.Availability do
       %{performer_id: performer, starts_at: time} ->
         case Waitlist.invite_sms(actor, org.id, entry.id, performer, time) do
           {:ok, _} ->
-            send(self(), {:waitlist_delivery_changed, org.id, socket.assigns.data.branch.id})
+            send_update(RitmicaWeb.WaitlistPanel,
+              id: "waitlist-#{org.id}-#{socket.assigns.data.branch.id}"
+            )
+
             assign(socket, notice: gettext("Приглашение поставлено в очередь."))
 
           error ->

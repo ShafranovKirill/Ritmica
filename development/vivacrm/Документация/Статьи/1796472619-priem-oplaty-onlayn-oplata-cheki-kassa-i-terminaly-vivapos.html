@@ -1,0 +1,361 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><style>body{max-width:54rem;margin:2rem auto;font:18px/1.5 system-ui}img{max-width:100%;height:auto}</style><h1>Приём оплаты: онлайн-оплата, чеки, касса и терминалы vivaPOS</h1><a href="https://help.vivacrm.ru/hc/userhelp/articles/1796472619-priem-oplaty-onlayn-oplata-cheki-kassa-i-terminaly-vivapos">Источник VivaCRM</a><div class="prose dark:prose-invert max-w-none break-words prose-headings:font-620 prose-p:font-420 prose-li:font-420 prose-blockquote:font-420 prose-td:font-420 prose-a:text-n-portal prose-a:no-underline hover:prose-a:underline [&amp;_li&gt;p]:m-0 [&amp;_.tableWrapper]:overflow-x-auto [&amp;_.tableWrapper]:mb-4 [&amp;_.tableWrapper]:rounded-lg [&amp;_.tableWrapper]:border [&amp;_.tableWrapper]:border-solid [&amp;_.tableWrapper]:border-n-weak [&amp;_table]:!my-0 [&amp;_table]:!min-w-full [&amp;_table]:!border-separate [&amp;_table]:!border-spacing-0 [&amp;_th]:!bg-n-slate-2 [&amp;_th]:!text-n-slate-12 [&amp;_th]:!font-semibold [&amp;_th]:!text-start [&amp;_th]:!px-3 [&amp;_th]:!py-2 [&amp;_th]:!border-0 [&amp;_th]:!border-b [&amp;_th]:!border-solid [&amp;_th]:!border-n-weak [&amp;_td]:!text-n-slate-11 [&amp;_td]:!align-top [&amp;_td]:!text-start [&amp;_td]:!px-3 [&amp;_td]:!py-2 [&amp;_td]:!border-0 [&amp;_td]:!border-b [&amp;_td]:!border-solid [&amp;_td]:!border-n-weak [&amp;_th:not(:last-child)]:!border-e [&amp;_td:not(:last-child)]:!border-e [&amp;_tr:last-child_td]:!border-b-0" id="cw-article-content">
+<p>vivaCRM принимает оплату двумя путями: <strong>онлайн</strong> — картой в виджете, приложении или по ссылке, и <strong>офлайн</strong> — на ресепшене картой, по СБП или наличными. К каждому пути подключается своя касса, которая печатает чек.</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Путь</th>
+<th>Что принимает деньги</th>
+<th>Что печатает чек</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Онлайн</td>
+<td>Терминал интернет-эквайринга банка</td>
+<td>Облачная онлайн-касса или касса банка</td>
+</tr>
+<tr>
+<td>Офлайн</td>
+<td>POS-терминал в локации через vivaPOS</td>
+<td>Касса (ККМ) в локации через vivaPOS</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Всё настраивается отдельно для каждой организации (юрлица или ИП). Изменения сохраняются сразу, отдельной кнопки «Сохранить» нет.</p>
+</div>
+</div>
+<p><strong>Порядок настройки:</strong></p>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>ИНН вносится в <span class="article-param">Управление</span> → <span class="article-param">Компании</span>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Добавьте терминал интернет-эквайринга и онлайн-кассу.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Подключите кассу и терминал через vivaPOS.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Общие настройки чеков, налоги и Честный знак.</p>
+</div>
+</div>
+<h2>Вкладка «Приём оплаты»</h2>
+<div class="article-cards"><div class="article-card"><div class="article-card__body"><p>Меню <span class="article-param">Управление</span> → <span class="article-param">Основные настройки</span> → <span class="article-param">Приём оплаты</span>.</p>
+</div></div><div class="article-card"><div class="article-card__body"><p>У какой-то организации ещё не включены ни платежи, ни чеки.</p>
+</div></div></div>
+<p><img alt="Вкладка «Приём оплаты» и блок vivaPOS" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/9bc1dc08-a7bb-451b-8958-143c0b0f577c"/></p>
+<ol>
+<li>
+<p>Вкладка <span class="article-param">Приём оплаты</span>.</p>
+</li>
+<li>
+<p>Блок <span class="article-param">vivaPOS</span> с подключёнными компьютерами.</p>
+</li>
+</ol>
+<p>На вкладке сверху вниз:</p>
+<ul>
+<li>
+<p><span class="article-param">vivaPOS</span> — компьютеры с программой для кассы и терминала и их статус <span class="article-param">Работает</span> или <span class="article-param">Не работает</span>.</p>
+</li>
+<li>
+<p><span class="article-param">Статьи прихода и расхода</span> и <span class="article-param">Причины отмены записи</span>.</p>
+</li>
+<li>
+<p><span class="article-param">Платёжные правила</span> и <span class="article-param">Депозит</span> — общие для всех организаций.</p>
+</li>
+<li>
+<p><span class="article-param">Приём оплаты и фискализация по организациям</span> — карточка на каждую организацию.</p>
+</li>
+</ul>
+<p>Под названием карточки видно, что включено: <span class="article-param">Платежи</span> онлайн и офлайн, <span class="article-param">Чеки</span> онлайн и офлайн. Зелёная галочка — работает, красный крестик — выключено. Нажмите на карточку, чтобы её раскрыть.</p>
+<p><img alt="Карточки организаций" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/cff07225-97ba-4735-84a9-9271a0474d04"/></p>
+<ol>
+<li>
+<p>Раздел организаций.</p>
+</li>
+<li>
+<p>Карточка организации.</p>
+</li>
+<li>
+<p>Что включено.</p>
+</li>
+</ol>
+<p>Внутри новой организации всё выключено: два переключателя, <span class="article-param">Онлайн-платежи (интернет-эквайринг)</span> и <span class="article-param">Офлайн-платежи (карты и наличные)</span>, стоят в положении «выкл». Остальные настройки появятся, когда вы их включите.</p>
+<p><img alt="Организация, у которой всё выключено" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/4895b8be-26fb-4386-ba4d-26dfd912d7e0"/></p>
+<h2>Онлайн-оплата и онлайн-чеки</h2>
+<p>Онлайн-оплата нужна, чтобы клиенты платили картой в виджете, мобильном приложении и по ссылке на оплату.</p>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Заранее заключите договор интернет-эквайринга с банком и получите данные терминала в его личном кабинете.</p>
+</div>
+</div>
+<p><img alt="Онлайн-платежи: терминал и онлайн-касса" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/fa609f77-ab00-4c71-b167-757da689ae60"/></p>
+<ol>
+<li>
+<p><span class="article-param">Онлайн-платежи (интернет-эквайринг)</span>.</p>
+</li>
+<li>
+<p><span class="article-param">Терминал интернет-эквайринга</span>.</p>
+</li>
+<li>
+<p><strong>Добавить терминал</strong>.</p>
+</li>
+<li>
+<p><span class="article-param">Печатать ОФД-чеки</span>.</p>
+</li>
+<li>
+<p><span class="article-param">Подключение онлайн-кассы</span> — кто печатает чеки.</p>
+</li>
+<li>
+<p><span class="article-param">Онлайн-касса</span>.</p>
+</li>
+</ol>
+<h3>Терминал интернет-эквайринга</h3>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В карточке организации включите <span class="article-param">Онлайн-платежи (интернет-эквайринг)</span>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В строке <span class="article-param">Терминал интернет-эквайринга</span> выберите терминал из списка. Если его ещё нет, нажмите <strong>Добавить терминал</strong>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В окне «Создание нового интернет-эквайринга» выберите <span class="article-param">Платёжный сервис</span>: <span class="article-param">Тинькофф</span>, <span class="article-param">Tipz</span>, <span class="article-param">Альфа</span>, <span class="article-param">ЮKassa</span>, <span class="article-param">Точка</span>, <span class="article-param">Life Pay</span>, <span class="article-param">Uzum</span> или <span class="article-param">СДМ Банк</span>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Впишите имя терминала и данные из кабинета банка. Набор полей зависит от банка: для Т-Банка это идентификатор терминала (Terminal Key) и пароль.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В поле <span class="article-param">Для каких локаций?</span> оставьте <span class="article-param">Все</span> или выберите нужные и нажмите <strong>Создать</strong>.</p>
+</div>
+</div>
+<p><img alt="Окно нового терминала и список платёжных сервисов" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/eda76b60-cca9-4872-a298-e6d95d6fabea"/></p>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Способы оплаты (карты, СБП, платёжные системы) включаются в личном кабинете банка, а не в vivaCRM. Данные сохранённого терминала можно открыть кнопкой <strong>Посмотреть / изменить</strong>.</p>
+</div>
+</div>
+<h3>Онлайн-чеки</h3>
+<p>По закону на каждую онлайн-оплату нужен чек. Включите <span class="article-param">Печатать ОФД-чеки</span> и выберите, кто их формирует, в поле <span class="article-param">Подключение онлайн-кассы</span>:</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Вариант</th>
+<th>Когда выбирать</th>
+<th>Что заполнить</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>От банка интернет-эквайринга</td>
+<td>Ваш банк сам печатает чеки: ЮKassa, Т-Банк, Uzum или Альфа</td>
+<td>Ничего — чеки идут через терминал эквайринга</td>
+</tr>
+<tr>
+<td>От другого поставщика</td>
+<td>У вас облачная касса АТОЛ, Бизнес касса или CloudKassir</td>
+<td>Онлайн-кассу и методы оплаты</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><img alt="Варианты подключения онлайн-кассы" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/a29fb8c9-30d0-494f-b80c-55213a3dd136"/></p>
+<p>Для варианта <span class="article-param">От другого поставщика</span>:</p>
+<ol>
+<li>
+<p>В <span class="article-param">Методы оплаты для онлайн-кассы</span> оставьте <span class="article-param">Онлайн платежи</span>.</p>
+</li>
+<li>
+<p>В строке <span class="article-param">Онлайн-касса</span> выберите кассу или нажмите <strong>Добавить кассу</strong>.</p>
+</li>
+<li>
+<p>В окне «Подключение новой онлайн-кассы» выберите сервис, впишите имя кассы, версию ФФД, логин и пароль из кабинета сервиса и нажмите <strong>Создать кассу</strong>.</p>
+</li>
+</ol>
+<p><img alt="Окно новой онлайн-кассы и список сервисов" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/2513878b-29e1-4459-80f5-9eaaf961a261"/></p>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Система налогообложения в чеках берётся из настроек налогов организации и должна совпадать с регистрацией кассы — см. статью «СНО, НДС и Честный знак» в конце.</p>
+</div>
+</div>
+<h2>Офлайн: касса и терминал через vivaPOS</h2>
+<p>На ресепшене касса и терминал работают через программу <strong>vivaPOS</strong> на кассовом компьютере или на смарт-терминале Эвотор. Сначала установите и привяжите vivaPOS по статье «vivaPOS и маркировка» — после этого компьютер появится в блоке <span class="article-param">vivaPOS</span> со статусом <span class="article-param">Работает</span>.</p>
+<h3>Касса (ККМ)</h3>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В карточке организации включите <span class="article-param">Офлайн-платежи (карты и наличные)</span>, затем <span class="article-param">Кассы (ККМ)</span>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Выберите локацию и в строке <span class="article-param">Доступные кассы</span> — компьютер с vivaPOS. Поиск устройств идёт сам, на это нужно несколько секунд. Если кассу включили позже, нажмите <strong>Обновить список</strong>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Найденные кассы показаны в группе <span class="article-param">Найдены на компьютере</span>. Включите переключатель <span class="article-param">Подключить</span> — касса перейдёт в группу <span class="article-param">Работают в этой локации</span> со статусом <span class="article-param">Работает</span>. Название меняется карандашом.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>В <span class="article-param">Методы оплаты для офлайн-кассы</span> выберите, что пробивает касса: обычно <span class="article-param">По карте</span> и <span class="article-param">Наличные</span>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p><span class="article-param">Место расчётов для чека зачёта аванса</span> — адрес или название локации для чека, который печатается после посещения.</p>
+</div>
+</div>
+<p><img alt="Офлайн-платежи и подключённая касса" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/81571b3b-ee6b-4312-b2fc-ad1793312e85"/></p>
+<ol>
+<li>
+<p><span class="article-param">Офлайн-платежи (карты и наличные)</span>.</p>
+</li>
+<li>
+<p><span class="article-param">Кассы (ККМ)</span>.</p>
+</li>
+<li>
+<p>Подключённая касса в локации.</p>
+</li>
+</ol>
+<h3>Терминалы оплаты</h3>
+<p>Ниже, в блоке <span class="article-param">Терминалы оплаты</span>, тем же способом выберите локацию и компьютер и подключите POS-терминал. Он списывает деньги с карты и принимает СБП, а чек печатает касса.</p>
+<p><img alt="Методы оплаты кассы и терминалы оплаты" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/ad8a5c0f-3f8f-4269-b44b-ccb858a249ce"/></p>
+<ol>
+<li>
+<p><span class="article-param">Методы оплаты для офлайн-кассы</span>.</p>
+</li>
+<li>
+<p><span class="article-param">Терминалы оплаты</span>.</p>
+</li>
+</ol>
+<div class="article-callout article-callout--tip" data-callout-type="tip">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Устройство «3 в 1», например смарт-терминал Эвотор, появится и среди касс, и среди терминалов — подключите его в обоих блоках.</p>
+</div>
+</div>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Касса и терминал работают, пока запущена vivaPOS. Если программа закрыта, в блоке <span class="article-param">vivaPOS</span> будет статус <span class="article-param">Не работает</span> и подсказка, как её запустить.</p>
+</div>
+</div>
+<h2>Общие настройки чеков</h2>
+<p>Блок <span class="article-param">Общие настройки чеков</span> действует на все чеки организации — онлайн и офлайн.</p>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>Настройка</th>
+<th>Что делает</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Авансовый чек, затем чек-платёж</td>
+<td>После покупки печатается авансовый чек, после посещения — чек зачёта аванса</td>
+</tr>
+<tr>
+<td>Фиксированный кассир в онлайн-чеках</td>
+<td>Выключено — кассир в чеке тот, кто оформил продажу. Включено — во всех онлайн-чеках заданное имя</td>
+</tr>
+<tr>
+<td>Префикс к названию товара при онлайн-записи</td>
+<td>Слово перед названием в чеке, например «Тренировка»</td>
+</tr>
+<tr>
+<td>Место расчётов для онлайн-кассы</td>
+<td>Адрес сайта, где клиент платит. Рекомендуем указать ваш сайт</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><img alt="Общие настройки чеков" src="https://2a54f57b-f328-4b00-8f83-049bef127c91.selstorage.ru/9353c054-8fa8-4918-b49a-f1011736ecc1"/></p>
+<ol>
+<li>
+<p><span class="article-param">Авансовый чек, затем чек-платёж</span>.</p>
+</li>
+<li>
+<p><span class="article-param">Фиксированный кассир в онлайн-чеках</span>.</p>
+</li>
+<li>
+<p><span class="article-param">Префикс к названию товара при онлайн-записи</span>.</p>
+</li>
+<li>
+<p><span class="article-param">Место расчётов для онлайн-кассы</span>.</p>
+</li>
+</ol>
+<p>Ниже в том же блоке — система налогообложения и ставка НДС по типам продуктов и особые условия, а ещё ниже — блок маркировки. Они подробно разобраны в статье «СНО, НДС и Честный знак».</p>
+<h2>Платёжные правила и депозит</h2>
+<p>Эти настройки общие для всех организаций и стоят на вкладке выше карточек.</p>
+<div class="article-columns"><div class="article-column"><p><strong>Платёжные правила</strong></p>
+<ul>
+<li>
+<p><span class="article-param">Срок жизни счёта на оплату</span> — через сколько минут неоплаченный счёт отменяется сам, а занятое место освобождается.</p>
+</li>
+<li>
+<p><span class="article-param">Комиссия с продажи</span> и <span class="article-param">Комиссия с возврата</span> — сумма, которая удерживается при оформлении продажи или возврата.</p>
+</li>
+</ul>
+</div><div class="article-column"><p><strong>Депозит</strong></p>
+<ul>
+<li>
+<p><span class="article-param">Название в чеке</span> — как пополнение депозита называется в чеке, по умолчанию «Пополнение депозита».</p>
+</li>
+<li>
+<p><span class="article-param">Клиенты могут пополнять сами</span> — клиент выбирает сумму в виджете или приложении и платит картой онлайн. После включения появятся минимальная и максимальная сумма пополнения.</p>
+</li>
+</ul>
+</div></div>
+<div class="article-callout article-callout--danger" data-callout-type="danger">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Если у организации включены онлайн-чеки, задайте ей налогообложение для строки <span class="article-param">Депозит</span> — иначе оплата пополнения не пройдёт.</p>
+</div>
+</div>
+<h2>Частые вопросы</h2>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Красный «!» на вкладке «Приём оплаты»</span></summary>
+<div class="article-collapse__content"><p>Найдите организацию с красными крестиками и включите ей платежи.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Клиент не видит оплату картой в виджете</span></summary>
+<div class="article-collapse__content"><p>Проверьте, что включены онлайн-платежи и выбран терминал интернет-эквайринга, а его локации включают нужную.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Оплата прошла, а чека нет</span></summary>
+<div class="article-collapse__content"><p>Проверьте <span class="article-param">Печатать ОФД-чеки</span> и данные онлайн-кассы в <strong>Посмотреть / изменить</strong>.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Не видно кассу в «Доступные кассы»</span></summary>
+<div class="article-collapse__content"><p>Запустите vivaPOS, проверьте кабель и нажмите <strong>Обновить список</strong>.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Компьютер в блоке vivaPOS «Не работает»</span></summary>
+<div class="article-collapse__content"><p>Запустите vivaPOS и нажмите <strong>Проверить соединение</strong>.</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Касса отклоняет чек из-за налогообложения</span></summary>
+<div class="article-collapse__content"><p>Сверьте СНО в таблице налогов с регистрацией кассы.</p>
+</div>
+</details>
+<h2>Что дальше</h2>
+</div>

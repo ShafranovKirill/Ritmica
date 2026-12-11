@@ -34,11 +34,23 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
 
       {:ok,
        Map.merge(catalog, %{
+         pass_types: pass_types(actor, org, nil, params),
          assignments: assignments,
          staff: staff,
          filtered: filtered,
          location: location && location.id
        })}
+    end
+  end
+
+  defp pass_types(actor, org, branch, params) do
+    if params["add_service"] == "1" or not is_nil(params["service"]) do
+      case Ritmica.BenefitTypes.list(actor, org, branch) do
+        {:ok, types} -> Enum.filter(types, &(&1.kind == :pass))
+        _ -> []
+      end
+    else
+      []
     end
   end
 
@@ -86,6 +98,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
          {:ok, offerings} <- Catalog.list_offerings(actor, org, branch.id) do
       {:ok,
        Map.merge(filter(services, categories, params), %{
+         pass_types: pass_types(actor, org, branch.id, params),
          local_services: Enum.filter(services, &(&1.owner_branch_id == branch.id)),
          performers: performers,
          staff: ServiceEditor.staff_rows(branch, performers, offerings, id(params["service"])),
@@ -172,7 +185,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
       actor,
       org,
       category,
-      Map.take(params, ["name"]),
+      Map.take(params, ["name", "format", "color", "internal_description"]),
       Ritmica.Catalog.BranchScope.form_ids(params),
       params["revision"]
     )
@@ -258,7 +271,13 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
 
   defp persist_service(actor, org, service, %{"category_id" => "new"} = params, data) do
     Repo.transact(fn ->
-      case save_category(actor, org, nil, %{"name" => params["category_name"]}, data) do
+      case save_category(
+             actor,
+             org,
+             nil,
+             %{"name" => params["category_name"], "format" => params["service_type"]},
+             data
+           ) do
         {:ok, category} ->
           persist_service(actor, org, service, Map.put(params, "category_id", category.id), data)
 

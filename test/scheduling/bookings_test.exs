@@ -224,6 +224,8 @@ defmodule Ritmica.BookingsTest do
     assert later.id == blocked.id and later.performer_id == new.id
     assert Repo.get!(Session, previous.id).performer_id == p.id
     assert %Booking{session_id: session_id, status: :confirmed} = Repo.get!(Booking, participant)
+    assert Repo.get!(Booking, participant).terms["performer_id"] == new.id
+    assert Repo.get!(Booking, participant).terms["performer_name"] == new.name
     assert session_id == to_change.id
 
     assert {:ok, [%{id: same_id, performer_id: performer_id}]} =
@@ -526,7 +528,13 @@ defmodule Ritmica.BookingsTest do
     {:ok, _} = Catalog.link_performer_account(s.owner.id, s.org.id, mine.id, actor.id)
 
     {:ok, :admin} =
-      Ritmica.Identity.update_role(s.owner.id, s.org.id, :admin, %{"data_scope" => "own"}, :any)
+      Ritmica.Identity.update_role(
+        s.org.created_by_id,
+        s.org.id,
+        :admin,
+        %{"data_scope" => "own"},
+        :any
+      )
 
     {:ok, _} = Customers.update(s.owner.id, s.org.id, s.customer.id, %{performer_id: mine.id})
     for_user = selection(s, moment(s, ~T[10:00:00]), mine)

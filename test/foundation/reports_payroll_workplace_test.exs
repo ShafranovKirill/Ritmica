@@ -75,7 +75,13 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert html =~ "привязать ваш аккаунт к карточке сотрудника"
 
     assert {:ok, :performer} =
-             Identity.update_role(s.owner.id, org, :performer, %{"personal_stats" => false}, :any)
+             Identity.update_role(
+               s.org.created_by_id,
+               org,
+               :performer,
+               %{"personal_stats" => false},
+               :any
+             )
 
     refute has_element?(view, "#personal-statistics")
     assert has_element?(view, "[role=alert]", "Раздел или филиал недоступен")
@@ -103,7 +109,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert has_element?(view, "#report-results")
 
     policy = %{"data_scope" => "own", "personal_stats" => true, "journal" => false}
-    assert {:ok, :admin} = Identity.update_role(s.owner.id, org, :admin, policy, :any)
+    assert {:ok, :admin} = Identity.update_role(s.org.created_by_id, org, :admin, policy, :any)
     refute has_element?(view, "#report-results")
     assert has_element?(view, "[role=alert]", "Раздел или филиал недоступен")
 
@@ -119,13 +125,19 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert has_element?(own, "#work-branch-menu a[href='#{schedule}']")
 
     stats_only = Map.put(policy, "schedule", false)
-    assert {:ok, :admin} = Identity.update_role(s.owner.id, org, :admin, stats_only, :any)
+
+    assert {:ok, :admin} =
+             Identity.update_role(s.org.created_by_id, org, :admin, stats_only, :any)
+
     personal = ReportsLive.path(org, :personal_stats, branch)
     assert {:error, {:redirect, %{to: ^personal}}} = live(conn, "/admin")
     assert has_element?(own, "#work-branch-menu a[href='#{personal}']")
 
     no_sections = Map.merge(stats_only, %{"personal_stats" => false, "customers" => false})
-    assert {:ok, :admin} = Identity.update_role(s.owner.id, org, :admin, no_sections, :any)
+
+    assert {:ok, :admin} =
+             Identity.update_role(s.org.created_by_id, org, :admin, no_sections, :any)
+
     picker = "/admin/organizations/#{org}"
     assert {:error, {:redirect, %{to: ^picker}}} = live(conn, "/admin")
     assert {:ok, _, html} = live(conn, picker)
@@ -183,7 +195,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
              ~s|#work-sidebar-nav .work-nav-disclosure[aria-label="Аналитика"] a[href="#{branch_path}"]|
            )
 
-    assert has_element?(
+    refute has_element?(
              report,
              ~s|#work-sidebar-nav .work-nav-disclosure[aria-label="Расчёт зарплат"] a[href="#{payroll_path}"]|
            )
@@ -197,6 +209,8 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     refute has_element?(report, ~s(main nav[aria-label="Аналитика"]))
     refute render(report) =~ "Отчёты и зарплаты"
 
+    refute has_element?(report, "#report-filters [data-field-name=branch]")
+    assert has_element?(report, "#report-services tbody tr")
     assert render(element(report, "#report-revenue tbody")) =~ "3 000 ₽"
     assert render(element(report, "#report-revenue tbody")) =~ "1 500 ₽"
     assert render(element(report, ".report-metrics")) =~ "8,3 %"
@@ -378,6 +392,14 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert has_element?(denied, "[role=alert]", "Раздел или филиал недоступен")
     refute has_element?(denied, "#report-staff")
 
+    for section <- [:payroll_rules, :payroll_calculation, :payroll_history] do
+      {:ok, hidden, _} = live(conn, ReportsLive.path(org, section, branch))
+      assert has_element?(hidden, "[role=alert]")
+      refute has_element?(hidden, "#payroll-add-rule, #payroll-calculation, #payroll-history")
+    end
+
+    Application.put_env(:ritmica, :payroll_workspace_enabled, true)
+    on_exit(fn -> Application.delete_env(:ritmica, :payroll_workspace_enabled) end)
     assert {:ok, rules, _} = live(conn, ReportsLive.path(org, :payroll_rules, branch))
     render_click(element(rules, "#payroll-add-rule"))
 

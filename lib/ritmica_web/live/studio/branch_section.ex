@@ -6,7 +6,7 @@ defmodule RitmicaWeb.StudioLive.BranchSection do
   import RitmicaWeb.StudioLive.Editor, only: [editor: 1, value: 3]
 
   import RitmicaWeb.AdminFields, only: [field: 1]
-  alias Ritmica.{Organizations, Publication, SiteAddresses}
+  alias Ritmica.{Organizations, SiteAddresses}
   alias Ritmica.Organizations.Branch
 
   embed_templates("branch_section.html")
@@ -18,16 +18,36 @@ defmodule RitmicaWeb.StudioLive.BranchSection do
   attr(:mode, :atom, required: true)
   def section(assigns), do: branch_section(assigns)
 
-  defp save_branch(actor, org, branch, params) do
-    attrs = Map.take(params, ~w(name address time_zone logo_data phone description))
+  @profile_fields ~w(name address time_zone logo_data phone description opening_hours booking_visible landmarks directions map_url media)
 
-    if branch,
-      do: Organizations.update_branch(actor, org, branch.id, attrs),
-      else: Organizations.create_branch(actor, org, attrs)
+  defp profile_attrs(params),
+    do: params |> RitmicaWeb.PhotoGallery.decode("media") |> Map.take(@profile_fields)
+
+  defp create_branch(actor, org, params),
+    do: Organizations.create_branch(actor, org, profile_attrs(params))
+
+  defp save_profile(actor, org, branch, current_path, params) do
+    attrs = profile_attrs(params)
+
+    attrs =
+      if Map.has_key?(params, "path") && params["path"] != current_path,
+        do: Map.merge(attrs, %{"path" => params["path"], "previous_path" => current_path}),
+        else: attrs
+
+    Organizations.update_branch(actor, org, branch.id, attrs)
   end
 
-  defp save_branch_path(actor, org, branch, params) do
-    Publication.update_branch_path(actor, org, branch.id, params["path"])
+  defp validate_profile(branch, params) do
+    profile = Branch.changeset(branch, params)
+
+    if Map.has_key?(params, "path") do
+      Enum.reduce(SiteAddresses.branch_path_changeset(params["path"]).errors, profile, fn
+        {field, {message, opts}}, changeset ->
+          Ecto.Changeset.add_error(changeset, field, message, opts)
+      end)
+    else
+      profile
+    end
   end
 
   defp branch_path(data, branch_id) do

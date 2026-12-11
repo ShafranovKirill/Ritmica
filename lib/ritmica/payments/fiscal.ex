@@ -29,11 +29,11 @@ defmodule Ritmica.Payments.Fiscal do
 
     rows =
       if shares == [],
-        do: [{"Пакет посещений", attempt.amount_minor}],
+        do: [{sale_name(attempt), attempt.amount_minor}],
         else: rows(shares)
 
-    mode = if attempt.kind == :cash, do: "full_payment", else: "full_prepayment"
-    kind = if attempt.kind == :cash, do: :settlement, else: :advance
+    mode = payment_mode(attempt)
+    kind = if mode == "full_payment", do: :settlement, else: :advance
     create(attempt, nil, nil, kind, rows, mode)
   end
 
@@ -71,12 +71,19 @@ defmodule Ritmica.Payments.Fiscal do
         share = Repo.get!(Share, refund.share_id)
         [{name(Repo.get!(Booking, share.booking_id)), refund.amount_minor}]
       else
-        if shares == [], do: [{"Пакет посещений", refund.amount_minor}], else: rows(shares)
+        if shares == [], do: [{sale_name(attempt), refund.amount_minor}], else: rows(shares)
       end
 
-    mode = if attempt.kind == :cash, do: "full_payment", else: "full_prepayment"
+    mode = payment_mode(attempt)
     create(attempt, refund, nil, :refund, rows, mode)
   end
+
+  defp sale_name(%{package_terms: %{"product" => "certificate"}}), do: "Подарочный сертификат"
+  defp sale_name(_), do: "Пакет посещений"
+
+  defp payment_mode(%{package_terms: %{"product" => "certificate"}}), do: "advance"
+  defp payment_mode(%{kind: :cash}), do: "full_payment"
+  defp payment_mode(_), do: "full_prepayment"
 
   defp rows(shares),
     do: Enum.map(shares, &{name(Repo.get!(Booking, &1.booking_id)), &1.amount_minor})
@@ -126,7 +133,19 @@ defmodule Ritmica.Payments.Fiscal do
         }
         |> Map.merge(link)
       else
-        %{"mode" => "manual", "currency" => attempt.currency}
+        case attempt.package_terms do
+          %{"product" => "certificate", "certificate_id" => id} ->
+            %{
+              "mode" => "manual",
+              "currency" => attempt.currency,
+              "certificate_id" => id,
+              "description" => sale_name(attempt),
+              "payment_mode" => mode
+            }
+
+          _ ->
+            %{"mode" => "manual", "currency" => attempt.currency}
+        end
       end
 
     with {:ok, receipt} <-

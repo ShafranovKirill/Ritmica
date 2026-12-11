@@ -1,0 +1,234 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><style>body{max-width:54rem;margin:2rem auto;font:18px/1.5 system-ui}img{max-width:100%;height:auto}</style><h1>Зарплатный модуль</h1><a href="https://help.vivacrm.ru/hc/userhelp/articles/1782885838-zarplatnyy-modul">Источник VivaCRM</a><div class="prose dark:prose-invert max-w-none break-words prose-headings:font-620 prose-p:font-420 prose-li:font-420 prose-blockquote:font-420 prose-td:font-420 prose-a:text-n-portal prose-a:no-underline hover:prose-a:underline [&amp;_li&gt;p]:m-0 [&amp;_.tableWrapper]:overflow-x-auto [&amp;_.tableWrapper]:mb-4 [&amp;_.tableWrapper]:rounded-lg [&amp;_.tableWrapper]:border [&amp;_.tableWrapper]:border-solid [&amp;_.tableWrapper]:border-n-weak [&amp;_table]:!my-0 [&amp;_table]:!min-w-full [&amp;_table]:!border-separate [&amp;_table]:!border-spacing-0 [&amp;_th]:!bg-n-slate-2 [&amp;_th]:!text-n-slate-12 [&amp;_th]:!font-semibold [&amp;_th]:!text-start [&amp;_th]:!px-3 [&amp;_th]:!py-2 [&amp;_th]:!border-0 [&amp;_th]:!border-b [&amp;_th]:!border-solid [&amp;_th]:!border-n-weak [&amp;_td]:!text-n-slate-11 [&amp;_td]:!align-top [&amp;_td]:!text-start [&amp;_td]:!px-3 [&amp;_td]:!py-2 [&amp;_td]:!border-0 [&amp;_td]:!border-b [&amp;_td]:!border-solid [&amp;_td]:!border-n-weak [&amp;_th:not(:last-child)]:!border-e [&amp;_td:not(:last-child)]:!border-e [&amp;_tr:last-child_td]:!border-b-0" id="cw-article-content">
+<p>Настройка шаблонов, базовой оплаты, бонусов/штрафов и отчёта по зарплатам.</p>
+<p>Адрес размещения: vivaVision → Ещё → Зарплатный модуль (<a href="https://vision.vivacrm.ru/salary">https://vision.vivacrm.ru/salary</a>)</p>
+<p><img alt="" src="https://helpdesk.vivacrm.ru/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBd2g2QWc9PSIsImV4cCI6bnVsbCwicHVyIjoiYmxvYl9pZCJ9fQ==--1e9f00bb0da7e182a6baa5edfdd5bcf200080f4f/image"/></p>
+<h3><strong>Что здесь настраивается</strong></h3>
+<ul>
+<li>
+<p><strong>Шаблон зарплаты</strong> — набор правил расчёта.</p>
+</li>
+<li>
+<p><strong>Базовая оплата</strong> — основная часть зарплаты.</p>
+</li>
+<li>
+<p><strong>Модификаторы</strong> — бонусы и штрафы.</p>
+</li>
+<li>
+<p><strong>Назначение</strong> — привязка шаблона к должности или сотруднику.</p>
+</li>
+</ul>
+<div class="article-callout article-callout--tip" data-callout-type="tip">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Платформа уже создана, и модуль реализован так, что вы можете накладывать друг на друга неограниченное количество базовых ставок, а также бонусов и штрафов</p>
+<p>Вы гибко настраиваете базовую ставку: в зависимости от типа услуги, от способа оплаты, от того, это первое посещение или первое использование услуги. Всё это можно разнести по категориям и грейдам — как для услуг, так и для тренеров</p>
+</div>
+</div>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">привет</span></summary>
+<div class="article-collapse__content"><p>тестщшрощшг</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">tyftyft</span></summary>
+<div class="article-collapse__content"><p>iytfit</p>
+</div>
+</details>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">uyguiygiyg</span></summary>
+<div class="article-collapse__content"><p>7676676</p>
+</div>
+</details>
+<div class="article-code"><div class="article-code__bar"><span class="article-code__title"></span><button aria-label="Copy" class="article-code__copy" data-code-copy="" type="button"><svg fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="14"><rect height="13" rx="2" width="13" x="9" y="9"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></button></div><pre class="article-code__pre"><code>&lt;div class="flex items-center gap-4"&gt;&lt;span class="text-xs font-medium transition-all duration-300 text-n-slate-11"&gt;Сохранено&lt;/span&gt;&lt;div class="flex items-center gap-2"&gt;&lt;button class="inline-flex items-center min-w-0 gap-2 transition-all duration-100 ease-out border-0 rounded-lg outline-1 outline disabled:opacity-50 bg-n-button-color dark:hover:enabled:bg-n-solid-2 dark:focus-visible:bg-n-solid-2 hover:enabled:bg-n-alpha-2 focus-visible:bg-n-alpha-2 text-n-slate-12 outline-n-container h-8 px-3 text-sm active:enabled:scale-[0.97] justify-center"&gt;&lt;!----&gt;&lt;!----&gt;&lt;span class="min-w-0 truncate"&gt;Предпросмотр&lt;/span&gt;&lt;/button&gt;&lt;div class="has-[button:not(:disabled):active]:scale-[0.98] transition-transform duration-150 ease-out flex items-center"&gt;&lt;button class="ltr:rounded-r-none rtl:rounded-l-none inline-flex items-center min-w-0 gap-2 transition-all duration-100 ease-out border-0 rounded-lg outline-1 outline disabled:opacity-50 bg-n-brand text-white hover:enabled:brightness-110 focus-visible:brightness-110 outline-transparent h-8 px-3 text-sm  justify-center" disabled=""&gt;&lt;!----&gt;&lt;!----&gt;&lt;span class="min-w-0 truncate"&gt;Опубликовано&lt;/span&gt;&lt;/button&gt;&lt;div class="relative"&gt;&lt;div&gt;&lt;button class="ltr:rounded-l-none rtl:rounded-r-none inline-flex items-center min-w-0 gap-2 transition-all duration-100 ease-out border-0 rounded-lg outline-1 outline disabled:opacity-50 bg-n-brand text-white hover:enabled:brightness-110 focus-visible:brightness-110 outline-transparent h-8 w-8 p-0 text-sm  justify-center"&gt;&lt;span class="i-lucide-chevron-down flex-shrink-0"&gt;&lt;/span&gt;&lt;!----&gt;&lt;!----&gt;&lt;/button&gt;&lt;!----&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;
+</code></pre></div>
+<h3><strong>Быстрый сценарий настройки</strong></h3>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><h3>Создайте шаблон</h3>
+<p>Задайте название. Выберите категории услуг</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><h3>Добавьте базовую оплату</h3>
+<p>Обычно это один базовый тариф. Например: процент или фикс</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><h3><strong>Добавьте модификаторы (по желанию)</strong></h3>
+<p>Сделайте 1–2 бонуса сначала. Дальше усложняйте схему.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><h3><strong>Назначьте шаблон</strong></h3>
+<p>Привяжите к должности. Или назначьте персонально сотруднику.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><h3><strong>Проверьте расчёт в отчёте</strong></h3>
+<p>Откройте отчёт по зарплатам. Нажмите <strong>Пересчитать ЗП</strong>, если меняли правила.</p>
+<p>Начните с простого: 1 базовое правило + 1–2 модификатора.</p>
+</div>
+</div>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th>щшощшо</th>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>щшошщшо</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3><strong>Типы базовой оплаты</strong></h3>
+<p><img alt="" src="https://helpdesk.vivacrm.ru/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBd3Q2QWc9PSIsImV4cCI6bnVsbCwicHVyIjoiYmxvYl9pZCJ9fQ==--983dbf836b925990851599df7bc31d1f06088801/image"/></p>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">По записям</span></summary>
+<div class="article-collapse__content"><p>Позволяет начислять зарплату за каждую запись. Она может считаться как фиксированно, так и процентно. А также в зависимости от метода оплаты: абонемент / разовая услуга. Также вы можете выбирать как действует это правило: только для первого посещения, только для первой покупки услуги.</p>
+</div>
+</details>
+<p><strong>По записям</strong></p>
+<div class="article-tabs" data-article-tabs="">
+<div class="article-tabs__nav" role="tablist"><button class="article-tabs__tab is-active" data-tab-index="0" type="button">Первая</button><button class="article-tabs__tab" data-tab-index="1" type="button">Вкладка 2</button></div>
+<div class="article-tabs__panel" data-tab-panel="0"><p>вторая</p>
+</div><div class="article-tabs__panel" data-tab-panel="1" hidden=""><p>гнпгнп</p>
+<p>шгнпшпнг</p>
+</div>
+</div>
+<div class="tableWrapper"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>Фикс в месяц</strong></p>
+<p><strong>За рабочий день</strong></p>
+<p><strong>За каждый рабочий час</strong></p>
+<p>/</p>
+<p>Позволяет начислять зарплату за каждую запись. Она может считаться как фиксированно, так и процентно. А также в зависимости от метода оплаты: абонемент / разовая услуга. Также вы можете выбирать как действует это правило: только для первого посещения, только для первой покупки услуги.</p>
+<h3><strong>Если выбран режим "Фиксированная ставка", то у вас появятся дополнительные возможности:</strong></h3>
+<p><img alt="" src="https://helpdesk.vivacrm.ru/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBd3A2QWc9PSIsImV4cCI6bnVsbCwicHVyIjoiYmxvYl9pZCJ9fQ==--00f263271121d85e94fbf03e6270b1cc86534b11/image"/></p>
+<h4><strong>Оплата за каждого гостя</strong></h4>
+<p>Включите, если ставка должна умножаться на гостей в записи.</p>
+<ul>
+<li>
+<p>Включено: 175 ₽ × 6 гостей = 1 050 ₽.</p>
+</li>
+<li>
+<p>Выключено: одна ставка на запись.</p>
+</li>
+</ul>
+<h4><strong>Только за тех, кто пришёл на запись</strong></h4>
+<p>Включите, если ставка должна рассчитываться только за фактически дошедших гостей</p>
+<h4><strong>Ставка за 1 час</strong></h4>
+<p><img alt="" src="https://helpdesk.vivacrm.ru/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBd3g2QWc9PSIsImV4cCI6bnVsbCwicHVyIjoiYmxvYl9pZCJ9fQ==--118dcbc5e7d9a081e4edf17dc729abb28e944575/image"/></p>
+<p>Включите, если ставка должна считаться за каждый час. То есть запись длительностью 1 час 23 минуты, будет считаться как 2 часа. При активации у вас также появится дополнительная функция: "Рассчитывать динамически".</p>
+<p>Если включить рассчитывать динамически, то 1 час 23 минуты рассчитается с точностью до минуты исходя из фиксированной ставки (фикс ставка / 60 минут = стоимость 1 минуты). Если не включить ставку за 1 час, то не важно какая будет длительность записи — исполнитель получит ровно эту сумму за запись.</p>
+<h3><strong>Разделение ставки если несколько исполнителей</strong></h3>
+<p><img alt="" src="https://helpdesk.vivacrm.ru/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBd2w2QWc9PSIsImV4cCI6bnVsbCwicHVyIjoiYmxvYl9pZCJ9fQ==--7457068bc84c9088e8b271f9e6ecf5e6eb1976c1/image"/></p>
+<p><br/>
+Этот функционал доступен, если вы выбираете расчет зарплаты по типу «Фиксированная ставка»</p>
+<p>В этом блоке вы настраиваете правила для записей, где есть два и более исполнителей:</p>
+<ul>
+<li>
+<p>Если выбрать «Разделить поровну», указанная ставка поделится между всеми исполнителями в равных долях</p>
+</li>
+<li>
+<p>Если выбрать «Каждый получает равные ставки согласно этому шаблону», каждый исполнитель в записи получит полную указанную ставку</p>
+</li>
+<li>
+<p>Если выбрать «Особые условия», вы сможете задать, какую ставку получает каждый исполнитель в зависимости от его должности и грейда. Для этого можно использовать как процент от указанной ставки, так и фиксированную сумму</p>
+</li>
+</ul>
+<h4><strong>Метод оплаты</strong></h4>
+<p>Можно ограничить правило по тому, чем клиент оплатил запись.</p>
+<ul>
+<li>
+<p>Варианты:</p>
+</li>
+<li>
+<p><strong>Любой метод оплаты</strong></p>
+</li>
+<li>
+<p><strong>Оплата абонементом</strong></p>
+</li>
+<li>
+<p><strong>Оплата услугой</strong></p>
+</li>
+</ul>
+<h3><strong>Модификаторы (бонусы и штрафы)</strong></h3>
+<p>Один тип можно настроить как бонус или как штраф.</p>
+<ul>
+<li></li>
+<li></li>
+<li></li>
+<li></li>
+</ul>
+<h3><strong>Приоритет шаблонов</strong></h3>
+<ul>
+<li>
+<p>Персональный шаблон (назначен сотруднику) важнее общего.</p>
+</li>
+<li>
+<p>Если персональный покрывает категории услуг, общий для них не применяется.</p>
+</li>
+<li>
+<p>Фиксированная базовая ставка из персонального не дублируется из общего.</p>
+</li>
+<li>
+<p>Модификаторы могут суммироваться из всех назначенных шаблонов.</p>
+</li>
+<li></li>
+<li></li>
+<li></li>
+<li></li>
+<li></li>
+<li></li>
+<li></li>
+<li></li>
+<li></li>
+<li></li>
+<li></li>
+<li></li>
+<li></li>
+<li></li>
+<li></li>
+<li></li>
+<li></li>
+<li></li>
+<li></li>
+<li></li>
+<li></li>
+<li></li>
+<li></li>
+<li></li>
+<li></li>
+</ul>
+<h3><strong>Частые вопросы</strong></h3>
+<ul>
+<li></li>
+<li></li>
+<li></li>
+</ul>
+<h3></h3>
+</div>

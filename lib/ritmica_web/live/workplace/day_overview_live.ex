@@ -104,13 +104,11 @@ defmodule RitmicaWeb.DayOverviewLive do
   end
 
   defp visible(org) do
-    sections = OperationsLive.sections(org)
-
     [:metrics, :visits, :groups, :waitlist]
     |> Enum.filter(fn
       key when key in [:metrics, :visits] -> true
       :groups -> GroupsLive.enabled?(org)
-      section -> Keyword.has_key?(sections, section)
+      :waitlist -> OperationsLive.waitlist_available?(org)
     end)
   end
 

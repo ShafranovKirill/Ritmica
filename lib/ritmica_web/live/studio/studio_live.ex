@@ -13,7 +13,10 @@ defmodule RitmicaWeb.StudioLive do
     network_promotions: "loyalty/promotions",
     network_entry: "branches",
     network_branches: "branches",
-    network_settings: "branches",
+    network_settings: :settings_index,
+    network_profile: "profile",
+    channel_site: "channels/site",
+    channel_app: "channels/app",
     network_service_categories: "services/categories",
     network_services: "services",
     network_roles: "team/roles",
@@ -26,8 +29,7 @@ defmodule RitmicaWeb.StudioLive do
       {"branches", gettext("Настройки филиала")},
       {"categories", gettext("Категории")},
       {"services", gettext("Услуги")},
-      {"schedule", gettext("Расписание")},
-      {"rules", gettext("Правила записи")}
+      {"schedule", gettext("Смены и перерывы")}
     ]
 
   def sections(%{role: :owner}), do: localized_sections()
@@ -94,6 +96,9 @@ defmodule RitmicaWeb.StudioLive do
       case socket.assigns.live_action do
         action when is_map_key(@network_sections, action) ->
           Map.put(params, "section", @network_sections[action])
+
+        :online_availability ->
+          Map.put(params, "section", "availability")
 
         :settings_index ->
           Map.put(params, "section", :settings_index)
@@ -218,6 +223,13 @@ defmodule RitmicaWeb.StudioLive do
     )
   end
 
+  defp enter(socket, %{section: "rules"} = data) do
+    push_navigate(socket,
+      to: availability_path(data.org.id, data.branch && data.branch.id),
+      replace: true
+    )
+  end
+
   defp enter(socket, data), do: assign(socket, data: data)
 
   defp load(actor, %{"org" => raw, "section" => section} = params, action) do
@@ -252,7 +264,15 @@ defmodule RitmicaWeb.StudioLive do
     end
   end
 
+  def availability_path(org, branch) do
+    "/admin/organizations/#{org}/online-booking/availability" <>
+      if(branch, do: "?branch=#{branch}", else: "")
+  end
+
   def network?(action), do: Map.has_key?(@network_sections, action)
+
+  def allowed_section?(org, "team/roles", :network_roles),
+    do: Map.get(org, :policy_admin, false)
 
   def allowed_section?(org, section, action)
       when action in [:network_services, :network_service_categories],
@@ -263,32 +283,61 @@ defmodule RitmicaWeb.StudioLive do
   def allowed_section?(org, section, action) when is_map_key(@network_sections, action),
     do: org.role == :owner and @network_sections[action] == section
 
+  def allowed_section?(org, "availability", :online_availability), do: org.role == :owner
+  def allowed_section?(org, "rules", :settings), do: org.role == :owner
   def allowed_section?(org, "team", :settings), do: org.role == :owner
 
   def allowed_section?(org, "promotions", :settings),
     do: :crm in org.enabled_blocks && Ritmica.Permissions.available?(org, :edit_branch)
 
-  def allowed_section?(org, :settings_index, _), do: sections(org) != []
+  def allowed_section?(org, :settings_index, _), do: settings_groups(org, nil) != []
   def allowed_section?(org, section, _), do: List.keymember?(sections(org), section, 0)
 
-  defp settings_groups(org) do
-    available = sections(org)
-
+  defp directory_groups(%{action: :network_settings, org: org, branch: branch}) do
     [
-      {gettext("Настройки записи"), "calendar-days",
-       ["services", "categories", "schedule", "rules"]},
-      {gettext("Мой филиал"), "building-2", ["branches"]}
+      {gettext("Моя организация"), "building-2",
+       [
+         {gettext("Настройки организации"),
+          NetworkWorkspace.path(org.id, "settings/profile", branch && branch.id)}
+       ]}
     ]
-    |> Enum.map(fn {title, icon, keys} ->
-      links = for key <- keys, {^key, label} <- available, do: {key, label}
-      {title, icon, links}
+  end
+
+  defp directory_groups(data), do: settings_groups(data.org, data.branch)
+
+  defp settings_groups(org, branch) do
+    available = sections(org)
+    branch_id = branch && branch.id
+
+    local =
+      for {title, icon, keys} <- [
+            {gettext("Мой филиал"), "building-2", ["branches"]}
+          ] do
+        links =
+          for key <- keys, {^key, label} <- available, do: {label, path(org.id, key, branch_id)}
+
+        {title, icon, links}
+      end
+
+    team =
+      for {action, label} <- [
+            {:network_team, gettext("Сотрудники")},
+            {:network_roles, gettext("Роли и права доступа")}
+          ],
+          section = Map.fetch!(@network_sections, action),
+          allowed_section?(org, section, action),
+          do: {label, NetworkWorkspace.path(org.id, section, branch_id)}
+
+    Enum.reject(local ++ [{gettext("Настройки организации"), "users-round", team}], fn {_, _,
+                                                                                        links} ->
+      links == []
     end)
-    |> Enum.reject(fn {_, _, links} -> links == [] end)
   end
 
   defp choose(items, raw, action) when is_map_key(@network_sections, action),
     do: {:ok, NetworkWorkspace.source(items, raw)}
 
+  defp choose(_items, nil, :online_availability), do: {:ok, nil}
   defp choose(items, nil, _), do: {:ok, List.first(items)}
   defp choose(items, raw, _), do: Access.found(Enum.find(items, &(&1.id == id(raw))))
 

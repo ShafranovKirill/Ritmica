@@ -218,13 +218,25 @@ defmodule Ritmica.Undo do
     case Repo.one(
            from(b in Branch,
              where: b.id == ^id and b.organization_id == ^organization_id,
-             select_merge: %{logo_data: b.logo_data, description: b.description},
+             select_merge: %{
+               logo_data: b.logo_data,
+               description: b.description,
+               opening_hours: fragment("to_jsonb(?) -> 'opening_hours'", b)
+             },
              lock: "FOR NO KEY UPDATE"
            ),
            prefix: prefix
          ) do
-      nil -> {:error, :not_found}
-      branch -> {:ok, branch_data(branch)}
+      nil ->
+        {:error, :not_found}
+
+      branch ->
+        {:ok,
+         Map.put(
+           branch_data(branch),
+           "path",
+           Ritmica.SiteAddresses.locked_branch_path(organization_id, id)
+         )}
     end
   end
 
@@ -260,6 +272,7 @@ defmodule Ritmica.Undo do
       :logo_data,
       :description,
       :default,
+      :opening_hours,
       :booking_step_minutes,
       :booking_horizon_days,
       :booking_notice_minutes,
@@ -330,7 +343,11 @@ defmodule Ritmica.Undo do
            from(b in Branch,
              where: b.id == ^id and b.organization_id == ^org,
              lock: "FOR UPDATE",
-             select_merge: %{logo_data: b.logo_data, description: b.description}
+             select_merge: %{
+               logo_data: b.logo_data,
+               description: b.description,
+               opening_hours: fragment("to_jsonb(?) -> 'opening_hours'", b)
+             }
            ),
            prefix: Ecto.get_meta(receipt, :prefix)
          ) do
@@ -350,7 +367,22 @@ defmodule Ritmica.Undo do
 
   defp same?(%{"service" => _} = current, expected), do: compare_data(current, expected)
 
-  defp same?(%Branch{} = current, expected), do: compare_data(branch_data(current), expected)
+  defp same?(%Branch{} = current, expected) do
+    actual = branch_data(current)
+
+    actual =
+      if Map.has_key?(expected, "path") do
+        Map.put(
+          actual,
+          "path",
+          Ritmica.SiteAddresses.locked_branch_path(current.organization_id, current.id)
+        )
+      else
+        actual
+      end
+
+    compare_data(actual, Map.put_new(expected, "opening_hours", nil))
+  end
 
   defp same?(%Organization{} = current, expected),
     do: compare_data(%{"name" => current.name, "revision" => Repo.revision(current)}, expected)
@@ -418,20 +450,35 @@ defmodule Ritmica.Undo do
     end
   end
 
-  defp restore(%{kind: kind, before: before}, %Branch{} = branch)
+  defp restore(%{kind: kind, before: before, after: after_data}, %Branch{} = branch)
        when kind in ["branch", "operator_branch"] do
     changes =
       before
       |> Map.take(
-        ~w(name address phone time_zone logo_data description booking_step_minutes booking_horizon_days booking_notice_minutes cancellation_notice_minutes)
+        ~w(name address phone time_zone logo_data description opening_hours booking_step_minutes booking_horizon_days booking_notice_minutes cancellation_notice_minutes)
       )
 
-    with {:ok, restored} <- branch |> Branch.changeset(changes) |> Repo.update() do
+    with :ok <- restore_branch_path(branch, before["path"], after_data["path"]),
+         {:ok, restored} <- branch |> Branch.changeset(changes) |> Repo.update() do
       if branch.time_zone != restored.time_zone,
         do: Ritmica.Scheduling.Projection.invalidate_branch(restored),
         else: :ok
 
       {:ok, restored}
+    end
+  end
+
+  defp restore_branch_path(_, path, path), do: :ok
+
+  defp restore_branch_path(branch, previous, expected) do
+    case Ritmica.SiteAddresses.update_branch_path(
+           branch.organization_id,
+           branch.id,
+           previous,
+           expected
+         ) do
+      {:ok, _} -> :ok
+      _ -> {:error, :undo_conflict}
     end
   end
 

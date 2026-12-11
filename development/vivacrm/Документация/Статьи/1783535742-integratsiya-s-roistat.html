@@ -1,0 +1,88 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><style>body{max-width:54rem;margin:2rem auto;font:18px/1.5 system-ui}img{max-width:100%;height:auto}</style><h1>Интеграция с Roistat</h1><a href="https://help.vivacrm.ru/hc/userhelp/articles/1783535742-integratsiya-s-roistat">Источник VivaCRM</a><div class="prose dark:prose-invert max-w-none break-words prose-headings:font-620 prose-p:font-420 prose-li:font-420 prose-blockquote:font-420 prose-td:font-420 prose-a:text-n-portal prose-a:no-underline hover:prose-a:underline [&amp;_li&gt;p]:m-0 [&amp;_.tableWrapper]:overflow-x-auto [&amp;_.tableWrapper]:mb-4 [&amp;_.tableWrapper]:rounded-lg [&amp;_.tableWrapper]:border [&amp;_.tableWrapper]:border-solid [&amp;_.tableWrapper]:border-n-weak [&amp;_table]:!my-0 [&amp;_table]:!min-w-full [&amp;_table]:!border-separate [&amp;_table]:!border-spacing-0 [&amp;_th]:!bg-n-slate-2 [&amp;_th]:!text-n-slate-12 [&amp;_th]:!font-semibold [&amp;_th]:!text-start [&amp;_th]:!px-3 [&amp;_th]:!py-2 [&amp;_th]:!border-0 [&amp;_th]:!border-b [&amp;_th]:!border-solid [&amp;_th]:!border-n-weak [&amp;_td]:!text-n-slate-11 [&amp;_td]:!align-top [&amp;_td]:!text-start [&amp;_td]:!px-3 [&amp;_td]:!py-2 [&amp;_td]:!border-0 [&amp;_td]:!border-b [&amp;_td]:!border-solid [&amp;_td]:!border-n-weak [&amp;_th:not(:last-child)]:!border-e [&amp;_td:not(:last-child)]:!border-e [&amp;_tr:last-child_td]:!border-b-0" id="cw-article-content">
+<p>Как настроить передачу лидов из vivaCRM в Roistat и что именно туда попадает.</p>
+<h2>Как Roistat получает лиды из системы</h2>
+<p>В Roistat попадает <strong>два типа лидов</strong>:</p>
+<div class="article-cards"><div class="article-card"><div class="article-card__body"><p>Клиентские записи, созданные через виджеты — групповой или персональный.</p>
+</div></div><div class="article-card"><div class="article-card__body"><p>Сделки, которые менеджеры создают вручную в маркетинговых воронках.</p>
+</div></div></div>
+<details class="article-collapse">
+<summary class="article-collapse__header"><span class="article-collapse__chevron"></span><span class="article-collapse__title">Как сюда попадают звонки (если подключена телефония)</span></summary>
+<div class="article-collapse__content"><p>Если у вас подключена телефония, входящие и исходящие звонки тоже создаются в виде <strong>сделок</strong>:</p>
+<ul>
+<li>
+<p>в сделке заполняется номер телефона звонящего;</p>
+</li>
+<li>
+<p>система пытается найти клиента по номеру в базе;</p>
+</li>
+<li>
+<p>вы увидите, кто принял звонок, и транскрибацию разговора.</p>
+</li>
+</ul>
+<p>Эти сделки тоже могут попадать в Roistat.</p>
+</div>
+</details>
+<div class="article-callout article-callout--info" data-callout-type="info">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>При маппинге статусов в Roistat рядом с каждым статусом виден его тип — в скобках указано <strong>«сделка»</strong> или <strong>«запись»</strong>. Так проще разнести статусы правильно; это влияет на аналитику и отчёты в Roistat.</p>
+</div>
+</div>
+<div class="article-callout article-callout--warning" data-callout-type="warning">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>Интеграция настраивается в разделе маркетинговых воронок — именно оттуда система понимает, <strong>какие</strong> сделки отправлять, <strong>какие</strong> статусы брать по умолчанию и <strong>какие</strong> правила применять при обновлениях. Без маркетингового проекта интеграция корректно не работает.</p>
+</div>
+</div>
+<h2>Настройка на стороне vivaCRM</h2>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Интеграция доступна для проектов вида <strong>«Сделки и маркетинг»</strong>. Перейдите в созданный маркетинговый проект → <span class="article-param">Настройки</span> → <span class="article-param">Интеграции</span>.</p>
+<p><img alt="" src="https://helpdesk.vivacrm.ru/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBOHlDQWc9PSIsImV4cCI6bnVsbCwicHVyIjoiYmxvYl9pZCJ9fQ==--abc0bdfafba24aaebdb5b77666e49269dd513eae/%D0%A1%D0%BD%D0%B8%D0%BC%D0%BE%D0%BA%20%D1%8D%D0%BA%D1%80%D0%B0%D0%BD%D0%B0%C2%A0%E2%80%94%202026-07-08%20%D0%B2%C2%A021.42.05.png"/></p>
+<p>Эта кнопка активирует интеграцию. После нажатия вы получите <strong>URL, логин и пароль</strong>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Сгенерируются адреса, логин и пароль для Roistat. Они понадобятся для создания интеграции в личном кабинете Roistat.</p>
+<p><img alt="" src="https://helpdesk.vivacrm.ru/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBODJDQWc9PSIsImV4cCI6bnVsbCwicHVyIjoiYmxvYl9pZCJ9fQ==--3c8aadd4e4c1968cf26d66fb2825cd9a37e44f12/%D0%A1%D0%BD%D0%B8%D0%BC%D0%BE%D0%BA%20%D1%8D%D0%BA%D1%80%D0%B0%D0%BD%D0%B0%C2%A0%E2%80%94%202026-07-08%20%D0%B2%C2%A021.42.55.png"/></p>
+<p><br/>
+<img alt="" src="https://helpdesk.vivacrm.ru/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBODZDQWc9PSIsImV4cCI6bnVsbCwicHVyIjoiYmxvYl9pZCJ9fQ==--6abd53ceb24fdbf8540a37565d0537276fb6dc9c/%D0%A1%D0%BD%D0%B8%D0%BC%D0%BE%D0%BA%20%D1%8D%D0%BA%D1%80%D0%B0%D0%BD%D0%B0%C2%A0%E2%80%94%202026-07-08%20%D0%B2%C2%A021.43.50.png"/></p>
+<p>Логин и пароль появляются <strong>один раз</strong> и в целях безопасности не хранятся в настройках. Не закрывайте эту страницу или временно сохраните логин и пароль в другом месте.</p>
+</div>
+</div>
+<h2>Настройка на стороне Roistat</h2>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Откройте личный кабинет Roistat на новой странице и зайдите в настройки интеграции с типом <strong>«Своя CRM»</strong>.</p>
+<p><img alt="" src="https://helpdesk.vivacrm.ru/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBOCtDQWc9PSIsImV4cCI6bnVsbCwicHVyIjoiYmxvYl9pZCJ9fQ==--9fafe2c88ea162fc6da21471a66f082057c585dc/%D0%A1%D0%BD%D0%B8%D0%BC%D0%BE%D0%BA%20%D1%8D%D0%BA%D1%80%D0%B0%D0%BD%D0%B0%C2%A0%E2%80%94%202026-07-08%20%D0%B2%C2%A021.45.33.png"/></p>
+<p><strong>Настройки интеграций → Создать интеграцию → Своя CRM</strong>.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Перейдите в настройки только что созданной интеграции.</p>
+<p><img alt="" src="https://helpdesk.vivacrm.ru/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBOUNDQWc9PSIsImV4cCI6bnVsbCwicHVyIjoiYmxvYl9pZCJ9fQ==--bdcfe91ea9f5a1b44a1c9c94bb269330104fe29d/%D0%A1%D0%BD%D0%B8%D0%BC%D0%BE%D0%BA%20%D1%8D%D0%BA%D1%80%D0%B0%D0%BD%D0%B0%C2%A0%E2%80%94%202026-07-08%20%D0%B2%C2%A021.45.59.png?cw_image_width=297px" style="width: 297px; max-width: 100%; height: auto;"/></p>
+<p>Заполните поля по видеоинструкции — используйте адреса, логин и пароль из шага 3.</p>
+</div>
+</div>
+<div class="article-step">
+<div class="article-step__marker"></div>
+<div class="article-step__content"><p>Откройте раздел <span class="article-param">Расширенные настройки</span>:</p>
+<ul>
+<li>
+<p>в поле с выручкой поставьте значение <span class="article-param">Стоимость</span>;</p>
+</li>
+<li>
+<p>скопируйте значение поля <span class="article-param">URL вебхука для получения информации об обновлении сделки</span> — нажмите <strong>«Показать»</strong>, скопируйте URL;</p>
+</li>
+<li>
+<p>вставьте его в настройках vivaCRM в аналогичное поле.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="article-callout article-callout--success" data-callout-type="success">
+<div class="article-callout__icon"></div>
+<div class="article-callout__content"><p>После обмена доступами и вебхуком записи и сделки из vivaCRM начнут передаваться в Roistat, а обновления статусов — синхронизироваться обратно.</p>
+</div>
+</div>
+</div>

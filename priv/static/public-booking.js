@@ -1127,7 +1127,14 @@ import {positionMenu} from "./workplace/select-menu.js";
         const data = await api("/catalog?" + new URLSearchParams({detail: type, id, branch_id: branch.id}));
         if (data.description_html) description.innerHTML = data.description_html;
         else if (data.public_description) description.append(node("p", {}, [data.public_description]));
-        if (type === "service" && data.photo_data) description.prepend(node("img", {src: data.photo_data, alt: title, class: "booking-service-photo"}));
+        if (type === "service") {
+          const gallery = data.gallery?.length ? data.gallery : data.photo_data ? [{data: data.photo_data}] : [];
+          for (const photo of gallery) description.append(node("img", {src: photo.data, alt: title, class: "booking-service-photo", loading: "lazy"}));
+          if (data.preparation) description.append(node("p", {}, [data.preparation]));
+          const labels = {online: t("Онлайн"), onsite: t("На месте"), pass: t("Абонемент")};
+          const modes = (data.payment_modes || []).map(mode => labels[mode]).filter(Boolean);
+          if (modes.length) description.append(node("p", {}, [t("Оплата") + " · " + modes.join(", ")]));
+        }
       } catch {
         description.append(action(t("Повторить загрузку описания"), loadDescription));
       }

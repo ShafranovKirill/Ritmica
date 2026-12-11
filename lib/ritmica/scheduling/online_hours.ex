@@ -16,7 +16,10 @@ defmodule Ritmica.Scheduling.OnlineHours do
   end
 
   def get(branch, performer, day),
-    do: Repo.get_by(__MODULE__, branch_id: branch.id, performer_id: performer, day: day)
+    do:
+      Repo.get_by(__MODULE__, [branch_id: branch.id, performer_id: performer, day: day],
+        prefix: Ecto.get_meta(branch, :prefix) || Repo.organization_prefix()
+      )
 
   def configured(branch, performer, day) do
     case get(branch, performer, day) do
@@ -73,8 +76,8 @@ defmodule Ritmica.Scheduling.OnlineHours do
     )
   end
 
-  def working_minutes(branch, day, rules) do
-    windows = Calendar.working(branch, day, rules)
+  def working_minutes(branch, day, rules, adjustments \\ []) do
+    windows = Calendar.working(branch, day, rules, adjustments)
 
     candidates =
       Enum.sort(

@@ -82,6 +82,14 @@ defmodule Ritmica.Audit do
 
     opts = Keyword.put(opts, :returning, true)
 
+    if is_integer(organization_id) and
+         String.starts_with?(
+           action,
+           ~w(schedule. schedule_rule. class_ service. performer. offering. category. publication.)
+         ) do
+      Oban.Notifier.notify(:journal_schedule, %{org: organization_id, branch: branch_id})
+    end
+
     cond do
       is_nil(organization_id) ->
         Repo.insert(audit, Keyword.put(opts, :prefix, "public"))

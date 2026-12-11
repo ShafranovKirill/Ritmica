@@ -25,3 +25,6 @@
 .finance-actions { display: grid; gap: .65rem; }
 .finance-actions .finance-form { padding-top: .65rem; }
 .finance-actions summary { cursor: pointer; width: fit-content; }
+
+.finance-issue-grid { display:grid; gap:1.5rem; }
+@media (min-width: 760px) { .finance-issue-grid { grid-template-columns:minmax(0, 3fr) minmax(0, 2fr); align-items:start; } }
