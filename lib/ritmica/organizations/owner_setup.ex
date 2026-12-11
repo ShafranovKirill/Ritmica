@@ -12,6 +12,9 @@ defmodule Ritmica.Organizations.OwnerSetup do
     field(:name, :string)
     field(:country, :string)
     field(:owner_kind, :string)
+    field(:director_last_name, :string, redact: true)
+    field(:director_first_name, :string, redact: true)
+    field(:director_patronymic, :string, redact: true)
     field(:director, :string, redact: true)
     field(:email, :string, redact: true)
     field(:phone, :string, redact: true)
@@ -21,6 +24,19 @@ defmodule Ritmica.Organizations.OwnerSetup do
     field(:setup_step, Ecto.Enum, values: [:mode, :profile, :complete])
     field(:setup_revision, :integer)
     field(:setup_fingerprint, :binary, redact: true)
+  end
+
+  @director_fields ~w(director_last_name director_first_name director_patronymic)a
+
+  def director_names(profile) do
+    names = Map.take(profile, @director_fields)
+
+    if Enum.all?(names, fn {_, value} -> is_nil(value) end) do
+      parts = String.split(profile.director || "", ~r/\s+/u, parts: 3, trim: true)
+      Map.merge(names, Map.new(Enum.zip(@director_fields, parts)))
+    else
+      names
+    end
   end
 
   def managed?(org),
@@ -309,7 +325,11 @@ defmodule Ritmica.Organizations.OwnerSetup do
     with_owner(actor, org, fn p ->
       organization = Repo.get!(Organization, org)
       changes = profile_changeset(p, attrs)
-      fields = [:name, :country, :owner_kind, :director, :phone, :email, :tax_id, :logo_data]
+
+      fields =
+        [:name, :country, :owner_kind, :director, :phone, :email, :tax_id, :logo_data] ++
+          @director_fields
+
       # Hash the submitted fields independently of the stored profile for exact replay.
       hash =
         Organizations.fingerprint(
@@ -345,6 +365,8 @@ defmodule Ritmica.Organizations.OwnerSetup do
     changes =
       p
       |> cast(attrs, [:name, :country, :owner_kind, :director, :email, :phone, :tax_id])
+      |> cast(attrs, @director_fields)
+      |> sync_director(attrs)
       |> profile_logo(Map.get(attrs, "logo_data", Map.get(attrs, :logo_data, :keep)))
       |> validate_required([:name, :owner_kind])
       |> validate_length(:name, max: 160)
@@ -354,6 +376,33 @@ defmodule Ritmica.Organizations.OwnerSetup do
     if get_field(changes, :owner_kind) == "legal_entity",
       do: changes |> validate_required(:tax_id) |> validate_format(:tax_id, ~r/\A[0-9]{10}\z/),
       else: changes
+  end
+
+  defp sync_director(changes, attrs) do
+    cond do
+      Enum.any?(@director_fields, &Map.has_key?(attrs, Atom.to_string(&1))) ->
+        names =
+          Enum.reduce(@director_fields, director_names(changes.data), fn field, acc ->
+            if Map.has_key?(attrs, Atom.to_string(field)),
+              do: Map.put(acc, field, get_field(changes, field)),
+              else: acc
+          end)
+
+        full =
+          @director_fields |> Enum.map(&names[&1]) |> Enum.reject(&is_nil/1) |> Enum.join(" ")
+
+        changes = change(changes, names)
+
+        if names == director_names(changes.data),
+          do: changes,
+          else: put_change(changes, :director, if(full != "", do: full))
+
+      changed?(changes, :director) ->
+        change(changes, Map.new(@director_fields, &{&1, nil}))
+
+      true ->
+        changes
+    end
   end
 
   defp profile_logo(changes, :keep), do: changes

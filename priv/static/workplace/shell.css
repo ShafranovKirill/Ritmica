@@ -312,6 +312,26 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
 .staff-editor-upload:focus-within { outline:2px solid var(--focus); outline-offset:2px; }
 .staff-editor-preview { width:5.5rem; height:5.5rem; border-radius:.6rem; object-fit:cover; }
 .staff-editor-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(13rem,100%),1fr)); gap:.8rem; }
+#operator-business-profile [aria-labelledby="operator-director-heading"] { container-type:inline-size; }
+@container (min-width:30rem) {
+  #operator-business-profile [aria-labelledby="operator-director-heading"] > .staff-editor-fields {
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+}
+.operator-profile-contacts > div {
+  display:grid;
+  grid-row:span 3;
+  grid-template-rows:subgrid;
+  row-gap:0;
+  min-width:0;
+}
+.operator-profile-contacts .work-field {
+  grid-row:span 2;
+  grid-template-rows:subgrid;
+  row-gap:.3rem;
+}
+.operator-profile-contacts .work-field-error { margin-top:.3rem; }
+
 
 .team-table { width:100%; border-collapse:collapse; text-align:left; }
 .team-table tbody th { text-align:left; font-size:inherit; font-weight:600; color:var(--ink); background:transparent; }

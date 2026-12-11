@@ -39,8 +39,13 @@ defmodule RitmicaWeb.OperatorBusinessProfile do
       |> assign_new(:original_zone, fn -> branch && branch.time_zone end)
       |> assign_new(:values, fn ->
         Map.new(
-          ~w(owner_kind name director country phone email tax_id),
+          ~w(owner_kind name country phone email tax_id),
           &{&1, Map.get(profile, String.to_existing_atom(&1))}
+        )
+        |> Map.merge(
+          Map.new(OwnerSetup.director_names(profile), fn {key, value} ->
+            {Atom.to_string(key), value}
+          end)
         )
         |> Map.merge(%{
           "name" => data.organization.name,
@@ -114,7 +119,7 @@ defmodule RitmicaWeb.OperatorBusinessProfile do
     params =
       Map.take(
         params,
-        ~w(name director country phone email tax_id owner_kind time_zone previous_zone)
+        ~w(name director_last_name director_first_name director_patronymic country phone email tax_id owner_kind time_zone previous_zone)
       )
 
     case a.uploads.logo.entries do
@@ -158,9 +163,20 @@ defmodule RitmicaWeb.OperatorBusinessProfile do
         <div class="staff-editor-fields">
           <AdminFields.field name="tax_id" label={gettext("ИНН")} required={@values["owner_kind"] == "legal_entity"} value={@values["tax_id"]} error={@errors["tax_id"]} />
           <AdminFields.field name="country" label={gettext("Страна")} value={@values["country"]} error={@errors["country"]} />
-          <AdminFields.field name="director" label={gettext("Руководитель")} value={@values["director"]} error={@errors["director"]} />
-          <AdminFields.field name="phone" type="tel" label={gettext("Рабочий телефон")} value={@values["phone"]} error={@errors["phone"]} />
-          <AdminFields.field name="email" type="email" label={gettext("Контактная почта организации")} value={@values["email"]} error={@errors["email"]} />
+        </div>
+        <div role="group" aria-labelledby="operator-director-heading" class="admin-stack">
+          <h3 id="operator-director-heading">{gettext("Руководитель")}</h3>
+          <div class="staff-editor-fields">
+            <AdminFields.field :for={{key, label} <- [{"director_last_name", gettext("Фамилия")}, {"director_first_name", gettext("Имя")}, {"director_patronymic", gettext("Отчество")}]} name={key} label={label} value={@values[key]} error={@errors[key]} />
+          </div>
+        </div>
+        <div class="staff-editor-fields operator-profile-contacts">
+          <div>
+            <AdminFields.field name="phone" type="tel" label={gettext("Рабочий телефон")} value={@values["phone"]} error={@errors["phone"]} />
+          </div>
+          <div>
+            <AdminFields.field name="email" type="email" label={gettext("Контактная почта организации")} value={@values["email"]} error={@errors["email"]} />
+          </div>
         </div>
         <.live_component :if={@profile.setup_owner_id && @data.organization.mode == :master} module={RitmicaWeb.TimeZoneField} id="operator-master-zone" value={@values["time_zone"]} error={@errors["time_zone"]} />
         <img :if={@profile.logo_url && @uploads.logo.entries == []} src={@profile.logo_url} alt={gettext("Логотип организации")} width="80" />

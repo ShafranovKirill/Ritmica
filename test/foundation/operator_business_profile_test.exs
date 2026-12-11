@@ -26,7 +26,15 @@ defmodule Ritmica.OperatorBusinessProfileTest do
         |> render_submit()
 
       {:ok, editor, _} = live(conn, path)
-      attrs = %{"owner_kind" => "legal_entity", "tax_id" => "0123456789", "name" => "Студия"}
+
+      attrs = %{
+        "owner_kind" => "legal_entity",
+        "tax_id" => "0123456789",
+        "name" => "Студия",
+        "director_last_name" => "Де Соуза",
+        "director_first_name" => "Анна Мария",
+        "director_patronymic" => ""
+      }
 
       assert form(editor, "#operator-business-profile", Map.put(attrs, "tax_id", ""))
              |> render_submit() =~ "Заполните поле"
@@ -45,6 +53,11 @@ defmodule Ritmica.OperatorBusinessProfileTest do
         |> String.to_integer()
 
       p = Repo.get!(OwnerSetup, org)
+      assert p.director == "Де Соуза Анна Мария"
+      {:ok, reopened, _} = live(conn, path)
+      assert has_element?(reopened, "[name=director_last_name][value='Де Соуза']")
+      assert has_element?(reopened, "[name=director_first_name][value='Анна Мария']")
+      assert is_nil(p.director_patronymic)
       assert p.setup_step == :complete
       assert p.tax_id == "0123456789"
       refute has_element?(editor, "#operator-business-profile [name=mode]")
