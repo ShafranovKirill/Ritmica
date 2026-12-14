@@ -43,41 +43,50 @@ defmodule Ritmica.Scheduling.Projection do
     end
   end
 
-  def read_window(_, [], _), do: %{}
+  def read_window(branch, performers, days, opts \\ [])
+  def read_window(_, [], _, _), do: %{}
 
-  def read_window(%{schedule_mode: mode} = branch, performers, days) when mode in [:pro, :master],
-    do: Calendar.free_windows(branch, performers, days)
+  def read_window(%{schedule_mode: mode} = branch, performers, days, _)
+      when mode in [:pro, :master],
+      do: Calendar.free_windows(branch, performers, days)
 
-  def read_window(branch, performers, days) do
+  def read_window(branch, performers, days, opts) do
     keys = for performer <- Enum.sort(performers), day <- days, do: {performer, day}
-    {cached, missing, _} = window_data(branch, performers, days, keys)
+    {cached, missing, rows} = window_data(branch, performers, days, keys)
 
     :telemetry.execute([:ritmica, :scheduling, :projection], %{
       hits: map_size(cached),
       misses: length(missing)
     })
 
-    if missing == [] do
-      cached
-    else
-      # Only a rebuilding reader needs performer locks. Other readers wait
-      # for the same branch calculation and recheck the published revisions.
-      Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
-        "booking-week:#{branch.organization_id}:#{branch.id}"
-      ])
+    cond do
+      missing == [] ->
+        cached
 
-      case window_data(branch, performers, days, keys) do
-        {cached, [], _} ->
-          cached
+      opts[:performers_locked?] ->
+        # Taking the branch advisory lock after performer locks would reverse
+        # the order used by readers that rebuild the weekly projection.
+        fill_window(branch, days, cached, missing, rows)
 
-        {_, _, _} ->
-          Scope.lock_performers(branch.organization_id, performers, :read,
-            prefix: Ecto.get_meta(branch, :prefix)
-          )
+      true ->
+        # Only a rebuilding reader needs performer locks. Other readers wait
+        # for the same branch calculation and recheck the published revisions.
+        Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+          "booking-week:#{branch.organization_id}:#{branch.id}"
+        ])
 
-          {cached, missing, rows} = window_data(branch, performers, days, keys)
-          fill_window(branch, days, cached, missing, rows)
-      end
+        case window_data(branch, performers, days, keys) do
+          {cached, [], _} ->
+            cached
+
+          {_, _, _} ->
+            Scope.lock_performers(branch.organization_id, performers, :read,
+              prefix: Ecto.get_meta(branch, :prefix)
+            )
+
+            {cached, missing, rows} = window_data(branch, performers, days, keys)
+            fill_window(branch, days, cached, missing, rows)
+        end
     end
   end
 

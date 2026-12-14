@@ -404,13 +404,14 @@ defmodule Ritmica.Scheduling do
         individual = Enum.reject(offers, &(&1.service_type == "group"))
 
         slots =
-          if branch.schedule_mode && is_nil(ignored) do
+          if is_nil(ignored) and (scope == :classic or branch.schedule_mode != nil) do
             Ritmica.Scheduling.BookingWeek.service_slots(
               branch,
               individual,
               Date.range(day, day),
               now,
-              not match?(%Membership{}, scope)
+              not match?(%Membership{}, scope),
+              performers_locked?: true
             )
           else
             Enum.flat_map(individual, &slots(branch, &1, day, now, ignored, scope))

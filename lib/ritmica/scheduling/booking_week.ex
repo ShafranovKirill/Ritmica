@@ -238,8 +238,8 @@ defmodule Ritmica.Scheduling.BookingWeek do
         do: slot
   end
 
-  def service_slots(branch, offers, dates, now, public?) do
-    context = window(branch, offers, dates, now)
+  def service_slots(branch, offers, dates, now, public?, opts \\ []) do
+    context = window(branch, offers, dates, now, opts)
     context = Map.put(context, :staff, !public?)
     context = if public?, do: context, else: %{context | hours: %{}}
     today = Calendar.local_date(now, branch)
@@ -262,12 +262,12 @@ defmodule Ritmica.Scheduling.BookingWeek do
         Scope.lock_performers(branch.organization_id, Enum.map(offers, & &1.performer_id), :read)
   end
 
-  defp window(branch, offers, days, now) do
+  defp window(branch, offers, days, now, opts \\ []) do
     performers = Enum.uniq(Enum.map(offers, & &1.performer_id))
     first = Date.add(days.first, -1)
     last = Date.add(days.last, 1)
     # Use a halo for buffers and visits crossing local midnight.
-    windows = Projection.read_window(branch, performers, Date.range(first, last))
+    windows = Projection.read_window(branch, performers, Date.range(first, last), opts)
     hours = if branch.schedule_mode, do: %{}, else: OnlineHours.window(branch, performers, days)
     {left, _} = Calendar.bounds(first, branch)
     {_, right} = Calendar.bounds(last, branch)
