@@ -38,16 +38,24 @@ defmodule Ritmica.Payments do
 
   @doc false
   def hold(organization_id, bookings) do
-    online =
-      Enum.filter(
+    {online, offline} =
+      Enum.split_with(
         bookings,
-        &(is_nil(&1.terms["payment_modes"]) or "online" in &1.terms["payment_modes"])
+        &Ritmica.Catalog.Service.online_allowed?(&1.terms["payment_modes"])
       )
 
     cond do
-      online == [] or Enum.all?(bookings, &(&1.price_minor == 0)) -> {:ok, false}
-      length(online) == length(bookings) -> hold_priced(organization_id, bookings)
-      true -> {:error, :mixed_payment_requirements}
+      Enum.any?(offline, &(&1.terms["prepayment_required"] && &1.price_minor > 0)) ->
+        {:error, :offer_changed}
+
+      online == [] or Enum.all?(bookings, &(&1.price_minor == 0)) ->
+        {:ok, false}
+
+      length(online) == length(bookings) ->
+        hold_priced(organization_id, bookings)
+
+      true ->
+        {:error, :mixed_payment_requirements}
     end
   end
 

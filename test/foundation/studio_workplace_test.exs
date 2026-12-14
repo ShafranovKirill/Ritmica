@@ -254,6 +254,47 @@ defmodule Ritmica.StudioWorkplaceTest do
     refute has_element?(view, "[phx-click=undo-studio]")
   end
 
+  test "onsite-only service shows the conflict in both editors before saving" do
+    s = studio("prepayment-editors")
+
+    {:ok, _} =
+      Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [:online_booking, :payments])
+
+    {:ok, _} =
+      Ritmica.Catalog.update_service(s.owner.id, s.org.id, s.service.id, %{
+        payment_modes: ["onsite"]
+      })
+
+    conn = staff_conn(s.owner, "prepayment-editor@example.test")
+    root = "/admin/organizations/#{s.org.id}"
+    path = "#{root}/network/services?service=#{s.service.id}"
+    {:ok, view, _} = live(conn, path)
+    editor = "#editor-service-#{s.service.id}"
+
+    render_change(element(view, editor), %{
+      "prepayment_required" => "true",
+      "payment_modes" => ["onsite"]
+    })
+
+    assert has_element?(view, "#{editor} [role=alert]", "Для обязательной предоплаты")
+
+    render_change(element(view, editor), %{
+      "prepayment_required" => "true",
+      "payment_modes" => ["online"]
+    })
+
+    refute has_element?(view, "#{editor} [role=alert]", "Для обязательной предоплаты")
+    {:ok, finance, _} = live(conn, "#{root}/finance/checkout?detail=#{s.service.id}")
+    assert has_element?(finance, "#finance-policy [role=alert] a[href='#{path}']")
+
+    render_submit(element(finance, "#finance-policy"), %{
+      "values" => %{"enabled" => "on", "late" => "0", "no_show" => "0"}
+    })
+
+    assert render(finance) =~ "Для предоплаты разрешите оплату онлайн"
+    refute Repo.exists?(Ritmica.Payments.Policy)
+  end
+
   test "one service form saves online settings, group capacity and inherited staff terms" do
     s = studio("service-tabs")
     person = performer(s)

@@ -302,8 +302,16 @@ defmodule Ritmica.Payments.Settings do
 
   defp save_policy(org, service_id, attrs, opts) do
     with :ok <- Payments.enabled(org),
-         {:ok, _} <-
-           Access.found(Repo.get_by(Service, [id: service_id, organization_id: org], opts)),
+         {:ok, service} <-
+           Access.found(
+             Repo.get_by(
+               Service.with_terms(from(s in Service, lock: "FOR NO KEY UPDATE")),
+               [id: service_id, organization_id: org],
+               opts
+             )
+           ),
+         true <-
+           Service.online_allowed?(service.payment_modes) || {:error, :online_payment_required},
          {:ok, store} <- active_store(org, Map.get(attrs, :store_id), opts[:prefix]) do
       policy =
         Repo.get_by(Policy, [organization_id: org, service_id: service_id], opts) ||
@@ -406,7 +414,10 @@ defmodule Ritmica.Payments.Settings do
        %{
          stores: store_rows(org, prefix),
          services:
-           Repo.all(from(s in Service, where: s.organization_id == ^org, order_by: s.name),
+           Repo.all(
+             Service.with_terms(
+               from(s in Service, where: s.organization_id == ^org, order_by: s.name)
+             ),
              prefix: prefix
            ),
          policies: Repo.all(from(p in Policy, where: p.organization_id == ^org), prefix: prefix)

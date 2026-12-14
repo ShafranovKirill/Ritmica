@@ -72,6 +72,88 @@ defmodule Ritmica.PaymentsTest do
     %{s: s, trainer: trainer, store: store}
   end
 
+  test "mandatory prepayment rejects onsite-only settings in either order",
+       %{s: s, store: store} = ctx do
+    update = fn modes ->
+      Ritmica.Catalog.update_service(s.owner.id, s.org.id, s.service.id, %{payment_modes: modes})
+    end
+
+    {:ok, _} = update.(["onsite"])
+    {:ok, _} = Payments.set_store_active(s.operator.id, s.org.id, store.id, true)
+
+    assert {:error, :online_payment_required} =
+             Payments.set_prepaid(s.owner.id, s.org.id, s.service.id, %{store_id: store.id})
+
+    refute Repo.exists?(Policy)
+    refute Repo.get!(Ritmica.Catalog.Service, s.service.id).prepayment_required
+
+    assert {:error, %Ecto.Changeset{}} =
+             Ritmica.Catalog.update_service(s.owner.id, s.org.id, s.service.id, %{
+               prepayment_required: true
+             })
+
+    {:ok, _} = update.(["online"])
+    activate(ctx)
+    assert {:error, %Ecto.Changeset{}} = update.(["onsite"])
+
+    assert {:ok,
+            %{services: [%{payment_modes: ["online"], prepayment_required: true}], policies: [_]}} =
+             Payments.checkout_settings(s.owner.id, s.org.id)
+  end
+
+  test "repeated public checkout fails closed for legacy onsite, holds online and allows zero balance",
+       %{s: s, trainer: p} = ctx do
+    activate(ctx)
+    {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, %{})
+    {:ok, _} = Ritmica.TestFixtures.publish_site(s.operator, s.owner, s.org)
+    {1, _} = Repo.update_all(Ritmica.Catalog.Service, set: [payment_modes: ["onsite"]])
+
+    post_twice = fn key, time ->
+      body =
+        Jason.encode!(%{
+          name: "Guest",
+          phone: s.customer.phone,
+          requests: [selection(s, moment(s, time), p)]
+        })
+
+      [first, second] =
+        for _ <- 1..2 do
+          r =
+            conn(:post, "/public/#{s.org.slug}/form/bookings", body)
+            |> Plug.Conn.put_req_header("content-type", "application/json")
+            |> Plug.Conn.put_req_header("idempotency-key", key)
+            |> RitmicaWeb.Endpoint.call([])
+
+          {r.status, Jason.decode!(r.resp_body)}
+        end
+
+      assert first == second
+      first
+    end
+
+    assert {409, %{"error" => "offer_changed"}} = post_twice.("legacy-onsite", ~T[10:00:00])
+    for schema <- [Booking, Event, Attempt, CashEntry], do: refute(Repo.exists?(schema))
+    offer(s, p, s.branch, %{price_minor: 0, public: true})
+    assert {200, %{"data" => [free]}} = post_twice.("free-visit", ~T[10:00:00])
+    refute Repo.get!(Booking, free).payment_hold
+    refute Repo.exists?(Attempt)
+    assert Repo.aggregate(Event, :count) == 1
+    offer(s, p, s.branch, %{price_minor: 150_000, public: true})
+
+    {:ok, _} =
+      Ritmica.Catalog.update_service(s.owner.id, s.org.id, s.service.id, %{
+        payment_modes: ["online"]
+      })
+
+    assert {200, %{"data" => %{"status" => "pending"}}} =
+             post_twice.("online-visit", ~T[12:00:00])
+
+    assert Repo.aggregate(Attempt, :count) == 1
+    assert Repo.aggregate(Booking, :count) == 2
+    assert Repo.get_by!(Booking, starts_at: moment(s, ~T[12:00:00])).payment_hold
+    assert Repo.aggregate(Event, :count) == 1
+  end
+
   test "payment callbacks resolve colliding local IDs to the originating studio" do
     first = schema_payment_studio("payment-schema-first")
     second = schema_payment_studio("payment-schema-second")
@@ -781,6 +863,9 @@ defmodule Ritmica.PaymentsTest do
                [request],
                pass.id
              )
+
+    assert Repo.aggregate(Attempt, :count) == 1
+    refute Repo.get!(Booking, id).payment_hold
 
     assert {:error, :pass_unavailable} =
              Bookings.book_with_pass(

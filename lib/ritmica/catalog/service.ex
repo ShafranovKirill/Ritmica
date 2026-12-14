@@ -105,6 +105,7 @@ defmodule Ritmica.Catalog.Service do
     |> validate_format(:schedule_color, ~r/\A#[0-9a-fA-F]{6}\z/)
     |> validate_subset(:payment_modes, ~w(online onsite pass))
     |> validate_length(:payment_modes, min: 1)
+    |> validate_prepayment()
     |> validate_change(:booking_policy, fn _, policy ->
       if Enum.all?(policy, fn
            {"booking_step_minutes", n} ->
@@ -135,6 +136,16 @@ defmodule Ritmica.Catalog.Service do
       less_than_or_equal_to: 2_147_483_647
     )
     |> foreign_key_constraint(:category_id)
+  end
+
+  # A missing list is the legacy unrestricted payment configuration.
+  def online_allowed?(modes), do: is_nil(modes) or "online" in modes
+
+  defp validate_prepayment(changeset) do
+    if get_field(changeset, :prepayment_required) &&
+         !online_allowed?(get_field(changeset, :payment_modes)),
+       do: add_error(changeset, :payment_modes, "prepayment requires online payment"),
+       else: changeset
   end
 
   def with_terms(query) do

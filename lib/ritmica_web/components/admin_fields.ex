@@ -254,6 +254,9 @@ defmodule RitmicaWeb.AdminFields do
 
   def errors(_), do: %{}
 
+  defp validation_message("prepayment requires online payment"),
+    do: gettext("Для обязательной предоплаты выберите «Онлайн» или выключите предоплату.")
+
   defp validation_message("can't be blank"), do: gettext("Заполните поле.")
   defp validation_message("has already been taken"), do: gettext("Значение уже используется.")
   defp validation_message("must be an IANA time zone"), do: gettext("Выберите часовой пояс IANA.")
