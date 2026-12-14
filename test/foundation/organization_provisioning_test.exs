@@ -3,7 +3,14 @@ defmodule Ritmica.OrganizationProvisioningTest do
   use Oban.Testing, repo: Ritmica.Repo
   import Ecto.Query
 
-  alias Ritmica.{OrganizationSchemaFixture, OrganizationStorage, Organizations, SiteAddresses}
+  alias Ritmica.{
+    OrganizationMigrator,
+    OrganizationSchemaFixture,
+    OrganizationStorage,
+    Organizations,
+    SiteAddresses
+  }
+
   alias Ritmica.Organizations.{Branch, Onboarding, Organization}
   alias Ritmica.SiteAddresses.PermanentCheck
 
@@ -75,8 +82,7 @@ defmodule Ritmica.OrganizationProvisioningTest do
 
     refute Repo.exists?(from(b in Branch, where: b.organization_id == ^org))
 
-    assert {:ok, %{rows: [[1], [2], [3], [4], [5], [6], [7], [8]]}} =
-             Repo.query("SELECT version FROM #{prefix}.schema_migrations ORDER BY version")
+    assert OrganizationMigrator.history(org) == Enum.to_list(1..OrganizationMigrator.target())
 
     assert {:error, :permanent_address} =
              SiteAddresses.change_subdomain(operator.id, org, "another")
@@ -208,7 +214,8 @@ defmodule Ritmica.OrganizationProvisioningTest do
              Repo.query("SELECT platform.provision_studio($1)", [legacy.org.id], mode: :savepoint)
 
     assert {:ok, 1} = OrganizationSchemaFixture.create(legacy.org.id)
-    assert {:ok, 8} = Ritmica.OrganizationMigrator.advance_history(legacy.org.id)
+    target = OrganizationMigrator.target()
+    assert {:ok, ^target} = OrganizationMigrator.advance_history(legacy.org.id)
     draft = draft(operator, "new-structure")
 
     assert {:ok, %{organization_id: org}} =
@@ -216,6 +223,8 @@ defmodule Ritmica.OrganizationProvisioningTest do
 
     old_prefix = OrganizationStorage.studio_prefix(legacy.org.id)
     new_prefix = OrganizationStorage.studio_prefix(org)
+    assert OrganizationMigrator.history(legacy.org.id) == Enum.to_list(1..target)
+    assert OrganizationMigrator.history(org) == Enum.to_list(1..target)
     assert local_catalog(old_prefix, legacy.org.id) == local_catalog(new_prefix, org)
   end
 

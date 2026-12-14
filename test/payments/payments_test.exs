@@ -1491,15 +1491,9 @@ defmodule Ritmica.PaymentsTest do
 
   defp schema_payment_studio(slug) do
     legacy = studio(slug)
-    assert {:ok, 1} = Ritmica.OrganizationSchemaFixture.create(legacy.org.id)
 
-    Repo.update_all(
-      from(route in "organization_routes",
-        prefix: "platform",
-        where: route.organization_id == ^legacy.org.id
-      ),
-      set: [source: "studio"]
-    )
+    assert Ritmica.OrganizationSchemaFixture.create_current(legacy.org.id) ==
+             {:ok, Ritmica.OrganizationMigrator.target()}
 
     {:ok, branch} =
       Organizations.create_branch(legacy.owner.id, legacy.org.id, %{

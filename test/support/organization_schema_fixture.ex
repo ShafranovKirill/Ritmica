@@ -3,7 +3,7 @@ defmodule Ritmica.OrganizationSchemaFixture do
 
   import Ecto.Query
 
-  alias Ritmica.{OrganizationStorage, Repo}
+  alias Ritmica.{OrganizationMigrator, OrganizationStorage, Repo}
 
   @baseline Path.expand("../../priv/organization_storage/v1.sql", __DIR__)
   @external_resource @baseline
@@ -22,17 +22,27 @@ defmodule Ritmica.OrganizationSchemaFixture do
                     end)
                     |> Enum.map(&hd/1)
 
-  # Build a version-one schema to exercise upgrades and scoped workflows.
+  # Build a version-one schema to exercise historical upgrades.
   def create(organization_id, opts \\ []) do
     Repo.transact(fn ->
       with {:ok, %{source: "legacy", schema_version: nil}} <-
              OrganizationStorage.lock_route(organization_id, :transition) do
         install_baseline(organization_id, Keyword.get(opts, :application_role))
-        update_route(organization_id)
+        update_route(organization_id, schema_version: @version)
         {:ok, @version}
       else
         {:ok, _} -> {:error, :organization_schema_registered}
         error -> error
+      end
+    end)
+  end
+
+  def create_current(organization_id) do
+    Repo.transact(fn ->
+      with {:ok, @version} <- create(organization_id),
+           {:ok, version} <- OrganizationMigrator.advance_history(organization_id) do
+        update_route(organization_id, source: "studio", schema_version: version)
+        {:ok, version}
       end
     end)
   end
@@ -73,12 +83,12 @@ defmodule Ritmica.OrganizationSchemaFixture do
     grant_application_access(organization_id, application_role)
   end
 
-  defp update_route(organization_id) do
+  defp update_route(organization_id, changes) do
     from(r in "organization_routes",
       prefix: "platform",
       where: r.organization_id == ^organization_id
     )
-    |> Repo.update_all(set: [schema_version: @version])
+    |> Repo.update_all(set: changes)
   end
 
   defp grant_application_access(_, nil), do: :ok

@@ -1,5 +1,6 @@
 defmodule Ritmica.ClassicAvailabilityTest do
-  use Ritmica.DataCase, async: true
+  # Studio provisioning takes locks on shared tables while installing the schema.
+  use Ritmica.DataCase, async: false
 
   import Ritmica.SchedulingFixtures
 

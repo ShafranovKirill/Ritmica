@@ -13,6 +13,7 @@ defmodule Ritmica.OrganizationStorageTest do
     Customers,
     DataExchange,
     Notifications,
+    OrganizationMigrator,
     OrganizationSchemaFixture,
     OrganizationStorage,
     Organizations,
@@ -716,8 +717,8 @@ defmodule Ritmica.OrganizationStorageTest do
   end
 
   defp provision(studio, name) do
-    assert {:ok, 1} = OrganizationSchemaFixture.create(studio.org.id)
-    set_route(studio.org.id, source: "studio")
+    assert OrganizationSchemaFixture.create_current(studio.org.id) ==
+             {:ok, OrganizationMigrator.target()}
 
     OrganizationStorage.for_organization(studio.org.id, fn context ->
       Ecto.Multi.new()
