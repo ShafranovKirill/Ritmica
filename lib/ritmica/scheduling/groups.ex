@@ -2,9 +2,10 @@ defmodule Ritmica.Scheduling.Groups do
   @moduledoc "Staff projections and commands for class series and individual sessions."
   import Ecto.Query
 
-  alias Ritmica.{Access, Repo, Scheduling, ShiftCancellations}
-  alias Ritmica.Catalog.{Performer, Service}
-  alias Ritmica.Scheduling.{Calendar, Command, Journal, Scope, Series, Session}
+  alias Ritmica.{Access, Bookings, Repo, Scheduling, ShiftCancellations}
+  alias Ritmica.Catalog.{Category, Performer, Service}
+  alias Ritmica.Customers.Customer
+  alias Ritmica.Scheduling.{Booking, Calendar, Command, Journal, Scope, Series, Session}
 
   def upcoming(actor, org, branch_id, day, now) do
     Access.run_in_block(actor, org, :groups, :group_classes, fn member ->
@@ -98,6 +99,133 @@ defmodule Ritmica.Scheduling.Groups do
     end)
   end
 
+  def schedules(actor, org, branch_id, filters \\ %{}) do
+    Access.run_in_block(actor, org, :groups, :group_classes, fn member ->
+      with :ok <- manager(member),
+           {:ok, branch} <- Access.branch(member, branch_id) do
+        {:ok,
+         Repo.all(
+           from(series in Series,
+             as: :series,
+             join: service in Service,
+             on: service.id == series.service_id,
+             left_join: category in Category,
+             on:
+               category.id == service.category_id and
+                 category.organization_id == service.organization_id,
+             join: s in Session,
+             on: s.series_id == series.id,
+             join: trainer in Performer,
+             on: trainer.id == s.performer_id,
+             where: series.organization_id == ^org and series.branch_id == ^branch.id,
+             group_by: [series.id, service.id, category.id],
+             order_by: [desc: max(s.starts_at), desc: series.id],
+             select: %{
+               series: series,
+               service: service.name,
+               category: category.name,
+               first: min(s.starts_at),
+               last: max(s.starts_at),
+               count: count(s.id),
+               trainers: fragment("array_agg(DISTINCT ?)", trainer.name),
+               rooms: fragment("array_remove(array_agg(DISTINCT ?), NULL)", s.room),
+               weekdays:
+                 fragment(
+                   "array_agg(DISTINCT extract(isodow FROM timezone(?, ? AT TIME ZONE 'UTC'))::int)",
+                   ^branch.time_zone,
+                   s.starts_at
+                 ),
+               times:
+                 fragment(
+                   "array_agg(DISTINCT concat(to_char(timezone(?, ? AT TIME ZONE 'UTC'), 'HH24:MI'), '–', to_char(timezone(?, ? AT TIME ZONE 'UTC'), 'HH24:MI')))",
+                   ^branch.time_zone,
+                   s.starts_at,
+                   ^branch.time_zone,
+                   s.ends_at
+                 )
+             }
+           )
+           |> filter_schedules(filters, member)
+         )}
+      end
+    end)
+  end
+
+  defp filter_schedules(query, filters, member) do
+    query
+    |> filter_trainer(filter_term(filters, :trainer))
+    |> filter_room(filter_term(filters, :room))
+    |> filter_guest(filter_term(filters, :customer), member)
+  end
+
+  defp filter_term(filters, field) when is_map(filters) do
+    case Map.get(filters, field) do
+      value when is_binary(value) -> value |> String.trim() |> String.slice(0, 100)
+      _ -> ""
+    end
+  end
+
+  defp filter_term(_, _), do: ""
+
+  defp filter_trainer(query, ""), do: query
+
+  defp filter_trainer(query, search) do
+    staff =
+      from(s in Session,
+        join: trainer in Performer,
+        on: trainer.id == s.performer_id,
+        where:
+          s.series_id == parent_as(:series).id and
+            fragment("strpos(lower(?), lower(?)) > 0", trainer.name, ^search)
+      )
+
+    where(query, [], exists(subquery(staff)))
+  end
+
+  defp filter_room(query, ""), do: query
+
+  defp filter_room(query, search) do
+    matching =
+      from(s in Session,
+        where:
+          s.series_id == parent_as(:series).id and
+            fragment("strpos(lower(?), lower(?)) > 0", s.room, ^search)
+      )
+
+    where(query, [], exists(subquery(matching)))
+  end
+
+  defp filter_guest(query, "", _), do: query
+
+  defp filter_guest(query, search, member) do
+    if Ritmica.Permissions.available?(member, :customers) do
+      phone = String.replace(search, ~r/[^0-9]/, "")
+
+      phone =
+        if String.starts_with?(phone, "8") && String.length(phone) == 11,
+          do: "7" <> String.slice(phone, 1..-1//1),
+          else: phone
+
+      contacts? = Access.contacts?(member)
+
+      guests =
+        from(s in Session,
+          join: b in Booking,
+          on: b.session_id == s.id,
+          join: c in Customer,
+          on: c.id == b.customer_id,
+          where:
+            s.series_id == parent_as(:series).id and c.branch_id == parent_as(:series).branch_id and
+              (fragment("strpos(lower(?), lower(?)) > 0", c.name, ^search) or
+                 (^contacts? and ^phone != "" and fragment("strpos(?, ?) > 0", c.phone, ^phone)))
+        )
+
+      where(query, [], exists(subquery(guests)))
+    else
+      where(query, [], false)
+    end
+  end
+
   def series(actor, org, branch_id, id) do
     Access.run_in_block(actor, org, :groups, :group_classes, fn member ->
       with :ok <- manager(member),
@@ -134,7 +262,20 @@ defmodule Ritmica.Scheduling.Groups do
             &Map.put(&1, :seats, Enum.sum(Map.get(participants, &1.session.id, [])))
           )
 
-        {:ok, %{series: series, service: service.name, dates: dates}}
+        sessions = Enum.map(dates, & &1.session)
+        breaks = Scheduling.group_series_breaks(series.id)
+        protection = Scheduling.group_series_protection(series, sessions, breaks)
+
+        {:ok,
+         %{
+           series: series,
+           service: service.name,
+           dates: dates,
+           breaks: breaks,
+           revision: Scheduling.group_series_revision(series, sessions, breaks),
+           protection: protection,
+           protected?: protection != nil
+         }}
       end
     end)
   end
@@ -308,15 +449,20 @@ defmodule Ritmica.Scheduling.Groups do
   def create(actor, org, branch, service, attrs, key) do
     Access.run_in_block(actor, org, :edit_groups, :group_classes, fn member ->
       with :ok <- manager(member),
-           {:ok, _} <- Access.branch(member, branch) do
+           {:ok, scope} <- Access.branch(member, branch) do
         Command.run(
           org,
           "create_class_series",
           key,
           {actor, branch, service, attrs},
           fn ->
-            with {:ok, %{series: series}} <-
+            lock_break_performers(org, attrs)
+
+            with {:ok, %{series: series, sessions: sessions}} <-
                    Scheduling.create_series(actor, org, branch, service, attrs),
+                 :ok <- Scheduling.link_group_breaks(actor, scope, series, attrs, key),
+                 :ok <-
+                   book_series(actor, org, branch, sessions, Map.get(attrs, :customers, []), key),
                  do: {:ok, [series.id]}
           end,
           &{:ok, &1}
@@ -324,6 +470,75 @@ defmodule Ritmica.Scheduling.Groups do
       end
     end)
   end
+
+  def edit(actor, org, branch, series, service, attrs, revision, key) do
+    Access.run_in_block(actor, org, :edit_groups, :group_classes, fn member ->
+      with :ok <- manager(member), {:ok, _} <- Access.branch(member, branch) do
+        Command.run(
+          org,
+          "edit_class_series",
+          key,
+          {actor, branch, series, service, attrs, revision},
+          fn ->
+            with {:ok, %{sessions: sessions}} <-
+                   Scheduling.change_group_series(
+                     actor,
+                     org,
+                     branch,
+                     series,
+                     revision,
+                     {:edit, service, attrs, key}
+                   ),
+                 :ok <-
+                   book_series(actor, org, branch, sessions, Map.get(attrs, :customers, []), key),
+                 do: {:ok, [series]}
+          end,
+          &{:ok, &1}
+        )
+      end
+    end)
+  end
+
+  def delete(actor, org, branch, series, revision, key) do
+    Access.run_in_block(actor, org, :edit_groups, :group_classes, fn member ->
+      with :ok <- manager(member), {:ok, _} <- Access.branch(member, branch) do
+        Command.run(
+          org,
+          "delete_class_series",
+          key,
+          {actor, branch, series, revision},
+          fn ->
+            with {:ok, _} <-
+                   Scheduling.change_group_series(actor, org, branch, series, revision, :delete),
+                 do: {:ok, [series]}
+          end,
+          &{:ok, &1}
+        )
+      end
+    end)
+  end
+
+  defp lock_break_performers(org, %{breaks: [_ | _] = breaks, sessions: sessions}),
+    do: Scope.lock_performers(org, Enum.map(breaks ++ sessions, & &1.performer_id), :write)
+
+  defp lock_break_performers(_, _), do: :ok
+
+  defp book_series(actor, org, branch, sessions, customers, key)
+       when is_list(customers) and length(customers) <= 30 do
+    requests = Enum.map(sessions, &%{branch_id: branch, session_id: &1.id})
+
+    customers
+    |> Enum.uniq()
+    |> Enum.sort()
+    |> Enum.reduce_while(:ok, fn customer, :ok ->
+      case Bookings.book(actor, org, "#{key}:#{customer}", customer, requests) do
+        {:ok, _} -> {:cont, :ok}
+        {:error, reason} -> {:halt, {:error, {:participants, reason}}}
+      end
+    end)
+  end
+
+  defp book_series(_, _, _, _, _, _), do: {:error, :invalid_requests}
 
   def add(actor, org, series, specs, key) do
     Access.run_in_block(actor, org, :edit_groups, :group_classes, fn member ->

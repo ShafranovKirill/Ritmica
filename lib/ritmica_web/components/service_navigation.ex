@@ -12,7 +12,7 @@ defmodule RitmicaWeb.ServiceNavigation do
         {section, label, StudioLive.path(org.id, section, branch.id)}
       end
 
-    if GroupsLive.enabled?(org) && GroupsLive.manager?(org) do
+    if GroupsLive.enabled?(org) && GroupsLive.manager?(org) && !GroupsLive.pro_schedule?(org) do
       catalog ++ [{:groups, gettext("Групповые занятия"), GroupsLive.path(org.id, branch.id)}]
     else
       catalog

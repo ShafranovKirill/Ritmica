@@ -461,6 +461,30 @@ defmodule RitmicaWeb.WorkplaceLive do
     end
   end
 
+  def handle_event(
+        "calendar-new",
+        %{"starts" => starts, "staff_id" => performer, "kind" => "group-schedule"},
+        socket
+      ) do
+    with true <- authenticated?(socket),
+         %{organization: org, branch: branch, visit: nil, performers: people} <- socket.assigns,
+         true <- GroupsLive.can_schedule?(org),
+         {:ok, id} <- id_param(performer),
+         true <- Enum.any?(people, &(&1.id == id && &1.active)),
+         {:ok, _} <- NaiveDateTime.from_iso8601(starts) do
+      params =
+        Map.merge(journal_params(socket.assigns), %{
+          "group_schedule" => "1",
+          "starts" => starts,
+          "staff_id" => performer
+        })
+
+      {:noreply, push_patch(socket, to: journal_path(org.id, branch.id, params))}
+    else
+      _ -> {:noreply, refresh(socket)}
+    end
+  end
+
   def handle_event("calendar-new", %{"starts" => starts, "staff_id" => performer} = slot, socket) do
     %{organization: org, branch: branch, visit: visit} = socket.assigns
 
@@ -538,6 +562,15 @@ defmodule RitmicaWeb.WorkplaceLive do
     end
   end
 
+  def handle_info(
+        {:group_schedule_created, _, %Date{} = day, count},
+        %{assigns: %{params: %{"group_schedule" => "1"}}} = socket
+      ) do
+    {:noreply, return_to_saved_day(socket, day, %{groups_created: count})}
+  end
+
+  def handle_info({:group_schedule_created, _, _, _}, socket), do: {:noreply, socket}
+
   def handle_info(:window_removed, socket) do
     a = socket.assigns
 
@@ -599,7 +632,7 @@ defmodule RitmicaWeb.WorkplaceLive do
   defp return_to_saved_day(socket, saved_day, result) do
     %{organization: org, branch: branch, day: anchor, view: view} = socket.assigns
     first = period_start(view, anchor)
-    day = selected_day(saved_day, anchor)
+    day = selected_day(to_string(saved_day), anchor)
     current_period = Date.range(first, Date.add(first, period_size(view) - 1))
     params = journal_params(socket.assigns)
     params = if day in current_period, do: params, else: Map.put(params, "day", day)
@@ -714,6 +747,13 @@ defmodule RitmicaWeb.WorkplaceLive do
   defp open_window_editor(socket) do
     a = socket.assigns
     params = Map.put(journal_params(a), "window", "1")
+    selection = List.first(a.window_selection)
+
+    params =
+      if selection && selection[:kind] == :closed,
+        do: Map.put(params, "kind", "closed"),
+        else: params
+
     push_patch(socket, to: journal_path(a.organization.id, a.branch.id, params))
   end
 
@@ -722,11 +762,25 @@ defmodule RitmicaWeb.WorkplaceLive do
     today = branch.time_zone |> DateTime.now!() |> DateTime.to_date()
     day = selected_day(params["day"], today)
 
+    pro_schedule = GroupsLive.pro_schedule?(org)
+
+    params =
+      if pro_schedule do
+        params = Map.drop(params, ~w(mode return_view window_form window_service))
+
+        if params["window"] == "1" && params["kind"] == "group",
+          do: params |> Map.drop(~w(window kind)) |> Map.put("group_schedule", "1"),
+          else: params
+      else
+        params
+      end
+
     windows_mode = RitmicaWeb.JournalPaths.windows_enabled?() and params["mode"] == "windows"
     scope = {org.id, branch.id}
+    editing_closure = pro_schedule && params["window"] == "1" && params["kind"] == "closed"
 
     socket =
-      if not windows_mode or scope != socket.assigns.window_scope,
+      if (not windows_mode and not editing_closure) or scope != socket.assigns.window_scope,
         do:
           assign(socket,
             window_selection: [],
@@ -814,7 +868,7 @@ defmodule RitmicaWeb.WorkplaceLive do
       dates = Date.range(first, Date.add(first, period_size(view) - 1))
 
       {:ok, manual} =
-        if windows_mode,
+        if windows_mode or pro_schedule,
           do:
             Ritmica.Scheduling.Windows.list(
               actor,
@@ -832,8 +886,12 @@ defmodule RitmicaWeb.WorkplaceLive do
 
       manual =
         Enum.filter(manual, fn w ->
-          window_services == [] or is_nil(w.service_ids) or
-            Enum.any?(w.service_ids, &(&1 in window_services))
+          if pro_schedule do
+            w.kind == :closed
+          else
+            window_services == [] or is_nil(w.service_ids) or
+              Enum.any?(w.service_ids, &(&1 in window_services))
+          end
         end)
 
       slots =
@@ -867,7 +925,7 @@ defmodule RitmicaWeb.WorkplaceLive do
         end
 
       manual_events =
-        if windows_mode && params["window_form"] in [nil, ""] do
+        if pro_schedule || (windows_mode && params["window_form"] in [nil, ""]) do
           names = Map.new(services, &{&1.id, &1.name})
 
           for w <- manual do
@@ -1311,6 +1369,7 @@ defmodule RitmicaWeb.WorkplaceLive do
          openingHours: Ritmica.Organizations.Branch.opening_hours(branch),
          windowsMode: filters[:windows_mode],
          editWindows: Ritmica.Scheduling.Windows.can_open?(org),
+         editClosures: Ritmica.Scheduling.Windows.can_edit?(org),
          branch: branch.id,
          day: Date.to_iso8601(day),
          view: view,
@@ -1386,7 +1445,10 @@ defmodule RitmicaWeb.WorkplaceLive do
                }
              }
            end) ++
-             Enum.map(groups, &group_event(&1, branch, filters[:windows_mode])) ++
+             Enum.map(
+               groups,
+               &group_event(&1, branch, filters[:windows_mode], GroupsLive.pro_schedule?(org))
+             ) ++
              Enum.map(reservations, &reservation_event(&1, branch))
        }}
     end
@@ -1423,7 +1485,8 @@ defmodule RitmicaWeb.WorkplaceLive do
   defp group_event(
          %{session: session, service: service, trainer: trainer} = row,
          branch,
-         windows_mode
+         windows_mode,
+         pro
        ) do
     status = group_display_status(session)
 
@@ -1437,15 +1500,24 @@ defmodule RitmicaWeb.WorkplaceLive do
       extendedProps: %{
         start: calendar_time(session.starts_at, branch),
         status: status,
+        groupEmpty: pro && is_nil(session.cancelled_at) && row.remaining == session.capacity,
         label:
-          if(windows_mode && is_nil(session.cancelled_at),
-            do:
+          cond do
+            pro && is_nil(session.cancelled_at) ->
+              gettext("%{booked} из %{total}",
+                booked: session.capacity - row.remaining,
+                total: session.capacity
+              )
+
+            windows_mode && is_nil(session.cancelled_at) ->
               gettext("Свободно %{left} из %{total}",
                 left: row.remaining,
                 total: session.capacity
-              ),
-            else: group_status(row)
-          ),
+              )
+
+            true ->
+              group_status(row)
+          end,
         customer: service,
         service: gettext("Групповое занятие"),
         service_id: session.service_id,

@@ -1,5 +1,6 @@
 <div class="admin-stack">
   <p class="work-hint">{@data.details.service}</p>
+  <p :if={@data.details.series.comment} class="work-hint">{@data.details.series.comment}</p>
   <SaladUI.Card.card class="work-card admin-card admin-stack">
     <h2>{gettext("Даты занятий")}</h2>
     <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="series-date-rows" rows={@data.details.dates}
@@ -18,6 +19,7 @@
           <SaladUI.Table.table_row :for={row <- page_rows}>
             <SaladUI.Table.table_cell data-label={gettext("Дата и время")}>
               {local(row.session.starts_at, @data.branch)}
+              <span :if={row.session.room} class="work-hint"> · {row.session.room}</span>
             </SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Тренер")}><RitmicaWeb.TableLinks.entity kind={:staff} org={@data.org} branch={@data.branch.id} id={row.session.performer_id} label={row.trainer} /></SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Вместимость")}>{row.session.capacity}</SaladUI.Table.table_cell>

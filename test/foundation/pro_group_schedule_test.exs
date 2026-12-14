@@ -1,0 +1,472 @@
+defmodule Ritmica.ProGroupScheduleTest do
+  use Ritmica.DataCase, async: false
+
+  import Phoenix.ConnTest
+  import Phoenix.LiveViewTest
+  import Ritmica.SchedulingFixtures
+  import Ritmica.WorkplaceFixtures, only: [capture_workplace_mail: 0, staff_conn: 2]
+
+  alias Ritmica.{Bookings, Catalog, Organizations, Repo}
+  alias Ritmica.Organizations.OwnerSetup
+  alias Ritmica.Scheduling.{Groups, Session, Windows}
+
+  @endpoint RitmicaWeb.Endpoint
+
+  setup do
+    capture_workplace_mail()
+    s = provisioned_studio("pro-group-schedule")
+    profile = Repo.get!(OwnerSetup, s.org.id)
+
+    Repo.update!(
+      Ecto.Changeset.change(profile, setup_owner_id: s.owner.id, setup_step: :complete)
+    )
+
+    assert {:ok, _} =
+             Organizations.set_blocks(s.operator.id, s.org.id, [:group_classes, :online_booking])
+
+    assert {:ok, _} =
+             Catalog.update_service(s.owner.id, s.org.id, s.service.id, %{
+               service_type: "group",
+               capacity: 6
+             })
+
+    person = performer(s)
+    shift(s, person)
+
+    %{s: s, p: person, base: "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}"}
+  end
+
+  test "the unified journal opens the common editor with the clicked trainer and start, then displays the empty group",
+       %{s: s, p: p, base: base} do
+    conn = staff_conn(s.owner, "pro-journal-group@example.test")
+    {:ok, view, _} = live(conn, base <> "/journal?day=#{s.day}")
+
+    refute has_element?(view, ".journal-modes")
+    assert has_element?(view, "#journal-actions")
+    assert has_element?(view, "#journal-slot-new-group")
+    assert has_element?(view, "#work-sidebar-nav", "Групповые занятия")
+
+    render_click(view, "calendar-new", %{
+      "starts" => "#{s.day}T11:00:00",
+      "staff_id" => to_string(p.id),
+      "kind" => "group-schedule"
+    })
+
+    assert has_element?(view, ~s(#group-start-1[value="11:00"]))
+    assert has_element?(view, ~s(input[name="rows[1][trainer]"][value="#{p.id}"][checked]))
+
+    render_submit(element(view, "#group-series-form"), %{
+      "service" => to_string(s.service.id),
+      "first" => to_string(s.day),
+      "last" => to_string(s.day),
+      "rows" => %{
+        "1" => %{
+          "start" => "11:00",
+          "end" => "11:45",
+          "trainer" => to_string(p.id),
+          "capacity" => "6",
+          "room" => "Большой зал"
+        }
+      }
+    })
+
+    assert_patch(view, base <> "/journal?day=#{s.day}&view=day")
+    assert render(view) =~ "Создано занятий: 1"
+
+    group = group_event(view)
+    assert group["extendedProps"]["groupEmpty"]
+    assert group["extendedProps"]["label"] == "0 из 6"
+
+    session_id = group["id"] |> String.replace_prefix("group-", "") |> String.to_integer()
+
+    assert {:ok, [_]} =
+             Bookings.book(s.owner.id, s.org.id, "pro-journal-book", s.customer.id, [
+               %{branch_id: s.branch.id, session_id: session_id}
+             ])
+
+    {:ok, updated, _} = live(conn, base <> "/journal?day=#{s.day}")
+    assert group_event(updated)["extendedProps"]["groupEmpty"] == false
+    assert group_event(updated)["extendedProps"]["label"] == "1 из 6"
+
+    {:ok, card, _} = live(conn, base <> "/groups?session=#{session_id}&day=#{s.day}")
+    assert has_element?(card, "#group-session-edit-schedule")
+    assert render(card) =~ "Большой зал"
+
+    {:ok, list, _} = live(conn, base <> "/groups?day=#{s.day}")
+    assert has_element?(list, "#group-schedule-list")
+    assert has_element?(list, "td", "Большой зал")
+    assert has_element?(list, "td", "11:00–11:45")
+    assert has_element?(list, "td", p.name)
+  end
+
+  test "multiple occurrences and selected customers are created atomically in the studio schema",
+       %{s: s, p: p} do
+    second = Date.add(s.day, 7)
+
+    attrs = %{
+      name: "Пилатес утром",
+      comment: "Инвентарь уже в зале",
+      sessions: [
+        %{starts_at: moment(s, ~T[10:00:00]), performer_id: p.id, capacity: 4, room: "А"},
+        %{
+          starts_at: moment(s, ~T[10:00:00], second),
+          ends_at: moment(s, ~T[10:45:00], second),
+          performer_id: p.id,
+          capacity: 5,
+          room: "Б"
+        }
+      ],
+      customers: [s.customer.id, 9_999_999]
+    }
+
+    assert {:error, {:participants, _}} =
+             Groups.create(s.owner.id, s.org.id, s.branch.id, s.service.id, attrs, "schedule")
+
+    assert {:ok, []} = Groups.schedules(s.owner.id, s.org.id, s.branch.id)
+
+    attrs = %{attrs | customers: [s.customer.id]}
+
+    assert {:ok, [id]} =
+             Groups.create(s.owner.id, s.org.id, s.branch.id, s.service.id, attrs, "schedule")
+
+    assert {:ok, [^id]} =
+             Groups.create(s.owner.id, s.org.id, s.branch.id, s.service.id, attrs, "schedule")
+
+    assert {:ok, %{series: series, dates: dates}} =
+             Groups.series(s.owner.id, s.org.id, s.branch.id, id)
+
+    assert series.comment == attrs.comment
+
+    assert [
+             %{session: %Session{room: "А"}, seats: 1},
+             %{session: %Session{room: "Б"} = b, seats: 1}
+           ] = dates
+
+    assert DateTime.diff(b.ends_at, b.starts_at, :minute) == 45
+
+    assert {:error, {:unavailable, _}} =
+             Groups.create(s.owner.id, s.org.id, s.branch.id, s.service.id, attrs, "duplicate")
+
+    assert {:ok, [matched]} =
+             Groups.schedules(s.owner.id, s.org.id, s.branch.id, %{
+               room: "Б",
+               trainer: p.name,
+               customer: "8 999 123-45-67"
+             })
+
+    assert matched.series.id == id
+    assert matched.count == 2
+
+    assert {:ok, []} =
+             Groups.schedules(s.owner.id, s.org.id, s.branch.id, %{customer: "missing"})
+
+    admin = account("Admin without contacts")
+    grant(s.owner, s.org, admin, :admin, [s.branch])
+
+    assert {:ok, []} =
+             Groups.schedules(admin.id, s.org.id, s.branch.id, %{customer: "79991234567"})
+
+    assert {:ok, [_]} =
+             Groups.schedules(admin.id, s.org.id, s.branch.id, %{customer: s.customer.name})
+
+    {:ok, details} = Groups.series(s.owner.id, s.org.id, s.branch.id, id)
+    assert details.protected?
+
+    assert {:error, :series_protected} =
+             Groups.edit(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               id,
+               s.service.id,
+               attrs,
+               details.revision,
+               "edit-protected"
+             )
+
+    assert {:error, :series_protected} =
+             Groups.delete(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               id,
+               details.revision,
+               "delete-protected"
+             )
+  end
+
+  test "a future empty series can be copied with prefilled rows, edited and deleted with its linked breaks",
+       %{s: s, p: p, base: base} do
+    attrs = %{
+      name: "Пилатес утром",
+      comment: "Инвентарь уже в зале",
+      sessions: [
+        %{
+          starts_at: moment(s, ~T[10:00:00]),
+          performer_id: p.id,
+          capacity: 4,
+          room: "Большой зал"
+        }
+      ],
+      breaks: [%{performer_id: p.id, day: s.day, start: ~T[11:00:00], end: ~T[11:30:00]}]
+    }
+
+    assert {:ok, [id]} =
+             Groups.create(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               s.service.id,
+               attrs,
+               "create-with-break"
+             )
+
+    assert {:ok, details} = Groups.series(s.owner.id, s.org.id, s.branch.id, id)
+    refute details.protected?
+    assert [%{starts_at: ~T[11:00:00], class_series_id: ^id}] = details.breaks
+
+    conn = staff_conn(s.owner, "pro-group-edit-delete@example.test")
+    {:ok, view, _} = live(conn, base <> "/groups?day=#{s.day}")
+
+    refute has_element?(view, "#group-week-review")
+    refute has_element?(view, "#group-schedule-list-sort")
+    assert has_element?(view, "#group-schedule-filters input[name=trainer]")
+    assert has_element?(view, "#group-schedule-filters input[name=customer]")
+    assert has_element?(view, "#group-history-#{id}[href*='subject_type=class_series']")
+    assert has_element?(view, "td", "Movement")
+
+    render_click(element(view, "#group-copy-#{id}"))
+    assert has_element?(view, "#group-schedule-dialog.studio-create-dialog-large")
+    assert has_element?(view, ~s(#group-room-1[value="Большой зал"]))
+    assert has_element?(view, ~s(#group-start-1[value="10:00"]))
+    assert has_element?(view, ~s(#group-start-2[value="11:00"]))
+
+    render_click(element(view, "#group-schedule-dialog [data-group-close]"))
+    render_click(element(view, "#group-edit-#{id}"))
+    assert has_element?(view, "#group-schedule-dialog form button", "Сохранить расписание")
+
+    render_submit(element(view, "#group-series-form"), %{
+      "rows" => %{
+        "1" => %{"start" => "09:30", "end" => "10:00"},
+        "2" => %{"start" => "11:30", "end" => "12:00"}
+      }
+    })
+
+    assert render(view) =~ "Расписание обновлено."
+    assert {:ok, updated} = Groups.series(s.owner.id, s.org.id, s.branch.id, id)
+    assert [%{session: revised}] = updated.dates
+    assert revised.starts_at == moment(s, ~T[09:30:00])
+    assert [%{starts_at: ~T[11:30:00], class_series_id: ^id}] = updated.breaks
+
+    assert {:error, :stale_selection} =
+             Groups.delete(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               id,
+               details.revision,
+               "stale-delete"
+             )
+
+    {:ok, view, _} = live(conn, base <> "/groups?day=#{s.day}")
+    render_click(element(view, "#group-delete-#{id}"))
+    assert has_element?(view, "#group-delete-dialog")
+    render_submit(element(view, "#group-delete-dialog form"), %{"revision" => updated.revision})
+
+    assert render(view) =~ "Расписание удалено."
+    assert {:error, :not_found} = Groups.series(s.owner.id, s.org.id, s.branch.id, id)
+
+    assert {:ok, _} =
+             Groups.create(s.owner.id, s.org.id, s.branch.id, s.service.id, attrs, "reopen-time")
+  end
+
+  test "a refresh leaves the edit draft based on its original revision", %{s: s, p: p, base: base} do
+    attrs = one_group(s, p, ~T[10:00:00])
+
+    assert {:ok, [id]} =
+             Groups.create(s.owner.id, s.org.id, s.branch.id, s.service.id, attrs, "draft-series")
+
+    assert {:ok, old} = Groups.series(s.owner.id, s.org.id, s.branch.id, id)
+
+    conn = staff_conn(s.owner, "pro-stale-series@example.test")
+    {:ok, view, _} = live(conn, base <> "/groups?schedule=edit&source=#{id}&day=#{s.day}")
+
+    assert {:ok, [^id]} =
+             Groups.edit(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               id,
+               s.service.id,
+               Map.put(attrs, :comment, "Другая правка"),
+               old.revision,
+               "other-edit"
+             )
+
+    send(view.pid, :workplace_access_changed)
+    render(view)
+    render_submit(element(view, "#group-series-form"), %{})
+
+    assert has_element?(view, "#group-schedule-error")
+    assert {:ok, updated} = Groups.series(s.owner.id, s.org.id, s.branch.id, id)
+    assert updated.series.comment == "Другая правка"
+  end
+
+  for mode <- [:hidden, :phone] do
+    @mode mode
+    test "#{mode} series is protected from replacement and copying preserves booking mode", %{
+      s: s,
+      p: p,
+      base: base
+    } do
+      attrs = one_group(s, p, ~T[10:00:00])
+
+      assert {:ok, [id]} =
+               Groups.create(
+                 s.owner.id,
+                 s.org.id,
+                 s.branch.id,
+                 s.service.id,
+                 attrs,
+                 "restricted-series"
+               )
+
+      assert {:ok, %{dates: [%{session: session}]}} =
+               Groups.series(s.owner.id, s.org.id, s.branch.id, id)
+
+      assert {:ok, _} =
+               Groups.set_public_booking_mode(
+                 s.owner.id,
+                 s.org.id,
+                 s.branch.id,
+                 session.id,
+                 @mode
+               )
+
+      assert {:ok, source} = Groups.series(s.owner.id, s.org.id, s.branch.id, id)
+
+      assert {:error, :series_public_booking_protected} =
+               Groups.edit(
+                 s.owner.id,
+                 s.org.id,
+                 s.branch.id,
+                 id,
+                 s.service.id,
+                 attrs,
+                 source.revision,
+                 "never-republish"
+               )
+
+      conn = staff_conn(s.owner, "pro-group-mode-#{@mode}@example.test")
+      {:ok, edit, _} = live(conn, base <> "/groups?schedule=edit&source=#{id}&day=#{s.day}")
+      assert render(edit) =~ "со скрытой записью или записью по телефону"
+      refute has_element?(edit, "#group-series-form")
+
+      {:ok, copy, _} = live(conn, base <> "/groups?schedule=copy&source=#{id}&day=#{s.day}")
+      other_week = Date.add(s.day, 7)
+
+      render_submit(element(copy, "#group-series-form"), %{
+        "first" => to_string(other_week),
+        "last" => to_string(other_week)
+      })
+
+      assert render(copy) =~ "Расписание создано."
+      assert {:ok, [new, _]} = Groups.schedules(s.owner.id, s.org.id, s.branch.id)
+      assert new.series.id != id
+
+      assert {:ok, %{dates: [%{session: cloned}]}} =
+               Groups.series(s.owner.id, s.org.id, s.branch.id, new.series.id)
+
+      assert cloned.public_booking_mode == @mode
+    end
+  end
+
+  test "technical closures stay visible and editable in the unified journal", %{
+    s: s,
+    p: p,
+    base: base
+  } do
+    closure = %{
+      kind: :closed,
+      performer_id: p.id,
+      starts_at: moment(s, ~T[10:00:00]),
+      ends_at: moment(s, ~T[10:30:00]),
+      service_ids: nil
+    }
+
+    assert {:ok, preview} = Windows.preview(s.owner.id, s.org.id, s.branch.id, [closure])
+
+    assert {:ok, [id]} =
+             Windows.apply(s.owner.id, s.org.id, s.branch.id, [closure], preview, "close")
+
+    conn = staff_conn(s.owner, "pro-journal-closure@example.test")
+    {:ok, view, _} = live(conn, base <> "/journal?mode=windows&day=#{s.day}")
+
+    refute has_element?(view, ".journal-modes")
+    assert has_element?(view, "#journal-schedule-intervals summary", "Технические закрытия")
+
+    assert has_element?(
+             view,
+             "#journal-schedule-intervals button[phx-click=window-remove][phx-value-id='#{id}']"
+           )
+
+    assert [%{"id" => "manual-" <> _}] = calendar_data(view)["manualWindows"]
+    render_click(view, "window-existing", %{"id" => to_string(id)})
+    assert has_element?(view, "#window-editor")
+    assert has_element?(view, "#window-editor [phx-click=remove]")
+  end
+
+  test "a service link opens the editor with its service and saving navigates to the first occurrence",
+       %{s: s, p: p, base: base} do
+    conn = staff_conn(s.owner, "pro-journal-link@example.test")
+    other_week = Date.add(s.day, 7)
+
+    {:ok, view, _} =
+      live(
+        conn,
+        base <>
+          "/journal?mode=windows&window=1&kind=group&day=#{s.day}&group_service=#{s.service.id}"
+      )
+
+    assert has_element?(view, "#group-schedule-dialog")
+    assert has_element?(view, "input[name=service][value='#{s.service.id}'][checked]")
+
+    render_submit(element(view, "#group-series-form"), %{
+      "first" => to_string(other_week),
+      "last" => to_string(other_week),
+      "rows" => %{
+        "1" => %{
+          "trainer" => to_string(p.id),
+          "start" => "11:00",
+          "end" => "12:00",
+          "capacity" => "6"
+        }
+      }
+    })
+
+    assert_patch(view, base <> "/journal?day=#{other_week}&view=day")
+    assert group_event(view)["extendedProps"]["label"] == "0 из 6"
+  end
+
+  defp one_group(s, p, time) do
+    %{
+      name: "Пилатес утром",
+      sessions: [
+        %{starts_at: moment(s, time), performer_id: p.id, capacity: 4, room: "Большой зал"}
+      ]
+    }
+  end
+
+  defp group_event(view),
+    do: Enum.find(calendar_data(view)["events"], &String.starts_with?(&1["id"], "group-"))
+
+  defp calendar_data(view) do
+    view
+    |> render()
+    |> LazyHTML.from_document()
+    |> LazyHTML.query("#journal-calendar")
+    |> LazyHTML.attribute("data-calendar")
+    |> List.first()
+    |> Jason.decode!()
+  end
+end

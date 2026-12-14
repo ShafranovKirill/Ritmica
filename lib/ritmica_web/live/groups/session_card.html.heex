@@ -20,6 +20,10 @@
         </dd>
         <dt>{gettext("Длительность")}</dt>
         <dd>{DateTime.diff(session.ends_at, session.starts_at, :minute)} {gettext("мин")}</dd>
+        <dt :if={session.room}>{gettext("Зал / кабинет")}</dt>
+        <dd :if={session.room}>{session.room}</dd>
+        <dt :if={details.series.comment}>{gettext("Комментарий")}</dt>
+        <dd :if={details.series.comment}>{details.series.comment}</dd>
         <dt>{gettext("Групповое занятие")}</dt>
         <dd>
           <.link
@@ -36,8 +40,10 @@
           </.link><span :if={!manager?(@data.org)}>{details.series.name}</span>
         </dd>
       </dl>
-      <details phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")} :if={RitmicaWeb.JournalPaths.windows_enabled?() && @params["mode"] == "windows" && manager?(@data.org) && !session.cancelled_at && Ritmica.Permissions.available?(@data.org,:edit_groups)}>
-        <summary>{gettext("Изменить расписание занятия")}</summary>
+      <RitmicaWeb.Disclosure.section id="group-session-edit-schedule"
+        :if={(GroupsLive.pro_schedule?(@data.org) || (RitmicaWeb.JournalPaths.windows_enabled?() && @params["mode"] == "windows")) &&
+          manager?(@data.org) && !session.cancelled_at && Ritmica.Permissions.available?(@data.org,:edit_groups)}>
+        <:title>{gettext("Изменить расписание занятия")}</:title>
         <form phx-submit="preview-schedule" phx-target={@myself} class="work-stack">
           <.field name="day" type="date" label={gettext("Дата")} value={local(session.starts_at,@data.branch,"%Y-%m-%d")} required/>
           <.field name="time" type="time" label={gettext("Начало")} value={local(session.starts_at,@data.branch,"%H:%M")} required/>
@@ -48,7 +54,7 @@
           <p>{local(@schedule_preview.start,@data.branch)} · {gettext("Занято мест")} {@schedule_preview.seats} / {@schedule_preview.capacity}</p>
           <SaladUI.Button.button class="work-button work-primary" phx-click="apply-schedule" phx-target={@myself}>{gettext("Применить")}</SaladUI.Button.button>
         </section>
-      </details>
+      </RitmicaWeb.Disclosure.section>
     </aside>
     <nav class="admin-tabs group-session-mobile-tabs" aria-label={gettext("Карточка занятия")}>
       <.link

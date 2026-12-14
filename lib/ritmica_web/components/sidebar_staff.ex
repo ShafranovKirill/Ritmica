@@ -66,7 +66,7 @@ defmodule RitmicaWeb.SidebarStaff do
       <StaffScheduleDialog.dialog :if={@person} person={@person} mode={@mode} day={@selected_day}
         target={@myself} trigger={@trigger} month={@month} days={@selected}
         working={@working} shifts={@shifts} breaks={@breaks} slots={@slots} range={@range}
-        occupied={@occupied} windows={@windows} branch={@branch} org={@org} online={@online} error={@error} />
+        occupied={@occupied} windows={@windows} branch={@branch} access={@access} online={@online} error={@error} />
 
     </div>
     """

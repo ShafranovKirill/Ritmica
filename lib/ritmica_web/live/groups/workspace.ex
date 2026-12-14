@@ -12,6 +12,8 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
   def refresh(%{assigns: %{actor: actor, work_token: token, params: params}} = socket) do
     case Workplace.authenticate(token, "staff") do
       {:ok, %{account_id: ^actor}} ->
+        params = Map.put(params, "schedule_filters", socket.assigns[:schedule_filters] || %{})
+
         case load(actor, params) do
           {:ok, data} -> assign(socket, data: data)
           {:error, reason} -> assign(socket, data: nil, notice: message(reason))
@@ -51,6 +53,22 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
     end
   end
 
+  def creation(actor, org, branch) do
+    with true <- GroupsLive.can_schedule?(org),
+         {:ok, catalog} <- catalog(actor, %{org: org, branch: branch}),
+         {:ok, categories} <- Catalog.branch_categories(actor, org.id, branch.id) do
+      services =
+        for service <- catalog.services,
+            service.service_type == "group",
+            do: Map.take(service, [:id, :category_id, :name, :duration_minutes, :capacity])
+
+      {:ok, %{catalog | services: services} |> Map.put(:categories, categories)}
+    else
+      false -> {:error, :forbidden}
+      error -> error
+    end
+  end
+
   defp load_page(actor, data, %{"session" => raw} = params) do
     with session_id when is_integer(session_id) <- id(raw),
          {:ok, details} <- Groups.session(actor, data.org.id, data.branch.id, session_id),
@@ -83,13 +101,39 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
                do: {:ok, Map.merge(data, Map.put(lists, :page, :create))}
 
         _ ->
-          with {:ok, rows} <- Groups.list(actor, org.id, branch.id, data.day),
-               do: {:ok, Map.merge(data, %{page: :list, rows: rows})}
+          if GroupsLive.pro_schedule?(org) do
+            with {:ok, schedules} <-
+                   Groups.schedules(actor, org.id, branch.id, params["schedule_filters"]) do
+              source = schedule_source(actor, org, branch, params)
+
+              {:ok,
+               Map.merge(data, %{page: :list, schedules: schedules, schedule_source: source})}
+            end
+          else
+            with {:ok, rows} <- Groups.list(actor, org.id, branch.id, data.day),
+                 do: {:ok, Map.merge(data, %{page: :list, rows: rows})}
+          end
       end
     else
       {:error, :forbidden}
     end
   end
+
+  defp schedule_source(actor, org, branch, %{"schedule" => action, "source" => raw})
+       when action in ["copy", "edit"] do
+    with true <- GroupsLive.can_schedule?(org),
+         source when is_integer(source) <- id(raw),
+         {:ok, details} <- Groups.series(actor, org.id, branch.id, source) do
+      details
+    else
+      _ -> nil
+    end
+  end
+
+  defp schedule_source(actor, org, branch, %{"delete" => source}),
+    do: schedule_source(actor, org, branch, %{"schedule" => "edit", "source" => source})
+
+  defp schedule_source(_, _, _, _), do: nil
 
   defp session_notes(actor, org, id) do
     if Ritmica.Permissions.available?(org, :notes),

@@ -79,7 +79,15 @@ export const journalCalendar = {
       (x, y) => this.calendar?.dateFromPoint(x, y),
       selection => {
         const interval = freeWindowAt(this.data, selection.staff_id, selection.starts);
-        this.remember(interval ? `journal-slot-${selection.staff_id}-${interval.start}` : "journal-new-booking");
+        this.remember(interval ? `journal-slot-${selection.staff_id}-${interval.start}` :
+          document.getElementById("journal-actions") ? "journal-actions" : "journal-new-booking");
+        if (selection.kind === "group-schedule") {
+          const opener = interval && document.getElementById(`journal-slot-${selection.staff_id}-${interval.start}`);
+          if (opener) {
+            opener.dataset.groupScheduleOpener = "true";
+            opener.focus({preventScroll: true});
+          }
+        }
         this.pushEvent("calendar-new", selection);
       },
       signal
@@ -208,13 +216,13 @@ export const journalCalendar = {
         resourceColors[Number(props[color + "_id"]) % resourceColors.length];
       const chosenColor = props.customColor || props[color + "Color"];
       const custom = /^#[0-9a-f]{6}$/i.test(chosenColor);
-      const backgroundColor = custom ? chosenColor : ruleColor;
+      const backgroundColor = props.groupEmpty ? "var(--muted)" : custom ? chosenColor : ruleColor;
       return {
         ...event,
         backgroundColor: `color-mix(in srgb, ${backgroundColor} 18%, var(--surface))`,
         textColor: "var(--ink)",
         extendedProps: {...props, stripe: backgroundColor, end: event.end,
-          colorLabel: custom ? chosenColor : colorName + " — " + {status: t("по статусу визита"), service: t("по услуге"), performer: t("по сотруднику")}[color]}
+          colorLabel: props.groupEmpty ? t("Нет участников") : custom ? chosenColor : colorName + " — " + {status: t("по статусу визита"), service: t("по услуге"), performer: t("по сотруднику")}[color]}
       };
     });
     const windows = data.windows.map(interval => ({
@@ -299,7 +307,8 @@ export const journalCalendar = {
           if (event.extendedProps.manualLabel) {
             const range = slotWallTime(event.start).slice(11, 16) + "–" + slotWallTime(event.end).slice(11, 16);
             const label = range + " · " + event.extendedProps.manualLabel;
-            const button = this.data.editWindows &&
+            const editable = event.extendedProps.closed ? this.data.editClosures : this.data.editWindows;
+            const button = editable &&
               document.getElementById("journal-manual-window-trigger")?.content.firstElementChild.cloneNode(true);
             if (!button) return {domNodes: [document.createTextNode(label)]};
 

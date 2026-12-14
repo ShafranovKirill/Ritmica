@@ -64,7 +64,7 @@ defmodule RitmicaWeb.TableCollection do
   def render(assigns) do
     ~H"""
     <div id={@id} class="table-collection">
-      <form :if={length(@rows) > 1} phx-change="sort" phx-target={@myself} class="table-order-form">
+      <form :if={length(@rows) > 1 && @orders != []} phx-change="sort" phx-target={@myself} class="table-order-form">
         <RitmicaWeb.FilterBar.select id={@id <> "-sort"} name="sort" label={gettext("Сортировка")} value={@sort}
           options={[{gettext("По умолчанию"), ""} | Enum.map(@orders, fn {key, label, _} -> {label, key} end)]} />
       </form>

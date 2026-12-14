@@ -128,6 +128,7 @@ defmodule Ritmica.Scheduling.Windows do
     (is_nil(item[:source_id]) or
        (is_integer(item[:source_id]) and is_integer(item[:source_revision]))) and
       (kind != :group or is_nil(item[:capacity]) or item[:capacity] in 1..2_147_483_647) and
+      valid_group_options?(item) and
       is_integer(id) and kind in [:open, :exact, :closed, :group] and
       DateTime.before?(left, right) and
       (is_nil(services) or
@@ -137,6 +138,20 @@ defmodule Ritmica.Scheduling.Windows do
   end
 
   defp valid?(_), do: false
+
+  defp valid_group_options?(%{kind: :group} = item) do
+    valid_end? =
+      case {item[:session_start], item[:session_end]} do
+        {_, nil} -> true
+        {%DateTime{} = from, %DateTime{} = to} -> DateTime.diff(to, from, :second) in 60..86_400
+        _ -> false
+      end
+
+    room = item[:room]
+    valid_end? and (is_nil(room) or (is_binary(room) and String.length(room) <= 160))
+  end
+
+  defp valid_group_options?(_), do: true
 
   defp inspect_items(branch, rows) do
     ids = Enum.uniq(Enum.map(rows, & &1.performer_id))
@@ -377,7 +392,8 @@ defmodule Ritmica.Scheduling.Windows do
         {left, right} =
           Calendar.occupied_span(
             row.session_start,
-            DateTime.add(row.session_start, offer.duration_minutes, :minute),
+            (row.kind == :group && row[:session_end]) ||
+              DateTime.add(row.session_start, offer.duration_minutes, :minute),
             offer
           )
 
@@ -405,6 +421,8 @@ defmodule Ritmica.Scheduling.Windows do
         Enum.map(entries, fn %{item: item} ->
           %{
             starts_at: item.session_start,
+            ends_at: item[:session_end],
+            room: item[:room],
             performer_id: item.performer_id,
             capacity: item[:capacity] || service.capacity,
             open_group_time: item.open_group_time,

@@ -9,6 +9,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     DayOverviewLive,
     FinanceLive,
     ServiceNavigation,
+    GroupsLive,
     GrowthLive,
     NetworkWorkspace,
     OperationsLive,
@@ -530,6 +531,13 @@ defmodule RitmicaWeb.WorkplaceSidebar do
          else: []
        )},
       {"calendar-days", journal_title, [{:journal, journal_title, journal(org, branch)}]},
+      {"users", gettext("Групповые занятия"),
+       if(
+         branch && GroupsLive.pro_schedule?(org) && GroupsLive.enabled?(org) &&
+           GroupsLive.manager?(org),
+         do: [{:groups, gettext("Групповые занятия"), GroupsLive.path(org.id, bid)}],
+         else: []
+       )},
       {"layout-dashboard", gettext("Обзор дня"),
        if(branch && DayOverviewLive.available?(org),
          do: [{:day_overview, gettext("Обзор дня"), DayOverviewLive.path(org.id, bid)}],
