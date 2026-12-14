@@ -775,10 +775,12 @@ defmodule RitmicaWeb.WorkplaceLive do
     day = selected_day(params["day"], today)
 
     pro_schedule = GroupsLive.pro_schedule?(org)
+    own_availability = pro_schedule && org.role == :performer
 
     params =
       if pro_schedule do
-        params = Map.drop(params, ~w(mode return_view window_form window_service))
+        params = Map.drop(params, ~w(mode return_view window_form))
+        params = if own_availability, do: params, else: Map.delete(params, "window_service")
 
         if params["window"] == "1" && params["kind"] == "group",
           do: params |> Map.drop(~w(window kind)) |> Map.put("group_schedule", "1"),
@@ -923,7 +925,7 @@ defmodule RitmicaWeb.WorkplaceLive do
         end)
 
       slots =
-        if windows_mode,
+        if windows_mode or own_availability,
           do: window_slots(actor, org, branch, people, dates, window_services, params),
           else: []
 

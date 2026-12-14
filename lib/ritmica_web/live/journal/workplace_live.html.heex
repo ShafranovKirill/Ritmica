@@ -44,6 +44,8 @@
         <section :if={@branch && !@error} id="work-journal">
           <% params = journal_params(assigns) %>
           <% pro_schedule = GroupsLive.pro_schedule?(@organization) %>
+          <% own_availability = pro_schedule && @organization.role == :performer %>
+          <% window_services = Enum.reject(@services, &(&1.service_type == "group")) %>
           <% personal_scope = @params["scope"] == "personal" %>
           <div :if={@setup_action in [:create_staff, :create_category, :create_service, :open_window, :set_schedule, :preview_booking]} class="admin-actions">
             <.link :if={@setup_action == :create_staff} class="work-button work-outline" navigate={RitmicaWeb.NetworkWorkspace.path(@organization.id, :team, @branch.id, %{"add_performer" => "1"})}>{gettext("Добавить первого сотрудника")}</.link>
@@ -112,10 +114,9 @@
             <.date_filter path={journal_path(@organization.id, @branch.id, params)} day={@day} view={@view} />
             <.staff_filter :if={@performers != [] && !Ritmica.Permissions.own_only?(@organization)} performers={@performers} selected_staff={selected_staff}
               organization_id={@organization.id} branch_id={@branch.id} params={params} />
-            <div :if={@windows_mode} class="journal-window-filters">
-              <% window_services = Enum.reject(@services, &(&1.service_type == "group"))
-                 label = case @window_service_ids do
-                   [] -> gettext("Все услуги")
+            <div :if={@windows_mode || (own_availability && window_services != [])} class="journal-window-filters">
+              <% label = case @window_service_ids do
+                   [] -> if own_availability, do: gettext("Свободное время"), else: gettext("Все услуги")
                    [id] -> Enum.find_value(window_services, gettext("Услуга"), fn s -> if s.id == id, do: s.name end)
                    ids -> gettext("Услуги (%{count})", count: length(ids))
                  end %>
@@ -123,7 +124,9 @@
                 aria-controls="window-service-filter" {%{popovertarget: "window-service-filter"}}>
                 <span class="journal-service-name">{label}</span><.journal_icon name="chevron-down" />
               </SaladUI.Button.button>
-              <.filter_menu id="window-service-filter" field="window_service" all={gettext("Все услуги")} selected={@window_service_ids} items={window_services} />
+              <.filter_menu id="window-service-filter" field="window_service"
+                all={if own_availability, do: gettext("Без выбора услуги"), else: gettext("Все услуги")}
+                selected={@window_service_ids} items={window_services} />
               <form :if={@window_forms != []} phx-change="window-filter">
                 <RitmicaWeb.FilterBar.select id="window-form-filter" name="window_form" label={gettext("Как видит клиент")}
                   options={[{gettext("В кабинете"),""} | @window_forms]} value={@params["window_form"]}/>
@@ -152,12 +155,12 @@
               id="journal-schedule-intervals" class="journal-pop schedule-intervals" phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}>
               <summary class="journal-control">{if pro_schedule, do: gettext("Технические закрытия"), else: gettext("Интервалы")}</summary>
               <div class="journal-pop-panel">
-            <div :if={@params["window_service"] not in [nil,""]} class="window-starts" aria-live="polite">
+            <div :if={@windows_mode && @window_service_ids != []} class="window-starts" aria-live="polite">
               <strong>{gettext("Доступное начало")}</strong>
               <span :if={@window_slots == []}>{gettext("Нет доступного времени")}</span>
               <span :for={slot <- @window_slots}><span :if={length(@window_service_ids) > 1}>{slot.service_name} · </span>{slot.performer_name} · {local(slot.starts_at,@branch.time_zone,"%d.%m %H:%M")}</span>
             </div>
-            <details phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")} :if={@params["window_service"] not in [nil,""] and active_performers != []}>
+            <details phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")} :if={@windows_mode && @window_service_ids != [] && active_performers != []}>
               <summary>{gettext("Проверить конкретное время")}</summary>
               <form phx-submit="window-explain">
                 <RitmicaWeb.AdminFields.field :if={length(@window_service_ids) > 1} type="select" id="window-check-service" name="service" label={gettext("Услуга")}
@@ -353,6 +356,17 @@
               </div>
             </div>
           </header>
+          <section :if={own_availability && @window_service_ids != []} id="journal-own-availability"
+            class="journal-own-availability" aria-labelledby="journal-own-availability-title" aria-live="polite">
+            <strong id="journal-own-availability-title">{gettext("Свободное время")}</strong>
+            <p :if={@window_slots == []}>{gettext("Нет доступного времени")}</p>
+            <ul :if={@window_slots != []}>
+              <li :for={slot <- @window_slots}>
+                <span :if={length(@window_service_ids) > 1}>{slot.service_name} · </span>
+                <time datetime={DateTime.to_iso8601(slot.starts_at)}>{local(slot.starts_at, @branch.time_zone, "%H:%M")}</time>
+              </li>
+            </ul>
+          </section>
           <RitmicaWeb.AdminFields.create_dialog :if={!@windows_mode && @params["waitlist"] == "1" && OperationsLive.waitlist_available?(@organization)}
             id="journal-waitlist-dialog" title={gettext("Лист ожидания")} trigger="journal-waitlist"
             close_path={journal_path(@organization.id, @branch.id, params)}>

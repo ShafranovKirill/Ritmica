@@ -298,6 +298,9 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 .window-create svg {width:14px;height:14px}
 .schedule-intervals .journal-pop-panel {inset-inline:auto 0;max-width:min(26rem,94vw);padding:12px}
 .window-starts,.window-rules,.window-selection,.window-selection form {display:grid;gap:8px}
+.journal-own-availability {display:grid;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border)}
+.journal-own-availability ul {display:flex;flex-wrap:wrap;gap:6px 16px;list-style:none;padding:0;margin:0}
+.journal-own-availability p {margin:0;color:var(--muted)}
 .window-rules {padding-inline-start:0;list-style:none}
 .window-selection {position:absolute;top:calc(100% + 5px);right:var(--journal-inset);z-index:12;width:min(21rem,calc(100% - 16px));padding:12px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 32px var(--shadow-popover);font-size:.87rem;max-height:65dvh;overflow:auto}
 .window-selection-heading {display:flex;align-items:center;justify-content:space-between}
@@ -381,6 +384,12 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 .journal-filter-menu label.journal-action {display:flex; align-items:center; gap:.5rem; cursor:pointer; overflow-wrap:anywhere}
 .journal-filter-menu .work-button {justify-self:end}
 .journal-window-filters .journal-service-trigger {max-width:min(13rem,45vw)}
+/* Keep the visible focus when Escape returns it to this popover trigger. */
+.journal-window-filters .journal-service-trigger:focus-visible {
+  outline:2px solid var(--focus);
+  outline-style:solid !important;
+  outline-offset:-2px;
+}
 .journal-service-trigger .journal-service-name {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 
 #journal-date-trigger {anchor-name:--journal-date}

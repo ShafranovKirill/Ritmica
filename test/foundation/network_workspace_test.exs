@@ -95,11 +95,15 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert {:ok, _} = Organizations.set_blocks(operator.id, a_id, [:reports_and_payroll])
     conn = staff_conn(a.owner, "network-owner@example.test")
     journal = JournalPaths.journal_path(a_id, second.id, %{})
+
+    filtered_journal =
+      JournalPaths.journal_path(a_id, second.id, %{"day" => ~D[2026-03-10], "view" => "list"})
+
     overview = NetworkWorkspace.path(a_id, :overview, second.id)
     directory = NetworkWorkspace.path(b_id, :branches, nil)
     other_journal = JournalPaths.journal_path(b_id, b.branch.id, %{})
 
-    assert {:ok, branch, _} = live(conn, journal)
+    assert {:ok, branch, _} = live(conn, filtered_journal)
     assert has_element?(branch, ~s(#work-branch-menu a[aria-label="Добавить филиал"]))
 
     assert has_element?(branch, ~s([data-workspace-panel="branches"] h2), a.org.name)
@@ -111,7 +115,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
 
     refute has_element?(branch, "#work-branch-menu a[href='#{settings}']")
 
-    assert has_element?(branch, "#work-branch-menu a[href='#{journal}']", second.name)
+    assert has_element?(branch, "#work-branch-menu a[href='#{filtered_journal}']", second.name)
     refute has_element?(branch, "#work-branch-menu [data-workspace-option='#{b.branch.id}']")
 
     assert has_element?(

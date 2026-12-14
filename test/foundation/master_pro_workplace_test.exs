@@ -57,7 +57,9 @@ defmodule Ritmica.MasterProWorkplaceTest do
   test "a Pro performer can choose a service and read calculated slots for their own shift" do
     s = studio("pro-journal-filter")
     person = performer(s)
-    shift(s, person)
+    shift(s, person, %{starts_at: ~T[10:00:00], ends_at: ~T[13:00:00]})
+    colleague = performer(s, "Другой тренер")
+    shift(s, colleague, %{starts_at: ~T[15:00:00], ends_at: ~T[17:00:00]})
     profile = Repo.get!(OwnerSetup, s.org.id)
 
     Repo.update!(
@@ -77,16 +79,36 @@ defmodule Ritmica.MasterProWorkplaceTest do
       "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?mode=windows&day=#{s.day}"
 
     {:ok, view, _} = live(conn, path)
-    assert has_element?(view, ".journal-mode", "План")
-    refute has_element?(view, "#window-create-menu [phx-click=window-new]")
+    refute has_element?(view, ".journal-mode")
+    assert has_element?(view, "[aria-controls=window-service-filter]", "Свободное время")
+    refute has_element?(view, "#journal-own-availability")
+    refute has_element?(view, "#window-form-filter")
+
+    refute has_element?(
+             view,
+             "#window-create-menu, #journal-group-schedule, #journal-personal-schedule"
+           )
 
     render_submit(form(view, "#window-service-filter form"), %{
       "all" => "",
       "ids" => [to_string(s.service.id)]
     })
 
-    assert_patch(view)
+    assert patch = assert_patch(view)
+
+    assert URI.decode_query(URI.parse(patch).query) == %{
+             "day" => to_string(s.day),
+             "view" => "day",
+             "window_service" => to_string(s.service.id)
+           }
+
     assert has_element?(view, "#window-service-filter input[value='#{s.service.id}'][checked]")
-    assert has_element?(view, ".window-starts span", person.name)
+    assert has_element?(view, "#journal-own-availability time", "10:30")
+    refute has_element?(view, "#journal-own-availability time", "15:30")
+    refute has_element?(view, "#journal-own-availability button")
+
+    view |> element(".journal-days a[aria-label='Завтра']") |> render_click()
+    assert has_element?(view, "#window-service-filter input[value='#{s.service.id}'][checked]")
+    assert has_element?(view, "#journal-own-availability", "Нет доступного времени")
   end
 end
