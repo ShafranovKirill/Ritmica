@@ -9,7 +9,7 @@ import {publicationForms, publicationWorkbench} from "./workplace/publication.js
 import {adminForms, guardAdminHistory} from "./workplace/admin-forms.js";
 import {sortableOrder} from "./workplace/sortable-order.js";
 import {bookingEditor} from "./workplace/booking-editor.js";
-import {commentDraft} from "./workplace/comment-draft.js";
+import {commentDraft, closedCommentDraft} from "./workplace/comment-draft.js";
 import {groupSheet, journalMoveConfirm} from "./workplace/dialog-hooks.js";
 import {filterSelect, filterPeriod} from "./workplace/filter-bar.js";
 import {journalCalendar} from "./workplace/journal-calendar.js";
@@ -226,6 +226,7 @@ if (csrf) {
       },
       StaffDescription: { async mounted() { const {StaffDescription} = await import("./vendor/staff-description.js"); if (this.el.isConnected) { this.staffEditorHook = StaffDescription; StaffDescription.mounted.call(this); } }, destroyed() { this.staffEditorHook?.destroyed.call(this); } },
       CommentDraft: commentDraft,
+      ClosedCommentDraft: closedCommentDraft,
       Workplace: workplace,
       WorkspaceSwitcher: workspaceSwitcher,
       IntegrationCredentials: {

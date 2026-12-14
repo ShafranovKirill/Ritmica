@@ -290,7 +290,8 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 .journal-topline .journal-icon-control, .journal-topline #branch-panel-star {display:inline-grid;place-items:center;height:var(--schedule-control-size);min-height:var(--schedule-control-size);width:var(--schedule-control-size);padding:0}
 .journal-topline #branch-panel-header, .journal-topline #branch-panel-header > span {align-items:center;align-self:center;line-height:0}
 .journal-topline #branch-panel-header > span {display:inline-flex}
-.journal-window-filters {display:flex;align-items:center;gap:5px;min-width:0}
+.journal-window-filters form {min-width:0;max-width:100%}
+.journal-window-filters {display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0}
 .journal-window-filters .work-field {min-width:0}
 .journal-window-filters .work-field > span:first-child {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .journal-window-filters .work-filter-select-trigger {height:var(--schedule-control-size);min-height:var(--schedule-control-size);max-width:13rem}
@@ -386,3 +387,5 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 #journal-date-calendar {position-anchor:--journal-date; --journal-action-menu-width:18rem; padding:.75rem}
 
 #journal-waitlist-dialog { width:min(65rem,calc(100vw - 2rem)); }
+
+.journal-personal-title { font-size: .96rem; font-weight: 650; margin: 0 .45rem; }

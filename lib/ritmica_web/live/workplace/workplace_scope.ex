@@ -79,10 +79,14 @@ defmodule RitmicaWeb.WorkplaceScope do
     end
   end
 
-  def branch_entry_path(org, branch_id) do
+  def branch_entry_path(org, branch_id, context \\ %{}) do
     cond do
       not Permissions.own_only?(org) or Permissions.available?(org, :journal) ->
-        JournalPaths.journal_path(org.id, branch_id, %{})
+        JournalPaths.journal_path(
+          org.id,
+          branch_id,
+          Map.take(context, ~w(day view mode return_view))
+        )
 
       Permissions.available?(org, :schedule) ->
         "/admin/organizations/#{org.id}/branches/#{branch_id}/work-schedule"

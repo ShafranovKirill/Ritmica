@@ -266,10 +266,10 @@ defmodule RitmicaWeb.JournalComponents do
                 )}
               </SaladUI.Table.table_cell>
               <SaladUI.Table.table_cell>
-                <strong><RitmicaWeb.TableLinks.entity kind={:service} org={@org} branch={@branch_id} id={row.session.service_id} label={row.service} /></strong><span class="work-row-service">{gettext("Групповое занятие")}</span>
+                <strong><RitmicaWeb.TableLinks.entity kind={:service} org={@org} branch={@branch_id} id={row.session.service_id} label={row.service} /></strong><span class="work-row-service">{if row.series_kind == :personal, do: gettext("Персональное занятие"), else: gettext("Групповое занятие")}</span>
               </SaladUI.Table.table_cell>
               <SaladUI.Table.table_cell class="work-row-performer"><RitmicaWeb.TableLinks.entity kind={:staff} org={@org} branch={@branch_id} id={row.session.performer_id} label={row.trainer} /></SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell><SaladUI.Badge.badge class="work-badge">{group_status(row)}</SaladUI.Badge.badge></SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell><SaladUI.Badge.badge class="work-badge">{if row.series_kind == :personal && is_nil(row.session.cancelled_at), do: if(row.remaining == 1, do: gettext("Свободно"), else: gettext("Записано")), else: group_status(row)}</SaladUI.Badge.badge></SaladUI.Table.table_cell>
               <SaladUI.Table.table_cell class="work-row-action">
                 <.link
                   id={"open-group-#{row.session.id}"}
@@ -279,11 +279,12 @@ defmodule RitmicaWeb.JournalComponents do
                       @organization_id,
                       @branch_id,
                       row.session.id,
-                      @params
+                      @params,
+                      row.series_kind
                     )
                   }
                 >
-                  {gettext("Участники")} <span aria-hidden="true">›</span>
+                  {if row.series_kind == :personal, do: gettext("Открыть занятие"), else: gettext("Участники")} <span aria-hidden="true">›</span>
                 </.link>
               </SaladUI.Table.table_cell>
             </SaladUI.Table.table_row>

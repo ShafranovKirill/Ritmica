@@ -1,0 +1,600 @@
+defmodule Ritmica.ProPersonalScheduleTest do
+  use Ritmica.DataCase, async: false
+
+  import Phoenix.ConnTest
+  import Phoenix.LiveViewTest
+  import Ritmica.SchedulingFixtures
+  import Ritmica.WorkplaceFixtures, only: [capture_workplace_mail: 0, staff_conn: 2]
+
+  alias Ritmica.{
+    Bookings,
+    Customers,
+    OrganizationStorage,
+    Organizations,
+    Payments,
+    Publication,
+    PublicBooking,
+    Repo,
+    SiteAddresses
+  }
+
+  alias Ritmica.Organizations.OwnerSetup
+  alias Ritmica.Scheduling.{BookingWeek, Groups, Session}
+
+  @endpoint RitmicaWeb.Endpoint
+
+  setup do
+    capture_workplace_mail()
+    s = provisioned_studio("pro-personal-schedule")
+    profile = Repo.get!(OwnerSetup, s.org.id)
+
+    Repo.update!(
+      Ecto.Changeset.change(profile, setup_owner_id: s.owner.id, setup_step: :complete)
+    )
+
+    person = performer(s)
+    shift(s, person)
+
+    %{s: s, p: person, base: "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}"}
+  end
+
+  test "Pro schedule navigation opens the journal and the real personal series workspace, with separate accessible controls",
+       %{s: s, p: p, base: base} do
+    conn = staff_conn(s.owner, "personal-schedule-navigation@example.test")
+    {:ok, view, _} = live(conn, base <> "/journal?day=#{s.day}")
+
+    assert has_element?(view, "#work-nav-schedule > a[href='#{base}/journal']", "Расписание")
+    assert has_element?(view, "#work-nav-schedule summary", "Разделы расписания")
+
+    assert has_element?(
+             view,
+             "#work-nav-schedule .work-nav-children a[aria-current=page]",
+             "Журнал записей"
+           )
+
+    assert has_element?(view, "#work-nav-schedule a", "График работы")
+    refute has_element?(view, "#work-nav-schedule a", "Групповые занятия")
+
+    {:ok, personal, _} = live(conn, base <> "/personal-schedule?day=#{s.day}")
+
+    assert has_element?(
+             personal,
+             "#work-nav-schedule a[aria-current=page]",
+             "Персональные занятия"
+           )
+
+    render_click(element(personal, "#group-create"))
+    assert has_element?(personal, "#group-schedule-dialog", "Создать персональное расписание")
+
+    render_submit(element(personal, "#group-series-form"), %{
+      "service" => to_string(s.service.id),
+      "first" => to_string(s.day),
+      "last" => to_string(s.day),
+      "rows" => %{
+        "1" => %{
+          "trainer" => to_string(p.id),
+          "start" => "10:00",
+          "end" => "10:30",
+          "room" => "Кабинет"
+        }
+      }
+    })
+
+    assert render(personal) =~ "Расписание создано."
+    assert {:ok, [row]} = Groups.schedules(s.owner.id, s.org.id, s.branch.id, %{}, :personal)
+    assert row.series.kind == :personal
+
+    {:ok, list, _} = live(conn, base <> "/personal-schedule?day=#{s.day}")
+    assert has_element?(list, "#personal-schedule-list", "Свободно")
+    assert has_element?(list, "#personal-schedule-list", "Кабинет")
+
+    {:ok, journal, _} = live(conn, base <> "/journal?day=#{s.day}")
+    assert has_element?(journal, "#journal-personal-schedule")
+    assert has_element?(journal, "#journal-slot-new-personal")
+    assert render(journal) =~ "Персональное занятие"
+
+    assert {:ok, %{dates: [%{session: slot}]}} =
+             Groups.series(s.owner.id, s.org.id, s.branch.id, row.series.id, :personal)
+
+    assert {:ok, [_]} =
+             Bookings.book(s.owner.id, s.org.id, "book-visible-personal", s.customer.id, [
+               %{branch_id: s.branch.id, session_id: slot.id}
+             ])
+
+    {:ok, occupied, _} = live(conn, base <> "/journal?day=#{s.day}")
+    assert render(occupied) =~ s.customer.name
+    refute has_element?(occupied, "#open-group-#{slot.id}")
+  end
+
+  test "a personal slot appears once in ordinary availability and is booked through the same selection, then reopens",
+       %{s: s, p: p} do
+    public!(s)
+    attrs = series_attrs(s, p)
+
+    assert {:ok, [id]} =
+             Groups.create(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               s.service.id,
+               attrs,
+               "personal-series"
+             )
+
+    assert {:ok, %{dates: [%{session: %Session{} = slot}]}} =
+             Groups.series(s.owner.id, s.org.id, s.branch.id, id, :personal)
+
+    assert slot.capacity == 1
+
+    assert {:ok, [choice]} = public_choices(s, p)
+    assert choice.duration_minutes == 45
+
+    request = %{
+      branch_id: s.branch.id,
+      service_id: s.service.id,
+      performer_id: p.id,
+      starts_at: slot.starts_at
+    }
+
+    assert {:ok, [booking]} =
+             Bookings.book(s.owner.id, s.org.id, "book-personal", s.customer.id, [request])
+
+    assert {:ok, []} = public_choices(s, p)
+
+    assert {:ok, other} =
+             Customers.create(s.owner.id, s.org.id, s.branch.id, %{
+               name: "Other",
+               phone: "+79998887766"
+             })
+
+    assert {:error, {:unavailable, _}} =
+             Bookings.book(s.owner.id, s.org.id, "book-personal-taken", other.id, [request])
+
+    assert {:ok, %{dates: [%{guest: %{id: ^booking}, seats: 1}]}} =
+             Groups.series(s.owner.id, s.org.id, s.branch.id, id, :personal)
+
+    assert {:ok, [_]} =
+             Bookings.cancel(s.owner.id, s.org.id, "cancel-personal", booking, "Client cancelled")
+
+    assert {:ok, [_]} = public_choices(s, p)
+
+    assert {:ok, _} =
+             Groups.set_public_booking_mode(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               slot.id,
+               :hidden,
+               :personal
+             )
+
+    assert {:ok, []} = public_choices(s, p)
+
+    assert {:ok, %{slots: options}} =
+             Ritmica.Scheduling.availability(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               s.service.id,
+               s.day
+             )
+
+    assert Enum.count(options, &(DateTime.compare(&1.starts_at, slot.starts_at) == :eq)) == 1
+  end
+
+  test "the published personal flow books the existing held place with its signed terms", %{
+    s: s,
+    p: p
+  } do
+    public!(s)
+    address = SiteAddresses.permanent(s.org.id)
+
+    Repo.update!(
+      Ecto.Changeset.change(address,
+        dns: :verified,
+        https: :verified,
+        verified_at: DateTime.utc_now()
+      )
+    )
+
+    assert {:ok, page} =
+             Publication.create_form(s.owner.id, s.org.id, %{
+               "name" => "Классика",
+               "slug" => "classic",
+               "type" => "classic"
+             })
+
+    assert {:ok, _} = Publication.mark_ready(s.owner.id, s.org.id, page.id, 1, nil)
+
+    assert {:ok, _} =
+             Publication.publish(s.operator.id, s.org.id, page.id, 1, "personal-classic", nil)
+
+    assert {:ok, [id]} =
+             Groups.create(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               s.service.id,
+               series_attrs(s, p),
+               "hold-for-public"
+             )
+
+    assert {:ok, %{dates: [%{session: slot}]}} =
+             Groups.series(s.owner.id, s.org.id, s.branch.id, id, :personal)
+
+    form = {s.org.slug, {:slug, "classic"}, nil}
+
+    assert {:ok, %{options: [quote]}} =
+             PublicBooking.availability(form, %{
+               "view" => "time",
+               "week_start" => Date.to_iso8601(s.day),
+               "date" => Date.to_iso8601(s.day),
+               "starts_at" => DateTime.to_iso8601(slot.starts_at),
+               "branch_id" => s.branch.id,
+               "service_id" => s.service.id,
+               "performer_id" => p.id
+             })
+
+    assert quote.duration_minutes == 45
+
+    request = %{
+      "branch_id" => s.branch.id,
+      "service_id" => s.service.id,
+      "performer_id" => p.id,
+      "starts_at" => DateTime.to_iso8601(quote.starts_at),
+      "offer_token" => quote.offer_token
+    }
+
+    payload = %{"name" => "Гость", "phone" => "+79995554433", "requests" => [request]}
+
+    assert {:ok, [booking]} = PublicBooking.book(form, nil, "first-public-personal", payload)
+
+    assert {:error, :offer_changed} =
+             PublicBooking.book(form, nil, "second-public-personal", %{
+               payload
+               | "phone" => "+79995554455"
+             })
+
+    assert {:ok, %{dates: [%{guest: %{id: ^booking}, seats: 1}]}} =
+             Groups.series(s.owner.id, s.org.id, s.branch.id, id, :personal)
+
+    account = account("Customer history")
+
+    {:ok, customer} =
+      OrganizationStorage.run(s.org.id, fn ->
+        booked = Repo.get!(Ritmica.Scheduling.Booking, booking)
+        client = Repo.get!(Ritmica.Customers.Customer, booked.customer_id)
+        {:ok, Repo.update!(Ecto.Changeset.change(client, account_id: account.id))}
+      end)
+
+    assert {:ok, [%{id: ^booking, session_id: nil, series_kind: :personal}]} =
+             Ritmica.Scheduling.Journal.own_history(
+               {:customer, account.id},
+               s.org.id,
+               customer.id
+             )
+  end
+
+  test "a personal series with a client books every date and aggregates actual payments only for finance-enabled roles",
+       %{s: s, p: p} do
+    assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:payments])
+    attrs = series_attrs(s, p)
+
+    attrs = %{
+      attrs
+      | sessions:
+          attrs.sessions ++
+            [
+              %{
+                starts_at: moment(s, ~T[13:00:00]),
+                ends_at: moment(s, ~T[13:45:00]),
+                performer_id: p.id,
+                capacity: 1
+              }
+            ]
+    }
+
+    attrs = Map.put(attrs, :customers, [s.customer.id])
+
+    assert {:ok, [id]} =
+             Groups.create(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               s.service.id,
+               attrs,
+               "personal-with-client"
+             )
+
+    assert {:ok, [%{payment_status: :unpaid, guests: [first, second]}]} =
+             Groups.schedules(s.owner.id, s.org.id, s.branch.id, %{}, :personal)
+
+    assert first.phone == s.customer.phone
+
+    assert {:ok, _} =
+             Payments.charge(s.owner.id, s.org.id, "personal-first-payment", [first.id], :cash)
+
+    assert {:ok, [%{payment_status: :partial}]} =
+             Groups.schedules(s.owner.id, s.org.id, s.branch.id, %{}, :personal)
+
+    assert {:ok, _} =
+             Payments.charge(s.owner.id, s.org.id, "personal-second-payment", [second.id], :cash)
+
+    assert {:ok, [%{payment_status: :paid}]} =
+             Groups.schedules(s.owner.id, s.org.id, s.branch.id, %{}, :personal)
+
+    admin = account("Restricted")
+    grant(s.owner, s.org, admin, :admin, [s.branch])
+
+    assert {:ok, [%{payment_status: nil, guests: [%{phone: nil}, %{phone: nil}]}]} =
+             Groups.schedules(admin.id, s.org.id, s.branch.id, %{}, :personal)
+
+    assert {:error, :block_disabled} = Groups.series(s.owner.id, s.org.id, s.branch.id, id)
+  end
+
+  test "mixed Pro studios never show or change an individual appointment through group paths", %{
+    s: s,
+    p: p
+  } do
+    assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:group_classes])
+
+    assert {:ok, [personal]} =
+             Groups.create(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               s.service.id,
+               series_attrs(s, p),
+               "mixed-personal"
+             )
+
+    assert {:ok, category} =
+             Ritmica.Catalog.create_category(s.owner.id, s.org.id, %{
+               name: "Группы",
+               format: "group"
+             })
+
+    assert {:ok, service} =
+             Ritmica.Catalog.create_service(s.owner.id, s.org.id, %{
+               name: "Групповая растяжка",
+               category_id: category.id,
+               service_type: "group",
+               duration_minutes: 30,
+               capacity: 4
+             })
+
+    offer(%{s | service: service}, p, s.branch)
+
+    attrs = %{
+      name: service.name,
+      sessions: [%{starts_at: moment(s, ~T[14:00:00]), performer_id: p.id, capacity: 4}]
+    }
+
+    assert {:ok, [group]} =
+             Groups.create(s.owner.id, s.org.id, s.branch.id, service.id, attrs, "mixed-group")
+
+    assert {:ok, [%{series: %{id: ^group}}]} = Groups.schedules(s.owner.id, s.org.id, s.branch.id)
+
+    assert {:ok, [%{series: %{id: ^personal}}]} =
+             Groups.schedules(s.owner.id, s.org.id, s.branch.id, %{}, :personal)
+
+    assert {:ok, %{dates: [%{session: slot}]}} =
+             Groups.series(s.owner.id, s.org.id, s.branch.id, personal, :personal)
+
+    assert {:error, :not_found} = Groups.session(s.owner.id, s.org.id, s.branch.id, slot.id)
+
+    assert {:error, :not_found} =
+             Groups.set_public_booking_mode(s.owner.id, s.org.id, s.branch.id, slot.id, :hidden)
+
+    assert {:error, :not_found} =
+             Groups.add(
+               s.owner.id,
+               s.org.id,
+               personal,
+               [%{starts_at: moment(s, ~T[16:00:00]), performer_id: p.id, capacity: 4}],
+               "wrong-kind-add"
+             )
+  end
+
+  test "a personal series can be copied, edited and deleted while empty, with the original settings",
+       %{s: s, p: p, base: base} do
+    attrs = Map.put(series_attrs(s, p), :comment, "Подготовить кабинет")
+
+    assert {:ok, [id]} =
+             Groups.create(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               s.service.id,
+               attrs,
+               "personal-copy-source"
+             )
+
+    conn = staff_conn(s.owner, "personal-copy@example.test")
+    {:ok, list, _} = live(conn, base <> "/personal-schedule?day=#{s.day}")
+    render_click(element(list, "#personal-copy-#{id}"))
+    assert has_element?(list, "#group-schedule-dialog", "Скопировать персональное расписание")
+    assert has_element?(list, ~s(#group-start-1[value="10:00"]))
+    refute has_element?(list, "#group-capacity-1")
+    week = Date.add(s.day, 7)
+
+    render_submit(element(list, "#group-series-form"), %{
+      "first" => to_string(week),
+      "last" => to_string(week)
+    })
+
+    assert render(list) =~ "Расписание создано."
+
+    assert {:ok, [copied, _]} =
+             Groups.schedules(s.owner.id, s.org.id, s.branch.id, %{}, :personal)
+
+    assert copied.series.comment == attrs.comment
+
+    assert {:ok, details} = Groups.series(s.owner.id, s.org.id, s.branch.id, id, :personal)
+
+    edits =
+      Map.update!(attrs, :sessions, fn [session] ->
+        [%{session | starts_at: moment(s, ~T[11:00:00]), ends_at: moment(s, ~T[11:45:00])}]
+      end)
+
+    assert {:ok, [^id]} =
+             Groups.edit(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               id,
+               s.service.id,
+               edits,
+               details.revision,
+               "personal-edit"
+             )
+
+    assert {:ok, updated} = Groups.series(s.owner.id, s.org.id, s.branch.id, id, :personal)
+    assert [%{session: revised}] = updated.dates
+    assert revised.starts_at == moment(s, ~T[11:00:00])
+
+    assert {:ok, [^id]} =
+             Groups.delete(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               id,
+               updated.revision,
+               "personal-delete",
+               :personal
+             )
+
+    assert {:error, :not_found} = Groups.series(s.owner.id, s.org.id, s.branch.id, id, :personal)
+  end
+
+  test "an empty service choice asks for a personal service",
+       %{s: s, p: p, base: base} do
+    assert {:ok, other} =
+             Ritmica.Catalog.create_service(s.owner.id, s.org.id, %{
+               name: "Другая персональная услуга",
+               category_id: s.service.category_id,
+               duration_minutes: 30
+             })
+
+    offer(%{s | service: other}, p, s.branch)
+    conn = staff_conn(s.owner, "personal-service-required@example.test")
+    {:ok, view, _} = live(conn, base <> "/personal-schedule?schedule=1&day=#{s.day}")
+
+    render_submit(element(view, "#group-series-form"), %{})
+
+    assert has_element?(
+             view,
+             "#group-schedule-error[role=alert]",
+             "Выберите персональную услугу."
+           )
+
+    refute render(view) =~ "Выберите групповую услугу."
+  end
+
+  test "copying a personal series preselects only the same confirmed client on every date",
+       %{s: s, p: p, base: base} do
+    original = series_attrs(s, p)
+
+    attrs =
+      original
+      |> Map.put(:customers, [s.customer.id])
+      |> Map.update!(:sessions, fn rows ->
+        rows ++ [%{starts_at: moment(s, ~T[13:00:00]), performer_id: p.id, capacity: 1}]
+      end)
+
+    assert {:ok, [id]} =
+             Groups.create(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               s.service.id,
+               attrs,
+               "personal-copy-client"
+             )
+
+    conn = staff_conn(s.owner, "personal-copy-client@example.test")
+    copy_path = base <> "/personal-schedule?schedule=copy&source=#{id}&day=#{s.day}"
+    {:ok, copy, _} = live(conn, copy_path)
+    assert has_element?(copy, "#group-series-form button[phx-click=customer-remove]")
+    assert has_element?(copy, "#group-series-form li", s.customer.name)
+
+    assert {:ok, [%{series: %{id: ^id}}]} =
+             Groups.schedules(s.owner.id, s.org.id, s.branch.id, %{}, :personal)
+
+    restricted = account("Administrator without booking rights")
+    grant(s.owner, s.org, restricted, :admin, [s.branch])
+
+    assert {:ok, :admin} =
+             Ritmica.Identity.update_role(
+               s.operator.id,
+               s.org.id,
+               :admin,
+               %{"book" => false},
+               :any
+             )
+
+    restricted_conn = staff_conn(restricted, "personal-copy-restricted@example.test")
+    {:ok, restricted_view, _} = live(restricted_conn, copy_path)
+    assert has_element?(restricted_view, "#group-series-form")
+    refute has_element?(restricted_view, "#group-series-form button[phx-click=customer-remove]")
+
+    render_click(element(copy, "#group-series-form button[phx-click=customer-remove]"))
+    refute has_element?(copy, "#group-series-form button[phx-click=customer-remove]")
+
+    next = Date.add(s.day, 7)
+
+    render_submit(element(copy, "#group-series-form"), %{
+      "first" => to_string(next),
+      "last" => to_string(next)
+    })
+
+    assert render(copy) =~ "Расписание создано."
+
+    assert {:ok, [created, original]} =
+             Groups.schedules(s.owner.id, s.org.id, s.branch.id, %{}, :personal)
+
+    assert created.guests == []
+    assert [%{id: booking}, _] = original.guests
+
+    assert {:ok, [_]} =
+             Bookings.cancel(
+               s.owner.id,
+               s.org.id,
+               "personal-copy-mixed",
+               booking,
+               "Клиент отменил"
+             )
+
+    {:ok, mixed, _} = live(conn, copy_path)
+    refute has_element?(mixed, "#group-series-form button[phx-click=customer-remove]")
+  end
+
+  defp public_choices(s, p) do
+    OrganizationStorage.run(s.org.id, fn ->
+      BookingWeek.read(
+        s.org.id,
+        s.branch.id,
+        s.service.id,
+        p.id,
+        s.day,
+        s.day,
+        moment(s, ~T[10:00:00])
+      )
+    end)
+  end
+
+  defp series_attrs(s, p) do
+    %{
+      name: "Персональная серия",
+      kind: :personal,
+      sessions: [
+        %{
+          starts_at: moment(s, ~T[10:00:00]),
+          ends_at: moment(s, ~T[10:45:00]),
+          performer_id: p.id,
+          capacity: 1
+        }
+      ]
+    }
+  end
+end

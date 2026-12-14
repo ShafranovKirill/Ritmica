@@ -147,7 +147,8 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
              data.org.id,
              data.branch.id,
              data.details.session.id,
-             mode
+             mode,
+             data.kind
            ) do
       socket |> refresh() |> assign(notice: gettext("Режим записи на занятие сохранён."))
     else
@@ -189,7 +190,11 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
             search: "",
             matches: nil,
             key: Workplace.random_token(),
-            notice: gettext("Участник записан.")
+            notice:
+              if(data.kind == :personal,
+                do: gettext("Клиент записан."),
+                else: gettext("Участник записан.")
+              )
           )
 
         {:error, {:unavailable, _}} ->
@@ -430,6 +435,12 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
   defp feedback(socket, {:ok, _}, text), do: assign(refresh(socket), notice: text)
   defp feedback(socket, {:error, reason}, _), do: assign(refresh(socket), notice: message(reason))
 
+  defp seat_error(%{kind: :personal, details: %{remaining: count}}) when count <= 0,
+    do: gettext("Это время уже занято.")
+
+  defp seat_error(%{kind: :personal}),
+    do: gettext("Не удалось записать клиента. Проверьте расписание.")
+
   defp seat_error(%{details: %{remaining: count}}) when count <= 0,
     do: gettext("Мест нет. Состав обновлён.")
 
@@ -443,6 +454,9 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
         if(params["from"] in ["journal", "day-overview"], do: params["from"], else: "1")
       )
       |> Map.put("tab", "notes")
+      |> then(fn ctx ->
+        if data.kind == :personal, do: Map.put(ctx, "from_personal", "1"), else: ctx
+      end)
 
     "/admin/organizations/#{data.org.id}/visits/#{id}?" <> URI.encode_query(context)
   end
@@ -450,9 +464,8 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
   defp current_session(data, params, extra \\ %{}) do
     context = Map.take(params, ["from" | @journal_params])
 
-    GroupsLive.session_path(
-      data.org.id,
-      data.branch.id,
+    GroupsLive.session_path_for(
+      data,
       data.details.session.id,
       Map.merge(context, extra)
     )

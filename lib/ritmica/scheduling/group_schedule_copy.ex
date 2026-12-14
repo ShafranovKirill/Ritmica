@@ -6,7 +6,19 @@ defmodule Ritmica.Scheduling.GroupScheduleCopy do
   def copy_row(row), do: copy_day([row])
 
   def copy_day(rows) when is_list(rows),
-    do: Enum.map(rows, &Map.take(&1, [:time, :performer_id, :service_id, :capacity, :utc_offset]))
+    do:
+      Enum.map(
+        rows,
+        &Map.take(&1, [
+          :time,
+          :performer_id,
+          :service_id,
+          :capacity,
+          :utc_offset,
+          :duration,
+          :room
+        ])
+      )
 
   def preview(actor, org, branch, rows, range, weekdays) do
     review(actor, org, branch, rows, range, weekdays, fn _items, plan -> {:ok, plan} end)
@@ -94,7 +106,8 @@ defmodule Ritmica.Scheduling.GroupScheduleCopy do
              when seats in 1..2_147_483_647 <- row,
              %{service_type: "group"} = offer <- offers[{person, service}],
              [start] <- local_starts(date, time, branch, row[:utc_offset]) do
-          finish = DateTime.add(start, offer.duration_minutes, :minute)
+          duration = if row[:duration] in 60..86_400, do: row[:duration]
+          finish = DateTime.add(start, duration || offer.duration_minutes * 60, :second)
           {left, right} = Calendar.occupied_span(start, finish, offer)
 
           %{
@@ -103,6 +116,8 @@ defmodule Ritmica.Scheduling.GroupScheduleCopy do
             service_ids: [service],
             capacity: seats,
             session_start: start,
+            session_end: if(duration, do: finish),
+            room: row[:room],
             starts_at: left,
             ends_at: right
           }

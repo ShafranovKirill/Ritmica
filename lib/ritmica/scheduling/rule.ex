@@ -8,6 +8,7 @@ defmodule Ritmica.Scheduling.Rule do
     field(:performer_id, :id)
     field(:kind, Ecto.Enum, values: [:shift, :break, :closed, :skip_break])
     field(:source_rule_id, :id)
+    field(:class_series_id, :id)
     field(:day, :date)
     field(:weekday, :integer)
     field(:starts_at, :time)

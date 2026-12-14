@@ -236,6 +236,7 @@ defmodule Ritmica.AnalyticsTest do
 
     {:ok, _} =
       Publication.save_draft(s.owner.id, s.org.id, %{
+        "form_type" => nil,
         "consents" => [%{"purpose" => "analytics", "version" => "1", "required" => false}]
       })
 

@@ -74,7 +74,7 @@ class SidebarCalendar extends HTMLElement {
       if (weekStart) url.searchParams.set("view", "week");
       link.href = url.href;
       link.textContent = date.getUTCDate();
-      link.setAttribute("aria-label", date.toLocaleDateString(document.documentElement.lang, {dateStyle:"full", timeZone:"UTC"}));
+      link.setAttribute("aria-label", t("Открыть расписание") + " · " + date.toLocaleDateString(document.documentElement.lang, {dateStyle:"full", timeZone:"UTC"}));
       if (iso === this.selected.toISOString().slice(0,10)) link.setAttribute("aria-current", "date");
       if (weekStart && iso >= weekStart && iso <= weekEnd) link.classList.add("in-week");
       if (!weekStart && date.getUTCDate() === 1) link.style.gridColumnStart = (date.getUTCDay()+6)%7+1;

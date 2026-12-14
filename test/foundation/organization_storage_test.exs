@@ -1,5 +1,6 @@
 defmodule Ritmica.OrganizationStorageTest do
   use Ritmica.DataCase, async: false
+  use Oban.Testing, repo: Ritmica.Repo
 
   import Ecto.Query
   import Phoenix.ConnTest, only: [json_response: 2]
@@ -125,6 +126,188 @@ defmodule Ritmica.OrganizationStorageTest do
     end
   end
 
+  test "cleanup reports incompatible studios, cleans their neighbors and catches up after migration" do
+    {first, second} = cleanup_studios()
+    watch_cleanup_skips()
+    {first_id, prefix, receipt, image} = first
+
+    version =
+      Repo.one!(
+        from(r in "organization_routes",
+          prefix: "platform",
+          where: r.organization_id == ^first_id,
+          select: r.schema_version
+        )
+      )
+
+    set_route(first_id, schema_version: 99)
+    assert :ok = Undo.Prune.perform(%Oban.Job{})
+    assert :ok = Publication.MediaPrune.perform(%Oban.Job{})
+    assert_received {:cleanup_skipped, Undo.Prune, ^first_id, :unsupported_organization_schema}
+
+    assert_received {:cleanup_skipped, Publication.MediaPrune, ^first_id,
+                     :unsupported_organization_schema}
+
+    assert Repo.get(Undo, receipt, prefix: prefix)
+    assert Repo.get(Publication.Media, image, prefix: prefix)
+    assert_cleaned(second)
+
+    set_route(first_id, schema_version: version)
+
+    for _ <- 1..2 do
+      assert :ok = Undo.Prune.perform(%Oban.Job{})
+      assert :ok = Publication.MediaPrune.perform(%Oban.Job{})
+      assert_cleaned(first)
+      assert_cleaned(second)
+    end
+
+    refute_received {:cleanup_skipped, _, _, _}
+  end
+
+  test "cleanup reports a temporary error inside deletion and retries with a bounded attempt count" do
+    {first, second} = cleanup_studios()
+    watch_cleanup_skips()
+    {first_id, prefix, receipt, image} = first
+
+    Repo.query!("""
+    CREATE FUNCTION #{prefix}.test_cleanup_timeout() RETURNS trigger LANGUAGE plpgsql AS
+    $$ BEGIN RAISE EXCEPTION 'fixture lock timeout' USING ERRCODE = '55P03'; END; $$
+    """)
+
+    cursor = fill_cleanup_batch()
+    beyond_batch = cleanup_studio(operator(), "cleanup-beyond-batch")
+    {_, later_prefix, later_receipt, _} = beyond_batch
+    workers = [{Undo.Prune, "undo_receipts"}, {Publication.MediaPrune, "booking_media"}]
+
+    for {worker, table} <- workers do
+      Repo.query!("""
+      CREATE TRIGGER test_cleanup_timeout BEFORE DELETE ON #{prefix}.#{table}
+      FOR EACH ROW EXECUTE FUNCTION #{prefix}.test_cleanup_timeout()
+      """)
+
+      job = worker.new(%{}) |> Ecto.Changeset.apply_changes()
+      assert job.max_attempts == 3
+
+      for attempt <- 1..job.max_attempts do
+        assert {:error, :organization_cleanup_failed} = worker.perform(%{job | attempt: attempt})
+        assert_received {:cleanup_skipped, ^worker, ^first_id, :lock_not_available}
+
+        if worker == Undo.Prune and attempt < job.max_attempts,
+          do: refute_enqueued(worker: Undo.Prune)
+      end
+    end
+
+    assert Repo.get(Undo, receipt, prefix: prefix)
+    assert Repo.get(Publication.Media, image, prefix: prefix)
+    assert_cleaned(second)
+
+    assert [next_page] = all_enqueued(worker: Undo.Prune)
+    assert next_page.args == %{"after_organization_id" => cursor}
+    assert Repo.get(Undo, later_receipt, prefix: later_prefix)
+    assert :ok = Undo.Prune.perform(next_page)
+    assert_cleaned(beyond_batch)
+
+    for {worker, table} <- workers do
+      Repo.query!("DROP TRIGGER test_cleanup_timeout ON #{prefix}.#{table}")
+      assert :ok = worker.perform(%Oban.Job{})
+    end
+
+    assert_cleaned(first)
+    assert_cleaned(second)
+  end
+
+  defp cleanup_studios do
+    operator = operator()
+    {cleanup_studio(operator, "cleanup-first"), cleanup_studio(operator, "cleanup-second")}
+  end
+
+  defp cleanup_studio(operator, name) do
+    studio = business(operator, name)
+    assert {:ok, _} = provision(studio, "North")
+    org = studio.org.id
+    prefix = OrganizationStorage.studio_prefix(org)
+    old = DateTime.add(DateTime.utc_now(), -2, :day)
+    page = Repo.insert!(%Publication.Page{organization_id: org, draft: %{}}, prefix: prefix)
+
+    receipt =
+      Repo.insert!(
+        %Undo{
+          token_digest: :crypto.strong_rand_bytes(32),
+          organization_id: org,
+          actor_id: studio.owner.id,
+          kind: "branch",
+          subject_id: 1,
+          before: %{},
+          after: %{},
+          expires_at: old
+        },
+        prefix: prefix
+      )
+
+    image =
+      Repo.insert!(
+        %Publication.Media{
+          form_id: page.id,
+          kind: "logo",
+          band: <<>>,
+          original: <<1>>,
+          small: <<1>>,
+          medium: <<1>>,
+          large: <<1>>,
+          inserted_at: old
+        },
+        prefix: prefix
+      )
+
+    {org, prefix, receipt.id, image.id}
+  end
+
+  defp fill_cleanup_batch do
+    now = DateTime.utc_now()
+    actor = operator()
+
+    entries =
+      for index <- 1..98 do
+        slug = "cleanup-route-#{index}"
+
+        %{
+          name: slug,
+          slug: slug,
+          created_by_id: actor.id,
+          creation_key: slug,
+          creation_fingerprint: <<0>>,
+          inserted_at: now,
+          updated_at: now
+        }
+      end
+
+    {98, records} = Repo.insert_all(Organizations.Organization, entries, returning: [:id])
+    records |> Enum.map(& &1.id) |> Enum.max()
+  end
+
+  defp assert_cleaned({_org, prefix, receipt, image}) do
+    refute Repo.get(Undo, receipt, prefix: prefix)
+    refute Repo.get(Publication.Media, image, prefix: prefix)
+  end
+
+  defp watch_cleanup_skips do
+    key = {__MODULE__, self(), :cleanup}
+
+    :ok =
+      :telemetry.attach(
+        key,
+        [:ritmica, :organization_cleanup, :skipped],
+        &__MODULE__.report_cleanup_skip/4,
+        self()
+      )
+
+    on_exit(fn -> :telemetry.detach(key) end)
+  end
+
+  def report_cleanup_skip(_, %{count: 1}, metadata, pid) do
+    send(pid, {:cleanup_skipped, metadata.worker, metadata.organization_id, metadata.reason})
+  end
+
   def report_cleanup_query(_event, _measurements, %{source: table, query: sql}, {pid, prefix})
       when table in ["undo_receipts", "booking_media"] do
     send(pid, {:cleanup_query, table, String.contains?(sql, ~s("#{prefix}"."#{table}"))})
@@ -213,9 +396,24 @@ defmodule Ritmica.OrganizationStorageTest do
     south_id = south.org.id
 
     assert [
-             %{args: %{"organization_id" => ^north_id, "delivery_id" => delivery_id}},
-             %{args: %{"organization_id" => ^south_id, "delivery_id" => delivery_id}}
+             %{
+               args: %{
+                 "version" => 1,
+                 "organization_id" => ^north_id,
+                 "delivery_id" => delivery_id
+               }
+             },
+             %{
+               args: %{
+                 "version" => 1,
+                 "organization_id" => ^south_id,
+                 "delivery_id" => delivery_id
+               }
+             }
            ] = jobs
+
+    legacy = %{hd(jobs) | args: %{"delivery_id" => delivery_id}}
+    assert {:cancel, :unsupported_job} = Worker.perform(legacy)
 
     for job <- jobs do
       assert :ok = Worker.perform(job)
@@ -258,7 +456,12 @@ defmodule Ritmica.OrganizationStorageTest do
     SchedulingFixtures.shift(studio, performer)
     assert {:ok, _} = Scheduling.availability(owner.id, org.id, branch.id, service.id, day)
 
-    assert {:ok, draft} = Publication.save_draft(owner.id, org.id, %{"branch_ids" => [branch.id]})
+    assert {:ok, draft} =
+             Publication.save_draft(owner.id, org.id, %{
+               "form_type" => nil,
+               "branch_ids" => [branch.id]
+             })
+
     assert {:ok, _} = Publication.mark_ready(owner.id, org.id, draft.revision)
     assert {:ok, _} = Publication.publish(owner.id, org.id, draft.revision, "initial-release")
 

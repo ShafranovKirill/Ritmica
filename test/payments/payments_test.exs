@@ -40,7 +40,7 @@ defmodule Ritmica.PaymentsTest do
     YooKassa
   }
 
-  alias Ritmica.Scheduling.{Booking, Event, Journal}
+  alias Ritmica.Scheduling.{Booking, Event, Journal, Occupancy, Projection}
 
   defmodule Provider do
     @behaviour Ritmica.Payments.Provider
@@ -70,6 +70,88 @@ defmodule Ritmica.PaymentsTest do
     shift(s, trainer)
     {:ok, store} = register(s)
     %{s: s, trainer: trainer, store: store}
+  end
+
+  test "mandatory prepayment rejects onsite-only settings in either order",
+       %{s: s, store: store} = ctx do
+    update = fn modes ->
+      Ritmica.Catalog.update_service(s.owner.id, s.org.id, s.service.id, %{payment_modes: modes})
+    end
+
+    {:ok, _} = update.(["onsite"])
+    {:ok, _} = Payments.set_store_active(s.operator.id, s.org.id, store.id, true)
+
+    assert {:error, :online_payment_required} =
+             Payments.set_prepaid(s.owner.id, s.org.id, s.service.id, %{store_id: store.id})
+
+    refute Repo.exists?(Policy)
+    refute Repo.get!(Ritmica.Catalog.Service, s.service.id).prepayment_required
+
+    assert {:error, %Ecto.Changeset{}} =
+             Ritmica.Catalog.update_service(s.owner.id, s.org.id, s.service.id, %{
+               prepayment_required: true
+             })
+
+    {:ok, _} = update.(["online"])
+    activate(ctx)
+    assert {:error, %Ecto.Changeset{}} = update.(["onsite"])
+
+    assert {:ok,
+            %{services: [%{payment_modes: ["online"], prepayment_required: true}], policies: [_]}} =
+             Payments.checkout_settings(s.owner.id, s.org.id)
+  end
+
+  test "repeated public checkout fails closed for legacy onsite, holds online and allows zero balance",
+       %{s: s, trainer: p} = ctx do
+    activate(ctx)
+    {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, %{"form_type" => nil})
+    {:ok, _} = Ritmica.TestFixtures.publish_site(s.operator, s.owner, s.org)
+    {1, _} = Repo.update_all(Ritmica.Catalog.Service, set: [payment_modes: ["onsite"]])
+
+    post_twice = fn key, time ->
+      body =
+        Jason.encode!(%{
+          name: "Guest",
+          phone: s.customer.phone,
+          requests: [selection(s, moment(s, time), p)]
+        })
+
+      [first, second] =
+        for _ <- 1..2 do
+          r =
+            conn(:post, "/public/#{s.org.slug}/form/bookings", body)
+            |> Plug.Conn.put_req_header("content-type", "application/json")
+            |> Plug.Conn.put_req_header("idempotency-key", key)
+            |> RitmicaWeb.Endpoint.call([])
+
+          {r.status, Jason.decode!(r.resp_body)}
+        end
+
+      assert first == second
+      first
+    end
+
+    assert {409, %{"error" => "offer_changed"}} = post_twice.("legacy-onsite", ~T[10:00:00])
+    for schema <- [Booking, Event, Attempt, CashEntry], do: refute(Repo.exists?(schema))
+    offer(s, p, s.branch, %{price_minor: 0, public: true})
+    assert {200, %{"data" => [free]}} = post_twice.("free-visit", ~T[10:00:00])
+    refute Repo.get!(Booking, free).payment_hold
+    refute Repo.exists?(Attempt)
+    assert Repo.aggregate(Event, :count) == 1
+    offer(s, p, s.branch, %{price_minor: 150_000, public: true})
+
+    {:ok, _} =
+      Ritmica.Catalog.update_service(s.owner.id, s.org.id, s.service.id, %{
+        payment_modes: ["online"]
+      })
+
+    assert {200, %{"data" => %{"status" => "pending"}}} =
+             post_twice.("online-visit", ~T[12:00:00])
+
+    assert Repo.aggregate(Attempt, :count) == 1
+    assert Repo.aggregate(Booking, :count) == 2
+    assert Repo.get_by!(Booking, starts_at: moment(s, ~T[12:00:00])).payment_hold
+    assert Repo.aggregate(Event, :count) == 1
   end
 
   test "payment callbacks resolve colliding local IDs to the originating studio" do
@@ -204,6 +286,71 @@ defmodule Ritmica.PaymentsTest do
 
     assert Repo.get!(Ritmica.Payments.Refund, refund.id, prefix: "org_#{first.org.id}").status ==
              :succeeded
+  end
+
+  test "Classic and Custom require a payment hold for a quoted visit with mandatory prepayment",
+       %{s: s, trainer: trainer} = ctx do
+    activate(ctx)
+    {:ok, primary} = Publication.save_draft(s.owner.id, s.org.id, %{"form_type" => "classic"})
+    {:ok, _} = Ritmica.TestFixtures.publish_site(s.operator, s.owner, s.org)
+
+    {:ok, custom} =
+      Publication.create_form(s.owner.id, s.org.id, %{
+        "name" => "Custom",
+        "slug" => "custom",
+        "type" => "custom"
+      })
+
+    {:ok, _} = Publication.mark_ready(s.owner.id, s.org.id, custom.id, 1, nil)
+    {:ok, _} = Publication.publish(s.operator.id, s.org.id, custom.id, 1, "custom-payment", nil)
+    assert primary.id != custom.id
+
+    for {path, type, time} <- [
+          {"/form", "classic", ~T[10:00:00]},
+          {"/f/custom", "custom", ~T[12:00:00]}
+        ] do
+      base = "/public/#{s.org.slug}" <> path
+
+      query =
+        URI.encode_query(%{
+          view: "time",
+          branch_id: s.branch.id,
+          service_id: s.service.id,
+          performer_id: trainer.id,
+          date: to_string(s.day),
+          week_start: to_string(s.day),
+          starts_at: DateTime.to_iso8601(moment(s, time))
+        })
+
+      %{"data" => %{"options" => [%{"offer_token" => quote}]}} =
+        conn(:get, base <> "/availability?" <> query)
+        |> RitmicaWeb.Endpoint.call([])
+        |> Phoenix.ConnTest.json_response(200)
+
+      payload = %{
+        name: "Guest",
+        phone: s.customer.phone,
+        requests: [Map.put(selection(s, moment(s, time), trainer), :offer_token, quote)]
+      }
+
+      post = fn ->
+        conn(:post, base <> "/bookings", Jason.encode!(payload))
+        |> Plug.Conn.put_req_header("content-type", "application/json")
+        |> Plug.Conn.put_req_header("idempotency-key", type)
+        |> RitmicaWeb.Endpoint.call([])
+        |> Phoenix.ConnTest.json_response(200)
+      end
+
+      assert %{"data" => %{"status" => "pending", "payment_reference" => reference}} = post.()
+      assert %{"data" => %{"status" => "pending", "payment_reference" => ^reference}} = post.()
+
+      assert %Booking{payment_hold: true, terms: %{"prepayment_required" => true}} =
+               Repo.get_by!(Booking, starts_at: moment(s, time))
+    end
+
+    assert Repo.aggregate(Booking, :count) == 2
+    assert Repo.aggregate(Attempt, :count) == 2
+    assert Repo.aggregate(Event, :count) == 0
   end
 
   test "replacing the active store keeps old webhooks and partial refunds on the original store",
@@ -349,11 +496,51 @@ defmodule Ritmica.PaymentsTest do
     assert Enum.all?(shares, &(not Repo.get!(Booking, &1.booking_id).payment_hold))
   end
 
+  test "failed confirmation rolls back the payment and every hold before retry", ctx do
+    %{s: s, trainer: trainer, store: store} = ctx
+    activate(ctx)
+    assert {:ok, checkout} = public(s, "hold-confirmation-rollback", class_requests(s, trainer))
+    attempt = get_attempt(checkout)
+    last = attempt |> Payments.shares() |> Enum.max_by(& &1.booking_id)
+
+    Repo.query!("""
+    CREATE FUNCTION test_hold_confirmation_failure() RETURNS trigger LANGUAGE plpgsql AS
+    $$ BEGIN RAISE EXCEPTION 'fixture confirmation failed' USING ERRCODE = '55P03'; END; $$
+    """)
+
+    Repo.query!("""
+    CREATE TRIGGER test_hold_confirmation_failure BEFORE INSERT ON booking_events
+    FOR EACH ROW WHEN (NEW.booking_id = #{last.booking_id})
+    EXECUTE FUNCTION test_hold_confirmation_failure()
+    """)
+
+    assert_raise Postgrex.Error, ~r/fixture confirmation failed/, fn ->
+      Payments.settle(attempt, success(attempt, store))
+    end
+
+    assert %{status: :pending, external_id: nil} = Repo.reload!(attempt)
+    assert Enum.all?(Payments.shares(attempt), &Repo.get!(Booking, &1.booking_id).payment_hold)
+    for schema <- [Event, CashEntry, Receipt], do: refute(Repo.exists?(schema))
+
+    Repo.query!("DROP TRIGGER test_hold_confirmation_failure ON booking_events")
+
+    assert {:ok, %{status: :succeeded}} = Payments.settle(attempt, success(attempt, store))
+    assert {:ok, %{status: :succeeded}} = Payments.settle(attempt, success(attempt, store))
+    assert Repo.aggregate(Event, :count) == 3
+    assert Repo.aggregate(CashEntry, :count) == 1
+    assert Repo.aggregate(Receipt, :count) == 1
+
+    assert Enum.all?(
+             Payments.shares(attempt),
+             &(not Repo.get!(Booking, &1.booking_id).payment_hold)
+           )
+  end
+
   test "published final step creates a hold and deadlines release the last seat with one late refund",
        ctx do
     %{s: s, trainer: trainer, store: store} = ctx
     activate(ctx)
-    {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, %{})
+    {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, %{"form_type" => nil})
     {:ok, _} = Ritmica.TestFixtures.publish_site(s.operator, s.owner, s.org)
     form = conn(:get, "/public/#{s.org.slug}/form") |> RitmicaWeb.Endpoint.call([])
     assert form.status == 200
@@ -395,8 +582,22 @@ defmodule Ritmica.PaymentsTest do
     assert {:error, {:unavailable, _}} =
              Bookings.book(s.owner.id, s.org.id, "still-held", s.customer.id, [selection])
 
+    projection =
+      Repo.get_by(Projection, organization_id: s.org.id, performer_id: trainer.id, day: s.day) ||
+        Repo.insert!(%Projection{
+          organization_id: s.org.id,
+          branch_id: s.branch.id,
+          performer_id: trainer.id,
+          day: s.day
+        })
+
+    [%Share{booking_id: held}] = Payments.shares(attempt)
     update_times(attempt, DateTime.add(now, -302), DateTime.add(now, -2))
     assert :ok = Worker.perform(expiry_job)
+    assert :ok = Worker.perform(expiry_job)
+    assert Repo.reload!(projection).revision == projection.revision + 1
+    assert %{status: :cancelled, payment_hold: false} = Repo.get!(Booking, held)
+    refute Repo.exists?(from(e in Event, where: e.booking_id == ^held))
     released = Repo.get!(Attempt, attempt.id)
     assert released.released_at
 
@@ -669,6 +870,69 @@ defmodule Ritmica.PaymentsTest do
     assert Repo.aggregate(Refund, :count) == 1
   end
 
+  test "shift cancellation releases an individual payment hold and invalidates its slot once",
+       ctx do
+    %{s: s, trainer: trainer} = ctx
+    activate(ctx)
+
+    assert {:ok, checkout} =
+             public(s, "hold-before-shift-cancellation", [
+               selection(s, moment(s, ~T[10:00:00]), trainer)
+             ])
+
+    attempt = get_attempt(checkout)
+    [%Share{booking_id: booking_id}] = Payments.shares(attempt)
+    assert %{payment_hold: true, occupancy_id: occupancy_id} = Repo.get!(Booking, booking_id)
+    assert Repo.get!(Occupancy, occupancy_id).active
+
+    previous = Application.get_env(:ritmica, :shift_confirmation_verifier)
+    Application.put_env(:ritmica, :shift_confirmation_verifier, fn _, _, _, "proof" -> :ok end)
+
+    on_exit(fn ->
+      if previous,
+        do: Application.put_env(:ritmica, :shift_confirmation_verifier, previous),
+        else: Application.delete_env(:ritmica, :shift_confirmation_verifier)
+    end)
+
+    assert {:ok, preview} =
+             ShiftCancellations.preview(s.owner.id, s.org.id, s.branch.id, trainer.id, s.day)
+
+    assert {:ok, %{status: :running}} =
+             ShiftCancellations.confirm(s.owner.id, s.org.id, preview.id, preview.digest, "proof")
+
+    projection =
+      Repo.get_by(Projection, organization_id: s.org.id, performer_id: trainer.id, day: s.day) ||
+        Repo.insert!(%Projection{
+          organization_id: s.org.id,
+          branch_id: s.branch.id,
+          performer_id: trainer.id,
+          day: s.day
+        })
+
+    assert [job] = queued_jobs("shift", preview.id)
+    assert job.args == %{"kind" => "shift", "id" => preview.id, "organization_id" => s.org.id}
+
+    assert {:cancel, :unsupported_job} =
+             Worker.perform(%{job | args: Map.delete(job.args, "organization_id")})
+
+    assert Repo.get!(Booking, booking_id).payment_hold
+
+    assert :ok = Worker.perform(job)
+    assert %{status: :cancelled, payment_hold: false} = Repo.get!(Booking, booking_id)
+    refute Repo.get!(Occupancy, occupancy_id).active
+    assert %{released_at: %DateTime{} = released_at} = Repo.reload!(attempt)
+    assert [] == Payments.shares(attempt)
+    refute Repo.exists?(from(e in Event, where: e.booking_id == ^booking_id))
+
+    expected_revision = projection.revision + 1
+    assert Repo.reload!(projection).revision == expected_revision
+
+    assert :ok = Worker.perform(job)
+    assert Repo.reload!(attempt).released_at == released_at
+    assert Repo.reload!(projection).revision == expected_revision
+    assert %{status: :cancelled, payment_hold: false} = Repo.get!(Booking, booking_id)
+  end
+
   test "report uses a three-month expiry baseline and identifies a second pass purchase", ctx do
     %{s: s, store: store} = ctx
     activate(ctx)
@@ -781,6 +1045,9 @@ defmodule Ritmica.PaymentsTest do
                [request],
                pass.id
              )
+
+    assert Repo.aggregate(Attempt, :count) == 1
+    refute Repo.get!(Booking, id).payment_hold
 
     assert {:error, :pass_unavailable} =
              Bookings.book_with_pass(
@@ -1274,6 +1541,7 @@ defmodule Ritmica.PaymentsTest do
   defp checkout_on_branch(studio, trainer) do
     assert {:ok, _} =
              Publication.save_draft(studio.owner.id, studio.org.id, %{
+               "form_type" => nil,
                "branch_ids" => [studio.branch.id]
              })
 

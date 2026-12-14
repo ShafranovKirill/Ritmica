@@ -621,7 +621,13 @@ defmodule Ritmica.Reports.CardQuery do
       left_join: o in subquery(occupied),
       on: o.id == s.id,
       where:
-        s.organization_id == ^b.organization_id and s.branch_id == ^b.id and
+        s.series_id in subquery(
+          from(series in Ritmica.Scheduling.Series,
+            where: series.kind == :group,
+            select: series.id
+          )
+        ) and
+          s.organization_id == ^b.organization_id and s.branch_id == ^b.id and
           is_nil(s.cancelled_at) and s.starts_at >= ^left and s.starts_at < ^right,
       select:
         {s.id, s.starts_at, type(coalesce(o.seats, 0), :integer),

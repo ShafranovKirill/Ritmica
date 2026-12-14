@@ -74,7 +74,9 @@ defmodule Ritmica.PublicationWorkplaceTest do
       end
 
       for {scenario, step, _title, option} <- scenarios do
-        {:ok, _} = Publication.save_draft(s.owner.id, org, %{"paths" => [scenario]})
+        {:ok, _} =
+          Publication.save_draft(s.owner.id, org, %{"form_type" => nil, "paths" => [scenario]})
+
         {:ok, draft} = Publication.preview(s.owner.id, org)
 
         preview_path = "/admin/organizations/#{org}/booking-preview/#{draft.id}"
@@ -135,6 +137,63 @@ defmodule Ritmica.PublicationWorkplaceTest do
     assert html_response(get(owner, path <> live), 404)
   end
 
+  test "Classic and Custom preview use the published page, settings and first choice" do
+    alias Ritmica.Publication
+    alias Ritmica.Publication.IndividualScenario
+
+    s = studio("modern-booking-preview")
+    public!(s)
+    trainer = performer(s)
+    shift(s, trainer)
+    owner = staff_conn(s.owner, "modern-preview@example.test")
+    org = s.org.id
+
+    {:ok, address} = Ritmica.SiteAddresses.claim(s.operator.id, org, :subdomain, s.org.slug)
+    {:ok, _} = Ritmica.SiteAddresses.verify(s.operator.id, org, address.id)
+    {:ok, _} = Ritmica.SiteAddresses.set_primary(s.operator.id, org, address.id)
+
+    for {type, first} <- [{"classic", "classic"}, {"custom", "performer"}] do
+      {:ok, draft} =
+        Publication.create_form(s.owner.id, org, %{"name" => type, "slug" => type, "type" => type})
+
+      theme = %{"name" => "Студия #{type}", "palette" => "dark", "color" => "#325070"}
+      config = %{"theme" => theme}
+
+      scenario = %{
+        IndividualScenario.defaults()
+        | "format" => "steps",
+          "order" => ~w(performer service time)
+      }
+
+      config = if type == "custom", do: Map.put(config, "individual", scenario), else: config
+
+      {:ok, draft} = Publication.save_draft(s.owner.id, org, draft.id, config, draft.revision)
+      preview_url = "/admin/organizations/#{org}/booking-preview/#{draft.id}"
+      preview = html_response(get(owner, preview_url), 200)
+
+      {:ok, _} = Publication.mark_ready(s.owner.id, org, draft.id, draft.revision, nil)
+      {:ok, _} = Publication.publish(s.operator.id, org, draft.id, draft.revision, type, nil)
+
+      released =
+        build_conn()
+        |> put_req_header("accept", "text/html")
+        |> get("/public/#{s.org.slug}/f/#{type}")
+        |> html_response(200)
+
+      for html <- [preview, released] do
+        assert html =~ "booking-page-#{type}"
+        assert html =~ ~s(data-first-step="#{first}")
+        assert html =~ "booking-dark"
+        assert html =~ "--booking-accent:#325070"
+      end
+
+      config_keys = ~w(content form_type available_login_methods)
+
+      assert Map.take(browser_config(preview), config_keys) ==
+               Map.take(browser_config(released), config_keys)
+    end
+  end
+
   test "online booking publishes only the owner-reviewed revision and enforces iframe origins" do
     alias Ritmica.{Organizations, Publication, SiteAddresses}
 
@@ -180,7 +239,8 @@ defmodule Ritmica.PublicationWorkplaceTest do
     {:ok, draft} = Publication.preview(s.owner.id, org)
     review = "/admin/organizations/#{org}/booking-preview/#{draft.id}?revision=3"
     assert has_element?(release_view, ~s(#site-reviewed iframe[src="#{review}"]))
-    assert html_response(get(owner, review), 200) =~ ~s(data-first-step="service")
+    assert html_response(get(owner, review), 200) =~ ~s(data-first-step="classic")
+    assert html_response(get(owner, review), 200) =~ "booking-page-classic"
 
     assert render_submit(release_view, "publish", %{"revision" => "3"}) =~
              "Версия 1 опубликована"
@@ -188,7 +248,8 @@ defmodule Ritmica.PublicationWorkplaceTest do
     path = Publication.permanent_path(s.org.slug)
     page = build_conn() |> put_req_header("accept", "text/html") |> get(path)
     assert html_response(page, 200) =~ "Студия B"
-    assert html_response(page, 200) =~ ~s(data-first-step="service")
+    assert html_response(page, 200) =~ ~s(data-first-step="classic")
+    assert html_response(page, 200) =~ "booking-page-classic"
 
     assert get_resp_header(page, "content-security-policy") == [
              "frame-ancestors 'self' https://studio.example"
@@ -215,6 +276,18 @@ defmodule Ritmica.PublicationWorkplaceTest do
 
     assert html_response(forbidden, 403) =~ "не разрешён"
 
+    %{"data" => %{"options" => [%{"offer_token" => quote}]}} =
+      get(build_conn(), path <> "/availability", %{
+        "view" => "time",
+        "branch_id" => s.branch.id,
+        "service_id" => s.service.id,
+        "performer_id" => trainer.id,
+        "date" => to_string(s.day),
+        "week_start" => to_string(s.day),
+        "starts_at" => DateTime.to_iso8601(moment(s, ~T[10:00:00]))
+      })
+      |> json_response(200)
+
     booking =
       build_conn()
       |> put_req_header("idempotency-key", "stage-six-public")
@@ -226,7 +299,8 @@ defmodule Ritmica.PublicationWorkplaceTest do
             "branch_id" => s.branch.id,
             "service_id" => s.service.id,
             "performer_id" => trainer.id,
-            "starts_at" => DateTime.to_iso8601(moment(s, ~T[10:00:00]))
+            "starts_at" => DateTime.to_iso8601(moment(s, ~T[10:00:00])),
+            "offer_token" => quote
           }
         ]
       })
@@ -343,6 +417,15 @@ defmodule Ritmica.PublicationWorkplaceTest do
     render_patch(admin_view, editor <> "?form=#{custom.id}")
     refute has_element?(admin_view, "#publication-links")
     refute render(admin_view) =~ "Запись на Соколе"
+  end
+
+  defp browser_config(html) do
+    html
+    |> LazyHTML.from_document()
+    |> LazyHTML.query("#public-booking")
+    |> LazyHTML.attribute("data-config")
+    |> List.first()
+    |> Jason.decode!()
   end
 
   defp publication_settings(name) do

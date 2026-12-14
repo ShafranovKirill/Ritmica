@@ -511,6 +511,7 @@ defmodule RitmicaWeb.NewJournalEntry do
     socket
     |> put_form("customer", "")
     |> assign(matches: matches, searching: allowed && String.length(text) >= 2, consent: false)
+    |> push_event("appointment:searched", %{field: target, value: form[target] || ""})
   end
 
   defp verified_email(ctx, id) do

@@ -216,9 +216,31 @@ defmodule Ritmica.ConditionalBookingTest do
     assert Repo.get!(Pass, pass).available == 1
   end
 
+  test "Custom returns the real contact error and corrected input creates exactly one group visit",
+       c do
+    f = deploy(c, "group-phone-check", %{"kind" => "group"})
+    [first | _] = week(c, f)
+    request = select(c, first, 1)
+
+    assert %{"error" => "invalid_input", "fields" => ["phone"]} =
+             book(f, "phone-check", [request], %{phone: "+7999"}) |> json_response(422)
+
+    assert Repo.aggregate(Booking, :count) == 0
+
+    assert %{"data" => [id]} =
+             book(f, "phone-check", [request], %{phone: "+79021556890"}) |> json_response(200)
+
+    assert %{"data" => [^id]} =
+             book(f, "phone-check", [request], %{phone: "+79021556890"}) |> json_response(200)
+
+    assert %Booking{session_id: session} = Repo.one!(Booking)
+    assert session == c.first.id
+  end
+
   test "service-level pass requirement works on a standard form and consumes an eligible pass once",
        c do
     f = deploy(c, "auto-pass", %{"kind" => "group"})
+    require_prepayment(c)
 
     {:ok, _} =
       Ritmica.Catalog.update_service(c.s.owner.id, c.s.org.id, c.s.service.id, %{
@@ -262,6 +284,9 @@ defmodule Ritmica.ConditionalBookingTest do
     assert %{"data" => [^booking_id]} =
              book(f, "with-auto-pass", [request], %{}, token) |> json_response(200)
 
+    booking = Repo.get!(Booking, booking_id)
+    assert booking.terms["prepayment_required"]
+    refute booking.payment_hold
     assert Passes.coverage(booking_id) == %{pass_id: pass.id, status: :reserved}
     assert Repo.get!(Pass, pass.id).available == 0
     assert Repo.aggregate(Attempt, :count) == 0
@@ -281,18 +306,7 @@ defmodule Ritmica.ConditionalBookingTest do
   test "range requires an exact prepaid price and a trial is verified against the service", c do
     f = deploy(c, "range-trial", %{"kind" => "group"})
 
-    {:ok, store} =
-      Payments.register_store(c.s.operator.id, c.s.org.id, %{
-        provider: "conditional_fixture",
-        account_ref: "987",
-        mode: :test,
-        secret_ref: "RITMICA_PAYMENT_SECRET_CONDITIONAL"
-      })
-
-    {:ok, _} = Payments.set_store_active(c.s.operator.id, c.s.org.id, store.id, true)
-
-    {:ok, _} =
-      Payments.Settings.sync_service_prepayment(c.s.owner.id, c.s.org.id, c.s.service.id, true)
+    require_prepayment(c)
 
     {:ok, _} =
       Ritmica.Catalog.update_service(c.s.owner.id, c.s.org.id, c.s.service.id, %{
@@ -521,6 +535,21 @@ defmodule Ritmica.ConditionalBookingTest do
              |> put_req_header("accept", "application/json")
              |> get(status_path)
              |> json_response(200)
+  end
+
+  defp require_prepayment(c) do
+    {:ok, store} =
+      Payments.register_store(c.s.operator.id, c.s.org.id, %{
+        provider: "conditional_fixture",
+        account_ref: "987",
+        mode: :test,
+        secret_ref: "RITMICA_PAYMENT_SECRET_CONDITIONAL"
+      })
+
+    {:ok, _} = Payments.set_store_active(c.s.operator.id, c.s.org.id, store.id, true)
+
+    {:ok, _} =
+      Payments.Settings.sync_service_prepayment(c.s.owner.id, c.s.org.id, c.s.service.id, true)
   end
 
   defp draft(c, slug, settings, attrs) do

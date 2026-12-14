@@ -4,7 +4,7 @@ defmodule Ritmica.Publication.ConditionalPaths do
 
   import Ecto.Query
 
-  alias Ritmica.{ClientLogin, Payments, Repo}
+  alias Ritmica.{ClientLogin, OrganizationStorage, Payments, Repo}
   alias Ritmica.Publication.{Branding, IndividualScenario, PublishedForm}
   alias Ritmica.Scheduling.{Calendar, Session}
 
@@ -154,7 +154,8 @@ defmodule Ritmica.Publication.ConditionalPaths do
       from(s in Session,
         as: :session,
         where:
-          s.organization_id == ^org and s.branch_id == ^branch.id and
+          s.series_id in subquery(group_series_ids()) and s.organization_id == ^org and
+            s.branch_id == ^branch.id and
             s.starts_at >= ^left and s.starts_at < ^right and is_nil(s.cancelled_at) and
             s.public_booking_mode in ^modes and
             not exists(
@@ -192,4 +193,53 @@ defmodule Ritmica.Publication.ConditionalPaths do
   def group_offers(content, offers, branch) do
     Enum.filter(offers, &(&1.branch.id == branch and IndividualScenario.allows?(content, &1)))
   end
+
+  def booking_branches(org, content, offers) do
+    if content["form_type"] == "custom" and group?(content) and
+         :group_classes in org.enabled_blocks do
+      grouped = for offer <- offers, offer.service.service_type == "group", do: offer.branch.id
+      branch_ids = (offers |> Enum.map(& &1.branch.id) |> Enum.uniq()) -- Enum.uniq(grouped)
+      modes = if settings(content)["show_phone"], do: [:online, :phone], else: [:online]
+      Enum.uniq(grouped ++ branches_with_sessions(org.id, branch_ids, offers, modes))
+    else
+      []
+    end
+  end
+
+  defp branches_with_sessions(_, [], _, _), do: []
+
+  defp branches_with_sessions(org, branches, offers, modes) do
+    now = DateTime.utc_now()
+    pairs = MapSet.new(offers, &{&1.branch.id, &1.service.id, &1.performer.id})
+
+    case OrganizationStorage.run(org, fn ->
+           {:ok,
+            Repo.all(
+              from(s in Session,
+                as: :session,
+                where:
+                  s.series_id in subquery(group_series_ids()) and s.organization_id == ^org and
+                    s.branch_id in ^branches and
+                    s.starts_at >= ^now and is_nil(s.cancelled_at) and
+                    s.public_booking_mode in ^modes and
+                    not exists(
+                      from(i in Ritmica.Payments.ShiftItem,
+                        where: i.session_id == parent_as(:session).id
+                      )
+                    ),
+                distinct: true,
+                select: {s.branch_id, s.service_id, s.performer_id}
+              )
+            )}
+         end) do
+      {:ok, candidates} ->
+        for {branch, _, _} = candidate <- candidates, MapSet.member?(pairs, candidate), do: branch
+
+      _ ->
+        []
+    end
+  end
+
+  defp group_series_ids,
+    do: from(s in Ritmica.Scheduling.Series, where: s.kind == :group, select: s.id)
 end

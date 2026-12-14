@@ -6,17 +6,21 @@
       organization={@data && @data.org}
       branch={@data && @data.branch}
       branches={if @data, do: @data.branches, else: []}
-      section={:groups}
+      section={if @data && @data.kind == :personal, do: :personal_schedule, else: :groups}
     />
     <div class="work-workspace">
       <RitmicaWeb.AdminFields.page_header
         :if={@data && @data.page in [:list, :series]} heading_id="group-title"
-        title={if @data.page == :list, do: gettext("Групповые занятия"), else: @data.details.series.name}
+        title={if @data.page == :list, do: if(@data.kind == :personal, do: gettext("Персональные занятия"), else: gettext("Групповые занятия")), else: @data.details.series.name}
       >
-        <:action :if={@data.page == :list}>
+        <:action :if={@data.page == :list && can_schedule?(@data.org, @data.kind)}>
+          <.link patch={schedule_path(@data, %{"day" => Enum.max([@data.day, @data.today], Date), "schedule" => "1"})}
+            class="work-button work-primary" id="group-create">{if @data.kind == :personal, do: gettext("Создать расписание"), else: gettext("Добавить расписание")}</.link>
+        </:action>
+        <:action :if={@data.page == :list && !pro_schedule?(@data.org)}>
           <.link
             navigate={if RitmicaWeb.JournalPaths.windows_enabled?(), do: windows_path(@data)}
-            patch={unless RitmicaWeb.JournalPaths.windows_enabled?(), do: path(@data.org.id,@data.branch.id,%{"day"=>@data.day,"create"=>"1"})}
+            patch={unless RitmicaWeb.JournalPaths.windows_enabled?(), do: schedule_path(@data,%{"day"=>@data.day,"create"=>"1"})}
             class="work-button work-primary"
             id="group-create"
           >
@@ -38,8 +42,45 @@
           </SaladUI.Button.button>
         </div>
 
-        <RitmicaWeb.ServiceNavigation.tabs :if={@data && @data.page in [:list, :series]}
+        <RitmicaWeb.ServiceNavigation.tabs :if={@data && @data.page in [:list, :series] && !pro_schedule?(@data.org)}
           org={@data.org} branch={@data.branch} current={:groups} />
+        <RitmicaWeb.AdminFields.create_dialog
+          :if={@data && @data.page == :list && can_schedule?(@data.org, @data.kind) &&
+            (@params["schedule"] == "1" || (@params["schedule"] in ["copy", "edit"] && @data.schedule_source))}
+          id="group-schedule-dialog" size={:large} title={schedule_title(@params["schedule"], @data.kind)}
+          trigger={if @params["source"], do: "group-#{@params["schedule"]}-#{@params["source"]}", else: "group-create"}
+          close_path={schedule_path(@data, %{"day" => @data.day})}>
+          <div :if={@params["schedule"] == "edit" && @data.schedule_source.protected?} class="admin-stack">
+            <p class="work-hint">{protected_schedule_text(@data.schedule_source.protection)}</p>
+            <.link patch={schedule_path(@data, %{"series" => @data.schedule_source.series.id, "day" => @data.day})}
+              class="work-button work-outline">{gettext("Открыть расписание")}</.link>
+          </div>
+          <.live_component :if={@params["schedule"] != "edit" || !@data.schedule_source.protected?}
+            module={RitmicaWeb.GroupsLive.ScheduleEditor}
+            id={"groups-schedule-#{@data.org.id}-#{@data.branch.id}-#{@params["schedule"]}-#{@params["source"]}"}
+            actor={@actor} work_token={@work_token} org={@data.org} branch={@data.branch}
+            day={if @data.schedule_source, do: @data.today, else: parse_day(@params["day"]) || @data.today}
+            params={@params} action={@params["schedule"]} source={@data.schedule_source} kind={@data.kind}
+            close_path={schedule_path(@data, %{"day" => @data.day})} />
+        </RitmicaWeb.AdminFields.create_dialog>
+        <RitmicaWeb.AdminFields.create_dialog
+          :if={@data && @data.page == :list && can_schedule?(@data.org, @data.kind) && @params["delete"] && @data.schedule_source}
+          id="group-delete-dialog" title={gettext("Удалить расписание?")} trigger={"group-delete-#{@params["delete"]}"}
+          close_path={schedule_path(@data, %{"day" => @data.day})}>
+          <div class="admin-stack">
+            <p>{@data.schedule_source.series.name}</p>
+            <p :if={@data.schedule_source.protected?} class="work-hint">{protected_schedule_text(@data.schedule_source.protection)}</p>
+            <RitmicaWeb.WorkplaceControls.toast :if={@notice} id="group-delete-notice">{@notice}</RitmicaWeb.WorkplaceControls.toast>
+            <form :if={!@data.schedule_source.protected?} phx-submit="delete-schedule" class="admin-stack">
+              <input type="hidden" name="revision" value={@data.schedule_source.revision} />
+              <p>{gettext("Будущие занятия и перерывы этой серии будут удалены. Время снова станет доступно по графику работы.")}</p>
+              <div class="admin-actions">
+                <.link patch={schedule_path(@data, %{"day" => @data.day})} class="work-button work-outline">{gettext("Отмена")}</.link>
+                <SaladUI.Button.button class="work-button work-danger" phx-disable-with={gettext("Удаляем…")}>{gettext("Удалить расписание")}</SaladUI.Button.button>
+              </div>
+            </form>
+          </div>
+        </RitmicaWeb.AdminFields.create_dialog>
         <.group_frame
           :if={@data}
           sheet={@data.page in [:create, :session]}
@@ -62,17 +103,17 @@
             </.link>
             <.link
               :if={manager?(@data.org)}
-              patch={path(@data.org.id, @data.branch.id, %{"day" => @data.day})}
+              patch={schedule_path(@data, %{"day" => @data.day})}
               aria-current={if @data.page == :list, do: "page"}
               data-group-close={@data.page == :create && "true"}
             >
-              {gettext("Групповые занятия")}
+              {if @data.kind == :personal, do: gettext("Персональные занятия"), else: gettext("Групповые занятия")}
             </.link>
             <.link
               :if={@data.page == :session && manager?(@data.org)}
               data-group-close={@params["from"] != "journal" && "true"}
               patch={
-                path(@data.org.id, @data.branch.id, %{
+                schedule_path(@data, %{
                   "series" => @data.details.series.id,
                   "day" => @data.day
                 })
@@ -95,7 +136,7 @@
                 patch={
                   if is_nil(session_return(@data, @params)),
                     do:
-                      path(@data.org.id, @data.branch.id, %{
+                      schedule_path(@data, %{
                         "series" => @data.details.series.id,
                         "day" => @data.day
                       })
@@ -106,13 +147,14 @@
               ></.link>
             </:action>
           </RitmicaWeb.AdminFields.page_header>
-          <WeeklyList.list :if={@data.page == :list} data={@data} />
-          <.live_component :if={@data.page == :list && parse_day(@params["copy_day"]) && Ritmica.Scheduling.Windows.can_place_groups?(@data.org)}
+          <WeeklyList.schedules :if={@data.page == :list && pro_schedule?(@data.org)} data={@data} filters={@schedule_filters} />
+          <WeeklyList.list :if={@data.page == :list && !pro_schedule?(@data.org)} data={@data} />
+          <.live_component :if={@data.page == :list && !pro_schedule?(@data.org) && parse_day(@params["copy_day"]) && Ritmica.Scheduling.Windows.can_place_groups?(@data.org)}
             module={RitmicaWeb.GroupsLive.CopyEditor} id={"copy-#{@revision}"} data={@data} actor={@actor}
             day={parse_day(@params["copy_day"])} row={@params["copy_row"]} />
           <SeriesDates.list :if={@data.page == :series} data={@data} />
           <.live_component
-            :if={@data.page == :series}
+            :if={@data.page == :series && @data.kind == :group}
             module={TrainerReplacement}
             id={"group-replacement-#{@data.details.series.id}-#{@revision}"}
             revision={@revision}
@@ -121,9 +163,9 @@
             actor={@actor}
             work_token={@work_token}
           />
-          <.live_component :if={!RitmicaWeb.JournalPaths.windows_enabled?() && @data.page in [:create,:series]} module={RitmicaWeb.GroupsLive.DateEditor}
+          <.live_component :if={(!RitmicaWeb.JournalPaths.windows_enabled?() || pro_schedule?(@data.org)) && @data.page in [:create,:series] && @data.kind == :group && Ritmica.Scheduling.Windows.can_place_groups?(@data.org)} module={RitmicaWeb.GroupsLive.DateEditor}
             id={"group-date-editor-#{@data.branch.id}-#{@data.page}"} revision={@revision} data={@data} params={@params} actor={@actor} work_token={@work_token}/>
-          <.link :if={RitmicaWeb.JournalPaths.windows_enabled?() && @data.page == :series} navigate={windows_path(@data)} class="work-button work-outline">{gettext("Добавить даты в окнах")}</.link>
+          <.link :if={RitmicaWeb.JournalPaths.windows_enabled?() && @data.page == :series && !pro_schedule?(@data.org)} navigate={windows_path(@data)} class="work-button work-outline">{gettext("Добавить даты в окнах")}</.link>
           <.live_component
             :if={@data.page == :session}
             module={SessionCard}

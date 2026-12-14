@@ -11,6 +11,33 @@ defmodule Ritmica.JournalLiveTest do
 
   setup do: capture_workplace_mail()
 
+  test "branch switches keep the local day and mode but drop branch filters" do
+    s = studio("journal-branch-context")
+    shift(s, performer(s))
+    other = add_branch(s)
+    conn = staff_conn(s.owner, "branch-context@example.test")
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
+
+    {:ok, view, _} =
+      live(
+        conn,
+        path <> "?day=#{s.day}&view=week&mode=windows&window_service=#{s.service.id}&scale=5"
+      )
+
+    target =
+      "/admin/organizations/#{s.org.id}/branches/#{other.id}/journal?day=#{s.day}&mode=windows&view=day"
+
+    assert has_element?(view, "a[data-workspace-option='#{other.id}'][href='#{target}']")
+    view |> element(".journal-mode:not([aria-current])") |> render_click()
+    assert_patch(view)
+    view |> element(".journal-mode:not([aria-current])") |> render_click()
+    assert_patch(view)
+    assert has_element?(view, "#window-service-filter input[value='#{s.service.id}'][checked]")
+    render_patch(view, path <> "?day=#{s.day}&window_service=99999999")
+    assert has_element?(view, "#journal-new-booking")
+    refute has_element?(view, ".journal-mode[href*=window_service]")
+  end
+
   test "window filters combine available starts for the chosen services" do
     s = studio("window-service-filters")
     staff = performer(s)
@@ -302,6 +329,14 @@ defmodule Ritmica.JournalLiveTest do
     assert has_element?(view, "dialog#journal-window-post-dialog")
     assert has_element?(view, ~s(#window-filters input[name="day"][value="#{today}"]))
     assert has_element?(view, ~s(#window-suggested-day time[datetime="#{today}"]))
+    render_submit(element(view, "#window-filters"), %{"day" => to_string(today)})
+
+    assert has_element?(
+             view,
+             "#window-post-services-search[aria-invalid=true][aria-describedby=window-post-services-search-error]"
+           )
+
+    assert has_element?(view, "#window-post-services-search-error", "Выберите услугу")
 
     render_submit(form(view, "#window-filters"), %{
       "day" => Date.to_iso8601(s.day),

@@ -257,6 +257,9 @@ defmodule RitmicaWeb.SiteLive do
 
   defp error_text(:publication_not_ready), do: gettext("Эта ревизия ещё не согласована.")
 
+  defp error_text(:legacy_draft_needs_conversion),
+    do: gettext("Сохраните черновик как классическую или настраиваемую форму перед выпуском.")
+
   defp error_text(reason),
     do:
       Ritmica.Publication.ConditionalPaths.error_message(reason) ||

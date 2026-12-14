@@ -103,7 +103,9 @@ defmodule RitmicaWeb.GroupsLive.CopyEditor do
               utc_offset: local.utc_offset + local.std_offset,
               performer_id: session.performer_id,
               service_id: session.service_id,
-              capacity: session.capacity
+              capacity: session.capacity,
+              duration: DateTime.diff(session.ends_at, session.starts_at, :second),
+              room: session.room
             }
           end
 

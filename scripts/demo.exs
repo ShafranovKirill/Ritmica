@@ -242,7 +242,19 @@ defmodule RitmicaDemo.Fixtures do
         )
     end
 
-    {:ok, _} = Publication.save_draft(owner, id, %{})
+    form =
+      if mode == "pro" do
+        %{
+          "form_type" => "custom",
+          "conditional" =>
+            Map.put(Ritmica.Publication.ConditionalPaths.defaults(), "kind", "mixed"),
+          "individual" => Ritmica.Publication.IndividualScenario.defaults()
+        }
+      else
+        %{"form_type" => "classic", "paths" => ["service_first"]}
+      end
+
+    {:ok, _} = Publication.save_draft(owner, id, form)
     {:ok, address} = SiteAddresses.claim(operator, id, :custom, key <> ".example.test")
     {:ok, _} = SiteAddresses.verify(operator, id, address.id)
     {:ok, _} = SiteAddresses.set_primary(operator, id, address.id)

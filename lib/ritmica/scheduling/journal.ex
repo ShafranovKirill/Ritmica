@@ -9,7 +9,7 @@ defmodule Ritmica.Scheduling.Journal do
   alias Ritmica.Identity.Account
   alias Ritmica.Identity.Membership
   alias Ritmica.Organizations.Branch
-  alias Ritmica.Payments.{Attempt, CertificateEntry, Share, Visit}
+  alias Ritmica.Payments.{Attempt, Balance, CertificateEntry, Share, Visit}
   alias Ritmica.Scheduling.{Booking, BookingTransition, Calendar, Event, Scope, Session}
 
   def list(actor, org, branch_id, %Date{} = day, view, filters \\ %{})
@@ -41,29 +41,8 @@ defmodule Ritmica.Scheduling.Journal do
 
   def booking_due(actor, org, id) do
     with_payment_access(actor, org, fn opts, member ->
-      with {:ok, booking} <- note_target(member, id, opts) do
-        pass = from(v in Visit, where: v.booking_id == ^id and v.status in [:reserved, :spent])
-
-        due =
-          cond do
-            booking.status not in [:confirmed, :completed] or booking.price_minor == 0 ->
-              0
-
-            Repo.exists?(pass, opts) ->
-              0
-
-            true ->
-              paid =
-                case Ritmica.Payments.Refunds.allocation(id, opts) do
-                  {share, %{status: :succeeded}} -> share.amount_minor
-                  _ -> 0
-                end
-
-              max(0, booking.price_minor - paid - Ritmica.Certificates.credit(id, opts))
-          end
-
-        {:ok, due}
-      end
+      with {:ok, booking} <- note_target(member, id, opts),
+           do: {:ok, Balance.current(booking, opts)}
     end)
   end
 
@@ -237,10 +216,26 @@ defmodule Ritmica.Scheduling.Journal do
 
         query =
           Enum.reduce(filters, query, fn
-            {:category_id, id}, q -> by_category(q, id)
-            {:days, _}, q -> q
-            {:performer_ids, ids}, q -> from(s in q, where: s.performer_id in ^ids)
-            {field, value}, q -> from(s in q, where: field(s, ^field) == ^value)
+            {:category_id, id}, q ->
+              by_category(q, id)
+
+            {:days, _}, q ->
+              q
+
+            {:series_kind, kind}, q ->
+              ids =
+                from(series in Ritmica.Scheduling.Series,
+                  where: series.kind == ^kind,
+                  select: series.id
+                )
+
+              from(s in q, where: s.series_id in subquery(ids))
+
+            {:performer_ids, ids}, q ->
+              from(s in q, where: s.performer_id in ^ids)
+
+            {field, value}, q ->
+              from(s in q, where: field(s, ^field) == ^value)
           end)
 
         {:ok,
@@ -250,9 +245,12 @@ defmodule Ritmica.Scheduling.Journal do
              on: p.id == s.performer_id,
              join: service in Ritmica.Catalog.Service,
              on: service.id == s.service_id,
-             group_by: [p.id, service.id],
+             join: series in Ritmica.Scheduling.Series,
+             on: series.id == s.series_id,
+             group_by: [p.id, service.id, series.id],
              select: %{
                session: s,
+               series_kind: series.kind,
                remaining: s.capacity - coalesce(sum(seat.seats), 0),
                trainer: p.name,
                service: service.name
@@ -331,19 +329,21 @@ defmodule Ritmica.Scheduling.Journal do
             on: branch.id == b.branch_id and branch.organization_id == b.organization_id,
             left_join: s in Session,
             on: s.id == b.session_id,
+            left_join: series in Ritmica.Scheduling.Series,
+            on: series.id == s.series_id,
             where: b.organization_id == ^org and b.customer_id == ^customer_id,
             left_join: visit in Visit,
             on: visit.booking_id == b.id and visit.organization_id == b.organization_id,
             order_by: [desc: b.starts_at, desc: b.id],
             select:
               {b, coalesce(s.performer_id, b.performer_id), branch.name, branch.time_zone,
-               visit.status}
+               visit.status, series.kind}
           )
 
         now = DateTime.utc_now()
 
         {:ok,
-         Enum.map(Repo.all(query), fn {b, performer, branch, zone, pass_status} ->
+         Enum.map(Repo.all(query), fn {b, performer, branch, zone, pass_status, kind} ->
            {cancel, reschedule} = BookingTransition.customer_change_options(b, now)
 
            Map.take(b, [
@@ -360,6 +360,8 @@ defmodule Ritmica.Scheduling.Journal do
              :rescheduled_from_id
            ])
            |> Map.merge(%{
+             session_id: if(kind == :personal, do: nil, else: b.session_id),
+             series_kind: kind,
              performer_id: performer,
              branch_name: branch,
              time_zone: zone,
@@ -491,7 +493,8 @@ defmodule Ritmica.Scheduling.Journal do
   end
 
   defp validate_session_filters(filters) when is_map(filters) do
-    if Map.keys(filters) -- [:performer_id, :performer_ids, :service_id, :category_id, :days] ==
+    if Map.keys(filters) --
+         [:performer_id, :performer_ids, :service_id, :category_id, :days, :series_kind] ==
          [],
        do: validate_filters(filters),
        else: {:error, :invalid_filters}
@@ -508,7 +511,7 @@ defmodule Ritmica.Scheduling.Journal do
         {:attendance, attendance} ->
           attendance in [:waiting, :acknowledged, :arrived]
 
-        {:payment_hold, true} ->
+        {flag, true} when flag in [:payment_hold, :personal_only] ->
           true
 
         {:payment_status, status} ->
@@ -516,6 +519,9 @@ defmodule Ritmica.Scheduling.Journal do
 
         {:status, status} ->
           status in Booking.statuses()
+
+        {:series_kind, kind} ->
+          kind in [:group, :personal]
 
         {:days, days} ->
           is_integer(days) and days in 1..366
@@ -568,6 +574,12 @@ defmodule Ritmica.Scheduling.Journal do
       {:days, _}, q ->
         q
 
+      {:personal_only, true}, q ->
+        individual =
+          from(s in Ritmica.Catalog.Service, where: s.service_type == "individual", select: s.id)
+
+        from(b in q, where: b.service_id in subquery(individual))
+
       {:performer_ids, ids}, q ->
         from([b, s] in q, where: coalesce(s.performer_id, b.performer_id) in ^ids)
 
@@ -610,21 +622,25 @@ defmodule Ritmica.Scheduling.Journal do
 
     pass =
       from(v in Visit,
-        where: v.booking_id == parent_as(:journal_booking).id and v.status in [:reserved, :spent],
+        where:
+          v.booking_id == parent_as(:journal_booking).id and
+            v.status in ^Balance.covering_pass_statuses(),
         select: 1
       )
 
     certificate =
       from(e in CertificateEntry,
         where: e.booking_id == parent_as(:journal_booking).id,
-        having: 0 - sum(e.delta_minor) >= parent_as(:journal_booking).price_minor,
+        having:
+          sum(e.delta_minor) < 0 and
+            0 - sum(e.delta_minor) >= parent_as(:journal_booking).price_minor,
         select: 1
       )
 
     covered =
       dynamic(
         [b],
-        b.price_minor == 0 or exists(subquery(received)) or
+        (b.status != :cancelled and b.price_minor == 0) or exists(subquery(received)) or
           exists(subquery(pass)) or exists(subquery(certificate))
       )
 
@@ -642,7 +658,7 @@ defmodule Ritmica.Scheduling.Journal do
           query,
           ^dynamic(
             [b],
-            b.status in [:confirmed, :completed] and not (^covered) and not (^pending)
+            b.status in ^Balance.payable_statuses() and not (^covered) and not (^pending)
           )
         )
     end

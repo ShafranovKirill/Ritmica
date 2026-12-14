@@ -60,10 +60,12 @@ defmodule RitmicaWeb.BranchPanelUI do
   end
 
   attr(:panel, :map, required: true)
+  slot(:top)
 
   def navigation(assigns) do
     ~H"""
     <nav id="work-sidebar-nav" class="branch-quick-panel" aria-label={gettext("Быстрая панель")}>
+      {render_slot(@top)}
       <div class="work-nav-group">
         <RitmicaWeb.Disclosure.section class="branch-panel-section work-nav-disclosure" open trigger_class="work-nav-item branch-panel-heading">
           <:title><span class="branch-panel-group-icon" aria-hidden="true"><.icon name="pin" /></span><span class="work-nav-label">{gettext("Избранное")}</span></:title>

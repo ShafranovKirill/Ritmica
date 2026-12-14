@@ -3,8 +3,16 @@ defmodule Ritmica.Publication.Media do
   use Ecto.Schema
   import Ecto.Query
 
-  alias Ritmica.{Access, Organizations, OrganizationStorage, Publication, Repo}
-  alias Ritmica.Publication.{Page, PublishedForm, Version}
+  alias Ritmica.{
+    Access,
+    OrganizationCleanup,
+    Organizations,
+    OrganizationStorage,
+    Publication,
+    Repo
+  }
+
+  alias Ritmica.Publication.{MediaPrune, Page, PublishedForm, Version}
 
   @primary_key {:id, :binary_id, autogenerate: true}
   @kinds ~w(background cover logo)
@@ -200,46 +208,64 @@ defmodule Ritmica.Publication.Media do
         select: {p.organization_id, p.id, m.id}
       )
 
-    if OrganizationStorage.legacy_routes?(),
-      do: prune_candidates(Repo.all(query), unattached, attached)
+    legacy =
+      if OrganizationStorage.legacy_routes?(),
+        do: Enum.group_by(Repo.all(query), &elem(&1, 0)),
+        else: %{}
 
-    Repo.all(
-      from(r in "organization_routes",
-        prefix: "platform",
-        where: r.source == "studio",
-        select: r.organization_id
+    studios =
+      Repo.all(
+        from(r in "organization_routes",
+          prefix: "platform",
+          where: r.source == "studio",
+          select: {r.organization_id, :studio}
+        )
       )
-    )
-    |> Enum.each(fn org ->
-      with {:ok, rows} <- OrganizationStorage.run(org, fn -> {:ok, Repo.all(query)} end),
-           do: prune_candidates(rows, unattached, attached)
-    end)
 
-    :ok
+    OrganizationCleanup.run(
+      MediaPrune,
+      Enum.concat(legacy, studios),
+      fn
+        org, :studio ->
+          with {:ok, rows} <-
+                 OrganizationStorage.run(org, fn ->
+                   {:ok, Repo.all(from([_, p] in query, where: p.organization_id == ^org))}
+                 end),
+               do: prune_candidates(org, rows, unattached, attached)
+
+        org, rows ->
+          prune_candidates(org, rows, unattached, attached)
+      end
+    )
   end
 
-  defp prune_candidates(candidates, unattached, attached) do
-    candidates
-    |> Enum.each(fn {org, form, id} ->
-      OrganizationStorage.run(org, fn ->
-        with {:ok, _} <- Organizations.lock(org) do
-          draft = Repo.one(from(p in Page, where: p.id == ^form, select: p.draft))
-          referenced = Enum.any?(@kinds, &(get_in(draft, ["theme", "media", &1, "id"]) == id))
+  defp prune_candidates(org, candidates, unattached, attached) do
+    Enum.reduce_while(candidates, {:ok, :done}, fn {^org, form, id}, _ ->
+      result =
+        OrganizationStorage.run(org, fn ->
+          with {:ok, _} <- Organizations.lock(org) do
+            draft = Repo.one(from(p in Page, where: p.id == ^form, select: p.draft))
+            referenced = Enum.any?(@kinds, &(get_in(draft, ["theme", "media", &1, "id"]) == id))
 
-          unless referenced || published_reference?(form, id) do
-            Repo.delete_all(
-              from(m in __MODULE__,
-                where: m.id == ^id,
-                where:
-                  (is_nil(m.attached_at) and m.inserted_at < ^unattached) or
-                    m.attached_at < ^attached
+            unless referenced || published_reference?(form, id) do
+              Repo.delete_all(
+                from(m in __MODULE__,
+                  where: m.id == ^id,
+                  where:
+                    (is_nil(m.attached_at) and m.inserted_at < ^unattached) or
+                      m.attached_at < ^attached
+                )
               )
-            )
-          end
+            end
 
-          {:ok, :done}
-        end
-      end)
+            {:ok, :done}
+          end
+        end)
+
+      case result do
+        {:ok, _} -> {:cont, result}
+        {:error, _} -> {:halt, result}
+      end
     end)
   end
 

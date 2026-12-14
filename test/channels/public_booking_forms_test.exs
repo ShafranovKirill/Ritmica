@@ -73,6 +73,7 @@ defmodule Ritmica.PublicBookingFormsTest do
 
     {:ok, legacy_page} =
       Publication.save_draft(owner, org, %{
+        "form_type" => nil,
         "paths" => ["performer_first"],
         "branch_ids" => [studio.branch.id],
         "theme" => %{"name" => "Арбат"}
@@ -256,6 +257,7 @@ defmodule Ritmica.PublicBookingFormsTest do
 
     {:ok, _} =
       Publication.save_draft(s.operator.id, s.org.id, %{
+        "form_type" => nil,
         "locale" => "en",
         "analytics_enabled" => true,
         "origins" => ["https://partner.example"],

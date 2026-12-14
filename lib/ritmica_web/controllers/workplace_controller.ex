@@ -158,6 +158,7 @@ defmodule RitmicaWeb.WorkplaceController do
   defp signed_in(conn, token) do
     purpose = purpose(conn)
     conn = end_visit(conn)
+    browser = get_session(conn, :workplace_browser) || Workplace.random_token()
     Workplace.revoke(get_session(conn, "workplace_#{purpose}"))
 
     path =
@@ -169,6 +170,7 @@ defmodule RitmicaWeb.WorkplaceController do
     |> configure_session(renew: true)
     |> delete_session("challenge_#{purpose}")
     |> delete_session("recovery_proof_#{purpose}")
+    |> put_session(:workplace_browser, browser)
     |> put_session("workplace_#{purpose}", token)
     |> redirect(to: path)
   end

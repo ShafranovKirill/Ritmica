@@ -190,7 +190,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
       <body class="work-auth" data-ritmica-focus-scope>
         <RitmicaWeb.WorkplaceControls.validation_template />
         <header class="ritmica-login-header">
-          <a class="work-brand" href="/admin"><img src="/work-assets/brand/ritmica.svg" alt="Ritmica" height="32" /></a>
+          <a class="work-brand" href={@prefix}><img src="/work-assets/brand/ritmica.svg" alt="Ritmica" height="32" /></a>
           <a href={@prefix <> "/register"}>{gettext("Регистрация")}</a>
         </header>
         <script defer src="/work-assets/workplace/show-password.js"></script>

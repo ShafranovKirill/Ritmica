@@ -164,10 +164,7 @@
                 label={gettext("Тип формы")}
                 type="select"
                 value={@values["form_type"]}
-                options={
-                  (if is_nil(@data.page.content["form_type"]), do: [{gettext("Прежний сценарий"), "legacy"}], else: []) ++
-                    [{gettext("Классическая форма"), "classic"}, {gettext("Настраиваемая форма"), "custom"}]
-                }
+                options={[{gettext("Классическая форма"), "classic"}, {gettext("Настраиваемая форма"), "custom"}]}
               />
               <p :if={@values["form_type"] != (@data.page.content["form_type"] || "legacy")} class="work-hint">
                 {gettext("Сохранение применит тип к черновику. Клиенты увидят новый путь после выпуска.")}
@@ -335,61 +332,6 @@
                     phx-click="add-booking-link">{gettext("Добавить целевую ссылку")}</SaladUI.Button.button>
                 </section>
                 <.link patch={editor_path(@live_action, @data, "preview")}>{gettext("Предпросмотр сохранённого черновика")}</.link>
-              </div>
-              <div :if={@values["form_type"] == "legacy"}>
-              <div class="publication-choices">
-                <SaladUI.Label.label
-                  :for={{key, title, description} <- @scenarios}
-                  :if={key != "group_schedule" || @data.groups}
-                  class="publication-choice"
-                >
-                  <span><strong>{title}</strong><small>{description}</small></span>
-                  <RitmicaWeb.WorkplaceControls.input
-                    type="radio"
-                    name="settings[scenario]"
-                    value={key}
-                    checked={@values["scenario"] == key}
-                  />
-                </SaladUI.Label.label>
-              </div>
-              <ol :if={@values["scenario"] != "group_schedule"} class="publication-steps">
-                <li :for={
-                  step <-
-                    if(@values["scenario"] == "performer_first",
-                      do: [gettext("Филиал"), gettext("Специалист"), gettext("Услуга")],
-                      else: [gettext("Филиал"), gettext("Услуга"), gettext("Специалист")]
-                    ) ++ [gettext("Дата и время"), gettext("Контакты"), gettext("Подтверждение")]
-                }>
-                  {step}
-                </li>
-              </ol>
-              <div class="admin-form-grid" hidden={@values["scenario"] != "preselected"}>
-                <.field
-                  name="settings[service]"
-                  label={gettext("Услуга")}
-                  type="select"
-                  value={@values["service"]}
-                  options={@data.services}
-                />
-                <.field
-                  name="settings[performer]"
-                  label={gettext("Специалист")}
-                  type="select"
-                  value={@values["performer"]}
-                  options={@data.performers}
-                />
-              </div>
-              <.toggle
-                name="settings[specific]"
-                label={gettext("Клиент выбирает конкретного специалиста")}
-                checked={@values["specific"]}
-              />
-              <.toggle
-                :if={@data.groups}
-                name="settings[groups]"
-                label={gettext("Показывать расписание групп")}
-                checked={@values["groups"]}
-              />
               </div>
             </SaladUI.Card.card>
 

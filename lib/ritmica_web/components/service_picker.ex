@@ -9,6 +9,7 @@ defmodule RitmicaWeb.ServicePicker do
   attr(:query, :string, default: nil)
   attr(:categories, :list, required: true)
   attr(:items, :list, required: true)
+  attr(:error, :string, default: nil)
   attr(:shortcuts, :list, default: [])
 
   def picker(assigns) do
@@ -45,7 +46,7 @@ defmodule RitmicaWeb.ServicePicker do
 
     ~H"""
     <div id={@id} class="service-picker" role="group" aria-label={gettext("Услуги")}>
-      <RitmicaWeb.AdminFields.field name={@query_name} label={gettext("Поиск по услугам")} value={@query} phx-debounce="150" />
+      <RitmicaWeb.AdminFields.field id={@id <> "-search"} name={@query_name} error={@error} label={gettext("Поиск по услугам")} value={@query} phx-debounce="150" />
       <input :if={@hidden_choice} type="hidden" name={@name} value={@value}/>
       <.option :for={item <- @visible_shortcuts} item={item} name={@name} value={@value}/>
       <RitmicaWeb.Disclosure.section :for={{category, rows} <- @groups} id={"#{@id}-category-#{category.id || "other"}"} open data-search-query={@query} class="appointment-service-group">

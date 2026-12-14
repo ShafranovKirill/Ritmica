@@ -18,6 +18,7 @@ defmodule RitmicaWeb.OperationsLive.Availability do
      assign(socket,
        purpose: "staff",
        modal: false,
+       service_error: nil,
        source_filters: nil,
        filters: %{},
        draft: %{},
@@ -148,7 +149,7 @@ defmodule RitmicaWeb.OperationsLive.Availability do
 
   defp command("window-draft", attrs, socket) do
     draft = Map.take(attrs, ~w(day service_id service_query performer_id))
-    socket = assign(socket, draft: draft)
+    socket = assign(socket, draft: draft, service_error: nil)
 
     if window_filters(%{
          "section" => "windows",
@@ -163,6 +164,8 @@ defmodule RitmicaWeb.OperationsLive.Availability do
   end
 
   defp command("find-windows", attrs, %{assigns: %{data: %{section: :windows} = data}} = socket) do
+    socket = assign(socket, service_error: nil)
+
     with {:ok, day} <- date(attrs["day"]),
          service when is_integer(service) <- id(attrs["service_id"]) do
       params = %{"day" => day, "service" => service}
@@ -176,7 +179,20 @@ defmodule RitmicaWeb.OperationsLive.Availability do
         push_patch(socket, to: OperationsLive.path(data.org.id, :windows, data.branch.id, params))
       end
     else
-      _ -> failure(socket, {:error, :invalid_selection})
+      nil ->
+        socket
+        |> assign(
+          service_error: gettext("Выберите услугу"),
+          notice: nil,
+          post: nil,
+          slots: [],
+          selection: [],
+          searched?: false
+        )
+        |> push_event("admin:invalid", %{id: "window-filters"})
+
+      _ ->
+        failure(socket, {:error, :invalid_date})
     end
   end
 
@@ -299,6 +315,12 @@ defmodule RitmicaWeb.OperationsLive.Availability do
     assign(refreshed, notice: gettext("Окно уже занято или недоступно. Выберите другое время."))
   end
 
+  defp slot_failure(socket, {:error, :forbidden} = error) do
+    socket
+    |> assign(slots: [], searched?: false, selection: [], post: nil)
+    |> failure(error)
+  end
+
   defp slot_failure(socket, error), do: failure(socket, error)
 
   defp today(branch), do: Calendar.local_date(DateTime.utc_now(), branch)
@@ -342,6 +364,7 @@ defmodule RitmicaWeb.OperationsLive.Availability do
   defp failure(socket, {:error, reason}, draft \\ nil),
     do: assign(socket, notice: message(reason), draft: draft || socket.assigns.draft)
 
+  defp message(:invalid_date), do: gettext("Проверьте дату.")
   defp message(:outside_period), do: gettext("Выберите день в пределах периода запроса.")
   defp message(:select_windows), do: gettext("Выберите от 1 до 20 окон.")
   defp message(:invalid_selection), do: gettext("Проверьте выбранные значения и диапазон дат.")

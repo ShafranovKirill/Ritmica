@@ -7,6 +7,7 @@ defmodule RitmicaWeb.GroupsLive do
   import __MODULE__.Workspace, only: [refresh: 1, parse_day: 1]
 
   alias __MODULE__.{SeriesDates, SessionCard, TrainerReplacement, WeeklyList}
+  alias Ritmica.Scheduling.Groups
 
   @journal_params RitmicaWeb.JournalPaths.filter_keys()
 
@@ -18,10 +19,31 @@ defmodule RitmicaWeb.GroupsLive do
   def manager?(%{role: role}), do: role in [:owner, :admin]
   def manager?(_), do: false
 
-  def path(org, branch, params \\ %{}) do
-    base = "/admin/organizations/#{org}/branches/#{branch}/groups"
+  def pro_schedule?(org), do: Ritmica.Scheduling.Windows.calculated?(org)
+
+  def can_schedule?(org),
+    do:
+      pro_schedule?(org) && enabled?(org) &&
+        Ritmica.Scheduling.Windows.can_place_groups?(org)
+
+  def personal?(org),
+    do: pro_schedule?(org) && Ritmica.Permissions.available?(org, :journal)
+
+  def available?(org, :personal), do: personal?(org)
+  def available?(org, :group), do: enabled?(org)
+
+  def can_schedule?(org, :personal),
+    do: personal?(org) && manager?(org) && Ritmica.Permissions.available?(org, :edit_schedule)
+
+  def can_schedule?(org, :group), do: can_schedule?(org)
+
+  def path(org, branch, params \\ %{}, kind \\ :group) do
+    suffix = if kind == :personal, do: "personal-schedule", else: "groups"
+    base = "/admin/organizations/#{org}/branches/#{branch}/#{suffix}"
     if map_size(params) == 0, do: base, else: base <> "?" <> URI.encode_query(params)
   end
+
+  def schedule_path(data, params \\ %{}), do: path(data.org.id, data.branch.id, params, data.kind)
 
   def windows_path(data) do
     params = %{"mode" => "windows", "window" => "1", "kind" => "group", "day" => data.day}
@@ -41,16 +63,20 @@ defmodule RitmicaWeb.GroupsLive do
     RitmicaWeb.JournalPaths.journal_path(data.org.id, data.branch.id, params)
   end
 
-  def session_path(org, branch, session, params \\ %{}),
-    do: path(org, branch, Map.put(params, "session", session))
+  def session_path(org, branch, session, params \\ %{}, kind \\ :group),
+    do: path(org, branch, Map.put(params, "session", session), kind)
 
-  def from_journal(org, branch, session, params),
+  def session_path_for(data, session, params \\ %{}),
+    do: session_path(data.org.id, data.branch.id, session, params, data.kind)
+
+  def from_journal(org, branch, session, params, kind \\ :group),
     do:
       session_path(
         org,
         branch,
         session,
-        Map.put(Map.take(params, @journal_params), "from", "journal")
+        Map.put(Map.take(params, @journal_params), "from", "journal"),
+        kind
       )
 
   def journal_path(data, params) do
@@ -89,6 +115,26 @@ defmodule RitmicaWeb.GroupsLive do
 
   defp focus_after_close(_), do: nil
 
+  defp schedule_title("copy", :personal), do: gettext("Скопировать персональное расписание")
+  defp schedule_title("edit", :personal), do: gettext("Редактировать персональное расписание")
+  defp schedule_title(_, :personal), do: gettext("Создать персональное расписание")
+
+  defp schedule_title("copy", _), do: gettext("Скопировать групповое расписание")
+  defp schedule_title("edit", _), do: gettext("Редактировать групповое расписание")
+  defp schedule_title(_, _), do: gettext("Создать групповое расписание")
+
+  defp protected_schedule_text(:series_public_booking_protected),
+    do:
+      gettext(
+        "В расписании есть занятия со скрытой записью или записью по телефону. Управляйте их доступностью в карточках занятий."
+      )
+
+  defp protected_schedule_text(_),
+    do:
+      gettext(
+        "В расписании есть прошедшие занятия, записи клиентов или история. Откройте расписание, чтобы управлять отдельными датами."
+      )
+
   @impl true
   def mount(_, session, socket) do
     peer = if connected?(socket), do: get_connect_info(socket, :peer_data)
@@ -99,6 +145,7 @@ defmodule RitmicaWeb.GroupsLive do
        ip: peer && peer.address,
        data: nil,
        params: %{},
+       schedule_filters: %{},
        notice: nil,
        next_notice: nil,
        revision: 0
@@ -113,15 +160,29 @@ defmodule RitmicaWeb.GroupsLive do
         params: params,
         notice: socket.assigns.next_notice,
         next_notice: nil,
-        revision: socket.assigns.revision + 1
+        revision: socket.assigns.revision + 1,
+        schedule_key: Ritmica.Workplace.random_token()
       )
       |> refresh()
 
     case socket.assigns.data do
       %{page: :create} = data ->
-        if RitmicaWeb.JournalPaths.windows_enabled?(),
-          do: {:noreply, push_navigate(socket, to: windows_path(data), replace: true)},
-          else: {:noreply, socket}
+        cond do
+          can_schedule?(data.org, data.kind) ->
+            date = parse_day(params["day"]) || data.today
+
+            {:noreply,
+             push_patch(socket,
+               to: schedule_path(data, %{"day" => date, "schedule" => "1"}),
+               replace: true
+             )}
+
+          !pro_schedule?(data.org) && RitmicaWeb.JournalPaths.windows_enabled?() ->
+            {:noreply, push_navigate(socket, to: windows_path(data), replace: true)}
+
+          true ->
+            {:noreply, socket}
+        end
 
       _ ->
         {:noreply, socket}
@@ -129,6 +190,31 @@ defmodule RitmicaWeb.GroupsLive do
   end
 
   @impl true
+  def handle_info(
+        {event, series, day, _count},
+        %{assigns: %{data: %{page: :list} = data, params: %{"schedule" => action}}} = socket
+      )
+      when event in [:group_schedule_created, :group_schedule_updated] and
+             action in ["1", "copy", "edit"] do
+    {:noreply,
+     socket
+     |> assign(
+       next_notice:
+         if(event == :group_schedule_updated,
+           do: gettext("Расписание обновлено."),
+           else: gettext("Расписание создано.")
+         )
+     )
+     |> push_patch(
+       to: schedule_path(data, %{"series" => series, "day" => day}),
+       replace: true
+     )}
+  end
+
+  def handle_info({event, _, _, _}, socket)
+      when event in [:group_schedule_created, :group_schedule_updated],
+      do: {:noreply, socket}
+
   def handle_info(:workplace_access_changed, socket) do
     {:noreply, socket |> update(:revision, &(&1 + 1)) |> refresh()}
   end
@@ -168,6 +254,55 @@ defmodule RitmicaWeb.GroupsLive do
     DBConnection.ConnectionError ->
       {:noreply,
        assign(socket, notice: gettext("Связь с сервером прервалась. Повторите действие."))}
+  end
+
+  defp command(
+         "delete-schedule",
+         %{"revision" => revision},
+         %{assigns: %{params: %{"delete" => raw}, data: %{schedule_source: source} = data}} =
+           socket
+       ) do
+    with %{series: %{id: series}} <- source,
+         true <- id(raw) == series and can_schedule?(data.org, data.kind),
+         {:ok, _} <-
+           Groups.delete(
+             socket.assigns.actor,
+             data.org.id,
+             data.branch.id,
+             series,
+             revision,
+             socket.assigns.schedule_key,
+             data.kind
+           ) do
+      socket
+      |> assign(next_notice: gettext("Расписание удалено."))
+      |> push_patch(to: schedule_path(data, %{"day" => data.day}), replace: true)
+    else
+      {:error, protection}
+      when protection in [:series_protected, :series_public_booking_protected] ->
+        socket |> refresh() |> assign(notice: protected_schedule_text(protection))
+
+      {:error, reason} ->
+        socket
+        |> refresh()
+        |> assign(notice: __MODULE__.Workspace.error_text(reason, data.branch))
+
+      _ ->
+        socket
+    end
+  end
+
+  defp command("schedule-filter", params, %{assigns: %{data: %{page: :list}}} = socket) do
+    filters =
+      for field <- [:room, :trainer, :customer],
+          raw = params[to_string(field)],
+          is_binary(raw),
+          value = raw |> String.trim() |> String.slice(0, 100),
+          value != "",
+          into: %{},
+          do: {field, value}
+
+    socket |> assign(schedule_filters: filters) |> refresh()
   end
 
   defp command("period", params, %{assigns: %{data: %{page: :list} = data}} = socket) do

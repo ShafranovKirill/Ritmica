@@ -299,6 +299,22 @@ defmodule Ritmica.FinanceWorkplaceTest do
              ])
 
     assert {:ok, pass_ui, _} = live(conn, "/admin/organizations/#{org}/visits/#{pass_visit}")
+    assert has_element?(pass_ui, ".saved-visit-switcher input[value=payment]")
+    assert has_element?(pass_ui, "#visit-finance", "К оплате")
+    desk = account("Restricted desk")
+    grant(s.owner, s.org, desk, :reception, [s.branch])
+
+    assert {:ok, restricted, _} =
+             live(
+               staff_conn(desk, "no-finance@example.test"),
+               "/admin/organizations/#{org}/visits/#{pass_visit}"
+             )
+
+    assert has_element?(restricted, "#visit-sheet")
+    refute has_element?(restricted, "[name=visit-panel][value=payment]")
+    refute has_element?(restricted, "#visit-finance")
+    refute render(element(restricted, "#visit-sheet")) =~ "₽"
+    refute render(element(restricted, "#visit-sheet")) =~ "К оплате"
     assert pass_ui |> form("#visit-finance-pass") |> render_submit() =~ "Зарезервировано"
 
     assert {:ok, %{rows: [%{available: 2}]}} =

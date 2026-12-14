@@ -36,7 +36,7 @@ export const workplace = {
       }
 
       if (target.matches("[id^='open-visit-'], [data-new-booking]")) {
-        this.opener = target.id || "journal-new-booking";
+        this.opener = target.closest("#journal-actions-menu") ? "journal-actions" : target.id || "journal-new-booking";
       } else if (target.matches("[data-close-visit], [data-visit-exit]")) {
         this.guardExit(event, () => {
           if (target.matches("[data-close-visit]") && this.canGoBack()) {
@@ -197,7 +197,8 @@ export const workplace = {
       // The calendar may replace its events when the visit closes.
       requestAnimationFrame(() => {
         if (this.panel || !this.el.isConnected) return;
-        const trigger = document.getElementById(opener);
+        const trigger = document.getElementById(opener) ??
+          (opener.startsWith("journal-slot-") ? (document.getElementById("journal-actions") ?? document.getElementById("journal-new-booking")) : null);
         const collapsedMenu = trigger?.closest("details:not([open])");
         const visibleTrigger = collapsedMenu?.querySelector(":scope > summary") ?? trigger;
         const fallback = document.getElementById("journal-heading") ?? this.el.querySelector(".work-alert a");

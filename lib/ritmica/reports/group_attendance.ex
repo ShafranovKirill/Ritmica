@@ -13,7 +13,11 @@ defmodule Ritmica.Reports.GroupAttendance do
 
     completed =
       from(s in Analytics.bounded(branches, days, Session),
-        where: s.organization_id == ^org and is_nil(s.cancelled_at) and s.ends_at <= ^now
+        where:
+          s.series_id in subquery(
+            from(series in Series, where: series.kind == :group, select: series.id)
+          ) and
+            s.organization_id == ^org and is_nil(s.cancelled_at) and s.ends_at <= ^now
       )
 
     by_course = from(s in completed, distinct: true, select: s.series_id)

@@ -9,6 +9,7 @@ body.work-auth, body:has(#workplace) { margin: 0; background: var(--background);
 :where(.work-auth, #workplace) h1 { font-size: clamp(1.7rem, 3.2vw, 2.15rem); line-height: 1.13; letter-spacing: -.035em; }
 :where(.work-auth, #workplace) h2 { font-size: 1.35rem; line-height: 1.25; letter-spacing: -.02em; }
 :where(.work-auth, #workplace) h3 { font-size: 1rem; }
+th:has(> .work-sr-only) { position: relative; }
 .work-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .work-subtitle, .work-hint, .work-context-caption { color: var(--muted); }
 .work-subtitle { margin-top: .4rem; }
@@ -52,9 +53,9 @@ body.work-auth, body:has(#workplace) { margin: 0; background: var(--background);
 .work-button-group > :first-child { border-radius: var(--radius) 0 0 var(--radius); }
 .work-button-group > :last-child { border-radius: 0 var(--radius) var(--radius) 0; }
 .work-button-group > :focus-visible { z-index: 1; }
-.work-field { display: grid; gap: .3rem; min-width: 0; align-content: start; }
+.work-field { display: grid; grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere; gap: .3rem; min-width: 0; align-content: start; }
 .work-field > label, .work-field > span:first-child { font-size: .86rem; font-weight: 650; }
-.work-field :is(input, select, textarea) { min-width: 0; min-height: 2.55rem; width: 100%; padding: .43rem .62rem; border: 1px solid var(--border); border-radius: var(--radius); color: var(--ink); background: var(--surface); }
+.work-field :is(input, select, textarea) { min-width: 0; min-height: 2.55rem; width: 100%; padding: .43rem .62rem; border: 1px solid var(--field-border); border-radius: var(--radius); color: var(--ink); background: var(--surface); }
 .work-field textarea { resize: vertical; }
 .work-field [aria-invalid="true"] { border-color: var(--error); }
 .work-field-error { color: var(--error); font-size: .86rem; }
@@ -184,7 +185,9 @@ body:has(.admin-screen) { margin: 0; background: var(--background); color: var(-
 .admin-screen a:not(.work-inline-link) { text-decoration: none; }
 .admin-screen .work-inline-link { overflow-wrap: anywhere; }
 .admin-main { max-width: 75rem; }
-.admin-stack { display: grid; align-content: start; gap: 1rem; min-width: 0; }
+.admin-stack > * { min-width:0; }
+.admin-actions > * { max-width:100%; min-width:0; }
+.admin-stack { display: grid; grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere; align-content: start; gap: 1rem; min-width: 0; }
 .admin-heading, .admin-actions, .admin-filters, .admin-tabs, .admin-row {
   display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1rem;
 }

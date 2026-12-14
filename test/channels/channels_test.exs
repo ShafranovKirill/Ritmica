@@ -71,6 +71,11 @@ defmodule Ritmica.ChannelsTest do
     def send(:push, _), do: :unavailable
 
     def send(:sms, message) do
+      if pid = Process.get(:stop_before_send) do
+        Kernel.send(pid, {:stopped_before_send, message.event})
+        exit(:stopped_before_send)
+      end
+
       Kernel.send(self(), {:delivery, message})
 
       case Process.get(:delivery_result, :delivered) do
@@ -625,6 +630,116 @@ defmodule Ritmica.ChannelsTest do
     end
   end
 
+  test "notification interrupted after claim recovers without a duplicate send" do
+    s = studio("interrupted-notification")
+    trainer = performer(s)
+    shift(s, trainer)
+    assert {:ok, _} = Notifications.configure(s.owner.id, s.org.id, :confirmed, :sms, true)
+
+    assert {:ok, [_]} =
+             Bookings.book(s.owner.id, s.org.id, "interrupted", s.customer.id, [
+               selection(s, moment(s, ~T[10:00:00]), trainer)
+             ])
+
+    assert [job] = all_enqueued(worker: Worker)
+    assert %{failure: 1} = interrupt_before_send(:confirmed)
+    assert %{attempt: 1, state: "retryable"} = Repo.reload!(job)
+    delivery = Repo.get!(Delivery, job.args["delivery_id"])
+    assert delivery.status == :sending
+
+    assert %{snoozed: 1} = Oban.drain_queue(queue: :notifications, with_scheduled: true)
+    assert %{state: "scheduled"} = Repo.reload!(job)
+
+    Repo.update!(
+      Ecto.Changeset.change(delivery, updated_at: DateTime.add(DateTime.utc_now(), -31))
+    )
+
+    assert %{success: 1} = Oban.drain_queue(queue: :notifications, with_scheduled: true)
+    assert %{state: "completed"} = Repo.reload!(job)
+    assert %{status: :unknown, provider_id: nil} = Repo.reload!(delivery)
+    refute_enqueued(worker: Worker)
+    refute_received {:delivery, _}
+  end
+
+  test "waitlist worker interrupted after claim keeps one invitation and does not send again" do
+    s = studio("interrupted-waitlist")
+    trainer = performer(s)
+    shift(s, trainer)
+    public!(s)
+    publish(s)
+
+    previous = Application.get_env(:ritmica, :channel_providers)
+
+    Application.put_env(:ritmica, :channel_providers, %{
+      s.org.id => %{sms: %{login: "fixture", api_key: "fixture", sign: "test"}}
+    })
+
+    on_exit(fn -> restore_env(:channel_providers, previous) end)
+
+    assert {:ok, entry} =
+             Waitlist.add(s.owner.id, s.org.id, %{
+               branch_id: s.branch.id,
+               service_id: s.service.id,
+               customer_id: s.customer.id,
+               from_date: s.day,
+               to_date: s.day
+             })
+
+    assert {:ok, invitation_id} =
+             Waitlist.invite_sms(
+               s.owner.id,
+               s.org.id,
+               entry.id,
+               trainer.id,
+               moment(s, ~T[10:00:00])
+             )
+
+    assert [job] = all_enqueued(worker: Waitlist.SMSWorker)
+    assert %{discard: 1} = interrupt_before_send(:waitlist)
+    assert %{attempt: 1, state: "discarded"} = Repo.reload!(job)
+
+    assert %{delivery_status: "unknown", provider_id: nil} =
+             Repo.get!(Waitlist.Invitation, invitation_id)
+
+    assert :ok = Waitlist.SMSWorker.perform(%{job | attempt: 2})
+
+    assert {:ok, ^invitation_id} =
+             Waitlist.invite_sms(
+               s.owner.id,
+               s.org.id,
+               entry.id,
+               trainer.id,
+               moment(s, ~T[10:00:00])
+             )
+
+    assert [%Waitlist.Invitation{id: ^invitation_id, delivery_status: "unknown"}] =
+             Repo.all(Waitlist.Invitation)
+
+    refute_enqueued(worker: Waitlist.SMSWorker)
+    assert %{state: "discarded"} = Repo.reload!(job)
+    refute_received {:delivery, _}
+  end
+
+  defp interrupt_before_send(event) do
+    probe = self()
+
+    {pid, monitor} =
+      spawn_monitor(fn ->
+        Process.put(:stop_before_send, probe)
+
+        send(
+          probe,
+          {:interrupted_queue_result,
+           Oban.drain_queue(queue: :notifications, with_scheduled: true)}
+        )
+      end)
+
+    assert_receive {:stopped_before_send, ^event}
+    assert_receive {:interrupted_queue_result, result}
+    assert_receive {:DOWN, ^monitor, :process, ^pid, :normal}
+    result
+  end
+
   test "staff can export slots without a public link and invite two queue entries without holding time" do
     s = studio("queue-studio")
     trainer = performer(s)
@@ -719,7 +834,13 @@ defmodule Ritmica.ChannelsTest do
   end
 
   defp publish(studio, content \\ %{}) do
-    assert {:ok, _} = Publication.save_draft(studio.operator.id, studio.org.id, content)
+    assert {:ok, _} =
+             Publication.save_draft(
+               studio.operator.id,
+               studio.org.id,
+               Map.put_new(content, "form_type", nil)
+             )
+
     assert {:ok, _} = Ritmica.TestFixtures.publish_site(studio.operator, studio.owner, studio.org)
   end
 

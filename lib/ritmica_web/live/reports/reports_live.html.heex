@@ -12,6 +12,7 @@
   <div :if={@data} class="admin-stack">
     <% %{section: section, branch: branch} = @data %>
     <RitmicaWeb.TodayDashboard.dashboard :if={section == :network_report} data={@data} actor={@actor} />
+    <p :if={section == :branch_report} class="work-hint">{gettext("Выручка учитывает оплаты за визиты выбранного периода. Дата поступления денег может отличаться.")}</p>
     <.filter_form :if={section != :network_report} branch={branch} section={section} data={@data} draft={@draft} params={@params} />
     <.live_component :if={(section == :network_analytics || (section == :branch_report && @data.org.role == :admin)) && @data.org.mode == :pro && @data.content}
       module={RitmicaWeb.ReportBoardEditor} id={"report-boards-#{@data.org.id}"} actor={@actor} org={@data.org.id}

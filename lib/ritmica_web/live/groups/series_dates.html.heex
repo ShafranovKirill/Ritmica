@@ -1,5 +1,6 @@
 <div class="admin-stack">
   <p class="work-hint">{@data.details.service}</p>
+  <p :if={@data.details.series.comment} class="work-hint">{@data.details.series.comment}</p>
   <SaladUI.Card.card class="work-card admin-card admin-stack">
     <h2>{gettext("Даты занятий")}</h2>
     <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="series-date-rows" rows={@data.details.dates}
@@ -9,7 +10,7 @@
           <SaladUI.Table.table_row>
             <SaladUI.Table.table_head>{gettext("Дата и время")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Тренер")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head>{gettext("Вместимость")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head>{if @data.kind == :personal, do: gettext("Клиент"), else: gettext("Вместимость")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Статус")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Состав")}</SaladUI.Table.table_head>
           </SaladUI.Table.table_row>
@@ -18,9 +19,15 @@
           <SaladUI.Table.table_row :for={row <- page_rows}>
             <SaladUI.Table.table_cell data-label={gettext("Дата и время")}>
               {local(row.session.starts_at, @data.branch)}
+              <span :if={row.session.room} class="work-hint"> · {row.session.room}</span>
             </SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Тренер")}><RitmicaWeb.TableLinks.entity kind={:staff} org={@data.org} branch={@data.branch.id} id={row.session.performer_id} label={row.trainer} /></SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell data-label={gettext("Вместимость")}>{row.session.capacity}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={if @data.kind == :personal, do: gettext("Клиент"), else: gettext("Вместимость")}>
+              <.link :if={row[:guest]} navigate={RitmicaWeb.JournalPaths.visit_path(@data.org.id, row.guest.id, %{"from_group" => "1", "from_personal" => "1"})}
+                class="work-inline-link">{row.guest.name}</.link>
+              <span :if={@data.kind == :personal && !row[:guest]}>{gettext("Свободно")}</span>
+              <span :if={@data.kind == :group}>{row.session.capacity}</span>
+            </SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Статус")}>
               {if row.session.cancelled_at, do: gettext("Отменено"), else: gettext("По расписанию")}
             </SaladUI.Table.table_cell>
@@ -29,12 +36,12 @@
                 id={"group-session-#{row.session.id}"}
                 class="work-inline-link"
                 patch={
-                  GroupsLive.session_path(@data.org.id, @data.branch.id, row.session.id, %{
+                  GroupsLive.session_path_for(@data, row.session.id, %{
                     "day" => @data.day
                   })
                 }
               >
-                {gettext("Участники")}
+                {if @data.kind == :personal, do: gettext("Открыть занятие"), else: gettext("Участники")}
               </.link>
             </SaladUI.Table.table_cell>
           </SaladUI.Table.table_row>

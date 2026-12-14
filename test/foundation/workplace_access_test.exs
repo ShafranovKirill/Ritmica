@@ -227,6 +227,38 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert {:ok, _} = Workplace.authenticate(token, "staff")
   end
 
+  test "a fresh password session can request the confirmation code for a shift cancellation" do
+    s = studio("password-session-shift")
+    trainer = performer(s)
+    shift(s, trainer)
+
+    assert {:ok, [_]} =
+             Ritmica.Bookings.book(s.owner.id, s.org.id, "shift-visit", s.customer.id, [
+               selection(s, moment(s, ~T[10:00:00]), trainer)
+             ])
+
+    email = "password-session-shift@example.test"
+    password = "violet-horse-test-password"
+    assert {:ok, _} = Workplace.provision_staff_password(s.owner.id, s.org.id, email, password)
+
+    login = post(build_conn(), "/admin/sign-in", %{email: email, password: password})
+    assert redirected_to(login) == "/admin/initial-password"
+    conn = post(recycle(login), "/admin/initial-password", %{choice: "skip"})
+    assert redirected_to(conn) == "/admin"
+
+    path = "/admin/organizations/#{s.org.id}/settings/schedule?day=#{s.day}"
+    assert {:ok, view, _} = live(recycle(conn), path)
+    assert render_click(element(view, "[phx-click=preview-shift]")) =~ "Индивидуальные визиты 1"
+    assert_patch(view)
+
+    assert render_click(element(view, "[phx-click=request-shift-code]")) =~ "Код отправлен"
+    assert has_element?(view, "form[phx-submit=confirm-shift] input[name=code]")
+    assert [job] = all_enqueued(worker: Mail.Worker)
+    assert :ok = Mail.Worker.perform(job)
+    assert_receive {:work_mail, %{address: ^email, text: message}}
+    assert message =~ "Код подтверждения массовой отмены"
+  end
+
   defmodule RecoverySMS do
     def send(:default, phone, message) do
       Kernel.send(self(), {:sms, phone, message})
@@ -755,8 +787,28 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert_redirect(network, other_journal)
   end
 
+  test "register links open only the requested recovery form without sending mail" do
+    for area <- ["admin", "operator"] do
+      html = get(build_conn(), "/#{area}/register") |> html_response(200)
+      page = LazyHTML.from_fragment(html)
+
+      assert html =~ ~s(action="/#{area}/password")
+      refute html =~ ~s(action="/#{area}/sign-in")
+
+      assert page |> LazyHTML.query("a.work-brand") |> LazyHTML.attribute("href") ==
+               ["/#{area}"]
+
+      assert page |> LazyHTML.query("a.ritmica-recovery-back") |> LazyHTML.attribute("href") ==
+               ["/#{area}/sign-in"]
+    end
+
+    refute_received {:work_mail, _}
+    assert all_enqueued() == []
+  end
+
   test "an invitation shows only its authorized summary and reopens an accepted workplace" do
     s = studio("workplace-invite")
+    add_branch(s, "Unauthorized branch")
     target = account("Invited desk")
     wrong = account("Another desk")
     grant(s.owner, s.org, wrong, :admin, [s.branch])
@@ -785,12 +837,18 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert {:ok, _, html} = live(target_conn, "/admin")
     assert html =~ "Принять приглашение"
     journal = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
-    accepted = post(target_conn, "/admin/invitation")
+    reopened = get(target_conn, "/admin/invite", %{"token" => token})
+    assert redirected_to(reopened) == "/admin"
+    accepted = post(recycle(reopened), "/admin/invitation")
     assert redirected_to(accepted) == journal
     refute Plug.Conn.get_session(accepted, "workplace_invite")
     assert {:ok, _, html} = live(target_conn, "/admin")
     assert html =~ "Открыть кабинет"
     assert redirected_to(post(target_conn, "/admin/invitation")) == journal
+    assert {:ok, members} = Identity.list_memberships(s.owner.id, s.org.id)
+    assert [_] = Enum.filter(members, &(&1.account_id == target.id))
+    assert {:ok, [branch]} = Organizations.list_branches(target.id, s.org.id)
+    assert branch.id == s.branch.id
   end
 
   test "operator resumes the contacts wizard and a repeated creation yields one studio" do

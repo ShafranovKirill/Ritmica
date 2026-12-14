@@ -9,6 +9,128 @@ defmodule Ritmica.SchedulingConcurrencyTest do
   alias Ritmica.{Bookings, Customers, Publication, PublicBooking, Repo, SiteAddresses, Waitlist}
   alias Ritmica.Scheduling.{Booking, Event, Occupancy, Projection}
 
+  @endpoint RitmicaWeb.Endpoint
+  test "committed schedule changes reach windows and open visits, rollback stays silent" do
+    import Phoenix.ConnTest, only: [get: 2]
+    import Phoenix.LiveViewTest
+    s = setup_studio!("journal-notify")
+    org = s.org.id
+
+    {trainer, other, neighbor} =
+      unboxed(fn ->
+        p = performer(s)
+        shift(s, p)
+
+        {:ok, [id]} =
+          Bookings.book(s.owner.id, org, "neighbor", s.customer.id, [
+            selection(s, moment(s, ~T[14:00:00]), p)
+          ])
+
+        {p, add_branch(s), Repo.get!(Booking, id)}
+      end)
+
+    # Window reads take performer locks. Both connections need real transaction boundaries.
+    owner = Sandbox.start_owner!(Repo, sandbox: false)
+    on_exit(fn -> Sandbox.stop_owner(owner) end)
+
+    session = fn ->
+      token = Ritmica.Workplace.random_token()
+
+      row =
+        Repo.insert!(%Ritmica.Workplace.Session{
+          digest: :crypto.hash(:sha256, token),
+          account_id: s.owner.id,
+          purpose: "staff",
+          expires_at: DateTime.add(DateTime.utc_now(), 3600)
+        })
+
+      on_exit(fn -> unboxed(fn -> Repo.delete!(row) end) end)
+      Plug.Test.init_test_session(Phoenix.ConnTest.build_conn(), %{"workplace_staff" => token})
+    end
+
+    conn = session.()
+    write = fn fun -> Task.async(fn -> unboxed(fun) end) |> Task.await() end
+
+    path = fn b ->
+      "/admin/organizations/#{org}/branches/#{b}/journal?mode=windows&day=#{s.day}&window_service=#{s.service.id}"
+    end
+
+    {:ok, windows, _} = live(conn, path.(s.branch.id))
+    render_patch(windows, path.(other.id))
+    render_patch(windows, path.(s.branch.id))
+    assert has_element?(windows, ".window-starts span", "10:00")
+    :ok = Oban.Notifier.listen(:journal_schedule)
+
+    # Count journal card reads, excluding the availability checks for each performer.
+    handler = {__MODULE__, :window_refresh}
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        [:ritmica, :repo, :query],
+        fn _, _, meta, {view, test} ->
+          if self() == view && meta[:source] == "bookings" && meta.query =~ ~s("customers"),
+            do: send(test, :window_refresh)
+        end,
+        {windows.pid, self()}
+      )
+
+    on_exit(fn -> :telemetry.detach(handler) end)
+
+    old_branch = other.id
+
+    {:ok, _} =
+      write.(fn -> Ritmica.Audit.record(s.owner.id, org, "schedule.changed", nil, old_branch) end)
+
+    assert_receive {:notification, :journal_schedule, %{"org" => ^org, "branch" => ^old_branch}},
+                   2000
+
+    refute_receive :window_refresh, 100
+
+    {:ok, [id]} =
+      write.(fn ->
+        Bookings.book(s.owner.id, org, "first", s.customer.id, [
+          selection(s, moment(s, ~T[10:00:00]), trainer)
+        ])
+      end)
+
+    assert_receive {:notification, :journal_schedule, %{"org" => ^org}}, 2000
+    refute_receive {:notification, :journal_schedule, %{"org" => ^org}}, 100
+    refute has_element?(windows, ".window-starts span", "10:00")
+    assert_receive :window_refresh
+    refute_receive :window_refresh, 100
+    visit = "/admin/organizations/#{org}/visits/#{id}?day=#{s.day}"
+    {:ok, first, _} = live(conn, visit)
+    {:ok, second, _} = live(session.(), visit)
+    render_change(element(first, "#visit-comment-#{id}"), %{"comment" => "Черновик"})
+    render_click(element(first, "#visit-actions-#{id} [phx-value-mode=move]"))
+    cancel = fn -> Bookings.cancel(s.owner.id, org, "cancel", id, "cancel") end
+
+    assert {:error, :rollback} =
+             write.(fn ->
+               Repo.transact(fn ->
+                 assert {:ok, [^id]} = cancel.()
+                 {:error, :rollback}
+               end)
+             end)
+
+    refute_receive {:notification, :journal_schedule, %{"org" => ^org}}, 150
+    assert has_element?(first, "#visit-sheet [data-status=waiting]")
+    assert {:ok, [^id]} = write.(fn -> cancel.() end)
+    assert_receive {:notification, :journal_schedule, %{"org" => ^org}}, 2000
+
+    for v <- [first, second] do
+      assert has_element?(v, "#visit-sheet [data-status=cancelled]", "Отменён")
+      refute has_element?(v, "#visit-actions-#{id} form")
+      refute has_element?(v, "#visit-actions-#{id} [phx-value-mode=cancel]")
+      refute has_element?(v, "[data-save-comment]")
+    end
+
+    assert has_element?(first, "[data-closed-draft]", "Черновик")
+    assert has_element?(windows, ".window-starts span", "10:00")
+    assert Repo.reload!(neighbor) == neighbor
+  end
+
   test "only one organization can reserve a platform host regardless of case" do
     first = setup_studio!("race-address-first")
     second = setup_studio!("race-address-second")
@@ -229,7 +351,7 @@ defmodule Ritmica.SchedulingConcurrencyTest do
         public!(s)
         trainer = performer(s)
         shift(s, trainer)
-        assert {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, %{})
+        assert {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, %{"form_type" => nil})
         assert {:ok, _} = Ritmica.TestFixtures.publish_site(s.operator, s.owner, s.org)
         starts = moment(s, ~T[10:00:00])
 

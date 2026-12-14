@@ -404,13 +404,14 @@ defmodule Ritmica.Scheduling do
         individual = Enum.reject(offers, &(&1.service_type == "group"))
 
         slots =
-          if branch.schedule_mode && is_nil(ignored) do
+          if is_nil(ignored) and (scope == :classic or branch.schedule_mode != nil) do
             Ritmica.Scheduling.BookingWeek.service_slots(
               branch,
               individual,
               Date.range(day, day),
               now,
-              not match?(%Membership{}, scope)
+              not match?(%Membership{}, scope),
+              performers_locked?: true
             )
           else
             Enum.flat_map(individual, &slots(branch, &1, day, now, ignored, scope))
@@ -504,6 +505,10 @@ defmodule Ritmica.Scheduling do
       from(s in Session,
         as: :session,
         where:
+          s.series_id in subquery(
+            from(series in Series, where: series.kind == :group, select: series.id)
+          ),
+        where:
           not exists(
             from(i in Ritmica.Payments.ShiftItem, where: i.session_id == parent_as(:session).id)
           ) and
@@ -533,11 +538,14 @@ defmodule Ritmica.Scheduling do
 
   def create_series(actor, org, branch_id, service_id, attrs)
       when is_integer(service_id) and is_map(attrs) do
-    Access.run(actor, org, :edit_groups, fn member ->
+    kind = Map.get(attrs, :kind, :group)
+
+    with_series_write(actor, org, kind, fn member ->
       with :ok <- manage_series(member),
            {:ok, branch} <- Scope.branch(member, org, branch_id),
+           :ok <- authorize_series_kind(branch, service_id, kind),
            {:ok, specs} <- weekly_specs(branch, attrs),
-           :ok <- authorize_group_time(member, specs),
+           :ok <- authorize_group_time(member, specs, kind),
            {:ok, series} <- save_series(branch, service_id, attrs),
            {:ok, sessions} <- insert_sessions(series, branch, specs),
            {:ok, _} <- Audit.record(actor, org, "class_series.created", series.id) do
@@ -546,10 +554,235 @@ defmodule Ritmica.Scheduling do
     end)
   end
 
+  def change_group_series(actor, org, branch_id, id, expected, operation, kind \\ :group)
+      when is_integer(id) and is_binary(expected) do
+    with_series_write(actor, org, kind, fn member ->
+      with :ok <- manage_series(member),
+           {:ok, %{schedule_mode: :pro} = branch} <- Scope.branch(member, org, branch_id),
+           {:ok, series} <-
+             Access.found(
+               Repo.get_by(Series, organization_id: org, branch_id: branch_id, id: id, kind: kind)
+             ),
+           series <- Repo.one!(from(s in Series, where: s.id == ^series.id, lock: "FOR UPDATE")),
+           :ok <- authorize_group_change(member, operation, kind),
+           existing = Repo.all(from(s in Session, where: s.series_id == ^id, order_by: s.id)),
+           breaks = group_series_breaks(id),
+           :ok <- lock_series_performers(org, existing, breaks, operation),
+           sessions =
+             Repo.all(
+               from(s in Session, where: s.series_id == ^id, order_by: s.id, lock: "FOR UPDATE")
+             ),
+           current_breaks = group_series_breaks(id),
+           :ok <- verify_group_series(member, series, sessions, current_breaks, expected),
+           :ok <- release_series_schedule(sessions, current_breaks),
+           {:ok, result} <- apply_group_series(actor, branch, series, operation),
+           {:ok, _} <- Audit.record(actor, org, group_series_audit(operation), id) do
+        {:ok, result}
+      else
+        {:ok, _branch} -> {:error, :forbidden}
+        error -> error
+      end
+    end)
+  end
+
+  defp with_series_write(actor, org, :personal, fun),
+    do: Access.run_locked(actor, org, :edit_schedule, "FOR SHARE", fun)
+
+  defp with_series_write(actor, org, :group, fun),
+    do: Access.run(actor, org, :edit_groups, fun)
+
+  defp with_series_write(_, _, _, _), do: {:error, :forbidden}
+
+  defp authorize_series_kind(%{schedule_mode: :pro}, service, kind) do
+    type = if kind == :personal, do: "individual", else: "group"
+
+    if Repo.exists?(
+         from(s in Ritmica.Catalog.Service, where: s.id == ^service and s.service_type == ^type)
+       ),
+       do: :ok,
+       else: {:error, :unavailable}
+  end
+
+  defp authorize_series_kind(_, _, :group), do: :ok
+  defp authorize_series_kind(_, _, _), do: {:error, :forbidden}
+
+  defp authorize_group_change(_, :delete, _), do: :ok
+
+  defp authorize_group_change(member, {:edit, service, %{sessions: specs}, key}, kind)
+       when is_integer(service) and is_binary(key) and is_list(specs) do
+    now = DateTime.utc_now()
+
+    if Enum.all?(specs, fn
+         %{starts_at: %DateTime{} = start} -> DateTime.after?(start, now)
+         _ -> false
+       end),
+       do: authorize_group_time(member, specs, kind),
+       else: {:error, :invalid_sessions}
+  end
+
+  defp authorize_group_change(_, _, _), do: {:error, :invalid_sessions}
+
+  defp group_series_audit(:delete), do: "class_series.deleted"
+  defp group_series_audit({:edit, _, _, _}), do: "class_series.updated"
+
+  def group_series_breaks(id),
+    do: Repo.all(from(r in Rule, where: r.class_series_id == ^id, order_by: r.id))
+
+  def group_series_revision(series, sessions, breaks) do
+    sessions =
+      sessions
+      |> Enum.sort_by(& &1.id)
+      |> Enum.map(
+        &Map.take(&1, [
+          :id,
+          :starts_at,
+          :ends_at,
+          :performer_id,
+          :capacity,
+          :room,
+          :public_booking_mode,
+          :cancelled_at,
+          :updated_at
+        ])
+      )
+
+    breaks = Enum.map(breaks, &Map.take(&1, [:id, :updated_at]))
+
+    payload =
+      {Map.take(series, [:id, :service_id, :name, :comment, :updated_at]), sessions, breaks}
+
+    payload |> Ritmica.Organizations.fingerprint() |> Base.encode16(case: :lower)
+  end
+
+  def group_series_protection(series, sessions, breaks) do
+    ids = Enum.map(sessions, & &1.id)
+    now = DateTime.utc_now()
+
+    cond do
+      Enum.any?(sessions, &(&1.public_booking_mode != :online)) ->
+        :series_public_booking_protected
+
+      Enum.any?(sessions, fn session ->
+        session.cancelled_at || session.attendance_closed_at ||
+            !DateTime.after?(session.starts_at, now)
+      end) ||
+        group_series_past_breaks?(series, breaks, now) ||
+        Repo.exists?(from(b in Ritmica.Scheduling.Booking, where: b.session_id in ^ids)) ||
+        Repo.exists?(
+          from(n in Ritmica.Notes.Note, where: n.session_id in ^ids or n.series_id == ^series.id)
+        ) ||
+        Repo.exists?(from(c in Ritmica.Payments.ShiftCancellation, where: c.session_id in ^ids)) ||
+          Repo.exists?(from(i in Ritmica.Payments.ShiftItem, where: i.session_id in ^ids)) ->
+        :series_protected
+
+      true ->
+        nil
+    end
+  end
+
+  defp group_series_past_breaks?(_, [], _), do: false
+
+  defp group_series_past_breaks?(series, breaks, now) do
+    branch = Repo.get!(Ritmica.Organizations.Branch, series.branch_id)
+
+    Enum.any?(breaks, fn rule ->
+      case Calendar.local_times(rule.day, rule.starts_at, branch) do
+        [start] -> !DateTime.after?(start, now)
+        _ -> true
+      end
+    end)
+  end
+
+  defp lock_series_performers(org, sessions, breaks, operation) do
+    added =
+      case operation do
+        {:edit, _, attrs, _} -> Map.get(attrs, :sessions, []) ++ Map.get(attrs, :breaks, [])
+        :delete -> []
+      end
+
+    Scope.lock_performers(org, Enum.map(sessions ++ breaks ++ added, & &1.performer_id), :write)
+    :ok
+  end
+
+  defp verify_group_series(member, series, sessions, breaks, expected) do
+    cond do
+      group_series_revision(series, sessions, breaks) != expected ->
+        {:error, :stale_selection}
+
+      reason = group_series_protection(series, sessions, breaks) ->
+        {:error, reason}
+
+      breaks != [] && !Ritmica.Permissions.available?(member, :edit_schedule) ->
+        {:error, :forbidden}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp release_series_schedule(sessions, breaks) do
+    session_ids = Enum.map(sessions, & &1.id)
+    rule_ids = Enum.map(breaks, & &1.id)
+    occupancies = Enum.map(sessions, & &1.occupancy_id)
+    Repo.delete_all(from(s in Session, where: s.id in ^session_ids))
+    Repo.delete_all(from(r in Rule, where: r.id in ^rule_ids))
+    {_, spans} = Repo.delete_all(from(o in Occupancy, where: o.id in ^occupancies, select: o))
+
+    with :ok <- Projection.invalidate_rules(breaks),
+         do: Projection.invalidate_spans(spans)
+  end
+
+  defp apply_group_series(_, _, series, :delete), do: Repo.delete(series)
+
+  defp apply_group_series(actor, branch, series, {:edit, service, attrs, key}) do
+    with :ok <- authorize_series_kind(branch, service, series.kind),
+         {:ok, series} <- save_series_details(series, service, attrs, :update),
+         :ok <- link_group_breaks(actor, branch, series, attrs, key),
+         {:ok, sessions} <- insert_sessions(series, branch, attrs.sessions) do
+      {:ok, %{series: series, sessions: sessions}}
+    end
+  end
+
+  def link_group_breaks(actor, branch, series, %{breaks: [_ | _] = breaks}, key)
+      when length(breaks) <= 104 do
+    breaks
+    |> Enum.with_index()
+    |> Enum.reduce_while(:ok, fn {item, index}, :ok ->
+      case add_break(
+             actor,
+             series.organization_id,
+             branch.id,
+             item.performer_id,
+             item.day,
+             item.start,
+             item.end,
+             "#{key}:break:#{index}"
+           ) do
+        {:ok, [id]} ->
+          {1, _} =
+            Repo.update_all(from(r in Rule, where: r.id == ^id),
+              set: [class_series_id: series.id]
+            )
+
+          {:cont, :ok}
+
+        {:error, :break_unavailable} ->
+          {:halt, {:error, {:break_unavailable, item.day}}}
+
+        {:error, _} = error ->
+          {:halt, error}
+      end
+    end)
+  end
+
+  def link_group_breaks(_, _, _, %{breaks: [_ | _]}, _), do: {:error, :invalid_sessions}
+  def link_group_breaks(_, _, _, _, _), do: :ok
+
   def add_sessions(actor, org, series_id, specs) when is_integer(series_id) do
     Access.run(actor, org, :edit_groups, fn member ->
       with :ok <- manage_series(member),
-           {:ok, series} <- Access.found(Repo.get_by(Series, organization_id: org, id: series_id)),
+           {:ok, series} <-
+             Access.found(Repo.get_by(Series, organization_id: org, id: series_id, kind: :group)),
            {:ok, branch} <- Scope.branch(member, org, series.branch_id),
            :ok <- lock_series(series),
            :ok <- authorize_group_time(member, specs),
@@ -564,7 +797,8 @@ defmodule Ritmica.Scheduling do
       when is_integer(series_id) and is_integer(performer_id) do
     Access.run(actor, org, :edit_groups, fn member ->
       with :ok <- manage_series(member),
-           {:ok, series} <- Access.found(Repo.get_by(Series, organization_id: org, id: series_id)),
+           {:ok, series} <-
+             Access.found(Repo.get_by(Series, organization_id: org, id: series_id, kind: :group)),
            {:ok, branch} <- Scope.branch(member, org, series.branch_id),
            :ok <- lock_series(series),
            {:ok, sessions} <- selected_sessions(series, branch, selection),
@@ -667,12 +901,29 @@ defmodule Ritmica.Scheduling do
   defp weekly_specs(_, _), do: {:error, :invalid_sessions}
 
   defp save_series(branch, service_id, attrs) do
-    %Series{organization_id: branch.organization_id, branch_id: branch.id, service_id: service_id}
-    |> cast(Map.take(attrs, [:name]), [:name])
+    series = %Series{
+      organization_id: branch.organization_id,
+      branch_id: branch.id,
+      kind: Map.get(attrs, :kind, :group)
+    }
+
+    save_series_details(series, service_id, attrs, :insert)
+  end
+
+  defp save_series_details(series, service_id, attrs, operation) do
+    series
+    |> cast(Map.put(Map.take(attrs, [:name, :comment]), :service_id, service_id), [
+      :name,
+      :comment,
+      :service_id
+    ])
     |> validate_required(:name)
     |> validate_length(:name, max: 160)
+    |> validate_length(:comment, max: 1_000)
     |> foreign_key_constraint(:service_id, name: :class_series_service_id_fkey)
-    |> Repo.insert()
+    |> then(fn changeset ->
+      if operation == :insert, do: Repo.insert(changeset), else: Repo.update(changeset)
+    end)
   end
 
   defp lock_series(series) do
@@ -693,7 +944,7 @@ defmodule Ritmica.Scheduling do
         specs
       end
 
-    if Enum.all?(specs, &valid_spec?/1) do
+    if Enum.all?(specs, &(valid_spec?(&1) and (series.kind != :personal or &1.capacity == 1))) do
       Scope.lock_performers(series.organization_id, Enum.map(specs, & &1.performer_id), :write)
 
       offers =
@@ -705,7 +956,7 @@ defmodule Ritmica.Scheduling do
           if offer = offers[spec.performer_id] do
             Calendar.occupied_span(
               spec.starts_at,
-              DateTime.add(spec.starts_at, offer.duration_minutes, :minute),
+              group_end(spec.starts_at, spec, offer),
               offer
             )
           end
@@ -762,20 +1013,38 @@ defmodule Ritmica.Scheduling do
 
   defp insert_sessions(_, _, _), do: {:error, :invalid_sessions}
 
-  defp valid_spec?(%{starts_at: %DateTime{}, performer_id: p, capacity: c}),
-    do: is_integer(p) and is_integer(c) and c in 1..2_147_483_647
+  defp valid_spec?(%{starts_at: %DateTime{} = start, performer_id: p, capacity: c} = spec) do
+    valid_end? =
+      case spec[:ends_at] do
+        nil -> true
+        %DateTime{} = finish -> DateTime.diff(finish, start, :second) in 60..86_400
+        _ -> false
+      end
+
+    room = spec[:room]
+
+    is_integer(p) and is_integer(c) and c in 1..2_147_483_647 and valid_end? and
+      spec[:public_booking_mode] in [nil, :online, :phone, :hidden] and
+      (is_nil(room) or (is_binary(room) and String.length(room) <= 160))
+  end
 
   defp valid_spec?(_), do: false
 
-  defp authorize_group_time(member, specs) when is_list(specs) do
+  defp group_end(start, spec, offer),
+    do: Calendar.utc(spec[:ends_at] || DateTime.add(start, offer.duration_minutes, :minute))
+
+  defp authorize_group_time(member, specs, kind \\ :group)
+
+  defp authorize_group_time(member, specs, kind) when is_list(specs) do
     if Enum.any?(specs, &(is_map(&1) and Map.get(&1, :open_group_time) == true)) and
          not (Ritmica.Permissions.available?(member, :edit_schedule) and
-                Ritmica.Blocks.enabled?(member.organization_id, :group_classes)),
+                (kind == :personal ||
+                   Ritmica.Blocks.enabled?(member.organization_id, :group_classes))),
        do: {:error, :forbidden},
        else: :ok
   end
 
-  defp authorize_group_time(_, _), do: {:error, :invalid_sessions}
+  defp authorize_group_time(_, _, _), do: {:error, :invalid_sessions}
 
   defp group_fits?(branch, service, spec, {left, right} = span, windows, free) do
     Ritmica.Scheduling.Window.permits?(windows, service, spec.starts_at, span) and
@@ -858,7 +1127,9 @@ defmodule Ritmica.Scheduling do
             performer_id: spec.performer_id,
             capacity: spec.capacity,
             starts_at: start,
-            ends_at: DateTime.add(start, offer.duration_minutes, :minute),
+            ends_at: group_end(start, spec, offer),
+            room: spec[:room],
+            public_booking_mode: spec[:public_booking_mode] || :online,
             buffer_before_minutes: offer.buffer_before_minutes,
             buffer_after_minutes: offer.buffer_after_minutes,
             inserted_at: now,

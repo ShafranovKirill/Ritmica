@@ -115,6 +115,13 @@ defmodule RitmicaWeb.Router do
       live("/organizations/:org/branches/:branch/staff/:performer", StaffProfileLive, :profile)
       live("/organizations/:org/branches/:branch/work-schedule", WorkScheduleLive, :work_schedule)
       live("/organizations/:org/branches/:branch/groups", GroupsLive, :groups)
+
+      live(
+        "/organizations/:org/branches/:branch/personal-schedule",
+        GroupsLive,
+        :personal_schedule
+      )
+
       live("/organizations/:org/branches/:branch/journal", WorkplaceLive, :journal)
       live("/organizations/:org/branches/:branch/day-overview", DayOverviewLive, :overview)
       live("/organizations/:org/visits/:id", WorkplaceLive, :visit)

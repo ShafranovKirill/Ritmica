@@ -16,7 +16,7 @@ defmodule RitmicaWeb.PublicationLive do
   }
 
   alias Ritmica.Publication.ConditionalPaths
-  alias Ritmica.Publication.{IndividualScenario, Media, PublishedForm}
+  alias Ritmica.Publication.{IndividualScenario, LegacyTransition, Media, PublishedForm}
   alias RitmicaWeb.{BookingAppearance, BookingEmbed, PublicPage}
   alias Ritmica.Publication.EditorPreview
 
@@ -83,7 +83,6 @@ defmodule RitmicaWeb.PublicationLive do
        notice: nil,
        values: nil,
        revision: nil,
-       scenarios: localized_scenarios(),
        fields: localized_fields(),
        methods: localized_methods(),
        selection: %{},
@@ -168,7 +167,8 @@ defmodule RitmicaWeb.PublicationLive do
        branch_id: branch_id,
        tab: params["tab"] || "scenario"
      )
-     |> refresh()}
+     |> refresh()
+     |> update_live_preview()}
   end
 
   @impl true
@@ -547,11 +547,11 @@ defmodule RitmicaWeb.PublicationLive do
     %{values: current, live_action: role, actor: actor} = socket.assigns
 
     cond do
-      current == values(data) ->
+      current == values(data) and page.content["form_type"] in ~w(classic custom) ->
         if socket.assigns.live_preview, do: EditorPreview.clear()
         assign(socket, live_preview: nil, preview_error: nil)
 
-      !changed?(socket, :values) ->
+      socket.assigns.live_preview && !changed?(socket, :values) ->
         socket
 
       true ->
@@ -893,13 +893,19 @@ defmodule RitmicaWeb.PublicationLive do
 
   defp values(data) do
     content = Map.merge(Publication.defaults(), (data.page && data.page.content) || %{})
+
+    content =
+      if data.page,
+        do: LegacyTransition.convert(content),
+        else: Map.put(content, "form_type", "classic")
+
     theme = content["theme"]
     paths = content["paths"]
 
     Map.merge(
       Map.take(content, ~w(branding call sms vk telegram email_login)),
       %{
-        "form_type" => content["form_type"] || "legacy",
+        "form_type" => content["form_type"],
         "locale" => content["locale"] || "ru",
         "analytics_enabled" => content["analytics_enabled"] == true,
         "metrica_enabled" => content["metrica_enabled"] != false,
@@ -1010,22 +1016,12 @@ defmodule RitmicaWeb.PublicationLive do
   end
 
   defp content(values, data, _role) do
-    scenario = values["scenario"]
     form_type = values["form_type"]
 
-    service =
-      Enum.find_value(data.services, fn {_, id} ->
-        if to_string(id) == values["service"], do: id
-      end)
+    previous =
+      (data.page && data.page.content) ||
+        Map.put(Publication.defaults(), "paths", ["service_first"])
 
-    performer =
-      Enum.find_value(data.performers, fn {_, id} ->
-        if to_string(id) == values["performer"], do: id
-      end)
-
-    groups = data.groups && (scenario == "group_schedule" || values["groups"])
-    paths = Enum.uniq([scenario] ++ if(groups, do: ["group_schedule"], else: []))
-    previous = (data.page && data.page.content) || Publication.defaults()
     verified = values["mode"] == "verified"
 
     methods =
@@ -1052,20 +1048,17 @@ defmodule RitmicaWeb.PublicationLive do
       end)
 
     cond do
+      form_type not in ~w(classic custom) ->
+        {:error, gettext("Выберите классическую или настраиваемую форму.")}
+
       form_type == "custom" && !ConditionalPaths.valid?(conditional) ->
         {:error, gettext("Проверьте вид записи, лимиты мест и дат и HTTPS-ссылку на витрину.")}
 
-      individual == :invalid and form_type != "legacy" ->
+      individual == :invalid ->
         {:error,
          gettext(
            "Проверьте подписи шагов, координаты и целевые ссылки. У каждой ссылки нужен уникальный путь и хотя бы один предвыбор."
          )}
-
-      form_type == "legacy" && scenario == "preselected" && is_nil(service) && is_nil(performer) ->
-        {:error, gettext("Выберите услугу или специалиста для предвыбора.")}
-
-      form_type == "legacy" && scenario == "group_schedule" && !data.groups ->
-        {:error, gettext("Подключите групповые занятия для этого сценария.")}
 
       verified && Enum.all?(available, &(&1 in ~w(guest email))) ->
         {:error,
@@ -1093,13 +1086,13 @@ defmodule RitmicaWeb.PublicationLive do
         origins =
           String.split(values["origins"] || "", ~r/\s+/, trim: true) |> Enum.uniq()
 
-        booking = %{
-          "service_id" => service,
-          "performer_id" => performer,
-          "specific" => values["specific"]
-        }
-
-        blocks = layout_blocks(previous["blocks"], booking, values, data)
+        blocks =
+          layout_blocks(
+            previous["blocks"],
+            get_in(previous, ["blocks", "booking"]) || %{},
+            values,
+            data
+          )
 
         theme =
           Map.merge(
@@ -1112,16 +1105,15 @@ defmodule RitmicaWeb.PublicationLive do
 
         {:ok,
          Map.merge(methods, %{
-           "form_type" => if(form_type == "legacy", do: nil, else: form_type),
+           "form_type" => form_type,
            "branch_ids" => form_ids(values["branch_ids"]),
            "locale" => values["locale"],
            "analytics_enabled" => values["analytics_enabled"],
            "metrica_enabled" => values["metrica_enabled"],
            "conditional" =>
              if(form_type == "custom", do: conditional, else: previous["conditional"]),
-           "individual" =>
-             if(form_type == "legacy" and !previous["individual"], do: nil, else: individual),
-           "paths" => if(form_type == "custom", do: ["free_order"], else: paths),
+           "individual" => individual,
+           "paths" => previous["paths"],
            "theme" => theme,
            "blocks" => blocks,
            "fields" => contact_fields(values),

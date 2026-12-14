@@ -29,10 +29,13 @@
   <div class="work-connection work-alert" role="status">
     {gettext("Связь с кабинетом потеряна. Черновик сохранён в этой вкладке.")}
   </div>
-  <fieldset id={"visit-panels-#{@visit.id}"} class="saved-visit-switcher" phx-update="ignore">
+  <% finance = @organization.role in [:owner, :admin] && Ritmica.Permissions.available?(@organization, :finance) %>
+  <% payment_panel = finance && @tab == "details" &&
+    Enum.any?(@organization.enabled_blocks, &(&1 in [:payments, :passes_and_gift_cards])) %>
+  <fieldset id={"visit-panels-#{@visit.id}-#{payment_panel}"} class="saved-visit-switcher" phx-update="ignore">
     <legend class="work-sr-only">{gettext("Раздел записи")}</legend>
     <SaladUI.Label.label :for={
-      {key, label} <- [{"time", gettext("Детали")}, {"service", gettext("Услуга")}, {"client", gettext("Клиент")}]
+      {key, label} <- [{"time", gettext("Детали")}, {"service", gettext("Услуга")}, {"client", gettext("Клиент")}] ++ if(payment_panel, do: [{"payment", gettext("Оплата")}], else: [])
     }>
       <RitmicaWeb.WorkplaceControls.input type="radio" name="visit-panel" value={key} checked={key == "service"} />
       <span>{label}</span>
@@ -60,10 +63,10 @@
           </dd>
         </div>
       </dl>
-      <.live_component :if={@visit.can_edit_comment && Ritmica.Permissions.available?(@organization, :visit_comment)} module={RitmicaWeb.VisitComment}
+      <.live_component :if={Ritmica.Permissions.available?(@organization, :visit_comment)} module={RitmicaWeb.VisitComment}
         id={"comment-editor-#{@visit.id}"} visit={@visit} organization={@organization} editor_access={@context.editor_access}
         actor={@context.actor} work_token={@context.work_token} purpose={@context.purpose} />
-      <div :if={!@visit.can_edit_comment || !Ritmica.Permissions.available?(@organization, :visit_comment)} class="work-visit-readonly">
+      <div :if={!Ritmica.Permissions.available?(@organization, :visit_comment)} class="work-visit-readonly">
         <h3>{gettext("Комментарий к записи")}</h3>
         <p>{@visit.comment || gettext("Комментария пока нет.")}</p>
       </div>
@@ -105,9 +108,9 @@
         </div>
         <dl class="saved-service-item">
           <dt>{@visit.service}</dt>
-          <dd>{RitmicaWeb.AdminFields.booking_price(@visit.price_minor, @visit.currency)}</dd>
+          <dd :if={finance}>{RitmicaWeb.AdminFields.booking_price(@visit.price_minor, @visit.currency)}</dd>
         </dl>
-        <dl :if={@visit.discount} class="saved-service-item">
+        <dl :if={finance && @visit.discount} class="saved-service-item">
           <dt>{gettext("Исходная цена")}</dt>
           <dd>{RitmicaWeb.AdminFields.booking_price(@visit.discount["base_minor"], @visit.currency)}</dd>
           <dt>{gettext("Применённые скидки")}</dt>
@@ -191,7 +194,7 @@
         work_token={@context.work_token}
       />
       <.live_component
-        :if={@tab == "details" && @organization.role in [:owner, :admin]}
+        :if={payment_panel}
         module={RitmicaWeb.VisitFinance}
         id={"visit-finance-#{@visit.id}"}
         actor={@context.actor}

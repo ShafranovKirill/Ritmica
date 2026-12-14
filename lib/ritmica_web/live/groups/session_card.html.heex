@@ -20,13 +20,17 @@
         </dd>
         <dt>{gettext("Длительность")}</dt>
         <dd>{DateTime.diff(session.ends_at, session.starts_at, :minute)} {gettext("мин")}</dd>
-        <dt>{gettext("Групповое занятие")}</dt>
+        <dt :if={session.room}>{gettext("Зал / кабинет")}</dt>
+        <dd :if={session.room}>{session.room}</dd>
+        <dt :if={details.series.comment}>{gettext("Комментарий")}</dt>
+        <dd :if={details.series.comment}>{details.series.comment}</dd>
+        <dt>{if @data.kind == :personal, do: gettext("Персональное расписание"), else: gettext("Групповое занятие")}</dt>
         <dd>
           <.link
             :if={manager?(@data.org)}
             class="work-inline-link"
             patch={
-              GroupsLive.path(@data.org.id, @data.branch.id, %{
+              GroupsLive.schedule_path(@data, %{
                 "series" => details.series.id,
                 "day" => @data.day
               })
@@ -36,8 +40,10 @@
           </.link><span :if={!manager?(@data.org)}>{details.series.name}</span>
         </dd>
       </dl>
-      <details phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")} :if={RitmicaWeb.JournalPaths.windows_enabled?() && @params["mode"] == "windows" && manager?(@data.org) && !session.cancelled_at && Ritmica.Permissions.available?(@data.org,:edit_groups)}>
-        <summary>{gettext("Изменить расписание занятия")}</summary>
+      <RitmicaWeb.Disclosure.section id="group-session-edit-schedule"
+        :if={@data.kind == :group && (GroupsLive.pro_schedule?(@data.org) || (RitmicaWeb.JournalPaths.windows_enabled?() && @params["mode"] == "windows")) &&
+          manager?(@data.org) && !session.cancelled_at && Ritmica.Permissions.available?(@data.org,:edit_groups)}>
+        <:title>{gettext("Изменить расписание занятия")}</:title>
         <form phx-submit="preview-schedule" phx-target={@myself} class="work-stack">
           <.field name="day" type="date" label={gettext("Дата")} value={local(session.starts_at,@data.branch,"%Y-%m-%d")} required/>
           <.field name="time" type="time" label={gettext("Начало")} value={local(session.starts_at,@data.branch,"%H:%M")} required/>
@@ -48,14 +54,14 @@
           <p>{local(@schedule_preview.start,@data.branch)} · {gettext("Занято мест")} {@schedule_preview.seats} / {@schedule_preview.capacity}</p>
           <SaladUI.Button.button class="work-button work-primary" phx-click="apply-schedule" phx-target={@myself}>{gettext("Применить")}</SaladUI.Button.button>
         </section>
-      </details>
+      </RitmicaWeb.Disclosure.section>
     </aside>
     <nav class="admin-tabs group-session-mobile-tabs" aria-label={gettext("Карточка занятия")}>
       <.link
         patch={current_session(@data, @params)}
         aria-current={if @params["tab"] != "notes", do: "page"}
       >
-        {gettext("Участники")}
+        {if @data.kind == :personal, do: gettext("Клиент"), else: gettext("Участники")}
       </.link>
       <.link
         :if={Ritmica.Permissions.available?(@data.org, :notes)}
@@ -103,9 +109,17 @@
 
     <SaladUI.Card.card class="work-card admin-card admin-stack group-session-participants">
       <div class="admin-heading">
-        <h2>{gettext("Участники")}</h2>
+        <h2>{if @data.kind == :personal, do: gettext("Клиент"), else: gettext("Участники")}</h2>
         <SaladUI.Badge.badge id="group-seat-count" class="work-badge">
-          {gettext("Занято")} {session.capacity - details.remaining} / {session.capacity}
+          <%= if @data.kind == :personal do %>
+            {cond do
+              session.cancelled_at -> gettext("Отменено")
+              details.remaining > 0 -> gettext("Свободно")
+              true -> gettext("Записано")
+            end}
+          <% else %>
+            {gettext("Занято")} {session.capacity - details.remaining} / {session.capacity}
+          <% end %>
         </SaladUI.Badge.badge>
       </div>
       <form :if={manager?(@data.org) && !session.cancelled_at} id="session-public-booking-mode"
@@ -126,7 +140,7 @@
         type="button" id="group-close-attendance" class="work-button work-outline"
         phx-click="close-attendance" phx-target={@myself} phx-disable-with={gettext("Закрываем…")}
       >{gettext("Закрыть ведомость")}</SaladUI.Button.button>
-      <p :if={details.remaining <= 0 && !session.cancelled_at} class="work-hint">{gettext("Мест нет.")}</p>
+      <p :if={@data.kind == :group && details.remaining <= 0 && !session.cancelled_at} class="work-hint">{gettext("Мест нет.")}</p>
       <div
         :if={
           manager?(@data.org) && is_nil(session.cancelled_at) && !details.closing? &&
@@ -135,7 +149,7 @@
         class="admin-stack"
       >
         <RitmicaWeb.Disclosure.section class="admin-detail" id="group-booking" open={@search != ""}>
-          <:title>{gettext("Записать участника")}</:title>
+          <:title>{if @data.kind == :personal, do: gettext("Записать клиента"), else: gettext("Записать участника")}</:title>
           <RitmicaWeb.FilterBar.form
             id="group-participant-search"
             phx-change="participant-search"
@@ -193,7 +207,7 @@
         </RitmicaWeb.Disclosure.section>
       </div>
 
-      <p :if={details.participants == []} class="work-hint">{gettext("Участников пока нет.")}</p>
+      <p :if={@data.kind == :group && details.participants == []} class="work-hint">{gettext("Участников пока нет.")}</p>
       <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="participant-rows" rows={details.participants}
         orders={[{"name", gettext("По имени клиента"), &String.downcase(&1.name)}, {"status", gettext("По статусу"), &label(status(&1.booking))}]}>
         <RitmicaWeb.DataTable.table :if={details.participants != []} class="work-table group-table">
@@ -308,7 +322,7 @@
 
     <SaladUI.Card.card
       :if={
-        @params["tab"] != "notes" && details.can_cancel? && !session.cancelled_at &&
+        @data.kind == :group && @params["tab"] != "notes" && details.can_cancel? && !session.cancelled_at &&
           !details.closing? && !@data.operation
       }
       class="work-card admin-card admin-stack"

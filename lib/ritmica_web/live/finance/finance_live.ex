@@ -703,10 +703,23 @@ defmodule RitmicaWeb.FinanceLive do
     prefix <> booking_price(abs(value), currency)
   end
 
+  defp payment_service_path(org, %{owner_branch_id: nil, id: id}),
+    do: RitmicaWeb.NetworkWorkspace.path(org, :services, nil, %{"service" => id})
+
+  defp payment_service_path(org, service),
+    do:
+      RitmicaWeb.StudioLive.path(org, :services, service.owner_branch_id, %{
+        "service" => service.id
+      })
+
   def message(:block_disabled), do: gettext("Модуль отключён для организации.")
   def message(:forbidden), do: gettext("Нет доступа к этому разделу.")
   def message(:not_found), do: gettext("Объект недоступен в выбранном филиале.")
   def message(:invalid_filters), do: gettext("Проверьте даты и фильтры.")
+
+  def message(:online_payment_required),
+    do: gettext("Для предоплаты разрешите оплату онлайн в настройках услуги.")
+
   def message(:inactive_store), do: gettext("Выберите действующий магазин.")
 
   def message(:provider_not_configured),

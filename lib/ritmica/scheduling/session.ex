@@ -15,6 +15,7 @@ defmodule Ritmica.Scheduling.Session do
     field(:buffer_before_minutes, :integer)
     field(:buffer_after_minutes, :integer)
     field(:capacity, :integer)
+    field(:room, :string)
     field(:public_booking_mode, Ecto.Enum, values: [:online, :phone, :hidden], default: :online)
     field(:attendance_closed_at, :utc_datetime_usec)
     field(:attendance_capacity, :integer)

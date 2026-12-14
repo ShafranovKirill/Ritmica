@@ -36,6 +36,39 @@
   :where(.booking-body, .booking-page-preview) { --booking-gutter: 16px; }
 }
 
+.booking-body .booking-page:is(.booking-page-classic, .booking-page-custom) { min-height: 0; }
+.booking-body .booking-page-classic { max-width: 968px; }
+.booking-body .booking-page-custom { max-width: 728px; }
+.booking-page-classic .booking-utilities [data-booking-location] { margin-inline-end: auto; }
+.booking-side-summary { display: none; }
+.booking-progress { margin: -8px 0 16px; }
+.booking-contact-layout .booking-contacts { min-width: 0; }
+.booking-page-custom .booking-brand h1 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.booking-page-custom .booking-photo:is(.booking-photo-cover, .booking-photo-band) {
+  max-height: clamp(72px, 17dvh, 156px);
+}
+.booking-photo:has(img[hidden]) { display: none; }
+
+@media (min-width: 840px) {
+  .booking-page-classic .booking-flow-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 32%);
+    gap: 20px;
+    align-items: start;
+  }
+  .booking-page-classic .booking-side-summary { display: block; }
+  .booking-page-classic .booking-contact-layout {
+    grid-template-areas: "contacts summary";
+  }
+  .booking-contact-layout .booking-contacts { grid-area: contacts; }
+  .booking-contact-layout .booking-contact-summary { grid-area: summary; }
+}
+
 .booking-studio {
   border-radius: inherit;
   background: var(--booking-surface);

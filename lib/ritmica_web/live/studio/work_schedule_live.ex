@@ -441,7 +441,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
                               <span class="work-schedule-shift-mark" aria-hidden="true">{if rem(cell.minutes, 60) == 0, do: gettext("%{hours} ч", hours: div(cell.minutes, 60)), else: "#{div(cell.minutes, 60)}:#{String.pad_leading(to_string(rem(cell.minutes, 60)), 2, "0")}"}</span>
                             <% else %>+<% end %>
                           </SaladUI.Button.button>
-                          <.link :if={cell.exceptions} class="work-inline-link" navigate={RitmicaWeb.JournalPaths.journal_path(@data.org.id,@data.branch.id,%{"mode"=>"windows","day"=>day,"staff"=>to_string(person.id)})}>{gettext("Есть исключения")}</.link>
+                          <.link :if={cell.exceptions} class="work-inline-link" navigate={RitmicaWeb.JournalPaths.schedule_exceptions(@data.org, @data.branch.id, day, person.id)}>{gettext("Есть исключения")}</.link>
                           <span :if={!@data.can_edit?}>{if cell.minutes > 0, do: human_minutes(cell.minutes), else: "—"}</span>
                         </SaladUI.Table.table_cell>
                         <% {worked_days, worked_minutes} = period_total(@data, person, period) %>

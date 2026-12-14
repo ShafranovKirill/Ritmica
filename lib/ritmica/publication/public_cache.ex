@@ -27,8 +27,11 @@ defmodule Ritmica.Publication.PublicCache do
     end
   end
 
-  def configuration(version, build) do
-    key = {:configuration, version.organization_id, version.id, Ecto.get_meta(version, :prefix)}
+  def configuration(version, branch_id, build) do
+    key =
+      {:configuration, version.organization_id, version.id, Ecto.get_meta(version, :prefix),
+       branch_id}
+
     get(key) || remember(key, build.())
   end
 

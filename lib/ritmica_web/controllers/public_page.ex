@@ -49,7 +49,6 @@ defmodule RitmicaWeb.PublicPage do
 
   def document(assigns) do
     form = assigns.form
-    first = first_step(form.content, form.catalog, form.groups)
 
     compact =
       form.form_type == "classic" ||
@@ -65,7 +64,7 @@ defmodule RitmicaWeb.PublicPage do
 
     assigns =
       Map.merge(assigns, %{
-        first: first.step,
+        first: browser_first_step(form, assigns.mode),
         compact: compact,
         browser_form: browser_form,
         media: media,
@@ -99,12 +98,12 @@ defmodule RitmicaWeb.PublicPage do
       </head>
       <body
         data-ritmica-focus-scope
-        class={["booking-body", @mode != "page" && "booking-embedded", @theme["palette"] == "dark" && "booking-dark"]}
+        class={["booking-body", @mode in ~w(inline modal) && "booking-embedded", @theme["palette"] == "dark" && "booking-dark"]}
         style={theme_style(@theme)}
       >
         <RitmicaWeb.WorkplaceControls.validation_template />
-        <.photo :if={@background && @mode == "page"} media={@media} settings={@background} layer="backdrop" />
-        <main class="booking-page">
+        <.photo :if={@background && @mode not in ~w(inline modal)} media={@media} settings={@background} layer="backdrop" />
+        <main class={["booking-page", @mode not in ~w(inline modal) && "booking-page-#{@form.form_type}"]}>
           <div :if={@preview} class="booking-preview-notice">
             <strong>{copy(@locale, "Предпросмотр без создания записи", "Preview without creating a booking")}</strong>
             <button type="button" class="booking-button" data-preview-reset>{copy(@locale, "Начать заново", "Start over")}</button>
@@ -114,6 +113,7 @@ defmodule RitmicaWeb.PublicPage do
             <.photo :if={@cover} media={@media} settings={@cover} layer="cover" />
             <.brand content={@form.content} name={@form.catalog.name} locale={@locale} branches={@branches} media={@media} interactive />
             <div class="booking-utilities">
+              <div :if={@form.form_type == "classic"} data-booking-location></div>
               <nav data-booking-navigation aria-label={copy(@locale, "Записи", "Bookings")} hidden></nav>
               <div data-booking-language>
                 <RitmicaWeb.SelectField.select id="booking-language" name="language" label={copy(@locale, "Язык", "Language")}
@@ -463,6 +463,86 @@ defmodule RitmicaWeb.PublicPage do
   defp name(content, fallback), do: text(content["theme"]["name"]) || fallback
   defp text(value) when is_binary(value), do: if(String.trim(value) != "", do: value)
   defp text(_), do: nil
+
+  defp browser_first_step(%{form_type: "classic"} = form, _) do
+    selection = form[:preselection] || %{}
+
+    cond do
+      is_nil(selection["service_id"]) and is_nil(selection["performer_id"]) -> "classic"
+      not branch_selected?(form, selection) -> "branch"
+      selection["service_id"] && selection["performer_id"] -> "availability"
+      selection["service_id"] -> "performer"
+      true -> "service"
+    end
+  end
+
+  defp browser_first_step(
+         %{form_type: "custom", content: %{"conditional" => %{} = settings}} = form,
+         mode
+       ) do
+    selection = form[:preselection] || %{}
+
+    case {settings["kind"], mode, selection["session_id"]} do
+      {"mixed", mode, nil} when mode != "groups" -> "booking-kind"
+      {"mixed", _, _} -> group_first_step(form, selection)
+      {"group", _, _} -> group_first_step(form, selection)
+      _ -> individual_first_step(form, selection)
+    end
+  end
+
+  defp browser_first_step(form, _), do: first_step(form.content, form.catalog, form.groups).step
+
+  defp group_first_step(form, selection) do
+    if selection["branch_id"] || length(form[:group_branch_ids] || []) == 1,
+      do: "availability",
+      else: "branch"
+  end
+
+  defp individual_first_step(form, selection) do
+    scenario = form.content["individual"] || %{}
+
+    order =
+      if scenario["format"] == "short",
+        do: ~w(service performer time),
+        else: scenario["order"] || []
+
+    selected? = fn
+      "performer" -> selection["performer_id"] != nil or scenario["performer_mode"] == "auto_any"
+      "service" -> selection["service_id"] != nil
+      "time" -> selection["starts_at"] != nil
+    end
+
+    cond do
+      not branch_selected?(form, selection) ->
+        "branch"
+
+      selection["starts_at"] ->
+        "availability"
+
+      scenario["format"] == "menu" ->
+        "menu"
+
+      true ->
+        case Enum.find(order, &(not selected?.(&1))) do
+          step when step in ["service", "performer"] -> step
+          _ -> "availability"
+        end
+    end
+  end
+
+  defp branch_selected?(form, selection) do
+    selection["branch_id"] != nil or
+      form.catalog.offerings
+      |> Enum.filter(fn offer ->
+        Enum.all?([service_id: :service, performer_id: :performer], fn {key, field} ->
+          value = selection[to_string(key)]
+          is_nil(value) or Map.fetch!(offer, field).id == value
+        end)
+      end)
+      |> Enum.map(& &1.branch.id)
+      |> Enum.uniq()
+      |> length() == 1
+  end
 
   defp first_step(%{"form_type" => "classic"}, catalog, _) do
     choices =

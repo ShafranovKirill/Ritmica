@@ -19,6 +19,11 @@ export const journalMoveConfirm = {
 
 export const groupSheet = {
   mounted() {
+    if (this.el.id === "group-schedule-dialog" && this.el.dataset.returnFocus === "journal-group-slot") {
+      const slot = document.querySelector("[data-group-schedule-opener]");
+      this.openerId = slot?.id;
+      slot?.removeAttribute("data-group-schedule-opener");
+    }
     if (this.el.id === "window-editor" && document.activeElement !== document.body &&
         !this.el.contains(document.activeElement)) this.opener = document.activeElement;
     this.showModal();
@@ -45,8 +50,12 @@ export const groupSheet = {
     if (this.el.open) this.el.close();
     const focused = this.el.dataset.returnFocus;
     if (focused) requestAnimationFrame(() => {
-      const trigger = this.opener?.isConnected ? this.opener : document.getElementById(focused) ||
-        (this.el.id === "window-editor" ? document.getElementById("window-open") : null);
+      const groupEditor = this.el.id === "group-schedule-dialog" || this.el.id === "group-delete-dialog";
+      const trigger = this.opener?.isConnected ? this.opener : document.getElementById(this.openerId || focused) ||
+        (this.el.id === "window-editor" ? document.getElementById("window-open") : null) ||
+        (this.el.id === "group-schedule-dialog" || this.el.id === "window-editor" ? document.getElementById("journal-actions") : null) ||
+        (groupEditor ? document.getElementById("group-create") || document.getElementById("group-title") : null);
+      if (trigger?.id === "group-title") trigger.tabIndex = -1;
       const menu = trigger?.closest("#work-branch-menu");
       if (menu) restoreWorkspaceMenuFocus(trigger, menu);
       else trigger?.focus();

@@ -75,6 +75,7 @@
             </div>
           </SaladUI.Card.card>
 
+          <p :if={section == :cash} class="work-hint">{gettext("Период кассы определяется датой операции, независимо от даты визита.")}</p>
           <SaladUI.Card.card :if={section in [:payments, :cash, :receipts]} class="work-card admin-card admin-stack">
             <RitmicaWeb.FilterBar.form id="finance-filters" phx-submit="filters">
               <RitmicaWeb.FilterBar.period id="finance-period" from_name="from" to_name="until"
@@ -210,6 +211,10 @@
                 <% policy = Enum.find(@data.policies, &(&1.service_id == service.id)) %>
                 <h3>{service.name}</h3>
                 <SaladUI.Label.label><RitmicaWeb.WorkplaceControls.checkbox name="values[enabled]" checked={if @draft == %{}, do: !is_nil(policy), else: @draft["enabled"] == "on"} /> {gettext("Обязательная предоплата 100%")}</SaladUI.Label.label>
+                <p :if={!Ritmica.Catalog.Service.online_allowed?(service.payment_modes)} role="alert">
+                  {gettext("Для обязательной предоплаты выберите «Онлайн» в способах оплаты.")}
+                  <.link class="underline" navigate={payment_service_path(@data.org.id, service)}>{gettext("Изменить услугу")}</.link>
+                </p>
                 <p :if={store = Enum.find(@data.stores, & &1.active)} class="work-hint">
                   {gettext("Магазин организации")}: {store.provider} №{store.account_ref}
                 </p>
