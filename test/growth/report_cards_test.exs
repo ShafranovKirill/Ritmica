@@ -1,5 +1,6 @@
 defmodule Ritmica.ReportCardsTest do
   use Ritmica.DataCase, async: false
+  use Oban.Testing, repo: Ritmica.Repo
   import Ritmica.SchedulingFixtures
   alias Ritmica.{Bookings, Identity, Organizations, Payments}
   alias Ritmica.Reports.{Boards, CardQuery, Catalog, Exports}
@@ -74,6 +75,35 @@ defmodule Ritmica.ReportCardsTest do
     assert {:error, :expired} = Exports.download(s.owner.id, s.org.id, empty)
     assert :ok = Exports.process(s.org.id, empty, "expire")
     refute Repo.get(Exports, empty)
+  end
+
+  test "a generation failure leaves no file and marks the export failed on the last attempt" do
+    s = studio("export-terminal-failure")
+    {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:reports_and_payroll])
+    assert {:ok, id} = Exports.queue(s.owner.id, s.org.id, 3, s.day, s.day)
+
+    assert [job] = all_enqueued(worker: Exports.Worker, args: %{id: id, action: "generate"})
+
+    Repo.query!("""
+    CREATE FUNCTION test_export_write_failure() RETURNS trigger LANGUAGE plpgsql AS
+    $$ BEGIN RAISE EXCEPTION 'fixture export write failed' USING ERRCODE = '55P03'; END; $$
+    """)
+
+    Repo.query!("""
+    CREATE TRIGGER test_export_write_failure BEFORE UPDATE ON report_exports
+    FOR EACH ROW WHEN (NEW.status = 'ready') EXECUTE FUNCTION test_export_write_failure()
+    """)
+
+    assert_raise Postgrex.Error, ~r/fixture export write failed/, fn ->
+      Exports.Worker.perform(%{job | attempt: job.max_attempts - 1})
+    end
+
+    assert %{status: :pending, content: nil} = Repo.get!(Exports, id)
+    assert :ok = Exports.Worker.perform(%{job | attempt: job.max_attempts})
+    assert %{status: :failed, content: nil} = Repo.get!(Exports, id)
+
+    assert {:error, {:export_failed, "calculation_failed"}} =
+             Exports.download(s.owner.id, s.org.id, id)
   end
 
   test "a mature small cohort keeps its counts and a young cohort awaits the observation window" do

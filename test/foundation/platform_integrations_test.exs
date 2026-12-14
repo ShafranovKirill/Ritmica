@@ -64,16 +64,22 @@ defmodule Ritmica.PlatformIntegrationsTest do
       method = Path.basename(url)
       send(self(), {:reg_ru, method})
 
-      fields =
-        if method == "get_resource_records", do: %{"rrs" => Process.get(:records, [])}, else: %{}
+      if Process.get(:reg_ru_timeout) == method do
+        {:error, :timeout}
+      else
+        fields =
+          if method == "get_resource_records",
+            do: %{"rrs" => Process.get(:records, [])},
+            else: %{}
 
-      {:ok,
-       %{
-         "result" => "success",
-         "answer" => %{
-           "domains" => [Map.merge(fields, %{"dname" => zone, "result" => "success"})]
-         }
-       }}
+        {:ok,
+         %{
+           "result" => "success",
+           "answer" => %{
+             "domains" => [Map.merge(fields, %{"dname" => zone, "result" => "success"})]
+           }
+         }}
+      end
     end
   end
 
@@ -235,6 +241,14 @@ defmodule Ritmica.PlatformIntegrationsTest do
     assert {:ok, _} = Organizations.set_blocks(actor.id, org.id, [:online_booking])
     assert {:ok, address} = SiteAddresses.claim(actor.id, org.id, :subdomain, "test-studio")
     assert [job] = all_enqueued(worker: RegRu)
+    Process.put(:reg_ru_timeout, "get_resource_records")
+    assert {:error, :dns_provisioning_pending} = RegRu.perform(job)
+    assert_received {:reg_ru, "get_resource_records"}
+    refute_received {:reg_ru, "add_cname"}
+    refute Repo.reload!(address).primary
+    refute Repo.reload!(address).dns == :verified
+
+    Process.delete(:reg_ru_timeout)
     assert :ok = RegRu.perform(job)
     assert_receive {:reg_ru, "add_cname"}
     assert Repo.reload!(address).primary

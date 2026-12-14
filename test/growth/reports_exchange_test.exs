@@ -1,5 +1,6 @@
 defmodule Ritmica.ReportsExchangeTest do
   use Ritmica.DataCase, async: true
+  use Oban.Testing, repo: Ritmica.Repo
   import Ritmica.SchedulingFixtures
 
   alias Ritmica.{Bookings, DataExchange, Identity, Payroll, Payments, Reports}
@@ -125,7 +126,12 @@ defmodule Ritmica.ReportsExchangeTest do
       ])
 
     assert {:ok, id} = DataExchange.import_file(admin.id, s.org.id, s.branch.id, :customers, file)
-    job = %Oban.Job{args: %{"version" => 1, "organization_id" => s.org.id, "file_id" => id}}
+    worker = DataExchange.Worker
+    org = s.org.id
+
+    assert [job] = all_enqueued(worker: worker)
+    assert %{"version" => 1, "organization_id" => ^org, "file_id" => ^id} = job.args
+    assert {:cancel, :unsupported_job} = worker.perform(%{job | args: %{"file_id" => id}})
     assert :ok = DataExchange.Worker.perform(job)
     assert :ok = DataExchange.Worker.perform(job)
 
