@@ -86,6 +86,7 @@ import {positionMenu} from "./workplace/select-menu.js";
   const historyKey = tokenKey + ":history-login";
   const historyRequested = !preview && new URLSearchParams(location.search).get("history") === "1";
   const navigation = document.querySelector("[data-booking-navigation]");
+  const locationControl = document.querySelector("[data-booking-location]");
   const stage = root.querySelector("[data-booking-stage]");
   const notice = root.querySelector("[data-booking-status]");
   const labels = {name: t("Имя"), phone: t("Телефон"), email: t("Почта для уведомлений"), comment: t("Комментарий")};
@@ -495,20 +496,29 @@ import {positionMenu} from "./workplace/select-menu.js";
       languageControl.closest(".booking-utilities").hidden = ["login", "history-edit", "payment", "success"].includes(step);
     }
     if (navigation && !preview) navigation.hidden = ["history", "history-login", "history-edit", "login", "success", "payment"].includes(step);
+    if (locationControl) {
+      locationControl.replaceChildren();
+      if (branch) {
+        const canChange = !locked.branch_id && entity(offers, "branch").length > 1 &&
+          ["classic", "service", "performer", "availability", "options", "contact"].includes(step);
+        locationControl.append(canChange
+          ? action(branch.name, () => classicBranch(step), {"aria-label": t("Изменить адрес") + " · " + branch.name})
+          : node("span", {class: "booking-muted"}, [branch.name]));
+      }
+    }
     const stepChanged = rendered === 0 || stage.dataset.step !== step;
     const headingHadFocus = stage.contains(document.activeElement) && document.activeElement.matches("h2");
     stage.dataset.step = step;
     rendered++;
     const heading = node("h2", {tabindex: "-1"}, [title]);
+    const selection = classic && ["service", "performer", "availability", "options"].includes(step)
+      ? classicSelection(step) : null;
     stage.replaceChildren(node("section", {class: "booking-stage"}, [
       previous && action(t("← Назад"), previous, {class: "booking-back"}), heading,
-      classic && branch && ["classic", "service", "performer"].includes(step) &&
-        (branch.address || entity(offers, "branch").length > 1) &&
-        node("div", {class: "booking-context"}, [
-          node("span", {}, [branch.address || branch.name]),
-          entity(offers, "branch").length > 1 && action(t("Изменить адрес"), () => classicBranch(step))
-        ]),
-      elements
+      individualProgress(step),
+      selection ? node("div", {class: "booking-flow-grid"}, [
+        node("div", {class: "booking-flow-main"}, [elements]), selection
+      ]) : elements
     ]));
     if (stepChanged || headingHadFocus) {
       if (!preview?.editor || document.hasFocus()) {
@@ -518,14 +528,44 @@ import {positionMenu} from "./workplace/select-menu.js";
     }
   }
 
+  function individualProgress(step) {
+    if (!individual || groupMode || individual.format === "menu") return null;
+    const steps = [
+      ...(!preset.branch_id && !locked.branch_id && entity(offers, "branch").length > 1 ? ["branch"] : []),
+      ...individualOrder.filter(key => !individualFixed(key) &&
+        !(key === "time" ? preset.starts_at : preset[key + "_id"])),
+      "contact"
+    ];
+    const key = ["availability", "options"].includes(step) ? "time" : step;
+    const index = steps.indexOf(key);
+    return index >= 0 && node("p", {class: "booking-muted booking-progress"}, [
+      (locale === "en" ? "Step " : "Шаг ") + (index + 1) + " / " + steps.length
+    ]);
+  }
+
+  function classicSelection(step) {
+    const back = step === "options" ? classicWeek : calendarBack;
+    const rows = [
+      branch && summaryRow("Филиал", [branch.name, branch.address].filter(Boolean).join(" · ")),
+      service && step !== "service" && summaryRow("Услуга", serviceName(service),
+        !locked.service_id && (() => classicServices(back)), "Изменить услугу"),
+      performer && step !== "performer" && summaryRow("Специалист", performer.name,
+        !locked.performer_id && (() => classicPerformers(back, !!service)), "Изменить специалиста")
+    ].filter(Boolean);
+    return rows.length && node("aside", {class: "booking-side-summary booking-visit"}, [
+      node("div", {class: "booking-summary"}, rows)
+    ]);
+  }
+
   function matching({ignoreService = false, ignorePerformer = false} = {}) {
-    return offers.filter(offer => (groupMode || offer.service.service_type !== "group") && (!branch || offer.branch.id === branch.id)
+    return offers.filter(offer => (conditional && groupMode ? offer.service.service_type === "group" :
+      (groupMode || offer.service.service_type !== "group")) && (!branch || offer.branch.id === branch.id)
       && (ignoreService || !service || offer.service.id === service.id)
       && (ignorePerformer || !performer || performer.id === "any" || offer.performer.id === performer.id));
   }
 
   function selectBranch() {
-    const rows = entity(offers, "branch");
+    const rows = entity(conditional && groupMode ? matching({ignoreService: true, ignorePerformer: true}) : offers, "branch");
     show("branch", t("Выберите филиал"), rows.length ? rows.map(row =>
       choice(row.name, row.address, "pin", () => {
         branch = row;
@@ -635,6 +675,7 @@ import {positionMenu} from "./workplace/select-menu.js";
     const query = new URLSearchParams({view: "groups", branch_id: branch.id});
     if (date) query.set("date", date);
     const outlet = renderGroupWeek(node("p", {role: "status"}, [t("Загружаем расписание…")]), focusKey);
+    calendarRequest?.abort();
     const request = new AbortController();
     calendarRequest = request;
     try {
@@ -651,8 +692,7 @@ import {positionMenu} from "./workplace/select-menu.js";
           return contacts();
         }
       }
-      const focused = stage.contains(document.activeElement) ? document.activeElement.dataset.calendarKey : null;
-      renderGroupWeek(null, focused);
+      renderGroupWeek();
     } catch (error) {
       if (request.signal.aborted) return;
       outlet.removeAttribute("aria-busy");
@@ -672,6 +712,13 @@ import {positionMenu} from "./workplace/select-menu.js";
   }
 
   function renderGroupWeek(message, focusKey) {
+    let panel = stage.querySelector("[data-group-calendar]");
+    if (!panel) {
+      panel = node("div", {"data-group-calendar": ""});
+      show("availability", t("Расписание занятий"), panel, groupBack);
+    }
+
+    const focused = panel.contains(document.activeElement) ? document.activeElement.dataset.calendarKey : focusKey;
     let navigation;
     let grid;
     if (groupWeek) {
@@ -687,16 +734,18 @@ import {positionMenu} from "./workplace/select-menu.js";
           groupDay = null;
           groupSchedule(key);
         },
-        day => {
-          const section = stage.querySelector(`[data-group-day="${day}"]`);
-          if (conditional.group_layout === "list" && section) {
-            section.focus();
-          } else {
-            groupDay = groupDay === day ? null : day;
-            renderGroupWeek(null, day);
+        (day, event) => {
+          groupDay = groupDay === day ? null : day;
+          if (panel.querySelector('[aria-busy="true"]')) {
+            date = start;
+            return groupSchedule(day);
+          }
+          renderGroupWeek(null, day);
+          if (conditional.group_layout === "list" && event.detail > 0) {
+            panel.querySelector(`[data-group-day="${day}"]`)?.scrollIntoView({block: "nearest"});
           }
         }, true);
-      const visibleDays = groupDay ? days.filter(day => day.date === groupDay) : days;
+      const visibleDays = groupDay && conditional.group_layout !== "list" ? days.filter(day => day.date === groupDay) : days;
       grid = node("div", {class: "booking-stack"}, visibleDays.filter(day => day.available).map(day =>
         node("section", {class: "booking-group-day", tabindex: "-1", "data-group-day": day.date}, [
           node("h3", {}, [dateLabel(day.date)]),
@@ -707,11 +756,11 @@ import {positionMenu} from "./workplace/select-menu.js";
       ]));
     }
     const outlet = node("div", {class: "booking-calendar-results", "aria-busy": message ? "true" : null}, [message || grid]);
-    show("availability", t("Расписание занятий"), [
+    panel.replaceChildren(...[
       navigation, outlet,
       selected.length > 0 && bookingTotal(action(t("Продолжить"), contacts, {class: "booking-button booking-primary"}))
-    ], groupBack);
-    focusCalendar(focusKey);
+    ].filter(Boolean));
+    focusCalendar(focused);
     return outlet;
   }
 
@@ -995,7 +1044,6 @@ import {positionMenu} from "./workplace/select-menu.js";
     const category = row => available.find(offer => offer.service.id === row.id).category?.name || t("Услуги");
     show(step, t(individual.labels[step]), [
       individualContext(() => individualList(step)),
-      individual.format === "short" && individualProgress(),
       any,
       ...(rows.length ? classicList(rows, people ? t("Поиск специалиста") : t("Поиск услуги"), render, people ? null : category, !people) :
         [node("p", {role: "status"}, [t("Подходящих вариантов нет.")])])
@@ -1012,13 +1060,6 @@ import {positionMenu} from "./workplace/select-menu.js";
         nearby.dispatchEvent(new Event("times"));
       }).catch(() => { /* The full calendar remains available. */ });
     }
-  }
-
-  function individualProgress() {
-    return node("p", {class: "booking-muted"}, [
-      [serviceName(service), performer?.name, individualTime && localTime({starts_at: individualTime.start})]
-        .filter(Boolean).join(" ")
-    ]);
   }
 
   function matchingTime() {
@@ -1277,7 +1318,7 @@ import {positionMenu} from "./workplace/select-menu.js";
         [subtitle && node("p", {}, [subtitle]),
           node("ul", {}, entity(related, "service").map(service => node("li", {}, [serviceName(service)])))]);
     };
-    const any = forService && rows.length > 0 && choice(t("Любой специалист"), t("Показать всё свободное время"),
+    const any = forService && rows.length > 0 && !booking.specific && choice(t("Любой специалист"), t("Показать всё свободное время"),
       "person", () => choose({id: "any", name: t("Любой специалист")}));
 
     show("performer", t("Выберите специалиста"),
@@ -1320,7 +1361,7 @@ import {positionMenu} from "./workplace/select-menu.js";
       node("div", {class: "booking-days booking-classic-days", "aria-label": t("Дни недели")}, data.days.map(day => {
         const status = !day.selectable ? "Вне периода записи" : group ?
           (day.available ? "Есть занятия" : "Занятий нет") : (day.available ? "Есть время" : "Нет времени");
-        const button = action("", () => pick(day.date), {
+        const button = action("", event => pick(day.date, event), {
           disabled: !day.selectable,
           "aria-pressed": day.date === data.date ? "true" : "false",
           "aria-current": day.date === data.today ? "date" : null,
@@ -1352,27 +1393,34 @@ import {positionMenu} from "./workplace/select-menu.js";
   }
 
   async function classicCalendar(search, render, retry, focusKey) {
-    const title = t(individual?.labels.time || "Выберите дату и время");
-    const back = individual ? individualBack("time") : calendarBack;
-    const header = [
-      node("p", {class: "booking-muted booking-calendar-caption"}, [
-        [serviceName(service), performer?.name].filter(Boolean).join(" ")
-      ]),
-      node("div", {class: "booking-context booking-calendar-caption"}, [
-        branch.address || branch.name,
-        !locked.branch_id && entity(offers, "branch").length > 1 &&
-          action(t("Изменить адрес"), () => individual ? individualBranches(classicWeek) : classicBranch("availability"),
-            {class: "booking-button booking-quiet"})
-      ])
-    ];
-    const outlet = node("div", {class: "booking-calendar-results", "aria-busy": "true"}, [
-      node("p", {role: "status"}, [t("Загружаем расписание…")])
-    ]);
-    const shell = data => show("availability", title, [header, data && classicNavigation(data), outlet], back);
     const isWeek = search.get("view") === "week";
     const context = [branch.id, service?.id, performer?.id].join(":");
-    shell(isWeek && calendarData?.context === context && {...calendarData.data, date});
-    focusCalendar(focusKey);
+    let panel = stage.querySelector("[data-individual-calendar]");
+    if (!isWeek || panel?.dataset.individualCalendar !== context) {
+      const header = individual && [
+        node("p", {class: "booking-muted booking-calendar-caption"}, [
+          [serviceName(service), performer?.name].filter(Boolean).join(" ")
+        ]), individualContext(classicWeek)
+      ];
+      panel = node("div", {"data-individual-calendar": isWeek ? context : null}, [
+        node("div", {"data-calendar-navigation": ""}),
+        node("div", {class: "booking-calendar-results"})
+      ]);
+      show("availability", t(individual?.labels.time || "Выберите дату и время"), [header, panel],
+        individual ? individualBack("time") : calendarBack);
+    }
+
+    const navigation = panel.querySelector("[data-calendar-navigation]");
+    const outlet = panel.querySelector(".booking-calendar-results");
+    const updateNavigation = (data, fallbackFocus) => {
+      const focused = navigation.contains(document.activeElement) ? document.activeElement.dataset.calendarKey : fallbackFocus;
+      navigation.replaceChildren(classicNavigation(data));
+      focusCalendar(focused);
+    };
+    if (isWeek && calendarData?.context === context) updateNavigation({...calendarData.data, date}, focusKey);
+    outlet.setAttribute("aria-busy", "true");
+    outlet.replaceChildren(node("p", {role: "status"}, [t("Загружаем расписание…")]));
+    calendarRequest?.abort();
     const request = new AbortController();
     calendarRequest = request;
     try {
@@ -1382,9 +1430,7 @@ import {positionMenu} from "./workplace/select-menu.js";
         date = data.date;
         weekStart = data.week_start;
         calendarData = {context, data};
-        const focused = stage.contains(document.activeElement) ? document.activeElement.dataset.calendarKey : null;
-        shell(data);
-        focusCalendar(focused);
+        updateNavigation(data);
       }
       outlet.removeAttribute("aria-busy");
       await render(data, outlet);
@@ -1413,6 +1459,9 @@ import {positionMenu} from "./workplace/select-menu.js";
     if (!branch || (!individual && !service)) return next();
     return classicCalendar(classicSearch("week"), (data, outlet) => {
       outlet.replaceChildren();
+      if (data.times.length) outlet.append(node("p", {role: "status", class: "booking-muted"}, [
+        (locale === "en" ? "Available times: " : "Свободное время, вариантов: ") + data.times.length
+      ]));
       if (!data.times.length) outlet.append(node("p", {role: "status"}, [
         t(data.days.some(day => day.available) ?
           "На эту дату свободного времени нет." : "На этой неделе свободного времени нет.")
@@ -2013,7 +2062,7 @@ import {positionMenu} from "./workplace/select-menu.js";
             return;
           }
           const fieldErrors = error.error === "comment_required" ? ["comment"] : error.fields;
-          if (quoted && fieldErrors && contactErrors(form, fieldErrors)) return;
+          if (fieldErrors && contactErrors(form, fieldErrors)) return;
           if (error.error === "pass_unavailable" && passId) {
             passId = null;
             passOptions = null;
@@ -2139,13 +2188,21 @@ import {positionMenu} from "./workplace/select-menu.js";
       const undefinedAmount = policy && selected.some(item => ceiling(item) != null) && trialPrice() == null;
       if (undefinedAmount) form.append(node("p", {role: "status"}, [t("Для предоплаты нужна точная цена. Выберите другого сотрудника или свяжитесь со студией.")]));
       else if (policy) form.append(node("p", {class: "booking-muted"}, [
-        policy.available ? t("Запись подтвердится после полной предоплаты.") : t("Предоплата сейчас недоступна. Свяжитесь со студией.")
+        policy.available
+          ? [t("Предоплата"), " · ", money(selectionTotal(), trialPrice() == null ? selected[0].currency : "RUB"),
+              " ", t("Запись подтвердится после полной предоплаты.")]
+          : t("Предоплата сейчас недоступна. Свяжитесь со студией.")
       ]));
       if ((passMode() !== "required" || passId) && !undefinedAmount && (!policy || policy.available)) primary = confirmButton(form);
     }
     if (consents.childElementCount) form.append(consents);
     form.append(bookingTotal(primary));
-    show("contact", t("Проверьте запись"), [summary(), form], availability);
+    show("contact", t("Проверьте запись"), classic
+      ? node("div", {class: "booking-flow-grid booking-contact-layout"}, [
+          node("aside", {class: "booking-contact-summary"}, [summary()]),
+          form
+        ])
+      : [summary(), form], availability);
   }
 
   async function flow() {

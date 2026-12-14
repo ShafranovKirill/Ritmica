@@ -70,6 +70,7 @@ defmodule Ritmica.ClassicAvailabilityTest do
 
     assert classic(s, Date.add(s.day, 3)) == []
 
+    assert single_warm > 0 and single_cold > 0
     assert single_warm == six_warm and six_warm == seven_warm
     assert single_cold == six_cold and six_cold == seven_cold and seven_cold == stale_selects
   end
@@ -103,6 +104,7 @@ defmodule Ritmica.ClassicAvailabilityTest do
       rule(s, next, %{day: s.day, kind: :shift, starts_at: ~T[08:00:00], ends_at: ~T[14:00:00]})
     end
 
+    assert single > 0
     {seven, ^single} = count_selects(fn -> classic(s) end)
     assert seven == reference(s)
     assert Enum.filter(seven, &(&1.performer_id == first.id)) == initial

@@ -104,7 +104,7 @@ defmodule RitmicaWeb.PublicPage do
       >
         <RitmicaWeb.WorkplaceControls.validation_template />
         <.photo :if={@background && @mode == "page"} media={@media} settings={@background} layer="backdrop" />
-        <main class="booking-page">
+        <main class={["booking-page", @mode == "page" && "booking-page-#{@form.form_type}"]}>
           <div :if={@preview} class="booking-preview-notice">
             <strong>{copy(@locale, "Предпросмотр без создания записи", "Preview without creating a booking")}</strong>
             <button type="button" class="booking-button" data-preview-reset>{copy(@locale, "Начать заново", "Start over")}</button>
@@ -114,6 +114,7 @@ defmodule RitmicaWeb.PublicPage do
             <.photo :if={@cover} media={@media} settings={@cover} layer="cover" />
             <.brand content={@form.content} name={@form.catalog.name} locale={@locale} branches={@branches} media={@media} interactive />
             <div class="booking-utilities">
+              <div :if={@form.form_type == "classic"} data-booking-location></div>
               <nav data-booking-navigation aria-label={copy(@locale, "Записи", "Bookings")} hidden></nav>
               <div data-booking-language>
                 <RitmicaWeb.SelectField.select id="booking-language" name="language" label={copy(@locale, "Язык", "Language")}
