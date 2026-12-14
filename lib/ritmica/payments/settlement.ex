@@ -4,9 +4,9 @@ defmodule Ritmica.Payments.Settlement do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Bookings, Passes, Repo}
+  alias Ritmica.{Passes, Repo}
   alias Ritmica.Payments.{Attempt, Fiscal, Queries, Refunds, Share, Store, Transaction, YooKassa}
-  alias Ritmica.Scheduling.Booking
+  alias Ritmica.Scheduling.{Booking, PaymentHold}
 
   @doc false
   def settle(attempt, payload) do
@@ -83,7 +83,7 @@ defmodule Ritmica.Payments.Settlement do
 
   @doc false
   def release(%Attempt{released_at: nil} = attempt, now) do
-    with :ok <- Bookings.finish_payment_hold(Queries.shares(attempt), :release),
+    with :ok <- PaymentHold.finish(booking_ids(attempt), :release),
          {:ok, updated} <- Repo.update(change(attempt, released_at: now)) do
       Repo.update_all(from(s in Share, where: s.attempt_id == ^attempt.id), set: [active: false])
       {:ok, updated}
@@ -106,10 +106,12 @@ defmodule Ritmica.Payments.Settlement do
   end
 
   defp fulfill(%Attempt{kind: :reserve} = attempt),
-    do: Bookings.finish_payment_hold(Queries.shares(attempt), :confirm)
+    do: PaymentHold.finish(booking_ids(attempt), :confirm)
 
   defp fulfill(%Attempt{kind: :package} = attempt), do: Passes.fulfill_sale(attempt)
   defp fulfill(attempt), do: Refunds.settle_cancelled_link(attempt)
+
+  defp booking_ids(attempt), do: Enum.map(Queries.shares(attempt), & &1.booking_id)
 
   defp any_started?(attempt, now) do
     Repo.exists?(

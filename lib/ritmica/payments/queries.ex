@@ -3,7 +3,7 @@ defmodule Ritmica.Payments.Queries do
   import Ecto.Query
 
   alias Ritmica.{Access, Certificates, Passes, Repo}
-  alias Ritmica.Payments.{Attempt, CashEntry, Decision, Receipt, Refund, Refunds, Share}
+  alias Ritmica.Payments.{Attempt, Balance, CashEntry, Decision, Receipt, Refund, Refunds, Share}
   alias Ritmica.Scheduling.{Booking, Journal}
 
   def operation_details(actor, org, branch_id, attempt_id) when is_integer(attempt_id) do
@@ -121,22 +121,10 @@ defmodule Ritmica.Payments.Queries do
               else: entry
           end)
 
-        paid =
-          Enum.sum(
-            for e <- entries,
-                e.share.active and e.payment.status == :succeeded,
-                do: e.share.amount_minor
-          )
-
+        paid = Enum.sum(for e <- entries, do: Balance.received(e.share, e.payment.status))
         credit = Certificates.credit(booking.id)
         pass = Passes.coverage(booking.id)
-
-        balance =
-          cond do
-            booking.status not in [:confirmed, :completed] -> 0
-            pass && pass.status in [:reserved, :spent] -> 0
-            true -> max(0, booking.price_minor - credit - paid)
-          end
+        balance = Balance.calculate(booking, paid, credit, pass && pass.status)
 
         {:ok,
          %{

@@ -9,7 +9,7 @@ defmodule Ritmica.Scheduling.Journal do
   alias Ritmica.Identity.Account
   alias Ritmica.Identity.Membership
   alias Ritmica.Organizations.Branch
-  alias Ritmica.Payments.{Attempt, CertificateEntry, Share, Visit}
+  alias Ritmica.Payments.{Attempt, Balance, CertificateEntry, Share, Visit}
   alias Ritmica.Scheduling.{Booking, BookingTransition, Calendar, Event, Scope, Session}
 
   def list(actor, org, branch_id, %Date{} = day, view, filters \\ %{})
@@ -41,29 +41,8 @@ defmodule Ritmica.Scheduling.Journal do
 
   def booking_due(actor, org, id) do
     with_payment_access(actor, org, fn opts, member ->
-      with {:ok, booking} <- note_target(member, id, opts) do
-        pass = from(v in Visit, where: v.booking_id == ^id and v.status in [:reserved, :spent])
-
-        due =
-          cond do
-            booking.status not in [:confirmed, :completed] or booking.price_minor == 0 ->
-              0
-
-            Repo.exists?(pass, opts) ->
-              0
-
-            true ->
-              paid =
-                case Ritmica.Payments.Refunds.allocation(id, opts) do
-                  {share, %{status: :succeeded}} -> share.amount_minor
-                  _ -> 0
-                end
-
-              max(0, booking.price_minor - paid - Ritmica.Certificates.credit(id, opts))
-          end
-
-        {:ok, due}
-      end
+      with {:ok, booking} <- note_target(member, id, opts),
+           do: {:ok, Balance.current(booking, opts)}
     end)
   end
 
@@ -610,21 +589,25 @@ defmodule Ritmica.Scheduling.Journal do
 
     pass =
       from(v in Visit,
-        where: v.booking_id == parent_as(:journal_booking).id and v.status in [:reserved, :spent],
+        where:
+          v.booking_id == parent_as(:journal_booking).id and
+            v.status in ^Balance.covering_pass_statuses(),
         select: 1
       )
 
     certificate =
       from(e in CertificateEntry,
         where: e.booking_id == parent_as(:journal_booking).id,
-        having: 0 - sum(e.delta_minor) >= parent_as(:journal_booking).price_minor,
+        having:
+          sum(e.delta_minor) < 0 and
+            0 - sum(e.delta_minor) >= parent_as(:journal_booking).price_minor,
         select: 1
       )
 
     covered =
       dynamic(
         [b],
-        b.price_minor == 0 or exists(subquery(received)) or
+        (b.status != :cancelled and b.price_minor == 0) or exists(subquery(received)) or
           exists(subquery(pass)) or exists(subquery(certificate))
       )
 
@@ -642,7 +625,7 @@ defmodule Ritmica.Scheduling.Journal do
           query,
           ^dynamic(
             [b],
-            b.status in [:confirmed, :completed] and not (^covered) and not (^pending)
+            b.status in ^Balance.payable_statuses() and not (^covered) and not (^pending)
           )
         )
     end

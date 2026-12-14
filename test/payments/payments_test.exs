@@ -40,7 +40,7 @@ defmodule Ritmica.PaymentsTest do
     YooKassa
   }
 
-  alias Ritmica.Scheduling.{Booking, Event, Journal}
+  alias Ritmica.Scheduling.{Booking, Event, Journal, Occupancy, Projection}
 
   defmodule Provider do
     @behaviour Ritmica.Payments.Provider
@@ -431,6 +431,46 @@ defmodule Ritmica.PaymentsTest do
     assert Enum.all?(shares, &(not Repo.get!(Booking, &1.booking_id).payment_hold))
   end
 
+  test "failed confirmation rolls back the payment and every hold before retry", ctx do
+    %{s: s, trainer: trainer, store: store} = ctx
+    activate(ctx)
+    assert {:ok, checkout} = public(s, "hold-confirmation-rollback", class_requests(s, trainer))
+    attempt = get_attempt(checkout)
+    last = attempt |> Payments.shares() |> Enum.max_by(& &1.booking_id)
+
+    Repo.query!("""
+    CREATE FUNCTION test_hold_confirmation_failure() RETURNS trigger LANGUAGE plpgsql AS
+    $$ BEGIN RAISE EXCEPTION 'fixture confirmation failed' USING ERRCODE = '55P03'; END; $$
+    """)
+
+    Repo.query!("""
+    CREATE TRIGGER test_hold_confirmation_failure BEFORE INSERT ON booking_events
+    FOR EACH ROW WHEN (NEW.booking_id = #{last.booking_id})
+    EXECUTE FUNCTION test_hold_confirmation_failure()
+    """)
+
+    assert_raise Postgrex.Error, ~r/fixture confirmation failed/, fn ->
+      Payments.settle(attempt, success(attempt, store))
+    end
+
+    assert %{status: :pending, external_id: nil} = Repo.reload!(attempt)
+    assert Enum.all?(Payments.shares(attempt), &Repo.get!(Booking, &1.booking_id).payment_hold)
+    for schema <- [Event, CashEntry, Receipt], do: refute(Repo.exists?(schema))
+
+    Repo.query!("DROP TRIGGER test_hold_confirmation_failure ON booking_events")
+
+    assert {:ok, %{status: :succeeded}} = Payments.settle(attempt, success(attempt, store))
+    assert {:ok, %{status: :succeeded}} = Payments.settle(attempt, success(attempt, store))
+    assert Repo.aggregate(Event, :count) == 3
+    assert Repo.aggregate(CashEntry, :count) == 1
+    assert Repo.aggregate(Receipt, :count) == 1
+
+    assert Enum.all?(
+             Payments.shares(attempt),
+             &(not Repo.get!(Booking, &1.booking_id).payment_hold)
+           )
+  end
+
   test "published final step creates a hold and deadlines release the last seat with one late refund",
        ctx do
     %{s: s, trainer: trainer, store: store} = ctx
@@ -477,8 +517,22 @@ defmodule Ritmica.PaymentsTest do
     assert {:error, {:unavailable, _}} =
              Bookings.book(s.owner.id, s.org.id, "still-held", s.customer.id, [selection])
 
+    projection =
+      Repo.get_by(Projection, organization_id: s.org.id, performer_id: trainer.id, day: s.day) ||
+        Repo.insert!(%Projection{
+          organization_id: s.org.id,
+          branch_id: s.branch.id,
+          performer_id: trainer.id,
+          day: s.day
+        })
+
+    [%Share{booking_id: held}] = Payments.shares(attempt)
     update_times(attempt, DateTime.add(now, -302), DateTime.add(now, -2))
     assert :ok = Worker.perform(expiry_job)
+    assert :ok = Worker.perform(expiry_job)
+    assert Repo.reload!(projection).revision == projection.revision + 1
+    assert %{status: :cancelled, payment_hold: false} = Repo.get!(Booking, held)
+    refute Repo.exists?(from(e in Event, where: e.booking_id == ^held))
     released = Repo.get!(Attempt, attempt.id)
     assert released.released_at
 
@@ -749,6 +803,69 @@ defmodule Ritmica.PaymentsTest do
     assert Repo.get!(Booking, group).status == :cancelled
     assert Repo.get!(Booking, id).status == :cancelled
     assert Repo.aggregate(Refund, :count) == 1
+  end
+
+  test "shift cancellation releases an individual payment hold and invalidates its slot once",
+       ctx do
+    %{s: s, trainer: trainer} = ctx
+    activate(ctx)
+
+    assert {:ok, checkout} =
+             public(s, "hold-before-shift-cancellation", [
+               selection(s, moment(s, ~T[10:00:00]), trainer)
+             ])
+
+    attempt = get_attempt(checkout)
+    [%Share{booking_id: booking_id}] = Payments.shares(attempt)
+    assert %{payment_hold: true, occupancy_id: occupancy_id} = Repo.get!(Booking, booking_id)
+    assert Repo.get!(Occupancy, occupancy_id).active
+
+    previous = Application.get_env(:ritmica, :shift_confirmation_verifier)
+    Application.put_env(:ritmica, :shift_confirmation_verifier, fn _, _, _, "proof" -> :ok end)
+
+    on_exit(fn ->
+      if previous,
+        do: Application.put_env(:ritmica, :shift_confirmation_verifier, previous),
+        else: Application.delete_env(:ritmica, :shift_confirmation_verifier)
+    end)
+
+    assert {:ok, preview} =
+             ShiftCancellations.preview(s.owner.id, s.org.id, s.branch.id, trainer.id, s.day)
+
+    assert {:ok, %{status: :running}} =
+             ShiftCancellations.confirm(s.owner.id, s.org.id, preview.id, preview.digest, "proof")
+
+    projection =
+      Repo.get_by(Projection, organization_id: s.org.id, performer_id: trainer.id, day: s.day) ||
+        Repo.insert!(%Projection{
+          organization_id: s.org.id,
+          branch_id: s.branch.id,
+          performer_id: trainer.id,
+          day: s.day
+        })
+
+    assert [job] = queued_jobs("shift", preview.id)
+    assert job.args == %{"kind" => "shift", "id" => preview.id, "organization_id" => s.org.id}
+
+    assert {:cancel, :unsupported_job} =
+             Worker.perform(%{job | args: Map.delete(job.args, "organization_id")})
+
+    assert Repo.get!(Booking, booking_id).payment_hold
+
+    assert :ok = Worker.perform(job)
+    assert %{status: :cancelled, payment_hold: false} = Repo.get!(Booking, booking_id)
+    refute Repo.get!(Occupancy, occupancy_id).active
+    assert %{released_at: %DateTime{} = released_at} = Repo.reload!(attempt)
+    assert [] == Payments.shares(attempt)
+    refute Repo.exists?(from(e in Event, where: e.booking_id == ^booking_id))
+
+    expected_revision = projection.revision + 1
+    assert Repo.reload!(projection).revision == expected_revision
+
+    assert :ok = Worker.perform(job)
+    assert Repo.reload!(attempt).released_at == released_at
+    assert Repo.reload!(projection).revision == expected_revision
+    assert %{status: :cancelled, payment_hold: false} = Repo.get!(Booking, booking_id)
   end
 
   test "report uses a three-month expiry baseline and identifies a second pass purchase", ctx do

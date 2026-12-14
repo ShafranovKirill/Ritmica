@@ -42,6 +42,10 @@ defmodule Ritmica.JournalPaymentFilterTest do
     attempt = Repo.get!(Attempt, share.attempt_id)
     Repo.update!(Ecto.Changeset.change(attempt, status: :review))
 
+    assert_balance(s, unpaid, 150_000)
+    assert_balance(s, paid, 0)
+    assert_balance(s, pending, 150_000)
+
     assert [^unpaid] = ids(s, :unpaid)
     assert [^paid] = ids(s, :paid)
     assert [^pending] = ids(s, :pending)
@@ -58,7 +62,9 @@ defmodule Ritmica.JournalPaymentFilterTest do
              )
 
     {:ok, _} = Bookings.cancel(s.owner.id, s.org.id, "cancel-unpaid", unpaid, "studio")
+    assert_balance(s, unpaid, 0)
     assert [] == ids(s, :unpaid)
+    assert [^paid] = ids(s, :paid)
   end
 
   test "treats a fully covered visit as paid and a partial certificate as outstanding", %{
@@ -91,10 +97,20 @@ defmodule Ritmica.JournalPaymentFilterTest do
 
     offer(s, trainer, s.branch, %{price_minor: 0, public: true})
     free = book(s, trainer, ~T[13:00:00])
+    assert_balance(s, full, 0)
+    assert_balance(s, partial, 100_000)
+    assert_balance(s, pass_visit, 0)
+    assert_balance(s, free, 0)
     assert [^partial] = ids(s, :unpaid)
     assert [^full, ^pass_visit, ^free] = ids(s, :paid)
     {:ok, _} = Payments.charge(s.owner.id, s.org.id, "cash-remainder", [partial], :cash)
+    assert_balance(s, partial, 0)
     assert [^full, ^partial, ^pass_visit, ^free] = ids(s, :paid)
+
+    {:ok, _} = Bookings.cancel(s.owner.id, s.org.id, "cancel-free", free, "studio")
+    assert_balance(s, free, 0)
+    assert [^full, ^partial, ^pass_visit] = ids(s, :paid)
+    refute free in ids(s, :unpaid)
   end
 
   test "requires an enabled payment block and financial access within the requested branch", %{
@@ -127,6 +143,11 @@ defmodule Ritmica.JournalPaymentFilterTest do
              Journal.list(s.owner.id, s.org.id, s.branch.id, s.day, :day, %{
                payment_status: :unpaid
              })
+  end
+
+  defp assert_balance(s, id, amount) do
+    assert {:ok, ^amount} = Journal.booking_due(s.owner.id, s.org.id, id)
+    assert {:ok, %{balance: ^amount}} = Payments.visit_finance(s.owner.id, s.org.id, id)
   end
 
   defp book(s, trainer, time) do

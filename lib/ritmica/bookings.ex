@@ -381,44 +381,6 @@ defmodule Ritmica.Bookings do
     |> Repo.insert()
   end
 
-  @doc false
-  def finish_payment_hold(shares, action) do
-    ids = Enum.map(shares, & &1.booking_id)
-
-    bookings =
-      Repo.all(
-        from(b in Booking,
-          where: b.id in ^ids and b.payment_hold,
-          order_by: b.id,
-          lock: "FOR NO KEY UPDATE"
-        )
-      )
-
-    Enum.reduce_while(bookings, :ok, fn booking, :ok ->
-      case finish_hold(booking, action) do
-        :ok -> {:cont, :ok}
-        error -> {:halt, error}
-      end
-    end)
-  end
-
-  defp finish_hold(booking, :confirm) do
-    with {:ok, booking} <- Repo.update(change(booking, payment_hold: false)),
-         {:ok, _} <- Event.record(booking, {booking.source, booking.actor_id}, :confirmed),
-         do: :ok
-  end
-
-  defp finish_hold(booking, :release) do
-    with {:ok, _} <- Repo.update(change(booking, payment_hold: false, status: :cancelled)) do
-      span =
-        if booking.session_id,
-          do: Repo.get!(Occupancy, Repo.get!(Session, booking.session_id).occupancy_id),
-          else: Occupancy.release(booking.occupancy_id)
-
-      Projection.invalidate_spans([span])
-    end
-  end
-
   defp weekly_starts(branch, %{first_day: day, time: time, count: count} = recurrence),
     do: Recurrence.weekly(branch, day, time, count, Map.get(recurrence, :every_weeks, 1))
 
