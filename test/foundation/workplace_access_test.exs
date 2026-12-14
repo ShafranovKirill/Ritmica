@@ -755,8 +755,28 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert_redirect(network, other_journal)
   end
 
+  test "register links open only the requested recovery form without sending mail" do
+    for area <- ["admin", "operator"] do
+      html = get(build_conn(), "/#{area}/register") |> html_response(200)
+      page = LazyHTML.from_fragment(html)
+
+      assert html =~ ~s(action="/#{area}/password")
+      refute html =~ ~s(action="/#{area}/sign-in")
+
+      assert page |> LazyHTML.query("a.work-brand") |> LazyHTML.attribute("href") ==
+               ["/#{area}"]
+
+      assert page |> LazyHTML.query("a.ritmica-recovery-back") |> LazyHTML.attribute("href") ==
+               ["/#{area}/sign-in"]
+    end
+
+    refute_received {:work_mail, _}
+    assert all_enqueued() == []
+  end
+
   test "an invitation shows only its authorized summary and reopens an accepted workplace" do
     s = studio("workplace-invite")
+    add_branch(s, "Unauthorized branch")
     target = account("Invited desk")
     wrong = account("Another desk")
     grant(s.owner, s.org, wrong, :admin, [s.branch])
@@ -785,12 +805,18 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert {:ok, _, html} = live(target_conn, "/admin")
     assert html =~ "Принять приглашение"
     journal = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
-    accepted = post(target_conn, "/admin/invitation")
+    reopened = get(target_conn, "/admin/invite", %{"token" => token})
+    assert redirected_to(reopened) == "/admin"
+    accepted = post(recycle(reopened), "/admin/invitation")
     assert redirected_to(accepted) == journal
     refute Plug.Conn.get_session(accepted, "workplace_invite")
     assert {:ok, _, html} = live(target_conn, "/admin")
     assert html =~ "Открыть кабинет"
     assert redirected_to(post(target_conn, "/admin/invitation")) == journal
+    assert {:ok, members} = Identity.list_memberships(s.owner.id, s.org.id)
+    assert [_] = Enum.filter(members, &(&1.account_id == target.id))
+    assert {:ok, [branch]} = Organizations.list_branches(target.id, s.org.id)
+    assert branch.id == s.branch.id
   end
 
   test "operator resumes the contacts wizard and a repeated creation yields one studio" do
