@@ -430,9 +430,32 @@ defmodule Ritmica.OperationsWorkplaceTest do
 
     assert_patch(view, filtered)
 
+    desk = account("Windows desk")
+    grant(s.owner, s.org, desk, :admin, [s.branch])
+    {:ok, stale, _} = live(staff_conn(desk, "stale-window@example.test"), filtered)
+
     starts = moment(s, ~T[10:00:00])
     selected = "#{trainer.id}:#{s.service.id}:#{DateTime.to_unix(starts, :microsecond)}"
     assert has_element?(view, "input[type=checkbox][value='#{selected}']")
+
+    assert render_submit(element(stale, "#window-selection"), %{"slots" => [selected]}) =~
+             "Скачать картинку"
+
+    assert {:ok, _} =
+             Ritmica.Identity.update_role(
+               s.operator.id,
+               s.org.id,
+               :admin,
+               %{"waitlist" => false},
+               :any
+             )
+
+    refute has_element?(stale, "#window-selection")
+
+    assert {:error, :forbidden} =
+             Ritmica.SlotPost.create(desk.id, s.org.id, [selection(s, starts, trainer)])
+
+    refute has_element?(stale, "#window-post-text")
     render_change(element(view, "#window-selection"), %{"slots" => [selected]})
     html = render_submit(element(view, "#window-selection"), %{"slots" => [selected]})
     assert html =~ "Скачать картинку"
@@ -516,6 +539,29 @@ defmodule Ritmica.OperationsWorkplaceTest do
     refute limited_html =~ s.customer.phone
     refute limited_html =~ "••••4567"
     refute has_element?(limited, "#invite-sms button")
+
+    for revoke <- [:contacts, :branch] do
+      recipient = account("Stale invitation")
+      member = grant(s.owner, s.org, recipient, :admin, [s.branch], view_contacts: true)
+      {:ok, stale, _} = live(staff_conn(recipient, "stale-#{revoke}@example.test"), path)
+      render_submit(element(stale, "#find-entry-slots"), %{"day" => Date.to_iso8601(s.day)})
+      assert has_element?(stale, "#invite-sms button")
+      branches = if revoke == :branch, do: [add_branch(s).id], else: [s.branch.id]
+
+      assert {:ok, _} =
+               Ritmica.Identity.update_member_access(s.owner.id, s.org.id, member.id, branches, %{
+                 "view_contacts" => revoke != :contacts
+               })
+
+      refute has_element?(stale, "#invite-sms button")
+
+      assert {:error, reason} =
+               Waitlist.invite_sms(recipient.id, s.org.id, entry.id, trainer.id, free)
+
+      assert reason in [:forbidden, :not_found]
+      assert all_enqueued(worker: Waitlist.SMSWorker) == []
+      refute_received {:wait_sms, _}
+    end
 
     assert {:ok, [_]} =
              Bookings.book(s.owner.id, s.org.id, "filled-wait-slot", s.customer.id, [

@@ -5,6 +5,7 @@
   --ink: #232329;
   --muted: #65656e;
   --border: #dedee3;
+  --field-border: #85858e;
   --hover: #eeeef1;
   --primary: #484848;
   --on-primary: #fff;
@@ -44,6 +45,7 @@ html[data-theme="dark"] {
   --ink: #f5f4f4;
   --muted: #b6b4bd;
   --border: #404047;
+  --field-border: #96969f;
   --hover: #343439;
   --shadow-subtle: rgb(0 0 0 / 18%);
   --shadow-popover: rgb(0 0 0 / 32%);

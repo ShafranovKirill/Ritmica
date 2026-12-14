@@ -333,13 +333,15 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
 .operator-profile-contacts .work-field-error { margin-top:.3rem; }
 
 
-.team-table { width:100%; border-collapse:collapse; text-align:left; }
+.team-directory { overflow-x:auto; }
+.team-table { overflow-wrap:anywhere; width:100%; border-collapse:collapse; text-align:left; }
 .team-table tbody th { text-align:left; font-size:inherit; font-weight:600; color:var(--ink); background:transparent; }
 .team-table small { display:block; font-size:.8rem; color:var(--muted); }
 .team-row-actions { display:flex; flex-wrap:wrap; gap:.35rem; }
 .team-row-actions .work-button { white-space:nowrap; }
 .team-conflict-list { display:grid; gap:.4rem; padding-inline-start:1.2rem; }
 @media (max-width:900px) {
+  .team-table { position:relative; }
   .team-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
   .team-table, .team-table tbody, .team-table tr { display:block; }
   .team-table tbody tr { padding:.65rem 0; border-top:1px solid var(--border); }

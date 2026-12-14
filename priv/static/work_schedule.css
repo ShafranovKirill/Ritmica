@@ -68,7 +68,7 @@
 .work-schedule-person-total span {color:var(--muted)}
 .work-schedule-none {padding:2rem!important; color:var(--muted)}
 @media (max-width:500px) {
-  .work-schedule-toolbar,.schedule-controls {gap:.2rem}
+  .work-schedule-toolbar,.schedule-controls {gap:.2rem; flex-wrap:wrap; min-width:0}
   .work-schedule-toolbar .work-button {padding-inline:.45rem}
   .schedule-period-arrow {min-width:1.65rem}
   .schedule-period-label:has(.schedule-week-short) .schedule-period-full {display:none}

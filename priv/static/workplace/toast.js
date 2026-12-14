@@ -1,8 +1,17 @@
 const openToasts = new Set();
 
 function stackToasts() {
+  if (!openToasts.size) return;
+  const actions = document.querySelectorAll("dialog[open] .work-primary, .booking-primary, button[type=submit], :focus-visible");
+  const height = Array.from(openToasts).reduce((sum, toast) => sum + toast.offsetHeight + 8, 0);
+  const above = Array.from(actions).some(action => {
+    if (action.closest(".ritmica-toast")) return false;
+    const rect = action.getBoundingClientRect();
+    return rect.bottom > innerHeight - height - 24 && rect.top < innerHeight;
+  });
   let offset = 0;
   for (const toast of Array.from(openToasts).reverse()) {
+    toast.toggleAttribute("data-above", above);
     toast.style.setProperty("--toast-offset", offset + "px");
     offset += toast.offsetHeight + 8;
   }
@@ -18,6 +27,9 @@ class RitmicaToast extends HTMLElement {
     for (const event of ["pointerenter", "pointerleave", "focusin", "focusout"]) {
       this.addEventListener(event, () => queueMicrotask(() => this.schedule()), options);
     }
+    window.addEventListener("resize", stackToasts, options);
+    document.addEventListener("focusin", stackToasts, options);
+    document.addEventListener("scroll", stackToasts, {...options, capture:true});
     document.addEventListener("visibilitychange", () => this.schedule(), options);
     this.observer = new MutationObserver(() => this.present());
     this.observer.observe(this, {childList:true, characterData:true, subtree:true, attributes:true, attributeFilter:["phx-value-token","phx-value-event"]});

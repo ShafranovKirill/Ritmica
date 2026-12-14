@@ -70,10 +70,10 @@
           value={@draft["day"] || today(branch)}
           required
         />
-        <RitmicaWeb.ServicePicker.picker :if={@modal} id="window-post-services" name="service_id"
+        <RitmicaWeb.ServicePicker.picker :if={@modal} id="window-post-services" name="service_id" error={@service_error}
           value={@draft["service_id"]} query_name="service_query" query={@draft["service_query"]}
           categories={@picker.categories} items={@picker.items} />
-        <RitmicaWeb.FilterBar.select :if={!@modal} id="window-filters-service_id"
+        <RitmicaWeb.FilterBar.select :if={!@modal} id="window-filters-service_id" error={@service_error}
           name="service_id"
           label={gettext("Услуга")}
           options={[{gettext("Выберите услугу"), ""} | options(@data.services)]}
