@@ -49,10 +49,10 @@ defmodule RitmicaWeb.PublicFormRequest do
         is_binary(form_slug) -> {:slug, form_slug}
         is_binary(branch_path) -> :primary
         conn.path_info == [] -> :primary
-        true -> :legacy
+        true -> :default_path
       end
 
-    with {:ok, slug} <- organization_slug(conn.host, requested, selector == :legacy) do
+    with {:ok, slug} <- organization_slug(conn.host, requested, selector == :default_path) do
       selector = booking_link_selector(selector, conn.path_params["booking_link"])
 
       with {:ok, selector} <- branch_selector(slug, branch_path, selector) do

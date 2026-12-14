@@ -456,7 +456,12 @@ defmodule Ritmica.OrganizationStorageTest do
     SchedulingFixtures.shift(studio, performer)
     assert {:ok, _} = Scheduling.availability(owner.id, org.id, branch.id, service.id, day)
 
-    assert {:ok, draft} = Publication.save_draft(owner.id, org.id, %{"branch_ids" => [branch.id]})
+    assert {:ok, draft} =
+             Publication.save_draft(owner.id, org.id, %{
+               "form_type" => nil,
+               "branch_ids" => [branch.id]
+             })
+
     assert {:ok, _} = Publication.mark_ready(owner.id, org.id, draft.revision)
     assert {:ok, _} = Publication.publish(owner.id, org.id, draft.revision, "initial-release")
 

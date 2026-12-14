@@ -71,6 +71,7 @@ defmodule Ritmica.ClassicAvailabilityTest do
     assert classic(s, Date.add(s.day, 3)) == []
 
     assert single_warm > 0 and single_cold > 0
+
     assert single_warm == six_warm and six_warm == seven_warm
     assert single_cold == six_cold and six_cold == seven_cold and seven_cold == stale_selects
   end

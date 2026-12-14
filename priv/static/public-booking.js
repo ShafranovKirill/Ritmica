@@ -558,14 +558,19 @@ import {positionMenu} from "./workplace/select-menu.js";
   }
 
   function matching({ignoreService = false, ignorePerformer = false} = {}) {
-    return offers.filter(offer => (conditional && groupMode ? offer.service.service_type === "group" :
-      (groupMode || offer.service.service_type !== "group")) && (!branch || offer.branch.id === branch.id)
+    return offers.filter(offer => (groupMode || offer.service.service_type !== "group") && (!branch || offer.branch.id === branch.id)
       && (ignoreService || !service || offer.service.id === service.id)
       && (ignorePerformer || !performer || performer.id === "any" || offer.performer.id === performer.id));
   }
 
   function selectBranch() {
-    const rows = entity(conditional && groupMode ? matching({ignoreService: true, ignorePerformer: true}) : offers, "branch");
+    const rows = conditional && groupMode ? groupBranches() : entity(offers, "branch");
+    const previous = conditional && groupMode && groupKind === "mixed" ? groupBack : null;
+    if (conditional && groupMode && !rows.length) {
+      return show("branch", t("Расписание занятий"),
+        node("p", {role: "status"}, [t("Расписание сейчас недоступно.")]), previous);
+    }
+
     show("branch", t("Выберите филиал"), rows.length ? rows.map(row =>
       choice(row.name, row.address, "pin", () => {
         branch = row;
@@ -573,7 +578,12 @@ import {positionMenu} from "./workplace/select-menu.js";
         selected = [];
         if (!matching().length) { service = null; performer = null; }
         next();
-      })) : node("p", {class: "booking-muted"}, [t("Сейчас нет доступных услуг.")]));
+      })) : node("p", {class: "booking-muted"}, [t("Сейчас нет доступных услуг.")]), previous);
+  }
+
+  function groupBranches() {
+    const ids = config.group_branch_ids;
+    return entity(offers, "branch").filter(row => !Array.isArray(ids) || ids.includes(row.id));
   }
 
   function modeSwitch() {
@@ -635,7 +645,11 @@ import {positionMenu} from "./workplace/select-menu.js";
 
   function next(changed) {
     if (!modeChosen) return chooseBookingKind();
-    if (conditional && groupMode) return branch ? groupSchedule() : selectBranch();
+    if (conditional && groupMode) {
+      const rows = groupBranches();
+      if (!branch && rows.length === 1) branch = rows[0];
+      return branch ? groupSchedule() : selectBranch();
+    }
     if (classic) return classicNext();
     if (individual) return individualNext();
     if (!branch) return selectBranch();
@@ -654,6 +668,7 @@ import {positionMenu} from "./workplace/select-menu.js";
       choice(t("Групповые занятия"), null, "calendar", () => {
         modeChosen = true;
         groupMode = config.groups;
+        if (branch && !groupBranches().some(row => row.id === branch.id) && !locked.branch_id && !preset.branch_id) branch = null;
         if (groupMode) next();
         else show("availability", t("Групповые занятия"), node("p", {}, [t("Расписание сейчас недоступно.")]), chooseBookingKind);
       })
@@ -665,6 +680,11 @@ import {positionMenu} from "./workplace/select-menu.js";
     date = null;
     groupWeek = null;
     groupDay = null;
+    branch = lookup("branch", locked.branch_id || preset.branch_id);
+    service = lookup("service", locked.service_id || preset.service_id);
+    performer = lookup("performer", locked.performer_id || preset.performer_id);
+    individualTime = null;
+    weekStart = null;
     if (groupKind === "mixed") { modeChosen = false; return next(); }
     return selectBranch();
   }
@@ -715,7 +735,8 @@ import {positionMenu} from "./workplace/select-menu.js";
     let panel = stage.querySelector("[data-group-calendar]");
     if (!panel) {
       panel = node("div", {"data-group-calendar": ""});
-      show("availability", t("Расписание занятий"), panel, groupBack);
+      show("availability", t("Расписание занятий"), panel,
+        groupKind === "mixed" || (groupBranches().length > 1 && !(locked.branch_id || preset.branch_id)) ? groupBack : null);
     }
 
     const focused = panel.contains(document.activeElement) ? document.activeElement.dataset.calendarKey : focusKey;

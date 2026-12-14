@@ -217,6 +217,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
 
     assert {:ok, _} =
              Publication.save_draft(actor, org, %{
+               "form_type" => nil,
                "consents" => [%{"purpose" => "analytics", "version" => "1", "required" => false}]
              })
 

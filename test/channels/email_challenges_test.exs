@@ -43,7 +43,7 @@ defmodule Ritmica.EmailChallengesTest do
     trainer = performer(s)
     shift(s, trainer)
     public!(s)
-    assert {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, %{})
+    assert {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, %{"form_type" => nil})
     assert {:ok, _} = Ritmica.TestFixtures.publish_site(s.operator, s.owner, s.org)
     assert {:ok, %{token: token}} = ClientLogin.begin(s.org.slug, %{})
 

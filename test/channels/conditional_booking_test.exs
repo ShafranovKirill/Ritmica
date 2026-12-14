@@ -216,6 +216,27 @@ defmodule Ritmica.ConditionalBookingTest do
     assert Repo.get!(Pass, pass).available == 1
   end
 
+  test "Custom returns the real contact error and corrected input creates exactly one group visit",
+       c do
+    f = deploy(c, "group-phone-check", %{"kind" => "group"})
+    [first | _] = week(c, f)
+    request = select(c, first, 1)
+
+    assert %{"error" => "invalid_input", "fields" => ["phone"]} =
+             book(f, "phone-check", [request], %{phone: "+7999"}) |> json_response(422)
+
+    assert Repo.aggregate(Booking, :count) == 0
+
+    assert %{"data" => [id]} =
+             book(f, "phone-check", [request], %{phone: "+79021556890"}) |> json_response(200)
+
+    assert %{"data" => [^id]} =
+             book(f, "phone-check", [request], %{phone: "+79021556890"}) |> json_response(200)
+
+    assert %Booking{session_id: session} = Repo.one!(Booking)
+    assert session == c.first.id
+  end
+
   test "service-level pass requirement works on a standard form and consumes an eligible pass once",
        c do
     f = deploy(c, "auto-pass", %{"kind" => "group"})

@@ -8,7 +8,7 @@ defmodule Ritmica.Publication.PublishedForm do
   alias Ritmica.Publication.{IndividualScenario, Page, PublicCache, Version}
   alias Ritmica.Scheduling.{Scope, Session}
 
-  def current(org, selector \\ :legacy) do
+  def current(org, selector \\ :default_path) do
     with {:ok, _, version} <- active(org, selector),
          do: {:ok, version.id, version.content}
   end
@@ -30,8 +30,8 @@ defmodule Ritmica.Publication.PublishedForm do
 
     query =
       case selector do
-        :legacy ->
-          where(query, [p], p.legacy)
+        :default_path ->
+          where(query, [p], p.default_path)
 
         {:id, id} ->
           where(query, [p], p.id == ^id)
@@ -82,7 +82,7 @@ defmodule Ritmica.Publication.PublishedForm do
       join: v in Version,
       on: p.version_id == v.id and p.id == v.form_id,
       where: p.organization_id == ^org and is_nil(p.archived_at),
-      select: {struct(p, [:id, :slug, :legacy]), v}
+      select: {struct(p, [:id, :slug, :default_path]), v}
     )
   end
 
@@ -176,8 +176,8 @@ defmodule Ritmica.Publication.PublishedForm do
   defp branch_content(content, branch_id), do: Map.put(content, "branch_ids", [branch_id])
 
   def reference({slug, selector, origin}), do: {slug, selector, origin}
-  def reference({slug, origin}), do: {slug, :legacy, origin}
-  def reference(slug), do: {slug, :legacy, nil}
+  def reference({slug, origin}), do: {slug, :default_path, origin}
+  def reference(slug), do: {slug, :default_path, nil}
 
   def form(ref, mode, origin, preselection \\ %{}) do
     with_version(ref, fn org, page, version ->
@@ -197,12 +197,7 @@ defmodule Ritmica.Publication.PublishedForm do
          {:ok, preselection} <- default_branch(catalog.offerings, branch_id, root?, preselection),
          {:ok, selection} <- form_selection(org.id, catalog.offerings, content, preselection) do
       configuration =
-        PublicCache.configuration(version, fn ->
-          content
-          |> Map.drop(~w(origins telegram))
-          |> IndividualScenario.public_content()
-          |> put_branding()
-        end)
+        PublicCache.configuration(version, branch_id, fn -> public_configuration(content) end)
 
       {:ok,
        %{
@@ -212,6 +207,7 @@ defmodule Ritmica.Publication.PublishedForm do
          version: version.id,
          version_number: version.number,
          groups: :group_classes in org.enabled_blocks,
+         group_branch_ids: ConditionalPaths.booking_branches(org, content, catalog.offerings),
          url: form_url(org, page, content, branch_id),
          content: configuration,
          catalog: catalog,
@@ -227,6 +223,13 @@ defmodule Ritmica.Publication.PublishedForm do
          frame_ancestors: content["origins"]
        }}
     end
+  end
+
+  def public_configuration(content) do
+    content
+    |> Map.drop(~w(origins telegram legacy_booking_api))
+    |> IndividualScenario.public_content()
+    |> put_branding()
   end
 
   defp branch_id({_, {:branch, _, id}, _}), do: id
@@ -270,10 +273,29 @@ defmodule Ritmica.Publication.PublishedForm do
 
   defp default_branch(_, _, _, selection), do: {:ok, selection}
 
-  def form_selection(org, offerings, %{"form_type" => "classic"}, raw) do
-    if Map.has_key?(raw, "session_id"),
-      do: {:error, :invalid_preselection},
-      else: selection(org, offerings, raw)
+  def form_selection(org, offerings, %{"form_type" => "classic"} = content, raw) do
+    if Map.has_key?(raw, "session_id") do
+      {:error, :invalid_preselection}
+    else
+      defaults =
+        case content["paths"] do
+          ["preselected" | _] ->
+            (get_in(content, ["blocks", "booking"]) || %{})
+            |> Map.take(~w(service_id performer_id))
+            |> Map.filter(fn {_, value} -> not is_nil(value) end)
+
+          _ ->
+            %{}
+        end
+
+      case selection(org, offerings, Map.merge(defaults, raw)) do
+        {:error, :invalid_preselection} when map_size(defaults) > 0 ->
+          selection(org, offerings, raw)
+
+        result ->
+          result
+      end
+    end
   end
 
   def form_selection(

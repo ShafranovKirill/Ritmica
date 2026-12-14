@@ -5,7 +5,13 @@ defmodule Ritmica.Publication do
 
   alias Ritmica.{Access, Audit, Catalog, OrganizationStorage, Organizations, Repo, SiteAddresses}
   alias Ritmica.Organizations.Branch
-  alias Ritmica.Publication.{ConditionalPaths, IndividualScenario, PublishedForm}
+
+  alias Ritmica.Publication.{
+    ConditionalPaths,
+    IndividualScenario,
+    LegacyTransition,
+    PublishedForm
+  }
 
   @paths ~w(service_first performer_first time_first free_order preselected group_schedule)
   @blocks ~w(home services team contacts booking)
@@ -34,7 +40,8 @@ defmodule Ritmica.Publication do
       field(:organization_id, :id)
       field(:slug, :string, default: "form")
       field(:name, :string, default: "Основная форма")
-      field(:legacy, :boolean, default: true)
+      # The original database column records the permanent /form address.
+      field(:default_path, :boolean, source: :legacy, default: true)
       field(:archived_at, :utc_datetime_usec)
       field(:schema_version, :integer, default: 1)
       field(:draft, :map)
@@ -99,7 +106,7 @@ defmodule Ritmica.Publication do
                organization_id: org,
                name: name,
                slug: slug,
-               legacy: is_nil(find_page(org, nil)),
+               default_path: is_nil(find_page(org, nil)),
                draft: content,
                draft_by: actor,
                draft_at: DateTime.utc_now()
@@ -237,7 +244,7 @@ defmodule Ritmica.Publication do
     )
   end
 
-  defp find_page(org, nil), do: Repo.get_by(Page, organization_id: org, legacy: true)
+  defp find_page(org, nil), do: Repo.get_by(Page, organization_id: org, default_path: true)
   defp find_page(org, id), do: Repo.get_by(Page, organization_id: org, id: id)
 
   defp get_page(org, id) do
@@ -271,7 +278,8 @@ defmodule Ritmica.Publication do
 
   defp save_page(actor, organization, page, attrs, revision) do
     org = organization.id
-    content = @defaults |> Map.merge(page.draft || %{}) |> Map.merge(attrs) |> normalize_origins()
+    initial = page.draft || %{"form_type" => "classic", "paths" => ["service_first"]}
+    content = @defaults |> Map.merge(initial) |> Map.merge(attrs) |> normalize_origins()
 
     with :ok <- online(organization),
          :ok <- expected(page, revision),
@@ -344,6 +352,7 @@ defmodule Ritmica.Publication do
       with :ok <- online(organization),
            {:ok, page} <- get_page(org, form_id),
            :ok <- expected(page, revision),
+           {:ok, _} <- release_content(page),
            :ok <- Ritmica.Publication.Media.validate(page.id, page.draft),
            :ok <- validate_release(organization, page.draft),
            {:ok, source} <- ready_source(actor, org, reason),
@@ -450,6 +459,7 @@ defmodule Ritmica.Publication do
 
     with :ok <- expected(page, revision),
          true <- page.ready_revision == revision,
+         {:ok, content} <- release_content(page),
          :ok <- Ritmica.Publication.Media.validate(page.id, page.draft),
          :ok <- validate_release(organization, page.draft),
          {:ok, address} <- SiteAddresses.ready_url(org),
@@ -462,7 +472,7 @@ defmodule Ritmica.Publication do
              form_id: page.id,
              number: number + 1,
              schema_version: page.schema_version,
-             content: page.draft,
+             content: content,
              draft_revision: revision,
              release_actor_id: actor,
              release_key: key,
@@ -472,6 +482,32 @@ defmodule Ritmica.Publication do
     else
       false -> {:error, :publication_not_ready}
       error -> error
+    end
+  end
+
+  defp release_content(page) do
+    history = from(v in Version, where: v.form_id == ^page.id)
+
+    cond do
+      page.draft["form_type"] not in ~w(classic custom) ->
+        if Repo.exists?(
+             where(history, [v], fragment("? ->> 'legacy_booking_api' = 'true'", v.content))
+           ) do
+          {:error, :legacy_draft_needs_conversion}
+        else
+          {:ok, page.draft}
+        end
+
+      true ->
+        previous =
+          if page.version_id,
+            do: Repo.get(Version, page.version_id),
+            else: Repo.one(from(v in history, order_by: [desc: v.number], limit: 1))
+
+        if previous && LegacyTransition.previous_api?(previous.content) &&
+             LegacyTransition.same_api?(previous.content, page.draft),
+           do: {:ok, Map.put(page.draft, "legacy_booking_api", true)},
+           else: {:ok, page.draft}
     end
   end
 
@@ -510,7 +546,7 @@ defmodule Ritmica.Publication do
       id: page.id,
       slug: page.slug,
       name: page.name,
-      legacy: page.legacy,
+      default_path: page.default_path,
       primary: primary_form_id == page.id,
       primary_form_id: primary_form_id,
       address: address,
@@ -592,6 +628,163 @@ defmodule Ritmica.Publication do
         error -> error
       end
     end)
+  end
+
+  @doc "Inspects the live Legacy versions and records the expected state for an isolated transition."
+  def plan_legacy_transition(actor, org) do
+    with :ok <- Access.operator(actor) do
+      manage(actor, org, fn organization ->
+        with {:ok, plan, _} <- legacy_transition(organization), do: {:ok, plan}
+      end)
+    end
+  end
+
+  @doc "Releases compatible replacements only if the reviewed plan still describes this organization."
+  def transition_legacy(actor, org, fingerprint) when is_binary(fingerprint) do
+    with :ok <- Access.operator(actor) do
+      manage(actor, org, fn organization ->
+        with {:ok, plan, forms} <- legacy_transition(organization) do
+          cond do
+            forms == [] ->
+              {:ok, []}
+
+            fingerprint != plan.fingerprint ->
+              {:error, {:stale_transition, plan}}
+
+            Enum.any?(plan.forms, &(&1.blockers != [])) ->
+              {:error, {:incompatible_transition, plan}}
+
+            true ->
+              Enum.reduce_while(forms, {:ok, []}, fn {page, source, target}, {:ok, released} ->
+                case transition_version(actor, page, source, target) do
+                  {:ok, result} -> {:cont, {:ok, [result | released]}}
+                  error -> {:halt, error}
+                end
+              end)
+              |> case do
+                {:ok, released} -> {:ok, Enum.reverse(released)}
+                error -> error
+              end
+          end
+        end
+      end)
+    end
+  end
+
+  defp legacy_transition(organization) do
+    org = organization.id
+
+    with :ok <- online(organization),
+         {:ok, catalog} <- Catalog.preview_catalog(org) do
+      address = ready_address(org)
+      primary = PublishedForm.primary_form_id(org)
+
+      branch_paths =
+        SiteAddresses.branch_paths_for(org) |> Enum.map(&{&1.branch_id, &1.path}) |> Enum.sort()
+
+      inspected =
+        for page <- pages(org),
+            page.version_id,
+            %Version{} = source <- [Repo.get!(Version, page.version_id)] do
+          target = LegacyTransition.convert(source.content)
+          changed = target != source.content
+
+          blockers =
+            if changed do
+              LegacyTransition.compare(organization, catalog, source.content, target) ++
+                transition_checks(organization, page, target, catalog, address)
+            else
+              []
+            end
+
+          offers = PublishedForm.catalog_for_content(org, catalog, target).offerings
+          payment_policies = ConditionalPaths.policies(org, target, offers)
+          preselection = PublishedForm.form_selection(org, offers, target, %{})
+
+          entry = %{
+            id: page.id,
+            slug: page.slug,
+            source_version: source.id,
+            draft_revision: page.revision,
+            source_type: source.content["form_type"] || "legacy",
+            target_type: target["form_type"],
+            kind: ConditionalPaths.kind(target),
+            branch_ids: target["branch_ids"] || [],
+            primary: page.id == primary,
+            default_path: page.default_path,
+            url: current_url(organization, page, address),
+            preselection: preselection,
+            prepayment: payment_policies,
+            blockers: blockers
+          }
+
+          {entry, if(changed, do: {page, source, target})}
+        end
+
+      {entries, forms} = Enum.unzip(inspected)
+
+      terms =
+        {org, primary, address, branch_paths, entries, organization.catalog_public,
+         catalog.offerings}
+
+      fingerprint = :sha256 |> :crypto.hash(:erlang.term_to_binary(terms, [:deterministic]))
+
+      plan = %{
+        organization_id: org,
+        primary_form_id: primary,
+        address: address,
+        branch_paths: branch_paths,
+        forms: entries,
+        fingerprint: Base.encode16(fingerprint, case: :lower)
+      }
+
+      {:ok, plan, Enum.reject(forms, &is_nil/1)}
+    end
+  end
+
+  defp transition_checks(organization, page, target, catalog, address) do
+    offers = PublishedForm.catalog_for_content(organization.id, catalog, target).offerings
+
+    validations = [
+      if(address, do: :ok, else: {:error, :address_not_ready}),
+      validate(target),
+      validate_branches(organization.id, target),
+      Ritmica.Publication.Media.validate(page.id, target),
+      validate_release(organization, target),
+      PublishedForm.form_selection(organization.id, offers, target, %{})
+    ]
+
+    dispatch =
+      for {branch_id, branch_offers} <- Enum.group_by(offers, & &1.branch.id),
+          {:error, reason} <- [
+            PublishedForm.form_selection(organization.id, branch_offers, target, %{
+              "branch_id" => branch_id
+            })
+          ],
+          do: {:invalid_branch_preselection, branch_id, reason}
+
+    for({:error, reason} <- validations, do: reason) ++ dispatch
+  end
+
+  defp transition_version(actor, page, source, target) do
+    number = Repo.aggregate(from(v in Version, where: v.form_id == ^page.id), :max, :number)
+
+    with {:ok, version} <-
+           Repo.insert(%Version{
+             organization_id: page.organization_id,
+             form_id: page.id,
+             number: number + 1,
+             schema_version: source.schema_version,
+             content: Map.put(target, "legacy_booking_api", true),
+             draft_revision: source.draft_revision,
+             release_actor_id: actor,
+             release_url: source.release_url
+           }),
+         {:ok, _} <- Repo.update(change(page, version_id: version.id)),
+         {:ok, _} <-
+           Audit.record(actor, page.organization_id, "publication.legacy_transition", version.id) do
+      {:ok, %{id: page.id, before: source.id, after: version.id, type: target["form_type"]}}
+    end
   end
 
   defp expected_version(_, :any), do: :ok

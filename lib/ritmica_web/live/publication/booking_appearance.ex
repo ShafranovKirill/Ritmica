@@ -87,7 +87,7 @@ defmodule RitmicaWeb.BookingAppearance do
 
   defp localized_containers(),
     do: [
-      {"desktop", gettext("Компьютер"), "1280", nil},
+      {"desktop", gettext("Компьютер"), "1440", nil},
       {"phone", gettext("Телефон"), "390", nil},
       {"inline", gettext("Встроенный блок"), "320", "inline"},
       {"modal", gettext("Попап"), "1440", "modal"}
@@ -125,7 +125,8 @@ defmodule RitmicaWeb.BookingAppearance do
     {width, height} =
       case mode do
         "modal" -> if(options["viewport"] == "phone", do: {390, 844}, else: {1440, 900})
-        _ -> {width, 720}
+        "inline" -> {width, 720}
+        _ -> {width, if(width == "390", do: 844, else: 900)}
       end
 
     path = base_path(assigns.role, assigns.org) <> "/booking-preview/#{assigns.form}"

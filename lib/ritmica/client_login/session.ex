@@ -69,12 +69,15 @@ defmodule Ritmica.ClientLogin.Session do
 
   def with_flow(ref, token, callback, :allow_paused) do
     case PublishedForm.reference(ref) do
-      {slug, :legacy, nil} ->
+      {slug, :default_path, nil} ->
         with {:ok, org} <- Ritmica.Scheduling.Scope.public_organization(slug) do
           Ritmica.OrganizationStorage.run(org.id, fn ->
             with {:ok, page} <-
                    Access.found(
-                     Repo.get_by(Ritmica.Publication.Page, organization_id: org.id, legacy: true)
+                     Repo.get_by(Ritmica.Publication.Page,
+                       organization_id: org.id,
+                       default_path: true
+                     )
                    ),
                  {:ok, flow} <- load(org.id, token),
                  true <- matches_form?(flow, page) do
@@ -111,7 +114,7 @@ defmodule Ritmica.ClientLogin.Session do
         fun
       )
 
-  defp matches_form?(%Flow{form_id: nil}, page), do: page.legacy
+  defp matches_form?(%Flow{form_id: nil}, page), do: page.default_path
   defp matches_form?(flow, page), do: flow.form_id == page.id
 
   defp scope_selection(ref, selection) when is_map(selection) do
@@ -157,7 +160,7 @@ defmodule Ritmica.ClientLogin.Session do
   def branch_url(_, _), do: nil
 
   def active_form(flow) do
-    selector = if flow.form_id, do: {:id, flow.form_id}, else: :legacy
+    selector = if flow.form_id, do: {:id, flow.form_id}, else: :default_path
     PublishedForm.active(flow.organization_id, selector)
   end
 

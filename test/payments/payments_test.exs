@@ -104,7 +104,7 @@ defmodule Ritmica.PaymentsTest do
   test "repeated public checkout fails closed for legacy onsite, holds online and allows zero balance",
        %{s: s, trainer: p} = ctx do
     activate(ctx)
-    {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, %{})
+    {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, %{"form_type" => nil})
     {:ok, _} = Ritmica.TestFixtures.publish_site(s.operator, s.owner, s.org)
     {1, _} = Repo.update_all(Ritmica.Catalog.Service, set: [payment_modes: ["onsite"]])
 
@@ -286,6 +286,71 @@ defmodule Ritmica.PaymentsTest do
 
     assert Repo.get!(Ritmica.Payments.Refund, refund.id, prefix: "org_#{first.org.id}").status ==
              :succeeded
+  end
+
+  test "Classic and Custom require a payment hold for a quoted visit with mandatory prepayment",
+       %{s: s, trainer: trainer} = ctx do
+    activate(ctx)
+    {:ok, primary} = Publication.save_draft(s.owner.id, s.org.id, %{"form_type" => "classic"})
+    {:ok, _} = Ritmica.TestFixtures.publish_site(s.operator, s.owner, s.org)
+
+    {:ok, custom} =
+      Publication.create_form(s.owner.id, s.org.id, %{
+        "name" => "Custom",
+        "slug" => "custom",
+        "type" => "custom"
+      })
+
+    {:ok, _} = Publication.mark_ready(s.owner.id, s.org.id, custom.id, 1, nil)
+    {:ok, _} = Publication.publish(s.operator.id, s.org.id, custom.id, 1, "custom-payment", nil)
+    assert primary.id != custom.id
+
+    for {path, type, time} <- [
+          {"/form", "classic", ~T[10:00:00]},
+          {"/f/custom", "custom", ~T[12:00:00]}
+        ] do
+      base = "/public/#{s.org.slug}" <> path
+
+      query =
+        URI.encode_query(%{
+          view: "time",
+          branch_id: s.branch.id,
+          service_id: s.service.id,
+          performer_id: trainer.id,
+          date: to_string(s.day),
+          week_start: to_string(s.day),
+          starts_at: DateTime.to_iso8601(moment(s, time))
+        })
+
+      %{"data" => %{"options" => [%{"offer_token" => quote}]}} =
+        conn(:get, base <> "/availability?" <> query)
+        |> RitmicaWeb.Endpoint.call([])
+        |> Phoenix.ConnTest.json_response(200)
+
+      payload = %{
+        name: "Guest",
+        phone: s.customer.phone,
+        requests: [Map.put(selection(s, moment(s, time), trainer), :offer_token, quote)]
+      }
+
+      post = fn ->
+        conn(:post, base <> "/bookings", Jason.encode!(payload))
+        |> Plug.Conn.put_req_header("content-type", "application/json")
+        |> Plug.Conn.put_req_header("idempotency-key", type)
+        |> RitmicaWeb.Endpoint.call([])
+        |> Phoenix.ConnTest.json_response(200)
+      end
+
+      assert %{"data" => %{"status" => "pending", "payment_reference" => reference}} = post.()
+      assert %{"data" => %{"status" => "pending", "payment_reference" => ^reference}} = post.()
+
+      assert %Booking{payment_hold: true, terms: %{"prepayment_required" => true}} =
+               Repo.get_by!(Booking, starts_at: moment(s, time))
+    end
+
+    assert Repo.aggregate(Booking, :count) == 2
+    assert Repo.aggregate(Attempt, :count) == 2
+    assert Repo.aggregate(Event, :count) == 0
   end
 
   test "replacing the active store keeps old webhooks and partial refunds on the original store",
@@ -475,7 +540,7 @@ defmodule Ritmica.PaymentsTest do
        ctx do
     %{s: s, trainer: trainer, store: store} = ctx
     activate(ctx)
-    {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, %{})
+    {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, %{"form_type" => nil})
     {:ok, _} = Ritmica.TestFixtures.publish_site(s.operator, s.owner, s.org)
     form = conn(:get, "/public/#{s.org.slug}/form") |> RitmicaWeb.Endpoint.call([])
     assert form.status == 200
@@ -1476,6 +1541,7 @@ defmodule Ritmica.PaymentsTest do
   defp checkout_on_branch(studio, trainer) do
     assert {:ok, _} =
              Publication.save_draft(studio.owner.id, studio.org.id, %{
+               "form_type" => nil,
                "branch_ids" => [studio.branch.id]
              })
 

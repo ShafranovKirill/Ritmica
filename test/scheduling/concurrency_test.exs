@@ -351,7 +351,7 @@ defmodule Ritmica.SchedulingConcurrencyTest do
         public!(s)
         trainer = performer(s)
         shift(s, trainer)
-        assert {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, %{})
+        assert {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, %{"form_type" => nil})
         assert {:ok, _} = Ritmica.TestFixtures.publish_site(s.operator, s.owner, s.org)
         starts = moment(s, ~T[10:00:00])
 

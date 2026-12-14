@@ -56,35 +56,20 @@ defmodule RitmicaWeb.BookingPreviewController do
 
         case PublishedForm.form_selection(org.id, catalog.offerings, content, selection) do
           {:ok, selection} ->
-            classic = content["form_type"] == "classic"
-
-            methods =
-              for {flag, method} <- [
-                    {"call", "call"},
-                    {"sms", "sms"},
-                    {"vk", "vk"},
-                    {"telegram", "telegram"},
-                    {"email_login", "email"}
-                  ],
-                  content[flag] == true and not classic,
-                  do: method
-
             form = %{
               form_id: page.id,
               form_type: content["form_type"] || "legacy",
               version: page.revision,
-              content: content |> Map.drop(["origins"]) |> IndividualScenario.public_content(),
+              content: PublishedForm.public_configuration(content),
               catalog: catalog,
               groups: :group_classes in org.enabled_blocks,
+              group_branch_ids:
+                ConditionalPaths.booking_branches(org, content, catalog.offerings),
               preselection: selection,
               locked: IndividualScenario.locked(content),
               restricted: get_in(content, ["target_link", "mode"]) == "fixed",
               locations: IndividualScenario.locations(content, catalog.offerings),
-              available_login_methods:
-                if(content["contact_required"] && !classic,
-                  do: methods,
-                  else: ["guest" | methods]
-                ),
+              available_login_methods: PublishedForm.available_login_methods(org.id, content),
               passes: :passes_and_gift_cards in org.enabled_blocks,
               prepayment: ConditionalPaths.policies(org.id, content, catalog.offerings)
             }

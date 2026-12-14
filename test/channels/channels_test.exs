@@ -834,7 +834,13 @@ defmodule Ritmica.ChannelsTest do
   end
 
   defp publish(studio, content \\ %{}) do
-    assert {:ok, _} = Publication.save_draft(studio.operator.id, studio.org.id, content)
+    assert {:ok, _} =
+             Publication.save_draft(
+               studio.operator.id,
+               studio.org.id,
+               Map.put_new(content, "form_type", nil)
+             )
+
     assert {:ok, _} = Ritmica.TestFixtures.publish_site(studio.operator, studio.owner, studio.org)
   end
 
