@@ -227,6 +227,38 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert {:ok, _} = Workplace.authenticate(token, "staff")
   end
 
+  test "a fresh password session can request the confirmation code for a shift cancellation" do
+    s = studio("password-session-shift")
+    trainer = performer(s)
+    shift(s, trainer)
+
+    assert {:ok, [_]} =
+             Ritmica.Bookings.book(s.owner.id, s.org.id, "shift-visit", s.customer.id, [
+               selection(s, moment(s, ~T[10:00:00]), trainer)
+             ])
+
+    email = "password-session-shift@example.test"
+    password = "violet-horse-test-password"
+    assert {:ok, _} = Workplace.provision_staff_password(s.owner.id, s.org.id, email, password)
+
+    login = post(build_conn(), "/admin/sign-in", %{email: email, password: password})
+    assert redirected_to(login) == "/admin/initial-password"
+    conn = post(recycle(login), "/admin/initial-password", %{choice: "skip"})
+    assert redirected_to(conn) == "/admin"
+
+    path = "/admin/organizations/#{s.org.id}/settings/schedule?day=#{s.day}"
+    assert {:ok, view, _} = live(recycle(conn), path)
+    assert render_click(element(view, "[phx-click=preview-shift]")) =~ "Индивидуальные визиты 1"
+    assert_patch(view)
+
+    assert render_click(element(view, "[phx-click=request-shift-code]")) =~ "Код отправлен"
+    assert has_element?(view, "form[phx-submit=confirm-shift] input[name=code]")
+    assert [job] = all_enqueued(worker: Mail.Worker)
+    assert :ok = Mail.Worker.perform(job)
+    assert_receive {:work_mail, %{address: ^email, text: message}}
+    assert message =~ "Код подтверждения массовой отмены"
+  end
+
   defmodule RecoverySMS do
     def send(:default, phone, message) do
       Kernel.send(self(), {:sms, phone, message})
