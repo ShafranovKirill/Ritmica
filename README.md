@@ -8,6 +8,10 @@ Ritmica — веб-приложение для студий и сетей фил
 
 [Документация проекта](docs/README.md) · [Материалы этапа разработки](development/README.md)
 
+[База знаний о клиентской записи](development/client-research/README.md) · [Визуальные референсы сайтов студий](development/client-research/visual.md)
+
+[Итоги аудита Ritmica](development/harnexus-audit/summary.md) · [Очередь исправлений](development/harnexus-audit/backlog.md) · [Предложения UI/UX](development/harnexus-audit/ui-ux.md)
+
 ## Локальный запуск
 
 Для загрузки фотофона, обложки и создания миниатюр сотрудников нужны команды ImageMagick `identify`, `convert` и GNU `timeout`. Они входят в образ приложения.

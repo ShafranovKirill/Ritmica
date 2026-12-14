@@ -1,0 +1,632 @@
+Running ExUnit with seed: 678501, max_cases: 1
+
+{:managed, :pro, false}
+{{1, :first}, 96, 0,
+ %{"SELECT" => 67, "WITH" => 9, "begin" => 10, "commit" => 9, "rollback" => 1},
+ 9662}
+{{1, :warm}, 96, 0,
+ %{"SELECT" => 67, "WITH" => 9, "begin" => 10, "commit" => 9, "rollback" => 1},
+ 9438}
+{{1, :list}, 9, 0, %{"SELECT" => 6, "WITH" => 1, "begin" => 1, "commit" => 1},
+ 1338}
+{{1, :search}, 9, 0, %{"SELECT" => 6, "WITH" => 1, "begin" => 1, "commit" => 1},
+ 741}
+{{1, :initial}, 34, 0,
+ %{"INSERT" => 4, "SELECT" => 28, "begin" => 1, "commit" => 1}, 5226}
+{:slots, 38}
+{{1, :repeat}, 26, 0, %{"SELECT" => 24, "begin" => 1, "commit" => 1}, 3588}
+{:slots, 38}
+{{1, :projected}, 18, 0, %{"SELECT" => 16, "begin" => 1, "commit" => 1}, 2595}
+{:slots, 38}
+{{1, :report}, 17, 0,
+ %{"SELECT" => 14, "WITH" => 1, "begin" => 1, "commit" => 1}, 3777}
+{{6, :first}, 96, 0,
+ %{"SELECT" => 67, "WITH" => 9, "begin" => 10, "commit" => 9, "rollback" => 1},
+ 7239}
+{{6, :warm}, 96, 0,
+ %{"SELECT" => 67, "WITH" => 9, "begin" => 10, "commit" => 9, "rollback" => 1},
+ 8050}
+{{6, :list}, 9, 0, %{"SELECT" => 6, "WITH" => 1, "begin" => 1, "commit" => 1},
+ 1693}
+{{6, :search}, 9, 0, %{"SELECT" => 6, "WITH" => 1, "begin" => 1, "commit" => 1},
+ 807}
+{{6, :initial}, 22, 0, %{"SELECT" => 20, "begin" => 1, "commit" => 1}, 3073}
+{:slots, 18}
+{{6, :repeat}, 22, 0, %{"SELECT" => 20, "begin" => 1, "commit" => 1}, 3751}
+{:slots, 18}
+{{6, :projected}, 18, 0, %{"SELECT" => 16, "begin" => 1, "commit" => 1}, 3109}
+{:slots, 18}
+{{6, :report}, 17, 0,
+ %{"SELECT" => 14, "WITH" => 1, "begin" => 1, "commit" => 1}, 3495}
+6 warm 0 SELECT workplace_sessions
+6 warm 1 SELECT memberships
+6 warm 2 SELECT workplace_sessions,workplace_sessions,accounts
+6 warm 3 SELECT memberships,organizations,organization_profiles,accounts
+6 warm 5 SELECT organization_routes
+6 warm 6 SELECT memberships,organizations
+6 warm 7 SELECT workplace_sessions,workplace_sessions
+6 warm 8 WITH p
+6 warm 9 SELECT branches
+6 warm 10 SELECT
+6 warm 13 SELECT organization_routes
+6 warm 14 SELECT memberships,organizations
+6 warm 15 SELECT workplace_sessions,workplace_sessions
+6 warm 16 WITH p
+6 warm 17 SELECT branches
+6 warm 18 SELECT
+6 warm 21 SELECT organization_routes
+6 warm 22 SELECT organizations
+6 warm 25 SELECT organization_routes
+6 warm 26 SELECT memberships,organizations
+6 warm 27 SELECT workplace_sessions,workplace_sessions
+6 warm 28 WITH p
+6 warm 29 SELECT branches
+6 warm 30 SELECT performers,performer_branches
+6 warm 31 SELECT
+6 warm 34 SELECT organization_routes
+6 warm 35 SELECT memberships,organizations
+6 warm 36 SELECT workplace_sessions,workplace_sessions
+6 warm 37 WITH p
+6 warm 38 SELECT branches
+6 warm 39 SELECT services,offerings,performer_branches,service_branches,services,branch_category_settings
+6 warm 40 SELECT
+6 warm 43 SELECT organization_routes
+6 warm 44 SELECT memberships,organizations
+6 warm 45 SELECT workplace_sessions,workplace_sessions
+6 warm 46 WITH p
+6 warm 47 SELECT branches
+6 warm 48 SELECT customers,branches,bookings,class_sessions,bookings,customers,performers,services,branches
+6 warm 49 SELECT
+6 warm 52 SELECT organization_routes
+6 warm 53 SELECT memberships,organizations
+6 warm 54 SELECT workplace_sessions,workplace_sessions
+6 warm 55 WITH p
+6 warm 56 SELECT branches
+6 warm 57 SELECT booking_reservations,performers,services
+6 warm 58 SELECT
+6 warm 61 SELECT organization_routes
+6 warm 62 SELECT memberships,organizations
+6 warm 63 SELECT workplace_sessions,workplace_sessions
+6 warm 64 WITH p
+6 warm 65 SELECT branches,organization_profiles,organizations
+6 warm 66 SELECT performers,performer_branches
+6 warm 67 SELECT schedule_rules
+6 warm 68 SELECT to_regclass
+6 warm 69 SELECT journal_windows
+6 warm 70 SELECT performer_occupancies
+PLAN warm 70 0.036 ms
+Index Scan|performer_occupancies|performer_occupancies_no_overlap|6|1|0|2|0|
+6 warm 71 SELECT
+6 warm 74 SELECT organization_routes
+6 warm 75 SELECT memberships,organizations
+6 warm 76 SELECT workplace_sessions,workplace_sessions
+6 warm 77 WITH p
+6 warm 78 SELECT branches
+6 warm 79 SELECT branch_panel_preferences
+6 warm 80 SELECT
+6 warm 82 SELECT workplace_sessions,workplace_sessions,accounts
+6 warm 83 SELECT workplace_sessions,workplace_sessions,accounts
+6 warm 84 SELECT memberships,organizations,organization_profiles,accounts
+6 warm 85 SELECT workplace_sessions,workplace_sessions,accounts
+6 warm 86 SELECT memberships,organizations,organization_profiles,accounts
+6 warm 88 SELECT organization_routes
+6 warm 89 SELECT memberships,organizations
+6 warm 90 SELECT workplace_sessions,workplace_sessions
+6 warm 91 WITH p
+6 warm 92 SELECT branches
+6 warm 93 SELECT
+6 warm 95 SELECT accounts,performers
+6 list 1 SELECT organization_routes
+6 list 2 SELECT memberships,organizations
+6 list 3 SELECT workplace_sessions,workplace_sessions
+6 list 4 WITH p
+6 list 5 SELECT branches
+6 list 6 SELECT customers,branches,bookings,class_sessions,bookings,customers,performers,services,branches
+PLAN list 6 0.32 ms
+Incremental Sort|||6|1||70|0|
+ Nested Loop|||6|1||70|0|
+  Nested Loop|||6|1||44|0|
+   Nested Loop|||6|1||32|0|
+    Nested Loop|||6|1||20|0|
+     Nested Loop|||6|1|0|8|0|
+      Nested Loop|||6|1||2|0|
+       Index Scan|bookings|bookings_organization_id_branch_id_starts_at_index|6|1|0|2|0|
+       Index Scan|class_sessions|class_sessions_pkey|0|6||0|0|
+      Index Scan|bookings|bookings_rescheduled_from_id_index|0|6||6|0|
+     Index Scan|customers|customers_organization_id_id_index|4|6||12|0|
+    Index Scan|performers|performers_pkey|1|6||12|0|
+   Index Scan|services|services_organization_id_id_index|1|6||12|0|
+  Index Only Scan|branches|branches_organization_id_id_index|1|6||12|0|
+  Nested Loop|||6|1||14|0|
+   Index Scan|customers|customers_organization_id_branch_id_index|6|1||2|0|
+   Index Only Scan|branches|branches_organization_id_id_index|1|6||12|0|
+6 list 7 SELECT
+6 search 1 SELECT organization_routes
+6 search 2 SELECT memberships,organizations
+6 search 3 SELECT workplace_sessions,workplace_sessions
+6 search 4 WITH p
+6 search 5 SELECT branches
+6 search 6 SELECT customers,branches
+PLAN search 6 0.059 ms
+Limit|||6|1||14|0|
+ Nested Loop|||6|1||14|0|
+  Index Scan|customers|customers_organization_id_id_index|6|1|0|2|0|
+  Index Only Scan|branches|branches_organization_id_id_index|1|6||12|0|
+6 search 7 SELECT
+6 repeat 0 SELECT organizations
+6 repeat 2 SELECT organization_routes
+6 repeat 3 SELECT organizations
+6 repeat 4 SELECT publications,publication_versions
+6 repeat 5 SELECT organizations
+6 repeat 6 SELECT organization_routes
+6 repeat 7 SELECT organizations
+6 repeat 8 SELECT branches,organization_profiles,organizations
+6 repeat 9 SELECT services
+6 repeat 10 SELECT offerings,services,performers,performer_branches,service_branches,services,branch_category_settings
+6 repeat 11 SELECT performers
+6 repeat 12 SELECT to_regclass
+6 repeat 13 SELECT journal_windows
+PLAN repeat 13 0.033 ms
+Sort|||0|1||2|0|quicksort
+ Index Scan|journal_windows|journal_windows_organization_id_branch_id_performer_id_star_idx|0|1||2|0|
+6 repeat 14 SELECT availability_days
+PLAN repeat 14 0.035 ms
+Index Scan|availability_days|availability_days_organization_id_performer_id_day_index|1|1|0|2|0|
+6 repeat 15 SELECT schedule_rules
+PLAN repeat 15 0.032 ms
+Index Scan|schedule_rules|schedule_rules_local_day_index|1|1|0|2|0|
+6 repeat 16 SELECT to_regclass
+6 repeat 17 SELECT journal_windows
+PLAN repeat 17 0.031 ms
+Sort|||0|1||2|0|quicksort
+ Index Scan|journal_windows|journal_windows_organization_id_branch_id_performer_id_star_idx|0|1||2|0|
+6 repeat 18 SELECT performer_occupancies
+PLAN repeat 18 0.038 ms
+Index Scan|performer_occupancies|performer_occupancies_no_overlap|6|1|0|2|0|
+6 repeat 19 SELECT online_booking_hours
+PLAN repeat 19 0.023 ms
+Index Scan|online_booking_hours|online_booking_hours_branch_id_performer_id_day_index|0|1||2|0|
+6 repeat 20 SELECT availability_days
+PLAN repeat 20 0.03 ms
+Index Scan|availability_days|availability_days_organization_id_performer_id_day_index|1|1|0|2|0|
+6 projected 0 SELECT organizations
+6 projected 2 SELECT organization_routes
+6 projected 3 SELECT organizations
+6 projected 4 SELECT publications,publication_versions
+6 projected 5 SELECT organizations
+6 projected 6 SELECT organization_routes
+6 projected 7 SELECT organizations
+6 projected 8 SELECT branches,organization_profiles,organizations
+6 projected 9 SELECT services
+6 projected 10 SELECT offerings,services,performers,performer_branches,service_branches,services,branch_category_settings
+6 projected 11 SELECT performers
+6 projected 12 SELECT to_regclass
+6 projected 13 SELECT journal_windows
+6 projected 14 SELECT availability_days
+6 projected 15 SELECT online_booking_hours
+6 projected 16 SELECT availability_days
+6 report 1 SELECT organization_routes
+6 report 2 SELECT organizations
+6 report 3 SELECT memberships,organizations
+6 report 4 SELECT workplace_sessions,workplace_sessions
+6 report 5 WITH p
+6 report 6 SELECT branches,organization_profiles,organizations
+6 report 7 SELECT bookings,bookings
+PLAN report 7 0.061 ms
+Aggregate|||1|1||8|0|
+ Sort|||6|1||8|0|quicksort
+  Nested Loop|||6|1||8|0|
+   Index Scan|bookings|bookings_organization_id_id_index|6|1|0|2|0|
+   Index Only Scan|bookings|bookings_rescheduled_from_id_index|0|6||6|0|
+6 report 8 SELECT payment_shares,payment_attempts,bookings
+PLAN report 8 0.08 ms
+Aggregate|||0|1||8|0|
+ Sort|||0|1||8|0|quicksort
+  Nested Loop|||0|1||8|0|
+   Nested Loop|||0|1||8|0|
+    Index Scan|bookings|bookings_organization_id_id_index|6|1|0|2|0|
+    Bitmap Heap Scan|payment_shares||0|6||6|0|
+     Bitmap Index Scan||payment_shares_organization_id_booking_id_index|0|6||6|0|
+   Index Scan|payment_attempts|payment_attempts_organization_id_id_index|0|0|0|0|0|
+6 report 9 SELECT payment_shares,payment_attempts,payment_refunds,bookings
+PLAN report 9 0.056 ms
+Aggregate|||0|1||0|0|
+ Sort|||0|1||0|0|quicksort
+  Nested Loop|||0|1||0|0|
+   Nested Loop|||0|1||0|0|
+    Nested Loop|||0|1||0|0|
+     Seq Scan|payment_refunds||0|1|0|0|0|
+     Bitmap Heap Scan|payment_shares||0|0|0|0|0|
+      Bitmap Index Scan||payment_shares_organization_id_id_index|0|0||0|0|
+    Index Scan|payment_attempts|payment_attempts_organization_id_id_index|0|0|0|0|0|
+   Index Scan|bookings|bookings_studio_starts_at|0|0|0|0|0|
+6 report 10 SELECT schedule_rules
+6 report 11 SELECT class_sessions,performer_occupancies
+6 report 12 SELECT to_regclass
+6 report 13 SELECT journal_windows
+6 report 14 SELECT performer_occupancies,bookings,class_sessions,bookings
+PLAN report 14 0.059 ms
+Index Scan|performer_occupancies|performer_occupancies_active_start_index|6|1|0|3|0|
+ Seq Scan|bookings||6|1|0|1|0|
+ Hash Join|||0|0||0|0|
+  Seq Scan|class_sessions||0|0||0|0|
+  Hash|||0|0||0|0|
+   Seq Scan|bookings||0|0|0|0|0|
+6 report 15 SELECT
+{{7, :first}, 96, 0,
+ %{"SELECT" => 67, "WITH" => 9, "begin" => 10, "commit" => 9, "rollback" => 1},
+ 6789}
+{{7, :warm}, 96, 0,
+ %{"SELECT" => 67, "WITH" => 9, "begin" => 10, "commit" => 9, "rollback" => 1},
+ 10107}
+{{7, :list}, 9, 0, %{"SELECT" => 6, "WITH" => 1, "begin" => 1, "commit" => 1},
+ 1255}
+{{7, :search}, 9, 0, %{"SELECT" => 6, "WITH" => 1, "begin" => 1, "commit" => 1},
+ 1237}
+{{7, :initial}, 123, 0,
+ %{"INSERT" => 20, "SELECT" => 101, "begin" => 1, "commit" => 1}, 12194}
+{:slots, 243}
+{{7, :repeat}, 83, 0, %{"SELECT" => 81, "begin" => 1, "commit" => 1}, 6410}
+{:slots, 243}
+{{7, :projected}, 43, 0, %{"SELECT" => 41, "begin" => 1, "commit" => 1}, 3686}
+{:slots, 243}
+{{7, :report}, 17, 0,
+ %{"SELECT" => 14, "WITH" => 1, "begin" => 1, "commit" => 1}, 3143}
+7 projected 0 SELECT organizations
+7 projected 2 SELECT organization_routes
+7 projected 3 SELECT organizations
+7 projected 4 SELECT publications,publication_versions
+7 projected 5 SELECT organizations
+7 projected 6 SELECT organization_routes
+7 projected 7 SELECT organizations
+7 projected 8 SELECT branches,organization_profiles,organizations
+7 projected 9 SELECT services
+7 projected 10 SELECT offerings,services,performers,performer_branches,service_branches,services,branch_category_settings
+7 projected 11 SELECT performers
+7 projected 12 SELECT to_regclass
+7 projected 13 SELECT journal_windows
+7 projected 14 SELECT availability_days
+7 projected 15 SELECT online_booking_hours
+7 projected 16 SELECT availability_days
+7 projected 17 SELECT to_regclass
+7 projected 18 SELECT journal_windows
+7 projected 19 SELECT availability_days
+7 projected 20 SELECT online_booking_hours
+7 projected 21 SELECT availability_days
+7 projected 22 SELECT to_regclass
+7 projected 23 SELECT journal_windows
+7 projected 24 SELECT availability_days
+7 projected 25 SELECT online_booking_hours
+7 projected 26 SELECT availability_days
+7 projected 27 SELECT to_regclass
+7 projected 28 SELECT journal_windows
+7 projected 29 SELECT availability_days
+7 projected 30 SELECT online_booking_hours
+7 projected 31 SELECT availability_days
+7 projected 32 SELECT to_regclass
+7 projected 33 SELECT journal_windows
+7 projected 34 SELECT availability_days
+7 projected 35 SELECT online_booking_hours
+7 projected 36 SELECT availability_days
+7 projected 37 SELECT to_regclass
+7 projected 38 SELECT journal_windows
+7 projected 39 SELECT availability_days
+7 projected 40 SELECT online_booking_hours
+7 projected 41 SELECT availability_days
+[
+  ["booking_commands_pkey", "CREATE UNIQUE INDEX booking_commands_pkey ON NS.booking_commands USING btree (organization_id, operation, key)", "p", "PRIMARY KEY (organization_id, operation, key)", true],
+  ["bookings_session_id_customer_id_index", "CREATE UNIQUE INDEX bookings_session_id_customer_id_index ON NS.bookings USING btree (session_id, customer_id) WHERE ((status)::text = ANY ((ARRAY['confirmed'::character varying, 'completed'::character varying])::text[]))", nil, nil, true],
+  ["cash_entries_reference_index", "CREATE UNIQUE INDEX cash_entries_reference_index ON NS.cash_entries USING btree (reference)", nil, nil, true],
+  ["payment_inbox_organization_id_store_id_event_external_id_index", "CREATE UNIQUE INDEX payment_inbox_organization_id_store_id_event_external_id_index ON NS.payment_inbox USING btree (organization_id, store_id, event, external_id)", nil, nil, true],
+  ["payment_shares_booking_id_index", "CREATE UNIQUE INDEX payment_shares_booking_id_index ON NS.payment_shares USING btree (booking_id) WHERE active", nil, nil, true],
+  ["performer_occupancies_no_overlap", "CREATE INDEX performer_occupancies_no_overlap ON NS.performer_occupancies USING gist (organization_id, performer_id, tsrange(starts_at, ends_at, '[)'::text)) WHERE active", "x", "EXCLUDE USING gist (organization_id WITH =, performer_id WITH =, tsrange(starts_at, ends_at, '[)'::text) WITH &&) WHERE (active)", true]
+]
+[[1]]
+[
+  ["booking_commands_pkey", "CREATE UNIQUE INDEX booking_commands_pkey ON NS.booking_commands USING btree (organization_id, operation, key)", "p", "PRIMARY KEY (organization_id, operation, key)", true],
+  ["bookings_session_id_customer_id_index", "CREATE UNIQUE INDEX bookings_session_id_customer_id_index ON NS.bookings USING btree (session_id, customer_id) WHERE ((status)::text = ANY (ARRAY[('confirmed'::character varying)::text, ('completed'::character varying)::text]))", nil, nil, true],
+  ["cash_entries_reference_index", "CREATE UNIQUE INDEX cash_entries_reference_index ON NS.cash_entries USING btree (reference)", nil, nil, true],
+  ["payment_shares_booking_id_index", "CREATE UNIQUE INDEX payment_shares_booking_id_index ON NS.payment_shares USING btree (booking_id) WHERE active", nil, nil, true],
+  ["performer_occupancies_no_overlap", "CREATE INDEX performer_occupancies_no_overlap ON NS.performer_occupancies USING gist (organization_id, performer_id, tsrange(starts_at, ends_at, '[)'::text)) WHERE active", "x", "EXCLUDE USING gist (organization_id WITH =, performer_id WITH =, tsrange(starts_at, ends_at, '[)'::text) WITH &&) WHERE (active)", true]
+]
+[[0]]
+{:managed, :pro, true}
+{{1, :first}, 113, 0,
+ %{"SELECT" => 81, "WITH" => 10, "begin" => 11, "commit" => 10, "rollback" => 1},
+ 10904}
+{{1, :warm}, 113, 0,
+ %{"SELECT" => 81, "WITH" => 10, "begin" => 11, "commit" => 10, "rollback" => 1},
+ 12426}
+{{1, :list}, 9, 0, %{"SELECT" => 6, "WITH" => 1, "begin" => 1, "commit" => 1},
+ 1361}
+{{1, :search}, 9, 0, %{"SELECT" => 6, "WITH" => 1, "begin" => 1, "commit" => 1},
+ 1051}
+{{1, :initial}, 19, 0, %{"SELECT" => 17, "begin" => 1, "commit" => 1}, 3038}
+{:slots, 38}
+{{1, :repeat}, 19, 0, %{"SELECT" => 17, "begin" => 1, "commit" => 1}, 2415}
+{:slots, 38}
+{{1, :projected}, 19, 0, %{"SELECT" => 17, "begin" => 1, "commit" => 1}, 2833}
+{:slots, 38}
+{{1, :report}, 18, 0,
+ %{"SELECT" => 15, "WITH" => 1, "begin" => 1, "commit" => 1}, 3766}
+{{6, :first}, 113, 0,
+ %{"SELECT" => 81, "WITH" => 10, "begin" => 11, "commit" => 10, "rollback" => 1},
+ 10604}
+{{6, :warm}, 113, 0,
+ %{"SELECT" => 81, "WITH" => 10, "begin" => 11, "commit" => 10, "rollback" => 1},
+ 13202}
+{{6, :list}, 9, 0, %{"SELECT" => 6, "WITH" => 1, "begin" => 1, "commit" => 1},
+ 2006}
+{{6, :search}, 9, 0, %{"SELECT" => 6, "WITH" => 1, "begin" => 1, "commit" => 1},
+ 1059}
+{{6, :initial}, 19, 0, %{"SELECT" => 17, "begin" => 1, "commit" => 1}, 3312}
+{:slots, 18}
+{{6, :repeat}, 19, 0, %{"SELECT" => 17, "begin" => 1, "commit" => 1}, 3543}
+{:slots, 18}
+{{6, :projected}, 19, 0, %{"SELECT" => 17, "begin" => 1, "commit" => 1}, 2443}
+{:slots, 18}
+{{6, :report}, 18, 0,
+ %{"SELECT" => 15, "WITH" => 1, "begin" => 1, "commit" => 1}, 3741}
+6 warm 0 SELECT workplace_sessions
+6 warm 1 SELECT memberships
+6 warm 2 SELECT workplace_sessions,workplace_sessions,accounts
+6 warm 3 SELECT memberships,organizations,organization_profiles,accounts
+6 warm 5 SELECT organization_routes
+6 warm 6 SELECT memberships,organizations
+6 warm 7 SELECT workplace_sessions,workplace_sessions
+6 warm 8 WITH p
+6 warm 9 SELECT branches
+6 warm 10 SELECT
+6 warm 13 SELECT organization_routes
+6 warm 14 SELECT memberships,organizations
+6 warm 15 SELECT workplace_sessions,workplace_sessions
+6 warm 16 WITH p
+6 warm 17 SELECT branches
+6 warm 18 SELECT
+6 warm 21 SELECT organization_routes
+6 warm 22 SELECT organizations
+6 warm 25 SELECT organization_routes
+6 warm 26 SELECT memberships,organizations
+6 warm 27 SELECT workplace_sessions,workplace_sessions
+6 warm 28 WITH p
+6 warm 29 SELECT branches
+6 warm 30 SELECT performers,performer_branches
+6 warm 31 SELECT
+6 warm 34 SELECT organization_routes
+6 warm 35 SELECT memberships,organizations
+6 warm 36 SELECT workplace_sessions,workplace_sessions
+6 warm 37 WITH p
+6 warm 38 SELECT branches
+6 warm 39 SELECT services,offerings,performer_branches,service_branches,services,branch_category_settings
+6 warm 40 SELECT
+6 warm 43 SELECT organization_routes
+6 warm 44 SELECT memberships,organizations
+6 warm 45 SELECT workplace_sessions,workplace_sessions
+6 warm 46 WITH p
+6 warm 47 SELECT branches
+6 warm 48 SELECT customers,branches,bookings,class_sessions,bookings,customers,performers,services,branches
+6 warm 49 SELECT
+6 warm 52 SELECT organization_routes
+6 warm 53 SELECT memberships,organizations
+6 warm 54 SELECT workplace_sessions,workplace_sessions
+6 warm 55 WITH p
+6 warm 56 SELECT branches
+6 warm 57 SELECT booking_reservations,performers,services
+6 warm 58 SELECT
+6 warm 61 SELECT organization_routes
+6 warm 62 SELECT memberships,organizations
+6 warm 63 SELECT workplace_sessions,workplace_sessions
+6 warm 64 WITH p
+6 warm 65 SELECT branches,organization_profiles,organizations
+6 warm 66 SELECT performers,performer_branches
+6 warm 67 SELECT schedule_rules
+6 warm 68 SELECT to_regclass
+6 warm 69 SELECT journal_windows
+6 warm 70 SELECT performer_occupancies
+PLAN warm 70 0.059 ms
+Index Scan|performer_occupancies|performer_occupancies_no_overlap|6|1|0|2|0|
+6 warm 71 SELECT
+6 warm 74 SELECT organization_routes
+6 warm 75 SELECT organizations
+6 warm 76 SELECT memberships,organizations
+6 warm 77 SELECT workplace_sessions,workplace_sessions
+6 warm 78 WITH p
+6 warm 79 SELECT organization_profiles
+6 warm 80 SELECT organizations
+6 warm 81 SELECT organization_routes
+6 warm 82 SELECT publications,publication_versions
+6 warm 83 SELECT branches
+6 warm 84 SELECT performers
+6 warm 85 SELECT service_categories
+6 warm 86 SELECT services
+6 warm 87 SELECT schedule_rules
+6 warm 88 SELECT
+6 warm 91 SELECT organization_routes
+6 warm 92 SELECT memberships,organizations
+6 warm 93 SELECT workplace_sessions,workplace_sessions
+6 warm 94 WITH p
+6 warm 95 SELECT branches
+6 warm 96 SELECT branch_panel_preferences
+6 warm 97 SELECT
+6 warm 99 SELECT workplace_sessions,workplace_sessions,accounts
+6 warm 100 SELECT workplace_sessions,workplace_sessions,accounts
+6 warm 101 SELECT memberships,organizations,organization_profiles,accounts
+6 warm 102 SELECT workplace_sessions,workplace_sessions,accounts
+6 warm 103 SELECT memberships,organizations,organization_profiles,accounts
+6 warm 105 SELECT organization_routes
+6 warm 106 SELECT memberships,organizations
+6 warm 107 SELECT workplace_sessions,workplace_sessions
+6 warm 108 WITH p
+6 warm 109 SELECT branches
+6 warm 110 SELECT
+6 warm 112 SELECT accounts,performers
+6 list 1 SELECT organization_routes
+6 list 2 SELECT memberships,organizations
+6 list 3 SELECT workplace_sessions,workplace_sessions
+6 list 4 WITH p
+6 list 5 SELECT branches
+6 list 6 SELECT customers,branches,bookings,class_sessions,bookings,customers,performers,services,branches
+PLAN list 6 0.513 ms
+Incremental Sort|||6|1||70|0|
+ Nested Loop|||6|1||70|0|
+  Nested Loop|||6|1||44|0|
+   Nested Loop|||6|1||32|0|
+    Nested Loop|||6|1||20|0|
+     Nested Loop|||6|1|0|8|0|
+      Nested Loop|||6|1||2|0|
+       Index Scan|bookings|bookings_organization_id_branch_id_starts_at_index|6|1|0|2|0|
+       Index Scan|class_sessions|class_sessions_pkey|0|6||0|0|
+      Index Scan|bookings|bookings_rescheduled_from_id_index|0|6||6|0|
+     Index Scan|customers|customers_organization_id_id_index|4|6||12|0|
+    Index Scan|performers|performers_pkey|1|6||12|0|
+   Index Scan|services|services_organization_id_id_index|1|6||12|0|
+  Index Only Scan|branches|branches_organization_id_id_index|1|6||12|0|
+  Nested Loop|||6|1||14|0|
+   Index Scan|customers|customers_organization_id_branch_id_index|6|1||2|0|
+   Index Only Scan|branches|branches_organization_id_id_index|1|6||12|0|
+6 list 7 SELECT
+6 search 1 SELECT organization_routes
+6 search 2 SELECT memberships,organizations
+6 search 3 SELECT workplace_sessions,workplace_sessions
+6 search 4 WITH p
+6 search 5 SELECT branches
+6 search 6 SELECT customers,branches
+PLAN search 6 0.037 ms
+Limit|||6|1||14|0|
+ Nested Loop|||6|1||14|0|
+  Index Scan|customers|customers_organization_id_id_index|6|1|0|2|0|
+  Index Only Scan|branches|branches_organization_id_id_index|1|6||12|0|
+6 search 7 SELECT
+6 repeat 0 SELECT organizations
+6 repeat 2 SELECT organization_routes
+6 repeat 3 SELECT organizations
+6 repeat 4 SELECT publications,publication_versions
+6 repeat 5 SELECT organizations
+6 repeat 6 SELECT organization_routes
+6 repeat 7 SELECT organizations
+6 repeat 8 SELECT branches,organization_profiles,organizations
+6 repeat 9 SELECT services
+6 repeat 10 SELECT offerings,services,performers,performer_branches,service_branches,services,branch_category_settings
+6 repeat 11 SELECT performers
+6 repeat 12 SELECT schedule_rules
+PLAN repeat 12 0.013 ms
+Index Scan|schedule_rules|schedule_rules_local_day_index|1|1|0|2|0|
+6 repeat 13 SELECT to_regclass
+6 repeat 14 SELECT journal_windows
+PLAN repeat 14 0.011 ms
+Sort|||0|1||2|0|quicksort
+ Index Scan|journal_windows|journal_windows_organization_id_branch_id_performer_id_star_idx|0|1||2|0|
+6 repeat 15 SELECT performer_occupancies
+PLAN repeat 15 0.034 ms
+Index Scan|performer_occupancies|performer_occupancies_no_overlap|6|1|0|2|0|
+6 repeat 16 SELECT to_regclass
+6 repeat 17 SELECT journal_windows
+PLAN repeat 17 0.011 ms
+Sort|||0|1||2|0|quicksort
+ Index Scan|journal_windows|journal_windows_organization_id_branch_id_performer_id_star_idx|0|1||2|0|
+6 projected 0 SELECT organizations
+6 projected 2 SELECT organization_routes
+6 projected 3 SELECT organizations
+6 projected 4 SELECT publications,publication_versions
+6 projected 5 SELECT organizations
+6 projected 6 SELECT organization_routes
+6 projected 7 SELECT organizations
+6 projected 8 SELECT branches,organization_profiles,organizations
+6 projected 9 SELECT services
+6 projected 10 SELECT offerings,services,performers,performer_branches,service_branches,services,branch_category_settings
+6 projected 11 SELECT performers
+6 projected 12 SELECT schedule_rules
+6 projected 13 SELECT to_regclass
+6 projected 14 SELECT journal_windows
+6 projected 15 SELECT performer_occupancies
+6 projected 16 SELECT to_regclass
+6 projected 17 SELECT journal_windows
+6 report 1 SELECT organization_routes
+6 report 2 SELECT organizations
+6 report 3 SELECT memberships,organizations
+6 report 4 SELECT workplace_sessions,workplace_sessions
+6 report 5 WITH p
+6 report 6 SELECT branches,organization_profiles,organizations
+6 report 7 SELECT bookings,bookings
+PLAN report 7 0.04 ms
+Aggregate|||1|1||8|0|
+ Sort|||6|1||8|0|quicksort
+  Nested Loop|||6|1||8|0|
+   Index Scan|bookings|bookings_organization_id_id_index|6|1|0|2|0|
+   Index Only Scan|bookings|bookings_rescheduled_from_id_index|0|6||6|0|
+6 report 8 SELECT payment_shares,payment_attempts,bookings
+PLAN report 8 0.039 ms
+Aggregate|||0|1||8|0|
+ Sort|||0|1||8|0|quicksort
+  Nested Loop|||0|1||8|0|
+   Nested Loop|||0|1||8|0|
+    Index Scan|bookings|bookings_organization_id_id_index|6|1|0|2|0|
+    Bitmap Heap Scan|payment_shares||0|6||6|0|
+     Bitmap Index Scan||payment_shares_organization_id_booking_id_index|0|6||6|0|
+   Index Scan|payment_attempts|payment_attempts_organization_id_id_index|0|0|0|0|0|
+6 report 9 SELECT payment_shares,payment_attempts,payment_refunds,bookings
+PLAN report 9 0.047 ms
+Aggregate|||0|1||0|0|
+ Sort|||0|1||0|0|quicksort
+  Nested Loop|||0|1||0|0|
+   Nested Loop|||0|1||0|0|
+    Nested Loop|||0|1||0|0|
+     Seq Scan|payment_refunds||0|1|0|0|0|
+     Bitmap Heap Scan|payment_shares||0|0|0|0|0|
+      Bitmap Index Scan||payment_shares_organization_id_id_index|0|0||0|0|
+    Index Scan|payment_attempts|payment_attempts_organization_id_id_index|0|0|0|0|0|
+   Index Scan|bookings|bookings_studio_starts_at|0|0|0|0|0|
+6 report 10 SELECT schedule_rules
+6 report 11 SELECT class_sessions,performer_occupancies
+6 report 12 SELECT to_regclass
+6 report 13 SELECT journal_windows
+6 report 14 SELECT performer_occupancies
+PLAN report 14 0.017 ms
+Index Scan|performer_occupancies|performer_occupancies_active_start_index|0|1|6|2|0|
+6 report 15 SELECT performer_occupancies,bookings,class_sessions,bookings
+PLAN report 15 0.057 ms
+Index Scan|performer_occupancies|performer_occupancies_active_start_index|6|1|0|3|0|
+ Seq Scan|bookings||6|1|0|1|0|
+ Hash Join|||0|0||0|0|
+  Seq Scan|class_sessions||0|0||0|0|
+  Hash|||0|0||0|0|
+   Seq Scan|bookings||0|0|0|0|0|
+6 report 16 SELECT
+{{7, :first}, 113, 0,
+ %{"SELECT" => 81, "WITH" => 10, "begin" => 11, "commit" => 10, "rollback" => 1},
+ 11604}
+{{7, :warm}, 113, 0,
+ %{"SELECT" => 81, "WITH" => 10, "begin" => 11, "commit" => 10, "rollback" => 1},
+ 19470}
+{{7, :list}, 9, 0, %{"SELECT" => 6, "WITH" => 1, "begin" => 1, "commit" => 1},
+ 2217}
+{{7, :search}, 9, 0, %{"SELECT" => 6, "WITH" => 1, "begin" => 1, "commit" => 1},
+ 1557}
+{{7, :initial}, 19, 0, %{"SELECT" => 17, "begin" => 1, "commit" => 1}, 3546}
+{:slots, 243}
+{{7, :repeat}, 19, 0, %{"SELECT" => 17, "begin" => 1, "commit" => 1}, 1973}
+{:slots, 243}
+{{7, :projected}, 19, 0, %{"SELECT" => 17, "begin" => 1, "commit" => 1}, 1890}
+{:slots, 243}
+{{7, :report}, 18, 0,
+ %{"SELECT" => 15, "WITH" => 1, "begin" => 1, "commit" => 1}, 2872}
+7 projected 0 SELECT organizations
+7 projected 2 SELECT organization_routes
+7 projected 3 SELECT organizations
+7 projected 4 SELECT publications,publication_versions
+7 projected 5 SELECT organizations
+7 projected 6 SELECT organization_routes
+7 projected 7 SELECT organizations
+7 projected 8 SELECT branches,organization_profiles,organizations
+7 projected 9 SELECT services
+7 projected 10 SELECT offerings,services,performers,performer_branches,service_branches,services,branch_category_settings
+7 projected 11 SELECT performers
+7 projected 12 SELECT schedule_rules
+7 projected 13 SELECT to_regclass
+7 projected 14 SELECT journal_windows
+7 projected 15 SELECT performer_occupancies
+7 projected 16 SELECT to_regclass
+7 projected 17 SELECT journal_windows
+.
+Finished in 2.9 seconds (0.00s async, 2.9s sync)
+1 test, 0 failures
