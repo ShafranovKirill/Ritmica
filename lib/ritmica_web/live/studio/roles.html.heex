@@ -45,6 +45,18 @@
           {Gettext.gettext(Ritmica.Gettext, label)}
         </SaladUI.Label.label>
       </fieldset>
+      <% contacts = role_form_checked?(values, template, policies, :view_contacts) %>
+      <% exchange = scope == "branches" && role_form_checked?(values, template, policies, :exchange) %>
+      <section id="role-summary" aria-live="polite" class="work-card admin-card">
+        <h3>{gettext("Доступ после сохранения")}</h3>
+        <p>{if scope == "own", do: gettext("Только свои записи в назначенных филиалах."), else: gettext("Только назначенные сотруднику филиалы. Роль не добавляет филиалы.")}</p>
+        <p>{if contacts, do: gettext("Контакты видны."), else: gettext("Контакты скрыты.")}</p>
+        <p>{cond do
+          !exchange -> gettext("Выгрузка XLSX недоступна.")
+          contacts -> gettext("Можно выгружать клиентов и записи в XLSX.")
+          true -> gettext("В XLSX можно выгружать только записи.")
+        end}</p>
+      </section>
     </.editor>
   </RitmicaWeb.AdminFields.create_dialog>
 </section>

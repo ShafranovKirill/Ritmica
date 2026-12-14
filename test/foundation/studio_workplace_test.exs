@@ -448,6 +448,8 @@ defmodule Ritmica.StudioWorkplaceTest do
            )
 
     assert has_element?(view, "#role-dialog [name=data_scope][value=branches]")
+    assert has_element?(view, "#role-summary", "Контакты скрыты")
+    assert has_element?(view, "#role-summary", "только записи")
 
     view
     |> form("#editor-role-admin", %{"view_contacts" => "true", "network_catalog" => true})
@@ -479,6 +481,7 @@ defmodule Ritmica.StudioWorkplaceTest do
       "data_scope" => "own"
     })
 
+    assert has_element?(view, "#role-summary", "Выгрузка XLSX недоступна")
     refute has_element?(view, "#editor-role-admin input[name=reports]")
     assert has_element?(view, "#editor-role-admin input[name=personal_stats]")
     view |> form("#editor-role-admin", %{"catalog" => true, "journal" => true}) |> render_submit()
