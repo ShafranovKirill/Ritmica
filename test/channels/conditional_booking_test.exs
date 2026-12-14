@@ -219,6 +219,7 @@ defmodule Ritmica.ConditionalBookingTest do
   test "service-level pass requirement works on a standard form and consumes an eligible pass once",
        c do
     f = deploy(c, "auto-pass", %{"kind" => "group"})
+    require_prepayment(c)
 
     {:ok, _} =
       Ritmica.Catalog.update_service(c.s.owner.id, c.s.org.id, c.s.service.id, %{
@@ -262,6 +263,9 @@ defmodule Ritmica.ConditionalBookingTest do
     assert %{"data" => [^booking_id]} =
              book(f, "with-auto-pass", [request], %{}, token) |> json_response(200)
 
+    booking = Repo.get!(Booking, booking_id)
+    assert booking.terms["prepayment_required"]
+    refute booking.payment_hold
     assert Passes.coverage(booking_id) == %{pass_id: pass.id, status: :reserved}
     assert Repo.get!(Pass, pass.id).available == 0
     assert Repo.aggregate(Attempt, :count) == 0
@@ -281,18 +285,7 @@ defmodule Ritmica.ConditionalBookingTest do
   test "range requires an exact prepaid price and a trial is verified against the service", c do
     f = deploy(c, "range-trial", %{"kind" => "group"})
 
-    {:ok, store} =
-      Payments.register_store(c.s.operator.id, c.s.org.id, %{
-        provider: "conditional_fixture",
-        account_ref: "987",
-        mode: :test,
-        secret_ref: "RITMICA_PAYMENT_SECRET_CONDITIONAL"
-      })
-
-    {:ok, _} = Payments.set_store_active(c.s.operator.id, c.s.org.id, store.id, true)
-
-    {:ok, _} =
-      Payments.Settings.sync_service_prepayment(c.s.owner.id, c.s.org.id, c.s.service.id, true)
+    require_prepayment(c)
 
     {:ok, _} =
       Ritmica.Catalog.update_service(c.s.owner.id, c.s.org.id, c.s.service.id, %{
@@ -521,6 +514,21 @@ defmodule Ritmica.ConditionalBookingTest do
              |> put_req_header("accept", "application/json")
              |> get(status_path)
              |> json_response(200)
+  end
+
+  defp require_prepayment(c) do
+    {:ok, store} =
+      Payments.register_store(c.s.operator.id, c.s.org.id, %{
+        provider: "conditional_fixture",
+        account_ref: "987",
+        mode: :test,
+        secret_ref: "RITMICA_PAYMENT_SECRET_CONDITIONAL"
+      })
+
+    {:ok, _} = Payments.set_store_active(c.s.operator.id, c.s.org.id, store.id, true)
+
+    {:ok, _} =
+      Payments.Settings.sync_service_prepayment(c.s.owner.id, c.s.org.id, c.s.service.id, true)
   end
 
   defp draft(c, slug, settings, attrs) do
