@@ -24,6 +24,21 @@ export function writeDraft(key, record) {
   }
 }
 
+// The last input may still be debounced, or the visit may have closed while offline.
+export const closedCommentDraft = {
+  mounted() {
+    this.updated();
+  },
+
+  updated() {
+    const record = readDraft(this.el.dataset.draft);
+    if (!record) return;
+    this.el.hidden = record.comment === this.el.dataset.savedComment;
+    this.el.toggleAttribute("data-dirty", !this.el.hidden);
+    this.el.querySelector("[data-closed-draft]").textContent = record.comment;
+  }
+};
+
 export const commentDraft = {
   mounted() {
     this.storageKey = this.el.dataset.draft;

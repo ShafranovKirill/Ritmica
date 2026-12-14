@@ -1,5 +1,15 @@
 <div id={@id}>
-  <%= if @visit do %>
+  <div :if={@visit && !@visit.can_edit_comment} class="work-visit-readonly">
+      <h3>{gettext("Комментарий к записи")}</h3>
+      <p>{@visit.comment || gettext("Комментария пока нет.")}</p>
+      <div id={"closed-comment-#{@visit.id}"} phx-hook="ClosedCommentDraft"
+        data-draft={"ritmica/work/#{@actor}/#{@organization.id}/#{@visit.id}"}
+        data-saved-comment={@visit.comment || ""} hidden={@draft == @saved_comment}>
+        <p role="status">{gettext("Запись больше нельзя изменить. Скопируйте черновик перед закрытием.")}</p>
+        <p class="whitespace-pre-wrap break-words" data-closed-draft>{@draft}</p>
+      </div>
+  </div>
+  <%= if @visit && @visit.can_edit_comment do %>
   <RitmicaWeb.WorkplaceControls.toast :if={@visit_notice}
     id={"visit-comment-toast-#{@visit.id}"} kind="success">
     {@visit_notice}

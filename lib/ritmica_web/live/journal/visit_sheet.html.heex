@@ -60,10 +60,10 @@
           </dd>
         </div>
       </dl>
-      <.live_component :if={@visit.can_edit_comment && Ritmica.Permissions.available?(@organization, :visit_comment)} module={RitmicaWeb.VisitComment}
+      <.live_component :if={Ritmica.Permissions.available?(@organization, :visit_comment)} module={RitmicaWeb.VisitComment}
         id={"comment-editor-#{@visit.id}"} visit={@visit} organization={@organization} editor_access={@context.editor_access}
         actor={@context.actor} work_token={@context.work_token} purpose={@context.purpose} />
-      <div :if={!@visit.can_edit_comment || !Ritmica.Permissions.available?(@organization, :visit_comment)} class="work-visit-readonly">
+      <div :if={!Ritmica.Permissions.available?(@organization, :visit_comment)} class="work-visit-readonly">
         <h3>{gettext("Комментарий к записи")}</h3>
         <p>{@visit.comment || gettext("Комментария пока нет.")}</p>
       </div>

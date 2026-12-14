@@ -18,7 +18,16 @@ defmodule RitmicaWeb.JournalEditor do
         socket.assigns.context.editor_access != assigns.context.editor_access
 
     socket = assign(socket, assigns)
-    {:ok, if(reset?, do: reset(socket, if(assigns.kind == :notes, do: "note")), else: socket)}
+
+    stale_action? =
+      assigns.kind == :visit && socket.assigns[:mode] != nil &&
+        socket.assigns.mode not in actions(assigns.context)
+
+    {:ok,
+     if(reset? || stale_action?,
+       do: reset(socket, if(assigns.kind == :notes, do: "note")),
+       else: socket
+     )}
   end
 
   @impl true

@@ -531,7 +531,7 @@ defmodule RitmicaWeb.WorkplaceLive do
     a = socket.assigns
 
     if a.organization && a.organization.id == org && a.branch &&
-         scope["branch"] in [nil, a.branch.id] && !a.visit do
+         scope["branch"] in [nil, a.branch.id] do
       {:noreply, refresh(socket)}
     else
       {:noreply, socket}
@@ -889,11 +889,6 @@ defmodule RitmicaWeb.WorkplaceLive do
         else
           []
         end
-
-      socket =
-        if windows_mode,
-          do: subscribe_visit(socket, Ritmica.Scheduling.Windows.topic(org.id, branch.id)),
-          else: socket
 
       assign(socket,
         filters: filters,

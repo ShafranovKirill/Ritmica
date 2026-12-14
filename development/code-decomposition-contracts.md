@@ -6,9 +6,9 @@
 | --- | --- | --- | --- |
 | Ссылка `open-visit-<id>` в списке | `patch` на `/admin/organizations/:org/visits/:id` | `WorkplaceLive` хранит фильтры, визит, вкладку и подписку | `Visit.get/3` и `Journal.booking_history/3` для вкладки истории |
 | Карточка на календаре `JournalCalendar` | `calendar-open` с идентификатором | `WorkplaceLive` проверяет, что визит есть в видимых строках, и меняет URL. Для группы использует переход в `GroupsLive`. | Загрузка визита через `Visit.get/3` |
-| Форма комментария с `CommentDraft` | `validate-comment`, `save-comment`, `apply-to-current` | `WorkplaceLive` хранит ожидаемую ревизию и ключ команды. Hook сохраняет и восстанавливает локальный черновик. | `Visit.change_comment/6`, после конфликта повторная загрузка через `Visit.get/3` |
-| Перенос карточки на календаре | `calendar-move` | `WorkplaceLive` хранит предварительный результат в `move`. `JournalMove` проверяет цель по актуальной записи и доступности. | Чтение визита и проверка доступности для предварительного просмотра |
-| Диалог с `JournalMoveConfirm` | `confirm-move` с ключом или `cancel-move` | `WorkplaceLive` проверяет ключ, обновляет журнал и публикует `:visit_changed` после успеха. Hook возвращает фокус. | `Bookings.staff_reschedule/6` при подтверждении |
+| Форма комментария с `CommentDraft` | `validate-comment`, `save-comment`, `apply-to-current` → `VisitComment` | Компонент хранит черновик, ревизию и ключ. Hook восстанавливает ввод и повторяет незавершённое сохранение. После отмены черновик доступен для копирования. URL принадлежит `WorkplaceLive`. | `Visit.change_comment/6`, перечитывание через `Visit.get/3`, при конфликте требуется сверка. |
+| Перенос карточки на календаре | `calendar-move` → `JournalMove` | Компонент хранит предложение `move` и ключ. URL не меняется. | Проверка актуального визита, цели и доступности до показа подтверждения. |
+| Диалог с `JournalMoveConfirm` | `confirm-move` с ключом или `cancel-move` → `JournalMove` | Отмена очищает предложение без записи. После успеха компонент очищает ключ, сообщает `:visit_changed` подписчикам визита и `{:journal_moved, id}` родителю. `WorkplaceLive` обновляет журнал без смены URL. | `Bookings.staff_reschedule/6` только для текущего ключа. Повтор после успеха игнорируется. |
 | Фильтры даты, сотрудников и статусов | `journal-filters`, ссылки с `patch`, `journal-statuses` | `WorkplaceLive` читает и нормализует параметры URL. Компоненты отображают переданные параметры. | Чтение журнала и расписания с фильтрами |
 
 ## Экраны кабинета

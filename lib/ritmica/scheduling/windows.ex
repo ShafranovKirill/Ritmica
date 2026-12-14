@@ -52,33 +52,25 @@ defmodule Ritmica.Scheduling.Windows do
       end)
 
   def apply(actor, org, branch, items, expected, key) do
-    result =
-      scoped(actor, org, branch, items, fn b, rows ->
-        Command.run(
-          org,
-          "journal_windows",
-          key,
-          {actor, branch, rows, expected},
-          fn ->
-            fresh = inspect_items(b, rows)
+    scoped(actor, org, branch, items, fn b, rows ->
+      Command.run(
+        org,
+        "journal_windows",
+        key,
+        {actor, branch, rows, expected},
+        fn ->
+          fresh = inspect_items(b, rows)
 
-            if fresh == expected and Enum.all?(fresh, &is_nil(&1.conflict)) do
-              save(actor, b, fresh)
-            else
-              {:error, {:review, fresh}}
-            end
-          end,
-          &{:ok, &1}
-        )
-      end)
-
-    if match?({:ok, _}, result),
-      do: Phoenix.PubSub.broadcast(Ritmica.PubSub, topic(org, branch), :visit_changed)
-
-    result
+          if fresh == expected and Enum.all?(fresh, &is_nil(&1.conflict)) do
+            save(actor, b, fresh)
+          else
+            {:error, {:review, fresh}}
+          end
+        end,
+        &{:ok, &1}
+      )
+    end)
   end
-
-  def topic(org, branch), do: "journal-windows:#{org}:#{branch}"
 
   defp scoped(actor, org, branch, items, callback)
        when is_list(items) and length(items) in 1..104 do
@@ -802,36 +794,30 @@ defmodule Ritmica.Scheduling.Windows do
   end
 
   def remove(actor, org, branch_id, id, revision) do
-    result =
-      Access.run(actor, org, :journal, fn member ->
-        with true <- can_edit?(member),
-             {:ok, branch} <- Scope.branch(member, org, branch_id),
-             %Window{} = row <-
-               Repo.get_by(Window, id: id, organization_id: org, branch_id: branch_id),
-             true <- Scope.performer_allowed?(member, row.performer_id),
-             [_] <- Scope.lock_performers(org, [row.performer_id], :write),
-             true <- DateTime.after?(row.starts_at, DateTime.utc_now()),
-             false <-
-               Repo.exists?(
-                 from(o in Occupancy,
-                   where:
-                     o.organization_id == ^org and o.performer_id == ^row.performer_id and
-                       o.active and o.starts_at < ^row.ends_at and o.ends_at > ^row.starts_at
-                 )
-               ),
-             {1, _} <-
-               Repo.delete_all(from(w in Window, where: w.id == ^id and w.revision == ^revision)),
-             :ok <- Projection.invalidate_spans([row]),
-             :ok <- audit(actor, branch, [row], "journal_window.removed") do
-          {:ok, id}
-        else
-          _ -> {:error, :stale_selection}
-        end
-      end)
-
-    if match?({:ok, _}, result),
-      do: Phoenix.PubSub.broadcast(Ritmica.PubSub, topic(org, branch_id), :visit_changed)
-
-    result
+    Access.run(actor, org, :journal, fn member ->
+      with true <- can_edit?(member),
+           {:ok, branch} <- Scope.branch(member, org, branch_id),
+           %Window{} = row <-
+             Repo.get_by(Window, id: id, organization_id: org, branch_id: branch_id),
+           true <- Scope.performer_allowed?(member, row.performer_id),
+           [_] <- Scope.lock_performers(org, [row.performer_id], :write),
+           true <- DateTime.after?(row.starts_at, DateTime.utc_now()),
+           false <-
+             Repo.exists?(
+               from(o in Occupancy,
+                 where:
+                   o.organization_id == ^org and o.performer_id == ^row.performer_id and
+                     o.active and o.starts_at < ^row.ends_at and o.ends_at > ^row.starts_at
+               )
+             ),
+           {1, _} <-
+             Repo.delete_all(from(w in Window, where: w.id == ^id and w.revision == ^revision)),
+           :ok <- Projection.invalidate_spans([row]),
+           :ok <- audit(actor, branch, [row], "journal_window.removed") do
+        {:ok, id}
+      else
+        _ -> {:error, :stale_selection}
+      end
+    end)
   end
 end
