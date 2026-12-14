@@ -267,3 +267,20 @@
   .appointment-column { flex:none; overflow:visible; padding:.8rem; }
   .appointment-actions { gap:.3rem; }
 }
+
+.appointment-search-progress { display:none; }
+.appointment-editor[data-searching] .appointment-search-progress { display:block; }
+.appointment-editor[data-pending-search] .appointment-matches { visibility:hidden; }
+
+@media (max-width:820px) {
+  .saved-visit-switcher { flex-wrap:wrap; }
+  .saved-visit-switcher label { min-width:max-content; }
+  .saved-visit-switcher span { padding-inline:.35rem; }
+  .saved-visit-dialog:has([name=visit-panel][value=payment]:checked) :is(.saved-visit-time,.saved-visit-service),
+  .saved-visit-dialog:has([name=visit-panel][value=payment]:checked) .saved-visit-client > :not([id^=visit-finance-]),
+  .saved-visit-dialog:has([name=visit-panel][value=client]:checked) [id^=visit-finance-] { display:none; }
+}
+@media (max-width:820px) {
+  .saved-visit-dialog:not(:has([name=visit-panel][value=time]:checked)) [data-save-comment] { display:none; }
+  .saved-visit-dialog .work-sheet-footer .work-button { flex:1; min-width:0; white-space:normal; text-align:center; }
+}

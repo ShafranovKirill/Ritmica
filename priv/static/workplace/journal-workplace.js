@@ -197,7 +197,8 @@ export const workplace = {
       // The calendar may replace its events when the visit closes.
       requestAnimationFrame(() => {
         if (this.panel || !this.el.isConnected) return;
-        const trigger = document.getElementById(opener);
+        const trigger = document.getElementById(opener) ??
+          (opener.startsWith("journal-slot-") ? document.getElementById("journal-new-booking") : null);
         const collapsedMenu = trigger?.closest("details:not([open])");
         const visibleTrigger = collapsedMenu?.querySelector(":scope > summary") ?? trigger;
         const fallback = document.getElementById("journal-heading") ?? this.el.querySelector(".work-alert a");

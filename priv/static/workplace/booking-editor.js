@@ -22,6 +22,19 @@ export const bookingEditor = {
     this.handleEvent("journal:entry-result", ({key}) => {
       if (pendingEntry?.payload.key === key) pendingEntry = null;
     });
+    this.searchInput = event => {
+      const field = event.target;
+      if (!field.matches(".appointment-contact input:not([type=hidden])")) return;
+      this.query = field;
+      this.syncSearch();
+    };
+    this.el.addEventListener("input", this.searchInput);
+    this.handleEvent("appointment:searched", ({field, value}) => {
+      if (this.query?.name === `entry[${field}]` && this.query.value === value) {
+        this.query = null;
+        this.syncSearch();
+      }
+    });
     this.submit = event => {
       const fields = new FormData(event.target);
       const entry = {};
@@ -37,6 +50,11 @@ export const bookingEditor = {
     this.el.addEventListener("submit", this.submit, true);
     this.retryPending();
   },
+  syncSearch() {
+    this.el.toggleAttribute("data-pending-search", Boolean(this.query));
+    this.el.toggleAttribute("data-searching", (this.query?.value.trim().length ?? 0) >= 2);
+  },
+  updated() { this.syncSearch(); },
   disconnected() { this.retried = false; },
   reconnected() { this.retryPending(); },
   retryPending() {
@@ -45,5 +63,8 @@ export const bookingEditor = {
       this.pushEventTo(this.el, "save", pendingEntry.payload);
     }
   },
-  destroyed() { this.el.removeEventListener("submit", this.submit, true); }
+  destroyed() {
+    this.el.removeEventListener("input", this.searchInput);
+    this.el.removeEventListener("submit", this.submit, true);
+  }
 };

@@ -3,6 +3,7 @@
 <div id="workplace" phx-hook="Workplace">
   <div class="work-shell">
     <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} performers={active_performers} selected_staff={selected_staff} organization={@organization} branch={@branch} branches={@branches}
+      journal_context={if @branch && @day && !@error, do: Map.take(journal_params(assigns), ~w(day view mode return_view)), else: %{}}
       calendar_path={if @branch && @day && !@error, do: journal_path(@organization.id, @branch.id, journal_params(assigns))}
       day={@day} week_start={if @view == "week" && @day, do: period_start("week", @day)}
       section={unless @error, do: if(@live_action == :visit, do: :journal, else: @live_action)} />
@@ -67,7 +68,7 @@
             <nav :if={RitmicaWeb.JournalPaths.windows_enabled?()} class="journal-modes" aria-label={gettext("Режим расписания")}>
               <SaladUI.ToggleGroup.toggle_group class="schedule-segments" value={if @windows_mode, do: "windows", else: "bookings"}>
               <.link class="journal-mode" aria-current={if !@windows_mode, do: "page"} data-confirm={if @window_selection != [], do: gettext("Отбросить выбранные окна и перейти к записям?")}
-                patch={journal_path(@organization.id,@branch.id,params |> Map.put("view",params["return_view"] || @view) |> Map.drop(~w(mode return_view window_service window_form)))}>{if Ritmica.Scheduling.Windows.calculated?(@organization), do: gettext("Факт"), else: gettext("Записи")}</.link>
+                patch={journal_path(@organization.id,@branch.id,params |> Map.put("view",params["return_view"] || @view) |> Map.drop(~w(mode return_view window_form)))}>{if Ritmica.Scheduling.Windows.calculated?(@organization), do: gettext("Факт"), else: gettext("Записи")}</.link>
               <.link class="journal-mode" aria-current={if @windows_mode, do: "page"}
                 patch={journal_path(@organization.id,@branch.id,Map.merge(params,%{"mode"=>"windows","return_view"=>params["return_view"] || @view}))}>{if Ritmica.Scheduling.Windows.calculated?(@organization), do: gettext("План"), else: gettext("Окна")}</.link>
               </SaladUI.ToggleGroup.toggle_group>
@@ -323,7 +324,7 @@
               <.live_component module={RitmicaWeb.OperationsLive.Availability} id={"journal-post-#{@organization.id}-#{@branch.id}"}
                 modal={true} actor={@actor} work_token={@work_token}
                 params={%{"section" => "windows", "day" => to_string(if(Date.before?(@day, @today), do: @today, else: @day)),
-                  "service" => params["window_service"] || params["service"], "performer" => params["performer"]}}
+                  "service" => if(@windows_mode, do: params["window_service"], else: params["service"]), "performer" => params["performer"]}}
                 data={%{section: :windows, org: @organization, branch: @branch, journal_day: to_string(@day), services: @services, people: active_performers}} />
             </div>
           </RitmicaWeb.AdminFields.create_dialog>
@@ -373,6 +374,7 @@
           </nav>
           <% closed_day = @view == "day" && is_nil(Ritmica.Organizations.Branch.hours_on(@branch, @day)) %>
           <p :if={closed_day} class="work-hint">{gettext("Филиал закрыт в этот день")}</p>
+          <p :if={@windows_mode && @calendar_data && !@calendar_data.editWindows} class="work-hint">{gettext("Расписание доступно только для просмотра.")}</p>
           <SaladUI.Card.card
             :if={@calendar_data && (!closed_day || @calendar_data.events != [] || @manual_windows != [] || (!@windows_mode && @calendar_data.workingWindows != [])) && (@view != "list" || @rows != [] || @group_rows != [] || @reservation_rows != [])}
             id="journal-calendar"
@@ -384,6 +386,17 @@
             aria-label={gettext("Календарь визитов")}
           >
           </SaladUI.Card.card>
+          <section :if={@calendar_data && !@windows_mode && @view != "list"}
+            id={"journal-slot-menu-#{@calendar_data.step}"} phx-update="ignore" class="journal-slot-menu"
+            popover="auto" role="dialog" aria-label={gettext("Действия свободного времени")}>
+            <strong data-slot-staff></strong>
+            <span data-slot-time></span>
+            <RitmicaWeb.SelectField.select id="journal-slot-time" name="slot-time" label={gettext("Время начала")}
+              options={for minute <- 0..1439//@calendar_data.step, time = Calendar.strftime(Time.add(~T[00:00:00], minute, :minute), "%H:%M"), do: {time, time}} />
+            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-slot-action="break">{gettext("Перерыв")}</SaladUI.Button.button>
+            <SaladUI.Button.button type="button" class="work-button work-primary" data-slot-action="booking">{gettext("Запись")}</SaladUI.Button.button>
+            <SaladUI.Button.button type="button" variant="outline" class="ritmica-dialog-close" aria-label={gettext("Закрыть")}><span class="work-sr-only">{gettext("Закрыть")}</span></SaladUI.Button.button>
+          </section>
           <SaladUI.Menu.menu :if={@calendar_data && @view != "list" && @organization.role in [:owner, :admin]}
             id="journal-break-menu" class="journal-action-menu" popover="auto"
             role="group" aria-label={gettext("Перерыв")}>

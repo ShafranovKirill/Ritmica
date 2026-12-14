@@ -463,6 +463,13 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert render(element(payroll, "#payroll-sheet")) =~ "Подмена"
     assert render(element(payroll, "#payroll-sheet")) =~ "Ставка тренера"
 
+    assert {:ok, reopened, _} =
+             live(conn, ReportsLive.path(org, :payroll_history, branch, period))
+
+    assert has_element?(reopened, "#payroll-open-#{revision.id}")
+    render_click(element(reopened, "#payroll-open-#{revision.id}"))
+    assert render(element(reopened, "#payroll-sheet")) =~ "5 400,10 ₽"
+
     admin = account("Reports administrator")
     grant(s.owner, s.org, admin, :admin, [s.branch])
     admin_conn = staff_conn(admin, "reports-admin@example.test")

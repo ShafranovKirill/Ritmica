@@ -78,7 +78,8 @@ export const journalCalendar = {
       () => this.data,
       (x, y) => this.calendar?.dateFromPoint(x, y),
       selection => {
-        this.remember("journal-new-booking");
+        const interval = freeWindowAt(this.data, selection.staff_id, selection.starts);
+        this.remember(interval ? `journal-slot-${selection.staff_id}-${interval.start}` : "journal-new-booking");
         this.pushEvent("calendar-new", selection);
       },
       signal

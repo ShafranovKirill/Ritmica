@@ -786,6 +786,11 @@ defmodule RitmicaWeb.WorkplaceLive do
          {:ok, performers} <- journal_performers(actor, org, branch),
          {:ok, services} <- journal_services(actor, org, branch),
          {:ok, window_services} <- window_services(params["window_service"], services),
+         params =
+           if(window_services == [],
+             do: Map.delete(params, "window_service"),
+             else: Map.put(params, "window_service", Enum.join(window_services, ","))
+           ),
          {:ok, rows} <- Journal.list(actor, org.id, branch.id, first, @views[view], filters),
          {:ok, group_rows} <- journal_groups(actor, org, branch, first, view, filters),
          {:ok, reservations} <-
@@ -893,6 +898,7 @@ defmodule RitmicaWeb.WorkplaceLive do
       assign(socket,
         filters: filters,
         windows_mode: windows_mode,
+        params: params,
         window_service_ids: window_services,
         window_forms: forms,
         manual_windows: manual,
@@ -929,7 +935,7 @@ defmodule RitmicaWeb.WorkplaceLive do
   defp window_services(raw, services) when is_binary(raw) do
     ids = MapSet.new(String.split(raw, ","))
     selected = for s <- services, s.service_type != "group", to_string(s.id) in ids, do: s.id
-    if length(selected) == MapSet.size(ids), do: {:ok, selected}, else: {:error, :invalid_filters}
+    if Enum.all?(ids, &id_param_value/1), do: {:ok, selected}, else: {:error, :invalid_filters}
   end
 
   defp window_services(_, _), do: {:error, :invalid_filters}

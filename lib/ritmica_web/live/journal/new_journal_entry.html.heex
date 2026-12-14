@@ -77,6 +77,7 @@
             <.field name="entry[name]" required label={gettext("Имя")} value={@form["name"]} maxlength="160" autocomplete="off" phx-debounce="200" />
             <.field name="entry[phone]" type="tel" required={@form["customer"] in [nil, ""]} label={gettext("Телефон")} value={@form["phone"]} maxlength="32" autocomplete="off" phx-debounce="200" />
             <.field name="entry[email]" type="email" label={gettext("Электронная почта")} value={@form["email"]} maxlength="254" autocomplete="off" phx-debounce="200" />
+            <span class="appointment-search-progress work-hint" role="status">{gettext("Ищем клиента…")}</span>
             <div :if={@searching} class="appointment-matches" aria-label={gettext("Поиск клиента")}>
               <SaladUI.Button.button :for={c <- @matches} type="button" class="work-button work-outline" phx-click="pick" phx-target={@myself} phx-value-id={c.id}>{c.name} {c.phone}</SaladUI.Button.button>
               <p :if={@matches == []}>{gettext("Ничего не найдено")}</p>

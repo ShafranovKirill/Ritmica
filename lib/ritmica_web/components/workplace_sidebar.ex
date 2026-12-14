@@ -28,6 +28,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   attr(:branches, :list, default: [])
   attr(:section, :any, required: true)
   attr(:panel_section, :any, default: nil)
+  attr(:journal_context, :map, default: %{})
   attr(:calendar_path, :string, default: nil)
   attr(:week_start, :any, default: nil)
   attr(:day, :any, default: nil)
@@ -125,7 +126,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
               </.link>
             </div>
             <nav aria-label={if Map.get(@organization,:mode) == :master, do: gettext("Рабочий кабинет"), else: gettext("Филиалы")}>
-              <.link :for={item <- @choices.branches} :if={target = WorkplaceScope.branch_entry_path(@organization, item.id)} navigate={target}
+              <.link :for={item <- @choices.branches} :if={target = WorkplaceScope.branch_entry_path(@organization, item.id, @journal_context)} navigate={target}
                 data-visit-exit
                 data-workspace-option={item.id} class="work-nav-item"
                 aria-current={if !@network && @branch && @branch.id == item.id, do: "true"}>
@@ -163,6 +164,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         </form>
       </div>
       <div class="work-sidebar-scroll">
+      <p :if={@branch && !@network && @section == :branch_report && Ritmica.Permissions.available?(@organization, :journal)} class="work-hint">{gettext("Открыть расписание на дату")}</p>
       <ritmica-calendar :if={@branch && !@network && Ritmica.Permissions.available?(@organization, :journal)} data-journal={@calendar_path || journal(@organization, @branch)} data-day={@calendar_date} data-week-start={@week_start}></ritmica-calendar>
       <RitmicaWeb.BranchPanelUI.navigation :if={@panel && @panel.prefs.enabled} panel={@panel} />
       <nav :if={!@panel || !@panel.prefs.enabled} class="work-sidebar-nav" id="work-sidebar-nav" aria-label={gettext("Рабочие разделы")}>

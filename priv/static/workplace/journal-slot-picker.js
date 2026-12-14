@@ -64,7 +64,8 @@ export class JournalSlotPicker {
   close() {
     this.selection?.remove();
     this.selection = null;
-    this.slotMenu?.remove();
+    this.menuEvents?.abort();
+    if (this.slotMenu?.matches(":popover-open")) this.slotMenu.hidePopover();
     this.slotMenu = null;
   }
 
@@ -78,48 +79,39 @@ export class JournalSlotPicker {
     this.close();
 
     const resource = this.getData().resources.find(item => String(item.id) === String(staff));
-    const menu = document.createElement("section");
-    menu.className = "journal-slot-menu";
-    menu.popover = "auto";
-    menu.setAttribute("role", "dialog");
-    menu.setAttribute("aria-label", t("Действия свободного времени"));
-    const context = document.createElement("strong");
-    context.textContent = resource.title;
-    const time = document.createElement(choices.length ? "select" : "span");
-    if (choices.length) {
-      time.setAttribute("aria-label", t("Время начала"));
-      for (const value of choices) time.add(new Option(value.slice(11, 16), value));
-      time.value = starts;
-    } else {
-      time.textContent = starts.slice(11, 16);
+    const menu = this.el.closest("#work-journal").querySelector(".journal-slot-menu");
+    if (!menu) return;
+    this.menuEvents = new AbortController();
+    const {signal} = this.menuEvents;
+    menu.querySelector("[data-slot-staff]").textContent = resource.title;
+    const time = menu.querySelector("#journal-slot-time");
+    const label = menu.querySelector("[data-slot-time]");
+    const multiple = choices.length > 1;
+    time.closest(".work-field").hidden = !multiple;
+    label.hidden = multiple;
+    label.textContent = starts.slice(11, 16);
+    const times = new Map(choices.map(value => [value.slice(11, 16), value]));
+    const selectedTime = () => multiple ? times.get(time.querySelector("input:checked")?.value) : starts;
+    if (multiple) {
+      for (const input of time.querySelectorAll("input")) {
+        input.disabled = !times.has(input.value);
+        input.closest("[role=option]").parentElement.hidden = input.disabled;
+        input.checked = input.value === starts.slice(11, 16);
+      }
+      time.dispatchEvent(new Event("change"));
     }
-    menu.append(context, time);
-    for (const [kind, label, style] of [
-      ["break", t("Перерыв"), "work-outline"],
-      ["booking", t("Запись"), "work-primary"]
-    ]) {
-      const action = document.createElement("button");
-      action.type = "button";
-      action.className = `work-button ${style}`;
-      action.dataset.slotAction = kind;
-      action.textContent = label;
-      action.onclick = () => {
-        const selected = choices.length ? time.value : starts;
-        if (!freeWindowAt(this.getData(), staff, selected)) return;
+    for (const action of menu.querySelectorAll("[data-slot-action]")) {
+      action.addEventListener("click", () => {
+        const selected = selectedTime();
+        if (!selected || !freeWindowAt(this.getData(), staff, selected)) return;
         menu.hidePopover();
-        this.openEditor({starts: selected, staff_id: String(staff), kind});
-      };
-      menu.append(action);
+        this.openEditor({starts: selected, staff_id: staff, kind: action.dataset.slotAction});
+      }, {signal});
     }
-    const close = document.createElement("button");
-    close.type = "button";
-    close.className = "ritmica-dialog-close";
-    close.setAttribute("aria-label", t("Закрыть"));
-    close.onclick = () => menu.hidePopover();
-    menu.append(close);
+    menu.querySelector(".ritmica-dialog-close").addEventListener("click", () => menu.hidePopover(), {signal});
     menu.addEventListener("toggle", event => {
       if (event.newState === "closed" && this.slotMenu === menu) this.close();
-    });
+    }, {signal});
     const control = Array.from(this.el.querySelectorAll(".journal-window-control")).find(button =>
       button.dataset.staff === staff && button.dataset.start === interval.start);
     const band = control?.closest(".ec-bg-event");
@@ -132,18 +124,17 @@ export class JournalSlotPicker {
       const from = Date.parse(interval.start);
       const length = Date.parse(interval.end) - from;
       const paint = () => {
-        const value = choices.length ? time.value : starts;
+        const value = selectedTime() || starts;
         const offset = Date.parse(value + "Z") - from;
         marker.style.top = (100 * offset / length) + "%";
         marker.style.height = (100 * Math.min(this.getData().step * 60000, length - offset) / length) + "%";
         label.textContent = value.slice(11, 16) + " +";
       };
       paint();
-      if (choices.length) time.addEventListener("change", paint);
+      if (multiple) time.addEventListener("change", paint, {signal});
       band.append(marker);
       this.selection = marker;
     }
-    this.el.append(menu);
     this.slotMenu = menu;
     menu.showPopover({source: anchor});
     const rect = anchor.getBoundingClientRect();
@@ -153,7 +144,7 @@ export class JournalSlotPicker {
     const y = below + menu.offsetHeight <= innerHeight - 8 ? below : selected.top - menu.offsetHeight - 5;
     menu.style.left = `${Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8))}px`;
     menu.style.top = `${Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8))}px`;
-    (choices.length ? time : menu.querySelector("button:enabled")).focus({preventScroll: true});
+    (multiple ? time.querySelector("[role=combobox]") : menu.querySelector("[data-slot-action]")).focus({preventScroll: true});
   }
 
   windowControl(event) {
@@ -171,13 +162,17 @@ export class JournalSlotPicker {
       choices.push(new Date(tick).toISOString().slice(0, 19));
     }
     if (!choices.length) return {domNodes: []};
-    const button = document.createElement("button");
-    button.type = "button";
+    const readonly = this.getData().windowsMode && !this.getData().editWindows;
+    const button = document.createElement(readonly ? "span" : "button");
+    if (!readonly) button.type = "button";
+    button.id = `journal-slot-${staff}-${start}`;
     button.className = "journal-window-control";
     button.dataset.staff = staff;
     button.dataset.start = start;
     const person = this.getData().resources.find(item => String(item.id) === staff);
-    button.textContent = `${t("Выбрать время")} ${person?.title ?? ""} ${start.slice(8,10)}.${start.slice(5,7)} ${choices[0].slice(11,16)}–${end.slice(11,16)}`;
+    const range = choices.length === 1 ? choices[0].slice(11,16) : choices[0].slice(11,16) + "–" + choices.at(-1).slice(11,16);
+    button.textContent = `${readonly ? t("Начало") : t("Выбрать время")} ${person?.title ?? ""} ${start.slice(8,10)}.${start.slice(5,7)} ${range}`;
+    if (readonly) return {domNodes: [button]};
     button.onclick = event => {
       event.stopPropagation();
       this.showMenu(staff, choices[0], button, null, choices);

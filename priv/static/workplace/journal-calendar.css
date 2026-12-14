@@ -18,7 +18,7 @@
 body:has(dialog:modal) .journal-calendar { pointer-events:none; }
 .journal-calendar:not(:hover) .ec-pointer,
 body:has([popover]:popover-open:hover) .journal-calendar .ec-pointer,
-.journal-calendar:has(.journal-slot-menu:popover-open) .ec-pointer,
+body:has(.journal-slot-menu:popover-open) .ec-pointer,
 .journal-calendar:has(.journal-calendar-break:hover, .journal-manual-window-trigger:hover) .ec-pointer,
 body:has(dialog:modal) .journal-calendar .ec-pointer { display:none; }
 .journal-window-control:not(:focus-visible) { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
@@ -31,7 +31,7 @@ body:has(dialog:modal) .journal-calendar .ec-pointer { display:none; }
 .journal-slot-menu:popover-open { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:.65rem; }
 .journal-slot-menu strong { min-width:0; overflow-wrap:anywhere; font-weight:600; }
 .journal-slot-menu span { font-variant-numeric:tabular-nums; color:var(--muted); }
-.journal-slot-menu select { background:var(--surface); color:var(--ink); border:1px solid var(--border); border-radius:.4rem; }
+.journal-slot-menu .work-field { grid-column:1/-1; }
 .journal-slot-menu .work-button { grid-column:1/-1; width:100%; min-height:2.4rem; }
 .journal-slot-menu .ritmica-dialog-close { grid-area:1 / 3; }
 
