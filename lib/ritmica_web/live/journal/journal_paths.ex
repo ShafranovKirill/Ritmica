@@ -1,7 +1,7 @@
 defmodule RitmicaWeb.JournalPaths do
   @moduledoc false
 
-  @journal_params ~w(day view mode window_form window_service return_view performer staff service status statuses payment_status color scale)
+  @journal_params ~w(day view scope mode window_form window_service return_view performer staff service status statuses payment_status color scale)
   @new_params ~w(waitlist wait_entry wait_q window_post window group_schedule group_service group_series new starts finish staff_id kind reservation)
 
   def windows_enabled?, do: Application.get_env(:ritmica, :journal_windows_ui, true)
@@ -15,6 +15,9 @@ defmodule RitmicaWeb.JournalPaths do
         params,
         @journal_params ++ @new_params
       )
+
+  def personal_path(org, branch),
+    do: RitmicaWeb.GroupsLive.path(org, branch, %{}, :personal)
 
   def schedule_exceptions(org, branch, day, person) do
     params = %{"day" => day, "staff" => to_string(person)}
@@ -39,6 +42,7 @@ defmodule RitmicaWeb.JournalPaths do
           "network_return",
           "customer_history_return",
           "from_group",
+          "from_personal",
           "from_conversion",
           "conversion_branch",
           "connection",

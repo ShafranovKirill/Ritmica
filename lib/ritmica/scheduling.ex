@@ -505,6 +505,10 @@ defmodule Ritmica.Scheduling do
       from(s in Session,
         as: :session,
         where:
+          s.series_id in subquery(
+            from(series in Series, where: series.kind == :group, select: series.id)
+          ),
+        where:
           not exists(
             from(i in Ritmica.Payments.ShiftItem, where: i.session_id == parent_as(:session).id)
           ) and
@@ -534,11 +538,14 @@ defmodule Ritmica.Scheduling do
 
   def create_series(actor, org, branch_id, service_id, attrs)
       when is_integer(service_id) and is_map(attrs) do
-    Access.run(actor, org, :edit_groups, fn member ->
+    kind = Map.get(attrs, :kind, :group)
+
+    with_series_write(actor, org, kind, fn member ->
       with :ok <- manage_series(member),
            {:ok, branch} <- Scope.branch(member, org, branch_id),
+           :ok <- authorize_series_kind(branch, service_id, kind),
            {:ok, specs} <- weekly_specs(branch, attrs),
-           :ok <- authorize_group_time(member, specs),
+           :ok <- authorize_group_time(member, specs, kind),
            {:ok, series} <- save_series(branch, service_id, attrs),
            {:ok, sessions} <- insert_sessions(series, branch, specs),
            {:ok, _} <- Audit.record(actor, org, "class_series.created", series.id) do
@@ -547,15 +554,17 @@ defmodule Ritmica.Scheduling do
     end)
   end
 
-  def change_group_series(actor, org, branch_id, id, expected, operation)
+  def change_group_series(actor, org, branch_id, id, expected, operation, kind \\ :group)
       when is_integer(id) and is_binary(expected) do
-    Access.run_in_block(actor, org, :edit_groups, :group_classes, fn member ->
+    with_series_write(actor, org, kind, fn member ->
       with :ok <- manage_series(member),
            {:ok, %{schedule_mode: :pro} = branch} <- Scope.branch(member, org, branch_id),
            {:ok, series} <-
-             Access.found(Repo.get_by(Series, organization_id: org, branch_id: branch_id, id: id)),
+             Access.found(
+               Repo.get_by(Series, organization_id: org, branch_id: branch_id, id: id, kind: kind)
+             ),
            series <- Repo.one!(from(s in Series, where: s.id == ^series.id, lock: "FOR UPDATE")),
-           :ok <- authorize_group_change(member, operation),
+           :ok <- authorize_group_change(member, operation, kind),
            existing = Repo.all(from(s in Session, where: s.series_id == ^id, order_by: s.id)),
            breaks = group_series_breaks(id),
            :ok <- lock_series_performers(org, existing, breaks, operation),
@@ -576,9 +585,30 @@ defmodule Ritmica.Scheduling do
     end)
   end
 
-  defp authorize_group_change(_, :delete), do: :ok
+  defp with_series_write(actor, org, :personal, fun),
+    do: Access.run_locked(actor, org, :edit_schedule, "FOR SHARE", fun)
 
-  defp authorize_group_change(member, {:edit, service, %{sessions: specs}, key})
+  defp with_series_write(actor, org, :group, fun),
+    do: Access.run(actor, org, :edit_groups, fun)
+
+  defp with_series_write(_, _, _, _), do: {:error, :forbidden}
+
+  defp authorize_series_kind(%{schedule_mode: :pro}, service, kind) do
+    type = if kind == :personal, do: "individual", else: "group"
+
+    if Repo.exists?(
+         from(s in Ritmica.Catalog.Service, where: s.id == ^service and s.service_type == ^type)
+       ),
+       do: :ok,
+       else: {:error, :unavailable}
+  end
+
+  defp authorize_series_kind(_, _, :group), do: :ok
+  defp authorize_series_kind(_, _, _), do: {:error, :forbidden}
+
+  defp authorize_group_change(_, :delete, _), do: :ok
+
+  defp authorize_group_change(member, {:edit, service, %{sessions: specs}, key}, kind)
        when is_integer(service) and is_binary(key) and is_list(specs) do
     now = DateTime.utc_now()
 
@@ -586,11 +616,11 @@ defmodule Ritmica.Scheduling do
          %{starts_at: %DateTime{} = start} -> DateTime.after?(start, now)
          _ -> false
        end),
-       do: authorize_group_time(member, specs),
+       do: authorize_group_time(member, specs, kind),
        else: {:error, :invalid_sessions}
   end
 
-  defp authorize_group_change(_, _), do: {:error, :invalid_sessions}
+  defp authorize_group_change(_, _, _), do: {:error, :invalid_sessions}
 
   defp group_series_audit(:delete), do: "class_series.deleted"
   defp group_series_audit({:edit, _, _, _}), do: "class_series.updated"
@@ -705,7 +735,8 @@ defmodule Ritmica.Scheduling do
   defp apply_group_series(_, _, series, :delete), do: Repo.delete(series)
 
   defp apply_group_series(actor, branch, series, {:edit, service, attrs, key}) do
-    with {:ok, series} <- save_series_details(series, service, attrs, :update),
+    with :ok <- authorize_series_kind(branch, service, series.kind),
+         {:ok, series} <- save_series_details(series, service, attrs, :update),
          :ok <- link_group_breaks(actor, branch, series, attrs, key),
          {:ok, sessions} <- insert_sessions(series, branch, attrs.sessions) do
       {:ok, %{series: series, sessions: sessions}}
@@ -750,7 +781,8 @@ defmodule Ritmica.Scheduling do
   def add_sessions(actor, org, series_id, specs) when is_integer(series_id) do
     Access.run(actor, org, :edit_groups, fn member ->
       with :ok <- manage_series(member),
-           {:ok, series} <- Access.found(Repo.get_by(Series, organization_id: org, id: series_id)),
+           {:ok, series} <-
+             Access.found(Repo.get_by(Series, organization_id: org, id: series_id, kind: :group)),
            {:ok, branch} <- Scope.branch(member, org, series.branch_id),
            :ok <- lock_series(series),
            :ok <- authorize_group_time(member, specs),
@@ -765,7 +797,8 @@ defmodule Ritmica.Scheduling do
       when is_integer(series_id) and is_integer(performer_id) do
     Access.run(actor, org, :edit_groups, fn member ->
       with :ok <- manage_series(member),
-           {:ok, series} <- Access.found(Repo.get_by(Series, organization_id: org, id: series_id)),
+           {:ok, series} <-
+             Access.found(Repo.get_by(Series, organization_id: org, id: series_id, kind: :group)),
            {:ok, branch} <- Scope.branch(member, org, series.branch_id),
            :ok <- lock_series(series),
            {:ok, sessions} <- selected_sessions(series, branch, selection),
@@ -868,7 +901,12 @@ defmodule Ritmica.Scheduling do
   defp weekly_specs(_, _), do: {:error, :invalid_sessions}
 
   defp save_series(branch, service_id, attrs) do
-    series = %Series{organization_id: branch.organization_id, branch_id: branch.id}
+    series = %Series{
+      organization_id: branch.organization_id,
+      branch_id: branch.id,
+      kind: Map.get(attrs, :kind, :group)
+    }
+
     save_series_details(series, service_id, attrs, :insert)
   end
 
@@ -906,7 +944,7 @@ defmodule Ritmica.Scheduling do
         specs
       end
 
-    if Enum.all?(specs, &valid_spec?/1) do
+    if Enum.all?(specs, &(valid_spec?(&1) and (series.kind != :personal or &1.capacity == 1))) do
       Scope.lock_performers(series.organization_id, Enum.map(specs, & &1.performer_id), :write)
 
       offers =
@@ -995,15 +1033,18 @@ defmodule Ritmica.Scheduling do
   defp group_end(start, spec, offer),
     do: Calendar.utc(spec[:ends_at] || DateTime.add(start, offer.duration_minutes, :minute))
 
-  defp authorize_group_time(member, specs) when is_list(specs) do
+  defp authorize_group_time(member, specs, kind \\ :group)
+
+  defp authorize_group_time(member, specs, kind) when is_list(specs) do
     if Enum.any?(specs, &(is_map(&1) and Map.get(&1, :open_group_time) == true)) and
          not (Ritmica.Permissions.available?(member, :edit_schedule) and
-                Ritmica.Blocks.enabled?(member.organization_id, :group_classes)),
+                (kind == :personal ||
+                   Ritmica.Blocks.enabled?(member.organization_id, :group_classes))),
        do: {:error, :forbidden},
        else: :ok
   end
 
-  defp authorize_group_time(_, _), do: {:error, :invalid_sessions}
+  defp authorize_group_time(_, _, _), do: {:error, :invalid_sessions}
 
   defp group_fits?(branch, service, spec, {left, right} = span, windows, free) do
     Ritmica.Scheduling.Window.permits?(windows, service, spec.starts_at, span) and

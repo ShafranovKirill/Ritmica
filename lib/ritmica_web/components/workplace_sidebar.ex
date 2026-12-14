@@ -74,7 +74,10 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       |> assign(:calendar_date, calendar_date(assigns))
       |> assign(:choices, workspace_choices(assigns))
 
-    assigns = assign(assigns, :panel, panel_data(assigns))
+    assigns =
+      assigns
+      |> assign(:panel, panel_data(assigns))
+      |> assign(:schedule_group, pro_schedule_group(assigns))
 
     ~H"""
     <aside id="workplace-sidebar" phx-hook="WorkspaceSwitcher" class="work-sidebar" aria-label={gettext("Боковая панель")}
@@ -167,9 +170,16 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       <div class="work-sidebar-scroll">
       <p :if={@branch && !@network && @section == :branch_report && Ritmica.Permissions.available?(@organization, :journal)} class="work-hint">{gettext("Открыть расписание на дату")}</p>
       <ritmica-calendar :if={@branch && !@network && Ritmica.Permissions.available?(@organization, :journal)} data-journal={@calendar_path || journal(@organization, @branch)} data-day={@calendar_date} data-week-start={@week_start}></ritmica-calendar>
-      <RitmicaWeb.BranchPanelUI.navigation :if={@panel && @panel.prefs.enabled} panel={@panel} />
+      <RitmicaWeb.BranchPanelUI.navigation :if={@panel && @panel.prefs.enabled} panel={@panel}>
+        <:top :if={@schedule_group}>
+          <.schedule_group group={@schedule_group} current={@current} />
+        </:top>
+      </RitmicaWeb.BranchPanelUI.navigation>
       <nav :if={!@panel || !@panel.prefs.enabled} class="work-sidebar-nav" id="work-sidebar-nav" aria-label={gettext("Рабочие разделы")}>
-        <%= for {icon, title, links} <- @groups do %>
+        <%= for {icon, title, links} = group <- @groups do %>
+          <%= if group == @schedule_group do %>
+            <.schedule_group group={group} current={@current} />
+          <% else %>
             <div class={["work-nav-group", active?(links, @current) && "is-active"]}>
               <%= case links do %>
                 <% [{key, _name, target}] when key not in [:audit, :notifications, :publication, :bonuses, :loyalty, :branch_promotions, :passes, :certificates] -> %>
@@ -188,6 +198,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
                   </RitmicaWeb.Disclosure.section>
               <% end %>
             </div>
+          <% end %>
         <% end %>
       </nav>
       </div>
@@ -197,6 +208,50 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         role={if @organization, do: WorkplaceLayout.role_label(Ritmica.Permissions.profile(@organization), Map.get(@organization, :role_policies, %{})), else: if(@operator, do: WorkplaceLayout.role_label(:operator))}
         home={@home} />
     </aside>
+    """
+  end
+
+  defp pro_schedule_group(%{
+         organization: org,
+         branch: branch,
+         network: false,
+         operator: false,
+         groups: groups
+       })
+       when not is_nil(branch) do
+    if GroupsLive.pro_schedule?(org),
+      do: Enum.find(groups, fn {icon, _, _} -> icon == "calendar-days" end)
+  end
+
+  defp pro_schedule_group(_), do: nil
+
+  attr(:group, :any, required: true)
+  attr(:current, :any, required: true)
+
+  defp schedule_group(assigns) do
+    {icon, title, links} = assigns.group
+    primary = List.keyfind(links, :journal, 0)
+    assigns = assign(assigns, icon: icon, title: title, links: links, primary: primary)
+
+    ~H"""
+    <div id="work-nav-schedule" class={["work-nav-group", "work-nav-schedule", @primary && "has-primary", active?(@links, @current) && "is-active"]}>
+      <.link :if={@primary} navigate={elem(@primary, 2)} class="work-nav-item work-nav-schedule-link" data-tooltip={@title} aria-label={@title}
+        aria-current={if @current == :journal && length(@links) == 1, do: "page"}>
+        <.icon name={@icon} /><span class="work-nav-label">{@title}</span>
+      </.link>
+      <RitmicaWeb.Disclosure.section :if={!@primary || length(@links) > 1} open={active?(@links, @current)}
+        class="work-nav-disclosure" trigger_class="work-nav-item work-nav-schedule-toggle" role="group" aria-label={@title}>
+        <:title>
+          <span :if={@primary} class="work-sr-only">{gettext("Разделы расписания")}</span>
+          <.icon :if={!@primary} name={@icon} />
+          <span :if={!@primary} class="work-nav-label">{@title}</span>
+        </:title>
+        <div class="work-nav-children">
+          <.link :for={{key, label, target} <- @links} navigate={target} class="work-nav-item" data-schedule-section={key}
+            aria-current={if key == @current, do: "page"}>{label}</.link>
+        </div>
+      </RitmicaWeb.Disclosure.section>
+    </div>
     """
   end
 
@@ -524,20 +579,43 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     {analytics, payroll} = ReportWorkspace.navigation_sections(org)
     own_only = Ritmica.Permissions.own_only?(org)
 
+    pro_schedule = branch && GroupsLive.pro_schedule?(org)
+
+    work_schedule =
+      if branch && (org.role in [:owner, :admin] || own_only) do
+        [
+          {:work_schedule, gettext("График работы"),
+           "/admin/organizations/#{org.id}/branches/#{bid}/work-schedule"}
+        ]
+      else
+        []
+      end
+
+    schedule_links =
+      if pro_schedule do
+        groups =
+          if GroupsLive.enabled?(org) && GroupsLive.manager?(org),
+            do: [{:groups, gettext("Групповые занятия"), GroupsLive.path(org.id, bid)}],
+            else: []
+
+        [{:journal, gettext("Журнал записей"), journal(org, branch)}] ++
+          groups ++
+          [
+            {:personal_schedule, gettext("Персональные занятия"),
+             RitmicaWeb.JournalPaths.personal_path(org.id, bid)}
+          ] ++
+          work_schedule
+      else
+        [{:journal, journal_title, journal(org, branch)}]
+      end
+
     [
       {"credit-card", gettext("Касса и платежи"),
        if(org.role != :owner && RitmicaWeb.StoresLive.available?(org),
          do: [{:stores, gettext("Касса и платежи"), RitmicaWeb.StoresLive.path(org.id)}],
          else: []
        )},
-      {"calendar-days", journal_title, [{:journal, journal_title, journal(org, branch)}]},
-      {"users", gettext("Групповые занятия"),
-       if(
-         branch && GroupsLive.pro_schedule?(org) && GroupsLive.enabled?(org) &&
-           GroupsLive.manager?(org),
-         do: [{:groups, gettext("Групповые занятия"), GroupsLive.path(org.id, bid)}],
-         else: []
-       )},
+      {"calendar-days", journal_title, schedule_links},
       {"layout-dashboard", gettext("Обзор дня"),
        if(branch && DayOverviewLive.available?(org),
          do: [{:day_overview, gettext("Обзор дня"), DayOverviewLive.path(org.id, bid)}],
@@ -546,14 +624,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       {"book-user", gettext("Клиенты"),
        clients ++ growth_links(crm, org.id, bid) ++ notifications},
       {"clipboard-list", gettext("Услуги"), ServiceNavigation.links(org, branch)},
-      {"clock", gettext("График работы"),
-       if(branch && (org.role in [:owner, :admin] || own_only),
-         do: [
-           {:work_schedule, gettext("График работы"),
-            "/admin/organizations/#{org.id}/branches/#{bid}/work-schedule"}
-         ],
-         else: []
-       )},
+      {"clock", gettext("График работы"), if(pro_schedule, do: [], else: work_schedule)},
       {"gift", gettext("Лояльность"), loyalty_links(org, bid)},
       {"wallet", gettext("Финансы"),
        finance_links(FinanceLive.finance_sections(org), org.id, bid)},
@@ -566,7 +637,14 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     |> Enum.map(fn {icon, title, links} ->
       visible =
         Enum.reject(links, fn {key, _, _} ->
-          permission = %{journal: :journal, staff: :catalog, work_schedule: :schedule}[key]
+          permission =
+            %{
+              journal: :journal,
+              personal_schedule: :journal,
+              staff: :catalog,
+              work_schedule: :schedule
+            }[key]
+
           permission && not Ritmica.Permissions.available?(org, permission)
         end)
 

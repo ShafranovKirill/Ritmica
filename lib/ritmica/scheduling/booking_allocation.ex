@@ -121,7 +121,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
     end
   end
 
-  defp allocate(scope, branch, request, _customer_id, context) do
+  defp allocate(scope, branch, request, customer_id, context) do
     if Calendar.in_booking_window?(request.starts_at, branch, context.now) do
       offer_scope = if context[:classic], do: :classic, else: scope
 
@@ -131,19 +131,58 @@ defmodule Ritmica.Scheduling.BookingAllocation do
       offers = Enum.reject(offers, &(&1.service_type == "group"))
       ids = context.performers[request]
 
-      case offers do
-        [offer] when not is_nil(context.quoted) ->
-          if OfferQuote.matches?(context.quoted, offer, branch),
-            do: reserve_individual(scope, branch, request, context, offers, ids),
-            else: {:error, :offer_changed}
-
-        _ ->
-          reserve_individual(scope, branch, request, context, offers, ids)
+      case personal_slot(scope, branch, request, context, offers, ids, customer_id) do
+        {:ok, _} = success -> success
+        {:error, :offer_changed} = error -> error
+        _ -> regular_slot(scope, branch, request, context, offers, ids)
       end
     else
       {:error, :unavailable}
     end
   end
+
+  defp regular_slot(scope, branch, request, context, [offer] = offers, ids)
+       when not is_nil(context.quoted) do
+    if OfferQuote.matches?(context.quoted, offer, branch),
+      do: reserve_individual(scope, branch, request, context, offers, ids),
+      else: {:error, :offer_changed}
+  end
+
+  defp regular_slot(scope, branch, request, context, offers, ids),
+    do: reserve_individual(scope, branch, request, context, offers, ids)
+
+  defp personal_slot(scope, branch, request, context, offers, ids, customer_id)
+       when is_integer(customer_id) do
+    Enum.reduce_while(offers, {:error, :unavailable}, fn offer, unavailable ->
+      with true <- offer.performer_id in ids,
+           %Session{} = session <-
+             Ritmica.Scheduling.PersonalSlots.lock(branch, offer, request.starts_at) do
+        requested_terms =
+          request
+          |> Map.take([:duration_minutes, :buffer_after_minutes])
+          |> Enum.all?(fn {key, value} ->
+            value == Map.fetch!(Ritmica.Scheduling.PersonalSlots.terms(offer, session), key)
+          end)
+
+        result =
+          if requested_terms do
+            new_context = %{context | sessions: Map.put(context.sessions, session.id, session)}
+            allocate(scope, branch, %{session_id: session.id}, customer_id, new_context)
+          else
+            {:error, :unavailable}
+          end
+
+        case result do
+          {:error, :unavailable} -> {:cont, unavailable}
+          result -> {:halt, result}
+        end
+      else
+        _ -> {:cont, unavailable}
+      end
+    end)
+  end
+
+  defp personal_slot(_, _, _, _, _, _, _), do: {:error, :unavailable}
 
   defp reserve_individual(scope, branch, request, context, offers, ids) do
     Enum.reduce_while(offers, {:error, :unavailable}, fn offer, unavailable ->

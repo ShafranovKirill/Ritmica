@@ -619,6 +619,8 @@ defmodule Ritmica.Publication.PublishedForm do
   defp selected_session(org, %{"session_id" => id}) do
     Repo.one(
       from(s in Session,
+        join: series in Ritmica.Scheduling.Series,
+        on: series.id == s.series_id and series.kind == :group,
         where: s.organization_id == ^org and s.id == ^id,
         select: map(s, [:starts_at, :branch_id, :service_id, :performer_id])
       )
@@ -630,6 +632,8 @@ defmodule Ritmica.Publication.PublishedForm do
   defp session_match(org, %{"session_id" => id} = raw) do
     case Repo.one(
            from(s in Session,
+             join: series in Ritmica.Scheduling.Series,
+             on: series.id == s.series_id and series.kind == :group,
              where:
                s.organization_id == ^org and s.id == ^id and
                  is_nil(s.cancelled_at) and s.public_booking_mode == :online

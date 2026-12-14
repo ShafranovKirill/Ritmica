@@ -9,6 +9,7 @@ defmodule RitmicaWeb.GroupsLive.WeeklyList do
 
   embed_templates("weekly_list.html")
   embed_templates("schedules.html")
+  embed_templates("personal_cards.html")
 
   defp summarize(entries) do
     case entries do
@@ -23,6 +24,12 @@ defmodule RitmicaWeb.GroupsLive.WeeklyList do
     labels = ~w(Пн Вт Ср Чт Пт Сб Вс)
     days |> Enum.sort() |> Enum.map_join(", ", &Enum.at(labels, &1 - 1))
   end
+
+  defp payment_label(:paid), do: gettext("Оплачено")
+  defp payment_label(:partial), do: gettext("Частично оплачено")
+  defp payment_label(:unpaid), do: gettext("Не оплачено")
+  defp payment_label(:pending), do: gettext("Ожидает оплаты")
+  defp payment_label(:free), do: gettext("Без оплаты")
 
   defp schedule_actions do
     [
@@ -46,7 +53,7 @@ defmodule RitmicaWeb.GroupsLive.WeeklyList do
         do: %{"delete" => id, "day" => data.day},
         else: %{"schedule" => action, "source" => id, "day" => data.day}
 
-    GroupsLive.path(data.org.id, data.branch.id, params)
+    GroupsLive.schedule_path(data, params)
   end
 
   attr(:data, :map, required: true)

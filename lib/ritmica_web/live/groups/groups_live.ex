@@ -26,10 +26,24 @@ defmodule RitmicaWeb.GroupsLive do
       pro_schedule?(org) && enabled?(org) &&
         Ritmica.Scheduling.Windows.can_place_groups?(org)
 
-  def path(org, branch, params \\ %{}) do
-    base = "/admin/organizations/#{org}/branches/#{branch}/groups"
+  def personal?(org),
+    do: pro_schedule?(org) && Ritmica.Permissions.available?(org, :journal)
+
+  def available?(org, :personal), do: personal?(org)
+  def available?(org, :group), do: enabled?(org)
+
+  def can_schedule?(org, :personal),
+    do: personal?(org) && manager?(org) && Ritmica.Permissions.available?(org, :edit_schedule)
+
+  def can_schedule?(org, :group), do: can_schedule?(org)
+
+  def path(org, branch, params \\ %{}, kind \\ :group) do
+    suffix = if kind == :personal, do: "personal-schedule", else: "groups"
+    base = "/admin/organizations/#{org}/branches/#{branch}/#{suffix}"
     if map_size(params) == 0, do: base, else: base <> "?" <> URI.encode_query(params)
   end
+
+  def schedule_path(data, params \\ %{}), do: path(data.org.id, data.branch.id, params, data.kind)
 
   def windows_path(data) do
     params = %{"mode" => "windows", "window" => "1", "kind" => "group", "day" => data.day}
@@ -49,16 +63,20 @@ defmodule RitmicaWeb.GroupsLive do
     RitmicaWeb.JournalPaths.journal_path(data.org.id, data.branch.id, params)
   end
 
-  def session_path(org, branch, session, params \\ %{}),
-    do: path(org, branch, Map.put(params, "session", session))
+  def session_path(org, branch, session, params \\ %{}, kind \\ :group),
+    do: path(org, branch, Map.put(params, "session", session), kind)
 
-  def from_journal(org, branch, session, params),
+  def session_path_for(data, session, params \\ %{}),
+    do: session_path(data.org.id, data.branch.id, session, params, data.kind)
+
+  def from_journal(org, branch, session, params, kind \\ :group),
     do:
       session_path(
         org,
         branch,
         session,
-        Map.put(Map.take(params, @journal_params), "from", "journal")
+        Map.put(Map.take(params, @journal_params), "from", "journal"),
+        kind
       )
 
   def journal_path(data, params) do
@@ -97,9 +115,13 @@ defmodule RitmicaWeb.GroupsLive do
 
   defp focus_after_close(_), do: nil
 
-  defp schedule_title("copy"), do: gettext("Скопировать групповое расписание")
-  defp schedule_title("edit"), do: gettext("Редактировать групповое расписание")
-  defp schedule_title(_), do: gettext("Создать групповое расписание")
+  defp schedule_title("copy", :personal), do: gettext("Скопировать персональное расписание")
+  defp schedule_title("edit", :personal), do: gettext("Редактировать персональное расписание")
+  defp schedule_title(_, :personal), do: gettext("Создать персональное расписание")
+
+  defp schedule_title("copy", _), do: gettext("Скопировать групповое расписание")
+  defp schedule_title("edit", _), do: gettext("Редактировать групповое расписание")
+  defp schedule_title(_, _), do: gettext("Создать групповое расписание")
 
   defp protected_schedule_text(:series_public_booking_protected),
     do:
@@ -146,12 +168,12 @@ defmodule RitmicaWeb.GroupsLive do
     case socket.assigns.data do
       %{page: :create} = data ->
         cond do
-          can_schedule?(data.org) ->
+          can_schedule?(data.org, data.kind) ->
             date = parse_day(params["day"]) || data.today
 
             {:noreply,
              push_patch(socket,
-               to: path(data.org.id, data.branch.id, %{"day" => date, "schedule" => "1"}),
+               to: schedule_path(data, %{"day" => date, "schedule" => "1"}),
                replace: true
              )}
 
@@ -184,7 +206,7 @@ defmodule RitmicaWeb.GroupsLive do
          )
      )
      |> push_patch(
-       to: path(data.org.id, data.branch.id, %{"series" => series, "day" => day}),
+       to: schedule_path(data, %{"series" => series, "day" => day}),
        replace: true
      )}
   end
@@ -241,7 +263,7 @@ defmodule RitmicaWeb.GroupsLive do
            socket
        ) do
     with %{series: %{id: series}} <- source,
-         true <- id(raw) == series and can_schedule?(data.org),
+         true <- id(raw) == series and can_schedule?(data.org, data.kind),
          {:ok, _} <-
            Groups.delete(
              socket.assigns.actor,
@@ -249,11 +271,12 @@ defmodule RitmicaWeb.GroupsLive do
              data.branch.id,
              series,
              revision,
-             socket.assigns.schedule_key
+             socket.assigns.schedule_key,
+             data.kind
            ) do
       socket
       |> assign(next_notice: gettext("Расписание удалено."))
-      |> push_patch(to: path(data.org.id, data.branch.id, %{"day" => data.day}), replace: true)
+      |> push_patch(to: schedule_path(data, %{"day" => data.day}), replace: true)
     else
       {:error, protection}
       when protection in [:series_protected, :series_public_booking_protected] ->

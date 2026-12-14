@@ -1,7 +1,9 @@
 <div id={@id}>
   <p :if={!@catalog && @error} class="admin-error" role="alert">{@error}</p>
   <p :if={@catalog && @catalog.services == []} class="work-hint">
-    {gettext("Назначьте групповую услугу тренеру в этом филиале, чтобы создать расписание.")}
+    {if @kind == :personal,
+      do: gettext("Назначьте персональную услугу тренеру в этом филиале, чтобы создать расписание."),
+      else: gettext("Назначьте групповую услугу тренеру в этом филиале, чтобы создать расписание.")}
   </p>
   <form :if={@catalog && @catalog.services != []} id="group-series-form" phx-change="input" phx-submit="save" phx-target={@myself} class="admin-stack">
     <SaladUI.Card.card class="work-card admin-card admin-stack">
@@ -9,7 +11,7 @@
         <.field id="group-schedule-category" type="select" name="category" label={gettext("Категория")}
           options={[{gettext("Все категории"), ""} | options(available_categories(@catalog))]} value={@draft["category"]} />
         <div class="work-field">
-          <span>{gettext("Групповое направление")}</span>
+          <span>{if @kind == :personal, do: gettext("Персональная услуга"), else: gettext("Групповое направление")}</span>
           <% selected = chosen_service(@catalog, @draft) %>
           <RitmicaWeb.Disclosure.section id="group-schedule-service-choice" class="group-schedule-service-choice"
             trigger_class="work-filter-select-trigger">
@@ -56,15 +58,15 @@
           </span>
         </SaladUI.Button.button>
       </nav>
-      <div class="group-schedule-grid group-schedule-labels" aria-hidden="true">
+      <div class={["group-schedule-grid group-schedule-labels", @kind == :personal && "personal-schedule-grid"]} aria-hidden="true">
         <span>{gettext("Тип")}</span>
         <span>{gettext("Начало и конец")}</span>
         <span>{gettext("Зал / кабинет")}</span>
-        <span>{gettext("Места")}</span>
+        <span :if={@kind != :personal}>{gettext("Места")}</span>
         <span>{gettext("Исполнитель")}</span>
         <span>{gettext("Действия")}</span>
       </div>
-      <div :for={{key, row} <- ordered_rows(@rows, @weekday)} id={"group-schedule-row-#{key}"} class="group-schedule-grid group-schedule-row">
+      <div :for={{key, row} <- ordered_rows(@rows, @weekday)} id={"group-schedule-row-#{key}"} class={["group-schedule-grid group-schedule-row", @kind == :personal && "personal-schedule-grid"]}>
         <% prefix = "rows[#{key}]" %>
         <.field id={"group-kind-#{key}"} type="select" name={prefix <> "[kind]"} label={gettext("Тип")}
           value={row["kind"]} options={kind_options(@org)} />
@@ -76,9 +78,9 @@
         <.field :if={row["kind"] != "break"} id={"group-room-#{key}"} name={prefix <> "[room]"} label={gettext("Зал / кабинет")}
           value={row["room"]} maxlength="160" />
         <span :if={row["kind"] == "break"} aria-hidden="true"></span>
-        <.field :if={row["kind"] != "break"} id={"group-capacity-#{key}"} name={prefix <> "[capacity]"} type="number" label={gettext("Места")}
+        <.field :if={row["kind"] != "break" && @kind != :personal} id={"group-capacity-#{key}"} name={prefix <> "[capacity]"} type="number" label={gettext("Места")}
           value={row["capacity"]} min="1" />
-        <span :if={row["kind"] == "break"} aria-hidden="true"></span>
+        <span :if={row["kind"] == "break" && @kind != :personal} aria-hidden="true"></span>
         <div class="group-schedule-trainer">
           <.field id={"group-trainer-#{key}"} type="select" name={prefix <> "[trainer]"} label={gettext("Исполнитель")}
             value={row["trainer"]} options={[{gettext("Выберите"), ""} | options(row_trainers(@catalog, @draft, row))]} />
@@ -115,11 +117,13 @@
         </span>
       </SaladUI.Label.label>
     </SaladUI.Card.card>
-    <SaladUI.Card.card :if={Permissions.available?(@org, :book)} class="work-card admin-card admin-stack">
+    <SaladUI.Card.card :if={customer_access?(@org)} class="work-card admin-card admin-stack">
       <div class="group-schedule-toolbar">
         <div>
-          <h3>{gettext("Клиенты")}</h3>
-          <p class="work-hint">{gettext("Выбранные клиенты будут записаны на все занятия.")}</p>
+          <h3>{if @kind == :personal, do: gettext("Клиент"), else: gettext("Клиенты")}</h3>
+          <p class="work-hint">
+            {if @kind == :personal, do: gettext("Можно выбрать одного клиента на все занятия или оставить занятия свободными."), else: gettext("Выбранные клиенты будут записаны на все занятия.")}
+          </p>
         </div>
         <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
           phx-click="customer-search" phx-target={@myself} aria-controls="group-schedule-customer-search"
@@ -133,7 +137,7 @@
         <div class="admin-actions">
           <SaladUI.Button.button :for={customer <- @matches} type="button" variant="outline"
             phx-click="customer-add" phx-value-id={customer.id} phx-target={@myself}
-            disabled={Enum.any?(@customers, &(&1.id == customer.id))}
+            disabled={(@kind == :personal && @customers != []) || Enum.any?(@customers, &(&1.id == customer.id))}
             class="work-button work-outline">
             {customer.name}<span :if={Map.get(customer, :phone)}> · {Map.get(customer, :phone)}</span>
           </SaladUI.Button.button>

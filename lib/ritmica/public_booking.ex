@@ -610,7 +610,13 @@ defmodule Ritmica.PublicBooking do
       import Ecto.Query
 
       sessions =
-        Repo.all(from(s in ClassSession, where: s.organization_id == ^org.id and s.id in ^ids))
+        Repo.all(
+          from(s in ClassSession,
+            join: series in Ritmica.Scheduling.Series,
+            on: series.id == s.series_id and series.kind == :group,
+            where: s.organization_id == ^org.id and s.id in ^ids
+          )
+        )
 
       by_id = Map.new(sessions, &{&1.id, &1})
 
@@ -647,7 +653,26 @@ defmodule Ritmica.PublicBooking do
     end
   end
 
-  defp group_selections(_, _, items), do: {:ok, items}
+  defp group_selections(org, _, items) do
+    import Ecto.Query
+    ids = items |> Enum.map(& &1[:session_id]) |> Enum.reject(&is_nil/1) |> Enum.uniq()
+
+    if ids == [] do
+      {:ok, items}
+    else
+      count =
+        Repo.aggregate(
+          from(s in ClassSession,
+            join: series in Ritmica.Scheduling.Series,
+            on: series.id == s.series_id and series.kind == :group,
+            where: s.organization_id == ^org.id and s.id in ^ids
+          ),
+          :count
+        )
+
+      if count == length(ids), do: {:ok, items}, else: {:error, :invalid_selection}
+    end
+  end
 
   defp valid_reschedule(org, %{"form_type" => "custom"} = content, [%{session_id: _}] = items) do
     with true <- ConditionalPaths.group?(content),
@@ -659,7 +684,10 @@ defmodule Ritmica.PublicBooking do
     end
   end
 
-  defp valid_reschedule(org, content, items), do: individual_requests(org, content, items)
+  defp valid_reschedule(org, content, items) do
+    with {:ok, _} <- group_selections(org, content, items),
+         do: individual_requests(org, content, items)
+  end
 
   defp individual_requests(org, content, requests) do
     if IndividualScenario.active(content) && Enum.any?(requests, &Map.has_key?(&1, :service_id)) do

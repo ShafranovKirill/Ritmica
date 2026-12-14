@@ -14,7 +14,13 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
       {:ok, %{account_id: ^actor}} ->
         params = Map.put(params, "schedule_filters", socket.assigns[:schedule_filters] || %{})
 
-        case load(actor, params) do
+        kind =
+          if socket.assigns[:live_action] == :personal_schedule ||
+               match?(%{kind: :personal}, socket.assigns[:data]),
+             do: :personal,
+             else: :group
+
+        case load(actor, params, kind) do
           {:ok, data} -> assign(socket, data: data)
           {:error, reason} -> assign(socket, data: nil, notice: message(reason))
         end
@@ -27,13 +33,13 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
       assign(socket, data: nil, notice: gettext("Не удалось загрузить занятия."))
   end
 
-  defp load(actor, params) do
+  defp load(actor, params, kind) do
     org_id = id(params["org"])
     branch_id = id(params["branch"])
 
     with {:ok, orgs} <- Organizations.list_for_account(actor),
-         %{enabled_blocks: blocks} = org <- Enum.find(orgs, &(&1.id == org_id)),
-         true <- :group_classes in blocks,
+         %{} = org <- Enum.find(orgs, &(&1.id == org_id)),
+         true <- GroupsLive.available?(org, kind),
          {:ok, branches} <- Organizations.list_branches(actor, org_id),
          %{} = branch <- Enum.find(branches, &(&1.id == branch_id)) do
       today = branch.time_zone |> DateTime.now!() |> DateTime.to_date()
@@ -41,6 +47,7 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
 
       data = %{
         org: org,
+        kind: kind,
         branch: branch,
         branches: branches,
         today: today,
@@ -53,13 +60,15 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
     end
   end
 
-  def creation(actor, org, branch) do
-    with true <- GroupsLive.can_schedule?(org),
+  def creation(actor, org, branch, kind \\ :group) do
+    with true <- GroupsLive.can_schedule?(org, kind),
          {:ok, catalog} <- catalog(actor, %{org: org, branch: branch}),
          {:ok, categories} <- Catalog.branch_categories(actor, org.id, branch.id) do
+      service_type = if kind == :personal, do: "individual", else: "group"
+
       services =
         for service <- catalog.services,
-            service.service_type == "group",
+            service.service_type == service_type,
             do: Map.take(service, [:id, :category_id, :name, :duration_minutes, :capacity])
 
       {:ok, %{catalog | services: services} |> Map.put(:categories, categories)}
@@ -71,7 +80,8 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
 
   defp load_page(actor, data, %{"session" => raw} = params) do
     with session_id when is_integer(session_id) <- id(raw),
-         {:ok, details} <- Groups.session(actor, data.org.id, data.branch.id, session_id),
+         {:ok, details} <-
+           Groups.session(actor, data.org.id, data.branch.id, session_id, data.kind),
          {:ok, notes} <- session_notes(actor, data.org, session_id) do
       operation = operation(actor, data.org.id, session_id, id(params["operation"]))
 
@@ -88,7 +98,7 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
       case params do
         %{"series" => raw} ->
           with series when is_integer(series) <- id(raw),
-               {:ok, details} <- Groups.series(actor, org.id, branch.id, series),
+               {:ok, details} <- Groups.series(actor, org.id, branch.id, series, data.kind),
                {:ok, lists} <- catalog(actor, data) do
             {:ok, Map.merge(data, Map.merge(lists, %{page: :series, details: details}))}
           else
@@ -103,8 +113,14 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
         _ ->
           if GroupsLive.pro_schedule?(org) do
             with {:ok, schedules} <-
-                   Groups.schedules(actor, org.id, branch.id, params["schedule_filters"]) do
-              source = schedule_source(actor, org, branch, params)
+                   Groups.schedules(
+                     actor,
+                     org.id,
+                     branch.id,
+                     params["schedule_filters"],
+                     data.kind
+                   ) do
+              source = schedule_source(actor, org, branch, params, data.kind)
 
               {:ok,
                Map.merge(data, %{page: :list, schedules: schedules, schedule_source: source})}
@@ -119,21 +135,21 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
     end
   end
 
-  defp schedule_source(actor, org, branch, %{"schedule" => action, "source" => raw})
+  defp schedule_source(actor, org, branch, %{"schedule" => action, "source" => raw}, kind)
        when action in ["copy", "edit"] do
-    with true <- GroupsLive.can_schedule?(org),
+    with true <- GroupsLive.can_schedule?(org, kind),
          source when is_integer(source) <- id(raw),
-         {:ok, details} <- Groups.series(actor, org.id, branch.id, source) do
+         {:ok, details} <- Groups.series(actor, org.id, branch.id, source, kind) do
       details
     else
       _ -> nil
     end
   end
 
-  defp schedule_source(actor, org, branch, %{"delete" => source}),
-    do: schedule_source(actor, org, branch, %{"schedule" => "edit", "source" => source})
+  defp schedule_source(actor, org, branch, %{"delete" => source}, kind),
+    do: schedule_source(actor, org, branch, %{"schedule" => "edit", "source" => source}, kind)
 
-  defp schedule_source(_, _, _, _), do: nil
+  defp schedule_source(_, _, _, _, _), do: nil
 
   defp session_notes(actor, org, id) do
     if Ritmica.Permissions.available?(org, :notes),
@@ -229,6 +245,11 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
   def message(%Ecto.Changeset{}), do: gettext("Проверьте заполнение полей.")
   def message(_), do: gettext("Не удалось выполнить действие. Проверьте данные и повторите.")
 
-  def in_groups(data, actor, fun, lock \\ "FOR SHARE"),
+  def in_groups(data, actor, fun, lock \\ "FOR SHARE")
+
+  def in_groups(%{kind: :personal} = data, actor, fun, lock),
+    do: Access.run_locked(actor, data.org.id, :journal, lock, fn _ -> fun.() end)
+
+  def in_groups(data, actor, fun, lock),
     do: Access.run_in_block(actor, data.org.id, :member, :group_classes, fn _ -> fun.() end, lock)
 end

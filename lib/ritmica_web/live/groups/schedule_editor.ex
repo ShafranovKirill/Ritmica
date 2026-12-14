@@ -4,7 +4,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
   use Phoenix.LiveComponent
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1, options: 1]
-  import RitmicaWeb.GroupsLive.Workspace, only: [creation: 3, error_text: 2, trainers: 2]
+  import RitmicaWeb.GroupsLive.Workspace, only: [creation: 4, error_text: 2, trainers: 2]
 
   alias Ritmica.{Customers, Organizations, Permissions, Workplace}
   alias RitmicaWeb.GroupsLive
@@ -35,7 +35,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
          weekdays: Enum.with_index(@weekdays, 1),
          weekday: weekday,
          matches: [],
-         customers: [],
+         customers: copy_customers(assigns),
          booking_search: false,
          comment: draft["comment"] != "",
          error: nil,
@@ -45,6 +45,28 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
        )}
     end
   end
+
+  defp copy_customers(%{kind: :personal, action: "copy", source: %{dates: dates}} = assigns) do
+    with true <- customer_access?(assigns.org),
+         [%{guest: %{customer_id: id, confirmed?: true}} | _] <- dates,
+         true <-
+           Enum.all?(dates, fn row ->
+             match?(
+               %{session: %{cancelled_at: nil}, guest: %{customer_id: ^id, confirmed?: true}},
+               row
+             )
+           end),
+         {:ok, customer} <- Customers.get(assigns.actor, assigns.org.id, id) do
+      [customer]
+    else
+      _ -> []
+    end
+  end
+
+  defp copy_customers(_), do: []
+
+  defp customer_access?(org),
+    do: Permissions.available?(org, :customers) && Permissions.available?(org, :book)
 
   defp defaults(
          %{source: %{series: series, dates: dates} = source, action: action} = assigns,
@@ -166,8 +188,8 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
     }
   end
 
-  defp load_catalog(%{actor: actor, org: org, branch: branch}) do
-    case creation(actor, org, branch) do
+  defp load_catalog(%{actor: actor, org: org, branch: branch} = assigns) do
+    case creation(actor, org, branch, Map.get(assigns, :kind, :group)) do
       {:ok, catalog} -> catalog
       _ -> nil
     end
@@ -184,7 +206,23 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
   def handle_event(event, params, socket) do
     case current_org(socket.assigns) do
       {:ok, org} ->
-        command(event, params, assign(socket, org: org))
+        socket = assign(socket, org: org)
+
+        if customer_access?(org) do
+          command(event, params, socket)
+        else
+          selected? = socket.assigns.customers != []
+          socket = assign(socket, customers: [], matches: [])
+
+          if selected? && event == "save",
+            do:
+              {:noreply,
+               assign(socket,
+                 error:
+                   gettext("Доступ к клиенту изменился. Проверьте расписание перед сохранением.")
+               )},
+            else: command(event, params, socket)
+        end
 
       _ ->
         {:noreply,
@@ -202,7 +240,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
            Workplace.authenticate(a.work_token, "staff"),
          {:ok, orgs} <- Organizations.list_for_account(a.actor),
          %{} = org <- Enum.find(orgs, &(&1.id == a.org.id)),
-         true <- GroupsLive.can_schedule?(org) do
+         true <- GroupsLive.can_schedule?(org, Map.get(a, :kind, :group)) do
       {:ok, org}
     else
       _ -> {:error, :forbidden}
@@ -273,9 +311,10 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
     a = socket.assigns
     customer = Enum.find(a.matches, &(&1.id == id(raw)))
 
-    if customer && length(a.customers) < 30 && !Enum.any?(a.customers, &(&1.id == customer.id)),
-      do: {:noreply, assign(socket, customers: a.customers ++ [customer])},
-      else: {:noreply, socket}
+    if customer && length(a.customers) < if(a[:kind] == :personal, do: 1, else: 30) &&
+         !Enum.any?(a.customers, &(&1.id == customer.id)),
+       do: {:noreply, assign(socket, customers: a.customers ++ [customer])},
+       else: {:noreply, socket}
   end
 
   defp command("customer-remove", %{"id" => raw}, socket),
@@ -306,11 +345,12 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
     socket = update_draft(socket, params)
     a = socket.assigns
 
-    with {:ok, catalog} <- creation(a.actor, a.org, a.branch),
+    with {:ok, catalog} <- creation(a.actor, a.org, a.branch, Map.get(a, :kind, :group)),
          %{id: service} = chosen <- chosen_service(catalog, a.draft),
          {:ok, sessions, breaks} <- occurrences(a, catalog, service),
          attrs = %{
            name: chosen.name,
+           kind: Map.get(a, :kind, :group),
            comment: if(a.comment, do: String.trim(a.draft["comment"])),
            sessions: sessions,
            breaks: breaks,
@@ -505,7 +545,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
     a = socket.assigns
     query = String.trim(a.draft["customer_query"])
 
-    if Permissions.available?(a.org, :book) and String.length(query) in 2..100 do
+    if customer_access?(a.org) && String.length(query) in 2..100 do
       key = if Regex.match?(~r/^\+?[0-9 ()-]+$/, query), do: :phone, else: :name
 
       case Customers.search(a.actor, a.org.id, a.branch.id, {key, query}, 15) do
@@ -521,7 +561,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
     with {:ok, first} <- Date.from_iso8601(a.draft["first"]),
          {:ok, last} <- Date.from_iso8601(a.draft["last"]),
          true <- Date.diff(last, first) in 0..365,
-         {:ok, rules} <- validate_rows(a.rows, catalog, service, length(a.customers)),
+         {:ok, rules} <- validate_rows(a.rows, catalog, service, length(a.customers), a[:kind]),
          :ok <- check_weekdays(a.rows, first, last),
          dates = Enum.reject(Date.range(first, last), &(&1 in a.exclusions)),
          pairs =
@@ -573,7 +613,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
     end
   end
 
-  defp validate_rows(rows, catalog, service, guests) do
+  defp validate_rows(rows, catalog, service, guests, kind) do
     group_trainers = MapSet.new(trainers(catalog, service), & &1.id)
     active = MapSet.new(catalog.people, & &1.id)
 
@@ -598,7 +638,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
             do: {:cont, {:ok, [{:break, base} | acc]}},
             else: {:halt, {:error, :rows}}
         else
-          case id(row["capacity"]) do
+          case if(kind == :personal, do: 1, else: id(row["capacity"])) do
             capacity when capacity in 1..2_147_483_647 and capacity >= guests ->
               if MapSet.member?(group_trainers, base.performer_id) do
                 room = String.trim(row["room"])
@@ -668,10 +708,14 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
       )
 
   defp show_error(socket, reason) do
+    personal? = socket.assigns[:kind] == :personal
+
     message =
       case reason do
         nil ->
-          gettext("Выберите групповую услугу.")
+          if personal?,
+            do: gettext("Выберите персональную услугу."),
+            else: gettext("Выберите групповую услугу.")
 
         {:error, :rows} ->
           gettext("Проверьте исполнителей и время начала и окончания в каждой строке.")
@@ -687,9 +731,13 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
           )
 
         {:error, :capacity} ->
-          gettext(
-            "Укажите положительную вместимость. Мест должно хватать на всех выбранных клиентов."
-          )
+          if personal? do
+            gettext("На каждое занятие можно записать одного клиента.")
+          else
+            gettext(
+              "Укажите положительную вместимость. Мест должно хватать на всех выбранных клиентов."
+            )
+          end
 
         {:error, {:weekdays, missing}} ->
           days = Enum.map_join(missing, ", ", &Enum.at(@weekdays, &1 - 1))
@@ -709,9 +757,15 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
           gettext("Укажите будущее время. Прошедшая дата: %{date}.", date: day)
 
         {:error, {:participants, _}} ->
-          gettext(
-            "Не удалось записать клиентов на все даты. Измените состав или создайте расписание без участников."
-          )
+          if personal? do
+            gettext(
+              "Не удалось записать клиента на все даты. Выберите другого клиента или оставьте занятия свободными."
+            )
+          else
+            gettext(
+              "Не удалось записать клиентов на все даты. Измените состав или создайте расписание без участников."
+            )
+          end
 
         {:error, failure} ->
           error_text(failure, socket.assigns.branch)

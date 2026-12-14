@@ -81,7 +81,7 @@ export const journalCalendar = {
         const interval = freeWindowAt(this.data, selection.staff_id, selection.starts);
         this.remember(interval ? `journal-slot-${selection.staff_id}-${interval.start}` :
           document.getElementById("journal-actions") ? "journal-actions" : "journal-new-booking");
-        if (selection.kind === "group-schedule") {
+        if (["group-schedule", "personal-schedule"].includes(selection.kind)) {
           const opener = interval && document.getElementById(`journal-slot-${selection.staff_id}-${interval.start}`);
           if (opener) {
             opener.dataset.groupScheduleOpener = "true";

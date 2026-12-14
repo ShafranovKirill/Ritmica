@@ -25,9 +25,10 @@
     </section>
   </div>
   <SaladUI.Card.card :if={@data.schedules == []} class="work-card work-empty">
-    {if map_size(@filters) == 0, do: gettext("Групповых расписаний пока нет."), else: gettext("Расписания по этому запросу не найдены.")}
+    {if map_size(@filters) == 0, do: if(@data.kind == :personal, do: gettext("Персональных расписаний пока нет."), else: gettext("Групповых расписаний пока нет.")), else: gettext("Расписания по этому запросу не найдены.")}
   </SaladUI.Card.card>
-  <SaladUI.Card.card :if={@data.schedules != []} class="work-card admin-card">
+  <.personal_cards :if={@data.kind == :personal && @data.schedules != []} data={@data} />
+  <SaladUI.Card.card :if={@data.kind == :group && @data.schedules != []} class="work-card admin-card">
     <.live_component :let={rows} module={RitmicaWeb.TableCollection} id="group-schedule-list" rows={@data.schedules} orders={[]}>
       <RitmicaWeb.DataTable.table class="work-table group-table group-schedule-table">
         <SaladUI.Table.table_header>

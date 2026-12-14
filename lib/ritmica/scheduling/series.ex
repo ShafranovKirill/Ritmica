@@ -6,6 +6,7 @@ defmodule Ritmica.Scheduling.Series do
     field(:branch_id, :id)
     field(:service_id, :id)
     field(:name, :string)
+    field(:kind, Ecto.Enum, values: [:group, :personal], default: :group)
     field(:comment, :string)
     timestamps(type: :utc_datetime_usec)
   end

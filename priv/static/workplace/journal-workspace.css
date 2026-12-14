@@ -387,3 +387,5 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 #journal-date-calendar {position-anchor:--journal-date; --journal-action-menu-width:18rem; padding:.75rem}
 
 #journal-waitlist-dialog { width:min(65rem,calc(100vw - 2rem)); }
+
+.journal-personal-title { font-size: .96rem; font-weight: 650; margin: 0 .45rem; }

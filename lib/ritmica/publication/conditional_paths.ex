@@ -154,7 +154,8 @@ defmodule Ritmica.Publication.ConditionalPaths do
       from(s in Session,
         as: :session,
         where:
-          s.organization_id == ^org and s.branch_id == ^branch.id and
+          s.series_id in subquery(group_series_ids()) and s.organization_id == ^org and
+            s.branch_id == ^branch.id and
             s.starts_at >= ^left and s.starts_at < ^right and is_nil(s.cancelled_at) and
             s.public_booking_mode in ^modes and
             not exists(
@@ -217,7 +218,8 @@ defmodule Ritmica.Publication.ConditionalPaths do
               from(s in Session,
                 as: :session,
                 where:
-                  s.organization_id == ^org and s.branch_id in ^branches and
+                  s.series_id in subquery(group_series_ids()) and s.organization_id == ^org and
+                    s.branch_id in ^branches and
                     s.starts_at >= ^now and is_nil(s.cancelled_at) and
                     s.public_booking_mode in ^modes and
                     not exists(
@@ -237,4 +239,7 @@ defmodule Ritmica.Publication.ConditionalPaths do
         []
     end
   end
+
+  defp group_series_ids,
+    do: from(s in Ritmica.Scheduling.Series, where: s.kind == :group, select: s.id)
 end
