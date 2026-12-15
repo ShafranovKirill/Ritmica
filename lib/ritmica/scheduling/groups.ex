@@ -297,9 +297,21 @@ defmodule Ritmica.Scheduling.Groups do
     end)
   end
 
-  def change_session(actor, org, branch_id, id, start, capacity, expected, kind \\ :group)
+  def change_session(
+        actor,
+        org,
+        branch_id,
+        id,
+        start,
+        capacity,
+        expected,
+        kind \\ :group,
+        edits \\ %{}
+      )
+
+  def change_session(actor, org, branch_id, id, start, capacity, expected, kind, edits)
       when is_struct(start, DateTime) and capacity in 1..2_147_483_647 and
-             (kind == :group or (kind == :personal and capacity == 1)) do
+             (kind == :group or (kind == :personal and capacity == 1)) and is_map(edits) do
     change_session_access(actor, org, kind, fn member ->
       with :ok <- manager(member),
            {:ok, branch} <- change_session_branch(member, org, branch_id, kind),
@@ -325,20 +337,9 @@ defmodule Ritmica.Scheduling.Groups do
            true <-
              session_revision(session, rows) == expected and
                Enum.sum_by(rows, & &1.seats) <= capacity,
-           :ok <- move_session_time(actor, branch, member, session, rows, start),
-           {:ok, updated} <-
-             Repo.update(
-               Ecto.Changeset.change(session,
-                 capacity: capacity,
-                 starts_at: start,
-                 ends_at:
-                   DateTime.add(
-                     start,
-                     DateTime.diff(session.ends_at, session.starts_at, :microsecond),
-                     :microsecond
-                   )
-               )
-             ),
+           {:ok, changes} <- session_changes(session, start, capacity, edits),
+           :ok <- move_session_time(actor, branch, member, session, rows, changes),
+           {:ok, updated} <- Repo.update(Ecto.Changeset.change(session, changes)),
            {:ok, _} <- Ritmica.Audit.record(actor, org, "class_session.changed", id, branch_id) do
         {:ok, updated}
       else
@@ -347,6 +348,8 @@ defmodule Ritmica.Scheduling.Groups do
       end
     end)
   end
+
+  def change_session(_, _, _, _, _, _, _, _, _), do: {:error, :invalid_sessions}
 
   defp change_session_branch(member, org, branch, :group), do: Scope.branch(member, org, branch)
 
@@ -362,17 +365,46 @@ defmodule Ritmica.Scheduling.Groups do
   def session_revision(session, rows),
     do: {session.updated_at, Enum.map(rows, &{&1.id, &1.revision})}
 
-  defp move_session_time(_actor, _branch, _member, %{starts_at: start}, _rows, start), do: :ok
-
-  defp move_session_time(actor, branch, member, session, rows, start) do
-    alias Ritmica.Scheduling.{Event, Occupancy, Projection}
-
+  defp session_changes(session, start, capacity, edits) do
     finish =
-      DateTime.add(
-        start,
-        DateTime.diff(session.ends_at, session.starts_at, :microsecond),
-        :microsecond
-      )
+      Map.get_lazy(edits, :ends_at, fn ->
+        DateTime.add(
+          start,
+          DateTime.diff(session.ends_at, session.starts_at, :microsecond),
+          :microsecond
+        )
+      end)
+
+    changes = %{
+      capacity: capacity,
+      starts_at: start,
+      ends_at: finish,
+      room: Map.get(edits, :room, session.room)
+    }
+
+    if is_struct(finish, DateTime) and
+         Scheduling.valid_session_spec?(Map.put(changes, :performer_id, session.performer_id)) do
+      {:ok, %{changes | starts_at: Calendar.utc(start), ends_at: Calendar.utc(finish)}}
+    else
+      {:error, :invalid_sessions}
+    end
+  end
+
+  defp move_session_time(
+         _actor,
+         _branch,
+         _member,
+         %{starts_at: start, ends_at: finish},
+         _rows,
+         %{starts_at: start, ends_at: finish}
+       ),
+       do: :ok
+
+  defp move_session_time(actor, branch, member, session, rows, %{
+         starts_at: start,
+         ends_at: finish
+       }) do
+    alias Ritmica.Scheduling.{Event, Occupancy, Projection}
 
     {left, right} = span = Calendar.occupied_span(start, finish, session)
     old = Repo.get!(Occupancy, session.occupancy_id)

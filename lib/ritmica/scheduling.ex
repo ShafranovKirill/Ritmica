@@ -1232,7 +1232,10 @@ defmodule Ritmica.Scheduling do
         specs
       end
 
-    if Enum.all?(specs, &(valid_spec?(&1) and (series.kind != :personal or &1.capacity == 1))) do
+    if Enum.all?(
+         specs,
+         &(valid_session_spec?(&1) and (series.kind != :personal or &1.capacity == 1))
+       ) do
       Scope.lock_performers(series.organization_id, Enum.map(specs, & &1.performer_id), :write)
 
       offers =
@@ -1309,7 +1312,8 @@ defmodule Ritmica.Scheduling do
 
   defp insert_sessions(_, _, _, _), do: {:error, :invalid_sessions}
 
-  defp valid_spec?(%{starts_at: %DateTime{} = start, performer_id: p, capacity: c} = spec) do
+  @doc false
+  def valid_session_spec?(%{starts_at: %DateTime{} = start, performer_id: p, capacity: c} = spec) do
     valid_end? =
       case spec[:ends_at] do
         nil -> true
@@ -1324,7 +1328,7 @@ defmodule Ritmica.Scheduling do
       (is_nil(room) or (is_binary(room) and String.length(room) <= 160))
   end
 
-  defp valid_spec?(_), do: false
+  def valid_session_spec?(_), do: false
 
   defp group_end(start, spec, offer),
     do: Calendar.utc(spec[:ends_at] || DateTime.add(start, offer.duration_minutes, :minute))
