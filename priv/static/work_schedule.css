@@ -130,6 +130,9 @@
 .work-schedule-pro .is-weekend {background:color-mix(in srgb, var(--surface), var(--hover) 65%)}
 .work-schedule-pro td {min-width:5.6rem; height:3.55rem}
 .work-schedule-week.work-schedule-pro td {width:calc((100% - var(--schedule-person-width) - var(--schedule-total-width)) / 7)}
+@media (min-width:761px) {
+  .work-schedule-table-wrap:has(.work-schedule-week.work-schedule-pro) {scrollbar-gutter:stable}
+}
 .schedule-plan-day {padding:.16rem; min-height:3.4rem}
 .work-schedule-pro .schedule-plan-day button, .schedule-plan-preview {
   display:grid; align-content:center; gap:.15rem; min-height:3.1rem; height:auto; border-radius:.4rem; padding:.15rem .25rem;
@@ -143,14 +146,13 @@
 .work-schedule-pro .work-schedule-shift-mark {justify-self:center; padding:0; background:none; color:inherit; font-size:.72rem}
 .schedule-plan-empty-label {font-size:.77rem; color:var(--muted)}
 .schedule-exception-link {display:inline-block; padding:.12rem; font-size:.7rem}
-.work-schedule-table-wrap[data-mode=actual] .work-schedule-pro td:not(.work-schedule-person-total) {min-width:7rem}
 .schedule-actual-day {display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:.25rem; padding:.3rem; font-size:.72rem}
 .work-schedule-table-wrap[data-mode=actual] td {vertical-align:top}
 .schedule-actual-shift {display:flex; align-items:baseline; gap:.25rem; flex-wrap:wrap; color:var(--muted); font-variant-numeric:tabular-nums}
 .schedule-actual-shift small {font-size:inherit}
 .schedule-actual-day :is(.schedule-actual-interval,.schedule-day-booking) {
   display:grid; align-content:center; width:100%; min-width:0; min-height:2.45rem; box-sizing:border-box;
-  padding:.2rem .38rem; border:1px solid var(--border); border-radius:.4rem;
+  padding:.2rem; border:1px solid var(--border); border-radius:.4rem;
   box-shadow:none; font:inherit; font-variant-numeric:tabular-nums; line-height:1.15; white-space:nowrap;
 }
 .schedule-actual-interval[data-kind=booked], .schedule-legend [data-kind=booked] {background:var(--hover); color:var(--ink)}
@@ -281,15 +283,15 @@
 .schedule-controls-plan .schedule-switch .work-button {min-height:1.65rem; padding:.19rem .45rem; white-space:nowrap}
 .schedule-controls-plan .schedule-switch {gap:.1rem; padding:.12rem; border-radius:.4rem}
 .schedule-controls-plan + .schedule-legend {margin-bottom:.4rem}
-.work-schedule-table-wrap[data-mode=plan] .work-schedule-pro thead tr:first-child th {height:1.65rem}
-.work-schedule-table-wrap[data-mode=plan] .work-schedule-pro thead tr:nth-child(2) th {top:1.65rem; height:2.45rem}
-.work-schedule-table-wrap[data-mode=plan] .work-schedule-pro thead th span {font-size:.69rem}
+.work-schedule-pro thead tr:first-child th {height:1.65rem}
+.work-schedule-pro thead tr:nth-child(2) th {top:1.65rem; height:2.45rem}
+.work-schedule-pro thead th span {font-size:.69rem}
 .work-schedule-pro thead th.schedule-period-heading {text-align:start; padding-inline:.45rem}
 .work-schedule-pro thead th.schedule-period-heading span {
   position:sticky; inset-inline-start:calc(var(--schedule-person-width) + var(--schedule-total-width) + .45rem);
   display:inline-block; font-size:.73rem; font-weight:650; text-transform:capitalize
 }
-.work-schedule-table-wrap[data-mode=plan] .work-schedule-pro thead th[aria-current=date] b {min-width:1.3rem; height:1.3rem}
+.work-schedule-pro thead th[aria-current=date] b {min-width:1.3rem; height:1.3rem}
 .schedule-controls.schedule-controls-plan[data-compact] {
   grid-template-columns:max-content minmax(0,1fr) max-content;
   grid-template-areas:"mode period filter-toggle" "availability availability availability"

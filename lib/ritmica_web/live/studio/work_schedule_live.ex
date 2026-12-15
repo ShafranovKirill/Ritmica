@@ -573,9 +573,6 @@ defmodule RitmicaWeb.WorkScheduleLive do
     {Enum.count(cells, &(&1.minutes > 0)), Enum.sum(Enum.map(cells, & &1.minutes))}
   end
 
-  defp workers_on(%{mode: :actual} = data, day),
-    do: Enum.count(data.performers, &(data.cells[{&1.id, day}].actual.booked != []))
-
   defp workers_on(data, day),
     do: Enum.count(data.performers, &(data.cells[{&1.id, day}].minutes > 0))
 
@@ -1019,8 +1016,8 @@ defmodule RitmicaWeb.WorkScheduleLive do
                       <SaladUI.Table.table_head {%{scope: "col", rowspan: "2"}}>{gettext("Сотрудники")} <small>{length(@data.performers)}</small></SaladUI.Table.table_head>
                       <SaladUI.Table.table_head :if={@data.pro?} {%{scope: "col", rowspan: "2"}} class="work-schedule-total-heading">{gettext("Всего")}</SaladUI.Table.table_head>
                       <SaladUI.Table.table_head :for={period <- @data.periods} {%{scope: "colgroup", colspan: length(period.days) + if(@data.pro?, do: 0, else: 1)}}
-                        class={if compact_plan?(@data), do: "schedule-period-heading"}>
-                        <%= if compact_plan?(@data) do %><span>{period.label}</span><% else %>{period.label}<% end %>
+                        class={if @data.pro?, do: "schedule-period-heading"}>
+                        <%= if @data.pro? do %><span>{period.label}</span><% else %>{period.label}<% end %>
                       </SaladUI.Table.table_head>
                     </SaladUI.Table.table_row>
                     <SaladUI.Table.table_row>
@@ -1028,7 +1025,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
                         <SaladUI.Table.table_head :for={day <- period.days} aria-current={if day == @data.today, do: "date"}
                           class={if @data.pro? && Date.day_of_week(day) in [6, 7], do: "is-weekend"} {%{scope: "col"}}>
                           <b>{day.day}</b><span>{weekday(day)}</span>
-                          <small :if={!compact_plan?(@data)}>{workers_on(@data, day)}</small>
+                          <small :if={!@data.pro?}>{workers_on(@data, day)}</small>
                         </SaladUI.Table.table_head>
                         <SaladUI.Table.table_head :if={!@data.pro?} {%{scope: "col"}} class="work-schedule-total-heading">{gettext("Всего")}</SaladUI.Table.table_head>
                       <% end %>

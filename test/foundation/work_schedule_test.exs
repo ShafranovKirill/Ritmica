@@ -849,6 +849,27 @@ defmodule Ritmica.WorkScheduleTest do
     assert {:error, {:unavailable, _}} = command.(s.owner.id, s.day, "fact-overlap")
   end
 
+  test "fact shares the plan's date header for the week and month" do
+    s = studio("schedule-shared-header")
+    performer(s)
+    conn = staff_conn(s.owner)
+    today = Ritmica.Scheduling.Calendar.local_date(DateTime.utc_now(), s.branch)
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule"
+    header = "#schedule-grid thead"
+
+    for {period, days} <- [{"week", 7}, {"month", Date.days_in_month(today)}] do
+      {:ok, view, _} = live(conn, "#{path}?date=#{today}&view=#{period}")
+      plan_header = render(element(view, header))
+      view |> element(".schedule-mode a", "Факт") |> render_click()
+      assert assert_patch(view) =~ "view=#{period}"
+      assert render(element(view, header)) == plan_header
+      assert has_element?(view, header <> " th.schedule-period-heading[colspan='#{days}'] > span")
+      assert has_element?(view, header <> " th[aria-current=date] > b", to_string(today.day))
+      assert has_element?(view, header <> " tr:nth-child(2) th.is-weekend")
+      refute has_element?(view, header <> " tr:nth-child(2) th small")
+    end
+  end
+
   test "one month, today and day editing use the selected branch and keep the schedule open" do
     studio = studio("schedule-grid-editor")
     person = performer(studio, "Сотрудник")
