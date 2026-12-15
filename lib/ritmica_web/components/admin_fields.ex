@@ -34,6 +34,7 @@ defmodule RitmicaWeb.AdminFields do
   attr(:id, :string, required: true)
   attr(:title, :string, required: true)
   attr(:trigger, :string, required: true)
+  attr(:fallback_trigger, :string, default: nil)
   attr(:close_path, :string, required: true)
   attr(:size, :atom, values: [:default, :large], default: :default)
   slot(:inner_block, required: true)
@@ -41,7 +42,7 @@ defmodule RitmicaWeb.AdminFields do
   def create_dialog(assigns) do
     ~H"""
     <RitmicaWeb.WorkplaceControls.dialog id={@id} phx-hook="GroupSheet" class={["work-card work-confirm studio-create-dialog", @size == :large && "studio-create-dialog-large"]}
-      aria-labelledby={@id <> "-title"} data-return-focus={@trigger}>
+      aria-labelledby={@id <> "-title"} data-return-focus={@trigger} data-return-focus-fallback={@fallback_trigger}>
       <header class="studio-create-dialog-header">
         <h2 id={@id <> "-title"}>{@title}</h2>
         <.link patch={@close_path} replace data-group-close aria-label={gettext("Закрыть")} class="ritmica-dialog-close"></.link>

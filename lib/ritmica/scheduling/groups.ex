@@ -2,7 +2,17 @@ defmodule Ritmica.Scheduling.Groups do
   @moduledoc "Staff projections and commands for class series and individual sessions."
   import Ecto.Query
 
-  alias Ritmica.{Access, Bookings, Repo, Scheduling, ShiftCancellations}
+  alias Ritmica.{
+    Access,
+    Blocks,
+    Bookings,
+    Payments,
+    Permissions,
+    Repo,
+    Scheduling,
+    ShiftCancellations
+  }
+
   alias Ritmica.Catalog.{Category, Performer, Service}
   alias Ritmica.Customers.Customer
   alias Ritmica.Scheduling.{Booking, Calendar, Command, Journal, Scope, Series, Session}
@@ -484,6 +494,90 @@ defmodule Ritmica.Scheduling.Groups do
         )
       end
     end)
+  end
+
+  def create_work_schedule_entry(actor, org, branch, service, spec, customer, payment, key) do
+    lock = if is_tuple(payment), do: "FOR NO KEY UPDATE", else: "FOR SHARE"
+
+    Access.run_locked(actor, org, :edit_schedule, lock, fn member ->
+      with :ok <- manager(member),
+           {:ok, _} <- series_branch(member, org, branch, :personal),
+           true <- Permissions.available?(member, :journal) || {:error, :forbidden},
+           :ok <- authorize_work_schedule_payment(member, org, customer, payment) do
+        Command.run(
+          org,
+          "create_work_schedule_entry",
+          key,
+          {actor, branch, service, spec, customer, payment},
+          fn ->
+            with %Service{name: name} <- Repo.get_by(Service, organization_id: org, id: service),
+                 {:ok, session} <-
+                   Scheduling.create_work_schedule_session(
+                     actor,
+                     org,
+                     branch,
+                     service,
+                     name,
+                     spec
+                   ),
+                 :ok <-
+                   book_work_schedule_entry(actor, org, branch, session, customer, payment, key),
+                 do: {:ok, [session.id]},
+                 else: (
+                   nil -> {:error, :unavailable}
+                   error -> error
+                 )
+          end,
+          &{:ok, &1}
+        )
+      end
+    end)
+  end
+
+  defp authorize_work_schedule_payment(_, _, nil, :later), do: :ok
+
+  defp authorize_work_schedule_payment(member, org, customer, payment)
+       when is_integer(customer) and customer > 0 do
+    case payment do
+      :later ->
+        authorize_new_customer(member, :personal, %{customers: [customer]})
+
+      {:cash, amount, currency} when is_integer(amount) and amount > 0 and is_binary(currency) ->
+        with :ok <- authorize_new_customer(member, :personal, %{customers: [customer]}),
+             true <- Permissions.available?(member, :finance) and Blocks.enabled?(org, :payments) do
+          :ok
+        else
+          false -> {:error, :forbidden}
+          error -> error
+        end
+
+      _ ->
+        {:error, :invalid_payment}
+    end
+  end
+
+  defp authorize_work_schedule_payment(_, _, _, _), do: {:error, :invalid_payment}
+
+  defp book_work_schedule_entry(_, _, _, _, nil, :later, _), do: :ok
+
+  defp book_work_schedule_entry(actor, org, branch, session, customer, payment, key) do
+    request = %{branch_id: branch, session_id: session.id}
+
+    with {:ok, [booking]} <- Bookings.book(actor, org, key <> ":booking", customer, [request]) do
+      charge_work_schedule_entry(actor, org, booking, payment, key)
+    end
+  end
+
+  defp charge_work_schedule_entry(_, _, _, :later, _), do: :ok
+
+  defp charge_work_schedule_entry(actor, org, id, {:cash, amount, currency}, key) do
+    with %Booking{price_minor: ^amount, currency: ^currency} <- Repo.get(Booking, id),
+         {:ok, _} <- Payments.charge(actor, org, key <> ":cash", [id], :cash) do
+      :ok
+    else
+      {:error, reason} -> {:error, {:payment, reason}}
+      _ -> {:error, :price_changed}
+    end
   end
 
   def edit(actor, org, branch, series, service, attrs, revision, key) do

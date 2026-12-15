@@ -698,18 +698,18 @@ defmodule Ritmica.Catalog do
     )
   end
 
-  def branch_services(actor, org, branch_id) do
+  def branch_services(actor, org, branch_id, service_opts \\ []) do
     with_branch_offerings(actor, org, branch_id, fn query, opts ->
       ids = from(o in query, select: o.service_id)
 
-      {:ok,
-       Repo.all(
-         from(s in Service,
-           where: s.organization_id == ^org and s.id in subquery(ids),
-           order_by: s.name
-         ),
-         opts
-       )}
+      services =
+        from(s in Service,
+          where: s.organization_id == ^org and s.id in subquery(ids),
+          order_by: s.name
+        )
+
+      services = if service_opts[:with_terms], do: Service.with_terms(services), else: services
+      {:ok, Repo.all(services, opts)}
     end)
   end
 

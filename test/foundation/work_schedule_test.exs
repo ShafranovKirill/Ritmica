@@ -5,7 +5,18 @@ defmodule Ritmica.WorkScheduleTest do
   import Phoenix.LiveViewTest
   import Ritmica.SchedulingFixtures
 
-  alias Ritmica.{Bookings, Catalog, Mail, Scheduling, StaffPersonnel, Workplace}
+  alias Ritmica.{
+    Bookings,
+    Catalog,
+    Mail,
+    Organizations,
+    Payments,
+    Scheduling,
+    StaffPersonnel,
+    Workplace
+  }
+
+  alias Ritmica.Scheduling.{Booking, BookingWeek, Groups, Session}
 
   @endpoint RitmicaWeb.Endpoint
 
@@ -326,37 +337,175 @@ defmodule Ritmica.WorkScheduleTest do
     assert {booked, _} = :binary.match(html, "10:00–10:30")
     assert free < booked
 
-    url =
-      view
-      |> element(cell <> " a[data-kind=free]", "08:00–09:45")
-      |> render()
-      |> LazyHTML.from_fragment()
-      |> LazyHTML.query("a")
-      |> LazyHTML.attribute("href")
-      |> hd()
+    assert {:error, {:live_redirect, %{to: journal_url}}} =
+             view |> element(cell <> " a[data-kind=free]", "08:00–09:45") |> render_click()
 
     assert %{"starts" => starts, "staff_id" => staff_id, "day" => day} =
-             URI.decode_query(URI.parse(url).query)
+             URI.decode_query(URI.parse(journal_url).query)
 
     assert starts == "#{s.day}T08:00"
     assert staff_id == to_string(employee.id)
     assert day == to_string(s.day)
+  end
 
-    {:ok, journal, _} = live(conn, url)
-    assert has_element?(journal, "#new-journal-entry-form")
-    assert has_element?(journal, "#new-journal-entry-form input[value='#{s.day}']")
+  test "fact preserves its period and common filters and offers activity filtering and sorting" do
+    s = studio("work-schedule-fact-filters")
+    booked = performer(s, "Анна Запись")
+    free = performer(s, "Иван Свободен")
+    shift(s, booked, %{ends_at: ~T[11:00:00]})
+    shift(s, free)
+    request = selection(s, moment(s, ~T[09:00:00]), booked)
 
-    day_url =
-      view
-      |> element(cell <> " .schedule-day-booking")
-      |> render()
-      |> LazyHTML.from_fragment()
-      |> LazyHTML.query("a")
-      |> LazyHTML.attribute("href")
-      |> hd()
+    assert {:ok, [_]} =
+             Bookings.book(s.owner.id, s.org.id, "fact-booked", s.customer.id, [request])
 
-    {:ok, day_journal, _} = live(conn, day_url)
-    assert has_element?(day_journal, "#new-journal-entry-form input[value='#{s.day}']")
+    url =
+      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule?date=#{s.day}&view=week"
+
+    {:ok, view, _} = live(staff_conn(s.owner), url)
+    view |> form("#schedule-filters", %{"search" => "Анна"}) |> render_change()
+    view |> element(".schedule-mode a", "Факт") |> render_click()
+    query = assert_patch(view) |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
+    assert %{"date" => to_string(s.day), "view" => "week", "mode" => "actual"} == query
+    assert has_element?(view, "#schedule-search[value='Анна']")
+    refute has_element?(view, "tbody th", free.name)
+
+    view |> element("#schedule-filters button[aria-label='Сбросить']") |> render_click()
+    view |> form("#schedule-sort", %{"sort" => "free"}) |> render_change()
+    assert assert_patch(view) =~ "sort=free"
+    assert has_element?(view, "tbody tr:first-child th", free.name)
+
+    view |> element(".schedule-activity-controls a", "Занят занятиями") |> render_click()
+    assert assert_patch(view) =~ "activity=busy"
+    assert has_element?(view, "tbody th", booked.name)
+    refute has_element?(view, "tbody th", free.name)
+  end
+
+  test "fact creates a private personal appointment without adding a shift and permits a later booking" do
+    s = managed_studio("work-schedule-open-session")
+    employee = performer(s)
+    public!(s)
+
+    date = s.day
+
+    url =
+      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule?date=#{date}&view=week&mode=actual"
+
+    conn = staff_conn(s.owner)
+    {:ok, view, _} = live(conn, url)
+    cell = "#schedule-actual-#{employee.id}-#{date}"
+    view |> element(cell <> " .schedule-day-booking") |> render_click()
+
+    attrs = %{"service" => to_string(s.service.id), "start" => "15:00", "end" => "15:30"}
+    view |> form("#work-schedule-entry-form", %{"entry" => attrs}) |> render_submit()
+    assert render(view) =~ "Свободное занятие создано."
+    assert has_element?(view, cell <> " .schedule-actual-note", "Вне графика")
+    assert has_element?(view, cell <> " a[data-kind=free]", "15:00–15:30")
+    assert {:ok, []} = Scheduling.list_rules(s.owner.id, s.org.id, s.branch.id, employee.id)
+
+    session = fact_row(s, Session, performer_id: employee.id)
+    assert session.public_booking_mode == :hidden
+    assert session.capacity == 1
+
+    assert {:ok, []} =
+             Ritmica.OrganizationStorage.run(s.org.id, fn ->
+               BookingWeek.read(
+                 s.org.id,
+                 s.branch.id,
+                 s.service.id,
+                 employee.id,
+                 date,
+                 date,
+                 moment(s, ~T[10:00:00])
+               )
+             end)
+
+    assert {:ok, [_]} =
+             Bookings.book(s.owner.id, s.org.id, "fact-book-later", s.customer.id, [
+               %{branch_id: s.branch.id, session_id: session.id}
+             ])
+
+    {:ok, refreshed, _} = live(conn, url)
+    assert has_element?(refreshed, cell <> " [data-kind=booked]", "15:00–15:30")
+    refute has_element?(refreshed, cell <> " [data-kind=free]")
+  end
+
+  test "fact immediately books a selected client and requires confirmation to accept cash" do
+    s = managed_studio("work-schedule-immediate")
+    employee = performer(s)
+    assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:payments])
+
+    url =
+      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule?date=#{s.day}&view=week&mode=actual"
+
+    {:ok, view, _} = live(staff_conn(s.owner), url)
+    cell = "#schedule-actual-#{employee.id}-#{s.day}"
+    view |> element(cell <> " .schedule-day-booking") |> render_click()
+
+    selector = "#work-schedule-entry-form"
+
+    view
+    |> form(selector, %{"entry" => %{"start" => "14:00", "end" => "14:30"}})
+    |> render_submit()
+
+    assert has_element?(view, "#work-schedule-entry-service-error", "Выберите услугу")
+
+    attrs = %{
+      "service" => to_string(s.service.id),
+      "start" => "14:00",
+      "end" => "14:30",
+      "immediate" => "true"
+    }
+
+    view |> form(selector, %{"entry" => attrs}) |> render_change()
+    view |> form(selector, %{"entry" => %{"query" => "Client"}}) |> render_change()
+    assert has_element?(view, "#work-schedule-entry-customer [data-value='#{s.customer.id}']")
+
+    booking = %{"customer" => to_string(s.customer.id), "payment" => "cash"}
+    view |> form(selector, %{"entry" => booking}) |> render_change()
+    view |> form(selector, %{"entry" => booking}) |> render_submit()
+    assert has_element?(view, "#work-schedule-entry-payment-error", "Подтвердите получение")
+    refute fact_row(s, Session, performer_id: employee.id)
+
+    view |> form(selector, %{"entry" => Map.put(booking, "received", "true")}) |> render_submit()
+    assert render(view) =~ "Клиент записан."
+    assert has_element?(view, cell <> " [data-kind=booked]", "14:00–14:30")
+    assert fact_row(s, Booking, customer_id: s.customer.id).session_id
+
+    assert {:ok, [%{kind: :charge, amount_minor: 150_000}]} =
+             Payments.journal(s.owner.id, s.org.id, s.branch.id)
+  end
+
+  test "fact entry rejects a day off, authorization failures and occupancy conflicts and safely replays" do
+    s = managed_studio("work-schedule-entry-conflict")
+    employee = performer(s)
+    closed = Date.add(s.day, 1)
+    rule(s, employee, %{kind: :closed, day: closed})
+
+    command = fn actor, day, key ->
+      spec = %{
+        performer_id: employee.id,
+        starts_at: moment(s, ~T[16:00:00], day),
+        ends_at: moment(s, ~T[17:00:00], day)
+      }
+
+      Groups.create_work_schedule_entry(
+        actor,
+        s.org.id,
+        s.branch.id,
+        s.service.id,
+        spec,
+        nil,
+        :later,
+        key
+      )
+    end
+
+    assert {:error, :forbidden} = command.(account("Outsider").id, s.day, "fact-denied")
+    assert {:error, {:unavailable, _}} = command.(s.owner.id, closed, "fact-closed")
+    assert {:ok, [id]} = command.(s.owner.id, s.day, "fact-created")
+    assert {:ok, [^id]} = command.(s.owner.id, s.day, "fact-created")
+    assert {:error, {:unavailable, _}} = command.(s.owner.id, s.day, "fact-overlap")
   end
 
   test "one month, today and day editing use the selected branch and keep the schedule open" do
@@ -560,5 +709,25 @@ defmodule Ritmica.WorkScheduleTest do
       "workplace_staff" => token,
       "workplace_browser" => browser
     })
+  end
+
+  defp managed_studio(slug) do
+    s = provisioned_studio(slug)
+    profile = Repo.get!(Ritmica.Organizations.OwnerSetup, s.org.id)
+
+    Repo.update!(
+      Ecto.Changeset.change(profile, setup_owner_id: s.owner.id, setup_step: :complete)
+    )
+
+    s
+  end
+
+  defp fact_row(studio, schema, filters) do
+    {:ok, row} =
+      Ritmica.Access.run(studio.owner.id, studio.org.id, :schedule, fn _ ->
+        {:ok, Repo.get_by(schema, filters)}
+      end)
+
+    row
   end
 end

@@ -5,10 +5,10 @@ defmodule RitmicaWeb.WorkScheduleLive do
 
   alias Ritmica.{Organizations, Permissions, Scheduling, Workplace}
   alias Ritmica.Scheduling.{Calendar, Window, Windows, WorkScheduleFacts}
-  alias RitmicaWeb.{AdminFields, JournalPaths}
+  alias RitmicaWeb.{AdminFields, GroupsLive, JournalPaths}
 
-  @filter_params ~w(staff position specialization search availability)
-  @plan_url_exclusions ~w(search specialization)
+  @filter_params ~w(staff position specialization search availability activity sort)
+  @pro_url_exclusions ~w(search specialization)
 
   defp localized_months(),
     do: [
@@ -55,18 +55,37 @@ defmodule RitmicaWeb.WorkScheduleLive do
 
   @impl true
   def mount(params, _session, socket) do
-    plan_search = if params["mode"] == "actual", do: "", else: search_value(params["search"])
-    {:ok, assign(socket, data: nil, error: nil, params: %{}, plan_search: plan_search)}
+    {:ok,
+     assign(socket,
+       data: nil,
+       error: nil,
+       params: %{},
+       staff_search: search_value(params["search"]),
+       notice: nil
+     )}
   end
 
   @impl true
   def handle_params(params, _uri, socket) do
+    socket =
+      if params["mode"] != "actual" or params["entry"],
+        do: assign(socket, notice: nil),
+        else: socket
+
     {:noreply, socket |> assign(params: params) |> refresh()}
   end
 
   @impl true
   def handle_info(event, socket) when event in [:workplace_access_changed, :workday_saved],
     do: {:noreply, refresh(socket)}
+
+  def handle_info({:work_schedule_entry_saved, booked?}, %{assigns: %{data: data}} = socket) do
+    notice =
+      if booked?, do: gettext("Клиент записан."), else: gettext("Свободное занятие создано.")
+
+    {:noreply,
+     socket |> assign(notice: notice) |> push_patch(to: path(data, data.query), replace: true)}
+  end
 
   @impl true
   def handle_event("filter", params, socket) do
@@ -83,7 +102,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
 
         values =
           data.query
-          |> Map.drop(@filter_params -- ["availability"])
+          |> Map.drop(~w(staff position specialization search))
           |> Map.merge(filter_query(params))
 
         {:noreply, filter_patch(socket, data, values)}
@@ -91,21 +110,38 @@ defmodule RitmicaWeb.WorkScheduleLive do
   end
 
   def handle_event("reset_schedule_filters", _, %{assigns: %{data: data}} = socket) do
-    if data && compact_plan?(data) && authorized?(socket) do
+    if data && data.pro? && authorized?(socket) do
       {:noreply,
        socket
-       |> assign(plan_search: "")
-       |> filter_patch(data, Map.drop(data.query, @filter_params))}
+       |> assign(staff_search: "")
+       |> filter_patch(
+         data,
+         Map.drop(data.query, Enum.map(visible_filter_keys(data), &to_string/1))
+       )}
     else
       {:noreply, refresh(socket)}
     end
   end
 
+  def handle_event(
+        "actual_sort",
+        %{"sort" => sort},
+        %{assigns: %{data: %{mode: :actual} = data}} = socket
+      ) do
+    sort = if sort in ["busy", "free"], do: sort
+
+    if authorized?(socket),
+      do: {:noreply, filter_patch(socket, data, Map.put(data.query, "sort", sort))},
+      else: {:noreply, redirect(socket, to: "/admin/sign-in")}
+  end
+
+  def handle_event("actual_sort", _, socket), do: {:noreply, socket}
+
   defp schedule_filter_input(socket, data, params) do
-    if compact_plan?(data) do
+    if data.pro? do
       # Search can contain personnel contact details. Keep it out of navigation URLs.
-      {assign(socket, plan_search: search_value(params["search"])),
-       Map.drop(params, @plan_url_exclusions)}
+      {assign(socket, staff_search: search_value(params["search"])),
+       Map.drop(params, @pro_url_exclusions)}
     else
       {socket, params}
     end
@@ -115,8 +151,8 @@ defmodule RitmicaWeb.WorkScheduleLive do
     to = path(data, values)
 
     legacy_filter? =
-      compact_plan?(data) &&
-        Enum.any?(@plan_url_exclusions, &Map.has_key?(socket.assigns.params, &1))
+      data.pro? &&
+        Enum.any?(@pro_url_exclusions, &Map.has_key?(socket.assigns.params, &1))
 
     if to == path(data, data.query) and not legacy_filter?,
       do: refresh(socket),
@@ -125,7 +161,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
 
   defp refresh(socket) do
     if authorized?(socket) do
-      case load(socket.assigns.actor, socket.assigns.params, socket.assigns.plan_search) do
+      case load(socket.assigns.actor, socket.assigns.params, socket.assigns.staff_search) do
         {:ok, data} ->
           assign(socket, data: data, error: nil)
 
@@ -151,7 +187,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
     match?({:ok, %{account_id: ^actor}}, Workplace.authenticate(token, "staff"))
   end
 
-  defp load(actor, %{"org" => raw_org, "branch" => raw_branch} = params, plan_search) do
+  defp load(actor, %{"org" => raw_org, "branch" => raw_branch} = params, staff_search) do
     org_id = AdminFields.id(raw_org)
     branch_id = AdminFields.id(raw_branch)
 
@@ -169,15 +205,14 @@ defmodule RitmicaWeb.WorkScheduleLive do
       view = if params["view"] == "week", do: "week", else: "month"
       pro? = org.mode == :pro
       mode = if pro? && params["mode"] == "actual", do: :actual, else: :plan
-      plan? = pro? and mode == :plan
-      params = if plan?, do: Map.drop(params, @plan_url_exclusions), else: params
+      params = if pro?, do: Map.drop(params, @pro_url_exclusions), else: params
       query = Map.merge(Map.take(params, ~w(date month view mode journal)), filter_query(params))
-      filters = filters(if plan?, do: Map.put(params, "search", plan_search), else: params)
-      contact_search? = plan? and Permissions.available?(org, :manage)
+      filters = filters(if pro?, do: Map.put(params, "search", staff_search), else: params)
+      contact_search? = pro? and Permissions.available?(org, :manage)
       contact_matches = contact_matches(contact_search?, actor, org_id, branch_id, filters.search)
       periods = periods(month, anchor, view)
       days = Enum.flat_map(periods, & &1.days)
-      filtered = filter_performers(performers, filters, contact_matches, plan?)
+      filtered = filter_performers(performers, filters, contact_matches, pro?)
       date_range = Date.range(hd(days), List.last(days))
       people_ids = Enum.map(filtered, & &1.id)
 
@@ -220,7 +255,8 @@ defmodule RitmicaWeb.WorkScheduleLive do
            can_edit?: Permissions.available?(org, :edit_schedule),
            can_book?:
              Permissions.available?(org, :book) and Permissions.available?(org, :journal),
-           performers: filter_activity(filtered, days, cells, mode, params["availability"]),
+           can_create_entry?: mode == :actual and GroupsLive.can_schedule?(org, :personal),
+           performers: filter_activity(filtered, days, cells, mode, filters),
            all_performers: performers,
            days: days,
            periods: periods,
@@ -280,13 +316,40 @@ defmodule RitmicaWeb.WorkScheduleLive do
     end
   end
 
-  defp filter_activity(people, days, cells, :plan, value) when value in ["with", "without"] do
+  defp filter_activity(people, days, cells, :plan, %{availability: value})
+       when value in ["with", "without"] do
     Enum.filter(people, fn person ->
       Enum.any?(days, &(cells[{person.id, &1}].minutes > 0)) == (value == "with")
     end)
   end
 
+  defp filter_activity(people, _days, _cells, :actual, %{activity: "", sort: ""}), do: people
+
+  defp filter_activity(people, days, cells, :actual, filters) do
+    counts =
+      Map.new(people, fn person ->
+        amounts =
+          Enum.reduce(days, {0, 0}, fn day, {busy, free} ->
+            fact = cells[{person.id, day}].actual
+            {busy + fact.occupied_minutes, free + fact.free_minutes}
+          end)
+
+        {person.id, amounts}
+      end)
+
+    people
+    |> Enum.filter(fn person ->
+      {busy, free} = counts[person.id]
+      (filters.activity != "busy" or busy > 0) and (filters.activity != "free" or free > 0)
+    end)
+    |> sort_actual(counts, filters.sort)
+  end
+
   defp filter_activity(people, _, _, _, _), do: people
+
+  defp sort_actual(people, counts, "busy"), do: Enum.sort_by(people, &(-elem(counts[&1.id], 0)))
+  defp sort_actual(people, counts, "free"), do: Enum.sort_by(people, &(-elem(counts[&1.id], 1)))
+  defp sort_actual(people, _counts, _), do: people
 
   defp journal_return(org, branch, query) when is_binary(query) and byte_size(query) <= 4096,
     do:
@@ -353,9 +416,19 @@ defmodule RitmicaWeb.WorkScheduleLive do
       position: params["position"] || "",
       specialization: params["specialization"] || "",
       search: search_value(params["search"]),
+      activity: if(params["activity"] in ["busy", "free"], do: params["activity"], else: ""),
+      sort: if(params["sort"] in ["busy", "free"], do: params["sort"], else: ""),
       availability:
         if(params["availability"] in ["with", "without"], do: params["availability"], else: "")
     }
+  end
+
+  defp visible_filter_keys(%{mode: :actual}), do: ~w(staff position search activity sort)a
+  defp visible_filter_keys(_), do: ~w(staff position specialization search availability)a
+
+  defp active_filters?(data) do
+    keys = visible_filter_keys(data)
+    Map.take(data.filters, keys) != Map.take(filters(%{}), keys)
   end
 
   defp filter_query(params) do
@@ -517,6 +590,41 @@ defmodule RitmicaWeb.WorkScheduleLive do
     })
   end
 
+  defp entry_path(data, person, day, start \\ nil) do
+    path(
+      data,
+      Map.merge(data.query, %{"entry" => person.id, "entry_day" => day, "start" => start})
+    )
+  end
+
+  defp entry_trigger(person, day, nil), do: "schedule-book-#{person.id}-#{day}"
+  defp entry_trigger(person, day, start), do: "schedule-book-#{person.id}-#{day}-#{start}"
+
+  defp schedule_entry(data, %{"entry" => staff, "entry_day" => raw_day} = params)
+       when data.can_create_entry? do
+    id = AdminFields.id(staff)
+
+    with {:ok, day} <- Date.from_iso8601(raw_day),
+         true <- day in data.days and not Date.before?(day, data.today),
+         person when not is_nil(person) <- Enum.find(data.performers, &(&1.id == id)) do
+      {start, finish} =
+        Enum.find_value(data.cells[{id, day}].actual.free, {nil, nil}, fn {_, until} = interval ->
+          with instant when is_integer(instant) <- first_bookable_start(interval, data),
+               true <- to_string(instant) == params["start"] do
+            {instant, min(until, instant + 3_600_000_000)}
+          else
+            _ -> nil
+          end
+        end)
+
+      %{person: person, day: day, start: start, finish: finish}
+    else
+      _ -> nil
+    end
+  end
+
+  defp schedule_entry(_, _), do: nil
+
   defp first_bookable_start({from, to}, data) do
     step = data.branch.booking_step_minutes
     zone = data.branch.time_zone
@@ -590,7 +698,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
           <i data-kind={kind} aria-hidden="true"></i>{plan_label(kind)}
         </li>
       <% else %>
-        <li><i data-kind="booked" aria-hidden="true"></i>{gettext("Занято")}</li>
+        <li><i data-kind="booked" aria-hidden="true"></i>{gettext("Занят занятиями")}</li>
         <li><i data-kind="free" aria-hidden="true"></i>{gettext("Свободно")}</li>
         <li><i data-kind="outside" aria-hidden="true"></i>{gettext("Вне графика")}</li>
         <li><i data-kind="reserved" aria-hidden="true"></i>{gettext("Резерв")}</li>
@@ -653,36 +761,54 @@ defmodule RitmicaWeb.WorkScheduleLive do
     do: "#{div(minutes, 60)}:#{String.pad_leading(to_string(rem(minutes, 60)), 2, "0")}"
 
   defp actual_day(assigns) do
-    bookable? = assigns.data.can_book? && Date.compare(assigns.day, assigns.data.today) != :lt
+    upcoming? = not Date.before?(assigns.day, assigns.data.today)
+    bookable? = upcoming? && (assigns.data.can_create_entry? || assigns.data.can_book?)
     fact = assigns.cell.actual
 
     segments =
       [
-        {:booked, Enum.map(fact.booked, & &1.interval)},
-        {:reserved, fact.reserved},
-        {:blocked, fact.blocks},
-        {:free, fact.free}
+        Enum.map(fact.booked, &{:booked, &1.interval, nil}),
+        Enum.map(fact.reserved, &{:reserved, &1, nil}),
+        Enum.map(fact.blocks, &{:blocked, &1, nil}),
+        Enum.map(fact.free, &{:free, &1, nil}),
+        Enum.map(fact.open_sessions, &{:free, &1.interval, &1})
       ]
-      |> Enum.flat_map(fn {kind, intervals} -> Enum.map(intervals, &{kind, &1}) end)
+      |> List.flatten()
       |> Enum.sort_by(&elem(&1, 1))
 
     assigns = assign(assigns, fact: fact, segments: segments, bookable?: bookable?)
 
     ~H"""
     <div class="schedule-actual-day" id={"schedule-actual-#{@person.id}-#{@day}"}>
+      <div :if={@cell.intervals != []} class="schedule-actual-shift">
+        <span :for={interval <- @cell.intervals}>{interval_label(interval, @data.branch)}</span>
+        <small>{human_minutes(@cell.minutes)}</small>
+      </div>
       <span :if={@fact.outside} class="schedule-actual-note">{gettext("Вне графика")}</span>
-      <%= for {kind, interval} <- @segments do %>
+      <%= for {kind, interval, session} <- @segments do %>
         <% label = interval_label(interval, @data.branch) %>
-        <% starts_at = if @bookable? && kind == :free, do: first_bookable_start(interval, @data) %>
-        <.link :if={starts_at} navigate={booking_path(@data, @person, @day, starts_at)}
+        <% starts_at = if @bookable? && kind == :free && !session, do: first_bookable_start(interval, @data) %>
+        <% session_path = if session && @data.can_book? && GroupsLive.manager?(@data.org) &&
+          DateTime.after?(session.starts_at, @data.now),
+          do: GroupsLive.session_path(@data.org.id, @data.branch.id, session.session, %{"day" => @day}, :personal) %>
+        <.link :if={session_path} navigate={session_path} data-kind="free"
+          class="work-button work-outline schedule-actual-interval schedule-free-booking"
+          aria-label={gettext("Открыть свободное занятие · %{name}, %{day} · %{interval}", name: @person.name, day: @day, interval: label)}>
+          <strong>{gettext("Свободно")}</strong> {label}
+        </.link>
+        <.link :if={starts_at} id={entry_trigger(@person, @day, starts_at)}
+          patch={if @data.can_create_entry?, do: entry_path(@data, @person, @day, starts_at)}
+          navigate={if !@data.can_create_entry?, do: booking_path(@data, @person, @day, starts_at)}
           data-kind="free" class="schedule-actual-interval schedule-free-booking"
           aria-label={gettext("Записать в свободное время · %{name}, %{day} · %{interval}", name: @person.name, day: @day, interval: label)}>
-          <span aria-hidden="true">+</span> {label}
+          <strong>{gettext("Свободно")}</strong> {label}
         </.link>
-        <span :if={!starts_at} data-kind={kind} class="schedule-actual-interval"
-          title={actual_label(kind)}><span class="work-sr-only">{actual_label(kind)} · </span>{label}</span>
+        <span :if={!starts_at && !session_path} data-kind={kind} class="schedule-actual-interval"
+          title={actual_label(kind)}><strong :if={kind == :free}>{gettext("Свободно")}</strong>{label}</span>
       <% end %>
-      <.link :if={@bookable?} navigate={booking_path(@data, @person, @day)}
+      <.link :if={@bookable?} id={entry_trigger(@person, @day, nil)}
+        patch={if @data.can_create_entry?, do: entry_path(@data, @person, @day)}
+        navigate={if !@data.can_create_entry?, do: booking_path(@data, @person, @day)}
         class="work-button work-outline schedule-day-booking"
         aria-label={gettext("Новая запись · %{name}, %{day}", name: @person.name, day: @day)}>+ {gettext("Запись")}</.link>
       <span :if={!@bookable? && @segments == []}
@@ -691,7 +817,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
     """
   end
 
-  defp actual_label(:booked), do: gettext("Занято")
+  defp actual_label(:booked), do: gettext("Занят занятиями")
   defp actual_label(:reserved), do: gettext("Резерв")
   defp actual_label(:blocked), do: gettext("Недоступно")
   defp actual_label(:free), do: gettext("Свободно")
@@ -752,6 +878,23 @@ defmodule RitmicaWeb.WorkScheduleLive do
     """
   end
 
+  defp actual_filters(assigns) do
+    ~H"""
+    <div class="schedule-availability schedule-activity-controls">
+      <div class="schedule-switch" role="group" aria-label={gettext("Занятость")}>
+        <.link :for={{label, value} <- [{gettext("Все"), ""}, {gettext("Занят занятиями"), "busy"}, {gettext("Свободно"), "free"}]}
+          patch={path(@data, Map.put(@data.query, "activity", value))}
+          aria-current={if @data.filters.activity == value, do: "true"}
+          class={["work-button", @data.filters.activity == value && "is-current"]}>{label}</.link>
+      </div>
+      <RitmicaWeb.FilterBar.form id="schedule-sort" phx-change="actual_sort" phx-submit="actual_sort">
+        <RitmicaWeb.FilterBar.select id="schedule-filter-sort" name="sort" label={gettext("Сортировка")}
+          value={@data.filters.sort} options={[{gettext("По имени"), ""}, {gettext("По занятому времени"), "busy"}, {gettext("По свободному времени"), "free"}]} />
+      </RitmicaWeb.FilterBar.form>
+    </div>
+    """
+  end
+
   @impl true
   def render(assigns) do
     ~H"""
@@ -768,20 +911,19 @@ defmodule RitmicaWeb.WorkScheduleLive do
             <p :if={@error} class="work-alert work-alert-error" role="alert">{@error}</p>
             <div :if={@data} class="schedule-content">
               <.link :if={@data.journal_return} navigate={@data.journal_return} class="work-button work-outline">{gettext("Вернуться в журнал")}</.link>
-              <div id="schedule-controls" class={["schedule-controls", @data.pro? && "schedule-controls-pro", compact_plan?(@data) && "schedule-controls-plan"]} phx-hook="ScheduleControls">
-                <.mode_switch :if={compact_plan?(@data)} data={@data} />
+              <div id="schedule-controls" class={["schedule-controls", @data.pro? && "schedule-controls-pro", @data.pro? && "schedule-controls-plan"]} phx-hook="ScheduleControls">
+                <.mode_switch :if={@data.pro?} data={@data} />
                 <div id="schedule-period" class="work-schedule-toolbar">
-                  <.period_switch :if={compact_plan?(@data)} data={@data} />
+                  <.period_switch :if={@data.pro?} data={@data} />
                   <.link :if={@data.pro?} patch={path(@data, selected_query(@data, @data.today))}
                     class="work-button work-outline schedule-today">{gettext("Сегодня")}</.link>
                   <.link patch={period_path(@data, -1)} class="schedule-period-arrow" aria-label={if(@data.view == "week", do: gettext("Предыдущая неделя"), else: gettext("Предыдущий месяц"))}>‹</.link>
                   <span class="schedule-period-label" aria-live="polite"><span class="schedule-period-full">{hd(@data.periods).label}</span><span :if={@data.view == "week"} class="schedule-week-short">{Elixir.Calendar.strftime(hd(@data.days), "%d.%m")}–{Elixir.Calendar.strftime(List.last(@data.days), "%d.%m")}</span></span>
                   <.link patch={period_path(@data, 1)} class="schedule-period-arrow" aria-label={if(@data.view == "week", do: gettext("Следующая неделя"), else: gettext("Следующий месяц"))}>›</.link>
-                  <.period_switch :if={!compact_plan?(@data)} data={@data} />
+                  <.period_switch :if={!@data.pro?} data={@data} />
                 </div>
-                <.mode_switch :if={@data.pro? && !compact_plan?(@data)} data={@data} />
                 <SaladUI.Button.button type="button" id="schedule-filter-toggle" variant="outline"
-                  class={["work-button work-outline schedule-filter-toggle", @data.filters != filters(%{}) && "has-filters"]}
+                  class={["work-button work-outline schedule-filter-toggle", active_filters?(@data) && "has-filters"]}
                   aria-label={gettext("Фильтры")} aria-controls="schedule-filter-panel" {%{popovertarget: "schedule-filter-panel"}}>
                   <svg width="18" height="18" aria-hidden="true"><use href="/work-assets/vendor/lucide.svg#settings-2" /></svg>
                 </SaladUI.Button.button>
@@ -790,7 +932,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
                     <% search_label = if @data.contact_search?, do: gettext("Имя, телефон или email"), else: gettext("Поиск по имени") %>
                     <AdminFields.field :if={@data.pro?} id="schedule-search" name="search" label={search_label}
                       type="search" value={@data.filters.search} phx-debounce="300" maxlength="160"
-                      autocomplete="off" placeholder={if compact_plan?(@data), do: search_label}
+                      autocomplete="off" placeholder={search_label}
                       data-phone-search={if @data.contact_search?, do: "true"} />
                     <div class="work-field">
                       <label for="schedule-staff-trigger">{gettext("Сотрудники")}</label>
@@ -800,7 +942,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
                         <svg width="15" height="15" aria-hidden="true"><use href="/work-assets/vendor/lucide.svg#chevron-down" /></svg>
                       </SaladUI.Button.button>
                       <div id="schedule-staff-list" popover="auto" class="work-schedule-people" role="group" aria-label={gettext("Сотрудники")}>
-                        <.link :if={compact_plan?(@data) && @data.all_performers != []}
+                        <.link :if={@data.pro? && @data.all_performers != []}
                           patch={path(@data, Map.delete(@data.query, "staff"))}
                           class="work-button work-outline schedule-all-staff"
                           aria-current={if @data.filters.staff == [], do: "true"}>
@@ -814,20 +956,36 @@ defmodule RitmicaWeb.WorkScheduleLive do
                       </div>
                     </div>
                     <RitmicaWeb.FilterBar.select id="schedule-filter-position" name="position" label={gettext("Должность")}
-                      value={@data.filters.position} options={[{if(compact_plan?(@data), do: gettext("Все должности"), else: gettext("Все")), ""} | Enum.map(unique_values(@data.all_performers, :position), &{&1, &1})]} />
+                      value={@data.filters.position} options={[{if(@data.pro?, do: gettext("Все должности"), else: gettext("Все")), ""} | Enum.map(unique_values(@data.all_performers, :position), &{&1, &1})]} />
                     <% specializations = unique_values(@data.all_performers, :specialization) %>
-                    <RitmicaWeb.FilterBar.select :if={!compact_plan?(@data) && (specializations != [] || @data.filters.specialization != "")} id="schedule-filter-specialization" name="specialization" label={gettext("Специализация")}
+                    <RitmicaWeb.FilterBar.select :if={!@data.pro? && (specializations != [] || @data.filters.specialization != "")} id="schedule-filter-specialization" name="specialization" label={gettext("Специализация")}
                       value={@data.filters.specialization} options={[{gettext("Все"), ""} | Enum.map(specializations, &{&1, &1})]} />
-                    <SaladUI.Button.button :if={compact_plan?(@data) && @data.filters != filters(%{})} type="button" variant="outline"
+                    <SaladUI.Button.button :if={@data.pro? && active_filters?(@data)} type="button" variant="outline"
                       phx-click="reset_schedule_filters" class="work-button work-outline schedule-reset"
-                      aria-label={gettext("Сбросить")} data-tooltip={gettext("Сбросить")}><svg width="16" height="16" aria-hidden="true"><use href="/work-assets/vendor/lucide.svg#x" /></svg></SaladUI.Button.button>
-                    <.link :if={!compact_plan?(@data) && @data.filters != filters(%{})} patch={path(@data, Map.take(@data.query, ~w(mode view date month)))}
-                      class="work-button work-outline schedule-reset" aria-label={gettext("Сбросить")} data-tooltip={gettext("Сбросить")}><svg width="16" height="16" aria-hidden="true"><use href="/work-assets/vendor/lucide.svg#x" /></svg></.link>
+                      aria-label={gettext("Сбросить")} data-tooltip={gettext("Сбросить")}>
+                      <RitmicaWeb.JournalComponents.journal_icon name="x" />
+                    </SaladUI.Button.button>
+                    <.link :if={!@data.pro? && active_filters?(@data)} patch={path(@data, Map.take(@data.query, ~w(mode view date month)))}
+                      class="work-button work-outline schedule-reset" aria-label={gettext("Сбросить")} data-tooltip={gettext("Сбросить")}>
+                      <RitmicaWeb.JournalComponents.journal_icon name="x" />
+                    </.link>
                   </RitmicaWeb.FilterBar.form>
                 </div>
                 <.availability_switch :if={compact_plan?(@data)} data={@data} />
+                <.actual_filters :if={@data.mode == :actual} data={@data} />
               </div>
               <.schedule_legend :if={@data.pro?} mode={@data.mode} />
+              <RitmicaWeb.WorkplaceControls.toast :if={@notice && @data.mode == :actual} id="work-schedule-entry-saved" kind="success">
+                {@notice}
+              </RitmicaWeb.WorkplaceControls.toast>
+              <% entry = schedule_entry(@data, @params) %>
+              <AdminFields.create_dialog :if={entry} id="work-schedule-entry" size={:large} title={gettext("Создание записи")}
+                trigger={entry_trigger(entry.person, entry.day, entry.start)}
+                fallback_trigger={entry_trigger(entry.person, entry.day, nil)} close_path={path(@data, @data.query)}>
+                <.live_component module={RitmicaWeb.WorkScheduleEntry} id={"work-schedule-entry-#{entry.person.id}-#{entry.day}-#{entry.start}"}
+                  actor={@actor} work_token={@work_token} branch={@data.branch} org={@data.org} people={@data.all_performers}
+                  today={@data.today} entry={entry} close_path={path(@data, @data.query)} />
+              </AdminFields.create_dialog>
               <.live_component :if={@data.can_edit? && @data.mode == :plan} module={RitmicaWeb.SidebarStaff} id="schedule-day-editor" actor={@actor}
                 work_token={@work_token} org={@data.org.id} branch={@data.branch}
                 access={@data.org} performers={if compact_plan?(@data), do: @data.all_performers, else: @data.performers}

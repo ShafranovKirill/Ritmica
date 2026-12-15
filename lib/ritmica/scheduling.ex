@@ -790,6 +790,35 @@ defmodule Ritmica.Scheduling do
     end)
   end
 
+  def create_work_schedule_session(actor, org, branch_id, service_id, name, spec) do
+    with_series_write(actor, org, :personal, fn member ->
+      with :ok <- manage_series(member),
+           {:ok, %{schedule_mode: :pro} = branch} <- Scope.branch(member, org, branch_id),
+           :ok <- authorize_series_kind(branch, service_id, :personal),
+           true <- Scope.performer_allowed?(member, spec.performer_id) || {:error, :forbidden},
+           true <-
+             Calendar.in_booking_window?(
+               spec.starts_at,
+               Ritmica.Catalog.Service.apply_policy(branch, service_id),
+               DateTime.utc_now()
+             ) || {:error, :invalid_time},
+           {:ok, series} <- save_series(branch, service_id, %{name: name, kind: :personal}),
+           {:ok, [session]} <-
+             insert_sessions(
+               series,
+               branch,
+               [Map.merge(spec, %{capacity: 1, public_booking_mode: :hidden})],
+               :branch_hours
+             ),
+           {:ok, _} <- Audit.record(actor, org, "class_series.created", series.id) do
+        {:ok, session}
+      else
+        {:ok, _branch} -> {:error, :forbidden}
+        error -> error
+      end
+    end)
+  end
+
   def change_group_series(actor, org, branch_id, id, expected, operation, kind \\ :group)
       when is_integer(id) and is_binary(expected) do
     with_series_write(actor, org, kind, fn member ->
@@ -1167,7 +1196,10 @@ defmodule Ritmica.Scheduling do
     :ok
   end
 
-  defp insert_sessions(series, branch, specs) when is_list(specs) and length(specs) in 1..104 do
+  defp insert_sessions(series, branch, specs, policy \\ :shifts)
+
+  defp insert_sessions(series, branch, specs, policy)
+       when is_list(specs) and length(specs) in 1..104 do
     specs =
       if Enum.any?(specs, &(is_map(&1) and not Map.has_key?(&1, :capacity))) do
         service = Repo.get!(Ritmica.Catalog.Service, series.service_id)
@@ -1239,7 +1271,15 @@ defmodule Ritmica.Scheduling do
               )
             end)
 
-          insert_group_batch(series, branch, Enum.zip(specs, occupied), offers, windows, free)
+          insert_group_batch(
+            series,
+            branch,
+            Enum.zip(specs, occupied),
+            offers,
+            windows,
+            free,
+            policy
+          )
         end
       end
     else
@@ -1247,7 +1287,7 @@ defmodule Ritmica.Scheduling do
     end
   end
 
-  defp insert_sessions(_, _, _), do: {:error, :invalid_sessions}
+  defp insert_sessions(_, _, _, _), do: {:error, :invalid_sessions}
 
   defp valid_spec?(%{starts_at: %DateTime{} = start, performer_id: p, capacity: c} = spec) do
     valid_end? =
@@ -1314,15 +1354,17 @@ defmodule Ritmica.Scheduling do
     end)
   end
 
-  defp insert_group_batch(series, branch, entries, offers, windows, free) do
+  defp insert_group_batch(series, branch, entries, offers, windows, free, policy) do
     conflicts =
       for {spec, span} <- entries,
-          not group_fits?(
+          performer_windows = Map.get(windows, spec.performer_id, []),
+          not session_fits?(
+            policy,
             branch,
             series.service_id,
             spec,
             span,
-            Map.get(windows, spec.performer_id, []),
+            performer_windows,
             free
           ),
           do: spec.starts_at
@@ -1386,6 +1428,18 @@ defmodule Ritmica.Scheduling do
       end
     end
   end
+
+  defp session_fits?(:branch_hours, branch, service, spec, span, windows, _free) do
+    with true <- Ritmica.Scheduling.Window.permits?(windows, service, spec.starts_at, span),
+         {:ok, rules} <- list_branch_rules(branch, spec.performer_id) do
+      Calendar.manual_session_fits?(branch, span, rules)
+    else
+      _ -> false
+    end
+  end
+
+  defp session_fits?(:shifts, branch, service, spec, span, windows, free),
+    do: group_fits?(branch, service, spec, span, windows, free)
 
   defp selected_sessions(series, branch, {selection, expected}) when is_list(expected) do
     with {:ok, sessions} <- selected_sessions(series, branch, selection) do

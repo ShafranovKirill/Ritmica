@@ -15,7 +15,7 @@
 .work-schedule-filter-form .work-filter-row > .work-field {flex:1 1 10rem; width:clamp(7rem,10vw,11rem)}
 .schedule-filter-panel[popover] .work-filter-row {display:grid; grid-template-columns:1fr}
 .schedule-filter-panel[popover] .work-filter-row > .work-field {width:100%}
-.work-schedule-filter-form .schedule-reset {height:2.55rem; width:2.55rem; padding:0}
+.work-schedule-filter-form .schedule-reset {flex:none; height:2.55rem; width:2.55rem; padding:0}
 .work-schedule-filter-form .work-field {min-width:0; max-width:none}
 #schedule-staff-trigger span {overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
 .work-schedule-people {
@@ -143,8 +143,11 @@
 .work-schedule-pro .work-schedule-shift-mark {justify-self:center; padding:0; background:none; color:inherit; font-size:.72rem}
 .schedule-plan-empty-label {font-size:.77rem; color:var(--muted)}
 .schedule-exception-link {display:inline-block; padding:.12rem; font-size:.7rem}
-.work-schedule-table-wrap[data-mode=actual] .work-schedule-pro td:not(.work-schedule-person-total) {min-width:6.25rem}
-.schedule-actual-day {display:grid; align-content:center; gap:.2rem; padding:.3rem; font-size:.72rem}
+.work-schedule-table-wrap[data-mode=actual] .work-schedule-pro td:not(.work-schedule-person-total) {min-width:7rem}
+.schedule-actual-day {display:grid; align-content:start; gap:.2rem; padding:.3rem; font-size:.72rem}
+.work-schedule-table-wrap[data-mode=actual] td {vertical-align:top}
+.schedule-actual-shift {display:flex; align-items:baseline; gap:.25rem; flex-wrap:wrap; color:var(--muted); font-variant-numeric:tabular-nums}
+.schedule-actual-shift small {font-size:inherit}
 .schedule-actual-interval {
   display:block; padding:.18rem .25rem; border:1px solid var(--border); border-radius:.28rem;
   font-variant-numeric:tabular-nums; white-space:nowrap;
@@ -162,8 +165,21 @@
   background:repeating-linear-gradient(135deg, var(--background) 0 4px, var(--hover) 4px 5px); color:var(--muted)
 }
 .schedule-free-booking:hover {text-decoration:underline}
+.schedule-actual-interval[data-kind=free] strong {display:block; text-transform:uppercase; font-weight:650; font-size:.65rem}
+.schedule-actual-interval.schedule-free-booking {text-align:start; min-height:2.2rem}
 .schedule-free-booking:focus-visible {outline:2px solid var(--focus); outline-offset:-2px}
 .schedule-actual-day .schedule-day-booking {justify-content:center; min-height:1.65rem; padding:.15rem .25rem; font-size:.73rem; white-space:nowrap}
+.schedule-entry-form, .schedule-entry-card {display:grid; align-content:start; gap:.7rem; min-width:0}
+.schedule-entry-form .work-card {padding:1rem}
+.schedule-entry-form h3, .schedule-entry-date {margin:0}
+.schedule-entry-date {color:var(--muted)}
+.schedule-entry-grid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem}
+.schedule-entry-switch {display:flex; align-items:center; gap:.55rem; cursor:pointer}
+.schedule-entry-switch input[role=switch] {appearance:none; flex:none; width:2.35rem; height:1.35rem; padding:.13rem; border:1px solid var(--border); border-radius:1rem; background:var(--surface); cursor:pointer}
+.schedule-entry-switch input[role=switch]::after {content:""; display:block; width:.95rem; height:.95rem; border-radius:50%; background:var(--muted)}
+.schedule-entry-switch input[role=switch]:checked {background:var(--ink)}
+.schedule-entry-switch input[role=switch]:checked::after {transform:translateX(.94rem); background:var(--surface)}
+.schedule-entry-switch input[role=switch]:focus-visible {outline:2px solid var(--focus); outline-offset:2px}
 @media (max-width:760px) {
   .work-schedule-pro {--schedule-person-width:7rem; --schedule-total-width:3.75rem}
   .work-schedule-pro tbody th .staff-avatar {display:none}
@@ -192,6 +208,10 @@
 .schedule-controls-plan .schedule-filter-toggle {grid-area:filter-toggle}
 .schedule-controls-plan .schedule-view {margin-inline-end:.25rem}
 .schedule-controls-plan .schedule-availability {grid-area:availability; margin:0}
+.schedule-activity-controls {display:flex; align-items:center; gap:.4rem; max-width:100%}
+.schedule-activity-controls .work-filter-bar {flex:0 1 12rem; width:12rem}
+.schedule-controls-plan:not([data-compact]) .schedule-activity-controls .work-filter-bar {flex-basis:14rem; width:14rem}
+.schedule-activity-controls .work-filter-row > .work-field {min-width:0}
 .schedule-controls-plan .work-schedule-filter-form .work-filter-row {gap:.4rem; align-items:center}
 .schedule-controls-plan .schedule-filter-panel:not([popover]) .work-filter-row > .work-field {
   position:relative; flex:0 1 10rem; width:auto
@@ -199,10 +219,11 @@
 .schedule-controls-plan .schedule-filter-panel:not([popover]) .work-filter-row > .work-field:has(#schedule-search) {
   flex-basis:17rem; min-width:7rem; margin-inline-end:auto
 }
-.schedule-controls-plan .schedule-filter-panel:not([popover]) .work-field > :is(label,span:first-child) {
+.schedule-controls-plan :is(.schedule-filter-panel:not([popover]),.schedule-activity-controls) .work-field > :is(label,span:first-child) {
   position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap
 }
 .schedule-controls-plan .schedule-filter-panel:not([popover]) :is(input[type=search],.work-filter-period-trigger,.work-filter-select-trigger),
+.schedule-controls-plan .schedule-activity-controls .work-filter-select-trigger,
 .schedule-controls-plan :is(.schedule-today,.schedule-reset,.schedule-filter-toggle) {
   height:2rem; min-height:2rem; padding:.25rem .55rem; font-size:inherit
 }
@@ -242,6 +263,7 @@
 .schedule-controls-plan[data-compact] .schedule-availability {justify-self:start}
 
 @media(max-width:600px) {
+  .schedule-entry-form > .schedule-entry-grid, .schedule-entry-card > .schedule-entry-grid:not(:has(input[type=time])) {grid-template-columns:1fr}
   .schedule-controls.schedule-controls-plan[data-compact] {
     grid-template-columns:max-content minmax(0,1fr);
     grid-template-areas:"mode filter-toggle" "period period" "availability availability"

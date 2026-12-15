@@ -50,16 +50,21 @@ defmodule Ritmica.Scheduling.WorkScheduleFacts do
 
   def summarize(entries, working, closures) do
     booked = entries |> Enum.filter(&(&1.kind == :booked)) |> Enum.sort_by(& &1.interval)
+    open_sessions = Enum.filter(entries, &(&1.kind == :open_session))
     busy = Enum.map(booked, & &1.interval)
+    open = Enum.map(open_sessions, & &1.interval)
     reserved = for %{kind: :reserved, interval: interval} <- entries, do: interval
     unavailable = for %{kind: :unavailable, interval: interval} <- entries, do: interval
-    occupied = merge(busy ++ reserved ++ unavailable ++ closures)
+    occupied = merge(busy ++ open ++ reserved ++ unavailable ++ closures)
+    free = subtract(working, occupied)
 
     %{
       booked: booked,
       occupied_minutes: minutes(merge(busy)),
-      free: subtract(working, occupied),
-      outside: Enum.any?(booked, &(subtract([&1.interval], working) != [])),
+      free: free,
+      free_minutes: minutes(merge(free ++ open)),
+      open_sessions: open_sessions,
+      outside: Enum.any?(busy ++ open, &(subtract([&1], working) != [])),
       reserved: merge(reserved),
       blocks: merge(unavailable ++ closures)
     }
@@ -87,36 +92,60 @@ defmodule Ritmica.Scheduling.WorkScheduleFacts do
         as: :session,
         join: series in Series,
         on: series.organization_id == s.organization_id and series.id == s.series_id,
+        left_join: b in Booking,
+        on:
+          b.organization_id == s.organization_id and b.session_id == s.id and
+            b.status != :cancelled,
         where:
           s.organization_id == ^org and s.branch_id == ^branch and s.occupancy_id in ^ids and
-            is_nil(s.cancelled_at) and
-            (series.kind == :group or
-               exists(
-                 from(b in Booking,
-                   where:
-                     b.organization_id == parent_as(:session).organization_id and
-                       b.session_id == parent_as(:session).id and b.status != :cancelled and
-                       not b.payment_hold
-                 )
-               )),
-        select: {s.occupancy_id, {s.starts_at, s.ends_at}}
+            is_nil(s.cancelled_at),
+        group_by: [s.id, series.kind],
+        select: {
+          s,
+          series.kind,
+          count(b.id),
+          filter(count(b.id), not b.payment_hold),
+          exists(
+            from(i in Ritmica.Payments.ShiftItem, where: i.session_id == parent_as(:session).id)
+          )
+        }
       )
     )
-    |> Map.new()
+    |> Map.new(fn {session, kind, bookings, actual_bookings, pending_cancellation?} ->
+      state =
+        cond do
+          kind == :group or actual_bookings > 0 ->
+            :booked
+
+          bookings == 0 and is_nil(session.attendance_closed_at) and not pending_cancellation? ->
+            :open_session
+
+          true ->
+            :reserved
+        end
+
+      {session.occupancy_id, {state, session.starts_at, session.ends_at, session.id}}
+    end)
   end
 
   defp activity(o, branch, booked, sessions) do
     busy = {us(o.starts_at), us(o.ends_at)}
 
-    case {o.branch_id == branch, booked[o.id] || sessions[o.id]} do
-      {true, {start, finish}} ->
+    booking =
+      case booked[o.id] do
+        {start, finish} -> {:booked, start, finish, nil}
+        nil -> nil
+      end
+
+    case {o.branch_id == branch, booking || sessions[o.id]} do
+      {true, {kind, start, finish, session}} when kind in [:booked, :open_session] ->
         interval = {us(start), us(finish)}
-        booked = %{id: o.id, kind: :booked, interval: interval}
+        entry = %{id: o.id, kind: kind, interval: interval, session: session, starts_at: start}
 
         buffers =
           for pad <- subtract([busy], [interval]), do: %{id: o.id, kind: :reserved, interval: pad}
 
-        [booked | buffers]
+        [entry | buffers]
 
       {same_branch?, _} ->
         [%{id: o.id, kind: if(same_branch?, do: :reserved, else: :unavailable), interval: busy}]

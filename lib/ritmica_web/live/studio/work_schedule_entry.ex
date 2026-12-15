@@ -1,0 +1,343 @@
+defmodule RitmicaWeb.WorkScheduleEntry do
+  @moduledoc false
+  use Gettext, backend: Ritmica.Gettext
+  use Phoenix.LiveComponent
+
+  alias Ritmica.{Catalog, Customers, Permissions, Workplace}
+  alias Ritmica.Scheduling.{Calendar, Groups}
+  alias RitmicaWeb.{AdminFields, GroupsLive, WorkplaceControls}
+
+  @impl true
+  def update(assigns, socket) do
+    %{entry: entry, org: org, branch: branch, actor: actor} = assigns
+
+    socket =
+      socket
+      |> assign(assigns)
+      |> assign_new(:key, &Workplace.random_token/0)
+      |> assign_new(:errors, fn -> %{} end)
+      |> assign_new(:matches, fn -> [] end)
+      |> assign_new(:offers, fn -> offers(actor, org.id, branch.id) end)
+      |> assign_new(:values, fn ->
+        %{
+          "performer" => to_string(entry.person.id),
+          "service" => "",
+          "start" => local_time(entry.start, branch),
+          "end" => local_time(entry.finish, branch),
+          "immediate" => "false",
+          "query" => "",
+          "customer" => "",
+          "payment" => "later",
+          "received" => "false"
+        }
+      end)
+
+    {:ok, assign(socket, can_book?: GroupsLive.can_create_schedule?(org, :personal))}
+  end
+
+  @impl true
+  def handle_event("change", %{"entry" => attrs}, socket) do
+    a = socket.assigns
+    values = normalize(a, attrs)
+
+    case authenticate(a) do
+      {:ok, _} ->
+        {:noreply, assign(socket, values: values, matches: matches(a, values), errors: %{})}
+
+      {:error, reason} ->
+        {:noreply,
+         assign(socket, values: values, matches: [], errors: %{form: error_message(reason)})}
+    end
+  end
+
+  def handle_event("save", %{"entry" => attrs}, socket) do
+    a = socket.assigns
+    values = normalize(a, attrs)
+    auth = authenticate(a)
+    matches = if match?({:ok, _}, auth), do: matches(a, values), else: []
+    socket = assign(socket, values: values, matches: matches, errors: %{})
+
+    result = with {:ok, _} <- auth, do: save(a, values, matches)
+
+    case result do
+      {:ok, _} ->
+        send(self(), {:work_schedule_entry_saved, immediate?(values)})
+        {:noreply, socket}
+
+      {:error, {field, message}} when is_binary(message) ->
+        {:noreply, assign(socket, :errors, %{field => message})}
+
+      {:error, reason} ->
+        {:noreply, assign(socket, :errors, %{form: error_message(reason)})}
+    end
+  end
+
+  defp save(a, values, matches) do
+    with %{service: service} = offer <- selected_offer(a.offers, values),
+         {:ok, start, finish} <- times(a, values),
+         {:ok, customer} <- customer(a, values, matches),
+         {:ok, payment} <- payment(a, values, offer) do
+      spec = %{
+        performer_id: offer.performer_id,
+        starts_at: start,
+        ends_at: finish
+      }
+
+      Groups.create_work_schedule_entry(
+        a.actor,
+        a.org.id,
+        a.branch.id,
+        service.id,
+        spec,
+        customer,
+        payment,
+        a.key
+      )
+    else
+      nil -> {:error, {:service, gettext("Выберите услугу, доступную сотруднику.")}}
+      error -> error
+    end
+  end
+
+  defp authenticate(%{actor: actor, work_token: token}) do
+    case Workplace.authenticate(token, "staff") do
+      {:ok, %{account_id: ^actor}} -> {:ok, actor}
+      _ -> {:error, :forbidden}
+    end
+  end
+
+  defp times(a, values) do
+    with {:ok, from} <- Time.from_iso8601(values["start"] <> ":00"),
+         {:ok, to} <- Time.from_iso8601(values["end"] <> ":00"),
+         [start] <- Calendar.local_times(a.entry.day, from, a.branch),
+         day =
+           if(to == ~T[00:00:00] and from != to, do: Date.add(a.entry.day, 1), else: a.entry.day),
+         [finish] <- Calendar.local_times(day, to, a.branch),
+         true <- DateTime.before?(start, finish) do
+      {:ok, start, finish}
+    else
+      _ ->
+        {:error,
+         {:time, gettext("Укажите начало и конец занятия. Конец должен быть позже начала.")}}
+    end
+  end
+
+  defp customer(a, values, matches) do
+    if immediate?(values) do
+      id = AdminFields.id(values["customer"])
+
+      cond do
+        not a.can_book? -> {:error, :forbidden}
+        Enum.any?(matches, &(&1.id == id)) -> {:ok, id}
+        true -> {:error, {:customer, gettext("Выберите клиента из результатов поиска.")}}
+      end
+    else
+      {:ok, nil}
+    end
+  end
+
+  defp payment(a, values, offer) do
+    cond do
+      not immediate?(values) or values["payment"] == "later" ->
+        {:ok, :later}
+
+      values["payment"] != "cash" or not cash_allowed?(a.org, offer) ->
+        {:error, :forbidden}
+
+      values["received"] != "true" ->
+        {:error, {:payment, gettext("Подтвердите получение указанной суммы.")}}
+
+      true ->
+        {:ok, {:cash, offer.price_minor, offer.currency}}
+    end
+  end
+
+  defp cash_allowed?(org, %{price_minor: amount, service: service}) when amount > 0 do
+    Permissions.available?(org, :finance) and :payments in org.enabled_blocks and
+      (is_nil(service.payment_modes) or "onsite" in service.payment_modes) and
+      not auto_redeem?(org, service)
+  end
+
+  defp cash_allowed?(_, _), do: false
+
+  defp auto_redeem?(org, service) do
+    service.auto_redeem == true and not service.active_pass_only and
+      (is_nil(service.payment_modes) or "pass" in service.payment_modes) and
+      :passes_and_gift_cards in org.enabled_blocks
+  end
+
+  defp offers(actor, org, branch) do
+    with {:ok, offerings} <- Catalog.list_offerings(actor, org, branch),
+         {:ok, services} <- Catalog.branch_services(actor, org, branch, with_terms: true) do
+      services = Map.new(Enum.filter(services, &(&1.service_type == "individual")), &{&1.id, &1})
+
+      for offer <- offerings, service = services[offer.service_id] do
+        %{
+          performer_id: offer.performer_id,
+          service: service,
+          price_minor: offer.price_minor,
+          currency: offer.currency
+        }
+      end
+    else
+      _ -> []
+    end
+  end
+
+  defp selected_offer(offers, values) do
+    performer = AdminFields.id(values["performer"])
+    service = AdminFields.id(values["service"])
+    Enum.find(offers, &(&1.performer_id == performer and &1.service.id == service))
+  end
+
+  defp immediate?(values), do: values["immediate"] == "true"
+
+  defp normalize(a, attrs) do
+    fields =
+      for {key, value} <- attrs,
+          is_map_key(a.values, key) and is_binary(value),
+          into: %{},
+          do: {key, String.slice(value, 0, 100)}
+
+    values = Map.merge(a.values, fields)
+
+    values =
+      if values["query"] == a.values["query"],
+        do: values,
+        else: Map.put(values, "customer", "")
+
+    changed? = fn keys -> Enum.any?(keys, &(values[&1] != a.values[&1])) end
+
+    cond do
+      changed?.(~w(service performer)) ->
+        Map.merge(values, %{"payment" => "later", "received" => "false"})
+
+      changed?.(~w(query customer immediate payment start end)) ->
+        Map.put(values, "received", "false")
+
+      true ->
+        values
+    end
+  end
+
+  defp matches(a, values) do
+    query = String.trim(values["query"])
+
+    if a.can_book? and immediate?(values) and String.length(query) >= 2 do
+      filter = if Regex.match?(~r/^[+0-9 ()-]+$/, query), do: :phone_prefix, else: :name
+
+      case Customers.search(a.actor, a.org.id, a.branch.id, {filter, query}, 15, 0, :name) do
+        {:ok, %{rows: rows}} -> rows
+        _ -> []
+      end
+    else
+      []
+    end
+  end
+
+  defp local_time(nil, _), do: ""
+
+  defp local_time(instant, branch) do
+    instant
+    |> DateTime.from_unix!(:microsecond)
+    |> DateTime.shift_zone!(branch.time_zone)
+    |> Elixir.Calendar.strftime("%H:%M")
+  end
+
+  defp error_message(:forbidden), do: gettext("Нет доступа к этому действию.")
+  defp error_message(:invalid_time), do: gettext("Выбранное время за пределами срока записи.")
+  defp error_message(:pass_required), do: gettext("Для этой услуги нужен подходящий абонемент.")
+
+  defp error_message(:price_changed),
+    do: gettext("Стоимость услуги изменилась. Откройте форму заново.")
+
+  defp error_message({:payment, _}), do: gettext("Не удалось принять оплату. Запись не создана.")
+
+  defp error_message({:unavailable, _}),
+    do: gettext("Это время недоступно. Проверьте часы филиала и пересечения.")
+
+  defp error_message(:unavailable), do: gettext("Это время или услуга недоступны.")
+  defp error_message(_), do: gettext("Не удалось создать запись. Проверьте выбранные данные.")
+
+  @impl true
+  def render(assigns) do
+    performer = AdminFields.id(assigns.values["performer"])
+
+    options =
+      assigns.offers
+      |> Enum.filter(&(&1.performer_id == performer))
+      |> Enum.map(&{&1.service.name, &1.service.id})
+      |> Enum.sort()
+
+    offer = selected_offer(assigns.offers, assigns.values)
+
+    assigns =
+      assign(assigns,
+        service_options: [{gettext("Выберите услугу"), ""} | options],
+        cash?: cash_allowed?(assigns.org, offer),
+        auto_redeem?: not is_nil(offer) && auto_redeem?(assigns.org, offer.service),
+        offer: offer
+      )
+
+    ~H"""
+    <div id={@id}>
+    <.form for={to_form(@values, as: :entry)} id="work-schedule-entry-form" class="schedule-entry-form" novalidate
+      phx-change="change" phx-submit="save" phx-target={@myself}>
+      <div class="schedule-entry-grid">
+        <SaladUI.Card.card class="work-card schedule-entry-card">
+          <h3>{gettext("Занятие")}</h3>
+          <AdminFields.field id="work-schedule-entry-performer" name="entry[performer]" label={gettext("Сотрудник")}
+            type="select" value={@values["performer"]} options={Enum.map(@people, &{&1.name, &1.id})} required />
+          <AdminFields.field id="work-schedule-entry-service" name="entry[service]" label={gettext("Услуга")}
+            type="select" value={@values["service"]} options={@service_options} error={@errors[:service]} required />
+        </SaladUI.Card.card>
+        <SaladUI.Card.card class="work-card schedule-entry-card">
+          <h3>{gettext("Время записи")}</h3>
+          <p class="schedule-entry-date">{Elixir.Calendar.strftime(@entry.day, "%d.%m.%Y")}</p>
+          <div class="schedule-entry-grid">
+            <AdminFields.field id="work-schedule-entry-start" name="entry[start]" label={gettext("Начало")}
+              type="time" value={@values["start"]} error={@errors[:time]} required />
+            <AdminFields.field id="work-schedule-entry-end" name="entry[end]" label={gettext("Конец")}
+              type="time" value={@values["end"]} required />
+          </div>
+        </SaladUI.Card.card>
+      </div>
+      <SaladUI.Card.card :if={@can_book?} class="work-card schedule-entry-card">
+        <label class="schedule-entry-switch" for="work-schedule-entry-immediate">
+          <WorkplaceControls.checkbox id="work-schedule-entry-immediate" role="switch" name="entry[immediate]"
+            value="true" checked={immediate?(@values)} />
+          {gettext("Записать клиента сразу")}
+        </label>
+        <div :if={immediate?(@values)} class="schedule-entry-grid">
+          <div class="schedule-entry-card">
+            <AdminFields.field id="work-schedule-entry-lookup" name="entry[query]" label={gettext("Имя или телефон клиента")}
+              type="search" value={@values["query"]} autocomplete="off" maxlength="100" phx-debounce="300" />
+            <AdminFields.field id="work-schedule-entry-customer" name="entry[customer]" label={gettext("Клиент")}
+              type="select" value={@values["customer"]} error={@errors[:customer]}
+              options={[{gettext("Выберите клиента"), ""} | Enum.map(@matches, &{&1.name, &1.id})]} required />
+            <p :if={String.length(String.trim(@values["query"])) >= 2 and @matches == []} class="schedule-entry-date">
+              {gettext("Клиенты не найдены")}
+            </p>
+          </div>
+          <div class="schedule-entry-card">
+            <AdminFields.field id="work-schedule-entry-payment" name="entry[payment]" label={gettext("Способ оплаты")}
+              type="select" value={@values["payment"]}
+              options={[{if(@auto_redeem?, do: gettext("По условиям услуги"), else: gettext("Оплатить позже")), "later"}] ++ if(@cash?, do: [{gettext("Принять наличными"), "cash"}], else: [])} />
+            <p :if={@auto_redeem?} class="schedule-entry-date">{gettext("Подходящий абонемент применится автоматически.")}</p>
+            <label :if={@cash? && @values["payment"] == "cash"} class="schedule-entry-switch">
+              <WorkplaceControls.checkbox id="work-schedule-entry-received" name="entry[received]" value="true" checked={@values["received"] == "true"} />
+              {gettext("Получено %{amount}", amount: AdminFields.booking_price(@offer.price_minor, @offer.currency))}
+            </label>
+            <WorkplaceControls.field_error :if={@errors[:payment]} id="work-schedule-entry-payment-error">{@errors[:payment]}</WorkplaceControls.field_error>
+          </div>
+        </div>
+      </SaladUI.Card.card>
+      <p :if={@errors[:form]} role="alert" class="work-alert work-alert-error">{@errors[:form]}</p>
+      <AdminFields.save_bar label={gettext("Сохранить")}>
+        <.link patch={@close_path} replace data-group-close class="work-button work-outline">{gettext("Отменить")}</.link>
+      </AdminFields.save_bar>
+    </.form>
+    </div>
+    """
+  end
+end
