@@ -258,7 +258,7 @@ export const journalCalendar = {
         locale: document.documentElement.lang,
         headerToolbar: false,
         allDaySlot: false,
-        height: view === "listDay" ? "auto" : "var(--journal-calendar-height, calc(100dvh - 60px))",
+        height: "var(--journal-calendar-height, calc(100dvh - 60px))",
         datesAboveResources: data.view === "week",
         dayHeaderFormat: date => {
           const weekday = date.toLocaleDateString(document.documentElement.lang, {weekday: "short"});

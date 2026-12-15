@@ -42,7 +42,7 @@
           </.link>
         </section>
 
-        <section :if={@branch && !@error} id="work-journal">
+        <section :if={@branch && !@error} id="work-journal" data-journal-scroll={!@windows_mode && "true"}>
           <% params = journal_params(assigns) %>
           <% pro_schedule = GroupsLive.pro_schedule?(@organization) %>
           <% own_availability = pro_schedule && @organization.role == :performer %>
@@ -493,14 +493,12 @@
             <% end %>
           <% end %>
           <.link :if={@windows_mode && OperationsLive.window_post_available?(@organization)} navigate={OperationsLive.path(@organization.id, :waitlist, @branch.id, %{"journal" => URI.encode_query(params)})} class="work-inline-link">{gettext("Лист ожидания")}</.link>
-          <RitmicaWeb.Disclosure.section :if={Ritmica.Scheduling.Windows.calculated?(@organization) && @calendar_data && @view != "list"}
+          <RitmicaWeb.Disclosure.section :if={@windows_mode && Ritmica.Scheduling.Windows.calculated?(@organization) && @calendar_data && @view != "list"}
             id="schedule-summary" class="work-card admin-card">
-            <:title>{if @windows_mode, do: gettext("Смены и исключения"), else: if(pro_schedule, do: gettext("Занятость и записи вне графика"), else: gettext("Занятость и записи вне плана"))}</:title>
+            <:title>{gettext("Смены и исключения")}</:title>
             <% summary = @calendar_data.scheduleSummary %>
             <p>{gettext("По плану %{plan} мин · Занято %{busy} мин · Свободно %{free} мин", plan: summary.planned, busy: summary.planned - summary.free, free: summary.free)}</p>
-            <ul :if={@windows_mode}><li :for={w <- @calendar_data.workingWindows}>{Enum.find_value(@performers, "", &(to_string(&1.id) == w.resourceId && &1.name))} · {String.slice(w.start, 0, 10)} · {String.slice(w.start, 11, 5)}–{String.slice(w.end, 11, 5)}</li></ul>
-            <p :if={!@windows_mode && summary.outside == []}>{if pro_schedule, do: gettext("Записей вне графика нет."), else: gettext("Записей вне плана нет.")}</p>
-            <ul :if={!@windows_mode}><li :for={item <- summary.outside}><.link class="work-inline-link" patch={visit_path(@organization.id, item.id, params)}>{item.label}</.link></li></ul>
+            <ul><li :for={w <- @calendar_data.workingWindows}>{Enum.find_value(@performers, "", &(to_string(&1.id) == w.resourceId && &1.name))} · {String.slice(w.start, 0, 10)} · {String.slice(w.start, 11, 5)}–{String.slice(w.end, 11, 5)}</li></ul>
           </RitmicaWeb.Disclosure.section>
           <.results :if={!@windows_mode} org={@organization} rows={@rows} group_rows={@group_rows} reservation_rows={@reservation_rows} filtered?={map_size(@filters) > 0} view={@view}
             organization_id={@organization.id} branch_id={@branch.id} time_zone={@branch.time_zone} params={params} />

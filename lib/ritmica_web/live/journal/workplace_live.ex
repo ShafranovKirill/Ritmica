@@ -1494,22 +1494,7 @@ defmodule RitmicaWeb.WorkplaceLive do
            end),
          scheduleSummary: %{
            planned: interval_minutes(working_windows),
-           free: interval_minutes(windows),
-           outside:
-             for(
-               %{booking: b} <- standalone_rows(rows, groups),
-               b.status != :cancelled &&
-                 !Enum.any?(working_windows, fn w ->
-                   w.performer_id == b.performer_id && !DateTime.after?(w.from, b.starts_at) &&
-                     !DateTime.before?(w.to, b.ends_at)
-                 end),
-               do: %{
-                 id: b.id,
-                 label:
-                   local(b.starts_at, branch.time_zone, "%d.%m %H:%M") <>
-                     " · " <> (b.terms["service_name"] || "")
-               }
-             )
+           free: interval_minutes(windows)
          },
          workingWindows: Enum.map(working_windows, &calendar_window(&1, branch)),
          breaks: Enum.map(breaks, &calendar_break(&1, branch, org.role)),

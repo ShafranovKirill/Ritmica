@@ -28,6 +28,7 @@ defmodule Ritmica.JournalLiveTest do
       "/admin/organizations/#{s.org.id}/branches/#{other.id}/journal?day=#{s.day}&mode=windows&view=day"
 
     assert has_element?(view, "a[data-workspace-option='#{other.id}'][href='#{target}']")
+    refute has_element?(view, "#work-journal[data-journal-scroll]")
     view |> element(".journal-mode:not([aria-current])") |> render_click()
     assert_patch(view)
     view |> element(".journal-mode:not([aria-current])") |> render_click()
@@ -36,6 +37,68 @@ defmodule Ritmica.JournalLiveTest do
     render_patch(view, path <> "?day=#{s.day}&window_service=99999999")
     assert has_element?(view, "#journal-new-booking")
     refute has_element?(view, ".journal-mode[href*=window_service]")
+  end
+
+  test "an off-shift visit stays in the calendar and list without a separate summary" do
+    s = provisioned_studio("journal-grid-without-summary")
+    profile = Repo.get!(Ritmica.Organizations.OwnerSetup, s.org.id)
+
+    Repo.update!(
+      Ecto.Changeset.change(profile, setup_owner_id: s.owner.id, setup_step: :complete)
+    )
+
+    staff = performer(s)
+    shift(s, staff, %{starts_at: ~T[13:00:00], ends_at: ~T[17:00:00]})
+
+    spec = %{
+      performer_id: staff.id,
+      starts_at: moment(s, ~T[10:00:00]),
+      ends_at: moment(s, ~T[10:30:00])
+    }
+
+    assert {:ok, [session_id]} =
+             Ritmica.Scheduling.Groups.create_work_schedule_entry(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               s.service.id,
+               spec,
+               s.customer.id,
+               :later,
+               "journal-outside-shift"
+             )
+
+    {:ok, booking} =
+      Ritmica.Access.run(s.owner.id, s.org.id, :journal, fn _ ->
+        {:ok, Repo.get_by!(Ritmica.Scheduling.Booking, session_id: session_id)}
+      end)
+
+    booking_id = to_string(booking.id)
+    conn = staff_conn(s.owner, "journal-grid-without-summary@example.test")
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}"
+
+    {:ok, view, _} = live(conn, path)
+
+    for mode <- ["day", "week"] do
+      html = render_patch(view, path <> "&view=#{mode}")
+      assert has_element?(view, "#work-journal[data-journal-scroll] #journal-calendar")
+      refute has_element?(view, "#schedule-summary")
+
+      [calendar] =
+        html
+        |> LazyHTML.from_document()
+        |> LazyHTML.query("#journal-calendar")
+        |> LazyHTML.attribute("data-calendar")
+
+      assert [%{"id" => ^booking_id}] = Jason.decode!(calendar)["events"]
+    end
+
+    render_patch(view, path <> "&view=list")
+    assert has_element?(view, "#work-journal[data-journal-scroll] #journal-calendar")
+    refute has_element?(view, "#schedule-summary")
+    view |> element(".work-journal-results #open-visit-#{booking_id}") |> render_click()
+    assert_patch(view)
+    assert has_element?(view, "#visit-sheet")
   end
 
   test "window filters combine available starts for the chosen services" do

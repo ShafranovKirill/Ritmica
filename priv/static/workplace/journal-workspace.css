@@ -1,6 +1,20 @@
 /* The calendar owns the available workspace. Its controls share one line. */
 .work-main:has(#work-journal) { max-width:none; padding:0; }
 #work-journal { --journal-inset:12px; --journal-calendar-height:calc(100dvh - 52px - var(--journal-inset)); }
+#work-journal[data-journal-scroll]:has(> :is(.journal-calendar-ready, .work-journal-results[data-has-rows])):not(:has(> .journal-calendar:not(.journal-calendar-ready))) {
+  display:flex; flex-direction:column; height:100dvh; padding-bottom:var(--journal-inset);
+}
+#work-journal[data-journal-scroll] > :not(.journal-calendar,.work-journal-results) { flex-shrink:0; }
+#work-journal[data-journal-scroll] > .journal-calendar-ready {
+  --journal-calendar-height:100%; flex:1 1 0; min-height:0;
+}
+#work-journal[data-journal-scroll] .ec-main { overscroll-behavior:contain; }
+#work-journal[data-journal-scroll]:not(:has(> .journal-calendar)) > .work-journal-results[data-has-rows] {
+  flex:1 1 0; min-height:0; overflow:auto; overscroll-behavior:contain;
+}
+#work-journal[data-journal-scroll] > .journal-own-availability {
+  max-height:min(25dvh,12rem); overflow:auto; overscroll-behavior:contain;
+}
 .journal-topline, .work-workspace > .admin-page-heading { min-height:50px; padding:6px 12px; border-bottom:1px solid var(--border); }
 .journal-topline {
   margin-bottom:var(--journal-inset);
