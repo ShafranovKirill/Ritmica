@@ -705,8 +705,6 @@ defmodule RitmicaWeb.WorkScheduleLive do
       <% else %>
         <li><i data-kind="booked" aria-hidden="true"></i>{gettext("Занят занятиями")}</li>
         <li><i data-kind="free" aria-hidden="true"></i>{gettext("Свободно")}</li>
-        <li><i data-kind="outside" aria-hidden="true"></i>{gettext("Вне графика")}</li>
-        <li><i data-kind="reserved" aria-hidden="true"></i>{gettext("Резерв")}</li>
         <li><i data-kind="blocked" aria-hidden="true"></i>{gettext("Недоступно")}</li>
       <% end %>
     </ul>

@@ -16,6 +16,7 @@
   --schedule-dated-ink: #1b4578;
   --schedule-dated-surface: #dceaff;
   --schedule-dated-border: #78a5dc;
+  --schedule-booked-surface: color-mix(in srgb, var(--brand-burgundy) 14%, var(--surface));
 }
 
 html[data-theme="dark"] {
@@ -35,4 +36,5 @@ html[data-theme="dark"] {
   --schedule-dated-ink: #c7dcff;
   --schedule-dated-surface: #27354d;
   --schedule-dated-border: #5f8aca;
+  --schedule-booked-surface: color-mix(in srgb, var(--brand-burgundy) 78%, var(--ink));
 }

@@ -149,7 +149,7 @@
   padding:.2rem; border:1px solid var(--border); border-radius:.4rem;
   box-shadow:none; font:inherit; font-variant-numeric:tabular-nums; line-height:1.15; white-space:nowrap;
 }
-.schedule-actual-interval[data-kind=booked], .schedule-legend [data-kind=booked] {background:var(--hover); color:var(--ink)}
+.schedule-actual-interval[data-kind=booked], .schedule-legend [data-kind=booked] {background:var(--schedule-booked-surface); color:var(--ink)}
 .schedule-actual-day .schedule-actual-interval[data-kind=booked] {
   justify-items:center; gap:0; height:auto; min-height:2.1rem; padding-block:.12rem; font-weight:650;
 }
@@ -184,9 +184,11 @@
 .schedule-legend [data-kind=free] {
   background:transparent; border-color:var(--border); border-style:dashed; color:var(--ink)
 }
-.schedule-actual-note, .schedule-legend [data-kind=outside] {color:var(--warning); border-color:var(--warning-border); background:var(--warning-surface)}
-.schedule-actual-note {border-radius:.25rem; padding:.16rem .25rem; font-weight:650}
-.schedule-actual-interval[data-kind=reserved], .schedule-legend [data-kind=reserved] {
+.schedule-actual-note {
+  color:var(--warning); border-color:var(--warning-border); background:var(--warning-surface);
+  border-radius:.25rem; padding:.16rem .25rem; font-weight:650
+}
+.schedule-actual-interval[data-kind=reserved] {
   background:var(--background); color:var(--muted); border-style:dashed
 }
 .schedule-actual-interval[data-kind=blocked], .schedule-legend [data-kind=blocked] {

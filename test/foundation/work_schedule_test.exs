@@ -343,6 +343,10 @@ defmodule Ritmica.WorkScheduleTest do
 
     view |> element(".schedule-mode a", "Факт") |> render_click()
     assert assert_patch(view) =~ "mode=actual"
+    assert has_element?(view, ".schedule-legend li:nth-child(1)", "Занят занятиями")
+    assert has_element?(view, ".schedule-legend li:nth-child(2)", "Свободно")
+    assert has_element?(view, ".schedule-legend li:nth-child(3)", "Недоступно")
+    refute has_element?(view, ".schedule-legend li:nth-child(4)")
     cell = "#schedule-actual-#{employee.id}-#{s.day}"
     assert has_element?(view, booked_interval(cell, "10:00–10:30"))
     assert has_element?(view, booked_interval(cell, "13:00–13:30"))
