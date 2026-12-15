@@ -475,6 +475,8 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       analytics ++
         if owner?,
           do: [
+            {:network_customers, gettext("Клиенты"),
+             NetworkWorkspace.path(org.id, :customers, bid)},
             {:network_records, gettext("Реестр записей"),
              NetworkWorkspace.path(org.id, :records, bid)}
           ],
@@ -503,14 +505,6 @@ defmodule RitmicaWeb.WorkplaceSidebar do
 
     [
       {"chart-no-axes-column-increasing", gettext("Аналитика"), analytics},
-      {"book-user", gettext("Клиенты"),
-       if(owner?,
-         do: [
-           {:network_customers, gettext("Клиенты"),
-            NetworkWorkspace.path(org.id, :customers, bid)}
-         ],
-         else: []
-       )},
       {"users-round", gettext("Команда"), team},
       {"clipboard-list", gettext("Услуги"),
        if(Ritmica.Permissions.available?(org, :network_catalog),

@@ -292,7 +292,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
 
     for {label, index} <-
           Enum.with_index(
-            ~w(Аналитика Клиенты Команда Услуги Продвижение Лояльность Настройки),
+            ~w(Аналитика Команда Услуги Продвижение Лояльность Настройки),
             1
           ) do
       assert has_element?(
@@ -302,10 +302,10 @@ defmodule Ritmica.NetworkWorkspaceTest do
              )
     end
 
-    refute has_element?(settings, "#{sidebar} > .work-nav-group:nth-child(8)")
+    refute has_element?(settings, "#{sidebar} > .work-nav-group:nth-child(7)")
 
     for {group, labels} <- [
-          {"Аналитика", ["Сводка", "Организация", "Сотрудники", "Реестр записей"]},
+          {"Аналитика", ["Сводка", "Организация", "Сотрудники", "Клиенты", "Реестр записей"]},
           {"Команда", ["Сотрудники", "Роли"]},
           {"Услуги", ["Настройки услуг", "Категории"]},
           {"Продвижение",
@@ -343,12 +343,24 @@ defmodule Ritmica.NetworkWorkspaceTest do
 
     assert {:ok, _} = Organizations.set_blocks(operator.id, org, [])
     {:ok, records, _} = live(conn, records_path)
+    analytics = ~s(#{sidebar} [aria-label="Аналитика"] .work-nav-children)
+    customers_path = NetworkWorkspace.path(org, :customers, branch)
 
     assert has_element?(
              records,
-             ~s(#{sidebar} [aria-label="Аналитика"] .work-nav-children > a:only-child[aria-current=page]),
+             analytics <> ~s| > a:first-child[href="#{customers_path}"]|,
+             "Клиенты"
+           )
+
+    assert has_element?(
+             records,
+             analytics <> ~s| > a:nth-child(2)[aria-current=page]|,
              "Реестр записей"
            )
+
+    refute has_element?(records, analytics <> " > a:nth-child(3)")
+    {:ok, customers, _} = live(conn, customers_path)
+    assert has_element?(customers, analytics <> " > a:first-child[aria-current=page]", "Клиенты")
 
     {:ok, disabled, _} = live(conn, settings_path)
     refute has_element?(disabled, "main .network-settings-grid a", "Подключения")

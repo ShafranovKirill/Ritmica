@@ -357,6 +357,14 @@ defmodule Ritmica.NetworkRecordsTest do
       |> render_click()
       |> follow_redirect(conn)
 
+    assert has_element?(
+             history,
+             ~s(#work-sidebar-nav .is-active [aria-label="Аналитика"] .work-nav-children a[aria-current=page]),
+             "Клиенты"
+           )
+
+    assert has_element?(history, ~s(#work-sidebar-nav [aria-label="Аналитика"] details[open]))
+
     today = Calendar.local_date(DateTime.utc_now(), s.branch) |> Date.to_iso8601()
 
     assert has_element?(
