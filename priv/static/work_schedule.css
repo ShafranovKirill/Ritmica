@@ -192,7 +192,8 @@
   background:var(--background); color:var(--muted); border-style:dashed
 }
 .schedule-actual-interval[data-kind=blocked], .schedule-legend [data-kind=blocked] {
-  background:repeating-linear-gradient(135deg, var(--background) 0 4px, var(--hover) 4px 5px); color:var(--muted)
+  background:repeating-linear-gradient(135deg, var(--surface) 0 3px, color-mix(in srgb, var(--muted) 50%, var(--surface)) 3px 5px);
+  color:var(--ink)
 }
 .schedule-actual-interval[data-kind=free], .schedule-actual-day .schedule-day-booking {justify-items:center; text-align:center}
 .schedule-actual-day .schedule-actual-interval[data-kind=free] {gap:0; min-height:1.85rem; padding-block:.05rem; color:var(--muted)}
