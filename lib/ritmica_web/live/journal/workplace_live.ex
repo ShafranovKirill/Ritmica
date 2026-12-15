@@ -1638,7 +1638,7 @@ defmodule RitmicaWeb.WorkplaceLive do
                  start: calendar_time(session.starts_at, branch),
                  end: calendar_time(session.ends_at, branch),
                  display: "background",
-                 backgroundColor: "var(--surface)",
+                 backgroundColor: "transparent",
                  extendedProps: %{personalWindow: true, service: service, trainer: trainer}
                }
              end),

@@ -298,7 +298,6 @@ export const journalCalendar = {
           if (event.extendedProps.selectedTime) return ["journal-selected-window"];
           if (event.extendedProps.working) return ["journal-working-hours"];
           if (event.extendedProps.scheduleBreak) return ["journal-calendar-break"];
-          if (event.extendedProps.personalWindow) return ["journal-personal-window"];
           if (event.display !== "pointer") return event.startEditable ? ["journal-movable"] : [];
           return (this.data.windowsMode ? this.data.editWindows && branchOpenAt(this.data, slotWallTime(event.start)) : freeWindowAt(this.data, event.resourceIds[0], slotWallTime(event.start)))
             ? ["journal-free-pointer"] : ["journal-hidden-pointer"];
@@ -327,10 +326,12 @@ export const journalCalendar = {
             const button = document.createElement("button");
             button.type = "button";
             button.id = `journal-event-${event.id}`;
-            button.className = "journal-window-control";
+            button.className = "journal-personal-window-control";
             const starts = event.extendedProps.windowStart.slice(11, 16);
-            button.textContent = t("Выбрать время") + " " + starts;
-            button.setAttribute("aria-label", [button.textContent, event.extendedProps.service, event.extendedProps.trainer].join(" "));
+            const label = document.createElement("span");
+            label.textContent = starts + " +";
+            button.append(label);
+            button.setAttribute("aria-label", [t("Выбрать время"), starts, event.extendedProps.service, event.extendedProps.trainer].join(" "));
             button.onclick = eventObject => {
               eventObject.stopPropagation();
               this.openEvent(event.id);

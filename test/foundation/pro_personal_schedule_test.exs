@@ -749,9 +749,30 @@ defmodule Ritmica.ProPersonalScheduleTest do
     assert {:ok, %{dates: [%{session: slot}]}} =
              Groups.series(s.owner.id, s.org.id, s.branch.id, id, :personal)
 
-    {:ok, journal, _} = live(conn, base <> "/journal?day=#{s.day}&view=day")
+    journal_path = base <> "/journal?day=#{s.day}"
+    {:ok, journal, _} = live(conn, journal_path <> "&view=day")
     refute has_element?(journal, "#open-group-#{slot.id}")
-    assert has_element?(journal, "#journal-calendar[data-calendar*='personal-window-#{slot.id}']")
+
+    personal_window_id = "personal-window-#{slot.id}"
+
+    for mode <- ["week", "day"] do
+      path = journal_path <> "&view=#{mode}"
+
+      [calendar] =
+        journal
+        |> render_patch(path)
+        |> LazyHTML.from_document()
+        |> LazyHTML.query("#journal-calendar")
+        |> LazyHTML.attribute("data-calendar")
+
+      assert_patch(journal, path)
+      data = Jason.decode!(calendar)
+      assert data["events"] == []
+
+      assert %{"display" => "background", "backgroundColor" => "transparent"} =
+               Enum.find(data["windows"], &(&1["id"] == personal_window_id))
+    end
+
     render_click(journal, "calendar-open", %{"id" => "personal-window-#{slot.id}"})
     assert assert_patch(journal) =~ "personal_window=#{slot.id}"
     assert has_element?(journal, "#new-booking-sheet input[name='entry[time]'][value='11:00']")
@@ -761,10 +782,17 @@ defmodule Ritmica.ProPersonalScheduleTest do
              "#new-booking-sheet input[name='entry[service]'][value='#{s.service.id}'][checked]"
            )
 
-    assert {:ok, [booking_id]} =
-             Bookings.book(s.owner.id, s.org.id, "personal-card-protected", s.customer.id, [
-               %{branch_id: s.branch.id, session_id: slot.id}
-             ])
+    journal
+    |> form("#new-journal-entry-form", entry: %{customer_query: s.customer.name})
+    |> render_change()
+
+    render_click(element(journal, "button[phx-click=pick]", s.customer.name))
+    render_submit(form(journal, "#new-journal-entry-form"))
+
+    assert {:ok, %{dates: [%{guest: %{id: booking_id}, session: %{id: session_id}}]}} =
+             Groups.series(s.owner.id, s.org.id, s.branch.id, id, :personal)
+
+    assert session_id == slot.id
 
     {:ok, list, _} = live(conn, base <> "/personal-schedule?day=#{s.day}")
     assert has_element?(list, "#{card} [data-payment=unpaid]", "Не оплачено")
