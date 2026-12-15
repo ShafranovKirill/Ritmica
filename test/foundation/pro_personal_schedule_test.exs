@@ -38,21 +38,31 @@ defmodule Ritmica.ProPersonalScheduleTest do
     %{s: s, p: person, base: "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}"}
   end
 
-  test "Pro schedule navigation opens the journal and the real personal series workspace, with separate accessible controls",
-       %{s: s, p: p, base: base} do
+  test "Pro schedule groups the journal and the personal workspace in both sidebar modes",
+       %{s: s, base: base} do
     conn = staff_conn(s.owner, "personal-schedule-navigation@example.test")
     {:ok, view, _} = live(conn, base <> "/journal?day=#{s.day}")
 
-    assert has_element?(view, "#work-nav-schedule > a[href='#{base}/journal']", "Расписание")
-    assert has_element?(view, "#work-nav-schedule summary", "Разделы расписания")
+    refute has_element?(view, "#work-nav-schedule > a")
 
     assert has_element?(
              view,
-             "#work-nav-schedule .work-nav-children a[aria-current=page]",
+             "#work-nav-schedule.is-active .work-nav-disclosure details[open] > summary.work-nav-item",
+             "Расписание"
+           )
+
+    assert has_element?(
+             view,
+             "#work-nav-schedule .work-nav-children a[href='#{base}/journal'][aria-current=page]",
              "Журнал записей"
            )
 
-    assert has_element?(view, "#work-nav-schedule a", "График работы")
+    assert has_element?(
+             view,
+             "#work-nav-schedule a[data-schedule-section=work_schedule]",
+             "График работы"
+           )
+
     refute has_element?(view, "#work-nav-schedule a", "Групповые занятия")
 
     {:ok, personal, _} = live(conn, base <> "/personal-schedule?day=#{s.day}")
@@ -62,6 +72,26 @@ defmodule Ritmica.ProPersonalScheduleTest do
              "#work-nav-schedule a[aria-current=page]",
              "Персональные занятия"
            )
+
+    render_click(element(personal, "#work-account-menu button[phx-value-enabled=true]"))
+
+    assert has_element?(
+             personal,
+             ".branch-quick-panel #work-nav-schedule .work-nav-disclosure details[open] > summary.branch-panel-heading",
+             "Расписание"
+           )
+
+    assert has_element?(
+             personal,
+             "#work-nav-schedule a[data-schedule-section=personal_schedule][aria-current=page]",
+             "Персональные занятия"
+           )
+  end
+
+  test "a personal series can be created in the workspace and booked from the journal",
+       %{s: s, p: p, base: base} do
+    conn = staff_conn(s.owner, "personal-schedule-workspace@example.test")
+    {:ok, personal, _} = live(conn, base <> "/personal-schedule?day=#{s.day}")
 
     render_click(element(personal, "#group-create"))
     assert has_element?(personal, "#group-schedule-dialog", "Создать персональное расписание")

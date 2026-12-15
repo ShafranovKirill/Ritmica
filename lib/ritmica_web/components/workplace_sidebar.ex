@@ -172,34 +172,12 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       <ritmica-calendar :if={@branch && !@network && Ritmica.Permissions.available?(@organization, :journal)} data-journal={@calendar_path || journal(@organization, @branch)} data-day={@calendar_date} data-week-start={@week_start}></ritmica-calendar>
       <RitmicaWeb.BranchPanelUI.navigation :if={@panel && @panel.prefs.enabled} panel={@panel}>
         <:top :if={@schedule_group}>
-          <.schedule_group group={@schedule_group} current={@current} />
+          <.nav_group group={@schedule_group} current={@current} schedule quick />
         </:top>
       </RitmicaWeb.BranchPanelUI.navigation>
       <nav :if={!@panel || !@panel.prefs.enabled} class="work-sidebar-nav" id="work-sidebar-nav" aria-label={gettext("Рабочие разделы")}>
-        <%= for {icon, title, links} = group <- @groups do %>
-          <%= if group == @schedule_group do %>
-            <.schedule_group group={group} current={@current} />
-          <% else %>
-            <div class={["work-nav-group", active?(links, @current) && "is-active"]}>
-              <%= case links do %>
-                <% [{key, _name, target}] when key not in [:audit, :notifications, :publication, :bonuses, :loyalty, :branch_promotions, :passes, :certificates] -> %>
-                  <.link navigate={unless @registry_paths[key], do: target} patch={@registry_paths[key]} class="work-nav-item" data-tooltip={title} aria-label={title} aria-current={if key == @current, do: "page"}>
-                    <.icon name={icon} /><span class="work-nav-label">{title}</span>
-                  </.link>
-                <% _ -> %>
-                  <RitmicaWeb.Disclosure.section open={active?(links, @current)} class="work-nav-disclosure"
-                    trigger_class="work-nav-item" role="group" aria-label={title}>
-                    <:title><.icon name={icon} /><span class="work-nav-label">{title}</span></:title>
-                    <div class="work-nav-children">
-                      <.link :for={{key, name, target} <- links}
-                        navigate={unless @registry_paths[key], do: target} patch={@registry_paths[key]} class="work-nav-item"
-                        aria-current={if key == @current, do: "page"}>{name}</.link>
-                    </div>
-                  </RitmicaWeb.Disclosure.section>
-              <% end %>
-            </div>
-          <% end %>
-        <% end %>
+        <.nav_group :for={group <- @groups} group={group} current={@current}
+          registry_paths={@registry_paths} schedule={group == @schedule_group} />
       </nav>
       </div>
       <RitmicaWeb.WorkplaceControls.toast :if={assigns[:panel_error]} kind="error">{assigns[:panel_error]}</RitmicaWeb.WorkplaceControls.toast>
@@ -227,30 +205,46 @@ defmodule RitmicaWeb.WorkplaceSidebar do
 
   attr(:group, :any, required: true)
   attr(:current, :any, required: true)
+  attr(:registry_paths, :map, default: %{})
+  attr(:schedule, :boolean, default: false)
+  attr(:quick, :boolean, default: false)
 
-  defp schedule_group(assigns) do
+  defp nav_group(assigns) do
     {icon, title, links} = assigns.group
-    primary = List.keyfind(links, :journal, 0)
-    assigns = assign(assigns, icon: icon, title: title, links: links, primary: primary)
+
+    assigns =
+      assign(assigns,
+        icon: icon,
+        title: title,
+        links: links,
+        active: active?(links, assigns.current)
+      )
 
     ~H"""
-    <div id="work-nav-schedule" class={["work-nav-group", "work-nav-schedule", @primary && "has-primary", active?(@links, @current) && "is-active"]}>
-      <.link :if={@primary} navigate={elem(@primary, 2)} class="work-nav-item work-nav-schedule-link" data-tooltip={@title} aria-label={@title}
-        aria-current={if @current == :journal && length(@links) == 1, do: "page"}>
-        <.icon name={@icon} /><span class="work-nav-label">{@title}</span>
-      </.link>
-      <RitmicaWeb.Disclosure.section :if={!@primary || length(@links) > 1} open={active?(@links, @current)}
-        class="work-nav-disclosure" trigger_class="work-nav-item work-nav-schedule-toggle" role="group" aria-label={@title}>
-        <:title>
-          <span :if={@primary} class="work-sr-only">{gettext("Разделы расписания")}</span>
-          <.icon :if={!@primary} name={@icon} />
-          <span :if={!@primary} class="work-nav-label">{@title}</span>
-        </:title>
-        <div class="work-nav-children">
-          <.link :for={{key, label, target} <- @links} navigate={target} class="work-nav-item" data-schedule-section={key}
-            aria-current={if key == @current, do: "page"}>{label}</.link>
-        </div>
-      </RitmicaWeb.Disclosure.section>
+    <div id={if @schedule, do: "work-nav-schedule"} class={["work-nav-group", @active && "is-active"]}>
+      <%= case @links do %>
+        <% [{key, _name, target}] when key not in [:audit, :notifications, :publication, :bonuses, :loyalty, :branch_promotions, :passes, :certificates] -> %>
+          <.link navigate={unless @registry_paths[key], do: target} patch={@registry_paths[key]} class="work-nav-item" data-tooltip={@title} aria-label={@title}
+            data-schedule-section={if @schedule, do: key} aria-current={if key == @current, do: "page"}>
+            <.icon name={@icon} /><span class="work-nav-label">{@title}</span>
+          </.link>
+        <% _ -> %>
+          <RitmicaWeb.Disclosure.section open={@active}
+            class={["work-nav-disclosure", @quick && "branch-panel-section"]}
+            trigger_class={if @quick, do: "work-nav-item branch-panel-heading", else: "work-nav-item"}
+            role="group" aria-label={@title}>
+            <:title>
+              <span :if={@quick} class="branch-panel-group-icon" aria-hidden="true"><.icon name={@icon} /></span>
+              <.icon :if={!@quick} name={@icon} />
+              <span class="work-nav-label">{@title}</span>
+            </:title>
+            <div class="work-nav-children">
+              <.link :for={{key, name, target} <- @links}
+                navigate={unless @registry_paths[key], do: target} patch={@registry_paths[key]} class="work-nav-item"
+                data-schedule-section={if @schedule, do: key} aria-current={if key == @current, do: "page"}>{name}</.link>
+            </div>
+          </RitmicaWeb.Disclosure.section>
+      <% end %>
     </div>
     """
   end

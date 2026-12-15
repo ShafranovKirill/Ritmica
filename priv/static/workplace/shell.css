@@ -513,30 +513,3 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
   .operator-entry-status { max-width:8rem; }
   .operator-draft-row { flex-wrap:wrap; }
 }
-
-.work-nav-schedule { position: relative; }
-.work-nav-schedule.has-primary > a.work-nav-item:not(:only-child) { padding-inline-end: 2.7rem; }
-.work-nav-schedule.has-primary > .work-nav-disclosure { padding: 0; background: none; box-shadow: none; }
-.work-nav-schedule.has-primary .work-nav-schedule-toggle {
-  position: absolute;
-  inset: 0 0 auto auto;
-  width: 2.55rem;
-  min-height: 2.55rem;
-  padding: 0;
-  justify-content: center;
-}
-.work-nav-schedule.has-primary .work-nav-schedule-toggle > svg { margin-inline: 0; }
-.work-nav-schedule.has-primary.is-active .work-nav-schedule-toggle:hover { background: var(--primary-hover); }
-.work-nav-schedule .work-nav-children { padding-inline: .5rem; }
-@media (min-width:761px) {
-  .journal-rail-compact .work-nav-schedule.has-primary > a.work-nav-item:not(:only-child) { padding-inline: 0; }
-  .journal-rail-compact .work-nav-schedule.has-primary .work-nav-schedule-toggle {
-    position: static;
-    width: 100%;
-    min-height: 1.65rem;
-    margin-top: .15rem;
-  }
-  .journal-rail-compact .work-nav-schedule.has-primary .work-nav-schedule-toggle > svg { display: block; }
-}
-
-.work-nav-schedule a[data-schedule-section="personal_schedule"] { padding-inline: .5rem; }
