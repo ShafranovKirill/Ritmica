@@ -195,9 +195,9 @@
   background:repeating-linear-gradient(135deg, var(--background) 0 4px, var(--hover) 4px 5px); color:var(--muted)
 }
 .schedule-actual-interval[data-kind=free], .schedule-actual-day .schedule-day-booking {justify-items:center; text-align:center}
-.schedule-actual-day .schedule-actual-interval[data-kind=free] {gap:0; min-height:1.85rem; padding-block:.05rem}
+.schedule-actual-day .schedule-actual-interval[data-kind=free] {gap:0; min-height:1.85rem; padding-block:.05rem; color:var(--muted)}
 .schedule-actual-interval[data-kind=free] strong {
-  text-transform:uppercase; font-weight:650; font-size:.65rem; color:var(--muted);
+  text-transform:uppercase; font-weight:500; font-size:.65rem;
   letter-spacing:.13em; margin-inline-end:-.13em;
 }
 .schedule-actual-day :is(.schedule-free-booking,.schedule-day-booking):hover {border-color:var(--focus)}
