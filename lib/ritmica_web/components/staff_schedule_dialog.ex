@@ -104,17 +104,19 @@ defmodule RitmicaWeb.StaffScheduleDialog do
     <div class="staff-plan-group" role="group" aria-labelledby="staff-plan-people-label">
       <h3 id="staff-plan-people-label">{gettext("Сотрудники")}</h3>
       <div class="staff-plan-chips">
-        <SaladUI.Button.button :for={person <- @people} type="button" variant="outline"
-          class="work-button work-outline staff-plan-chip" phx-click="plan_person" phx-target={@target}
-          phx-value-id={person.id} aria-label={gettext("Убрать сотрудника %{name}", name: person.name)}>
-          <RitmicaWeb.StaffAvatar.avatar name={person.name} photo={Map.get(person, :thumbnail_data)} />
-          <span>{person.name}</span><span aria-hidden="true">×</span>
-        </SaladUI.Button.button>
-        <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline staff-plan-add"
+        <div id="staff-plan-person-chips" class="staff-plan-chip-list">
+          <SaladUI.Button.button :for={person <- @people} id={"staff-plan-person-#{person.id}"} type="button" variant="outline"
+            class="work-button work-outline staff-plan-chip" phx-click="plan_person" phx-target={@target}
+            phx-value-id={person.id} aria-label={gettext("Убрать сотрудника %{name}", name: person.name)}>
+            <RitmicaWeb.StaffAvatar.avatar name={person.name} photo={Map.get(person, :thumbnail_data)} />
+            <span>{person.name}</span><span aria-hidden="true">×</span>
+          </SaladUI.Button.button>
+        </div>
+        <SaladUI.Button.button id="staff-plan-add-person" type="button" variant="outline" class="work-button work-outline staff-plan-add"
           aria-label={gettext("Добавить сотрудников")} aria-controls="staff-plan-available"
           {%{popovertarget: "staff-plan-available"}}>{gettext("+ Добавить")}</SaladUI.Button.button>
         <div id="staff-plan-available" popover="auto" class="staff-plan-people-list" role="group" aria-label={gettext("Сотрудники филиала")}>
-          <SaladUI.Button.button :for={person <- @available} type="button" variant="outline" class="work-button work-outline"
+          <SaladUI.Button.button :for={person <- @available} id={"staff-plan-pick-#{person.id}"} type="button" variant="outline" class="work-button work-outline"
             phx-click="plan_person" phx-target={@target} phx-value-id={person.id} aria-pressed={to_string(MapSet.member?(@selected, person.id))}>
             <RitmicaWeb.StaffAvatar.avatar name={person.name} photo={Map.get(person, :thumbnail_data)} />
             <span>{person.name}</span><span :if={MapSet.member?(@selected, person.id)} class="staff-plan-picked" aria-hidden="true">✓</span>
@@ -167,20 +169,28 @@ defmodule RitmicaWeb.StaffScheduleDialog do
       <div class="staff-plan-group" role="group" aria-labelledby="staff-plan-dates-label">
         <h3 id="staff-plan-dates-label">{if @plan["pattern"] == "manual", do: gettext("Даты"), else: gettext("Начало шаблона")}</h3>
         <div :if={@plan["pattern"] == "manual"} class="staff-plan-chips">
-          <%= for date <- Enum.sort(@days, Date) do %>
-            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline staff-plan-chip"
+          <div id="staff-plan-date-chips" class="staff-plan-chip-list">
+            <SaladUI.Button.button :for={date <- Enum.sort(@days, Date)} id={"staff-plan-date-#{date}"} type="button" variant="outline" class="work-button work-outline staff-plan-chip"
               phx-click="plan_day" phx-target={@target} phx-value-date={date}
               data-date={Date.to_iso8601(date)}
               aria-label={gettext("Убрать дату %{date}", date: plan_date_label(date))}>
               <time datetime={Date.to_iso8601(date)}>{plan_date_label(date)}</time><span aria-hidden="true">×</span>
             </SaladUI.Button.button>
-          <% end %>
-          <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline staff-plan-add"
+          </div>
+          <SaladUI.Button.button id="staff-plan-add-dates" type="button" variant="outline" class="work-button work-outline staff-plan-add"
             aria-controls="staff-plan-calendar" {%{popovertarget: "staff-plan-calendar"}}>{gettext("+ Добавить даты")}</SaladUI.Button.button>
           <div id="staff-plan-calendar" popover="auto" class="staff-plan-calendar" role="group" aria-label={gettext("Выберите даты")}>
-            <RitmicaWeb.MonthCalendar.calendar month={@month} target={@target} days={@days} working={@working}
-              mode={if @mode == :remove, do: :remove, else: :choose} min_date={@min_date} />
-            <p :if={@mode != :remove} class="staff-working-legend work-hint">{gettext("Есть смена")}</p>
+            <div id="staff-plan-calendar-picker" phx-hook="PlanCalendar" phx-target={@target} phx-update="ignore"
+              data-dates={calendar_dates(@days)} data-working={calendar_dates(@working)} data-working-only={to_string(@mode == :remove)}>
+              <calendar-multi locale={Ritmica.Gettext.locale()} first-day-of-week="1"
+                format-weekday="short" focused-date={calendar_focus(@month, @day, @min_date)} min={@min_date} today={@min_date} max="9998-12-31">
+                <span slot="previous" role="img" aria-label={gettext("Предыдущий месяц")}>‹</span>
+                <calendar-heading slot="heading" month="long" year="numeric" aria-hidden="true"></calendar-heading>
+                <span slot="next" role="img" aria-label={gettext("Следующий месяц")}>›</span>
+                <calendar-month></calendar-month>
+              </calendar-multi>
+            </div>
+            <p class="staff-working-legend work-hint">{gettext("Есть смена")}</p>
           </div>
         </div>
         <time :if={@plan["pattern"] != "manual"} class="staff-plan-chip" datetime={Date.to_iso8601(@day)}>{plan_date_label(@day)}</time>
@@ -273,6 +283,13 @@ defmodule RitmicaWeb.StaffScheduleDialog do
 
   defp plan_card_class(true), do: "staff-plan-section is-selected"
   defp plan_card_class(false), do: "staff-plan-section"
+
+  defp calendar_dates(dates), do: dates |> Enum.sort(Date) |> Enum.join(" ")
+
+  defp calendar_focus(month, day, min_date) do
+    date = if Date.beginning_of_month(day) == month, do: day, else: month
+    if Date.before?(date, min_date), do: min_date, else: date
+  end
 
   defp weekdays do
     [

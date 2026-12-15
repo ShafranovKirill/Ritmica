@@ -13,6 +13,7 @@ import {commentDraft, closedCommentDraft} from "./workplace/comment-draft.js";
 import {groupSheet, journalMoveConfirm} from "./workplace/dialog-hooks.js";
 import {filterSelect, filterPeriod} from "./workplace/filter-bar.js";
 import {journalCalendar} from "./workplace/journal-calendar.js";
+import {planCalendar} from "./workplace/plan-calendar.js";
 import {guardJournalHistory, workplace} from "./workplace/journal-workplace.js";
 import {installSidebar, journalDateCalendar, sidebarJournalCalendar, workspaceSwitcher} from "./workplace/sidebar.js";
 import {installWorkTooltip} from "./workplace/tooltip.js";
@@ -218,6 +219,7 @@ if (csrf) {
         destroyed() { this.form.removeEventListener("focusin", this.mark); }
       },
       PhotoGallery: photoGallery,
+      PlanCalendar: planCalendar,
       ImageAttachment: {
         async mounted() {
           const {mountServicePhoto} = await import("./vendor/staff-description.js");

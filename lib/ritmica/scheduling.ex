@@ -3,8 +3,10 @@ defmodule Ritmica.Scheduling do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, Repo}
+  alias Ritmica.{Access, Audit, Repo, StaffPersonnel}
+  alias Ritmica.Customers.Phone
   alias Ritmica.Identity.Membership
+  alias Ritmica.Workplace.Credential
 
   alias Ritmica.Scheduling.{
     Calendar,
@@ -24,14 +26,7 @@ defmodule Ritmica.Scheduling do
   def work_schedule(actor, org, branch_id) do
     Access.run(actor, org, :schedule, fn member ->
       with {:ok, _} <- Access.branch(member, branch_id) do
-        assigned =
-          from(p in Scope.performers(member),
-            join: a in "performer_branches",
-            on: a.organization_id == p.organization_id and a.performer_id == p.id,
-            where:
-              a.branch_id == ^branch_id and a.active and not p.archived and is_nil(p.dismissed_at),
-            order_by: [p.name, p.id]
-          )
+        assigned = schedule_performers(member, branch_id)
 
         people = Repo.all(assigned)
 
@@ -47,6 +42,69 @@ defmodule Ritmica.Scheduling do
         {:ok, {people, Enum.group_by(rules, & &1.performer_id)}}
       end
     end)
+  end
+
+  @doc "Find schedule performer IDs by contacts available to the organization owner."
+  def work_schedule_contact_matches(actor, org, branch_id, search)
+      when is_binary(search) and search != "" do
+    digits = contact_search_digits(search)
+    search = String.downcase(search)
+
+    Access.run(actor, org, :schedule, fn member ->
+      with {:ok, _} <- Access.branch(member, branch_id),
+           {:ok, _} <- Access.authorize(actor, org, :manage) do
+        matching =
+          from(p in schedule_performers(member, branch_id),
+            left_join: credential in Credential,
+            on: credential.account_id == p.account_id,
+            left_join: personnel in StaffPersonnel,
+            on: personnel.organization_id == p.organization_id and personnel.performer_id == p.id,
+            left_join: membership in Membership,
+            on:
+              membership.organization_id == p.organization_id and
+                membership.account_id == p.account_id and is_nil(personnel.id),
+            left_join: membership_personnel in StaffPersonnel,
+            on:
+              membership_personnel.organization_id == p.organization_id and
+                membership_personnel.membership_id == membership.id,
+            where:
+              fragment("strpos(lower(?), ?) > 0", credential.address, ^search) or
+                fragment(
+                  "strpos(regexp_replace(coalesce(?, ?), '[^0-9]', '', 'g'), ?) > 0",
+                  personnel.phone,
+                  membership_personnel.phone,
+                  type(^digits, :string)
+                ),
+            select: p.id
+          )
+
+        {:ok, MapSet.new(Repo.all(matching, log: false))}
+      end
+    end)
+  end
+
+  defp schedule_performers(member, branch_id) do
+    from(p in Scope.performers(member),
+      join: a in "performer_branches",
+      on: a.organization_id == p.organization_id and a.performer_id == p.id,
+      where: a.branch_id == ^branch_id and a.active and not p.archived and is_nil(p.dismissed_at),
+      order_by: [p.name, p.id]
+    )
+  end
+
+  defp contact_search_digits(search) do
+    if Regex.match?(~r/\A[0-9+().\s-]+\z/u, search) do
+      case Phone.normalize(search) do
+        {:ok, "+" <> digits} ->
+          digits
+
+        {:error, _} ->
+          case String.replace(search, ~r/[^0-9]/, "") do
+            "" -> nil
+            digits -> digits
+          end
+      end
+    end
   end
 
   def list_rules(actor, org, branch_id, performer_id) when is_integer(performer_id) do

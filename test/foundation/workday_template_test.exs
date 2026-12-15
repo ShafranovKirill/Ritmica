@@ -101,7 +101,7 @@ defmodule Ritmica.WorkdayTemplateTest do
     view |> element("#schedule-cell-#{person.id}-#{day}") |> render_click()
     assert has_element?(view, "#staff-schedule-dialog", "Настройка графика")
     assert has_element?(view, "button[popovertarget='staff-plan-calendar']", "+ Добавить даты")
-    assert has_element?(view, "button[aria-label='#{day}'][aria-pressed=true]")
+    assert has_element?(view, "#staff-plan-calendar-picker[data-dates='#{day}'] calendar-multi")
     assert has_element?(view, "input[name='plan[status]'][value='working'][checked]")
     assert has_element?(view, "input[name='plan[status]'][value='closed']")
 
@@ -178,19 +178,31 @@ defmodule Ritmica.WorkdayTemplateTest do
 
     assert has_element?(
              view,
-             "#staff-schedule-dialog button[aria-label='#{today}']:not([disabled])"
-           )
-
-    assert has_element?(
-             view,
-             "#staff-schedule-dialog button[aria-label='Предыдущий месяц'][disabled]"
+             "#staff-plan-calendar-picker calendar-multi[min='#{today}'][focused-date='#{today}']"
            )
 
     view
-    |> with_target("#schedule-day-editor-actions")
-    |> render_click("day", %{"date" => to_string(yesterday)})
+    |> element("#staff-plan-calendar-picker")
+    |> render_hook("plan_calendar_dates", %{"dates" => "#{yesterday} #{today}"})
 
     refute has_element?(view, "#staff-schedule-dialog [data-date='#{yesterday}']")
+    refute has_element?(view, "#staff-schedule-dialog [data-date='#{today}']")
+
+    next_month = Date.shift(Date.beginning_of_month(today), month: 1)
+
+    view
+    |> element("#staff-plan-calendar-picker")
+    |> render_hook("plan_calendar_month", %{"date" => "#{next_month}"})
+
+    view
+    |> element("#staff-plan-calendar-picker")
+    |> render_hook("plan_calendar_dates", %{"dates" => "#{today} #{next_month}"})
+
+    assert has_element?(view, "#staff-plan-date-#{today}")
+    assert has_element?(view, "#staff-plan-date-#{next_month}")
+
+    view |> element("#staff-plan-date-#{today}") |> render_click()
+    assert has_element?(view, "#staff-plan-calendar-picker[data-dates='#{next_month}']")
 
     view
     |> form("#staff-schedule-dialog form", %{"plan" => %{"pattern" => "weekly"}})
@@ -261,7 +273,11 @@ defmodule Ritmica.WorkdayTemplateTest do
     view |> element("#staff-schedule-dialog button[aria-label='Закрыть']") |> render_click()
 
     editor_action(view, person, day, "remove")
-    view |> element("#staff-schedule-dialog button[aria-label='#{day}']") |> render_click()
+
+    view
+    |> element("#staff-plan-calendar-picker")
+    |> render_hook("plan_calendar_dates", %{"dates" => "#{day}"})
+
     assert has_element?(view, "#staff-schedule-dialog .staff-plan-chip[data-date='#{day}']")
 
     assert has_element?(

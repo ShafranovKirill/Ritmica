@@ -271,18 +271,13 @@ defmodule RitmicaWeb.SidebarStaff do
     end
   end
 
-  def handle_event("month", %{"by" => by}, %{assigns: %{plan: plan, person: person}} = socket)
-      when by in ["-12", "-1", "1", "12"] and is_map(plan) and not is_nil(person) do
-    change_month(socket, by)
-  end
-
   def handle_event("month", %{"by" => by}, %{assigns: %{mode: mode, plan: nil}} = socket)
       when by in ["-12", "-1", "1", "12"] and mode in [:add, :remove] do
     change_month(socket, by)
   end
 
   def handle_event(
-        "day",
+        "plan_calendar_month",
         %{"date" => value},
         %{assigns: %{plan: %{"pattern" => "manual"}, person: person}} = socket
       )
@@ -290,12 +285,32 @@ defmodule RitmicaWeb.SidebarStaff do
     a = socket.assigns
 
     with {:ok, day} <- parse_date(value),
-         true <- Date.beginning_of_month(day) == a.month,
-         false <- Date.before?(day, local_today(a.branch)),
-         true <- a.mode != :remove or MapSet.member?(a.working, day) do
-      {:noreply, toggle_plan_date(socket, day)}
+         month = Date.beginning_of_month(day),
+         false <- Date.before?(month, Date.beginning_of_month(local_today(a.branch))) do
+      {:noreply,
+       assign(socket, month: month, working: plan_working_days(a.branch, a.plan_rules, month))}
     else
       _ -> {:noreply, socket}
+    end
+  end
+
+  def handle_event(
+        "plan_calendar_dates",
+        %{"dates" => values},
+        %{assigns: %{plan: %{"pattern" => "manual"}, person: person}} = socket
+      )
+      when not is_nil(person) and is_binary(values) do
+    a = socket.assigns
+
+    with {:ok, dates} <- parse_calendar_dates(values),
+         true <- valid_calendar_dates?(dates, a) do
+      {:noreply, set_plan_dates(socket, :selected, dates)}
+    else
+      {:error, :too_many_dates} ->
+        {:noreply, assign(socket, error: gettext("Выберите до 62 дней за один раз."))}
+
+      _ ->
+        {:noreply, socket}
     end
   end
 
@@ -639,16 +654,8 @@ defmodule RitmicaWeb.SidebarStaff do
     a = socket.assigns
     month = Date.shift(a.month, month: String.to_integer(by))
 
-    available? =
-      !a.plan || not Date.before?(month, Date.beginning_of_month(local_today(a.branch)))
-
-    if month.year in 1900..9998 && available? do
-      working =
-        if a.plan,
-          do: plan_working_days(a.branch, a.plan_rules, month),
-          else: working_days(a.branch, a.rules, month)
-
-      {:noreply, assign(socket, month: month, working: working)}
+    if month.year in 1900..9998 do
+      {:noreply, assign(socket, month: month, working: working_days(a.branch, a.rules, month))}
     else
       {:noreply, socket}
     end
@@ -673,18 +680,58 @@ defmodule RitmicaWeb.SidebarStaff do
     end)
   end
 
+  defp parse_calendar_dates(values) when byte_size(values) <= 62 * 11 do
+    dates = String.split(values)
+
+    if length(dates) <= 62 do
+      Enum.reduce_while(dates, {:ok, MapSet.new()}, fn value, {:ok, acc} ->
+        case parse_date(value) do
+          {:ok, date} -> {:cont, {:ok, MapSet.put(acc, date)}}
+          error -> {:halt, error}
+        end
+      end)
+    else
+      {:error, :too_many_dates}
+    end
+  end
+
+  defp parse_calendar_dates(_), do: {:error, :too_many_dates}
+
+  defp valid_calendar_dates?(dates, a) do
+    today = local_today(a.branch)
+
+    dates
+    |> MapSet.difference(a.selected)
+    |> Enum.all?(fn date ->
+      not Date.before?(date, today) and
+        (a.mode != :remove ||
+           Enum.any?(a.plan_rules, fn {_performer, rules} ->
+             Calendar.working(a.branch, date, rules) != []
+           end))
+    end)
+  end
+
   defp toggle_plan_date(socket, date) do
     a = socket.assigns
     key = if a.plan["pattern"] == "manual", do: :selected, else: :plan_excluded
-    selected = toggle(a[key], date)
+    set_plan_dates(socket, key, toggle(a[key], date))
+  end
 
-    if MapSet.size(selected) <= 62 do
-      socket
-      |> assign(key, selected)
-      |> assign(error: nil, plan: Map.put(a.plan, "replace", "false"))
-      |> refresh_plan_impact(plan_date_set(a))
-    else
-      assign(socket, error: gettext("Выберите до 62 дней за один раз."))
+  defp set_plan_dates(socket, key, selected) do
+    a = socket.assigns
+
+    cond do
+      MapSet.equal?(a[key], selected) ->
+        socket
+
+      MapSet.size(selected) <= 62 ->
+        socket
+        |> assign(key, selected)
+        |> assign(error: nil, plan: Map.put(a.plan, "replace", "false"))
+        |> refresh_plan_impact(plan_date_set(a))
+
+      true ->
+        assign(socket, error: gettext("Выберите до 62 дней за один раз."))
     end
   end
 

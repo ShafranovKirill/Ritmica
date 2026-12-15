@@ -13,6 +13,9 @@
   --status-confirmed: #688aad;
   --status-completed: #548b71;
   --status-no-show: #bc7959;
+  --schedule-dated-ink: #1b4578;
+  --schedule-dated-surface: #dceaff;
+  --schedule-dated-border: #78a5dc;
 }
 
 html[data-theme="dark"] {
@@ -29,4 +32,7 @@ html[data-theme="dark"] {
   --status-confirmed: #89a9ca;
   --status-completed: #78ad90;
   --status-no-show: #d49574;
+  --schedule-dated-ink: #c7dcff;
+  --schedule-dated-surface: #27354d;
+  --schedule-dated-border: #5f8aca;
 }

@@ -5,7 +5,7 @@ defmodule Ritmica.WorkScheduleTest do
   import Phoenix.LiveViewTest
   import Ritmica.SchedulingFixtures
 
-  alias Ritmica.{Bookings, Mail, Scheduling, Workplace}
+  alias Ritmica.{Bookings, Catalog, Mail, Scheduling, StaffPersonnel, Workplace}
 
   @endpoint RitmicaWeb.Endpoint
 
@@ -135,10 +135,16 @@ defmodule Ritmica.WorkScheduleTest do
     {:ok, view, _} = live(conn, "#{base}?month=#{Calendar.strftime(s.day, "%Y-%m")}")
 
     assert has_element?(view, "[data-plan=weekly] #schedule-cell-#{employee.id}-#{s.day}")
-    assert has_element?(view, ".schedule-controls-plan .schedule-view")
-    refute has_element?(view, "thead tr:nth-child(2) th small")
 
-    render_patch(view, "#{base}?date=#{next}&week=1&view=week")
+    assert has_element?(
+             view,
+             ".schedule-controls-plan #schedule-period .schedule-view + .schedule-today"
+           )
+
+    refute has_element?(view, "thead tr:nth-child(2) th small")
+    refute has_element?(view, "#schedule-filter-specialization")
+
+    render_patch(view, "#{base}?date=#{next}&week=1&view=week&specialization=legacy-filter")
 
     assert has_element?(view, "[data-plan=dated] #schedule-cell-#{employee.id}-#{next}")
 
@@ -159,7 +165,6 @@ defmodule Ritmica.WorkScheduleTest do
     refute has_element?(filtered, "tbody th", other.name)
 
     filtered |> form("#schedule-filters", %{"search" => "крылов"}) |> render_change()
-    assert assert_patch(filtered) =~ "search="
     assert has_element?(filtered, ".work-schedule-none")
 
     past = Date.add(Ritmica.Scheduling.Calendar.local_date(DateTime.utc_now(), s.branch), -14)
@@ -168,6 +173,87 @@ defmodule Ritmica.WorkScheduleTest do
     assert has_element?(history, "[data-plan=dated] .schedule-plan-preview", "10:00–14:00")
     refute has_element?(history, "#schedule-cell-#{employee.id}-#{past}")
     refute has_element?(history, "#staff-more-#{employee.id}")
+  end
+
+  test "plan matches authorized employee contacts without putting the query in navigation URLs" do
+    s = studio("work-schedule-contact-search")
+    employee = performer(s, "Анна Орлова")
+    other = performer(s, "Иван Крылов")
+    remote_branch = add_branch(s, "Другой филиал")
+    remote_employee = performer(s, "Мария Соколова", remote_branch)
+    trainer_account = account()
+    grant(s.owner, s.org, trainer_account, :performer, [s.branch])
+
+    assert {:ok, _} =
+             Catalog.link_performer_account(s.owner.id, s.org.id, employee.id, trainer_account.id)
+
+    assert {:ok, _} = Workplace.provision_address(trainer_account.id, "anna.coach@example.test")
+    phone = "8 (912) 112-21-23"
+    remote_phone = "8 (912) 112-21-24"
+
+    for {person, branch, number} <- [
+          {employee, s.branch, phone},
+          {remote_employee, remote_branch, remote_phone}
+        ] do
+      assert {:ok, _} =
+               StaffPersonnel.save(
+                 s.owner.id,
+                 s.org.id,
+                 branch.id,
+                 {:performer, person.id},
+                 %{"phone" => number},
+                 :new
+               )
+    end
+
+    base = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule"
+    path = "#{base}?date=#{s.day}&view=week"
+    assert {:ok, view, html} = live(staff_conn(s.owner), path)
+    refute html =~ "anna.coach@example.test"
+    refute html =~ "79121122123"
+
+    for search <- ["орлова", "ANNA.COACH", phone] do
+      view |> form("#schedule-filters", %{"search" => search}) |> render_change()
+      assert has_element?(view, "tbody th", employee.name)
+      refute has_element?(view, "tbody th", other.name)
+    end
+
+    view |> element("a[aria-label='Следующая неделя']") |> render_click()
+    refute assert_patch(view) =~ "search="
+    assert has_element?(view, "tbody th", employee.name)
+    refute has_element?(view, "tbody th", other.name)
+
+    view |> form("#schedule-filters", %{"search" => remote_phone}) |> render_change()
+    assert has_element?(view, ".work-schedule-none")
+    view |> element("#schedule-filters button[aria-label='Сбросить']") |> render_click()
+    assert has_element?(view, "tbody th", other.name)
+
+    administrator = account()
+    grant(s.owner, s.org, administrator, :admin, [s.branch])
+    assert {:ok, restricted, _} = live(staff_conn(administrator), path)
+
+    for search <- ["anna.coach", phone] do
+      restricted |> form("#schedule-filters", %{"search" => search}) |> render_change()
+      assert has_element?(restricted, ".work-schedule-none")
+    end
+  end
+
+  test "reset removes legacy plan filters from the address before a reload" do
+    s = studio("work-schedule-legacy-search")
+    employee = performer(s, "Анна Орлова")
+    other = performer(s, "Иван Крылов")
+    conn = staff_conn(s.owner)
+    base = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule"
+    query = URI.encode_query(%{"search" => "орлова", "specialization" => "legacy"})
+
+    assert {:ok, view, _} = live(conn, "#{base}?#{query}")
+    assert has_element?(view, "tbody th", employee.name)
+    refute has_element?(view, "tbody th", other.name)
+
+    view |> element("#schedule-filters button[aria-label='Сбросить']") |> render_click()
+    assert_patch(view, base)
+    assert {:ok, reloaded, _} = live(conn, base)
+    assert has_element?(reloaded, "tbody th", other.name)
   end
 
   test "actual records de-duplicate group seats, exclude buffers from totals and hide other branch records" do
@@ -396,9 +482,14 @@ defmodule Ritmica.WorkScheduleTest do
     assert {:ok, _} = Workplace.provision_address(account.id, email)
     browser = Workplace.random_token()
     assert {:ok, challenge} = Workplace.issue(email, "staff", browser, {127, 0, 0, 1})
-    job = List.last(all_enqueued(worker: Mail.Worker))
+
+    job =
+      Enum.find(all_enqueued(worker: Mail.Worker), fn job ->
+        Repo.get!(Mail.SystemDelivery, job.args["delivery_id"]).system_key == challenge
+      end)
+
     assert :ok = Mail.Worker.perform(job)
-    assert_receive {:work_mail, %{text: body}}
+    assert_receive {:work_mail, %{address: ^email, text: body}}
     [code] = Regex.run(~r/\b\d{6}\b/, body)
     assert {:ok, token} = Workplace.verify("staff", browser, challenge, code)
 
