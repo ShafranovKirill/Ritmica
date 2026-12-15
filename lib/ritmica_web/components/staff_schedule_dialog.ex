@@ -14,11 +14,12 @@ defmodule RitmicaWeb.StaffScheduleDialog do
 
   def dialog(assigns) do
     ~H"""
-    <RitmicaWeb.WorkplaceControls.dialog open id="staff-schedule-dialog" phx-hook="GroupSheet" class="work-card journal-sale-dialog staff-schedule-dialog"
+    <RitmicaWeb.WorkplaceControls.dialog open id="staff-schedule-dialog" phx-hook="GroupSheet"
+      class={["work-card journal-sale-dialog staff-schedule-dialog", @plan && "staff-plan-dialog"]}
       aria-labelledby="staff-schedule-title" data-return-focus={@trigger}>
       <header class="staff-dialog-heading">
         <div>
-          <h2 id="staff-schedule-title">{title(@mode)}</h2>
+          <h2 id="staff-schedule-title">{if @plan, do: gettext("Настройка графика"), else: title(@mode)}</h2>
           <time :if={@mode in [:edit, :add_day, :cancel, :online]} datetime={Date.to_iso8601(@day)}>{Calendar.strftime(@day, "%d.%m.%Y")}</time>
         </div>
         <SaladUI.Button.button type="button" aria-label={gettext("Закрыть")} data-group-close class="ritmica-dialog-close"
@@ -28,30 +29,28 @@ defmodule RitmicaWeb.StaffScheduleDialog do
       <div class="staff-dialog-person">
         <RitmicaWeb.StaffAvatar.avatar name={@person.name} photo={Map.get(@person, :thumbnail_data)} size={:medium} />
         <div><strong>{@person.name}</strong><small>{label(@person) || gettext("Без должности")}</small></div>
+        <small :if={@plan} class="staff-plan-branch">{@branch.name}</small>
       </div>
 
-      <section :if={@occupied != []}><strong>{gettext("Занятые интервалы")}</strong>
-        <ul><li :for={o <- @occupied}>{Calendar.strftime(DateTime.shift_zone!(o.starts_at,@branch.time_zone),"%d.%m %H:%M")} – {Calendar.strftime(DateTime.shift_zone!(o.ends_at,@branch.time_zone),"%d.%m %H:%M")}</li></ul>
-      </section>
-      <section :if={@windows != []}>
-        <strong>{gettext("Ручные окна на выбранные даты")}</strong>
-        <ul><li :for={w <- @windows}>{Calendar.strftime(DateTime.shift_zone!(w.starts_at,@branch.time_zone),"%d.%m %H:%M")} – {Calendar.strftime(DateTime.shift_zone!(w.ends_at,@branch.time_zone),"%H:%M")} · {if w.kind == :closed, do: gettext("Закрыто"), else: gettext("Открыто")}</li></ul>
-        <% pro_schedule = Ritmica.Scheduling.Windows.calculated?(@access) %>
-        <.link :if={pro_schedule || RitmicaWeb.JournalPaths.windows_enabled?()}
-          navigate={RitmicaWeb.JournalPaths.schedule_exceptions(@access, @branch.id, @day, @person.id)}
-          class="work-button work-outline">
-          {if pro_schedule, do: gettext("Перейти в расписание"), else: gettext("Перейти в окна")}
-        </.link>
-      </section>
+      <% impact_count = length(@occupied) + length(@windows) %>
+      <RitmicaWeb.Disclosure.section :if={@plan && impact_count > 3} id="staff-plan-impact" class="staff-plan-impact">
+        <:title>{gettext("Занятые интервалы и исключения (%{count})", count: impact_count)}</:title>
+        <.schedule_impact occupied={@occupied} windows={@windows} access={@access} branch={@branch} day={@day} person={@person} />
+      </RitmicaWeb.Disclosure.section>
+      <.schedule_impact :if={!@plan || impact_count <= 3} occupied={@occupied} windows={@windows}
+        access={@access} branch={@branch} day={@day} person={@person} />
       <form phx-submit="save" phx-change="change" phx-target={@target} class="staff-dialog-form">
         <p :if={@mode in [:cancel, :remove]} class="work-hint">
           {if @mode == :cancel, do: gettext("Рабочий день сотрудника будет отменён."), else: gettext("Выберите рабочие дни, которые хотите убрать.")}
           {gettext("Записи за это время сначала нужно перенести на другое время или к другому сотруднику.")}
         </p>
 
-        <RitmicaWeb.MonthCalendar.calendar :if={@mode in [:add, :remove]} month={@month} target={@target} days={@days} working={@working} mode={@mode} />
+        <.plan_fields :if={@plan} plan={@plan} preview={@preview} month={@month} mode={@mode} min_date={@min_date}
+          days={@days} working={@working} target={@target} day={@day} shifts={@shifts} breaks={@breaks} error={@error} />
 
-        <div :if={@mode in [:edit, :add, :add_day]} class="staff-dialog-fields">
+        <RitmicaWeb.MonthCalendar.calendar :if={!@plan && @mode in [:add, :remove]} month={@month} target={@target} days={@days} working={@working} mode={@mode} />
+
+        <div :if={!@plan && @mode in [:edit, :add, :add_day]} class="staff-dialog-fields">
           <.intervals title={gettext("Рабочее время")} field="shifts" rows={@shifts} target={@target} conflict={shift_conflict(@error)} />
           <.intervals title={gettext("Перерывы")} field="breaks" rows={@breaks} target={@target} conflict={nil} />
         </div>
@@ -82,11 +81,12 @@ defmodule RitmicaWeb.StaffScheduleDialog do
           <SaladUI.Button.button :if={@mode == :online} type="button" class="work-button work-outline" phx-click="reset" phx-target={@target}>{gettext("Сбросить изменения")}</SaladUI.Button.button>
           <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="close" phx-target={@target}>{gettext("Отмена")}</SaladUI.Button.button>
           <SaladUI.Button.button class={["work-button", if(@mode == :cancel, do: "work-danger", else: "work-primary")]}
-            disabled={(@mode in [:add, :remove] && MapSet.size(@days) == 0) || (@mode == :online && @slots == [])}
+            disabled={if @plan, do: plan_save_disabled?(@plan, @preview), else: (@mode in [:add, :remove] && MapSet.size(@days) == 0) || (@mode == :online && @slots == [])}
             phx-disable-with={gettext("Сохраняем…")}>
-            {case @mode do
-              :cancel -> gettext("Подтвердить отмену")
-              :edit -> gettext("Изменить")
+            {case {@plan, @mode} do
+              {plan, _} when is_map(plan) -> gettext("Сохранить")
+              {_, :cancel} -> gettext("Подтвердить отмену")
+              {_, :edit} -> gettext("Изменить")
               _ -> gettext("Сохранить")
             end}
           </SaladUI.Button.button>
@@ -94,6 +94,136 @@ defmodule RitmicaWeb.StaffScheduleDialog do
       </form>
     </RitmicaWeb.WorkplaceControls.dialog>
     """
+  end
+
+  defp schedule_impact(assigns) do
+    ~H"""
+    <section :if={@occupied != []}><strong>{gettext("Занятые интервалы")}</strong>
+      <ul><li :for={o <- @occupied}>{Calendar.strftime(DateTime.shift_zone!(o.starts_at,@branch.time_zone),"%d.%m %H:%M")} – {Calendar.strftime(DateTime.shift_zone!(o.ends_at,@branch.time_zone),"%d.%m %H:%M")}</li></ul>
+    </section>
+    <section :if={@windows != []}>
+      <strong>{gettext("Ручные окна на выбранные даты")}</strong>
+      <ul><li :for={w <- @windows}>{Calendar.strftime(DateTime.shift_zone!(w.starts_at,@branch.time_zone),"%d.%m %H:%M")} – {Calendar.strftime(DateTime.shift_zone!(w.ends_at,@branch.time_zone),"%H:%M")} · {if w.kind == :closed, do: gettext("Закрыто"), else: gettext("Открыто")}</li></ul>
+      <% pro_schedule = Ritmica.Scheduling.Windows.calculated?(@access) %>
+      <.link :if={pro_schedule || RitmicaWeb.JournalPaths.windows_enabled?()}
+        navigate={RitmicaWeb.JournalPaths.schedule_exceptions(@access, @branch.id, @day, @person.id)}
+        class="work-button work-outline">
+        {if pro_schedule, do: gettext("Перейти в расписание"), else: gettext("Перейти в окна")}
+      </.link>
+    </section>
+    """
+  end
+
+  defp plan_fields(assigns) do
+    ~H"""
+    <div class="staff-plan-fields">
+      <SaladUI.Card.card class="staff-plan-section">
+        <RitmicaWeb.SelectField.select :if={@mode not in [:remove, :cancel]} id="staff-plan-pattern" name="plan[pattern]" label={gettext("Шаблон")}
+          value={@plan["pattern"]} options={[{gettext("Без шаблона"), "manual"}, {gettext("По дням недели"), "weekly"}, {gettext("По сменам"), "cycle"}]} />
+
+        <RitmicaWeb.SelectField.select :if={@plan["pattern"] == "manual" && @mode not in [:remove, :cancel]} id="staff-plan-status"
+          name="plan[status]" label={gettext("Тип дня")} value={@plan["status"]}
+          options={[{gettext("Рабочий день"), "working"}, {gettext("Выходной"), "closed"}]} />
+
+        <fieldset :if={@plan["pattern"] == "weekly"} class="staff-plan-weekdays">
+          <legend>{gettext("Рабочие дни")}</legend>
+          <input type="hidden" name="plan[weekdays][]" value="" />
+          <SaladUI.Label.label :for={{label, value} <- weekdays()}>
+            <RitmicaWeb.WorkplaceControls.checkbox name="plan[weekdays][]" value={value}
+              checked={value in List.wrap(@plan["weekdays"])} /> {label}
+          </SaladUI.Label.label>
+        </fieldset>
+
+        <div :if={@plan["pattern"] == "cycle"} class="staff-plan-cycle">
+          <RitmicaWeb.AdminFields.field type="number" name="plan[working_days]" label={gettext("Рабочих дней подряд")}
+            value={@plan["working_days"]} error={plan_count_error(@plan["working_days"], 56)} min="1" max="56" required />
+          <RitmicaWeb.AdminFields.field type="number" name="plan[days_off]" label={gettext("Выходных подряд")}
+            value={@plan["days_off"]} error={plan_count_error(@plan["days_off"], 56)} min="1" max="56" required />
+        </div>
+
+        <RitmicaWeb.AdminFields.field :if={@plan["pattern"] != "manual"}
+          type="number" name="plan[weeks]" label={gettext("Срок действия, недель")} value={@plan["weeks"]}
+          error={plan_count_error(@plan["weeks"], 8)} min="1" max="8" required />
+        <p :if={@plan["pattern"] != "manual"} class="work-hint">
+          {gettext("Начало шаблона")} <time datetime={Date.to_iso8601(@day)}>{Calendar.strftime(@day, "%d.%m.%Y")}</time>
+        </p>
+
+        <div :if={@plan["pattern"] == "manual"} class="staff-plan-calendar">
+          <p>{gettext("Выберите даты")}</p>
+          <RitmicaWeb.MonthCalendar.calendar month={@month} target={@target} days={@days} working={@working}
+            mode={if @mode == :remove, do: :remove, else: :choose} min_date={@min_date} />
+          <p :if={@mode != :remove} class="staff-working-legend work-hint">{gettext("Есть смена")}</p>
+        </div>
+      </SaladUI.Card.card>
+
+      <SaladUI.Card.card class="staff-plan-section">
+        <div :if={@preview.working?} class="staff-dialog-fields">
+          <.intervals title={gettext("Рабочее время")} field="shifts" rows={@shifts} target={@target} conflict={shift_conflict(@error)} />
+          <.intervals title={gettext("Перерывы")} field="breaks" rows={@breaks} target={@target} conflict={nil} />
+        </div>
+
+        <div class="staff-plan-preview" aria-live="polite">
+          <h3>{gettext("Даты перед сохранением")}</h3>
+          <p :if={@preview.past?} class="work-hint">{gettext("Исключите прошедшие даты или откройте шаблон от новой даты.")}</p>
+          <p :if={!@preview.valid?} class="work-hint">{gettext("Укажите рабочие дни и проверьте параметры шаблона.")}</p>
+          <p :if={@preview.valid? && @preview.dates == []} class="work-hint">{gettext("Отметьте дни в календаре.")}</p>
+          <ul :if={@preview.dates != []} class="staff-plan-dates">
+            <li :for={{date, kind} <- @preview.dates} data-date={Date.to_iso8601(date)}
+              data-selected={to_string(MapSet.member?(@preview.selected, date))}>
+              <span>
+                <time datetime={Date.to_iso8601(date)}>{Calendar.strftime(date, "%d.%m.%Y")}</time>
+                <small class="work-hint">
+                  {if kind == :closed, do: gettext("Выходной"), else: shift_labels(@shifts)}
+                </small>
+              </span>
+              <SaladUI.Button.button type="button" class="work-button work-outline" variant="outline"
+                phx-click="plan_day" phx-target={@target} phx-value-date={date}
+                aria-label={gettext("%{action} %{date}", date: Date.to_iso8601(date), action: plan_date_action(@preview.selected, date))}>
+                {plan_date_action(@preview.selected, date)}
+              </SaladUI.Button.button>
+            </li>
+          </ul>
+        </div>
+
+        <SaladUI.Label.label :if={@preview.replace?} class="staff-plan-replace">
+          <RitmicaWeb.WorkplaceControls.checkbox name="plan[replace]" value="true" checked={@plan["replace"] == "true"} />
+          {gettext("Заменить график на выбранных датах")}
+        </SaladUI.Label.label>
+      </SaladUI.Card.card>
+    </div>
+    """
+  end
+
+  defp plan_count_error(raw, limit) do
+    unless Ritmica.Scheduling.WorkdayTemplate.valid_count?(raw, limit),
+      do: gettext("Укажите число от 1 до %{limit}.", limit: limit)
+  end
+
+  defp weekdays do
+    [
+      {gettext("Пн"), "1"},
+      {gettext("Вт"), "2"},
+      {gettext("Ср"), "3"},
+      {gettext("Чт"), "4"},
+      {gettext("Пт"), "5"},
+      {gettext("Сб"), "6"},
+      {gettext("Вс"), "7"}
+    ]
+  end
+
+  defp shift_labels(shifts) do
+    shifts
+    |> Enum.filter(&(&1["from"] not in [nil, ""] && &1["to"] not in [nil, ""]))
+    |> Enum.map_join(", ", &(&1["from"] <> "–" <> &1["to"]))
+  end
+
+  defp plan_date_action(selected, date) do
+    if MapSet.member?(selected, date), do: gettext("Исключить"), else: gettext("Вернуть")
+  end
+
+  defp plan_save_disabled?(plan, preview) do
+    preview.past? or MapSet.size(preview.selected) == 0 or
+      (preview.replace? and plan["replace"] != "true")
   end
 
   defp shift_conflict({:overlapping_shift, index}), do: index

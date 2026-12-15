@@ -5,7 +5,7 @@ defmodule Ritmica.WorkScheduleTest do
   import Phoenix.LiveViewTest
   import Ritmica.SchedulingFixtures
 
-  alias Ritmica.{Mail, Workplace}
+  alias Ritmica.{Bookings, Mail, Scheduling, Workplace}
 
   @endpoint RitmicaWeb.Endpoint
 
@@ -115,6 +115,147 @@ defmodule Ritmica.WorkScheduleTest do
     assert next_week =~ "date=#{Date.add(studio.day, 7)}"
     assert render_click(element(week, "a", "Месяц")) =~ trainer.name
     assert assert_patch(week) =~ "month=#{Date.add(studio.day, 7) |> Calendar.strftime("%Y-%m")}"
+  end
+
+  test "plan marks weekly shifts, date overrides and days off and filters visible people" do
+    s = studio("work-schedule-plan")
+    employee = performer(s, "Анна Орлова")
+    other = performer(s, "Иван Крылов")
+    shift(s, employee)
+
+    next = Date.add(s.day, 1)
+    closed = Date.add(s.day, 2)
+
+    rule(s, employee, %{kind: :shift, day: next, starts_at: ~T[10:00:00], ends_at: ~T[14:00:00]})
+    rule(s, employee, %{kind: :closed, day: closed})
+
+    base = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule"
+
+    conn = staff_conn(s.owner)
+    {:ok, view, _} = live(conn, "#{base}?month=#{Calendar.strftime(s.day, "%Y-%m")}")
+
+    assert has_element?(view, "[data-plan=weekly] #schedule-cell-#{employee.id}-#{s.day}")
+
+    render_patch(view, "#{base}?date=#{next}&week=1&view=week")
+
+    assert has_element?(view, "[data-plan=dated] #schedule-cell-#{employee.id}-#{next}")
+
+    render_patch(view, "#{base}?date=#{closed}&view=week")
+
+    assert has_element?(
+             view,
+             "[data-plan=off] #schedule-cell-#{employee.id}-#{closed}",
+             "Выходной"
+           )
+
+    assert has_element?(view, "[data-plan=none] #schedule-cell-#{other.id}-#{closed}")
+
+    {:ok, filtered, _} = live(conn, "#{base}?date=#{s.day}&view=week")
+    filtered |> element(".schedule-availability a", "С графиком") |> render_click()
+    assert assert_patch(filtered) =~ "availability=with"
+    assert has_element?(filtered, "tbody th", employee.name)
+    refute has_element?(filtered, "tbody th", other.name)
+
+    filtered |> form("#schedule-filters", %{"search" => "крылов"}) |> render_change()
+    assert assert_patch(filtered) =~ "search="
+    assert has_element?(filtered, ".work-schedule-none")
+
+    past = Date.add(Ritmica.Scheduling.Calendar.local_date(DateTime.utc_now(), s.branch), -14)
+    rule(s, employee, %{kind: :shift, day: past, starts_at: ~T[10:00:00], ends_at: ~T[14:00:00]})
+    {:ok, history, _} = live(conn, "#{base}?date=#{past}&view=week")
+    assert has_element?(history, "[data-plan=dated] .schedule-plan-preview", "10:00–14:00")
+    refute has_element?(history, "#schedule-cell-#{employee.id}-#{past}")
+    refute has_element?(history, "#staff-more-#{employee.id}")
+  end
+
+  test "actual records de-duplicate group seats, exclude buffers from totals and hide other branch records" do
+    s = studio("work-schedule-actual")
+    employee = performer(s, "Тренер Смены")
+    original = shift(s, employee)
+    other_branch = add_branch(s, "Закрытая локация")
+    offer(s, employee, other_branch)
+    shift(s, employee, %{}, other_branch)
+
+    individual = selection(s, moment(s, ~T[10:00:00]), employee)
+
+    assert {:ok, [_]} =
+             Bookings.book(s.owner.id, s.org.id, "actual-booking", s.customer.id, [individual])
+
+    cross = %{selection(s, moment(s, ~T[11:00:00]), employee) | branch_id: other_branch.id}
+
+    assert {:ok, [_]} =
+             Bookings.book(s.owner.id, s.org.id, "other-branch", s.customer.id, [cross])
+
+    %{sessions: [group]} = series(s, employee, [moment(s, ~T[13:00:00])])
+
+    assert {:ok, [_]} =
+             Bookings.book(s.owner.id, s.org.id, "actual-two-seats", s.customer.id, [
+               %{branch_id: s.branch.id, session_id: group.id, seats: 2}
+             ])
+
+    assert {:ok, _} =
+             Scheduling.save_rule(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               employee.id,
+               %{ends_at: ~T[12:00:00]},
+               original.id
+             )
+
+    base = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}"
+    conn = staff_conn(s.owner)
+    {:ok, view, _} = live(conn, base <> "/work-schedule?date=#{s.day}&view=week")
+
+    view |> element(".schedule-mode a", "Факт") |> render_click()
+    assert assert_patch(view) =~ "mode=actual"
+    cell = "#schedule-actual-#{employee.id}-#{s.day}"
+    assert has_element?(view, cell <> " [data-kind=booked]", "10:00–10:30")
+    assert has_element?(view, cell <> " [data-kind=booked]", "13:00–13:30")
+    assert has_element?(view, cell <> " [data-kind=free]", "08:00–09:45")
+    assert has_element?(view, cell <> " [data-kind=reserved]", "09:45–10:00")
+    assert has_element?(view, cell <> " [data-kind=blocked]", "10:45–11:45")
+    assert has_element?(view, cell <> " .schedule-actual-note", "Вне графика")
+    assert has_element?(view, ".work-schedule-person-total", "2 зап.")
+    assert has_element?(view, ".work-schedule-person-total", "1 ч")
+    refute render(view) =~ s.customer.name
+
+    html = render(element(view, cell))
+    assert {free, _} = :binary.match(html, "08:00–09:45")
+    assert {booked, _} = :binary.match(html, "10:00–10:30")
+    assert free < booked
+
+    url =
+      view
+      |> element(cell <> " a[data-kind=free]", "08:00–09:45")
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("a")
+      |> LazyHTML.attribute("href")
+      |> hd()
+
+    assert %{"starts" => starts, "staff_id" => staff_id, "day" => day} =
+             URI.decode_query(URI.parse(url).query)
+
+    assert starts == "#{s.day}T08:00"
+    assert staff_id == to_string(employee.id)
+    assert day == to_string(s.day)
+
+    {:ok, journal, _} = live(conn, url)
+    assert has_element?(journal, "#new-journal-entry-form")
+    assert has_element?(journal, "#new-journal-entry-form input[value='#{s.day}']")
+
+    day_url =
+      view
+      |> element(cell <> " .schedule-day-booking")
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("a")
+      |> LazyHTML.attribute("href")
+      |> hd()
+
+    {:ok, day_journal, _} = live(conn, day_url)
+    assert has_element?(day_journal, "#new-journal-entry-form input[value='#{s.day}']")
   end
 
   test "one month, today and day editing use the selected branch and keep the schedule open" do

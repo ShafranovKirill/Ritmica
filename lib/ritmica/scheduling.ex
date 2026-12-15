@@ -106,6 +106,36 @@ defmodule Ritmica.Scheduling do
     end
   end
 
+  def apply_workday_plan(actor, org, branch, performer, changes, shifts, breaks,
+        expected_rules: expected_rules,
+        replace: replace?
+      ) do
+    with true <- valid_plan?(changes),
+         :ok <- validate_working_hours(plan_operation(changes), shifts, breaks) do
+      manage_workdays(actor, org, branch, performer, fn branch, rules ->
+        days = Enum.map(changes, &elem(&1, 0))
+
+        with :ok <- validate_plan_dates(branch, days),
+             :ok <- check_workday_plan(branch, rules, expected_rules, days, replace?),
+             {:ok, _} <-
+               replace_planned_days(actor, branch, performer, rules, changes, shifts, breaks),
+             true <- bookings_fit?(branch, performer, rules, days) do
+          {:ok, :saved}
+        else
+          false -> {:error, :workday_conflict}
+          error -> error
+        end
+      end)
+    else
+      false -> {:error, :invalid_workdays}
+      {:error, _} = error -> error
+    end
+  end
+
+  def planned_workday?(branch, rules, day) do
+    Calendar.effective_rules(rules, day) != [] or Calendar.working(branch, day, rules) != []
+  end
+
   def set_online_hours(actor, org, branch, performer, day, minutes, range \\ {0, 1440})
 
   def set_online_hours(actor, org, branch, performer, %Date{} = day, minutes, {from, to} = range)
@@ -176,11 +206,72 @@ defmodule Ritmica.Scheduling do
   end
 
   defp replace_workdays(actor, branch, performer, rules, days, operation, shifts, breaks) do
-    org = branch.organization_id
     dated = Enum.filter(rules, &(&1.day in days))
 
     attrs =
       for day <- days, attrs <- workday_rules(day, operation, shifts, breaks), do: attrs
+
+    persist_workday_rules(actor, branch, performer, dated, attrs)
+  end
+
+  defp valid_plan?(changes) do
+    changes != [] and length(changes) <= 62 and
+      Enum.all?(changes, fn
+        {%Date{year: year}, kind} -> year in 1900..9999 and kind in [:working, :closed]
+        _ -> false
+      end) and
+      length(Enum.uniq_by(changes, &elem(&1, 0))) == length(changes)
+  end
+
+  defp plan_operation(changes) do
+    if Enum.any?(changes, &match?({_, :working}, &1)), do: :add, else: :remove
+  end
+
+  defp validate_plan_dates(branch, days) do
+    today = Calendar.local_date(DateTime.utc_now(), branch)
+    if Enum.any?(days, &Date.before?(&1, today)), do: {:error, :past_workday}, else: :ok
+  end
+
+  defp check_workday_plan(branch, rules, expected, days, replace?) do
+    selected = MapSet.new(days)
+    dated_at_selection = fn rules -> Enum.filter(rules, &MapSet.member?(selected, &1.day)) end
+
+    unchanged? =
+      dated_at_selection.(rules) == dated_at_selection.(expected) and
+        days
+        |> Enum.flat_map(&[Date.add(&1, -1), &1, Date.add(&1, 1)])
+        |> Enum.uniq()
+        |> Enum.all?(
+          &(Calendar.effective_rules(rules, &1) == Calendar.effective_rules(expected, &1))
+        )
+
+    cond do
+      not unchanged? ->
+        {:error, :workday_conflict}
+
+      not replace? and Enum.any?(days, &planned_workday?(branch, rules, &1)) ->
+        {:error, :workday_replace_required}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp replace_planned_days(actor, branch, performer, rules, changes, shifts, breaks) do
+    days = MapSet.new(changes, &elem(&1, 0))
+    dated = Enum.filter(rules, &(MapSet.member?(days, &1.day) and is_nil(&1.class_series_id)))
+
+    attrs =
+      Enum.flat_map(changes, fn
+        {day, :working} -> workday_rules(day, :add, shifts, breaks)
+        {day, :closed} -> workday_rules(day, :remove, [], [])
+      end)
+
+    persist_workday_rules(actor, branch, performer, dated, attrs)
+  end
+
+  defp persist_workday_rules(actor, branch, performer, dated, attrs) do
+    org = branch.organization_id
 
     with {:ok, _} <-
            run_workday_changes(dated, &delete_rule(actor, org, branch.id, performer, &1.id)),

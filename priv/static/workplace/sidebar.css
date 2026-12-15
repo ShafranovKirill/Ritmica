@@ -101,6 +101,29 @@ dialog.staff-schedule-dialog { width:min(34rem,calc(100vw - 1.5rem)); max-height
 .staff-slot-grid button { border:1px solid var(--border); border-radius:.45rem; padding:.5rem .15rem; background:var(--background); color:var(--ink); font:inherit; }
 .staff-slot-grid button[aria-pressed=true] { background:var(--primary); border-color:var(--primary); color:var(--on-primary); font-weight:650; }
 .staff-slot-grid button:focus-visible,.staff-schedule-dialog button:focus-visible { outline:2px solid var(--primary-hover); outline-offset:2px; }
+dialog.staff-plan-dialog { width:min(53rem,calc(100vw - 1.5rem)); }
+.staff-plan-dialog button:focus-visible { outline-color:var(--focus); }
+.staff-plan-branch { margin-inline-start:auto; text-align:end; }
+.staff-plan-impact { margin-bottom:.85rem; }
+.staff-plan-impact .work-disclosure-content > div { max-height:12rem; overflow:auto; }
+.staff-plan-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.85rem; align-items:start; }
+.staff-plan-section { display:grid; gap:.75rem; min-width:0; margin:0; padding:.85rem; border:1px solid var(--border); border-radius:.65rem; background:var(--surface); }
+.staff-plan-section p,.staff-plan-section h3 { margin:0; }
+.staff-plan-section h3 { font-size:1rem; }
+.staff-plan-calendar,.staff-plan-preview { display:grid; gap:.55rem; }
+.staff-plan-cycle { display:grid; grid-template-columns:1fr 1fr; gap:.65rem; }
+.staff-plan-weekdays { display:flex; flex-wrap:wrap; gap:.35rem .65rem; min-width:0; padding:0; margin:0; border:0; }
+.staff-plan-weekdays legend { margin-bottom:.35rem; }
+.staff-plan-weekdays label,.staff-plan-replace { display:flex; align-items:center; gap:.4rem; }
+.staff-plan-dates { display:grid; gap:.35rem; margin:0; padding:0 .2rem .2rem; list-style:none; max-height:15rem; overflow:auto; }
+.staff-plan-dates li { display:flex; justify-content:space-between; align-items:center; gap:.45rem; min-width:0; padding:.4rem; border:1px solid var(--border); border-radius:.45rem; }
+.staff-plan-dates li[data-selected=false] time { color:var(--muted); text-decoration:line-through; }
+.staff-plan-dates small { display:block; }
+.staff-plan-dates button { min-height:2rem; }
+@media (max-width:760px) {
+  .staff-plan-fields { grid-template-columns:minmax(0,1fr); }
+  .staff-plan-dates { max-height:12rem; }
+}
 
 .work-sidebar-footer {
   position: sticky;

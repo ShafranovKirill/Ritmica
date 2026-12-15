@@ -142,16 +142,17 @@ if (csrf) {
           this.revealToday = () => {
             const date = this.el.querySelector("th[aria-current=date]");
             if (!date) { this.el.scrollLeft = 0; return; }
-            const fixedWidth = this.el.querySelector("th[rowspan]").offsetWidth;
+            const fixedWidth = [...this.el.querySelectorAll("th[rowspan]")].reduce((width, column) => width + column.offsetWidth, 0);
             const offset = date.getBoundingClientRect().left - this.el.getBoundingClientRect().left;
             this.el.scrollLeft += offset - fixedWidth - (this.el.clientWidth - fixedWidth - date.offsetWidth) / 2;
           };
-          this.period = this.el.dataset.period;
+          this.layout = [this.el.dataset.period, this.el.dataset.mode].join("/");
           this.revealToday();
         },
         updated() {
-          if (this.period !== this.el.dataset.period) {
-            this.period = this.el.dataset.period;
+          const layout = [this.el.dataset.period, this.el.dataset.mode].join("/");
+          if (this.layout !== layout) {
+            this.layout = layout;
             this.revealToday();
           }
         }
