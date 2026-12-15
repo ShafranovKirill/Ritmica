@@ -302,13 +302,25 @@ defmodule RitmicaWeb.StudioLive do
   def allowed_section?(org, section, _), do: List.keymember?(sections(org), section, 0)
 
   defp directory_groups(%{action: :network_settings, org: org, branch: branch}) do
+    bid = branch && branch.id
+
+    profile =
+      {gettext("Профиль организации"), NetworkWorkspace.path(org.id, "settings/profile", bid)}
+
+    branches =
+      if org.mode == :master,
+        do: [],
+        else: [{gettext("Филиалы"), NetworkWorkspace.path(org.id, :branches, bid)}]
+
+    connections =
+      for {:connections, label} <- RitmicaWeb.GrowthLive.advertising_sections(org),
+          do: {label, RitmicaWeb.GrowthLive.path(org.id, :connections, bid)}
+
     [
-      {gettext("Моя организация"), "building-2",
-       [
-         {gettext("Настройки организации"),
-          NetworkWorkspace.path(org.id, "settings/profile", branch && branch.id)}
-       ]}
+      {gettext("Моя организация"), "building-2", [profile | branches]},
+      {gettext("Реклама"), "megaphone", connections}
     ]
+    |> Enum.reject(fn {_, _, links} -> links == [] end)
   end
 
   defp directory_groups(data), do: settings_groups(data.org, data.branch)

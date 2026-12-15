@@ -69,10 +69,11 @@ defmodule Ritmica.NetworkRecordsTest do
 
     {:ok, view, _} =
       network
-      |> element("#work-sidebar-nav a", "Записи")
+      |> element(~s(#work-sidebar-nav [aria-label="Аналитика"] a), "Реестр записей")
       |> render_click()
       |> follow_redirect(conn)
 
+    assert has_element?(view, "header h1", "Реестр записей")
     render_submit(form(view, "#network-register-filters", filters))
     assert_patch(view, list)
     assert has_element?(view, "#network-register-count", "26")

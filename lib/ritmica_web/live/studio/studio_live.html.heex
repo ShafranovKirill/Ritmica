@@ -27,7 +27,7 @@
           :network_settings -> gettext("Настройки")
           :channel_site -> gettext("Сайт")
           :channel_app -> gettext("Приложение")
-          :network_profile -> gettext("Настройки организации")
+          :network_profile -> gettext("Профиль организации")
           :online_availability -> gettext("Доступное время для онлайн-записи")
           :network_payments -> gettext("Правила оплаты")
           _ -> title(@data.section)
@@ -74,7 +74,9 @@
           </SaladUI.Card.card>
           <RitmicaWeb.BranchSettingsNavigation.tabs :if={@live_action == :settings_index}
             org={@data.org} branch_id={@data.branch && @data.branch.id} current={:settings_index} />
-          <nav :if={@data.section == :settings_index} class="studio-settings-grid" aria-label={gettext("Разделы настроек")}>
+          <nav :if={@data.section == :settings_index}
+            class={["studio-settings-grid", @live_action == :network_settings && "network-settings-grid"]}
+            aria-label={gettext("Разделы настроек")}>
             <SaladUI.Card.card :for={{group, icon, links} <- directory_groups(@data)} class="work-card studio-settings-card">
               <h2>
                 <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
@@ -82,7 +84,8 @@
                 </svg>
                 {group}
               </h2>
-              <.link :for={{label, target} <- links} navigate={target}>
+              <.link :for={{label, target} <- links} navigate={target}
+                class={if @live_action == :network_settings, do: "work-button work-outline"}>
                 {label}
               </.link>
             </SaladUI.Card.card>

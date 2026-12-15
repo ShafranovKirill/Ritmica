@@ -146,7 +146,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert has_element?(
              report,
              "#work-sidebar-nav a[href='#{settings}']",
-             "Настройки организации"
+             "Настройки"
            )
 
     assert has_element?(report, "#report-network tbody tr", a.branch.name)
@@ -265,6 +265,160 @@ defmodule Ritmica.NetworkWorkspaceTest do
     refute has_element?(picker, "#branch-create-dialog")
     assert has_element?(picker, "main li strong", created.name)
     assert has_element?(picker, "[role=status]", "Сохранено.")
+  end
+
+  test "organization navigation orders sections and moves branches and connections into settings" do
+    operator = operator()
+    studio = business(operator, "organization-navigation", operator())
+    org = studio.org.id
+    branch = studio.branch.id
+
+    assert {:ok, _} =
+             Organizations.set_blocks(operator.id, org, [
+               :reports_and_payroll,
+               :advertising,
+               :passes_and_gift_cards,
+               :crm
+             ])
+
+    conn = staff_conn(studio.owner, "organization-navigation@example.test")
+    settings_path = NetworkWorkspace.path(org, :settings, branch)
+    branches_path = NetworkWorkspace.path(org, :branches, branch)
+    profile_path = NetworkWorkspace.path(org, "settings/profile", branch)
+    connections_path = RitmicaWeb.GrowthLive.path(org, :connections, branch)
+    records_path = NetworkWorkspace.path(org, :records, branch)
+    {:ok, settings, _} = live(conn, settings_path)
+    sidebar = "#work-sidebar-nav"
+
+    for {label, index} <-
+          Enum.with_index(
+            ~w(Аналитика Клиенты Команда Услуги Продвижение Лояльность Настройки),
+            1
+          ) do
+      assert has_element?(
+               settings,
+               "#{sidebar} > .work-nav-group:nth-child(#{index}) .work-nav-label",
+               label
+             )
+    end
+
+    refute has_element?(settings, "#{sidebar} > .work-nav-group:nth-child(8)")
+
+    for {group, labels} <- [
+          {"Аналитика", ["Сводка", "Организация", "Сотрудники", "Реестр записей"]},
+          {"Команда", ["Сотрудники", "Роли"]},
+          {"Услуги", ["Настройки услуг", "Категории"]},
+          {"Продвижение",
+           ["Онлайн-запись", "Сайт", "Приложение", "Источники и расходы", "Конверсии"]},
+          {"Лояльность", ["Сертификаты", "Абонементы", "Акции"]}
+        ],
+        {label, index} <- Enum.with_index(labels, 1) do
+      assert has_element?(
+               settings,
+               ~s|#{sidebar} [aria-label="#{group}"] .work-nav-children > a:nth-child(#{index})|,
+               label
+             )
+    end
+
+    for {path, label} <- [
+          {profile_path, "Профиль организации"},
+          {branches_path, "Филиалы"},
+          {connections_path, "Подключения"}
+        ] do
+      assert has_element?(
+               settings,
+               ~s(main .network-settings-grid a.work-button.work-outline[href="#{path}"]),
+               label
+             )
+
+      refute has_element?(settings, ~s(#{sidebar} a[href="#{path}"]))
+      {:ok, detail, _} = live(conn, path)
+
+      assert has_element?(
+               detail,
+               ~s(#{sidebar} a[aria-current=page][href="#{settings_path}"]),
+               "Настройки"
+             )
+    end
+
+    assert {:ok, _} = Organizations.set_blocks(operator.id, org, [])
+    {:ok, records, _} = live(conn, records_path)
+
+    assert has_element?(
+             records,
+             ~s(#{sidebar} [aria-label="Аналитика"] .work-nav-children > a:only-child[aria-current=page]),
+             "Реестр записей"
+           )
+
+    {:ok, disabled, _} = live(conn, settings_path)
+    refute has_element?(disabled, "main .network-settings-grid a", "Подключения")
+  end
+
+  test "organization navigation preserves settings rules for masters and admins" do
+    operator = operator()
+    master = business(operator, "navigation-master", account("Master owner"), :master)
+    master_conn = staff_conn(master.owner, "navigation-master@example.test")
+
+    {:ok, settings, _} =
+      live(master_conn, NetworkWorkspace.path(master.org.id, :settings, master.branch.id))
+
+    assert has_element?(
+             settings,
+             "main .network-settings-grid .work-button",
+             "Профиль организации"
+           )
+
+    refute has_element?(settings, "main .network-settings-grid .work-button", "Филиалы")
+
+    assert has_element?(
+             settings,
+             ~s(#work-sidebar-nav [aria-label="Команда"] .work-nav-children a:only-child),
+             "Сотрудники"
+           )
+
+    studio = business(operator, "navigation-catalog-admin")
+    admin = operator()
+    grant(studio.owner, studio.org, admin, :admin, [], all_branches: true)
+
+    assert {:ok, _} =
+             Organizations.set_blocks(operator.id, studio.org.id, [:online_booking, :advertising])
+
+    assert {:ok, :admin} =
+             Identity.update_role(
+               operator.id,
+               studio.org.id,
+               :admin,
+               %{"network_catalog" => true, "publication" => true},
+               :any
+             )
+
+    conn = staff_conn(admin, "navigation-catalog-admin@example.test")
+
+    {:ok, catalog, _} =
+      live(conn, NetworkWorkspace.path(studio.org.id, :services, studio.branch.id))
+
+    sidebar = "#work-sidebar-nav"
+
+    assert has_element?(
+             catalog,
+             ~s(#{sidebar} [aria-label="Услуги"] a[aria-current=page]),
+             "Настройки услуг"
+           )
+
+    assert has_element?(
+             catalog,
+             ~s(#{sidebar} [aria-label="Продвижение"] .work-nav-children > a:only-child),
+             "Онлайн-запись"
+           )
+
+    refute has_element?(catalog, ~s(#{sidebar} [aria-label="Команда"]))
+    refute has_element?(catalog, ~s(#{sidebar} [aria-label="Аналитика"]))
+    refute has_element?(catalog, ~s(#{sidebar} [aria-label="Настройки"]))
+
+    {:ok, denied, _} =
+      live(conn, NetworkWorkspace.path(studio.org.id, :settings, studio.branch.id))
+
+    refute has_element?(denied, "main .network-settings-grid")
   end
 
   test "a branch administrator cannot enter or write to the network after following a direct link" do

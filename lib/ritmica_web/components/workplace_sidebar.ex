@@ -227,7 +227,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     ~H"""
     <div id={if @schedule, do: "work-nav-schedule"} class={["work-nav-group", @active && "is-active"]}>
       <%= case @links do %>
-        <% [{key, _name, target}] when key not in [:audit, :notifications, :publication, :bonuses, :loyalty, :branch_promotions, :passes, :certificates, :day_overview] -> %>
+        <% [{key, _name, target}] when key not in [:audit, :notifications, :publication, :bonuses, :loyalty, :branch_promotions, :passes, :certificates, :day_overview, :network_records, :network_team, :network_roles] -> %>
           <.link navigate={unless @registry_paths[key], do: target} patch={@registry_paths[key]} class="work-nav-item" data-tooltip={@title} aria-label={@title}
             data-schedule-section={if @schedule, do: key} aria-current={if key == @current, do: "page"}>
             <.icon name={@icon} /><span class="work-nav-label">{@title}</span>
@@ -432,6 +432,10 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   defp current_section(%{section: "promotions"}), do: :branch_promotions
   defp current_section(%{section: section}) when is_binary(section), do: :settings_index
 
+  defp current_section(%{network: true, section: key})
+       when key in [:network_branches, :connections],
+       do: :network_settings
+
   defp current_section(%{section: key})
        when key in [:network_profile, :network_payments, :payroll_rules],
        do: :network_settings
@@ -446,87 +450,90 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   defp nav_groups(%{network: true, organization: org, branch: branch} = assigns)
        when not is_nil(org) do
     bid = branch && branch.id
-    overview = gettext("Сводка")
-    branches = gettext("Филиалы")
-    settings = gettext("Настройки организации")
-    services = gettext("Услуги")
-    team = gettext("Команда")
-    loyalty = gettext("Лояльность")
-    records = gettext("Записи")
-    customers = gettext("Клиенты")
+    owner? = org.role == :owner
 
     params =
       ReportWorkspace.navigation_params(assigns.section, :network_report, assigns.report_params)
 
+    analytics =
+      if NetworkWorkspace.reports?(org) do
+        [
+          {:network_report, gettext("Сводка"),
+           NetworkWorkspace.path(org.id, :overview, bid, params)}
+        ] ++
+          report_links(
+            [network_analytics: gettext("Организация"), staff_analytics: gettext("Сотрудники")],
+            org.id,
+            bid,
+            assigns
+          )
+      else
+        []
+      end
+
+    analytics =
+      analytics ++
+        if owner?,
+          do: [
+            {:network_records, gettext("Реестр записей"),
+             NetworkWorkspace.path(org.id, :records, bid)}
+          ],
+          else: []
+
+    team =
+      if owner?,
+        do: [{:network_team, gettext("Сотрудники"), NetworkWorkspace.path(org.id, :team, bid)}],
+        else: []
+
+    team =
+      team ++
+        if owner? and StudioLive.allowed_section?(org, "team/roles", :network_roles),
+          do: [
+            {:network_roles, gettext("Роли"), NetworkWorkspace.path(org.id, "team/roles", bid)}
+          ],
+          else: []
+
+    promotion =
+      sales_channels(org, bid) ++
+        growth_links(
+          Keyword.take(GrowthLive.advertising_sections(org), [:sources, :conversions]),
+          org.id,
+          bid
+        )
+
     [
-      {"layout-dashboard", overview,
-       if(NetworkWorkspace.reports?(org),
-         do: [{:network_report, overview, NetworkWorkspace.path(org.id, :overview, bid, params)}],
-         else: []
-       )},
-      {"chart-no-axes-column-increasing", gettext("Аналитика"),
-       if(NetworkWorkspace.reports?(org),
-         do:
-           report_links(
-             [network_analytics: gettext("Организация"), staff_analytics: gettext("Сотрудники")],
-             org.id,
-             bid,
-             assigns
-           ),
-         else: []
-       )},
-      {"globe", gettext("Каналы продаж"), sales_channels(org, bid)},
-      {"megaphone", gettext("Реклама"),
-       growth_links(GrowthLive.advertising_sections(org), org.id, bid)},
-      {"map-pin", branches,
-       if(Map.get(org, :mode) == :master,
-         do: [],
-         else: [{:network_branches, branches, NetworkWorkspace.path(org.id, :branches, bid)}]
-       )},
-      {"clipboard-list", services,
-       [
-         {:network_services, gettext("Настройки услуг"),
-          NetworkWorkspace.path(org.id, :services, bid)},
-         {:network_service_categories, gettext("Категории"),
-          NetworkWorkspace.path(org.id, "services/categories", bid)}
-       ]},
-      {"users-round", team,
-       [
-         {:network_team, gettext("Сотрудники"), NetworkWorkspace.path(org.id, :team, bid)},
-         {:network_roles, gettext("Роли"), NetworkWorkspace.path(org.id, "team/roles", bid)}
-       ]
-       |> Enum.reject(fn {key, _, _} ->
-         key == :network_roles and
-           not StudioLive.allowed_section?(org, "team/roles", :network_roles)
-       end)},
-      {"calendar-days", records,
-       [{:network_records, records, NetworkWorkspace.path(org.id, :records, bid)}]},
-      {"book-user", customers,
-       [{:network_customers, customers, NetworkWorkspace.path(org.id, :customers, bid)}]},
-      {"gift", loyalty,
-       if(NetworkWorkspace.loyalty?(org),
+      {"chart-no-axes-column-increasing", gettext("Аналитика"), analytics},
+      {"book-user", gettext("Клиенты"),
+       if(owner?,
          do: [
-           {:network_certificates, gettext("Сертификаты"),
-            FinanceLive.catalog_path(org.id, "certificate", bid)},
-           {:network_passes, gettext("Абонементы"), FinanceLive.catalog_path(org.id, "pass", bid)}
+           {:network_customers, gettext("Клиенты"),
+            NetworkWorkspace.path(org.id, :customers, bid)}
          ],
          else: []
-       ) ++
-         if(:crm in org.enabled_blocks,
-           do: [
-             {:network_promotions, gettext("Акции"),
-              NetworkWorkspace.path(org.id, "loyalty/promotions", bid)}
-           ],
-           else: []
-         )},
-      {"settings", settings,
-       [{:network_settings, settings, NetworkWorkspace.path(org.id, :settings, bid)}]}
+       )},
+      {"users-round", gettext("Команда"), team},
+      {"clipboard-list", gettext("Услуги"),
+       if(Ritmica.Permissions.available?(org, :network_catalog),
+         do: [
+           {:network_services, gettext("Настройки услуг"),
+            NetworkWorkspace.path(org.id, :services, bid)},
+           {:network_service_categories, gettext("Категории"),
+            NetworkWorkspace.path(org.id, "services/categories", bid)}
+         ],
+         else: []
+       )},
+      {"megaphone", gettext("Продвижение"), promotion},
+      {"gift", gettext("Лояльность"), network_loyalty_links(org, bid)},
+      {"settings", gettext("Настройки"),
+       if(owner?,
+         do: [
+           {:network_settings, gettext("Настройки"),
+            NetworkWorkspace.path(org.id, :settings, bid)}
+         ],
+         else: []
+       )}
     ]
     |> Enum.reject(fn {_, _, links} -> links == [] end)
-    |> Enum.filter(fn {_, _, [{key, _, _} | _]} ->
-      org.role == :owner or key == :publication or
-        (key == :network_services and Ritmica.Permissions.available?(org, :network_catalog))
-    end)
   end
 
   defp nav_groups(%{operator: true}) do
@@ -686,6 +693,30 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   defp growth_links(sections, org, branch) do
     Enum.map(sections, fn {key, label} -> {key, label, GrowthLive.path(org, key, branch)} end)
   end
+
+  defp network_loyalty_links(%{role: :owner} = org, bid) do
+    benefits =
+      if NetworkWorkspace.loyalty?(org) do
+        [
+          {:network_certificates, gettext("Сертификаты"),
+           FinanceLive.catalog_path(org.id, "certificate", bid)},
+          {:network_passes, gettext("Абонементы"), FinanceLive.catalog_path(org.id, "pass", bid)}
+        ]
+      else
+        []
+      end
+
+    if :crm in org.enabled_blocks,
+      do:
+        benefits ++
+          [
+            {:network_promotions, gettext("Акции"),
+             NetworkWorkspace.path(org.id, "loyalty/promotions", bid)}
+          ],
+      else: benefits
+  end
+
+  defp network_loyalty_links(_, _), do: []
 
   defp sales_channels(org, branch) do
     booking =

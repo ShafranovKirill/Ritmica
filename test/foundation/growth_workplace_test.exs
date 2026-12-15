@@ -226,20 +226,26 @@ defmodule Ritmica.GrowthWorkplaceTest do
     assert {:ok, network, _} =
              live(conn, "/admin/organizations/#{org}/network/channels/site?branch=#{branch}")
 
-    assert {:ok, connections, _} =
+    assert {:ok, settings, _} =
              network
-             |> element(~s([aria-label="Реклама"] a), "Подключения")
+             |> element(~s(#work-sidebar-nav a[aria-label="Настройки"]))
+             |> render_click()
+             |> follow_redirect(conn)
+
+    assert {:ok, connections, _} =
+             settings
+             |> element("main .network-settings-grid a.work-button.work-outline", "Подключения")
              |> render_click()
              |> follow_redirect(conn)
 
     assert has_element?(
              connections,
-             ~s([aria-label="Реклама"] a[aria-current=page]),
-             "Подключения"
+             ~s(#work-sidebar-nav a[aria-current=page]),
+             "Настройки"
            )
 
     refute has_element?(connections, "ritmica-calendar[data-journal]")
-    refute has_element?(campaigns, ~s(#work-sidebar-nav [aria-label="Реклама"]))
+    refute has_element?(campaigns, ~s(#work-sidebar-nav [aria-label="Продвижение"]))
 
     assert {:ok, legacy, _} =
              live(conn, "/admin/organizations/#{org}/advertising/connections?branch=#{branch}")

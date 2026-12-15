@@ -166,7 +166,10 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
     assert {:ok, profile, _} =
              settings
-             |> element("main nav a[href='#{profile_path}']", "Настройки организации")
+             |> element(
+               "main nav a.work-button.work-outline[href='#{profile_path}']",
+               "Профиль организации"
+             )
              |> render_click()
              |> follow_redirect(conn)
 

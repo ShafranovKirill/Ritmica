@@ -207,6 +207,8 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
 .studio-settings-card svg { color: var(--muted); }
 .studio-settings-card a { padding: .65rem .4rem; border-radius: .4rem; color: var(--muted); }
 .studio-settings-card a:is(:hover, :focus-visible) { background: var(--hover); color: var(--ink); }
+.network-settings-grid .studio-settings-card { align-content: start; gap: .45rem; }
+.network-settings-grid .studio-settings-card .work-button { justify-content: start; padding: .5rem .75rem; color: var(--ink); }
 .studio-organization-profile { --profile-padding:clamp(1rem, 3vw, 1.5rem); }
 .studio-organization-profile-header {
   display:flex;

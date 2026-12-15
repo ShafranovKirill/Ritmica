@@ -125,7 +125,7 @@ defmodule RitmicaWeb.NetworkRecordsLive do
     )
   end
 
-  defp title(:records), do: gettext("Записи")
+  defp title(:records), do: gettext("Реестр записей")
   defp title(:customers), do: gettext("Клиенты")
   defp title(:customer_history), do: gettext("История по телефону")
 
