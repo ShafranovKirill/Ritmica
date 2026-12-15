@@ -34,7 +34,7 @@ defmodule RitmicaWeb.StaffScheduleDialog do
             data-tooltip={gettext("Удалить смену")}
             phx-mounted={if @restore_delete_focus, do: Phoenix.LiveView.JS.focus()}
             phx-click="delete_shift_prompt" phx-target={@target}>
-            <svg width="16" height="16" aria-hidden="true"><use href="/work-assets/vendor/lucide.svg#trash-2" /></svg>
+            <RitmicaWeb.JournalComponents.journal_icon name="trash-2" />
           </SaladUI.Button.button>
           <SaladUI.Button.button type="button" aria-label={gettext("Закрыть")} data-group-close class="ritmica-dialog-close"
             phx-click="close" phx-target={@target}></SaladUI.Button.button>
