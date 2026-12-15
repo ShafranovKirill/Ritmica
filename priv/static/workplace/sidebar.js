@@ -38,8 +38,10 @@ class SidebarCalendar extends HTMLElement {
     this.resetMonth();
   }
 
-  attributeChangedCallback() {
-    if (this.shadowRoot) this.resetMonth();
+  attributeChangedCallback(name, previous, current) {
+    if (!this.isConnected || !this.month || previous === current) return;
+    if (name === "data-day") this.resetMonth();
+    else this.renderMonth();
   }
 
   resetMonth() {
@@ -53,6 +55,7 @@ class SidebarCalendar extends HTMLElement {
     const formatter = new Intl.DateTimeFormat(document.documentElement.lang, {month:"long", year:"numeric", timeZone:"UTC"});
     this.shadowRoot.querySelector("strong").textContent = formatter.format(this.month).replace(/ г\.$/, "");
     const days = this.shadowRoot.querySelector(".days");
+    const focusedDay = this.shadowRoot.activeElement?.dataset.day;
     days.replaceChildren();
     const date = new Date(this.month);
     const end = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1));
@@ -73,6 +76,7 @@ class SidebarCalendar extends HTMLElement {
       url.searchParams.set("day", iso);
       if (weekStart) url.searchParams.set("view", "week");
       link.href = url.href;
+      link.dataset.day = iso;
       link.textContent = date.getUTCDate();
       link.setAttribute("aria-label", t("Открыть расписание") + " · " + date.toLocaleDateString(document.documentElement.lang, {dateStyle:"full", timeZone:"UTC"}));
       if (iso === this.selected.toISOString().slice(0,10)) link.setAttribute("aria-current", "date");
@@ -81,8 +85,37 @@ class SidebarCalendar extends HTMLElement {
       days.append(link);
       date.setUTCDate(date.getUTCDate()+1);
     }
+    if (focusedDay) {
+      const link = days.querySelector(`[data-day="${focusedDay}"]`) || days.querySelector('[aria-current="date"]');
+      link?.focus({preventScroll:true});
+    }
   }
 }
+
+function clickedCalendarDay(event) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+  return event.composedPath().find(node => node instanceof HTMLAnchorElement && node.dataset.day);
+}
+
+export const sidebarJournalCalendar = {
+  mounted() {
+    this.onClick = event => {
+      const link = clickedCalendarDay(event);
+      if (!link || !this.liveSocket.isConnected()) return;
+
+      event.preventDefault();
+      const shell = this.el.closest(".work-shell");
+      if (shell?.classList.contains("sidebar-expanded")) toggleRail(shell, false);
+
+      if (this.el.dataset.navigation === "patch") this.js().patch(link.href);
+      else this.js().navigate(link.href);
+    };
+    this.el.addEventListener("click", this.onClick);
+  },
+  destroyed() {
+    this.el.removeEventListener("click", this.onClick);
+  }
+};
 
 export const journalDateCalendar = {
   mounted() {
@@ -94,8 +127,8 @@ export const journalDateCalendar = {
       }
     });
     this.el.addEventListener("click", event => {
-      const link = event.composedPath().find(node => node instanceof HTMLAnchorElement);
-      if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      const link = clickedCalendarDay(event);
+      if (!link || !this.liveSocket.isConnected()) return;
       event.preventDefault();
       this.el.hidePopover();
       document.getElementById("journal-date-trigger")?.focus({preventScroll:true});

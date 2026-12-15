@@ -9,6 +9,7 @@ defmodule Ritmica.WorkplaceAccessTest do
     only: [capture_workplace_mail: 0, staff_conn: 2, staff_conn: 3, work_conn: 3]
 
   alias Ritmica.{Identity, Mail, Organizations, Workplace}
+  alias Ritmica.Organizations.OwnerSetup
 
   @endpoint RitmicaWeb.Endpoint
 
@@ -705,6 +706,13 @@ defmodule Ritmica.WorkplaceAccessTest do
       assert has_element?(view, "#work-account-menu [data-theme-mode=system]")
       assert has_element?(view, "#work-sidebar-nav a[aria-current=page][href='#{path}']")
 
+      navigation = if path == journal, do: "patch", else: "navigate"
+
+      assert has_element?(
+               view,
+               "#sidebar-journal-calendar[data-navigation='#{navigation}'][data-journal^='#{journal}']"
+             )
+
       for href <- [journal, clients, settings, groups] do
         assert has_element?(view, "#work-sidebar-nav a[href='#{href}']")
       end
@@ -730,7 +738,7 @@ defmodule Ritmica.WorkplaceAccessTest do
 
     path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
     picker = "/admin/organizations/#{s.org.id}"
-    assert {:error, {:redirect, %{to: ^picker}}} = live(conn, "/admin")
+    assert {:error, {:live_redirect, %{to: ^picker}}} = live(conn, "/admin")
     assert {:ok, _, picker_html} = live(conn, picker)
     assert picker_html =~ "Для работы нужна активная карточка сотрудника"
     assert {:ok, view, html} = live(conn, path)
@@ -762,10 +770,10 @@ defmodule Ritmica.WorkplaceAccessTest do
     overview = "#{organization}/network/overview"
 
     journal = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
-    assert {:error, {:redirect, %{to: ^journal}}} = live(conn, "/admin")
+    assert {:error, {:live_redirect, %{to: ^journal}}} = live(conn, "/admin")
 
     second = add_branch(s, "Another branch")
-    assert {:error, {:redirect, %{to: ^directory}}} = live(conn, "/admin")
+    assert {:error, {:live_redirect, %{to: ^directory}}} = live(conn, "/admin")
     assert {:ok, _, html} = live(conn, organization)
     assert html =~ s.branch.name
     assert html =~ second.name
@@ -773,7 +781,7 @@ defmodule Ritmica.WorkplaceAccessTest do
     other = business(s.operator, "second-owner-entry", s.owner)
     other_journal = "/admin/organizations/#{other.org.id}/branches/#{other.branch.id}/journal"
     assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:reports_and_payroll])
-    assert {:error, {:redirect, %{to: ^overview}}} = live(conn, "/admin")
+    assert {:error, {:live_redirect, %{to: ^overview}}} = live(conn, "/admin")
     assert {:ok, network, _} = live(conn, overview)
     refute has_element?(network, "#work-branch-menu a", "К организациям")
 
@@ -804,6 +812,24 @@ defmodule Ritmica.WorkplaceAccessTest do
 
     refute_received {:work_mail, _}
     assert all_enqueued() == []
+  end
+
+  test "completing an owner's profile navigates to the first branch form" do
+    email = "owner-profile-navigation@example.test"
+    password = "Example-setup-12345"
+    attrs = %{"mode" => "pro", "email" => email, "name" => "Новая студия"}
+
+    assert {:ok, org} =
+             OwnerSetup.provision(operator().id, "owner-profile-navigation", attrs, password)
+
+    assert {:ok, token} = Workplace.password_login(email, password, "staff")
+    conn = Plug.Test.init_test_session(build_conn(), %{"workplace_staff" => token})
+    {:ok, view, _} = live(conn, "/admin/organizations/#{org}")
+
+    target = "/admin/organizations/#{org}/network/branches?add_branch=1"
+
+    assert {:error, {:live_redirect, %{to: ^target}}} =
+             view |> form("#owner-setup", %{"name" => "Моя студия"}) |> render_submit()
   end
 
   test "an invitation shows only its authorized summary and reopens an accepted workplace" do

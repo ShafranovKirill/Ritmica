@@ -5,6 +5,7 @@
     <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} performers={active_performers} selected_staff={selected_staff} organization={@organization} branch={@branch} branches={@branches}
       journal_context={if @branch && @day && !@error, do: Map.take(journal_params(assigns), ~w(day view mode return_view)), else: %{}}
       calendar_path={if @branch && @day && !@error, do: journal_path(@organization.id, @branch.id, journal_params(assigns))}
+      calendar_patch={@live_action == :journal && !@error}
       day={@day} week_start={if @view == "week" && @day, do: period_start("week", @day)}
       section={unless @error, do: if(@params["scope"] == "personal", do: :personal_schedule, else: if(@live_action == :visit, do: :journal, else: @live_action))} />
     <div class="work-workspace">

@@ -121,7 +121,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     refute has_element?(own, "#work-sidebar-nav a[href$='/journal']")
 
     schedule = "/admin/organizations/#{org}/branches/#{branch}/work-schedule"
-    assert {:error, {:redirect, %{to: ^schedule}}} = live(conn, "/admin")
+    assert {:error, {:live_redirect, %{to: ^schedule}}} = live(conn, "/admin")
     assert has_element?(own, "#work-branch-menu a[href='#{schedule}']")
 
     stats_only = Map.put(policy, "schedule", false)
@@ -130,7 +130,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
              Identity.update_role(s.org.created_by_id, org, :admin, stats_only, :any)
 
     personal = ReportsLive.path(org, :personal_stats, branch)
-    assert {:error, {:redirect, %{to: ^personal}}} = live(conn, "/admin")
+    assert {:error, {:live_redirect, %{to: ^personal}}} = live(conn, "/admin")
     assert has_element?(own, "#work-branch-menu a[href='#{personal}']")
 
     no_sections = Map.merge(stats_only, %{"personal_stats" => false, "customers" => false})
@@ -139,7 +139,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
              Identity.update_role(s.org.created_by_id, org, :admin, no_sections, :any)
 
     picker = "/admin/organizations/#{org}"
-    assert {:error, {:redirect, %{to: ^picker}}} = live(conn, "/admin")
+    assert {:error, {:live_redirect, %{to: ^picker}}} = live(conn, "/admin")
     assert {:ok, _, html} = live(conn, picker)
     assert html =~ "Для вашей роли не открыт ни один рабочий раздел"
   end

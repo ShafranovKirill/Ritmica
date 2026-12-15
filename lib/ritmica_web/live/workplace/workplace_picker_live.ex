@@ -47,7 +47,7 @@ defmodule RitmicaWeb.WorkplacePickerLive do
 
       case result do
         {:ok, %{setup_step: :complete}} ->
-          {:noreply, redirect(socket, to: first_workspace(actor, org))}
+          {:noreply, push_navigate(socket, to: first_workspace(actor, org))}
 
         {:ok, _} ->
           {:noreply, refresh(socket)}
@@ -158,7 +158,7 @@ defmodule RitmicaWeb.WorkplacePickerLive do
 
     cond do
       invitation -> assign(socket, invitation: invitation)
-      target = entry_path(actor, organizations) -> redirect(socket, to: target)
+      target = entry_path(actor, organizations) -> push_navigate(socket, to: target)
       true -> socket
     end
   end

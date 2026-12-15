@@ -67,7 +67,7 @@ defmodule RitmicaWeb.LoyaltyLive do
       assign(socket, org: org, branch: branch, branches: branches)
     else
       false -> redirect(socket, to: "/admin/sign-in")
-      _ -> redirect(socket, to: "/admin")
+      _ -> push_navigate(socket, to: "/admin")
     end
   end
 end

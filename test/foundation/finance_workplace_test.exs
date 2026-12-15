@@ -190,7 +190,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
     refute has_element?(crm, "article a", "Выданные абонементы")
     assert has_element?(crm, "main a", "Баланс клиента")
     assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [])
-    assert {:error, {:redirect, %{to: "/admin"}}} = live(conn, path)
+    assert {:error, {:live_redirect, %{to: "/admin"}}} = live(conn, path)
   end
 
   test "cash sale posts once and a gift issues a separate certificate without a cash entry" do

@@ -739,12 +739,24 @@ defmodule Ritmica.JournalLiveTest do
     assert %{"view" => "week", "day" => ^monday} = read_grid.()
     assert has_element?(view, "#journal-staff-filter input[value='#{trainer.id}'][checked]")
     refute has_element?(view, "#journal-staff-filter input[value='#{other.id}'][checked]")
-    assert has_element?(view, "ritmica-calendar[data-journal*='staff=#{trainer.id}']")
+
+    assert has_element?(
+             view,
+             "#sidebar-journal-calendar[phx-hook=SidebarJournalCalendar][data-navigation=patch]" <>
+               "[data-day='#{day}'][data-week-start='#{monday}']" <>
+               "[data-journal*='staff=#{trainer.id}'][data-journal*='view=week']"
+           )
+
     view |> element("a[aria-label='Сбросить выбор сотрудников']") |> render_click()
     assert_patch(view, "#{path}?day=#{day}&view=day")
     assert %{"day" => ^anchor, "view" => "day", "resources" => ^people} = read_grid.()
     assert has_element?(view, "#journal-staff-filter input[name=all][checked]")
     refute has_element?(view, "a[aria-label='Сбросить выбор сотрудников']")
+
+    next_day = Date.add(day, 1)
+    render_patch(view, "#{path}?day=#{next_day}&view=day")
+    assert has_element?(view, "#sidebar-journal-calendar[data-day='#{next_day}']")
+    refute has_element?(view, "#sidebar-journal-calendar[data-week-start]")
   end
 
   test "journal creation keeps the losing draft and relocation uses the visit revision" do

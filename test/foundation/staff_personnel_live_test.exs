@@ -42,7 +42,7 @@ defmodule Ritmica.StaffPersonnelLiveTest do
 
     assert {:ok, _} = Ritmica.Identity.revoke_member(s.owner.id, s.org.id, former_owner.id)
 
-    assert {:error, {:redirect, %{to: "/admin"}}} =
+    assert {:error, {:live_redirect, %{to: "/admin"}}} =
              view
              |> form("form[phx-submit=save]", personnel: %{passport: "Вымышленная замена 202"})
              |> render_submit()

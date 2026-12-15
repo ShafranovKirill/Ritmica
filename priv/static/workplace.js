@@ -14,7 +14,7 @@ import {groupSheet, journalMoveConfirm} from "./workplace/dialog-hooks.js";
 import {filterSelect, filterPeriod} from "./workplace/filter-bar.js";
 import {journalCalendar} from "./workplace/journal-calendar.js";
 import {guardJournalHistory, workplace} from "./workplace/journal-workplace.js";
-import {installSidebar, journalDateCalendar, workspaceSwitcher} from "./workplace/sidebar.js";
+import {installSidebar, journalDateCalendar, sidebarJournalCalendar, workspaceSwitcher} from "./workplace/sidebar.js";
 import {installWorkTooltip} from "./workplace/tooltip.js";
 
 function syncStaffPhoto(image) {
@@ -299,6 +299,7 @@ if (csrf) {
       DashboardOrder: dashboardOrder,
       JournalFilterMenu: journalFilterMenu,
       JournalDateCalendar: journalDateCalendar,
+      SidebarJournalCalendar: sidebarJournalCalendar,
       GroupSheet: groupSheet,
       FilterPeriod: filterPeriod,
       FilterSelect: filterSelect
