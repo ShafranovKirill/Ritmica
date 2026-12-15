@@ -464,7 +464,7 @@ defmodule Ritmica.Scheduling.Groups do
     series_access(actor, org, kind, :write, fn member ->
       with :ok <- manager(member),
            {:ok, scope} <- series_branch(member, org, branch, kind),
-           :ok <- authorize_customers(kind, attrs) do
+           :ok <- authorize_new_customer(member, kind, attrs) do
         Command.run(
           org,
           "create_class_series",
@@ -584,6 +584,22 @@ defmodule Ritmica.Scheduling.Groups do
   end
 
   defp authorize_customers(_, _), do: :ok
+
+  defp authorize_new_customer(member, :personal, attrs) do
+    with true <-
+           Ritmica.Permissions.available?(member, :customers) and
+             Ritmica.Permissions.available?(member, :book) do
+      case Map.get(attrs, :customers, []) do
+        [id] when is_integer(id) and id > 0 -> :ok
+        [] -> {:error, :customer_required}
+        _ -> {:error, :invalid_requests}
+      end
+    else
+      false -> {:error, :forbidden}
+    end
+  end
+
+  defp authorize_new_customer(_, _, _), do: :ok
 
   defp personal_summary(rows, member, branch) do
     ids = Enum.map(rows, & &1.series.id)

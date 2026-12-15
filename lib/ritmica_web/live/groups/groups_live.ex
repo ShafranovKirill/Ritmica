@@ -7,6 +7,7 @@ defmodule RitmicaWeb.GroupsLive do
   import __MODULE__.Workspace, only: [refresh: 1, parse_day: 1, local: 3]
 
   alias __MODULE__.{SeriesDates, SessionCard, TrainerReplacement, WeeklyList}
+  alias Ritmica.Permissions
   alias Ritmica.Scheduling.Groups
 
   @journal_params RitmicaWeb.JournalPaths.filter_keys()
@@ -36,6 +37,13 @@ defmodule RitmicaWeb.GroupsLive do
     do: personal?(org) && manager?(org) && Ritmica.Permissions.available?(org, :edit_schedule)
 
   def can_schedule?(org, :group), do: can_schedule?(org)
+
+  def can_create_schedule?(org, :personal),
+    do:
+      can_schedule?(org, :personal) and Permissions.available?(org, :customers) and
+        Permissions.available?(org, :book)
+
+  def can_create_schedule?(org, :group), do: can_schedule?(org, :group)
 
   def path(org, branch, params \\ %{}, kind \\ :group) do
     suffix = if kind == :personal, do: "personal-schedule", else: "groups"
@@ -244,7 +252,7 @@ defmodule RitmicaWeb.GroupsLive do
 
       %{page: :create} = data ->
         cond do
-          can_schedule?(data.org, data.kind) ->
+          can_create_schedule?(data.org, data.kind) ->
             date = parse_day(params["day"]) || data.today
 
             {:noreply,

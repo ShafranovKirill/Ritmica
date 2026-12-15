@@ -478,7 +478,7 @@ defmodule RitmicaWeb.WorkplaceLive do
 
     with true <- authenticated?(socket),
          %{organization: org, branch: branch, visit: nil, performers: people} <- socket.assigns,
-         true <- GroupsLive.can_schedule?(org, type),
+         true <- GroupsLive.can_create_schedule?(org, type),
          {:ok, id} <- id_param(performer),
          true <- Enum.any?(people, &(&1.id == id && &1.active)),
          {:ok, _} <- NaiveDateTime.from_iso8601(starts) do

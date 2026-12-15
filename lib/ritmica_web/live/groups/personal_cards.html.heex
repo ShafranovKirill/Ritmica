@@ -38,6 +38,7 @@
       </div>
       <div :if={GroupsLive.can_schedule?(@data.org, :personal)} class="personal-schedule-actions">
         <.link :for={{action, label, icon} <- schedule_actions()} id={"personal-#{action}-#{row.series.id}"}
+          :if={action != "copy" || GroupsLive.can_create_schedule?(@data.org, :personal)}
           patch={schedule_action_path(@data, row.series.id, action)} title={label} aria-label={label}
           class="work-button work-outline">
           <RitmicaWeb.JournalComponents.journal_icon name={icon} />

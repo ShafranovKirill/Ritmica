@@ -107,8 +107,12 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
           end
 
         %{"create" => "1"} ->
-          with {:ok, lists} <- catalog(actor, data),
-               do: {:ok, Map.merge(data, Map.put(lists, :page, :create))}
+          if data.kind == :group or GroupsLive.can_create_schedule?(org, :personal) do
+            with {:ok, lists} <- catalog(actor, data),
+                 do: {:ok, Map.merge(data, Map.put(lists, :page, :create))}
+          else
+            {:error, :forbidden}
+          end
 
         _ ->
           if GroupsLive.pro_schedule?(org) do
@@ -137,7 +141,11 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
 
   defp schedule_source(actor, org, branch, %{"schedule" => action, "source" => raw}, kind)
        when action in ["copy", "edit"] do
-    with true <- GroupsLive.can_schedule?(org, kind),
+    with true <-
+           if(action == "copy",
+             do: GroupsLive.can_create_schedule?(org, kind),
+             else: GroupsLive.can_schedule?(org, kind)
+           ),
          source when is_integer(source) <- id(raw),
          {:ok, details} <- Groups.series(actor, org.id, branch.id, source, kind) do
       details

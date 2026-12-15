@@ -123,7 +123,11 @@
         <div>
           <h3>{if @kind == :personal, do: gettext("Клиент"), else: gettext("Клиенты")}</h3>
           <p class="work-hint">
-            {if @kind == :personal, do: gettext("Можно выбрать одного клиента на все занятия или оставить занятия свободными."), else: gettext("Выбранные клиенты будут записаны на все занятия.")}
+            <%= cond do %>
+              <% customer_required?(assigns) -> %>{gettext("Выберите одного клиента. Он будет записан на все занятия.")}
+              <% @kind == :personal -> %>{gettext("Выбранный клиент будет записан на все занятия.")}
+              <% true -> %>{gettext("Выбранные клиенты будут записаны на все занятия.")}
+            <% end %>
           </p>
         </div>
         <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
@@ -134,7 +138,7 @@
       </div>
       <div class="admin-stack" id="group-schedule-customer-search" hidden={!@booking_search}>
         <.field id="series-customer-query" name="customer_query" label={gettext("Имя или телефон")}
-          value={@draft["customer_query"]} phx-debounce="250" />
+          value={@draft["customer_query"]} error={@customer_error} phx-debounce="250" />
         <div class="admin-actions">
           <SaladUI.Button.button :for={customer <- @matches} type="button" variant="outline"
             phx-click="customer-add" phx-value-id={customer.id} phx-target={@myself} data-admin-edit-change

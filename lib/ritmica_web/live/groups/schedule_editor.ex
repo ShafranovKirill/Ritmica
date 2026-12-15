@@ -23,6 +23,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
     else
       catalog = load_catalog(assigns)
       {draft, rows, weekday} = defaults(assigns, catalog)
+      customers = copy_customers(assigns)
 
       {:ok,
        assign(socket,
@@ -35,8 +36,9 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
          weekdays: Enum.with_index(@weekdays, 1),
          weekday: weekday,
          matches: [],
-         customers: copy_customers(assigns),
-         booking_search: false,
+         customers: customers,
+         booking_search: customer_required?(assigns) && customers == [],
+         customer_error: nil,
          comment: draft["comment"] != "",
          error: nil,
          conflict_dates: [],
@@ -67,6 +69,8 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
 
   defp customer_access?(org),
     do: Permissions.available?(org, :customers) && Permissions.available?(org, :book)
+
+  defp customer_required?(assigns), do: assigns[:kind] == :personal && assigns[:action] != "edit"
 
   defp defaults(
          %{source: %{series: series, dates: dates} = source, action: action} = assigns,
@@ -240,11 +244,19 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
            Workplace.authenticate(a.work_token, "staff"),
          {:ok, orgs} <- Organizations.list_for_account(a.actor),
          %{} = org <- Enum.find(orgs, &(&1.id == a.org.id)),
-         true <- GroupsLive.can_schedule?(org, Map.get(a, :kind, :group)) do
+         true <- editor_access?(org, a) do
       {:ok, org}
     else
       _ -> {:error, :forbidden}
     end
+  end
+
+  defp editor_access?(org, a) do
+    kind = Map.get(a, :kind, :group)
+
+    if customer_required?(a),
+      do: GroupsLive.can_create_schedule?(org, kind),
+      else: GroupsLive.can_schedule?(org, kind)
   end
 
   defp command("input", params, socket) do
@@ -313,7 +325,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
 
     if customer && length(a.customers) < if(a[:kind] == :personal, do: 1, else: 30) &&
          !Enum.any?(a.customers, &(&1.id == customer.id)),
-       do: {:noreply, assign(socket, customers: a.customers ++ [customer])},
+       do: {:noreply, assign(socket, customers: a.customers ++ [customer], customer_error: nil)},
        else: {:noreply, socket}
   end
 
@@ -347,6 +359,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
 
     with {:ok, catalog} <- creation(a.actor, a.org, a.branch, Map.get(a, :kind, :group)),
          %{id: service} = chosen <- chosen_service(catalog, a.draft),
+         :ok <- validate_customer(a),
          {:ok, sessions, breaks} <- occurrences(a, catalog, service),
          attrs = %{
            name: chosen.name,
@@ -370,13 +383,19 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
           do: push_event(socket, "admin:saved", %{id: "group-series-form"}),
           else: socket
 
-      {:noreply, assign(socket, error: nil, conflict_dates: [])}
+      {:noreply, assign(socket, error: nil, customer_error: nil, conflict_dates: [])}
     else
       reason -> {:noreply, show_error(socket, reason)}
     end
   end
 
   defp command(_, _, socket), do: {:noreply, socket}
+
+  defp validate_customer(a) do
+    if customer_required?(a) && length(a.customers) != 1,
+      do: {:error, :customer_required},
+      else: :ok
+  end
 
   defp save_schedule(%{action: "edit", source: source} = a, service, attrs),
     do:
@@ -713,6 +732,15 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
         conflict_dates: [day]
       )
 
+  defp show_error(socket, {:error, :customer_required}) do
+    assign(socket,
+      booking_search: true,
+      customer_error: gettext("Выберите клиента."),
+      error: nil,
+      conflict_dates: []
+    )
+  end
+
   defp show_error(socket, reason) do
     personal? = socket.assigns[:kind] == :personal
 
@@ -765,7 +793,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
         {:error, {:participants, _}} ->
           if personal? do
             gettext(
-              "Не удалось записать клиента на все даты. Выберите другого клиента или оставьте занятия свободными."
+              "Не удалось записать клиента на все даты. Проверьте расписание или выберите другого клиента."
             )
           else
             gettext(

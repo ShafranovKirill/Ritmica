@@ -21,7 +21,7 @@
           true -> gettext("Групповые занятия")
         end}
       >
-        <:action :if={@data.page == :list && can_schedule?(@data.org, @data.kind)}>
+        <:action :if={@data.page == :list && can_create_schedule?(@data.org, @data.kind)}>
           <.link patch={schedule_path(@data, %{"day" => Enum.max([@data.day, @data.today], Date), "schedule" => "1"})}
             class={["work-button work-primary", @data.kind == :personal && "personal-schedule-create"]} id="group-create"
             aria-label={if @data.kind == :personal, do: gettext("Создать расписание")}>
@@ -59,7 +59,8 @@
         <RitmicaWeb.ServiceNavigation.tabs :if={@data && @data.page in [:list, :series] && !pro_schedule?(@data.org)}
           org={@data.org} branch={@data.branch} current={:groups} />
         <RitmicaWeb.AdminFields.create_dialog
-          :if={@data && @data.page == :list && can_schedule?(@data.org, @data.kind) &&
+          :if={@data && @data.page == :list &&
+            (if(@params["schedule"] == "edit", do: can_schedule?(@data.org, @data.kind), else: can_create_schedule?(@data.org, @data.kind))) &&
             (@params["schedule"] == "1" || (@params["schedule"] in ["copy", "edit"] && schedule_source))}
           id="group-schedule-dialog" size={if compact_edit?, do: :default, else: :large}
           title={if compact_edit?, do: gettext("Серию нельзя изменить целиком"), else: schedule_title(@params["schedule"], @data.kind)}

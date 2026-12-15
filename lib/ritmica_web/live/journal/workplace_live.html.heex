@@ -218,7 +218,7 @@
                     phx-click={Phoenix.LiveView.JS.patch(journal_path(@organization.id, @branch.id, Map.put(params, "group_schedule", "1")))}>
                     {gettext("Групповое расписание")}
                   </SaladUI.Button.button>
-                  <SaladUI.Button.button :if={GroupsLive.can_schedule?(@organization, :personal)}
+                  <SaladUI.Button.button :if={GroupsLive.can_create_schedule?(@organization, :personal)}
                     id="journal-personal-schedule" type="button" variant="outline" class="journal-action"
                     {%{popovertarget: "journal-actions-menu", popovertargetaction: "hide"}}
                     phx-click={Phoenix.LiveView.JS.patch(journal_path(@organization.id, @branch.id, Map.put(params, "group_schedule", "personal")))}>
@@ -396,7 +396,7 @@
           </div>
           <% schedule_kind = if @params["group_schedule"] == "personal", do: :personal, else: :group %>
           <RitmicaWeb.AdminFields.create_dialog
-            :if={@params["group_schedule"] in ["1", "personal"] && GroupsLive.can_schedule?(@organization, schedule_kind)}
+            :if={@params["group_schedule"] in ["1", "personal"] && GroupsLive.can_create_schedule?(@organization, schedule_kind)}
             id="group-schedule-dialog" size={:large}
             title={if schedule_kind == :personal, do: gettext("Создать персональное расписание"), else: gettext("Создать групповое расписание")}
             trigger={if @params["starts"], do: "journal-group-slot", else: "journal-actions"}
@@ -467,7 +467,7 @@
             <SaladUI.Button.button type="button" class="work-button work-primary" data-slot-action="booking">{gettext("Запись")}</SaladUI.Button.button>
             <SaladUI.Button.button :if={!personal_scope && GroupsLive.can_schedule?(@organization)} id="journal-slot-new-group"
               type="button" variant="outline" class="work-button work-outline" data-slot-action="group-schedule">{gettext("Групповое занятие")}</SaladUI.Button.button>
-            <SaladUI.Button.button :if={GroupsLive.can_schedule?(@organization, :personal)} id="journal-slot-new-personal"
+            <SaladUI.Button.button :if={GroupsLive.can_create_schedule?(@organization, :personal)} id="journal-slot-new-personal"
               type="button" variant="outline" class="work-button work-outline" data-slot-action="personal-schedule">{gettext("Персональное занятие")}</SaladUI.Button.button>
             <SaladUI.Button.button type="button" variant="outline" class="ritmica-dialog-close" aria-label={gettext("Закрыть")}><span class="work-sr-only">{gettext("Закрыть")}</span></SaladUI.Button.button>
           </section>
