@@ -44,14 +44,18 @@ defmodule Ritmica.DayOverviewLiveTest do
     journal = JournalPaths.journal_path(s.org.id, s.branch.id, %{})
     assert {:ok, initial, _} = live(conn, journal)
     assert has_element?(initial, ~s(a[aria-label="Расписание"][aria-current="page"]))
+    analytics = ~s(#work-sidebar-nav .work-nav-disclosure[aria-label="Аналитика"])
+    overview = analytics <> ~s( .work-nav-children > a:first-child[href="#{path}"])
+    assert has_element?(initial, analytics <> " .work-nav-children > a:only-child", "Обзор дня")
 
     assert {:ok, view, _} =
              initial
-             |> element(~s(a[aria-label="Обзор дня"]))
+             |> element(overview)
              |> render_click()
              |> follow_redirect(conn, path)
 
-    assert has_element?(view, ~s(a[href="#{path}"][aria-current="page"]), "Обзор дня")
+    assert has_element?(view, overview <> ~s([aria-current="page"]), "Обзор дня")
+    assert has_element?(view, analytics <> " details[open]")
     assert has_element?(view, "header time[datetime='#{s.day}']")
     assert has_element?(view, "#day-upcoming tr", "Reformer")
     refute has_element?(view, "#day-seats")
@@ -188,7 +192,7 @@ defmodule Ritmica.DayOverviewLiveTest do
     assert {:ok, coach_journal, _} =
              live(coach_conn, JournalPaths.journal_path(s.org.id, s.branch.id, %{}))
 
-    refute has_element?(coach_journal, ~s(a[aria-label="Обзор дня"]))
+    refute has_element?(coach_journal, ~s(#work-sidebar-nav a[href="#{path}"]))
     assert {:ok, restricted, _} = live(coach_conn, path)
     assert has_element?(restricted, "main [role=alert]", "Обзор дня недоступен.")
   end

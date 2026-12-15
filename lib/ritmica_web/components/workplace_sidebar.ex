@@ -227,7 +227,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     ~H"""
     <div id={if @schedule, do: "work-nav-schedule"} class={["work-nav-group", @active && "is-active"]}>
       <%= case @links do %>
-        <% [{key, _name, target}] when key not in [:audit, :notifications, :publication, :bonuses, :loyalty, :branch_promotions, :passes, :certificates] -> %>
+        <% [{key, _name, target}] when key not in [:audit, :notifications, :publication, :bonuses, :loyalty, :branch_promotions, :passes, :certificates, :day_overview] -> %>
           <.link navigate={unless @registry_paths[key], do: target} patch={@registry_paths[key]} class="work-nav-item" data-tooltip={@title} aria-label={@title}
             data-schedule-section={if @schedule, do: key} aria-current={if key == @current, do: "page"}>
             <.icon name={@icon} /><span class="work-nav-label">{@title}</span>
@@ -577,6 +577,16 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     {analytics, payroll} = ReportWorkspace.navigation_sections(org)
     own_only = Ritmica.Permissions.own_only?(org)
 
+    analytics_links = report_links(analytics, org.id, bid, assigns)
+
+    analytics_links =
+      if branch && DayOverviewLive.available?(org),
+        do: [
+          {:day_overview, gettext("Обзор дня"), DayOverviewLive.path(org.id, bid)}
+          | analytics_links
+        ],
+        else: analytics_links
+
     pro_schedule = branch && GroupsLive.pro_schedule?(org)
 
     work_schedule =
@@ -614,11 +624,6 @@ defmodule RitmicaWeb.WorkplaceSidebar do
          else: []
        )},
       {"calendar-days", journal_title, schedule_links},
-      {"layout-dashboard", gettext("Обзор дня"),
-       if(branch && DayOverviewLive.available?(org),
-         do: [{:day_overview, gettext("Обзор дня"), DayOverviewLive.path(org.id, bid)}],
-         else: []
-       )},
       {"book-user", gettext("Клиенты"),
        clients ++ growth_links(crm, org.id, bid) ++ notifications},
       {"clipboard-list", gettext("Услуги"), ServiceNavigation.links(org, branch)},
@@ -627,8 +632,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       {"wallet", gettext("Финансы"),
        finance_links(FinanceLive.finance_sections(org), org.id, bid)},
       {"chart-no-axes-column-increasing",
-       if(own_only, do: gettext("Моя статистика"), else: gettext("Аналитика")),
-       report_links(analytics, org.id, bid, assigns)},
+       if(own_only, do: gettext("Моя статистика"), else: gettext("Аналитика")), analytics_links},
       {"calculator", gettext("Расчёт зарплат"), report_links(payroll, org.id, bid, assigns)},
       {"settings", gettext("Настройки"), settings}
     ]
