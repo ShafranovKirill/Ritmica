@@ -177,7 +177,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
       contact_matches = contact_matches(contact_search?, actor, org_id, branch_id, filters.search)
       periods = periods(month, anchor, view)
       days = Enum.flat_map(periods, & &1.days)
-      filtered = filter_performers(performers, filters, contact_matches)
+      filtered = filter_performers(performers, filters, contact_matches, plan?)
       date_range = Date.range(hd(days), List.last(days))
       people_ids = Enum.map(filtered, & &1.id)
 
@@ -384,17 +384,23 @@ defmodule RitmicaWeb.WorkScheduleLive do
 
   defp contact_matches(_, _, _, _, _), do: MapSet.new()
 
-  defp filter_performers(performers, filters, contact_matches) do
-    search = String.downcase(filters.search)
+  defp filter_performers(performers, filters, contact_matches, plan?) do
+    search = search_name(filters.search, plan?)
 
     Enum.filter(performers, fn person ->
       (filters.staff == [] or to_string(person.id) in filters.staff) and
         (filters.position == "" or person.position == filters.position) and
         (filters.specialization == "" or person.specialization == filters.specialization) and
-        (search == "" or String.contains?(String.downcase(person.name), search) or
+        (search == "" or String.contains?(search_name(person.name, plan?), search) or
            MapSet.member?(contact_matches, person.id))
     end)
   end
+
+  defp search_name(name, true) do
+    name |> String.normalize(:nfc) |> String.downcase() |> String.replace("ё", "е")
+  end
+
+  defp search_name(name, _), do: String.downcase(name)
 
   defp minutes(intervals) do
     Enum.reduce(intervals, 0, fn {from, to}, sum -> sum + div(to - from, 60_000_000) end)
@@ -443,12 +449,6 @@ defmodule RitmicaWeb.WorkScheduleLive do
 
   defp period_path(data, offset) do
     path(data, selected_query(data, Date.shift(data.month, month: offset)))
-  end
-
-  defp action_day(data) do
-    if data.anchor in data.days && Date.compare(data.anchor, data.today) != :lt,
-      do: data.anchor,
-      else: Enum.find(data.days, &(Date.compare(&1, data.today) != :lt))
   end
 
   defp month_value(date), do: "#{date.year}-#{String.pad_leading(to_string(date.month), 2, "0")}"
@@ -597,31 +597,6 @@ defmodule RitmicaWeb.WorkScheduleLive do
         <li><i data-kind="blocked" aria-hidden="true"></i>{gettext("Недоступно")}</li>
       <% end %>
     </ul>
-    """
-  end
-
-  defp staff_plan_actions(assigns) do
-    assigns = assign(assigns, :trigger, "staff-more-#{assigns.person.id}")
-
-    ~H"""
-    <SaladUI.Button.button id={@trigger} type="button" variant="outline"
-      class="work-button work-outline schedule-staff-actions-toggle"
-      aria-label={gettext("Действия с графиком · %{name}", name: @person.name)}
-      aria-controls={@trigger <> "-menu"} {%{popovertarget: @trigger <> "-menu"}}>
-      <span class="schedule-staff-actions-symbol" aria-hidden="true">⋯</span>
-    </SaladUI.Button.button>
-    <SaladUI.Menu.menu id={@trigger <> "-menu"} class="journal-action-menu schedule-staff-actions" popover="auto"
-      role="group" aria-label={gettext("Действия с графиком")}>
-      <SaladUI.Menu.menu_group class="journal-action-group">
-        <SaladUI.Button.button :for={{action, label} <- [{"add", gettext("Добавить рабочие дни")}, {"remove", gettext("Убрать рабочие дни")}]}
-          type="button" variant="outline" class="journal-action"
-          {%{popovertarget: @trigger <> "-menu", popovertargetaction: "hide"}}
-          phx-click="open" phx-target="#schedule-day-editor-actions" phx-value-trigger={@trigger}
-          phx-value-mode={action} phx-value-day={@day} phx-value-person={@person.id}>
-          {label}
-        </SaladUI.Button.button>
-      </SaladUI.Menu.menu_group>
-    </SaladUI.Menu.menu>
     """
   end
 
@@ -815,7 +790,8 @@ defmodule RitmicaWeb.WorkScheduleLive do
                     <% search_label = if @data.contact_search?, do: gettext("Имя, телефон или email"), else: gettext("Поиск по имени") %>
                     <AdminFields.field :if={@data.pro?} id="schedule-search" name="search" label={search_label}
                       type="search" value={@data.filters.search} phx-debounce="300" maxlength="160"
-                      autocomplete="off" placeholder={if compact_plan?(@data), do: search_label} />
+                      autocomplete="off" placeholder={if compact_plan?(@data), do: search_label}
+                      data-phone-search={if @data.contact_search?, do: "true"} />
                     <div class="work-field">
                       <label for="schedule-staff-trigger">{gettext("Сотрудники")}</label>
                       <SaladUI.Button.button id="schedule-staff-trigger" type="button" variant="outline" class="work-filter-period-trigger"
@@ -852,7 +828,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
                 <.availability_switch :if={compact_plan?(@data)} data={@data} />
               </div>
               <.schedule_legend :if={@data.pro?} mode={@data.mode} />
-              <.live_component :if={@data.can_edit?} module={RitmicaWeb.SidebarStaff} id="schedule-day-editor" actor={@actor}
+              <.live_component :if={@data.can_edit? && @data.mode == :plan} module={RitmicaWeb.SidebarStaff} id="schedule-day-editor" actor={@actor}
                 work_token={@work_token} org={@data.org.id} branch={@data.branch}
                 access={@data.org} performers={if compact_plan?(@data), do: @data.all_performers, else: @data.performers}
                 on_saved={:workday_saved} />
@@ -885,7 +861,6 @@ defmodule RitmicaWeb.WorkScheduleLive do
                         <.link :if={!Permissions.own_only?(@data.org)} navigate={profile_path(@data, person)}><span class="staff-person-label"><RitmicaWeb.StaffAvatar.avatar name={person.name} photo={person.thumbnail_data} />{person.name}</span></.link>
                         <span :if={Permissions.own_only?(@data.org)} class="staff-person-label"><RitmicaWeb.StaffAvatar.avatar name={person.name} photo={person.thumbnail_data} />{person.name}</span>
                         <small :if={person.position}>{person.position}</small>
-                        <.staff_plan_actions :if={@data.pro? && @data.mode == :plan && @data.can_edit? && action_day(@data)} person={person} day={action_day(@data)} />
                       </SaladUI.Table.table_head>
                       <%= for period <- @data.periods do %>
                         <.schedule_total :if={@data.pro?} data={@data} person={person} period={period} />

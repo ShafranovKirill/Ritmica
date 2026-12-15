@@ -19,11 +19,26 @@ defmodule RitmicaWeb.StaffScheduleDialog do
       aria-labelledby="staff-schedule-title" data-return-focus={@trigger}>
       <header class="staff-dialog-heading">
         <div>
-          <h2 id="staff-schedule-title">{if @plan, do: gettext("Настройка графика"), else: title(@mode)}</h2>
+          <h2 id="staff-schedule-title">
+            {cond do
+              @confirming_shift_delete -> gettext("Удалить смену?")
+              @plan -> gettext("Настройка графика")
+              true -> title(@mode)
+            end}
+          </h2>
           <time :if={!@plan && @mode in [:edit, :add_day, :cancel, :online]} datetime={Date.to_iso8601(@day)}>{Calendar.strftime(@day, "%d.%m.%Y")}</time>
         </div>
-        <SaladUI.Button.button type="button" aria-label={gettext("Закрыть")} data-group-close class="ritmica-dialog-close"
-          phx-click="close" phx-target={@target}></SaladUI.Button.button>
+        <div class="staff-dialog-actions">
+          <SaladUI.Button.button :if={@can_delete_shift && !@confirming_shift_delete} id="staff-plan-delete-shift" type="button" variant="outline"
+            class="work-button work-outline staff-plan-delete-shift" aria-label={gettext("Удалить смену")}
+            data-tooltip={gettext("Удалить смену")}
+            phx-mounted={if @restore_delete_focus, do: Phoenix.LiveView.JS.focus()}
+            phx-click="delete_shift_prompt" phx-target={@target}>
+            <svg width="16" height="16" aria-hidden="true"><use href="/work-assets/vendor/lucide.svg#trash-2" /></svg>
+          </SaladUI.Button.button>
+          <SaladUI.Button.button type="button" aria-label={gettext("Закрыть")} data-group-close class="ritmica-dialog-close"
+            phx-click="close" phx-target={@target}></SaladUI.Button.button>
+        </div>
       </header>
 
       <div :if={!@plan} class="staff-dialog-person">
@@ -32,7 +47,19 @@ defmodule RitmicaWeb.StaffScheduleDialog do
       </div>
       <.schedule_impact :if={!@plan} occupied={@occupied} windows={@windows}
         access={@access} branch={@branch} day={@day} person={@person} />
-      <form phx-submit="save" phx-change="change" phx-target={@target} class="staff-dialog-form">
+      <form :if={@confirming_shift_delete} id="staff-plan-delete-confirm" phx-submit="delete_shift" phx-target={@target} class="staff-dialog-form">
+        <p>{gettext("%{person} · %{date}", person: @person.name, date: plan_date_label(@day))}</p>
+        <p class="work-hint">{gettext("Этот день станет выходным.")}</p>
+        <p :if={is_binary(@error)} role="alert" class="work-alert work-alert-error">{@error}</p>
+        <footer class="staff-dialog-footer">
+          <SaladUI.Button.button id="staff-plan-delete-back" type="button" variant="outline" class="work-button work-outline"
+            phx-mounted={Phoenix.LiveView.JS.focus()}
+            phx-click="delete_shift_back" phx-target={@target}>{gettext("Отмена")}</SaladUI.Button.button>
+          <SaladUI.Button.button type="submit" class="work-button work-danger" phx-disable-with={gettext("Удаляем…")}>{gettext("Удалить")}</SaladUI.Button.button>
+        </footer>
+      </form>
+
+      <form :if={!@confirming_shift_delete} id="staff-schedule-form" phx-submit="save" phx-change="change" phx-target={@target} class="staff-dialog-form">
         <p :if={@mode in [:cancel, :remove]} class="work-hint">
           {if @mode == :cancel, do: gettext("Рабочий день сотрудника будет отменён."), else: gettext("Выберите рабочие дни, которые хотите убрать.")}
           {gettext("Записи за это время сначала нужно перенести на другое время или к другому сотруднику.")}

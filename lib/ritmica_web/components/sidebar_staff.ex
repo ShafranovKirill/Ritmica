@@ -17,7 +17,15 @@ defmodule RitmicaWeb.SidebarStaff do
 
   @impl true
   def mount(socket) do
-    {:ok, assign(socket, person: nil, notice: nil, error: nil, plan: nil, plan_rules: %{})}
+    {:ok,
+     assign(socket,
+       person: nil,
+       notice: nil,
+       error: nil,
+       plan: nil,
+       plan_rules: %{},
+       shift_delete_state: nil
+     )}
   end
 
   @impl true
@@ -77,6 +85,8 @@ defmodule RitmicaWeb.SidebarStaff do
         error={@error} plan={@plan} preview={if @plan, do: plan_preview(assigns)}
         plan_people={if @plan, do: plan_people(assigns), else: []}
         plan_available_people={if @plan, do: @people, else: []}
+        can_delete_shift={deletable_shift?(assigns)} confirming_shift_delete={@shift_delete_state == :confirming}
+        restore_delete_focus={@shift_delete_state == :returned}
         min_date={if @plan, do: local_today(@branch)} />
 
     </div>
@@ -207,6 +217,7 @@ defmodule RitmicaWeb.SidebarStaff do
          person: person,
          mode: mode,
          plan: plan,
+         shift_delete_state: nil,
          plan_rules: if(plan, do: %{pid => rules}, else: %{}),
          plan_excluded: MapSet.new(),
          selected_day: day,
@@ -248,7 +259,45 @@ defmodule RitmicaWeb.SidebarStaff do
   end
 
   def handle_event("close", _, socket) do
-    {:noreply, assign(socket, person: nil, plan: nil, plan_rules: %{})}
+    {:noreply, assign(socket, person: nil, plan: nil, plan_rules: %{}, shift_delete_state: nil)}
+  end
+
+  def handle_event("delete_shift_prompt", _, socket) do
+    if deletable_shift?(socket.assigns) do
+      {:noreply, assign(socket, shift_delete_state: :confirming, error: nil)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("delete_shift_back", _, socket) do
+    {:noreply, assign(socket, shift_delete_state: :returned, error: nil)}
+  end
+
+  def handle_event("delete_shift", _, %{assigns: %{shift_delete_state: :confirming}} = socket) do
+    a = socket.assigns
+    actor = a.actor
+    day = a.selected_day
+
+    result =
+      with true <- deletable_shift?(a),
+           {:ok, %{account_id: ^actor}} <- Workplace.authenticate(a.work_token, "staff"),
+           {:ok, _} <-
+             Scheduling.apply_workday_plan(
+               actor,
+               a.org,
+               a.branch.id,
+               a.person.id,
+               [{day, :closed}],
+               [],
+               [],
+               expected_rules: a.rules,
+               replace: true
+             ) do
+        {:ok, day}
+      end
+
+    save_result(socket, result, gettext("Смена удалена."))
   end
 
   def handle_event("plan_person", %{"id" => id}, %{assigns: %{plan: plan}} = socket)
@@ -438,24 +487,50 @@ defmodule RitmicaWeb.SidebarStaff do
      )}
   end
 
-  def handle_event("save", params, %{assigns: %{person: %{id: pid}}} = socket) do
+  def handle_event(
+        "save",
+        params,
+        %{assigns: %{person: %{id: pid}, shift_delete_state: state}} = socket
+      )
+      when state != :confirming do
     socket = update_form(socket, params)
     a = socket.assigns
     actor = a.actor
 
-    with {:ok, %{account_id: ^actor}} <- Workplace.authenticate(a.work_token, "staff"),
-         {:ok, day} <- save(a, pid) do
-      if a[:on_saved] do
-        send(self(), a.on_saved)
-
-        {:noreply,
-         assign(socket, person: nil, plan: nil, plan_rules: %{}, notice: gettext("Сохранено."))}
-      else
-        {:noreply, push_navigate(socket, to: staff_path(a.journal, pid, day, "week"))}
+    result =
+      with {:ok, %{account_id: ^actor}} <- Workplace.authenticate(a.work_token, "staff") do
+        save(a, pid)
       end
+
+    save_result(socket, result, gettext("Сохранено."))
+  end
+
+  def handle_event(_, _, socket), do: {:noreply, socket}
+
+  defp save_result(socket, {:ok, day}, notice) do
+    a = socket.assigns
+
+    if a[:on_saved] do
+      send(self(), a.on_saved)
+
+      {:noreply,
+       assign(socket,
+         person: nil,
+         plan: nil,
+         plan_rules: %{},
+         shift_delete_state: nil,
+         notice: notice
+       )}
     else
+      {:noreply, push_navigate(socket, to: staff_path(a.journal, a.person.id, day, "week"))}
+    end
+  end
+
+  defp save_result(socket, result, _) do
+    case result do
       {:error, {:performer_plan, performer, day, reason}} ->
-        {:noreply, assign(socket, error: plan_person_error(a.people, performer, day, reason))}
+        {:noreply,
+         assign(socket, error: plan_person_error(socket.assigns.people, performer, day, reason))}
 
       {:error, :workday_conflict} ->
         {:noreply,
@@ -488,8 +563,6 @@ defmodule RitmicaWeb.SidebarStaff do
          assign(socket, error: gettext("Не удалось сохранить. Проверьте права доступа."))}
     end
   end
-
-  def handle_event(_, _, socket), do: {:noreply, socket}
 
   defp save(%{plan: plan} = a, _pid) when is_map(plan) do
     with {:ok, dates} <- template_dates(a),
@@ -790,6 +863,17 @@ defmodule RitmicaWeb.SidebarStaff do
 
   defp plan_editor?(assigns),
     do: assigns[:on_saved] == :workday_saved && assigns.access.mode == :pro
+
+  defp deletable_shift?(
+         %{mode: :edit, plan: %{"pattern" => "manual"}, person: %{id: person}, selected_day: day} =
+           a
+       ) do
+    a.selected == MapSet.new([day]) and Map.keys(a.plan_rules) == [person] and
+      not Date.before?(day, local_today(a.branch)) and
+      Calendar.working(a.branch, day, a.rules) != []
+  end
+
+  defp deletable_shift?(_), do: false
 
   defp editor_date(assigns, mode, day) do
     today = local_today(assigns.branch)

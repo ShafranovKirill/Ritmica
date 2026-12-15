@@ -47,7 +47,7 @@ defmodule Ritmica.Scheduling do
   @doc "Find schedule performer IDs by contacts available to the organization owner."
   def work_schedule_contact_matches(actor, org, branch_id, search)
       when is_binary(search) and search != "" do
-    digits = contact_search_digits(search)
+    phone_patterns = contact_phone_patterns(search)
     search = String.downcase(search)
 
     Access.run(actor, org, :schedule, fn member ->
@@ -70,10 +70,10 @@ defmodule Ritmica.Scheduling do
             where:
               fragment("strpos(lower(?), ?) > 0", credential.address, ^search) or
                 fragment(
-                  "strpos(regexp_replace(coalesce(?, ?), '[^0-9]', '', 'g'), ?) > 0",
+                  "regexp_replace(coalesce(?, ?), '[^0-9]', '', 'g') LIKE ANY(?)",
                   personnel.phone,
                   membership_personnel.phone,
-                  type(^digits, :string)
+                  type(^phone_patterns, {:array, :string})
                 ),
             select: p.id
           )
@@ -92,18 +92,31 @@ defmodule Ritmica.Scheduling do
     )
   end
 
-  defp contact_search_digits(search) do
+  defp contact_phone_patterns(search) do
     if Regex.match?(~r/\A[0-9+().\s-]+\z/u, search) do
+      digits = String.replace(search, ~r/[^0-9]/, "")
+
       case Phone.normalize(search) do
-        {:ok, "+" <> digits} ->
-          digits
+        {:ok, "+" <> canonical} ->
+          case digits do
+            <<prefix, rest::binary-size(9)>> when prefix in [?7, ?8] ->
+              if String.starts_with?(search, "+"),
+                do: ["%#{canonical}%"],
+                else: ["%#{canonical}%", "7#{rest}%"]
+
+            _ ->
+              ["%#{canonical}%"]
+          end
 
         {:error, _} ->
-          case String.replace(search, ~r/[^0-9]/, "") do
-            "" -> nil
-            digits -> digits
+          case {String.starts_with?(search, "+"), digits} do
+            {_, ""} -> []
+            {false, "8" <> rest} when byte_size(rest) in 1..9 -> ["%#{digits}%", "7#{rest}%"]
+            {_, digits} -> ["%#{digits}%"]
           end
       end
+    else
+      []
     end
   end
 

@@ -177,7 +177,7 @@ defmodule Ritmica.WorkScheduleTest do
 
   test "plan matches authorized employee contacts without putting the query in navigation URLs" do
     s = studio("work-schedule-contact-search")
-    employee = performer(s, "Анна Орлова")
+    employee = performer(s, "Алёна Орлова")
     other = performer(s, "Иван Крылов")
     remote_branch = add_branch(s, "Другой филиал")
     remote_employee = performer(s, "Мария Соколова", remote_branch)
@@ -212,7 +212,20 @@ defmodule Ritmica.WorkScheduleTest do
     refute html =~ "anna.coach@example.test"
     refute html =~ "79121122123"
 
-    for search <- ["орлова", "ANNA.COACH", phone] do
+    for search <- [
+          "алена",
+          "АЛЁНА",
+          "АЛЕ\u0308НА",
+          "ANNA.COACH",
+          phone,
+          "+7 912 112 21 23",
+          "79121122123",
+          "9121122123",
+          "8912112212",
+          "7912112212",
+          "8 912",
+          "112-21-23"
+        ] do
       view |> form("#schedule-filters", %{"search" => search}) |> render_change()
       assert has_element?(view, "tbody th", employee.name)
       refute has_element?(view, "tbody th", other.name)
@@ -364,6 +377,7 @@ defmodule Ritmica.WorkScheduleTest do
     target = "#schedule-cell-#{person.id}-#{today}"
     view |> element(target) |> render_click()
     assert has_element?(view, "#staff-schedule-dialog time[datetime='#{today}']")
+    refute has_element?(view, "#staff-plan-delete-shift")
     view |> element("#staff-schedule-dialog button", "Отмена") |> render_click()
     assert has_element?(view, target <> ".work-schedule-empty")
     view |> element(target) |> render_click()
@@ -386,6 +400,55 @@ defmodule Ritmica.WorkScheduleTest do
     assert has_element?(view, ".work-schedule-person-total", "3 ч. 30 мин.")
     {:ok, restored, _} = live(conn, path <> "?view=week&date=#{today}")
     assert has_element?(restored, target, "3:30")
+  end
+
+  test "the trash in the shift editor confirms one date and protects an existing booking" do
+    s = studio("schedule-trash")
+    person = performer(s, "Алёна")
+    other = performer(s, "Михаил")
+    weekly = shift(s, person)
+    other_shift = shift(s, other)
+    booked = Date.add(s.day, 7)
+
+    assert {:ok, [_]} =
+             Bookings.book(s.owner.id, s.org.id, "schedule-trash-conflict", s.customer.id, [
+               selection(s, moment(s, ~T[10:00:00], booked), person)
+             ])
+
+    base = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule"
+    {:ok, view, _} = live(staff_conn(s.owner), "#{base}?date=#{s.day}&view=week")
+    refute has_element?(view, "#staff-more-#{person.id}")
+
+    cell = "#schedule-cell-#{person.id}-#{s.day}"
+    view |> element(cell) |> render_click()
+    view |> element("#staff-plan-delete-shift") |> render_click()
+    assert has_element?(view, "#staff-plan-delete-confirm", "Алёна")
+    refute has_element?(view, "#staff-schedule-form")
+    refute has_element?(view, "#staff-plan-delete-shift")
+    view |> element("#staff-plan-delete-back") |> render_click()
+    assert has_element?(view, "#staff-schedule-form")
+    assert has_element?(view, "#staff-plan-delete-shift[phx-mounted]")
+    assert has_element?(view, cell <> ".work-schedule-shift")
+
+    view |> element("#staff-plan-available [phx-value-id='#{other.id}']") |> render_click()
+    refute has_element?(view, "#staff-plan-delete-shift")
+    view |> element("#staff-plan-available [phx-value-id='#{other.id}']") |> render_click()
+    view |> element("#staff-plan-delete-shift") |> render_click()
+    view |> form("#staff-plan-delete-confirm") |> render_submit()
+
+    refute has_element?(view, "#staff-schedule-dialog")
+    assert has_element?(view, "[data-plan=off] #{cell}", "Выходной")
+    assert Repo.reload!(weekly) == weekly
+    assert Repo.reload!(other_shift) == other_shift
+
+    render_patch(view, "#{base}?date=#{booked}&view=week")
+    booked_cell = "#schedule-cell-#{person.id}-#{booked}"
+    view |> element(booked_cell) |> render_click()
+    view |> element("#staff-plan-delete-shift") |> render_click()
+    view |> form("#staff-plan-delete-confirm") |> render_submit()
+
+    assert has_element?(view, "#staff-plan-delete-confirm [role=alert]", "есть записи")
+    assert has_element?(view, booked_cell <> ".work-schedule-shift")
   end
 
   test "own scope restricts the schedule and enforces separate write permission" do

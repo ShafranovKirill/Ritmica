@@ -19,32 +19,71 @@ function displayPhone(text) {
   return result;
 }
 
+function replaceWithPhoneDisplay(field, display) {
+  if (field.value === display) return;
+  // Count digits from the right so inserting punctuation never jumps past unedited digits.
+  const right = field.value.slice(field.selectionStart ?? field.value.length).replace(/\D/g, "").length;
+  field.value = display;
+  if (document.activeElement === field) {
+    let pos = display.length;
+    let remaining = right;
+    while (remaining && pos > 0) {
+      if (/\d/.test(display[--pos])) remaining--;
+    }
+    field.setSelectionRange(pos, pos);
+  }
+}
+
 export function preparePhone(field) {
   if (!field.matches?.('input[type="tel"]')) return;
-  const display = displayPhone(field.value);
-  if (field.value !== display) {
-    // Count digits from the right so inserting punctuation never jumps past unedited digits.
-    const right = field.value.slice(field.selectionStart ?? field.value.length).replace(/\D/g, "").length;
-    field.value = display;
-    if (document.activeElement === field) {
-      let pos = display.length;
-      let remaining = right;
-      while (remaining && pos > 0) {
-        if (/\d/.test(display[--pos])) remaining--;
-      }
-      field.setSelectionRange(pos, pos);
-    }
-  }
+  replaceWithPhoneDisplay(field, displayPhone(field.value));
   const empty = !phoneValue(field.value);
   field.setCustomValidity(empty && field.required
     ? (document.documentElement.lang === "en" ? "Enter a phone number." : "Введите номер телефона.")
     : "");
 }
 
+const phoneSearch = 'input[type="search"][data-phone-search]';
+const phoneSearchValues = new WeakMap();
+
+function preparePhoneSearch(field) {
+  const previous = phoneSearchValues.get(field);
+  const text = field.value;
+  if (text === previous?.display) return;
+  const appended = previous && text.startsWith(previous.display);
+  const original = appended ? previous.original + text.slice(previous.display.length) : text;
+  if (!/^\+?[\d\s().-]*$/.test(text)) {
+    // A numeric email address can look like a phone number until the user types a letter or @.
+    if (appended) replaceWithPhoneDisplay(field, original);
+    phoneSearchValues.delete(field);
+    return;
+  }
+
+  const compact = text.replace(/[\s().-]/g, "");
+  const markedPrefix = text.match(/^(?:[78][\s(.-]+|\+7)/);
+  const national = markedPrefix ? "+7" + compact.slice(markedPrefix[0][0] === "+" ? 2 : 1) : compact;
+  const hasFullNumber = /^[78]\d{10}$/.test(compact) ||
+    /^[0-69]\d{9}$/.test(compact);
+
+  if (!hasFullNumber && !(markedPrefix && /^\+7\d{1,10}$/.test(national))) {
+    if (appended) phoneSearchValues.set(field, {display: text, original});
+    else phoneSearchValues.delete(field);
+    return;
+  }
+
+  const display = displayPhone(national);
+  phoneSearchValues.set(field, {display, original});
+  replaceWithPhoneDisplay(field, display);
+}
+
 export function installPhoneFields() {
   document.querySelectorAll('input[type="tel"]').forEach(preparePhone);
   document.addEventListener("input", event => {
     const field = event.target;
+    if (field.matches?.(phoneSearch)) {
+      if (!event.isComposing) preparePhoneSearch(field);
+      return;
+    }
     if (!field.matches?.('input[type="tel"]')) return;
     if (event.inputType === "insertText") {
       // A typed country code can replace the initial +7. Also accept the national trunk prefix.
@@ -54,11 +93,15 @@ export function installPhoneFields() {
     }
     preparePhone(field);
   }, true);
-  document.addEventListener("change", event => preparePhone(event.target), true);
+  document.addEventListener("change", event => {
+    if (event.target.matches?.(phoneSearch)) preparePhoneSearch(event.target);
+    else preparePhone(event.target);
+  }, true);
 
   document.addEventListener("beforeinput", event => {
     const field = event.target;
-    if (!field.matches?.('input[type="tel"]') || field.selectionStart !== field.selectionEnd) return;
+    const formattedSearch = field.matches?.(phoneSearch) && field.value === phoneSearchValues.get(field)?.display;
+    if ((!field.matches?.('input[type="tel"]') && !formattedSearch) || field.selectionStart !== field.selectionEnd) return;
     let start = field.selectionStart;
     let end = start;
     if (event.inputType === "deleteContentBackward" && start > 0 && /[() -]/.test(field.value[start - 1])) {

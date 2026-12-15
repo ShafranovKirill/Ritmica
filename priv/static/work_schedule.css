@@ -122,10 +122,6 @@
 }
 .work-schedule-pro tbody th {position:relative; padding:.45rem .55rem; white-space:normal; overflow-wrap:anywhere}
 .work-schedule-pro tbody th .staff-person-label {justify-content:start}
-.work-schedule-pro tbody th:has(.schedule-staff-actions-toggle) {padding-inline-end:2.55rem}
-.work-schedule-pro tbody th .schedule-staff-actions-toggle {position:absolute; inset:.45rem .45rem auto auto; min-height:1.75rem; min-width:1.75rem; padding:.1rem}
-.schedule-staff-actions-symbol {font-size:1.25rem; line-height:1; font-weight:700}
-.schedule-staff-actions {margin:.3rem 0}
 .work-schedule-pro .work-schedule-person-total, .work-schedule-pro .work-schedule-total-heading {
   position:sticky; left:var(--schedule-person-width); width:var(--schedule-total-width)!important; min-width:var(--schedule-total-width)!important;
   white-space:normal; background:var(--surface); box-shadow:1px 0 var(--border); z-index:1;
@@ -170,9 +166,7 @@
 .schedule-actual-day .schedule-day-booking {justify-content:center; min-height:1.65rem; padding:.15rem .25rem; font-size:.73rem; white-space:nowrap}
 @media (max-width:760px) {
   .work-schedule-pro {--schedule-person-width:7rem; --schedule-total-width:3.75rem}
-  .work-schedule-pro tbody th:has(.schedule-staff-actions-toggle) {padding-inline-end:.55rem}
   .work-schedule-pro tbody th .staff-avatar {display:none}
-  .work-schedule-pro tbody th .schedule-staff-actions-toggle {position:static; margin-top:.3rem}
   .schedule-controls-pro[data-compact] {grid-template-columns:1fr auto}
   .schedule-controls-pro[data-compact] .schedule-mode {grid-row:2; justify-self:start}
   .schedule-controls-pro[data-compact] .schedule-filter-toggle {grid-row:2; grid-column:2}
