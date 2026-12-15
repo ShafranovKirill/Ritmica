@@ -42,10 +42,16 @@ body:has(dialog:modal) .journal-calendar .ec-pointer { display:none; }
 }
 .journal-grid-entry {
   display:flex; flex-direction:column; min-width:0; height:100%; overflow:hidden; color:var(--ink);
+  container:journal-grid-entry / size;
   border-radius:.5rem / calc(.5rem - var(--journal-card-inset));
   box-shadow:0 0 0 .5px color-mix(in srgb, var(--border) 65%, transparent);
 }
 .journal-grid-entry .journal-event-title { padding:2px 5px; font-size:.8rem; line-height:1.2; overflow:hidden; overflow-wrap:anywhere; }
+@container journal-grid-entry (max-height:35px) {
+  .journal-grid-entry .journal-event-title {
+    padding-block:0; font-size:.75rem; line-height:.8rem; white-space:nowrap; text-overflow:ellipsis;
+  }
+}
 .journal-card-header {
   display:flex; align-items:center; justify-content:space-between; flex:none; gap:2px;
   min-width:0; padding:0 2px 0 5px; background:color-mix(in srgb, var(--entry-color) 32%, var(--surface)); color:var(--ink);
