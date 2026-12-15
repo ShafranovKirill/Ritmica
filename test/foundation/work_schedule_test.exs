@@ -870,6 +870,53 @@ defmodule Ritmica.WorkScheduleTest do
     end
   end
 
+  test "fact compacts shift times while keeping exact and split intervals available" do
+    s = managed_studio("schedule-actual-shift-summary")
+    whole = performer(s, "Whole shift")
+    fractional = performer(s, "Fractional shift")
+    split = performer(s, "Split shift")
+    day = s.day
+
+    shift(s, whole, %{starts_at: ~T[09:00:00], ends_at: ~T[18:00:00]})
+    shift(s, fractional, %{starts_at: ~T[09:15:00], ends_at: ~T[18:00:00]})
+    shift(s, split, %{starts_at: ~T[10:00:00], ends_at: ~T[17:30:00]})
+    rule(s, split, %{kind: :break, day: day, starts_at: ~T[12:30:00], ends_at: ~T[13:15:00]})
+
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule"
+    {:ok, view, _} = live(staff_conn(s.owner), "#{path}?date=#{day}&view=month&mode=actual")
+    summary = fn person -> "#schedule-actual-#{person.id}-#{day} .schedule-actual-shift" end
+    visible_line = " .schedule-actual-shift-line[aria-hidden=true]"
+
+    assert has_element?(view, summary.(whole) <> visible_line, "09–18 · 9 ч.")
+
+    assert has_element?(
+             view,
+             summary.(whole) <> "[title='09:00–18:00 · 9 ч.'] > .work-sr-only",
+             "09:00–18:00 · 9 ч."
+           )
+
+    assert has_element?(view, summary.(fractional) <> visible_line, "09:15–18:00")
+
+    assert has_element?(
+             view,
+             summary.(fractional) <> " .schedule-actual-shift-duration",
+             "8 ч. 45 мин."
+           )
+
+    assert has_element?(view, summary.(split) <> visible_line, "10:00–12:30")
+
+    assert has_element?(
+             view,
+             summary.(split) <> visible_line <> " + .schedule-actual-shift-line",
+             "13:15–17:30"
+           )
+
+    assert has_element?(
+             view,
+             summary.(split) <> "[title='10:00–12:30, 13:15–17:30 · 6 ч. 45 мин.']"
+           )
+  end
+
   test "one month, today and day editing use the selected branch and keep the schedule open" do
     studio = studio("schedule-grid-editor")
     person = performer(studio, "Сотрудник")

@@ -793,10 +793,8 @@ defmodule RitmicaWeb.WorkScheduleLive do
 
     ~H"""
     <div class="schedule-actual-day" id={"schedule-actual-#{@person.id}-#{@day}"}>
-      <div :if={@cell.intervals != []} class="schedule-actual-shift">
-        <span :for={interval <- @cell.intervals}>{interval_label(interval, @data.branch)}</span>
-        <small>{human_minutes(@cell.minutes)}</small>
-      </div>
+      <.actual_shift :if={@cell.intervals != []} intervals={@cell.intervals}
+        minutes={@cell.minutes} branch={@data.branch} />
       <span :if={@fact.outside} class="schedule-actual-note">{gettext("Вне графика")}</span>
       <%= for {kind, interval, entry} <- @segments do %>
         <% label = interval_label(interval, @data.branch) %>
@@ -823,6 +821,41 @@ defmodule RitmicaWeb.WorkScheduleLive do
         aria-label={gettext("Новая запись · %{name}, %{day}", name: @person.name, day: @day)}>+ {gettext("Запись")}</.link>
       <span :if={!@bookable? && @segments == []}
         class="schedule-plan-empty-label">—</span>
+    </div>
+    """
+  end
+
+  attr(:intervals, :list, required: true)
+  attr(:minutes, :integer, required: true)
+  attr(:branch, :map, required: true)
+
+  defp actual_shift(assigns) do
+    labels = Enum.map(assigns.intervals, &interval_label(&1, assigns.branch))
+    duration = human_minutes(assigns.minutes)
+
+    {lines, compact?} =
+      case labels do
+        [<<from::binary-size(2), ":00–", to::binary-size(2), ":00">>] ->
+          {[from <> "–" <> to], rem(assigns.minutes, 60) == 0}
+
+        _ ->
+          {labels, false}
+      end
+
+    assigns =
+      assign(assigns,
+        lines: lines,
+        compact?: compact?,
+        duration: duration,
+        detail: Enum.join(labels, ", ") <> " · " <> duration
+      )
+
+    ~H"""
+    <div class="schedule-actual-shift" title={@detail}>
+      <span class="work-sr-only">{@detail}</span>
+      <span :for={line <- @lines} class="schedule-actual-shift-line" aria-hidden="true">
+        {line}<span :if={length(@lines) == 1} class={unless @compact?, do: "schedule-actual-shift-duration"}> · {@duration}</span>
+      </span>
     </div>
     """
   end

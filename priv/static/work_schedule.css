@@ -140,15 +140,24 @@
 .schedule-exception-link {display:inline-block; padding:.12rem; font-size:.7rem}
 .schedule-actual-day {display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:.25rem; padding:.3rem; font-size:.72rem}
 .work-schedule-table-wrap[data-mode=actual] td {vertical-align:top}
-.schedule-actual-shift {display:flex; align-items:baseline; gap:.25rem; flex-wrap:wrap; color:var(--muted); font-variant-numeric:tabular-nums}
-.schedule-actual-shift small {font-size:inherit}
+.schedule-actual-shift {
+  display:grid; justify-items:center; container:actual-shift / inline-size;
+  color:var(--muted); font-variant-numeric:tabular-nums; line-height:1.15;
+}
+.schedule-actual-shift-line {white-space:nowrap}
+.schedule-actual-shift-duration {display:none}
+@container actual-shift (min-width:9.5rem) {
+  .schedule-actual-shift-duration {display:inline}
+}
 .schedule-actual-day :is(.schedule-actual-interval,.schedule-day-booking) {
   display:grid; align-content:center; width:100%; min-width:0; min-height:2.45rem; box-sizing:border-box;
   padding:.2rem; border:1px solid var(--border); border-radius:.4rem;
   box-shadow:none; font:inherit; font-variant-numeric:tabular-nums; line-height:1.15; white-space:nowrap;
 }
 .schedule-actual-interval[data-kind=booked], .schedule-legend [data-kind=booked] {background:var(--hover); color:var(--ink)}
-.schedule-actual-interval[data-kind=booked] {justify-items:center; font-weight:650}
+.schedule-actual-day .schedule-actual-interval[data-kind=booked] {
+  justify-items:center; gap:0; height:auto; min-height:2.1rem; padding-block:.12rem; font-weight:650;
+}
 .schedule-actual-day .schedule-activity-trigger:is(:hover,[aria-expanded=true]) {border-color:var(--focus)}
 .schedule-activity-details {
   position:fixed; inset:auto; margin:0; width:min(18rem,calc(100vw - 1rem)); overflow:visible; padding:0;
@@ -189,16 +198,19 @@
   background:repeating-linear-gradient(135deg, var(--background) 0 4px, var(--hover) 4px 5px); color:var(--muted)
 }
 .schedule-actual-interval[data-kind=free], .schedule-actual-day .schedule-day-booking {justify-items:center; text-align:center}
-.schedule-actual-interval[data-kind=free] strong {text-transform:uppercase; font-weight:650; font-size:.65rem; color:var(--muted)}
+.schedule-actual-interval[data-kind=free] strong {
+  text-transform:uppercase; font-weight:650; font-size:.65rem; color:var(--muted);
+  letter-spacing:.13em; margin-inline-end:-.13em;
+}
 .schedule-actual-day :is(.schedule-free-booking,.schedule-day-booking):hover {border-color:var(--focus)}
 .schedule-actual-day :is(.schedule-free-booking,.schedule-day-booking):focus-visible {outline:2px solid var(--focus); outline-offset:-2px}
 @media (hover:hover) and (pointer:fine) {
-  .schedule-actual-day .schedule-day-booking {opacity:0; pointer-events:none}
+  .schedule-actual-day .schedule-day-booking {min-height:1.3rem; padding-block:.1rem; opacity:0; pointer-events:none}
   td:hover .schedule-actual-day .schedule-day-booking,
   .schedule-actual-day:focus-within .schedule-day-booking {opacity:1; pointer-events:auto}
 }
 @media (any-pointer:coarse) {
-  .schedule-actual-day .schedule-day-booking {opacity:1; pointer-events:auto}
+  .schedule-actual-day .schedule-day-booking {min-height:2.45rem; opacity:1; pointer-events:auto}
 }
 .schedule-entry-form, .schedule-entry-card {display:grid; align-content:start; gap:.7rem; min-width:0}
 .schedule-entry-form .work-card {padding:1rem}
