@@ -101,6 +101,11 @@ defmodule RitmicaWeb.WorkScheduleLive do
         data = socket.assigns.data
         {socket, params} = schedule_filter_input(socket, data, params)
 
+        params =
+          if data.mode == :actual,
+            do: Map.replace(params, "sort", filters(params).sort),
+            else: Map.delete(params, "sort")
+
         values =
           data.query
           |> Map.drop(~w(staff position specialization search))
@@ -123,20 +128,6 @@ defmodule RitmicaWeb.WorkScheduleLive do
       {:noreply, refresh(socket)}
     end
   end
-
-  def handle_event(
-        "actual_sort",
-        %{"sort" => sort},
-        %{assigns: %{data: %{mode: :actual} = data}} = socket
-      ) do
-    sort = if sort in ["busy", "free"], do: sort
-
-    if authorized?(socket),
-      do: {:noreply, filter_patch(socket, data, Map.put(data.query, "sort", sort))},
-      else: {:noreply, redirect(socket, to: "/admin/sign-in")}
-  end
-
-  def handle_event("actual_sort", _, socket), do: {:noreply, socket}
 
   defp schedule_filter_input(socket, data, params) do
     if data.pro? do
@@ -938,10 +929,10 @@ defmodule RitmicaWeb.WorkScheduleLive do
           aria-current={if @data.filters.activity == value, do: "true"}
           class={["work-button", @data.filters.activity == value && "is-current"]}>{label}</.link>
       </div>
-      <RitmicaWeb.FilterBar.form id="schedule-sort" phx-change="actual_sort" phx-submit="actual_sort">
+      <div class="schedule-sort">
         <RitmicaWeb.FilterBar.select id="schedule-filter-sort" name="sort" label={gettext("Сортировка")}
           value={@data.filters.sort} options={[{gettext("По имени"), ""}, {gettext("По занятому времени"), "busy"}, {gettext("По свободному времени"), "free"}]} />
-      </RitmicaWeb.FilterBar.form>
+      </div>
     </div>
     """
   end
@@ -964,6 +955,65 @@ defmodule RitmicaWeb.WorkScheduleLive do
               <.link :if={@data.journal_return} navigate={@data.journal_return} class="work-button work-outline">{gettext("Вернуться в журнал")}</.link>
               <div id="schedule-controls" class={["schedule-controls", @data.pro? && "schedule-controls-pro", @data.pro? && "schedule-controls-plan"]} phx-hook="ScheduleControls">
                 <.mode_switch :if={@data.pro?} data={@data} />
+                <RitmicaWeb.FilterBar.form id="schedule-filters" phx-change="filter" phx-submit="filter" class="work-schedule-filter-form">
+                  <% search_label = if @data.contact_search?, do: gettext("Имя, телефон или email"), else: gettext("Поиск по имени") %>
+                  <AdminFields.field :if={@data.pro?} id="schedule-search" name="search" label={search_label}
+                    type="search" value={@data.filters.search} phx-debounce="300" maxlength="160"
+                    autocomplete="off" placeholder={search_label}
+                    data-search-placeholder={search_label} data-search-short-placeholder={gettext("Поиск")}
+                    data-phone-search={if @data.contact_search?, do: "true"} />
+                  <SaladUI.Button.button type="button" id="schedule-filter-toggle" variant="outline"
+                    class={["work-button work-outline schedule-filter-toggle", active_filters?(@data) && "has-filters"]}
+                    aria-label={gettext("Фильтры")} aria-controls="schedule-filter-panel" {%{popovertarget: "schedule-filter-panel"}}>
+                    <svg :if={@data.pro?} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M3 4h18l-7 8v6l-4 2v-8z" />
+                    </svg>
+                    <svg :if={!@data.pro?} width="18" height="18" aria-hidden="true"><use href="/work-assets/vendor/lucide.svg#settings-2" /></svg>
+                    <span :if={@data.pro?}>{gettext("Фильтры")}</span>
+                  </SaladUI.Button.button>
+                  <div id="schedule-filter-panel" class="schedule-filter-panel" phx-mounted={Phoenix.LiveView.JS.ignore_attributes("popover")}>
+                    <div class="schedule-filter-fields">
+                      <div class="work-field">
+                        <label for="schedule-staff-trigger">{gettext("Сотрудники")}</label>
+                        <SaladUI.Button.button id="schedule-staff-trigger" type="button" variant="outline" class="work-filter-period-trigger"
+                          {%{popovertarget: "schedule-staff-list"}} aria-controls="schedule-staff-list">
+                          <span>{staff_selection(@data)}</span>
+                          <svg width="15" height="15" aria-hidden="true"><use href="/work-assets/vendor/lucide.svg#chevron-down" /></svg>
+                        </SaladUI.Button.button>
+                        <div id="schedule-staff-list" popover="auto" class="work-schedule-people" role="group" aria-label={gettext("Сотрудники")}>
+                          <.link :if={@data.pro? && @data.all_performers != []}
+                            patch={path(@data, Map.delete(@data.query, "staff"))}
+                            class="work-button work-outline schedule-all-staff"
+                            aria-current={if @data.filters.staff == [], do: "true"}>
+                            {gettext("Все сотрудники")}
+                          </.link>
+                          <SaladUI.Label.label :for={person <- @data.all_performers}>
+                            <RitmicaWeb.WorkplaceControls.checkbox name="staff[]" value={person.id} checked={to_string(person.id) in @data.filters.staff} />
+                            <RitmicaWeb.StaffAvatar.avatar name={person.name} photo={person.thumbnail_data} />{person.name}
+                          </SaladUI.Label.label>
+                          <p :if={@data.all_performers == []}>{gettext("Нет сотрудников")}</p>
+                        </div>
+                      </div>
+                      <RitmicaWeb.FilterBar.select id="schedule-filter-position" name="position" label={gettext("Должность")}
+                        value={@data.filters.position} options={[{if(@data.pro?, do: gettext("Все должности"), else: gettext("Все")), ""} | Enum.map(unique_values(@data.all_performers, :position), &{&1, &1})]} />
+                      <% specializations = unique_values(@data.all_performers, :specialization) %>
+                      <RitmicaWeb.FilterBar.select :if={!@data.pro? && (specializations != [] || @data.filters.specialization != "")} id="schedule-filter-specialization" name="specialization" label={gettext("Специализация")}
+                        value={@data.filters.specialization} options={[{gettext("Все"), ""} | Enum.map(specializations, &{&1, &1})]} />
+                      <SaladUI.Button.button :if={@data.pro? && active_filters?(@data)} type="button" variant="outline"
+                        phx-click="reset_schedule_filters" class="work-button work-outline schedule-reset"
+                        aria-label={gettext("Сбросить")} data-tooltip={gettext("Сбросить")}>
+                        <RitmicaWeb.JournalComponents.journal_icon name="x" />
+                      </SaladUI.Button.button>
+                      <.link :if={!@data.pro? && active_filters?(@data)} patch={path(@data, Map.take(@data.query, ~w(mode view date month)))}
+                        class="work-button work-outline schedule-reset" aria-label={gettext("Сбросить")} data-tooltip={gettext("Сбросить")}>
+                        <RitmicaWeb.JournalComponents.journal_icon name="x" />
+                      </.link>
+                    </div>
+                    <.availability_switch :if={compact_plan?(@data)} data={@data} />
+                    <.actual_filters :if={@data.mode == :actual} data={@data} />
+                  </div>
+                </RitmicaWeb.FilterBar.form>
                 <div id="schedule-period" class="work-schedule-toolbar">
                   <.period_switch :if={@data.pro?} data={@data} />
                   <.link :if={@data.pro?} patch={path(@data, selected_query(@data, @data.today))}
@@ -973,57 +1023,6 @@ defmodule RitmicaWeb.WorkScheduleLive do
                   <.link patch={period_path(@data, 1)} class="schedule-period-arrow" aria-label={if(@data.view == "week", do: gettext("Следующая неделя"), else: gettext("Следующий месяц"))}>›</.link>
                   <.period_switch :if={!@data.pro?} data={@data} />
                 </div>
-                <SaladUI.Button.button type="button" id="schedule-filter-toggle" variant="outline"
-                  class={["work-button work-outline schedule-filter-toggle", active_filters?(@data) && "has-filters"]}
-                  aria-label={gettext("Фильтры")} aria-controls="schedule-filter-panel" {%{popovertarget: "schedule-filter-panel"}}>
-                  <svg width="18" height="18" aria-hidden="true"><use href="/work-assets/vendor/lucide.svg#settings-2" /></svg>
-                </SaladUI.Button.button>
-                <div id="schedule-filter-panel" class="schedule-filter-panel" phx-mounted={Phoenix.LiveView.JS.ignore_attributes("popover")}>
-                  <RitmicaWeb.FilterBar.form id="schedule-filters" phx-change="filter" phx-submit="filter" class="work-schedule-filter-form">
-                    <% search_label = if @data.contact_search?, do: gettext("Имя, телефон или email"), else: gettext("Поиск по имени") %>
-                    <AdminFields.field :if={@data.pro?} id="schedule-search" name="search" label={search_label}
-                      type="search" value={@data.filters.search} phx-debounce="300" maxlength="160"
-                      autocomplete="off" placeholder={search_label}
-                      data-phone-search={if @data.contact_search?, do: "true"} />
-                    <div class="work-field">
-                      <label for="schedule-staff-trigger">{gettext("Сотрудники")}</label>
-                      <SaladUI.Button.button id="schedule-staff-trigger" type="button" variant="outline" class="work-filter-period-trigger"
-                        {%{popovertarget: "schedule-staff-list"}} aria-controls="schedule-staff-list">
-                        <span>{staff_selection(@data)}</span>
-                        <svg width="15" height="15" aria-hidden="true"><use href="/work-assets/vendor/lucide.svg#chevron-down" /></svg>
-                      </SaladUI.Button.button>
-                      <div id="schedule-staff-list" popover="auto" class="work-schedule-people" role="group" aria-label={gettext("Сотрудники")}>
-                        <.link :if={@data.pro? && @data.all_performers != []}
-                          patch={path(@data, Map.delete(@data.query, "staff"))}
-                          class="work-button work-outline schedule-all-staff"
-                          aria-current={if @data.filters.staff == [], do: "true"}>
-                          {gettext("Все сотрудники")}
-                        </.link>
-                        <SaladUI.Label.label :for={person <- @data.all_performers}>
-                          <RitmicaWeb.WorkplaceControls.checkbox name="staff[]" value={person.id} checked={to_string(person.id) in @data.filters.staff} />
-                          <RitmicaWeb.StaffAvatar.avatar name={person.name} photo={person.thumbnail_data} />{person.name}
-                        </SaladUI.Label.label>
-                        <p :if={@data.all_performers == []}>{gettext("Нет сотрудников")}</p>
-                      </div>
-                    </div>
-                    <RitmicaWeb.FilterBar.select id="schedule-filter-position" name="position" label={gettext("Должность")}
-                      value={@data.filters.position} options={[{if(@data.pro?, do: gettext("Все должности"), else: gettext("Все")), ""} | Enum.map(unique_values(@data.all_performers, :position), &{&1, &1})]} />
-                    <% specializations = unique_values(@data.all_performers, :specialization) %>
-                    <RitmicaWeb.FilterBar.select :if={!@data.pro? && (specializations != [] || @data.filters.specialization != "")} id="schedule-filter-specialization" name="specialization" label={gettext("Специализация")}
-                      value={@data.filters.specialization} options={[{gettext("Все"), ""} | Enum.map(specializations, &{&1, &1})]} />
-                    <SaladUI.Button.button :if={@data.pro? && active_filters?(@data)} type="button" variant="outline"
-                      phx-click="reset_schedule_filters" class="work-button work-outline schedule-reset"
-                      aria-label={gettext("Сбросить")} data-tooltip={gettext("Сбросить")}>
-                      <RitmicaWeb.JournalComponents.journal_icon name="x" />
-                    </SaladUI.Button.button>
-                    <.link :if={!@data.pro? && active_filters?(@data)} patch={path(@data, Map.take(@data.query, ~w(mode view date month)))}
-                      class="work-button work-outline schedule-reset" aria-label={gettext("Сбросить")} data-tooltip={gettext("Сбросить")}>
-                      <RitmicaWeb.JournalComponents.journal_icon name="x" />
-                    </.link>
-                  </RitmicaWeb.FilterBar.form>
-                </div>
-                <.availability_switch :if={compact_plan?(@data)} data={@data} />
-                <.actual_filters :if={@data.mode == :actual} data={@data} />
               </div>
               <.schedule_legend :if={@data.pro?} mode={@data.mode} />
               <RitmicaWeb.WorkplaceControls.toast :if={@notice && @data.mode == :actual} id="work-schedule-entry-saved" kind="success">

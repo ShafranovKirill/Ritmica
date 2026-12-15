@@ -129,6 +129,27 @@ defmodule Ritmica.WorkScheduleTest do
     assert assert_patch(week) =~ "month=#{Date.add(studio.day, 7) |> Calendar.strftime("%Y-%m")}"
   end
 
+  test "the master schedule retains its filter panel and period controls" do
+    s = studio("master-schedule-filters", :master)
+    trainer = performer(s)
+    shift(s, trainer)
+
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule?date=#{s.day}"
+    {:ok, view, _} = live(staff_conn(s.owner), path)
+
+    assert has_element?(view, "#schedule-period a[aria-label='Следующий месяц']")
+
+    assert has_element?(
+             view,
+             "#schedule-filter-toggle[aria-label='Фильтры'] use[href$='#settings-2']"
+           )
+
+    assert has_element?(view, "#schedule-filter-panel #schedule-staff-trigger")
+    assert has_element?(view, "#schedule-filter-panel #schedule-filter-position button")
+    refute has_element?(view, "#schedule-search")
+    refute has_element?(view, ".schedule-mode")
+  end
+
   test "plan marks weekly shifts, date overrides and days off and filters visible people" do
     s = studio("work-schedule-plan")
     employee = performer(s, "Анна Орлова")
@@ -365,15 +386,35 @@ defmodule Ritmica.WorkScheduleTest do
       "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule?date=#{s.day}&view=week"
 
     {:ok, view, _} = live(staff_conn(s.owner), url)
+
+    assert has_element?(
+             view,
+             "#schedule-filter-toggle[popovertarget='schedule-filter-panel']",
+             "Фильтры"
+           )
+
+    assert has_element?(view, "#schedule-filters .work-filter-row > .work-field #schedule-search")
+    refute has_element?(view, "#schedule-filter-panel #schedule-search")
+    assert has_element?(view, "#schedule-filter-panel #schedule-staff-trigger")
+    assert has_element?(view, "#schedule-filter-panel #schedule-filter-position button")
+    assert has_element?(view, "#schedule-filter-panel .schedule-availability", "С графиком")
+
     view |> form("#schedule-filters", %{"search" => "Анна"}) |> render_change()
     view |> element(".schedule-mode a", "Факт") |> render_click()
     query = assert_patch(view) |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
     assert %{"date" => to_string(s.day), "view" => "week", "mode" => "actual"} == query
     assert has_element?(view, "#schedule-search[value='Анна']")
+    assert has_element?(view, "#schedule-filter-panel .schedule-activity-controls", "Свободно")
+    assert has_element?(view, "#schedule-filter-panel #schedule-filter-sort button")
     refute has_element?(view, "tbody th", free.name)
 
+    view |> form("#schedule-filters", %{"sort" => "free", "search" => "Анна"}) |> render_change()
+    assert assert_patch(view) =~ "sort=free"
+    assert has_element?(view, "#schedule-search[value='Анна']")
+
     view |> element("#schedule-filters button[aria-label='Сбросить']") |> render_click()
-    view |> form("#schedule-sort", %{"sort" => "free"}) |> render_change()
+    refute assert_patch(view) =~ "sort="
+    view |> form("#schedule-filters", %{"sort" => "free"}) |> render_change()
     assert assert_patch(view) =~ "sort=free"
     assert has_element?(view, "tbody tr:first-child th", free.name)
 
