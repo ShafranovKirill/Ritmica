@@ -121,6 +121,7 @@ defmodule RitmicaWeb.ScheduleDrawer do
       <% editing? = @params["record_edit"] == "1" && SessionCard.editable?(@data) %>
       <% focus = Map.take(@params, ["record_focus"]) %>
       <% from_schedule? = is_binary(@params["series"]) %>
+      <% edit_path = if SessionCard.editable?(@data), do: path(@base, @data.kind, id, Map.put(focus, "record_edit", "1")) %>
       <% edit_return = if @params["record_from_visit"],
         do: path(@base, :visit, @params["record_from_visit"], visit_context(@params)),
         else: path(@base, @data.kind, id, focus) %>
@@ -147,28 +148,16 @@ defmodule RitmicaWeb.ScheduleDrawer do
           <dl class="schedule-overview schedule-overview--session">
             <div><dt>{gettext("Сотрудник")}</dt><dd>{details.trainer}</dd></div>
             <div :if={session.room}><dt>{gettext("Зал / кабинет")}</dt><dd>{session.room}</dd></div>
-            <div><dt>{gettext("Запись")}</dt><dd>{booking_mode_label(session.public_booking_mode)}</dd></div>
           </dl>
           <p :if={details.series.comment not in [nil, ""] && Ritmica.Permissions.available?(@data.org, :notes)} class="schedule-summary-note">{details.series.comment}</p>
-          <div :if={SessionCard.editable?(@data)} class="schedule-drawer-actions">
-            <.link id="schedule-edit-date" patch={path(@base, @data.kind, id, Map.put(focus, "record_edit", "1"))}
-              replace class="work-button work-outline">
-              <RitmicaWeb.JournalComponents.journal_icon name="pencil" />
-              {gettext("Редактировать")}
-            </.link>
-          </div>
         </header>
         <.live_component module={SessionCard} id={"schedule-session-#{id}"}
           revision={@params["operation"] || id} data={@data} actor={@actor} work_token={@work_token}
-          params={@params} browser={@browser} ip={@ip} drawer_base={@base} editing?={editing?} />
+          params={@params} browser={@browser} ip={@ip} drawer_base={@base} edit_path={edit_path} editing?={editing?} />
       </RitmicaWeb.WorkplaceControls.dialog>
     <% end %>
     """
   end
-
-  defp booking_mode_label(:hidden), do: gettext("Только сотрудники")
-  defp booking_mode_label(:phone), do: gettext("По телефону")
-  defp booking_mode_label(:online), do: gettext("Онлайн-запись")
 
   attr(:data, :map, required: true)
   attr(:record, :map, required: true)

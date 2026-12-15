@@ -5,7 +5,8 @@ defmodule RitmicaWeb.NewJournalEntry do
   import RitmicaWeb.AdminFields, only: [booking_price: 2, field: 1]
   alias Ritmica.Scheduling.{BookingEditor, BookingSeries, Journal}
   import RitmicaWeb.JournalEntryFields
-  alias Ritmica.{Bookings, Catalog, Customers, Scheduling, Workplace}
+  alias Ritmica.{Bookings, Catalog, Customers, Permissions, Scheduling, Workplace}
+  alias RitmicaWeb.CustomerPicker
 
   @impl true
   def update(assigns, socket) do
@@ -60,13 +61,16 @@ defmodule RitmicaWeb.NewJournalEntry do
         do: Map.put(form, "series_" <> target, form[target]),
         else: form
 
-    socket = assign(socket, form: form, error: nil, error_field: nil)
-    if target in ["phone", "email", "name"], do: lookup(socket, target), else: socket
+    socket = assign(socket, form: form, error: nil, error_field: nil, customer_errors: %{})
+
+    if target == "customer_query" || form["customer_query"] != old["customer_query"],
+      do: lookup(socket),
+      else: socket
   end
 
   defp dispatch("panel", %{"panel" => panel}, socket) when panel in @panels do
     socket
-    |> assign(panel: panel, matches: [], searching: false)
+    |> assign(panel: panel)
     |> push_event("appointment:panel", %{panel: panel})
   end
 
@@ -86,15 +90,16 @@ defmodule RitmicaWeb.NewJournalEntry do
   end
 
   defp dispatch("pick", %{"id" => id}, socket) do
-    case Enum.find(socket.assigns.matches, &(to_string(&1.id) == id)) do
+    case Enum.find(socket.assigns.matches || [], &(to_string(&1.id) == id)) do
       nil ->
         socket
 
       client ->
         socket
         |> assign(
-          matches: [],
-          searching: false,
+          matches: nil,
+          creating_customer?: false,
+          customer_errors: %{},
           consent: consent?(socket.assigns.context, client.id)
         )
         |> assign(
@@ -109,7 +114,41 @@ defmodule RitmicaWeb.NewJournalEntry do
     end
   end
 
-  defp dispatch("dismiss-search", _, socket), do: assign(socket, matches: [], searching: false)
+  defp dispatch("customer-create", _, %{assigns: %{matches: []} = a} = socket) do
+    query = a.form["customer_query"]
+
+    if can_create_customer?(a.context) && CustomerPicker.searchable?(query) do
+      socket
+      |> assign(
+        creating_customer?: true,
+        matches: nil,
+        customer_errors: %{},
+        error: nil,
+        error_field: nil
+      )
+      |> assign(form: Map.merge(a.form, CustomerPicker.prefill(query)))
+    else
+      socket
+    end
+  end
+
+  defp dispatch("customer-search-again", _, socket) do
+    form =
+      socket.assigns.form
+      |> Map.drop(~w(first_name last_name phone email))
+      |> Map.merge(%{"customer" => "", "customer_query" => "", "name" => ""})
+
+    assign(socket,
+      form: form,
+      creating_customer?: false,
+      focus_customer_search?: true,
+      matches: nil,
+      consent: false,
+      customer_errors: %{},
+      error: nil,
+      error_field: nil
+    )
+  end
 
   defp dispatch("add-category", _, socket) do
     %{context: ctx, form: f} = socket.assigns
@@ -209,7 +248,7 @@ defmodule RitmicaWeb.NewJournalEntry do
        )
        when is_map(attrs) and is_binary(key) do
     ctx = socket.assigns.context
-    form = Map.merge(socket.assigns.form, attrs)
+    form = Map.merge(socket.assigns.form, Map.delete(attrs, "customer_query"))
 
     form =
       if mode == "book" && !ctx.visit && !Map.has_key?(attrs, "duration") &&
@@ -239,6 +278,12 @@ defmodule RitmicaWeb.NewJournalEntry do
         send(self(), message)
         push_event(socket, "journal:entry-result", %{key: key, saved: true})
 
+      {:error, {:customer_fields, errors}} ->
+        field = Enum.find(~w(first_name phone email)a, &Map.has_key?(errors, &1))
+
+        assign(socket, form: form, creating_customer?: true, customer_errors: errors)
+        |> push_event("journal:entry-result", %{key: key, saved: false, field: field})
+
       {:error, reason} ->
         {error, field} = booking_error(reason, ctx.branch)
 
@@ -257,20 +302,20 @@ defmodule RitmicaWeb.NewJournalEntry do
 
   defp validate_customer(form) do
     cond do
-      form["customer"] not in [nil, ""] -> :ok
-      !customer_text?(form["name"]) -> {:error, :customer_name_required}
-      !customer_text?(form["phone"]) -> {:error, :customer_phone_required}
-      true -> :ok
+      form["customer"] not in [nil, ""] ->
+        :ok
+
+      Map.has_key?(form, "first_name") ||
+          (is_binary(form["name"]) && String.trim(form["name"]) != "") ->
+        :ok
+
+      true ->
+        {:error, :customer_required}
     end
   end
 
-  defp customer_text?(value), do: is_binary(value) and String.trim(value) != ""
-
-  defp booking_error(:customer_name_required, _),
-    do: {gettext("Выберите клиента или введите его имя."), "name"}
-
-  defp booking_error(:customer_phone_required, _),
-    do: {gettext("Введите телефон нового клиента."), "phone"}
+  defp booking_error(:customer_required, _),
+    do: {gettext("Выберите клиента или создайте нового."), "customer_query"}
 
   defp booking_error(:missing_visitor, branch),
     do: {error_message(:missing_visitor, branch), "visitor_name"}
@@ -378,19 +423,18 @@ defmodule RitmicaWeb.NewJournalEntry do
 
   defp customer_id(ctx, form, key) do
     if form["customer"] in [nil, ""] do
-      attrs = %{
-        "name" => form["name"],
-        "phone" => form["phone"],
-        "contact_email" => form["email"]
-      }
+      values =
+        if Map.has_key?(form, "first_name"),
+          do: CustomerPicker.normalize(form),
+          else: CustomerPicker.normalize(Map.put(form, "first_name", form["name"]))
 
       with {:ok, customer} <-
-             Customers.create(
+             CustomerPicker.create_customer(
                ctx.actor,
                ctx.organization.id,
                ctx.branch.id,
-               attrs,
-               key <> "-customer"
+               values,
+               key
              ),
            do: {:ok, customer.id}
     else
@@ -478,6 +522,7 @@ defmodule RitmicaWeb.NewJournalEntry do
         ),
       "service" => if(v, do: to_string(v.service_id), else: initial["service"]),
       "customer" => v && to_string(client.id),
+      "customer_query" => "",
       "name" => client[:name],
       "phone" => client[:phone],
       "email" => client[:email] || (v && verified_email(ctx, client.id)),
@@ -504,8 +549,10 @@ defmodule RitmicaWeb.NewJournalEntry do
       panel: "services",
       revision: v && v.revision,
       pins: [],
-      searching: false,
-      matches: [],
+      creating_customer?: false,
+      focus_customer_search?: false,
+      customer_errors: %{},
+      matches: nil,
       deleting: false,
       consent: v && consent?(ctx, client.id),
       history:
@@ -530,26 +577,23 @@ defmodule RitmicaWeb.NewJournalEntry do
     if Enum.any?(people, &(to_string(&1.id) == id)), do: id, else: default_id(people)
   end
 
-  defp lookup(socket, target) do
+  defp lookup(socket) do
     %{context: ctx, form: form} = socket.assigns
-    text = String.trim(form[target] || "")
-    kind = %{"name" => :name, "phone" => :phone_prefix, "email" => :email}[target]
-    allowed = kind == :name || contact_access?(ctx.organization)
+    query = form["customer_query"] || ""
 
-    matches =
-      if allowed && String.length(text) >= 2 do
-        case Customers.search(ctx.actor, ctx.organization.id, ctx.branch.id, {kind, text}, 8) do
-          {:ok, page} -> page.rows
-          _ -> []
+    {matches, error} =
+      if CustomerPicker.searchable?(query) do
+        case CustomerPicker.search(ctx.actor, ctx.organization.id, ctx.branch.id, query) do
+          {:ok, matches} -> {matches, nil}
+          {:error, _} -> {nil, gettext("Поиск по этим данным недоступен.")}
         end
       else
-        []
+        {nil, nil}
       end
 
     socket
-    |> put_form("customer", "")
-    |> assign(matches: matches, searching: allowed && String.length(text) >= 2, consent: false)
-    |> push_event("appointment:searched", %{field: target, value: form[target] || ""})
+    |> assign(matches: matches, error: error, error_field: error && "customer_query")
+    |> push_event("appointment:searched", %{field: "customer_query", value: query})
   end
 
   defp verified_email(ctx, id) do
@@ -746,7 +790,7 @@ defmodule RitmicaWeb.NewJournalEntry do
     |> Enum.sort_by(& &1.name)
   end
 
-  defp contact_access?(org), do: org.role == :owner || org.view_contacts
+  defp can_create_customer?(ctx), do: Permissions.available?(ctx.organization, :create_customer)
 
   defp execute("break", form, ctx, key) do
     with {:ok, day} <- date(form["day"]),

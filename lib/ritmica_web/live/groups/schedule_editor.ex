@@ -6,8 +6,9 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1, options: 1]
   import RitmicaWeb.GroupsLive.Workspace, only: [creation: 4, error_text: 2, trainers: 2]
 
-  alias Ritmica.{Customers, Organizations, Permissions, Workplace}
-  alias RitmicaWeb.GroupsLive
+  alias Ritmica.{Customers, Organizations, Permissions, Repo, Workplace}
+  alias Ritmica.Customers.Phone
+  alias RitmicaWeb.{CustomerPicker, GroupsLive}
   alias Ritmica.Scheduling.{Calendar, Groups}
 
   @weekdays ~w(Пн Вт Ср Чт Пт Сб Вс)
@@ -36,8 +37,12 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
          weekdays: Enum.with_index(@weekdays, 1),
          weekday: weekday,
          repeat?: draft["first"] != draft["last"],
-         matches: [],
+         matches: nil,
          customers: customers,
+         new_customer: nil,
+         new_customers: [],
+         customer_errors: %{},
+         customer_search_error: nil,
          booking_search: false,
          error: nil,
          conflict_dates: [],
@@ -209,8 +214,10 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
         if customer_access?(org) do
           command(event, params, socket)
         else
-          selected? = socket.assigns.customers != []
-          socket = assign(socket, customers: [], matches: [])
+          selected? = customer_count(socket.assigns) > 0
+
+          socket =
+            assign(socket, customers: [], new_customer: nil, new_customers: [], matches: nil)
 
           if selected? && event == "save",
             do:
@@ -226,8 +233,10 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
         {:noreply,
          assign(socket,
            catalog: nil,
-           matches: [],
+           matches: nil,
            customers: [],
+           new_customer: nil,
+           new_customers: [],
            error: gettext("Доступ к расписанию изменился. Откройте страницу заново.")
          )}
     end
@@ -248,10 +257,14 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
   defp editor_access?(org, a), do: GroupsLive.can_schedule?(org, Map.get(a, :kind, :group))
 
   defp command("input", params, socket) do
-    socket = update_draft(socket, params)
+    previous_query = socket.assigns.draft["customer_query"]
+    socket = update_draft(socket, params, search?: true)
 
     socket =
-      if params["_target"] == ["customer_query"], do: search_customers(socket), else: socket
+      if params["_target"] == ["customer_query"] ||
+           socket.assigns.draft["customer_query"] != previous_query,
+         do: search_customers(socket),
+         else: socket
 
     {:noreply, socket}
   end
@@ -326,19 +339,69 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
 
   defp command("customer-add", %{"id" => raw}, socket) do
     a = socket.assigns
-    customer = Enum.find(a.matches, &(&1.id == id(raw)))
+    customer = Enum.find(a.matches || [], &(&1.id == id(raw)))
 
-    if customer && length(a.customers) < if(a[:kind] == :personal, do: 1, else: 30) &&
+    if customer && can_select_customer?(a) &&
          !Enum.any?(a.customers, &(&1.id == customer.id)),
        do:
          {:noreply,
           assign(socket,
             customers: a.customers ++ [customer],
             draft: Map.put(a.draft, "customer_query", ""),
-            matches: []
+            matches: nil
           )},
        else: {:noreply, socket}
   end
+
+  defp command("customer-create", _, %{assigns: %{matches: []} = a} = socket) do
+    query = a.draft["customer_query"]
+
+    if can_select_customer?(a) && can_create_customer?(a.org) && CustomerPicker.searchable?(query) do
+      {:noreply,
+       assign(socket,
+         new_customer: CustomerPicker.prefill(query),
+         matches: nil,
+         customer_errors: %{}
+       )}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  defp command("customer-keep", _, %{assigns: %{new_customer: %{} = draft} = a} = socket) do
+    with true <- can_create_customer?(a.org),
+         {:ok, attrs, signature} <- new_customer_attrs(a) do
+      entry = %{
+        ref: Workplace.random_token(),
+        name: attrs["name"],
+        values: draft,
+        signature: signature
+      }
+
+      {:noreply,
+       assign(socket,
+         new_customer: nil,
+         new_customers: a.new_customers ++ [entry],
+         customer_errors: %{},
+         draft: Map.put(a.draft, "customer_query", "")
+       )}
+    else
+      {:error, {:customer_fields, errors}} -> {:noreply, assign(socket, customer_errors: errors)}
+      _ -> {:noreply, socket}
+    end
+  end
+
+  defp command("customer-discard", _, socket) do
+    {:noreply,
+     socket
+     |> assign(new_customer: nil, customer_errors: %{}, matches: nil)
+     |> update(:draft, &Map.put(&1, "customer_query", ""))}
+  end
+
+  defp command("customer-remove-new", %{"ref" => ref}, socket),
+    do:
+      {:noreply,
+       update(socket, :new_customers, &Enum.reject(&1, fn entry -> entry.ref == ref end))}
 
   defp command("customer-remove", %{"id" => raw}, socket),
     do: {:noreply, update(socket, :customers, &Enum.reject(&1, fn c -> c.id == id(raw) end))}
@@ -371,6 +434,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
     with {:ok, catalog} <- creation(a.actor, a.org, a.branch, Map.get(a, :kind, :group)),
          %{id: service} = chosen <- chosen_service(catalog, a.draft),
          {:ok, sessions, breaks} <- occurrences(a, catalog, service),
+         :ok <- validate_new_customer(a),
          attrs = %{
            name: chosen.name,
            kind: Map.get(a, :kind, :group),
@@ -379,7 +443,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
            breaks: breaks,
            customers: Enum.map(a.customers, & &1.id)
          },
-         {:ok, [series]} <- save_schedule(a, service, attrs) do
+         {:ok, [series]} <- save_schedule_with_customers(a, service, attrs) do
       first = Enum.min_by(sessions, & &1.starts_at, DateTime)
       date = Calendar.local_date(first.starts_at, a.branch)
 
@@ -393,7 +457,11 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
        |> assign(error: nil, conflict_dates: [])
        |> push_event("admin:saved", %{id: "group-series-form"})}
     else
-      reason -> {:noreply, show_error(socket, reason)}
+      {:error, {:customer_fields, errors}} ->
+        {:noreply, assign(socket, customer_errors: errors)}
+
+      reason ->
+        {:noreply, show_error(socket, reason)}
     end
   end
 
@@ -422,6 +490,67 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
     end
   end
 
+  defp validate_new_customer(%{new_customer: nil}), do: :ok
+
+  defp validate_new_customer(a) do
+    with {:ok, _, _} <- new_customer_attrs(a), do: :ok
+  end
+
+  defp new_customer_attrs(a) do
+    with {:ok, attrs} <- CustomerPicker.customer_attrs(a.new_customer),
+         {:ok, phone} <- Phone.normalize(attrs["phone"]) do
+      signature = {String.downcase(attrs["name"]), phone}
+
+      if Enum.any?(a.new_customers, &(&1.signature == signature)),
+        do: {:error, {:customer_fields, %{phone: gettext("Этот клиент уже в списке.")}}},
+        else: {:ok, attrs, signature}
+    else
+      {:error, errors} when is_map(errors) ->
+        {:error, {:customer_fields, errors}}
+
+      {:error, _} ->
+        {:error, {:customer_fields, %{phone: gettext("Введите корректный номер телефона.")}}}
+    end
+  end
+
+  defp save_schedule_with_customers(%{new_customers: [], new_customer: nil} = a, service, attrs),
+    do: save_schedule(a, service, attrs)
+
+  defp save_schedule_with_customers(a, service, attrs) do
+    if can_create_customer?(a.org) do
+      drafts = Enum.map(a.new_customers, & &1.values) ++ List.wrap(a.new_customer)
+
+      Repo.transaction(fn ->
+        with {:ok, customers} <- create_customers(a, drafts),
+             attrs = Map.update!(attrs, :customers, &(&1 ++ customers)),
+             {:ok, result} <- save_schedule(a, service, attrs) do
+          result
+        else
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end)
+    else
+      {:error, :forbidden}
+    end
+  end
+
+  defp create_customers(a, drafts) do
+    drafts
+    |> Enum.with_index()
+    |> Enum.reduce_while({:ok, []}, fn {draft, index}, {:ok, ids} ->
+      case CustomerPicker.create_customer(
+             a.actor,
+             a.org.id,
+             a.branch.id,
+             draft,
+             "#{a.key}-#{index}"
+           ) do
+        {:ok, customer} -> {:cont, {:ok, [customer.id | ids]}}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
   defp save_schedule(%{action: "edit", source: source} = a, service, attrs),
     do:
       Groups.edit(
@@ -438,10 +567,11 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
   defp save_schedule(a, service, attrs),
     do: Groups.create(a.actor, a.org.id, a.branch.id, service, attrs, a.key)
 
-  defp update_draft(socket, params) do
+  defp update_draft(socket, params, options \\ []) do
     a = socket.assigns
-    fields = ~w(service first comment query customer_query allow_extension public_booking_mode)
+    fields = ~w(service first comment query allow_extension public_booking_mode)
     fields = if a.repeat?, do: ["last" | fields], else: fields
+    fields = if options[:search?], do: ["customer_query" | fields], else: fields
 
     draft =
       params
@@ -486,7 +616,10 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
       end)
 
     {rows, weekday} = move_single_day_rows(a, draft, rows)
-    assign(socket, draft: draft, rows: rows, weekday: weekday)
+
+    socket
+    |> assign(draft: draft, rows: rows, weekday: weekday)
+    |> update_customer_form(params)
   end
 
   defp move_single_day_rows(a, draft, rows) do
@@ -580,28 +713,53 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
     end
   end
 
+  defp update_customer_form(%{assigns: %{new_customer: %{} = previous}} = socket, %{
+         "client" => attrs
+       })
+       when is_map(attrs) do
+    assign(socket,
+      new_customer: CustomerPicker.normalize(Map.merge(previous, attrs)),
+      customer_errors: %{}
+    )
+  end
+
+  defp update_customer_form(socket, _), do: socket
+
   defp search_customers(socket) do
     a = socket.assigns
-    query = String.trim(a.draft["customer_query"])
+    query = a.draft["customer_query"]
 
-    if customer_access?(a.org) && String.length(query) in 2..100 do
-      key = if Regex.match?(~r/^\+?[0-9 ()-]+$/, query), do: :phone, else: :name
+    if customer_access?(a.org) && can_select_customer?(a) && CustomerPicker.searchable?(query) do
+      case CustomerPicker.search(a.actor, a.org.id, a.branch.id, query) do
+        {:ok, matches} ->
+          assign(socket, matches: matches, customer_search_error: nil)
 
-      case Customers.search(a.actor, a.org.id, a.branch.id, {key, query}, 15) do
-        {:ok, %{rows: rows}} -> assign(socket, matches: rows)
-        _ -> assign(socket, matches: [])
+        {:error, _} ->
+          assign(socket,
+            matches: nil,
+            customer_search_error: gettext("Поиск по этим данным недоступен.")
+          )
       end
     else
-      assign(socket, matches: [])
+      assign(socket, matches: nil, customer_search_error: nil)
     end
   end
+
+  defp can_create_customer?(org), do: Permissions.available?(org, :create_customer)
+
+  defp can_select_customer?(a) do
+    a.new_customer == nil && customer_count(a) < if(a.kind == :personal, do: 1, else: 30)
+  end
+
+  defp customer_count(a),
+    do: length(a.customers) + length(a.new_customers) + if(a.new_customer, do: 1, else: 0)
 
   defp occurrences(a, catalog, service) do
     with {:ok, first} <- Date.from_iso8601(a.draft["first"]),
          {:ok, last} <- Date.from_iso8601(a.draft["last"]),
          {:ok, mode} <- series_booking_mode(a),
          true <- Date.diff(last, first) in 0..365,
-         {:ok, rules} <- validate_rows(a.rows, catalog, service, length(a.customers), a[:kind]),
+         {:ok, rules} <- validate_rows(a.rows, catalog, service, customer_count(a), a[:kind]),
          :ok <- check_weekdays(a.rows, first, last),
          dates = Enum.reject(Date.range(first, last), &(&1 in a.exclusions)),
          pairs =
@@ -617,7 +775,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
   end
 
   defp choose_series_booking_mode?(a),
-    do: a.kind == :personal and a.action not in ["edit", "copy"] and a.customers == []
+    do: a.kind == :personal and a.action not in ["edit", "copy"] and customer_count(a) == 0
 
   defp series_booking_mode(a) do
     if choose_series_booking_mode?(a) do

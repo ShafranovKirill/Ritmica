@@ -9,7 +9,7 @@ defmodule Ritmica.Scheduling.Journal do
   alias Ritmica.Identity.Account
   alias Ritmica.Identity.Membership
   alias Ritmica.Organizations.Branch
-  alias Ritmica.Payments.{Attempt, Balance, CertificateEntry, Share, ShiftItem, Visit}
+  alias Ritmica.Payments.{Attempt, Balance, CertificateEntry, Refund, Share, ShiftItem, Visit}
   alias Ritmica.Scheduling.{Booking, BookingTransition, Calendar, Event, Scope, Session}
 
   def list(actor, org, branch_id, %Date{} = day, view, filters \\ %{})
@@ -275,20 +275,136 @@ defmodule Ritmica.Scheduling.Journal do
   def session_participants(member, session_id) do
     visible_customers = from(c in Ritmica.Customers.scoped_customers(member), select: c.id)
 
-    Repo.all(
-      from([b, _] in scoped_bookings(member),
-        join: c in Customer,
-        on: c.id == b.customer_id and c.organization_id == b.organization_id,
-        where: b.session_id == ^session_id,
-        order_by: b.id,
-        select: %{
-          booking: b,
-          name: c.name,
-          branch_id: c.branch_id,
-          card?: c.id in subquery(visible_customers)
-        }
+    rows =
+      Repo.all(
+        from([b, _] in scoped_bookings(member),
+          join: c in Customer,
+          on: c.id == b.customer_id and c.organization_id == b.organization_id,
+          where: b.session_id == ^session_id,
+          order_by: b.id,
+          select: %{
+            booking: b,
+            name: c.name,
+            branch_id: c.branch_id,
+            card?: c.id in subquery(visible_customers)
+          }
+        )
       )
-    )
+
+    if rows != [] && member.role in [:owner, :admin] &&
+         Ritmica.Permissions.available?(member, :finance) do
+      money? = Ritmica.Blocks.enabled?(member.organization_id, :payments)
+      benefits? = Ritmica.Blocks.enabled?(member.organization_id, :passes_and_gift_cards)
+      if money? || benefits?, do: with_participant_payments(rows, money?, benefits?), else: rows
+    else
+      rows
+    end
+  end
+
+  defp with_participant_payments(rows, money?, benefits?) do
+    ids = Enum.map(rows, & &1.booking.id)
+    pass_states = Balance.covering_pass_statuses()
+
+    payments =
+      Repo.all(
+        from(s in Share,
+          join: a in Attempt,
+          on: a.id == s.attempt_id and a.organization_id == s.organization_id,
+          left_join: r in Refund,
+          on:
+            r.attempt_id == a.id and r.organization_id == a.organization_id and
+              r.status == :succeeded and (r.share_id == s.id or is_nil(r.share_id)),
+          where: s.booking_id in ^ids and s.active,
+          group_by: [s.id, a.id],
+          select:
+            {s.booking_id,
+             {s, a.kind, a.status, type(coalesce(sum(r.amount_minor), 0), :integer)}}
+        )
+      )
+      |> Map.new()
+
+    passes =
+      Repo.all(
+        from(v in Visit,
+          where: v.booking_id in ^ids and v.status in ^pass_states,
+          select: {v.booking_id, v.status}
+        )
+      )
+      |> Map.new()
+
+    used_credit =
+      from(e in CertificateEntry,
+        where: e.booking_id in ^ids,
+        group_by: [e.booking_id, e.certificate_id],
+        having: sum(e.delta_minor) < 0,
+        select: %{booking_id: e.booking_id, amount: 0 - sum(e.delta_minor)}
+      )
+
+    credits =
+      Repo.all(
+        from(e in subquery(used_credit),
+          group_by: e.booking_id,
+          select: {e.booking_id, type(sum(e.amount), :integer)}
+        )
+      )
+      |> Map.new()
+
+    Enum.map(rows, fn %{booking: booking} = row ->
+      payment = payments[booking.id]
+      pass = passes[booking.id]
+      credit = Map.get(credits, booking.id, 0)
+
+      Map.put(
+        row,
+        :payment,
+        participant_payment(booking, payment, pass, credit, money?, benefits?)
+      )
+    end)
+  end
+
+  defp participant_payment(booking, payment, pass, credit, money?, benefits?) do
+    {kind, status, paid, refund} =
+      case payment do
+        {share, kind, status, refunded} ->
+          received = Balance.received(share, status)
+          refund = min(received, refunded)
+          {kind, status, received - refund, refund}
+
+        nil ->
+          {nil, nil, 0, 0}
+      end
+
+    actual_money? = paid > 0 || refund > 0 || status in [:pending, :review]
+
+    methods =
+      []
+      |> then(&if(benefits? && pass, do: [:pass | &1], else: &1))
+      |> then(&if(benefits? && credit > 0, do: [:certificate | &1], else: &1))
+      |> then(
+        &if(money? && actual_money? && kind in [:cash, :reserve, :link],
+          do: [kind | &1],
+          else: &1
+        )
+      )
+
+    due = max(0, booking.price_minor - paid - credit)
+
+    state =
+      cond do
+        booking.price_minor == 0 -> :free
+        !money? && actual_money? -> nil
+        !benefits? && (pass || credit > 0) -> nil
+        refund > 0 && paid == 0 -> :refunded
+        refund > 0 -> :refund_partial
+        pass || due == 0 -> :paid
+        paid > 0 || credit > 0 -> :partial
+        status == :review -> :review
+        booking.payment_hold || status == :pending -> :pending
+        booking.status in Balance.payable_statuses() -> :unpaid
+        true -> nil
+      end
+
+    if state || methods != [], do: %{state: state, methods: methods}
   end
 
   def customer_history(actor, org, customer_id) when is_integer(customer_id) do

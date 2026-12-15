@@ -199,6 +199,7 @@ defmodule Ritmica.GroupsWorkplaceTest do
     assert from_calendar =~ "Занято 0 / 2"
     assert from_calendar =~ "Substitute"
     assert has_element?(calendar, "#schedule-session-drawer")
+    refute has_element?(calendar, "#schedule-session-drawer .schedule-overview", "Онлайн-запись")
     assert render_click(element(calendar, "#schedule-add-client")) =~ "Поиск клиента"
     calendar |> form("#group-participant-search", %{"q" => s.customer.name}) |> render_change()
     render_click(element(calendar, "#group-customer-#{s.customer.id}"))
@@ -259,6 +260,15 @@ defmodule Ritmica.GroupsWorkplaceTest do
     alias Ritmica.Scheduling.Booking
     b = Repo.get_by!(Booking, customer_id: second.id)
 
+    assert has_element?(
+             view,
+             "#group-participant-#{a} .schedule-person-status",
+             "Оплачено · Наличными"
+           )
+
+    assert has_element?(view, "#group-participant-#{b.id} .schedule-person-status", "Не оплачено")
+    render_click(element(view, "#group-participant-#{a} [phx-click=toggle-attendance-editor]"))
+
     assert view |> form("#group-attendance-#{a}", %{"state" => "acknowledged"}) |> render_submit() =~
              "Подтвердил"
 
@@ -283,6 +293,9 @@ defmodule Ritmica.GroupsWorkplaceTest do
              )
 
     assert {:ok, view, _} = live(conn, card)
+
+    refute has_element?(view, "#group-cancel-preview")
+    render_click(element(view, "#schedule-action-cancel"))
 
     assert view
            |> form("#group-cancel-preview", %{"reason" => "Студия закрыта"})
@@ -320,11 +333,243 @@ defmodule Ritmica.GroupsWorkplaceTest do
 
     assert {:ok, _, reopened} = live(conn, card)
     assert reopened =~ "Отмена завершена"
+    assert reopened =~ "Деньги возвращены · Наличными"
     assert Repo.get!(Booking, a).status == :cancelled
     assert Repo.reload!(b).status == :cancelled
     assert Repo.get!(Booking, other).status == :confirmed
     assert Repo.reload!(first).cancelled_at
     refute Repo.reload!(next).cancelled_at
+  end
+
+  test "a group shows the real attendance and benefit payments within the staff member's access" do
+    alias Ritmica.{Bookings, Certificates, Organizations, Passes}
+    alias Ritmica.Customers
+    alias Ritmica.Scheduling.Booking
+
+    s = studio("session-payment-access")
+    trainer = performer(s)
+    shift(s, trainer)
+
+    assert {:ok, _} =
+             Organizations.set_blocks(s.operator.id, s.org.id, [
+               :group_classes,
+               :passes_and_gift_cards
+             ])
+
+    %{sessions: [session]} = series(s, trainer, [moment(s, ~T[10:00:00])], 4)
+    selection = %{branch_id: s.branch.id, session_id: session.id}
+    actor = s.owner.id
+    org = s.org.id
+
+    {:ok, pass} = Passes.issue(actor, org, "issue-pass", s.customer.id, %{visits: 1})
+
+    {:ok, [paid]} =
+      Bookings.book_with_pass(actor, org, "reserve-pass", s.customer.id, [selection], pass.id)
+
+    [certificate_customer, absent_customer, held_customer] =
+      for {name, digits} <- [{"Certificate", 68}, {"Absent", 69}, {"Held", 70}] do
+        {:ok, customer} =
+          Customers.create(actor, org, s.branch.id, %{name: name, phone: "+799912345#{digits}"})
+
+        customer
+      end
+
+    {:ok, [partial]} =
+      Bookings.book(actor, org, "book-certificate", certificate_customer.id, [selection])
+
+    {:ok, [absent]} = Bookings.book(actor, org, "book-absent", absent_customer.id, [selection])
+    {:ok, [held]} = Bookings.book(actor, org, "book-held", held_customer.id, [selection])
+
+    {:ok, cert} =
+      Certificates.issue(actor, org, "issue-cert", certificate_customer.id, 100_000, "RUB", %{
+        expires_on: s.day,
+        partial: true,
+        combine: true
+      })
+
+    assert {:ok, _} = Certificates.redeem(actor, org, "partial-cert", cert.id, partial, 50_000)
+
+    Repo.update!(Ecto.Changeset.change(Repo.get!(Booking, paid), status: :completed))
+    Repo.update!(Ecto.Changeset.change(Repo.get!(Booking, absent), status: :no_show))
+    Repo.update!(Ecto.Changeset.change(Repo.get!(Booking, held), payment_hold: true))
+
+    path =
+      "/admin/organizations/#{org}/branches/#{s.branch.id}/groups?day=#{s.day}&session=#{session.id}"
+
+    conn = staff_conn(s.owner, "session-payment-access@example.test")
+    {:ok, view, _} = live(conn, path)
+
+    assert has_element?(view, "#group-participant-#{paid} [data-status=arrived]", "Пришёл")
+
+    assert has_element?(
+             view,
+             "#group-participant-#{paid} .schedule-person-status",
+             "Оплачено · Абонемент"
+           )
+
+    assert has_element?(
+             view,
+             "#group-participant-#{partial} .schedule-person-status",
+             "Оплачено частично · Сертификат"
+           )
+
+    assert has_element?(view, "#group-participant-#{absent} [data-status=no_show]", "Неявка")
+
+    refute has_element?(
+             view,
+             "#group-participant-#{absent} .schedule-person-status",
+             "Не оплачено"
+           )
+
+    changed = DateTime.utc_now()
+
+    Repo.update!(
+      Ecto.Changeset.change(session, attendance_closed_at: changed, attendance_capacity: 4)
+    )
+
+    {:ok, view, _} = live(conn, path)
+    assert has_element?(view, "#group-participant-#{paid} [data-status=arrived]", "Пришёл")
+
+    Repo.update!(
+      Ecto.Changeset.change(Repo.get!(Booking, paid),
+        attendance_changed_at: DateTime.add(changed, 1, :second),
+        attendance: :waiting
+      )
+    )
+
+    {:ok, view, _} = live(conn, path)
+    assert has_element?(view, "#group-participant-#{paid} [data-status=attendance_unconfirmed]")
+
+    desk = account("Reception")
+    grant(s.owner, s.org, desk, :reception, [s.branch])
+    {:ok, view, _} = live(staff_conn(desk, "group-restricted@example.test"), path)
+    refute has_element?(view, "#group-participant-#{paid} .schedule-person-status", "Абонемент")
+
+    refute has_element?(
+             view,
+             "#group-participant-#{partial} .schedule-person-status",
+             "Сертификат"
+           )
+
+    assert has_element?(
+             view,
+             "#group-participant-#{held} [data-status=payment_hold]",
+             "Ожидает оплаты"
+           )
+  end
+
+  test "the session card offers inline registration and saves a new client with their booking" do
+    s = studio("session-new-client")
+    trainer = performer(s)
+    shift(s, trainer)
+
+    assert {:ok, _} =
+             Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [:group_classes, :payments])
+
+    %{sessions: [session]} = series(s, trainer, [moment(s, ~T[10:00:00])])
+
+    conn = staff_conn(s.owner, "session-new-client@example.test")
+
+    path =
+      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}&view=list"
+
+    {:ok, view, _} = live(conn, path)
+    assert render_click(view, "calendar-open", %{"id" => "group-#{session.id}"}) =~ "Занято 0 / 2"
+    render_click(element(view, "#schedule-add-client"))
+
+    render_change(form(view, "#group-participant-search", %{"q" => "9991234567"}))
+    assert has_element?(view, "#group-customer-#{s.customer.id}")
+    refute has_element?(view, "#group-participant-matches-create")
+
+    phone = "8 (999) 123-45-86"
+    render_change(form(view, "#group-participant-search", %{"q" => phone}))
+    assert has_element?(view, "#group-participant-matches", "Клиент не найден")
+    render_click(element(view, "#group-participant-matches-create"))
+    assert has_element?(view, ~s(#group-new-client-phone[value="#{phone}"]))
+    assert has_element?(view, "#group-new-client-first-name")
+    assert has_element?(view, "#group-new-client-last-name")
+    assert has_element?(view, "#group-new-client-email")
+
+    client = %{"first_name" => "Анна", "last_name" => "Лукина", "email" => "anna@example.test"}
+
+    assert view
+           |> form("#group-participant-new", %{"client" => Map.put(client, "phone", "123")})
+           |> render_submit() =~ "Введите корректный номер телефона"
+
+    refute Repo.get_by(Ritmica.Customers.Customer, contact_email: client["email"])
+
+    assert view
+           |> form("#group-participant-new", %{"client" => Map.put(client, "phone", phone)})
+           |> render_submit() =~ "Занято 1 / 2"
+
+    guest = Repo.get_by!(Ritmica.Customers.Customer, contact_email: client["email"])
+    assert guest.name == "Анна Лукина"
+    assert guest.phone == "+79991234586"
+
+    booking =
+      Repo.get_by!(Ritmica.Scheduling.Booking, customer_id: guest.id, session_id: session.id)
+
+    assert has_element?(
+             view,
+             "#group-participant-#{booking.id} .schedule-person-status",
+             "Не оплачено"
+           )
+
+    assert has_element?(
+             view,
+             "#group-participant-#{booking.id} .schedule-person-status",
+             "Ожидается"
+           )
+
+    assert has_element?(view, "#group-cancel-participant-#{booking.id}[data-confirm]")
+
+    assert render_click(element(view, "#group-cancel-participant-#{booking.id}")) =~
+             "Занято 0 / 2"
+
+    assert Repo.reload!(booking).status == :cancelled
+
+    render_click(element(view, "#schedule-action-note"))
+
+    assert view
+           |> form("#group-session-note", %{"body" => "Подготовить коврики"})
+           |> render_submit() =~ "Подготовить коврики"
+
+    assert has_element?(view, "#schedule-action-note", "(1)")
+  end
+
+  test "registering a new participant rolls back the client if the session requires a pass" do
+    s = studio("session-register-rollback")
+    trainer = performer(s)
+    shift(s, trainer)
+
+    assert {:ok, _} =
+             Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [
+               :group_classes,
+               :passes_and_gift_cards
+             ])
+
+    Repo.update!(Ecto.Changeset.change(s.service, active_pass_only: true))
+    %{sessions: [session]} = series(s, trainer, [moment(s, ~T[10:00:00])])
+
+    conn = staff_conn(s.owner, "session-register-rollback@example.test")
+
+    path =
+      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/groups?day=#{s.day}&session=#{session.id}"
+
+    {:ok, view, _} = live(conn, path)
+    render_click(element(view, "#schedule-add-client"))
+    render_change(form(view, "#group-participant-search", %{"q" => "Someone new"}))
+    render_click(element(view, "#group-participant-matches-create"))
+    assert has_element?(view, ~s(#group-new-client-first-name[value="Someone"]))
+    assert has_element?(view, ~s(#group-new-client-last-name[value="new"]))
+
+    assert view
+           |> form("#group-participant-new", %{"client" => %{"phone" => "+79991234586"}})
+           |> render_submit() =~ "нужен действующий абонемент"
+
+    refute Repo.get_by(Ritmica.Customers.Customer, phone: "+79991234586")
+    assert has_element?(view, "#group-participant-new")
+    assert has_element?(view, "#group-seat-count", "Занято 0 / 2")
   end
 
   test "a group cancellation preview is stale after the same session is revised" do

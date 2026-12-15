@@ -3,9 +3,9 @@ defmodule RitmicaWeb.WorkScheduleEntry do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
 
-  alias Ritmica.{Catalog, Customers, Permissions, Workplace}
+  alias Ritmica.{Access, Catalog, Permissions, Workplace}
   alias Ritmica.Scheduling.{Calendar, Groups}
-  alias RitmicaWeb.{AdminFields, GroupsLive, WorkplaceControls}
+  alias RitmicaWeb.{AdminFields, CustomerPicker, GroupsLive, WorkplaceControls}
 
   @impl true
   def update(assigns, socket) do
@@ -16,7 +16,10 @@ defmodule RitmicaWeb.WorkScheduleEntry do
       |> assign(assigns)
       |> assign_new(:key, &Workplace.random_token/0)
       |> assign_new(:errors, fn -> %{} end)
-      |> assign_new(:matches, fn -> [] end)
+      |> assign_new(:matches, fn -> nil end)
+      |> assign_new(:selected_customer, fn -> nil end)
+      |> assign_new(:new_customer, fn -> nil end)
+      |> assign_new(:customer_errors, fn -> %{} end)
       |> assign_new(:offers, fn -> offers(actor, org.id, branch.id) end)
       |> assign_new(:categories, fn ->
         case Catalog.branch_categories(actor, org.id, branch.id) do
@@ -33,7 +36,6 @@ defmodule RitmicaWeb.WorkScheduleEntry do
           "end" => local_time(entry.finish, branch),
           "immediate" => "false",
           "query" => "",
-          "customer" => "",
           "payment" => "later",
           "public_booking_mode" => "hidden",
           "received" => "false"
@@ -55,66 +57,133 @@ defmodule RitmicaWeb.WorkScheduleEntry do
 
     case authenticate(a) do
       {:ok, _} ->
-        {:noreply, assign(socket, values: values, matches: matches(a, values), errors: %{})}
+        socket =
+          socket
+          |> assign(values: values, errors: %{}, customer_errors: %{})
+          |> update_customer_form(attrs)
+          |> search_customer()
+
+        {:noreply, socket}
 
       {:error, reason} ->
         {:noreply,
-         assign(socket, values: values, matches: [], errors: %{form: error_message(reason)})}
+         assign(socket, values: values, matches: nil, errors: %{form: error_message(reason)})}
     end
+  end
+
+  def handle_event("customer-select", %{"id" => raw}, socket) do
+    a = socket.assigns
+
+    with {:ok, _} <- authenticate(a),
+         true <- a.can_book? && immediate?(a.values),
+         %{} = customer <- Enum.find(a.matches || [], &(&1.id == AdminFields.id(raw))) do
+      {:noreply, assign(socket, selected_customer: customer, matches: nil, errors: %{})}
+    else
+      _ -> {:noreply, socket}
+    end
+  end
+
+  def handle_event("customer-create", _, %{assigns: %{matches: []} = a} = socket) do
+    query = a.values["query"]
+
+    if a.can_book? && immediate?(a.values) && can_create_customer?(a.org) &&
+         CustomerPicker.searchable?(query) && match?({:ok, _}, authenticate(a)) do
+      {:noreply,
+       assign(socket, new_customer: CustomerPicker.prefill(query), matches: nil, errors: %{})}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("customer-reset", _, socket) do
+    values = Map.merge(socket.assigns.values, %{"query" => "", "received" => "false"})
+
+    {:noreply,
+     assign(socket,
+       values: values,
+       selected_customer: nil,
+       new_customer: nil,
+       matches: nil,
+       errors: %{},
+       customer_errors: %{}
+     )}
   end
 
   def handle_event("save", %{"entry" => attrs}, socket) do
-    a = socket.assigns
-    values = normalize(a, attrs)
-    auth = authenticate(a)
-    matches = if match?({:ok, _}, auth), do: matches(a, values), else: []
-    socket = assign(socket, values: values, matches: matches, errors: %{})
+    values = normalize(socket.assigns, attrs)
 
-    result = with {:ok, _} <- auth, do: save(a, values, matches)
+    socket =
+      socket
+      |> assign(values: values, errors: %{}, customer_errors: %{})
+      |> update_customer_form(attrs)
+
+    result =
+      with {:ok, _} <- authenticate(socket.assigns),
+           do: save(socket.assigns)
 
     case result do
       {:ok, _} ->
-        send(self(), {:work_schedule_entry_saved, immediate?(values)})
-        {:noreply, socket}
+        send(self(), {:work_schedule_entry_saved, immediate?(socket.assigns.values)})
+        {:noreply, push_event(socket, "group:editor-saved", %{id: "work-schedule-entry-form"})}
+
+      {:error, {:customer_fields, errors}} ->
+        {:noreply, assign(socket, customer_errors: errors)}
 
       {:error, {field, message}} when is_binary(message) ->
-        {:noreply, assign(socket, :errors, %{field => message})}
+        {:noreply, assign(socket, errors: %{field => message})}
 
       {:error, reason} ->
-        {:noreply, assign(socket, :errors, %{form: error_message(reason)})}
+        {:noreply, assign(socket, errors: %{form: error_message(reason)})}
     end
   end
 
-  defp save(a, values, matches) do
+  def handle_event(_, _, socket), do: {:noreply, socket}
+
+  defp save(%{values: values} = a) do
     with %{service: service} = offer <- selected_offer(a.offers, values),
          {:ok, start, finish} <- times(a, values),
-         {:ok, customer} <- customer(a, values, matches),
+         {:ok, selection} <- customer_selection(a, values),
          {:ok, payment} <- payment(a, values, offer) do
       spec = %{
         performer_id: offer.performer_id,
         starts_at: start,
         ends_at: finish,
         public_booking_mode:
-          if(is_nil(customer) && values["public_booking_mode"] == "online",
+          if(is_nil(selection) && values["public_booking_mode"] == "online",
             do: :online,
             else: :hidden
           )
       }
 
-      Groups.create_work_schedule_entry(
-        a.actor,
-        a.org.id,
-        a.branch.id,
-        service.id,
-        spec,
-        customer,
-        payment,
-        a.key
-      )
+      save_with_customer(a, selection, service.id, spec, payment)
     else
       nil -> {:error, {:service, gettext("Выберите услугу, доступную сотруднику.")}}
       error -> error
     end
+  end
+
+  defp save_with_customer(a, {:new, draft}, service, spec, payment) do
+    lock = if is_tuple(payment), do: "FOR NO KEY UPDATE", else: "FOR SHARE"
+
+    Access.run_locked(a.actor, a.org.id, :edit_schedule, lock, fn _ ->
+      with {:ok, customer} <-
+             CustomerPicker.create_customer(a.actor, a.org.id, a.branch.id, draft, a.key) do
+        save_with_customer(a, customer.id, service, spec, payment)
+      end
+    end)
+  end
+
+  defp save_with_customer(a, customer, service, spec, payment) do
+    Groups.create_work_schedule_entry(
+      a.actor,
+      a.org.id,
+      a.branch.id,
+      service,
+      spec,
+      customer,
+      payment,
+      a.key
+    )
   end
 
   defp authenticate(%{actor: actor, work_token: token}) do
@@ -140,19 +209,34 @@ defmodule RitmicaWeb.WorkScheduleEntry do
     end
   end
 
-  defp customer(a, values, matches) do
-    if immediate?(values) do
-      id = AdminFields.id(values["customer"])
-
-      cond do
-        not a.can_book? -> {:error, :forbidden}
-        Enum.any?(matches, &(&1.id == id)) -> {:ok, id}
-        true -> {:error, {:customer, gettext("Выберите клиента из результатов поиска.")}}
-      end
-    else
-      {:ok, nil}
+  defp customer_selection(a, values) do
+    cond do
+      !immediate?(values) -> {:ok, nil}
+      !a.can_book? -> {:error, :forbidden}
+      a.selected_customer -> {:ok, a.selected_customer.id}
+      a.new_customer && can_create_customer?(a.org) -> {:ok, {:new, a.new_customer}}
+      true -> {:error, {:customer, gettext("Выберите клиента или создайте нового.")}}
     end
   end
+
+  defp can_create_customer?(org), do: Permissions.available?(org, :create_customer)
+
+  defp update_customer_form(%{assigns: %{new_customer: %{} = previous}} = socket, %{
+         "client" => attrs
+       })
+       when is_map(attrs) do
+    draft = CustomerPicker.normalize(Map.merge(previous, attrs))
+
+    if draft == previous do
+      socket
+    else
+      socket
+      |> assign(new_customer: draft)
+      |> update(:values, &Map.put(&1, "received", "false"))
+    end
+  end
+
+  defp update_customer_form(socket, _), do: socket
 
   defp payment(a, values, offer) do
     cond do
@@ -219,18 +303,13 @@ defmodule RitmicaWeb.WorkScheduleEntry do
 
     values = Map.merge(a.values, fields)
 
-    values =
-      if values["query"] == a.values["query"],
-        do: values,
-        else: Map.put(values, "customer", "")
-
     changed? = fn keys -> Enum.any?(keys, &(values[&1] != a.values[&1])) end
 
     cond do
       changed?.(~w(service performer)) ->
         Map.merge(values, %{"payment" => "later", "received" => "false"})
 
-      changed?.(~w(query customer immediate payment start end)) ->
+      changed?.(~w(query immediate payment start end)) ->
         Map.put(values, "received", "false")
 
       true ->
@@ -238,18 +317,24 @@ defmodule RitmicaWeb.WorkScheduleEntry do
     end
   end
 
-  defp matches(a, values) do
-    query = String.trim(values["query"])
+  defp search_customer(socket) do
+    a = socket.assigns
+    query = a.values["query"]
 
-    if a.can_book? and immediate?(values) and String.length(query) >= 2 do
-      filter = if Regex.match?(~r/^[+0-9 ()-]+$/, query), do: :phone_prefix, else: :name
+    if a.can_book? && immediate?(a.values) && !a.selected_customer && !a.new_customer &&
+         CustomerPicker.searchable?(query) do
+      case CustomerPicker.search(a.actor, a.org.id, a.branch.id, query) do
+        {:ok, matches} ->
+          assign(socket, matches: matches)
 
-      case Customers.search(a.actor, a.org.id, a.branch.id, {filter, query}, 15, 0, :name) do
-        {:ok, %{rows: rows}} -> rows
-        _ -> []
+        {:error, _} ->
+          assign(socket,
+            matches: nil,
+            errors: %{customer: gettext("Поиск по этим данным недоступен.")}
+          )
       end
     else
-      []
+      assign(socket, matches: nil)
     end
   end
 
@@ -307,7 +392,7 @@ defmodule RitmicaWeb.WorkScheduleEntry do
 
     ~H"""
     <div id={@id}>
-    <.form for={to_form(@values, as: :entry)} id="work-schedule-entry-form" class="schedule-entry-form" novalidate
+    <.form for={to_form(@values, as: :entry)} id="work-schedule-entry-form" class="schedule-entry-form" novalidate data-group-editor
       phx-change="change" phx-submit="save" phx-target={@myself}>
       <div class="schedule-entry-grid schedule-entry-columns">
         <div class="schedule-entry-card" role="group" aria-label={gettext("Сотрудник и время")}>
@@ -337,14 +422,24 @@ defmodule RitmicaWeb.WorkScheduleEntry do
           options={[{gettext("Только сотрудники"), "hidden"}, {gettext("Онлайн-запись"), "online"}]} />
         <div :if={@can_book? && immediate?(@values)} class="work-stack">
           <div class="schedule-entry-card">
-            <AdminFields.field id="work-schedule-entry-lookup" name="entry[query]" label={gettext("Имя или телефон клиента")}
-              type="search" value={@values["query"]} autocomplete="off" maxlength="100" phx-debounce="300" />
-            <AdminFields.field id="work-schedule-entry-customer" name="entry[customer]" label={gettext("Клиент")}
-              type="select" value={@values["customer"]} error={@errors[:customer]}
-              options={[{gettext("Выберите клиента"), ""} | Enum.map(@matches, &{&1.name, &1.id})]} required />
-            <p :if={String.length(String.trim(@values["query"])) >= 2 and @matches == []} class="schedule-entry-date">
-              {gettext("Клиенты не найдены")}
-            </p>
+            <div :if={@selected_customer} class="work-stack">
+              <strong>{@selected_customer.name}</strong>
+              <small :if={@selected_customer.phone} class="work-hint">{@selected_customer.phone}</small>
+              <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
+                phx-click="customer-reset" phx-target={@myself}>{gettext("Изменить клиента")}</SaladUI.Button.button>
+            </div>
+            <div :if={@new_customer} class="work-stack" id="work-schedule-entry-new-customer"
+              phx-mounted={Phoenix.LiveView.JS.focus(to: "#work-schedule-entry-client-first-name")}>
+              <CustomerPicker.create_fields id="work-schedule-entry-client" name="entry[client]" values={@new_customer} errors={@customer_errors} />
+              <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
+                phx-click="customer-reset" phx-target={@myself}>{gettext("Вернуться к поиску")}</SaladUI.Button.button>
+            </div>
+            <div :if={!@selected_customer && !@new_customer} id="work-schedule-entry-customer-search"
+              phx-mounted={Phoenix.LiveView.JS.focus(to: "#work-schedule-entry-lookup")}>
+              <CustomerPicker.search id="work-schedule-entry-lookup" name="entry[query]" value={@values["query"]} error={@errors[:customer]} />
+              <CustomerPicker.matches id="work-schedule-entry-customer" input_id="work-schedule-entry-lookup" matches={@matches} query={@values["query"]} target={@myself}
+                select_event="customer-select" create_event="customer-create" can_create?={can_create_customer?(@org)} />
+            </div>
           </div>
           <div class="schedule-entry-card">
             <AdminFields.field id="work-schedule-entry-payment" name="entry[payment]" label={gettext("Способ оплаты")}

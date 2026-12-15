@@ -9,6 +9,7 @@ import {publicationForms, publicationWorkbench} from "./workplace/publication.js
 import {adminForms, guardAdminHistory} from "./workplace/admin-forms.js";
 import {sortableOrder} from "./workplace/sortable-order.js";
 import {bookingEditor} from "./workplace/booking-editor.js";
+import {customerPickerResults} from "./workplace/customer-picker.js";
 import {commentDraft, closedCommentDraft} from "./workplace/comment-draft.js";
 import {groupSheet, journalMoveConfirm} from "./workplace/dialog-hooks.js";
 import {filterSelect, filterPeriod} from "./workplace/filter-bar.js";
@@ -175,6 +176,7 @@ if (csrf) {
       },
       JournalMoveConfirm: journalMoveConfirm,
       BookingEditor: bookingEditor,
+      CustomerPickerResults: customerPickerResults,
       BookingStepOrder: bookingStepOrder,
       CategoryOrder: categoryOrder,
       ServiceEditor: serviceEditor,

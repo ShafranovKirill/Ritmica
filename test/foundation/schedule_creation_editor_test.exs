@@ -56,11 +56,86 @@ defmodule Ritmica.ScheduleCreationEditorTest do
     assert has_element?(view, @editor <> " .schedule-editor-grid > .schedule-editor-panel")
     refute has_element?(view, "#group-period-end")
 
+    render_click(element(view, "#group-series-form button[phx-click=customer-search]"))
+
+    render_change(element(view, @editor), %{
+      "customer_query" => "Светлана Тестова",
+      "_target" => ["customer_query"]
+    })
+
+    render_click(element(view, "#series-customer-results-create"))
+    assert has_element?(view, "#series-client-first-name[value='Светлана']")
+    assert has_element?(view, "#series-client-last-name[value='Тестова']")
+
     values = %{"first" => to_string(studio.day), "rows" => %{"1" => interval(trainer)}}
     render_change(element(view, @editor), values)
-    render_submit(element(view, @editor), values)
+    render_submit(element(view, @editor), Map.put(values, "client", %{"phone" => "+79990001311"}))
 
     assert dates(studio) == [studio.day]
+
+    assert {:ok, [summary]} = Groups.schedules(studio.owner.id, studio.org.id, studio.branch.id)
+
+    assert {:ok, %{dates: [%{session: session, seats: 1}]}} =
+             Groups.series(studio.owner.id, studio.org.id, studio.branch.id, summary.series.id)
+
+    assert {:ok, %{participants: [%{name: "Светлана Тестова"}]}} =
+             Groups.session(studio.owner.id, studio.org.id, studio.branch.id, session.id)
+  end
+
+  test "the schedule rejects identical new participants but accepts a shared phone number",
+       %{studio: studio, trainer: trainer, base: base} do
+    conn = staff_conn(studio.owner, "group-shared-phone@example.test")
+    {:ok, view, _} = live(conn, base <> "/groups?day=#{studio.day}&schedule=1")
+    render_click(element(view, "#group-series-form button[phx-click=customer-search]"))
+
+    phone = "+79990001315"
+
+    enter_new_client = fn ->
+      render_change(element(view, @editor), %{
+        "customer_query" => phone,
+        "_target" => ["customer_query"]
+      })
+
+      render_click(element(view, "#series-customer-results-create"))
+    end
+
+    enter_new_client.()
+
+    render_change(element(view, @editor), %{
+      "client" => %{"first_name" => "Анна", "last_name" => "Иванова"}
+    })
+
+    render_click(element(view, "#group-series-form button[phx-click=customer-keep]"))
+
+    enter_new_client.()
+
+    duplicate = %{
+      "first_name" => " АННА ",
+      "last_name" => " Иванова ",
+      "phone" => "+7 (999) 000-13-15"
+    }
+
+    render_change(element(view, @editor), %{"client" => duplicate})
+    render_click(element(view, "#group-series-form button[phx-click=customer-keep]"))
+    assert has_element?(view, "#series-client-phone-error", "Этот клиент уже в списке.")
+
+    values = %{"first" => to_string(studio.day), "rows" => %{"1" => interval(trainer)}}
+    render_submit(element(view, @editor), Map.put(values, "client", duplicate))
+    assert has_element?(view, "#series-client-phone-error", "Этот клиент уже в списке.")
+    assert {:ok, []} = Groups.schedules(studio.owner.id, studio.org.id, studio.branch.id)
+
+    different = Map.put(duplicate, "first_name", "Елена")
+    render_submit(element(view, @editor), Map.put(values, "client", different))
+
+    assert {:ok, [summary]} = Groups.schedules(studio.owner.id, studio.org.id, studio.branch.id)
+
+    assert {:ok, %{dates: [%{session: session, seats: 2}]}} =
+             Groups.series(studio.owner.id, studio.org.id, studio.branch.id, summary.series.id)
+
+    assert {:ok, %{participants: participants}} =
+             Groups.session(studio.owner.id, studio.org.id, studio.branch.id, session.id)
+
+    assert Enum.sort(Enum.map(participants, & &1.name)) == ["Анна Иванова", "Елена Иванова"]
   end
 
   test "weekly repetition from the journal copies the interval and saves both weekdays", ctx do

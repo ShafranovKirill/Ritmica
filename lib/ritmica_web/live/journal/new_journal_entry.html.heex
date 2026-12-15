@@ -81,17 +81,27 @@
         <section :if={@mode == "book"} class="appointment-column schedule-editor-panel" aria-label={gettext("Клиент")}>
           <div class="appointment-contact">
             <input type="hidden" name="entry[customer]" value={@form["customer"]} />
-            <.field name="entry[name]" required label={gettext("Имя клиента")} value={@form["name"]} maxlength="160" autocomplete="off"
-              placeholder={gettext("Найти по имени или ввести новое")} error={if @error_field == "name", do: @error}
-              phx-debounce="200" />
-            <.field name="entry[phone]" type="tel" required={@form["customer"] in [nil, ""]} label={gettext("Телефон")} value={@form["phone"]} maxlength="32"
-              autocomplete="off" error={if @error_field == "phone", do: @error} phx-debounce="200" />
-            <.field name="entry[email]" type="email" label={gettext("Электронная почта")} value={@form["email"]} maxlength="254" autocomplete="off" phx-debounce="200" />
-            <span class="appointment-search-progress work-hint" role="status">{gettext("Ищем клиента…")}</span>
-            <div :if={@searching} class="appointment-matches" aria-label={gettext("Поиск клиента")}>
-              <SaladUI.Button.button :for={c <- @matches} type="button" class="work-button work-outline" phx-click="pick" phx-target={@myself} phx-value-id={c.id}>{c.name} {c.phone}</SaladUI.Button.button>
-              <p :if={@matches == []}>{gettext("Ничего не найдено")}</p>
-              <SaladUI.Button.button :if={Ritmica.Permissions.available?(@context.organization, :create_customer)} type="button" class="work-button work-outline" phx-click="dismiss-search" phx-target={@myself}>{gettext("Новый клиент")}</SaladUI.Button.button>
+            <div :if={@form["customer"] not in [nil, ""]} class="work-stack">
+              <strong>{@form["name"]}</strong>
+              <small :if={@form["phone"]} class="work-hint">{@form["phone"]}</small>
+              <small :if={@form["email"]} class="work-hint">{@form["email"]}</small>
+              <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
+                phx-click="customer-search-again" phx-target={@myself}>{gettext("Изменить клиента")}</SaladUI.Button.button>
+            </div>
+            <div :if={@creating_customer?} id="appointment-new-client"
+              phx-mounted={Phoenix.LiveView.JS.focus(to: "#appointment-client-first-name")}>
+              <CustomerPicker.create_fields id="appointment-client" name="entry" values={@form} errors={@customer_errors} />
+              <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
+                phx-click="customer-search-again" phx-target={@myself}>{gettext("Вернуться к поиску")}</SaladUI.Button.button>
+            </div>
+            <div :if={!@creating_customer? && @form["customer"] in [nil, ""]} id="appointment-customer-search"
+              phx-mounted={if @focus_customer_search?, do: Phoenix.LiveView.JS.focus(to: "#appointment-customer-query")}>
+              <CustomerPicker.search id="appointment-customer-query" name="entry[customer_query]" value={@form["customer_query"]}
+                error={if @error_field == "customer_query", do: @error} />
+              <span class="appointment-search-progress work-hint" role="status">{gettext("Ищем клиента…")}</span>
+              <CustomerPicker.matches id="appointment-customer-results" input_id="appointment-customer-query" class="appointment-matches"
+                matches={@matches} query={@form["customer_query"]} target={@myself}
+                select_event="pick" create_event="customer-create" can_create?={can_create_customer?(@context)} />
             </div>
           </div>
           <label><RitmicaWeb.WorkplaceControls.checkbox name="entry[other]" value="true" checked={@form["other"] == "true"} /> {gettext("Записывает другого посетителя")}</label>

@@ -362,18 +362,40 @@ defmodule Ritmica.JournalLiveTest do
 
     view |> element("#journal-waitlist") |> render_click()
     assert has_element?(view, "#journal-waitlist-dialog")
-    render_change(form(view, "#wait-customer-search"), %{"query" => s.customer.name})
 
     view
-    |> form("#wait-entry-form", %{
-      "customer_id" => to_string(s.customer.id),
+    |> form("#wait-entry-form", %{"query" => s.customer.name})
+    |> render_change(%{"_target" => ["query"]})
+
+    render_click(element(view, "#wait-entry-customer-results button", s.customer.name))
+    render_click(element(view, "#wait-entry-form button[phx-click=customer-reset]"))
+
+    phone = "+79990001314"
+
+    view
+    |> form("#wait-entry-form", %{"query" => phone})
+    |> render_change(%{"_target" => ["query"]})
+
+    render_click(element(view, "#wait-entry-customer-results-create"))
+    assert has_element?(view, "#wait-entry-client-phone[value='#{phone}']")
+
+    attrs = %{
       "service_id" => to_string(s.service.id),
       "from_date" => to_string(s.day),
-      "to_date" => to_string(s.day)
-    })
+      "to_date" => to_string(s.day),
+      "client" => %{"first_name" => "Лид", "last_name" => "Ожидающий"}
+    }
+
+    view
+    |> form("#wait-entry-form", Map.put(attrs, "to_date", to_string(Date.add(s.day, -1))))
     |> render_submit()
 
+    refute Repo.get_by(Ritmica.Customers.Customer, phone: phone)
+
+    view |> form("#wait-entry-form", attrs) |> render_submit()
+
     assert has_element?(view, "#journal-waitlist-dialog", "Запрос добавлен.")
+    assert Repo.get_by!(Ritmica.Customers.Customer, phone: phone).name == "Лид Ожидающий"
     view |> element("#journal-waitlist-dialog a", "Подобрать время") |> render_click()
     assert has_element?(view, "#journal-waitlist-dialog #find-entry-slots")
     view |> element("#find-entry-slots") |> render_submit(%{"day" => to_string(s.day)})
@@ -717,9 +739,15 @@ defmodule Ritmica.JournalLiveTest do
     render_click(element(view, ".appointment-statuses button[aria-pressed=true]"))
     assert has_element?(view, ".appointment-statuses button[aria-pressed=true]", "Ожидание")
 
+    phone = "+79990002211"
+    search_for_customer(view, phone)
+    render_click(element(view, "#appointment-customer-results-create"))
+    assert has_element?(view, "#appointment-client-phone[value='#{phone}']")
+
     form = %{
-      name: "Тестовый клиент",
-      phone: "+79990002211",
+      first_name: "Тестовый",
+      last_name: "клиент",
+      phone: phone,
       email: "editor@example.test",
       performer: staff.id,
       service: s.service.id,
@@ -737,12 +765,24 @@ defmodule Ritmica.JournalLiveTest do
 
     {:ok, again, _} = live(conn, path)
 
-    render_change(form(again, "#new-journal-entry-form", entry: %{email: form.email}), %{
-      "_target" => ["entry", "email"]
-    })
+    again
+    |> form("#new-journal-entry-form", entry: %{customer_query: form.email, time: "11:15"})
+    |> render_change(%{"_target" => ["entry", "time"]})
 
-    render_click(element(again, "button[phx-click=pick]", form.name))
+    render_click(element(again, "button[phx-click=pick]", "Тестовый клиент"))
+    assert has_element?(again, "input[name='entry[time]'][value='11:15']")
     assert has_element?(again, "input[name='entry[customer]'][value='#{customer.id}']")
+
+    render_click(element(again, "button[phx-click=customer-search-again]"))
+    unknown = "+79990002212"
+    search_for_customer(again, unknown)
+    render_click(element(again, "#appointment-customer-results-create"))
+
+    assert again
+           |> form("#new-journal-entry-form", entry: %{form | phone: unknown})
+           |> render_submit() =~ "Время уже занято или недоступно"
+
+    refute Repo.get_by(Ritmica.Customers.Customer, phone: unknown)
   end
 
   test "journal status checkboxes apply immediately and preserve the time scale" do
@@ -892,9 +932,7 @@ defmodule Ritmica.JournalLiveTest do
     }
 
     for desk <- [a, b] do
-      render_change(form(desk, "#new-journal-entry-form", entry: %{name: s.customer.name}), %{
-        "_target" => ["entry", "name"]
-      })
+      search_for_customer(desk, s.customer.name)
 
       render_click(element(desk, "button[phx-click=pick]", s.customer.name))
     end
@@ -1277,5 +1315,11 @@ defmodule Ritmica.JournalLiveTest do
     refute has_element?(view, "#journal-sale-menu")
     view |> element("#journal-new-booking", "Добавить запись") |> render_click()
     assert has_element?(view, "#new-booking-sheet")
+  end
+
+  defp search_for_customer(view, query) do
+    view
+    |> form("#new-journal-entry-form", entry: %{customer_query: query})
+    |> render_change(%{"_target" => ["entry", "customer_query"]})
   end
 end

@@ -903,6 +903,10 @@ defmodule Ritmica.ProPersonalScheduleTest do
   end
 
   defp select_client(view, customer) do
+    unless has_element?(view, "#series-customer-query") do
+      render_click(element(view, "#group-series-form button[phx-click=customer-search]"))
+    end
+
     view
     |> form("#group-series-form", %{"customer_query" => customer.name})
     |> render_change(%{"_target" => ["customer_query"]})

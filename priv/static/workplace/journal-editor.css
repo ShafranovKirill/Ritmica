@@ -252,6 +252,8 @@
 .appointment-service-group .work-disclosure-item > details { padding:0; }
 .appointment-service-group summary { font-weight:600; cursor:pointer; padding:.5rem 0; }
 .appointment-contact { position:relative; }
+#appointment-new-client { display:grid; gap:.7rem; }
+#appointment-new-client > .work-button { justify-self:start; }
 .appointment-matches { position:absolute; inset:100% 0 auto; z-index:2; padding:.6rem; border:1px solid var(--border); border-radius:.5rem; box-shadow:0 6px 20px var(--shadow-popover); background:var(--surface); display:grid; gap:.3rem; max-height:12rem; overflow:auto; }
 .appointment-footer { flex-wrap:wrap; border-radius:0 0 1rem 1rem; }
 .appointment-footer > .work-alert { flex-basis:100%; margin:0; }

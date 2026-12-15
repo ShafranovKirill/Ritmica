@@ -5,33 +5,33 @@
   <section :if={@data} class="admin-stack">
     <RitmicaWeb.Disclosure.section class="work-card admin-card admin-detail" id="add-wait-entry">
       <:title>{gettext("Добавить запрос")}</:title>
-      <RitmicaWeb.FilterBar.form id="wait-customer-search" phx-change="search" phx-submit="search" phx-target={@myself}>
-        <.field
-          name="query"
-          label={gettext("Найти клиента в филиале")}
-          type="search"
-          value={@params["q"]}
-          phx-debounce="300"
-          maxlength="160"
-        />
-      </RitmicaWeb.FilterBar.form>
       <form
         id="wait-entry-form"
         novalidate
         data-admin-editor
-        phx-submit="add-entry" phx-target={@myself}
+        phx-change="change-entry" phx-submit="add-entry" phx-target={@myself}
         class="admin-filters"
       >
         <input type="hidden" name="key" value={@form_key} />
-        <.field
-          type="select"
-          name="customer_id"
-          label={gettext("Клиент")}
-          options={[{gettext("Выберите клиента"), ""} | customer_options(@data.page.rows)]}
-          value={@draft["customer_id"]}
-          error={@errors["customer_id"]}
-          required
-        />
+        <input type="hidden" name="customer_id" value={@draft["customer_id"]} />
+        <div :if={@selected_customer} class="work-stack">
+          <strong>{@selected_customer.name}</strong>
+          <small :if={@selected_customer.phone} class="work-hint">{@selected_customer.phone}</small>
+          <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
+            phx-click="customer-reset" phx-target={@myself} data-admin-edit-change>{gettext("Изменить клиента")}</SaladUI.Button.button>
+        </div>
+        <div :if={@new_customer} class="work-stack" id="wait-entry-new-client"
+          phx-mounted={Phoenix.LiveView.JS.focus(to: "#wait-entry-client-first-name")}>
+          <CustomerPicker.create_fields id="wait-entry-client" name="client" values={@new_customer} errors={@customer_errors} />
+          <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
+            phx-click="customer-reset" phx-target={@myself} data-admin-edit-change>{gettext("Вернуться к поиску")}</SaladUI.Button.button>
+        </div>
+        <div :if={!@selected_customer && !@new_customer}>
+          <CustomerPicker.search id="wait-customer-search" name="query" value={@query}
+            error={@customer_search_error || @errors["customer_id"]} />
+          <CustomerPicker.matches id="wait-entry-customer-results" input_id="wait-customer-search" matches={@matches} query={@query} target={@myself}
+            select_event="customer-select" create_event="customer-create" can_create?={can_create_customer?(org)} />
+        </div>
         <.field
           type="select"
           name="service_id"

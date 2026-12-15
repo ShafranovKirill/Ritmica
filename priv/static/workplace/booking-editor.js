@@ -39,7 +39,7 @@ export const bookingEditor = {
       if (field?.startsWith("entry[") && field !== "entry[service_query]") this.setDirty(true);
     };
     this.formAction = event => {
-      if (event.target.closest("[phx-click=status], [phx-click=pick], [phx-click=series-weekday]")) {
+      if (event.target.closest("[phx-click=status], [phx-click=pick], [phx-click=customer-create], [phx-click=customer-search-again], [phx-click=series-weekday]")) {
         this.setDirty(true);
       }
     };
@@ -59,7 +59,7 @@ export const bookingEditor = {
     window.addEventListener("beforeunload", this.unload);
     this.searchInput = event => {
       const field = event.target;
-      if (!field.matches(".appointment-contact input:not([type=hidden])")) return;
+      if (!field.matches("#appointment-customer-query")) return;
       this.query = field;
       this.syncSearch();
     };

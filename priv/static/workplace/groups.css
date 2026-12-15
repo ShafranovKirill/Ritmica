@@ -360,7 +360,8 @@
 }
 .schedule-drawer-back:hover { color:var(--ink); text-decoration:underline; }
 .schedule-overview { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem .85rem; margin:.4rem 0 0; }
-.schedule-overview--session { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.schedule-overview--session { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.schedule-overview--session > :only-child { grid-column:1 / -1; }
 .schedule-overview > div { min-width:0; }
 .schedule-overview dt { color:var(--muted); font-size:.78rem; }
 .schedule-overview dd { margin:.12rem 0 0; font-size:.88rem; font-weight:600; overflow-wrap:anywhere; }
@@ -400,18 +401,37 @@
   border-radius:.65rem; background:var(--background);
 }
 .schedule-participant-booking #group-participant-search { display:block; min-width:0; }
-.schedule-client-matches { display:grid; gap:.28rem; max-height:15rem; overflow:auto; }
-.schedule-client-matches .work-button { display:flex; justify-content:space-between; align-items:center; gap:.35rem; min-width:0; text-align:left; white-space:normal; }
-.schedule-client-matches .work-button[aria-pressed="true"] { border-color:var(--focus); background:var(--hover); }
 .schedule-people-list { border-top:1px solid var(--border); }
 .schedule-people-list li { padding:.33rem 0 .4rem; }
 .schedule-person-row { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:.5rem; }
 .schedule-person-name { display:grid; min-width:0; font-weight:600; overflow-wrap:anywhere; }
+.schedule-person-status { display:grid; justify-items:end; gap:.14rem; text-align:right; }
+.schedule-person-status > .work-hint { font-size:.75rem; }
 .schedule-person-open { display:grid; width:2.1rem; min-height:2.1rem; place-items:center; border-radius:.35rem; }
 .schedule-person-tools:empty { display:none; }
-.schedule-person-tools { display:grid; gap:.3rem; }
+.schedule-person-tools { display:grid; gap:.45rem; }
 .schedule-person-tools :is(.work-field, .work-button) { min-width:0; }
-.schedule-person-tools [data-state] > :is(button,[role=button]) { min-height:1.85rem; color:var(--muted); font-size:.8rem; }
+.schedule-person-tools .schedule-session-action-buttons > .work-button { min-height:1.9rem; font-size:.8rem; }
+.schedule-participant-attendance { padding:.55rem; background:var(--background); border-radius:var(--radius); }
+.schedule-session-action-buttons { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; }
+.schedule-session-action-buttons > .work-button { display:inline-flex; gap:.32rem; }
+.schedule-session-actions h2 { margin:0; font-size:1rem; }
+.schedule-session-action-list { display:grid; border:1px solid var(--border); border-radius:var(--radius); }
+.schedule-session-action-list > .work-button {
+  display:flex; text-align:left; justify-content:flex-start; align-items:center;
+  min-width:0; min-height:2.55rem; width:100%; padding:.45rem .65rem; gap:.55rem;
+  font-weight:500; border:0; border-radius:0; box-shadow:none;
+}
+.schedule-session-action-list > .work-button + .work-button { border-top:1px solid var(--border); }
+.schedule-session-action-list > .work-button:first-child { border-radius:var(--radius) var(--radius) 0 0; }
+.schedule-session-action-list > .work-button:last-child { border-radius:0 0 var(--radius) var(--radius); }
+.schedule-session-action-list > .work-button:only-child { border-radius:var(--radius); }
+.schedule-session-action-list > .work-button:is(:hover,[aria-expanded=true]) { background:var(--hover); }
+.schedule-session-action-list > .work-button:focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }
+.schedule-session-action-body { border-top:1px solid var(--border); padding-top:.7rem; }
+.schedule-session-action-body .work-button, #group-session-note .work-button { justify-self:start; }
+.schedule-session-note { display:grid; gap:.15rem; padding:.45rem .55rem; border-radius:var(--radius); background:var(--background); }
+.schedule-session-note p { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
 @media (max-width:640px) {
   .work-sheet.schedule-record-drawer, #visit-sheet.saved-visit-dialog.schedule-record-drawer { border-radius:0; }
   .schedule-record-drawer .schedule-drawer-summary { padding-inline-start:1rem; }

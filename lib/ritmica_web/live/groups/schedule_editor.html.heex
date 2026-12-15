@@ -117,33 +117,44 @@
           aria-label={if @kind == :personal, do: gettext("Клиент"), else: gettext("Участники")}>
           <div class="schedule-editor-people-heading">
             <strong>{if @kind == :personal, do: gettext("Клиент"), else: gettext("Участники")}</strong>
-            <SaladUI.Button.button :if={@kind == :group || @customers == []} type="button" variant="outline" class="work-button work-outline"
+            <SaladUI.Button.button :if={can_select_customer?(assigns)} type="button" variant="outline" class="work-button work-outline"
               phx-click="customer-search" phx-target={@myself} aria-controls="group-schedule-customer-search"
               aria-expanded={if @booking_search, do: "true", else: "false"}>
               {if @booking_search, do: gettext("Скрыть поиск"), else: gettext("Добавить")}
             </SaladUI.Button.button>
           </div>
-          <div class="work-stack" id="group-schedule-customer-search" hidden={!@booking_search || (@kind == :personal && @customers != [])}>
-            <div id={"series-customer-query-field-#{@booking_search}-#{length(@customers)}"}
-              phx-mounted={if @booking_search && (@kind == :group || @customers == []), do: Phoenix.LiveView.JS.focus(to: "#series-customer-query")}>
-              <.field id="series-customer-query" name="customer_query" label={gettext("Имя или телефон")}
-                value={@draft["customer_query"]} phx-debounce="250" />
+          <div :if={@booking_search && can_select_customer?(assigns)} class="work-stack" id="group-schedule-customer-search">
+            <div id={"series-customer-query-field-#{customer_count(assigns)}"}
+              phx-mounted={Phoenix.LiveView.JS.focus(to: "#series-customer-query")}>
+              <CustomerPicker.search id="series-customer-query" name="customer_query" value={@draft["customer_query"]} error={@customer_search_error} />
             </div>
-            <div :if={@matches != []} class="schedule-editor-customer-list">
-              <SaladUI.Button.button :for={customer <- @matches} type="button" variant="outline"
-                phx-click="customer-add" phx-value-id={customer.id} phx-target={@myself} data-admin-edit-change
-                disabled={Enum.any?(@customers, &(&1.id == customer.id))}
-                class="work-button work-outline">
-                <span>{customer.name}</span><small :if={Map.get(customer, :phone)}>{Map.get(customer, :phone)}</small>
-              </SaladUI.Button.button>
-            </div>
-            <p :if={@repeat?} class="work-hint">{gettext("Клиенты записываются на все даты.")}</p>
+            <CustomerPicker.matches id="series-customer-results" input_id="series-customer-query" matches={@matches} query={@draft["customer_query"]} target={@myself}
+              select_event="customer-add" create_event="customer-create" can_create?={can_create_customer?(@org)}
+              disabled_ids={Enum.map(@customers, & &1.id)} />
           </div>
-          <ul :if={@customers != []} class="schedule-editor-people-list">
+          <div :if={@new_customer} class="work-stack" id="series-new-client"
+            phx-mounted={Phoenix.LiveView.JS.focus(to: "#series-client-first-name")}>
+            <CustomerPicker.create_fields id="series-client" name="client" values={@new_customer} errors={@customer_errors} />
+            <div class="schedule-editor-extra">
+              <SaladUI.Button.button :if={@kind == :group} type="button" variant="outline" class="work-button work-outline"
+                phx-click="customer-keep" phx-target={@myself} data-admin-edit-change>{gettext("Добавить в список")}</SaladUI.Button.button>
+              <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
+                phx-click="customer-discard" phx-target={@myself} data-admin-edit-change>{gettext("Вернуться к поиску")}</SaladUI.Button.button>
+            </div>
+          </div>
+          <p :if={@repeat? && (@booking_search || customer_count(assigns) > 0)} class="work-hint">{gettext("Клиенты записываются на все даты.")}</p>
+          <ul :if={@customers != [] || @new_customers != []} class="schedule-editor-people-list">
             <li :for={customer <- @customers}>
               <span>{customer.name}</span>
               <SaladUI.Button.button type="button" variant="outline" phx-click="customer-remove" data-admin-edit-change
                 phx-value-id={customer.id} phx-target={@myself} class="work-button work-outline">
+                {gettext("Убрать")}
+              </SaladUI.Button.button>
+            </li>
+            <li :for={customer <- @new_customers}>
+              <span>{customer.name}</span>
+              <SaladUI.Button.button type="button" variant="outline" phx-click="customer-remove-new" data-admin-edit-change
+                phx-value-ref={customer.ref} phx-target={@myself} class="work-button work-outline">
                 {gettext("Убрать")}
               </SaladUI.Button.button>
             </li>

@@ -794,9 +794,10 @@ defmodule Ritmica.WorkScheduleTest do
 
     view |> form(selector, %{"entry" => attrs}) |> render_change()
     view |> form(selector, %{"entry" => %{"query" => "Client"}}) |> render_change()
-    assert has_element?(view, "#work-schedule-entry-customer [data-value='#{s.customer.id}']")
+    assert has_element?(view, "#work-schedule-entry-customer-#{s.customer.id}")
+    render_click(element(view, "#work-schedule-entry-customer-#{s.customer.id}"))
 
-    booking = %{"customer" => to_string(s.customer.id), "payment" => "cash"}
+    booking = %{"payment" => "cash"}
     view |> form(selector, %{"entry" => booking}) |> render_change()
     view |> form(selector, %{"entry" => booking}) |> render_submit()
     assert has_element?(view, "#work-schedule-entry-payment-error", "Подтвердите получение")
@@ -809,6 +810,113 @@ defmodule Ritmica.WorkScheduleTest do
 
     assert {:ok, [%{kind: :charge, amount_minor: 150_000}]} =
              Payments.journal(s.owner.id, s.org.id, s.branch.id)
+  end
+
+  test "fact asks to reconfirm cash if the new client changes on submission" do
+    s = managed_studio("work-schedule-reconfirm-cash")
+    employee = performer(s)
+    assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:payments])
+
+    url =
+      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule?date=#{s.day}&view=week&mode=actual"
+
+    {:ok, view, _} = live(staff_conn(s.owner), url)
+    cell = "#schedule-actual-#{employee.id}-#{s.day}"
+    render_click(element(view, cell <> " .schedule-day-booking"))
+
+    selector = "#work-schedule-entry-form"
+    phone = "+79990001316"
+
+    view
+    |> form(selector,
+      entry: %{
+        "service" => to_string(s.service.id),
+        "immediate" => "true",
+        "start" => "14:00",
+        "end" => "14:30"
+      }
+    )
+    |> render_change()
+
+    view |> form(selector, entry: %{"query" => phone}) |> render_change()
+    render_click(element(view, "#work-schedule-entry-customer-create"))
+
+    view
+    |> form(selector,
+      entry: %{
+        "payment" => "cash",
+        "client" => %{"first_name" => "Анна", "last_name" => "Иванова"}
+      }
+    )
+    |> render_change()
+
+    view |> form(selector, entry: %{"received" => "true"}) |> render_change()
+    assert has_element?(view, "#work-schedule-entry-received[checked]")
+
+    view
+    |> form(selector, entry: %{"received" => "true", "client" => %{"last_name" => "Петрова"}})
+    |> render_submit()
+
+    assert has_element?(view, "#work-schedule-entry-payment-error", "Подтвердите получение")
+    refute has_element?(view, "#work-schedule-entry-received[checked]")
+    refute fact_row(s, Session, performer_id: employee.id)
+    refute fact_row(s, Ritmica.Customers.Customer, phone: phone)
+    assert {:ok, []} = Payments.journal(s.owner.id, s.org.id, s.branch.id)
+
+    view |> form(selector, entry: %{"received" => "true"}) |> render_submit()
+
+    assert has_element?(view, "#work-schedule-entry-saved", "Клиент записан.")
+    assert fact_row(s, Ritmica.Customers.Customer, phone: phone).name == "Анна Петрова"
+
+    assert {:ok, [%{kind: :charge, amount_minor: 150_000}]} =
+             Payments.journal(s.owner.id, s.org.id, s.branch.id)
+  end
+
+  test "fact can create a client and books them only if the selected time is available" do
+    s = managed_studio("work-schedule-new-client")
+    employee = performer(s)
+
+    url =
+      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule?date=#{s.day}&view=week&mode=actual"
+
+    {:ok, view, _} = live(staff_conn(s.owner), url)
+    cell = "#schedule-actual-#{employee.id}-#{s.day}"
+    render_click(element(view, cell <> " .schedule-day-booking"))
+
+    selector = "#work-schedule-entry-form"
+    phone = "+79990001312"
+
+    attrs = %{
+      "service" => to_string(s.service.id),
+      "immediate" => "true",
+      "start" => "14:00",
+      "end" => "14:30"
+    }
+
+    view |> form(selector, entry: attrs) |> render_change()
+    view |> form(selector, entry: %{"query" => phone}) |> render_change()
+    render_click(element(view, "#work-schedule-entry-customer-create"))
+    assert has_element?(view, "#work-schedule-entry-client-phone[value='#{phone}']")
+
+    view
+    |> form(selector, entry: %{"client" => %{"first_name" => "Новый", "last_name" => "Клиент"}})
+    |> render_submit()
+
+    assert has_element?(view, "#work-schedule-entry-saved", "Клиент записан.")
+    assert fact_row(s, Ritmica.Customers.Customer, phone: phone).name == "Новый Клиент"
+
+    render_click(element(view, cell <> " .schedule-day-booking"))
+    other_phone = "+79990001313"
+    view |> form(selector, entry: attrs) |> render_change()
+    view |> form(selector, entry: %{"query" => other_phone}) |> render_change()
+    render_click(element(view, "#work-schedule-entry-customer-create"))
+
+    view
+    |> form(selector, entry: %{"client" => %{"first_name" => "Черновик"}})
+    |> render_submit()
+
+    assert has_element?(view, selector <> " [role=alert]")
+    refute fact_row(s, Ritmica.Customers.Customer, phone: other_phone)
   end
 
   test "fact keeps payment holds and pending cancellations reserved" do
@@ -1095,7 +1203,7 @@ defmodule Ritmica.WorkScheduleTest do
     {:ok, journal, _} = live(conn, base <> "/journal?new=1&staff_id=#{peer.id}")
 
     journal
-    |> form("#new-journal-entry-form", entry: %{name: "Черновик коллеги"})
+    |> form("#new-journal-entry-form", entry: %{customer_query: "Черновик коллеги"})
     |> render_change()
 
     assert has_element?(journal, "input[value='Черновик коллеги']")
