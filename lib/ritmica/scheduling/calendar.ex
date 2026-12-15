@@ -230,15 +230,21 @@ defmodule Ritmica.Scheduling.Calendar do
   end
 
   def manual_session_fits?(branch, span, rules) do
-    fits?(branch, span, fn day ->
+    fits?(branch, span, &manual_session_intervals(branch, &1, rules))
+  end
+
+  def manual_session_intervals(branch, day, rules) do
+    if workday_available?(rules, day) do
       breaks =
         for date <- [Date.add(day, -1), day],
             rule <- effective_rules(rules, date),
             rule.kind == :break,
             do: interval(rule, date, branch)
 
-      if workday_available?(rules, day), do: subtract(branch_hours(branch, day), breaks), else: []
-    end)
+      subtract(branch_hours(branch, day), breaks)
+    else
+      []
+    end
   end
 
   def workday_available?(rules, day) do

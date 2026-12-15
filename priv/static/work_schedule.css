@@ -153,6 +153,27 @@
   font-variant-numeric:tabular-nums; white-space:nowrap;
 }
 .schedule-actual-interval[data-kind=booked], .schedule-legend [data-kind=booked] {background:var(--hover); color:var(--ink)}
+.schedule-actual-interval.schedule-activity-trigger {
+  display:flex; justify-content:center; width:100%; min-height:2rem;
+  background:var(--hover); border-color:var(--border); font:inherit; font-weight:650;
+}
+.schedule-activity-trigger:hover,.schedule-activity-trigger[aria-expanded=true] {border-color:var(--focus)}
+.schedule-activity-details {
+  position:fixed; inset:auto; margin:0; width:min(21rem,calc(100vw - 1rem)); max-height:min(28rem, calc(100dvh - 1rem)); overflow:auto;
+  overscroll-behavior:contain; padding:.7rem; border:1px solid var(--border); border-radius:var(--radius);
+  background:var(--surface); color:var(--ink); box-shadow:0 .45rem 1.25rem var(--shadow-popover);
+}
+.schedule-activity-details h3 {margin:.05rem .3rem .4rem; font-size:.95rem}
+.schedule-activity-list {display:grid; gap:.3rem; padding:0; margin:0; list-style:none}
+.schedule-activity-row {min-width:0; border-top:1px solid var(--border); padding-top:.35rem}
+.schedule-activity-link {
+  display:grid; grid-template-columns:max-content minmax(0,1fr); align-items:baseline; gap:.25rem .55rem;
+  padding:.42rem; color:var(--ink); border-radius:.35rem; text-decoration:none; overflow-wrap:anywhere; font-size:.85rem;
+}
+.schedule-activity-link small {grid-column:1 / -1; color:var(--muted); font-size:.75rem}
+.schedule-activity-link:hover {background:var(--hover)}
+.schedule-activity-link:focus-visible {outline:2px solid var(--focus); outline-offset:-2px}
+.schedule-activity-replace {margin:.2rem .4rem; min-height:2rem; padding:.2rem .45rem; font-size:.75rem}
 .schedule-actual-interval[data-kind=free], .schedule-legend [data-kind=free] {
   background:var(--success-surface); border-color:var(--success-border); color:var(--success)
 }

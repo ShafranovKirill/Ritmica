@@ -38,6 +38,7 @@ defmodule RitmicaWeb.JournalPaths do
         [
           "tab",
           "edit",
+          "visit_action",
           "from_client",
           "network_return",
           "customer_history_return",

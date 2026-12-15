@@ -5,7 +5,8 @@ defmodule RitmicaWeb.WorkScheduleLive do
 
   alias Ritmica.{Organizations, Permissions, Scheduling, Workplace}
   alias Ritmica.Scheduling.{Calendar, Window, Windows, WorkScheduleFacts}
-  alias RitmicaWeb.{AdminFields, GroupsLive, JournalPaths}
+  alias RitmicaWeb.{AdminFields, GroupsLive, JournalPaths, WorkScheduleActivities}
+  import WorkScheduleActivities, only: [interval_label: 2]
 
   @filter_params ~w(staff position specialization search availability activity sort)
   @pro_url_exclusions ~w(search specialization)
@@ -233,8 +234,20 @@ defmodule RitmicaWeb.WorkScheduleLive do
             person_rules = Map.get(rules, person.id, [])
             intervals = Calendar.working(branch, day, person_rules, exceptions)
 
+            manual_intervals =
+              if mode == :actual and Windows.calculated?(org),
+                do: Calendar.manual_session_intervals(branch, day, person_rules),
+                else: []
+
             actual =
-              actual_cell(mode, facts[{person.id, day}], intervals, exceptions, left, right)
+              actual_cell(
+                mode,
+                facts[{person.id, day}],
+                intervals,
+                exceptions,
+                {left, right},
+                manual_intervals
+              )
 
             {{person.id, day},
              %{
@@ -292,7 +305,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
 
   defp actual_cell(:plan, _, _, _, _, _), do: nil
 
-  defp actual_cell(:actual, facts, intervals, windows, day_start, day_end) do
+  defp actual_cell(:actual, facts, intervals, windows, {day_start, day_end}, manual_intervals) do
     left = DateTime.to_unix(day_start, :microsecond)
     right = DateTime.to_unix(day_end, :microsecond)
 
@@ -302,7 +315,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
          min(right, DateTime.to_unix(to, :microsecond))}
       end
 
-    WorkScheduleFacts.summarize(facts || [], intervals, closures)
+    WorkScheduleFacts.summarize(facts || [], intervals, closures, manual_intervals)
   end
 
   defp plan_kind(rules, day, intervals) do
@@ -566,12 +579,6 @@ defmodule RitmicaWeb.WorkScheduleLive do
   defp workers_on(data, day),
     do: Enum.count(data.performers, &(data.cells[{&1.id, day}].minutes > 0))
 
-  defp interval_label({from, to}, branch) do
-    start = from |> DateTime.from_unix!(:microsecond) |> DateTime.shift_zone!(branch.time_zone)
-    finish = to |> DateTime.from_unix!(:microsecond) |> DateTime.shift_zone!(branch.time_zone)
-    Elixir.Calendar.strftime(start, "%H:%M") <> "–" <> Elixir.Calendar.strftime(finish, "%H:%M")
-  end
-
   defp booking_path(data, person, day, start \\ nil) do
     datetime =
       if is_integer(start) do
@@ -638,6 +645,16 @@ defmodule RitmicaWeb.WorkScheduleLive do
         rem(local.hour * 60 + local.minute, step) == 0
       end)
     end
+  end
+
+  defp available_start(interval, _working, %{can_create_entry?: true} = data),
+    do: first_bookable_start(interval, data)
+
+  defp available_start({from, to}, working, data) do
+    Enum.find_value(working, fn {left, right} ->
+      window = {max(from, left), min(to, right)}
+      if elem(window, 0) < elem(window, 1), do: first_bookable_start(window, data)
+    end)
   end
 
   defp plan_label(:weekly), do: gettext("Недельный шаблон")
@@ -767,7 +784,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
 
     segments =
       [
-        Enum.map(fact.booked, &{:booked, &1.interval, nil}),
+        Enum.map(WorkScheduleActivities.blocks(fact.booked), &{:booked, &1.interval, &1}),
         Enum.map(fact.reserved, &{:reserved, &1, nil}),
         Enum.map(fact.blocks, &{:blocked, &1, nil}),
         Enum.map(fact.free, &{:free, &1, nil}),
@@ -785,12 +802,14 @@ defmodule RitmicaWeb.WorkScheduleLive do
         <small>{human_minutes(@cell.minutes)}</small>
       </div>
       <span :if={@fact.outside} class="schedule-actual-note">{gettext("Вне графика")}</span>
-      <%= for {kind, interval, session} <- @segments do %>
+      <%= for {kind, interval, entry} <- @segments do %>
         <% label = interval_label(interval, @data.branch) %>
-        <% starts_at = if @bookable? && kind == :free && !session, do: first_bookable_start(interval, @data) %>
-        <% session_path = if session && @data.can_book? && GroupsLive.manager?(@data.org) &&
-          DateTime.after?(session.starts_at, @data.now),
-          do: GroupsLive.session_path(@data.org.id, @data.branch.id, session.session, %{"day" => @day}, :personal) %>
+        <% starts_at = if @bookable? && kind == :free && !entry, do: available_start(interval, @cell.intervals, @data) %>
+        <% session_path = if kind == :free && entry && @data.can_book? && GroupsLive.manager?(@data.org) &&
+          DateTime.after?(entry.details.starts_at, @data.now),
+          do: GroupsLive.session_path(@data.org.id, @data.branch.id, entry.details.id, %{"day" => @day}, :personal) %>
+        <WorkScheduleActivities.block :if={kind == :booked} block={entry} label={label}
+          data={@data} person={@person} day={@day} />
         <.link :if={session_path} navigate={session_path} data-kind="free"
           class="work-button work-outline schedule-actual-interval schedule-free-booking"
           aria-label={gettext("Открыть свободное занятие · %{name}, %{day} · %{interval}", name: @person.name, day: @day, interval: label)}>
@@ -803,7 +822,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
           aria-label={gettext("Записать в свободное время · %{name}, %{day} · %{interval}", name: @person.name, day: @day, interval: label)}>
           <strong>{gettext("Свободно")}</strong> {label}
         </.link>
-        <span :if={!starts_at && !session_path} data-kind={kind} class="schedule-actual-interval"
+        <span :if={kind != :booked && !starts_at && !session_path} data-kind={kind} class="schedule-actual-interval"
           title={actual_label(kind)}><strong :if={kind == :free}>{gettext("Свободно")}</strong>{label}</span>
       <% end %>
       <.link :if={@bookable?} id={entry_trigger(@person, @day, nil)}
@@ -817,7 +836,6 @@ defmodule RitmicaWeb.WorkScheduleLive do
     """
   end
 
-  defp actual_label(:booked), do: gettext("Занят занятиями")
   defp actual_label(:reserved), do: gettext("Резерв")
   defp actual_label(:blocked), do: gettext("Недоступно")
   defp actual_label(:free), do: gettext("Свободно")

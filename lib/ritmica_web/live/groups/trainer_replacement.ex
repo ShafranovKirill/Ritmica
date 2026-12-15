@@ -33,6 +33,7 @@ defmodule RitmicaWeb.GroupsLive.TrainerReplacement do
        ) do
     with %{session: session} <-
            Enum.find(details.dates, &(&1.session.id == id(raw) and upcoming?(&1.session))),
+         true <- allowed_selection?(socket.assigns, session.id, scope),
          trainer when not is_nil(trainer) <-
            Enum.find(trainers(data, details.series.service_id), &(&1.id == id(value))),
          true <- scope in ["one", "following"] do
@@ -92,4 +93,17 @@ defmodule RitmicaWeb.GroupsLive.TrainerReplacement do
   end
 
   defp command(_, _, socket), do: socket
+
+  defp single_session(assigns) do
+    id = id(assigns.params["replace_session"])
+    Enum.find(assigns.data.details.dates, &(&1.session.id == id and upcoming?(&1.session)))
+  end
+
+  defp allowed_selection?(assigns, id, scope) do
+    case single_session(assigns) do
+      nil -> is_nil(assigns.params["replace_session"])
+      %{session: %{id: ^id}} -> scope == "one"
+      _ -> false
+    end
+  end
 end

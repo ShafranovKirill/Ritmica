@@ -3,6 +3,7 @@ defmodule Ritmica.Scheduling.WorkScheduleFacts do
   import Ecto.Query
 
   alias Ritmica.{Access, Repo}
+  alias Ritmica.Catalog.Service
   alias Ritmica.Scheduling.{Booking, Calendar, Occupancy, Scope, Series, Session}
 
   def list(actor, org, branch_id, ids, %Date.Range{first: first, last: last} = days) do
@@ -31,8 +32,9 @@ defmodule Ritmica.Scheduling.WorkScheduleFacts do
             )
           )
 
-        booked = bookings(org, branch_id, occupied)
-        sessions = sessions(org, branch_id, occupied)
+        local_ids = for o <- occupied, o.branch_id == branch_id, do: o.id
+        booked = bookings(org, branch_id, local_ids)
+        sessions = sessions(org, branch_id, local_ids)
 
         activities =
           occupied
@@ -48,7 +50,7 @@ defmodule Ritmica.Scheduling.WorkScheduleFacts do
     end)
   end
 
-  def summarize(entries, working, closures) do
+  def summarize(entries, working, closures, manual_intervals \\ []) do
     booked = entries |> Enum.filter(&(&1.kind == :booked)) |> Enum.sort_by(& &1.interval)
     open_sessions = Enum.filter(entries, &(&1.kind == :open_session))
     busy = Enum.map(booked, & &1.interval)
@@ -56,7 +58,8 @@ defmodule Ritmica.Scheduling.WorkScheduleFacts do
     reserved = for %{kind: :reserved, interval: interval} <- entries, do: interval
     unavailable = for %{kind: :unavailable, interval: interval} <- entries, do: interval
     occupied = merge(busy ++ open ++ reserved ++ unavailable ++ closures)
-    free = subtract(working, occupied)
+    between = between_activities(booked, manual_intervals)
+    free = subtract(merge(working ++ between), occupied)
 
     %{
       booked: booked,
@@ -70,28 +73,50 @@ defmodule Ritmica.Scheduling.WorkScheduleFacts do
     }
   end
 
-  defp bookings(org, branch, occupancies) do
-    ids = Enum.map(occupancies, & &1.id)
+  defp between_activities([first, _ | _] = booked, manual) do
+    {left, _} = first.interval
+    right = booked |> Enum.map(&elem(&1.interval, 1)) |> Enum.max()
 
+    for {from, to} <- manual, a = max(from, left), b = min(to, right), a < b, do: {a, b}
+  end
+
+  defp between_activities(_, _), do: []
+
+  defp bookings(org, branch, ids) do
     Repo.all(
       from(b in Booking,
+        join: service in Service,
+        on: service.organization_id == b.organization_id and service.id == b.service_id,
         where:
           b.organization_id == ^org and b.branch_id == ^branch and b.occupancy_id in ^ids and
             b.status != :cancelled and not b.payment_hold,
-        select: {b.occupancy_id, {b.starts_at, b.ends_at}}
+        select:
+          {b.occupancy_id,
+           %{
+             kind: :booked,
+             id: b.id,
+             source: :visit,
+             service: coalesce(fragment("? ->> 'service_name'", b.terms), service.name),
+             starts_at: b.starts_at,
+             ends_at: b.ends_at,
+             seats: b.seats,
+             remaining: 0,
+             room: nil,
+             replaceable?: b.status == :confirmed and is_nil(b.session_id)
+           }}
       )
     )
     |> Map.new()
   end
 
-  defp sessions(org, branch, occupancies) do
-    ids = Enum.map(occupancies, & &1.id)
-
+  defp sessions(org, branch, ids) do
     Repo.all(
       from(s in Session,
         as: :session,
         join: series in Series,
         on: series.organization_id == s.organization_id and series.id == s.series_id,
+        join: service in Service,
+        on: service.organization_id == s.organization_id and service.id == s.service_id,
         left_join: b in Booking,
         on:
           b.organization_id == s.organization_id and b.session_id == s.id and
@@ -99,19 +124,21 @@ defmodule Ritmica.Scheduling.WorkScheduleFacts do
         where:
           s.organization_id == ^org and s.branch_id == ^branch and s.occupancy_id in ^ids and
             is_nil(s.cancelled_at),
-        group_by: [s.id, series.kind],
+        group_by: [s.id, series.kind, service.name],
         select: {
           s,
           series.kind,
+          service.name,
           count(b.id),
           filter(count(b.id), not b.payment_hold),
+          coalesce(filter(sum(b.seats), b.status in [:confirmed, :completed]), 0),
           exists(
             from(i in Ritmica.Payments.ShiftItem, where: i.session_id == parent_as(:session).id)
           )
         }
       )
     )
-    |> Map.new(fn {session, kind, bookings, actual_bookings, pending_cancellation?} ->
+    |> Map.new(fn {session, kind, name, bookings, actual_bookings, seats, pending_cancellation?} ->
       state =
         cond do
           kind == :group or actual_bookings > 0 ->
@@ -124,23 +151,32 @@ defmodule Ritmica.Scheduling.WorkScheduleFacts do
             :reserved
         end
 
-      {session.occupancy_id, {state, session.starts_at, session.ends_at, session.id}}
+      {session.occupancy_id,
+       %{
+         id: session.id,
+         source: kind,
+         kind: state,
+         service: name,
+         starts_at: session.starts_at,
+         ends_at: session.ends_at,
+         seats: seats,
+         remaining: max(session.capacity - seats, 0),
+         room: session.room,
+         series: session.series_id,
+         replaceable?:
+           kind == :group and not pending_cancellation? and is_nil(session.attendance_closed_at)
+       }}
     end)
   end
 
   defp activity(o, branch, booked, sessions) do
     busy = {us(o.starts_at), us(o.ends_at)}
 
-    booking =
-      case booked[o.id] do
-        {start, finish} -> {:booked, start, finish, nil}
-        nil -> nil
-      end
-
-    case {o.branch_id == branch, booking || sessions[o.id]} do
-      {true, {kind, start, finish, session}} when kind in [:booked, :open_session] ->
+    case {o.branch_id == branch, sessions[o.id] || booked[o.id]} do
+      {true, %{kind: kind, starts_at: start, ends_at: finish} = details}
+      when kind in [:booked, :open_session] ->
         interval = {us(start), us(finish)}
-        entry = %{id: o.id, kind: kind, interval: interval, session: session, starts_at: start}
+        entry = %{id: o.id, kind: kind, interval: interval, details: details}
 
         buffers =
           for pad <- subtract([busy], [interval]), do: %{id: o.id, kind: :reserved, interval: pad}

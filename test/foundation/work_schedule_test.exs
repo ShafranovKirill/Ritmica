@@ -381,6 +381,227 @@ defmodule Ritmica.WorkScheduleTest do
     refute has_element?(view, "tbody th", free.name)
   end
 
+  test "fact combines adjacent activities and opens only the permitted visit and session details" do
+    s = managed_studio("work-schedule-activities")
+    employee = performer(s)
+    shift(s, employee)
+
+    assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:group_classes])
+
+    assert {:ok, _} =
+             Catalog.update_service(s.owner.id, s.org.id, s.service.id, %{
+               buffer_before_minutes: 0,
+               buffer_after_minutes: 0
+             })
+
+    assert {:ok, group_service} =
+             Catalog.create_service(s.owner.id, s.org.id, %{
+               name: "Group Stretch",
+               category_id: s.service.category_id,
+               service_type: "group",
+               capacity: 3,
+               duration_minutes: 30
+             })
+
+    offer(%{s | service: group_service}, employee, s.branch)
+    substitute = performer(%{s | service: group_service}, "Substitute")
+    shift(s, substitute)
+
+    individual = selection(s, moment(s, ~T[10:00:00]), employee)
+
+    assert {:ok, [booking]} =
+             Bookings.book(s.owner.id, s.org.id, "fact-visit", s.customer.id, [individual])
+
+    assert {:ok, %{series: series, sessions: [group]}} =
+             Scheduling.create_series(s.owner.id, s.org.id, s.branch.id, group_service.id, %{
+               name: "Stretch",
+               sessions: [
+                 %{performer_id: employee.id, starts_at: moment(s, ~T[10:30:00]), room: "A"}
+               ]
+             })
+
+    url =
+      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule?date=#{s.day}&view=week&mode=actual"
+
+    conn = staff_conn(s.owner)
+    {:ok, view, _} = live(conn, url)
+    cell = "#schedule-actual-#{employee.id}-#{s.day}"
+    assert has_element?(view, cell <> " button[data-kind=booked]", "10:00–11:00")
+    refute has_element?(view, cell <> " button[data-kind=booked]", "10:00–10:30")
+    assert has_element?(view, cell <> " [popover] li:nth-child(1)", "Pilates")
+    assert has_element?(view, cell <> " [popover] li:nth-child(2)", "Group Stretch")
+    assert has_element?(view, cell <> " [popover] li:nth-child(2)", "Занято 0 · Свободно 3")
+    assert has_element?(view, cell <> " [popover] li:nth-child(2)", "Зал A · #{s.branch.name}")
+    assert has_element?(view, ".work-schedule-person-total", "2 зап.")
+    assert has_element?(view, ".work-schedule-person-total", "1 ч")
+    refute render(view) =~ s.customer.name
+
+    href = fn selector, text ->
+      view
+      |> element(cell <> " " <> selector, text)
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("a")
+      |> LazyHTML.attribute("href")
+      |> hd()
+    end
+
+    direct = href.("li:nth-child(1) a.schedule-activity-link", "Pilates")
+    assert direct =~ "/visits/#{booking}?"
+    {:ok, visit, _} = live(conn, direct)
+    assert has_element?(visit, "#visit-sheet")
+    refute has_element?(visit, "#visit-actions-#{booking}-form")
+
+    {:ok, move, _} = live(conn, href.("li:nth-child(1) a.schedule-activity-replace", "Заменить"))
+    assert has_element?(move, "#visit-actions-#{booking}-form")
+    assert has_element?(move, "#journal-editor-entry-performer")
+
+    {:ok, group_view, _} =
+      live(conn, href.("li:nth-child(2) a.schedule-activity-link", "Group Stretch"))
+
+    assert has_element?(group_view, ".group-session-layout")
+    assert has_element?(group_view, "#group-title", "Group Stretch")
+
+    replacement = href.("li:nth-child(2) a.schedule-activity-replace", "Заменить")
+    assert replacement =~ "series=#{series.id}"
+    {:ok, replace, _} = live(conn, String.split(replacement, "#") |> hd())
+    assert has_element?(replace, "#group-replacement input[name=session][value='#{group.id}']")
+    assert has_element?(replace, "#group-replacement input[name=scope][value=one]")
+    refute has_element?(replace, "#group-replacement [data-value=following]")
+
+    replace
+    |> element("#group-replacement")
+    |> render_submit(%{
+      "session" => to_string(group.id),
+      "trainer" => to_string(substitute.id),
+      "scope" => "following"
+    })
+
+    refute has_element?(replace, "#group-replacement-preview")
+
+    replace
+    |> form("#group-replacement", %{"trainer" => to_string(substitute.id)})
+    |> render_submit()
+
+    assert has_element?(replace, "#group-replacement-preview")
+
+    past_day = Date.add(s.day, -14)
+
+    assert {:ok, %{sessions: [past]}} =
+             Scheduling.create_series(s.owner.id, s.org.id, s.branch.id, group_service.id, %{
+               name: "Past group",
+               sessions: [
+                 %{performer_id: employee.id, starts_at: moment(s, ~T[10:30:00], past_day)}
+               ]
+             })
+
+    {:ok, previous, _} = live(conn, String.replace(url, to_string(s.day), to_string(past_day)))
+    past_cell = "#schedule-actual-#{employee.id}-#{past_day}"
+    assert has_element?(previous, past_cell <> " [popover] a[href*='session=#{past.id}']")
+    refute has_element?(previous, past_cell <> " [popover] .schedule-activity-replace")
+    refute has_element?(previous, past_cell <> " a[data-kind=free]")
+
+    limited = account("Fact reader")
+    grant(s.owner, s.org, limited, :admin, [s.branch])
+
+    assert {:ok, :admin} =
+             Ritmica.Identity.update_role(
+               s.operator.id,
+               s.org.id,
+               :admin,
+               %{"groups" => false, "reschedule" => false},
+               :any
+             )
+
+    {:ok, reader, _} = live(staff_conn(limited), url)
+    assert has_element?(reader, cell <> " button[data-kind=booked]", "10:00–11:00")
+    assert has_element?(reader, cell <> " [popover] .schedule-activity-link", "Pilates")
+    refute has_element?(reader, cell <> " [popover] .schedule-activity-link", "Group Stretch")
+    refute has_element?(reader, cell <> " [popover] .schedule-activity-replace")
+  end
+
+  test "fact exposes only the available gaps between bookings outside shifts" do
+    s = managed_studio("work-schedule-fact-gaps")
+    employee = performer(s)
+
+    assert {:ok, other_branch} =
+             Organizations.create_branch(s.owner.id, s.org.id, %{
+               name: "Other location",
+               time_zone: s.branch.time_zone,
+               address: "Тестовая улица, 1"
+             })
+
+    offer(s, employee, other_branch)
+    shift(s, employee, %{}, other_branch)
+    rule(s, employee, %{kind: :break, day: s.day, starts_at: ~T[12:00:00], ends_at: ~T[12:30:00]})
+
+    for {starts_at, ends_at, key} <- [
+          {~T[10:00:00], ~T[10:30:00], "first"},
+          {~T[14:00:00], ~T[14:30:00], "last"}
+        ] do
+      spec = %{
+        performer_id: employee.id,
+        starts_at: moment(s, starts_at),
+        ends_at: moment(s, ends_at)
+      }
+
+      assert {:ok, [_]} =
+               Groups.create_work_schedule_entry(
+                 s.owner.id,
+                 s.org.id,
+                 s.branch.id,
+                 s.service.id,
+                 spec,
+                 s.customer.id,
+                 :later,
+                 key
+               )
+    end
+
+    cross = %{selection(s, moment(s, ~T[11:15:00]), employee) | branch_id: other_branch.id}
+
+    other_customer = %{
+      name: "Other customer",
+      phone: "+79998887555"
+    }
+
+    assert {:ok, customer} =
+             Ritmica.Customers.create(s.owner.id, s.org.id, other_branch.id, other_customer)
+
+    assert {:ok, [_]} =
+             Bookings.book(s.owner.id, s.org.id, "fact-cross-gap", customer.id, [cross])
+
+    url =
+      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule?date=#{s.day}&view=week&mode=actual"
+
+    {:ok, view, _} = live(staff_conn(s.owner), url)
+    cell = "#schedule-actual-#{employee.id}-#{s.day}"
+    assert has_element?(view, cell <> " a[data-kind=free]", "10:45–11:00")
+    assert has_element?(view, cell <> " a[data-kind=free]", "12:30–13:45")
+    assert has_element?(view, cell <> " [data-kind=blocked]", "11:00–12:00")
+    refute has_element?(view, cell <> " [popover]", other_branch.name)
+    refute has_element?(view, cell <> " [data-kind=free]", "12:00–12:30")
+    refute has_element?(view, cell <> " [data-kind=free]", "08:00")
+    refute has_element?(view, cell <> " [data-kind=free]", "20:00")
+    refute has_element?(view, cell <> " .schedule-actual-shift")
+
+    limited = account("Fact booker")
+    grant(s.owner, s.org, limited, :admin, [s.branch])
+
+    assert {:ok, :admin} =
+             Ritmica.Identity.update_role(
+               s.operator.id,
+               s.org.id,
+               :admin,
+               %{"edit_schedule" => false},
+               :any
+             )
+
+    {:ok, reader, _} = live(staff_conn(limited), url)
+    assert has_element?(reader, cell <> " span[data-kind=free]", "10:45–11:00")
+    refute has_element?(reader, cell <> " a[data-kind=free]")
+  end
+
   test "fact creates a private personal appointment without adding a shift and permits a later booking" do
     s = managed_studio("work-schedule-open-session")
     employee = performer(s)

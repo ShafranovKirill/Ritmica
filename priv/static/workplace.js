@@ -17,6 +17,7 @@ import {planCalendar} from "./workplace/plan-calendar.js";
 import {guardJournalHistory, workplace} from "./workplace/journal-workplace.js";
 import {installSidebar, journalDateCalendar, sidebarJournalCalendar, workspaceSwitcher} from "./workplace/sidebar.js";
 import {installWorkTooltip} from "./workplace/tooltip.js";
+import {installScheduleActivities} from "./workplace/schedule-activities.js";
 
 function syncStaffPhoto(image) {
   if (image instanceof HTMLImageElement && image.matches(".staff-avatar img")) {
@@ -140,6 +141,7 @@ if (csrf) {
       },
       ScheduleGrid: {
         mounted() {
+          this.removeActivities = installScheduleActivities(this.el);
           this.revealToday = () => {
             const date = this.el.querySelector("th[aria-current=date]");
             if (!date) { this.el.scrollLeft = 0; return; }
@@ -156,7 +158,8 @@ if (csrf) {
             this.layout = layout;
             this.revealToday();
           }
-        }
+        },
+        destroyed() { this.removeActivities(); }
       },
       JournalMoveConfirm: journalMoveConfirm,
       BookingEditor: bookingEditor,

@@ -123,7 +123,7 @@
         id={"visit-actions-#{@visit.id}"}
         kind={:visit}
         context={@context}
-        initial={nil}
+        initial={if @action == "move" && DateTime.after?(@visit.starts_at, DateTime.utc_now()), do: "move"}
       />
       <.live_component
         :if={@tab == "notes" && Ritmica.Permissions.available?(@organization, :notes)}

@@ -31,6 +31,7 @@ defmodule RitmicaWeb.VisitSheet do
   attr(:navigation, Navigation, required: true)
   attr(:history, :list, required: true)
   attr(:tab, :string, required: true)
+  attr(:action, :string, default: nil)
 
   def visit_sheet(assigns), do: visit_sheet_markup(assigns)
 
