@@ -104,14 +104,6 @@
 .schedule-legend [data-kind=none], .schedule-plan-day[data-plan=none] :is(.work-schedule-empty,.schedule-plan-preview) {
   background:repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--border) 35%, transparent) 5px 6px)
 }
-.schedule-legend-plan {gap:.3rem .4rem}
-.schedule-legend-plan li {
-  padding:.2rem .45rem; border:1px solid var(--border); border-radius:.4rem;
-  background:var(--surface); line-height:1.2
-}
-.schedule-legend-plan li[data-plan=weekly] {border-color:var(--success-border); background:var(--success-surface); color:var(--success)}
-.schedule-legend-plan li[data-plan=dated] {border-color:var(--schedule-dated-border); background:var(--schedule-dated-surface); color:var(--schedule-dated-ink); font-weight:650}
-.schedule-legend-plan li[data-plan=off] {background:var(--hover)}
 .schedule-legend-plan :is([data-kind=weekly],[data-kind=dated]) {border-color:currentColor; background:currentColor}
 .schedule-legend-plan [data-kind=none] {
   background:repeating-linear-gradient(135deg, var(--surface) 0 2px, var(--border) 2px 3px)
