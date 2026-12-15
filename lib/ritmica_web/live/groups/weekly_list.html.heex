@@ -36,6 +36,14 @@
         {gettext("Показать")}
       </SaladUI.Button.button>
     </RitmicaWeb.FilterBar.form>
+    <.link
+      navigate={if RitmicaWeb.JournalPaths.windows_enabled?(), do: GroupsLive.windows_path(@data)}
+      patch={unless RitmicaWeb.JournalPaths.windows_enabled?(), do: GroupsLive.schedule_path(@data, %{"day" => @data.day, "create" => "1"})}
+      class="work-button work-primary"
+      id="group-create"
+    >
+      {gettext("Создать занятие")}
+    </.link>
   </div>
   <p class="work-hint">
     {Elixir.Calendar.strftime(@data.day, "%d.%m.%Y")} – {Elixir.Calendar.strftime(

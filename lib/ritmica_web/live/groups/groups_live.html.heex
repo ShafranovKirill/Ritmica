@@ -20,28 +20,7 @@
           @data.kind == :personal -> gettext("Персональные занятия")
           true -> gettext("Групповые занятия")
         end}
-      >
-        <:action :if={@data.page == :list && can_create_schedule?(@data.org, @data.kind)}>
-          <.link patch={schedule_path(@data, %{"day" => Enum.max([@data.day, @data.today], Date), "schedule" => "1"})}
-            class={["work-button work-primary", @data.kind == :personal && "personal-schedule-create"]} id="group-create"
-            aria-label={if @data.kind == :personal, do: gettext("Создать расписание")}>
-            <span :if={@data.kind == :personal} class="personal-schedule-create-icon" aria-hidden="true">
-              <RitmicaWeb.JournalComponents.journal_icon name="plus" />
-            </span>
-            <span>{if @data.kind == :personal, do: gettext("Создать расписание"), else: gettext("Добавить расписание")}</span>
-          </.link>
-        </:action>
-        <:action :if={@data.page == :list && !pro_schedule?(@data.org)}>
-          <.link
-            navigate={if RitmicaWeb.JournalPaths.windows_enabled?(), do: windows_path(@data)}
-            patch={unless RitmicaWeb.JournalPaths.windows_enabled?(), do: schedule_path(@data,%{"day"=>@data.day,"create"=>"1"})}
-            class="work-button work-primary"
-            id="group-create"
-          >
-            {gettext("Создать занятие")}
-          </.link>
-        </:action>
-      </RitmicaWeb.AdminFields.page_header>
+      />
 
       <main class="work-main admin-main admin-stack">
         <RitmicaWeb.WorkplaceControls.toast :if={!@data && @notice} id="groups-notice">{@notice}</RitmicaWeb.WorkplaceControls.toast>

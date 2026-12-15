@@ -44,7 +44,11 @@
   .group-schedule-service-setup { grid-template-columns: minmax(0, 1fr); }
 }
 
-.group-list-filters { position: relative; }
+.group-list-filters { position: relative; align-items: center; flex-wrap: nowrap; gap: .4rem .8rem; }
+.group-filter-summary { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; min-width: 0; }
+.group-filter-summary .work-hint { margin: 0; }
+#groups-screen .work-toolbar > #group-create { margin-inline-start: auto; flex: none; }
+.group-list-filters > #group-create { align-self: start; }
 .group-filter-panel { margin: auto; width: min(22rem, calc(100% - 1.5rem)); padding: 1rem; }
 #group-schedule-list { container: group-schedules / inline-size; }
 .group-schedule-table td small { display: block; }

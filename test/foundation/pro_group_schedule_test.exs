@@ -234,6 +234,13 @@ defmodule Ritmica.ProGroupScheduleTest do
     assert has_element?(view, "#group-schedule-filters input[name=customer]")
     assert has_element?(view, "#group-history-#{id}[href*='subject_type=class_series']")
     assert has_element?(view, "td", "Movement")
+    assert has_element?(view, ".group-list-filters #group-filter-trigger", "Фильтры")
+    assert has_element?(view, ".group-list-filters > #group-create", "Добавить расписание")
+    refute has_element?(view, ".admin-page-heading #group-create")
+
+    render_click(element(view, "#group-create"))
+    assert has_element?(view, "#group-schedule-dialog[data-return-focus='group-create']")
+    render_click(element(view, "#group-schedule-dialog [data-group-close]"))
 
     render_click(element(view, "#group-copy-#{id}"))
     assert has_element?(view, "#group-schedule-dialog.studio-create-dialog-large")

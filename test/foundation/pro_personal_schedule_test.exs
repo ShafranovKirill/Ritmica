@@ -94,8 +94,16 @@ defmodule Ritmica.ProPersonalScheduleTest do
     conn = staff_conn(s.owner, "personal-schedule-workspace@example.test")
     {:ok, personal, _} = live(conn, base <> "/personal-schedule?day=#{s.day}")
 
+    assert has_element?(personal, ".group-list-filters #group-filter-trigger", "Фильтры")
+    assert has_element?(personal, ".group-list-filters > #group-create.personal-schedule-create")
+    refute has_element?(personal, ".admin-page-heading #group-create")
     render_click(element(personal, "#group-create"))
-    assert has_element?(personal, "#group-schedule-dialog", "Создать персональное расписание")
+
+    assert has_element?(
+             personal,
+             "#group-schedule-dialog[data-return-focus='group-create']",
+             "Создать персональное расписание"
+           )
 
     row =
       case Date.day_of_week(s.day) do

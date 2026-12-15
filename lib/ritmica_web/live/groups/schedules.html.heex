@@ -1,10 +1,21 @@
 <div>
   <div class="work-toolbar group-list-filters">
-    <SaladUI.Button.button id="group-filter-trigger" type="button" variant="outline" class="work-button work-outline"
-      aria-controls="group-schedule-filters" {%{popovertarget: "group-schedule-filters"}}>
-      {gettext("Фильтры")}
-    </SaladUI.Button.button>
-    <p :if={map_size(@filters) > 0} class="work-hint">{gettext("Применено фильтров: %{count}", count: map_size(@filters))}</p>
+    <div class="group-filter-summary">
+      <SaladUI.Button.button id="group-filter-trigger" type="button" variant="outline" class="work-button work-outline"
+        aria-controls="group-schedule-filters" {%{popovertarget: "group-schedule-filters"}}>
+        {gettext("Фильтры")}
+      </SaladUI.Button.button>
+      <p :if={map_size(@filters) > 0} class="work-hint">{gettext("Применено фильтров: %{count}", count: map_size(@filters))}</p>
+    </div>
+    <.link :if={GroupsLive.can_create_schedule?(@data.org, @data.kind)}
+      patch={GroupsLive.schedule_path(@data, %{"day" => Enum.max([@data.day, @data.today], Date), "schedule" => "1"})}
+      class={["work-button work-primary", @data.kind == :personal && "personal-schedule-create"]} id="group-create"
+      aria-label={if @data.kind == :personal, do: gettext("Создать расписание")}>
+      <span :if={@data.kind == :personal} class="personal-schedule-create-icon" aria-hidden="true">
+        <RitmicaWeb.JournalComponents.journal_icon name="plus" />
+      </span>
+      <span>{if @data.kind == :personal, do: gettext("Создать расписание"), else: gettext("Добавить расписание")}</span>
+    </.link>
     <section id="group-schedule-filters" popover="auto" role="dialog" aria-label={gettext("Фильтры расписаний")}
       class="work-card group-filter-panel">
       <form phx-submit="schedule-filter" class="admin-stack">
