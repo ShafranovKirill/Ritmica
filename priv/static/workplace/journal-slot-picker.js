@@ -16,7 +16,7 @@ export function branchOpenAt(data, starts) {
 export function freeWindowAt(data, staff, starts) {
   const minutes = Number(starts.slice(11, 13)) * 60 + Number(starts.slice(14, 16));
   if (minutes % data.step !== 0) return null;
-  return data.windows.find(interval => String(interval.resourceId) === String(staff) &&
+  return data.windows.find(interval => !interval.extendedProps?.personalWindow && String(interval.resourceId) === String(staff) &&
     interval.start.slice(0, 19) <= starts && starts < interval.end.slice(0, 19));
 }
 

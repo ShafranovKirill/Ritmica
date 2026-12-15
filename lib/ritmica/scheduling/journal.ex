@@ -9,7 +9,7 @@ defmodule Ritmica.Scheduling.Journal do
   alias Ritmica.Identity.Account
   alias Ritmica.Identity.Membership
   alias Ritmica.Organizations.Branch
-  alias Ritmica.Payments.{Attempt, Balance, CertificateEntry, Share, Visit}
+  alias Ritmica.Payments.{Attempt, Balance, CertificateEntry, Share, ShiftItem, Visit}
   alias Ritmica.Scheduling.{Booking, BookingTransition, Calendar, Event, Scope, Session}
 
   def list(actor, org, branch_id, %Date{} = day, view, filters \\ %{})
@@ -209,6 +209,7 @@ defmodule Ritmica.Scheduling.Journal do
 
         query =
           from(s in Session,
+            as: :journal_session,
             where:
               s.organization_id == ^org and s.branch_id == ^branch.id and
                 s.starts_at < ^to and s.ends_at > ^from and s.performer_id in subquery(performers)
@@ -233,6 +234,14 @@ defmodule Ritmica.Scheduling.Journal do
 
             {:performer_ids, ids}, q ->
               from(s in q, where: s.performer_id in ^ids)
+
+            {:exclude_closing, true}, q ->
+              where(
+                q,
+                not exists(
+                  from(i in ShiftItem, where: i.session_id == parent_as(:journal_session).id)
+                )
+              )
 
             {field, value}, q ->
               from(s in q, where: field(s, ^field) == ^value)
@@ -493,11 +502,18 @@ defmodule Ritmica.Scheduling.Journal do
   end
 
   defp validate_session_filters(filters) when is_map(filters) do
-    if Map.keys(filters) --
-         [:performer_id, :performer_ids, :service_id, :category_id, :days, :series_kind] ==
-         [],
-       do: validate_filters(filters),
-       else: {:error, :invalid_filters}
+    {exclude_closing, selection} = Map.pop(filters, :exclude_closing)
+
+    with true <- exclude_closing in [nil, true],
+         true <-
+           Map.keys(selection) --
+             [:performer_id, :performer_ids, :service_id, :category_id, :days, :series_kind] ==
+             [],
+         {:ok, _} <- validate_filters(selection) do
+      {:ok, if(exclude_closing, do: filters, else: selection)}
+    else
+      _ -> {:error, :invalid_filters}
+    end
   end
 
   defp validate_session_filters(_), do: {:error, :invalid_filters}

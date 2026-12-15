@@ -24,6 +24,10 @@ defmodule RitmicaWeb.VisitSheet do
     }
   end
 
+  def editable?(visit, org) do
+    org.role in [:owner, :admin] && !visit.session_id && visit.status in [:booked, :confirmed]
+  end
+
   attr(:visit, :map, required: true)
   attr(:organization, :map, required: true)
   attr(:branch_name, :string, required: true)
@@ -32,8 +36,42 @@ defmodule RitmicaWeb.VisitSheet do
   attr(:history, :list, required: true)
   attr(:tab, :string, required: true)
   attr(:action, :string, default: nil)
+  attr(:drawer?, :boolean, default: false)
+  attr(:drawer_base, :string, default: nil)
+  attr(:trigger, :string, default: nil)
+  attr(:host_hook?, :boolean, default: false)
+  attr(:session_edit_path, :string, default: nil)
 
   def visit_sheet(assigns), do: visit_sheet_markup(assigns)
+
+  attr(:visit, :map, required: true)
+
+  defp comment_save(assigns) do
+    ~H"""
+    <SaladUI.Button.button form={"visit-comment-#{@visit.id}"} class="work-button work-primary"
+      type="submit" data-save-comment>
+      <span class="work-save-label">{gettext("Сохранить комментарий")}</span>
+      <span class="work-save-progress">{gettext("Сохранение…")}</span>
+    </SaladUI.Button.button>
+    """
+  end
+
+  defp panel_path(assigns, extra \\ %{}) do
+    if assigns.drawer_base do
+      RitmicaWeb.ScheduleDrawer.path(
+        assigns.drawer_base,
+        :visit,
+        assigns.visit.id,
+        Map.merge(assigns.navigation.params, extra)
+      )
+    else
+      visit_path(
+        assigns.organization.id,
+        assigns.visit.id,
+        Map.merge(assigns.navigation.params, extra)
+      )
+    end
+  end
 
   embed_templates("visit_sheet.html", suffix: "_markup")
 

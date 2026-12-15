@@ -5,7 +5,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
 
   alias Ritmica.{Organizations, Permissions, Scheduling, Workplace}
   alias Ritmica.Scheduling.{Calendar, Window, Windows, WorkScheduleFacts}
-  alias RitmicaWeb.{AdminFields, GroupsLive, JournalPaths, WorkScheduleActivities}
+  alias RitmicaWeb.{AdminFields, GroupsLive, JournalPaths, ScheduleDrawer, WorkScheduleActivities}
   import WorkScheduleActivities, only: [interval_label: 2]
 
   @filter_params ~w(staff position specialization search availability activity sort)
@@ -77,8 +77,43 @@ defmodule RitmicaWeb.WorkScheduleLive do
   end
 
   @impl true
-  def handle_info(event, socket) when event in [:workplace_access_changed, :workday_saved],
-    do: {:noreply, refresh(socket)}
+  def handle_info(event, socket)
+      when event in [
+             :workplace_access_changed,
+             :workday_saved,
+             :visit_changed,
+             :schedule_record_changed
+           ],
+      do: {:noreply, refresh(socket)}
+
+  def handle_info({:visit_comment_undo_expired, id, token}, socket) do
+    if AdminFields.id(socket.assigns.params["record"]) == id do
+      send_update(RitmicaWeb.VisitComment, id: "comment-editor-#{id}", expire_undo: token)
+    end
+
+    {:noreply, socket}
+  end
+
+  def handle_info({:journal_saved, id}, %{assigns: %{data: data, params: params}} = socket)
+      when not is_nil(data) do
+    base = path(data, data.query)
+
+    to =
+      if id,
+        do: ScheduleDrawer.path(base, :visit, id, ScheduleDrawer.visit_context(params)),
+        else: ScheduleDrawer.visit_return(base, params)
+
+    {:noreply, push_patch(socket, to: to, replace: true)}
+  end
+
+  def handle_info({:journal_editor_closed, _}, %{assigns: %{data: data, params: params}} = socket)
+      when not is_nil(data),
+      do:
+        {:noreply,
+         push_patch(socket,
+           to: ScheduleDrawer.visit_return(path(data, data.query), params),
+           replace: true
+         )}
 
   def handle_info({:work_schedule_entry_saved, booked?}, %{assigns: %{data: data}} = socket) do
     notice =
@@ -789,7 +824,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
         <% label = interval_label(interval, @data.branch) %>
         <% starts_at = if @bookable? && kind == :free, do: available_start(interval, @cell.intervals, @data) %>
         <WorkScheduleActivities.block :if={kind == :booked} block={entry} label={label}
-          data={@data} person={@person} day={@day} />
+          data={@data} person={@person} day={@day} drawer_base={path(@data, @data.query)} />
         <.link :if={starts_at} id={entry_trigger(@person, @day, starts_at)}
           patch={if @data.can_create_entry?, do: entry_path(@data, @person, @day, starts_at)}
           navigate={if !@data.can_create_entry?, do: booking_path(@data, @person, @day, starts_at)}
@@ -1027,13 +1062,27 @@ defmodule RitmicaWeb.WorkScheduleLive do
                 {@notice}
               </RitmicaWeb.WorkplaceControls.toast>
               <% entry = schedule_entry(@data, @params) %>
-              <AdminFields.create_dialog :if={entry} id="work-schedule-entry" size={:large} title={gettext("Создание записи")}
-                trigger={entry_trigger(entry.person, entry.day, entry.start)}
-                fallback_trigger={entry_trigger(entry.person, entry.day, nil)} close_path={path(@data, @data.query)}>
+              <RitmicaWeb.WorkplaceControls.dialog :if={entry} id="work-schedule-entry" phx-hook="GroupSheet"
+                class="work-sheet schedule-session-editor" aria-label={gettext("Создание персонального занятия")}
+                data-return-focus={entry_trigger(entry.person, entry.day, entry.start)}
+                data-return-focus-fallback={entry_trigger(entry.person, entry.day, nil)}>
+                <.link patch={path(@data, @data.query)} replace data-group-close
+                  aria-label={gettext("Закрыть")} class="ritmica-dialog-close"></.link>
                 <.live_component module={RitmicaWeb.WorkScheduleEntry} id={"work-schedule-entry-#{entry.person.id}-#{entry.day}-#{entry.start}"}
                   actor={@actor} work_token={@work_token} branch={@data.branch} org={@data.org} people={@data.all_performers}
                   today={@data.today} entry={entry} close_path={path(@data, @data.query)} />
-              </AdminFields.create_dialog>
+              </RitmicaWeb.WorkplaceControls.dialog>
+              <%= if @data.mode == :actual && @params["record"] do %>
+                <% drawer_base = path(@data, @data.query) %>
+                <ScheduleDrawer.session_drawer
+                  data={ScheduleDrawer.session(@actor, @data.org, @data.branch, @params)}
+                  base={drawer_base} params={@params} actor={@actor} work_token={@work_token}
+                  trigger={@params["record_focus"]} />
+                <ScheduleDrawer.visit_drawer
+                  record={ScheduleDrawer.visit(@actor, @data.org, @data.branch, @params)}
+                  data={@data} base={drawer_base} params={@params} actor={@actor} work_token={@work_token}
+                  purpose={assigns[:purpose]} trigger={@params["record_focus"]} />
+              <% end %>
               <.live_component :if={@data.can_edit? && @data.mode == :plan} module={RitmicaWeb.SidebarStaff} id="schedule-day-editor" actor={@actor}
                 work_token={@work_token} org={@data.org.id} branch={@data.branch}
                 access={@data.org} performers={if compact_plan?(@data), do: @data.all_performers, else: @data.performers}

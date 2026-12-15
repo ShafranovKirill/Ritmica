@@ -7,7 +7,6 @@ defmodule RitmicaWeb.GroupsLive do
   import __MODULE__.Workspace, only: [refresh: 1, parse_day: 1, local: 3]
 
   alias __MODULE__.{SeriesDates, SessionCard, TrainerReplacement, WeeklyList, Workspace}
-  alias Ritmica.Permissions
   alias Ritmica.Scheduling.Groups
 
   @journal_params RitmicaWeb.JournalPaths.filter_keys()
@@ -38,12 +37,7 @@ defmodule RitmicaWeb.GroupsLive do
 
   def can_schedule?(org, :group), do: can_schedule?(org)
 
-  def can_create_schedule?(org, :personal),
-    do:
-      can_schedule?(org, :personal) and Permissions.available?(org, :customers) and
-        Permissions.available?(org, :book)
-
-  def can_create_schedule?(org, :group), do: can_schedule?(org, :group)
+  def can_create_schedule?(org, kind), do: can_schedule?(org, kind)
 
   def path(org, branch, params \\ %{}, kind \\ :group) do
     suffix = if kind == :personal, do: "personal-schedule", else: "groups"
@@ -52,6 +46,16 @@ defmodule RitmicaWeb.GroupsLive do
   end
 
   def schedule_path(data, params \\ %{}), do: path(data.org.id, data.branch.id, params, data.kind)
+
+  def drawer_base(data, params) do
+    schedule_path(
+      data,
+      Map.merge(
+        %{"day" => data.day},
+        Map.take(params, ~w(series series_section schedule source focus_session show_dates))
+      )
+    )
+  end
 
   def series_path(data, id, params \\ %{}) do
     schedule_path(data, Map.merge(%{"day" => data.day, "series" => id}, params))
@@ -189,7 +193,9 @@ defmodule RitmicaWeb.GroupsLive do
           <SaladUI.Badge.badge :if={row.session.cancelled_at} class="work-badge" data-status="cancelled">{gettext("Отменено")}</SaladUI.Badge.badge>
         </div>
         <.link id={"group-session-#{row.session.id}"} class="work-button work-outline"
-          patch={session_path_for(@data, row.session.id, %{"day" => @data.day, "series_dialog" => @dialog})}>
+          patch={RitmicaWeb.ScheduleDrawer.path(
+            drawer_base(@data, %{"schedule" => @dialog, "source" => @source.series.id, "show_dates" => "1"}),
+            :personal, row.session.id)}>
           {gettext("Открыть занятие")}
         </.link>
       </li>
@@ -355,9 +361,45 @@ defmodule RitmicaWeb.GroupsLive do
       when event in [:group_schedule_created, :group_schedule_updated],
       do: {:noreply, socket}
 
-  def handle_info(:workplace_access_changed, socket) do
+  def handle_info(event, socket)
+      when event in [:workplace_access_changed, :visit_changed, :schedule_record_changed] do
     {:noreply, socket |> update(:revision, &(&1 + 1)) |> refresh()}
   end
+
+  def handle_info({:visit_comment_undo_expired, booking_id, token}, socket) do
+    if id(socket.assigns.params["record"]) == booking_id do
+      send_update(RitmicaWeb.VisitComment, id: "comment-editor-#{booking_id}", expire_undo: token)
+    end
+
+    {:noreply, socket}
+  end
+
+  def handle_info({:journal_saved, id}, %{assigns: %{data: data, params: params}} = socket)
+      when not is_nil(data) do
+    base = drawer_base(data, params)
+
+    to =
+      if id,
+        do:
+          RitmicaWeb.ScheduleDrawer.path(
+            base,
+            :visit,
+            id,
+            RitmicaWeb.ScheduleDrawer.visit_context(params)
+          ),
+        else: RitmicaWeb.ScheduleDrawer.visit_return(base, params)
+
+    {:noreply, push_patch(socket, to: to, replace: true)}
+  end
+
+  def handle_info({:journal_editor_closed, _}, %{assigns: %{data: data, params: params}} = socket)
+      when not is_nil(data),
+      do:
+        {:noreply,
+         push_patch(socket,
+           to: RitmicaWeb.ScheduleDrawer.visit_return(drawer_base(data, params), params),
+           replace: true
+         )}
 
   def handle_info(
         {:group_dates_saved, revision, series, notice},

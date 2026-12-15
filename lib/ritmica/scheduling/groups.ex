@@ -297,60 +297,67 @@ defmodule Ritmica.Scheduling.Groups do
     end)
   end
 
-  def change_session(actor, org, branch_id, id, start, capacity, expected)
-      when is_struct(start, DateTime) and capacity in 1..2_147_483_647 do
-    Access.run_in_block(
-      actor,
-      org,
-      :edit_groups,
-      :group_classes,
-      fn member ->
-        with :ok <- manager(member),
-             {:ok, branch} <- Scope.branch(member, org, branch_id),
-             [session] <- Session.lock_many(org, [id]),
-             %Series{kind: :group} <- Repo.get(Series, session.series_id),
-             true <-
-               session.branch_id == branch.id and is_nil(session.cancelled_at) and
-                 is_nil(session.attendance_closed_at),
-             true <-
-               DateTime.after?(session.starts_at, DateTime.utc_now()) and
-                 DateTime.after?(start, DateTime.utc_now()) and
-                 not ShiftCancellations.session_closing?(id),
-             rows =
-               Repo.all(
-                 from(b in Ritmica.Scheduling.Booking,
-                   where: b.session_id == ^id and b.status in [:confirmed, :completed],
-                   order_by: b.id,
-                   lock: "FOR NO KEY UPDATE"
-                 )
-               ),
-             true <-
-               session_revision(session, rows) == expected and
-                 Enum.sum_by(rows, & &1.seats) <= capacity,
-             :ok <- move_session_time(actor, branch, member, session, rows, start),
-             {:ok, updated} <-
-               Repo.update(
-                 Ecto.Changeset.change(session,
-                   capacity: capacity,
-                   starts_at: start,
-                   ends_at:
-                     DateTime.add(
-                       start,
-                       DateTime.diff(session.ends_at, session.starts_at, :microsecond),
-                       :microsecond
-                     )
-                 )
-               ),
-             {:ok, _} <- Ritmica.Audit.record(actor, org, "class_session.changed", id, branch_id) do
-          {:ok, updated}
-        else
-          {:error, _} = error -> error
-          _ -> {:error, :stale_selection}
-        end
-      end,
-      "FOR NO KEY UPDATE"
-    )
+  def change_session(actor, org, branch_id, id, start, capacity, expected, kind \\ :group)
+      when is_struct(start, DateTime) and capacity in 1..2_147_483_647 and
+             (kind == :group or (kind == :personal and capacity == 1)) do
+    change_session_access(actor, org, kind, fn member ->
+      with :ok <- manager(member),
+           {:ok, branch} <- change_session_branch(member, org, branch_id, kind),
+           [session] <- Session.lock_many(org, [id]),
+           %Series{kind: ^kind} <- Repo.get(Series, session.series_id),
+           true <-
+             session.branch_id == branch.id and
+               Scope.performer_allowed?(member, session.performer_id) and
+               is_nil(session.cancelled_at) and
+               is_nil(session.attendance_closed_at),
+           true <-
+             DateTime.after?(session.starts_at, DateTime.utc_now()) and
+               DateTime.after?(start, DateTime.utc_now()) and
+               not ShiftCancellations.session_closing?(id),
+           rows =
+             Repo.all(
+               from(b in Ritmica.Scheduling.Booking,
+                 where: b.session_id == ^id and b.status in [:confirmed, :completed],
+                 order_by: b.id,
+                 lock: "FOR NO KEY UPDATE"
+               )
+             ),
+           true <-
+             session_revision(session, rows) == expected and
+               Enum.sum_by(rows, & &1.seats) <= capacity,
+           :ok <- move_session_time(actor, branch, member, session, rows, start),
+           {:ok, updated} <-
+             Repo.update(
+               Ecto.Changeset.change(session,
+                 capacity: capacity,
+                 starts_at: start,
+                 ends_at:
+                   DateTime.add(
+                     start,
+                     DateTime.diff(session.ends_at, session.starts_at, :microsecond),
+                     :microsecond
+                   )
+               )
+             ),
+           {:ok, _} <- Ritmica.Audit.record(actor, org, "class_session.changed", id, branch_id) do
+        {:ok, updated}
+      else
+        {:error, _} = error -> error
+        _ -> {:error, :stale_selection}
+      end
+    end)
   end
+
+  defp change_session_branch(member, org, branch, :group), do: Scope.branch(member, org, branch)
+
+  defp change_session_branch(member, org, branch, :personal),
+    do: series_branch(member, org, branch, :personal)
+
+  defp change_session_access(actor, org, :group, action),
+    do: Access.run_in_block(actor, org, :edit_groups, :group_classes, action, "FOR NO KEY UPDATE")
+
+  defp change_session_access(actor, org, :personal, action),
+    do: series_access(actor, org, :personal, :write, action)
 
   def session_revision(session, rows),
     do: {session.updated_at, Enum.map(rows, &{&1.id, &1.revision})}
@@ -510,6 +517,8 @@ defmodule Ritmica.Scheduling.Groups do
           key,
           {actor, branch, service, spec, customer, payment},
           fn ->
+            spec = if customer, do: Map.put(spec, :public_booking_mode, :hidden), else: spec
+
             with %Service{name: name} <- Repo.get_by(Service, organization_id: org, id: service),
                  {:ok, session} <-
                    Scheduling.create_work_schedule_session(
@@ -680,16 +689,17 @@ defmodule Ritmica.Scheduling.Groups do
   defp authorize_customers(_, _), do: :ok
 
   defp authorize_new_customer(member, :personal, attrs) do
-    with true <-
-           Ritmica.Permissions.available?(member, :customers) and
-             Ritmica.Permissions.available?(member, :book) do
-      case Map.get(attrs, :customers, []) do
-        [id] when is_integer(id) and id > 0 -> :ok
-        [] -> {:error, :customer_required}
-        _ -> {:error, :invalid_requests}
-      end
-    else
-      false -> {:error, :forbidden}
+    case Map.get(attrs, :customers, []) do
+      [] ->
+        :ok
+
+      [id] when is_integer(id) and id > 0 ->
+        if Permissions.available?(member, :customers) and Permissions.available?(member, :book),
+          do: :ok,
+          else: {:error, :forbidden}
+
+      _ ->
+        {:error, :invalid_requests}
     end
   end
 

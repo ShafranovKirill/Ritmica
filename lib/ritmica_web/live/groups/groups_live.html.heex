@@ -180,7 +180,8 @@
                       do: protected_schedule_text(details.protection),
                       else: gettext("В расписании есть прошедшие занятия, записи клиентов или история. Изменения доступны для отдельных занятий.")}
                   </p>
-                  <SeriesDates.list data={@data} details={details} focus_session={focus_session} />
+                  <SeriesDates.list data={@data} details={details} focus_session={focus_session}
+                    drawer_base={drawer_base(@data, @params)} />
                 <% "settings" -> %>
                   <.live_component module={RitmicaWeb.GroupsLive.ScheduleEditor}
                     id={"group-series-editor-#{series.id}"} actor={@actor} work_token={@work_token}
@@ -199,6 +200,17 @@
               <% end %>
             </section>
           </RitmicaWeb.AdminFields.create_dialog>
+        <% end %>
+        <%= if @data && @data.page == :list && @params["record"] do %>
+          <% drawer_base = drawer_base(@data, @params) %>
+          <RitmicaWeb.ScheduleDrawer.session_drawer
+            data={RitmicaWeb.ScheduleDrawer.session(@actor, @data.org, @data.branch, @params)}
+            base={drawer_base} params={@params} actor={@actor} work_token={@work_token}
+            browser={@browser} ip={@ip} trigger={"group-session-#{@params["record"]}"} />
+          <RitmicaWeb.ScheduleDrawer.visit_drawer
+            record={RitmicaWeb.ScheduleDrawer.visit(@actor, @data.org, @data.branch, @params)}
+            data={@data} base={drawer_base} params={@params} actor={@actor} work_token={@work_token}
+            purpose={assigns[:purpose]} trigger={"schedule-visit-#{@params["record"]}"} />
         <% end %>
       </main>
     </div>

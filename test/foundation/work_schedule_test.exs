@@ -459,7 +459,7 @@ defmodule Ritmica.WorkScheduleTest do
     assert {:ok, [booking]} =
              Bookings.book(s.owner.id, s.org.id, "fact-visit", s.customer.id, [individual])
 
-    assert {:ok, %{series: series, sessions: [group]}} =
+    assert {:ok, %{sessions: [group]}} =
              Scheduling.create_series(s.owner.id, s.org.id, s.branch.id, group_service.id, %{
                name: "Stretch",
                sessions: [
@@ -496,9 +496,11 @@ defmodule Ritmica.WorkScheduleTest do
     end
 
     direct = href.("li:nth-child(1) a.schedule-activity-link", "Pilates")
-    assert direct =~ "/visits/#{booking}?"
+    assert direct =~ "/work-schedule?"
+    assert direct =~ "record=#{booking}"
     {:ok, visit, _} = live(conn, direct)
-    assert has_element?(visit, "#visit-sheet")
+    assert has_element?(visit, "#visit-sheet.schedule-record-drawer")
+    assert has_element?(visit, "#schedule-grid")
     refute has_element?(visit, "#visit-actions-#{booking}-form")
 
     {:ok, move, _} = live(conn, href.("li:nth-child(1) a.schedule-activity-replace", "Заменить"))
@@ -509,30 +511,44 @@ defmodule Ritmica.WorkScheduleTest do
       live(conn, href.("li:nth-child(2) a.schedule-activity-link", "Group Stretch"))
 
     assert has_element?(group_view, ".group-session-layout")
-    assert has_element?(group_view, "#group-title", "Group Stretch")
+    assert has_element?(group_view, "#schedule-session-drawer h2", "Group Stretch")
+
+    limited = account("Fact reader")
+    grant(s.owner, s.org, limited, :admin, [s.branch])
+
+    assert {:ok, :admin} =
+             Ritmica.Identity.update_role(
+               s.operator.id,
+               s.org.id,
+               :admin,
+               %{"groups" => false, "reschedule" => false},
+               :any
+             )
+
+    {:ok, reader, _} = live(staff_conn(limited), url)
+    assert has_element?(reader, merged)
+    assert has_element?(reader, cell <> " [popover] .schedule-activity-link", "Pilates")
+    refute has_element?(reader, cell <> " [popover] .schedule-activity-link", "Group Stretch")
+    refute has_element?(reader, cell <> " [popover] .schedule-activity-replace")
 
     replacement = href.("li:nth-child(2) a.schedule-activity-replace", "Заменить")
-    assert replacement =~ "series=#{series.id}"
-    {:ok, replace, _} = live(conn, String.split(replacement, "#") |> hd())
-    assert has_element?(replace, "#group-replacement input[name=session][value='#{group.id}']")
-    assert has_element?(replace, "#group-replacement input[name=scope][value=one]")
-    refute has_element?(replace, "#group-replacement [data-value=following]")
+    assert replacement =~ "record=#{group.id}"
+    assert replacement =~ "record_edit=1"
+    {:ok, replace, _} = live(conn, replacement)
+    assert has_element?(replace, "#schedule-session-drawer.schedule-session-editor")
+    assert has_element?(replace, "#schedule-grid")
 
     replace
-    |> element("#group-replacement")
-    |> render_submit(%{
-      "session" => to_string(group.id),
-      "trainer" => to_string(substitute.id),
-      "scope" => "following"
-    })
-
-    refute has_element?(replace, "#group-replacement-preview")
-
-    replace
-    |> form("#group-replacement", %{"trainer" => to_string(substitute.id)})
+    |> form("#schedule-session-#{group.id}-trainer-form", %{"trainer" => to_string(substitute.id)})
     |> render_submit()
 
-    assert has_element?(replace, "#group-replacement-preview")
+    assert has_element?(replace, "#group-session-notice", "Тренер заменён.")
+    assert fact_row(s, Session, id: group.id).performer_id == substitute.id
+
+    substitute_cell = "#schedule-actual-#{substitute.id}-#{s.day}"
+    refute has_element?(replace, merged)
+    assert has_element?(replace, booked_interval(cell, "10:00–10:30"))
+    assert has_element?(replace, booked_interval(substitute_cell, "10:30–11:00"))
 
     past_day = Date.add(s.day, -14)
 
@@ -559,12 +575,18 @@ defmodule Ritmica.WorkScheduleTest do
 
     {:ok, previous, _} = live(conn, String.replace(url, to_string(s.day), to_string(past_day)))
     past_cell = "#schedule-actual-#{employee.id}-#{past_day}"
-    assert has_element?(previous, past_cell <> " [popover] a[href*='session=#{past.id}']")
+
+    assert has_element?(
+             previous,
+             past_cell <> " [popover] a[href*='record=#{past.id}'][href*='record_kind=group']"
+           )
+
     assert has_element?(previous, booked_interval(past_cell, "09:00–09:30"))
 
     assert has_element?(
              previous,
-             past_cell <> " [popover] a[href*='session=#{past_personal.id}']",
+             past_cell <>
+               " [popover] a[href*='record=#{past_personal.id}'][href*='record_kind=personal']",
              "Занято 0 · Свободно 1"
            )
 
@@ -572,24 +594,6 @@ defmodule Ritmica.WorkScheduleTest do
     refute has_element?(previous, past_cell <> " a[data-kind=free]")
     assert has_element?(previous, past_cell <> " span[data-kind=free] > strong", "Свободно")
     assert has_element?(previous, past_cell <> " span[data-kind=free] > span", "08:00–09:00")
-
-    limited = account("Fact reader")
-    grant(s.owner, s.org, limited, :admin, [s.branch])
-
-    assert {:ok, :admin} =
-             Ritmica.Identity.update_role(
-               s.operator.id,
-               s.org.id,
-               :admin,
-               %{"groups" => false, "reschedule" => false},
-               :any
-             )
-
-    {:ok, reader, _} = live(staff_conn(limited), url)
-    assert has_element?(reader, merged)
-    assert has_element?(reader, cell <> " [popover] .schedule-activity-link", "Pilates")
-    refute has_element?(reader, cell <> " [popover] .schedule-activity-link", "Group Stretch")
-    refute has_element?(reader, cell <> " [popover] .schedule-activity-replace")
   end
 
   test "fact exposes only the available gaps between bookings outside shifts" do
@@ -688,9 +692,11 @@ defmodule Ritmica.WorkScheduleTest do
     {:ok, view, _} = live(conn, url)
     cell = "#schedule-actual-#{employee.id}-#{date}"
     view |> element(cell <> " .schedule-day-booking") |> render_click()
+    assert assert_patch(view) =~ "entry=#{employee.id}"
 
     attrs = %{"service" => to_string(s.service.id), "start" => "15:00", "end" => "15:30"}
     view |> form("#work-schedule-entry-form", %{"entry" => attrs}) |> render_submit()
+    assert assert_patch(view) =~ "mode=actual"
     assert render(view) =~ "Занятие создано без клиента."
     assert has_element?(view, cell <> " .schedule-actual-note", "Вне графика")
     assert has_element?(view, booked_interval(cell, "15:00–15:30"))
@@ -710,15 +716,12 @@ defmodule Ritmica.WorkScheduleTest do
     assert session.public_booking_mode == :hidden
     assert session.capacity == 1
 
-    assert {:error, {:live_redirect, %{to: appointment_url}}} =
-             view
-             |> element(cell <> " [popover] .schedule-activity-link", "Pilates")
-             |> render_click()
+    view |> element(cell <> " [popover] .schedule-activity-link", "Pilates") |> render_click()
+    appointment_url = assert_patch(view)
 
-    assert appointment_url =~ "/personal-schedule?"
-    assert appointment_url =~ "session=#{session.id}"
-    {:ok, appointment, _} = live(conn, appointment_url)
-    assert has_element?(appointment, ".group-session-participants")
+    assert appointment_url =~ "/work-schedule?"
+    assert appointment_url =~ "record=#{session.id}"
+    assert has_element?(view, "#schedule-session-drawer .group-session-participants")
 
     {:ok, busy, _} = live(conn, url <> "&activity=busy")
     assert has_element?(busy, booked_interval(cell, "15:00–15:30"))
@@ -774,7 +777,7 @@ defmodule Ritmica.WorkScheduleTest do
     |> form(selector, %{"entry" => %{"start" => "14:00", "end" => "14:30"}})
     |> render_submit()
 
-    assert has_element?(view, "#work-schedule-entry-service-error", "Выберите услугу")
+    assert has_element?(view, "#work-schedule-entry-service-search-error", "Выберите услугу")
 
     attrs = %{
       "service" => to_string(s.service.id),
@@ -825,6 +828,14 @@ defmodule Ritmica.WorkScheduleTest do
     assert {:ok, [held]} = create.(~T[10:00:00], ~T[10:30:00], s.customer.id, "held")
     assert {:ok, [closing]} = create.(~T[11:00:00], ~T[11:30:00], nil, "closing")
 
+    journal_path =
+      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}&view=day"
+
+    conn = staff_conn(s.owner)
+    personal_window = "#journal-calendar[data-calendar*='personal-window-#{closing}']"
+    {:ok, journal, _} = live(conn, journal_path)
+    assert has_element?(journal, personal_window)
+
     assert {:ok, operation} =
              Ritmica.ShiftCancellations.preview_session(
                s.owner.id,
@@ -851,10 +862,16 @@ defmodule Ritmica.WorkScheduleTest do
                })
              end)
 
+    {:ok, fresh_journal, _} = live(conn, journal_path)
+    refute has_element?(fresh_journal, personal_window)
+    render_click(journal, "calendar-open", %{"id" => "personal-window-#{closing}"})
+    refute has_element?(journal, "#new-booking-sheet")
+    assert render(journal) =~ "Это время больше недоступно для записи."
+
     url =
       "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule?date=#{s.day}&view=week&mode=actual"
 
-    {:ok, view, _} = live(staff_conn(s.owner), url)
+    {:ok, view, _} = live(conn, url)
     cell = "#schedule-actual-#{employee.id}-#{s.day}"
     assert has_element?(view, cell <> " [data-kind=reserved]", "09:45–11:45")
     refute has_element?(view, cell <> " [data-kind=booked]")

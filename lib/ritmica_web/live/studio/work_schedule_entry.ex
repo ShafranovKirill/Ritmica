@@ -18,21 +18,34 @@ defmodule RitmicaWeb.WorkScheduleEntry do
       |> assign_new(:errors, fn -> %{} end)
       |> assign_new(:matches, fn -> [] end)
       |> assign_new(:offers, fn -> offers(actor, org.id, branch.id) end)
+      |> assign_new(:categories, fn ->
+        case Catalog.branch_categories(actor, org.id, branch.id) do
+          {:ok, categories} -> categories
+          _ -> []
+        end
+      end)
       |> assign_new(:values, fn ->
         %{
           "performer" => to_string(entry.person.id),
           "service" => "",
+          "service_query" => "",
           "start" => local_time(entry.start, branch),
           "end" => local_time(entry.finish, branch),
           "immediate" => "false",
           "query" => "",
           "customer" => "",
           "payment" => "later",
+          "public_booking_mode" => "hidden",
           "received" => "false"
         }
       end)
 
-    {:ok, assign(socket, can_book?: GroupsLive.can_create_schedule?(org, :personal))}
+    {:ok,
+     assign(socket,
+       can_book?:
+         GroupsLive.can_schedule?(org, :personal) &&
+           Permissions.available?(org, :customers) && Permissions.available?(org, :book)
+     )}
   end
 
   @impl true
@@ -80,7 +93,12 @@ defmodule RitmicaWeb.WorkScheduleEntry do
       spec = %{
         performer_id: offer.performer_id,
         starts_at: start,
-        ends_at: finish
+        ends_at: finish,
+        public_booking_mode:
+          if(is_nil(customer) && values["public_booking_mode"] == "online",
+            do: :online,
+            else: :hidden
+          )
       }
 
       Groups.create_work_schedule_entry(
@@ -266,14 +284,22 @@ defmodule RitmicaWeb.WorkScheduleEntry do
     options =
       assigns.offers
       |> Enum.filter(&(&1.performer_id == performer))
-      |> Enum.map(&{&1.service.name, &1.service.id})
-      |> Enum.sort()
+      |> Enum.map(fn %{service: service} = offer ->
+        %{
+          id: service.id,
+          category_id: service.category_id,
+          name: service.name,
+          duration: gettext("%{minutes} мин", minutes: service.duration_minutes),
+          price: AdminFields.booking_price(offer.price_minor, offer.currency)
+        }
+      end)
+      |> Enum.sort_by(& &1.name)
 
     offer = selected_offer(assigns.offers, assigns.values)
 
     assigns =
       assign(assigns,
-        service_options: [{gettext("Выберите услугу"), ""} | options],
+        service_options: options,
         cash?: cash_allowed?(assigns.org, offer),
         auto_redeem?: not is_nil(offer) && auto_redeem?(assigns.org, offer.service),
         offer: offer
@@ -283,17 +309,11 @@ defmodule RitmicaWeb.WorkScheduleEntry do
     <div id={@id}>
     <.form for={to_form(@values, as: :entry)} id="work-schedule-entry-form" class="schedule-entry-form" novalidate
       phx-change="change" phx-submit="save" phx-target={@myself}>
-      <div class="schedule-entry-grid">
+      <div class="schedule-entry-grid schedule-entry-columns">
         <SaladUI.Card.card class="work-card schedule-entry-card">
-          <h3>{gettext("Занятие")}</h3>
           <AdminFields.field id="work-schedule-entry-performer" name="entry[performer]" label={gettext("Сотрудник")}
             type="select" value={@values["performer"]} options={Enum.map(@people, &{&1.name, &1.id})} required />
-          <AdminFields.field id="work-schedule-entry-service" name="entry[service]" label={gettext("Услуга")}
-            type="select" value={@values["service"]} options={@service_options} error={@errors[:service]} required />
-        </SaladUI.Card.card>
-        <SaladUI.Card.card class="work-card schedule-entry-card">
-          <h3>{gettext("Время записи")}</h3>
-          <p class="schedule-entry-date">{Elixir.Calendar.strftime(@entry.day, "%d.%m.%Y")}</p>
+          <div class="schedule-entry-date">{gettext("Дата")} · {Elixir.Calendar.strftime(@entry.day, "%d.%m.%Y")}</div>
           <div class="schedule-entry-grid">
             <AdminFields.field id="work-schedule-entry-start" name="entry[start]" label={gettext("Начало")}
               type="time" value={@values["start"]} error={@errors[:time]} required />
@@ -301,14 +321,21 @@ defmodule RitmicaWeb.WorkScheduleEntry do
               type="time" value={@values["end"]} required />
           </div>
         </SaladUI.Card.card>
-      </div>
-      <SaladUI.Card.card :if={@can_book?} class="work-card schedule-entry-card">
-        <label class="schedule-entry-switch" for="work-schedule-entry-immediate">
+        <SaladUI.Card.card class="work-card schedule-entry-card">
+          <RitmicaWeb.ServicePicker.picker id="work-schedule-entry-service" name="entry[service]"
+            value={@values["service"]} query_name="entry[service_query]" query={@values["service_query"]}
+            categories={@categories} items={@service_options} error={@errors[:service]} />
+        </SaladUI.Card.card>
+        <SaladUI.Card.card class="work-card schedule-entry-card">
+        <label :if={@can_book?} class="schedule-entry-switch" for="work-schedule-entry-immediate">
           <WorkplaceControls.checkbox id="work-schedule-entry-immediate" role="switch" name="entry[immediate]"
             value="true" checked={immediate?(@values)} />
           {gettext("Записать клиента сразу")}
         </label>
-        <div :if={immediate?(@values)} class="schedule-entry-grid">
+        <AdminFields.field :if={!immediate?(@values)} id="work-schedule-entry-public" name="entry[public_booking_mode]"
+          label={gettext("Доступность окна")} type="select" value={@values["public_booking_mode"]}
+          options={[{gettext("Только сотрудники"), "hidden"}, {gettext("Онлайн-запись"), "online"}]} />
+        <div :if={@can_book? && immediate?(@values)} class="work-stack">
           <div class="schedule-entry-card">
             <AdminFields.field id="work-schedule-entry-lookup" name="entry[query]" label={gettext("Имя или телефон клиента")}
               type="search" value={@values["query"]} autocomplete="off" maxlength="100" phx-debounce="300" />
@@ -332,6 +359,7 @@ defmodule RitmicaWeb.WorkScheduleEntry do
           </div>
         </div>
       </SaladUI.Card.card>
+      </div>
       <p :if={@errors[:form]} role="alert" class="work-alert work-alert-error">{@errors[:form]}</p>
       <AdminFields.save_bar label={gettext("Сохранить")}>
         <.link patch={@close_path} replace data-group-close class="work-button work-outline">{gettext("Отменить")}</.link>

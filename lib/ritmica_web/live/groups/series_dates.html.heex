@@ -25,7 +25,8 @@
             </SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Тренер")}><RitmicaWeb.TableLinks.entity kind={:staff} org={@data.org} branch={@data.branch.id} id={row.session.performer_id} label={row.trainer} /></SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={if @data.kind == :personal, do: gettext("Клиент"), else: gettext("Вместимость")}>
-              <.link :if={row[:guest]} navigate={RitmicaWeb.JournalPaths.visit_path(@data.org.id, row.guest.id, %{"from_group" => "1", "from_personal" => "1"})}
+              <.link :if={row[:guest]} id={"schedule-visit-#{row.guest.id}"}
+                patch={RitmicaWeb.ScheduleDrawer.path(@drawer_base, :visit, row.guest.id)}
                 class="work-inline-link">{row.guest.name}</.link>
               <span :if={@data.kind == :personal && !row[:guest]}>{gettext("Свободно")}</span>
               <span :if={@data.kind == :group}>{gettext("%{seats} из %{capacity}", seats: row.seats, capacity: row.session.capacity)}</span>
@@ -37,12 +38,7 @@
               <.link
                 id={"group-session-#{row.session.id}"}
                 class="work-inline-link"
-                patch={
-                  GroupsLive.session_path_for(@data, row.session.id, %{
-                    "day" => @data.day,
-                    "series_dialog" => "group"
-                  })
-                }
+                patch={RitmicaWeb.ScheduleDrawer.path(@drawer_base, @data.kind, row.session.id, %{"focus_session" => row.session.id})}
               >
                 {if @data.kind == :personal, do: gettext("Открыть занятие"), else: gettext("Участники")}
               </.link>

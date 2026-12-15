@@ -269,3 +269,81 @@
     grid-template-columns: minmax(6rem, 1fr) minmax(11rem, 1.6fr) minmax(6rem, 1fr) minmax(8rem, 1.65fr) 4.7rem;
   }
 }
+.work-sheet.schedule-record-drawer,
+#visit-sheet.saved-visit-dialog.schedule-record-drawer {
+  position:fixed; inset:0 0 0 auto; margin:0; width:min(32rem,100%); height:100dvh;
+  padding:0; border:0; border-inline-start:1px solid var(--border); border-radius:0;
+  overflow:auto; overscroll-behavior:contain; background:var(--surface);
+}
+.schedule-record-drawer > .ritmica-dialog-close,
+.schedule-session-editor > .ritmica-dialog-close {
+  position:absolute; inset:.7rem .75rem auto auto; z-index:1;
+}
+.schedule-drawer-summary {
+  display:grid; gap:.3rem; padding:1rem 3.2rem .85rem 1rem; border-bottom:1px solid var(--border);
+}
+.schedule-drawer-summary h2 { font-size:1.2rem; }
+.schedule-drawer-summary .work-button { justify-self:start; margin-top:.35rem; }
+.schedule-record-drawer .group-session-layout {
+  display:flex; flex-direction:column; align-items:stretch; padding:.75rem; gap:.65rem; min-width:0;
+}
+.schedule-record-drawer .group-session-participants { order:-1; }
+#schedule-session-drawer.schedule-record-drawer .group-session-notes { display:grid; width:100%; min-width:0; }
+#schedule-session-drawer .group-session-layout .data-table-scroll table.group-table { min-width:0; width:100%; }
+#schedule-session-drawer .group-table :is(td, th) { padding:.45rem .3rem; overflow-wrap:anywhere; }
+#schedule-session-drawer .group-table :is(.admin-actions, .work-stack, .work-button, .work-field) { min-width:0; max-width:100%; }
+#schedule-session-drawer .group-table :is(.work-button, .work-badge) { white-space:normal; }
+#schedule-session-drawer .group-table .admin-actions { display:flex; flex-wrap:wrap; justify-content:flex-start; }
+#schedule-session-drawer .group-table td:last-child { width:42%; }
+.schedule-record-drawer .saved-visit-heading { gap:.6rem; padding-inline-end:3.1rem; }
+.schedule-record-drawer .saved-visit-heading h2 { font-size:1.18rem; }
+.schedule-visit-summary { display:flex; flex-wrap:wrap; gap:.3rem .6rem; align-items:center; margin-top:.4rem; }
+.schedule-visit-summary .work-badge { margin:0; }
+.schedule-record-drawer .saved-visit-switcher { display:none; }
+#visit-sheet.schedule-record-drawer .saved-visit-workspace {
+  display:flex; flex-direction:column; min-height:0; padding:.75rem; overflow:auto;
+}
+#visit-sheet.schedule-record-drawer .saved-visit-workspace .saved-visit-section {
+  display:flex; flex:none; overflow:visible; gap:.75rem; padding:.85rem;
+}
+.schedule-record-drawer .saved-visit-client { order:-1; }
+.schedule-record-drawer .saved-visit-time { order:1; }
+.schedule-record-drawer .saved-visit-payment { order:2; }
+.schedule-record-drawer .saved-visit-time form { border:0; padding:0; }
+.schedule-record-drawer .saved-visit-time textarea { min-height:4rem; }
+.schedule-record-drawer .saved-visit-time [data-save-comment] { align-self:flex-start; }
+.work-sheet.schedule-session-editor {
+  position:fixed; inset:0; margin:auto; width:min(78rem,calc(100vw - 2rem));
+  height:fit-content; max-height:calc(100dvh - 2rem); overflow:auto; padding:1.2rem .9rem .9rem;
+  border:1px solid var(--border); border-radius:.85rem; background:var(--background);
+}
+#schedule-session-drawer.schedule-session-editor .schedule-session-edit-grid {
+  display:grid; grid-template-columns:minmax(0, .9fr) minmax(0, .8fr) minmax(0, 1.45fr);
+  grid-template-areas:none; grid-auto-rows:max-content; gap:.75rem; align-items:start; padding-top:1.25rem;
+}
+#schedule-session-drawer .schedule-session-edit-grid > :is(section, aside, div, form) {
+  order:0; grid-area:auto; min-width:0; width:auto; max-width:100%;
+}
+.schedule-session-editor .schedule-session-fields,
+.schedule-session-editor .schedule-session-service {
+  padding:.85rem; border:1px solid var(--border); border-radius:.65rem; background:var(--surface);
+}
+#schedule-session-drawer .schedule-session-edit-grid > :is(.work-alert, .group-session-feedback, .group-cancel-session) {
+  grid-column:1 / -1;
+}
+@media (max-width:740px) {
+  .work-sheet.schedule-session-editor { width:100vw; max-height:100dvh; border-radius:0; }
+  #schedule-session-drawer.schedule-session-editor .schedule-session-edit-grid { grid-template-columns:minmax(0, 1fr); }
+  .schedule-record-drawer .saved-visit-heading { align-items:flex-start; flex-wrap:wrap; }
+}
+@media (max-width:440px) {
+  #schedule-session-drawer .group-table thead {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+  }
+  #schedule-session-drawer .group-table tbody { display:block; }
+  #schedule-session-drawer .group-table tbody tr {
+    display:grid; grid-template-columns:minmax(0, 1fr) max-content; border-bottom:1px solid var(--border);
+  }
+  #schedule-session-drawer .group-table tbody td { border-bottom:0; }
+  #schedule-session-drawer .group-table tbody td:last-child { grid-column:1 / -1; width:auto; }
+}

@@ -4,8 +4,8 @@ defmodule RitmicaWeb.WorkScheduleActivities do
   use Phoenix.Component
 
   alias Ritmica.Permissions
-  alias Ritmica.Scheduling.{Calendar, Windows}
-  alias RitmicaWeb.{GroupsLive, JournalPaths}
+  alias Ritmica.Scheduling.Windows
+  alias RitmicaWeb.{GroupsLive, ScheduleDrawer}
 
   def interval_label({from, to}, branch) do
     Enum.map_join([from, to], "–", &local_time(&1, branch))
@@ -37,6 +37,7 @@ defmodule RitmicaWeb.WorkScheduleActivities do
   attr(:data, :map, required: true)
   attr(:person, :map, required: true)
   attr(:day, :any, required: true)
+  attr(:drawer_base, :string, required: true)
 
   def block(assigns) do
     %{data: data, day: day, person: person, block: block} = assigns
@@ -44,13 +45,13 @@ defmodule RitmicaWeb.WorkScheduleActivities do
 
     rows =
       for %{details: details} <- Enum.reverse(block.entries),
-          link = activity_path(details, data, person),
+          link = activity_path(details, data, assigns.drawer_base, id <> "-trigger"),
           link do
         %{
           details: details,
           link: link,
           time: interval_label({us(details.starts_at), us(details.ends_at)}, data.branch),
-          replacement: replacement_path(details, data, person)
+          replacement: replacement_path(details, data, assigns.drawer_base, id <> "-trigger")
         }
       end
 
@@ -83,7 +84,7 @@ defmodule RitmicaWeb.WorkScheduleActivities do
           <h3 id={@id <> "-title"}>{gettext("Занятия")}</h3>
           <ul class="schedule-activity-list">
             <li :for={row <- @rows} class="schedule-activity-row">
-              <.link navigate={row.link} class="schedule-activity-link">
+              <.link patch={row.link} class="schedule-activity-link">
                 <span class="schedule-activity-time">{row.time}</span>
                 <span class="schedule-activity-service">{row.details.service}</span>
                 <small class="schedule-activity-seats">
@@ -92,7 +93,7 @@ defmodule RitmicaWeb.WorkScheduleActivities do
                 </small>
                 <small>{if row.details.room, do: gettext("Зал %{room} · ", room: row.details.room)}{@data.branch.name}</small>
               </.link>
-              <.link :if={row.replacement} navigate={row.replacement} class="work-button work-outline schedule-activity-replace">
+              <.link :if={row.replacement} patch={row.replacement} class="work-button work-outline schedule-activity-replace">
                 {gettext("Заменить исполнителя")}
               </.link>
             </li>
@@ -113,53 +114,37 @@ defmodule RitmicaWeb.WorkScheduleActivities do
     """
   end
 
-  defp activity_path(%{source: :visit, id: id} = details, data, person) do
+  defp activity_path(%{source: :visit, id: id}, data, base, trigger) do
     if Permissions.available?(data.org, :journal),
-      do: JournalPaths.visit_path(data.org.id, id, visit_params(details, data, person))
+      do: ScheduleDrawer.path(base, :visit, id, %{"record_focus" => trigger})
   end
 
-  defp activity_path(%{source: kind, id: id} = details, data, _person) do
+  defp activity_path(%{source: kind, id: id}, data, base, trigger) do
     if GroupsLive.available?(data.org, kind) do
-      GroupsLive.session_path(
-        data.org.id,
-        data.branch.id,
-        id,
-        %{"day" => day(details, data)},
-        kind
-      )
+      ScheduleDrawer.path(base, kind, id, %{"record_focus" => trigger})
     end
   end
 
-  defp replacement_path(%{replaceable?: true} = details, data, person) do
+  defp replacement_path(%{replaceable?: true} = details, data, base, trigger) do
     if DateTime.after?(details.starts_at, data.now),
-      do: replacement_editor(details, data, person)
+      do: replacement_editor(details, data, base, trigger)
   end
 
-  defp replacement_path(_, _, _), do: nil
+  defp replacement_path(_, _, _, _), do: nil
 
-  defp replacement_editor(%{source: :visit, id: id} = details, data, person) do
+  defp replacement_editor(%{source: :visit, id: id}, data, base, trigger) do
     if Permissions.available?(data.org, :reschedule) do
-      params = Map.put(visit_params(details, data, person), "visit_action", "move")
-      JournalPaths.visit_path(data.org.id, id, params)
+      ScheduleDrawer.path(base, :visit, id, %{"visit_action" => "move", "record_focus" => trigger})
     end
   end
 
-  defp replacement_editor(%{source: :group, id: id, series: series} = details, data, _person) do
+  defp replacement_editor(%{source: :group, id: id}, data, base, trigger) do
     if Windows.can_place_groups?(data.org) and Permissions.available?(data.org, :catalog) and
          Permissions.available?(data.org, :journal) do
-      GroupsLive.path(data.org.id, data.branch.id, %{
-        "day" => day(details, data),
-        "series" => series,
-        "replace_session" => id
-      }) <> "#group-replacement"
+      ScheduleDrawer.path(base, :group, id, %{"record_edit" => "1", "record_focus" => trigger})
     end
   end
 
-  defp replacement_editor(_, _, _), do: nil
-
-  defp visit_params(details, data, person),
-    do: %{"day" => day(details, data), "staff" => to_string(person.id), "view" => "day"}
-
-  defp day(details, data), do: Calendar.local_date(details.starts_at, data.branch)
+  defp replacement_editor(_, _, _, _), do: nil
   defp us(instant), do: DateTime.to_unix(instant, :microsecond)
 end

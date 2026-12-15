@@ -29,6 +29,10 @@
       <div id="group-schedule-comment" hidden={!@comment}>
         <.field type="textarea" name="comment" label={gettext("Комментарий")} value={@draft["comment"]} maxlength="1000" />
       </div>
+      <.field :if={choose_series_booking_mode?(assigns)} id="group-series-booking-mode"
+        name="public_booking_mode" type="select" label={gettext("Доступность окна")}
+        value={@draft["public_booking_mode"]}
+        options={[{gettext("Только сотрудники"), "hidden"}, {gettext("Онлайн-запись"), "online"}, {gettext("По телефону"), "phone"}]} />
     </SaladUI.Card.card>
     <SaladUI.Card.card class="work-card admin-card admin-stack">
       <div class="group-schedule-toolbar">
@@ -123,11 +127,9 @@
         <div>
           <h3>{if @kind == :personal, do: gettext("Клиент"), else: gettext("Клиенты")}</h3>
           <p class="work-hint">
-            <%= cond do %>
-              <% customer_required?(assigns) -> %>{gettext("Выберите одного клиента. Он будет записан на все занятия.")}
-              <% @kind == :personal -> %>{gettext("Выбранный клиент будет записан на все занятия.")}
-              <% true -> %>{gettext("Выбранные клиенты будут записаны на все занятия.")}
-            <% end %>
+            {if @kind == :personal,
+              do: gettext("Клиента можно добавить позже. Выбранный клиент будет записан на все занятия."),
+              else: gettext("Выбранные клиенты будут записаны на все занятия.")}
           </p>
         </div>
         <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
@@ -138,7 +140,7 @@
       </div>
       <div class="admin-stack" id="group-schedule-customer-search" hidden={!@booking_search}>
         <.field id="series-customer-query" name="customer_query" label={gettext("Имя или телефон")}
-          value={@draft["customer_query"]} error={@customer_error} phx-debounce="250" />
+          value={@draft["customer_query"]} phx-debounce="250" />
         <div class="admin-actions">
           <SaladUI.Button.button :for={customer <- @matches} type="button" variant="outline"
             phx-click="customer-add" phx-value-id={customer.id} phx-target={@myself} data-admin-edit-change

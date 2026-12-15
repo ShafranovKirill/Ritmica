@@ -20,7 +20,17 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
              do: :personal,
              else: :group
 
-        case load(actor, params, kind) do
+        result =
+          case socket.assigns do
+            %{drawer_base: base, data: %{org: org, branch: branch, details: details}}
+            when is_binary(base) ->
+              session(actor, org.id, branch.id, details.session.id, kind, params)
+
+            _ ->
+              load(actor, params, kind)
+          end
+
+        case result do
           {:ok, data} -> assign(socket, data: data)
           {:error, reason} -> assign(socket, data: nil, notice: message(reason))
         end
@@ -91,6 +101,19 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
       false -> {:error, :forbidden}
       error -> error
     end
+  end
+
+  def session(actor, org, branch, id, kind, params) do
+    params =
+      params
+      |> Map.take(~w(day operation))
+      |> Map.merge(%{
+        "org" => to_string(org),
+        "branch" => to_string(branch),
+        "session" => to_string(id)
+      })
+
+    load(actor, params, kind)
   end
 
   defp load_page(actor, data, %{"session" => raw} = params) do

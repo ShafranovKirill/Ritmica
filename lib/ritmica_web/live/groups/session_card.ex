@@ -11,7 +11,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
   import RitmicaWeb.GroupsLive, only: [manager?: 1]
 
   alias Ritmica.{Bookings, Customers, Notes, ShiftCancellations, Workplace}
-  alias Ritmica.Scheduling.{AttendanceSheet, Calendar, Visit}
+  alias Ritmica.Scheduling.{AttendanceSheet, Calendar, Groups, Visit}
   alias RitmicaWeb.GroupsLive
 
   @journal_params RitmicaWeb.JournalPaths.filter_keys()
@@ -21,6 +21,8 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
 
   @impl true
   def update(assigns, socket) do
+    assigns = Map.merge(%{drawer_base: nil, editing?: false}, assigns)
+
     socket =
       if assigns.revision != socket.assigns.revision do
         notice =
@@ -32,6 +34,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
         assign(socket,
           key: Workplace.random_token(),
           schedule_preview: nil,
+          schedule_draft: %{},
           search: "",
           matches: nil,
           selected: nil,
@@ -41,24 +44,56 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
           pending_notice: nil
         )
       else
-        socket
+        if socket.assigns.editing? != assigns.editing?,
+          do: assign(socket, schedule_preview: nil, schedule_draft: %{}),
+          else: socket
       end
 
-    {:ok, assign(socket, assigns)}
+    socket = assign(socket, assigns)
+    {:ok, assign(socket, trainer_options: trainer_options(socket))}
   end
 
   @impl true
   def handle_event(event, params, socket) do
     socket = refresh(socket)
 
-    if socket.assigns.data,
-      do: {:noreply, command(event, params, socket)},
-      else: {:noreply, socket}
+    if socket.assigns.data do
+      socket = command(event, params, socket)
+
+      if socket.assigns.drawer_base &&
+           event in ~w(apply-schedule replace-trainer public-booking-mode participant-book attendance correct-attendance close-attendance participant-cancel session-note cancel-confirm) do
+        send(self(), :schedule_record_changed)
+      end
+
+      {:noreply, socket}
+    else
+      {:noreply, socket}
+    end
   rescue
     DBConnection.ConnectionError ->
       {:noreply,
        assign(socket, notice: gettext("Связь с сервером прервалась. Повторите действие."))}
   end
+
+  def editable?(%{kind: kind, org: org, details: %{session: session} = details}) do
+    GroupsLive.can_schedule?(org, kind) && !details.closing? && !session.cancelled_at &&
+      !session.attendance_closed_at && DateTime.after?(session.starts_at, DateTime.utc_now())
+  end
+
+  def editable?(_), do: false
+
+  defp trainer_options(%{assigns: %{editing?: true, data: %{kind: :group} = data, actor: actor}}) do
+    with {:ok, catalog} <- GroupsLive.Workspace.creation(actor, data.org, data.branch),
+         trainers <- GroupsLive.Workspace.trainers(catalog, data.details.session.service_id) do
+      for trainer <- trainers,
+          trainer.id != data.details.session.performer_id,
+          do: {trainer.name, trainer.id}
+    else
+      _ -> []
+    end
+  end
+
+  defp trainer_options(_), do: []
 
   defp command(
          "participant-search",
@@ -82,13 +117,23 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
     end
   end
 
+  defp command("change-schedule", params, socket) do
+    assign(socket,
+      schedule_draft: Map.take(params, ~w(day time capacity)),
+      schedule_preview: nil,
+      notice: nil
+    )
+  end
+
   defp command("preview-schedule", params, socket) do
+    socket = command("change-schedule", params, socket)
     a = socket.assigns
 
     with {:ok, day} <- Date.from_iso8601(params["day"] || ""),
          {:ok, time} <- Time.from_iso8601((params["time"] || "") <> ":00"),
          [instant] <- Calendar.local_times(day, time, a.data.branch),
-         capacity when is_integer(capacity) and capacity > 0 <- id(params["capacity"]) do
+         capacity when is_integer(capacity) and capacity > 0 <-
+           if(a.data.kind == :personal, do: 1, else: id(params["capacity"])) do
       d = a.data.details
       bookings = for %{booking: b} <- d.participants, b.status in [:confirmed, :completed], do: b
 
@@ -119,18 +164,49 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
            a.data.details.session.id,
            preview.start,
            preview.capacity,
-           preview.expected
+           preview.expected,
+           a.data.kind
          ) do
       {:ok, _} ->
         socket
         |> refresh()
-        |> assign(schedule_preview: nil, notice: gettext("Расписание занятия обновлено."))
+        |> assign(
+          schedule_preview: nil,
+          schedule_draft: %{},
+          notice: gettext("Расписание занятия обновлено.")
+        )
 
       _ ->
         assign(socket,
           schedule_preview: nil,
           notice:
             gettext("Сохранить не удалось. Проверьте состав, доступность тренера и вместимость.")
+        )
+    end
+  end
+
+  defp command(
+         "replace-trainer",
+         %{"trainer" => raw},
+         %{assigns: %{editing?: true, data: data, actor: actor}} = socket
+       ) do
+    with true <- data.kind == :group && editable?(data),
+         trainer when is_integer(trainer) <- id(raw),
+         true <- Enum.any?(trainer_options(socket), &(elem(&1, 1) == trainer)),
+         session = data.details.session,
+         {:ok, _} <-
+           Groups.replace(
+             actor,
+             data.org.id,
+             session.series_id,
+             {{:session, session.id}, [session.id]},
+             trainer
+           ) do
+      socket |> refresh() |> assign(notice: gettext("Тренер заменён."), schedule_preview: nil)
+    else
+      _ ->
+        assign(socket,
+          notice: gettext("Не удалось заменить тренера. Проверьте его доступность на это время.")
         )
     end
   end
@@ -409,7 +485,10 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
       {:ok, row} ->
         socket
         |> assign(pending_notice: {row.id, notice})
-        |> push_patch(to: current_session(data, params, %{"operation" => row.id}), replace: true)
+        |> push_patch(
+          to: current_session(data, params, socket.assigns.drawer_base, %{"operation" => row.id}),
+          replace: true
+        )
 
       {:error, reason} ->
         assign(socket, notice: message(reason))
@@ -446,7 +525,15 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
 
   defp seat_error(_), do: gettext("Не удалось записать участника. Проверьте расписание и состав.")
 
-  defp participant_path(data, params, id) do
+  defp participant_path(data, params, id, base) when is_binary(base) do
+    RitmicaWeb.ScheduleDrawer.path(base, :visit, id, %{
+      "parent_kind" => to_string(data.kind),
+      "parent_session" => data.details.session.id,
+      "parent_focus" => params["record_focus"]
+    })
+  end
+
+  defp participant_path(data, params, id, nil) do
     context =
       Map.take(params, @journal_params)
       |> Map.put(
@@ -464,7 +551,18 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
     "/admin/organizations/#{data.org.id}/visits/#{id}?" <> URI.encode_query(context)
   end
 
-  defp current_session(data, params, extra \\ %{}) do
+  defp current_session(data, params, base, extra \\ %{})
+
+  defp current_session(data, params, base, extra) when is_binary(base) do
+    RitmicaWeb.ScheduleDrawer.path(
+      base,
+      data.kind,
+      data.details.session.id,
+      Map.merge(Map.take(params, ["record_focus"]), extra)
+    )
+  end
+
+  defp current_session(data, params, nil, extra) do
     context = Map.take(params, ["from" | @journal_params])
 
     context =

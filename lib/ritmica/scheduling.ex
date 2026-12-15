@@ -791,6 +791,9 @@ defmodule Ritmica.Scheduling do
   end
 
   def create_work_schedule_session(actor, org, branch_id, service_id, name, spec) do
+    spec =
+      Map.merge(spec, %{capacity: 1, public_booking_mode: spec[:public_booking_mode] || :hidden})
+
     with_series_write(actor, org, :personal, fn member ->
       with :ok <- manage_series(member),
            {:ok, %{schedule_mode: :pro} = branch} <- Scope.branch(member, org, branch_id),
@@ -804,12 +807,7 @@ defmodule Ritmica.Scheduling do
              ) || {:error, :invalid_time},
            {:ok, series} <- save_series(branch, service_id, %{name: name, kind: :personal}),
            {:ok, [session]} <-
-             insert_sessions(
-               series,
-               branch,
-               [Map.merge(spec, %{capacity: 1, public_booking_mode: :hidden})],
-               :branch_hours
-             ),
+             insert_sessions(series, branch, [spec], :branch_hours),
            {:ok, _} <- Audit.record(actor, org, "class_series.created", series.id) do
         {:ok, session}
       else
@@ -830,16 +828,15 @@ defmodule Ritmica.Scheduling do
              ),
            series <- Repo.one!(from(s in Series, where: s.id == ^series.id, lock: "FOR UPDATE")),
            :ok <- authorize_group_change(member, operation, kind),
-           existing = Repo.all(from(s in Session, where: s.series_id == ^id, order_by: s.id)),
-           breaks = group_series_breaks(id),
-           :ok <- lock_series_performers(org, existing, breaks, operation),
            sessions =
              Repo.all(
                from(s in Session, where: s.series_id == ^id, order_by: s.id, lock: "FOR UPDATE")
              ),
            current_breaks = group_series_breaks(id),
+           :ok <- lock_series_performers(org, sessions, current_breaks, operation),
            :ok <- verify_group_series(member, series, sessions, current_breaks, expected),
            :ok <- release_series_schedule(sessions, current_breaks),
+           operation = preserve_personal_series_mode(series, sessions, operation),
            {:ok, result} <- apply_group_series(actor, branch, series, operation),
            {:ok, _} <- Audit.record(actor, org, group_series_audit(operation), id) do
         {:ok, result}
@@ -924,7 +921,7 @@ defmodule Ritmica.Scheduling do
     now = DateTime.utc_now()
 
     cond do
-      Enum.any?(sessions, &(&1.public_booking_mode != :online)) ->
+      series_booking_mode_protected?(series, sessions) ->
         :series_public_booking_protected
 
       Enum.any?(sessions, fn session ->
@@ -944,6 +941,29 @@ defmodule Ritmica.Scheduling do
         nil
     end
   end
+
+  defp series_booking_mode_protected?(%{kind: :personal}, sessions),
+    do: length(Enum.uniq_by(sessions, & &1.public_booking_mode)) > 1
+
+  defp series_booking_mode_protected?(_, sessions),
+    do: Enum.any?(sessions, &(&1.public_booking_mode != :online))
+
+  defp preserve_personal_series_mode(
+         %Series{kind: :personal},
+         [%Session{public_booking_mode: mode} | _],
+         {:edit, service, attrs, key}
+       ) do
+    attrs =
+      Map.update!(
+        attrs,
+        :sessions,
+        &Enum.map(&1, fn spec -> Map.put(spec, :public_booking_mode, mode) end)
+      )
+
+    {:edit, service, attrs, key}
+  end
+
+  defp preserve_personal_series_mode(_, _, operation), do: operation
 
   defp group_series_past_breaks?(_, [], _), do: false
 

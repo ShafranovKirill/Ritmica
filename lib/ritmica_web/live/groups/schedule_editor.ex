@@ -37,8 +37,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
          weekday: weekday,
          matches: [],
          customers: customers,
-         booking_search: customer_required?(assigns) && customers == [],
-         customer_error: nil,
+         booking_search: false,
          comment: draft["comment"] != "",
          error: nil,
          conflict_dates: [],
@@ -69,8 +68,6 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
 
   defp customer_access?(org),
     do: Permissions.available?(org, :customers) && Permissions.available?(org, :book)
-
-  defp customer_required?(assigns), do: assigns[:kind] == :personal && assigns[:action] != "edit"
 
   defp defaults(
          %{source: %{series: series, dates: dates} = source, action: action} = assigns,
@@ -188,6 +185,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
       "comment" => "",
       "query" => "",
       "customer_query" => "",
+      "public_booking_mode" => "hidden",
       "allow_extension" => "false"
     }
   end
@@ -251,13 +249,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
     end
   end
 
-  defp editor_access?(org, a) do
-    kind = Map.get(a, :kind, :group)
-
-    if customer_required?(a),
-      do: GroupsLive.can_create_schedule?(org, kind),
-      else: GroupsLive.can_schedule?(org, kind)
-  end
+  defp editor_access?(org, a), do: GroupsLive.can_schedule?(org, Map.get(a, :kind, :group))
 
   defp command("input", params, socket) do
     socket = update_draft(socket, params)
@@ -325,7 +317,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
 
     if customer && length(a.customers) < if(a[:kind] == :personal, do: 1, else: 30) &&
          !Enum.any?(a.customers, &(&1.id == customer.id)),
-       do: {:noreply, assign(socket, customers: a.customers ++ [customer], customer_error: nil)},
+       do: {:noreply, assign(socket, customers: a.customers ++ [customer])},
        else: {:noreply, socket}
   end
 
@@ -359,7 +351,6 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
 
     with {:ok, catalog} <- creation(a.actor, a.org, a.branch, Map.get(a, :kind, :group)),
          %{id: service} = chosen <- chosen_service(catalog, a.draft),
-         :ok <- validate_customer(a),
          {:ok, sessions, breaks} <- occurrences(a, catalog, service),
          attrs = %{
            name: chosen.name,
@@ -383,19 +374,13 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
           do: push_event(socket, "admin:saved", %{id: "group-series-form"}),
           else: socket
 
-      {:noreply, assign(socket, error: nil, customer_error: nil, conflict_dates: [])}
+      {:noreply, assign(socket, error: nil, conflict_dates: [])}
     else
       reason -> {:noreply, show_error(socket, reason)}
     end
   end
 
   defp command(_, _, socket), do: {:noreply, socket}
-
-  defp validate_customer(a) do
-    if customer_required?(a) && length(a.customers) != 1,
-      do: {:error, :customer_required},
-      else: :ok
-  end
 
   defp save_schedule(%{action: "edit", source: source} = a, service, attrs),
     do:
@@ -418,7 +403,9 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
 
     draft =
       params
-      |> Map.take(~w(category service first last comment query customer_query allow_extension))
+      |> Map.take(
+        ~w(category service first last comment query customer_query allow_extension public_booking_mode)
+      )
       |> Enum.filter(fn {_, value} -> is_binary(value) and byte_size(value) <= 4_000 end)
       |> then(&Map.merge(a.draft, Map.new(&1)))
 
@@ -585,6 +572,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
   defp occurrences(a, catalog, service) do
     with {:ok, first} <- Date.from_iso8601(a.draft["first"]),
          {:ok, last} <- Date.from_iso8601(a.draft["last"]),
+         {:ok, mode} <- series_booking_mode(a),
          true <- Date.diff(last, first) in 0..365,
          {:ok, rules} <- validate_rows(a.rows, catalog, service, length(a.customers), a[:kind]),
          :ok <- check_weekdays(a.rows, first, last),
@@ -592,12 +580,28 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
          pairs =
            for(day <- dates, {_, rule} = entry <- rules, occurs?(day, rule, a), do: {day, entry}),
          true <- length(pairs) in 1..@max_occurrences,
-         {:ok, {sessions, breaks}} <- expand(pairs, a),
+         {:ok, {sessions, breaks}} <- expand(pairs, a, mode),
          true <- sessions != [] do
       {:ok, sessions, breaks}
     else
       {:error, _} = error -> error
       _ -> {:error, :range}
+    end
+  end
+
+  defp choose_series_booking_mode?(a),
+    do: a.kind == :personal and a.action not in ["edit", "copy"] and a.customers == []
+
+  defp series_booking_mode(a) do
+    if choose_series_booking_mode?(a) do
+      case a.draft["public_booking_mode"] do
+        "online" -> {:ok, :online}
+        "phone" -> {:ok, :phone}
+        "hidden" -> {:ok, :hidden}
+        _ -> {:error, :invalid_booking_mode}
+      end
+    else
+      {:ok, nil}
     end
   end
 
@@ -683,7 +687,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
     end)
   end
 
-  defp expand(pairs, a) do
+  defp expand(pairs, a, mode) do
     now = DateTime.utc_now()
 
     Enum.reduce_while(pairs, {:ok, {[], []}}, fn {day, {type, rule}}, {:ok, {sessions, breaks}} ->
@@ -699,7 +703,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
               performer_id: rule.performer_id,
               capacity: rule.capacity,
               room: rule.room,
-              public_booking_mode: rule.public_booking_mode || :online,
+              public_booking_mode: mode || rule.public_booking_mode || :online,
               starts_at: start,
               ends_at: finish,
               open_group_time: a.draft["allow_extension"] == "true"
@@ -732,15 +736,6 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
         conflict_dates: [day]
       )
 
-  defp show_error(socket, {:error, :customer_required}) do
-    assign(socket,
-      booking_search: true,
-      customer_error: gettext("Выберите клиента."),
-      error: nil,
-      conflict_dates: []
-    )
-  end
-
   defp show_error(socket, reason) do
     personal? = socket.assigns[:kind] == :personal
 
@@ -753,6 +748,9 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
 
         {:error, :rows} ->
           gettext("Проверьте исполнителей и время начала и окончания в каждой строке.")
+
+        {:error, :invalid_booking_mode} ->
+          gettext("Выберите доступность персональных занятий.")
 
         {:error, :series_public_booking_protected} ->
           gettext(

@@ -181,7 +181,9 @@ defmodule Ritmica.GroupsWorkplaceTest do
     assert assert_patch(view) =~ "series_section=dates"
     assert render_click(element(view, "#group-session-#{first.id}")) =~ "Занято 0 / 2"
     card_path = assert_patch(view)
-    assert card_path =~ "session=#{first.id}"
+    assert card_path =~ "record=#{first.id}"
+    assert has_element?(view, "#schedule-session-drawer")
+    assert has_element?(view, "#group-schedule-dialog .group-series-table")
 
     journal =
       "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}&view=list"
@@ -189,13 +191,21 @@ defmodule Ritmica.GroupsWorkplaceTest do
     assert {:ok, calendar, _} = live(conn, journal)
     assert has_element?(calendar, "#open-group-#{first.id}")
 
-    assert {:error, {:live_redirect, %{to: from_journal}}} =
-             render_click(calendar, "calendar-open", %{"id" => "group-#{first.id}"})
-
-    assert from_journal =~ "session=#{first.id}"
-    assert {:ok, _, from_calendar} = live(conn, from_journal)
+    from_calendar = render_click(calendar, "calendar-open", %{"id" => "group-#{first.id}"})
+    from_journal = assert_patch(calendar)
+    assert from_journal =~ "/journal?"
+    assert from_journal =~ "record=#{first.id}"
+    assert from_journal =~ "view=list"
     assert from_calendar =~ "Занято 0 / 2"
     assert from_calendar =~ "Substitute"
+    assert has_element?(calendar, "#schedule-session-drawer")
+    calendar |> form("#group-participant-search", %{"q" => s.customer.name}) |> render_change()
+    render_click(element(calendar, "#group-customer-#{s.customer.id}"))
+    assert calendar |> form("#group-participant-book") |> render_submit() =~ "Занято 1 / 2"
+    render_click(element(calendar, "#schedule-session-drawer [data-group-close]"))
+    assert_patch(calendar, journal)
+    refute has_element?(calendar, "#schedule-session-drawer")
+    assert has_element?(calendar, ".work-journal-results .work-badge", "1 / 2 мест")
 
     outsider = studio("stage05-other")
     outsider_conn = staff_conn(outsider.owner, "other-stage05@example.test")

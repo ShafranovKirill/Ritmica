@@ -216,6 +216,7 @@
 .schedule-entry-form h3, .schedule-entry-date {margin:0}
 .schedule-entry-date {color:var(--muted)}
 .schedule-entry-grid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem}
+.schedule-entry-form > .schedule-entry-columns { grid-template-columns:minmax(0,.95fr) minmax(0,1.15fr) minmax(0,.95fr); padding-top:1.3rem; align-items:start; }
 .schedule-entry-switch {display:flex; align-items:center; gap:.55rem; cursor:pointer}
 .schedule-entry-switch input[role=switch] {appearance:none; flex:none; width:2.35rem; height:1.35rem; padding:.13rem; border:1px solid var(--border); border-radius:1rem; background:var(--surface); cursor:pointer}
 .schedule-entry-switch input[role=switch]::after {content:""; display:block; width:.95rem; height:.95rem; border-radius:50%; background:var(--muted)}

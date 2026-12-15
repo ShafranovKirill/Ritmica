@@ -1,11 +1,11 @@
-<div class="group-session-layout" data-section={@params["tab"] || "participants"}>
+<div class={["group-session-layout", @editing? && "schedule-session-edit-grid"]} data-section={@params["tab"] || "participants"}>
   <RitmicaWeb.WorkplaceControls.toast :if={@notice} id="group-session-notice">
     {@notice}
   </RitmicaWeb.WorkplaceControls.toast>
   <%= if @data do %>
     <% details = @data.details %>
     <% session = details.session %>
-    <aside class="group-session-details" aria-label={gettext("Детали занятия")}>
+    <aside :if={!@drawer_base} class="group-session-details" aria-label={gettext("Детали занятия")}>
       <h2>{gettext("Детали занятия")}</h2>
       <dl>
         <dt>{gettext("Тренер")}</dt>
@@ -35,10 +35,10 @@
         :if={@data.kind == :group && (GroupsLive.pro_schedule?(@data.org) || (RitmicaWeb.JournalPaths.windows_enabled?() && @params["mode"] == "windows")) &&
           manager?(@data.org) && !session.cancelled_at && Ritmica.Permissions.available?(@data.org,:edit_groups)}>
         <:title>{gettext("Изменить расписание занятия")}</:title>
-        <form phx-submit="preview-schedule" phx-target={@myself} class="work-stack">
-          <.field name="day" type="date" label={gettext("Дата")} value={local(session.starts_at,@data.branch,"%Y-%m-%d")} required/>
-          <.field name="time" type="time" label={gettext("Начало")} value={local(session.starts_at,@data.branch,"%H:%M")} required/>
-          <.field name="capacity" type="number" label={gettext("Вместимость")} value={session.capacity} min={max(1,session.capacity-details.remaining)} required/>
+        <form id={@id <> "-legacy-schedule-form"} phx-change="change-schedule" phx-submit="preview-schedule" phx-target={@myself} class="work-stack">
+          <.field name="day" type="date" label={gettext("Дата")} value={@schedule_draft["day"] || local(session.starts_at,@data.branch,"%Y-%m-%d")} required/>
+          <.field name="time" type="time" label={gettext("Начало")} value={@schedule_draft["time"] || local(session.starts_at,@data.branch,"%H:%M")} required/>
+          <.field name="capacity" type="number" label={gettext("Вместимость")} value={@schedule_draft["capacity"] || session.capacity} min={max(1,session.capacity-details.remaining)} required/>
           <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Предпросмотр")}</SaladUI.Button.button>
         </form>
         <section :if={@schedule_preview} aria-live="polite">
@@ -47,23 +47,51 @@
         </section>
       </RitmicaWeb.Disclosure.section>
     </aside>
-    <nav class="admin-tabs group-session-mobile-tabs" aria-label={gettext("Карточка занятия")}>
+    <section :if={@editing?} class="schedule-session-fields work-stack" aria-label={gettext("Сотрудник и время")}>
+      <form id={@id <> "-schedule-form"} class="work-stack" phx-change="change-schedule" phx-submit="preview-schedule" phx-target={@myself}>
+      <p class="work-hint">{details.trainer}</p>
+      <.field id={@id <> "-day"} name="day" type="date" label={gettext("Дата")}
+        value={@schedule_draft["day"] || local(session.starts_at, @data.branch, "%Y-%m-%d")} required />
+      <.field id={@id <> "-time"} name="time" type="time" label={gettext("Начало")}
+        value={@schedule_draft["time"] || local(session.starts_at, @data.branch, "%H:%M")} required />
+      <.field :if={@data.kind == :group} id={@id <> "-capacity"} name="capacity" type="number" label={gettext("Вместимость")}
+        value={@schedule_draft["capacity"] || session.capacity} min={max(1, session.capacity - details.remaining)} required />
+      <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Проверить изменения")}</SaladUI.Button.button>
+      <div :if={@schedule_preview} class="work-stack" aria-live="polite">
+        <p>{local(@schedule_preview.start, @data.branch)} · {gettext("Занято мест")} {@schedule_preview.seats} / {@schedule_preview.capacity}</p>
+        <SaladUI.Button.button type="button" class="work-button work-primary" phx-click="apply-schedule" phx-target={@myself}>{gettext("Сохранить")}</SaladUI.Button.button>
+      </div>
+      </form>
+      <form :if={@trainer_options != []} id={@id <> "-trainer-form"} class="work-stack"
+        phx-submit="replace-trainer" phx-target={@myself}>
+        <.field id={@id <> "-trainer"} name="trainer" type="select" label={gettext("Новый тренер")}
+          options={[{gettext("Выберите тренера"), ""} | @trainer_options]} required />
+        <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Заменить тренера")}</SaladUI.Button.button>
+      </form>
+    </section>
+    <section :if={@editing?} class="schedule-session-service work-stack" aria-label={gettext("Услуга")}>
+      <h2>{gettext("Услуга")}</h2>
+      <p>{details.service}</p>
+      <p class="work-hint">{DateTime.diff(session.ends_at, session.starts_at, :minute)} {gettext("мин")}</p>
+      <p :if={session.room} class="work-hint">{session.room}</p>
+    </section>
+    <nav :if={!@drawer_base} class="admin-tabs group-session-mobile-tabs" aria-label={gettext("Карточка занятия")}>
       <.link
-        patch={current_session(@data, @params)}
+        patch={current_session(@data, @params, @drawer_base)}
         aria-current={if @params["tab"] != "notes", do: "page"}
       >
         {if @data.kind == :personal, do: gettext("Клиент"), else: gettext("Участники")}
       </.link>
       <.link
         :if={Ritmica.Permissions.available?(@data.org, :notes)}
-        patch={current_session(@data, @params, %{"tab" => "notes"})}
+        patch={current_session(@data, @params, @drawer_base, %{"tab" => "notes"})}
         aria-current={if @params["tab"] == "notes", do: "page"}
       >
         {gettext("Заметки")}
       </.link>
     </nav>
 
-    <SaladUI.Card.card :if={Ritmica.Permissions.available?(@data.org, :notes)} class="work-card admin-card admin-stack group-session-notes">
+    <SaladUI.Card.card :if={!@editing? && Ritmica.Permissions.available?(@data.org, :notes)} class="work-card admin-card admin-stack group-session-notes">
       <h2>{gettext("Заметки к занятию")}</h2>
       <p :if={@data.notes == []} class="work-hint">{gettext("Заметок пока нет.")}</p>
       <div :for={note <- @data.notes} class="admin-detail">
@@ -222,7 +250,8 @@
               <SaladUI.Table.table_cell data-label={gettext("Действия")}>
                 <div class="admin-actions">
                   <.link
-                    navigate={participant_path(@data, @params, row.booking.id)}
+                    patch={if @drawer_base, do: participant_path(@data, @params, row.booking.id, @drawer_base)}
+                    navigate={unless @drawer_base, do: participant_path(@data, @params, row.booking.id, nil)}
                     class="work-inline-link"
                   >
                     {gettext("К записи")}
@@ -313,7 +342,7 @@
 
     <SaladUI.Card.card
       :if={
-        @data.kind == :group && @params["tab"] != "notes" && details.can_cancel? && !session.cancelled_at &&
+        !@editing? && @data.kind == :group && @params["tab"] != "notes" && details.can_cancel? && !session.cancelled_at &&
           !details.closing? && !@data.operation
       }
       class="work-card admin-card admin-stack"
@@ -412,7 +441,7 @@
           >
             {gettext("Получить код")}
           </SaladUI.Button.button>
-          <.link patch={current_session(@data, @params)} class="work-button work-outline">
+          <.link patch={current_session(@data, @params, @drawer_base)} class="work-button work-outline">
             {gettext("Закрыть расчёт")}
           </.link>
         </div>

@@ -39,7 +39,7 @@ export const workplace = {
         this.opener = target.closest("#journal-actions-menu") ? "journal-actions" : target.id || "journal-new-booking";
       } else if (target.matches("[data-close-visit], [data-visit-exit]")) {
         this.guardExit(event, () => {
-          if (target.matches("[data-close-visit]") && this.canGoBack()) {
+          if (this.canGoBack(target)) {
             history.back();
           } else {
             this.approvedLink = target;
@@ -70,7 +70,7 @@ export const workplace = {
       }
       if (!this.panel?.querySelector("[data-dirty]")) return;
       const destination = new URL(window.location.href);
-      if (destination.pathname === new URL(this.location).pathname) return;
+      if (destination.href === this.location) return;
 
       const nextIndex = window.navigation?.currentEntry?.index;
       const delta = Number.isInteger(nextIndex) && Number.isInteger(this.navigationIndex)
@@ -140,8 +140,10 @@ export const workplace = {
     document.body.classList.remove("work-modal-open");
   },
 
-  canGoBack() {
-    return Boolean(this.opener);
+  canGoBack(target) {
+    if (!this.opener || !target.matches("[data-close-visit]") || this.panel?.id === "new-booking-sheet") return false;
+    const destination = new URL(target.href, window.location.href);
+    return destination.pathname.endsWith("/journal") && !destination.searchParams.has("record");
   },
 
   guardExit(event, navigate, target) {
@@ -150,7 +152,7 @@ export const workplace = {
       event.preventDefault();
       event.stopPropagation();
       this.askToDiscard(navigate);
-    } else if (target.matches("[data-close-visit]") && this.canGoBack()) {
+    } else if (this.canGoBack(target)) {
       event.preventDefault();
       event.stopPropagation();
       history.back();
@@ -163,11 +165,13 @@ export const workplace = {
     this.discardPrompt = prompt;
     try {
       const approved = await askConfirmation(t("Выйти без сохранения?"), {
-        description:t("Изменения в комментарии будут потеряны."),
+        description:t("Несохранённые изменения будут потеряны."),
         cancel:t("Продолжить редактирование"), action:t("Выйти без сохранения"), signal:prompt.signal
       });
       if (approved && this.panel?.isConnected && !prompt.signal.aborted) {
-        this.panel.querySelector("[data-draft]")?.dispatchEvent(new Event("work:discard"));
+        this.panel.querySelectorAll("[data-draft], [data-dirty]").forEach(node => {
+          node.dispatchEvent(new Event("work:discard"));
+        });
         navigate();
       }
     } finally {

@@ -339,9 +339,12 @@ defmodule Ritmica.ProGroupScheduleTest do
     assert has_element?(view, "#group-schedule-dialog .group-series-table", "0 из 4")
     refute has_element?(view, "#group-series-form")
     render_click(element(view, "#group-session-#{session.id}"))
-    assert assert_patch(view) =~ "session=#{session.id}"
-    assert has_element?(view, "#group-sheet[data-return-focus='group-session-#{session.id}']")
-    render_click(element(view, "#group-sheet [aria-label='Закрыть занятие']"))
+    assert assert_patch(view) =~ "record=#{session.id}&record_kind=group"
+
+    drawer = "#schedule-session-drawer[data-return-focus='group-session-#{session.id}']"
+    assert has_element?(view, drawer <> " .schedule-drawer-summary", "10:00–10:30")
+    assert has_element?(view, drawer <> " .schedule-drawer-summary", "Большой зал")
+    render_click(element(view, drawer <> " [aria-label='Закрыть занятие']"))
     assert assert_patch(view) =~ "series=#{id}"
 
     assert has_element?(

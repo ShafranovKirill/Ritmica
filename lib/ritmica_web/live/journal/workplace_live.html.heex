@@ -56,7 +56,7 @@
             <.link :if={@setup_action == :set_schedule} class="work-button work-outline" navigate={"/admin/organizations/#{@organization.id}/branches/#{@branch.id}/work-schedule?date=#{@day}"}>{gettext("Настроить смены")}</.link>
             <.link :if={@setup_action == :preview_booking} class="work-button work-outline" navigate={RitmicaWeb.PublicationLive.path(@organization.id)}>{gettext("Проверить онлайн-запись")}</.link>
           </div>
-          <RitmicaWeb.WorkplaceControls.toast :if={@journal_result} id={"journal-result-#{@result_token}"} class="journal-save-result" kind="success" close_event="dismiss-journal-result" close_token={@result_token}
+          <RitmicaWeb.WorkplaceControls.toast :if={@journal_result} id={"journal-result-#{@result_token}"} class="journal-save-result" kind={if @journal_result == :personal_window_unavailable, do: "error", else: "success"} close_event="dismiss-journal-result" close_token={@result_token}
             data-visit-id={if is_tuple(@journal_result), do: elem(@journal_result, 1)}>
             <span>{case @journal_result do
               %{windows_saved: 0} -> gettext("Это время уже открыто")
@@ -66,6 +66,7 @@
               :break_cancelled -> gettext("Перерыв отменён")
               {:moved, _} -> gettext("Запись перенесена")
               {:booking, _} -> gettext("Запись создана")
+              :personal_window_unavailable -> gettext("Это время больше недоступно для записи.")
             end}</span>
             <.link :if={is_tuple(@journal_result)} patch={visit_path(@organization.id, elem(@journal_result, 1), Map.put(params, "edit", "1"))} class="work-inline-link">{gettext("К записи")}</.link>
           </RitmicaWeb.WorkplaceControls.toast>
@@ -512,8 +513,7 @@
     rows={@rows} performers={active_performers} period_start={@period_start} view={@view} params={@params}
     work_token={@work_token} purpose={@purpose} />
 
-  <% edit_visit = @visit && @params["edit"] == "1" && @organization.role in [:owner, :admin] &&
-    !@visit.session_id && @visit.status in [:booked, :confirmed] %>
+  <% edit_visit = @visit && @params["edit"] == "1" && VisitSheet.editable?(@visit, @organization) %>
   <RitmicaWeb.WorkplaceControls.dialog
     :if={(@new_booking || edit_visit) && @branch && !@error}
     id="new-booking-sheet"
@@ -521,7 +521,7 @@
     class="work-sheet booking-dialog appointment-dialog"
     aria-label={if edit_visit, do: gettext("Редактирование записи"), else: gettext("Новая запись")}
   >
-    <.link patch={journal_path(@organization.id, @branch.id, journal_params(assigns))} replace
+    <.link patch={if edit_visit, do: visit_path(@organization.id, @visit.id, journal_params(assigns)), else: journal_path(@organization.id, @branch.id, journal_params(assigns))} replace
       data-close-visit aria-label={gettext("Закрыть")} class="ritmica-dialog-close appointment-close"></.link>
     <div class="booking-editor-container">
       <.live_component module={RitmicaWeb.NewJournalEntry} id="new-journal-entry"
@@ -536,6 +536,9 @@
     branch_name={@branch.name}
     context={controls_context(assigns)}
     action={@params["visit_action"]}
+    drawer?={!@group_return && !@conversion_return && !@client_return}
+    session_edit_path={if @visit, do: RitmicaWeb.ScheduleDrawer.edit_personal_visit_path(
+      @actor, @organization, @branch, @visit, journal_path(@organization.id, @branch.id, journal_params(assigns)))}
     navigation={VisitSheet.navigation(journal_params(assigns), @organization.id, @branch.id, @client_path, [
       {RitmicaWeb.NetworkWorkspace.record_return(@organization, :customer_history, @params), gettext("К истории по телефону")},
       {RitmicaWeb.NetworkWorkspace.record_return(@organization, :records, @params), gettext("К записям организации")},
@@ -547,6 +550,17 @@
     history={@history}
     tab={@tab}
   />
+
+  <RitmicaWeb.ScheduleDrawer.session_drawer :if={@session_drawer && @branch && !@error}
+    data={@session_drawer} actor={@actor} work_token={@work_token} params={@params}
+    browser={assigns[:browser]} ip={assigns[:ip]}
+    base={journal_path(@organization.id, @branch.id, journal_params(assigns))}
+    trigger={if @view == "list", do: "open-group-#{@session_drawer.details.session.id}", else: "journal-event-group-#{@session_drawer.details.session.id}"} />
+  <RitmicaWeb.ScheduleDrawer.visit_drawer :if={@visit_drawer && @branch && !@error}
+    record={@visit_drawer} data={%{org: @organization, branch: @branch, branches: @branches}}
+    actor={@actor} work_token={@work_token} purpose={@purpose} params={@params}
+    base={journal_path(@organization.id, @branch.id, journal_params(assigns))}
+    host_hook?={true} />
 
 
 </div>

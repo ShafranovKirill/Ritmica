@@ -459,11 +459,16 @@ defmodule Ritmica.JournalLiveTest do
       "/admin/organizations/#{s.org.id}/visits/#{id}?day=#{day}&performer=#{trainer.id}&view=week"
 
     assert view |> element("#open-visit-#{id}") |> render_click() =~ "Комментарий к записи"
+    assert_patch(view, visit)
+    assert has_element?(view, "#visit-sheet.schedule-record-drawer")
+    refute has_element?(view, "#new-booking-sheet")
+    render_click(element(view, "#visit-sheet a", "Редактировать"))
     assert assert_patch(view) =~ "edit=1"
-    refute has_element?(view, "#new-booking-sheet footer a", "Карточка визита")
-    render_patch(view, visit)
-    assert has_element?(view, "#visit-sheet .saved-visit-time", trainer.name)
-    assert has_element?(view, "#visit-sheet .saved-visit-service", s.service.name)
+    assert has_element?(view, "#new-booking-sheet")
+    render_click(element(view, "#new-booking-sheet [data-close-visit]"))
+    assert_patch(view, visit)
+    assert has_element?(view, "#visit-sheet .schedule-visit-summary", trainer.name)
+    assert has_element?(view, "#visit-sheet #visit-title", s.service.name)
     assert has_element?(view, "#visit-sheet .saved-visit-client", s.customer.name)
     refute has_element?(view, "#visit-sheet a[href^='tel:']")
 
@@ -504,7 +509,7 @@ defmodule Ritmica.JournalLiveTest do
     assert {:ok, events} = Ritmica.Scheduling.Journal.booking_history(first.id, s.org.id, id)
     assert Enum.count(events, &(&1.kind == :comment_changed)) == 2
 
-    assert view |> element("#visit-sheet a", "Вернуться в расписание") |> render_click() =~
+    assert view |> element("#visit-sheet a[data-close-visit]") |> render_click() =~
              "Расписание"
 
     assert_patch(view, journal)
@@ -911,7 +916,7 @@ defmodule Ritmica.JournalLiveTest do
              Repo.get_by!(Ritmica.Scheduling.Booking, rescheduled_from_id: id)
 
     assert DateTime.compare(starts_at, moment(s, ~T[12:00:00])) == :eq
-    a |> element("#visit-sheet a", "Вернуться в расписание") |> render_click()
+    a |> element("#visit-sheet a[data-close-visit]") |> render_click()
     assert_patch(a, journal)
   end
 
