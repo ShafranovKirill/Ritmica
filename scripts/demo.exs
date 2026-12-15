@@ -37,6 +37,7 @@ defmodule RitmicaDemo.Fixtures do
     Counterparties,
     Customers,
     Identity,
+    OrganizationStorage,
     Organizations,
     Payments,
     Publication,
@@ -46,8 +47,8 @@ defmodule RitmicaDemo.Fixtures do
     Workplace
   }
 
-  alias Ritmica.Organizations.OwnerSetup
-  alias Ritmica.Scheduling.{Calendar, Windows}
+  alias Ritmica.Organizations.{Organization, OwnerSetup}
+  alias Ritmica.Scheduling.{Calendar, Command, Windows}
   alias Ritmica.Workplace.Credential
 
   @studios [
@@ -59,6 +60,40 @@ defmodule RitmicaDemo.Fixtures do
      "Мобилити", "stretching"},
     {"pavel-master", "Павел Миронов", "master", "Павел Миронов", "pavel.master", "individual",
      "Силовая подготовка", "strength"}
+  ]
+
+  @sorella_classes [
+    {"reformer", "Пилатес на реформере", "Пилатес на реформере в группе", 55, 6},
+    {"mat-pilates", "Пилатес на коврике", "Пилатес на коврике в группе", 50, 8},
+    {"hatha-yoga", "Йога и баланс", "Йога и баланс в группе", 60, 6},
+    {"stretching", "Стретчинг", "Стретчинг в группе", 50, 8},
+    {"barre", "Barre", "Barre в группе", 50, 8},
+    {"strength", "Тренировка с гантелями", "Силовая тренировка в группе", 50, 6}
+  ]
+
+  @sorella_team [
+    {"Центр",
+     [
+       {"01", "Ирина Коваль", "reformer", [1, 2, 4, 6], ~T[08:00:00],
+        "Знакомит с реформером и помогает освоить базовые упражнения."},
+       {"02", "Софья Левина", "mat-pilates", [2, 3, 5, 7], ~T[10:00:00],
+        "Ведёт пилатес с акцентом на дыхание, осанку и контроль движения."},
+       {"05", "Юлия Рыжова", "barre", [1, 3, 5, 6], ~T[12:00:00],
+        "Обучает упражнениям у станка и подбирает нагрузку под уровень группы."},
+       {"08", "Артём Петров", "strength", [2, 4, 5, 7], ~T[14:00:00],
+        "Разбирает технику упражнений с гантелями и помогает постепенно увеличивать нагрузку."}
+     ]},
+    {"Парк",
+     [
+       {"06", "Ольга Морозова", "strength", [1, 2, 4, 6], ~T[08:00:00],
+        "Ведёт силовые тренировки для начинающих и помогает подобрать рабочий вес."},
+       {"07", "Елена Крылова", "reformer", [2, 3, 5, 7], ~T[10:00:00],
+        "Ведёт пилатес на реформере с акцентом на точность движений и устойчивость."},
+       {"09", "Никита Лебедев", "stretching", [1, 3, 5, 6], ~T[12:00:00],
+        "Помогает развивать подвижность и подбирает варианты упражнений без боли."},
+       {"10", "Роман Миронов", "hatha-yoga", [2, 4, 5, 7], ~T[14:00:00],
+        "Ведёт хатха-йогу с дыхательными практиками и упражнениями на баланс."}
+     ]}
   ]
 
   def prepare do
@@ -82,11 +117,192 @@ defmodule RitmicaDemo.Fixtures do
           Repo.update!(Ecto.Changeset.change(cred, verified_recovery_phone: "+12025550142"))
         end
 
+        expand_sorella()
         {:ok, :ready}
       end,
       timeout: 180_000
     )
   end
+
+  defp expand_sorella do
+    with %Organization{id: org} <-
+           Repo.get_by(Organization, creation_key: "sorella-space", mode: :pro),
+         %OwnerSetup{setup_owner_id: owner} when is_integer(owner) <- Repo.get(OwnerSetup, org) do
+      {:ok, branches} = Organizations.list_branches(owner, org)
+
+      {:ok, pending} =
+        OrganizationStorage.run(org, fn ->
+          # The booking command survives changes to the trainer's demo login.
+          pending =
+            for {location, staff} <- @sorella_team,
+                branch <- branches,
+                branch.name == "Sorella Space · " <> location,
+                {portrait, _name, _class, _weekdays, _start, _bio} = trainer <- staff,
+                email = "sorella.coach#{portrait}@example.test",
+                is_nil(Repo.get_by(Credential, [address: email], prefix: "public")),
+                is_nil(
+                  Repo.get_by(Command,
+                    organization_id: org,
+                    operation: "book",
+                    key: sorella_booking_key(portrait)
+                  )
+                ) do
+              {branch, trainer, email}
+            end
+
+          {:ok, pending}
+        end)
+
+      if pending != [] do
+        services = sorella_services(owner, org)
+
+        for {branch, {_, _, class, _, _, _} = trainer, email} <- pending do
+          add_sorella_trainer(owner, branch, trainer, email, Map.fetch!(services, class))
+        end
+      end
+    end
+  end
+
+  defp sorella_services(owner, org) do
+    {:ok, services} = Catalog.list_services(owner, org, with_photos: true)
+    {:ok, categories} = Catalog.list_categories(owner, org)
+
+    [individual, group] =
+      for {name, format} <- [
+            {"Персональные занятия", "individual"},
+            {"Групповые занятия", "group"}
+          ] do
+        case Enum.find(categories, &(&1.name == name)) do
+          nil ->
+            {:ok, category} = Catalog.create_category(owner, org, %{name: name, format: format})
+            category
+
+          category ->
+            category
+        end
+      end
+
+    Map.new(@sorella_classes, fn {image, title, group_title, minutes, capacity} ->
+      common = %{duration_minutes: minutes, photo_data: photo("classes/" <> image)}
+
+      personal =
+        sorella_service(owner, org, services, title, Map.put(common, :category_id, individual.id))
+
+      group_class =
+        sorella_service(
+          owner,
+          org,
+          services,
+          group_title,
+          Map.merge(common, %{category_id: group.id, service_type: "group", capacity: capacity})
+        )
+
+      {image, {personal, group_class}}
+    end)
+  end
+
+  defp sorella_service(owner, org, services, name, attrs) do
+    case Enum.find(services, &(&1.name == name)) do
+      nil ->
+        {:ok, service} = Catalog.create_service(owner, org, Map.put(attrs, :name, name))
+        service
+
+      %{id: id, photo_data: nil, gallery: gallery} when gallery in [nil, []] ->
+        {:ok, service} = Catalog.update_service(owner, org, id, %{photo_data: attrs.photo_data})
+        service
+
+      service ->
+        service
+    end
+  end
+
+  defp add_sorella_trainer(
+         owner,
+         branch,
+         {portrait, name, _class, weekdays, starts_at, bio},
+         email,
+         {personal, group}
+       ) do
+    org = branch.organization_id
+
+    {:ok, trainer} =
+      Catalog.create_performer(owner, org, %{
+        name: name,
+        position: "Тренер",
+        specialization: personal.name,
+        public_description: bio,
+        photo_data: photo("team/" <> portrait)
+      })
+
+    {:ok, _} = Catalog.assign_performer(owner, org, branch.id, trainer.id)
+
+    {:ok, _} =
+      Identity.create_staff(owner, org, email, name, :performer, [branch.id], @password,
+        performer_id: trainer.id
+      )
+
+    for {service, price} <- [{personal, 190_000}, {group, 130_000}] do
+      {:ok, _} =
+        Catalog.put_offering(owner, org, branch.id, trainer.id, service.id, %{
+          price_minor: price,
+          public: true
+        })
+    end
+
+    for weekday <- weekdays do
+      {:ok, _} =
+        Scheduling.save_rule(owner, org, branch.id, trainer.id, %{
+          weekday: weekday,
+          kind: :shift,
+          starts_at: starts_at,
+          ends_at: Time.add(starts_at, 7, :hour)
+        })
+    end
+
+    today = Calendar.local_date(DateTime.utc_now(), branch)
+
+    days =
+      today
+      |> Date.range(Date.add(today, 13))
+      |> Enum.filter(&(Date.day_of_week(&1) in weekdays))
+
+    {:ok, %{sessions: sessions}} =
+      Scheduling.create_series(owner, org, branch.id, group.id, %{
+        name: group.name <> " · " <> name,
+        sessions:
+          Enum.map(days, fn day ->
+            %{
+              starts_at: at(branch, day, Time.add(starts_at, 3, :hour)),
+              performer_id: trainer.id,
+              capacity: group.capacity
+            }
+          end)
+      })
+
+    {:ok, customer} =
+      Customers.create(owner, org, branch.id, %{
+        name: "Демо-клиент " <> portrait,
+        phone: "+120255501" <> portrait
+      })
+
+    appointment_day = Enum.find(days, &Date.after?(&1, today))
+
+    group_session =
+      Enum.find(sessions, &Date.after?(Calendar.local_date(&1.starts_at, branch), today))
+
+    {:ok, [_, _]} =
+      Bookings.book(owner, org, sorella_booking_key(portrait), customer.id, [
+        %{
+          branch_id: branch.id,
+          performer_id: trainer.id,
+          service_id: personal.id,
+          starts_at: at(branch, appointment_day, Time.add(starts_at, 1, :hour))
+        },
+        %{branch_id: branch.id, session_id: group_session.id}
+      ])
+  end
+
+  defp sorella_booking_key(portrait), do: "demo-sorella-visits-" <> portrait
 
   defp studio(operator, {key, name, mode, person, login, status, service_name, image}, index) do
     email = login <> "@example.test"
