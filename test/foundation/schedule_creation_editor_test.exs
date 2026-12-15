@@ -1,0 +1,278 @@
+defmodule Ritmica.ScheduleCreationEditorTest do
+  use Ritmica.DataCase, async: false
+
+  import Phoenix.ConnTest
+  import Phoenix.LiveViewTest
+  import Ritmica.SchedulingFixtures
+  import Ritmica.WorkplaceFixtures, only: [capture_workplace_mail: 0, staff_conn: 2]
+
+  alias Ritmica.{Access, Bookings, Catalog, Organizations, Repo}
+  alias Ritmica.Organizations.OwnerSetup
+  alias Ritmica.Scheduling.{Calendar, Groups, Occupancy, Visit}
+
+  @endpoint RitmicaWeb.Endpoint
+  @editor "#group-series-form"
+
+  setup do
+    capture_workplace_mail()
+    studio = provisioned_studio("schedule-creation")
+
+    OwnerSetup
+    |> Repo.get!(studio.org.id)
+    |> Ecto.Changeset.change(setup_owner_id: studio.owner.id, setup_step: :complete)
+    |> Repo.update!()
+
+    assert {:ok, _} =
+             Organizations.set_blocks(studio.operator.id, studio.org.id, [
+               :group_classes,
+               :online_booking
+             ])
+
+    assert {:ok, _} =
+             Catalog.update_service(studio.owner.id, studio.org.id, studio.service.id, %{
+               service_type: "group",
+               capacity: 6
+             })
+
+    trainer = performer(studio)
+    shift(studio, trainer)
+
+    %{
+      studio: studio,
+      trainer: trainer,
+      base: "/admin/organizations/#{studio.org.id}/branches/#{studio.branch.id}"
+    }
+  end
+
+  test "the group action opens the three-column editor and creates one date", ctx do
+    %{studio: studio, trainer: trainer, base: base} = ctx
+    conn = staff_conn(studio.owner, "single-group-editor@example.test")
+    {:ok, view, _} = live(conn, base <> "/groups?day=#{studio.day}")
+    render_click(element(view, "#group-create"))
+
+    assert has_element?(view, "#group-schedule-dialog.schedule-editor-modal")
+    refute has_element?(view, "#group-schedule-dialog .studio-create-dialog-header")
+    assert has_element?(view, @editor <> " .schedule-editor-grid > .schedule-editor-timing")
+    assert has_element?(view, @editor <> " .schedule-editor-grid > .schedule-editor-panel")
+    refute has_element?(view, "#group-period-end")
+
+    values = %{"first" => to_string(studio.day), "rows" => %{"1" => interval(trainer)}}
+    render_change(element(view, @editor), values)
+    render_submit(element(view, @editor), values)
+
+    assert dates(studio) == [studio.day]
+  end
+
+  test "weekly repetition from the journal copies the interval and saves both weekdays", ctx do
+    %{studio: studio, trainer: trainer, base: base} = ctx
+    next_day = Date.add(studio.day, 1)
+    shift(studio, trainer, %{weekday: Date.day_of_week(next_day)})
+
+    conn = staff_conn(studio.owner, "weekly-group-editor@example.test")
+    journal = base <> "/journal?day=#{studio.day}&group_schedule=1"
+    {:ok, view, _} = live(conn, journal)
+
+    assert has_element?(view, "#group-schedule-dialog.schedule-editor-modal")
+    render_click(element(view, "#group-schedule-repeat"))
+    assert has_element?(view, "#group-period-end")
+
+    values = %{
+      "first" => to_string(studio.day),
+      "last" => to_string(Date.add(studio.day, 7)),
+      "rows" => %{"1" => interval(trainer)}
+    }
+
+    render_change(element(view, @editor), values)
+
+    render_click(
+      element(view, "[phx-click=copy-day][phx-value-day='#{Date.day_of_week(next_day)}']")
+    )
+
+    assert has_element?(view, ~s(#group-room-2[value="Зал 2"]))
+    render_submit(element(view, @editor), Map.put(values, "rows", %{}))
+
+    assert dates(studio) == [studio.day, next_day, Date.add(studio.day, 7)]
+  end
+
+  test "turning off recurrence keeps the selected day's interval and ignores the former period",
+       %{studio: studio, trainer: trainer, base: base} do
+    next_day = Date.add(studio.day, 1)
+    shift(studio, trainer, %{weekday: Date.day_of_week(next_day)})
+
+    conn = staff_conn(studio.owner, "single-after-repeat@example.test")
+    {:ok, view, _} = live(conn, base <> "/journal?day=#{studio.day}&group_schedule=1")
+
+    render_click(element(view, "#group-schedule-repeat"))
+
+    values = %{
+      "first" => to_string(studio.day),
+      "last" => to_string(Date.add(studio.day, 7)),
+      "rows" => %{"1" => interval(trainer)}
+    }
+
+    render_change(element(view, @editor), values)
+
+    render_click(
+      element(view, "[phx-click=copy-day][phx-value-day='#{Date.day_of_week(next_day)}']")
+    )
+
+    other_interval = Map.merge(interval(trainer), %{"start" => "14:00", "end" => "14:45"})
+    render_change(element(view, @editor), Map.put(values, "rows", %{"2" => other_interval}))
+
+    render_click(
+      element(view, "[phx-click=week][phx-value-day='#{Date.day_of_week(studio.day)}']")
+    )
+
+    render_click(element(view, "#group-schedule-repeat"))
+    refute has_element?(view, "#group-period-end")
+
+    shifted = %{
+      "first" => to_string(next_day),
+      "last" => to_string(Date.add(next_day, 14)),
+      "rows" => %{"1" => interval(trainer), "2" => other_interval}
+    }
+
+    render_change(element(view, @editor), shifted)
+    refute has_element?(view, "#group-schedule-row-2")
+    render_submit(element(view, @editor), shifted)
+
+    assert {:ok, [%{series: series}]} =
+             Groups.schedules(studio.owner.id, studio.org.id, studio.branch.id, %{}, :group)
+
+    assert {:ok, %{dates: [%{session: occurrence}]}} =
+             Groups.series(studio.owner.id, studio.org.id, studio.branch.id, series.id, :group)
+
+    assert occurrence.starts_at == moment(studio, ~T[11:00:00], next_day)
+  end
+
+  test "an occurrence can change room and duration with an existing booking without changing its sibling",
+       %{studio: studio, trainer: trainer, base: base} do
+    assert {:ok, [id]} =
+             Groups.create(
+               studio.owner.id,
+               studio.org.id,
+               studio.branch.id,
+               studio.service.id,
+               %{
+                 name: "Pilates",
+                 sessions: [
+                   session(studio, trainer, ~T[10:00:00], ~T[10:30:00]),
+                   session(studio, trainer, ~T[11:30:00], ~T[12:00:00])
+                 ]
+               },
+               "rooms-and-duration"
+             )
+
+    assert {:ok, %{dates: [%{session: first}, %{session: second}]}} =
+             Groups.series(studio.owner.id, studio.org.id, studio.branch.id, id)
+
+    assert {:ok, [booking_id]} =
+             Bookings.book(studio.owner.id, studio.org.id, "room-booking", studio.customer.id, [
+               %{branch_id: studio.branch.id, session_id: first.id}
+             ])
+
+    conn = staff_conn(studio.owner, "room-and-duration@example.test")
+
+    {:ok, view, _} =
+      live(
+        conn,
+        base <> "/groups?day=#{studio.day}&record=#{first.id}&record_kind=group&record_edit=1"
+      )
+
+    form = "#schedule-session-drawer form[phx-submit=preview-schedule]"
+    apply = "#schedule-session-drawer button[phx-click=apply-schedule]"
+
+    fields = %{
+      "day" => to_string(studio.day),
+      "time" => "10:00",
+      "capacity" => "6",
+      "room" => "Зал 2"
+    }
+
+    assert has_element?(view, form <> ~s( input[name=end_time][value="10:30"]))
+
+    assert has_element?(
+             view,
+             ~s(#schedule-session-drawer .schedule-session-service input[name=room][form])
+           )
+
+    render_submit(element(view, form), Map.put(fields, "end_time", "09:45"))
+    assert has_element?(view, form <> " [role=alert]", "Проверьте дату, интервал")
+    refute has_element?(view, apply)
+    refute has_element?(view, "#schedule-session-drawer .schedule-session-service .work-hint")
+    assert has_element?(view, form <> "[data-group-editor][data-dirty]")
+    assert has_element?(view, "#schedule-participant-visit-#{booking_id}[data-phx-link=patch]")
+
+    assert has_element?(
+             view,
+             "#group-participant-#{booking_id} .table-entity-link[data-phx-link=redirect]"
+           )
+
+    render_submit(element(view, form), Map.put(fields, "end_time", "11:45"))
+    assert has_element?(view, "#schedule-session-drawer", "Зал 2")
+    render_click(element(view, apply))
+
+    assert has_element?(
+             view,
+             "#schedule-session-drawer [role=alert]",
+             "Проверьте график и пересечения"
+           )
+
+    assert {:ok, %{dates: [%{session: ^first}, %{session: ^second}]}} =
+             Groups.series(studio.owner.id, studio.org.id, studio.branch.id, id)
+
+    render_submit(element(view, form), Map.put(fields, "end_time", "11:00"))
+    render_click(element(view, apply))
+    assert has_element?(view, "#group-session-notice", "Расписание занятия обновлено.")
+
+    assert {:ok, %{dates: [%{session: updated}, %{session: ^second}]}} =
+             Groups.series(studio.owner.id, studio.org.id, studio.branch.id, id)
+
+    assert updated.id == first.id
+    assert updated.room == "Зал 2"
+    assert updated.starts_at == first.starts_at
+    assert updated.ends_at == moment(studio, ~T[11:00:00])
+    assert updated.updated_at != first.updated_at
+
+    assert {:ok, visit} = Visit.get(studio.owner.id, studio.org.id, booking_id)
+    assert visit.session_id == first.id
+    assert DateTime.compare(visit.ends_at, updated.ends_at) == :eq
+
+    assert {:ok, occupancy} =
+             Access.run(studio.owner.id, studio.org.id, :schedule, fn _ ->
+               {:ok, Repo.get!(Occupancy, first.occupancy_id)}
+             end)
+
+    assert occupancy.ends_at == DateTime.add(updated.ends_at, first.buffer_after_minutes, :minute)
+  end
+
+  defp session(studio, trainer, start, finish) do
+    %{
+      starts_at: moment(studio, start),
+      ends_at: moment(studio, finish),
+      performer_id: trainer.id,
+      capacity: 6,
+      room: "Зал 1"
+    }
+  end
+
+  defp interval(trainer) do
+    %{
+      "trainer" => to_string(trainer.id),
+      "start" => "11:00",
+      "end" => "11:45",
+      "capacity" => "6",
+      "room" => "Зал 2"
+    }
+  end
+
+  defp dates(studio) do
+    assert {:ok, [%{series: series}]} =
+             Groups.schedules(studio.owner.id, studio.org.id, studio.branch.id, %{}, :group)
+
+    assert {:ok, %{dates: rows}} =
+             Groups.series(studio.owner.id, studio.org.id, studio.branch.id, series.id, :group)
+
+    Enum.map(rows, &Calendar.local_date(&1.session.starts_at, studio.branch))
+  end
+end

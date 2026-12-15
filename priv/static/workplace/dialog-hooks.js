@@ -44,8 +44,25 @@ export const groupSheet = {
       this.el.querySelector("[data-group-close]")?.click();
     };
     this.el.addEventListener("cancel", this.cancel);
+    this.markEditorDirty = (event) => {
+      const form = event.target.form;
+      if (form?.matches("[data-group-editor]") && this.el.contains(form)) {
+        form.setAttribute("data-dirty", "");
+      }
+    };
+    if (record) {
+      this.el.addEventListener("input", this.markEditorDirty);
+      this.el.addEventListener("change", this.markEditorDirty);
+      this.handleEvent("group:editor-saved", ({id}) => {
+        const form = document.getElementById(id);
+        if (form && this.el.contains(form)) form.removeAttribute("data-dirty");
+      });
+    }
     this.guardClose = async event => {
-      const link = event.target.closest("[data-group-close], [data-visit-exit]");
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target.closest("[data-group-close], [data-visit-exit]") ||
+        (this.el.querySelector("form[data-group-editor][data-dirty]") &&
+          event.target.closest("a[href]:not([target=_blank]):not([download])"));
       if (this.approvedLink === link || !link || !this.el.querySelector("[data-dirty]")) return;
       event.preventDefault();
       event.stopPropagation();
@@ -91,6 +108,8 @@ export const groupSheet = {
 
   destroyed() {
     this.el.removeEventListener("cancel", this.cancel);
+    this.el.removeEventListener("input", this.markEditorDirty);
+    this.el.removeEventListener("change", this.markEditorDirty);
     this.el.removeEventListener("click", this.guardClose, true);
     this.discardPrompt?.abort();
     if (this.el.open) this.el.close();
@@ -107,8 +126,9 @@ export const groupSheet = {
         (groupEditor ? document.getElementById("group-create") || document.getElementById("group-title") : null);
       if (trigger?.id === "group-title") trigger.tabIndex = -1;
       const menu = trigger?.closest("#work-branch-menu");
-      if (menu) restoreWorkspaceMenuFocus(trigger, menu);
-      else if (!document.querySelector(".schedule-record-drawer:modal, .schedule-session-editor:modal")) trigger?.focus({preventScroll: true});
+      const record = document.querySelector(".schedule-record-drawer:modal, .schedule-session-editor:modal, .schedule-editor-modal:modal");
+      if (menu && !record) restoreWorkspaceMenuFocus(trigger, menu);
+      else if (!record || record.contains(trigger)) trigger?.focus({preventScroll: true});
     });
   }
 };

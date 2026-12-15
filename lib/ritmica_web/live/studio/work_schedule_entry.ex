@@ -310,7 +310,7 @@ defmodule RitmicaWeb.WorkScheduleEntry do
     <.form for={to_form(@values, as: :entry)} id="work-schedule-entry-form" class="schedule-entry-form" novalidate
       phx-change="change" phx-submit="save" phx-target={@myself}>
       <div class="schedule-entry-grid schedule-entry-columns">
-        <SaladUI.Card.card class="work-card schedule-entry-card">
+        <div class="schedule-entry-card" role="group" aria-label={gettext("Сотрудник и время")}>
           <AdminFields.field id="work-schedule-entry-performer" name="entry[performer]" label={gettext("Сотрудник")}
             type="select" value={@values["performer"]} options={Enum.map(@people, &{&1.name, &1.id})} required />
           <div class="schedule-entry-date">{gettext("Дата")} · {Elixir.Calendar.strftime(@entry.day, "%d.%m.%Y")}</div>
@@ -320,13 +320,13 @@ defmodule RitmicaWeb.WorkScheduleEntry do
             <AdminFields.field id="work-schedule-entry-end" name="entry[end]" label={gettext("Конец")}
               type="time" value={@values["end"]} required />
           </div>
-        </SaladUI.Card.card>
-        <SaladUI.Card.card class="work-card schedule-entry-card">
+        </div>
+        <SaladUI.Card.card class="work-card schedule-entry-card schedule-editor-panel">
           <RitmicaWeb.ServicePicker.picker id="work-schedule-entry-service" name="entry[service]"
             value={@values["service"]} query_name="entry[service_query]" query={@values["service_query"]}
             categories={@categories} items={@service_options} error={@errors[:service]} />
         </SaladUI.Card.card>
-        <SaladUI.Card.card class="work-card schedule-entry-card">
+        <SaladUI.Card.card class="work-card schedule-entry-card schedule-editor-panel">
         <label :if={@can_book?} class="schedule-entry-switch" for="work-schedule-entry-immediate">
           <WorkplaceControls.checkbox id="work-schedule-entry-immediate" role="switch" name="entry[immediate]"
             value="true" checked={immediate?(@values)} />

@@ -11,5 +11,30 @@ defmodule RitmicaWeb.GroupsLive.SeriesDates do
   attr(:details, :map, required: true)
   attr(:focus_session, :integer, default: nil)
   attr(:drawer_base, :string, required: true)
-  def list(assigns), do: series_dates(assigns)
+  attr(:filter, :string, default: nil)
+
+  def list(assigns) do
+    filter = if assigns.filter in ["upcoming", "available"], do: assigns.filter, else: "all"
+
+    assigns
+    |> assign(filter: filter, dates: select_dates(assigns.details.dates, filter))
+    |> series_dates()
+  end
+
+  defp select_dates(dates, "all"), do: dates
+
+  defp select_dates(dates, filter) do
+    now = DateTime.utc_now()
+
+    Enum.filter(dates, fn %{session: session, seats: seats} ->
+      is_nil(session.cancelled_at) && DateTime.after?(session.starts_at, now) &&
+        (filter == "upcoming" ||
+           (is_nil(session.attendance_closed_at) && seats < session.capacity))
+    end)
+  end
+
+  defp filter_path(data, id, "all"), do: RitmicaWeb.GroupsLive.series_path(data, id)
+
+  defp filter_path(data, id, filter),
+    do: RitmicaWeb.GroupsLive.series_path(data, id, %{"series_filter" => filter})
 end

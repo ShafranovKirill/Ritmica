@@ -203,7 +203,7 @@
 
 #new-booking-sheet.appointment-dialog {
   width:min(72rem,calc(100vw - 5.5rem)); height:min(43rem,calc(100dvh - 2rem));
-  overflow:visible; border:1px solid var(--border); padding:12px; background:var(--surface);
+  overflow:visible; border:1px solid var(--border); padding:14px; background:var(--background);
 }
 .appointment-close { position:absolute; inset-inline-start:calc(100% + 3px); inset-block-start:0; }
 .appointment-dialog .appointment-close { background:var(--surface); color:var(--ink); width:32px; height:32px; }
@@ -221,9 +221,9 @@
 .appointment-editor .booking-option { padding:.35rem .4rem; border:0; }
 .appointment-editor .booking-footer { padding:.55rem 0 0; background:transparent; border-top:1px solid var(--border); }
 
-.appointment-columns { flex:1; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.24fr) minmax(0,1fr); min-height:0; overflow:auto; }
-.appointment-column { min-width:0; overflow:auto; padding:.4rem .8rem .65rem; display:flex; flex-direction:column; gap:.6rem; align-items:stretch; }
-.appointment-column + .appointment-column { border-inline-start:1px solid var(--border); }
+.appointment-columns { flex:1; display:grid; gap:.65rem; grid-template-columns:minmax(0,1fr) minmax(0,1.24fr) minmax(0,1fr); min-height:0; overflow:auto; }
+.appointment-column { min-width:0; overflow:auto; display:flex; flex-direction:column; gap:.6rem; align-items:stretch; }
+.appointment-column:first-child { padding:.3rem .28rem .4rem; }
 .appointment-stack,.appointment-nav,.appointment-contact,.appointment-schedule,.appointment-pins { display:grid; gap:.45rem; }
 .appointment-editor [hidden] { display:none !important; }
 .appointment-nav { margin-block-start:.15rem; }
@@ -267,9 +267,8 @@
   #new-booking-sheet.appointment-dialog:has(.appointment-break) { max-height:calc(100dvh - 1rem); }
   .appointment-close { inset-inline-start:auto; inset-inline-end:.65rem; inset-block-start:.65rem; z-index:2; }
   .appointment-columns { display:flex; flex-direction:column; }
-  .appointment-column { flex:none; overflow:visible; padding:.8rem; }
+  .appointment-column { flex:none; overflow:visible; }
   .appointment-schedule > :first-child { margin-inline-end:2.1rem; }
-  .appointment-column + .appointment-column { border-inline-start:0; border-block-start:1px solid var(--border); }
   .appointment-contact { z-index:1; }
   .appointment-actions { gap:.3rem; }
 }

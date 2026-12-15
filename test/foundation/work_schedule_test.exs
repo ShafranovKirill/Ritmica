@@ -550,6 +550,18 @@ defmodule Ritmica.WorkScheduleTest do
     assert has_element?(replace, booked_interval(cell, "10:00–10:30"))
     assert has_element?(replace, booked_interval(substitute_cell, "10:30–11:00"))
 
+    render_click(element(replace, "#schedule-session-drawer [data-group-close]"))
+    render_click(element(replace, "#schedule-session-drawer [data-group-close]"))
+    assert has_element?(replace, substitute_cell <> " a.schedule-activity-direct")
+    render_click(element(replace, substitute_cell <> " a.schedule-activity-direct"))
+    assert has_element?(replace, "#group-seat-count", "Свободно 3")
+    render_click(element(replace, "#schedule-add-client"))
+    replace |> form("#group-participant-search", %{"q" => s.customer.name}) |> render_change()
+    render_click(element(replace, "#group-customer-#{s.customer.id}"))
+    assert replace |> form("#group-participant-book") |> render_submit() =~ "Участник записан."
+    assert has_element?(replace, "#group-seat-count", "Свободно 2")
+    assert fact_row(s, Booking, session_id: group.id).customer_id == s.customer.id
+
     past_day = Date.add(s.day, -14)
 
     assert {:ok, %{sessions: [past]}} =
@@ -578,7 +590,8 @@ defmodule Ritmica.WorkScheduleTest do
 
     assert has_element?(
              previous,
-             past_cell <> " [popover] a[href*='record=#{past.id}'][href*='record_kind=group']"
+             past_cell <>
+               " a.schedule-activity-direct[href*='record=#{past.id}'][href*='record_kind=group']"
            )
 
     assert has_element?(previous, booked_interval(past_cell, "09:00–09:30"))
@@ -586,8 +599,7 @@ defmodule Ritmica.WorkScheduleTest do
     assert has_element?(
              previous,
              past_cell <>
-               " [popover] a[href*='record=#{past_personal.id}'][href*='record_kind=personal']",
-             "Занято 0 · Свободно 1"
+               " a.schedule-activity-direct[href*='record=#{past_personal.id}'][href*='record_kind=personal']"
            )
 
     refute has_element?(previous, past_cell <> " [popover] .schedule-activity-replace")
@@ -701,11 +713,8 @@ defmodule Ritmica.WorkScheduleTest do
     assert has_element?(view, cell <> " .schedule-actual-note", "Вне графика")
     assert has_element?(view, booked_interval(cell, "15:00–15:30"))
 
-    assert has_element?(
-             view,
-             cell <> " [popover] .schedule-activity-seats",
-             "Занято 0 · Свободно 1"
-           )
+    assert has_element?(view, cell <> " a.schedule-activity-direct")
+    refute has_element?(view, cell <> " [popover]")
 
     refute has_element?(view, cell <> " [data-kind=free]")
     assert has_element?(view, ".work-schedule-person-total", "1 зап.")
@@ -716,7 +725,7 @@ defmodule Ritmica.WorkScheduleTest do
     assert session.public_booking_mode == :hidden
     assert session.capacity == 1
 
-    view |> element(cell <> " [popover] .schedule-activity-link", "Pilates") |> render_click()
+    view |> element(cell <> " a.schedule-activity-direct") |> render_click()
     appointment_url = assert_patch(view)
 
     assert appointment_url =~ "/work-schedule?"
@@ -741,22 +750,19 @@ defmodule Ritmica.WorkScheduleTest do
                )
              end)
 
-    assert {:ok, [_]} =
-             Bookings.book(s.owner.id, s.org.id, "fact-book-later", s.customer.id, [
-               %{branch_id: s.branch.id, session_id: session.id}
-             ])
+    render_click(element(view, "#schedule-add-client"))
+    assert has_element?(view, "#group-participant-query")
+    view |> form("#group-participant-search", %{"q" => s.customer.name}) |> render_change()
+    render_click(element(view, "#group-customer-#{s.customer.id}"))
+    assert view |> form("#group-participant-book") |> render_submit() =~ "Клиент записан."
+    assert has_element?(view, "#group-seat-count", "Записано")
+    refute has_element?(view, "#schedule-add-client")
+    assert fact_row(s, Booking, session_id: session.id).customer_id == s.customer.id
 
-    {:ok, refreshed, _} = live(conn, url)
-    assert has_element?(refreshed, booked_interval(cell, "15:00–15:30"))
-
-    assert has_element?(
-             refreshed,
-             cell <> " [popover] .schedule-activity-seats",
-             "Занято 1 · Свободно 0"
-           )
-
-    assert has_element?(refreshed, ".work-schedule-person-total", "1 зап.")
-    refute has_element?(refreshed, cell <> " [data-kind=free]")
+    render_click(element(view, "#schedule-session-drawer [data-group-close]"))
+    assert has_element?(view, booked_interval(cell, "15:00–15:30"))
+    assert has_element?(view, ".work-schedule-person-total", "1 зап.")
+    refute has_element?(view, cell <> " [data-kind=free]")
   end
 
   test "fact immediately books a selected client and requires confirmation to accept cash" do

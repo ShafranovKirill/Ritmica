@@ -713,7 +713,14 @@ defmodule RitmicaWeb.NewJournalEntry do
   end
 
   defp booking_services(assigns) do
-    services = Map.new(assigns.context.services, &{&1.id, &1})
+    %{services: catalog, visit: visit} = assigns.context
+
+    services =
+      for service <- catalog,
+          service.service_type != "group" || (visit && service.id == visit.service_id),
+          into: %{},
+          do: {service.id, service}
+
     staff = assigns.form["performer"]
 
     assigns.offerings

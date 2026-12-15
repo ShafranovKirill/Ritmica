@@ -33,13 +33,16 @@
               type="button" class="work-button work-outline" aria-pressed={@panel == k} phx-click="panel" phx-value-panel={k} phx-target={@myself}>{label}</SaladUI.Button.button>
           </nav>
         </section>
-        <section :if={@mode == "book"} class="appointment-column appointment-middle" aria-label={gettext("Услуги и параметры записи")}>
+        <section :if={@mode == "book"} class="appointment-column appointment-middle schedule-editor-panel" aria-label={gettext("Услуги и параметры записи")}>
           <div hidden={@panel != "services"} class="appointment-stack">
             <div class="appointment-statuses" role="group" aria-label={gettext("Статус записи")}>
               <SaladUI.Button.button :for={{k,label,icon} <- statuses()} type="button" class="work-button work-outline" aria-pressed={to_string(@form["status"] == k)}
                 phx-click="status" phx-value-status={k} phx-target={@myself}><.glyph name={icon} />{label}</SaladUI.Button.button>
             </div>
-            <RitmicaWeb.ServicePicker.picker id="appointment" name="entry[service]" value={@form["service"]} query_name="entry[service_query]" query={@form["service_query"]} categories={@service_categories} items={booking_services(assigns)}/>
+            <% services = booking_services(assigns) %>
+            <RitmicaWeb.ServicePicker.picker id="appointment" name="entry[service]" value={@form["service"]} query_name="entry[service_query]" query={@form["service_query"]} categories={@service_categories} items={services}/>
+            <p :if={services == [] && !@context.visit && @context.journal_params["scope"] != "personal" && RitmicaWeb.GroupsLive.can_schedule?(@context.organization)}
+              class="work-hint">{gettext("Нет услуг для персональной записи. Группу можно создать через «Действия» → «Групповое расписание».")}</p>
           </div>
           <header :if={@panel != "services"} class="appointment-panel-heading">
             <h3>{Enum.find_value(panel_labels(), fn {k,l} -> if k == @panel, do: l end)}</h3>
@@ -75,7 +78,7 @@
             </li>
           </ol>
         </section>
-        <section :if={@mode == "book"} class="appointment-column" aria-label={gettext("Клиент")}>
+        <section :if={@mode == "book"} class="appointment-column schedule-editor-panel" aria-label={gettext("Клиент")}>
           <div class="appointment-contact">
             <input type="hidden" name="entry[customer]" value={@form["customer"]} />
             <.field name="entry[name]" required label={gettext("Имя клиента")} value={@form["name"]} maxlength="160" autocomplete="off"

@@ -673,6 +673,38 @@ defmodule Ritmica.JournalLiveTest do
            ]
   end
 
+  test "the individual booking editor excludes group services and points to the group schedule" do
+    alias Ritmica.Catalog
+
+    s = provisioned_studio("journal-group-service")
+
+    Ritmica.Organizations.OwnerSetup
+    |> Ritmica.Repo.get!(s.org.id)
+    |> Ecto.Changeset.change(setup_owner_id: s.owner.id, setup_step: :complete)
+    |> Ritmica.Repo.update!()
+
+    {:ok, staff} = Catalog.create_performer(s.owner.id, s.org.id, %{name: "Group trainer"})
+    {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [:group_classes])
+
+    {:ok, group} =
+      Catalog.create_service(s.owner.id, s.org.id, %{
+        name: "Group class",
+        category_id: s.service.category_id,
+        duration_minutes: 30,
+        service_type: "group",
+        capacity: 4
+      })
+
+    offer(%{s | service: group}, staff, s.branch)
+
+    conn = staff_conn(s.owner, "journal-group-service@example.test")
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?new=1&day=#{s.day}"
+    {:ok, view, _} = live(conn, path)
+
+    refute has_element?(view, "#appointment input[name='entry[service]'][value='#{group.id}']")
+    assert has_element?(view, "#new-booking-sheet .appointment-middle", "Групповое расписание")
+  end
+
   test "the booking editor creates one customer with the visit and finds them by email" do
     s = studio("booking-quick-customer")
     staff = performer(s)

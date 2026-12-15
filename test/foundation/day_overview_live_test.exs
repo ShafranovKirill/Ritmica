@@ -91,6 +91,7 @@ defmodule Ritmica.DayOverviewLiveTest do
              |> follow_redirect(conn, group)
 
     assert has_element?(card, "#group-sheet #group-seat-count", "Занято 0 / 1")
+    card |> element("#schedule-add-client", "Добавить клиента") |> render_click()
     render_submit(form(card, "#group-participant-search"), %{"q" => s.customer.name})
     card |> element("#group-customer-#{s.customer.id}") |> render_click()
     assert render_submit(form(card, "#group-participant-book")) =~ "Участник записан."

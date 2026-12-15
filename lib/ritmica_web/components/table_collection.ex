@@ -77,10 +77,13 @@ defmodule RitmicaWeb.TableCollection do
   def render(assigns) do
     ~H"""
     <div id={@id} class="table-collection">
-      <form :if={length(@rows) > 1 && @orders != []} phx-change="sort" phx-target={@myself} class="table-order-form">
-        <RitmicaWeb.FilterBar.select id={@id <> "-sort"} name="sort" label={gettext("Сортировка")} value={@sort}
-          options={[{gettext("По умолчанию"), ""} | Enum.map(@orders, fn {key, label, _} -> {label, key} end)]} />
-      </form>
+      <%= if length(@rows) > 1 && @orders != [] do %>
+        <RitmicaWeb.Disclosure.section :if={assigns[:sort_disclosure?]} class="table-order-disclosure">
+          <:title>{gettext("Сортировка")}</:title>
+          <.sort_form id={@id} orders={@orders} sort={@sort} target={@myself} />
+        </RitmicaWeb.Disclosure.section>
+        <.sort_form :if={!assigns[:sort_disclosure?]} id={@id} orders={@orders} sort={@sort} target={@myself} />
+      <% end %>
       {render_slot(@inner_block, @visible)}
       <nav :if={@pages > 1} class="table-pagination" aria-label={gettext("Страницы результатов")}>
         <button type="button" class="work-button work-outline" phx-click="prev" phx-target={@myself} disabled={@page == 1}>{gettext("Назад")}</button>
@@ -88,6 +91,15 @@ defmodule RitmicaWeb.TableCollection do
         <button type="button" class="work-button work-outline" phx-click="next" phx-target={@myself} disabled={@page == @pages}>{gettext("Далее")}</button>
       </nav>
     </div>
+    """
+  end
+
+  defp sort_form(assigns) do
+    ~H"""
+    <form phx-change="sort" phx-target={@target} class="table-order-form">
+      <RitmicaWeb.FilterBar.select id={@id <> "-sort"} name="sort" label={gettext("Сортировка")} value={@sort}
+        options={[{gettext("По умолчанию"), ""} | Enum.map(@orders, fn {key, label, _} -> {label, key} end)]} />
+    </form>
     """
   end
 end

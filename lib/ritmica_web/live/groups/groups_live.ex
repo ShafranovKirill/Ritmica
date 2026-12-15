@@ -52,7 +52,7 @@ defmodule RitmicaWeb.GroupsLive do
       data,
       Map.merge(
         %{"day" => data.day},
-        Map.take(params, ~w(series series_section schedule source focus_session show_dates))
+        Map.take(params, ~w(series series_filter schedule source focus_session show_dates))
       )
     )
   end
@@ -62,19 +62,21 @@ defmodule RitmicaWeb.GroupsLive do
   end
 
   defp series_section_path(data, id, params, section) do
-    extras = Map.take(params, ["replace_session"])
+    extras = Map.take(params, ["replace_session", "series_filter"])
     series_path(data, id, Map.put(extras, "series_section", section))
   end
 
   defp series_sections(data, series, editor) do
     [{"dates", gettext("Занятия")}] ++
-      if(editor && can_schedule?(data.org) && !series.details.protected?,
-        do: [{"settings", gettext("Расписание")}],
+      if(can_schedule?(data.org, data.kind) && !series.details.protected?,
+        do: [{"settings", gettext("Редактировать")}],
         else: []
       ) ++
-      if(editor, do: [{"add", gettext("Добавить даты")}], else: []) ++
-      if(editor && Enum.any?(series.details.dates, &Workspace.upcoming?(&1.session)),
-        do: [{"replace", gettext("Замена тренера")}],
+      if(data.kind == :group && editor, do: [{"add", gettext("Добавить даты")}], else: []) ++
+      if(
+        data.kind == :group && editor &&
+          Enum.any?(series.details.dates, &Workspace.upcoming?(&1.session)),
+        do: [{"replace", gettext("Заменить тренера")}],
         else: []
       )
   end
@@ -91,9 +93,64 @@ defmodule RitmicaWeb.GroupsLive do
     if List.keymember?(sections, requested, 0), do: requested, else: "dates"
   end
 
-  defp series_trigger(data, id) do
-    if can_schedule?(data.org), do: "group-edit-#{id}", else: "group-dates-#{id}"
+  defp series_trigger(data, id), do: "#{data.kind}-series-open-#{id}"
+
+  defp series_summary(details, branch) do
+    rows = details.dates
+    days = Enum.map(rows, &Ritmica.Scheduling.Calendar.local_date(&1.session.starts_at, branch))
+    weekdays = days |> Enum.map(&Date.day_of_week/1) |> Enum.uniq() |> Enum.sort()
+    weekday_names = ~w(Пн Вт Ср Чт Пт Сб Вс)
+
+    %{
+      period:
+        days
+        |> Enum.uniq()
+        |> then(&[List.first(&1), List.last(&1)])
+        |> Enum.reject(&is_nil/1)
+        |> Enum.uniq()
+        |> Enum.map_join(" – ", &Calendar.strftime(&1, "%d.%m.%Y")),
+      weekdays:
+        if(length(weekdays) == 7,
+          do: gettext("Ежедневно"),
+          else: Enum.map_join(weekdays, ", ", &Enum.at(weekday_names, &1 - 1))
+        ),
+      times:
+        rows
+        |> Enum.map(
+          &"#{local(&1.session.starts_at, branch, "%H:%M")}–#{local(&1.session.ends_at, branch, "%H:%M")}"
+        )
+        |> Enum.uniq()
+        |> summarize_values(),
+      staff:
+        rows
+        |> Enum.map(& &1.trainer)
+        |> Enum.reject(&is_nil/1)
+        |> Enum.uniq()
+        |> summarize_values(),
+      rooms:
+        rows
+        |> Enum.map(& &1.session.room)
+        |> Enum.reject(&is_nil/1)
+        |> Enum.uniq()
+        |> summarize_values(),
+      capacity:
+        rows
+        |> Enum.map(& &1.session.capacity)
+        |> Enum.uniq()
+        |> Enum.sort()
+        |> summarize_capacity()
+    }
   end
+
+  defp summarize_values([]), do: nil
+  defp summarize_values(values) when length(values) <= 3, do: Enum.join(values, ", ")
+
+  defp summarize_values(values),
+    do: Enum.join(Enum.take(values, 3), ", ") <> " +#{length(values) - 3}"
+
+  defp summarize_capacity([]), do: nil
+  defp summarize_capacity([count]), do: to_string(count)
+  defp summarize_capacity(counts), do: "#{List.first(counts)}–#{List.last(counts)}"
 
   def windows_path(data) do
     params = %{"mode" => "windows", "window" => "1", "kind" => "group", "day" => data.day}
@@ -271,11 +328,6 @@ defmodule RitmicaWeb.GroupsLive do
 
   @impl true
   def handle_params(params, _, socket) do
-    legacy_series? =
-      socket.assigns.live_action == :personal_schedule && Map.has_key?(params, "series")
-
-    params = if legacy_series?, do: Map.take(params, ["org", "branch", "day"]), else: params
-
     socket =
       socket
       |> assign(
@@ -288,17 +340,6 @@ defmodule RitmicaWeb.GroupsLive do
       |> refresh()
 
     case socket.assigns.data do
-      %{kind: :personal} = data when legacy_series? ->
-        if connected?(socket) do
-          {:noreply,
-           push_patch(socket,
-             to: schedule_path(data, %{"day" => data.day}),
-             replace: true
-           )}
-        else
-          {:noreply, socket}
-        end
-
       %{page: :create} = data ->
         cond do
           can_create_schedule?(data.org, data.kind) ->
@@ -339,9 +380,6 @@ defmodule RitmicaWeb.GroupsLive do
       )
       when event in [:group_schedule_created, :group_schedule_updated] and
              action in ["1", "copy", "edit"] do
-    params =
-      if data.kind == :personal, do: %{"day" => day}, else: %{"series" => series, "day" => day}
-
     {:noreply,
      socket
      |> assign(
@@ -352,7 +390,7 @@ defmodule RitmicaWeb.GroupsLive do
          )
      )
      |> push_patch(
-       to: schedule_path(data, params),
+       to: series_path(data, series, %{"day" => day}),
        replace: true
      )}
   end

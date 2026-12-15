@@ -35,6 +35,9 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
           key: Workplace.random_token(),
           schedule_preview: nil,
           schedule_draft: %{},
+          schedule_end_edited?: false,
+          schedule_error: nil,
+          booking_open?: false,
           search: "",
           matches: nil,
           selected: nil,
@@ -45,7 +48,13 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
         )
       else
         if socket.assigns.editing? != assigns.editing?,
-          do: assign(socket, schedule_preview: nil, schedule_draft: %{}),
+          do:
+            assign(socket,
+              schedule_preview: nil,
+              schedule_draft: %{},
+              schedule_end_edited?: false,
+              schedule_error: nil
+            ),
           else: socket
       end
 
@@ -95,6 +104,28 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
 
   defp trainer_options(_), do: []
 
+  defp can_add_client?(data) do
+    %{details: details, org: org} = data
+
+    manager?(org) && Ritmica.Permissions.available?(org, :book) &&
+      is_nil(details.session.cancelled_at) && is_nil(details.session.attendance_closed_at) &&
+      !details.closing? && details.can_book? && details.remaining > 0
+  end
+
+  defp command("toggle-participant-booking", _, socket) do
+    if can_add_client?(socket.assigns.data) do
+      assign(socket,
+        booking_open?: !socket.assigns.booking_open?,
+        search: "",
+        matches: nil,
+        selected: nil,
+        notice: nil
+      )
+    else
+      socket
+    end
+  end
+
   defp command(
          "participant-search",
          %{"q" => raw},
@@ -104,7 +135,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
     query = raw |> String.slice(0, 100) |> String.trim()
     socket = assign(socket, search: query, matches: nil, selected: nil, notice: nil)
 
-    if manager?(data.org) and data.details.can_book? and String.length(query) >= 2 do
+    if can_add_client?(data) and String.length(query) >= 2 do
       by_phone? = Regex.match?(~r/^\+?[0-9 ()-]+$/, query)
       filter = {if(by_phone?, do: :phone, else: :name), query}
 
@@ -118,9 +149,33 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
   end
 
   defp command("change-schedule", params, socket) do
+    a = socket.assigns
+    changes = Map.take(params, ~w(day time end_time capacity room))
+
+    draft =
+      Map.merge(a.schedule_draft, Map.filter(changes, fn {_, value} -> is_binary(value) end))
+
+    session = a.data.details.session
+    branch = a.data.branch
+    previous_end = a.schedule_draft["end_time"] || local(session.ends_at, branch, "%H:%M")
+
+    edited? =
+      a.schedule_end_edited? || params["_target"] == ["end_time"] ||
+        (is_binary(params["end_time"]) && params["end_time"] != previous_end)
+
+    draft =
+      with false <- edited?,
+           {:ok, _, _, start} <- schedule_start(draft, branch) do
+        Map.put(draft, "end_time", local(shifted_finish(session, start), branch, "%H:%M"))
+      else
+        _ -> draft
+      end
+
     assign(socket,
-      schedule_draft: Map.take(params, ~w(day time capacity)),
+      schedule_draft: draft,
+      schedule_end_edited?: edited?,
       schedule_preview: nil,
+      schedule_error: nil,
       notice: nil
     )
   end
@@ -128,20 +183,33 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
   defp command("preview-schedule", params, socket) do
     socket = command("change-schedule", params, socket)
     a = socket.assigns
+    d = a.data.details
+    draft = a.schedule_draft
+    branch = a.data.branch
+    bookings = for %{booking: b} <- d.participants, b.status in [:confirmed, :completed], do: b
+    seats = Enum.sum_by(bookings, & &1.seats)
+    room = if Map.has_key?(draft, "room"), do: String.trim(draft["room"]), else: d.session.room
 
-    with {:ok, day} <- Date.from_iso8601(params["day"] || ""),
-         {:ok, time} <- Time.from_iso8601((params["time"] || "") <> ":00"),
-         [instant] <- Calendar.local_times(day, time, a.data.branch),
-         capacity when is_integer(capacity) and capacity > 0 <-
-           if(a.data.kind == :personal, do: 1, else: id(params["capacity"])) do
-      d = a.data.details
-      bookings = for %{booking: b} <- d.participants, b.status in [:confirmed, :completed], do: b
-
+    with {:ok, day, time, start} <- schedule_start(draft, branch),
+         true <- DateTime.after?(start, DateTime.utc_now()),
+         {:ok, finish} <- schedule_finish(a, day, time, start),
+         capacity when is_integer(capacity) and capacity >= seats <-
+           if(a.data.kind == :personal, do: 1, else: id(draft["capacity"])),
+         spec = %{
+           starts_at: start,
+           ends_at: finish,
+           performer_id: d.session.performer_id,
+           room: room,
+           capacity: capacity
+         },
+         true <- Ritmica.Scheduling.valid_session_spec?(spec) do
       preview = %{
-        start: instant,
+        start: start,
+        finish: finish,
+        room: if(room == "", do: nil, else: room),
         capacity: capacity,
-        seats: Enum.sum_by(bookings, & &1.seats),
-        expected: Ritmica.Scheduling.Groups.session_revision(d.session, bookings)
+        seats: seats,
+        expected: Groups.session_revision(d.session, bookings)
       }
 
       assign(socket, schedule_preview: preview, notice: nil)
@@ -149,7 +217,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
       _ ->
         assign(socket,
           schedule_preview: nil,
-          notice: gettext("Проверьте дату, время и вместимость.")
+          schedule_error: gettext("Проверьте дату, интервал, вместимость и название зала.")
         )
     end
   end
@@ -157,7 +225,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
   defp command("apply-schedule", _, %{assigns: %{schedule_preview: %{} = preview}} = socket) do
     a = socket.assigns
 
-    case Ritmica.Scheduling.Groups.change_session(
+    case Groups.change_session(
            a.actor,
            a.data.org.id,
            a.data.branch.id,
@@ -165,7 +233,8 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
            preview.start,
            preview.capacity,
            preview.expected,
-           a.data.kind
+           a.data.kind,
+           %{ends_at: preview.finish, room: preview.room}
          ) do
       {:ok, _} ->
         socket
@@ -173,13 +242,23 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
         |> assign(
           schedule_preview: nil,
           schedule_draft: %{},
+          schedule_end_edited?: false,
+          schedule_error: nil,
           notice: gettext("Расписание занятия обновлено.")
+        )
+        |> push_event("group:editor-saved", %{id: a.id <> "-schedule-form"})
+
+      {:error, :unavailable} ->
+        assign(socket,
+          schedule_preview: nil,
+          schedule_error:
+            gettext("Не удалось изменить время. Проверьте график и пересечения у сотрудника.")
         )
 
       _ ->
         assign(socket,
           schedule_preview: nil,
-          notice:
+          schedule_error:
             gettext("Сохранить не удалось. Проверьте состав, доступность тренера и вместимость.")
         )
     end
@@ -231,6 +310,8 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
       _ -> assign(socket, notice: gettext("Не удалось изменить режим записи на занятие."))
     end
   end
+
+  defp command("participant-edit-selection", _, socket), do: assign(socket, selected: nil)
 
   defp command("participant-select", %{"id" => raw}, socket) do
     selected = Enum.find(socket.assigns.matches || [], &(&1.id == id(raw)))
@@ -465,6 +546,69 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
   end
 
   defp command(_, _, socket), do: socket
+
+  defp schedule_start(draft, branch) do
+    with {:ok, day} <- Date.from_iso8601(draft["day"] || ""),
+         {:ok, time} <- Time.from_iso8601((draft["time"] || "") <> ":00"),
+         [start] <- Calendar.local_times(day, time, branch),
+         do: {:ok, day, time, start}
+  end
+
+  defp schedule_finish(%{schedule_end_edited?: false} = a, day, _, start) do
+    session = a.data.details.session
+    finish = shifted_finish(session, start)
+
+    if Calendar.local_date(finish, a.data.branch) == day ||
+         DateTime.compare(start, session.starts_at) == :eq,
+       do: {:ok, finish},
+       else: {:error, :invalid_interval}
+  end
+
+  defp schedule_finish(a, day, time, _) do
+    with {:ok, finish} <- Time.from_iso8601((a.schedule_draft["end_time"] || "") <> ":00"),
+         true <- Time.after?(finish, time),
+         [instant] <- Calendar.local_times(day, finish, a.data.branch),
+         do: {:ok, instant}
+  end
+
+  defp shifted_finish(session, start) do
+    duration = DateTime.diff(session.ends_at, session.starts_at, :microsecond)
+    DateTime.add(start, duration, :microsecond)
+  end
+
+  defp preview_finish(preview, branch) do
+    if Calendar.local_date(preview.start, branch) == Calendar.local_date(preview.finish, branch),
+      do: local(preview.finish, branch, "%H:%M"),
+      else: local(preview.finish, branch)
+  end
+
+  defp schedule_changed?(a) do
+    session = a.data.details.session
+    branch = a.data.branch
+
+    original = %{
+      "day" => local(session.starts_at, branch, "%Y-%m-%d"),
+      "time" => local(session.starts_at, branch, "%H:%M"),
+      "end_time" => local(session.ends_at, branch, "%H:%M"),
+      "room" => session.room || "",
+      "capacity" => to_string(session.capacity)
+    }
+
+    Enum.any?(a.schedule_draft, fn {key, value} -> value != original[key] end)
+  end
+
+  defp schedule_duration(%{schedule_draft: draft} = a) when map_size(draft) == 0 do
+    session = a.data.details.session
+    DateTime.diff(session.ends_at, session.starts_at, :minute)
+  end
+
+  defp schedule_duration(a) do
+    with {:ok, day, time, start} <- schedule_start(a.schedule_draft, a.data.branch),
+         {:ok, finish} <- schedule_finish(a, day, time, start),
+         minutes when minutes in 1..1_440 <- DateTime.diff(finish, start, :minute),
+         do: minutes,
+         else: (_ -> nil)
+  end
 
   defp cancellation_preview(
          %{assigns: %{data: data, actor: actor, params: params}} = socket,

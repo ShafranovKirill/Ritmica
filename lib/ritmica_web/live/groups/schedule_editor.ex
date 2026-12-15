@@ -35,10 +35,10 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
          source_revision: if(assigns[:source], do: assigns.source.revision),
          weekdays: Enum.with_index(@weekdays, 1),
          weekday: weekday,
+         repeat?: draft["first"] != draft["last"],
          matches: [],
          customers: customers,
          booking_search: false,
-         comment: draft["comment"] != "",
          error: nil,
          conflict_dates: [],
          exclusions: [],
@@ -71,7 +71,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
 
   defp defaults(
          %{source: %{series: series, dates: dates} = source, action: action} = assigns,
-         catalog
+         _catalog
        )
        when action in ["copy", "edit"] do
     time_zone = assigns.branch.time_zone
@@ -135,12 +135,10 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
       end)
 
     draft = initial_draft(first, last)
-    service = chosen_service(catalog, %{"service" => to_string(series.service_id)})
 
     draft = %{
       draft
       | "service" => to_string(series.service_id),
-        "category" => service && to_string(service.category_id),
         "comment" => series.comment || ""
     }
 
@@ -154,12 +152,11 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
 
     service =
       chosen_service(catalog, %{"service" => assigns.params["group_service"]}) ||
-        only_service(catalog, nil)
+        only_service(catalog)
 
     draft = %{
       initial_draft(date, date)
-      | "category" => service && to_string(service.category_id),
-        "service" => service && to_string(service.id)
+      | "service" => service && to_string(service.id)
     }
 
     row = %{
@@ -178,7 +175,6 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
 
   defp initial_draft(first, last) do
     %{
-      "category" => nil,
       "service" => nil,
       "first" => to_string(first),
       "last" => to_string(last),
@@ -264,20 +260,39 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
     if id(day) in 1..7, do: {:noreply, assign(socket, weekday: id(day))}, else: {:noreply, socket}
   end
 
-  defp command("add-row", _, socket) do
+  defp command("repeat", _, socket) do
     a = socket.assigns
 
-    row = %{
-      "weekday" => a.weekday,
-      "kind" => "session",
-      "trainer" => nil,
-      "start" => "",
-      "end" => "",
-      "capacity" => a.draft["service"] && capacity(a.catalog, a.draft["service"]),
-      "room" => ""
-    }
+    with {:ok, first} <- Date.from_iso8601(a.draft["first"]) do
+      if a.repeat? do
+        weekday = Date.day_of_week(first)
 
-    {:noreply, append_rows(socket, [row])}
+        {:noreply,
+         assign(socket,
+           repeat?: false,
+           weekday: weekday,
+           rows: remap_day(a.rows, a.weekday, weekday),
+           draft: Map.put(a.draft, "last", a.draft["first"])
+         )}
+      else
+        {:noreply,
+         assign(socket,
+           repeat?: true,
+           draft: Map.put(a.draft, "last", later_draft_date(a.draft, first))
+         )}
+      end
+    else
+      _ -> {:noreply, socket}
+    end
+  end
+
+  defp command("add-row", _, socket),
+    do: {:noreply, append_rows(socket, [new_row(socket.assigns, "session")])}
+
+  defp command("add-break", _, socket) do
+    if Permissions.available?(socket.assigns.org, :edit_schedule),
+      do: {:noreply, append_rows(socket, [new_row(socket.assigns, "break")])},
+      else: {:noreply, socket}
   end
 
   defp command("copy-row", %{"row" => key}, socket) do
@@ -305,8 +320,6 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
   defp command("remove-row", %{"row" => key}, socket),
     do: {:noreply, update(socket, :rows, &Map.delete(&1, key))}
 
-  defp command("comment", _, socket), do: {:noreply, update(socket, :comment, &(!&1))}
-
   defp command("customer-search", _, socket) do
     {:noreply, update(socket, :booking_search, &(!&1))}
   end
@@ -317,7 +330,13 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
 
     if customer && length(a.customers) < if(a[:kind] == :personal, do: 1, else: 30) &&
          !Enum.any?(a.customers, &(&1.id == customer.id)),
-       do: {:noreply, assign(socket, customers: a.customers ++ [customer])},
+       do:
+         {:noreply,
+          assign(socket,
+            customers: a.customers ++ [customer],
+            draft: Map.put(a.draft, "customer_query", ""),
+            matches: []
+          )},
        else: {:noreply, socket}
   end
 
@@ -347,7 +366,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
 
   defp command("save", params, socket) do
     socket = update_draft(socket, params)
-    a = socket.assigns
+    a = occurrence_draft(socket.assigns)
 
     with {:ok, catalog} <- creation(a.actor, a.org, a.branch, Map.get(a, :kind, :group)),
          %{id: service} = chosen <- chosen_service(catalog, a.draft),
@@ -355,7 +374,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
          attrs = %{
            name: chosen.name,
            kind: Map.get(a, :kind, :group),
-           comment: if(a.comment, do: String.trim(a.draft["comment"])),
+           comment: String.trim(a.draft["comment"]),
            sessions: sessions,
            breaks: breaks,
            customers: Enum.map(a.customers, & &1.id)
@@ -369,18 +388,39 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
 
       send(self(), {message, series, date, length(sessions)})
 
-      socket =
-        if a[:action] == "edit",
-          do: push_event(socket, "admin:saved", %{id: "group-series-form"}),
-          else: socket
-
-      {:noreply, assign(socket, error: nil, conflict_dates: [])}
+      {:noreply,
+       socket
+       |> assign(error: nil, conflict_dates: [])
+       |> push_event("admin:saved", %{id: "group-series-form"})}
     else
       reason -> {:noreply, show_error(socket, reason)}
     end
   end
 
   defp command(_, _, socket), do: {:noreply, socket}
+
+  defp new_row(a, kind) do
+    %{
+      "weekday" => a.weekday,
+      "kind" => kind,
+      "trainer" => nil,
+      "start" => "",
+      "end" => "",
+      "capacity" =>
+        if(kind == "session" && a.draft["service"], do: capacity(a.catalog, a.draft["service"])),
+      "room" => ""
+    }
+  end
+
+  defp later_draft_date(draft, first) do
+    case Date.from_iso8601(draft["last"]) do
+      {:ok, last} ->
+        if Date.after?(last, first), do: to_string(last), else: to_string(Date.add(first, 21))
+
+      _ ->
+        to_string(Date.add(first, 21))
+    end
+  end
 
   defp save_schedule(%{action: "edit", source: source} = a, service, attrs),
     do:
@@ -400,39 +440,14 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
 
   defp update_draft(socket, params) do
     a = socket.assigns
+    fields = ~w(service first comment query customer_query allow_extension public_booking_mode)
+    fields = if a.repeat?, do: ["last" | fields], else: fields
 
     draft =
       params
-      |> Map.take(
-        ~w(category service first last comment query customer_query allow_extension public_booking_mode)
-      )
+      |> Map.take(fields)
       |> Enum.filter(fn {_, value} -> is_binary(value) and byte_size(value) <= 4_000 end)
       |> then(&Map.merge(a.draft, Map.new(&1)))
-
-    draft =
-      if params["_target"] == ["category"] and draft["category"] not in [nil, ""] do
-        case chosen_service(a.catalog, draft) do
-          %{category_id: category} when is_integer(category) ->
-            if to_string(category) == draft["category"],
-              do: draft,
-              else: Map.put(draft, "service", nil)
-
-          _ ->
-            draft
-        end
-      else
-        draft
-      end
-
-    draft =
-      if params["_target"] == ["category"] && !draft["service"] do
-        case only_service(a.catalog, draft["category"]) do
-          %{id: service} -> Map.put(draft, "service", to_string(service))
-          nil -> draft
-        end
-      else
-        draft
-      end
 
     allowed = ~w(kind trainer start end capacity room)
 
@@ -470,34 +485,46 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
         Map.put(acc, key, row)
       end)
 
-    assign(socket, draft: draft, rows: rows)
+    {rows, weekday} = move_single_day_rows(a, draft, rows)
+    assign(socket, draft: draft, rows: rows, weekday: weekday)
   end
 
-  defp available_categories(catalog) do
-    ids = MapSet.new(catalog.services, & &1.category_id)
-    Enum.filter(catalog.categories, &MapSet.member?(ids, &1.id))
-  end
-
-  defp category_services(catalog, category) do
-    if category in [nil, ""],
-      do: catalog.services,
-      else: Enum.filter(catalog.services, &(&1.category_id == id(category)))
-  end
-
-  defp only_service(nil, _), do: nil
-
-  defp only_service(catalog, category) do
-    case category_services(catalog, category) do
-      [service] -> service
-      _ -> nil
+  defp move_single_day_rows(a, draft, rows) do
+    with false <- a.repeat?,
+         true <- draft["first"] != a.draft["first"],
+         {:ok, date} <- Date.from_iso8601(draft["first"]) do
+      weekday = Date.day_of_week(date)
+      {remap_day(rows, a.weekday, weekday), weekday}
+    else
+      _ -> {rows, a.weekday}
     end
   end
 
-  defp kind_options(org) do
-    [{gettext("Занятие"), "session"}] ++
-      if Permissions.available?(org, :edit_schedule),
-        do: [{gettext("Перерыв"), "break"}],
-        else: []
+  defp remap_day(rows, source, target) do
+    Map.new(ordered_rows(rows, source), fn {key, row} ->
+      {key, Map.put(row, "weekday", target)}
+    end)
+  end
+
+  defp occurrence_draft(a) do
+    if a.repeat? do
+      a
+    else
+      %{
+        a
+        | draft: Map.put(a.draft, "last", a.draft["first"]),
+          rows: Map.new(ordered_rows(a.rows, a.weekday))
+      }
+    end
+  end
+
+  defp only_service(%{services: [service]}), do: service
+  defp only_service(_), do: nil
+
+  defp service_options(catalog) do
+    Enum.map(catalog.services, fn service ->
+      Map.put(service, :duration, gettext("%{minutes} мин", minutes: service.duration_minutes))
+    end)
   end
 
   defp row_trainers(catalog, %{"service" => service}, %{"kind" => "session"})

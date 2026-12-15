@@ -61,6 +61,7 @@ defmodule RitmicaWeb.WorkScheduleActivities do
       assign(assigns,
         id: id,
         rows: rows,
+        direct: if(match?([_], block.entries) && match?([_], rows), do: hd(rows)),
         start: local_time(from, data.branch),
         finish: local_time(to, data.branch)
       )
@@ -71,7 +72,13 @@ defmodule RitmicaWeb.WorkScheduleActivities do
       <span class="work-sr-only">{@label}</span>
       <.interval_times start={@start} finish={@finish} />
     </span>
-    <div :if={@rows != []} class="schedule-activity" id={@id}>
+    <.link :if={@direct} id={@id <> "-trigger"} patch={@direct.link}
+      class="work-button work-outline schedule-actual-interval schedule-activity-trigger schedule-activity-direct"
+      data-kind="booked" title={@direct.details.service}
+      aria-label={gettext("%{service} · %{person}, %{day} · %{time}", service: @direct.details.service, person: @person.name, day: @day, time: @label)}>
+      <.interval_times start={@start} finish={@finish} />
+    </.link>
+    <div :if={@rows != [] && !@direct} class="schedule-activity" id={@id}>
       <SaladUI.Button.button id={@id <> "-trigger"} type="button" variant="outline"
         class="work-button work-outline schedule-actual-interval schedule-activity-trigger" data-kind="booked" data-activity-trigger
         aria-haspopup="dialog" aria-controls={@id <> "-details"} aria-expanded="false"

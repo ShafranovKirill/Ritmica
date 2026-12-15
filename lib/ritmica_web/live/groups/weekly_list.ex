@@ -65,6 +65,9 @@ defmodule RitmicaWeb.GroupsLive.WeeklyList do
     })
   end
 
+  defp schedule_action_path(data, id, "edit"),
+    do: GroupsLive.series_path(data, id, %{"series_section" => "settings"})
+
   defp schedule_action_path(data, id, action) do
     params =
       if action == "delete",

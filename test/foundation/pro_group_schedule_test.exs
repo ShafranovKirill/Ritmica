@@ -250,7 +250,7 @@ defmodule Ritmica.ProGroupScheduleTest do
 
     render_click(element(view, "#group-schedule-dialog [data-group-close]"))
     render_click(element(view, "#group-edit-#{id}"))
-    assert has_element?(view, "#group-schedule-dialog form button", "Сохранить расписание")
+    assert has_element?(view, "#group-series-edit-dialog form button", "Сохранить расписание")
 
     render_submit(element(view, "#group-series-form"), %{
       "rows" => %{
@@ -317,26 +317,24 @@ defmodule Ritmica.ProGroupScheduleTest do
 
     {:ok, view, _} = live(conn, path)
 
-    assert has_element?(view, "#group-schedule-#{id} td:nth-child(2) span", s.service.name)
-    refute has_element?(view, "#group-schedule-#{id} td:nth-child(2) a")
+    assert has_element?(view, "#group-series-open-#{id}", s.service.name)
     assert has_element?(view, "#group-schedule-#{other}")
     view |> form("#group-schedule-filters form", %{"room" => "Большой зал"}) |> render_submit()
     refute has_element?(view, "#group-schedule-#{other}")
-    render_click(element(view, "#group-edit-#{id}"))
-    assert assert_patch(view) =~ "schedule=edit"
+    render_click(element(view, "#group-series-open-#{id}"))
+    assert assert_patch(view) =~ "series=#{id}"
     assert has_element?(view, "#group-schedule-list")
+    assert has_element?(view, "#group-schedule-dialog .schedule-overview", "Большой зал")
+    assert has_element?(view, "#group-schedule-dialog .schedule-dates-list time")
+    render_click(element(view, "#group-series-tab-settings"))
+    assert assert_patch(view) =~ "series_section=settings"
+    assert has_element?(view, "#group-series-edit-dialog #group-series-form[data-admin-editor]")
+    refute has_element?(view, "#group-schedule-dialog")
 
-    assert has_element?(
-             view,
-             "#group-schedule-dialog[data-return-focus='group-edit-#{id}'] #group-series-form[data-admin-editor]"
-           )
-
-    refute has_element?(view, "#group-dates")
-
-    render_click(element(view, "#group-series-tab-dates"))
-    assert assert_patch(view) =~ "series_section=dates"
-    assert has_element?(view, "#group-schedule-dialog .group-series-table small", "10:00–10:30")
-    assert has_element?(view, "#group-schedule-dialog .group-series-table", "0 из 4")
+    render_click(element(view, "#group-series-edit-dialog [data-group-close]"))
+    assert assert_patch(view) =~ "series=#{id}"
+    assert has_element?(view, "#group-schedule-dialog .schedule-dates-list", "10:00–10:30")
+    assert has_element?(view, "#group-schedule-dialog .schedule-dates-list", "0 из 4")
     refute has_element?(view, "#group-series-form")
     render_click(element(view, "#group-session-#{session.id}"))
     assert assert_patch(view) =~ "record=#{session.id}&record_kind=group"
@@ -364,12 +362,37 @@ defmodule Ritmica.ProGroupScheduleTest do
 
     assert has_element?(
              view,
-             "#group-schedule-dialog .group-series-table time",
+             "#group-schedule-dialog .schedule-dates-list time",
              Calendar.strftime(another_day, "%d.%m.%Y")
            )
 
     assert {:ok, %{dates: [_, _]}} = Groups.series(s.owner.id, s.org.id, s.branch.id, id)
-    assert has_element?(view, "#group-schedule-dialog #series-date-rows-sort")
+
+    assert has_element?(
+             view,
+             "#group-schedule-dialog .table-order-disclosure #series-date-rows-sort"
+           )
+
+    render_click(element(view, "#group-schedule-dialog .schedule-date-filters a", "Есть места"))
+    assert assert_patch(view) =~ "series_filter=available"
+
+    assert has_element?(
+             view,
+             "#group-schedule-dialog .schedule-date-filters [aria-current=page]",
+             "Есть места"
+           )
+
+    assert has_element?(view, "#group-session-#{session.id}")
+    render_click(element(view, "#group-session-#{session.id}"))
+    assert assert_patch(view) =~ "series_filter=available"
+    render_click(element(view, "#schedule-session-back"))
+    assert assert_patch(view) =~ "series_filter=available"
+
+    assert has_element?(
+             view,
+             "#group-schedule-dialog .schedule-date-filters [aria-current=page]",
+             "Есть места"
+           )
 
     render_click(element(view, "#group-schedule-dialog [data-group-close]"))
     refute assert_patch(view) =~ "series="
@@ -397,7 +420,7 @@ defmodule Ritmica.ProGroupScheduleTest do
 
     assert has_element?(
              readonly,
-             "#group-schedule-dialog[data-return-focus='group-dates-#{id}'] .group-series-table"
+             "#group-schedule-dialog[data-return-focus='group-series-open-#{id}'] .schedule-dates-list"
            )
 
     assert has_element?(readonly, "#group-dates-#{id}")
@@ -484,7 +507,7 @@ defmodule Ritmica.ProGroupScheduleTest do
       conn = staff_conn(s.owner, "pro-group-mode-#{@mode}@example.test")
       {:ok, edit, _} = live(conn, base <> "/groups?schedule=edit&source=#{id}&day=#{s.day}")
       assert render(edit) =~ "со скрытой записью или записью по телефону"
-      assert has_element?(edit, "#group-schedule-dialog .group-series-table")
+      assert has_element?(edit, "#group-schedule-dialog .schedule-dates-list")
       refute has_element?(edit, "#group-series-tab-settings")
       refute has_element?(edit, "#group-series-form")
 

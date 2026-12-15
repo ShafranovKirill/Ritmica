@@ -98,6 +98,7 @@ defmodule Ritmica.ProPersonalScheduleTest do
     assert has_element?(personal, ".group-list-filters > #group-create.personal-schedule-create")
     refute has_element?(personal, ".admin-page-heading #group-create")
     render_click(element(personal, "#group-create"))
+    assert assert_patch(personal) =~ "schedule=1"
 
     assert has_element?(
              personal,
@@ -143,7 +144,8 @@ defmodule Ritmica.ProPersonalScheduleTest do
 
     render_submit(element(personal, "#group-series-form"), fields)
 
-    assert_patch(personal, base <> "/personal-schedule?day=#{s.day}")
+    assert assert_patch(personal) =~ "series="
+    assert has_element?(personal, "#group-schedule-dialog.schedule-series-drawer")
     assert render(personal) =~ "Расписание создано."
 
     assert {:ok, [%{guests: []} = row]} =
@@ -727,25 +729,22 @@ defmodule Ritmica.ProPersonalScheduleTest do
     assert has_element?(view, card, "Кабинет")
 
     assert has_element?(view, "#{card} h2", s.service.name)
-    refute has_element?(view, "#{card} h2 a")
-    refute has_element?(view, "#{card} a[href*='series=']")
+    render_click(element(view, "#personal-series-open-#{id}"))
 
-    render_click(element(view, "#personal-edit-#{id}"))
-
-    assert has_element?(
-             view,
-             "#group-schedule-dialog[data-return-focus='personal-edit-#{id}'] .studio-create-dialog-body #group-series-form[data-admin-editor]"
-           )
-
-    assert has_element?(view, "#group-schedule-dialog .personal-schedule-dates li", p.name)
+    assert has_element?(view, "#group-schedule-dialog .schedule-overview", p.name)
+    assert has_element?(view, "#group-schedule-dialog .schedule-dates-list li", "10:00–10:45")
+    render_click(element(view, "#group-series-tab-settings"))
+    assert has_element?(view, "#group-series-edit-dialog #group-series-form[data-admin-editor]")
+    refute has_element?(view, "#group-schedule-dialog")
 
     render_submit(element(view, "#group-series-form"), %{
       "rows" => %{"1" => %{"start" => "11:00", "end" => "11:45"}}
     })
 
-    assert_patch(view, base <> "/personal-schedule?day=#{s.day}")
+    assert assert_patch(view) =~ "series=#{id}"
+    assert has_element?(view, "#group-schedule-dialog .schedule-dates-list li", "11:00–11:45")
     assert has_element?(view, card, "11:00–11:45")
-    refute has_element?(view, "#group-schedule-dialog")
+    refute has_element?(view, "#group-series-edit-dialog")
 
     assert {:ok, %{dates: [%{session: slot}]}} =
              Groups.series(s.owner.id, s.org.id, s.branch.id, id, :personal)
@@ -769,11 +768,11 @@ defmodule Ritmica.ProPersonalScheduleTest do
 
     {:ok, list, _} = live(conn, base <> "/personal-schedule?day=#{s.day}")
     assert has_element?(list, "#{card} [data-payment=unpaid]", "Не оплачено")
-    render_click(element(list, "#personal-edit-#{id}"))
+    render_click(element(list, "#personal-series-open-#{id}"))
 
     assert has_element?(
              list,
-             "#group-schedule-dialog:not(.studio-create-dialog-large)[data-return-focus='personal-edit-#{id}']"
+             "#group-schedule-dialog[data-return-focus='personal-series-open-#{id}']"
            )
 
     refute has_element?(list, "#group-series-form")
@@ -781,10 +780,10 @@ defmodule Ritmica.ProPersonalScheduleTest do
     assert has_element?(
              list,
              "#group-schedule-dialog #group-session-#{slot.id}",
-             "Открыть занятие"
+             s.customer.name
            )
 
-    assert has_element?(list, "#group-schedule-dialog .personal-schedule-date", s.customer.name)
+    assert has_element?(list, "#group-schedule-dialog .schedule-dates-list", s.customer.name)
 
     render_click(element(list, "#group-session-#{slot.id}"))
 
@@ -793,15 +792,16 @@ defmodule Ritmica.ProPersonalScheduleTest do
              "#schedule-session-drawer[data-return-focus='group-session-#{slot.id}']"
            )
 
-    refute has_element?(list, "#schedule-session-drawer a[href*='series=']")
+    assert has_element?(list, "#schedule-session-back", "К расписанию")
+    refute has_element?(list, "#group-schedule-dialog")
     render_click(element(list, "#schedule-session-drawer [aria-label='Закрыть занятие']"))
     assert has_element?(list, "#group-schedule-dialog #group-session-#{slot.id}")
 
     render_click(element(list, "#group-session-#{slot.id}"))
-    list |> element("#schedule-session-drawer a", "К записи") |> render_click()
+    list |> element("#schedule-participant-visit-#{booking_id}") |> render_click()
 
     return_link =
-      "#visit-sheet [data-close-visit][href*='record=#{slot.id}'][href*='schedule=edit']"
+      "#visit-sheet [data-close-visit][href*='record=#{slot.id}'][href*='series=#{id}']"
 
     assert has_element?(list, return_link)
     render_click(element(list, "#visit-sheet .work-visit-tabs a", "История"))
@@ -836,13 +836,14 @@ defmodule Ritmica.ProPersonalScheduleTest do
     render_click(element(list, "#schedule-session-drawer [aria-label='Закрыть занятие']"))
     assert has_element?(list, "#group-schedule-dialog #group-session-#{slot.id}")
 
-    period = Date.beginning_of_week(s.day)
-    legacy = base <> "/personal-schedule?series=#{id}&day=#{s.day}&schedule=edit&source=#{id}"
-    {:ok, legacy_view, _} = live(conn, legacy)
-    assert has_element?(legacy_view, card)
-    refute has_element?(legacy_view, "#group-schedule-dialog")
-    render_patch(legacy_view, legacy)
-    assert_patch(legacy_view, base <> "/personal-schedule?day=#{period}")
+    direct = base <> "/personal-schedule?series=#{id}&day=#{s.day}&focus_session=#{slot.id}"
+    {:ok, direct_view, _} = live(conn, direct)
+    assert has_element?(direct_view, card)
+
+    assert has_element?(
+             direct_view,
+             "#group-schedule-dialog[data-initial-focus='group-session-#{slot.id}']"
+           )
 
     admin = account("Schedule reader")
     grant(s.owner, s.org, admin, :admin, [s.branch])
@@ -861,7 +862,7 @@ defmodule Ritmica.ProPersonalScheduleTest do
 
     refute has_element?(reader, "#personal-edit-#{id}")
     render_click(element(reader, "#personal-dates-#{id}"))
-    assert has_element?(reader, "#personal-dates-dialog #group-session-#{slot.id}")
+    assert has_element?(reader, "#group-schedule-dialog #group-session-#{slot.id}")
     refute has_element?(reader, "#group-series-form")
   end
 

@@ -1,10 +1,11 @@
 <div id="personal-schedule-list">
   <.live_component :let={rows} module={RitmicaWeb.TableCollection} id="personal-schedule-page" rows={@data.schedules} orders={[]}>
-    <article :for={row <- rows} id={"personal-schedule-#{row.series.id}"} class="work-card personal-schedule-card">
+    <article :for={row <- rows} id={"personal-schedule-#{row.series.id}"} class="work-card personal-schedule-card schedule-click-row">
       <% clients = Enum.uniq_by(row.guests, & &1.customer_id) %>
       <% guest = List.first(clients) %>
       <div class="personal-schedule-service">
-        <h2>{row.service}</h2>
+        <h2><.link id={"personal-series-open-#{row.series.id}"} class="schedule-list-title"
+          patch={GroupsLive.series_path(@data, row.series.id)}>{row.service}</.link></h2>
         <small class="work-hint">{gettext("Занятий: %{count}", count: row.count)}</small>
       </div>
       <div class="personal-schedule-customer">
@@ -46,7 +47,7 @@
         </.link>
       </div>
       <div :if={!GroupsLive.can_schedule?(@data.org, :personal)} class="personal-schedule-actions">
-        <.link id={"personal-dates-#{row.series.id}"} patch={schedule_action_path(@data, row.series.id, "dates")}
+        <.link id={"personal-dates-#{row.series.id}"} patch={GroupsLive.series_path(@data, row.series.id)}
           class="work-button work-outline" title={gettext("Открыть занятия")} aria-label={gettext("Открыть занятия")}>
           <RitmicaWeb.JournalComponents.journal_icon name="calendar-days" />
         </.link>

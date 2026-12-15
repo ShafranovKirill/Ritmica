@@ -6,160 +6,161 @@
       else: gettext("Назначьте групповую услугу тренеру в этом филиале, чтобы создать расписание.")}
   </p>
   <form :if={@catalog && @catalog.services != []} id="group-series-form" phx-change="input" phx-submit="save" phx-target={@myself}
-    data-admin-editor={if @action == "edit", do: ""} class="admin-stack">
-    <SaladUI.Card.card class="work-card admin-card admin-stack">
-      <div class="group-schedule-service-setup">
-        <.field id="group-schedule-category" type="select" name="category" label={gettext("Категория")}
-          options={[{gettext("Все категории"), ""} | options(available_categories(@catalog))]} value={@draft["category"]} />
-        <div class="work-field">
-          <span>{if @kind == :personal, do: gettext("Персональная услуга"), else: gettext("Групповое направление")}</span>
-          <% selected = chosen_service(@catalog, @draft) %>
-          <RitmicaWeb.Disclosure.section id="group-schedule-service-choice" class="group-schedule-service-choice"
-            trigger_class="work-filter-select-trigger">
-            <:title>{if selected, do: selected.name, else: gettext("Выберите услугу")}</:title>
-            <RitmicaWeb.ServicePicker.picker id="group-series-services" name="service" query_name="query"
-              items={category_services(@catalog, @draft["category"])} categories={@catalog.categories} value={@draft["service"]} query={@draft["query"]} />
-          </RitmicaWeb.Disclosure.section>
+    data-admin-editor class="schedule-editor-form">
+    <% day_rows = ordered_rows(@rows, @weekday) %>
+    <% preview = occurrence_draft(assigns) %>
+    <% count = if @repeat?, do: preview_count(preview.rows, preview.draft, @exclusions, @original_period) %>
+    <div class="schedule-editor-grid">
+      <section class="schedule-editor-timing" aria-label={gettext("Сотрудник и время")}>
+        <div class="schedule-editor-dates">
+          <.field id="group-period-start" name="first" type="date"
+            label={if @repeat?, do: gettext("Начало периода"), else: gettext("Дата")} value={@draft["first"]} required />
+          <.field :if={@repeat?} id="group-period-end" name="last" type="date"
+            label={gettext("Конец периода")} value={@draft["last"]} required />
         </div>
-      </div>
-      <SaladUI.Button.button type="button" variant="outline" phx-click="comment" phx-target={@myself} data-admin-edit-change
-        aria-expanded={@comment && "true" || "false"} aria-controls="group-schedule-comment" class="work-button work-outline">
-        {gettext("Комментарий ко всем занятиям")}
-      </SaladUI.Button.button>
-      <div id="group-schedule-comment" hidden={!@comment}>
-        <.field type="textarea" name="comment" label={gettext("Комментарий")} value={@draft["comment"]} maxlength="1000" />
-      </div>
-      <.field :if={choose_series_booking_mode?(assigns)} id="group-series-booking-mode"
-        name="public_booking_mode" type="select" label={gettext("Доступность окна")}
-        value={@draft["public_booking_mode"]}
-        options={[{gettext("Только сотрудники"), "hidden"}, {gettext("Онлайн-запись"), "online"}, {gettext("По телефону"), "phone"}]} />
-    </SaladUI.Card.card>
-    <SaladUI.Card.card class="work-card admin-card admin-stack">
-      <div class="group-schedule-toolbar">
-        <h3>{gettext("Расписание по дням")}</h3>
-        <div class="window-create">
-          <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
-            aria-controls="group-schedule-copy-days" {%{popovertarget: "group-schedule-copy-days"}}>
-            {gettext("Скопировать расписание")}
-          </SaladUI.Button.button>
-          <SaladUI.Menu.menu id="group-schedule-copy-days" popover="auto" role="group"
-            class="journal-action-menu" aria-label={gettext("Скопировать в выбранный день")}>
-            <SaladUI.Button.button :for={{label, day} <- @weekdays} :if={day != @weekday}
-              type="button" variant="outline" class="journal-action"
-              phx-click="copy-day" phx-target={@myself} phx-value-day={day} data-admin-edit-change
-              {%{popovertarget: "group-schedule-copy-days", popovertargetaction: "hide"}}>
+
+        <SaladUI.Button.button id="group-schedule-repeat" type="button" variant="outline" class="work-button work-outline"
+          phx-click="repeat" phx-target={@myself} aria-pressed={if @repeat?, do: "true", else: "false"}
+          aria-controls="group-schedule-repeat-settings" data-admin-edit-change>
+          <RitmicaWeb.JournalComponents.journal_icon name="calendar-days" />
+          {gettext("Повторять еженедельно")}
+        </SaladUI.Button.button>
+        <div id="group-schedule-repeat-settings" class="schedule-editor-repeat" hidden={!@repeat?}>
+          <div class="group-schedule-weekdays" role="group" aria-label={gettext("Дни недели")}>
+            <SaladUI.Button.button :for={{label, day} <- @weekdays} type="button" variant="outline"
+              class="work-button work-outline" phx-click="week" phx-target={@myself} phx-value-day={day}
+              aria-pressed={if @weekday == day, do: "true", else: "false"}
+              aria-description={if Enum.any?(@rows, fn {_, row} -> row["weekday"] == day end), do: gettext("Есть интервалы")}
+              data-scheduled={if Enum.any?(@rows, fn {_, row} -> row["weekday"] == day end), do: "true"}>
               {label}
             </SaladUI.Button.button>
-          </SaladUI.Menu.menu>
+          </div>
+          <div :if={day_rows != []} class="window-create">
+            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
+              aria-controls="group-schedule-copy-days" {%{popovertarget: "group-schedule-copy-days"}}>
+              {gettext("Копировать на другой день")}
+            </SaladUI.Button.button>
+            <SaladUI.Menu.menu id="group-schedule-copy-days" popover="auto" role="group"
+              class="journal-action-menu" aria-label={gettext("Копировать на другой день")}>
+              <SaladUI.Button.button :for={{label, day} <- @weekdays} :if={day != @weekday}
+                type="button" variant="outline" class="journal-action"
+                phx-click="copy-day" phx-target={@myself} phx-value-day={day} data-admin-edit-change
+                {%{popovertarget: "group-schedule-copy-days", popovertargetaction: "hide"}}>
+                {label}
+              </SaladUI.Button.button>
+            </SaladUI.Menu.menu>
+          </div>
         </div>
-      </div>
-      <nav class="group-schedule-weekdays" aria-label={gettext("Дни недели")}>
-        <SaladUI.Button.button :for={{label, day} <- @weekdays} type="button" variant="outline"
-          class="work-button work-outline" phx-click="week" phx-target={@myself} phx-value-day={day}
-          aria-pressed={if @weekday == day, do: "true", else: "false"}>
-          <span>{label}</span>
-          <span :if={Enum.any?(@rows, fn {_, row} -> row["weekday"] == day end)} class="group-schedule-day-count">
-            {Enum.count(@rows, fn {_, row} -> row["weekday"] == day end)}
-          </span>
-        </SaladUI.Button.button>
-      </nav>
-      <div class={["group-schedule-grid group-schedule-labels", @kind == :personal && "personal-schedule-grid"]} aria-hidden="true">
-        <span>{gettext("Тип")}</span>
-        <span>{gettext("Начало и конец")}</span>
-        <span>{gettext("Зал / кабинет")}</span>
-        <span :if={@kind != :personal}>{gettext("Места")}</span>
-        <span>{gettext("Исполнитель")}</span>
-        <span>{gettext("Действия")}</span>
-      </div>
-      <div :for={{key, row} <- ordered_rows(@rows, @weekday)} id={"group-schedule-row-#{key}"} class={["group-schedule-grid group-schedule-row", @kind == :personal && "personal-schedule-grid"]}>
-        <% prefix = "rows[#{key}]" %>
-        <.field id={"group-kind-#{key}"} type="select" name={prefix <> "[kind]"} label={gettext("Тип")}
-          value={row["kind"]} options={kind_options(@org)} />
-        <div class="group-schedule-times">
-          <.field id={"group-start-#{key}"} type="time" name={prefix <> "[start]"} label={gettext("Начало")} value={row["start"]} />
-          <.field id={"group-end-#{key}"} type="time" name={prefix <> "[end]"} label={gettext("Конец")}
-            value={row["end"]} />
+
+        <p :if={day_rows == []} class="work-hint">{gettext("На этот день интервалы ещё не добавлены.")}</p>
+        <div :for={{{key, row}, number} <- Enum.with_index(day_rows, 1)}
+          id={"group-schedule-row-#{key}"} class="schedule-editor-interval">
+          <% prefix = "rows[#{key}]" %>
+          <div class="schedule-editor-interval-top">
+            <span class="schedule-editor-interval-label">
+              {if row["kind"] == "break", do: gettext("Перерыв"), else: gettext("Интервал")}
+              {if length(day_rows) > 1, do: number}
+            </span>
+            <div class="admin-actions group-schedule-row-actions">
+              <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
+                phx-click="copy-row" phx-target={@myself} phx-value-row={key} aria-label={gettext("Скопировать интервал")} data-admin-edit-change>
+                <RitmicaWeb.JournalComponents.journal_icon name="copy" />
+              </SaladUI.Button.button>
+              <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
+                phx-click="remove-row" phx-target={@myself} phx-value-row={key} aria-label={gettext("Удалить интервал")} data-admin-edit-change>
+                <RitmicaWeb.JournalComponents.journal_icon name="trash-2" />
+              </SaladUI.Button.button>
+            </div>
+          </div>
+          <.field id={"group-trainer-#{key}"} type="select" name={prefix <> "[trainer]"} label={gettext("Сотрудник")}
+            value={row["trainer"]} options={[{gettext("Выберите сотрудника"), ""} | options(row_trainers(@catalog, @draft, row))]} />
+          <div class="group-schedule-times">
+            <.field id={"group-start-#{key}"} type="time" name={prefix <> "[start]"} label={gettext("Начало")} value={row["start"]} />
+            <.field id={"group-end-#{key}"} type="time" name={prefix <> "[end]"} label={gettext("Конец")} value={row["end"]} />
+          </div>
         </div>
-        <.field :if={row["kind"] != "break"} id={"group-room-#{key}"} name={prefix <> "[room]"} label={gettext("Зал / кабинет")}
-          value={row["room"]} maxlength="160" />
-        <span :if={row["kind"] == "break"} aria-hidden="true"></span>
-        <.field :if={row["kind"] != "break" && @kind != :personal} id={"group-capacity-#{key}"} name={prefix <> "[capacity]"} type="number" label={gettext("Места")}
-          value={row["capacity"]} min="1" />
-        <span :if={row["kind"] == "break" && @kind != :personal} aria-hidden="true"></span>
-        <div class="group-schedule-trainer">
-          <.field id={"group-trainer-#{key}"} type="select" name={prefix <> "[trainer]"} label={gettext("Исполнитель")}
-            value={row["trainer"]} options={[{gettext("Выберите"), ""} | options(row_trainers(@catalog, @draft, row))]} />
-        </div>
-        <div class="admin-actions group-schedule-row-actions">
+        <div class="schedule-editor-extra">
           <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
-            phx-click="copy-row" phx-target={@myself} phx-value-row={key} aria-label={gettext("Скопировать строку")} data-admin-edit-change>
-            <RitmicaWeb.JournalComponents.journal_icon name="copy" />
+            phx-click="add-row" phx-target={@myself} aria-label={gettext("Добавить интервал")} data-admin-edit-change>
+            <RitmicaWeb.JournalComponents.journal_icon name="plus" />{gettext("Интервал")}
           </SaladUI.Button.button>
-          <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
-            phx-click="remove-row" phx-target={@myself} phx-value-row={key} aria-label={gettext("Удалить строку")} data-admin-edit-change>
-            <RitmicaWeb.JournalComponents.journal_icon name="trash-2" />
-          </SaladUI.Button.button>
-        </div>
-      </div>
-      <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline group-schedule-add-row"
-        phx-click="add-row" phx-target={@myself} data-admin-edit-change>
-        {gettext("+ Ещё")}
-      </SaladUI.Button.button>
-      <div class="journal-fields">
-        <.field id="group-period-start" name="first" type="date" label={gettext("Начало периода")} value={@draft["first"]} required />
-        <.field id="group-period-end" name="last" type="date" label={gettext("Конец периода")} value={@draft["last"]} required />
-      </div>
-      <p class="work-hint">{gettext("Для разового занятия укажите одну дату в обоих полях.")}</p>
-      <p :if={count = preview_count(@rows, @draft, @exclusions, @original_period)} class="work-hint" aria-live="polite">
-        {gettext("Занятий к созданию: %{count}", count: count)}
-      </p>
-      <SaladUI.Label.label :if={Permissions.available?(@org, :edit_schedule)} class="booking-option group-schedule-extension">
-        <input type="hidden" name="allow_extension" value="false" />
-        <RitmicaWeb.WorkplaceControls.input type="checkbox" name="allow_extension" value="true" checked={@draft["allow_extension"] == "true"} />
-        <span>
-          {gettext("Разрешить занятия за пределами смены")}
-          <small>{gettext("Пересечения, выходные и закрытия по-прежнему проверяются.")}</small>
-        </span>
-      </SaladUI.Label.label>
-    </SaladUI.Card.card>
-    <SaladUI.Card.card :if={customer_access?(@org)} class="work-card admin-card admin-stack">
-      <div class="group-schedule-toolbar">
-        <div>
-          <h3>{if @kind == :personal, do: gettext("Клиент"), else: gettext("Клиенты")}</h3>
-          <p class="work-hint">
-            {if @kind == :personal,
-              do: gettext("Клиента можно добавить позже. Выбранный клиент будет записан на все занятия."),
-              else: gettext("Выбранные клиенты будут записаны на все занятия.")}
-          </p>
-        </div>
-        <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
-          phx-click="customer-search" phx-target={@myself} aria-controls="group-schedule-customer-search"
-          aria-expanded={if @booking_search, do: "true", else: "false"}>
-          {gettext("Добавить клиента")}
-        </SaladUI.Button.button>
-      </div>
-      <div class="admin-stack" id="group-schedule-customer-search" hidden={!@booking_search}>
-        <.field id="series-customer-query" name="customer_query" label={gettext("Имя или телефон")}
-          value={@draft["customer_query"]} phx-debounce="250" />
-        <div class="admin-actions">
-          <SaladUI.Button.button :for={customer <- @matches} type="button" variant="outline"
-            phx-click="customer-add" phx-value-id={customer.id} phx-target={@myself} data-admin-edit-change
-            disabled={(@kind == :personal && @customers != []) || Enum.any?(@customers, &(&1.id == customer.id))}
-            class="work-button work-outline">
-            {customer.name}<span :if={Map.get(customer, :phone)}> · {Map.get(customer, :phone)}</span>
+          <SaladUI.Button.button :if={Permissions.available?(@org, :edit_schedule)} type="button" variant="outline" class="work-button work-outline"
+            phx-click="add-break" phx-target={@myself} aria-label={gettext("Добавить перерыв")} data-admin-edit-change>
+            <RitmicaWeb.JournalComponents.journal_icon name="plus" />{gettext("Перерыв")}
           </SaladUI.Button.button>
         </div>
-      </div>
-      <ul :if={@customers != []} class="admin-stack">
-        <li :for={customer <- @customers} class="group-schedule-toolbar">
-          {customer.name}
-          <SaladUI.Button.button type="button" variant="outline" phx-click="customer-remove" data-admin-edit-change
-            phx-value-id={customer.id} phx-target={@myself} class="work-button work-outline">
-            {gettext("Убрать")}
-          </SaladUI.Button.button>
-        </li>
-      </ul>
-    </SaladUI.Card.card>
+        <p :if={count} class="work-hint" aria-live="polite">
+          {gettext("Занятий по расписанию: %{count}", count: count)}
+        </p>
+      </section>
+
+      <SaladUI.Card.card class="schedule-editor-panel work-card">
+        <RitmicaWeb.ServicePicker.picker id="group-series-services" name="service" query_name="query"
+          items={service_options(@catalog)} categories={@catalog.categories} value={@draft["service"]} query={@draft["query"]} />
+      </SaladUI.Card.card>
+
+      <SaladUI.Card.card class="schedule-editor-panel work-card">
+        <div :for={{{key, row}, number} <- Enum.with_index(day_rows, 1)} :if={row["kind"] != "break"} class="schedule-editor-room">
+          <strong :if={length(day_rows) > 1}>{gettext("Интервал %{number}", number: number)}</strong>
+          <div class={["schedule-editor-place", @kind == :group && "schedule-editor-place-group"]}>
+            <.field id={"group-room-#{key}"} name={"rows[#{key}][room]"} label={gettext("Зал / кабинет")}
+              value={row["room"]} maxlength="160" />
+            <.field :if={@kind == :group} id={"group-capacity-#{key}"} name={"rows[#{key}][capacity]"}
+              label={gettext("Места")} type="number" value={row["capacity"]} min="1" />
+          </div>
+        </div>
+        <.field :if={choose_series_booking_mode?(assigns)} id="group-series-booking-mode"
+          name="public_booking_mode" type="select" label={gettext("Доступность окна")}
+          value={@draft["public_booking_mode"]}
+          options={[{gettext("Только сотрудники"), "hidden"}, {gettext("Онлайн-запись"), "online"}, {gettext("По телефону"), "phone"}]} />
+        <section :if={customer_access?(@org)} class="schedule-editor-people"
+          aria-label={if @kind == :personal, do: gettext("Клиент"), else: gettext("Участники")}>
+          <div class="schedule-editor-people-heading">
+            <strong>{if @kind == :personal, do: gettext("Клиент"), else: gettext("Участники")}</strong>
+            <SaladUI.Button.button :if={@kind == :group || @customers == []} type="button" variant="outline" class="work-button work-outline"
+              phx-click="customer-search" phx-target={@myself} aria-controls="group-schedule-customer-search"
+              aria-expanded={if @booking_search, do: "true", else: "false"}>
+              {if @booking_search, do: gettext("Скрыть поиск"), else: gettext("Добавить")}
+            </SaladUI.Button.button>
+          </div>
+          <div class="work-stack" id="group-schedule-customer-search" hidden={!@booking_search || (@kind == :personal && @customers != [])}>
+            <div id={"series-customer-query-field-#{@booking_search}-#{length(@customers)}"}
+              phx-mounted={if @booking_search && (@kind == :group || @customers == []), do: Phoenix.LiveView.JS.focus(to: "#series-customer-query")}>
+              <.field id="series-customer-query" name="customer_query" label={gettext("Имя или телефон")}
+                value={@draft["customer_query"]} phx-debounce="250" />
+            </div>
+            <div :if={@matches != []} class="schedule-editor-customer-list">
+              <SaladUI.Button.button :for={customer <- @matches} type="button" variant="outline"
+                phx-click="customer-add" phx-value-id={customer.id} phx-target={@myself} data-admin-edit-change
+                disabled={Enum.any?(@customers, &(&1.id == customer.id))}
+                class="work-button work-outline">
+                <span>{customer.name}</span><small :if={Map.get(customer, :phone)}>{Map.get(customer, :phone)}</small>
+              </SaladUI.Button.button>
+            </div>
+            <p :if={@repeat?} class="work-hint">{gettext("Клиенты записываются на все даты.")}</p>
+          </div>
+          <ul :if={@customers != []} class="schedule-editor-people-list">
+            <li :for={customer <- @customers}>
+              <span>{customer.name}</span>
+              <SaladUI.Button.button type="button" variant="outline" phx-click="customer-remove" data-admin-edit-change
+                phx-value-id={customer.id} phx-target={@myself} class="work-button work-outline">
+                {gettext("Убрать")}
+              </SaladUI.Button.button>
+            </li>
+          </ul>
+        </section>
+
+        <RitmicaWeb.Disclosure.section id="group-schedule-options" open={@draft["comment"] != ""}>
+          <:title>{gettext("Дополнительно")}</:title>
+          <.field id="group-schedule-comment" type="textarea" name="comment" label={gettext("Комментарий")} value={@draft["comment"]} maxlength="1000" />
+          <SaladUI.Label.label :if={Permissions.available?(@org, :edit_schedule)} class="booking-option group-schedule-extension">
+            <input type="hidden" name="allow_extension" value="false" />
+            <RitmicaWeb.WorkplaceControls.input type="checkbox" name="allow_extension" value="true" checked={@draft["allow_extension"] == "true"} />
+            <span>{gettext("Разрешить занятия за пределами смены")}</span>
+          </SaladUI.Label.label>
+        </RitmicaWeb.Disclosure.section>
+      </SaladUI.Card.card>
+    </div>
     <section :if={@exclusions != [] || @conflict_dates != [] || @error} class="admin-stack">
       <p :if={@error} class="admin-error" id="group-schedule-error" role="alert">{@error}</p>
       <div class="admin-actions">
@@ -176,7 +177,11 @@
     <div class="group-schedule-footer">
       <.link patch={@close_path} replace class="work-button work-outline">{gettext("Отмена")}</.link>
       <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>
-        {if @action == "edit", do: gettext("Сохранить расписание"), else: gettext("Создать расписание")}
+        {cond do
+          @action == "edit" -> gettext("Сохранить расписание")
+          @repeat? -> gettext("Создать расписание")
+          true -> gettext("Создать занятие")
+        end}
       </SaladUI.Button.button>
     </div>
   </form>

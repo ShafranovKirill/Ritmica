@@ -139,8 +139,8 @@ defmodule Ritmica.GroupsWorkplaceTest do
 
     assert {:ok, view, _} = live(conn, "#{groups}?series=#{series.id}&day=#{s.day}")
     assert has_element?(view, "#weekly-group-rows")
-    assert has_element?(view, "#group-schedule-dialog .group-series-table")
-    refute has_element?(view, "#group-series-#{series.id} td:first-child a")
+    assert has_element?(view, "#group-schedule-dialog .schedule-dates-list")
+    assert has_element?(view, "#group-series-open-#{series.id}")
     render_click(element(view, "#group-series-tab-add"))
     assert assert_patch(view) =~ "series_section=add"
     assert has_element?(view, "a[href*='group_series=#{series.id}']", "Добавить даты в окнах")
@@ -183,7 +183,7 @@ defmodule Ritmica.GroupsWorkplaceTest do
     card_path = assert_patch(view)
     assert card_path =~ "record=#{first.id}"
     assert has_element?(view, "#schedule-session-drawer")
-    assert has_element?(view, "#group-schedule-dialog .group-series-table")
+    refute has_element?(view, "#group-schedule-dialog")
 
     journal =
       "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}&view=list"
@@ -199,6 +199,7 @@ defmodule Ritmica.GroupsWorkplaceTest do
     assert from_calendar =~ "Занято 0 / 2"
     assert from_calendar =~ "Substitute"
     assert has_element?(calendar, "#schedule-session-drawer")
+    assert render_click(element(calendar, "#schedule-add-client")) =~ "Поиск клиента"
     calendar |> form("#group-participant-search", %{"q" => s.customer.name}) |> render_change()
     render_click(element(calendar, "#group-customer-#{s.customer.id}"))
     assert calendar |> form("#group-participant-book") |> render_submit() =~ "Занято 1 / 2"
@@ -247,6 +248,8 @@ defmodule Ritmica.GroupsWorkplaceTest do
     card = "#{groups}?day=#{s.day}&session=#{first.id}"
     assert {:ok, view, _} = live(conn, card)
 
+    render_click(element(view, "#schedule-add-client"))
+
     assert view |> form("[phx-change=participant-search]", %{"q" => "Second"}) |> render_change() =~
              "Second"
 
@@ -263,7 +266,7 @@ defmodule Ritmica.GroupsWorkplaceTest do
     assert Repo.reload!(b).attendance == :waiting
 
     assert {:error, {:live_redirect, %{to: visit_path}}} =
-             render_click(element(view, "#group-participant-#{a} a", "К записи"))
+             render_click(element(view, "#schedule-participant-visit-#{a}"))
 
     assert {:ok, visit, _} = live(conn, visit_path)
 

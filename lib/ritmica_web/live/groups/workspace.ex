@@ -170,7 +170,7 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
     end
   end
 
-  defp group_series_param(%{kind: :group}, %{"series" => raw}), do: raw
+  defp group_series_param(_, %{"series" => raw}), do: raw
 
   defp group_series_param(%{kind: :group, org: org}, %{"schedule" => "edit", "source" => raw}) do
     if GroupsLive.pro_schedule?(org), do: raw
@@ -180,11 +180,11 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
 
   defp group_series(_, _, nil), do: {:ok, nil}
 
-  defp group_series(actor, %{org: org, branch: branch} = data, raw) do
+  defp group_series(actor, %{org: org, branch: branch, kind: kind} = data, raw) do
     with series when is_integer(series) <- id(raw),
-         {:ok, details} <- Groups.series(actor, org.id, branch.id, series, :group) do
+         {:ok, details} <- Groups.series(actor, org.id, branch.id, series, kind) do
       tools =
-        if Ritmica.Scheduling.Windows.can_place_groups?(org) do
+        if kind == :group && Ritmica.Scheduling.Windows.can_place_groups?(org) do
           case catalog(actor, data) do
             {:ok, result} -> result
             _ -> nil

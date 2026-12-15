@@ -212,7 +212,7 @@
   .schedule-actual-day .schedule-day-booking {min-height:2.45rem; opacity:1; pointer-events:auto}
 }
 .schedule-entry-form, .schedule-entry-card {display:grid; align-content:start; gap:.7rem; min-width:0}
-.schedule-entry-form .work-card {padding:1rem}
+.schedule-entry-form > .schedule-entry-columns > :first-child {padding:.2rem .15rem 0}
 .schedule-entry-form h3, .schedule-entry-date {margin:0}
 .schedule-entry-date {color:var(--muted)}
 .schedule-entry-grid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem}
@@ -304,8 +304,10 @@
 .schedule-controls-plan[data-compact] .schedule-sort {width:100%}
 .work-schedule-table-wrap[data-mode=actual] {position:relative}
 
-@media(max-width:600px) {
+@media(max-width:760px) {
   .schedule-entry-form > .schedule-entry-grid, .schedule-entry-card > .schedule-entry-grid:not(:has(input[type=time])) {grid-template-columns:1fr}
+}
+@media(max-width:600px) {
   .schedule-controls-plan .work-schedule-toolbar {flex-wrap:nowrap}
   .schedule-controls-plan .schedule-switch .work-button {padding-inline:.35rem}
 }

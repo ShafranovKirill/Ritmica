@@ -38,3 +38,100 @@
   .group-session-layout[data-section=notes] .group-session-participants,
   .group-session-layout:not([data-section=notes]) .group-session-notes { display:none; }
 }
+
+.studio-create-dialog-large.schedule-editor-modal {
+  position: fixed;
+  inset: 0;
+  width: min(74rem, calc(100vw - 2rem));
+  height: fit-content;
+  max-height: calc(100dvh - 2rem);
+  border-radius: 1rem;
+}
+.schedule-editor-modal > .ritmica-dialog-close {
+  position: absolute;
+  inset: .15rem .2rem auto auto;
+  z-index: 1;
+}
+.schedule-editor-modal > .studio-create-dialog-body { padding: 2.45rem .9rem .9rem; }
+.schedule-editor-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.14fr) minmax(0, 1fr);
+  align-items: start;
+  gap: .65rem;
+}
+.schedule-editor-panel,
+#schedule-session-drawer.schedule-session-editor .schedule-session-edit-grid > :is(.schedule-session-service, .schedule-session-people, .group-session-participants) {
+  min-width: 0;
+  padding: .8rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+  box-shadow: none;
+}
+#schedule-session-drawer.schedule-session-editor .schedule-session-edit-grid > .schedule-session-fields {
+  padding: .15rem .25rem;
+  border: 0;
+  background: none;
+}
+#schedule-session-drawer.schedule-session-editor .schedule-session-edit-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.16fr);
+}
+.schedule-editor-form,
+.schedule-editor-grid > :is(.schedule-editor-timing, .schedule-editor-panel),
+.schedule-editor-repeat,
+.schedule-editor-room,
+.schedule-editor-people,
+.schedule-editor-people-list,
+.schedule-editor-interval {
+  display: grid;
+  align-content: start;
+  gap: .55rem;
+  min-width: 0;
+}
+.schedule-editor-timing { padding: .15rem .2rem 0; }
+.schedule-editor-grid .work-field { gap: .19rem; }
+.schedule-editor-grid .work-field :is(input:not([type=hidden]), textarea),
+.schedule-editor-grid .work-filter-select-trigger,
+.schedule-editor-grid .work-button { min-height: 2.15rem; }
+.schedule-editor-grid :is(.group-schedule-times, .group-schedule-weekdays) { min-width: 0; gap: .25rem; }
+.schedule-editor-grid .group-schedule-weekdays .work-button { padding-inline: .05rem; }
+.schedule-editor-grid .group-schedule-weekdays .work-button { position: relative; }
+.schedule-editor-grid .group-schedule-weekdays [data-scheduled=true]::after {
+  position: absolute;
+  inset: auto auto .2rem;
+  width: .25rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+.schedule-editor-grid :is(.group-schedule-weekdays, .schedule-editor-timing) .work-button[aria-pressed=true] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.schedule-editor-dates:has(> .work-field + .work-field),
+.schedule-editor-place-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
+.schedule-editor-place-group { grid-template-columns: minmax(0, 2fr) minmax(4rem, 1fr); }
+.schedule-editor-interval { border-top: 1px solid var(--border); padding-block-start: .45rem; }
+.schedule-editor-interval-top,
+.schedule-editor-people-heading,
+.schedule-editor-people-list > li { display: flex; align-items: center; justify-content: space-between; gap: .45rem; }
+.schedule-editor-interval-label { color: var(--muted); font-size: .79rem; }
+.schedule-editor-grid .group-schedule-row-actions .work-button { width: 2rem; min-width: 2rem; }
+.schedule-editor-people { padding-block-start: .6rem; border-top: 1px solid var(--border); }
+.schedule-editor-people-list { list-style: none; margin: 0; padding: 0; }
+.schedule-editor-people-list > li > span,
+.schedule-editor-customer-list .work-button > span { min-width: 0; overflow-wrap: anywhere; }
+.schedule-editor-customer-list { display: grid; gap: .3rem; max-height: 13rem; overflow: auto; }
+.schedule-editor-customer-list .work-button { justify-content: space-between; text-align: start; white-space: normal; gap: .35rem; }
+.schedule-editor-customer-list small { flex: none; color: var(--muted); }
+.schedule-editor-extra { display: flex; flex-wrap: wrap; gap: .35rem; }
+.schedule-editor-grid .booking-option { padding: .32rem .4rem; border: 0; }
+.schedule-editor-form .group-schedule-footer { display: flex; justify-content: flex-end; gap: .4rem; padding-block-start: .4rem; }
+
+@media (max-width: 760px) {
+  .studio-create-dialog-large.schedule-editor-modal { width: calc(100vw - 1rem); max-height: calc(100dvh - 1rem); border-radius: .8rem; }
+  :is(.schedule-editor-grid, #schedule-session-drawer.schedule-session-editor .schedule-session-edit-grid) { grid-template-columns: minmax(0, 1fr); }
+  .schedule-editor-grid .group-schedule-weekdays .work-button { min-height: 2.5rem; }
+}
