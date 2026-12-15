@@ -256,6 +256,7 @@
 .schedule-controls-plan :is(.schedule-filter-panel:not([popover]) .work-field,.work-field:has(#schedule-search)) > :is(label,span:first-child) {
   position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap
 }
+.schedule-controls-plan :is(#schedule-search,.work-filter-period-trigger,.work-filter-select-trigger) {--field-border:var(--border)}
 .schedule-controls-plan .schedule-filter-panel:not([popover]) :is(.work-filter-period-trigger,.work-filter-select-trigger),
 .schedule-controls-plan #schedule-search,
 .schedule-controls-plan :is(.schedule-today,.schedule-reset,.schedule-filter-toggle) {
