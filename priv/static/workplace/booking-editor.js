@@ -19,9 +19,44 @@ export const bookingEditor = {
       target?.focus({preventScroll: true});
       if (matchMedia("(max-width:760px)").matches) column?.scrollIntoView({block: "start"});
     });
-    this.handleEvent("journal:entry-result", ({key}) => {
+    this.handleEvent("journal:entry-result", ({key, saved, field}) => {
+      if (key !== this.el.querySelector("input[name=key]")?.value) return;
       if (pendingEntry?.payload.key === key) pendingEntry = null;
+      if (saved) {
+        this.setDirty(false);
+      } else {
+        requestAnimationFrame(() => {
+          if (field) {
+            this.el.querySelector(`[name="entry[${field}]"]`)?.focus();
+          } else {
+            this.el.querySelector(".appointment-footer [role=alert]")?.focus();
+          }
+        });
+      }
     });
+    this.formChange = event => {
+      const field = event.target.name;
+      if (field?.startsWith("entry[") && field !== "entry[service_query]") this.setDirty(true);
+    };
+    this.formAction = event => {
+      if (event.target.closest("[phx-click=status], [phx-click=pick], [phx-click=series-weekday]")) {
+        this.setDirty(true);
+      }
+    };
+    this.discard = () => {
+      if (pendingEntry?.scope === this.scope) pendingEntry = null;
+      this.setDirty(false);
+    };
+    this.unload = event => {
+      if (!this.dirty) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    this.el.addEventListener("input", this.formChange);
+    this.el.addEventListener("change", this.formChange);
+    this.el.addEventListener("click", this.formAction);
+    this.el.addEventListener("work:discard", this.discard);
+    window.addEventListener("beforeunload", this.unload);
     this.searchInput = event => {
       const field = event.target;
       if (!field.matches(".appointment-contact input:not([type=hidden])")) return;
@@ -54,7 +89,14 @@ export const bookingEditor = {
     this.el.toggleAttribute("data-pending-search", Boolean(this.query));
     this.el.toggleAttribute("data-searching", (this.query?.value.trim().length ?? 0) >= 2);
   },
-  updated() { this.syncSearch(); },
+  setDirty(dirty) {
+    this.dirty = dirty;
+    this.el.toggleAttribute("data-dirty", dirty);
+  },
+  updated() {
+    this.syncSearch();
+    this.setDirty(Boolean(this.dirty));
+  },
   disconnected() { this.retried = false; },
   reconnected() { this.retryPending(); },
   retryPending() {
@@ -64,6 +106,11 @@ export const bookingEditor = {
     }
   },
   destroyed() {
+    this.el.removeEventListener("input", this.formChange);
+    this.el.removeEventListener("change", this.formChange);
+    this.el.removeEventListener("click", this.formAction);
+    this.el.removeEventListener("work:discard", this.discard);
+    window.removeEventListener("beforeunload", this.unload);
     this.el.removeEventListener("input", this.searchInput);
     this.el.removeEventListener("submit", this.submit, true);
   }

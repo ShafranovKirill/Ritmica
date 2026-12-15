@@ -9,17 +9,23 @@ defmodule Ritmica.Scheduling.BookingSeriesTemplate do
     field(:name, :string)
     field(:frequency, :string)
     field(:interval, :integer)
+    field(:weekdays, {:array, :integer}, default: [])
     timestamps(type: :utc_datetime_usec)
   end
 
   def changeset(template, attrs) do
     template
-    |> cast(attrs, [:name, :frequency, :interval])
+    |> cast(attrs, [:name, :frequency, :interval, :weekdays])
     |> update_change(:name, &String.trim/1)
     |> validate_required([:name, :frequency, :interval])
     |> validate_length(:name, max: 100)
     |> validate_inclusion(:frequency, ~w(day week month))
     |> validate_number(:interval, greater_than: 0, less_than_or_equal_to: 365)
+    |> validate_change(:weekdays, fn :weekdays, days ->
+      if Enum.uniq(days) == days and Enum.all?(days, &(&1 in 1..7)),
+        do: [],
+        else: [weekdays: "invalid weekdays"]
+    end)
     |> unique_constraint([:branch_id, :name])
   end
 end

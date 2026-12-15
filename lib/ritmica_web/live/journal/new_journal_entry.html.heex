@@ -1,6 +1,6 @@
 <div id={@id} class="work-journal-editor appointment-shell">
   <div id={"#{@id}-editor-#{@key}"} class="appointment-editor" phx-hook="BookingEditor" data-actor={@context.actor}
-    data-org={@context.organization.id} >
+    data-org={@context.organization.id} data-booking-draft>
     <form id={"#{@id}-form"} class="booking-fields appointment-form" phx-target={@myself} phx-change="edit" phx-submit="save">
       <input type="hidden" name="key" value={@key} /><input type="hidden" name="operation" value={@mode} />
       <input :if={@context.visit} type="hidden" name="revision" value={@revision} />
@@ -11,21 +11,21 @@
             <.field type="select" name="entry[performer]" staff={people(@context)} label={gettext("Сотрудник")} required value={@form["performer"]}
               options={[{gettext("Выберите сотрудника"), ""} | Enum.map(people(@context), &{&1.name, &1.id})]} />
             <.field type="date" name="entry[day]" label={gettext("Дата")} value={@form["day"]} required />
-            <strong :if={@mode == "book"} class="appointment-time-label">{gettext("Время и длительность")}</strong>
             <div class="booking-clock">
               <.field type="time" name="entry[time]" label={gettext("Начало")} value={@form["time"]} required />
               <.field type="time" name="entry[end]" label={gettext("Окончание")} value={@form["end"]} required />
             </div>
-            <.field :if={@mode == "book"} type="select" name="entry[duration]" label={gettext("Длительность")} value={@form["duration"]}
-              options={minute_options(@form["duration"], 5..1440//5)} />
-            <.field :if={@mode == "book"} type="select" name="entry[buffer]" label={gettext("Технический перерыв")} value={@form["buffer"]}
-              options={minute_options(@form["buffer"], 0..60//5)} />
+            <div :if={@mode == "book"} class="booking-clock">
+              <.field type="select" name="entry[duration]" label={gettext("Длительность")} value={@form["duration"]}
+                options={minute_options(@form["duration"], 5..1440//5)} />
+              <.field type="select" name="entry[buffer]" label={gettext("Тех. перерыв")} value={@form["buffer"]}
+                options={minute_options(@form["buffer"], 0..60//5)} />
+            </div>
             <.field :if={offset_options(assigns) != []} type="select" name="entry[offset]" label={gettext("Смещение от UTC")} value={@form["offset"]}
               options={[{"—",""} | Enum.map(offset_options(assigns), &{format_local(&1,@context.branch,"%z"),DateTime.to_iso8601(&1)})]} />
           </div>
-          <div :if={@mode == "book"} class="appointment-pins">
+          <div :if={@mode == "book" && @pins != []} class="appointment-pins">
             <strong class="appointment-pins-label"><.glyph name="pin" />{gettext("Закреплённые поля")}</strong>
-            <SaladUI.Button.button :if={@pins == []} type="button" class="work-button work-outline appointment-empty-pins" phx-click="panel" phx-value-panel="advanced" phx-target={@myself}>{gettext("Нажмите здесь, чтобы закрепить расширенные поля")}</SaladUI.Button.button>
             <.advanced_field :for={k <- @pins} field={k} form={@form} categories={@categories} shared_settings?={!Ritmica.Permissions.own_only?(@context.organization)} color_mode={@context.journal_params["color"]} target={@myself} pinned />
           </div>
           <nav :if={@mode == "book"} class="appointment-nav" aria-label={gettext("Параметры записи")}>
@@ -43,13 +43,17 @@
           </div>
           <header :if={@panel != "services"} class="appointment-panel-heading">
             <h3>{Enum.find_value(panel_labels(), fn {k,l} -> if k == @panel, do: l end)}</h3>
-            <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="panel" phx-value-panel="services" phx-target={@myself}>{gettext("Закрыть")}</SaladUI.Button.button>
+            <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="panel" phx-value-panel="services" phx-target={@myself}>{gettext("К услугам")}</SaladUI.Button.button>
           </header>
           <div hidden={@panel != "advanced"} class="appointment-stack">
             <.advanced_field :for={k <- advanced_keys() -- @pins} field={k} form={@form} categories={@categories} shared_settings?={!Ritmica.Permissions.own_only?(@context.organization)} color_mode={@context.journal_params["color"]} target={@myself} pinned={false} />
             <p :if={length(@pins) == 3} class="work-hint">{gettext("Все поля закреплены слева.")}</p>
           </div>
-          <div hidden={@panel != "series"}><RitmicaWeb.BookingSeriesFields.panel form={@form} templates={@templates} shared_settings?={!Ritmica.Permissions.own_only?(@context.organization)} target={@myself}/></div>
+          <div hidden={@panel != "series"}>
+            <RitmicaWeb.BookingSeriesFields.panel form={@form} templates={@templates}
+              branch={@context.branch} start_day={series_start_day(@form)}
+              shared_settings?={!Ritmica.Permissions.own_only?(@context.organization)} target={@myself}/>
+          </div>
           <div hidden={@panel != "notifications"} class="appointment-stack">
             <div :if={!@consent} class="work-hint">
               {gettext("У клиента не найдены согласия для отправки уведомлений")}
@@ -74,8 +78,11 @@
         <section :if={@mode == "book"} class="appointment-column" aria-label={gettext("Клиент")}>
           <div class="appointment-contact">
             <input type="hidden" name="entry[customer]" value={@form["customer"]} />
-            <.field name="entry[name]" required label={gettext("Имя")} value={@form["name"]} maxlength="160" autocomplete="off" phx-debounce="200" />
-            <.field name="entry[phone]" type="tel" required={@form["customer"] in [nil, ""]} label={gettext("Телефон")} value={@form["phone"]} maxlength="32" autocomplete="off" phx-debounce="200" />
+            <.field name="entry[name]" required label={gettext("Имя клиента")} value={@form["name"]} maxlength="160" autocomplete="off"
+              placeholder={gettext("Найти по имени или ввести новое")} error={if @error_field == "name", do: @error}
+              phx-debounce="200" />
+            <.field name="entry[phone]" type="tel" required={@form["customer"] in [nil, ""]} label={gettext("Телефон")} value={@form["phone"]} maxlength="32"
+              autocomplete="off" error={if @error_field == "phone", do: @error} phx-debounce="200" />
             <.field name="entry[email]" type="email" label={gettext("Электронная почта")} value={@form["email"]} maxlength="254" autocomplete="off" phx-debounce="200" />
             <span class="appointment-search-progress work-hint" role="status">{gettext("Ищем клиента…")}</span>
             <div :if={@searching} class="appointment-matches" aria-label={gettext("Поиск клиента")}>
@@ -85,16 +92,20 @@
             </div>
           </div>
           <label><RitmicaWeb.WorkplaceControls.checkbox name="entry[other]" value="true" checked={@form["other"] == "true"} /> {gettext("Записывает другого посетителя")}</label>
-          <.field :if={@form["other"] == "true"} name="entry[visitor_name]" label={gettext("Имя посетителя")} maxlength="160" value={@form["visitor_name"]} required />
+          <.field :if={@form["other"] == "true"} name="entry[visitor_name]" label={gettext("Имя посетителя")} maxlength="160"
+            value={@form["visitor_name"]} error={if @error_field == "visitor_name", do: @error} required />
         </section>
       </div>
       <footer class="booking-footer appointment-footer">
-        <p :if={@error} role="alert" class="work-alert work-alert-error">{@error}</p>
-        <div class="appointment-actions">
-          <SaladUI.Button.button :if={(@context.visit || @initial["reservation_id"]) && !@deleting} type="button" class="work-button work-outline" phx-click="remove" phx-target={@myself}>{gettext("Удалить запись")}</SaladUI.Button.button>
+        <p :if={@error && !@error_field} role="alert" tabindex="-1" class="work-alert work-alert-error">{@error}</p>
+        <div class="appointment-remove">
+          <SaladUI.Button.button :if={(@context.visit || @initial["reservation_id"]) && !@deleting} type="button"
+            class="work-button work-outline appointment-remove-trigger" phx-click="remove" phx-target={@myself}>{gettext("Удалить запись")}</SaladUI.Button.button>
           <span :if={@deleting}>{gettext("Отменить этот визит?")}</span>
           <SaladUI.Button.button :if={@deleting} type="button" class="work-button work-outline" phx-click="keep" phx-target={@myself}>{gettext("Оставить")}</SaladUI.Button.button>
           <SaladUI.Button.button :if={@deleting} type="button" class="work-button work-danger" phx-click="confirm-remove" phx-target={@myself}>{gettext("Подтвердить удаление")}</SaladUI.Button.button>
+        </div>
+        <div class="appointment-actions">
           <SaladUI.Button.button :if={!@deleting} type="submit" class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{cond do
             @mode == "break" -> gettext("Добавить перерыв")
             @context.visit -> gettext("Сохранить запись")

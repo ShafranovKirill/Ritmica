@@ -60,7 +60,7 @@ defmodule RitmicaWeb.NewJournalEntry do
         do: Map.put(form, "series_" <> target, form[target]),
         else: form
 
-    socket = assign(socket, form: form, error: nil)
+    socket = assign(socket, form: form, error: nil, error_field: nil)
     if target in ["phone", "email", "name"], do: lookup(socket, target), else: socket
   end
 
@@ -141,6 +141,17 @@ defmodule RitmicaWeb.NewJournalEntry do
       {:error, reason} ->
         assign(socket, error: error_message(reason, ctx.branch))
     end
+  end
+
+  defp dispatch("series-weekday", %{"day" => day}, socket) when day in ~w(1 2 3 4 5 6 7) do
+    form = socket.assigns.form
+    selected = BookingSeries.selected_weekdays(form, series_start_day(form))
+    day = String.to_integer(day)
+
+    selected =
+      if day in selected, do: List.delete(selected, day), else: Enum.sort([day | selected])
+
+    put_form(socket, "series_weekdays", selected)
   end
 
   defp dispatch("remove", _, socket), do: assign(socket, deleting: true)
@@ -226,11 +237,13 @@ defmodule RitmicaWeb.NewJournalEntry do
           end
 
         send(self(), message)
-        push_event(socket, "journal:entry-result", %{key: key})
+        push_event(socket, "journal:entry-result", %{key: key, saved: true})
 
       {:error, reason} ->
-        assign(socket, form: form, error: error_message(reason, ctx.branch))
-        |> push_event("journal:entry-result", %{key: key})
+        {error, field} = booking_error(reason, ctx.branch)
+
+        assign(socket, form: form, error: error, error_field: field)
+        |> push_event("journal:entry-result", %{key: key, saved: false, field: field})
     end
   end
 
@@ -242,8 +255,31 @@ defmodule RitmicaWeb.NewJournalEntry do
 
   defp validate_visitor(_), do: :ok
 
+  defp validate_customer(form) do
+    cond do
+      form["customer"] not in [nil, ""] -> :ok
+      !customer_text?(form["name"]) -> {:error, :customer_name_required}
+      !customer_text?(form["phone"]) -> {:error, :customer_phone_required}
+      true -> :ok
+    end
+  end
+
+  defp customer_text?(value), do: is_binary(value) and String.trim(value) != ""
+
+  defp booking_error(:customer_name_required, _),
+    do: {gettext("Выберите клиента или введите его имя."), "name"}
+
+  defp booking_error(:customer_phone_required, _),
+    do: {gettext("Введите телефон нового клиента."), "phone"}
+
+  defp booking_error(:missing_visitor, branch),
+    do: {error_message(:missing_visitor, branch), "visitor_name"}
+
+  defp booking_error(reason, branch), do: {error_message(reason, branch), nil}
+
   defp save_booking(ctx, form, key, revision, reservation) do
-    with :ok <- validate_visitor(form),
+    with :ok <- validate_customer(form),
+         :ok <- validate_visitor(form),
          {:ok, req} <- request(%{ctx | visit: nil}, form),
          {:ok, status} <- status_atom(form["status"]),
          {:ok, duration} <- positive_id(form["duration"]) do
@@ -284,9 +320,9 @@ defmodule RitmicaWeb.NewJournalEntry do
 
     with {:ok, [base | repeats]} <- BookingSeries.requests(ctx.branch, req, form) do
       cond do
-        ctx.visit || reservation || form["series_client"] == "none" ->
+        ctx.visit || reservation ->
           with {:ok, [id]} <- save_base(ctx, key, customer, base, revision, reservation),
-               {:ok, _} <- save_repeats(ctx, key, customer, id, repeats, form["series_client"]),
+               {:ok, _} <- save_repeats(ctx, key, customer, repeats),
                do: {:ok, [id]}
 
         true ->
@@ -324,20 +360,21 @@ defmodule RitmicaWeb.NewJournalEntry do
     end
   end
 
-  defp save_repeats(_, _, _, _, [], _), do: {:ok, []}
+  defp save_repeats(_, _, _, []), do: {:ok, []}
 
-  defp save_repeats(ctx, key, _customer, id, repeats, "none"),
-    do:
-      Ritmica.Scheduling.BookingReservations.create(
-        ctx.actor,
-        ctx.organization.id,
-        key,
-        id,
-        repeats
-      )
-
-  defp save_repeats(ctx, key, customer, _, repeats, _),
+  defp save_repeats(ctx, key, customer, repeats),
     do: BookingEditor.create(ctx.actor, ctx.organization.id, key <> "-repeats", customer, repeats)
+
+  defp series_start_day(form) do
+    value = if form["series_day"] in [nil, ""], do: form["day"], else: form["series_day"]
+
+    with value when is_binary(value) <- value,
+         {:ok, day} <- Date.from_iso8601(value) do
+      day
+    else
+      _ -> nil
+    end
+  end
 
   defp customer_id(ctx, form, key) do
     if form["customer"] in [nil, ""] do
@@ -463,6 +500,7 @@ defmodule RitmicaWeb.NewJournalEntry do
       form: sync_end(form),
       key: Workplace.random_token(),
       error: nil,
+      error_field: nil,
       panel: "services",
       revision: v && v.revision,
       pins: [],

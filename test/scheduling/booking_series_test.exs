@@ -2,7 +2,12 @@ defmodule Ritmica.BookingSeriesTest do
   use Ritmica.DataCase, async: false
 
   import Ritmica.SchedulingFixtures
+  import Phoenix.ConnTest, only: [get: 2]
+  import Phoenix.LiveViewTest
+  import Ritmica.WorkplaceFixtures, only: [capture_workplace_mail: 0, staff_conn: 2]
   alias Ritmica.Scheduling.{Booking, BookingSeries}
+
+  @endpoint RitmicaWeb.Endpoint
 
   test "a bad repeat rolls back the initial booking, with the conflicting date reported" do
     s = studio("individual-series")
@@ -61,6 +66,84 @@ defmodule Ritmica.BookingSeriesTest do
              BookingSeries.requests(branch, request, %{"series_enabled" => true})
   end
 
+  test "weekly repeats skip whole weeks and include each selected day in chronological order" do
+    branch = %{time_zone: "Etc/UTC"}
+    request = %{starts_at: ~U[2027-03-01 11:00:00Z]}
+
+    fields = %{
+      "series_enabled" => "true",
+      "series_frequency" => "week",
+      "series_gap" => "1",
+      "series_end" => "date",
+      "series_until" => "2027-03-19",
+      "series_day" => "2027-03-02",
+      "series_weekdays" => ["5", "1", "3"]
+    }
+
+    assert {:ok, [^request | repeats]} = BookingSeries.requests(branch, request, fields)
+
+    assert Enum.map(repeats, &DateTime.to_date(&1.starts_at)) ==
+             [~D[2027-03-03], ~D[2027-03-05], ~D[2027-03-15], ~D[2027-03-17], ~D[2027-03-19]]
+
+    assert {:error, :invalid_series} =
+             BookingSeries.requests(branch, request, %{fields | "series_weekdays" => [""]})
+
+    assert {:error, :invalid_series} =
+             BookingSeries.requests(branch, request, %{fields | "series_weekdays" => ["8"]})
+
+    legacy = Map.take(fields, ["series_enabled", "series_frequency"])
+    assert {:ok, [^request, repeat]} = BookingSeries.requests(branch, request, legacy)
+    assert DateTime.to_date(repeat.starts_at) == ~D[2027-03-08]
+  end
+
+  test "the journal switches weekly days and previews the dates that will be saved" do
+    capture_workplace_mail()
+    s = provisioned_studio("choose-booking-repeat-days")
+    p = performer(s)
+    shift(s, p)
+    day = Date.beginning_of_week(s.day)
+
+    path =
+      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?new=1&day=#{day}"
+
+    {:ok, view, _} = live(staff_conn(s.owner, "choose-repeat-days@example.test"), path)
+    render_click(element(view, "#new-journal-entry-form [phx-value-panel=series]"))
+
+    render_change(element(view, "#new-journal-entry-form"), %{
+      "entry" => %{
+        "series_enabled" => "true",
+        "series_frequency" => "week",
+        "series_count" => "2",
+        "series_day" => to_string(day)
+      }
+    })
+
+    assert has_element?(
+             view,
+             ".appointment-weekdays button[phx-value-day='1'][aria-pressed=true]"
+           )
+
+    refute has_element?(view, "[name='entry[series_client]']")
+    render_click(element(view, ".appointment-weekdays button[phx-value-day='3']"))
+
+    assert has_element?(
+             view,
+             ".appointment-weekdays button[phx-value-day='3'][aria-pressed=true]"
+           )
+
+    assert has_element?(
+             view,
+             ".appointment-series-preview",
+             "Дополнительных записей с этим клиентом: 2"
+           )
+
+    assert has_element?(
+             view,
+             ".appointment-series-preview",
+             Calendar.strftime(Date.add(day, 2), "%d.%m")
+           )
+  end
+
   test "only authorized branch templates can be loaded and updated" do
     s = studio("template-scope")
     form = %{"series_frequency" => "week", "series_gap" => "1", "series_name" => "Йога"}
@@ -71,17 +154,24 @@ defmodule Ritmica.BookingSeriesTest do
     assert attrs["series_name"] == "Йога"
     assert attrs["series_frequency"] == "week"
     assert attrs["series_gap"] == "1"
+    refute Map.has_key?(attrs, "series_weekdays")
 
     assert {:ok, changed} =
              BookingSeries.save_template(
                s.owner.id,
                s.org.id,
                s.branch.id,
-               Map.put(attrs, "series_gap", "2")
+               Map.merge(attrs, %{"series_gap" => "2", "series_weekdays" => ["5", "2"]})
              )
 
     assert changed.id == pattern.id
     assert changed.interval == 3
+    assert {:ok, [stored]} = BookingSeries.templates(s.owner.id, s.org.id, s.branch.id)
+    assert stored.weekdays == [2, 5]
+
+    assert BookingSeries.apply_template(%{"series_template" => to_string(stored.id)}, [stored])[
+             "series_weekdays"
+           ] == [2, 5]
 
     assert {:error, _} =
              BookingSeries.save_template(s.owner.id, s.org.id, s.branch.id + 999, attrs)
