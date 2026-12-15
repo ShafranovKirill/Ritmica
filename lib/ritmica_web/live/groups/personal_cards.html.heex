@@ -1,47 +1,52 @@
-<div id="personal-schedule-list" class="admin-stack">
+<div id="personal-schedule-list">
   <.live_component :let={rows} module={RitmicaWeb.TableCollection} id="personal-schedule-page" rows={@data.schedules} orders={[]}>
     <article :for={row <- rows} id={"personal-schedule-#{row.series.id}"} class="work-card personal-schedule-card">
       <% clients = Enum.uniq_by(row.guests, & &1.customer_id) %>
       <% guest = List.first(clients) %>
-      <div>
+      <div class="personal-schedule-service">
+        <h2>{row.service}</h2>
         <small class="work-hint">{gettext("Занятий: %{count}", count: row.count)}</small>
-        <h2><.link patch={GroupsLive.schedule_path(@data, %{"series" => row.series.id, "day" => @data.day})}
-          class="work-inline-link">{row.service}</.link></h2>
       </div>
-      <div>
-        <small class="work-hint">{gettext("Клиент")}</small>
-        <p>{cond do
-          length(clients) > 1 -> gettext("Несколько клиентов")
-          guest -> guest.name
-          true -> gettext("Свободно")
-        end}</p>
+      <div class="personal-schedule-customer">
+        <span class="work-sr-only">{gettext("Клиент")}</span>
+        <.link :if={length(clients) == 1} navigate={RitmicaWeb.JournalPaths.visit_path(@data.org.id, guest.id, %{"from_group" => "1", "from_personal" => "1"})}
+          class="work-inline-link" title={gettext("К записи")}>{guest.name}</.link>
+        <span :if={length(clients) > 1}>{gettext("Несколько клиентов")}</span>
+        <span :if={!guest} class="personal-schedule-available">{gettext("Свободно")}</span>
         <small :if={length(clients) == 1 && guest.phone} class="work-hint">{guest.phone}</small>
-        <.link :if={guest} navigate={RitmicaWeb.JournalPaths.visit_path(@data.org.id, guest.id, %{"from_group" => "1", "from_personal" => "1"})}
-          class="work-inline-link">{gettext("К записи")}</.link>
+        <SaladUI.Badge.badge :if={row.payment_status} class="work-badge personal-payment-status" data-payment={row.payment_status}>
+          <span class="work-sr-only">{gettext("Оплата")}</span>{payment_label(row.payment_status)}
+        </SaladUI.Badge.badge>
       </div>
-      <div class="personal-payment-status" data-empty={is_nil(row.payment_status)}>
-        <small :if={row.payment_status} class="work-hint">{gettext("Оплата")}</small>
-        <p :if={row.payment_status}>{payment_label(row.payment_status)}</p>
+      <div class="personal-schedule-staff">
+        <div class="personal-schedule-icon-line" title={Enum.join(row.trainers, ", ")}>
+          <RitmicaWeb.JournalComponents.journal_icon name="users-round" />
+          <span><span class="work-sr-only">{gettext("Исполнитель")}</span>{summarize(row.trainers)}</span>
+        </div>
+        <div :if={row.rooms != []} class="personal-schedule-icon-line work-hint" title={Enum.join(row.rooms, ", ")}>
+          <RitmicaWeb.JournalComponents.journal_icon name="map-pin" />
+          <span><span class="work-sr-only">{gettext("Зал / кабинет")}</span>{summarize(row.rooms)}</span>
+        </div>
       </div>
-      <div>
-        <small class="work-hint">{gettext("Исполнитель")}</small>
-        <p title={Enum.join(row.trainers, ", ")}>{summarize(row.trainers)}</p>
+      <div class="personal-schedule-period">
+        <div class="personal-schedule-interval">
+          <strong>{week_label(row.weekdays)}</strong>
+          <span :if={match?([_], row.times)}>{List.first(row.times)}</span>
+        </div>
+        <.personal_period first={row.first} last={row.last} branch={@data.branch} />
+        <small class="work-hint">{gettext("Осталось %{remaining} из %{total}", remaining: row.upcoming, total: row.count)}</small>
       </div>
-      <div>
-        <small class="work-hint">{gettext("Зал / кабинет")}</small>
-        <p title={Enum.join(row.rooms, ", ")}>{summarize(row.rooms)}</p>
-      </div>
-      <div>
-        <strong>{week_label(row.weekdays)}</strong>
-        <p>{gettext("С %{date}", date: local(row.first, @data.branch, "%d.%m.%Y"))}</p>
-        <p>{gettext("По %{date}", date: local(row.last, @data.branch, "%d.%m.%Y"))}</p>
-        <small class="work-hint">{gettext("Осталось занятий: %{count}", count: row.upcoming)}</small>
-      </div>
-      <div :if={GroupsLive.can_schedule?(@data.org, :personal)} class="admin-actions group-list-row-actions">
+      <div :if={GroupsLive.can_schedule?(@data.org, :personal)} class="personal-schedule-actions">
         <.link :for={{action, label, icon} <- schedule_actions()} id={"personal-#{action}-#{row.series.id}"}
           patch={schedule_action_path(@data, row.series.id, action)} title={label} aria-label={label}
           class="work-button work-outline">
           <RitmicaWeb.JournalComponents.journal_icon name={icon} />
+        </.link>
+      </div>
+      <div :if={!GroupsLive.can_schedule?(@data.org, :personal)} class="personal-schedule-actions">
+        <.link id={"personal-dates-#{row.series.id}"} patch={schedule_action_path(@data, row.series.id, "dates")}
+          class="work-button work-outline" title={gettext("Открыть занятия")} aria-label={gettext("Открыть занятия")}>
+          <RitmicaWeb.JournalComponents.journal_icon name="calendar-days" />
         </.link>
       </div>
     </article>

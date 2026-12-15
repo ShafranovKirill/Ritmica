@@ -96,7 +96,7 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
   defp load_page(actor, %{org: org, branch: branch} = data, params) do
     if GroupsLive.manager?(org) do
       case params do
-        %{"series" => raw} ->
+        %{"series" => raw} when data.kind == :group ->
           with series when is_integer(series) <- id(raw),
                {:ok, details} <- Groups.series(actor, org.id, branch.id, series, data.kind),
                {:ok, lists} <- catalog(actor, data) do
@@ -148,6 +148,15 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
 
   defp schedule_source(actor, org, branch, %{"delete" => source}, kind),
     do: schedule_source(actor, org, branch, %{"schedule" => "edit", "source" => source}, kind)
+
+  defp schedule_source(actor, org, branch, %{"schedule" => "dates", "source" => raw}, :personal) do
+    with source when is_integer(source) <- id(raw),
+         {:ok, details} <- Groups.series(actor, org.id, branch.id, source, :personal) do
+      details
+    else
+      _ -> nil
+    end
+  end
 
   defp schedule_source(_, _, _, _, _), do: nil
 

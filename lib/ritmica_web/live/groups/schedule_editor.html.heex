@@ -5,7 +5,8 @@
       do: gettext("Назначьте персональную услугу тренеру в этом филиале, чтобы создать расписание."),
       else: gettext("Назначьте групповую услугу тренеру в этом филиале, чтобы создать расписание.")}
   </p>
-  <form :if={@catalog && @catalog.services != []} id="group-series-form" phx-change="input" phx-submit="save" phx-target={@myself} class="admin-stack">
+  <form :if={@catalog && @catalog.services != []} id="group-series-form" phx-change="input" phx-submit="save" phx-target={@myself}
+    data-admin-editor={if @kind == :personal && @action == "edit", do: ""} class="admin-stack">
     <SaladUI.Card.card class="work-card admin-card admin-stack">
       <div class="group-schedule-service-setup">
         <.field id="group-schedule-category" type="select" name="category" label={gettext("Категория")}
@@ -21,7 +22,7 @@
           </RitmicaWeb.Disclosure.section>
         </div>
       </div>
-      <SaladUI.Button.button type="button" variant="outline" phx-click="comment" phx-target={@myself}
+      <SaladUI.Button.button type="button" variant="outline" phx-click="comment" phx-target={@myself} data-admin-edit-change
         aria-expanded={@comment && "true" || "false"} aria-controls="group-schedule-comment" class="work-button work-outline">
         {gettext("Комментарий ко всем занятиям")}
       </SaladUI.Button.button>
@@ -41,7 +42,7 @@
             class="journal-action-menu" aria-label={gettext("Скопировать в выбранный день")}>
             <SaladUI.Button.button :for={{label, day} <- @weekdays} :if={day != @weekday}
               type="button" variant="outline" class="journal-action"
-              phx-click="copy-day" phx-target={@myself} phx-value-day={day}
+              phx-click="copy-day" phx-target={@myself} phx-value-day={day} data-admin-edit-change
               {%{popovertarget: "group-schedule-copy-days", popovertargetaction: "hide"}}>
               {label}
             </SaladUI.Button.button>
@@ -87,17 +88,17 @@
         </div>
         <div class="admin-actions group-schedule-row-actions">
           <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
-            phx-click="copy-row" phx-target={@myself} phx-value-row={key} aria-label={gettext("Скопировать строку")}>
+            phx-click="copy-row" phx-target={@myself} phx-value-row={key} aria-label={gettext("Скопировать строку")} data-admin-edit-change>
             <RitmicaWeb.JournalComponents.journal_icon name="copy" />
           </SaladUI.Button.button>
           <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
-            phx-click="remove-row" phx-target={@myself} phx-value-row={key} aria-label={gettext("Удалить строку")}>
+            phx-click="remove-row" phx-target={@myself} phx-value-row={key} aria-label={gettext("Удалить строку")} data-admin-edit-change>
             <RitmicaWeb.JournalComponents.journal_icon name="trash-2" />
           </SaladUI.Button.button>
         </div>
       </div>
       <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline group-schedule-add-row"
-        phx-click="add-row" phx-target={@myself}>
+        phx-click="add-row" phx-target={@myself} data-admin-edit-change>
         {gettext("+ Ещё")}
       </SaladUI.Button.button>
       <div class="journal-fields">
@@ -136,7 +137,7 @@
           value={@draft["customer_query"]} phx-debounce="250" />
         <div class="admin-actions">
           <SaladUI.Button.button :for={customer <- @matches} type="button" variant="outline"
-            phx-click="customer-add" phx-value-id={customer.id} phx-target={@myself}
+            phx-click="customer-add" phx-value-id={customer.id} phx-target={@myself} data-admin-edit-change
             disabled={(@kind == :personal && @customers != []) || Enum.any?(@customers, &(&1.id == customer.id))}
             class="work-button work-outline">
             {customer.name}<span :if={Map.get(customer, :phone)}> · {Map.get(customer, :phone)}</span>
@@ -146,7 +147,7 @@
       <ul :if={@customers != []} class="admin-stack">
         <li :for={customer <- @customers} class="group-schedule-toolbar">
           {customer.name}
-          <SaladUI.Button.button type="button" variant="outline" phx-click="customer-remove"
+          <SaladUI.Button.button type="button" variant="outline" phx-click="customer-remove" data-admin-edit-change
             phx-value-id={customer.id} phx-target={@myself} class="work-button work-outline">
             {gettext("Убрать")}
           </SaladUI.Button.button>
@@ -157,11 +158,11 @@
       <p :if={@error} class="admin-error" id="group-schedule-error" role="alert">{@error}</p>
       <div class="admin-actions">
         <SaladUI.Button.button :for={day <- @conflict_dates} type="button" variant="outline"
-          phx-click="exclude" phx-target={@myself} phx-value-day={day} class="work-button work-outline">
+          phx-click="exclude" phx-target={@myself} phx-value-day={day} data-admin-edit-change class="work-button work-outline">
           {gettext("Исключить %{date}", date: Elixir.Calendar.strftime(day, "%d.%m.%Y"))}
         </SaladUI.Button.button>
         <SaladUI.Button.button :for={day <- @exclusions} type="button" variant="outline"
-          phx-click="restore" phx-target={@myself} phx-value-day={day} class="work-button work-outline">
+          phx-click="restore" phx-target={@myself} phx-value-day={day} data-admin-edit-change class="work-button work-outline">
           {gettext("Вернуть %{date}", date: Elixir.Calendar.strftime(day, "%d.%m.%Y"))}
         </SaladUI.Button.button>
       </div>

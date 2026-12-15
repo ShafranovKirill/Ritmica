@@ -27,7 +27,7 @@
         <dt>{if @data.kind == :personal, do: gettext("Персональное расписание"), else: gettext("Групповое занятие")}</dt>
         <dd>
           <.link
-            :if={manager?(@data.org)}
+            :if={@data.kind == :group && manager?(@data.org)}
             class="work-inline-link"
             patch={
               GroupsLive.schedule_path(@data, %{
@@ -37,7 +37,7 @@
             }
           >
             {details.series.name}
-          </.link><span :if={!manager?(@data.org)}>{details.series.name}</span>
+          </.link><span :if={@data.kind == :personal || !manager?(@data.org)}>{details.series.name}</span>
         </dd>
       </dl>
       <RitmicaWeb.Disclosure.section id="group-session-edit-schedule"

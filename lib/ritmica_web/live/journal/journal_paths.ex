@@ -43,6 +43,7 @@ defmodule RitmicaWeb.JournalPaths do
           "customer_history_return",
           "from_group",
           "from_personal",
+          "series_dialog",
           "from_conversion",
           "conversion_branch",
           "connection",

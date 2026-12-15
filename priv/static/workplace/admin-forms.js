@@ -87,8 +87,10 @@ export const adminForms = {
       });
     };
     this.onNavigate = (event) => {
-      const link = event.target.closest('a[data-phx-link]');
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const form = event.target.closest("[data-admin-edit-change]")?.form;
+      if (this.isEditor(form)) this.dirty.add(form.id);
+      const link = event.target.closest('a[data-phx-link]');
       if (!link || !this.hasChanges()) return;
       confirmEditExit(event, "Перейти без сохранения изменений?", () => link.click());
     };

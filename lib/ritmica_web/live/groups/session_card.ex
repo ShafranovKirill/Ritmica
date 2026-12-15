@@ -455,7 +455,10 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
       )
       |> Map.put("tab", "notes")
       |> then(fn ctx ->
-        if data.kind == :personal, do: Map.put(ctx, "from_personal", "1"), else: ctx
+        if data.kind == :personal,
+          do:
+            ctx |> Map.put("from_personal", "1") |> Map.merge(Map.take(params, ["series_dialog"])),
+          else: ctx
       end)
 
     "/admin/organizations/#{data.org.id}/visits/#{id}?" <> URI.encode_query(context)
@@ -463,6 +466,11 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
 
   defp current_session(data, params, extra \\ %{}) do
     context = Map.take(params, ["from" | @journal_params])
+
+    context =
+      if data.kind == :personal,
+        do: Map.merge(context, Map.take(params, ["series_dialog"])),
+        else: context
 
     GroupsLive.session_path_for(
       data,

@@ -96,12 +96,24 @@ defmodule Ritmica.ProPersonalScheduleTest do
     render_click(element(personal, "#group-create"))
     assert has_element?(personal, "#group-schedule-dialog", "Создать персональное расписание")
 
+    row =
+      case Date.day_of_week(s.day) do
+        1 ->
+          "1"
+
+        weekday ->
+          render_click(element(personal, "button[phx-click=remove-row][phx-value-row='1']"))
+          render_click(element(personal, "button[phx-click=week][phx-value-day='#{weekday}']"))
+          render_click(element(personal, "button[phx-click=add-row]"))
+          "2"
+      end
+
     render_submit(element(personal, "#group-series-form"), %{
       "service" => to_string(s.service.id),
       "first" => to_string(s.day),
       "last" => to_string(s.day),
       "rows" => %{
-        "1" => %{
+        row => %{
           "trainer" => to_string(p.id),
           "start" => "10:00",
           "end" => "10:30",
@@ -110,6 +122,7 @@ defmodule Ritmica.ProPersonalScheduleTest do
       }
     })
 
+    assert_patch(personal, base <> "/personal-schedule?day=#{s.day}")
     assert render(personal) =~ "Расписание создано."
     assert {:ok, [row]} = Groups.schedules(s.owner.id, s.org.id, s.branch.id, %{}, :personal)
     assert row.series.kind == :personal
@@ -597,6 +610,134 @@ defmodule Ritmica.ProPersonalScheduleTest do
 
     {:ok, mixed, _} = live(conn, copy_path)
     refute has_element?(mixed, "#group-series-form button[phx-click=customer-remove]")
+  end
+
+  test "personal cards keep editing and access to individual lessons in the list",
+       %{s: s, p: p, base: base} do
+    assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:payments])
+
+    attrs =
+      Map.update!(
+        series_attrs(s, p),
+        :sessions,
+        &Enum.map(&1, fn row -> Map.put(row, :room, "Кабинет") end)
+      )
+
+    assert {:ok, [id]} =
+             Groups.create(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               s.service.id,
+               attrs,
+               "personal-card"
+             )
+
+    conn = staff_conn(s.owner, "personal-cards@example.test")
+    {:ok, view, _} = live(conn, base <> "/personal-schedule?day=#{s.day}")
+
+    card = "#personal-schedule-#{id}"
+    assert has_element?(view, card, "Осталось 1 из 1")
+    assert has_element?(view, card, "10:00–10:45")
+    assert has_element?(view, card, "Свободно")
+    assert has_element?(view, card, "Кабинет")
+
+    assert has_element?(view, "#{card} h2", s.service.name)
+    refute has_element?(view, "#{card} h2 a")
+    refute has_element?(view, "#{card} a[href*='series=']")
+
+    render_click(element(view, "#personal-edit-#{id}"))
+
+    assert has_element?(
+             view,
+             "#group-schedule-dialog[data-return-focus='personal-edit-#{id}'] .studio-create-dialog-body #group-series-form[data-admin-editor]"
+           )
+
+    assert has_element?(view, "#group-schedule-dialog .personal-schedule-dates li", p.name)
+
+    render_submit(element(view, "#group-series-form"), %{
+      "rows" => %{"1" => %{"start" => "11:00", "end" => "11:45"}}
+    })
+
+    assert_patch(view, base <> "/personal-schedule?day=#{s.day}")
+    assert has_element?(view, card, "11:00–11:45")
+    refute has_element?(view, "#group-schedule-dialog")
+
+    assert {:ok, %{dates: [%{session: slot}]}} =
+             Groups.series(s.owner.id, s.org.id, s.branch.id, id, :personal)
+
+    assert {:ok, [_]} =
+             Bookings.book(s.owner.id, s.org.id, "personal-card-protected", s.customer.id, [
+               %{branch_id: s.branch.id, session_id: slot.id}
+             ])
+
+    {:ok, list, _} = live(conn, base <> "/personal-schedule?day=#{s.day}")
+    assert has_element?(list, "#{card} [data-payment=unpaid]", "Не оплачено")
+    render_click(element(list, "#personal-edit-#{id}"))
+
+    assert has_element?(
+             list,
+             "#group-schedule-dialog:not(.studio-create-dialog-large)[data-return-focus='personal-edit-#{id}']"
+           )
+
+    refute has_element?(list, "#group-series-form")
+
+    assert has_element?(
+             list,
+             "#group-schedule-dialog #group-session-#{slot.id}",
+             "Открыть занятие"
+           )
+
+    assert has_element?(list, "#group-schedule-dialog .personal-schedule-date", s.customer.name)
+
+    render_click(element(list, "#group-session-#{slot.id}"))
+    assert has_element?(list, "#group-sheet[data-return-focus='group-session-#{slot.id}']")
+    refute has_element?(list, "#group-sheet a[href*='series=']")
+    render_click(element(list, "#group-sheet [aria-label='Закрыть занятие']"))
+    assert has_element?(list, "#group-schedule-dialog #group-session-#{slot.id}")
+
+    render_click(element(list, "#group-session-#{slot.id}"))
+    visit_link = list |> element("#group-sheet a", "К записи") |> render_click()
+    {:ok, visit, _} = follow_redirect(visit_link, conn)
+
+    return_link =
+      "#visit-sheet [data-close-visit][href*='session=#{slot.id}'][href*='series_dialog=edit']"
+
+    assert has_element?(visit, return_link)
+    render_click(element(visit, "#visit-sheet .work-visit-tabs a", "История"))
+    assert has_element?(visit, return_link)
+    session_link = visit |> element(return_link, "Вернуться к занятию") |> render_click()
+    {:ok, session, _} = follow_redirect(session_link, conn)
+    render_click(element(session, "#group-sheet [aria-label='Закрыть занятие']"))
+    assert has_element?(session, "#group-schedule-dialog #group-session-#{slot.id}")
+
+    period = Date.beginning_of_week(s.day)
+    legacy = base <> "/personal-schedule?series=#{id}&day=#{s.day}&schedule=edit&source=#{id}"
+    {:ok, legacy_view, _} = live(conn, legacy)
+    assert has_element?(legacy_view, card)
+    refute has_element?(legacy_view, "#group-schedule-dialog")
+    render_patch(legacy_view, legacy)
+    assert_patch(legacy_view, base <> "/personal-schedule?day=#{period}")
+
+    admin = account("Schedule reader")
+    grant(s.owner, s.org, admin, :admin, [s.branch])
+
+    assert {:ok, :admin} =
+             Ritmica.Identity.update_role(
+               s.operator.id,
+               s.org.id,
+               :admin,
+               %{"edit_schedule" => false},
+               :any
+             )
+
+    {:ok, reader, _} =
+      live(staff_conn(admin, "personal-card-reader@example.test"), base <> "/personal-schedule")
+
+    refute has_element?(reader, "#personal-edit-#{id}")
+    render_click(element(reader, "#personal-dates-#{id}"))
+    assert has_element?(reader, "#personal-dates-dialog #group-session-#{slot.id}")
+    refute has_element?(reader, "#group-series-form")
   end
 
   defp public_choices(s, p) do

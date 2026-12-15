@@ -4,7 +4,7 @@ defmodule RitmicaWeb.GroupsLive do
   use Phoenix.LiveView, log: false
 
   import RitmicaWeb.AdminFields, only: [id: 1]
-  import __MODULE__.Workspace, only: [refresh: 1, parse_day: 1]
+  import __MODULE__.Workspace, only: [refresh: 1, parse_day: 1, local: 3]
 
   alias __MODULE__.{SeriesDates, SessionCard, TrainerReplacement, WeeklyList}
   alias Ritmica.Scheduling.Groups
@@ -92,6 +92,60 @@ defmodule RitmicaWeb.GroupsLive do
     if params["from"] == "journal" or not manager?(data.org), do: journal_path(data, params)
   end
 
+  defp session_close_path(%{kind: :personal} = data, params) do
+    query = %{"day" => data.day}
+
+    if params["series_dialog"] in ["edit", "dates"] do
+      action =
+        if params["series_dialog"] == "edit" && can_schedule?(data.org, :personal),
+          do: "edit",
+          else: "dates"
+
+      query = Map.merge(query, %{"schedule" => action, "source" => data.details.series.id})
+
+      schedule_path(
+        data,
+        if(action == "edit", do: Map.put(query, "show_dates", "1"), else: query)
+      )
+    else
+      schedule_path(data, query)
+    end
+  end
+
+  defp session_close_path(data, _) do
+    schedule_path(data, %{"series" => data.details.series.id, "day" => data.day})
+  end
+
+  attr(:data, :map, required: true)
+  attr(:source, :map, required: true)
+  attr(:dialog, :string, required: true)
+
+  defp personal_schedule_dates(assigns) do
+    ~H"""
+    <ul class="personal-schedule-dates" role="list" aria-label={gettext("Занятия серии")}>
+      <li :for={row <- @source.dates} class="personal-schedule-date">
+        <div>
+          <time datetime={DateTime.to_iso8601(row.session.starts_at)}>{local(row.session.starts_at, @data.branch, "%d.%m.%Y")}</time>
+          <small class="work-hint">{local(row.session.starts_at, @data.branch, "%H:%M")}–{local(row.session.ends_at, @data.branch, "%H:%M")}</small>
+        </div>
+        <div>
+          <span>{row.trainer}</span>
+          <small :if={row.session.room} class="work-hint">{row.session.room}</small>
+        </div>
+        <div>
+          <span :if={row[:guest]}>{row.guest.name}</span>
+          <span :if={!row[:guest] && !row.session.cancelled_at} class="personal-schedule-available">{gettext("Свободно")}</span>
+          <SaladUI.Badge.badge :if={row.session.cancelled_at} class="work-badge" data-status="cancelled">{gettext("Отменено")}</SaladUI.Badge.badge>
+        </div>
+        <.link id={"group-session-#{row.session.id}"} class="work-button work-outline"
+          patch={session_path_for(@data, row.session.id, %{"day" => @data.day, "series_dialog" => @dialog})}>
+          {gettext("Открыть занятие")}
+        </.link>
+      </li>
+    </ul>
+    """
+  end
+
   attr(:sheet, :boolean, required: true)
   attr(:session, :boolean, default: false)
   attr(:focus, :string, default: nil)
@@ -108,12 +162,18 @@ defmodule RitmicaWeb.GroupsLive do
     """
   end
 
-  defp focus_after_close(%{page: :create}), do: "group-create"
+  defp focus_after_close(%{page: :create}, _), do: "group-create"
 
-  defp focus_after_close(%{page: :session, details: details}),
+  defp focus_after_close(%{page: :session, kind: :personal} = data, params)
+       when not is_map_key(params, "series_dialog") and not is_map_key(params, "from") do
+    action = if can_schedule?(data.org, :personal), do: "edit", else: "dates"
+    "personal-#{action}-#{data.details.series.id}"
+  end
+
+  defp focus_after_close(%{page: :session, details: details}, _),
     do: "group-session-#{details.session.id}"
 
-  defp focus_after_close(_), do: nil
+  defp focus_after_close(_, _), do: nil
 
   defp schedule_title("copy", :personal), do: gettext("Скопировать персональное расписание")
   defp schedule_title("edit", :personal), do: gettext("Редактировать персональное расписание")
@@ -154,6 +214,11 @@ defmodule RitmicaWeb.GroupsLive do
 
   @impl true
   def handle_params(params, _, socket) do
+    legacy_series? =
+      socket.assigns.live_action == :personal_schedule && Map.has_key?(params, "series")
+
+    params = if legacy_series?, do: Map.take(params, ["org", "branch", "day"]), else: params
+
     socket =
       socket
       |> assign(
@@ -166,6 +231,17 @@ defmodule RitmicaWeb.GroupsLive do
       |> refresh()
 
     case socket.assigns.data do
+      %{kind: :personal} = data when legacy_series? ->
+        if connected?(socket) do
+          {:noreply,
+           push_patch(socket,
+             to: schedule_path(data, %{"day" => data.day}),
+             replace: true
+           )}
+        else
+          {:noreply, socket}
+        end
+
       %{page: :create} = data ->
         cond do
           can_schedule?(data.org, data.kind) ->
@@ -196,6 +272,9 @@ defmodule RitmicaWeb.GroupsLive do
       )
       when event in [:group_schedule_created, :group_schedule_updated] and
              action in ["1", "copy", "edit"] do
+    params =
+      if data.kind == :personal, do: %{"day" => day}, else: %{"series" => series, "day" => day}
+
     {:noreply,
      socket
      |> assign(
@@ -206,7 +285,7 @@ defmodule RitmicaWeb.GroupsLive do
          )
      )
      |> push_patch(
-       to: schedule_path(data, %{"series" => series, "day" => day}),
+       to: schedule_path(data, params),
        replace: true
      )}
   end

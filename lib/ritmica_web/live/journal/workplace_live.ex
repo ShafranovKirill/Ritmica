@@ -1249,6 +1249,8 @@ defmodule RitmicaWeb.WorkplaceLive do
     |> maybe_param("payment_status", assigns.filters[:payment_status])
     |> maybe_param("from_client", assigns.params["from_client"])
     |> maybe_param("from_group", assigns.params["from_group"])
+    |> maybe_param("from_personal", assigns.params["from_personal"])
+    |> maybe_param("series_dialog", assigns.params["series_dialog"])
     |> Map.merge(
       Map.take(
         assigns.params,
@@ -1290,7 +1292,13 @@ defmodule RitmicaWeb.WorkplaceLive do
              :personal
            ) do
       %{
-        path: GroupsLive.path(org.id, branch.id, %{"series" => details.series.id}, :personal),
+        path:
+          GroupsLive.path(
+            org.id,
+            branch.id,
+            %{"schedule" => "dates", "source" => details.series.id},
+            :personal
+          ),
         number: Enum.find_index(dates, &(&1.session.id == id)) + 1,
         count: length(dates)
       }
@@ -1327,12 +1335,15 @@ defmodule RitmicaWeb.WorkplaceLive do
         })
 
       "1" ->
+        personal? = params["from_personal"] == "1"
+        keys = if personal?, do: ["day", "series_dialog"], else: ["day"]
+
         GroupsLive.session_path(
           org.id,
           branch.id,
           id,
-          Map.take(context, ["day"]),
-          if(params["from_personal"] == "1", do: :personal, else: :group)
+          params |> Map.merge(context) |> Map.take(keys),
+          if(personal?, do: :personal, else: :group)
         )
     end
   end

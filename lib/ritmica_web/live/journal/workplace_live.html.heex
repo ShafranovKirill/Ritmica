@@ -541,8 +541,8 @@
       {RitmicaWeb.NetworkWorkspace.record_return(@organization, :customer_history, @params), gettext("К истории по телефону")},
       {RitmicaWeb.NetworkWorkspace.record_return(@organization, :records, @params), gettext("К записям организации")},
       {@conversion_return, gettext("Вернуться к конверсиям")},
-      {assigns[:personal_series] && @personal_series.path, if(assigns[:personal_series], do: gettext("Серия персональных занятий, %{number} из %{count}", number: @personal_series.number, count: @personal_series.count))},
       {@group_return, if(@params["from_personal"] == "1", do: gettext("Вернуться к занятию"), else: gettext("Вернуться к участникам"))},
+      {assigns[:personal_series] && @personal_series.path, if(assigns[:personal_series], do: gettext("Серия персональных занятий, %{number} из %{count}", number: @personal_series.number, count: @personal_series.count))},
       {@client_return, gettext("Вернуться к клиенту")}
     ])}
     history={@history}

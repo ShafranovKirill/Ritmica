@@ -364,6 +364,12 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
         if a[:action] == "edit", do: :group_schedule_updated, else: :group_schedule_created
 
       send(self(), {message, series, date, length(sessions)})
+
+      socket =
+        if a[:kind] == :personal && a[:action] == "edit",
+          do: push_event(socket, "admin:saved", %{id: "group-series-form"}),
+          else: socket
+
       {:noreply, assign(socket, error: nil, conflict_dates: [])}
     else
       reason -> {:noreply, show_error(socket, reason)}

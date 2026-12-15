@@ -50,8 +50,11 @@ export const groupSheet = {
     if (this.el.open) this.el.close();
     const focused = this.el.dataset.returnFocus;
     if (focused) requestAnimationFrame(() => {
-      const groupEditor = this.el.id === "group-schedule-dialog" || this.el.id === "group-delete-dialog";
+      const personalDates = this.el.id === "personal-dates-dialog";
+      const groupEditor = this.el.id === "group-schedule-dialog" || this.el.id === "group-delete-dialog" || personalDates;
+      if (groupEditor && focused.startsWith("personal-") && document.querySelector(".group-session-modal:modal")) return;
       const trigger = this.opener?.isConnected ? this.opener : document.getElementById(this.openerId || focused) ||
+        (personalDates ? document.getElementById(focused.replace(/^personal-dates-/, "personal-edit-")) : null) ||
         (this.el.id === "window-editor" ? document.getElementById("window-open") : null) ||
         (this.el.id === "group-schedule-dialog" || this.el.id === "window-editor" ? document.getElementById("journal-actions") : null) ||
         (groupEditor ? document.getElementById("group-create") || document.getElementById("group-title") : null);

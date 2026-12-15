@@ -116,23 +116,109 @@
   .group-list-row-actions .work-button { min-width: 2.75rem; min-height: 2.75rem; }
 }
 
+#personal-schedule-list { container-type: inline-size; }
+#personal-schedule-page { display: grid; gap: .65rem; }
 .personal-schedule-card {
   display: grid;
-  grid-template-columns: minmax(8rem, 1.25fr) minmax(7rem, 1fr) repeat(4, minmax(5rem, .8fr)) auto;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr) auto;
+  grid-template-areas: "service customer staff period actions";
   align-items: start;
   gap: .75rem 1rem;
-  padding: 1rem;
-  background: var(--background);
+  padding: .8rem 1rem;
+  font-size: .9rem;
 }
 .personal-schedule-card > div { min-width: 0; overflow-wrap: anywhere; }
-.personal-schedule-card :is(h2, p) { margin: .15rem 0 0; }
-.personal-schedule-card h2 { font-size: 1rem; }
-.personal-schedule-card small { display: block; }
-@media (max-width: 950px) {
-  .personal-schedule-card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .personal-schedule-card > :is(:first-child, .group-list-row-actions) { grid-column: 1 / -1; }
-  .personal-schedule-card .group-list-row-actions { justify-content: flex-start; }
-  .personal-payment-status[data-empty="true"] { display: none; }
+.personal-schedule-card h2 { margin: 0; font-size: 1rem; line-height: 1.35; }
+.personal-schedule-card .work-inline-link:hover { text-decoration: underline; }
+.personal-schedule-service { grid-area: service; }
+.personal-schedule-customer { grid-area: customer; }
+.personal-schedule-staff { grid-area: staff; }
+.personal-schedule-period { grid-area: period; }
+.personal-schedule-card > :is(.personal-schedule-service, .personal-schedule-customer, .personal-schedule-staff, .personal-schedule-period) {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: .18rem;
+}
+.personal-schedule-card .work-hint { font-size: .8rem; }
+.personal-schedule-actions { grid-area: actions; display: flex; justify-content: end; gap: .25rem; }
+.personal-schedule-actions .work-button { width: 2rem; min-height: 2rem; padding: 0; }
+.personal-schedule-icon-line, .personal-schedule-interval { display: flex; align-items: baseline; gap: .35rem; }
+.personal-schedule-interval { flex-wrap: wrap; column-gap: .55rem; }
+.personal-schedule-icon-line svg { flex: 0 0 auto; align-self: flex-start; margin-block-start: .17em; color: var(--muted); }
+.personal-schedule-available { color: var(--success); font-weight: 600; }
+.personal-payment-status { max-width: 100%; }
+.personal-payment-status[data-payment="paid"] { background: var(--success-surface); border-color: var(--success-border); color: var(--success); }
+.personal-payment-status:is([data-payment="partial"], [data-payment="pending"], [data-payment="unpaid"]) { background: var(--warning-surface); border-color: var(--warning-border); color: var(--warning); }
+.personal-schedule-create-icon { display: none; }
+
+@container (width > 50rem) {
+  .personal-schedule-card { align-items: center; }
+}
+@container (max-width: 50rem) {
+  .personal-schedule-card {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas: "service service actions" "customer staff period";
+  }
+  .personal-schedule-card > .personal-schedule-service { align-self: center; }
+}
+@container (max-width: 32rem) {
+  .personal-schedule-card {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "service actions" "customer staff" "period period";
+    gap: .65rem;
+    padding: .75rem;
+  }
+  .personal-schedule-card > .personal-schedule-period {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .16rem .6rem;
+  }
+  .personal-schedule-period > small { flex-basis: 100%; }
+}
+@media (pointer: coarse) {
+  .personal-schedule-actions .work-button { width: 2.75rem; min-height: 2.75rem; }
+}
+@container (max-width: 19rem) {
+  .personal-schedule-card { grid-template-areas: "service service" "customer staff" "period period" "actions actions"; }
+}
+
+.personal-schedule-dates {
+  container-type: inline-size;
+  display: grid;
+  gap: .45rem;
+  max-height: min(45dvh, 26rem);
+  margin: 0;
+  padding: .15rem;
+  overflow: auto;
+  list-style: none;
+}
+.personal-schedule-date {
+  display: grid;
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5rem;
+  padding: .6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+.personal-schedule-date > div { display: grid; justify-items: start; gap: .12rem; }
+.personal-schedule-date time { font-weight: 650; }
+.personal-schedule-date > a { justify-self: end; }
+@container (max-width: 30rem) {
+  .personal-schedule-date {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .personal-schedule-date > a { max-width: 100%; text-align: center; white-space: normal; }
+}
+
+@media (max-width: 480px) {
+  .personal-schedule-create { width: 2.75rem; min-height: 2.75rem; padding: 0; }
+  .personal-schedule-create-icon { display: inline-flex; }
+  .personal-schedule-create > span:not(.personal-schedule-create-icon) { display: none; }
 }
 
 @media (min-width:851px) {
