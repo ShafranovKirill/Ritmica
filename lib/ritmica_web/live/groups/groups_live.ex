@@ -6,7 +6,7 @@ defmodule RitmicaWeb.GroupsLive do
   import RitmicaWeb.AdminFields, only: [id: 1]
   import __MODULE__.Workspace, only: [refresh: 1, parse_day: 1, local: 3]
 
-  alias __MODULE__.{SeriesDates, SessionCard, TrainerReplacement, WeeklyList}
+  alias __MODULE__.{SeriesDates, SessionCard, TrainerReplacement, WeeklyList, Workspace}
   alias Ritmica.Permissions
   alias Ritmica.Scheduling.Groups
 
@@ -52,6 +52,44 @@ defmodule RitmicaWeb.GroupsLive do
   end
 
   def schedule_path(data, params \\ %{}), do: path(data.org.id, data.branch.id, params, data.kind)
+
+  def series_path(data, id, params \\ %{}) do
+    schedule_path(data, Map.merge(%{"day" => data.day, "series" => id}, params))
+  end
+
+  defp series_section_path(data, id, params, section) do
+    extras = Map.take(params, ["replace_session"])
+    series_path(data, id, Map.put(extras, "series_section", section))
+  end
+
+  defp series_sections(data, series, editor) do
+    [{"dates", gettext("Занятия")}] ++
+      if(editor && can_schedule?(data.org) && !series.details.protected?,
+        do: [{"settings", gettext("Расписание")}],
+        else: []
+      ) ++
+      if(editor, do: [{"add", gettext("Добавить даты")}], else: []) ++
+      if(editor && Enum.any?(series.details.dates, &Workspace.upcoming?(&1.session)),
+        do: [{"replace", gettext("Замена тренера")}],
+        else: []
+      )
+  end
+
+  defp series_section(params, sections) do
+    requested =
+      params["series_section"] ||
+        cond do
+          params["replace_session"] -> "replace"
+          params["schedule"] == "edit" -> "settings"
+          true -> "dates"
+        end
+
+    if List.keymember?(sections, requested, 0), do: requested, else: "dates"
+  end
+
+  defp series_trigger(data, id) do
+    if can_schedule?(data.org), do: "group-edit-#{id}", else: "group-dates-#{id}"
+  end
 
   def windows_path(data) do
     params = %{"mode" => "windows", "window" => "1", "kind" => "group", "day" => data.day}
@@ -120,8 +158,13 @@ defmodule RitmicaWeb.GroupsLive do
     end
   end
 
-  defp session_close_path(data, _) do
-    schedule_path(data, %{"series" => data.details.series.id, "day" => data.day})
+  defp session_close_path(data, params) do
+    focus =
+      if params["series_dialog"] == "group",
+        do: %{"focus_session" => data.details.session.id},
+        else: %{}
+
+    series_path(data, data.details.series.id, focus)
   end
 
   attr(:data, :map, required: true)
@@ -275,6 +318,16 @@ defmodule RitmicaWeb.GroupsLive do
 
   @impl true
   def handle_info(
+        {:group_schedule_updated, series, _day, _count},
+        %{assigns: %{data: %{group_series: %{details: %{series: %{id: series}}}} = data}} = socket
+      ) do
+    {:noreply,
+     socket
+     |> assign(next_notice: gettext("Расписание обновлено."))
+     |> push_patch(to: series_path(data, series), replace: true)}
+  end
+
+  def handle_info(
         {event, series, day, _count},
         %{assigns: %{data: %{page: :list} = data, params: %{"schedule" => action}}} = socket
       )
@@ -315,7 +368,7 @@ defmodule RitmicaWeb.GroupsLive do
      socket
      |> assign(next_notice: notice)
      |> push_patch(
-       to: path(data.org.id, data.branch.id, %{"series" => series, "day" => data.day}),
+       to: series_path(data, series),
        replace: true
      )}
   end

@@ -136,6 +136,11 @@ defmodule Ritmica.GroupsWorkplaceTest do
       series(s, trainer, [moment(s, ~T[10:00:00]), moment(s, ~T[10:00:00], Date.add(s.day, 7))])
 
     assert {:ok, view, _} = live(conn, "#{groups}?series=#{series.id}&day=#{s.day}")
+    assert has_element?(view, "#weekly-group-rows")
+    assert has_element?(view, "#group-schedule-dialog .group-series-table")
+    refute has_element?(view, "#group-series-#{series.id} td:first-child a")
+    render_click(element(view, "#group-series-tab-add"))
+    assert assert_patch(view) =~ "series_section=add"
     assert has_element?(view, "a[href*='group_series=#{series.id}']", "Добавить даты в окнах")
 
     assert {:ok, [_]} =
@@ -155,6 +160,9 @@ defmodule Ritmica.GroupsWorkplaceTest do
 
     assert length(Repo.all(Ritmica.Scheduling.Session)) == 3
 
+    render_click(element(view, "#group-series-tab-replace"))
+    assert assert_patch(view) =~ "series_section=replace"
+
     assert view
            |> form("#group-replacement", %{
              "session" => to_string(first.id),
@@ -167,6 +175,8 @@ defmodule Ritmica.GroupsWorkplaceTest do
     assert Repo.reload!(first).performer_id == substitute.id
     assert Repo.reload!(second).performer_id == trainer.id
 
+    render_click(element(view, "#group-series-tab-dates"))
+    assert assert_patch(view) =~ "series_section=dates"
     assert render_click(element(view, "#group-session-#{first.id}")) =~ "Занято 0 / 2"
     card_path = assert_patch(view)
     assert card_path =~ "session=#{first.id}"

@@ -25,21 +25,12 @@
         <dt :if={details.series.comment}>{gettext("Комментарий")}</dt>
         <dd :if={details.series.comment}>{details.series.comment}</dd>
         <dt>{if @data.kind == :personal, do: gettext("Персональное расписание"), else: gettext("Групповое занятие")}</dt>
-        <dd>
-          <.link
-            :if={@data.kind == :group && manager?(@data.org)}
-            class="work-inline-link"
-            patch={
-              GroupsLive.schedule_path(@data, %{
-                "series" => details.series.id,
-                "day" => @data.day
-              })
-            }
-          >
-            {details.series.name}
-          </.link><span :if={@data.kind == :personal || !manager?(@data.org)}>{details.series.name}</span>
-        </dd>
+        <dd>{details.series.name}</dd>
       </dl>
+      <.link :if={@data.kind == :group && manager?(@data.org)} class="work-button work-outline"
+        patch={GroupsLive.series_path(@data, details.series.id)}>
+        {gettext("Занятия серии")}
+      </.link>
       <RitmicaWeb.Disclosure.section id="group-session-edit-schedule"
         :if={@data.kind == :group && (GroupsLive.pro_schedule?(@data.org) || (RitmicaWeb.JournalPaths.windows_enabled?() && @params["mode"] == "windows")) &&
           manager?(@data.org) && !session.cancelled_at && Ritmica.Permissions.available?(@data.org,:edit_groups)}>

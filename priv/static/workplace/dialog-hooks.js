@@ -27,7 +27,9 @@ export const groupSheet = {
     if (this.el.id === "window-editor" && document.activeElement !== document.body &&
         !this.el.contains(document.activeElement)) this.opener = document.activeElement;
     this.showModal();
-    this.el.querySelector("[data-group-close]")?.focus();
+    const target = document.getElementById(this.el.dataset.initialFocus);
+    if (target && this.el.contains(target)) target.focus();
+    else this.el.querySelector("[data-group-close]")?.focus();
     this.cancel = (event) => {
       event.preventDefault();
       this.el.querySelector("[data-group-close]")?.click();
@@ -52,7 +54,7 @@ export const groupSheet = {
     if (focused) requestAnimationFrame(() => {
       const personalDates = this.el.id === "personal-dates-dialog";
       const groupEditor = this.el.id === "group-schedule-dialog" || this.el.id === "group-delete-dialog" || personalDates;
-      if (groupEditor && focused.startsWith("personal-") && document.querySelector(".group-session-modal:modal")) return;
+      if (groupEditor && /^(personal-|group-(edit|dates)-)/.test(focused) && document.querySelector(".group-session-modal:modal")) return;
       const trigger = this.opener?.isConnected ? this.opener : document.getElementById(this.openerId || focused) ||
         (this.el.dataset.returnFocusFallback ? document.getElementById(this.el.dataset.returnFocusFallback) : null) ||
         (personalDates ? document.getElementById(focused.replace(/^personal-dates-/, "personal-edit-")) : null) ||

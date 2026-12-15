@@ -6,7 +6,7 @@ defmodule RitmicaWeb.GroupsLive.TrainerReplacement do
   import RitmicaWeb.AdminFields, only: [field: 1, options: 1, id: 1]
 
   import RitmicaWeb.GroupsLive.Workspace,
-    only: [refresh: 1, trainers: 2, upcoming?: 1, local: 2, error_text: 2]
+    only: [refresh_series_editor: 1, trainers: 2, upcoming?: 1, local: 2, error_text: 2]
 
   alias Ritmica.Scheduling.{Calendar, Groups}
 
@@ -15,7 +15,7 @@ defmodule RitmicaWeb.GroupsLive.TrainerReplacement do
 
   @impl true
   def handle_event(event, params, socket) do
-    socket = refresh(socket)
+    socket = refresh_series_editor(socket)
 
     if socket.assigns.data,
       do: {:noreply, command(event, params, socket)},
@@ -85,7 +85,11 @@ defmodule RitmicaWeb.GroupsLive.TrainerReplacement do
          ) do
       {:ok, _} ->
         send(self(), {:group_trainer_replaced, socket.assigns.revision})
-        assign(refresh(socket), replacement: nil, notice: gettext("Тренер заменён."))
+
+        assign(refresh_series_editor(socket),
+          replacement: nil,
+          notice: gettext("Тренер заменён.")
+        )
 
       {:error, reason} ->
         assign(socket, replacement: nil, notice: error_text(reason, data.branch))

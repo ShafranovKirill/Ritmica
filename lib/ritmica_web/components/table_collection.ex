@@ -26,9 +26,22 @@ defmodule RitmicaWeb.TableCollection do
   @impl true
   def update(assigns, socket) do
     reset? = socket.assigns[:rows] != assigns.rows
+
+    requested =
+      cond do
+        is_nil(socket.assigns[:page]) -> initial_page(assigns.rows, assigns[:reveal_row])
+        reset? -> 1
+        true -> socket.assigns.page
+      end
+
     socket = socket |> assign(assigns) |> assign_new(:sort, fn -> "" end)
-    {:ok, page(socket, if(reset?, do: 1, else: socket.assigns.page))}
+    {:ok, page(socket, requested)}
   end
+
+  defp initial_page(rows, find) when is_function(find, 1),
+    do: div(Enum.find_index(rows, find) || 0, @size) + 1
+
+  defp initial_page(_, _), do: 1
 
   @impl true
   def handle_event("sort", %{"sort" => sort}, socket) do

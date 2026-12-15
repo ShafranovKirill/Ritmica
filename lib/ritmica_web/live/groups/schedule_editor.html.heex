@@ -6,7 +6,7 @@
       else: gettext("Назначьте групповую услугу тренеру в этом филиале, чтобы создать расписание.")}
   </p>
   <form :if={@catalog && @catalog.services != []} id="group-series-form" phx-change="input" phx-submit="save" phx-target={@myself}
-    data-admin-editor={if @kind == :personal && @action == "edit", do: ""} class="admin-stack">
+    data-admin-editor={if @action == "edit", do: ""} class="admin-stack">
     <SaladUI.Card.card class="work-card admin-card admin-stack">
       <div class="group-schedule-service-setup">
         <.field id="group-schedule-category" type="select" name="category" label={gettext("Категория")}

@@ -1,11 +1,12 @@
 <div class="admin-stack">
-  <p class="work-hint">{@data.details.service}</p>
-  <p :if={@data.details.series.comment} class="work-hint">{@data.details.series.comment}</p>
-  <SaladUI.Card.card class="work-card admin-card admin-stack">
+  <p :if={@details.service != @details.series.name} class="work-hint">{@details.service}</p>
+  <p :if={@details.series.comment} class="work-hint">{@details.series.comment}</p>
+  <SaladUI.Card.card class="work-card admin-card group-series-date-card">
     <h2>{gettext("Даты занятий")}</h2>
-    <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="series-date-rows" rows={@data.details.dates}
+    <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="series-date-rows" rows={@details.dates}
+      reveal_row={if @focus_session, do: &(&1.session.id == @focus_session)}
       orders={[{"date", gettext("По дате"), &DateTime.to_unix(&1.session.starts_at)}, {"trainer", gettext("По тренеру"), &String.downcase(&1.trainer || "")}]}>
-      <RitmicaWeb.DataTable.table class="work-table group-table">
+      <RitmicaWeb.DataTable.table class="work-table group-table group-series-table">
         <SaladUI.Table.table_header>
           <SaladUI.Table.table_row>
             <SaladUI.Table.table_head>{gettext("Дата и время")}</SaladUI.Table.table_head>
@@ -18,7 +19,8 @@
         <SaladUI.Table.table_body>
           <SaladUI.Table.table_row :for={row <- page_rows}>
             <SaladUI.Table.table_cell data-label={gettext("Дата и время")}>
-              {local(row.session.starts_at, @data.branch)}
+              <time datetime={DateTime.to_iso8601(row.session.starts_at)}>{local(row.session.starts_at, @data.branch, "%d.%m.%Y")}</time>
+              <small class="work-hint">{local(row.session.starts_at, @data.branch, "%H:%M")}–{local(row.session.ends_at, @data.branch, "%H:%M")}</small>
               <span :if={row.session.room} class="work-hint"> · {row.session.room}</span>
             </SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Тренер")}><RitmicaWeb.TableLinks.entity kind={:staff} org={@data.org} branch={@data.branch.id} id={row.session.performer_id} label={row.trainer} /></SaladUI.Table.table_cell>
@@ -26,7 +28,7 @@
               <.link :if={row[:guest]} navigate={RitmicaWeb.JournalPaths.visit_path(@data.org.id, row.guest.id, %{"from_group" => "1", "from_personal" => "1"})}
                 class="work-inline-link">{row.guest.name}</.link>
               <span :if={@data.kind == :personal && !row[:guest]}>{gettext("Свободно")}</span>
-              <span :if={@data.kind == :group}>{row.session.capacity}</span>
+              <span :if={@data.kind == :group}>{gettext("%{seats} из %{capacity}", seats: row.seats, capacity: row.session.capacity)}</span>
             </SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Статус")}>
               {if row.session.cancelled_at, do: gettext("Отменено"), else: gettext("По расписанию")}
@@ -37,7 +39,8 @@
                 class="work-inline-link"
                 patch={
                   GroupsLive.session_path_for(@data, row.session.id, %{
-                    "day" => @data.day
+                    "day" => @data.day,
+                    "series_dialog" => "group"
                   })
                 }
               >

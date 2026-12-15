@@ -56,23 +56,12 @@
             <SaladUI.Table.table_head>{gettext("Тренер")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Дата на неделе")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Всего дат")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head>{gettext("Действия")}</SaladUI.Table.table_head>
           </SaladUI.Table.table_row>
         </SaladUI.Table.table_header>
         <SaladUI.Table.table_body>
           <SaladUI.Table.table_row :for={row <- page_rows} id={"group-series-#{row.series.id}"}>
-            <SaladUI.Table.table_cell data-label={gettext("Название")}>
-              <.link
-                class="work-inline-link"
-                patch={
-                  GroupsLive.path(@data.org.id, @data.branch.id, %{
-                    "series" => row.series.id,
-                    "day" => @data.day
-                  })
-                }
-              >
-                {row.series.name}
-              </.link>
-            </SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Название")}>{row.series.name}</SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Тренер")}><RitmicaWeb.TableLinks.entity kind={:staff} org={@data.org} branch={@data.branch.id} id={row.session.performer_id} label={row.trainer} /></SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Дата на неделе")}>
               {local(row.session.starts_at, @data.branch)}
@@ -83,6 +72,13 @@
               </.link>
             </SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Всего дат")}>{row.count}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Действия")}>
+              <.link id={"group-dates-#{row.series.id}"}
+                patch={GroupsLive.series_path(@data, row.series.id)}
+                title={gettext("Открыть занятия")} aria-label={gettext("Открыть занятия")} class="work-button work-outline">
+                <RitmicaWeb.JournalComponents.journal_icon name="calendar-days" />
+              </.link>
+            </SaladUI.Table.table_cell>
           </SaladUI.Table.table_row>
         </SaladUI.Table.table_body>
       </RitmicaWeb.DataTable.table>

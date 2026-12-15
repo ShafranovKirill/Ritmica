@@ -33,6 +33,21 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
       assign(socket, data: nil, notice: gettext("Не удалось загрузить занятия."))
   end
 
+  def refresh_series_editor(socket) do
+    socket = refresh(socket)
+
+    case socket.assigns.data do
+      %{page: :create} -> socket
+      data -> assign(socket, data: series_editor(data))
+    end
+  end
+
+  def series_editor(%{group_series: %{details: details, catalog: catalog}} = data)
+      when is_map(catalog),
+      do: data |> Map.merge(catalog) |> Map.merge(%{page: :series, details: details})
+
+  def series_editor(_), do: nil
+
   defp load(actor, params, kind) do
     org_id = id(params["org"])
     branch_id = id(params["branch"])
@@ -93,19 +108,9 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
     end
   end
 
-  defp load_page(actor, %{org: org, branch: branch} = data, params) do
+  defp load_page(actor, %{org: org} = data, params) do
     if GroupsLive.manager?(org) do
       case params do
-        %{"series" => raw} when data.kind == :group ->
-          with series when is_integer(series) <- id(raw),
-               {:ok, details} <- Groups.series(actor, org.id, branch.id, series, data.kind),
-               {:ok, lists} <- catalog(actor, data) do
-            {:ok, Map.merge(data, Map.merge(lists, %{page: :series, details: details}))}
-          else
-            nil -> {:error, :not_found}
-            error -> error
-          end
-
         %{"create" => "1"} ->
           if data.kind == :group or GroupsLive.can_create_schedule?(org, :personal) do
             with {:ok, lists} <- catalog(actor, data),
@@ -115,27 +120,58 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
           end
 
         _ ->
-          if GroupsLive.pro_schedule?(org) do
-            with {:ok, schedules} <-
-                   Groups.schedules(
-                     actor,
-                     org.id,
-                     branch.id,
-                     params["schedule_filters"],
-                     data.kind
-                   ) do
-              source = schedule_source(actor, org, branch, params, data.kind)
+          raw = group_series_param(data, params)
 
-              {:ok,
-               Map.merge(data, %{page: :list, schedules: schedules, schedule_source: source})}
-            end
-          else
-            with {:ok, rows} <- Groups.list(actor, org.id, branch.id, data.day),
-                 do: {:ok, Map.merge(data, %{page: :list, rows: rows})}
+          with {:ok, list} <- load_list(actor, data, params, raw),
+               {:ok, series} <- group_series(actor, data, raw) do
+            {:ok, Map.put(list, :group_series, series)}
           end
       end
     else
       {:error, :forbidden}
+    end
+  end
+
+  defp load_list(actor, %{org: org, branch: branch} = data, params, group_series) do
+    if GroupsLive.pro_schedule?(org) do
+      with {:ok, schedules} <-
+             Groups.schedules(actor, org.id, branch.id, params["schedule_filters"], data.kind) do
+        source =
+          if is_nil(group_series), do: schedule_source(actor, org, branch, params, data.kind)
+
+        {:ok, Map.merge(data, %{page: :list, schedules: schedules, schedule_source: source})}
+      end
+    else
+      with {:ok, rows} <- Groups.list(actor, org.id, branch.id, data.day),
+           do: {:ok, Map.merge(data, %{page: :list, rows: rows})}
+    end
+  end
+
+  defp group_series_param(%{kind: :group}, %{"series" => raw}), do: raw
+
+  defp group_series_param(%{kind: :group, org: org}, %{"schedule" => "edit", "source" => raw}) do
+    if GroupsLive.pro_schedule?(org), do: raw
+  end
+
+  defp group_series_param(_, _), do: nil
+
+  defp group_series(_, _, nil), do: {:ok, nil}
+
+  defp group_series(actor, %{org: org, branch: branch} = data, raw) do
+    with series when is_integer(series) <- id(raw),
+         {:ok, details} <- Groups.series(actor, org.id, branch.id, series, :group) do
+      tools =
+        if Ritmica.Scheduling.Windows.can_place_groups?(org) do
+          case catalog(actor, data) do
+            {:ok, result} -> result
+            _ -> nil
+          end
+        end
+
+      {:ok, %{details: details, catalog: tools}}
+    else
+      nil -> {:error, :not_found}
+      error -> error
     end
   end
 
