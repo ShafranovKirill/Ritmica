@@ -16,7 +16,9 @@ defmodule RitmicaWeb.SidebarStaff do
   @empty_interval %{"from" => "", "to" => ""}
 
   @impl true
-  def mount(socket), do: {:ok, assign(socket, person: nil, notice: nil, error: nil, plan: nil)}
+  def mount(socket) do
+    {:ok, assign(socket, person: nil, notice: nil, error: nil, plan: nil, plan_rules: %{})}
+  end
 
   @impl true
   def update(assigns, socket) do
@@ -36,10 +38,14 @@ defmodule RitmicaWeb.SidebarStaff do
       if socket.assigns.person &&
            (socket.assigns[:access] != assigns[:access] ||
               socket.assigns.branch.id != assigns.branch.id ||
-              Enum.all?(people, &(&1.id != socket.assigns.person.id))) do
+              Enum.all?(people, &(&1.id != socket.assigns.person.id)) ||
+              Enum.any?(Map.keys(socket.assigns.plan_rules), fn id ->
+                Enum.all?(people, &(&1.id != id))
+              end)) do
         assign(socket,
           person: nil,
           plan: nil,
+          plan_rules: %{},
           rules: [],
           shifts: [],
           breaks: [],
@@ -69,6 +75,8 @@ defmodule RitmicaWeb.SidebarStaff do
         working={@working} shifts={@shifts} breaks={@breaks} slots={@slots} range={@range}
         occupied={@occupied} windows={@windows} branch={@branch} access={@access} online={@online}
         error={@error} plan={@plan} preview={if @plan, do: plan_preview(assigns)}
+        plan_people={if @plan, do: plan_people(assigns), else: []}
+        plan_available_people={if @plan, do: @people, else: []}
         min_date={if @plan, do: local_today(@branch)} />
 
     </div>
@@ -199,6 +207,7 @@ defmodule RitmicaWeb.SidebarStaff do
          person: person,
          mode: mode,
          plan: plan,
+         plan_rules: if(plan, do: %{pid => rules}, else: %{}),
          plan_excluded: MapSet.new(),
          selected_day: day,
          trigger:
@@ -238,7 +247,29 @@ defmodule RitmicaWeb.SidebarStaff do
     end
   end
 
-  def handle_event("close", _, socket), do: {:noreply, assign(socket, person: nil, plan: nil)}
+  def handle_event("close", _, socket) do
+    {:noreply, assign(socket, person: nil, plan: nil, plan_rules: %{})}
+  end
+
+  def handle_event("plan_person", %{"id" => id}, %{assigns: %{plan: plan}} = socket)
+      when is_map(plan) do
+    a = socket.assigns
+
+    with %{id: pid} <- Enum.find(a.people, &(to_string(&1.id) == id)),
+         {:ok, rules} <- toggle_plan_person(a, pid) do
+      {:noreply,
+       socket
+       |> assign(
+         plan_rules: rules,
+         plan: Map.put(plan, "replace", "false"),
+         working: plan_working_days(a.branch, rules, a.month),
+         error: nil
+       )
+       |> refresh_plan_impact(nil)}
+    else
+      _ -> {:noreply, assign(socket, error: gettext("Нет доступа к графику"))}
+    end
+  end
 
   def handle_event("month", %{"by" => by}, %{assigns: %{plan: plan, person: person}} = socket)
       when by in ["-12", "-1", "1", "12"] and is_map(plan) and not is_nil(person) do
@@ -401,11 +432,16 @@ defmodule RitmicaWeb.SidebarStaff do
          {:ok, day} <- save(a, pid) do
       if a[:on_saved] do
         send(self(), a.on_saved)
-        {:noreply, assign(socket, person: nil, plan: nil, notice: gettext("Сохранено."))}
+
+        {:noreply,
+         assign(socket, person: nil, plan: nil, plan_rules: %{}, notice: gettext("Сохранено."))}
       else
         {:noreply, push_navigate(socket, to: staff_path(a.journal, pid, day, "week"))}
       end
     else
+      {:error, {:performer_plan, performer, day, reason}} ->
+        {:noreply, assign(socket, error: plan_person_error(a.people, performer, day, reason))}
+
       {:error, :workday_conflict} ->
         {:noreply,
          assign(socket,
@@ -440,22 +476,11 @@ defmodule RitmicaWeb.SidebarStaff do
 
   def handle_event(_, _, socket), do: {:noreply, socket}
 
-  defp save(%{plan: plan} = a, pid) when is_map(plan) do
+  defp save(%{plan: plan} = a, _pid) when is_map(plan) do
     with {:ok, dates} <- template_dates(a),
          [{first, _} | _] = changes <- included_dates(dates, a),
          {:ok, shifts, breaks} <- plan_intervals(a, changes),
-         {:ok, _} <-
-           Scheduling.apply_workday_plan(
-             a.actor,
-             a.org,
-             a.branch.id,
-             pid,
-             changes,
-             shifts,
-             breaks,
-             expected_rules: a.rules,
-             replace: plan["replace"] == "true" || single_day_edit?(a, changes)
-           ) do
+         {:ok, _} <- apply_plan(a, changes, shifts, breaks) do
       {:ok, first}
     else
       [] -> {:error, :invalid_workdays}
@@ -501,6 +526,66 @@ defmodule RitmicaWeb.SidebarStaff do
              breaks
            ),
          do: {:ok, Enum.min(days, Date)}
+  end
+
+  defp apply_plan(a, changes, shifts, breaks) do
+    replace? = a.plan["replace"] == "true" || single_day_edit?(a, changes)
+    original = a.person.id
+
+    case Map.to_list(a.plan_rules) do
+      [] ->
+        {:error, :invalid_workdays}
+
+      [{^original, expected_rules}] ->
+        Scheduling.apply_workday_plan(
+          a.actor,
+          a.org,
+          a.branch.id,
+          original,
+          changes,
+          shifts,
+          breaks,
+          expected_rules: expected_rules,
+          replace: replace?
+        )
+
+      _ ->
+        Scheduling.apply_workday_plans(
+          a.actor,
+          a.org,
+          a.branch.id,
+          a.plan_rules,
+          changes,
+          shifts,
+          breaks,
+          replace: replace?
+        )
+    end
+  end
+
+  defp plan_person_error(people, performer, day, reason) do
+    person = Enum.find(people, &(&1.id == performer))
+    name = if person, do: person.name, else: gettext("Сотрудник")
+
+    case {reason, day} do
+      {:workday_conflict, %Date{}} ->
+        gettext("%{name}, %{day} — график изменился или выбранное время занято.",
+          name: name,
+          day: Elixir.Calendar.strftime(day, "%d.%m.%Y")
+        )
+
+      {:workday_replace_required, %Date{}} ->
+        gettext("%{name}, %{day} — подтвердите замену существующего графика.",
+          name: name,
+          day: Elixir.Calendar.strftime(day, "%d.%m.%Y")
+        )
+
+      {:past_workday, %Date{}} ->
+        gettext("Прошедшие даты доступны только для просмотра.")
+
+      _ ->
+        gettext("%{name} — не удалось сохранить график. Проверьте права доступа.", name: name)
+    end
   end
 
   defp update_form(%{assigns: %{plan: plan}} = socket, params) when is_map(plan) do
@@ -557,10 +642,35 @@ defmodule RitmicaWeb.SidebarStaff do
     available? =
       !a.plan || not Date.before?(month, Date.beginning_of_month(local_today(a.branch)))
 
-    if month.year in 1900..9998 && available?,
-      do:
-        {:noreply, assign(socket, month: month, working: working_days(a.branch, a.rules, month))},
-      else: {:noreply, socket}
+    if month.year in 1900..9998 && available? do
+      working =
+        if a.plan,
+          do: plan_working_days(a.branch, a.plan_rules, month),
+          else: working_days(a.branch, a.rules, month)
+
+      {:noreply, assign(socket, month: month, working: working)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  defp toggle_plan_person(a, performer) do
+    if Map.has_key?(a.plan_rules, performer) do
+      {:ok, Map.delete(a.plan_rules, performer)}
+    else
+      with {:ok, rules} <- Scheduling.list_rules(a.actor, a.org, a.branch.id, performer) do
+        expected = if performer == a.person.id, do: a.rules, else: rules
+        {:ok, Map.put(a.plan_rules, performer, expected)}
+      end
+    end
+  end
+
+  defp plan_people(a), do: Enum.filter(a.people, &Map.has_key?(a.plan_rules, &1.id))
+
+  defp plan_working_days(branch, rules, month) do
+    Enum.reduce(rules, MapSet.new(), fn {_performer, rules}, acc ->
+      MapSet.union(acc, working_days(branch, rules, month))
+    end)
   end
 
   defp toggle_plan_date(socket, date) do
@@ -583,19 +693,41 @@ defmodule RitmicaWeb.SidebarStaff do
     dates = plan_date_set(a)
 
     if dates != previous_dates do
-      case Ritmica.Scheduling.Windows.schedule_impact(
-             a.actor,
-             a.org,
-             a.branch.id,
-             a.person.id,
-             dates
-           ) do
-        {:ok, {windows, occupied}} -> assign(socket, windows: windows, occupied: occupied)
-        _ -> assign(socket, error: gettext("Нет доступа к графику"))
+      case plan_impact(a, dates) do
+        {:ok, {windows, occupied}} ->
+          assign(socket, windows: windows, occupied: occupied)
+
+        _ ->
+          assign(socket, windows: [], occupied: [], error: gettext("Нет доступа к графику"))
       end
     else
       socket
     end
+  end
+
+  defp plan_impact(a, dates) do
+    people = plan_people(a)
+
+    Enum.reduce_while(people, {:ok, {[], []}}, fn person, {:ok, {windows, occupied}} ->
+      case Ritmica.Scheduling.Windows.schedule_impact(
+             a.actor,
+             a.org,
+             a.branch.id,
+             person.id,
+             dates
+           ) do
+        {:ok, {person_windows, person_occupied}} ->
+          name = if length(people) > 1, do: person.name
+
+          {:cont,
+           {:ok,
+            {windows ++ Enum.map(person_windows, &Map.put(&1, :person_name, name)),
+             occupied ++ Enum.map(person_occupied, &Map.put(&1, :person_name, name))}}}
+
+        error ->
+          {:halt, error}
+      end
+    end)
   end
 
   defp plan_date_set(assigns) do
@@ -635,7 +767,9 @@ defmodule RitmicaWeb.SidebarStaff do
   defp included_dates(dates, assigns),
     do: Enum.reject(dates, &MapSet.member?(assigns.plan_excluded, elem(&1, 0)))
 
-  defp single_day_edit?(%{mode: :edit, selected_day: day}, [{day, _}]), do: true
+  defp single_day_edit?(%{mode: :edit, selected_day: day, person: %{id: pid}} = a, [{day, _}]),
+    do: Map.keys(a.plan_rules) == [pid]
+
   defp single_day_edit?(_, _), do: false
 
   defp plan_intervals(assigns, changes) do
@@ -661,8 +795,10 @@ defmodule RitmicaWeb.SidebarStaff do
           working?: Enum.any?(included, &match?({_, :working}, &1)),
           replace?:
             not single_day_edit?(assigns, included) and
-              Enum.any?(included, fn {date, _} ->
-                Scheduling.planned_workday?(assigns.branch, assigns.rules, date)
+              Enum.any?(assigns.plan_rules, fn {_performer, rules} ->
+                Enum.any?(included, fn {date, _} ->
+                  Scheduling.planned_workday?(assigns.branch, rules, date)
+                end)
               end),
           dates: dates
         }

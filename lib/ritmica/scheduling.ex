@@ -110,21 +110,65 @@ defmodule Ritmica.Scheduling do
         expected_rules: expected_rules,
         replace: replace?
       ) do
-    with true <- valid_plan?(changes),
-         :ok <- validate_working_hours(plan_operation(changes), shifts, breaks) do
-      manage_workdays(actor, org, branch, performer, fn branch, rules ->
-        days = Enum.map(changes, &elem(&1, 0))
+    case apply_workday_plans(
+           actor,
+           org,
+           branch,
+           %{performer => expected_rules},
+           changes,
+           shifts,
+           breaks,
+           replace: replace?
+         ) do
+      {:error, {:performer_plan, _performer, _date, reason}} -> {:error, reason}
+      result -> result
+    end
+  end
 
-        with :ok <- validate_plan_dates(branch, days),
-             :ok <- check_workday_plan(branch, rules, expected_rules, days, replace?),
-             {:ok, _} <-
-               replace_planned_days(actor, branch, performer, rules, changes, shifts, breaks),
-             true <- bookings_fit?(branch, performer, rules, days) do
-          {:ok, :saved}
-        else
-          false -> {:error, :workday_conflict}
-          error -> error
-        end
+  def apply_workday_plans(actor, org, branch, expected_by_performer, changes, shifts, breaks,
+        replace: replace?
+      ) do
+    with true <- valid_plan?(changes),
+         true <- map_size(expected_by_performer) > 0,
+         :ok <- validate_working_hours(plan_operation(changes), shifts, breaks) do
+      days = Enum.map(changes, &elem(&1, 0))
+
+      Repo.transact(fn ->
+        expected_by_performer
+        |> Enum.sort_by(&elem(&1, 0))
+        |> run_workday_changes(fn {performer, expected_rules} ->
+          result =
+            manage_workdays(actor, org, branch, performer, fn branch, rules ->
+              with :ok <- validate_plan_dates(branch, days),
+                   :ok <- check_workday_plan(branch, rules, expected_rules, days, replace?),
+                   {:ok, _} <-
+                     replace_planned_days(
+                       actor,
+                       branch,
+                       performer,
+                       rules,
+                       changes,
+                       shifts,
+                       breaks
+                     ) do
+                case booking_conflict_day(branch, performer, rules, days) do
+                  nil -> {:ok, :saved}
+                  day -> {:error, {:workday_conflict, day}}
+                end
+              end
+            end)
+
+          case result do
+            {:error, {reason, %Date{} = day}} ->
+              {:error, {:performer_plan, performer, day, reason}}
+
+            {:error, reason} ->
+              {:error, {:performer_plan, performer, nil, reason}}
+
+            success ->
+              success
+          end
+        end)
       end)
     else
       false -> {:error, :invalid_workdays}
@@ -229,28 +273,38 @@ defmodule Ritmica.Scheduling do
 
   defp validate_plan_dates(branch, days) do
     today = Calendar.local_date(DateTime.utc_now(), branch)
-    if Enum.any?(days, &Date.before?(&1, today)), do: {:error, :past_workday}, else: :ok
+
+    case Enum.find(days, &Date.before?(&1, today)) do
+      nil -> :ok
+      day -> {:error, {:past_workday, day}}
+    end
   end
 
   defp check_workday_plan(branch, rules, expected, days, replace?) do
-    selected = MapSet.new(days)
-    dated_at_selection = fn rules -> Enum.filter(rules, &MapSet.member?(selected, &1.day)) end
+    dated = fn rules, day -> Enum.filter(rules, &(&1.day == day)) end
 
-    unchanged? =
-      dated_at_selection.(rules) == dated_at_selection.(expected) and
+    changed? = fn day ->
+      Calendar.effective_rules(rules, day) != Calendar.effective_rules(expected, day)
+    end
+
+    changed_selected_day =
+      Enum.find(days, &(dated.(rules, &1) != dated.(expected, &1) or changed?.(&1)))
+
+    changed_day =
+      changed_selected_day ||
         days
-        |> Enum.flat_map(&[Date.add(&1, -1), &1, Date.add(&1, 1)])
+        |> Enum.flat_map(&[Date.add(&1, -1), Date.add(&1, 1)])
         |> Enum.uniq()
-        |> Enum.all?(
-          &(Calendar.effective_rules(rules, &1) == Calendar.effective_rules(expected, &1))
-        )
+        |> Enum.find(changed?)
+
+    existing_day = if !replace?, do: Enum.find(days, &planned_workday?(branch, rules, &1))
 
     cond do
-      not unchanged? ->
-        {:error, :workday_conflict}
+      changed_day ->
+        {:error, {:workday_conflict, changed_day}}
 
-      not replace? and Enum.any?(days, &planned_workday?(branch, rules, &1)) ->
-        {:error, :workday_replace_required}
+      existing_day ->
+        {:error, {:workday_replace_required, existing_day}}
 
       true ->
         :ok
@@ -296,6 +350,10 @@ defmodule Ritmica.Scheduling do
   end
 
   defp bookings_fit?(branch, performer, old, days) do
+    is_nil(booking_conflict_day(branch, performer, old, days))
+  end
+
+  defp booking_conflict_day(branch, performer, old, days) do
     {:ok, current} = list_branch_rules(branch, performer)
     affected = MapSet.new(days ++ Enum.map(days, &Date.add(&1, 1)))
     {first, _} = Calendar.bounds(Enum.min(affected, Date), branch)
@@ -308,12 +366,28 @@ defmodule Ritmica.Scheduling do
         where:
           o.branch_id == ^branch.id and o.performer_id == ^performer and o.active and
             o.starts_at < ^last and o.ends_at > ^first,
-        select: {o.starts_at, o.ends_at}
+        select: {o.starts_at, o.ends_at},
+        order_by: o.starts_at
       )
     )
-    |> Enum.all?(fn span ->
-      not Calendar.fits?(branch, span, &Calendar.working(branch, &1, old, windows)) or
-        Calendar.fits?(branch, span, &Calendar.working(branch, &1, current, windows))
+    |> Enum.find_value(fn span ->
+      with true <- Calendar.fits?(branch, span, &Calendar.working(branch, &1, old, windows)),
+           %Date{} = day <- booking_outside_schedule(branch, span, current, windows) do
+        if day in days, do: day, else: Date.add(day, -1)
+      else
+        _ -> nil
+      end
+    end)
+  end
+
+  defp booking_outside_schedule(branch, {starts, ends}, rules, windows) do
+    first = Calendar.local_date(starts, branch)
+    last = Calendar.local_date(DateTime.add(ends, -1, :microsecond), branch)
+
+    Enum.find(Date.range(first, last), fn day ->
+      {left, right} = Calendar.bounds(day, branch)
+      clipped = {Enum.max([starts, left], DateTime), Enum.min([ends, right], DateTime)}
+      not Calendar.fits?(branch, clipped, &Calendar.working(branch, &1, rules, windows))
     end)
   end
 

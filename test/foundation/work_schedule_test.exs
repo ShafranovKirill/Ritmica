@@ -135,6 +135,8 @@ defmodule Ritmica.WorkScheduleTest do
     {:ok, view, _} = live(conn, "#{base}?month=#{Calendar.strftime(s.day, "%Y-%m")}")
 
     assert has_element?(view, "[data-plan=weekly] #schedule-cell-#{employee.id}-#{s.day}")
+    assert has_element?(view, ".schedule-controls-plan .schedule-view")
+    refute has_element?(view, "thead tr:nth-child(2) th small")
 
     render_patch(view, "#{base}?date=#{next}&week=1&view=week")
 

@@ -101,28 +101,62 @@ dialog.staff-schedule-dialog { width:min(34rem,calc(100vw - 1.5rem)); max-height
 .staff-slot-grid button { border:1px solid var(--border); border-radius:.45rem; padding:.5rem .15rem; background:var(--background); color:var(--ink); font:inherit; }
 .staff-slot-grid button[aria-pressed=true] { background:var(--primary); border-color:var(--primary); color:var(--on-primary); font-weight:650; }
 .staff-slot-grid button:focus-visible,.staff-schedule-dialog button:focus-visible { outline:2px solid var(--primary-hover); outline-offset:2px; }
-dialog.staff-plan-dialog { width:min(53rem,calc(100vw - 1.5rem)); }
+dialog.staff-plan-dialog { width:min(27rem,calc(100vw - 1rem)); padding:.9rem; font-size:.84rem; }
 .staff-plan-dialog button:focus-visible { outline-color:var(--focus); }
-.staff-plan-branch { margin-inline-start:auto; text-align:end; }
-.staff-plan-impact { margin-bottom:.85rem; }
-.staff-plan-impact .work-disclosure-content > div { max-height:12rem; overflow:auto; }
-.staff-plan-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.85rem; align-items:start; }
-.staff-plan-section { display:grid; gap:.75rem; min-width:0; margin:0; padding:.85rem; border:1px solid var(--border); border-radius:.65rem; background:var(--surface); }
-.staff-plan-section p,.staff-plan-section h3 { margin:0; }
-.staff-plan-section h3 { font-size:1rem; }
-.staff-plan-calendar,.staff-plan-preview { display:grid; gap:.55rem; }
-.staff-plan-cycle { display:grid; grid-template-columns:1fr 1fr; gap:.65rem; }
+.staff-plan-dialog .staff-dialog-heading { align-items:center; margin-bottom:.6rem; }
+.staff-plan-dialog .staff-dialog-heading h2 { font-size:1.04rem; }
+.staff-plan-dialog .staff-dialog-footer { bottom:-.9rem; padding:.55rem 0 0; gap:.35rem; }
+.staff-plan-dialog .staff-dialog-footer > button[type=submit] { flex:1; }
+.staff-plan-dialog :is(.staff-dialog-form,.staff-plan-fields,.staff-plan-template,.staff-plan-day-kind) {
+  display:grid; gap:.55rem; min-width:0;
+}
+.staff-plan-dialog .staff-plan-group { display:grid; gap:.24rem; min-width:0; justify-items:start; }
+.staff-plan-dialog .staff-plan-group h3 { font-size:.78rem; font-weight:650; margin:0; }
+.staff-plan-dialog :is(.staff-plan-section,.staff-plan-template,.work-disclosure-content) p { margin:0; }
+.staff-plan-day-kind { margin:0; padding:0; border:0; }
+.staff-plan-section { display:grid; gap:.48rem; min-width:0; padding:.52rem .6rem; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); }
+.staff-plan-section.is-selected { border-color:var(--field-border); background:var(--background); }
+.staff-plan-day-label { display:flex; align-items:center; gap:.45rem; min-height:1.5rem; cursor:pointer; font-weight:650; }
+.staff-plan-day-label input[type=radio],.staff-plan-weekdays input[type=checkbox] { accent-color:var(--focus); }
+.staff-plan-dialog :is(.staff-dialog-fields,.staff-dialog-fields fieldset) { gap:.4rem; }
+.staff-plan-dialog .staff-dialog-fields legend { font-size:.78rem; margin-bottom:.2rem; }
+.staff-plan-dialog .staff-dialog-fields .workdays-hours { grid-template-columns:repeat(2,minmax(0,1fr)) auto; gap:.35rem; }
+.staff-plan-dialog .workdays-hours :is(input,.workdays-remove),
+.staff-plan-dialog .staff-plan-template :is(.work-filter-select-trigger,input[type=number]),
+.staff-plan-dialog .work-button { min-height:1.95rem; height:auto; font-size:inherit; padding:.24rem .5rem; }
+.staff-plan-dialog .staff-dialog-fields .workdays-remove { width:1.95rem; }
+.staff-plan-cycle { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.4rem; }
 .staff-plan-weekdays { display:flex; flex-wrap:wrap; gap:.35rem .65rem; min-width:0; padding:0; margin:0; border:0; }
 .staff-plan-weekdays legend { margin-bottom:.35rem; }
 .staff-plan-weekdays label,.staff-plan-replace { display:flex; align-items:center; gap:.4rem; }
-.staff-plan-dates { display:grid; gap:.35rem; margin:0; padding:0 .2rem .2rem; list-style:none; max-height:15rem; overflow:auto; }
-.staff-plan-dates li { display:flex; justify-content:space-between; align-items:center; gap:.45rem; min-width:0; padding:.4rem; border:1px solid var(--border); border-radius:.45rem; }
-.staff-plan-dates li[data-selected=false] time { color:var(--muted); text-decoration:line-through; }
-.staff-plan-dates small { display:block; }
-.staff-plan-dates button { min-height:2rem; }
-@media (max-width:760px) {
-  .staff-plan-fields { grid-template-columns:minmax(0,1fr); }
-  .staff-plan-dates { max-height:12rem; }
+.staff-plan-chips { display:flex; flex-wrap:wrap; align-items:center; gap:.28rem; min-width:0; margin:0; padding:0; list-style:none; }
+.staff-plan-dialog :is(.staff-plan-chip,.staff-plan-add) { display:inline-flex; gap:.32rem; min-height:1.68rem; padding:.15rem .46rem; border-radius:999px; font-size:.77rem; font-weight:500; }
+.staff-plan-chip { align-items:center; max-width:100%; background:var(--hover); border:1px solid var(--border); }
+.staff-plan-chip .staff-avatar { width:1.1rem; height:1.1rem; font-size:.55rem; }
+.staff-plan-add { border-style:dashed; }
+.staff-plan-dialog .staff-plan-chip small { color:var(--muted); }
+.staff-plan-template-dates { max-height:9.5rem; overflow:auto; padding:.15rem .2rem; }
+.staff-plan-template-dates [data-selected=false] time { color:var(--muted); text-decoration:line-through; }
+.staff-plan-impact .work-disclosure-content { max-height:9.5rem; overflow:auto; }
+.staff-plan-dialog :is(.staff-plan-people-list,.staff-plan-calendar)[popover] {
+  width:min(18rem,calc(100vw - 1rem)); max-height: min(22rem,65dvh); padding:.4rem;
+  border:1px solid var(--border); border-radius:var(--radius); background:var(--surface);
+  color:var(--ink); box-shadow:0 .45rem 1.25rem var(--shadow-popover);
+}
+.staff-plan-dialog :is(.staff-plan-people-list,.staff-plan-calendar):popover-open {
+  display:grid; gap:.2rem;
+}
+.staff-plan-group > time { justify-self:start; }
+.staff-plan-people-list .work-button { width:100%; justify-content:flex-start; border-color:transparent; }
+.staff-plan-people-list .work-button[aria-pressed=true] { background:var(--hover); }
+.staff-plan-people-list .staff-plan-picked { margin-inline-start:auto; }
+.staff-plan-dialog .staff-plan-calendar .workdays-grid button { min-height:1.9rem; }
+.staff-plan-dialog .staff-plan-calendar p { margin:.3rem 0 0; }
+@supports (position-area:bottom span-right) {
+  .staff-plan-dialog :is(.staff-plan-people-list,.staff-plan-calendar)[popover] {
+    position:fixed; inset:auto; position-area:bottom span-right; position-try-fallbacks:flip-inline,flip-block;
+    margin:.25rem 0;
+  }
 }
 
 .work-sidebar-footer {

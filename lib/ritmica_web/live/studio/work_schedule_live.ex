@@ -513,7 +513,9 @@ defmodule RitmicaWeb.WorkScheduleLive do
   defp profile_path(data, person),
     do: "/admin/organizations/#{data.org.id}/branches/#{data.branch.id}/staff/#{person.id}"
 
-  defp staff_selection(%{filters: %{staff: []}}), do: gettext("Все сотрудники")
+  defp staff_selection(%{filters: %{staff: []}} = data) do
+    if compact_plan?(data), do: gettext("Сотрудники"), else: gettext("Все сотрудники")
+  end
 
   defp staff_selection(%{filters: %{staff: [id]}, all_performers: people}) do
     Enum.find_value(people, gettext("Выбрано: %{count}", count: 1), fn person ->
@@ -690,6 +692,40 @@ defmodule RitmicaWeb.WorkScheduleLive do
     """
   end
 
+  defp compact_plan?(data), do: data.pro? && data.mode == :plan
+
+  defp mode_switch(assigns) do
+    ~H"""
+    <div class="schedule-switch schedule-mode" role="group" aria-label={gettext("План и факт")}>
+      <.link patch={mode_path(@data, :plan)} aria-current={if @data.mode == :plan, do: "true"}
+        class={["work-button", @data.mode == :plan && "is-current"]}>{gettext("План")}</.link>
+      <.link patch={mode_path(@data, :actual)} aria-current={if @data.mode == :actual, do: "true"}
+        class={["work-button", @data.mode == :actual && "is-current"]}>{gettext("Факт")}</.link>
+    </div>
+    """
+  end
+
+  defp period_switch(assigns) do
+    ~H"""
+    <div class="schedule-switch schedule-view" role="group" aria-label={gettext("Период")}>
+      <.link patch={view_path(@data, "week")} aria-current={if @data.view == "week", do: "true"}
+        class={["work-button", @data.view == "week" && "is-current"]}>{gettext("Неделя")}</.link>
+      <.link patch={view_path(@data, "month")} aria-current={if @data.view == "month", do: "true"}
+        class={["work-button", @data.view == "month" && "is-current"]}>{gettext("Месяц")}</.link>
+    </div>
+    """
+  end
+
+  defp availability_switch(assigns) do
+    ~H"""
+    <div class="schedule-switch schedule-availability" role="group" aria-label={gettext("Смены")}>
+      <.link :for={{label, value} <- [{gettext("Все"), ""}, {gettext("С графиком"), "with"}, {gettext("Без графика"), "without"}]}
+        patch={path(@data, Map.put(@data.query, "availability", value))} aria-current={if @data.filters.availability == value, do: "true"}
+        class={["work-button", @data.filters.availability == value && "is-current"]}>{label}</.link>
+    </div>
+    """
+  end
+
   @impl true
   def render(assigns) do
     ~H"""
@@ -706,26 +742,17 @@ defmodule RitmicaWeb.WorkScheduleLive do
             <p :if={@error} class="work-alert work-alert-error" role="alert">{@error}</p>
             <div :if={@data} class="schedule-content">
               <.link :if={@data.journal_return} navigate={@data.journal_return} class="work-button work-outline">{gettext("Вернуться в журнал")}</.link>
-              <div id="schedule-controls" class={["schedule-controls", @data.pro? && "schedule-controls-pro"]} phx-hook="ScheduleControls">
+              <div id="schedule-controls" class={["schedule-controls", @data.pro? && "schedule-controls-pro", compact_plan?(@data) && "schedule-controls-plan"]} phx-hook="ScheduleControls">
+                <.mode_switch :if={compact_plan?(@data)} data={@data} />
                 <div id="schedule-period" class="work-schedule-toolbar">
                   <.link :if={@data.pro?} patch={path(@data, selected_query(@data, @data.today))}
                     class="work-button work-outline schedule-today">{gettext("Сегодня")}</.link>
                   <.link patch={period_path(@data, -1)} class="schedule-period-arrow" aria-label={if(@data.view == "week", do: gettext("Предыдущая неделя"), else: gettext("Предыдущий месяц"))}>‹</.link>
                   <span class="schedule-period-label" aria-live="polite"><span class="schedule-period-full">{hd(@data.periods).label}</span><span :if={@data.view == "week"} class="schedule-week-short">{Elixir.Calendar.strftime(hd(@data.days), "%d.%m")}–{Elixir.Calendar.strftime(List.last(@data.days), "%d.%m")}</span></span>
                   <.link patch={period_path(@data, 1)} class="schedule-period-arrow" aria-label={if(@data.view == "week", do: gettext("Следующая неделя"), else: gettext("Следующий месяц"))}>›</.link>
-                  <div class="schedule-switch" role="group" aria-label={gettext("Период")}>
-                    <.link patch={view_path(@data, "week")} aria-current={if @data.view == "week", do: "true"}
-                      class={["work-button", @data.view == "week" && "is-current"]}>{gettext("Неделя")}</.link>
-                    <.link patch={view_path(@data, "month")} aria-current={if @data.view == "month", do: "true"}
-                      class={["work-button", @data.view == "month" && "is-current"]}>{gettext("Месяц")}</.link>
-                  </div>
+                  <.period_switch :if={!compact_plan?(@data)} data={@data} />
                 </div>
-                <div :if={@data.pro?} class="schedule-switch schedule-mode" role="group" aria-label={gettext("План и факт")}>
-                  <.link patch={mode_path(@data, :plan)} aria-current={if @data.mode == :plan, do: "true"}
-                    class={["work-button", @data.mode == :plan && "is-current"]}>{gettext("План")}</.link>
-                  <.link patch={mode_path(@data, :actual)} aria-current={if @data.mode == :actual, do: "true"}
-                    class={["work-button", @data.mode == :actual && "is-current"]}>{gettext("Факт")}</.link>
-                </div>
+                <.mode_switch :if={@data.pro? && !compact_plan?(@data)} data={@data} />
                 <SaladUI.Button.button type="button" id="schedule-filter-toggle" variant="outline"
                   class={["work-button work-outline schedule-filter-toggle", @data.filters != filters(%{}) && "has-filters"]}
                   aria-label={gettext("Фильтры")} aria-controls="schedule-filter-panel" {%{popovertarget: "schedule-filter-panel"}}>
@@ -734,7 +761,8 @@ defmodule RitmicaWeb.WorkScheduleLive do
                 <div id="schedule-filter-panel" class="schedule-filter-panel" phx-mounted={Phoenix.LiveView.JS.ignore_attributes("popover")}>
                   <RitmicaWeb.FilterBar.form id="schedule-filters" phx-change="filter" phx-submit="filter" class="work-schedule-filter-form">
                     <AdminFields.field :if={@data.pro?} id="schedule-search" name="search" label={gettext("Поиск по имени")}
-                      type="search" value={@data.filters.search} phx-debounce="300" maxlength="160" />
+                      type="search" value={@data.filters.search} phx-debounce="300" maxlength="160"
+                      placeholder={if compact_plan?(@data), do: gettext("Поиск по имени")} />
                     <div class="work-field">
                       <label for="schedule-staff-trigger">{gettext("Сотрудники")}</label>
                       <SaladUI.Button.button id="schedule-staff-trigger" type="button" variant="outline" class="work-filter-period-trigger"
@@ -751,24 +779,22 @@ defmodule RitmicaWeb.WorkScheduleLive do
                       </div>
                     </div>
                     <RitmicaWeb.FilterBar.select id="schedule-filter-position" name="position" label={gettext("Должность")}
-                      value={@data.filters.position} options={[{gettext("Все"), ""} | Enum.map(unique_values(@data.all_performers, :position), &{&1, &1})]} />
+                      value={@data.filters.position} options={[{if(compact_plan?(@data), do: gettext("Должности"), else: gettext("Все")), ""} | Enum.map(unique_values(@data.all_performers, :position), &{&1, &1})]} />
                     <% specializations = unique_values(@data.all_performers, :specialization) %>
                     <RitmicaWeb.FilterBar.select :if={specializations != [] || @data.filters.specialization != ""} id="schedule-filter-specialization" name="specialization" label={gettext("Специализация")}
-                      value={@data.filters.specialization} options={[{gettext("Все"), ""} | Enum.map(specializations, &{&1, &1})]} />
+                      value={@data.filters.specialization} options={[{if(compact_plan?(@data), do: gettext("Специализации"), else: gettext("Все")), ""} | Enum.map(specializations, &{&1, &1})]} />
                     <.link :if={@data.filters != filters(%{})} patch={path(@data, Map.take(@data.query, ~w(mode view date month)))}
                       class="work-button work-outline schedule-reset" aria-label={gettext("Сбросить")} data-tooltip={gettext("Сбросить")}><svg width="16" height="16" aria-hidden="true"><use href="/work-assets/vendor/lucide.svg#x" /></svg></.link>
                   </RitmicaWeb.FilterBar.form>
                 </div>
-              </div>
-              <div :if={@data.pro? && @data.mode == :plan} class="schedule-switch schedule-availability" role="group" aria-label={gettext("Смены")}>
-                <.link :for={{label, value} <- [{gettext("Все"), ""}, {gettext("С графиком"), "with"}, {gettext("Без графика"), "without"}]}
-                  patch={path(@data, Map.put(@data.query, "availability", value))} aria-current={if @data.filters.availability == value, do: "true"}
-                  class={["work-button", @data.filters.availability == value && "is-current"]}>{label}</.link>
+                <.period_switch :if={compact_plan?(@data)} data={@data} />
+                <.availability_switch :if={compact_plan?(@data)} data={@data} />
               </div>
               <.schedule_legend :if={@data.pro?} mode={@data.mode} />
               <.live_component :if={@data.can_edit?} module={RitmicaWeb.SidebarStaff} id="schedule-day-editor" actor={@actor}
                 work_token={@work_token} org={@data.org.id} branch={@data.branch}
-                access={@data.org} performers={@data.performers} on_saved={:workday_saved} />
+                access={@data.org} performers={if compact_plan?(@data), do: @data.all_performers, else: @data.performers}
+                on_saved={:workday_saved} />
               <div class="work-schedule-table-wrap" id="schedule-grid" phx-hook="ScheduleGrid" data-period={hd(@data.days)}
                 data-mode={@data.mode}>
                 <SaladUI.Table.table class={table_class(@data)}>
@@ -776,14 +802,17 @@ defmodule RitmicaWeb.WorkScheduleLive do
                     <SaladUI.Table.table_row>
                       <SaladUI.Table.table_head {%{scope: "col", rowspan: "2"}}>{gettext("Сотрудники")} <small>{length(@data.performers)}</small></SaladUI.Table.table_head>
                       <SaladUI.Table.table_head :if={@data.pro?} {%{scope: "col", rowspan: "2"}} class="work-schedule-total-heading">{gettext("Всего")}</SaladUI.Table.table_head>
-                      <SaladUI.Table.table_head :for={period <- @data.periods} {%{scope: "colgroup", colspan: length(period.days) + if(@data.pro?, do: 0, else: 1)}}>{period.label}</SaladUI.Table.table_head>
+                      <SaladUI.Table.table_head :for={period <- @data.periods} {%{scope: "colgroup", colspan: length(period.days) + if(@data.pro?, do: 0, else: 1)}}
+                        class={if compact_plan?(@data), do: "schedule-period-heading"}>
+                        <%= if compact_plan?(@data) do %><span>{period.label}</span><% else %>{period.label}<% end %>
+                      </SaladUI.Table.table_head>
                     </SaladUI.Table.table_row>
                     <SaladUI.Table.table_row>
                       <%= for period <- @data.periods do %>
                         <SaladUI.Table.table_head :for={day <- period.days} aria-current={if day == @data.today, do: "date"}
                           class={if @data.pro? && Date.day_of_week(day) in [6, 7], do: "is-weekend"} {%{scope: "col"}}>
                           <b>{day.day}</b><span>{weekday(day)}</span>
-                          <small>{workers_on(@data, day)}</small>
+                          <small :if={!compact_plan?(@data)}>{workers_on(@data, day)}</small>
                         </SaladUI.Table.table_head>
                         <SaladUI.Table.table_head :if={!@data.pro?} {%{scope: "col"}} class="work-schedule-total-heading">{gettext("Всего")}</SaladUI.Table.table_head>
                       <% end %>

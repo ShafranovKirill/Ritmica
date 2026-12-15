@@ -100,7 +100,10 @@ defmodule Ritmica.WorkdayTemplateTest do
 
     view |> element("#schedule-cell-#{person.id}-#{day}") |> render_click()
     assert has_element?(view, "#staff-schedule-dialog", "Настройка графика")
+    assert has_element?(view, "button[popovertarget='staff-plan-calendar']", "+ Добавить даты")
     assert has_element?(view, "button[aria-label='#{day}'][aria-pressed=true]")
+    assert has_element?(view, "input[name='plan[status]'][value='working'][checked]")
+    assert has_element?(view, "input[name='plan[status]'][value='closed']")
 
     view
     |> form("#staff-schedule-dialog form", %{"plan" => %{"pattern" => "cycle"}})
@@ -112,6 +115,13 @@ defmodule Ritmica.WorkdayTemplateTest do
 
     assert has_element?(view, "input[name='plan[working_days]'][aria-invalid=true]")
     assert has_element?(view, "#staff-schedule-dialog", "Укажите число от 1 до 56.")
+
+    refute has_element?(
+             view,
+             "#staff-schedule-dialog",
+             "Укажите рабочие дни и проверьте параметры шаблона."
+           )
+
     assert has_element?(view, "#staff-schedule-dialog button[disabled]", "Сохранить")
 
     view
@@ -122,7 +132,9 @@ defmodule Ritmica.WorkdayTemplateTest do
     assert has_element?(view, "#staff-schedule-dialog input[name='plan[weeks]'][value='2']")
 
     view
-    |> element("#staff-schedule-dialog [data-date='#{next}'] button", "Исключить")
+    |> element(
+      "#staff-schedule-dialog [data-date='#{next}'] button[aria-label='Исключить #{next}']"
+    )
     |> render_click()
 
     assert has_element?(view, "#staff-schedule-dialog [data-date='#{next}'][data-selected=false]")
@@ -250,7 +262,14 @@ defmodule Ritmica.WorkdayTemplateTest do
 
     editor_action(view, person, day, "remove")
     view |> element("#staff-schedule-dialog button[aria-label='#{day}']") |> render_click()
-    assert has_element?(view, "#staff-schedule-dialog [data-date='#{day}']", "Выходной")
+    assert has_element?(view, "#staff-schedule-dialog .staff-plan-chip[data-date='#{day}']")
+
+    assert has_element?(
+             view,
+             "#staff-schedule-dialog .staff-plan-section.is-selected",
+             "Выходной"
+           )
+
     assert has_element?(view, "#staff-schedule-dialog button[disabled]", "Сохранить")
 
     view
