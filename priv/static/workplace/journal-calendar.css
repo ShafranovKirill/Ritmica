@@ -36,10 +36,15 @@ body:has(dialog:modal) .journal-calendar .ec-pointer { display:none; }
 .journal-slot-menu .ritmica-dialog-close { grid-area:1 / 3; }
 
 .journal-calendar .ec-time-grid .ec-event:has(.journal-grid-entry) {
-  padding:0; border-radius:.5rem; overflow:hidden;
+  --journal-card-inset:calc(var(--journal-grid-gap) / 2);
+  padding:var(--journal-card-inset) 0; border-radius:.5rem; overflow:hidden;
+  background-clip:content-box; box-shadow:none;
+}
+.journal-grid-entry {
+  display:flex; flex-direction:column; min-width:0; height:100%; overflow:hidden; color:var(--ink);
+  border-radius:.5rem / calc(.5rem - var(--journal-card-inset));
   box-shadow:0 0 0 .5px color-mix(in srgb, var(--border) 65%, transparent);
 }
-.journal-grid-entry { display:flex; flex-direction:column; min-width:0; height:100%; overflow:hidden; color:var(--ink); }
 .journal-grid-entry .journal-event-title { padding:2px 5px; font-size:.8rem; line-height:1.2; overflow:hidden; overflow-wrap:anywhere; }
 .journal-card-header {
   display:flex; align-items:center; justify-content:space-between; flex:none; gap:2px;
