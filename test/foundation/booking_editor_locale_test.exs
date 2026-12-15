@@ -24,7 +24,33 @@ defmodule Ritmica.BookingEditorLocaleTest do
     assert has_element?(view, "button[phx-value-panel=advanced]", "Advanced fields")
     view |> element("button[phx-value-panel=series]") |> render_click()
     assert has_element?(view, ".appointment-panel-heading", "Recurring appointment")
-    assert has_element?(view, "[role=option][data-value=none]", "Without a client")
+    assert has_element?(view, "fieldset.appointment-series[disabled]")
+
+    view
+    |> form("#new-journal-entry-form", entry: %{series_enabled: "true"})
+    |> render_change()
+
+    refute has_element?(view, "fieldset.appointment-series[disabled]")
+    refute has_element?(view, "fieldset.appointment-series [role=option][data-value=none]")
+    refute has_element?(view, ".appointment-weekdays")
+
+    view
+    |> form("#new-journal-entry-form", entry: %{series_frequency: "week"})
+    |> render_change()
+
+    assert has_element?(view, "[role=option][data-value=week]", "Weekly")
+    assert has_element?(view, "#booking-series-weekday-label", "Days of the week")
+
+    for {label, day} <- Enum.with_index(~w(Mon Tue Wed Thu Fri Sat Sun), 1) do
+      assert has_element?(view, ".appointment-weekdays button[phx-value-day='#{day}']", label)
+    end
+
+    assert has_element?(
+             view,
+             ".appointment-series-preview",
+             "Additional appointments with this client: 1"
+           )
+
     view |> element("button[phx-value-panel=notifications]") |> render_click()
     assert has_element?(view, ".appointment-panel-heading", "Appointment notifications")
     assert has_element?(view, ".work-hint", "consent for notifications")

@@ -20,7 +20,19 @@ defmodule RitmicaWeb.BookingSeriesFields do
       assign(assigns,
         enabled: enabled,
         frequency: frequency,
-        weekdays: Enum.with_index(~w(Пн Вт Ср Чт Пт Сб Вс), 1),
+        weekdays:
+          Enum.with_index(
+            [
+              gettext("Пн"),
+              gettext("Вт"),
+              gettext("Ср"),
+              gettext("Чт"),
+              gettext("Пт"),
+              gettext("Сб"),
+              gettext("Вс")
+            ],
+            1
+          ),
         selected: BookingSeries.selected_weekdays(assigns.form, assigns.start_day),
         preview: preview(assigns.branch, assigns.form, enabled),
         gap_label:

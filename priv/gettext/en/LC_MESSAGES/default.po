@@ -881,6 +881,9 @@ msgstr "Select a day within the request period."
 msgid "Выберите для импорта период до 31 дня."
 msgstr "Choose a period of up to 31 days to import."
 
+msgid "Выберите дни, дату начала и окончание повторения."
+msgstr "Choose the days, start date, and when the recurrence ends."
+
 msgid "Выберите до 62 дней за один раз."
 msgstr "Choose up to 62 days at a time."
 
@@ -1334,6 +1337,9 @@ msgstr "No available slot matches this start time and selection."
 msgid "Для этой карточки уже есть действующее приглашение."
 msgstr "There is already a valid invitation for this card."
 
+msgid "Дни недели"
+msgstr "Days of the week"
+
 msgid "До"
 msgstr "Until"
 
@@ -1441,6 +1447,9 @@ msgstr "Studio domain"
 
 msgid "Доп. инфо"
 msgstr "Additional info"
+
+msgid "Дополнительных записей с этим клиентом: %{count}"
+msgstr "Additional appointments with this client: %{count}"
 
 msgid "Дополнительная информация"
 msgstr "Supplementary information"
@@ -3722,6 +3731,9 @@ msgstr "End date"
 msgid "По дату (UTC)"
 msgstr "By date (UTC)"
 
+msgid "По дату включительно"
+msgstr "Until a date (inclusive)"
+
 msgid "По дням"
 msgstr "By the day"
 
@@ -3745,6 +3757,9 @@ msgstr "By service"
 
 msgid "По филиалам"
 msgstr "By branch"
+
+msgid "По числу повторов"
+msgstr "By number of repeats"
 
 msgid "По этому запросу клиентов нет."
 msgstr "There are no clients on this request."

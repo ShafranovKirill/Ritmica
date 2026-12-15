@@ -1521,6 +1521,11 @@ msgstr ""
 msgid "Выберите для импорта период до 31 дня."
 msgstr ""
 
+#: lib/ritmica_web/live/journal/booking_series_fields.ex:97
+#, elixir-autogen, elixir-format
+msgid "Выберите дни, дату начала и окончание повторения."
+msgstr ""
+
 #: lib/ritmica_web/components/sidebar_staff.ex:225
 #, elixir-autogen, elixir-format
 msgid "Выберите до 62 дней за один раз."
@@ -2323,6 +2328,15 @@ msgstr ""
 msgid "Для этой карточки уже есть действующее приглашение."
 msgstr ""
 
+#: lib/ritmica_web/live/groups/copy_editor.ex:37
+#: lib/ritmica_web/live/groups/schedule_editor.html.heex:29
+#: lib/ritmica_web/live/groups/schedules.html.heex:53
+#: lib/ritmica_web/live/groups/schedules.html.heex:70
+#: lib/ritmica_web/live/journal/booking_series_fields.ex:69
+#, elixir-autogen, elixir-format
+msgid "Дни недели"
+msgstr ""
+
 #: lib/ritmica_web/components/staff_schedule_dialog.ex:68
 #: lib/ritmica_web/components/staff_schedule_dialog.ex:141
 #, elixir-autogen, elixir-format
@@ -2518,6 +2532,11 @@ msgstr ""
 #: lib/ritmica_web/live/studio/staff_profile_live.html.heex:23
 #, elixir-autogen, elixir-format
 msgid "Доп. инфо"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/booking_series_fields.ex:94
+#, elixir-autogen, elixir-format
+msgid "Дополнительных записей с этим клиентом: %{count}"
 msgstr ""
 
 #: lib/ritmica_web/live/studio/staff_profile_live.html.heex:63
@@ -6599,6 +6618,11 @@ msgstr ""
 msgid "По дату (UTC)"
 msgstr ""
 
+#: lib/ritmica_web/live/journal/booking_series_fields.ex:85
+#, elixir-autogen, elixir-format
+msgid "По дату включительно"
+msgstr ""
+
 #: lib/ritmica_web/live/reports/analytics_components.ex:199
 #, elixir-autogen, elixir-format
 msgid "По дням"
@@ -6637,6 +6661,11 @@ msgstr ""
 #: lib/ritmica_web/live/reports/reports_live.html.heex:48
 #, elixir-autogen, elixir-format
 msgid "По филиалам"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/booking_series_fields.ex:85
+#, elixir-autogen, elixir-format
+msgid "По числу повторов"
 msgstr ""
 
 #: lib/ritmica_web/live/journal/new_journal_entry.html.heex:116
