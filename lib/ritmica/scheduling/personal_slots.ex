@@ -41,19 +41,50 @@ defmodule Ritmica.Scheduling.PersonalSlots do
 
   def open(_, _, _, _, _), do: []
 
-  def lock(%{schedule_mode: :pro} = branch, offer, starts) do
-    branch
-    |> scoped()
-    |> where(
-      [s],
-      s.performer_id == ^offer.performer_id and s.service_id == ^offer.service_id and
-        s.starts_at == ^starts
-    )
-    |> then(fn q -> from(s in q, lock: fragment("FOR NO KEY UPDATE OF ?", s)) end)
-    |> Repo.one()
+  def matching_ids(branches, performers) do
+    performers
+    |> Enum.group_by(fn {request, _} -> request.branch_id end)
+    |> Enum.flat_map(fn {branch_id, pairs} -> matching_branch_ids(branches[branch_id], pairs) end)
   end
 
-  def lock(_, _, _), do: nil
+  defp matching_branch_ids(%{schedule_mode: :pro} = branch, pairs) do
+    keys =
+      MapSet.new(
+        for {request, performers} <- pairs, performer <- performers do
+          slot_key(branch.id, performer, request.service_id, request.starts_at)
+        end
+      )
+
+    {requests, performers} = Enum.unzip(pairs)
+    starts = Enum.map(requests, & &1.starts_at)
+    services = Enum.map(requests, & &1.service_id)
+
+    candidates =
+      branch
+      |> scoped()
+      |> where(
+        [s],
+        s.starts_at in ^starts and s.performer_id in ^List.flatten(performers) and
+          s.service_id in ^services
+      )
+      |> select([s], {s.id, s.performer_id, s.service_id, s.starts_at})
+      |> Repo.all()
+
+    for {id, performer, service, starts_at} <- candidates,
+        MapSet.member?(keys, slot_key(branch.id, performer, service, starts_at)),
+        do: id
+  end
+
+  defp matching_branch_ids(_, _), do: []
+
+  def by_time(sessions) do
+    Map.new(sessions, fn {_, s} ->
+      {slot_key(s.branch_id, s.performer_id, s.service_id, s.starts_at), s}
+    end)
+  end
+
+  def slot_key(branch, performer, service, starts_at),
+    do: {branch, performer, service, DateTime.to_unix(starts_at, :microsecond)}
 
   def terms(offer, session) do
     Map.merge(offer, %{

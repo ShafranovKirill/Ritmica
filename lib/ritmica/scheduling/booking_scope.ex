@@ -5,7 +5,7 @@ defmodule Ritmica.Scheduling.BookingScope do
 
   alias Ritmica.{Access, Publication, Repo}
   alias Ritmica.Identity.Membership
-  alias Ritmica.Scheduling.{Booking, Journal, Offers, Scope, Session}
+  alias Ritmica.Scheduling.{Booking, Journal, Offers, PersonalSlots, Scope, Session}
 
   def lock_booking(scope, org, id) do
     with {:ok, booking} <- scoped_booking(scope, org, id) do
@@ -55,13 +55,21 @@ defmodule Ritmica.Scheduling.BookingScope do
 
     with {:ok, branches} <-
            lock_branches(scope, org, branch_ids, Enum.map(requests, & &1.branch_id)) do
-      sessions = Map.new(Session.lock_many(org, session_ids), &{&1.id, &1})
       performers = candidate_performers(branches, requests, scope)
+      personal_ids = PersonalSlots.matching_ids(branches, performers)
+      # Lock selected sessions in the same order whether they came from the calendar or a series.
+      sessions = Map.new(Session.lock_many(org, session_ids ++ personal_ids), &{&1.id, &1})
       ids = Map.values(performers) |> List.flatten()
       Scope.lock_performers(org, ids ++ original_value(original, :performer_id), :write)
 
       {:ok,
-       %{branches: branches, sessions: sessions, performers: performers, now: DateTime.utc_now()}}
+       %{
+         branches: branches,
+         sessions: sessions,
+         personal_slots: PersonalSlots.by_time(Map.take(sessions, personal_ids)),
+         performers: performers,
+         now: DateTime.utc_now()
+       }}
     end
   end
 
