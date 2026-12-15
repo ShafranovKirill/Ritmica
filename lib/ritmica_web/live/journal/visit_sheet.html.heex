@@ -115,22 +115,26 @@
           {gettext("История")}
         </.link>
       </nav>
-      <section :if={@tab == "details" && !@drawer?} class="saved-visit-order">
-        <div class="saved-visit-order-heading">
+      <section :if={@tab == "details" && (!@drawer? || finance)} class="saved-visit-order">
+        <div :if={!@drawer?} class="saved-visit-order-heading">
           <h3>{gettext("Услуга")}</h3>
           <SaladUI.Badge.badge class="work-badge" data-status={status}>
             {status_label(status)}
           </SaladUI.Badge.badge>
         </div>
         <dl class="saved-service-item">
-          <dt>{@visit.service}</dt>
+          <dt>{if @drawer?, do: gettext("Стоимость"), else: @visit.service}</dt>
           <dd :if={finance}>{RitmicaWeb.AdminFields.booking_price(@visit.price_minor, @visit.currency)}</dd>
         </dl>
-        <dl :if={finance && @visit.discount} class="saved-service-item">
-          <dt>{gettext("Исходная цена")}</dt>
-          <dd>{RitmicaWeb.AdminFields.booking_price(@visit.discount["base_minor"], @visit.currency)}</dd>
-          <dt>{gettext("Применённые скидки")}</dt>
-          <dd>{Enum.map_join(@visit.discount["rules"], ", ", &"#{&1["name"]} (#{&1["percent"]}%)")}</dd>
+        <dl :if={finance && @visit.discount} class="saved-service-discounts">
+          <div class="saved-service-item">
+            <dt>{gettext("Исходная цена")}</dt>
+            <dd>{RitmicaWeb.AdminFields.booking_price(@visit.discount["base_minor"], @visit.currency)}</dd>
+          </div>
+          <div class="saved-service-item">
+            <dt>{gettext("Применённые скидки")}</dt>
+            <dd>{Enum.map_join(@visit.discount["rules"], ", ", &"#{&1["name"]} (#{&1["percent"]}%)")}</dd>
+          </div>
         </dl>
       </section>
       <.live_component
@@ -222,13 +226,13 @@
     </section>
     <section :if={payment_panel && @drawer?} class="saved-visit-payment saved-visit-section" aria-label={gettext("Оплата")}>
       <RitmicaWeb.Disclosure.section id={"schedule-payment-#{@visit.id}"}>
-        <:title>{gettext("Оплата")} · {RitmicaWeb.AdminFields.booking_price(@visit.price_minor, @visit.currency)}</:title>
+        <:title>{gettext("Оплата")}</:title>
         <.live_component module={RitmicaWeb.VisitFinance} id={"visit-finance-#{@visit.id}"}
           actor={@context.actor} org={@organization.id} visit={@visit.id} work_token={@context.work_token} />
       </RitmicaWeb.Disclosure.section>
     </section>
   </div>
-  <div :if={!@drawer?} class="work-sheet-footer">
+  <div :if={!@drawer? || @navigation.external?} class="work-sheet-footer">
     <.link
       patch={unless @navigation.external?, do: @navigation.return_to}
       navigate={if @navigation.external?, do: @navigation.return_to}
@@ -238,6 +242,6 @@
     >
       {@navigation.label}
     </.link>
-    <.comment_save :if={@visit.can_edit_comment && Ritmica.Permissions.available?(@organization, :visit_comment)} visit={@visit} />
+    <.comment_save :if={!@drawer? && @visit.can_edit_comment && Ritmica.Permissions.available?(@organization, :visit_comment)} visit={@visit} />
   </div>
 </RitmicaWeb.WorkplaceControls.dialog>
