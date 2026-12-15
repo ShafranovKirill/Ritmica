@@ -13,9 +13,12 @@ defmodule RitmicaWeb.JournalEditor do
 
   @impl true
   def update(assigns, socket) do
+    requested_action = assigns[:initial]
+
     reset? =
       !Map.has_key?(socket.assigns, :context) ||
-        socket.assigns.context.editor_access != assigns.context.editor_access
+        socket.assigns.context.editor_access != assigns.context.editor_access ||
+        socket.assigns[:initial] != requested_action
 
     socket = assign(socket, assigns)
 
@@ -23,11 +26,14 @@ defmodule RitmicaWeb.JournalEditor do
       assigns.kind == :visit && socket.assigns[:mode] != nil &&
         socket.assigns.mode not in actions(assigns.context)
 
-    {:ok,
-     if(reset? || stale_action?,
-       do: reset(socket, if(assigns.kind == :notes, do: "note")),
-       else: socket
-     )}
+    initial =
+      cond do
+        assigns.kind == :notes -> "note"
+        requested_action in actions(assigns.context) -> requested_action
+        true -> nil
+      end
+
+    {:ok, if(reset? || stale_action?, do: reset(socket, initial), else: socket)}
   end
 
   @impl true

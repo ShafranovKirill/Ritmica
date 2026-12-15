@@ -322,8 +322,7 @@ defmodule RitmicaWeb.OperationsLive do
 
     with {:ok, entries} <- Waitlist.overview(actor, org.id, branch.id),
          {:ok, deliveries} <- Waitlist.sms_deliveries(actor, org.id, branch.id),
-         {:ok, catalog} <- catalog(data, actor),
-         {:ok, page} <- customers(data, actor, text_filter(params["q"], 640) || "", nil) do
+         {:ok, catalog} <- catalog(data, actor) do
       selected = Enum.find(entries, &(&1.id == id(params["entry"])))
       recipient = if selected, do: Waitlist.sms_recipient(actor, org.id, selected.id)
 
@@ -332,13 +331,12 @@ defmodule RitmicaWeb.OperationsLive do
          entries: entries,
          entry: selected,
          recipient: recipient,
-         deliveries: Map.new(Enum.reverse(deliveries), &{&1.entry_id, &1}),
-         page: page
+         deliveries: Map.new(Enum.reverse(deliveries), &{&1.entry_id, &1})
        })}
     end
   end
 
-  defp customers(%{org: org, branch: branch}, actor, term, cursor, sort \\ nil) do
+  defp customers(%{org: org, branch: branch}, actor, term, cursor, sort) do
     criterion = if contacts?(org) and phone_query?(term), do: :phone, else: :name
 
     case Customers.search(

@@ -12,6 +12,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
     Event,
     Occupancy,
     Offers,
+    PersonalSlots,
     Projection,
     Session
   }
@@ -93,7 +94,8 @@ defmodule Ritmica.Scheduling.BookingAllocation do
   end
 
   defp allocate(scope, branch, %{session_id: id} = request, customer_id, context) do
-    with %Session{branch_id: branch_id, cancelled_at: nil} = session when branch_id == branch.id <-
+    with %Session{branch_id: branch_id, cancelled_at: nil, attendance_closed_at: nil} = session
+         when branch_id == branch.id <-
            context.sessions[id],
          true <- match?(%Membership{}, scope) or session.public_booking_mode == :online,
          [offer] <-
@@ -154,23 +156,22 @@ defmodule Ritmica.Scheduling.BookingAllocation do
   defp personal_slot(scope, branch, request, context, offers, ids, customer_id)
        when is_integer(customer_id) do
     Enum.reduce_while(offers, {:error, :unavailable}, fn offer, unavailable ->
+      key =
+        PersonalSlots.slot_key(branch.id, offer.performer_id, offer.service_id, request.starts_at)
+
       with true <- offer.performer_id in ids,
-           %Session{} = session <-
-             Ritmica.Scheduling.PersonalSlots.lock(branch, offer, request.starts_at) do
+           %Session{} = session <- context.personal_slots[key] do
         requested_terms =
           request
           |> Map.take([:duration_minutes, :buffer_after_minutes])
           |> Enum.all?(fn {key, value} ->
-            value == Map.fetch!(Ritmica.Scheduling.PersonalSlots.terms(offer, session), key)
+            value == Map.fetch!(PersonalSlots.terms(offer, session), key)
           end)
 
         result =
-          if requested_terms do
-            new_context = %{context | sessions: Map.put(context.sessions, session.id, session)}
-            allocate(scope, branch, %{session_id: session.id}, customer_id, new_context)
-          else
-            {:error, :unavailable}
-          end
+          if requested_terms,
+            do: allocate(scope, branch, %{session_id: session.id}, customer_id, context),
+            else: {:error, :unavailable}
 
         case result do
           {:error, :unavailable} -> {:cont, unavailable}

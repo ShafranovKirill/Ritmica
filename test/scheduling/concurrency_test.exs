@@ -7,7 +7,7 @@ defmodule Ritmica.SchedulingConcurrencyTest do
 
   alias Ecto.Adapters.SQL.Sandbox
   alias Ritmica.{Bookings, Customers, Publication, PublicBooking, Repo, SiteAddresses, Waitlist}
-  alias Ritmica.Scheduling.{Booking, Event, Occupancy, Projection}
+  alias Ritmica.Scheduling.{Booking, BookingEditor, Event, Groups, Occupancy, Projection, Session}
 
   @endpoint RitmicaWeb.Endpoint
   test "committed schedule changes reach windows and open visits, rollback stays silent" do
@@ -409,6 +409,70 @@ defmodule Ritmica.SchedulingConcurrencyTest do
     results = race(commands)
     assert [{:ok, [_]}] = Enum.filter(results, &match?({:ok, [_]}, &1))
     assert [{:error, {:unavailable, [_]}}] = Enum.reject(results, &match?({:ok, [_]}, &1))
+  end
+
+  test "journal and online booking compete for the same personal window" do
+    s = setup_studio!("race-personal-window")
+
+    {session, request} =
+      unboxed(fn ->
+        Ritmica.Organizations.OwnerSetup
+        |> Repo.get!(s.org.id)
+        |> Ecto.Changeset.change(setup_owner_id: s.owner.id, setup_step: :complete)
+        |> Repo.update!()
+
+        public!(s)
+        p = performer(s)
+        shift(s, p)
+        start = moment(s, ~T[10:00:00])
+
+        assert {:ok, [series]} =
+                 Groups.create(
+                   s.owner.id,
+                   s.org.id,
+                   s.branch.id,
+                   s.service.id,
+                   %{
+                     name: "Персональное окно",
+                     kind: :personal,
+                     sessions: [%{starts_at: start, performer_id: p.id, capacity: 1}]
+                   },
+                   "create-personal-window"
+                 )
+
+        {Repo.get_by!(Session, series_id: series), selection(s, start, p)}
+      end)
+
+    results =
+      race([
+        fn ->
+          BookingEditor.create(s.owner.id, s.org.id, "journal-book", s.customer.id, [request])
+        end,
+        fn ->
+          Bookings.public_book(
+            s.org.slug,
+            "online-book",
+            %{name: "Online customer", phone: "+79991234561"},
+            [request]
+          )
+        end
+      ])
+
+    assert [{:ok, [id]}] = Enum.filter(results, &match?({:ok, [_]}, &1))
+    assert [{:error, {:unavailable, [_]}}] = Enum.reject(results, &match?({:ok, [_]}, &1))
+
+    unboxed(fn ->
+      booking = Repo.get!(Booking, id)
+      assert booking.session_id == session.id
+      assert booking.starts_at == session.starts_at
+
+      assert Repo.one(from(b in Booking, where: b.session_id == ^session.id, select: count(b.id))) ==
+               1
+
+      assert Repo.one(
+               from(o in Occupancy, where: o.organization_id == ^s.org.id, select: count(o.id))
+             ) == 1
+    end)
   end
 
   test "simultaneous comment edits commit a single revision and event" do

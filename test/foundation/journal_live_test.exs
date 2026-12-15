@@ -28,6 +28,7 @@ defmodule Ritmica.JournalLiveTest do
       "/admin/organizations/#{s.org.id}/branches/#{other.id}/journal?day=#{s.day}&mode=windows&view=day"
 
     assert has_element?(view, "a[data-workspace-option='#{other.id}'][href='#{target}']")
+    refute has_element?(view, "#work-journal[data-journal-scroll]")
     view |> element(".journal-mode:not([aria-current])") |> render_click()
     assert_patch(view)
     view |> element(".journal-mode:not([aria-current])") |> render_click()
@@ -36,6 +37,68 @@ defmodule Ritmica.JournalLiveTest do
     render_patch(view, path <> "?day=#{s.day}&window_service=99999999")
     assert has_element?(view, "#journal-new-booking")
     refute has_element?(view, ".journal-mode[href*=window_service]")
+  end
+
+  test "an off-shift visit stays in the calendar and list without a separate summary" do
+    s = provisioned_studio("journal-grid-without-summary")
+    profile = Repo.get!(Ritmica.Organizations.OwnerSetup, s.org.id)
+
+    Repo.update!(
+      Ecto.Changeset.change(profile, setup_owner_id: s.owner.id, setup_step: :complete)
+    )
+
+    staff = performer(s)
+    shift(s, staff, %{starts_at: ~T[13:00:00], ends_at: ~T[17:00:00]})
+
+    spec = %{
+      performer_id: staff.id,
+      starts_at: moment(s, ~T[10:00:00]),
+      ends_at: moment(s, ~T[10:30:00])
+    }
+
+    assert {:ok, [session_id]} =
+             Ritmica.Scheduling.Groups.create_work_schedule_entry(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               s.service.id,
+               spec,
+               s.customer.id,
+               :later,
+               "journal-outside-shift"
+             )
+
+    {:ok, booking} =
+      Ritmica.Access.run(s.owner.id, s.org.id, :journal, fn _ ->
+        {:ok, Repo.get_by!(Ritmica.Scheduling.Booking, session_id: session_id)}
+      end)
+
+    booking_id = to_string(booking.id)
+    conn = staff_conn(s.owner, "journal-grid-without-summary@example.test")
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}"
+
+    {:ok, view, _} = live(conn, path)
+
+    for mode <- ["day", "week"] do
+      html = render_patch(view, path <> "&view=#{mode}")
+      assert has_element?(view, "#work-journal[data-journal-scroll] #journal-calendar")
+      refute has_element?(view, "#schedule-summary")
+
+      [calendar] =
+        html
+        |> LazyHTML.from_document()
+        |> LazyHTML.query("#journal-calendar")
+        |> LazyHTML.attribute("data-calendar")
+
+      assert [%{"id" => ^booking_id}] = Jason.decode!(calendar)["events"]
+    end
+
+    render_patch(view, path <> "&view=list")
+    assert has_element?(view, "#work-journal[data-journal-scroll] #journal-calendar")
+    refute has_element?(view, "#schedule-summary")
+    view |> element(".work-journal-results #open-visit-#{booking_id}") |> render_click()
+    assert_patch(view)
+    assert has_element?(view, "#visit-sheet")
   end
 
   test "window filters combine available starts for the chosen services" do
@@ -299,18 +362,40 @@ defmodule Ritmica.JournalLiveTest do
 
     view |> element("#journal-waitlist") |> render_click()
     assert has_element?(view, "#journal-waitlist-dialog")
-    render_change(form(view, "#wait-customer-search"), %{"query" => s.customer.name})
 
     view
-    |> form("#wait-entry-form", %{
-      "customer_id" => to_string(s.customer.id),
+    |> form("#wait-entry-form", %{"query" => s.customer.name})
+    |> render_change(%{"_target" => ["query"]})
+
+    render_click(element(view, "#wait-entry-customer-results button", s.customer.name))
+    render_click(element(view, "#wait-entry-form button[phx-click=customer-reset]"))
+
+    phone = "+79990001314"
+
+    view
+    |> form("#wait-entry-form", %{"query" => phone})
+    |> render_change(%{"_target" => ["query"]})
+
+    render_click(element(view, "#wait-entry-customer-results-create"))
+    assert has_element?(view, "#wait-entry-client-phone[value='#{phone}']")
+
+    attrs = %{
       "service_id" => to_string(s.service.id),
       "from_date" => to_string(s.day),
-      "to_date" => to_string(s.day)
-    })
+      "to_date" => to_string(s.day),
+      "client" => %{"first_name" => "Лид", "last_name" => "Ожидающий"}
+    }
+
+    view
+    |> form("#wait-entry-form", Map.put(attrs, "to_date", to_string(Date.add(s.day, -1))))
     |> render_submit()
 
+    refute Repo.get_by(Ritmica.Customers.Customer, phone: phone)
+
+    view |> form("#wait-entry-form", attrs) |> render_submit()
+
     assert has_element?(view, "#journal-waitlist-dialog", "Запрос добавлен.")
+    assert Repo.get_by!(Ritmica.Customers.Customer, phone: phone).name == "Лид Ожидающий"
     view |> element("#journal-waitlist-dialog a", "Подобрать время") |> render_click()
     assert has_element?(view, "#journal-waitlist-dialog #find-entry-slots")
     view |> element("#find-entry-slots") |> render_submit(%{"day" => to_string(s.day)})
@@ -396,11 +481,16 @@ defmodule Ritmica.JournalLiveTest do
       "/admin/organizations/#{s.org.id}/visits/#{id}?day=#{day}&performer=#{trainer.id}&view=week"
 
     assert view |> element("#open-visit-#{id}") |> render_click() =~ "Комментарий к записи"
+    assert_patch(view, visit)
+    assert has_element?(view, "#visit-sheet.schedule-record-drawer")
+    refute has_element?(view, "#new-booking-sheet")
+    render_click(element(view, "#visit-sheet a", "Редактировать"))
     assert assert_patch(view) =~ "edit=1"
-    refute has_element?(view, "#new-booking-sheet footer a", "Карточка визита")
-    render_patch(view, visit)
-    assert has_element?(view, "#visit-sheet .saved-visit-time", trainer.name)
-    assert has_element?(view, "#visit-sheet .saved-visit-service", s.service.name)
+    assert has_element?(view, "#new-booking-sheet")
+    render_click(element(view, "#new-booking-sheet [data-close-visit]"))
+    assert_patch(view, visit)
+    assert has_element?(view, "#visit-sheet .schedule-visit-summary", trainer.name)
+    assert has_element?(view, "#visit-sheet #visit-title", s.service.name)
     assert has_element?(view, "#visit-sheet .saved-visit-client", s.customer.name)
     refute has_element?(view, "#visit-sheet a[href^='tel:']")
 
@@ -441,7 +531,7 @@ defmodule Ritmica.JournalLiveTest do
     assert {:ok, events} = Ritmica.Scheduling.Journal.booking_history(first.id, s.org.id, id)
     assert Enum.count(events, &(&1.kind == :comment_changed)) == 2
 
-    assert view |> element("#visit-sheet a", "Вернуться в расписание") |> render_click() =~
+    assert view |> element("#visit-sheet a[data-close-visit]") |> render_click() =~
              "Расписание"
 
     assert_patch(view, journal)
@@ -605,6 +695,38 @@ defmodule Ritmica.JournalLiveTest do
            ]
   end
 
+  test "the individual booking editor excludes group services and points to the group schedule" do
+    alias Ritmica.Catalog
+
+    s = provisioned_studio("journal-group-service")
+
+    Ritmica.Organizations.OwnerSetup
+    |> Ritmica.Repo.get!(s.org.id)
+    |> Ecto.Changeset.change(setup_owner_id: s.owner.id, setup_step: :complete)
+    |> Ritmica.Repo.update!()
+
+    {:ok, staff} = Catalog.create_performer(s.owner.id, s.org.id, %{name: "Group trainer"})
+    {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [:group_classes])
+
+    {:ok, group} =
+      Catalog.create_service(s.owner.id, s.org.id, %{
+        name: "Group class",
+        category_id: s.service.category_id,
+        duration_minutes: 30,
+        service_type: "group",
+        capacity: 4
+      })
+
+    offer(%{s | service: group}, staff, s.branch)
+
+    conn = staff_conn(s.owner, "journal-group-service@example.test")
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?new=1&day=#{s.day}"
+    {:ok, view, _} = live(conn, path)
+
+    refute has_element?(view, "#appointment input[name='entry[service]'][value='#{group.id}']")
+    assert has_element?(view, "#new-booking-sheet .appointment-middle", "Групповое расписание")
+  end
+
   test "the booking editor creates one customer with the visit and finds them by email" do
     s = studio("booking-quick-customer")
     staff = performer(s)
@@ -617,9 +739,15 @@ defmodule Ritmica.JournalLiveTest do
     render_click(element(view, ".appointment-statuses button[aria-pressed=true]"))
     assert has_element?(view, ".appointment-statuses button[aria-pressed=true]", "Ожидание")
 
+    phone = "+79990002211"
+    search_for_customer(view, phone)
+    render_click(element(view, "#appointment-customer-results-create"))
+    assert has_element?(view, "#appointment-client-phone[value='#{phone}']")
+
     form = %{
-      name: "Тестовый клиент",
-      phone: "+79990002211",
+      first_name: "Тестовый",
+      last_name: "клиент",
+      phone: phone,
       email: "editor@example.test",
       performer: staff.id,
       service: s.service.id,
@@ -637,12 +765,24 @@ defmodule Ritmica.JournalLiveTest do
 
     {:ok, again, _} = live(conn, path)
 
-    render_change(form(again, "#new-journal-entry-form", entry: %{email: form.email}), %{
-      "_target" => ["entry", "email"]
-    })
+    again
+    |> form("#new-journal-entry-form", entry: %{customer_query: form.email, time: "11:15"})
+    |> render_change(%{"_target" => ["entry", "time"]})
 
-    render_click(element(again, "button[phx-click=pick]", form.name))
+    render_click(element(again, "button[phx-click=pick]", "Тестовый клиент"))
+    assert has_element?(again, "input[name='entry[time]'][value='11:15']")
     assert has_element?(again, "input[name='entry[customer]'][value='#{customer.id}']")
+
+    render_click(element(again, "button[phx-click=customer-search-again]"))
+    unknown = "+79990002212"
+    search_for_customer(again, unknown)
+    render_click(element(again, "#appointment-customer-results-create"))
+
+    assert again
+           |> form("#new-journal-entry-form", entry: %{form | phone: unknown})
+           |> render_submit() =~ "Время уже занято или недоступно"
+
+    refute Repo.get_by(Ritmica.Customers.Customer, phone: unknown)
   end
 
   test "journal status checkboxes apply immediately and preserve the time scale" do
@@ -792,9 +932,7 @@ defmodule Ritmica.JournalLiveTest do
     }
 
     for desk <- [a, b] do
-      render_change(form(desk, "#new-journal-entry-form", entry: %{name: s.customer.name}), %{
-        "_target" => ["entry", "name"]
-      })
+      search_for_customer(desk, s.customer.name)
 
       render_click(element(desk, "button[phx-click=pick]", s.customer.name))
     end
@@ -848,7 +986,7 @@ defmodule Ritmica.JournalLiveTest do
              Repo.get_by!(Ritmica.Scheduling.Booking, rescheduled_from_id: id)
 
     assert DateTime.compare(starts_at, moment(s, ~T[12:00:00])) == :eq
-    a |> element("#visit-sheet a", "Вернуться в расписание") |> render_click()
+    a |> element("#visit-sheet a[data-close-visit]") |> render_click()
     assert_patch(a, journal)
   end
 
@@ -1177,5 +1315,11 @@ defmodule Ritmica.JournalLiveTest do
     refute has_element?(view, "#journal-sale-menu")
     view |> element("#journal-new-booking", "Добавить запись") |> render_click()
     assert has_element?(view, "#new-booking-sheet")
+  end
+
+  defp search_for_customer(view, query) do
+    view
+    |> form("#new-journal-entry-form", entry: %{customer_query: query})
+    |> render_change(%{"_target" => ["entry", "customer_query"]})
   end
 end

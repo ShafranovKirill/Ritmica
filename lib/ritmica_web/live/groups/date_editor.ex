@@ -6,7 +6,7 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
   import RitmicaWeb.AdminFields, only: [field: 1, options: 1, id: 1]
 
   import RitmicaWeb.GroupsLive.Workspace,
-    only: [refresh: 1, trainers: 2, parse_day: 1, local: 2, local: 3, error_text: 2]
+    only: [refresh_series_editor: 1, trainers: 2, parse_day: 1, local: 2, local: 3, error_text: 2]
 
   alias Ritmica.Workplace
   alias Ritmica.Scheduling.{Calendar, Groups, Recurrence}
@@ -34,7 +34,7 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
 
   @impl true
   def handle_event(event, params, socket) do
-    socket = refresh(socket)
+    socket = refresh_series_editor(socket)
 
     if socket.assigns.data,
       do: {:noreply, command(event, params, socket)},

@@ -6,7 +6,7 @@ defmodule RitmicaWeb.GroupsLive.TrainerReplacement do
   import RitmicaWeb.AdminFields, only: [field: 1, options: 1, id: 1]
 
   import RitmicaWeb.GroupsLive.Workspace,
-    only: [refresh: 1, trainers: 2, upcoming?: 1, local: 2, error_text: 2]
+    only: [refresh_series_editor: 1, trainers: 2, upcoming?: 1, local: 2, error_text: 2]
 
   alias Ritmica.Scheduling.{Calendar, Groups}
 
@@ -15,7 +15,7 @@ defmodule RitmicaWeb.GroupsLive.TrainerReplacement do
 
   @impl true
   def handle_event(event, params, socket) do
-    socket = refresh(socket)
+    socket = refresh_series_editor(socket)
 
     if socket.assigns.data,
       do: {:noreply, command(event, params, socket)},
@@ -33,6 +33,7 @@ defmodule RitmicaWeb.GroupsLive.TrainerReplacement do
        ) do
     with %{session: session} <-
            Enum.find(details.dates, &(&1.session.id == id(raw) and upcoming?(&1.session))),
+         true <- allowed_selection?(socket.assigns, session.id, scope),
          trainer when not is_nil(trainer) <-
            Enum.find(trainers(data, details.series.service_id), &(&1.id == id(value))),
          true <- scope in ["one", "following"] do
@@ -84,7 +85,11 @@ defmodule RitmicaWeb.GroupsLive.TrainerReplacement do
          ) do
       {:ok, _} ->
         send(self(), {:group_trainer_replaced, socket.assigns.revision})
-        assign(refresh(socket), replacement: nil, notice: gettext("Тренер заменён."))
+
+        assign(refresh_series_editor(socket),
+          replacement: nil,
+          notice: gettext("Тренер заменён.")
+        )
 
       {:error, reason} ->
         assign(socket, replacement: nil, notice: error_text(reason, data.branch))
@@ -92,4 +97,17 @@ defmodule RitmicaWeb.GroupsLive.TrainerReplacement do
   end
 
   defp command(_, _, socket), do: socket
+
+  defp single_session(assigns) do
+    id = id(assigns.params["replace_session"])
+    Enum.find(assigns.data.details.dates, &(&1.session.id == id and upcoming?(&1.session)))
+  end
+
+  defp allowed_selection?(assigns, id, scope) do
+    case single_session(assigns) do
+      nil -> is_nil(assigns.params["replace_session"])
+      %{session: %{id: ^id}} -> scope == "one"
+      _ -> false
+    end
+  end
 end

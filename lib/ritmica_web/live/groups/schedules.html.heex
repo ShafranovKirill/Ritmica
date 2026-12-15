@@ -1,10 +1,21 @@
 <div>
   <div class="work-toolbar group-list-filters">
-    <SaladUI.Button.button id="group-filter-trigger" type="button" variant="outline" class="work-button work-outline"
-      aria-controls="group-schedule-filters" {%{popovertarget: "group-schedule-filters"}}>
-      {gettext("Фильтры")}
-    </SaladUI.Button.button>
-    <p :if={map_size(@filters) > 0} class="work-hint">{gettext("Применено фильтров: %{count}", count: map_size(@filters))}</p>
+    <div class="group-filter-summary">
+      <SaladUI.Button.button id="group-filter-trigger" type="button" variant="outline" class="work-button work-outline"
+        aria-controls="group-schedule-filters" {%{popovertarget: "group-schedule-filters"}}>
+        {gettext("Фильтры")}
+      </SaladUI.Button.button>
+      <p :if={map_size(@filters) > 0} class="work-hint">{gettext("Применено фильтров: %{count}", count: map_size(@filters))}</p>
+    </div>
+    <.link :if={GroupsLive.can_create_schedule?(@data.org, @data.kind)}
+      patch={GroupsLive.schedule_path(@data, %{"day" => Enum.max([@data.day, @data.today], Date), "schedule" => "1"})}
+      class={["work-button work-primary", @data.kind == :personal && "personal-schedule-create"]} id="group-create"
+      aria-label={if @data.kind == :personal, do: gettext("Создать расписание")}>
+      <span :if={@data.kind == :personal} class="personal-schedule-create-icon" aria-hidden="true">
+        <RitmicaWeb.JournalComponents.journal_icon name="plus" />
+      </span>
+      <span>{if @data.kind == :personal, do: gettext("Создать расписание"), else: gettext("Добавить расписание")}</span>
+    </.link>
     <section id="group-schedule-filters" popover="auto" role="dialog" aria-label={gettext("Фильтры расписаний")}
       class="work-card group-filter-panel">
       <form phx-submit="schedule-filter" class="admin-stack">
@@ -36,43 +47,42 @@
             <SaladUI.Table.table_head>{gettext("Категория записи")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Направление")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Исполнитель")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head>{gettext("Пространство")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head>{gettext("Зал / кабинет")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Начало")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Конец")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Дни недели")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head :if={GroupsLive.can_schedule?(@data.org)}>{gettext("Действия")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head>{gettext("Действия")}</SaladUI.Table.table_head>
           </SaladUI.Table.table_row>
         </SaladUI.Table.table_header>
         <SaladUI.Table.table_body>
-          <SaladUI.Table.table_row :for={row <- rows} id={"group-schedule-#{row.series.id}"}>
+          <SaladUI.Table.table_row :for={row <- rows} id={"group-schedule-#{row.series.id}"} class="schedule-click-row">
             <SaladUI.Table.table_cell data-label={gettext("Категория записи")}>{row.category || gettext("Без категории")}</SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Направление")}>
-              <.link patch={GroupsLive.path(@data.org.id, @data.branch.id, %{"series" => row.series.id, "day" => @data.day})} class="work-inline-link">
-                {row.service}
-              </.link>
+              <.link id={"group-series-open-#{row.series.id}"} class="schedule-list-title"
+                patch={GroupsLive.series_path(@data, row.series.id)}>{row.service}</.link>
               <p :if={row.service != row.series.name} class="work-hint">{row.series.name}</p>
               <small class="work-hint">{gettext("Занятий: %{count}", count: row.count)}</small>
             </SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell title={Enum.join(row.trainers, ", ")} data-label={gettext("Исполнитель")}>{summarize(row.trainers)}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell title={Enum.join(row.rooms, ", ")} data-label={gettext("Пространство")}>{summarize(row.rooms)}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell title={Enum.join(row.rooms, ", ")} data-label={gettext("Зал / кабинет")}>{summarize(row.rooms)}</SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Начало")}>{local(row.first, @data.branch, "%d.%m.%Y")}</SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Конец")}>{local(row.last, @data.branch, "%d.%m.%Y")}</SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Дни недели")} title={Enum.join(row.times, ", ")}>
               <span>{week_label(row.weekdays)}</span>
               <small class="work-hint">{summarize(row.times)}</small>
             </SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell :if={GroupsLive.can_schedule?(@data.org)} data-label={gettext("Действия")}>
+            <SaladUI.Table.table_cell data-label={gettext("Действия")}>
               <div class="admin-actions group-list-row-actions">
                 <.link :if={@data.org.role == :owner} id={"group-history-#{row.series.id}"} navigate={schedule_history_path(@data, row.series.id)}
                   title={gettext("История расписания")} aria-label={gettext("История расписания")} class="work-button work-outline">
                   <RitmicaWeb.JournalComponents.journal_icon name="clock" />
                 </.link>
-                <.link :if={@data.org.role != :owner} id={"group-dates-#{row.series.id}"}
-                  patch={GroupsLive.path(@data.org.id, @data.branch.id, %{"series" => row.series.id, "day" => @data.day})}
+                <.link :if={!GroupsLive.can_schedule?(@data.org)} id={"group-dates-#{row.series.id}"}
+                  patch={GroupsLive.series_path(@data, row.series.id)}
                   title={gettext("Открыть занятия")} aria-label={gettext("Открыть занятия")} class="work-button work-outline">
                   <RitmicaWeb.JournalComponents.journal_icon name="calendar-days" />
                 </.link>
-                <.link :for={{action, label, icon} <- schedule_actions()} id={"group-#{action}-#{row.series.id}"}
+                <.link :for={{action, label, icon} <- if(GroupsLive.can_schedule?(@data.org), do: schedule_actions(), else: [])} id={"group-#{action}-#{row.series.id}"}
                   patch={schedule_action_path(@data, row.series.id, action)} title={label} aria-label={label}
                   class="work-button work-outline">
                   <RitmicaWeb.JournalComponents.journal_icon name={icon} />

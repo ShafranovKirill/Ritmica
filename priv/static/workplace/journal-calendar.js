@@ -227,7 +227,7 @@ export const journalCalendar = {
     });
     const windows = data.windows.map(interval => ({
       ...interval,
-      extendedProps: {windowStart: interval.start, windowEnd: interval.end}
+      extendedProps: {...interval.extendedProps, windowStart: interval.start, windowEnd: interval.end}
     }));
     const shifts = data.workingWindows.map(interval => ({
       ...interval, display: "background", backgroundColor: "var(--surface)", extendedProps: {working: true}
@@ -258,7 +258,7 @@ export const journalCalendar = {
         locale: document.documentElement.lang,
         headerToolbar: false,
         allDaySlot: false,
-        height: view === "listDay" ? "auto" : "var(--journal-calendar-height, calc(100dvh - 60px))",
+        height: "var(--journal-calendar-height, calc(100dvh - 60px))",
         datesAboveResources: data.view === "week",
         dayHeaderFormat: date => {
           const weekday = date.toLocaleDateString(document.documentElement.lang, {weekday: "short"});
@@ -322,6 +322,22 @@ export const journalCalendar = {
           if (event.extendedProps.selectedTime) return {domNodes: [document.createTextNode("✓ " + event.extendedProps.selectedTime)]};
           if (event.extendedProps.working) return {domNodes: []};
           if (event.extendedProps.scheduleBreak) return this.breakCard(event.extendedProps.scheduleBreak);
+          if (event.extendedProps.personalWindow) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.id = `journal-event-${event.id}`;
+            button.className = "journal-personal-window-control";
+            const starts = event.extendedProps.windowStart.slice(11, 16);
+            const label = document.createElement("span");
+            label.textContent = starts + " +";
+            button.append(label);
+            button.setAttribute("aria-label", [t("Выбрать время"), starts, event.extendedProps.service, event.extendedProps.trainer].join(" "));
+            button.onclick = eventObject => {
+              eventObject.stopPropagation();
+              this.openEvent(event.id);
+            };
+            return {domNodes: [button]};
+          }
           if (event.display === "background") return this.slots.windowControl(event);
           if (event.display === "pointer") {
             const time = document.createElement("time");

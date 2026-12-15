@@ -1,7 +1,9 @@
 <RitmicaWeb.WorkplaceControls.dialog
   id="visit-sheet"
   phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
-  class="work-sheet saved-visit-dialog"
+  phx-hook={if @drawer_base && !@host_hook?, do: "GroupSheet"}
+  class={["work-sheet saved-visit-dialog", @drawer? && "schedule-record-drawer"]}
+  data-return-focus={@trigger}
   aria-labelledby="visit-title"
   data-visit-id={@visit.id}
 >
@@ -14,15 +16,26 @@
   <% duration = DateTime.diff(@visit.ends_at, @visit.starts_at, :minute) %>
   <header class="work-sheet-heading saved-visit-heading">
     <div>
-      <p class="work-context-caption">{@organization.name} {@branch_name}</p>
-      <h2 id="visit-title">{gettext("Запись №")}{@visit.id}</h2>
+      <p class="work-context-caption">{if @drawer?, do: @branch_name, else: [@organization.name, " ", @branch_name]}</p>
+      <h2 id="visit-title">{if @drawer?, do: @visit.service, else: gettext("Запись №%{id}", id: @visit.id)}</h2>
+      <p :if={@drawer?} class="work-hint">
+        {local(@visit.starts_at, @visit.timezone, "%d.%m.%Y · %H:%M")}–{local(@visit.ends_at, @visit.timezone, "%H:%M")}
+      </p>
+      <div :if={@drawer?} class="schedule-visit-summary">
+        <span>{@visit.performer.name}</span>
+        <SaladUI.Badge.badge class="work-badge" data-status={status}>{status_label(status)}</SaladUI.Badge.badge>
+      </div>
     </div>
+    <.link :if={@drawer? && (editable?(@visit, @organization) || @session_edit_path)}
+      patch={@session_edit_path || panel_path(assigns, %{if(@drawer_base, do: "record_edit", else: "edit") => "1"})}
+      replace data-visit-exit class="work-button work-outline">{gettext("Редактировать")}</.link>
     <.link
       class="ritmica-dialog-close"
       patch={unless @navigation.external?, do: @navigation.return_to}
       navigate={if @navigation.external?, do: @navigation.return_to}
       replace
       data-close-visit
+      data-group-close
       aria-label={gettext("Закрыть визит")}
     ></.link>
   </header>
@@ -43,8 +56,9 @@
   </fieldset>
   <div class="saved-visit-workspace">
     <section class="saved-visit-time saved-visit-section" aria-labelledby="saved-visit-details">
-      <h3 id="saved-visit-details">{gettext("Детали записи")}</h3>
-      <dl class="saved-visit-facts">
+      <h3 :if={!@drawer?} id="saved-visit-details">{gettext("Детали записи")}</h3>
+      <span :if={@drawer?} id="saved-visit-details" class="work-sr-only">{gettext("Комментарий")}</span>
+      <dl :if={!@drawer?} class="saved-visit-facts">
         <div>
           <dt>{gettext("Сотрудник")}</dt>
           <dd><span class="staff-person-label"><RitmicaWeb.StaffAvatar.avatar name={@visit.performer.name} photo={@visit.performer.thumbnail_data} />{@visit.performer.name}</span></dd>
@@ -66,6 +80,8 @@
       <.live_component :if={Ritmica.Permissions.available?(@organization, :visit_comment)} module={RitmicaWeb.VisitComment}
         id={"comment-editor-#{@visit.id}"} visit={@visit} organization={@organization} editor_access={@context.editor_access}
         actor={@context.actor} work_token={@context.work_token} purpose={@context.purpose} />
+      <.comment_save :if={@drawer? && @visit.can_edit_comment && Ritmica.Permissions.available?(@organization, :visit_comment)}
+        visit={@visit} />
       <div :if={!Ritmica.Permissions.available?(@organization, :visit_comment)} class="work-visit-readonly">
         <h3>{gettext("Комментарий к записи")}</h3>
         <p>{@visit.comment || gettext("Комментария пока нет.")}</p>
@@ -77,7 +93,7 @@
     >
       <nav class="work-tabs work-visit-tabs" aria-label={gettext("Карточка визита")}>
         <.link
-          patch={visit_path(@organization.id, @visit.id, @navigation.params)}
+          patch={panel_path(assigns)}
           replace
           aria-current={if @tab == "details", do: "page"}
         >
@@ -85,36 +101,40 @@
         </.link>
         <.link
           :if={Ritmica.Permissions.available?(@organization, :notes)}
-          patch={visit_path(@organization.id, @visit.id, Map.put(@navigation.params, "tab", "notes"))}
+          patch={panel_path(assigns, %{"tab" => "notes"})}
           replace
           aria-current={if @tab == "notes", do: "page"}
         >
           {gettext("Заметки")}
         </.link>
         <.link
-          patch={visit_path(@organization.id, @visit.id, Map.put(@navigation.params, "tab", "history"))}
+          patch={panel_path(assigns, %{"tab" => "history"})}
           replace
           aria-current={if @tab == "history", do: "page"}
         >
           {gettext("История")}
         </.link>
       </nav>
-      <section :if={@tab == "details"} class="saved-visit-order">
-        <div class="saved-visit-order-heading">
+      <section :if={@tab == "details" && (!@drawer? || finance)} class="saved-visit-order">
+        <div :if={!@drawer?} class="saved-visit-order-heading">
           <h3>{gettext("Услуга")}</h3>
           <SaladUI.Badge.badge class="work-badge" data-status={status}>
             {status_label(status)}
           </SaladUI.Badge.badge>
         </div>
         <dl class="saved-service-item">
-          <dt>{@visit.service}</dt>
+          <dt>{if @drawer?, do: gettext("Стоимость"), else: @visit.service}</dt>
           <dd :if={finance}>{RitmicaWeb.AdminFields.booking_price(@visit.price_minor, @visit.currency)}</dd>
         </dl>
-        <dl :if={finance && @visit.discount} class="saved-service-item">
-          <dt>{gettext("Исходная цена")}</dt>
-          <dd>{RitmicaWeb.AdminFields.booking_price(@visit.discount["base_minor"], @visit.currency)}</dd>
-          <dt>{gettext("Применённые скидки")}</dt>
-          <dd>{Enum.map_join(@visit.discount["rules"], ", ", &"#{&1["name"]} (#{&1["percent"]}%)")}</dd>
+        <dl :if={finance && @visit.discount} class="saved-service-discounts">
+          <div class="saved-service-item">
+            <dt>{gettext("Исходная цена")}</dt>
+            <dd>{RitmicaWeb.AdminFields.booking_price(@visit.discount["base_minor"], @visit.currency)}</dd>
+          </div>
+          <div class="saved-service-item">
+            <dt>{gettext("Применённые скидки")}</dt>
+            <dd>{Enum.map_join(@visit.discount["rules"], ", ", &"#{&1["name"]} (#{&1["percent"]}%)")}</dd>
+          </div>
         </dl>
       </section>
       <.live_component
@@ -123,7 +143,7 @@
         id={"visit-actions-#{@visit.id}"}
         kind={:visit}
         context={@context}
-        initial={nil}
+        initial={if @action == "move" && DateTime.after?(@visit.starts_at, DateTime.utc_now()), do: "move"}
       />
       <.live_component
         :if={@tab == "notes" && Ritmica.Permissions.available?(@organization, :notes)}
@@ -155,7 +175,8 @@
             </p>
             <.link
               :if={event.related_booking_id}
-              patch={visit_path(@organization.id, event.related_booking_id, @navigation.params)}
+              patch={if @drawer_base, do: RitmicaWeb.ScheduleDrawer.path(@drawer_base, :visit, event.related_booking_id),
+                else: visit_path(@organization.id, event.related_booking_id, @navigation.params)}
               replace
               data-visit-exit
               class="work-inline-link"
@@ -194,7 +215,7 @@
         work_token={@context.work_token}
       />
       <.live_component
-        :if={payment_panel}
+        :if={payment_panel && !@drawer?}
         module={RitmicaWeb.VisitFinance}
         id={"visit-finance-#{@visit.id}"}
         actor={@context.actor}
@@ -203,8 +224,15 @@
         work_token={@context.work_token}
       />
     </section>
+    <section :if={payment_panel && @drawer?} class="saved-visit-payment saved-visit-section" aria-label={gettext("Оплата")}>
+      <RitmicaWeb.Disclosure.section id={"schedule-payment-#{@visit.id}"}>
+        <:title>{gettext("Оплата")}</:title>
+        <.live_component module={RitmicaWeb.VisitFinance} id={"visit-finance-#{@visit.id}"}
+          actor={@context.actor} org={@organization.id} visit={@visit.id} work_token={@context.work_token} />
+      </RitmicaWeb.Disclosure.section>
+    </section>
   </div>
-  <div class="work-sheet-footer">
+  <div :if={!@drawer? || @navigation.external?} class="work-sheet-footer">
     <.link
       patch={unless @navigation.external?, do: @navigation.return_to}
       navigate={if @navigation.external?, do: @navigation.return_to}
@@ -214,14 +242,6 @@
     >
       {@navigation.label}
     </.link>
-    <SaladUI.Button.button
-      :if={@visit.can_edit_comment && Ritmica.Permissions.available?(@organization, :visit_comment)}
-      form={"visit-comment-#{@visit.id}"}
-      class="work-button work-primary"
-      type="submit"
-      data-save-comment
-    >
-      <span class="work-save-label">{gettext("Сохранить комментарий")}</span><span class="work-save-progress">{gettext("Сохранение…")}</span>
-    </SaladUI.Button.button>
+    <.comment_save :if={!@drawer? && @visit.can_edit_comment && Ritmica.Permissions.available?(@organization, :visit_comment)} visit={@visit} />
   </div>
 </RitmicaWeb.WorkplaceControls.dialog>

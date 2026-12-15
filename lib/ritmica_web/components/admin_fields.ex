@@ -34,18 +34,25 @@ defmodule RitmicaWeb.AdminFields do
   attr(:id, :string, required: true)
   attr(:title, :string, required: true)
   attr(:trigger, :string, required: true)
+  attr(:fallback_trigger, :string, default: nil)
+  attr(:initial_focus, :string, default: nil)
   attr(:close_path, :string, required: true)
   attr(:size, :atom, values: [:default, :large], default: :default)
+  attr(:heading, :boolean, default: true)
+  attr(:modal_class, :string, default: nil)
   slot(:inner_block, required: true)
 
   def create_dialog(assigns) do
     ~H"""
-    <RitmicaWeb.WorkplaceControls.dialog id={@id} phx-hook="GroupSheet" class={["work-card work-confirm studio-create-dialog", @size == :large && "studio-create-dialog-large"]}
-      aria-labelledby={@id <> "-title"} data-return-focus={@trigger}>
-      <header class="studio-create-dialog-header">
+    <RitmicaWeb.WorkplaceControls.dialog id={@id} phx-hook="GroupSheet" class={["work-card work-confirm studio-create-dialog", @size == :large && "studio-create-dialog-large", @modal_class]}
+      aria-labelledby={@id <> "-title"} data-return-focus={@trigger} data-return-focus-fallback={@fallback_trigger}
+      data-initial-focus={@initial_focus}>
+      <header :if={@heading} class="studio-create-dialog-header">
         <h2 id={@id <> "-title"}>{@title}</h2>
         <.link patch={@close_path} replace data-group-close aria-label={gettext("Закрыть")} class="ritmica-dialog-close"></.link>
       </header>
+      <h2 :if={!@heading} id={@id <> "-title"} class="work-sr-only">{@title}</h2>
+      <.link :if={!@heading} patch={@close_path} replace data-group-close aria-label={gettext("Закрыть")} class="ritmica-dialog-close"></.link>
       <div :if={@size == :large} class="studio-create-dialog-body">{render_slot(@inner_block)}</div>
       {if @size != :large, do: render_slot(@inner_block)}
     </RitmicaWeb.WorkplaceControls.dialog>
@@ -63,7 +70,7 @@ defmodule RitmicaWeb.AdminFields do
 
   attr(:rest, :global,
     include:
-      ~w(min max step maxlength autocomplete inputmode pattern placeholder list required accept readonly)
+      ~w(min max step maxlength autocomplete form inputmode pattern placeholder list required accept readonly)
   )
 
   def field(assigns) do

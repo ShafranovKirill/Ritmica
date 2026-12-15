@@ -1,8 +1,10 @@
 <div class="admin-stack">
   <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
   <%= if @data do %>
+    <% single = single_session(assigns) %>
     <SaladUI.Card.card
-      :if={Enum.any?(@data.details.dates, &upcoming?(&1.session))}
+      :if={Ritmica.Scheduling.Windows.can_place_groups?(@data.org) &&
+        (single || (is_nil(@params["replace_session"]) && Enum.any?(@data.details.dates, &upcoming?(&1.session))))}
       class="work-card admin-card admin-stack"
     >
       <h2>{gettext("Заменить тренера")}</h2>
@@ -14,6 +16,7 @@
       >
         <div class="journal-fields">
           <.field
+            :if={!single}
             name="session"
             label={gettext("Занятие")}
             type="select"
@@ -28,11 +31,17 @@
             ]}
           />
           <.field
+            :if={!single}
             name="scope"
             label={gettext("Какие занятия")}
             type="select"
             options={[{gettext("Только это занятие"), "one"}, {gettext("С этой даты и далее"), "following"}]}
           />
+          <div :if={single}>
+            <input type="hidden" name="session" value={single.session.id} />
+            <input type="hidden" name="scope" value="one" />
+            <span>{local(single.session.starts_at, @data.branch)}</span>
+          </div>
           <.field
             id="group-replacement-trainer" name="trainer"
             label={gettext("Новый тренер")}

@@ -20,7 +20,17 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
              do: :personal,
              else: :group
 
-        case load(actor, params, kind) do
+        result =
+          case socket.assigns do
+            %{drawer_base: base, data: %{org: org, branch: branch, details: details}}
+            when is_binary(base) ->
+              session(actor, org.id, branch.id, details.session.id, kind, params)
+
+            _ ->
+              load(actor, params, kind)
+          end
+
+        case result do
           {:ok, data} -> assign(socket, data: data)
           {:error, reason} -> assign(socket, data: nil, notice: message(reason))
         end
@@ -32,6 +42,21 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
     DBConnection.ConnectionError ->
       assign(socket, data: nil, notice: gettext("Не удалось загрузить занятия."))
   end
+
+  def refresh_series_editor(socket) do
+    socket = refresh(socket)
+
+    case socket.assigns.data do
+      %{page: :create} -> socket
+      data -> assign(socket, data: series_editor(data))
+    end
+  end
+
+  def series_editor(%{group_series: %{details: details, catalog: catalog}} = data)
+      when is_map(catalog),
+      do: data |> Map.merge(catalog) |> Map.merge(%{page: :series, details: details})
+
+  def series_editor(_), do: nil
 
   defp load(actor, params, kind) do
     org_id = id(params["org"])
@@ -78,6 +103,19 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
     end
   end
 
+  def session(actor, org, branch, id, kind, params) do
+    params =
+      params
+      |> Map.take(~w(day operation))
+      |> Map.merge(%{
+        "org" => to_string(org),
+        "branch" => to_string(branch),
+        "session" => to_string(id)
+      })
+
+    load(actor, params, kind)
+  end
+
   defp load_page(actor, data, %{"session" => raw} = params) do
     with session_id when is_integer(session_id) <- id(raw),
          {:ok, details} <-
@@ -93,41 +131,23 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
     end
   end
 
-  defp load_page(actor, %{org: org, branch: branch} = data, params) do
+  defp load_page(actor, %{org: org} = data, params) do
     if GroupsLive.manager?(org) do
       case params do
-        %{"series" => raw} when data.kind == :group ->
-          with series when is_integer(series) <- id(raw),
-               {:ok, details} <- Groups.series(actor, org.id, branch.id, series, data.kind),
-               {:ok, lists} <- catalog(actor, data) do
-            {:ok, Map.merge(data, Map.merge(lists, %{page: :series, details: details}))}
+        %{"create" => "1"} ->
+          if data.kind == :group or GroupsLive.can_create_schedule?(org, :personal) do
+            with {:ok, lists} <- catalog(actor, data),
+                 do: {:ok, Map.merge(data, Map.put(lists, :page, :create))}
           else
-            nil -> {:error, :not_found}
-            error -> error
+            {:error, :forbidden}
           end
 
-        %{"create" => "1"} ->
-          with {:ok, lists} <- catalog(actor, data),
-               do: {:ok, Map.merge(data, Map.put(lists, :page, :create))}
-
         _ ->
-          if GroupsLive.pro_schedule?(org) do
-            with {:ok, schedules} <-
-                   Groups.schedules(
-                     actor,
-                     org.id,
-                     branch.id,
-                     params["schedule_filters"],
-                     data.kind
-                   ) do
-              source = schedule_source(actor, org, branch, params, data.kind)
+          raw = group_series_param(data, params)
 
-              {:ok,
-               Map.merge(data, %{page: :list, schedules: schedules, schedule_source: source})}
-            end
-          else
-            with {:ok, rows} <- Groups.list(actor, org.id, branch.id, data.day),
-                 do: {:ok, Map.merge(data, %{page: :list, rows: rows})}
+          with {:ok, list} <- load_list(actor, data, params, raw),
+               {:ok, series} <- group_series(actor, data, raw) do
+            {:ok, Map.put(list, :group_series, series)}
           end
       end
     else
@@ -135,9 +155,56 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
     end
   end
 
+  defp load_list(actor, %{org: org, branch: branch} = data, params, group_series) do
+    if GroupsLive.pro_schedule?(org) do
+      with {:ok, schedules} <-
+             Groups.schedules(actor, org.id, branch.id, params["schedule_filters"], data.kind) do
+        source =
+          if is_nil(group_series), do: schedule_source(actor, org, branch, params, data.kind)
+
+        {:ok, Map.merge(data, %{page: :list, schedules: schedules, schedule_source: source})}
+      end
+    else
+      with {:ok, rows} <- Groups.list(actor, org.id, branch.id, data.day),
+           do: {:ok, Map.merge(data, %{page: :list, rows: rows})}
+    end
+  end
+
+  defp group_series_param(_, %{"series" => raw}), do: raw
+
+  defp group_series_param(%{kind: :group, org: org}, %{"schedule" => "edit", "source" => raw}) do
+    if GroupsLive.pro_schedule?(org), do: raw
+  end
+
+  defp group_series_param(_, _), do: nil
+
+  defp group_series(_, _, nil), do: {:ok, nil}
+
+  defp group_series(actor, %{org: org, branch: branch, kind: kind} = data, raw) do
+    with series when is_integer(series) <- id(raw),
+         {:ok, details} <- Groups.series(actor, org.id, branch.id, series, kind) do
+      tools =
+        if kind == :group && Ritmica.Scheduling.Windows.can_place_groups?(org) do
+          case catalog(actor, data) do
+            {:ok, result} -> result
+            _ -> nil
+          end
+        end
+
+      {:ok, %{details: details, catalog: tools}}
+    else
+      nil -> {:error, :not_found}
+      error -> error
+    end
+  end
+
   defp schedule_source(actor, org, branch, %{"schedule" => action, "source" => raw}, kind)
        when action in ["copy", "edit"] do
-    with true <- GroupsLive.can_schedule?(org, kind),
+    with true <-
+           if(action == "copy",
+             do: GroupsLive.can_create_schedule?(org, kind),
+             else: GroupsLive.can_schedule?(org, kind)
+           ),
          source when is_integer(source) <- id(raw),
          {:ok, details} <- Groups.series(actor, org.id, branch.id, source, kind) do
       details

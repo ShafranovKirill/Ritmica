@@ -189,6 +189,14 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     branch_path = ReportsLive.path(org, :branch_report, branch, period)
     network_path = ReportsLive.path(org, :network_report, branch, period)
     payroll_path = ReportsLive.path(org, :payroll_calculation, branch)
+    day_path = RitmicaWeb.DayOverviewLive.path(org, branch)
+    branch_analytics = ~s(#work-sidebar-nav .work-nav-disclosure[aria-label="Аналитика"])
+
+    assert has_element?(
+             report,
+             branch_analytics <> ~s( .work-nav-children > a:first-child[href="#{day_path}"]),
+             "Обзор дня"
+           )
 
     assert has_element?(
              report,
@@ -237,6 +245,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert_redirect(report, network_path)
     assert {:ok, overview, _} = live(conn, network_path)
     assert has_element?(overview, "#today-dashboard")
+    refute has_element?(overview, ~s(#work-sidebar-nav a[href="#{day_path}"]))
     refute has_element?(overview, "#report-period")
 
     analytics_path = ReportsLive.path(org, :network_analytics, branch, period)
@@ -482,12 +491,12 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     assert has_element?(
              admin_report,
-             ~s(#work-sidebar-nav a[aria-label="Аналитика"][href="#{branch_path}"])
+             branch_analytics <> ~s( .work-nav-children a[href="#{branch_path}"])
            )
 
-    refute has_element?(
+    assert has_element?(
              admin_report,
-             ~s(#work-sidebar-nav .work-nav-disclosure[aria-label="Аналитика"] summary)
+             branch_analytics <> ~s( .work-nav-children > a:first-child[href="#{day_path}"])
            )
 
     refute has_element?(admin_report, ~s(#work-sidebar-nav [aria-label="Расчёт зарплат"]))
@@ -522,7 +531,12 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     journal = "/admin/organizations/#{org}/branches/#{branch}/journal"
     assert {:ok, disabled_journal, _} = live(conn, journal)
-    refute has_element?(disabled_journal, ~s(#work-sidebar-nav [aria-label="Аналитика"]))
+
+    assert has_element?(
+             disabled_journal,
+             branch_analytics <> ~s( .work-nav-children > a:only-child[href="#{day_path}"])
+           )
+
     refute has_element?(disabled_journal, ~s(#work-sidebar-nav [aria-label="Расчёт зарплат"]))
   end
 end

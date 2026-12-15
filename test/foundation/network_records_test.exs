@@ -69,10 +69,11 @@ defmodule Ritmica.NetworkRecordsTest do
 
     {:ok, view, _} =
       network
-      |> element("#work-sidebar-nav a", "Записи")
+      |> element(~s(#work-sidebar-nav [aria-label="Аналитика"] a), "Реестр записей")
       |> render_click()
       |> follow_redirect(conn)
 
+    assert has_element?(view, "header h1", "Реестр записей")
     render_submit(form(view, "#network-register-filters", filters))
     assert_patch(view, list)
     assert has_element?(view, "#network-register-count", "26")
@@ -355,6 +356,14 @@ defmodule Ritmica.NetworkRecordsTest do
       |> element("#network-customers-#{relative.id} a", "История по телефону")
       |> render_click()
       |> follow_redirect(conn)
+
+    assert has_element?(
+             history,
+             ~s(#work-sidebar-nav .is-active [aria-label="Аналитика"] .work-nav-children a[aria-current=page]),
+             "Клиенты"
+           )
+
+    assert has_element?(history, ~s(#work-sidebar-nav [aria-label="Аналитика"] details[open]))
 
     today = Calendar.local_date(DateTime.utc_now(), s.branch) |> Date.to_iso8601()
 

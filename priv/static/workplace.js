@@ -9,13 +9,16 @@ import {publicationForms, publicationWorkbench} from "./workplace/publication.js
 import {adminForms, guardAdminHistory} from "./workplace/admin-forms.js";
 import {sortableOrder} from "./workplace/sortable-order.js";
 import {bookingEditor} from "./workplace/booking-editor.js";
+import {customerPickerResults} from "./workplace/customer-picker.js";
 import {commentDraft, closedCommentDraft} from "./workplace/comment-draft.js";
 import {groupSheet, journalMoveConfirm} from "./workplace/dialog-hooks.js";
 import {filterSelect, filterPeriod} from "./workplace/filter-bar.js";
 import {journalCalendar} from "./workplace/journal-calendar.js";
+import {planCalendar} from "./workplace/plan-calendar.js";
 import {guardJournalHistory, workplace} from "./workplace/journal-workplace.js";
 import {installSidebar, journalDateCalendar, sidebarJournalCalendar, workspaceSwitcher} from "./workplace/sidebar.js";
 import {installWorkTooltip} from "./workplace/tooltip.js";
+import {installScheduleActivities} from "./workplace/schedule-activities.js";
 
 function syncStaffPhoto(image) {
   if (image instanceof HTMLImageElement && image.matches(".staff-avatar img")) {
@@ -111,8 +114,13 @@ if (csrf) {
         mounted() {
           this.adapt = () => {
             const panel = this.el.querySelector("#schedule-filter-panel");
-            const compact = this.el.clientWidth < 840;
+            const search = this.el.querySelector("#schedule-search");
+            const width = this.el.clientWidth;
+            const compact = width < (search ? 1040 : 840);
             this.el.toggleAttribute("data-compact", compact);
+            if (search) {
+              search.placeholder = width <= 360 ? search.dataset.searchShortPlaceholder : search.dataset.searchPlaceholder;
+            }
             if (compact && !panel.hasAttribute("popover")) panel.setAttribute("popover", "auto");
             if (!compact && panel.hasAttribute("popover")) {
               if (panel.matches(":popover-open")) panel.hidePopover();
@@ -120,13 +128,19 @@ if (csrf) {
             }
           };
           this.panel = this.el.querySelector("#schedule-filter-panel");
+          this.staffList = this.el.querySelector("#schedule-staff-list");
           this.onToggle = event => {
-            if (event.newState === "closed" && this.panel.hasAttribute("popover") &&
-                (document.activeElement === document.body || this.panel.contains(document.activeElement))) {
-              this.el.querySelector("#schedule-filter-toggle").focus();
+            const closing = event.currentTarget;
+            const focusLost = document.activeElement === document.body || closing.contains(document.activeElement);
+            if (event.newState !== "closed" || !focusLost) return;
+            if (closing === this.staffList && this.panel.matches(":popover-open")) {
+              this.el.querySelector("#schedule-staff-trigger").focus({preventScroll: true});
+            } else if (closing === this.panel && this.panel.hasAttribute("popover")) {
+              this.el.querySelector("#schedule-filter-toggle").focus({preventScroll: true});
             }
           };
           this.panel.addEventListener("toggle", this.onToggle);
+          this.staffList.addEventListener("toggle", this.onToggle);
           this.resize = new ResizeObserver(this.adapt);
           this.resize.observe(this.el);
           this.adapt();
@@ -135,29 +149,34 @@ if (csrf) {
         destroyed() {
           this.resize.disconnect();
           this.panel.removeEventListener("toggle", this.onToggle);
+          this.staffList.removeEventListener("toggle", this.onToggle);
         }
       },
       ScheduleGrid: {
         mounted() {
+          this.removeActivities = installScheduleActivities(this.el);
           this.revealToday = () => {
             const date = this.el.querySelector("th[aria-current=date]");
             if (!date) { this.el.scrollLeft = 0; return; }
-            const fixedWidth = this.el.querySelector("th[rowspan]").offsetWidth;
+            const fixedWidth = [...this.el.querySelectorAll("th[rowspan]")].reduce((width, column) => width + column.offsetWidth, 0);
             const offset = date.getBoundingClientRect().left - this.el.getBoundingClientRect().left;
             this.el.scrollLeft += offset - fixedWidth - (this.el.clientWidth - fixedWidth - date.offsetWidth) / 2;
           };
-          this.period = this.el.dataset.period;
+          this.layout = [this.el.dataset.period, this.el.dataset.mode].join("/");
           this.revealToday();
         },
         updated() {
-          if (this.period !== this.el.dataset.period) {
-            this.period = this.el.dataset.period;
+          const layout = [this.el.dataset.period, this.el.dataset.mode].join("/");
+          if (this.layout !== layout) {
+            this.layout = layout;
             this.revealToday();
           }
-        }
+        },
+        destroyed() { this.removeActivities(); }
       },
       JournalMoveConfirm: journalMoveConfirm,
       BookingEditor: bookingEditor,
+      CustomerPickerResults: customerPickerResults,
       BookingStepOrder: bookingStepOrder,
       CategoryOrder: categoryOrder,
       ServiceEditor: serviceEditor,
@@ -217,6 +236,7 @@ if (csrf) {
         destroyed() { this.form.removeEventListener("focusin", this.mark); }
       },
       PhotoGallery: photoGallery,
+      PlanCalendar: planCalendar,
       ImageAttachment: {
         async mounted() {
           const {mountServicePhoto} = await import("./vendor/staff-description.js");

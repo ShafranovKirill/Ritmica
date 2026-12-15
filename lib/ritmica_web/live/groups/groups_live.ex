@@ -6,7 +6,7 @@ defmodule RitmicaWeb.GroupsLive do
   import RitmicaWeb.AdminFields, only: [id: 1]
   import __MODULE__.Workspace, only: [refresh: 1, parse_day: 1, local: 3]
 
-  alias __MODULE__.{SeriesDates, SessionCard, TrainerReplacement, WeeklyList}
+  alias __MODULE__.{SeriesDates, SessionCard, TrainerReplacement, WeeklyList, Workspace}
   alias Ritmica.Scheduling.Groups
 
   @journal_params RitmicaWeb.JournalPaths.filter_keys()
@@ -37,6 +37,8 @@ defmodule RitmicaWeb.GroupsLive do
 
   def can_schedule?(org, :group), do: can_schedule?(org)
 
+  def can_create_schedule?(org, kind), do: can_schedule?(org, kind)
+
   def path(org, branch, params \\ %{}, kind \\ :group) do
     suffix = if kind == :personal, do: "personal-schedule", else: "groups"
     base = "/admin/organizations/#{org}/branches/#{branch}/#{suffix}"
@@ -44,6 +46,111 @@ defmodule RitmicaWeb.GroupsLive do
   end
 
   def schedule_path(data, params \\ %{}), do: path(data.org.id, data.branch.id, params, data.kind)
+
+  def drawer_base(data, params) do
+    schedule_path(
+      data,
+      Map.merge(
+        %{"day" => data.day},
+        Map.take(params, ~w(series series_filter schedule source focus_session show_dates))
+      )
+    )
+  end
+
+  def series_path(data, id, params \\ %{}) do
+    schedule_path(data, Map.merge(%{"day" => data.day, "series" => id}, params))
+  end
+
+  defp series_section_path(data, id, params, section) do
+    extras = Map.take(params, ["replace_session", "series_filter"])
+    series_path(data, id, Map.put(extras, "series_section", section))
+  end
+
+  defp series_sections(data, series, editor) do
+    [{"dates", gettext("Занятия")}] ++
+      if(can_schedule?(data.org, data.kind) && !series.details.protected?,
+        do: [{"settings", gettext("Редактировать")}],
+        else: []
+      ) ++
+      if(data.kind == :group && editor, do: [{"add", gettext("Добавить даты")}], else: []) ++
+      if(
+        data.kind == :group && editor &&
+          Enum.any?(series.details.dates, &Workspace.upcoming?(&1.session)),
+        do: [{"replace", gettext("Заменить тренера")}],
+        else: []
+      )
+  end
+
+  defp series_section(params, sections) do
+    requested =
+      params["series_section"] ||
+        cond do
+          params["replace_session"] -> "replace"
+          params["schedule"] == "edit" -> "settings"
+          true -> "dates"
+        end
+
+    if List.keymember?(sections, requested, 0), do: requested, else: "dates"
+  end
+
+  defp series_trigger(data, id), do: "#{data.kind}-series-open-#{id}"
+
+  defp series_summary(details, branch) do
+    rows = details.dates
+    days = Enum.map(rows, &Ritmica.Scheduling.Calendar.local_date(&1.session.starts_at, branch))
+    weekdays = days |> Enum.map(&Date.day_of_week/1) |> Enum.uniq() |> Enum.sort()
+    weekday_names = ~w(Пн Вт Ср Чт Пт Сб Вс)
+
+    %{
+      period:
+        days
+        |> Enum.uniq()
+        |> then(&[List.first(&1), List.last(&1)])
+        |> Enum.reject(&is_nil/1)
+        |> Enum.uniq()
+        |> Enum.map_join(" – ", &Calendar.strftime(&1, "%d.%m.%Y")),
+      weekdays:
+        if(length(weekdays) == 7,
+          do: gettext("Ежедневно"),
+          else: Enum.map_join(weekdays, ", ", &Enum.at(weekday_names, &1 - 1))
+        ),
+      times:
+        rows
+        |> Enum.map(
+          &"#{local(&1.session.starts_at, branch, "%H:%M")}–#{local(&1.session.ends_at, branch, "%H:%M")}"
+        )
+        |> Enum.uniq()
+        |> summarize_values(),
+      staff:
+        rows
+        |> Enum.map(& &1.trainer)
+        |> Enum.reject(&is_nil/1)
+        |> Enum.uniq()
+        |> summarize_values(),
+      rooms:
+        rows
+        |> Enum.map(& &1.session.room)
+        |> Enum.reject(&is_nil/1)
+        |> Enum.uniq()
+        |> summarize_values(),
+      capacity:
+        rows
+        |> Enum.map(& &1.session.capacity)
+        |> Enum.uniq()
+        |> Enum.sort()
+        |> summarize_capacity()
+    }
+  end
+
+  defp summarize_values([]), do: nil
+  defp summarize_values(values) when length(values) <= 3, do: Enum.join(values, ", ")
+
+  defp summarize_values(values),
+    do: Enum.join(Enum.take(values, 3), ", ") <> " +#{length(values) - 3}"
+
+  defp summarize_capacity([]), do: nil
+  defp summarize_capacity([count]), do: to_string(count)
+  defp summarize_capacity(counts), do: "#{List.first(counts)}–#{List.last(counts)}"
 
   def windows_path(data) do
     params = %{"mode" => "windows", "window" => "1", "kind" => "group", "day" => data.day}
@@ -112,8 +219,13 @@ defmodule RitmicaWeb.GroupsLive do
     end
   end
 
-  defp session_close_path(data, _) do
-    schedule_path(data, %{"series" => data.details.series.id, "day" => data.day})
+  defp session_close_path(data, params) do
+    focus =
+      if params["series_dialog"] == "group",
+        do: %{"focus_session" => data.details.session.id},
+        else: %{}
+
+    series_path(data, data.details.series.id, focus)
   end
 
   attr(:data, :map, required: true)
@@ -138,7 +250,9 @@ defmodule RitmicaWeb.GroupsLive do
           <SaladUI.Badge.badge :if={row.session.cancelled_at} class="work-badge" data-status="cancelled">{gettext("Отменено")}</SaladUI.Badge.badge>
         </div>
         <.link id={"group-session-#{row.session.id}"} class="work-button work-outline"
-          patch={session_path_for(@data, row.session.id, %{"day" => @data.day, "series_dialog" => @dialog})}>
+          patch={RitmicaWeb.ScheduleDrawer.path(
+            drawer_base(@data, %{"schedule" => @dialog, "source" => @source.series.id, "show_dates" => "1"}),
+            :personal, row.session.id)}>
           {gettext("Открыть занятие")}
         </.link>
       </li>
@@ -214,11 +328,6 @@ defmodule RitmicaWeb.GroupsLive do
 
   @impl true
   def handle_params(params, _, socket) do
-    legacy_series? =
-      socket.assigns.live_action == :personal_schedule && Map.has_key?(params, "series")
-
-    params = if legacy_series?, do: Map.take(params, ["org", "branch", "day"]), else: params
-
     socket =
       socket
       |> assign(
@@ -231,20 +340,9 @@ defmodule RitmicaWeb.GroupsLive do
       |> refresh()
 
     case socket.assigns.data do
-      %{kind: :personal} = data when legacy_series? ->
-        if connected?(socket) do
-          {:noreply,
-           push_patch(socket,
-             to: schedule_path(data, %{"day" => data.day}),
-             replace: true
-           )}
-        else
-          {:noreply, socket}
-        end
-
       %{page: :create} = data ->
         cond do
-          can_schedule?(data.org, data.kind) ->
+          can_create_schedule?(data.org, data.kind) ->
             date = parse_day(params["day"]) || data.today
 
             {:noreply,
@@ -267,14 +365,21 @@ defmodule RitmicaWeb.GroupsLive do
 
   @impl true
   def handle_info(
+        {:group_schedule_updated, series, _day, _count},
+        %{assigns: %{data: %{group_series: %{details: %{series: %{id: series}}}} = data}} = socket
+      ) do
+    {:noreply,
+     socket
+     |> assign(next_notice: gettext("Расписание обновлено."))
+     |> push_patch(to: series_path(data, series), replace: true)}
+  end
+
+  def handle_info(
         {event, series, day, _count},
         %{assigns: %{data: %{page: :list} = data, params: %{"schedule" => action}}} = socket
       )
       when event in [:group_schedule_created, :group_schedule_updated] and
              action in ["1", "copy", "edit"] do
-    params =
-      if data.kind == :personal, do: %{"day" => day}, else: %{"series" => series, "day" => day}
-
     {:noreply,
      socket
      |> assign(
@@ -285,7 +390,7 @@ defmodule RitmicaWeb.GroupsLive do
          )
      )
      |> push_patch(
-       to: schedule_path(data, params),
+       to: series_path(data, series, %{"day" => day}),
        replace: true
      )}
   end
@@ -294,9 +399,45 @@ defmodule RitmicaWeb.GroupsLive do
       when event in [:group_schedule_created, :group_schedule_updated],
       do: {:noreply, socket}
 
-  def handle_info(:workplace_access_changed, socket) do
+  def handle_info(event, socket)
+      when event in [:workplace_access_changed, :visit_changed, :schedule_record_changed] do
     {:noreply, socket |> update(:revision, &(&1 + 1)) |> refresh()}
   end
+
+  def handle_info({:visit_comment_undo_expired, booking_id, token}, socket) do
+    if id(socket.assigns.params["record"]) == booking_id do
+      send_update(RitmicaWeb.VisitComment, id: "comment-editor-#{booking_id}", expire_undo: token)
+    end
+
+    {:noreply, socket}
+  end
+
+  def handle_info({:journal_saved, id}, %{assigns: %{data: data, params: params}} = socket)
+      when not is_nil(data) do
+    base = drawer_base(data, params)
+
+    to =
+      if id,
+        do:
+          RitmicaWeb.ScheduleDrawer.path(
+            base,
+            :visit,
+            id,
+            RitmicaWeb.ScheduleDrawer.visit_context(params)
+          ),
+        else: RitmicaWeb.ScheduleDrawer.visit_return(base, params)
+
+    {:noreply, push_patch(socket, to: to, replace: true)}
+  end
+
+  def handle_info({:journal_editor_closed, _}, %{assigns: %{data: data, params: params}} = socket)
+      when not is_nil(data),
+      do:
+        {:noreply,
+         push_patch(socket,
+           to: RitmicaWeb.ScheduleDrawer.visit_return(drawer_base(data, params), params),
+           replace: true
+         )}
 
   def handle_info(
         {:group_dates_saved, revision, series, notice},
@@ -307,7 +448,7 @@ defmodule RitmicaWeb.GroupsLive do
      socket
      |> assign(next_notice: notice)
      |> push_patch(
-       to: path(data.org.id, data.branch.id, %{"series" => series, "day" => data.day}),
+       to: series_path(data, series),
        replace: true
      )}
   end

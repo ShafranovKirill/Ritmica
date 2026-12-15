@@ -4,7 +4,7 @@ defmodule RitmicaWeb.JournalComponents do
   use Phoenix.Component
 
   import RitmicaWeb.JournalPaths
-  alias RitmicaWeb.GroupsLive
+  alias RitmicaWeb.ScheduleDrawer
 
   defp localized_month_names(),
     do: [
@@ -250,7 +250,7 @@ defmodule RitmicaWeb.JournalComponents do
                 <.link
                   id={"open-visit-#{row.booking.id}"}
                   class="work-button work-outline"
-                  patch={visit_path(@organization_id, row.booking.id, Map.put(@params, "edit", "1"))}
+                  patch={visit_path(@organization_id, row.booking.id, @params)}
                   aria-label={gettext("Открыть визит: %{row_customer_name}", row_customer_name: row.customer.name)}
                 >
                   {gettext("К записи")}
@@ -274,15 +274,7 @@ defmodule RitmicaWeb.JournalComponents do
                 <.link
                   id={"open-group-#{row.session.id}"}
                   class="work-button work-outline"
-                  navigate={
-                    GroupsLive.from_journal(
-                      @organization_id,
-                      @branch_id,
-                      row.session.id,
-                      @params,
-                      row.series_kind
-                    )
-                  }
+                  patch={ScheduleDrawer.path(journal_path(@organization_id, @branch_id, @params), row.series_kind, row.session.id)}
                 >
                   {if row.series_kind == :personal, do: gettext("Открыть занятие"), else: gettext("Участники")} <span aria-hidden="true">›</span>
                 </.link>

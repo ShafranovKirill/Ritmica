@@ -1,52 +1,44 @@
-<div class="admin-stack">
-  <p class="work-hint">{@data.details.service}</p>
-  <p :if={@data.details.series.comment} class="work-hint">{@data.details.series.comment}</p>
-  <SaladUI.Card.card class="work-card admin-card admin-stack">
-    <h2>{gettext("Даты занятий")}</h2>
-    <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="series-date-rows" rows={@data.details.dates}
-      orders={[{"date", gettext("По дате"), &DateTime.to_unix(&1.session.starts_at)}, {"trainer", gettext("По тренеру"), &String.downcase(&1.trainer || "")}]}>
-      <RitmicaWeb.DataTable.table class="work-table group-table">
-        <SaladUI.Table.table_header>
-          <SaladUI.Table.table_row>
-            <SaladUI.Table.table_head>{gettext("Дата и время")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head>{gettext("Тренер")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head>{if @data.kind == :personal, do: gettext("Клиент"), else: gettext("Вместимость")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head>{gettext("Статус")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head>{gettext("Состав")}</SaladUI.Table.table_head>
-          </SaladUI.Table.table_row>
-        </SaladUI.Table.table_header>
-        <SaladUI.Table.table_body>
-          <SaladUI.Table.table_row :for={row <- page_rows}>
-            <SaladUI.Table.table_cell data-label={gettext("Дата и время")}>
-              {local(row.session.starts_at, @data.branch)}
-              <span :if={row.session.room} class="work-hint"> · {row.session.room}</span>
-            </SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell data-label={gettext("Тренер")}><RitmicaWeb.TableLinks.entity kind={:staff} org={@data.org} branch={@data.branch.id} id={row.session.performer_id} label={row.trainer} /></SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell data-label={if @data.kind == :personal, do: gettext("Клиент"), else: gettext("Вместимость")}>
-              <.link :if={row[:guest]} navigate={RitmicaWeb.JournalPaths.visit_path(@data.org.id, row.guest.id, %{"from_group" => "1", "from_personal" => "1"})}
-                class="work-inline-link">{row.guest.name}</.link>
-              <span :if={@data.kind == :personal && !row[:guest]}>{gettext("Свободно")}</span>
-              <span :if={@data.kind == :group}>{row.session.capacity}</span>
-            </SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell data-label={gettext("Статус")}>
-              {if row.session.cancelled_at, do: gettext("Отменено"), else: gettext("По расписанию")}
-            </SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell data-label={gettext("Состав")}>
-              <.link
-                id={"group-session-#{row.session.id}"}
-                class="work-inline-link"
-                patch={
-                  GroupsLive.session_path_for(@data, row.session.id, %{
-                    "day" => @data.day
-                  })
-                }
-              >
-                {if @data.kind == :personal, do: gettext("Открыть занятие"), else: gettext("Участники")}
-              </.link>
-            </SaladUI.Table.table_cell>
-          </SaladUI.Table.table_row>
-        </SaladUI.Table.table_body>
-      </RitmicaWeb.DataTable.table>
-    </.live_component>
-  </SaladUI.Card.card>
-</div>
+<section class="schedule-dates" aria-labelledby="schedule-dates-title">
+  <header class="schedule-dates-heading">
+    <h3 id="schedule-dates-title">{gettext("Занятия")}</h3>
+    <span class="work-badge">{length(@details.dates)}</span>
+  </header>
+  <nav :if={@details.dates != []} class="schedule-date-filters" aria-label={gettext("Фильтр занятий")}>
+    <.link :for={{key, label} <- [{"all", gettext("Все")}, {"upcoming", gettext("Предстоящие")}, {"available", gettext("Есть места")}]}
+      patch={filter_path(@data, @details.series.id, key)} replace class="work-button work-outline"
+      aria-current={if @filter == key, do: "page"}>{label}</.link>
+  </nav>
+  <p :if={@dates == []} class="work-hint">{if @filter == "all", do: gettext("Занятий пока нет."), else: gettext("По этому фильтру занятий нет.")}</p>
+  <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="series-date-rows" rows={@dates} sort_disclosure?={true}
+    reveal_row={if @focus_session, do: &(&1.session.id == @focus_session)}
+    orders={[{"date", gettext("По дате"), &DateTime.to_unix(&1.session.starts_at)}, {"trainer", gettext("По тренеру"), &String.downcase(&1.trainer || "")}]}>
+    <ul class="schedule-dates-list" role="list">
+      <li :for={row <- page_rows}>
+        <.link id={"group-session-#{row.session.id}"} class="schedule-date-link"
+          patch={RitmicaWeb.ScheduleDrawer.path(@drawer_base, @data.kind, row.session.id, %{"focus_session" => row.session.id})}>
+          <div class="schedule-date-main">
+            <time datetime={DateTime.to_iso8601(row.session.starts_at)}>{local(row.session.starts_at, @data.branch, "%d.%m.%Y")}</time>
+            <span>{local(row.session.starts_at, @data.branch, "%H:%M")}–{local(row.session.ends_at, @data.branch, "%H:%M")}</span>
+            <small>{row.trainer}<span :if={row.session.room}> · {row.session.room}</span></small>
+          </div>
+          <div class="schedule-date-state">
+            <SaladUI.Badge.badge :if={row.session.cancelled_at} class="work-badge" data-status="cancelled">{gettext("Отменено")}</SaladUI.Badge.badge>
+            <%= unless row.session.cancelled_at do %>
+              <%= if @data.kind == :group do %>
+                <span>{gettext("%{seats} из %{capacity}", seats: row.seats, capacity: row.session.capacity)}</span>
+                <small>{gettext("Свободно %{count}", count: max(row.session.capacity - row.seats, 0))}</small>
+              <% else %>
+                <span>{cond do
+                  row[:guest] -> row.guest.name
+                  row.seats > 0 -> gettext("Записано")
+                  true -> gettext("Свободно")
+                end}</span>
+              <% end %>
+            <% end %>
+          </div>
+          <RitmicaWeb.JournalComponents.journal_icon name="chevron-down" />
+        </.link>
+      </li>
+    </ul>
+  </.live_component>
+</section>

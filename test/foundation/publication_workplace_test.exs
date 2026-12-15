@@ -34,7 +34,7 @@ defmodule Ritmica.PublicationWorkplaceTest do
 
       assert has_element?(
                editor,
-               "#work-sidebar-nav [aria-label='Каналы продаж'] a[href^='#{path}']",
+               "#work-sidebar-nav [aria-label='Продвижение'] a[href^='#{path}']",
                label
              )
 

@@ -3,8 +3,10 @@ defmodule Ritmica.Scheduling do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, Repo}
+  alias Ritmica.{Access, Audit, Repo, StaffPersonnel}
+  alias Ritmica.Customers.Phone
   alias Ritmica.Identity.Membership
+  alias Ritmica.Workplace.Credential
 
   alias Ritmica.Scheduling.{
     Calendar,
@@ -24,14 +26,7 @@ defmodule Ritmica.Scheduling do
   def work_schedule(actor, org, branch_id) do
     Access.run(actor, org, :schedule, fn member ->
       with {:ok, _} <- Access.branch(member, branch_id) do
-        assigned =
-          from(p in Scope.performers(member),
-            join: a in "performer_branches",
-            on: a.organization_id == p.organization_id and a.performer_id == p.id,
-            where:
-              a.branch_id == ^branch_id and a.active and not p.archived and is_nil(p.dismissed_at),
-            order_by: [p.name, p.id]
-          )
+        assigned = schedule_performers(member, branch_id)
 
         people = Repo.all(assigned)
 
@@ -47,6 +42,82 @@ defmodule Ritmica.Scheduling do
         {:ok, {people, Enum.group_by(rules, & &1.performer_id)}}
       end
     end)
+  end
+
+  @doc "Find schedule performer IDs by contacts available to the organization owner."
+  def work_schedule_contact_matches(actor, org, branch_id, search)
+      when is_binary(search) and search != "" do
+    phone_patterns = contact_phone_patterns(search)
+    search = String.downcase(search)
+
+    Access.run(actor, org, :schedule, fn member ->
+      with {:ok, _} <- Access.branch(member, branch_id),
+           {:ok, _} <- Access.authorize(actor, org, :manage) do
+        matching =
+          from(p in schedule_performers(member, branch_id),
+            left_join: credential in Credential,
+            on: credential.account_id == p.account_id,
+            left_join: personnel in StaffPersonnel,
+            on: personnel.organization_id == p.organization_id and personnel.performer_id == p.id,
+            left_join: membership in Membership,
+            on:
+              membership.organization_id == p.organization_id and
+                membership.account_id == p.account_id and is_nil(personnel.id),
+            left_join: membership_personnel in StaffPersonnel,
+            on:
+              membership_personnel.organization_id == p.organization_id and
+                membership_personnel.membership_id == membership.id,
+            where:
+              fragment("strpos(lower(?), ?) > 0", credential.address, ^search) or
+                fragment(
+                  "regexp_replace(coalesce(?, ?), '[^0-9]', '', 'g') LIKE ANY(?)",
+                  personnel.phone,
+                  membership_personnel.phone,
+                  type(^phone_patterns, {:array, :string})
+                ),
+            select: p.id
+          )
+
+        {:ok, MapSet.new(Repo.all(matching, log: false))}
+      end
+    end)
+  end
+
+  defp schedule_performers(member, branch_id) do
+    from(p in Scope.performers(member),
+      join: a in "performer_branches",
+      on: a.organization_id == p.organization_id and a.performer_id == p.id,
+      where: a.branch_id == ^branch_id and a.active and not p.archived and is_nil(p.dismissed_at),
+      order_by: [p.name, p.id]
+    )
+  end
+
+  defp contact_phone_patterns(search) do
+    if Regex.match?(~r/\A[0-9+().\s-]+\z/u, search) do
+      digits = String.replace(search, ~r/[^0-9]/, "")
+
+      case Phone.normalize(search) do
+        {:ok, "+" <> canonical} ->
+          case digits do
+            <<prefix, rest::binary-size(9)>> when prefix in [?7, ?8] ->
+              if String.starts_with?(search, "+"),
+                do: ["%#{canonical}%"],
+                else: ["%#{canonical}%", "7#{rest}%"]
+
+            _ ->
+              ["%#{canonical}%"]
+          end
+
+        {:error, _} ->
+          case {String.starts_with?(search, "+"), digits} do
+            {_, ""} -> []
+            {false, "8" <> rest} when byte_size(rest) in 1..9 -> ["%#{digits}%", "7#{rest}%"]
+            {_, digits} -> ["%#{digits}%"]
+          end
+      end
+    else
+      []
+    end
   end
 
   def list_rules(actor, org, branch_id, performer_id) when is_integer(performer_id) do
@@ -104,6 +175,80 @@ defmodule Ritmica.Scheduling do
       false -> {:error, :invalid_workdays}
       {:error, _} = error -> error
     end
+  end
+
+  def apply_workday_plan(actor, org, branch, performer, changes, shifts, breaks,
+        expected_rules: expected_rules,
+        replace: replace?
+      ) do
+    case apply_workday_plans(
+           actor,
+           org,
+           branch,
+           %{performer => expected_rules},
+           changes,
+           shifts,
+           breaks,
+           replace: replace?
+         ) do
+      {:error, {:performer_plan, _performer, _date, reason}} -> {:error, reason}
+      result -> result
+    end
+  end
+
+  def apply_workday_plans(actor, org, branch, expected_by_performer, changes, shifts, breaks,
+        replace: replace?
+      ) do
+    with true <- valid_plan?(changes),
+         true <- map_size(expected_by_performer) > 0,
+         :ok <- validate_working_hours(plan_operation(changes), shifts, breaks) do
+      days = Enum.map(changes, &elem(&1, 0))
+
+      Repo.transact(fn ->
+        expected_by_performer
+        |> Enum.sort_by(&elem(&1, 0))
+        |> run_workday_changes(fn {performer, expected_rules} ->
+          result =
+            manage_workdays(actor, org, branch, performer, fn branch, rules ->
+              with :ok <- validate_plan_dates(branch, days),
+                   :ok <- check_workday_plan(branch, rules, expected_rules, days, replace?),
+                   {:ok, _} <-
+                     replace_planned_days(
+                       actor,
+                       branch,
+                       performer,
+                       rules,
+                       changes,
+                       shifts,
+                       breaks
+                     ) do
+                case booking_conflict_day(branch, performer, rules, days) do
+                  nil -> {:ok, :saved}
+                  day -> {:error, {:workday_conflict, day}}
+                end
+              end
+            end)
+
+          case result do
+            {:error, {reason, %Date{} = day}} ->
+              {:error, {:performer_plan, performer, day, reason}}
+
+            {:error, reason} ->
+              {:error, {:performer_plan, performer, nil, reason}}
+
+            success ->
+              success
+          end
+        end)
+      end)
+    else
+      false -> {:error, :invalid_workdays}
+      {:error, _} = error -> error
+    end
+  end
+
+  def planned_workday?(branch, rules, day) do
+    Calendar.effective_rules(rules, day) != [] or Calendar.working(branch, day, rules) != []
   end
 
   def set_online_hours(actor, org, branch, performer, day, minutes, range \\ {0, 1440})
@@ -176,11 +321,82 @@ defmodule Ritmica.Scheduling do
   end
 
   defp replace_workdays(actor, branch, performer, rules, days, operation, shifts, breaks) do
-    org = branch.organization_id
     dated = Enum.filter(rules, &(&1.day in days))
 
     attrs =
       for day <- days, attrs <- workday_rules(day, operation, shifts, breaks), do: attrs
+
+    persist_workday_rules(actor, branch, performer, dated, attrs)
+  end
+
+  defp valid_plan?(changes) do
+    changes != [] and length(changes) <= 62 and
+      Enum.all?(changes, fn
+        {%Date{year: year}, kind} -> year in 1900..9999 and kind in [:working, :closed]
+        _ -> false
+      end) and
+      length(Enum.uniq_by(changes, &elem(&1, 0))) == length(changes)
+  end
+
+  defp plan_operation(changes) do
+    if Enum.any?(changes, &match?({_, :working}, &1)), do: :add, else: :remove
+  end
+
+  defp validate_plan_dates(branch, days) do
+    today = Calendar.local_date(DateTime.utc_now(), branch)
+
+    case Enum.find(days, &Date.before?(&1, today)) do
+      nil -> :ok
+      day -> {:error, {:past_workday, day}}
+    end
+  end
+
+  defp check_workday_plan(branch, rules, expected, days, replace?) do
+    dated = fn rules, day -> Enum.filter(rules, &(&1.day == day)) end
+
+    changed? = fn day ->
+      Calendar.effective_rules(rules, day) != Calendar.effective_rules(expected, day)
+    end
+
+    changed_selected_day =
+      Enum.find(days, &(dated.(rules, &1) != dated.(expected, &1) or changed?.(&1)))
+
+    changed_day =
+      changed_selected_day ||
+        days
+        |> Enum.flat_map(&[Date.add(&1, -1), Date.add(&1, 1)])
+        |> Enum.uniq()
+        |> Enum.find(changed?)
+
+    existing_day = if !replace?, do: Enum.find(days, &planned_workday?(branch, rules, &1))
+
+    cond do
+      changed_day ->
+        {:error, {:workday_conflict, changed_day}}
+
+      existing_day ->
+        {:error, {:workday_replace_required, existing_day}}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp replace_planned_days(actor, branch, performer, rules, changes, shifts, breaks) do
+    days = MapSet.new(changes, &elem(&1, 0))
+    dated = Enum.filter(rules, &(MapSet.member?(days, &1.day) and is_nil(&1.class_series_id)))
+
+    attrs =
+      Enum.flat_map(changes, fn
+        {day, :working} -> workday_rules(day, :add, shifts, breaks)
+        {day, :closed} -> workday_rules(day, :remove, [], [])
+      end)
+
+    persist_workday_rules(actor, branch, performer, dated, attrs)
+  end
+
+  defp persist_workday_rules(actor, branch, performer, dated, attrs) do
+    org = branch.organization_id
 
     with {:ok, _} <-
            run_workday_changes(dated, &delete_rule(actor, org, branch.id, performer, &1.id)),
@@ -205,6 +421,10 @@ defmodule Ritmica.Scheduling do
   end
 
   defp bookings_fit?(branch, performer, old, days) do
+    is_nil(booking_conflict_day(branch, performer, old, days))
+  end
+
+  defp booking_conflict_day(branch, performer, old, days) do
     {:ok, current} = list_branch_rules(branch, performer)
     affected = MapSet.new(days ++ Enum.map(days, &Date.add(&1, 1)))
     {first, _} = Calendar.bounds(Enum.min(affected, Date), branch)
@@ -217,12 +437,28 @@ defmodule Ritmica.Scheduling do
         where:
           o.branch_id == ^branch.id and o.performer_id == ^performer and o.active and
             o.starts_at < ^last and o.ends_at > ^first,
-        select: {o.starts_at, o.ends_at}
+        select: {o.starts_at, o.ends_at},
+        order_by: o.starts_at
       )
     )
-    |> Enum.all?(fn span ->
-      not Calendar.fits?(branch, span, &Calendar.working(branch, &1, old, windows)) or
-        Calendar.fits?(branch, span, &Calendar.working(branch, &1, current, windows))
+    |> Enum.find_value(fn span ->
+      with true <- Calendar.fits?(branch, span, &Calendar.working(branch, &1, old, windows)),
+           %Date{} = day <- booking_outside_schedule(branch, span, current, windows) do
+        if day in days, do: day, else: Date.add(day, -1)
+      else
+        _ -> nil
+      end
+    end)
+  end
+
+  defp booking_outside_schedule(branch, {starts, ends}, rules, windows) do
+    first = Calendar.local_date(starts, branch)
+    last = Calendar.local_date(DateTime.add(ends, -1, :microsecond), branch)
+
+    Enum.find(Date.range(first, last), fn day ->
+      {left, right} = Calendar.bounds(day, branch)
+      clipped = {Enum.max([starts, left], DateTime), Enum.min([ends, right], DateTime)}
+      not Calendar.fits?(branch, clipped, &Calendar.working(branch, &1, rules, windows))
     end)
   end
 
@@ -554,6 +790,33 @@ defmodule Ritmica.Scheduling do
     end)
   end
 
+  def create_work_schedule_session(actor, org, branch_id, service_id, name, spec) do
+    spec =
+      Map.merge(spec, %{capacity: 1, public_booking_mode: spec[:public_booking_mode] || :hidden})
+
+    with_series_write(actor, org, :personal, fn member ->
+      with :ok <- manage_series(member),
+           {:ok, %{schedule_mode: :pro} = branch} <- Scope.branch(member, org, branch_id),
+           :ok <- authorize_series_kind(branch, service_id, :personal),
+           true <- Scope.performer_allowed?(member, spec.performer_id) || {:error, :forbidden},
+           true <-
+             Calendar.in_booking_window?(
+               spec.starts_at,
+               Ritmica.Catalog.Service.apply_policy(branch, service_id),
+               DateTime.utc_now()
+             ) || {:error, :invalid_time},
+           {:ok, series} <- save_series(branch, service_id, %{name: name, kind: :personal}),
+           {:ok, [session]} <-
+             insert_sessions(series, branch, [spec], :branch_hours),
+           {:ok, _} <- Audit.record(actor, org, "class_series.created", series.id) do
+        {:ok, session}
+      else
+        {:ok, _branch} -> {:error, :forbidden}
+        error -> error
+      end
+    end)
+  end
+
   def change_group_series(actor, org, branch_id, id, expected, operation, kind \\ :group)
       when is_integer(id) and is_binary(expected) do
     with_series_write(actor, org, kind, fn member ->
@@ -565,16 +828,15 @@ defmodule Ritmica.Scheduling do
              ),
            series <- Repo.one!(from(s in Series, where: s.id == ^series.id, lock: "FOR UPDATE")),
            :ok <- authorize_group_change(member, operation, kind),
-           existing = Repo.all(from(s in Session, where: s.series_id == ^id, order_by: s.id)),
-           breaks = group_series_breaks(id),
-           :ok <- lock_series_performers(org, existing, breaks, operation),
            sessions =
              Repo.all(
                from(s in Session, where: s.series_id == ^id, order_by: s.id, lock: "FOR UPDATE")
              ),
            current_breaks = group_series_breaks(id),
+           :ok <- lock_series_performers(org, sessions, current_breaks, operation),
            :ok <- verify_group_series(member, series, sessions, current_breaks, expected),
            :ok <- release_series_schedule(sessions, current_breaks),
+           operation = preserve_personal_series_mode(series, sessions, operation),
            {:ok, result} <- apply_group_series(actor, branch, series, operation),
            {:ok, _} <- Audit.record(actor, org, group_series_audit(operation), id) do
         {:ok, result}
@@ -659,7 +921,7 @@ defmodule Ritmica.Scheduling do
     now = DateTime.utc_now()
 
     cond do
-      Enum.any?(sessions, &(&1.public_booking_mode != :online)) ->
+      series_booking_mode_protected?(series, sessions) ->
         :series_public_booking_protected
 
       Enum.any?(sessions, fn session ->
@@ -679,6 +941,29 @@ defmodule Ritmica.Scheduling do
         nil
     end
   end
+
+  defp series_booking_mode_protected?(%{kind: :personal}, sessions),
+    do: length(Enum.uniq_by(sessions, & &1.public_booking_mode)) > 1
+
+  defp series_booking_mode_protected?(_, sessions),
+    do: Enum.any?(sessions, &(&1.public_booking_mode != :online))
+
+  defp preserve_personal_series_mode(
+         %Series{kind: :personal},
+         [%Session{public_booking_mode: mode} | _],
+         {:edit, service, attrs, key}
+       ) do
+    attrs =
+      Map.update!(
+        attrs,
+        :sessions,
+        &Enum.map(&1, fn spec -> Map.put(spec, :public_booking_mode, mode) end)
+      )
+
+    {:edit, service, attrs, key}
+  end
+
+  defp preserve_personal_series_mode(_, _, operation), do: operation
 
   defp group_series_past_breaks?(_, [], _), do: false
 
@@ -931,7 +1216,10 @@ defmodule Ritmica.Scheduling do
     :ok
   end
 
-  defp insert_sessions(series, branch, specs) when is_list(specs) and length(specs) in 1..104 do
+  defp insert_sessions(series, branch, specs, policy \\ :shifts)
+
+  defp insert_sessions(series, branch, specs, policy)
+       when is_list(specs) and length(specs) in 1..104 do
     specs =
       if Enum.any?(specs, &(is_map(&1) and not Map.has_key?(&1, :capacity))) do
         service = Repo.get!(Ritmica.Catalog.Service, series.service_id)
@@ -944,7 +1232,10 @@ defmodule Ritmica.Scheduling do
         specs
       end
 
-    if Enum.all?(specs, &(valid_spec?(&1) and (series.kind != :personal or &1.capacity == 1))) do
+    if Enum.all?(
+         specs,
+         &(valid_session_spec?(&1) and (series.kind != :personal or &1.capacity == 1))
+       ) do
       Scope.lock_performers(series.organization_id, Enum.map(specs, & &1.performer_id), :write)
 
       offers =
@@ -1003,7 +1294,15 @@ defmodule Ritmica.Scheduling do
               )
             end)
 
-          insert_group_batch(series, branch, Enum.zip(specs, occupied), offers, windows, free)
+          insert_group_batch(
+            series,
+            branch,
+            Enum.zip(specs, occupied),
+            offers,
+            windows,
+            free,
+            policy
+          )
         end
       end
     else
@@ -1011,9 +1310,10 @@ defmodule Ritmica.Scheduling do
     end
   end
 
-  defp insert_sessions(_, _, _), do: {:error, :invalid_sessions}
+  defp insert_sessions(_, _, _, _), do: {:error, :invalid_sessions}
 
-  defp valid_spec?(%{starts_at: %DateTime{} = start, performer_id: p, capacity: c} = spec) do
+  @doc false
+  def valid_session_spec?(%{starts_at: %DateTime{} = start, performer_id: p, capacity: c} = spec) do
     valid_end? =
       case spec[:ends_at] do
         nil -> true
@@ -1028,7 +1328,7 @@ defmodule Ritmica.Scheduling do
       (is_nil(room) or (is_binary(room) and String.length(room) <= 160))
   end
 
-  defp valid_spec?(_), do: false
+  def valid_session_spec?(_), do: false
 
   defp group_end(start, spec, offer),
     do: Calendar.utc(spec[:ends_at] || DateTime.add(start, offer.duration_minutes, :minute))
@@ -1078,15 +1378,17 @@ defmodule Ritmica.Scheduling do
     end)
   end
 
-  defp insert_group_batch(series, branch, entries, offers, windows, free) do
+  defp insert_group_batch(series, branch, entries, offers, windows, free, policy) do
     conflicts =
       for {spec, span} <- entries,
-          not group_fits?(
+          performer_windows = Map.get(windows, spec.performer_id, []),
+          not session_fits?(
+            policy,
             branch,
             series.service_id,
             spec,
             span,
-            Map.get(windows, spec.performer_id, []),
+            performer_windows,
             free
           ),
           do: spec.starts_at
@@ -1150,6 +1452,18 @@ defmodule Ritmica.Scheduling do
       end
     end
   end
+
+  defp session_fits?(:branch_hours, branch, service, spec, span, windows, _free) do
+    with true <- Ritmica.Scheduling.Window.permits?(windows, service, spec.starts_at, span),
+         {:ok, rules} <- list_branch_rules(branch, spec.performer_id) do
+      Calendar.manual_session_fits?(branch, span, rules)
+    else
+      _ -> false
+    end
+  end
+
+  defp session_fits?(:shifts, branch, service, spec, span, windows, free),
+    do: group_fits?(branch, service, spec, span, windows, free)
 
   defp selected_sessions(series, branch, {selection, expected}) when is_list(expected) do
     with {:ok, sessions} <- selected_sessions(series, branch, selection) do

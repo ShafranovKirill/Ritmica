@@ -60,6 +60,19 @@ th:has(> .work-sr-only) { position: relative; }
 .work-field [aria-invalid="true"] { border-color: var(--error); }
 .work-field-error { color: var(--error); font-size: .86rem; }
 .work-stack { display: grid; gap: .85rem; }
+.customer-picker-results {
+  display:grid; gap:.3rem; max-height:15rem; overflow:auto; padding:.14rem;
+}
+.customer-picker-results > .work-hint { margin:0; }
+.customer-picker-results > .customer-picker-result {
+  display:flex; justify-content:space-between; align-items:center; gap:.45rem;
+  min-width:0; text-align:left; white-space:normal; overflow-wrap:anywhere;
+}
+.customer-picker-results > .customer-picker-create { justify-self:start; gap:.4rem; }
+.customer-picker-create-fields {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem .65rem;
+}
+.customer-picker-create-fields > :nth-child(n+3) { grid-column:1 / -1; }
 .work-alert { padding: .7rem .85rem; border: 1px solid var(--border); border-radius: .5rem; color: var(--ink); background: var(--surface); }
 .work-alert-error { color: var(--error); border-color: var(--error-border); background: var(--error-surface); }
 .work-alert .work-inline-link { margin-left: .45rem; }

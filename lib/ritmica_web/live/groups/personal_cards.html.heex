@@ -1,15 +1,17 @@
 <div id="personal-schedule-list">
   <.live_component :let={rows} module={RitmicaWeb.TableCollection} id="personal-schedule-page" rows={@data.schedules} orders={[]}>
-    <article :for={row <- rows} id={"personal-schedule-#{row.series.id}"} class="work-card personal-schedule-card">
+    <article :for={row <- rows} id={"personal-schedule-#{row.series.id}"} class="work-card personal-schedule-card schedule-click-row">
       <% clients = Enum.uniq_by(row.guests, & &1.customer_id) %>
       <% guest = List.first(clients) %>
       <div class="personal-schedule-service">
-        <h2>{row.service}</h2>
+        <h2><.link id={"personal-series-open-#{row.series.id}"} class="schedule-list-title"
+          patch={GroupsLive.series_path(@data, row.series.id)}>{row.service}</.link></h2>
         <small class="work-hint">{gettext("Занятий: %{count}", count: row.count)}</small>
       </div>
       <div class="personal-schedule-customer">
         <span class="work-sr-only">{gettext("Клиент")}</span>
-        <.link :if={length(clients) == 1} navigate={RitmicaWeb.JournalPaths.visit_path(@data.org.id, guest.id, %{"from_group" => "1", "from_personal" => "1"})}
+        <.link :if={length(clients) == 1} id={"schedule-visit-#{guest.id}"}
+          patch={RitmicaWeb.ScheduleDrawer.path(GroupsLive.drawer_base(@data, %{}), :visit, guest.id)}
           class="work-inline-link" title={gettext("К записи")}>{guest.name}</.link>
         <span :if={length(clients) > 1}>{gettext("Несколько клиентов")}</span>
         <span :if={!guest} class="personal-schedule-available">{gettext("Свободно")}</span>
@@ -38,13 +40,14 @@
       </div>
       <div :if={GroupsLive.can_schedule?(@data.org, :personal)} class="personal-schedule-actions">
         <.link :for={{action, label, icon} <- schedule_actions()} id={"personal-#{action}-#{row.series.id}"}
+          :if={action != "copy" || GroupsLive.can_create_schedule?(@data.org, :personal)}
           patch={schedule_action_path(@data, row.series.id, action)} title={label} aria-label={label}
           class="work-button work-outline">
           <RitmicaWeb.JournalComponents.journal_icon name={icon} />
         </.link>
       </div>
       <div :if={!GroupsLive.can_schedule?(@data.org, :personal)} class="personal-schedule-actions">
-        <.link id={"personal-dates-#{row.series.id}"} patch={schedule_action_path(@data, row.series.id, "dates")}
+        <.link id={"personal-dates-#{row.series.id}"} patch={GroupsLive.series_path(@data, row.series.id)}
           class="work-button work-outline" title={gettext("Открыть занятия")} aria-label={gettext("Открыть занятия")}>
           <RitmicaWeb.JournalComponents.journal_icon name="calendar-days" />
         </.link>

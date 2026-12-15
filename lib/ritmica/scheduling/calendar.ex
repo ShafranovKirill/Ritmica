@@ -211,6 +211,13 @@ defmodule Ritmica.Scheduling.Calendar do
   end
 
   defp intersect_hours(shifts, branch, day) do
+    for {left, right} <- branch_hours(branch, day),
+        {a, b} <- shifts,
+        max(a, left) < min(b, right),
+        do: {max(a, left), min(b, right)}
+  end
+
+  defp branch_hours(branch, day) do
     case Ritmica.Organizations.Branch.hours_on(branch, day) do
       nil ->
         []
@@ -218,7 +225,25 @@ defmodule Ritmica.Scheduling.Calendar do
       hours ->
         left = us(boundary(day, Time.from_iso8601!(hours["from"] <> ":00"), branch))
         right = us(boundary(day, Time.from_iso8601!(hours["to"] <> ":00"), branch, :end))
-        for {a, b} <- shifts, max(a, left) < min(b, right), do: {max(a, left), min(b, right)}
+        [{left, right}]
+    end
+  end
+
+  def manual_session_fits?(branch, span, rules) do
+    fits?(branch, span, &manual_session_intervals(branch, &1, rules))
+  end
+
+  def manual_session_intervals(branch, day, rules) do
+    if workday_available?(rules, day) do
+      breaks =
+        for date <- [Date.add(day, -1), day],
+            rule <- effective_rules(rules, date),
+            rule.kind == :break,
+            do: interval(rule, date, branch)
+
+      subtract(branch_hours(branch, day), breaks)
+    else
+      []
     end
   end
 
