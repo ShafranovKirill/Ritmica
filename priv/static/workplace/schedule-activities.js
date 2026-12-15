@@ -13,11 +13,27 @@ export function installScheduleActivities(grid) {
     const rect = trigger.getBoundingClientRect();
     const margin = 8;
     const gap = 4;
+    const viewportWidth = document.documentElement.clientWidth;
     const below = innerHeight - rect.bottom;
-    const top = panel.offsetHeight + gap <= below || below > rect.top ?
-      rect.bottom + gap : rect.top - panel.offsetHeight - gap;
+    let top = rect.top;
+    let left = rect.left;
+
+    if (viewportWidth - rect.right >= panel.offsetWidth + gap + margin) {
+      left = rect.right + gap;
+      panel.dataset.side = "right";
+    } else if (rect.left >= panel.offsetWidth + gap + margin) {
+      left = rect.left - panel.offsetWidth - gap;
+      panel.dataset.side = "left";
+    } else if (panel.offsetHeight + gap <= below || below > rect.top) {
+      top = rect.bottom + gap;
+      panel.dataset.side = "below";
+    } else {
+      top = rect.top - panel.offsetHeight - gap;
+      panel.dataset.side = "above";
+    }
+
     panel.style.top = Math.max(margin, Math.min(top, innerHeight - panel.offsetHeight - margin)) + "px";
-    panel.style.left = Math.max(margin, Math.min(rect.left, document.documentElement.clientWidth - panel.offsetWidth - margin)) + "px";
+    panel.style.left = Math.max(margin, Math.min(left, viewportWidth - panel.offsetWidth - margin)) + "px";
   }
 
   function close(restoreFocus = false) {

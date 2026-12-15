@@ -52,12 +52,10 @@ defmodule Ritmica.Scheduling.WorkScheduleFacts do
 
   def summarize(entries, working, closures, manual_intervals \\ []) do
     booked = entries |> Enum.filter(&(&1.kind == :booked)) |> Enum.sort_by(& &1.interval)
-    open_sessions = Enum.filter(entries, &(&1.kind == :open_session))
     busy = Enum.map(booked, & &1.interval)
-    open = Enum.map(open_sessions, & &1.interval)
     reserved = for %{kind: :reserved, interval: interval} <- entries, do: interval
     unavailable = for %{kind: :unavailable, interval: interval} <- entries, do: interval
-    occupied = merge(busy ++ open ++ reserved ++ unavailable ++ closures)
+    occupied = merge(busy ++ reserved ++ unavailable ++ closures)
     between = between_activities(booked, manual_intervals)
     free = subtract(merge(working ++ between), occupied)
 
@@ -65,9 +63,8 @@ defmodule Ritmica.Scheduling.WorkScheduleFacts do
       booked: booked,
       occupied_minutes: minutes(merge(busy)),
       free: free,
-      free_minutes: minutes(merge(free ++ open)),
-      open_sessions: open_sessions,
-      outside: Enum.any?(busy ++ open, &(subtract([&1], working) != [])),
+      free_minutes: minutes(free),
+      outside: Enum.any?(busy, &(subtract([&1], working) != [])),
       reserved: merge(reserved),
       blocks: merge(unavailable ++ closures)
     }
@@ -141,14 +138,10 @@ defmodule Ritmica.Scheduling.WorkScheduleFacts do
     |> Map.new(fn {session, kind, name, bookings, actual_bookings, seats, pending_cancellation?} ->
       state =
         cond do
-          kind == :group or actual_bookings > 0 ->
-            :booked
-
-          bookings == 0 and is_nil(session.attendance_closed_at) and not pending_cancellation? ->
-            :open_session
-
-          true ->
-            :reserved
+          actual_bookings > 0 -> :booked
+          pending_cancellation? -> :reserved
+          kind == :group or bookings == 0 -> :booked
+          true -> :reserved
         end
 
       {session.occupancy_id,
@@ -173,10 +166,9 @@ defmodule Ritmica.Scheduling.WorkScheduleFacts do
     busy = {us(o.starts_at), us(o.ends_at)}
 
     case {o.branch_id == branch, sessions[o.id] || booked[o.id]} do
-      {true, %{kind: kind, starts_at: start, ends_at: finish} = details}
-      when kind in [:booked, :open_session] ->
+      {true, %{kind: :booked, starts_at: start, ends_at: finish} = details} ->
         interval = {us(start), us(finish)}
-        entry = %{id: o.id, kind: kind, interval: interval, details: details}
+        entry = %{id: o.id, kind: :booked, interval: interval, details: details}
 
         buffers =
           for pad <- subtract([busy], [interval]), do: %{id: o.id, kind: :reserved, interval: pad}

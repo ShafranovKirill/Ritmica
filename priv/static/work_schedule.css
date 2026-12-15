@@ -144,38 +144,47 @@
 .schedule-plan-empty-label {font-size:.77rem; color:var(--muted)}
 .schedule-exception-link {display:inline-block; padding:.12rem; font-size:.7rem}
 .work-schedule-table-wrap[data-mode=actual] .work-schedule-pro td:not(.work-schedule-person-total) {min-width:7rem}
-.schedule-actual-day {display:grid; align-content:start; gap:.2rem; padding:.3rem; font-size:.72rem}
+.schedule-actual-day {display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:.25rem; padding:.3rem; font-size:.72rem}
 .work-schedule-table-wrap[data-mode=actual] td {vertical-align:top}
 .schedule-actual-shift {display:flex; align-items:baseline; gap:.25rem; flex-wrap:wrap; color:var(--muted); font-variant-numeric:tabular-nums}
 .schedule-actual-shift small {font-size:inherit}
-.schedule-actual-interval {
-  display:block; padding:.18rem .25rem; border:1px solid var(--border); border-radius:.28rem;
-  font-variant-numeric:tabular-nums; white-space:nowrap;
+.schedule-actual-day :is(.schedule-actual-interval,.schedule-day-booking) {
+  display:grid; align-content:center; width:100%; min-width:0; min-height:2.45rem; box-sizing:border-box;
+  padding:.2rem .38rem; border:1px solid var(--border); border-radius:.4rem;
+  box-shadow:none; font:inherit; font-variant-numeric:tabular-nums; line-height:1.15; white-space:nowrap;
 }
 .schedule-actual-interval[data-kind=booked], .schedule-legend [data-kind=booked] {background:var(--hover); color:var(--ink)}
-.schedule-actual-interval.schedule-activity-trigger {
-  display:flex; justify-content:center; width:100%; min-height:2rem;
-  background:var(--hover); border-color:var(--border); font:inherit; font-weight:650;
-}
-.schedule-activity-trigger:hover,.schedule-activity-trigger[aria-expanded=true] {border-color:var(--focus)}
+.schedule-actual-interval[data-kind=booked] {justify-items:center; font-weight:650}
+.schedule-actual-day .schedule-activity-trigger:is(:hover,[aria-expanded=true]) {border-color:var(--focus)}
 .schedule-activity-details {
-  position:fixed; inset:auto; margin:0; width:min(21rem,calc(100vw - 1rem)); max-height:min(28rem, calc(100dvh - 1rem)); overflow:auto;
-  overscroll-behavior:contain; padding:.7rem; border:1px solid var(--border); border-radius:var(--radius);
-  background:var(--surface); color:var(--ink); box-shadow:0 .45rem 1.25rem var(--shadow-popover);
+  position:fixed; inset:auto; margin:0; width:min(18rem,calc(100vw - 1rem)); overflow:visible; padding:0;
+  border:1px solid var(--border); border-radius:var(--radius);
+  background:var(--surface); color:var(--ink); box-shadow:0 .45rem 1.25rem var(--shadow-popover); text-align:start;
 }
-.schedule-activity-details h3 {margin:.05rem .3rem .4rem; font-size:.95rem}
-.schedule-activity-list {display:grid; gap:.3rem; padding:0; margin:0; list-style:none}
-.schedule-activity-row {min-width:0; border-top:1px solid var(--border); padding-top:.35rem}
+.schedule-activity-details::before {content:""; position:absolute}
+.schedule-activity-details[data-side=right]::before {inset-block:0; right:100%; width:6px}
+.schedule-activity-details[data-side=left]::before {inset-block:0; left:100%; width:6px}
+.schedule-activity-details[data-side=below]::before {inset-inline:0; bottom:100%; height:6px}
+.schedule-activity-details[data-side=above]::before {inset-inline:0; top:100%; height:6px}
+.schedule-activity-body {max-height:min(28rem, calc(100dvh - 1.15rem)); overflow:auto; overscroll-behavior:contain; padding:.55rem; border-radius:inherit}
+.schedule-activity-details h3 {margin:0 .08rem .4rem; font-size:.85rem}
+.schedule-activity-list {display:grid; gap:.35rem; padding:0; margin:0; list-style:none}
+.schedule-activity-row {display:grid; min-width:0; border-radius:.4rem; background:var(--hover)}
 .schedule-activity-link {
-  display:grid; grid-template-columns:max-content minmax(0,1fr); align-items:baseline; gap:.25rem .55rem;
-  padding:.42rem; color:var(--ink); border-radius:.35rem; text-decoration:none; overflow-wrap:anywhere; font-size:.85rem;
+  display:grid; gap:.18rem; padding:.4rem .5rem; border-radius:inherit; color:var(--ink);
+  text-decoration:none; overflow-wrap:anywhere; font-size:.8rem;
 }
-.schedule-activity-link small {grid-column:1 / -1; color:var(--muted); font-size:.75rem}
-.schedule-activity-link:hover {background:var(--hover)}
+.schedule-activity-time {color:var(--muted); font-size:.72rem; font-variant-numeric:tabular-nums}
+.schedule-activity-service {font-weight:550}
+.schedule-activity-link small {color:var(--muted); font-size:.72rem}
+.schedule-activity-seats {display:flex; align-items:center; gap:.3rem}
+.schedule-activity-seats svg {flex:none; width:.82rem; height:.82rem}
+.schedule-activity-link:hover {background:color-mix(in srgb,var(--hover),var(--ink) 5%)}
 .schedule-activity-link:focus-visible {outline:2px solid var(--focus); outline-offset:-2px}
-.schedule-activity-replace {margin:.2rem .4rem; min-height:2rem; padding:.2rem .45rem; font-size:.75rem}
-.schedule-actual-interval[data-kind=free], .schedule-legend [data-kind=free] {
-  background:var(--success-surface); border-color:var(--success-border); color:var(--success)
+.schedule-activity-replace {justify-self:center; margin:0 .5rem .4rem; min-height:1.65rem; padding:.16rem .4rem; font-size:.72rem}
+.schedule-actual-day :is(.schedule-actual-interval[data-kind=free],.schedule-day-booking),
+.schedule-legend [data-kind=free] {
+  background:transparent; border-color:var(--border); border-style:dashed; color:var(--ink)
 }
 .schedule-actual-note, .schedule-legend [data-kind=outside] {color:var(--warning); border-color:var(--warning-border); background:var(--warning-surface)}
 .schedule-actual-note {border-radius:.25rem; padding:.16rem .25rem; font-weight:650}
@@ -185,11 +194,18 @@
 .schedule-actual-interval[data-kind=blocked], .schedule-legend [data-kind=blocked] {
   background:repeating-linear-gradient(135deg, var(--background) 0 4px, var(--hover) 4px 5px); color:var(--muted)
 }
-.schedule-free-booking:hover {text-decoration:underline}
-.schedule-actual-interval[data-kind=free] strong {display:block; text-transform:uppercase; font-weight:650; font-size:.65rem}
-.schedule-actual-interval.schedule-free-booking {text-align:start; min-height:2.2rem}
-.schedule-free-booking:focus-visible {outline:2px solid var(--focus); outline-offset:-2px}
-.schedule-actual-day .schedule-day-booking {justify-content:center; min-height:1.65rem; padding:.15rem .25rem; font-size:.73rem; white-space:nowrap}
+.schedule-actual-interval[data-kind=free], .schedule-actual-day .schedule-day-booking {justify-items:center; text-align:center}
+.schedule-actual-interval[data-kind=free] strong {text-transform:uppercase; font-weight:650; font-size:.65rem; color:var(--muted)}
+.schedule-actual-day :is(.schedule-free-booking,.schedule-day-booking):hover {border-color:var(--focus)}
+.schedule-actual-day :is(.schedule-free-booking,.schedule-day-booking):focus-visible {outline:2px solid var(--focus); outline-offset:-2px}
+@media (hover:hover) and (pointer:fine) {
+  .schedule-actual-day .schedule-day-booking {opacity:0; pointer-events:none}
+  td:hover .schedule-actual-day .schedule-day-booking,
+  .schedule-actual-day:focus-within .schedule-day-booking {opacity:1; pointer-events:auto}
+}
+@media (any-pointer:coarse) {
+  .schedule-actual-day .schedule-day-booking {opacity:1; pointer-events:auto}
+}
 .schedule-entry-form, .schedule-entry-card {display:grid; align-content:start; gap:.7rem; min-width:0}
 .schedule-entry-form .work-card {padding:1rem}
 .schedule-entry-form h3, .schedule-entry-date {margin:0}

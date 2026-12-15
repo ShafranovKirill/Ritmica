@@ -8,9 +8,14 @@ defmodule RitmicaWeb.WorkScheduleActivities do
   alias RitmicaWeb.{GroupsLive, JournalPaths}
 
   def interval_label({from, to}, branch) do
-    start = from |> DateTime.from_unix!(:microsecond) |> DateTime.shift_zone!(branch.time_zone)
-    finish = to |> DateTime.from_unix!(:microsecond) |> DateTime.shift_zone!(branch.time_zone)
-    Elixir.Calendar.strftime(start, "%H:%M") <> "–" <> Elixir.Calendar.strftime(finish, "%H:%M")
+    Enum.map_join([from, to], "–", &local_time(&1, branch))
+  end
+
+  defp local_time(instant, branch) do
+    instant
+    |> DateTime.from_unix!(:microsecond)
+    |> DateTime.shift_zone!(branch.time_zone)
+    |> Elixir.Calendar.strftime("%H:%M")
   end
 
   def blocks(entries) do
@@ -49,36 +54,62 @@ defmodule RitmicaWeb.WorkScheduleActivities do
         }
       end
 
-    assigns = assign(assigns, id: id, rows: rows)
+    {from, to} = block.interval
+
+    assigns =
+      assign(assigns,
+        id: id,
+        rows: rows,
+        start: local_time(from, data.branch),
+        finish: local_time(to, data.branch)
+      )
 
     ~H"""
     <span :if={@rows == []} class="schedule-actual-interval" data-kind="booked"
-      title={gettext("Занят занятиями")}>{@label}</span>
+      title={gettext("Занят занятиями · %{time}", time: @label)}>
+      <span class="work-sr-only">{@label}</span>
+      <.interval_times start={@start} finish={@finish} />
+    </span>
     <div :if={@rows != []} class="schedule-activity" id={@id}>
       <SaladUI.Button.button id={@id <> "-trigger"} type="button" variant="outline"
         class="work-button work-outline schedule-actual-interval schedule-activity-trigger" data-kind="booked" data-activity-trigger
         aria-haspopup="dialog" aria-controls={@id <> "-details"} aria-expanded="false"
         aria-label={gettext("Занятия · %{person}, %{day} · %{time}", person: @person.name, day: @day, time: @label)}>
-        {@label}
+        <.interval_times start={@start} finish={@finish} />
       </SaladUI.Button.button>
       <section id={@id <> "-details"} popover="auto" class="schedule-activity-details" data-activity-details
         role="dialog" aria-labelledby={@id <> "-title"}>
-        <h3 id={@id <> "-title"}>{gettext("Занятия")}</h3>
-        <ul class="schedule-activity-list">
-          <li :for={row <- @rows} class="schedule-activity-row">
-            <.link navigate={row.link} class="schedule-activity-link">
-              <strong>{row.time}</strong>
-              <span>{row.details.service}</span>
-              <small>{gettext("Занято %{seats} · Свободно %{remaining}", seats: row.details.seats, remaining: row.details.remaining)}</small>
-              <small>{if row.details.room, do: gettext("Зал %{room} · ", room: row.details.room)}{@data.branch.name}</small>
-            </.link>
-            <.link :if={row.replacement} navigate={row.replacement} class="work-button work-outline schedule-activity-replace">
-              {gettext("Заменить исполнителя")}
-            </.link>
-          </li>
-        </ul>
+        <div class="schedule-activity-body">
+          <h3 id={@id <> "-title"}>{gettext("Занятия")}</h3>
+          <ul class="schedule-activity-list">
+            <li :for={row <- @rows} class="schedule-activity-row">
+              <.link navigate={row.link} class="schedule-activity-link">
+                <span class="schedule-activity-time">{row.time}</span>
+                <span class="schedule-activity-service">{row.details.service}</span>
+                <small class="schedule-activity-seats">
+                  <RitmicaWeb.JournalComponents.journal_icon name="users-round" />
+                  {gettext("Занято %{seats} · Свободно %{remaining}", seats: row.details.seats, remaining: row.details.remaining)}
+                </small>
+                <small>{if row.details.room, do: gettext("Зал %{room} · ", room: row.details.room)}{@data.branch.name}</small>
+              </.link>
+              <.link :if={row.replacement} navigate={row.replacement} class="work-button work-outline schedule-activity-replace">
+                {gettext("Заменить исполнителя")}
+              </.link>
+            </li>
+          </ul>
+        </div>
       </section>
     </div>
+    """
+  end
+
+  attr(:start, :string, required: true)
+  attr(:finish, :string, required: true)
+
+  defp interval_times(assigns) do
+    ~H"""
+    <time datetime={@start} aria-hidden="true">{@start}</time>
+    <time datetime={@finish} aria-hidden="true">{@finish}</time>
     """
   end
 

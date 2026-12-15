@@ -82,7 +82,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
 
   def handle_info({:work_schedule_entry_saved, booked?}, %{assigns: %{data: data}} = socket) do
     notice =
-      if booked?, do: gettext("Клиент записан."), else: gettext("Свободное занятие создано.")
+      if booked?, do: gettext("Клиент записан."), else: gettext("Занятие создано без клиента.")
 
     {:noreply,
      socket |> assign(notice: notice) |> push_patch(to: path(data, data.query), replace: true)}
@@ -787,8 +787,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
         Enum.map(WorkScheduleActivities.blocks(fact.booked), &{:booked, &1.interval, &1}),
         Enum.map(fact.reserved, &{:reserved, &1, nil}),
         Enum.map(fact.blocks, &{:blocked, &1, nil}),
-        Enum.map(fact.free, &{:free, &1, nil}),
-        Enum.map(fact.open_sessions, &{:free, &1.interval, &1})
+        Enum.map(fact.free, &{:free, &1, nil})
       ]
       |> List.flatten()
       |> Enum.sort_by(&elem(&1, 1))
@@ -804,26 +803,21 @@ defmodule RitmicaWeb.WorkScheduleLive do
       <span :if={@fact.outside} class="schedule-actual-note">{gettext("Вне графика")}</span>
       <%= for {kind, interval, entry} <- @segments do %>
         <% label = interval_label(interval, @data.branch) %>
-        <% starts_at = if @bookable? && kind == :free && !entry, do: available_start(interval, @cell.intervals, @data) %>
-        <% session_path = if kind == :free && entry && @data.can_book? && GroupsLive.manager?(@data.org) &&
-          DateTime.after?(entry.details.starts_at, @data.now),
-          do: GroupsLive.session_path(@data.org.id, @data.branch.id, entry.details.id, %{"day" => @day}, :personal) %>
+        <% starts_at = if @bookable? && kind == :free, do: available_start(interval, @cell.intervals, @data) %>
         <WorkScheduleActivities.block :if={kind == :booked} block={entry} label={label}
           data={@data} person={@person} day={@day} />
-        <.link :if={session_path} navigate={session_path} data-kind="free"
-          class="work-button work-outline schedule-actual-interval schedule-free-booking"
-          aria-label={gettext("Открыть свободное занятие · %{name}, %{day} · %{interval}", name: @person.name, day: @day, interval: label)}>
-          <strong>{gettext("Свободно")}</strong> {label}
-        </.link>
         <.link :if={starts_at} id={entry_trigger(@person, @day, starts_at)}
           patch={if @data.can_create_entry?, do: entry_path(@data, @person, @day, starts_at)}
           navigate={if !@data.can_create_entry?, do: booking_path(@data, @person, @day, starts_at)}
-          data-kind="free" class="schedule-actual-interval schedule-free-booking"
+          data-kind="free" class="work-button work-outline schedule-actual-interval schedule-free-booking"
           aria-label={gettext("Записать в свободное время · %{name}, %{day} · %{interval}", name: @person.name, day: @day, interval: label)}>
-          <strong>{gettext("Свободно")}</strong> {label}
+          <.free_interval label={label} />
         </.link>
-        <span :if={kind != :booked && !starts_at && !session_path} data-kind={kind} class="schedule-actual-interval"
-          title={actual_label(kind)}><strong :if={kind == :free}>{gettext("Свободно")}</strong>{label}</span>
+        <span :if={kind != :booked && !starts_at} data-kind={kind} class="schedule-actual-interval"
+          title={actual_label(kind)}>
+          <.free_interval :if={kind == :free} label={label} />
+          {if kind != :free, do: label}
+        </span>
       <% end %>
       <.link :if={@bookable?} id={entry_trigger(@person, @day, nil)}
         patch={if @data.can_create_entry?, do: entry_path(@data, @person, @day)}
@@ -833,6 +827,15 @@ defmodule RitmicaWeb.WorkScheduleLive do
       <span :if={!@bookable? && @segments == []}
         class="schedule-plan-empty-label">—</span>
     </div>
+    """
+  end
+
+  attr(:label, :string, required: true)
+
+  defp free_interval(assigns) do
+    ~H"""
+    <strong>{gettext("Свободно")}</strong>
+    <span>{@label}</span>
     """
   end
 
