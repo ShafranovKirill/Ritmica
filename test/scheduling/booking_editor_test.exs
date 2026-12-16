@@ -13,6 +13,87 @@ defmodule Ritmica.BookingEditorTest do
     %{s: s, req: selection(s, moment(s, ~T[10:00:00]), p)}
   end
 
+  test "independent visits reserve a space and can change it without replacing the visit", %{
+    s: s,
+    req: req
+  } do
+    assert {:ok, [id]} =
+             BookingEditor.create(s.owner.id, s.org.id, "space-first", s.customer.id, [req])
+
+    booked = Repo.get!(Booking, id)
+    assert is_integer(booked.space_id)
+
+    room =
+      %Ritmica.Spaces.Space{
+        organization_id: s.org.id,
+        branch_id: s.branch.id,
+        draft_key: "editor-second-room",
+        position: 2
+      }
+      |> Ritmica.Spaces.Space.changeset(%{name: "Second room"}, s.branch)
+      |> Repo.insert!()
+
+    assert {:ok, [^id]} =
+             BookingEditor.update(
+               s.owner.id,
+               s.org.id,
+               "space-change",
+               id,
+               booked.revision,
+               s.customer.id,
+               Map.merge(req, %{space_id: room.id, admin_space_required: true})
+             )
+
+    assert %{space_id: room_id, occupancy_id: occupancy_id, rescheduled_from_id: nil} =
+             Repo.get!(Booking, id)
+
+    event = Repo.one!(from(e in Event, where: e.booking_id == ^id and e.kind == :details_changed))
+    assert event.audit_changes["space_id"] == %{"before" => booked.space_id, "after" => room.id}
+
+    assert {:ok, detail} = Ritmica.Audit.detail(s.owner.id, s.org.id, "visit", event.id)
+    assert detail.actor_id == s.owner.id
+    assert detail.branch == s.branch.id
+    assert detail.space_names[booked.space_id] == "Основной зал"
+    assert detail.space_names[room.id] == "Second room"
+
+    assert room_id == room.id
+    assert occupancy_id == booked.occupancy_id
+    assert {:ok, %{room: "Second room"}} = Visit.get(s.owner.id, s.org.id, id)
+
+    other = performer(s, "Other trainer")
+    shift(s, other)
+
+    conflict = %{req | performer_id: other.id} |> Map.put(:space_id, room.id)
+
+    assert {:error, {:space, _}} =
+             BookingEditor.create(s.owner.id, s.org.id, "space-conflict", s.customer.id, [
+               conflict
+             ])
+
+    assert Repo.get!(Booking, id).status == :confirmed
+
+    current = Repo.get!(Booking, id)
+    moved = %{req | starts_at: moment(s, ~T[13:00:00])} |> Map.put(:space_id, booked.space_id)
+
+    assert {:ok, [_replacement]} =
+             BookingEditor.update(
+               s.owner.id,
+               s.org.id,
+               "space-and-time-change",
+               id,
+               current.revision,
+               s.customer.id,
+               moved
+             )
+
+    movement = Repo.one!(from(e in Event, where: e.booking_id == ^id and e.kind == :rescheduled))
+    assert {:ok, detail} = Ritmica.Audit.detail(s.owner.id, s.org.id, "visit", movement.id)
+    assert detail.actor_id == s.owner.id
+    assert detail.branch == s.branch.id
+    assert detail.changes["space_id"] == %{"before" => room.id, "after" => booked.space_id}
+    assert detail.space_names == %{room.id => "Second room", booked.space_id => "Основной зал"}
+  end
+
   test "custom interval and technical break reserve capacity across staff and public paths", %{
     s: s,
     req: req

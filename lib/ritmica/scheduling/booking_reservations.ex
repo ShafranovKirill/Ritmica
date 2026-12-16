@@ -22,6 +22,8 @@ defmodule Ritmica.Scheduling.BookingReservations do
     field(:parent_booking_id, :id)
     field(:occupancy_id, :id)
     field(:service_id, :id)
+    field(:room, :string, virtual: true)
+    belongs_to(:space, Ritmica.Spaces.Space)
     field(:performer_id, :id)
     field(:starts_at, :utc_datetime_usec)
     field(:ends_at, :utc_datetime_usec)
@@ -42,6 +44,8 @@ defmodule Ritmica.Scheduling.BookingReservations do
                    &1.branch_id == parent.branch_id and
                    Map.get(&1, :performer_id) == parent.performer_id)
              ) do
+        requests = Enum.map(requests, &Map.put_new(&1, :space_id, parent.space_id))
+
         Command.run(
           org,
           "reserve_series",
@@ -73,6 +77,7 @@ defmodule Ritmica.Scheduling.BookingReservations do
             service_id: req.service_id,
             performer_id: terms.performer_id,
             occupancy_id: terms.occupancy_id,
+            space_id: terms[:space_id],
             parent_booking_id: parent_id,
             starts_at: terms.starts_at,
             ends_at: terms.ends_at,
@@ -82,15 +87,20 @@ defmodule Ritmica.Scheduling.BookingReservations do
           {Repo.insert!(row).id, terms.occupancy}
         else
           {:error, :unavailable} -> {:unavailable, req}
+          {:error, {:space, _} = reason} -> {:error, reason}
         end
       end)
 
-    case for({:unavailable, req} <- results, do: req) do
-      [] ->
+    case {Enum.find(results, &match?({:error, _}, &1)),
+          for({:unavailable, req} <- results, do: req)} do
+      {{:error, _} = error, _} ->
+        error
+
+      {nil, []} ->
         {ids, spans} = Enum.unzip(results)
         with :ok <- Projection.invalidate_spans(spans), do: {:ok, ids}
 
-      conflicts ->
+      {nil, conflicts} ->
         {:error, {:unavailable, conflicts}}
     end
   end
@@ -102,6 +112,7 @@ defmodule Ritmica.Scheduling.BookingReservations do
            {:ok, _} <- BookingScope.lock_resources(member, org, [request], row),
            {:ok, locked} <- lock_active(id),
            :ok <- release(locked),
+           request = Map.put_new(request, :space_id, locked.space_id),
            {:ok, [booking_id]} <- BookingEditor.create(actor, org, key, customer, [request]),
            {:ok, _} <-
              Repo.update(Ecto.Changeset.change(locked, converted_booking_id: booking_id)) do
@@ -170,9 +181,16 @@ defmodule Ritmica.Scheduling.BookingReservations do
             on: p.id == r.performer_id,
             join: s in Service,
             on: s.id == r.service_id,
+            left_join: space in Ritmica.Spaces.Space,
+            on: space.id == r.space_id and space.branch_id == r.branch_id,
             where: r.branch_id == ^branch.id and r.starts_at < ^last and r.ends_at > ^first,
             order_by: [r.starts_at, r.id],
-            select: %{reservation: r, trainer: p.name, service: s.name}
+            select: %{
+              reservation: r,
+              trainer: p.name,
+              service: s.name,
+              room: coalesce(space.name, "Не указано")
+            }
           )
 
         q = if ids = filters[:performer_ids], do: where(q, [r], r.performer_id in ^ids), else: q

@@ -4,7 +4,7 @@ import {installActionConfirmations, moduleConfirmation} from "./workplace/confir
 import {installPhoneFields, preparePhone} from "./workplace/phone-field.js";
 import {serviceEditor} from "./workplace/service-editor.js";
 import {dashboardOrder} from "./workplace/dashboard-order.js";
-import {categoryOrder} from "./workplace/category-order.js";
+import {categoryOrder, spaceOrder} from "./workplace/category-order.js";
 import {publicationForms, publicationWorkbench} from "./workplace/publication.js";
 import {adminForms, guardAdminHistory} from "./workplace/admin-forms.js";
 import {sortableOrder} from "./workplace/sortable-order.js";
@@ -179,6 +179,7 @@ if (csrf) {
       CustomerPickerResults: customerPickerResults,
       BookingStepOrder: bookingStepOrder,
       CategoryOrder: categoryOrder,
+      SpaceOrder: spaceOrder,
       ServiceEditor: serviceEditor,
       TeamActionMenu: {
         mounted() {
@@ -244,7 +245,7 @@ if (csrf) {
         },
         destroyed() { this.unmountAttachment?.(); }
       },
-      StaffDescription: { async mounted() { const {StaffDescription} = await import("./vendor/staff-description.js"); if (this.el.isConnected) { this.staffEditorHook = StaffDescription; StaffDescription.mounted.call(this); } }, destroyed() { this.staffEditorHook?.destroyed.call(this); } },
+      StaffDescription: { async mounted() { const {StaffDescription} = await import("./vendor/staff-description.js"); if (this.el.isConnected) { this.staffEditorHook = StaffDescription; StaffDescription.mounted.call(this); } }, updated() { this.staffEditorHook?.updated.call(this); }, destroyed() { this.staffEditorHook?.destroyed.call(this); } },
       CommentDraft: commentDraft,
       ClosedCommentDraft: closedCommentDraft,
       Workplace: workplace,

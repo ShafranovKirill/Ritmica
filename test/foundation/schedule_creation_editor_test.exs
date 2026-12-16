@@ -34,6 +34,10 @@ defmodule Ritmica.ScheduleCreationEditorTest do
                capacity: 6
              })
 
+    {:ok, [default]} =
+      Ritmica.Spaces.list_spaces(studio.owner.id, studio.org.id, studio.branch.id)
+
+    studio = Map.put(studio, :space_id, default.id)
     trainer = performer(studio)
     shift(studio, trainer)
 
@@ -67,7 +71,11 @@ defmodule Ritmica.ScheduleCreationEditorTest do
     assert has_element?(view, "#series-client-first-name[value='Светлана']")
     assert has_element?(view, "#series-client-last-name[value='Тестова']")
 
-    values = %{"first" => to_string(studio.day), "rows" => %{"1" => interval(trainer)}}
+    values = %{
+      "first" => to_string(studio.day),
+      "rows" => %{"1" => interval(trainer, studio.space_id)}
+    }
+
     render_change(element(view, @editor), values)
     render_submit(element(view, @editor), Map.put(values, "client", %{"phone" => "+79990001311"}))
 
@@ -119,7 +127,11 @@ defmodule Ritmica.ScheduleCreationEditorTest do
     render_click(element(view, "#group-series-form button[phx-click=customer-keep]"))
     assert has_element?(view, "#series-client-phone-error", "Этот клиент уже в списке.")
 
-    values = %{"first" => to_string(studio.day), "rows" => %{"1" => interval(trainer)}}
+    values = %{
+      "first" => to_string(studio.day),
+      "rows" => %{"1" => interval(trainer, studio.space_id)}
+    }
+
     render_submit(element(view, @editor), Map.put(values, "client", duplicate))
     assert has_element?(view, "#series-client-phone-error", "Этот клиент уже в списке.")
     assert {:ok, []} = Groups.schedules(studio.owner.id, studio.org.id, studio.branch.id)
@@ -154,7 +166,7 @@ defmodule Ritmica.ScheduleCreationEditorTest do
     values = %{
       "first" => to_string(studio.day),
       "last" => to_string(Date.add(studio.day, 7)),
-      "rows" => %{"1" => interval(trainer)}
+      "rows" => %{"1" => interval(trainer, studio.space_id)}
     }
 
     render_change(element(view, @editor), values)
@@ -163,7 +175,7 @@ defmodule Ritmica.ScheduleCreationEditorTest do
       element(view, "[phx-click=copy-day][phx-value-day='#{Date.day_of_week(next_day)}']")
     )
 
-    assert has_element?(view, ~s(#group-room-2[value="Зал 2"]))
+    assert has_element?(view, ~s(input[name="rows[2][space_id]"][value="#{studio.space_id}"]))
     render_submit(element(view, @editor), Map.put(values, "rows", %{}))
 
     assert dates(studio) == [studio.day, next_day, Date.add(studio.day, 7)]
@@ -182,7 +194,7 @@ defmodule Ritmica.ScheduleCreationEditorTest do
     values = %{
       "first" => to_string(studio.day),
       "last" => to_string(Date.add(studio.day, 7)),
-      "rows" => %{"1" => interval(trainer)}
+      "rows" => %{"1" => interval(trainer, studio.space_id)}
     }
 
     render_change(element(view, @editor), values)
@@ -191,7 +203,9 @@ defmodule Ritmica.ScheduleCreationEditorTest do
       element(view, "[phx-click=copy-day][phx-value-day='#{Date.day_of_week(next_day)}']")
     )
 
-    other_interval = Map.merge(interval(trainer), %{"start" => "14:00", "end" => "14:45"})
+    other_interval =
+      Map.merge(interval(trainer, studio.space_id), %{"start" => "14:00", "end" => "14:45"})
+
     render_change(element(view, @editor), Map.put(values, "rows", %{"2" => other_interval}))
 
     render_click(
@@ -204,7 +218,7 @@ defmodule Ritmica.ScheduleCreationEditorTest do
     shifted = %{
       "first" => to_string(next_day),
       "last" => to_string(Date.add(next_day, 14)),
-      "rows" => %{"1" => interval(trainer), "2" => other_interval}
+      "rows" => %{"1" => interval(trainer, studio.space_id), "2" => other_interval}
     }
 
     render_change(element(view, @editor), shifted)
@@ -222,6 +236,17 @@ defmodule Ritmica.ScheduleCreationEditorTest do
 
   test "an occurrence can change room and duration with an existing booking without changing its sibling",
        %{studio: studio, trainer: trainer, base: base} do
+    attrs = Map.put(Ritmica.Spaces.default_attrs(), "name", "Зал 2")
+
+    {:ok, _} =
+      Organizations.update_branch(studio.owner.id, studio.org.id, studio.branch.id, %{
+        address: "Тестовая улица, 1",
+        spaces: [attrs]
+      })
+
+    {:ok, spaces} = Ritmica.Spaces.list_spaces(studio.owner.id, studio.org.id, studio.branch.id)
+    space_id = Enum.find(spaces, &(&1.name == "Зал 2")).id
+
     assert {:ok, [id]} =
              Groups.create(
                studio.owner.id,
@@ -261,14 +286,14 @@ defmodule Ritmica.ScheduleCreationEditorTest do
       "day" => to_string(studio.day),
       "time" => "10:00",
       "capacity" => "6",
-      "room" => "Зал 2"
+      "space_id" => to_string(space_id)
     }
 
     assert has_element?(view, form <> ~s( input[name=end_time][value="10:30"]))
 
     assert has_element?(
              view,
-             ~s(#schedule-session-drawer .schedule-session-service input[name=room][form])
+             ~s(#schedule-session-drawer input[name=space_id])
            )
 
     render_submit(element(view, form), Map.put(fields, "end_time", "09:45"))
@@ -284,8 +309,7 @@ defmodule Ritmica.ScheduleCreationEditorTest do
            )
 
     render_submit(element(view, form), Map.put(fields, "end_time", "11:45"))
-    assert has_element?(view, "#schedule-session-drawer", "Зал 2")
-    render_click(element(view, apply))
+    refute has_element?(view, apply)
 
     assert has_element?(
              view,
@@ -321,23 +345,96 @@ defmodule Ritmica.ScheduleCreationEditorTest do
     assert occupancy.ends_at == DateTime.add(updated.ends_at, first.buffer_after_minutes, :minute)
   end
 
+  test "bulk space changes leave every appointment intact if one date conflicts",
+       %{studio: studio, trainer: trainer} do
+    attrs = Map.put(Ritmica.Spaces.default_attrs(), "name", "Второй зал")
+
+    {:ok, _} =
+      Organizations.update_branch(studio.owner.id, studio.org.id, studio.branch.id, %{
+        address: "Тестовая улица, 1",
+        spaces: [attrs]
+      })
+
+    {:ok, spaces} = Ritmica.Spaces.list_spaces(studio.owner.id, studio.org.id, studio.branch.id)
+    other_space = Enum.find(spaces, &(&1.name == "Второй зал")).id
+    other_trainer = performer(studio, "Second trainer")
+    shift(studio, other_trainer)
+    actor = studio.owner.id
+    org = studio.org.id
+    branch = studio.branch.id
+    service = studio.service.id
+    first = session(studio, trainer, ~T[10:00:00], ~T[10:30:00])
+    second = session(studio, trainer, ~T[12:00:00], ~T[12:30:00])
+
+    assert {:ok, [series]} =
+             Groups.create(
+               actor,
+               org,
+               branch,
+               service,
+               %{name: "Series", sessions: [first, second]},
+               "space-original"
+             )
+
+    busy = session(studio, other_trainer, ~T[12:00:00], ~T[12:30:00])
+
+    assert {:ok, [_]} =
+             Groups.create(
+               actor,
+               org,
+               branch,
+               service,
+               %{name: "Busy", sessions: [%{busy | space_id: other_space}]},
+               "space-busy"
+             )
+
+    assert {:ok, %{dates: [%{session: one}, %{session: two}]}} =
+             Groups.series(actor, org, branch, series)
+
+    proposed = Enum.map([one, two], &%{&1 | space_id: other_space})
+
+    assert {:ok, [%{error: nil}, %{error: message}]} =
+             Groups.preview_existing_spaces(actor, org, branch, :group, proposed)
+
+    assert message =~ "Второй зал занят"
+
+    selections = Map.new(proposed, &{&1.id, Map.take(&1, [:space_id, :updated_at])})
+
+    assert {:error, {:space, _}} =
+             Groups.change_spaces(actor, org, branch, series, :group, selections, "space-change")
+
+    assert {:ok, %{dates: [%{session: ^one}, %{session: ^two}]}} =
+             Groups.series(actor, org, branch, series)
+
+    corrected = Map.put(selections, two.id, %{space_id: two.space_id, updated_at: two.updated_at})
+
+    assert {:ok, updated} =
+             Groups.change_spaces(actor, org, branch, series, :group, corrected, "space-change")
+
+    assert {:ok, ^updated} =
+             Groups.change_spaces(actor, org, branch, series, :group, corrected, "space-change")
+
+    assert {:ok, %{dates: [%{session: %{space_id: ^other_space}}, %{session: ^two}]}} =
+             Groups.series(actor, org, branch, series)
+  end
+
   defp session(studio, trainer, start, finish) do
     %{
       starts_at: moment(studio, start),
       ends_at: moment(studio, finish),
       performer_id: trainer.id,
       capacity: 6,
-      room: "Зал 1"
+      space_id: studio.space_id
     }
   end
 
-  defp interval(trainer) do
+  defp interval(trainer, space_id) do
     %{
       "trainer" => to_string(trainer.id),
       "start" => "11:00",
       "end" => "11:45",
       "capacity" => "6",
-      "room" => "Зал 2"
+      "space_id" => to_string(space_id)
     }
   end
 

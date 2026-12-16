@@ -60,6 +60,13 @@ defmodule Ritmica.Scheduling.BookingEditor do
   def options(base, attrs) do
     options = Map.take(attrs, [:duration_minutes, :buffer_after_minutes, :editor_fields])
 
+    options =
+      if Map.has_key?(base, :service_id) do
+        options |> Map.merge(Map.take(attrs, [:space_id])) |> Map.put(:admin_space_required, true)
+      else
+        options
+      end
+
     with true <- map_size(options) == 0 or Map.has_key?(base, :service_id),
          true <-
            not Map.has_key?(attrs, :duration_minutes) or
@@ -173,9 +180,45 @@ defmodule Ritmica.Scheduling.BookingEditor do
              ),
            do: {:ok, Repo.get!(Booking, id)}
     else
-      {:ok, booking}
+      update_space(actor, booking, request)
     end
   end
+
+  defp update_space(actor, booking, %{space_id: id})
+       when is_integer(id) and id != booking.space_id do
+    row = %{
+      branch_id: booking.branch_id,
+      service_id: booking.service_id,
+      space_id: id,
+      starts_at: booking.starts_at,
+      ends_at: booking.ends_at,
+      seats: booking.seats,
+      buffer_before_minutes: booking.terms["buffer_before_minutes"] || 0,
+      buffer_after_minutes: booking.terms["buffer_after_minutes"] || 0
+    }
+
+    with {:ok, _} <- Access.authorize(actor, booking.organization_id, :reschedule),
+         {:ok, _} <-
+           Ritmica.Spaces.Availability.check(booking.organization_id, [row],
+             lock: true,
+             exclude_bookings: [booking.id]
+           ),
+         {:ok, updated} <-
+           Repo.update(change(booking, space_id: id, revision: booking.revision + 1)),
+         {:ok, _} <-
+           Event.record_edit(updated, actor, :details_changed, %{
+             "previous" => %{"space_id" => booking.space_id},
+             "current" => %{"space_id" => id}
+           }),
+         :ok <-
+           Ritmica.Scheduling.Projection.invalidate_spans([
+             Repo.get!(Ritmica.Scheduling.Occupancy, booking.occupancy_id)
+           ]) do
+      {:ok, updated}
+    end
+  end
+
+  defp update_space(_actor, booking, _request), do: {:ok, booking}
 
   defp update_fields(actor, org, key, booking, request) do
     comment = Map.get(request, :comment, booking.comment)

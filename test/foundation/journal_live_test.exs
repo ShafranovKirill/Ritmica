@@ -1129,6 +1129,151 @@ defmodule Ritmica.JournalLiveTest do
     refute has_element?(view, "#open-visit-#{id}")
   end
 
+  test "journal starts with staff columns and switches only in settings without losing the day" do
+    s = studio("journal-columns")
+    conn = staff_conn(s.owner, "journal-columns@example.test")
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}"
+    {:ok, view, _} = live(conn, path)
+    choices = ".journal-settings .journal-grouping"
+    assert has_element?(view, choices <> " a[aria-current]", "По сотрудникам")
+    refute has_element?(view, ".journal-space-tools a", "По пространствам")
+    view |> element(choices <> " a", "По пространствам") |> render_click()
+    assert assert_patch(view) =~ "grouping=spaces"
+    assert has_element?(view, choices <> " a[aria-current]", "По пространствам")
+    view |> element(choices <> " a", "По сотрудникам") |> render_click()
+    assert_patch(view, path <> "&view=day")
+  end
+
+  test "a space slot prefills the booking and a room-only drop keeps the visit and trainer" do
+    s = studio("journal-space-drop")
+    trainer = performer(s)
+    other_trainer = performer(s, "Other trainer")
+    shift(s, trainer)
+    shift(s, other_trainer)
+    {original, target} = journal_space_pair(s)
+    conn = staff_conn(s.owner, "space-drop@example.test")
+
+    path =
+      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}&grouping=spaces"
+
+    {:ok, view, _} = live(conn, path)
+
+    render_hook(view, "calendar-new", %{
+      "kind" => "booking",
+      "starts" => "#{s.day}T12:15:00",
+      "space_id" => to_string(target.id)
+    })
+
+    assert assert_patch(view) =~ "space_id=#{target.id}"
+    assert has_element?(view, "input[name='entry[time]'][value='12:15']")
+    assert has_element?(view, "#appointment-space [role=option][aria-selected=true]", target.name)
+
+    {:ok, [id]} =
+      Ritmica.Bookings.book(s.owner.id, s.org.id, "space-source", s.customer.id, [
+        selection(s, moment(s, ~T[10:00:00]), trainer)
+        |> Map.merge(%{space_id: original.id, admin_space_required: true})
+      ])
+
+    {:ok, view, _} = live(conn, path)
+
+    drop = %{
+      "id" => to_string(id),
+      "starts" => "#{s.day}T10:00:00",
+      "staff_id" => to_string(trainer.id),
+      "space_id" => to_string(target.id)
+    }
+
+    move = with_target(view, "#journal-move-editor")
+    render_hook(move, "calendar-move", %{drop | "staff_id" => to_string(other_trainer.id)})
+    assert has_element?(view, "#journal-move-confirm [role=alert]")
+    view |> element("#journal-move-confirm button", "Закрыть") |> render_click()
+
+    render_hook(move, "calendar-move", drop)
+    assert has_element?(view, "#journal-move-confirm dd", original.name)
+    assert has_element?(view, "#journal-move-confirm dd", target.name)
+    assert Repo.get!(Ritmica.Scheduling.Booking, id).space_id == original.id
+    view |> element("#journal-move-confirm button", "Перенести") |> render_click()
+    assert has_element?(view, ".journal-save-result", "Запись перенесена")
+    saved = Repo.get!(Ritmica.Scheduling.Booking, id)
+    assert saved.space_id == target.id
+    assert saved.performer_id == trainer.id
+    assert saved.starts_at == moment(s, ~T[10:00:00])
+  end
+
+  test "dropping a group between rooms changes the session once for all participants" do
+    s = studio("journal-group-space-drop")
+    {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [:group_classes])
+    trainer = performer(s)
+    shift(s, trainer)
+
+    {:ok, service} =
+      Ritmica.Catalog.create_service(s.owner.id, s.org.id, %{
+        name: "Group drop service",
+        category_id: s.service.category_id,
+        duration_minutes: 30,
+        service_type: "group",
+        capacity: 4
+      })
+
+    offer(%{s | service: service}, trainer, s.branch)
+    {original, target} = journal_space_pair(s)
+    start = moment(s, ~T[10:00:00])
+
+    {:ok, %{sessions: [session]}} =
+      Ritmica.Scheduling.create_series(s.owner.id, s.org.id, s.branch.id, service.id, %{
+        name: "Group drop",
+        sessions: [
+          %{starts_at: start, performer_id: trainer.id, capacity: 2, space_id: original.id}
+        ]
+      })
+
+    {:ok, [booking_id]} =
+      Ritmica.Bookings.book(s.owner.id, s.org.id, "group-drop-client", s.customer.id, [
+        %{branch_id: s.branch.id, session_id: session.id}
+      ])
+
+    path =
+      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}&grouping=spaces"
+
+    {:ok, view, _} = live(staff_conn(s.owner, "group-space-drop@example.test"), path)
+
+    render_hook(with_target(view, "#journal-move-editor"), "calendar-move", %{
+      "id" => "group-#{session.id}",
+      "starts" => "#{s.day}T10:00:00",
+      "staff_id" => to_string(trainer.id),
+      "space_id" => to_string(target.id)
+    })
+
+    assert has_element?(view, "#journal-move-confirm dd", target.name)
+    view |> element("#journal-move-confirm button", "Перенести") |> render_click()
+    refute has_element?(view, "#journal-move-confirm")
+    saved = Repo.get!(Ritmica.Scheduling.Session, session.id)
+    assert saved.space_id == target.id
+    assert saved.performer_id == trainer.id
+
+    assert {:ok, visit} = Ritmica.Scheduling.Visit.get(s.owner.id, s.org.id, booking_id)
+    assert visit.session_id == session.id
+    assert visit.performer.id == trainer.id
+    assert visit.room == target.name
+    assert DateTime.compare(visit.starts_at, start) == :eq
+  end
+
+  defp journal_space_pair(s) do
+    original = Map.put(Ritmica.Spaces.default_attrs(), "name", "Первый зал")
+    target = Map.put(Ritmica.Spaces.default_attrs(), "name", "Второй зал")
+
+    {:ok, _} =
+      Ritmica.Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
+        address: "Тестовая улица, 1",
+        spaces: [original, target]
+      })
+
+    {:ok, spaces} = Ritmica.Spaces.list_spaces(s.owner.id, s.org.id, s.branch.id)
+
+    {Enum.find(spaces, &(&1.name == original["name"])),
+     Enum.find(spaces, &(&1.name == target["name"]))}
+  end
+
   test "a break selected in a free slot returns to the journal and splits the free window" do
     s = studio("journal-slot-break")
     trainer = performer(s)

@@ -403,6 +403,7 @@ defmodule Ritmica.ChannelsTest do
 
   test "calendar keeps UID across two transfers and reflects cancellation, scope and revocation" do
     s = studio("calendar-studio")
+    Ritmica.SchedulingFixtures.shared_space!(s, 6)
     trainer = performer(s)
     outsider = performer(s, "Other")
     shift(s, trainer)

@@ -33,6 +33,15 @@ defmodule Ritmica.ProPersonalScheduleTest do
       Ecto.Changeset.change(profile, setup_owner_id: s.owner.id, setup_step: :complete)
     )
 
+    {:ok, [default]} = Ritmica.Spaces.list_spaces(s.owner.id, s.org.id, s.branch.id)
+
+    {:ok, _} =
+      Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
+        address: "Тестовая улица, 1",
+        spaces: [%{id: default.id, name: "Кабинет"}]
+      })
+
+    s = Map.put(s, :space_id, default.id)
     person = performer(s)
     shift(s, person)
 
@@ -137,7 +146,7 @@ defmodule Ritmica.ProPersonalScheduleTest do
           "trainer" => to_string(p.id),
           "start" => "10:00",
           "end" => "10:30",
-          "room" => "Кабинет"
+          "space_id" => to_string(s.space_id)
         }
       }
     }
@@ -191,6 +200,68 @@ defmodule Ritmica.ProPersonalScheduleTest do
     assert guest.customer_id == s.customer.id
     assert render(journal) =~ s.customer.name
     refute has_element?(journal, "#open-group-#{slot.id}")
+  end
+
+  test "space day counts an empty personal session once until the session itself is removed", %{
+    s: s,
+    p: p,
+    base: base
+  } do
+    attrs =
+      update_in(series_attrs(s, p), [:sessions], fn rows ->
+        Enum.map(rows, &Map.put(&1, :space_id, s.space_id))
+      end)
+
+    series = legacy_personal_series(s, attrs)
+    conn = staff_conn(s.owner, "personal-space@example.test")
+    path = base <> "/journal?day=#{s.day}&grouping=spaces"
+
+    snapshot = fn ->
+      {:ok, view, _} = live(conn, path)
+
+      [data] =
+        render(view)
+        |> LazyHTML.from_document()
+        |> LazyHTML.query("#journal-calendar")
+        |> LazyHTML.attribute("data-calendar")
+
+      Jason.decode!(data)
+    end
+
+    assert %{"events" => [%{"id" => "personal-window-" <> _}], "spaceLoads" => [%{"used" => 1}]} =
+             snapshot.()
+
+    {:ok, %{dates: [%{session: slot}]}} =
+      Groups.series(s.owner.id, s.org.id, s.branch.id, series, :personal)
+
+    {:ok, [booking]} =
+      Bookings.book(s.owner.id, s.org.id, "space-attach", s.customer.id, [
+        %{branch_id: s.branch.id, session_id: slot.id}
+      ])
+
+    assert %{"events" => [%{"id" => event}], "spaceLoads" => [%{"used" => 1}]} = snapshot.()
+    assert event == to_string(booking)
+
+    {:ok, [_]} =
+      Bookings.cancel(s.owner.id, s.org.id, "space-remove", booking, "Client cancelled")
+
+    assert %{"events" => [%{"id" => "personal-window-" <> _}], "spaceLoads" => [%{"used" => 1}]} =
+             snapshot.()
+
+    alias Ritmica.ShiftCancellations
+    {:ok, preview} = ShiftCancellations.preview_session(s.owner.id, s.org.id, slot.id, "Closed")
+    scope = {:bulk_cancel, s.org.id, preview.id, preview.digest}
+    hash = :crypto.hash(:sha256, :erlang.term_to_binary({s.owner.id, scope}, [:deterministic]))
+    purpose = "confirm:" <> Base.url_encode64(hash, padding: false)
+    proof = Phoenix.Token.sign(RitmicaWeb.Endpoint, "workplace operation", {s.owner.id, purpose})
+
+    assert {:ok, _} =
+             ShiftCancellations.confirm(s.owner.id, s.org.id, preview.id, preview.digest, proof)
+
+    assert {:ok, _} =
+             OrganizationStorage.run(s.org.id, fn -> ShiftCancellations.process(preview.id) end)
+
+    assert %{"spaceLoads" => []} = snapshot.()
   end
 
   test "a personal slot appears once in ordinary availability and is booked through the same selection, then reopens",
@@ -702,6 +773,8 @@ defmodule Ritmica.ProPersonalScheduleTest do
     assert has_element?(journal, "#journal-calendar")
     refute has_element?(journal, "#journal-calendar[data-calendar*='personal-window-#{slot.id}']")
 
+    render_patch(journal, path <> "&grouping=spaces")
+    assert has_element?(journal, "#journal-calendar[data-calendar*='personal-window-#{slot.id}']")
     {:ok, closed, _} = live(conn, path <> "&new=1&personal_window=#{slot.id}")
     refute has_element?(closed, "#new-booking-sheet")
   end
@@ -714,7 +787,7 @@ defmodule Ritmica.ProPersonalScheduleTest do
       Map.update!(
         series_attrs(s, p),
         :sessions,
-        &Enum.map(&1, fn row -> Map.put(row, :room, "Кабинет") end)
+        &Enum.map(&1, fn row -> Map.put(row, :space_id, s.space_id) end)
       )
 
     id = legacy_personal_series(s, attrs)

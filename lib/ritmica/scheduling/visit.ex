@@ -13,6 +13,8 @@ defmodule Ritmica.Scheduling.Visit do
     Access.run(actor, org, :journal, fn member ->
       with {booking, customer, performer} <- Repo.one(card_query(member, id)),
            {:ok, branch} <- Access.branch(member, booking.branch_id) do
+        [booking] = Ritmica.Spaces.Availability.decorate([booking])
+
         customer =
           if Access.contacts?(member), do: customer, else: Map.drop(customer, [:phone, :email])
 
@@ -31,6 +33,9 @@ defmodule Ritmica.Scheduling.Visit do
              discount: booking.terms["discount"],
              currency: booking.currency,
              session_id: booking.session_id,
+             space_id: booking.space_id,
+             room: booking.room,
+             buffer_before_minutes: booking.terms["buffer_before_minutes"] || 0,
              performer: performer,
              customer: customer,
              comment: booking.comment,

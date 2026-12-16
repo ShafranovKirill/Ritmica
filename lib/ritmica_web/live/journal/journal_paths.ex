@@ -1,8 +1,8 @@
 defmodule RitmicaWeb.JournalPaths do
   @moduledoc false
 
-  @journal_params ~w(day view scope mode window_form window_service return_view performer staff service status statuses payment_status color scale)
-  @new_params ~w(waitlist wait_entry wait_q window_post window group_schedule group_service group_series new starts finish staff_id kind reservation personal_window)
+  @journal_params ~w(day view scope mode window_form window_service return_view performer staff service status statuses payment_status color scale grouping spaces mobile_space)
+  @new_params ~w(waitlist wait_entry wait_q window_post window group_schedule group_service group_series new starts finish staff_id space_id kind reservation personal_window)
 
   def windows_enabled?, do: Application.get_env(:ritmica, :journal_windows_ui, true)
 

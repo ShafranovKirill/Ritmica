@@ -94,13 +94,30 @@ defmodule RitmicaWeb.OperationsLive.AuditRegistry do
   defp event_label(%{action: "category.saved", operation: "update"}),
     do: gettext("Изменена категория")
 
+  defp event_label(%{action: "visit.details_changed", changes: %{"space_id" => _}}),
+    do: gettext("Изменено пространство визита")
+
+  defp event_label(%{action: "class_session.changed", changes: %{"space_id" => _}}),
+    do: gettext("Изменено пространство занятия")
+
   defp event_label(entry), do: audit_label(entry.action)
+
+  defp change_value(entry, "space_id", value) do
+    entry |> Map.get(:space_names, %{}) |> Map.get(value, value) |> audit_value()
+  end
+
+  defp change_value(_entry, _field, value), do: audit_value(value)
 
   defp field_label("name"), do: gettext("Название")
   defp field_label("favorites"), do: gettext("Избранное")
   defp field_label("enabled"), do: gettext("Включено")
+  defp field_label("space_id"), do: gettext("Пространство")
   defp field_label(field), do: field
 
+  defp audit_label("space.created"), do: gettext("Создано пространство")
+  defp audit_label("space.updated"), do: gettext("Изменены настройки пространства")
+  defp audit_label("space.archived"), do: gettext("Пространство в архиве")
+  defp audit_label("space.restored"), do: gettext("Пространство восстановлено")
   defp audit_label("category.saved"), do: gettext("Сохранена категория")
   defp audit_label("note.created"), do: gettext("Добавлена заметка")
   defp audit_label("branch_panel.updated"), do: gettext("Изменены настройки быстрой панели")

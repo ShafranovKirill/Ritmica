@@ -20,10 +20,11 @@
     <h3>{gettext("История визитов")}</h3>
     <p :if={@data.visits.rows == []}>{gettext("Записей пока нет.")}</p>
     <ul :if={@data.visits.rows != []} class="ops-items">
-      <li :for={%{booking: visit, performer: performer, performer_id: performer_id, zone: zone} <- @data.visits.rows}>
+      <li :for={%{booking: visit, performer: performer, performer_id: performer_id, zone: zone, branch: visit_branch, space: space} <- @data.visits.rows}>
         <div>
           <strong><RitmicaWeb.TableLinks.entity kind={:service} org={org} branch={visit.branch_id} id={visit.service_id} label={visit.terms["service_name"]} /></strong>
           <br />{time(visit.starts_at, zone)} <RitmicaWeb.TableLinks.entity kind={:staff} org={org} branch={visit.branch_id} id={performer_id} label={performer} /> {booking_status(visit)}
+          <br />{visit_branch} · {space || gettext("Не указано")}
         </div>
         <.link
           navigate={visit_path(org.id, visit.id, client.id, @params)}

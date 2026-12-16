@@ -214,6 +214,17 @@ defmodule Ritmica.WorkspaceCatalogTest do
     assert has_element?(view, "#{editor} a[href*='/visits/#{later_visit}']")
     view |> form(editor) |> render_submit()
 
+    assert render(view) =~ "Нет подходящих пространств"
+    assert Assignments.assigned?(org, :service, s.service.id, a)
+    assert Repo.reload!(s.service).name == s.service.name
+
+    # Legacy appointments without reservations can still be reviewed and retained.
+    for row <- [group, Repo.get!(Booking, visit), Repo.get!(Booking, later_visit)] do
+      Repo.update!(Ecto.Changeset.change(row, space_id: nil))
+    end
+
+    assert view |> form(editor, params) |> render_submit() =~ "требующие внимания"
+    view |> form(editor) |> render_submit()
     assert render(view) =~ "Сохранено."
     assert Repo.reload!(s.service).name == params["name"]
     assert {:ok, %{offerings: [%{branch: %{id: branch}}]}} = Catalog.public_catalog(s.org.slug)

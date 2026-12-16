@@ -22,6 +22,7 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
         assign(socket,
           draft: defaults(assigns.data),
           preview: [],
+          space_preview: [],
           date_error: nil,
           key: Workplace.random_token()
         )
@@ -74,7 +75,8 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
       end
 
     {preview, error} = preview(data, draft)
-    assign(socket, draft: draft, preview: preview, date_error: error)
+    reviewed = review_spaces(socket.assigns.actor, data, draft, preview)
+    assign(socket, draft: draft, preview: preview, date_error: error, space_preview: reviewed)
   end
 
   defp command("date-row", %{"index" => index}, %{assigns: %{draft: draft}} = socket) do
@@ -105,11 +107,7 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
     with nil <- socket.assigns.date_error,
          true <- Enum.any?(trainers(data, service), &(&1.id == trainer)),
          true <- is_integer(capacity) and capacity <= 2_147_483_647 do
-      specs =
-        Enum.map(
-          socket.assigns.preview,
-          &%{starts_at: &1, performer_id: trainer, capacity: capacity}
-        )
+      specs = specs(data, draft, socket.assigns.preview)
 
       case page do
         :create ->
@@ -170,6 +168,7 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
       "interval" => "1",
       "capacity" => to_string((session && session.capacity) || 1),
       "trainer" => session && to_string(session.performer_id),
+      "space_id" => if(session, do: to_string(session.space_id || "")),
       "time" => if(session, do: local(session.starts_at, data.branch, "%H:%M"))
     }
   end
@@ -177,11 +176,53 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
   defp date_draft(params) do
     input =
       params
-      |> Map.take(~w(name mode day time count interval capacity trainer service))
+      |> Map.take(~w(name mode day time count interval capacity trainer service space_id))
       |> Map.filter(fn {_, value} -> is_binary(value) and byte_size(value) <= 1_000 end)
 
     dates = params |> Map.get("dates", []) |> List.wrap() |> Enum.take(104)
-    Map.put(input, "dates", dates)
+
+    spaces =
+      case params["spaces"] do
+        overrides when is_map(overrides) and map_size(overrides) <= 104 -> overrides
+        _ -> %{}
+      end
+
+    Map.merge(input, %{"dates" => dates, "spaces" => spaces})
+  end
+
+  defp review_spaces(actor, data, draft, preview) do
+    with service when is_integer(service) <- service(data, draft),
+         trainer when is_integer(trainer) <- id(draft["trainer"]),
+         capacity when is_integer(capacity) and capacity > 0 <- id(draft["capacity"]),
+         [_ | _] <- preview,
+         {:ok, results} <-
+           Groups.preview_spaces(
+             actor,
+             data.org.id,
+             data.branch.id,
+             data.kind,
+             service,
+             specs(data, draft, preview),
+             []
+           ) do
+      results
+    else
+      _ -> []
+    end
+  end
+
+  defp specs(data, draft, moments) do
+    Enum.map(moments, fn moment ->
+      day = moment |> Calendar.local_date(data.branch) |> Date.to_iso8601()
+
+      %{
+        starts_at: moment,
+        performer_id: id(draft["trainer"]),
+        capacity: id(draft["capacity"]),
+        space_id: id(get_in(draft, ["spaces", day, "space_id"]) || draft["space_id"]),
+        occurrence_key: day
+      }
+    end)
   end
 
   defp preview(data, draft) do

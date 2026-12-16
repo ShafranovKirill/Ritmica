@@ -16,7 +16,7 @@ defmodule Ritmica.DataCase do
 end
 
 defmodule Ritmica.TestFixtures do
-  alias Ritmica.{Identity, Organizations, Repo}
+  alias Ritmica.{Identity, Organizations, Repo, Spaces}
   alias Ritmica.Organizations.{Branch, Organization}
 
   def account(name \\ "User") do
@@ -41,13 +41,15 @@ defmodule Ritmica.TestFixtures do
       |> Organization.changeset(%{name: slug, slug: slug, mode: mode})
       |> Repo.insert!()
 
-    Repo.insert!(%Branch{
-      organization_id: organization.id,
-      default: true,
-      name: "Main",
-      time_zone: "Europe/Moscow"
-    })
+    branch =
+      Repo.insert!(%Branch{
+        organization_id: organization.id,
+        default: true,
+        name: "Main",
+        time_zone: "Europe/Moscow"
+      })
 
+    :ok = Spaces.put_settings(operator.id, branch, nil, new_branch: true, audit: false)
     grant(operator, organization, owner, :owner)
     {:ok, [branch]} = Organizations.list_branches(owner.id, organization.id)
     %{org: organization, owner: owner, branch: branch}

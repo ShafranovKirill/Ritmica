@@ -3,7 +3,8 @@
   <% sections = [
     {"branch-main-#{key}", gettext("Основное"), !!(@errors["name"] || @errors["phone"])},
     {"branch-location-#{key}", gettext("Адрес и время"), Enum.any?(~w(address time_zone map_url landmarks directions opening_hours), &@errors[&1])},
-    {"branch-photos-#{key}", gettext("Описание и фото"), !!(@errors["logo_data"] || @errors["description"] || @errors["media"])}
+    {"branch-photos-#{key}", gettext("Описание и фото"), !!(@errors["logo_data"] || @errors["description"] || @errors["media"])},
+    {"branch-spaces-#{key}", gettext("Пространства"), !!@errors["spaces"]}
   ] %>
   <RitmicaWeb.AdminFields.section_nav sections={sections} />
   <div class="admin-stack">
@@ -35,20 +36,8 @@
   <% hours = @values["opening_hours"] || Branch.opening_hours(@branch || %Branch{}) %>
   <RitmicaWeb.Disclosure.section id={"branch-hours-#{key}"} class="work-card branch-settings-card">
     <:title><strong>{gettext("Рабочее время")}</strong><span class="work-hint">{gettext("Рабочих дней: %{count} из 7", count: Enum.count(hours, fn {_day, row} -> is_map(row) && row["enabled"] == "true" end))}</span><span :if={@errors["opening_hours"]} class="branch-hours-error">{gettext("Проверьте часы работы")}</span></:title>
-    <div :for={{label, index} <- Enum.with_index([gettext("Понедельник"), gettext("Вторник"), gettext("Среда"), gettext("Четверг"), gettext("Пятница"), gettext("Суббота"), gettext("Воскресенье")], 1)} class="branch-hours-row">
-      <% row = hours[to_string(index)] || %{} %>
-      <% prefix = "opening_hours[#{index}]" %>
-      <SaladUI.Label.label class="service-toggle branch-day-toggle">
-        <RitmicaWeb.WorkplaceControls.checkbox role="switch" value="true" name={prefix <> "[enabled]"} checked={row["enabled"] == "true"}/>
-        <span>{label}</span>
-      </SaladUI.Label.label>
-      <div class="branch-hours-times" hidden={row["enabled"] != "true"}>
-        <.field type="time" name={prefix <> "[from]"} label={gettext("Открытие")} aria-label={gettext("%{day}, открытие", day: label)} value={row["from"]}/>
-        <.field type="time" name={prefix <> "[to]"} label={gettext("Закрытие")} aria-label={gettext("%{day}, закрытие", day: label)} value={row["to"]}
-          error={if @errors["opening_hours"] && row["enabled"] == "true" && !Branch.valid_interval?(row["from"], row["to"]), do: @errors["opening_hours"]}/>
-      </div>
-      <span :if={row["enabled"] != "true"} class="work-hint">{gettext("Выходной")}</span>
-    </div>
+    <RitmicaWeb.SpaceField.conflicts dates={@errors["conflict_dates"]} />
+    <RitmicaWeb.WeeklyHours.rows id={"branch-hours-rows-#{key}"} name="opening_hours" values={hours} error={@errors["opening_hours"]} />
   </RitmicaWeb.Disclosure.section>
   <SaladUI.Card.card id={"branch-photos-#{key}"} tabindex="-1" class="work-card branch-settings-card">
     <h3>{gettext("Описание и фото")}</h3>
@@ -67,15 +56,12 @@
         <RitmicaWeb.WorkplaceControls.field_error :if={@errors["logo_data"]}>{@errors["logo_data"]}</RitmicaWeb.WorkplaceControls.field_error>
       </div>
       <RitmicaWeb.PhotoGallery.gallery id={"branch-gallery-#{key}"} name="media" photos={(@branch && @branch.media) || []} error={@errors["media"]} />
-      <div id={"branch-description-#{key}"} phx-hook="StaffDescription" phx-update="ignore"
-        class="staff-rich-editor" data-label={gettext("Описание")} data-toolbar={gettext("Форматирование текста")}>
-        <strong>{gettext("Описание")}</strong>
-        <input type="hidden" name="description" value={value(@values, @branch, "description")} />
-        <div data-surface></div>
-      </div>
-      <RitmicaWeb.WorkplaceControls.field_error :if={@errors["description"]}>{@errors["description"]}</RitmicaWeb.WorkplaceControls.field_error>
+      <RitmicaWeb.RichDescription.editor id={"branch-description-#{key}"} name="description"
+        label={gettext("Описание")} value={value(@values, @branch, "description")} error={@errors["description"]} />
     </div>
   </SaladUI.Card.card>
+    <.live_component module={SpaceEditor} id={"branch-spaces-#{key}"} branch={@branch}
+      data={assigns[:space_data] || %{}} values={@values} error={@errors["spaces"]} hours={hours} />
     <p class="work-hint" aria-live="polite">
       {value(@values, @branch, "name")} · {value(@values, @branch, "address")} · {value(@values, @branch, "time_zone") || @default_zone || "Europe/Moscow"}
     </p>

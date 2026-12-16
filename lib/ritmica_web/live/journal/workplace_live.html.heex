@@ -3,7 +3,7 @@
 <div id="workplace" phx-hook="Workplace">
   <div class="work-shell">
     <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} performers={active_performers} selected_staff={selected_staff} organization={@organization} branch={@branch} branches={@branches}
-      journal_context={if @branch && @day && !@error, do: Map.take(journal_params(assigns), ~w(day view mode return_view)), else: %{}}
+      journal_context={if @branch && @day && !@error, do: Map.take(journal_params(assigns), ~w(day view mode return_view grouping)), else: %{}}
       calendar_path={if @branch && @day && !@error, do: journal_path(@organization.id, @branch.id, journal_params(assigns))}
       calendar_patch={@live_action == :journal && !@error}
       day={@day} week_start={if @view == "week" && @day, do: period_start("week", @day)}
@@ -116,6 +116,9 @@
             <.date_filter path={journal_path(@organization.id, @branch.id, params)} day={@day} view={@view} />
             <.staff_filter :if={@performers != [] && !Ritmica.Permissions.own_only?(@organization)} performers={@performers} selected_staff={selected_staff}
               organization_id={@organization.id} branch_id={@branch.id} params={params} />
+            <div :if={!@windows_mode && @organization.role in [:owner,:admin]} class="journal-space-tools">
+              <.link data-journal-today="true" class="journal-control" patch={journal_path(@organization.id,@branch.id,Map.put(params,"day",@today))}>{gettext("Сегодня")}</.link>
+            </div>
             <div :if={@windows_mode || (own_availability && window_services != [])} class="journal-window-filters">
               <% label = case @window_service_ids do
                    [] -> if own_availability, do: gettext("Свободное время"), else: gettext("Все услуги")
@@ -261,7 +264,17 @@
                   </summary>
                   <div class="journal-pop-panel journal-preferences-panel">
                     <h2>{gettext("Настройки расписания")}</h2>
-                    <div :if={@organization.role != :performer && length(selected_staff) != 1}
+                    <div :if={!@windows_mode && @organization.role in [:owner, :admin]} class="journal-preference-section">
+                      <p>{gettext("Колонки")}</p>
+                      <nav class="journal-preference-choices journal-grouping" aria-label={gettext("Группировка журнала")}>
+                        <.link :for={{key, label} <- [{"staff", gettext("По сотрудникам")}, {"spaces", gettext("По пространствам")}]}
+                          aria-current={if @filters.spaces_mode == (key == "spaces"), do: "page"}
+                          patch={journal_path(@organization.id, @branch.id, params |> Map.put("grouping", if(key == "spaces", do: key)) |> Map.put("view", "day"))}>
+                          {label}
+                        </.link>
+                      </nav>
+                    </div>
+                    <div :if={@organization.role != :performer && !@filters.spaces_mode && length(selected_staff) != 1}
                       class="journal-preference-section">
                       <p>{gettext("Вид расписания")}</p>
                       <nav aria-label={gettext("Вид расписания")} class="journal-preference-choices">
@@ -275,6 +288,12 @@
                       </nav>
                     </div>
                     <div :if={@calendar_data && @view != "list"} class="journal-preference-section">
+                      <p>{gettext("Цвет записей")}</p>
+                      <nav class="journal-preference-choices journal-color-options" aria-label={gettext("Цвет записей")}>
+                        <.link :for={{key,label} <- [{"status", gettext("Статус")}, {"service", gettext("Услуга")}, {"performer", gettext("Сотрудник")}, {"space", gettext("Пространство")}]}
+                          patch={journal_path(@organization.id,@branch.id,Map.put(params,"color",key))}
+                          aria-current={if color_mode(params["color"]) == key, do: "true"}>{label}</.link>
+                      </nav>
                       <p>{gettext("Масштаб")}</p>
                       <nav class="journal-preference-choices" aria-label={gettext("Масштаб расписания")}>
                         <.link :for={minutes <- [5, 10, 15]}
@@ -354,7 +373,9 @@
                     </div>
                   </div>
                 </details>
-                <.status_filter :if={!@windows_mode} statuses={@statuses} selected_statuses={@selected_statuses} />
+                <.status_filter :if={!@windows_mode} statuses={@statuses} selected_statuses={@selected_statuses}
+                  spaces={if @organization.role in [:owner, :admin], do: @journal_spaces, else: []}
+                  selected_spaces={@selected_spaces} calendar={@calendar_data} />
               </div>
             </div>
           </header>
@@ -487,7 +508,7 @@
             <p data-break-error role="alert" hidden></p>
           </SaladUI.Menu.menu>
           <%= if @calendar_data && @view in ["day", "week"] do %>
-            <%= for person <- @calendar_data.resources, person.extendedProps.scheduleActions,
+            <%= for person <- @calendar_data.resources, person.extendedProps[:scheduleActions],
                     date <- Date.range(@period_start, Date.add(@period_start, period_size(@view) - 1)) do %>
               <RitmicaWeb.SidebarStaff.journal_actions
                 id={"journal-staff-#{person.id}-#{date}"} person={%{id: person.id, name: person.title}}
@@ -503,7 +524,7 @@
             <p>{gettext("По плану %{plan} мин · Занято %{busy} мин · Свободно %{free} мин", plan: summary.planned, busy: summary.planned - summary.free, free: summary.free)}</p>
             <ul><li :for={w <- @calendar_data.workingWindows}>{Enum.find_value(@performers, "", &(to_string(&1.id) == w.resourceId && &1.name))} · {String.slice(w.start, 0, 10)} · {String.slice(w.start, 11, 5)}–{String.slice(w.end, 11, 5)}</li></ul>
           </RitmicaWeb.Disclosure.section>
-          <.results :if={!@windows_mode} org={@organization} rows={@rows} group_rows={@group_rows} reservation_rows={@reservation_rows} filtered?={map_size(@filters) > 0} view={@view}
+          <.results :if={!@windows_mode} org={@organization} rows={@rows} group_rows={@group_rows} reservation_rows={@reservation_rows} filtered?={map_size(Map.delete(@filters,:spaces_mode)) > 0 || @selected_spaces != []} view={@view}
             organization_id={@organization.id} branch_id={@branch.id} time_zone={@branch.time_zone} params={params} />
         </section>
       </main>
@@ -512,7 +533,7 @@
 
   <.live_component :if={@branch && !@error && !@visit && !@new_booking && @organization.role in [:owner, :admin] && Ritmica.Permissions.available?(@organization, :reschedule) && @view in ["day", "week"]}
     module={RitmicaWeb.JournalMove} id="journal-move-editor" actor={@actor} organization={@organization} branch={@branch}
-    rows={@rows} performers={active_performers} period_start={@period_start} view={@view} params={@params}
+    groups={@group_rows} spaces={@journal_spaces} spaces_mode={@filters[:spaces_mode]} rows={@rows} performers={active_performers} period_start={@period_start} view={@view} params={@params}
     work_token={@work_token} purpose={@purpose} />
 
   <% edit_visit = @visit && @params["edit"] == "1" && VisitSheet.editable?(@visit, @organization) %>

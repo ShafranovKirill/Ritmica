@@ -4,6 +4,7 @@ defmodule Ritmica.Scheduling.WorkScheduleFacts do
 
   alias Ritmica.{Access, Repo}
   alias Ritmica.Catalog.Service
+  alias Ritmica.Spaces.Space
   alias Ritmica.Scheduling.{Booking, Calendar, Occupancy, Scope, Series, Session}
 
   def list(actor, org, branch_id, ids, %Date.Range{first: first, last: last} = days) do
@@ -84,6 +85,10 @@ defmodule Ritmica.Scheduling.WorkScheduleFacts do
       from(b in Booking,
         join: service in Service,
         on: service.organization_id == b.organization_id and service.id == b.service_id,
+        left_join: space in Space,
+        on:
+          space.organization_id == b.organization_id and space.branch_id == b.branch_id and
+            space.id == b.space_id,
         where:
           b.organization_id == ^org and b.branch_id == ^branch and b.occupancy_id in ^ids and
             b.status != :cancelled and not b.payment_hold,
@@ -98,7 +103,8 @@ defmodule Ritmica.Scheduling.WorkScheduleFacts do
              ends_at: b.ends_at,
              seats: b.seats,
              remaining: 0,
-             room: nil,
+             space_id: b.space_id,
+             space: %{name: space.name, color: space.color},
              replaceable?: b.status == :confirmed and is_nil(b.session_id)
            }}
       )
@@ -114,6 +120,10 @@ defmodule Ritmica.Scheduling.WorkScheduleFacts do
         on: series.organization_id == s.organization_id and series.id == s.series_id,
         join: service in Service,
         on: service.organization_id == s.organization_id and service.id == s.service_id,
+        left_join: space in Space,
+        on:
+          space.organization_id == s.organization_id and space.branch_id == s.branch_id and
+            space.id == s.space_id,
         left_join: b in Booking,
         on:
           b.organization_id == s.organization_id and b.session_id == s.id and
@@ -121,11 +131,12 @@ defmodule Ritmica.Scheduling.WorkScheduleFacts do
         where:
           s.organization_id == ^org and s.branch_id == ^branch and s.occupancy_id in ^ids and
             is_nil(s.cancelled_at),
-        group_by: [s.id, series.kind, service.name],
+        group_by: [s.id, series.kind, service.name, space.name, space.color],
         select: {
           s,
           series.kind,
           service.name,
+          %{name: space.name, color: space.color},
           count(b.id),
           filter(count(b.id), not b.payment_hold),
           coalesce(filter(sum(b.seats), b.status in [:confirmed, :completed]), 0),
@@ -135,7 +146,8 @@ defmodule Ritmica.Scheduling.WorkScheduleFacts do
         }
       )
     )
-    |> Map.new(fn {session, kind, name, bookings, actual_bookings, seats, pending_cancellation?} ->
+    |> Map.new(fn {session, kind, name, space, bookings, actual_bookings, seats,
+                   pending_cancellation?} ->
       state =
         cond do
           actual_bookings > 0 -> :booked
@@ -154,7 +166,8 @@ defmodule Ritmica.Scheduling.WorkScheduleFacts do
          ends_at: session.ends_at,
          seats: seats,
          remaining: max(session.capacity - seats, 0),
-         room: session.room,
+         space_id: session.space_id,
+         space: space,
          series: session.series_id,
          replaceable?:
            kind == :group and not pending_cancellation? and is_nil(session.attendance_closed_at)

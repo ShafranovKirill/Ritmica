@@ -29,6 +29,7 @@ defmodule RitmicaDemo.Address do
 end
 
 defmodule RitmicaDemo.Fixtures do
+  import Ecto.Query
   @password "Ritmica-Demo-2026!"
   alias Ritmica.{
     BenefitTypes,
@@ -44,11 +45,12 @@ defmodule RitmicaDemo.Fixtures do
     Repo,
     Scheduling,
     SiteAddresses,
+    Spaces,
     Workplace
   }
 
   alias Ritmica.Organizations.{Organization, OwnerSetup}
-  alias Ritmica.Scheduling.{Calendar, Command, Windows}
+  alias Ritmica.Scheduling.{Calendar, Command, Groups, Windows}
   alias Ritmica.Workplace.Credential
 
   @studios [
@@ -124,11 +126,28 @@ defmodule RitmicaDemo.Fixtures do
     )
   end
 
+  # Only expand untouched defaults. Subsequent demo starts preserve owner edits.
+  defp prepare_spaces(owner, org, branch) do
+    {:ok, spaces} = Ritmica.Spaces.list_spaces(owner, org, branch.id, include_archived: true)
+
+    with [%{name: "Основной зал", id: id}] <- spaces,
+         "Sorella Space · " <> location <- branch.name,
+         true <- location in ["Центр", "Парк"] do
+      center = location == "Центр"
+      main = %{id: id, name: if(center, do: "Большой зал", else: "Зал у парка"), capacity: 15}
+      cabinet = %{name: "Кабинет 1", capacity: 1, color: "#aa7942"}
+      shared = %{name: "Зона пилатеса", mode: :shared, capacity: 6, color: "#498269"}
+      rows = if center, do: [main, shared, cabinet], else: [main, cabinet]
+      {:ok, _} = Organizations.update_branch(owner, org, branch.id, %{spaces: rows})
+    end
+  end
+
   defp expand_sorella do
     with %Organization{id: org} <-
            Repo.get_by(Organization, creation_key: "sorella-space", mode: :pro),
          %OwnerSetup{setup_owner_id: owner} when is_integer(owner) <- Repo.get(OwnerSetup, org) do
       {:ok, branches} = Organizations.list_branches(owner, org)
+      Enum.each(branches, &prepare_spaces(owner, org, &1))
 
       {:ok, pending} =
         OrganizationStorage.run(org, fn ->
@@ -159,6 +178,197 @@ defmodule RitmicaDemo.Fixtures do
         for {branch, {_, _, class, _, _, _} = trainer, email} <- pending do
           add_sorella_trainer(owner, branch, trainer, email, Map.fetch!(services, class))
         end
+      end
+
+      if center = Enum.find(branches, &(&1.name == "Sorella Space · Центр")) do
+        prepare_space_examples(owner, center)
+      end
+
+      if park = Enum.find(branches, &(&1.name == "Sorella Space · Парк")) do
+        prepare_park_example(owner, park)
+      end
+    end
+  end
+
+  defp prepare_park_example(owner, branch) do
+    org = branch.organization_id
+    key = "demo-sorella-park-space-v1"
+
+    {:ok, seeded?} =
+      OrganizationStorage.run(org, fn ->
+        {:ok,
+         Repo.exists?(
+           from(c in Command,
+             where:
+               c.organization_id == ^org and c.operation == "create_work_schedule_entry" and
+                 c.key == ^key
+           )
+         )}
+      end)
+
+    unless seeded? do
+      {:ok, spaces} = Spaces.list_spaces(owner, org, branch.id)
+      {:ok, trainers} = Catalog.list_performers(owner, org)
+      {:ok, services} = Catalog.list_services(owner, org)
+      today = Calendar.local_date(DateTime.utc_now(), branch)
+      tuesday = Date.add(today, Integer.mod(1 - Date.day_of_week(today), 7) + 1)
+
+      with %{id: space} <- Enum.find(spaces, &(&1.name == "Кабинет 1")),
+           %{id: trainer} <- Enum.find(trainers, &(&1.name == "Елена Крылова")),
+           %{id: service} <- Enum.find(services, &(&1.name == "Пилатес на реформере")) do
+        {:ok, [_]} =
+          Groups.create_work_schedule_entry(
+            owner,
+            org,
+            branch.id,
+            service,
+            %{
+              performer_id: trainer,
+              space_id: space,
+              starts_at: at(branch, tuesday, ~T[14:15:00]),
+              ends_at: at(branch, tuesday, ~T[15:10:00]),
+              public_booking_mode: :hidden
+            },
+            nil,
+            :later,
+            key
+          )
+      end
+    end
+  end
+
+  defp prepare_space_examples(owner, branch) do
+    org = branch.organization_id
+    key = "demo-sorella-spaces-v1"
+
+    {:ok, seeded?} =
+      OrganizationStorage.run(org, fn ->
+        {:ok,
+         Repo.exists?(
+           from(c in Command,
+             where: c.organization_id == ^org and c.operation == "book" and c.key == ^key
+           )
+         )}
+      end)
+
+    unless seeded? do
+      {:ok, spaces} = Spaces.list_spaces(owner, org, branch.id)
+      rooms = Map.new(spaces, &{&1.name, &1})
+      {:ok, staff} = Catalog.list_performers(owner, org)
+      {:ok, services} = Catalog.list_services(owner, org)
+      people = Map.new(staff, &{&1.name, &1})
+      offers = Map.new(services, &{&1.name, &1})
+
+      shared = rooms["Зона пилатеса"]
+      big = rooms["Большой зал"]
+      cabinet = rooms["Кабинет 1"]
+
+      if shared && big && cabinet do
+        today = Calendar.local_date(DateTime.utc_now(), branch)
+        tuesday = Date.add(today, Integer.mod(1 - Date.day_of_week(today), 7) + 1)
+        another_tuesday = Date.add(tuesday, 7)
+        first = at(branch, tuesday, ~T[14:00:00])
+        group = offers["Пилатес на реформере в группе"]
+
+        {:ok, %{sessions: [first_session | _]}} =
+          Scheduling.create_series(owner, org, branch.id, group.id, %{
+            name: "Пилатес · серия в двух залах",
+            sessions: [
+              %{
+                starts_at: first,
+                performer_id: people["Ирина Коваль"].id,
+                space_id: shared.id,
+                capacity: 4
+              },
+              %{
+                starts_at: at(branch, another_tuesday, ~T[14:00:00]),
+                performer_id: people["Ирина Коваль"].id,
+                space_id: big.id,
+                capacity: 4
+              }
+            ]
+          })
+
+        {:ok, customer} =
+          Customers.create(owner, org, branch.id, %{
+            name: "Мария · демонстрация пространств",
+            phone: "+79995559990"
+          })
+
+        {:ok, group_customer} =
+          Customers.create(owner, org, branch.id, %{
+            name: "Ольга · демонстрация пространств",
+            phone: "+79995559991"
+          })
+
+        {:ok, [_]} =
+          Bookings.book(owner, org, key <> "-group", group_customer.id, [
+            %{branch_id: branch.id, session_id: first_session.id}
+          ])
+
+        {:ok, [_]} =
+          Bookings.book(owner, org, key, customer.id, [
+            %{
+              branch_id: branch.id,
+              performer_id: people["Софья Левина"].id,
+              service_id: offers["Пилатес на коврике"].id,
+              starts_at: first,
+              space_id: shared.id
+            }
+          ])
+
+        strength = offers["Тренировка с гантелями"]
+
+        {:ok, [_]} =
+          Groups.create_work_schedule_entry(
+            owner,
+            org,
+            branch.id,
+            strength.id,
+            %{
+              performer_id: people["Артём Петров"].id,
+              starts_at: at(branch, tuesday, ~T[14:15:00]),
+              ends_at: at(branch, tuesday, ~T[15:05:00]),
+              space_id: shared.id,
+              public_booking_mode: :hidden
+            },
+            nil,
+            :later,
+            key <> "-without-customer"
+          )
+
+        {:ok, [_]} =
+          Groups.create_work_schedule_entry(
+            owner,
+            org,
+            branch.id,
+            strength.id,
+            %{
+              performer_id: people["Артём Петров"].id,
+              starts_at: at(branch, tuesday, ~T[15:15:00]),
+              ends_at: at(branch, tuesday, ~T[16:05:00]),
+              space_id: cabinet.id,
+              public_booking_mode: :hidden
+            },
+            customer.id,
+            :later,
+            key <> "-with-customer"
+          )
+
+        closure = %{
+          starts_at: at(branch, tuesday, ~T[14:00:00]),
+          ends_at: at(branch, tuesday, ~T[14:45:00]),
+          reason: "Подготовка оборудования"
+        }
+
+        rows =
+          Enum.map(spaces, fn room ->
+            if room.id == cabinet.id,
+              do: %{id: room.id, closures: room.closures ++ [closure]},
+              else: %{id: room.id}
+          end)
+
+        {:ok, _} = Organizations.update_branch(owner, org, branch.id, %{spaces: rows})
       end
     end
   end
@@ -266,6 +476,9 @@ defmodule RitmicaDemo.Fixtures do
       |> Date.range(Date.add(today, 13))
       |> Enum.filter(&(Date.day_of_week(&1) in weekdays))
 
+    {:ok, [hall | _] = spaces} = Spaces.list_spaces(owner, org, branch.id)
+    cabinet = Enum.find(spaces, hall, &(&1.name == "Кабинет 1"))
+
     {:ok, %{sessions: sessions}} =
       Scheduling.create_series(owner, org, branch.id, group.id, %{
         name: group.name <> " · " <> name,
@@ -274,7 +487,8 @@ defmodule RitmicaDemo.Fixtures do
             %{
               starts_at: at(branch, day, Time.add(starts_at, 3, :hour)),
               performer_id: trainer.id,
-              capacity: group.capacity
+              capacity: group.capacity,
+              space_id: hall.id
             }
           end)
       })
@@ -296,7 +510,13 @@ defmodule RitmicaDemo.Fixtures do
           branch_id: branch.id,
           performer_id: trainer.id,
           service_id: personal.id,
-          starts_at: at(branch, appointment_day, Time.add(starts_at, 1, :hour))
+          starts_at:
+            at(
+              branch,
+              appointment_day,
+              if(portrait == "08", do: ~T[18:15:00], else: Time.add(starts_at, 1, :hour))
+            ),
+          space_id: cabinet.id
         },
         %{branch_id: branch.id, session_id: group_session.id}
       ])
@@ -536,7 +756,7 @@ defmodule RitmicaDemo.Fixtures do
               branch_id: b.id,
               performer_id: p.id,
               service_id: service.id,
-              starts_at: at(b, Enum.at(days, i - 1), ~T[11:00:00])
+              starts_at: at(b, Enum.at(days, i - 1), ~T[10:00:00])
             }
           ])
 

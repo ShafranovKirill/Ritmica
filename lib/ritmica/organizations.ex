@@ -3,7 +3,7 @@ defmodule Ritmica.Organizations do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, Blocks, OrganizationStorage, Repo, SiteAddresses}
+  alias Ritmica.{Access, Audit, Blocks, OrganizationStorage, Repo, SiteAddresses, Spaces}
   alias Ritmica.Identity.Membership
   alias Ritmica.Organizations.{Branch, OnboardingCard, Organization}
 
@@ -25,6 +25,8 @@ defmodule Ritmica.Organizations do
           {draft.name, draft.slug, branch_data.name, branch_data.time_zone, branch_data.address}
 
         details = {legacy_fields, host, branch.changes}
+        drafts = space_drafts(first_branch)
+        details = if is_nil(drafts), do: details, else: {details, drafts}
         # Historical requests implicitly used Pro. Preserve their replay keys.
         fingerprint = fingerprint(if draft.mode == :pro, do: details, else: {draft.mode, details})
         previous = if is_nil(label) and draft.mode == :pro, do: fingerprint(legacy_fields)
@@ -35,7 +37,7 @@ defmodule Ritmica.Organizations do
         # Handle both indexes without aborting the transaction before replay.
         case Repo.insert(draft, on_conflict: :nothing) do
           {:ok, %{id: nil}} -> replay_creation(actor, key, fingerprint, previous, draft)
-          {:ok, organization} -> finish_creation(organization, actor, branch, host)
+          {:ok, organization} -> finish_creation(organization, actor, {branch, drafts}, host)
           error -> error
         end
       end
@@ -297,7 +299,10 @@ defmodule Ritmica.Organizations do
   def list_branches(actor, organization_id) do
     OrganizationStorage.for_account(actor, organization_id, :member, fn context, membership ->
       query = from(b in Access.branches(membership), order_by: [desc: b.default, asc: b.id])
-      {:ok, Repo.all(query, prefix: OrganizationStorage.prefix(context))}
+      opts = [prefix: OrganizationStorage.prefix(context)]
+      branches = Repo.all(query, opts)
+      counts = Spaces.active_counts(organization_id, Enum.map(branches, & &1.id), opts)
+      {:ok, Enum.map(branches, &%{&1 | active_space_count: Map.get(counts, &1.id, 0)})}
     end)
   end
 
@@ -338,21 +343,65 @@ defmodule Ritmica.Organizations do
 
   defp insert_branch(actor, organization_id, attrs) do
     with {:ok, organization} <- lock(organization_id),
-         first? =
-           not Repo.exists?(from(b in Branch, where: b.organization_id == ^organization_id)),
-         :ok <- branch_setup_allowed(organization, first?),
+         {:ok, key} <- branch_creation_key(attrs) do
+      hash = if key, do: fingerprint(Map.drop(attrs, [:creation_key, "creation_key"]))
+
+      case branch_with_creation_key(organization_id, key) do
+        %Branch{spaces_creation_fingerprint: ^hash} = branch -> {:ok, branch}
+        %Branch{} -> {:error, :idempotency_conflict}
+        nil -> create_branch_record(actor, organization, attrs, key, hash)
+      end
+    end
+  end
+
+  defp create_branch_record(actor, organization, attrs, key, hash) do
+    org = organization.id
+    first? = not Repo.exists?(from(b in Branch, where: b.organization_id == ^org))
+
+    with :ok <- branch_setup_allowed(organization, first?),
          {:ok, branch} <-
            Repo.insert(
-             %Branch{organization_id: organization_id, default: first?}
+             %Branch{organization_id: org, default: first?}
              |> Branch.changeset(attrs)
              |> require_branch_address(organization)
+             |> put_change(:spaces_creation_key, key)
+             |> put_change(:spaces_creation_fingerprint, hash)
            ),
-         {:ok, _} <- SiteAddresses.ensure_branch_path(organization_id, branch.id, branch.name),
-         {:ok, _} <-
-           Audit.record(actor, organization_id, "branch.created", branch.id) do
+         :ok <- Spaces.put_settings(actor, branch, space_drafts(attrs), new_branch: true),
+         {:ok, _} <- SiteAddresses.ensure_branch_path(org, branch.id, branch.name),
+         {:ok, _} <- Audit.record(actor, org, "branch.created", branch.id) do
       {:ok, branch}
     end
   end
+
+  defp branch_with_creation_key(_, nil), do: nil
+
+  defp branch_with_creation_key(org, key) do
+    Repo.one(
+      from(b in Branch,
+        where: b.organization_id == ^org and b.spaces_creation_key == ^key,
+        select_merge: %{spaces_creation_fingerprint: b.spaces_creation_fingerprint}
+      )
+    )
+  end
+
+  defp branch_creation_key(attrs) do
+    case attrs[:creation_key] || attrs["creation_key"] do
+      nil ->
+        {:ok, nil}
+
+      "" ->
+        {:ok, nil}
+
+      key when is_binary(key) and byte_size(key) <= 120 ->
+        if String.contains?(key, <<0>>), do: {:error, :invalid_idempotency_key}, else: {:ok, key}
+
+      _ ->
+        {:error, :invalid_idempotency_key}
+    end
+  end
+
+  defp space_drafts(attrs), do: Map.get(attrs, :spaces, Map.get(attrs, "spaces"))
 
   defp require_branch_address(changeset, %{mode: :pro, id: org}) do
     if Ritmica.Organizations.OwnerSetup.managed?(org),
@@ -390,6 +439,10 @@ defmodule Ritmica.Organizations do
              Branch.changeset(branch, attrs)
              |> require_branch_address(Repo.get!(Organization, organization_id, prefix: "public")),
            {:ok, branch} <- Repo.update(changeset),
+           :ok <-
+             Repo.with_organization(context, fn ->
+               Spaces.put_settings(actor, branch, space_drafts(attrs))
+             end),
            :ok <- update_profile_path(actor, branch, attrs, prefix),
            :ok <- invalidate_branch_zone(changeset, branch),
            {:ok, _} <-
@@ -640,14 +693,13 @@ defmodule Ritmica.Organizations do
 
   defp insert_initial_branch(_, nil), do: :ok
 
-  defp insert_initial_branch(org, branch) do
-    with {:ok, created} <-
-           Repo.insert(put_change(branch, :organization_id, org.id),
-             prefix: OrganizationStorage.studio_prefix(org.id)
-           ),
-         {:ok, _} <-
+  defp insert_initial_branch(org, {branch, drafts}) do
+    with {:ok, _} <-
            OrganizationStorage.run(org.id, fn ->
-             SiteAddresses.ensure_branch_path(org.id, created.id, created.name)
+             with {:ok, created} <- Repo.insert(put_change(branch, :organization_id, org.id)),
+                  :ok <- Spaces.put_settings(org.created_by_id, created, drafts, new_branch: true) do
+               SiteAddresses.ensure_branch_path(org.id, created.id, created.name)
+             end
            end),
          do: :ok
   end

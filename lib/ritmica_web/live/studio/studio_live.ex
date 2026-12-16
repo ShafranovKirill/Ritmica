@@ -404,13 +404,31 @@ defmodule RitmicaWeb.StudioLive do
   defp load_section(actor, org, "services", branch, params, _),
     do: CatalogSection.load_branch(actor, org, branch, params)
 
-  defp load_section(actor, org, "branches", %{id: id}, _, :settings) do
-    with {:ok, profile} <- Organizations.get_branch(actor, org, id),
-         {:ok, paths} <- Ritmica.Publication.branch_paths(actor, org),
-         do: {:ok, %{branch_profile: profile, branch_paths: paths}}
-  end
+  defp load_section(actor, org, "branches", _, %{"edit_branch" => raw}, :network_branches),
+    do: load_branch(actor, org, id(raw))
+
+  defp load_section(actor, org, "branches", %{id: id}, _, :settings),
+    do: load_branch(actor, org, id)
 
   defp load_section(_, _, _, _, _, _), do: {:ok, %{}}
+
+  defp load_branch(actor, org, id) do
+    with {:ok, profile} <- Organizations.get_branch(actor, org, id),
+         {:ok, paths} <- Ritmica.Publication.branch_paths(actor, org),
+         {:ok, spaces} <- Ritmica.Spaces.list_spaces(actor, org, id, include_archived: true),
+         {:ok, services} <- Ritmica.Catalog.branch_service_definitions(actor, org, id),
+         {:ok, categories} <-
+           Ritmica.Catalog.branch_categories(actor, org, id, include_hidden: true),
+         do:
+           {:ok,
+            %{
+              branch_profile: profile,
+              branch_paths: paths,
+              spaces: spaces,
+              space_services: services,
+              space_categories: categories
+            }}
+  end
 
   defp command("retry", _, socket), do: {:noreply, socket |> assign(status: nil) |> refresh()}
 
@@ -643,6 +661,7 @@ defmodule RitmicaWeb.StudioLive do
          &Map.has_key?(params, &1)
        )) or
       Enum.any?(create_actions(data), fn {_, key} -> params[key] == "1" end) or
+      Map.has_key?(params, "edit_branch") or
       Map.has_key?(params, "edit_promotion") or
       (data.section == "services" and Map.has_key?(params, "service")) or
       (data.section in ["services/categories", "categories"] and

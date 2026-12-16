@@ -7,7 +7,7 @@ defmodule RitmicaWeb.JournalEditor do
 
   alias Ritmica.{Bookings, Notes, Scheduling, Workplace}
 
-  alias Ritmica.Scheduling.{Calendar, Recurrence, Visit}
+  alias Ritmica.Scheduling.{BookingEditor, BookingSeries, Calendar, Recurrence, Visit}
 
   @attendance %{"waiting" => :waiting, "acknowledged" => :acknowledged, "arrived" => :arrived}
 
@@ -67,8 +67,8 @@ defmodule RitmicaWeb.JournalEditor do
   defp dispatch("edit", %{"entry" => attrs}, socket) when is_map(attrs) do
     socket
     |> assign(
-      form: attrs,
-      preview: if(socket.assigns.mode == "correct", do: socket.assigns.preview),
+      form: Map.merge(Map.take(socket.assigns.form, ["space_id"]), attrs),
+      preview: if(socket.assigns.mode in ["correct", "repeat"], do: socket.assigns.preview),
       error: nil
     )
     |> load_choices()
@@ -108,6 +108,8 @@ defmodule RitmicaWeb.JournalEditor do
     %{mode: mode, context: ctx, preview: preview, revision: revision} = socket.assigns
 
     if key == socket.assigns.key && (mode == "note" or mode in actions(ctx)) do
+      attrs = Map.merge(Map.take(socket.assigns.form, ["space_id"]), attrs)
+
       case execute(mode, attrs, ctx, revision, key, preview) do
         {:ok, id, notice} ->
           if ctx.visit && mode != "correct" do
@@ -140,6 +142,15 @@ defmodule RitmicaWeb.JournalEditor do
     local = local_input(visit.starts_at, ctx.branch)
     {day, starts} = parse_local(local, ctx.day)
     day = if mode == "repeat", do: Date.add(day, 7), else: day
+    spaces = if mode in ["move", "repeat"], do: spaces(ctx), else: []
+
+    default_space =
+      case Ritmica.Spaces.Availability.compatible(spaces, visit.service_id) do
+        [space] -> space.id
+        _ -> nil
+      end
+
+    selected_space = visit.space_id || default_space
 
     form = %{
       "day" => Date.to_iso8601(day),
@@ -147,6 +158,7 @@ defmodule RitmicaWeb.JournalEditor do
       "end" => Time.to_iso8601(Time.add(starts, 30, :minute), :extended) |> String.slice(0, 5),
       "performer" => to_string(visit.performer.id),
       "service" => if(visit, do: to_string(visit.service_id)),
+      "space_id" => selected_space && to_string(selected_space),
       "count" => "2",
       "every" => "1",
       "attendance" => if(visit, do: to_string(visit.attendance)),
@@ -162,6 +174,7 @@ defmodule RitmicaWeb.JournalEditor do
       error: nil,
       notice: nil,
       slots: [],
+      spaces: spaces,
       preview: nil,
       notes: [],
       choice_error: nil
@@ -205,42 +218,61 @@ defmodule RitmicaWeb.JournalEditor do
       )
 
   defp execute("move", form, ctx, revision, key, _) do
-    with {:ok, request} <- request(ctx, form),
-         :ok <- different_slot(ctx.visit, request) do
-      booking_result(
-        Bookings.staff_reschedule(
-          ctx.actor,
-          ctx.organization.id,
-          key,
-          ctx.visit.id,
-          revision,
-          request
+    visit = ctx.visit
+
+    with {:ok, request} <- request(ctx, form) do
+      if same_slot?(visit, request) do
+        if is_integer(request.space_id) && visit.space_id != request.space_id do
+          booking_result(
+            BookingEditor.update(
+              ctx.actor,
+              ctx.organization.id,
+              key,
+              visit.id,
+              revision,
+              visit.customer.id,
+              request
+            )
+          )
+        else
+          {:error, :same_slot}
+        end
+      else
+        booking_result(
+          Bookings.staff_reschedule(
+            ctx.actor,
+            ctx.organization.id,
+            key,
+            visit.id,
+            revision,
+            request
+          )
         )
-      )
+      end
     end
   end
 
   defp execute("repeat", form, ctx, _, key, preview) do
-    with %{selection: ^form, rows: rows} <- preview,
-         true <- Enum.all?(rows, & &1.free?),
-         {:ok, recurrence} <- recurrence(form) do
+    selection = repeat_selection(form)
+
+    with %{selection: ^selection, rows: rows} <- preview,
+         true <- Enum.all?(rows, &(&1.free? && !&1.space_error)) do
       visit = ctx.visit
 
       request = %{
         branch_id: ctx.branch.id,
         service_id: visit.service_id,
         performer_id: visit.performer.id,
+        space_id: space_id(form["space_id"]),
+        duration_minutes: visit.duration_minutes,
+        buffer_after_minutes: visit.buffer_after_minutes,
         comment: visit.comment
       }
 
-      case Bookings.book_weekly(
-             ctx.actor,
-             ctx.organization.id,
-             key,
-             visit.customer.id,
-             request,
-             recurrence
-           ) do
+      requests =
+        Enum.map(rows, &BookingSeries.request_for_start(ctx.branch, request, form, &1.start))
+
+      case BookingEditor.create(ctx.actor, ctx.organization.id, key, visit.customer.id, requests) do
         {:ok, ids} ->
           {:ok, nil, gettext("Создано повторных записей: %{count}.", count: length(ids))}
 
@@ -332,11 +364,16 @@ defmodule RitmicaWeb.JournalEditor do
 
   defp execute(_, _, _, _, _, _), do: {:error, :invalid_input}
 
-  defp different_slot(visit, request) do
-    if visit.performer.id == request.performer_id &&
-         DateTime.compare(visit.starts_at, request.starts_at) == :eq,
-       do: {:error, :same_slot},
-       else: :ok
+  defp same_slot?(visit, request) do
+    visit.performer.id == request.performer_id &&
+      DateTime.compare(visit.starts_at, request.starts_at) == :eq
+  end
+
+  defp move_space_row(ctx, form) do
+    case request(ctx, form) do
+      {:ok, request} -> space_row(ctx, ctx.visit, request.starts_at, request.space_id)
+      _ -> nil
+    end
   end
 
   defp booking_result({:ok, [id]}), do: {:ok, id, nil}
@@ -380,8 +417,28 @@ defmodule RitmicaWeb.JournalEditor do
           %{start: start, free?: free?}
         end
 
-      {:ok, %{selection: form, rows: rows}}
+      space_rows =
+        Enum.map(starts, fn start ->
+          row = space_row(ctx, visit, start, space_id(form["space_id"]))
+          BookingSeries.request_for_start(ctx.branch, row, form, start)
+        end)
+
+      case report_spaces(ctx, space_rows) do
+        {:ok, report} ->
+          rows = Enum.zip_with(rows, report, &Map.put(&1, :space_error, &2.error))
+          {:ok, %{selection: repeat_selection(form), rows: rows}}
+
+        {:error, _} = error ->
+          error
+      end
     end
+  end
+
+  defp repeat_selection(form) do
+    Map.filter(form, fn {key, value} ->
+      key in ["day", "time", "count", "every", "space_id"] ||
+        (String.starts_with?(key, "series_space_") && value not in [nil, ""])
+    end)
   end
 
   defp recurrence(form) do

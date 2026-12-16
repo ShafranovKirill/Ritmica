@@ -159,6 +159,8 @@ defmodule Ritmica.Scheduling.Journal do
               on: p.id == coalesce(s.performer_id, b.performer_id),
               left_join: service in Ritmica.Catalog.Service,
               on: service.id == b.service_id and service.organization_id == b.organization_id,
+              left_join: space in Ritmica.Spaces.Space,
+              on: space.id == coalesce(s.space_id, b.space_id),
               order_by: [b.starts_at, b.id],
               select:
                 {b,
@@ -173,15 +175,25 @@ defmodule Ritmica.Scheduling.Journal do
                    id: p.id,
                    name: p.name,
                    schedule_color: fragment("to_jsonb(?) ->> 'schedule_color'", p)
-                 }, fragment("to_jsonb(?) ->> 'schedule_color'", service)}
+                 }, fragment("to_jsonb(?) ->> 'schedule_color'", service),
+                 struct(space, [
+                   :id,
+                   :branch_id,
+                   :organization_id,
+                   :name,
+                   :color,
+                   :capacity,
+                   :mode,
+                   :archived_at
+                 ])}
             ),
             opts
           )
-          |> Enum.map(fn {booking, customer, performer, service_color} ->
+          |> Enum.map(fn {booking, customer, performer, service_color, space} ->
             customer = if contacts?, do: customer, else: Map.delete(customer, :phone)
 
             %{
-              booking: booking,
+              booking: %{booking | space: space, room: room_name(space)},
               editor_color: booking.editor_fields["color"],
               service_color: service_color,
               customer: customer,
@@ -198,6 +210,9 @@ defmodule Ritmica.Scheduling.Journal do
       end
     end)
   end
+
+  defp room_name(nil), do: "Не указано"
+  defp room_name(space), do: space.name
 
   def sessions(actor, org, branch_id, %Date{} = day, view, filters \\ %{})
       when view in [:day, :week, :list] do
@@ -256,9 +271,22 @@ defmodule Ritmica.Scheduling.Journal do
              on: service.id == s.service_id,
              join: series in Ritmica.Scheduling.Series,
              on: series.id == s.series_id,
-             group_by: [p.id, service.id, series.id],
+             left_join: space in Ritmica.Spaces.Space,
+             on: space.id == s.space_id,
+             group_by: [p.id, service.id, series.id, space.id],
              select: %{
                session: s,
+               space:
+                 struct(space, [
+                   :id,
+                   :branch_id,
+                   :organization_id,
+                   :name,
+                   :color,
+                   :capacity,
+                   :mode,
+                   :archived_at
+                 ]),
                series_kind: series.kind,
                remaining: s.capacity - coalesce(sum(seat.seats), 0),
                trainer: p.name,
@@ -266,7 +294,10 @@ defmodule Ritmica.Scheduling.Journal do
              }
            ),
            opts
-         )}
+         )
+         |> Enum.map(fn %{session: session, space: space} = row ->
+           %{row | session: %{session | room: room_name(space), space: space}}
+         end)}
       end
     end)
   end
@@ -431,10 +462,21 @@ defmodule Ritmica.Scheduling.Journal do
               on: p.id == coalesce(s.performer_id, b.performer_id),
               join: branch in Ritmica.Organizations.Branch,
               on: branch.id == b.branch_id,
+              left_join: space in Ritmica.Spaces.Space,
+              on:
+                space.id == coalesce(s.space_id, b.space_id) and
+                  space.branch_id == b.branch_id and space.organization_id == b.organization_id,
               where: b.customer_id == ^customer_id and b.id < ^before_id,
               order_by: [desc: b.id],
               limit: 31,
-              select: %{booking: b, performer: p.name, performer_id: p.id, zone: branch.time_zone}
+              select: %{
+                booking: b,
+                performer: p.name,
+                performer_id: p.id,
+                zone: branch.time_zone,
+                branch: branch.name,
+                space: space.name
+              }
             ),
             opts
           )

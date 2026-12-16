@@ -9,7 +9,7 @@ defmodule Ritmica.Bookings do
   import Ritmica.Scheduling.BookingTransition, only: [funding_transition: 5]
 
   import Ritmica.Scheduling.BookingAllocation,
-    only: [create_all: 7, normalize_requests: 1, normalize_requests: 2]
+    only: [create_all: 7, normalize_requests: 2]
 
   import Ritmica.Scheduling.BookingScope,
     only: [admission: 2, identity: 1, lock_resources: 3, replay: 3]
@@ -82,7 +82,7 @@ defmodule Ritmica.Bookings do
           with {:ok, branch} <- Scope.branch(member, org, branch_id),
                {:ok, starts} <- weekly_starts(branch, recurrence),
                {:ok, requests} <-
-                 normalize_requests(Enum.map(starts, &Map.put(request, :starts_at, &1))) do
+                 normalize_requests(Enum.map(starts, &Map.put(request, :starts_at, &1)), member) do
             execute_book(member, org, customer_id, requests)
           end
         end,

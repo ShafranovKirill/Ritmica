@@ -3,7 +3,7 @@ defmodule Ritmica.Catalog do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, OrganizationStorage, Repo}
+  alias Ritmica.{Access, Audit, OrganizationStorage, Repo, Spaces}
   alias Ritmica.Catalog.{Assignments, BranchSettings, Category, Offering, Performer, Service}
   alias Ritmica.Identity.Membership
   alias Ritmica.Organizations.{Branch, Organization}
@@ -215,6 +215,7 @@ defmodule Ritmica.Catalog do
            {:ok, item} <- Repo.insert_or_update(changeset),
            {:ok, item} <- save_pass_types(changeset, item, []),
            :ok <- assign_new_service(actor, item, id, branch),
+           {:ok, item} <- save_branch_service_spaces(actor, item, branch, attrs),
            :ok <- first_owner_performer(member, item, id, branch),
            {:ok, _} <-
              Audit.record(
@@ -227,6 +228,37 @@ defmodule Ritmica.Catalog do
              ) do
         {:ok, item}
       end
+    end)
+  end
+
+  defp save_branch_service_spaces(actor, %Service{} = service, branch, attrs) do
+    assignments = Map.get(attrs, "space_ids", Map.get(attrs, :space_ids, %{}))
+
+    case Assignments.set_service_spaces(
+           actor,
+           service.organization_id,
+           service.id,
+           [branch],
+           assignments
+         ) do
+      {:ok, true} -> service |> change(updated_at: DateTime.utc_now()) |> Repo.update()
+      {:ok, false} -> {:ok, service}
+      error -> error
+    end
+  end
+
+  defp save_branch_service_spaces(_, item, _, _), do: {:ok, item}
+
+  def service_space_options(actor, org, scope) do
+    permission = if scope == :network, do: :network_catalog, else: :edit_branch
+
+    Access.run(actor, org, permission, fn member ->
+      query = Access.branches(member)
+      query = if scope == :network, do: query, else: where(query, [b], b.id == ^scope)
+      branches = Repo.all(select(query, [b], {b.id, b.name}))
+      options = Spaces.service_options(org, Enum.map(branches, &elem(&1, 0)))
+
+      {:ok, %{branches: branches, options: options}}
     end)
   end
 

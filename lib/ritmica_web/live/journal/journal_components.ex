@@ -138,6 +138,10 @@ defmodule RitmicaWeb.JournalComponents do
   attr(:statuses, :list, required: true)
   attr(:selected_statuses, :list, required: true)
 
+  attr(:spaces, :list, required: true)
+  attr(:selected_spaces, :list, required: true)
+  attr(:calendar, :map, required: true)
+
   def status_filter(assigns) do
     ~H"""
     <details id="journal-status-filter" phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
@@ -145,30 +149,59 @@ defmodule RitmicaWeb.JournalComponents do
       <summary class="journal-control journal-icon-control" aria-label={gettext("Дополнительные фильтры")} data-tooltip={gettext("Дополнительные фильтры")}>
         <.journal_icon name="settings-2" />
       </summary>
-      <form class="journal-pop-panel journal-preferences-panel" phx-change="journal-statuses">
+      <div class="journal-pop-panel journal-preferences-panel">
         <h2>{gettext("Дополнительные фильтры")}</h2>
-        <input type="hidden" name="filter" value="statuses" />
-        <RitmicaWeb.Disclosure.section id="journal-status-options" trigger_class="journal-status-trigger">
+        <form phx-change="journal-statuses">
+          <input type="hidden" name="filter" value="statuses" />
+          <RitmicaWeb.Disclosure.section id="journal-status-options" trigger_class="journal-status-trigger">
+            <:title>
+              <span>{gettext("Статусы")}</span>
+              <span class="journal-status-selection">
+                {cond do
+                  @selected_statuses == @statuses -> gettext("Все")
+                  @selected_statuses == [] -> gettext("Не выбраны")
+                  length(@selected_statuses) == 1 -> status_label(hd(@selected_statuses))
+                  true -> gettext("Выбрано: %{count}", count: length(@selected_statuses))
+                end}
+              </span>
+            </:title>
+            <fieldset class="journal-preference-statuses">
+              <legend class="work-sr-only">{gettext("Статусы")}</legend>
+              <SaladUI.Label.label :for={status <- @statuses}>
+                <RitmicaWeb.WorkplaceControls.checkbox name="statuses[]" value={status} checked={status in @selected_statuses} />
+                <span>{status_label(status)}</span>
+              </SaladUI.Label.label>
+            </fieldset>
+          </RitmicaWeb.Disclosure.section>
+        </form>
+        <RitmicaWeb.Disclosure.section :if={length(@spaces) > 1 || @selected_spaces != []}
+          id="journal-space-filter" trigger_class="journal-status-trigger">
           <:title>
-            <span>{gettext("Статусы")}</span>
+            <span>{gettext("Пространства")}</span>
             <span class="journal-status-selection">
-              {cond do
-                @selected_statuses == @statuses -> gettext("Все")
-                @selected_statuses == [] -> gettext("Не выбраны")
-                length(@selected_statuses) == 1 -> status_label(hd(@selected_statuses))
-                true -> gettext("Выбрано: %{count}", count: length(@selected_statuses))
-              end}
+              {if @selected_spaces == [], do: gettext("Все"), else: gettext("Выбрано: %{count}", count: length(@selected_spaces))}
             </span>
           </:title>
-          <fieldset class="journal-preference-statuses">
-            <legend class="work-sr-only">{gettext("Статусы")}</legend>
-            <SaladUI.Label.label :for={status <- @statuses}>
-              <RitmicaWeb.WorkplaceControls.checkbox name="statuses[]" value={status} checked={status in @selected_statuses} />
-              <span>{status_label(status)}</span>
-            </SaladUI.Label.label>
-          </fieldset>
+          <form phx-change="apply-journal-filter">
+            <input type="hidden" name="field" value="spaces" />
+            <fieldset class="journal-preference-statuses">
+              <legend class="work-sr-only">{gettext("Пространства")}</legend>
+              <SaladUI.Label.label :for={space <- @spaces}>
+                <RitmicaWeb.WorkplaceControls.checkbox name="ids[]" value={to_string(space.id)} checked={space.id in @selected_spaces} />
+                <span>{space.name}</span>
+              </SaladUI.Label.label>
+            </fieldset>
+            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
+              phx-click="apply-journal-filter" phx-value-field="spaces" phx-value-all="all" disabled={@selected_spaces == []}>
+              {gettext("Сбросить")}
+            </SaladUI.Button.button>
+          </form>
         </RitmicaWeb.Disclosure.section>
-      </form>
+        <form :if={@calendar && @calendar.spacesMode && length(@calendar.resources) > 1} phx-change="mobile-space" class="journal-mobile-space">
+          <RitmicaWeb.FilterBar.select id="journal-mobile-space" name="mobile_space" label={gettext("На экране")}
+            options={for r <- @calendar.resources, do: {r.title, r.id}} value={@calendar.mobileSpaceId} />
+        </form>
+      </div>
     </details>
     """
   end
@@ -218,7 +251,7 @@ defmodule RitmicaWeb.JournalComponents do
               <SaladUI.Table.table_cell class="work-row-time">
                 {local(row.reservation.starts_at, @time_zone, if(@view == "week", do: "%d.%m %H:%M", else: "%H:%M"))}
               </SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell>{row.service}</SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell>{row.service}<span class="work-row-service">{row.room}</span></SaladUI.Table.table_cell>
               <SaladUI.Table.table_cell>{row.trainer}</SaladUI.Table.table_cell>
               <SaladUI.Table.table_cell>{gettext("Резерв без клиента")}</SaladUI.Table.table_cell>
               <SaladUI.Table.table_cell>
@@ -239,6 +272,7 @@ defmodule RitmicaWeb.JournalComponents do
               <SaladUI.Table.table_cell>
                 <strong><RitmicaWeb.TableLinks.entity kind={:customer} org={@org} branch={row.customer.branch_id} id={if row.customer.card?, do: row.customer.id} label={row.customer.name} /></strong>
                 <span class="work-row-service"><RitmicaWeb.TableLinks.entity kind={:service} org={@org} branch={@branch_id} id={row.booking.service_id} label={row.booking.terms["service_name"] || "—"} /></span>
+                <span class="work-row-service">{row.booking.room || gettext("Не указано")}</span>
               </SaladUI.Table.table_cell>
               <SaladUI.Table.table_cell class="work-row-performer"><RitmicaWeb.TableLinks.entity kind={:staff} org={@org} branch={@branch_id} id={row.performer.id} label={row.performer.name} /></SaladUI.Table.table_cell>
               <SaladUI.Table.table_cell>
@@ -267,6 +301,7 @@ defmodule RitmicaWeb.JournalComponents do
               </SaladUI.Table.table_cell>
               <SaladUI.Table.table_cell>
                 <strong><RitmicaWeb.TableLinks.entity kind={:service} org={@org} branch={@branch_id} id={row.session.service_id} label={row.service} /></strong><span class="work-row-service">{if row.series_kind == :personal, do: gettext("Персональное занятие"), else: gettext("Групповое занятие")}</span>
+                <span class="work-row-service">{row.session.room || gettext("Не указано")}</span>
               </SaladUI.Table.table_cell>
               <SaladUI.Table.table_cell class="work-row-performer"><RitmicaWeb.TableLinks.entity kind={:staff} org={@org} branch={@branch_id} id={row.session.performer_id} label={row.trainer} /></SaladUI.Table.table_cell>
               <SaladUI.Table.table_cell><SaladUI.Badge.badge class="work-badge">{if row.series_kind == :personal && is_nil(row.session.cancelled_at), do: if(row.remaining == 1, do: gettext("Свободно"), else: gettext("Записано")), else: group_status(row)}</SaladUI.Badge.badge></SaladUI.Table.table_cell>

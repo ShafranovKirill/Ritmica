@@ -87,7 +87,8 @@ defmodule Ritmica.UndoService do
     prefix = Ecto.get_meta(receipt, :prefix)
 
     with :ok <- lock_soft_references(prefix),
-         true <- simple?(org, current, prefix) do
+         true <- simple?(org, current, prefix),
+         false <- space_linked?(org, id, prefix) do
       Repo.delete_all(
         from(a in "service_branches", where: a.organization_id == ^org and a.service_id == ^id),
         prefix: prefix
@@ -99,7 +100,7 @@ defmodule Ritmica.UndoService do
         result -> result
       end
     else
-      false -> {:error, :undo_has_dependencies}
+      dependency when is_boolean(dependency) -> {:error, :undo_has_dependencies}
       error -> error
     end
   end
@@ -130,6 +131,15 @@ defmodule Ritmica.UndoService do
       false -> {:error, :undo_has_dependencies}
       error -> error
     end
+  end
+
+  defp space_linked?(org, id, prefix) do
+    Repo.exists?(
+      from(s in "branch_space_services",
+        where: s.organization_id == ^org and s.service_id == ^id
+      ),
+      prefix: prefix
+    )
   end
 
   defp soft_referenced?(org, id, prefix) do

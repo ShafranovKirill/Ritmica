@@ -85,7 +85,7 @@ defmodule Ritmica.Audit do
     if is_integer(organization_id) and
          String.starts_with?(
            action,
-           ~w(schedule. schedule_rule. class_ service. performer. offering. category. publication.)
+           ~w(schedule. schedule_rule. class_ space. service. performer. offering. category. publication.)
          ) do
       Oban.Notifier.notify(:journal_schedule, %{org: organization_id, branch: branch_id})
     end
@@ -138,12 +138,29 @@ defmodule Ritmica.Audit do
     OrganizationStorage.for_account(actor, org, :manage, fn context, _ ->
       rows = if source == "audit", do: audit_rows(org), else: visit_rows(org)
 
-      {:ok,
-       Repo.one(from(row in subquery(rows), where: row.id == ^id),
-         prefix: OrganizationStorage.prefix(context)
-       )}
+      opts = [prefix: OrganizationStorage.prefix(context)]
+      entry = Repo.one(from(row in subquery(rows), where: row.id == ^id), opts)
+      {:ok, with_space_names(entry, org, opts)}
     end)
   end
+
+  defp with_space_names(%{changes: %{"space_id" => change}} = entry, org, opts) do
+    ids = Enum.filter(Map.values(change), &is_integer/1)
+
+    names =
+      Repo.all(
+        from(space in Ritmica.Spaces.Space,
+          where: space.organization_id == ^org and space.id in ^ids,
+          select: {space.id, space.name}
+        ),
+        opts
+      )
+      |> Map.new()
+
+    Map.put(entry, :space_names, names)
+  end
+
+  defp with_space_names(entry, _org, _opts), do: entry
 
   defp audit_rows(org) do
     from(e in __MODULE__,

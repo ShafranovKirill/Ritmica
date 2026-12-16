@@ -60,6 +60,16 @@ defmodule Ritmica.NetworkRecordsTest do
         id
       end
 
+    {:ok, [space]} = Ritmica.Spaces.list_spaces(owner, org, second.id)
+
+    Repo.get!(Ritmica.Scheduling.Booking, east_visit)
+    |> Ecto.Changeset.change(space_id: space.id)
+    |> Repo.update!()
+
+    space
+    |> Ecto.Changeset.change(name: "Архивный кабинет", archived_at: DateTime.utc_now())
+    |> Repo.update!()
+
     date = Date.to_iso8601(s.day)
     filters = %{"starts_on" => date, "ends_on" => date, "status" => "confirmed"}
     list = NetworkWorkspace.path(org, :records, s.branch.id, filters)
@@ -105,7 +115,14 @@ defmodule Ritmica.NetworkRecordsTest do
     page_two = NetworkWorkspace.path(org, :records, s.branch.id, Map.put(filters, "page", 2))
     view |> element("#network-register-next") |> render_click()
     assert_patch(view, page_two)
-    assert has_element?(view, "#network-records-#{east_visit}", "East")
+    assert has_element?(view, "#network-records-#{east_visit}", "East · Архивный кабинет")
+
+    assert {:ok, %{bytes: bytes}} = NetworkRecords.export(owner, org, :records, combined)
+    assert {:ok, book} = XlsxReader.open(bytes, source: :binary)
+    assert {:ok, [header, row]} = XlsxReader.sheet(book, "Ritmica")
+    assert List.last(header) == "Пространство"
+    assert List.last(row) == "Архивный кабинет"
+
     assert has_element?(view, "#network-records-#{east_visit}", "00:30")
     refute has_element?(view, "#network-records-#{List.last(group_ids)}")
 
@@ -118,6 +135,7 @@ defmodule Ritmica.NetworkRecordsTest do
       |> follow_redirect(conn)
 
     assert has_element?(card, "#customer-card")
+    assert has_element?(card, "#customer-card .ops-items li", "East · Архивный кабинет")
     assert has_element?(card, ~s(#customer-card a[href*="client=#{east_customer.id}"]))
     assert has_element?(card, ~s(a[href="#{page_two}"]), "К записям организации")
 
@@ -315,6 +333,12 @@ defmodule Ritmica.NetworkRecordsTest do
         id
       end
 
+    {:ok, [space]} = Ritmica.Spaces.list_spaces(owner, org, east.branch.id)
+
+    Repo.get!(Ritmica.Scheduling.Booking, east_id)
+    |> Ecto.Changeset.change(space_id: space.id)
+    |> Repo.update!()
+
     assert relative.phone == s.customer.phone
     params = %{"customer" => to_string(relative.id)}
 
@@ -325,6 +349,8 @@ defmodule Ritmica.NetworkRecordsTest do
              {main_id, s.branch.id},
              {east_id, east.branch.id}
            ]
+
+    assert Enum.find(rows, &(&1.id == east_id)).space == space.name
 
     for {location, visit} <- [{s.branch.id, main_id}, {east.branch.id, east_id}] do
       filtered = Map.put(params, "location", to_string(location))

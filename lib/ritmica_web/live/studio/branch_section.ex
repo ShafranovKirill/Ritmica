@@ -8,6 +8,7 @@ defmodule RitmicaWeb.StudioLive.BranchSection do
   import RitmicaWeb.AdminFields, only: [field: 1]
   alias Ritmica.{Organizations, SiteAddresses}
   alias Ritmica.Organizations.Branch
+  alias RitmicaWeb.StudioLive.SpaceEditor
 
   embed_templates("branch_section.html")
   embed_templates("branch_fields.html")
@@ -18,10 +19,14 @@ defmodule RitmicaWeb.StudioLive.BranchSection do
   attr(:mode, :atom, required: true)
   def section(assigns), do: branch_section(assigns)
 
-  @profile_fields ~w(name address time_zone logo_data phone description opening_hours booking_visible landmarks directions map_url media)
+  @profile_fields ~w(name address time_zone logo_data phone description opening_hours booking_visible landmarks directions map_url media spaces creation_key)
 
-  defp profile_attrs(params),
-    do: params |> RitmicaWeb.PhotoGallery.decode("media") |> Map.take(@profile_fields)
+  def profile_attrs(params),
+    do:
+      params
+      |> SpaceEditor.decode()
+      |> RitmicaWeb.PhotoGallery.decode("media")
+      |> Map.take(@profile_fields)
 
   defp create_branch(actor, org, params),
     do: Organizations.create_branch(actor, org, profile_attrs(params))

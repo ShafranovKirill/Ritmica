@@ -14,6 +14,7 @@ defmodule Ritmica.Scheduling.Groups do
   }
 
   alias Ritmica.Catalog.{Category, Performer, Service}
+  alias Ritmica.Spaces.{Availability, Space}
   alias Ritmica.Customers.Customer
   alias Ritmica.Scheduling.{Booking, Calendar, Command, Journal, Scope, Series, Session}
 
@@ -39,11 +40,16 @@ defmodule Ritmica.Scheduling.Groups do
              on: series.id == s.series_id and series.kind == :group,
              join: trainer in Performer,
              on: trainer.id == s.performer_id,
-             group_by: [series.id, trainer.id],
+             left_join: space in Space,
+             on:
+               space.id == s.space_id and space.organization_id == s.organization_id and
+                 space.branch_id == s.branch_id,
+             group_by: [series.id, trainer.id, space.id],
              select: %{
                id: s.id,
                starts_at: s.starts_at,
                course: series.name,
+               room: space.name,
                trainer: trainer.name,
                trainer_id: trainer.id,
                capacity: s.capacity,
@@ -61,7 +67,7 @@ defmodule Ritmica.Scheduling.Groups do
     end)
   end
 
-  def list(actor, org, branch_id, day) do
+  def list(actor, org, branch_id, day, space_id \\ nil) do
     Access.run_in_block(actor, org, :groups, :group_classes, fn member ->
       with :ok <- manager(member),
            {:ok, branch} <- Access.branch(member, branch_id) do
@@ -79,6 +85,7 @@ defmodule Ritmica.Scheduling.Groups do
               order_by: [s.starts_at, s.id],
               select: %{series: series, session: s, trainer: p.name}
             )
+            |> filter_week_space(space_id)
           )
 
         counts =
@@ -93,6 +100,7 @@ defmodule Ritmica.Scheduling.Groups do
 
         {:ok,
          rows
+         |> decorate_dates()
          |> Enum.group_by(& &1.series.id)
          |> Enum.map(fn {id, dates} ->
            row =
@@ -108,6 +116,11 @@ defmodule Ritmica.Scheduling.Groups do
       end
     end)
   end
+
+  defp filter_week_space(query, space_id) when is_integer(space_id),
+    do: where(query, [session], session.space_id == ^space_id)
+
+  defp filter_week_space(query, _), do: query
 
   def schedules(actor, org, branch_id, filters \\ %{}, kind \\ :group) do
     series_access(actor, org, kind, :read, fn member ->
@@ -127,6 +140,8 @@ defmodule Ritmica.Scheduling.Groups do
               on: s.series_id == series.id,
               join: trainer in Performer,
               on: trainer.id == s.performer_id,
+              left_join: space in Space,
+              on: space.id == s.space_id and space.branch_id == s.branch_id,
               where:
                 series.organization_id == ^org and series.branch_id == ^branch.id and
                   series.kind == ^kind,
@@ -140,7 +155,7 @@ defmodule Ritmica.Scheduling.Groups do
                 last: max(s.starts_at),
                 count: count(s.id),
                 trainers: fragment("array_agg(DISTINCT ?)", trainer.name),
-                rooms: fragment("array_remove(array_agg(DISTINCT ?), NULL)", s.room),
+                rooms: fragment("array_agg(DISTINCT coalesce(?, ?))", space.name, "Не указано"),
                 weekdays:
                   fragment(
                     "array_agg(DISTINCT extract(isodow FROM timezone(?, ? AT TIME ZONE 'UTC'))::int)",
@@ -168,7 +183,7 @@ defmodule Ritmica.Scheduling.Groups do
   defp filter_schedules(query, filters, member) do
     query
     |> filter_trainer(filter_term(filters, :trainer))
-    |> filter_room(filter_term(filters, :room))
+    |> filter_space(Map.get(filters || %{}, :space_id))
     |> filter_guest(filter_term(filters, :customer), member)
   end
 
@@ -196,17 +211,18 @@ defmodule Ritmica.Scheduling.Groups do
     where(query, [], exists(subquery(staff)))
   end
 
-  defp filter_room(query, ""), do: query
-
-  defp filter_room(query, search) do
+  defp filter_space(query, space_id) when is_integer(space_id) do
     matching =
-      from(s in Session,
-        where:
-          s.series_id == parent_as(:series).id and
-            fragment("strpos(lower(?), lower(?)) > 0", s.room, ^search)
-      )
+      from(s in Session, where: s.series_id == parent_as(:series).id and s.space_id == ^space_id)
 
     where(query, [], exists(subquery(matching)))
+  end
+
+  defp filter_space(query, _), do: query
+
+  defp decorate_dates(rows) do
+    sessions = Availability.decorate(Enum.map(rows, & &1.session))
+    Enum.zip_with(rows, sessions, &Map.put(&1, :session, &2))
   end
 
   defp filter_guest(query, "", _), do: query
@@ -274,7 +290,7 @@ defmodule Ritmica.Scheduling.Groups do
 
         dates =
           Enum.map(
-            dates,
+            decorate_dates(dates),
             &Map.put(&1, :seats, Enum.sum(Map.get(participants, &1.session.id, [])))
           )
 
@@ -295,6 +311,87 @@ defmodule Ritmica.Scheduling.Groups do
          }}
       end
     end)
+  end
+
+  def preview_spaces(actor, org, branch_id, kind, service, specs, excluded) do
+    series_access(actor, org, kind, :read, fn member ->
+      with :ok <- manager(member),
+           {:ok, branch} <- series_branch(member, org, branch_id, kind) do
+        offers =
+          Ritmica.Scheduling.Offers.for_service(branch, service, :any, member)
+          |> Map.new(&{&1.performer_id, &1})
+
+        rows =
+          for %{performer_id: performer, starts_at: start} = spec <- specs,
+              offer = offers[performer],
+              offer do
+            spec
+            |> Map.put_new(:ends_at, DateTime.add(start, offer.duration_minutes * 60, :second))
+            |> Map.merge(%{
+              branch_id: branch.id,
+              service_id: service,
+              buffer_before_minutes: offer.buffer_before_minutes,
+              buffer_after_minutes: offer.buffer_after_minutes
+            })
+          end
+
+        if length(rows) == length(specs) do
+          preview = Availability.report(org, rows, exclude_sessions: excluded)
+          {:ok, report_trainer_conflicts(org, preview, excluded)}
+        else
+          {:error, :unavailable}
+        end
+      end
+    end)
+  end
+
+  defp report_trainer_conflicts(_, [], _), do: []
+
+  defp report_trainer_conflicts(org, rows, excluded) do
+    spans =
+      Enum.map(rows, fn row ->
+        {left, right} = Calendar.occupied_span(row.starts_at, row.ends_at, row)
+        {row, left, right}
+      end)
+
+    left = spans |> Enum.map(&elem(&1, 1)) |> Enum.min(DateTime)
+    right = spans |> Enum.map(&elem(&1, 2)) |> Enum.max(DateTime)
+    performers = Enum.map(rows, & &1.performer_id) |> Enum.uniq()
+
+    ignored =
+      Repo.all(
+        from(s in Session,
+          where: s.organization_id == ^org and s.id in ^excluded,
+          select: s.occupancy_id
+        )
+      )
+
+    booked =
+      Repo.all(
+        from(o in Ritmica.Scheduling.Occupancy,
+          where:
+            o.organization_id == ^org and o.performer_id in ^performers and o.active and
+              o.id not in ^ignored and o.starts_at < ^right and o.ends_at > ^left,
+          select: {o.performer_id, o.starts_at, o.ends_at}
+        )
+      )
+
+    {reviewed, _} =
+      Enum.map_reduce(spans, booked, fn {row, left, right}, busy ->
+        conflict? =
+          Enum.any?(busy, fn {performer, start, finish} ->
+            row.performer_id == performer and DateTime.before?(left, finish) and
+              DateTime.before?(start, right)
+          end)
+
+        if conflict? do
+          {Map.put(row, :error, row.error || "У сотрудника уже есть запись в это время"), busy}
+        else
+          {row, [{row.performer_id, left, right} | busy]}
+        end
+      end)
+
+    reviewed
   end
 
   def change_session(
@@ -339,8 +436,23 @@ defmodule Ritmica.Scheduling.Groups do
                Enum.sum_by(rows, & &1.seats) <= capacity,
            {:ok, changes} <- session_changes(session, start, capacity, edits),
            :ok <- move_session_time(actor, branch, member, session, rows, changes),
+           {:ok, [%{space_id: space_id}]} <-
+             Availability.check(org, [Map.merge(Map.from_struct(session), changes)],
+               lock: true,
+               exclude_sessions: [session.id]
+             ),
+           changes = Map.put(changes, :space_id, space_id),
            {:ok, updated} <- Repo.update(Ecto.Changeset.change(session, changes)),
-           {:ok, _} <- Ritmica.Audit.record(actor, org, "class_session.changed", id, branch_id) do
+           :ok <- Ritmica.Scheduling.Projection.invalidate_spans([updated]),
+           {:ok, _} <-
+             Ritmica.Audit.record(
+               actor,
+               org,
+               "class_session.changed",
+               id,
+               branch_id,
+               "class_session"
+             ) do
         {:ok, updated}
       else
         {:error, _} = error -> error
@@ -379,7 +491,7 @@ defmodule Ritmica.Scheduling.Groups do
       capacity: capacity,
       starts_at: start,
       ends_at: finish,
-      room: Map.get(edits, :room, session.room)
+      space_id: Map.get(edits, :space_id, session.space_id)
     }
 
     if is_struct(finish, DateTime) and
@@ -388,6 +500,140 @@ defmodule Ritmica.Scheduling.Groups do
     else
       {:error, :invalid_sessions}
     end
+  end
+
+  def preview_existing_spaces(actor, org, branch_id, kind, sessions) do
+    change_session_access(actor, org, kind, fn member ->
+      with :ok <- manager(member),
+           {:ok, _} <- change_session_branch(member, org, branch_id, kind),
+           true <-
+             Enum.all?(
+               sessions,
+               &(&1.branch_id == branch_id and Scope.performer_allowed?(member, &1.performer_id))
+             ) do
+        {:ok, Availability.report(org, sessions, exclude_sessions: Enum.map(sessions, & &1.id))}
+      else
+        {:error, _} = error -> error
+        _ -> {:error, :forbidden}
+      end
+    end)
+  end
+
+  def change_spaces(actor, org, branch_id, series_id, kind, selections, key)
+      when is_map(selections) and map_size(selections) in 1..104 do
+    change_session_access(actor, org, kind, fn member ->
+      with :ok <- manager(member),
+           {:ok, branch} <- change_session_branch(member, org, branch_id, kind),
+           %Series{kind: ^kind, branch_id: ^branch_id} <- Repo.get(Series, series_id) do
+        Command.run(
+          org,
+          "class_session_spaces",
+          key,
+          {actor, series_id, selections},
+          fn ->
+            sessions = Session.lock_many(org, Map.keys(selections))
+            now = DateTime.utc_now()
+
+            with true <-
+                   length(sessions) == map_size(selections) and
+                     Enum.all?(sessions, fn session ->
+                       session.series_id == series_id and
+                         Scope.performer_allowed?(member, session.performer_id) and
+                         is_nil(session.cancelled_at) and is_nil(session.attendance_closed_at) and
+                         DateTime.after?(session.starts_at, now) and
+                         not ShiftCancellations.session_closing?(session.id) and
+                         selections[session.id].updated_at == session.updated_at
+                     end),
+                 rows = Enum.map(sessions, &Map.put(&1, :space_id, selections[&1.id].space_id)),
+                 {:ok, checked} <-
+                   Availability.check(org, rows,
+                     lock: true,
+                     exclude_sessions: Map.keys(selections)
+                   ) do
+              :ok = Ritmica.Scheduling.Projection.invalidate_spans(checked)
+
+              Enum.reduce_while(checked, {:ok, []}, fn row, {:ok, ids} ->
+                original = Enum.find(sessions, &(&1.id == row.id))
+
+                with {:ok, _} <-
+                       Repo.update(Ecto.Changeset.change(original, space_id: row.space_id)),
+                     {:ok, _} <-
+                       Ritmica.Audit.record(
+                         actor,
+                         org,
+                         "class_session.changed",
+                         row.id,
+                         branch.id,
+                         "class_session"
+                       ) do
+                  {:cont, {:ok, [row.id | ids]}}
+                else
+                  error -> {:halt, error}
+                end
+              end)
+            else
+              false -> {:error, :stale_selection}
+              error -> error
+            end
+          end,
+          &{:ok, &1}
+        )
+      else
+        {:error, _} = error -> error
+        _ -> {:error, :not_found}
+      end
+    end)
+  end
+
+  def preview_session(actor, org, branch_id, id, capacity, start, finish, space_id, kind) do
+    change_session_access(actor, org, kind, fn member ->
+      with :ok <- manager(member),
+           {:ok, branch} <- change_session_branch(member, org, branch_id, kind),
+           %Session{branch_id: ^branch_id} = session <- Repo.get(Session, id),
+           %Series{kind: ^kind} <- Repo.get(Series, session.series_id),
+           true <- Scope.performer_allowed?(member, session.performer_id),
+           {:ok, changes} <-
+             session_changes(session, start, capacity, %{ends_at: finish, space_id: space_id}),
+           true <- preview_trainer?(branch, member, session, changes),
+           {:ok, [resolved]} <-
+             Availability.check(org, [Map.merge(Map.from_struct(session), changes)],
+               exclude_sessions: [id]
+             ) do
+        {:ok, resolved.space_id}
+      else
+        {:error, _} = error -> error
+        _ -> {:error, :unavailable}
+      end
+    end)
+  end
+
+  defp preview_trainer?(_branch, _member, %{starts_at: start, ends_at: finish}, %{
+         starts_at: start,
+         ends_at: finish
+       }),
+       do: true
+
+  defp preview_trainer?(branch, member, session, changes) do
+    {left, right} = span = Calendar.occupied_span(changes.starts_at, changes.ends_at, session)
+
+    occupied =
+      Repo.exists?(
+        from(o in Ritmica.Scheduling.Occupancy,
+          where:
+            o.organization_id == ^session.organization_id and
+              o.performer_id == ^session.performer_id and o.active and
+              o.id != ^session.occupancy_id and o.starts_at < ^right and o.ends_at > ^left
+        )
+      )
+
+    not occupied and
+      Scheduling.session_time_available?(
+        branch,
+        session,
+        changes.starts_at,
+        span,
+        Ritmica.Permissions.available?(member, :edit_schedule)
+      )
   end
 
   defp move_session_time(
@@ -487,7 +733,7 @@ defmodule Ritmica.Scheduling.Groups do
            {:ok, trainer} <- Access.found(Repo.get(Performer, session.performer_id)) do
         {:ok,
          %{
-           session: session,
+           session: hd(Availability.decorate([session])),
            series: series,
            service: service.name,
            trainer: trainer.name,

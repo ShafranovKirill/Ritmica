@@ -134,12 +134,23 @@
         <p :if={@date_error} id="group-date-error" class="admin-error" role="alert">
           {@date_error}
         </p>
+        <RitmicaWeb.SpaceField.field id="group-date-space" name="space_id" value={@draft["space_id"]}
+          spaces={@data.spaces} service_id={service(@data, @draft)} />
         <div :if={@preview != []} id="group-date-preview">
           <h3>{gettext("Даты занятий:")} {@data.branch.time_zone}</h3>
           <ul>
             <li :for={moment <- @preview}>{local(moment, @data.branch)}</li>
           </ul>
         </div>
+        <RitmicaWeb.Disclosure.section :if={@space_preview != []} id="date-space-review" open={true}>
+          <:title>{gettext("Пространства по датам")}</:title>
+          <div :for={row <- @space_preview} class="admin-stack">
+            <p>{local(row.starts_at, @data.branch)}</p>
+            <RitmicaWeb.SpaceField.field id={"date-space-#{row.occurrence_key}"}
+              name={"spaces[#{row.occurrence_key}][space_id]"}
+              spaces={@data.spaces} service_id={service(@data, @draft)} value={row.space_id} error={row.error} />
+          </div>
+        </RitmicaWeb.Disclosure.section>
         <div class="admin-actions">
           <SaladUI.Button.button
             class="work-button work-primary"

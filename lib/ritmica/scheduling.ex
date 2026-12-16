@@ -901,7 +901,7 @@ defmodule Ritmica.Scheduling do
           :ends_at,
           :performer_id,
           :capacity,
-          :room,
+          :space_id,
           :public_booking_mode,
           :cancelled_at,
           :updated_at
@@ -1177,7 +1177,10 @@ defmodule Ritmica.Scheduling do
       {:ok,
        Enum.map(
          starts,
-         &Map.merge(%{starts_at: &1, performer_id: performer}, Map.take(attrs, [:capacity]))
+         &Map.merge(
+           %{starts_at: &1, performer_id: performer},
+           Map.take(attrs, [:capacity, :space_id])
+         )
        )}
     end
   end
@@ -1321,11 +1324,8 @@ defmodule Ritmica.Scheduling do
         _ -> false
       end
 
-    room = spec[:room]
-
     is_integer(p) and is_integer(c) and c in 1..2_147_483_647 and valid_end? and
-      spec[:public_booking_mode] in [nil, :online, :phone, :hidden] and
-      (is_nil(room) or (is_binary(room) and String.length(room) <= 160))
+      spec[:public_booking_mode] in [nil, :online, :phone, :hidden]
   end
 
   def valid_session_spec?(_), do: false
@@ -1430,7 +1430,7 @@ defmodule Ritmica.Scheduling do
             capacity: spec.capacity,
             starts_at: start,
             ends_at: group_end(start, spec, offer),
-            room: spec[:room],
+            space_id: spec[:space_id],
             public_booking_mode: spec[:public_booking_mode] || :online,
             buffer_before_minutes: offer.buffer_before_minutes,
             buffer_after_minutes: offer.buffer_after_minutes,
@@ -1442,10 +1442,16 @@ defmodule Ritmica.Scheduling do
 
       case for row <- rows, is_nil(row.occupancy_id), do: row.starts_at do
         [] ->
-          {_, sessions} = Repo.insert_all(Session, rows, returning: true)
-          by_id = Map.new(sessions, &{&1.occupancy_id, &1})
-          :ok = Projection.invalidate_spans(reserved)
-          {:ok, Enum.map(rows, &Map.fetch!(by_id, &1.occupancy_id))}
+          with {:ok, rows} <-
+                 Ritmica.Spaces.Availability.check(series.organization_id, rows, lock: true) do
+            {_, sessions} = Repo.insert_all(Session, rows, returning: true)
+            by_id = Map.new(sessions, &{&1.occupancy_id, &1})
+            :ok = Projection.invalidate_spans(reserved)
+
+            {:ok,
+             Enum.map(rows, &Map.fetch!(by_id, &1.occupancy_id))
+             |> Ritmica.Spaces.Availability.decorate()}
+          end
 
         conflicts ->
           {:error, {:unavailable, conflicts}}

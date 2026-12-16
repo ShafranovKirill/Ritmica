@@ -103,8 +103,8 @@
         <div :for={{{key, row}, number} <- Enum.with_index(day_rows, 1)} :if={row["kind"] != "break"} class="schedule-editor-room">
           <strong :if={length(day_rows) > 1}>{gettext("Интервал %{number}", number: number)}</strong>
           <div class={["schedule-editor-place", @kind == :group && "schedule-editor-place-group"]}>
-            <.field id={"group-room-#{key}"} name={"rows[#{key}][room]"} label={gettext("Зал / кабинет")}
-              value={row["room"]} maxlength="160" />
+            <RitmicaWeb.SpaceField.field id={"group-space-#{key}"} name={"rows[#{key}][space_id]"}
+              value={row["space_id"]} spaces={@spaces} service_id={id(@draft["service"])} />
             <.field :if={@kind == :group} id={"group-capacity-#{key}"} name={"rows[#{key}][capacity]"}
               label={gettext("Места")} type="number" value={row["capacity"]} min="1" />
           </div>
@@ -185,7 +185,22 @@
         </SaladUI.Button.button>
       </div>
     </section>
+    <RitmicaWeb.Disclosure.section :if={@space_preview != []} id="schedule-space-review" open={true}>
+      <:title>{gettext("Пространства по датам")}</:title>
+      <p :if={@space_reviewed?} role="status">
+        {gettext("Подходящих дат: %{count} из %{total}", count: Enum.count(@space_preview, &is_nil(&1.error)), total: length(@space_preview))}
+      </p>
+      <div :for={row <- @space_preview} class="admin-stack">
+        <p>{GroupsLive.Workspace.local(row.starts_at, @branch)}</p>
+        <RitmicaWeb.SpaceField.field id={"schedule-space-#{row.occurrence_key}"}
+          name={"space_overrides[#{row.occurrence_key}]"}
+          value={Map.get(@space_overrides, row.occurrence_key, row.space_id)}
+          spaces={@spaces} service_id={id(@draft["service"])}
+          error={if @space_reviewed?, do: row.error} />
+      </div>
+    </RitmicaWeb.Disclosure.section>
     <div class="group-schedule-footer">
+      <SaladUI.Button.button type="button" class="work-button work-outline" variant="outline" phx-click="preview-spaces" phx-target={@myself}>{gettext("Проверить пространства")}</SaladUI.Button.button>
       <.link patch={@close_path} replace class="work-button work-outline">{gettext("Отмена")}</.link>
       <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>
         {cond do

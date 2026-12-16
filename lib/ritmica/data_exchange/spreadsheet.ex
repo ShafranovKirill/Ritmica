@@ -97,7 +97,9 @@ defmodule Ritmica.DataExchange.Spreadsheet do
 
     header =
       if mode == :export and kind == :bookings,
-        do: columns(kind) ++ ~w(booking_id status booking_starts_at_utc price_minor currency),
+        do:
+          columns(kind) ++
+            ~w(booking_id status booking_starts_at_utc price_minor currency) ++ ["Пространство"],
         else: columns(kind)
 
     write(filename, [header | rows])

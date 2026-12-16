@@ -2,7 +2,7 @@ defmodule Ritmica.Catalog.Assignments do
   @moduledoc false
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, Repo}
+  alias Ritmica.{Access, Audit, Repo, Spaces}
   alias Ritmica.Catalog.{Offering, Performer, Service}
   alias Ritmica.Scheduling.{Booking, Session}
 
@@ -31,15 +31,18 @@ defmodule Ritmica.Catalog.Assignments do
     end)
   end
 
-  def replace(actor, org, kind, id, branches, revision, confirmation) do
+  def replace(actor, org, kind, id, branches, revision, confirmation, spaces \\ %{}) do
     Access.run(actor, org, permission(kind), fn member ->
       # Booking and scheduling commands hold a shared branch lock before resolving availability.
-      with :ok <- lock_branches(member, kind, id, branches),
+      with :ok <- space_permissions(member, spaces),
+           :ok <- lock_branches(member, kind, id, branches),
            {:ok, plan} <- plan(member, kind, id, branches, revision, true),
            :ok <- category_targets(plan.record, plan.targets),
            :ok <- confirm(plan, confirmation),
            :ok <- apply_changes(actor, org, kind, id, plan),
-           {:ok, record} <- touch(plan) do
+           {:ok, changed?} <-
+             save_service_spaces(actor, org, kind, id, branches, spaces, plan.remove),
+           {:ok, record} <- touch(plan, changed?) do
         {:ok, record}
       end
     end)
@@ -48,15 +51,100 @@ defmodule Ritmica.Catalog.Assignments do
   # Validate the withdrawal against the original revision, then apply service and branch
   # edits in one transaction. Category restrictions are checked against the edited service.
   def edit_service(actor, org, id, targets, staff_branches, revision, confirmation, persist) do
+    edit_service(actor, org, id, targets, staff_branches, revision, confirmation, persist, %{})
+  end
+
+  def edit_service(
+        actor,
+        org,
+        id,
+        targets,
+        staff_branches,
+        revision,
+        confirmation,
+        persist,
+        spaces
+      ) do
     Access.run(actor, org, :network_catalog, fn member ->
-      with :ok <- lock_branches(member, :service, id, targets, staff_branches),
+      with :ok <- space_permissions(member, spaces),
+           :ok <- lock_branches(member, :service, id, targets, staff_branches),
            {:ok, plan} <- plan(member, :service, id, targets, revision, true),
            :ok <- confirm_service(plan, confirmation),
            {:ok, saved} <- persist.(),
            :ok <- category_targets(saved, plan.targets),
-           :ok <- apply_changes(actor, org, :service, id, plan) do
-        touch(%{plan | record: saved})
+           :ok <- apply_changes(actor, org, :service, id, plan),
+           {:ok, changed?} <-
+             save_service_spaces(actor, org, :service, id, targets, spaces, plan.remove) do
+        touch(%{plan | record: saved}, changed?)
       end
+    end)
+  end
+
+  defp save_service_spaces(actor, org, :service, id, branches, spaces, removed) do
+    spaces = Map.drop(spaces, removed ++ Enum.map(removed, &Integer.to_string/1))
+
+    with {:ok, changed} <- set_service_spaces(actor, org, id, branches, spaces),
+         :ok <- Spaces.Availability.validate_settings(org, branches ++ removed, id) do
+      {:ok, changed}
+    end
+  end
+
+  defp save_service_spaces(_actor, _org, _kind, _id, _branches, _spaces, _removed),
+    do: {:ok, false}
+
+  @doc false
+  def set_service_spaces(actor, org, id, branches, spaces) do
+    changed? = service_spaces_changed?(org, id, spaces)
+
+    case Spaces.assign_service(org, id, branches, spaces, actor) do
+      :ok ->
+        {:ok, changed?}
+
+      {:error, reason}
+      when reason in [:invalid_selection, :invalid_space_selection, :not_found] ->
+        {:error, {:invalid_field, :space_ids}}
+
+      result ->
+        result
+    end
+  end
+
+  @doc false
+  def service_spaces_changed?(_org, _id, spaces) when spaces == %{}, do: false
+
+  def service_spaces_changed?(org, id, spaces) when is_map(spaces) do
+    branches = spaces |> Map.keys() |> Enum.map(&space_id/1)
+    options = Spaces.service_options(org, Enum.filter(branches, &is_integer/1), id)
+
+    Enum.any?(spaces, fn {branch, ids} ->
+      selected = for space <- Map.get(options, space_id(branch), []), space.selected, do: space.id
+
+      !is_list(ids) or MapSet.new(Enum.map(ids, &space_id/1)) != MapSet.new(selected)
+    end)
+  end
+
+  def service_spaces_changed?(_org, _id, _spaces), do: true
+
+  defp space_id(value) do
+    case Ecto.Type.cast(:id, value) do
+      {:ok, id} -> id
+      :error -> nil
+    end
+  end
+
+  defp space_permissions(_member, spaces) when spaces == %{}, do: :ok
+
+  defp space_permissions(member, spaces) when is_map(spaces) do
+    if Ritmica.Permissions.available?(member, :edit_branch),
+      do: :ok,
+      else: {:error, :forbidden}
+  end
+
+  defp space_permissions(_member, _), do: {:error, {:invalid_field, :space_ids}}
+
+  def service_transaction(actor, org, id, branches, callback) do
+    Access.run(actor, org, :network_catalog, fn member ->
+      with :ok <- lock_branches(member, :service, id, branches), do: callback.()
     end)
   end
 
@@ -168,15 +256,20 @@ defmodule Ritmica.Catalog.Assignments do
   defp lock_branches(member, kind, id, branches, extra \\ [])
 
   defp lock_branches(member, kind, id, branches, extra)
-       when is_list(branches) and is_integer(id) do
+       when is_list(branches) and (is_integer(id) or is_nil(id)) do
     {table, key, _} = scope(kind)
     org = member.organization_id
 
     existing =
-      Repo.all(from(a in rows(table, key, org, id), where: a.active == true, select: a.branch_id))
+      if is_nil(id),
+        do: [],
+        else:
+          Repo.all(
+            from(a in rows(table, key, org, id), where: a.active == true, select: a.branch_id)
+          )
 
     selected = Enum.filter(branches, &is_integer/1)
-    ids = (existing -- selected) ++ (selected -- existing) ++ extra
+    ids = Enum.uniq(existing ++ selected ++ extra)
 
     Repo.all(
       from(b in Access.branches(member),
@@ -331,9 +424,11 @@ defmodule Ritmica.Catalog.Assignments do
     with {:ok, _} <- Audit.record(actor, org, "#{kind}.#{action}", id, branch, nil, opts), do: :ok
   end
 
-  defp touch(%{record: record, add: [], remove: []}), do: {:ok, record}
+  defp touch(plan, spaces_changed? \\ false)
 
-  defp touch(%{record: record}) do
+  defp touch(%{record: record, add: [], remove: []}, false), do: {:ok, record}
+
+  defp touch(%{record: record}, _spaces_changed?) do
     record |> Ecto.Changeset.change(updated_at: DateTime.utc_now()) |> Repo.update()
   end
 

@@ -27,7 +27,7 @@
         </div>
         <div :if={row.rooms != []} class="personal-schedule-icon-line work-hint" title={Enum.join(row.rooms, ", ")}>
           <RitmicaWeb.JournalComponents.journal_icon name="map-pin" />
-          <span><span class="work-sr-only">{gettext("Зал / кабинет")}</span>{summarize(row.rooms)}</span>
+          <span><span class="work-sr-only">{gettext("Пространство")}</span>{summarize(row.rooms)}</span>
         </div>
       </div>
       <div class="personal-schedule-period">

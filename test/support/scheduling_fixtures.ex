@@ -55,6 +55,17 @@ defmodule Ritmica.SchedulingFixtures do
     offer
   end
 
+  def shared_space!(s, capacity) do
+    {:ok, [room]} = Ritmica.Spaces.list_spaces(s.owner.id, s.org.id, s.branch.id)
+
+    {:ok, _} =
+      Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
+        spaces: [%{id: room.id, mode: :shared, capacity: capacity}]
+      })
+
+    room.id
+  end
+
   def public!(studio) do
     {:ok, _} = Organizations.set_blocks(studio.operator.id, studio.org.id, [:online_booking])
     {:ok, _} = Organizations.set_catalog_public(studio.operator.id, studio.org.id, true)

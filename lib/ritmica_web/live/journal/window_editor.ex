@@ -34,6 +34,7 @@ defmodule RitmicaWeb.WindowEditor do
               if(assigns.params["starts"], do: end_clock(start), else: closes <> ":00"),
             -8..-4//1
           ),
+        "space_id" => "",
         "kind" =>
           cond do
             selected[:kind] -> to_string(selected.kind)
@@ -54,9 +55,17 @@ defmodule RitmicaWeb.WindowEditor do
           _ -> []
         end
 
+      spaces =
+        case Ritmica.Spaces.list_spaces(assigns.actor, assigns.org.id, assigns.branch.id) do
+          {:ok, spaces} -> spaces
+          _ -> []
+        end
+
       {:ok,
        socket
        |> assign(
+         spaces: spaces,
+         group_items: [],
          categories: categories,
          date_month: nil,
          query: "",
@@ -116,7 +125,10 @@ defmodule RitmicaWeb.WindowEditor do
     previous = socket.assigns.draft
 
     draft =
-      Map.merge(previous, Map.take(fields, ~w(person start end capacity fold repeats count)))
+      Map.merge(
+        previous,
+        Map.take(fields, ~w(person start end capacity fold repeats count space_id))
+      )
 
     services =
       case fields["service"] do
@@ -203,7 +215,7 @@ defmodule RitmicaWeb.WindowEditor do
 
     with {:ok, items} <- instances(a),
          {:ok, checked} <- Windows.preview(a.actor, a.org.id, a.branch.id, items) do
-      {:noreply, assign(socket, plan: checked)}
+      {:noreply, assign(socket, plan: checked, group_items: items)}
     else
       {:error, {:ambiguous, _, _, _} = reason} ->
         {:noreply, assign(socket, error: message(reason), ambiguous: true)}
@@ -213,6 +225,25 @@ defmodule RitmicaWeb.WindowEditor do
 
       _ ->
         {:noreply, assign(socket, error: message(:invalid_selection))}
+    end
+  end
+
+  def handle_event("change-spaces", %{"date_space" => changes}, socket) do
+    a = socket.assigns
+
+    items =
+      a.group_items
+      |> Enum.map(fn item ->
+        case Map.fetch(changes, item_key(item)) do
+          {:ok, ""} -> item
+          {:ok, value} -> %{item | space_id: AdminFields.id(value)}
+          :error -> item
+        end
+      end)
+
+    case Windows.preview(a.actor, a.org.id, a.branch.id, items) do
+      {:ok, checked} -> {:noreply, assign(socket, plan: checked, error: nil)}
+      {:error, reason} -> {:noreply, assign(socket, error: message(reason))}
     end
   end
 
@@ -251,7 +282,21 @@ defmodule RitmicaWeb.WindowEditor do
 
   def handle_event("apply", _, socket) do
     a = socket.assigns
-    checked = Enum.filter(a.plan || [], &is_nil(&1.conflict))
+
+    checked =
+      if a.draft["kind"] == "group",
+        do: a.plan || [],
+        else: Enum.filter(a.plan || [], &is_nil(&1.conflict))
+
+    if checked == [] or Enum.any?(checked, & &1.conflict) do
+      {:noreply, socket}
+    else
+      apply_plan(socket, checked)
+    end
+  end
+
+  defp apply_plan(socket, checked) do
+    a = socket.assigns
     actor = a.actor
 
     result =
@@ -402,6 +447,7 @@ defmodule RitmicaWeb.WindowEditor do
               ends_at: right,
               service_ids: if(services != [] and kind != :closed, do: services),
               capacity: capacity(d["capacity"]),
+              space_id: if(kind == :group, do: AdminFields.id(d["space_id"])),
               session_start: if(kind in [:exact, :group], do: instant),
               group_series: RitmicaWeb.AdminFields.id(a.params["group_series"]),
               replace: d["replace"] == "true",
@@ -510,7 +556,9 @@ defmodule RitmicaWeb.WindowEditor do
     end
   end
 
+  defp message({:space, reason}), do: reason
   defp message(:occupied), do: gettext("Время занято")
+  defp message(:series_start), do: gettext("На это время уже запланирована дата серии")
   defp message(:overlap), do: gettext("Пересечение с другим окном")
   defp message(:day_off), do: gettext("На эту дату установлен выходной")
 
@@ -533,6 +581,8 @@ defmodule RitmicaWeb.WindowEditor do
         " · #{day} · UTC #{Time.to_string(DateTime.to_time(a))} / #{Time.to_string(DateTime.to_time(b))}"
 
   defp message(_), do: gettext("Проверьте сотрудника, даты и границы окна.")
+
+  defp item_key(item), do: "#{item.performer_id}-#{DateTime.to_unix(item.starts_at)}"
 
   defp review_status(row) do
     cond do
@@ -666,6 +716,8 @@ defmodule RitmicaWeb.WindowEditor do
             <p :if={@draft["kind"] == "open" && @items == [] && @service == "all"} class="work-hint">{if @batch, do: gettext("Для выбранных интервалов нет общей услуги."), else: gettext("У сотрудника нет назначенных индивидуальных услуг в этом филиале.")}</p>
             <RitmicaWeb.ServicePicker.picker id="window-service" name="w[service]" value={@service} query_name="w[service_query]" query={@query} categories={@categories} items={@items} shortcuts={@shortcuts}/>
             <AdminFields.field :if={@group} type="number" name="w[capacity]" min="1" label={gettext("Вместимость")} value={@draft["capacity"]} placeholder={gettext("Из карточки занятия")}/>
+            <RitmicaWeb.SpaceField.field :if={@group} id="window-space" name="w[space_id]"
+              value={@draft["space_id"]} spaces={@spaces} service_id={@service} />
           </SaladUI.Card.card>
         </div>
         <p :if={@error} class="work-alert" role="alert">{@error}</p>
@@ -684,6 +736,7 @@ defmodule RitmicaWeb.WindowEditor do
         </div>
         <p :if={@error} class="work-alert" role="alert">{@error}</p>
         <SaladUI.Card.card class="window-review-card">
+          <form id="window-date-spaces" phx-change="change-spaces" phx-target={@myself}>
           <ul aria-label={gettext("Интервалы")}>
             <li :for={r <- @plan}>
               <% from = DateTime.shift_zone!(r.item.starts_at, @branch.time_zone) %>
@@ -692,6 +745,9 @@ defmodule RitmicaWeb.WindowEditor do
                 <strong>{Elixir.Calendar.strftime(from, "%H:%M")}–{Elixir.Calendar.strftime(finish, "%H:%M")}</strong>
                 <span>{RitmicaWeb.JournalComponents.window_date_label(from)}{if Date.compare(from, finish) != :eq, do: " — " <> RitmicaWeb.JournalComponents.window_date_label(finish)}</span>
                 <small>{@performer_names[r.item.performer_id]}</small>
+                <RitmicaWeb.SpaceField.field :if={@group} id={"window-date-space-#{item_key(r.item)}"}
+                  name={"date_space[#{item_key(r.item)}]"} value={r.item[:space_id] || r.group_space}
+                  spaces={@spaces} service_id={hd(r.item.service_ids)} />
                 <small :if={r.minimum_minutes && DateTime.diff(finish, from, :second) < r.minimum_minutes * 60} class="window-length-note">{gettext("Интервал короче услуги. Для записи требуется %{minutes} мин.", minutes: r.minimum_minutes)}</small>
               </div>
               <% {tone, label} = review_status(r) %>
@@ -700,11 +756,13 @@ defmodule RitmicaWeb.WindowEditor do
               </SaladUI.Badge.badge>
             </li>
           </ul>
+          </form>
         </SaladUI.Card.card>
         <footer class="window-review-actions">
           <SaladUI.Button.button variant="outline" type="button" class="work-button work-outline" phx-click="back-to-form" phx-target={@myself}>{gettext("Назад")}</SaladUI.Button.button>
-          <SaladUI.Button.button :if={@available_count > 0} type="button" class="work-button work-primary" phx-click="apply" phx-target={@myself} phx-disable-with={gettext("Сохраняем…")}>
-            {gettext("Применить к доступным")} ({@available_count})
+          <SaladUI.Button.button :if={@available_count > 0 && (!@group || @available_count == length(@plan))}
+            type="button" class="work-button work-primary" phx-click="apply" phx-target={@myself} phx-disable-with={gettext("Сохраняем…")}>
+            {if @group, do: gettext("Применить"), else: gettext("Применить к доступным")} ({@available_count})
           </SaladUI.Button.button>
         </footer>
       </section>

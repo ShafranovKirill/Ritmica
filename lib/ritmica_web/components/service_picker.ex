@@ -14,18 +14,7 @@ defmodule RitmicaWeb.ServicePicker do
 
   def picker(assigns) do
     query = String.downcase(String.trim(assigns.query || ""))
-    items = Enum.group_by(assigns.items, & &1.category_id)
-
-    groups =
-      for category <- assigns.categories ++ [%{id: nil, name: gettext("Услуги")}],
-          rows = Map.get(items, category.id, []),
-          matches =
-            if(matches?(category.name, query),
-              do: rows,
-              else: Enum.filter(rows, &matches?(&1.name, query))
-            ),
-          matches != [],
-          do: {category, matches}
+    groups = groups(assigns.items, assigns.categories, query)
 
     shortcuts = Enum.filter(assigns.shortcuts, &matches?(&1.name, query))
     visible = shortcuts ++ Enum.flat_map(groups, &elem(&1, 1))
@@ -67,6 +56,51 @@ defmodule RitmicaWeb.ServicePicker do
       <span><strong>{@item.name}</strong><small :if={@item[:duration]}>{@item.duration}</small></span>
       <span :if={@item[:price]} class="booking-price">{@item.price}</span>
     </SaladUI.Label.label>
+    """
+  end
+
+  defp groups(items, categories, query) do
+    items = Enum.group_by(items, & &1.category_id)
+
+    for category <- categories ++ [%{id: nil, name: gettext("Услуги")}],
+        rows = Map.get(items, category.id, []),
+        matches =
+          if(matches?(category.name, query),
+            do: rows,
+            else: Enum.filter(rows, &matches?(&1.name, query))
+          ),
+        matches != [],
+        do: {category, matches}
+  end
+
+  def multiple(assigns) do
+    query = String.downcase(String.trim(assigns.row["query"] || ""))
+    groups = groups(assigns.items, assigns.categories, query)
+    visible = for {_, items} <- groups, item <- items, do: to_string(item.id)
+    assigns = assign(assigns, groups: groups, hidden: assigns.row["service_ids"] -- visible)
+
+    ~H"""
+    <div hidden={@row["service_mode"] != "selected"} class="service-picker admin-stack">
+      <RitmicaWeb.AdminFields.field name={@prefix <> "[query]"} label={gettext("Поиск по услугам и категориям")} value={@row["query"]}/>
+      <div class="admin-actions">
+        <span>{gettext("Выбрано услуг: %{count}", count: length(@row["service_ids"]))}</span>
+        <SaladUI.Button.button type="button" class="work-button work-outline" variant="outline" phx-target={@target} phx-value-key={@key} phx-click="clear">{gettext("Очистить")}</SaladUI.Button.button>
+      </div>
+      <input :for={id <- @hidden} type="hidden" name={@prefix <> "[service_ids][]"} value={id}/>
+      <RitmicaWeb.Disclosure.section :for={{category,rows} <- @groups} id={"space-#{@key}-category-#{category.id}"} open class="appointment-service-group">
+        <:title>{category.name}</:title>
+        <SaladUI.Label.label class="service-toggle">
+          <RitmicaWeb.WorkplaceControls.checkbox name={"category_toggle[#{@key}][#{category.id}]"} checked={Enum.all?(Enum.filter(@items,&(&1.category_id == category.id)),&(to_string(&1.id) in @row["service_ids"]))}
+            phx-change="category" phx-target={@target}/>
+          {gettext("Вся категория")}
+        </SaladUI.Label.label>
+        <SaladUI.Label.label :for={item <- rows} class="booking-option">
+          <RitmicaWeb.WorkplaceControls.checkbox name={@prefix <> "[service_ids][]"} value={item.id} checked={to_string(item.id) in @row["service_ids"]}/>
+          {item.name}
+        </SaladUI.Label.label>
+      </RitmicaWeb.Disclosure.section>
+      <p :if={@groups == []} class="work-hint">{gettext("Услуги не найдены")}</p>
+    </div>
     """
   end
 end

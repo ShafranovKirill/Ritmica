@@ -3,12 +3,12 @@ defmodule RitmicaWeb.WorkScheduleLive do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
-  alias Ritmica.{Organizations, Permissions, Scheduling, Workplace}
+  alias Ritmica.{Organizations, Permissions, Scheduling, Spaces, Workplace}
   alias Ritmica.Scheduling.{Calendar, Window, Windows, WorkScheduleFacts}
   alias RitmicaWeb.{AdminFields, GroupsLive, JournalPaths, ScheduleDrawer, WorkScheduleActivities}
   import WorkScheduleActivities, only: [interval_label: 2]
 
-  @filter_params ~w(staff position specialization search availability activity sort)
+  @filter_params ~w(staff position specialization search availability activity sort space)
   @pro_url_exclusions ~w(search specialization)
 
   defp localized_months(),
@@ -143,7 +143,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
 
         values =
           data.query
-          |> Map.drop(~w(staff position specialization search))
+          |> Map.drop(~w(staff position specialization search space))
           |> Map.merge(filter_query(params))
 
         {:noreply, filter_patch(socket, data, values)}
@@ -233,6 +233,22 @@ defmodule RitmicaWeb.WorkScheduleLive do
       pro? = org.mode == :pro
       mode = if pro? && params["mode"] == "actual", do: :actual, else: :plan
       params = if pro?, do: Map.drop(params, @pro_url_exclusions), else: params
+
+      spaces =
+        if mode == :actual do
+          case Spaces.list_spaces(actor, org_id, branch_id) do
+            {:ok, spaces} -> spaces
+            _ -> []
+          end
+        else
+          []
+        end
+
+      params =
+        if Enum.any?(spaces, &(&1.id == AdminFields.id(params["space"]))),
+          do: params,
+          else: Map.delete(params, "space")
+
       query = Map.merge(Map.take(params, ~w(date month view mode journal)), filter_query(params))
       filters = filters(if pro?, do: Map.put(params, "search", staff_search), else: params)
       contact_search? = pro? and Permissions.available?(org, :manage)
@@ -290,6 +306,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
            org: org,
            branch: branch,
            branches: branches,
+           spaces: spaces,
            pro?: pro?,
            can_edit?: Permissions.available?(org, :edit_schedule),
            can_book?:
@@ -362,7 +379,8 @@ defmodule RitmicaWeb.WorkScheduleLive do
     end)
   end
 
-  defp filter_activity(people, _days, _cells, :actual, %{activity: "", sort: ""}), do: people
+  defp filter_activity(people, _days, _cells, :actual, %{activity: "", sort: "", space: nil}),
+    do: people
 
   defp filter_activity(people, days, cells, :actual, filters) do
     counts =
@@ -379,7 +397,15 @@ defmodule RitmicaWeb.WorkScheduleLive do
     people
     |> Enum.filter(fn person ->
       {busy, free} = counts[person.id]
-      (filters.activity != "busy" or busy > 0) and (filters.activity != "free" or free > 0)
+
+      (filters.activity != "busy" or busy > 0) and (filters.activity != "free" or free > 0) and
+        (is_nil(filters.space) or
+           Enum.any?(days, fn day ->
+             Enum.any?(
+               cells[{person.id, day}].actual.booked,
+               &(&1.details.space_id == filters.space)
+             )
+           end))
     end)
     |> sort_actual(counts, filters.sort)
   end
@@ -456,13 +482,14 @@ defmodule RitmicaWeb.WorkScheduleLive do
       specialization: params["specialization"] || "",
       search: search_value(params["search"]),
       activity: if(params["activity"] in ["busy", "free"], do: params["activity"], else: ""),
+      space: AdminFields.id(params["space"]),
       sort: if(params["sort"] in ["busy", "free"], do: params["sort"], else: ""),
       availability:
         if(params["availability"] in ["with", "without"], do: params["availability"], else: "")
     }
   end
 
-  defp visible_filter_keys(%{mode: :actual}), do: ~w(staff position search activity sort)a
+  defp visible_filter_keys(%{mode: :actual}), do: ~w(staff position search activity sort space)a
   defp visible_filter_keys(_), do: ~w(staff position specialization search availability)a
 
   defp active_filters?(data) do
@@ -803,9 +830,14 @@ defmodule RitmicaWeb.WorkScheduleLive do
     bookable? = upcoming? && (assigns.data.can_create_entry? || assigns.data.can_book?)
     fact = assigns.cell.actual
 
+    booked =
+      if space = assigns.data.filters.space,
+        do: Enum.filter(fact.booked, &(&1.details.space_id == space)),
+        else: fact.booked
+
     segments =
       [
-        Enum.map(WorkScheduleActivities.blocks(fact.booked), &{:booked, &1.interval, &1}),
+        Enum.map(WorkScheduleActivities.blocks(booked), &{:booked, &1.interval, &1}),
         Enum.map(fact.reserved, &{:reserved, &1, nil}),
         Enum.map(fact.blocks, &{:blocked, &1, nil}),
         Enum.map(fact.free, &{:free, &1, nil})
@@ -962,6 +994,8 @@ defmodule RitmicaWeb.WorkScheduleLive do
           aria-current={if @data.filters.activity == value, do: "true"}
           class={["work-button", @data.filters.activity == value && "is-current"]}>{label}</.link>
       </div>
+      <RitmicaWeb.FilterBar.select id="schedule-filter-space" name="space" label={gettext("Пространство")}
+        value={@data.filters.space || ""} options={[{gettext("Все пространства"), ""} | Enum.map(@data.spaces, &{&1.name, &1.id})]} />
       <div class="schedule-sort">
         <RitmicaWeb.FilterBar.select id="schedule-filter-sort" name="sort" label={gettext("Сортировка")}
           value={@data.filters.sort} options={[{gettext("По имени"), ""}, {gettext("По занятому времени"), "busy"}, {gettext("По свободному времени"), "free"}]} />

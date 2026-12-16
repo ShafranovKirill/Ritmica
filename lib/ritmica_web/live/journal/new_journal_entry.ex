@@ -320,6 +320,8 @@ defmodule RitmicaWeb.NewJournalEntry do
   defp booking_error(:missing_visitor, branch),
     do: {error_message(:missing_visitor, branch), "visitor_name"}
 
+  defp booking_error({:space, message}, _), do: {message, "space_id"}
+
   defp booking_error(reason, branch), do: {error_message(reason, branch), nil}
 
   defp save_booking(ctx, form, key, revision, reservation) do
@@ -521,6 +523,7 @@ defmodule RitmicaWeb.NewJournalEntry do
           else: initial_performer(initial["performer"], people(ctx))
         ),
       "service" => if(v, do: to_string(v.service_id), else: initial["service"]),
+      "space_id" => if(v, do: v.space_id && to_string(v.space_id), else: initial["space_id"]),
       "customer" => v && to_string(client.id),
       "customer_query" => "",
       "name" => client[:name],
@@ -569,8 +572,50 @@ defmodule RitmicaWeb.NewJournalEntry do
         ),
       service_categories:
         rows(Catalog.branch_categories(ctx.actor, ctx.organization.id, ctx.branch.id)),
+      spaces: if(mode == "book", do: spaces(ctx), else: []),
       offerings: if(mode == "book", do: offerings(ctx), else: [])
     )
+  end
+
+  defp space_row(ctx, form) do
+    with {:ok, request} <- request(%{ctx | visit: nil}, form),
+         {:ok, duration} <- positive_id(form["duration"]),
+         service when not is_nil(service) <-
+           Enum.find(ctx.services, &(&1.id == request.service_id)) do
+      {:ok,
+       Map.merge(request, %{
+         ends_at: DateTime.add(request.starts_at, duration, :minute),
+         buffer_before_minutes: Map.get(service, :buffer_before_minutes, 0) || 0,
+         buffer_after_minutes: max(number(form["buffer"]), 0)
+       })}
+    end
+  end
+
+  defp series_spaces(ctx, form) do
+    with {:ok, base} <- space_row(ctx, form),
+         {:ok, [_ | [_ | _] = rows]} <- BookingSeries.requests(ctx.branch, base, form) do
+      rows =
+        Enum.map(
+          rows,
+          &%{
+            &1
+            | ends_at: DateTime.add(&1.starts_at, DateTime.diff(base.ends_at, base.starts_at))
+          }
+        )
+
+      case report_spaces(ctx, rows) do
+        {:ok, report} -> report
+        _ -> []
+      end
+    else
+      _ -> []
+    end
+  end
+
+  defp inherited_space?(initial, form) do
+    initial["room"] &&
+      String.starts_with?(initial["local"], form["day"] <> "T" <> form["time"]) &&
+      initial["service"] == form["service"] && initial["performer"] == form["performer"]
   end
 
   defp initial_performer(id, people) do

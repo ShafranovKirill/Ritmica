@@ -6,6 +6,7 @@ defmodule Ritmica.DataExchange do
   alias Ritmica.{Access, Audit, Customers, OrganizationStorage, Repo}
   alias Ritmica.DataExchange.{Import, ImportExecution, Spreadsheet}
   alias Ritmica.Scheduling.Journal
+  alias Ritmica.Spaces.Space
   import Ritmica.DataExchange.Policy, only: [authorize: 5, authorize_kind: 2]
 
   @max_rows 1000
@@ -128,15 +129,19 @@ defmodule Ritmica.DataExchange do
 
   defp export_rows(:bookings, member, branch, opts) do
     Repo.all(
-      from([b, _] in Journal.scoped_bookings(member),
+      from([b, session] in Journal.scoped_bookings(member),
+        left_join: space in Space,
+        on:
+          space.id == coalesce(session.space_id, b.space_id) and
+            space.branch_id == b.branch_id and space.organization_id == b.organization_id,
         where: b.branch_id == ^branch,
         order_by: [b.starts_at, b.id],
         limit: @max_rows + 1,
-        select: b
+        select: {b, space.name}
       ),
       opts
     )
-    |> Enum.map(fn b ->
+    |> Enum.map(fn {b, space} ->
       if b.session_id do
         [to_string(b.customer_id), "", "", "", to_string(b.session_id)]
       else
@@ -153,7 +158,8 @@ defmodule Ritmica.DataExchange do
           Atom.to_string(b.status),
           DateTime.to_iso8601(b.starts_at),
           to_string(b.price_minor),
-          b.currency
+          b.currency,
+          space || "Не указано"
         ]
     end)
     |> limit_export()

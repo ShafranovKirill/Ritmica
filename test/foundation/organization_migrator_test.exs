@@ -29,7 +29,31 @@ defmodule Ritmica.OrganizationMigratorTest do
       [registry] = Path.wildcard("priv/repo/migrations/20261211000100_*.exs")
       [{module, _}] = Code.compile_file(registry)
       Ecto.Migrator.up(Repo, 20_261_211_000_100, module, log: false)
-      first = provisioned_business("stale-summary")
+      # Reproduce the old writer. Current branch commands require v13 tables.
+      operator = Ritmica.TestFixtures.operator()
+      owner = Ritmica.TestFixtures.account("Owner")
+      slug = "stale-summary"
+
+      {:ok, org} =
+        Organizations.provision_empty(
+          operator.id,
+          slug,
+          %{name: slug, slug: slug, mode: :pro},
+          %{}
+        )
+
+      {:ok, old_branch} =
+        Ritmica.OrganizationStorage.run(org.id, fn ->
+          Repo.insert(%Ritmica.Organizations.Branch{
+            organization_id: org.id,
+            name: "Main",
+            time_zone: "Europe/Moscow",
+            default: true
+          })
+        end)
+
+      Ritmica.TestFixtures.grant(operator, org, owner, :owner)
+      first = %{org: org, owner: owner, branch: old_branch}
       assert [1, 2] = OrganizationMigrator.history(first.org.id)
       Ecto.Migrator.run(Repo, :up, all: true, log: false, log_migrations_sql: false)
       # A pre-existing column makes v5 fail after v3 and v4 committed.
@@ -82,6 +106,7 @@ defmodule Ritmica.OrganizationMigratorTest do
       assert errors == %{}
       assert {:ok, [branch]} = Organizations.list_branches(first.owner.id, first.org.id)
       assert branch.id == first.branch.id
+      assert branch.active_space_count == 1
       target = OrganizationMigrator.target()
 
       assert OrganizationMigrator.history(first.org.id) == Enum.to_list(1..target)

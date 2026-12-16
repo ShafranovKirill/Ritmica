@@ -437,12 +437,9 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
         <.field name="position" label={gettext("Должность")} value={@values["position"]} maxlength="160" error={@errors["position"]}/>
       </div>
       <AdminFields.schedule_palette id={@id <> "-color"} value={@values["schedule_color"]} sample={@values["name"]} error={@errors["schedule_color"]} />
-      <div id={@id <> "-description-" <> to_string(@person && @person.id)} phx-hook="StaffDescription" phx-update="ignore" class="staff-rich-editor" data-label={gettext("Описание для онлайн-записи")} data-toolbar={gettext("Форматирование текста")}>
-        <strong>{gettext("Описание для онлайн-записи")}</strong>
-        <input type="hidden" name="public_description" value={@values["public_description"]} />
-        <div data-surface></div>
-      </div>
-      <p :if={@errors["public_description"]} role="alert" class="admin-error">{@errors["public_description"]}</p>
+      <RitmicaWeb.RichDescription.editor id={@id <> "-description-" <> to_string(@person && @person.id)}
+        name="public_description" label={gettext("Описание для онлайн-записи")}
+        value={@values["public_description"]} error={@errors["public_description"]} />
       <.branches name="branch_ids" label={gettext("Филиалы")} branches={@data.branches} selected={@values["branch_ids"]}/>
       <.field :if={!@pending && !(@member && @member.role == :owner)} id={@id <> "-role"} name="role" type="select" label={gettext("Роль")} value={@values["role"]}
         options={staff_role_options(@member, @data.org.role_policies)} error={@errors["role"]}/>

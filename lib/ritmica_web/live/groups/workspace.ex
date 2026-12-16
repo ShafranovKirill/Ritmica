@@ -75,6 +75,7 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
         kind: kind,
         branch: branch,
         branches: branches,
+        spaces: spaces(actor, org, branch),
         today: today,
         day: Date.beginning_of_week(day)
       }
@@ -165,8 +166,10 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
         {:ok, Map.merge(data, %{page: :list, schedules: schedules, schedule_source: source})}
       end
     else
-      with {:ok, rows} <- Groups.list(actor, org.id, branch.id, data.day),
-           do: {:ok, Map.merge(data, %{page: :list, rows: rows})}
+      space_id = (params["schedule_filters"] || %{})[:space_id]
+
+      with {:ok, rows} <- Groups.list(actor, org.id, branch.id, data.day, space_id),
+           do: {:ok, Map.merge(data, %{page: :list, rows: rows, filtered_space_id: space_id})}
     end
   end
 
@@ -286,6 +289,13 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
   def local(datetime, branch, format \\ "%d.%m.%Y %H:%M"),
     do: datetime |> DateTime.shift_zone!(branch.time_zone) |> Elixir.Calendar.strftime(format)
 
+  def spaces(actor, org, branch) do
+    case Ritmica.Spaces.list_spaces(actor, org.id, branch.id) do
+      {:ok, spaces} -> spaces
+      _ -> []
+    end
+  end
+
   def error_text({:unavailable, dates}, branch) when is_list(dates),
     do:
       gettext("Тренер недоступен или дата уже есть в серии: ") <>
@@ -297,6 +307,8 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
         Enum.map_join(dates, ", ", &to_string/1)
 
   def error_text(error, _), do: message(error)
+
+  def message({:space, reason}) when is_binary(reason), do: reason
 
   def message(reason) when reason in [:not_found, :forbidden, :block_disabled],
     do: gettext("Занятия недоступны.")

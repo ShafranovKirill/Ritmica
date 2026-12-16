@@ -8,6 +8,7 @@ defmodule Ritmica.NetworkRecords do
   alias Ritmica.DataExchange.{Policy, Spreadsheet}
   alias Ritmica.Organizations.Branch
   alias Ritmica.Scheduling.{Booking, Calendar, Journal}
+  alias Ritmica.Spaces.Space
 
   @page_size 25
   @export_limit 1000
@@ -270,15 +271,20 @@ defmodule Ritmica.NetworkRecords do
   defp parse_date(_), do: {:error, :invalid_filters}
 
   defp projection(query, _member, kind) when kind in [:records, :customer_history] do
-    from([b] in query,
+    from([b, session] in query,
       join: branch in Branch,
       on: branch.organization_id == b.organization_id and branch.id == b.branch_id,
       join: c in Customer,
       on: c.organization_id == b.organization_id and c.id == b.customer_id,
+      left_join: space in Space,
+      on:
+        space.id == coalesce(session.space_id, b.space_id) and
+          space.branch_id == b.branch_id and space.organization_id == b.organization_id,
       select: %{
         id: b.id,
         branch_id: b.branch_id,
         branch: branch.name,
+        space: space.name,
         time_zone: branch.time_zone,
         customer_id: c.id,
         customer_branch_id: c.branch_id,
@@ -313,7 +319,9 @@ defmodule Ritmica.NetworkRecords do
   end
 
   defp columns(:records),
-    do: ~w(booking_id branch_id branch customer service starts_at_local time_zone status)
+    do:
+      ~w(booking_id branch_id branch customer service starts_at_local time_zone status) ++
+        ["Пространство"]
 
   defp columns(:customers), do: ~w(customer_id branch_id branch customer phone)
 
@@ -326,7 +334,8 @@ defmodule Ritmica.NetworkRecords do
       row.service || "",
       row.starts_at |> DateTime.shift_zone!(row.time_zone) |> DateTime.to_iso8601(),
       row.time_zone,
-      Atom.to_string(row.status)
+      Atom.to_string(row.status),
+      row.space || "Не указано"
     ]
   end
 

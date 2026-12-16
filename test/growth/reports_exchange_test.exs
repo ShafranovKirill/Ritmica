@@ -161,8 +161,14 @@ defmodule Ritmica.ReportsExchangeTest do
     assert {:ok, id} = DataExchange.import_file(admin.id, s.org.id, s.branch.id, :bookings, file)
     assert :ok = DataExchange.process(s.org.id, id)
 
-    assert {:ok, %{"rows" => %{"2" => %{"id" => _}, "3" => %{"error" => "invalid_id"}}}} =
+    assert {:ok, %{"rows" => %{"2" => %{"id" => booking_id}, "3" => %{"error" => "invalid_id"}}}} =
              DataExchange.import_result(admin.id, s.org.id, id)
+
+    {:ok, [space]} = Ritmica.Spaces.list_spaces(admin.id, s.org.id, s.branch.id)
+
+    Repo.get!(Ritmica.Scheduling.Booking, booking_id)
+    |> Ecto.Changeset.change(space_id: space.id)
+    |> Repo.update!()
 
     assert {:ok, exports} =
              DataExchange.prepare_export(admin.id, s.org.id, s.branch.id, :bookings)
@@ -171,6 +177,8 @@ defmodule Ritmica.ReportsExchangeTest do
     assert {:ok, book} = XlsxReader.open(bytes, source: :binary)
     assert {:ok, [headers, row]} = XlsxReader.sheet(book, "Ritmica")
     assert "booking_id" in headers and "confirmed" in row
+    assert List.last(headers) == "Пространство"
+    assert List.last(row) == space.name
     assert {:ok, _} = Identity.revoke_member(s.owner.id, s.org.id, admin.id)
     assert {:error, :forbidden} = DataExchange.download(admin.id, s.org.id, exports)
   end

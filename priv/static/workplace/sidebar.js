@@ -386,7 +386,11 @@ export function installSidebar() {
 
   document.addEventListener("click", event => {
     for (const menu of document.querySelectorAll(".journal-topline details.journal-pop[open]")) {
-      if (!menu.contains(event.target) || event.target.closest("a[href]")) menu.open = false;
+      if (!menu.contains(event.target)) menu.open = false;
+      else if (event.target.closest("a[href]")) {
+        menu.open = false;
+        if (menu.matches(".journal-settings")) menu.querySelector("summary").focus({preventScroll: true});
+      }
     }
   });
   document.addEventListener("submit", event => {

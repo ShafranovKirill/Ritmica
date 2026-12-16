@@ -69,7 +69,7 @@
 .journal-staff > .journal-control span { max-width:13rem; overflow:hidden; text-overflow:ellipsis; }
 .journal-staff > .journal-control svg:last-child { width:13px; }
 .journal-preferences { --journal-preference-anchor:--journal-settings-button; --journal-preference-width:19rem; }
-#journal-status-filter { --journal-preference-anchor:--journal-filters-button; --journal-preference-width:16rem; }
+#journal-status-filter { --journal-preference-anchor:--journal-filters-button; --journal-preference-width:19rem; }
 .journal-preferences > summary { anchor-name:var(--journal-preference-anchor); }
 .journal-preferences-panel {
   width:min(var(--journal-preference-width),calc(100vw - 1rem)); min-width:0; gap:12px;
@@ -413,3 +413,18 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 #journal-waitlist-dialog { width:min(65rem,calc(100vw - 2rem)); }
 
 .journal-personal-title { font-size: .96rem; font-weight: 650; margin: 0 .45rem; }
+
+.journal-space-tools { display:flex; gap:6px; align-items:center; flex-wrap:wrap; min-width:0 }
+.journal-settings { --journal-preference-width:22rem }
+.journal-settings .journal-grouping { grid-auto-columns:1fr; white-space:normal }
+.journal-settings .journal-grouping > a { padding-inline:4px; white-space:normal }
+.journal-color-options { grid-auto-flow:row; grid-template-columns:repeat(2,minmax(0,1fr)) }
+#journal-space-filter .journal-preference-statuses span { min-width:0; overflow-wrap:anywhere }
+#journal-space-filter .work-button { margin-top:6px }
+.journal-mobile-space { display:none }
+.journal-topline:has(.journal-space-tools) { flex-wrap:wrap }
+@media(max-width:660px) {
+  .journal-space-tools { order:2 }
+  .journal-mobile-space { display:block; min-width:0; flex:1 }
+  .journal-mobile-space > * { max-width:100% }
+}

@@ -30,6 +30,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
        assign(socket,
          draft: draft,
          catalog: catalog,
+         spaces: GroupsLive.Workspace.spaces(assigns.actor, assigns.org, assigns.branch),
          rows: rows,
          next_id: map_size(rows) + 1,
          original_period: {draft["first"], draft["last"]},
@@ -46,6 +47,9 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
          booking_search: false,
          error: nil,
          conflict_dates: [],
+         space_overrides: %{},
+         space_preview: [],
+         space_reviewed?: false,
          exclusions: [],
          key: Workplace.random_token()
        )}
@@ -93,7 +97,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
            "start" => Elixir.Calendar.strftime(start, "%H:%M"),
            "end" => Elixir.Calendar.strftime(finish, "%H:%M"),
            "capacity" => to_string(session.capacity),
-           "room" => session.room || "",
+           "space_id" => to_string(session.space_id || ""),
            "public_booking_mode" => session.public_booking_mode
          }}
       end
@@ -107,7 +111,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
            "start" => Elixir.Calendar.strftime(rule.starts_at, "%H:%M"),
            "end" => Elixir.Calendar.strftime(rule.ends_at, "%H:%M"),
            "capacity" => "",
-           "room" => ""
+           "space_id" => ""
          }}
       end
 
@@ -171,7 +175,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
       "start" => Elixir.Calendar.strftime(NaiveDateTime.to_time(start), "%H:%M"),
       "end" => "",
       "capacity" => if(service, do: to_string(service.capacity), else: ""),
-      "room" => ""
+      "space_id" => ""
     }
 
     row = Map.put(row, "end", suggested_end(catalog, draft, row) || "")
@@ -427,6 +431,38 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
     {:noreply, update(socket, :exclusions, &Enum.reject(&1, fn d -> to_string(d) == day end))}
   end
 
+  defp command("preview-spaces", _, socket) do
+    a = occurrence_draft(socket.assigns)
+
+    with %{id: service} <- chosen_service(a.catalog, a.draft),
+         {:ok, sessions, _breaks} <- occurrences(a, a.catalog, service) do
+      excluded =
+        if a.action == "edit" do
+          Enum.map(a.source.dates, & &1.session.id)
+        else
+          []
+        end
+
+      case Groups.preview_spaces(
+             a.actor,
+             a.org.id,
+             a.branch.id,
+             a.kind,
+             service,
+             sessions,
+             excluded
+           ) do
+        {:ok, preview} ->
+          {:noreply, assign(socket, space_preview: preview, space_reviewed?: true, error: nil)}
+
+        error ->
+          {:noreply, show_error(socket, error)}
+      end
+    else
+      error -> {:noreply, show_error(socket, error)}
+    end
+  end
+
   defp command("save", params, socket) do
     socket = update_draft(socket, params)
     a = occurrence_draft(socket.assigns)
@@ -476,7 +512,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
       "end" => "",
       "capacity" =>
         if(kind == "session" && a.draft["service"], do: capacity(a.catalog, a.draft["service"])),
-      "room" => ""
+      "space_id" => ""
     }
   end
 
@@ -579,7 +615,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
       |> Enum.filter(fn {_, value} -> is_binary(value) and byte_size(value) <= 4_000 end)
       |> then(&Map.merge(a.draft, Map.new(&1)))
 
-    allowed = ~w(kind trainer start end capacity room)
+    allowed = ~w(kind trainer start end capacity space_id)
 
     row_params = if is_map(params["rows"]), do: params["rows"], else: %{}
 
@@ -617,8 +653,23 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
 
     {rows, weekday} = move_single_day_rows(a, draft, rows)
 
+    overrides =
+      case params["space_overrides"] do
+        values when is_map(values) and map_size(values) <= @max_occurrences ->
+          Map.new(values, fn {key, value} -> {key, id(value)} end)
+
+        _ ->
+          a.space_overrides
+      end
+
     socket
-    |> assign(draft: draft, rows: rows, weekday: weekday)
+    |> assign(
+      draft: draft,
+      rows: rows,
+      weekday: weekday,
+      space_overrides: overrides,
+      space_reviewed?: false
+    )
     |> update_customer_form(params)
   end
 
@@ -833,12 +884,13 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
 
     rows
     |> Enum.sort_by(fn {key, _} -> id(key) end)
-    |> Enum.reduce_while({:ok, []}, fn {_, row}, {:ok, acc} ->
+    |> Enum.reduce_while({:ok, []}, fn {key, row}, {:ok, acc} ->
       with {:ok, start} <- parse_time(row["start"]),
            {:ok, finish} <- parse_time(row["end"]),
            true <- Time.compare(start, finish) == :lt,
            true <- row["kind"] in ~w(session break) do
         base = %{
+          row_key: key,
           weekday: row["weekday"],
           performer_id: id(row["trainer"]),
           start: start,
@@ -855,8 +907,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
           case if(kind == :personal, do: 1, else: id(row["capacity"])) do
             capacity when capacity in 1..2_147_483_647 and capacity >= guests ->
               if MapSet.member?(group_trainers, base.performer_id) do
-                room = String.trim(row["room"])
-                rule = Map.merge(base, %{capacity: capacity, room: if(room != "", do: room)})
+                rule = Map.merge(base, %{capacity: capacity, space_id: id(row["space_id"])})
                 {:cont, {:ok, [{:session, rule} | acc]}}
               else
                 {:halt, {:error, :rows}}
@@ -887,7 +938,13 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
             spec = %{
               performer_id: rule.performer_id,
               capacity: rule.capacity,
-              room: rule.room,
+              occurrence_key: "#{rule.row_key}-#{Date.to_iso8601(day)}",
+              space_id:
+                Map.get(
+                  a.space_overrides,
+                  "#{rule.row_key}-#{Date.to_iso8601(day)}",
+                  rule.space_id
+                ),
               public_booking_mode: mode || rule.public_booking_mode || :online,
               starts_at: start,
               ends_at: finish,

@@ -18,6 +18,7 @@ defmodule RitmicaWeb.StudioLive.Editor do
   attr(:danger, :boolean, default: false)
   attr(:undo_kind, :any, default: nil)
   attr(:undo_id, :integer, default: nil)
+  attr(:undo_if, :any, default: nil)
   slot(:inner_block, required: true)
 
   def editor(assigns) do
@@ -37,6 +38,7 @@ defmodule RitmicaWeb.StudioLive.Editor do
       danger={@danger}
       undo_kind={@undo_kind}
       undo_id={@undo_id}
+      undo_if={@undo_if}
       fields={@inner_block}
     />
     """
@@ -137,7 +139,14 @@ defmodule RitmicaWeb.StudioLive.Editor do
        ),
        do: submit(socket, params, org)
 
-  defp submit_with_undo(%{assigns: assigns} = socket, params, org) do
+  defp submit_with_undo(%{assigns: %{undo_if: check}} = socket, params, org)
+       when is_function(check, 1) do
+    if check.(params), do: issue_receipt(socket, params, org), else: submit(socket, params, org)
+  end
+
+  defp submit_with_undo(socket, params, org), do: issue_receipt(socket, params, org)
+
+  defp issue_receipt(%{assigns: assigns} = socket, params, org) do
     result =
       Ritmica.Undo.run(assigns.context.actor, org.id, assigns.undo_kind, assigns.undo_id, fn ->
         case submit(socket, params, org) do

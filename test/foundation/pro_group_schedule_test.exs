@@ -30,6 +30,16 @@ defmodule Ritmica.ProGroupScheduleTest do
                capacity: 6
              })
 
+    {:ok, [default]} = Ritmica.Spaces.list_spaces(s.owner.id, s.org.id, s.branch.id)
+
+    {:ok, _} =
+      Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
+        address: "Тестовая улица, 1",
+        spaces: [%{id: default.id, name: "Большой зал"}]
+      })
+
+    s = Map.put(s, :space_id, default.id)
+
     person = performer(s)
     shift(s, person)
 
@@ -65,7 +75,7 @@ defmodule Ritmica.ProGroupScheduleTest do
           "end" => "11:45",
           "trainer" => to_string(p.id),
           "capacity" => "6",
-          "room" => "Большой зал"
+          "space_id" => to_string(s.space_id)
         }
       }
     })
@@ -102,18 +112,24 @@ defmodule Ritmica.ProGroupScheduleTest do
   test "multiple occurrences and selected customers are created atomically in the studio schema",
        %{s: s, p: p} do
     second = Date.add(s.day, 7)
+    other = add_space(s, "Кабинет Б")
 
     attrs = %{
       name: "Пилатес утром",
       comment: "Инвентарь уже в зале",
       sessions: [
-        %{starts_at: moment(s, ~T[10:00:00]), performer_id: p.id, capacity: 4, room: "А"},
+        %{
+          starts_at: moment(s, ~T[10:00:00]),
+          performer_id: p.id,
+          capacity: 4,
+          space_id: s.space_id
+        },
         %{
           starts_at: moment(s, ~T[10:00:00], second),
           ends_at: moment(s, ~T[10:45:00], second),
           performer_id: p.id,
           capacity: 5,
-          room: "Б"
+          space_id: other.id
         }
       ],
       customers: [s.customer.id, 9_999_999]
@@ -138,8 +154,8 @@ defmodule Ritmica.ProGroupScheduleTest do
     assert series.comment == attrs.comment
 
     assert [
-             %{session: %Session{room: "А"}, seats: 1},
-             %{session: %Session{room: "Б"} = b, seats: 1}
+             %{session: %Session{room: "Большой зал"}, seats: 1},
+             %{session: %Session{room: "Кабинет Б"} = b, seats: 1}
            ] = dates
 
     assert DateTime.diff(b.ends_at, b.starts_at, :minute) == 45
@@ -149,7 +165,7 @@ defmodule Ritmica.ProGroupScheduleTest do
 
     assert {:ok, [matched]} =
              Groups.schedules(s.owner.id, s.org.id, s.branch.id, %{
-               room: "Б",
+               space_id: other.id,
                trainer: p.name,
                customer: "8 999 123-45-67"
              })
@@ -205,7 +221,7 @@ defmodule Ritmica.ProGroupScheduleTest do
           starts_at: moment(s, ~T[10:00:00]),
           performer_id: p.id,
           capacity: 4,
-          room: "Большой зал"
+          space_id: s.space_id
         }
       ],
       breaks: [%{performer_id: p.id, day: s.day, start: ~T[11:00:00], end: ~T[11:30:00]}]
@@ -244,7 +260,7 @@ defmodule Ritmica.ProGroupScheduleTest do
 
     render_click(element(view, "#group-copy-#{id}"))
     assert has_element?(view, "#group-schedule-dialog.studio-create-dialog-large")
-    assert has_element?(view, ~s(#group-room-1[value="Большой зал"]))
+    assert has_element?(view, ~s(input[name="rows[1][space_id]"][value="#{s.space_id}"]))
     assert has_element?(view, ~s(#group-start-1[value="10:00"]))
     assert has_element?(view, ~s(#group-start-2[value="11:00"]))
 
@@ -287,6 +303,66 @@ defmodule Ritmica.ProGroupScheduleTest do
              Groups.create(s.owner.id, s.org.id, s.branch.id, s.service.id, attrs, "reopen-time")
   end
 
+  test "space day keeps actual occupancy when a staff filter hides the group", %{
+    s: s,
+    p: p,
+    base: base
+  } do
+    {:ok, _} =
+      Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
+        spaces: [%{id: s.space_id, mode: :shared, capacity: 6}]
+      })
+
+    other = add_space(s, "Кабинет Б")
+    second = performer(s)
+    shift(s, second)
+
+    {:ok, [_]} =
+      Groups.create(
+        s.owner.id,
+        s.org.id,
+        s.branch.id,
+        s.service.id,
+        one_group(s, p, ~T[10:00:00]),
+        "space-day"
+      )
+
+    conn = staff_conn(s.owner, "space-day@example.test")
+    path = base <> "/journal?day=#{s.day}&grouping=spaces&color=space"
+    {:ok, view, _} = live(conn, path)
+    data = calendar_data(view)
+    space = to_string(s.space_id)
+
+    assert [
+             %{
+               "resourceId" => ^space,
+               "extendedProps" => %{"performer_id" => performer, "spaceColor" => "#" <> _}
+             }
+           ] = data["events"]
+
+    assert performer == p.id
+    assert [%{"used" => 4, "capacity" => 6}] = data["spaceLoads"]
+    assert Enum.map(data["resources"], & &1["title"]) == ["Большой зал", "Кабинет Б"]
+    render_patch(view, path <> "&staff=#{second.id}&spaces=#{space},999999")
+    filtered = calendar_data(view)
+    assert filtered["view"] == "day"
+    assert filtered["events"] == []
+    assert filtered["spaceLoads"] == data["spaceLoads"]
+    assert [%{"id" => ^space}] = filtered["resources"]
+
+    render_change(element(view, "#journal-status-filter #journal-space-filter form"), %{
+      "field" => "spaces",
+      "ids" => [to_string(other.id)]
+    })
+
+    assert calendar_data(view)["spaceLoads"] == []
+
+    refute has_element?(view, ".journal-topline [popovertarget=journal-space-filter]")
+    render_click(element(view, "#journal-space-filter button", "Сбросить"))
+
+    assert length(calendar_data(view)["resources"]) == 2
+  end
+
   test "series actions and dates stay over the group list", %{s: s, p: p, base: base} do
     attrs = one_group(s, p, ~T[10:00:00])
 
@@ -299,10 +375,11 @@ defmodule Ritmica.ProGroupScheduleTest do
     conn = staff_conn(s.owner, "group-series-modal@example.test")
     path = base <> "/groups?day=#{s.day}"
     different = one_group(s, p, ~T[16:00:00])
+    other_space = add_space(s, "Другой зал")
 
     different = %{
       different
-      | sessions: Enum.map(different.sessions, &Map.put(&1, :room, "Другой зал"))
+      | sessions: Enum.map(different.sessions, &Map.put(&1, :space_id, other_space.id))
     }
 
     assert {:ok, [other]} =
@@ -319,7 +396,11 @@ defmodule Ritmica.ProGroupScheduleTest do
 
     assert has_element?(view, "#group-series-open-#{id}", s.service.name)
     assert has_element?(view, "#group-schedule-#{other}")
-    view |> form("#group-schedule-filters form", %{"room" => "Большой зал"}) |> render_submit()
+
+    view
+    |> form("#group-schedule-filters form", %{"space_id" => to_string(s.space_id)})
+    |> render_submit()
+
     refute has_element?(view, "#group-schedule-#{other}")
     render_click(element(view, "#group-series-open-#{id}"))
     assert assert_patch(view) =~ "series=#{id}"
@@ -397,7 +478,7 @@ defmodule Ritmica.ProGroupScheduleTest do
     render_click(element(view, "#group-schedule-dialog [data-group-close]"))
     refute assert_patch(view) =~ "series="
     refute has_element?(view, "#group-schedule-dialog")
-    assert has_element?(view, "#group-filter-room[value='Большой зал']")
+    assert has_element?(view, "input[name=space_id][value='#{s.space_id}']")
     refute has_element?(view, "#group-schedule-#{other}")
 
     reader = account("Group reader")
@@ -597,11 +678,22 @@ defmodule Ritmica.ProGroupScheduleTest do
     assert group_event(view)["extendedProps"]["label"] == "0 из 6"
   end
 
+  defp add_space(s, name) do
+    {:ok, _} =
+      Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
+        address: "Тестовая улица, 1",
+        spaces: [Map.put(Ritmica.Spaces.default_attrs(), "name", name)]
+      })
+
+    {:ok, spaces} = Ritmica.Spaces.list_spaces(s.owner.id, s.org.id, s.branch.id)
+    Enum.find(spaces, &(&1.name == name))
+  end
+
   defp one_group(s, p, time) do
     %{
       name: "Пилатес утром",
       sessions: [
-        %{starts_at: moment(s, time), performer_id: p.id, capacity: 4, room: "Большой зал"}
+        %{starts_at: moment(s, time), performer_id: p.id, capacity: 4, space_id: s.space_id}
       ]
     }
   end

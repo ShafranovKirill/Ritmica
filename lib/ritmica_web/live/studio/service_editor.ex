@@ -2,6 +2,7 @@ defmodule RitmicaWeb.StudioLive.ServiceEditor do
   use Phoenix.Component
   use Gettext, backend: Ritmica.Gettext
   import RitmicaWeb.AdminFields, only: [field: 1, options: 1]
+  alias RitmicaWeb.StudioLive.AssignmentEditor
 
   embed_templates("service_fields.html")
   embed_templates("staff_table.html")
@@ -15,16 +16,18 @@ defmodule RitmicaWeb.StudioLive.ServiceEditor do
         assigns.values
       )
 
+    vals =
+      if assigns[:copy] && !Map.has_key?(assigns.values, "name"),
+        do:
+          Map.update!(vals, "name", &gettext("%{name} — копия", name: String.slice(&1, 0, 152))),
+        else: vals
+
     network? = assigns.data.action == :network_services
 
     branch_ids =
       if network?,
-        do:
-          RitmicaWeb.StudioLive.AssignmentEditor.selected_branches(
-            assigns.values,
-            assigns.data,
-            assigns.service
-          )
+        do: AssignmentEditor.selected_branches(assigns.values, assigns.data, assigns.service),
+        else: [assigns.data.branch.id]
 
     staff =
       if network?,
@@ -44,10 +47,69 @@ defmodule RitmicaWeb.StudioLive.ServiceEditor do
       v: vals,
       rows: chosen,
       staff: staff,
+      branch_ids: branch_ids,
       needs_branch: network? && branch_ids == [],
       available: staff -- chosen
     )
     |> service_fields()
+  end
+
+  def space_applies?(space, service_id),
+    do: space.all_services or service_id in space.service_ids
+
+  defp space_selection(assigns) do
+    branch_id = to_string(assigns.branch_id)
+    options = Map.get(assigns.spaces, assigns.branch_id, [])
+
+    assigned =
+      for space <- options, space_applies?(space, assigns.service_id), do: to_string(space.id)
+
+    selected =
+      case assigns.values do
+        %{"space_ids" => %{^branch_id => ids}} when is_list(ids) -> Enum.reject(ids, &(&1 == ""))
+        _ -> assigned
+      end
+
+    assigns =
+      assign(assigns,
+        name: "space_ids[#{branch_id}][]",
+        options: options,
+        selected: selected,
+        hint_id: assigns.id <> "-hint",
+        summary_only: not assigns.editable or (length(options) == 1 and selected != [])
+      )
+
+    ~H"""
+    <fieldset id={@id} class="admin-stack" tabindex="-1" aria-describedby={@hint_id}
+      aria-invalid={if @error, do: "true"}>
+      <legend>{gettext("Пространства")} · {@branch_name}</legend>
+      <input :if={@editable && @options != []} type="hidden" name={@name} value="" />
+      <%= if @summary_only do %>
+        <p :for={space <- @options} :if={to_string(space.id) in @selected}>
+          <input :if={@editable} type="hidden" name={@name} value={space.id} />
+          {space.name}
+        </p>
+      <% else %>
+        <div :if={@options != []} class="service-branch-options">
+          <SaladUI.Label.label :for={space <- @options} class="service-toggle">
+            <RitmicaWeb.WorkplaceControls.checkbox id={"#{@id}-#{space.id}"} name={@name}
+              value={space.id} checked={to_string(space.id) in @selected}
+              aria-describedby={@hint_id} aria-invalid={if @error, do: "true"} />
+            {space.name}
+          </SaladUI.Label.label>
+        </div>
+      <% end %>
+      <div id={@hint_id}>
+        <p :if={@selected == []} class="work-hint">
+          {gettext("Для проведения занятия выберите пространство")}
+        </p>
+        <p :if={@editable and !@summary_only and Enum.any?(@options, & &1.all_services)}
+          class="work-hint">
+          {gettext("Если снять отметку у пространства с режимом «Все услуги», оно перейдёт в режим «Только выбранные» и сохранит остальные услуги филиала.")}
+        </p>
+      </div>
+    </fieldset>
+    """
   end
 
   def staff_rows(branch, people, offerings, service_id) do
@@ -91,6 +153,7 @@ defmodule RitmicaWeb.StudioLive.ServiceEditor do
     |> RitmicaWeb.PhotoGallery.decode("gallery")
     |> booking_policy()
     |> collection_fields()
+    |> selected_spaces()
     |> convert_duration()
     |> convert_price("price_min", "price_min_minor")
     |> convert_price("price_max", "price_max_minor")
@@ -100,6 +163,19 @@ defmodule RitmicaWeb.StudioLive.ServiceEditor do
     |> maybe_clear(params["service_type"] == "individual", "capacity")
     |> description()
   end
+
+  defp selected_spaces(%{"space_ids" => selections} = params) when is_map(selections) do
+    Map.put(
+      params,
+      "space_ids",
+      Map.new(selections, fn
+        {branch, ids} when is_list(ids) -> {branch, Enum.reject(ids, &(&1 == ""))}
+        pair -> pair
+      end)
+    )
+  end
+
+  defp selected_spaces(params), do: params
 
   defp collection_fields(params) do
     Enum.reduce(["payment_modes", "pass_type_ids"], params, fn key, acc ->

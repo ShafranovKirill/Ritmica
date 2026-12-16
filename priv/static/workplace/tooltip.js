@@ -64,6 +64,9 @@ export function installWorkTooltip() {
     if (el && el.matches(":focus-visible")) show(el, 0);
   });
   document.addEventListener("focusout", event => { if (anchor(event) === trigger) close(); });
+  document.addEventListener("toggle", event => {
+    if (event.target.matches("details.journal-preferences[open]") && trigger && event.target.contains(trigger)) close();
+  }, true);
   document.addEventListener("pointerdown", close);
   document.addEventListener("keydown", event => { if (event.key === "Escape") close(); });
   document.addEventListener("scroll", close, true);

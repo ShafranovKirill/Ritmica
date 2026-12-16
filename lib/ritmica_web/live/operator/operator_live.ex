@@ -406,8 +406,8 @@ defmodule RitmicaWeb.OperatorLive do
          %{assigns: %{actor: actor, data: %{organization: org, tab: "new_branch"}}} = socket
        )
        when event in ["validate-branch", "create-branch"] do
-    attrs = Map.take(params, ~w(name address time_zone logo_data phone description opening_hours))
-    socket = assign(socket, branch_values: attrs)
+    attrs = RitmicaWeb.StudioLive.BranchSection.profile_attrs(params)
+    socket = assign(socket, branch_values: params)
 
     if event == "validate-branch" do
       changes = Ritmica.Organizations.Branch.changeset(%Ritmica.Organizations.Branch{}, attrs)
@@ -422,7 +422,8 @@ defmodule RitmicaWeb.OperatorLive do
            |> push_patch(to: branch_path(org.id, branch.id, socket.assigns.params))}
 
         error ->
-          outcome(socket, error)
+          {:noreply, updated} = outcome(socket, error)
+          {:noreply, push_event(updated, "spaces:invalid", %{})}
       end
     end
   end

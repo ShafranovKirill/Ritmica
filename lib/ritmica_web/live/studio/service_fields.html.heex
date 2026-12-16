@@ -1,6 +1,6 @@
 <div id={@id} class="admin-stack service-editor" phx-hook="ServiceEditor" data-sections={@data.org[:managed_schedule] && "true"}>
   <% target_branch = @data[:branch] || Enum.find_value(@data.staff, fn row -> if row.offer && @service && row.offer.service_id == @service.id, do: row.branch end) %>
-  <.link :if={RitmicaWeb.JournalPaths.windows_enabled?() && @service && @service.service_type == "group" && target_branch} class="work-button work-outline"
+  <.link :if={!@copy && RitmicaWeb.JournalPaths.windows_enabled?() && @service && @service.service_type == "group" && target_branch} class="work-button work-outline"
     navigate={RitmicaWeb.JournalPaths.journal_path(@data.org.id,target_branch.id,
       if(RitmicaWeb.GroupsLive.pro_schedule?(@data.org),
         do: %{"group_schedule" => "1", "group_service" => to_string(@service.id)},
@@ -201,8 +201,24 @@
     <RitmicaWeb.StudioLive.AssignmentEditor.service_branches
       :if={@data.action == :network_services && @data.branches != []}
       branches={@data.branches}
-      selected={RitmicaWeb.StudioLive.AssignmentEditor.selected_branches(@values, @data, @service)}
+      selected={@branch_ids}
     />
+    <.space_selection
+      :for={{branch_id, branch_name} <- @data.spaces.branches}
+      :if={@data.org.mode != :master && branch_id in @branch_ids}
+      id={"#{@id}-spaces-#{branch_id}"}
+      branch_id={branch_id}
+      branch_name={branch_name}
+      spaces={@data.spaces.options}
+      service_id={if @service && (!is_nil(@service.owner_branch_id) || branch_id in Map.get(@data[:assignments] || %{}, @service.id, [])), do: @service.id}
+      values={@values}
+      editable={Ritmica.Permissions.available?(@data.org, :edit_branch)}
+      error={@errors["space_ids"]}
+    />
+    <RitmicaWeb.WorkplaceControls.field_error :if={@errors["space_ids"]}>
+      {@errors["space_ids"]}
+    </RitmicaWeb.WorkplaceControls.field_error>
+    <RitmicaWeb.SpaceField.conflicts dates={@errors["conflict_dates"]} />
     <.staff_table
       id={@id}
       rows={@rows}
@@ -260,27 +276,10 @@
       value={@v["public_name_en"]}
       error={@errors["public_name_en"]}
     />
-    <div
-      id={@id <> "-description"}
-      phx-hook="StaffDescription"
-      phx-update="ignore"
-      class="staff-rich-editor"
-      data-label={gettext("Описание для онлайн-записи")}
-      data-toolbar={gettext("Форматирование текста")}
-    >
-      <strong>{gettext("Описание для онлайн-записи")}</strong>
-      <input
-        type="hidden"
-        name="public_description_html"
-        value={@v["public_description_html"] || @v["public_description"]}
-      />
-      <div data-surface></div>
-    </div>
-    <RitmicaWeb.WorkplaceControls.field_error :if={
-      @errors["public_description"] || @errors["public_description_html"]
-    }>
-      {gettext("Проверьте описание услуги.")}
-    </RitmicaWeb.WorkplaceControls.field_error>
+    <RitmicaWeb.RichDescription.editor id={@id <> "-description"} name="public_description_html"
+      label={gettext("Описание для онлайн-записи")}
+      value={@v["public_description_html"] || @v["public_description"]}
+      error={if @errors["public_description"] || @errors["public_description_html"], do: gettext("Проверьте описание услуги.")} />
     <div class="service-option-block">
       <.toggle
         switch

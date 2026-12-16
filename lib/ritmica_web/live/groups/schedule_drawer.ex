@@ -147,7 +147,7 @@ defmodule RitmicaWeb.ScheduleDrawer do
           </p>
           <dl class="schedule-overview schedule-overview--session">
             <div><dt>{gettext("Сотрудник")}</dt><dd>{details.trainer}</dd></div>
-            <div :if={session.room}><dt>{gettext("Зал / кабинет")}</dt><dd>{session.room}</dd></div>
+            <div :if={session.room}><dt>{gettext("Пространство")}</dt><dd>{session.room}</dd></div>
           </dl>
           <p :if={details.series.comment not in [nil, ""] && Ritmica.Permissions.available?(@data.org, :notes)} class="schedule-summary-note">{details.series.comment}</p>
         </header>

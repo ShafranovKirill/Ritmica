@@ -22,6 +22,8 @@ defmodule Ritmica.Scheduling.BookingAllocation do
   alias Ritmica.Publication.OfferQuote
 
   def create_all(scope, customer_id, requests, context, original_id, old_spans, funding \\ :none) do
+    lock_spaces(scope, requests)
+
     results =
       Enum.map(requests, fn request ->
         {request, create(scope, customer_id, request, context, original_id)}
@@ -29,7 +31,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
 
     conflicts =
       for {request, {:error, :unavailable}} <- results,
-          do: Map.drop(request, [:comment, :offer_token, :editor_fields])
+          do: Map.drop(request, [:comment, :offer_token, :editor_fields, :admin_space_required])
 
     failure =
       Enum.find_value(results, fn
@@ -56,6 +58,26 @@ defmodule Ritmica.Scheduling.BookingAllocation do
     end
   end
 
+  defp lock_spaces(%Membership{organization_id: org}, requests) do
+    branches =
+      requests
+      |> Enum.filter(& &1[:admin_space_required])
+      |> Enum.map(& &1.branch_id)
+      |> Enum.uniq()
+
+    if branches != [] do
+      Repo.all(
+        from(space in Ritmica.Spaces.query(org, branches),
+          order_by: space.id,
+          lock: "FOR NO KEY UPDATE",
+          select: space.id
+        )
+      )
+    end
+  end
+
+  defp lock_spaces(_, _), do: :ok
+
   defp create(scope, customer_id, request, context, original_id) do
     service_id =
       request[:service_id] ||
@@ -67,6 +89,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
            OfferQuote.validate(context[:booking_form], request, context[:classic] == true),
          {:ok, terms} <-
            allocate(scope, branch, request, customer_id, Map.put(context, :quoted, quoted)),
+         {:ok, terms} <- assign_space(branch, request, terms),
          {:ok, booking} <-
            insert_booking(
              scope,
@@ -82,15 +105,36 @@ defmodule Ritmica.Scheduling.BookingAllocation do
     end
   end
 
+  defp assign_space(_branch, _request, %{session_id: id} = terms) when is_integer(id),
+    do: {:ok, terms}
+
+  defp assign_space(branch, %{admin_space_required: true} = request, terms) do
+    row =
+      terms
+      |> Map.take([:starts_at, :ends_at, :buffer_before_minutes, :buffer_after_minutes])
+      |> Map.merge(Map.take(request, [:space_id, :service_id, :seats]))
+      |> Map.put(:branch_id, branch.id)
+
+    with {:ok, [row]} <-
+           Ritmica.Spaces.Availability.check(branch.organization_id, [row], lock: true) do
+      {:ok, Map.put(terms, :space_id, row.space_id)}
+    end
+  end
+
+  defp assign_space(_branch, _request, terms), do: {:ok, terms}
+
   @doc false
   def reserve_series_slot(%Membership{} = member, branch, %{service_id: _} = request, context) do
-    allocate(
-      member,
-      Service.apply_policy(branch, request.service_id, true),
-      request,
-      nil,
-      Map.put(context, :quoted, nil)
-    )
+    with {:ok, terms} <-
+           allocate(
+             member,
+             Service.apply_policy(branch, request.service_id, true),
+             request,
+             nil,
+             Map.put(context, :quoted, nil)
+           ) do
+      assign_space(branch, request, terms)
+    end
   end
 
   defp allocate(scope, branch, %{session_id: id} = request, customer_id, context) do
@@ -136,6 +180,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
       case personal_slot(scope, branch, request, context, offers, ids, customer_id) do
         {:ok, _} = success -> success
         {:error, :offer_changed} = error -> error
+        {:error, {:space, _}} = error -> error
         _ -> regular_slot(scope, branch, request, context, offers, ids)
       end
     else
@@ -169,9 +214,16 @@ defmodule Ritmica.Scheduling.BookingAllocation do
           end)
 
         result =
-          if requested_terms,
-            do: allocate(scope, branch, %{session_id: session.id}, customer_id, context),
-            else: {:error, :unavailable}
+          cond do
+            not requested_terms ->
+              {:error, :unavailable}
+
+            is_integer(request[:space_id]) and request.space_id != session.space_id ->
+              {:error, {:space, "Персональное занятие проходит в другом пространстве"}}
+
+            true ->
+              allocate(scope, branch, %{session_id: session.id}, customer_id, context)
+          end
 
         case result do
           {:error, :unavailable} -> {:cont, unavailable}
@@ -373,6 +425,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
         customer_id: customer_id,
         performer_id: terms.performer_id,
         session_id: terms.session_id,
+        space_id: terms[:space_id],
         occupancy_id: terms.occupancy_id,
         starts_at: terms.starts_at,
         ends_at: terms.ends_at,

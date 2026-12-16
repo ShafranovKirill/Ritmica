@@ -217,7 +217,7 @@ defmodule Ritmica.Scheduling.Calendar do
         do: {max(a, left), min(b, right)}
   end
 
-  defp branch_hours(branch, day) do
+  def branch_hours(branch, day) do
     case Ritmica.Organizations.Branch.hours_on(branch, day) do
       nil ->
         []

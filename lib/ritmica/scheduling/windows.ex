@@ -2,6 +2,7 @@ defmodule Ritmica.Scheduling.Windows do
   @moduledoc "Preview and commit bounded batches of manual availability changes."
   import Ecto.Query
   alias Ritmica.{Access, Audit, Permissions, Repo}
+  alias Ritmica.Spaces.Availability
 
   alias Ritmica.Scheduling.{
     Calendar,
@@ -11,6 +12,8 @@ defmodule Ritmica.Scheduling.Windows do
     Projection,
     Rule,
     Scope,
+    Series,
+    Session,
     Window
   }
 
@@ -59,7 +62,7 @@ defmodule Ritmica.Scheduling.Windows do
         key,
         {actor, branch, rows, expected},
         fn ->
-          fresh = inspect_items(b, rows)
+          fresh = inspect_items(b, rows, lock: true)
 
           if fresh == expected and Enum.all?(fresh, &is_nil(&1.conflict)) do
             save(actor, b, fresh)
@@ -147,13 +150,12 @@ defmodule Ritmica.Scheduling.Windows do
         _ -> false
       end
 
-    room = item[:room]
-    valid_end? and (is_nil(room) or (is_binary(room) and String.length(room) <= 160))
+    valid_end? and (is_nil(item[:space_id]) or is_integer(item[:space_id]))
   end
 
   defp valid_group_options?(_), do: true
 
-  defp inspect_items(branch, rows) do
+  defp inspect_items(branch, rows, opts \\ []) do
     ids = Enum.uniq(Enum.map(rows, & &1.performer_id))
     left = rows |> Enum.map(& &1.starts_at) |> Enum.min(DateTime)
     right = rows |> Enum.map(& &1.ends_at) |> Enum.max(DateTime)
@@ -186,6 +188,7 @@ defmodule Ritmica.Scheduling.Windows do
 
     rules = Repo.all(from(r in Rule, where: r.branch_id == ^branch.id and r.performer_id in ^ids))
     offers = Offers.for_service(branch, nil, :any, :system)
+    series_conflicts = series_conflicts(branch, rows)
 
     public_pairs =
       if Enum.any?(rows, &(&1.kind == :exact)) and
@@ -197,6 +200,12 @@ defmodule Ritmica.Scheduling.Windows do
       else
         MapSet.new()
       end
+
+    capacities =
+      rows
+      |> Enum.flat_map(fn row -> if row.kind == :group, do: row.service_ids, else: [] end)
+      |> Enum.uniq()
+      |> group_capacities(branch.organization_id)
 
     Enum.map(rows, fn row ->
       own = Enum.filter(rules, &(&1.performer_id == row.performer_id))
@@ -288,6 +297,13 @@ defmodule Ritmica.Scheduling.Windows do
                  end)) ->
             :overlap
 
+          row.kind == :group and is_integer(row[:group_series]) and
+              MapSet.member?(
+                series_conflicts,
+                series_start_key(row.group_series, row.session_start)
+              ) ->
+            :series_start
+
           not Enum.all?(row.service_ids || [], fn id ->
             Enum.any?(available, &(&1.service_id == id))
           end) ->
@@ -355,6 +371,8 @@ defmodule Ritmica.Scheduling.Windows do
 
       %{
         item: row,
+        reservation: group_reservation(branch, row, conflict, available, capacities),
+        group_space: nil,
         affected_bookings: affected_bookings,
         source: source,
         conflict: conflict,
@@ -374,6 +392,92 @@ defmodule Ritmica.Scheduling.Windows do
         cabinet_only: cabinet_only
       }
     end)
+    |> inspect_spaces(branch.organization_id, opts)
+  end
+
+  defp series_conflicts(branch, rows) do
+    requested = Enum.filter(rows, &(&1.kind == :group and is_integer(&1[:group_series])))
+
+    if requested == [] do
+      MapSet.new()
+    else
+      series_ids = Enum.map(requested, & &1.group_series) |> Enum.uniq()
+      starts = Enum.map(requested, &Calendar.utc(&1.session_start)) |> Enum.uniq()
+
+      existing =
+        Repo.all(
+          from(s in Session,
+            where:
+              s.organization_id == ^branch.organization_id and s.branch_id == ^branch.id and
+                s.series_id in ^series_ids and s.starts_at in ^starts,
+            select: {s.series_id, s.starts_at}
+          )
+        )
+
+      repeated =
+        requested
+        |> Enum.frequencies_by(&series_start_key(&1.group_series, &1.session_start))
+        |> Enum.filter(fn {_, count} -> count > 1 end)
+        |> Enum.map(&elem(&1, 0))
+
+      MapSet.union(
+        MapSet.new(existing, fn {series, start} -> series_start_key(series, start) end),
+        MapSet.new(repeated)
+      )
+    end
+  end
+
+  defp series_start_key(series, start), do: {series, DateTime.to_unix(start, :microsecond)}
+
+  defp group_capacities([], _org), do: %{}
+
+  defp group_capacities(ids, org) do
+    Repo.all(
+      from(s in Ritmica.Catalog.Service,
+        where: s.organization_id == ^org and s.id in ^ids,
+        select: {s.id, s.capacity}
+      )
+    )
+    |> Map.new()
+  end
+
+  defp group_reservation(branch, %{kind: :group} = row, nil, offers, capacities) do
+    service_id = hd(row.service_ids)
+    offer = Enum.find(offers, &(&1.service_id == service_id))
+
+    %{
+      branch_id: branch.id,
+      performer_id: row.performer_id,
+      service_id: service_id,
+      starts_at: row.session_start,
+      ends_at:
+        row[:session_end] || DateTime.add(row.session_start, offer.duration_minutes, :minute),
+      space_id: row[:space_id],
+      capacity: row[:capacity] || Map.fetch!(capacities, service_id),
+      buffer_before_minutes: offer.buffer_before_minutes,
+      buffer_after_minutes: offer.buffer_after_minutes
+    }
+  end
+
+  defp group_reservation(_, _, _, _, _), do: nil
+
+  defp inspect_spaces(checked, org, opts) do
+    rows = Enum.flat_map(checked, &List.wrap(&1.reservation))
+    assigned = Availability.report(org, rows, opts)
+
+    {reviewed, []} =
+      Enum.map_reduce(checked, assigned, fn
+        %{reservation: nil} = row, rest ->
+          {row, rest}
+
+        row, [%{error: nil, space_id: id} | rest] ->
+          {%{row | group_space: id}, rest}
+
+        row, [%{error: error} | rest] ->
+          {%{row | conflict: {:space, error}}, rest}
+      end)
+
+    reviewed
   end
 
   defp same_start?(nil, nil), do: true
@@ -413,16 +517,21 @@ defmodule Ritmica.Scheduling.Windows do
 
   defp save_groups(actor, branch, checked) do
     checked
-    |> Enum.group_by(&{hd(&1.item.service_ids), &1.item[:group_series]})
-    |> Enum.reduce_while({:ok, []}, fn {{service_id, series_id}, entries}, {:ok, ids} ->
+    |> Enum.group_by(fn %{item: item} ->
+      bucket =
+        if item[:group_series], do: {:series, item.group_series}, else: {:new, item.performer_id}
+
+      {hd(item.service_ids), bucket}
+    end)
+    |> Enum.reduce_while({:ok, []}, fn {{service_id, bucket}, entries}, {:ok, ids} ->
       service = Repo.get!(Ritmica.Catalog.Service, service_id)
 
       specs =
-        Enum.map(entries, fn %{item: item} ->
+        Enum.map(entries, fn %{item: item, group_space: space_id} ->
           %{
             starts_at: item.session_start,
             ends_at: item[:session_end],
-            room: item[:room],
+            space_id: space_id,
             performer_id: item.performer_id,
             capacity: item[:capacity] || service.capacity,
             open_group_time: item.open_group_time,
@@ -431,26 +540,33 @@ defmodule Ritmica.Scheduling.Windows do
         end)
 
       result =
-        if series_id do
-          with %{} <-
-                 Repo.get_by(Ritmica.Scheduling.Series,
-                   id: series_id,
-                   organization_id: branch.organization_id,
-                   branch_id: branch.id,
-                   service_id: service_id
-                 ),
-               do:
-                 Ritmica.Scheduling.add_sessions(actor, branch.organization_id, series_id, specs)
-        else
-          with {:ok, %{sessions: sessions}} <-
-                 Ritmica.Scheduling.create_series(
-                   actor,
-                   branch.organization_id,
-                   branch.id,
-                   service_id,
-                   %{name: service.name, sessions: specs}
-                 ),
-               do: {:ok, sessions}
+        case bucket do
+          {:series, series_id} ->
+            with %{} <-
+                   Repo.get_by(Series,
+                     id: series_id,
+                     organization_id: branch.organization_id,
+                     branch_id: branch.id,
+                     service_id: service_id
+                   ),
+                 do:
+                   Ritmica.Scheduling.add_sessions(
+                     actor,
+                     branch.organization_id,
+                     series_id,
+                     specs
+                   )
+
+          {:new, _} ->
+            with {:ok, %{sessions: sessions}} <-
+                   Ritmica.Scheduling.create_series(
+                     actor,
+                     branch.organization_id,
+                     branch.id,
+                     service_id,
+                     %{name: service.name, sessions: specs}
+                   ),
+                 do: {:ok, sessions}
         end
 
       case result do

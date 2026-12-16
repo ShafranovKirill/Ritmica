@@ -62,7 +62,7 @@ defmodule RitmicaWeb.BranchDayCards do
             <time datetime={row.starts_at}>{clock(row.starts_at, @scope.branch)}</time></.link></td>
           <td><TableLinks.entity kind={:customer} org={@scope.org} branch={@scope.branch.id} id={if Ritmica.Permissions.available?(@scope.org, :customers), do: row.customer_id} label={row.customer} /></td>
           <td data-label={gettext("Услуга")}><TableLinks.entity kind={:service} org={@scope.org} branch={@scope.branch.id} id={row.service_id} label={row.service} /></td>
-          <td data-label={gettext("Специалист")}><TableLinks.entity kind={:staff} org={@scope.org} branch={@scope.branch.id} id={row.performer_id} label={row.performer} /></td>
+          <td data-label={gettext("Специалист")}><TableLinks.entity kind={:staff} org={@scope.org} branch={@scope.branch.id} id={row.performer_id} label={row.performer} /> <span class="work-row-service">{row.room || gettext("Не указано")}</span></td>
         </tr></tbody>
       </table>
     </div>
@@ -76,7 +76,7 @@ defmodule RitmicaWeb.BranchDayCards do
       <thead><tr><th scope="col">{gettext("Время")}</th><th scope="col">{gettext("Занятие")}</th><th scope="col">{gettext("Тренер")}</th><th scope="col">{gettext("Занято мест")}</th></tr></thead>
       <tbody><tr :for={row <- @rows}>
         <td><time datetime={row.starts_at}>{clock(row.starts_at, @scope.branch)}</time></td>
-        <td><.link navigate={GroupsLive.session_path(@scope.org.id, @scope.branch.id, row.id, %{"day" => @scope.day, "from" => "day-overview"})} class="table-entity-link">{row.course}</.link></td>
+        <td><.link navigate={GroupsLive.session_path(@scope.org.id, @scope.branch.id, row.id, %{"day" => @scope.day, "from" => "day-overview"})} class="table-entity-link">{row.course}</.link> <span class="work-row-service">{row.room || gettext("Не указано")}</span></td>
         <td data-label={gettext("Тренер")}><TableLinks.entity kind={:staff} org={@scope.org} branch={@scope.branch.id} id={row.trainer_id} label={row.trainer} /></td>
         <td data-label={gettext("Занято мест")}>{row.booked} / {row.capacity}</td>
       </tr></tbody>

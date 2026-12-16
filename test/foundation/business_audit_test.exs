@@ -4,7 +4,8 @@ defmodule Ritmica.BusinessAuditTest do
 
   test "every table has transactional capture, an explicit event writer, or a technical purpose" do
     explicit =
-      ~w(counterparties journal_windows booking_media platform_integrations booking_events)
+      ~w(counterparties journal_windows booking_media platform_integrations booking_events
+        branch_spaces branch_space_services branch_space_closures)
 
     technical = ~w(analytics_deliveries audit_events availability_days booking_attributions
       booking_commands booking_funnel_events campaign_recipients client_attempts client_email_changes

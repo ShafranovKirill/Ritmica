@@ -15,8 +15,17 @@ defmodule RitmicaWeb.JournalEntryFields do
          performer_id: staff,
          service_id: service,
          starts_at: start,
+         space_id: space_id(form["space_id"]),
+         admin_space_required: true,
          comment: if(ctx.visit, do: ctx.visit.comment, else: form["comment"])
        }}
+    end
+  end
+
+  def space_id(value) do
+    case positive_id(value) do
+      {:ok, id} -> id
+      _ -> nil
     end
   end
 
@@ -103,6 +112,48 @@ defmodule RitmicaWeb.JournalEntryFields do
   end
 
   def positive_id(_), do: {:error, :invalid_input}
+
+  def spaces(ctx) do
+    case Ritmica.Spaces.list_spaces(ctx.actor, ctx.organization.id, ctx.branch.id) do
+      {:ok, spaces} -> spaces
+      _ -> []
+    end
+  end
+
+  def preview_space(ctx, rows, exclude_bookings \\ []) do
+    Ritmica.OrganizationStorage.run(ctx.organization.id, fn ->
+      Ritmica.Spaces.Availability.check(ctx.organization.id, rows,
+        exclude_bookings: exclude_bookings
+      )
+    end)
+  end
+
+  def report_spaces(ctx, rows) do
+    Ritmica.OrganizationStorage.run(ctx.organization.id, fn ->
+      {:ok, Ritmica.Spaces.Availability.report(ctx.organization.id, rows)}
+    end)
+  end
+
+  def repeat_space_options(spaces, service_id) do
+    [
+      {gettext("Пространство серии"), ""}
+      | RitmicaWeb.AdminFields.options(Ritmica.Spaces.Availability.compatible(spaces, service_id))
+    ]
+  end
+
+  def space_row(ctx, visit, start, id) do
+    %{
+      branch_id: ctx.branch.id,
+      service_id: visit.service_id,
+      starts_at: start,
+      ends_at: DateTime.add(start, visit.duration_minutes, :minute),
+      space_id: id,
+      buffer_before_minutes: visit.buffer_before_minutes,
+      buffer_after_minutes: visit.buffer_after_minutes
+    }
+  end
+
+  def error_message({:space, message}, _), do: message
 
   def error_message({:unavailable, rows}, branch) do
     times = Enum.map_join(rows, ", ", &format_local(&1.starts_at, branch, "%d.%m %H:%M"))

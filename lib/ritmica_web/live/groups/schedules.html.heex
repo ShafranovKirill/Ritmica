@@ -19,8 +19,8 @@
     <section id="group-schedule-filters" popover="auto" role="dialog" aria-label={gettext("Фильтры расписаний")}
       class="work-card group-filter-panel">
       <form phx-submit="schedule-filter" class="admin-stack">
-        <RitmicaWeb.AdminFields.field id="group-filter-room" name="room" label={gettext("Зал / кабинет")}
-          maxlength="100" value={@filters[:room]} />
+        <RitmicaWeb.AdminFields.field id="group-filter-space" name="space_id" label={gettext("Пространство")}
+          type="select" options={[{gettext("Все пространства"), ""} | Enum.map(@data.spaces, &{&1.name, &1.id})]} value={@filters[:space_id]} />
         <RitmicaWeb.AdminFields.field :if={Ritmica.Permissions.available?(@data.org, :customers)} id="group-filter-customer" name="customer" label={gettext("Клиент")}
           placeholder={gettext("ФИО или телефон")} maxlength="100" value={@filters[:customer]} />
         <RitmicaWeb.AdminFields.field id="group-filter-trainer" name="trainer" label={gettext("Тренер")}
@@ -47,7 +47,7 @@
             <SaladUI.Table.table_head>{gettext("Категория записи")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Направление")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Исполнитель")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head>{gettext("Зал / кабинет")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head>{gettext("Пространство")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Начало")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Конец")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Дни недели")}</SaladUI.Table.table_head>
@@ -64,7 +64,7 @@
               <small class="work-hint">{gettext("Занятий: %{count}", count: row.count)}</small>
             </SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell title={Enum.join(row.trainers, ", ")} data-label={gettext("Исполнитель")}>{summarize(row.trainers)}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell title={Enum.join(row.rooms, ", ")} data-label={gettext("Зал / кабинет")}>{summarize(row.rooms)}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell title={Enum.join(row.rooms, ", ")} data-label={gettext("Пространство")}>{summarize(row.rooms)}</SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Начало")}>{local(row.first, @data.branch, "%d.%m.%Y")}</SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Конец")}>{local(row.last, @data.branch, "%d.%m.%Y")}</SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Дни недели")} title={Enum.join(row.times, ", ")}>

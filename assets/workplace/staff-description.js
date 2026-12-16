@@ -20,10 +20,24 @@ function initialContent(value) {
   };
 }
 
+function syncFieldAccessibility(el) {
+  const editor = el.querySelector('[role="textbox"]');
+  if (!editor) return;
+  const {hintId, errorId} = el.dataset;
+  const describedBy = [hintId, errorId].filter(Boolean).join(" ");
+  if (describedBy) editor.setAttribute("aria-describedby", describedBy);
+  else editor.removeAttribute("aria-describedby");
+  if (errorId) editor.setAttribute("aria-invalid", "true");
+  else editor.removeAttribute("aria-invalid");
+}
+
 export const StaffDescription = {
   mounted() {
     const input = this.el.querySelector("input[type=hidden]");
-    this.root = createRoot(this.el.querySelector("[data-surface]"));
+    const surface = this.el.querySelector("[data-surface]");
+    this.accessibility = new MutationObserver(() => syncFieldAccessibility(this.el));
+    this.accessibility.observe(surface, {childList: true, subtree: true});
+    this.root = createRoot(surface);
     this.root.render(createElement(SimpleEditor, {
       content: initialContent(input.value),
       label: this.el.dataset.label,
@@ -34,7 +48,11 @@ export const StaffDescription = {
       },
     }));
   },
-  destroyed() { this.root.unmount(); },
+  updated() { syncFieldAccessibility(this.el); },
+  destroyed() {
+    this.accessibility.disconnect();
+    this.root.unmount();
+  },
 };
 
 export { mountServicePhoto } from "./service-photo";

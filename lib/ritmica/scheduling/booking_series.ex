@@ -106,7 +106,7 @@ defmodule Ritmica.Scheduling.BookingSeries do
 
       with {:ok, dates} <- take_days(days, ending),
            {:ok, starts} <- starts(branch, dates, time) do
-        {:ok, [base | Enum.map(starts, &Map.put(base, :starts_at, &1))]}
+        {:ok, [base | Enum.map(starts, &request_for_start(branch, base, form, &1))]}
       end
     else
       _ -> {:error, :invalid_series}
@@ -114,6 +114,25 @@ defmodule Ritmica.Scheduling.BookingSeries do
   end
 
   def requests(_branch, base, _form), do: {:ok, [base]}
+
+  def request_for_start(branch, base, form, start) do
+    request = Map.put(base, :starts_at, start)
+
+    case form[space_field(branch, start)] do
+      value when is_binary(value) and value != "" ->
+        case Ecto.Type.cast(:id, value) do
+          {:ok, id} -> Map.put(request, :space_id, id)
+          :error -> request
+        end
+
+      _ ->
+        request
+    end
+  end
+
+  def space_field(branch, start) do
+    "series_space_" <> to_string(Calendar.local_date(start, branch))
+  end
 
   def selected_weekdays(form, first) do
     case weekdays(form, "week") do

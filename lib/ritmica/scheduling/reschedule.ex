@@ -72,7 +72,7 @@ defmodule Ritmica.Scheduling.Reschedule do
                :ok <- check_revision(original, revision),
                :ok <- confirm_active(original),
                :ok <- allow_customer_change(scope, original, customer_id),
-               request = keep_editor_options(request, original),
+               request = request |> keep_editor_options(original) |> keep_space(original),
                {:ok, request} <- preserve_seats(request, original),
                {:ok, context} <- lock_resources(scope, org, [request], original),
                :ok <- can_change(scope, original, context, :reschedule),
@@ -98,8 +98,7 @@ defmodule Ritmica.Scheduling.Reschedule do
                :ok <- Refunds.move(original, replacement),
                :ok <- Passes.move(original, replacement),
                :ok <- Certificates.move(original, replacement),
-               {:ok, _} <-
-                 Event.record(original, identity(scope), :rescheduled, "rescheduled", id) do
+               :ok <- Event.record_reschedule(original, replacement, identity(scope)) do
             {:ok, [id]}
           end
         end,
@@ -123,6 +122,13 @@ defmodule Ritmica.Scheduling.Reschedule do
          else: :ok
     end
   end
+
+  defp keep_space(%{admin_space_required: true, branch_id: branch_id} = request, booking)
+       when branch_id == booking.branch_id do
+    Map.put_new(request, :space_id, booking.space_id)
+  end
+
+  defp keep_space(request, _booking), do: request
 
   defp keep_editor_options(%{service_id: id} = request, %{service_id: id} = booking) do
     options =

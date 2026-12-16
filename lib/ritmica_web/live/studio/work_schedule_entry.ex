@@ -3,7 +3,7 @@ defmodule RitmicaWeb.WorkScheduleEntry do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
 
-  alias Ritmica.{Access, Catalog, Permissions, Workplace}
+  alias Ritmica.{Access, Catalog, Permissions, Spaces, Workplace}
   alias Ritmica.Scheduling.{Calendar, Groups}
   alias RitmicaWeb.{AdminFields, CustomerPicker, GroupsLive, WorkplaceControls}
 
@@ -21,6 +21,12 @@ defmodule RitmicaWeb.WorkScheduleEntry do
       |> assign_new(:new_customer, fn -> nil end)
       |> assign_new(:customer_errors, fn -> %{} end)
       |> assign_new(:offers, fn -> offers(actor, org.id, branch.id) end)
+      |> assign_new(:spaces, fn ->
+        case Spaces.list_spaces(actor, org.id, branch.id) do
+          {:ok, spaces} -> spaces
+          _ -> []
+        end
+      end)
       |> assign_new(:categories, fn ->
         case Catalog.branch_categories(actor, org.id, branch.id) do
           {:ok, categories} -> categories
@@ -32,6 +38,7 @@ defmodule RitmicaWeb.WorkScheduleEntry do
           "performer" => to_string(entry.person.id),
           "service" => "",
           "service_query" => "",
+          "space_id" => "",
           "start" => local_time(entry.start, branch),
           "end" => local_time(entry.finish, branch),
           "immediate" => "false",
@@ -146,6 +153,7 @@ defmodule RitmicaWeb.WorkScheduleEntry do
          {:ok, payment} <- payment(a, values, offer) do
       spec = %{
         performer_id: offer.performer_id,
+        space_id: AdminFields.id(values["space_id"]),
         starts_at: start,
         ends_at: finish,
         public_booking_mode:
@@ -362,6 +370,27 @@ defmodule RitmicaWeb.WorkScheduleEntry do
   defp error_message(:unavailable), do: gettext("Это время или услуга недоступны.")
   defp error_message(_), do: gettext("Не удалось создать запись. Проверьте выбранные данные.")
 
+  defp space_row(a, %{service: service} = offer) do
+    case times(a, a.values) do
+      {:ok, start, finish} ->
+        %{
+          branch_id: a.branch.id,
+          service_id: service.id,
+          performer_id: offer.performer_id,
+          starts_at: start,
+          ends_at: finish,
+          capacity: 1,
+          buffer_before_minutes: service.buffer_before_minutes,
+          buffer_after_minutes: service.buffer_after_minutes
+        }
+
+      _ ->
+        nil
+    end
+  end
+
+  defp space_row(_, _), do: nil
+
   @impl true
   def render(assigns) do
     performer = AdminFields.id(assigns.values["performer"])
@@ -387,7 +416,8 @@ defmodule RitmicaWeb.WorkScheduleEntry do
         service_options: options,
         cash?: cash_allowed?(assigns.org, offer),
         auto_redeem?: not is_nil(offer) && auto_redeem?(assigns.org, offer.service),
-        offer: offer
+        offer: offer,
+        space_row: space_row(assigns, offer)
       )
 
     ~H"""
@@ -410,6 +440,10 @@ defmodule RitmicaWeb.WorkScheduleEntry do
           <RitmicaWeb.ServicePicker.picker id="work-schedule-entry-service" name="entry[service]"
             value={@values["service"]} query_name="entry[service_query]" query={@values["service_query"]}
             categories={@categories} items={@service_options} error={@errors[:service]} />
+          <RitmicaWeb.SpaceField.field :if={@offer} id="work-schedule-entry-space"
+            name="entry[space_id]" value={@values["space_id"]} spaces={@spaces}
+            service_id={@offer.service.id} org_id={@org.id} row={@space_row}
+            error={@errors[:space]} />
         </SaladUI.Card.card>
         <SaladUI.Card.card class="work-card schedule-entry-card schedule-editor-panel">
         <label :if={@can_book?} class="schedule-entry-switch" for="work-schedule-entry-immediate">

@@ -92,6 +92,9 @@ export const adminForms = {
       if (this.isEditor(form)) this.dirty.add(form.id);
       const link = event.target.closest('a[data-phx-link]');
       if (!link || !this.hasChanges()) return;
+      // Escape can dispatch the close link after a select has released focus.
+      // Keep the confirmation portal inside the native modal's top layer.
+      if (link.closest("dialog:modal")) link.focus({preventScroll:true});
       confirmEditExit(event, "Перейти без сохранения изменений?", () => link.click());
     };
     this.filterValues = new WeakMap();

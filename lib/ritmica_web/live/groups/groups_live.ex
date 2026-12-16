@@ -72,6 +72,12 @@ defmodule RitmicaWeb.GroupsLive do
         do: [{"settings", gettext("Редактировать")}],
         else: []
       ) ++
+      if(
+        can_schedule?(data.org, data.kind) &&
+          Enum.any?(series.details.dates, &Workspace.upcoming?(&1.session)),
+        do: [{"spaces", gettext("Изменить пространства")}],
+        else: []
+      ) ++
       if(data.kind == :group && editor, do: [{"add", gettext("Добавить даты")}], else: []) ++
       if(
         data.kind == :group && editor &&
@@ -328,10 +334,21 @@ defmodule RitmicaWeb.GroupsLive do
 
   @impl true
   def handle_params(params, _, socket) do
+    previous_branch =
+      case socket.assigns.data do
+        %{branch: %{id: branch}} -> branch
+        _ -> nil
+      end
+
     socket =
       socket
       |> assign(
         params: params,
+        schedule_filters:
+          if(previous_branch && previous_branch != id(params["branch"]),
+            do: Map.delete(socket.assigns.schedule_filters, :space_id),
+            else: socket.assigns.schedule_filters
+          ),
         notice: socket.assigns.next_notice,
         next_notice: nil,
         revision: socket.assigns.revision + 1,
@@ -514,13 +531,19 @@ defmodule RitmicaWeb.GroupsLive do
 
   defp command("schedule-filter", params, %{assigns: %{data: %{page: :list}}} = socket) do
     filters =
-      for field <- [:room, :trainer, :customer],
+      for field <- [:trainer, :customer],
           raw = params[to_string(field)],
           is_binary(raw),
           value = raw |> String.trim() |> String.slice(0, 100),
           value != "",
           into: %{},
           do: {field, value}
+
+    filters =
+      case id(params["space_id"]) do
+        nil -> filters
+        space_id -> Map.put(filters, :space_id, space_id)
+      end
 
     socket |> assign(schedule_filters: filters) |> refresh()
   end

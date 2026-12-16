@@ -35,6 +35,8 @@ defmodule Ritmica.DayOverviewLiveTest do
         1
       )
 
+    {:ok, [room]} = Ritmica.Spaces.list_spaces(s.owner.id, s.org.id, s.branch.id)
+    Repo.update!(change(session, space_id: room.id))
     Repo.update!(change(cancelled, cancelled_at: DateTime.utc_now()))
 
     desk = account("Администратор занятий")
@@ -58,6 +60,7 @@ defmodule Ritmica.DayOverviewLiveTest do
     assert has_element?(view, analytics <> " details[open]")
     assert has_element?(view, "header time[datetime='#{s.day}']")
     assert has_element?(view, "#day-upcoming tr", "Reformer")
+    assert has_element?(view, "#day-upcoming tr .work-row-service", room.name)
     refute has_element?(view, "#day-seats")
 
     for excluded <- [cancelled, tomorrow] do
@@ -266,7 +269,8 @@ defmodule Ritmica.DayOverviewLiveTest do
 
     Repo.update!(change(arrived, attendance: :arrived))
     Repo.update!(change(held, payment_hold: true))
-    Repo.update!(change(upcoming, rescheduled_from_id: moved.id))
+    {:ok, [room]} = Ritmica.Spaces.list_spaces(s.owner.id, s.org.id, s.branch.id)
+    Repo.update!(change(upcoming, rescheduled_from_id: moved.id, space_id: room.id))
     Repo.update!(change(cancelled, status: :cancelled))
     Repo.update!(change(missed, status: :no_show))
     Repo.update!(change(early, attendance: :arrived))
@@ -282,6 +286,7 @@ defmodule Ritmica.DayOverviewLiveTest do
              {pending.id, s.customer.id, trainer.id}
 
     assert later.id == upcoming.id
+    assert later.room == room.name
   end
 
   test "the pending and upcoming visit lists each have their own preview limit" do

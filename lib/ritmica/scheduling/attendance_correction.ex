@@ -246,8 +246,30 @@ defmodule Ritmica.Scheduling.AttendanceCorrection do
              booking.service_id,
              booking.starts_at
            ),
+         {:ok, [row]} <-
+           Ritmica.Spaces.Availability.check(
+             branch.organization_id,
+             [
+               %{
+                 branch_id: branch.id,
+                 service_id: booking.service_id,
+                 space_id: booking.space_id,
+                 starts_at: previous.starts_at,
+                 ends_at: previous.ends_at,
+                 seats: booking.seats
+               }
+             ],
+             lock: true,
+             exclude_bookings: [booking.id]
+           ),
          {:ok, occupancy} <- Occupancy.reserve(branch, booking.performer_id, span) do
-      {:ok, [status: :confirmed, attendance: :arrived, occupancy_id: occupancy.id], [occupancy]}
+      {:ok,
+       [
+         status: :confirmed,
+         attendance: :arrived,
+         occupancy_id: occupancy.id,
+         space_id: row.space_id
+       ], [occupancy]}
     else
       false -> {:error, :unavailable}
       error -> error

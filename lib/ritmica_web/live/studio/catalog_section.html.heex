@@ -37,6 +37,9 @@
               <span :if={!network && !service.owner_branch_id} class="work-hint">{gettext("Из сети")}</span>
               <span class="work-hint">{if category = categories[service.category_id], do: category.name, else: gettext("Без категории")} {service.duration_minutes} {gettext("мин")}</span>
               <span :if={!network && match?(%{branch_visible: false}, categories[service.category_id])} class="work-hint">{gettext("Категория скрыта в филиале")}</span>
+              <span :for={{branch_name, names} <- service_space_summary(@data, service)} class="work-hint">
+                {if network, do: branch_name <> " · "}{if names == [], do: gettext("Для проведения занятия выберите пространство"), else: Enum.join(names, ", ")}
+              </span>
             </div>
           </div>
           <div class="admin-actions">
@@ -46,21 +49,40 @@
             <.link :if={network || service.owner_branch_id} id={"edit-service-#{service.id}"} class="work-button work-outline"
               aria-label={gettext("Изменить услугу %{name}", name: service.name)} aria-haspopup="dialog"
               patch={StudioLive.dialog_path(@data, @params, "service", service.id)}>{gettext("Изменить")}</.link>
+            <.link :if={network || service.owner_branch_id} id={"copy-service-#{service.id}"} class="work-button work-outline"
+              aria-label={gettext("Копировать услугу %{name}", name: service.name)} aria-haspopup="dialog"
+              patch={copy_path(@data, @params, service)}>{gettext("Копировать")}</.link>
           </div>
         </li>
       </ul>
     </section>
-    <% service = editable_item(@data.services, @params["service"], @data) %>
-    <RitmicaWeb.AdminFields.create_dialog :if={service || @params["add_service"] == "1"}
+    <% source = editable_item(@data.services, @params["service"], @data) %>
+    <% copy = source && @params["copy_service"] == "1" %>
+    <% service = if !copy, do: source %>
+    <% editor_key = cond do
+      copy -> "copy-#{source.id}"
+      service -> service.id
+      true -> "new"
+    end %>
+    <RitmicaWeb.AdminFields.create_dialog :if={source || @params["add_service"] == "1"}
       id={if service, do: "service-edit-dialog", else: "service-create-dialog"}
-      title={if service, do: gettext("Изменить услугу"), else: gettext("Добавить услугу")}
-      trigger={if service, do: "edit-service-#{service.id}", else: "add_service-trigger"}
+      title={cond do
+        copy -> gettext("Копировать услугу")
+        service -> gettext("Изменить услугу")
+        true -> gettext("Добавить услугу")
+      end}
+      trigger={cond do
+        copy -> "copy-service-#{source.id}"
+        service -> "edit-service-#{service.id}"
+        true -> "add_service-trigger"
+      end}
       close_path={StudioLive.dialog_path(@data, @params)}>
-      <.editor :let={{values, errors}} id={"editor-service-#{if service, do: service.id, else: "new"}"}
-        context={@context} undo_kind={if @data.action == :network_services, do: :service} undo_id={service && service.id} save={&save_service(@context.actor, &2.id, service, &1, @data)}
+      <% data = if copy, do: copy_data(@data), else: @data %>
+      <.editor :let={{values, errors}} id={"editor-service-#{editor_key}"}
+        context={@context} save={&save_service(@context.actor, &2.id, service, &1, data)}
         validate={&service_changeset(service, ServiceEditor.attributes(&1))} revision={service && Repo.revision(service)}>
-        <ServiceEditor.fields id={"service-fields-#{if service, do: service.id, else: "new"}"} service={service}
-          data={@data} values={values} errors={errors} />
+        <ServiceEditor.fields id={"service-fields-#{editor_key}"} service={source} copy={copy}
+          data={data} values={values} errors={errors} />
         <:review_details :let={rows}>
           <AssignmentEditor.withdrawal_review rows={rows} branches={@data.branches} org={@data.org.id} />
         </:review_details>

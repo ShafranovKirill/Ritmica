@@ -38,6 +38,66 @@ defmodule Ritmica.JournalWindowsTest do
     end
   end
 
+  test "group windows check the entire batch and allow fixing one space before applying" do
+    s = provisioned_studio("window-group-space")
+    actor = s.owner.id
+    org = s.org.id
+    branch = s.branch.id
+
+    assert {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, org, [:group_classes])
+
+    assert {:ok, service} =
+             Ritmica.Catalog.create_service(actor, org, %{
+               name: "Group class",
+               category_id: s.service.category_id,
+               service_type: "group",
+               duration_minutes: 30,
+               capacity: 4
+             })
+
+    s = %{s | service: service}
+    first = performer(s, "First trainer")
+    second = performer(s, "Second trainer")
+    shift(s, first)
+    shift(s, second)
+    assert {:ok, [default]} = Ritmica.Spaces.list_spaces(actor, org, branch)
+
+    assert {:ok, _} =
+             Ritmica.Organizations.update_branch(actor, org, branch, %{
+               spaces: [%{id: default.id}, %{name: "Второй зал"}]
+             })
+
+    assert {:ok, [_, alternate]} = Ritmica.Spaces.list_spaces(actor, org, branch)
+    start = moment(s, ~T[10:00:00])
+
+    rows =
+      for person <- [first, second] do
+        %{
+          kind: :group,
+          performer_id: person.id,
+          service_ids: [service.id],
+          session_start: start,
+          starts_at: start,
+          ends_at: DateTime.add(start, 30, :minute),
+          space_id: default.id
+        }
+      end
+
+    assert {:ok, [%{conflict: nil}, %{conflict: {:space, _}}] = plan} =
+             Windows.preview(actor, org, branch, rows)
+
+    assert {:error, {:review, _}} = Windows.apply(actor, org, branch, rows, plan, "conflict")
+
+    [left, right] = rows
+    corrected = [left, %{right | space_id: alternate.id}]
+
+    assert {:ok, [%{conflict: nil}, %{conflict: nil}] = plan} =
+             Windows.preview(actor, org, branch, corrected)
+
+    assert {:ok, [_, _] = ids} = Windows.apply(actor, org, branch, corrected, plan, "resolved")
+    assert {:ok, ^ids} = Windows.apply(actor, org, branch, corrected, plan, "resolved")
+  end
+
   test "booking after preview rejects the entire closure batch" do
     s = studio()
     p = performer(s)

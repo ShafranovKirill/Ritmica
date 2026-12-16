@@ -1,6 +1,7 @@
 defmodule Ritmica.Scheduling.Event do
   @moduledoc "Durable booking history and event source for downstream delivery."
   use Ecto.Schema
+  import Ecto.Query
 
   alias Ritmica.{Analytics, Notifications, Repo}
 
@@ -74,6 +75,33 @@ defmodule Ritmica.Scheduling.Event do
          do: Analytics.record(event)
   end
 
+  def record_reschedule(original, replacement, identity) do
+    with {:ok, event} <-
+           record(original, identity, :rescheduled, "rescheduled", replacement.id) do
+      if original.space_id != replacement.space_id do
+        # The trigger captures the original booking update. Add the replacement assignment to it.
+        changes = %{
+          "space_id" => %{"before" => original.space_id, "after" => replacement.space_id}
+        }
+
+        {1, _} =
+          Repo.update_all(
+            from(e in __MODULE__,
+              where: e.id == ^event.id and e.organization_id == ^original.organization_id,
+              update: [
+                set: [
+                  audit_changes: fragment("? || ?::jsonb", e.audit_changes, type(^changes, :map))
+                ]
+              ]
+            ),
+            []
+          )
+      end
+
+      :ok
+    end
+  end
+
   def record(
         booking,
         {initiative, actor},
@@ -118,6 +146,7 @@ defmodule Ritmica.Scheduling.Event do
 
     %{
       "starts_at" => DateTime.to_iso8601(booking.starts_at),
+      "space_id" => booking.space_id,
       "duration_minutes" => DateTime.diff(booking.ends_at, booking.starts_at, :minute),
       "performer_id" => booking.performer_id || booking.terms["performer_id"],
       "performer_name" => booking.terms["performer_name"],

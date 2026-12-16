@@ -245,8 +245,14 @@ defmodule RitmicaWeb.AdminFields do
   def options(items), do: Enum.map(items, &{&1.name, &1.id})
   def zones, do: Tzdata.zone_list() |> Enum.sort()
 
+  def errors({:error, {:space, index, changeset}}),
+    do: %{"spaces" => {index, errors({:error, changeset})}}
+
   def errors({:error, %Ecto.Changeset{errors: errors}}) do
-    for {field, {message, _}} <- Enum.reverse(errors), into: %{} do
+    dates = Enum.flat_map(errors, fn {_, {_, opts}} -> opts[:dates] || [] end)
+    initial = if dates == [], do: %{}, else: %{"conflict_dates" => dates}
+
+    for {field, {message, _}} <- Enum.reverse(errors), into: initial do
       {to_string(field),
        if(field == :path,
          do: message,
@@ -254,6 +260,9 @@ defmodule RitmicaWeb.AdminFields do
        )}
     end
   end
+
+  def errors({:error, {:space_conflict, _, message, dates}}),
+    do: %{"space_ids" => message, "conflict_dates" => dates}
 
   def errors({:error, {:invalid_field, field}}),
     do: %{to_string(field) => gettext("Проверьте это поле.")}
@@ -263,8 +272,22 @@ defmodule RitmicaWeb.AdminFields do
 
   def errors(_), do: %{}
 
+  defp validation_message("Конфликт расписания" <> _ = message), do: message
+
   defp validation_message("prepayment requires online payment"),
     do: gettext("Для обязательной предоплаты выберите «Онлайн» или выключите предоплату.")
+
+  defp validation_message("choose at least one service"),
+    do: gettext("Выберите хотя бы одну услугу.")
+
+  defp validation_message("space was changed. Reopen the branch"),
+    do: gettext("Пространство изменилось. Откройте филиал заново.")
+
+  defp validation_message("at least one active space is required"),
+    do: gettext("Оставьте хотя бы одно активное пространство.")
+
+  defp validation_message("custom opening hours do not fit for %{space}"),
+    do: gettext("Скорректируйте график пространств в пределах часов филиала.")
 
   defp validation_message("can't be blank"), do: gettext("Заполните поле.")
   defp validation_message("has already been taken"), do: gettext("Значение уже используется.")

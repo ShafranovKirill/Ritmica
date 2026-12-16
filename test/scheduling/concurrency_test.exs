@@ -645,6 +645,82 @@ defmodule Ritmica.SchedulingConcurrencyTest do
     end
   end
 
+  test "independent trainers racing for the final shared space seat serialize and retry safely" do
+    s = setup_studio!("race-space")
+
+    commands =
+      unboxed(fn ->
+        shared_space!(s, 1)
+
+        for name <- ["A", "B"] do
+          p = performer(s, name)
+          shift(s, p)
+          req = selection(s, moment(s, ~T[11:00:00]), p)
+          fn -> Bookings.book(s.owner.id, s.org.id, "space-" <> name, s.customer.id, [req]) end
+        end
+      end)
+
+    results = race(commands)
+
+    assert [{{:ok, [id]}, winner}] =
+             Enum.with_index(results) |> Enum.filter(&match?({{:ok, [_]}, _}, &1))
+
+    assert {:error, {:space, _}} = Enum.at(results, 1 - winner)
+    assert {:ok, [^id]} = unboxed(Enum.at(commands, winner))
+
+    assert [^id] =
+             unboxed(fn ->
+               Repo.all(from(b in Booking, where: b.organization_id == ^s.org.id, select: b.id))
+             end)
+  end
+
+  test "a move racing a temporary closure commits exactly one change" do
+    s = setup_studio!("race-space-closure")
+
+    {booking, request} =
+      unboxed(fn ->
+        p = performer(s)
+        shift(s, p)
+        request = selection(s, moment(s, ~T[10:00:00]), p)
+        {:ok, [id]} = Bookings.book(s.owner.id, s.org.id, "initial", s.customer.id, [request])
+        {Repo.get!(Booking, id), %{request | starts_at: moment(s, ~T[13:00:00])}}
+      end)
+
+    closure = %{starts_at: "#{s.day}T12:50", ends_at: "#{s.day}T13:15"}
+
+    [move, close] =
+      race([
+        fn ->
+          Bookings.staff_reschedule(
+            s.owner.id,
+            s.org.id,
+            "move",
+            booking.id,
+            booking.revision,
+            request
+          )
+        end,
+        fn ->
+          Ritmica.Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
+            spaces: [%{id: booking.space_id, closures: [closure]}]
+          })
+        end
+      ])
+
+    unboxed(fn ->
+      case {move, close} do
+        {{:ok, [new_id]}, {:error, {:space, 0, _}}} ->
+          assert Repo.get!(Booking, new_id).starts_at == request.starts_at
+          assert Repo.reload!(booking).status == :cancelled
+
+        {{:error, {:space, message}}, {:ok, _}} ->
+          assert message =~ "закрыт"
+          assert Repo.reload!(booking).status == :confirmed
+          assert Repo.get!(Occupancy, booking.occupancy_id).active
+      end
+    end)
+  end
+
   defp setup_studio!(slug, mode \\ :pro) do
     s = unboxed(fn -> studio(slug, mode) end)
     on_exit(fn -> unboxed(fn -> clean_up(s) end) end)

@@ -188,7 +188,7 @@
                 <div :if={summary.period != ""}><dt>{gettext("Период")}</dt><dd>{summary.period}</dd></div>
                 <div :if={summary.weekdays != ""}><dt>{gettext("Дни и время")}</dt><dd>{summary.weekdays}<span :if={summary.times}> · <span class="schedule-summary-time">{summary.times}</span></span></dd></div>
                 <div :if={summary.staff}><dt>{gettext("Сотрудник")}</dt><dd>{summary.staff}</dd></div>
-                <div :if={summary.rooms}><dt>{gettext("Зал / кабинет")}</dt><dd>{summary.rooms}</dd></div>
+                <div :if={summary.rooms}><dt>{gettext("Пространство")}</dt><dd>{summary.rooms}</dd></div>
                 <div :if={@data.kind == :group && summary.capacity}><dt>{gettext("Мест на занятии")}</dt><dd>{summary.capacity}</dd></div>
               </dl>
               <p :if={series.comment not in [nil, ""] && Ritmica.Permissions.available?(@data.org, :notes)} class="schedule-summary-note">{series.comment}</p>
@@ -201,6 +201,9 @@
             <RitmicaWeb.WorkplaceControls.toast :if={@notice} id="groups-notice">{@notice}</RitmicaWeb.WorkplaceControls.toast>
             <div class="schedule-series-body">
               <%= case section do %>
+                <% "spaces" -> %>
+                  <.live_component module={RitmicaWeb.GroupsLive.SeriesSpaces} id={"series-spaces-#{series.id}-#{@revision}"}
+                    revision={@revision} data={@data} details={details} actor={@actor} work_token={@work_token} />
                 <% "add" -> %>
                   <.live_component
                     :if={!RitmicaWeb.JournalPaths.windows_enabled?() || pro_schedule?(@data.org)}

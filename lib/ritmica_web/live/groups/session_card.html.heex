@@ -20,7 +20,7 @@
         </dd>
         <dt>{gettext("Длительность")}</dt>
         <dd>{DateTime.diff(session.ends_at, session.starts_at, :minute)} {gettext("мин")}</dd>
-        <dt :if={session.room}>{gettext("Зал / кабинет")}</dt>
+        <dt :if={session.room}>{gettext("Пространство")}</dt>
         <dd :if={session.room}>{session.room}</dd>
         <dt :if={details.series.comment}>{gettext("Комментарий")}</dt>
         <dd :if={details.series.comment}>{details.series.comment}</dd>
@@ -48,7 +48,7 @@
             <.field name="time" type="time" label={gettext("Начало")} value={@schedule_draft["time"] || local(session.starts_at,@data.branch,"%H:%M")} required/>
             <.field name="end_time" type="time" label={gettext("Конец")} value={@schedule_draft["end_time"] || local(session.ends_at,@data.branch,"%H:%M")} required/>
           </div>
-          <.field name="room" label={gettext("Зал / кабинет")} maxlength="160" value={@schedule_draft["room"] || session.room} />
+          <RitmicaWeb.SpaceField.field id={@id <> "-legacy-space"} name="space_id" value={@schedule_draft["space_id"] || session.space_id} spaces={@data.spaces} service_id={session.service_id} />
           <.field name="capacity" type="number" label={gettext("Вместимость")} value={@schedule_draft["capacity"] || session.capacity} min={max(1,session.capacity-details.remaining)} required/>
           <p :if={@schedule_error} class="admin-error" role="alert">{@schedule_error}</p>
           <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Предпросмотр")}</SaladUI.Button.button>
@@ -75,6 +75,7 @@
         </div>
         <.field :if={@data.kind == :group} id={@id <> "-capacity"} name="capacity" type="number" label={gettext("Вместимость")}
           value={@schedule_draft["capacity"] || session.capacity} min={max(1, session.capacity - details.remaining)} required />
+        <RitmicaWeb.SpaceField.field id={@id <> "-space"} name="space_id" value={@schedule_draft["space_id"] || session.space_id} spaces={@data.spaces} service_id={session.service_id} />
         <p :if={@schedule_error} id={@id <> "-schedule-error"} class="admin-error" role="alert"
           tabindex="-1" phx-mounted={Phoenix.LiveView.JS.focus()}>{@schedule_error}</p>
         <div :if={@schedule_preview} class="work-stack" aria-live="polite">
@@ -101,8 +102,6 @@
       <p :if={duration} class="work-hint">
         {gettext("%{minutes} мин", minutes: duration)}
       </p>
-      <.field id={@id <> "-room"} name="room" label={gettext("Зал / кабинет")} maxlength="160"
-        form={@id <> "-schedule-form"} value={@schedule_draft["room"] || session.room} />
       <form :if={GroupsLive.can_schedule?(@data.org, @data.kind) && !session.cancelled_at} id="session-public-booking-mode"
         class="work-stack" phx-submit="public-booking-mode" phx-target={@myself}>
         <.field name="mode" label={gettext("Доступность записи")} type="select"

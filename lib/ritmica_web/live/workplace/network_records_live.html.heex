@@ -77,7 +77,7 @@
               </tr></thead>
               <tbody role="rowgroup">
                 <tr role="row" :for={row <- @result.rows} id={"network-#{@kind}-#{row.id}"}>
-                  <td role="cell" class="network-register-branch"><RitmicaWeb.TableLinks.entity kind={:branch} org={@org} branch={row.branch_id} label={row.branch} /></td>
+                  <td role="cell" class="network-register-branch"><RitmicaWeb.TableLinks.entity kind={:branch} org={@org} branch={row.branch_id} label={row.branch} /><span :if={visit_rows?(@kind)}> · {row.space || gettext("Не указано")}</span></td>
                   <th scope="row" role="rowheader" class="network-register-customer"><RitmicaWeb.TableLinks.entity kind={:customer} org={@org} branch={row.customer_branch_id} id={row.customer_id} label={row.customer} params={customer_origin(assigns)} /></th>
                   <td role="cell" class="network-register-phone" :if={@kind == :customers}>{row.phone || "—"}</td>
                   <td role="cell" class="network-register-service" :if={visit_rows?(@kind)}><RitmicaWeb.TableLinks.entity kind={:service} org={@org} branch={row.branch_id} id={row.service_id} label={row.service || "—"} /></td>

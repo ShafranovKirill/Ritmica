@@ -16,7 +16,9 @@ defmodule Ritmica.Scheduling.GroupScheduleCopy do
           :capacity,
           :utc_offset,
           :duration,
-          :room
+          :source_session_id,
+          :space_ids_by_date,
+          :space_id
         ])
       )
 
@@ -117,7 +119,9 @@ defmodule Ritmica.Scheduling.GroupScheduleCopy do
             capacity: seats,
             session_start: start,
             session_end: if(duration, do: finish),
-            room: row[:room],
+            copy_key: "#{row[:source_session_id]}-#{Date.to_iso8601(date)}",
+            space_id:
+              Map.get(row[:space_ids_by_date] || %{}, Date.to_iso8601(date), row[:space_id]),
             starts_at: left,
             ends_at: right
           }

@@ -175,6 +175,7 @@ defmodule Ritmica.BookingsTest do
 
   test "trainer replacement preserves previous sessions and bookings, and rolls back on a later conflict" do
     s = studio()
+    Ritmica.SchedulingFixtures.shared_space!(s, 6)
     p = performer(s)
     new = performer(s, "Replacement")
     shift(s, p)
@@ -447,6 +448,7 @@ defmodule Ritmica.BookingsTest do
 
   test "journal, customer history and notes respect role, branch and organization" do
     s = studio()
+    Ritmica.SchedulingFixtures.shared_space!(s, 6)
     p = performer(s)
     other = performer(s, "Other")
     second = add_branch(s)

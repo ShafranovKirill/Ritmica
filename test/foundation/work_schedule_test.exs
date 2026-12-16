@@ -454,7 +454,22 @@ defmodule Ritmica.WorkScheduleTest do
     substitute = performer(%{s | service: group_service}, "Substitute")
     shift(s, substitute)
 
-    individual = selection(s, moment(s, ~T[10:00:00]), employee)
+    assert {:ok, [default_space]} =
+             Ritmica.Spaces.list_spaces(s.owner.id, s.org.id, s.branch.id)
+
+    assert {:ok, _} =
+             Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
+               address: "Тестовый адрес",
+               spaces: [%{id: default_space.id}, %{name: "Студия растяжки"}]
+             })
+
+    assert {:ok, [_, group_space]} =
+             Ritmica.Spaces.list_spaces(s.owner.id, s.org.id, s.branch.id)
+
+    individual =
+      s
+      |> selection(moment(s, ~T[10:00:00]), employee)
+      |> Map.put(:space_id, default_space.id)
 
     assert {:ok, [booking]} =
              Bookings.book(s.owner.id, s.org.id, "fact-visit", s.customer.id, [individual])
@@ -463,7 +478,11 @@ defmodule Ritmica.WorkScheduleTest do
              Scheduling.create_series(s.owner.id, s.org.id, s.branch.id, group_service.id, %{
                name: "Stretch",
                sessions: [
-                 %{performer_id: employee.id, starts_at: moment(s, ~T[10:30:00]), room: "A"}
+                 %{
+                   performer_id: employee.id,
+                   starts_at: moment(s, ~T[10:30:00]),
+                   space_id: group_space.id
+                 }
                ]
              })
 
@@ -480,10 +499,25 @@ defmodule Ritmica.WorkScheduleTest do
     assert has_element?(view, cell <> " [popover] li:nth-child(1)", "Pilates")
     assert has_element?(view, cell <> " [popover] li:nth-child(2)", "Group Stretch")
     assert has_element?(view, cell <> " [popover] li:nth-child(2)", "Занято 0 · Свободно 3")
-    assert has_element?(view, cell <> " [popover] li:nth-child(2)", "Зал A · #{s.branch.name}")
+
+    assert has_element?(
+             view,
+             cell <> " [popover] li:nth-child(2)",
+             "Студия растяжки · #{s.branch.name}"
+           )
+
     assert has_element?(view, ".work-schedule-person-total", "2 зап.")
     assert has_element?(view, ".work-schedule-person-total", "1 ч")
     refute render(view) =~ s.customer.name
+
+    {:ok, filtered, _} = live(conn, url <> "&space=#{group_space.id}")
+
+    assert has_element?(
+             filtered,
+             cell <> ~s( a[data-kind=booked][title="Group Stretch · Студия растяжки"])
+           )
+
+    refute has_element?(filtered, cell <> ~s( [data-kind=booked][title*="Pilates"]))
 
     href = fn selector, text ->
       view
@@ -568,7 +602,11 @@ defmodule Ritmica.WorkScheduleTest do
              Scheduling.create_series(s.owner.id, s.org.id, s.branch.id, group_service.id, %{
                name: "Past group",
                sessions: [
-                 %{performer_id: employee.id, starts_at: moment(s, ~T[10:30:00], past_day)}
+                 %{
+                   space_id: group_space.id,
+                   performer_id: employee.id,
+                   starts_at: moment(s, ~T[10:30:00], past_day)
+                 }
                ]
              })
 
@@ -580,6 +618,7 @@ defmodule Ritmica.WorkScheduleTest do
                  %{
                    performer_id: employee.id,
                    starts_at: moment(s, ~T[09:00:00], past_day),
+                   space_id: default_space.id,
                    capacity: 1
                  }
                ]

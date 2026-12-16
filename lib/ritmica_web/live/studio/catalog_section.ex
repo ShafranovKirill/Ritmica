@@ -24,6 +24,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
     with {:ok, categories} <- Catalog.list_categories(actor, org),
          {:ok, services} <- Catalog.list_services(actor, org, with_photos: true),
          {:ok, assignments} <- Assignments.list(actor, org, :service),
+         {:ok, spaces} <- Catalog.service_space_options(actor, org, :network),
          {:ok, staff} <- network_staff(actor, org, params) do
       catalog = filter(services, categories, params)
 
@@ -36,6 +37,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
        Map.merge(catalog, %{
          pass_types: pass_types(actor, org, nil, params),
          assignments: assignments,
+         spaces: spaces,
          staff: staff,
          filtered: filtered,
          location: location && location.id
@@ -87,18 +89,26 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
   end
 
   def load_branch(_, _, nil, params) do
-    {:ok, Map.merge(filter([], [], params), %{local_services: [], performers: [], offerings: []})}
+    {:ok,
+     Map.merge(filter([], [], params), %{
+       local_services: [],
+       performers: [],
+       offerings: [],
+       spaces: %{branches: [], options: %{}}
+     })}
   end
 
   def load_branch(actor, org, branch, params) do
     with {:ok, categories} <-
            Catalog.branch_categories(actor, org, branch.id, include_hidden: true),
          {:ok, services} <- Catalog.branch_service_definitions(actor, org, branch.id),
+         {:ok, spaces} <- Catalog.service_space_options(actor, org, branch.id),
          {:ok, performers} <- Catalog.branch_performers(actor, org, branch.id),
          {:ok, offerings} <- Catalog.list_offerings(actor, org, branch.id) do
       {:ok,
        Map.merge(filter(services, categories, params), %{
          pass_types: pass_types(actor, org, branch.id, params),
+         spaces: spaces,
          local_services: Enum.filter(services, &(&1.owner_branch_id == branch.id)),
          performers: performers,
          staff: ServiceEditor.staff_rows(branch, performers, offerings, id(params["service"])),
@@ -194,10 +204,9 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
   defp save_service(actor, org, previous, params, data) do
     attrs = ServiceEditor.attributes(params)
     branch_id = if data.action == :settings, do: data.branch.id
-
     rows = ServiceEditor.staff_params(params, data.staff)
 
-    result =
+    persist = fn ->
       Repo.transact(fn ->
         with {:ok, service} <- save_definition(actor, org, previous, attrs, data, rows),
              {:ok, _} <- Ritmica.Catalog.ServiceStaff.save(actor, org, branch_id, service, rows),
@@ -205,10 +214,34 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
           {:ok, service}
         end
       end)
+    end
+
+    result =
+      if data.action == :network_services do
+        targets = AssignmentEditor.selected_branches(attrs, data, previous)
+
+        Assignments.service_transaction(actor, org, previous && previous.id, targets, fn ->
+          maybe_service_receipt(actor, org, previous, attrs, persist)
+        end)
+      else
+        persist.()
+      end
 
     case result do
       {:error, {:assignment_review, preview}} -> {:review, preview}
       other -> other
+    end
+  end
+
+  defp maybe_service_receipt(actor, org, previous, attrs, persist) do
+    requested = Map.get(attrs, "space_ids", %{})
+    service_id = previous && previous.id
+
+    if attrs["category_id"] == "new" or
+         Assignments.service_spaces_changed?(org, service_id, requested) do
+      persist.()
+    else
+      Ritmica.Undo.run(actor, org, :service, service_id, persist)
     end
   end
 
@@ -230,7 +263,8 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
           staff_branches,
           attrs["revision"],
           attrs["confirmation"],
-          persist
+          persist,
+          Map.get(attrs, "space_ids", %{})
         )
 
       true ->
@@ -242,7 +276,8 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
             service.id,
             targets,
             Repo.revision(service),
-            nil
+            nil,
+            Map.get(attrs, "space_ids", %{})
           )
         end
     end
@@ -362,6 +397,32 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
 
   defp search(text) when is_binary(text), do: String.slice(text, 0, 160)
   defp search(_), do: ""
+
+  defp copy_path(data, params, service) do
+    path = StudioLive.dialog_path(data, params, "service", service.id)
+    path <> "&copy_service=1"
+  end
+
+  defp copy_data(data),
+    do: Map.update!(data, :staff, &Enum.map(&1, fn row -> %{row | offer: nil} end))
+
+  defp service_space_summary(%{org: %{mode: :master}}, _service), do: []
+
+  defp service_space_summary(data, service) do
+    branches =
+      if data.action == :network_services,
+        do: Map.get(data.assignments, service.id, []),
+        else: [data.branch.id]
+
+    for {branch_id, branch_name} <- data.spaces.branches, branch_id in branches do
+      names =
+        for space <- Map.get(data.spaces.options, branch_id, []),
+            ServiceEditor.space_applies?(space, service.id),
+            do: space.name
+
+      {branch_name, names}
+    end
+  end
 
   defp row_name(rows, id), do: Enum.find_value(rows, "—", &if(&1.id == id, do: &1.name))
   defp service(rows, id), do: Enum.find(rows, &(&1.id == id))

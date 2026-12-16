@@ -5,6 +5,7 @@ defmodule RitmicaWeb.GroupsLive.CopyEditor do
   alias Ritmica.Scheduling.{GroupScheduleCopy, Journal}
   alias RitmicaWeb.{AdminFields, GroupsLive}
   import GroupsLive.Workspace, only: [parse_day: 1]
+  import RitmicaWeb.AdminFields, only: [id: 1]
 
   @impl true
   def update(assigns, socket) do
@@ -14,6 +15,7 @@ defmodule RitmicaWeb.GroupsLive.CopyEditor do
      assign_new(socket, :draft, fn -> %{} end)
      |> assign_new(:dates, fn -> [] end)
      |> assign_new(:plan, fn -> nil end)
+     |> assign_new(:review_entries, fn -> [] end)
      |> assign_new(:error, fn -> nil end)
      |> assign_new(:key, &Ecto.UUID.generate/0)}
   end
@@ -41,6 +43,17 @@ defmodule RitmicaWeb.GroupsLive.CopyEditor do
           </SaladUI.Label.label>
         </fieldset>
         </div>
+        <RitmicaWeb.Disclosure.section :if={@review_entries != []} id="copy-space-review" open={true}>
+          <:title>{gettext("Пространства по датам")}</:title>
+          <div :for={entry <- @review_entries} class="admin-stack">
+            <p>{GroupsLive.Workspace.local(entry.item.session_start, @data.branch)}</p>
+            <RitmicaWeb.SpaceField.field id={"copy-space-#{entry.item.copy_key}"}
+              name={"spaces[#{entry.item.copy_key}][space_id]"}
+              spaces={@data.spaces} service_id={hd(entry.item.service_ids)}
+              value={get_in(@draft, ["spaces", entry.item.copy_key, "space_id"]) || entry.group_space || entry.item.space_id}
+              error={if @plan, do: conflict_text(entry.conflict)} />
+          </div>
+        </RitmicaWeb.Disclosure.section>
         <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Проверить даты")}</SaladUI.Button.button>
       </form>
       <p :if={@error} role="alert">{@error}</p>
@@ -48,7 +61,7 @@ defmodule RitmicaWeb.GroupsLive.CopyEditor do
         <p>{Enum.map_join(@plan.dates, ", ", &Calendar.strftime(&1, "%d.%m.%Y"))}</p>
         <p>{gettext("Занятий к созданию: %{count}. Конфликтов: %{conflicts}.", count: @plan.creations, conflicts: length(@plan.conflicts))}</p>
         <p>{gettext("Затронутых клиентских записей: %{count}", count: length(@plan.affected_bookings))}</p>
-        <ul :if={@plan.conflicts != []}><li :for={conflict <- @plan.conflicts}>{GroupsLive.Workspace.local(conflict.item.session_start, @data.branch)}</li></ul>
+        <ul :if={@plan.conflicts != []}><li :for={conflict <- @plan.conflicts}>{GroupsLive.Workspace.local(conflict.item.session_start, @data.branch)} · {conflict_text(conflict.conflict)}</li></ul>
         <SaladUI.Button.button :if={@plan.conflicts == []} class="work-button work-primary" phx-target={@myself} phx-click="confirm">{gettext("Создать копии")}</SaladUI.Button.button>
       </div>
     </AdminFields.create_dialog>
@@ -105,7 +118,9 @@ defmodule RitmicaWeb.GroupsLive.CopyEditor do
               service_id: session.service_id,
               capacity: session.capacity,
               duration: DateTime.diff(session.ends_at, session.starts_at, :second),
-              room: session.room
+              source_session_id: session.id,
+              space_ids_by_date: overrides(draft, session.id),
+              space_id: session.space_id
             }
           end
 
@@ -129,7 +144,8 @@ defmodule RitmicaWeb.GroupsLive.CopyEditor do
 
     case result do
       {:ok, plan} when action == :preview ->
-        {:noreply, assign(socket, draft: draft, plan: plan, error: nil)}
+        {:noreply,
+         assign(socket, draft: draft, plan: plan, review_entries: plan.entries, error: nil)}
 
       {:ok, _ids} ->
         {:noreply,
@@ -147,6 +163,21 @@ defmodule RitmicaWeb.GroupsLive.CopyEditor do
          )}
     end
   end
+
+  defp overrides(%{"spaces" => values}, session_id)
+       when is_map(values) and map_size(values) <= 104 do
+    prefix = "#{session_id}-"
+
+    for {key, %{"space_id" => value}} <- values, String.starts_with?(key, prefix), into: %{} do
+      {String.replace_prefix(key, prefix, ""), id(value)}
+    end
+  end
+
+  defp overrides(_, _), do: %{}
+
+  defp conflict_text(nil), do: nil
+  defp conflict_text({:space, reason}), do: reason
+  defp conflict_text(_), do: gettext("Проверьте график и пересечения у сотрудника.")
 
   defp selection(%{"selection" => "dates"}, dates), do: {:ok, dates, []}
 

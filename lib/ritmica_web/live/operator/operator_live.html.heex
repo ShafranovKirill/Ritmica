@@ -379,7 +379,7 @@
           <.link navigate={RitmicaWeb.JournalPaths.journal_path(@data.organization.id, @data.branch.id, %{})} class="work-button work-outline">{gettext("Открыть расписание филиала")}</.link>
         </SaladUI.Card.card>
       </section>
-      <RitmicaWeb.AdminFields.create_dialog :if={@data.tab == "new_branch"} id="operator-branch-dialog" title={gettext("Добавить филиал")}
+      <RitmicaWeb.AdminFields.create_dialog :if={@data.tab == "new_branch"} id="operator-branch-dialog" size={:large} title={gettext("Добавить филиал")}
         trigger="add-operator-branch" close_path={organization_tab(@data.organization.id, "branches", @params)}>
         <form id="operator-create-branch" class="admin-stack" phx-change="validate-branch" phx-submit="create-branch" novalidate>
           <RitmicaWeb.StudioLive.BranchSection.branch_fields branch={nil} context={%{token: @work_token, org: nil, purpose: "operator"}}

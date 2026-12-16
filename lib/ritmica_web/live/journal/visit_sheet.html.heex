@@ -23,6 +23,7 @@
       </p>
       <div :if={@drawer?} class="schedule-visit-summary">
         <span>{@visit.performer.name}</span>
+        <span>{@visit.room}</span>
         <SaladUI.Badge.badge class="work-badge" data-status={status}>{status_label(status)}</SaladUI.Badge.badge>
       </div>
     </div>

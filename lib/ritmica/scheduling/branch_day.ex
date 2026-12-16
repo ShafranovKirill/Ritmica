@@ -60,6 +60,10 @@ defmodule Ritmica.Scheduling.BranchDay do
         on: s.id == b.service_id and s.organization_id == b.organization_id,
         join: p in Performer,
         on: p.id == b.performer_id and p.organization_id == b.organization_id,
+        left_join: space in Ritmica.Spaces.Space,
+        on:
+          space.id == b.space_id and space.organization_id == b.organization_id and
+            space.branch_id == b.branch_id,
         where: b.status == :confirmed and b.attendance != :arrived,
         order_by: [asc: b.starts_at, asc: b.id],
         limit: @preview_size,
@@ -73,6 +77,7 @@ defmodule Ritmica.Scheduling.BranchDay do
           service: s.name,
           service_id: s.id,
           performer: p.name,
+          room: space.name,
           performer_id: p.id
         }
       )

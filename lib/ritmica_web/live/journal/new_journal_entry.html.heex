@@ -41,6 +41,21 @@
             </div>
             <% services = booking_services(assigns) %>
             <RitmicaWeb.ServicePicker.picker id="appointment" name="entry[service]" value={@form["service"]} query_name="entry[service_query]" query={@form["service_query"]} categories={@service_categories} items={services}/>
+            <p :if={inherited_space?(@initial, @form)} class="work-hint">{gettext("Пространство")} {@initial["room"]}</p>
+            <input :if={inherited_space?(@initial, @form)} type="hidden" name="entry[space_id]" value={@form["space_id"]} />
+            <RitmicaWeb.SpaceField.field
+              :if={!inherited_space?(@initial, @form)}
+              id="appointment-space"
+              name="entry[space_id]"
+              value={@form["space_id"]}
+              spaces={@spaces}
+              service_id={space_id(@form["service"])}
+              row={case space_row(@context, @form) do {:ok, row} -> row; _ -> nil end}
+              org_id={@context.organization.id}
+              exclude_reservations={List.wrap(@initial["reservation_id"])}
+              exclude_bookings={if @context.visit, do: [@context.visit.id], else: []}
+              error={if @error_field == "space_id", do: @error}
+            />
             <p :if={services == [] && !@context.visit && @context.journal_params["scope"] != "personal" && RitmicaWeb.GroupsLive.can_schedule?(@context.organization)}
               class="work-hint">{gettext("Нет услуг для персональной записи. Группу можно создать через «Действия» → «Групповое расписание».")}</p>
           </div>
@@ -56,6 +71,17 @@
             <RitmicaWeb.BookingSeriesFields.panel form={@form} templates={@templates}
               branch={@context.branch} start_day={series_start_day(@form)}
               shared_settings?={!Ritmica.Permissions.own_only?(@context.organization)} target={@myself}/>
+            <div :if={@panel == "series"} class="appointment-stack">
+              <% rows = series_spaces(@context, @form) %>
+              <p :if={rows != []} class="work-hint">{gettext("Доступных дат")} {Enum.count(rows, &is_nil(&1.error))} / {length(rows)}</p>
+              <div :for={row <- rows} class="journal-fields">
+                <% field = BookingSeries.space_field(@context.branch, row.starts_at) %>
+                <span>{format_local(row.starts_at, @context.branch, "%d.%m.%Y %H:%M")}</span>
+                <RitmicaWeb.AdminFields.field type="select" id={"appointment-" <> field} name={"entry[" <> field <> "]"}
+                  label={gettext("Пространство даты")} value={@form[field] || ""}
+                  options={repeat_space_options(@spaces, row.service_id)} error={row.error} />
+              </div>
+            </div>
           </div>
           <div hidden={@panel != "notifications"} class="appointment-stack">
             <div :if={!@consent} class="work-hint">
