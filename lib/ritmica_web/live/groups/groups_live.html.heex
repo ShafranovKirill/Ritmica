@@ -11,6 +11,10 @@
       organization={@data && @data.org}
       branch={@data && @data.branch}
       branches={if @data, do: @data.branches, else: []}
+      calendar_path={if @data && @data.page == :list, do: schedule_path(@data)}
+      calendar_patch={@data && @data.page == :list}
+      day={@data && @data.day}
+      week_start={if @data && @data.page == :list && !pro_schedule?(@data.org), do: @data.day}
       section={if @data && @data.kind == :personal, do: :personal_schedule, else: :groups}
     />
     <div class="work-workspace">
@@ -57,7 +61,7 @@
             module={RitmicaWeb.GroupsLive.ScheduleEditor}
             id={"groups-schedule-#{@data.org.id}-#{@data.branch.id}-#{@params["schedule"]}-#{source_id}"}
             actor={@actor} work_token={@work_token} org={@data.org} branch={@data.branch}
-            day={if schedule_source, do: @data.today, else: parse_day(@params["day"]) || @data.today}
+            day={if schedule_source, do: @data.today, else: Enum.max([@data.day, @data.today], Date)}
             params={@params} action={@params["schedule"]} source={schedule_source} kind={@data.kind}
             close_path={schedule_path(@data, %{"day" => @data.day})} />
           <RitmicaWeb.Disclosure.section :if={@data.kind == :personal && @params["schedule"] == "edit" && !compact_edit?} class="schedule-editor-dates"

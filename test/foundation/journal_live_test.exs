@@ -11,6 +11,28 @@ defmodule Ritmica.JournalLiveTest do
 
   setup do: capture_workplace_mail()
 
+  test "the date picker offers Today only outside the displayed day or week" do
+    s = studio("journal-today-navigation")
+    trainer = performer(s)
+    shift(s, trainer)
+    conn = staff_conn(s.owner, "today-navigation@example.test")
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
+    today = DateTime.now!(s.branch.time_zone) |> DateTime.to_date()
+
+    for {query, label} <- [
+          {"view=day", "Следующий день"},
+          {"view=week&staff=#{trainer.id}", "Следующая неделя"}
+        ] do
+      {:ok, view, _} = live(conn, path <> "?day=#{today}&#{query}")
+      refute has_element?(view, "[data-journal-today]")
+      render_click(element(view, ".schedule-date-picker [aria-label='#{label}']"))
+      assert has_element?(view, "[data-journal-today]", "Сегодня")
+      render_click(element(view, "[data-journal-today]"))
+      assert has_element?(view, "#journal-date-calendar ritmica-calendar[data-day='#{today}']")
+      refute has_element?(view, "[data-journal-today]")
+    end
+  end
+
   test "branch switches keep the local day and mode but drop branch filters" do
     s = studio("journal-branch-context")
     shift(s, performer(s))

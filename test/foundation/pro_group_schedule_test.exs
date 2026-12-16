@@ -116,6 +116,40 @@ defmodule Ritmica.ProGroupScheduleTest do
     assert has_element?(list, "td", "Большой зал")
     assert has_element?(list, "td", "11:00–11:45")
     assert has_element?(list, "td", p.name)
+
+    assert has_element?(
+             list,
+             "#sidebar-journal-calendar[data-navigation=patch][data-journal='#{base}/groups'][data-day='#{s.day}']"
+           )
+
+    assert has_element?(list, "#journal-date-calendar ritmica-calendar[data-day='#{s.day}']")
+
+    list
+    |> form("#group-schedule-filters form", %{"trainer_id" => to_string(p.id)})
+    |> render_submit()
+
+    assert has_element?(list, ".group-filter-summary", p.name)
+    render_click(element(list, ".journal-days [aria-label='Следующий день']"))
+    assert_patch(list, base <> "/groups?day=#{Date.add(s.day, 1)}")
+    refute has_element?(list, "#group-schedule-list")
+    assert has_element?(list, ".group-filter-summary", p.name)
+
+    render_click(element(list, ".journal-days [aria-label='Предыдущий день']"))
+    assert_patch(list, base <> "/groups?day=#{s.day}")
+    assert has_element?(list, "#group-schedule-list")
+    today = DateTime.now!(s.branch.time_zone) |> DateTime.to_date()
+    render_click(element(list, ".journal-days a", "Сегодня"))
+    assert_patch(list, base <> "/groups?day=#{today}")
+    refute has_element?(list, "[data-journal-today]")
+
+    {:ok, default_list, _} = live(conn, base <> "/groups")
+
+    assert has_element?(
+             default_list,
+             "#journal-date-calendar ritmica-calendar[data-day='#{today}']"
+           )
+
+    refute has_element?(default_list, ".journal-days", "Все даты")
   end
 
   test "multiple occurrences and selected customers are created atomically in the studio schema",
@@ -181,6 +215,15 @@ defmodule Ritmica.ProGroupScheduleTest do
 
     assert matched.series.id == id
     assert matched.count == 2
+
+    assert {:ok, []} =
+             Groups.schedules(s.owner.id, s.org.id, s.branch.id, %{day: s.day, space_id: other.id})
+
+    assert {:ok, [%{count: 2}]} =
+             Groups.schedules(s.owner.id, s.org.id, s.branch.id, %{day: second, trainer_id: p.id})
+
+    assert {:ok, []} =
+             Groups.schedules(s.owner.id, s.org.id, s.branch.id, %{day: second, trainer_id: -1})
 
     assert {:ok, []} =
              Groups.schedules(s.owner.id, s.org.id, s.branch.id, %{customer: "missing"})
@@ -255,11 +298,11 @@ defmodule Ritmica.ProGroupScheduleTest do
 
     refute has_element?(view, "#group-week-review")
     refute has_element?(view, "#group-schedule-list-sort")
-    assert has_element?(view, "#group-schedule-filters input[name=trainer]")
+    assert has_element?(view, "#group-filter-trainer [role=combobox]")
     assert has_element?(view, "#group-schedule-filters input[name=customer]")
     assert has_element?(view, "#group-history-#{id}[href*='subject_type=class_series']")
     assert has_element?(view, "td", "Movement")
-    assert has_element?(view, ".group-list-filters #group-filter-trigger", "Фильтры")
+    assert has_element?(view, ".group-list-filters #group-filter-trigger + .journal-days")
     assert has_element?(view, ".group-list-filters > #group-create", "Добавить расписание")
     refute has_element?(view, ".admin-page-heading #group-create")
 

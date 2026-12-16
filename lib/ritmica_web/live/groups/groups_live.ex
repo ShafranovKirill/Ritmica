@@ -346,7 +346,7 @@ defmodule RitmicaWeb.GroupsLive do
         params: params,
         schedule_filters:
           if(previous_branch && previous_branch != id(params["branch"]),
-            do: Map.delete(socket.assigns.schedule_filters, :space_id),
+            do: Map.drop(socket.assigns.schedule_filters, [:space_id, :trainer_id]),
             else: socket.assigns.schedule_filters
           ),
         notice: socket.assigns.next_notice,
@@ -530,20 +530,17 @@ defmodule RitmicaWeb.GroupsLive do
   end
 
   defp command("schedule-filter", params, %{assigns: %{data: %{page: :list}}} = socket) do
-    filters =
-      for field <- [:trainer, :customer],
-          raw = params[to_string(field)],
-          is_binary(raw),
-          value = raw |> String.trim() |> String.slice(0, 100),
-          value != "",
-          into: %{},
-          do: {field, value}
+    customer =
+      if is_binary(params["customer"]),
+        do: params["customer"] |> String.trim() |> String.slice(0, 100)
 
     filters =
-      case id(params["space_id"]) do
-        nil -> filters
-        space_id -> Map.put(filters, :space_id, space_id)
-      end
+      %{
+        customer: customer,
+        space_id: id(params["space_id"]),
+        trainer_id: id(params["trainer_id"])
+      }
+      |> Map.reject(fn {_, value} -> value in [nil, ""] end)
 
     socket |> assign(schedule_filters: filters) |> refresh()
   end

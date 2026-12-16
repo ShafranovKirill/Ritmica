@@ -35,7 +35,7 @@
           <strong>{week_label(row.weekdays)}</strong>
           <span :if={match?([_], row.times)}>{List.first(row.times)}</span>
         </div>
-        <.personal_period first={row.first} last={row.last} branch={@data.branch} />
+        <.schedule_period first={row.first} last={row.last} branch={@data.branch} />
         <small class="work-hint">{gettext("Осталось %{remaining} из %{total}", remaining: row.upcoming, total: row.count)}</small>
       </div>
       <div :if={GroupsLive.can_schedule?(@data.org, :personal)} class="personal-schedule-actions">

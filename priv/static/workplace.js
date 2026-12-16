@@ -117,15 +117,16 @@ if (csrf) {
             const panel = this.el.querySelector("#schedule-filter-panel");
             const search = this.el.querySelector("#schedule-search");
             const width = this.el.clientWidth;
-            const compact = width < (search ? 1040 : 840);
+            const threshold = panel.querySelector(".schedule-activity-controls") ? 1080 : 1040;
+            const compact = width < (search ? threshold : 840);
             this.el.toggleAttribute("data-compact", compact);
-            if (search) {
-              search.placeholder = width <= 360 ? search.dataset.searchShortPlaceholder : search.dataset.searchPlaceholder;
-            }
             if (compact && !panel.hasAttribute("popover")) panel.setAttribute("popover", "auto");
             if (!compact && panel.hasAttribute("popover")) {
               if (panel.matches(":popover-open")) panel.hidePopover();
               panel.removeAttribute("popover");
+            }
+            if (search) {
+              search.placeholder = search.clientWidth < 195 ? search.dataset.searchShortPlaceholder : search.dataset.searchPlaceholder;
             }
           };
           this.panel = this.el.querySelector("#schedule-filter-panel");
@@ -144,6 +145,8 @@ if (csrf) {
           this.staffList.addEventListener("toggle", this.onToggle);
           this.resize = new ResizeObserver(this.adapt);
           this.resize.observe(this.el);
+          const search = this.el.querySelector("#schedule-search");
+          if (search) this.resize.observe(search);
           this.adapt();
         },
         updated() { this.adapt(); },

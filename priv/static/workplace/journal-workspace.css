@@ -42,11 +42,7 @@
 .journal-control::-webkit-details-marker { display:none; }
 .journal-control:hover, .work-account-menu :is(.work-segments button, [data-work-signout] button):hover, .journal-pop[open] > .journal-control,
 .journal-control:has(+ .journal-action-menu:popover-open) { background:var(--hover); }
-.journal-days,.journal-arrows,.journal-topline-end { display:flex; align-items:center; gap:5px; }
-.journal-arrows { gap:0; }
-.journal-arrows .journal-control { font-size:1.15rem; font-weight:400; }
-.journal-arrows > :first-child { border-radius:8px 0 0 8px; }
-.journal-arrows > :last-child { border-left:0; border-radius:0 8px 8px 0; }
+.journal-days,.journal-topline-end { display:flex; align-items:center; gap:5px; }
 .journal-icon-control { width:32px; padding:0; }
 .journal-pop { position:relative; }
 .journal-pop-panel {
@@ -195,7 +191,7 @@ button.journal-staff-heading:is(:hover,:focus-visible) { background:var(--hover)
   .journal-topline, .work-workspace > .admin-page-heading { min-height:45px; padding:5px 4px; }
   .journal-topline { flex-wrap:wrap; gap:4px 2px; }
   #work-journal { --journal-inset:8px; --journal-calendar-height:calc(100dvh - 47px - var(--journal-inset)); }
-  .journal-days,.journal-topline-end { flex-wrap:wrap; gap:2px; min-width:0; }
+  .journal-topline-end { flex-wrap:wrap; gap:2px; min-width:0; }
   .journal-control, .work-account-menu :is(.work-segments button, [data-work-signout] button) { min-height:30px; padding:3px 5px; font-size:.74rem; }
   .journal-icon-control { width:27px; padding:0; }
   .journal-date { min-width:0; }
@@ -356,7 +352,8 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
   .journal-topline {--schedule-control-size:32px; --schedule-control-padding:7px}
   .journal-topline .journal-staff-picker .journal-staff > .journal-control {width:var(--schedule-control-size); padding:0}
   .journal-modes {margin-inline-end:auto}
-  .journal-topline :is(.journal-days,.journal-date,.journal-staff) {order:2}
+  .journal-topline :is(.journal-days,.journal-staff) {order:2}
+  .journal-topline .journal-days { --schedule-control-padding: 4px; }
   .journal-topline .journal-topline-end {display:contents}
   .journal-topline .journal-header-icons {margin-inline-start:auto}
   .journal-topline :is(.window-create,#journal-new-booking) {order:2; margin-inline-start:auto}
@@ -436,6 +433,24 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 }
 .journal-service-trigger .journal-service-name {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 
+.schedule-date-picker {
+  display:flex;
+  align-items:center;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:calc(var(--schedule-control-size) * .28);
+}
+.journal-days .schedule-date-picker .journal-control {
+  height:calc(var(--schedule-control-size) - 2px);
+  min-height:0;
+  border:0;
+  box-shadow:none;
+  border-radius:calc(var(--schedule-control-size) * .28 - 1px);
+}
+.journal-days .schedule-date-picker .journal-icon-control { width:var(--schedule-control-size); }
+.schedule-date-picker .journal-icon-control:first-child svg { transform:rotate(90deg); }
+.schedule-date-picker .journal-icon-control:last-child svg { transform:rotate(-90deg); }
+.journal-days .journal-control:focus-visible { outline:2px solid var(--focus); outline-offset:1px; }
 #journal-date-trigger {anchor-name:--journal-date}
 #journal-date-calendar {position-anchor:--journal-date; --journal-action-menu-width:18rem; padding:.75rem}
 
@@ -443,7 +458,6 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 
 .journal-personal-title { font-size: .96rem; font-weight: 650; margin: 0 .45rem; }
 
-.journal-space-tools { display:flex; gap:6px; align-items:center; flex-wrap:wrap; min-width:0 }
 .journal-settings { --journal-preference-width:22rem }
 .journal-settings .journal-grouping { grid-auto-columns:1fr; white-space:normal }
 .journal-settings .journal-grouping > a { padding-inline:4px; white-space:normal }
@@ -468,9 +482,7 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 #journal-space-filter .journal-preference-statuses span { min-width:0; overflow-wrap:anywhere }
 #journal-space-filter .work-button { margin-top:6px }
 .journal-mobile-space { display:none }
-.journal-topline:has(.journal-space-tools) { flex-wrap:wrap }
 @media(max-width:660px) {
-  .journal-space-tools { order:2 }
   .journal-mobile-space { display:block; min-width:0; flex:1 }
   .journal-mobile-space > * { max-width:100% }
 }

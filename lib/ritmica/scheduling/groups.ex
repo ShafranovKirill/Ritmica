@@ -122,6 +122,32 @@ defmodule Ritmica.Scheduling.Groups do
 
   defp filter_week_space(query, _), do: query
 
+  def schedule_trainers(actor, org, branch_id, kind) do
+    series_access(actor, org, kind, :read, fn member ->
+      with :ok <- manager(member),
+           {:ok, branch} <- series_branch(member, org, branch_id, kind) do
+        ids =
+          from(s in Session,
+            join: series in Series,
+            on: series.id == s.series_id,
+            where:
+              series.organization_id == ^org and series.branch_id == ^branch.id and
+                series.kind == ^kind,
+            select: s.performer_id
+          )
+
+        {:ok,
+         Repo.all(
+           from(p in Performer,
+             where: p.organization_id == ^org and p.id in subquery(ids),
+             order_by: [p.name, p.id],
+             select: %{id: p.id, name: p.name, thumbnail_data: p.thumbnail_data}
+           )
+         )}
+      end
+    end)
+  end
+
   def schedules(actor, org, branch_id, filters \\ %{}, kind \\ :group) do
     series_access(actor, org, kind, :read, fn member ->
       with :ok <- manager(member),
@@ -172,7 +198,7 @@ defmodule Ritmica.Scheduling.Groups do
                   )
               }
             )
-            |> filter_schedules(filters, member)
+            |> filter_schedules(filters || %{}, member, branch)
           )
 
         {:ok, if(kind == :personal, do: personal_summary(rows, member, branch), else: rows)}
@@ -180,12 +206,28 @@ defmodule Ritmica.Scheduling.Groups do
     end)
   end
 
-  defp filter_schedules(query, filters, member) do
-    query
-    |> filter_trainer(filter_term(filters, :trainer))
-    |> filter_space(Map.get(filters || %{}, :space_id))
-    |> filter_guest(filter_term(filters, :customer), member)
+  # Match all criteria on one occurrence, keeping the complete series for the summary.
+  defp filter_schedules(query, filters, member, branch) do
+    if map_size(filters) == 0 do
+      query
+    else
+      matches =
+        from(s in Session, where: s.series_id == parent_as(:series).id)
+        |> filter_day(filters[:day], branch)
+        |> filter_trainer(filters[:trainer_id], filter_term(filters, :trainer))
+        |> filter_space(filters[:space_id])
+        |> filter_guest(filter_term(filters, :customer), member)
+
+      where(query, [], exists(subquery(matches)))
+    end
   end
+
+  defp filter_day(query, %Date{} = day, branch) do
+    {left, right} = Calendar.bounds(day, branch)
+    where(query, [s], s.starts_at >= ^left and s.starts_at < ^right and is_nil(s.cancelled_at))
+  end
+
+  defp filter_day(query, _, _), do: query
 
   defp filter_term(filters, field) when is_map(filters) do
     case Map.get(filters, field) do
@@ -196,27 +238,21 @@ defmodule Ritmica.Scheduling.Groups do
 
   defp filter_term(_, _), do: ""
 
-  defp filter_trainer(query, ""), do: query
+  defp filter_trainer(query, id, _) when is_integer(id),
+    do: where(query, [s], s.performer_id == ^id)
 
-  defp filter_trainer(query, search) do
-    staff =
-      from(s in Session,
-        join: trainer in Performer,
-        on: trainer.id == s.performer_id,
-        where:
-          s.series_id == parent_as(:series).id and
-            fragment("strpos(lower(?), lower(?)) > 0", trainer.name, ^search)
-      )
+  defp filter_trainer(query, _, ""), do: query
 
-    where(query, [], exists(subquery(staff)))
+  defp filter_trainer(query, _, search) do
+    from(s in query,
+      join: trainer in Performer,
+      on: trainer.id == s.performer_id,
+      where: fragment("strpos(lower(?), lower(?)) > 0", trainer.name, ^search)
+    )
   end
 
-  defp filter_space(query, space_id) when is_integer(space_id) do
-    matching =
-      from(s in Session, where: s.series_id == parent_as(:series).id and s.space_id == ^space_id)
-
-    where(query, [], exists(subquery(matching)))
-  end
+  defp filter_space(query, space_id) when is_integer(space_id),
+    do: where(query, [s], s.space_id == ^space_id)
 
   defp filter_space(query, _), do: query
 
@@ -238,19 +274,16 @@ defmodule Ritmica.Scheduling.Groups do
 
       contacts? = Access.contacts?(member)
 
-      guests =
-        from(s in Session,
-          join: b in Booking,
-          on: b.session_id == s.id,
-          join: c in Customer,
-          on: c.id == b.customer_id,
-          where:
-            s.series_id == parent_as(:series).id and c.branch_id == parent_as(:series).branch_id and
-              (fragment("strpos(lower(?), lower(?)) > 0", c.name, ^search) or
-                 (^contacts? and ^phone != "" and fragment("strpos(?, ?) > 0", c.phone, ^phone)))
-        )
-
-      where(query, [], exists(subquery(guests)))
+      from(s in query,
+        join: b in Booking,
+        on: b.session_id == s.id,
+        join: c in Customer,
+        on: c.id == b.customer_id,
+        where:
+          c.branch_id == parent_as(:series).branch_id and
+            (fragment("strpos(lower(?), lower(?)) > 0", c.name, ^search) or
+               (^contacts? and ^phone != "" and fragment("strpos(?, ?) > 0", c.phone, ^phone)))
+      )
     else
       where(query, [], false)
     end

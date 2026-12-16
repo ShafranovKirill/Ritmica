@@ -103,8 +103,8 @@ defmodule Ritmica.ProPersonalScheduleTest do
     conn = staff_conn(s.owner, "personal-schedule-workspace@example.test")
     {:ok, personal, _} = live(conn, base <> "/personal-schedule?day=#{s.day}")
 
-    assert has_element?(personal, ".group-list-filters #group-filter-trigger", "Фильтры")
-    assert has_element?(personal, ".group-list-filters > #group-create.personal-schedule-create")
+    assert has_element?(personal, ".group-list-filters #group-filter-trigger + .journal-days")
+    assert has_element?(personal, ".group-list-filters > #group-create.schedule-create")
     refute has_element?(personal, ".admin-page-heading #group-create")
     render_click(element(personal, "#group-create"))
     assert assert_patch(personal) =~ "schedule=1"
@@ -992,7 +992,10 @@ defmodule Ritmica.ProPersonalScheduleTest do
              )
 
     {:ok, reader, _} =
-      live(staff_conn(admin, "personal-card-reader@example.test"), base <> "/personal-schedule")
+      live(
+        staff_conn(admin, "personal-card-reader@example.test"),
+        base <> "/personal-schedule?day=#{s.day}"
+      )
 
     refute has_element?(reader, "#personal-edit-#{id}")
     render_click(element(reader, "#personal-dates-#{id}"))

@@ -1032,11 +1032,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
                   <SaladUI.Button.button type="button" id="schedule-filter-toggle" variant="outline"
                     class={["work-button work-outline schedule-filter-toggle", active_filters?(@data) && "has-filters"]}
                     aria-label={gettext("Фильтры")} aria-controls="schedule-filter-panel" {%{popovertarget: "schedule-filter-panel"}}>
-                    <svg :if={@data.pro?} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M3 4h18l-7 8v6l-4 2v-8z" />
-                    </svg>
-                    <svg :if={!@data.pro?} width="18" height="18" aria-hidden="true"><use href="/work-assets/vendor/lucide.svg#settings-2" /></svg>
+                    <RitmicaWeb.JournalComponents.journal_icon name="settings-2" />
                     <span :if={@data.pro?}>{gettext("Фильтры")}</span>
                   </SaladUI.Button.button>
                   <div id="schedule-filter-panel" class="schedule-filter-panel" phx-mounted={Phoenix.LiveView.JS.ignore_attributes("popover")}>
@@ -1082,13 +1078,25 @@ defmodule RitmicaWeb.WorkScheduleLive do
                   </div>
                 </RitmicaWeb.FilterBar.form>
                 <div id="schedule-period" class="work-schedule-toolbar">
-                  <.period_switch :if={@data.pro?} data={@data} />
-                  <.link :if={@data.pro?} patch={path(@data, selected_query(@data, @data.today))}
-                    class="work-button work-outline schedule-today">{gettext("Сегодня")}</.link>
-                  <.link patch={period_path(@data, -1)} class="schedule-period-arrow" aria-label={if(@data.view == "week", do: gettext("Предыдущая неделя"), else: gettext("Предыдущий месяц"))}>‹</.link>
-                  <span class="schedule-period-label" aria-live="polite"><span class="schedule-period-full">{hd(@data.periods).label}</span><span :if={@data.view == "week"} class="schedule-week-short">{Elixir.Calendar.strftime(hd(@data.days), "%d.%m")}–{Elixir.Calendar.strftime(List.last(@data.days), "%d.%m")}</span></span>
-                  <.link patch={period_path(@data, 1)} class="schedule-period-arrow" aria-label={if(@data.view == "week", do: gettext("Следующая неделя"), else: gettext("Следующий месяц"))}>›</.link>
-                  <.period_switch :if={!@data.pro?} data={@data} />
+                  <.period_switch data={@data} />
+                  <nav class="journal-days" aria-label={gettext("Выбор периода")}>
+                    <.link :if={@data.today not in @data.days} patch={path(@data, selected_query(@data, @data.today))}
+                      class="work-button work-outline schedule-today">{gettext("Сегодня")}</.link>
+                    <div class="schedule-date-picker">
+                      <.link patch={period_path(@data, -1)} class="journal-control journal-icon-control"
+                        aria-label={if(@data.view == "week", do: gettext("Предыдущая неделя"), else: gettext("Предыдущий месяц"))}>
+                        <RitmicaWeb.JournalComponents.journal_icon name="chevron-down" />
+                      </.link>
+                      <span class="schedule-period-label" aria-live="polite">
+                        <span class="schedule-period-full">{hd(@data.periods).label}</span>
+                        <span :if={@data.view == "week"} class="schedule-week-short">{Elixir.Calendar.strftime(hd(@data.days), "%d.%m")}–{Elixir.Calendar.strftime(List.last(@data.days), "%d.%m")}</span>
+                      </span>
+                      <.link patch={period_path(@data, 1)} class="journal-control journal-icon-control"
+                        aria-label={if(@data.view == "week", do: gettext("Следующая неделя"), else: gettext("Следующий месяц"))}>
+                        <RitmicaWeb.JournalComponents.journal_icon name="chevron-down" />
+                      </.link>
+                    </div>
+                  </nav>
                 </div>
               </div>
               <.schedule_legend :if={@data.pro?} mode={@data.mode} />

@@ -3,13 +3,23 @@ defmodule RitmicaWeb.GroupsLive.WeeklyList do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
   import RitmicaWeb.AdminFields, only: [field: 1]
-  import RitmicaWeb.GroupsLive.Workspace, only: [local: 2, local: 3]
+  import RitmicaWeb.GroupsLive.Workspace, only: [local: 2]
 
+  alias Phoenix.LiveView.JS
   alias RitmicaWeb.GroupsLive
 
   embed_templates("weekly_list.html")
   embed_templates("schedules.html")
   embed_templates("personal_cards.html")
+
+  defp filter_summary(data, filters) do
+    trainer = Enum.find(data.trainers, &(&1.id == filters[:trainer_id]))
+    space = Enum.find(data.spaces, &(&1.id == filters[:space_id]))
+
+    [trainer && trainer.name, space && space.name, filters[:customer]]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join(" · ")
+  end
 
   defp summarize(entries) do
     case entries do
@@ -29,7 +39,7 @@ defmodule RitmicaWeb.GroupsLive.WeeklyList do
   attr(:last, :any, required: true)
   attr(:branch, :map, required: true)
 
-  defp personal_period(assigns) do
+  defp schedule_period(assigns) do
     first = DateTime.to_date(DateTime.shift_zone!(assigns.first, assigns.branch.time_zone))
     last = DateTime.to_date(DateTime.shift_zone!(assigns.last, assigns.branch.time_zone))
     assigns = assign(assigns, first_date: first, last_date: last)

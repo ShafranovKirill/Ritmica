@@ -33,6 +33,47 @@ defmodule RitmicaWeb.JournalComponents do
       gettext("воскресенье")
     ]
 
+  attr(:day, Date, required: true)
+  attr(:today, Date, required: true)
+  attr(:view, :string, required: true)
+  attr(:path, :any, required: true)
+  attr(:performer, :boolean, default: false)
+
+  def date_navigation(assigns) do
+    step = period_size(assigns.view)
+    assigns = assign(assigns, :step, step)
+
+    ~H"""
+    <nav class="journal-days" aria-label={gettext("Выбор периода")}>
+      <div class="schedule-date-picker">
+        <.link class="journal-control journal-icon-control"
+          aria-label={cond do
+            @performer -> gettext("Вчера")
+            @view == "week" -> gettext("Предыдущая неделя")
+            true -> gettext("Предыдущий день")
+          end}
+          patch={@path.(Date.add(@day, -@step))}>
+          <.journal_icon name="chevron-down" />
+        </.link>
+        <.date_filter path={@path.(@day)} day={@day} view={@view} />
+        <.link class="journal-control journal-icon-control"
+          aria-label={cond do
+            @performer -> gettext("Завтра")
+            @view == "week" -> gettext("Следующая неделя")
+            true -> gettext("Следующий день")
+          end}
+          patch={@path.(Date.add(@day, @step))}>
+          <.journal_icon name="chevron-down" />
+        </.link>
+      </div>
+      <.link :if={period_start(@view, @day) != period_start(@view, @today)}
+        data-journal-today="true" class="journal-control" patch={@path.(@today)}>
+        {gettext("Сегодня")}
+      </.link>
+    </nav>
+    """
+  end
+
   attr(:path, :string, required: true)
   attr(:day, :any, required: true)
   attr(:view, :string, required: true)

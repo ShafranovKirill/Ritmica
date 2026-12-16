@@ -87,7 +87,6 @@ defmodule RitmicaWeb.JournalHeader do
   attr(:view, :string, required: true)
   attr(:performers, :list, required: true)
   attr(:selected_staff, :list, required: true)
-  attr(:windows_mode, :boolean, required: true)
   attr(:today, Date, required: true)
 
   def navigation(assigns) do
@@ -99,41 +98,8 @@ defmodule RitmicaWeb.JournalHeader do
     >
       {if @personal_scope, do: gettext("Персональные записи"), else: gettext("Расписание")}
     </h1>
-    <nav class="journal-days" aria-label={gettext("Выбор периода")}>
-      <span class="journal-arrows">
-        <.link
-          class="journal-control journal-icon-control"
-          aria-label={
-            if @organization.role == :performer, do: gettext("Вчера"), else: gettext("Предыдущий период")
-          }
-          patch={
-            journal_path(
-              @organization.id,
-              @branch.id,
-              Map.put(@query, "day", Date.add(@day, -period_size(@view)))
-            )
-          }
-        >
-          ‹
-        </.link>
-        <.link
-          class="journal-control journal-icon-control"
-          aria-label={
-            if @organization.role == :performer, do: gettext("Завтра"), else: gettext("Следующий период")
-          }
-          patch={
-            journal_path(
-              @organization.id,
-              @branch.id,
-              Map.put(@query, "day", Date.add(@day, period_size(@view)))
-            )
-          }
-        >
-          ›
-        </.link>
-      </span>
-    </nav>
-    <.date_filter path={journal_path(@organization.id, @branch.id, @query)} day={@day} view={@view} />
+    <.date_navigation day={@day} today={@today} view={@view} performer={@organization.role == :performer}
+      path={fn day -> journal_path(@organization.id, @branch.id, Map.put(@query, "day", day)) end} />
     <.staff_filter
       :if={@performers != [] && !Ritmica.Permissions.own_only?(@organization)}
       performers={@performers}
@@ -142,15 +108,6 @@ defmodule RitmicaWeb.JournalHeader do
       branch_id={@branch.id}
       params={@query}
     />
-    <div :if={!@windows_mode && @organization.role in [:owner, :admin]} class="journal-space-tools">
-      <.link
-        data-journal-today="true"
-        class="journal-control"
-        patch={journal_path(@organization.id, @branch.id, Map.put(@query, "day", @today))}
-      >
-        {gettext("Сегодня")}
-      </.link>
-    </div>
     """
   end
 

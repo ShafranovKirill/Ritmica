@@ -171,8 +171,16 @@ defmodule Ritmica.WorkScheduleTest do
 
     assert has_element?(
              view,
-             ".schedule-controls-plan #schedule-period .schedule-view + .schedule-today"
+             ".schedule-controls-plan #schedule-period .schedule-view + .journal-days .schedule-date-picker"
            )
+
+    today = Ritmica.Scheduling.Calendar.local_date(DateTime.utc_now(), s.branch)
+    render_patch(view, "#{base}?date=#{today}")
+    refute has_element?(view, ".schedule-today")
+    render_click(element(view, "#schedule-period [aria-label='Следующий месяц']"))
+    render_click(element(view, ".schedule-today"))
+    assert has_element?(view, "th[aria-current=date]", to_string(today.day))
+    refute has_element?(view, ".schedule-today")
 
     refute has_element?(view, "thead tr:nth-child(2) th small")
     refute has_element?(view, "#schedule-filter-specialization")

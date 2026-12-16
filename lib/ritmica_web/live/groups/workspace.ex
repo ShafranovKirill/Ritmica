@@ -158,12 +158,22 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
 
   defp load_list(actor, %{org: org, branch: branch} = data, params, group_series) do
     if GroupsLive.pro_schedule?(org) do
-      with {:ok, schedules} <-
-             Groups.schedules(actor, org.id, branch.id, params["schedule_filters"], data.kind) do
+      day = parse_day(params["day"]) || data.today
+      filters = Map.put(params["schedule_filters"] || %{}, :day, day)
+
+      with {:ok, schedules} <- Groups.schedules(actor, org.id, branch.id, filters, data.kind),
+           {:ok, trainers} <- Groups.schedule_trainers(actor, org.id, branch.id, data.kind) do
         source =
           if is_nil(group_series), do: schedule_source(actor, org, branch, params, data.kind)
 
-        {:ok, Map.merge(data, %{page: :list, schedules: schedules, schedule_source: source})}
+        {:ok,
+         Map.merge(data, %{
+           page: :list,
+           day: day,
+           trainers: trainers,
+           schedules: schedules,
+           schedule_source: source
+         })}
       end
     else
       space_id = (params["schedule_filters"] || %{})[:space_id]
