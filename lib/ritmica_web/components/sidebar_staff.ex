@@ -119,6 +119,11 @@ defmodule RitmicaWeb.SidebarStaff do
       role="group" aria-label={gettext("График: ") <> @person.name}>
       <SaladUI.Menu.menu_group class="journal-action-group">
         <.action id={@id} person={@person} day={@day} target={@target} action="edit" label={gettext("Изменить рабочее время")} icon="clock" />
+        <SaladUI.Button.button :if={@closure_path} type="button" variant="outline" class="journal-action"
+          id={@id <> "-closure"} {%{popovertarget: @id <> "-menu", popovertargetaction: "hide"}}
+          phx-click={Phoenix.LiveView.JS.patch(@closure_path)}>
+          <.icon name="minus" /> <span>{gettext("Техническое закрытие")}</span>
+        </SaladUI.Button.button>
         <.action id={@id} person={@person} day={@day} target={@target} action="cancel" label={gettext("Отменить рабочий день")} icon="x" />
       </SaladUI.Menu.menu_group>
       <SaladUI.Menu.menu_separator class="journal-action-separator" />

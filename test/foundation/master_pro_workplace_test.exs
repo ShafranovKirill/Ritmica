@@ -80,7 +80,14 @@ defmodule Ritmica.MasterProWorkplaceTest do
 
     {:ok, view, _} = live(conn, path)
     refute has_element?(view, ".journal-mode")
-    assert has_element?(view, "[aria-controls=window-service-filter]", "Свободное время")
+
+    assert has_element?(
+             view,
+             ".journal-topline [aria-controls=window-service-filter]",
+             "Свободное время"
+           )
+
+    refute has_element?(view, "#journal-calendar, .journal-grouping")
     refute has_element?(view, "#journal-own-availability")
     refute has_element?(view, "#window-form-filter")
 

@@ -1,10 +1,11 @@
+.work-shell { --workspace-inset:.5rem; --workspace-radius:.75rem; }
 /* The expanded shell follows Delivest's inset Base Sidebar. */
 .work-sidebar-scroll { display:contents; }
 @media (min-width:761px) {
   .work-shell:not(.journal-rail-compact) { --rail-width:16rem; }
   .work-shell:not(.journal-rail-compact) .work-sidebar {
-    top:.5rem; margin:.5rem; height:calc(100dvh - 1rem); min-width:0;
-    border:1px solid var(--border); border-radius:.75rem; box-shadow:0 2px 8px var(--shadow-subtle);
+    top:var(--workspace-inset); margin:var(--workspace-inset); height:calc(100dvh - 2 * var(--workspace-inset)); min-width:0;
+    border:1px solid var(--border); border-radius:var(--workspace-radius); box-shadow:0 2px 8px var(--shadow-subtle);
   }
 }
 @media (max-width:760px) {

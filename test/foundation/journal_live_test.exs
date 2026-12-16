@@ -29,10 +29,13 @@ defmodule Ritmica.JournalLiveTest do
 
     assert has_element?(view, "a[data-workspace-option='#{other.id}'][href='#{target}']")
     refute has_element?(view, "#work-journal[data-journal-scroll]")
+    assert_journal_mode(view, "Окна")
     view |> element(".journal-mode:not([aria-current])") |> render_click()
     assert_patch(view)
+    assert_journal_mode(view, "Записи")
     view |> element(".journal-mode:not([aria-current])") |> render_click()
     assert_patch(view)
+    assert_journal_mode(view, "Окна")
     assert has_element?(view, "#window-service-filter input[value='#{s.service.id}'][checked]")
     render_patch(view, path <> "?day=#{s.day}&window_service=99999999")
     assert has_element?(view, "#journal-new-booking")
@@ -360,8 +363,21 @@ defmodule Ritmica.JournalLiveTest do
 
     refute has_element?(view, "#work-sidebar-nav a[href*='/operations/waitlist']")
 
+    assert has_element?(
+             view,
+             ".journal-header-icons #journal-more[popovertarget=journal-more-menu]"
+           )
+
+    assert has_element?(view, "#journal-more-menu #journal-waitlist", "Лист ожидания")
+
+    assert has_element?(
+             view,
+             "#journal-more-menu #journal-window-post",
+             "Создать картинку свободных окон"
+           )
+
     view |> element("#journal-waitlist") |> render_click()
-    assert has_element?(view, "#journal-waitlist-dialog")
+    assert has_element?(view, "#journal-waitlist-dialog[data-return-focus=journal-more]")
 
     view
     |> form("#wait-entry-form", %{"query" => s.customer.name})
@@ -411,7 +427,7 @@ defmodule Ritmica.JournalLiveTest do
 
     view |> element("#journal-window-post") |> render_click()
     assert_patch(view)
-    assert has_element?(view, "dialog#journal-window-post-dialog")
+    assert has_element?(view, "dialog#journal-window-post-dialog[data-return-focus=journal-more]")
     assert has_element?(view, ~s(#window-filters input[name="day"][value="#{today}"]))
     assert has_element?(view, ~s(#window-suggested-day time[datetime="#{today}"]))
     render_submit(element(view, "#window-filters"), %{"day" => to_string(today)})
@@ -814,6 +830,31 @@ defmodule Ritmica.JournalLiveTest do
     refute has_element?(view, "#journal-status-filter input[value=cancelled][checked]")
   end
 
+  test "list keeps the day and employee selection and switches back to their weekly journal" do
+    s = studio("journal-list-staff")
+    trainer = performer(s)
+    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}"
+    {:ok, view, _} = live(staff_conn(s.owner, "list-staff@example.test"), path)
+    choices = ".journal-settings nav[aria-label='Вид расписания']"
+    assert has_element?(view, choices <> " a[aria-current=page]", "Журнал")
+    view |> element(choices <> " a", "Список") |> render_click()
+    assert assert_patch(view) =~ "view=list"
+
+    view
+    |> form("#journal-staff-filter form")
+    |> render_submit(%{"field" => "staff", "all" => "", "ids" => [to_string(trainer.id)]})
+
+    query = URI.decode_query(URI.parse(assert_patch(view)).query)
+    assert query["view"] == "list"
+    assert query["day"] == to_string(s.day)
+    assert query["staff"] == to_string(trainer.id)
+    assert has_element?(view, choices <> " a[aria-current=page]", "Список")
+    assert has_element?(view, ".journal-clear-staff[href*='view=list']")
+    view |> element(choices <> " a", "Журнал") |> render_click()
+    assert assert_patch(view) =~ "view=week"
+    assert has_element?(view, choices <> " a[aria-current=page]", "Журнал")
+  end
+
   test "choosing a single employee opens their Monday to Sunday calendar and clearing restores the day" do
     s = studio("weekly-employee-calendar")
     trainer = performer(s, "Анна Белова")
@@ -1134,14 +1175,47 @@ defmodule Ritmica.JournalLiveTest do
     conn = staff_conn(s.owner, "journal-columns@example.test")
     path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}"
     {:ok, view, _} = live(conn, path)
-    choices = ".journal-settings .journal-grouping"
+    choices = ".journal-topline .journal-settings .journal-grouping"
     assert has_element?(view, choices <> " a[aria-current]", "По сотрудникам")
     refute has_element?(view, ".journal-space-tools a", "По пространствам")
     view |> element(choices <> " a", "По пространствам") |> render_click()
     assert assert_patch(view) =~ "grouping=spaces"
     assert has_element?(view, choices <> " a[aria-current]", "По пространствам")
+    assert_journal_mode(view, "Записи")
     view |> element(choices <> " a", "По сотрудникам") |> render_click()
     assert_patch(view, path <> "&view=day")
+  end
+
+  test "journal color selector keeps the calendar context and includes unused spaces" do
+    s = studio("journal-colors")
+    {first, second} = journal_space_pair(s)
+    conn = staff_conn(s.owner, "journal-colors@example.test")
+
+    path =
+      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}&grouping=spaces&scale=10"
+
+    {:ok, view, _} = live(conn, path)
+    assert has_element?(view, ".journal-settings #journal-color [role=combobox]")
+    assert has_element?(view, ".journal-settings [aria-controls=journal-color-legend]")
+    render_change(element(view, "#journal-color-form"), %{"color" => "space"})
+    query = URI.decode_query(URI.parse(assert_patch(view)).query)
+    assert %{"color" => "space", "grouping" => "spaces", "scale" => "10"} = query
+    assert query["day"] == to_string(s.day)
+    assert has_element?(view, "#journal-calendar[data-color=space]")
+
+    [json] =
+      view
+      |> element("#journal-calendar")
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#journal-calendar")
+      |> LazyHTML.attribute("data-calendar")
+
+    legend = Jason.decode!(json)["colorLegend"]
+
+    for space <- [first, second] do
+      assert Enum.any?(legend, &(&1["space_id"] == space.id && &1["spaceColor"] == space.color))
+    end
   end
 
   test "a space slot prefills the booking and a room-only drop keeps the visit and trainer" do
@@ -1256,6 +1330,21 @@ defmodule Ritmica.JournalLiveTest do
     assert visit.performer.id == trainer.id
     assert visit.room == target.name
     assert DateTime.compare(visit.starts_at, start) == :eq
+  end
+
+  defp assert_journal_mode(view, label) do
+    html = LazyHTML.from_document(render(view))
+    assert [_] = LazyHTML.query(html, "#work-journal .journal-topline") |> Enum.to_list()
+
+    assert [_] =
+             LazyHTML.query(html, "#journal-calendar[phx-hook=JournalCalendar]") |> Enum.to_list()
+
+    assert [^label] =
+             LazyHTML.query(html, ".journal-mode[aria-current=page]")
+             |> Enum.map(&String.trim(LazyHTML.text(&1)))
+
+    assert has_element?(view, ".journal-topline #journal-new-booking") == (label == "Записи")
+    assert has_element?(view, ".journal-topline #window-service-filter") == (label == "Окна")
   end
 
   defp journal_space_pair(s) do

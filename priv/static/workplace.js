@@ -88,6 +88,7 @@ if (csrf) {
     dom: {
       onNodeAdded(node) { preparePhone(node); },
       onBeforeElUpdated(from, to) {
+        if (from.matches("details.journal-settings[open]") && to.matches("details.journal-settings")) to.open = true;
         if (to.matches('input[type="tel"]')) queueMicrotask(() => preparePhone(from));
         if (from.matches(".work-shell") && to.matches(".work-shell")) {
           to.classList.toggle("journal-rail-compact", sessionStorage.getItem("work-rail-compact") === "true");

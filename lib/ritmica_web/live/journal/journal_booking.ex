@@ -8,6 +8,41 @@ defmodule RitmicaWeb.JournalBooking do
 
   @attendance %{"waiting" => :waiting, "acknowledged" => :acknowledged, "arrived" => :arrived}
 
+  def group_details(actor, org, branch, id) do
+    with {:ok, details} <- Ritmica.Scheduling.Groups.session(actor, org, branch, id) do
+      session = details.session
+
+      participants =
+        for %{booking: booking, name: name} <- details.participants,
+            booking.status in [:confirmed, :completed] do
+          %{
+            name: name,
+            seats: booking.seats,
+            label: RitmicaWeb.GroupsLive.SessionCard.attendance_label(booking, session)
+          }
+        end
+
+      label =
+        cond do
+          session.cancelled_at -> gettext("Отменено")
+          details.closing? -> gettext("Отменяется")
+          session.attendance_closed_at -> gettext("Посещаемость закрыта")
+          not DateTime.before?(DateTime.utc_now(), session.ends_at) -> gettext("Прошло")
+          not DateTime.before?(DateTime.utc_now(), session.starts_at) -> gettext("Идёт")
+          details.remaining == 0 -> gettext("Мест нет")
+          true -> gettext("Запланировано")
+        end
+
+      {:ok,
+       %{
+         label: label,
+         participants: participants,
+         booked: session.capacity - details.remaining,
+         capacity: session.capacity
+       }}
+    end
+  end
+
   def details(actor, org, id) do
     with {:ok, visit} <- Visit.get(actor, org, id) do
       due =

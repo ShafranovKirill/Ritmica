@@ -6,6 +6,7 @@
 @import "./workplace/base.css";
 @import "./workplace/disclosure.css";
 @import "./workplace/journal-editor.css";
+@import "./workplace/journal-list.css";
 @import "./workplace/operations.css";
 @import "./workplace/groups.css";
 @import "./workplace/shell.css";

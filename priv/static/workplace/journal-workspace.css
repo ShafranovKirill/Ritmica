@@ -1,8 +1,17 @@
 /* The calendar owns the available workspace. Its controls share one line. */
 .work-main:has(#work-journal) { max-width:none; padding:0; }
+/* The drawer is removed on close. Keep its fading shade on the journal. */
+@media (prefers-reduced-motion:no-preference) {
+  #workplace:has(#work-journal) > .schedule-record-drawer::backdrop { background:transparent; }
+  #workplace:has(#work-journal)::after {
+    content:""; position:fixed; inset:0; z-index:52; pointer-events:none;
+    background:var(--backdrop); opacity:0; transition:opacity 140ms ease-out;
+  }
+  #workplace:has(#work-journal):has(> .schedule-record-drawer:modal)::after { opacity:1; }
+}
 #work-journal { --journal-inset:12px; --journal-calendar-height:calc(100dvh - 52px - var(--journal-inset)); }
 #work-journal[data-journal-scroll]:has(> :is(.journal-calendar-ready, .work-journal-results[data-has-rows])):not(:has(> .journal-calendar:not(.journal-calendar-ready))) {
-  display:flex; flex-direction:column; height:100dvh; padding-bottom:var(--journal-inset);
+  display:flex; flex-direction:column; height:100dvh; padding-bottom:var(--workspace-inset);
 }
 #work-journal[data-journal-scroll] > :not(.journal-calendar,.work-journal-results) { flex-shrink:0; }
 #work-journal[data-journal-scroll] > .journal-calendar-ready {
@@ -120,7 +129,11 @@
 .journal-profile .journal-pop-panel small { color:var(--muted); }
 .journal-profile .journal-pop-panel form { border-top:1px solid var(--border); padding-top:6px; }
 .journal-profile .journal-pop-panel button { width:100%; justify-content:flex-start; border:0; }
-#work-journal > .journal-calendar { margin-inline:var(--journal-inset); border-radius:10px 10px 0 0; }
+#work-journal > .journal-calendar {
+  margin-inline:var(--journal-inset); border:1px solid var(--border); border-radius:var(--workspace-radius);
+  box-shadow:0 2px 8px var(--shadow-subtle);
+}
+.journal-calendar .ec-main { border:0; }
 #work-journal > .work-journal-results { margin:0; }
 .journal-staff-heading { display:inline-flex; align-items:center; justify-content:center; gap:8px; }
 button.journal-staff-heading { width:100%; min-height:2.75rem; border:0; border-radius:.45rem; padding:.25rem .45rem; background:transparent; color:var(--ink); font:inherit; cursor:pointer; }
@@ -136,6 +149,7 @@ button.journal-staff-heading:is(:hover,:focus-visible) { background:var(--hover)
   border-radius:var(--radius); background:var(--surface); color:var(--ink);
   box-shadow:0 6px 24px var(--shadow-popover);
 }
+#journal-more-menu { --journal-action-menu-width:20rem; }
 .journal-staff-actions { --journal-action-menu-width:21rem; position-area:bottom span-right; }
 .journal-action-group { display:grid; gap:2px; }
 .journal-action-separator { height:1px; margin:5px 8px; background:var(--border); }
@@ -201,6 +215,11 @@ button.journal-staff-heading:is(:hover,:focus-visible) { background:var(--hover)
     position-try-fallbacks:flip-inline,flip-block,flip-inline flip-block;
   }
   @media (max-width:660px) {
+    #journal-more { anchor-name:--journal-more; }
+    #journal-more-menu {
+      position-anchor:--journal-more; position-area:none; position-try-fallbacks:none;
+      top:anchor(bottom); right:.5rem;
+    }
     .journal-topline .journal-preferences-panel {
       position-area:none; top:anchor(bottom);
       left:clamp(8px,anchor(left),calc(100% - var(--journal-preference-width) - 8px));
@@ -226,10 +245,14 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 .journal-calendar .ec-week-view .ec-header :is(.ec-sidebar,.ec-col-head,.ec-col-group) { border-inline: 0; white-space: nowrap; }
 .journal-calendar .ec-week-view .ec-header :is(.ec-col-head,.ec-col-group) { background-color: transparent; }
 .journal-calendar .ec-time-grid .ec-main {
+  flex:1 1 auto;
   --ec-event-col-gap: 0px;
   --journal-grid-gap: 6px;
   column-gap: var(--journal-grid-gap);
   background-color: var(--surface);
+}
+.journal-calendar:not(.journal-calendar-spaces) .ec-time-grid .ec-main {
+  padding-inline-end:var(--journal-grid-gap);
 }
 /* Keep the grid sizing from EventCalendar; paint slot lines inside each column. */
 .journal-calendar .ec-time-grid .ec-body > .ec-lines { visibility: hidden; }
@@ -242,6 +265,12 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
   .journal-calendar .ec-week-view .journal-grid-entry > span { font-size: 10px; }
   .journal-calendar .ec-week-view .journal-card-header time { font-size: 9px; letter-spacing: -.03em; }
   .journal-calendar .ec-week-view .journal-event-end { display: none; }
+  @container journal-grid-entry (max-width: 52px) {
+    .journal-calendar .ec-week-view .journal-card-header { gap: 0; padding-inline: 2px 0; }
+  }
+  @container journal-grid-entry (max-width: 43px) {
+    .journal-calendar .ec-week-view .journal-card-header { flex-direction: column; padding: 0; }
+  }
 }
 @media (max-width:360px) {
   .journal-calendar .ec-time-grid .ec-main { --journal-grid-gap: 2px; }
@@ -278,6 +307,7 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
   --schedule-control-font:.9rem;
   --schedule-control-padding:9px;
 }
+.journal-topline ritmica-rail-toggle { --header-action-height:var(--schedule-control-size); }
 .journal-topline :is(.journal-days > .journal-control, .journal-date > .journal-control,
   .journal-staff > .journal-control, .journal-window-filters .journal-service-trigger, .journal-window-filters .work-filter-select-trigger,
   .schedule-intervals > summary,
@@ -328,9 +358,8 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
   .journal-modes {margin-inline-end:auto}
   .journal-topline :is(.journal-days,.journal-date,.journal-staff) {order:2}
   .journal-topline .journal-topline-end {display:contents}
-  .journal-topline .window-create {margin-inline-start:auto}
   .journal-topline .journal-header-icons {margin-inline-start:auto}
-  .journal-topline :is(.window-create,#journal-new-booking) {order:2}
+  .journal-topline :is(.window-create,#journal-new-booking) {order:2; margin-inline-start:auto}
   .journal-topline .journal-window-filters,.journal-topline .schedule-intervals {order:3}
   .journal-topline .journal-window-filters {flex:1 1 auto}
   .journal-topline:has(.journal-window-filters) .journal-days {margin-inline-start:0}
@@ -418,7 +447,24 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 .journal-settings { --journal-preference-width:22rem }
 .journal-settings .journal-grouping { grid-auto-columns:1fr; white-space:normal }
 .journal-settings .journal-grouping > a { padding-inline:4px; white-space:normal }
-.journal-color-options { grid-auto-flow:row; grid-template-columns:repeat(2,minmax(0,1fr)) }
+.journal-color-field {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:6px; margin:0 0 4px;
+}
+.journal-color-field .work-field { min-width:0; margin:0; }
+.journal-color-field .work-field > span:first-child { font-size:.8rem; color:var(--muted); font-weight:600; }
+.journal-color-field .journal-color-help { width:2.5rem; height:2.5rem; padding:0; font-weight:650; }
+.journal-color-help[aria-expanded=true] { background:var(--hover); }
+#journal-color-legend {
+  grid-column:1/-1; display:none; max-height:10rem; overflow-y:auto; overscroll-behavior:contain;
+  margin:0; padding:6px 8px; border-radius:6px; background:var(--background); font-size:.8rem;
+}
+.journal-color-help[aria-expanded=true] + #journal-color-legend { display:grid; gap:5px; }
+#journal-color-legend li { display:flex; align-items:center; gap:8px; overflow-wrap:anywhere; }
+#journal-color-legend li::before {
+  content:""; flex:none; width:1rem; height:1rem; border-radius:4px;
+  background:color-mix(in srgb,var(--entry-color) 32%,var(--surface));
+  border-inline-start:4px solid var(--entry-color);
+}
 #journal-space-filter .journal-preference-statuses span { min-width:0; overflow-wrap:anywhere }
 #journal-space-filter .work-button { margin-top:6px }
 .journal-mobile-space { display:none }

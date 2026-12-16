@@ -122,7 +122,7 @@ export const groupSheet = {
         (this.el.dataset.returnFocusFallback ? document.getElementById(this.el.dataset.returnFocusFallback) : null) ||
         (personalDates ? document.getElementById(focused.replace(/^personal-dates-/, "personal-edit-")) : null) ||
         (this.el.id === "window-editor" ? document.getElementById("window-open") : null) ||
-        (this.el.id === "group-schedule-dialog" || this.el.id === "window-editor" ? document.getElementById("journal-actions") : null) ||
+        (this.el.id === "group-schedule-dialog" || this.el.id === "window-editor" ? document.getElementById("journal-heading") : null) ||
         (groupEditor ? document.getElementById("group-create") || document.getElementById("group-title") : null);
       if (trigger?.id === "group-title") trigger.tabIndex = -1;
       const menu = trigger?.closest("#work-branch-menu");

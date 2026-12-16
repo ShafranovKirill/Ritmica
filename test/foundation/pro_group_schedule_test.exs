@@ -52,7 +52,9 @@ defmodule Ritmica.ProGroupScheduleTest do
     {:ok, view, _} = live(conn, base <> "/journal?day=#{s.day}")
 
     refute has_element?(view, ".journal-modes")
-    assert has_element?(view, "#journal-actions")
+    refute has_element?(view, "#journal-actions, #journal-actions-menu, #journal-group-schedule")
+    assert has_element?(view, ".journal-topline #journal-new-booking", "Добавить запись")
+    assert has_element?(view, "#journal-staff-#{p.id}-#{s.day}-closure")
     assert has_element?(view, "#journal-slot-new-group")
     assert has_element?(view, "#work-sidebar-nav", "Групповые занятия")
 
@@ -86,6 +88,10 @@ defmodule Ritmica.ProGroupScheduleTest do
     group = group_event(view)
     assert group["extendedProps"]["groupEmpty"]
     assert group["extendedProps"]["label"] == "0 из 6"
+    render_hook(view, "calendar-booking-details", %{"id" => group["id"]})
+    assert_reply(view, %{ok: true, booked: 0, capacity: 6, participants: []})
+    render_hook(view, "calendar-booking-details", %{"id" => "group-0"})
+    assert_reply(view, %{ok: false})
 
     session_id = group["id"] |> String.replace_prefix("group-", "") |> String.to_integer()
 
@@ -97,6 +103,9 @@ defmodule Ritmica.ProGroupScheduleTest do
     {:ok, updated, _} = live(conn, base <> "/journal?day=#{s.day}")
     assert group_event(updated)["extendedProps"]["groupEmpty"] == false
     assert group_event(updated)["extendedProps"]["label"] == "1 из 6"
+    render_hook(updated, "calendar-booking-details", %{"id" => group["id"]})
+    assert_reply(updated, %{ok: true, booked: 1, participants: [participant]})
+    assert participant == %{name: s.customer.name, seats: 1, label: "Ожидается"}
 
     {:ok, card, _} = live(conn, base <> "/groups?session=#{session_id}&day=#{s.day}")
     assert has_element?(card, "#group-session-edit-schedule")

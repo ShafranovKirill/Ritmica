@@ -113,7 +113,7 @@ defmodule RitmicaWeb.JournalComponents do
           gettext("Сотрудники (%{count})", count: length(ids))
       end %>
     <div class={["journal-staff-picker", @selected_staff != [] && "is-selected"]}>
-      <% all_staff_path = journal_path(@organization_id, @branch_id, Map.drop(@params, ["staff", "performer"]) |> Map.put("view", "day")) %>
+      <% all_staff_path = journal_path(@organization_id, @branch_id, Map.drop(@params, ["staff", "performer"]) |> Map.put("view", staff_view([], @params["view"]))) %>
       <div class="journal-staff">
         <SaladUI.Button.button id="journal-staff-trigger" type="button" variant="outline" class="journal-control"
           data-tooltip={staff_name} aria-label={gettext("Выбор сотрудника: ") <> staff_name} aria-controls="journal-staff-filter"

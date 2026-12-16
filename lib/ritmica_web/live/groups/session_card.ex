@@ -937,6 +937,8 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
   defp status(%{status: :confirmed, attendance: attendance}), do: attendance
   defp status(%{status: other}), do: other
 
+  def attendance_label(booking, session), do: label(attendance_status(booking, session))
+
   defp attendance_status(
          %{status: :completed, attendance: attendance, attendance_changed_at: changed},
          %{attendance_closed_at: closed}

@@ -674,6 +674,7 @@ defmodule RitmicaWeb.WindowEditor do
     <AdminFields.create_dialog id="window-editor" trigger={cond do
       @batch -> "window-batch-trigger"
       @single_window -> "journal-manual-#{@single_window}-trigger"
+      @params["kind"] == "closed" && @params["staff_id"] -> "journal-staff-#{@params["staff_id"]}-#{@day}"
       true -> "window-open"
     end} title={cond do
       @plan -> gettext("Предпросмотр")

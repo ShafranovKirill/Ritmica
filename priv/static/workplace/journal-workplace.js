@@ -36,17 +36,18 @@ export const workplace = {
       }
 
       if (target.matches("[id^='open-visit-'], [data-new-booking]")) {
-        this.opener = target.closest("#journal-actions-menu") ? "journal-actions" : target.id || "journal-new-booking";
+        this.opener = target.id || "journal-new-booking";
       } else if (target.matches("[data-close-visit], [data-visit-exit]")) {
-        this.guardExit(event, () => {
-          if (this.canGoBack(target)) {
-            history.back();
-          } else {
+        // Follow the drawer's return link. Browser history can point to another LiveView.
+        if (this.approvedLink !== target && this.panel?.querySelector("[data-dirty]")) {
+          event.preventDefault();
+          event.stopPropagation();
+          this.askToDiscard(() => {
             this.approvedLink = target;
             target.click();
             this.approvedLink = null;
-          }
-        }, target);
+          });
+        }
       } else if (target.matches("[data-save-comment][aria-disabled='true']")) {
         event.preventDefault();
         event.stopPropagation();
@@ -140,25 +141,6 @@ export const workplace = {
     document.body.classList.remove("work-modal-open");
   },
 
-  canGoBack(target) {
-    if (!this.opener || !target.matches("[data-close-visit]") || this.panel?.id === "new-booking-sheet") return false;
-    const destination = new URL(target.href, window.location.href);
-    return destination.pathname.endsWith("/journal") && !destination.searchParams.has("record");
-  },
-
-  guardExit(event, navigate, target) {
-    if (this.approvedLink === target) return;
-    if (this.panel?.querySelector("[data-dirty]")) {
-      event.preventDefault();
-      event.stopPropagation();
-      this.askToDiscard(navigate);
-    } else if (this.canGoBack(target)) {
-      event.preventDefault();
-      event.stopPropagation();
-      history.back();
-    }
-  },
-
   async askToDiscard(navigate) {
     if (this.discardPrompt) return;
     const prompt = new AbortController();
@@ -202,7 +184,7 @@ export const workplace = {
       requestAnimationFrame(() => {
         if (this.panel || !this.el.isConnected) return;
         const trigger = document.getElementById(opener) ??
-          (opener.startsWith("journal-slot-") ? (document.getElementById("journal-actions") ?? document.getElementById("journal-new-booking")) : null);
+          (opener.startsWith("journal-slot-") ? document.getElementById("journal-new-booking") : null);
         const collapsedMenu = trigger?.closest("details:not([open])");
         const visibleTrigger = collapsedMenu?.querySelector(":scope > summary") ?? trigger;
         const fallback = document.getElementById("journal-heading") ?? this.el.querySelector(".work-alert a");

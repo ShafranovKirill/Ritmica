@@ -189,7 +189,7 @@ defmodule Ritmica.ProPersonalScheduleTest do
     assert has_element?(list, "#personal-schedule-list", "Кабинет")
 
     {:ok, journal, _} = live(conn, base <> "/journal?day=#{s.day}")
-    assert has_element?(journal, "#journal-personal-schedule")
+    refute has_element?(journal, "#journal-personal-schedule")
     assert has_element?(journal, "#journal-slot-new-personal")
     assert render(journal) =~ "Персональное занятие"
 
@@ -200,6 +200,39 @@ defmodule Ritmica.ProPersonalScheduleTest do
     assert guest.customer_id == s.customer.id
     assert render(journal) =~ s.customer.name
     refute has_element?(journal, "#open-group-#{slot.id}")
+
+    # A visit can belong to a series without having been opened from that series.
+    params = %{
+      "day" => to_string(s.day),
+      "performer" => to_string(p.id),
+      "view" => "week",
+      "scale" => "10",
+      "color" => "space"
+    }
+
+    path = RitmicaWeb.JournalPaths.journal_path(s.org.id, s.branch.id, params)
+    render_patch(journal, path)
+    render_hook(journal, "calendar-open", %{"id" => to_string(booking_id)})
+    assert_patch(journal, RitmicaWeb.JournalPaths.visit_path(s.org.id, booking_id, params))
+    journal |> element("#visit-sheet [data-close-visit]") |> render_click()
+    assert_patch(journal, path)
+    refute has_element?(journal, "#visit-sheet, #group-schedule-dialog")
+
+    origin = %{"day" => to_string(s.day), "series_dialog" => "dates"}
+
+    visit_path =
+      RitmicaWeb.JournalPaths.visit_path(
+        s.org.id,
+        booking_id,
+        Map.merge(origin, %{"from_group" => "1", "from_personal" => "1"})
+      )
+
+    {:ok, from_series, _} = live(conn, visit_path)
+
+    return_path =
+      RitmicaWeb.GroupsLive.session_path(s.org.id, s.branch.id, slot.id, origin, :personal)
+
+    assert has_element?(from_series, "#visit-sheet [data-close-visit][href='#{return_path}']")
   end
 
   test "space day counts an empty personal session once until the session itself is removed", %{

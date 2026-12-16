@@ -757,7 +757,12 @@ defmodule Ritmica.WorkplaceAccessTest do
     refute has_element?(view, "#new-booking-sheet button[phx-click=save-series-template]")
     assert has_element?(view, "#work-account-menu", user.name)
     refute has_element?(view, ".journal-add-person")
-    refute has_element?(view, ".journal-settings a", "Лист ожидания")
+
+    refute has_element?(
+             view,
+             "#journal-more, #journal-more-menu, #journal-waitlist, #journal-window-post"
+           )
+
     refute has_element?(view, "nav[aria-label='Вид журнала']")
     refute has_element?(view, "[role=combobox][aria-controls*=payment_status]")
   end

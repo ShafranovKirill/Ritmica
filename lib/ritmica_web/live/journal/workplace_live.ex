@@ -14,6 +14,10 @@ defmodule RitmicaWeb.WorkplaceLive do
   alias RitmicaWeb.{
     GrowthLive,
     GroupsLive,
+    JournalCalendarData,
+    JournalGrid,
+    JournalHeader,
+    JournalWindows,
     JournalPaths,
     SpaceCalendar,
     OperationsLive,
@@ -137,6 +141,12 @@ defmodule RitmicaWeb.WorkplaceLive do
     params = Map.merge(params, %{"staff" => Enum.join(staff, ","), "view" => view})
 
     {:noreply, push_patch(socket, to: journal_path(org.id, branch, params))}
+  end
+
+  def handle_event("journal-color", %{"color" => color}, socket) when color in @colors do
+    a = socket.assigns
+    params = Map.put(journal_params(a), "color", color)
+    {:noreply, push_patch(socket, to: journal_path(a.organization.id, a.branch.id, params))}
   end
 
   def handle_event("mobile-space", %{"mobile_space" => id}, socket) do
@@ -304,7 +314,7 @@ defmodule RitmicaWeb.WorkplaceLive do
           |> Map.delete("performer")
           |> Map.put(
             "view",
-            if(a.filters[:spaces_mode], do: "day", else: staff_view(selected, nil))
+            if(a.filters[:spaces_mode], do: "day", else: staff_view(selected, a.view))
           ),
         else: params
 
@@ -390,11 +400,32 @@ defmodule RitmicaWeb.WorkplaceLive do
     end
   end
 
+  def handle_event("calendar-booking-details", %{"id" => "group-" <> raw_id}, socket) do
+    with true <- authenticated?(socket),
+         {:ok, id} <- id_param(raw_id),
+         %{actor: actor, organization: org, branch: branch, group_rows: groups, visit: nil} <-
+           socket.assigns,
+         true <- Enum.any?(groups, &(&1.session.id == id && &1.series_kind == :group)),
+         {:ok, details} <- RitmicaWeb.JournalBooking.group_details(actor, org.id, branch.id, id) do
+      {:reply, Map.put(details, :ok, true), socket}
+    else
+      _ -> {:reply, %{ok: false, error: gettext("Занятие недоступно.")}, socket}
+    end
+  end
+
   def handle_event("calendar-booking-details", %{"id" => raw_id}, socket) do
     with {:ok, id} <- visible_calendar_booking(socket, raw_id),
          %{actor: actor, organization: org} = socket.assigns,
          {:ok, details} <- RitmicaWeb.JournalBooking.details(actor, org.id, id) do
-      {:reply, Map.put(details, :ok, true), socket}
+      allowed =
+        Enum.filter(details.allowed, fn status ->
+          permission = if status == "no_show", do: :transition, else: :attendance
+          Ritmica.Permissions.available?(org, permission)
+        end)
+
+      {:reply,
+       Map.merge(details, %{ok: true, allowed: allowed, label: status_label(details.status)}),
+       socket}
     else
       _ -> {:reply, %{ok: false, error: gettext("Запись недоступна.")}, socket}
     end
@@ -775,8 +806,6 @@ defmodule RitmicaWeb.WorkplaceLive do
     |> push_patch(to: journal_path(org.id, branch.id, params), replace: true)
   end
 
-  defp journal_title(_), do: gettext("Расписание")
-
   defp work_error(:access), do: gettext("Объект недоступен. Возможно, ваши права изменились.")
   defp work_error(:read), do: gettext("Не удалось загрузить данные кабинета.")
 
@@ -840,7 +869,6 @@ defmodule RitmicaWeb.WorkplaceLive do
       |> load_journal(org, branches, branch, params)
       |> assign(new_booking: nil, session_drawer: nil, visit_drawer: nil)
       |> assign_visit(visit, history, params)
-      |> assign(personal_series: personal_series_link(actor, org, branch, visit))
       |> assign_client_link(actor, org.id, visit.customer.id, params)
       |> assign(
         group_return: group_return(org, branch, visit, params),
@@ -1013,7 +1041,7 @@ defmodule RitmicaWeb.WorkplaceLive do
            group_rows
            |> Enum.filter(
              &(&1.series_kind == :group && !&1.session.cancelled_at &&
-                 group_display_status(&1.session) in selected)
+                 JournalCalendarData.group_display_status(&1.session) in selected)
            ),
          {:ok, personal_windows} <-
            journal_personal_windows(
@@ -1038,17 +1066,19 @@ defmodule RitmicaWeb.WorkplaceLive do
              if(space_state.mode, do: personal_windows, else: []),
          personal_windows = if(space_state.mode, do: [], else: personal_windows),
          {:ok, calendar} <-
-           calendar_data(
+           JournalCalendarData.build(
              actor,
              org,
              branch,
              first,
              view,
              Map.merge(filters, %{windows_mode: windows_mode, spaces_mode: space_state.mode}),
-             rows,
-             group_rows,
-             reservations,
-             personal_windows
+             %{
+               rows: rows,
+               groups: group_rows,
+               reservations: reservations,
+               personal_windows: personal_windows
+             }
            ) do
       people = Enum.filter(performers, &(&1.active and (staff == [] or &1.id in staff)))
       dates = Date.range(first, Date.add(first, period_size(view) - 1))
@@ -1086,58 +1116,13 @@ defmodule RitmicaWeb.WorkplaceLive do
           else: []
 
       calendar =
-        if windows_mode and
-             (params["window_service"] not in [nil, ""] or params["window_form"] not in [nil, ""]) do
-          bands =
-            slots
-            |> Enum.uniq_by(&{&1.performer_id, &1.starts_at})
-            |> Enum.map(fn slot ->
-              %{
-                resourceId: to_string(slot.performer_id),
-                start: calendar_time(slot.starts_at, branch),
-                end:
-                  calendar_time(
-                    DateTime.add(slot.starts_at, branch.booking_step_minutes, :minute),
-                    branch
-                  ),
-                display: "background",
-                backgroundColor: "var(--hover)"
-              }
-            end)
-
-          %{calendar | windows: bands}
-        else
-          calendar
-        end
-
-      manual_events =
-        if pro_schedule || (windows_mode && params["window_form"] in [nil, ""]) do
-          names = Map.new(services, &{&1.id, &1.name})
-
-          for w <- manual do
-            label =
-              cond do
-                w.kind == :closed -> gettext("Закрыто")
-                w.service_ids == nil -> gettext("Любая услуга")
-                true -> Enum.map_join(w.service_ids, ", ", &Map.get(names, &1, gettext("Услуга")))
-              end
-
-            %{
-              id: "manual-#{w.id}",
-              resourceId: to_string(w.performer_id),
-              start: calendar_time(w.starts_at, branch),
-              end: calendar_time(w.ends_at, branch),
-              display: "background",
-              extendedProps: %{
-                manualLabel: label,
-                closed: w.kind == :closed,
-                windowId: to_string(w.id)
-              }
-            }
-          end
-        else
-          []
-        end
+        JournalCalendarData.with_windows(calendar, branch, slots, %{
+          manual: manual,
+          services: services,
+          pro_schedule: pro_schedule,
+          windows_mode: windows_mode,
+          params: params
+        })
 
       assign(socket,
         filters: Map.put(filters, :spaces_mode, space_state.mode),
@@ -1160,7 +1145,7 @@ defmodule RitmicaWeb.WorkplaceLive do
         setup_action: setup_action(actor, org),
         calendar_data:
           SpaceCalendar.project(
-            calendar && Map.put(calendar, :manualWindows, manual_events),
+            calendar,
             space_state,
             branch
           ),
@@ -1449,36 +1434,6 @@ defmodule RitmicaWeb.WorkplaceLive do
     end
   end
 
-  defp personal_series_link(actor, org, branch, %{session_id: id}) when is_integer(id) do
-    with true <- GroupsLive.personal?(org) && GroupsLive.manager?(org),
-         {:ok, details} <-
-           Ritmica.Scheduling.Groups.session(actor, org.id, branch.id, id, :personal),
-         {:ok, %{dates: dates}} <-
-           Ritmica.Scheduling.Groups.series(
-             actor,
-             org.id,
-             branch.id,
-             details.series.id,
-             :personal
-           ) do
-      %{
-        path:
-          GroupsLive.path(
-            org.id,
-            branch.id,
-            %{"schedule" => "dates", "source" => details.series.id},
-            :personal
-          ),
-        number: Enum.find_index(dates, &(&1.session.id == id)) + 1,
-        count: length(dates)
-      }
-    else
-      _ -> nil
-    end
-  end
-
-  defp personal_series_link(_, _, _, _), do: nil
-
   defp group_return(
          org,
          branch,
@@ -1660,273 +1615,6 @@ defmodule RitmicaWeb.WorkplaceLive do
       {:ok, []}
     end
   end
-
-  defp calendar_data(_, %{role: :performer}, _, _, _, %{windows_mode: false}, _, _, _, _),
-    do: {:ok, nil}
-
-  defp calendar_data(
-         actor,
-         org,
-         branch,
-         day,
-         view,
-         filters,
-         rows,
-         groups,
-         reservations,
-         personal_windows
-       ) do
-    with {:ok,
-          %{people: people, windows: windows, working_windows: working_windows, breaks: breaks}} <-
-           calendar_windows(actor, org, branch, day, view, filters) do
-      staff_ids = MapSet.new(people, & &1.id)
-
-      people =
-        if view == "list",
-          do: [],
-          else:
-            Enum.uniq_by(
-              people ++
-                Enum.map(rows, & &1.performer) ++
-                Enum.map(
-                  groups ++ personal_windows,
-                  &%{id: &1.session.performer_id, name: &1.trainer}
-                ) ++
-                Enum.map(reservations, &%{id: &1.reservation.performer_id, name: &1.trainer}),
-              & &1.id
-            )
-
-      {:ok,
-       %{
-         editSpaces: Ritmica.Permissions.available?(org, :book),
-         now: local(DateTime.utc_now(), branch.time_zone, "%Y-%m-%dT%H:%M"),
-         openingHours: Ritmica.Organizations.Branch.opening_hours(branch),
-         windowsMode: filters[:windows_mode],
-         editWindows: Ritmica.Scheduling.Windows.can_open?(org),
-         editClosures: Ritmica.Scheduling.Windows.can_edit?(org),
-         branch: branch.id,
-         day: Date.to_iso8601(day),
-         view: view,
-         step: branch.booking_step_minutes,
-         resources:
-           Enum.map(people, fn person ->
-             %{
-               id: to_string(person.id),
-               title: person.name,
-               extendedProps: %{
-                 position: RitmicaWeb.StaffScheduleDialog.label(person),
-                 photo: Map.get(person, :thumbnail_data),
-                 scheduleActions:
-                   org.role in [:owner, :admin] && MapSet.member?(staff_ids, person.id)
-               }
-             }
-           end),
-         scheduleSummary: %{
-           planned: interval_minutes(working_windows),
-           free: interval_minutes(windows)
-         },
-         workingWindows: Enum.map(working_windows, &calendar_window(&1, branch)),
-         breaks: Enum.map(breaks, &calendar_break(&1, branch, org.role)),
-         windows:
-           Enum.map(windows, fn window ->
-             Map.merge(calendar_window(window, branch), %{
-               display: "background",
-               backgroundColor: "var(--surface)"
-             })
-           end) ++
-             Enum.map(personal_windows, fn %{session: session, service: service, trainer: trainer} ->
-               %{
-                 id: "personal-window-#{session.id}",
-                 resourceId: to_string(session.performer_id),
-                 start: calendar_time(session.starts_at, branch),
-                 end: calendar_time(session.ends_at, branch),
-                 display: "background",
-                 backgroundColor: "transparent",
-                 extendedProps: %{
-                   personalWindow: true,
-                   service: service,
-                   trainer: trainer,
-                   room: session.room,
-                   space_id: session.space_id
-                 }
-               }
-             end),
-         events:
-           Enum.map(standalone_rows(rows, groups), fn %{booking: b, customer: c, performer: p} =
-                                                        row ->
-             status = row_status(b)
-
-             %{
-               id: to_string(b.id),
-               resourceId: to_string(p.id),
-               start: calendar_time(b.starts_at, branch),
-               end: calendar_time(b.ends_at, branch),
-               title: "#{c.name}, #{b.terms["service_name"]}",
-               startEditable:
-                 !filters[:windows_mode] && view != "list" && b.status == :confirmed &&
-                   !b.payment_hold &&
-                   (is_nil(b.session_id) ||
-                      (filters.spaces_mode && Ritmica.Permissions.available?(org, :reschedule))),
-               extendedProps: %{
-                 start: calendar_time(b.starts_at, branch),
-                 status: status,
-                 session_id: b.session_id,
-                 room: b.room,
-                 space_id: b.space && b.space.id,
-                 customColor: b.editor_fields["color"],
-                 performerColor: p[:schedule_color],
-                 serviceColor: row[:service_color],
-                 label: status_label(status),
-                 customer: c.name,
-                 service: b.terms["service_name"],
-                 performer: p.name,
-                 performer_id: p.id,
-                 service_id: b.service_id
-               }
-             }
-           end) ++
-             Enum.map(
-               groups,
-               &group_event(
-                 &1,
-                 branch,
-                 filters[:windows_mode],
-                 GroupsLive.pro_schedule?(org),
-                 filters.spaces_mode && Ritmica.Permissions.available?(org, :reschedule)
-               )
-             ) ++
-             Enum.map(reservations, &reservation_event(&1, branch))
-       }}
-    end
-  end
-
-  defp reservation_event(
-         %{reservation: row, trainer: trainer, service: service, room: room},
-         branch
-       ) do
-    start = calendar_time(row.starts_at, branch)
-    label = gettext("Резерв без клиента")
-
-    %{
-      id: "reservation-#{row.id}",
-      resourceId: to_string(row.performer_id),
-      start: start,
-      end: calendar_time(row.ends_at, branch),
-      title: "#{service}, #{label}",
-      startEditable: false,
-      extendedProps: %{
-        reservation: true,
-        room: room,
-        space_id: row.space_id,
-        start: start,
-        status: :confirmed,
-        label: label,
-        customer: label,
-        service: service,
-        performer: trainer,
-        performer_id: row.performer_id,
-        service_id: row.service_id
-      }
-    }
-  end
-
-  defp group_display_status(session),
-    do: if(session.cancelled_at, do: :cancelled, else: :confirmed)
-
-  defp group_event(
-         %{session: session, service: service, trainer: trainer} = row,
-         branch,
-         windows_mode,
-         pro,
-         movable
-       ) do
-    status = group_display_status(session)
-
-    %{
-      id:
-        if(row.series_kind == :personal,
-          do: "personal-window-#{session.id}",
-          else: "group-#{session.id}"
-        ),
-      resourceId: to_string(session.performer_id),
-      start: calendar_time(session.starts_at, branch),
-      end: calendar_time(session.ends_at, branch),
-      title: service,
-      startEditable: movable && is_nil(session.cancelled_at),
-      extendedProps: %{
-        personalWindow: row.series_kind == :personal,
-        start: calendar_time(session.starts_at, branch),
-        status: status,
-        room: session.room,
-        space_id: session.space_id,
-        groupEmpty: pro && is_nil(session.cancelled_at) && row.remaining == session.capacity,
-        label:
-          cond do
-            row.series_kind == :personal && is_nil(session.cancelled_at) ->
-              if row.remaining == 1, do: gettext("Свободно"), else: gettext("Записано")
-
-            pro && is_nil(session.cancelled_at) ->
-              gettext("%{booked} из %{total}",
-                booked: session.capacity - row.remaining,
-                total: session.capacity
-              )
-
-            windows_mode && is_nil(session.cancelled_at) ->
-              gettext("Свободно %{left} из %{total}",
-                left: row.remaining,
-                total: session.capacity
-              )
-
-            true ->
-              group_status(row)
-          end,
-        customer: service,
-        service:
-          if(row.series_kind == :personal,
-            do: gettext("Персональное занятие"),
-            else: gettext("Групповое занятие")
-          ),
-        service_id: session.service_id,
-        performer: trainer,
-        performer_id: session.performer_id
-      }
-    }
-  end
-
-  defp interval_minutes(rows),
-    do: div(Enum.sum(Enum.map(rows, &DateTime.diff(&1.to, &1.from, :second))), 60)
-
-  defp calendar_window(window, branch) do
-    %{
-      resourceId: to_string(window.performer_id),
-      start: calendar_time(window.from, branch),
-      end: calendar_time(window.to, branch)
-    }
-  end
-
-  defp calendar_break(window, branch, role) when role in [:owner, :admin] do
-    from = DateTime.to_unix(window.from, :microsecond)
-    to = DateTime.to_unix(window.to, :microsecond)
-
-    Map.merge(calendar_window(window, branch), %{
-      key: "#{window.performer_id}:#{from}:#{to}",
-      from: from,
-      to: to
-    })
-  end
-
-  defp calendar_break(window, branch, _role), do: calendar_window(window, branch)
-
-  defp calendar_windows(_, _, _, _, view, filters) when view == "list" or filters.spaces_mode,
-    do: {:ok, %{people: [], windows: [], working_windows: [], breaks: []}}
-
-  defp calendar_windows(actor, org, branch, day, view, filters),
-    do: Journal.free_windows(actor, org.id, branch.id, day, period_size(view), filters)
-
-  # EventCalendar receives branch wall time on a UTC axis. The server resolves new
-  # local selections against the IANA zone and offers distinct offsets at DST folds.
-  defp calendar_time(datetime, branch),
-    do: local(datetime, branch.time_zone, "%Y-%m-%dT%H:%M:%SZ")
 
   defp color_mode(value) when value in @colors, do: value
   defp color_mode(_), do: "status"
