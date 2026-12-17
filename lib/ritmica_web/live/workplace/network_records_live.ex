@@ -26,6 +26,11 @@ defmodule RitmicaWeb.NetworkRecordsLive do
   def handle_info(:workplace_access_changed, socket), do: {:noreply, refresh(socket)}
 
   @impl true
+  def handle_event("search", %{"customer_name" => name}, %{assigns: %{kind: :customers}} = socket) do
+    filters = socket.assigns.filters |> Map.delete("page") |> Map.put("customer_name", name)
+    handle_event("filter", filters, socket)
+  end
+
   def handle_event("filter", filters, socket) do
     case workspace(socket) do
       {:ok, org, _branches, _branch, source} ->
@@ -146,11 +151,6 @@ defmodule RitmicaWeb.NetworkRecordsLive do
 
   defp visit_rows?(kind), do: kind in [:records, :customer_history]
 
-  defp active_options(filters) do
-    count = map_size(Map.take(filters, ~w(service sort status size customer_name customer_phone)))
-    if count > 0, do: count
-  end
-
   defp sort_options(:customers),
     do: [
       {gettext("Сначала новые"), ""},
@@ -179,26 +179,6 @@ defmodule RitmicaWeb.NetworkRecordsLive do
   defp result_path(assigns, page) do
     filters = Map.put(assigns.filters, "page", page)
     query = NetworkWorkspace.record_params(assigns.kind, assigns.params, filters)
-    NetworkWorkspace.path(assigns.org.id, assigns.kind, assigns.source, query)
-  end
-
-  defp column_filter(assigns) do
-    ~H"""
-    <form phx-submit="filter" phx-change="filter">
-      <input :for={{k, v} <- @filters} :if={k != @field} type="hidden" name={k} value={v} />
-      <AdminFields.field type="search" name={@field} label={@label} value={@filters[@field]} phx-debounce="400" />
-    </form>
-    """
-  end
-
-  defp remove_filter(assigns, key) do
-    query =
-      NetworkWorkspace.record_params(
-        assigns.kind,
-        assigns.params,
-        Map.delete(assigns.filters, key)
-      )
-
     NetworkWorkspace.path(assigns.org.id, assigns.kind, assigns.source, query)
   end
 

@@ -32,12 +32,25 @@ defmodule RitmicaWeb.SharedItem do
   attr(:event, :string, default: "branch-visibility")
 
   def visibility(assigns) do
+    label =
+      if assigns.item.branch_visible,
+        do: gettext("Отключить в этом филиале"),
+        else: gettext("Включить в этом филиале")
+
+    assigns = assign(assigns, :label, label)
+
     ~H"""
     <span :if={!@item.branch_visible} class="work-hint">{gettext("Отключено здесь")}</span>
-    <SaladUI.Button.button variant="outline" class="work-button work-outline" type="button"
+    <SaladUI.Button.button variant="outline" class="work-button work-outline table-action" type="button" title={@label}
       id={"visibility-#{@kind}-#{@item.id}"} phx-click={@event} phx-value-id={@item.id}
       phx-value-visible={to_string(!@item.branch_visible)}>
-      {if @item.branch_visible, do: gettext("Отключить в этом филиале"), else: gettext("Включить в этом филиале")}
+      <svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" fill="none"
+        stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path d="M2 12Q12 -4 22 12Q12 28 2 12Z" />
+        <circle cx="12" cy="12" r="3" />
+        <path :if={@item.branch_visible} d="M3 3L21 21" />
+      </svg>
+      <span class="work-sr-only">{@label}</span>
     </SaladUI.Button.button>
     """
   end

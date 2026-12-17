@@ -3,26 +3,28 @@
   <% online = :online_booking in @data.org.enabled_blocks %>
   <RitmicaWeb.FilterBar.form
     :if={network || @data.branch}
-    id="studio-service-filters"
+    id="studio-service-filters" class="list-tools"
     phx-change="filters"
     phx-submit="filters"
     data-admin-filter
   >
-    <RitmicaWeb.FilterBar.branch :if={!network && length(@data.branches) > 1} branches={@data.branches} value={@data.branch.id} include_all={false} />
-    <RitmicaWeb.FilterBar.branch :if={network} name="location" branches={@data.branches} value={@data.location} />
-    <RitmicaWeb.FilterBar.select id="studio-service-filters-category"
-      name="category"
-      label={gettext("Категория")}
-      options={[{gettext("Все категории"), ""} | Enum.map(@data.categories, fn c -> {Enum.join(Enum.reject([c.name, %{"group" => gettext("Групповые"), "individual" => gettext("Персональные")}[c.format], if(c.owner_branch_id, do: gettext("В филиале"), else: gettext("В организации"))], &is_nil/1), " · "), c.id} end)]}
-      value={@data.category}
-    />
     <.field
       type="search"
       name="q"
-      label={gettext("Поиск услуг")}
+      label={gettext("Поиск услуг")} placeholder={gettext("Поиск услуг")}
       value={@data.query}
       phx-debounce="300"
     />
+    <RitmicaWeb.FilterBar.panel id="service-options" live count={Enum.count([@data.category, network && @data.location], &(&1 not in [nil, "", false]))}>
+      <RitmicaWeb.FilterBar.branch :if={!network && length(@data.branches) > 1} branches={@data.branches} value={@data.branch.id} include_all={false} />
+      <RitmicaWeb.FilterBar.branch :if={network} name="location" branches={@data.branches} value={@data.location} />
+      <RitmicaWeb.FilterBar.select id="studio-service-filters-category"
+        name="category"
+        label={gettext("Категория")}
+        options={[{gettext("Все категории"), ""} | Enum.map(@data.categories, fn c -> {Enum.join(Enum.reject([c.name, %{"group" => gettext("Групповые"), "individual" => gettext("Персональные")}[c.format], if(c.owner_branch_id, do: gettext("В филиале"), else: gettext("В организации"))], &is_nil/1), " · "), c.id} end)]}
+        value={@data.category}
+      />
+    </RitmicaWeb.FilterBar.panel>
   </RitmicaWeb.FilterBar.form>
   <div :if={network || @data.branch} class="admin-stack">
     <p :if={@data.filtered == []} class="work-hint">{gettext("В этой выборке пока нет услуг.")}</p>
@@ -45,14 +47,14 @@
           </div>
           <div class="admin-actions">
             <RitmicaWeb.SharedItem.visibility :if={!network && !service.owner_branch_id} item={service} kind="service" />
-            <.link :if={!network && !service.owner_branch_id && !service.unified && Ritmica.Permissions.available?(@data.org, :network_catalog)}
-              navigate={NetworkWorkspace.path(@data.org.id, :services, @data.branch.id, %{"service" => service.id})} class="work-button work-outline">{gettext("Изменить в сети")}</.link>
-            <.link :if={editable?(service,@data)} id={"edit-service-#{service.id}"} class="work-button work-outline"
+            <RitmicaWeb.DataTable.action :if={!network && !service.owner_branch_id && !service.unified && Ritmica.Permissions.available?(@data.org, :network_catalog)}
+              navigate={NetworkWorkspace.path(@data.org.id, :services, @data.branch.id, %{"service" => service.id})} icon="globe" label={gettext("Изменить в сети")} />
+            <RitmicaWeb.DataTable.action :if={editable?(service,@data)} id={"edit-service-#{service.id}"}
               aria-label={gettext("Изменить услугу %{name}", name: service.name)} aria-haspopup="dialog"
-              patch={StudioLive.dialog_path(@data, @params, "service", service.id)}>{gettext("Изменить")}</.link>
-            <.link :if={editable?(service,@data)} id={"copy-service-#{service.id}"} class="work-button work-outline"
+              patch={StudioLive.dialog_path(@data, @params, "service", service.id)} icon="pencil" label={gettext("Изменить")} />
+            <RitmicaWeb.DataTable.action :if={editable?(service,@data)} id={"copy-service-#{service.id}"}
               aria-label={gettext("Копировать услугу %{name}", name: service.name)} aria-haspopup="dialog"
-              patch={copy_path(@data, @params, service)}>{gettext("Копировать")}</.link>
+              patch={copy_path(@data, @params, service)} icon="copy" label={gettext("Копировать")} />
           </div>
         </li>
       </ul>

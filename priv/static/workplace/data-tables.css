@@ -39,27 +39,8 @@
 #network-register tbody th { color: var(--ink); font-size: inherit; font-weight: 600; }
 .network-register-open a { display: block; }
 .network-register-open a + a { margin-top: .3rem; }
-.register-options { position: relative; }
-.register-options > summary { cursor: pointer; list-style: none; }
-.register-options > summary::-webkit-details-marker { display:none; }
-.register-options > summary::after { content: "⌄"; margin-inline-start:.3rem; }
-.register-options-panel {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + .4rem);
-  inset-inline-end: 0;
-  width: 20rem;
-  padding: .9rem;
-  display: grid;
-  gap: .75rem;
-  box-shadow: 0 .45rem 1.25rem var(--shadow-popover);
-}
-@media (max-width: 760px) {
-  .register-options { width:100%; }
-  .register-options-panel { position:static; width:100%; margin-top:.5rem; box-shadow:none; }
-}
 .table-collection { min-width: 0; }
-.table-order-form { width: min(100%, 16rem); margin-block-end: .7rem; }
+.table-order-form { width: fit-content; margin: 0 0 .6rem auto; }
 .table-pagination { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:.65rem; margin-top:.75rem; }
 .table-filter-count { border-radius: 1rem; padding: 0 .45rem; color: var(--ink); background: var(--hover); }
 :is(.report-table, .growth-table, .ops-table, .finance-table-wrap):has(> .table-collection) { min-width: 0; overflow: visible; }

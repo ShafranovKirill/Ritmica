@@ -40,12 +40,8 @@
           </.link>
         </div>
         <div class="admin-actions">
-          <.link :if={Ritmica.Permissions.available?(@data.org, :journal) && Enum.any?(@data.working_branches, &(&1.id == branch.id))} class="work-button work-outline" navigate={RitmicaWeb.JournalPaths.journal_path(@data.org.id, branch.id, %{})}>
-            {gettext("Перейти")}
-          </.link>
-          <.link class="work-button work-outline" id={"edit-branch-#{branch.id}"} aria-haspopup="dialog" patch={RitmicaWeb.StudioLive.dialog_path(@data, @params, "edit_branch", branch.id)}>
-            {gettext("Настройки филиала")}
-          </.link>
+          <RitmicaWeb.DataTable.action :if={Ritmica.Permissions.available?(@data.org, :journal) && Enum.any?(@data.working_branches, &(&1.id == branch.id))} navigate={RitmicaWeb.JournalPaths.journal_path(@data.org.id, branch.id, %{})} icon="calendar-days" label={gettext("Перейти")} />
+          <RitmicaWeb.DataTable.action id={"edit-branch-#{branch.id}"} aria-haspopup="dialog" patch={RitmicaWeb.StudioLive.dialog_path(@data, @params, "edit_branch", branch.id)} icon="settings" label={gettext("Настройки филиала")} />
         </div>
       </li>
     </ul>

@@ -96,7 +96,7 @@
           </SaladUI.Table.table_header>
           <SaladUI.Table.table_body>
             <SaladUI.Table.table_row :for={entry <- page_rows}>
-              <SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell data-label={gettext("Клиент")}>
                 <.link
                   navigate={OperationsLive.path(org.id, :clients, branch.id, %{"client" => entry.customer_id})}
                   class="work-inline-link"
@@ -104,21 +104,16 @@
                   {entry.customer}
                 </.link>
               </SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell><RitmicaWeb.TableLinks.entity kind={:service} org={org} branch={branch.id} id={entry.service_id} label={entry.service} /></SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell><RitmicaWeb.TableLinks.entity kind={:staff} org={org} branch={branch.id} id={entry.performer_id} label={entry.performer || gettext("Любой")} /></SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell>{entry.from_date} — {entry.to_date}</SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell data-label={gettext("Услуга")}><RitmicaWeb.TableLinks.entity kind={:service} org={org} branch={branch.id} id={entry.service_id} label={entry.service} /></SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell data-label={gettext("Исполнитель")}><RitmicaWeb.TableLinks.entity kind={:staff} org={org} branch={branch.id} id={entry.performer_id} label={entry.performer || gettext("Любой")} /></SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell data-label={gettext("Период")}>{entry.from_date} — {entry.to_date}</SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell data-label={gettext("Состояние")}>
                 {if delivery = @data.deliveries[entry.id],
                   do: state(delivery.status),
                   else: gettext("Ожидает подбора")}
               </SaladUI.Table.table_cell>
               <SaladUI.Table.table_cell>
-                <.link
-                  patch={panel_path(assigns, Map.put(@params, "entry", to_string(entry.id)))}
-                  class="work-button work-outline"
-                >
-                  {gettext("Подобрать время")}
-                </.link>
+                <RitmicaWeb.DataTable.action patch={panel_path(assigns, Map.put(@params, "entry", to_string(entry.id)))} icon="clock" label={gettext("Подобрать время")} />
               </SaladUI.Table.table_cell>
             </SaladUI.Table.table_row>
           </SaladUI.Table.table_body>

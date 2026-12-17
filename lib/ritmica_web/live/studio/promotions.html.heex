@@ -9,8 +9,8 @@
         <RitmicaWeb.SharedItem.badge :if={!item.owner_branch_id} />
         <span :if={!manage && !item.branch_visible} class="work-hint">{gettext("Отключено здесь")}</span>
       </div>
-      <.link :if={editable?(item,@data)} class="work-button work-outline" id={"edit-promotion-#{item.id}"}
-        patch={StudioLive.dialog_path(@data, @params, "edit_promotion", item.id)}>{gettext("Изменить")}</.link>
+      <RitmicaWeb.DataTable.action :if={editable?(item,@data)} id={"edit-promotion-#{item.id}"}
+        patch={StudioLive.dialog_path(@data, @params, "edit_promotion", item.id)} icon="pencil" label={gettext("Изменить")} />
       <RitmicaWeb.SharedItem.visibility :if={manage && is_list(item.disabled_branch_ids)} kind="promotion" item={item} event="promotion-visibility" />
     </li>
   </ul>

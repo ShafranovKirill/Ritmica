@@ -10,7 +10,23 @@ defmodule RitmicaWeb.GroupsLive.WeeklyList do
 
   embed_templates("weekly_list.html")
   embed_templates("schedules.html")
-  embed_templates("personal_cards.html")
+
+  defp personal_customer(assigns) do
+    clients = Enum.uniq_by(assigns.row.guests, & &1.customer_id)
+    assigns = assign(assigns, guest: List.first(clients), multiple: length(clients) > 1)
+
+    ~H"""
+      <.link :if={!@multiple && @guest} id={"schedule-visit-#{@guest.id}"}
+        patch={RitmicaWeb.ScheduleDrawer.path(GroupsLive.drawer_base(@data, %{}), :visit, @guest.id)}
+        class="work-inline-link" title={gettext("К записи")}>{@guest.name}</.link>
+      <span :if={@multiple}>{gettext("Несколько клиентов")}</span>
+      <span :if={!@guest} class="personal-schedule-available">{gettext("Свободно")}</span>
+      <small :if={!@multiple && @guest && @guest.phone} class="work-hint">{@guest.phone}</small>
+      <SaladUI.Badge.badge :if={@row.payment_status} class="work-badge personal-payment-status" data-payment={@row.payment_status}>
+        <span class="work-sr-only">{gettext("Оплата")}</span>{payment_label(@row.payment_status)}
+      </SaladUI.Badge.badge>
+    """
+  end
 
   defp filter_summary(data, filters) do
     trainer = Enum.find(data.trainers, &(&1.id == filters[:trainer_id]))

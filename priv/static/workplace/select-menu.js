@@ -2,6 +2,8 @@
 export function positionMenu(trigger, list) {
   const box = trigger.getBoundingClientRect();
   const gap = 6;
+  const width = Math.min(window.innerWidth - 2 * gap, trigger.closest(".list-sort") ? 240 : box.width);
+  const left = Math.max(gap, Math.min(box.left, window.innerWidth - gap - width));
   const below = window.innerHeight - box.bottom - 2 * gap;
   const above = box.top - 2 * gap;
   const maxHeight = 360;
@@ -11,7 +13,7 @@ export function positionMenu(trigger, list) {
   const upwards = below < needed && above > below;
   const space = upwards ? above : below;
   Object.assign(list.style, {
-    left: box.left + "px", width: box.width + "px",
+    left: left + "px", width: width + "px",
     top: upwards ? "auto" : (box.bottom + gap) + "px",
     bottom: upwards ? (window.innerHeight - box.top + gap) + "px" : "auto",
     maxHeight: Math.min(maxHeight, Math.max(40, space)) + "px"

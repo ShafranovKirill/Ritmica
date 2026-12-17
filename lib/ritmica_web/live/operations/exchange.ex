@@ -107,9 +107,9 @@ defmodule RitmicaWeb.OperationsLive.Exchange do
             <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Строка")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Результат")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Причина")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
             <SaladUI.Table.table_body>
               <SaladUI.Table.table_row :for={{number, result} <- page_rows}>
-                <SaladUI.Table.table_cell>{number}</SaladUI.Table.table_cell>
-                <SaladUI.Table.table_cell>{if result["id"], do: gettext("Создано №%{id}", id: result["id"]), else: gettext("Ошибка")}</SaladUI.Table.table_cell>
-                <SaladUI.Table.table_cell>{import_error(result["error"])}</SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell data-label={gettext("Строка")}>{number}</SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell data-label={gettext("Результат")}>{if result["id"], do: gettext("Создано №%{id}", id: result["id"]), else: gettext("Ошибка")}</SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell data-label={gettext("Причина")}>{import_error(result["error"])}</SaladUI.Table.table_cell>
               </SaladUI.Table.table_row>
             </SaladUI.Table.table_body>
           </RitmicaWeb.DataTable.table>

@@ -996,10 +996,6 @@ defmodule RitmicaWeb.WorkScheduleLive do
       </div>
       <RitmicaWeb.FilterBar.select id="schedule-filter-space" name="space" label={gettext("Пространство")}
         value={@data.filters.space || ""} options={[{gettext("Все пространства"), ""} | Enum.map(@data.spaces, &{&1.name, &1.id})]} />
-      <div class="schedule-sort">
-        <RitmicaWeb.FilterBar.select id="schedule-filter-sort" name="sort" label={gettext("Сортировка")}
-          value={@data.filters.sort} options={[{gettext("По имени"), ""}, {gettext("По занятому времени"), "busy"}, {gettext("По свободному времени"), "free"}]} />
-      </div>
     </div>
     """
   end
@@ -1076,6 +1072,8 @@ defmodule RitmicaWeb.WorkScheduleLive do
                     <.availability_switch :if={compact_plan?(@data)} data={@data} />
                     <.actual_filters :if={@data.mode == :actual} data={@data} />
                   </div>
+                  <RitmicaWeb.FilterBar.sort :if={@data.mode == :actual} id="schedule-filter-sort"
+                    value={@data.filters.sort} options={[{gettext("По имени"), ""}, {gettext("По занятому времени"), "busy"}, {gettext("По свободному времени"), "free"}]} />
                 </RitmicaWeb.FilterBar.form>
                 <div id="schedule-period" class="work-schedule-toolbar">
                   <.period_switch data={@data} />

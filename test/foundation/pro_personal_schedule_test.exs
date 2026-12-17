@@ -185,7 +185,13 @@ defmodule Ritmica.ProPersonalScheduleTest do
     assert booking.comment == "Нужен коврик"
 
     {:ok, list, _} = live(conn, base <> "/personal-schedule?day=#{s.day}")
-    assert has_element?(list, "#personal-schedule-list", s.customer.name)
+
+    assert has_element?(
+             list,
+             "#personal-schedule-list table tbody td.schedule-customer a",
+             s.customer.name
+           )
+
     assert has_element?(list, "#personal-schedule-list", "Кабинет")
 
     {:ok, journal, _} = live(conn, base <> "/journal?day=#{s.day}")
@@ -812,7 +818,7 @@ defmodule Ritmica.ProPersonalScheduleTest do
     refute has_element?(closed, "#new-booking-sheet")
   end
 
-  test "personal cards keep editing and access to individual lessons in the list",
+  test "personal table rows keep editing and access to individual lessons in the list",
        %{s: s, p: p, base: base} do
     assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:payments])
 
@@ -828,13 +834,15 @@ defmodule Ritmica.ProPersonalScheduleTest do
     conn = staff_conn(s.owner, "personal-cards@example.test")
     {:ok, view, _} = live(conn, base <> "/personal-schedule?day=#{s.day}")
 
-    card = "#personal-schedule-#{id}"
-    assert has_element?(view, card, "Осталось 1 из 1")
-    assert has_element?(view, card, "10:00–10:45")
-    assert has_element?(view, card, "Свободно")
-    assert has_element?(view, card, "Кабинет")
+    schedule_row = "tr#personal-schedule-#{id}"
+    assert has_element?(view, schedule_row, "Осталось 1 из 1")
+    assert has_element?(view, schedule_row, "10:00–10:45")
+    assert has_element?(view, schedule_row, "Свободно")
+    assert has_element?(view, "#{schedule_row} #personal-edit-#{id}.table-action[title] svg")
+    assert has_element?(view, "#{schedule_row} .schedule-staff[data-label=Исполнитель]", p.name)
+    assert has_element?(view, schedule_row, "Кабинет")
 
-    assert has_element?(view, "#{card} h2", s.service.name)
+    assert has_element?(view, "#{schedule_row} .schedule-list-title", s.service.name)
     render_click(element(view, "#personal-series-open-#{id}"))
 
     assert has_element?(view, "#group-schedule-dialog .schedule-overview", p.name)
@@ -849,7 +857,7 @@ defmodule Ritmica.ProPersonalScheduleTest do
 
     assert assert_patch(view) =~ "series=#{id}"
     assert has_element?(view, "#group-schedule-dialog .schedule-dates-list li", "11:00–11:45")
-    assert has_element?(view, card, "11:00–11:45")
+    assert has_element?(view, schedule_row, "11:00–11:45")
     refute has_element?(view, "#group-series-edit-dialog")
 
     assert {:ok, %{dates: [%{session: slot}]}} =
@@ -901,7 +909,7 @@ defmodule Ritmica.ProPersonalScheduleTest do
     assert session_id == slot.id
 
     {:ok, list, _} = live(conn, base <> "/personal-schedule?day=#{s.day}")
-    assert has_element?(list, "#{card} [data-payment=unpaid]", "Не оплачено")
+    assert has_element?(list, "#{schedule_row} [data-payment=unpaid]", "Не оплачено")
     render_click(element(list, "#personal-series-open-#{id}"))
 
     assert has_element?(
@@ -972,7 +980,7 @@ defmodule Ritmica.ProPersonalScheduleTest do
 
     direct = base <> "/personal-schedule?series=#{id}&day=#{s.day}&focus_session=#{slot.id}"
     {:ok, direct_view, _} = live(conn, direct)
-    assert has_element?(direct_view, card)
+    assert has_element?(direct_view, schedule_row)
 
     assert has_element?(
              direct_view,

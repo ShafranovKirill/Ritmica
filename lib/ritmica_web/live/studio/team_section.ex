@@ -41,6 +41,8 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
           nil -> ""
           n -> to_string(n)
         end,
+      "team_q" =>
+        if(is_binary(params["team_q"]), do: String.slice(params["team_q"], 0, 160), else: ""),
       "team_status" => choice(params["team_status"], ~w(active dismissed all), "active")
     }
   end
@@ -130,10 +132,12 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
 
   defp visible_rows(rows, filters) do
     branch = id(filters["team_branch"])
+    query = filters["team_q"] |> String.trim() |> String.downcase()
 
     rows
     |> Enum.filter(fn row ->
-      (filters["team_role"] == "" or filters["team_role"] == to_string(row.role)) and
+      String.contains?(String.downcase(row.name), query) and
+        (filters["team_role"] == "" or filters["team_role"] == to_string(row.role)) and
         (is_nil(branch) or branch in row.branches) and
         (filters["team_status"] == "all" or
            row.dismissed? == (filters["team_status"] == "dismissed"))
@@ -158,7 +162,7 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
       data.org.id,
       path,
       NetworkWorkspace.return_context(data.branch, params),
-      Map.merge(Map.take(params, ~w(team_role team_branch team_status)), extra)
+      Map.merge(Map.take(params, ~w(team_q team_role team_branch team_status)), extra)
     )
   end
 
@@ -289,7 +293,7 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
 
   defp dialog_link(assigns) do
     ~H"""
-    <.link id={@action <> "-" <> to_string(@item)} patch={StudioLive.dialog_path(@data,@params,@action,@item)} aria-haspopup="dialog" class="work-button work-outline">{@label || gettext("Изменить")}</.link>
+    <RitmicaWeb.DataTable.action id={@action <> "-" <> to_string(@item)} patch={StudioLive.dialog_path(@data,@params,@action,@item)} aria-haspopup="dialog" icon={if @action == "edit_role", do: "pencil", else: "x"} label={@label || gettext("Изменить")} />
     """
   end
 

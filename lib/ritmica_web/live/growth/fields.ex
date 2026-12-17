@@ -36,6 +36,12 @@ defmodule RitmicaWeb.GrowthLive.Fields do
   def message(:direct_not_connected),
     do: gettext("Для импорта нужно активное подключение Директа.")
 
+  def message(:invalid_turnover),
+    do:
+      gettext(
+        "В фильтре «Оборот клиента» укажите обе суммы. Сумма «До» должна быть не меньше суммы «От»."
+      )
+
   def message(:invalid_period), do: gettext("Проверьте даты периода.")
 
   def message(%Ecto.Changeset{} = changeset) do

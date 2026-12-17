@@ -84,19 +84,13 @@
             <SaladUI.Table.table_cell data-label={gettext("Пространство")}>{row.session.room}</SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Дата на неделе")}>
               {local(row.session.starts_at, @data.branch)}
-              <.link :if={is_nil(row.session.cancelled_at) && Ritmica.Scheduling.Windows.can_place_groups?(@data.org)}
-                class="work-button work-outline" id={"copy-row-#{row.session.id}"}
-                patch={GroupsLive.path(@data.org.id, @data.branch.id, %{"day" => @data.day, "copy_day" => DateTime.to_date(DateTime.shift_zone!(row.session.starts_at, @data.branch.time_zone)), "copy_row" => row.session.id})}>
-                {gettext("Копировать строку")}
-              </.link>
             </SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Всего дат")}>{row.count}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell data-label={gettext("Действия")}>
-              <.link id={"group-dates-#{row.series.id}"}
-                patch={GroupsLive.series_path(@data, row.series.id)}
-                title={gettext("Открыть занятия")} aria-label={gettext("Открыть занятия")} class="work-button work-outline">
-                <RitmicaWeb.JournalComponents.journal_icon name="calendar-days" />
-              </.link>
+            <SaladUI.Table.table_cell class="row-actions">
+              <RitmicaWeb.DataTable.action :if={is_nil(row.session.cancelled_at) && Ritmica.Scheduling.Windows.can_place_groups?(@data.org)} id={"copy-row-#{row.session.id}"}
+                patch={GroupsLive.path(@data.org.id, @data.branch.id, %{"day" => @data.day, "copy_day" => DateTime.to_date(DateTime.shift_zone!(row.session.starts_at, @data.branch.time_zone)), "copy_row" => row.session.id})} icon="copy" label={gettext("Копировать строку")} />
+              <RitmicaWeb.DataTable.action id={"group-dates-#{row.series.id}"}
+                patch={GroupsLive.series_path(@data, row.series.id)} label={gettext("Открыть занятия")} icon="calendar-days" />
             </SaladUI.Table.table_cell>
           </SaladUI.Table.table_row>
         </SaladUI.Table.table_body>

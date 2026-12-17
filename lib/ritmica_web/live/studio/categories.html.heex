@@ -17,14 +17,14 @@
         </div>
         <div class="admin-actions">
           <RitmicaWeb.SharedItem.visibility :if={!network && !category.owner_branch_id} item={category} kind="category" />
-          <.link :if={!network && !category.owner_branch_id && !category.unified && Ritmica.Permissions.available?(@data.org, :network_catalog)}
-            navigate={NetworkWorkspace.path(@data.org.id, "services/categories", @data.branch.id, %{"edit_category" => category.id})} class="work-button work-outline">{gettext("Изменить в сети")}</.link>
-          <.link :if={editable?(category,@data)} id={"edit-category-#{category.id}"} class="work-button work-outline" aria-haspopup="dialog"
+          <RitmicaWeb.DataTable.action :if={!network && !category.owner_branch_id && !category.unified && Ritmica.Permissions.available?(@data.org, :network_catalog)}
+            navigate={NetworkWorkspace.path(@data.org.id, "services/categories", @data.branch.id, %{"edit_category" => category.id})} icon="globe" label={gettext("Изменить в сети")} />
+          <RitmicaWeb.DataTable.action :if={editable?(category,@data)} id={"edit-category-#{category.id}"} aria-haspopup="dialog"
             aria-label={gettext("Изменить категорию %{name}", name: category.name)}
-            patch={StudioLive.dialog_path(@data, @params, "edit_category", category.id)}>{gettext("Изменить")}</.link>
-          <.link :if={editable?(category,@data)} id={"delete-category-#{category.id}"} class="work-button work-outline"
+            patch={StudioLive.dialog_path(@data, @params, "edit_category", category.id)} icon="pencil" label={gettext("Изменить")} />
+          <RitmicaWeb.DataTable.action :if={editable?(category,@data)} id={"delete-category-#{category.id}"}
             aria-haspopup="dialog" aria-label={gettext("Удалить категорию %{name}", name: category.name)}
-            patch={StudioLive.dialog_path(@data, @params, "delete_category", category.id)}>{gettext("Удалить")}</.link>
+            patch={StudioLive.dialog_path(@data, @params, "delete_category", category.id)} icon="trash-2" label={gettext("Удалить")} />
         </div>
       </SaladUI.Card.card>
     </li>

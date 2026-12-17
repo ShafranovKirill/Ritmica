@@ -27,6 +27,47 @@ defmodule Ritmica.GrowthWorkplaceTest do
     end)
   end
 
+  test "funnel counts distinct customers and only marked visits, independently of manual stages" do
+    alias Ritmica.{Bookings, CRM, Organizations, Repo}
+    s = studio("automatic-funnel")
+    org = s.org.id
+    actor = s.owner.id
+    {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:crm])
+    {:ok, _} = CRM.move_stage(actor, org, s.customer.id, "lost")
+    trainer = performer(s)
+    shift(s, trainer)
+
+    load = fn stage ->
+      {:ok, result} =
+        CRM.Funnel.load(actor, org, s.branch.id, %{name: nil, stage: stage, page: 1, order: :id})
+
+      result
+    end
+
+    assert load.("unbooked").total == 1
+
+    [first, second] =
+      for {time, key} <- [{~T[10:00:00], "first"}, {~T[14:00:00], "second"}] do
+        {:ok, [booking]} =
+          Bookings.book(actor, org, "funnel-" <> key, s.customer.id, [
+            selection(s, moment(s, time), trainer)
+          ])
+
+        Repo.get!(Ritmica.Scheduling.Booking, booking)
+      end
+
+    assert load.("waiting").total == 1
+    Repo.update!(Ecto.Changeset.change(first, attendance: :arrived))
+    assert load.("once").total == 1
+    assert load.("repeat").rows == []
+    Repo.update!(Ecto.Changeset.change(second, attendance: :arrived))
+    result = load.("repeat")
+    assert [%{bookings: 2, visits: 2}] = result.rows
+
+    assert %{"all" => 1, "booked" => 1, "visited" => 1, "repeat" => 1, "once" => 0} =
+             result.totals
+  end
+
   test "client card and visit preserve the saved segment cursor and funnel stage" do
     alias Ritmica.{Bookings, CRM, Customers, Organizations}
     alias RitmicaWeb.{GrowthLive, OperationsLive}
@@ -143,6 +184,15 @@ defmodule Ritmica.GrowthWorkplaceTest do
              "Сегмент сохранён"
 
     assert {:ok, [segment]} = CRM.segments(actor, org)
+
+    assert {:ok, saved, _} = live(conn, GrowthLive.path(org, :segments, branch))
+    assert has_element?(saved, "#saved-segment")
+    render_change(element(saved, "#saved-segments"), %{"segment" => to_string(segment.id)})
+    assert assert_patch(saved) =~ "segment=#{segment.id}"
+    render_submit(element(saved, "#growth-audience"), %{"sort" => "name"})
+    query = URI.decode_query(URI.parse(assert_patch(saved)).query)
+    assert query["segment"] == to_string(segment.id)
+    assert query["sort"] == "name"
 
     assert {:ok, campaigns, _} =
              live(conn, GrowthLive.path(org, :campaigns, branch, %{"new" => "1"}))

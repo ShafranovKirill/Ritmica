@@ -2,26 +2,17 @@
   min-width: 0;
 }
 
-.growth-split,
-.growth-board,
 .growth-metrics {
   display: grid;
   gap: 1rem;
   align-items: start;
 }
 
-.growth-split {
-  grid-template-columns: minmax(13rem, 1fr) minmax(0, 3fr);
-}
-
 .growth-connection-editor {
+  display: grid; gap: 1rem; align-items: start;
   grid-template-columns: minmax(0, 3fr) minmax(14rem, 2fr);
 }
 
-.growth-board {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: .65rem;
-}
 
 .growth-heading {
   display: flex;
@@ -40,13 +31,6 @@
   border-block-end: 0;
 }
 
-.growth-client {
-  display: grid;
-  gap: .6rem;
-  border-block-start: 1px solid var(--border);
-  padding-block-start: .65rem;
-  overflow-wrap: anywhere;
-}
 
 .growth-metrics {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
@@ -91,26 +75,54 @@
   color: var(--muted);
 }
 
-@media (max-width: 1100px) {
-  .growth-board {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  }
-}
-
-.growth-mobile-filter {
-  display: none;
-}
-
 @media (max-width: 740px) {
   .growth-main .work-tabs { flex-wrap: wrap; }
-  .growth-mobile-filter { display: block; }
-  .growth-board > section:not([data-mobile-stage="active"]) { display: none; }
+  .growth-connection-editor { grid-template-columns: minmax(0, 1fr); }
+}
 
-  .growth-split,
-  .growth-connections,
-  .growth-board {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.customer-funnel {
+  container-type: inline-size;
+  min-width: 0;
+  --gap-width: 10rem;
+}
+.funnel-summary { display: grid; gap: .35rem; font-variant-numeric: tabular-nums; }
+.funnel-summary .work-hint { margin: .35rem 0; font-size: .84rem; }
+.funnel-line { display: grid; grid-template-columns: minmax(0,1fr) var(--gap-width); align-items: center; }
+.funnel-grid {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 5rem 9rem;
+  align-items: center;
+  gap: .8rem;
+  text-align: right;
+  padding: .65rem .8rem;
+}
+.funnel-grid > :first-child { text-align: left; }
+.funnel-labels { margin-right: var(--gap-width); color: var(--muted); font-size: .8rem; padding-block: .4rem 0; }
+.funnel-step, .funnel-gap {
+  color: var(--ink);
+  text-decoration: none;
+  border-radius: .6rem;
+}
+.funnel-step:hover, .funnel-gap:hover, .funnel-summary [aria-current=true] { background: var(--hover); }
+.funnel-summary [aria-current=true] { box-shadow: inset 0 0 0 1px var(--border); font-weight: 600; }
+.funnel-summary a:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.funnel-caption { display: grid; grid-template-columns: 7rem 1fr; align-items: center; }
+.funnel-track { display: block; height: .65rem; background: var(--border); border-radius: .3rem; }
+.funnel-track > span { display: block; background: var(--ink); height: 100%; border-radius: inherit; }
+.funnel-gap { display: flex; align-items: center; justify-content: space-between; margin-left: .4rem; font-size: .88rem; padding: .65rem; color: var(--muted); }
+.funnel-gap strong { color: var(--ink); }
+@container (max-width: 780px) {
+  .funnel-caption { grid-template-columns: 1fr; gap: .35rem; }
+  .funnel-grid { grid-template-columns: minmax(0,1fr) 4rem 6rem; gap: .5rem; }
+  .funnel-track { height: .35rem; }
+}
+@container (max-width: 550px) {
+  .customer-funnel .funnel-summary { padding: .75rem; gap: .2rem; }
+  .funnel-line { grid-template-columns: 1fr; }
+  .funnel-grid { padding: .4rem; font-size: .9rem; grid-template-columns: minmax(0,1fr) 3.6rem 5.5rem; gap: .25rem; }
+  .funnel-labels { margin: 0; font-size: .74rem; }
+  .funnel-gap { margin: 0; padding: .35rem .4rem; font-size: .8rem; }
+  #funnel-tools { width: 100%; }
 }
 
 .work-main.loyalty-main {

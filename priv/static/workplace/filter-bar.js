@@ -4,6 +4,54 @@ function dateLabel(value) {
   return value.split("-").reverse().join(".");
 }
 
+export const listFilters = {
+  mounted() {
+    this.form = this.el.closest("form");
+    this.onToggle = event => {
+      if (event.newState === "open") {
+        this.applied = false;
+        return;
+      }
+      if (this.applied || !this.el.querySelector("footer button[type=submit]")) return;
+
+      // Closing without applying must not submit draft filters on the next sort.
+      for (const input of this.el.querySelectorAll("input")) {
+        if (input.type === "radio" || input.type === "checkbox") {
+          input.checked = input.defaultChecked;
+        } else {
+          input.value = input.defaultValue;
+        }
+      }
+      for (const select of this.el.querySelectorAll(".work-filter-select")) {
+        select.dispatchEvent(new Event("change"));
+      }
+    };
+    this.restoreFocus = event => {
+      if (event.newState === "closed" && document.activeElement === document.body) {
+        document.getElementById(this.el.id + "-toggle")?.focus({preventScroll: true});
+      }
+    };
+    this.close = () => {
+      if (this.el.matches(":popover-open")) {
+        this.applied = true;
+        this.el.hidePopover();
+        document.getElementById(this.el.id + "-toggle")?.focus({preventScroll: true});
+      }
+    };
+    this.reset = e => { if (e.target.closest("footer a")) this.close(); };
+    this.el.addEventListener("beforetoggle", this.onToggle);
+    this.el.addEventListener("toggle", this.restoreFocus);
+    this.form.addEventListener("submit", this.close);
+    this.el.addEventListener("click", this.reset);
+  },
+  destroyed() {
+    this.el.removeEventListener("beforetoggle", this.onToggle);
+    this.el.removeEventListener("toggle", this.restoreFocus);
+    this.form.removeEventListener("submit", this.close);
+    this.el.removeEventListener("click", this.reset);
+  }
+};
+
 export const filterSelect = {
   mounted() {
     this.trigger = this.el.querySelector("[role=combobox]");
@@ -11,7 +59,14 @@ export const filterSelect = {
     this.place = event => {
       if (this.list.matches(":popover-open") && !(event.target instanceof Node && this.list.contains(event.target))) positionMenu(this.trigger, this.list);
     };
-    this.onChange = () => this.updated();
+    this.sort = this.el.closest(".list-sort");
+    this.onChange = () => {
+      this.updated();
+      const form = this.el.closest("form");
+      if (this.sort && form?.hasAttribute("phx-submit") && !form.hasAttribute("phx-change")) {
+        form.requestSubmit();
+      }
+    };
     this.onInvalid = () => {
       if (this.el.dataset.state === "closed") this.trigger.click();
     };
@@ -48,6 +103,11 @@ export const filterSelect = {
       option.setAttribute("aria-selected", String(selected));
       if (selected) {
         this.trigger.querySelector(".select-value").dataset.content = option.dataset.filterSelectOption;
+        if (this.sort) {
+          const label = document.getElementById(this.el.id + "-label").textContent;
+          this.trigger.title = label + " — " + option.dataset.filterSelectOption;
+          this.trigger.setAttribute("aria-description", option.dataset.filterSelectOption);
+        }
         const avatar = option.parentElement.querySelector(":scope > .staff-avatar");
         const current = this.trigger.querySelector(".staff-avatar");
         if (avatar && !avatar.isEqualNode(current)) {
@@ -99,6 +159,10 @@ export const filterPeriod = {
     this.trigger = this.el.querySelector("[data-period-trigger]");
     this.panel = this.el.querySelector("[data-period-panel]");
     this.custom = this.el.querySelector("[data-period-custom]");
+    this.applyPeriod = () => {
+      this.close();
+      this.el.closest("form[data-auto-period]")?.requestSubmit();
+    };
     this.customToggle = this.el.querySelector("[data-period-custom-toggle]");
 
     this.onClick = event => {
@@ -108,7 +172,7 @@ export const filterPeriod = {
       }
 
       if (event.target.closest("[data-period-done]")) {
-        this.close();
+        this.applyPeriod();
         return;
       }
 
@@ -119,7 +183,7 @@ export const filterPeriod = {
       from.value = preset.dataset.periodFrom;
       to.value = preset.dataset.periodTo;
       to.dispatchEvent(new Event("change", {bubbles: true}));
-      this.close();
+      this.applyPeriod();
     };
     this.onInput = () => this.updated();
     this.onInvalid = () => this.openCustom();

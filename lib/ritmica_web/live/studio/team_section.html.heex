@@ -1,11 +1,16 @@
 <section class="work-card admin-card admin-stack team-directory">
-  <RitmicaWeb.FilterBar.form id="team-filters" phx-change="team-filters" phx-submit="team-filters">
-    <RitmicaWeb.FilterBar.select id="team-role-filter" name="team_role" label={gettext("Роль в кабинете")} value={@filters["team_role"]}
-      options={[{gettext("Все роли"), ""}, {gettext("Без доступа"), "none"}] ++ Enum.map([:owner | Permissions.editable_roles(@data.org.role_policies)], &{role_label(&1, @data.org.role_policies), to_string(&1)})} />
-    <RitmicaWeb.FilterBar.branch name="team_branch" branches={@data.branches} value={@filters["team_branch"]} />
-    <RitmicaWeb.FilterBar.select id="team-status-filter" name="team_status" label={gettext("Статус сотрудника")} value={@filters["team_status"]}
-      options={[{gettext("Действующие"), "active"}, {gettext("Уволенные"), "dismissed"}, {gettext("Все сотрудники"), "all"}]} />
-  </RitmicaWeb.FilterBar.form>
+  <RitmicaWeb.FilterBar.form id="team-filters" class="list-tools" phx-change="team-filters" phx-submit="team-filters">
+    <RitmicaWeb.AdminFields.field name="team_q" type="search" label={gettext("Имя")} placeholder={gettext("Поиск по имени")}
+      value={@filters["team_q"]} maxlength="160" phx-debounce="300" />
+    <RitmicaWeb.FilterBar.panel id="team-options" live
+      count={RitmicaWeb.FilterBar.count(@filters, ~w(team_role team_branch)) + if(@filters["team_status"] == "active", do: 0, else: 1)}>
+      <RitmicaWeb.FilterBar.select id="team-role-filter" name="team_role" label={gettext("Роль в кабинете")} value={@filters["team_role"]}
+        options={[{gettext("Все роли"), ""}, {gettext("Без доступа"), "none"}] ++ Enum.map([:owner | Permissions.editable_roles(@data.org.role_policies)], &{role_label(&1, @data.org.role_policies), to_string(&1)})} />
+      <RitmicaWeb.FilterBar.branch name="team_branch" branches={@data.branches} value={@filters["team_branch"]} />
+      <RitmicaWeb.FilterBar.select id="team-status-filter" name="team_status" label={gettext("Статус сотрудника")} value={@filters["team_status"]}
+        options={[{gettext("Действующие"), "active"}, {gettext("Уволенные"), "dismissed"}, {gettext("Все сотрудники"), "all"}]} />
+    </RitmicaWeb.FilterBar.panel>
+    </RitmicaWeb.FilterBar.form>
   <p :if={@rows == []} class="work-hint" role="status">{gettext("Сотрудники не найдены.")}</p>
   <table :if={@rows != []} id="team-table" class="ops-table team-table" aria-label={gettext("Сотрудники")}>
     <thead><tr><th scope="col">{gettext("Сотрудник")}</th><th scope="col">{gettext("Должность")}</th><th scope="col">{gettext("Роль в кабинете")}</th><th scope="col">{gettext("Филиалы")}</th><th scope="col"><span class="work-sr-only">{gettext("Действия")}</span></th></tr></thead>
@@ -42,7 +47,7 @@
         </td>
         <td class="team-action-cell">
           <SaladUI.Button.button :if={row.kind != :invite} type="button" variant="outline" class="work-button work-outline team-more"
-            aria-label={gettext("Действия для %{name}", name: row.name)} {%{"popovertarget" => "team-actions-#{row.kind}-#{row.id}"}}>
+            title={gettext("Действия для %{name}", name: row.name)} aria-label={gettext("Действия для %{name}", name: row.name)} {%{"popovertarget" => "team-actions-#{row.kind}-#{row.id}"}}>
             <span aria-hidden="true">⋯</span>
           </SaladUI.Button.button>
           <div :if={row.kind != :invite} popover id={"team-actions-#{row.kind}-#{row.id}"} class="team-action-popover" phx-hook="TeamActionMenu">

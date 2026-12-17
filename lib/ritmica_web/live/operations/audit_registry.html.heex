@@ -1,29 +1,28 @@
 <% %{org: org, branch: branch, audit: page} = @data %>
 <SaladUI.Card.card :if={!@params["record"]} class="work-card admin-card audit-controls">
-  <RitmicaWeb.FilterBar.form id="audit-filter" phx-submit="filter" phx-change="audit-type">
+  <RitmicaWeb.FilterBar.form id="audit-filter" data-auto-period="true" class="list-tools" phx-submit="filter" phx-change="audit-type">
     <input :if={@params["size"]} type="hidden" name="size" value={page.size} />
     <RitmicaWeb.FilterBar.period id="audit-period" from_name="from" to_name="to" from={@params["from"]} to={@params["to"]} utc />
-    <RitmicaWeb.FilterBar.select id="audit-actor" name="actor" label={gettext("Кто")} value={@params["actor"]}
-      options={[{gettext("Все авторы"), ""} | actor_options(page.options.actors)]} />
-    <RitmicaWeb.FilterBar.select id="audit-action" name="action" label={gettext("Действие")} value={@params["action"]}
-      options={[{gettext("Все действия"), ""} | Enum.map(operations(), &{action_label(&1), &1})]} />
-    <RitmicaWeb.FilterBar.branch branches={@data.branches} value={@params["filter_branch"]} extra_options={[{gettext("Без филиала"), "none"}]} />
-    <RitmicaWeb.FilterBar.select id="audit-type" name="subject_type" label={gettext("Тип объекта")} value={@params["subject_type"]}
-      options={[{gettext("Все типы"), ""} | Enum.sort(Enum.map(page.options.types, &{subject_label(&1), &1}))]} />
-    <div :if={@params["subject_type"]} class="audit-object">
-      <RitmicaWeb.Pagination.links id="audit-object"
-        previous={page.options.previous && options_path(@data,@params,page.options.previous)}
-        next={page.options.next && options_path(@data,@params,page.options.next)}
-        previous_label={gettext("Предыдущие объекты")} next_label={gettext("Следующие объекты")} />
-      <RitmicaWeb.FilterBar.select id="audit-subject" name="subject" label={gettext("Объект")} value={@params["subject"]}
-      options={[{gettext("Все объекты"), ""} | subject_options(@data)]} />
-    </div>
-    <RitmicaWeb.FilterBar.select id="audit-sort" name="sort" label={gettext("Сортировка")} value={@params["sort"]}
+    <RitmicaWeb.FilterBar.panel id="audit-options" count={RitmicaWeb.FilterBar.count(@params, ~w(actor action filter_branch subject_type subject))}
+      reset={path(org.id,branch.id,page_params(@params,%{"all_dates" => "1"}))}>
+      <RitmicaWeb.FilterBar.select id="audit-actor" name="actor" label={gettext("Кто")} value={@params["actor"]}
+        options={[{gettext("Все авторы"), ""} | actor_options(page.options.actors)]} />
+      <RitmicaWeb.FilterBar.select id="audit-action" name="action" label={gettext("Действие")} value={@params["action"]}
+        options={[{gettext("Все действия"), ""} | Enum.map(operations(), &{action_label(&1), &1})]} />
+      <RitmicaWeb.FilterBar.branch branches={@data.branches} value={@params["filter_branch"]} extra_options={[{gettext("Без филиала"), "none"}]} />
+      <RitmicaWeb.FilterBar.select id="audit-type" name="subject_type" label={gettext("Тип объекта")} value={@params["subject_type"]}
+        options={[{gettext("Все типы"), ""} | Enum.sort(Enum.map(page.options.types, &{subject_label(&1), &1}))]} />
+      <div :if={@params["subject_type"]} class="audit-object">
+        <RitmicaWeb.Pagination.links id="audit-object"
+          previous={page.options.previous && options_path(@data,@params,page.options.previous)}
+          next={page.options.next && options_path(@data,@params,page.options.next)}
+          previous_label={gettext("Предыдущие объекты")} next_label={gettext("Следующие объекты")} />
+        <RitmicaWeb.FilterBar.select id="audit-subject" name="subject" label={gettext("Объект")} value={@params["subject"]}
+        options={[{gettext("Все объекты"), ""} | subject_options(@data)]} />
+      </div>
+    </RitmicaWeb.FilterBar.panel>
+    <RitmicaWeb.FilterBar.sort id="audit-sort" value={@params["sort"]}
       options={[{gettext("Сначала новые"), ""}, {gettext("Сначала ранние"), "oldest"}]} />
-    <div class="admin-actions">
-      <SaladUI.Button.button type="submit" variant="outline" class="work-button work-primary">{gettext("Применить")}</SaladUI.Button.button>
-      <.link patch={path(org.id,branch.id,page_params(@params,%{"all_dates" => "1"}))} class="work-button work-outline">{gettext("Сбросить")}</.link>
-    </div>
   </RitmicaWeb.FilterBar.form>
 </SaladUI.Card.card>
 <SaladUI.Card.card :if={@params["record"]} id="audit-detail" class="admin-stack work-card admin-card">

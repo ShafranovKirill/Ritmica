@@ -76,19 +76,19 @@
                         {label_branch(@data, row.branch_id)}
                       </.link>
                     </SaladUI.Table.table_head>
-                    <SaladUI.Table.table_cell>{total_visits(row)}</SaladUI.Table.table_cell>
-                    <SaladUI.Table.table_cell>{Map.get(row.visits, :cancelled, 0)}</SaladUI.Table.table_cell>
-                    <SaladUI.Table.table_cell>{percent(row.utilization)}</SaladUI.Table.table_cell>
-                    <SaladUI.Table.table_cell>{net(row.revenue)}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell data-label={gettext("Визиты")}>{total_visits(row)}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell data-label={gettext("Отмены")}>{Map.get(row.visits, :cancelled, 0)}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell data-label={gettext("Загрузка")}>{percent(row.utilization)}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell data-label={gettext("Выручка")}>{net(row.revenue)}</SaladUI.Table.table_cell>
                   </SaladUI.Table.table_row>
                 </SaladUI.Table.table_body>
                 <tfoot>
                   <SaladUI.Table.table_row>
                     <SaladUI.Table.table_head {%{scope: "row"}}>{gettext("Итого по выбранным филиалам")}</SaladUI.Table.table_head>
-                    <SaladUI.Table.table_cell>{total_visits(report)}</SaladUI.Table.table_cell>
-                    <SaladUI.Table.table_cell>{Map.get(report.visits, :cancelled, 0)}</SaladUI.Table.table_cell>
-                    <SaladUI.Table.table_cell>{percent(report.utilization)}</SaladUI.Table.table_cell>
-                    <SaladUI.Table.table_cell>{net(report.revenue)}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell data-label={gettext("Визиты")}>{total_visits(report)}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell data-label={gettext("Отмены")}>{Map.get(report.visits, :cancelled, 0)}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell data-label={gettext("Загрузка")}>{percent(report.utilization)}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell data-label={gettext("Выручка")}>{net(report.revenue)}</SaladUI.Table.table_cell>
                   </SaladUI.Table.table_row>
                 </tfoot>
               </RitmicaWeb.DataTable.table>
@@ -105,7 +105,9 @@
               </SaladUI.Table.table_row></SaladUI.Table.table_header>
               <SaladUI.Table.table_body><SaladUI.Table.table_row :for={row <- @data.content.services}>
                 <SaladUI.Table.table_head>{row.name}</SaladUI.Table.table_head>
-                <SaladUI.Table.table_cell :for={value <- [row.visits, row.completed, row.cancelled]}>{value}</SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell data-label={gettext("Записи")}>{row.visits}</SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell data-label={gettext("Завершённые")}>{row.completed}</SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell data-label={gettext("Отмены")}>{row.cancelled}</SaladUI.Table.table_cell>
               </SaladUI.Table.table_row></SaladUI.Table.table_body>
             </RitmicaWeb.DataTable.table>
           </div>
@@ -148,9 +150,9 @@
                 <SaladUI.Table.table_body>
                   <SaladUI.Table.table_row :for={{currency, funds} <- Enum.sort(report.revenue)}>
                     <SaladUI.Table.table_head {%{scope: "row"}}>{currency}</SaladUI.Table.table_head>
-                    <SaladUI.Table.table_cell>{money(funds.charged_minor, currency)}</SaladUI.Table.table_cell>
-                    <SaladUI.Table.table_cell>{money(funds.refunded_minor, currency)}</SaladUI.Table.table_cell>
-                    <SaladUI.Table.table_cell>{money(funds.net_minor, currency)}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell data-label={gettext("Получено")}>{money(funds.charged_minor, currency)}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell data-label={gettext("Возвращено")}>{money(funds.refunded_minor, currency)}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell data-label={gettext("Итого")}>{money(funds.net_minor, currency)}</SaladUI.Table.table_cell>
                   </SaladUI.Table.table_row>
                 </SaladUI.Table.table_body>
               </RitmicaWeb.DataTable.table>

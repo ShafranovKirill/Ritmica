@@ -26,12 +26,7 @@
           <br />{time(visit.starts_at, zone)} <RitmicaWeb.TableLinks.entity kind={:staff} org={org} branch={visit.branch_id} id={performer_id} label={performer} /> {booking_status(visit)}
           <br />{visit_branch} · {space || gettext("Не указано")}
         </div>
-        <.link
-          navigate={visit_path(org.id, visit.id, client.id, @params)}
-          class="work-button work-outline"
-        >
-          {gettext("К записи")}
-        </.link>
+        <RitmicaWeb.DataTable.action navigate={visit_path(org.id, visit.id, client.id, @params)} icon="calendar-days" label={gettext("К записи")} />
       </li>
     </ul>
     <.live_component module={RitmicaWeb.Pagination} id="customer-visit-pages"
@@ -85,7 +80,7 @@
         <ul class="ops-items">
           <li :for={entry <- page_rows}>
             <div><strong>+{entry.points}</strong> {entry.reason}<br />{time(entry.inserted_at, branch.time_zone)}</div>
-            <.link navigate={visit_path(org.id, entry.booking_id, client.id, @params)} class="work-inline-link">{gettext("К записи")}</.link>
+            <RitmicaWeb.DataTable.action navigate={visit_path(org.id, entry.booking_id, client.id, @params)} icon="calendar-days" label={gettext("К записи")} />
           </li>
         </ul>
       </.live_component>

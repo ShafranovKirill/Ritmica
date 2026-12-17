@@ -59,10 +59,10 @@ defmodule RitmicaWeb.GrowthLive.Conversions do
           <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Событие")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Дата")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Источник")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Состояние")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Запись")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
           <SaladUI.Table.table_body>
             <SaladUI.Table.table_row :for={row <- @data.conversions.rows}>
-              <SaladUI.Table.table_cell>{label(@goals, row.kind)}</SaladUI.Table.table_cell><SaladUI.Table.table_cell>{row.date |> DateTime.shift_zone!(@data.zone) |> Calendar.strftime("%d.%m.%Y %H:%M")}</SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell>{row.tags["utm_source"] || row.campaign_id || "—"}</SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell><SaladUI.Badge.badge class="work-badge">{status(row.status)}</SaladUI.Badge.badge></SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell><.link navigate={conversion_visit(@data, row.booking_id, @params)} class="work-inline-link">{gettext("Визит №")}{row.booking_id}</.link></SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell data-label={gettext("Событие")}>{label(@goals, row.kind)}</SaladUI.Table.table_cell><SaladUI.Table.table_cell data-label={gettext("Дата")}>{row.date |> DateTime.shift_zone!(@data.zone) |> Calendar.strftime("%d.%m.%Y %H:%M")}</SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell data-label={gettext("Источник")}>{row.tags["utm_source"] || row.campaign_id || "—"}</SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell data-label={gettext("Состояние")}><SaladUI.Badge.badge class="work-badge">{status(row.status)}</SaladUI.Badge.badge></SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell data-label={gettext("Запись")}><.link navigate={conversion_visit(@data, row.booking_id, @params)} class="work-inline-link">{gettext("Визит №")}{row.booking_id}</.link></SaladUI.Table.table_cell>
             </SaladUI.Table.table_row>
           </SaladUI.Table.table_body>
         </RitmicaWeb.DataTable.table>

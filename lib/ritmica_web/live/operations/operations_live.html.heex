@@ -35,7 +35,7 @@
         class="admin-stack"
       >
         <div class="admin-heading ops-client-toolbar">
-          <RitmicaWeb.FilterBar.form id="customer-search" phx-change="search" phx-submit="search">
+          <RitmicaWeb.FilterBar.form id="customer-search" class="list-tools" phx-change="search" phx-submit="search">
             <.field
               name="query"
               label={gettext("Найти клиента")}
@@ -76,7 +76,7 @@
             </SaladUI.Table.table_header>
             <SaladUI.Table.table_body>
               <SaladUI.Table.table_row :for={client <- @data.page.rows} id={"client-#{client.id}"}>
-                <SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell data-label={gettext("Имя")}>
                   <.link
                     patch={path(org.id, :clients, branch.id, Map.put(@client_filters, "client", client.id))}
                     class="ops-client-link"

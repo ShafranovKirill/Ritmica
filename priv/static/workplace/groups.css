@@ -117,7 +117,7 @@
 @container group-schedules (max-width: 900px) {
   #groups-screen .schedule-list > .admin-card { border: 0; box-shadow: none; background: transparent; }
   .group-schedule-table tbody tr { background: var(--surface); }
-  #group-schedule-list > .data-table-scroll { overflow: visible; }
+  .schedule-list .data-table-scroll { overflow: visible; }
   #groups-screen .group-schedule-table, .group-schedule-table tbody { display: block; min-width: 0; }
   .group-schedule-table thead {
     position: absolute;
@@ -127,14 +127,6 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .group-schedule-table tbody tr {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: .65rem .85rem;
-    padding: .9rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-  }
   .group-schedule-table tbody tr + tr { margin-top: .65rem; }
   #groups-screen .group-schedule-table td {
     display: block;
@@ -142,21 +134,69 @@
     padding: 0;
     border: 0;
   }
-  .group-schedule-table td::before {
+  .group-schedule-table td:is(.schedule-staff, .schedule-room)::before {
     display: block;
-    margin-bottom: .15rem;
     color: var(--muted);
     font-size: .75rem;
     content: attr(data-label);
   }
-  .group-schedule-table td:first-child { grid-column: 1 / -1; grid-row: 1; }
-  #groups-screen .group-schedule-table td:has(.group-list-row-actions) {
-    grid-column: 1 / -1;
-    display: flex;
+  .group-schedule-table tbody tr {
+    display: grid;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    grid-template-columns: minmax(0, 1fr) minmax(0, .35fr) minmax(6.25rem, .65fr);
+    grid-template-areas:
+      "title title time"
+      "client client client"
+      "staff room room"
+      "period actions actions";
     align-items: center;
-    justify-content: space-between;
+    gap: .65rem .55rem;
+    padding: .8rem;
   }
-  .group-list-row-actions .work-button { min-width: 2.75rem; min-height: 2.75rem; }
+  #personal-schedule-list td:first-child small { display: none; }
+  .group-schedule-table td:first-child { grid-area: title; }
+  #group-schedule-list tbody tr {
+    grid-template-areas: "title title time" "staff room room" "period actions actions";
+  }
+  #groups-screen .group-schedule-table .schedule-time {
+    grid-area: time;
+    display: flex;
+    flex-direction: column-reverse;
+    text-align: right;
+    gap: .1rem;
+  }
+  .group-schedule-table .schedule-time small { font-weight: 650; color: var(--ink); font-size: 1rem; margin: 0; }
+  .group-schedule-table .schedule-time span { font-size: .82rem; color: var(--muted); }
+  #groups-screen .group-schedule-table .schedule-customer {
+    grid-area: client;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 .5rem;
+  }
+  .group-schedule-table .schedule-customer small { grid-column: 1; }
+  .group-schedule-table .personal-payment-status { grid-column: 2; grid-row: 1 / span 2; margin: 0; max-width: 9rem; }
+  .group-schedule-table .schedule-staff { grid-area: staff; }
+  .group-schedule-table .schedule-room { grid-area: room; }
+  .group-schedule-table .schedule-period { grid-area: period; font-size: .85rem; }
+  .group-schedule-table .schedule-period small { font-size: .8rem; }
+  .group-schedule-table .group-list-row-actions .work-button { min-width: 2.8rem; min-height: 2.8rem; }
+  #groups-screen .group-schedule-table td:last-child { grid-area: actions; display: flex; justify-content: end; }
+  .group-schedule-table .group-list-row-actions { display: flex; gap: .2rem; }
+}
+@container group-schedules (max-width: 335px) {
+  .group-schedule-table tbody tr {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "title time" "client client" "staff room" "period period" "actions actions";
+  }
+  #group-schedule-list tbody tr {
+    grid-template-areas: "title time" "staff room" "period period" "actions actions";
+  }
+  .group-schedule-table .schedule-period small { display: inline; margin-left: .5rem; }
+  #groups-screen .group-schedule-table td:last-child { justify-content: stretch; }
+  .group-schedule-table .group-list-row-actions { width: 100%; gap: .4rem; }
+  .group-schedule-table .work-button { flex: 1; }
 }
 
 @media (max-width: 560px) {
@@ -171,73 +211,13 @@
   .group-series-table td:last-child::before { display: none; }
 }
 
-#personal-schedule-list { container-type: inline-size; }
-#personal-schedule-page { display: grid; gap: .65rem; }
-.personal-schedule-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr) auto;
-  grid-template-areas: "service customer staff period actions";
-  align-items: start;
-  gap: .75rem 1rem;
-  padding: 1rem 1.15rem;
-  font-size: .96rem;
-}
-.personal-schedule-card > div { min-width: 0; overflow-wrap: anywhere; }
-.personal-schedule-card h2 { margin: 0; font-size: 1rem; line-height: 1.35; }
-.personal-schedule-card .work-inline-link:hover { text-decoration: underline; }
-.personal-schedule-service { grid-area: service; }
-.personal-schedule-customer { grid-area: customer; }
-.personal-schedule-staff { grid-area: staff; }
-.personal-schedule-period { grid-area: period; }
-.personal-schedule-card > :is(.personal-schedule-service, .personal-schedule-customer, .personal-schedule-staff, .personal-schedule-period) {
-  display: grid;
-  justify-items: start;
-  align-content: start;
-  gap: .18rem;
-}
-.personal-schedule-card .work-hint { font-size: .8rem; }
-.personal-schedule-actions { grid-area: actions; display: flex; justify-content: end; gap: .25rem; }
-.personal-schedule-actions .work-button { width: 2rem; min-height: 2rem; padding: 0; }
-.personal-schedule-icon-line, .personal-schedule-interval { display: flex; align-items: baseline; gap: .35rem; }
-.personal-schedule-interval { flex-wrap: wrap; column-gap: .55rem; }
-.personal-schedule-icon-line svg { flex: 0 0 auto; align-self: flex-start; margin-block-start: .17em; color: var(--muted); }
+#personal-schedule-list th:first-child { width: 20%; }
+.schedule-customer .work-inline-link:hover { text-decoration: underline; }
+.schedule-customer .personal-payment-status { margin-top: .3rem; max-width: 100%; white-space: normal; }
 .personal-schedule-available { color: var(--success); font-weight: 600; }
-.personal-payment-status { max-width: 100%; }
 .personal-payment-status[data-payment="paid"] { background: var(--success-surface); border-color: var(--success-border); color: var(--success); }
 .personal-payment-status:is([data-payment="partial"], [data-payment="pending"], [data-payment="unpaid"]) { background: var(--warning-surface); border-color: var(--warning-border); color: var(--warning); }
 .schedule-create-icon { display: none; }
-
-@container (width > 50rem) {
-  .personal-schedule-card { align-items: center; }
-}
-@container (max-width: 50rem) {
-  .personal-schedule-card {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-areas: "service service actions" "customer staff period";
-  }
-  .personal-schedule-card > .personal-schedule-service { align-self: center; }
-}
-@container (max-width: 32rem) {
-  .personal-schedule-card {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: "service actions" "customer staff" "period period";
-    gap: .65rem;
-    padding: .75rem;
-  }
-  .personal-schedule-card > .personal-schedule-period {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: .16rem .6rem;
-  }
-  .personal-schedule-period > small { flex-basis: 100%; }
-}
-@media (pointer: coarse) {
-  .personal-schedule-actions .work-button { width: 2.75rem; min-height: 2.75rem; }
-}
-@container (max-width: 19rem) {
-  .personal-schedule-card { grid-template-areas: "service service" "customer staff" "period period" "actions actions"; }
-}
 
 .personal-schedule-dates {
   container-type: inline-size;

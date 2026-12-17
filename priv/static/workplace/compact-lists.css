@@ -1,0 +1,197 @@
+/* Actions share the same hit area in tables and standalone directories. */
+.work-button.table-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0;
+  flex: none;
+  vertical-align: middle;
+}
+.table-action:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.row-actions .table-action + .table-action { margin-left: .25rem; }
+#network-register .network-register-open .table-action { display: inline-flex; }
+@media (max-width: 760px), (pointer: coarse) {
+  .work-button.table-action { width: 2.8rem; min-height: 2.8rem; }
+}
+
+/* Respond to the available panel width, including sheets and the open sidebar. */
+.data-table-scroll, #network-register .report-table { container: records / inline-size; }
+@container records (max-width: 760px) {
+  :is(.data-table:not(.group-schedule-table), #network-register .network-register-table) {
+    display: block;
+    min-width: 0;
+    width: 100%;
+    white-space: normal;
+  }
+  :is(.data-table:not(.group-schedule-table), .network-register-table) > :is(tbody, tfoot) {
+    display: grid;
+    gap: .55rem;
+  }
+  :is(.data-table:not(.group-schedule-table), .network-register-table) > thead:not(:has(form,details,button)) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* Column search and cash filters remain reachable above the first result. */
+  :is(.data-table,.network-register-table) thead:has(form,details,button) {
+    display: block;
+    margin-bottom: .65rem;
+  }
+  :is(.data-table,.network-register-table) thead tr:has(form,details,button) {
+    display: flex;
+    gap: .5rem;
+    flex-wrap: wrap;
+  }
+  :is(.data-table,.network-register-table) thead tr:has(form,details,button) th:not(:has(form,details,button)) { display: none; }
+  :is(.data-table,#network-register .network-register-table) thead tr th:has(form,details,button) {
+    flex: 1 1 10rem;
+    min-width: 0;
+    padding: .5rem;
+    border: 0;
+  }
+  :is(.data-table:not(.group-schedule-table), .network-register-table) > :is(tbody,tfoot) > tr {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    align-items: center;
+    gap: .55rem .75rem;
+    padding: .8rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  :is(.data-table:not(.group-schedule-table), #network-register .network-register-table) > :is(tbody,tfoot) > tr > :is(td,th) {
+    display: block;
+    min-width: 0;
+    width: auto;
+    height: auto;
+    padding: 0;
+    text-align: start;
+    font-size: .93rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border: 0;
+    color: var(--ink);
+    background: transparent;
+  }
+  :is(.data-table:not(.group-schedule-table),.network-register-table) :is(tbody,tfoot) [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: .12rem;
+    font-size: .78rem;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .data-table:not(.group-schedule-table) :is(tbody,tfoot) tr > :first-child {
+    font-weight: 650;
+    grid-column: 1 / -1;
+  }
+  .data-table:not(.group-schedule-table) :is(tbody,tfoot) tr > :first-child::before { display: none; }
+  .data-table:not(.group-schedule-table) tr > :last-child:nth-child(even):not(:has(.table-action)) { grid-column: 1 / -1; }
+  .data-table:not(.group-schedule-table) td:has(> .table-action:only-child):last-child,
+  .data-table .row-actions { justify-self: end; }
+  .data-table:not(.group-schedule-table) tbody td[data-label]:has(> .work-badge:only-child)::before { display: none; }
+  .data-table tbody tr > td.finance-number:last-child { font-weight: 600; }
+  .data-table tfoot { margin-top: .6rem; font-weight: 600; }
+  .data-table .work-badge { max-width: 100%; white-space: normal; }
+  .ops-clients .data-table tbody tr { grid-template-areas: "client phone" "branch staff"; }
+  .ops-clients .data-table tbody tr td:first-child { grid-area: client; }
+  .ops-clients td:nth-child(2) { grid-area: branch; }
+  .ops-clients td:nth-child(3) { grid-area: staff; }
+  .ops-clients .data-table tbody tr td:nth-child(4) { grid-area: phone; justify-self: end; }
+  .ops-clients .data-table tbody td[data-label]:nth-child(4)::before { display: none; }
+  .ops-clients .data-table tbody tr:not(:has(td:nth-child(4))) td:first-child { grid-column: 1 / -1; }
+  .journal-entries tbody tr { grid-template-areas: "subject time" "staff status" "staff action"; }
+  .journal-entries.data-table tbody tr td:first-child { grid-area: time; justify-self: end; }
+  .journal-entries tbody td:nth-child(2) { grid-area: subject; }
+  .journal-entries tbody td:nth-child(3) { grid-area: staff; }
+  .journal-entries tbody td:nth-child(4) { grid-area: status; justify-self: end; }
+  .journal-entries.data-table tbody tr td:last-child { grid-area: action; justify-self: end; }
+  .journal-entries.data-table tbody td[data-label]:nth-child(2)::before { display: none; }
+  .network-register-table td[data-label] { align-self: start; }
+  .network-register-table .network-register-customer { grid-column: 1 / -1; grid-row: 1; }
+  .network-register-table .network-register-open { grid-column: 2; grid-row: 1; justify-self: end; }
+  #network-register .network-register-table tbody tr .network-register-customer { padding-right: 3.2rem; }
+  .network-register-table td.network-register-status { align-self: center; }
+  #network-register .network-register-table tbody tr .network-register-status::before { display: none; }
+}
+
+@media (max-width: 760px) {
+  .team-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: .55rem .7rem;
+    align-items: center;
+    padding: .8rem 0;
+  }
+  .team-table tbody tr > :is(td,th) { min-width: 0; padding: 0; }
+  .team-table tbody th:first-child { grid-column: 1 / -1; padding-right: 3rem; }
+  .team-table tbody td[data-label]::before { display: block; content: attr(data-label); font-size: .78rem; }
+  .team-table tbody td:nth-child(4) { grid-column: 1 / -1; }
+  .team-table tbody td.team-action-cell { position: absolute; top: .65rem; right: 0; }
+  .team-table .team-more { width: 2.8rem; min-height: 2.8rem; }
+  .service-team-table .service-team-action .service-remove { width: 2.8rem; min-height: 2.8rem; }
+  .studio-branch-list > li, .ops-items > li, .growth-row {
+    gap: .45rem;
+    padding-block: .75rem;
+    overflow-wrap: anywhere;
+  }
+  .studio-branch-list > li > :first-child, .ops-items > li:has(> .table-action) > div {
+    min-width: 0;
+    flex: 1 1 10rem;
+  }
+  .studio-branch-list > li > .admin-actions, .category-card > .admin-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .3rem;
+    align-items: center;
+    justify-content: end;
+    margin-left: auto;
+  }
+  .studio-branch-list > li:has(.studio-row-with-photo) > .studio-row-with-photo {
+    flex: 1 0 100%;
+    align-items: start;
+  }
+  .studio-branch-list > li > .admin-actions:empty { display: none; }
+  .studio-row-with-photo .work-hint { font-size: .84rem; }
+  .studio-branch-list .studio-row-with-photo img { width: 3.6rem; height: 3.6rem; }
+  .category-card, .space-card .space-summary { gap: .45rem; }
+  .operator-card-grid .admin-card { padding: .85rem; gap: .5rem; }
+  .operator-directory-card .operator-directory-actions { display: flex; align-items: center; justify-content: end; gap: .4rem; }
+  .operator-directory-actions .work-button.table-action { width: 2.8rem; }
+  .operator-card-grid .operator-directory-card:has(> .table-action) {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+  }
+  .operator-directory-card > .table-action { grid-area: 1 / 2 / 3; align-self: center; }
+  .staff-profile-rows > li:has(> span) {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: .35rem .6rem;
+    overflow-wrap: anywhere;
+  }
+  .staff-profile-rows > li > a:first-child { grid-column: 1 / -1; }
+  .today-table tbody tr {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    align-items: center;
+    gap: .55rem;
+  }
+  .today-table tbody td[data-label] { display: block; }
+  .today-table tbody td[data-label]::before { display: block; font-size: .78rem; }
+  .today-table tbody td:last-child { grid-area: 1 / 2; justify-self: end; padding: 0; }
+  .branch-day-table tbody tr {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    align-items: center;
+    gap: .4rem .55rem;
+    padding-block: .75rem;
+  }
+  .branch-day-table tbody td:first-child { grid-area: 1 / 2; text-align: end; font-weight: 650; }
+  .branch-day-table tbody td:nth-child(2) { grid-area: 1 / 1; font-weight: 650; }
+  .branch-day-table tbody td[data-label] { grid-column: auto; }
+  .branch-day-table tbody td[data-label]::before { display: block; content: attr(data-label); font-size: .78rem; }
+}

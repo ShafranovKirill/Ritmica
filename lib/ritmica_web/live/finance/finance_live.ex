@@ -622,13 +622,6 @@ defmodule RitmicaWeb.FinanceLive do
   def kind(:pass), do: gettext("Абонемент")
   def kind(:certificate), do: gettext("Сертификат")
 
-  defp cash_filter_label("source", "cash"), do: gettext("Касса")
-  defp cash_filter_label("source", "online"), do: gettext("Онлайн")
-  defp cash_filter_label("operation", "refund"), do: gettext("Возврат")
-  defp cash_filter_label("operation", "charge"), do: gettext("Приход")
-  defp cash_filter_label("status", value), do: label(status(value))
-  defp cash_filter_label(_, value), do: value
-
   defp params_for(params),
     do:
       Map.take(

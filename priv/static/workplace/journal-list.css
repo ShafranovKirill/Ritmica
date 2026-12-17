@@ -71,15 +71,21 @@
 @container journal-list (max-width: 700px) {
   .journal-list-heading { display: none; }
   .journal-list-entry {
-    grid-template-columns: 48px minmax(0, 1fr) auto;
-    align-items: start;
-    gap: 3px 8px;
-    padding: 14px 12px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .25rem .65rem;
+    padding: .75rem .8rem;
   }
-  .journal-list-time { grid-area: 1 / 1 / 4; }
-  .journal-list-details { grid-area: 1 / 2 / 2 / 4; }
-  .journal-list-person, .journal-list-room { grid-column: 2; font-size: .8rem; }
+  .journal-list-time {
+    grid-area: 1 / 2;
+    display: flex;
+    align-items: baseline;
+    justify-content: end;
+    gap: 0;
+  }
+  .journal-list-time span:not(:empty)::before { content: "–"; }
+  .journal-list-details { grid-area: 1 / 1; }
+  .journal-list-person, .journal-list-room { grid-column: 1; font-size: .84rem; }
   .journal-list-room { color: var(--muted); }
-  .journal-list-status { grid-area: 2 / 3 / 4; align-self: center; max-width: 108px; font-size: .75rem; }
+  .journal-list-status { grid-area: 2 / 2 / 4; justify-self: end; max-width: 8rem; font-size: .78rem; }
   .journal-list-entry > svg { display: none; }
 }

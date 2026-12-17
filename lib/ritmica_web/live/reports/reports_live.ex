@@ -217,12 +217,12 @@ defmodule RitmicaWeb.ReportsLive do
             <SaladUI.Table.table_body>
               <SaladUI.Table.table_row :for={row <- page_rows} id={"report-performer-#{row.performer_id}-#{row.branch_id}"}>
                 <SaladUI.Table.table_head {%{scope: "row"}}><RitmicaWeb.TableLinks.entity kind={:staff} org={@data.org} branch={row.branch_id} id={row.performer_id} label={row.name} /></SaladUI.Table.table_head>
-                <SaladUI.Table.table_cell><RitmicaWeb.TableLinks.entity kind={:branch} org={@data.org} branch={row.branch_id} label={label_branch(@data, row.branch_id)} /></SaladUI.Table.table_cell>
-                <SaladUI.Table.table_cell>{total_visits(row)}</SaladUI.Table.table_cell>
-                <SaladUI.Table.table_cell>{Map.get(row.visits, :completed, 0)}</SaladUI.Table.table_cell>
-                <SaladUI.Table.table_cell>{Map.get(row.visits, :no_show, 0)}</SaladUI.Table.table_cell>
-                <SaladUI.Table.table_cell>{Map.get(row.visits, :cancelled, 0)}</SaladUI.Table.table_cell>
-                <SaladUI.Table.table_cell>{net(row.revenue)}</SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell data-label={gettext("Филиал")}><RitmicaWeb.TableLinks.entity kind={:branch} org={@data.org} branch={row.branch_id} label={label_branch(@data, row.branch_id)} /></SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell data-label={gettext("Визиты")}>{total_visits(row)}</SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell data-label={gettext("Завершённые")}>{Map.get(row.visits, :completed, 0)}</SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell data-label={gettext("Неявки")}>{Map.get(row.visits, :no_show, 0)}</SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell data-label={gettext("Отмены")}>{Map.get(row.visits, :cancelled, 0)}</SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell data-label={gettext("Выручка")}>{net(row.revenue)}</SaladUI.Table.table_cell>
               </SaladUI.Table.table_row>
             </SaladUI.Table.table_body>
           </RitmicaWeb.DataTable.table>

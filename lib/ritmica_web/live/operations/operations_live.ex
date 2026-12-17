@@ -422,6 +422,9 @@ defmodule RitmicaWeb.OperationsLive do
     command("filter", Map.delete(filters, "subject"), socket)
   end
 
+  defp command("audit-type", %{"_target" => ["sort"]} = filters, socket),
+    do: command("filter", filters, socket)
+
   defp command("audit-type", _, socket), do: socket
 
   defp command(

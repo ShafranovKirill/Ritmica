@@ -108,6 +108,18 @@ defmodule RitmicaWeb.GrowthLive do
     do: {:noreply, socket |> assign(draft: %{}, key: Ecto.UUID.generate()) |> refresh()}
 
   @impl true
+  def handle_event("filters", params, %{assigns: %{data: %{section: :funnel} = data}} = socket) do
+    query =
+      params
+      |> Map.take(~w(name sort))
+      |> Map.filter(fn {_, v} -> is_binary(v) end)
+      |> Map.update("name", "", &String.trim/1)
+      |> Map.put("stage", data.stage)
+      |> nonempty()
+
+    {:noreply, push_patch(socket, to: towards(data, query), replace: true)}
+  end
+
   def handle_event(event, params, socket) do
     params = Map.filter(params, fn {_, value} -> is_binary(value) end)
     socket = refresh(socket)
@@ -180,24 +192,29 @@ defmodule RitmicaWeb.GrowthLive do
          {:ok, segments} <- CRM.segments(actor, org.id),
          {:ok, rows, filters, next} <- segment_rows(actor, org.id, segments, params, criteria) do
       {:ok,
-       %{categories: categories, segments: segments, rows: rows, filters: filters, next: next}}
+       %{
+         categories: categories,
+         segments: segments,
+         rows: rows,
+         filters: filters,
+         fields: segment_fields(filters),
+         next: next
+       }}
     end
   end
 
-  defp content(:funnel, actor, org, branch, params) do
-    filter = if branch, do: %{"branch_id" => branch.id}, else: %{}
+  defp content(:funnel, actor, org, %{id: branch}, params) do
+    options = %{
+      name: params["name"],
+      stage: params["stage"],
+      page: id(params["page"]) || 1,
+      order: RitmicaWeb.FilterBar.customer_order(params["sort"])
+    }
 
-    with {:ok, rows} <- CRM.search(actor, org.id, filter),
-         {:ok, categories} <- CRM.categories(actor, org.id) do
-      stage =
-        Enum.find_value(localized_stages(), "new", fn {_, key} ->
-          if key == params["stage"], do: key
-        end)
-
-      {:ok,
-       %{columns: Enum.group_by(rows, & &1.stage), categories: categories, mobile_stage: stage}}
-    end
+    CRM.Funnel.load(actor, org.id, branch, options)
   end
+
+  defp content(:funnel, _, _, nil, _), do: {:error, :not_found}
 
   defp content(:bonuses, actor, org, %{id: branch}, params) do
     CRM.bonus_balances(actor, org.id, branch, params["name"], id(params["after"]) || 0)
@@ -267,12 +284,60 @@ defmodule RitmicaWeb.GrowthLive do
          do: {:ok, page.rows, filters, page.next}
   end
 
+  defp segment_fields(%{"turnover" => turnover} = filters) do
+    filters
+    |> Map.delete("turnover")
+    |> Map.put("currency", turnover["currency"])
+    |> Map.put("turnover_min", decimal_amount(turnover["min_minor"]))
+    |> Map.put("turnover_max", decimal_amount(turnover["max_minor"]))
+  end
+
+  defp segment_fields(filters), do: filters
+
+  defp decimal_amount(minor),
+    do: "#{div(minor, 100)}." <> String.pad_leading(to_string(rem(minor, 100)), 2, "0")
+
+  defp command("choose-segment", %{"segment" => raw}, %{section: :segments} = data, socket) do
+    if raw == "" || Enum.any?(data.segments, &(&1.id == id(raw))) do
+      query = Map.take(socket.assigns.params, ["sort"]) |> Map.put("segment", raw) |> nonempty()
+      patch(socket, data, query)
+    else
+      socket
+    end
+  end
+
+  defp command("segment-search", %{"name" => term}, %{section: :segments} = data, socket) do
+    query = data.fields |> Map.take(@criteria) |> Map.put("name", term)
+    query = Map.merge(query, Map.take(socket.assigns.params, ["sort"])) |> nonempty()
+    push_patch(socket, to: towards(data, query), replace: true)
+  end
+
+  defp command("filters", values, %{section: :segments} = data, socket) do
+    filters = Map.take(values, @criteria) |> nonempty()
+
+    filters =
+      if filters["turnover_min"] || filters["turnover_max"],
+        do: filters,
+        else: Map.delete(filters, "currency")
+
+    case criteria(filters) do
+      {:ok, parsed} ->
+        query =
+          if socket.assigns.params["segment"] && parsed == data.filters,
+            do: Map.take(socket.assigns.params, ["segment"]),
+            else: filters
+
+        patch(socket, data, Map.merge(query, Map.take(values, ["sort"])) |> nonempty())
+
+      {:error, reason} ->
+        assign(socket, :error, message(reason))
+    end
+  end
+
   defp command("filters", values, %{section: section} = data, socket) do
     keys =
       case section do
-        :segments -> ["sort" | @criteria]
         key when key in [:loyalty, :bonuses] -> ["name"]
-        :funnel -> ["stage"]
         :sources -> ~w(connection from to)
         :conversions -> ~w(connection from to sort)
         :campaigns -> ~w(campaign sort status)
@@ -298,19 +363,6 @@ defmodule RitmicaWeb.GrowthLive do
       CRM.save_segment(socket.assigns.actor, data.org.id, String.trim(name), data.filters),
       gettext("Сегмент сохранён.")
     )
-  end
-
-  defp command("stage", %{"client" => raw, "stage" => stage}, %{section: :funnel} = data, socket) do
-    with true <- stage in Enum.map(localized_stages(), &elem(&1, 1)),
-         %{} = client <- Enum.find(List.flatten(Map.values(data.columns)), &(&1.id == id(raw))) do
-      finish(
-        socket,
-        CRM.move_stage(socket.assigns.actor, data.org.id, client.id, stage),
-        gettext("Этап сохранён.")
-      )
-    else
-      _ -> fail(socket, :invalid_input)
-    end
   end
 
   defp command("discount", values, %{section: :loyalty} = data, socket) do
@@ -419,7 +471,7 @@ defmodule RitmicaWeb.GrowthLive do
              }
            }}
         else
-          _ -> {:error, :invalid_input}
+          _ -> {:error, :invalid_turnover}
         end
     end
   end
@@ -449,10 +501,45 @@ defmodule RitmicaWeb.GrowthLive do
 
   defp nonempty(params), do: Map.reject(params, fn {_, v} -> v in [nil, ""] end)
 
+  defp funnel_steps(totals) do
+    [
+      {"all", gettext("В базе"), nil, "unbooked", gettext("Без записи")},
+      {"booked", gettext("Записались"), "all", "waiting", gettext("Без визита")},
+      {"visited", gettext("Пришли"), "booked", "once", gettext("Один визит")},
+      {"repeat", gettext("Вернулись"), "visited", nil, nil}
+    ]
+    |> Enum.map(fn {key, title, previous, gap, label} ->
+      %{
+        key: key,
+        title: title,
+        count: totals[key],
+        gap: gap,
+        label: label,
+        width: totals[key] * 100 / max(totals["all"], 1),
+        conversion: conversion(totals[key], totals[previous])
+      }
+    end)
+  end
+
+  defp conversion(_, n) when n in [nil, 0], do: "—"
+
+  defp conversion(n, total) do
+    percent = round(n * 1000 / total)
+
+    if rem(percent, 10) == 0,
+      do: "#{div(percent, 10)}%",
+      else: "#{div(percent, 10)},#{rem(percent, 10)}%"
+  end
+
+  defp funnel_path(data, params, stage, page \\ 1) do
+    query = Map.take(params, ~w(name sort)) |> Map.put("stage", stage)
+    towards(data, if(page > 1, do: Map.put(query, "page", page), else: query))
+  end
+
   defp client_path(%{org: org, branch: branch, section: section}, client, params) do
     context =
       params
-      |> Map.take(@criteria ++ ~w(segment after sort campaign status))
+      |> Map.take(@criteria ++ ~w(segment after page sort campaign status))
       |> Map.new(fn {key, value} -> {"crm_" <> key, value} end)
       |> Map.put("crm_section", to_string(section))
       |> Map.put("client", client.id)

@@ -294,7 +294,8 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
   .studio-create-dialog-large .studio-create-dialog-header, .studio-create-dialog-body { padding: .8rem; }
 }
 .studio-create-dialog form > button { justify-self:end; margin-top:.5rem; }
-.studio-catalog-group li > div { display:grid; gap:.2rem; min-width:0; flex:1; }
+.studio-catalog-group li > .studio-row-with-photo { flex: 1 1 14rem; }
+.studio-catalog-group li > .admin-actions { gap: .3rem; align-items: center; justify-content: end; }
 .studio-catalog-group { min-width:0; }
 .studio-category-options { display:flex; flex-wrap:wrap; gap:.5rem; border:0; padding:0; margin:0; }
 .studio-category-options legend { margin-bottom:.5rem; font-weight:600; }
@@ -437,9 +438,6 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
 .service-person small, .service-team .work-hint { color:var(--muted); font-size:.79rem; font-weight:400; }
 .service-team .work-hint { margin:0; }
 .service-team-table .service-team-action { width:2.5rem; text-align:right; }
-.service-team-table .service-remove { width:2rem; min-height:2rem; padding:0; border:0; background:transparent; box-shadow:none; color:var(--muted); font-size:1.25rem; font-weight:400; line-height:1; }
-.service-team-table .service-remove:hover, .service-team-table .service-remove:focus-visible { background:transparent; color:var(--ink); }
-.service-team-table .service-remove:focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
 @media(max-width:600px) {
   .service-tabs { width:100%; }
   .service-tabs [role="tab"] { flex:1; padding:.3rem; white-space:normal; }

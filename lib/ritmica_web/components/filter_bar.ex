@@ -19,11 +19,63 @@ defmodule RitmicaWeb.FilterBar do
   end
 
   attr(:id, :string, required: true)
+  attr(:count, :integer, default: 0)
+  attr(:reset, :string, default: nil)
+  attr(:live, :boolean, default: false)
+  slot(:inner_block, required: true)
+
+  def panel(assigns) do
+    ~H"""
+    <SaladUI.Button.button id={@id <> "-toggle"} type="button" variant="outline"
+      class="work-button work-outline filter-toggle" title={gettext("Фильтры")}
+      aria-label={gettext("Фильтры")} aria-controls={@id} aria-haspopup="dialog" {%{popovertarget: @id}}>
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+        <use href="/work-assets/vendor/lucide.svg#settings-2" />
+      </svg>
+      <span :if={@count > 0} class="filter-count">{@count}</span>
+    </SaladUI.Button.button>
+    <section id={@id} popover="auto" role="dialog" aria-label={gettext("Фильтры")}
+      class="work-card list-filter-panel" phx-hook="ListFilters">
+      <header>
+        <strong>{gettext("Фильтры")}</strong>
+        <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline table-action"
+          aria-label={gettext("Закрыть")} {%{popovertarget: @id, popovertargetaction: "hide"}}>
+          <svg width="16" height="16" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><use href="/work-assets/vendor/lucide.svg#x" /></svg>
+        </SaladUI.Button.button>
+      </header>
+      <div class="list-filter-fields">{render_slot(@inner_block)}</div>
+      <footer :if={!@live || @reset}>
+        <.link :if={@reset} patch={@reset} class="work-button work-outline">{gettext("Сбросить")}</.link>
+        <SaladUI.Button.button :if={!@live} type="submit" variant="outline" class="work-button work-primary">{gettext("Применить")}</SaladUI.Button.button>
+      </footer>
+    </section>
+    """
+  end
+
+  def count(params, keys), do: Enum.count(keys, &(params[&1] not in [nil, ""]))
+
+  attr(:id, :string, required: true)
+  attr(:value, :any, default: nil)
+  attr(:options, :list, required: true)
+
+  def sort(assigns) do
+    ~H"""
+    <div class="list-sort" data-active={to_string(@value not in [nil, ""])}>
+      <.select id={@id} name="sort" label={gettext("Сортировка")} value={@value} options={@options} />
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4" />
+      </svg>
+    </div>
+    """
+  end
+
+  attr(:id, :string, required: true)
   attr(:value, :string, default: nil)
 
   def customer_sort(assigns) do
     ~H"""
-    <.select id={@id} name="sort" label={gettext("Сортировка")} value={@value}
+    <.sort id={@id} value={@value}
       options={[{gettext("Сначала ранние"), ""}, {gettext("Сначала новые"), "newest"}, {gettext("По имени клиента"), "name"}]} />
     """
   end

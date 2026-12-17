@@ -93,12 +93,12 @@
         <td class="service-team-action">
           <SaladUI.Button.button
             type="button"
-            class="work-button service-remove"
+            variant="outline" class="work-button work-outline table-action service-remove"
             data-remove-service-staff={r.key}
             data-persisted={to_string(Map.get(values, "revision", if(r.offer, do: "saved", else: "new")) != "new")}
             aria-label={gettext("Снять назначение: %{name}", name: r.person.name)}
             title={gettext("Снять назначение")}
-          >×</SaladUI.Button.button>
+          ><RitmicaWeb.JournalComponents.journal_icon name="x" /></SaladUI.Button.button>
         </td>
       </tr>
     </tbody>

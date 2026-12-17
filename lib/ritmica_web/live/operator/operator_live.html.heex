@@ -62,7 +62,7 @@
               <p :if={party.organizations == []} class="work-hint">{gettext("Организации пока не назначены.")}</p>
             </div>
             <div class="admin-actions">
-              <.link navigate={"/operator/counterparties/#{party.id}"} class="work-button work-outline" aria-label={gettext("Настройки контрагента %{name}", name: party.name)}>{gettext("Настройки")}</.link>
+              <RitmicaWeb.DataTable.action navigate={"/operator/counterparties/#{party.id}"}  aria-label={gettext("Настройки контрагента %{name}", name: party.name)} icon="settings" label={gettext("Настройки")} />
             </div>
           </SaladUI.Card.card>
         </div>
@@ -177,7 +177,7 @@
               <span>{RitmicaWeb.OperatorBusinessProfile.mode_label(org.mode)}</span>
             </div>
             <div class="operator-directory-actions">
-              <.link class="work-button work-outline" navigate={with_query("/operator/organizations/#{org.id}", registry_context(@params))}>{gettext("Настройки")}</.link>
+              <RitmicaWeb.DataTable.action navigate={with_query("/operator/organizations/#{org.id}", registry_context(@params))} icon="settings" label={gettext("Настройки")} />
               <form action={"/operator/organizations/#{org.id}/enter"} method="post">
                 <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
                 <SaladUI.Button.button type="submit" class="work-button work-primary">{gettext("Войти")}</SaladUI.Button.button>
@@ -373,7 +373,7 @@
             <SaladUI.Card.card :for={branch <- page_rows} role="article" class="work-card admin-card operator-directory-card">
               <h2>{branch.name}</h2>
               <p :if={branch.address}>{branch.address}</p>
-              <.link patch={branch_path(@data.organization.id, branch.id, @params)} class="work-button work-outline" aria-label={gettext("Перейти в %{name}", name: branch.name)}>{gettext("Перейти")}</.link>
+              <RitmicaWeb.DataTable.action patch={branch_path(@data.organization.id, branch.id, @params)}  aria-label={gettext("Перейти в %{name}", name: branch.name)} icon="building-2" label={gettext("Перейти")} />
             </SaladUI.Card.card>
           </div>
         </RitmicaWeb.TableCollection.collection>

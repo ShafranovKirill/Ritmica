@@ -43,29 +43,30 @@
   </SaladUI.Card.card>
   <SaladUI.Card.card class="work-card admin-card admin-stack">
     <h2>{gettext("Доставка")}</h2>
-    <RitmicaWeb.FilterBar.form id="delivery-filter" phx-submit="filter">
+    <RitmicaWeb.FilterBar.form id="delivery-filter" data-auto-period="true" class="list-tools" phx-submit="filter">
       <RitmicaWeb.FilterBar.period id="delivery-period" from_name="from" to_name="to" from={@params["from"]} to={@params["to"]} utc />
-      <RitmicaWeb.FilterBar.select id="delivery-filter-event"
-        name="event"
-        label={gettext("Событие")}
-        options={[
-          {gettext("Все"), ""} | choices(@data.events ++ [waitlist: gettext("Приглашение из очереди")])
-        ]}
-        value={@params["event"]}
-      />
-      <RitmicaWeb.FilterBar.select id="delivery-filter-channel"
-        name="channel"
-        label={gettext("Канал")}
-        options={[{gettext("Все"), ""} | choices(channels())]}
-        value={@params["channel"]}
-      />
-      <RitmicaWeb.FilterBar.select id="delivery-filter-status"
-        name="status"
-        label={gettext("Состояние")}
-        options={[{gettext("Все"), ""} | choices(states())]}
-        value={@params["status"]}
-      />
-      <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Обновить доставку")}</SaladUI.Button.button>
+      <RitmicaWeb.FilterBar.panel id="delivery-options" count={RitmicaWeb.FilterBar.count(@params, ~w(event channel status))} reset={path(org.id,branch.id,%{})}>
+        <RitmicaWeb.FilterBar.select id="delivery-filter-event"
+          name="event"
+          label={gettext("Событие")}
+          options={[
+            {gettext("Все"), ""} | choices(@data.events ++ [waitlist: gettext("Приглашение из очереди")])
+          ]}
+          value={@params["event"]}
+        />
+        <RitmicaWeb.FilterBar.select id="delivery-filter-channel"
+          name="channel"
+          label={gettext("Канал")}
+          options={[{gettext("Все"), ""} | choices(channels())]}
+          value={@params["channel"]}
+        />
+        <RitmicaWeb.FilterBar.select id="delivery-filter-status"
+          name="status"
+          label={gettext("Состояние")}
+          options={[{gettext("Все"), ""} | choices(states())]}
+          value={@params["status"]}
+        />
+      </RitmicaWeb.FilterBar.panel>
     </RitmicaWeb.FilterBar.form>
     <p :if={@data.delivery == [] && @data.wait_sms == []}>
       {gettext("Доставок по выбранным условиям нет.")}

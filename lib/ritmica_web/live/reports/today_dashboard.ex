@@ -102,10 +102,7 @@ defmodule RitmicaWeb.TodayDashboard do
               <time :if={row.next_visit && !RitmicaWeb.TableLinks.journal?(@data.org, row.branch_id)}>{row.next_visit.starts_at |> DateTime.shift_zone!(row.time_zone) |> Calendar.strftime("%H:%M")}</time>
               <span :if={!row.next_visit}>{gettext("Нет записей впереди")}</span>
             </td>
-            <td><.link :if={RitmicaWeb.TableLinks.journal?(@data.org, row.branch_id)} navigate={JournalPaths.journal_path(@data.org.id, row.branch_id, %{"day" => Date.to_iso8601(row.day)})}
-              class="work-button work-outline" aria-label={gettext("Журнал филиала %{name}", name: @names[row.branch_id])}>
-              <.icon name="calendar-days" />{gettext("Открыть")}
-            </.link></td>
+            <td><RitmicaWeb.DataTable.action :if={RitmicaWeb.TableLinks.journal?(@data.org, row.branch_id)} navigate={JournalPaths.journal_path(@data.org.id, row.branch_id, %{"day" => Date.to_iso8601(row.day)})} aria-label={gettext("Журнал филиала %{name}", name: @names[row.branch_id])} icon="calendar-days" label={gettext("Открыть")} /></td>
           </tr></tbody>
         </table>
       </div>

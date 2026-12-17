@@ -316,9 +316,9 @@ defmodule RitmicaWeb.AnalyticsComponents do
           <SaladUI.Table.table_body>
             <SaladUI.Table.table_row :for={row <- page_rows}>
               <SaladUI.Table.table_head {%{scope: "row"}}>{period(row.first, row.last)}</SaladUI.Table.table_head>
-              <SaladUI.Table.table_cell>{value(row, @series)}</SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell :if={@series == :utilization}>{row.occupied_minutes}</SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell :if={@series == :utilization}>{row.scheduled_minutes}</SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell data-label={Keyword.fetch!(trend_metrics(), @series)}>{value(row, @series)}</SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell data-label={gettext("Занято, мин")} :if={@series == :utilization}>{row.occupied_minutes}</SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell data-label={gettext("Рабочее время, мин")} :if={@series == :utilization}>{row.scheduled_minutes}</SaladUI.Table.table_cell>
             </SaladUI.Table.table_row>
           </SaladUI.Table.table_body>
         </RitmicaWeb.DataTable.table>
@@ -367,13 +367,14 @@ defmodule RitmicaWeb.AnalyticsComponents do
       </.link>
       <h2>{@title}</h2>
       <form class="report-filters" phx-change={if @filters.detail != :visits, do: "report-order"} phx-submit="report-order">
-        <RitmicaWeb.FilterBar.select :if={@filters.detail == :visits} id="report-visit-status" name="status" label={gettext("Статус")} value={@params["status"] || ""}
-          options={[{gettext("Все статусы"), ""} | Enum.map(localized_statuses(), fn {k, v} -> {v, to_string(k)} end)]} />
-        <RitmicaWeb.FilterBar.select :if={@filters.detail == :visits} id="report-visit-source" name="source" label={gettext("Источник")} value={@params["source"] || ""}
-          options={[{gettext("Все источники"), ""} | Enum.map(sources(), fn {k, v} -> {v, to_string(k)} end)]} />
-        <RitmicaWeb.FilterBar.select id="report-detail-order" name="sort" label={gettext("Сортировка")} value={@params["sort"]}
+        <RitmicaWeb.FilterBar.panel id="report-visit-options" :if={@filters.detail == :visits} count={RitmicaWeb.FilterBar.count(@params, ~w(status source))}>
+          <RitmicaWeb.FilterBar.select id="report-visit-status" name="status" label={gettext("Статус")} value={@params["status"] || ""}
+            options={[{gettext("Все статусы"), ""} | Enum.map(localized_statuses(), fn {k, v} -> {v, to_string(k)} end)]} />
+          <RitmicaWeb.FilterBar.select id="report-visit-source" name="source" label={gettext("Источник")} value={@params["source"] || ""}
+            options={[{gettext("Все источники"), ""} | Enum.map(sources(), fn {k, v} -> {v, to_string(k)} end)]} />
+        </RitmicaWeb.FilterBar.panel>
+        <RitmicaWeb.FilterBar.sort id="report-detail-order" value={@params["sort"]}
           options={[{gettext("Сначала ранние"), ""}, {gettext("Сначала новые"), "newest"}]} />
-        <SaladUI.Button.button :if={@filters.detail == :visits} type="submit" class="work-button work-primary">{gettext("Показать")}</SaladUI.Button.button>
       </form>
       <.utilization_detail :if={@filters.detail == :utilization} data={@data} params={@params} />
       <.visits_detail
@@ -414,18 +415,18 @@ defmodule RitmicaWeb.AnalyticsComponents do
         <SaladUI.Table.table_body>
           <SaladUI.Table.table_row :for={row <- @data.content.detail.rows}>
             <SaladUI.Table.table_head {%{scope: "row"}}>{row.day}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_cell><RitmicaWeb.TableLinks.entity kind={:branch} org={@data.org} branch={row.branch_id} label={branch(@data, row.branch_id).name} /></SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell>{row.occupied_minutes}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell>{row.scheduled_minutes}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell>{percent(Reports.ratio(row.occupied_minutes, row.scheduled_minutes))}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Филиал")}><RitmicaWeb.TableLinks.entity kind={:branch} org={@data.org} branch={row.branch_id} label={branch(@data, row.branch_id).name} /></SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Занято, мин")}>{row.occupied_minutes}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Рабочее время, мин")}>{row.scheduled_minutes}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Загрузка")}>{percent(Reports.ratio(row.occupied_minutes, row.scheduled_minutes))}</SaladUI.Table.table_cell>
           </SaladUI.Table.table_row>
         </SaladUI.Table.table_body>
         <tfoot>
           <SaladUI.Table.table_row>
             <SaladUI.Table.table_head {%{scope: "row", colspan: "2"}}>{gettext("За весь период")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_cell>{total.occupied_minutes}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell>{total.scheduled_minutes}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell>{percent(total.utilization)}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Занято, мин")}>{total.occupied_minutes}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Рабочее время, мин")}>{total.scheduled_minutes}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Загрузка")}>{percent(total.utilization)}</SaladUI.Table.table_cell>
           </SaladUI.Table.table_row>
         </tfoot>
       </RitmicaWeb.DataTable.table>
@@ -474,12 +475,12 @@ defmodule RitmicaWeb.AnalyticsComponents do
               </.link>
               <span :if={!TableLinks.journal?(@data.org,row.branch_id)}>№{row.id}</span>
             </SaladUI.Table.table_head>
-            <SaladUI.Table.table_cell><RitmicaWeb.TableLinks.entity kind={:customer} org={@data.org} branch={row.customer_branch_id} id={row.customer_id} label={row.customer_name || "—"} /></SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell>{local(row.starts_at, branch(@data, row.branch_id))}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell><RitmicaWeb.TableLinks.entity kind={:branch} org={@data.org} branch={row.branch_id} label={branch(@data, row.branch_id).name} /></SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell>{status_label(row.status)}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell>{source_label(row.source)}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell :if={@filters.detail == :revenue}>
+            <SaladUI.Table.table_cell data-label={gettext("Клиент")}><RitmicaWeb.TableLinks.entity kind={:customer} org={@data.org} branch={row.customer_branch_id} id={row.customer_id} label={row.customer_name || "—"} /></SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Время")}>{local(row.starts_at, branch(@data, row.branch_id))}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Филиал")}><RitmicaWeb.TableLinks.entity kind={:branch} org={@data.org} branch={row.branch_id} label={branch(@data, row.branch_id).name} /></SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Статус")}>{status_label(row.status)}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Источник")}>{source_label(row.source)}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Получено, возвращено, итог")} :if={@filters.detail == :revenue}>
               <div :for={{currency, funds} <- Enum.sort(row.revenue)}>
                 {money(funds.charged_minor, currency)} {money(funds.refunded_minor, currency)} {money(
                   funds.net_minor,
@@ -503,22 +504,21 @@ defmodule RitmicaWeb.AnalyticsComponents do
     <% groups = @data.content.groups %>
     <% summary = groups.summary %>
     <RitmicaWeb.FilterBar.form id="report-group-filters" phx-submit="group-filters">
-      <RitmicaWeb.FilterBar.select id="report-group-filters-course"
-        name="course"
-        label={gettext("Групповое занятие")}
-        value={@params["course"]}
-        options={[{gettext("Все"), ""} | groups.courses]}
-      />
-      <RitmicaWeb.FilterBar.select id="report-group-filters-trainer"
-        name="trainer"
-        label={gettext("Тренер")}
-        value={@params["trainer"]}
-        options={[{gettext("Все"), ""} | groups.trainers]}
-      />
-      <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Загружаем…")}>
-        {gettext("Показать")}
-      </SaladUI.Button.button>
-    </RitmicaWeb.FilterBar.form>
+      <RitmicaWeb.FilterBar.panel id="report-group-options" count={RitmicaWeb.FilterBar.count(@params, ~w(course trainer))}>
+        <RitmicaWeb.FilterBar.select id="report-group-filters-course"
+          name="course"
+          label={gettext("Групповое занятие")}
+          value={@params["course"]}
+          options={[{gettext("Все"), ""} | groups.courses]}
+        />
+        <RitmicaWeb.FilterBar.select id="report-group-filters-trainer"
+          name="trainer"
+          label={gettext("Тренер")}
+          value={@params["trainer"]}
+          options={[{gettext("Все"), ""} | groups.trainers]}
+        />
+      </RitmicaWeb.FilterBar.panel>
+      </RitmicaWeb.FilterBar.form>
     <p>
       {summary.visits} {gettext("из")} {summary.seats} {gettext("мест,")} {percent(
         Reports.ratio(summary.visits, summary.seats)
@@ -561,12 +561,12 @@ defmodule RitmicaWeb.AnalyticsComponents do
               </.link>
               <span :if={:group_classes not in @data.org.enabled_blocks || !TableLinks.working?(@data.org,branch.id)}>{row.course}</span>
             </SaladUI.Table.table_head>
-            <SaladUI.Table.table_cell>{local(row.starts_at, branch)}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell><RitmicaWeb.TableLinks.entity kind={:branch} org={@data.org} branch={branch.id} label={branch.name} /></SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell><RitmicaWeb.TableLinks.entity kind={:staff} org={@data.org} branch={row.branch_id} id={row.performer_id} label={row.trainer} /></SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell>{row.seats || "—"}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell>{row.visits}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Время")}>{local(row.starts_at, branch)}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Филиал")}><RitmicaWeb.TableLinks.entity kind={:branch} org={@data.org} branch={branch.id} label={branch.name} /></SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Тренер")}><RitmicaWeb.TableLinks.entity kind={:staff} org={@data.org} branch={row.branch_id} id={row.performer_id} label={row.trainer} /></SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Мест")}>{row.seats || "—"}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Явка")}>{row.visits}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Заполняемость")}>
               {if row.seats,
                 do: percent(Reports.ratio(row.visits, row.seats)),
                 else: gettext("Учёт не завершён")}
@@ -602,13 +602,13 @@ defmodule RitmicaWeb.AnalyticsComponents do
         <SaladUI.Table.table_body>
           <SaladUI.Table.table_row>
             <SaladUI.Table.table_head {%{scope: "row"}}>{gettext("Новые")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_cell>{audience.new.customers}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell>{audience.new.visits}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Клиентов")}>{audience.new.customers}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Посещений")}>{audience.new.visits}</SaladUI.Table.table_cell>
           </SaladUI.Table.table_row>
           <SaladUI.Table.table_row>
             <SaladUI.Table.table_head {%{scope: "row"}}>{gettext("Вернувшиеся")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_cell>{audience.returning.customers}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell>{audience.returning.visits}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Клиентов")}>{audience.returning.customers}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Посещений")}>{audience.returning.visits}</SaladUI.Table.table_cell>
           </SaladUI.Table.table_row>
         </SaladUI.Table.table_body>
       </RitmicaWeb.DataTable.table>
@@ -633,8 +633,8 @@ defmodule RitmicaWeb.AnalyticsComponents do
             <SaladUI.Table.table_head {%{scope: "row"}}>
               <TableLinks.entity kind={:customer} org={@data.org} branch={row.branch_id} id={row.id} label={row.name} />
             </SaladUI.Table.table_head>
-            <SaladUI.Table.table_cell>{if row.returning, do: gettext("Вернувшийся"), else: gettext("Новый")}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell>{row.visits}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Группа")}>{if row.returning, do: gettext("Вернувшийся"), else: gettext("Новый")}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Посещений")}>{row.visits}</SaladUI.Table.table_cell>
           </SaladUI.Table.table_row>
         </SaladUI.Table.table_body>
       </RitmicaWeb.DataTable.table>
@@ -674,9 +674,9 @@ defmodule RitmicaWeb.AnalyticsComponents do
             <SaladUI.Table.table_head {%{scope: "row"}}>
               <.link navigate={FinanceLive.path(@data.org.id, :passes, row.origin_branch_id, %{"detail" => row.id})} class="table-entity-link">№{row.id}</.link>
             </SaladUI.Table.table_head>
-            <SaladUI.Table.table_cell>{Calendar.strftime(row.expires_at, "%d.%m.%Y %H:%M")}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell>{renewal_status(row)}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Окончание срока, UTC")}>{Calendar.strftime(row.expires_at, "%d.%m.%Y %H:%M")}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Результат")}>{renewal_status(row)}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Следующая продажа")}>
               <.link
                 :if={row.next_attempt_id && :payments in @data.org.enabled_blocks}
                 navigate={

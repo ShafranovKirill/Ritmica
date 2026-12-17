@@ -237,7 +237,6 @@
 .schedule-controls-plan .work-schedule-filter-form {grid-area:filters; min-width:0; margin:0}
 .schedule-controls-plan .schedule-availability {flex:none; margin:0}
 .schedule-activity-controls {display:flex; align-items:center; gap:.6rem; max-width:100%}
-.schedule-sort {width:clamp(8rem,9vw,14rem); min-width:0}
 .schedule-controls-plan .work-schedule-filter-form .work-filter-row {gap:.6rem; align-items:center}
 .schedule-controls-plan .schedule-filter-fields {align-items:center; gap:.6rem; flex:none}
 .schedule-controls-plan .schedule-filter-panel:not([popover]) .schedule-filter-fields > .work-field {
@@ -289,7 +288,6 @@
 .schedule-controls-plan[data-compact] .schedule-filter-toggle {grid-area:filter-toggle}
 .schedule-controls-plan[data-compact] .work-schedule-toolbar {justify-self:stretch; justify-content:space-between}
 .schedule-controls-plan[data-compact] .schedule-activity-controls {display:grid}
-.schedule-controls-plan[data-compact] .schedule-sort {width:100%}
 .work-schedule-table-wrap[data-mode=actual] {position:relative}
 
 @media(max-width:760px) {

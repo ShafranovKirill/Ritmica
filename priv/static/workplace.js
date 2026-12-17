@@ -12,7 +12,7 @@ import {bookingEditor} from "./workplace/booking-editor.js";
 import {customerPickerResults} from "./workplace/customer-picker.js";
 import {commentDraft, closedCommentDraft} from "./workplace/comment-draft.js";
 import {groupSheet, journalMoveConfirm} from "./workplace/dialog-hooks.js";
-import {filterSelect, filterPeriod} from "./workplace/filter-bar.js";
+import {filterSelect, filterPeriod, listFilters} from "./workplace/filter-bar.js";
 import {journalCalendar} from "./workplace/journal-calendar.js";
 import {planCalendar} from "./workplace/plan-calendar.js";
 import {guardJournalHistory, workplace} from "./workplace/journal-workplace.js";
@@ -348,6 +348,7 @@ if (csrf) {
       JournalDateCalendar: journalDateCalendar,
       SidebarJournalCalendar: sidebarJournalCalendar,
       GroupSheet: groupSheet,
+      ListFilters: listFilters,
       FilterPeriod: filterPeriod,
       FilterSelect: filterSelect
     }

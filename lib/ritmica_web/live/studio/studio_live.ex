@@ -735,7 +735,7 @@ defmodule RitmicaWeb.StudioLive do
   end
 
   def dialog_path(data, params, key \\ nil, value \\ "1") do
-    query = Map.take(params, ~w(q category location team_role team_branch team_status))
+    query = Map.take(params, ~w(q category location team_q team_role team_branch team_status))
     query = if key, do: Map.put(query, key, value), else: query
 
     builder = if network?(data.action), do: &NetworkWorkspace.path/4, else: &path/4

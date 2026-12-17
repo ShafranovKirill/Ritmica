@@ -9,7 +9,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
   alias RitmicaWeb.{AdminFields, GrowthLive, NetworkWorkspace, OperationsLive}
   alias RitmicaWeb.OperationsLive.CustomerEditor
 
-  @crm_filters ~w(section branch name branch_id category_id stage segment after sort campaign status)
+  @crm_filters ~w(section branch name branch_id category_id stage segment after page sort campaign status)
   @crm_keys Enum.map(@crm_filters, &("crm_" <> &1))
   @return_keys ~w(q cursor sort tab before network_return network_source customer_history_return) ++
                  @crm_keys

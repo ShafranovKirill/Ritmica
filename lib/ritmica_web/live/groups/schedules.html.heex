@@ -44,13 +44,15 @@
   <SaladUI.Card.card :if={@data.schedules == []} class="work-card work-empty">
     {if map_size(@filters) > 0, do: gettext("Расписания по этому запросу не найдены."), else: gettext("На этот день занятий нет.")}
   </SaladUI.Card.card>
-  <.personal_cards :if={@data.kind == :personal && @data.schedules != []} data={@data} />
-  <SaladUI.Card.card :if={@data.kind == :group && @data.schedules != []} class="work-card admin-card">
-    <.live_component :let={rows} module={RitmicaWeb.TableCollection} id="group-schedule-list" rows={@data.schedules} orders={[]}>
+  <% personal? = @data.kind == :personal %>
+  <% editable? = GroupsLive.can_schedule?(@data.org, @data.kind) %>
+  <SaladUI.Card.card :if={@data.schedules != []} id={if personal?, do: "personal-schedule-list"} class="work-card admin-card">
+    <.live_component :let={rows} module={RitmicaWeb.TableCollection} id={if personal?, do: "personal-schedule-page", else: "group-schedule-list"} rows={@data.schedules} orders={[]}>
       <RitmicaWeb.DataTable.table class="work-table group-table group-schedule-table">
         <SaladUI.Table.table_header>
           <SaladUI.Table.table_row>
             <SaladUI.Table.table_head>{gettext("Направление")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head :if={personal?}>{gettext("Клиент")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Исполнитель")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Пространство")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Период")}</SaladUI.Table.table_head>
@@ -59,38 +61,36 @@
           </SaladUI.Table.table_row>
         </SaladUI.Table.table_header>
         <SaladUI.Table.table_body>
-          <SaladUI.Table.table_row :for={row <- rows} id={"group-schedule-#{row.series.id}"} class="schedule-click-row">
+          <SaladUI.Table.table_row :for={row <- rows} id={"#{@data.kind}-schedule-#{row.series.id}"} class="schedule-click-row">
             <SaladUI.Table.table_cell data-label={gettext("Направление")}>
-              <.link id={"group-series-open-#{row.series.id}"} class="schedule-list-title"
+              <.link id={"#{@data.kind}-series-open-#{row.series.id}"} class="schedule-list-title"
                 patch={GroupsLive.series_path(@data, row.series.id)}>{row.service}</.link>
-              <p :if={row.service != row.series.name} class="work-hint">{row.series.name}</p>
-              <small class="work-hint">{row.category || gettext("Без категории")} · {gettext("Занятий: %{count}", count: row.count)}</small>
+              <p :if={!personal? && row.service != row.series.name} class="work-hint">{row.series.name}</p>
+              <small class="work-hint"><span :if={!personal?}>{row.category || gettext("Без категории")} · </span>{gettext("Занятий: %{count}", count: row.count)}</small>
             </SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell title={Enum.join(row.trainers, ", ")} data-label={gettext("Исполнитель")}>{summarize(row.trainers)}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell title={Enum.join(row.rooms, ", ")} data-label={gettext("Пространство")}>{summarize(row.rooms)}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell data-label={gettext("Период")}>
+            <SaladUI.Table.table_cell :if={personal?} class="schedule-customer" data-label={gettext("Клиент")}>
+              <.personal_customer row={row} data={@data} />
+            </SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell title={Enum.join(row.trainers, ", ")} class="schedule-staff" data-label={gettext("Исполнитель")}>{summarize(row.trainers)}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell title={Enum.join(row.rooms, ", ")} class="schedule-room" data-label={gettext("Пространство")}>{summarize(row.rooms)}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell class="schedule-period" data-label={gettext("Период")}>
               <.schedule_period first={row.first} last={row.last} branch={@data.branch} />
+              <small :if={personal?} class="work-hint">{gettext("Осталось %{remaining} из %{total}", remaining: row.upcoming, total: row.count)}</small>
             </SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell data-label={gettext("Дни недели")} title={Enum.join(row.times, ", ")}>
+            <SaladUI.Table.table_cell class="schedule-time" data-label={gettext("Дни недели")} title={Enum.join(row.times, ", ")}>
               <span>{week_label(row.weekdays)}</span>
               <small class="work-hint">{summarize(row.times)}</small>
             </SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Действия")}>
               <div class="group-list-row-actions">
-                <.link :if={@data.org.role == :owner} id={"group-history-#{row.series.id}"} navigate={schedule_history_path(@data, row.series.id)}
-                  title={gettext("История расписания")} aria-label={gettext("История расписания")} class="work-button work-outline">
-                  <RitmicaWeb.JournalComponents.journal_icon name="clock" />
-                </.link>
-                <.link :if={!GroupsLive.can_schedule?(@data.org)} id={"group-dates-#{row.series.id}"}
-                  patch={GroupsLive.series_path(@data, row.series.id)}
-                  title={gettext("Открыть занятия")} aria-label={gettext("Открыть занятия")} class="work-button work-outline">
-                  <RitmicaWeb.JournalComponents.journal_icon name="calendar-days" />
-                </.link>
-                <.link :for={{action, label, icon} <- if(GroupsLive.can_schedule?(@data.org), do: schedule_actions(), else: [])} id={"group-#{action}-#{row.series.id}"}
-                  patch={schedule_action_path(@data, row.series.id, action)} title={label} aria-label={label}
-                  class="work-button work-outline">
-                  <RitmicaWeb.JournalComponents.journal_icon name={icon} />
-                </.link>
+                <RitmicaWeb.DataTable.action :if={@data.org.role == :owner} id={"#{@data.kind}-history-#{row.series.id}"}
+                  navigate={schedule_history_path(@data, row.series.id)} icon="clock" label={gettext("История расписания")} />
+                <RitmicaWeb.DataTable.action :if={!editable?} id={"#{@data.kind}-dates-#{row.series.id}"}
+                  patch={GroupsLive.series_path(@data, row.series.id)} icon="calendar-days" label={gettext("Открыть занятия")} />
+                <RitmicaWeb.DataTable.action :for={{action, label, icon} <- if(editable?, do: schedule_actions(), else: [])}
+                  id={"#{@data.kind}-#{action}-#{row.series.id}"}
+                  :if={action != "copy" || GroupsLive.can_create_schedule?(@data.org, @data.kind)}
+                  patch={schedule_action_path(@data, row.series.id, action)} label={label} icon={icon} />
               </div>
             </SaladUI.Table.table_cell>
           </SaladUI.Table.table_row>
