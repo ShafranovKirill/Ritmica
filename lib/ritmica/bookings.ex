@@ -295,8 +295,17 @@ defmodule Ritmica.Bookings do
          {:ok, context} <- lock_resources(scope, org, requests),
          {:ok, customer} <-
            resolve_customer(scope, org, customer_ref, context.branches[hd(requests).branch_id]),
-         :ok <- Ritmica.EmailContacts.attach_draft(customer, contact_flow_id(customer_ref)),
-         :ok <- Customers.store_public_consents(customer, contact_consents(customer_ref)) do
+         {:ok, local} <- Customers.local_link(customer, hd(requests).branch_id),
+         :ok <-
+           Ritmica.EmailContacts.attach_draft(
+             %{local | account_id: customer.account_id},
+             contact_flow_id(customer_ref)
+           ),
+         :ok <-
+           Customers.store_public_consents(
+             %{local | account_id: customer.account_id},
+             contact_consents(customer_ref)
+           ) do
       tracking =
         case customer_ref do
           {:contact, attrs} -> Map.get(attrs, :attribution)
@@ -306,7 +315,7 @@ defmodule Ritmica.Bookings do
 
       create_all(
         scope,
-        customer.id,
+        local.id,
         requests,
         Map.merge(context, %{
           attribution: tracking,
@@ -378,6 +387,7 @@ defmodule Ritmica.Bookings do
   defp resolve_customer(:guest, org, attrs, branch) do
     %Customer{organization_id: org, branch_id: branch.id}
     |> Customer.changeset(attrs, [:name, :phone])
+    |> Ecto.Changeset.validate_required([:phone])
     |> Repo.insert()
   end
 

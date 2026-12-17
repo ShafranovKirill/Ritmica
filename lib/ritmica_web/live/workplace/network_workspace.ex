@@ -3,13 +3,25 @@ defmodule RitmicaWeb.NetworkWorkspace do
   alias Ritmica.NetworkRecords
   alias RitmicaWeb.WorkplaceScope
 
-  def reports?(%{role: :owner, enabled_blocks: blocks}), do: :reports_and_payroll in blocks
+  def reports?(%{enabled_blocks: blocks} = org),
+    do: :reports_and_payroll in blocks and Ritmica.Permissions.available?(org, :network_reports)
+
   def reports?(_), do: false
 
-  def loyalty?(%{role: :owner, enabled_blocks: blocks}), do: :passes_and_gift_cards in blocks
+  def loyalty?(%{enabled_blocks: blocks} = org),
+    do: :passes_and_gift_cards in blocks and Ritmica.Permissions.available?(org, :shared_benefits)
+
   def loyalty?(_), do: false
 
-  def landing(%{role: :admin} = org, branch), do: path(org.id, :services, branch)
+  def landing(%{role: role} = org, branch) when role != :owner do
+    cond do
+      Ritmica.Permissions.available?(org, :network_catalog) -> path(org.id, :services, branch)
+      reports?(org) -> path(org.id, :overview, branch)
+      Ritmica.Permissions.available?(org, :network_customers) -> path(org.id, :customers, branch)
+      Ritmica.Permissions.available?(org, :network_records) -> path(org.id, :records, branch)
+      true -> RitmicaWeb.StudioLive.path(org.id, :settings_index, branch)
+    end
+  end
 
   def landing(%{mode: :master} = org, branch),
     do: path(org.id, if(reports?(org), do: :overview, else: :settings), branch)
@@ -84,10 +96,17 @@ defmodule RitmicaWeb.NetworkWorkspace do
 
   def record_params(_, _, filters), do: filters
 
-  def record_return(%{id: id, role: :owner}, :customer_history, %{
-        "customer_history_return" => origin
-      })
-      when is_binary(origin) and byte_size(origin) <= 8000 do
+  def record_return(org, kind, params) when kind in [:records, :customers, :customer_history] do
+    if Ritmica.Permissions.available?(org, NetworkRecords.permission(kind)),
+      do: return_path(org.id, kind, params)
+  end
+
+  def record_return(_, _, _), do: nil
+
+  defp return_path(id, :customer_history, %{
+         "customer_history_return" => origin
+       })
+       when is_binary(origin) and byte_size(origin) <= 8000 do
     params = Plug.Conn.Query.decode(origin)
 
     if match?({:ok, _}, WorkplaceScope.id_param(params["customer"])),
@@ -96,14 +115,14 @@ defmodule RitmicaWeb.NetworkWorkspace do
     Plug.Conn.InvalidQueryError -> nil
   end
 
-  def record_return(%{id: id, role: :owner}, kind, %{"network_return" => origin})
-      when kind in [:records, :customers] and is_binary(origin) and byte_size(origin) <= 2600 do
+  defp return_path(id, kind, %{"network_return" => origin})
+       when kind in [:records, :customers] and is_binary(origin) and byte_size(origin) <= 2600 do
     record_return_path(id, kind, Plug.Conn.Query.decode(origin))
   rescue
     Plug.Conn.InvalidQueryError -> nil
   end
 
-  def record_return(_, _, _), do: nil
+  defp return_path(_, _, _), do: nil
 
   defp record_return_path(id, kind, params) do
     filters = record_params(kind, params, record_filters(kind, params))

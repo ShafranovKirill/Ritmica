@@ -191,7 +191,9 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
       key: "ritmica-delivery-#{delivery.id}",
       organization_id: booking.organization_id,
       phone: customer.phone,
-      account_id: customer.account_id,
+      account_id:
+        customer.account_id ||
+          Repo.get_by!(Customer, organization_id: booking.organization_id, id: customer.person_id).account_id,
       event: rule.event,
       starts_at: starts_at,
       refund_id: event.refund_id,

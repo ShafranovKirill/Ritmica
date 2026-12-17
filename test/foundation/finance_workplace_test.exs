@@ -138,10 +138,8 @@ defmodule Ritmica.FinanceWorkplaceTest do
                menu <> " details[open] + div a[aria-current=page][href='#{local_path}']"
              )
 
-      assert {:ok, catalog, _} = live(conn, catalog_path)
-      assert has_element?(catalog, "#finance-open-type")
-      assert has_element?(catalog, "#work-sidebar-nav a[aria-current=page]")
-      refute has_element?(catalog, "ritmica-calendar")
+      assert {:error, {:live_redirect, %{to: ^local_path}}} = live(conn, catalog_path)
+      assert has_element?(page, "#finance-open-type")
 
       assert has_element?(
                hub,
@@ -161,20 +159,26 @@ defmodule Ritmica.FinanceWorkplaceTest do
     settings_path = RitmicaWeb.NetworkWorkspace.path(s.org.id, :settings, branch.id)
     assert {:ok, settings, _} = live(conn, settings_path)
     refute has_element?(settings, "#editor-organization-new")
-    assert has_element?(settings, "main nav h2", "Моя организация")
+    assert has_element?(settings, "main nav h2", "Организация")
     profile_path = RitmicaWeb.NetworkWorkspace.path(s.org.id, "settings/profile", branch.id)
 
     assert {:ok, profile, _} =
              settings
              |> element(
-               "main nav a.work-button.work-outline[href='#{profile_path}']",
+               "main nav a[href='#{profile_path}']",
                "Профиль организации"
              )
              |> render_click()
              |> follow_redirect(conn)
 
     assert has_element?(profile, "#editor-organization-new")
-    assert has_element?(profile, "header a[href='#{settings_path}']", "Назад к настройкам")
+
+    assert has_element?(
+             profile,
+             "main a[href='#{RitmicaWeb.StudioLive.path(s.org.id, :settings_index, branch.id)}']",
+             "Назад к настройкам"
+           )
+
     assert {:ok, denied, _} = live(desk, profile_path)
     refute has_element?(denied, "#editor-organization-new")
     assert {:ok, restricted, _} = live(desk, network)
@@ -225,6 +229,22 @@ defmodule Ritmica.FinanceWorkplaceTest do
       assert render_submit(sale) =~ "Операция сохранена"
     end
 
+    {:ok, stale, _} =
+      live(conn, FinanceLive.path(org, :certificates, s.branch.id, %{"new" => "sell"}))
+
+    pending = form(stale, "#finance-issue", values: %{customer: s.customer.id, type: type})
+
+    assert {:ok, _} =
+             Ritmica.LoyaltyScope.visibility(
+               actor,
+               org,
+               s.branch.id,
+               BenefitTypes.Type,
+               type,
+               false
+             )
+
+    assert render_submit(pending) =~ "Объект недоступен"
     assert Repo.aggregate(Certificate, :count) == 2
     assert [%{amount_minor: 150_000}] = Repo.all(CashEntry)
   end

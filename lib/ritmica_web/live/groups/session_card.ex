@@ -510,7 +510,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
            assigns: %{
              data: %{page: :session} = data,
              actor: actor,
-             selected: %{id: customer},
+             selected: %{} = selected,
              key: key
            }
          } = socket
@@ -518,7 +518,15 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
     if can_add_client?(data) do
       result =
         in_groups(data, actor, fn ->
-          Bookings.book(actor, data.org.id, key, customer, [participant_request(data)])
+          Ritmica.Customers.with_selection(
+            actor,
+            data.org.id,
+            data.branch.id,
+            selected,
+            fn customer ->
+              Bookings.book(actor, data.org.id, key, customer, [participant_request(data)])
+            end
+          )
         end)
 
       participant_booking_result(socket, result)

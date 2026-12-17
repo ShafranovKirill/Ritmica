@@ -47,7 +47,8 @@ defmodule RitmicaWeb.WorkplaceScope do
     case Organizations.list_branches(actor, id) do
       {:ok, [branch]} -> JournalPaths.journal_path(id, branch.id, %{})
       {:ok, []} -> "/admin/organizations/#{id}"
-      _ -> NetworkWorkspace.landing(network, nil)
+      {:ok, [branch | _]} -> NetworkWorkspace.landing(network, branch.id)
+      _ -> "/admin/organizations/#{id}"
     end
   end
 

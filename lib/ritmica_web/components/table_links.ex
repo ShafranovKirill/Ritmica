@@ -3,6 +3,12 @@ defmodule RitmicaWeb.TableLinks do
   use Phoenix.Component
   alias RitmicaWeb.{JournalPaths, NetworkWorkspace, OperationsLive}
 
+  # Summary rows may belong to a branch outside the working assignment.
+  def working?(%{working_branches: branches}, id), do: Enum.any?(branches, &(&1.id == id))
+  def working?(_, _), do: true
+
+  def journal?(org, id), do: working?(org, id) and Ritmica.Permissions.available?(org, :journal)
+
   attr(:kind, :atom, required: true)
   attr(:org, :map, required: true)
   attr(:branch, :integer, required: true)
@@ -11,10 +17,12 @@ defmodule RitmicaWeb.TableLinks do
   attr(:params, :map, default: %{})
 
   def entity(assigns) do
+    working = working?(assigns.org, assigns.branch)
+
     assigns =
       assign(assigns,
-        path: path(assigns),
-        staff?: assigns.kind == :staff and is_integer(assigns.id)
+        path: if(working, do: path(assigns)),
+        staff?: working and assigns.kind == :staff and is_integer(assigns.id)
       )
 
     ~H"""
@@ -29,13 +37,16 @@ defmodule RitmicaWeb.TableLinks do
   end
 
   defp path(%{kind: :branch, org: org, branch: branch}) when is_integer(branch),
-    do: JournalPaths.journal_path(org.id, branch, %{})
+    do: if(journal?(org, branch), do: JournalPaths.journal_path(org.id, branch, %{}))
 
   defp path(%{id: id}) when not is_integer(id), do: nil
 
   defp path(%{kind: :customer, org: org, branch: branch, id: id, params: params})
        when is_integer(branch),
-       do: OperationsLive.path(org.id, :clients, branch, Map.put(params, "client", id))
+       do:
+         if(Ritmica.Permissions.available?(org, :customers),
+           do: OperationsLive.path(org.id, :clients, branch, Map.put(params, "client", id))
+         )
 
   defp path(%{kind: :staff, org: %{role: :owner} = org, id: id, branch: branch}),
     do: NetworkWorkspace.path(org.id, "team/#{id}", branch)

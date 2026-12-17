@@ -21,8 +21,11 @@ defmodule Ritmica.NetworkRecords do
   def filter_keys(:customers), do: ~w(location customer_name customer_phone sort size)
   def filter_keys(:customer_history), do: ~w(location starts_on ends_on status service sort size)
 
+  def permission(:records), do: :network_records
+  def permission(kind) when kind in [:customers, :customer_history], do: :network_customers
+
   def list(actor, org, kind, params) do
-    Access.run(actor, org, :manage, fn member ->
+    Access.run(actor, org, permission(kind), fn member ->
       with {:ok, page} <- positive_integer(Map.get(params, "page", "1")),
            {:ok, size} <- page_size(params["size"]),
            {:ok, query} <- filtered_query(member, kind, params) do
@@ -43,8 +46,9 @@ defmodule Ritmica.NetworkRecords do
   end
 
   def export(actor, org, kind, params) do
-    Access.run(actor, org, :manage, fn member ->
-      with :ok <- Policy.authorize_kind(member, exchange_kind(kind)),
+    Access.run(actor, org, permission(kind), fn member ->
+      with true <- Ritmica.Permissions.available?(member, :exchange) || {:error, :forbidden},
+           :ok <- Policy.authorize_kind(member, exchange_kind(kind)),
            {:ok, query} <- filtered_query(member, kind, params),
            rows =
              query
@@ -84,7 +88,10 @@ defmodule Ritmica.NetworkRecords do
   defp at_location(query, location), do: where(query, [record], record.branch_id == ^location.id)
 
   defp filter(member, location, :customers, params) do
-    query = member |> Customers.scoped_customers() |> at_location(location)
+    base = Customers.scoped_customers(member)
+
+    query =
+      if location, do: at_location(base, location), else: where(base, [c], c.id == c.person_id)
 
     with {:ok, query} <- optional_customer_filter(query, member, :name, params["customer_name"]) do
       optional_customer_filter(query, member, :phone, params["customer_phone"])
@@ -92,16 +99,9 @@ defmodule Ritmica.NetworkRecords do
   end
 
   defp filter(member, location, :customer_history, params) do
-    with true <- Access.contacts?(member) || {:error, :forbidden},
-         {:ok, id} <- positive_integer(params["customer"]),
-         {:ok, source} <- Customers.scoped_customer(member, id),
-         {:ok, customers} <-
-           Customers.customer_filter(
-             Customers.scoped_customers(member),
-             member,
-             {:phone, source.phone}
-           ) do
-      customer_ids = select(customers, [c], c.id)
+    with {:ok, id} <- positive_integer(params["customer"]),
+         {:ok, source} <- Customers.scoped_customer(member, id) do
+      customer_ids = Customers.person_ids(member.organization_id, source.id)
 
       query =
         member
@@ -134,8 +134,8 @@ defmodule Ritmica.NetworkRecords do
 
   defp service_filter(_, _), do: {:error, :invalid_filters}
 
-  def service_names(actor, org) do
-    Access.run(actor, org, :manage, fn member ->
+  def service_names(actor, org, kind \\ :records) when kind in [:records, :customer_history] do
+    Access.run(actor, org, permission(kind), fn member ->
       names =
         from(b in Journal.scoped_bookings(member),
           distinct: true,
@@ -298,14 +298,27 @@ defmodule Ritmica.NetworkRecords do
   end
 
   defp projection(query, member, :customers) do
+    links =
+      from(l in Customers.scoped_customers(member),
+        join: b in Branch,
+        on: b.organization_id == l.organization_id and b.id == l.branch_id,
+        group_by: l.person_id,
+        select: %{
+          id: l.person_id,
+          names: fragment("string_agg(?, ', ' ORDER BY ?)", b.name, b.id),
+          ids: fragment("string_agg(?::text, ',' ORDER BY ?)", b.id, b.id)
+        }
+      )
+
     results =
       from([c] in query,
-        join: branch in Branch,
-        on: branch.organization_id == c.organization_id and branch.id == c.branch_id,
+        join: branch in subquery(links),
+        on: branch.id == c.person_id,
         select: %{
-          id: c.id,
+          id: c.person_id,
           branch_id: c.branch_id,
-          branch: branch.name,
+          branch_ids: branch.ids,
+          branch: branch.names,
           customer_id: c.id,
           customer_branch_id: c.branch_id,
           customer: c.name,
@@ -340,7 +353,7 @@ defmodule Ritmica.NetworkRecords do
   end
 
   defp cells(:customers, row),
-    do: [to_string(row.id), to_string(row.branch_id), row.branch, row.customer, row.phone || ""]
+    do: [to_string(row.id), row.branch_ids, row.branch, row.customer, row.phone || ""]
 
   defp positive_integer(value) when is_binary(value) and byte_size(value) <= 19 do
     case Integer.parse(value) do

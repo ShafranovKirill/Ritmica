@@ -241,11 +241,11 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
              ~s(#work-sidebar-nav .work-nav-children a[href="#{network_path}"])
            )
 
-    render_click(element(report, "#work-sidebar-nav .work-nav-children a", "Сводка организации"))
+    render_click(element(report, "#work-sidebar-nav .work-nav-children a", "Сводная аналитика"))
     assert_redirect(report, network_path)
     assert {:ok, overview, _} = live(conn, network_path)
     assert has_element?(overview, "#today-dashboard")
-    refute has_element?(overview, ~s(#work-sidebar-nav a[href="#{day_path}"]))
+    assert has_element?(overview, ~s(#work-sidebar-nav a[href="#{day_path}"]))
     refute has_element?(overview, "#report-period")
 
     analytics_path = ReportsLive.path(org, :network_analytics, branch, period)
@@ -301,7 +301,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     refute has_element?(reloaded, "#report-branch-#{other.id}")
 
-    assert has_element?(reloaded, ~s(#work-sidebar-nav a[aria-current=page]), "Организация")
+    assert has_element?(reloaded, ~s(#work-sidebar-nav a[aria-current=page]), "Сводная аналитика")
 
     assert has_element?(
              reloaded,
@@ -352,8 +352,8 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     assert has_element?(
              analytics,
-             ~s|#work-sidebar-nav .work-nav-disclosure[aria-label="Аналитика"] details[open] + div a[aria-current="page"]|,
-             "Организация"
+             ~s|#work-sidebar-nav .work-nav-disclosure[aria-label="Организация"] details[open] + div a[aria-current="page"]|,
+             "Сводная аналитика"
            )
 
     assert has_element?(analytics, "#report-branch-#{branch}")
@@ -365,7 +365,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     assert has_element?(
              analytics,
-             ~s(#work-sidebar-nav a[href="#{ReportsLive.path(org, :staff_analytics, branch, subset)}"]),
+             ~s(main .admin-tabs a[href="#{ReportsLive.path(org, :staff_analytics, branch, subset)}"]),
              "Сотрудники"
            )
 
@@ -427,7 +427,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
              live(conn, ReportsLive.path(org, :payroll_calculation, branch, period))
 
     refute has_element?(payroll, ~s(main nav[aria-label="Расчёт зарплат"]))
-    assert has_element?(payroll, "#work-sidebar-nav .work-nav-children a", "История расчётов")
+    refute has_element?(payroll, "#work-sidebar-nav .work-nav-children a", "История расчётов")
     refute has_element?(payroll, "option", "Другой тренер")
     render_click(element(payroll, "button[phx-value-kind=bonus]"))
     render_click(element(payroll, "button[phx-value-kind=penalty]"))

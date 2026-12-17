@@ -46,12 +46,8 @@ defmodule Ritmica.Reports.DashboardLayout do
   end
 
   defp scoped(actor, org, fun) do
-    Access.run_in_block(actor, org, :manage, :reports_and_payroll, fn
-      %{role: :owner} = member ->
-        fun.(if member.id, do: actor, else: Workplace.audit_actor(actor))
-
-      _ ->
-        {:error, :forbidden}
+    Access.run_in_block(actor, org, :network_reports, :reports_and_payroll, fn member ->
+      fun.(if member.id, do: actor, else: Workplace.audit_actor(actor))
     end)
   end
 

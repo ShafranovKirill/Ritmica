@@ -8058,3 +8058,27 @@ msgstr "Create organization"
 
 msgid "Email"
 msgstr "Email"
+
+msgid "Сводная аналитика"
+msgstr "Organization analytics"
+
+msgid "Правила отмены"
+msgstr "Cancellation rules"
+
+msgid "Рекламные подключения"
+msgstr "Advertising connections"
+
+msgid "Общие категории"
+msgstr "Shared categories"
+
+msgid "Общие услуги"
+msgstr "Shared services"
+
+msgid "Общие акции"
+msgstr "Shared promotions"
+
+msgid "Общие сертификаты"
+msgstr "Shared certificates"
+
+msgid "Общие абонементы"
+msgstr "Shared passes"

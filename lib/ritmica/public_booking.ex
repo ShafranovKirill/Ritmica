@@ -1,6 +1,8 @@
 defmodule Ritmica.PublicBooking do
   @moduledoc "Published-form commands using the same booking engine as the staff journal."
 
+  import Ecto.Query, only: [from: 2]
+
   alias Ritmica.{
     Access,
     Analytics,
@@ -445,10 +447,14 @@ defmodule Ritmica.PublicBooking do
     with {:ok, booking} <- id(booking) do
       own(slug, token, fn scope, org, customer, content ->
         with %Booking{branch_id: branch_id} <-
-               Repo.get_by(Booking,
-                 organization_id: org.id,
-                 customer_id: customer.id,
-                 id: booking
+               Repo.one(
+                 from(b in Booking,
+                   where:
+                     b.organization_id == ^org.id and b.id == ^booking and
+                       b.customer_id in subquery(
+                         Ritmica.Customers.person_ids(org.id, customer.id)
+                       )
+                 )
                ),
              true <- PublishedForm.branch?(content, branch_id) do
           Bookings.cancel_own(scope, org.id, key, booking, reason)
@@ -464,10 +470,14 @@ defmodule Ritmica.PublicBooking do
          {:ok, request} <- request(attrs) do
       own(slug, token, fn scope, org, customer, content ->
         with %Booking{branch_id: source_branch} <-
-               Repo.get_by(Booking,
-                 organization_id: org.id,
-                 customer_id: customer.id,
-                 id: booking
+               Repo.one(
+                 from(b in Booking,
+                   where:
+                     b.organization_id == ^org.id and b.id == ^booking and
+                       b.customer_id in subquery(
+                         Ritmica.Customers.person_ids(org.id, customer.id)
+                       )
+                 )
                ),
              true <- PublishedForm.branch?(content, source_branch),
              :ok <- branches_allowed(content, [request]),
@@ -485,10 +495,14 @@ defmodule Ritmica.PublicBooking do
       own(slug, token, fn _, org, customer, content ->
         with {:ok, visit} <-
                Access.found(
-                 Repo.get_by(Booking,
-                   organization_id: org.id,
-                   customer_id: customer.id,
-                   id: booking
+                 Repo.one(
+                   from(b in Booking,
+                     where:
+                       b.organization_id == ^org.id and b.id == ^booking and
+                         b.customer_id in subquery(
+                           Ritmica.Customers.person_ids(org.id, customer.id)
+                         )
+                   )
                  )
                ),
              {:ok, catalog} <- PublishedForm.catalog(org, content) do

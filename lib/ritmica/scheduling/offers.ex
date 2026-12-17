@@ -26,6 +26,7 @@ defmodule Ritmica.Scheduling.Offers do
           service_name: s.name,
           category_id: s.category_id,
           service_type: s.service_type,
+          unified: s.unified,
           price_ceiling_minor:
             fragment("CASE WHEN ? THEN ? ELSE NULL END", o.inherits_price, s.price_max_minor),
           duration_minutes: coalesce(o.duration_minutes, s.duration_minutes),

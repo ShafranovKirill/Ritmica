@@ -43,7 +43,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerEditor do
     %{actor: actor, data: %{org: org, branch: branch}, client: client, expected: expected} =
       socket.assigns
 
-    attrs = Map.take(params, ~w(name phone performer_id))
+    attrs = Map.take(params, ~w(name phone contact_email performer_id))
 
     result =
       if client,
@@ -81,7 +81,11 @@ defmodule RitmicaWeb.OperationsLive.CustomerEditor do
     end
   rescue
     DBConnection.ConnectionError ->
-      invalid(socket, {:error, :offline}, Map.take(params, ~w(name phone performer_id)))
+      invalid(
+        socket,
+        {:error, :offline},
+        Map.take(params, ~w(name phone contact_email performer_id))
+      )
   end
 
   defp save(socket, _), do: socket
@@ -111,7 +115,8 @@ defmodule RitmicaWeb.OperationsLive.CustomerEditor do
         <input type="hidden" name="key" value={@key} />
         <h3 :if={@client}>{gettext("Изменить клиента")}</h3>
         <.field name="name" label={gettext("Имя")} maxlength="160" required value={Map.get(@draft, "name", @client && @client.name)} error={@errors["name"]} />
-        <.field :if={is_nil(@client) || @data.org.role == :owner || @data.org.view_contacts} name="phone" label={gettext("Телефон")} type="tel" required maxlength="35" placeholder="+7 900 123-45-67" value={Map.get(@draft, "phone", @client && @client.phone)} error={@errors["phone"]} />
+        <.field :if={is_nil(@client) || @data.org.role == :owner || @data.org.view_contacts} name="contact_email" label={gettext("Email")} type="email" maxlength="254" value={Map.get(@draft, "contact_email", @client && @client.contact_email)} error={@errors["contact_email"]} />
+        <.field :if={is_nil(@client) || @data.org.role == :owner || @data.org.view_contacts} name="phone" label={gettext("Телефон")} type="tel" maxlength="35" placeholder="+7 900 123-45-67" value={Map.get(@draft, "phone", @client && @client.phone)} error={@errors["phone"]} />
         <.field name="performer_id" staff={@data.people} label={gettext("Исполнитель")} type="select" options={[{gettext("Без назначения"), ""} | options(@data.people)]} value={Map.get(@draft, "performer_id", @client && @client.performer_id)} error={@errors["performer_id"]} />
         <div class="admin-actions">
           <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>

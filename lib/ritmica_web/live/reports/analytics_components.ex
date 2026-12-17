@@ -8,7 +8,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
 
   alias Ritmica.Reports
   alias Ritmica.Reports.Analytics
-  alias RitmicaWeb.{FinanceLive, GroupsLive, JournalPaths, OperationsLive}
+  alias RitmicaWeb.{FinanceLive, GroupsLive, JournalPaths, TableLinks}
 
   defp localized_metrics(),
     do: [
@@ -464,11 +464,13 @@ defmodule RitmicaWeb.AnalyticsComponents do
           <SaladUI.Table.table_row :for={row <- detail.rows}>
             <SaladUI.Table.table_head {%{scope: "row"}}>
               <.link
+                :if={TableLinks.journal?(@data.org,row.branch_id)}
                 navigate={JournalPaths.visit_path(@data.org.id, row.id, %{})}
                 class="work-inline-link"
               >
                 №{row.id}
               </.link>
+              <span :if={!TableLinks.journal?(@data.org,row.branch_id)}>№{row.id}</span>
             </SaladUI.Table.table_head>
             <SaladUI.Table.table_cell><RitmicaWeb.TableLinks.entity kind={:customer} org={@data.org} branch={row.customer_branch_id} id={row.customer_id} label={row.customer_name || "—"} /></SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell>{local(row.starts_at, branch(@data, row.branch_id))}</SaladUI.Table.table_cell>
@@ -545,7 +547,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
             <% branch = branch(@data, row.branch_id) %>
             <SaladUI.Table.table_head {%{scope: "row"}}>
               <.link
-                :if={:group_classes in @data.org.enabled_blocks}
+                :if={:group_classes in @data.org.enabled_blocks && TableLinks.working?(@data.org,branch.id)}
                 navigate={
                   GroupsLive.from_journal(@data.org.id, branch.id, row.id, %{
                     "day" => Analytics.local_time(row.starts_at, branch) |> DateTime.to_date()
@@ -555,7 +557,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
               >
                 {row.course}
               </.link>
-              <span :if={:group_classes not in @data.org.enabled_blocks}>{row.course}</span>
+              <span :if={:group_classes not in @data.org.enabled_blocks || !TableLinks.working?(@data.org,branch.id)}>{row.course}</span>
             </SaladUI.Table.table_head>
             <SaladUI.Table.table_cell>{local(row.starts_at, branch)}</SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell><RitmicaWeb.TableLinks.entity kind={:branch} org={@data.org} branch={branch.id} label={branch.name} /></SaladUI.Table.table_cell>
@@ -627,14 +629,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
         <SaladUI.Table.table_body>
           <SaladUI.Table.table_row :for={row <- audience.detail.rows}>
             <SaladUI.Table.table_head {%{scope: "row"}}>
-              <.link
-                navigate={
-                  OperationsLive.path(@data.org.id, :clients, row.branch_id, %{"client" => row.id})
-                }
-                class="work-inline-link"
-              >
-                {row.name}
-              </.link>
+              <TableLinks.entity kind={:customer} org={@data.org} branch={row.branch_id} id={row.id} label={row.name} />
             </SaladUI.Table.table_head>
             <SaladUI.Table.table_cell>{if row.returning, do: gettext("Вернувшийся"), else: gettext("Новый")}</SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell>{row.visits}</SaladUI.Table.table_cell>

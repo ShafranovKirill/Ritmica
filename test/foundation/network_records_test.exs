@@ -79,7 +79,7 @@ defmodule Ritmica.NetworkRecordsTest do
 
     {:ok, view, _} =
       network
-      |> element(~s(#work-sidebar-nav [aria-label="Аналитика"] a), "Реестр записей")
+      |> element(~s(#work-sidebar-nav [aria-label="Организация"] a), "Реестр записей")
       |> render_click()
       |> follow_redirect(conn)
 
@@ -293,7 +293,7 @@ defmodule Ritmica.NetworkRecordsTest do
     refute render(other_view) =~ "East"
   end
 
-  test "A13: network history uses normalized phone within one organization and preserves source records" do
+  test "A13: network history separates relatives sharing a phone within one organization and preserves source records" do
     s = studio("network-history")
     foreign = studio("foreign-history")
     grant(s.operator, foreign.org, s.owner, :owner)
@@ -342,22 +342,18 @@ defmodule Ritmica.NetworkRecordsTest do
     assert relative.phone == s.customer.phone
     params = %{"customer" => to_string(relative.id)}
 
-    assert {:ok, %{total: 2, rows: rows}} =
+    assert {:ok, %{total: 1, rows: [%{id: ^east_id} = row]}} =
              NetworkRecords.list(owner, org, :customer_history, params)
 
-    assert Enum.map(rows, &{&1.id, &1.branch_id}) == [
-             {main_id, s.branch.id},
-             {east_id, east.branch.id}
-           ]
+    assert row.space == space.name
 
-    assert Enum.find(rows, &(&1.id == east_id)).space == space.name
-
-    for {location, visit} <- [{s.branch.id, main_id}, {east.branch.id, east_id}] do
-      filtered = Map.put(params, "location", to_string(location))
-
-      assert {:ok, %{total: 1, rows: [%{id: ^visit}]}} =
-               NetworkRecords.list(owner, org, :customer_history, filtered)
-    end
+    assert {:ok, %{total: 0}} =
+             NetworkRecords.list(
+               owner,
+               org,
+               :customer_history,
+               Map.put(params, "location", to_string(s.branch.id))
+             )
 
     assert {:error, :not_found} =
              NetworkRecords.list(owner, org, :customer_history, %{
@@ -379,39 +375,19 @@ defmodule Ritmica.NetworkRecordsTest do
 
     {:ok, history, _} =
       customers
-      |> element("#network-customers-#{relative.id} a", "История по телефону")
+      |> element("#network-customers-#{relative.id} a", "История клиента")
       |> render_click()
       |> follow_redirect(conn)
 
     assert has_element?(
              history,
-             ~s(#work-sidebar-nav .is-active [aria-label="Аналитика"] .work-nav-children a[aria-current=page]),
+             ~s(#work-sidebar-nav .is-active [aria-label="Организация"] .work-nav-children a[aria-current=page]),
              "Клиенты"
            )
 
-    assert has_element?(history, ~s(#work-sidebar-nav [aria-label="Аналитика"] details[open]))
-
-    today = Calendar.local_date(DateTime.utc_now(), s.branch) |> Date.to_iso8601()
-
-    assert has_element?(
-             history,
-             ~s(#network-register-period input[name=starts_on][value="#{today}"])
-           )
-
-    assert has_element?(
-             history,
-             ~s(#network-register-period input[name=ends_on][value="#{today}"])
-           )
+    assert has_element?(history, ~s(#work-sidebar-nav [aria-label="Организация"] details[open]))
 
     refute has_element?(history, "#network-customer_history-#{main_id}")
-    refute has_element?(history, "#network-customer_history-#{east_id}")
-
-    render_submit(
-      form(history, "#network-register-filters", %{"starts_on" => "", "ends_on" => ""})
-    )
-
-    assert assert_patch(history) =~ "all_dates=1"
-    assert has_element?(history, "#network-customer_history-#{main_id}", s.branch.name)
     assert has_element?(history, "#network-customer_history-#{east_id}", "East")
     refute has_element?(history, "#network-customer_history-#{other_id}")
     refute has_element?(history, "#network-register-export")
@@ -447,7 +423,7 @@ defmodule Ritmica.NetworkRecordsTest do
     visit |> element("#visit-sheet a", "История") |> render_click()
 
     {:ok, returned, _} =
-      visit |> element("a", "К истории по телефону") |> render_click() |> follow_redirect(conn)
+      visit |> element("a", "К истории клиента") |> render_click() |> follow_redirect(conn)
 
     refute has_element?(returned, "#network-customer_history-#{main_id}")
     assert has_element?(returned, "#network-customer_history-#{east_id}")

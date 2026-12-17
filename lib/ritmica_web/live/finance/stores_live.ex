@@ -9,6 +9,9 @@ defmodule RitmicaWeb.StoresLive do
 
   def path(org), do: "/admin/organizations/#{org}/network/settings/payments"
 
+  def path(org, nil), do: path(org)
+  def path(org, bid), do: path(org) <> "?branch=#{bid}"
+
   def available?(org),
     do: :payments in org.enabled_blocks && Ritmica.Permissions.available?(org, :payment_stores)
 
@@ -17,10 +20,17 @@ defmodule RitmicaWeb.StoresLive do
     do: {:ok, assign(socket, data: nil, draft: %{}, error: nil, field_errors: %{}, notice: nil)}
 
   @impl true
-  def handle_params(%{"org" => org}, _, socket) do
+  def handle_params(%{"org" => org} = params, _, socket) do
     {:noreply,
      socket
-     |> assign(org: id(org), draft: %{}, error: nil, field_errors: %{}, notice: nil)
+     |> assign(
+       org: id(org),
+       source: params["branch"],
+       draft: %{},
+       error: nil,
+       field_errors: %{},
+       notice: nil
+     )
      |> refresh()}
   end
 
@@ -39,8 +49,16 @@ defmodule RitmicaWeb.StoresLive do
         with true <- is_integer(org),
              {:ok, stores} <- Payments.stores(actor, org, :settings),
              {:ok, organizations} <- Organizations.list_for_account(actor),
+             {:ok, branches} <- Organizations.list_branches(actor, org),
              %{} = organization <- Enum.find(organizations, &(&1.id == org)) do
-          assign(socket, error: nil, data: %{org: organization, stores: stores})
+          assign(socket,
+            error: nil,
+            data: %{
+              org: organization,
+              stores: stores,
+              branch: RitmicaWeb.NetworkWorkspace.source(branches, socket.assigns.source)
+            }
+          )
         else
           {:error, reason} -> assign(socket, data: nil, error: message(reason))
           _ -> assign(socket, data: nil, error: message(:not_found))

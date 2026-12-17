@@ -6,11 +6,20 @@
   error={@load_error || @error}
 >
   <:header>
-    <AdminFields.page_header :if={@data} title={@data.title}>
+    <AdminFields.page_header :if={@data} title={if network_report?(@data.section), do: @data.title <> " · " <> @data.org.name, else: @data.title}>
     </AdminFields.page_header>
   </:header>
   <div :if={@data} class="admin-stack">
     <% %{section: section, branch: branch} = @data %>
+    <nav :if={network_report?(section)} class="admin-tabs" aria-label={gettext("Сводная аналитика")}>
+      <.link :for={{key,label} <- [network_report: gettext("Сводка"),network_analytics: gettext("Аналитика организации"),staff_analytics: gettext("Сотрудники")]}
+        navigate={path(@data.org.id,key,@data.branch && @data.branch.id,navigation_params(section,key,@params))}
+        aria-current={if key == section, do: "page"}>{label}</.link>
+    </nav>
+    <RitmicaWeb.FilterBar.form :if={section == :network_report && length(@data.branches) > 1} id="today-filter" phx-submit="today-filter" class="work-card">
+      <RitmicaWeb.FilterBar.branch name="location" branches={@data.branches} value={@params["location"]} />
+      <SaladUI.Button.button class="work-button work-primary">{gettext("Показать")}</SaladUI.Button.button>
+    </RitmicaWeb.FilterBar.form>
     <RitmicaWeb.TodayDashboard.dashboard :if={section == :network_report} data={@data} actor={@actor} />
     <p :if={section == :branch_report} class="work-hint">{gettext("Выручка учитывает оплаты за визиты выбранного периода. Дата поступления денег может отличаться.")}</p>
     <.filter_form :if={section != :network_report} branch={branch} section={section} data={@data} draft={@draft} params={@params} />

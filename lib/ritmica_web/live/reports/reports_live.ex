@@ -40,7 +40,7 @@ defmodule RitmicaWeb.ReportsLive do
 
     params =
       if params["section"] == "network_report",
-        do: Map.take(params, ~w(org section branch)),
+        do: Map.take(params, ~w(org section branch location)),
         else: params
 
     {:noreply, socket |> assign(params: params) |> refresh_screen()}
@@ -85,8 +85,20 @@ defmodule RitmicaWeb.ReportsLive do
 
   defp load(actor, context, params), do: ReportWorkspace.load(actor, context, params, &content/3)
 
-  defp content(actor, %{section: :network_report, org: org}, _params),
-    do: Ritmica.Reports.today(actor, org.id)
+  defp content(actor, %{section: :network_report, org: org}, params) do
+    with {:ok, result} <- Ritmica.Reports.today(actor, org.id) do
+      case params["location"] do
+        value when value in [nil, ""] ->
+          {:ok, result}
+
+        raw ->
+          case Enum.find(result.branches, &(&1.branch_id == AdminFields.id(raw))) do
+            nil -> {:error, :not_found}
+            row -> {:ok, %{branches: [row], totals: Ritmica.Reports.totals([row])}}
+          end
+      end
+    end
+  end
 
   defp content(actor, %{section: :personal_stats} = data, _) do
     with {:ok, start, stop} <- dates(data.filters) do
@@ -119,6 +131,21 @@ defmodule RitmicaWeb.ReportsLive do
       filters = Map.put(AnalyticsComponents.filters(params), :compact, compact?(data, params))
       Analytics.read(actor, org.id, scope, start, stop, filters)
     end
+  end
+
+  defp command(
+         "today-filter",
+         %{"location" => location},
+         socket,
+         %{section: :network_report} = data
+       )
+       when is_binary(location) do
+    query = if location == "", do: %{}, else: %{"location" => location}
+    source = RitmicaWeb.NetworkWorkspace.return_context(data.branch, socket.assigns.params)
+
+    push_patch(socket,
+      to: RitmicaWeb.NetworkWorkspace.path(data.org.id, :overview, source, query)
+    )
   end
 
   defp command(_, _, socket, %{section: :network_report}), do: socket

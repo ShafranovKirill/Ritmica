@@ -72,7 +72,8 @@ defmodule Ritmica.Catalog.ServiceStaff do
 
     Access.run(actor, org, permission, fn _ ->
       with :ok <- lock_branches(actor, org, branch, rows),
-           {:ok, %{owner_branch_id: ^branch} = service} <- locked_service(org, service_id) do
+           {:ok, service} <- locked_service(org, service_id),
+           true <- service.owner_branch_id == branch or service.unified do
         Enum.reduce_while(rows, {:ok, service}, fn row, result ->
           case save_row(actor, org, branch, service, row) do
             {:ok, _} ->
@@ -97,7 +98,7 @@ defmodule Ritmica.Catalog.ServiceStaff do
           end
         end)
       else
-        {:ok, _} -> {:error, :not_found}
+        false -> {:error, :not_found}
         error -> error
       end
     end)

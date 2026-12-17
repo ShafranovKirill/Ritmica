@@ -241,7 +241,11 @@ defmodule Ritmica.Reports.CardQuery do
         {left, right} = Reports.bounds(days, b)
         q = Reports.cohort(b, left, right) |> Reports.attended() |> services(f, b.organization_id)
 
-        from(v in q, select: {v.id, v.customer_id, v.starts_at})
+        from(v in q,
+          join: p in Ritmica.Customers.Customer,
+          on: p.id == v.customer_id and p.organization_id == v.organization_id,
+          select: {v.id, p.person_id, v.starts_at}
+        )
         |> Repo.all()
         |> Enum.flat_map(fn {id, c, at} ->
           local = DateTime.shift_zone!(at, b.time_zone)

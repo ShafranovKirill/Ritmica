@@ -3,6 +3,14 @@ defmodule Ritmica.Catalog.BranchScope do
   import Ecto.Query
   alias Ritmica.{Access, Repo}
 
+  def visible(Ritmica.Catalog.Category = table, branch) do
+    from(r in table,
+      where:
+        r.unified or r.owner_branch_id == ^branch or
+          (is_nil(r.owner_branch_id) and (r.branch_ids == [] or ^branch in r.branch_ids))
+    )
+  end
+
   def visible(query, branch) do
     from(r in query,
       where:

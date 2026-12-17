@@ -34,9 +34,9 @@
     <thead>
       <tr>
         <th scope="col">{gettext("Сотрудник")}</th>
-        <th scope="col">{gettext("Цена")}</th>
+        <th :if={!@shared} scope="col">{gettext("Цена")}</th>
         <th :if={@network} scope="col">{gettext("Валюта")}</th>
-        <th scope="col">{gettext("Длительность, мин")}</th>
+        <th :if={!@shared} scope="col">{gettext("Длительность, мин")}</th>
         <th :if={@network && @online} scope="col">{gettext("Доступна онлайн")}</th>
         <th scope="col" class="service-team-action"></th>
       </tr>
@@ -54,7 +54,7 @@
             <span><strong>{r.person.name}</strong><small :if={@network}>{r.branch.name}</small></span>
           </div>
         </th>
-        <td>
+        <td :if={!@shared}>
           <.field
             name={prefix <> "[price]"}
             label={gettext("Цена, %{currency}", currency: currency)}
@@ -70,7 +70,7 @@
             value={code} readonly={price in [nil, ""]} maxlength="3"
             aria-label={"#{gettext("Валюта")} · #{r.person.name}"} error={@errors["staff_currency"]} />
         </td>
-        <td>
+        <td :if={!@shared}>
           <.field
             name={prefix <> "[duration_minutes]"}
             label={gettext("Длительность, мин")}
@@ -108,6 +108,7 @@
       @needs_branch -> gettext("Выберите филиал, чтобы добавить сотрудников.")
       @staff == [] -> gettext("Чтобы назначить сотрудника, добавьте его в команду филиала.")
       @rows == [] -> gettext("Сотрудники пока не назначены.")
+      @shared -> gettext("Цена и длительность едины для всех сотрудников.")
       true -> gettext("Пустые поля используют цену и длительность услуги.")
     end}
   </p>

@@ -29,6 +29,7 @@
       </AdminFields.page_header>
 
       <main class="work-main admin-main admin-stack growth-main">
+        <RitmicaWeb.BranchSettingsNavigation.tabs :if={@data && @data.section == :connections} org={@data.org} branch_id={@data.branch && @data.branch.id} current={:connections} />
         <RitmicaWeb.WorkplaceControls.loading />
         <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
         <p :if={@load_error || @error} class="work-alert" role="alert">{@load_error || @error}</p>

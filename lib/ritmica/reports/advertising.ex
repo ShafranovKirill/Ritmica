@@ -179,9 +179,11 @@ defmodule Ritmica.Reports.Advertising do
 
     first =
       from(v in visits,
-        distinct: v.customer_id,
-        order_by: [v.customer_id, v.starts_at, v.id],
-        select: %{id: v.id, client: v.customer_id, at: v.starts_at, branch: v.branch_id}
+        join: person in Ritmica.Customers.Customer,
+        on: person.id == v.customer_id and person.organization_id == v.organization_id,
+        distinct: person.person_id,
+        order_by: [person.person_id, v.starts_at, v.id],
+        select: %{id: v.id, client: person.person_id, at: v.starts_at, branch: v.branch_id}
       )
 
     candidates = Repo.all(from(v in subquery(first), where: v.at >= ^earliest and v.at < ^latest))
@@ -215,9 +217,12 @@ defmodule Ritmica.Reports.Advertising do
       if n == 24 do
         Repo.all(
           from(v in visits,
+            join: person in Ritmica.Customers.Customer,
+            on: person.id == v.customer_id and person.organization_id == v.organization_id,
             where:
-              v.customer_id in ^customers and v.starts_at >= ^earliest and v.starts_at < ^finish,
-            select: {v.customer_id, v.id, v.starts_at, v.branch_id}
+              person.person_id in ^customers and v.starts_at >= ^earliest and
+                v.starts_at < ^finish,
+            select: {person.person_id, v.id, v.starts_at, v.branch_id}
           )
         )
         |> Enum.group_by(&elem(&1, 0))
@@ -229,11 +234,11 @@ defmodule Ritmica.Reports.Advertising do
       Repo.all(
         from([e, a, cust] in Queries.scoped_cash_entries(member),
           where:
-            a.customer_id in ^customers and cust.branch_id in ^ids and e.inserted_at >= ^earliest and
+            cust.person_id in ^customers and cust.branch_id in ^ids and e.inserted_at >= ^earliest and
               e.inserted_at < ^finish and
               fragment("coalesce(?->>'product','') <> 'certificate'", a.package_terms),
           select:
-            {a.customer_id, e.id, e.inserted_at, e.currency, e.kind, e.amount_minor,
+            {cust.person_id, e.id, e.inserted_at, e.currency, e.kind, e.amount_minor,
              cust.branch_id}
         )
       )
@@ -346,6 +351,8 @@ defmodule Ritmica.Reports.Advertising do
         from(a in Attribution,
           join: v in subquery(Reports.counted(Booking)),
           on: v.id == a.booking_id and v.organization_id == a.organization_id,
+          join: person in Ritmica.Customers.Customer,
+          on: person.id == v.customer_id and person.organization_id == v.organization_id,
           join: root in Booking,
           on: root.id == a.origin_booking_id and root.organization_id == a.organization_id,
           where:
@@ -353,7 +360,7 @@ defmodule Ritmica.Reports.Advertising do
               v.branch_id in ^ids and root.branch_id in ^ids and
               root.source in [:guest, :customer],
           select:
-            {v.customer_id, v.id, root.inserted_at, v.branch_id, root.branch_id, v.attendance,
+            {person.person_id, v.id, root.inserted_at, v.branch_id, root.branch_id, v.attendance,
              v.status, a.tags, a.yclid, a.campaign_ref}
         )
       )

@@ -122,6 +122,48 @@ defmodule Ritmica.Identity do
     end)
   end
 
+  @doc "Read-only comparison for active members. No names or account identifiers."
+  def organization_permission_report(actor, org) do
+    with_policy_admin(actor, org, fn ->
+      policies = Repo.get!(Organization, org).role_policies
+
+      rows =
+        Repo.all(from(m in Membership, where: m.organization_id == ^org and is_nil(m.revoked_at)))
+        |> Enum.frequencies_by(fn member ->
+          legacy =
+            member.role == :owner or
+              (member.all_branches and member.role == :admin and
+                 not Permissions.own_only?(%{member | role_policies: policies}) and
+                 Permissions.checked?(Permissions.profile(member), policies, :network_catalog))
+
+          before =
+            if member.role == :owner,
+              do: Permissions.organization_actions() ++ [:network_catalog],
+              else: if(legacy, do: [:network_catalog], else: [])
+
+          current =
+            Enum.filter(
+              Permissions.organization_actions() ++ [:network_catalog],
+              &Permissions.allowed?(member, policies, &1)
+            )
+
+          %{
+            role: Permissions.profile(member),
+            all_branches: member.all_branches,
+            before: before,
+            current: current,
+            gained: current -- before,
+            lost: before -- current,
+            review_catalog: legacy and member.role != :owner
+          }
+        end)
+        |> Enum.map(fn {row, count} -> Map.put(row, :count, count) end)
+        |> Enum.sort()
+
+      {:ok, rows}
+    end)
+  end
+
   def role_settings(actor, org) do
     with_policy_admin(actor, org, fn ->
       organization = Repo.get!(Organization, org)

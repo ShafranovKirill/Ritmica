@@ -1216,15 +1216,15 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert {:ok, [^first | _]} = Ritmica.Catalog.list_categories(s.owner.id, org)
     visibility = "#visibility-category-#{category.id}"
     render_click(element(local_categories, visibility))
-    refute has_element?(local_categories, visibility <> "[checked]")
+    assert has_element?(local_categories, visibility, "Включить в этом филиале")
     render_click(element(local_categories, visibility))
-    assert has_element?(local_categories, visibility <> "[checked]")
+    assert has_element?(local_categories, visibility, "Отключить в этом филиале")
     assert {:ok, service_view, _} = live(conn, "/admin/organizations/#{org}/network/services")
 
     assert has_element?(
              service_view,
              "details[open] + div .work-nav-children a[aria-current=page]",
-             "Настройки услуг"
+             "Общие услуги"
            )
 
     refute has_element?(service_view, "#add_category-trigger")
@@ -1270,9 +1270,9 @@ defmodule Ritmica.StudioWorkplaceTest do
     refute has_element?(services, "#editor-offering-new")
     visibility = "#visibility-service-#{s.service.id}"
     render_click(element(services, visibility))
-    refute has_element?(services, visibility <> "[checked]")
+    assert has_element?(services, visibility, "Включить в этом филиале")
     render_click(element(services, visibility))
-    assert has_element?(services, visibility <> "[checked]")
+    assert has_element?(services, visibility, "Отключить в этом филиале")
 
     render_click(element(service_view, "#edit-service-#{s.service.id}"))
     key = "#{branch}-#{trainer.id}"
@@ -1407,7 +1407,7 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert {:ok, history, _} =
              directory
-             |> element("#branch-settings-tabs a", "Служебное")
+             |> element("main .studio-settings-grid a", "История изменений")
              |> render_click()
              |> follow_redirect(owner_conn)
 
@@ -1417,7 +1417,7 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert {:ok, directory, _} =
              history
-             |> element("#branch-settings-tabs a", "Основные")
+             |> element("main a", "Назад к настройкам")
              |> render_click()
              |> follow_redirect(owner_conn)
 
@@ -1452,7 +1452,7 @@ defmodule Ritmica.StudioWorkplaceTest do
              |> render_click()
              |> follow_redirect(owner_conn)
 
-    back_link = ~s(.admin-page-heading a[href="#{root}#{query}"])
+    back_link = ~s(main a[href="#{root}#{query}"])
 
     assert {:ok, returned, _} =
              rules

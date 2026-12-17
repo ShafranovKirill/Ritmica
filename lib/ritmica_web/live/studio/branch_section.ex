@@ -19,6 +19,20 @@ defmodule RitmicaWeb.StudioLive.BranchSection do
   attr(:mode, :atom, required: true)
   def section(assigns), do: branch_section(assigns)
 
+  defp profile_container(%{mode: :settings} = assigns) do
+    ~H"""
+    {render_slot(@inner_block)}
+    """
+  end
+
+  defp profile_container(assigns) do
+    ~H"""
+    <RitmicaWeb.AdminFields.create_dialog id={@id} size={@size} title={@title} initial_focus={@initial_focus} trigger={@trigger} close_path={@close_path}>
+      {render_slot(@inner_block)}
+    </RitmicaWeb.AdminFields.create_dialog>
+    """
+  end
+
   @profile_fields ~w(name address time_zone logo_data phone description opening_hours booking_visible landmarks directions map_url media spaces creation_key)
 
   def profile_attrs(params),

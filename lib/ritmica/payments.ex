@@ -243,6 +243,7 @@ defmodule Ritmica.Payments do
           with :ok <- enabled(org),
                {:ok, store} <- Settings.active_store(org, store_id),
                {:ok, customer} <- Ritmica.Customers.scoped_customer(member, customer_id),
+               :ok <- Ritmica.LoyaltyScope.check_pass(org, customer.branch_id, terms),
                {:ok, terms} <- Passes.terms(org, terms),
                :ok <- Ritmica.Payments.PassRenewals.validate(org, customer.id, terms),
                {:ok, attempt} <-
@@ -338,7 +339,11 @@ defmodule Ritmica.Payments do
     with :ok <- enabled(org),
          true <-
            amount in 1..999_999_999_999 and
-             Enum.all?(bookings, &(&1.currency == currency and &1.customer_id == customer)) and
+             Enum.all?(
+               bookings,
+               &(&1.currency == currency and
+                   Ritmica.Customers.same_person?(org, &1.customer_id, customer))
+             ) and
              (kind == :cash or currency == "RUB"),
          {:ok, store} <- charge_store(org, kind, store_id),
          :ok <- check_seller(store, policies),

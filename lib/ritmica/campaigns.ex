@@ -45,14 +45,17 @@ defmodule Ritmica.Campaigns do
 
     selected =
       from(c in query,
+        join: root in Ritmica.Customers.Customer,
+        on: root.id == c.person_id and root.organization_id == c.organization_id,
         left_lateral_join: consent in subquery(latest),
         on: true,
         limit: 1001,
-        select: {c, consent.granted}
+        select: {c, root.account_id, consent.granted}
       )
 
     rows =
-      for {customer, granted} <- Repo.all(selected),
+      for {local, account, granted} <- Repo.all(selected),
+          customer = %{local | account_id: account},
           do: {customer.id, exclusion(customer, channel, granted == true)}
 
     %{
@@ -293,7 +296,15 @@ defmodule Ritmica.Campaigns do
   defp deliver(%Recipient{status: :sending} = row) do
     campaign = Repo.get_by!(Campaign, organization_id: row.organization_id, id: row.campaign_id)
     organization = Ritmica.Blocks.lock_organization(row.organization_id, "FOR SHARE")
-    customer = Customers.lock_contact(row.organization_id, row.customer_id)
+    local = Customers.lock_contact(row.organization_id, row.customer_id)
+
+    root =
+      Repo.get_by!(Ritmica.Customers.Customer,
+        organization_id: row.organization_id,
+        id: local.person_id
+      )
+
+    customer = %{local | account_id: root.account_id}
 
     reason =
       if :crm in organization.enabled_blocks && enabled?(row.organization_id, campaign.channel),

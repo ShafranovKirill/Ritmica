@@ -216,6 +216,21 @@ defmodule RitmicaWeb.WaitlistPanel do
 
   defp update_customer_form(socket, _), do: socket
 
+  defp add_entry(
+         %{actor: actor, org: org, branch: branch, selected_customer: %{candidate: _} = selected},
+         attrs,
+         key
+       ) do
+    Ritmica.Customers.with_selection(actor, org.id, branch.id, selected, fn id ->
+      Waitlist.add(
+        actor,
+        org.id,
+        Map.merge(attrs, %{"customer_id" => id, "branch_id" => branch.id}),
+        key
+      )
+    end)
+  end
+
   defp add_entry(%{actor: actor, org: org, branch: branch, new_customer: nil}, attrs, key),
     do: Waitlist.add(actor, org.id, Map.put(attrs, "branch_id", branch.id), key)
 

@@ -113,8 +113,27 @@ defmodule RitmicaWeb.FinanceLive do
        key: action_key(params)
      )
      |> refresh()
-     |> prepare_type_editor()}
+     |> prepare_type_editor()
+     |> redirect_catalog()}
   end
+
+  defp redirect_catalog(
+         %{assigns: %{live_action: :network_catalog, data: %{org: org} = d, params: params}} =
+           socket
+       ) do
+    case d.branch || List.first(d.working_branches) do
+      nil ->
+        assign(socket, data: nil, load_error: message(:forbidden))
+
+      b ->
+        push_navigate(socket,
+          to: path(org.id, :types, b.id, Map.take(params, ~w(kind edit new op))),
+          replace: true
+        )
+    end
+  end
+
+  defp redirect_catalog(socket), do: socket
 
   defp action_key(params) do
     case Ecto.UUID.cast(params["op"]) do
@@ -171,12 +190,19 @@ defmodule RitmicaWeb.FinanceLive do
            ),
          {:ok, branches} <- Organizations.list_branches(actor, org_id),
          {:ok, branch} <- select_branch(branches, params["branch"], a.live_action),
+         working_branches = branches,
+         {:ok, branches} <-
+           if(a.live_action == :network_catalog,
+             do: Organizations.list_branches(actor, org_id, :shared_benefits),
+             else: {:ok, branches}
+           ),
          {:ok, content} <- load_section(section, org, branch, a) do
       {:ok,
        Map.merge(content, %{
          org: org,
          branch: branch,
          branches: branches,
+         working_branches: working_branches,
          title:
            if(section == :types && params["kind"] in ["certificate", "pass"],
              do: catalog_title(params["kind"]),
@@ -203,7 +229,7 @@ defmodule RitmicaWeb.FinanceLive do
 
   defp load_section(:types, org, _, %{live_action: :network_catalog} = a) do
     with {:ok, types} <- BenefitTypes.list(a.actor, org.id),
-         {:ok, services} <- Catalog.list_services(a.actor, org.id) do
+         {:ok, services} <- Catalog.benefit_service_options(a.actor, org.id) do
       {:ok,
        %{
          rows: Enum.filter(types, &(to_string(&1.kind) == a.params["kind"])),
@@ -214,7 +240,7 @@ defmodule RitmicaWeb.FinanceLive do
   end
 
   defp load_section(:types, org, branch, a) do
-    with {:ok, types} <- BenefitTypes.list(a.actor, org.id, branch.id),
+    with {:ok, types} <- BenefitTypes.list(a.actor, org.id, branch.id, :manage),
          {:ok, services} <- Catalog.branch_services(a.actor, org.id, branch.id) do
       kind = a.params["kind"] || a.params["new"]
 
@@ -296,6 +322,25 @@ defmodule RitmicaWeb.FinanceLive do
   defp history({:ok, item}), do: item
   defp history(_), do: :missing
 
+  defp command(
+         "type-visibility",
+         %{"id" => i, "visible" => v},
+         %{assigns: %{actor: actor, data: %{section: :types, branch: %{id: b}} = d}} = socket
+       )
+       when v in ["true", "false"] do
+    case Ritmica.LoyaltyScope.visibility(
+           actor,
+           d.org.id,
+           b,
+           BenefitTypes.Type,
+           id(i),
+           v == "true"
+         ) do
+      {:ok, _} -> refresh(socket)
+      {:error, e} -> assign(socket, error: message(e))
+    end
+  end
+
   defp command("filters", values, %{assigns: %{data: data, live_action: :finance}} = socket) do
     params =
       values
@@ -368,7 +413,11 @@ defmodule RitmicaWeb.FinanceLive do
          true <-
            is_nil(id(values["service"])) or
              Enum.any?(data.services, &(&1.id == id(values["service"]))) do
-      targets = Ritmica.Catalog.BranchScope.form_ids(values)
+      attrs =
+        Map.merge(attrs, %{
+          shared: values["shared"] == "true",
+          confirmation: values["confirmation"]
+        })
 
       result =
         BenefitTypes.save(
@@ -378,7 +427,7 @@ defmodule RitmicaWeb.FinanceLive do
           socket.assigns.key,
           attrs,
           terms,
-          targets,
+          [],
           item && item.id,
           if(item, do: values["revision"], else: :new)
         )
@@ -400,7 +449,14 @@ defmodule RitmicaWeb.FinanceLive do
   defp command(_, _, socket), do: socket
 
   defp edited_type(data, params, owner) do
-    Enum.find(data.rows, &(&1.id == id(params["edit"]) && &1.owner_branch_id == owner))
+    Enum.find(data.rows, &(&1.id == id(params["edit"]) && editable_type?(&1, data.org, owner)))
+  end
+
+  defp editable_type?(row, org, owner) do
+    if row.owner_branch_id,
+      do: row.owner_branch_id == owner && Ritmica.Permissions.available?(org, :edit_branch),
+      else:
+        is_list(row.disabled_branch_ids) && Ritmica.Permissions.available?(org, :shared_benefits)
   end
 
   defp prepare_type_editor(
@@ -437,7 +493,7 @@ defmodule RitmicaWeb.FinanceLive do
           "visits" => t["visits"],
           "service" => t["service_id"] || List.first(t["service_ids"] || []),
           "expiry" => expiry,
-          "locations" => item.branch_ids,
+          "shared" => to_string(is_nil(item.owner_branch_id)),
           "partial" => if(t["partial"], do: "on"),
           "combine" => if(t["combine"], do: "on"),
           "late_restore" => if(t["late_restore"] || t["restore_late"], do: "on"),
@@ -461,6 +517,10 @@ defmodule RitmicaWeb.FinanceLive do
       draft: values
     )
     |> refresh()
+  end
+
+  defp write(socket, values, {:error, {:scope_review, r}}) do
+    assign(socket, draft: Map.put(values, "review", r), error: nil)
   end
 
   defp write(socket, values, {:error, error}),
@@ -711,6 +771,12 @@ defmodule RitmicaWeb.FinanceLive do
       RitmicaWeb.StudioLive.path(org, :services, service.owner_branch_id, %{
         "service" => service.id
       })
+
+  def message(:service_scope),
+    do: gettext("Проверьте область услуги. Для общего типа сначала сделайте услугу общей.")
+
+  def message(:dependent_services),
+    do: gettext("Сначала отвяжите тип от общих услуг и услуг других филиалов.")
 
   def message(:block_disabled), do: gettext("Модуль отключён для организации.")
   def message(:forbidden), do: gettext("Нет доступа к этому разделу.")

@@ -124,14 +124,27 @@ defmodule RitmicaWeb.ReportWorkspace do
          {:ok, orgs} <- Organizations.list_for_account(actor),
          %{} = org <- Enum.find(orgs, &(&1.id == org_id)),
          {:ok, branches} <- Organizations.list_branches(actor, org.id) do
-      scope(org, branches, params, socket.assigns.live_action)
+      case scope(org, branches, params, socket.assigns.live_action) do
+        {:ok, %{section: section} = context} when section in @network_reports ->
+          with {:ok, all} <- Organizations.list_branches(actor, org.id, :network_reports),
+               do:
+                 {:ok,
+                  Map.merge(context, %{
+                    org: Map.put(org, :working_branches, branches),
+                    branches: all,
+                    working_branches: branches
+                  })}
+
+        result ->
+          result
+      end
     else
       nil -> {:error, :forbidden}
       error -> error
     end
   end
 
-  defp scope(%{role: :owner} = org, branches, %{"section" => "network_report"} = params, action) do
+  defp scope(org, branches, %{"section" => "network_report"} = params, action) do
     branch = NetworkWorkspace.source(branches, params["branch"])
 
     cond do
@@ -145,7 +158,7 @@ defmodule RitmicaWeb.ReportWorkspace do
            branch: branch
          }}
 
-      action == :network_overview ->
+      action == :network_overview and org.role == :owner ->
         {:fallback,
          NetworkWorkspace.path(org.id, :branches, NetworkWorkspace.return_context(branch, params))}
 
@@ -154,7 +167,7 @@ defmodule RitmicaWeb.ReportWorkspace do
     end
   end
 
-  defp scope(%{role: :owner} = org, branches, params, action)
+  defp scope(org, branches, params, action)
        when action in [:network_analytics, :staff_analytics] do
     if NetworkWorkspace.reports?(org) do
       title =
@@ -174,9 +187,6 @@ defmodule RitmicaWeb.ReportWorkspace do
       {:error, :block_disabled}
     end
   end
-
-  defp scope(_, _, _, action) when action in [:network_analytics, :staff_analytics],
-    do: {:error, :forbidden}
 
   defp scope(%{role: :owner} = org, branches, %{"section" => "payroll_rules"} = params, _) do
     if payroll_enabled?() and NetworkWorkspace.reports?(org) do
@@ -237,13 +247,13 @@ defmodule RitmicaWeb.ReportWorkspace do
       assign(socket, data: nil, load_error: gettext("Ошибка загрузки. Повторите запрос."))
   end
 
-  def load(actor, %{section: :network_report} = context, _params, content) do
+  def load(actor, %{section: :network_report} = context, params, content) do
     today = local_today(List.first(context.branches)) |> Date.to_iso8601()
 
     data =
       Map.merge(context, %{filters: %{"starts_on" => today, "ends_on" => today}, content: nil})
 
-    case content.(actor, data, %{}) do
+    case content.(actor, data, params) do
       {:ok, result} -> {%{data | content: result}, nil}
       {:error, reason} -> {data, message(reason)}
     end
@@ -449,7 +459,7 @@ defmodule RitmicaWeb.ReportWorkspace do
       work_token={@work_token}
       organization={@data && @data.org}
       branch={@data && @data.branch}
-      branches={if @data, do: @data.branches, else: []}
+      branches={if @data, do: @data[:working_branches] || @data.branches, else: []}
       section={if @data, do: @data.section, else: :organizations}
       network={@data && (network_report?(@data.section) || @data.section == :payroll_rules)}
       report_params={@params}

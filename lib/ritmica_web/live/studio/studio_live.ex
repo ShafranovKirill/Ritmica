@@ -238,6 +238,46 @@ defmodule RitmicaWeb.StudioLive do
     )
   end
 
+  defp enter(socket, %{action: :network_promotions} = data) do
+    case data.branch || List.first(data.working_branches) do
+      nil ->
+        assign(socket, data: nil, status: error_message(:forbidden))
+
+      branch ->
+        push_navigate(socket,
+          to:
+            path(
+              data.org.id,
+              "promotions",
+              branch.id,
+              Map.take(socket.assigns.params, ~w(add_promotion edit_promotion))
+            ),
+          replace: true
+        )
+    end
+  end
+
+  defp enter(socket, %{action: action} = data)
+       when action in [:network_services, :network_service_categories] do
+    rows = if action == :network_services, do: data.services, else: data.categories
+    branch = data.branch || List.first(data.working_branches)
+
+    if branch && Ritmica.Permissions.available?(data.org, :edit_branch) &&
+         Enum.all?(rows, & &1.unified) do
+      section = if action == :network_services, do: "services", else: "categories"
+
+      params =
+        Map.take(
+          socket.assigns.params,
+          ~w(service edit_category delete_category add_category add_service copy_service category q)
+        )
+
+      push_navigate(socket, to: path(data.org.id, section, branch.id, params), replace: true)
+    else
+      assign(socket, data: data)
+    end
+  end
+
   defp enter(socket, data), do: assign(socket, data: data)
 
   defp load(actor, %{"org" => raw, "section" => section} = params, action) do
@@ -248,6 +288,12 @@ defmodule RitmicaWeb.StudioLive do
          true <- allowed_section?(org, section, action),
          {:ok, branches} <- Organizations.list_branches(actor, org_id),
          {:ok, branch} <- choose(branches, params["branch"], action),
+         working_branches = branches,
+         {:ok, branches} <-
+           if(directory_scope(action) == :member,
+             do: {:ok, branches},
+             else: Organizations.list_branches(actor, org_id, directory_scope(action))
+           ),
          {:ok, location} <- catalog_location(action, branches, params["location"]),
          {:ok, details} <-
            load_section(
@@ -263,6 +309,7 @@ defmodule RitmicaWeb.StudioLive do
          org: org,
          section: section,
          action: action,
+         working_branches: working_branches,
          branches: branches,
          branch: branch
        })}
@@ -278,6 +325,33 @@ defmodule RitmicaWeb.StudioLive do
   end
 
   def network?(action), do: Map.has_key?(@network_sections, action)
+
+  defp directory_scope(:network_branches), do: :manage_branches
+  defp directory_scope(:network_promotions), do: :shared_promotions
+
+  defp directory_scope(action) when action in [:network_services, :network_service_categories],
+    do: :network_catalog
+
+  defp directory_scope(_), do: :member
+
+  def allowed_section?(org, "branches", :network_entry),
+    do:
+      org.role == :owner || Ritmica.Permissions.available?(org, :network_catalog) ||
+        NetworkWorkspace.reports?(org) || Ritmica.Permissions.available?(org, :network_customers) ||
+        Ritmica.Permissions.available?(org, :network_records) ||
+        allowed_section?(org, :settings_index, :settings)
+
+  def allowed_section?(org, :settings_index, _),
+    do: RitmicaWeb.BranchSettingsNavigation.groups(org, nil) != []
+
+  def allowed_section?(org, "branches", :network_branches),
+    do: Ritmica.Permissions.available?(org, :manage_branches)
+
+  def allowed_section?(org, "profile", :network_profile),
+    do: Ritmica.Permissions.available?(org, :edit_organization)
+
+  def allowed_section?(org, "loyalty/promotions", :network_promotions),
+    do: :crm in org.enabled_blocks and Ritmica.Permissions.available?(org, :shared_promotions)
 
   def allowed_section?(org, "team/roles", :network_roles),
     do: Map.get(org, :policy_admin, false)
@@ -296,64 +370,13 @@ defmodule RitmicaWeb.StudioLive do
   def allowed_section?(org, "team", :settings), do: org.role == :owner
 
   def allowed_section?(org, "promotions", :settings),
-    do: :crm in org.enabled_blocks && Ritmica.Permissions.available?(org, :edit_branch)
+    do: :crm in org.enabled_blocks && Ritmica.Permissions.available?(org, :crm)
 
-  def allowed_section?(org, :settings_index, _), do: settings_groups(org, nil) != []
   def allowed_section?(org, section, _), do: List.keymember?(sections(org), section, 0)
 
-  defp directory_groups(%{action: :network_settings, org: org, branch: branch}) do
-    bid = branch && branch.id
-
-    profile =
-      {gettext("Профиль организации"), NetworkWorkspace.path(org.id, "settings/profile", bid)}
-
-    branches =
-      if org.mode == :master,
-        do: [],
-        else: [{gettext("Филиалы"), NetworkWorkspace.path(org.id, :branches, bid)}]
-
-    connections =
-      for {:connections, label} <- RitmicaWeb.GrowthLive.advertising_sections(org),
-          do: {label, RitmicaWeb.GrowthLive.path(org.id, :connections, bid)}
-
-    [
-      {gettext("Моя организация"), "building-2", [profile | branches]},
-      {gettext("Реклама"), "megaphone", connections}
-    ]
-    |> Enum.reject(fn {_, _, links} -> links == [] end)
-  end
-
-  defp directory_groups(data), do: settings_groups(data.org, data.branch)
-
-  defp settings_groups(org, branch) do
-    available = sections(org)
-    branch_id = branch && branch.id
-
-    local =
-      for {title, icon, keys} <- [
-            {gettext("Мой филиал"), "building-2", ["branches"]}
-          ],
-          Map.get(org, :mode) != :master do
-        links =
-          for key <- keys, {^key, label} <- available, do: {label, path(org.id, key, branch_id)}
-
-        {title, icon, links}
-      end
-
-    team =
-      for {action, label} <- [
-            {:network_team, gettext("Сотрудники")},
-            {:network_roles, gettext("Роли и права доступа")}
-          ],
-          section = Map.fetch!(@network_sections, action),
-          allowed_section?(org, section, action),
-          do: {label, NetworkWorkspace.path(org.id, section, branch_id)}
-
-    Enum.reject(local ++ [{gettext("Настройки организации"), "users-round", team}], fn {_, _,
-                                                                                        links} ->
-      links == []
-    end)
-  end
+  defp choose(items, nil, action)
+       when action in [:network_settings, :network_profile, :network_team, :network_roles],
+       do: {:ok, List.first(items)}
 
   defp choose(items, raw, action) when is_map_key(@network_sections, action),
     do: {:ok, NetworkWorkspace.source(items, raw)}
@@ -413,7 +436,7 @@ defmodule RitmicaWeb.StudioLive do
   defp load_section(_, _, _, _, _, _), do: {:ok, %{}}
 
   defp load_branch(actor, org, id) do
-    with {:ok, profile} <- Organizations.get_branch(actor, org, id),
+    with {:ok, profile} <- Organizations.get_branch(actor, org, id, :branch_settings),
          {:ok, paths} <- Ritmica.Publication.branch_paths(actor, org),
          {:ok, spaces} <- Ritmica.Spaces.list_spaces(actor, org, id, include_archived: true),
          {:ok, services} <- Ritmica.Catalog.branch_service_definitions(actor, org, id),
@@ -428,6 +451,28 @@ defmodule RitmicaWeb.StudioLive do
               space_services: services,
               space_categories: categories
             }}
+  end
+
+  defp command(
+         "promotion-visibility",
+         %{"id" => i, "visible" => v},
+         %{assigns: %{actor: actor, data: %{section: "promotions"} = d}} = socket
+       )
+       when v in ["true", "false"] do
+    status =
+      case Ritmica.LoyaltyScope.visibility(
+             actor,
+             d.org.id,
+             d.branch.id,
+             Ritmica.Promotions,
+             id(i),
+             v == "true"
+           ) do
+        {:ok, _} -> gettext("Сохранено.")
+        {:error, e} -> error_message(e)
+      end
+
+    {:noreply, socket |> assign(status: status) |> refresh()}
   end
 
   defp command("retry", _, socket), do: {:noreply, socket |> assign(status: nil) |> refresh()}
@@ -619,6 +664,27 @@ defmodule RitmicaWeb.StudioLive do
   defp search(text) when is_binary(text), do: String.slice(text, 0, 160)
   defp search(_), do: ""
 
+  def error_message(:dependent_services),
+    do: gettext("Сначала перенесите общие услуги и услуги других филиалов в другую категорию.")
+
+  def error_message(:dependent_assignments),
+    do:
+      gettext(
+        "Проверьте назначения исполнителей, пространства и типы продуктов в других филиалах."
+      )
+
+  def error_message(:local_category),
+    do: gettext("Сначала сделайте категорию общей или выберите общую категорию.")
+
+  def error_message(:shared_terms),
+    do:
+      gettext(
+        "Для общей услуги нужна одна цена в рублях и одинаковая длительность у всех исполнителей."
+      )
+
+  def error_message(:legacy_catalog),
+    do: gettext("Сначала согласуйте расхождения прежнего каталога.")
+
   def error_message(:stale_editor),
     do: gettext("Данные изменились. Обновите страницу и проверьте изменения перед сохранением.")
 
@@ -696,8 +762,12 @@ defmodule RitmicaWeb.StudioLive do
   defp create_actions(%{section: section}) when section in ["categories", "services/categories"],
     do: [{gettext("Добавить категорию"), "add_category"}]
 
-  defp create_actions(%{section: section}) when section in ["promotions", "loyalty/promotions"],
-    do: [{gettext("Добавить акцию"), "add_promotion"}]
+  defp create_actions(%{section: "promotions", org: org}),
+    do:
+      if(Ritmica.Permissions.available?(org, :edit_branch),
+        do: [{gettext("Добавить акцию"), "add_promotion"}],
+        else: []
+      )
 
   defp create_actions(_), do: []
 

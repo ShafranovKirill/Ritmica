@@ -50,6 +50,7 @@ defmodule RitmicaWeb.CustomerPicker do
         phx-click={@select_event} phx-target={@target} phx-value-id={customer.id} data-admin-edit-change
         disabled={customer.id in @disabled_ids}>
         <span>{customer.name}</span>
+        <small :if={Map.has_key?(customer, :candidate)} class="work-hint">{gettext("Подтвердить совпадение · №%{id}", id: customer.id)}</small>
         <small :if={Map.get(customer, :phone)} class="work-hint">{customer.phone}</small>
       </SaladUI.Button.button>
       <p :if={@matches == [] && searchable?(@query)} class="work-hint" role="status">{gettext("Клиент не найден.")}</p>
@@ -101,7 +102,19 @@ defmodule RitmicaWeb.CustomerPicker do
 
     with true <- searchable?(query),
          {:ok, %{rows: rows}} <- Customers.search(actor, org, branch, criteria(query), 15) do
-      {:ok, rows}
+      extra =
+        case criteria(query) do
+          {kind, _} = contact when kind in [:phone, :email] ->
+            case Customers.candidates(actor, org, branch, contact) do
+              {:ok, matches} -> matches
+              _ -> []
+            end
+
+          _ ->
+            []
+        end
+
+      {:ok, rows ++ extra}
     else
       false -> {:ok, []}
       error -> error
@@ -152,7 +165,11 @@ defmodule RitmicaWeb.CustomerPicker do
       [values["first_name"], values["last_name"]] |> Enum.reject(&(&1 == "")) |> Enum.join(" ")
 
     attrs = %{"name" => name, "phone" => values["phone"], "contact_email" => values["email"]}
-    changeset = Customer.changeset(%Customer{}, attrs, [:name, :phone, :contact_email])
+
+    changeset =
+      Customer.changeset(%Customer{}, attrs, [:name, :phone, :contact_email])
+      |> Ecto.Changeset.validate_required([:phone])
+
     errors = customer_errors(changeset)
 
     if changeset.valid? && values["first_name"] != "",

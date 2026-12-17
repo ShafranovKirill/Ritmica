@@ -445,7 +445,7 @@ defmodule Ritmica.JournalLiveTest do
     refute has_element?(view, ".journal-topline a", "Свободные окна")
 
     refute has_element?(view, "#work-sidebar-nav a[href*='/operations/windows']")
-    refute has_element?(view, "#work-sidebar-nav a[href*='/online-booking']")
+    assert has_element?(view, "#work-sidebar-nav a[href*='/online-booking']", "Онлайн-запись")
 
     view |> element("#journal-window-post") |> render_click()
     assert_patch(view)

@@ -96,12 +96,13 @@ defmodule RitmicaWeb.TodayDashboard do
             </th><td data-label={gettext("Визиты")}>{AnalyticsComponents.total_visits(row)}</td>
             <td data-label={gettext("Загрузка")}>{AnalyticsComponents.percent(row.utilization)}</td><td data-label={gettext("Выручка")}>{AnalyticsComponents.net(row.revenue)}</td>
             <td data-label={gettext("Ближайшая запись")}>
-              <.link :if={row.next_visit} class="work-inline-link" navigate={JournalPaths.visit_path(@data.org.id, row.next_visit.id, %{})}>
+              <.link :if={row.next_visit && RitmicaWeb.TableLinks.journal?(@data.org, row.branch_id)} class="work-inline-link" navigate={JournalPaths.visit_path(@data.org.id, row.next_visit.id, %{})}>
                 <time datetime={row.next_visit.starts_at}>{row.next_visit.starts_at |> DateTime.shift_zone!(row.time_zone) |> Calendar.strftime("%H:%M")}</time>
               </.link>
+              <time :if={row.next_visit && !RitmicaWeb.TableLinks.journal?(@data.org, row.branch_id)}>{row.next_visit.starts_at |> DateTime.shift_zone!(row.time_zone) |> Calendar.strftime("%H:%M")}</time>
               <span :if={!row.next_visit}>{gettext("Нет записей впереди")}</span>
             </td>
-            <td><.link navigate={JournalPaths.journal_path(@data.org.id, row.branch_id, %{"day" => Date.to_iso8601(row.day)})}
+            <td><.link :if={RitmicaWeb.TableLinks.journal?(@data.org, row.branch_id)} navigate={JournalPaths.journal_path(@data.org.id, row.branch_id, %{"day" => Date.to_iso8601(row.day)})}
               class="work-button work-outline" aria-label={gettext("Журнал филиала %{name}", name: @names[row.branch_id])}>
               <.icon name="calendar-days" />{gettext("Открыть")}
             </.link></td>
@@ -121,7 +122,17 @@ defmodule RitmicaWeb.TodayDashboard do
     }
 
     links =
-      for id <- assigns.shortcuts, {section, label, icon} = destinations[id] do
+      for id <- assigns.shortcuts,
+          {section, label, icon} = destinations[id],
+          Ritmica.Permissions.available?(
+            assigns.data.org,
+            %{
+              records: :network_records,
+              customers: :network_customers,
+              team: :manage,
+              network_analytics: :network_reports
+            }[section]
+          ) do
         {label, icon,
          NetworkWorkspace.path(
            assigns.data.org.id,

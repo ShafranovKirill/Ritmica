@@ -11,6 +11,7 @@ defmodule Ritmica.Identity.Membership do
     field(:role_policies, :map, virtual: true, default: %{})
     field(:assigned_role, Ecto.Enum, values: @roles, virtual: true)
     field(:role_profile, Ecto.Enum, values: [:reception])
+    field(:organization_scope, :boolean, virtual: true, default: false)
     field(:all_branches, :boolean, default: false)
     field(:account_id, :id)
     field(:role, Ecto.Enum, values: @roles)

@@ -234,8 +234,10 @@ defmodule Ritmica.EmailContacts do
     from(p in Preference,
       join: c in Customer,
       on: c.id == p.customer_id and c.organization_id == p.organization_id,
+      join: root in Customer,
+      on: root.id == c.person_id and root.organization_id == c.organization_id,
       where: p.customer_id == ^customer and p.organization_id == ^org,
-      select: {p, c.account_id}
+      select: {p, root.account_id}
     )
     |> Repo.one()
     |> resolve()

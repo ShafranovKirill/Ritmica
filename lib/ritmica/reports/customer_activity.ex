@@ -126,32 +126,35 @@ defmodule Ritmica.Reports.CustomerActivity do
   end
 
   defp registration(branches, days, clients) do
-    for b <- branches,
-        {l, r} = Reports.bounds(days, b),
-        {id, at} <-
-          Repo.all(
-            from(c in Customer,
-              where:
-                c.organization_id == ^b.organization_id and c.branch_id == ^b.id and
-                  c.inserted_at >= ^l and c.inserted_at < ^r,
-              select: {c.id, c.inserted_at}
-            )
-          ),
-        visits = Map.get(clients, id, []) |> Enum.reject(&DateTime.before?(&1.at, at)),
-        step <- [0, 1, 2, 5],
-        do:
-          Map.put(
-            CardQuery.row(
-              id,
-              at,
-              "visit_#{step}",
-              "customers",
-              if(length(visits) >= step, do: 1, else: 0),
-              1
+    rows =
+      for b <- branches,
+          {l, r} = Reports.bounds(days, b),
+          {id, at} <-
+            Repo.all(
+              from(c in Customer,
+                where:
+                  c.organization_id == ^b.organization_id and c.branch_id == ^b.id and
+                    c.inserted_at >= ^l and c.inserted_at < ^r,
+                select: {c.person_id, c.inserted_at}
+              )
             ),
-            :branch_id,
-            b.id
-          )
+          visits = Map.get(clients, id, []) |> Enum.reject(&DateTime.before?(&1.at, at)),
+          step <- [0, 1, 2, 5],
+          do:
+            Map.put(
+              CardQuery.row(
+                id,
+                at,
+                "visit_#{step}",
+                "customers",
+                if(length(visits) >= step, do: 1, else: 0),
+                1
+              ),
+              :branch_id,
+              b.id
+            )
+
+    rows |> Enum.sort_by(& &1.at) |> Enum.uniq_by(&{&1.id, &1.series})
   end
 
   defp gaps(clients, days, zones, f) do

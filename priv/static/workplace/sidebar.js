@@ -216,12 +216,26 @@ export const workspaceSwitcher = {
     if (!actor || !org) return;
 
     const key = orgId => `ritmica:workspace:${actor}:${orgId}`;
-    if (branch) sessionStorage.setItem(key(org), branch);
+    if (branch) {
+      sessionStorage.setItem(key(org), branch);
+      const dateKey = key(org) + ":" + branch + ":day";
+      if (this.el.dataset.journalDay) sessionStorage.setItem(dateKey, this.el.dataset.journalDay);
+      const day = sessionStorage.getItem(dateKey);
+      if (day && !this.el.dataset.journalDay && /^\d{4}-\d{2}-\d{2}$/.test(day)) {
+        const journal = "/admin/organizations/" + org + "/branches/" + branch + "/journal";
+        for (const link of this.el.querySelectorAll("a[href]")) {
+          if (link.pathname === journal && !link.search) link.search = "?day=" + day;
+        }
+        const calendar = this.el.querySelector("#sidebar-journal-calendar");
+        if (calendar?.dataset.journal === journal && calendar.dataset.navigation === "navigate") calendar.dataset.day = day;
+      }
+    }
 
     for (const link of this.el.querySelectorAll("[data-workspace-network]")) {
       const url = new URL(link.dataset.networkPath, location.origin);
       const last = sessionStorage.getItem(key(link.dataset.workspaceNetwork));
-      if (last && link.dataset.branchIds.split(" ").includes(last)) url.searchParams.set("branch", last);
+      const allowed = link.dataset.branchIds.split(" ");
+      url.searchParams.set("branch", allowed.includes(last) ? last : allowed[0]);
       link.href = url.pathname + url.search;
     }
   },

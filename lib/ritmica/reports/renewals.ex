@@ -9,7 +9,7 @@ defmodule Ritmica.Reports.Renewals do
   alias Ritmica.Reports.Analytics
 
   def read(
-        %{role: :owner, organization_id: org},
+        %{organization_scope: true, organization_id: org},
         branches,
         days,
         %{show_renewals: true} = filters

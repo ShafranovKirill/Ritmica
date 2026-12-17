@@ -438,12 +438,24 @@ defmodule Ritmica.Scheduling.Journal do
     if state || methods != [], do: %{state: state, methods: methods}
   end
 
+  # A pre-v18 booking may still reference the original card from another branch.
+  defp local_history(member, id) do
+    from([b, _] in scoped_bookings(member),
+      join: source in Customer,
+      on: source.id == b.customer_id and source.organization_id == b.organization_id,
+      join: local in Customer,
+      on:
+        local.organization_id == b.organization_id and local.person_id == source.person_id and
+          local.branch_id == b.branch_id,
+      where: local.id == ^id
+    )
+  end
+
   def customer_history(actor, org, customer_id) when is_integer(customer_id) do
     with_storage(actor, org, fn opts, member ->
       {:ok,
        Repo.all(
-         from([b, _] in scoped_bookings(member),
-           where: b.customer_id == ^customer_id,
+         from([b, _] in local_history(member, customer_id),
            order_by: [desc: b.starts_at, desc: b.id]
          ),
          opts
@@ -457,7 +469,7 @@ defmodule Ritmica.Scheduling.Journal do
              Access.found(Repo.get(Customers.scoped_customers(member), customer_id, opts)) do
         rows =
           Repo.all(
-            from([b, s] in scoped_bookings(member),
+            from([b, s] in local_history(member, customer_id),
               join: p in Performer,
               on: p.id == coalesce(s.performer_id, b.performer_id),
               join: branch in Ritmica.Organizations.Branch,
@@ -466,7 +478,7 @@ defmodule Ritmica.Scheduling.Journal do
               on:
                 space.id == coalesce(s.space_id, b.space_id) and
                   space.branch_id == b.branch_id and space.organization_id == b.organization_id,
-              where: b.customer_id == ^customer_id and b.id < ^before_id,
+              where: b.id < ^before_id,
               order_by: [desc: b.id],
               limit: 31,
               select: %{
@@ -498,7 +510,9 @@ defmodule Ritmica.Scheduling.Journal do
             on: s.id == b.session_id,
             left_join: series in Ritmica.Scheduling.Series,
             on: series.id == s.series_id,
-            where: b.organization_id == ^org and b.customer_id == ^customer_id,
+            where:
+              b.organization_id == ^org and
+                b.customer_id in subquery(Customers.person_ids(org, customer_id)),
             left_join: visit in Visit,
             on: visit.booking_id == b.id and visit.organization_id == b.organization_id,
             order_by: [desc: b.starts_at, desc: b.id],

@@ -27,9 +27,6 @@
   </div>
 </SaladUI.Card.card>
 
-<div :if={@mode == :settings && @data.branch && @data.org.role == :owner && :payments not in @data.org.enabled_blocks} class="admin-actions">
-  <.link class="work-inline-link" navigate={RitmicaWeb.NetworkWorkspace.path(@data.org.id, "payments", @data.branch.id)}>{gettext("Правила оплаты")}</.link>
-</div>
 <section :if={@mode != :network_profile} class={if @mode == :settings, do: "branch-settings-page", else: "admin-columns"}>
   <SaladUI.Card.card :if={@mode != :settings}
     class={"work-card admin-card admin-stack" <> if(@mode == :network_branches, do: " studio-branch-directory", else: "")}>
@@ -43,7 +40,7 @@
           </.link>
         </div>
         <div class="admin-actions">
-          <.link class="work-button work-outline" navigate={RitmicaWeb.JournalPaths.journal_path(@data.org.id, branch.id, %{})}>
+          <.link :if={Ritmica.Permissions.available?(@data.org, :journal) && Enum.any?(@data.working_branches, &(&1.id == branch.id))} class="work-button work-outline" navigate={RitmicaWeb.JournalPaths.journal_path(@data.org.id, branch.id, %{})}>
             {gettext("Перейти")}
           </.link>
           <.link class="work-button work-outline" id={"edit-branch-#{branch.id}"} aria-haspopup="dialog" patch={RitmicaWeb.StudioLive.dialog_path(@data, @params, "edit_branch", branch.id)}>
@@ -53,7 +50,7 @@
       </li>
     </ul>
   </SaladUI.Card.card>
-  <RitmicaWeb.AdminFields.create_dialog :for={branch <- List.wrap(@data[:branch_profile])}
+  <.profile_container mode={@mode} :for={branch <- List.wrap(@data[:branch_profile])}
     id={"detail-branch-#{branch.id}"} size={:large} title={branch.name}
     initial_focus={if @params["panel"] == "spaces", do: "branch-spaces-#{branch.id}"}
     trigger={if @params["panel"] == "spaces", do: "spaces-trigger-#{branch.id}", else: "edit-branch-#{branch.id}"}
@@ -82,7 +79,7 @@
       </RitmicaWeb.Disclosure.section>
     </.editor>
 
-  </RitmicaWeb.AdminFields.create_dialog>
+  </.profile_container>
   <RitmicaWeb.AdminFields.create_dialog :if={@mode == :network_branches && @params["add_branch"] == "1"} id="branch-create-dialog" size={:large}
     title={gettext("Добавить филиал")} trigger={if @params["branch_trigger"] == "sidebar", do: "sidebar-add-branch", else: "add_branch-trigger"}
     close_path={RitmicaWeb.StudioLive.dialog_path(@data, @params)}>

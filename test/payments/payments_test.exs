@@ -1151,6 +1151,108 @@ defmodule Ritmica.PaymentsTest do
              Certificates.history(s.owner.id, s.org.id, card.id)
   end
 
+  test "partial legacy sales retain redemption limits and balances",
+       %{s: s, trainer: trainer, store: store} = ctx do
+    activate(ctx)
+    a = s.owner.id
+    o = s.org.id
+    b = s.branch.id
+    {:ok, _} = Organizations.set_blocks(s.operator.id, o, [:passes_and_gift_cards, :payments])
+    east = add_branch(s)
+    attrs = %{kind: :pass, name: "Legacy pass", price_minor: 100_000, currency: "RUB"}
+
+    {:ok, [p]} =
+      BenefitTypes.save(
+        a,
+        o,
+        nil,
+        "pt",
+        attrs,
+        %{visits: 3, no_show_restore: true},
+        [b],
+        nil,
+        :new
+      )
+
+    # Simulate the v16 reader before switching the two templates to exclusions.
+    Repo.update_all(from(t in BenefitTypes.Type, where: t.id == ^p),
+      set: [disabled_branch_ids: nil]
+    )
+
+    {:ok, checkout} = BenefitTypes.issue(a, o, b, "sale", p, s.customer.id, store.id)
+    attempt = get_attempt(checkout)
+    {:ok, _} = Payments.settle(attempt, success(attempt, store))
+    pass = Repo.one!(Pass)
+    attrs = %{kind: :certificate, name: "Legacy card", nominal_minor: 200_000, currency: "RUB"}
+
+    {:ok, [c]} =
+      BenefitTypes.save(
+        a,
+        o,
+        nil,
+        "ct",
+        attrs,
+        %{expires_on: nil, partial: true, combine: true},
+        [b],
+        nil,
+        :new
+      )
+
+    Repo.update_all(from(t in BenefitTypes.Type, where: t.id == ^c),
+      set: [disabled_branch_ids: nil]
+    )
+
+    {:ok, card} = BenefitTypes.issue(a, o, b, "gift-sale", c, s.customer.id, :cash)
+    [visit] = staff_book(s, trainer, "gift", ~T[10:00:00])
+    {:ok, m} = Certificates.redeem(a, o, "use", card.id, visit, 70_000)
+    req = [selection(s, moment(s, ~T[11:00:00]), trainer)]
+    {:ok, [v]} = Bookings.book_with_pass(a, o, "pass", s.customer.id, req, pass.id)
+    assert %{available: 2, branch_ids: [^b], no_show_restore: true} = Repo.get!(Pass, pass.id)
+
+    assert %{available_minor: 130_000, policy: %{"branch_ids" => [^b], "partial" => true}} =
+             Repo.get!(card.__struct__, card.id)
+
+    for id <- [p, c] do
+      Repo.update_all(from(t in BenefitTypes.Type, where: t.id == ^id),
+        set: [disabled_branch_ids: [east.id]]
+      )
+
+      assert {:ok, _} = Ritmica.LoyaltyScope.visibility(a, o, b, BenefitTypes.Type, id, false)
+      assert {:error, :not_found} = BenefitTypes.issue(a, o, b, "stale", id, s.customer.id, nil)
+    end
+
+    assert {:ok, ^m} = Certificates.redeem(a, o, "use", card.id, visit, 70_000)
+    assert {:ok, [^v]} = Bookings.book_with_pass(a, o, "pass", s.customer.id, req, pass.id)
+    [second] = staff_book(s, trainer, "second", ~T[13:00:00])
+    assert {:ok, _} = Certificates.redeem(a, o, "after", card.id, second, 50_000)
+    second_req = [selection(s, moment(s, ~T[14:00:00]), trainer)]
+
+    assert {:ok, [second_pass]} =
+             Bookings.book_with_pass(a, o, "after-pass", s.customer.id, second_req, pass.id)
+
+    assert Repo.get!(Pass, pass.id).available == 1
+    assert Repo.get!(card.__struct__, card.id).available_minor == 80_000
+    {:ok, _} = Bookings.cancel(a, o, "restore-card", second, "studio")
+    {:ok, _} = Bookings.cancel(a, o, "restore-pass", second_pass, "studio")
+    other = %{s | branch: east}
+    t = performer(other)
+    shift(other, t)
+    wrong = [selection(other, moment(other, ~T[12:00:00]), t)]
+
+    assert {:error, :pass_unavailable} =
+             Bookings.book_with_pass(a, o, "wrong", s.customer.id, wrong, pass.id)
+
+    {:ok, [foreign]} = Bookings.book(a, o, "other", s.customer.id, wrong)
+
+    assert {:error, :certificate_unavailable} =
+             Certificates.redeem(a, o, "deny", card.id, foreign, 50_000)
+
+    {:ok, _} = Bookings.cancel(a, o, "undo-gift", visit, "studio")
+    {:ok, _} = Bookings.cancel(a, o, "undo-pass", v, "studio")
+    assert Repo.get!(Pass, pass.id).available == 3
+    assert Repo.get!(card.__struct__, card.id).available_minor == 200_000
+  end
+
   test "explicit catalog coverage allows benefits from the original customer card in another branch",
        %{s: s} do
     actor = s.owner.id

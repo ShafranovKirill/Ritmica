@@ -1,0 +1,131 @@
+defmodule Ritmica.SharedCustomersTest do
+  use Ritmica.DataCase, async: false
+  import Ritmica.SchedulingFixtures
+  import Ritmica.TestFixtures
+  alias Ritmica.{Bookings, Customers, NetworkRecords, Notes, Organizations, Passes}
+  alias Ritmica.Scheduling.Journal
+
+  test "exact choice is read-only until booking, local operations stay separate, network counts one person" do
+    s = studio("identity")
+    a = s.branch.id
+    east = %{s | branch: add_branch(s, "East")}
+    b = east.branch.id
+    c = add_branch(s, "West").id
+    org = s.org.id
+    u = s.owner.id
+    id = s.customer.id
+    trainer = performer(s)
+    shift(s, trainer)
+    second = performer(east, "East trainer")
+    shift(east, second)
+    {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:payments, :passes_and_gift_cards])
+    {:ok, pass} = Passes.issue(u, org, "original", id, %{visits: 3})
+    policy = %{partial: true, combine: true, expires_on: nil}
+    {:ok, gift} = Ritmica.Certificates.issue(u, org, "old-gift", id, 1000, "RUB", policy)
+    {:ok, shared} = Passes.issue(u, org, "allowed", id, %{visits: 2, branch_ids: [a, b]})
+    {:ok, _} = Notes.create_customer_note(u, org, id, "Only A", "local-a")
+
+    {:ok, _} =
+      Customers.record_contact_consent(u, org, id, %{
+        purpose: "marketing",
+        policy_version: "1",
+        granted: true
+      })
+
+    {:ok, [first]} =
+      Bookings.book(u, org, "first", id, [selection(s, moment(s, ~T[10:00:00]), trainer)])
+
+    admin = account("East admin")
+    grant(s.owner, s.org, admin, :admin, [east.branch], view_contacts: true)
+    assert {:error, :not_found} = Customers.get(admin.id, org, id)
+    assert {:ok, []} = RitmicaWeb.CustomerPicker.search(admin.id, org, b, "Client")
+
+    assert {:ok, [candidate]} =
+             RitmicaWeb.CustomerPicker.search(admin.id, org, b, s.customer.phone)
+
+    refute Map.has_key?(candidate, :stage)
+    assert candidate.phone == nil
+    search = fn branch -> Customers.search(u, org, branch, {:name, ""}) end
+    assert {:ok, %{rows: []}} = search.(b)
+
+    save = fn at ->
+      Customers.with_selection(admin.id, org, b, candidate, fn local ->
+        Bookings.book(admin.id, org, "east-#{at}", local, [
+          selection(east, moment(east, at), second)
+        ])
+      end)
+    end
+
+    assert {:error, _} = save.(~T[01:00:00])
+    assert {:ok, %{rows: []}} = search.(b)
+    assert {:ok, [visit]} = save.(~T[10:00:00])
+    assert {:ok, [^visit]} = save.(~T[10:00:00])
+    assert {:ok, %{rows: [local]}} = search.(b)
+    assert local.person_id == id and local.branch_id == b
+    assert {:ok, %{rows: [_]}} = search.(a)
+    assert {:ok, %{rows: []}} = search.(c)
+    assert {:ok, []} = Notes.customer_notes(u, org, local.id)
+    assert {:ok, []} = Customers.list_consents(u, org, local.id)
+    assert {:ok, [%{id: ^first}]} = Journal.customer_history(u, org, id)
+    assert {:ok, [%{id: ^visit}]} = Journal.customer_history(u, org, local.id)
+    assert {:error, _} = Passes.apply_to_booking(u, org, "wrong-branch", pass.id, visit)
+
+    assert {:error, :certificate_unavailable} =
+             Ritmica.Certificates.redeem(u, org, "wrong-gift", gift.id, visit, 1000)
+
+    assert {:ok, [^visit]} = Passes.apply_to_booking(u, org, "shared-pass", shared.id, visit)
+
+    assert {:ok, %{account_branch_id: ^b}} =
+             Ritmica.Certificates.issue(u, org, "new-gift", local.id, 1000, "RUB", policy)
+
+    assert {:ok, _} =
+             Customers.update(admin.id, org, local.id, %{
+               phone: "+79995554433",
+               name: "Shared",
+               contact_email: "shared@example.test"
+             })
+
+    assert {:ok, %{name: "Shared", phone: "+79995554433", contact_email: "shared@example.test"}} =
+             Customers.get(u, org, id)
+
+    for filters <- [%{}, %{"location" => to_string(b)}, %{"customer_phone" => "+79995554433"}] do
+      assert {:ok, %{total: 1, rows: [%{id: ^id, branch: "Main, East"}]}} =
+               NetworkRecords.list(u, org, :customers, filters)
+    end
+
+    assert {:ok, %{total: 0}} =
+             NetworkRecords.list(u, org, :customers, %{"location" => to_string(c)})
+
+    assert {:ok, %{total: 2}} =
+             NetworkRecords.list(u, org, :customer_history, %{"customer" => to_string(local.id)})
+
+    assert {:ok, %{total: 2}} = NetworkRecords.list(u, org, :records, %{})
+    assert {:ok, %{bytes: bytes}} = NetworkRecords.export(u, org, :customers, %{})
+    {:ok, book} = XlsxReader.open(bytes, source: :binary)
+
+    assert {:ok, [_, [_, _, "Main, East", "Shared", "+79995554433"]]} =
+             XlsxReader.sheet(book, "Ritmica", type_conversion: false)
+  end
+
+  test "phone-free records remain distinct and restricted staff cannot probe another branch" do
+    s = studio("identity-private")
+    b = add_branch(s)
+    limited = account()
+    grant(s.owner, s.org, limited, :admin, [b], view_contacts: false)
+
+    assert {:error, :forbidden} =
+             Customers.candidates(limited.id, s.org.id, b.id, {:phone, s.customer.phone})
+
+    for _ <- 1..2 do
+      assert {:ok, %{phone: nil} = client} =
+               Customers.create(s.owner.id, s.org.id, b.id, %{name: "No number"})
+
+      assert {:ok, %{total: 0}} =
+               NetworkRecords.list(s.owner.id, s.org.id, :customer_history, %{
+                 "customer" => to_string(client.id)
+               })
+    end
+
+    assert {:ok, %{total: 3}} = NetworkRecords.list(s.owner.id, s.org.id, :customers, %{})
+  end
+end

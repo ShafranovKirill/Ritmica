@@ -242,7 +242,7 @@ defmodule Ritmica.Organizations do
   end
 
   def update_name(actor, organization_id, attrs) do
-    Access.run_locked(actor, organization_id, :manage, "FOR NO KEY UPDATE", fn _ ->
+    Access.run_locked(actor, organization_id, :edit_organization, "FOR NO KEY UPDATE", fn _ ->
       org = Repo.get!(Organization, organization_id)
 
       with {:ok, org} <- org |> name_changeset(attrs) |> Repo.update(),
@@ -296,14 +296,35 @@ defmodule Ritmica.Organizations do
   defp save_operator_contacts(nil), do: {:ok, nil}
   defp save_operator_contacts(changeset), do: Repo.insert_or_update(changeset)
 
-  def list_branches(actor, organization_id) do
-    OrganizationStorage.for_account(actor, organization_id, :member, fn context, membership ->
+  def list_branches(actor, organization_id, action \\ :member)
+      when action in [
+             :member,
+             :manage_branches,
+             :network_records,
+             :network_customers,
+             :network_reports,
+             :network_catalog,
+             :shared_promotions,
+             :shared_benefits
+           ] do
+    block =
+      %{
+        network_reports: :reports_and_payroll,
+        shared_promotions: :crm,
+        shared_benefits: :passes_and_gift_cards
+      }[action]
+
+    read = fn context, membership ->
       query = from(b in Access.branches(membership), order_by: [desc: b.default, asc: b.id])
       opts = [prefix: OrganizationStorage.prefix(context)]
       branches = Repo.all(query, opts)
       counts = Spaces.active_counts(organization_id, Enum.map(branches, & &1.id), opts)
       {:ok, Enum.map(branches, &%{&1 | active_space_count: Map.get(counts, &1.id, 0)})}
-    end)
+    end
+
+    if block,
+      do: OrganizationStorage.for_account_in_block(actor, organization_id, action, block, read),
+      else: OrganizationStorage.for_account(actor, organization_id, action, read)
   end
 
   def workplace_branches(actor) do
@@ -315,8 +336,9 @@ defmodule Ritmica.Organizations do
     end
   end
 
-  def get_branch(actor, organization_id, branch_id) do
-    OrganizationStorage.for_account(actor, organization_id, :member, fn context, membership ->
+  def get_branch(actor, organization_id, branch_id, action \\ :member)
+      when action in [:member, :branch_settings] do
+    OrganizationStorage.for_account(actor, organization_id, action, fn context, membership ->
       branch_profile(membership, branch_id)
       |> Repo.one(prefix: OrganizationStorage.prefix(context))
       |> Access.found()
@@ -324,7 +346,7 @@ defmodule Ritmica.Organizations do
   end
 
   def create_branch(actor, organization_id, attrs) do
-    OrganizationStorage.for_account(actor, organization_id, :manage, fn context, _ ->
+    OrganizationStorage.for_account(actor, organization_id, :manage_branches, fn context, _ ->
       Repo.with_organization(context, fn -> insert_branch(actor, organization_id, attrs) end)
     end)
   end
@@ -367,6 +389,7 @@ defmodule Ritmica.Organizations do
              |> put_change(:spaces_creation_key, key)
              |> put_change(:spaces_creation_fingerprint, hash)
            ),
+         :ok <- Ritmica.Catalog.Shared.inherit_branch(branch),
          :ok <- Spaces.put_settings(actor, branch, space_drafts(attrs), new_branch: true),
          {:ok, _} <- SiteAddresses.ensure_branch_path(org, branch.id, branch.name),
          {:ok, _} <- Audit.record(actor, org, "branch.created", branch.id) do
@@ -425,8 +448,8 @@ defmodule Ritmica.Organizations do
   end
 
   def update_branch(actor, organization_id, branch_id, attrs) do
-    OrganizationStorage.for_account(actor, organization_id, :edit_branch, fn context,
-                                                                             membership ->
+    OrganizationStorage.for_account(actor, organization_id, :branch_settings, fn context,
+                                                                                 membership ->
       prefix = OrganizationStorage.prefix(context)
 
       query =

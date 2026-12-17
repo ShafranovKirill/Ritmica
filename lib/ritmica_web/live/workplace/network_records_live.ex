@@ -58,10 +58,18 @@ defmodule RitmicaWeb.NetworkRecordsLive do
     if WorkplaceScope.authenticated?(socket) do
       with {:ok, id} <- WorkplaceScope.id_param(params["org"]),
            {:ok, organizations} <- Organizations.list_for_account(actor),
-           %{role: :owner} = org <- Enum.find(organizations, &(&1.id == id)),
-           {:ok, branches} <- Organizations.list_branches(actor, id) do
+           %{} = org <- Enum.find(organizations, &(&1.id == id)),
+           {:ok, branches} <- Organizations.list_branches(actor, id),
+           {:ok, all} <-
+             Organizations.list_branches(
+               actor,
+               id,
+               NetworkRecords.permission(socket.assigns.live_action)
+             ) do
         branch = NetworkWorkspace.source(branches, params["branch"])
-        {:ok, org, branches, branch, NetworkWorkspace.return_context(branch, params)}
+
+        {:ok, Map.put(org, :working_branches, branches), all, branch,
+         NetworkWorkspace.return_context(branch, params)}
       else
         _ -> {:error, :forbidden}
       end
@@ -73,7 +81,10 @@ defmodule RitmicaWeb.NetworkRecordsLive do
   defp refresh(%{assigns: %{actor: actor, params: params, live_action: kind}} = socket) do
     with {:ok, org, branches, branch, source} <- workspace(socket),
          {:ok, services} <-
-           if(visit_rows?(kind), do: NetworkRecords.service_names(actor, org.id), else: {:ok, []}),
+           if(visit_rows?(kind),
+             do: NetworkRecords.service_names(actor, org.id, kind),
+             else: {:ok, []}
+           ),
          effective = effective_filters(kind, params, branch || List.first(branches)),
          {result, error} when error != :forbidden <- read(actor, org.id, kind, effective) do
       assign(socket,
@@ -127,7 +138,7 @@ defmodule RitmicaWeb.NetworkRecordsLive do
 
   defp title(:records), do: gettext("Реестр записей")
   defp title(:customers), do: gettext("Клиенты")
-  defp title(:customer_history), do: gettext("История по телефону")
+  defp title(:customer_history), do: gettext("История клиента")
 
   defp section(:records), do: :network_records
   defp section(:customers), do: :network_customers
@@ -218,6 +229,7 @@ defmodule RitmicaWeb.NetworkRecordsLive do
   defp history_path(assigns, row) do
     NetworkWorkspace.path(assigns.org.id, :customer_history, assigns.source, %{
       "customer" => row.id,
+      "all_dates" => "1",
       "network_return" => record_origin(assigns)
     })
   end

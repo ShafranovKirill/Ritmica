@@ -312,7 +312,8 @@ defmodule Ritmica.WorkplaceAnalyticsTest do
                detail: :audience
              })
 
-    assert length(visible) == 3
+    assert length(visible) == 4
+    assert Enum.any?(visible, &(&1.name == outside.name and &1.branch_id == s.branch.id))
     refute Enum.any?(visible, &(&1.id == outside.id))
     refute Enum.any?(visible, &Map.has_key?(&1, :phone))
 

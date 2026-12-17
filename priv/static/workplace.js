@@ -233,11 +233,33 @@ if (csrf) {
               else button.removeAttribute("aria-current");
             }
           };
+          const profile = this.el.closest(".branch-profile-fields");
+          if (profile && !profile.closest("dialog")) {
+            this.selectPanel = () => {
+              const controls = [...this.el.querySelectorAll("[aria-controls]")];
+              for (const button of controls) {
+                const id = button.getAttribute("aria-controls");
+                document.getElementById(id).hidden = id !== this.active;
+              }
+              profile.querySelector('[id^="branch-hours-"]').hidden = !this.active.startsWith("branch-location-");
+            };
+            this.choose = event => {
+              const button = event.target.closest("[aria-controls]");
+              if (!button) return;
+              this.active = button.getAttribute("aria-controls");
+              this.selectPanel();
+            };
+            this.el.addEventListener("click", this.choose, true);
+          }
           this.active = this.el.querySelector("[aria-controls]")?.getAttribute("aria-controls");
+          this.selectPanel?.();
           this.mark({target: this.el});
           this.form.addEventListener("focusin", this.mark);
         },
-        updated() { this.mark({target: document.activeElement}); },
+        updated() {
+          this.mark({target: document.activeElement});
+          this.selectPanel?.();
+        },
         destroyed() { this.form.removeEventListener("focusin", this.mark); }
       },
       PhotoGallery: photoGallery,

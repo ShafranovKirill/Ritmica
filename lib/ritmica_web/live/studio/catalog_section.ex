@@ -117,22 +117,22 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
     end
   end
 
-  attr(:kind, :string, required: true)
-  attr(:item, :map, required: true)
+  defp editable?(%Ritmica.Promotions{} = item, data) do
+    if item.owner_branch_id,
+      do:
+        item.owner_branch_id == data.branch.id and
+          Ritmica.Permissions.available?(data.org, :edit_branch),
+      else:
+        is_list(item.disabled_branch_ids) and
+          Ritmica.Permissions.available?(data.org, :shared_promotions)
+  end
 
-  defp visibility(assigns) do
-    ~H"""
-    <SaladUI.Label.label class="service-toggle">
-      <RitmicaWeb.WorkplaceControls.checkbox
-        id={"visibility-#{@kind}-#{@item.id}"} name="visible" role="switch"
-        checked={@item.branch_visible}
-        aria-label={gettext("Показывать в филиале: %{name}", name: @item.name)}
-        phx-click="branch-visibility" phx-value-id={@item.id}
-        phx-value-visible={to_string(!@item.branch_visible)}
-      />
-      {gettext("Показывать в филиале")}
-    </SaladUI.Label.label>
-    """
+  defp editable?(item, data) do
+    if StudioLive.network?(data.action),
+      do: !item.unified,
+      else:
+        item.owner_branch_id == data.branch.id or
+          (item.unified and Ritmica.Permissions.available?(data.org, :network_catalog))
   end
 
   defp filter(services, categories, params) do
@@ -170,8 +170,8 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
 
   defp editable_item(rows, key, data) do
     case service(rows, id(key)) do
-      %{owner_branch_id: owner} = item ->
-        if StudioLive.network?(data.action) or (data.branch && owner == data.branch.id), do: item
+      %{owner_branch_id: _} = item ->
+        if editable?(item, data), do: item
 
       _ ->
         nil
@@ -346,6 +346,29 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
     if service,
       do: Catalog.update_service(actor, org, service.id, params, params["revision"]),
       else: Catalog.create_service(actor, org, params)
+  end
+
+  defp save_shared_assignment(actor, data, item, offers, params, online, org) do
+    performer = id(params["performer_id"])
+    offer = offers[performer]
+
+    with true <-
+           is_integer(performer) and params["current"] == to_string(performer) and
+             Enum.any?(data.performers, &(&1.id == performer)),
+         true <- Map.keys(params) -- ~w(performer_id current public revision) == [] do
+      Catalog.save_branch_offering(
+        actor,
+        org,
+        data.branch.id,
+        performer,
+        item.id,
+        %{public: params["public"] == "true", service_revision: params["revision"]},
+        if(offer, do: Repo.revision(offer), else: :new),
+        online
+      )
+    else
+      false -> {:error, :invalid_selection}
+    end
   end
 
   defp save_offering(actor, data, offering, params, online?) do

@@ -19,7 +19,9 @@ defmodule Ritmica.Passes do
           key,
           {actor, customer_id, terms},
           fn ->
-            with {:ok, pass} <- create(org, customer.id, actor, nil, terms), do: {:ok, [pass.id]}
+            with :ok <- Ritmica.LoyaltyScope.check_pass(org, customer.branch_id, attrs),
+                 {:ok, pass} <- create(org, customer.id, actor, nil, terms),
+                 do: {:ok, [pass.id]}
           end,
           &{:ok, &1}
         )
@@ -232,7 +234,10 @@ defmodule Ritmica.Passes do
         join: c in Customer,
         on: c.organization_id == p.organization_id and c.id == p.customer_id,
         where:
-          p.organization_id == ^booking.organization_id and p.customer_id == ^booking.customer_id,
+          p.organization_id == ^booking.organization_id and
+            p.customer_id in subquery(
+              Customers.person_ids(booking.organization_id, booking.customer_id)
+            ),
         where:
           (is_nil(p.branch_ids) and c.branch_id == ^booking.branch_id) or p.branch_ids == [] or
             ^booking.branch_id in p.branch_ids,
@@ -269,7 +274,8 @@ defmodule Ritmica.Passes do
               join: c in Customer,
               on: c.organization_id == p.organization_id and c.id == p.customer_id,
               where:
-                p.organization_id == ^org and p.customer_id == ^customer and
+                p.organization_id == ^org and
+                  p.customer_id in subquery(Customers.person_ids(org, customer)) and
                   p.available >= ^visits,
               order_by: p.id,
               select: {p, c.branch_id, fragment("(to_jsonb(?) ->> 'benefit_type_id')::bigint", p)}
@@ -288,7 +294,8 @@ defmodule Ritmica.Passes do
     types = (Map.get(booking, :terms) || %{})["pass_type_ids"] || []
 
     (types == [] or pass.benefit_type_id in types) and
-      allowed_branch?(pass, branch, booking.branch_id) and pass.customer_id == booking.customer_id and
+      allowed_branch?(pass, branch, booking.branch_id) and
+      Customers.same_person?(pass.organization_id, pass.customer_id, booking.customer_id) and
       pass.service_id in [nil, booking.service_id] and
       (is_nil(pass.expires_at) or DateTime.compare(pass.expires_at, booking.starts_at) == :gt)
   end

@@ -176,7 +176,7 @@ defmodule Ritmica.Publication do
   end
 
   def branch_paths(actor, org) do
-    OrganizationStorage.for_account(actor, org, :edit_branch, fn context, member ->
+    OrganizationStorage.for_account(actor, org, :branch_settings, fn context, member ->
       Repo.with_organization(context, fn ->
         prefix = OrganizationStorage.prefix(context)
         branches = Repo.all(Access.branches(member), prefix: prefix)

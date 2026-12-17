@@ -53,6 +53,7 @@ defmodule RitmicaDemo.Fixtures do
   alias Ritmica.Scheduling.{Calendar, Command, Groups, Windows}
   alias Ritmica.Workplace.Credential
 
+  @sorella_group_price 130_000
   @studios [
     {"ritmica-demo", "Ритмика · Движение", "pro", "Елена Волкова", "studio.owner", "legal_entity",
      "Пилатес на реформере", "reformer"},
@@ -451,7 +452,7 @@ defmodule RitmicaDemo.Fixtures do
         performer_id: trainer.id
       )
 
-    for {service, price} <- [{personal, 190_000}, {group, 130_000}] do
+    for {service, price} <- [{personal, 190_000}, {group, @sorella_group_price}] do
       {:ok, _} =
         Catalog.put_offering(owner, org, branch.id, trainer.id, service.id, %{
           price_minor: price,
@@ -605,6 +606,8 @@ defmodule RitmicaDemo.Fixtures do
 
     {:ok, branches} = Organizations.list_branches(owner, id)
 
+    group_price = if key == "sorella-space", do: @sorella_group_price, else: 120_000
+
     for {branch, number} <- Enum.with_index(branches, 1) do
       trainer =
         if mode == "master" do
@@ -654,7 +657,7 @@ defmodule RitmicaDemo.Fixtures do
       for service <- Enum.reject(services ++ [group], &is_nil/1) do
         {:ok, _} =
           Catalog.put_offering(owner, id, branch.id, trainer.id, service.id, %{
-            price_minor: if(service == group, do: 120_000, else: 190_000),
+            price_minor: if(service == group, do: group_price, else: 190_000),
             public: true
           })
       end

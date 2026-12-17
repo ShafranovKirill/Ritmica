@@ -112,10 +112,12 @@
     <dl class="ops-facts">
       <dt>{gettext("Телефон")}</dt>
       <dd>
-        {client.phone} {if client.phone_source == :verified,
+        {client.phone || gettext("Не указан")} {if client.phone && client.phone_source == :verified,
           do: gettext("Подтверждён"),
-          else: gettext("Введён вручную")}
+          else: if(client.phone, do: gettext("Введён вручную"))}
       </dd>
+      <dt>{gettext("Email")}</dt>
+      <dd>{client.contact_email || "—"}</dd>
       <dt>{gettext("Почта для уведомлений")}</dt>
       <dd>
         {if @data.email, do: @data.email.address <> gettext(" Подтверждён"), else: gettext("Не подключён")}

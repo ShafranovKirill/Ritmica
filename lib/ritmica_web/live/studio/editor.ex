@@ -63,12 +63,20 @@ defmodule RitmicaWeb.StudioLive.Editor do
       {render_slot(@fields, {@values, @errors})}
       <div :if={@reviewed} role="status" class="admin-stack">
         <input type="hidden" name="confirmation" value={@reviewed.token} />
-        {render_slot(@review_details, @reviewed.rows)}
+        <%= if Map.has_key?(@reviewed,:shared) do %>
+          <p>{if @reviewed.shared, do: gettext("Позиция станет общей для текущих и новых филиалов. Других филиалов сейчас — %{count}.",count: @reviewed.count), else: gettext("Позиция останется только здесь. Других филиалов, которые потеряют доступ, — %{count}.",count: @reviewed.count)}</p>
+        <% else %>
+          {render_slot(@review_details, @reviewed.rows)}
+        <% end %>
       </div>
       <RitmicaWeb.WorkplaceControls.toast :if={@notice} id={@form_id <> "-notice"}>
         {@notice}
       </RitmicaWeb.WorkplaceControls.toast>
-      <AdminFields.save_bar danger={@danger} label={if @reviewed, do: gettext("Подтвердить назначения"), else: @button} />
+      <AdminFields.save_bar danger={@danger} label={cond do
+    !@reviewed -> @button
+    Map.has_key?(@reviewed,:shared) -> gettext("Подтвердить изменение")
+    true -> gettext("Подтвердить назначения")
+    end} />
     </form>
     """
   end
@@ -99,6 +107,9 @@ defmodule RitmicaWeb.StudioLive.Editor do
          true <- StudioLive.allowed_section?(org, context.section, context.action),
          false <- Map.has_key?(params, "organization_id") or Map.has_key?(params, "branch_id") do
       case submit_with_undo(socket, params, org) do
+        {:error, {:scope_review, reviewed}} ->
+          {:noreply, assign(socket, reviewed: reviewed, values: params, errors: %{}, notice: nil)}
+
         {:review, reviewed} ->
           {:noreply, assign(socket, reviewed: reviewed, values: params, errors: %{}, notice: nil)}
 

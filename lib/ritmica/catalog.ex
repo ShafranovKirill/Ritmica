@@ -5,6 +5,7 @@ defmodule Ritmica.Catalog do
 
   alias Ritmica.{Access, Audit, OrganizationStorage, Repo, Spaces}
   alias Ritmica.Catalog.{Assignments, BranchSettings, Category, Offering, Performer, Service}
+  alias Ritmica.Catalog.Shared
   alias Ritmica.Identity.Membership
   alias Ritmica.Organizations.{Branch, Organization}
 
@@ -80,7 +81,9 @@ defmodule Ritmica.Catalog do
     Access.run_locked(actor, org, permission, "FOR NO KEY UPDATE", fn member ->
       with :ok <- category_delete_scope(member, branch),
            {:ok, category} <- lock_record(Category, org, id),
-           true <- category.owner_branch_id == branch,
+           true <-
+             category.owner_branch_id == branch or
+               (category.unified and Ritmica.Permissions.available?(member, :network_catalog)),
            :ok <- Repo.check_revision(category, revision),
            {:ok, deleted} <- delete_unused_category(category),
            {:ok, _} <- Audit.record(actor, org, "category.deleted", id, branch) do
@@ -181,14 +184,14 @@ defmodule Ritmica.Catalog do
     end)
   end
 
-  defp network_owned(%{owner_branch_id: nil}), do: :ok
+  defp network_owned(%{owner_branch_id: nil, unified: false}), do: :ok
   defp network_owned(_), do: {:error, :not_found}
 
   defdelegate move_branch_category(actor, org, branch, source, target), to: BranchSettings
   defdelegate set_branch_visibility(actor, org, branch, kind, id, visible), to: BranchSettings
 
   def branch_categories(actor, org, branch, opts \\ []) do
-    permission = if opts[:include_hidden], do: :edit_branch, else: :catalog
+    permission = if opts[:include_hidden], do: :branch_settings, else: :catalog
 
     Access.run(actor, org, permission, fn member ->
       with {:ok, _} <- Access.branch(member, branch) do
@@ -206,22 +209,33 @@ defmodule Ritmica.Catalog do
 
   def save_branch_item(actor, org, branch, schema, id, attrs, expected)
       when schema in [Category, Service] do
-    Access.run(actor, org, :edit_branch, fn member ->
+    Access.run_locked(actor, org, :edit_branch, "FOR NO KEY UPDATE", fn member ->
       with {:ok, _} <- Assignments.lock_branch(member, branch),
            {:ok, record} <- branch_item(schema, org, branch, id),
-           :ok <- Repo.check_revision(if(id, do: record), expected),
+           :ok <-
+             if(id && expected == :any,
+               do: {:error, :stale_editor},
+               else: Repo.check_revision(if(id, do: record), expected)
+             ),
            changeset <- schema.changeset(record, attrs) |> category_default(org),
-           :ok <- category_scope(changeset, org, branch),
+           {:ok, changeset} <- Shared.prepare(actor, org, branch, changeset, attrs),
+           :ok <- category_scope(changeset, org, get_field(changeset, :owner_branch_id)),
            {:ok, item} <- Repo.insert_or_update(changeset),
            {:ok, item} <- save_pass_types(changeset, item, []),
+           :ok <- Shared.sync(item, record, branch),
            :ok <- assign_new_service(actor, item, id, branch),
+           {:ok, item} <- lock_record(schema, org, item.id),
            {:ok, item} <- save_branch_service_spaces(actor, item, branch, attrs),
            :ok <- first_owner_performer(member, item, id, branch),
            {:ok, _} <-
              Audit.record(
                actor,
                org,
-               "branch_catalog.saved",
+               cond do
+                 item.unified and !record.unified -> "branch_catalog.shared"
+                 !item.unified and record.unified -> "branch_catalog.localized"
+                 true -> "branch_catalog.saved"
+               end,
                item.id,
                branch,
                if(schema == Category, do: "category", else: "service")
@@ -268,6 +282,7 @@ defmodule Ritmica.Catalog do
   defp branch_item(schema, org, branch, id) do
     case lock_record(schema, org, id) do
       {:ok, %{owner_branch_id: ^branch}} = result -> result
+      {:ok, %{unified: true}} = result -> result
       _ -> {:error, :not_found}
     end
   end
@@ -336,7 +351,7 @@ defmodule Ritmica.Catalog do
         where: c.id == ^category and c.organization_id == ^org,
         select: %{
           owner_branch_id: c.owner_branch_id,
-          branch_ids: c.branch_ids,
+          branch_ids: fragment("CASE WHEN ? THEN '{}' ELSE ? END", c.unified, c.branch_ids),
           format: fragment("to_jsonb(?) ->> 'format'", c)
         },
         lock: "FOR SHARE"
@@ -390,6 +405,19 @@ defmodule Ritmica.Catalog do
       order_by: [asc_nulls_last: c.position, asc: c.id]
     )
     |> Category.with_details()
+  end
+
+  def benefit_service_options(actor, org) do
+    Access.run_in_block(actor, org, :shared_benefits, :passes_and_gift_cards, fn _ ->
+      {:ok,
+       Repo.all(
+         from(s in Service,
+           where: s.organization_id == ^org and is_nil(s.owner_branch_id),
+           select: struct(s, [:id, :name]),
+           order_by: s.id
+         )
+       )}
+    end)
   end
 
   def list_services(actor, organization_id, opts \\ []) do
@@ -483,7 +511,7 @@ defmodule Ritmica.Catalog do
   def performer_assignments(actor, org), do: Assignments.list(actor, org, :performer)
 
   def branch_service_definitions(actor, org, branch_id) do
-    Access.run(actor, org, :edit_branch, fn member ->
+    Access.run(actor, org, :branch_settings, fn member ->
       with {:ok, branch} <- Access.branch(member, branch_id) do
         {:ok,
          Repo.all(
@@ -556,7 +584,7 @@ defmodule Ritmica.Catalog do
 
         query =
           if service.owner_branch_id,
-            do: Ritmica.Catalog.BranchScope.visible(query, service.owner_branch_id),
+            do: Ritmica.LoyaltyScope.available(query, service.owner_branch_id),
             else: from(t in query, where: is_nil(t.owner_branch_id))
 
         if Enum.sort(ids) == Enum.sort(Repo.all(query, opts)) and
@@ -604,6 +632,8 @@ defmodule Ritmica.Catalog do
 
       with {:ok, _} <- Assignments.lock_branch(member, branch, opts),
            :ok <- legacy_assignment(actor, offering, opts),
+           {:ok, definition} <- lock_record(Service, org, service, opts),
+           {:ok, attrs} <- Shared.terms(definition, attrs),
            {:ok, saved} <- upsert_offering(offering, attrs, opts),
            {:ok, _} <- Audit.record(actor, org, "offering.saved", saved.id, branch, nil, opts) do
         {:ok, saved}
@@ -663,7 +693,10 @@ defmodule Ritmica.Catalog do
     # The lock order matches booking admission and entitlement changes.
     access = fn member ->
       with {:ok, _} <- Assignments.lock_branch(member, branch),
-           {:ok, _} <- branch_item(Service, org, if(scope == :branch, do: branch), service),
+           {:ok, definition} <-
+             branch_item(Service, org, if(scope == :branch, do: branch), service),
+           :ok <- Repo.check_revision(definition, Map.get(attrs, :service_revision, :any)),
+           {:ok, attrs} <- Shared.terms(definition, attrs),
            true <- Assignments.assigned?(org, :performer, performer, branch),
            true <- Assignments.assigned?(org, :service, service, branch),
            offering <- %Offering{

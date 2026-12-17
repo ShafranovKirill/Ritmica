@@ -581,7 +581,7 @@ defmodule Ritmica.WorkplaceAccessTest do
              |> render_click()
              |> follow_redirect(page)
 
-    assert has_element?(rules, "header a", "Back to settings")
+    assert has_element?(rules, "main a", "Back to settings")
     assert has_element?(rules, "h1", "Branch settings")
 
     russian = post(recycle(page), "/admin/language", %{"locale" => "ru", "return_to" => path})
@@ -706,11 +706,12 @@ defmodule Ritmica.WorkplaceAccessTest do
       assert has_element?(view, "#work-account-menu [data-theme-mode=system]")
       assert has_element?(view, "#work-sidebar-nav a[aria-current=page][href='#{path}']")
 
-      navigation = if path == journal, do: "patch", else: "navigate"
+      navigation = if path in [journal, groups], do: "patch", else: "navigate"
+      calendar_path = if path == groups, do: groups, else: journal
 
       assert has_element?(
                view,
-               "#sidebar-journal-calendar[data-navigation='#{navigation}'][data-journal^='#{journal}']"
+               "#sidebar-journal-calendar[data-navigation='#{navigation}'][data-journal^='#{calendar_path}']"
              )
 
       for href <- [journal, clients, settings, groups] do
@@ -771,8 +772,8 @@ defmodule Ritmica.WorkplaceAccessTest do
     s = studio("owner-entry")
     conn = staff_conn(s.owner, "owner-entry@example.test")
     organization = "/admin/organizations/#{s.org.id}"
-    directory = "#{organization}/network/branches"
-    overview = "#{organization}/network/overview"
+    directory = "#{organization}/network/branches?branch=#{s.branch.id}"
+    overview = "#{organization}/network/overview?branch=#{s.branch.id}"
 
     journal = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
     assert {:error, {:live_redirect, %{to: ^journal}}} = live(conn, "/admin")

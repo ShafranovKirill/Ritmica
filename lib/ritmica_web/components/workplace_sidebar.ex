@@ -41,6 +41,8 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   attr(:report_params, :map, default: %{})
 
   def sidebar(assigns) do
+    assigns = assign(assigns, :network, is_nil(assigns.branch) && assigns.network)
+
     ~H"""
     <%= if @branch && @organization && !@operator && !@network do %>
       <.live_component module={RitmicaWeb.BranchPanelLive} id="branch-panel-live" {assigns} />
@@ -82,6 +84,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
 
     ~H"""
     <aside id="workplace-sidebar" phx-hook="WorkspaceSwitcher" class="work-sidebar" aria-label={gettext("Боковая панель")}
+      data-journal-day={if @section == :journal, do: @day}
       data-panel-current={@panel && @panel.current}
       data-panel-enabled={@panel && to_string(@panel.prefs.enabled)}
       data-workspace-actor={if @organization, do: @actor}
@@ -115,16 +118,11 @@ defmodule RitmicaWeb.WorkplaceSidebar do
               data-workspace-show="organizations" aria-label={gettext("Сменить организацию")}>
               <.icon name="refresh-cw" /><span>{gettext("Сменить")}</span>
             </SaladUI.Button.button>
-            <.link :if={@organization.role == :owner || Ritmica.Permissions.available?(@organization,:network_catalog) || PublicationLive.enabled?(@organization)}
-              class="work-organization-settings" navigate={if @organization.role == :owner || Ritmica.Permissions.available?(@organization, :network_catalog), do: NetworkWorkspace.landing(@organization, @branch && @branch.id), else: PublicationLive.path(@organization.id, @branch && @branch.id)}
-              data-visit-exit>
-              <.icon name="settings" /><span>{gettext("Настройки организации")}</span>
-            </.link>
           </div>
           <div class="work-branch-group">
             <div :if={Map.get(@organization,:mode) != :master} class="work-branch-heading">
               <h2>{gettext("Филиалы")}</h2>
-              <.link :if={@organization.role == :owner} id="sidebar-add-branch"
+              <.link :if={Ritmica.Permissions.available?(@organization, :manage_branches)} id="sidebar-add-branch"
                 data-visit-exit aria-haspopup="dialog" aria-label={gettext("Добавить филиал")}
                 navigate={StudioLive.network_path(@organization.id, @branch && @branch.id, %{"add_branch" => "1", "branch_trigger" => "sidebar"})}>
                 <span aria-hidden="true">+</span>{gettext("Добавить")}
@@ -227,7 +225,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     ~H"""
     <div id={if @schedule, do: "work-nav-schedule"} class={["work-nav-group", @active && "is-active"]}>
       <%= case @links do %>
-        <% [{key, _name, target}] when key not in [:audit, :notifications, :publication, :bonuses, :loyalty, :branch_promotions, :passes, :certificates, :day_overview, :network_records, :network_team, :network_roles] -> %>
+        <% [{key, _name, target}] when key not in [:audit, :notifications, :publication, :bonuses, :loyalty, :branch_promotions, :passes, :certificates, :day_overview, :network_records, :network_report, :network_customers, :network_team, :network_roles] -> %>
           <.link navigate={unless @registry_paths[key], do: target} patch={@registry_paths[key]} class="work-nav-item" data-tooltip={@title} aria-label={@title}
             data-schedule-section={if @schedule, do: key} aria-current={if key == @current, do: "page"}>
             <.icon name={@icon} /><span class="work-nav-label">{@title}</span>
@@ -262,14 +260,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     navigation =
       for {_, _, links} <- groups,
           {key, label, path} <- links,
-          key != :stores and
-            not String.starts_with?(path, "/admin/organizations/#{org.id}/network"),
           do: {catalog_panel_key(key), label, path}
-
-    settings =
-      for {key, label} <- StudioLive.sections(org),
-          key != "schedule",
-          do: {key, label, StudioLive.path(org.id, key, branch.id)}
 
     loyalty =
       if RitmicaWeb.LoyaltyLive.available?(org),
@@ -293,11 +284,42 @@ defmodule RitmicaWeb.WorkplaceSidebar do
           kind != :customers or Ritmica.Permissions.available?(org, :customers),
           do: {key, label, OperationsLive.path(org.id, section, branch.id, params)}
 
-    audit =
-      for {:audit, label} <- OperationsLive.sections(org),
-          do: {"audit", label, OperationsLive.path(org.id, :audit, branch.id)}
+    {_, payroll} = ReportWorkspace.navigation_sections(org)
 
-    Enum.uniq_by(navigation ++ settings ++ loyalty ++ benefits ++ exchange ++ audit, &elem(&1, 0))
+    legacy =
+      for {key, label} <- payroll,
+          do: {to_string(key), label, ReportWorkspace.path(org.id, key, branch.id)}
+
+    internal =
+      for {_, _, links} <- RitmicaWeb.BranchSettingsNavigation.groups(org, branch.id),
+          {key, label, url} <- links,
+          do: {to_string(key), label, url}
+
+    reports =
+      if NetworkWorkspace.reports?(org),
+        do: [
+          {"network_analytics", gettext("Аналитика организации"),
+           NetworkWorkspace.path(org.id, :network_analytics, branch.id)},
+          {"staff_analytics", gettext("Аналитика сотрудников"),
+           NetworkWorkspace.path(org.id, :staff_analytics, branch.id)}
+        ],
+        else: []
+
+    Enum.uniq_by(
+      navigation ++
+        internal ++
+        reports ++
+        legacy ++
+        loyalty ++
+        benefits ++
+        exchange ++
+        Enum.map(shared_catalog(org, branch.id) ++ legacy_loyalty_links(org, branch.id), fn {key,
+                                                                                             label,
+                                                                                             path} ->
+          {to_string(key), label, path}
+        end),
+      &elem(&1, 0)
+    )
   end
 
   # Sidebar catalog links share their navigation group with the separate issued-item registers.
@@ -316,7 +338,14 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     destinations = assigns.destinations
     prefs = assigns.panel_preferences
     section = assigns[:panel_section] || assigns.section
-    key = if section == "promotions", do: "branch_promotions", else: to_string(section)
+
+    key =
+      case section do
+        "promotions" -> "branch_promotions"
+        :network_settings -> "settings_index"
+        _ -> to_string(section)
+      end
+
     current = if List.keymember?(destinations, key, 0), do: key
     panel = %{prefs: prefs, current: current}
 
@@ -348,7 +377,10 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   defp organization_target(org, [branch]),
     do: WorkplaceScope.branch_entry_path(org, branch.id) || "/admin/organizations/#{org.id}"
 
-  defp organization_target(%{role: :owner} = org, _branches),
+  defp organization_target(%{role: :owner} = org, [branch | _]),
+    do: NetworkWorkspace.landing(org, branch.id)
+
+  defp organization_target(%{role: :owner} = org, []),
     do: NetworkWorkspace.landing(org, nil)
 
   defp organization_target(org, [branch | _]), do: organization_target(org, [branch])
@@ -432,13 +464,22 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   defp current_section(%{section: "promotions"}), do: :branch_promotions
   defp current_section(%{section: section}) when is_binary(section), do: :settings_index
 
-  defp current_section(%{network: true, section: key})
-       when key in [:network_branches, :connections],
-       do: :network_settings
+  defp current_section(%{section: key}) when key in [:network_analytics, :staff_analytics],
+    do: :network_report
 
   defp current_section(%{section: key})
-       when key in [:network_profile, :network_payments, :payroll_rules],
-       do: :network_settings
+       when key in [
+              :network_branches,
+              :network_settings,
+              :connections,
+              :network_profile,
+              :network_team,
+              :network_roles,
+              :network_payments,
+              :stores,
+              :online_availability
+            ],
+       do: :settings_index
 
   defp current_section(%{section: :audit}), do: :settings_index
   defp current_section(%{section: :visit_exchange}), do: :journal
@@ -446,89 +487,6 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   defp current_section(%{section: section}), do: section
 
   defp active?(links, section), do: Enum.any?(links, fn {key, _, _} -> key == section end)
-
-  defp nav_groups(%{network: true, organization: org, branch: branch} = assigns)
-       when not is_nil(org) do
-    bid = branch && branch.id
-    owner? = org.role == :owner
-
-    params =
-      ReportWorkspace.navigation_params(assigns.section, :network_report, assigns.report_params)
-
-    analytics =
-      if NetworkWorkspace.reports?(org) do
-        [
-          {:network_report, gettext("Сводка"),
-           NetworkWorkspace.path(org.id, :overview, bid, params)}
-        ] ++
-          report_links(
-            [network_analytics: gettext("Организация"), staff_analytics: gettext("Сотрудники")],
-            org.id,
-            bid,
-            assigns
-          )
-      else
-        []
-      end
-
-    analytics =
-      analytics ++
-        if owner?,
-          do: [
-            {:network_customers, gettext("Клиенты"),
-             NetworkWorkspace.path(org.id, :customers, bid)},
-            {:network_records, gettext("Реестр записей"),
-             NetworkWorkspace.path(org.id, :records, bid)}
-          ],
-          else: []
-
-    team =
-      if owner?,
-        do: [{:network_team, gettext("Сотрудники"), NetworkWorkspace.path(org.id, :team, bid)}],
-        else: []
-
-    team =
-      team ++
-        if owner? and StudioLive.allowed_section?(org, "team/roles", :network_roles),
-          do: [
-            {:network_roles, gettext("Роли"), NetworkWorkspace.path(org.id, "team/roles", bid)}
-          ],
-          else: []
-
-    promotion =
-      sales_channels(org, bid) ++
-        growth_links(
-          Keyword.take(GrowthLive.advertising_sections(org), [:sources, :conversions]),
-          org.id,
-          bid
-        )
-
-    [
-      {"chart-no-axes-column-increasing", gettext("Аналитика"), analytics},
-      {"users-round", gettext("Команда"), team},
-      {"clipboard-list", gettext("Услуги"),
-       if(Ritmica.Permissions.available?(org, :network_catalog),
-         do: [
-           {:network_services, gettext("Настройки услуг"),
-            NetworkWorkspace.path(org.id, :services, bid)},
-           {:network_service_categories, gettext("Категории"),
-            NetworkWorkspace.path(org.id, "services/categories", bid)}
-         ],
-         else: []
-       )},
-      {"megaphone", gettext("Продвижение"), promotion},
-      {"gift", gettext("Лояльность"), network_loyalty_links(org, bid)},
-      {"settings", gettext("Настройки"),
-       if(owner?,
-         do: [
-           {:network_settings, gettext("Настройки"),
-            NetworkWorkspace.path(org.id, :settings, bid)}
-         ],
-         else: []
-       )}
-    ]
-    |> Enum.reject(fn {_, _, links} -> links == [] end)
-  end
 
   defp nav_groups(%{operator: true}) do
     [
@@ -575,10 +533,16 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         else:
           Enum.map(clients, fn {key, _, target} -> {key, gettext("Клиентская база"), target} end)
 
-    {analytics, payroll} = ReportWorkspace.navigation_sections(org)
+    {analytics, _payroll} = ReportWorkspace.navigation_sections(org)
     own_only = Ritmica.Permissions.own_only?(org)
 
-    analytics_links = report_links(analytics, org.id, bid, assigns)
+    analytics_links =
+      report_links(
+        Keyword.take(analytics, [:branch_report, :personal_stats]),
+        org.id,
+        bid,
+        assigns
+      )
 
     analytics_links =
       if branch && DayOverviewLive.available?(org),
@@ -619,22 +583,28 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       end
 
     [
-      {"credit-card", gettext("Касса и платежи"),
-       if(org.role != :owner && RitmicaWeb.StoresLive.available?(org),
-         do: [{:stores, gettext("Касса и платежи"), RitmicaWeb.StoresLive.path(org.id)}],
-         else: []
-       )},
       {"calendar-days", journal_title, schedule_links},
       {"book-user", gettext("Клиенты"),
        clients ++ growth_links(crm, org.id, bid) ++ notifications},
-      {"clipboard-list", gettext("Услуги"), ServiceNavigation.links(org, branch)},
+      {"clipboard-list", gettext("Услуги"),
+       if(branch && Ritmica.Permissions.available?(org, :edit_branch),
+         do: ServiceNavigation.links(org, branch),
+         else: shared_catalog(org, bid)
+       )},
       {"clock", gettext("График работы"), if(pro_schedule, do: [], else: work_schedule)},
       {"gift", gettext("Лояльность"), loyalty_links(org, bid)},
       {"wallet", gettext("Финансы"),
        finance_links(FinanceLive.finance_sections(org), org.id, bid)},
       {"chart-no-axes-column-increasing",
        if(own_only, do: gettext("Моя статистика"), else: gettext("Аналитика")), analytics_links},
-      {"calculator", gettext("Расчёт зарплат"), report_links(payroll, org.id, bid, assigns)},
+      {"megaphone", gettext("Продвижение"),
+       sales_channels(org, bid) ++
+         growth_links(
+           Keyword.take(GrowthLive.advertising_sections(org), [:sources, :conversions]),
+           org.id,
+           bid
+         )},
+      {"building-2", gettext("Организация"), summaries(org, bid)},
       {"settings", gettext("Настройки"), settings}
     ]
     |> Enum.map(fn {icon, title, links} ->
@@ -648,7 +618,24 @@ defmodule RitmicaWeb.WorkplaceSidebar do
               work_schedule: :schedule
             }[key]
 
-          permission && not Ritmica.Permissions.available?(org, permission)
+          (is_nil(branch) and
+             key not in [
+               :network_services,
+               :network_service_categories,
+               :network_promotions,
+               :network_passes,
+               :network_certificates,
+               :network_report,
+               :network_customers,
+               :network_records,
+               :settings_index,
+               :publication,
+               :channel_site,
+               :channel_app,
+               :sources,
+               :conversions
+             ]) ||
+            (permission && not Ritmica.Permissions.available?(org, permission))
         end)
 
       {icon, title, visible}
@@ -688,29 +675,52 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     Enum.map(sections, fn {key, label} -> {key, label, GrowthLive.path(org, key, branch)} end)
   end
 
-  defp network_loyalty_links(%{role: :owner} = org, bid) do
+  defp summaries(org, bid) do
+    for {key, section, label, allowed} <- [
+          {:network_report, :overview, gettext("Сводная аналитика"),
+           NetworkWorkspace.reports?(org)},
+          {:network_customers, :customers, gettext("Клиенты"),
+           Ritmica.Permissions.available?(org, :network_customers)},
+          {:network_records, :records, gettext("Реестр записей"),
+           Ritmica.Permissions.available?(org, :network_records)}
+        ],
+        allowed,
+        do: {key, label, NetworkWorkspace.path(org.id, section, bid)}
+  end
+
+  defp shared_catalog(org, bid) do
+    if Ritmica.Permissions.available?(org, :network_catalog),
+      do: [
+        {:network_services, gettext("Общие услуги"),
+         NetworkWorkspace.path(org.id, :services, bid)},
+        {:network_service_categories, gettext("Общие категории"),
+         NetworkWorkspace.path(org.id, "services/categories", bid)}
+      ],
+      else: []
+  end
+
+  defp legacy_loyalty_links(org, bid) do
     benefits =
       if NetworkWorkspace.loyalty?(org) do
         [
-          {:network_certificates, gettext("Сертификаты"),
+          {:network_certificates, gettext("Общие сертификаты"),
            FinanceLive.catalog_path(org.id, "certificate", bid)},
-          {:network_passes, gettext("Абонементы"), FinanceLive.catalog_path(org.id, "pass", bid)}
+          {:network_passes, gettext("Общие абонементы"),
+           FinanceLive.catalog_path(org.id, "pass", bid)}
         ]
       else
         []
       end
 
-    if :crm in org.enabled_blocks,
+    if StudioLive.allowed_section?(org, "loyalty/promotions", :network_promotions),
       do:
         benefits ++
           [
-            {:network_promotions, gettext("Акции"),
+            {:network_promotions, gettext("Общие акции"),
              NetworkWorkspace.path(org.id, "loyalty/promotions", bid)}
           ],
       else: benefits
   end
-
-  defp network_loyalty_links(_, _), do: []
 
   defp sales_channels(org, branch) do
     booking =
@@ -719,7 +729,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
           [{:publication, gettext("Онлайн-запись"), PublicationLive.path(org.id, branch)}]
 
         org.role == :owner ->
-          [{:publication, gettext("Онлайн-запись"), StudioLive.availability_path(org.id, nil)}]
+          [{:publication, gettext("Онлайн-запись"), StudioLive.availability_path(org.id, branch)}]
 
         true ->
           []

@@ -138,11 +138,14 @@ defmodule Ritmica.Undo do
   def apply(_, _, _), do: {:error, :undo_unavailable}
 
   defp authorize_run(actor, org, :branch, nil, prefix),
-    do: Access.authorize(actor, org, :manage, prefix) |> permission()
+    do: Access.authorize(actor, org, :manage_branches, prefix) |> permission()
 
   defp authorize_run(actor, org, kind, _, prefix), do: authorize(actor, org, kind, prefix)
 
-  defp authorize(actor, org, kind, prefix) when kind in [:category, :branch],
+  defp authorize(actor, org, :branch, prefix),
+    do: Access.authorize(actor, org, :branch_settings, prefix) |> permission()
+
+  defp authorize(actor, org, :category, prefix),
     do: Access.authorize(actor, org, :edit_branch, prefix) |> permission()
 
   defp authorize(actor, org, :service, prefix),
@@ -151,7 +154,7 @@ defmodule Ritmica.Undo do
   defp authorize(actor, _org, :operator_branch, _), do: Access.operator(actor)
 
   defp authorize(actor, org, :organization_name, prefix),
-    do: Access.authorize(actor, org, :manage, prefix) |> permission()
+    do: Access.authorize(actor, org, :edit_organization, prefix) |> permission()
 
   defp authorize_scope(actor, org, :category, %{"owner_branch_id" => nil}, prefix),
     do: Access.authorize(actor, org, :network_catalog, prefix) |> permission()
@@ -160,12 +163,12 @@ defmodule Ritmica.Undo do
     do: authorize_branch(actor, org, branch_id, prefix)
 
   defp authorize_scope(actor, org, :branch, %{"id" => branch_id}, prefix),
-    do: authorize_branch(actor, org, branch_id, prefix)
+    do: authorize_branch(actor, org, branch_id, prefix, :branch_settings)
 
   defp authorize_scope(_, _, _, _, _), do: :ok
 
-  defp authorize_branch(actor, org, branch_id, prefix) do
-    with {:ok, member} <- Access.authorize(actor, org, :edit_branch, prefix),
+  defp authorize_branch(actor, org, branch_id, prefix, action \\ :edit_branch) do
+    with {:ok, member} <- Access.authorize(actor, org, action, prefix),
          true <-
            Repo.exists?(from(b in Access.branches(member), where: b.id == ^branch_id),
              prefix: prefix
@@ -515,7 +518,17 @@ defmodule Ritmica.Undo do
         ),
         prefix: Ecto.get_meta(branch, :prefix)
       )
-    end) or branch_in_json?(branch)
+    end) or
+      Enum.any?(~w(benefit_types promotions), fn table ->
+        Repo.exists?(
+          from(row in table,
+            where:
+              field(row, :organization_id) == ^branch.organization_id and
+                ^branch.id in field(row, :disabled_branch_ids)
+          ),
+          prefix: Ecto.get_meta(branch, :prefix)
+        )
+      end) or branch_in_json?(branch)
   end
 
   defp branch_in_json?(branch) do

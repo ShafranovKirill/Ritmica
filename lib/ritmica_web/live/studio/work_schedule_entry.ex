@@ -170,6 +170,12 @@ defmodule RitmicaWeb.WorkScheduleEntry do
     end
   end
 
+  defp save_with_customer(a, %{} = picked, service, spec, payment) do
+    Ritmica.Customers.with_selection(a.actor, a.org.id, a.branch.id, picked, fn customer ->
+      save_with_customer(a, customer, service, spec, payment)
+    end)
+  end
+
   defp save_with_customer(a, {:new, draft}, service, spec, payment) do
     lock = if is_tuple(payment), do: "FOR NO KEY UPDATE", else: "FOR SHARE"
 
@@ -221,7 +227,7 @@ defmodule RitmicaWeb.WorkScheduleEntry do
     cond do
       !immediate?(values) -> {:ok, nil}
       !a.can_book? -> {:error, :forbidden}
-      a.selected_customer -> {:ok, a.selected_customer.id}
+      a.selected_customer -> {:ok, a.selected_customer}
       a.new_customer && can_create_customer?(a.org) -> {:ok, {:new, a.new_customer}}
       true -> {:error, {:customer, gettext("Выберите клиента или создайте нового.")}}
     end

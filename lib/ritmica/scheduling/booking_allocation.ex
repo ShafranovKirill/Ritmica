@@ -87,6 +87,13 @@ defmodule Ritmica.Scheduling.BookingAllocation do
 
     with {:ok, quoted} <-
            OfferQuote.validate(context[:booking_form], request, context[:classic] == true),
+         source =
+           Repo.get_by!(Ritmica.Customers.Customer,
+             organization_id: branch.organization_id,
+             id: customer_id
+           ),
+         {:ok, local} <- Ritmica.Customers.local_link(source, branch.id),
+         customer_id = local.id,
          {:ok, terms} <-
            allocate(scope, branch, request, customer_id, Map.put(context, :quoted, quoted)),
          {:ok, terms} <- assign_space(branch, request, terms),
@@ -174,7 +181,15 @@ defmodule Ritmica.Scheduling.BookingAllocation do
       offers =
         Offers.for_service(branch, request.service_id, request.performer_id, offer_scope, true)
 
-      offers = Enum.reject(offers, &(&1.service_type == "group"))
+      offers =
+        Enum.reject(offers, fn offer ->
+          offer.service_type == "group" or
+            (offer.unified and
+               Enum.any?([:duration_minutes, :buffer_after_minutes], fn key ->
+                 Map.has_key?(request, key) and request[key] != offer[key]
+               end))
+        end)
+
       ids = context.performers[request]
 
       case personal_slot(scope, branch, request, context, offers, ids, customer_id) do

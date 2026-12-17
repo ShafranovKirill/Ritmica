@@ -3,6 +3,7 @@ defmodule Ritmica.BenefitTypes do
   import Ecto.Query
   import Ecto.Changeset
 
+  alias Ritmica.LoyaltyScope
   alias Ritmica.{Access, Certificates, Customers, Passes, Payments, Repo}
   alias Ritmica.Scheduling.Command
 
@@ -12,6 +13,8 @@ defmodule Ritmica.BenefitTypes do
 
     schema "benefit_types" do
       field(:owner_branch_id, :id)
+      field(:disabled_branch_ids, {:array, :id})
+      field(:branch_visible, :boolean, virtual: true, default: true)
       field(:organization_id, :id)
       field(:branch_ids, {:array, :id}, default: [])
       field(:kind, Ecto.Enum, values: [:pass, :certificate])
@@ -26,14 +29,23 @@ defmodule Ritmica.BenefitTypes do
 
   def list(actor, org), do: list(actor, org, nil)
 
-  def list(actor, org, branch) do
-    run(actor, org, :finance, fn member ->
+  def list(actor, org, branch), do: list(actor, org, branch, :sale)
+
+  def list(actor, org, branch, mode) do
+    run(actor, org, if(branch, do: :finance, else: :shared_benefits), fn member ->
       query =
         from(t in Type, where: t.organization_id == ^org, order_by: [asc: t.name, asc: t.id])
 
       if branch do
         with {:ok, _} <- Access.branch(member, branch),
-             do: {:ok, Repo.all(Ritmica.Catalog.BranchScope.visible(query, branch))}
+             do:
+               {:ok,
+                Repo.all(
+                  if(mode == :manage,
+                    do: LoyaltyScope.directory(query, branch),
+                    else: LoyaltyScope.available(query, branch)
+                  )
+                )}
       else
         {:ok, Repo.all(where(query, [t], is_nil(t.owner_branch_id)))}
       end
@@ -44,12 +56,11 @@ defmodule Ritmica.BenefitTypes do
     do: save(actor, org, nil, key, attrs, terms, nil, nil, :new)
 
   def save(actor, org, branch, key, attrs, terms, targets, id, revision) do
-    run(actor, org, if(branch, do: :edit_branch, else: :manage), fn member ->
+    run(actor, org, if(branch, do: :edit_branch, else: :shared_benefits), fn member ->
       with {:ok, ids} <- Ritmica.Catalog.BranchScope.targets(member, branch, targets || []),
            {:ok, record} <- editable(org, branch, id) do
         changeset =
           record
-          |> change(branch_ids: ids)
           |> cast(attrs, [:kind, :name, :price_minor, :nominal_minor, :currency])
           |> update_change(:name, &String.trim/1)
           |> validate_required([:kind, :name, :currency])
@@ -65,9 +76,16 @@ defmodule Ritmica.BenefitTypes do
               do: {actor, attrs, terms},
               else: {actor, branch, ids, id, revision, attrs, terms}
 
-          # An explicit all-branches selection is distinct from a legacy template.
+          # Preserve the original redemption policy when editing a legacy template.
+          shared_sale =
+            if id && is_nil(record.owner_branch_id),
+              do: record.terms["all_branches"] == true,
+              else:
+                (is_nil(branch) and targets == []) or attrs[:shared] in [true, "true"] or
+                  attrs["shared"] in [true, "true"]
+
           terms =
-            if is_nil(branch) and targets == [],
+            if shared_sale,
               do: Map.put(terms, "all_branches", true),
               else: terms
 
@@ -78,7 +96,18 @@ defmodule Ritmica.BenefitTypes do
             payload,
             fn ->
               with :ok <- Repo.check_revision(if(id, do: record), revision),
-                   {:ok, item} <- Repo.insert_or_update(put_change(changeset, :terms, terms)),
+                   {:ok, scoped} <-
+                     LoyaltyScope.prepare(
+                       actor,
+                       org,
+                       branch,
+                       put_change(changeset, :terms, terms),
+                       attrs,
+                       if(branch, do: [], else: ids)
+                     ),
+                   {:ok, item} <- Repo.insert_or_update(scoped),
+                   {:ok, _} <-
+                     LoyaltyScope.record(actor, org, branch, record, item),
                    do: {:ok, [item.id]}
             end,
             &{:ok, &1}
@@ -91,8 +120,8 @@ defmodule Ritmica.BenefitTypes do
   defp editable(org, branch, nil), do: {:ok, %Type{organization_id: org, owner_branch_id: branch}}
 
   defp editable(org, branch, id) do
-    case Repo.get_by(Type, organization_id: org, id: id) do
-      %{owner_branch_id: ^branch} = item -> {:ok, item}
+    case Repo.get_by(from(t in Type, lock: "FOR UPDATE"), organization_id: org, id: id) do
+      %{owner_branch_id: owner} = item when owner in [nil, branch] -> {:ok, item}
       _ -> {:error, :not_found}
     end
   end
@@ -103,7 +132,7 @@ defmodule Ritmica.BenefitTypes do
            {:ok, %{branch_id: ^branch_id}} <- Customers.scoped_customer(member, customer_id),
            {:ok, type} <-
              Access.found(
-               Repo.get_by(Ritmica.Catalog.BranchScope.visible(Type, branch_id),
+               Repo.get_by(from(t in LoyaltyScope.available(Type, branch_id), lock: "FOR SHARE"),
                  id: type_id,
                  organization_id: org
                )
@@ -166,6 +195,13 @@ defmodule Ritmica.BenefitTypes do
        when is_integer(amount), do: Certificates.preview_policy(actor, org, terms)
 
   defp validate_terms(_, _, _, _), do: {:error, :invalid_input}
+
+  defp redemption_branches(%Type{
+         owner_branch_id: nil,
+         disabled_branch_ids: ids,
+         branch_ids: [_ | _]
+       })
+       when is_list(ids), do: []
 
   defp redemption_branches(%Type{branch_ids: [_ | _] = ids}), do: ids
   defp redemption_branches(%Type{terms: %{"all_branches" => true}}), do: []

@@ -282,7 +282,7 @@
     session_edit_path={if @visit, do: RitmicaWeb.ScheduleDrawer.edit_personal_visit_path(
       @actor, @organization, @branch, @visit, journal_path(@organization.id, @branch.id, journal_params(assigns)))}
     navigation={VisitSheet.navigation(journal_params(assigns), @organization.id, @branch.id, @client_path, [
-      {RitmicaWeb.NetworkWorkspace.record_return(@organization, :customer_history, @params), gettext("К истории по телефону")},
+      {RitmicaWeb.NetworkWorkspace.record_return(@organization, :customer_history, @params), gettext("К истории клиента")},
       {RitmicaWeb.NetworkWorkspace.record_return(@organization, :records, @params), gettext("К записям организации")},
       {@conversion_return, gettext("Вернуться к конверсиям")},
       {@group_return, if(@params["from_personal"] == "1", do: gettext("Вернуться к занятию"), else: gettext("Вернуться к участникам"))},

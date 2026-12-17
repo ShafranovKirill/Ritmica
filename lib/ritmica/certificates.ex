@@ -396,7 +396,10 @@ defmodule Ritmica.Certificates do
     Repo.all(
       from(c in Certificate,
         where:
-          c.organization_id == ^booking.organization_id and c.customer_id == ^booking.customer_id,
+          c.organization_id == ^booking.organization_id and
+            c.customer_id in subquery(
+              Customers.person_ids(booking.organization_id, booking.customer_id)
+            ),
         where:
           c.account_branch_id == ^booking.branch_id or
             fragment("?->>'shared_catalog' = 'true'", c.policy),
@@ -421,7 +424,8 @@ defmodule Ritmica.Certificates do
 
     valid =
       booking.status == :confirmed and not booking.payment_hold and
-        card.customer_id == booking.customer_id and card.currency == booking.currency and
+        Customers.same_person?(booking.organization_id, card.customer_id, booking.customer_id) and
+        card.currency == booking.currency and
         is_nil(Refunds.allocation(booking.id)) and not Passes.covered?(booking.id) and
         amount <= booking.price_minor and amount <= card.available_minor and
         (policy["partial"] or amount == card.available_minor) and

@@ -59,7 +59,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
 
   defp source_return(org, %{"customer_history_return" => _} = params) do
     if path = NetworkWorkspace.record_return(org, :customer_history, params),
-      do: {path, gettext("История по телефону")}
+      do: {path, gettext("История клиента")}
   end
 
   defp source_return(org, params) do

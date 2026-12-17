@@ -1,4 +1,7 @@
 <div id={@id} class="admin-stack service-editor" phx-hook="ServiceEditor" data-sections={@data.org[:managed_schedule] && "true"}>
+  <% shared = Map.get(@values,"shared",to_string(!!(!@copy && @service && @service.unified)))=="true" %>
+  <RitmicaWeb.SharedItem.scope :if={@data.action == :settings && Ritmica.Permissions.available?(@data.org,:network_catalog)}
+    checked={shared} existing={!!(!@copy && @service && @service.unified)} />
   <% target_branch = @data[:branch] || Enum.find_value(@data.staff, fn row -> if row.offer && @service && row.offer.service_id == @service.id, do: row.branch end) %>
   <.link :if={!@copy && RitmicaWeb.JournalPaths.windows_enabled?() && @service && @service.service_type == "group" && target_branch} class="work-button work-outline"
     navigate={RitmicaWeb.JournalPaths.journal_path(@data.org.id,target_branch.id,
@@ -67,7 +70,7 @@
       />
     </div>
     <div class="service-field-grid service-commercial">
-      <% range = enabled?(Map.get(@values, "range_enabled", !!@v["price_max_minor"])) %>
+      <% range = !shared && enabled?(Map.get(@values, "range_enabled", !!@v["price_max_minor"])) %>
       <div class="service-price-block">
         <div class={["service-field-grid", !range && "service-single-field"]}>
           <.field
@@ -86,7 +89,7 @@
             error={@errors["price_max_minor"]}
           />
         </div>
-        <.toggle name="range_enabled" label={gettext("Указать диапазон цены")} checked={range} />
+        <.toggle :if={!shared} name="range_enabled" label={gettext("Указать диапазон цены")} checked={range} />
       </div>
       <div class="service-option-block">
         <div class={["service-field-grid", @v["service_type"] != "group" && "service-single-field"]}>
@@ -210,7 +213,7 @@
       branch_id={branch_id}
       branch_name={branch_name}
       spaces={@data.spaces.options}
-      service_id={if @service && (!is_nil(@service.owner_branch_id) || branch_id in Map.get(@data[:assignments] || %{}, @service.id, [])), do: @service.id}
+      service_id={if @service && (@service.unified || !is_nil(@service.owner_branch_id) || branch_id in Map.get(@data[:assignments] || %{}, @service.id, [])), do: @service.id}
       values={@values}
       editable={Ritmica.Permissions.available?(@data.org, :edit_branch)}
       error={@errors["space_ids"]}
@@ -219,7 +222,7 @@
       {@errors["space_ids"]}
     </RitmicaWeb.WorkplaceControls.field_error>
     <RitmicaWeb.SpaceField.conflicts dates={@errors["conflict_dates"]} />
-    <.staff_table
+    <.staff_table shared={shared}
       id={@id}
       rows={@rows}
       staff={@staff}

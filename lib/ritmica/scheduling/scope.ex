@@ -120,7 +120,14 @@ defmodule Ritmica.Scheduling.Scope do
       Repo.one(
         from(c in Customer,
           where:
-            c.id == ^id and c.organization_id == ^organization_id and c.account_id == ^account_id,
+            c.id == ^id and c.organization_id == ^organization_id and
+              c.person_id in subquery(
+                from(root in Customer,
+                  where:
+                    root.organization_id == ^organization_id and root.account_id == ^account_id,
+                  select: root.id
+                )
+              ),
           lock: "FOR SHARE"
         )
       )

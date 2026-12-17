@@ -6,6 +6,7 @@ defmodule Ritmica.Customers.Customer do
   schema "customers" do
     field(:organization_id, :id)
     field(:branch_id, :id)
+    field(:person_id, :id, read_after_writes: true)
     field(:performer_id, :id)
     field(:account_id, :id)
     field(:name, :string)
@@ -23,7 +24,7 @@ defmodule Ritmica.Customers.Customer do
     |> cast(attrs, fields)
     |> update_change(:name, &String.trim/1)
     |> Phone.normalize_change()
-    |> validate_required([:name, :phone])
+    |> validate_required([:name])
     |> validate_length(:name, max: 160)
     |> update_change(:contact_email, &String.trim/1)
     |> validate_length(:contact_email, max: 254)

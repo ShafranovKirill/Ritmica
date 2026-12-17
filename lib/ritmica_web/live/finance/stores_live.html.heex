@@ -4,17 +4,15 @@
       actor={@actor}
       work_token={@work_token}
       organization={@data && @data.org}
-      network={@data && @data.org.role == :owner}
+      branch={@data && @data.branch} network={true}
       section={:stores}
     />
     <div class="work-workspace">
       <RitmicaWeb.AdminFields.page_header :if={@data} title={gettext("Касса и платежи")}>
-        <:action>
-          <.link navigate={if @data.org.role == :owner, do: "/admin/organizations/#{@data.org.id}/network/settings", else: "/admin"} class="work-button work-outline">{gettext("К организации")}</.link>
-        </:action>
       </RitmicaWeb.AdminFields.page_header>
 
       <main class="work-main admin-main admin-stack finance-main">
+        <RitmicaWeb.BranchSettingsNavigation.tabs :if={@data} org={@data.org} branch_id={@data.branch && @data.branch.id} current={:stores} />
         <RitmicaWeb.WorkplaceControls.loading />
         <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
         <p :if={@error} class="work-alert" role="alert">{@error}</p>
@@ -24,7 +22,6 @@
         </div>
         <div :if={@data} class="admin-stack">
           <.link :if={@data.org.role == :owner} navigate={RitmicaWeb.FinanceLive.path(@data.org.id, :checkout, nil)} class="work-inline-link">{gettext("Предоплата услуг")}</.link>
-          <.link :if={@data.org.role == :owner} navigate={"/admin/organizations/#{@data.org.id}/network/payments"} class="work-inline-link">{gettext("Правила оплаты и возвратов")}</.link>
           <SaladUI.Card.card class="work-card admin-card admin-stack" aria-label={gettext("Магазины")} role="region">
             <div class="finance-heading"><h2>{gettext("Магазины организации")}</h2>
               <SaladUI.Button.button type="button" phx-click="refresh" class="work-button work-outline">{gettext("Обновить состояние")}</SaladUI.Button.button>

@@ -39,8 +39,8 @@ defmodule Ritmica.Reports.VisitCohorts do
         clients = Enum.map(subjects, fn {v, _, _} -> v.customer end)
 
         from([e, a, c] in Ritmica.Payments.Queries.scoped_cash_entries(member),
-          where: a.customer_id in ^clients and c.branch_id in ^ids and e.inserted_at <= ^finish,
-          select: {a.customer_id, e.inserted_at, e.currency, e.kind, e.amount_minor}
+          where: c.person_id in ^clients and c.branch_id in ^ids and e.inserted_at <= ^finish,
+          select: {c.person_id, e.inserted_at, e.currency, e.kind, e.amount_minor}
         )
         |> Repo.all()
         |> Enum.group_by(&elem(&1, 0))
@@ -117,7 +117,9 @@ defmodule Ritmica.Reports.VisitCohorts do
       where:
         v.organization_id == ^Repo.organization_id() and v.branch_id in ^ids and
           v.starts_at <= ^finish,
-      order_by: [v.customer_id, v.starts_at, v.id],
+      join: person in Ritmica.Customers.Customer,
+      on: person.id == v.customer_id and person.organization_id == v.organization_id,
+      order_by: [person.person_id, v.starts_at, v.id],
       select: %{
         id: v.id,
         currency: v.currency,
@@ -125,7 +127,7 @@ defmodule Ritmica.Reports.VisitCohorts do
         seats: v.seats,
         base: fragment("(?->'discount'->>'base_minor')::bigint", v.terms),
         at: v.starts_at,
-        customer: v.customer_id,
+        customer: person.person_id,
         branch_id: v.branch_id,
         service: v.service_id,
         category: s.category_id,

@@ -721,6 +721,40 @@ defmodule Ritmica.SchedulingConcurrencyTest do
     end)
   end
 
+  test "two confirmed bookings in a new branch serialize the customer link" do
+    s = setup_studio!("customer-link-race")
+    u = s.owner.id
+    org = s.org.id
+
+    {east, p, candidate} =
+      unboxed(fn ->
+        east = %{s | branch: add_branch(s)}
+        p = performer(east)
+        shift(east, p)
+        {:ok, [match]} = Customers.candidates(u, org, east.branch.id, {:phone, s.customer.phone})
+        {east, p, match}
+      end)
+
+    commands =
+      for hour <- [10, 12] do
+        fn ->
+          Customers.with_selection(u, org, east.branch.id, candidate, fn id ->
+            Bookings.book(u, org, "new-branch-#{hour}", id, [
+              selection(east, moment(east, Time.new!(hour, 0, 0)), p)
+            ])
+          end)
+        end
+      end
+
+    assert [{:ok, [first]}, {:ok, [second]}] = race(commands)
+
+    unboxed(fn ->
+      assert {:ok, %{rows: [local]}} = Customers.search(u, org, east.branch.id, {:name, ""})
+      assert local.person_id == s.customer.id
+      assert Enum.all?([first, second], &(Repo.get!(Booking, &1).customer_id == local.id))
+    end)
+  end
+
   defp setup_studio!(slug, mode \\ :pro) do
     s = unboxed(fn -> studio(slug, mode) end)
     on_exit(fn -> unboxed(fn -> clean_up(s) end) end)

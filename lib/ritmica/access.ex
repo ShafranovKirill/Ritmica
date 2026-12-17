@@ -71,7 +71,30 @@ defmodule Ritmica.Access do
     with {member, policies} <-
            Repo.one(query, prefix: "public") || visit_permissions(account_id, organization_id),
          true <- Ritmica.Permissions.allowed?(member, policies, action) do
-      authorize_profile(Ritmica.Permissions.apply_flags(member, policies), action, local_prefix)
+      effective = Ritmica.Permissions.apply_flags(member, policies)
+      # Only the membership passed to this operation receives the wider query scope.
+      scoped =
+        cond do
+          action in [
+            :network_reports,
+            :network_customers,
+            :network_records,
+            :network_catalog,
+            :shared_promotions,
+            :shared_benefits,
+            :manage_branches
+          ] ->
+            %{effective | organization_scope: true}
+
+          action == :branch_settings and
+              Ritmica.Permissions.available?(effective, :manage_branches) ->
+            %{effective | organization_scope: true}
+
+          true ->
+            effective
+        end
+
+      authorize_profile(scoped, action, local_prefix)
     else
       _ -> {:error, :forbidden}
     end
@@ -125,6 +148,10 @@ defmodule Ritmica.Access do
   end
 
   def branches(member), do: granted_branches(member)
+
+  defp granted_branches(%Membership{organization_id: organization_id, organization_scope: true}) do
+    from(b in Branch, where: b.organization_id == ^organization_id)
+  end
 
   defp granted_branches(%Membership{organization_id: organization_id, role: :owner}) do
     from(b in Branch, where: b.organization_id == ^organization_id)

@@ -3,7 +3,16 @@ defmodule Ritmica.Permissions do
 
   use Gettext, backend: Ritmica.Gettext
 
+  @organization ~w(network_reports network_customers network_records shared_entities manage_branches edit_organization)a
+  def organization_actions, do: @organization
+
   @features [
+    network_reports: gettext_noop("Просмотр сводной аналитики"),
+    network_customers: gettext_noop("Просмотр клиентов организации"),
+    network_records: gettext_noop("Просмотр реестра записей организации"),
+    shared_entities: gettext_noop("Управление общими сущностями"),
+    manage_branches: gettext_noop("Управление филиалами"),
+    edit_organization: gettext_noop("Изменение настроек организации"),
     edit_branch: gettext_noop("Изменять настройки филиала"),
     network_catalog:
       gettext_noop("Управлять общим каталогом услуг при назначении на всю организацию"),
@@ -44,19 +53,21 @@ defmodule Ritmica.Permissions do
     cancel_in_bulk: gettext_noop("Снимать занятые смены и отменять занятия целиком")
   ]
   @keys Keyword.keys(@features)
-  @admin_features [
-    :payment_stores,
-    :network_catalog,
-    :edit_branch,
-    :create_customer,
-    :edit_customer,
-    :bulk,
-    :waitlist,
-    :reports,
-    :exchange,
-    :notifications
-  ]
+  @admin_features @organization ++
+                    [
+                      :payment_stores,
+                      :network_catalog,
+                      :edit_branch,
+                      :create_customer,
+                      :edit_customer,
+                      :bulk,
+                      :waitlist,
+                      :reports,
+                      :exchange,
+                      :notifications
+                    ]
   @groups [
+    {gettext_noop("Организация"), @organization},
     {gettext_noop("Запись и журнал"),
      ~w(journal book reschedule transition visit_comment waitlist publication)a},
     {gettext_noop("Клиенты и CRM"),
@@ -166,7 +177,7 @@ defmodule Ritmica.Permissions do
   def default?(role, key),
     do:
       Keyword.has_key?(features(role), key) and
-        key not in [:network_catalog, :edit_branch, :payment_stores]
+        key not in @organization and key not in [:network_catalog, :edit_branch, :payment_stores]
 
   def checked?("custom-" <> _ = role, policies, key) do
     get_in(policies, [role, "permissions", to_string(key)]) == true
@@ -180,7 +191,36 @@ defmodule Ritmica.Permissions do
   def flags(:performer), do: Keyword.take(@flags, [:view_contacts])
   def flags(_), do: []
 
+  def allowed?(member, policies, :branch_settings),
+    do: allowed?(member, policies, :edit_branch) or allowed?(member, policies, :manage_branches)
+
+  def allowed?(member, policies, :network_catalog) do
+    (allowed?(member, policies, :shared_entities) and allowed?(member, policies, :edit_branch) and
+       allowed?(member, policies, :catalog)) or
+      permitted?(member, policies, :network_catalog)
+  end
+
+  def allowed?(member, policies, :shared_promotions),
+    do:
+      allowed?(member, policies, :shared_entities) and allowed?(member, policies, :crm) and
+        allowed?(member, policies, :edit_branch)
+
+  def allowed?(member, policies, :shared_benefits),
+    do:
+      allowed?(member, policies, :shared_entities) and allowed?(member, policies, :finance) and
+        allowed?(member, policies, :edit_branch)
+
   def allowed?(member, policies, action) do
+    permitted?(member, policies, action) and
+      case action do
+        :network_reports -> permitted?(member, policies, :reports)
+        :network_customers -> permitted?(member, policies, :customers)
+        :network_records -> permitted?(member, policies, :journal)
+        _ -> true
+      end
+  end
+
+  defp permitted?(member, policies, action) do
     scope = data_scope(profile(member), policies)
 
     permitted_scope =

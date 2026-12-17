@@ -199,17 +199,9 @@ defmodule RitmicaWeb.OperationsLive do
 
   defp registry_paths(nil, _), do: %{}
 
-  defp registry_paths(%{org: org, branch: branch, section: current}, history) do
+  defp registry_paths(%{org: org, branch: branch}, history) do
     notifications = Map.get(history, {org.id, branch.id, :notifications}, %{})
-    paths = %{notifications: path(org.id, :notifications, branch.id, notifications)}
-
-    case Map.fetch(history, {org.id, branch.id, :audit}) do
-      {:ok, params} when current != :audit and org.role == :owner ->
-        Map.put(paths, :settings_index, path(org.id, :audit, branch.id, params))
-
-      _ ->
-        paths
-    end
+    %{notifications: path(org.id, :notifications, branch.id, notifications)}
   end
 
   defp exchange_scope(%{exchange_kind: kind, org: org, branch: branch}),

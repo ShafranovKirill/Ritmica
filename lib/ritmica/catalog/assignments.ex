@@ -215,9 +215,15 @@ defmodule Ritmica.Catalog.Assignments do
   end
 
   defp category_targets(%Service{category_id: id} = service, selected) when not is_nil(id) do
-    case Repo.get!(Ritmica.Catalog.Category, id, prefix: Ecto.get_meta(service, :prefix)).branch_ids do
-      [] -> :ok
-      ids -> if Enum.all?(selected, &(&1 in ids)), do: :ok, else: {:error, :invalid_selection}
+    case Repo.get!(Ritmica.Catalog.Category, id, prefix: Ecto.get_meta(service, :prefix)) do
+      %{unified: true} ->
+        :ok
+
+      %{branch_ids: []} ->
+        :ok
+
+      %{branch_ids: ids} ->
+        if Enum.all?(selected, &(&1 in ids)), do: :ok, else: {:error, :invalid_selection}
     end
   end
 
@@ -291,7 +297,7 @@ defmodule Ritmica.Catalog.Assignments do
 
     with true <- is_list(branches) and Enum.all?(branches, &(&1 in allowed)),
          {:ok, record} <- record(org, kind, id, lock?),
-         true <- is_nil(Map.get(record, :owner_branch_id)),
+         true <- is_nil(Map.get(record, :owner_branch_id)) and !Map.get(record, :unified, false),
          :ok <- Repo.check_revision(record, revision) do
       existing =
         Repo.all(

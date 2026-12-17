@@ -100,7 +100,9 @@ defmodule RitmicaWeb.NewJournalEntry do
           matches: nil,
           creating_customer?: false,
           customer_errors: %{},
-          consent: consent?(socket.assigns.context, client.id)
+          picked: client,
+          consent:
+            !Map.has_key?(client, :candidate) && consent?(socket.assigns.context, client.id)
         )
         |> assign(
           form:
@@ -108,7 +110,11 @@ defmodule RitmicaWeb.NewJournalEntry do
               "customer" => id,
               "name" => client.name,
               "phone" => client.phone,
-              "email" => client.contact_email || verified_email(socket.assigns.context, client.id)
+              "email" =>
+                client.contact_email ||
+                  if(!Map.has_key?(client, :candidate),
+                    do: verified_email(socket.assigns.context, client.id)
+                  )
             })
         )
     end
@@ -141,6 +147,7 @@ defmodule RitmicaWeb.NewJournalEntry do
     assign(socket,
       form: form,
       creating_customer?: false,
+      picked: nil,
       focus_customer_search?: true,
       matches: nil,
       consent: false,
@@ -259,7 +266,7 @@ defmodule RitmicaWeb.NewJournalEntry do
         do: execute("break", form, ctx, key),
         else:
           save_booking(
-            ctx,
+            Map.put(ctx, :picked, socket.assigns[:picked]),
             form,
             key,
             number(Map.get(payload, "revision", socket.assigns.revision)),
@@ -350,7 +357,9 @@ defmodule RitmicaWeb.NewJournalEntry do
       case Ritmica.Repo.transaction(fn ->
              with {:ok, customer} <- customer_id(ctx, form, key),
                   {:ok, ids} <-
-                    write_booking(ctx, key, customer, req, form, revision, reservation) do
+                    with_picked(ctx, customer, fn id ->
+                      write_booking(ctx, key, id, req, form, revision, reservation)
+                    end) do
                hd(ids)
              else
                {:error, reason} -> Ritmica.Repo.rollback(reason)
@@ -361,6 +370,12 @@ defmodule RitmicaWeb.NewJournalEntry do
       end
     end
   end
+
+  defp with_picked(%{picked: %{id: id} = picked} = ctx, id, fun),
+    do:
+      Ritmica.Customers.with_selection(ctx.actor, ctx.organization.id, ctx.branch.id, picked, fun)
+
+  defp with_picked(_, id, fun), do: fun.(id)
 
   defp write_booking(ctx, key, customer, req, form, revision, reservation) do
     org = ctx.organization.id

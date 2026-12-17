@@ -549,10 +549,24 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
     end
   end
 
-  defp save_schedule_with_customers(%{new_customers: [], new_customer: nil} = a, service, attrs),
+  defp save_schedule_with_customers(a, service, attrs) do
+    resolve_selected(a, a.customers, [], fn ids ->
+      save_drafts(a, service, %{attrs | customers: ids})
+    end)
+  end
+
+  defp resolve_selected(_, [], ids, fun), do: fun.(Enum.reverse(ids))
+
+  defp resolve_selected(a, [picked | rest], ids, fun) do
+    Customers.with_selection(a.actor, a.org.id, a.branch.id, picked, fn id ->
+      resolve_selected(a, rest, [id | ids], fun)
+    end)
+  end
+
+  defp save_drafts(%{new_customers: [], new_customer: nil} = a, service, attrs),
     do: save_schedule(a, service, attrs)
 
-  defp save_schedule_with_customers(a, service, attrs) do
+  defp save_drafts(a, service, attrs) do
     if can_create_customer?(a.org) do
       drafts = Enum.map(a.new_customers, & &1.values) ++ List.wrap(a.new_customer)
 

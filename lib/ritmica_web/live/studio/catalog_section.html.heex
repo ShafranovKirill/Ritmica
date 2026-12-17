@@ -33,8 +33,9 @@
           <div class="studio-row-with-photo">
             <img :if={service.photo_data} class="studio-row-class" src={service.photo_data} alt="" width="84" height="56" loading="lazy" />
             <div>
-              <strong>{service.name}</strong>
-              <span :if={!network && !service.owner_branch_id} class="work-hint">{gettext("Из сети")}</span>
+              <strong>{service.name} <RitmicaWeb.SharedItem.badge :if={service.unified} /></strong>
+              <span :if={service.unified} class="work-hint">{money(service.price_min_minor)} ₽</span>
+              <span :if={!network && !service.owner_branch_id && !service.unified} class="work-hint">{gettext("Из сети")}</span>
               <span class="work-hint">{if category = categories[service.category_id], do: category.name, else: gettext("Без категории")} {service.duration_minutes} {gettext("мин")}</span>
               <span :if={!network && match?(%{branch_visible: false}, categories[service.category_id])} class="work-hint">{gettext("Категория скрыта в филиале")}</span>
               <span :for={{branch_name, names} <- service_space_summary(@data, service)} class="work-hint">
@@ -43,19 +44,41 @@
             </div>
           </div>
           <div class="admin-actions">
-            <.visibility :if={!network && !service.owner_branch_id} item={service} kind="service" />
-            <.link :if={!network && !service.owner_branch_id && Ritmica.Permissions.available?(@data.org, :network_catalog)}
+            <RitmicaWeb.SharedItem.visibility :if={!network && !service.owner_branch_id} item={service} kind="service" />
+            <.link :if={!network && !service.owner_branch_id && !service.unified && Ritmica.Permissions.available?(@data.org, :network_catalog)}
               navigate={NetworkWorkspace.path(@data.org.id, :services, @data.branch.id, %{"service" => service.id})} class="work-button work-outline">{gettext("Изменить в сети")}</.link>
-            <.link :if={network || service.owner_branch_id} id={"edit-service-#{service.id}"} class="work-button work-outline"
+            <.link :if={editable?(service,@data)} id={"edit-service-#{service.id}"} class="work-button work-outline"
               aria-label={gettext("Изменить услугу %{name}", name: service.name)} aria-haspopup="dialog"
               patch={StudioLive.dialog_path(@data, @params, "service", service.id)}>{gettext("Изменить")}</.link>
-            <.link :if={network || service.owner_branch_id} id={"copy-service-#{service.id}"} class="work-button work-outline"
+            <.link :if={editable?(service,@data)} id={"copy-service-#{service.id}"} class="work-button work-outline"
               aria-label={gettext("Копировать услугу %{name}", name: service.name)} aria-haspopup="dialog"
               patch={copy_path(@data, @params, service)}>{gettext("Копировать")}</.link>
           </div>
         </li>
       </ul>
     </section>
+    <RitmicaWeb.Disclosure.section :for={item <- @data.filtered}
+      :if={!network && item.unified && item.branch_visible && @data.performers != [] &&
+        !match?(%{branch_visible: false}, service(@data.categories,item.category_id))}
+      class="admin-detail" id={"shared-assignments-#{item.id}"}>
+      <:title>{gettext("Исполнители в филиале")} · {item.name}</:title>
+      <% offers = Map.new(for offer <- @data.offerings, offer.service_id == item.id, do: {offer.performer_id,offer}) %>
+      <.editor :let={{values,_errors}} id={"shared-staff-#{item.id}"} context={@context}
+        save={&save_shared_assignment(@context.actor,@data,item,offers,&1,online,&2.id)}
+        revision={Repo.revision(item)}>
+        <% performer = id(values["performer_id"]) || hd(@data.performers).id %>
+        <% offer = offers[performer] %>
+        <.field type="select" id={"shared-performer-#{item.id}"} name="performer_id"
+          label={gettext("Исполнитель")} staff={@data.performers} options={options(@data.performers)} value={performer} />
+        <p class="work-hint">{if offer, do: gettext("Назначен"), else: gettext("Не назначен")} · {money(item.price_min_minor)} ₽ · {item.duration_minutes} {gettext("мин")}</p>
+        <SaladUI.Label.label :if={online} class="service-toggle">
+          <RitmicaWeb.WorkplaceControls.checkbox name="public" value="true"
+            checked={if values["current"] == to_string(performer), do: values["public"] == "true", else: !!(offer && offer.public)} />
+          {gettext("Доступна онлайн")}
+        </SaladUI.Label.label>
+        <input type="hidden" name="current" value={performer} />
+      </.editor>
+    </RitmicaWeb.Disclosure.section>
     <% source = editable_item(@data.services, @params["service"], @data) %>
     <% copy = source && @params["copy_service"] == "1" %>
     <% service = if !copy, do: source %>

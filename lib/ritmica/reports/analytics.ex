@@ -9,7 +9,7 @@ defmodule Ritmica.Reports.Analytics do
   @page_size 25
 
   def read(actor, org, scope, start, stop, filters \\ %{}) do
-    action = if match?({:branch, _}, scope), do: :reports, else: :manage
+    action = if match?({:branch, _}, scope), do: :reports, else: :network_reports
 
     snapshot(fn ->
       Access.run_in_block(
@@ -18,10 +18,11 @@ defmodule Ritmica.Reports.Analytics do
         action,
         :reports_and_payroll,
         fn member ->
-          renewals? = action == :manage and Blocks.enabled?(org, :passes_and_gift_cards)
+          renewals? = action == :network_reports and Blocks.enabled?(org, :passes_and_gift_cards)
           filters = Map.put(filters, :show_renewals, renewals?)
 
           with :ok <- CRM.staff_manager(member),
+               :ok <- detail_access(action, member, filters[:detail]),
                {:ok, days} <- Reports.validate_period(start, stop),
                {:ok, branches} <- branches(member, scope) do
             report(member, branches, days, filters)
@@ -30,6 +31,15 @@ defmodule Ritmica.Reports.Analytics do
       )
     end)
   end
+
+  # Drill-downs can expose a customer list or visit rows, unlike aggregate totals.
+  defp detail_access(:network_reports, member, detail)
+       when detail in [:audience, :visits, :cancelled, :revenue] do
+    action = if detail == :audience, do: :network_customers, else: :network_records
+    if Ritmica.Permissions.available?(member, action), do: :ok, else: {:error, :forbidden}
+  end
+
+  defp detail_access(_, _, _), do: :ok
 
   @doc false
   def snapshot(fun) do

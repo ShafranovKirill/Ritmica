@@ -8,21 +8,21 @@
           <RitmicaWeb.OrderGrip.grip :if={!network} data-category-grip
             label={gettext("Переместить категорию %{name}", name: category.name)} />
           <div class="category-summary">
-            <strong>{category.name}</strong>
+            <strong>{category.name} <RitmicaWeb.SharedItem.badge :if={category.unified} /></strong>
             <span :if={network && length(@data.branches) > 1} class="work-hint">
               {if category.branch_ids == [], do: gettext("Все филиалы"), else: @data.branches |> Enum.filter(&(&1.id in category.branch_ids)) |> Enum.map_join(", ", & &1.name)}
             </span>
-            <span :if={!network && !category.owner_branch_id} class="work-hint">{gettext("Из сети")}</span>
+            <span :if={!network && !category.owner_branch_id && !category.unified} class="work-hint">{gettext("Из сети")}</span>
           </div>
         </div>
         <div class="admin-actions">
-          <.visibility :if={!network && !category.owner_branch_id} item={category} kind="category" />
-          <.link :if={!network && !category.owner_branch_id && Ritmica.Permissions.available?(@data.org, :network_catalog)}
+          <RitmicaWeb.SharedItem.visibility :if={!network && !category.owner_branch_id} item={category} kind="category" />
+          <.link :if={!network && !category.owner_branch_id && !category.unified && Ritmica.Permissions.available?(@data.org, :network_catalog)}
             navigate={NetworkWorkspace.path(@data.org.id, "services/categories", @data.branch.id, %{"edit_category" => category.id})} class="work-button work-outline">{gettext("Изменить в сети")}</.link>
-          <.link :if={network || category.owner_branch_id} id={"edit-category-#{category.id}"} class="work-button work-outline" aria-haspopup="dialog"
+          <.link :if={editable?(category,@data)} id={"edit-category-#{category.id}"} class="work-button work-outline" aria-haspopup="dialog"
             aria-label={gettext("Изменить категорию %{name}", name: category.name)}
             patch={StudioLive.dialog_path(@data, @params, "edit_category", category.id)}>{gettext("Изменить")}</.link>
-          <.link :if={network || category.owner_branch_id} id={"delete-category-#{category.id}"} class="work-button work-outline"
+          <.link :if={editable?(category,@data)} id={"delete-category-#{category.id}"} class="work-button work-outline"
             aria-haspopup="dialog" aria-label={gettext("Удалить категорию %{name}", name: category.name)}
             patch={StudioLive.dialog_path(@data, @params, "delete_category", category.id)}>{gettext("Удалить")}</.link>
         </div>
@@ -47,9 +47,11 @@
     trigger={if category, do: "edit-category-#{category.id}", else: "add_category-trigger"}
     close_path={StudioLive.dialog_path(@data, @params)}>
     <.editor :let={{values, errors}} id={"editor-category-#{if category, do: category.id, else: "new"}"}
-      context={@context} undo_kind={:category} undo_id={category && category.id} save={&save_category(@context.actor, &2.id, category, &1, @data)}
+      context={@context} undo_kind={if network,do: :category} undo_id={category && category.id} save={&save_category(@context.actor, &2.id, category, &1, @data)}
       validate={&Category.changeset(category || %Category{}, &1)} revision={category && Repo.revision(category)}>
       <div class="category-editor">
+        <RitmicaWeb.SharedItem.scope :if={!network && Ritmica.Permissions.available?(@data.org,:network_catalog)}
+           checked={Map.get(values,"shared",to_string(!!(category && category.unified)))=="true"} existing={!!(category && category.unified)} />
         <.field name="name" label={gettext("Название категории")} value={value(values, category, "name")}
           required maxlength="160" error={errors["name"]} />
         <.field name="format" id={"category-format-#{if category, do: category.id, else: "new"}"} type="select"

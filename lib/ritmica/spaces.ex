@@ -17,24 +17,30 @@ defmodule Ritmica.Spaces do
   end
 
   def list_spaces(actor, org, branch, opts \\ []) do
-    OrganizationStorage.for_account(actor, org, :member, fn context, member ->
-      prefix = OrganizationStorage.prefix(context)
+    OrganizationStorage.for_account(
+      actor,
+      org,
+      if(opts[:include_archived], do: :branch_settings, else: :member),
+      fn context, member ->
+        prefix = OrganizationStorage.prefix(context)
 
-      actions =
-        if opts[:include_archived],
-          do: [:edit_branch],
-          else: [:edit_branch, :schedule, :book, :journal]
+        actions =
+          if opts[:include_archived],
+            do: [:branch_settings],
+            else: [:edit_branch, :schedule, :book, :journal]
 
-      with true <- Enum.any?(actions, &match?({:ok, _}, Access.authorize(actor, org, &1, prefix))),
-           {:ok, _} <- Access.branch(member, branch, prefix: prefix) do
-        Repo.with_organization(context, fn ->
-          {:ok, settings(org, branch, include_archived: opts[:include_archived])}
-        end)
-      else
-        false -> {:error, :forbidden}
-        error -> error
+        with true <-
+               Enum.any?(actions, &match?({:ok, _}, Access.authorize(actor, org, &1, prefix))),
+             {:ok, _} <- Access.branch(member, branch, prefix: prefix) do
+          Repo.with_organization(context, fn ->
+            {:ok, settings(org, branch, include_archived: opts[:include_archived])}
+          end)
+        else
+          false -> {:error, :forbidden}
+          error -> error
+        end
       end
-    end)
+    )
   end
 
   @doc false

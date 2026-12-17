@@ -17,7 +17,7 @@ defmodule Ritmica.Reports do
   end
 
   def network(actor, org, %Date{} = start, %Date{} = stop, branch_ids \\ :all) do
-    Access.run_in_block(actor, org, :manage, :reports_and_payroll, fn member ->
+    Access.run_in_block(actor, org, :network_reports, :reports_and_payroll, fn member ->
       with {:ok, days} <- validate_period(start, stop),
            {:ok, selected} <-
              select_branches(
@@ -32,7 +32,7 @@ defmodule Ritmica.Reports do
 
   def today(actor, org, now \\ DateTime.utc_now()) do
     Ritmica.Reports.Analytics.snapshot(fn ->
-      Access.run_in_block(actor, org, :manage, :reports_and_payroll, fn member ->
+      Access.run_in_block(actor, org, :network_reports, :reports_and_payroll, fn member ->
         branches =
           for branch <-
                 Repo.all(Ritmica.Scheduling.Scope.with_schedule_mode(Access.branches(member))) do

@@ -53,7 +53,7 @@ defmodule Ritmica.Customers do
            {:ok, customer} <- scoped_customer(membership, customer_id, opts),
            fields =
              if(Access.contacts?(membership),
-               do: [:name, :phone, :performer_id],
+               do: [:name, :phone, :performer_id, :contact_email],
                else: [:name, :performer_id]
              ),
            changeset = Customer.changeset(customer, attrs, fields),
@@ -99,7 +99,7 @@ defmodule Ritmica.Customers do
   end
 
   defp allow_contact_change(member, attrs) do
-    if Map.has_key?(attrs, "phone") or Map.has_key?(attrs, :phone),
+    if Enum.any?([:phone, "phone", :contact_email, "contact_email"], &Map.has_key?(attrs, &1)),
       do: can_view_contacts(member),
       else: :ok
   end
@@ -111,6 +111,115 @@ defmodule Ritmica.Customers do
     end)
   end
 
+  # A candidate deliberately carries no source branch, CRM fields or other contacts.
+  def candidates(actor, org, branch, contact) do
+    Access.run(actor, org, :customers, fn member ->
+      with :ok <- staff_manager(member),
+           :ok <- can_view_contacts(member),
+           {:ok, _} <- Access.branch(member, branch),
+           {:ok, query} <- exact_contact(org, contact) do
+        local =
+          from(c in Customer,
+            where: c.organization_id == ^org and c.branch_id == ^branch,
+            select: c.person_id
+          )
+
+        {:ok,
+         Repo.all(
+           from(c in query,
+             where: c.person_id not in subquery(local),
+             order_by: c.id,
+             limit: 15,
+             select: %{id: c.id, name: c.name, phone: nil, contact_email: nil}
+           )
+         )
+         |> Enum.map(&Map.put(&1, :candidate, contact))}
+      end
+    end)
+  end
+
+  defp exact_contact(org, {:phone, phone}) do
+    with {:ok, normalized} <- Phone.normalize(phone) do
+      {:ok,
+       from(c in Customer,
+         where: c.organization_id == ^org and c.id == c.person_id and c.phone == ^normalized
+       )}
+    end
+  end
+
+  defp exact_contact(org, {:email, email}) when is_binary(email) and byte_size(email) in 3..254 do
+    {:ok,
+     from(c in Customer,
+       where:
+         c.organization_id == ^org and c.id == c.person_id and
+           fragment("lower(?) = lower(?)", c.contact_email, ^email)
+     )}
+  end
+
+  defp exact_contact(_, _), do: {:error, :invalid_filters}
+
+  # Called with server-side picker state. The enclosing operation owns the commit.
+  def with_selection(actor, org, branch, %{candidate: contact, id: id, name: name}, fun) do
+    Access.run_locked(actor, org, :create_customer, "FOR SHARE", fn member ->
+      with :ok <- staff_manager(member),
+           :ok <- can_view_contacts(member),
+           {:ok, _} <- Access.branch(member, branch),
+           {:ok, query} <- exact_contact(org, contact),
+           {:ok, source} <-
+             Access.found(
+               Repo.one(
+                 from(c in query,
+                   where: c.id == ^id and c.name == ^name,
+                   lock: "FOR NO KEY UPDATE"
+                 )
+               )
+             ),
+           {:ok, local} <- local_link(source, branch) do
+        fun.(local.id)
+      end
+    end)
+  end
+
+  def with_selection(_, _, _, %{id: id}, fun), do: fun.(id)
+
+  @doc false
+  def local_link(%Customer{branch_id: branch} = customer, branch), do: {:ok, customer}
+
+  def local_link(%Customer{organization_id: org, person_id: person}, branch) do
+    root = lock_contact(org, person)
+
+    case Repo.get_by(Customer, organization_id: org, person_id: person, branch_id: branch) do
+      nil ->
+        %Customer{
+          organization_id: org,
+          branch_id: branch,
+          person_id: person,
+          name: root.name,
+          phone: root.phone,
+          phone_source: root.phone_source,
+          contact_email: root.contact_email
+        }
+        |> Repo.insert()
+
+      customer ->
+        {:ok, customer}
+    end
+  end
+
+  def person_ids(org, id) do
+    from(c in Customer,
+      join: source in Customer,
+      on: source.organization_id == c.organization_id and source.person_id == c.person_id,
+      where: source.id == ^id and source.organization_id == ^org,
+      select: c.id
+    )
+  end
+
+  def same_person?(_, id, id), do: true
+
+  def same_person?(org, id, other),
+    do: Repo.exists?(from(c in person_ids(org, id), where: c.id == ^other))
+
   def search_phone(actor, organization_id, phone) do
     with_storage(actor, organization_id, :customers, fn opts, membership ->
       with :ok <- can_view_contacts(membership),
@@ -119,6 +228,7 @@ defmodule Ritmica.Customers do
           Repo.all(
             from(customer in scoped_customers(membership),
               where: customer.phone == ^phone,
+              distinct: customer.person_id,
               order_by: customer.id
             ),
             opts
@@ -299,6 +409,7 @@ defmodule Ritmica.Customers do
           changes =
             customer
             |> Customer.changeset(attrs, [:name, :phone])
+            |> validate_required([:phone])
             |> put_change(:phone_source, source)
 
           with {:ok, customer} <- Repo.update(changes),
@@ -441,7 +552,12 @@ defmodule Ritmica.Customers do
   end
 
   defp insert_customer(actor, customer, attrs, fields, opts \\ []) do
-    with {:ok, customer} <- customer |> Customer.changeset(attrs, fields) |> Repo.insert(opts),
+    changeset = Customer.changeset(customer, attrs, fields)
+
+    changeset =
+      if customer.account_id, do: validate_required(changeset, [:phone]), else: changeset
+
+    with {:ok, customer} <- Repo.insert(changeset, opts),
          {:ok, _} <-
            Audit.record(
              actor,

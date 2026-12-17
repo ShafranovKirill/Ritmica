@@ -108,10 +108,10 @@ defmodule Ritmica.NetworkWorkspaceTest do
 
     assert has_element?(branch, ~s([data-workspace-panel="branches"] h2), a.org.name)
     assert has_element?(branch, ~s(button[data-workspace-show="organizations"]), "Сменить")
-    settings = NetworkWorkspace.path(a_id, :settings, second.id)
+    settings = StudioLive.path(a_id, :settings_index, second.id)
 
     settings_entry =
-      element(branch, "#work-branch-menu a[href='#{overview}']", "Настройки организации")
+      element(branch, "#work-sidebar-nav a[href='#{overview}']", "Сводная аналитика")
 
     refute has_element?(branch, "#work-branch-menu a[href='#{settings}']")
 
@@ -152,7 +152,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert has_element?(report, "#report-network tbody tr", a.branch.name)
     assert has_element?(report, "#report-network tbody tr", second.name)
     assert has_element?(report, "#today-metrics", "Нет данных")
-    refute has_element?(report, "ritmica-calendar")
+    assert has_element?(report, "ritmica-calendar")
 
     foreign_filter =
       NetworkWorkspace.path(a_id, :overview, second.id, %{"branches" => [b.branch.id]})
@@ -174,11 +174,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert {:ok, picker, _} = live(conn, directory)
     refute has_element?(picker, "#report-results")
 
-    assert has_element?(
-             picker,
-             "#work-branch-menu a[href='#{directory}']",
-             "Настройки организации"
-           )
+    refute has_element?(picker, "#work-branch-menu a", "Настройки организации")
 
     refute has_element?(picker, "#work-sidebar-nav a", "Сводка")
     refute has_element?(picker, "#work-sidebar-nav summary", "Лояльность")
@@ -290,27 +286,29 @@ defmodule Ritmica.NetworkWorkspaceTest do
     {:ok, settings, _} = live(conn, settings_path)
     sidebar = "#work-sidebar-nav"
 
-    for {label, index} <-
-          Enum.with_index(
-            ~w(Аналитика Команда Услуги Продвижение Лояльность Настройки),
-            1
-          ) do
-      assert has_element?(
-               settings,
-               "#{sidebar} > .work-nav-group:nth-child(#{index}) .work-nav-label",
-               label
-             )
-    end
+    assert has_element?(
+             settings,
+             "#{sidebar} > .work-nav-group:nth-last-child(2) .work-nav-label",
+             "Организация"
+           )
 
-    refute has_element?(settings, "#{sidebar} > .work-nav-group:nth-child(7)")
+    assert has_element?(
+             settings,
+             "#{sidebar} > .work-nav-group:last-child .work-nav-label",
+             "Настройки"
+           )
+
+    refute has_element?(settings, sidebar, "Расчёт зарплат")
+    refute has_element?(settings, "#branch-settings-tabs")
+    assert has_element?(settings, "main .studio-settings-card", "Команда")
+    assert has_element?(settings, "main .studio-settings-card", "История изменений")
+    refute has_element?(settings, "#{sidebar} a", "Общие услуги")
+    refute has_element?(settings, "#{sidebar} a", "Общие акции")
 
     for {group, labels} <- [
-          {"Аналитика", ["Сводка", "Организация", "Сотрудники", "Клиенты", "Реестр записей"]},
-          {"Команда", ["Сотрудники", "Роли"]},
-          {"Услуги", ["Настройки услуг", "Категории"]},
+          {"Организация", ["Сводная аналитика", "Клиенты", "Реестр записей"]},
           {"Продвижение",
-           ["Онлайн-запись", "Сайт", "Приложение", "Источники и расходы", "Конверсии"]},
-          {"Лояльность", ["Сертификаты", "Абонементы", "Акции"]}
+           ["Онлайн-запись", "Сайт", "Приложение", "Источники и расходы", "Конверсии"]}
         ],
         {label, index} <- Enum.with_index(labels, 1) do
       assert has_element?(
@@ -323,11 +321,11 @@ defmodule Ritmica.NetworkWorkspaceTest do
     for {path, label} <- [
           {profile_path, "Профиль организации"},
           {branches_path, "Филиалы"},
-          {connections_path, "Подключения"}
+          {connections_path, "Рекламные подключения"}
         ] do
       assert has_element?(
                settings,
-               ~s(main .network-settings-grid a.work-button.work-outline[href="#{path}"]),
+               ~s(main .studio-settings-grid a[href="#{path}"]),
                label
              )
 
@@ -336,14 +334,14 @@ defmodule Ritmica.NetworkWorkspaceTest do
 
       assert has_element?(
                detail,
-               ~s(#{sidebar} a[aria-current=page][href="#{settings_path}"]),
+               ~s(#{sidebar} a[aria-current=page][href="#{StudioLive.path(org, :settings_index, branch)}"]),
                "Настройки"
              )
     end
 
     assert {:ok, _} = Organizations.set_blocks(operator.id, org, [])
     {:ok, records, _} = live(conn, records_path)
-    analytics = ~s(#{sidebar} [aria-label="Аналитика"] .work-nav-children)
+    analytics = ~s(#{sidebar} [aria-label="Организация"] .work-nav-children)
     customers_path = NetworkWorkspace.path(org, :customers, branch)
 
     assert has_element?(
@@ -363,7 +361,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert has_element?(customers, analytics <> " > a:first-child[aria-current=page]", "Клиенты")
 
     {:ok, disabled, _} = live(conn, settings_path)
-    refute has_element?(disabled, "main .network-settings-grid a", "Подключения")
+    refute has_element?(disabled, "main .studio-settings-grid a", "Рекламные подключения")
   end
 
   test "organization navigation preserves settings rules for masters and admins" do
@@ -376,15 +374,15 @@ defmodule Ritmica.NetworkWorkspaceTest do
 
     assert has_element?(
              settings,
-             "main .network-settings-grid .work-button",
+             "main .studio-settings-grid a",
              "Профиль организации"
            )
 
-    refute has_element?(settings, "main .network-settings-grid .work-button", "Филиалы")
+    refute has_element?(settings, "main .studio-settings-grid a", "Филиалы")
 
     assert has_element?(
              settings,
-             ~s(#work-sidebar-nav [aria-label="Команда"] .work-nav-children a:only-child),
+             "main .studio-settings-card a:only-of-type",
              "Сотрудники"
            )
 
@@ -414,7 +412,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert has_element?(
              catalog,
              ~s(#{sidebar} [aria-label="Услуги"] a[aria-current=page]),
-             "Настройки услуг"
+             "Общие услуги"
            )
 
     assert has_element?(
@@ -424,13 +422,14 @@ defmodule Ritmica.NetworkWorkspaceTest do
            )
 
     refute has_element?(catalog, ~s(#{sidebar} [aria-label="Команда"]))
-    refute has_element?(catalog, ~s(#{sidebar} [aria-label="Аналитика"]))
-    refute has_element?(catalog, ~s(#{sidebar} [aria-label="Настройки"]))
+    refute has_element?(catalog, ~s(#{sidebar} [aria-label="Организация"]))
+    assert has_element?(catalog, ~s(#{sidebar} [aria-label="Настройки"]))
 
-    {:ok, denied, _} =
+    {:ok, policy_settings, _} =
       live(conn, NetworkWorkspace.path(studio.org.id, :settings, studio.branch.id))
 
-    refute has_element?(denied, "main .network-settings-grid")
+    assert has_element?(policy_settings, "main .studio-settings-grid a", "Роли и права доступа")
+    refute has_element?(policy_settings, "main .studio-settings-grid a", "Филиалы")
   end
 
   test "a branch administrator cannot enter or write to the network after following a direct link" do

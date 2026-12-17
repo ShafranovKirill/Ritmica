@@ -9,7 +9,7 @@ defmodule Ritmica.Reports.Staff do
 
   def read(actor, org, branch_ids, start, stop, performer_id) do
     Analytics.snapshot(fn ->
-      Access.run_in_block(actor, org, :manage, :reports_and_payroll, fn member ->
+      Access.run_in_block(actor, org, :network_reports, :reports_and_payroll, fn member ->
         with {:ok, days} <- Reports.validate_period(start, stop),
              {:ok, branches} <-
                Reports.select_branches(Repo.all(Access.branches(member)), branch_ids),

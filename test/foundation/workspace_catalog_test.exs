@@ -118,7 +118,7 @@ defmodule Ritmica.WorkspaceCatalogTest do
 
     assert {:ok, _, second_html} = live(conn, StudioLive.path(org, "services", second.id))
     assert second_html =~ "Общий пилатес"
-    assert second_html =~ "Показывать в филиале"
+    assert second_html =~ "Отключить в этом филиале"
     assert Repo.reload!(b_offer) == b_offer
 
     {:ok, [a_id]} =
