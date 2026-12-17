@@ -27,3 +27,4 @@ ritmica-*.tar
 
 # Local snapshots and console logs from Playwright MCP.
 /.playwright-mcp/
+/test/browser/node_modules/

@@ -23,7 +23,7 @@
 
 [WorkplaceLive](../../lib/ritmica_web/live/journal/workplace_live.ex) обрабатывает patch и подписку. [JournalFilters](../../lib/ritmica_web/live/journal/journal_filters.ex) нормализует день, сотрудников, статус, масштаб и цвет и строит контекст возврата. [JournalDay](../../lib/ritmica_web/live/journal/journal_day.ex) загружает филиал в контексте выбранного дня, строки, пространства, резервы, окна и группы. Карточка отдельно читает Visit и историю по вкладке. Пять входов в редакторы календаря объединены в open_calendar_editor. JournalPaths и ScheduleDrawer остаются общими владельцами адресов. SpaceCalendar использует Repo.with_organization внутри проверки доступа к филиалу.
 
-[foundation/journal_live](../../test/foundation/journal_live_test.exs) проверяет переключение филиала, комментарий из другой вкладки, сохранение даты и повтор. [module_contracts](../../test/foundation/module_contracts_test.exs) сравнивает обе ссылки с исходными датой, сотрудниками, пространствами, цветом, услугой, статусом и масштабом. Проверка закрытия с клавиатуры ниже.
+[scheduling/journal_live](../../test/scheduling/journal_live_test.exs) проверяет переключение филиала, комментарий из другой вкладки, сохранение даты и повтор. [module_contracts](../../test/foundation/module_contracts_test.exs) сравнивает обе ссылки с исходными датой, сотрудниками, пространствами, цветом, услугой, статусом и масштабом. Проверка закрытия с клавиатуры ниже.
 
 ### 7.2. Окна и перенос
 
@@ -39,7 +39,7 @@ JournalWindows хранит выбранные интервалы. Windows.previ
 
 Groups.session → [Journal.session_participants](../../lib/ritmica/scheduling/journal.ex) со scoped_bookings, выборкой видимых клиентов и групповым чтением оплат. SessionCard хранит выбор и модальные состояния. [ParticipantBooking](../../lib/ritmica_web/live/groups/participant_booking.ex) проверяет доступность и выполняет запись выбранного клиента в in_groups. [RollCall](../../lib/ritmica_web/live/groups/roll_call.ex) вызывает Visit и AttendanceSheet, обрабатывает результат с refresh. ParticipantStatus используется также JournalBooking. История осталась в общей History. Отмена участия и создание клиента с записью остались отдельными командами карточки. Изменений публикации доменных событий нет.
 
-Проверены группы, повтор победителя гонки за последнее место, отмена, ведомость и возврат из карточки клиента. [architecture_performance](../../test/foundation/architecture_performance_test.exs) сравнивает частоты запросов по таблицам для одного и нескольких участников и отсутствие чтения аудита при открытии. Обычный режим с фикстурой 100, без повторения длительных замеров этапа 1.
+Проверены группы, повтор победителя гонки за последнее место, отмена, ведомость и возврат из карточки клиента. [architecture_performance](../../test/workplace/architecture_performance_test.exs) сравнивает частоты запросов по таблицам для одного и нескольких участников и отсутствие чтения аудита при открытии. Обычный режим с фикстурой 100, без повторения длительных замеров этапа 1.
 
 ### 7.5. Каталог
 

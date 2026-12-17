@@ -128,7 +128,7 @@
 
 ### Этап 2 · контроль после изменения
 
-[Карта чтения](02-report.md) · [SQL и ID](../../test/foundation/architecture_performance_test.exs) · [Стык источников](../../test/foundation/operations_workplace_test.exs) · [Границы](../../test/foundation/pagination_test.exs). Сравнивается объём строк, а не время выполнения. Значения LIMIT ниже обозначают верхнюю границу. Для двух историй числа прочитанных строк проверены телеметрией QueryProbe внутри теста.
+[Карта чтения](02-report.md) · [SQL и ID](../../test/workplace/architecture_performance_test.exs) · [Стык источников](../../test/growth/operations_workplace_test.exs) · [Границы](../../test/foundation/pagination_test.exs). Сравнивается объём строк, а не время выполнения. Значения LIMIT ниже обозначают верхнюю границу. Для двух историй числа прочитанных строк проверены телеметрией QueryProbe внутри теста.
 
 | Сценарий | Исходное чтение | Итоговая выборка и проверка |
 | --- | --- | --- |

@@ -1,14 +1,7 @@
 Mix.start()
 Mix.env(:test)
 
-groups = [
-  {"foundation", "test/foundation/"},
-  {"catalog", "test/catalog/"},
-  {"scheduling", "test/scheduling/"},
-  {"channels", "test/channels/"},
-  {"payments", "test/payments/"},
-  {"growth", "test/growth/"}
-]
+Code.require_file("../test/support/ci_groups.ex", __DIR__)
 
 files =
   Mix.Project.in_project(:ritmica, ".", fn _ ->
@@ -20,24 +13,18 @@ files =
     )
   end)
 
-assigned =
-  Enum.group_by(files, fn file ->
-    case Enum.filter(groups, fn {_, directory} -> String.starts_with?(file, directory) end) do
-      [{group, _}] -> group
-      _ -> Mix.raise("Test must belong to exactly one CI group: #{file}")
-    end
-  end)
+assigned = Ritmica.CIGroups.assign!(files)
 
 case System.argv() do
   ["matrix"] ->
     matrix =
-      for {group, _} <- groups, Map.has_key?(assigned, group), do: %{group: group}
+      for {group, paths} <- Enum.sort(assigned), do: %{group: group, files: length(paths)}
 
     IO.puts(:json.encode(%{include: matrix}))
 
   ["files", group] ->
     case Map.fetch(assigned, group) do
-      {:ok, group_files} -> group_files |> Enum.sort() |> Enum.each(&IO.puts/1)
+      {:ok, group_files} -> Enum.each(group_files, &IO.puts/1)
       :error -> Mix.raise("Unknown or empty test group: #{group}")
     end
 

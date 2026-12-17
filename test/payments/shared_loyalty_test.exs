@@ -113,6 +113,12 @@ defmodule Ritmica.SharedLoyaltyTest do
       path = FinanceLive.path(o, :types, a, %{"kind" => kind})
       {:ok, v, _} = live(conn, path)
       v |> element("#finance-open-type") |> render_click()
+
+      assert has_element?(
+               v,
+               ~s(#finance-type-form input[name="values[service]"][value=""][checked])
+             )
+
       fields = if kind == "pass", do: %{visits: "4"}, else: %{nominal: "2000"}
 
       v

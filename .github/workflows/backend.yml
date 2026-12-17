@@ -26,7 +26,6 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.groups.outputs.matrix }}
-      has_tests: ${{ steps.groups.outputs.has_tests }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check release PR source
@@ -44,7 +43,6 @@ jobs:
         run: |
           matrix="$(elixir scripts/test_groups.exs matrix)"
           printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
-          jq -r '"has_tests=\(.include | length > 0)"' <<< "$matrix" >> "$GITHUB_OUTPUT"
 
   quality:
     name: Format and compile
@@ -60,11 +58,18 @@ jobs:
       - run: mix deps.get --check-locked
       - run: mix format --check-formatted
       - run: mix compile --warnings-as-errors
+      - name: Check browser scripts
+        run: |
+          node --check test/browser/workplace.mjs
+          for file in priv/static/*.js priv/static/workplace/*.js; do
+            echo "$file"
+            node --input-type=module --check < "$file"
+          done
 
   test:
     name: Tests (${{ matrix.group }})
     needs: plan
-    if: needs.plan.outputs.has_tests == 'true'
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
@@ -93,16 +98,16 @@ jobs:
       - run: mix deps.get --check-locked
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick
       - run: mix ecto.create && mix run --no-start -e "Ritmica.Release.migrate()"
+      - name: Install browser test dependencies
+        if: matrix.group == 'browser'
+        run: |
+          google-chrome --version
+          npm ci --prefix test/browser --ignore-scripts --no-audit --no-fund
       - name: Run assigned tests
         env:
           TEST_GROUP: ${{ matrix.group }}
-        run: |
-          files="$(elixir scripts/test_groups.exs files "$TEST_GROUP")"
-          mapfile -t paths <<< "$files"
-          printf 'Group: %s\nmix test' "$TEST_GROUP"
-          printf ' %q' "${paths[@]}"
-          printf '\n'
-          mix test "${paths[@]}"
+          FILE_COUNT: ${{ matrix.files }}
+        run: ./scripts/test_group.sh "$TEST_GROUP" "$FILE_COUNT"
 
   image:
     name: Build release image
@@ -130,19 +135,15 @@ jobs:
       PLAN: ${{ needs.plan.result }}
       QUALITY: ${{ needs.quality.result }}
       TESTS: ${{ needs.test.result }}
-      HAS_TESTS: ${{ needs.plan.outputs.has_tests }}
       IMAGE_BUILD: ${{ needs.image.result }}
     steps:
-      - name: Require all applicable checks
+      - name: Require all checks
         run: |
           printf 'Plan=%s Format/compile=%s Tests=%s Image=%s\n' "$PLAN" "$QUALITY" "$TESTS" "$IMAGE_BUILD"
           test "$PLAN" = success
           test "$QUALITY" = success
           test "$IMAGE_BUILD" = success
-          case "$HAS_TESTS:$TESTS" in
-            true:success | false:skipped) ;;
-            *) exit 1 ;;
-          esac
+          test "$TESTS" = success
 
   publish:
     name: Publish SHA image

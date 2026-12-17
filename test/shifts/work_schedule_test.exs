@@ -21,23 +21,7 @@ defmodule Ritmica.WorkScheduleTest do
 
   @endpoint RitmicaWeb.Endpoint
 
-  defmodule Adapter do
-    def deliver(envelope) do
-      send(self(), {:work_mail, envelope})
-      {:accepted, "schedule-test"}
-    end
-  end
-
-  setup do
-    previous = Application.get_env(:ritmica, :mail_adapter)
-    Application.put_env(:ritmica, :mail_adapter, Adapter)
-
-    on_exit(fn ->
-      if previous,
-        do: Application.put_env(:ritmica, :mail_adapter, previous),
-        else: Application.delete_env(:ritmica, :mail_adapter)
-    end)
-  end
+  setup do: Ritmica.WorkplaceFixtures.capture_workplace_mail()
 
   test "a shift submitted from an open editor is rejected after write access is revoked" do
     s = provisioned_studio("schedule-revoked")

@@ -1,5 +1,5 @@
---- a/test/foundation/finance_workplace_test.exs
-+++ b/test/foundation/finance_workplace_test.exs
+--- a/test/payments/finance_workplace_test.exs
++++ b/test/payments/finance_workplace_test.exs
 @@ -197,6 +197,39 @@
             |> form("#finance-receipt", values: %{number: "external-receipt-1"})
             |> render_submit() =~ "external-receipt-1"
@@ -40,8 +40,8 @@
      other = studio("stage-seven-other-organization")
      assert {:ok, _} = Organizations.set_blocks(other.operator.id, other.org.id, [:payments])
  
---- a/test/foundation/reports_payroll_workplace_test.exs
-+++ b/test/foundation/reports_payroll_workplace_test.exs
+--- a/test/payments/reports_payroll_workplace_test.exs
++++ b/test/payments/reports_payroll_workplace_test.exs
 @@ -21,7 +21,7 @@
      period = %{"starts_on" => day, "ends_on" => day}
  

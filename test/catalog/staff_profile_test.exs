@@ -8,23 +8,7 @@ defmodule Ritmica.StaffProfileTest do
   alias Ritmica.{Catalog, Mail, Workplace}
 
   @endpoint RitmicaWeb.Endpoint
-  defmodule Adapter do
-    def deliver(envelope) do
-      send(self(), {:work_mail, envelope})
-      {:accepted, "staff-profile-test"}
-    end
-  end
-
-  setup do
-    previous = Application.get_env(:ritmica, :mail_adapter)
-    Application.put_env(:ritmica, :mail_adapter, Adapter)
-
-    on_exit(fn ->
-      if previous,
-        do: Application.put_env(:ritmica, :mail_adapter, previous),
-        else: Application.delete_env(:ritmica, :mail_adapter)
-    end)
-  end
+  setup do: Ritmica.WorkplaceFixtures.capture_workplace_mail()
 
   test "owner can browse information, assigned services, bookings and schedule" do
     studio = studio("staff-profile")

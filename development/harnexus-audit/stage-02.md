@@ -27,9 +27,9 @@
 
 ```bash
 rtk mix test test/foundation/{workplace_access,master_pro_workplace,work_schedule,operator_business_profile}_test.exs test/scheduling/master_pro_test.exs
-rtk mix test test/foundation/{staff_profile,workspace_catalog}_test.exs test/foundation/studio_workplace_test.exs:1059
+rtk mix test test/foundation/{staff_profile,workspace_catalog}_test.exs test/catalog/studio_workplace_test.exs:1059
 ```
 
-36 + 10 тестов успешно, 0 сбоев, во второй команде 31 исключён. В том числе [продолжение, приглашение и выдача доступа](../../test/foundation/workplace_access_test.exs#L758), [роли](../../test/foundation/staff_profile_test.exs#L195), [фото и цены](../../test/foundation/workspace_catalog_test.exs#L18), [связь услуги и смены](../../test/foundation/studio_workplace_test.exs#L1059), [смены и ручные окна](../../test/scheduling/master_pro_test.exs#L58).
+36 + 10 тестов успешно, 0 сбоев, во второй команде 31 исключён. В том числе [продолжение, приглашение и выдача доступа](../../test/workplace/workplace_access_test.exs#L758), [роли](../../test/catalog/staff_profile_test.exs#L195), [фото и цены](../../test/workplace/workspace_catalog_test.exs#L18), [связь услуги и смены](../../test/catalog/studio_workplace_test.exs#L1059), [смены и ручные окна](../../test/scheduling/master_pro_test.exs#L58).
 
 Итог частичный. Восьми основным сценариям соответствуют проверки в браузере и/или тесты. A03b заблокирован в браузере, для него требуется локальная ссылка. A01b остаётся на этапе 11. Команда продолжения — «Выполни только этап 03 аудита Ritmica по development/harnexus-audit/README.md».

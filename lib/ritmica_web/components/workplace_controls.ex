@@ -76,9 +76,10 @@ defmodule RitmicaWeb.WorkplaceControls do
     include: ~w(name value checked required min max step disabled placeholder autocomplete)
   )
 
+  # SaladUI replaces "" with default-value. Without value="", a radio submits "on".
   def input(assigns) do
     ~H"""
-    <SaladUI.Input.input type={@type} class={if @type in ["radio", "checkbox"], do: "w-4 h-4 p-0 shrink-0"} {@rest} />
+    <SaladUI.Input.input type={@type} default-value={@rest[:value]} class={if @type in ["radio", "checkbox"], do: "w-4 h-4 p-0 shrink-0"} {@rest} />
     """
   end
 

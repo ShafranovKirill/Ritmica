@@ -161,9 +161,9 @@
 
 - **Этап 07 · T01, J01 · расхождение документации подтверждено · P3.**
 - **Воспроизведение.** Сопоставить строки [комментария и переноса](../code-decomposition-contracts.md#L9) с адресатами событий в журнале. Документ относит ключ, ожидаемую ревизию, предварительный перенос и публикацию к WorkplaceLive.
-- **Доказательство.** ebbcdf7. [VisitComment](../../lib/ritmica_web/live/journal/visit_comment.ex#L34) хранит expected, key и draft. [JournalMove](../../lib/ritmica_web/live/journal/journal_move.ex#L11) владеет move, проверяет ключ и публикует событие. [Родитель](../../lib/ritmica_web/live/journal/workplace_live.ex#L573) принимает journal_moved и обновляет журнал. [Тест drag-and-drop](../../test/foundation/journal_live_test.exs#L852) адресует событие journal-move-editor.
+- **Доказательство.** ebbcdf7. [VisitComment](../../lib/ritmica_web/live/journal/visit_comment.ex#L34) хранит expected, key и draft. [JournalMove](../../lib/ritmica_web/live/journal/journal_move.ex#L11) владеет move, проверяет ключ и публикует событие. [Родитель](../../lib/ritmica_web/live/journal/workplace_live.ex#L573) принимает journal_moved и обновляет журнал. [Тест drag-and-drop](../../test/scheduling/journal_live_test.exs#L852) адресует событие journal-move-editor.
 - **Влияние.** Разработчик, проверяющий повторное подключение или сброс формы, будет искать состояние в другом месте. Отказ интерфейса этим не доказан.
-- **Предложение.** S, актуализировать три строки документа. Отдельно указать владельца URL, адресата события и сообщение после успеха. Критерий — из таблицы можно найти обработчики сохранения, отмены и повторного confirm-move. Сохранить проверки [комментария](../../test/foundation/journal_live_test.exs#L417) и переноса.
+- **Предложение.** S, актуализировать три строки документа. Отдельно указать владельца URL, адресата события и сообщение после успеха. Критерий — из таблицы можно найти обработчики сохранения, отмены и повторного confirm-move. Сохранить проверки [комментария](../../test/scheduling/journal_live_test.exs#L417) и переноса.
 
 ### HN-08-01 · Открытая карточка показывает «Ожидается» после отмены
 

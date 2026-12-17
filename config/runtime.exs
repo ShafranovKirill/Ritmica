@@ -93,3 +93,12 @@ else
     show_sensitive_data_on_connection_error: false,
     log: false
 end
+
+if config_env() == :test and System.get_env("RITMICA_BROWSER") == "1" do
+  config :ritmica, RitmicaWeb.Endpoint,
+    server: true,
+    http: [ip: {127, 0, 0, 1}, port: 4000],
+    url: [host: "localhost", port: 4000]
+
+  config :ritmica, :public_request_hosts, ["www.example.com", "localhost"]
+end

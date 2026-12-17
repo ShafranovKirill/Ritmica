@@ -1,0 +1,7 @@
+{
+  "name": "ritmica-browser-tests",
+  "private": true,
+  "devDependencies": {
+    "playwright-core": "1.62.1"
+  }
+}

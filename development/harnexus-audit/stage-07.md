@@ -19,7 +19,7 @@
 | Абонементы и сертификаты | BookingAllocation → [Passes.reserve/2](../../lib/ritmica/passes.ex#L185). Payments, Queries и Journal → [Certificates.credit/2](../../lib/ritmica/certificates.ex#L195) | Покрытие визита и остаток к оплате | [Частичный зачёт](../../test/payments/payments_test.exs#L847), [фильтр](../../test/scheduling/journal_payment_filter_test.exs#L64) |
 | Доставка и аналитика | Scheduling.Event → [Notifications.record/2](../../lib/ritmica/notifications.ex#L22), [Analytics.record/1](../../lib/ritmica/analytics.ex#L269) | Намерения доставки по правилам и аналитические события при наличии оснований | [Событие и журнал](../../test/channels/channels_test.exs#L363). Отправку аналитики не проверяли |
 | Финансовое чтение и отчёт | VisitFinance → [Payments.visit_finance/3](../../lib/ritmica/payments/queries.ex#L103). Ledger → [journal/4](../../lib/ritmica/payments/queries.ex#L235), [Registries.list/4](../../lib/ritmica/registries.ex#L32). [Reports.branch/5](../../lib/ritmica/reports.ex#L9) и [Finance.cash_journal/5](../../lib/ritmica/reports/finance.ex#L8) | Карточка, касса и выручка по разным датам | [Быстрый остаток](../../test/scheduling/journal_booking_test.exs#L79), [D04 и D07](stage-05.md#матрица-расчётов-d07d08) † |
-| Связанные задания | [DataExchange.import_file/5, process/2](../../lib/ritmica/data_exchange.ex#L29), [ShiftCancellations.confirm/5](../../lib/ritmica/shift_cancellations.ex#L63) → соответствующие worker | Проверка совместимости сохранённых аргументов из контракта | [XLSX](../../test/growth/reports_exchange_test.exs#L112), [снятие занятия](../../test/foundation/groups_workplace_test.exs#L195), HN-07-02 |
+| Связанные задания | [DataExchange.import_file/5, process/2](../../lib/ritmica/data_exchange.ex#L29), [ShiftCancellations.confirm/5](../../lib/ritmica/shift_cancellations.ex#L63) → соответствующие worker | Проверка совместимости сохранённых аргументов из контракта | [XLSX](../../test/growth/reports_exchange_test.exs#L112), [снятие занятия](../../test/scheduling/groups_workplace_test.exs#L195), HN-07-02 |
 
 ## 1. Расчёт окна
 
@@ -111,8 +111,8 @@ POST /form/bookings                         «Факт» → calendar-new
 ```bash
 source /tmp/hn-env.sh
 mix test --max-cases 1 test/scheduling/master_pro_test.exs:58 test/scheduling/journal_windows_test.exs:9 test/scheduling/bookings_test.exs:10 test/scheduling/booking_editor_test.exs:16 test/channels/channels_test.exs:363 test/payments/payments_test.exs:352:532:280
-mix test --max-cases 1 test/scheduling/journal_booking_test.exs:79 test/scheduling/journal_payment_filter_test.exs:64 test/foundation/organization_storage_test.exs:179 test/foundation/groups_workplace_test.exs:195 test/growth/reports_exchange_test.exs:112 test/payments/payments_test.exs:847 test/scheduling/master_pro_test.exs:189 test/scheduling/bookings_test.exs:109
-mix test --max-cases 1 test/foundation/journal_live_test.exs:417:492:852
+mix test --max-cases 1 test/scheduling/journal_booking_test.exs:79 test/scheduling/journal_payment_filter_test.exs:64 test/foundation/organization_storage_test.exs:179 test/scheduling/groups_workplace_test.exs:195 test/growth/reports_exchange_test.exs:112 test/payments/payments_test.exs:847 test/scheduling/master_pro_test.exs:189 test/scheduling/bookings_test.exs:109
+mix test --max-cases 1 test/scheduling/journal_live_test.exs:417:492:852
 mix test --max-cases 1 test/payments/payments_test.exs:621
 ```
 

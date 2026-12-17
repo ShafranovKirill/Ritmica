@@ -6,25 +6,12 @@ defmodule Ritmica.GrowthWorkplaceTest do
   import Ritmica.SchedulingFixtures
   import Ritmica.WorkplaceFixtures, only: [capture_workplace_mail: 0, staff_conn: 2]
 
-  alias Ritmica.WorkplaceFixtures.Adapter
-
   @endpoint RitmicaWeb.Endpoint
 
   setup do: capture_workplace_mail()
 
   defmodule GrowthDeliveryAdapter do
     def send(:sms, _), do: {:delivered, "workplace-test"}
-  end
-
-  setup do
-    previous = Application.get_env(:ritmica, :mail_adapter)
-    Application.put_env(:ritmica, :mail_adapter, Adapter)
-
-    on_exit(fn ->
-      if previous,
-        do: Application.put_env(:ritmica, :mail_adapter, previous),
-        else: Application.delete_env(:ritmica, :mail_adapter)
-    end)
   end
 
   test "category membership is shared with the client card, preserves stage and checks stale transfers" do
