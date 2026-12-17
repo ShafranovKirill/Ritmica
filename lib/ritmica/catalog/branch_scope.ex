@@ -31,10 +31,4 @@ defmodule Ritmica.Catalog.BranchScope do
   def targets(member, branch, _) when is_integer(branch) do
     with {:ok, _} <- Access.branch(member, branch), do: {:ok, [branch]}
   end
-
-  def form_ids(params) do
-    List.wrap(params["locations"])
-    |> Enum.reject(&(&1 == ""))
-    |> Enum.map(&RitmicaWeb.AdminFields.id/1)
-  end
 end

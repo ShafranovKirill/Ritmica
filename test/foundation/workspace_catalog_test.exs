@@ -354,8 +354,16 @@ defmodule Ritmica.WorkspaceCatalogTest do
     local = offer(%{s | service: local_service}, trainer, s.branch)
     assert {:ok, local_view, _} = live(conn, StudioLive.path(org, "services", branch))
     selector = "#editor-offering-#{local.id}"
+    assert has_element?(local_view, selector <> " [name=online_editor]")
     assert {:ok, _} = Organizations.set_blocks(s.operator.id, org, [])
-    assert render_submit(form(local_view, selector, %{"price" => "4000"})) =~ "Модуль отключён"
+    refute has_element?(local_view, selector <> " [name=online_editor]")
+
+    assert render_submit(element(local_view, selector), %{
+             "price" => "4000",
+             "online_editor" => "true",
+             "revision" => Repo.revision(local)
+           }) =~ "Модуль отключён"
+
     assert Repo.reload!(local) == local
 
     second_owner = account("Second owner")

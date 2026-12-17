@@ -3,7 +3,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
-  alias Ritmica.{Organizations, Permissions, Scheduling, Spaces, Workplace}
+  alias Ritmica.{Organizations, Permissions, Scheduling, Spaces}
   alias Ritmica.Scheduling.{Calendar, Window, Windows, WorkScheduleFacts}
   alias RitmicaWeb.{AdminFields, GroupsLive, JournalPaths, ScheduleDrawer, WorkScheduleActivities}
   import WorkScheduleActivities, only: [interval_label: 2]
@@ -126,9 +126,6 @@ defmodule RitmicaWeb.WorkScheduleLive do
   @impl true
   def handle_event("filter", params, socket) do
     cond do
-      not authorized?(socket) ->
-        {:noreply, redirect(socket, to: "/admin/sign-in")}
-
       is_nil(socket.assigns.data) ->
         {:noreply, socket}
 
@@ -151,7 +148,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
   end
 
   def handle_event("reset_schedule_filters", _, %{assigns: %{data: data}} = socket) do
-    if data && data.pro? && authorized?(socket) do
+    if data && data.pro? do
       {:noreply,
        socket
        |> assign(staff_search: "")
@@ -187,31 +184,22 @@ defmodule RitmicaWeb.WorkScheduleLive do
   end
 
   defp refresh(socket) do
-    if authorized?(socket) do
-      case load(socket.assigns.actor, socket.assigns.params, socket.assigns.staff_search) do
-        {:ok, data} ->
-          assign(socket, data: data, error: nil)
+    case load(socket.assigns.actor, socket.assigns.params, socket.assigns.staff_search) do
+      {:ok, data} ->
+        assign(socket, data: data, error: nil)
 
-        {:error, :staff_profile_required} ->
-          assign(socket,
-            data: nil,
-            error:
-              gettext(
-                "Для работы нужна активная карточка сотрудника в доступном вам филиале. Обратитесь к владельцу организации."
-              )
-          )
+      {:error, :staff_profile_required} ->
+        assign(socket,
+          data: nil,
+          error:
+            gettext(
+              "Для работы нужна активная карточка сотрудника в доступном вам филиале. Обратитесь к владельцу организации."
+            )
+        )
 
-        {:error, _} ->
-          assign(socket, data: nil, error: gettext("График недоступен."))
-      end
-    else
-      redirect(socket, to: "/admin/sign-in")
+      {:error, _} ->
+        assign(socket, data: nil, error: gettext("График недоступен."))
     end
-  end
-
-  defp authorized?(socket) do
-    %{actor: actor, work_token: token} = socket.assigns
-    match?({:ok, %{account_id: ^actor}}, Workplace.authenticate(token, "staff"))
   end
 
   defp load(actor, %{"org" => raw_org, "branch" => raw_branch} = params, staff_search) do

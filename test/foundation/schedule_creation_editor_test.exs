@@ -300,7 +300,7 @@ defmodule Ritmica.ScheduleCreationEditorTest do
     assert has_element?(view, form <> " [role=alert]", "Проверьте дату, интервал")
     refute has_element?(view, apply)
     refute has_element?(view, "#schedule-session-drawer .schedule-session-service .work-hint")
-    assert has_element?(view, form <> "[data-group-editor][data-dirty]")
+    assert has_element?(view, form <> "[data-admin-editor][data-dirty]")
     assert has_element?(view, "#schedule-participant-visit-#{booking_id}[data-phx-link=patch]")
 
     assert has_element?(

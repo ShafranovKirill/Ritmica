@@ -15,6 +15,91 @@ defmodule Ritmica.WorkplaceAccessTest do
 
   setup do: capture_workplace_mail()
 
+  test "switching browser account invalidates the editor and the old token" do
+    s = studio("switch-login")
+    conn = staff_conn(s.owner, "old-editor@example.test")
+    token = Plug.Conn.get_session(conn, "workplace_staff")
+
+    path =
+      RitmicaWeb.OperationsLive.path(s.org.id, :clients, s.branch.id, %{
+        "client" => s.customer.id,
+        "tab" => "edit"
+      })
+
+    {:ok, view, _} = live(conn, path)
+    assert has_element?(view, "#customer-editor")
+    other = studio("switch-target")
+    email = "replacement@example.test"
+    password = "temporary password"
+
+    {:ok, _} =
+      Identity.create_staff(
+        other.owner.id,
+        other.org.id,
+        email,
+        "Desk",
+        :admin,
+        [other.branch.id],
+        password,
+        []
+      )
+
+    login = post(conn, "/admin/sign-in", %{email: email, password: password})
+    assert redirected_to(login) == "/admin/initial-password"
+    assert_redirect(view, "/admin/sign-in")
+    assert {:error, :unauthenticated} = Workplace.authenticate(token, "staff")
+    {:ok, denied, _} = live(recycle(login), path)
+    refute has_element?(denied, "#customer-editor")
+    refute render(denied) =~ s.customer.phone
+  end
+
+  test "branch reassignment clears both tabs and a revoked role cannot replay a saved command" do
+    alias Ritmica.Customers
+    alias RitmicaWeb.OperationsLive
+    s = studio("tabs-access")
+    second = add_branch(s)
+    other = studio("tabs-foreign")
+    actor = account("Two roles")
+    grant(other.owner, other.org, actor, :admin, [other.branch])
+    member = grant(s.owner, s.org, actor, :admin, [s.branch], view_contacts: true)
+    conn = staff_conn(actor, "tabs-access@example.test")
+
+    create = fn ->
+      Customers.create(actor.id, s.org.id, s.branch.id, %{name: "Saved once"}, "tabs-create")
+    end
+
+    assert {:ok, created} = create.()
+    assert {:ok, ^created} = create.()
+
+    path =
+      OperationsLive.path(s.org.id, :clients, s.branch.id, %{
+        "client" => s.customer.id,
+        "tab" => "edit"
+      })
+
+    {:ok, editor, _} = live(conn, path)
+    {:ok, list, _} = live(conn, OperationsLive.path(s.org.id, :clients, s.branch.id))
+    assert has_element?(editor, "#customer-editor")
+    assert render(list) =~ created.name
+    {:ok, _} = Identity.update_member_access(s.owner.id, s.org.id, member.id, [second.id], %{})
+    refute has_element?(editor, "#customer-editor")
+    refute render(list) =~ created.name
+    assert {:error, _} = create.()
+    {:ok, _} = Identity.update_member_access(s.owner.id, s.org.id, member.id, [s.branch.id], %{})
+    assert has_element?(editor, "#customer-editor")
+    {:ok, _} = Identity.revoke_member(s.owner.id, s.org.id, actor.id)
+    refute has_element?(editor, "#customer-editor")
+    assert {:error, _} = create.()
+
+    assert {:ok, _} =
+             Workplace.authenticate(Plug.Conn.get_session(conn, "workplace_staff"), "staff")
+
+    assert {:ok, _, html} =
+             live(conn, OperationsLive.path(other.org.id, :clients, other.branch.id))
+
+    refute html =~ created.name
+  end
+
   test "operator sees recalculated obligations when a module disable plan becomes stale" do
     import Ritmica.AdminPaymentFixtures
 

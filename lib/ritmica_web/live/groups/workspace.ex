@@ -2,41 +2,34 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
   import Phoenix.Component, only: [assign: 2]
-  import Phoenix.LiveView, only: [redirect: 2]
   import RitmicaWeb.AdminFields, only: [id: 1]
 
-  alias Ritmica.{Access, Catalog, Notes, Organizations, ShiftCancellations, Workplace}
+  alias Ritmica.{Access, Catalog, Organizations, ShiftCancellations}
   alias Ritmica.Scheduling.{Groups, Journal}
   alias RitmicaWeb.GroupsLive
 
-  def refresh(%{assigns: %{actor: actor, work_token: token, params: params}} = socket) do
-    case Workplace.authenticate(token, "staff") do
-      {:ok, %{account_id: ^actor}} ->
-        params = Map.put(params, "schedule_filters", socket.assigns[:schedule_filters] || %{})
+  def refresh(%{assigns: %{actor: actor, params: params}} = socket) do
+    params = Map.put(params, "schedule_filters", socket.assigns[:schedule_filters] || %{})
 
-        kind =
-          if socket.assigns[:live_action] == :personal_schedule ||
-               match?(%{kind: :personal}, socket.assigns[:data]),
-             do: :personal,
-             else: :group
+    kind =
+      if socket.assigns[:live_action] == :personal_schedule ||
+           match?(%{kind: :personal}, socket.assigns[:data]),
+         do: :personal,
+         else: :group
 
-        result =
-          case socket.assigns do
-            %{drawer_base: base, data: %{org: org, branch: branch, details: details}}
-            when is_binary(base) ->
-              session(actor, org.id, branch.id, details.session.id, kind, params)
+    result =
+      case socket.assigns do
+        %{drawer_base: base, data: %{org: org, branch: branch, details: details}}
+        when is_binary(base) ->
+          session(actor, org.id, branch.id, details.session.id, kind, params)
 
-            _ ->
-              load(actor, params, kind)
-          end
+        _ ->
+          load(actor, params, kind)
+      end
 
-        case result do
-          {:ok, data} -> assign(socket, data: data)
-          {:error, reason} -> assign(socket, data: nil, notice: message(reason))
-        end
-
-      _ ->
-        socket |> assign(data: nil) |> redirect(to: "/admin/sign-in")
+    case result do
+      {:ok, data} -> assign(socket, data: data)
+      {:error, reason} -> assign(socket, data: nil, notice: message(reason))
     end
   rescue
     DBConnection.ConnectionError ->
@@ -76,6 +69,7 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
         branch: branch,
         branches: branches,
         spaces: spaces(actor, org, branch),
+        schedule_context: Map.take(params, ~w(filters sort)),
         today: today,
         day: Date.beginning_of_week(day)
       }
@@ -120,12 +114,10 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
   defp load_page(actor, data, %{"session" => raw} = params) do
     with session_id when is_integer(session_id) <- id(raw),
          {:ok, details} <-
-           Groups.session(actor, data.org.id, data.branch.id, session_id, data.kind),
-         {:ok, notes} <- session_notes(actor, data.org, session_id) do
+           Groups.session(actor, data.org.id, data.branch.id, session_id, data.kind) do
       operation = operation(actor, data.org.id, session_id, id(params["operation"]))
 
-      {:ok,
-       Map.merge(data, %{page: :session, details: details, notes: notes, operation: operation})}
+      {:ok, Map.merge(data, %{page: :session, details: details, operation: operation})}
     else
       nil -> {:error, :not_found}
       error -> error
@@ -146,9 +138,18 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
         _ ->
           raw = group_series_param(data, params)
 
-          with {:ok, list} <- load_list(actor, data, params, raw),
-               {:ok, series} <- group_series(actor, data, raw) do
-            {:ok, Map.put(list, :group_series, series)}
+          with {:ok, list} <- load_list(actor, data, params, raw) do
+            case group_series(actor, data, raw) do
+              {:ok, series} ->
+                {:ok, Map.put(list, :group_series, series)}
+
+              {:error, reason}
+              when reason in [:not_found, :forbidden] and is_map_key(params, "record") ->
+                {:ok, Map.put(list, :group_series, nil)}
+
+              error ->
+                error
+            end
           end
       end
     else
@@ -161,7 +162,15 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
       day = parse_day(params["day"]) || data.today
       filters = Map.put(params["schedule_filters"] || %{}, :day, day)
 
-      with {:ok, schedules} <- Groups.schedules(actor, org.id, branch.id, filters, data.kind),
+      with {:ok, schedules} <-
+             Groups.schedules(
+               actor,
+               org.id,
+               branch.id,
+               filters,
+               data.kind,
+               {:page, params["schedule_page"]}
+             ),
            {:ok, trainers} <- Groups.schedule_trainers(actor, org.id, branch.id, data.kind) do
         source =
           if is_nil(group_series), do: schedule_source(actor, org, branch, params, data.kind)
@@ -171,15 +180,34 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
            page: :list,
            day: day,
            trainers: trainers,
-           schedules: schedules,
+           schedules: schedules.rows,
+           schedule_page: schedules,
            schedule_source: source
          })}
       end
     else
       space_id = (params["schedule_filters"] || %{})[:space_id]
 
-      with {:ok, rows} <- Groups.list(actor, org.id, branch.id, data.day, space_id),
-           do: {:ok, Map.merge(data, %{page: :list, rows: rows, filtered_space_id: space_id})}
+      sort = if params["sort"] in ~w(name date), do: params["sort"], else: ""
+
+      with {:ok, page} <-
+             Groups.list(
+               actor,
+               org.id,
+               branch.id,
+               data.day,
+               space_id,
+               {:page, params["schedule_page"], sort}
+             ),
+           do:
+             {:ok,
+              Map.merge(data, %{
+                page: :list,
+                rows: page.rows,
+                schedule_page: page,
+                weekly_sort: sort,
+                filtered_space_id: space_id
+              })}
     end
   end
 
@@ -240,12 +268,6 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
 
   defp schedule_source(_, _, _, _, _), do: nil
 
-  defp session_notes(actor, org, id) do
-    if Ritmica.Permissions.available?(org, :notes),
-      do: Notes.session_notes(actor, org.id, id),
-      else: {:ok, []}
-  end
-
   defp catalog(actor, data) do
     with {:ok, services} <- Catalog.branch_services(actor, data.org.id, data.branch.id),
          {:ok, people} <- Journal.performers(actor, data.org.id, data.branch.id),
@@ -297,7 +319,7 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
         DateTime.compare(session.starts_at, DateTime.utc_now()) == :gt
 
   def local(datetime, branch, format \\ "%d.%m.%Y %H:%M"),
-    do: datetime |> DateTime.shift_zone!(branch.time_zone) |> Elixir.Calendar.strftime(format)
+    do: RitmicaWeb.Values.local(datetime, branch.time_zone, format)
 
   def spaces(actor, org, branch) do
     case Ritmica.Spaces.list_spaces(actor, org.id, branch.id) do

@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-17",
+  "browser": "Chromium",
+  "origin": "http://127.0.0.1:4000",
+  "matrix": "../screens.md",
+  "results": {
+    "final-browser": [
+      "ready 200",
+      "1440 light OK",
+      "1440 dark OK",
+      "390 light OK",
+      "390 dark OK",
+      "768 light OK",
+      "768 dark OK",
+      "767 light OK",
+      "767 dark OK"
+    ],
+    "break": [
+      "ready 200",
+      "639 dark OK",
+      "640 dark OK",
+      "641 dark OK"
+    ],
+    "role": [
+      "ready 200",
+      "390 operations/clients 1 contacts link 0",
+      "390 finance/passes 1 contacts link 0",
+      "390 finance/certificates 1 contacts link 0",
+      "1440 operations/clients 1 contacts link 0",
+      "1440 finance/passes 1 contacts link 0",
+      "1440 finance/certificates 1 contacts link 0"
+    ],
+    "scroll": [
+      "390 offsets 694 694 focused true",
+      "390 client visit back OK",
+      "1440 offsets 706 706 focused true",
+      "1440 client visit back OK"
+    ],
+    "editor": [
+      "ready 200",
+      "[ 'combobox', 15 ]",
+      "390 filter/issue passed finance-open-issue",
+      "390 editor invalid preserved",
+      "[ null, 15 ]",
+      "1440 filter/issue passed finance-open-issue",
+      "1440 editor invalid preserved",
+      "breakpoints OK"
+    ]
+  }
+}

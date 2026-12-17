@@ -5,7 +5,7 @@ defmodule RitmicaWeb.StudioLive do
 
   import RitmicaWeb.AdminFields, only: [id: 1]
 
-  alias Ritmica.{Access, Organizations, Workplace}
+  alias Ritmica.{Access, Organizations}
   alias RitmicaWeb.NetworkWorkspace
   alias __MODULE__.{BranchSection, CatalogSection, RulesSection, ScheduleSection, TeamSection}
 
@@ -123,7 +123,12 @@ defmodule RitmicaWeb.StudioLive do
 
   @impl true
   def handle_info(:workplace_access_changed, socket) do
-    {:noreply, socket |> update(:schedule_version, &(&1 + 1)) |> refresh()}
+    {:noreply,
+     socket
+     |> assign(undo_token: nil, undo_path: nil)
+     |> update(:scope, &(&1 + 1))
+     |> update(:schedule_version, &(&1 + 1))
+     |> refresh()}
   end
 
   def handle_info({:studio_saved, scope, token}, %{assigns: %{data: data}} = socket)
@@ -162,7 +167,6 @@ defmodule RitmicaWeb.StudioLive do
   @impl true
   def handle_event(event, params, socket) do
     cond do
-      not authenticated?(socket) -> {:noreply, redirect(socket, to: "/admin/sign-in")}
       is_nil(socket.assigns.data) and event != "retry" -> {:noreply, refresh(socket)}
       true -> command(event, params, socket)
     end
@@ -179,22 +183,13 @@ defmodule RitmicaWeb.StudioLive do
     }
   end
 
-  defp authenticated?(socket) do
-    %{actor: actor, work_token: token} = socket.assigns
-    match?({:ok, %{account_id: ^actor}}, Workplace.authenticate(token, "staff"))
-  end
-
   defp refresh(socket) do
-    if authenticated?(socket) do
-      case load(socket.assigns.actor, socket.assigns.params, socket.assigns.live_action) do
-        {:ok, data} ->
-          enter(socket, data)
+    case load(socket.assigns.actor, socket.assigns.params, socket.assigns.live_action) do
+      {:ok, data} ->
+        enter(socket, data)
 
-        {:error, reason} ->
-          assign(socket, data: nil, status: error_message(reason))
-      end
-    else
-      socket |> assign(data: nil) |> redirect(to: "/admin/sign-in")
+      {:error, reason} ->
+        assign(socket, data: nil, status: error_message(reason))
     end
   end
 
@@ -269,7 +264,7 @@ defmodule RitmicaWeb.StudioLive do
       params =
         Map.take(
           socket.assigns.params,
-          ~w(service edit_category delete_category add_category add_service copy_service category q)
+          ~w(service service_info tab via from_card edit_category delete_category add_category add_service copy_service category q)
         )
 
       push_navigate(socket, to: path(data.org.id, section, branch.id, params), replace: true)
@@ -422,10 +417,10 @@ defmodule RitmicaWeb.StudioLive do
     do: ScheduleSection.load(actor, org, branch, params)
 
   defp load_section(actor, org, "services", _, params, :network_services),
-    do: CatalogSection.load_network(actor, org, params, params["location"])
+    do: CatalogSection.CatalogRead.load_network(actor, org, params, params["location"])
 
   defp load_section(actor, org, "services", branch, params, _),
-    do: CatalogSection.load_branch(actor, org, branch, params)
+    do: CatalogSection.CatalogRead.load_branch(actor, org, branch, params)
 
   defp load_section(actor, org, "branches", _, %{"edit_branch" => raw}, :network_branches),
     do: load_branch(actor, org, id(raw))
@@ -451,28 +446,6 @@ defmodule RitmicaWeb.StudioLive do
               space_services: services,
               space_categories: categories
             }}
-  end
-
-  defp command(
-         "promotion-visibility",
-         %{"id" => i, "visible" => v},
-         %{assigns: %{actor: actor, data: %{section: "promotions"} = d}} = socket
-       )
-       when v in ["true", "false"] do
-    status =
-      case Ritmica.LoyaltyScope.visibility(
-             actor,
-             d.org.id,
-             d.branch.id,
-             Ritmica.Promotions,
-             id(i),
-             v == "true"
-           ) do
-        {:ok, _} -> gettext("Сохранено.")
-        {:error, e} -> error_message(e)
-      end
-
-    {:noreply, socket |> assign(status: status) |> refresh()}
   end
 
   defp command("retry", _, socket), do: {:noreply, socket |> assign(status: nil) |> refresh()}
@@ -735,8 +708,12 @@ defmodule RitmicaWeb.StudioLive do
   end
 
   def dialog_path(data, params, key \\ nil, value \\ "1") do
-    query = Map.take(params, ~w(q category location team_q team_role team_branch team_status))
-    query = if key, do: Map.put(query, key, value), else: query
+    query = Map.take(params, ~w(q category location team_q team_role team_branch team_status via))
+
+    query =
+      if key,
+        do: Map.put(query, key, value),
+        else: Map.merge(query, RitmicaWeb.EntityTrail.editor_parent(params))
 
     builder = if network?(data.action), do: &NetworkWorkspace.path/4, else: &path/4
 

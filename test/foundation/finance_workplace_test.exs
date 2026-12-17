@@ -69,6 +69,31 @@ defmodule Ritmica.FinanceWorkplaceTest do
     assert :ok = Worker.perform(job)
     assert Repo.get!(Refund, refund_id, prefix: prefix).status == :succeeded
 
+    assert {:ok, events} =
+             Ritmica.Scheduling.Journal.booking_history(s.owner.id, s.org.id, booking)
+
+    refunds = Enum.filter(events, &(&1.refund_id == refund_id))
+
+    assert Enum.map(refunds, &{&1.kind, &1.refund_amount_minor}) == [
+             refund_started: 12_505,
+             refund_completed: 12_505
+           ]
+
+    assert {:ok, history, _} =
+             live(conn, "/admin/organizations/#{s.org.id}/visits/#{booking}?tab=history")
+
+    for event <- refunds do
+      assert has_element?(history, "#visit-event-#{event.id}", "Возврат №#{refund_id} · 125,05 ₽")
+    end
+
+    limited = account()
+    grant(s.owner, s.org, limited, :admin, [s.branch])
+
+    assert {:ok, hidden} =
+             Ritmica.Scheduling.Journal.booking_history(limited.id, s.org.id, booking)
+
+    assert Enum.all?(hidden, &(is_nil(&1.refund_id) and is_nil(&1.refund_amount_minor)))
+
     for tab <- [first, second] do
       tab |> element("button", "Обновить состояние") |> render_click()
       assert has_element?(tab, "p.finance-line", "Возврат №#{refund_id}")
@@ -310,6 +335,33 @@ defmodule Ritmica.FinanceWorkplaceTest do
              Registries.list(actor, org, :passes, %{branch_id: branch, customer_id: another.id})
 
     assert {:ok, %{entries: [%{delta: 3}]}} = Ritmica.Passes.history(actor, org, other_pass)
+
+    customer_path =
+      RitmicaWeb.OperationsLive.path(org, :clients, branch, %{
+        "client" => another.id,
+        "tab" => "products"
+      })
+
+    {:ok, customer_card, _} = live(conn, customer_path)
+
+    {:ok, pass_card, _} =
+      customer_card
+      |> element("#customer-passes-#{other_pass}")
+      |> render_click()
+      |> follow_redirect(conn)
+
+    assert has_element?(
+             pass_card,
+             "#finance-sheet .schedule-drawer-back[href='#{customer_path}']"
+           )
+
+    render_click(element(pass_card, "#finance-sheet-panel-tab-notes"))
+
+    assert render_submit(element(pass_card, "#pass-note"), %{"body" => "Продление"}) =~
+             "Продление"
+
+    render_click(element(pass_card, "#finance-sheet-panel-tab-history"))
+    assert has_element?(pass_card, "#finance-history-rows", "Выдача")
 
     assert {:ok, [pass_visit]} =
              Bookings.book(actor, org, "visit-covered-by-pass", s.customer.id, [

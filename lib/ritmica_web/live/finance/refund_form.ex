@@ -5,7 +5,7 @@ defmodule RitmicaWeb.FinanceLive.RefundForm do
 
   import RitmicaWeb.AdminFields, only: [field: 1, booking_price: 2]
   import RitmicaWeb.FinanceLive, only: [minor: 1, message: 1]
-  alias Ritmica.{Access, Payments, Workplace}
+  alias Ritmica.{Access, Payments}
   alias Ritmica.Payments.Refunds
 
   @impl true
@@ -43,7 +43,7 @@ defmodule RitmicaWeb.FinanceLive.RefundForm do
       socket.assigns
 
     result =
-      with {:ok, %{account_id: ^actor}} <- Workplace.authenticate(token, "staff"),
+      with {:ok, _} <- RitmicaWeb.WorkplaceAuth.current(token, "staff", actor),
            amount when is_integer(amount) <- minor(values["amount"]),
            reason when is_binary(reason) <- values["reason"] do
         Access.run_in_block(

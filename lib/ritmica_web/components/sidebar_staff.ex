@@ -1,7 +1,8 @@
 defmodule RitmicaWeb.SidebarStaff do
+  import RitmicaWeb.SidebarStaff.PlanPreview
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
-  alias Ritmica.{Scheduling, Workplace}
+  alias Ritmica.{Scheduling}
   alias Ritmica.Scheduling.{Calendar, Journal, OnlineHours, WorkdayTemplate}
   alias RitmicaWeb.StaffScheduleDialog
 
@@ -170,7 +171,7 @@ defmodule RitmicaWeb.SidebarStaff do
 
     actor = a.actor
 
-    with {:ok, %{account_id: ^actor}} <- Workplace.authenticate(a.work_token, "staff"),
+    with {:ok, _} <- RitmicaWeb.WorkplaceAuth.current(a.work_token, "staff", actor),
          %{id: pid} = person <- Enum.find(a.people, &(to_string(&1.id) == id)),
          {:ok, mode} <- Map.fetch(@modes, mode),
          {:ok, day} <- parse_date(date),
@@ -286,7 +287,7 @@ defmodule RitmicaWeb.SidebarStaff do
 
     result =
       with true <- deletable_shift?(a),
-           {:ok, %{account_id: ^actor}} <- Workplace.authenticate(a.work_token, "staff"),
+           {:ok, _} <- RitmicaWeb.WorkplaceAuth.current(a.work_token, "staff", actor),
            {:ok, _} <-
              Scheduling.apply_workday_plan(
                actor,
@@ -503,7 +504,7 @@ defmodule RitmicaWeb.SidebarStaff do
     actor = a.actor
 
     result =
-      with {:ok, %{account_id: ^actor}} <- Workplace.authenticate(a.work_token, "staff") do
+      with {:ok, _} <- RitmicaWeb.WorkplaceAuth.current(a.work_token, "staff", actor) do
         save(a, pid)
       end
 
@@ -862,10 +863,6 @@ defmodule RitmicaWeb.SidebarStaff do
     end
   end
 
-  defp template_dates(assigns) do
-    WorkdayTemplate.dates(assigns.plan, assigns.selected_day, assigns.selected)
-  end
-
   defp plan_editor?(assigns),
     do: assigns[:on_saved] == :workday_saved && assigns.access.mode == :pro
 
@@ -891,23 +888,6 @@ defmodule RitmicaWeb.SidebarStaff do
     end
   end
 
-  defp local_today(branch), do: Calendar.local_date(DateTime.utc_now(), branch)
-
-  defp plan_options(plan, mode) when mode in [:remove, :cancel],
-    do: %{plan | "pattern" => "manual", "status" => "closed"}
-
-  defp plan_options(plan, _), do: plan
-
-  defp included_dates(dates, %{plan: %{"pattern" => "manual"}}), do: dates
-
-  defp included_dates(dates, assigns),
-    do: Enum.reject(dates, &MapSet.member?(assigns.plan_excluded, elem(&1, 0)))
-
-  defp single_day_edit?(%{mode: :edit, selected_day: day, person: %{id: pid}} = a, [{day, _}]),
-    do: Map.keys(a.plan_rules) == [pid]
-
-  defp single_day_edit?(_, _), do: false
-
   defp plan_intervals(assigns, changes) do
     if Enum.any?(changes, &match?({_, :working}, &1)) do
       with {:ok, shifts} <- parse_intervals(assigns.shifts),
@@ -915,39 +895,6 @@ defmodule RitmicaWeb.SidebarStaff do
            do: {:ok, shifts, breaks}
     else
       {:ok, [], []}
-    end
-  end
-
-  defp plan_preview(assigns) do
-    case template_dates(assigns) do
-      {:ok, dates} ->
-        included = included_dates(dates, assigns)
-        today = local_today(assigns.branch)
-
-        %{
-          valid?: true,
-          past?: Enum.any?(included, &Date.before?(elem(&1, 0), today)),
-          selected: MapSet.new(included, &elem(&1, 0)),
-          working?: Enum.any?(included, &match?({_, :working}, &1)),
-          replace?:
-            not single_day_edit?(assigns, included) and
-              Enum.any?(assigns.plan_rules, fn {_performer, rules} ->
-                Enum.any?(included, fn {date, _} ->
-                  Scheduling.planned_workday?(assigns.branch, rules, date)
-                end)
-              end),
-          dates: dates
-        }
-
-      _ ->
-        %{
-          valid?: false,
-          past?: false,
-          selected: MapSet.new(),
-          working?: false,
-          replace?: false,
-          dates: []
-        }
     end
   end
 

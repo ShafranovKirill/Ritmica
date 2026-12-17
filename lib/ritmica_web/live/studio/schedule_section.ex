@@ -6,7 +6,7 @@ defmodule RitmicaWeb.StudioLive.ScheduleSection do
   import RitmicaWeb.AdminFields, only: [field: 1, options: 1, id: 1]
   import RitmicaWeb.StudioLive.Editor, only: [editor: 1, value: 3]
 
-  alias Ritmica.{Access, Catalog, Scheduling, ShiftCancellations, Workplace}
+  alias Ritmica.{Access, Catalog, Scheduling, ShiftCancellations}
   alias Ritmica.Scheduling.Rule
   alias RitmicaWeb.StudioLive
 
@@ -32,9 +32,9 @@ defmodule RitmicaWeb.StudioLive.ScheduleSection do
   def handle_event(event, params, socket) do
     %{context: context} = socket.assigns
 
-    case Workplace.authenticate(context.token, "staff") do
-      {:ok, %{account_id: actor}} when actor == context.actor -> command(event, params, socket)
-      _ -> {:noreply, redirect(socket, to: "/admin/sign-in")}
+    case RitmicaWeb.WorkplaceAuth.current(context.token, "staff", context.actor) do
+      {:ok, _} -> command(event, params, socket)
+      _ -> {:noreply, RitmicaWeb.WorkplaceAuth.expired(socket)}
     end
   end
 
@@ -271,8 +271,7 @@ defmodule RitmicaWeb.StudioLive.ScheduleSection do
   defp relevant?(%Rule{kind: :skip_break}, _day), do: false
   defp relevant?(rule, day), do: rule.day == day or rule.weekday == Date.day_of_week(day)
 
-  defp money(minor),
-    do: "#{div(minor, 100)},#{String.pad_leading(to_string(rem(minor, 100)), 2, "0")}"
+  defp money(minor), do: RitmicaWeb.Values.decimal(minor, ",")
 
   defp amounts(preview) do
     for {status, currencies} <- preview.summary["amounts"] || %{},

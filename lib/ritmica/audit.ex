@@ -81,7 +81,8 @@ defmodule Ritmica.Audit do
       branch_id: branch_id
     }
 
-    opts = Keyword.put(opts, :returning, true)
+    # Older studios can still receive audit events before the v20 generated column exists.
+    opts = Keyword.put(opts, :returning, __schema__(:fields) -- [:history_operation])
 
     if is_integer(organization_id) and
          String.starts_with?(
@@ -142,10 +143,15 @@ defmodule Ritmica.Audit do
     end
   end
 
-  @page_sizes [10, 25, 50, 100]
+  @page_sizes Ritmica.ListPage.sizes()
   def page_sizes, do: @page_sizes
 
   def overview(actor, org, filters, before), do: read_page(actor, org, filters, before, nil)
+
+  def schedule_history(actor, org, series_id, session_ids, cursor) do
+    filters = %{schedule: {series_id, session_ids}, page_size: Ritmica.ListPage.size()}
+    read_page(actor, org, filters, cursor, nil)
+  end
 
   def registry(actor, org, filters, before, offset),
     do: read_page(actor, org, filters, before, offset)
@@ -166,6 +172,16 @@ defmodule Ritmica.Audit do
         |> Enum.sort_by(&{DateTime.to_unix(&1.date, :microsecond), &1.source, &1.id}, direction)
 
       visible = Enum.take(rows, size)
+
+      visible =
+        if Map.has_key?(filters, :schedule) do
+          ids = Enum.flat_map(visible, &Map.values(&1.changes["space_id"] || %{}))
+          names = space_names(ids, org, opts)
+          Enum.map(visible, &Map.put(&1, :space_names, names))
+        else
+          visible
+        end
+
       last = List.last(visible)
 
       page = %{
@@ -213,22 +229,25 @@ defmodule Ritmica.Audit do
   end
 
   defp with_space_names(%{changes: %{"space_id" => change}} = entry, org, opts) do
-    ids = Enum.filter(Map.values(change), &is_integer/1)
-
-    names =
-      Repo.all(
-        from(space in Ritmica.Spaces.Space,
-          where: space.organization_id == ^org and space.id in ^ids,
-          select: {space.id, space.name}
-        ),
-        opts
-      )
-      |> Map.new()
-
-    Map.put(entry, :space_names, names)
+    Map.put(entry, :space_names, space_names(Map.values(change), org, opts))
   end
 
   defp with_space_names(entry, _org, _opts), do: entry
+
+  defp space_names([], _, _), do: %{}
+
+  defp space_names(values, org, opts) do
+    ids = Enum.filter(values, &is_integer/1)
+
+    Repo.all(
+      from(space in Ritmica.Spaces.Space,
+        where: space.organization_id == ^org and space.id in ^ids,
+        select: {space.id, space.name}
+      ),
+      opts
+    )
+    |> Map.new()
+  end
 
   defp audit_rows(org) do
     from(e in __MODULE__,
@@ -305,6 +324,7 @@ defmodule Ritmica.Audit do
   end
 
   # Only bookings can match the visit stream. Skip its joins for every other entity.
+  defp visit_page(_, %{schedule: _}, _, _, _, _), do: []
   defp visit_page(_, %{subject_type: type}, _, _, _, _) when type != "booking", do: []
   defp visit_page(_, %{subject_key: _}, _, _, _, _), do: []
 
@@ -337,6 +357,17 @@ defmodule Ritmica.Audit do
 
         {:actor, value}, q ->
           where(q, [row], row.actor_id == ^value)
+
+        {:schedule, {nil, ids}}, q ->
+          where(q, [row], row.subject_type == "class_session" and row.subject in ^ids)
+
+        {:schedule, {series, ids}}, q ->
+          where(
+            q,
+            [row],
+            (row.subject_type == "class_series" and row.subject == ^series) or
+              (row.subject_type == "class_session" and row.subject in ^ids)
+          )
 
         {:subject_type, value}, q ->
           where(q, [row], row.subject_type == ^value)

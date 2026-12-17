@@ -429,7 +429,7 @@ defmodule Ritmica.Analytics do
               a.organization_id == ^org and a.connection_id == ^connection_id and
                 e.kind in ^kinds and e.inserted_at >= ^left and e.inserted_at < ^right,
             order_by: [{^direction, e.id}],
-            limit: 101,
+            limit: ^(Ritmica.ListPage.size() + 1),
             select: %{
               id: e.id,
               booking_id: e.booking_id,
@@ -448,9 +448,7 @@ defmodule Ritmica.Analytics do
             {:asc, cursor} -> where(query, [_, e], e.id > ^cursor)
           end
 
-        rows = Repo.all(query)
-        entries = Enum.take(rows, 100)
-        {:ok, %{rows: entries, next: if(length(rows) > 100, do: List.last(entries).id)}}
+        {:ok, Ritmica.ListPage.split(Repo.all(query))}
       end
     end)
   end

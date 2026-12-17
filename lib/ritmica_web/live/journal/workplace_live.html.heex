@@ -167,7 +167,7 @@
             close_path={journal_path(@organization.id, @branch.id, params)}>
             <.live_component module={RitmicaWeb.WaitlistPanel} id={"waitlist-#{@organization.id}-#{@branch.id}"}
               actor={@actor} work_token={@work_token} org={@organization} branch={@branch} journal={params}
-              params={%{"q" => @params["wait_q"], "entry" => @params["wait_entry"]}} />
+              params={%{"q" => @params["wait_q"], "entry" => @params["wait_entry"],"sort"=>@params["wait_sort"],"page"=>@params["wait_page"]}} />
           </RitmicaWeb.AdminFields.create_dialog>
           <RitmicaWeb.AdminFields.create_dialog :if={@params["window_post"] == "1" && OperationsLive.window_post_available?(@organization)}
             id="journal-window-post-dialog" title={gettext("Создать картинку свободных окон")} trigger="journal-more"
@@ -278,10 +278,15 @@
     branch_name={@branch.name}
     context={controls_context(assigns)}
     action={@params["visit_action"]}
-    drawer?={!@group_return && !@conversion_return && !@client_return}
     session_edit_path={if @visit, do: RitmicaWeb.ScheduleDrawer.edit_personal_visit_path(
-      @actor, @organization, @branch, @visit, journal_path(@organization.id, @branch.id, journal_params(assigns)))}
+      @actor, @organization, @branch, @visit, journal_path(@organization.id, @branch.id, journal_params(assigns)),
+      RitmicaWeb.EntityTrail.push(@actor,@organization.id,visit_path(@organization.id,@visit.id,journal_params(assigns)),@params))}
     navigation={VisitSheet.navigation(journal_params(assigns), @organization.id, @branch.id, @client_path, [
+      case RitmicaWeb.EntityTrail.pop(@actor,@organization,@params) do
+        {:product,url} -> {url,gettext("К истории операций")}
+        {:customer,url} -> {url,gettext("Вернуться к клиенту")}
+        _ -> {nil,nil}
+      end,
       {RitmicaWeb.NetworkWorkspace.record_return(@organization, :customer_history, @params), gettext("К истории клиента")},
       {RitmicaWeb.NetworkWorkspace.record_return(@organization, :records, @params), gettext("К записям организации")},
       {@conversion_return, gettext("Вернуться к конверсиям")},

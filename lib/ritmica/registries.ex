@@ -32,7 +32,7 @@ defmodule Ritmica.Registries do
   def list(actor, org, kind, opts \\ %{})
 
   def list(actor, org, kind, opts) when kind in @kinds and is_map(opts) do
-    limit = Map.get(opts, :limit, 30)
+    limit = Map.get(opts, :limit, Ritmica.ListPage.size())
     cursor = Map.get(opts, :after_id, 0)
     direction = Map.get(opts, :direction, :asc)
     branch = Map.get(opts, :branch_id)
@@ -81,8 +81,7 @@ defmodule Ritmica.Registries do
           results =
             Repo.all(from(r in query, order_by: [{^direction, r.id}], limit: ^(limit + 1)))
 
-          entries = Enum.take(results, limit)
-          next = if length(results) > limit, do: List.last(entries).id
+          %{rows: entries, next: next} = Ritmica.ListPage.split(results, limit)
 
           {:ok,
            %{

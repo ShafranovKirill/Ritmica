@@ -1,6 +1,6 @@
 defmodule RitmicaWeb.WorkplaceScope do
   @moduledoc false
-  alias Ritmica.{Organizations, Permissions, Workplace}
+  alias Ritmica.{Organizations, Permissions}
   alias RitmicaWeb.{JournalPaths, NetworkWorkspace, OperationsLive, ReportWorkspace}
 
   def entry_path(actor, organizations) do
@@ -113,10 +113,7 @@ defmodule RitmicaWeb.WorkplaceScope do
     end
   end
 
-  def authenticated?(socket) do
-    %{actor: actor, purpose: purpose, work_token: token} = socket.assigns
-    match?({:ok, %{account_id: ^actor}}, Workplace.authenticate(token, purpose))
-  end
+  defdelegate authenticated?(socket), to: RitmicaWeb.WorkplaceAuth
 
   def id_param(value) when is_binary(value) and byte_size(value) <= 19 do
     case Integer.parse(value) do

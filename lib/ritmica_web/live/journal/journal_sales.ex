@@ -3,7 +3,7 @@ defmodule RitmicaWeb.JournalSales do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
 
-  alias Ritmica.{BenefitTypes, Customers, Workplace}
+  alias Ritmica.{BenefitTypes, Customers}
   import RitmicaWeb.AdminFields, only: [id: 1]
   import RitmicaWeb.FinanceLive, only: [type_summary: 1]
   import RitmicaWeb.JournalComponents, only: [journal_icon: 1]
@@ -17,6 +17,8 @@ defmodule RitmicaWeb.JournalSales do
 
   @impl true
   def mount(socket) do
+    socket = RitmicaWeb.WorkplaceAuth.guard_events(socket)
+
     {:ok,
      assign(socket,
        items: localized_items(),
@@ -117,9 +119,7 @@ defmodule RitmicaWeb.JournalSales do
   end
 
   def handle_event("issue", params, %{assigns: %{stage: :form} = a} = socket) do
-    with {:ok, %{account_id: actor}} when actor == a.actor <-
-           Workplace.authenticate(a.work_token, a.purpose),
-         customer when is_integer(customer) <- id(params["customer"]),
+    with customer when is_integer(customer) <- id(params["customer"]),
          type when is_integer(type) <- id(params["type"]),
          true <- Enum.any?(a.types, &(&1.id == type)),
          {:ok, record} <-
@@ -148,9 +148,7 @@ defmodule RitmicaWeb.JournalSales do
     a = socket.assigns
 
     rows =
-      with {:ok, %{account_id: actor}} when actor == a.actor <-
-             Workplace.authenticate(a.work_token, a.purpose),
-           {:ok, %{rows: rows}} <-
+      with {:ok, %{rows: rows}} <-
              Customers.search(a.actor, a.organization.id, a.branch.id, {:name, query}),
            do: rows
 
@@ -159,9 +157,7 @@ defmodule RitmicaWeb.JournalSales do
 
   defp load_types(%{assigns: a} = socket) do
     types =
-      with {:ok, %{account_id: actor}} when actor == a.actor <-
-             Workplace.authenticate(a.work_token, a.purpose),
-           {:ok, types} <- BenefitTypes.list(actor, a.organization.id, a.branch.id) do
+      with {:ok, types} <- BenefitTypes.list(a.actor, a.organization.id, a.branch.id) do
         Enum.filter(types, &(Atom.to_string(&1.kind) == a.kind))
       else
         _ -> []

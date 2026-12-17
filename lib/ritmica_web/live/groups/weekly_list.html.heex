@@ -9,7 +9,7 @@
             {gettext("Следующая неделя"), "→", Date.add(@data.day, 7)}
           ]
         }
-        patch={GroupsLive.path(@data.org.id, @data.branch.id, %{"day" => day})}
+        patch={GroupsLive.schedule_path(@data, %{"day" => day})}
         aria-label={title}
         class="work-button work-outline"
       >
@@ -61,8 +61,10 @@
     {gettext("На эту неделю занятий нет.")}
   </SaladUI.Card.card>
   <SaladUI.Card.card :if={@data.rows != []} class="work-card admin-card">
-    <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="weekly-group-rows" rows={@data.rows}
-      orders={[{"name", gettext("По названию"), &String.downcase(&1.series.name)}, {"date", gettext("По дате"), &DateTime.to_unix(&1.session.starts_at)}]}>
+    <div id="weekly-group-rows">
+      <RitmicaWeb.FilterBar.form id="weekly-group-order" phx-change="weekly-order" phx-submit="weekly-order" class="list-tools">
+        <RitmicaWeb.FilterBar.sort id="weekly-group-rows-sort" value={@data.weekly_sort} options={[{gettext("По умолчанию"),""},{gettext("По названию"),"name"},{gettext("По дате"),"date"}]} />
+      </RitmicaWeb.FilterBar.form>
       <RitmicaWeb.DataTable.table class="work-table group-table">
         <SaladUI.Table.table_header>
           <SaladUI.Table.table_row>
@@ -75,7 +77,7 @@
           </SaladUI.Table.table_row>
         </SaladUI.Table.table_header>
         <SaladUI.Table.table_body>
-          <SaladUI.Table.table_row :for={row <- page_rows} id={"group-series-#{row.series.id}"} class="schedule-click-row">
+          <SaladUI.Table.table_row :for={row <- @data.rows} id={"group-series-#{row.series.id}"} class="schedule-click-row">
             <SaladUI.Table.table_cell data-label={gettext("Название")}>
               <.link id={"group-series-open-#{row.series.id}"} class="schedule-list-title"
                 patch={GroupsLive.series_path(@data, row.series.id)}>{row.series.name}</.link>
@@ -95,6 +97,7 @@
           </SaladUI.Table.table_row>
         </SaladUI.Table.table_body>
       </RitmicaWeb.DataTable.table>
-    </.live_component>
+      <RitmicaWeb.Pagination.bounded id="weekly-group-rows-pages" result={@data.schedule_page} param="schedule_page" first={GroupsLive.schedule_path(Map.delete(@data,:schedule_page),%{"day"=>@data.day})} />
+    </div>
   </SaladUI.Card.card>
 </div>

@@ -1,0 +1,34 @@
+<form :if={@data.section == :categories} id="growth-category" phx-submit="category" class="admin-stack">
+  <.field name="name" label={gettext("Название")} value={@draft["name"] || (@data[:category] && @data.category.name)} required maxlength="100" error={@error} />
+  <.field type="textarea" name="description" label={gettext("Описание")} value={@draft["description"] || (@data[:category] && @data.category.description)} maxlength="1000" />
+  <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
+</form>
+<form :if={@data.section == :segments} id="growth-segment" phx-submit="segment" class="admin-stack">
+  <% fields = Map.merge(@data.fields, @draft) %>
+  <.field name="segment_name" label={gettext("Название сегмента")} value={fields["segment_name"] || (@data.selected && @data.selected.name)} required maxlength="100" />
+  <.field type="textarea" name="description" label={gettext("Описание")} value={fields["description"] || (@data.selected && @data.selected.description)} maxlength="1000" />
+  <p>{gettext("Клиент должен соответствовать всем заполненным условиям. При изменении включённого сегмента состав обновится сразу.")}</p>
+  <div class="list-filter-fields">
+    <.field type="select" name="visit_state" label={gettext("Посещения и записи")} value={fields["visit_state"]}
+      options={visit_options()} />
+    <.field name="inactive_days" type="number" min="1" max="3650" label={gettext("Дней с последнего визита, минимум")} value={fields["inactive_days"]} />
+    <RitmicaWeb.FilterBar.branch name="branch_id" branches={@data.branches} value={fields["branch_id"]} />
+    <RitmicaWeb.FilterBar.select id="growth-audience-category_id" name="category_id" label={gettext("Категория")} value={fields["category_id"]}
+      options={[{gettext("Все категории"), ""} | options(@data.categories)]} />
+    <RitmicaWeb.FilterBar.select id="growth-audience-stage" name="stage" label={gettext("Этап")} value={fields["stage"]}
+      options={[{gettext("Все этапы"), ""} | @stages]} />
+    <.field name="name" label={gettext("Имя содержит")} value={fields["name"]} maxlength="160" />
+    <.field name="tag" label={gettext("Тег")} value={fields["tag"]} />
+    <.field type="date" name="last_visit_from" label={gettext("Последний визит с")} value={fields["last_visit_from"]} />
+    <.field type="date" name="last_visit_until" label={gettext("Последний визит по")} value={fields["last_visit_until"]} />
+    <RitmicaWeb.FilterBar.select :if={:passes_and_gift_cards in @data.org.enabled_blocks && Ritmica.Permissions.available?(@data.org, :finance)}
+      id="audience-pass" name="pass_status" label={gettext("Абонемент")} value={fields["pass_status"]}
+      options={pass_options()} />
+    <fieldset class="turnover-range" :if={:payments in @data.org.enabled_blocks && Ritmica.Permissions.available?(@data.org, :finance)}><legend>{gettext("Оборот клиента")}</legend>
+      <.field :for={{key, label} <- [{"turnover_min", gettext("От")}, {"turnover_max", gettext("До")}]} name={key} label={label} inputmode="decimal" value={fields[key]} />
+      <.field name="currency" label={gettext("Валюта")} value={fields["currency"] || "RUB"} maxlength="3" />
+    </fieldset>
+  </div>
+  <p :if={@error} class="work-alert" role="alert">{@error}</p>
+  <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
+</form>

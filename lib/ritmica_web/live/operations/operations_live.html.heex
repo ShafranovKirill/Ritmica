@@ -31,7 +31,7 @@
       <% %{org: org, branch: branch, section: section} = @data %>
       <RitmicaWeb.BranchSettingsNavigation.tabs :if={section == :audit} org={org} branch_id={branch.id} current={:audit} />
       <section
-        :if={section == :clients && !@data[:client] && !@data[:exchange_kind]}
+        :if={section == :clients && !@data[:exchange_kind] && !@data[:back] && !@data[:standalone]}
         class="admin-stack"
       >
         <div class="admin-heading ops-client-toolbar">
@@ -57,13 +57,16 @@
             </.link>
           </div>
         </div>
-        <RitmicaWeb.AdminFields.create_dialog :if={@params["new"] == "1" && manager?(org)}
+        <RitmicaWeb.AdminFields.create_dialog :if={!@data[:client] && @params["new"] == "1" && manager?(org)}
           id="client-create-dialog" title={gettext("Добавить клиента")} trigger="add-client-trigger"
           close_path={path(org.id, :clients, branch.id, @client_filters)}>
           <.live_component module={CustomerEditor} id={@editor_id} data={@data}
             actor={@actor} work_token={@work_token} cancel_path={path(org.id, :clients, branch.id, @client_filters)} />
         </RitmicaWeb.AdminFields.create_dialog>
-        <p :if={@data.page.rows == []} class="work-card work-empty">{gettext("Клиенты не найдены.")}</p>
+        <RitmicaWeb.FilterBar.empty :if={@data.page.rows == []} class="work-card"
+          reset={if @client_filters["q"] not in [nil, ""], do: path(org.id, :clients, branch.id, Map.take(@client_filters, ~w(sort)))}>
+          {gettext("Клиенты не найдены.")}
+        </RitmicaWeb.FilterBar.empty>
         <SaladUI.Card.card :if={@data.page.rows != []} class="work-card ops-table ops-clients">
           <RitmicaWeb.DataTable.table>
             <SaladUI.Table.table_header>
@@ -79,7 +82,7 @@
                 <SaladUI.Table.table_cell data-label={gettext("Имя")}>
                   <.link
                     patch={path(org.id, :clients, branch.id, Map.put(@client_filters, "client", client.id))}
-                    class="ops-client-link"
+                    id={"client-open-#{client.id}"} class="ops-client-link"
                   >
                     <SaladUI.Avatar.avatar class="ops-avatar" aria-hidden="true">{initials(client.name)}</SaladUI.Avatar.avatar>
                     {client.name}
@@ -92,7 +95,7 @@
             </SaladUI.Table.table_body>
           </RitmicaWeb.DataTable.table>
         </SaladUI.Card.card>
-        <.live_component module={RitmicaWeb.Pagination} id="customer-pages"
+        <.live_component module={RitmicaWeb.Pagination} id="customer-pages" trail={@data.trail} empty={@data.page.rows == [] && !@params["client"]}
           first={path(org.id, :clients, branch.id, Map.delete(@client_filters, "cursor"))}
           current={Map.take(@client_filters, ~w(cursor))}
           next={@data.page.next && %{"cursor" => @data.page.next}} />
@@ -103,11 +106,10 @@
         data={@data}
         actor={@actor}
         work_token={@work_token}
-        params={Map.merge(Map.take(@params, ~w(tab before)), @client_filters)}
+        params={Map.merge(Map.take(@params, ~w(tab before entries_page)), @client_filters)}
         list_params={@client_filters}
         draft={@draft}
         errors={@errors}
-        form_key={@form_key}
         editor_id={@editor_id}
       />
 

@@ -23,26 +23,11 @@
     </p>
   </div>
 
-  <section :if={@mode == "note"} aria-label={gettext("Внутренние заметки")}>
-    <p :if={@notes == []} class="work-hint">{gettext("Внутренних заметок пока нет.")}</p>
-    <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="journal-note-rows" rows={@notes} orders={[]}>
-      <ol :if={@notes != []} class="work-history">
-        <li :for={note <- page_rows}>
-          <time datetime={DateTime.to_iso8601(note.inserted_at)}>
-            {format_local(note.inserted_at, @context.branch, "%d.%m.%Y %H:%M")}
-          </time>
-          <strong>{note.author || gettext("Сотрудник №%{note_author_id}", note_author_id: note.author_id)}</strong>
-          <p class="work-history-change">{note.body}</p>
-        </li>
-      </ol>
-    </.live_component>
-  </section>
-
   <div :if={@mode} class="work-stack">
     <h3 :if={@kind == :visit}>{action_label(@mode)}</h3>
     <form
       id={"#{@id}-form"}
-      phx-change="edit"
+      data-admin-editor data-editor-key={@key} phx-change="edit"
       phx-submit="save"
       phx-target={@myself}
       class="work-stack"
@@ -124,10 +109,7 @@
           {gettext("Для оплаченного визита сервер проверит условия переноса и перенесёт оплату при подтверждении.")}
         </p>
         <p :if={slot = List.first(matching)} class="work-hint">
-          {gettext("Окончание")} {clock(slot.ends_at, @context.branch)} {slot.duration_minutes} {gettext("мин,")} {:erlang.float_to_binary(
-            slot.price_minor / 100,
-            decimals: 2
-          )} {slot.currency}
+          {gettext("Окончание")} {clock(slot.ends_at, @context.branch)} {slot.duration_minutes} {gettext("мин,")} {RitmicaWeb.Values.decimal(slot.price_minor)} {slot.currency}
           <span :if={slot.buffer_before_minutes > 0 || slot.buffer_after_minutes > 0}>
             {gettext(" буферы")} {slot.buffer_before_minutes} / {slot.buffer_after_minutes} {gettext("мин")}
           </span>
@@ -188,11 +170,6 @@
         <span>{gettext("Основание")}</span>
         <RitmicaWeb.WorkplaceControls.textarea name="entry[reason]" rows="2" maxlength="255" required value={@form["reason"]} />
       </SaladUI.Label.label>
-      <SaladUI.Label.label :if={@mode == "note"} class="work-field">
-        <span>{gettext("Внутренняя заметка")}</span>
-        <RitmicaWeb.WorkplaceControls.textarea name="entry[body]" rows="3" maxlength="5000" required value={@form["body"]} />
-      </SaladUI.Label.label>
-
       <p :if={@mode == "correct"} class="work-hint">
         {gettext("Новый результат:")} {if correction_target(@context.visit) == :no_show,
           do: gettext("Не пришёл"),
@@ -250,7 +227,7 @@
           :if={@kind == :visit}
           type="button"
           class="work-button work-outline"
-          phx-click="dismiss"
+          data-editor-exit phx-click="dismiss"
           phx-target={@myself}
         >
           {gettext("Назад к действиям")}

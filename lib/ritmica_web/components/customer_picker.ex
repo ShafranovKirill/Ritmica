@@ -47,17 +47,17 @@ defmodule RitmicaWeb.CustomerPicker do
       <SaladUI.Button.button :for={customer <- @matches || []}
         id={(@result_id_prefix || @id <> "-") <> to_string(customer.id)}
         type="button" variant="outline" class="work-button work-outline customer-picker-result"
-        phx-click={@select_event} phx-target={@target} phx-value-id={customer.id} data-admin-edit-change
+        phx-click={@select_event} phx-target={@target} phx-value-id={customer.id}
         disabled={customer.id in @disabled_ids}>
         <span>{customer.name}</span>
         <small :if={Map.has_key?(customer, :candidate)} class="work-hint">{gettext("Подтвердить совпадение · №%{id}", id: customer.id)}</small>
-        <small :if={Map.get(customer, :phone)} class="work-hint">{customer.phone}</small>
+        <small :if={Map.get(customer, :phone)} class="work-hint">{RitmicaWeb.Values.phone(customer.phone)}</small>
       </SaladUI.Button.button>
       <p :if={@matches == [] && searchable?(@query)} class="work-hint" role="status">{gettext("Клиент не найден.")}</p>
       <SaladUI.Button.button :if={@matches == [] && @can_create? && searchable?(@query)}
         id={@id <> "-create"} type="button" variant="outline"
         class="work-button work-outline customer-picker-create" phx-click={@create_event}
-        phx-target={@target} phx-value-query={@query} data-admin-edit-change>
+        phx-target={@target} phx-value-query={@query}>
         <JournalComponents.journal_icon name="plus" />
         {gettext("Создать клиента")}
       </SaladUI.Button.button>

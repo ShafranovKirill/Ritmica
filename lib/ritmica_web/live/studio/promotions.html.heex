@@ -1,33 +1,69 @@
-<section class="work-card admin-card">
+<section class="admin-stack">
   <% owner = @data.branch.id %>
-  <% manage = Ritmica.Permissions.available?(@data.org,:edit_branch) %>
-  <p :if={@data.promotions == []} class="work-hint">{gettext("Пока нет акций.")}</p>
-  <ul class="studio-branch-list">
-    <li :for={item <- @data.promotions}>
-      <div><strong>{item.name}</strong> {item.percent}%
-        <span :if={!item.active}>{gettext("Выключена")}</span>
-        <RitmicaWeb.SharedItem.badge :if={!item.owner_branch_id} />
-        <span :if={!manage && !item.branch_visible} class="work-hint">{gettext("Отключено здесь")}</span>
-      </div>
-      <RitmicaWeb.DataTable.action :if={editable?(item,@data)} id={"edit-promotion-#{item.id}"}
-        patch={StudioLive.dialog_path(@data, @params, "edit_promotion", item.id)} icon="pencil" label={gettext("Изменить")} />
-      <RitmicaWeb.SharedItem.visibility :if={manage && is_list(item.disabled_branch_ids)} kind="promotion" item={item} event="promotion-visibility" />
-    </li>
-  </ul>
-  <% item = editable_item(@data.promotions, @params["edit_promotion"], @data) %>
+  <% manage = Ritmica.Permissions.available?(@data.org, :edit_branch) %>
+  <RitmicaWeb.FilterBar.empty :if={@data.promotions == []}>{gettext("Пока нет акций.")}</RitmicaWeb.FilterBar.empty>
+  <SaladUI.Card.card :if={@data.promotions != []} class="work-card loyalty-directory">
+    <RitmicaWeb.DataTable.table id="promotions" class="loyalty-table">
+      <SaladUI.Table.table_header>
+        <SaladUI.Table.table_row>
+          <SaladUI.Table.table_head>{gettext("Название")}</SaladUI.Table.table_head>
+          <SaladUI.Table.table_head>{gettext("Скидка")}</SaladUI.Table.table_head>
+          <SaladUI.Table.table_head>{gettext("В этом филиале")}</SaladUI.Table.table_head>
+          <SaladUI.Table.table_head class="loyalty-actions-col">{gettext("Действия")}</SaladUI.Table.table_head>
+        </SaladUI.Table.table_row>
+      </SaladUI.Table.table_header>
+      <SaladUI.Table.table_body>
+        <SaladUI.Table.table_row :for={item <- @data.promotions}>
+          <SaladUI.Table.table_cell data-label={gettext("Название")}>
+            {item.name} <RitmicaWeb.SharedItem.badge :if={!item.owner_branch_id} />
+          </SaladUI.Table.table_cell>
+          <SaladUI.Table.table_cell data-label={gettext("Скидка")}>{item.percent}%</SaladUI.Table.table_cell>
+          <SaladUI.Table.table_cell data-label={gettext("В этом филиале")}>
+            <RitmicaWeb.SharedItem.loyalty_status kind="promotion" item={item} />
+          </SaladUI.Table.table_cell>
+          <SaladUI.Table.table_cell class="loyalty-actions-col">
+            <RitmicaWeb.DataTable.action :if={editable?(item,@data) || (manage && item.active && is_list(item.disabled_branch_ids))} id={"edit-promotion-#{item.id}"}
+              patch={StudioLive.dialog_path(@data, @params, "edit_promotion", item.id)} icon="pencil" label={gettext("Изменить")} />
+          </SaladUI.Table.table_cell>
+        </SaladUI.Table.table_row>
+      </SaladUI.Table.table_body>
+    </RitmicaWeb.DataTable.table>
+  </SaladUI.Card.card>
+  <% item = service(@data.promotions, id(@params["edit_promotion"])) %>
+  <% limited = item && !editable?(item, @data) %>
   <RitmicaWeb.AdminFields.create_dialog :if={manage && (item || @params["add_promotion"] == "1")} id="promotion-dialog"
-    title={if item, do: gettext("Изменить акцию"), else: gettext("Добавить акцию")}
+    modal_class="loyalty-editor" size={:large} title={if item, do: gettext("Настройки акции"), else: gettext("Добавить акцию")}
     trigger={if item, do: "edit-promotion-#{item.id}", else: "add_promotion-trigger"} close_path={StudioLive.dialog_path(@data, @params)}>
-    <.editor :let={{values, errors}} id="promotion-form" context={@context} revision={item && Repo.revision(item)}
-      validate={&Ritmica.Promotions.changeset(item || %Ritmica.Promotions{}, &1)}
-      save={&Ritmica.Promotions.save(@context.actor, &2.id, owner, item, &1, [])}>
-      <.field name="name" label={gettext("Название")} value={value(values,item,"name")} error={errors["name"]} />
-      <.field name="percent" type="number" label={gettext("Скидка, %")} value={value(values,item,"percent")} error={errors["percent"]} />
-      <input type="hidden" name="active" value="false" />
-      <SaladUI.Label.label><RitmicaWeb.WorkplaceControls.checkbox name="active" value="true"
-        checked={Map.get(values,"active",if(item, do: item.active, else: true)) in [true,"true"]} />{gettext("Акция действует")}</SaladUI.Label.label>
-      <RitmicaWeb.SharedItem.scope :if={Ritmica.Permissions.available?(@data.org,:shared_promotions)}
-        checked={Map.get(values,"shared",to_string(!!(item && !item.owner_branch_id)))=="true"} existing={!!(item && !item.owner_branch_id)} />
-    </.editor>
+    <%= if limited do %>
+      <.editor :let={{values, _}} id="promotion-availability" context={@context}
+        save={fn params, org -> Ritmica.LoyaltyScope.visibility(@context.actor, org.id, owner, Ritmica.Promotions, item.id, params["visible"] == "true") end}>
+        <SaladUI.Card.card class="work-card admin-card admin-stack">
+          <h3>{item.name}</h3>
+          <RitmicaWeb.SharedItem.setting name="visible" label={gettext("Действует в филиале «%{name}»", name: @data.branch.name)}
+            checked={Map.get(values, "visible", to_string(item.branch_visible)) == "true"} />
+        </SaladUI.Card.card>
+      </.editor>
+    <% else %>
+      <.editor :let={{values, errors}} id="promotion-form" context={@context} revision={item && Repo.revision(item)}
+        validate={&Ritmica.Promotions.changeset(item || %Ritmica.Promotions{}, &1)}
+        save={&Ritmica.Promotions.save(@context.actor, &2.id, owner, item, &1, [])}>
+        <% shared = Map.get(values, "shared", to_string(!!(item && !item.owner_branch_id))) == "true" %>
+        <SaladUI.Card.card class="work-card admin-card admin-stack">
+          <h3>{gettext("Условия акции")}</h3>
+          <.field name="name" label={gettext("Название")} value={value(values,item,"name")} error={errors["name"]} />
+          <.field name="percent" type="number" label={gettext("Скидка, %")} min="1" max="100" value={value(values,item,"percent")} error={errors["percent"]} />
+        </SaladUI.Card.card>
+        <SaladUI.Card.card class="work-card admin-card admin-stack">
+          <h3>{gettext("Доступность")}</h3>
+          <RitmicaWeb.SharedItem.setting name="active" label={if shared, do: gettext("Акция действует в сети"), else: gettext("Акция действует")}
+            checked={Map.get(values,"active",if(item, do: item.active, else: true)) in [true,"true"]} />
+          <RitmicaWeb.SharedItem.setting :if={Ritmica.Permissions.available?(@data.org,:shared_promotions)}
+            name="shared" checked={shared} label={gettext("Общая для всех филиалов")} hint={gettext("Размер скидки будет одинаковым во всех филиалах.")} />
+          <RitmicaWeb.SharedItem.setting :if={shared} name="branch_enabled" label={gettext("Доступна в филиале «%{name}»", name: @data.branch.name)}
+            hint={gettext("Для применения скидки акция должна действовать в сети.")}
+            checked={Map.get(values, "branch_enabled", to_string(!item || item.branch_visible)) == "true"} />
+        </SaladUI.Card.card>
+      </.editor>
+    <% end %>
   </RitmicaWeb.AdminFields.create_dialog>
 </section>

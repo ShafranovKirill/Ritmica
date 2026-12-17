@@ -55,7 +55,7 @@ defmodule RitmicaWeb.OperationsLive.AuditRegistry do
 
   def page_size(raw) do
     size = id(raw)
-    if size in Audit.page_sizes(), do: size, else: 25
+    if size in Audit.page_sizes(), do: size, else: Ritmica.ListPage.size()
   end
 
   defp page_params(params, filters), do: Map.merge(Map.take(params, ~w(size)), filters)

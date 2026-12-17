@@ -48,11 +48,17 @@ defmodule RitmicaWeb.WaitlistPanel do
   def handle_event(event, params, socket) do
     if RitmicaWeb.WorkplaceScope.authenticated?(socket),
       do: {:noreply, command(event, params, socket)},
-      else: {:noreply, redirect(socket, to: "/admin/sign-in")}
+      else: {:noreply, RitmicaWeb.WorkplaceAuth.expired(socket)}
   end
 
   defp command("retry", _, socket), do: refresh(socket)
   defp command(_, _, %{assigns: %{data: nil}} = socket), do: refresh(socket)
+
+  defp command("wait-sort", %{"sort" => sort}, socket)
+       when sort in ["", "customer", "service", "date"] do
+    params = socket.assigns.params |> Map.delete("page") |> Map.put("sort", sort)
+    push_patch(socket, to: panel_path(socket.assigns, params))
+  end
 
   defp command("change-entry", params, socket) do
     draft = Map.merge(socket.assigns.draft, entry_attrs(params))
@@ -126,7 +132,7 @@ defmodule RitmicaWeb.WaitlistPanel do
           form_key: Ecto.UUID.generate(),
           notice: gettext("Запрос добавлен.")
         )
-        |> push_event("admin:saved", %{id: "wait-entry-form", reset: true})
+        |> push_event("editor:saved", %{id: "wait-entry-form", reset: true})
         |> refresh()
 
       {:error, {:customer_fields, errors}} ->
@@ -139,7 +145,7 @@ defmodule RitmicaWeb.WaitlistPanel do
           errors: AdminFields.errors(error),
           notice: OperationsLive.message(reason)
         )
-        |> push_event("admin:invalid", %{id: "wait-entry-form"})
+        |> push_event("editor:invalid", %{id: "wait-entry-form"})
     end
   end
 
@@ -161,7 +167,12 @@ defmodule RitmicaWeb.WaitlistPanel do
 
   defp panel_path(%{journal: nil, org: org, branch: branch}, params),
     do:
-      OperationsLive.path(org.id, :waitlist, branch.id, Map.take(params, ~w(entry day q journal)))
+      OperationsLive.path(
+        org.id,
+        :waitlist,
+        branch.id,
+        Map.take(params, ~w(entry day q journal sort page))
+      )
 
   defp panel_path(%{journal: journal, org: org, branch: branch}, params) do
     JournalPaths.journal_path(
@@ -170,7 +181,9 @@ defmodule RitmicaWeb.WaitlistPanel do
       Map.merge(journal, %{
         "waitlist" => "1",
         "wait_entry" => params["entry"],
-        "wait_q" => params["q"]
+        "wait_q" => params["q"],
+        "wait_sort" => params["sort"],
+        "wait_page" => params["page"]
       })
     )
   end

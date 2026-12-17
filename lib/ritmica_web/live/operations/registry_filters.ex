@@ -7,10 +7,10 @@ defmodule RitmicaWeb.OperationsLive.RegistryFilters do
   @delivery_fields ~w(from to event channel status)
 
   def params(:audit, params),
-    do: filters(params, @audit_fields ++ ~w(before record object_offset))
+    do: filters(params, @audit_fields ++ ~w(before record object_offset page_ref))
 
   def params(:notifications, params),
-    do: filters(params, @delivery_fields ++ ~w(before_delivery before_wait record))
+    do: filters(params, @delivery_fields ++ ~w(before_delivery before_wait record page_ref))
 
   def submitted(:audit, params) do
     params
@@ -32,7 +32,7 @@ defmodule RitmicaWeb.OperationsLive.RegistryFilters do
     params
     |> Map.take(keys)
     |> Map.filter(fn {key, value} ->
-      limit = if key == "action", do: 100, else: 640
+      limit = Map.get(%{"action" => 100, "page_ref" => 2500}, key, 640)
 
       is_binary(value) and byte_size(value) in 1..limit and String.valid?(value) and
         not String.contains?(value, <<0>>)
@@ -64,7 +64,7 @@ defmodule RitmicaWeb.OperationsLive.RegistryFilters do
   defp date(_), do: {:error, :invalid_date}
 
   def time(value, zone),
-    do: value |> DateTime.shift_zone!(zone) |> Elixir.Calendar.strftime("%d.%m.%Y %H:%M")
+    do: RitmicaWeb.Values.local(value, zone)
 
   defp put_filter(map, _, nil), do: map
   defp put_filter(map, key, value), do: Map.put(map, key, value)

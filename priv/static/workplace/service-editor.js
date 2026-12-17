@@ -39,7 +39,7 @@ export const serviceEditor = {
     };
     this.el.addEventListener("click", this.onClick);
     this.el.addEventListener("keydown", this.onKey);
-    this.handleEvent("admin:invalid", ({id}) => {
+    this.handleEvent("editor:invalid", ({id}) => {
       if (this.el.closest("form").id !== id) return;
       requestAnimationFrame(() => {
         const error = this.el.querySelector('[role="alert"]:not([hidden]),[aria-invalid="true"]');

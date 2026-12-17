@@ -170,7 +170,7 @@ defmodule Ritmica.WorkplaceAnalyticsTest do
     assert {:ok, %{detail: page1, totals: utilization}} =
              Analytics.read(s.owner.id, s.org.id, {:branch, s.branch.id}, first, s.day, opts)
 
-    assert length(page1.rows) == 25
+    assert length(page1.rows) == 30
     assert page1.next
 
     assert {:ok, %{detail: page2, totals: ^utilization}} =
@@ -183,7 +183,7 @@ defmodule Ritmica.WorkplaceAnalyticsTest do
                Map.put(opts, :cursor, page1.next)
              )
 
-    assert length(page2.rows) == 7
+    assert length(page2.rows) == 2
     assert page2.next == nil
     assert Date.diff(hd(page2.rows).day, List.last(page1.rows).day) == 1
 

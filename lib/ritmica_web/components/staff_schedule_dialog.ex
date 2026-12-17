@@ -59,7 +59,8 @@ defmodule RitmicaWeb.StaffScheduleDialog do
         </footer>
       </form>
 
-      <form :if={!@confirming_shift_delete} id="staff-schedule-form" phx-submit="save" phx-change="change" phx-target={@target} class="staff-dialog-form">
+      <form :if={!@confirming_shift_delete} id="staff-schedule-form" data-admin-editor data-editor-key={@trigger}
+        data-editor-selection={Jason.encode!([Enum.sort(@days), Enum.map(@plan_people, & &1.id), @plan && Enum.sort(@preview.selected)])} phx-submit="save" phx-change="change" phx-target={@target} class="staff-dialog-form">
         <p :if={@mode in [:cancel, :remove]} class="work-hint">
           {if @mode == :cancel, do: gettext("Рабочий день сотрудника будет отменён."), else: gettext("Выберите рабочие дни, которые хотите убрать.")}
           {gettext("Записи за это время сначала нужно перенести на другое время или к другому сотруднику.")}

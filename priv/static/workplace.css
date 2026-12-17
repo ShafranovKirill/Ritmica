@@ -8,6 +8,7 @@
 @import "./workplace/journal-editor.css";
 @import "./workplace/journal-list.css";
 @import "./workplace/operations.css";
+@import "./workplace/detail-panel.css";
 @import "./workplace/groups.css";
 @import "./workplace/shell.css";
 @import "./workplace/operations-clients.css";

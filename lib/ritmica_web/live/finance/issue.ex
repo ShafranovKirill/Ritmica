@@ -5,11 +5,13 @@ defmodule RitmicaWeb.FinanceLive.Issue do
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
   import RitmicaWeb.FinanceLive, only: [checkout_link: 1, message: 1, path: 4, type_summary: 1]
-  alias Ritmica.{BenefitTypes, Customers, Workplace}
+  alias Ritmica.{BenefitTypes, Customers}
   alias Ritmica.Payments.PassRenewals
 
   @impl true
   def mount(socket) do
+    socket = RitmicaWeb.WorkplaceAuth.guard_events(socket)
+
     {:ok,
      assign(socket, draft: %{}, search: "", people: [], result: nil, error: nil, notice: nil)}
   end
@@ -93,16 +95,14 @@ defmodule RitmicaWeb.FinanceLive.Issue do
       key: key,
       mode: mode,
       section: section,
-      types: types,
-      work_token: token
+      types: types
     } = socket.assigns
 
     store = if mode == "sell", do: List.first(socket.assigns.stores)
     renewed_from = id(values["renewed_from"])
 
     result =
-      with {:ok, %{account_id: ^actor}} <- Workplace.authenticate(token, "staff"),
-           type when is_integer(type) <- id(values["type"]),
+      with type when is_integer(type) <- id(values["type"]),
            true <- Enum.any?(sale_types(types, section, mode), &(&1.id == type)),
            customer when is_integer(customer) <- id(values["customer"]),
            true <- mode != "sell" or section == :certificates or is_map(store),
@@ -158,10 +158,9 @@ defmodule RitmicaWeb.FinanceLive.Issue do
 
   defp load_people(%{assigns: a} = socket) do
     rows =
-      with {:ok, %{account_id: actor}} when actor == a.actor <-
-             Workplace.authenticate(a.work_token, "staff"),
-           {:ok, %{rows: rows}} <- Customers.search(actor, a.org, a.branch, {:name, a.search}, 30) do
-        selected_customer(rows, actor, a.org, a.branch, id(a.draft["customer"]))
+      with {:ok, %{rows: rows}} <-
+             Customers.search(a.actor, a.org, a.branch, {:name, a.search}, 30) do
+        selected_customer(rows, a.actor, a.org, a.branch, id(a.draft["customer"]))
       else
         _ -> []
       end
@@ -176,9 +175,7 @@ defmodule RitmicaWeb.FinanceLive.Issue do
       with "sell" <- a.mode,
            %{kind: :pass, terms: %{"service_id" => service}} <- type,
            customer when is_integer(customer) <- id(a.draft["customer"]),
-           {:ok, %{account_id: actor}} when actor == a.actor <-
-             Workplace.authenticate(a.work_token, "staff"),
-           {:ok, rows} <- PassRenewals.options(actor, a.org, a.branch, customer, service) do
+           {:ok, rows} <- PassRenewals.options(a.actor, a.org, a.branch, customer, service) do
         rows
       else
         _ -> []

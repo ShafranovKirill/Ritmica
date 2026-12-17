@@ -33,7 +33,7 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
       unknown: gettext("Результат неизвестен")
     ]
 
-  @page_size 100
+  @page_size Ritmica.ListPage.size()
 
   embed_templates("delivery_registry.html")
 
@@ -57,7 +57,15 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
          {:ok, transport} <- Notifications.email_transport_status(actor, org.id),
          {:ok, deliveries} <-
            page(:delivery, actor, org.id, branch.id, filters, params["before_delivery"]),
-         {:ok, wait_sms} <- page(:wait, actor, org.id, branch.id, filters, params["before_wait"]),
+         {:ok, wait_sms} <-
+           page(
+             :wait,
+             actor,
+             org.id,
+             branch.id,
+             %{filters | limit: max(0, @page_size + 1 - length(deliveries))},
+             params["before_wait"]
+           ),
          {:ok, detail} <- detail(actor, org.id, branch.id, params["record"]) do
       events =
         Enum.reject(localized_events(), fn {event, _} ->
@@ -68,8 +76,8 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
        %{
          rules: Map.new(rules, &{{&1.event, &1.channel}, &1}),
          delivery: Enum.take(deliveries, @page_size),
-         wait_sms: Enum.take(wait_sms, @page_size),
-         delivery_next: next(deliveries, wait_sms),
+         wait_sms: Enum.take(wait_sms, max(0, @page_size - length(deliveries))),
+         delivery_next: next(deliveries, wait_sms, params["before_wait"]),
          delivery_detail: detail,
          events: events,
          email_transport: transport,
@@ -94,6 +102,7 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
     end
   end
 
+  defp page(_, _, _, _, %{limit: 0}, _), do: {:ok, []}
   defp page(_, _, _, _, _, "end"), do: {:ok, []}
 
   defp page(source, actor, org, branch, filters, cursor) do
@@ -116,14 +125,28 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
     end
   end
 
-  defp next(deliveries, wait_sms) do
-    if length(deliveries) > @page_size or length(wait_sms) > @page_size do
-      %{"before_delivery" => cursor(deliveries), "before_wait" => cursor(wait_sms)}
+  # Preserve the existing source order (notifications, then invitations).
+  # The look-ahead row never advances the cursor of either source.
+  defp next(deliveries, wait, before_wait) do
+    left = @page_size - length(deliveries)
+
+    cond do
+      left < 0 ->
+        %{
+          "before_delivery" => Enum.at(deliveries, @page_size - 1).id,
+          "before_wait" => before_wait || "start"
+        }
+
+      length(wait) <= left ->
+        nil
+
+      left == 0 ->
+        %{"before_delivery" => "end", "before_wait" => before_wait || "start"}
+
+      true ->
+        %{"before_delivery" => "end", "before_wait" => Enum.at(wait, left - 1).id}
     end
   end
-
-  defp cursor(rows) when length(rows) > @page_size, do: Enum.at(rows, @page_size - 1).id
-  defp cursor(_), do: "end"
 
   defp detail(_, _, _, nil), do: {:ok, nil}
 

@@ -131,7 +131,7 @@ defmodule RitmicaWeb.WorkScheduleEntry do
     case result do
       {:ok, _} ->
         send(self(), {:work_schedule_entry_saved, immediate?(socket.assigns.values)})
-        {:noreply, push_event(socket, "group:editor-saved", %{id: "work-schedule-entry-form"})}
+        {:noreply, push_event(socket, "editor:saved", %{id: "work-schedule-entry-form"})}
 
       {:error, {:customer_fields, errors}} ->
         {:noreply, assign(socket, customer_errors: errors)}
@@ -201,8 +201,8 @@ defmodule RitmicaWeb.WorkScheduleEntry do
   end
 
   defp authenticate(%{actor: actor, work_token: token}) do
-    case Workplace.authenticate(token, "staff") do
-      {:ok, %{account_id: ^actor}} -> {:ok, actor}
+    case RitmicaWeb.WorkplaceAuth.current(token, "staff", actor) do
+      {:ok, _} -> {:ok, actor}
       _ -> {:error, :forbidden}
     end
   end
@@ -428,7 +428,7 @@ defmodule RitmicaWeb.WorkScheduleEntry do
 
     ~H"""
     <div id={@id}>
-    <.form for={to_form(@values, as: :entry)} id="work-schedule-entry-form" class="schedule-entry-form" novalidate data-group-editor
+    <.form for={to_form(@values, as: :entry)} id="work-schedule-entry-form" class="schedule-entry-form" novalidate data-admin-editor data-editor-key={@key}
       phx-change="change" phx-submit="save" phx-target={@myself}>
       <div class="schedule-entry-grid schedule-entry-columns">
         <div class="schedule-entry-card" role="group" aria-label={gettext("Сотрудник и время")}>

@@ -75,7 +75,7 @@ defmodule RitmicaWeb.JournalEntryFields do
   def clock(datetime, branch), do: format_local(datetime, branch, "%H:%M")
 
   def format_local(datetime, branch, format),
-    do: datetime |> DateTime.shift_zone!(branch.time_zone) |> Elixir.Calendar.strftime(format)
+    do: RitmicaWeb.Values.local(datetime, branch.time_zone, format)
 
   def parse_local(<<day::binary-size(10), "T", time::binary-size(5), _::binary>>, default) do
     with {:ok, day} <- date(day),

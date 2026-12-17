@@ -33,16 +33,32 @@ defmodule RitmicaWeb.VisitSheet do
   attr(:branch_name, :string, required: true)
   attr(:context, :map, required: true)
   attr(:navigation, Navigation, required: true)
-  attr(:history, :list, required: true)
+  attr(:history, :any, required: true)
   attr(:tab, :string, required: true)
   attr(:action, :string, default: nil)
-  attr(:drawer?, :boolean, default: false)
   attr(:drawer_base, :string, default: nil)
   attr(:trigger, :string, default: nil)
   attr(:host_hook?, :boolean, default: false)
   attr(:session_edit_path, :string, default: nil)
 
-  def visit_sheet(assigns), do: visit_sheet_markup(assigns)
+  def visit_sheet(assigns) do
+    nav = assigns.navigation
+
+    client =
+      if nav.client_path do
+        trail =
+          RitmicaWeb.EntityTrail.push(
+            assigns.context.actor,
+            assigns.organization.id,
+            panel_path(assigns),
+            nav.params
+          )
+
+        RitmicaWeb.EntityTrail.attach(nav.client_path, trail)
+      end
+
+    assigns |> assign(:navigation, %{nav | client_path: client}) |> visit_sheet_markup()
+  end
 
   attr(:visit, :map, required: true)
 
@@ -53,6 +69,28 @@ defmodule RitmicaWeb.VisitSheet do
       <span class="work-save-label">{gettext("Сохранить комментарий")}</span>
       <span class="work-save-progress">{gettext("Сохранение…")}</span>
     </SaladUI.Button.button>
+    """
+  end
+
+  defp tabs(assigns) do
+    tabs = [
+      %{key: "details", title: gettext("Визит"), patch: panel_path(assigns)},
+      %{key: "notes", title: gettext("Заметки"), patch: panel_path(assigns, %{"tab" => "notes"})},
+      %{
+        key: "history",
+        title: gettext("История"),
+        patch: panel_path(assigns, %{"tab" => "history"})
+      }
+    ]
+
+    notes? = Ritmica.Permissions.available?(assigns.organization, :notes)
+
+    assigns =
+      assign(assigns, :visible_tabs, Enum.reject(tabs, &(&1.key == "notes" and not notes?)))
+
+    ~H"""
+    <RitmicaWeb.DetailPanel.tabs id="visit-sheet" class="work-visit-tabs"
+      label={gettext("Карточка визита")} current={@tab} tab={@visible_tabs} />
     """
   end
 

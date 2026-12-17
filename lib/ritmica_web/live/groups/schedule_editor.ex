@@ -1,4 +1,7 @@
 defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
+  import RitmicaWeb.GroupsLive.ScheduleEditor.Recurrence
+  import RitmicaWeb.GroupsLive.ScheduleEditor.ScheduleDraft
+  import RitmicaWeb.GroupsLive.ScheduleEditor.ScheduleSubmission
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
@@ -6,14 +9,13 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1, options: 1]
   import RitmicaWeb.GroupsLive.Workspace, only: [creation: 4, error_text: 2, trainers: 2]
 
-  alias Ritmica.{Customers, Organizations, Permissions, Repo, Workplace}
+  alias Ritmica.{Customers, Organizations, Permissions, Workplace}
   alias Ritmica.Customers.Phone
   alias RitmicaWeb.{CustomerPicker, GroupsLive}
-  alias Ritmica.Scheduling.{Calendar, Groups}
+  alias Ritmica.Scheduling.Calendar
 
   @weekdays ~w(Пн Вт Ср Чт Пт Сб Вс)
   @max_rows 30
-  @max_occurrences 104
 
   @impl true
   def update(assigns, socket) do
@@ -247,8 +249,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
   end
 
   defp current_org(a) do
-    with {:ok, %{account_id: account}} when account == a.actor <-
-           Workplace.authenticate(a.work_token, "staff"),
+    with {:ok, _} <- RitmicaWeb.WorkplaceAuth.current(a.work_token, "staff", a.actor),
          {:ok, orgs} <- Organizations.list_for_account(a.actor),
          %{} = org <- Enum.find(orgs, &(&1.id == a.org.id)),
          true <- editor_access?(org, a) do
@@ -410,56 +411,10 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
   defp command("customer-remove", %{"id" => raw}, socket),
     do: {:noreply, update(socket, :customers, &Enum.reject(&1, fn c -> c.id == id(raw) end))}
 
-  defp command("exclude", %{"day" => day}, socket) do
-    case Date.from_iso8601(day) do
-      {:ok, value} ->
-        if value in socket.assigns.conflict_dates do
-          {:noreply,
-           socket
-           |> update(:exclusions, &Enum.uniq([value | &1]))
-           |> update(:conflict_dates, &List.delete(&1, value))}
-        else
-          {:noreply, socket}
-        end
-
-      _ ->
-        {:noreply, socket}
-    end
-  end
-
-  defp command("restore", %{"day" => day}, socket) do
-    {:noreply, update(socket, :exclusions, &Enum.reject(&1, fn d -> to_string(d) == day end))}
-  end
-
-  defp command("preview-spaces", _, socket) do
-    a = occurrence_draft(socket.assigns)
-
-    with %{id: service} <- chosen_service(a.catalog, a.draft),
-         {:ok, sessions, _breaks} <- occurrences(a, a.catalog, service) do
-      excluded =
-        if a.action == "edit" do
-          Enum.map(a.source.dates, & &1.session.id)
-        else
-          []
-        end
-
-      case Groups.preview_spaces(
-             a.actor,
-             a.org.id,
-             a.branch.id,
-             a.kind,
-             service,
-             sessions,
-             excluded
-           ) do
-        {:ok, preview} ->
-          {:noreply, assign(socket, space_preview: preview, space_reviewed?: true, error: nil)}
-
-        error ->
-          {:noreply, show_error(socket, error)}
-      end
-    else
-      error -> {:noreply, show_error(socket, error)}
+  defp command(event, params, socket) when event in ~w(exclude restore preview-spaces) do
+    case __MODULE__.ScheduleReview.review(event, params, socket) do
+      {:error, reason} -> {:noreply, show_error(socket, reason)}
+      reply -> reply
     end
   end
 
@@ -491,17 +446,19 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
       {:noreply,
        socket
        |> assign(error: nil, conflict_dates: [])
-       |> push_event("admin:saved", %{id: "group-series-form"})}
+       |> push_event("editor:saved", %{id: "group-series-form"})}
     else
       {:error, {:customer_fields, errors}} ->
-        {:noreply, assign(socket, customer_errors: errors)}
+        {:noreply, socket |> assign(customer_errors: errors) |> invalid()}
 
       reason ->
-        {:noreply, show_error(socket, reason)}
+        {:noreply, socket |> show_error(reason) |> invalid()}
     end
   end
 
   defp command(_, _, socket), do: {:noreply, socket}
+
+  defp invalid(socket), do: push_event(socket, "editor:invalid", %{id: "group-series-form"})
 
   defp new_row(a, kind) do
     %{
@@ -549,173 +506,6 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
     end
   end
 
-  defp save_schedule_with_customers(a, service, attrs) do
-    resolve_selected(a, a.customers, [], fn ids ->
-      save_drafts(a, service, %{attrs | customers: ids})
-    end)
-  end
-
-  defp resolve_selected(_, [], ids, fun), do: fun.(Enum.reverse(ids))
-
-  defp resolve_selected(a, [picked | rest], ids, fun) do
-    Customers.with_selection(a.actor, a.org.id, a.branch.id, picked, fn id ->
-      resolve_selected(a, rest, [id | ids], fun)
-    end)
-  end
-
-  defp save_drafts(%{new_customers: [], new_customer: nil} = a, service, attrs),
-    do: save_schedule(a, service, attrs)
-
-  defp save_drafts(a, service, attrs) do
-    if can_create_customer?(a.org) do
-      drafts = Enum.map(a.new_customers, & &1.values) ++ List.wrap(a.new_customer)
-
-      Repo.transaction(fn ->
-        with {:ok, customers} <- create_customers(a, drafts),
-             attrs = Map.update!(attrs, :customers, &(&1 ++ customers)),
-             {:ok, result} <- save_schedule(a, service, attrs) do
-          result
-        else
-          {:error, reason} -> Repo.rollback(reason)
-        end
-      end)
-    else
-      {:error, :forbidden}
-    end
-  end
-
-  defp create_customers(a, drafts) do
-    drafts
-    |> Enum.with_index()
-    |> Enum.reduce_while({:ok, []}, fn {draft, index}, {:ok, ids} ->
-      case CustomerPicker.create_customer(
-             a.actor,
-             a.org.id,
-             a.branch.id,
-             draft,
-             "#{a.key}-#{index}"
-           ) do
-        {:ok, customer} -> {:cont, {:ok, [customer.id | ids]}}
-        error -> {:halt, error}
-      end
-    end)
-  end
-
-  defp save_schedule(%{action: "edit", source: source} = a, service, attrs),
-    do:
-      Groups.edit(
-        a.actor,
-        a.org.id,
-        a.branch.id,
-        source.series.id,
-        service,
-        attrs,
-        a.source_revision,
-        a.key
-      )
-
-  defp save_schedule(a, service, attrs),
-    do: Groups.create(a.actor, a.org.id, a.branch.id, service, attrs, a.key)
-
-  defp update_draft(socket, params, options \\ []) do
-    a = socket.assigns
-    fields = ~w(service first comment query allow_extension public_booking_mode)
-    fields = if a.repeat?, do: ["last" | fields], else: fields
-    fields = if options[:search?], do: ["customer_query" | fields], else: fields
-
-    draft =
-      params
-      |> Map.take(fields)
-      |> Enum.filter(fn {_, value} -> is_binary(value) and byte_size(value) <= 4_000 end)
-      |> then(&Map.merge(a.draft, Map.new(&1)))
-
-    allowed = ~w(kind trainer start end capacity space_id)
-
-    row_params = if is_map(params["rows"]), do: params["rows"], else: %{}
-
-    rows =
-      Enum.reduce(a.rows, %{}, fn {key, row}, acc ->
-        fields = if is_map(row_params[key]), do: row_params[key], else: %{}
-
-        values =
-          for {field, value} <- fields,
-              field in allowed,
-              is_binary(value),
-              byte_size(value) <= 640,
-              into: %{},
-              do: {field, value}
-
-        row = Map.merge(row, values)
-
-        row =
-          if draft["service"] && draft["service"] != a.draft["service"] do
-            row
-            |> Map.put("capacity", capacity(a.catalog, draft["service"]))
-            |> Map.put("end", suggested_end(a.catalog, draft, row) || "")
-          else
-            case {params["_target"], row["kind"]} do
-              {["rows", ^key, field], "session"} when field in ["start", "trainer"] ->
-                Map.put(row, "end", suggested_end(a.catalog, draft, row) || row["end"])
-
-              _ ->
-                row
-            end
-          end
-
-        Map.put(acc, key, row)
-      end)
-
-    {rows, weekday} = move_single_day_rows(a, draft, rows)
-
-    overrides =
-      case params["space_overrides"] do
-        values when is_map(values) and map_size(values) <= @max_occurrences ->
-          Map.new(values, fn {key, value} -> {key, id(value)} end)
-
-        _ ->
-          a.space_overrides
-      end
-
-    socket
-    |> assign(
-      draft: draft,
-      rows: rows,
-      weekday: weekday,
-      space_overrides: overrides,
-      space_reviewed?: false
-    )
-    |> update_customer_form(params)
-  end
-
-  defp move_single_day_rows(a, draft, rows) do
-    with false <- a.repeat?,
-         true <- draft["first"] != a.draft["first"],
-         {:ok, date} <- Date.from_iso8601(draft["first"]) do
-      weekday = Date.day_of_week(date)
-      {remap_day(rows, a.weekday, weekday), weekday}
-    else
-      _ -> {rows, a.weekday}
-    end
-  end
-
-  defp remap_day(rows, source, target) do
-    Map.new(ordered_rows(rows, source), fn {key, row} ->
-      {key, Map.put(row, "weekday", target)}
-    end)
-  end
-
-  defp occurrence_draft(a) do
-    if a.repeat? do
-      a
-    else
-      %{
-        a
-        | draft: Map.put(a.draft, "last", a.draft["first"]),
-          rows: Map.new(ordered_rows(a.rows, a.weekday))
-      }
-    end
-  end
-
   defp only_service(%{services: [service]}), do: service
   defp only_service(_), do: nil
 
@@ -731,40 +521,6 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
 
   defp row_trainers(catalog, _, _), do: catalog.people
 
-  defp capacity(catalog, value) do
-    service = chosen_service(catalog, %{"service" => value})
-    to_string((service && service.capacity) || 1)
-  end
-
-  defp chosen_service(nil, _), do: nil
-
-  defp chosen_service(catalog, %{"service" => value}),
-    do: Enum.find(catalog.services, &(&1.id == id(value)))
-
-  defp suggested_end(catalog, draft, row) do
-    with %{id: service, duration_minutes: duration} <- chosen_service(catalog, draft),
-         {:ok, start} <- parse_time(row["start"]) do
-      offer =
-        Enum.find(
-          catalog.offers,
-          &(&1.service_id == service && &1.performer_id == id(row["trainer"]))
-        )
-
-      Elixir.Calendar.strftime(
-        Time.add(start, (offer && offer.duration_minutes) || duration, :minute),
-        "%H:%M"
-      )
-    else
-      _ -> nil
-    end
-  end
-
-  defp ordered_rows(rows, weekday) do
-    rows
-    |> Enum.filter(fn {_, row} -> row["weekday"] == weekday end)
-    |> Enum.sort_by(fn {key, _} -> id(key) end)
-  end
-
   defp append_rows(socket, rows) do
     a = socket.assigns
 
@@ -777,18 +533,6 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
       assign(socket, error: gettext("Можно добавить до %{count} строк.", count: @max_rows))
     end
   end
-
-  defp update_customer_form(%{assigns: %{new_customer: %{} = previous}} = socket, %{
-         "client" => attrs
-       })
-       when is_map(attrs) do
-    assign(socket,
-      new_customer: CustomerPicker.normalize(Map.merge(previous, attrs)),
-      customer_errors: %{}
-    )
-  end
-
-  defp update_customer_form(socket, _), do: socket
 
   defp search_customers(socket) do
     a = socket.assigns
@@ -810,172 +554,9 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
     end
   end
 
-  defp can_create_customer?(org), do: Permissions.available?(org, :create_customer)
-
   defp can_select_customer?(a) do
     a.new_customer == nil && customer_count(a) < if(a.kind == :personal, do: 1, else: 30)
   end
-
-  defp customer_count(a),
-    do: length(a.customers) + length(a.new_customers) + if(a.new_customer, do: 1, else: 0)
-
-  defp occurrences(a, catalog, service) do
-    with {:ok, first} <- Date.from_iso8601(a.draft["first"]),
-         {:ok, last} <- Date.from_iso8601(a.draft["last"]),
-         {:ok, mode} <- series_booking_mode(a),
-         true <- Date.diff(last, first) in 0..365,
-         {:ok, rules} <- validate_rows(a.rows, catalog, service, customer_count(a), a[:kind]),
-         :ok <- check_weekdays(a.rows, first, last),
-         dates = Enum.reject(Date.range(first, last), &(&1 in a.exclusions)),
-         pairs =
-           for(day <- dates, {_, rule} = entry <- rules, occurs?(day, rule, a), do: {day, entry}),
-         true <- length(pairs) in 1..@max_occurrences,
-         {:ok, {sessions, breaks}} <- expand(pairs, a, mode),
-         true <- sessions != [] do
-      {:ok, sessions, breaks}
-    else
-      {:error, _} = error -> error
-      _ -> {:error, :range}
-    end
-  end
-
-  defp choose_series_booking_mode?(a),
-    do: a.kind == :personal and a.action not in ["edit", "copy"] and customer_count(a) == 0
-
-  defp series_booking_mode(a) do
-    if choose_series_booking_mode?(a) do
-      case a.draft["public_booking_mode"] do
-        "online" -> {:ok, :online}
-        "phone" -> {:ok, :phone}
-        "hidden" -> {:ok, :hidden}
-        _ -> {:error, :invalid_booking_mode}
-      end
-    else
-      {:ok, nil}
-    end
-  end
-
-  defp occurs?(day, %{weekday: weekday, original_dates: dates}, a) do
-    if is_list(dates) && a.original_period == {a.draft["first"], a.draft["last"]},
-      do: day in dates,
-      else: Date.day_of_week(day) == weekday
-  end
-
-  defp check_weekdays(rows, first, last) do
-    weekdays = MapSet.new(Date.range(first, last), &Date.day_of_week/1)
-
-    missing =
-      rows
-      |> Map.values()
-      |> Enum.map(& &1["weekday"])
-      |> Enum.uniq()
-      |> Enum.reject(&MapSet.member?(weekdays, &1))
-      |> Enum.sort()
-
-    if missing == [], do: :ok, else: {:error, {:weekdays, missing}}
-  end
-
-  defp preview_count(rows, draft, exclusions, original_period) do
-    with {:ok, first} <- Date.from_iso8601(draft["first"]),
-         {:ok, last} <- Date.from_iso8601(draft["last"]),
-         true <- Date.diff(last, first) in 0..365 do
-      days = Enum.reject(Date.range(first, last), &(&1 in exclusions))
-      context = %{draft: draft, original_period: original_period}
-
-      rows
-      |> Map.values()
-      |> Enum.filter(&(&1["kind"] == "session"))
-      |> Enum.sum_by(fn row ->
-        rule = %{weekday: row["weekday"], original_dates: row["original_dates"]}
-        Enum.count(days, &occurs?(&1, rule, context))
-      end)
-    end
-  end
-
-  defp validate_rows(rows, catalog, service, guests, kind) do
-    group_trainers = MapSet.new(trainers(catalog, service), & &1.id)
-    active = MapSet.new(catalog.people, & &1.id)
-
-    rows
-    |> Enum.sort_by(fn {key, _} -> id(key) end)
-    |> Enum.reduce_while({:ok, []}, fn {key, row}, {:ok, acc} ->
-      with {:ok, start} <- parse_time(row["start"]),
-           {:ok, finish} <- parse_time(row["end"]),
-           true <- Time.compare(start, finish) == :lt,
-           true <- row["kind"] in ~w(session break) do
-        base = %{
-          row_key: key,
-          weekday: row["weekday"],
-          performer_id: id(row["trainer"]),
-          start: start,
-          end: finish,
-          original_dates: row["original_dates"],
-          public_booking_mode: row["public_booking_mode"]
-        }
-
-        if row["kind"] == "break" do
-          if MapSet.member?(active, base.performer_id),
-            do: {:cont, {:ok, [{:break, base} | acc]}},
-            else: {:halt, {:error, :rows}}
-        else
-          case if(kind == :personal, do: 1, else: id(row["capacity"])) do
-            capacity when capacity in 1..2_147_483_647 and capacity >= guests ->
-              if MapSet.member?(group_trainers, base.performer_id) do
-                rule = Map.merge(base, %{capacity: capacity, space_id: id(row["space_id"])})
-                {:cont, {:ok, [{:session, rule} | acc]}}
-              else
-                {:halt, {:error, :rows}}
-              end
-
-            _ ->
-              {:halt, {:error, :capacity}}
-          end
-        end
-      else
-        _ -> {:halt, {:error, :rows}}
-      end
-    end)
-  end
-
-  defp expand(pairs, a, mode) do
-    now = DateTime.utc_now()
-
-    Enum.reduce_while(pairs, {:ok, {[], []}}, fn {day, {type, rule}}, {:ok, {sessions, breaks}} ->
-      with [start] <- Calendar.local_times(day, rule.start, a.branch),
-           [finish] <- Calendar.local_times(day, rule.end, a.branch),
-           true <- DateTime.after?(start, now) do
-        case type do
-          :break ->
-            {:cont, {:ok, {sessions, [Map.put(rule, :day, day) | breaks]}}}
-
-          :session ->
-            spec = %{
-              performer_id: rule.performer_id,
-              capacity: rule.capacity,
-              occurrence_key: "#{rule.row_key}-#{Date.to_iso8601(day)}",
-              space_id:
-                Map.get(
-                  a.space_overrides,
-                  "#{rule.row_key}-#{Date.to_iso8601(day)}",
-                  rule.space_id
-                ),
-              public_booking_mode: mode || rule.public_booking_mode || :online,
-              starts_at: start,
-              ends_at: finish,
-              open_group_time: a.draft["allow_extension"] == "true"
-            }
-
-            {:cont, {:ok, {[spec | sessions], breaks}}}
-        end
-      else
-        false -> {:halt, {:error, {:past, day}}}
-        _ -> {:halt, {:error, {:ambiguous_or_missing_local_time, [day]}}}
-      end
-    end)
-  end
-
-  defp parse_time(<<_::binary-size(5)>> = time), do: Time.from_iso8601(time <> ":00")
-  defp parse_time(_), do: {:error, :invalid_time}
 
   defp show_error(socket, {:error, {:unavailable, starts} = error}) do
     branch = socket.assigns.branch
@@ -1038,7 +619,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
         {:error, :range} ->
           gettext(
             "Выберите период до года и не более %{count} занятий и перерывов. В периоде должно быть хотя бы одно занятие.",
-            count: @max_occurrences
+            count: __MODULE__.Recurrence.limit()
           )
 
         {:error, {:past, day}} ->

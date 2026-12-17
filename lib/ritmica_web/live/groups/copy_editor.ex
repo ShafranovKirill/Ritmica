@@ -27,7 +27,7 @@ defmodule RitmicaWeb.GroupsLive.CopyEditor do
     <AdminFields.create_dialog id="group-copy" title={gettext("Копирование расписания")}
       trigger={if @row, do: "copy-row-#{@row}", else: "copy-day-#{@day}"} close_path={GroupsLive.path(@data.org.id, @data.branch.id, %{"day" => @data.day})}>
       <p>{gettext("Исходная дата — %{date}. Записи клиентов остаются в исходных занятиях.", date: Calendar.strftime(@day, "%d.%m.%Y"))}</p>
-      <form class="admin-stack" phx-target={@myself} phx-submit="preview" phx-change="change">
+      <form id="group-copy-form" data-admin-editor data-editor-key={@key} data-editor-selection={Enum.join(@dates, ",")} class="admin-stack" phx-target={@myself} phx-submit="preview" phx-change="change">
         <AdminFields.field name="selection" type="select" id="group-copy-selection" label={gettext("Куда копировать")} value={@draft["selection"] || "range"} options={[{gettext("Диапазон и дни недели"), "range"}, {gettext("Отдельные даты"), "dates"}]} />
         <div :if={@draft["selection"] == "dates"} class="admin-stack">
           <AdminFields.field name="date" type="date" label={gettext("Добавить дату")} value={@draft["date"]} />

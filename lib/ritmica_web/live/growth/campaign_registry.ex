@@ -5,9 +5,13 @@ defmodule RitmicaWeb.GrowthLive.CampaignRegistry do
   alias Ritmica.{Campaigns, CRM, Notifications}
 
   def load(actor, org, params) do
-    with {:ok, campaigns} <- Campaigns.list(actor, org.id),
+    with {:ok, campaigns} <-
+           if(params["campaign"],
+             do: {:ok, nil},
+             else: Campaigns.page(actor, org.id, params["page"])
+           ),
          {:ok, segments} <- CRM.segments(actor, org.id),
-         {:ok, result} <- campaign_result(actor, org.id, campaigns, params),
+         {:ok, result} <- campaign_result(actor, org.id, params),
          {:ok, rules} <- Notifications.list_rules(actor, org.id) do
       channels =
         for rule <- rules, rule.event == :campaign, into: %{}, do: {rule.channel, rule.enabled}
@@ -17,22 +21,22 @@ defmodule RitmicaWeb.GrowthLive.CampaignRegistry do
     end
   end
 
-  defp campaign_result(_, _, _, params) when not is_map_key(params, "campaign"), do: {:ok, nil}
+  defp campaign_result(_, _, params) when not is_map_key(params, "campaign"), do: {:ok, nil}
 
-  defp campaign_result(actor, org, campaigns, params) do
-    with %{id: campaign_id} = campaign <- Enum.find(campaigns, &(&1.id == id(params["campaign"]))),
+  defp campaign_result(actor, org, params) do
+    with campaign_id when is_integer(campaign_id) <- id(params["campaign"]),
+         {:ok, {campaign, counts}} <- Campaigns.summary(actor, org, campaign_id),
          {:ok, page} <-
            Campaigns.results(
              actor,
              org,
              campaign_id,
              state(params["status"]),
-             100,
+             Ritmica.ListPage.size(),
              id(params["after"]) || 0,
              if(params["sort"] == "newest", do: :desc, else: :asc)
-           ),
-         {:ok, results} <- Campaigns.results(actor, org, campaign_id) do
-      {:ok, %{campaign: campaign, page: page, counts: Enum.frequencies_by(results, & &1.status)}}
+           ) do
+      {:ok, %{campaign: campaign, page: page, counts: counts}}
     else
       nil -> {:error, :not_found}
       error -> error

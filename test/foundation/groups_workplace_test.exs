@@ -141,6 +141,19 @@ defmodule Ritmica.GroupsWorkplaceTest do
     assert has_element?(view, "#weekly-group-rows")
     assert has_element?(view, "#group-schedule-dialog .schedule-dates-list")
     assert has_element?(view, "#group-series-open-#{series.id}")
+    render_change(element(view, "#series-date-rows form"), %{"sort" => "latest"})
+    assert has_element?(view, ".schedule-dates-list li:first-child #group-session-#{second.id}")
+    render_click(element(view, "#group-series-tab-notes"))
+    assert assert_patch(view) =~ "series_section=notes"
+
+    assert render_submit(element(view, "#series-note"), %{"body" => "Проверка серии"}) =~
+             "Проверка серии"
+
+    render_click(element(view, "#group-series-tab-history"))
+    assert assert_patch(view) =~ "series_section=history"
+    assert has_element?(view, "#group-series-tab-history[aria-current=page]")
+    assert has_element?(view, ".schedule-history", "Занятие создано")
+    refute has_element?(view, ".schedule-dates-list")
     render_click(element(view, "#group-series-tab-add"))
     assert assert_patch(view) =~ "series_section=add"
     assert has_element?(view, "a[href*='group_series=#{series.id}']", "Добавить даты в окнах")
@@ -184,6 +197,10 @@ defmodule Ritmica.GroupsWorkplaceTest do
     assert card_path =~ "record=#{first.id}"
     assert has_element?(view, "#schedule-session-drawer")
     refute has_element?(view, "#group-schedule-dialog")
+    render_click(element(view, "#schedule-session-tab-history"))
+    assert assert_patch(view) =~ "record_tab=history"
+    assert has_element?(view, ".schedule-history [data-subject='#{first.id}']")
+    refute has_element?(view, ".schedule-history [data-subject='#{second.id}']")
 
     journal =
       "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}&view=list"
@@ -222,7 +239,11 @@ defmodule Ritmica.GroupsWorkplaceTest do
     shift(s, trainer)
 
     assert {:ok, _} =
-             Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [:group_classes, :payments])
+             Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [
+               :group_classes,
+               :payments,
+               :advertising
+             ])
 
     moments = for day <- [s.day, Date.add(s.day, 7)], do: moment(s, ~T[10:00:00], day)
     %{sessions: [first, next]} = series(s, trainer, moments)
@@ -278,10 +299,49 @@ defmodule Ritmica.GroupsWorkplaceTest do
     assert {:error, {:live_redirect, %{to: visit_path}}} =
              render_click(element(view, "#schedule-participant-visit-#{a}"))
 
+    # Compare the same paid booking across all four return adapters.
+    origin = "/admin/organizations/#{s.org.id}"
+    visit_base = origin <> "/visits/#{a}"
+
+    snapshots =
+      for {path, back} <- [
+            {visit_path, card},
+            {visit_base <> "?day=#{s.day}", "/branches/#{s.branch.id}/journal?"},
+            {visit_base <> "?from_client=#{s.customer.id}", "/operations/clients?"},
+            {visit_base <> "?from_conversion=1&conversion_branch=#{s.branch.id}",
+             "/network/advertising/conversions?"}
+          ] do
+        {:ok, drawer, html} = live(conn, path)
+
+        assert has_element?(
+                 drawer,
+                 "#visit-sheet.schedule-record-drawer .ritmica-dialog-close[href*='#{back}']"
+               )
+
+        assert has_element?(drawer, "#schedule-payment-#{a}")
+        assert has_element?(drawer, "#visit-sheet [data-save-comment]")
+        doc = LazyHTML.from_document(html)
+
+        for selector <- [
+              "#visit-title",
+              ".schedule-visit-summary",
+              "#visit-sheet .detail-tabs",
+              "#visit-actions-#{a}"
+            ] do
+          text = doc |> LazyHTML.query(selector) |> LazyHTML.text() |> String.trim()
+          refute text == ""
+          text
+        end
+      end
+
+    assert length(Enum.uniq(snapshots)) == 1
+
     assert {:ok, visit, _} = live(conn, visit_path)
 
+    render_click(element(visit, ".work-visit-tabs a", "Заметки"))
+
     assert visit
-           |> form("#visit-notes-#{a}-form", entry: %{body: "Нужен коврик"})
+           |> form("#visit-notes-#{a}-form", body: "Нужен коврик")
            |> render_submit() =~ "Нужен коврик"
 
     assert {:ok, []} = Ritmica.Notes.booking_notes(s.owner.id, s.org.id, b.id)
@@ -534,7 +594,7 @@ defmodule Ritmica.GroupsWorkplaceTest do
            |> form("#group-session-note", %{"body" => "Подготовить коврики"})
            |> render_submit() =~ "Подготовить коврики"
 
-    assert has_element?(view, "#schedule-action-note", "(1)")
+    assert has_element?(view, "#schedule-session-tab-notes[aria-current=page]")
   end
 
   test "registering a new participant rolls back the client if the session requires a pass" do

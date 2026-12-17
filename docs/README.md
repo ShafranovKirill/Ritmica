@@ -2,6 +2,7 @@
 
 | Что нужно | Где смотреть |
 | --- | --- |
+| Архитектура и единый интерфейс | [ТЗ](architecture-spec.md) · [Девять этапов](../development/architecture/README.md) |
 | Запустить проект или сделать релиз | [README проекта](../README.md) |
 | Найти модуль и понять, за какие данные он отвечает | [Карта модулей](modules/README.md) |
 | Единый кабинет и общие сущности | [ТЗ](unified-workspace-spec.md) · [Шесть этапов](../development/unified-workspace/README.md) |

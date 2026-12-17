@@ -6,7 +6,7 @@ defmodule RitmicaWeb.FinanceLive do
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1, booking_price: 2]
 
   alias Ritmica.{Access, BenefitTypes, Catalog, Certificates, Customers, Organizations, Passes}
-  alias Ritmica.{Payments, Registries, Workplace}
+  alias Ritmica.{Payments, Registries}
   alias RitmicaWeb.FinanceLive.{Issue, Ledger, RefundForm}
   alias RitmicaWeb.NetworkWorkspace
   alias Ritmica.Payments.Fiscal
@@ -94,7 +94,10 @@ defmodule RitmicaWeb.FinanceLive do
   end
 
   @impl true
-  def handle_params(params, _, socket) do
+  def handle_params(params, uri, socket) do
+    {params, trail} = RitmicaWeb.PageTrail.read(params, uri, socket.assigns.actor)
+    socket = assign(socket, :trail, trail)
+
     params =
       if socket.assigns.live_action == :network_catalog do
         params |> Map.take(~w(org branch kind new op edit)) |> Map.put("section", "types")
@@ -107,12 +110,13 @@ defmodule RitmicaWeb.FinanceLive do
      |> assign(
        params: params,
        error: nil,
-       notice: nil,
+       notice: Phoenix.Flash.get(socket.assigns.flash, :info),
        draft: %{},
        search: "",
        key: action_key(params)
      )
-     |> refresh()
+     |> clear_flash(:info)
+     |> refresh(:patch)
      |> prepare_type_editor()
      |> redirect_catalog()}
   end
@@ -143,32 +147,67 @@ defmodule RitmicaWeb.FinanceLive do
   end
 
   @impl true
+  def handle_info({:empty_registry, current, to}, socket),
+    do: RitmicaWeb.Pagination.recover(socket, current, to)
+
   def handle_info(:workplace_access_changed, socket) do
-    {:noreply, socket |> assign(draft: %{}, search: "") |> refresh()}
+    {:noreply,
+     socket
+     |> RitmicaWeb.PageTrail.reset()
+     |> assign(data: nil, draft: %{}, search: "", key: Ecto.UUID.generate())
+     |> refresh()}
   end
 
   def handle_info(:finance_record_changed, socket), do: {:noreply, refresh(socket)}
 
   @impl true
+  def handle_event("search", %{"q" => query}, %{assigns: %{data: %{section: section}}} = socket)
+      when section in [:passes, :certificates] and is_binary(query) and byte_size(query) <= 640 do
+    {:noreply, socket |> assign(search: query) |> refresh(:search)}
+  end
+
+  # A filter only changes the URL. handle_params authenticates and loads the new page.
+  def handle_event(
+        "filters",
+        values,
+        %{assigns: %{data: %{section: section}, live_action: :finance}} = socket
+      )
+      when section in [:passes, :certificates] do
+    {:noreply, command("filters", values, socket)}
+  end
+
+  def handle_event(
+        "draft",
+        %{"values" => values},
+        %{assigns: %{data: %{section: :types}}} = socket
+      ) do
+    {:noreply, assign(socket, draft: values, error: nil)}
+  end
+
   def handle_event(event, params, socket) do
     socket = refresh(socket)
     {:noreply, if(socket.assigns.data, do: command(event, params, socket), else: socket)}
   end
 
-  defp refresh(socket) do
-    %{actor: actor, work_token: token} = a = socket.assigns
+  defp refresh(socket, mode \\ :reload) do
+    %{actor: actor} = a = socket.assigns
 
-    case Workplace.authenticate(token, "staff") do
-      {:ok, %{account_id: ^actor}} ->
-        case load(a) do
-          {:ok, data} -> assign(socket, data: data, load_error: nil)
-          {:error, error} -> assign(socket, data: nil, load_error: message(error))
-        end
+    case load(Map.put(a, :load_mode, mode)) do
+      {:ok, %{detail: :missing, section: section} = data}
+      when section in [:passes, :certificates] and is_map_key(a.params, "via") ->
+        target =
+          case RitmicaWeb.EntityTrail.pop(actor, data.org, a.params) do
+            {:customer, url} -> url
+            _ -> towards(data, a.params)
+          end
 
-      _ ->
-        socket
-        |> assign(data: nil)
-        |> redirect(to: "/admin/sign-in")
+        push_navigate(socket, to: target, replace: true)
+
+      {:ok, data} ->
+        assign(socket, data: Map.put(data, :trail, socket.assigns.trail), load_error: nil)
+
+      {:error, error} ->
+        assign(socket, data: nil, load_error: message(error))
     end
   rescue
     DBConnection.ConnectionError ->
@@ -227,29 +266,49 @@ defmodule RitmicaWeb.FinanceLive do
 
   defp load_section(:checkout, org, _, a), do: Payments.checkout_settings(a.actor, org.id)
 
-  defp load_section(:types, org, _, %{live_action: :network_catalog} = a) do
-    with {:ok, types} <- BenefitTypes.list(a.actor, org.id),
-         {:ok, services} <- Catalog.benefit_service_options(a.actor, org.id) do
-      {:ok,
-       %{
-         rows: Enum.filter(types, &(to_string(&1.kind) == a.params["kind"])),
-         services: services,
-         catalog: a.params["kind"]
-       }}
-    end
-  end
-
   defp load_section(:types, org, branch, a) do
-    with {:ok, types} <- BenefitTypes.list(a.actor, org.id, branch.id, :manage),
-         {:ok, services} <- Catalog.branch_services(a.actor, org.id, branch.id) do
-      kind = a.params["kind"] || a.params["new"]
+    network? = a.live_action == :network_catalog
+    kind = a.params["kind"] || a.params["new"]
+    owner = unless network?, do: branch.id
 
-      rows =
-        if kind in ["pass", "certificate"],
-          do: Enum.filter(types, &(to_string(&1.kind) == kind)),
-          else: types
+    with {:ok, page} <-
+           BenefitTypes.directory_page(
+             a.actor,
+             org.id,
+             owner,
+             kind,
+             a.params["sort"],
+             a.params["page"],
+             id(a.params["edit"]),
+             a.params["name"]
+           ),
+         {:ok, services} <-
+           if(network?,
+             do: Catalog.benefit_service_options(a.actor, org.id),
+             else: Catalog.branch_services(a.actor, org.id, branch.id)
+           ) do
+      categories =
+        if !network? && (a.params["new"] || a.params["edit"]) do
+          case Catalog.branch_categories(a.actor, org.id, branch.id) do
+            {:ok, rows} -> rows
+            _ -> []
+          end
+        else
+          []
+        end
 
-      {:ok, %{rows: rows, services: services, local_kind: kind}}
+      items =
+        Enum.map(services, fn service ->
+          category = Enum.find(categories, &(&1.id == service.category_id))
+          %{id: service.id, name: service.name, category_id: category && category.id}
+        end)
+
+      {:ok,
+       Map.put(
+         Map.merge(page, %{services: items, categories: categories}),
+         if(network?, do: :catalog, else: :local_kind),
+         kind
+       )}
     end
   end
 
@@ -270,6 +329,49 @@ defmodule RitmicaWeb.FinanceLive do
   end
 
   defp load_section(section, org, branch, a) when section in [:passes, :certificates] do
+    key = {a.actor, org, branch.id, section, Map.drop(a.params, ["tab", "history_page"])}
+    previous = a.data
+    reuse = previous && previous[:benefit_key] == key
+
+    cond do
+      reuse && a.load_mode == :search && !a.params["new"] ->
+        with {:ok, people} <- filter_people(a, org, branch) do
+          {:ok, %{previous | people: people, people_query: a.search}}
+        end
+
+      reuse && a.load_mode == :patch && a.params["detail"] && !a.params["new"] &&
+          previous.people_query == a.search ->
+        item = detail(a.actor, org.id, branch.id, section, a.params)
+
+        if same_product?(previous.detail, item) do
+          {:ok, %{previous | detail: item}}
+        else
+          benefit_page(section, org, branch, a, key, item)
+        end
+
+      true ->
+        benefit_page(
+          section,
+          org,
+          branch,
+          a,
+          key,
+          detail(a.actor, org.id, branch.id, section, a.params)
+        )
+    end
+  end
+
+  defp same_product?(%{pass: p, customer_name: name}, %{pass: p, customer_name: name}), do: true
+
+  defp same_product?(%{certificate: c, customer_name: name}, %{
+         certificate: c,
+         customer_name: name
+       }),
+       do: true
+
+  defp same_product?(_, _), do: false
+
+  defp benefit_page(section, org, branch, a, key, item) do
     opts = %{
       branch_id: branch.id,
       direction: if(a.params["sort"] == "newest", do: :desc, else: :asc),
@@ -278,67 +380,102 @@ defmodule RitmicaWeb.FinanceLive do
       status: status(a.params["status"], localized_benefit_statuses())
     }
 
+    issuing = a.params["new"] in ["issue", "sell"]
+
     with {:ok, page} <- Registries.list(a.actor, org.id, section, opts),
-         {:ok, types} <- BenefitTypes.list(a.actor, org.id, branch.id),
-         {:ok, people} <- Customers.search(a.actor, org.id, branch.id, {:name, a.search}, 30) do
+         {:ok, types} <-
+           if(issuing, do: BenefitTypes.list(a.actor, org.id, branch.id), else: {:ok, []}),
+         {:ok, people} <- if(issuing, do: {:ok, []}, else: filter_people(a, org, branch)) do
       stores =
-        case Payments.stores(a.actor, org.id, :staff) do
-          {:ok, stores} -> Enum.filter(stores, & &1.active)
-          _ -> []
+        if section == :passes and :payments in org.enabled_blocks do
+          case Payments.stores(a.actor, org.id, :staff) do
+            {:ok, stores} -> Enum.filter(stores, & &1.active)
+            _ -> []
+          end
+        else
+          []
         end
 
       {:ok,
        Map.merge(page, %{
+         benefit_key: key,
          types: types,
          stores: stores,
-         people:
-           Issue.selected_customer(
-             people.rows,
-             a.actor,
-             org.id,
-             branch.id,
-             id(a.params["customer"])
-           ),
-         detail: detail(a.actor, org.id, branch.id, section, a.params["detail"])
+         people: people,
+         people_query: a.search,
+         detail: item
        })}
     end
   end
 
-  defp detail(_, _, _, _, nil), do: nil
+  defp filter_people(a, org, branch) do
+    with {:ok, page} <- Customers.search(a.actor, org.id, branch.id, {:name, a.search}, 30) do
+      {:ok,
+       Issue.selected_customer(page.rows, a.actor, org.id, branch.id, id(a.params["customer"]))}
+    end
+  end
 
-  defp detail(actor, org, branch, section, raw) do
+  defp detail(actor, org, branch, section, %{"detail" => raw} = params) do
+    type = if section == :passes, do: :pass, else: :certificate
+
     with record when is_integer(record) <- id(raw),
-         {:ok, %{rows: [_]}} <-
-           Registries.list(actor, org, section, %{branch_id: branch, id: record}) do
-      case section do
-        :passes -> history(Passes.history(actor, org, record))
-        :certificates -> history(Certificates.history(actor, org, record))
+         {:ok, item} <- Payments.BenefitCard.get(actor, org, branch, type, record) do
+      if params["tab"] == "history" do
+        module = if type == :pass, do: Passes, else: Certificates
+
+        case module.history_page(actor, org, record, params["history_page"]) do
+          {:ok, %{selling_branch_id: ^branch} = history} -> Map.merge(item, history)
+          _ -> :missing
+        end
+      else
+        item
       end
     else
       _ -> :missing
     end
   end
 
-  defp history({:ok, item}), do: item
-  defp history(_), do: :missing
+  defp detail(_, _, _, _, _), do: nil
 
   defp command(
          "type-visibility",
-         %{"id" => i, "visible" => v},
-         %{assigns: %{actor: actor, data: %{section: :types, branch: %{id: b}} = d}} = socket
+         %{"visible" => state},
+         %{
+           assigns: %{
+             actor: actor,
+             params: %{"edit" => key} = params,
+             data:
+               %{section: :types, branch: %{id: branch}, selected: %BenefitTypes.Type{} = item} =
+                 data
+           }
+         } = socket
        )
-       when v in ["true", "false"] do
-    case Ritmica.LoyaltyScope.visibility(
-           actor,
-           d.org.id,
-           b,
-           BenefitTypes.Type,
-           id(i),
-           v == "true"
-         ) do
-      {:ok, _} -> refresh(socket)
-      {:error, e} -> assign(socket, error: message(e))
+       when state in ["true", "false"] do
+    with true <- item.id == id(key),
+         {:ok, _} <-
+           Ritmica.LoyaltyScope.visibility(
+             actor,
+             data.org.id,
+             branch,
+             BenefitTypes.Type,
+             item.id,
+             state == "true"
+           ) do
+      socket |> put_flash(:info, gettext("Сохранено.")) |> push_patch(to: towards(data, params))
+    else
+      {:error, reason} -> assign(socket, error: message(reason))
+      _ -> assign(socket, error: message(:not_found))
     end
+  end
+
+  defp command(
+         "type-sort",
+         %{"sort" => sort} = filters,
+         %{assigns: %{data: %{section: :types} = data, params: params}} = socket
+       )
+       when sort in ["", "name", "kind", "reverse", "lowest", "highest"] do
+    values = filters |> Map.take(~w(name sort)) |> Map.reject(fn {_, v} -> v == "" end)
+    push_patch(socket, to: towards(data, Map.take(params, ~w(kind)), values))
   end
 
   defp command("filters", values, %{assigns: %{data: data, live_action: :finance}} = socket) do
@@ -350,10 +487,6 @@ defmodule RitmicaWeb.FinanceLive do
 
     push_patch(socket, to: path(data.org.id, data.section, data.branch.id, params))
   end
-
-  defp command("search", %{"q" => query}, socket)
-       when is_binary(query) and byte_size(query) <= 640,
-       do: socket |> assign(search: query) |> refresh()
 
   defp command("draft", %{"values" => values}, socket), do: assign(socket, draft: values)
 
@@ -411,11 +544,15 @@ defmodule RitmicaWeb.FinanceLive do
          {:ok, attrs, terms} <-
            type_values(Map.put(values, "kind", kind), if(network, do: first, else: data.branch)),
          true <-
-           is_nil(id(values["service"])) or
+           values["service"] in [nil, ""] or
+             (values["service"] == "keep" and not is_nil(item)) or
              Enum.any?(data.services, &(&1.id == id(values["service"]))) do
+      terms = preserve_conditions(item, terms, values["service"])
+
       attrs =
         Map.merge(attrs, %{
           shared: values["shared"] == "true",
+          branch_enabled: values["branch_enabled"],
           confirmation: values["confirmation"]
         })
 
@@ -449,7 +586,13 @@ defmodule RitmicaWeb.FinanceLive do
   defp command(_, _, socket), do: socket
 
   defp edited_type(data, params, owner) do
-    Enum.find(data.rows, &(&1.id == id(params["edit"]) && editable_type?(&1, data.org, owner)))
+    if data.selected && data.selected.id == id(params["edit"]) &&
+         editable_type?(data.selected, data.org, owner),
+       do: data.selected
+  end
+
+  defp branch_control?(row, org) do
+    is_list(row.disabled_branch_ids) && Ritmica.Permissions.available?(org, :edit_branch)
   end
 
   defp editable_type?(row, org, owner) do
@@ -470,6 +613,11 @@ defmodule RitmicaWeb.FinanceLive do
     branch = if data[:catalog], do: nil, else: data.branch.id
 
     case edited_type(data, params, branch) do
+      nil when not is_nil(data.selected) ->
+        if branch_control?(data.selected, data.org),
+          do: socket,
+          else: assign(socket, error: message(:not_found))
+
       nil ->
         assign(socket, error: message(:not_found))
 
@@ -486,12 +634,13 @@ defmodule RitmicaWeb.FinanceLive do
 
         values = %{
           "revision" => Ritmica.Repo.revision(item),
+          "branch_enabled" => to_string(item.branch_visible),
           "name" => item.name,
           "currency" => item.currency,
           "nominal" => decimal_minor(item.nominal_minor),
           "price" => decimal_minor(item.price_minor),
           "visits" => t["visits"],
-          "service" => t["service_id"] || List.first(t["service_ids"] || []),
+          "service" => service_choice(t, data.services),
           "expiry" => expiry,
           "shared" => to_string(is_nil(item.owner_branch_id)),
           "partial" => if(t["partial"], do: "on"),
@@ -505,6 +654,33 @@ defmodule RitmicaWeb.FinanceLive do
   end
 
   defp prepare_type_editor(socket), do: socket
+
+  # Older certificates may cover several services or carry extra redemption limits.
+  defp service_choice(terms, services) do
+    case terms["service_ids"] || List.wrap(terms["service_id"]) do
+      [] -> ""
+      [only] -> if Enum.any?(services, &(&1.id == only)), do: to_string(only), else: "keep"
+      _ -> "keep"
+    end
+  end
+
+  defp preserve_conditions(nil, terms, _), do: terms
+
+  defp preserve_conditions(%{kind: :pass, terms: original}, terms, choice) do
+    if choice == "keep", do: %{terms | service_id: original["service_id"]}, else: terms
+  end
+
+  defp preserve_conditions(%{kind: :certificate, terms: original}, terms, choice) do
+    terms = if choice == "keep", do: %{terms | service_ids: original["service_ids"]}, else: terms
+
+    Enum.reduce([:minimum_minor, :maximum_minor, :restore_studio, :restore_timely], terms, fn key,
+                                                                                              acc ->
+      case Map.fetch(original, Atom.to_string(key)) do
+        {:ok, value} -> Map.put(acc, key, value)
+        :error -> acc
+      end
+    end)
+  end
 
   defp decimal_minor(nil), do: nil
   defp decimal_minor(value), do: Decimal.to_string(Decimal.div(value, 100), :normal)
@@ -556,18 +732,18 @@ defmodule RitmicaWeb.FinanceLive do
               visits: integer(v["visits"]),
               service_id: id(v["service"]),
               expires_at: if(date, do: elem(Calendar.bounds(date, branch), 1)),
-              late_restore: v["late_restore"] == "on",
-              no_show_restore: v["no_show_restore"] == "on"
+              late_restore: v["late_restore"] in ["true", "on"],
+              no_show_restore: v["no_show_restore"] in ["true", "on"]
             }
 
           "certificate" ->
             %{
               expires_on: date,
-              partial: v["partial"] == "on",
-              combine: v["combine"] == "on",
+              partial: v["partial"] in ["true", "on"],
+              combine: v["combine"] in ["true", "on"],
               service_ids: Enum.reject([id(v["service"])], &is_nil/1),
-              restore_late: v["late_restore"] == "on",
-              restore_no_show: v["no_show_restore"] == "on"
+              restore_late: v["late_restore"] in ["true", "on"],
+              restore_no_show: v["no_show_restore"] in ["true", "on"]
             }
 
           _ ->
@@ -626,7 +802,7 @@ defmodule RitmicaWeb.FinanceLive do
     do:
       Map.take(
         params,
-        ~w(from until all_dates status customer actor operation source after sort kind)
+        ~w(from until all_dates status customer actor operation source after sort kind page page_ref name)
       )
 
   defp towards(data, params, extra \\ %{})
@@ -637,9 +813,7 @@ defmodule RitmicaWeb.FinanceLive do
   defp towards(data, params, extra),
     do: path(data.org.id, data.section, data.branch.id, Map.merge(params_for(params), extra))
 
-  defp format_time(date, branch),
-    do:
-      date |> DateTime.shift_zone!(branch.time_zone) |> Elixir.Calendar.strftime("%d.%m.%Y %H:%M")
+  defp format_time(date, branch), do: RitmicaWeb.Values.local(date, branch.time_zone)
 
   defp ledger_amount(:cash, %{kind: :refund} = row), do: "−" <> amount(row)
   defp ledger_amount(_, row), do: amount(row)
@@ -678,9 +852,9 @@ defmodule RitmicaWeb.FinanceLive do
     ~H"""
     <% product = @item[:pass] || @item.certificate %>
     <dl class="finance-summary">
-      <div><dt>{gettext("Клиент")}</dt><dd>№{product.customer_id}</dd></div>
-      <div><dt>{gettext("Филиал выдачи и использования")}</dt><dd>№{@item.selling_branch_id}</dd></div>
-      <div :if={product.actor_id}><dt>{gettext("Оформил")}</dt><dd>№{product.actor_id}</dd></div>
+      <div><dt>{gettext("Клиент")}</dt><dd>{@item.customer_name}</dd></div>
+      <div><dt>{gettext("Филиал выдачи")}</dt><dd>{@branch.name}</dd></div>
+      <div :if={product.actor_id}><dt>{gettext("Оформил")}</dt><dd>{@item.author || "№#{product.actor_id}"}</dd></div>
       <%= if pass = @item[:pass] do %>
         <div><dt>{gettext("Доступно посещений")}</dt><dd>{pass.available} {gettext("из")} {pass.total}</dd></div>
         <div><dt>{gettext("Действует до")}</dt><dd>{if pass.expires_at, do: Date.to_iso8601(DateTime.to_date(pass.expires_at)), else: gettext("Без срока")}</dd></div>
@@ -719,7 +893,11 @@ defmodule RitmicaWeb.FinanceLive do
   defp sheet_focus(%{"new" => kind}) when kind in ["pass", "certificate"], do: "finance-open-type"
   defp sheet_focus(%{"new" => mode}), do: "finance-open-#{mode}"
 
-  defp sheet_title(:types, %{"edit" => _}), do: gettext("Изменить условия")
+  defp sheet_title(:types, %{"edit" => _, "kind" => "certificate"}),
+    do: gettext("Настройки сертификата")
+
+  defp sheet_title(:types, %{"edit" => _, "kind" => "pass"}), do: gettext("Настройки абонемента")
+  defp sheet_title(:types, %{"edit" => _}), do: gettext("Настройки")
   defp sheet_title(:checkout, _), do: gettext("Обязательная предоплата")
   defp sheet_title(:types, %{"kind" => "certificate"}), do: gettext("Создать сертификат")
   defp sheet_title(:types, %{"kind" => "pass"}), do: gettext("Создать абонемент")
@@ -742,6 +920,23 @@ defmodule RitmicaWeb.FinanceLive do
 
   defp sheet_title(_, _), do: gettext("Операция")
 
+  defp type_orders(product) do
+    by_amount =
+      if product == "certificate",
+        do: [
+          {gettext("Сначала меньший номинал"), "lowest"},
+          {gettext("Сначала больший номинал"), "highest"}
+        ],
+        else: [{gettext("Сначала дешевле"), "lowest"}, {gettext("Сначала дороже"), "highest"}]
+
+    [{gettext("По названию А–Я"), ""}, {gettext("По названию Я–А"), "reverse"}] ++
+      by_amount ++ if(product, do: [], else: [{gettext("По типу"), "kind"}])
+  end
+
+  defp benefit_amount(%{kind: :certificate} = row), do: type_summary(row)
+  defp benefit_amount(%{price_minor: nil}), do: "—"
+  defp benefit_amount(row), do: booking_price(row.price_minor, row.currency)
+
   def type_summary(%{kind: :pass} = row) do
     price =
       if row.price_minor, do: " " <> booking_price(row.price_minor, row.currency), else: ""
@@ -750,11 +945,6 @@ defmodule RitmicaWeb.FinanceLive do
   end
 
   def type_summary(row), do: booking_price(row.nominal_minor, row.currency)
-
-  defp signed_amount(value, currency) do
-    prefix = if value < 0, do: "−", else: "+"
-    prefix <> booking_price(abs(value), currency)
-  end
 
   defp payment_service_path(org, %{owner_branch_id: nil, id: id}),
     do: RitmicaWeb.NetworkWorkspace.path(org, :services, nil, %{"service" => id})

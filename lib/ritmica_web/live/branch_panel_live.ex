@@ -3,7 +3,7 @@ defmodule RitmicaWeb.BranchPanelLive do
   use Phoenix.LiveComponent
   use Gettext, backend: Ritmica.Gettext
 
-  alias Ritmica.{BranchPanel, Workplace}
+  alias Ritmica.{BranchPanel}
   alias RitmicaWeb.WorkplaceSidebar
 
   @impl true
@@ -52,8 +52,8 @@ defmodule RitmicaWeb.BranchPanelLive do
     %{actor: actor, work_token: token, organization: org, branch: branch, defaults: defaults} =
       socket.assigns
 
-    case Workplace.authenticate(token, "staff") do
-      {:ok, %{account_id: ^actor}} ->
+    case RitmicaWeb.WorkplaceAuth.current(token, "staff", actor) do
+      {:ok, _} ->
         case BranchPanel.update(actor, org.id, branch.id, defaults, action) do
           {:ok, prefs} ->
             {:noreply, assign(socket, panel_preferences: prefs, panel_error: nil)}
@@ -68,7 +68,7 @@ defmodule RitmicaWeb.BranchPanelLive do
         end
 
       _ ->
-        {:noreply, redirect(socket, to: "/admin/sign-in")}
+        {:noreply, RitmicaWeb.WorkplaceAuth.expired(socket)}
     end
   end
 

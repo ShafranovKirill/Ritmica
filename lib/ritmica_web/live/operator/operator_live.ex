@@ -56,7 +56,7 @@ defmodule RitmicaWeb.OperatorLive do
       {"position", gettext("Должность"), "text"},
       {"secondary_contact", gettext("Дополнительный контакт"), "text"},
       {"preferred_channel", gettext("Предпочтительный канал"), "select"},
-      {"internal_note", gettext("Внутренняя заметка"), "textarea"}
+      {"internal_note", gettext("Заметка"), "textarea"}
     ]
 
   defp localized_cabinet_fields(),
@@ -142,7 +142,7 @@ defmodule RitmicaWeb.OperatorLive do
 
   @impl true
   def handle_event(event, params, socket) do
-    if authorized?(socket), do: command(event, params, socket), else: {:noreply, refresh(socket)}
+    command(event, params, socket)
   end
 
   defp command("change-party", params, socket),
@@ -317,7 +317,7 @@ defmodule RitmicaWeb.OperatorLive do
       {:ok, _} ->
         {:noreply,
          socket
-         |> push_event("admin:saved", %{id: "operator-contacts"})
+         |> push_event("editor:saved", %{id: "operator-contacts"})
          |> push_patch(to: organization_tab(org.id, "overview", socket.assigns.params))}
 
       error ->
@@ -635,19 +635,10 @@ defmodule RitmicaWeb.OperatorLive do
   defp initial_password(_), do: nil
 
   defp refresh(socket) do
-    if authorized?(socket) do
-      case load(socket.assigns.actor, socket.assigns.live_action, socket.assigns.params) do
-        {:ok, data} -> assign(socket, data: data, values: data[:values] || %{})
-        _ -> assign(socket, data: nil, notice: gettext("Объект недоступен."))
-      end
-    else
-      socket |> assign(data: nil) |> redirect(to: "/operator/sign-in")
+    case load(socket.assigns.actor, socket.assigns.live_action, socket.assigns.params) do
+      {:ok, data} -> assign(socket, data: data, values: data[:values] || %{})
+      _ -> assign(socket, data: nil, notice: gettext("Объект недоступен."))
     end
-  end
-
-  defp authorized?(socket) do
-    %{actor: actor, work_token: token} = socket.assigns
-    match?({:ok, %{account_id: ^actor}}, Workplace.authenticate(token, "operator"))
   end
 
   defp load(actor, :integrations, _) do
@@ -656,20 +647,20 @@ defmodule RitmicaWeb.OperatorLive do
   end
 
   defp load(actor, :organizations, params) do
-    with {:ok, orgs} <- Organizations.operator_registry(actor),
-         {:ok, parties} <- Counterparties.directory(actor),
-         do: {:ok, %{orgs: filter(orgs, params), parties: parties}}
+    with {:ok, page} <- Organizations.operator_page(actor, search_term(params), params["page"]),
+         {:ok, parties} <-
+           if(params["owner_setup"] == "1", do: Counterparties.directory(actor), else: {:ok, []}),
+         do: {:ok, %{orgs: page.rows, page: page, parties: parties}}
   end
 
-  defp load(actor, :counterparties, _) do
-    with {:ok, parties} <- Counterparties.directory(actor),
-         do: {:ok, %{parties: parties, values: %{"owner_kind" => "individual"}}}
+  defp load(actor, :counterparties, params) do
+    with {:ok, page} <- Counterparties.directory_page(actor, params["page"]),
+         do: {:ok, %{parties: page.rows, page: page, values: %{"owner_kind" => "individual"}}}
   end
 
   defp load(actor, :counterparty, %{"id" => raw} = params) do
     with {:ok, id} <- id_param(raw),
-         {:ok, parties} <- Counterparties.directory(actor),
-         {:ok, party} <- Ritmica.Access.found(Enum.find(parties, &(&1.id == id))),
+         {:ok, party} <- Counterparties.lookup(actor, id),
          {:ok, orgs} <- Organizations.operator_registry(actor) do
       values =
         Map.new(Ritmica.Counterparties.__schema__(:fields), fn key ->
@@ -696,9 +687,14 @@ defmodule RitmicaWeb.OperatorLive do
     with id when is_integer(id) <- AdminFields.id(raw),
          {:ok, org} <- Organizations.get_for_operator(actor, id),
          {:ok, settings} <- Ritmica.Organizations.OwnerSetup.operator_details(actor, id),
-         {:ok, parties} <- Counterparties.directory(actor),
+         {:ok, parties} <-
+           if(params["tab"] in ["owners", "add_owner"],
+             do: Counterparties.directory(actor),
+             else: {:ok, []}
+           ),
          {:ok, [summary]} <- Organizations.operator_registry(actor, id),
-         {:ok, branches} <- Organizations.branches_for_operator(actor, id),
+         {:ok, page} <-
+           Organizations.branch_page(actor, id, params["page"], AdminFields.id(params["branch"])),
          {:ok, invite} <- Identity.owner_invitation(actor, id),
          {:ok, addresses} <- Ritmica.SiteAddresses.list(actor, id) do
       card =
@@ -741,8 +737,9 @@ defmodule RitmicaWeb.OperatorLive do
          address: address,
          primary: primary,
          permanent: permanent,
-         branches: branches,
-         branch: Enum.find(branches, &(&1.id == AdminFields.id(params["branch"]))),
+         branches: page.rows,
+         page: page,
+         branch: page.selected,
          invitation: invite,
          owner_setup?: owner_setup?,
          values: Map.put(values, "name", org.name),
@@ -771,14 +768,8 @@ defmodule RitmicaWeb.OperatorLive do
     Enum.reject(rows, &MapSet.member?(ids, &1.id))
   end
 
-  defp filter(rows, params) do
-    query = params |> search_term() |> String.trim() |> String.downcase()
-
-    Enum.filter(rows, &String.contains?(String.downcase(&1.name), query))
-  end
-
   defp editor_outcome(socket, result, id) do
-    event = if match?({:ok, _}, result), do: "admin:saved", else: "admin:invalid"
+    event = if match?({:ok, _}, result), do: "editor:saved", else: "editor:invalid"
     outcome(push_event(socket, event, %{id: id}), result)
   end
 

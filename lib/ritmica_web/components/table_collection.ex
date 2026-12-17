@@ -3,7 +3,7 @@ defmodule RitmicaWeb.TableCollection do
   use Phoenix.LiveComponent
   use Gettext, backend: Ritmica.Gettext
 
-  @size 25
+  @size Ritmica.ListPage.size()
 
   attr(:enabled, :boolean, default: nil)
   attr(:rows, :list, required: true)
@@ -32,7 +32,7 @@ defmodule RitmicaWeb.TableCollection do
 
   @impl true
   def update(assigns, socket) do
-    reset? = socket.assigns[:rows] != assigns.rows
+    reset? = socket.assigns[:scope] != assigns[:scope]
 
     requested =
       cond do
@@ -41,7 +41,19 @@ defmodule RitmicaWeb.TableCollection do
         true -> socket.assigns.page
       end
 
-    socket = socket |> assign(assigns) |> assign_new(:sort, fn -> "" end)
+    initial = assigns[:initial_sort]
+
+    valid =
+      if Enum.any?(assigns.orders, fn {key, _, _} -> key == initial end), do: initial, else: ""
+
+    socket = socket |> assign(assigns) |> assign_new(:sort, fn -> valid end)
+    socket = if reset?, do: assign(socket, :sort, valid), else: socket
+
+    requested =
+      if (reset? || !socket.assigns[:page]) && assigns[:initial_page],
+        do: assigns.initial_page,
+        else: requested
+
     {:ok, socket |> prepare() |> page(requested)}
   end
 
@@ -88,14 +100,23 @@ defmodule RitmicaWeb.TableCollection do
     )
   end
 
+  def position(prefix, sort, page) do
+    %{}
+    |> Map.put(prefix <> "_sort", sort)
+    |> Map.put(prefix <> "_page", page)
+    |> Map.reject(fn {_, v} -> v in ["", 1] end)
+  end
+
   @impl true
   def render(assigns) do
+    assigns = assign(assigns, :position_key, assigns[:position_key])
+
     ~H"""
     <div id={@id} class="table-collection">
       <%= if length(@rows) > 1 && @orders != [] do %>
         <.sort_form id={@id} orders={@orders} sort={@sort} target={@myself} />
       <% end %>
-      {render_slot(@inner_block, @visible)}
+      {render_slot(@inner_block, if(@position_key,do: {@visible,position(@position_key,@sort,@page)},else: @visible))}
       <RitmicaWeb.Pagination.pages id={@id <> "-pages"} page={@page} pages={@pages} target={@myself} />
     </div>
     """

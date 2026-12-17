@@ -1,21 +1,17 @@
-<section class="schedule-dates" aria-labelledby="schedule-dates-title">
-  <header class="schedule-dates-heading">
-    <h3 id="schedule-dates-title">{gettext("Занятия")}</h3>
-    <span class="work-badge">{length(@details.dates)}</span>
-  </header>
+<section class="schedule-dates" aria-label={gettext("Занятия")}>
   <nav :if={@details.dates != []} class="schedule-date-filters" aria-label={gettext("Фильтр занятий")}>
     <.link :for={{key, label} <- [{"all", gettext("Все")}, {"upcoming", gettext("Предстоящие")}, {"available", gettext("Есть места")}]}
       patch={filter_path(@data, @details.series.id, key)} replace class="work-button work-outline"
       aria-current={if @filter == key, do: "page"}>{label}</.link>
   </nav>
   <p :if={@dates == []} class="work-hint">{if @filter == "all", do: gettext("Занятий пока нет."), else: gettext("По этому фильтру занятий нет.")}</p>
-  <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="series-date-rows" rows={@dates}
+  <.live_component :let={{page_rows,position}} position_key="dates" initial_sort={@params["dates_sort"]} initial_page={RitmicaWeb.AdminFields.id(@params["dates_page"])} module={RitmicaWeb.TableCollection} id="series-date-rows" scope={{@data.org.id,@data.branch.id,@details.series.id,@filter}} rows={@dates}
     reveal_row={if @focus_session, do: &(&1.session.id == @focus_session)}
-    orders={[{"date", gettext("По дате"), &DateTime.to_unix(&1.session.starts_at)}, {"trainer", gettext("По исполнителю"), &String.downcase(&1.trainer || "")}]}>
+    orders={[{"date", gettext("По дате"), &DateTime.to_unix(&1.session.starts_at)}, {"latest", gettext("Сначала поздние"), &(-DateTime.to_unix(&1.session.starts_at))}, {"trainer", gettext("По исполнителю"), &String.downcase(&1.trainer || "")}]}>
     <ul class="schedule-dates-list" role="list">
       <li :for={row <- page_rows}>
         <.link id={"group-session-#{row.session.id}"} class="schedule-date-link"
-          patch={RitmicaWeb.ScheduleDrawer.path(@drawer_base, @data.kind, row.session.id, %{"focus_session" => row.session.id})}>
+          patch={RitmicaWeb.ScheduleDrawer.path(@drawer_base, @data.kind, row.session.id, Map.put(position,"focus_session",row.session.id))}>
           <div class="schedule-date-main">
             <time datetime={DateTime.to_iso8601(row.session.starts_at)}>{local(row.session.starts_at, @data.branch, "%d.%m.%Y")}</time>
             <span>{local(row.session.starts_at, @data.branch, "%H:%M")}–{local(row.session.ends_at, @data.branch, "%H:%M")}</span>

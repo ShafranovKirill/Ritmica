@@ -359,8 +359,8 @@ defmodule Ritmica.Payments.Settings do
   end
 
   def stores(actor, org, :staff) do
-    Payments.managed(actor, org, fn _ ->
-      with :ok <- Payments.enabled(org), do: {:ok, store_rows(org)}
+    Payments.Transaction.read(actor, org, :payments, fn _ ->
+      {:ok, store_rows(org)}
     end)
   end
 

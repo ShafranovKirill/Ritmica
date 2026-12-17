@@ -23,11 +23,25 @@ defmodule RitmicaWeb.ScheduleDrawer do
   end
 
   def visit_context(params),
-    do: Map.take(params, ~w(record_focus parent_session parent_kind parent_focus))
+    do:
+      Map.take(
+        params,
+        ~w(record_focus parent_session parent_kind parent_focus people_page people_sort)
+      )
 
   def visit_return(base, %{"parent_kind" => kind, "parent_session" => id} = params)
       when kind in ["group", "personal"],
-      do: path(base, kind, id, %{"record_focus" => params["parent_focus"]})
+      do:
+        path(
+          base,
+          kind,
+          id,
+          Map.put(
+            Map.take(params, ~w(people_page people_sort)),
+            "record_focus",
+            params["parent_focus"]
+          )
+        )
 
   def visit_return(base, _), do: base
 
@@ -76,10 +90,11 @@ defmodule RitmicaWeb.ScheduleDrawer do
       ) do
     with id when is_integer(id) <- AdminFields.id(raw),
          {:ok, %{branch_id: ^branch} = visit} <- Visit.get(actor, org, id) do
-      tab = if params["tab"] in ["history", "notes"], do: params["tab"], else: "details"
+      tab = RitmicaWeb.TableLinks.tab(:booking, params["tab"])
 
       history =
-        case tab == "history" && Journal.booking_history(actor, org, id) do
+        case tab == "history" &&
+               Journal.booking_history(actor, org, id, {:page, params["history_page"]}) do
           {:ok, rows} -> rows
           _ -> []
         end
@@ -120,37 +135,18 @@ defmodule RitmicaWeb.ScheduleDrawer do
       <% id = session.id %>
       <% editing? = @params["record_edit"] == "1" && SessionCard.editable?(@data) %>
       <% focus = Map.take(@params, ["record_focus"]) %>
-      <% from_schedule? = is_binary(@params["series"]) %>
       <% edit_path = if SessionCard.editable?(@data), do: path(@base, @data.kind, id, Map.put(focus, "record_edit", "1")) %>
-      <% edit_return = if @params["record_from_visit"],
-        do: path(@base, :visit, @params["record_from_visit"], visit_context(@params)),
-        else: path(@base, @data.kind, id, focus) %>
+      <% edit_return = case {AdminFields.id(@params["record_from_visit"]),RitmicaWeb.EntityTrail.pop(@actor,@data.org,@params)} do
+        {visit,{:booking,url}} when is_integer(visit) -> url
+        {visit,_} when is_integer(visit) -> path(@base, :visit, visit, visit_context(@params))
+        _ -> path(@base, @data.kind, id, focus)
+      end %>
       <RitmicaWeb.WorkplaceControls.dialog id="schedule-session-drawer" phx-hook="GroupSheet"
         class={["work-sheet", if(editing?, do: "schedule-session-editor", else: "schedule-record-drawer")]}
         aria-label={if editing?, do: gettext("Редактирование занятия"), else: details.service}
         data-return-focus={@trigger} data-focus-when={if editing?, do: "edit", else: "view"}>
         <.link patch={if editing?, do: edit_return, else: @base} replace data-group-close
           aria-label={gettext("Закрыть занятие")} class="ritmica-dialog-close"></.link>
-        <header :if={!editing?} class="schedule-drawer-summary">
-          <.link :if={from_schedule?} id="schedule-session-back" patch={@base} replace data-group-close
-            class="schedule-drawer-back">
-            <RitmicaWeb.JournalComponents.journal_icon name="arrow-left" />
-            {gettext("К расписанию")}
-          </.link>
-          <p :if={!from_schedule?} class="work-context-caption">
-            {if @data.kind == :group, do: gettext("Групповое занятие"), else: gettext("Персональное занятие")}
-          </p>
-          <h2>{details.service}</h2>
-          <p class="schedule-drawer-time">
-            <time datetime={DateTime.to_iso8601(session.starts_at)}>{GroupsLive.Workspace.local(session.starts_at, @data.branch, "%d.%m.%Y")}</time>
-            <span>{GroupsLive.Workspace.local(session.starts_at, @data.branch, "%H:%M")}–{GroupsLive.Workspace.local(session.ends_at, @data.branch, "%H:%M")}</span>
-          </p>
-          <dl class="schedule-overview schedule-overview--session">
-            <div><dt>{gettext("Сотрудник")}</dt><dd>{details.trainer}</dd></div>
-            <div :if={session.room}><dt>{gettext("Пространство")}</dt><dd>{session.room}</dd></div>
-          </dl>
-          <p :if={details.series.comment not in [nil, ""] && Ritmica.Permissions.available?(@data.org, :notes)} class="schedule-summary-note">{details.series.comment}</p>
-        </header>
         <.live_component module={SessionCard} id={"schedule-session-#{id}"}
           revision={@params["operation"] || id} data={@data} actor={@actor} work_token={@work_token}
           params={@params} browser={@browser} ip={@ip} drawer_base={@base} edit_path={edit_path} editing?={editing?} />
@@ -215,7 +211,7 @@ defmodule RitmicaWeb.ScheduleDrawer do
       ~H"""
       <VisitSheet.visit_sheet :if={!@editing?} visit={@record.visit} organization={@data.org}
         branch_name={@data.branch.name} context={@context} navigation={@nav} history={@record.history}
-        tab={@record.tab} action={@params["visit_action"]} drawer? drawer_base={@base} trigger={@trigger}
+        tab={@record.tab} action={@params["visit_action"]} drawer_base={@base} trigger={@trigger}
         host_hook?={@host_hook?}
         session_edit_path={edit_personal_visit_path(@actor, @data.org, @data.branch, @record.visit, @base, @nav.params)} />
       <RitmicaWeb.WorkplaceControls.dialog :if={@editing?} id="new-booking-sheet" phx-hook={unless @host_hook?, do: "GroupSheet"}

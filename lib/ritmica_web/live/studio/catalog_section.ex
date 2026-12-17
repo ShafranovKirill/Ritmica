@@ -1,4 +1,5 @@
 defmodule RitmicaWeb.StudioLive.CatalogSection do
+  import RitmicaWeb.StudioLive.CatalogSection.CatalogForm
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
@@ -9,7 +10,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
   alias Ritmica.{Catalog, Repo}
   alias RitmicaWeb.{NetworkWorkspace, StudioLive}
   alias StudioLive.{AssignmentEditor, ServiceEditor}
-  alias Ritmica.Catalog.{Assignments, Category, Offering, Service}
+  alias Ritmica.Catalog.{Category, Offering, Service}
 
   embed_templates("catalog_section.html")
   embed_templates("categories.html")
@@ -19,103 +20,6 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
   attr(:params, :map, required: true)
   attr(:context, :map, required: true)
   def section(assigns), do: catalog_section(assigns)
-
-  def load_network(actor, org, params, location) do
-    with {:ok, categories} <- Catalog.list_categories(actor, org),
-         {:ok, services} <- Catalog.list_services(actor, org, with_photos: true),
-         {:ok, assignments} <- Assignments.list(actor, org, :service),
-         {:ok, spaces} <- Catalog.service_space_options(actor, org, :network),
-         {:ok, staff} <- network_staff(actor, org, params) do
-      catalog = filter(services, categories, params)
-
-      filtered =
-        if location,
-          do: Enum.filter(catalog.filtered, &(location.id in Map.get(assignments, &1.id, []))),
-          else: catalog.filtered
-
-      {:ok,
-       Map.merge(catalog, %{
-         pass_types: pass_types(actor, org, nil, params),
-         assignments: assignments,
-         spaces: spaces,
-         staff: staff,
-         filtered: filtered,
-         location: location && location.id
-       })}
-    end
-  end
-
-  defp pass_types(actor, org, branch, params) do
-    if params["add_service"] == "1" or not is_nil(params["service"]) do
-      case Ritmica.BenefitTypes.list(actor, org, branch) do
-        {:ok, types} -> Enum.filter(types, &(&1.kind == :pass))
-        _ -> []
-      end
-    else
-      []
-    end
-  end
-
-  defp network_staff(actor, org, params) do
-    if params["add_service"] == "1" or params["service"] do
-      service_id = id(params["service"])
-
-      with {:ok, branches} <- Ritmica.Organizations.list_branches(actor, org),
-           {:ok, terms} <- Ritmica.Catalog.ServiceStaff.network_terms(actor, org, service_id) do
-        Enum.reduce_while(branches, {:ok, []}, fn branch, {:ok, rows} ->
-          case Catalog.branch_performers(actor, org, branch.id) do
-            {:ok, people} ->
-              {:cont,
-               {:ok,
-                rows ++
-                  ServiceEditor.staff_rows(
-                    branch,
-                    people,
-                    Map.get(terms, branch.id, []),
-                    service_id
-                  )}}
-
-            {:error, :forbidden} ->
-              {:cont, {:ok, rows}}
-
-            error ->
-              {:halt, error}
-          end
-        end)
-      end
-    else
-      {:ok, []}
-    end
-  end
-
-  def load_branch(_, _, nil, params) do
-    {:ok,
-     Map.merge(filter([], [], params), %{
-       local_services: [],
-       performers: [],
-       offerings: [],
-       spaces: %{branches: [], options: %{}}
-     })}
-  end
-
-  def load_branch(actor, org, branch, params) do
-    with {:ok, categories} <-
-           Catalog.branch_categories(actor, org, branch.id, include_hidden: true),
-         {:ok, services} <- Catalog.branch_service_definitions(actor, org, branch.id),
-         {:ok, spaces} <- Catalog.service_space_options(actor, org, branch.id),
-         {:ok, performers} <- Catalog.branch_performers(actor, org, branch.id),
-         {:ok, offerings} <- Catalog.list_offerings(actor, org, branch.id) do
-      {:ok,
-       Map.merge(filter(services, categories, params), %{
-         pass_types: pass_types(actor, org, branch.id, params),
-         spaces: spaces,
-         local_services: Enum.filter(services, &(&1.owner_branch_id == branch.id)),
-         performers: performers,
-         staff: ServiceEditor.staff_rows(branch, performers, offerings, id(params["service"])),
-         offerings: offerings
-       })}
-    end
-  end
 
   defp editable?(%Ritmica.Promotions{} = item, data) do
     if item.owner_branch_id,
@@ -133,25 +37,6 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
       else:
         item.owner_branch_id == data.branch.id or
           (item.unified and Ritmica.Permissions.available?(data.org, :network_catalog))
-  end
-
-  defp filter(services, categories, params) do
-    category = id(params["category"])
-    query = search(params["q"])
-
-    filtered =
-      Enum.filter(services, fn service ->
-        (is_nil(category) or category == service.category_id) and
-          String.contains?(String.downcase(service.name), String.downcase(query))
-      end)
-
-    %{
-      categories: categories,
-      services: services,
-      filtered: filtered,
-      category: category,
-      query: query
-    }
   end
 
   defp service_changeset(service, %{"category_id" => "new"} = params) do
@@ -176,176 +61,6 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
       _ ->
         nil
     end
-  end
-
-  defp save_category(actor, org, category, params, %{action: :settings, branch: branch}) do
-    Catalog.save_branch_item(
-      actor,
-      org,
-      branch.id,
-      Category,
-      category && category.id,
-      params,
-      if(category, do: params["revision"], else: :new)
-    )
-  end
-
-  defp save_category(actor, org, category, params, _) do
-    Catalog.save_network_category(
-      actor,
-      org,
-      category,
-      Map.take(params, ["name", "format", "color", "internal_description"]),
-      Ritmica.Catalog.BranchScope.form_ids(params),
-      params["revision"]
-    )
-  end
-
-  defp save_service(actor, org, previous, params, data) do
-    attrs = ServiceEditor.attributes(params)
-    branch_id = if data.action == :settings, do: data.branch.id
-    rows = ServiceEditor.staff_params(params, data.staff)
-
-    persist = fn ->
-      Repo.transact(fn ->
-        with {:ok, service} <- save_definition(actor, org, previous, attrs, data, rows),
-             {:ok, _} <- Ritmica.Catalog.ServiceStaff.save(actor, org, branch_id, service, rows),
-             :ok <- sync_prepayment(actor, org, previous, service) do
-          {:ok, service}
-        end
-      end)
-    end
-
-    result =
-      if data.action == :network_services do
-        targets = AssignmentEditor.selected_branches(attrs, data, previous)
-
-        Assignments.service_transaction(actor, org, previous && previous.id, targets, fn ->
-          maybe_service_receipt(actor, org, previous, attrs, persist)
-        end)
-      else
-        persist.()
-      end
-
-    case result do
-      {:error, {:assignment_review, preview}} -> {:review, preview}
-      other -> other
-    end
-  end
-
-  defp maybe_service_receipt(actor, org, previous, attrs, persist) do
-    requested = Map.get(attrs, "space_ids", %{})
-    service_id = previous && previous.id
-
-    if attrs["category_id"] == "new" or
-         Assignments.service_spaces_changed?(org, service_id, requested) do
-      persist.()
-    else
-      Ritmica.Undo.run(actor, org, :service, service_id, persist)
-    end
-  end
-
-  defp save_definition(actor, org, previous, attrs, %{action: :network_services} = data, rows) do
-    targets = AssignmentEditor.selected_branches(attrs, data, previous)
-    staff_branches = Enum.map(rows, &id(&1["branch_id"]))
-    persist = fn -> persist_service(actor, org, previous, attrs, data) end
-
-    cond do
-      Enum.any?(staff_branches, &(&1 not in targets)) ->
-        {:error, :invalid_selection}
-
-      previous ->
-        Assignments.edit_service(
-          actor,
-          org,
-          previous.id,
-          targets,
-          staff_branches,
-          attrs["revision"],
-          attrs["confirmation"],
-          persist,
-          Map.get(attrs, "space_ids", %{})
-        )
-
-      true ->
-        with {:ok, service} <- persist.() do
-          Assignments.replace(
-            actor,
-            org,
-            :service,
-            service.id,
-            targets,
-            Repo.revision(service),
-            nil,
-            Map.get(attrs, "space_ids", %{})
-          )
-        end
-    end
-  end
-
-  defp save_definition(actor, org, previous, attrs, data, rows) do
-    with :ok <- Ritmica.Catalog.ServiceStaff.lock_branches(actor, org, data.branch.id, rows),
-         do: persist_service(actor, org, previous, attrs, data)
-  end
-
-  defp sync_prepayment(actor, org, previous, service) do
-    if service.prepayment_required != ((previous && previous.prepayment_required) || false) do
-      case Ritmica.Payments.Settings.sync_service_prepayment(
-             actor,
-             org,
-             service.id,
-             service.prepayment_required
-           ) do
-        {:ok, _} -> :ok
-        other -> other
-      end
-    else
-      :ok
-    end
-  end
-
-  defp persist_service(actor, org, service, %{"category_id" => "new"} = params, data) do
-    Repo.transact(fn ->
-      case save_category(
-             actor,
-             org,
-             nil,
-             %{"name" => params["category_name"], "format" => params["service_type"]},
-             data
-           ) do
-        {:ok, category} ->
-          persist_service(actor, org, service, Map.put(params, "category_id", category.id), data)
-
-        {:error, %Ecto.Changeset{} = changeset} ->
-          {:error,
-           %{
-             changeset
-             | errors:
-                 Enum.map(changeset.errors, fn {:name, error} -> {:category_name, error} end)
-           }}
-
-        error ->
-          error
-      end
-    end)
-  end
-
-  defp persist_service(actor, org, service, params, %{action: :settings, branch: branch}) do
-    Catalog.save_branch_item(
-      actor,
-      org,
-      branch.id,
-      Service,
-      service && service.id,
-      params,
-      if(service, do: params["revision"], else: :new)
-    )
-  end
-
-  defp persist_service(actor, org, service, params, _) do
-    if service,
-      do: Catalog.update_service(actor, org, service.id, params, params["revision"]),
-      else: Catalog.create_service(actor, org, params)
   end
 
   defp save_shared_assignment(actor, data, item, offers, params, online, org) do
@@ -418,9 +133,6 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
     Offering.changeset(%Offering{}, Map.put(params, "price_minor", minor))
   end
 
-  defp search(text) when is_binary(text), do: String.slice(text, 0, 160)
-  defp search(_), do: ""
-
   defp copy_path(data, params, service) do
     path = StudioLive.dialog_path(data, params, "service", service.id)
     path <> "&copy_service=1"
@@ -451,8 +163,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
   defp service(rows, id), do: Enum.find(rows, &(&1.id == id))
   defp selected(values, key, fallback), do: Map.get(values, key, fallback)
 
-  defp money(minor),
-    do: "#{div(minor, 100)},#{String.pad_leading(to_string(rem(minor, 100)), 2, "0")}"
+  defp money(minor), do: RitmicaWeb.Values.decimal(minor, ",")
 
   defp price_fields(assigns) do
     ~H"""

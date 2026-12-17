@@ -9,7 +9,7 @@
     >
       <h2>{gettext("Заменить исполнителя")}</h2>
       <form
-        id="group-replacement"
+        id="group-replacement" data-admin-editor data-editor-key={@data.details.series.id}
         phx-submit="replace-preview"
         phx-target={@myself}
         class="admin-stack"

@@ -128,18 +128,20 @@ defmodule Ritmica.ProGroupScheduleTest do
     |> form("#group-schedule-filters form", %{"trainer_id" => to_string(p.id)})
     |> render_submit()
 
+    filtered = assert_patch(list)
+    assert filtered =~ "filters="
     assert has_element?(list, ".group-filter-summary", p.name)
     render_click(element(list, ".journal-days [aria-label='Следующий день']"))
-    assert_patch(list, base <> "/groups?day=#{Date.add(s.day, 1)}")
+    assert assert_patch(list) =~ "/groups?day=#{Date.add(s.day, 1)}&filters="
     refute has_element?(list, "#group-schedule-list")
     assert has_element?(list, ".group-filter-summary", p.name)
 
     render_click(element(list, ".journal-days [aria-label='Предыдущий день']"))
-    assert_patch(list, base <> "/groups?day=#{s.day}")
+    assert assert_patch(list) =~ "/groups?day=#{s.day}&filters="
     assert has_element?(list, "#group-schedule-list")
     today = DateTime.now!(s.branch.time_zone) |> DateTime.to_date()
     render_click(element(list, ".journal-days a", "Сегодня"))
-    assert_patch(list, base <> "/groups?day=#{today}")
+    assert assert_patch(list) =~ "/groups?day=#{today}&filters="
     refute has_element?(list, "[data-journal-today]")
 
     {:ok, default_list, _} = live(conn, base <> "/groups")
@@ -453,6 +455,8 @@ defmodule Ritmica.ProGroupScheduleTest do
     |> form("#group-schedule-filters form", %{"space_id" => to_string(s.space_id)})
     |> render_submit()
 
+    filter_url = assert_patch(view)
+    assert filter_url =~ "filters="
     refute has_element?(view, "#group-schedule-#{other}")
     render_click(element(view, "#group-series-open-#{id}"))
     assert assert_patch(view) =~ "series=#{id}"

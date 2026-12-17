@@ -91,8 +91,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
     %{context: context, person: person, assigned: assigned, values: values} = socket.assigns
     selected = ids(values["branch_ids"])
 
-    with {:ok, %{account_id: actor}} when actor == context.actor <-
-           Workplace.authenticate(context.token, "staff"),
+    with {:ok, actor} <- RitmicaWeb.WorkplaceAuth.current(context.token, "staff", context.actor),
          {:ok, _} <- Access.authorize(context.actor, context.org, :manage) do
       if person && assigned -- selected != [] && is_nil(socket.assigns.review) do
         case Assignments.preview(
@@ -121,7 +120,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
           case persist(socket.assigns, values, selected, params["password"] || "") do
             {:ok, _} ->
               send(self(), {:studio_saved, context.scope})
-              {:noreply, push_event(socket, "admin:saved", %{id: socket.assigns.form_id})}
+              {:noreply, push_event(socket, "editor:saved", %{id: socket.assigns.form_id})}
 
             {:error, reason} ->
               invalid(socket, reason)
@@ -210,7 +209,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
        review: nil,
        notice: if(errors == %{}, do: StudioLive.error_message(reason))
      )
-     |> push_event("admin:invalid", %{id: socket.assigns.form_id})}
+     |> push_event("editor:invalid", %{id: socket.assigns.form_id})}
   end
 
   defp persist(a, values, branches, password) do
@@ -250,12 +249,8 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
 
   defp current_member(%{member: nil}), do: :ok
 
-  defp current_member(%{member: member, context: c}) do
-    case Repo.get_by(Identity.Membership, organization_id: c.org, id: member.id) do
-      %{revoked_at: nil} = current -> Repo.check_revision(current, Repo.revision(member))
-      _ -> {:error, :stale_editor}
-    end
-  end
+  defp current_member(%{member: member, context: c}),
+    do: Identity.check_membership_revision(c.org, member)
 
   defp profile(
          %{person: nil, member: member, name: name},
@@ -417,7 +412,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
   @impl true
   def render(assigns) do
     ~H"""
-    <form id={@form_id} class="admin-stack staff-editor-form" phx-target={@myself} phx-change="validate" phx-submit="save" data-admin-editor>
+    <form id={@form_id} class="admin-stack staff-editor-form" phx-target={@myself} phx-change="validate" phx-submit="save" data-admin-editor data-editor-key={@id}>
       <.field :if={@standalone && own_profile_role?(@values["role"], @data.org.role_policies)} id={@id <> "-profile"} name="profile_id" type="select" label={gettext("Карточка сотрудника")} value={@values["profile_id"] || ""} options={[{gettext("Новая карточка"), ""} | AdminFields.options(available_profiles(@data))]} />
       <div class="staff-editor-photo">
         <RitmicaWeb.StaffAvatar.avatar :if={@uploads.photo.entries == []} name={@values["name"] || ""} photo={@photo || (@person && @person.thumbnail_data)} size={:large} />

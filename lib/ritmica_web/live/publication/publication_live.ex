@@ -1,4 +1,7 @@
 defmodule RitmicaWeb.PublicationLive do
+  import RitmicaWeb.PublicationLive.BookingDraft
+  import RitmicaWeb.PublicationLive.DraftPreview
+  import RitmicaWeb.PublicationLive.PublicationRead
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
@@ -6,40 +9,15 @@ defmodule RitmicaWeb.PublicationLive do
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
 
   alias Ritmica.{
-    Access,
-    Catalog,
     ClientLogin,
-    Organizations,
     Publication,
-    SiteAddresses,
-    Workplace
+    SiteAddresses
   }
 
   alias Ritmica.Publication.ConditionalPaths
-  alias Ritmica.Publication.{IndividualScenario, LegacyTransition, Media, PublishedForm}
+  alias Ritmica.Publication.{IndividualScenario, Media, PublishedForm}
   alias RitmicaWeb.{BookingAppearance, BookingEmbed, PublicPage}
   alias Ritmica.Publication.EditorPreview
-
-  defp localized_scenarios(),
-    do: [
-      {"service_first", gettext("Пошаговый"), gettext("Услуга, специалист, затем дата и время")},
-      {"performer_first", gettext("Сначала специалист"),
-       gettext("Специалист, услуга, затем дата и время")},
-      {"time_first", gettext("Сначала дата"),
-       gettext("Дата, услуга и специалист, затем свободное время")},
-      {"preselected", gettext("С предвыбором"), gettext("Услуга или специалист уже выбраны")},
-      {"free_order", gettext("Свободный порядок"), gettext("Посетитель сам выбирает порядок")},
-      {"group_schedule", gettext("Расписание групп"),
-       gettext("Занятия и свободные места по датам")}
-    ]
-
-  defp localized_fields(),
-    do: [
-      {"name", gettext("Имя")},
-      {"phone", gettext("Телефон")},
-      {"email", "Email"},
-      {"comment", gettext("Комментарий")}
-    ]
 
   defp localized_methods(),
     do: [
@@ -340,81 +318,9 @@ defmodule RitmicaWeb.PublicationLive do
           )
       )
 
-  defp edit("cancel-media", %{"kind" => name, "ref" => ref}, socket)
-       when name in ~w(background cover) do
-    kind = String.to_existing_atom(name)
-
-    if Enum.any?(socket.assigns.uploads[kind].entries, &(&1.ref == ref)),
-      do: cancel_upload(socket, kind, ref),
-      else: socket
-  end
-
-  defp edit("crop-media", %{"kind" => kind}, socket) when kind in ~w(background cover) do
-    case socket.assigns.values["media"][kind] do
-      nil -> socket
-      settings -> assign(socket, crop: %{kind: kind, settings: settings})
-    end
-  end
-
-  defp edit("remove-media", %{"kind" => kind}, socket) when kind in ~w(background cover) do
-    socket
-    |> update(:values, fn values ->
-      values = update_in(values, ["media"], &Map.delete(&1, kind))
-      if kind == "background", do: Map.put(values, "background_mode", "color"), else: values
-    end)
-    |> assign(crop: nil)
-  end
-
-  defp edit("cancel-crop", _, socket), do: assign(socket, crop: nil)
-
-  defp edit("reset-crop", _, %{assigns: %{crop: %{settings: settings} = crop}} = socket),
-    do: assign(socket, crop: %{crop | settings: Media.frames(settings["id"], crop.kind)})
-
-  defp edit(event, %{"crop" => data}, %{assigns: %{crop: crop}} = socket)
-       when event in ~w(change-crop apply-crop) and not is_nil(crop) do
-    settings =
-      Enum.reduce(~w(wide narrow), crop.settings, fn size, settings ->
-        frame =
-          Map.new([{"x", 0..100}, {"y", 0..100}, {"zoom", 100..300}], fn {axis, range} ->
-            {axis, number(get_in(data, [size, axis]), range, get_in(settings, [size, axis]))}
-          end)
-
-        Map.put(settings, size, frame)
-      end)
-      |> then(fn settings ->
-        if data["fit"] in ~w(cover contain),
-          do: Map.put(settings, "fit", data["fit"]),
-          else: settings
-      end)
-      |> Map.put("shade", number(data["shade"], 0..80, crop.settings["shade"]))
-
-    if event == "apply-crop" do
-      socket
-      |> update(:values, fn values ->
-        values = put_in(values, ["media", crop.kind], settings)
-
-        if crop.kind == "background",
-          do: Map.put(values, "background_mode", "photo"),
-          else: values
-      end)
-      |> assign(crop: nil)
-    else
-      assign(socket, crop: %{crop | settings: settings})
-    end
-  end
-
-  defp edit("cancel-logo", %{"ref" => ref}, socket), do: cancel_upload(socket, :logo, ref)
-
-  defp edit("remove-logo", _, socket) do
-    socket
-    |> assign(logo_error: nil)
-    |> update(:values, fn values ->
-      values |> Map.put("logo", nil) |> update_in(["media"], &Map.delete(&1, "logo"))
-    end)
-  end
-
-  defp edit("reset-color", %{"key" => key}, socket) when key in ~w(button_color selection_color),
-    do: update(socket, :values, &Map.put(&1, key, ""))
+  defp edit(event, params, socket)
+       when event in ~w(cancel-media crop-media remove-media cancel-crop reset-crop change-crop apply-crop cancel-logo remove-logo reset-color),
+       do: __MODULE__.AppearanceEditor.edit(event, params, socket)
 
   defp edit("ready", %{"revision" => raw}, socket) do
     %{data: data, actor: actor, org: org, values: values, revision: revision} = socket.assigns
@@ -467,15 +373,6 @@ defmodule RitmicaWeb.PublicationLive do
     socket.assigns.media_task || socket.assigns.crop ||
       Enum.any?([:background, :cover, :logo], &(socket.assigns.uploads[&1].entries != []))
   end
-
-  defp number(value, range, fallback) when is_binary(value) do
-    case Integer.parse(value) do
-      {number, ""} -> if number in range, do: number, else: fallback
-      _ -> fallback
-    end
-  end
-
-  defp number(_, _, fallback), do: fallback
 
   defp media_progress(kind, entry, socket) do
     if entry.done? do
@@ -541,32 +438,6 @@ defmodule RitmicaWeb.PublicationLive do
       {:noreply, socket}
     end
   end
-
-  defp update_live_preview(%{assigns: %{data: %{editor: true, page: page} = data}} = socket)
-       when not is_nil(page) do
-    %{values: current, live_action: role, actor: actor} = socket.assigns
-
-    cond do
-      current == values(data) and page.content["form_type"] in ~w(classic custom) ->
-        if socket.assigns.live_preview, do: EditorPreview.clear()
-        assign(socket, live_preview: nil, preview_error: nil)
-
-      socket.assigns.live_preview && !changed?(socket, :values) ->
-        socket
-
-      true ->
-        case content(current, data, role) do
-          {:ok, content} ->
-            token = EditorPreview.put({actor, data.org.id, page.id, role}, content)
-            assign(socket, live_preview: token, preview_error: nil)
-
-          {:error, message} ->
-            assign(socket, :preview_error, message)
-        end
-    end
-  end
-
-  defp update_live_preview(socket), do: socket
 
   defp form_status(form, published) do
     cond do
@@ -673,36 +544,27 @@ defmodule RitmicaWeb.PublicationLive do
            assigns: %{
              actor: actor,
              org: org,
-             work_token: token,
              live_action: role,
              branch_id: branch_id,
              form_id: form_id
            }
          } = socket
        ) do
-    case Workplace.authenticate(token, Atom.to_string(role)) do
-      {:ok, %{account_id: ^actor}} ->
-        case load(actor, org, role, branch_id, form_id) do
-          {:ok, data} ->
-            socket
-            |> assign(:data, data)
-            |> assign(:group_opening_week_empty, group_opening_week_empty?(socket, data))
-            |> assign_new_values(data)
-            |> assign(:funnel, funnel_report(socket, data))
-
-          _ ->
-            assign(socket,
-              data: nil,
-              values: nil,
-              revision: nil,
-              notice: gettext("Онлайн-запись недоступна.")
-            )
-        end
+    case load(actor, org, role, branch_id, form_id) do
+      {:ok, data} ->
+        socket
+        |> assign(:data, data)
+        |> assign(:group_opening_week_empty, group_opening_week_empty?(socket, data))
+        |> assign_new_values(data)
+        |> assign(:funnel, funnel_report(socket, data))
 
       _ ->
-        socket
-        |> assign(data: nil, values: nil)
-        |> redirect(to: "/admin/sign-in")
+        assign(socket,
+          data: nil,
+          values: nil,
+          revision: nil,
+          notice: gettext("Онлайн-запись недоступна.")
+        )
     end
   rescue
     DBConnection.ConnectionError ->
@@ -782,521 +644,9 @@ defmodule RitmicaWeb.PublicationLive do
 
   defp assign_new_values(socket, _), do: socket
 
-  defp load(actor, org, role, branch_id, form_id) when is_integer(org) do
-    with {:ok, organization} <- organization(actor, org, role),
-         true <- enabled?(organization) do
-      branches = result(Organizations.list_branches(actor, org)) || []
-
-      branch = Enum.find(branches, &(&1.id == branch_id)) || List.first(branches)
-      editor = organization.role == :owner
-      forms = if editor, do: result(Publication.list_forms(actor, org)) || [], else: []
-      links = result(Publication.published_links(actor, org)) || []
-
-      link_forms =
-        if editor or is_nil(branch),
-          do: links,
-          else: Enum.filter(links, &(branch.id in &1.branch_ids))
-
-      page = if editor, do: result(Publication.preview(actor, org, form_id))
-      selected_id = form_id || (page && page.id)
-
-      published =
-        if selected_id,
-          do: Enum.find(link_forms, &(&1.id == selected_id)),
-          else: List.first(link_forms)
-
-      form_id = selected_id || (published && published.id)
-
-      link_selection =
-        if !editor && branch && published, do: %{"branch_id" => branch.id}, else: %{}
-
-      catalog =
-        case published && Catalog.public_catalog(organization.slug) do
-          {:ok, catalog} ->
-            Enum.filter(catalog.offerings, fn offer ->
-              PublishedForm.branch?(published.content, offer.branch.id) &&
-                IndividualScenario.allows?(published.content, offer) &&
-                (editor || (branch && offer.branch.id == branch.id))
-            end)
-
-          _ ->
-            []
-        end
-
-      preview = if editor, do: result(Publication.preview_catalog(actor, org))
-      scenario_catalog = if preview, do: preview.offerings, else: []
-
-      preview =
-        if page && preview,
-          do: PublishedForm.limit_catalog(preview, page.content),
-          else: preview
-
-      {:ok,
-       %{
-         org: organization,
-         addresses:
-           if(role == :staff && editor,
-             do: result(SiteAddresses.owner_status(actor, org)) || [],
-             else: []
-           ),
-         branches: branches,
-         branch: branch,
-         page: page,
-         form_id: form_id,
-         forms: if(editor, do: forms, else: link_forms),
-         releases: Map.new(link_forms, &{&1.id, &1}),
-         editor: editor && (is_nil(form_id) || !is_nil(page)),
-         can_create: editor,
-         published: published,
-         link_selection: link_selection,
-         catalog: catalog,
-         groups: :group_classes in organization.enabled_blocks,
-         preview: preview,
-         scenario_catalog: scenario_catalog,
-         release_check:
-           if(page && preview,
-             do: ConditionalPaths.release(organization, page.content, preview.offerings)
-           ),
-         payment_policies:
-           if(page && preview,
-             do: ConditionalPaths.policies(org, page.content, preview.offerings),
-             else: []
-           ),
-         services: link_options((preview && preview.offerings) || [], :service),
-         performers: link_options((preview && preview.offerings) || [], :performer)
-       }}
-    end
-  end
-
-  defp load(_, _, _, _, _), do: :error
-
-  defp organization(actor, org, :staff) do
-    with {:ok, member} <- Access.authorize(actor, org, :publication),
-         {:ok, organization} <- Access.found(Ritmica.Repo.get(Organizations.Organization, org)) do
-      permissions =
-        Map.take(member, [
-          :role,
-          :role_profile,
-          :custom_role,
-          :all_branches,
-          :manage_notifications,
-          :refund_payments,
-          :view_contacts
-        ])
-
-      {:ok, Map.merge(organization, permissions)}
-    end
-  end
-
-  defp result({:ok, page}), do: page
-  defp result(_), do: nil
-
-  defp values(data) do
-    content = Map.merge(Publication.defaults(), (data.page && data.page.content) || %{})
-
-    content =
-      if data.page,
-        do: LegacyTransition.convert(content),
-        else: Map.put(content, "form_type", "classic")
-
-    theme = content["theme"]
-    paths = content["paths"]
-
-    Map.merge(
-      Map.take(content, ~w(branding call sms vk telegram email_login)),
-      %{
-        "form_type" => content["form_type"],
-        "locale" => content["locale"] || "ru",
-        "analytics_enabled" => content["analytics_enabled"] == true,
-        "metrica_enabled" => content["metrica_enabled"] != false,
-        "branch_ids" => Enum.map(content["branch_ids"] || [], &to_string/1),
-        "individual" => scenario_values(content),
-        "conditional" => ConditionalPaths.settings(content),
-        "scenario" =>
-          Enum.find(paths, &(&1 in Enum.map(localized_scenarios(), fn {key, _, _} -> key end))) ||
-            "service_first",
-        "groups" => data.groups && "group_schedule" in paths,
-        "mode" => if(content["contact_required"], do: "verified", else: "guest"),
-        "name" => theme["name"] || "",
-        "description" => theme["description"] || "",
-        "contacts" => theme["contacts"] || "",
-        "phone" => theme["phone"] || "",
-        "website" => theme["website"] || "",
-        "email" => theme["email"] || "",
-        "button_color" => theme["button_color"] || "",
-        "selection_color" => theme["selection_color"] || "",
-        "show_services" => is_map(content["blocks"]["services"]),
-        "show_team" => is_map(content["blocks"]["team"]),
-        "services_scope" => block_scope(content, "services"),
-        "team_scope" => block_scope(content, "team"),
-        "color" => PublicPage.color(theme["color"]),
-        "logo" => theme["logo"],
-        "media" => theme["media"] || %{},
-        "background_mode" =>
-          theme["background_mode"] ||
-            if(get_in(theme, ["media", "background"]), do: "photo", else: "color"),
-        "background_color" => theme["background_color"] || "",
-        "palette" => theme["palette"] || "light",
-        "service" => to_string(get_in(content, ["blocks", "booking", "service_id"])),
-        "performer" => to_string(get_in(content, ["blocks", "booking", "performer_id"])),
-        "specific" => get_in(content, ["blocks", "booking", "specific"]) == true,
-        "fields" =>
-          Map.new(
-            content["fields"],
-            &{&1["key"], %{"visible" => true, "required" => &1["required"] == true}}
-          ),
-        "consents" => content["consents"],
-        "origins" => Enum.join(content["origins"], "\n")
-      }
-    )
-    |> normalize_values()
-  end
-
-  defp submitted_values(socket, values) do
-    values
-    |> without_unused()
-    |> Map.merge(Map.take(socket.assigns.values, ~w(logo media)))
-    |> then(fn submitted ->
-      Enum.reduce(~w(phone website email button_color selection_color), submitted, fn key, acc ->
-        Map.put_new(acc, key, socket.assigns.values[key])
-      end)
-    end)
-    |> Map.put_new("scenario", socket.assigns.values["scenario"])
-    |> Map.put_new("locale", socket.assigns.values["locale"])
-    |> Map.put_new("analytics_enabled", socket.assigns.values["analytics_enabled"])
-    |> Map.put_new("metrica_enabled", socket.assigns.values["metrica_enabled"])
-    |> Map.put_new("form_type", socket.assigns.values["form_type"])
-    |> Map.put_new("branch_ids", socket.assigns.values["branch_ids"])
-    |> Map.put_new("individual", socket.assigns.values["individual"])
-    |> Map.put_new("conditional", socket.assigns.values["conditional"])
-    |> Map.put_new("origins", socket.assigns.values["origins"])
-    |> Map.put_new("branding", socket.assigns.values["branding"])
-    |> normalize_values()
-  end
-
-  # LiveView adds these markers to phx-change for fields the editor has not touched.
-  defp without_unused(%{} = values) do
-    Map.new(values, fn {key, value} -> {key, without_unused(value)} end)
-    |> Map.reject(fn {key, _} -> String.starts_with?(key, "_unused_") end)
-  end
-
-  defp without_unused(value), do: value
-
-  defp normalize_values(values) do
-    consents =
-      case values["consents"] do
-        rows when is_map(rows) ->
-          rows |> Enum.sort_by(fn {index, _} -> id(index) || 0 end) |> Enum.map(&elem(&1, 1))
-
-        rows when is_list(rows) ->
-          rows
-
-        _ ->
-          []
-      end
-
-    values
-    |> Map.update("individual", scenario_values(%{}), &normalize_scenario_values/1)
-    |> Map.put("consents", Enum.map(consents, &Map.put(&1, "required", checked?(&1["required"]))))
-    |> Map.update("fields", %{}, fn fields ->
-      Map.new(fields, fn {key, field} ->
-        {key,
-         %{"visible" => checked?(field["visible"]), "required" => checked?(field["required"])}}
-      end)
-    end)
-    |> then(fn values ->
-      Enum.reduce(
-        ~w(branding call sms vk telegram email_login groups specific show_services show_team analytics_enabled metrica_enabled),
-        values,
-        fn key, acc ->
-          Map.put(acc, key, checked?(acc[key]))
-        end
-      )
-    end)
-  end
-
-  defp content(values, data, _role) do
-    form_type = values["form_type"]
-
-    previous =
-      (data.page && data.page.content) ||
-        Map.put(Publication.defaults(), "paths", ["service_first"])
-
-    verified = values["mode"] == "verified"
-
-    methods =
-      values
-      |> Map.take(~w(call sms vk telegram email_login))
-      |> Map.put("contact_required", verified)
-
-    available = Publication.available_login_methods(data.org.id, methods)
-
-    individual =
-      case scenario_settings(values["individual"]) do
-        :invalid when form_type == "classic" -> previous["individual"]
-        scenario -> scenario
-      end
-
-    conditional =
-      values["conditional"]
-      |> Map.update("max_dates", nil, &conditional_limit/1)
-      |> Map.update("max_seats", nil, &conditional_limit/1)
-      |> Map.update("show_phone", false, &checked?/1)
-      |> Map.update("pass_shop_url", nil, fn
-        value when value in [nil, ""] -> nil
-        value -> String.trim(value)
-      end)
-
-    cond do
-      form_type not in ~w(classic custom) ->
-        {:error, gettext("Выберите классическую или настраиваемую форму.")}
-
-      form_type == "custom" && !ConditionalPaths.valid?(conditional) ->
-        {:error, gettext("Проверьте вид записи, лимиты мест и дат и HTTPS-ссылку на витрину.")}
-
-      individual == :invalid ->
-        {:error,
-         gettext(
-           "Проверьте подписи шагов, координаты и целевые ссылки. У каждой ссылки нужен уникальный путь и хотя бы один предвыбор."
-         )}
-
-      verified && Enum.all?(available, &(&1 in ~w(guest email))) ->
-        {:error,
-         gettext(
-           "Для обязательного подтверждения включите доступный звонок, SMS, VK ID или Telegram Login."
-         )}
-
-      get_in(values, ["fields", "email", "visible"]) &&
-        get_in(values, ["fields", "email", "required"]) &&
-          !ClientLogin.configured?(data.org.id, "email") ->
-        {:error, gettext("Чтобы запрашивать почту при записи, настройте отправку писем.")}
-
-      (values["analytics_enabled"] ||
-         (values["metrica_enabled"] && previous["metrica_enabled"] == false)) &&
-          !Enum.any?(values["consents"], &(&1["purpose"] == "analytics" && !&1["required"])) ->
-        {:error, gettext("Добавьте добровольное согласие, чтобы включить аналитику.")}
-
-      Enum.any?(
-        values["consents"],
-        &(String.trim(&1["text"] || "") == "" || !valid_consent_url?(&1["url"]))
-      ) ->
-        {:error, gettext("Для каждого согласия нужен текст и, при наличии ссылки, HTTPS-адрес.")}
-
-      true ->
-        origins =
-          String.split(values["origins"] || "", ~r/\s+/, trim: true) |> Enum.uniq()
-
-        blocks =
-          layout_blocks(
-            previous["blocks"],
-            get_in(previous, ["blocks", "booking"]) || %{},
-            values,
-            data
-          )
-
-        theme =
-          Map.merge(
-            previous["theme"],
-            Map.take(
-              values,
-              ~w(name description contacts phone website email color button_color selection_color logo media background_color background_mode palette)
-            )
-          )
-
-        {:ok,
-         Map.merge(methods, %{
-           "form_type" => form_type,
-           "branch_ids" => form_ids(values["branch_ids"]),
-           "locale" => values["locale"],
-           "analytics_enabled" => values["analytics_enabled"],
-           "metrica_enabled" => values["metrica_enabled"],
-           "conditional" =>
-             if(form_type == "custom", do: conditional, else: previous["conditional"]),
-           "individual" => individual,
-           "paths" => previous["paths"],
-           "theme" => theme,
-           "blocks" => blocks,
-           "fields" => contact_fields(values),
-           "consents" => consents(values["consents"], previous["consents"]),
-           "branding" => values["branding"],
-           "origins" => origins
-         })}
-    end
-  end
-
-  defp conditional_limit(value) when is_integer(value), do: value
-  defp conditional_limit(value), do: id(value)
-
-  defp step_position(order, _, %{"target" => target}), do: Enum.find_index(order, &(&1 == target))
-  defp step_position(_, source, %{"direction" => "up"}), do: source - 1
-  defp step_position(_, source, %{"direction" => "down"}), do: source + 1
-  defp step_position(_, _, _), do: nil
-
-  defp scenario_values(content) do
-    case content["individual"] do
-      %{} = scenario ->
-        Map.update!(scenario, "links", fn links ->
-          links |> Enum.sort() |> Enum.map(fn {key, link} -> Map.put(link, "key", key) end)
-        end)
-
-      _ ->
-        defaults = Map.put(IndividualScenario.defaults(), "links", [])
-
-        case List.first(content["paths"] || []) do
-          "performer_first" ->
-            Map.merge(defaults, %{"format" => "steps", "order" => ~w(performer service time)})
-
-          "time_first" ->
-            Map.merge(defaults, %{"format" => "steps", "order" => ~w(time service performer)})
-
-          "service_first" when not is_map_key(content, "form_type") ->
-            Map.put(defaults, "format", "steps")
-
-          _ ->
-            defaults
-        end
-    end
-  end
-
-  defp normalize_scenario_values(values) do
-    values
-    |> Map.update("links", [], fn
-      links when is_map(links) ->
-        links |> Enum.sort_by(fn {index, _} -> id(index) || 0 end) |> Enum.map(&elem(&1, 1))
-
-      links when is_list(links) ->
-        links
-    end)
-    |> Map.put("nearby", checked?(values["nearby"]))
-  end
-
-  defp scenario_settings(values) do
-    links =
-      Enum.map(values["links"], fn link ->
-        attributes =
-          for key <- ~w(branch_id service_id performer_id),
-              value = id(link[key]),
-              into: %{},
-              do: {key, value}
-
-        campaign = String.trim(link["campaign"] || "")
-
-        attributes =
-          if campaign == "", do: attributes, else: Map.put(attributes, "campaign", campaign)
-
-        {String.trim(link["key"] || ""), Map.put(attributes, "mode", link["mode"])}
-      end)
-
-    locations =
-      for {branch, %{"lat" => lat, "lon" => lon}} <- values["branch_locations"] || %{},
-          lat not in ["", nil] or lon not in ["", nil],
-          into: %{} do
-        {branch, %{"lat" => coordinate(lat), "lon" => coordinate(lon)}}
-      end
-
-    normalized =
-      values
-      |> Map.put("links", Map.new(links))
-      |> Map.put("branch_locations", locations)
-      |> Map.put_new("branch_view", "list")
-      |> Map.put("category_ids", form_ids(values["category_ids"]))
-      |> Map.put("excluded_any_ids", form_ids(values["excluded_any_ids"]))
-      |> Map.put(
-        "excluded_any_by_branch",
-        for(
-          {branch, raw} <- values["excluded_any_by_branch"] || %{},
-          ids = form_ids(raw),
-          ids != [],
-          into: %{},
-          do: {branch, ids}
-        )
-      )
-      |> Map.put("service_id", id(values["service_id"]))
-      |> Map.put("performer_id", id(values["performer_id"]))
-
-    if map_size(normalized["links"]) == length(links) and IndividualScenario.valid?(normalized),
-      do: normalized,
-      else: :invalid
-  end
-
-  defp coordinate(value) when is_number(value), do: value
-
-  defp coordinate(value) when is_binary(value) do
-    case Float.parse(String.replace(String.trim(value), ",", ".")) do
-      {number, ""} -> number
-      _ -> nil
-    end
-  end
-
-  defp coordinate(_), do: nil
-
-  defp form_ids(values),
-    do: values |> List.wrap() |> Enum.map(&id/1) |> Enum.reject(&is_nil/1) |> Enum.uniq()
-
   defp scenario_branch_options(branches) do
     [{gettext("Любой"), ""} | Enum.map(branches, &{&1.name, &1.id})]
   end
-
-  defp block_scope(content, key) do
-    case get_in(content, ["blocks", key, "ids"]) do
-      ids when is_list(ids) -> Enum.map(ids, &to_string/1)
-      _ -> []
-    end
-  end
-
-  defp layout_blocks(previous, booking, values, data) do
-    selections = [{"services", data.services}, {"team", data.performers}]
-
-    Enum.reduce(selections, Map.put(previous, "booking", booking), fn {key, options}, blocks ->
-      chosen =
-        for {_, id} <- options,
-            is_integer(id),
-            to_string(id) in List.wrap(values[key <> "_scope"]),
-            do: id
-
-      if values["show_" <> key],
-        do: Map.put(blocks, key, Map.put(Map.get(blocks, key, %{}), "ids", chosen)),
-        else: Map.delete(blocks, key)
-    end)
-  end
-
-  defp contact_fields(values) do
-    for {key, _} <- localized_fields(),
-        key in ~w(name phone) || get_in(values, ["fields", key, "visible"]) do
-      %{
-        "key" => key,
-        "required" => key in ~w(name phone) || get_in(values, ["fields", key, "required"])
-      }
-    end
-  end
-
-  defp consents(rows, previous) do
-    Enum.map(rows, fn row ->
-      original = Enum.find(previous, &(&1["purpose"] == row["purpose"]))
-
-      purpose =
-        cond do
-          original -> original["purpose"]
-          row["purpose"] in ~w(analytics marketing) -> row["purpose"]
-          true -> "agreement-" <> Workplace.random_token()
-        end
-
-      row = if purpose in ~w(analytics marketing), do: Map.put(row, "required", false), else: row
-      current = Map.merge(Map.take(row, ~w(text url required)), %{"purpose" => purpose})
-
-      version =
-        if original && Map.take(original, Map.keys(current)) == current,
-          do: original["version"],
-          else: Workplace.random_token()
-
-      Map.put(current, "version", version)
-    end)
-  end
-
-  defp valid_consent_url?(url) when url in ["", nil], do: true
-  defp valid_consent_url?(url), do: not is_nil(Publication.origin_of(url))
-
-  defp checked?(value), do: value in [true, "true"]
 
   defp editor_tabs(_) do
     localized_tabs() ++
@@ -1321,16 +671,6 @@ defmodule RitmicaWeb.PublicationLive do
     query = if data.branch, do: Map.put(query, :branch, data.branch.id), else: query
     query = if data.form_id, do: Map.put(query, :form, data.form_id), else: query
     base <> "?" <> URI.encode_query(query)
-  end
-
-  defp link_options(catalog, key) do
-    [
-      {gettext("Любой"), ""}
-      | catalog
-        |> Enum.map(&Map.fetch!(&1, key))
-        |> Enum.uniq_by(& &1.id)
-        |> Enum.map(&{&1.name, &1.id})
-    ]
   end
 
   defp link(url, params) when map_size(params) == 0, do: url

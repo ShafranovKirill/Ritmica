@@ -10,7 +10,7 @@ defmodule Ritmica.NetworkRecords do
   alias Ritmica.Scheduling.{Booking, Calendar, Journal}
   alias Ritmica.Spaces.Space
 
-  @page_size 25
+  @page_size Ritmica.ListPage.size()
   @export_limit 1000
   @statuses Map.new(Booking.statuses(), &{Atom.to_string(&1), &1})
 
@@ -150,7 +150,10 @@ defmodule Ritmica.NetworkRecords do
   end
 
   defp page_size(nil), do: {:ok, @page_size}
-  defp page_size(size) when size in ["10", "25", "50", "100"], do: {:ok, String.to_integer(size)}
+
+  defp page_size(size) when size in ["10", "25", "30", "50", "100"],
+    do: {:ok, String.to_integer(size)}
+
   defp page_size(_), do: {:error, :invalid_filters}
 
   defp sort_values(:customers), do: [nil, "", "newest", "customer", "branch"]

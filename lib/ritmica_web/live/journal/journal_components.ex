@@ -274,7 +274,7 @@ defmodule RitmicaWeb.JournalComponents do
       aria-label={gettext("Визиты")}
     >
       <.live_component :if={@entries != []} :let={page_rows} module={RitmicaWeb.TableCollection}
-        id="journal-list-rows" rows={@entries}
+        id="journal-list-rows" scope={{@organization_id,@branch_id,@params}} rows={@entries}
         orders={[{"date", gettext("По дате"), &journal_time/1}, {"service", gettext("По услуге"), &journal_service/1}]}>
         <RitmicaWeb.DataTable.table class="work-table journal-entries">
           <SaladUI.Table.table_header>
@@ -395,7 +395,7 @@ defmodule RitmicaWeb.JournalComponents do
       )
 
   def local(time, zone, format),
-    do: time |> DateTime.shift_zone!(zone) |> Calendar.strftime(format)
+    do: RitmicaWeb.Values.local(time, zone, format)
 
   def journal_icon(assigns) do
     ~H"""

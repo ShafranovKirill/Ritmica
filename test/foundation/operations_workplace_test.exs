@@ -10,6 +10,29 @@ defmodule Ritmica.OperationsWorkplaceTest do
 
   setup do: capture_workplace_mail()
 
+  test "missing parent falls back one frame without forwarding arbitrary URLs" do
+    alias RitmicaWeb.{OperationsLive, EntityTrail}
+    s = studio("missing-parent")
+    org = s.org.id
+    conn = staff_conn(s.owner, "missing-parent@example.test")
+    source = "/admin/organizations/#{org}/branches/#{s.branch.id}/journal?day=#{s.day}"
+    trail = EntityTrail.push(s.owner.id, org, source, %{})
+    card = OperationsLive.path(org, :clients, s.branch.id, Map.put(trail, "client", 999_999_999))
+    assert {:error, {:live_redirect, %{to: ^source}}} = live(conn, card)
+
+    bad =
+      OperationsLive.path(org, :clients, s.branch.id, %{
+        "client" => 999_999_999,
+        "via" => "https://example.org",
+        "q" => "missing"
+      })
+
+    list = OperationsLive.path(org, :clients, s.branch.id, %{"q" => "missing"})
+    assert {:error, {:live_redirect, %{to: ^list}}} = live(conn, bad)
+    assert {:ok, view, _} = live(conn, list)
+    refute has_element?(view, "#customer-card")
+  end
+
   defmodule WaitSMSAdapter do
     def send(:sms, message) do
       Kernel.send(self(), {:wait_sms, message})
@@ -67,15 +90,28 @@ defmodule Ritmica.OperationsWorkplaceTest do
 
     assert {:ok, view, _} = live(conn, "#{base}&client=#{s.customer.id}&tab=notes")
 
+    assert render_submit(element(view, "#customer-note"), %{"body" => "   "}) =~ "5000"
+    assert has_element?(view, "#customer-note textarea[aria-invalid=true][aria-describedby]")
+
     assert render_submit(element(view, "#customer-note"), %{"body" => "Prefers mornings"}) =~
              "Prefers mornings"
+
+    assert {:ok, other, _} = live(conn, "#{base}&client=#{s.customer.id}&tab=notes")
+    render_click(element(other, "#customer-card [phx-click=edit]"))
+    render_click(element(view, "#customer-card [phx-click=edit]"))
+    assert render_submit(element(view, "#customer-note"), %{"body" => "New time"}) =~ "New time"
+    assert render_submit(element(other, "#customer-note"), %{"body" => "Mine"}) =~ "уже изменили"
+    assert has_element?(other, "#customer-note textarea[aria-invalid=true]", "Mine")
+    assert has_element?(other, "#customer-card article", "New time")
+    render_click(element(view, "#customer-card [phx-click=delete]"))
+    refute render(view) =~ "New time"
 
     assert {:ok, card, _} = live(conn, "#{base}&client=#{s.customer.id}")
 
     assert {:error, {:live_redirect, %{to: visit_path}}} =
              render_click(element(card, "a", "К записи"))
 
-    assert visit_path =~ "/visits/#{visit}?from_client="
+    assert visit_path =~ "/visits/#{visit}?via="
     assert {:ok, panel, _} = live(conn, visit_path)
 
     assert has_element?(
@@ -262,12 +298,12 @@ defmodule Ritmica.OperationsWorkplaceTest do
              |> LazyHTML.query(".table-pagination")
              |> Enum.to_list()
 
-    assert has_element?(view, "#audit-size input[checked][value='25']")
+    assert has_element?(view, "#audit-size input[checked][value='30']")
 
     assert length(
              LazyHTML.query(LazyHTML.from_fragment(render(view)), "[id^=operation-audit-]")
              |> Enum.to_list()
-           ) == 25
+           ) == 30
 
     render_click(element(view, "#audit-pages-nav-next"))
     assert_patch(view)
@@ -276,7 +312,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
     resized = assert_patch(view)
     assert resized =~ "action=registry.local"
     refute resized =~ "before="
-    assert has_element?(view, "#audit-pages", "Страница 1 из 1")
+    refute has_element?(view, "#audit-pages nav")
 
     assert length(
              LazyHTML.query(LazyHTML.from_fragment(render(view)), "[id^=operation-audit-]")
@@ -310,6 +346,19 @@ defmodule Ritmica.OperationsWorkplaceTest do
     assert_patch(view, url.(:notifications, %{}))
     render_submit(element(view, "#delivery-filter"), %{"channel" => "email"})
     assert_patch(view, delivery)
+
+    for _ <- 1..2 do
+      assert Enum.count(
+               LazyHTML.query(
+                 LazyHTML.from_fragment(render(view)),
+                 ".ops-items li[id^=delivery-]"
+               )
+             ) == 30
+
+      render_click(element(view, "#delivery-pages-nav-next"))
+      assert_patch(view)
+    end
+
     render_click(element(view, "#delivery-pages-nav-next", "Далее"))
     delivery_end = assert_patch(view)
     assert has_element?(view, "#delivery-#{oldest_delivery}")
@@ -349,6 +398,67 @@ defmodule Ritmica.OperationsWorkplaceTest do
     assert {:ok, restricted, html} = live(admin_conn, detail)
     assert has_element?(restricted, "#delivery-detail", "Доставлено")
     refute html =~ "local-registry@example.test"
+    # At the fourth boundary the remaining 11 notifications precede the first 19 invitations.
+    trainer = performer(local, "Waitlist")
+
+    {:ok, entry} =
+      Ritmica.Waitlist.add(local.owner.id, local.org.id, %{
+        branch_id: local.branch.id,
+        service_id: local.service.id,
+        customer_id: local.customer.id,
+        from_date: local.day,
+        to_date: local.day
+      })
+
+    {33, sms} =
+      Repo.insert_all(
+        Ritmica.Waitlist.Invitation,
+        for(
+          _ <- 1..33,
+          do: %{
+            entry_id: entry.id,
+            performer_id: trainer.id,
+            starts_at: date,
+            requested_at: date,
+            delivery_status: "delivered",
+            token_hash: :crypto.strong_rand_bytes(32)
+          }
+        ),
+        returning: [:id]
+      )
+
+    load = fn cursor ->
+      {:ok, result} =
+        OperationsLive.DeliveryRegistry.load(
+          local.owner.id,
+          local,
+          Map.put(Map.new(cursor, fn {k, v} -> {k, to_string(v)} end), "status", "delivered")
+        )
+
+      result
+    end
+
+    {pages, nil} =
+      Enum.map_reduce(1..5, %{}, fn _, cursor ->
+        page = load.(cursor)
+        {page, page.delivery_next}
+      end)
+
+    assert Enum.map(pages, &{length(&1.delivery), length(&1.wait_sms)}) == [
+             {30, 0},
+             {30, 0},
+             {30, 0},
+             {11, 19},
+             {0, 14}
+           ]
+
+    assert Enum.flat_map(pages, & &1.wait_sms) |> Enum.map(& &1.id) ==
+             Enum.reverse(Enum.map(sms, & &1.id))
+
+    assert Enum.flat_map(pages, & &1.delivery) |> Enum.map(& &1.id) ==
+             Enum.reverse(Enum.map(local_deliveries, & &1.id))
+
+    assert load.(Enum.at(pages, 2).delivery_next) == Enum.at(pages, 3)
   end
 
   test "Excel import restores mixed row results and repeats the same operation" do

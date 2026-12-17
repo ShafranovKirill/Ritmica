@@ -668,8 +668,11 @@ defmodule Ritmica.StudioWorkplaceTest do
     conn = staff_conn(s.owner, "dismiss-conflict@example.test")
     {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/team")
 
+    render_click(element(view, "#open-performer-#{person.id}"))
+    assert has_element?(view, "#staff-info", person.name)
+
     {:ok, view, _} =
-      view |> element("#open-performer-#{person.id}") |> render_click() |> follow_redirect(conn)
+      view |> element("#staff-profile-link") |> render_click() |> follow_redirect(conn)
 
     render_click(element(view, "#staff-dismiss"))
     render_click(element(view, "#dismiss-staff-dialog button[phx-click=dismiss-staff]"))

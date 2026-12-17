@@ -3,7 +3,7 @@ defmodule RitmicaWeb.DayOverviewLive do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
-  import RitmicaWeb.WorkplaceScope, only: [authenticated?: 1, id_param: 1]
+  import RitmicaWeb.WorkplaceScope, only: [id_param: 1]
 
   alias Ritmica.{Organizations, Scheduling, Waitlist}
   alias Ritmica.Scheduling.{BranchDay, Calendar, Groups}
@@ -55,26 +55,22 @@ defmodule RitmicaWeb.DayOverviewLive do
   def handle_event(_, _, socket), do: {:noreply, socket}
 
   defp refresh(socket, retry) do
-    if authenticated?(socket) do
-      actor = socket.assigns.actor
-      now = DateTime.utc_now()
+    actor = socket.assigns.actor
+    now = DateTime.utc_now()
 
-      case scope(actor, socket.assigns.params, now) do
-        {:ok, scope} ->
-          blocks =
-            if retry && scope == socket.assigns.scope do
-              retry_block(socket.assigns.blocks, retry, actor, scope, now)
-            else
-              Map.new(visible(scope.org), &{&1, load(&1, actor, scope, now)})
-            end
+    case scope(actor, socket.assigns.params, now) do
+      {:ok, scope} ->
+        blocks =
+          if retry && scope == socket.assigns.scope do
+            retry_block(socket.assigns.blocks, retry, actor, scope, now)
+          else
+            Map.new(visible(scope.org), &{&1, load(&1, actor, scope, now)})
+          end
 
-          assign(socket, scope: scope, blocks: blocks)
+        assign(socket, scope: scope, blocks: blocks)
 
-        {:error, _} ->
-          assign(socket, scope: nil, blocks: %{})
-      end
-    else
-      redirect(socket, to: "/admin/sign-in")
+      {:error, _} ->
+        assign(socket, scope: nil, blocks: %{})
     end
   rescue
     DBConnection.ConnectionError -> assign(socket, scope: :offline, blocks: %{})

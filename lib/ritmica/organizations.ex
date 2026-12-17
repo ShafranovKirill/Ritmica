@@ -79,7 +79,10 @@ defmodule Ritmica.Organizations do
     end)
   end
 
-  def operator_registry(actor, organization_id \\ nil) do
+  def operator_registry(actor, organization_id \\ nil), do: registry(actor, organization_id, nil)
+  def operator_page(actor, term, page), do: registry(actor, nil, {String.trim(term), page})
+
+  defp registry(actor, organization_id, criteria) do
     Access.run_operator(actor, fn ->
       branches =
         from(b in Branch, where: b.default, select: %{org: b.organization_id, name: b.name})
@@ -118,7 +121,16 @@ defmodule Ritmica.Organizations do
         )
 
       query = if organization_id, do: where(query, [o], o.id == ^organization_id), else: query
-      {:ok, Enum.map(Repo.all(query), &registry_row/1)}
+
+      case criteria do
+        nil ->
+          {:ok, Enum.map(Repo.all(query), &registry_row/1)}
+
+        {term, page} ->
+          query = where(query, [o], fragment("strpos(lower(?), lower(?)) > 0", o.name, ^term))
+          result = Ritmica.ListPage.read(query, page)
+          {:ok, %{result | rows: Enum.map(result.rows, &registry_row/1)}}
+      end
     end)
   end
 
@@ -159,18 +171,33 @@ defmodule Ritmica.Organizations do
     end)
   end
 
-  def branches_for_operator(actor, organization_id) do
+  def branches_for_operator(actor, organization_id),
+    do: operator_branches(actor, organization_id, nil)
+
+  def branch_page(actor, organization_id, page, selected),
+    do: operator_branches(actor, organization_id, {page, selected})
+
+  defp operator_branches(actor, organization_id, criteria) do
     Access.run_operator(actor, fn ->
       OrganizationStorage.for_organization(organization_id, fn context ->
-        {:ok,
-         Repo.all(
-           from(b in Branch,
-             where: b.organization_id == ^organization_id,
-             order_by: [desc: b.default, asc: b.name, asc: b.id],
-             select: map(b, [:id, :name, :address, :time_zone, :phone, :default])
-           ),
-           prefix: OrganizationStorage.prefix(context)
-         )}
+        query =
+          from(b in Branch,
+            where: b.organization_id == ^organization_id,
+            order_by: [desc: b.default, asc: b.name, asc: b.id],
+            select: map(b, [:id, :name, :address, :time_zone, :phone, :default])
+          )
+
+        opts = [prefix: OrganizationStorage.prefix(context)]
+
+        case criteria do
+          nil ->
+            {:ok, Repo.all(query, opts)}
+
+          {page, id} ->
+            result = Ritmica.ListPage.read(query, page, opts)
+            selected = if id, do: Repo.get(query, id, opts)
+            {:ok, Map.put(result, :selected, selected)}
+        end
       end)
     end)
   end
@@ -543,18 +570,40 @@ defmodule Ritmica.Organizations do
   end
 
   def set_blocks(actor, organization_id, blocks) when is_list(blocks) do
-    with_block_scope(actor, organization_id, fn ->
+    change_blocks(actor, organization_id, fn ->
       with {:ok, organization} <- lock(organization_id),
-           {:ok, organization} <- save_blocks(organization, blocks),
-           {:ok, _} <-
-             Audit.record(actor, organization_id, "organization.blocks_updated", organization_id) do
-        {:ok, organization}
-      end
+           do: persist_blocks(actor, organization, blocks)
     end)
   end
 
+  defp persist_blocks(actor, organization, blocks) do
+    with {:ok, updated} <- save_blocks(organization, blocks),
+         {:ok, _} <-
+           Audit.record(actor, organization.id, "organization.blocks_updated", organization.id) do
+      {:ok, {:updated, updated, organization.enabled_blocks -- updated.enabled_blocks}}
+    end
+  end
+
+  defp change_blocks(actor, org, callback) do
+    case with_block_scope(actor, org, callback) do
+      {:ok, {:updated, updated, disabled}} ->
+        if disabled != [] do
+          Phoenix.PubSub.broadcast(
+            Ritmica.PubSub,
+            Ritmica.Workplace.blocks_topic(org),
+            :workplace_access_changed
+          )
+        end
+
+        {:ok, updated}
+
+      result ->
+        result
+    end
+  end
+
   def toggle_block(actor, org, key, enabled) when is_boolean(enabled) do
-    with_block_scope(actor, org, fn ->
+    change_blocks(actor, org, fn ->
       with {:ok, organization} <- lock(org),
            block when not is_nil(block) <-
              Enum.find(Organization.block_keys(), &(to_string(&1) == key)) do
@@ -570,7 +619,7 @@ defmodule Ritmica.Organizations do
               {:ok, {:confirm, Map.put(plan, :selected, selected)}}
 
             true ->
-              set_blocks(actor, org, selected)
+              persist_blocks(actor, organization, selected)
           end
         end
       else
@@ -588,11 +637,11 @@ defmodule Ritmica.Organizations do
 
   def set_blocks(actor, organization_id, blocks, expected)
       when is_list(blocks) and is_binary(expected) do
-    with_block_scope(actor, organization_id, fn ->
+    change_blocks(actor, organization_id, fn ->
       with {:ok, organization} <- lock(organization_id),
            {:ok, plan} <- block_plan(organization, blocks),
            true <- plan.revision == expected do
-        set_blocks(actor, organization_id, blocks)
+        persist_blocks(actor, organization, blocks)
       else
         false -> {:error, :stale_preview}
         error -> error

@@ -2,7 +2,7 @@
   <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} organization={@org} branch={@branch} branches={@branches} performers={@performers} section={if @network, do: :network_team, else: :team} network={@network} />
   <div class="work-workspace">
     <RitmicaWeb.AdminFields.page_header :if={@profile} title={@profile.name}>
-      <:action><.link navigate={back_path(assigns)} class="work-button work-outline">← {gettext("Назад")}</.link></:action>
+      <:action><.link navigate={back_path(assigns)} replace class="work-button work-outline">← {gettext("Назад")}</.link></:action>
       <:action :if={@org.role == :owner && !@profile.dismissed_at && @profile.role != :owner}>
         <SaladUI.Button.button id="staff-more" type="button" class="work-button work-outline" {%{"popovertarget" => "staff-actions"}} aria-label={gettext("Действия")}>⋯</SaladUI.Button.button>
         <div popover id="staff-actions"><SaladUI.Button.button id="staff-dismiss" type="button" {%{"popovertarget" => "staff-actions", "popovertargetaction" => "hide"}} phx-click={Phoenix.LiveView.JS.patch(path(assigns,@tab,%{"action"=>"dismiss"}))} class="work-button work-danger">{gettext("Уволить")}</SaladUI.Button.button></div>
@@ -57,17 +57,20 @@
             <div><dt>{gettext("Описание для онлайн-записи")}</dt><dd class="staff-biography">{Phoenix.HTML.raw(Ritmica.Catalog.StaffDescription.html(info_value(@profile.person && @profile.person.public_description)))}</dd></div>
           </dl>
         </SaladUI.Card.card>
+        <.live_component :if={@tab == "notes"} module={RitmicaWeb.EntityNotes} id={"staff-notes-#{@profile.person.id}"}
+          form_id="performer-note" actor={@actor} org={@org} work_token={@work_token} zone={@branch && @branch.time_zone} target={{:performer,@profile.person.id}} />
         <.live_component :if={@tab == "personnel"} module={RitmicaWeb.StaffPersonnelEditor}
           id={"personnel-#{@org.id}-#{elem(@target,0)}-#{elem(@target,1)}"} record={@content} org={@org.id}
           target={@target} actor={@actor} work_token={@work_token} purpose={@purpose}
           scope={if @network, do: :network, else: @branch.id} archived={!!@profile.dismissed_at} />
         <SaladUI.Card.card :if={@tab == "services"} class="staff-profile-card work-card">
-          <p :if={@content == []} class="work-hint">{gettext("Услуги не назначены")}</p>
-          <.live_component :if={@content != []} :let={page_rows} module={RitmicaWeb.TableCollection} id="staff-service-rows" rows={@content} orders={[]}>
-            <ul :if={@content != []} class="staff-profile-rows">
-              <li :for={row <- page_rows}><strong>{row.name}</strong><span>{row.branch} {row.duration} {gettext("мин")}</span><b>{AdminFields.booking_price(row.price_minor, row.currency)}</b></li>
+          <p :if={@content.rows == []} class="work-hint">{gettext("Услуги не назначены")}</p>
+          <div :if={@content.rows != []} id="staff-service-rows" class="table-collection">
+            <ul class="staff-profile-rows">
+              <li :for={row <- @content.rows}><strong>{row.name}</strong><span>{row.branch} {row.duration} {gettext("мин")}</span><b>{AdminFields.booking_price(row.price_minor, row.currency)}</b></li>
             </ul>
-          </.live_component>
+            <RitmicaWeb.Pagination.bounded id="staff-service-rows-pages" result={@content} first={path(assigns,"services")} />
+          </div>
         </SaladUI.Card.card>
         <SaladUI.Card.card :if={@tab == "visits"} class="staff-profile-card work-card">
           <nav class="staff-profile-period work-segments" aria-label={gettext("Период")}>

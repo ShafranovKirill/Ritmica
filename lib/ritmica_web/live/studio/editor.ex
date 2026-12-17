@@ -3,7 +3,7 @@ defmodule RitmicaWeb.StudioLive.Editor do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
 
-  alias Ritmica.{Organizations, Workplace}
+  alias Ritmica.{Organizations}
   alias RitmicaWeb.{AdminFields, StudioLive}
 
   attr(:id, :string, required: true)
@@ -55,7 +55,7 @@ defmodule RitmicaWeb.StudioLive.Editor do
       phx-target={@myself}
       phx-change={if @track_changes, do: "validate"}
       phx-submit="save"
-      data-admin-editor={@track_changes}
+      data-admin-editor={@track_changes} data-editor-key={@id}
       class="admin-stack"
       novalidate
     >
@@ -100,8 +100,7 @@ defmodule RitmicaWeb.StudioLive.Editor do
   def handle_event("save", params, socket) do
     %{context: context, form_id: form_id} = socket.assigns
 
-    with {:ok, %{account_id: actor}} when actor == context.actor <-
-           Workplace.authenticate(context.token, "staff"),
+    with {:ok, actor} <- RitmicaWeb.WorkplaceAuth.current(context.token, "staff", context.actor),
          {:ok, orgs} <- Organizations.list_for_account(actor),
          %{} = org <- Enum.find(orgs, &(&1.id == context.org)),
          true <- StudioLive.allowed_section?(org, context.section, context.action),
@@ -119,7 +118,7 @@ defmodule RitmicaWeb.StudioLive.Editor do
           {:noreply,
            socket
            |> clear()
-           |> push_event("admin:saved", %{id: form_id, reset: Map.has_key?(params, "password")})}
+           |> push_event("editor:saved", %{id: form_id, reset: Map.has_key?(params, "password")})}
 
         {:ok, _} ->
           send(self(), {:studio_saved, context.scope, nil})
@@ -127,13 +126,13 @@ defmodule RitmicaWeb.StudioLive.Editor do
           {:noreply,
            socket
            |> clear()
-           |> push_event("admin:saved", %{id: form_id, reset: Map.has_key?(params, "password")})}
+           |> push_event("editor:saved", %{id: form_id, reset: Map.has_key?(params, "password")})}
 
         {:error, reason} ->
           invalid(socket, params, reason)
       end
     else
-      {:error, :unauthenticated} -> {:noreply, redirect(socket, to: "/admin/sign-in")}
+      {:error, :unauthenticated} -> {:noreply, RitmicaWeb.WorkplaceAuth.expired(socket)}
       {:error, reason} -> invalid(socket, params, reason)
       _ -> invalid(socket, params, :forbidden)
     end
@@ -194,7 +193,7 @@ defmodule RitmicaWeb.StudioLive.Editor do
        notice: notice,
        reviewed: nil
      )
-     |> push_event("admin:invalid", %{id: socket.assigns.form_id})}
+     |> push_event("editor:invalid", %{id: socket.assigns.form_id})}
   end
 
   def value(values, row, key) do

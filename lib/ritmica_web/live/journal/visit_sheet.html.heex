@@ -2,7 +2,7 @@
   id="visit-sheet"
   phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
   phx-hook={if @drawer_base && !@host_hook?, do: "GroupSheet"}
-  class={["work-sheet saved-visit-dialog", @drawer? && "schedule-record-drawer"]}
+  class="work-sheet saved-visit-dialog schedule-record-drawer"
   data-return-focus={@trigger}
   aria-labelledby="visit-title"
   data-visit-id={@visit.id}
@@ -13,21 +13,20 @@
       @visit.status == :completed -> :completed
       true -> @visit.attendance
     end %>
-  <% duration = DateTime.diff(@visit.ends_at, @visit.starts_at, :minute) %>
   <header class="work-sheet-heading saved-visit-heading">
     <div>
-      <p class="work-context-caption">{if @drawer?, do: @branch_name, else: [@organization.name, " ", @branch_name]}</p>
-      <h2 id="visit-title">{if @drawer?, do: @visit.service, else: gettext("Запись №%{id}", id: @visit.id)}</h2>
-      <p :if={@drawer?} class="work-hint">
+      <p class="work-context-caption">{@branch_name}</p>
+      <h2 id="visit-title">{@visit.service}</h2>
+      <p class="work-hint">
         {local(@visit.starts_at, @visit.timezone, "%d.%m.%Y · %H:%M")}–{local(@visit.ends_at, @visit.timezone, "%H:%M")}
       </p>
-      <div :if={@drawer?} class="schedule-visit-summary">
+      <div class="schedule-visit-summary">
         <span>{@visit.performer.name}</span>
         <span>{@visit.room}</span>
         <SaladUI.Badge.badge class="work-badge" data-status={status}>{status_label(status)}</SaladUI.Badge.badge>
       </div>
     </div>
-    <.link :if={@drawer? && (editable?(@visit, @organization) || @session_edit_path)}
+    <.link :if={(editable?(@visit, @organization) || @session_edit_path)}
       patch={@session_edit_path || panel_path(assigns, %{if(@drawer_base, do: "record_edit", else: "edit") => "1"})}
       replace data-visit-exit class="work-button work-outline">{gettext("Редактировать")}</.link>
     <.link
@@ -40,6 +39,7 @@
       aria-label={gettext("Закрыть визит")}
     ></.link>
   </header>
+  <.tabs {assigns} />
   <div class="work-connection work-alert" role="status">
     {gettext("Связь с кабинетом потеряна. Черновик сохранён в этой вкладке.")}
   </div>
@@ -56,32 +56,12 @@
     </SaladUI.Label.label>
   </fieldset>
   <div class="saved-visit-workspace">
-    <section class="saved-visit-time saved-visit-section" aria-labelledby="saved-visit-details">
-      <h3 :if={!@drawer?} id="saved-visit-details">{gettext("Детали записи")}</h3>
-      <span :if={@drawer?} id="saved-visit-details" class="work-sr-only">{gettext("Комментарий")}</span>
-      <dl :if={!@drawer?} class="saved-visit-facts">
-        <div>
-          <dt>{gettext("Сотрудник")}</dt>
-          <dd><span class="staff-person-label"><RitmicaWeb.StaffAvatar.avatar name={@visit.performer.name} photo={@visit.performer.thumbnail_data} />{@visit.performer.name}</span></dd>
-        </div>
-        <div>
-          <dt>{gettext("Дата")}</dt>
-          <dd>{Calendar.strftime(@visit.starts_at, "%d.%m.%Y")}</dd>
-        </div>
-        <div>
-          <dt>{gettext("Время")}</dt>
-          <dd>
-            {Calendar.strftime(@visit.starts_at, "%H:%M")}–{Calendar.strftime(
-              @visit.ends_at,
-              "%H:%M"
-            )} <small> {duration} {gettext("мин")}</small>
-          </dd>
-        </div>
-      </dl>
+    <section hidden={@tab != "details"} class="saved-visit-time saved-visit-section" aria-labelledby="saved-visit-details">
+      <span id="saved-visit-details" class="work-sr-only">{gettext("Комментарий")}</span>
       <.live_component :if={Ritmica.Permissions.available?(@organization, :visit_comment)} module={RitmicaWeb.VisitComment}
         id={"comment-editor-#{@visit.id}"} visit={@visit} organization={@organization} editor_access={@context.editor_access}
         actor={@context.actor} work_token={@context.work_token} purpose={@context.purpose} />
-      <.comment_save :if={@drawer? && @visit.can_edit_comment && Ritmica.Permissions.available?(@organization, :visit_comment)}
+      <.comment_save :if={@visit.can_edit_comment && Ritmica.Permissions.available?(@organization, :visit_comment)}
         visit={@visit} />
       <div :if={!Ritmica.Permissions.available?(@organization, :visit_comment)} class="work-visit-readonly">
         <h3>{gettext("Комментарий к записи")}</h3>
@@ -92,39 +72,9 @@
       class="saved-visit-service saved-visit-section"
       aria-label={gettext("Услуга и действия")}
     >
-      <nav class="work-tabs work-visit-tabs" aria-label={gettext("Карточка визита")}>
-        <.link
-          patch={panel_path(assigns)}
-          replace
-          aria-current={if @tab == "details", do: "page"}
-        >
-          {gettext("Визит")}
-        </.link>
-        <.link
-          :if={Ritmica.Permissions.available?(@organization, :notes)}
-          patch={panel_path(assigns, %{"tab" => "notes"})}
-          replace
-          aria-current={if @tab == "notes", do: "page"}
-        >
-          {gettext("Заметки")}
-        </.link>
-        <.link
-          patch={panel_path(assigns, %{"tab" => "history"})}
-          replace
-          aria-current={if @tab == "history", do: "page"}
-        >
-          {gettext("История")}
-        </.link>
-      </nav>
-      <section :if={@tab == "details" && (!@drawer? || finance)} class="saved-visit-order">
-        <div :if={!@drawer?} class="saved-visit-order-heading">
-          <h3>{gettext("Услуга")}</h3>
-          <SaladUI.Badge.badge class="work-badge" data-status={status}>
-            {status_label(status)}
-          </SaladUI.Badge.badge>
-        </div>
+      <section :if={@tab == "details" && finance} class="saved-visit-order">
         <dl class="saved-service-item">
-          <dt>{if @drawer?, do: gettext("Стоимость"), else: @visit.service}</dt>
+          <dt>{gettext("Стоимость")}</dt>
           <dd :if={finance}>{RitmicaWeb.AdminFields.booking_price(@visit.price_minor, @visit.currency)}</dd>
         </dl>
         <dl :if={finance && @visit.discount} class="saved-service-discounts">
@@ -148,24 +98,16 @@
       />
       <.live_component
         :if={@tab == "notes" && Ritmica.Permissions.available?(@organization, :notes)}
-        module={RitmicaWeb.JournalEditor}
-        id={"visit-notes-#{@visit.id}"}
-        kind={:notes}
-        context={@context}
-        initial={nil}
-      />
+        module={RitmicaWeb.EntityNotes} id={"visit-notes-#{@visit.id}"} form_id={"visit-notes-#{@visit.id}-form"}
+        actor={@context.actor} work_token={@context.work_token} purpose={@context.purpose} org={@organization}
+        zone={@visit.timezone} target={{:booking,@visit.id}} />
       <section :if={@tab == "history"} aria-label={gettext("История визита")}>
-        <p :if={@history == []} class="work-empty work-card">{gettext("В истории пока нет событий.")}</p>
-        <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="visit-history-rows" rows={Enum.reverse(@history)} orders={[]}>
-          <ol :if={@history != []} class="work-history">
-            <li :for={event <- page_rows}>
-              <time datetime={DateTime.to_iso8601(event.inserted_at)}>
-                {local(event.inserted_at, @visit.timezone, "%d.%m.%Y %H:%M")}
-              </time>
-              <strong>{event_label(event.kind)}</strong>
-              <span :if={event.actor_id} class="work-hint">
-                {event.actor_name || gettext("Сотрудник №%{event_actor_id}", event_actor_id: event.actor_id)}
-              </span>
+        <p :if={@history == [] || @history.rows == []} class="work-empty work-card">{gettext("В истории пока нет событий.")}</p>
+        <div :if={@history != []} class="table-collection" id="visit-history-rows">
+          <RitmicaWeb.History.events id="visit-event" rows={@history.rows} zone={@visit.timezone} title={&event_label(&1.kind)}>
+            <:detail :let={event}>
+              <RitmicaWeb.History.snapshot event={event} zone={@visit.timezone} />
+              <span :if={event.refund_id && is_integer(event.refund_amount_minor)}>{gettext("Возврат")} №{event.refund_id} · {RitmicaWeb.Values.booking_price(event.refund_amount_minor,@visit.currency)}</span>
               <p :if={event.kind in [:comment_changed, :comment_undone]} class="work-history-change">
                 {event.change["current"] || gettext("Комментарий очищен")}
               </p>
@@ -185,12 +127,15 @@
               >
                 {gettext("Связанный визит")}
               </.link>
-            </li>
-          </ol>
-        </.live_component>
+            </:detail>
+            <:continuation>
+              <RitmicaWeb.Pagination.bounded id="visit-history-rows-pages" first={panel_path(assigns,%{"tab"=>"history"})} param="history_page" result={@history} />
+            </:continuation>
+          </RitmicaWeb.History.events>
+        </div>
       </section>
     </section>
-    <section class="saved-visit-client saved-visit-section" aria-labelledby="saved-visit-client">
+    <section :if={@tab == "details"} class="saved-visit-client saved-visit-section" aria-labelledby="saved-visit-client">
       <h3 id="saved-visit-client">{gettext("Клиент")}</h3>
       <div class="saved-client-identity">
         <SaladUI.Avatar.avatar class="ops-avatar" aria-hidden="true">
@@ -204,7 +149,7 @@
       <dl :if={@visit.customer[:phone]} class="saved-visit-facts">
         <div>
           <dt>{gettext("Телефон")}</dt>
-          <dd><a href={"tel:" <> @visit.customer.phone}>{@visit.customer.phone}</a></dd>
+          <dd><a href={"tel:" <> @visit.customer.phone}>{RitmicaWeb.Values.phone(@visit.customer.phone)}</a></dd>
         </div>
       </dl>
       <.live_component
@@ -217,17 +162,8 @@
         customer={@visit.customer.id}
         work_token={@context.work_token}
       />
-      <.live_component
-        :if={payment_panel && !@drawer?}
-        module={RitmicaWeb.VisitFinance}
-        id={"visit-finance-#{@visit.id}"}
-        actor={@context.actor}
-        org={@organization.id}
-        visit={@visit.id}
-        work_token={@context.work_token}
-      />
     </section>
-    <section :if={payment_panel && @drawer?} class="saved-visit-payment saved-visit-section" aria-label={gettext("Оплата")}>
+    <section :if={payment_panel} class="saved-visit-payment saved-visit-section" aria-label={gettext("Оплата")}>
       <RitmicaWeb.Disclosure.section id={"schedule-payment-#{@visit.id}"}>
         <:title>{gettext("Оплата")}</:title>
         <.live_component module={RitmicaWeb.VisitFinance} id={"visit-finance-#{@visit.id}"}
@@ -235,16 +171,14 @@
       </RitmicaWeb.Disclosure.section>
     </section>
   </div>
-  <div :if={!@drawer? || @navigation.external?} class="work-sheet-footer">
+  <div :if={@navigation.external?} class="work-sheet-footer">
     <.link
-      patch={unless @navigation.external?, do: @navigation.return_to}
-      navigate={if @navigation.external?, do: @navigation.return_to}
+      navigate={@navigation.return_to}
       replace
       class="work-button work-outline"
       data-close-visit
     >
       {@navigation.label}
     </.link>
-    <.comment_save :if={!@drawer? && @visit.can_edit_comment && Ritmica.Permissions.available?(@organization, :visit_comment)} visit={@visit} />
   </div>
 </RitmicaWeb.WorkplaceControls.dialog>

@@ -18,6 +18,19 @@ defmodule RitmicaWeb.FilterBar do
     """
   end
 
+  attr(:reset, :string, default: nil)
+  attr(:class, :string, default: nil)
+  slot(:inner_block, required: true)
+
+  def empty(assigns) do
+    ~H"""
+    <div class={["work-empty", @class]} role="status">
+      <span>{render_slot(@inner_block)}</span>
+      <.link :if={@reset} patch={@reset} class="work-button work-outline">{gettext("Сбросить")}</.link>
+    </div>
+    """
+  end
+
   attr(:id, :string, required: true)
   attr(:count, :integer, default: 0)
   attr(:reset, :string, default: nil)
@@ -59,6 +72,13 @@ defmodule RitmicaWeb.FilterBar do
   attr(:options, :list, required: true)
 
   def sort(assigns) do
+    selected =
+      if Enum.any?(assigns.options, fn {_, key} -> key == assigns.value end),
+        do: assigns.value,
+        else: ""
+
+    assigns = assign(assigns, :value, selected)
+
     ~H"""
     <div class="list-sort" data-active={to_string(@value not in [nil, ""])}>
       <.select id={@id} name="sort" label={gettext("Сортировка")} value={@value} options={@options} />

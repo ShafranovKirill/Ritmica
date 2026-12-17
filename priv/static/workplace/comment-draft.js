@@ -2,6 +2,13 @@ const drafts = new Map();
 
 export function clearDrafts() {
   drafts.clear();
+  try {
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith("ritmica/work/")) sessionStorage.removeItem(key);
+    }
+  } catch {
+    // Some browsers block sessionStorage.
+  }
 }
 
 function readDraft(key) {

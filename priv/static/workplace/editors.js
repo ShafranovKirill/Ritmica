@@ -1,0 +1,193 @@
+import {clearDrafts} from "./comment-draft.js";
+import {phoneValue} from "./phone-field.js";
+import {askConfirmation} from "./confirmation.js";
+import {t} from "./translations.js";
+
+// A LiveView patch can change defaultValue while a draft is being edited.
+// Keep the original values in memory, scoped to this DOM instance and object.
+const editors = new WeakMap();
+const selector = "form[data-admin-editor]";
+const ignored = new Set(["key", "revision", "confirmation", "_csrf_token", "query", "values[service_query]", "entry[service_query]", "w[service_query]"]);
+
+function values(form) {
+  const fields = [];
+  for (const field of form.elements) {
+    if (!field.name || ignored.has(field.name) || field.matches("button, fieldset, [data-editor-ignore]")) continue;
+    if (field.matches("[type=checkbox], [type=radio]") && !field.checked) continue;
+    fields.push([field.name, field.type === "tel" ? phoneValue(field.value) : field.value]);
+  }
+  return JSON.stringify([fields, form.dataset.editorSelection]);
+}
+
+// Preview may replace a form temporarily. Its dialog lives until the operation ends.
+function owner(form) {
+  return form.hasAttribute("data-editor-preview") ? form.closest("dialog") : form;
+}
+
+function start(form) {
+  const state = {key:form.dataset.editorKey, initial:values(form), touched:false};
+  editors.set(owner(form), state);
+  return state;
+}
+
+function sync(form) {
+  let state = editors.get(owner(form));
+  if (!state || state.key !== form.dataset.editorKey) state = start(form);
+  const dirty = state.touched && values(form) !== state.initial;
+  form.toggleAttribute("data-dirty", dirty);
+  form.dispatchEvent(new CustomEvent("editor:change", {detail:{dirty}, bubbles:true}));
+}
+
+export function saved(form) {
+  if (!form) return;
+  start(form);
+  form.removeAttribute("data-dirty");
+  form.dispatchEvent(new CustomEvent("editor:change", {detail:{dirty:false}, bubbles:true}));
+}
+
+function drafts(root, keepComment = false) {
+  return [...root.querySelectorAll("[data-dirty]")].filter(node =>
+    !(keepComment && node.hasAttribute("data-draft")));
+}
+
+export function hasChanges(root) {
+  return drafts(root).length > 0;
+}
+
+let asking = false;
+export async function confirmExit(event, root, resume, message, keepComment = false) {
+  const pending = drafts(root, keepComment);
+  if (!pending.length) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (asking) return;
+  asking = true;
+  const focused = document.activeElement;
+  const controller = new AbortController();
+  const identities = pending.map(node => node.dataset.editorKey ?? node.dataset.draft);
+  const observer = new MutationObserver(() => {
+    if (pending.some((node, i) => !node.isConnected ||
+        (node.dataset.editorKey ?? node.dataset.draft) !== identities[i])) controller.abort();
+  });
+  observer.observe(document.body, {subtree:true, childList:true, attributes:true,
+    attributeFilter:["data-editor-key", "data-draft"]});
+  if (root.matches?.("dialog:modal") && !root.contains(focused)) {
+    root.querySelector("[data-group-close]")?.focus({preventScroll:true});
+  }
+  try {
+    const ok = await askConfirmation(t(message || "Выйти без сохранения?"), {
+      signal:controller.signal, description:t("Несохранённые изменения будут потеряны."),
+      cancel:t("Продолжить редактирование"), action:t("Выйти без сохранения")
+    });
+    if (!ok) {
+      if (focused?.isConnected) focused.focus({preventScroll:true});
+      return;
+    }
+    if (controller.signal.aborted || !root.isConnected || pending.some(node => !node.isConnected)) return;
+    for (const node of pending) {
+      node.dispatchEvent(new Event("work:discard", {bubbles:true}));
+      if (node.matches(selector)) saved(node);
+      else node.removeAttribute("data-dirty");
+    }
+    resume();
+  } finally {
+    observer.disconnect();
+    asking = false;
+  }
+}
+
+function installHistory() {
+  let href, position, index, restoring;
+  function remember() {
+    href = location.href;
+    position = history.state?.position ?? 0;
+    index = window.navigation?.currentEntry?.index;
+  }
+  remember();
+  window.addEventListener("phx:navigate", remember);
+  window.addEventListener("popstate", event => {
+    if (restoring) {
+      const delta = restoring;
+      restoring = null;
+      confirmExit(event, document, () => history.go(delta));
+      return;
+    }
+    if (location.href === href || !hasChanges(document)) return;
+    const next = window.navigation?.currentEntry?.index;
+    const delta = Number.isInteger(next) && Number.isInteger(index)
+      && next !== index ? next - index : Math.sign((event.state?.position ?? 0) - position);
+    if (!delta) return;
+    event.stopImmediatePropagation();
+    restoring = delta;
+    history.go(-delta);
+  }, true);
+  window.addEventListener("beforeunload", event => {
+    if (!hasChanges(document)) return;
+    event.preventDefault();
+    event.returnValue = "";
+  });
+}
+
+export function reconcileEditors(root) {
+  if (root.matches(selector)) sync(root);
+  root.querySelectorAll(selector).forEach(sync);
+}
+
+export function installEditors() {
+  // The server revoked this session. A cancelled unload must not expose the old page.
+  window.addEventListener("phx:workplace:expired", () => {
+    clearDrafts();
+    document.body.replaceChildren();
+  });
+  installHistory();
+  reconcileEditors(document.body);
+  // Rich text, phone masks and galleries can initialise after the first patch.
+  function begin(event) {
+    const form = event.target.closest(selector);
+    if (form && !editors.get(owner(form))?.touched) {
+      const state = start(form);
+      state.touched = true;
+    }
+  }
+  for (const name of ["pointerdown", "focusin", "beforeinput", "keydown"]) {
+    document.addEventListener(name, begin, true);
+  }
+  function input(event) {
+    const form = event.target.form;
+    if (form?.matches(selector)) {
+      const state = editors.get(owner(form)) || start(form);
+      state.touched = true;
+      sync(form);
+    }
+  }
+  document.addEventListener("input", input, true);
+  document.addEventListener("change", input, true);
+  document.addEventListener("click", event => {
+    if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest("a[href]:not([target=_blank]):not([download]),[data-group-close],[data-close-visit],[data-editor-exit]");
+    if (!link) return;
+    const root = link.closest("[data-editor-exit]")?.closest("form") || link.closest("dialog") || document;
+    confirmExit(event, root, () => link.click(), null, !!link.closest(".work-visit-tabs"));
+  }, true);
+  document.addEventListener("submit", event => {
+    if (event.target.matches("form[data-admin-editor].phx-submit-loading")) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
+  window.addEventListener("phx:editor:saved", ({detail:{id, reset, focus}}) => {
+    const form = document.getElementById(id);
+    if (reset) form?.reset();
+    saved(form);
+    if (focus) form?.querySelector(focus)?.focus();
+  });
+  window.addEventListener("phx:editor:invalid", ({detail:{id}}) => {
+    requestAnimationFrame(() => {
+      const form = document.getElementById(id);
+      const target = form?.querySelector('[aria-invalid="true"]') || form?.querySelector('[role="alert"]');
+      if (!target) return;
+      if (target.tabIndex < 0) target.tabIndex = -1;
+      target.focus();
+    });
+  });
+}

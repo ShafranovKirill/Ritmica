@@ -183,13 +183,7 @@ defmodule RitmicaWeb.AdminFields do
     """
   end
 
-  def initials(name) do
-    name
-    |> String.split()
-    |> Enum.take(2)
-    |> Enum.map_join(&String.first/1)
-    |> String.upcase()
-  end
+  defdelegate initials(name), to: RitmicaWeb.Values
 
   attr(:id, :string, required: true)
   attr(:method, :string, required: true)
@@ -205,33 +199,8 @@ defmodule RitmicaWeb.AdminFields do
     """
   end
 
-  def booking_price(minor, currency) do
-    rubles =
-      minor
-      |> div(100)
-      |> Integer.to_string()
-      |> String.replace(~r/\B(?=(\d{3})+(?!\d))/, " ")
-
-    cents = rem(minor, 100)
-    fraction = if cents == 0, do: "", else: "," <> String.pad_leading(to_string(cents), 2, "0")
-    unit = if currency == "RUB", do: "₽", else: currency
-    rubles <> fraction <> " " <> unit
-  end
-
-  def amount_minor(value) when is_binary(value) and byte_size(value) <= 14 do
-    case Regex.run(~r/\A(\d{1,10})(?:[.,](\d{1,2}))?\z/, String.trim(value)) do
-      [_, whole, cents] ->
-        String.to_integer(whole) * 100 + String.to_integer(String.pad_trailing(cents, 2, "0"))
-
-      [_, whole] ->
-        String.to_integer(whole) * 100
-
-      _ ->
-        nil
-    end
-  end
-
-  def amount_minor(_), do: nil
+  defdelegate booking_price(minor, currency), to: RitmicaWeb.Values
+  defdelegate amount_minor(value), to: RitmicaWeb.Values
 
   def id(value) when is_binary(value) and byte_size(value) <= 19 do
     case Integer.parse(value) do

@@ -1,0 +1,1022 @@
+{
+  "actions": {
+    "connect": {
+      "time": [
+        22.788,
+        25.078
+      ],
+      "pool": [
+        0.2762,
+        0.3567
+      ],
+      "wait": [
+        0.0,
+        0.0
+      ],
+      "rows": [
+        78.0,
+        78.0
+      ],
+      "profiles": [
+        {
+          "profile": {
+            "read/branch_panel_preferences": 1,
+            "read/branch_spaces": 2,
+            "read/customers": 1,
+            "read/other": 12,
+            "read/performers": 1,
+            "scope/accounts": 1,
+            "scope/branches": 6,
+            "scope/memberships": 10,
+            "scope/organization_routes": 6,
+            "scope/workplace_sessions": 11,
+            "tx/other": 12
+          },
+          "n": 30
+        }
+      ],
+      "sql": [
+        63.0,
+        63.0
+      ],
+      "db": [
+        5.5982,
+        6.1025
+      ],
+      "locks": [
+        0.0,
+        0.0
+      ]
+    },
+    "http": {
+      "time": [
+        22.212,
+        25.447
+      ],
+      "pool": [
+        0.3106,
+        1.5736
+      ],
+      "wait": [
+        0.0,
+        0.0
+      ],
+      "rows": [
+        78.0,
+        78.0
+      ],
+      "profiles": [
+        {
+          "profile": {
+            "read/branch_panel_preferences": 1,
+            "read/branch_spaces": 2,
+            "read/customers": 1,
+            "read/other": 12,
+            "read/performers": 1,
+            "scope/accounts": 1,
+            "scope/branches": 6,
+            "scope/memberships": 10,
+            "scope/organization_routes": 6,
+            "scope/workplace_sessions": 11,
+            "tx/other": 12
+          },
+          "n": 30
+        }
+      ],
+      "sql": [
+        63.0,
+        63.0
+      ],
+      "db": [
+        6.3666,
+        8.1786
+      ],
+      "locks": [
+        0.0,
+        0.0
+      ]
+    },
+    "sort": {
+      "time": [
+        3.832,
+        4.819
+      ],
+      "pool": [
+        0.0,
+        0.0
+      ],
+      "wait": [
+        0.0,
+        0.0
+      ],
+      "rows": [
+        0.0,
+        0.0
+      ],
+      "profiles": [
+        {
+          "profile": {},
+          "n": 30
+        }
+      ],
+      "sql": [
+        0.0,
+        0.0
+      ],
+      "db": [
+        0.0,
+        0.0
+      ],
+      "locks": [
+        0.0,
+        0.0
+      ]
+    },
+    "filter": {
+      "time": [
+        15.574,
+        17.365
+      ],
+      "pool": [
+        0.2599,
+        0.3136
+      ],
+      "wait": [
+        0.0,
+        0.0
+      ],
+      "rows": [
+        80.0,
+        80.0
+      ],
+      "profiles": [
+        {
+          "profile": {
+            "read/branch_panel_preferences": 1,
+            "read/branch_spaces": 2,
+            "read/customers": 1,
+            "read/other": 12,
+            "read/payment_stores": 1,
+            "read/visit_passes": 1,
+            "scope/accounts": 1,
+            "scope/branches": 5,
+            "scope/memberships": 11,
+            "scope/organization_routes": 6,
+            "scope/organizations": 1,
+            "scope/workplace_sessions": 12,
+            "tx/other": 12
+          },
+          "n": 30
+        }
+      ],
+      "sql": [
+        66.0,
+        66.0
+      ],
+      "db": [
+        5.8819,
+        6.6427
+      ],
+      "locks": [
+        0.0,
+        0.0
+      ]
+    },
+    "search": {
+      "time": [
+        18.421,
+        19.807
+      ],
+      "pool": [
+        0.2388,
+        0.3152
+      ],
+      "wait": [
+        0.0,
+        0.0
+      ],
+      "rows": [
+        37.0,
+        37.0
+      ],
+      "profiles": [
+        {
+          "profile": {
+            "read/branch_panel_preferences": 1,
+            "read/branch_spaces": 2,
+            "read/customers": 1,
+            "read/other": 8,
+            "scope/accounts": 1,
+            "scope/branches": 4,
+            "scope/memberships": 8,
+            "scope/organization_routes": 4,
+            "scope/workplace_sessions": 9,
+            "tx/other": 8
+          },
+          "n": 30
+        }
+      ],
+      "sql": [
+        46.0,
+        46.0
+      ],
+      "db": [
+        7.6754,
+        8.307
+      ],
+      "locks": [
+        0.0,
+        0.0
+      ]
+    },
+    "history": {
+      "time": [
+        13.941,
+        16.183
+      ],
+      "pool": [
+        0.257,
+        0.2881
+      ],
+      "wait": [
+        0.0,
+        0.0
+      ],
+      "rows": [
+        46.0,
+        46.0
+      ],
+      "profiles": [
+        {
+          "profile": {
+            "read/bookings": 1,
+            "read/branch_panel_preferences": 1,
+            "read/branch_spaces": 2,
+            "read/customers": 1,
+            "read/other": 10,
+            "read/pass_entries": 1,
+            "read/visit_passes": 2,
+            "scope/accounts": 1,
+            "scope/branches": 3,
+            "scope/memberships": 10,
+            "scope/organization_routes": 5,
+            "scope/organizations": 2,
+            "scope/workplace_sessions": 10,
+            "tx/other": 10
+          },
+          "n": 30
+        }
+      ],
+      "sql": [
+        59.0,
+        59.0
+      ],
+      "db": [
+        5.4415,
+        6.6879
+      ],
+      "locks": [
+        0.0,
+        0.0
+      ]
+    },
+    "participant": {
+      "time": [
+        55.582,
+        60.241
+      ],
+      "pool": [
+        0.6673,
+        0.8226
+      ],
+      "wait": [
+        0.0,
+        0.0
+      ],
+      "rows": [
+        180.0,
+        180.0
+      ],
+      "profiles": [
+        {
+          "profile": {
+            "read/bookings": 2,
+            "read/branch_panel_preferences": 2,
+            "read/branch_spaces": 4,
+            "read/customers": 6,
+            "read/other": 32,
+            "read/performers": 2,
+            "scope/accounts": 2,
+            "scope/branches": 12,
+            "scope/memberships": 24,
+            "scope/organization_routes": 16,
+            "scope/workplace_sessions": 26,
+            "tx/other": 32
+          },
+          "n": 30
+        }
+      ],
+      "sql": [
+        160.0,
+        160.0
+      ],
+      "db": [
+        16.0627,
+        17.9575
+      ],
+      "locks": [
+        0.0,
+        0.0
+      ]
+    },
+    "one": {
+      "time": [
+        22.567,
+        24.699
+      ],
+      "pool": [
+        0.296,
+        0.3715
+      ],
+      "wait": [
+        0.0,
+        0.0
+      ],
+      "rows": [
+        101.0,
+        101.0
+      ],
+      "profiles": [
+        {
+          "profile": {
+            "read/bookings": 2,
+            "read/branch_space_closures": 2,
+            "read/branch_space_services": 2,
+            "read/branch_spaces": 7,
+            "read/certificate_entries": 1,
+            "read/class_series": 2,
+            "read/class_sessions": 6,
+            "read/customers": 1,
+            "read/offerings": 1,
+            "read/other": 22,
+            "read/pass_visits": 1,
+            "read/payment_shares": 1,
+            "read/performers": 2,
+            "read/schedule_rules": 1,
+            "read/services": 3,
+            "read/shift_cancellation_items": 1,
+            "read/shift_cancellations": 1,
+            "scope/branches": 12,
+            "scope/memberships": 16,
+            "scope/organization_routes": 11,
+            "scope/organizations": 5,
+            "scope/workplace_sessions": 14,
+            "tx/other": 22
+          },
+          "n": 30
+        }
+      ],
+      "sql": [
+        136.0,
+        136.0
+      ],
+      "db": [
+        13.0905,
+        14.8217
+      ],
+      "locks": [
+        0.0,
+        0.0
+      ]
+    },
+    "visits": {
+      "time": [
+        14.409,
+        15.773
+      ],
+      "pool": [
+        0.448,
+        0.5584
+      ],
+      "wait": [
+        0.0,
+        0.0
+      ],
+      "rows": [
+        43.0,
+        43.0
+      ],
+      "profiles": [
+        {
+          "profile": {
+            "read/bookings": 1,
+            "read/branch_panel_preferences": 1,
+            "read/branch_spaces": 2,
+            "read/customers": 2,
+            "read/other": 10,
+            "scope/accounts": 1,
+            "scope/branches": 3,
+            "scope/memberships": 9,
+            "scope/organization_routes": 5,
+            "scope/workplace_sessions": 10,
+            "tx/other": 10
+          },
+          "n": 30
+        }
+      ],
+      "sql": [
+        54.0,
+        54.0
+      ],
+      "db": [
+        5.3554,
+        6.0497
+      ],
+      "locks": [
+        0.0,
+        0.0
+      ]
+    },
+    "series": {
+      "time": [
+        17.186,
+        20.754
+      ],
+      "pool": [
+        0.2641,
+        0.3226
+      ],
+      "wait": [
+        0.0,
+        0.0
+      ],
+      "rows": [
+        79.0,
+        79.0
+      ],
+      "profiles": [
+        {
+          "profile": {
+            "read/bookings": 2,
+            "read/branch_panel_preferences": 1,
+            "read/branch_space_closures": 1,
+            "read/branch_space_services": 1,
+            "read/branch_spaces": 5,
+            "read/class_series": 1,
+            "read/class_sessions": 3,
+            "read/offerings": 1,
+            "read/other": 18,
+            "read/performers": 1,
+            "read/schedule_rules": 1,
+            "read/services": 2,
+            "scope/accounts": 1,
+            "scope/branches": 9,
+            "scope/memberships": 14,
+            "scope/organization_routes": 9,
+            "scope/organizations": 2,
+            "scope/workplace_sessions": 14,
+            "tx/other": 18
+          },
+          "n": 30
+        }
+      ],
+      "sql": [
+        104.0,
+        104.0
+      ],
+      "db": [
+        8.2589,
+        9.5473
+      ],
+      "locks": [
+        0.0,
+        0.0
+      ]
+    },
+    "customer": {
+      "time": [
+        16.508,
+        19.428
+      ],
+      "pool": [
+        0.2671,
+        0.3343
+      ],
+      "wait": [
+        0.0,
+        0.0
+      ],
+      "rows": [
+        90.0,
+        90.0
+      ],
+      "profiles": [
+        {
+          "profile": {
+            "read/bookings": 1,
+            "read/branch_panel_preferences": 1,
+            "read/branch_spaces": 2,
+            "read/customers": 3,
+            "read/other": 16,
+            "read/performers": 1,
+            "scope/accounts": 1,
+            "scope/branches": 6,
+            "scope/memberships": 12,
+            "scope/organization_routes": 8,
+            "scope/workplace_sessions": 13,
+            "tx/other": 16
+          },
+          "n": 30
+        }
+      ],
+      "sql": [
+        80.0,
+        80.0
+      ],
+      "db": [
+        6.9843,
+        8.1221
+      ],
+      "locks": [
+        0.0,
+        0.0
+      ]
+    },
+    "notes": {
+      "time": [
+        15.329,
+        16.665
+      ],
+      "pool": [
+        0.2479,
+        0.3097
+      ],
+      "wait": [
+        0.0,
+        0.0
+      ],
+      "rows": [
+        62.0,
+        62.0
+      ],
+      "profiles": [
+        {
+          "profile": {
+            "read/branch_panel_preferences": 1,
+            "read/branch_spaces": 2,
+            "read/customers": 2,
+            "read/notes": 1,
+            "read/other": 10,
+            "scope/accounts": 1,
+            "scope/branches": 3,
+            "scope/memberships": 9,
+            "scope/organization_routes": 5,
+            "scope/workplace_sessions": 10,
+            "tx/other": 10
+          },
+          "n": 30
+        }
+      ],
+      "sql": [
+        54.0,
+        54.0
+      ],
+      "db": [
+        5.0383,
+        5.6482
+      ],
+      "locks": [
+        0.0,
+        0.0
+      ]
+    },
+    "detail": {
+      "time": [
+        14.442,
+        16.889
+      ],
+      "pool": [
+        0.2447,
+        0.3038
+      ],
+      "wait": [
+        0.0,
+        0.0
+      ],
+      "rows": [
+        84.0,
+        84.0
+      ],
+      "profiles": [
+        {
+          "profile": {
+            "read/branch_panel_preferences": 1,
+            "read/branch_spaces": 2,
+            "read/customers": 1,
+            "read/other": 14,
+            "read/payment_stores": 1,
+            "read/visit_passes": 2,
+            "scope/accounts": 1,
+            "scope/branches": 5,
+            "scope/memberships": 11,
+            "scope/organization_routes": 7,
+            "scope/organizations": 2,
+            "scope/workplace_sessions": 12,
+            "tx/other": 14
+          },
+          "n": 30
+        }
+      ],
+      "sql": [
+        73.0,
+        73.0
+      ],
+      "db": [
+        6.125,
+        7.0352
+      ],
+      "locks": [
+        0.0,
+        0.0
+      ]
+    },
+    "many": {
+      "time": [
+        27.877,
+        30.76
+      ],
+      "pool": [
+        0.2671,
+        0.3384
+      ],
+      "wait": [
+        0.0,
+        0.0
+      ],
+      "rows": [
+        112.0,
+        112.0
+      ],
+      "profiles": [
+        {
+          "profile": {
+            "read/bookings": 2,
+            "read/branch_space_closures": 2,
+            "read/branch_space_services": 2,
+            "read/branch_spaces": 7,
+            "read/certificate_entries": 1,
+            "read/class_series": 2,
+            "read/class_sessions": 6,
+            "read/customers": 1,
+            "read/offerings": 1,
+            "read/other": 22,
+            "read/pass_visits": 1,
+            "read/payment_shares": 1,
+            "read/performers": 2,
+            "read/schedule_rules": 1,
+            "read/services": 3,
+            "read/shift_cancellation_items": 1,
+            "read/shift_cancellations": 1,
+            "scope/branches": 12,
+            "scope/memberships": 16,
+            "scope/organization_routes": 11,
+            "scope/organizations": 5,
+            "scope/workplace_sessions": 14,
+            "tx/other": 22
+          },
+          "n": 30
+        }
+      ],
+      "sql": [
+        136.0,
+        136.0
+      ],
+      "db": [
+        13.5652,
+        15.8319
+      ],
+      "locks": [
+        0.0,
+        0.0
+      ]
+    },
+    "note_save": {
+      "time": [
+        11.286,
+        13.225
+      ],
+      "pool": [
+        0.1199,
+        0.1743
+      ],
+      "wait": [
+        0.0,
+        0.0
+      ],
+      "rows": [
+        41.0,
+        41.0
+      ],
+      "profiles": [
+        {
+          "profile": {
+            "read/customers": 3,
+            "read/notes": 1,
+            "read/other": 6,
+            "scope/memberships": 4,
+            "scope/organization_routes": 3,
+            "scope/organizations": 1,
+            "scope/workplace_sessions": 5,
+            "tx/other": 4,
+            "write/audit_events": 1,
+            "write/booking_commands": 2,
+            "write/notes": 1
+          },
+          "n": 30
+        }
+      ],
+      "sql": [
+        31.0,
+        31.0
+      ],
+      "db": [
+        3.991,
+        4.8186
+      ],
+      "locks": [
+        0.0,
+        0.0
+      ]
+    },
+    "contacts": {
+      "time": [
+        15.051,
+        17.458
+      ],
+      "pool": [
+        0.2968,
+        0.4212
+      ],
+      "wait": [
+        0.0,
+        0.0
+      ],
+      "rows": [
+        46.0,
+        46.0
+      ],
+      "profiles": [
+        {
+          "profile": {
+            "read/branch_panel_preferences": 1,
+            "read/branch_spaces": 2,
+            "read/customer_consents": 1,
+            "read/customer_email_contacts": 1,
+            "read/customers": 3,
+            "read/other": 12,
+            "scope/accounts": 1,
+            "scope/branches": 3,
+            "scope/memberships": 10,
+            "scope/organization_routes": 6,
+            "scope/workplace_sessions": 11,
+            "tx/other": 12
+          },
+          "n": 30
+        }
+      ],
+      "sql": [
+        63.0,
+        63.0
+      ],
+      "db": [
+        5.6052,
+        6.2818
+      ],
+      "locks": [
+        0.0,
+        0.0
+      ]
+    },
+    "passes_http": {
+      "time": [
+        25.942,
+        29.055
+      ],
+      "pool": [
+        0.3113,
+        0.8031
+      ],
+      "wait": [
+        0.0,
+        0.0
+      ],
+      "rows": [
+        108.0,
+        108.0
+      ],
+      "profiles": [
+        {
+          "profile": {
+            "read/branch_panel_preferences": 1,
+            "read/branch_spaces": 2,
+            "read/customers": 1,
+            "read/other": 12,
+            "read/payment_stores": 1,
+            "read/visit_passes": 1,
+            "scope/accounts": 1,
+            "scope/branches": 5,
+            "scope/memberships": 10,
+            "scope/organization_routes": 6,
+            "scope/organizations": 1,
+            "scope/workplace_sessions": 11,
+            "tx/other": 12
+          },
+          "n": 30
+        }
+      ],
+      "sql": [
+        64.0,
+        64.0
+      ],
+      "db": [
+        8.9269,
+        10.408
+      ],
+      "locks": [
+        0.0,
+        0.0
+      ]
+    },
+    "passes_connect": {
+      "time": [
+        27.622,
+        29.09
+      ],
+      "pool": [
+        0.2761,
+        0.3341
+      ],
+      "wait": [
+        0.0,
+        0.0
+      ],
+      "rows": [
+        108.0,
+        108.0
+      ],
+      "profiles": [
+        {
+          "profile": {
+            "read/branch_panel_preferences": 1,
+            "read/branch_spaces": 2,
+            "read/customers": 1,
+            "read/other": 12,
+            "read/payment_stores": 1,
+            "read/visit_passes": 1,
+            "scope/accounts": 1,
+            "scope/branches": 5,
+            "scope/memberships": 10,
+            "scope/organization_routes": 6,
+            "scope/organizations": 1,
+            "scope/workplace_sessions": 11,
+            "tx/other": 12
+          },
+          "n": 30
+        }
+      ],
+      "sql": [
+        64.0,
+        64.0
+      ],
+      "db": [
+        6.9322,
+        7.9391
+      ],
+      "locks": [
+        0.0,
+        0.0
+      ]
+    },
+    "return_session": {
+      "time": [
+        74.406,
+        79.368
+      ],
+      "pool": [
+        0.8798,
+        2.3233
+      ],
+      "wait": [
+        0.0,
+        0.0
+      ],
+      "rows": [
+        260.0,
+        260.0
+      ],
+      "profiles": [
+        {
+          "profile": {
+            "read/bookings": 4,
+            "read/branch_panel_preferences": 2,
+            "read/branch_space_closures": 4,
+            "read/branch_space_services": 4,
+            "read/branch_spaces": 16,
+            "read/certificate_entries": 2,
+            "read/class_series": 4,
+            "read/class_sessions": 12,
+            "read/customers": 2,
+            "read/offerings": 2,
+            "read/other": 52,
+            "read/pass_visits": 2,
+            "read/payment_shares": 2,
+            "read/performers": 4,
+            "read/schedule_rules": 2,
+            "read/services": 6,
+            "read/shift_cancellation_items": 2,
+            "read/shift_cancellations": 2,
+            "scope/accounts": 2,
+            "scope/branches": 28,
+            "scope/memberships": 40,
+            "scope/organization_routes": 26,
+            "scope/organizations": 10,
+            "scope/workplace_sessions": 38,
+            "tx/other": 52
+          },
+          "n": 30
+        }
+      ],
+      "sql": [
+        320.0,
+        320.0
+      ],
+      "db": [
+        34.3093,
+        36.8196
+      ],
+      "locks": [
+        0.0,
+        0.0
+      ]
+    },
+    "service_save": {
+      "time": [
+        25.02,
+        28.087
+      ],
+      "pool": [
+        0.6268,
+        1.092
+      ],
+      "wait": [
+        0.0,
+        0.0
+      ],
+      "rows": [
+        113.0,
+        113.0
+      ],
+      "profiles": [
+        {
+          "profile": {
+            "read/booking_reservations": 1,
+            "read/bookings": 1,
+            "read/branch_space_closures": 1,
+            "read/branch_space_services": 5,
+            "read/branch_spaces": 8,
+            "read/class_sessions": 1,
+            "read/offerings": 1,
+            "read/other": 23,
+            "read/service_branches": 11,
+            "read/service_categories": 3,
+            "read/services": 5,
+            "scope/accounts": 1,
+            "scope/branches": 8,
+            "scope/memberships": 18,
+            "scope/organization_routes": 11,
+            "scope/workplace_sessions": 20,
+            "tx/other": 16,
+            "write/audit_events": 1,
+            "write/branch_space_services": 1,
+            "write/services": 1,
+            "write/undo_receipts": 1
+          },
+          "n": 30
+        }
+      ],
+      "sql": [
+        138.0,
+        138.0
+      ],
+      "db": [
+        12.879,
+        13.9225
+      ],
+      "locks": [
+        6.0,
+        6.0
+      ]
+    }
+  },
+  "fixture_ms": 4704.047
+}

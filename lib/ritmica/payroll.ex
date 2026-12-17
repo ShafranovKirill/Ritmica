@@ -75,6 +75,21 @@ defmodule Ritmica.Payroll do
     end)
   end
 
+  def rule_page(actor, org, params) do
+    Access.run_in_block(actor, org, :manage, :reports_and_payroll, fn _ ->
+      query = from(r in Rule, where: r.organization_id == ^org)
+
+      ordered =
+        case params["sort"] do
+          "name" -> order_by(query, [r], [fragment("lower(?)", r.name), r.id])
+          "date" -> order_by(query, [r], [r.starts_on, r.id])
+          _ -> order_by(query, [r], r.id)
+        end
+
+      {:ok, Ritmica.ListPage.read(ordered, params["page"])}
+    end)
+  end
+
   def create_rule(actor, org, attrs) do
     Access.run_in_block(
       actor,
@@ -129,21 +144,66 @@ defmodule Ritmica.Payroll do
   defp include_rule(items, rule),
     do: Map.put(items, "rule", %{"id" => rule.id, "name" => rule.name, "basis" => "manual"})
 
-  def history(actor, org, branch_id, %Date{} = start, %Date{} = stop) do
+  def history(actor, org, branch_id, start, stop),
+    do: history(actor, org, branch_id, start, stop, nil)
+
+  def history(actor, org, branch_id, %Date{} = start, %Date{} = stop, options) do
     Access.run_in_block(actor, org, :manage, :reports_and_payroll, fn member ->
       with {:ok, _} <- Reports.validate_period(start, stop),
            {:ok, branch} <- Access.branch(member, branch_id) do
-        {:ok,
-         Repo.all(
-           from(s in __MODULE__,
-             where:
-               s.organization_id == ^org and s.branch_id == ^branch.id and
-                 s.starts_on == ^start and s.ends_on == ^stop,
-             order_by: [s.performer_id, desc: s.revision]
-           )
-         )}
+        query =
+          from(s in __MODULE__,
+            where:
+              s.organization_id == ^org and s.branch_id == ^branch.id and
+                s.starts_on == ^start and s.ends_on == ^stop
+          )
+
+        case options do
+          nil ->
+            {:ok, Repo.all(order_by(query, [s], [s.performer_id, desc: s.revision, asc: s.id]))}
+
+          {params, revision} ->
+            {:ok, statement_page(query, params, revision)}
+        end
       end
     end)
+  end
+
+  defp statement_page(query, params, revision) do
+    query =
+      from(s in query,
+        left_join: p in Performer,
+        on: p.organization_id == s.organization_id and p.id == s.performer_id,
+        select: {s, p.name}
+      )
+
+    sorted =
+      case params["sort"] do
+        "name" -> order_by(query, [_, p], asc_nulls_last: p.name)
+        "amount" -> order_by(query, [s], desc: s.total_minor)
+        _ -> query
+      end
+
+    page =
+      sorted
+      |> order_by([s], [s.performer_id, desc: s.revision, asc: s.id])
+      |> Ritmica.ListPage.read(params["page"])
+
+    selected =
+      if revision,
+        do: Enum.find(page.rows, fn {s, _} -> s.id == revision end) || Repo.get(query, revision)
+
+    names =
+      for {s, name} when is_binary(name) <- [selected | page.rows],
+          into: %{},
+          do: {s.performer_id, name}
+
+    %{
+      page: page,
+      statements: Enum.map(page.rows, &elem(&1, 0)),
+      revision: selected && elem(selected, 0),
+      names: names
+    }
   end
 
   defp calculate(base, adjustments) when is_list(adjustments) and length(adjustments) <= 100 do

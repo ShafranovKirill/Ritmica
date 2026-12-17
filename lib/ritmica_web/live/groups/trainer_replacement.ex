@@ -11,7 +11,9 @@ defmodule RitmicaWeb.GroupsLive.TrainerReplacement do
   alias Ritmica.Scheduling.{Calendar, Groups}
 
   @impl true
-  def mount(socket), do: {:ok, assign(socket, replacement: nil, notice: nil)}
+  def mount(socket),
+    do:
+      {:ok, assign(RitmicaWeb.WorkplaceAuth.guard_events(socket), replacement: nil, notice: nil)}
 
   @impl true
   def handle_event(event, params, socket) do
@@ -86,10 +88,10 @@ defmodule RitmicaWeb.GroupsLive.TrainerReplacement do
       {:ok, _} ->
         send(self(), {:group_trainer_replaced, socket.assigns.revision})
 
-        assign(refresh_series_editor(socket),
-          replacement: nil,
-          notice: gettext("Исполнитель заменён.")
-        )
+        socket
+        |> refresh_series_editor()
+        |> assign(replacement: nil, notice: gettext("Исполнитель заменён."))
+        |> push_event("editor:saved", %{id: "group-replacement", reset: true})
 
       {:error, reason} ->
         assign(socket, replacement: nil, notice: error_text(reason, data.branch))

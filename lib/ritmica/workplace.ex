@@ -576,6 +576,7 @@ defmodule Ritmica.Workplace do
   def revoke(_), do: :ok
 
   def session_topic(token), do: "workplace:session:" <> Base.url_encode64(session_digest(token))
+  def blocks_topic(org), do: "workplace:blocks:#{org}"
   def access_topic(actor), do: "workplace:access:#{actor}"
   def random_token, do: Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
 

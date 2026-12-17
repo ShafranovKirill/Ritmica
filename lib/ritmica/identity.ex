@@ -14,6 +14,13 @@ defmodule Ritmica.Identity do
 
   @invitation_lifetime 7 * 24 * 60 * 60
 
+  def check_membership_revision(org, member) do
+    case Repo.get_by(Membership, organization_id: org, id: member.id) do
+      %{revoked_at: nil} = current -> Repo.check_revision(current, Repo.revision(member))
+      _ -> {:error, :stale_editor}
+    end
+  end
+
   def create_account(attrs), do: %Account{} |> Account.changeset(attrs) |> Repo.insert()
 
   def account_name(account_id),

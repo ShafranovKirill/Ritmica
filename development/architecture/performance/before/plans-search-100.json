@@ -1,0 +1,258 @@
+[
+  {
+    "Actual Loops": 1,
+    "Actual Rows": 31,
+    "Actual Total Time": 0.225,
+    "Node Type": "Limit",
+    "Plans": [
+      {
+        "Actual Loops": 1,
+        "Actual Rows": 31,
+        "Actual Total Time": 0.222,
+        "Node Type": "Sort",
+        "Plans": [
+          {
+            "Actual Loops": 1,
+            "Actual Rows": 100,
+            "Actual Total Time": 0.197,
+            "Node Type": "Hash Join",
+            "Plans": [
+              {
+                "Actual Loops": 1,
+                "Actual Rows": 100,
+                "Actual Total Time": 0.11,
+                "Node Type": "Hash Join",
+                "Plans": [
+                  {
+                    "Actual Loops": 1,
+                    "Actual Rows": 100,
+                    "Actual Total Time": 0.046,
+                    "Node Type": "Seq Scan",
+                    "Plans": [],
+                    "Relation Name": "visit_passes",
+                    "Shared Hit Blocks": 3,
+                    "Shared Read Blocks": 0
+                  },
+                  {
+                    "Actual Loops": 1,
+                    "Actual Rows": 100,
+                    "Actual Total Time": 0.04,
+                    "Node Type": "Hash",
+                    "Plans": [
+                      {
+                        "Actual Loops": 1,
+                        "Actual Rows": 100,
+                        "Actual Total Time": 0.023,
+                        "Node Type": "Nested Loop",
+                        "Plans": [
+                          {
+                            "Actual Loops": 1,
+                            "Actual Rows": 1,
+                            "Actual Total Time": 0.004,
+                            "Node Type": "Seq Scan",
+                            "Plans": [],
+                            "Relation Name": "branches",
+                            "Rows Removed by Filter": 4,
+                            "Shared Hit Blocks": 1,
+                            "Shared Read Blocks": 0
+                          },
+                          {
+                            "Actual Loops": 1,
+                            "Actual Rows": 100,
+                            "Actual Total Time": 0.011,
+                            "Node Type": "Seq Scan",
+                            "Plans": [],
+                            "Relation Name": "customers",
+                            "Rows Removed by Filter": 4,
+                            "Shared Hit Blocks": 4,
+                            "Shared Read Blocks": 0
+                          }
+                        ],
+                        "Shared Hit Blocks": 5,
+                        "Shared Read Blocks": 0
+                      }
+                    ],
+                    "Shared Hit Blocks": 5,
+                    "Shared Read Blocks": 0
+                  }
+                ],
+                "Shared Hit Blocks": 8,
+                "Shared Read Blocks": 0
+              },
+              {
+                "Actual Loops": 1,
+                "Actual Rows": 104,
+                "Actual Total Time": 0.059,
+                "Node Type": "Hash",
+                "Plans": [
+                  {
+                    "Actual Loops": 1,
+                    "Actual Rows": 104,
+                    "Actual Total Time": 0.028,
+                    "Node Type": "Seq Scan",
+                    "Plans": [],
+                    "Relation Name": "customers",
+                    "Shared Hit Blocks": 4,
+                    "Shared Read Blocks": 0
+                  }
+                ],
+                "Shared Hit Blocks": 4,
+                "Shared Read Blocks": 0
+              }
+            ],
+            "Shared Hit Blocks": 12,
+            "Shared Read Blocks": 0
+          }
+        ],
+        "Shared Hit Blocks": 12,
+        "Shared Read Blocks": 0
+      }
+    ],
+    "Shared Hit Blocks": 12,
+    "Shared Read Blocks": 0
+  },
+  {
+    "Actual Loops": 1,
+    "Actual Rows": 1,
+    "Actual Total Time": 0.037,
+    "Node Type": "Sort",
+    "Plans": [
+      {
+        "Actual Loops": 1,
+        "Actual Rows": 1,
+        "Actual Total Time": 0.032,
+        "Node Type": "Nested Loop",
+        "Plans": [
+          {
+            "Actual Loops": 1,
+            "Actual Rows": 1,
+            "Actual Total Time": 0.005,
+            "Node Type": "Seq Scan",
+            "Plans": [],
+            "Relation Name": "accounts",
+            "Rows Removed by Filter": 6,
+            "Shared Hit Blocks": 1,
+            "Shared Read Blocks": 0
+          },
+          {
+            "Actual Loops": 1,
+            "Actual Rows": 1,
+            "Actual Total Time": 0.025,
+            "Node Type": "Hash Join",
+            "Plans": [
+              {
+                "Actual Loops": 1,
+                "Actual Rows": 3,
+                "Actual Total Time": 0.004,
+                "Node Type": "Seq Scan",
+                "Plans": [],
+                "Relation Name": "organization_profiles",
+                "Shared Hit Blocks": 1,
+                "Shared Read Blocks": 0
+              },
+              {
+                "Actual Loops": 1,
+                "Actual Rows": 1,
+                "Actual Total Time": 0.018,
+                "Node Type": "Hash",
+                "Plans": [
+                  {
+                    "Actual Loops": 1,
+                    "Actual Rows": 1,
+                    "Actual Total Time": 0.012,
+                    "Node Type": "Nested Loop",
+                    "Plans": [
+                      {
+                        "Actual Loops": 1,
+                        "Actual Rows": 1,
+                        "Actual Total Time": 0.004,
+                        "Node Type": "Seq Scan",
+                        "Plans": [],
+                        "Relation Name": "memberships",
+                        "Rows Removed by Filter": 3,
+                        "Shared Hit Blocks": 1,
+                        "Shared Read Blocks": 0
+                      },
+                      {
+                        "Actual Loops": 1,
+                        "Actual Rows": 3,
+                        "Actual Total Time": 0.006,
+                        "Node Type": "Seq Scan",
+                        "Plans": [],
+                        "Relation Name": "organizations",
+                        "Shared Hit Blocks": 1,
+                        "Shared Read Blocks": 0
+                      }
+                    ],
+                    "Shared Hit Blocks": 2,
+                    "Shared Read Blocks": 0
+                  }
+                ],
+                "Shared Hit Blocks": 2,
+                "Shared Read Blocks": 0
+              }
+            ],
+            "Shared Hit Blocks": 3,
+            "Shared Read Blocks": 0
+          }
+        ],
+        "Shared Hit Blocks": 4,
+        "Shared Read Blocks": 0
+      }
+    ],
+    "Shared Hit Blocks": 4,
+    "Shared Read Blocks": 0
+  },
+  {
+    "Actual Loops": 1,
+    "Actual Rows": 31,
+    "Actual Total Time": 0.076,
+    "Node Type": "Limit",
+    "Plans": [
+      {
+        "Actual Loops": 1,
+        "Actual Rows": 31,
+        "Actual Total Time": 0.074,
+        "Node Type": "Sort",
+        "Plans": [
+          {
+            "Actual Loops": 1,
+            "Actual Rows": 100,
+            "Actual Total Time": 0.046,
+            "Node Type": "Nested Loop",
+            "Plans": [
+              {
+                "Actual Loops": 1,
+                "Actual Rows": 1,
+                "Actual Total Time": 0.004,
+                "Node Type": "Seq Scan",
+                "Plans": [],
+                "Relation Name": "branches",
+                "Rows Removed by Filter": 4,
+                "Shared Hit Blocks": 1,
+                "Shared Read Blocks": 0
+              },
+              {
+                "Actual Loops": 1,
+                "Actual Rows": 100,
+                "Actual Total Time": 0.033,
+                "Node Type": "Seq Scan",
+                "Plans": [],
+                "Relation Name": "customers",
+                "Rows Removed by Filter": 4,
+                "Shared Hit Blocks": 4,
+                "Shared Read Blocks": 0
+              }
+            ],
+            "Shared Hit Blocks": 5,
+            "Shared Read Blocks": 0
+          }
+        ],
+        "Shared Hit Blocks": 5,
+        "Shared Read Blocks": 0
+      }
+    ],
+    "Shared Hit Blocks": 5,
+    "Shared Read Blocks": 0
+  }
+]

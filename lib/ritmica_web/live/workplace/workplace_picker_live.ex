@@ -42,34 +42,30 @@ defmodule RitmicaWeb.WorkplacePickerLive do
         } =
           socket
       ) do
-    if authenticated?(socket) do
-      result = finish_profile(socket, actor, org.id, rev, params)
+    result = finish_profile(socket, actor, org.id, rev, params)
 
-      case result do
-        {:ok, %{setup_step: :complete}} ->
-          {:noreply, push_navigate(socket, to: first_workspace(actor, org))}
+    case result do
+      {:ok, %{setup_step: :complete}} ->
+        {:noreply, push_navigate(socket, to: first_workspace(actor, org))}
 
-        {:ok, _} ->
-          {:noreply, refresh(socket)}
+      {:ok, _} ->
+        {:noreply, refresh(socket)}
 
-        {:error, %Ecto.Changeset{}} = err ->
-          {:noreply,
-           assign(socket,
-             values:
-               Map.take(
-                 params,
-                 ~w(name country director email phone tax_id logo_url owner_kind time_zone)
-               ),
-             errors: RitmicaWeb.AdminFields.errors(err)
-           )}
+      {:error, %Ecto.Changeset{}} = err ->
+        {:noreply,
+         assign(socket,
+           values:
+             Map.take(
+               params,
+               ~w(name country director email phone tax_id logo_url owner_kind time_zone)
+             ),
+           errors: RitmicaWeb.AdminFields.errors(err)
+         )}
 
-        _ ->
-          {:noreply,
-           refresh(socket)
-           |> put_flash(:error, gettext("Данные изменились. Проверьте текущий шаг."))}
-      end
-    else
-      {:noreply, refresh(socket)}
+      _ ->
+        {:noreply,
+         refresh(socket)
+         |> put_flash(:error, gettext("Данные изменились. Проверьте текущий шаг."))}
     end
   end
 
@@ -126,20 +122,16 @@ defmodule RitmicaWeb.WorkplacePickerLive do
         error: nil
       )
 
-    if authenticated?(socket) do
-      case Organizations.list_for_account(socket.assigns.actor) do
-        {:ok, organizations} ->
-          load(
-            assign(socket, organizations: organizations),
-            socket.assigns.live_action,
-            socket.assigns.params
-          )
+    case Organizations.list_for_account(socket.assigns.actor) do
+      {:ok, organizations} ->
+        load(
+          assign(socket, organizations: organizations),
+          socket.assigns.live_action,
+          socket.assigns.params
+        )
 
-        _ ->
-          assign(socket, error: :read)
-      end
-    else
-      redirect(socket, to: "/admin/sign-in")
+      _ ->
+        assign(socket, error: :read)
     end
   rescue
     DBConnection.ConnectionError ->

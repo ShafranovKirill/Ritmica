@@ -13,6 +13,31 @@ defmodule Ritmica.Publication do
     PublishedForm
   }
 
+  def review_organization(actor, org) do
+    with {:ok, member} <- Access.authorize(actor, org, :manage),
+         {:ok, organization} <- Access.found(Repo.get(Organizations.Organization, org)) do
+      {:ok, member, organization}
+    end
+  end
+
+  def editor_organization(actor, org) do
+    with {:ok, member} <- Access.authorize(actor, org, :publication),
+         {:ok, organization} <- Access.found(Repo.get(Organizations.Organization, org)) do
+      permissions =
+        Map.take(member, [
+          :role,
+          :role_profile,
+          :custom_role,
+          :all_branches,
+          :manage_notifications,
+          :refund_payments,
+          :view_contacts
+        ])
+
+      {:ok, Map.merge(organization, permissions)}
+    end
+  end
+
   @paths ~w(service_first performer_first time_first free_order preselected group_schedule)
   @blocks ~w(home services team contacts booking)
   @defaults %{

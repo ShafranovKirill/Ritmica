@@ -4,7 +4,7 @@ defmodule RitmicaWeb.VisitFinance do
   use Phoenix.LiveComponent
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1, booking_price: 2]
-  alias Ritmica.{Access, Certificates, Organizations, Passes, Payments, Workplace}
+  alias Ritmica.{Access, Certificates, Organizations, Passes, Payments}
   alias RitmicaWeb.FinanceLive
 
   @impl true
@@ -19,13 +19,21 @@ defmodule RitmicaWeb.VisitFinance do
   @impl true
   def handle_event(event, params, socket) do
     socket = refresh(socket)
-    {:noreply, if(socket.assigns.data, do: command(event, params, socket), else: socket)}
+    socket = if socket.assigns.data, do: command(event, params, socket), else: socket
+
+    if event in ["cash", "link", "apply-pass", "apply-certificate"] && socket.assigns.data do
+      id = "visit-finance-" <> String.replace_prefix(event, "apply-", "")
+      outcome = if socket.assigns.error, do: "editor:invalid", else: "editor:saved"
+      {:noreply, push_event(socket, outcome, %{id: id})}
+    else
+      {:noreply, socket}
+    end
   end
 
   defp refresh(socket) do
     %{actor: actor, org: org, visit: visit, work_token: token} = socket.assigns
 
-    with {:ok, %{account_id: ^actor}} <- Workplace.authenticate(token, "staff"),
+    with {:ok, _} <- RitmicaWeb.WorkplaceAuth.current(token, "staff", actor),
          {:ok, orgs} <- Organizations.list_for_account(actor),
          %{role: role, enabled_blocks: blocks} = member when role in [:owner, :admin] <-
            Enum.find(orgs, &(&1.id == org)),
@@ -183,14 +191,14 @@ defmodule RitmicaWeb.VisitFinance do
         <div :if={open_to_charge?(item)} class="finance-actions">
           <RitmicaWeb.Disclosure.section trigger_class="work-button work-outline">
             <:title>{gettext("Оплата на месте")}</:title>
-            <form id="visit-finance-cash" class="finance-form" phx-submit="cash" phx-target={@myself}>
+            <form data-admin-editor data-editor-key={@key} id="visit-finance-cash" class="finance-form" phx-submit="cash" phx-target={@myself}>
               <p class="work-hint">{gettext("Принять")} {booking_price(item.balance, currency)}</p>
               <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Подтвердить приём")}</SaladUI.Button.button>
             </form>
           </RitmicaWeb.Disclosure.section>
           <RitmicaWeb.Disclosure.section :if={item.stores != []} trigger_class="work-button work-outline">
             <:title>{gettext("Создать ссылку")}</:title>
-            <form id="visit-finance-link" class="finance-form" phx-submit="link" phx-target={@myself}>
+            <form data-admin-editor data-editor-key={@key} id="visit-finance-link" class="finance-form" phx-submit="link" phx-target={@myself}>
               <p class="work-hint">{gettext("К оплате")} {booking_price(item.balance, currency)}</p>
               <p :for={store <- item.stores} class="work-hint">
                 {gettext("Магазин организации")}: {store.provider} №{store.account_ref}
@@ -202,7 +210,7 @@ defmodule RitmicaWeb.VisitFinance do
         <div :if={open_to_cover?(item)} class="finance-actions">
           <RitmicaWeb.Disclosure.section :if={item.passes != []} trigger_class="work-button work-outline">
             <:title>{gettext("Применить абонемент")}</:title>
-            <form id="visit-finance-pass" class="finance-form" phx-submit="apply-pass" phx-target={@myself}>
+            <form data-admin-editor data-editor-key={@key} id="visit-finance-pass" class="finance-form" phx-submit="apply-pass" phx-target={@myself}>
               <.field name="values[pass]" label={gettext("Абонемент, остаток после резерва")} type="select" value={@draft["pass"]}
                 options={Enum.map(item.passes, &{gettext("№%{value1}, %{value2} из %{value3}", value1: &1.id, value2: &1.available - 1, value3: &1.total), &1.id})} required />
               <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Резервируем…")}>{gettext("Подтвердить резерв")}</SaladUI.Button.button>
@@ -210,7 +218,7 @@ defmodule RitmicaWeb.VisitFinance do
           </RitmicaWeb.Disclosure.section>
           <RitmicaWeb.Disclosure.section :if={item.cards != []} trigger_class="work-button work-outline">
             <:title>{gettext("Применить сертификат")}</:title>
-            <form id="visit-finance-certificate" class="finance-form" phx-submit="apply-certificate" phx-target={@myself}>
+            <form data-admin-editor data-editor-key={@key} id="visit-finance-certificate" class="finance-form" phx-submit="apply-certificate" phx-target={@myself}>
               <.field name="values[card]" label={gettext("Сертификат, доступный остаток")} type="select" value={@draft["card"]}
                 options={Enum.map(item.cards, &{"№#{&1.id}, #{booking_price(&1.available_minor, currency)}", &1.id})} required />
               <.field name="values[credit]" label={gettext("Сумма зачёта, %{currency}", currency: currency)} inputmode="decimal" value={@draft["credit"]} required />

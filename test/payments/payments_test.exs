@@ -730,6 +730,38 @@ defmodule Ritmica.PaymentsTest do
              Payments.booking_details(s.owner.id, s.org.id, first.booking_id)
   end
 
+  test "journal move preserves a paid visit on conflict and replays its replacement once", %{
+    s: s,
+    trainer: trainer
+  } do
+    [id] = staff_book(s, trainer, "paid-source", ~T[10:00:00])
+    [_] = staff_book(s, trainer, "occupied", ~T[12:00:00])
+    assert {:ok, attempt} = Payments.charge(s.owner.id, s.org.id, "paid", [id], :cash)
+    original = Repo.get!(Booking, id)
+    before = Refunds.allocation(id)
+
+    confirm = fn time, key ->
+      Ritmica.Scheduling.ConfirmMove.confirm(s.owner.id, s.org.id, %{
+        id: id,
+        revision: original.revision,
+        key: key,
+        request: selection(s, moment(s, time), trainer)
+      })
+    end
+
+    assert {:error, {:unavailable, _}} = confirm.(~T[12:00:00], "busy")
+    assert Repo.reload!(original) == original
+    assert Refunds.allocation(id) == before
+    assert {:ok, [replacement]} = confirm.(~T[14:00:00], "move")
+    assert {:ok, [^replacement]} = confirm.(~T[14:00:00], "move")
+    assert Repo.aggregate(Booking, :count) == 3
+    assert {share, payment} = Refunds.allocation(replacement)
+    assert payment.id == elem(before, 1).id
+    assert payment.amount_minor == attempt.amount_minor
+    assert share.amount_minor == elem(before, 0).amount_minor
+    assert Repo.aggregate(CashEntry, :count) == 1
+  end
+
   test "no-show money requires a branch grant and cash ledger records the actor", ctx do
     %{s: s, trainer: trainer} = ctx
     [id] = staff_book(s, trainer, "cash", ~T[10:00:00])

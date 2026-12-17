@@ -2,7 +2,7 @@
   <input :if={!@branch} type="hidden" name="creation_key" value={@creation_key} />
   <header class="space-header">
     <h3>{gettext("Пространства")}</h3>
-    <SaladUI.Button.button id="add-space" data-admin-edit-change type="button" class="work-button work-outline" variant="outline" phx-click="add" phx-target={@myself}>{gettext("Добавить пространство")}</SaladUI.Button.button>
+    <SaladUI.Button.button id="add-space" type="button" class="work-button work-outline" variant="outline" phx-click="add" phx-target={@myself}>{gettext("Добавить пространство")}</SaladUI.Button.button>
   </header>
   <div id="space-order" phx-hook="SpaceOrder" class="order-list" phx-target={@myself}>
     <article :for={row <- @rows} :key={row["key"]} id={"space-#{row["key"]}"} data-space={row["key"]} class="order-card space-card" hidden={row["archived"] == "true" && !@archive}>
@@ -22,10 +22,10 @@
         <div :if={row["archived"] == "false"}>
           <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline team-more" aria-label={gettext("Действия для %{name}", name: row["name"])} {%{"popovertarget" => "actions-#{key}"}}>⋯</SaladUI.Button.button>
           <SaladUI.Menu.menu id={"actions-#{key}"} class="team-action-popover space-actions" popover="auto" phx-hook="TeamActionMenu">
-            <SaladUI.Button.button :for={{action,label} <- [{"edit",gettext("Редактировать")},{"duplicate",gettext("Дублировать")},{"close",gettext("Закрыть на время")},{"archive",gettext("Архивировать")}]} type="button" variant="outline" class="work-button work-outline" data-admin-edit-change={action != "edit"} phx-click={action} phx-target={@myself} phx-value-key={key} {%{"popovertarget" => "actions-#{key}", "popovertargetaction" => "hide"}}>{label}</SaladUI.Button.button>
+            <SaladUI.Button.button :for={{action,label} <- [{"edit",gettext("Редактировать")},{"duplicate",gettext("Дублировать")},{"close",gettext("Закрыть на время")},{"archive",gettext("Архивировать")}]} type="button" variant="outline" class="work-button work-outline" phx-click={action} phx-target={@myself} phx-value-key={key} {%{"popovertarget" => "actions-#{key}", "popovertargetaction" => "hide"}}>{label}</SaladUI.Button.button>
           </SaladUI.Menu.menu>
         </div>
-        <SaladUI.Button.button :if={row["archived"] == "true"} type="button" variant="outline" class="work-button work-outline" data-admin-edit-change phx-click="restore" phx-target={@myself} phx-value-key={key}>{gettext("Восстановить")}</SaladUI.Button.button>
+        <SaladUI.Button.button :if={row["archived"] == "true"} type="button" variant="outline" class="work-button work-outline" phx-click="restore" phx-target={@myself} phx-value-key={key}>{gettext("Восстановить")}</SaladUI.Button.button>
       </div>
       <div class="admin-stack space-fields" hidden={@open != key} id={"fields-#{key}"}>
         <RitmicaWeb.WorkplaceControls.field_error :if={errors["archived"]}>{errors["archived"]}</RitmicaWeb.WorkplaceControls.field_error>
@@ -48,7 +48,7 @@
             <.field type="datetime-local" name={prefix <> "[closures][#{i}][ends_at]"} value={c["ends_at"]} label={gettext("Окончание")} required/>
           </div>
           <.field name={prefix <> "[closures][#{i}][reason]"} value={c["reason"]} label={gettext("Причина")}/>
-          <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-admin-edit-change phx-click="remove" phx-value-key={key} phx-value-index={i} phx-target={@myself}>{gettext("Снять закрытие")}</SaladUI.Button.button>
+          <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" phx-click="remove" phx-value-key={key} phx-value-index={i} phx-target={@myself}>{gettext("Снять закрытие")}</SaladUI.Button.button>
         </div>
         <RitmicaWeb.Disclosure.section id={"media-#{key}"} open={!!(errors["description"] || errors["photos"])}>
           <:title>{gettext("Описание и фото")}</:title>

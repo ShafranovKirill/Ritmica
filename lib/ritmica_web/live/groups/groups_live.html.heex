@@ -184,50 +184,66 @@
             data-initial-focus={if focus_session, do: "group-session-#{focus_session}"}>
             <.link patch={close} replace data-group-close class="ritmica-dialog-close" aria-label={gettext("Закрыть расписание")}></.link>
             <% summary = series_summary(details, @data.branch) %>
-            <header class="schedule-drawer-summary">
-              <p class="work-context-caption">{if @data.kind == :group, do: gettext("Групповое расписание"), else: gettext("Персональное расписание")}</p>
-              <h2 id="schedule-series-title">{details.service}</h2>
-              <p :if={details.service != series.name} class="work-hint">{series.name}</p>
-              <dl class="schedule-overview">
-                <div :if={summary.period != ""}><dt>{gettext("Период")}</dt><dd>{summary.period}</dd></div>
-                <div :if={summary.weekdays != ""}><dt>{gettext("Дни и время")}</dt><dd>{summary.weekdays}<span :if={summary.times}> · <span class="schedule-summary-time">{summary.times}</span></span></dd></div>
-                <div :if={summary.staff}><dt>{gettext("Сотрудник")}</dt><dd>{summary.staff}</dd></div>
-                <div :if={summary.rooms}><dt>{gettext("Пространство")}</dt><dd>{summary.rooms}</dd></div>
-                <div :if={@data.kind == :group && summary.capacity}><dt>{gettext("Мест на занятии")}</dt><dd>{summary.capacity}</dd></div>
-              </dl>
-              <p :if={series.comment not in [nil, ""] && Ritmica.Permissions.available?(@data.org, :notes)} class="schedule-summary-note">{series.comment}</p>
-              <nav :if={length(sections) > 1} class="schedule-drawer-actions" aria-label={gettext("Действия с расписанием")}>
-                <.link :for={{key, label} <- sections} :if={key != "dates" || section != "dates"} id={"group-series-tab-#{key}"}
-                  patch={series_section_path(@data, series.id, @params, key)}
-                  class="work-button work-outline" aria-current={if section == key, do: "page"}>{label}</.link>
-              </nav>
-            </header>
-            <RitmicaWeb.WorkplaceControls.toast :if={@notice} id="groups-notice">{@notice}</RitmicaWeb.WorkplaceControls.toast>
-            <div class="schedule-series-body">
-              <%= case section do %>
-                <% "spaces" -> %>
-                  <.live_component module={RitmicaWeb.GroupsLive.SeriesSpaces} id={"series-spaces-#{series.id}-#{@revision}"}
-                    revision={@revision} data={@data} details={details} actor={@actor} work_token={@work_token} />
-                <% "add" -> %>
-                  <.live_component
-                    :if={!RitmicaWeb.JournalPaths.windows_enabled?() || pro_schedule?(@data.org)}
-                    module={RitmicaWeb.GroupsLive.DateEditor} id={"group-date-editor-#{series.id}-#{@revision}"}
-                    revision={@revision} data={editor} params={@params} actor={@actor} work_token={@work_token} />
-                  <.link :if={RitmicaWeb.JournalPaths.windows_enabled?() && !pro_schedule?(@data.org)}
-                    navigate={windows_path(editor)} class="work-button work-outline">{gettext("Добавить даты в окнах")}</.link>
-                <% "replace" -> %>
-                  <.live_component module={TrainerReplacement} id={"group-replacement-#{series.id}-#{@revision}"}
-                    revision={@revision} data={editor} params={@params} actor={@actor} work_token={@work_token} />
-                <% _ -> %>
-                  <p :if={details.protected? && can_schedule?(@data.org, @data.kind)} class="work-hint schedule-series-hint">
-                    {if details.protection == :series_public_booking_protected,
-                      do: protected_schedule_text(details.protection),
-                      else: gettext("Изменения доступны для отдельных занятий. В расписании есть прошедшие даты или записи клиентов.")}
+            <% {tabs, actions} = Enum.split_with(sections, fn {key, _} -> key in ["dates", "notes", "history"] end) %>
+            <RitmicaWeb.DetailPanel.panel id="group-series" label={gettext("Разделы расписания")} current={section}>
+              <:summary>
+                <div class="schedule-drawer-summary">
+                  <p class="work-context-caption">
+                    {if @data.kind == :group, do: gettext("Групповое расписание"), else: gettext("Персональное расписание")}
+                    <span :if={@data.kind == :group && summary.capacity}> · {gettext("Мест на занятии")} {summary.capacity}</span>
                   </p>
-                  <SeriesDates.list data={@data} details={details} focus_session={focus_session}
-                    filter={@params["series_filter"]} drawer_base={summary_path} />
-              <% end %>
-            </div>
+                  <h2 id="schedule-series-title">{details.service}</h2>
+                  <p :if={details.service != series.name} class="work-hint">{series.name}</p>
+                  <dl class="schedule-overview">
+                    <div :if={summary.period != ""}><dt>{gettext("Период")}</dt><dd>{summary.period}</dd></div>
+                    <div :if={summary.weekdays != ""}><dt>{gettext("Дни и время")}</dt><dd>{summary.weekdays}<span :if={summary.times}> · <span class="schedule-summary-time">{summary.times}</span></span></dd></div>
+                    <div :if={summary.staff}><dt>{gettext("Сотрудник")}</dt><dd>{summary.staff}</dd></div>
+                    <div :if={summary.rooms}><dt>{gettext("Пространство")}</dt><dd>{summary.rooms}</dd></div>
+                  </dl>
+                  <p :if={series.comment not in [nil, ""] && Ritmica.Permissions.available?(@data.org, :notes)} class="schedule-summary-note">{series.comment}</p>
+                </div>
+              </:summary>
+              <:actions :if={actions != []}>
+                <nav class="schedule-drawer-actions" aria-label={gettext("Действия с расписанием")}>
+                  <.link :for={{key, label} <- actions} id={"group-series-tab-#{key}"}
+                    patch={series_section_path(@data, series.id, @params, key)}
+                    class="work-button work-outline" aria-current={if section == key, do: "page"}>{label}</.link>
+                </nav>
+              </:actions>
+              <:tab :for={{key, label} <- tabs} key={key} count={if key == "dates", do: length(details.dates)}
+                patch={series_section_path(@data, series.id, @params, key)}>{label}</:tab>
+              <RitmicaWeb.WorkplaceControls.toast :if={@notice} id="groups-notice">{@notice}</RitmicaWeb.WorkplaceControls.toast>
+              <div class="schedule-series-body">
+                <%= case section do %>
+                  <% "notes" -> %>
+                    <.live_component module={RitmicaWeb.EntityNotes} id={"series-notes-#{series.id}"} form_id="series-note"
+                      actor={@actor} work_token={@work_token} org={@data.org} zone={@data.branch.time_zone} target={{:series, series.id}} />
+                  <% "history" -> %>
+                    <.live_component module={RitmicaWeb.ScheduleHistory} id={"series-history-#{series.id}"} details={details} actor={@actor} data={@data} />
+                  <% "spaces" -> %>
+                    <.live_component module={RitmicaWeb.GroupsLive.SeriesSpaces} id={"series-spaces-#{series.id}-#{@revision}"}
+                      revision={@revision} data={@data} details={details} actor={@actor} work_token={@work_token} />
+                  <% "add" -> %>
+                    <.live_component
+                      :if={!RitmicaWeb.JournalPaths.windows_enabled?() || pro_schedule?(@data.org)}
+                      module={RitmicaWeb.GroupsLive.DateEditor} id={"group-date-editor-#{series.id}-#{@revision}"}
+                      revision={@revision} data={editor} params={@params} actor={@actor} work_token={@work_token} />
+                    <.link :if={RitmicaWeb.JournalPaths.windows_enabled?() && !pro_schedule?(@data.org)}
+                      navigate={windows_path(editor)} class="work-button work-outline">{gettext("Добавить даты в окнах")}</.link>
+                  <% "replace" -> %>
+                    <.live_component module={TrainerReplacement} id={"group-replacement-#{series.id}-#{@revision}"}
+                      revision={@revision} data={editor} params={@params} actor={@actor} work_token={@work_token} />
+                  <% _ -> %>
+                    <p :if={details.protected? && can_schedule?(@data.org, @data.kind)} class="work-hint schedule-series-hint">
+                      {if details.protection == :series_public_booking_protected,
+                        do: protected_schedule_text(details.protection),
+                        else: gettext("Изменения доступны для отдельных занятий. В расписании есть прошедшие даты или записи клиентов.")}
+                    </p>
+                    <SeriesDates.list params={@params} data={@data} details={details} focus_session={focus_session}
+                      filter={@params["series_filter"]} drawer_base={summary_path} />
+                <% end %>
+              </div>
+            </RitmicaWeb.DetailPanel.panel>
           </RitmicaWeb.WorkplaceControls.dialog>
         <% end %>
         <%= if @data && @data.page == :list && @params["record"] do %>

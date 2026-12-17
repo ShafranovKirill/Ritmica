@@ -142,17 +142,17 @@
                 <SaladUI.Table.table_header>
                   <SaladUI.Table.table_row>
                     <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Валюта")}</SaladUI.Table.table_head>
-                    <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Получено")}</SaladUI.Table.table_head>
-                    <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Возвращено")}</SaladUI.Table.table_head>
-                    <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Итого")}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_head class="finance-number" {%{scope: "col"}}>{gettext("Получено")}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_head class="finance-number" {%{scope: "col"}}>{gettext("Возвращено")}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_head class="finance-number" {%{scope: "col"}}>{gettext("Итого")}</SaladUI.Table.table_head>
                   </SaladUI.Table.table_row>
                 </SaladUI.Table.table_header>
                 <SaladUI.Table.table_body>
                   <SaladUI.Table.table_row :for={{currency, funds} <- Enum.sort(report.revenue)}>
                     <SaladUI.Table.table_head {%{scope: "row"}}>{currency}</SaladUI.Table.table_head>
-                    <SaladUI.Table.table_cell data-label={gettext("Получено")}>{money(funds.charged_minor, currency)}</SaladUI.Table.table_cell>
-                    <SaladUI.Table.table_cell data-label={gettext("Возвращено")}>{money(funds.refunded_minor, currency)}</SaladUI.Table.table_cell>
-                    <SaladUI.Table.table_cell data-label={gettext("Итого")}>{money(funds.net_minor, currency)}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell class="finance-number" data-label={gettext("Получено")}>{money(funds.charged_minor, currency)}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell class="finance-number" data-label={gettext("Возвращено")}>{money(funds.refunded_minor, currency)}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell class="finance-number" data-label={gettext("Итого")}>{money(funds.net_minor, currency)}</SaladUI.Table.table_cell>
                   </SaladUI.Table.table_row>
                 </SaladUI.Table.table_body>
               </RitmicaWeb.DataTable.table>

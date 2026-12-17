@@ -1,22 +1,45 @@
 <% %{org: org, branch: branch, client: client} = @data %>
-<section class="admin-stack" id="customer-card">
-  <%= if return = source_return(org, @list_params) do %>
-    <.link navigate={elem(return, 0)} class="work-inline-link">{elem(return, 1)}</.link>
-  <% else %>
-    <.link patch={OperationsLive.path(org.id, :clients, branch.id, @list_params)} class="work-inline-link">
-      {gettext("К клиентской базе")}
-    </.link>
-  <% end %>
-  <nav class="admin-tabs" aria-label={gettext("Карточка клиента")}>
-    <.link
-      :for={{tab, label} <- client_tabs(org)}
-      patch={OperationsLive.path(org.id, :clients, branch.id, Map.merge(@list_params, %{"client" => client.id, "tab" => tab}))}
-      aria-current={if client_tab(@params) == tab, do: "page"}
-    >
-      {label}
-    </.link>
-  </nav>
-  <SaladUI.Card.card :if={client_tab(@params) == "visits"} class="work-card admin-card admin-stack">
+<% current = client_tab(@params,org) %>
+<% base = Map.put(@list_params,"client",client.id) %>
+<% route = @route || fn query -> OperationsLive.path(org.id,:clients,branch.id,query) end %>
+<% path = fn tab -> route.(Map.put(base,"tab",tab)) end %>
+<% close = route.(if @route, do: %{}, else: @list_params) %>
+<% trail = RitmicaWeb.EntityTrail.push(@actor,org.id,route.(Map.put(@params,"client",client.id)),@params) %>
+<% back = @data.back %>
+<%= if current == "edit" do %>
+  <% card = route.(base) %>
+  <RitmicaWeb.AdminFields.create_dialog id="customer-edit-dialog" title={gettext("Данные клиента")} trigger="customer-edit" close_path={card}>
+    <.live_component module={CustomerEditor} id={@editor_id} data={@data} actor={@actor} work_token={@work_token} cancel_path={card} />
+  </RitmicaWeb.AdminFields.create_dialog>
+<% else %>
+  <RitmicaWeb.EntityDrawer.drawer id="customer-card" trigger={"client-open-#{client.id}"} title={client.name}
+    caption={gettext("Клиент")} close={close} back={back} actor={@actor} token={@work_token} org={org}
+    zone={branch.time_zone} target={{:customer,client.id}} tab={current} tabs={client_tabs(org)} path={path}>
+    <:summary>
+      <.link :if={!back} patch={close} class="schedule-drawer-back" data-group-close>
+        <RitmicaWeb.JournalComponents.journal_icon name="arrow-left" />{@source_label || gettext("К клиентской базе")}
+      </.link>
+      <p>{branch.name}</p>
+      <p :if={@feedback} role="status">{@feedback}</p>
+      <p :if={contacts?(org) && client.phone}>{RitmicaWeb.Values.phone(client.phone)}</p>
+    </:summary>
+    <:actions :if={manager?(org)}>
+      <.link id="customer-edit" patch={path.("edit")} class="work-button work-outline">{gettext("Данные клиента")}</.link>
+    </:actions>
+    <div :if={current == "products"} class="admin-stack">
+      <section :for={{kind,page} <- @data.benefits} class="work-card admin-card admin-stack">
+        <h3>{if kind == :passes, do: gettext("Абонементы"), else: gettext("Сертификаты")}</h3>
+        <p :if={page.rows == []} class="work-hint">{gettext("Пока нет выдач.")}</p>
+        <.link :for={row <- page.rows} id={"customer-#{kind}-#{row.id}"} class="entity-product"
+          navigate={RitmicaWeb.TableLinks.link(org,branch.id,if(kind == :passes,do: :pass,else: :certificate),row.id,trail)}>
+          <strong>№{row.id} · {time(row.inserted_at,branch.time_zone)}</strong>
+          <span>{if kind == :passes, do: gettext("%{n} из %{total} посещений",n: row.available,total: row.total), else: AdminFields.booking_price(row.available_minor,row.currency)}</span>
+          <RitmicaWeb.JournalComponents.journal_icon name="chevron-down" />
+        </.link>
+        <.link :if={page.next} class="work-inline-link" navigate={RitmicaWeb.FinanceLive.path(org.id,kind,branch.id,%{"customer"=>client.id})}>{gettext("Все выдачи")}</.link>
+      </section>
+    </div>
+  <SaladUI.Card.card :if={current == "visits"} class="work-card admin-card admin-stack">
     <h3>{gettext("История визитов")}</h3>
     <p :if={@data.visits.rows == []}>{gettext("Записей пока нет.")}</p>
     <ul :if={@data.visits.rows != []} class="ops-items">
@@ -26,43 +49,17 @@
           <br />{time(visit.starts_at, zone)} <RitmicaWeb.TableLinks.entity kind={:staff} org={org} branch={visit.branch_id} id={performer_id} label={performer} /> {booking_status(visit)}
           <br />{visit_branch} · {space || gettext("Не указано")}
         </div>
-        <RitmicaWeb.DataTable.action navigate={visit_path(org.id, visit.id, client.id, @params)} icon="calendar-days" label={gettext("К записи")} />
+        <RitmicaWeb.DataTable.action :if={RitmicaWeb.TableLinks.journal?(org,visit.branch_id)}
+          navigate={RitmicaWeb.TableLinks.link(org,visit.branch_id,:booking,visit.id,
+            trail)} icon="calendar-days" label={gettext("К записи")} />
       </li>
     </ul>
-    <.live_component module={RitmicaWeb.Pagination} id="customer-visit-pages"
-      first={OperationsLive.path(org.id, :clients, branch.id, Map.put(@list_params, "client", client.id))}
+    <.live_component module={RitmicaWeb.Pagination} id="customer-visit-pages" trail={@data.trail} empty={@data.visits.rows == []}
+      first={route.(base)}
       current={Map.take(@params, ~w(before))}
       next={if @data.visits.more?, do: %{"before" => List.last(@data.visits.rows).booking.id}} />
   </SaladUI.Card.card>
-  <SaladUI.Card.card :if={client_tab(@params) == "notes"} class="work-card admin-card admin-stack">
-    <h3>{gettext("Заметки")}</h3>
-    <p :if={@data.notes == []}>{gettext("Заметок пока нет.")}</p>
-    <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="customer-notes" rows={@data.notes} orders={[]}>
-      <ul :if={@data.notes != []} class="ops-items">
-        <li :for={note <- page_rows}>
-          <div>
-            <strong>{note.author || gettext("Сотрудник №%{note_author_id}", note_author_id: note.author_id)}</strong>
-            {time(note.inserted_at, branch.time_zone)}
-            <p class="work-note-text">{note.body}</p>
-          </div>
-        </li>
-      </ul>
-    </.live_component>
-    <form id="customer-note" data-admin-editor phx-submit="save-note" class="admin-stack">
-      <input type="hidden" name="key" value={@form_key} />
-      <.field
-        type="textarea"
-        name="body"
-        label={gettext("Внутренняя заметка")}
-        value={@draft["body"]}
-        error={@errors["body"]}
-        maxlength="5000"
-        required
-      />
-      <SaladUI.Button.button class="work-button work-primary">{gettext("Добавить заметку")}</SaladUI.Button.button>
-    </form>
-  </SaladUI.Card.card>
-  <div :if={client_tab(@params) == "loyalty" && @data.loyalty} class="admin-stack">
+  <div :if={current == "loyalty" && @data.loyalty} class="admin-stack">
     <SaladUI.Card.card class="work-card admin-card admin-stack">
       <h3>{gettext("Категория и этап клиента")}</h3>
       <form id="customer-classification" phx-submit="classify-customer" class="finance-filters">
@@ -75,28 +72,24 @@
     <SaladUI.Card.card class="work-card admin-card admin-stack" id="customer-bonus-balance">
       <h3>{gettext("Баланс бонусов")}</h3>
       <p><strong>{@data.loyalty.balance}</strong> {gettext("баллов")}</p>
-      <p :if={@data.loyalty.entries == []} class="work-empty">{gettext("Начислений пока нет.")}</p>
-      <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="customer-bonus-rows" rows={Enum.reverse(@data.loyalty.entries)} orders={[]}>
-        <ul class="ops-items">
-          <li :for={entry <- page_rows}>
-            <div><strong>+{entry.points}</strong> {entry.reason}<br />{time(entry.inserted_at, branch.time_zone)}</div>
-            <RitmicaWeb.DataTable.action navigate={visit_path(org.id, entry.booking_id, client.id, @params)} icon="calendar-days" label={gettext("К записи")} />
-          </li>
-        </ul>
-      </.live_component>
+      <div id="customer-bonus-rows" class="table-collection">
+        <RitmicaWeb.History.events id="bonus-event" rows={@data.loyalty.rows} zone={branch.time_zone}
+          authors={@data.loyalty.authors} title={&RitmicaWeb.Values.signed(&1.points)} empty={gettext("Начислений пока нет.")}>
+          <:detail :let={entry}>
+            <span class="work-history-change">{entry.reason}</span>
+            <% usage_branch = @data.loyalty.booking_branches[entry.booking_id] %>
+            <RitmicaWeb.DataTable.action :if={usage_branch && RitmicaWeb.TableLinks.journal?(org,usage_branch)} navigate={RitmicaWeb.TableLinks.link(org,usage_branch,:booking,entry.booking_id,trail)} icon="calendar-days" label={gettext("К записи")} />
+            <span :if={entry.booking_id && !usage_branch} class="work-hint">{gettext("Объект недоступен.")}</span>
+          </:detail>
+          <:continuation>
+            <RitmicaWeb.Pagination.bounded id="customer-bonus-rows-pages" result={@data.loyalty} param="entries_page" first={path.("loyalty")} />
+          </:continuation>
+        </RitmicaWeb.History.events>
+      </div>
     </SaladUI.Card.card>
   </div>
-  <.live_component
-    :if={client_tab(@params) == "edit" && manager?(org)}
-    module={CustomerEditor}
-    id={@editor_id}
-    data={@data}
-    actor={@actor}
-    work_token={@work_token}
-    cancel_path={OperationsLive.path(org.id, :clients, branch.id, Map.put(@list_params, "client", client.id))}
-  />
   <SaladUI.Card.card
-    :if={client_tab(@params) == "contacts" && contacts?(org)}
+    :if={current == "contacts" && contacts?(org)}
     class="work-card admin-card admin-stack"
   >
     <h3>{gettext("Контакты для сообщений")}</h3>
@@ -117,10 +110,10 @@
       <dd>{if @data.email, do: gettext("Действует"), else: gettext("Нет действующего согласия")}</dd>
     </dl>
     <h3>{gettext("История согласий")}</h3>
-    <p :if={@data.consents == []}>{gettext("Согласия пока не зарегистрированы.")}</p>
-    <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="customer-consent-rows" rows={Enum.reverse(@data.consents)} orders={[]}>
-      <ul :if={@data.consents != []} class="ops-items">
-        <li :for={consent <- page_rows}>
+    <p :if={@data.consents.rows == []}>{gettext("Согласия пока не зарегистрированы.")}</p>
+    <div id="customer-consent-rows" class="table-collection">
+      <ul :if={@data.consents.rows != []} class="ops-items">
+        <li :for={consent <- @data.consents.rows}>
           <span>{consent_label(consent.purpose)} {consent.policy_version}</span>
           <span>
             {if consent.granted, do: gettext("Предоставлено"), else: gettext("Отозвано")} {time(
@@ -130,7 +123,8 @@
           </span>
         </li>
       </ul>
-    </.live_component>
+    <RitmicaWeb.Pagination.bounded id="customer-consent-rows-pages" result={@data.consents} param="entries_page" first={path.("contacts")} />
+    </div>
     <form
       :if={manager?(org)}
       id="customer-consent"
@@ -162,4 +156,5 @@
       <SaladUI.Button.button class="work-button work-primary">{gettext("Зафиксировать")}</SaladUI.Button.button>
     </form>
   </SaladUI.Card.card>
-</section>
+  </RitmicaWeb.EntityDrawer.drawer>
+<% end %>

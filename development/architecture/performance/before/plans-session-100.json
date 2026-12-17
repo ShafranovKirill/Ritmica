@@ -1,0 +1,348 @@
+[
+  {
+    "Actual Loops": 1,
+    "Actual Rows": 12,
+    "Actual Total Time": 0.208,
+    "Node Type": "Sort",
+    "Plans": [
+      {
+        "Actual Loops": 1,
+        "Actual Rows": 12,
+        "Actual Total Time": 0.193,
+        "Node Type": "Nested Loop",
+        "Plans": [
+          {
+            "Actual Loops": 1,
+            "Actual Rows": 3,
+            "Actual Total Time": 0.012,
+            "Node Type": "Seq Scan",
+            "Plans": [],
+            "Relation Name": "branches",
+            "Rows Removed by Filter": 2,
+            "Shared Hit Blocks": 1,
+            "Shared Read Blocks": 0
+          },
+          {
+            "Actual Loops": 3,
+            "Actual Rows": 12,
+            "Actual Total Time": 0.036,
+            "Node Type": "Hash Join",
+            "Plans": [
+              {
+                "Actual Loops": 3,
+                "Actual Rows": 102,
+                "Actual Total Time": 0.015,
+                "Node Type": "Seq Scan",
+                "Plans": [],
+                "Relation Name": "customers",
+                "Rows Removed by Filter": 2,
+                "Shared Hit Blocks": 12,
+                "Shared Read Blocks": 0
+              },
+              {
+                "Actual Loops": 1,
+                "Actual Rows": 12,
+                "Actual Total Time": 0.031,
+                "Node Type": "Hash",
+                "Plans": [
+                  {
+                    "Actual Loops": 1,
+                    "Actual Rows": 12,
+                    "Actual Total Time": 0.013,
+                    "Node Type": "Seq Scan",
+                    "Plans": [],
+                    "Relation Name": "bookings",
+                    "Rows Removed by Filter": 1,
+                    "Shared Hit Blocks": 3,
+                    "Shared Read Blocks": 0
+                  }
+                ],
+                "Shared Hit Blocks": 3,
+                "Shared Read Blocks": 0
+              }
+            ],
+            "Shared Hit Blocks": 15,
+            "Shared Read Blocks": 0
+          },
+          {
+            "Actual Loops": 1,
+            "Actual Rows": 102,
+            "Actual Total Time": 0.05,
+            "Node Type": "Nested Loop",
+            "Plans": [
+              {
+                "Actual Loops": 1,
+                "Actual Rows": 3,
+                "Actual Total Time": 0.002,
+                "Node Type": "Seq Scan",
+                "Plans": [],
+                "Relation Name": "branches",
+                "Rows Removed by Filter": 2,
+                "Shared Hit Blocks": 1,
+                "Shared Read Blocks": 0
+              },
+              {
+                "Actual Loops": 3,
+                "Actual Rows": 102,
+                "Actual Total Time": 0.01,
+                "Node Type": "Seq Scan",
+                "Plans": [],
+                "Relation Name": "customers",
+                "Rows Removed by Filter": 2,
+                "Shared Hit Blocks": 12,
+                "Shared Read Blocks": 0
+              }
+            ],
+            "Shared Hit Blocks": 13,
+            "Shared Read Blocks": 0
+          }
+        ],
+        "Shared Hit Blocks": 29,
+        "Shared Read Blocks": 0
+      }
+    ],
+    "Shared Hit Blocks": 29,
+    "Shared Read Blocks": 0
+  },
+  {
+    "Actual Loops": 1,
+    "Actual Rows": 1,
+    "Actual Total Time": 0.035,
+    "Node Type": "Sort",
+    "Plans": [
+      {
+        "Actual Loops": 1,
+        "Actual Rows": 1,
+        "Actual Total Time": 0.031,
+        "Node Type": "Nested Loop",
+        "Plans": [
+          {
+            "Actual Loops": 1,
+            "Actual Rows": 1,
+            "Actual Total Time": 0.007,
+            "Node Type": "Seq Scan",
+            "Plans": [],
+            "Relation Name": "services",
+            "Rows Removed by Filter": 2,
+            "Shared Hit Blocks": 1,
+            "Shared Read Blocks": 0
+          },
+          {
+            "Actual Loops": 1,
+            "Actual Rows": 1,
+            "Actual Total Time": 0.022,
+            "Node Type": "Sort",
+            "Plans": [
+              {
+                "Actual Loops": 1,
+                "Actual Rows": 1,
+                "Actual Total Time": 0.018,
+                "Node Type": "Nested Loop",
+                "Plans": [
+                  {
+                    "Actual Loops": 1,
+                    "Actual Rows": 1,
+                    "Actual Total Time": 0.015,
+                    "Node Type": "Nested Loop",
+                    "Plans": [
+                      {
+                        "Actual Loops": 1,
+                        "Actual Rows": 1,
+                        "Actual Total Time": 0.004,
+                        "Node Type": "Seq Scan",
+                        "Plans": [],
+                        "Relation Name": "offerings",
+                        "Rows Removed by Filter": 0,
+                        "Shared Hit Blocks": 1,
+                        "Shared Read Blocks": 0
+                      },
+                      {
+                        "Actual Loops": 1,
+                        "Actual Rows": 1,
+                        "Actual Total Time": 0.01,
+                        "Node Type": "Nested Loop",
+                        "Plans": [
+                          {
+                            "Actual Loops": 1,
+                            "Actual Rows": 1,
+                            "Actual Total Time": 0.005,
+                            "Node Type": "Nested Loop",
+                            "Plans": [
+                              {
+                                "Actual Loops": 1,
+                                "Actual Rows": 1,
+                                "Actual Total Time": 0.003,
+                                "Node Type": "Seq Scan",
+                                "Plans": [],
+                                "Relation Name": "service_branches",
+                                "Rows Removed by Filter": 0,
+                                "Shared Hit Blocks": 1,
+                                "Shared Read Blocks": 0
+                              },
+                              {
+                                "Actual Loops": 1,
+                                "Actual Rows": 3,
+                                "Actual Total Time": 0.001,
+                                "Node Type": "Seq Scan",
+                                "Plans": [],
+                                "Relation Name": "services",
+                                "Shared Hit Blocks": 1,
+                                "Shared Read Blocks": 0
+                              }
+                            ],
+                            "Shared Hit Blocks": 2,
+                            "Shared Read Blocks": 0
+                          },
+                          {
+                            "Actual Loops": 1,
+                            "Actual Rows": 0,
+                            "Actual Total Time": 0.004,
+                            "Node Type": "Seq Scan",
+                            "Plans": [],
+                            "Relation Name": "branch_category_settings",
+                            "Rows Removed by Filter": 0,
+                            "Shared Hit Blocks": 1,
+                            "Shared Read Blocks": 0
+                          }
+                        ],
+                        "Rows Removed by Filter": 0,
+                        "Shared Hit Blocks": 3,
+                        "Shared Read Blocks": 0
+                      }
+                    ],
+                    "Shared Hit Blocks": 4,
+                    "Shared Read Blocks": 0
+                  },
+                  {
+                    "Actual Loops": 1,
+                    "Actual Rows": 1,
+                    "Actual Total Time": 0.002,
+                    "Node Type": "Seq Scan",
+                    "Plans": [],
+                    "Relation Name": "performer_branches",
+                    "Rows Removed by Filter": 0,
+                    "Shared Hit Blocks": 1,
+                    "Shared Read Blocks": 0
+                  }
+                ],
+                "Shared Hit Blocks": 5,
+                "Shared Read Blocks": 0
+              }
+            ],
+            "Shared Hit Blocks": 5,
+            "Shared Read Blocks": 0
+          }
+        ],
+        "Shared Hit Blocks": 6,
+        "Shared Read Blocks": 0
+      }
+    ],
+    "Shared Hit Blocks": 6,
+    "Shared Read Blocks": 0
+  },
+  {
+    "Actual Loops": 1,
+    "Actual Rows": 1,
+    "Actual Total Time": 0.043,
+    "Node Type": "Sort",
+    "Plans": [
+      {
+        "Actual Loops": 1,
+        "Actual Rows": 1,
+        "Actual Total Time": 0.036,
+        "Node Type": "Nested Loop",
+        "Plans": [
+          {
+            "Actual Loops": 1,
+            "Actual Rows": 1,
+            "Actual Total Time": 0.034,
+            "Node Type": "Nested Loop",
+            "Plans": [
+              {
+                "Actual Loops": 1,
+                "Actual Rows": 1,
+                "Actual Total Time": 0.012,
+                "Node Type": "Seq Scan",
+                "Plans": [],
+                "Relation Name": "offerings",
+                "Rows Removed by Filter": 0,
+                "Shared Hit Blocks": 1,
+                "Shared Read Blocks": 0
+              },
+              {
+                "Actual Loops": 1,
+                "Actual Rows": 1,
+                "Actual Total Time": 0.021,
+                "Node Type": "Nested Loop",
+                "Plans": [
+                  {
+                    "Actual Loops": 1,
+                    "Actual Rows": 1,
+                    "Actual Total Time": 0.017,
+                    "Node Type": "Nested Loop",
+                    "Plans": [
+                      {
+                        "Actual Loops": 1,
+                        "Actual Rows": 1,
+                        "Actual Total Time": 0.009,
+                        "Node Type": "Seq Scan",
+                        "Plans": [],
+                        "Relation Name": "service_branches",
+                        "Rows Removed by Filter": 0,
+                        "Shared Hit Blocks": 1,
+                        "Shared Read Blocks": 0
+                      },
+                      {
+                        "Actual Loops": 1,
+                        "Actual Rows": 3,
+                        "Actual Total Time": 0.007,
+                        "Node Type": "Seq Scan",
+                        "Plans": [],
+                        "Relation Name": "services",
+                        "Shared Hit Blocks": 1,
+                        "Shared Read Blocks": 0
+                      }
+                    ],
+                    "Shared Hit Blocks": 2,
+                    "Shared Read Blocks": 0
+                  },
+                  {
+                    "Actual Loops": 1,
+                    "Actual Rows": 0,
+                    "Actual Total Time": 0.003,
+                    "Node Type": "Seq Scan",
+                    "Plans": [],
+                    "Relation Name": "branch_category_settings",
+                    "Rows Removed by Filter": 0,
+                    "Shared Hit Blocks": 1,
+                    "Shared Read Blocks": 0
+                  }
+                ],
+                "Rows Removed by Filter": 0,
+                "Shared Hit Blocks": 3,
+                "Shared Read Blocks": 0
+              }
+            ],
+            "Shared Hit Blocks": 4,
+            "Shared Read Blocks": 0
+          },
+          {
+            "Actual Loops": 1,
+            "Actual Rows": 1,
+            "Actual Total Time": 0.002,
+            "Node Type": "Seq Scan",
+            "Plans": [],
+            "Relation Name": "performer_branches",
+            "Rows Removed by Filter": 0,
+            "Shared Hit Blocks": 1,
+            "Shared Read Blocks": 0
+          }
+        ],
+        "Shared Hit Blocks": 5,
+        "Shared Read Blocks": 0
+      }
+    ],
+    "Shared Hit Blocks": 5,
+    "Shared Read Blocks": 0
+  }
+]

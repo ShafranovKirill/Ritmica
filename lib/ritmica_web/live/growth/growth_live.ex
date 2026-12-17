@@ -4,10 +4,14 @@ defmodule RitmicaWeb.GrowthLive do
   use Phoenix.LiveView, log: false
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1, options: 1, booking_price: 2]
-  alias Ritmica.{Campaigns, Catalog, CRM, Notifications, Organizations, Workplace}
+  alias Ritmica.{Campaigns, Catalog, CRM, Notifications, Organizations}
   alias RitmicaWeb.{AdminFields, OperationsLive}
+  alias RitmicaWeb.OperationsLive.CustomerCard
+  alias RitmicaWeb.GrowthLive.CustomerOverlay
   import RitmicaWeb.GrowthLive.Fields, only: [label: 2, message: 1, status: 1]
   alias RitmicaWeb.GrowthLive.{Advertising, CampaignComposer, CampaignRegistry, Conversions}
+
+  embed_templates("group_editor.html")
 
   defp localized_crm(),
     do: [
@@ -43,7 +47,7 @@ defmodule RitmicaWeb.GrowthLive do
       {gettext("Неявка"), "no_show"}
     ]
 
-  @criteria ~w(name branch_id category_id stage tag last_visit_from last_visit_until pass_status turnover_min turnover_max currency)
+  @criteria ~w(visit_state inactive_days name branch_id category_id stage tag last_visit_from last_visit_until pass_status turnover_min turnover_max currency)
 
   def stages, do: localized_stages()
   def goals, do: localized_goals()
@@ -75,6 +79,10 @@ defmodule RitmicaWeb.GrowthLive do
     {:ok,
      assign(socket,
        data: nil,
+       customer: nil,
+       card_params: %{},
+       card_errors: %{},
+       card_feedback: nil,
        error: nil,
        load_error: nil,
        notice: nil,
@@ -88,8 +96,13 @@ defmodule RitmicaWeb.GrowthLive do
   end
 
   @impl true
-  def handle_params(params, _, socket) do
+  def handle_params(params, uri, socket) do
     params = Map.filter(params, fn {_, value} -> is_binary(value) end)
+    {params, trail, card, visits} = CustomerOverlay.split(params, uri, socket.assigns.actor)
+
+    same_source =
+      socket.assigns.data != nil and socket.assigns.params == params and
+        (card != %{} or socket.assigns.card_params != %{})
 
     key =
       case Ecto.UUID.cast(params["op"]) do
@@ -97,17 +110,86 @@ defmodule RitmicaWeb.GrowthLive do
         _ -> Ecto.UUID.generate()
       end
 
-    {:noreply,
-     socket
-     |> assign(params: params, key: key, draft: %{}, error: nil, notice: nil)
-     |> refresh()}
+    socket =
+      assign(socket,
+        params: params,
+        trail: trail,
+        card_params: card,
+        visit_trail: visits,
+        editor_id: Ecto.UUID.generate(),
+        card_errors: %{},
+        card_feedback: nil,
+        key: key,
+        draft: %{},
+        error: nil,
+        notice: Phoenix.Flash.get(socket.assigns.flash, :info)
+      )
+      |> clear_flash(:info)
+
+    {:noreply, if(same_source, do: load_card(socket), else: refresh(socket))}
   end
 
   @impl true
+  def handle_info({:empty_registry, %{"before" => before}, to}, socket) do
+    if socket.assigns.card_params["before"] == to_string(before),
+      do: {:noreply, push_patch(socket, to: to, replace: true)},
+      else: {:noreply, socket}
+  end
+
+  def handle_info({:empty_registry, current, to}, socket),
+    do: RitmicaWeb.Pagination.recover(socket, current, to)
+
+  def handle_info({:customer_saved, editor, customer}, socket) do
+    case socket.assigns do
+      %{
+        editor_id: ^editor,
+        customer: %{client: %{id: ^customer} = client},
+        data: data,
+        params: params
+      } ->
+        {:noreply,
+         socket
+         |> refresh()
+         |> push_patch(to: CustomerOverlay.path(data, params, client), replace: true)}
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
   def handle_info(:workplace_access_changed, socket),
-    do: {:noreply, socket |> assign(draft: %{}, key: Ecto.UUID.generate()) |> refresh()}
+    do:
+      {:noreply,
+       socket
+       |> RitmicaWeb.PageTrail.reset()
+       |> assign(draft: %{}, key: Ecto.UUID.generate())
+       |> refresh()}
 
   @impl true
+  def handle_event(event, params, %{assigns: %{customer: %{client: client, org: org}}} = socket)
+      when event in ["classify-customer", "save-consent"] do
+    {form, notice} = CustomerCard.saved(event)
+
+    case CustomerCard.save(event, params, socket.assigns.actor, org.id, client.id) do
+      {:ok, _} ->
+        {:noreply,
+         socket
+         |> assign(card_feedback: notice, card_errors: %{}, draft: %{})
+         |> push_event("editor:saved", %{id: form, reset: true})
+         |> refresh()}
+
+      {:error, reason} = error ->
+        {:noreply,
+         socket
+         |> assign(
+           card_feedback: OperationsLive.message(reason),
+           card_errors: AdminFields.errors(error),
+           draft: params
+         )
+         |> push_event("editor:invalid", %{id: form})}
+    end
+  end
+
   def handle_event("filters", params, %{assigns: %{data: %{section: :funnel} = data}} = socket) do
     query =
       params
@@ -118,6 +200,10 @@ defmodule RitmicaWeb.GrowthLive do
       |> nonempty()
 
     {:noreply, push_patch(socket, to: towards(data, query), replace: true)}
+  end
+
+  def handle_event("discount-draft", values, %{assigns: %{data: %{section: :loyalty}}} = socket) do
+    {:noreply, assign(socket, draft: values, error: nil, notice: nil)}
   end
 
   def handle_event(event, params, socket) do
@@ -132,19 +218,34 @@ defmodule RitmicaWeb.GrowthLive do
   end
 
   defp refresh(socket) do
-    %{actor: actor, work_token: token} = socket.assigns
+    case load(socket.assigns) do
+      {:ok, data} ->
+        socket
+        |> assign(data: Map.put(data, :trail, socket.assigns.trail), load_error: nil)
+        |> load_card()
 
-    with {:ok, %{account_id: ^actor}} <- Workplace.authenticate(token, "staff") do
-      case load(socket.assigns) do
-        {:ok, data} -> assign(socket, data: data, load_error: nil)
-        {:error, reason} -> assign(socket, data: nil, load_error: message(reason))
-      end
-    else
-      _ -> socket |> assign(data: nil, draft: %{}) |> redirect(to: "/admin/sign-in")
+      {:error, reason} ->
+        assign(socket, data: nil, customer: nil, load_error: message(reason))
     end
   rescue
     DBConnection.ConnectionError ->
-      assign(socket, data: nil, load_error: gettext("Ошибка загрузки. Повторите запрос."))
+      assign(socket,
+        data: nil,
+        customer: nil,
+        load_error: gettext("Ошибка загрузки. Повторите запрос.")
+      )
+  end
+
+  defp load_card(socket) do
+    %{actor: actor, data: data, card_params: card, visit_trail: trail} = socket.assigns
+
+    case CustomerOverlay.load(actor, data, card, trail) do
+      {:ok, customer} -> assign(socket, customer: customer)
+      {:error, reason} -> assign(socket, customer: nil, error: OperationsLive.message(reason))
+    end
+  rescue
+    DBConnection.ConnectionError ->
+      assign(socket, customer: nil, error: OperationsLive.message(:offline))
   end
 
   defp load(%{actor: actor, params: params, live_action: area}) do
@@ -182,21 +283,46 @@ defmodule RitmicaWeb.GrowthLive do
     end
   end
 
-  defp content(:categories, actor, org, _, _) do
-    with {:ok, categories} <- CRM.categories(actor, org.id), do: {:ok, %{categories: categories}}
+  defp content(:categories, actor, org, _, %{"category_id" => raw} = params) do
+    search = if params["add"] == "1", do: String.trim(params["name"] || "")
+
+    with {:ok, categories} <- CRM.category_page(actor, org.id, params["page"]),
+         category when is_integer(category) <- id(raw),
+         {:ok, data} <-
+           CRM.category_members(
+             actor,
+             org.id,
+             category,
+             params["members_page"],
+             if(search != "", do: search)
+           ) do
+      {:ok, Map.merge(data, %{search: search, categories: categories})}
+    else
+      nil -> {:error, :not_found}
+      error -> error
+    end
+  end
+
+  defp content(:categories, actor, org, _, params) do
+    with {:ok, categories} <- CRM.category_page(actor, org.id, params["page"]),
+         do: {:ok, %{categories: categories}}
   end
 
   defp content(:segments, actor, org, _, params) do
-    with {:ok, criteria} <- criteria(params),
-         {:ok, categories} <- CRM.categories(actor, org.id),
+    with {:ok, categories} <- CRM.categories(actor, org.id),
          {:ok, segments} <- CRM.segments(actor, org.id),
-         {:ok, rows, filters, next} <- segment_rows(actor, org.id, segments, params, criteria) do
+         templates =
+           Enum.reject(templates(org), fn t -> Enum.any?(segments, &(&1.name == t.name)) end),
+         entries = segments ++ templates,
+         selected = Enum.find(entries, &(to_string(&1.id) == params["segment"])),
+         {:ok, rows, filters, next, total} <- segment_rows(actor, org.id, selected, params) do
       {:ok,
        %{
          categories: categories,
-         segments: segments,
+         segments: entries,
+         selected: selected,
          rows: rows,
-         filters: filters,
+         total: total,
          fields: segment_fields(filters),
          next: next
        }}
@@ -217,7 +343,14 @@ defmodule RitmicaWeb.GrowthLive do
   defp content(:funnel, _, _, nil, _), do: {:error, :not_found}
 
   defp content(:bonuses, actor, org, %{id: branch}, params) do
-    CRM.bonus_balances(actor, org.id, branch, params["name"], id(params["after"]) || 0)
+    CRM.bonus_balances(
+      actor,
+      org.id,
+      branch,
+      params["name"],
+      id(params["after"]) || 0,
+      RitmicaWeb.FilterBar.customer_order(params["sort"])
+    )
   end
 
   defp content(:bonuses, _, _, nil, _), do: {:error, :not_found}
@@ -230,18 +363,25 @@ defmodule RitmicaWeb.GrowthLive do
         do: Map.put(filter, "name", params["name"]),
         else: filter
 
-    with {:ok, rules} <- CRM.discounts(actor, org.id),
+    with {:ok, page} <- CRM.discounts(actor, org.id, filter, params["sort"], params["page"]),
          {:ok, services} <- Catalog.list_services(actor, org.id),
-         {:ok, rows} <- CRM.search(actor, org.id, filter) do
-      names = Map.new(rows, &{&1.id, &1.name})
+         {:ok, rows} <-
+           if(params["new"] == "1", do: CRM.search(actor, org.id, filter), else: {:ok, []}) do
+      selected = Enum.find(page.rows, fn {rule, _} -> rule.id == id(params["discount"]) end)
 
-      {:ok,
-       %{
-         rows: rows,
-         services: services,
-         customers: Map.new(rows, &{&1.id, &1}),
-         rules: Enum.filter(rules, &Map.has_key?(names, &1.customer_id))
-       }}
+      with {:ok, categories} <-
+             if(params["new"] == "1", do: Catalog.list_categories(actor, org.id), else: {:ok, []}) do
+        items = Enum.map(services, &Map.take(&1, [:id, :name, :category_id]))
+
+        {:ok,
+         %{
+           rows: rows,
+           services: items,
+           discounts: page,
+           discount: selected,
+           categories: categories
+         }}
+      end
     end
   end
 
@@ -254,34 +394,100 @@ defmodule RitmicaWeb.GrowthLive do
   defp content(section, actor, org, branch, params) when section in [:connections, :sources],
     do: Advertising.load(section, actor, org, branch, params)
 
-  defp segment_rows(actor, org, segments, %{"segment" => raw} = params, _) do
-    with %{id: segment} <- Enum.find(segments, &(&1.id == id(raw))),
-         {:ok, page} <-
+  defp segment_rows(_, _, nil, %{"segment" => _}), do: {:error, :not_found}
+  defp segment_rows(_, _, nil, _), do: {:ok, [], %{}, nil, nil}
+
+  defp segment_rows(_, _, %{id: key} = segment, _) when is_binary(key),
+    do: {:ok, [], segment.criteria, nil, nil}
+
+  defp segment_rows(actor, org, segment, params) do
+    with {:ok, page} <-
            CRM.segment_members(
              actor,
              org,
-             segment,
-             100,
+             segment.id,
+             Ritmica.ListPage.size(),
              id(params["after"]) || 0,
-             RitmicaWeb.FilterBar.customer_order(params["sort"])
+             RitmicaWeb.FilterBar.customer_order(params["sort"]),
+             params["name"]
            ) do
-      {:ok, page.rows, page.filters, page.next}
-    else
-      nil -> {:error, :not_found}
-      error -> error
+      {:ok, page.rows, page.filters, page.next, page.total}
     end
   end
 
-  defp segment_rows(actor, org, _, params, filters) do
-    with {:ok, page} <-
-           CRM.search_page(
-             actor,
-             org,
-             filters,
-             id(params["after"]) || 0,
-             RitmicaWeb.FilterBar.customer_order(params["sort"])
-           ),
-         do: {:ok, page.rows, filters, page.next}
+  defp visit_options do
+    [
+      {gettext("Любые"), ""},
+      {gettext("Не было посещений"), "never"},
+      {gettext("Один визит"), "once"},
+      {gettext("Два визита и больше"), "repeat"},
+      {gettext("Есть будущая запись"), "upcoming"},
+      {gettext("Нет будущей записи"), "no_upcoming"}
+    ]
+  end
+
+  defp pass_options do
+    [
+      {gettext("Любой"), ""},
+      {gettext("Действует"), "active"},
+      {gettext("Закончился"), "ended"},
+      {gettext("Не было"), "never"}
+    ]
+  end
+
+  defp template(key, name, description, criteria) do
+    %{
+      id: key,
+      name: name,
+      description: description,
+      criteria: criteria,
+      enabled: false,
+      calculated_at: nil
+    }
+  end
+
+  defp templates(org) do
+    visits = [
+      template(
+        "never",
+        gettext("Ещё не посещали"),
+        gettext("У клиента нет ни одного отмеченного посещения."),
+        %{"visit_state" => "never"}
+      ),
+      template(
+        "once",
+        gettext("Были один раз"),
+        gettext("Клиент пришёл на одно занятие и пока не вернулся."),
+        %{"visit_state" => "once"}
+      ),
+      template(
+        "inactive",
+        gettext("Не были 30 дней и не записаны"),
+        gettext("С последнего посещения прошло не менее 30 дней. Предстоящих записей нет."),
+        %{"inactive_days" => 30, "visit_state" => "no_upcoming"}
+      )
+    ]
+
+    if :passes_and_gift_cards in org.enabled_blocks and
+         Ritmica.Permissions.available?(org, :finance) do
+      [
+        template(
+          "ended",
+          gettext("Абонемент закончился"),
+          gettext("Раньше у клиента был абонемент, сейчас действующих нет."),
+          %{"pass_status" => "ended"}
+        ),
+        template(
+          "active",
+          gettext("Есть абонемент, нет записи"),
+          gettext("Остались доступные занятия по абонементу, но нет предстоящей записи."),
+          %{"pass_status" => "active", "visit_state" => "no_upcoming"}
+        )
+        | visits
+      ]
+    else
+      visits
+    end
   end
 
   defp segment_fields(%{"turnover" => turnover} = filters) do
@@ -294,82 +500,167 @@ defmodule RitmicaWeb.GrowthLive do
 
   defp segment_fields(filters), do: filters
 
-  defp decimal_amount(minor),
-    do: "#{div(minor, 100)}." <> String.pad_leading(to_string(rem(minor, 100)), 2, "0")
+  defp decimal_amount(minor), do: RitmicaWeb.Values.decimal(minor)
 
-  defp command("choose-segment", %{"segment" => raw}, %{section: :segments} = data, socket) do
-    if raw == "" || Enum.any?(data.segments, &(&1.id == id(raw))) do
-      query = Map.take(socket.assigns.params, ["sort"]) |> Map.put("segment", raw) |> nonempty()
-      patch(socket, data, query)
-    else
-      socket
-    end
-  end
+  defp command("filters", values, %{section: :segments, selected: %{id: id}} = data, socket) do
+    query =
+      nonempty(%{
+        "segment" => id,
+        "sort" => values["sort"],
+        "name" => String.trim(values["name"] || "")
+      })
 
-  defp command("segment-search", %{"name" => term}, %{section: :segments} = data, socket) do
-    query = data.fields |> Map.take(@criteria) |> Map.put("name", term)
-    query = Map.merge(query, Map.take(socket.assigns.params, ["sort"])) |> nonempty()
     push_patch(socket, to: towards(data, query), replace: true)
   end
 
-  defp command("filters", values, %{section: :segments} = data, socket) do
-    filters = Map.take(values, @criteria) |> nonempty()
+  defp command("enable", _, %{section: :segments, selected: %{id: key} = template} = data, socket)
+       when is_binary(key) do
+    save_rules(socket, data, template.name, template.description, template.criteria, true)
+  end
 
-    filters =
-      if filters["turnover_min"] || filters["turnover_max"],
-        do: filters,
-        else: Map.delete(filters, "currency")
+  defp command(action, _, %{section: :segments, selected: %{id: id}} = data, socket)
+       when is_integer(id) and action in ["enable", "disable", "refresh"] do
+    operation = %{"enable" => :enable, "disable" => :disable, "refresh" => :refresh}[action]
 
-    case criteria(filters) do
-      {:ok, parsed} ->
-        query =
-          if socket.assigns.params["segment"] && parsed == data.filters,
-            do: Map.take(socket.assigns.params, ["segment"]),
-            else: filters
-
-        patch(socket, data, Map.merge(query, Map.take(values, ["sort"])) |> nonempty())
-
-      {:error, reason} ->
-        assign(socket, :error, message(reason))
+    case CRM.Segments.update(socket.assigns.actor, data.org.id, id, operation) do
+      {:ok, _} -> patch(socket, data, %{"segment" => id})
+      {:error, reason} -> fail(socket, reason)
     end
   end
 
   defp command("filters", values, %{section: section} = data, socket) do
     keys =
       case section do
-        key when key in [:loyalty, :bonuses] -> ["name"]
+        key when key in [:loyalty, :bonuses] -> ~w(name sort)
         :sources -> ~w(connection from to)
         :conversions -> ~w(connection from to sort)
-        :campaigns -> ~w(campaign sort status)
+        :campaigns -> ~w(campaign sort status page)
         _ -> []
       end
 
     patch(socket, data, Map.take(values, keys) |> nonempty())
   end
 
-  defp command("category", %{"name" => name}, %{section: :categories, org: org}, socket)
-       when is_binary(name) do
-    finish(
-      socket,
-      CRM.save_category(socket.assigns.actor, org.id, String.trim(name)),
-      gettext("Категория сохранена.")
+  defp command("category", %{"name" => name} = values, %{section: :categories} = data, socket) do
+    result =
+      CRM.write_category(
+        socket.assigns.actor,
+        data.org.id,
+        data[:category] && data.category.id,
+        name,
+        values["description"] || ""
+      )
+
+    case result do
+      {:ok, category} ->
+        patch(
+          socket,
+          data,
+          Map.put(Map.take(socket.assigns.params, ["page"]), "category_id", category.id)
+        )
+
+      {:error, %Ecto.Changeset{} = changeset} ->
+        error =
+          if changeset.errors[:name] && elem(changeset.errors[:name], 1)[:constraint],
+            do: gettext("Категория с таким названием уже есть."),
+            else: gettext("Проверьте название и описание.")
+
+        assign(socket, draft: values, error: error)
+
+      {:error, reason} ->
+        fail(socket, reason)
+    end
+  end
+
+  defp command("delete-category", _, %{section: :categories, category: category} = data, socket) do
+    case CRM.delete_category(socket.assigns.actor, data.org.id, category.id) do
+      {:ok, _} -> patch(socket, data, Map.take(socket.assigns.params, ["page"]))
+      {:error, reason} -> fail(socket, reason)
+    end
+  end
+
+  defp command(
+         "find-member",
+         %{"name" => name},
+         %{section: :categories, category: category} = data,
+         socket
+       ) do
+    query = %{"category_id" => category.id, "add" => "1", "name" => String.trim(name)}
+
+    push_patch(socket,
+      to: towards(data, Map.merge(Map.take(socket.assigns.params, ["page"]), query)),
+      replace: true
     )
   end
 
-  defp command("segment", %{"segment_name" => name}, %{section: :segments} = data, socket)
-       when is_binary(name) do
-    finish(
-      socket,
-      CRM.save_segment(socket.assigns.actor, data.org.id, String.trim(name), data.filters),
-      gettext("Сегмент сохранён.")
-    )
+  defp command(
+         "membership",
+         %{"id" => raw} = values,
+         %{section: :categories, category: category} = data,
+         socket
+       ) do
+    customer = id(raw)
+    expected = if data.search, do: id(values["previous"]), else: category.id
+    target = if data.search, do: category.id
+
+    result =
+      if Enum.any?(data.members.rows, &(&1.id == customer and &1.category_id == expected)) do
+        CRM.assign_category(socket.assigns.actor, data.org.id, customer, expected, target)
+      else
+        {:error, :category_changed}
+      end
+
+    case result do
+      {:ok, _} ->
+        patch(
+          socket,
+          data,
+          Map.put(Map.take(socket.assigns.params, ["page"]), "category_id", category.id)
+        )
+
+      {:error, :category_changed} ->
+        assign(socket, error: gettext("Категория клиента изменилась. Проверьте выбор."))
+
+      {:error, reason} ->
+        fail(socket, reason)
+    end
+  end
+
+  defp command(
+         "segment",
+         %{"segment_name" => name} = values,
+         %{section: :segments} = data,
+         socket
+       ) do
+    socket = assign(socket, draft: values)
+
+    case criteria(values) do
+      {:ok, rules} when map_size(rules) > 0 ->
+        save_rules(socket, data, name, values["description"] || "", rules, false)
+
+      _ ->
+        assign(socket, error: gettext("Задайте хотя бы одно условие и проверьте значения."))
+    end
   end
 
   defp command("discount", values, %{section: :loyalty} = data, socket) do
     socket = assign(socket, draft: values)
 
-    with customer when is_integer(customer) <- id(values["customer"]),
-         service when is_integer(service) <- id(values["service"]),
+    # A rule is identified by client, service and name. Editing must keep that key.
+    target =
+      case {socket.assigns.params, data.discount} do
+        {%{"discount" => _}, {rule, _}} ->
+          if values["revision"] == to_string(rule.revision),
+            do: {rule.customer_id, rule.service_id, rule.name}
+
+        {%{"new" => "1"}, nil} ->
+          {id(values["customer"]), id(values["service"]), String.trim(values["name"] || "")}
+
+        _ ->
+          nil
+      end
+
+    with {customer, service, name} when is_integer(customer) and is_integer(service) <- target,
          {percent, ""} when percent in 0..100 <- Integer.parse(values["percent"] || ""),
          {priority, ""} when priority in -1000..1000 <- Integer.parse(values["priority"] || "") do
       result =
@@ -378,14 +669,24 @@ defmodule RitmicaWeb.GrowthLive do
           data.org.id,
           customer,
           service,
-          String.trim(values["name"] || ""),
+          name,
           percent,
           priority,
           values["combinable"] == "true"
         )
 
-      finish(socket, result, gettext("Скидка сохранена."))
+      case result do
+        {:ok, _} ->
+          socket
+          |> put_flash(:info, gettext("Скидка сохранена."))
+          |> patch(data, Map.take(socket.assigns.params, ~w(name sort page)))
+
+        {:error, reason} ->
+          fail(socket, reason)
+      end
     else
+      nil -> assign(socket, error: gettext("Скидка изменилась. Откройте её заново."))
+      {_, nil, _} -> assign(socket, error: gettext("Выберите услугу для скидки."))
       _ -> fail(socket, :invalid_input)
     end
   end
@@ -434,6 +735,31 @@ defmodule RitmicaWeb.GrowthLive do
 
   defp command(_, _, _, socket), do: socket
 
+  defp save_rules(socket, data, name, description, rules, activate) do
+    actor = socket.assigns.actor
+    org = data.org.id
+
+    result =
+      if data.selected && is_integer(data.selected.id) do
+        CRM.Segments.update(actor, org, data.selected.id, {:edit, name, description, rules})
+      else
+        CRM.Segments.create(actor, org, name, description, rules, activate)
+      end
+
+    with {:ok, segment} <- result do
+      patch(socket, data, %{"segment" => segment.id})
+    else
+      {:error, %Ecto.Changeset{errors: [description: _]}} ->
+        assign(socket, error: gettext("Описание не должно превышать 1000 символов."))
+
+      {:error, %Ecto.Changeset{}} ->
+        assign(socket, error: gettext("Сегмент с таким названием уже есть."))
+
+      {:error, reason} ->
+        fail(socket, reason)
+    end
+  end
+
   defp finish(socket, {:ok, _}, notice),
     do: socket |> assign(notice: notice, error: nil, draft: %{}) |> refresh()
 
@@ -446,11 +772,17 @@ defmodule RitmicaWeb.GrowthLive do
     do: path(data.org.id, data.section, data.branch && data.branch.id, query)
 
   defp criteria(params) do
-    with {:ok, turnover} <- turnover_filter(params) do
+    with {:ok, turnover} <- turnover_filter(params),
+         true <-
+           params["last_visit_from"] in [nil, ""] or params["last_visit_until"] in [nil, ""] or
+             params["last_visit_from"] <= params["last_visit_until"] do
       criteria =
         Map.take(params, @criteria -- ~w(turnover_min turnover_max currency)) |> nonempty()
 
       parse_criteria(Map.merge(criteria, turnover))
+    else
+      false -> {:error, :invalid_period}
+      error -> error
     end
   end
 
@@ -479,7 +811,7 @@ defmodule RitmicaWeb.GrowthLive do
   defp parse_criteria(criteria) do
     criteria
     |> Enum.reduce_while({:ok, %{}}, fn
-      {key, raw}, {:ok, acc} when key in ["category_id", "branch_id"] ->
+      {key, raw}, {:ok, acc} when key in ["category_id", "branch_id", "inactive_days"] ->
         if value = id(raw),
           do: {:cont, {:ok, Map.put(acc, key, value)}},
           else: {:halt, {:error, :invalid_input}}
@@ -534,18 +866,6 @@ defmodule RitmicaWeb.GrowthLive do
   defp funnel_path(data, params, stage, page \\ 1) do
     query = Map.take(params, ~w(name sort)) |> Map.put("stage", stage)
     towards(data, if(page > 1, do: Map.put(query, "page", page), else: query))
-  end
-
-  defp client_path(%{org: org, branch: branch, section: section}, client, params) do
-    context =
-      params
-      |> Map.take(@criteria ++ ~w(segment after page sort campaign status))
-      |> Map.new(fn {key, value} -> {"crm_" <> key, value} end)
-      |> Map.put("crm_section", to_string(section))
-      |> Map.put("client", client.id)
-
-    context = if branch, do: Map.put(context, "crm_branch", branch.id), else: context
-    OperationsLive.path(org.id, :clients, client.branch_id, context)
   end
 
   defp category(categories, id),

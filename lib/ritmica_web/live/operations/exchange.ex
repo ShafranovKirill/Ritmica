@@ -3,7 +3,7 @@ defmodule RitmicaWeb.OperationsLive.Exchange do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
 
-  alias Ritmica.{DataExchange, Workplace}
+  alias Ritmica.{DataExchange}
 
   @impl true
   def mount(socket) do
@@ -33,9 +33,9 @@ defmodule RitmicaWeb.OperationsLive.Exchange do
   def handle_event(event, _, socket) do
     %{actor: actor, work_token: token} = socket.assigns
 
-    case Workplace.authenticate(token, "staff") do
-      {:ok, %{account_id: ^actor}} -> {:noreply, command(event, socket)}
-      _ -> {:noreply, redirect(socket, to: "/admin/sign-in")}
+    case RitmicaWeb.WorkplaceAuth.current(token, "staff", actor) do
+      {:ok, _} -> {:noreply, command(event, socket)}
+      _ -> {:noreply, RitmicaWeb.WorkplaceAuth.expired(socket)}
     end
   end
 

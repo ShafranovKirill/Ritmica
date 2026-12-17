@@ -51,9 +51,9 @@
 
     <section :if={@live_action == :counterparties && @data} class="admin-stack">
       <p :if={@data.parties == []} class="work-card work-empty">{gettext("Пока нет контрагентов.")}</p>
-      <RitmicaWeb.TableCollection.collection :let={page_rows} id="operator-parties-pages" rows={@data.parties} orders={[]}>
+
         <div class="operator-card-grid">
-          <SaladUI.Card.card :for={party <- page_rows} class="work-card admin-card admin-stack">
+          <SaladUI.Card.card :for={party <- @data.parties} class="work-card admin-card admin-stack">
             <h2>{party.name}</h2>
             <p :if={party.email} class="work-hint">{party.email}</p>
             <div>
@@ -66,7 +66,7 @@
             </div>
           </SaladUI.Card.card>
         </div>
-      </RitmicaWeb.TableCollection.collection>
+      <RitmicaWeb.Pagination.bounded id="operator-parties-pages" result={@data.page} first={"/operator/counterparties"} />
       <RitmicaWeb.AdminFields.create_dialog :if={@params["new"] == "1"} id="new-party-dialog" trigger="new-party" close_path="/operator/counterparties" title={gettext("Создать контрагента")}>
         <.party_form new values={@values} errors={@errors} />
       </RitmicaWeb.AdminFields.create_dialog>
@@ -169,9 +169,9 @@
           do: gettext("Пока нет подключённых организаций."),
           else: gettext("По вашему запросу ничего не найдено.")}
       </p>
-      <RitmicaWeb.TableCollection.collection :let={page_rows} id="operator-orgs-pages" rows={@data.orgs} orders={[]}>
+
         <div id="operator-organizations" class="operator-card-grid">
-          <SaladUI.Card.card :for={org <- page_rows} class="work-card admin-card operator-directory-card" role="article" aria-labelledby={"org-#{org.id}"}>
+          <SaladUI.Card.card :for={org <- @data.orgs} class="work-card admin-card operator-directory-card" role="article" aria-labelledby={"org-#{org.id}"}>
             <div class="operator-organization-heading">
               <h2 id={"org-#{org.id}"}>{org.name}</h2>
               <span>{RitmicaWeb.OperatorBusinessProfile.mode_label(org.mode)}</span>
@@ -185,7 +185,7 @@
             </div>
           </SaladUI.Card.card>
         </div>
-      </RitmicaWeb.TableCollection.collection>
+      <RitmicaWeb.Pagination.bounded id="operator-orgs-pages" result={@data.page} first={with_query("/operator",Map.take(@params,~w(q)))} />
     </section>
 
     <section :if={@live_action == :draft && @data} class="admin-stack admin-editor">
@@ -336,6 +336,7 @@
         <.overview_card :if={@data.organization.mode != :master} title={gettext("Филиалы")} path={organization_tab(@data.organization.id,"branches",@params)}>
           <p :if={@data.branches == []} class="work-hint">{gettext("Пока нет филиалов.")}</p>
           <ul class="operator-branches"><li :for={branch <- @data.branches}><strong>{branch.name}</strong><small>{Enum.reject([branch.address,branch.phone,branch.time_zone], &(&1 in [nil,""])) |> Enum.join(" · ")}</small></li></ul>
+          <RitmicaWeb.Pagination.bounded id="operator-overview-branches" result={@data.page} first={with_query("/operator/organizations/#{@data.organization.id}", Map.take(@params,~w(return_q)))} />
         </.overview_card>
         <.overview_card title={gettext("Модули")} path={organization_tab(@data.organization.id,"blocks",@params)}>
           <dl class="operator-module-list">
@@ -368,15 +369,15 @@
       <.live_component :if={@data.tab == "profile"} module={RitmicaWeb.OperatorBusinessProfile}
         id={"operator-business-#{@data.organization.id}-#{@data.settings.profile.setup_revision}"} data={@data} actor={@actor} token={@work_token} />
       <section :if={@data.tab in ["branches", "new_branch"]} class="admin-stack">
-        <RitmicaWeb.TableCollection.collection :if={!@data.branch} :let={page_rows} id="operator-branches-pages" rows={@data.branches} orders={[]}>
+
           <div :if={!@data.branch} class="operator-card-grid">
-            <SaladUI.Card.card :for={branch <- page_rows} role="article" class="work-card admin-card operator-directory-card">
+            <SaladUI.Card.card :for={branch <- @data.branches} role="article" class="work-card admin-card operator-directory-card">
               <h2>{branch.name}</h2>
               <p :if={branch.address}>{branch.address}</p>
               <RitmicaWeb.DataTable.action patch={branch_path(@data.organization.id, branch.id, @params)}  aria-label={gettext("Перейти в %{name}", name: branch.name)} icon="building-2" label={gettext("Перейти")} />
             </SaladUI.Card.card>
           </div>
-        </RitmicaWeb.TableCollection.collection>
+        <RitmicaWeb.Pagination.bounded :if={!@data.branch} id="operator-branches-pages" result={@data.page} first={organization_tab(@data.organization.id,"branches",@params)} />
         <SaladUI.Card.card :if={@data.branch} class="work-card admin-card admin-stack">
           <h2>{@data.branch.name}</h2>
           <dl class="operator-facts">

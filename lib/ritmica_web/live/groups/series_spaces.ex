@@ -14,7 +14,7 @@ defmodule RitmicaWeb.GroupsLive.SeriesSpaces do
   @impl true
   def render(assigns) do
     ~H"""
-    <form id={@id} class="admin-stack" phx-submit="preview" phx-change="change" phx-target={@myself}>
+    <form id={@id} data-admin-editor data-editor-key={@key} class="admin-stack" phx-submit="preview" phx-change="change" phx-target={@myself}>
       <div :for={%{session: session} <- @details.dates} :if={upcoming?(session)} class="work-card admin-card">
         <SaladUI.Label.label class="service-toggle" for={"series-space-change-#{session.id}"}>
           <RitmicaWeb.WorkplaceControls.checkbox id={"series-space-change-#{session.id}"}
@@ -65,7 +65,11 @@ defmodule RitmicaWeb.GroupsLive.SeriesSpaces do
              a.data.kind,
              selected
            ) do
-      {:noreply, assign(socket, draft: draft, reviewed: reviewed, error: nil)}
+      socket = assign(socket, draft: draft, reviewed: reviewed, error: nil)
+
+      if Enum.any?(reviewed, & &1.error),
+        do: {:noreply, push_event(socket, "editor:invalid", %{id: a.id})},
+        else: {:noreply, socket}
     else
       false ->
         {:noreply,
@@ -82,8 +86,7 @@ defmodule RitmicaWeb.GroupsLive.SeriesSpaces do
   end
 
   def handle_event("apply", _, %{assigns: %{reviewed: [_ | _] = rows} = a} = socket) do
-    with {:ok, %{account_id: account}} when account == a.actor <-
-           Ritmica.Workplace.authenticate(a.work_token, "staff"),
+    with {:ok, _} <- RitmicaWeb.WorkplaceAuth.current(a.work_token, "staff", a.actor),
          true <- Enum.all?(rows, &is_nil(&1.error)),
          selections = Map.new(rows, &{&1.id, Map.take(&1, [:space_id, :updated_at])}),
          {:ok, _} <-
@@ -101,7 +104,10 @@ defmodule RitmicaWeb.GroupsLive.SeriesSpaces do
         {:group_dates_saved, a.revision, a.details.series.id, gettext("Пространства обновлены.")}
       )
 
-      {:noreply, assign(socket, draft: %{}, reviewed: nil, error: nil)}
+      {:noreply,
+       socket
+       |> assign(draft: %{}, reviewed: nil, error: nil)
+       |> push_event("editor:saved", %{id: a.id})}
     else
       {:error, reason} ->
         {:noreply, assign(socket, reviewed: nil, error: error_text(reason, a.data.branch))}

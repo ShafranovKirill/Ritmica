@@ -9,7 +9,7 @@ defmodule RitmicaWeb.PayrollLive do
   alias RitmicaWeb.{AdminFields, ReportWorkspace}
   alias RitmicaWeb.PayrollLive.Calculation
 
-  alias Ritmica.{Catalog, Payroll}
+  alias Ritmica.Payroll
 
   @impl true
   def mount(_, _, socket), do: {:ok, socket}
@@ -37,9 +37,9 @@ defmodule RitmicaWeb.PayrollLive do
     )
   end
 
-  defp load(actor, %{section: :payroll_rules, org: org} = context, _) do
-    case Payroll.rules(actor, org.id) do
-      {:ok, rules} -> {Map.put(context, :rules, rules), nil}
+  defp load(actor, %{section: :payroll_rules, org: org} = context, params) do
+    case Payroll.rule_page(actor, org.id, params) do
+      {:ok, page} -> {Map.merge(context, %{rules: page.rows, page: page}), nil}
       {:error, reason} -> {nil, message(reason)}
     end
   end
@@ -54,14 +54,26 @@ defmodule RitmicaWeb.PayrollLive do
     end
   end
 
-  defp content(actor, %{section: :payroll_history} = data, _) do
-    %{org: org, branch: branch} = data
-
-    with {:ok, start, stop} <- dates(data.filters),
-         {:ok, statements} <- Payroll.history(actor, org.id, branch.id, start, stop),
-         {:ok, performers} <- Catalog.list_performers(actor, org.id, include_dismissed: true) do
-      {:ok, %{statements: statements, names: Map.new(performers, &{&1.id, &1.name})}}
+  defp content(actor, %{section: :payroll_history} = data, params) do
+    with {:ok, start, stop} <- dates(data.filters) do
+      Payroll.history(
+        actor,
+        data.org.id,
+        data.branch.id,
+        start,
+        stop,
+        {params, id(params["revision"])}
+      )
     end
+  end
+
+  defp command("order", %{"sort" => sort}, socket, %{section: section})
+       when is_binary(sort) and section in [:payroll_rules, :payroll_history] do
+    data = socket.assigns.data
+    params = if section == :payroll_history, do: period_link(data), else: %{}
+    allowed = if section == :payroll_history, do: ~w(name amount), else: ~w(name date)
+    params = if sort in allowed, do: Map.put(params, "sort", sort), else: params
+    push_patch(socket, to: target(data, params))
   end
 
   defp command("filters", params, socket, %{section: section} = context)

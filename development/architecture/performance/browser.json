@@ -1,0 +1,50 @@
+{
+  "certificates-1440-dark.png": {
+    "before": "e8ae57d5240d0192b78bf24757dd47a1086c1cd8b1abcb3a1d1b100fc4e470f4",
+    "final": "e8ae57d5240d0192b78bf24757dd47a1086c1cd8b1abcb3a1d1b100fc4e470f4"
+  },
+  "certificates-1440-light.png": {
+    "before": "edd8fd69294897a44e4854a920383977861308e4627cdc6bb2fc05e63583a127",
+    "final": "edd8fd69294897a44e4854a920383977861308e4627cdc6bb2fc05e63583a127"
+  },
+  "certificates-390-dark.png": {
+    "before": "9339252950d5d4d1aa8aac64b6d136641e9427b21a288a6052a19dffc6fad4cf",
+    "final": "e277a1b2d7670bbbdb8dcea1189b09544580f8d22de67d5fc0b2590ea4210b0e"
+  },
+  "certificates-390-light.png": {
+    "before": "4d336a586513c1fd026b72b4d578011e5a86cc0ffb4e12b8bc937de1cd10c190",
+    "final": "4d336a586513c1fd026b72b4d578011e5a86cc0ffb4e12b8bc937de1cd10c190"
+  },
+  "clients-1440-dark.png": {
+    "before": "1a32dad96de1f6596365bf6250d75baa5f465962d59876dd8e5bb64458532d38",
+    "final": "1a32dad96de1f6596365bf6250d75baa5f465962d59876dd8e5bb64458532d38"
+  },
+  "clients-1440-light.png": {
+    "before": "448125c1befc8338172bd205584cbed211f68aece2d018c3690b8831054aa185",
+    "final": "448125c1befc8338172bd205584cbed211f68aece2d018c3690b8831054aa185"
+  },
+  "clients-390-dark.png": {
+    "before": "65382bf3dac0ff56264cf0736d7464807073ebb875d8b5ed2a92bba38e2176b2",
+    "final": "65382bf3dac0ff56264cf0736d7464807073ebb875d8b5ed2a92bba38e2176b2"
+  },
+  "clients-390-light.png": {
+    "before": "e73c6afdd4f559620e496bacd6fc9e58ea2dfdbc182a10e8c116e692ef114c94",
+    "final": "e73c6afdd4f559620e496bacd6fc9e58ea2dfdbc182a10e8c116e692ef114c94"
+  },
+  "passes-1440-dark.png": {
+    "before": "a4e9074c700b08fc06ef13ad1f2db45f4fd5e77f2b014380e9f8b366f0b9f8b5",
+    "final": "a4e9074c700b08fc06ef13ad1f2db45f4fd5e77f2b014380e9f8b366f0b9f8b5"
+  },
+  "passes-1440-light.png": {
+    "before": "cebea3136a599007fc22284aa375b5b6928be583e900fb4d76bd2bc4440f2908",
+    "final": "cebea3136a599007fc22284aa375b5b6928be583e900fb4d76bd2bc4440f2908"
+  },
+  "passes-390-dark.png": {
+    "before": "f901dfed98ef87b25eba29c833543afbbf3dc661e7161db0be6398074084b832",
+    "final": "f901dfed98ef87b25eba29c833543afbbf3dc661e7161db0be6398074084b832"
+  },
+  "passes-390-light.png": {
+    "before": "10182edd7945c6956166c9795f7f2638a5135b1785b5af8deb3e49d1e758473b",
+    "final": "0d997b3c7f398837a11220a4500260b2a47e1f5c97909b73c507c79fd5b3fd8e"
+  }
+}

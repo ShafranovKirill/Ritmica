@@ -16,6 +16,30 @@ defmodule Ritmica.Campaigns do
     end)
   end
 
+  def page(actor, org, requested) do
+    Access.run_in_block(actor, org, :manage, :crm, fn _ ->
+      query = from(c in Campaign, where: c.organization_id == ^org, order_by: [desc: c.id])
+      {:ok, Ritmica.ListPage.read(query, requested)}
+    end)
+  end
+
+  def summary(actor, org, id) when is_integer(id) do
+    Access.run_in_block(actor, org, :manage, :crm, fn _ ->
+      with {:ok, campaign} <- Access.found(Repo.get_by(Campaign, organization_id: org, id: id)) do
+        counts =
+          Repo.all(
+            from(r in Recipient,
+              where: r.organization_id == ^org and r.campaign_id == ^id,
+              group_by: r.status,
+              select: {r.status, count(r.id)}
+            )
+          )
+
+        {:ok, {campaign, Map.new(counts)}}
+      end
+    end)
+  end
+
   def preview(actor, org, segment_id, channel, body) when channel in [:sms, :push] do
     Access.run_in_block(actor, org, :manage, :crm, fn member ->
       with true <- CRM.valid_text?(body, 500),

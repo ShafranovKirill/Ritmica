@@ -62,7 +62,9 @@ defmodule RitmicaWeb.StaffPersonnelEditor do
 
         {:error, %Ecto.Changeset{} = cs} ->
           {:noreply,
-           assign(socket, errors: AdminFields.errors({:error, cs}), values: attrs, notice: nil)}
+           socket
+           |> assign(errors: AdminFields.errors({:error, cs}), values: attrs, notice: nil)
+           |> push_event("editor:invalid", %{id: a.id <> "-form"})}
 
         {:error, :stale_editor} ->
           {:noreply,
@@ -131,7 +133,7 @@ defmodule RitmicaWeb.StaffPersonnelEditor do
         <SaladUI.Button.button :if={!@editing && !@archived} type="button" class="work-button work-outline" phx-click="edit" phx-target={@myself}>{gettext("Изменить")}</SaladUI.Button.button>
       </header>
       <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
-      <form :if={@editing} phx-submit="save" phx-target={@myself} autocomplete="off" class="admin-stack">
+      <form id={@id <> "-form"} data-admin-editor :if={@editing} phx-submit="save" phx-target={@myself} autocomplete="off" class="admin-stack">
         <fieldset :for={{title, fields} <- groups()} class="staff-personnel-group">
           <legend>{title}</legend>
           <div class="staff-editor-fields">
@@ -143,7 +145,7 @@ defmodule RitmicaWeb.StaffPersonnelEditor do
         </fieldset>
         <div class="admin-actions">
           <SaladUI.Button.button type="submit" class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
-          <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="cancel" phx-target={@myself}>{gettext("Отмена")}</SaladUI.Button.button>
+          <SaladUI.Button.button type="button" class="work-button work-outline" data-editor-exit phx-click="cancel" phx-target={@myself}>{gettext("Отмена")}</SaladUI.Button.button>
         </div>
       </form>
       <div :if={!@editing} class="admin-stack">

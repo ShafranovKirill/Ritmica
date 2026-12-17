@@ -45,14 +45,27 @@ defmodule RitmicaWeb.GroupsLive do
     if map_size(params) == 0, do: base, else: base <> "?" <> URI.encode_query(params)
   end
 
-  def schedule_path(data, params \\ %{}), do: path(data.org.id, data.branch.id, params, data.kind)
+  def schedule_path(data, params \\ %{}),
+    do: path(data.org.id, data.branch.id, schedule_params(data, params), data.kind)
+
+  defp schedule_params(data, params) do
+    Map.merge(Map.get(data, :schedule_context, %{}), with_page(data, params))
+  end
+
+  defp with_page(%{schedule_page: %{page: n}, day: day}, %{"day" => day} = params)
+       when n > 1, do: Map.put_new(params, "schedule_page", n)
+
+  defp with_page(_, params), do: params
 
   def drawer_base(data, params) do
     schedule_path(
       data,
       Map.merge(
         %{"day" => data.day},
-        Map.take(params, ~w(series series_filter schedule source focus_session show_dates))
+        Map.take(
+          params,
+          ~w(series series_filter dates_sort dates_page schedule source focus_session show_dates)
+        )
       )
     )
   end
@@ -62,12 +75,20 @@ defmodule RitmicaWeb.GroupsLive do
   end
 
   defp series_section_path(data, id, params, section) do
-    extras = Map.take(params, ["replace_session", "series_filter"])
+    extras = Map.take(params, ~w(replace_session series_filter dates_sort dates_page))
     series_path(data, id, Map.put(extras, "series_section", section))
   end
 
   defp series_sections(data, series, editor) do
     [{"dates", gettext("Занятия")}] ++
+      if(Ritmica.Permissions.available?(data.org, :notes),
+        do: [{"notes", gettext("Заметки")}],
+        else: []
+      ) ++
+      if(Ritmica.Permissions.available?(data.org, :manage),
+        do: [{"history", gettext("История изменений")}],
+        else: []
+      ) ++
       if(can_schedule?(data.org, data.kind) && !series.details.protected?,
         do: [{"settings", gettext("Редактировать")}],
         else: []
@@ -334,21 +355,27 @@ defmodule RitmicaWeb.GroupsLive do
 
   @impl true
   def handle_params(params, _, socket) do
-    previous_branch =
-      case socket.assigns.data do
-        %{branch: %{id: branch}} -> branch
-        _ -> nil
+    scope = {socket.assigns.actor, params["org"], params["branch"]}
+
+    filters =
+      case params["filters"] do
+        proof when is_binary(proof) and byte_size(proof) < 1024 ->
+          case Phoenix.Token.decrypt(RitmicaWeb.Endpoint, "schedule filters", proof,
+                 max_age: 86400
+               ) do
+            {:ok, {^scope, values}} -> values
+            _ -> %{}
+          end
+
+        _ ->
+          %{}
       end
 
     socket =
       socket
       |> assign(
         params: params,
-        schedule_filters:
-          if(previous_branch && previous_branch != id(params["branch"]),
-            do: Map.drop(socket.assigns.schedule_filters, [:space_id, :trainer_id]),
-            else: socket.assigns.schedule_filters
-          ),
+        schedule_filters: filters,
         notice: socket.assigns.next_notice,
         next_notice: nil,
         revision: socket.assigns.revision + 1,
@@ -529,6 +556,25 @@ defmodule RitmicaWeb.GroupsLive do
     end
   end
 
+  defp command(
+         "weekly-order",
+         %{"sort" => sort},
+         %{assigns: %{data: %{page: :list} = data}} = socket
+       )
+       when sort in ["", "name", "date"] do
+    push_patch(socket,
+      to:
+        path(
+          data.org.id,
+          data.branch.id,
+          Map.merge(Map.take(socket.assigns.params, ["filters"]), %{
+            "day" => data.day,
+            "sort" => sort
+          })
+        )
+    )
+  end
+
   defp command("schedule-filter", params, %{assigns: %{data: %{page: :list}}} = socket) do
     customer =
       if is_binary(params["customer"]),
@@ -542,7 +588,21 @@ defmodule RitmicaWeb.GroupsLive do
       }
       |> Map.reject(fn {_, value} -> value in [nil, ""] end)
 
-    socket |> assign(schedule_filters: filters) |> refresh()
+    %{actor: actor, data: data, params: current} = socket.assigns
+    scope = {actor, current["org"], current["branch"]}
+    query = Map.take(current, ~w(day sort))
+
+    query =
+      if map_size(filters) == 0,
+        do: query,
+        else:
+          Map.put(
+            query,
+            "filters",
+            Phoenix.Token.encrypt(RitmicaWeb.Endpoint, "schedule filters", {scope, filters})
+          )
+
+    push_patch(socket, to: path(data.org.id, data.branch.id, query, data.kind), replace: true)
   end
 
   defp command("period", params, %{assigns: %{data: %{page: :list} = data}} = socket) do

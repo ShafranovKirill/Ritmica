@@ -89,6 +89,44 @@ defmodule Ritmica.CRM.AudienceFilters do
     {:ok, where(query, subquery(latest) == true)}
   end
 
+  def apply(query, member, "visit_state", state)
+      when state in ~w(never once repeat upcoming no_upcoming) do
+    bookings =
+      from(b in Journal.scoped_bookings(member), where: b.customer_id == parent_as(:audience).id)
+
+    now = DateTime.utc_now()
+
+    upcoming =
+      from(b in bookings,
+        where: b.starts_at > ^now and b.status == :confirmed and b.attendance != :arrived
+      )
+
+    visits = from(b in Reports.attended(bookings), select: count(b.id))
+
+    result =
+      case state do
+        "never" -> where(query, not exists(subquery(Reports.attended(bookings))))
+        "once" -> where(query, subquery(visits) == 1)
+        "repeat" -> where(query, subquery(visits) >= 2)
+        "upcoming" -> where(query, exists(subquery(upcoming)))
+        "no_upcoming" -> where(query, not exists(subquery(upcoming)))
+      end
+
+    {:ok, result}
+  end
+
+  def apply(query, member, "inactive_days", days) when is_integer(days) and days in 1..3650 do
+    cutoff = DateTime.add(DateTime.utc_now(), -days, :day)
+
+    last =
+      from(b in Reports.attended(Journal.scoped_bookings(member)),
+        where: b.customer_id == parent_as(:audience).id,
+        select: max(b.starts_at)
+      )
+
+    {:ok, where(query, subquery(last) <= ^cutoff)}
+  end
+
   def apply(_, _, _, _), do: {:error, :invalid_criteria}
 
   @doc false

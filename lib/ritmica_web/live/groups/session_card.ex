@@ -1,4 +1,7 @@
 defmodule RitmicaWeb.GroupsLive.SessionCard do
+  import RitmicaWeb.GroupsLive.SessionCard.ParticipantBooking
+  import RitmicaWeb.GroupsLive.SessionCard.RollCall
+  import RitmicaWeb.GroupsLive.SessionCard.ParticipantStatus
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
@@ -10,14 +13,20 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
 
   import RitmicaWeb.GroupsLive, only: [manager?: 1]
 
-  alias Ritmica.{Bookings, Notes, Permissions, ShiftCancellations, Workplace}
-  alias Ritmica.Scheduling.{AttendanceSheet, Calendar, Groups, Visit}
+  alias Ritmica.{Bookings, Permissions, ShiftCancellations, Workplace}
+  alias Ritmica.Scheduling.{Calendar, Groups}
   alias RitmicaWeb.{CustomerPicker, GroupsLive}
+
+  embed_templates("session_body.html")
+  embed_templates("session_actions.html")
 
   @journal_params RitmicaWeb.JournalPaths.filter_keys()
 
   @impl true
-  def mount(socket), do: {:ok, assign(socket, revision: nil, pending_notice: nil)}
+  def mount(socket),
+    do:
+      {:ok,
+       assign(RitmicaWeb.WorkplaceAuth.guard_events(socket), revision: nil, pending_notice: nil)}
 
   @impl true
   def update(assigns, socket) do
@@ -45,10 +54,9 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
           new_client: nil,
           new_client_initial: nil,
           new_client_errors: %{},
-          action: if(assigns.params["tab"] == "notes", do: "notes"),
+          action: nil,
           attendance_editor: nil,
           challenge: nil,
-          note: "",
           notice: notice,
           pending_notice: nil
         )
@@ -76,7 +84,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
       socket = command(event, params, socket)
 
       if socket.assigns.drawer_base &&
-           event in ~w(apply-schedule replace-trainer public-booking-mode participant-book participant-create-and-book attendance correct-attendance close-attendance participant-cancel session-note cancel-confirm) do
+           event in ~w(apply-schedule replace-trainer public-booking-mode participant-book participant-create-and-book attendance correct-attendance close-attendance participant-cancel cancel-confirm) do
         send(self(), :schedule_record_changed)
       end
 
@@ -109,17 +117,6 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
   end
 
   defp trainer_options(_), do: []
-
-  defp can_add_client?(data) do
-    %{details: details, org: org} = data
-
-    manager?(org) && Ritmica.Permissions.available?(org, :book) &&
-      is_nil(details.session.cancelled_at) && is_nil(details.session.attendance_closed_at) &&
-      !details.closing? && details.can_book? && details.remaining > 0
-  end
-
-  defp can_create_client?(data),
-    do: can_add_client?(data) && Permissions.available?(data.org, :create_customer)
 
   defp participant_unavailable(%{details: details, org: org, branch: branch, today: today}) do
     session = details.session
@@ -234,14 +231,13 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
 
     permitted? =
       case action do
-        "notes" -> Permissions.available?(a.data.org, :notes)
         "cancel" -> can_cancel_session?(a.data)
         _ -> false
       end
 
     if permitted? do
       open? = a.action == action || (a.action == nil && a.params["tab"] == action)
-      assign(socket, action: if(open?, do: "collapsed", else: action), note: "")
+      assign(socket, action: if(open?, do: "collapsed", else: action))
     else
       socket
     end
@@ -428,7 +424,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
           schedule_error: nil,
           notice: gettext("Расписание занятия обновлено.")
         )
-        |> push_event("group:editor-saved", %{id: a.id <> "-schedule-form"})
+        |> push_event("editor:saved", %{id: a.id <> "-schedule-form"})
 
       {:error, {:space, message}} ->
         assign(socket, schedule_preview: nil, schedule_error: message)
@@ -508,97 +504,12 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
     assign(socket, selected: selected)
   end
 
-  defp command(
-         "participant-book",
-         %{"key" => key},
-         %{
-           assigns: %{
-             data: %{page: :session} = data,
-             actor: actor,
-             selected: %{} = selected,
-             key: key
-           }
-         } = socket
-       ) do
-    if can_add_client?(data) do
-      result =
-        in_groups(data, actor, fn ->
-          Ritmica.Customers.with_selection(
-            actor,
-            data.org.id,
-            data.branch.id,
-            selected,
-            fn customer ->
-              Bookings.book(actor, data.org.id, key, customer, [participant_request(data)])
-            end
-          )
-        end)
+  defp command("participant-book" = event, params, socket),
+    do: __MODULE__.ParticipantBooking.book_selected(event, params, socket)
 
-      participant_booking_result(socket, result)
-    else
-      assign(socket, notice: seat_error(data))
-    end
-  end
-
-  defp command(
-         "attendance",
-         %{"booking" => raw, "revision" => revision, "state" => state},
-         socket
-       ) do
-    with %{status: :confirmed, payment_hold: false} = booking <- participant(socket, raw),
-         false <- socket.assigns.data.details.closing?,
-         rev when is_integer(rev) <- id(revision),
-         attendance when not is_nil(attendance) <-
-           %{"waiting" => :waiting, "acknowledged" => :acknowledged, "arrived" => :arrived}[state] do
-      %{data: data, actor: actor} = socket.assigns
-
-      result =
-        in_groups(data, actor, fn ->
-          Visit.mark_attendance(
-            actor,
-            data.org.id,
-            booking.id,
-            rev,
-            "class:#{actor}:#{booking.id}:#{rev}:#{state}",
-            attendance
-          )
-        end)
-
-      attendance_feedback(socket, result, gettext("Отметка сохранена."))
-    else
-      _ -> assign(socket, notice: gettext("Отметка недоступна. Откройте визит для просмотра."))
-    end
-  end
-
-  defp command("close-attendance", _, %{assigns: %{data: data, actor: actor}} = socket) do
-    attendance_feedback(
-      socket,
-      AttendanceSheet.close(actor, data.org.id, data.details.session.id),
-      gettext("Ведомость закрыта.")
-    )
-  end
-
-  defp command(
-         "correct-attendance",
-         %{"booking" => booking, "revision" => revision, "attendance" => raw, "reason" => reason},
-         %{assigns: %{data: data, actor: actor}} = socket
-       ) do
-    attendance = %{"waiting" => :waiting, "arrived" => :arrived}[raw]
-
-    attendance_feedback(
-      socket,
-      AttendanceSheet.correct(
-        actor,
-        data.org.id,
-        data.details.session.id,
-        id(booking),
-        id(revision),
-        attendance,
-        reason
-      ),
-      gettext("Отметка явки исправлена.")
-    )
-  end
+  defp command(event, params, socket)
+       when event in ~w(attendance close-attendance correct-attendance),
+       do: __MODULE__.RollCall.record(event, params, socket)
 
   defp command("participant-cancel", %{"id" => raw, "revision" => revision}, socket) do
     with %{status: :confirmed, payment_hold: false} = booking <- participant(socket, raw),
@@ -622,34 +533,6 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
       feedback(socket, result, gettext("Участие отменено."))
     else
       _ -> assign(socket, notice: gettext("Отмена недоступна. Откройте визит для просмотра."))
-    end
-  end
-
-  defp command("session-note-change", %{"body" => body}, socket)
-       when is_binary(body) and byte_size(body) <= 20_000,
-       do: assign(socket, note: body)
-
-  defp command(
-         "session-note",
-         %{"body" => body, "key" => key},
-         %{assigns: %{data: %{page: :session} = data, actor: actor, key: key}} = socket
-       )
-       when is_binary(body) do
-    result =
-      in_groups(data, actor, fn ->
-        Notes.create_session_note(actor, data.org.id, data.details.session.id, body, key)
-      end)
-
-    socket = feedback(socket, result, gettext("Заметка сохранена."))
-
-    case result do
-      {:ok, _} ->
-        socket
-        |> assign(note: "", key: Workplace.random_token())
-        |> push_event("group:editor-saved", %{id: "group-session-note"})
-
-      _ ->
-        assign(socket, note: body)
     end
   end
 
@@ -828,77 +711,13 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
         gettext("Состав изменился. Проверьте новый расчёт и запросите новый код.")
       )
 
-  defp participant(%{assigns: %{data: %{page: :session, details: details}}}, raw) do
-    Enum.find_value(details.participants, fn row ->
-      if row.booking.id == id(raw), do: row.booking
-    end)
-  end
-
-  defp participant(_, _), do: nil
-
-  defp participant_request(data),
-    do: %{branch_id: data.branch.id, session_id: data.details.session.id}
-
-  defp participant_booking_result(socket, result) do
-    kind = socket.assigns.data.kind
-    socket = refresh(socket)
-
-    case result do
-      {:ok, _} ->
-        assign(socket,
-          selected: nil,
-          search: "",
-          matches: nil,
-          search_error: nil,
-          new_client: nil,
-          new_client_initial: nil,
-          new_client_errors: %{},
-          key: Workplace.random_token(),
-          notice:
-            if(kind == :personal,
-              do: gettext("Клиент записан."),
-              else: gettext("Участник записан.")
-            )
-        )
-
-      {:error, {:unavailable, _}} ->
-        assign(socket, notice: seat_error(socket.assigns.data))
-
-      {:error, :unavailable} ->
-        assign(socket, notice: seat_error(socket.assigns.data))
-
-      {:error, :pass_required} ->
-        assign(socket, notice: gettext("Для записи на это занятие нужен действующий абонемент."))
-
-      {:error, reason} ->
-        assign(socket, notice: message(reason))
-    end
-  end
-
-  defp attendance_feedback(socket, {:ok, _} = result, text),
-    do: socket |> assign(attendance_editor: nil) |> feedback(result, text)
-
-  defp attendance_feedback(socket, result, text), do: feedback(socket, result, text)
-
-  defp feedback(socket, {:ok, _}, text), do: assign(refresh(socket), notice: text)
-  defp feedback(socket, {:error, reason}, _), do: assign(refresh(socket), notice: message(reason))
-
-  defp seat_error(%{kind: :personal, details: %{remaining: count}}) when count <= 0,
-    do: gettext("Это время уже занято.")
-
-  defp seat_error(%{kind: :personal}),
-    do: gettext("Не удалось записать клиента. Проверьте расписание.")
-
-  defp seat_error(%{details: %{remaining: count}}) when count <= 0,
-    do: gettext("Мест нет. Состав обновлён.")
-
-  defp seat_error(_), do: gettext("Не удалось записать участника. Проверьте расписание и состав.")
-
   defp participant_path(data, params, id, base) when is_binary(base) do
     RitmicaWeb.ScheduleDrawer.path(base, :visit, id, %{
       "parent_kind" => to_string(data.kind),
       "parent_session" => data.details.session.id,
-      "parent_focus" => params["record_focus"]
+      "parent_focus" => params["record_focus"],
+      "people_page" => params["people_page"],
+      "people_sort" => params["people_sort"]
     })
   end
 
@@ -909,7 +728,6 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
         "from_group",
         if(params["from"] in ["journal", "day-overview"], do: params["from"], else: "1")
       )
-      |> Map.put("tab", "notes")
       |> then(fn ctx ->
         if data.kind == :personal,
           do:
@@ -945,69 +763,4 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
       Map.merge(context, extra)
     )
   end
-
-  defp status(%{payment_hold: true, status: :confirmed}), do: :payment_hold
-  defp status(%{status: :confirmed, attendance: attendance}), do: attendance
-  defp status(%{status: other}), do: other
-
-  def attendance_label(booking, session), do: label(attendance_status(booking, session))
-
-  defp attendance_status(
-         %{status: :completed, attendance: attendance, attendance_changed_at: changed},
-         %{attendance_closed_at: closed}
-       )
-       when not is_nil(closed) and not is_nil(changed) do
-    case {DateTime.compare(changed, closed), attendance} do
-      {:lt, _} -> :arrived
-      {_, :waiting} -> :attendance_unconfirmed
-      _ -> attendance
-    end
-  end
-
-  defp attendance_status(%{status: :completed}, _session), do: :arrived
-  defp attendance_status(booking, _session), do: status(booking)
-
-  defp label(:waiting), do: gettext("Ожидается")
-  defp label(:acknowledged), do: gettext("Подтвердил")
-  defp label(:arrived), do: gettext("Пришёл")
-  defp label(:completed), do: gettext("Завершён")
-  defp label(:cancelled), do: gettext("Отменён")
-  defp label(:no_show), do: gettext("Неявка")
-  defp label(:attendance_unconfirmed), do: gettext("Явка не подтверждена")
-  defp label(:payment_hold), do: gettext("Ожидает оплаты")
-  defp label(:rescheduled), do: gettext("Перенесён")
-
-  defp payment_label(nil, _attendance), do: nil
-
-  defp payment_label(%{state: :pending, methods: []}, :payment_hold), do: nil
-
-  defp payment_label(%{state: :pending, methods: methods}, :payment_hold),
-    do: Enum.map_join(methods, " · ", &payment_method/1)
-
-  defp payment_label(%{state: state, methods: methods}, _attendance) do
-    [payment_state(state) | Enum.map(methods, &payment_method/1)]
-    |> Enum.reject(&is_nil/1)
-    |> Enum.join(" · ")
-  end
-
-  defp payment_state(nil), do: nil
-  defp payment_state(:free), do: gettext("Бесплатно")
-  defp payment_state(:paid), do: gettext("Оплачено")
-  defp payment_state(:partial), do: gettext("Оплачено частично")
-  defp payment_state(:pending), do: gettext("Ожидает оплаты")
-  defp payment_state(:review), do: gettext("Оплата требует проверки")
-  defp payment_state(:unpaid), do: gettext("Не оплачено")
-  defp payment_state(:refunded), do: gettext("Деньги возвращены")
-  defp payment_state(:refund_partial), do: gettext("Частичный возврат")
-
-  defp payment_method(:cash), do: gettext("Наличными")
-  defp payment_method(:link), do: gettext("По ссылке")
-  defp payment_method(:reserve), do: gettext("Онлайн")
-  defp payment_method(:pass), do: gettext("Абонемент")
-  defp payment_method(:certificate), do: gettext("Сертификат")
-
-  defp refund_label("succeeded"), do: gettext("Возврат выполнен")
-  defp refund_label("pending"), do: gettext("Возврат в обработке")
-  defp refund_label("failed"), do: gettext("Возврат требует проверки")
-  defp refund_label(_), do: gettext("Возврат ожидает проверки")
 end

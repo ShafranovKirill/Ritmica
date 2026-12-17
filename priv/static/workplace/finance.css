@@ -12,7 +12,7 @@
 .finance-table { width: 100%; border-collapse: collapse; text-align: start; white-space: nowrap; }
 .finance-table th, .finance-table td { padding: .75rem .9rem; border-bottom: 1px solid var(--border); text-align: start; }
 .finance-table th { font-weight: 600; color: var(--muted); }
-.finance-table .finance-number { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
 .finance-sheet { width: min(100vw, 34rem); }
 .finance-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .85rem; margin: 0; }
 .finance-summary div { padding: .75rem; border: 1px solid var(--border); border-radius: .65rem; }
@@ -28,3 +28,35 @@
 
 .finance-issue-grid { display:grid; gap:1.5rem; }
 @media (min-width: 760px) { .finance-issue-grid { grid-template-columns:minmax(0, 3fr) minmax(0, 2fr); align-items:start; } }
+
+.studio-create-dialog.loyalty-editor {
+  width: min(100%, 39rem);
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0 0 0 auto;
+  border: 0;
+  border-radius: 0;
+}
+.loyalty-editor .studio-create-dialog-body { flex: 1; padding: 0; scroll-padding-bottom: 5rem; }
+.loyalty-editor form.admin-stack {
+  display: flex; flex-direction: column; min-height: 100%; gap: .85rem; padding: 1rem 1rem 0;
+}
+.loyalty-editor .admin-card { padding: 1rem; gap: .9rem; box-shadow: none; }
+.loyalty-editor .admin-card h3 { margin: 0; }
+.loyalty-fields { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .9rem; }
+.loyalty-editor .loyalty-setting {
+  display: flex; align-items: center; justify-content: space-between;
+  width: 100%; gap: 1rem; margin: 0; font-size: .95rem; font-weight: 500;
+}
+.loyalty-editor .loyalty-setting + .loyalty-setting { border-top: 1px solid var(--border); padding-top: .85rem; }
+.loyalty-setting small { display: block; margin-top: .25rem; color: var(--muted); font-size: .86rem; line-height: 1.4; font-weight: 400; }
+.loyalty-editor .service-toggle input[role="switch"]:checked { background: var(--ink); }
+.loyalty-editor .service-toggle input[role="switch"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.loyalty-editor .form-save-bar {
+  position: sticky; bottom: 0; z-index: 2; padding: .8rem 1rem max(.8rem, env(safe-area-inset-bottom));
+  margin: auto -1rem 0; border-top: 1px solid var(--border); background: var(--surface);
+}
+@media (max-width: 480px) {
+  .loyalty-fields { grid-template-columns: minmax(0,1fr); }
+  .loyalty-editor .form-save-bar .work-button { width: 100%; }
+}

@@ -1490,10 +1490,10 @@ defmodule Ritmica.JournalLiveTest do
     assert Repo.aggregate(Ritmica.Scheduling.Booking, :count) == 3
 
     assert view |> element("#visit-sheet a", "Заметки") |> render_click() =~
-             "Внутренних заметок пока нет"
+             "Заметок пока нет"
 
     assert view
-           |> form("#visit-notes-#{id}-form", entry: %{body: "Заметка смены"})
+           |> form("#visit-notes-#{id}-form", body: "Заметка смены")
            |> render_submit() =~
              "Заметка смены"
 

@@ -3,6 +3,7 @@ defmodule RitmicaWeb.OperationsLive.AuditCatalog do
   use Gettext, backend: Ritmica.Gettext
   import RitmicaWeb.OperationsLive.RegistryFilters, only: [time: 2]
 
+  def author(%{initiator: "system"}), do: gettext("Система")
   def author(%{actor: name}) when is_binary(name), do: name
   def author(entry), do: initiator(entry.initiator)
 
@@ -24,6 +25,32 @@ defmodule RitmicaWeb.OperationsLive.AuditCatalog do
   def object_label(%{action: "xlsx.import_started"}), do: gettext("Импорт Excel")
   def object_label(%{action: "xlsx.export_prepared"}), do: gettext("Экспорт Excel")
   def object_label(entry), do: subject_label(entry.subject_type)
+
+  def transitions(entry, data) do
+    entry.changes
+    |> Enum.flat_map(fn {field, change} ->
+      label = field_label(field)
+
+      cond do
+        is_nil(label) ->
+          []
+
+        Map.has_key?(change, "after") ->
+          before =
+            if entry.operation == "update" && !is_nil(change["before"]),
+              do: change_value(entry, field, change["before"], data)
+
+          [{label, before, change_value(entry, field, change["after"], data)}]
+
+        entry.operation == "update" ->
+          [{label, nil, gettext("Изменено")}]
+
+        true ->
+          []
+      end
+    end)
+    |> Enum.sort()
+  end
 
   def applied(%{operation: "delete"}, _), do: []
 
@@ -71,7 +98,7 @@ defmodule RitmicaWeb.OperationsLive.AuditCatalog do
 
   defp change_value(_, field, value, _zone)
        when field in ["price_minor", "amount_minor", "available_minor"] and is_integer(value),
-       do: :erlang.float_to_binary(value / 100, decimals: 2)
+       do: RitmicaWeb.Values.decimal(value)
 
   defp change_value(_, "favorites", values, data) when is_list(values) do
     labels =
@@ -108,6 +135,8 @@ defmodule RitmicaWeb.OperationsLive.AuditCatalog do
 
   defp change_value(_entry, _field, value, _zone), do: audit_value(value)
 
+  defp field_label("cancelled_at"), do: gettext("Отмена занятия")
+  defp field_label("attendance_closed_at"), do: gettext("Посещение закрыто")
   defp field_label("name"), do: gettext("Название")
   defp field_label("favorites"), do: gettext("Избранное")
   defp field_label("enabled"), do: gettext("Включено")
@@ -143,10 +172,7 @@ defmodule RitmicaWeb.OperationsLive.AuditCatalog do
   defp field_label("percent"), do: gettext("Процент")
   defp field_label("granted"), do: gettext("Доступ")
   defp field_label("priority"), do: gettext("Приоритет")
-  defp field_label("phone"), do: gettext("Телефон")
-  defp field_label("email"), do: gettext("Почта")
   defp field_label("role"), do: gettext("Роль")
-  defp field_label("comment"), do: gettext("Комментарий")
   defp field_label("address"), do: gettext("Адрес")
   defp field_label("tags"), do: gettext("Метки")
   defp field_label("buffer_before_minutes"), do: gettext("Перерыв до, мин")
@@ -158,8 +184,6 @@ defmodule RitmicaWeb.OperationsLive.AuditCatalog do
   defp field_label("occupancy_id"), do: gettext("Занятость исполнителя")
   defp field_label("booking_id"), do: gettext("Визит")
   defp field_label("account_id"), do: gettext("Учётная запись")
-  defp field_label("body"), do: gettext("Текст")
-  defp field_label("password_hash"), do: gettext("Пароль")
   defp field_label(_), do: nil
 
   def subject_label("payment_store"), do: gettext("Реквизиты оплаты")

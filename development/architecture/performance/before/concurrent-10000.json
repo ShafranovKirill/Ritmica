@@ -1,0 +1,216 @@
+{
+  "actions": {
+    "same": {
+      "time": [
+        16.112,
+        17.107
+      ],
+      "pool": [
+        0.0248,
+        0.0357
+      ],
+      "wait": [
+        12.803,
+        13.658
+      ],
+      "rows": [
+        8.0,
+        8.0
+      ],
+      "profiles": [
+        {
+          "profile": {
+            "read/bookings": 1,
+            "read/customers": 1,
+            "scope/organization_routes": 1,
+            "read/other": 2,
+            "read/pass_entries": 1,
+            "read/visit_passes": 1,
+            "scope/memberships": 1,
+            "scope/organizations": 1,
+            "scope/workplace_sessions": 1,
+            "tx/other": 2
+          },
+          "n": 30
+        }
+      ],
+      "sql": [
+        12.0,
+        12.0
+      ],
+      "db": [
+        15.5091,
+        16.2728
+      ],
+      "locks": [
+        1.0,
+        1.0
+      ]
+    },
+    "remote": {
+      "time": [
+        2.409,
+        3.098
+      ],
+      "pool": [
+        0.0241,
+        0.0439
+      ],
+      "wait": [
+        0.0,
+        0.0
+      ],
+      "rows": [
+        8.0,
+        8.0
+      ],
+      "profiles": [
+        {
+          "profile": {
+            "read/bookings": 1,
+            "read/customers": 1,
+            "scope/organization_routes": 1,
+            "read/other": 2,
+            "read/pass_entries": 1,
+            "read/visit_passes": 1,
+            "scope/memberships": 1,
+            "scope/organizations": 1,
+            "scope/workplace_sessions": 1,
+            "tx/other": 2
+          },
+          "n": 30
+        }
+      ],
+      "sql": [
+        12.0,
+        12.0
+      ],
+      "db": [
+        1.9495,
+        2.4964
+      ],
+      "locks": [
+        1.0,
+        1.0
+      ]
+    },
+    "debit": {
+      "time": [
+        9.713,
+        12.216
+      ],
+      "pool": [
+        0.0,
+        0.0
+      ],
+      "wait": [
+        0.0,
+        0.0
+      ],
+      "rows": [
+        31.0,
+        31.0
+      ],
+      "profiles": [
+        {
+          "profile": {
+            "write/oban_jobs": 1,
+            "read/offerings": 2,
+            "write/visit_passes": 1,
+            "read/customers": 3,
+            "read/bookings": 1,
+            "scope/organization_routes": 1,
+            "read/journal_windows": 2,
+            "write/booking_commands": 2,
+            "write/performer_occupancies": 1,
+            "write/pass_visits": 1,
+            "write/bookings": 1,
+            "scope/organizations": 2,
+            "read/branch_space_services": 1,
+            "read/class_sessions": 2,
+            "read/booking_reservations": 1,
+            "write/pass_entries": 1,
+            "read/visit_passes": 1,
+            "scope/branches": 2,
+            "read/performers": 1,
+            "read/branch_space_closures": 1,
+            "read/performer_occupancies": 1,
+            "write/availability_days": 1,
+            "read/services": 2,
+            "read/notification_rules": 1,
+            "read/schedule_rules": 1,
+            "read/other": 5,
+            "read/service_branches": 1,
+            "read/booking_attributions": 1,
+            "scope/workplace_sessions": 2,
+            "write/booking_events": 1,
+            "read/availability_days": 1,
+            "read/branch_spaces": 3,
+            "scope/memberships": 1
+          },
+          "n": 94
+        }
+      ],
+      "sql": [
+        49.0,
+        49.0
+      ],
+      "db": [
+        6.9722,
+        8.4551
+      ],
+      "locks": [
+        6.0,
+        6.0
+      ]
+    },
+    "another": {
+      "time": [
+        15.961,
+        16.987
+      ],
+      "pool": [
+        0.0251,
+        0.0373
+      ],
+      "wait": [
+        12.977,
+        13.234
+      ],
+      "rows": [
+        8.0,
+        8.0
+      ],
+      "profiles": [
+        {
+          "profile": {
+            "read/bookings": 1,
+            "read/customers": 1,
+            "scope/organization_routes": 1,
+            "read/other": 2,
+            "read/pass_entries": 1,
+            "read/visit_passes": 1,
+            "scope/memberships": 1,
+            "scope/organizations": 1,
+            "scope/workplace_sessions": 1,
+            "tx/other": 2
+          },
+          "n": 30
+        }
+      ],
+      "sql": [
+        12.0,
+        12.0
+      ],
+      "db": [
+        15.4718,
+        16.3777
+      ],
+      "locks": [
+        1.0,
+        1.0
+      ]
+    }
+  },
+  "fixture_ms": 3053.277
+}

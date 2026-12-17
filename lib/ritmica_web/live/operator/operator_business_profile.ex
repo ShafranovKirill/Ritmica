@@ -58,8 +58,7 @@ defmodule RitmicaWeb.OperatorBusinessProfile do
 
   def handle_event("save", params, %{assigns: a} = socket) do
     result =
-      with {:ok, %{account_id: actor}} when actor == a.actor <-
-             Ritmica.Workplace.authenticate(a.token, "operator") do
+      with {:ok, _} <- RitmicaWeb.WorkplaceAuth.current(a.token, "operator", a.actor) do
         save(socket, Map.put(params, "previous_zone", a.original_zone))
       end
 

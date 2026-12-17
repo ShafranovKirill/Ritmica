@@ -2,9 +2,12 @@ defmodule RitmicaWeb.VisitComment do
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
-  import RitmicaWeb.WorkplaceScope, only: [authenticated?: 1, id_param: 1]
+  import RitmicaWeb.WorkplaceScope, only: [id_param: 1]
   alias Ritmica.Workplace
   alias Ritmica.Scheduling.Visit
+
+  @impl true
+  def mount(socket), do: {:ok, RitmicaWeb.WorkplaceAuth.guard_events(socket)}
 
   @impl true
   def update(assigns, socket) do
@@ -50,13 +53,9 @@ defmodule RitmicaWeb.VisitComment do
   defp refresh(socket) do
     %{actor: actor, organization: org, visit: visit} = socket.assigns
 
-    if authenticated?(socket) do
-      case Visit.get(actor, org.id, visit.id) do
-        {:ok, current} -> assign(socket, visit: current)
-        _ -> denied(socket)
-      end
-    else
-      denied(socket)
+    case Visit.get(actor, org.id, visit.id) do
+      {:ok, current} -> assign(socket, visit: current)
+      _ -> denied(socket)
     end
   end
 
@@ -67,7 +66,7 @@ defmodule RitmicaWeb.VisitComment do
 
   @impl true
   def handle_event("validate-comment", %{"comment" => comment}, socket) when is_binary(comment) do
-    if authenticated?(socket) && socket.assigns.visit do
+    if socket.assigns.visit do
       {:noreply, assign(socket, draft: comment, field_error: comment_error(comment))}
     else
       {:noreply, refresh(socket)}
@@ -75,8 +74,7 @@ defmodule RitmicaWeb.VisitComment do
   end
 
   def handle_event("save-comment", params, socket) do
-    with true <- authenticated?(socket),
-         %{visit: %{id: id}, organization: %{id: org}, actor: actor} <- socket.assigns,
+    with %{visit: %{id: id}, organization: %{id: org}, actor: actor} <- socket.assigns,
          %{"revision" => expected, "key" => key, "comment" => comment} <- params,
          true <- is_binary(comment) && is_binary(key),
          {:ok, revision} <- id_param(expected) do
@@ -87,17 +85,19 @@ defmodule RitmicaWeb.VisitComment do
   end
 
   def handle_event("undo-comment", %{"token" => token}, socket) do
-    case {authenticated?(socket), socket.assigns[:undo_comment], socket.assigns.visit} do
-      {true,
-       %{
-         token: ^token,
-         actor: actor,
-         org: org,
-         id: id,
-         comment: previous,
-         revision: revision,
-         expires_at: expires_at
-       }, %{id: id, revision: revision}}
+    case {socket.assigns[:undo_comment], socket.assigns.visit} do
+      {
+        %{
+          token: ^token,
+          actor: actor,
+          org: org,
+          id: id,
+          comment: previous,
+          revision: revision,
+          expires_at: expires_at
+        },
+        %{id: id, revision: revision}
+      }
       when actor == socket.assigns.actor and org == socket.assigns.organization.id ->
         if DateTime.compare(DateTime.utc_now(), expires_at) == :lt,
           do: undo_comment(socket, id, revision, previous),

@@ -17,7 +17,7 @@
     <tbody>
       <tr :for={row <- @rows} id={"team-#{row.kind}-#{row.id}"}>
         <th scope="row">
-          <.link :if={row.kind != :invite} id={"open-#{row.kind}-#{row.id}"} navigate={profile_path(@data,row,@params)} class="staff-person-label team-open">
+          <.link :if={row.kind != :invite} id={"open-#{row.kind}-#{row.id}"} patch={StudioLive.dialog_path(@data,@params,"staff_info","#{row.kind}-#{row.id}")} aria-haspopup="dialog" class="staff-person-label team-open">
             <RitmicaWeb.StaffAvatar.avatar name={row.name} photo={row.photo} size={:medium}/>
             <span>{row.name}<small :if={row.dismissed?}>{gettext("Уволен")}</small></span>
           </.link>
@@ -71,3 +71,25 @@
       <.live_component module={StudioLive.StaffEditor} id={"staff-create-#{@context.scope}"} form_id="editor-performer-new" context={@context} data={@data} person={nil} member={nil} name="" pending={nil} />
   </RitmicaWeb.AdminFields.create_dialog>
 </section>
+
+<%= if @params["staff_info"] do %>
+  <%= if item = Enum.find(@rows,&(&1.kind != :invite && "#{&1.kind}-#{&1.id}" == @params["staff_info"])) do %>
+    <% info = StudioLive.dialog_path(@data,@params,"staff_info",@params["staff_info"]) %>
+    <RitmicaWeb.EntityDrawer.drawer id="staff-info" trigger={"open-#{item.kind}-#{item.id}"} title={item.name}
+      caption={gettext("Сотрудник")} close={StudioLive.dialog_path(@data,@params)} actor={@context.actor}
+      token={@context.token} org={@data.org} zone={@data.branch && @data.branch.time_zone}
+      target={if item.kind == :performer && @data.org.role == :owner, do: {:performer,item.id}}
+      tab={@params["tab"]} path={fn tab -> info <> "&tab=" <> tab end}>
+      <:summary><p>{item.position || item.role_label}</p></:summary>
+      <:actions>
+        <.link id="staff-profile-link" navigate={profile_path(@data,item,@params)} class="work-button work-outline">{gettext("Открыть профиль")}</.link>
+        <.link :if={!item.dismissed? && @data.org.role == :owner} navigate={profile_path(@data,item,@params,%{"action" => "edit"})} class="work-button work-outline">{gettext("Редактировать")}</.link>
+      </:actions>
+      <dl class="entity-facts">
+        <div><dt>{gettext("Роль в кабинете")}</dt><dd>{item.role_label}</dd></div>
+        <div><dt>{gettext("Филиалы")}</dt><dd>{Enum.map_join(item.branch_labels,", ",&elem(&1,1))}</dd></div>
+        <div :if={item.dismissed?}><dt>{gettext("Статус")}</dt><dd>{gettext("Уволен")}</dd></div>
+      </dl>
+    </RitmicaWeb.EntityDrawer.drawer>
+  <% end %>
+<% end %>

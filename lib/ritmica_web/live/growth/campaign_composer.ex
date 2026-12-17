@@ -5,7 +5,7 @@ defmodule RitmicaWeb.GrowthLive.CampaignComposer do
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1, options: 1]
   import RitmicaWeb.GrowthLive.Fields, only: [label: 2, message: 1]
-  alias Ritmica.{Campaigns, Workplace}
+  alias Ritmica.{Campaigns}
 
   @channels [{"SMS", "sms"}, {"Push", "push"}]
 
@@ -55,12 +55,12 @@ defmodule RitmicaWeb.GrowthLive.CampaignComposer do
 
   @impl true
   def handle_event(event, params, %{assigns: %{actor: actor, work_token: token}} = socket) do
-    case Workplace.authenticate(token, "staff") do
-      {:ok, %{account_id: ^actor}} ->
+    case RitmicaWeb.WorkplaceAuth.current(token, "staff", actor) do
+      {:ok, _} ->
         {:noreply, edit(event, Map.filter(params, fn {_, value} -> is_binary(value) end), socket)}
 
       _ ->
-        {:noreply, redirect(socket, to: "/admin/sign-in")}
+        {:noreply, RitmicaWeb.WorkplaceAuth.expired(socket)}
     end
   end
 

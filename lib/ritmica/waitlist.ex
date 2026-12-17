@@ -101,33 +101,52 @@ defmodule Ritmica.Waitlist do
   end
 
   def overview(actor, org, branch, day \\ nil) do
+    with_overview(actor, org, branch, fn query ->
+      {:ok, query |> for_day(day) |> order_by([e], e.id) |> Repo.all()}
+    end)
+  end
+
+  def overview_page(actor, org, branch, sort, page, selected_id) do
+    with_overview(actor, org, branch, fn query ->
+      ordered =
+        case sort do
+          "customer" -> order_by(query, [e, c], [fragment("lower(?)", c.name), e.id])
+          "service" -> order_by(query, [e, _, s], [fragment("lower(?)", s.name), e.id])
+          "date" -> order_by(query, [e], [e.from_date, e.id])
+          _ -> order_by(query, [e], e.id)
+        end
+
+      result = Ritmica.ListPage.read(ordered, page)
+      selected = if selected_id, do: Repo.one(where(query, [e], e.id == ^selected_id))
+      {:ok, Map.put(result, :selected, selected)}
+    end)
+  end
+
+  defp with_overview(actor, org, branch, fun) do
     manage(actor, org, fn member ->
       with {:ok, _} <- Access.branch(member, branch) do
-        {:ok,
-         Repo.all(
-           from(e in Entry,
-             join: c in Customer,
-             on: c.id == e.customer_id and c.organization_id == e.organization_id,
-             join: s in Service,
-             on: s.id == e.service_id and s.organization_id == e.organization_id,
-             left_join: p in Performer,
-             on: p.id == e.performer_id and p.organization_id == e.organization_id,
-             where: e.organization_id == ^org and e.branch_id == ^branch and is_nil(e.closed_at),
-             order_by: e.id,
-             select: %{
-               id: e.id,
-               customer: c.name,
-               customer_id: c.id,
-               service: s.name,
-               performer: p.name,
-               service_id: e.service_id,
-               performer_id: e.performer_id,
-               from_date: e.from_date,
-               to_date: e.to_date
-             }
-           )
-           |> for_day(day)
-         )}
+        fun.(
+          from(e in Entry,
+            join: c in Customer,
+            on: c.id == e.customer_id and c.organization_id == e.organization_id,
+            join: s in Service,
+            on: s.id == e.service_id and s.organization_id == e.organization_id,
+            left_join: p in Performer,
+            on: p.id == e.performer_id and p.organization_id == e.organization_id,
+            where: e.organization_id == ^org and e.branch_id == ^branch and is_nil(e.closed_at),
+            select: %{
+              id: e.id,
+              customer: c.name,
+              customer_id: c.id,
+              service: s.name,
+              performer: p.name,
+              service_id: e.service_id,
+              performer_id: e.performer_id,
+              from_date: e.from_date,
+              to_date: e.to_date
+            }
+          )
+        )
       end
     end)
   end
@@ -262,6 +281,12 @@ defmodule Ritmica.Waitlist do
             {:before, id}, q -> where(q, [i], i.id < ^id)
             {:id, id}, q -> where(q, [i], i.id == ^id)
           end)
+
+        query =
+          case filters[:entry_ids] do
+            nil -> query
+            ids -> query |> where([i], i.entry_id in ^ids) |> distinct([i], i.entry_id)
+          end
 
         {:ok, Repo.all(query)}
       else

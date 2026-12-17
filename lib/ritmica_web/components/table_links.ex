@@ -17,12 +17,14 @@ defmodule RitmicaWeb.TableLinks do
   attr(:params, :map, default: %{})
 
   def entity(assigns) do
-    working = working?(assigns.org, assigns.branch)
+    kind = if assigns.kind == :staff, do: :performer, else: assigns.kind
+    target = if kind == :branch, do: assigns.branch, else: assigns.id
+    url = link(assigns.org, assigns.branch, kind, target, assigns.params)
 
     assigns =
       assign(assigns,
-        path: if(working, do: path(assigns)),
-        staff?: working and assigns.kind == :staff and is_integer(assigns.id)
+        path: url,
+        staff?: kind == :performer and is_binary(url)
       )
 
     ~H"""
@@ -36,29 +38,98 @@ defmodule RitmicaWeb.TableLinks do
     """
   end
 
-  defp path(%{kind: :branch, org: org, branch: branch}) when is_integer(branch),
-    do: if(journal?(org, branch), do: JournalPaths.journal_path(org.id, branch, %{}))
+  # Capabilities describe presentation only. The scoped loaders decide which are available.
+  def types do
+    %{
+      customer: {"Клиент", ~w(visits notes products contacts loyalty), [:edit]},
+      booking: {"Визит", ~w(details notes history), [:edit, :comment, :payment]},
+      session: {"Занятие", ~w(details notes history), [:edit, :attendance, :cancel]},
+      series:
+        {"Расписание", ~w(dates notes history settings spaces add replace),
+         [:edit, :add, :replace]},
+      service: {"Услуга", ~w(info notes), [:edit, :copy]},
+      branch: {"Филиал", ~w(info notes), [:edit]},
+      performer:
+        {"Сотрудник", ~w(info notes personnel visits services schedule), [:edit, :dismiss]},
+      pass: {"Абонемент", ~w(info notes history), []},
+      certificate: {"Сертификат", ~w(info notes history), []}
+    }
+  end
 
-  defp path(%{id: id}) when not is_integer(id), do: nil
+  def tab(type, requested) do
+    {_, tabs, _} = Map.fetch!(types(), type)
+    if requested in tabs, do: requested, else: hd(tabs)
+  end
 
-  defp path(%{kind: :customer, org: org, branch: branch, id: id, params: params})
-       when is_integer(branch),
-       do:
-         if(Ritmica.Permissions.available?(org, :customers),
-           do: OperationsLive.path(org.id, :clients, branch, Map.put(params, "client", id))
-         )
+  def link(org, branch, kind, id, params \\ %{}) do
+    if is_integer(branch) and branch > 0 and is_integer(id) and id > 0 and
+         working?(org, branch) and Map.has_key?(types(), kind) do
+      route(org, branch, kind, id, params)
+    end
+  end
 
-  defp path(%{kind: :staff, org: %{role: :owner} = org, id: id, branch: branch}),
-    do: NetworkWorkspace.path(org.id, "team/#{id}", branch)
+  defp route(org, b, :customer, id, p) do
+    if Ritmica.Permissions.available?(org, :customers),
+      do:
+        OperationsLive.path(
+          org.id,
+          :clients,
+          b,
+          Map.merge(p, %{"client" => id, "standalone" => "1"})
+        )
+  end
 
-  defp path(%{kind: :staff, org: %{role: :admin} = org, id: id, branch: branch})
-       when is_integer(branch),
-       do: "/admin/organizations/#{org.id}/branches/#{branch}/staff/#{id}"
+  defp route(org, b, :booking, id, p) do
+    if journal?(org, b), do: JournalPaths.visit_path(org.id, id, p)
+  end
 
-  defp path(%{kind: :service, org: %{role: :owner} = org, id: id, branch: branch}),
+  defp route(org, b, type, id, p) when type in [:pass, :certificate] do
+    if :passes_and_gift_cards in org.enabled_blocks and
+         Ritmica.Permissions.available?(org, :finance) do
+      RitmicaWeb.FinanceLive.path(
+        org.id,
+        if(type == :pass, do: :passes, else: :certificates),
+        b,
+        Map.put(p, "detail", id)
+      )
+    end
+  end
+
+  defp route(org, b, type, id, p) when type in [:session, :series] do
+    kind = if p["record_kind"] == "personal", do: :personal, else: :group
+
+    if RitmicaWeb.GroupsLive.available?(org, kind) do
+      params =
+        if type == :session, do: %{"record" => id, "record_kind" => kind}, else: %{"series" => id}
+
+      RitmicaWeb.GroupsLive.path(
+        org.id,
+        b,
+        Map.merge(Map.take(p, ~w(day series schedule_page)), params),
+        kind
+      )
+    end
+  end
+
+  defp route(%{role: :owner} = org, b, :performer, id, p),
+    do: NetworkWorkspace.path(org.id, "team/#{id}", b, Map.take(p, ["via"]))
+
+  defp route(%{role: :admin} = org, b, :performer, id, p) do
+    base = "/admin/organizations/#{org.id}/branches/#{b}/staff/#{id}"
+    if p["via"], do: base <> "?" <> URI.encode_query(Map.take(p, ["via"])), else: base
+  end
+
+  defp route(%{role: :owner} = org, b, :service, id, p),
     do:
-      NetworkWorkspace.path(org.id, :services, branch, %{"service" => id}) <>
-        "#detail-service-#{id}"
+      NetworkWorkspace.path(
+        org.id,
+        :services,
+        b,
+        %{"service_info" => id} |> Map.merge(Map.take(p, ["via"]))
+      ) <> "#detail-service-#{id}"
 
-  defp path(_), do: nil
+  defp route(%{role: :owner} = org, b, :branch, b, _),
+    do: NetworkWorkspace.path(org.id, :branches, b, %{"branch_info" => b})
+
+  defp route(_, _, _, _, _), do: nil
 end

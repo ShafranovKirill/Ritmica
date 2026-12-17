@@ -237,6 +237,30 @@ defmodule Ritmica.AdminAccessMatrixTest do
     manager(actor, a)
   end
 
+  test "network record visibility does not grant a source visit or a mutation" do
+    s = sample(studio("matrix-summary"))
+    branch = add_branch(s)
+    reader = account()
+    grant(s.owner, s.org, reader, :admin, [branch])
+
+    {:ok, :admin} =
+      Identity.update_role(s.operator.id, s.org.id, :admin, %{"network_records" => true}, :any)
+
+    org = s.org.id
+    id = s.visit
+
+    assert {:ok, %{rows: [%{id: ^id}]}} =
+             Ritmica.NetworkRecords.list(reader.id, org, :records, %{})
+
+    denied(Visit.get(reader.id, org, id))
+    denied(Bookings.cancel(reader.id, org, "summary-cancel", id, "Forbidden"))
+    assert_visit(s, id, :confirmed)
+    conn = work_conn(reader, "summary-reader@example.test", "staff")
+    {:ok, _, html} = live(conn, RitmicaWeb.JournalPaths.visit_path(org, id, %{}))
+    refute html =~ ~s(id="visit-sheet")
+    refute html =~ s.customer.phone
+  end
+
   test "assigned branch, another branch, own customer and another performer's customer" do
     s = sample(studio("matrix-branches"))
     other = add_branch(s)

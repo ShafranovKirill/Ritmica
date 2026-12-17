@@ -1,7 +1,7 @@
 <div id={@id} class="work-journal-editor appointment-shell">
   <div id={"#{@id}-editor-#{@key}"} class="appointment-editor" phx-hook="BookingEditor" data-actor={@context.actor}
     data-org={@context.organization.id} data-booking-draft>
-    <form id={"#{@id}-form"} class="booking-fields appointment-form" phx-target={@myself} phx-change="edit" phx-submit="save">
+    <form data-admin-editor data-editor-key={@key} id={"#{@id}-form"} class="booking-fields appointment-form" phx-target={@myself} phx-change="edit" phx-submit="save">
       <input type="hidden" name="key" value={@key} /><input type="hidden" name="operation" value={@mode} />
       <input :if={@context.visit} type="hidden" name="revision" value={@revision} />
       <input type="hidden" name="entry[status]" value={@form["status"]} />
@@ -29,7 +29,7 @@
             <.advanced_field :for={k <- @pins} field={k} form={@form} categories={@categories} shared_settings?={!Ritmica.Permissions.own_only?(@context.organization)} color_mode={@context.journal_params["color"]} target={@myself} pinned />
           </div>
           <nav :if={@mode == "book"} class="appointment-nav" aria-label={gettext("Параметры записи")}>
-            <SaladUI.Button.button :for={{k,label} <- panel_labels()} :if={k != "history" || @history != []}
+            <SaladUI.Button.button :for={{k,label} <- panel_labels()} :if={k != "history" || (@history != [] && @history.rows != [])}
               type="button" class="work-button work-outline" aria-pressed={@panel == k} phx-click="panel" phx-value-panel={k} phx-target={@myself}>{label}</SaladUI.Button.button>
           </nav>
         </section>
@@ -96,15 +96,17 @@
             <.field type="select" label={gettext("Почта")} name="entry[mail_hours]" value={@form["mail_hours"]} options={hour_options()} />
             <.field type="select" label={gettext("Другие каналы")} name="entry[other_hours]" value={@form["other_hours"]} options={hour_options()} />
           </div>
-          <.live_component :if={@panel == "history"} :let={page_rows} module={RitmicaWeb.TableCollection} id="appointment-history-rows" rows={Enum.reverse(@history)} orders={[]}>
-            <ol :if={@panel == "history"} class="work-history">
-              <li :for={event <- page_rows}><strong>{event.actor_name || gettext("Система")} {history_label(event.kind)}</strong>
-                <time>{format_local(event.inserted_at,@context.branch,"%d.%m.%Y %H:%M")}</time>
-                <span :for={item <- history_snapshot(event,@context.visit)} :if={item}>{item}</span>
+          <div :if={@panel == "history" && @history != []} id="appointment-history-rows" class="table-collection">
+            <RitmicaWeb.History.events id="appointment-event" rows={@history.rows} zone={@context.branch.time_zone} title={&history_label(&1.kind)}>
+              <:detail :let={event}>
+                <RitmicaWeb.History.snapshot event={event} zone={@context.visit.timezone} />
                 <span :if={reason = history_reason(event)}>{reason}</span><span :if={value = history_value(event)}>{value}</span>
-              </li>
-            </ol>
-          </.live_component>
+              </:detail>
+              <:continuation>
+                <RitmicaWeb.Pagination.pages id="appointment-history-rows-pages" target={@myself} page={@history.page} pages={if @history.more,do: @history.page+1,else: @history.page} />
+              </:continuation>
+            </RitmicaWeb.History.events>
+          </div>
         </section>
         <section :if={@mode == "book"} class="appointment-column schedule-editor-panel" aria-label={gettext("Клиент")}>
           <div class="appointment-contact">

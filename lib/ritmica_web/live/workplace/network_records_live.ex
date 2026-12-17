@@ -60,26 +60,22 @@ defmodule RitmicaWeb.NetworkRecordsLive do
   end
 
   defp workspace(%{assigns: %{actor: actor, params: params}} = socket) do
-    if WorkplaceScope.authenticated?(socket) do
-      with {:ok, id} <- WorkplaceScope.id_param(params["org"]),
-           {:ok, organizations} <- Organizations.list_for_account(actor),
-           %{} = org <- Enum.find(organizations, &(&1.id == id)),
-           {:ok, branches} <- Organizations.list_branches(actor, id),
-           {:ok, all} <-
-             Organizations.list_branches(
-               actor,
-               id,
-               NetworkRecords.permission(socket.assigns.live_action)
-             ) do
-        branch = NetworkWorkspace.source(branches, params["branch"])
+    with {:ok, id} <- WorkplaceScope.id_param(params["org"]),
+         {:ok, organizations} <- Organizations.list_for_account(actor),
+         %{} = org <- Enum.find(organizations, &(&1.id == id)),
+         {:ok, branches} <- Organizations.list_branches(actor, id),
+         {:ok, all} <-
+           Organizations.list_branches(
+             actor,
+             id,
+             NetworkRecords.permission(socket.assigns.live_action)
+           ) do
+      branch = NetworkWorkspace.source(branches, params["branch"])
 
-        {:ok, Map.put(org, :working_branches, branches), all, branch,
-         NetworkWorkspace.return_context(branch, params)}
-      else
-        _ -> {:error, :forbidden}
-      end
+      {:ok, Map.put(org, :working_branches, branches), all, branch,
+       NetworkWorkspace.return_context(branch, params)}
     else
-      {:error, :unauthenticated}
+      _ -> {:error, :forbidden}
     end
   end
 
@@ -104,7 +100,6 @@ defmodule RitmicaWeb.NetworkRecordsLive do
         error: error
       )
     else
-      {:error, :unauthenticated} -> socket |> unavailable() |> redirect(to: "/admin/sign-in")
       _ -> unavailable(socket)
     end
   rescue

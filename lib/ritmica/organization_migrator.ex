@@ -3,7 +3,13 @@ defmodule Ritmica.OrganizationMigrator do
 
   alias Ritmica.{OrganizationStorage, Repo}
 
-  @versions Enum.to_list(1..20)
+  alias Ritmica.OrganizationVersions
+  @directory Path.expand("../../priv/repo/migrations", __DIR__)
+  @files OrganizationVersions.files(@directory)
+  for file <- @files, do: @external_resource(file)
+  @versions OrganizationVersions.history!(@files)
+
+  def __mix_recompile__?, do: OrganizationVersions.files(@directory) != @files
   @batch_size 10
   @error_limit 2
 

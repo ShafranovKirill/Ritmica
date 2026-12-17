@@ -4,7 +4,7 @@ defmodule RitmicaWeb.SiteLive do
   use Phoenix.LiveView, log: false
 
   import RitmicaWeb.AdminFields, only: [id: 1]
-  alias Ritmica.{Access, Repo, Organizations, Publication, SiteAddresses, Workplace}
+  alias Ritmica.{Access, Publication, SiteAddresses}
   alias RitmicaWeb.SiteLive.SiteReview
 
   @impl true
@@ -39,19 +39,13 @@ defmodule RitmicaWeb.SiteLive do
 
   @impl true
   def handle_event(event, params, socket) do
-    %{actor: actor, work_token: token} = socket.assigns
+    %{actor: actor} = socket.assigns
 
-    case Workplace.authenticate(token, "staff") do
-      {:ok, %{account_id: ^actor}} ->
-        with org when is_integer(org) <- socket.assigns.org,
-             {:ok, _} <- Access.authorize(actor, org, :manage) do
-          command(event, params, socket)
-        else
-          _ -> {:noreply, refresh(socket)}
-        end
-
-      _ ->
-        {:noreply, redirect(socket, to: "/admin/sign-in")}
+    with org when is_integer(org) <- socket.assigns.org,
+         {:ok, _} <- Access.authorize(actor, org, :manage) do
+      command(event, params, socket)
+    else
+      _ -> {:noreply, refresh(socket)}
     end
   end
 
@@ -165,33 +159,24 @@ defmodule RitmicaWeb.SiteLive do
 
   defp command(_, _, socket), do: {:noreply, refresh(socket)}
 
-  defp refresh(
-         %{assigns: %{actor: actor, org: org, form_id: form_id, work_token: token}} = socket
-       ) do
-    case Workplace.authenticate(token, "staff") do
-      {:ok, %{account_id: ^actor}} ->
-        case load(actor, org, form_id) do
-          {:ok, data} ->
-            assign(socket, data: data)
-
-          _ ->
-            assign(socket,
-              data: nil,
-              site_review: nil,
-              version_preview: nil,
-              notice: gettext("Объект недоступен.")
-            )
-        end
+  defp refresh(%{assigns: %{actor: actor, org: org, form_id: form_id}} = socket) do
+    case load(actor, org, form_id) do
+      {:ok, data} ->
+        assign(socket, data: data)
 
       _ ->
-        redirect(socket, to: "/admin/sign-in")
+        assign(socket,
+          data: nil,
+          site_review: nil,
+          version_preview: nil,
+          notice: gettext("Объект недоступен.")
+        )
     end
   end
 
   defp load(actor, id, form_id) do
     with true <- is_integer(id),
-         {:ok, member} <- Access.authorize(actor, id, :manage),
-         org when not is_nil(org) <- Repo.get(Organizations.Organization, id),
+         {:ok, member, org} <- Publication.review_organization(actor, id),
          true <- RitmicaWeb.PublicationLive.enabled?(org),
          {:ok, forms} <- Publication.list_forms(actor, id),
          {:ok, versions} <- Publication.versions(actor, id, form_id),

@@ -264,7 +264,7 @@ defmodule RitmicaWeb.WindowEditor do
       ) do
     actor = a.actor
 
-    with {:ok, %{account_id: ^actor}} <- Ritmica.Workplace.authenticate(a.work_token, "staff"),
+    with {:ok, _} <- RitmicaWeb.WorkplaceAuth.current(a.work_token, "staff", actor),
          {:ok, _} <- Windows.remove(actor, a.org.id, a.branch.id, id, revision) do
       send(self(), :window_removed)
       {:noreply, socket}
@@ -300,7 +300,7 @@ defmodule RitmicaWeb.WindowEditor do
     actor = a.actor
 
     result =
-      with {:ok, %{account_id: ^actor}} <- Ritmica.Workplace.authenticate(a.work_token, "staff"),
+      with {:ok, _} <- RitmicaWeb.WorkplaceAuth.current(a.work_token, "staff", actor),
            do:
              Windows.apply(
                a.actor,
@@ -685,7 +685,7 @@ defmodule RitmicaWeb.WindowEditor do
       @draft["kind"] == "group" -> gettext("Групповое занятие")
       true -> gettext("Добавить окно")
     end} close_path={@close_path}>
-      <form :if={is_nil(@plan)} id="window-editor-form" phx-mounted={@reviewed && Phoenix.LiveView.JS.focus(to: "#window-preview-trigger")} class="window-editor-form" phx-change="change" phx-submit="preview" phx-target={@myself}>
+      <form :if={is_nil(@plan)} id="window-editor-form" data-admin-editor data-editor-key={@key} data-editor-preview phx-mounted={@reviewed && Phoenix.LiveView.JS.focus(to: "#window-preview-trigger")} class="window-editor-form" phx-change="change" phx-submit="preview" phx-target={@myself}>
         <div class="window-editor-columns">
           <div class="window-editor-left">
           <SaladUI.Card.card class="window-editor-section">
@@ -727,7 +727,7 @@ defmodule RitmicaWeb.WindowEditor do
             phx-click="remove" phx-target={@myself} data-confirm={gettext("Отменить это окно?")}>{gettext("Отменить окно")}</SaladUI.Button.button>
           <SaladUI.Button.button id="window-preview-trigger" class="work-button work-primary">{gettext("Предпросмотр")}</SaladUI.Button.button></footer>
       </form>
-      <section :if={@plan} id="window-preview" class="window-editor-review" tabindex="-1" aria-labelledby="window-editor-title" phx-mounted={Phoenix.LiveView.JS.focus()}>
+      <section :if={@plan} id="window-preview" data-dirty class="window-editor-review" tabindex="-1" aria-labelledby="window-editor-title" phx-mounted={Phoenix.LiveView.JS.focus()}>
         <div class="window-review-summary">
           <div>
             <span class="work-context-caption">{if @group, do: gettext("Групповое занятие"), else: gettext("Индивидуальная запись")}</span>

@@ -4,7 +4,7 @@ defmodule RitmicaWeb.VisitBonus do
   use Phoenix.LiveComponent
 
   import RitmicaWeb.AdminFields, only: [field: 1]
-  alias Ritmica.{CRM, Workplace}
+  alias Ritmica.{CRM}
 
   @impl true
   def mount(socket), do: {:ok, assign(socket, error: nil)}
@@ -17,7 +17,7 @@ defmodule RitmicaWeb.VisitBonus do
       when is_binary(raw) and is_binary(reason) do
     %{actor: actor, org: org, visit: visit, work_token: token} = socket.assigns
 
-    with {:ok, %{account_id: ^actor}} <- Workplace.authenticate(token, "staff"),
+    with {:ok, _} <- RitmicaWeb.WorkplaceAuth.current(token, "staff", actor),
          {points, ""} when points in 1..1_000_000 <- Integer.parse(raw),
          {:ok, entry} <- CRM.award(actor, org, visit, points, String.trim(reason)) do
       {:noreply, assign(socket, entry: entry, error: nil)}
@@ -35,9 +35,9 @@ defmodule RitmicaWeb.VisitBonus do
   defp load_entry(socket) do
     %{actor: actor, org: org, visit: visit, customer: customer} = socket.assigns
 
-    case CRM.bonus_balance(actor, org, customer) do
-      {:ok, balance} ->
-        assign(socket, entry: Enum.find(balance.entries, &(&1.booking_id == visit)))
+    case CRM.visit_bonus(actor, org, customer, visit) do
+      {:ok, entry} ->
+        assign(socket, entry: entry)
 
       _ ->
         assign(socket, entry: nil)

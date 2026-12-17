@@ -23,7 +23,7 @@ defmodule Ritmica.SharedCustomersTest do
     policy = %{partial: true, combine: true, expires_on: nil}
     {:ok, gift} = Ritmica.Certificates.issue(u, org, "old-gift", id, 1000, "RUB", policy)
     {:ok, shared} = Passes.issue(u, org, "allowed", id, %{visits: 2, branch_ids: [a, b]})
-    {:ok, _} = Notes.create_customer_note(u, org, id, "Only A", "local-a")
+    {:ok, _} = Notes.create_customer_note(u, org, id, "Общая заметка", "local-a")
 
     {:ok, _} =
       Customers.record_contact_consent(u, org, id, %{
@@ -64,7 +64,15 @@ defmodule Ritmica.SharedCustomersTest do
     assert local.person_id == id and local.branch_id == b
     assert {:ok, %{rows: [_]}} = search.(a)
     assert {:ok, %{rows: []}} = search.(c)
+    assert {:ok, [%{body: "Общая заметка"} = note]} = Notes.customer_notes(u, org, local.id)
+    assert {:ok, _} = Notes.change(u, org, {:customer, local.id}, note.id, 1, {:edit, "Из Б"})
+    assert {:ok, [%{body: "Из Б"}]} = Notes.customer_notes(u, org, id)
+    assert {:error, :stale} = Notes.change(u, org, {:customer, id}, note.id, 1, :delete)
+    assert {:ok, _} = Notes.change(u, org, {:customer, id}, note.id, 2, :delete)
     assert {:ok, []} = Notes.customer_notes(u, org, local.id)
+    assert {:ok, _} = Notes.create_once(u, org, {:pass, pass.id}, "О продлении", "pass-note")
+    assert {:ok, %{rows: [%{body: "О продлении"}]}} = Notes.page(u, org, {:pass, pass.id}, nil)
+    assert {:ok, %{rows: []}} = Notes.page(u, org, {:certificate, gift.id}, nil)
     assert {:ok, []} = Customers.list_consents(u, org, local.id)
     assert {:ok, [%{id: ^first}]} = Journal.customer_history(u, org, id)
     assert {:ok, [%{id: ^visit}]} = Journal.customer_history(u, org, local.id)
@@ -127,5 +135,43 @@ defmodule Ritmica.SharedCustomersTest do
     end
 
     assert {:ok, %{total: 3}} = NetworkRecords.list(s.owner.id, s.org.id, :customers, %{})
+  end
+
+  test "moderation is opt-in and bounded by the target, role and revision" do
+    s = studio("note-rights")
+    admin = account()
+    grant(s.owner, s.org, admin, :admin, [s.branch])
+    org = s.org.id
+    target = {:customer, s.customer.id}
+    {:ok, note} = Notes.create(s.owner.id, org, target, %{body: "Original"})
+    assert {:error, :forbidden} = Notes.change(admin.id, org, target, note.id, 1, :delete)
+
+    assert {:error, :not_found} =
+             Notes.change(s.owner.id, org, {:branch, s.branch.id}, note.id, 1, :delete)
+
+    assert {:ok, _} =
+             Ritmica.Identity.update_role(
+               s.operator.id,
+               org,
+               :admin,
+               %{"manage_notes" => true},
+               :any
+             )
+
+    assert {:ok, _} = Notes.change(admin.id, org, target, note.id, 1, {:edit, "Updated"})
+
+    assert {:ok, _} =
+             Ritmica.Identity.update_role(
+               s.operator.id,
+               org,
+               :admin,
+               %{"write_notes" => false, "manage_notes" => true},
+               :any
+             )
+
+    assert {:error, :forbidden} = Notes.change(admin.id, org, target, note.id, 2, :delete)
+
+    assert {:ok, %{write?: false, rows: [%{body: "Updated"}]}} =
+             Notes.page(admin.id, org, target, nil)
   end
 end

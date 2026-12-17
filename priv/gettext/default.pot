@@ -1105,23 +1105,6 @@ msgstr ""
 msgid "Вместимость"
 msgstr ""
 
-#: lib/ritmica_web/live/journal/journal_editor.html.heex:26
-#, elixir-autogen, elixir-format
-msgid "Внутренние заметки"
-msgstr ""
-
-#: lib/ritmica_web/live/journal/journal_editor.html.heex:27
-#, elixir-autogen, elixir-format
-msgid "Внутренних заметок пока нет."
-msgstr ""
-
-#: lib/ritmica_web/live/journal/journal_editor.html.heex:208
-#: lib/ritmica_web/live/operations/customer_card.html.heex:66
-#: lib/ritmica_web/live/operator/operator_live.ex:19
-#, elixir-autogen, elixir-format
-msgid "Внутренняя заметка"
-msgstr ""
-
 #: lib/ritmica_web/live/finance/finance_live.ex:472
 #, elixir-autogen, elixir-format
 msgid "Возврат"
@@ -2950,7 +2933,9 @@ msgstr ""
 msgid "Заменить фотографию"
 msgstr ""
 
+#: lib/ritmica_web/components/entity_notes.ex:185
 #: lib/ritmica_web/live/groups/session_card.html.heex:79
+#: lib/ritmica_web/live/operator/operator_live.ex:59
 #, elixir-autogen, elixir-format
 msgid "Заметка"
 msgstr ""
@@ -2966,6 +2951,7 @@ msgstr ""
 msgid "Заметка сохранена."
 msgstr ""
 
+#: lib/ritmica_web/components/entity_notes.ex:178
 #: lib/ritmica_web/live/groups/session_card.html.heex:56
 #: lib/ritmica_web/live/journal/visit_sheet.html.heex:90
 #: lib/ritmica_web/live/operations/customer_card.ex:126
@@ -2979,6 +2965,7 @@ msgstr ""
 msgid "Заметки к занятию"
 msgstr ""
 
+#: lib/ritmica_web/components/entity_notes.ex:194
 #: lib/ritmica_web/live/groups/session_card.html.heex:62
 #: lib/ritmica_web/live/operations/customer_card.html.heex:51
 #, elixir-autogen, elixir-format

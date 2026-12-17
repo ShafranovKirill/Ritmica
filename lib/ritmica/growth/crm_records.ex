@@ -4,6 +4,7 @@ defmodule Ritmica.CRM.Category do
   schema "customer_categories" do
     field(:organization_id, :id)
     field(:name, :string)
+    field(:description, :string)
   end
 end
 
@@ -13,7 +14,10 @@ defmodule Ritmica.CRM.Segment do
   schema "customer_segments" do
     field(:organization_id, :id)
     field(:name, :string)
+    field(:description, :string)
     field(:criteria, :map)
+    field(:enabled, :boolean, default: true)
+    field(:calculated_at, :utc_datetime_usec)
   end
 end
 

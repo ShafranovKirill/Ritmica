@@ -1,0 +1,158 @@
+[
+  {
+    "Actual Loops": 1,
+    "Actual Rows": 1,
+    "Actual Total Time": 2.851,
+    "Node Type": "Limit",
+    "Plans": [
+      {
+        "Actual Loops": 1,
+        "Actual Rows": 1,
+        "Actual Total Time": 2.849,
+        "Node Type": "Nested Loop",
+        "Plans": [
+          {
+            "Actual Loops": 1,
+            "Actual Rows": 1,
+            "Actual Total Time": 2.838,
+            "Index Name": "customers_pkey",
+            "Node Type": "Index Scan",
+            "Plans": [],
+            "Relation Name": "customers",
+            "Rows Removed by Filter": 10107,
+            "Shared Hit Blocks": 195,
+            "Shared Read Blocks": 0
+          },
+          {
+            "Actual Loops": 1,
+            "Actual Rows": 1,
+            "Actual Total Time": 0.009,
+            "Node Type": "Materialize",
+            "Plans": [
+              {
+                "Actual Loops": 1,
+                "Actual Rows": 1,
+                "Actual Total Time": 0.007,
+                "Node Type": "Seq Scan",
+                "Plans": [],
+                "Relation Name": "branches",
+                "Rows Removed by Filter": 2,
+                "Shared Hit Blocks": 1,
+                "Shared Read Blocks": 0
+              }
+            ],
+            "Shared Hit Blocks": 1,
+            "Shared Read Blocks": 0
+          }
+        ],
+        "Shared Hit Blocks": 196,
+        "Shared Read Blocks": 0
+      }
+    ],
+    "Shared Hit Blocks": 196,
+    "Shared Read Blocks": 0
+  },
+  {
+    "Actual Loops": 1,
+    "Actual Rows": 1,
+    "Actual Total Time": 0.01,
+    "Node Type": "Seq Scan",
+    "Plans": [],
+    "Relation Name": "workplace_sessions",
+    "Rows Removed by Filter": 1,
+    "Shared Hit Blocks": 1,
+    "Shared Read Blocks": 0
+  },
+  {
+    "Actual Loops": 1,
+    "Actual Rows": 1,
+    "Actual Total Time": 0.056,
+    "Node Type": "Sort",
+    "Plans": [
+      {
+        "Actual Loops": 1,
+        "Actual Rows": 1,
+        "Actual Total Time": 0.048,
+        "Node Type": "Nested Loop",
+        "Plans": [
+          {
+            "Actual Loops": 1,
+            "Actual Rows": 1,
+            "Actual Total Time": 0.009,
+            "Node Type": "Seq Scan",
+            "Plans": [],
+            "Relation Name": "accounts",
+            "Rows Removed by Filter": 13,
+            "Shared Hit Blocks": 1,
+            "Shared Read Blocks": 0
+          },
+          {
+            "Actual Loops": 1,
+            "Actual Rows": 1,
+            "Actual Total Time": 0.037,
+            "Node Type": "Hash Join",
+            "Plans": [
+              {
+                "Actual Loops": 1,
+                "Actual Rows": 6,
+                "Actual Total Time": 0.004,
+                "Node Type": "Seq Scan",
+                "Plans": [],
+                "Relation Name": "organization_profiles",
+                "Shared Hit Blocks": 1,
+                "Shared Read Blocks": 0
+              },
+              {
+                "Actual Loops": 1,
+                "Actual Rows": 1,
+                "Actual Total Time": 0.026,
+                "Node Type": "Hash",
+                "Plans": [
+                  {
+                    "Actual Loops": 1,
+                    "Actual Rows": 1,
+                    "Actual Total Time": 0.017,
+                    "Node Type": "Nested Loop",
+                    "Plans": [
+                      {
+                        "Actual Loops": 1,
+                        "Actual Rows": 1,
+                        "Actual Total Time": 0.008,
+                        "Node Type": "Seq Scan",
+                        "Plans": [],
+                        "Relation Name": "memberships",
+                        "Rows Removed by Filter": 7,
+                        "Shared Hit Blocks": 1,
+                        "Shared Read Blocks": 0
+                      },
+                      {
+                        "Actual Loops": 1,
+                        "Actual Rows": 6,
+                        "Actual Total Time": 0.007,
+                        "Node Type": "Seq Scan",
+                        "Plans": [],
+                        "Relation Name": "organizations",
+                        "Shared Hit Blocks": 1,
+                        "Shared Read Blocks": 0
+                      }
+                    ],
+                    "Shared Hit Blocks": 2,
+                    "Shared Read Blocks": 0
+                  }
+                ],
+                "Shared Hit Blocks": 2,
+                "Shared Read Blocks": 0
+              }
+            ],
+            "Shared Hit Blocks": 3,
+            "Shared Read Blocks": 0
+          }
+        ],
+        "Shared Hit Blocks": 4,
+        "Shared Read Blocks": 0
+      }
+    ],
+    "Shared Hit Blocks": 4,
+    "Shared Read Blocks": 0
+  }
+]

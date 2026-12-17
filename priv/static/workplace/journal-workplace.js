@@ -1,23 +1,9 @@
-import {askConfirmation} from "./confirmation.js";
 import {t} from "./translations.js";
 import {clearDrafts, writeDraft} from "./comment-draft.js";
 import {syncJournalRail} from "./sidebar.js";
 
-let guardPopState;
-
-export function guardJournalHistory(event) {
-  guardPopState?.(event);
-}
-
 export const workplace = {
   mounted() {
-    this.rememberLocation = () => {
-      this.location = window.location.href;
-      this.position = history.state?.position ?? 0;
-      this.navigationIndex = window.navigation?.currentEntry?.index;
-    };
-    this.rememberLocation();
-
     this.click = (event) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       if (event.target === this.panel) {
@@ -37,17 +23,6 @@ export const workplace = {
 
       if (target.matches("[id^='open-visit-'], [data-new-booking]")) {
         this.opener = target.id || "journal-new-booking";
-      } else if (target.matches("[data-close-visit], [data-visit-exit]")) {
-        // Follow the drawer's return link. Browser history can point to another LiveView.
-        if (this.approvedLink !== target && this.panel?.querySelector("[data-dirty]")) {
-          event.preventDefault();
-          event.stopPropagation();
-          this.askToDiscard(() => {
-            this.approvedLink = target;
-            target.click();
-            this.approvedLink = null;
-          });
-        }
       } else if (target.matches("[data-save-comment][aria-disabled='true']")) {
         event.preventDefault();
         event.stopPropagation();
@@ -61,28 +36,6 @@ export const workplace = {
       }
     };
 
-    this.pop = (event) => {
-      if (this.restoreHistory) {
-        event.stopImmediatePropagation();
-        const restored = this.restoreHistory;
-        this.restoreHistory = null;
-        this.askToDiscard(restored);
-        return;
-      }
-      if (!this.panel?.querySelector("[data-dirty]")) return;
-      const destination = new URL(window.location.href);
-      if (destination.href === this.location) return;
-
-      const nextIndex = window.navigation?.currentEntry?.index;
-      const delta = Number.isInteger(nextIndex) && Number.isInteger(this.navigationIndex)
-        ? nextIndex - this.navigationIndex
-        : Math.sign((event.state?.position ?? 0) - this.position);
-      if (!delta) return;
-      event.stopImmediatePropagation();
-      this.restoreHistory = () => history.go(delta);
-      history.go(-delta);
-    };
-
     this.search = (event) => {
       if (event.target.closest("[data-journal-time=true]") && event.target.value) {
         const input = event.target.form.elements["entry[time]"];
@@ -94,13 +47,6 @@ export const workplace = {
 
     this.submit = (event) => {
       if (!event.target.matches("[data-work-signout]")) return;
-      try {
-        for (const key of Object.keys(sessionStorage)) {
-          if (key.startsWith("ritmica/work/")) sessionStorage.removeItem(key);
-        }
-      } catch {
-        // Some browsers block sessionStorage.
-      }
       clearDrafts();
     };
 
@@ -110,8 +56,6 @@ export const workplace = {
     this.el.addEventListener("cancel", this.cancel, true);
     this.el.addEventListener("input", this.search);
     this.el.addEventListener("submit", this.submit);
-    guardPopState = this.pop;
-    window.addEventListener("phx:navigate", this.rememberLocation);
     syncJournalRail(this.el.querySelector(".work-shell"));
     this.syncPanel();
   },
@@ -130,35 +74,11 @@ export const workplace = {
   },
 
   destroyed() {
-    this.discardPrompt?.abort();
     this.el.removeEventListener("journal:open", this.rememberCalendarOpener);
     this.el.removeEventListener("click", this.click);
     this.el.removeEventListener("cancel", this.cancel, true);
     this.el.removeEventListener("input", this.search);
     this.el.removeEventListener("submit", this.submit);
-    if (guardPopState === this.pop) guardPopState = null;
-    window.removeEventListener("phx:navigate", this.rememberLocation);
-    document.body.classList.remove("work-modal-open");
-  },
-
-  async askToDiscard(navigate) {
-    if (this.discardPrompt) return;
-    const prompt = new AbortController();
-    this.discardPrompt = prompt;
-    try {
-      const approved = await askConfirmation(t("Выйти без сохранения?"), {
-        description:t("Несохранённые изменения будут потеряны."),
-        cancel:t("Продолжить редактирование"), action:t("Выйти без сохранения"), signal:prompt.signal
-      });
-      if (approved && this.panel?.isConnected && !prompt.signal.aborted) {
-        this.panel.querySelectorAll("[data-draft], [data-dirty]").forEach(node => {
-          node.dispatchEvent(new Event("work:discard"));
-        });
-        navigate();
-      }
-    } finally {
-      this.discardPrompt = null;
-    }
   },
 
   syncPanel() {
@@ -177,7 +97,6 @@ export const workplace = {
     } else if (previousId) {
       if (this.draftKey) writeDraft(this.draftKey, null);
       this.draftKey = null;
-      this.discardPrompt?.abort();
       const opener = this.opener || `open-visit-${previousId}`;
       this.opener = null;
       // The calendar may replace its events when the visit closes.
@@ -191,6 +110,5 @@ export const workplace = {
         (visibleTrigger ?? fallback)?.focus({preventScroll: true});
       });
     }
-    document.body.classList.toggle("work-modal-open", Boolean(next));
   }
 };

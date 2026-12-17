@@ -653,15 +653,6 @@ msgstr "Possession"
 msgid "Вместимость"
 msgstr "Capacity"
 
-msgid "Внутренние заметки"
-msgstr "Internal notes"
-
-msgid "Внутренних заметок пока нет."
-msgstr "No internal notes yet."
-
-msgid "Внутренняя заметка"
-msgstr "Internal note"
-
 msgid "Возврат"
 msgstr "Refund"
 
@@ -4986,7 +4977,7 @@ msgid "Сиреневый"
 msgstr "Lilac"
 
 msgid "Система"
-msgstr "System system"
+msgstr "System"
 
 msgid "Скачана выгрузка Excel"
 msgstr "Downloaded Excel unloading"

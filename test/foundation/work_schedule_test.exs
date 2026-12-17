@@ -417,7 +417,7 @@ defmodule Ritmica.WorkScheduleTest do
     assert %{"date" => to_string(s.day), "view" => "week", "mode" => "actual"} == query
     assert has_element?(view, "#schedule-search[value='Анна']")
     assert has_element?(view, "#schedule-filter-panel .schedule-activity-controls", "Свободно")
-    assert has_element?(view, "#schedule-filter-panel #schedule-filter-sort button")
+    assert has_element?(view, "#schedule-filters #schedule-filter-sort button")
     refute has_element?(view, "tbody th", free.name)
 
     view |> form("#schedule-filters", %{"sort" => "free", "search" => "Анна"}) |> render_change()

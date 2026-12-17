@@ -88,7 +88,7 @@ defmodule Ritmica.NetworkRecordsTest do
     assert_patch(view, list)
     assert has_element?(view, "#network-register-count", "26")
     assert {:ok, %{rows: rows}} = NetworkRecords.list(owner, org, :records, filters)
-    assert Enum.map(rows, & &1.id) == Enum.reverse(group_ids)
+    assert Enum.map(rows, & &1.id) == Enum.reverse(group_ids) ++ [east_visit]
     sorted = Map.merge(filters, %{"sort" => "oldest", "size" => "10"})
 
     assert {:ok, %{rows: first, total: 26, pages: 3}} =
@@ -110,6 +110,10 @@ defmodule Ritmica.NetworkRecordsTest do
     assert {:error, :invalid_filters} =
              NetworkRecords.list(owner, org, :records, Map.put(sorted, "sort", "unknown"))
 
+    assert has_element?(view, "#network-records-#{east_visit}")
+    refute has_element?(view, "#network-register-pagination")
+    filters = Map.put(filters, "size", "25")
+    render_patch(view, NetworkWorkspace.path(org, :records, s.branch.id, filters))
     refute has_element?(view, "#network-records-#{east_visit}")
 
     page_two = NetworkWorkspace.path(org, :records, s.branch.id, Map.put(filters, "page", 2))

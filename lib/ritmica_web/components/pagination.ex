@@ -29,19 +29,26 @@ defmodule RitmicaWeb.Pagination do
   attr(:path, :any, default: nil)
   attr(:target, :any, default: nil)
   attr(:more, :boolean, default: false)
-  attr(:show_single, :boolean, default: false)
+  attr(:known, :map, default: nil)
 
   def pages(assigns) do
+    assigns =
+      assign(
+        assigns,
+        :previous,
+        if(assigns.known && !Map.has_key?(assigns.known, assigns.page - 1),
+          do: 1,
+          else: assigns.page - 1
+        )
+      )
+
     ~H"""
-    <.navigation :if={@pages > 1 || @show_single} id={@id}>
+    <.navigation :if={@pages > 1} id={@id}>
       <.pagination_item :if={@page > 1} class="table-page-direction">
-        <.step id={@id <> "-prev"} n={@page - 1} path={@path} target={@target} label={gettext("Назад")} />
-      </.pagination_item>
-      <.pagination_item :if={@pages == 1}>
-        {gettext("Страница %{page} из %{pages}", page: 1, pages: 1)}
+        <.step id={@id <> "-prev"} n={@previous} path={@path} target={@target} label={if @previous == @page-1,do: gettext("Назад"),else: gettext("К началу")} />
       </.pagination_item>
       <%= if @pages > 1 do %>
-        <.pagination_item :for={n <- numbers(@page, @pages)}>
+        <.pagination_item :for={n <- numbers(@page, @pages)} :if={n == :gap || !@known || Map.has_key?(@known,n)}>
           <.pagination_ellipsis :if={n == :gap} class="table-page-gap" aria-hidden="true" />
           <span :if={n == @page} class="table-page-number" aria-current="page" aria-label={gettext("Страница %{n}", n: n)}>{n}</span>
           <.step :if={n != :gap && n != @page} id={@id <> "-page-#{n}"} n={n} path={@path} target={@target} label={to_string(n)} number />
@@ -121,27 +128,73 @@ defmodule RitmicaWeb.Pagination do
     same_scope = socket.assigns[:first] == assigns.first
     known = if same_scope, do: socket.assigns.known, else: %{1 => %{}}
 
+    known =
+      case assigns[:trail] do
+        %{current: ^current, previous: prev} when map_size(prev) > 0 and map_size(known) == 1 ->
+          last = Enum.max(Map.keys(prev))
+          Map.merge(known, prev) |> Map.put(last + 1, current)
+
+        _ ->
+          known
+      end
+
     page = Enum.find_value(known, fn {n, cursor} -> if cursor == current, do: n end)
+
+    if connected?(socket) && assigns[:empty] && current != %{} do
+      n = if page && Map.has_key?(known, page - 1), do: page - 1, else: 1
+      send(self(), {:empty_registry, current, step_url(assigns.first, assigns[:trail], known, n)})
+    end
 
     {known, more} =
       cond do
         is_nil(page) -> {known, false}
         is_nil(next) -> {truncate(known, page), false}
-        known[page + 1] == next -> {known, socket.assigns.more}
+        known[page + 1] == next -> {known, socket.assigns[:more] || false}
         true -> {Map.put(truncate(known, page), page + 1, next), true}
       end
 
     {:ok,
      socket
      |> assign(assigns)
-     |> assign(known: known, page: page, next: next, more: more, hidden: false)}
+     |> assign(
+       known: known,
+       pages: Enum.max(Map.keys(known)),
+       page: page,
+       next: next,
+       more: more,
+       hidden: false,
+       trail: assigns[:trail]
+     )}
   end
 
-  defp truncate(known, page) when map_size(known) <= page, do: known
+  def recover(socket, current, to) do
+    if normalize(Map.take(socket.assigns.params, Map.keys(current))) == current,
+      do: {:noreply, push_patch(socket, to: to, replace: true)},
+      else: {:noreply, socket}
+  end
+
+  defp step_url(first, _, _, 1), do: first
+
+  defp step_url(first, trail, known, n) do
+    url(first, Map.fetch!(known, n)) |> RitmicaWeb.PageTrail.link(trail, known, n)
+  end
+
   defp truncate(known, page), do: Map.filter(known, fn {n, _} -> n <= page end)
 
   defp normalize(nil), do: nil
   defp normalize(map), do: Map.new(map, fn {k, v} -> {k, to_string(v)} end)
+
+  attr(:id, :string, required: true)
+  attr(:result, :map, required: true)
+  attr(:first, :string, required: true)
+  attr(:param, :string, default: "page")
+
+  def bounded(assigns) do
+    ~H"""
+    <.pages id={@id} page={@result.page} pages={if @result.more, do: @result.page+1, else: @result.page}
+      more={@result.more} path={fn n -> if n==1, do: @first, else: url(@first,%{@param => n}) end} />
+    """
+  end
 
   defp url(first, cursor) when map_size(cursor) == 0, do: first
 
@@ -155,8 +208,8 @@ defmodule RitmicaWeb.Pagination do
   def render(assigns) do
     ~H"""
     <div id={@id} class="cursor-pagination">
-      <.pages :if={!@hidden && @page} id={@id <> "-nav"} page={@page} pages={map_size(@known)}
-        path={fn n -> url(@first,Map.fetch!(@known,n)) end} more={@more} show_single={assigns[:show_single] || false} />
+      <.pages :if={!@hidden && @page} id={@id <> "-nav"} page={@page} pages={@pages} known={@known}
+        path={fn n -> step_url(@first,@trail,@known,n) end} more={@more} />
       <.links :if={!@hidden && !@page} id={@id <> "-nav"}
         previous={@first} next={@next && url(@first,@next)}
         previous_label={gettext("К началу")} next_label={gettext("Далее")} />

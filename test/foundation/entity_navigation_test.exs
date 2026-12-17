@@ -1,0 +1,83 @@
+defmodule RitmicaWeb.EntityNavigationTest do
+  use ExUnit.Case, async: true
+  alias RitmicaWeb.{EntityTrail, TableLinks}
+
+  @org %{
+    id: 7,
+    role: :owner,
+    working_branches: [%{id: 3}],
+    enabled_blocks: [:group_classes, :passes_and_gift_cards]
+  }
+  test "typed links cover note foreign keys and reject missing or out of scope targets" do
+    assert Map.keys(TableLinks.types()) == Map.keys(Ritmica.Notes.target_fields())
+
+    for {kind, field} <- Ritmica.Notes.target_fields() do
+      assert field in Ritmica.Notes.Note.__schema__(:fields)
+      assert TableLinks.link(@org, 3, kind, 3) =~ "/admin/organizations/7/"
+      refute TableLinks.link(@org, 3, kind, nil)
+      refute TableLinks.link(@org, 4, kind, 4)
+    end
+
+    refute TableLinks.link(@org, 3, :unknown, 3)
+  end
+
+  test "bounded, private, actor and organization scoped return" do
+    root =
+      "/admin/organizations/7/operations/clients?branch=3&client=5&q=private&token=secret&tab=products"
+
+    params = Enum.reduce(1..12, %{}, fn _, p -> EntityTrail.push(1, 7, root, p) end)
+    refute params["via"] =~ "private"
+
+    for {actor, org, p} <- [
+          {2, @org, params},
+          {1, %{@org | id: 8}, params},
+          {1, @org, %{"via" => "bad"}}
+        ] do
+      refute EntityTrail.pop(actor, org, p)
+    end
+
+    rest =
+      Enum.reduce(1..5, params, fn _, p ->
+        {:customer, url} = EntityTrail.pop(1, @org, p)
+        q = URI.decode_query(URI.parse(url).query)
+        assert q["q"] == "private"
+        refute q["token"]
+        q
+      end)
+
+    refute rest["via"]
+
+    for url <- [
+          "https://evil.invalid",
+          String.replace(root, "/7/", "/9/"),
+          String.replace(root, "branch=3", "branch=4"),
+          root <> "#bad"
+        ] do
+      refute EntityTrail.pop(1, @org, EntityTrail.push(1, 7, url, %{}))
+    end
+  end
+
+  test "legacy links are rebuilt, rejected outside the local namespace or when malformed" do
+    alias RitmicaWeb.EntityDrawer
+    path = "/admin/organizations/7/branches/3/groups?record=12&record_kind=group"
+    assert EntityDrawer.return_path(7, path <> "&body=private", :schedule) == path
+    refute EntityDrawer.return_path(7, path, :customer)
+    refute EntityDrawer.return_path(8, path, :schedule)
+    refute EntityDrawer.return_path(7, path <> "&record_kind=other", :schedule)
+    refute EntityDrawer.return_path(7, path <> "&day=%0D%0A", :schedule)
+    refute EntityDrawer.return_path(7, "//remote.example/branches/3/groups?record=12", :schedule)
+
+    assert EntityTrail.editor_parent(%{"from_card" => "1", "edit_branch" => "3"}) == %{
+             "branch_info" => 3
+           }
+
+    assert EntityTrail.editor_parent(%{"from_card" => "1", "service" => "4"}) == %{
+             "service_info" => 4
+           }
+
+    assert EntityTrail.editor_parent(%{"from_card" => "1", "service" => "//remote"}) == %{}
+    params = EntityTrail.push(1, 7, path, %{})
+    newer = EntityTrail.push(1, 7, String.replace(path, "/3/", "/9/"), params)
+    assert EntityTrail.pop(1, @org, newer) == {:schedule, path}
+  end
+end

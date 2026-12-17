@@ -5,7 +5,7 @@ defmodule RitmicaWeb.JournalEditor do
 
   import RitmicaWeb.JournalEntryFields
 
-  alias Ritmica.{Bookings, Notes, Scheduling, Workplace}
+  alias Ritmica.{Bookings, Scheduling, Workplace}
 
   alias Ritmica.Scheduling.{BookingEditor, BookingSeries, Calendar, Recurrence, Visit}
 
@@ -28,7 +28,6 @@ defmodule RitmicaWeb.JournalEditor do
 
     initial =
       cond do
-        assigns.kind == :notes -> "note"
         requested_action in actions(assigns.context) -> requested_action
         true -> nil
       end
@@ -40,8 +39,8 @@ defmodule RitmicaWeb.JournalEditor do
   def handle_event(event, params, socket) do
     context = socket.assigns.context
 
-    case Workplace.authenticate(context.work_token, context.purpose) do
-      {:ok, %{account_id: actor}} when actor == context.actor ->
+    case RitmicaWeb.WorkplaceAuth.current(context.work_token, context.purpose, context.actor) do
+      {:ok, _} ->
         {:noreply, dispatch(event, params, socket)}
 
       _ ->
@@ -107,7 +106,7 @@ defmodule RitmicaWeb.JournalEditor do
        when is_map(attrs) and is_binary(key) do
     %{mode: mode, context: ctx, preview: preview, revision: revision} = socket.assigns
 
-    if key == socket.assigns.key && (mode == "note" or mode in actions(ctx)) do
+    if key == socket.assigns.key && mode in actions(ctx) do
       attrs = Map.merge(Map.take(socket.assigns.form, ["space_id"]), attrs)
 
       case execute(mode, attrs, ctx, revision, key, preview) do
@@ -121,12 +120,17 @@ defmodule RitmicaWeb.JournalEditor do
           end
 
           send(self(), {:journal_saved, id})
-          socket |> reset(if(mode == "note", do: mode)) |> assign(notice: notice)
+
+          socket
+          |> reset(nil)
+          |> assign(notice: notice)
+          |> push_event("editor:saved", %{id: socket.assigns.id <> "-form"})
 
         {:error, reason} ->
           socket
           |> assign(form: attrs, error: error_message(reason, ctx.branch))
           |> load_choices()
+          |> push_event("editor:invalid", %{id: socket.assigns.id <> "-form"})
       end
     else
       assign(socket, error: gettext("Действие недоступно. Обновите карточку визита."))
@@ -176,17 +180,9 @@ defmodule RitmicaWeb.JournalEditor do
       slots: [],
       spaces: spaces,
       preview: nil,
-      notes: [],
       choice_error: nil
     )
     |> load_choices()
-  end
-
-  defp load_choices(%{assigns: %{mode: "note", context: ctx}} = socket) do
-    case Notes.booking_notes(ctx.actor, ctx.organization.id, ctx.visit.id) do
-      {:ok, notes} -> assign(socket, notes: notes)
-      {:error, _} -> assign(socket, choice_error: gettext("Не удалось загрузить заметки."))
-    end
   end
 
   defp load_choices(%{assigns: %{mode: mode, context: ctx, form: form}} = socket)
@@ -349,19 +345,6 @@ defmodule RitmicaWeb.JournalEditor do
     end
   end
 
-  defp execute("note", form, ctx, _, key, _) do
-    with {:ok, _} <-
-           Notes.create_booking_note(
-             ctx.actor,
-             ctx.organization.id,
-             ctx.visit.id,
-             form["body"],
-             key
-           ) do
-      {:ok, nil, gettext("Заметка добавлена.")}
-    end
-  end
-
   defp execute(_, _, _, _, _, _), do: {:error, :invalid_input}
 
   defp same_slot?(visit, request) do
@@ -459,10 +442,9 @@ defmodule RitmicaWeb.JournalEditor do
   defp submit_label("no-show"), do: gettext("Подтвердить неявку")
   defp submit_label("repeat"), do: gettext("Создать повторения")
   defp submit_label("correct"), do: gettext("Подтвердить исправление")
-  defp submit_label("note"), do: gettext("Добавить заметку")
   defp submit_label(_), do: gettext("Сохранить отметку")
 
-  defp money(minor), do: :erlang.float_to_binary(minor / 100, decimals: 2)
+  defp money(minor), do: RitmicaWeb.Values.decimal(minor)
 
   defp action_label("attendance"), do: gettext("Отметить посещение")
   defp action_label("move"), do: gettext("Перенести")

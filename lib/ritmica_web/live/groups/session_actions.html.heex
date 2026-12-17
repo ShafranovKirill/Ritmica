@@ -1,0 +1,135 @@
+<% details = @data.details %>
+<% session = details.session %>
+<% may_read_notes? = Ritmica.Permissions.available?(@data.org, :notes) %>
+<% may_write_notes? = Ritmica.Permissions.available?(@data.org, :write_notes) %>
+<div :if={!@editing? && (@edit_path || may_read_notes? || can_cancel_session?(@data) || @data.operation)}
+  class={if @drawer_base, do: "work-stack", else: "work-card admin-card admin-stack group-session-notes schedule-session-actions"}>
+  <h2 :if={!@drawer_base}>{gettext("Действия")}</h2>
+  <div class={if @drawer_base, do: "schedule-drawer-actions", else: "schedule-session-action-list"}>
+    <.link :if={@edit_path} id="schedule-edit-date" patch={@edit_path} replace class="work-button work-outline">
+      <RitmicaWeb.JournalComponents.journal_icon name="pencil" />
+      {gettext("Редактировать занятие")}
+    </.link>
+    <.link :if={@drawer_base && may_read_notes? && may_write_notes? && !@data.operation && @params["record_tab"] != "notes"}
+      id="schedule-action-note" patch={current_session(@data,@params,@drawer_base,%{"record_tab" => "notes"})} replace class="work-button work-outline">
+      <RitmicaWeb.JournalComponents.journal_icon name="clipboard-list" />
+      {gettext("Оставить заметку")}
+    </.link>
+    <SaladUI.Button.button :if={can_cancel_session?(@data) && !@data.operation}
+      id="schedule-action-cancel" type="button" variant="outline" class="work-button work-outline"
+      phx-click="open-session-action" phx-value-action="cancel" phx-target={@myself}
+      aria-expanded={to_string(@action == "cancel")}>
+      <RitmicaWeb.JournalComponents.journal_icon name="x" />
+      {gettext("Отменить занятие")}
+    </SaladUI.Button.button>
+  </div>
+  <.live_component :if={!@drawer_base && may_read_notes? && !@data.operation} module={RitmicaWeb.EntityNotes} id={"session-notes-#{session.id}"}
+    form_id="group-session-note" actor={@actor} work_token={@work_token} org={@data.org} zone={@data.branch.time_zone} target={{:session,session.id}} />
+  <form :if={can_cancel_session?(@data) && !@data.operation && @action == "cancel"}
+    id="group-cancel-preview" phx-submit="cancel-preview" phx-target={@myself}
+    class="schedule-session-action-body work-stack">
+    <.field id="group-cancel-reason" name="reason" label={gettext("Причина отмены")}
+      required maxlength="400" phx-mounted={Phoenix.LiveView.JS.focus()} />
+    <SaladUI.Button.button variant="outline" class="work-button work-outline" phx-disable-with={gettext("Считаем…")}>
+      {gettext("Рассчитать последствия")}
+    </SaladUI.Button.button>
+  </form>
+  <section :if={@data.operation} class="schedule-session-action-body work-stack" id="group-cancellation">
+  <% cancellation = @data.operation.cancellation %>
+  <h2>{gettext("Отмена занятия:")} {local(session.starts_at, @data.branch)}</h2>
+  <p>
+    {cancellation.reason} {gettext(" Участников к отмене")} {cancellation.summary["participant_count"]}
+  </p>
+  <ul>
+    <li
+      :for={row <- details.participants}
+      :if={row.booking.id in cancellation.summary["bookings"]}
+    >
+      {row.name} {label(status(row.booking))}
+    </li>
+  </ul>
+  <p :if={
+    cancellation.summary["pending_payment_count"] > 0 &&
+      Map.has_key?(cancellation.summary, "amounts")
+  }>
+    {gettext("Ожидающих оплат")} {cancellation.summary["pending_payment_count"]}
+  </p>
+  <ul :if={@data.operation.obligations["payments"] not in [nil, []]}>
+    <li :for={payment <- @data.operation.obligations["payments"]}>
+      {gettext("Визит №")}{payment["booking_id"]} {RitmicaWeb.Values.decimal(payment["amount_minor"])} {payment["currency"]}
+      <span :if={payment["refund"]}> {refund_label(payment["refund"])}</span>
+    </li>
+  </ul>
+  <ul :if={@data.operation.obligations["visits"] not in [nil, []]}>
+    <li :for={visit <- @data.operation.obligations["visits"]}>
+      {gettext("Визит №")}{visit["booking_id"]} {gettext(" Абонемент ")} {case visit["status"] do
+        "reserved" -> gettext("Резерв")
+        "spent" -> gettext("Списано")
+        "restored" -> gettext("Восстановлено")
+      end}
+    </li>
+  </ul>
+  <ul :if={@data.operation.obligations["certificates"] not in [nil, []]}>
+    <li :for={credit <- @data.operation.obligations["certificates"]}>
+      {gettext("Визит №")}{credit["booking_id"]} {gettext(" Сертификат")}
+      <span :if={credit["credit_minor"] > 0}>
+        {gettext(" Зачтено")} {RitmicaWeb.AdminFields.booking_price(
+          credit["credit_minor"],
+          credit["currency"]
+        )}
+      </span>
+      <span :if={credit["restored_minor"] > 0}>
+        {gettext(" Восстановлено")} {RitmicaWeb.AdminFields.booking_price(
+          credit["restored_minor"],
+          credit["currency"]
+        )}
+      </span>
+    </li>
+  </ul>
+  <div :if={cancellation.status == :preview} class="admin-stack">
+    <div class="admin-actions">
+      <SaladUI.Button.button
+        variant="outline"
+        id="group-cancel-code"
+        class="work-button work-outline"
+        phx-click="cancel-code"
+        phx-target={@myself}
+        phx-disable-with={gettext("Отправляем…")}
+      >
+        {gettext("Получить код")}
+      </SaladUI.Button.button>
+      <.link patch={current_session(@data, @params, @drawer_base)} class="work-button work-outline">
+        {gettext("Закрыть расчёт")}
+      </.link>
+    </div>
+    <form
+      :if={@challenge}
+      phx-submit="cancel-confirm"
+      phx-target={@myself}
+      id="group-cancel-confirm"
+      class="admin-actions"
+    >
+      <SaladUI.Label.label class="work-field">
+      <span>{gettext("Код из письма")}</span>
+      <RitmicaWeb.WorkplaceControls.otp name="code" />
+    </SaladUI.Label.label>
+      <SaladUI.Button.button
+        class="work-button work-primary"
+        phx-disable-with={gettext("Подтверждаем…")}
+      >
+        {gettext("Подтвердить отмену")}
+      </SaladUI.Button.button>
+    </form>
+  </div>
+  <p :if={cancellation.status == :running}>{gettext("Отмена выполняется.")}</p>
+  <p :if={cancellation.status == :done}>{gettext("Отмена завершена.")}</p>
+  <SaladUI.Button.button
+    :if={cancellation.status in [:running, :done]}
+    variant="outline"
+    phx-click="retry"
+    class="work-button work-outline"
+  >
+    {gettext("Обновить результат")}
+  </SaladUI.Button.button>
+  </section>
+</div>

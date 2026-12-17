@@ -266,24 +266,15 @@ defmodule RitmicaWeb.StudioLive.ServiceEditor do
     gettext("%{minutes} мин", minutes: minutes)
   end
 
-  def price_minor(value) when is_binary(value) and byte_size(value) <= 22 do
-    case Regex.run(~r/\A(\d+)(?:[.,](\d{1,2}))?\z/, String.trim(value)) do
-      [_, whole, decimals] ->
-        {:ok,
-         String.to_integer(whole) * 100 + String.to_integer(String.pad_trailing(decimals, 2, "0"))}
-
-      [_, whole] ->
-        {:ok, String.to_integer(whole) * 100}
-
-      _ ->
-        {:error, {:invalid_field, :price}}
+  def price_minor(value) do
+    case RitmicaWeb.Values.catalog_minor(value) do
+      nil -> {:error, {:invalid_field, :price}}
+      n -> {:ok, n}
     end
   end
 
-  def price_minor(_), do: {:error, {:invalid_field, :price}}
-
   defp amount(nil), do: ""
-  defp amount(n), do: "#{div(n, 100)},#{String.pad_leading(to_string(rem(n, 100)), 2, "0")}"
+  defp amount(n), do: RitmicaWeb.Values.decimal(n, ",")
 
   @online_fields ~w(preparation schedule_color gallery public_name public_name_en public_description public_description_html payment_modes active_pass_only pass_type_ids prepayment_required pass_required)
   @extra_fields ~w(receipt_name reminder_interval auto_redeem)
@@ -296,14 +287,7 @@ defmodule RitmicaWeb.StudioLive.ServiceEditor do
   defp enabled?(v), do: v in [true, "true"]
   defp duration_options(values, unit), do: Enum.map(values, &{"#{&1} #{unit}", &1})
 
-  defp plural(n, one, few, many) do
-    cond do
-      rem(n, 100) in 11..14 -> many
-      rem(n, 10) == 1 -> one
-      rem(n, 10) in 2..4 -> few
-      true -> many
-    end
-  end
+  defp plural(n, a, b, c), do: RitmicaWeb.Values.plural(n, [a, b, c])
 
   defp reminder_options do
     periods =

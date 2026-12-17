@@ -15,7 +15,8 @@ defmodule RitmicaWeb.StaffProfileLive do
   }
 
   @impl true
-  def mount(_params, _session, socket), do: {:ok, assign(socket, profile: nil, error: nil)}
+  def mount(_params, _session, socket),
+    do: {:ok, assign(socket, profile: nil, error: nil)}
 
   @impl true
   def handle_params(params, _uri, socket), do: {:noreply, load(socket, params)}
@@ -25,9 +26,7 @@ defmodule RitmicaWeb.StaffProfileLive do
     do: {:noreply, push_patch(socket, to: path(socket.assigns, socket.assigns.tab))}
 
   def handle_info(:workplace_access_changed, socket) do
-    if WorkplaceScope.authenticated?(socket),
-      do: {:noreply, load(socket, socket.assigns.params)},
-      else: {:noreply, redirect(socket, to: "/admin/sign-in")}
+    {:noreply, load(socket, socket.assigns.params)}
   end
 
   defp load(socket, params) do
@@ -46,8 +45,7 @@ defmodule RitmicaWeb.StaffProfileLive do
         performers: []
       )
 
-    with true <- WorkplaceScope.authenticated?(socket),
-         {:ok, org_id} <- WorkplaceScope.id_param(params["org"]),
+    with {:ok, org_id} <- WorkplaceScope.id_param(params["org"]),
          {:ok, id} <-
            WorkplaceScope.id_param(params[if(member?, do: "member", else: "performer")]),
          {:ok, orgs} <- Organizations.list_for_account(actor),
@@ -84,7 +82,7 @@ defmodule RitmicaWeb.StaffProfileLive do
             Ritmica.StaffPersonnel.read(actor, org_id, scope, target)
 
           "services" ->
-            StaffDirectoryProfile.services(actor, org_id, scope, profile.person.id)
+            StaffDirectoryProfile.services(actor, org_id, scope, profile.person.id, page)
 
           "visits" ->
             StaffDirectoryProfile.visits(actor, org_id, scope, profile.person.id, period, page)
@@ -132,7 +130,7 @@ defmodule RitmicaWeb.StaffProfileLive do
             performers: performers,
             target: target,
             content: data,
-            page: page,
+            page: if(tab in ["visits", "services"], do: data.page, else: page),
             period: period,
             error: nil
           )
@@ -147,16 +145,22 @@ defmodule RitmicaWeb.StaffProfileLive do
 
   @impl true
   def handle_event("dismiss-staff", _, %{assigns: a} = socket) do
-    with true <- WorkplaceScope.authenticated?(socket),
-         {:ok, _} <- Ritmica.Identity.dismiss_staff(a.actor, a.org.id, a.target) do
+    with {:ok, _} <- Ritmica.Identity.dismiss_staff(a.actor, a.org.id, a.target) do
       {:noreply, push_patch(socket, to: path(a, "info"))}
     else
       {:error, reason} -> {:noreply, assign(socket, dismissal_error: reason)}
-      _ -> {:noreply, redirect(socket, to: "/admin/sign-in")}
+      _ -> {:noreply, RitmicaWeb.WorkplaceAuth.expired(socket)}
     end
   end
 
-  defp back_path(%{network: true} = a),
+  defp back_path(a) do
+    case RitmicaWeb.EntityTrail.pop(a.actor, a.org, a.params) do
+      {:service, path} -> path
+      _ -> team_path(a)
+    end
+  end
+
+  defp team_path(%{network: true} = a),
     do:
       NetworkWorkspace.path(
         a.org.id,
@@ -165,7 +169,7 @@ defmodule RitmicaWeb.StaffProfileLive do
         Map.take(a.params, ~w(team_q team_role team_branch team_status))
       )
 
-  defp back_path(a), do: "/admin/organizations/#{a.org.id}/branches/#{a.branch.id}/work-schedule"
+  defp team_path(a), do: "/admin/organizations/#{a.org.id}/branches/#{a.branch.id}/work-schedule"
 
   defp sidebar_performers(_, _, :network), do: {:ok, []}
   defp sidebar_performers(actor, org, id), do: Catalog.branch_performers(actor, org, id)
@@ -178,6 +182,8 @@ defmodule RitmicaWeb.StaffProfileLive do
   defp tabs(profile, org) do
     for {key, label, enabled} <- [
           {"info", gettext("Информация"), true},
+          {"notes", gettext("Заметки"),
+           profile.person && org.role == :owner && Permissions.available?(org, :notes)},
           {"personnel", gettext("Доп. информация"), org.role == :owner},
           {"visits", gettext("Записи"), profile.person && Permissions.available?(org, :journal)},
           {"services", gettext("Услуги"),
@@ -193,7 +199,7 @@ defmodule RitmicaWeb.StaffProfileLive do
   defp path(assigns, tab, opts \\ %{}) do
     params =
       assigns.params
-      |> Map.take(~w(team_q team_role team_branch team_status))
+      |> Map.take(~w(team_q team_role team_branch team_status via))
       |> Map.merge(opts)
       |> Map.put("tab", tab)
 

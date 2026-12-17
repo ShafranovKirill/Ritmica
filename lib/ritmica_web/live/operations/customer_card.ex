@@ -4,14 +4,14 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
   use Phoenix.Component
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
-  alias Ritmica.{CRM, Customers, EmailContacts, Notes}
+  alias Ritmica.{CRM, Customers, EmailContacts, Registries}
   alias Ritmica.Scheduling.Journal
   alias RitmicaWeb.{AdminFields, GrowthLive, NetworkWorkspace, OperationsLive}
   alias RitmicaWeb.OperationsLive.CustomerEditor
 
-  @crm_filters ~w(section branch name branch_id category_id stage segment after page sort campaign status)
+  @crm_filters ~w(section branch name add members_page visit_state inactive_days branch_id category_id stage tag last_visit_from last_visit_until pass_status turnover_min turnover_max currency segment after page sort campaign status)
   @crm_keys Enum.map(@crm_filters, &("crm_" <> &1))
-  @return_keys ~w(q cursor sort tab before network_return network_source customer_history_return) ++
+  @return_keys ~w(standalone q cursor sort tab before entries_page via page_ref from_schedule network_return network_source customer_history_return) ++
                  @crm_keys
   @visit_keys Enum.map(@return_keys, &("client_" <> &1))
 
@@ -29,20 +29,11 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
   attr(:list_params, :map, required: true)
   attr(:draft, :map, required: true)
   attr(:errors, :map, required: true)
-  attr(:form_key, :string, required: true)
+  attr(:route, :any, default: nil)
+  attr(:source_label, :string, default: nil)
+  attr(:feedback, :string, default: nil)
   attr(:editor_id, :string, required: true)
   def customer_card(assigns), do: customer_card_template(assigns)
-
-  def visit_path(org, visit, client, params) do
-    query =
-      params
-      |> Map.take(@return_keys)
-      |> Map.new(fn {key, value} -> {"client_" <> key, value} end)
-      |> Map.put("from_client", to_string(client))
-      |> URI.encode_query()
-
-    "/admin/organizations/#{org}/visits/#{visit}?#{query}"
-  end
 
   def return_params(params, client) do
     for key <- @return_keys,
@@ -50,6 +41,19 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
         value != nil,
         into: %{"client" => client},
         do: {key, value}
+  end
+
+  defp back_to_source(actor, org, params) do
+    case RitmicaWeb.EntityTrail.pop(actor, org, params) do
+      {:schedule, path} -> {path, gettext("К занятию")}
+      {:booking, path} -> {path, gettext("К визиту")}
+      _ -> source_return(org, params)
+    end
+  end
+
+  defp source_return(org, %{"from_schedule" => raw}) do
+    if path = RitmicaWeb.EntityDrawer.return_path(org.id, raw, :schedule),
+      do: {path, gettext("К занятию")}
   end
 
   defp source_return(org, %{"network_source" => "records"} = params) do
@@ -69,14 +73,9 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
   end
 
   defp crm_return(org, %{"crm_section" => section} = params)
-       when section in ["segments", "funnel", "loyalty", "campaigns"] do
-    {section, label} =
-      case section do
-        "segments" -> {:segments, gettext("К сегменту")}
-        "funnel" -> {:funnel, gettext("К воронке")}
-        "loyalty" -> {:loyalty, gettext("К списку скидок")}
-        "campaigns" -> {:campaigns, gettext("К кампании")}
-      end
+       when section in ["bonuses", "categories", "segments", "funnel", "loyalty", "campaigns"] do
+    section = String.to_existing_atom(section)
+    label = source_label(section)
 
     if Keyword.has_key?(GrowthLive.crm_sections(org), section) do
       filters =
@@ -92,24 +91,56 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
 
   defp crm_return(_, _), do: nil
 
+  def source_label(:bonuses), do: gettext("К бонусам")
+  def source_label(:categories), do: gettext("К категории")
+  def source_label(:segments), do: gettext("К сегменту")
+  def source_label(:funnel), do: gettext("К воронке")
+  def source_label(:loyalty), do: gettext("К списку скидок")
+  def source_label(:campaigns), do: gettext("К кампании")
+
+  def save("classify-customer", %{"stage" => stage, "category" => raw}, actor, org, client) do
+    category = id(raw)
+
+    if Enum.any?(GrowthLive.stages(), fn {_, key} -> key == stage end) and
+         (raw == "" or is_integer(category)) do
+      CRM.classify(actor, org, client, category, stage)
+    else
+      {:error, :invalid_input}
+    end
+  end
+
+  def save("save-consent", params, actor, org, client) do
+    Customers.record_contact_consent(
+      actor,
+      org,
+      client,
+      Map.take(params, ~w(purpose policy_version granted))
+    )
+  end
+
+  def save(_, _, _, _, _), do: {:error, :invalid_input}
+
+  def saved("classify-customer"),
+    do: {"customer-classification", gettext("Категория и этап сохранены.")}
+
+  def saved("save-consent"), do: {"customer-consent", gettext("Согласие записано.")}
+
   def load(data, actor, %{"client" => raw} = params) do
     %{org: org, branch: branch} = data
     customer_id = id(raw)
+    contacts = params["tab"] == "contacts" && contacts?(org)
 
     with {:ok, %{branch_id: branch_id} = customer} when branch_id == branch.id <-
            Customers.get(actor, org.id, customer_id),
-         {:ok, people} <- Journal.performers(actor, org.id, branch.id),
-         {:ok, page} <-
-           Journal.customer_visits(
-             actor,
-             org.id,
-             customer_id,
-             id(params["before"]) || @first_cursor
-           ),
-         {:ok, notes} <- Notes.customer_notes(actor, org.id, customer_id),
-         {:ok, consents} <- customer_consents(actor, org, customer) do
+         {:ok, page} <- visits(actor, org, customer_id, params),
+         {:ok, benefits} <- benefits(actor, org, branch, customer_id, params),
+         {:ok, consents} <-
+           if(contacts,
+             do: Customers.consent_page(actor, org.id, customer.id, params["entries_page"]),
+             else: {:ok, []}
+           ) do
       email =
-        case EmailContacts.staff_status(actor, org.id, customer_id) do
+        case contacts && EmailContacts.staff_status(actor, org.id, customer_id) do
           {:ok, contact} -> contact
           _ -> nil
         end
@@ -117,9 +148,10 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
       {:ok,
        %{
          client: customer,
-         people: people,
+         back: back_to_source(actor, org, params),
+         standalone: params["standalone"] == "1",
+         benefits: benefits,
          visits: page,
-         notes: notes,
          consents: consents,
          email: email,
          loyalty: client_loyalty(actor, org, customer, params)
@@ -130,10 +162,38 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
     end
   end
 
-  defp client_loyalty(actor, org, customer, %{"tab" => "loyalty"}) do
+  defp visits(actor, org, customer, params) do
+    if client_tab(params, org) == "visits" do
+      Journal.customer_visits(actor, org.id, customer, id(params["before"]) || @first_cursor)
+    else
+      {:ok, nil}
+    end
+  end
+
+  defp benefits(actor, org, branch, customer, %{"tab" => "products"}) do
+    if products?(org) do
+      opts = %{branch_id: branch.id, customer_id: customer, direction: :desc, limit: 10}
+
+      with {:ok, passes} <- Registries.list(actor, org.id, :passes, opts),
+           {:ok, certificates} <- Registries.list(actor, org.id, :certificates, opts) do
+        {:ok, [passes: passes, certificates: certificates]}
+      end
+    else
+      {:ok, nil}
+    end
+  end
+
+  defp benefits(_, _, _, _, _), do: {:ok, nil}
+
+  defp products?(org),
+    do:
+      manager?(org) && :passes_and_gift_cards in org.enabled_blocks &&
+        Ritmica.Permissions.available?(org, :finance)
+
+  defp client_loyalty(actor, org, customer, %{"tab" => "loyalty"} = params) do
     with [_ | _] <- GrowthLive.crm_sections(org),
          {:ok, categories} <- CRM.categories(actor, org.id),
-         {:ok, balance} <- CRM.bonus_balance(actor, org.id, customer.id) do
+         {:ok, balance} <- CRM.bonus_page(actor, org.id, customer.id, params["entries_page"]) do
       Map.put(balance, :categories, categories)
     else
       _ -> nil
@@ -143,21 +203,26 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
   defp client_loyalty(_, _, _, _), do: nil
 
   defp client_tabs(org) do
-    [{"visits", gettext("Визиты")}, {"notes", gettext("Заметки")}] ++
+    [{"visits", gettext("Визиты")}] ++
+      if(products?(org), do: [{"products", gettext("Абонементы и сертификаты")}], else: []) ++
       if(contacts?(org), do: [{"contacts", gettext("Контакты и согласия")}], else: []) ++
-      if(manager?(org), do: [{"edit", gettext("Данные клиента")}], else: []) ++
       if(GrowthLive.crm_sections(org) != [], do: [{"loyalty", gettext("CRM и бонусы")}], else: [])
   end
 
-  defp client_tab(params), do: params["tab"] || "visits"
+  defp client_tab(params, org) do
+    tab = params["tab"]
+
+    cond do
+      tab == "notes" && Ritmica.Permissions.available?(org, :notes) -> tab
+      tab == "edit" && manager?(org) -> tab
+      List.keymember?(client_tabs(org), tab, 0) -> tab
+      true -> "visits"
+    end
+  end
 
   defp consent_label("marketing"), do: gettext("Маркетинг")
   defp consent_label("service_contact"), do: gettext("Сервисные сообщения")
   defp consent_label(purpose), do: purpose
-
-  defp customer_consents(actor, org, customer) do
-    if contacts?(org), do: Customers.list_consents(actor, org.id, customer.id), else: {:ok, []}
-  end
 
   defp booking_status(%{status: status, attendance: attendance, payment_hold: hold}) do
     case {status, attendance, hold} do
@@ -173,7 +238,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
   end
 
   defp time(value, zone),
-    do: value |> DateTime.shift_zone!(zone) |> Elixir.Calendar.strftime("%d.%m.%Y %H:%M")
+    do: RitmicaWeb.Values.local(value, zone)
 
   defp contacts?(%{role: :owner}), do: true
   defp contacts?(org), do: org.view_contacts

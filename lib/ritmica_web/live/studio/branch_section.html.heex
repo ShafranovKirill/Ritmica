@@ -33,7 +33,8 @@
     <p :if={@mode == :network_branches && @data.branches == []} class="work-empty">{gettext("Нет доступных филиалов.")}</p>
     <ul :if={@mode == :network_branches && @data.branches != []} class="studio-branch-list">
       <li :for={branch <- @data.branches}>
-        <div class="branch-directory-name"><strong>{branch.name}</strong>
+        <div class="branch-directory-name"><strong><.link id={"open-branch-#{branch.id}"} class="table-entity-link" aria-haspopup="dialog"
+          patch={RitmicaWeb.StudioLive.dialog_path(@data,@params,"branch_info",branch.id)}>{branch.name}</.link></strong>
           <.link id={"spaces-trigger-#{branch.id}"} aria-haspopup="dialog" class="work-inline-link"
             patch={RitmicaWeb.StudioLive.dialog_path(@data, @params, "edit_branch", branch.id) <> "&panel=spaces"}>
             {SpaceEditor.count_label(branch.active_space_count)}
@@ -46,6 +47,24 @@
       </li>
     </ul>
   </SaladUI.Card.card>
+  <%= if @mode == :network_branches && @params["branch_info"] do %>
+    <%= if item = Enum.find(@data.branches,&(to_string(&1.id) == @params["branch_info"])) do %>
+      <% info = RitmicaWeb.StudioLive.dialog_path(@data,@params,"branch_info",item.id) %>
+      <RitmicaWeb.EntityDrawer.drawer id="branch-info" trigger={"open-branch-#{item.id}"} title={item.name}
+        caption={gettext("Филиал")} close={RitmicaWeb.StudioLive.dialog_path(@data,@params)}
+        actor={@context.actor} token={@context.token} org={@data.org} zone={item.time_zone} target={{:branch,item.id}}
+        tab={@params["tab"]} path={fn tab -> info <> "&tab=" <> tab end}>
+        <:actions>
+          <.link patch={RitmicaWeb.StudioLive.dialog_path(@data,@params,"edit_branch",item.id) <> "&from_card=1"} class="work-button work-outline">{gettext("Настройки филиала")}</.link>
+        </:actions>
+        <dl class="entity-facts">
+          <div><dt>{gettext("Адрес")}</dt><dd>{Map.get(item,:address) || gettext("Не указан")}</dd></div>
+          <div><dt>{gettext("Часовой пояс")}</dt><dd>{item.time_zone}</dd></div>
+          <div><dt>{gettext("Пространства")}</dt><dd>{SpaceEditor.count_label(item.active_space_count)}</dd></div>
+        </dl>
+      </RitmicaWeb.EntityDrawer.drawer>
+    <% end %>
+  <% end %>
   <.profile_container mode={@mode} :for={branch <- List.wrap(@data[:branch_profile])}
     id={"detail-branch-#{branch.id}"} size={:large} title={branch.name}
     initial_focus={if @params["panel"] == "spaces", do: "branch-spaces-#{branch.id}"}

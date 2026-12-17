@@ -4,6 +4,7 @@
 
 | Материалы | Где смотреть |
 | --- | --- |
+| Архитектура и единый интерфейс | [Девять этапов и 39 задач](architecture/README.md) · [ТЗ](../docs/architecture-spec.md) |
 | Единый кабинет | [Шесть этапов реализации](unified-workspace/README.md) · [ТЗ](../docs/unified-workspace-spec.md) |
 | Пространства филиала | [Три этапа реализации](branch-spaces/README.md) · [ТЗ](../docs/branch-spaces-spec.md) |
 | Переход на Master и Pro | [Последовательное ТЗ: данные, сценарии, аналитика, единый визуальный этап](../docs/master-pro-spec.md) |

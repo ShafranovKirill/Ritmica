@@ -11,6 +11,7 @@ defmodule RitmicaWeb.GroupsLive.SeriesDates do
   attr(:details, :map, required: true)
   attr(:focus_session, :integer, default: nil)
   attr(:drawer_base, :string, required: true)
+  attr(:params, :map, required: true)
   attr(:filter, :string, default: nil)
 
   def list(assigns) do

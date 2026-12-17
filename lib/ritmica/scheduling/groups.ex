@@ -67,52 +67,67 @@ defmodule Ritmica.Scheduling.Groups do
     end)
   end
 
-  def list(actor, org, branch_id, day, space_id \\ nil) do
+  def list(actor, org, branch_id, day, space_id \\ nil, request \\ :all) do
     Access.run_in_block(actor, org, :groups, :group_classes, fn member ->
       with :ok <- manager(member),
            {:ok, branch} <- Access.branch(member, branch_id) do
         {left, _} = Calendar.bounds(day, branch)
         {right, _} = Calendar.bounds(Date.add(day, 7), branch)
 
-        rows =
-          Repo.all(
-            from(s in Session,
-              join: series in Series,
-              on: series.id == s.series_id and series.kind == :group,
-              join: p in Performer,
-              on: p.id == s.performer_id,
-              where: s.branch_id == ^branch.id and s.starts_at >= ^left and s.starts_at < ^right,
-              order_by: [s.starts_at, s.id],
-              select: %{series: series, session: s, trainer: p.name}
-            )
-            |> filter_week_space(space_id)
+        now = DateTime.utc_now()
+        # One representative per series: first open future date, otherwise the earliest.
+        week =
+          from(s in Session,
+            where: s.branch_id == ^branch.id and s.starts_at >= ^left and s.starts_at < ^right,
+            distinct: s.series_id,
+            order_by: [
+              desc: is_nil(s.cancelled_at) and s.starts_at >= ^now,
+              asc: s.starts_at,
+              asc: s.id
+            ],
+            select: %{id: s.id}
           )
+          |> filter_week_space(space_id)
+
+        query =
+          from(s in Session,
+            join: chosen in subquery(week),
+            on: chosen.id == s.id,
+            join: series in Series,
+            on: series.id == s.series_id and series.kind == :group,
+            join: p in Performer,
+            on: p.id == s.performer_id,
+            select: %{series: series, session: s, trainer: p.name}
+          )
+
+        query =
+          if match?({:page, _, "name"}, request),
+            do: order_by(query, [_, _, series], fragment("lower(?)", series.name)),
+            else: query
+
+        query = order_by(query, [s], [s.starts_at, s.id])
+
+        page =
+          case request do
+            :all -> %{rows: Repo.all(query)}
+            {:page, n, _} -> Ritmica.ListPage.read(query, n)
+          end
 
         counts =
           Repo.all(
             from(s in Session,
-              where: s.series_id in ^Enum.map(rows, & &1.series.id),
+              where: s.series_id in ^Enum.map(page.rows, & &1.series.id),
               group_by: s.series_id,
               select: {s.series_id, count(s.id)}
             )
           )
           |> Map.new()
 
-        {:ok,
-         rows
-         |> decorate_dates()
-         |> Enum.group_by(& &1.series.id)
-         |> Enum.map(fn {id, dates} ->
-           row =
-             Enum.find(
-               dates,
-               &(is_nil(&1.session.cancelled_at) and
-                   DateTime.compare(&1.session.starts_at, DateTime.utc_now()) != :lt)
-             ) || hd(dates)
+        rows =
+          decorate_dates(page.rows)
+          |> Enum.map(&Map.put(&1, :count, Map.fetch!(counts, &1.series.id)))
 
-           Map.put(row, :count, Map.fetch!(counts, id))
-         end)
-         |> Enum.sort_by(&{DateTime.to_unix(&1.session.starts_at, :microsecond), &1.session.id})}
+        {:ok, if(request == :all, do: rows, else: %{page | rows: rows})}
       end
     end)
   end
@@ -148,60 +163,69 @@ defmodule Ritmica.Scheduling.Groups do
     end)
   end
 
-  def schedules(actor, org, branch_id, filters \\ %{}, kind \\ :group) do
+  def schedules(actor, org, branch_id, filters \\ %{}, kind \\ :group, request \\ :all) do
     series_access(actor, org, kind, :read, fn member ->
       with :ok <- manager(member),
            {:ok, branch} <- series_branch(member, org, branch_id, kind) do
-        rows =
-          Repo.all(
-            from(series in Series,
-              as: :series,
-              join: service in Service,
-              on: service.id == series.service_id,
-              left_join: category in Category,
-              on:
-                category.id == service.category_id and
-                  category.organization_id == service.organization_id,
-              join: s in Session,
-              on: s.series_id == series.id,
-              join: trainer in Performer,
-              on: trainer.id == s.performer_id,
-              left_join: space in Space,
-              on: space.id == s.space_id and space.branch_id == s.branch_id,
-              where:
-                series.organization_id == ^org and series.branch_id == ^branch.id and
-                  series.kind == ^kind,
-              group_by: [series.id, service.id, category.id],
-              order_by: [desc: max(s.starts_at), desc: series.id],
-              select: %{
-                series: series,
-                service: service.name,
-                category: category.name,
-                first: min(s.starts_at),
-                last: max(s.starts_at),
-                count: count(s.id),
-                trainers: fragment("array_agg(DISTINCT ?)", trainer.name),
-                rooms: fragment("array_agg(DISTINCT coalesce(?, ?))", space.name, "Не указано"),
-                weekdays:
-                  fragment(
-                    "array_agg(DISTINCT extract(isodow FROM timezone(?, ? AT TIME ZONE 'UTC'))::int)",
-                    ^branch.time_zone,
-                    s.starts_at
-                  ),
-                times:
-                  fragment(
-                    "array_agg(DISTINCT concat(to_char(timezone(?, ? AT TIME ZONE 'UTC'), 'HH24:MI'), '–', to_char(timezone(?, ? AT TIME ZONE 'UTC'), 'HH24:MI')))",
-                    ^branch.time_zone,
-                    s.starts_at,
-                    ^branch.time_zone,
-                    s.ends_at
-                  )
-              }
-            )
-            |> filter_schedules(filters || %{}, member, branch)
+        query =
+          from(series in Series,
+            as: :series,
+            join: service in Service,
+            on: service.id == series.service_id,
+            left_join: category in Category,
+            on:
+              category.id == service.category_id and
+                category.organization_id == service.organization_id,
+            join: s in Session,
+            on: s.series_id == series.id,
+            join: trainer in Performer,
+            on: trainer.id == s.performer_id,
+            left_join: space in Space,
+            on: space.id == s.space_id and space.branch_id == s.branch_id,
+            where:
+              series.organization_id == ^org and series.branch_id == ^branch.id and
+                series.kind == ^kind,
+            group_by: [series.id, service.id, category.id],
+            order_by: [desc: max(s.starts_at), desc: series.id],
+            select: %{
+              series: series,
+              service: service.name,
+              category: category.name,
+              first: min(s.starts_at),
+              last: max(s.starts_at),
+              count: count(s.id),
+              trainers: fragment("array_agg(DISTINCT ?)", trainer.name),
+              rooms: fragment("array_agg(DISTINCT coalesce(?, ?))", space.name, "Не указано"),
+              weekdays:
+                fragment(
+                  "array_agg(DISTINCT extract(isodow FROM timezone(?, ? AT TIME ZONE 'UTC'))::int)",
+                  ^branch.time_zone,
+                  s.starts_at
+                ),
+              times:
+                fragment(
+                  "array_agg(DISTINCT concat(to_char(timezone(?, ? AT TIME ZONE 'UTC'), 'HH24:MI'), '–', to_char(timezone(?, ? AT TIME ZONE 'UTC'), 'HH24:MI')))",
+                  ^branch.time_zone,
+                  s.starts_at,
+                  ^branch.time_zone,
+                  s.ends_at
+                )
+            }
           )
+          |> filter_schedules(filters || %{}, member, branch)
 
-        {:ok, if(kind == :personal, do: personal_summary(rows, member, branch), else: rows)}
+        decorate = fn rows ->
+          if kind == :personal, do: personal_summary(rows, member, branch), else: rows
+        end
+
+        case request do
+          :all ->
+            {:ok, decorate.(Repo.all(query))}
+
+          {:page, n} ->
+            result = Ritmica.ListPage.read(query, n)
+            {:ok, Map.update!(result, :rows, decorate)}
+        end
       end
     end)
   end
@@ -315,16 +339,16 @@ defmodule Ritmica.Scheduling.Groups do
           Repo.all(
             from(b in Ritmica.Scheduling.Booking,
               where: b.session_id in ^ids and b.status in [:confirmed, :completed],
-              order_by: b.id,
-              select: {b.session_id, b.seats}
+              group_by: b.session_id,
+              select: {b.session_id, type(sum(b.seats), :integer)}
             )
           )
-          |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+          |> Map.new()
 
         dates =
           Enum.map(
             decorate_dates(dates),
-            &Map.put(&1, :seats, Enum.sum(Map.get(participants, &1.session.id, [])))
+            &Map.put(&1, :seats, Map.get(participants, &1.session.id, 0))
           )
 
         dates = if kind == :personal, do: personal_dates(dates, member), else: dates
@@ -782,6 +806,19 @@ defmodule Ritmica.Scheduling.Groups do
         false -> {:error, :not_found}
         nil -> {:error, :not_found}
         error -> error
+      end
+    end)
+  end
+
+  @doc "Create all new customers and their series as one command, rolling back on any conflict."
+  def with_new_customers(attrs, create_customers, save_series) do
+    Repo.transaction(fn ->
+      with {:ok, customers} <- create_customers.(),
+           complete = Map.update!(attrs, :customers, &(&1 ++ customers)),
+           {:ok, result} <- save_series.(complete) do
+        result
+      else
+        {:error, reason} -> Repo.rollback(reason)
       end
     end)
   end

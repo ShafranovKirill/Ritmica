@@ -23,6 +23,7 @@ defmodule Ritmica.Permissions do
     consent: gettext_noop("Регистрировать согласия клиентов"),
     notes: gettext_noop("Просматривать заметки"),
     write_notes: gettext_noop("Добавлять заметки"),
+    manage_notes: gettext_noop("Редактировать и удалять чужие заметки"),
     visit_comment: gettext_noop("Изменять комментарий к записи"),
     journal: gettext_noop("Журнал и карточки визитов"),
     book: gettext_noop("Создание записей"),
@@ -55,6 +56,7 @@ defmodule Ritmica.Permissions do
   @keys Keyword.keys(@features)
   @admin_features @organization ++
                     [
+                      :manage_notes,
                       :payment_stores,
                       :network_catalog,
                       :edit_branch,
@@ -71,7 +73,7 @@ defmodule Ritmica.Permissions do
     {gettext_noop("Запись и журнал"),
      ~w(journal book reschedule transition visit_comment waitlist publication)a},
     {gettext_noop("Клиенты и CRM"),
-     ~w(customers create_customer edit_customer view_contacts consent notes write_notes crm)a},
+     ~w(customers create_customer edit_customer view_contacts consent notes write_notes manage_notes crm)a},
     {gettext_noop("Расписание и занятия"),
      ~w(schedule edit_schedule edit_own_windows groups edit_groups attendance bulk cancel_in_bulk calendar)a},
     {gettext_noop("Филиалы и каталог"), ~w(catalog network_catalog edit_branch)a},
@@ -170,6 +172,7 @@ defmodule Ritmica.Permissions do
   def features(:performer), do: Keyword.drop(@features, @admin_features)
   def features(role) when role in [:admin, :reception], do: @features
 
+  def default?(_, :manage_notes), do: false
   def default?(_, :edit_own_windows), do: false
   def default?(_, :personal_stats), do: true
   def default?(:reception, key), do: key in @reception_grants

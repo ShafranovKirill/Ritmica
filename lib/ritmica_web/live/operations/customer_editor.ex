@@ -33,7 +33,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerEditor do
     if authenticated?(socket) do
       {:noreply, save(socket, params)}
     else
-      {:noreply, redirect(socket, to: "/admin/sign-in")}
+      {:noreply, RitmicaWeb.WorkplaceAuth.expired(socket)}
     end
   end
 
@@ -53,7 +53,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerEditor do
     case result do
       {:ok, saved} ->
         send(self(), {:customer_saved, socket.assigns.id, saved.id})
-        push_event(socket, "admin:saved", %{id: "customer-editor"})
+        push_event(socket, "editor:saved", %{id: "customer-editor"})
 
       {:error, :stale_customer} ->
         case Customers.get(actor, org.id, client.id) do
@@ -93,7 +93,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerEditor do
   defp invalid(socket, {:error, reason} = error, attrs) do
     socket
     |> assign(notice: message(reason), errors: AdminFields.errors(error), draft: attrs)
-    |> push_event("admin:invalid", %{id: "customer-editor"})
+    |> push_event("editor:invalid", %{id: "customer-editor"})
   end
 
   defp message(:stale_customer),
@@ -111,7 +111,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerEditor do
       <p :if={@stale?} class="work-hint">
         {gettext("Текущие данные:")} {@client.name}<span :if={@client.phone}> {@client.phone}</span> {person_name(@data.people, @client.performer_id)}
       </p>
-      <form id="customer-editor" data-admin-editor phx-submit="save-client" phx-target={@myself} class={["admin-stack", @client && "work-card admin-card"]}>
+      <form id="customer-editor" data-admin-editor data-editor-key={@key} phx-submit="save-client" phx-target={@myself} class={["admin-stack", @client && "work-card admin-card"]}>
         <input type="hidden" name="key" value={@key} />
         <h3 :if={@client}>{gettext("Изменить клиента")}</h3>
         <.field name="name" label={gettext("Имя")} maxlength="160" required value={Map.get(@draft, "name", @client && @client.name)} error={@errors["name"]} />

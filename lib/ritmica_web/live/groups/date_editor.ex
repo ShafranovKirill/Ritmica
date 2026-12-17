@@ -13,7 +13,8 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
   alias RitmicaWeb.GroupsLive
 
   @impl true
-  def mount(socket), do: {:ok, assign(socket, revision: nil, notice: nil)}
+  def mount(socket),
+    do: {:ok, assign(RitmicaWeb.WorkplaceAuth.guard_events(socket), revision: nil, notice: nil)}
 
   @impl true
   def update(assigns, socket) do
@@ -37,8 +38,10 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
   def handle_event(event, params, socket) do
     socket = refresh_series_editor(socket)
 
-    if socket.assigns.data,
-      do: {:noreply, command(event, params, socket)},
+    socket = if socket.assigns.data, do: command(event, params, socket), else: socket
+
+    if event == "save-dates" && socket.assigns.date_error,
+      do: {:noreply, push_event(socket, "editor:invalid", %{id: "group-dates"})},
       else: {:noreply, socket}
   rescue
     DBConnection.ConnectionError ->
@@ -152,7 +155,7 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
   defp open_series(%{assigns: %{revision: revision}} = socket, series, notice) do
     send(self(), {:group_dates_saved, revision, series, notice})
 
-    push_event(socket, "admin:saved", %{id: "group-dates"})
+    push_event(socket, "editor:saved", %{id: "group-dates"})
   end
 
   defp defaults(%{page: page} = data) when page in [:create, :series] do

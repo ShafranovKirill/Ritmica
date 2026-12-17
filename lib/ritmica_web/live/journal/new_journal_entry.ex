@@ -24,8 +24,8 @@ defmodule RitmicaWeb.NewJournalEntry do
   def handle_event(event, params, socket) do
     context = socket.assigns.context
 
-    case Workplace.authenticate(context.work_token, context.purpose) do
-      {:ok, %{account_id: actor}} when actor == context.actor ->
+    case RitmicaWeb.WorkplaceAuth.current(context.work_token, context.purpose, context.actor) do
+      {:ok, _} ->
         {:noreply, dispatch(event, params, socket)}
 
       _ ->
@@ -66,6 +66,16 @@ defmodule RitmicaWeb.NewJournalEntry do
     if target == "customer_query" || form["customer_query"] != old["customer_query"],
       do: lookup(socket),
       else: socket
+  end
+
+  defp dispatch(
+         "page",
+         %{"page" => page},
+         %{assigns: %{context: %{visit: %{id: id}} = ctx, panel: "history"}} = socket
+       ) do
+    assign(socket,
+      history: rows(Journal.editor_history(ctx.actor, ctx.organization.id, id, {:page, page}))
+    )
   end
 
   defp dispatch("panel", %{"panel" => panel}, socket) when panel in @panels do
@@ -478,11 +488,7 @@ defmodule RitmicaWeb.NewJournalEntry do
   defp rows({:ok, list}), do: list
   defp rows(_), do: []
 
-  defp duration_label(n) when n < 60, do: gettext("%{minutes} мин", minutes: n)
-  defp duration_label(n) when rem(n, 60) == 0, do: gettext("%{hours} ч", hours: div(n, 60))
-
-  defp duration_label(n),
-    do: gettext("%{hours} ч %{minutes} мин", hours: div(n, 60), minutes: rem(n, 60))
+  defp duration_label(n), do: RitmicaWeb.Values.duration(n)
 
   defp sync_end(form) do
     with {:ok, start} <- time(form["time"]), {:ok, n} <- positive_id(form["duration"]) do
@@ -574,7 +580,10 @@ defmodule RitmicaWeb.NewJournalEntry do
       deleting: false,
       consent: v && consent?(ctx, client.id),
       history:
-        if(v, do: rows(Journal.editor_history(ctx.actor, ctx.organization.id, v.id)), else: []),
+        if(v,
+          do: rows(Journal.editor_history(ctx.actor, ctx.organization.id, v.id, {:page, 1})),
+          else: []
+        ),
       templates:
         if(mode == "book",
           do: rows(BookingSeries.templates(ctx.actor, ctx.organization.id, ctx.branch.id)),
@@ -663,25 +672,6 @@ defmodule RitmicaWeb.NewJournalEntry do
     end
   end
 
-  defp history_snapshot(event, visit) do
-    case (event.change || %{})["snapshot"] do
-      %{"starts_at" => iso} = data ->
-        with {:ok, date, _} <- DateTime.from_iso8601(iso) do
-          [
-            format_local(date, %{time_zone: visit.timezone}, "%d.%m.%Y %H:%M"),
-            data["performer_name"],
-            duration_label(data["duration_minutes"]),
-            attendance_label(data["attendance"])
-          ]
-        else
-          _ -> []
-        end
-
-      _ ->
-        []
-    end
-  end
-
   defp history_reason(%{reason: "Отмена из журнала"}), do: gettext("Отмена из журнала")
   defp history_reason(%{reason: "Неявка"}), do: gettext("Неявка")
   defp history_reason(%{kind: :rescheduled, reason: "rescheduled"}), do: nil
@@ -689,16 +679,7 @@ defmodule RitmicaWeb.NewJournalEntry do
 
   defp history_value(%{kind: :comment_changed, change: %{"current" => value}}), do: value
 
-  defp history_value(%{kind: :attendance_changed, change: %{"current" => status} = change}) do
-    unless change["snapshot"], do: attendance_label(status)
-  end
-
   defp history_value(_event), do: nil
-
-  defp attendance_label("cancelled"), do: gettext("Запись отменена")
-
-  defp attendance_label(key),
-    do: Enum.find_value(statuses(), fn {k, label, _} -> if key == k, do: label end)
 
   defp consent?(ctx, id) do
     email? =
@@ -707,17 +688,7 @@ defmodule RitmicaWeb.NewJournalEntry do
         Ritmica.EmailContacts.staff_status(ctx.actor, ctx.organization.id, id)
       )
 
-    email? ||
-      case Customers.list_consents(ctx.actor, ctx.organization.id, id) do
-        {:ok, entries} ->
-          case Enum.find(Enum.reverse(entries), &(&1.purpose == "service_contact")) do
-            nil -> false
-            entry -> entry.granted
-          end
-
-        _ ->
-          false
-      end
+    email? || Customers.service_consent?(ctx.actor, ctx.organization.id, id)
   end
 
   defp panel_labels,

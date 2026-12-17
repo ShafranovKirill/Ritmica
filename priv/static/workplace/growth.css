@@ -184,3 +184,38 @@
 @container (max-width: 36rem) {
   .loyalty-card { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 }
+
+.crm-directory { min-width:0; overflow:hidden; }
+#crm-directory tbody tr { position:relative; }
+#crm-directory .table-entity-link { font-weight:600; }
+#crm-directory .table-entity-link::after { content:""; position:absolute; inset:0; }
+#crm-directory small { display:block; margin-top:.25rem; }
+#crm-directory .table-action { position:relative; }
+#crm-directory .admin-actions { gap:.4rem; justify-content:flex-end; }
+#crm-directory .crm-excerpt {
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow:hidden;
+  color:var(--muted);
+  line-height:1.45;
+}
+@container records (min-width:761px) {
+  #crm-directory th:first-child { width:27%; }
+  #crm-directory th:last-child { width:8rem; text-align:end; }
+  #crm-directory th:nth-child(3):not(:last-child) { width:9rem; }
+  #crm-directory th:nth-child(4) { width:11rem; }
+  #crm-directory tbody tr:last-child td { border-bottom:0; }
+}
+@container records (max-width:760px) {
+  #crm-directory tbody tr { grid-template-columns:minmax(0,1fr) auto; }
+  #crm-directory tbody tr td:first-child { grid-area:1 / 1; }
+  #crm-directory tbody tr td:nth-child(2) { grid-column:1 / -1; }
+  #crm-directory tbody tr td:last-child { grid-area:1 / 2; }
+  #crm-directory tbody tr td:last-child::before { display:none; }
+  #crm-directory tbody tr td:nth-child(4) { text-align:end; }
+}
+#crm-card .crm-description { white-space:pre-wrap; line-height:1.5; }
+#crm-card .list-filter-fields { grid-template-columns:minmax(0,1fr); }
+#crm-card .entity-facts .admin-actions { justify-content:flex-start; }
+#crm-card .admin-stack h3 { margin:0; font-size:1rem; }

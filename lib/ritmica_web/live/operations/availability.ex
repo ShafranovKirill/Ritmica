@@ -71,7 +71,7 @@ defmodule RitmicaWeb.OperationsLive.Availability do
   def handle_event(event, params, socket) do
     if authenticated?(socket),
       do: {:noreply, command(event, params, socket)},
-      else: {:noreply, redirect(socket, to: "/admin/sign-in")}
+      else: {:noreply, RitmicaWeb.WorkplaceAuth.expired(socket)}
   end
 
   defp service_picker(%{actor: actor, data: data}) do
@@ -189,7 +189,7 @@ defmodule RitmicaWeb.OperationsLive.Availability do
           selection: [],
           searched?: false
         )
-        |> push_event("admin:invalid", %{id: "window-filters"})
+        |> push_event("editor:invalid", %{id: "window-filters"})
 
       _ ->
         failure(socket, {:error, :invalid_date})
@@ -357,7 +357,7 @@ defmodule RitmicaWeb.OperationsLive.Availability do
   defp choices(options), do: Enum.map(options, fn {key, label} -> {label, key} end)
 
   defp time(value, zone),
-    do: value |> DateTime.shift_zone!(zone) |> Elixir.Calendar.strftime("%d.%m.%Y %H:%M")
+    do: RitmicaWeb.Values.local(value, zone)
 
   defp image_url(post), do: "data:#{post.media_type};base64," <> Base.encode64(post.image)
 

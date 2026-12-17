@@ -172,21 +172,21 @@ defmodule Ritmica.Certificates do
     end)
   end
 
-  def history(actor, org, id) when is_integer(id) do
-    Payments.managed(actor, org, fn member ->
+  def history(actor, org, id) when is_integer(id), do: read_history(actor, org, id, :all)
+
+  def history_page(actor, org, id, page) when is_integer(id),
+    do: read_history(actor, org, id, {:page, page})
+
+  defp read_history(actor, org, id, request) do
+    Payments.Transaction.read_history(actor, org, fn member ->
       with {:ok, card} <- scoped(member, id) do
-        entries =
-          Repo.all(
-            from(e in CertificateEntry, where: e.certificate_id == ^card.id, order_by: e.id)
+        query =
+          from(e in CertificateEntry,
+            where: e.organization_id == ^org and e.certificate_id == ^card.id
           )
 
-        {:ok,
-         %{
-           certificate: card,
-           selling_branch_id: card.account_branch_id,
-           entries: entries,
-           booking_branches: Journal.benefit_booking_branches(member, entries)
-         }}
+        history = Payments.BenefitHistory.load(member, query, request)
+        {:ok, Map.merge(history, %{certificate: card, selling_branch_id: card.account_branch_id})}
       end
     end)
   end
@@ -335,7 +335,12 @@ defmodule Ritmica.Certificates do
 
   defp scoped(member, id) do
     with {:ok, card} <-
-           Access.found(Repo.get_by(Certificate, organization_id: member.organization_id, id: id)),
+           Access.found(
+             Repo.get_by(from(p in Certificate, lock: "FOR SHARE"),
+               organization_id: member.organization_id,
+               id: id
+             )
+           ),
          {:ok, _} <- Access.branch(member, card.account_branch_id),
          {:ok, _} <- Customers.scoped_customer(member, card.customer_id),
          do: {:ok, card}

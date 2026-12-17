@@ -24,11 +24,8 @@
     />
     <div class="work-workspace">
       <RitmicaWeb.AdminFields.page_header :if={@data} title={@data.title}>
-        <:action :if={!@data[:catalog] && @data.section in [:types, :passes, :certificates]}>
-          <RitmicaWeb.LoyaltyLive.navigation org={@data.org} branch={@data.branch && @data.branch.id} />
-        </:action>
         <:action :if={(@data[:catalog] || (@data[:local_kind] && Ritmica.Permissions.available?(@data.org, :edit_branch))) && @data.branches != []}>
-          <.link id="finance-open-type" patch={towards(@data, @params, %{"new" => @data[:catalog] || @data[:local_kind], "op" => @key})} class="work-button work-primary">{sheet_title(:types, @params)}</.link>
+          <.link id="finance-open-type" patch={towards(@data, @params, %{"new" => @data[:catalog] || @data[:local_kind], "op" => @key})} class="work-button work-primary">{sheet_title(:types, %{"kind" => @data[:catalog] || @data[:local_kind]})}</.link>
         </:action>
         <:action :if={@data.section in [:passes, :certificates]}>
           <.link id="finance-open-issue" patch={towards(@data, @params, %{"new" => "issue", "op" => @key})} class="work-button work-primary">{gettext("Выдать")}</.link>
@@ -112,7 +109,52 @@
             </RitmicaWeb.FilterBar.form>
           </SaladUI.Card.card>
 
-          <SaladUI.Card.card :if={section in [:payments, :cash, :receipts, :types, :passes, :certificates] && !@data[:period_errors]}
+          <%= if section == :types do %>
+            <% product = @data[:local_kind] || @data[:catalog] %>
+            <% amount = if product == "certificate", do: gettext("Номинал"), else: gettext("Стоимость") %>
+            <RitmicaWeb.FilterBar.form id="finance-type-filters" class="list-tools" phx-change="type-sort" phx-submit="type-sort">
+              <.field type="search" name="name" label={gettext("Поиск по названию")} placeholder={gettext("Поиск по названию")} value={@params["name"]} maxlength="120" phx-debounce="300" />
+              <RitmicaWeb.FilterBar.sort id="finance-type-rows-sort" value={@params["sort"]} options={type_orders(product)} />
+            </RitmicaWeb.FilterBar.form>
+            <RitmicaWeb.FilterBar.empty :if={@data.rows == []} reset={if @params["name"] not in [nil, ""], do: towards(@data, Map.take(@params, ~w(kind sort)))}>
+              {if @params["name"] not in [nil, ""], do: gettext("По этому названию ничего не найдено."), else: gettext("Список пока пуст.")}
+            </RitmicaWeb.FilterBar.empty>
+            <SaladUI.Card.card :if={@data.rows != []} class="work-card loyalty-directory">
+              <RitmicaWeb.DataTable.table id="benefit-types" class="loyalty-table">
+                <SaladUI.Table.table_header>
+                  <SaladUI.Table.table_row>
+                    <SaladUI.Table.table_head>{gettext("Название")}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_head :if={!product}>{gettext("Тип")}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_head :if={product != "certificate"}>{gettext("Посещения")}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_head>{amount}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_head>{gettext("В этом филиале")}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_head class="loyalty-actions-col">{gettext("Действия")}</SaladUI.Table.table_head>
+                  </SaladUI.Table.table_row>
+                </SaladUI.Table.table_header>
+                <SaladUI.Table.table_body>
+                  <SaladUI.Table.table_row :for={row <- @data.rows} id={"finance-entry-#{row.id}"}>
+                    <SaladUI.Table.table_cell data-label={gettext("Название")}>
+                      {row.name} <RitmicaWeb.SharedItem.badge :if={!row.owner_branch_id} masculine />
+                    </SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell :if={!product} data-label={gettext("Тип")}>{kind(row.kind)}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell :if={product != "certificate"} data-label={gettext("Посещения")}>{row.terms["visits"] || "—"}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell data-label={amount}>{benefit_amount(row)}</SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell data-label={gettext("В этом филиале")}>
+                      <RitmicaWeb.SharedItem.loyalty_status item={row} kind="type" />
+                    </SaladUI.Table.table_cell>
+                    <SaladUI.Table.table_cell class="loyalty-actions-col">
+                      <RitmicaWeb.DataTable.action :if={editable_type?(row, org, branch && branch.id) || branch_control?(row, org)}
+                        id={"finance-edit-type-#{row.id}"} patch={towards(@data, @params, %{"edit" => row.id, "kind" => to_string(row.kind)})}
+                        icon="pencil" label={gettext("Изменить")} />
+                    </SaladUI.Table.table_cell>
+                  </SaladUI.Table.table_row>
+                </SaladUI.Table.table_body>
+              </RitmicaWeb.DataTable.table>
+              <RitmicaWeb.Pagination.bounded id="finance-type-rows-pages" first={towards(@data, Map.delete(@params, "page"))} result={@data} />
+            </SaladUI.Card.card>
+          <% end %>
+
+          <SaladUI.Card.card :if={section in [:payments, :cash, :receipts, :passes, :certificates] && !@data[:period_errors]}
             class="work-card admin-card admin-stack" aria-label={gettext("Реестр")} role="region">
             <p :if={@data.rows == []} class="work-empty">
               {if map_size(params_for(@params)) == 0 && @data[:period_filters] in [nil, %{}], do: gettext("В реестре пока нет записей."), else: gettext("По выбранным параметрам записей нет.")}
@@ -120,8 +162,6 @@
               <.link :if={section == :cash && map_size(params_for(@params)) == 0} patch={path(org.id, section, branch.id, %{"all_dates" => "1"})} class="work-button work-outline">{gettext("Посмотреть за всё время")}</.link>
             </p>
             <div :if={@data.rows != []} class="finance-table-wrap">
-              <RitmicaWeb.TableCollection.collection :let={page_rows} enabled={section == :types} id="finance-type-rows" rows={@data.rows}
-                orders={[{"name", gettext("По названию"), &String.downcase(&1.name)}, {"kind", gettext("По типу"), &kind(&1.kind)}]}>
                 <RitmicaWeb.DataTable.table class="finance-table">
                   <SaladUI.Table.table_header>
                     <SaladUI.Table.table_row :if={section in [:payments, :cash, :receipts]}>
@@ -129,14 +169,14 @@
                       </SaladUI.Table.table_head>
                       <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Состояние")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}} class="finance-number">{if section == :receipts, do: gettext("Номинал чека"), else: gettext("Сумма")}</SaladUI.Table.table_head>
                     </SaladUI.Table.table_row>
-                    <SaladUI.Table.table_row :if={section in [:types, :passes, :certificates]}>
-                      <SaladUI.Table.table_head {%{scope: "col"}}>{if section == :types, do: gettext("Название"), else: gettext("Выдано")}</SaladUI.Table.table_head>
-                      <SaladUI.Table.table_head {%{scope: "col"}}>{if section == :types, do: gettext("Тип"), else: gettext("Дата выдачи")}</SaladUI.Table.table_head>
-                      <SaladUI.Table.table_head {%{scope: "col"}} class="finance-number">{if section == :types, do: gettext("Условия"), else: gettext("Доступный остаток")}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_row :if={section in [:passes, :certificates]}>
+                      <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Выдано")}</SaladUI.Table.table_head>
+                      <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Дата выдачи")}</SaladUI.Table.table_head>
+                      <SaladUI.Table.table_head {%{scope: "col"}} class="finance-number">{gettext("Доступный остаток")}</SaladUI.Table.table_head>
                     </SaladUI.Table.table_row>
                   </SaladUI.Table.table_header>
                   <SaladUI.Table.table_body>
-                    <SaladUI.Table.table_row :for={row <- page_rows} id={"finance-entry-#{row.id}"}>
+                    <SaladUI.Table.table_row :for={row <- @data.rows} id={"finance-entry-#{row.id}"}>
                       <%= if section in [:payments, :cash, :receipts] do %>
                         <SaladUI.Table.table_cell data-label={gettext("Операция")}>
                           <.link id={"finance-row-#{row.id}"} class="work-inline-link"
@@ -151,20 +191,13 @@
                         <SaladUI.Table.table_cell data-label={gettext("Состояние")}><SaladUI.Badge.badge class="work-badge">{if section == :cash, do: gettext("Проведено"), else: record_label(row)}</SaladUI.Badge.badge></SaladUI.Table.table_cell>
                         <SaladUI.Table.table_cell data-label={if section == :receipts, do: gettext("Номинал чека"), else: gettext("Сумма")} class="finance-number">{ledger_amount(section, row)}</SaladUI.Table.table_cell>
                       <% else %>
-                        <SaladUI.Table.table_cell data-label={if section == :types, do: gettext("Название"), else: gettext("Выдано")}>
-                          <strong :if={section == :types}>{row.name}</strong>
-                          <RitmicaWeb.SharedItem.badge :if={section == :types && !row.owner_branch_id} masculine />
-                          <RitmicaWeb.SharedItem.visibility :if={section == :types && is_list(row.disabled_branch_ids) && Ritmica.Permissions.available?(org,:edit_branch)} kind="type" event="type-visibility" item={row} />
-                          <span :if={section == :types && !row.branch_visible && !Ritmica.Permissions.available?(org,:edit_branch)} class="work-hint">{gettext("Отключено здесь")}</span>
-                          <RitmicaWeb.DataTable.action :if={section == :types && editable_type?(row,org,branch.id)}
-                            id={"finance-edit-type-#{row.id}"} patch={towards(@data, @params, %{"edit" => row.id,"kind" => to_string(row.kind)})} icon="pencil" label={gettext("Изменить")} />
-                          <.link :if={section != :types} id={"finance-row-#{row.id}"} patch={towards(@data, @params, %{"detail" => row.id, "op" => @key})}
+                        <SaladUI.Table.table_cell data-label={gettext("Выдано")}>
+                          <.link id={"finance-row-#{row.id}"} patch={towards(@data, @params, %{"detail" => row.id, "op" => @key})}
                             class="work-inline-link">№{row.id}</.link>
-                          <div :if={section != :types}><RitmicaWeb.TableLinks.entity kind={:customer} org={org} branch={branch.id} id={row.customer_id} label={row.customer_name} /></div>
+                          <div><RitmicaWeb.TableLinks.entity kind={:customer} org={org} branch={branch.id} id={row.customer_id} label={row.customer_name} /></div>
                         </SaladUI.Table.table_cell>
-                        <SaladUI.Table.table_cell data-label={if section == :types, do: gettext("Тип"), else: gettext("Дата выдачи")}>{if section == :types, do: kind(row.kind), else: format_time(row.inserted_at, branch)}</SaladUI.Table.table_cell>
-                        <SaladUI.Table.table_cell data-label={if section == :types, do: gettext("Условия"), else: gettext("Доступный остаток")} class="finance-number">{case section do
-                          :types -> type_summary(row)
+                        <SaladUI.Table.table_cell data-label={gettext("Дата выдачи")}>{format_time(row.inserted_at, branch)}</SaladUI.Table.table_cell>
+                        <SaladUI.Table.table_cell data-label={gettext("Доступный остаток")} class="finance-number">{case section do
                           :passes -> gettext("%{row_available} из %{row_total}", row_available: row.available, row_total: row.total)
                           :certificates -> booking_price(row.available_minor, row.currency)
                         end}</SaladUI.Table.table_cell>
@@ -172,15 +205,138 @@
                     </SaladUI.Table.table_row>
                   </SaladUI.Table.table_body>
                 </RitmicaWeb.DataTable.table>
-              </RitmicaWeb.TableCollection.collection>
             </div>
-            <.live_component :if={section != :types} module={RitmicaWeb.Pagination} id="finance-pages"
+            <.live_component module={RitmicaWeb.Pagination} id="finance-pages" trail={@data.trail} empty={@data.rows == [] && !@params["detail"] && !@data[:period_errors]}
               first={towards(@data, Map.delete(@params, "after"))}
               current={Map.take(@params, ~w(after))}
               next={@data[:next] && %{"after" => @data.next}} />
           </SaladUI.Card.card>
 
-          <RitmicaWeb.WorkplaceControls.dialog :if={(@params["detail"] || @params["new"] || @params["edit"]) && !@data[:period_errors] && (!@data[:catalog] || @data.branches != [])}
+          <% benefit = section in [:passes, :certificates] && is_map(@data[:detail]) %>
+          <%= if benefit do %>
+            <% item = @data.detail %>
+            <% product = item[:pass] || item.certificate %>
+            <% parent = case RitmicaWeb.EntityTrail.pop(@actor,org,@params) do
+              {:customer,url} -> url
+              _ -> RitmicaWeb.EntityDrawer.return_path(org.id,@params["from_customer"],:customer)
+            end %>
+            <% tab_path = fn key -> towards(@data,@params,Map.merge(Map.take(@params,~w(detail via from_customer op)),%{"tab" => key})) end %>
+            <RitmicaWeb.EntityDrawer.drawer id="finance-sheet" title={sheet_title(section,@params)} caption={branch.name}
+              trigger={sheet_focus(@params)} close={towards(@data,@params)} back={if parent, do: {parent,gettext("К клиенту")}}
+              actor={@actor} token={@work_token} org={org} zone={branch.time_zone}
+              target={{if(section == :passes, do: :pass, else: :certificate), product.id}}
+              tab={@params["tab"]} tabs={[{"info",gettext("Информация")},{"history",gettext("История")}]} path={tab_path} :let={active}>
+              <:summary><p>{format_time(product.inserted_at,branch)}</p></:summary>
+              <div :if={active == "info"} class="work-card admin-card"><.benefit_summary item={item} branch={branch} /></div>
+              <div :if={active == "history"} class="work-card admin-card admin-stack">
+                <h3>{gettext("История")}</h3>
+                <div id="finance-history-rows" class="table-collection">
+                  <% history_path = towards(@data,@params,Map.merge(Map.take(@params,~w(detail history_page)),%{"tab"=>"history"})) %>
+                  <% visit_trail = RitmicaWeb.EntityTrail.push(@actor,org.id,history_path,@params) %>
+                  <RitmicaWeb.History.events id="benefit-event" rows={item.entries} zone={branch.time_zone}
+                    authors={item.authors} title={&operation_name(&1.operation)} empty={gettext("Изменений пока нет.")}>
+                    <:detail :let={event}>
+                      <span>{if section == :passes, do: RitmicaWeb.Values.signed(event.delta), else: RitmicaWeb.Values.signed_amount(event.delta_minor, item.certificate.currency)}</span>
+                      <% usage_branch = item.booking_branches[event.booking_id] %>
+                      <span :if={usage_branch}>{gettext("Филиал визита №")}{usage_branch}</span>
+                      <.link :if={usage_branch && RitmicaWeb.TableLinks.journal?(org,usage_branch)} navigate={RitmicaWeb.TableLinks.link(org,usage_branch,:booking,event.booking_id,visit_trail)} class="work-inline-link">{gettext("Визит №")}{event.booking_id}</.link>
+                      <span :if={event.booking_id && !usage_branch} class="work-hint">{gettext("Объект недоступен.")}</span>
+                    </:detail>
+                    <:continuation>
+                      <RitmicaWeb.Pagination.bounded id="finance-history-rows-pages" result={item} first={tab_path.("history")} param="history_page" />
+                    </:continuation>
+                  </RitmicaWeb.History.events>
+                </div>
+              </div>
+            </RitmicaWeb.EntityDrawer.drawer>
+          <% end %>
+          <RitmicaWeb.AdminFields.create_dialog :if={section == :types && (@params["edit"] || @params["new"] in ["pass","certificate"]) && @data.branches != []}
+            id="finance-sheet" modal_class="loyalty-editor" size={:large}
+            title={sheet_title(:types, Map.put(@params, "kind", @data[:local_kind] || @data[:catalog]))}
+            trigger={sheet_focus(@params)} close_path={towards(@data, @params)}>
+            <% current_kind = @data[:catalog] || @data[:local_kind] %>
+            <% pass? = current_kind == "pass" %>
+            <% current_branch = branch || hd(@data.branches) %>
+            <% selected = @data.selected %>
+            <p :if={@error && !@draft["revision"] && @params["edit"]} class="work-alert" role="alert">{@error}</p>
+            <%= if selected && !editable_type?(selected, org, current_branch.id) && branch_control?(selected, org) do %>
+              <form id="finance-availability" phx-submit="type-visibility" class="admin-stack">
+                <SaladUI.Card.card class="work-card admin-card admin-stack">
+                  <h3>{selected.name}</h3>
+                  <RitmicaWeb.SharedItem.setting name="visible" checked={selected.branch_visible} label={gettext("Доступен в филиале «%{name}»", name: current_branch.name)}
+                    hint={gettext("Влияет только на новые продажи и выдачи. Условия уже выданных не изменятся.")} />
+                </SaladUI.Card.card>
+                <RitmicaWeb.AdminFields.save_bar label={gettext("Сохранить")} />
+              </form>
+            <% else %>
+              <form :if={(@params["new"] in ["pass","certificate"] || @draft["revision"]) && (@data[:catalog] || Ritmica.Permissions.available?(org, :edit_branch))}
+                id="finance-type-form" phx-change="draft" phx-submit="create-type" data-admin-editor class="admin-stack">
+                <input :if={@params["edit"]} type="hidden" name="values[revision]" value={@draft["revision"]} />
+                <input type="hidden" name="values[kind]" value={current_kind} />
+                <SaladUI.Card.card class="work-card admin-card admin-stack">
+                  <h3>{gettext("Основное")}</h3>
+                  <.field name="values[name]" label={gettext("Название")} value={@draft["name"]} maxlength="120" required />
+                  <RitmicaWeb.SharedItem.setting :if={branch} name="values[branch_enabled]" checked={@draft["branch_enabled"] != "false"}
+                    label={gettext("Доступен в филиале «%{name}»", name: current_branch.name)}
+                    hint={gettext("Влияет только на новые продажи и выдачи. Условия уже выданных не изменятся.")} />
+                  <RitmicaWeb.SharedItem.setting :if={Ritmica.Permissions.available?(org,:shared_benefits)} name="values[shared]" checked={@draft["shared"] == "true"}
+                    label={gettext("Общий для всех филиалов")} hint={gettext("Филиалы используют одни условия. Каждый филиал может отключить выдачу у себя.")} />
+                </SaladUI.Card.card>
+                <SaladUI.Card.card class="work-card admin-card admin-stack">
+                  <h3>{if pass?, do: gettext("Посещения и стоимость"), else: gettext("Номинал и срок")}</h3>
+                  <div class="loyalty-fields">
+                    <div :if={pass?}>
+                      <.field name="values[visits]" label={gettext("Количество посещений")} type="number" value={@draft["visits"]} min="1" max="1000" required />
+                    </div>
+                    <div :if={pass?}>
+                      <.field name="values[price]" label={gettext("Цена онлайн-продажи")} inputmode="decimal" value={@draft["price"]} placeholder={gettext("Без онлайн-продажи")} />
+                    </div>
+                    <div :if={!pass?}>
+                      <.field name="values[nominal]" label={gettext("Номинал")} inputmode="decimal" value={@draft["nominal"]} required />
+                    </div>
+                    <div>
+                      <.field name="values[currency]" label={gettext("Код валюты")} value={@draft["currency"] || "RUB"} maxlength="3" pattern="[A-Z]{3}" required />
+                    </div>
+                    <div>
+                      <.field name="values[expiry]" type="date" label={gettext("Действует по")} value={@draft["expiry"]} />
+                    </div>
+                  </div>
+                  <p class="work-hint">{gettext("Оставьте дату пустой, чтобы не ограничивать срок действия.")} {if pass?, do: gettext("Часовой пояс филиала — %{zone}.", zone: current_branch.time_zone)}</p>
+                </SaladUI.Card.card>
+                <SaladUI.Card.card class="work-card admin-card admin-stack">
+                  <% previous = if selected && service_choice(selected.terms, @data.services) == "keep", do: [%{id: "keep", name: gettext("Сохранить прежний набор услуг")}], else: [] %>
+                  <% service = Enum.find(previous ++ @data.services, &(to_string(&1.id) == to_string(@draft["service"]))) %>
+                  <RitmicaWeb.Disclosure.section id="benefit-service-options">
+                    <:title>{gettext("Услуги")} · {if service, do: service.name, else: gettext("Все услуги")}</:title>
+                    <RitmicaWeb.ServicePicker.picker id="benefit-service" name="values[service]" query_name="values[service_query]"
+                      value={@draft["service"] || ""} query={@draft["service_query"]} categories={@data.categories} items={@data.services}
+                      shortcuts={previous ++ [%{id: "", name: gettext("Все услуги")}]} />
+                  </RitmicaWeb.Disclosure.section>
+                </SaladUI.Card.card>
+                <SaladUI.Card.card class="work-card admin-card admin-stack">
+                  <h3>{gettext("Правила использования")}</h3>
+                  <RitmicaWeb.SharedItem.setting :if={!pass?} name="values[partial]" checked={@draft["partial"] in ["on","true"]}
+                    label={gettext("Использовать частями")} hint={gettext("Остаток можно потратить при следующем визите.")} />
+                  <RitmicaWeb.SharedItem.setting :if={!pass?} name="values[combine]" checked={@draft["combine"] in ["on","true"]}
+                    label={gettext("Разрешить доплату")} hint={gettext("Если баланса не хватает, клиент может доплатить другим способом.")} />
+                  <p :if={!pass? && @draft["partial"] not in ["true","on"] && @draft["combine"] not in ["true","on"]} class="work-hint">
+                    {gettext("Без частичного использования и доплаты стоимость услуги должна точно совпадать с остатком сертификата.")}
+                  </p>
+                  <RitmicaWeb.SharedItem.setting name="values[late_restore]" checked={@draft["late_restore"] in ["on","true"]}
+                    label={if pass?, do: gettext("Вернуть посещение при поздней отмене"), else: gettext("Вернуть сумму при поздней отмене")} />
+                  <RitmicaWeb.SharedItem.setting name="values[no_show_restore]" checked={@draft["no_show_restore"] in ["on","true"]}
+                    label={if pass?, do: gettext("Вернуть посещение при неявке"), else: gettext("Вернуть сумму при неявке")} />
+                </SaladUI.Card.card>
+                <div :if={@draft["review"]} role="status" class="work-hint">
+                  <input type="hidden" name="values[confirmation]" value={@draft["review"].token} />
+                  {if @draft["review"].shared, do: gettext("Условия станут общими для текущих и новых филиалов. Других филиалов сейчас — %{count}.",count: @draft["review"].count), else: gettext("Доступ останется только здесь. Других филиалов — %{count}.",count: @draft["review"].count)}
+                </div>
+                <p :if={@error} class="work-alert" role="alert">{@error}</p>
+                <RitmicaWeb.AdminFields.save_bar label={if @draft["review"], do: gettext("Подтвердить изменение"), else: gettext("Сохранить")} />
+              </form>
+            <% end %>
+          </RitmicaWeb.AdminFields.create_dialog>
+          <RitmicaWeb.WorkplaceControls.dialog :if={section != :types && !benefit && (@params["detail"] || @params["new"] || @params["edit"]) && !@data[:period_errors] && (!@data[:catalog] || @data.branches != [])}
             id="finance-sheet" class="work-sheet finance-sheet" phx-hook="GroupSheet"
             phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
             aria-labelledby="finance-sheet-title" data-return-focus={sheet_focus(@params)}>
@@ -281,32 +437,6 @@
                 </form>
               </div>
 
-              <form :if={section == :types && (@params["new"] in ["pass","certificate"] || @draft["revision"]) && (@data[:catalog] || Ritmica.Permissions.available?(org, :edit_branch))} id="finance-type-form"
-                phx-change="draft" phx-submit="create-type" data-admin-editor class="finance-form">
-                <% current_kind = @data[:catalog] || @data[:local_kind] %>
-                <input :if={@params["edit"]} type="hidden" name="values[revision]" value={@draft["revision"]} />
-                <RitmicaWeb.SharedItem.scope :if={Ritmica.Permissions.available?(org,:shared_benefits)} masculine name="values[shared]" checked={@draft["shared"]=="true"} existing={!!@params["edit"]} />
-                <input type="hidden" name="values[kind]" value={current_kind} />
-                <.field name="values[name]" label={gettext("Название")} value={@draft["name"]} maxlength="120" required />
-                <.field :if={current_kind == "pass"} name="values[visits]" label={gettext("Количество посещений")} type="number"
-                  value={@draft["visits"]} min="1" max="1000" required />
-                <.field :if={current_kind == "pass"} name="values[price]" label={gettext("Цена онлайн-продажи")} inputmode="decimal" value={@draft["price"]} />
-                <.field :if={current_kind == "certificate"} name="values[nominal]" label={gettext("Номинал")} inputmode="decimal" value={@draft["nominal"]} required />
-                <.field name="values[currency]" label={gettext("Валюта")} value={@draft["currency"] || "RUB"} maxlength="3" required />
-                <.field name="values[service]" label={gettext("Услуга")} type="select" value={@draft["service"]}
-                  options={[{gettext("Все услуги"), ""} | Enum.map(@data.services, &{&1.name, &1.id})]} />
-                <.field name="values[expiry]" type="date" label={if current_kind == "pass", do: gettext("Действует по (%{zone})", zone: (if @data[:catalog], do: hd(@data.branches), else: branch).time_zone), else: gettext("Действует по")} value={@draft["expiry"]} />
-                <SaladUI.Label.label :if={current_kind == "certificate"}><RitmicaWeb.WorkplaceControls.checkbox name="values[partial]" checked={@draft["partial"] == "on"} /> {gettext("Разрешить частичное использование")}</SaladUI.Label.label>
-                <SaladUI.Label.label :if={current_kind == "certificate"}><RitmicaWeb.WorkplaceControls.checkbox name="values[combine]" checked={@draft["combine"] == "on"} /> {gettext("Разрешить доплату другим способом")}</SaladUI.Label.label>
-                <SaladUI.Label.label><RitmicaWeb.WorkplaceControls.checkbox name="values[late_restore]" checked={@draft["late_restore"] == "on"} /> {gettext("Восстановить при поздней отмене")}</SaladUI.Label.label>
-                <SaladUI.Label.label><RitmicaWeb.WorkplaceControls.checkbox name="values[no_show_restore]" checked={@draft["no_show_restore"] == "on"} /> {gettext("Восстановить при неявке")}</SaladUI.Label.label>
-                <div :if={@draft["review"]} role="status" class="work-hint">
-                  <input type="hidden" name="values[confirmation]" value={@draft["review"].token} />
-                  {if @draft["review"].shared,do: gettext("Тип станет общим для текущих и новых филиалов. Других филиалов сейчас — %{count}.",count: @draft["review"].count),else: gettext("Тип останется только здесь. Других филиалов — %{count}.",count: @draft["review"].count)}
-                </div>
-                <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{if @draft["review"],do: gettext("Подтвердить изменение"),else: gettext("Сохранить условия")}</SaladUI.Button.button>
-              </form>
-
               <.live_component
                 :if={section in [:passes, :certificates] && @params["new"] in ["issue", "sell"]}
                 module={Issue}
@@ -323,23 +453,7 @@
                 stores={@data.stores}
               />
 
-              <div :if={section in [:passes, :certificates] && is_map(@data[:detail])} class="admin-stack">
-                <% item = @data.detail %>
-                <.benefit_summary item={item} />
-                <h3>{gettext("История")}</h3>
-                <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="finance-history-rows" rows={Enum.reverse(item.entries)} orders={[]}>
-                  <ol class="work-history">
-                    <li :for={event <- page_rows}>
-                      <time>{format_time(event.inserted_at, branch)}</time>
-                      <strong>{operation_name(event.operation)}</strong>
-                      <span>{if section == :passes, do: event.delta, else: signed_amount(event.delta_minor, item.certificate.currency)}</span>
-                      <% usage_branch = item.booking_branches[event.booking_id] %>
-                      <span :if={usage_branch}>{gettext("Филиал визита №")}{usage_branch}</span>
-                      <.link :if={usage_branch} navigate={"/admin/organizations/#{org.id}/visits/#{event.booking_id}"} class="work-inline-link">{gettext("Визит №")}{event.booking_id}</.link>
-                    </li>
-                  </ol>
-                </.live_component>
-              </div>
+
             </div>
           </RitmicaWeb.WorkplaceControls.dialog>
         </div>

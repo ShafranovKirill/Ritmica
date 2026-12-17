@@ -8,7 +8,7 @@
       <form
         id="wait-entry-form"
         novalidate
-        data-admin-editor
+        data-admin-editor data-editor-key={@form_key}
         phx-change="change-entry" phx-submit="add-entry" phx-target={@myself}
         class="admin-filters"
       >
@@ -18,13 +18,13 @@
           <strong>{@selected_customer.name}</strong>
           <small :if={@selected_customer.phone} class="work-hint">{@selected_customer.phone}</small>
           <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
-            phx-click="customer-reset" phx-target={@myself} data-admin-edit-change>{gettext("Изменить клиента")}</SaladUI.Button.button>
+            phx-click="customer-reset" phx-target={@myself}>{gettext("Изменить клиента")}</SaladUI.Button.button>
         </div>
         <div :if={@new_customer} class="work-stack" id="wait-entry-new-client"
           phx-mounted={Phoenix.LiveView.JS.focus(to: "#wait-entry-client-first-name")}>
           <CustomerPicker.create_fields id="wait-entry-client" name="client" values={@new_customer} errors={@customer_errors} />
           <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
-            phx-click="customer-reset" phx-target={@myself} data-admin-edit-change>{gettext("Вернуться к поиску")}</SaladUI.Button.button>
+            phx-click="customer-reset" phx-target={@myself}>{gettext("Вернуться к поиску")}</SaladUI.Button.button>
         </div>
         <div :if={!@selected_customer && !@new_customer}>
           <CustomerPicker.search id="wait-customer-search" name="query" value={@query}
@@ -81,8 +81,10 @@
       {gettext("В листе ожидания пока нет запросов.")}
     </p>
     <SaladUI.Card.card :if={@data.entries != []} class="work-card ops-table">
-      <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="waitlist-rows" rows={@data.entries}
-        orders={[{"customer", gettext("По имени клиента"), &String.downcase(&1.customer)}, {"service", gettext("По услуге"), &String.downcase(&1.service)}, {"date", gettext("По дате"), &Date.to_gregorian_days(&1.from_date)}]}>
+      <div id="waitlist-rows" class="table-collection">
+        <form :if={@data.wait_page.more || @data.wait_page.page > 1 || length(@data.entries)>1} phx-change="wait-sort" phx-target={@myself} class="table-order-form table-order-disclosure">
+          <RitmicaWeb.FilterBar.sort id="waitlist-rows-sort" value={@params["sort"]} options={[{gettext("По умолчанию"),""},{gettext("По имени клиента"),"customer"},{gettext("По услуге"),"service"},{gettext("По дате"),"date"}]} />
+        </form>
         <RitmicaWeb.DataTable.table>
           <SaladUI.Table.table_header>
             <SaladUI.Table.table_row>
@@ -95,10 +97,10 @@
             </SaladUI.Table.table_row>
           </SaladUI.Table.table_header>
           <SaladUI.Table.table_body>
-            <SaladUI.Table.table_row :for={entry <- page_rows}>
+            <SaladUI.Table.table_row :for={entry <- @data.entries}>
               <SaladUI.Table.table_cell data-label={gettext("Клиент")}>
                 <.link
-                  navigate={OperationsLive.path(org.id, :clients, branch.id, %{"client" => entry.customer_id})}
+                  navigate={OperationsLive.path(org.id, :clients, branch.id, %{"client" => entry.customer_id, "standalone" => "1"})}
                   class="work-inline-link"
                 >
                   {entry.customer}
@@ -118,7 +120,9 @@
             </SaladUI.Table.table_row>
           </SaladUI.Table.table_body>
         </RitmicaWeb.DataTable.table>
-      </.live_component>
+        <RitmicaWeb.Pagination.pages id="waitlist-rows-pages" page={@data.wait_page.page} pages={if @data.wait_page.more,do: @data.wait_page.page+1,else: @data.wait_page.page}
+          path={fn n -> panel_path(assigns, Map.put(@params,"page",to_string(n))) end} />
+      </div>
     </SaladUI.Card.card>
   </section>
 </div>

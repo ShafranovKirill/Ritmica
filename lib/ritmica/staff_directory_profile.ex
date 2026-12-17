@@ -130,7 +130,7 @@ defmodule Ritmica.StaffDirectoryProfile do
     end
   end
 
-  def services(actor, org, scope, person_id) do
+  def services(actor, org, scope, person_id, page) do
     Access.run(actor, org, :catalog, fn viewer ->
       with true <-
              viewer.role in [:owner, :admin] and (scope != :network or viewer.role == :owner),
@@ -157,7 +157,7 @@ defmodule Ritmica.StaffDirectoryProfile do
             }
           )
 
-        {:ok, Repo.all(query)}
+        {:ok, Ritmica.ListPage.read(query, page)}
       else
         _ -> {:error, :not_found}
       end
@@ -207,8 +207,7 @@ defmodule Ritmica.StaffDirectoryProfile do
               from([v] in query, where: v.ends_at > ^now, order_by: [v.starts_at, v.id])
           end
 
-        rows = Repo.all(from(row in query, limit: 21, offset: ^((page - 1) * 20)))
-        {:ok, %{rows: Enum.take(rows, 20), more: length(rows) > 20}}
+        {:ok, Ritmica.ListPage.read(query, page)}
       else
         _ -> {:error, :not_found}
       end

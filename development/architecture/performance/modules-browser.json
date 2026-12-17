@@ -1,0 +1,417 @@
+{
+  "browser": "156.0.8078.79",
+  "runs": [
+    {
+      "role": "owner",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "colorScheme": "light",
+      "routes": [
+        {
+          "path": "branches/1/journal?day=2026-12-17&view=list&color=space",
+          "overflow": 0
+        },
+        {
+          "path": "online-booking",
+          "overflow": 0
+        },
+        {
+          "path": "network/services",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/journal?day=2026-12-17&mode=windows",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/groups?day=2026-12-22&record_kind=group&record=196&record_tab=history",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/personal-schedule?day=2026-12-17",
+          "overflow": 0
+        }
+      ]
+    },
+    {
+      "role": "owner",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "colorScheme": "dark",
+      "routes": [
+        {
+          "path": "branches/1/journal?day=2026-12-17&view=list&color=space",
+          "overflow": 0
+        },
+        {
+          "path": "online-booking",
+          "overflow": 0
+        },
+        {
+          "path": "network/services",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/journal?day=2026-12-17&mode=windows",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/groups?day=2026-12-22&record_kind=group&record=196&record_tab=history",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/personal-schedule?day=2026-12-17",
+          "overflow": 0
+        }
+      ]
+    },
+    {
+      "role": "owner",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "colorScheme": "light",
+      "routes": [
+        {
+          "path": "branches/1/journal?day=2026-12-17&view=list&color=space",
+          "overflow": 0
+        },
+        {
+          "path": "online-booking",
+          "overflow": 0
+        },
+        {
+          "path": "network/services",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/journal?day=2026-12-17&mode=windows",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/groups?day=2026-12-22&record_kind=group&record=196&record_tab=history",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/personal-schedule?day=2026-12-17",
+          "overflow": 0
+        }
+      ]
+    },
+    {
+      "role": "owner",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "colorScheme": "dark",
+      "routes": [
+        {
+          "path": "branches/1/journal?day=2026-12-17&view=list&color=space",
+          "overflow": 0
+        },
+        {
+          "path": "online-booking",
+          "overflow": 0
+        },
+        {
+          "path": "network/services",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/journal?day=2026-12-17&mode=windows",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/groups?day=2026-12-22&record_kind=group&record=196&record_tab=history",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/personal-schedule?day=2026-12-17",
+          "overflow": 0
+        }
+      ]
+    },
+    {
+      "role": "owner",
+      "viewport": {
+        "width": 639,
+        "height": 900
+      },
+      "colorScheme": "light",
+      "routes": [
+        {
+          "path": "branches/1/journal?day=2026-12-17&view=list&color=space",
+          "overflow": 0
+        },
+        {
+          "path": "online-booking",
+          "overflow": 0
+        },
+        {
+          "path": "network/services",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/journal?day=2026-12-17&mode=windows",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/groups?day=2026-12-22&record_kind=group&record=196&record_tab=history",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/personal-schedule?day=2026-12-17",
+          "overflow": 0
+        }
+      ]
+    },
+    {
+      "role": "owner",
+      "viewport": {
+        "width": 639,
+        "height": 900
+      },
+      "colorScheme": "dark",
+      "routes": [
+        {
+          "path": "branches/1/journal?day=2026-12-17&view=list&color=space",
+          "overflow": 0
+        },
+        {
+          "path": "online-booking",
+          "overflow": 0
+        },
+        {
+          "path": "network/services",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/journal?day=2026-12-17&mode=windows",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/groups?day=2026-12-22&record_kind=group&record=196&record_tab=history",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/personal-schedule?day=2026-12-17",
+          "overflow": 0
+        }
+      ]
+    },
+    {
+      "role": "owner",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "colorScheme": "light",
+      "routes": [
+        {
+          "path": "branches/1/journal?day=2026-12-17&view=list&color=space",
+          "overflow": 0
+        },
+        {
+          "path": "online-booking",
+          "overflow": 0
+        },
+        {
+          "path": "network/services",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/journal?day=2026-12-17&mode=windows",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/groups?day=2026-12-22&record_kind=group&record=196&record_tab=history",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/personal-schedule?day=2026-12-17",
+          "overflow": 0
+        }
+      ]
+    },
+    {
+      "role": "owner",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "colorScheme": "dark",
+      "routes": [
+        {
+          "path": "branches/1/journal?day=2026-12-17&view=list&color=space",
+          "overflow": 0
+        },
+        {
+          "path": "online-booking",
+          "overflow": 0
+        },
+        {
+          "path": "network/services",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/journal?day=2026-12-17&mode=windows",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/groups?day=2026-12-22&record_kind=group&record=196&record_tab=history",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/personal-schedule?day=2026-12-17",
+          "overflow": 0
+        }
+      ]
+    },
+    {
+      "role": "owner",
+      "viewport": {
+        "width": 641,
+        "height": 900
+      },
+      "colorScheme": "light",
+      "routes": [
+        {
+          "path": "branches/1/journal?day=2026-12-17&view=list&color=space",
+          "overflow": 0
+        },
+        {
+          "path": "online-booking",
+          "overflow": 0
+        },
+        {
+          "path": "network/services",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/journal?day=2026-12-17&mode=windows",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/groups?day=2026-12-22&record_kind=group&record=196&record_tab=history",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/personal-schedule?day=2026-12-17",
+          "overflow": 0
+        }
+      ]
+    },
+    {
+      "role": "owner",
+      "viewport": {
+        "width": 641,
+        "height": 900
+      },
+      "colorScheme": "dark",
+      "routes": [
+        {
+          "path": "branches/1/journal?day=2026-12-17&view=list&color=space",
+          "overflow": 0
+        },
+        {
+          "path": "online-booking",
+          "overflow": 0
+        },
+        {
+          "path": "network/services",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/journal?day=2026-12-17&mode=windows",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/groups?day=2026-12-22&record_kind=group&record=196&record_tab=history",
+          "overflow": 0
+        },
+        {
+          "path": "branches/1/personal-schedule?day=2026-12-17",
+          "overflow": 0
+        }
+      ]
+    },
+    {
+      "role": "admin",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "colorScheme": "light",
+      "routes": [
+        {
+          "path": "branches/1/journal?day=2026-12-17&view=list&color=space",
+          "overflow": 0
+        },
+        {
+          "path": "online-booking",
+          "overflow": 0
+        }
+      ]
+    },
+    {
+      "role": "admin",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "colorScheme": "dark",
+      "routes": [
+        {
+          "path": "branches/1/journal?day=2026-12-17&view=list&color=space",
+          "overflow": 0
+        },
+        {
+          "path": "online-booking",
+          "overflow": 0
+        }
+      ]
+    },
+    {
+      "role": "admin",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "colorScheme": "light",
+      "routes": [
+        {
+          "path": "branches/1/journal?day=2026-12-17&view=list&color=space",
+          "overflow": 0
+        },
+        {
+          "path": "online-booking",
+          "overflow": 0
+        }
+      ]
+    },
+    {
+      "role": "admin",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "colorScheme": "dark",
+      "routes": [
+        {
+          "path": "branches/1/journal?day=2026-12-17&view=list&color=space",
+          "overflow": 0
+        },
+        {
+          "path": "online-booking",
+          "overflow": 0
+        }
+      ]
+    }
+  ]
+}

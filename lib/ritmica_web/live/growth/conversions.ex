@@ -67,7 +67,7 @@ defmodule RitmicaWeb.GrowthLive.Conversions do
           </SaladUI.Table.table_body>
         </RitmicaWeb.DataTable.table>
       </div>
-      <.live_component module={RitmicaWeb.Pagination} id="conversion-pages"
+      <.live_component module={RitmicaWeb.Pagination} id="conversion-pages" trail={@data.trail} empty={@data.conversions.rows == []}
         first={RitmicaWeb.GrowthLive.path(@data.org.id, :conversions, @data.branch && @data.branch.id,
           %{"connection" => @data.selected.id, "from" => @data.from, "to" => @data.to, "sort" => @params["sort"] || ""})}
         current={Map.take(@params, ~w(before))} next={@data.conversions.next && %{"before" => @data.conversions.next}} />
@@ -79,6 +79,7 @@ defmodule RitmicaWeb.GrowthLive.Conversions do
     query =
       %{
         "from_conversion" => "1",
+        "conversion_page_ref" => params["page_ref"],
         "connection" => to_string(data.selected.id),
         "from" => data.from,
         "to" => data.to,

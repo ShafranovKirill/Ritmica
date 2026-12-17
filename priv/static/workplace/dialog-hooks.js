@@ -1,7 +1,4 @@
 import {restoreWorkspaceMenuFocus} from "./sidebar.js";
-import {askConfirmation} from "./confirmation.js";
-import {t} from "./translations.js";
-
 export const journalMoveConfirm = {
   mounted() {
     this.el.showModal();
@@ -44,51 +41,6 @@ export const groupSheet = {
       this.el.querySelector("[data-group-close]")?.click();
     };
     this.el.addEventListener("cancel", this.cancel);
-    this.markEditorDirty = (event) => {
-      const form = event.target.form;
-      if (form?.matches("[data-group-editor]") && this.el.contains(form)) {
-        form.setAttribute("data-dirty", "");
-      }
-    };
-    if (record) {
-      this.el.addEventListener("input", this.markEditorDirty);
-      this.el.addEventListener("change", this.markEditorDirty);
-      this.handleEvent("group:editor-saved", ({id}) => {
-        const form = document.getElementById(id);
-        if (form && this.el.contains(form)) form.removeAttribute("data-dirty");
-      });
-    }
-    this.guardClose = async event => {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const link = event.target.closest("[data-group-close], [data-visit-exit]") ||
-        (this.el.querySelector("form[data-group-editor][data-dirty]") &&
-          event.target.closest("a[href]:not([target=_blank]):not([download])"));
-      if (this.approvedLink === link || !link || !this.el.querySelector("[data-dirty]")) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (this.discardPrompt) return;
-      const prompt = new AbortController();
-      this.discardPrompt = prompt;
-      try {
-        const approved = await askConfirmation(t("Выйти без сохранения?"), {
-          description: t("Несохранённые изменения будут потеряны."),
-          cancel: t("Продолжить редактирование"),
-          action: t("Выйти без сохранения"),
-          signal: prompt.signal
-        });
-        if (approved && this.el.isConnected && !prompt.signal.aborted) {
-          this.el.querySelectorAll("[data-draft], [data-dirty]").forEach(node => {
-            node.dispatchEvent(new Event("work:discard"));
-          });
-          this.approvedLink = link;
-          link.click();
-          this.approvedLink = null;
-        }
-      } finally {
-        this.discardPrompt = null;
-      }
-    };
-    if (record || this.el.id === "new-booking-sheet") this.el.addEventListener("click", this.guardClose, true);
   },
 
   updated() {
@@ -108,10 +60,6 @@ export const groupSheet = {
 
   destroyed() {
     this.el.removeEventListener("cancel", this.cancel);
-    this.el.removeEventListener("input", this.markEditorDirty);
-    this.el.removeEventListener("change", this.markEditorDirty);
-    this.el.removeEventListener("click", this.guardClose, true);
-    this.discardPrompt?.abort();
     if (this.el.open) this.el.close();
     const focused = this.el.dataset.returnFocus;
     if (focused) requestAnimationFrame(() => {
@@ -130,5 +78,20 @@ export const groupSheet = {
       if (menu && !record) restoreWorkspaceMenuFocus(trigger, menu);
       else if (!record || record.contains(trigger)) trigger?.focus({preventScroll: true});
     });
+  }
+};
+
+// Keep a draft safe when another note on the same page has actions.
+export const entityNotes = {
+  mounted() {
+    this.syncDraft = ({detail:{dirty}}) => {
+      this.el.querySelectorAll("article button").forEach(button => {
+        button.disabled = dirty;
+      });
+    };
+    this.el.addEventListener("editor:change", this.syncDraft);
+  },
+  destroyed() {
+    this.el.removeEventListener("editor:change", this.syncDraft);
   }
 };

@@ -31,23 +31,72 @@ defmodule Ritmica.BenefitTypes do
 
   def list(actor, org, branch), do: list(actor, org, branch, :sale)
 
-  def list(actor, org, branch, mode) do
-    run(actor, org, if(branch, do: :finance, else: :shared_benefits), fn member ->
+  def list(actor, org, branch, mode), do: read_types(actor, org, branch, mode, &Repo.all/1)
+
+  def directory_page(actor, org, branch, kind, sort, page, edit_id, name \\ nil) do
+    read_types(actor, org, branch, :manage, fn base ->
+      query =
+        case kind do
+          "certificate" -> where(base, [t], t.kind == :certificate)
+          "pass" -> where(base, [t], t.kind == :pass)
+          _ -> base
+        end
+
+      selected = if edit_id, do: Repo.one(where(query, [t], t.id == ^edit_id))
+      query = exclude(query, :order_by)
+
+      query =
+        if name in [nil, ""],
+          do: query,
+          else:
+            where(
+              query,
+              [t],
+              fragment("strpos(lower(?), lower(?)) > 0", t.name, ^String.trim(name))
+            )
+
+      ordered =
+        case sort do
+          "reverse" ->
+            order_by(query, [t], desc: fragment("lower(?)", t.name), asc: t.id)
+
+          "kind" ->
+            order_by(query, [t], desc: t.kind, asc: t.name, asc: t.id)
+
+          direction when direction in ["lowest", "highest"] ->
+            order = if direction == "lowest", do: :asc_nulls_last, else: :desc_nulls_last
+
+            order_by(query, [t], [
+              {^order, coalesce(t.nominal_minor, t.price_minor)},
+              t.name,
+              t.id
+            ])
+
+          _ ->
+            order_by(query, [t], [fragment("lower(?)", t.name), t.id])
+        end
+
+      result = Ritmica.ListPage.read(ordered, page)
+      Map.put(result, :selected, selected)
+    end)
+  end
+
+  defp read_types(actor, org, branch, mode, read) do
+    run(actor, org, if(branch, do: :finance, else: :shared_benefits), "FOR SHARE", fn member ->
       query =
         from(t in Type, where: t.organization_id == ^org, order_by: [asc: t.name, asc: t.id])
 
       if branch do
-        with {:ok, _} <- Access.branch(member, branch),
-             do:
-               {:ok,
-                Repo.all(
-                  if(mode == :manage,
-                    do: LoyaltyScope.directory(query, branch),
-                    else: LoyaltyScope.available(query, branch)
-                  )
-                )}
+        with {:ok, _} <- Access.branch(member, branch) do
+          scoped =
+            if mode == :manage,
+              do: LoyaltyScope.directory(query, branch),
+              else: LoyaltyScope.available(query, branch)
+
+          {:ok, read.(scoped)}
+        end
       else
-        {:ok, Repo.all(where(query, [t], is_nil(t.owner_branch_id)))}
+        {:ok, read.(where(query, [t], is_nil(t.owner_branch_id)))}
       end
     end)
   end
@@ -237,7 +286,7 @@ defmodule Ritmica.BenefitTypes do
     end
   end
 
-  defp run(actor, org, action, fun) do
+  defp run(actor, org, action, lock \\ "FOR NO KEY UPDATE", fun) do
     Access.run_in_block(
       actor,
       org,
@@ -246,7 +295,7 @@ defmodule Ritmica.BenefitTypes do
       fn member ->
         if member.role in [:owner, :admin], do: fun.(member), else: {:error, :forbidden}
       end,
-      "FOR NO KEY UPDATE"
+      lock
     )
   end
 end

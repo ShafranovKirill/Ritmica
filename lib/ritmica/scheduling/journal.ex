@@ -573,17 +573,22 @@ defmodule Ritmica.Scheduling.Journal do
 
   defp pending_payment(_), do: nil
 
-  def booking_history(actor, org, booking_id) do
+  def booking_history(actor, org, booking_id, request \\ :all) do
     with_storage(actor, org, fn opts, member ->
       with {:ok, booking} <- note_target(member, booking_id, opts),
-           do: history_events(member, [booking.id], opts)
+           do: history_events(member, [booking.id], opts, request)
     end)
   end
 
-  def editor_history(actor, org, booking_id) do
+  def editor_history(actor, org, booking_id, request \\ :all) do
     with_storage(actor, org, fn opts, member ->
       with {:ok, booking} <- note_target(member, booking_id, opts) do
-        history_events(member, predecessor_ids(member, booking, [booking.id], opts), opts)
+        history_events(
+          member,
+          predecessor_ids(member, booking, [booking.id], opts),
+          opts,
+          request
+        )
       end
     end)
   end
@@ -597,24 +602,31 @@ defmodule Ritmica.Scheduling.Journal do
     end
   end
 
-  defp history_events(member, ids, opts) do
-    events =
-      Repo.all(
-        from(e in Event,
-          left_join: a in Account,
-          prefix: "public",
-          on: a.id == e.actor_id,
-          where: e.organization_id == ^member.organization_id and e.booking_id in ^ids,
-          order_by: e.id,
-          select_merge: %{actor_name: a.name}
-        ),
-        opts
+  defp history_events(member, ids, opts, request) do
+    query =
+      from(e in Event,
+        left_join: a in Account,
+        prefix: "public",
+        on: a.id == e.history_actor_id,
+        left_join: related in subquery(from(b in scoped_bookings(member), select: %{id: b.id})),
+        on: related.id == e.related_booking_id,
+        where: e.organization_id == ^member.organization_id and e.booking_id in ^ids,
+        select_merge: %{actor_name: a.name, related_booking_id: related.id}
       )
 
-    if member.role == :owner or member.refund_payments do
-      {:ok, events}
-    else
-      {:ok, Enum.map(events, &%{&1 | refund_id: nil, refund_amount_minor: nil})}
+    visible = fn events ->
+      if member.role == :owner or member.refund_payments,
+        do: events,
+        else: Enum.map(events, &%{&1 | refund_id: nil, refund_amount_minor: nil})
+    end
+
+    case request do
+      :all ->
+        {:ok, visible.(Repo.all(order_by(query, [e], e.id), opts))}
+
+      {:page, page} ->
+        result = Ritmica.ListPage.read(order_by(query, [e], desc: e.id), page, opts)
+        {:ok, Map.update!(result, :rows, visible)}
     end
   end
 

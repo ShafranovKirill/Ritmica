@@ -165,6 +165,15 @@ defmodule Ritmica.ProPersonalScheduleTest do
     assert {:ok, %{dates: [%{session: slot, guest: nil}]}} =
              Groups.series(s.owner.id, s.org.id, s.branch.id, row.series.id, :personal)
 
+    render_click(element(personal, "#group-series-tab-history"))
+    assert has_element?(personal, ".schedule-history", "Расписание создано")
+    render_click(element(personal, "#group-series-tab-dates"))
+    render_click(element(personal, "#group-session-#{slot.id}"))
+    render_click(element(personal, "#schedule-session-tab-history"))
+    assert has_element?(personal, ".schedule-history", "Занятие создано")
+    render_click(element(personal, "#schedule-session-tab-details"))
+    assert has_element?(personal, "#schedule-session-tab-details[aria-current=page]", "Клиент")
+
     assert slot.public_booking_mode == :hidden
 
     request =

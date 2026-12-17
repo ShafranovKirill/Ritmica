@@ -18,6 +18,30 @@
 }
 
 /* Respond to the available panel width, including sheets and the open sidebar. */
+.admin-stack:has(> .work-card:is(.crm-directory, .loyalty-directory, .segment-table, .ops-table)),
+:is(.admin-stack, .report-details):has(> .admin-card > :is(.finance-table-wrap, .report-table, .growth-table, .publication-table, .ops-table)),
+#work-journal:has(> .work-journal-results) {
+  container: list-panel / inline-size;
+}
+/* The panel includes the two 1px borders around the 760px table. */
+@container list-panel (max-width: 762px) {
+  .work-card:is(.crm-directory, .loyalty-directory, .segment-table, .ops-table, .work-journal-results):has(.data-table-scroll) {
+    background: transparent;
+    border-color: transparent;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+/* Registry panels also have the responsive padding from .admin-card in shell.css.
+   Keep it in the layout so switching modes cannot change the table width. */
+@container list-panel (max-width: calc(762px + clamp(2rem, 3.4vw, 3rem))) {
+  .work-card.admin-card:has(> :is(.finance-table-wrap, .report-table, .growth-table, .publication-table, .ops-table) :is(.data-table, .network-register-table)) {
+    background: transparent;
+    border-color: transparent;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
 .data-table-scroll, #network-register .report-table { container: records / inline-size; }
 @container records (max-width: 760px) {
   :is(.data-table:not(.group-schedule-table), #network-register .network-register-table) {
@@ -29,6 +53,7 @@
   :is(.data-table:not(.group-schedule-table), .network-register-table) > :is(tbody, tfoot) {
     display: grid;
     gap: .55rem;
+    background: var(--background);
   }
   :is(.data-table:not(.group-schedule-table), .network-register-table) > thead:not(:has(form,details,button)) {
     position: absolute;
@@ -98,7 +123,6 @@
   .data-table:not(.group-schedule-table) tbody td[data-label]:has(> .work-badge:only-child)::before { display: none; }
   .data-table tbody tr > td.finance-number:last-child { font-weight: 600; }
   .data-table tfoot { margin-top: .6rem; font-weight: 600; }
-  .data-table .work-badge { max-width: 100%; white-space: normal; }
   .ops-clients .data-table tbody tr { grid-template-areas: "client phone" "branch staff"; }
   .ops-clients .data-table tbody tr td:first-child { grid-area: client; }
   .ops-clients td:nth-child(2) { grid-area: branch; }
@@ -194,4 +218,28 @@
   .branch-day-table tbody td:nth-child(2) { grid-area: 1 / 1; font-weight: 650; }
   .branch-day-table tbody td[data-label] { grid-column: auto; }
   .branch-day-table tbody td[data-label]::before { display: block; content: attr(data-label); font-size: .78rem; }
+}
+@media (max-width: 760px) {
+  .admin-page-heading:has(#finance-open-type) .work-page-title { flex-basis: max-content; }
+}
+.loyalty-directory { min-width: 0; overflow: hidden; }
+.loyalty-directory .loyalty-table tbody tr td:first-child { font-weight: 400; }
+.loyalty-directory .loyalty-table tbody tr:last-child td { border-bottom: 0; }
+:is(#benefit-types, #promotions) .loyalty-actions-col { text-align: end; }
+@container records (width > 760px) {
+  :is(#benefit-types, #promotions) th:first-child { width: 38%; }
+  :is(#benefit-types, #promotions) th:nth-last-child(2) { width: 12rem; }
+  :is(#benefit-types, #promotions) .loyalty-actions-col { width: 7rem; }
+  #bonus-balances :is(th,td):last-child { text-align: end; }
+  #personal-discounts th:nth-last-child(-n+4) { width: 7rem; }
+  #personal-discounts th:nth-last-child(2) { width: 8rem; }
+  #personal-discounts .loyalty-actions-col { text-align: end; }
+}
+@container records (max-width: 760px) {
+  :is(#benefit-types, #promotions) tbody tr { grid-template-columns: minmax(0, 1fr) auto; }
+  :is(#benefit-types, #promotions) tbody tr td:first-child { grid-area: 1 / 1; }
+  :is(#benefit-types, #promotions) tbody tr .loyalty-actions-col { grid-area: 1 / 2; }
+  :is(#benefit-types, #promotions) tbody tr td:nth-last-child(2) { grid-column: 1 / -1; }
+  #bonus-balances tbody tr td:first-child { grid-column: 1; }
+  #bonus-balances tbody tr td:last-child { grid-column: 2; text-align: end; }
 }

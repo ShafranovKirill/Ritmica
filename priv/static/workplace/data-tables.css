@@ -1,4 +1,5 @@
 .data-table-scroll, #network-register .report-table {
+  position: relative;
   min-width: 0;
   width: 100%;
   max-width: 100%;
@@ -33,9 +34,9 @@
   font-weight: 600;
   background: var(--background);
 }
-.data-table-scroll .data-table .finance-number { text-align: end; }
+.data-table-scroll .data-table .finance-number { text-align: end; font-variant-numeric: tabular-nums; white-space: normal; overflow-wrap: anywhere; }
 .data-table-scroll tbody tr:hover, #network-register tbody tr:hover { background: var(--background); }
-.data-table-scroll table .work-badge, #network-register table .work-badge { border: 0; box-shadow: none; }
+.data-table-scroll table .work-badge, #network-register table .work-badge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; border: 0; box-shadow: none; }
 #network-register tbody th { color: var(--ink); font-size: inherit; font-weight: 600; }
 .network-register-open a { display: block; }
 .network-register-open a + a { margin-top: .3rem; }

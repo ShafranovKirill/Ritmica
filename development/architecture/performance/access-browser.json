@@ -1,0 +1,118 @@
+{
+  "version": "156.0.8078.79",
+  "runs": [
+    {
+      "user": "admin",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "colorScheme": "light"
+    },
+    {
+      "user": "admin",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "colorScheme": "dark"
+    },
+    {
+      "user": "admin",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "colorScheme": "light"
+    },
+    {
+      "user": "admin",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "colorScheme": "dark"
+    },
+    {
+      "user": "owner",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "colorScheme": "light"
+    },
+    {
+      "user": "owner",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "colorScheme": "dark"
+    },
+    {
+      "user": "owner",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "colorScheme": "light"
+    },
+    {
+      "user": "owner",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "colorScheme": "dark"
+    },
+    {
+      "user": "owner",
+      "viewport": {
+        "width": 639,
+        "height": 900
+      },
+      "colorScheme": "light"
+    },
+    {
+      "user": "owner",
+      "viewport": {
+        "width": 639,
+        "height": 900
+      },
+      "colorScheme": "dark"
+    },
+    {
+      "user": "owner",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "colorScheme": "light"
+    },
+    {
+      "user": "owner",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "colorScheme": "dark"
+    },
+    {
+      "user": "owner",
+      "viewport": {
+        "width": 641,
+        "height": 900
+      },
+      "colorScheme": "light"
+    },
+    {
+      "user": "owner",
+      "viewport": {
+        "width": 641,
+        "height": 900
+      },
+      "colorScheme": "dark"
+    }
+  ],
+  "dirtyEditorOnAccountChange": "closed without prompt"
+}

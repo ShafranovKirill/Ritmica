@@ -27,6 +27,45 @@ defmodule RitmicaWeb.SharedItem do
     """
   end
 
+  attr(:item, :map, required: true)
+  attr(:kind, :string, values: ["type", "promotion"], required: true)
+
+  def loyalty_status(assigns) do
+    promotion = assigns.kind == "promotion"
+    active = !promotion || assigns.item.active
+    enabled = active && assigns.item.branch_visible
+    local = !is_nil(assigns.item.owner_branch_id)
+
+    status =
+      cond do
+        promotion && enabled -> gettext("Включена")
+        promotion && !active && !local -> gettext("Выключена для всех")
+        promotion -> gettext("Выключена")
+        enabled -> gettext("Включён")
+        true -> gettext("Выключен")
+      end
+
+    assigns = assign(assigns, status: status)
+
+    ~H"""
+    <SaladUI.Badge.badge variant="secondary" class="work-badge">{@status}</SaladUI.Badge.badge>
+    """
+  end
+
+  attr(:name, :string, required: true)
+  attr(:checked, :boolean, required: true)
+  attr(:label, :string, required: true)
+  attr(:hint, :string, default: nil)
+
+  def setting(assigns) do
+    ~H"""
+    <SaladUI.Label.label class="service-toggle loyalty-setting">
+      <span>{@label}<small :if={@hint}>{@hint}</small></span>
+      <RitmicaWeb.WorkplaceControls.checkbox name={@name} role="switch" value="true" checked={@checked} />
+    </SaladUI.Label.label>
+    """
+  end
+
   attr(:kind, :string, required: true)
   attr(:item, :map, required: true)
   attr(:event, :string, default: "branch-visibility")

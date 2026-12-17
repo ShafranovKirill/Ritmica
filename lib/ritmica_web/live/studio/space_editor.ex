@@ -3,21 +3,13 @@ defmodule RitmicaWeb.StudioLive.SpaceEditor do
   use Phoenix.LiveComponent
   use Gettext, backend: Ritmica.Gettext
   import RitmicaWeb.AdminFields, only: [field: 1]
+  import RitmicaWeb.Values, only: [plural: 2]
   alias RitmicaWeb.PhotoGallery
 
   @colors ~w(#5177a4 #498269 #aa7942 #896fa3)
   @fields ~w(name mode capacity color service_mode hours_mode description)
 
   def count_label(n), do: "#{n} " <> plural(n, ["пространство", "пространства", "пространств"])
-
-  defp plural(n, [one, few, many]) do
-    cond do
-      rem(n, 100) in 11..14 -> many
-      rem(n, 10) == 1 -> one
-      rem(n, 10) in 2..4 -> few
-      true -> many
-    end
-  end
 
   defp summary(row) do
     capacity =

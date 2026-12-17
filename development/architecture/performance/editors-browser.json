@@ -1,0 +1,132 @@
+{
+  "ready": 200,
+  "owner": [
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "dark",
+      "checks": [
+        "directories + series",
+        "series spaces OK",
+        "group OK",
+        "reconnected",
+        "multiple days OK",
+        "notes OK"
+      ]
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "light",
+      "checks": [
+        "directories + series",
+        "series spaces OK",
+        "group OK",
+        "reconnected",
+        "multiple days OK",
+        "notes OK"
+      ]
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "dark",
+      "checks": [
+        "directories + series",
+        "series spaces OK",
+        "group OK",
+        "reconnected",
+        "multiple days OK",
+        "notes OK"
+      ]
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "light",
+      "checks": [
+        "directories + series",
+        "series spaces OK",
+        "group OK",
+        "reconnected",
+        "multiple days OK",
+        "notes OK"
+      ]
+    },
+    {
+      "viewport": [
+        639,
+        900
+      ],
+      "theme": "dark",
+      "checks": [
+        "directories + series"
+      ]
+    },
+    {
+      "viewport": [
+        639,
+        900
+      ],
+      "theme": "light",
+      "checks": [
+        "directories + series"
+      ]
+    },
+    {
+      "viewport": [
+        640,
+        900
+      ],
+      "theme": "dark",
+      "checks": [
+        "directories + series"
+      ]
+    },
+    {
+      "viewport": [
+        640,
+        900
+      ],
+      "theme": "light",
+      "checks": [
+        "directories + series"
+      ]
+    },
+    {
+      "viewport": [
+        641,
+        900
+      ],
+      "theme": "dark",
+      "checks": [
+        "directories + series"
+      ]
+    },
+    {
+      "viewport": [
+        641,
+        900
+      ],
+      "theme": "light",
+      "checks": [
+        "directories + series"
+      ]
+    }
+  ],
+  "limited": [
+    "390 light admin OK",
+    "390 dark admin OK",
+    "1440 light admin OK",
+    "1440 dark admin OK"
+  ],
+  "regression": "passed"
+}

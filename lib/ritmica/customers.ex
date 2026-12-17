@@ -483,6 +483,27 @@ defmodule Ritmica.Customers do
     end)
   end
 
+  def consent_page(actor, org, id, page) do
+    Access.run(actor, org, :customers, fn member ->
+      with {:ok, customer} <- scoped_customer(member, id) do
+        query =
+          from(c in Consent,
+            where: c.organization_id == ^org and c.customer_id == ^customer.id,
+            order_by: [desc: c.id]
+          )
+
+        {:ok, Ritmica.ListPage.read(query, page)}
+      end
+    end)
+  end
+
+  def service_consent?(actor, org, id) do
+    Access.run(actor, org, :customers, fn member ->
+      with {:ok, customer} <- scoped_customer(member, id),
+           do: {:ok, consent_granted?(customer, "service_contact")}
+    end) == {:ok, true}
+  end
+
   def list_consents(actor, organization_id, customer_id) do
     Access.run(actor, organization_id, :customers, fn membership ->
       with {:ok, customer} <- scoped_customer(membership, customer_id) do

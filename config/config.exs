@@ -24,6 +24,7 @@ config :ritmica, Oban,
   plugins: [
     {Oban.Plugins.Cron,
      crontab: [
+       {"30 3 * * *", Ritmica.CRM.Nightly, timezone: "Europe/Moscow"},
        {"0 3 * * *", Ritmica.Reports.Nightly, timezone: "Europe/Moscow"},
        {"@reboot", Ritmica.Reports.Nightly},
        {"35 2 * * *", Ritmica.Publication.MediaPrune},

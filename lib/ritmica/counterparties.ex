@@ -15,26 +15,37 @@ defmodule Ritmica.Counterparties do
     end
   end
 
-  def directory(actor) do
+  def directory(actor), do: directory(actor, :all)
+  def directory_page(actor, page), do: directory(actor, {:page, page})
+  def lookup(actor, id), do: directory(actor, {:id, id})
+
+  defp directory(actor, criteria) do
     Access.run_operator(actor, fn ->
-      people =
-        Repo.all(
-          from(p in __MODULE__,
-            join: a in Account,
-            on: a.id == p.account_id,
-            left_join: c in Workplace.Credential,
-            on: c.account_id == a.id,
-            order_by: [a.name, a.id],
-            select: %{profile: p, id: a.id, name: a.name, email: c.address}
-          )
+      query =
+        from(p in __MODULE__,
+          join: a in Account,
+          on: a.id == p.account_id,
+          left_join: c in Workplace.Credential,
+          on: c.account_id == a.id,
+          order_by: [a.name, a.id],
+          select: %{profile: p, id: a.id, name: a.name, email: c.address}
         )
+
+      result =
+        case criteria do
+          :all -> %{rows: Repo.all(query)}
+          {:page, page} -> Ritmica.ListPage.read(query, page)
+          {:id, id} -> %{rows: Repo.all(where(query, [_, a], a.id == ^id))}
+        end
+
+      ids = Enum.map(result.rows, & &1.id)
 
       links =
         Repo.all(
           from(m in Membership,
             join: o in Organization,
             on: o.id == m.organization_id,
-            where: m.role == :owner and is_nil(m.revoked_at),
+            where: m.account_id in ^ids and m.role == :owner and is_nil(m.revoked_at),
             order_by: [o.name, o.id],
             select: %{
               account_id: m.account_id,
@@ -45,7 +56,13 @@ defmodule Ritmica.Counterparties do
         )
 
       by_account = Enum.group_by(links, & &1.account_id)
-      {:ok, Enum.map(people, &Map.put(&1, :organizations, Map.get(by_account, &1.id, [])))}
+      rows = Enum.map(result.rows, &Map.put(&1, :organizations, Map.get(by_account, &1.id, [])))
+
+      case criteria do
+        :all -> {:ok, rows}
+        {:id, _} -> Access.found(List.first(rows))
+        {:page, _} -> {:ok, %{result | rows: rows}}
+      end
     end)
   end
 

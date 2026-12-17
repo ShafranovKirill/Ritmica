@@ -34,6 +34,7 @@ defmodule Ritmica.SharedLoyaltyTest do
       b: b.id,
       u: s.owner.id,
       desk: admin.id,
+      desk_user: admin,
       conn: staff_conn(s.owner, "shared-loyalty@example.test")
     }
   end
@@ -58,11 +59,18 @@ defmodule Ritmica.SharedLoyaltyTest do
     {:ok, [local]} = Promotions.list(u, o, a)
     assert local.owner_branch_id == a
     {:ok, []} = Promotions.list(u, o, b)
+    refute has_element?(v, "#promotions [role=switch]")
+    render_click(element(v, "#edit-promotion-#{local.id}"))
+    render_submit(form(v, "#promotion-form", active: false))
+    assert {:ok, [%{active: false}]} = Promotions.list(u, o, a)
+    render_click(element(v, "#edit-promotion-#{local.id}"))
+    render_submit(form(v, "#promotion-form", active: true))
+    assert {:ok, [%{active: true}]} = Promotions.list(u, o, a)
     v |> element("#edit-promotion-#{local.id}") |> render_click()
     v |> form("#promotion-form", %{shared: true}) |> render_submit()
     assert has_element?(v, "#promotion-form [role=status]")
     v |> form("#promotion-form") |> render_submit()
-    assert has_element?(v, ".studio-branch-list .work-badge", "Общая")
+    assert has_element?(v, "#promotions .work-badge", "Общая")
     {:ok, [p]} = Promotions.list(desk, o, b)
 
     save = fn user, branch, item, attrs ->
@@ -91,7 +99,16 @@ defmodule Ritmica.SharedLoyaltyTest do
   end
 
   for kind <- ["pass", "certificate"] do
-    test "#{kind} scope and exclusions", %{s: s, o: o, a: a, b: b, u: u, desk: desk, conn: conn} do
+    test "#{kind} scope and exclusions", %{
+      s: s,
+      o: o,
+      a: a,
+      b: b,
+      u: u,
+      desk: desk,
+      desk_user: desk_user,
+      conn: conn
+    } do
       kind = unquote(kind)
       path = FinanceLive.path(o, :types, a, %{"kind" => kind})
       {:ok, v, _} = live(conn, path)
@@ -105,11 +122,57 @@ defmodule Ritmica.SharedLoyaltyTest do
       {:ok, [local]} = BenefitTypes.list(u, o, a)
       assert local.owner_branch_id == a
       assert {:ok, []} = BenefitTypes.list(u, o, b)
+      refute has_element?(v, ".admin-page-heading", "К программе лояльности")
+      refute has_element?(v, "#benefit-types [role=switch]")
+      toggle = "#finance-type-form input[role=switch][name='values[branch_enabled]']"
+      assert {:error, _} = LoyaltyScope.visibility(u, o, b, Type, local.id, false)
+
+      {:ok, customer} =
+        Ritmica.Customers.create(u, o, a, %{name: "Client", phone: "+79991234567"})
+
+      issue = fn ->
+        BenefitTypes.issue(u, o, a, Ecto.UUID.generate(), local.id, customer.id, nil)
+      end
+
+      assert {:ok, issued} = issue.()
+      render_click(element(v, "#finance-edit-type-#{local.id}"))
+      assert has_element?(v, toggle <> "[checked]")
+      render_change(form(v, "#finance-type-form", values: %{branch_enabled: false}))
+      assert {:ok, [_]} = BenefitTypes.list(u, o, a)
+      render_submit(form(v, "#finance-type-form", values: %{branch_enabled: false}))
+      assert has_element?(v, "#benefit-types", "Выключен")
+      assert {:ok, []} = BenefitTypes.list(u, o, a)
+      assert {:error, :not_found} = issue.()
+      assert Repo.reload!(issued) == issued
+      render_click(element(v, "#finance-edit-type-#{local.id}"))
+      refute has_element?(v, toggle <> "[checked]")
+      render_submit(form(v, "#finance-type-form", values: %{branch_enabled: true}))
+      assert {:ok, [%{branch_visible: true}]} = BenefitTypes.list(u, o, a)
+
+      for order <- ~w(reverse lowest highest) do
+        render_change(element(v, "#finance-type-filters"), %{"name" => "prod", "sort" => order})
+        assert has_element?(v, "#benefit-types", "Product")
+      end
+
+      render_change(element(v, "#finance-type-filters"), %{"name" => "absent", "sort" => ""})
+      refute has_element?(v, "#benefit-types")
+      render_change(element(v, "#finance-type-filters"), %{"name" => "", "sort" => ""})
       v |> element("#finance-edit-type-#{local.id}") |> render_click()
       v |> form("#finance-type-form", values: %{shared: true}) |> render_submit()
       assert has_element?(v, "#finance-type-form [role=status]")
       v |> form("#finance-type-form") |> render_submit()
       assert has_element?(v, "tbody .work-badge", "Общий")
+      {:ok, [t]} = BenefitTypes.list(desk, o, b)
+
+      desk_conn = staff_conn(desk_user, "local-manager@example.test")
+      {:ok, local_view, _} = live(desk_conn, FinanceLive.path(o, :types, b, %{"kind" => kind}))
+      render_click(element(local_view, "#finance-edit-type-#{t.id}"))
+      refute has_element?(local_view, "#finance-type-form")
+      render_submit(form(local_view, "#finance-availability", visible: false))
+      assert {:ok, []} = BenefitTypes.list(desk, o, b)
+      assert {:ok, [_]} = BenefitTypes.list(u, o, a)
+      render_click(element(local_view, "#finance-edit-type-#{t.id}"))
+      render_submit(form(local_view, "#finance-availability", visible: true))
       {:ok, [t]} = BenefitTypes.list(desk, o, b)
 
       terms =

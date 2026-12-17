@@ -1,3 +1,5 @@
+import {installEditors, reconcileEditors} from "./workplace/editors.js";
+import {installEntityFocus} from "./workplace/entity-focus.js";
 import {photoGallery} from "./workplace/photo-gallery.js";
 import {journalFilterMenu} from "./workplace/journal-filter-menu.js";
 import {installActionConfirmations, moduleConfirmation} from "./workplace/confirmation.js";
@@ -6,16 +8,16 @@ import {serviceEditor} from "./workplace/service-editor.js";
 import {dashboardOrder} from "./workplace/dashboard-order.js";
 import {categoryOrder, spaceOrder} from "./workplace/category-order.js";
 import {publicationForms, publicationWorkbench} from "./workplace/publication.js";
-import {adminForms, guardAdminHistory} from "./workplace/admin-forms.js";
+import {adminForms} from "./workplace/admin-forms.js";
 import {sortableOrder} from "./workplace/sortable-order.js";
 import {bookingEditor} from "./workplace/booking-editor.js";
 import {customerPickerResults} from "./workplace/customer-picker.js";
 import {commentDraft, closedCommentDraft} from "./workplace/comment-draft.js";
-import {groupSheet, journalMoveConfirm} from "./workplace/dialog-hooks.js";
+import {entityNotes, groupSheet, journalMoveConfirm} from "./workplace/dialog-hooks.js";
 import {filterSelect, filterPeriod, listFilters} from "./workplace/filter-bar.js";
 import {journalCalendar} from "./workplace/journal-calendar.js";
 import {planCalendar} from "./workplace/plan-calendar.js";
-import {guardJournalHistory, workplace} from "./workplace/journal-workplace.js";
+import {workplace} from "./workplace/journal-workplace.js";
 import {installSidebar, journalDateCalendar, sidebarJournalCalendar, workspaceSwitcher} from "./workplace/sidebar.js";
 import {installWorkTooltip} from "./workplace/tooltip.js";
 import {installScheduleActivities} from "./workplace/schedule-activities.js";
@@ -42,10 +44,9 @@ document.addEventListener("invalid", event => {
 const csrf = document.querySelector("meta[name='csrf-token']")?.content;
 
 if (csrf) {
+  installEditors();
+  installEntityFocus();
   installActionConfirmations();
-  // LiveView handles history traversal after the workplace has checked for an unsaved draft.
-  window.addEventListener("popstate", guardJournalHistory, true);
-  window.addEventListener("popstate", guardAdminHistory, true);
   const setBrowserConnection = () => {
     document.documentElement.classList.toggle("work-browser-offline", !navigator.onLine);
   };
@@ -86,6 +87,7 @@ if (csrf) {
   const socket = new window.LiveView.LiveSocket("/work-live", window.Phoenix.Socket, {
     params: {_csrf_token: csrf},
     dom: {
+      onPatchEnd: reconcileEditors,
       onNodeAdded(node) { preparePhone(node); },
       onBeforeElUpdated(from, to) {
         if (from.matches("details.journal-settings[open]") && to.matches("details.journal-settings")) to.open = true;
@@ -347,6 +349,7 @@ if (csrf) {
       JournalFilterMenu: journalFilterMenu,
       JournalDateCalendar: journalDateCalendar,
       SidebarJournalCalendar: sidebarJournalCalendar,
+      EntityNotes: entityNotes,
       GroupSheet: groupSheet,
       ListFilters: listFilters,
       FilterPeriod: filterPeriod,

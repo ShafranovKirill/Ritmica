@@ -10,6 +10,75 @@ defmodule Ritmica.SharedCatalogTest do
   @endpoint RitmicaWeb.Endpoint
   setup do: capture_workplace_mail()
 
+  test "branch service and shared service return from the assigned person with the original search" do
+    s = provisioned_business("catalog-trail")
+    actor = s.owner.id
+    org = s.org.id
+    branch = s.branch.id
+    conn = staff_conn(s.owner, "catalog-trail@example.test")
+    {:ok, p} = Catalog.create_performer(actor, org, %{name: "Trainer"})
+    {:ok, _} = Catalog.assign_performer(actor, org, branch, p.id)
+
+    for shared <- [false, true] do
+      attrs = %{
+        name: "Class #{shared}",
+        duration_minutes: 45,
+        price_min_minor: 5000,
+        shared: shared
+      }
+
+      {:ok, item} = Catalog.save_branch_item(actor, org, branch, Service, nil, attrs, :new)
+
+      {:ok, item} =
+        Catalog.save_branch_item(
+          actor,
+          org,
+          branch,
+          Service,
+          item.id,
+          %{attrs | name: "Lesson #{shared}"},
+          Repo.revision(item)
+        )
+
+      {:ok, _} =
+        Catalog.save_branch_offering(
+          actor,
+          org,
+          branch,
+          p.id,
+          item.id,
+          if(shared,
+            do: %{public: false, service_revision: Repo.revision(item)},
+            else: %{price_minor: 5000, public: false}
+          ),
+          :new,
+          false
+        )
+
+      url =
+        RitmicaWeb.StudioLive.path(org, :services, branch, %{
+          "q" => "Lesson",
+          "service_info" => item.id
+        })
+
+      {:ok, card, _} = live(conn, url)
+      assert has_element?(card, "#service-info h2", item.name)
+
+      {:error, {:live_redirect, %{to: profile}}} =
+        render_click(element(card, "#service-info a", "Trainer"))
+
+      {:ok, person, _} = live(conn, profile)
+      render_click(element(person, ".staff-profile-tabs a", "Услуги"))
+      assert has_element?(person, ".admin-page-heading a[href='#{url}']")
+      {:ok, card, _} = live(conn, url)
+
+      assert has_element?(
+               card,
+               "#service-info [data-group-close][href='#{RitmicaWeb.StudioLive.path(org, :services, branch, %{"q" => "Lesson"})}']"
+             )
+    end
+  end
+
   test "shared category requires review, preserves legacy route and limits branch staff" do
     s = provisioned_business("scope-editor")
     other = add_branch(s)

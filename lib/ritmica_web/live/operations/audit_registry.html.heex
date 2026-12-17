@@ -29,23 +29,20 @@
   <.link patch={path(org.id, branch.id, Map.delete(@params, "record"))} class="work-inline-link">{gettext("К истории операций")}</.link>
   <p :if={!@data.audit_detail}>{gettext("Объект недоступен.")}</p>
   <%= if entry = @data.audit_detail do %>
-    <div class="audit-title">
-      <h3>{object_label(entry)}</h3>
-      <span :if={entry.operation}>{action_label(entry.operation)}</span>
-    </div>
-    <div class="audit-meta">
-      <strong>{author(entry)}</strong>
-      <time>{time(entry.date,branch.time_zone)}</time>
-      <span>{location(@data,entry.branch)}</span>
-    </div>
-    <p :for={name <- List.wrap(detail_name(@data,entry))}>{name}</p>
-    <% values = applied(entry, @data) %>
-    <dl :if={values != []} class="audit-changes">
-      <div :for={{label,value} <- values}>
-        <dt>{label}</dt>
-        <dd>{value}</dd>
-      </div>
-    </dl>
+    <RitmicaWeb.History.events id="audit-event" rows={[entry]} zone={branch.time_zone} title={&object_label/1}>
+      <:detail>
+        <span :if={entry.operation}>{action_label(entry.operation)}</span>
+        <span>{location(@data,entry.branch)}</span>
+        <p :for={name <- List.wrap(detail_name(@data,entry))}>{name}</p>
+        <% values = applied(entry, @data) %>
+        <dl :if={values != []} class="audit-changes">
+          <div :for={{label,value} <- values}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        </dl>
+      </:detail>
+    </RitmicaWeb.History.events>
     <div class="admin-actions">
       <.link :if={entry.subject_type && (entry.subject || entry.subject_key)} patch={object_path(@data,entry,@params)} class="work-button work-outline">{gettext("История объекта")}</.link>
         <.link
@@ -57,7 +54,7 @@
         </.link>
         <.link
           :if={entry.customer}
-          patch={OperationsLive.path(org.id, :clients, entry.branch, %{"client" => entry.customer})}
+          patch={OperationsLive.path(org.id, :clients, entry.branch, %{"client" => entry.customer, "standalone" => "1"})}
           class="work-button work-outline"
         >
           {gettext("Открыть клиента")}
@@ -82,13 +79,13 @@
     </li>
   </ul>
 </SaladUI.Card.card>
-<% first = path(org.id, branch.id, Map.drop(@params, ~w(before record))) %>
+<% first = path(org.id, branch.id, Map.drop(@params, ~w(before record page_ref))) %>
 <% current = Map.take(@params, ~w(before)) %>
 <div class="audit-paging" hidden={is_nil(page)}>
   <form :if={page} id="audit-size-form" phx-change="audit-size" phx-submit="audit-size">
     <RitmicaWeb.FilterBar.select id="audit-size" name="size" label={gettext("Действий на странице")}
       value={page.size} options={Enum.map(Audit.page_sizes(), &{to_string(&1), &1})} />
   </form>
-  <.live_component module={RitmicaWeb.Pagination} id="audit-pages" hidden={is_nil(page)}
-    first={first} current={current} next={next_cursor(page)} show_single={true} />
+  <.live_component module={RitmicaWeb.Pagination} id="audit-pages" trail={@data.trail} empty={page && page.rows == []} hidden={is_nil(page)}
+    first={first} current={current} next={next_cursor(page)} />
 </div>

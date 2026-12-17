@@ -18,7 +18,11 @@ defmodule RitmicaWeb.JournalBooking do
           %{
             name: name,
             seats: booking.seats,
-            label: RitmicaWeb.GroupsLive.SessionCard.attendance_label(booking, session)
+            label:
+              RitmicaWeb.GroupsLive.SessionCard.ParticipantStatus.attendance_label(
+                booking,
+                session
+              )
           }
         end
 

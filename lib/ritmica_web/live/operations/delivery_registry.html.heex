@@ -101,8 +101,8 @@
           <p>{gettext("Объект недоступен.")}</p>
       <% end %>
     </SaladUI.Card.card>
-    <.live_component module={RitmicaWeb.Pagination} id="delivery-pages"
-      first={path(org.id, branch.id, Map.drop(@params, ~w(before_delivery before_wait record)))}
+    <.live_component module={RitmicaWeb.Pagination} id="delivery-pages" trail={@data.trail} empty={@data.delivery == [] && @data.wait_sms == [] && !@params["record"]}
+      first={path(org.id, branch.id, Map.drop(@params, ~w(before_delivery before_wait record page_ref)))}
       current={Map.take(@params, ~w(before_delivery before_wait))}
       next={@data.delivery_next} />
   </SaladUI.Card.card>

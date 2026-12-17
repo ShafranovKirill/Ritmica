@@ -7,9 +7,23 @@ defmodule Ritmica.Payments.Transaction do
   @write "FOR NO KEY UPDATE"
 
   def managed(actor, org, action \\ :finance, fun) do
-    Access.run_locked(actor, org, action, @write, fn member ->
+    Access.run_locked(actor, org, action, @write, manager(fun))
+  end
+
+  @doc "Read enabled finance screens under a shared module and membership check."
+  def read(actor, org, block, fun) when block in [:payments, :passes_and_gift_cards] do
+    Access.run_in_block(actor, org, :finance, block, manager(fun))
+  end
+
+  @doc "Existing ledger entries remain auditable after sales are disabled."
+  def read_history(actor, org, fun) do
+    Access.run_locked(actor, org, :finance, "FOR SHARE", manager(fun))
+  end
+
+  defp manager(fun) do
+    fn member ->
       if member.role in [:owner, :admin], do: fun.(member), else: {:error, :forbidden}
-    end)
+    end
   end
 
   def transact(org, fun) do

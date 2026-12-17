@@ -1,4 +1,8 @@
 defmodule RitmicaWeb.WorkplaceLive do
+  import RitmicaWeb.WorkplaceLive.JournalFilters
+  import RitmicaWeb.WorkplaceLive.JournalDay
+  @journal_statuses RitmicaWeb.WorkplaceLive.JournalFilters.statuses()
+  @colors RitmicaWeb.WorkplaceLive.JournalFilters.colors()
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
@@ -7,38 +11,21 @@ defmodule RitmicaWeb.WorkplaceLive do
   import RitmicaWeb.WorkplaceScope
   import RitmicaWeb.JournalComponents
 
-  alias Ritmica.{CalendarFeed, Catalog, Organizations, Scheduling}
+  alias Ritmica.{CalendarFeed, Organizations, Scheduling}
   alias Ritmica.Scheduling.{BookingReservations, Journal, Visit}
-  alias Ritmica.Scheduling.Calendar, as: ScheduleCalendar
 
   alias RitmicaWeb.{
     GrowthLive,
     GroupsLive,
-    JournalCalendarData,
     JournalGrid,
     JournalHeader,
     JournalWindows,
     JournalPaths,
-    SpaceCalendar,
     OperationsLive,
     VisitSheet
   }
 
-  @views %{"day" => :day, "week" => :week, "list" => :list}
-  defp localized_payment_options(),
-    do: [
-      {"unpaid", gettext("К оплате")},
-      {"pending", gettext("В обработке")},
-      {"paid", gettext("Оплачено / покрыто")}
-    ]
-
-  defp localized_payment_filters(),
-    do: Map.new(localized_payment_options(), fn {value, _} -> {value, String.to_atom(value)} end)
-
-  @statuses ~w(waiting acknowledged arrived completed cancelled no_show payment_hold)a
-  @journal_statuses @statuses ++ [:confirmed]
   @journal_params JournalPaths.filter_keys()
-  @colors ~w(status service performer space)
 
   @impl true
   def mount(_params, _session, socket) do
@@ -401,8 +388,7 @@ defmodule RitmicaWeb.WorkplaceLive do
   end
 
   def handle_event("calendar-booking-details", %{"id" => "group-" <> raw_id}, socket) do
-    with true <- authenticated?(socket),
-         {:ok, id} <- id_param(raw_id),
+    with {:ok, id} <- id_param(raw_id),
          %{actor: actor, organization: org, branch: branch, group_rows: groups, visit: nil} <-
            socket.assigns,
          true <- Enum.any?(groups, &(&1.session.id == id && &1.series_kind == :group)),
@@ -443,8 +429,7 @@ defmodule RitmicaWeb.WorkplaceLive do
   end
 
   def handle_event("calendar-cancel-break", %{"key" => key}, socket) do
-    with true <- authenticated?(socket),
-         %{
+    with %{
            actor: actor,
            organization: %{role: role, id: org},
            branch: %{id: branch},
@@ -470,21 +455,18 @@ defmodule RitmicaWeb.WorkplaceLive do
   end
 
   def handle_event("calendar-open", %{"id" => "reservation-" <> raw_id}, socket) do
-    with true <- authenticated?(socket),
-         %{organization: %{role: role} = org, branch: branch, visit: nil, reservation_rows: rows}
+    with %{organization: %{role: role} = org, branch: branch, visit: nil, reservation_rows: rows}
          when role in [:owner, :admin] <- socket.assigns,
          {:ok, id} <- id_param(raw_id),
          true <- Enum.any?(rows, &(&1.reservation.id == id)) do
-      params = Map.merge(journal_params(socket.assigns), %{"new" => "1", "reservation" => raw_id})
-      {:noreply, push_patch(socket, to: journal_path(org.id, branch.id, params))}
+      open_calendar_editor(socket, org, branch, %{"new" => "1", "reservation" => raw_id})
     else
       _ -> {:noreply, refresh(socket)}
     end
   end
 
   def handle_event("calendar-open", %{"id" => "group-" <> raw_id}, socket) do
-    with true <- authenticated?(socket),
-         {:ok, id} <- id_param(raw_id),
+    with {:ok, id} <- id_param(raw_id),
          %{organization: org, branch: branch, group_rows: groups, visit: nil} <- socket.assigns,
          %{} = row <- Enum.find(groups, &(&1.session.id == id)) do
       {:noreply,
@@ -509,8 +491,7 @@ defmodule RitmicaWeb.WorkplaceLive do
       do: handle_event("calendar-open", %{"id" => "group-" <> raw}, socket)
 
   def handle_event("calendar-open", %{"id" => "personal-window-" <> raw}, socket) do
-    with true <- authenticated?(socket),
-         %{organization: %{role: role} = org, branch: branch, visit: nil}
+    with %{organization: %{role: role} = org, branch: branch, visit: nil}
          when role in [:owner, :admin] <- socket.assigns,
          true <- Ritmica.Permissions.available?(org, :book),
          {:ok, id} <- id_param(raw),
@@ -528,10 +509,7 @@ defmodule RitmicaWeb.WorkplaceLive do
              id,
              :personal
            ) do
-      params =
-        Map.merge(journal_params(socket.assigns), %{"new" => "1", "personal_window" => raw})
-
-      {:noreply, push_patch(socket, to: journal_path(org.id, branch.id, params))}
+      open_calendar_editor(socket, org, branch, %{"new" => "1", "personal_window" => raw})
     else
       _ ->
         {:noreply,
@@ -542,8 +520,7 @@ defmodule RitmicaWeb.WorkplaceLive do
   end
 
   def handle_event("calendar-open", %{"id" => raw_id}, socket) do
-    with true <- authenticated?(socket),
-         {:ok, id} <- id_param(raw_id),
+    with {:ok, id} <- id_param(raw_id),
          %{organization: org, rows: rows, visit: nil} <- socket.assigns,
          true <- Enum.any?(rows, &(&1.booking.id == id)) do
       {:noreply, push_patch(socket, to: visit_path(org.id, id, journal_params(socket.assigns)))}
@@ -557,8 +534,7 @@ defmodule RitmicaWeb.WorkplaceLive do
         %{"starts" => starts, "space_id" => raw, "kind" => "booking"},
         socket
       ) do
-    with true <- authenticated?(socket),
-         %{
+    with %{
            organization: %{role: role} = org,
            branch: branch,
            visit: nil,
@@ -571,14 +547,11 @@ defmodule RitmicaWeb.WorkplaceLive do
          {:ok, _} <- NaiveDateTime.from_iso8601(starts),
          {:ok, id} <- id_param(raw),
          true <- Enum.any?(spaces, &(&1.id == id)) do
-      params =
-        Map.merge(journal_params(socket.assigns), %{
-          "new" => "1",
-          "starts" => starts,
-          "space_id" => to_string(id)
-        })
-
-      {:noreply, push_patch(socket, to: journal_path(org.id, branch.id, params))}
+      open_calendar_editor(socket, org, branch, %{
+        "new" => "1",
+        "starts" => starts,
+        "space_id" => to_string(id)
+      })
     else
       _ -> {:noreply, refresh(socket)}
     end
@@ -592,20 +565,16 @@ defmodule RitmicaWeb.WorkplaceLive do
       when kind in ["group-schedule", "personal-schedule"] do
     type = if kind == "personal-schedule", do: :personal, else: :group
 
-    with true <- authenticated?(socket),
-         %{organization: org, branch: branch, visit: nil, performers: people} <- socket.assigns,
+    with %{organization: org, branch: branch, visit: nil, performers: people} <- socket.assigns,
          true <- GroupsLive.can_create_schedule?(org, type),
          {:ok, id} <- id_param(performer),
          true <- Enum.any?(people, &(&1.id == id && &1.active)),
          {:ok, _} <- NaiveDateTime.from_iso8601(starts) do
-      params =
-        Map.merge(journal_params(socket.assigns), %{
-          "group_schedule" => if(type == :personal, do: "personal", else: "1"),
-          "starts" => starts,
-          "staff_id" => performer
-        })
-
-      {:noreply, push_patch(socket, to: journal_path(org.id, branch.id, params))}
+      open_calendar_editor(socket, org, branch, %{
+        "group_schedule" => if(type == :personal, do: "personal", else: "1"),
+        "starts" => starts,
+        "staff_id" => performer
+      })
     else
       _ -> {:noreply, refresh(socket)}
     end
@@ -614,23 +583,21 @@ defmodule RitmicaWeb.WorkplaceLive do
   def handle_event("calendar-new", %{"starts" => starts, "staff_id" => performer} = slot, socket) do
     %{organization: org, branch: branch, visit: visit} = socket.assigns
 
-    if authenticated?(socket) && org && org.role != :performer && branch && !visit &&
+    if org && org.role != :performer && branch && !visit &&
          is_binary(starts) && is_binary(performer) do
-      params =
-        Map.merge(
-          journal_params(socket.assigns),
-          %{"new" => "1", "starts" => starts, "staff_id" => performer, "kind" => slot["kind"]}
-        )
-
-      {:noreply, push_patch(socket, to: journal_path(org.id, branch.id, params))}
+      open_calendar_editor(socket, org, branch, %{
+        "new" => "1",
+        "starts" => starts,
+        "staff_id" => performer,
+        "kind" => slot["kind"]
+      })
     else
       {:noreply, refresh(socket)}
     end
   end
 
   def handle_event(action, _, socket) when action in ["calendar-issue", "calendar-revoke"] do
-    with true <- authenticated?(socket),
-         %{organization: %{role: :performer, id: org}, actor: actor} <- socket.assigns do
+    with %{organization: %{role: :performer, id: org}, actor: actor} <- socket.assigns do
       case action do
         "calendar-issue" ->
           case CalendarFeed.issue(actor, org) do
@@ -793,6 +760,11 @@ defmodule RitmicaWeb.WorkplaceLive do
     end
   end
 
+  defp open_calendar_editor(socket, org, branch, options) do
+    params = Map.merge(journal_params(socket.assigns), options)
+    {:noreply, push_patch(socket, to: journal_path(org.id, branch.id, params))}
+  end
+
   defp return_to_saved_day(socket, saved_day, result) do
     %{organization: org, branch: branch, day: anchor, view: view} = socket.assigns
     first = period_start(view, anchor)
@@ -818,14 +790,10 @@ defmodule RitmicaWeb.WorkplaceLive do
   defp work_error(:filters), do: gettext("Проверьте фильтры журнала.")
 
   defp refresh(socket) do
-    if authenticated?(socket) do
-      with {:ok, organizations} <- Organizations.list_for_account(socket.assigns.actor) do
-        socket
-        |> assign(organizations: organizations, error: nil)
-        |> load(socket.assigns.live_action, socket.assigns.params)
-      end
-    else
-      socket |> clear_context() |> redirect(to: "/admin/sign-in")
+    with {:ok, organizations} <- Organizations.list_for_account(socket.assigns.actor) do
+      socket
+      |> assign(organizations: organizations, error: nil)
+      |> load(socket.assigns.live_action, socket.assigns.params)
     end
   rescue
     DBConnection.ConnectionError -> socket |> clear_context() |> assign(error: :read)
@@ -862,7 +830,7 @@ defmodule RitmicaWeb.WorkplaceLive do
          {:ok, id} <- id_param(raw_id),
          {:ok, visit} <- Visit.get(actor, org.id, id),
          {:ok, branch} <- Organizations.get_branch(actor, org.id, visit.branch_id),
-         {:ok, history} <- history(params["tab"], actor, org.id, id) do
+         {:ok, history} <- history(params, actor, org.id, id) do
       params = Map.put_new(params, "day", Date.to_iso8601(DateTime.to_date(visit.starts_at)))
 
       socket
@@ -926,305 +894,14 @@ defmodule RitmicaWeb.WorkplaceLive do
     push_patch(socket, to: journal_path(a.organization.id, a.branch.id, params))
   end
 
-  defp load_journal(socket, org, branches, branch, params) do
-    actor = socket.assigns.actor
-    today = branch.time_zone |> DateTime.now!() |> DateTime.to_date()
-    day = selected_day(params["day"], today)
-
-    pro_schedule = GroupsLive.pro_schedule?(org)
-    own_availability = pro_schedule && org.role == :performer
-
-    params =
-      if pro_schedule do
-        params = Map.drop(params, ~w(mode return_view window_form))
-        params = if own_availability, do: params, else: Map.delete(params, "window_service")
-
-        if params["window"] == "1" && params["kind"] == "group",
-          do: params |> Map.drop(~w(window kind)) |> Map.put("group_schedule", "1"),
-          else: params
-      else
-        Map.delete(params, "scope")
-      end
-
-    personal_scope = pro_schedule && params["scope"] == "personal"
-
-    params =
-      if personal_scope && params["group_schedule"] == "1",
-        do: Map.delete(params, "group_schedule"),
-        else: params
-
-    windows_mode = RitmicaWeb.JournalPaths.windows_enabled?() and params["mode"] == "windows"
-    scope = {org.id, branch.id}
-    editing_closure = pro_schedule && params["window"] == "1" && params["kind"] == "closed"
-
-    socket =
-      if (not windows_mode and not editing_closure) or scope != socket.assigns.window_scope,
-        do:
-          assign(socket,
-            window_selection: [],
-            window_selecting: false,
-            split_series: false,
-            window_scope: scope
-          ),
-        else: socket
-
-    filter_params =
-      if windows_mode,
-        do: Map.drop(params, ~w(service status statuses payment_status)),
-        else: params
-
-    selected = selected_statuses(filter_params)
-    scale = if params["scale"] in ~w(5 10 15), do: String.to_integer(params["scale"]), else: 15
-    payments? = Journal.payment_filter_available?(actor, org.id)
-
-    socket =
-      assign(socket,
-        organization: org,
-        branches: branches,
-        branch: branch,
-        day: day,
-        today: today,
-        selected_statuses: selected,
-        scale: scale,
-        view: "day",
-        rows: [],
-        group_rows: [],
-        reservation_rows: [],
-        performers: [],
-        services: [],
-        calendar_data: nil,
-        feed_url:
-          if(socket.assigns.organization && socket.assigns.organization.id == org.id,
-            do: socket.assigns.feed_url
-          ),
-        feed_notice:
-          if(socket.assigns.organization && socket.assigns.organization.id == org.id,
-            do: socket.assigns.feed_notice
-          )
-      )
-
-    with {:ok, filters} <- journal_filters(filter_params, payments?),
-         filters = if(personal_scope, do: Map.put(filters, :personal_only, true), else: filters),
-         {:ok, space_state} <- SpaceCalendar.load(actor, org, branch, day, params, windows_mode),
-         params = Map.put(params, "spaces", Enum.join(space_state.selected, ",")),
-         staff = filters[:performer_ids] || List.wrap(filters[:performer_id]),
-         view =
-           if(org.role == :performer || space_state.mode,
-             do: "day",
-             else:
-               staff_view(
-                 staff,
-                 if(windows_mode and params["view"] == "list", do: "day", else: params["view"])
-               )
-           ),
-         first = period_start(view, day),
-         {:ok, performers} <- journal_performers(actor, org, branch),
-         {:ok, services} <- journal_services(actor, org, branch),
-         services =
-           if(personal_scope,
-             do: Enum.reject(services, &(&1.service_type == "group")),
-             else: services
-           ),
-         {:ok, window_services} <- window_services(params["window_service"], services),
-         params =
-           if(window_services == [],
-             do: Map.delete(params, "window_service"),
-             else: Map.put(params, "window_service", Enum.join(window_services, ","))
-           ),
-         {:ok, rows} <- Journal.list(actor, org.id, branch.id, first, @views[view], filters),
-         {:ok, group_rows} <- journal_groups(actor, org, branch, first, view, filters),
-         {:ok, reservations} <-
-           BookingReservations.list(actor, org.id, branch.id, first, period_size(view), filters),
-         reservations = if(:confirmed in selected, do: reservations, else: []),
-         rows = Enum.filter(rows, &(row_status(&1.booking) in selected)),
-         group_rows =
-           group_rows
-           |> Enum.filter(
-             &(&1.series_kind == :group && !&1.session.cancelled_at &&
-                 JournalCalendarData.group_display_status(&1.session) in selected)
-           ),
-         {:ok, personal_windows} <-
-           journal_personal_windows(
-             actor,
-             org,
-             branch,
-             first,
-             view,
-             filters,
-             windows_mode,
-             space_state.mode
-           ),
-         rows = SpaceCalendar.filter(rows, space_state),
-         reservations = SpaceCalendar.filter(reservations, space_state),
-         personal_windows =
-           if(:confirmed in selected,
-             do: SpaceCalendar.filter(personal_windows, space_state),
-             else: []
-           ),
-         group_rows =
-           SpaceCalendar.filter(group_rows, space_state) ++
-             if(space_state.mode, do: personal_windows, else: []),
-         personal_windows = if(space_state.mode, do: [], else: personal_windows),
-         {:ok, calendar} <-
-           JournalCalendarData.build(
-             actor,
-             org,
-             branch,
-             first,
-             view,
-             Map.merge(filters, %{windows_mode: windows_mode, spaces_mode: space_state.mode}),
-             %{
-               rows: rows,
-               groups: group_rows,
-               reservations: reservations,
-               personal_windows: personal_windows
-             }
-           ) do
-      people = Enum.filter(performers, &(&1.active and (staff == [] or &1.id in staff)))
-      dates = Date.range(first, Date.add(first, period_size(view) - 1))
-
-      {:ok, manual} =
-        if windows_mode or pro_schedule,
-          do:
-            Ritmica.Scheduling.Windows.list(
-              actor,
-              org.id,
-              branch.id,
-              dates,
-              Enum.map(people, & &1.id)
-            ),
-          else: {:ok, []}
-
-      {:ok, forms} =
-        if windows_mode,
-          do: Ritmica.Scheduling.Windows.public_forms(actor, org.id, branch.id),
-          else: {:ok, []}
-
-      manual =
-        Enum.filter(manual, fn w ->
-          if pro_schedule do
-            w.kind == :closed
-          else
-            window_services == [] or is_nil(w.service_ids) or
-              Enum.any?(w.service_ids, &(&1 in window_services))
-          end
-        end)
-
-      slots =
-        if windows_mode or own_availability,
-          do: window_slots(actor, org, branch, people, dates, window_services, params),
-          else: []
-
-      calendar =
-        JournalCalendarData.with_windows(calendar, branch, slots, %{
-          manual: manual,
-          services: services,
-          pro_schedule: pro_schedule,
-          windows_mode: windows_mode,
-          params: params
-        })
-
-      assign(socket,
-        filters: Map.put(filters, :spaces_mode, space_state.mode),
-        journal_spaces: Enum.reject(space_state.spaces, & &1.archived_at),
-        selected_spaces: space_state.selected,
-        windows_mode: windows_mode,
-        params: params,
-        window_service_ids: window_services,
-        window_forms: forms,
-        manual_windows: manual,
-        window_slots: slots,
-        window_reason: nil,
-        period_start: first,
-        view: view,
-        rows: rows,
-        group_rows: group_rows,
-        reservation_rows: reservations,
-        performers: performers,
-        services: services,
-        setup_action: setup_action(actor, org),
-        calendar_data:
-          SpaceCalendar.project(
-            calendar,
-            space_state,
-            branch
-          ),
-        feed_active?: org.role == :performer && CalendarFeed.active?(actor, org.id) == {:ok, true}
-      )
-    else
-      {:error, :staff_profile_required} ->
-        assign(socket, filters: %{}, error: :staff_profile_required)
-
-      {:error, :forbidden} ->
-        assign(socket, filters: %{}, error: :access)
-
-      {:error, :invalid_filters} ->
-        assign(socket, filters: %{}, error: :filters)
-
-      _ ->
-        assign(socket, filters: %{}, error: :read)
-    end
-  end
-
-  defp window_services(raw, _) when raw in [nil, ""], do: {:ok, []}
-
-  defp window_services(raw, services) when is_binary(raw) do
-    ids = MapSet.new(String.split(raw, ","))
-    selected = for s <- services, s.service_type != "group", to_string(s.id) in ids, do: s.id
-    if Enum.all?(ids, &id_param_value/1), do: {:ok, selected}, else: {:error, :invalid_filters}
-  end
-
-  defp window_services(_, _), do: {:error, :invalid_filters}
-
-  defp window_slots(actor, org, branch, people, dates, services, params) do
-    form = id_param_value(params["window_form"])
-
-    service = if services != [], do: services
-
-    with true <- not is_nil(service) or not is_nil(form),
-         {:ok, slots} <-
-           Ritmica.Scheduling.Windows.slots(
-             actor,
-             org.id,
-             branch.id,
-             service,
-             Enum.map(people, & &1.id),
-             dates,
-             form
-           ) do
-      slots
-    else
-      _ -> []
-    end
-  end
-
-  defp setup_action(actor, %{id: id, role: :owner, managed_schedule: true}) do
-    case Ritmica.Organizations.OwnerSetup.progress(actor, id) do
-      {:ok, %{next: action}} -> action
-      _ -> nil
-    end
-  end
-
-  defp setup_action(_, _), do: nil
-
-  defp journal_services(actor, org, branch) do
-    if Ritmica.Permissions.available?(org, :catalog),
-      do: Catalog.branch_services(actor, org.id, branch.id),
-      else: Ritmica.Scheduling.Windows.journal_services(actor, org.id, branch.id)
-  end
-
-  defp journal_performers(actor, %{role: :performer} = org, branch),
-    do: Journal.performers(actor, org.id, branch.id)
-
-  defp journal_performers(actor, org, branch),
-    do: Journal.performers(actor, org.id, branch.id, :history)
-
   defp assign_visit(socket, visit, history, params) do
-    tab = if params["tab"] in ["history", "notes"], do: params["tab"], else: "details"
+    tab = RitmicaWeb.TableLinks.tab(:booking, params["tab"])
     assign(socket, visit: visit, history: history, tab: tab)
   end
 
-  defp history("history", actor, org, id), do: Journal.booking_history(actor, org, id)
+  defp history(%{"tab" => "history"} = params, actor, org, id),
+    do: Journal.booking_history(actor, org, id, {:page, params["history_page"]})
+
   defp history(_, _, _, _), do: {:ok, []}
 
   defp unavailable(socket), do: socket |> clear_context() |> assign(error: :access)
@@ -1274,18 +951,8 @@ defmodule RitmicaWeb.WorkplaceLive do
     assign(socket, topic: topic)
   end
 
-  defp selected_day(value, today) when is_binary(value) do
-    case Date.from_iso8601(value) do
-      {:ok, %Date{year: year} = date} when year in 1900..9998 -> date
-      _ -> today
-    end
-  end
-
-  defp selected_day(_, today), do: today
-
   defp visible_calendar_booking(socket, raw_id) do
-    with true <- authenticated?(socket),
-         %{organization: %{role: role}, visit: nil, rows: rows} when role in [:owner, :admin] <-
+    with %{organization: %{role: role}, visit: nil, rows: rows} when role in [:owner, :admin] <-
            socket.assigns,
          {:ok, id} <- id_param(raw_id),
          true <- Enum.any?(rows, &(&1.booking.id == id)) do
@@ -1295,144 +962,17 @@ defmodule RitmicaWeb.WorkplaceLive do
     end
   end
 
-  defp journal_filters(params, payments?) do
-    Enum.reduce_while(
-      [
-        {"performer", :performer_id},
-        {"staff", :performer_ids},
-        {"service", :service_id},
-        {"status", :display_status},
-        {"payment_status", :payment_status}
-      ],
-      {:ok, %{}},
-      fn {param, key}, {:ok, filters} ->
-        case filter_value(key, params[param], payments?) do
-          {:ok, nil} ->
-            {:cont, {:ok, filters}}
-
-          {:ok, {field, value}} when key == :display_status ->
-            {:cont, {:ok, Map.put(filters, field, value)}}
-
-          {:ok, value} ->
-            {:cont, {:ok, Map.put(filters, key, value)}}
-
-          error ->
-            {:halt, error}
-        end
-      end
-    )
-  end
-
-  defp filter_value(_, value, _) when value in [nil, ""], do: {:ok, nil}
-
-  defp filter_value(field, value, _) when field in [:performer_id, :service_id],
-    do: filter_result(id_param(value))
-
-  defp filter_value(:performer_ids, value, _)
-       when is_binary(value) and byte_size(value) <= 2_000 do
-    ids = value |> String.split(",") |> Enum.map(&id_param/1)
-
-    if length(ids) <= 100 && Enum.all?(ids, &match?({:ok, _}, &1)),
-      do: {:ok, ids |> Enum.map(&elem(&1, 1)) |> Enum.uniq()},
-      else: {:error, :invalid_filters}
-  end
-
-  defp filter_value(:display_status, value, _) do
-    case Enum.find(@statuses, &(Atom.to_string(&1) == value)) do
-      nil -> {:error, :invalid_filters}
-      :payment_hold -> {:ok, {:payment_hold, true}}
-      status when status in [:waiting, :acknowledged, :arrived] -> {:ok, {:attendance, status}}
-      status -> {:ok, {:status, status}}
-    end
-  end
-
-  defp filter_value(:payment_status, value, true),
-    do: filter_result(Map.fetch(localized_payment_filters(), value))
-
-  defp filter_value(:payment_status, _, false), do: {:error, :forbidden}
-
-  defp filter_value(_, _, _), do: {:error, :invalid_filters}
-
-  defp filter_result({:ok, value}), do: {:ok, value}
-  defp filter_result(_), do: {:error, :invalid_filters}
-
-  defp selected_statuses(params) do
-    case params["statuses"] || params["status"] do
-      nil ->
-        @journal_statuses
-
-      value when is_binary(value) ->
-        names = String.split(value, ",")
-        Enum.filter(@journal_statuses, &(to_string(&1) in names))
-
-      _ ->
-        []
-    end
-  end
-
-  defp journal_params(assigns) do
-    %{"day" => Date.to_iso8601(assigns.day), "view" => assigns.view}
-    |> Map.merge(
-      Map.take(
-        assigns.params,
-        ~w(scope mode return_view window_service window_form grouping spaces mobile_space)
-      )
-    )
-    |> maybe_param(
-      "staff",
-      assigns.filters[:performer_ids] && Enum.join(assigns.filters.performer_ids, ",")
-    )
-    |> maybe_param(
-      "scale",
-      if(assigns.params["scale"] in ~w(5 10 15), do: assigns.params["scale"])
-    )
-    |> maybe_param(
-      "statuses",
-      if(is_binary(assigns.params["statuses"]), do: assigns.params["statuses"])
-    )
-    |> maybe_param("service", assigns.filters[:service_id])
-    |> maybe_param(
-      "status",
-      assigns.filters[:attendance] || assigns.filters[:status] ||
-        (assigns.filters[:payment_hold] && :payment_hold)
-    )
-    |> maybe_param(
-      "color",
-      if(color_mode(assigns.params["color"]) != "status", do: assigns.params["color"])
-    )
-    |> maybe_param("performer", assigns.filters[:performer_id])
-    |> maybe_param("payment_status", assigns.filters[:payment_status])
-    |> maybe_param("from_client", assigns.params["from_client"])
-    |> maybe_param("from_group", assigns.params["from_group"])
-    |> maybe_param("from_personal", assigns.params["from_personal"])
-    |> maybe_param("series_dialog", assigns.params["series_dialog"])
-    |> Map.merge(
-      Map.take(
-        assigns.params,
-        ~w(from_conversion conversion_branch connection from to sort before network_return customer_history_return) ++
-          OperationsLive.CustomerCard.visit_keys()
-      )
-    )
-  end
-
-  defp maybe_param(params, _, nil), do: params
-  defp maybe_param(params, key, value), do: Map.put(params, key, to_string(value))
-
   defp conversion_return(org, %{"from_conversion" => "1"} = params) do
     if GrowthLive.advertising_sections(org) != [] do
-      filters = Map.take(params, ~w(connection from to sort before))
+      filters =
+        Map.take(params, ~w(connection from to sort before))
+        |> maybe_param("page_ref", params["conversion_page_ref"])
+
       GrowthLive.path(org.id, :conversions, id_param_value(params["conversion_branch"]), filters)
     end
   end
 
   defp conversion_return(_, _), do: nil
-
-  defp id_param_value(value) do
-    case id_param(value) do
-      {:ok, id} -> id
-      _ -> nil
-    end
-  end
 
   defp group_return(
          org,
@@ -1479,7 +1019,10 @@ defmodule RitmicaWeb.WorkplaceLive do
     case Ritmica.Customers.get(actor, org, customer_id) do
       {:ok, customer} ->
         client_path =
-          OperationsLive.path(org, :clients, customer.branch_id, %{"client" => customer_id})
+          OperationsLive.path(org, :clients, customer.branch_id, %{
+            "client" => customer_id,
+            "standalone" => "1"
+          })
 
         return_path =
           if id_param(params["from_client"]) == {:ok, customer_id} do
@@ -1556,68 +1099,6 @@ defmodule RitmicaWeb.WorkplaceLive do
   end
 
   defp new_booking(_, _, _, _), do: nil
-
-  defp journal_groups(actor, org, branch, day, view, filters) do
-    if !Map.has_key?(filters, :status) && !Map.has_key?(filters, :payment_status) do
-      session_filters = Map.take(filters, [:performer_id, :performer_ids, :service_id])
-
-      kinds =
-        for {kind, enabled} <- [
-              {:group, GroupsLive.enabled?(org) && !filters[:personal_only]}
-            ],
-            enabled,
-            do: kind
-
-      Enum.reduce_while(kinds, {:ok, []}, fn kind, {:ok, rows} ->
-        case Journal.sessions(
-               actor,
-               org.id,
-               branch.id,
-               day,
-               @views[view],
-               Map.put(session_filters, :series_kind, kind)
-             ) do
-          {:ok, entries} -> {:cont, {:ok, rows ++ entries}}
-          error -> {:halt, error}
-        end
-      end)
-    else
-      {:ok, []}
-    end
-  end
-
-  defp journal_personal_windows(actor, org, branch, day, view, filters, windows_mode, spaces_mode) do
-    if org.role in [:owner, :admin] && GroupsLive.personal?(org) &&
-         (spaces_mode || Ritmica.Permissions.available?(org, :book)) && view != "list" &&
-         !windows_mode do
-      params =
-        filters
-        |> Map.take([:performer_id, :performer_ids, :service_id])
-        |> Map.merge(
-          if spaces_mode,
-            do: %{series_kind: :personal},
-            else: %{series_kind: :personal, exclude_closing: true}
-        )
-
-      now = DateTime.utc_now()
-
-      with {:ok, rows} <- Journal.sessions(actor, org.id, branch.id, day, @views[view], params) do
-        {:ok,
-         Enum.filter(
-           rows,
-           &(&1.remaining == 1 && !&1.session.cancelled_at &&
-               (spaces_mode ||
-                  (is_nil(&1.session.attendance_closed_at) &&
-                     ScheduleCalendar.in_booking_window?(&1.session.starts_at, branch, now))))
-         )}
-      end
-    else
-      {:ok, []}
-    end
-  end
-
-  defp color_mode(value) when value in @colors, do: value
-  defp color_mode(_), do: "status"
 
   defp put_result(socket, result) do
     token = if result, do: System.unique_integer([:positive]) |> Integer.to_string()

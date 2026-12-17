@@ -34,17 +34,6 @@ defmodule RitmicaWeb.LoyaltyLive do
     """
   end
 
-  attr(:org, :map, required: true)
-  attr(:branch, :any, required: true)
-
-  def navigation(assigns) do
-    ~H"""
-    <nav class="admin-actions" aria-label={gettext("Лояльность")}>
-      <.link class="work-button work-outline" navigate={path(@org.id, @branch)}>← {gettext("К программе лояльности")}</.link>
-    </nav>
-    """
-  end
-
   @impl true
   def handle_params(params, _, socket), do: {:noreply, refresh(assign(socket, :params, params))}
 
@@ -54,8 +43,7 @@ defmodule RitmicaWeb.LoyaltyLive do
   defp refresh(socket) do
     %{actor: actor, params: params} = socket.assigns
 
-    with true <- WorkplaceScope.authenticated?(socket),
-         {:ok, org_id} <- WorkplaceScope.id_param(params["org"]),
+    with {:ok, org_id} <- WorkplaceScope.id_param(params["org"]),
          {:ok, orgs} <- Organizations.list_for_account(actor),
          %{} = org <- Enum.find(orgs, &(&1.id == org_id and available?(&1))),
          {:ok, branches} <- Organizations.list_branches(actor, org_id),
@@ -66,7 +54,6 @@ defmodule RitmicaWeb.LoyaltyLive do
            ) do
       assign(socket, org: org, branch: branch, branches: branches)
     else
-      false -> redirect(socket, to: "/admin/sign-in")
       _ -> push_navigate(socket, to: "/admin")
     end
   end

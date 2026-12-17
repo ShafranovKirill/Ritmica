@@ -16,6 +16,13 @@ defmodule Ritmica.CRM do
     end)
   end
 
+  def category_page(actor, org, page) do
+    Access.run_in_block(actor, org, :crm, :crm, fn _ ->
+      query = from(c in Category, where: c.organization_id == ^org, order_by: [c.name, c.id])
+      {:ok, Ritmica.ListPage.read(query, page)}
+    end)
+  end
+
   def save_category(actor, org, name) when is_binary(name) do
     Access.run_in_block(actor, org, :manage, :crm, fn _ ->
       if valid_text?(name, 100) do
@@ -29,6 +36,91 @@ defmodule Ritmica.CRM do
       end
     end)
   end
+
+  def write_category(actor, org, category_id, name, description) do
+    Access.run_in_block(actor, org, :manage, :crm, fn _ ->
+      with {:ok, category} <- category_for_write(org, category_id) do
+        category
+        |> change(name: String.trim(name), description: String.trim(description))
+        |> validate_required([:name])
+        |> validate_length(:name, max: 100)
+        |> validate_length(:description, max: 1000)
+        |> unique_constraint(:name, name: :customer_categories_organization_id_name_index)
+        |> Repo.insert_or_update()
+      end
+    end)
+  end
+
+  defp category_for_write(org, nil), do: {:ok, %Category{organization_id: org}}
+
+  defp category_for_write(org, id) when is_integer(id) do
+    from(c in Category, where: c.organization_id == ^org and c.id == ^id, lock: "FOR UPDATE")
+    |> Repo.one()
+    |> Access.found()
+  end
+
+  def delete_category(actor, org, id) when is_integer(id) do
+    Access.run_in_block(actor, org, :manage, :crm, fn _ ->
+      with {:ok, category} <- category_for_write(org, id) do
+        from(c in Customers.Customer, where: c.organization_id == ^org and c.category_id == ^id)
+        |> Repo.update_all(set: [category_id: nil])
+
+        Repo.delete(category)
+      end
+    end)
+  end
+
+  def category_members(actor, org, id, page, search) when is_integer(id) do
+    Access.run_in_block(actor, org, :crm, :crm, fn member ->
+      filters = if search, do: %{"name" => search}, else: %{"category_id" => id}
+
+      with {:ok, category} <- Access.found(Repo.get_by(Category, organization_id: org, id: id)),
+           {:ok, query} <- audience(member, filters) do
+        rows =
+          from(c in exclude(query, :order_by),
+            left_join: group in Category,
+            on: group.id == c.category_id and group.organization_id == c.organization_id,
+            order_by: [c.name, c.id],
+            select: %{
+              id: c.id,
+              name: c.name,
+              branch_id: c.branch_id,
+              category_id: c.category_id,
+              category_name: group.name
+            }
+          )
+
+        {:ok, %{category: category, members: Ritmica.ListPage.read(rows, page)}}
+      end
+    end)
+  end
+
+  def assign_category(actor, org, customer_id, expected, category_id)
+      when is_integer(customer_id) and (is_nil(category_id) or is_integer(category_id)) do
+    Access.run_in_block(actor, org, :crm, :crm, fn member ->
+      with :ok <- staff_manager(member),
+           :ok <- category_exists(org, category_id),
+           {:ok, customer} <-
+             Access.found(
+               Repo.one(
+                 from(c in Customers.scoped_customers(member),
+                   where: c.id == ^customer_id,
+                   lock: "FOR UPDATE"
+                 )
+               )
+             ),
+           true <- customer.category_id == expected,
+           {:ok, _} <- Repo.update(change(customer, category_id: category_id)),
+           {:ok, _} <- Audit.record(actor, org, "customer.classified", customer.id) do
+        {:ok, customer.id}
+      else
+        false -> {:error, :category_changed}
+        error -> error
+      end
+    end)
+  end
+
+  def assign_category(_, _, _, _, _), do: {:error, :not_found}
 
   def classify(actor, org, customer_id, category_id, stage)
       when (is_integer(category_id) or is_nil(category_id)) and stage in @stages do
@@ -92,7 +184,7 @@ defmodule Ritmica.CRM do
       when sort in [:id, :newest, :name] and is_integer(cursor) and cursor >= 0 do
     Access.run_in_block(actor, org, :crm, :crm, fn member ->
       with {:ok, query} <- audience(member, criteria) do
-        {:ok, Customers.customer_page(query, member, 100, cursor, sort)}
+        {:ok, Customers.customer_page(query, member, Ritmica.ListPage.size(), cursor, sort)}
       end
     end)
   end
@@ -103,7 +195,7 @@ defmodule Ritmica.CRM do
            {:ok, _} <- audience(member, criteria) do
         Repo.insert(%Segment{organization_id: org, name: name, criteria: criteria},
           conflict_target: [:organization_id, :name],
-          on_conflict: [set: [criteria: criteria]],
+          on_conflict: [set: [criteria: criteria, calculated_at: nil, enabled: true]],
           returning: true
         )
       else
@@ -125,28 +217,44 @@ defmodule Ritmica.CRM do
     end)
   end
 
-  def segment_members(actor, org, segment_id, limit, after_id, sort \\ :id)
+  def segment_members(actor, org, segment_id, limit, after_id, sort \\ :id, name \\ nil)
 
-  def segment_members(actor, org, segment_id, limit, after_id, sort)
+  def segment_members(actor, org, segment_id, limit, after_id, sort, name)
       when sort in [:id, :newest, :name] and is_integer(segment_id) and is_integer(limit) and
              limit in 1..100 and
              is_integer(after_id) and after_id in 0..9_223_372_036_854_775_807 do
     with_segment(actor, org, segment_id, fn member, segment, query ->
-      page = Customers.customer_page(query, member, limit, after_id, sort)
-      {:ok, Map.put(page, :filters, segment.criteria)}
+      if name in [nil, ""] or valid_text?(name, 160) do
+        total = Repo.aggregate(query, :count)
+        filtered = if name in [nil, ""], do: query, else: matching_name(query, name)
+        page = Customers.customer_page(filtered, member, limit, after_id, sort)
+        {:ok, Map.merge(page, %{filters: segment.criteria, total: total})}
+      else
+        {:error, :invalid_filters}
+      end
     end)
   end
 
-  def segment_members(_, _, _, _, _, _), do: {:error, :invalid_filters}
+  def segment_members(_, _, _, _, _, _, _), do: {:error, :invalid_filters}
 
   defp with_segment(actor, org, segment_id, fun) do
     Access.run_in_block(actor, org, :crm, :crm, fn member ->
       with {:ok, segment} <-
              Access.found(Repo.get_by(Segment, organization_id: org, id: segment_id)),
            {:ok, query} <- audience(member, segment.criteria) do
-        fun.(member, segment, query)
+        fun.(member, segment, Ritmica.CRM.Segments.members(member, segment, query))
       end
     end)
+  end
+
+  defp matching_name(q, name) do
+    text =
+      name
+      |> String.replace("\\", "\\\\")
+      |> String.replace("%", "\\%")
+      |> String.replace("_", "\\_")
+
+    from(c in q, where: ilike(c.name, ^("%" <> text <> "%")))
   end
 
   @doc false
@@ -156,13 +264,7 @@ defmodule Ritmica.CRM do
     Enum.reduce_while(criteria, {:ok, query}, fn
       {"name", name}, {:ok, q} ->
         if valid_text?(name, 160) do
-          text =
-            name
-            |> String.replace("\\", "\\\\")
-            |> String.replace("%", "\\%")
-            |> String.replace("_", "\\_")
-
-          {:cont, {:ok, from(c in q, where: ilike(c.name, ^("%" <> text <> "%")))}}
+          {:cont, {:ok, matching_name(q, name)}}
         else
           {:halt, {:error, :invalid_criteria}}
         end
@@ -182,7 +284,7 @@ defmodule Ritmica.CRM do
         {:cont, {:ok, from(c in q, where: c.branch_id == ^id)}}
 
       {key, value}, {:ok, q}
-      when key in ~w(last_visit_from last_visit_until turnover pass_status marketing_consent) ->
+      when key in ~w(last_visit_from last_visit_until turnover pass_status marketing_consent visit_state inactive_days) ->
         case Ritmica.CRM.AudienceFilters.apply(q, member, key, value) do
           {:ok, filtered} -> {:cont, {:ok, filtered}}
           error -> {:halt, error}
@@ -195,9 +297,27 @@ defmodule Ritmica.CRM do
 
   def audience(_, _), do: {:error, :invalid_criteria}
 
-  def discounts(actor, org) do
-    Access.run_in_block(actor, org, :manage, :crm, fn _ ->
-      {:ok, Repo.all(from(d in Discount, where: d.organization_id == ^org, order_by: d.name))}
+  def discounts(actor, org, criteria, sort, page) do
+    Access.run_in_block(actor, org, :manage, :crm, fn member ->
+      with {:ok, people} <- audience(member, criteria) do
+        query =
+          from(d in Discount,
+            join: c in subquery(exclude(people, :order_by)),
+            on: c.id == d.customer_id,
+            where: d.organization_id == ^org,
+            select: {d, map(c, [:id, :name, :branch_id])}
+          )
+
+        ordered =
+          case sort do
+            "priority" -> order_by(query, [d], desc: d.priority, asc: d.id)
+            "customer" -> order_by(query, [d, c], asc: fragment("lower(?)", c.name), asc: d.id)
+            "name" -> order_by(query, [d], asc: fragment("lower(?)", d.name), asc: d.id)
+            _ -> order_by(query, [d], [d.name, d.id])
+          end
+
+        {:ok, Ritmica.ListPage.read(ordered, page)}
+      end
     end)
   end
 
@@ -366,13 +486,14 @@ defmodule Ritmica.CRM do
     end)
   end
 
-  def bonus_balances(actor, org, branch, name, cursor) do
+  def bonus_balances(actor, org, branch, name, cursor, sort \\ :id)
+      when sort in [:id, :newest, :name] do
     Access.run_in_block(actor, org, :crm, :crm, fn member ->
       criteria = if name in [nil, ""], do: %{}, else: %{"name" => name}
 
       with {:ok, _} <- Access.branch(member, branch),
            {:ok, query} <- audience(member, Map.put(criteria, "branch_id", branch)) do
-        page = Customers.customer_page(query, member, 100, cursor, :id)
+        page = Customers.customer_page(query, member, Ritmica.ListPage.size(), cursor, sort)
         ids = Enum.map(page.rows, & &1.id)
 
         balances =
@@ -391,19 +512,40 @@ defmodule Ritmica.CRM do
   end
 
   def bonus_balance(actor, org, customer_id) do
-    Access.run_in_block(actor, org, :crm, :crm, fn member ->
-      with {:ok, customer} <- Customers.scoped_customer(member, customer_id) do
-        entries =
-          Repo.all(
-            from(e in BonusEntry,
-              where:
-                e.organization_id == ^org and
-                  e.customer_id == ^customer.id,
-              order_by: e.id
-            )
-          )
+    with_bonus(actor, org, customer_id, fn query, _member ->
+      entries = Repo.all(order_by(query, [e], e.id))
+      %{entries: entries, balance: Enum.sum_by(entries, & &1.points)}
+    end)
+  end
 
-        {:ok, %{entries: entries, balance: Enum.sum_by(entries, & &1.points)}}
+  def bonus_page(actor, org, customer, page) do
+    with_bonus(actor, org, customer, fn query, member ->
+      result = Ritmica.ListPage.read(order_by(query, [e], desc: e.id), page)
+
+      Map.merge(result, %{
+        balance: Repo.aggregate(query, :sum, :points) || 0,
+        authors: Ritmica.HistoryAuthors.names(member, result.rows),
+        booking_branches: Ritmica.Scheduling.Journal.benefit_booking_branches(member, result.rows)
+      })
+    end)
+  end
+
+  def visit_bonus(actor, org, customer, visit) do
+    with_bonus(actor, org, customer, fn query, _member ->
+      Repo.one(where(query, [e], e.booking_id == ^visit))
+    end)
+  end
+
+  defp with_bonus(actor, org, id, fun) do
+    Access.run_in_block(actor, org, :crm, :crm, fn member ->
+      with {:ok, customer} <- Customers.scoped_customer(member, id) do
+        {:ok,
+         fun.(
+           from(e in BonusEntry,
+             where: e.organization_id == ^org and e.customer_id == ^customer.id
+           ),
+           member
+         )}
       end
     end)
   end

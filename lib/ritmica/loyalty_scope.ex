@@ -22,7 +22,8 @@ defmodule Ritmica.LoyaltyScope do
   def available(query, b) do
     from(t in query,
       where:
-        t.owner_branch_id == ^b or
+        (t.owner_branch_id == ^b and
+           (is_nil(t.disabled_branch_ids) or ^b not in t.disabled_branch_ids)) or
           (is_nil(t.owner_branch_id) and
              ((is_nil(t.disabled_branch_ids) and (t.branch_ids == [] or ^b in t.branch_ids)) or
                 ^b not in t.disabled_branch_ids))
@@ -60,36 +61,51 @@ defmodule Ritmica.LoyaltyScope do
              if(shared or was_shared, do: permission, else: local(old))
            ),
          :ok <- dependencies(apply_changes(changes), shared, b),
-         :ok <- Shared.confirm(old, org, b, was_shared, shared, attrs) do
-      cond do
-        old.id && was_shared && is_nil(old.disabled_branch_ids) ->
-          {:error, :invalid_selection}
+         :ok <- Shared.confirm(old, org, b, was_shared, shared, attrs),
+         {:ok, scoped} <- scope_changes(changes, old, was_shared, shared, targets, org, b) do
+      enabled = Map.get(attrs, :branch_enabled, attrs["branch_enabled"])
 
-        old.id && shared && was_shared ->
-          {:ok, changes}
-
-        shared ->
-          disabled =
-            if targets == [],
-              do: [],
-              else:
-                Repo.all(
-                  from(x in Branch,
-                    where: x.organization_id == ^org and x.id not in ^targets,
-                    select: x.id
-                  )
-                )
-
-          {:ok,
-           change(changes,
-             owner_branch_id: nil,
-             branch_ids: targets,
-             disabled_branch_ids: disabled
-           )}
-
-        true ->
-          {:ok, change(changes, owner_branch_id: b, branch_ids: [b], disabled_branch_ids: nil)}
+      if b && enabled in ["true", "false"] && (shared || match?(%Type{}, old)) do
+        ids = get_field(scoped, :disabled_branch_ids) || []
+        {:ok, put_change(scoped, :disabled_branch_ids, exclusions(ids, b, enabled == "true"))}
+      else
+        {:ok, scoped}
       end
+    end
+  end
+
+  defp scope_changes(changes, old, was_shared, shared, targets, org, b) do
+    cond do
+      old.id && !was_shared && !shared ->
+        {:ok, changes}
+
+      old.id && was_shared && is_nil(old.disabled_branch_ids) ->
+        {:error, :invalid_selection}
+
+      old.id && shared && was_shared ->
+        {:ok, changes}
+
+      shared ->
+        disabled =
+          if targets == [],
+            do: [],
+            else:
+              Repo.all(
+                from(x in Branch,
+                  where: x.organization_id == ^org and x.id not in ^targets,
+                  select: x.id
+                )
+              )
+
+        {:ok,
+         change(changes,
+           owner_branch_id: nil,
+           branch_ids: targets,
+           disabled_branch_ids: disabled
+         )}
+
+      true ->
+        {:ok, change(changes, owner_branch_id: b, branch_ids: [b], disabled_branch_ids: nil)}
     end
   end
 
@@ -171,19 +187,16 @@ defmodule Ritmica.LoyaltyScope do
                  Repo.one(
                    from(t in schema,
                      where:
-                       t.id == ^id and t.organization_id == ^org and is_nil(t.owner_branch_id) and
-                         not is_nil(t.disabled_branch_ids),
+                       t.id == ^id and t.organization_id == ^org and
+                         ((is_nil(t.owner_branch_id) and not is_nil(t.disabled_branch_ids)) or
+                            t.owner_branch_id == ^b),
                      lock: "FOR UPDATE"
                    )
                  )
                ) do
-          ids = List.delete(t.disabled_branch_ids, b)
           action = subject(t)
 
-          with {:ok, row} <-
-                 Repo.update(
-                   change(t, disabled_branch_ids: if(visible, do: ids, else: [b | ids]))
-                 ),
+          with {:ok, row} <- Repo.update(visibility_change(t, b, visible)),
                {:ok, _} <-
                  Audit.record(
                    actor,
@@ -201,4 +214,17 @@ defmodule Ritmica.LoyaltyScope do
   end
 
   def visibility(_, _, _, _, _, _), do: {:error, :invalid_input}
+
+  # Local promotions already have an active flag in the editor.
+  defp visibility_change(%Promotions{owner_branch_id: branch} = item, branch, visible),
+    do: change(item, active: visible)
+
+  defp visibility_change(item, branch, visible) do
+    change(item, disabled_branch_ids: exclusions(item.disabled_branch_ids || [], branch, visible))
+  end
+
+  defp exclusions(ids, branch, visible) do
+    remaining = List.delete(ids, branch)
+    if visible, do: remaining, else: [branch | remaining]
+  end
 end

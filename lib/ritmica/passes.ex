@@ -74,19 +74,22 @@ defmodule Ritmica.Passes do
     )
   end
 
-  def history(actor, org, pass_id) when is_integer(pass_id) do
-    Payments.managed(actor, org, fn member ->
-      with {:ok, pass} <- Access.found(Repo.get_by(Pass, organization_id: org, id: pass_id)),
-           {:ok, customer} <- Customers.scoped_customer(member, pass.customer_id) do
-        entries = Repo.all(from(e in PassEntry, where: e.pass_id == ^pass.id, order_by: e.id))
+  def history(actor, org, pass_id) when is_integer(pass_id),
+    do: read_history(actor, org, pass_id, :all)
 
-        {:ok,
-         %{
-           pass: pass,
-           selling_branch_id: customer.branch_id,
-           entries: entries,
-           booking_branches: Journal.benefit_booking_branches(member, entries)
-         }}
+  def history_page(actor, org, pass_id, page) when is_integer(pass_id),
+    do: read_history(actor, org, pass_id, {:page, page})
+
+  defp read_history(actor, org, pass_id, request) do
+    Payments.Transaction.read_history(actor, org, fn member ->
+      with {:ok, pass} <-
+             Access.found(
+               Repo.get_by(from(p in Pass, lock: "FOR SHARE"), organization_id: org, id: pass_id)
+             ),
+           {:ok, customer} <- Customers.scoped_customer(member, pass.customer_id) do
+        query = from(e in PassEntry, where: e.organization_id == ^org and e.pass_id == ^pass.id)
+        history = Payments.BenefitHistory.load(member, query, request)
+        {:ok, Map.merge(history, %{pass: pass, selling_branch_id: customer.branch_id})}
       end
     end)
   end

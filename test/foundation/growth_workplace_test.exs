@@ -27,6 +27,104 @@ defmodule Ritmica.GrowthWorkplaceTest do
     end)
   end
 
+  test "category membership is shared with the client card, preserves stage and checks stale transfers" do
+    alias Ritmica.{CRM, Customers, Organizations}
+    s = studio("membership")
+    a = s.owner.id
+    o = s.org.id
+    c = s.customer.id
+    {:ok, _} = Organizations.set_blocks(s.operator.id, o, [:crm])
+    {:ok, old} = CRM.save_category(a, o, "Первая")
+    {:ok, _} = CRM.classify(a, o, c, old.id, "retained")
+    conn = staff_conn(s.owner, "members@example.test")
+    {:ok, v, _} = live(conn, RitmicaWeb.GrowthLive.path(o, :categories, s.branch.id))
+    render_click(element(v, "#growth-open"))
+
+    render_submit(
+      form(v, "#growth-category", %{"name" => "Вторая", "description" => "Мои клиенты"})
+    )
+
+    assert has_element?(v, "p", "Мои клиенты")
+    render_click(element(v, "#edit-category"))
+    render_submit(form(v, "#growth-category", %{"name" => "Вторая", "description" => "Правка"}))
+    assert has_element?(v, "dialog#crm-card .crm-description", "Правка")
+    assert has_element?(v, "#crm-directory tbody", "Правка")
+    render_click(element(v, "#crm-card [data-group-close]"))
+    refute has_element?(v, "#crm-card")
+    render_click(element(v, "#crm-directory .table-entity-link", "Вторая"))
+    render_click(element(v, "a", "Добавить клиента"))
+    render_change(form(v, "#find-member", %{"name" => s.customer.name}))
+    assert has_element?(v, "[phx-click=membership][data-confirm]")
+    render_click(element(v, "[phx-click=membership]"))
+    assert {:ok, %{stage: "retained", category_id: id}} = Customers.get(a, o, c)
+    assert is_integer(id) and id != old.id
+    assert {:error, :category_changed} = CRM.assign_category(a, o, c, old.id, nil)
+    render_click(element(v, "#crm-card a", s.customer.name))
+    assert has_element?(v, "#crm-card")
+    refute has_element?(v, "#customer-search")
+    assert has_element?(v, "#customer-card a", "К категории")
+    render_click(element(v, "#customer-card a", "К категории"))
+    refute has_element?(v, "#customer-card")
+    assert has_element?(v, "#crm-card a", s.customer.name)
+    render_click(element(v, "[phx-click=delete-category]"))
+    assert {:ok, %{stage: "retained", category_id: nil}} = Customers.get(a, o, c)
+  end
+
+  test "templates are off until enabled, snapshot refreshes manually and nightly" do
+    alias Ritmica.{CRM, Customers, Organizations}
+    s = studio("segment-snapshot")
+    a = s.owner.id
+    o = s.org.id
+    {:ok, _} = Organizations.set_blocks(s.operator.id, o, [:crm])
+    conn = staff_conn(s.owner, "segments@example.test")
+    {:ok, v, _} = live(conn, RitmicaWeb.GrowthLive.path(o, :segments, s.branch.id))
+    refute has_element?(v, "a", s.customer.name)
+    assert has_element?(v, "#crm-directory tbody", "Ещё не посещали")
+    render_click(element(v, "#crm-open-never"))
+    assert has_element?(v, "dialog#crm-card", "У клиента нет ни одного отмеченного посещения.")
+    assert {:ok, []} = CRM.segments(a, o)
+    render_click(element(v, "#crm-card [phx-click=enable]"))
+    assert has_element?(v, "a", s.customer.name)
+    {:ok, [seg]} = CRM.segments(a, o)
+    {:ok, _} = Customers.create(a, o, s.branch.id, %{name: "Второй", phone: "+79991234561"})
+    assert {:ok, [_]} = CRM.segment_members(a, o, seg.id)
+    render_click(element(v, "[phx-click=refresh]"))
+    assert has_element?(v, "a", "Второй")
+    render_change(form(v, "#growth-audience", %{"name" => "Второй"}))
+    assert has_element?(v, "a", "Второй")
+    refute has_element?(v, "a", s.customer.name)
+    assert has_element?(v, "strong", "Клиентов в сегменте · 2")
+    render_click(element(v, "#edit-segment"))
+
+    render_submit(
+      form(v, "#growth-segment", %{
+        "segment_name" => "Без визитов",
+        "description" => "Пока не пришли",
+        "visit_state" => "never"
+      })
+    )
+
+    assert has_element?(v, "#crm-card h2", "Без визитов")
+    assert has_element?(v, "#crm-directory", "Пока не пришли")
+    render_click(element(v, "#crm-card [data-group-close]"))
+    render_click(element(v, "#crm-edit-#{seg.id}"))
+    assert has_element?(v, "#crm-card textarea", "Пока не пришли")
+    render_click(element(v, "#crm-card [data-group-close]"))
+    refute has_element?(v, "#crm-card")
+    render_click(element(v, "#crm-open-#{seg.id}"))
+    assert has_element?(v, "#crm-card .crm-description", "Пока не пришли")
+    {:ok, _} = Customers.create(a, o, s.branch.id, %{name: "Третий", phone: "+79991234562"})
+    assert :ok = perform_job(CRM.Nightly, %{})
+    assert :ok = perform_job(CRM.Nightly, %{actor: a, org: o})
+    assert_enqueued(worker: CRM.Nightly, args: %{actor: a, org: o, segment: seg.id})
+    assert :ok = perform_job(CRM.Nightly, %{actor: a, org: o, segment: seg.id})
+    assert {:ok, [_, _, _]} = CRM.segment_members(a, o, seg.id)
+    render_click(element(v, "[phx-click=disable]"))
+    assert :ok = perform_job(CRM.Nightly, %{actor: a, org: o, segment: seg.id})
+    assert {:ok, []} = CRM.segment_members(a, o, seg.id)
+    assert {:ok, []} = CRM.search(a, o, %{"inactive_days" => 30, "visit_state" => "no_upcoming"})
+  end
+
   test "funnel counts distinct customers and only marked visits, independently of manual stages" do
     alias Ritmica.{Bookings, CRM, Organizations, Repo}
     s = studio("automatic-funnel")
@@ -68,6 +166,75 @@ defmodule Ritmica.GrowthWorkplaceTest do
              result.totals
   end
 
+  test "resetting an empty funnel search retains the stage, order and branch" do
+    s = studio("funnel-empty")
+    {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [:crm])
+    conn = staff_conn(s.owner, "funnel-empty@example.test")
+    context = %{"stage" => "unbooked", "sort" => "name"}
+    path = &RitmicaWeb.GrowthLive.path(s.org.id, :funnel, s.branch.id, &1)
+    {:ok, view, _} = live(conn, path.(Map.put(context, "name", "ZZZZZZZ")))
+
+    render_click(element(view, ".customer-funnel .work-empty a", "Сбросить"))
+    assert_patch(view, path.(context))
+    assert has_element?(view, ".customer-funnel tbody", s.customer.name)
+    refute has_element?(view, ".customer-funnel .work-empty a")
+  end
+
+  test "CRM list and customer visits retain independent signed pages" do
+    alias RitmicaWeb.{GrowthLive, PageTrail}
+    alias RitmicaWeb.GrowthLive.CustomerOverlay
+    data = %{org: %{id: 17}, branch: %{id: 5}, section: :segments}
+    context = %{actor: 7}
+    query = %{"after" => "37", "segment" => "2", "sort" => "name"}
+
+    list =
+      GrowthLive.path(17, :segments, 5, query)
+      |> PageTrail.link(context, %{1 => %{}, 2 => %{"after" => "37"}}, 2)
+
+    decode = fn url ->
+      URI.decode_query(URI.parse(url).query)
+      |> Map.merge(%{"org" => "17", "section" => "segments"})
+    end
+
+    source = decode.(list)
+
+    card =
+      CustomerOverlay.url(data, source, %{"client" => 9, "client_branch" => 8, "before" => 21})
+      |> PageTrail.link(context, %{1 => %{}, 2 => %{"before" => "21"}}, 2)
+
+    assert {^source, %{current: %{"after" => "37"}}, %{"client_branch" => "8"},
+            %{current: %{"before" => "21"}}} =
+             CustomerOverlay.split(decode.(card), card, 7)
+
+    assert CustomerOverlay.url(data, source, %{}) == list
+  end
+
+  test "editing from the funnel updates the same screen and preserves the filtered list" do
+    alias RitmicaWeb.GrowthLive
+    s = studio("funnel-overlay")
+    {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [:crm])
+    conn = staff_conn(s.owner, "overlay@example.test")
+
+    url =
+      GrowthLive.path(s.org.id, :funnel, s.branch.id, %{
+        "sort" => "name",
+        "stage" => "unbooked",
+        "name" => "Client"
+      })
+
+    {:ok, view, _} = live(conn, url)
+    render_click(element(view, "#client-open-#{s.customer.id}"))
+    assert has_element?(view, "h1", "Воронка")
+    render_click(element(view, "#customer-edit"))
+    assert has_element?(view, ".customer-funnel")
+    render_submit(element(view, "#customer-editor"), %{"name" => "Client Updated"})
+    assert has_element?(view, "#customer-card h2", "Client Updated")
+    render_click(element(view, "#customer-card [aria-label=Закрыть]"))
+    assert_patch(view, url)
+    assert has_element?(view, ".customer-funnel tbody", "Client Updated")
+    refute has_element?(view, "#customer-card")
+  end
+
   test "client card and visit preserve the saved segment cursor and funnel stage" do
     alias Ritmica.{Bookings, CRM, Customers, Organizations}
     alias RitmicaWeb.{GrowthLive, OperationsLive}
@@ -102,9 +269,13 @@ defmodule Ritmica.GrowthWorkplaceTest do
         ] do
       {:ok, source, _} = live(conn, return_path)
 
-      {:ok, card, _} =
-        source |> element("a", target.name) |> render_click() |> follow_redirect(conn)
+      render_click(element(source, "a", target.name))
+      card = source
+      assert has_element?(card, "#growth-screen #customer-card")
+      assert has_element?(card, "#growth-screen tbody a", target.name)
+      refute has_element?(card, "#operations-screen")
 
+      refute has_element?(card, "#customer-search")
       card |> element("#customer-card nav a", "Заметки") |> render_click()
       card |> element("#customer-card nav a", "Визиты") |> render_click()
 
@@ -116,10 +287,10 @@ defmodule Ritmica.GrowthWorkplaceTest do
 
       assert has_element?(card, "#customer-card a", label)
 
-      {:ok, returned, _} =
-        card |> element("a", label) |> render_click() |> follow_redirect(conn, return_path)
-
-      assert has_element?(returned, "a", target.name)
+      render_click(element(card, "#customer-card a", label))
+      assert_patch(card, return_path)
+      refute has_element?(card, "#customer-card")
+      assert has_element?(card, "a", target.name)
     end
 
     clients = OperationsLive.path(org, :clients, branch, %{"q" => "Верон"})
@@ -180,14 +351,20 @@ defmodule Ritmica.GrowthWorkplaceTest do
 
     render_click(segments |> element("#growth-open"))
 
-    assert render_submit(form(segments, "#growth-segment", %{"segment_name" => "Новый сегмент"})) =~
-             "Сегмент сохранён"
+    render_submit(
+      form(segments, "#growth-segment", %{
+        "segment_name" => "Новый сегмент",
+        "description" => "Проверка описания",
+        "visit_state" => "never"
+      })
+    )
 
-    assert {:ok, [segment]} = CRM.segments(actor, org)
+    assert {:ok, [%{enabled: false, description: "Проверка описания"} = segment]} =
+             CRM.segments(actor, org)
 
+    render_click(element(segments, "[phx-click=enable]"))
     assert {:ok, saved, _} = live(conn, GrowthLive.path(org, :segments, branch))
-    assert has_element?(saved, "#saved-segment")
-    render_change(element(saved, "#saved-segments"), %{"segment" => to_string(segment.id)})
+    render_click(element(saved, "#crm-open-#{segment.id}"))
     assert assert_patch(saved) =~ "segment=#{segment.id}"
     render_submit(element(saved, "#growth-audience"), %{"sort" => "name"})
     query = URI.decode_query(URI.parse(assert_patch(saved)).query)
@@ -423,6 +600,12 @@ defmodule Ritmica.GrowthWorkplaceTest do
              })
            ) =~ "Скидка сохранена"
 
+    refute has_element?(loyalty, "#growth-sheet")
+    render_click(element(loyalty, "#personal-discounts .table-action"))
+    assert has_element?(loyalty, "#growth-discount", "Постоянным")
+    assert render_submit(form(loyalty, "#growth-discount", priority: "2")) =~ "Скидка сохранена"
+    assert has_element?(loyalty, "#personal-discounts tbody tr:only-child td:nth-child(5)", "2")
+
     assert {:ok, [discounted]} =
              Ritmica.Bookings.book(actor, org, "growth-discounted", s.customer.id, [
                selection(s, moment(s, ~T[13:00:00]), trainer)
@@ -450,7 +633,43 @@ defmodule Ritmica.GrowthWorkplaceTest do
 
     assert {:ok, _, balance} = live(conn, client_path)
     assert balance =~ "Первое занятие"
+
+    assert {:ok, %{rows: [entry], balance: 100, authors: authors, booking_branches: usage}} =
+             CRM.bonus_page(actor, org, s.customer.id, 1)
+
+    assert authors[actor] == s.owner.name
+    assert usage[discounted] == branch
+    assert balance =~ "bonus-event-#{entry.id}"
     assert {:ok, %{balance: 100}} = CRM.bonus_balance(actor, org, s.customer.id)
+
+    for {section, query, origin} <- [
+          {:campaigns, %{"campaign" => campaign.id}, "#growth-campaign-result"},
+          {:loyalty, %{}, "#growth-screen tbody"},
+          {:bonuses, %{}, "#bonus-filters"}
+        ] do
+      url = GrowthLive.path(org, section, branch, query)
+      {:ok, view, _} = live(conn, url)
+      render_click(element(view, "a[id^=client-open-]", ~r|^Client$|))
+      assert has_element?(view, origin)
+      assert has_element?(view, "#customer-card h2", s.customer.name)
+
+      if section == :bonuses do
+        assert has_element?(view, "#customer-bonus-balance")
+
+        render_submit(
+          form(view, "#customer-classification", %{
+            "stage" => "retained",
+            "category" => to_string(category.id)
+          })
+        )
+
+        assert has_element?(view, "#customer-card", "Категория и этап сохранены")
+      end
+
+      render_click(element(view, "#customer-card [aria-label=Закрыть]"))
+      assert_patch(view, url)
+      refute has_element?(view, "#customer-card")
+    end
 
     admin = account("Branch admin")
     grant(s.owner, s.org, admin, :admin, [s.branch])

@@ -6,7 +6,7 @@ defmodule Ritmica.Reports.Analytics do
   alias Ritmica.Reports.{Audiences, Finance, GroupAttendance, Renewals}
   alias Ritmica.Scheduling.Calendar
 
-  @page_size 25
+  @page_size Ritmica.ListPage.size()
 
   def read(actor, org, scope, start, stop, filters \\ %{}) do
     action = if match?({:branch, _}, scope), do: :reports, else: :network_reports

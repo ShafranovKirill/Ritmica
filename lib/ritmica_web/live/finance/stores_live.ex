@@ -5,7 +5,7 @@ defmodule RitmicaWeb.StoresLive do
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
   import RitmicaWeb.FinanceLive, only: [message: 1]
-  alias Ritmica.{Organizations, Payments, Workplace}
+  alias Ritmica.{Organizations, Payments}
 
   def path(org), do: "/admin/organizations/#{org}/network/settings/payments"
 
@@ -17,7 +17,15 @@ defmodule RitmicaWeb.StoresLive do
 
   @impl true
   def mount(_, _, socket),
-    do: {:ok, assign(socket, data: nil, draft: %{}, error: nil, field_errors: %{}, notice: nil)}
+    do:
+      {:ok,
+       assign(socket,
+         data: nil,
+         draft: %{},
+         error: nil,
+         field_errors: %{},
+         notice: nil
+       )}
 
   @impl true
   def handle_params(%{"org" => org} = params, _, socket) do
@@ -35,7 +43,8 @@ defmodule RitmicaWeb.StoresLive do
   end
 
   @impl true
-  def handle_info(:workplace_access_changed, socket), do: {:noreply, refresh(socket)}
+  def handle_info(:workplace_access_changed, socket),
+    do: {:noreply, refresh(assign(socket, draft: %{}, field_errors: %{}))}
 
   @impl true
   def handle_event(event, params, socket) do
@@ -43,29 +52,23 @@ defmodule RitmicaWeb.StoresLive do
     {:noreply, if(socket.assigns.data, do: command(event, params, socket), else: socket)}
   end
 
-  defp refresh(%{assigns: %{actor: actor, work_token: token, org: org}} = socket) do
-    case Workplace.authenticate(token, "staff") do
-      {:ok, %{account_id: ^actor}} ->
-        with true <- is_integer(org),
-             {:ok, stores} <- Payments.stores(actor, org, :settings),
-             {:ok, organizations} <- Organizations.list_for_account(actor),
-             {:ok, branches} <- Organizations.list_branches(actor, org),
-             %{} = organization <- Enum.find(organizations, &(&1.id == org)) do
-          assign(socket,
-            error: nil,
-            data: %{
-              org: organization,
-              stores: stores,
-              branch: RitmicaWeb.NetworkWorkspace.source(branches, socket.assigns.source)
-            }
-          )
-        else
-          {:error, reason} -> assign(socket, data: nil, error: message(reason))
-          _ -> assign(socket, data: nil, error: message(:not_found))
-        end
-
-      _ ->
-        socket |> assign(data: nil, draft: %{}) |> redirect(to: "/admin/sign-in")
+  defp refresh(%{assigns: %{actor: actor, org: org}} = socket) do
+    with true <- is_integer(org),
+         {:ok, stores} <- Payments.stores(actor, org, :settings),
+         {:ok, organizations} <- Organizations.list_for_account(actor),
+         {:ok, branches} <- Organizations.list_branches(actor, org),
+         %{} = organization <- Enum.find(organizations, &(&1.id == org)) do
+      assign(socket,
+        error: nil,
+        data: %{
+          org: organization,
+          stores: stores,
+          branch: RitmicaWeb.NetworkWorkspace.source(branches, socket.assigns.source)
+        }
+      )
+    else
+      {:error, reason} -> assign(socket, data: nil, error: message(reason))
+      _ -> assign(socket, data: nil, error: message(:not_found))
     end
   rescue
     DBConnection.ConnectionError ->
@@ -120,7 +123,7 @@ defmodule RitmicaWeb.StoresLive do
   defp write(socket, _values, {:ok, _}),
     do:
       socket
-      |> push_event("admin:saved", %{id: "finance-register-store", reset: true})
+      |> push_event("editor:saved", %{id: "finance-register-store", reset: true})
       |> assign(notice: gettext("Операция сохранена."), error: nil, field_errors: %{}, draft: %{})
       |> refresh()
 

@@ -3,10 +3,10 @@ defmodule RitmicaWeb.ReportWorkspace do
   use Gettext, backend: Ritmica.Gettext
 
   use Phoenix.Component
-  import Phoenix.LiveView, only: [push_patch: 2, push_navigate: 2, redirect: 2]
+  import Phoenix.LiveView, only: [push_patch: 2, push_navigate: 2]
   import RitmicaWeb.AdminFields, only: [id: 1, options: 1, booking_price: 2]
 
-  alias Ritmica.{Organizations, Permissions, Reports, Workplace}
+  alias Ritmica.{Organizations, Permissions, Reports}
   alias RitmicaWeb.{FilterBar, NetworkWorkspace}
 
   defp localized_sections(),
@@ -117,11 +117,10 @@ defmodule RitmicaWeb.ReportWorkspace do
   end
 
   defp access(socket) do
-    %{actor: actor, work_token: token, params: params} = socket.assigns
+    %{actor: actor, params: params} = socket.assigns
     org_id = id(params["org"])
 
-    with {:ok, %{account_id: ^actor}} <- Workplace.authenticate(token, "staff"),
-         {:ok, orgs} <- Organizations.list_for_account(actor),
+    with {:ok, orgs} <- Organizations.list_for_account(actor),
          %{} = org <- Enum.find(orgs, &(&1.id == org_id)),
          {:ok, branches} <- Organizations.list_branches(actor, org.id) do
       case scope(org, branches, params, socket.assigns.live_action) do
@@ -232,9 +231,6 @@ defmodule RitmicaWeb.ReportWorkspace do
       {:ok, context} ->
         {data, error} = load.(socket.assigns.actor, context, socket.assigns.params)
         assign(socket, data: data, load_error: error)
-
-      {:error, :unauthenticated} ->
-        socket |> assign(data: nil, load_error: nil) |> redirect(to: "/admin/sign-in")
 
       {:fallback, target} ->
         socket |> assign(data: nil, load_error: nil) |> push_navigate(to: target, replace: true)
@@ -438,7 +434,6 @@ defmodule RitmicaWeb.ReportWorkspace do
   def text_fields(params, fields),
     do: params |> Map.take(fields) |> Map.filter(fn {_, value} -> is_binary(value) end)
 
-  def money(minor, currency) when minor < 0, do: "−" <> booking_price(abs(minor), currency)
   def money(minor, currency), do: booking_price(minor, currency)
 
   attr(:actor, :integer, required: true)

@@ -724,7 +724,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
   defp branch(data, id), do: Enum.find(data.branches, &(&1.id == id))
 
   defp local(at, branch),
-    do: at |> Analytics.local_time(branch) |> Calendar.strftime("%d.%m.%Y %H:%M")
+    do: RitmicaWeb.Values.local(at, branch.time_zone)
 
   defp audience_ratio(audience),
     do:

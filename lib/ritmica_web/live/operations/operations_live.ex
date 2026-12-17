@@ -7,15 +7,13 @@ defmodule RitmicaWeb.OperationsLive do
 
   alias Ritmica.{
     Catalog,
-    CRM,
     Customers,
-    DataExchange,
-    Notes
+    DataExchange
   }
 
-  alias Ritmica.{Organizations, Waitlist, Workplace}
+  alias Ritmica.{Organizations, Waitlist}
   alias Ritmica.Scheduling.Journal
-  alias RitmicaWeb.{AdminFields, GrowthLive, JournalPaths}
+  alias RitmicaWeb.{AdminFields, JournalPaths}
 
   alias RitmicaWeb.OperationsLive.{
     AuditRegistry,
@@ -90,14 +88,16 @@ defmodule RitmicaWeb.OperationsLive do
        next_notice: nil,
        errors: %{},
        draft: %{},
-       form_key: Ecto.UUID.generate(),
        registry_history: %{},
        exchange_key: Ecto.UUID.generate()
      )}
   end
 
   @impl true
-  def handle_params(params, _, socket) do
+  def handle_params(params, uri, socket) do
+    {params, trail} = RitmicaWeb.PageTrail.read(params, uri, socket.assigns.actor)
+    socket = assign(socket, :trail, trail)
+
     params =
       if socket.assigns.live_action == :settings_service,
         do: Map.put(params, "section", "audit"),
@@ -112,16 +112,21 @@ defmodule RitmicaWeb.OperationsLive do
        editor_id: Ecto.UUID.generate(),
        next_notice: nil,
        errors: %{},
-       draft: %{},
-       form_key: Ecto.UUID.generate()
+       draft: %{}
      )
-     |> refresh()}
+     |> refresh(:patch)}
   end
 
   @impl true
+  def handle_info({:empty_registry, current, to}, socket),
+    do: RitmicaWeb.Pagination.recover(socket, current, to)
+
   def handle_info(:workplace_access_changed, socket) do
     {:noreply,
      socket
+     |> RitmicaWeb.PageTrail.reset()
+     |> assign(registry_history: %{}, data: nil)
+     |> update(:client_filters, &Map.delete(&1, "cursor"))
      |> assign(
        draft: %{},
        errors: %{},
@@ -138,7 +143,7 @@ defmodule RitmicaWeb.OperationsLive do
 
         {:noreply,
          socket
-         |> assign(next_notice: gettext("Клиент сохранён."))
+         |> assign(next_notice: gettext("Клиент сохранён."), data: nil)
          |> push_patch(to: path(org.id, :clients, branch.id, params))}
 
       _ ->
@@ -149,7 +154,6 @@ defmodule RitmicaWeb.OperationsLive do
   @impl true
   def handle_event(event, params, socket) do
     cond do
-      not authenticated?(socket) -> {:noreply, redirect(socket, to: "/admin/sign-in")}
       event == "retry" -> {:noreply, refresh(socket)}
       is_nil(socket.assigns.data) -> {:noreply, refresh(socket)}
       socket.assigns.data[:exchange_kind] -> {:noreply, socket}
@@ -157,27 +161,42 @@ defmodule RitmicaWeb.OperationsLive do
     end
   end
 
-  defp authenticated?(socket) do
-    %{actor: actor, work_token: token} = socket.assigns
-    match?({:ok, %{account_id: ^actor}}, Workplace.authenticate(token, "staff"))
-  end
+  defp refresh(socket, mode \\ :reload) do
+    case load(Map.put(socket.assigns, :load_mode, mode)) do
+      {:ok, data} ->
+        socket =
+          if exchange_scope(socket.assigns.data) == exchange_scope(data),
+            do: socket,
+            else: assign(socket, exchange_key: Ecto.UUID.generate())
 
-  defp refresh(socket) do
-    if authenticated?(socket) do
-      case load(socket.assigns) do
-        {:ok, data} ->
-          socket =
-            if exchange_scope(socket.assigns.data) == exchange_scope(data),
-              do: socket,
-              else: assign(socket, exchange_key: Ecto.UUID.generate())
+        socket
+        |> assign(data: Map.put(data, :trail, socket.assigns.trail))
+        |> remember_registry(data)
 
-          socket |> assign(data: data) |> remember_registry(data)
+      {:error, reason} ->
+        %{actor: actor, params: params} = socket.assigns
 
-        {:error, reason} ->
+        if params["client"] && params["via"] && id(params["org"]) do
+          org = %{id: id(params["org"])}
+
+          fallback =
+            path(
+              org.id,
+              :clients,
+              id(params["branch"]),
+              Map.take(params, ~w(q sort cursor page_ref))
+            )
+
+          target =
+            case RitmicaWeb.EntityTrail.pop(actor, org, params) do
+              {_, url} -> url
+              _ -> fallback
+            end
+
+          push_navigate(socket, to: target, replace: true)
+        else
           assign(socket, data: nil, notice: message(reason))
-      end
-    else
-      redirect(assign(socket, data: nil), to: "/admin/sign-in")
+        end
     end
   rescue
     DBConnection.ConnectionError -> assign(socket, data: nil, notice: message(:offline))
@@ -271,27 +290,10 @@ defmodule RitmicaWeb.OperationsLive do
     do: load_exchange(data, assigns, :bookings)
 
   defp load_section(%{section: :clients} = data, %{params: %{"client" => _} = params} = assigns),
-    do: CustomerCard.load(data, assigns.actor, params)
+    do: load_customer(data, assigns, params)
 
   defp load_section(%{section: :clients} = data, assigns) do
-    %{org: org, branch: branch} = data
-
-    with {:ok, page} <-
-           customers(
-             data,
-             assigns.actor,
-             assigns.client_filters["q"] || "",
-             id(assigns.client_filters["cursor"]),
-             assigns.client_filters["sort"]
-           ),
-         {:ok, people} <- Journal.performers(assigns.actor, org.id, branch.id) do
-      {:ok,
-       %{
-         page: page,
-         people: people,
-         exchange?: DataExchange.permitted?(assigns.actor, org.id, branch.id, :customers)
-       }}
-    end
+    customer_list(data, assigns)
   end
 
   defp load_section(%{section: :waitlist}, _assigns), do: {:ok, %{}}
@@ -309,18 +311,89 @@ defmodule RitmicaWeb.OperationsLive do
   defp load_section(%{section: :audit} = data, assigns),
     do: AuditRegistry.load(assigns.actor, data, RegistryFilters.params(:audit, assigns.params))
 
+  defp load_customer(data, assigns, params) do
+    with {:ok, card} <- CustomerCard.load(data, assigns.actor, params),
+         {:ok, list} <- card_background(data, assigns, card) do
+      {:ok, Map.merge(list, card)}
+    end
+  end
+
+  defp card_background(data, assigns, %{back: nil, standalone: false, client: client}),
+    do: card_list(data, assigns, client)
+
+  defp card_background(data, %{params: %{"tab" => "edit"}} = assigns, _) do
+    with {:ok, people} <- Journal.performers(assigns.actor, data.org.id, data.branch.id),
+         do: {:ok, %{people: people}}
+  end
+
+  defp card_background(_, _, _), do: {:ok, %{}}
+
+  # Only a patch within the same open card may reuse its background list.
+  # Reopening, PubSub and successful commands always use a fresh page.
+  defp card_list(data, assigns, client) do
+    key = list_key(data, assigns)
+
+    case assigns do
+      %{load_mode: :patch, data: %{client: ^client, list_key: ^key} = previous} ->
+        {:ok, Map.take(previous, [:list_key, :page, :people, :exchange?])}
+
+      _ ->
+        customer_list(data, assigns)
+    end
+  end
+
+  defp list_key(data, assigns) do
+    {assigns.actor, data.org, data.branch.id, data.branches,
+     Map.take(assigns.client_filters, ~w(q cursor sort))}
+  end
+
+  defp customer_list(data, assigns) do
+    %{org: org, branch: branch} = data
+
+    with {:ok, page} <-
+           customers(
+             data,
+             assigns.actor,
+             assigns.client_filters["q"] || "",
+             assigns.client_filters["cursor"],
+             assigns.client_filters["sort"]
+           ),
+         {:ok, people} <- Journal.performers(assigns.actor, org.id, branch.id) do
+      {:ok,
+       %{
+         list_key: list_key(data, assigns),
+         page: page,
+         people: people,
+         exchange?: DataExchange.permitted?(assigns.actor, org.id, branch.id, :customers)
+       }}
+    end
+  end
+
   def waitlist_data(actor, data, params) do
     %{org: org, branch: branch} = data
 
-    with {:ok, entries} <- Waitlist.overview(actor, org.id, branch.id),
-         {:ok, deliveries} <- Waitlist.sms_deliveries(actor, org.id, branch.id),
+    with {:ok, page} <-
+           Waitlist.overview_page(
+             actor,
+             org.id,
+             branch.id,
+             params["sort"],
+             params["page"],
+             id(params["entry"])
+           ),
+         {:ok, deliveries} <-
+           Waitlist.sms_deliveries(actor, org.id, branch.id, %{
+             entry_ids: Enum.map(page.rows, & &1.id),
+             limit: Ritmica.ListPage.size()
+           }),
          {:ok, catalog} <- catalog(data, actor) do
-      selected = Enum.find(entries, &(&1.id == id(params["entry"])))
+      selected = page.selected
       recipient = if selected, do: Waitlist.sms_recipient(actor, org.id, selected.id)
 
       {:ok,
        Map.merge(catalog, %{
-         entries: entries,
+         entries: page.rows,
+         wait_page: page,
          entry: selected,
          recipient: recipient,
          deliveries: Map.new(Enum.reverse(deliveries), &{&1.entry_id, &1})
@@ -349,7 +422,8 @@ defmodule RitmicaWeb.OperationsLive do
     context =
       params
       |> Map.take(
-        ~w(network_return network_source customer_history_return) ++ CustomerCard.crm_keys()
+        ~w(standalone network_return network_source customer_history_return from_schedule via page_ref) ++
+          CustomerCard.crm_keys()
       )
       |> Map.filter(fn {_, value} -> is_binary(value) end)
 
@@ -439,52 +513,20 @@ defmodule RitmicaWeb.OperationsLive do
   end
 
   defp command(
-         "save-note",
-         %{"body" => body, "key" => key},
+         event,
+         params,
          %{assigns: %{actor: actor, data: %{client: client, org: org}}} = socket
-       ) do
-    result = Notes.create_customer_note(actor, org.id, client.id, body, key)
-    complete(socket, result, gettext("Заметка сохранена."), %{"body" => body}, "customer-note")
-  end
-
-  defp command(
-         "classify-customer",
-         %{"stage" => stage, "category" => raw} = params,
-         %{assigns: %{actor: actor, data: %{client: client, org: org}}} = socket
-       ) do
-    category = id(raw)
-
-    result =
-      if Enum.any?(GrowthLive.stages(), fn {_, key} -> key == stage end) and
-           (raw == "" or is_integer(category)) do
-        CRM.classify(actor, org.id, client.id, category, stage)
-      else
-        {:error, :invalid_input}
-      end
+       )
+       when event in ["classify-customer", "save-consent"] do
+    {form, notice} = CustomerCard.saved(event)
 
     complete(
       socket,
-      result,
-      gettext("Категория и этап сохранены."),
+      CustomerCard.save(event, params, actor, org.id, client.id),
+      notice,
       params,
-      "customer-classification"
+      form
     )
-  end
-
-  defp command(
-         "save-consent",
-         params,
-         %{assigns: %{actor: actor, data: %{client: client, org: org}}} = socket
-       ) do
-    result =
-      Customers.record_contact_consent(
-        actor,
-        org.id,
-        client.id,
-        Map.take(params, ~w(purpose policy_version granted))
-      )
-
-    complete(socket, result, gettext("Согласие записано."), params, "customer-consent")
   end
 
   defp command(
@@ -503,13 +545,13 @@ defmodule RitmicaWeb.OperationsLive do
 
   defp complete(socket, {:ok, _}, notice, _draft, form) do
     socket
-    |> assign(notice: notice, draft: %{}, errors: %{}, form_key: Ecto.UUID.generate())
-    |> push_event("admin:saved", %{id: form, reset: true})
+    |> assign(notice: notice, draft: %{}, errors: %{})
+    |> push_event("editor:saved", %{id: form, reset: true})
     |> refresh()
   end
 
   defp complete(socket, error, _notice, draft, form),
-    do: socket |> failure(error, draft) |> push_event("admin:invalid", %{id: form})
+    do: socket |> failure(error, draft) |> push_event("editor:invalid", %{id: form})
 
   defp failure(socket, {:error, reason} = error, draft \\ nil) do
     assign(socket,
