@@ -308,7 +308,7 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
 
   def error_text({:unavailable, dates}, branch) when is_list(dates),
     do:
-      gettext("Тренер недоступен или дата уже есть в серии: ") <>
+      gettext("Исполнитель недоступен или дата уже есть в серии: ") <>
         Enum.map_join(dates, ", ", &local(&1, branch))
 
   def error_text({:ambiguous_or_missing_local_time, dates}, _),

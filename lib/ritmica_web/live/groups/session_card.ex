@@ -444,7 +444,9 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
         assign(socket,
           schedule_preview: nil,
           schedule_error:
-            gettext("Сохранить не удалось. Проверьте состав, доступность тренера и вместимость.")
+            gettext(
+              "Сохранить не удалось. Проверьте состав, доступность исполнителя и вместимость."
+            )
         )
     end
   end
@@ -466,11 +468,14 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
              {{:session, session.id}, [session.id]},
              trainer
            ) do
-      socket |> refresh() |> assign(notice: gettext("Тренер заменён."), schedule_preview: nil)
+      socket
+      |> refresh()
+      |> assign(notice: gettext("Исполнитель заменён."), schedule_preview: nil)
     else
       _ ->
         assign(socket,
-          notice: gettext("Не удалось заменить тренера. Проверьте его доступность на это время.")
+          notice:
+            gettext("Не удалось заменить исполнителя. Проверьте его доступность на это время.")
         )
     end
   end

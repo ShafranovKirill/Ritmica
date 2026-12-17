@@ -171,9 +171,9 @@ defmodule Ritmica.GroupsWorkplaceTest do
              "scope" => "one",
              "trainer" => to_string(substitute.id)
            })
-           |> render_submit() =~ "Новый тренер"
+           |> render_submit() =~ "Новый исполнитель"
 
-    assert render_click(element(view, "[phx-click=replace-confirm]")) =~ "Тренер заменён"
+    assert render_click(element(view, "[phx-click=replace-confirm]")) =~ "Исполнитель заменён"
     assert Repo.reload!(first).performer_id == substitute.id
     assert Repo.reload!(second).performer_id == trainer.id
 

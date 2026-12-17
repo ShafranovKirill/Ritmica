@@ -8082,3 +8082,77 @@ msgstr "Shared certificates"
 
 msgid "Общие абонементы"
 msgstr "Shared passes"
+
+#: lib/ritmica_web/live/groups/date_editor.ex:142
+#, elixir-autogen, elixir-format
+msgid "Выберите назначенного исполнителя и укажите положительную вместимость."
+msgstr "Choose an assigned staff member and enter a capacity greater than zero."
+
+#: lib/ritmica_web/live/groups/date_editor.html.heex:7
+#, elixir-autogen, elixir-format
+msgid "Назначьте услугу исполнителю в этом филиале."
+msgstr "Assign the service to a staff member at this branch."
+
+#: lib/ritmica_web/live/groups/groups_live.ex:85
+#: lib/ritmica_web/live/groups/session_card.html.heex:95
+#: lib/ritmica_web/live/groups/trainer_replacement.html.heex:10
+#, elixir-autogen, elixir-format
+msgid "Заменить исполнителя"
+msgstr "Replace staff member"
+
+#: lib/ritmica_web/live/groups/schedule_editor.html.heex:5
+#, elixir-autogen, elixir-format
+msgid "Назначьте персональную услугу исполнителю в этом филиале, чтобы создать расписание."
+msgstr "Assign a personal service to a staff member at this branch to create a schedule."
+
+#: lib/ritmica_web/live/groups/schedule_editor.html.heex:6
+#, elixir-autogen, elixir-format
+msgid "Назначьте групповую услугу исполнителю в этом филиале, чтобы создать расписание."
+msgstr "Assign a group service to a staff member at this branch to create a schedule."
+
+#: lib/ritmica_web/live/groups/schedules.html.heex:28
+#, elixir-autogen, elixir-format
+msgid "Все исполнители"
+msgstr "All staff members"
+
+#: lib/ritmica_web/live/groups/series_dates.html.heex:14
+#, elixir-autogen, elixir-format
+msgid "По исполнителю"
+msgstr "By staff member"
+
+#: lib/ritmica_web/live/groups/session_card.ex:447
+#, elixir-autogen, elixir-format
+msgid "Сохранить не удалось. Проверьте состав, доступность исполнителя и вместимость."
+msgstr "Could not save. Check the participants, staff availability and capacity."
+
+#: lib/ritmica_web/live/groups/session_card.ex:473
+#: lib/ritmica_web/live/groups/trainer_replacement.ex:91
+#, elixir-autogen, elixir-format
+msgid "Исполнитель заменён."
+msgstr "Staff member replaced."
+
+#: lib/ritmica_web/live/groups/session_card.ex:478
+#, elixir-autogen, elixir-format
+msgid "Не удалось заменить исполнителя. Проверьте его доступность на это время."
+msgstr "Could not replace the staff member. Check their availability at this time."
+
+#: lib/ritmica_web/live/groups/session_card.html.heex:93
+#: lib/ritmica_web/live/groups/trainer_replacement.html.heex:47
+#, elixir-autogen, elixir-format
+msgid "Новый исполнитель"
+msgstr "New staff member"
+
+#: lib/ritmica_web/live/groups/trainer_replacement.ex:59
+#, elixir-autogen, elixir-format
+msgid "Выберите предстоящее занятие и нового исполнителя."
+msgstr "Choose an upcoming class and a new staff member."
+
+#: lib/ritmica_web/live/groups/trainer_replacement.html.heex:67
+#, elixir-autogen, elixir-format
+msgid "Новый исполнитель —"
+msgstr "New staff member —"
+
+#: lib/ritmica_web/live/groups/workspace.ex:311
+#, elixir-autogen, elixir-format
+msgid "Исполнитель недоступен или дата уже есть в серии: "
+msgstr "The staff member is unavailable or this date is already in the series: "

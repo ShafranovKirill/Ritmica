@@ -51,20 +51,22 @@
 
     <section :if={@live_action == :counterparties && @data} class="admin-stack">
       <p :if={@data.parties == []} class="work-card work-empty">{gettext("Пока нет контрагентов.")}</p>
-      <div class="operator-card-grid">
-        <SaladUI.Card.card :for={party <- @data.parties} class="work-card admin-card admin-stack">
-          <h2>{party.name}</h2>
-          <p :if={party.email} class="work-hint">{party.email}</p>
-          <div>
-            <strong>{gettext("Организации")}</strong>
-            <ul><li :for={org <- party.organizations}>{org.name}</li></ul>
-            <p :if={party.organizations == []} class="work-hint">{gettext("Организации пока не назначены.")}</p>
-          </div>
-          <div class="admin-actions">
-            <.link navigate={"/operator/counterparties/#{party.id}"} class="work-button work-outline" aria-label={gettext("Настройки контрагента %{name}", name: party.name)}>{gettext("Настройки")}</.link>
-          </div>
-        </SaladUI.Card.card>
-      </div>
+      <RitmicaWeb.TableCollection.collection :let={page_rows} id="operator-parties-pages" rows={@data.parties} orders={[]}>
+        <div class="operator-card-grid">
+          <SaladUI.Card.card :for={party <- page_rows} class="work-card admin-card admin-stack">
+            <h2>{party.name}</h2>
+            <p :if={party.email} class="work-hint">{party.email}</p>
+            <div>
+              <strong>{gettext("Организации")}</strong>
+              <ul><li :for={org <- party.organizations}>{org.name}</li></ul>
+              <p :if={party.organizations == []} class="work-hint">{gettext("Организации пока не назначены.")}</p>
+            </div>
+            <div class="admin-actions">
+              <.link navigate={"/operator/counterparties/#{party.id}"} class="work-button work-outline" aria-label={gettext("Настройки контрагента %{name}", name: party.name)}>{gettext("Настройки")}</.link>
+            </div>
+          </SaladUI.Card.card>
+        </div>
+      </RitmicaWeb.TableCollection.collection>
       <RitmicaWeb.AdminFields.create_dialog :if={@params["new"] == "1"} id="new-party-dialog" trigger="new-party" close_path="/operator/counterparties" title={gettext("Создать контрагента")}>
         <.party_form new values={@values} errors={@errors} />
       </RitmicaWeb.AdminFields.create_dialog>
@@ -167,21 +169,23 @@
           do: gettext("Пока нет подключённых организаций."),
           else: gettext("По вашему запросу ничего не найдено.")}
       </p>
-      <div id="operator-organizations" class="operator-card-grid">
-        <SaladUI.Card.card :for={org <- @data.orgs} class="work-card admin-card operator-directory-card" role="article" aria-labelledby={"org-#{org.id}"}>
-          <div class="operator-organization-heading">
-            <h2 id={"org-#{org.id}"}>{org.name}</h2>
-            <span>{RitmicaWeb.OperatorBusinessProfile.mode_label(org.mode)}</span>
-          </div>
-          <div class="operator-directory-actions">
-            <.link class="work-button work-outline" navigate={with_query("/operator/organizations/#{org.id}", registry_context(@params))}>{gettext("Настройки")}</.link>
-            <form action={"/operator/organizations/#{org.id}/enter"} method="post">
-              <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-              <SaladUI.Button.button type="submit" class="work-button work-primary">{gettext("Войти")}</SaladUI.Button.button>
-            </form>
-          </div>
-        </SaladUI.Card.card>
-      </div>
+      <RitmicaWeb.TableCollection.collection :let={page_rows} id="operator-orgs-pages" rows={@data.orgs} orders={[]}>
+        <div id="operator-organizations" class="operator-card-grid">
+          <SaladUI.Card.card :for={org <- page_rows} class="work-card admin-card operator-directory-card" role="article" aria-labelledby={"org-#{org.id}"}>
+            <div class="operator-organization-heading">
+              <h2 id={"org-#{org.id}"}>{org.name}</h2>
+              <span>{RitmicaWeb.OperatorBusinessProfile.mode_label(org.mode)}</span>
+            </div>
+            <div class="operator-directory-actions">
+              <.link class="work-button work-outline" navigate={with_query("/operator/organizations/#{org.id}", registry_context(@params))}>{gettext("Настройки")}</.link>
+              <form action={"/operator/organizations/#{org.id}/enter"} method="post">
+                <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
+                <SaladUI.Button.button type="submit" class="work-button work-primary">{gettext("Войти")}</SaladUI.Button.button>
+              </form>
+            </div>
+          </SaladUI.Card.card>
+        </div>
+      </RitmicaWeb.TableCollection.collection>
     </section>
 
     <section :if={@live_action == :draft && @data} class="admin-stack admin-editor">
@@ -364,13 +368,15 @@
       <.live_component :if={@data.tab == "profile"} module={RitmicaWeb.OperatorBusinessProfile}
         id={"operator-business-#{@data.organization.id}-#{@data.settings.profile.setup_revision}"} data={@data} actor={@actor} token={@work_token} />
       <section :if={@data.tab in ["branches", "new_branch"]} class="admin-stack">
-        <div :if={!@data.branch} class="operator-card-grid">
-          <SaladUI.Card.card :for={branch <- @data.branches} role="article" class="work-card admin-card operator-directory-card">
-            <h2>{branch.name}</h2>
-            <p :if={branch.address}>{branch.address}</p>
-            <.link patch={branch_path(@data.organization.id, branch.id, @params)} class="work-button work-outline" aria-label={gettext("Перейти в %{name}", name: branch.name)}>{gettext("Перейти")}</.link>
-          </SaladUI.Card.card>
-        </div>
+        <RitmicaWeb.TableCollection.collection :if={!@data.branch} :let={page_rows} id="operator-branches-pages" rows={@data.branches} orders={[]}>
+          <div :if={!@data.branch} class="operator-card-grid">
+            <SaladUI.Card.card :for={branch <- page_rows} role="article" class="work-card admin-card operator-directory-card">
+              <h2>{branch.name}</h2>
+              <p :if={branch.address}>{branch.address}</p>
+              <.link patch={branch_path(@data.organization.id, branch.id, @params)} class="work-button work-outline" aria-label={gettext("Перейти в %{name}", name: branch.name)}>{gettext("Перейти")}</.link>
+            </SaladUI.Card.card>
+          </div>
+        </RitmicaWeb.TableCollection.collection>
         <SaladUI.Card.card :if={@data.branch} class="work-card admin-card admin-stack">
           <h2>{@data.branch.name}</h2>
           <dl class="operator-facts">

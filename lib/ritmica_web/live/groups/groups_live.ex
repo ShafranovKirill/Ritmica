@@ -82,7 +82,7 @@ defmodule RitmicaWeb.GroupsLive do
       if(
         data.kind == :group && editor &&
           Enum.any?(series.details.dates, &Workspace.upcoming?(&1.session)),
-        do: [{"replace", gettext("Заменить тренера")}],
+        do: [{"replace", gettext("Заменить исполнителя")}],
         else: []
       )
   end

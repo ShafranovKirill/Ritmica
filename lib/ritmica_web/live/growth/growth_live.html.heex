@@ -97,9 +97,9 @@
                   </SaladUI.Table.table_body>
                 </RitmicaWeb.DataTable.table>
               </div>
-              <.link :if={@data.next} patch={towards(@data, Map.put(Map.take(@params, @criteria_keys ++ ["segment","sort"]), "after", @data.next))} class="work-inline-link">
-                {gettext("Следующая страница")}
-              </.link>
+              <.live_component module={RitmicaWeb.Pagination} id="segment-pages"
+                first={towards(@data, Map.take(@params, @criteria_keys ++ ~w(segment sort)))}
+                current={Map.take(@params, ~w(after))} next={@data.next && %{"after" => @data.next}} />
             </SaladUI.Card.card>
           </div>
 
@@ -139,7 +139,9 @@
                 <span>{Map.get(@data.balances, client.id, 0)} {gettext("баллов")}</span>
               </li>
             </ul>
-            <.link :if={@data.next} patch={towards(@data, Map.put(Map.take(@params, ["name"]), "after", @data.next))} class="work-inline-link">{gettext("Следующая")}</.link>
+            <.live_component module={RitmicaWeb.Pagination} id="bonus-pages"
+              first={towards(@data, Map.take(@params, ~w(name)))}
+              current={Map.take(@params, ~w(after))} next={@data.next && %{"after" => @data.next}} />
           </SaladUI.Card.card>
 
           <SaladUI.Card.card :if={section == :loyalty} class="work-card admin-card admin-stack" aria-label={gettext("Персональные скидки")} role="region">
@@ -178,10 +180,12 @@
 
           <SaladUI.Card.card :if={section == :campaigns && !@data.result} class="work-card admin-card admin-stack">
             <p :if={@data.campaigns == []} class="work-empty">{gettext("Кампаний пока нет.")}</p>
-            <div :for={campaign <- @data.campaigns} class="growth-row growth-heading">
-              <div><strong>{gettext("Кампания №")}{campaign.id}</strong><p class="work-hint">{label(options(@data.segments), campaign.segment_id)} {label(@channels, campaign.channel)}</p></div>
-              <.link patch={towards(@data, %{"campaign" => campaign.id})} class="work-inline-link">{gettext("Результаты")}</.link>
-            </div>
+            <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="growth-campaign-list" rows={@data.campaigns} orders={[]}>
+              <div :for={campaign <- page_rows} class="growth-row growth-heading">
+                <div><strong>{gettext("Кампания №")}{campaign.id}</strong><p class="work-hint">{label(options(@data.segments), campaign.segment_id)} {label(@channels, campaign.channel)}</p></div>
+                <.link patch={towards(@data, %{"campaign" => campaign.id})} class="work-inline-link">{gettext("Результаты")}</.link>
+              </div>
+            </.live_component>
           </SaladUI.Card.card>
 
           <section :if={section == :campaigns && @data.result} class="admin-stack" id="growth-campaign-result">
@@ -227,7 +231,9 @@
                   </SaladUI.Table.table_body>
                 </RitmicaWeb.DataTable.table>
               </div>
-              <.link :if={page.next} patch={towards(@data, Map.merge(Map.take(@params, ~w(sort status)), %{"campaign" => campaign.id, "after" => page.next}))} class="work-inline-link">{gettext("Следующая страница")}</.link>
+              <.live_component module={RitmicaWeb.Pagination} id="campaign-recipient-pages"
+                first={towards(@data, Map.put(Map.take(@params, ~w(sort status)), "campaign", campaign.id))}
+                current={Map.take(@params, ~w(after))} next={page.next && %{"after" => page.next}} />
             </SaladUI.Card.card>
           </section>
 

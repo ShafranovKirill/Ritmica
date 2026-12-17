@@ -11,6 +11,8 @@ defmodule Ritmica.Scheduling.Event do
     field(:related_booking_id, :id)
     field(:actor_id, :id)
     field(:actor_name, :string, virtual: true)
+    field(:history_actor_id, :id, load_in_query: false)
+    field(:history_operation, :string, load_in_query: false)
     field(:audit_changes, :map, default: %{})
     field(:audit_actor_id, :id)
     field(:audit_initiator, :string)
@@ -78,12 +80,15 @@ defmodule Ritmica.Scheduling.Event do
   def record_reschedule(original, replacement, identity) do
     with {:ok, event} <-
            record(original, identity, :rescheduled, "rescheduled", replacement.id) do
-      if original.space_id != replacement.space_id do
-        # The trigger captures the original booking update. Add the replacement assignment to it.
-        changes = %{
-          "space_id" => %{"before" => original.space_id, "after" => replacement.space_id}
-        }
+      # The trigger sees the original booking. Record what the replacement applied.
+      changes =
+        for field <- [:space_id, :starts_at, :ends_at],
+            Map.fetch!(original, field) != Map.fetch!(replacement, field),
+            into: %{} do
+          {Atom.to_string(field), %{"after" => Map.fetch!(replacement, field)}}
+        end
 
+      if map_size(changes) > 0 do
         {1, _} =
           Repo.update_all(
             from(e in __MODULE__,

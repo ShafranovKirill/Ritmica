@@ -402,6 +402,29 @@ defmodule RitmicaWeb.OperationsLive do
   end
 
   defp command(
+         "audit-size",
+         %{"size" => size},
+         %{assigns: %{data: %{section: :audit, org: org, branch: branch}}} = socket
+       ) do
+    params =
+      RegistryFilters.params(:audit, socket.assigns.params)
+      |> Map.drop(~w(before record))
+      |> Map.put("size", AuditRegistry.page_size(size))
+
+    push_patch(socket, to: path(org.id, :audit, branch.id, params))
+  end
+
+  defp command(
+         "audit-type",
+         %{"_target" => ["subject_type"]} = filters,
+         %{assigns: %{data: %{section: :audit}}} = socket
+       ) do
+    command("filter", Map.delete(filters, "subject"), socket)
+  end
+
+  defp command("audit-type", _, socket), do: socket
+
+  defp command(
          "filter",
          filters,
          %{assigns: %{data: %{section: section, org: org, branch: branch}}} = socket

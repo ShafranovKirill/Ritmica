@@ -146,20 +146,6 @@ defmodule RitmicaWeb.NetworkRecordsLive do
 
   defp visit_rows?(kind), do: kind in [:records, :customer_history]
 
-  defp page_numbers(_, total) when total <= 7, do: Enum.to_list(1..total)
-
-  defp page_numbers(current, total) do
-    [1, current - 1, current, current + 1, total]
-    |> Enum.filter(&(&1 in 1..total))
-    |> Enum.uniq()
-    |> Enum.sort()
-    |> Enum.chunk_every(2, 1)
-    |> Enum.flat_map(fn
-      [n, next] when next > n + 1 -> [n, :gap]
-      [n | _] -> [n]
-    end)
-  end
-
   defp active_options(filters) do
     count = map_size(Map.take(filters, ~w(service sort status size customer_name customer_phone)))
     if count > 0, do: count

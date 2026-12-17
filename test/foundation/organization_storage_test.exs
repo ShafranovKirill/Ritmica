@@ -357,6 +357,21 @@ defmodule Ritmica.OrganizationStorageTest do
       assert booking.organization_id == studio.org.id
       assert booking.id == 1
       assert booking.terms["service_name"] == name
+
+      assert {:ok, page} =
+               Audit.registry(
+                 studio.owner.id,
+                 studio.org.id,
+                 %{subject_type: "booking", operation: "insert"},
+                 nil,
+                 0
+               )
+
+      assert page.options.subjects == [{"booking", booking.id, nil}]
+      assert "booking" in page.options.types
+      assert {^name, _} = page.names[{"booking", booking.id}]
+      assert Enum.any?(page.rows, &(&1.source == "visit" and &1.action == "visit.confirmed"))
+      assert Enum.any?(page.options.actors, fn {id, _, _} -> id == studio.owner.id end)
     end
   end
 

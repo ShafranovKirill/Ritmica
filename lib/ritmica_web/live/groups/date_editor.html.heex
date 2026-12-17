@@ -4,7 +4,7 @@
     <%= if @data do %>
       <h2 :if={@data.page == :series}>{gettext("Добавить даты")}</h2>
       <p :if={@data.page == :create && @data.services == []} class="work-hint">
-        {gettext("Назначьте услугу тренеру в этом филиале.")}
+        {gettext("Назначьте услугу исполнителю в этом филиале.")}
       </p>
       <form
         :if={@data.page == :create && length(@data.branches) > 1}
@@ -50,11 +50,11 @@
           />
           <.field
             name="trainer"
-            label={gettext("Тренер")}
+            label={gettext("Исполнитель")}
             type="select"
             value={@draft["trainer"]}
             options={[
-              {gettext("Выберите тренера"), ""} | options(trainers(@data, service(@data, @draft)))
+              {gettext("Выберите исполнителя"), ""} | options(trainers(@data, service(@data, @draft)))
             ]}
             required
           />

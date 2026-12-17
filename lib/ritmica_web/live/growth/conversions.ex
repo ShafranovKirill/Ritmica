@@ -67,8 +67,10 @@ defmodule RitmicaWeb.GrowthLive.Conversions do
           </SaladUI.Table.table_body>
         </RitmicaWeb.DataTable.table>
       </div>
-      <.link :if={@data.conversions.next} patch={RitmicaWeb.GrowthLive.path(@data.org.id, :conversions, @data.branch && @data.branch.id, %{"connection" => @data.selected.id, "from" => @data.from,
-        "to" => @data.to, "before" => @data.conversions.next, "sort" => @params["sort"] || ""})} class="work-inline-link">{gettext("Следующая страница")}</.link>
+      <.live_component module={RitmicaWeb.Pagination} id="conversion-pages"
+        first={RitmicaWeb.GrowthLive.path(@data.org.id, :conversions, @data.branch && @data.branch.id,
+          %{"connection" => @data.selected.id, "from" => @data.from, "to" => @data.to, "sort" => @params["sort"] || ""})}
+        current={Map.take(@params, ~w(before))} next={@data.conversions.next && %{"before" => @data.conversions.next}} />
     </SaladUI.Card.card>
     """
   end

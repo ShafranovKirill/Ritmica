@@ -10,6 +10,7 @@ defmodule Ritmica.Audit do
     field(:actor_id, :id)
     field(:branch_id, :id)
     field(:operation, :string)
+    field(:history_operation, :string, load_in_query: false)
     field(:action, :string)
     field(:subject_key, :string)
     field(:subject_type, :string)
@@ -117,20 +118,74 @@ defmodule Ritmica.Audit do
     end)
   end
 
-  def overview(actor, org, filters, before) do
+  @doc """
+  History of one entity, including changes, actor and branch, newest first by default.
+  Pass an integer ID or an explicit {:key, string} and use page.next for the next page.
+
+      Audit.history(actor, org, "class_session", session.id)
+      Audit.history(actor, org, "class_series", series.id, %{action: "class_series.created"})
+  """
+  def history(actor, org, type, subject, filters \\ %{}, cursor \\ nil) do
+    filters = Map.drop(filters, [:subject, :subject_key, :subject_type])
+
+    case subject do
+      id
+      when is_integer(id) and id > 0 and id <= 9_223_372_036_854_775_807 and is_binary(type) and
+             type != "" ->
+        overview(actor, org, Map.merge(filters, %{subject_type: type, subject: id}), cursor)
+
+      {:key, key} when is_binary(key) and key != "" and is_binary(type) and type != "" ->
+        overview(actor, org, Map.merge(filters, %{subject_type: type, subject_key: key}), cursor)
+
+      _ ->
+        {:error, :invalid_subject}
+    end
+  end
+
+  @page_sizes [10, 25, 50, 100]
+  def page_sizes, do: @page_sizes
+
+  def overview(actor, org, filters, before), do: read_page(actor, org, filters, before, nil)
+
+  def registry(actor, org, filters, before, offset),
+    do: read_page(actor, org, filters, before, offset)
+
+  defp read_page(actor, org, filters, before, offset) do
     OrganizationStorage.for_account(actor, org, :manage, fn context, _ ->
       # Comment undo also emits a booking event; keep its legacy detail URL accessible.
-      rows = from(e in audit_rows(org), where: e.action != "visit.comment_undo")
-      audit = filter(rows, filters, before, "audit")
-      visits = filter(visit_rows(org), filters, before, "visit")
-
+      audit = from(e in audit_rows(org), where: e.action != "visit.comment_undo")
+      visits = visit_rows(org)
       opts = [prefix: OrganizationStorage.prefix(context)]
+      {requested, filters} = Map.pop(filters, :page_size)
+      size = if requested in @page_sizes, do: requested, else: 50
+      direction = if filters[:sort] == :oldest, do: :asc, else: :desc
 
       rows =
-        (Repo.all(audit, opts) ++ Repo.all(visits, opts))
-        |> Enum.sort_by(&{DateTime.to_unix(&1.date, :microsecond), &1.source, &1.id}, :desc)
+        (Repo.all(filter(audit, filters, before, "audit", direction, size), opts) ++
+           visit_page(visits, filters, before, direction, size, opts))
+        |> Enum.sort_by(&{DateTime.to_unix(&1.date, :microsecond), &1.source, &1.id}, direction)
 
-      {:ok, %{rows: Enum.take(rows, 50), more?: length(rows) > 50}}
+      visible = Enum.take(rows, size)
+      last = List.last(visible)
+
+      page = %{
+        rows: visible,
+        size: size,
+        more?: length(rows) > size,
+        next: if(length(rows) > size, do: {last.date, last.source, last.id})
+      }
+
+      if is_integer(offset) do
+        options = Ritmica.Audit.Registry.options(context, filters, offset)
+
+        subjects =
+          options.subjects ++ Enum.map(visible, &{&1.subject_type, &1.subject, &1.subject_key})
+
+        names = Ritmica.Audit.Registry.names(subjects, org, opts)
+        {:ok, Map.merge(page, %{options: options, names: names})}
+      else
+        {:ok, page}
+      end
     end)
   end
 
@@ -140,7 +195,20 @@ defmodule Ritmica.Audit do
 
       opts = [prefix: OrganizationStorage.prefix(context)]
       entry = Repo.one(from(row in subquery(rows), where: row.id == ^id), opts)
-      {:ok, with_space_names(entry, org, opts)}
+
+      if entry do
+        subject = {entry.subject_type, entry.subject, entry.subject_key}
+        names = Ritmica.Audit.Registry.names([subject], org, opts)
+
+        detail =
+          entry
+          |> with_space_names(org, opts)
+          |> Map.put(:subject_name, names[{entry.subject_type, entry.subject}])
+
+        {:ok, detail}
+      else
+        {:ok, nil}
+      end
     end)
   end
 
@@ -188,7 +256,7 @@ defmodule Ritmica.Audit do
         id: e.id,
         date: e.inserted_at,
         action: e.action,
-        operation: e.operation,
+        operation: e.history_operation,
         actor: a.name,
         actor_id: e.actor_id,
         source: "audit",
@@ -214,31 +282,15 @@ defmodule Ritmica.Audit do
       on: b.id == e.booking_id and b.organization_id == e.organization_id,
       left_join: a in Ritmica.Identity.Account,
       prefix: "public",
-      on:
-        a.id ==
-          fragment(
-            "CASE WHEN ? IS NULL THEN ? ELSE ? END",
-            e.audit_initiator,
-            e.actor_id,
-            e.audit_actor_id
-          ),
+      on: a.id == e.history_actor_id,
       where: e.organization_id == ^org,
       select: %{
         id: e.id,
         date: e.inserted_at,
-        operation: type(^nil, :string),
+        operation: e.history_operation,
         action: fragment("'visit.' || CAST(? AS text)", e.kind),
         actor: a.name,
-        actor_id:
-          type(
-            fragment(
-              "CASE WHEN ? IS NULL THEN ? ELSE ? END",
-              e.audit_initiator,
-              e.actor_id,
-              e.audit_actor_id
-            ),
-            :integer
-          ),
+        actor_id: e.history_actor_id,
         source: "visit",
         subject_key: type(^nil, :string),
         subject: b.id,
@@ -252,24 +304,91 @@ defmodule Ritmica.Audit do
     )
   end
 
-  defp filter(query, filters, cursor, source) do
-    query = from(row in subquery(query), order_by: [desc: row.date, desc: row.id], limit: 51)
+  # Only bookings can match the visit stream. Skip its joins for every other entity.
+  defp visit_page(_, %{subject_type: type}, _, _, _, _) when type != "booking", do: []
+  defp visit_page(_, %{subject_key: _}, _, _, _, _), do: []
+
+  defp visit_page(query, filters, before, direction, size, opts),
+    do: Repo.all(filter(query, filters, before, "visit", direction, size), opts)
+
+  defp filter(query, filters, cursor, source, direction, size) do
+    query =
+      from(row in subquery(query),
+        order_by: [{^direction, row.date}, {^direction, row.id}],
+        limit: ^(size + 1)
+      )
 
     query =
       Enum.reduce(filters, query, fn
-        {:from, value}, q -> where(q, [row], row.date >= ^value)
-        {:until, value}, q -> where(q, [row], row.date < ^value)
-        {:actor, value}, q -> where(q, [row], row.actor_id == ^value)
-        {:subject_type, value}, q -> where(q, [row], row.subject_type == ^value)
-        {:subject_key, value}, q -> where(q, [row], row.subject_key == ^value)
-        {:subject, value}, q -> where(q, [row], row.subject == ^value)
-        {:action, value}, q -> where(q, [row], row.action == ^value)
-        {:branch, value}, q -> where(q, [row], row.branch == ^value)
+        {:from, value}, q ->
+          where(q, [row], row.date >= ^value)
+
+        {:until, value}, q ->
+          where(q, [row], row.date < ^value)
+
+        {:sort, _}, q ->
+          q
+
+        {:anonymous, value}, q ->
+          where(q, [row], is_nil(row.actor_id) and row.initiator == ^value)
+
+        {:branch, :none}, q ->
+          where(q, [row], is_nil(row.branch))
+
+        {:actor, value}, q ->
+          where(q, [row], row.actor_id == ^value)
+
+        {:subject_type, value}, q ->
+          where(q, [row], row.subject_type == ^value)
+
+        {:subject_key, value}, q ->
+          where(q, [row], row.subject_key == ^value)
+
+        {:subject, value}, q ->
+          where(q, [row], row.subject == ^value)
+
+        {:operation, value}, q ->
+          where(q, [row], row.operation == ^value)
+
+        {:action, value}, q ->
+          where(q, [row], row.action == ^value)
+
+        {:branch, value}, q ->
+          where(q, [row], row.branch == ^value)
       end)
 
     case cursor do
+      {date, ^source, id} when direction == :asc ->
+        where(
+          query,
+          [row],
+          fragment(
+            "(?, ?) > (?, ?)",
+            row.date,
+            row.id,
+            type(^date, :utc_datetime_usec),
+            type(^id, :integer)
+          )
+        )
+
+      {date, other, _} when direction == :asc and source > other ->
+        where(query, [row], row.date >= ^date)
+
+      {date, _, _} when direction == :asc ->
+        where(query, [row], row.date > ^date)
+
       {date, ^source, id} ->
-        where(query, [row], row.date < ^date or (row.date == ^date and row.id < ^id))
+        where(
+          query,
+          [row],
+          fragment(
+            "(?, ?) < (?, ?)",
+            row.date,
+            row.id,
+            type(^date, :utc_datetime_usec),
+            type(^id, :integer)
+          )
+        )
 
       {date, other, _} when source < other ->
         where(query, [row], row.date <= ^date)

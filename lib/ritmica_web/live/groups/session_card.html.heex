@@ -8,7 +8,7 @@
     <aside :if={!@drawer_base} class="group-session-details" aria-label={gettext("Детали занятия")}>
       <h2>{gettext("Детали занятия")}</h2>
       <dl>
-        <dt>{gettext("Тренер")}</dt>
+        <dt>{gettext("Исполнитель")}</dt>
         <dd>{details.trainer}</dd>
         <dt>{gettext("Дата и время")}</dt>
         <dd>
@@ -90,9 +90,9 @@
       </form>
       <form :if={@trainer_options != []} id={@id <> "-trainer-form"} class="work-stack"
         phx-submit="replace-trainer" phx-target={@myself}>
-        <.field id={@id <> "-trainer"} name="trainer" type="select" label={gettext("Новый тренер")}
-          options={[{gettext("Выберите тренера"), ""} | @trainer_options]} required />
-        <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Заменить тренера")}</SaladUI.Button.button>
+        <.field id={@id <> "-trainer"} name="trainer" type="select" label={gettext("Новый исполнитель")}
+          options={[{gettext("Выберите исполнителя"), ""} | @trainer_options]} required />
+        <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Заменить исполнителя")}</SaladUI.Button.button>
       </form>
     </section>
     <section :if={@editing?} class="schedule-session-service work-stack" aria-label={gettext("Услуга")}>
@@ -326,12 +326,14 @@
       <section :if={may_read_notes? && !@data.operation && (@action == "notes" || (@action == nil && @params["tab"] == "notes"))}
         id="schedule-session-notes" class="schedule-session-action-body work-stack" aria-label={gettext("Заметки к занятию")}>
         <p :if={@data.notes == []} class="work-hint">{gettext("Заметок пока нет.")}</p>
-        <article :for={note <- @data.notes} class="schedule-session-note">
-          <p>{note.body}</p>
-          <p class="work-hint">
-            {note.author || gettext("Сотрудник")} · {local(note.inserted_at, @data.branch)}
-          </p>
-        </article>
+        <RitmicaWeb.TableCollection.collection :let={page_rows} id="session-note-rows" rows={@data.notes} orders={[]}>
+          <article :for={note <- page_rows} class="schedule-session-note">
+            <p>{note.body}</p>
+            <p class="work-hint">
+              {note.author || gettext("Сотрудник")} · {local(note.inserted_at, @data.branch)}
+            </p>
+          </article>
+        </RitmicaWeb.TableCollection.collection>
         <form :if={may_write_notes?} id="group-session-note" phx-submit="session-note" phx-change="session-note-change"
           phx-target={@myself} class="work-stack" data-group-editor data-dirty={if @note != "", do: ""}>
           <input type="hidden" name="key" value={@key} />

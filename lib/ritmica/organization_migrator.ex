@@ -3,7 +3,7 @@ defmodule Ritmica.OrganizationMigrator do
 
   alias Ritmica.{OrganizationStorage, Repo}
 
-  @versions Enum.to_list(1..18)
+  @versions Enum.to_list(1..20)
   @batch_size 10
   @error_limit 2
 

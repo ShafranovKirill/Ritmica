@@ -139,7 +139,7 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
       false ->
         assign(socket,
           date_error:
-            gettext("Выберите назначенного тренера и укажите положительную вместимость.")
+            gettext("Выберите назначенного исполнителя и укажите положительную вместимость.")
         )
 
       _ ->

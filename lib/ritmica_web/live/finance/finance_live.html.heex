@@ -183,10 +183,10 @@
                 </RitmicaWeb.DataTable.table>
               </RitmicaWeb.TableCollection.collection>
             </div>
-            <div :if={@params["after"] || @data[:next]} class="admin-actions">
-              <.link :if={@params["after"]} patch={towards(@data, Map.delete(@params, "after"))} class="work-button work-outline">{gettext("Первая страница")}</.link>
-              <.link :if={@data[:next]} patch={towards(@data, @params, %{"after" => @data.next})} class="work-button work-outline">{gettext("Следующая")}</.link>
-            </div>
+            <.live_component :if={section != :types} module={RitmicaWeb.Pagination} id="finance-pages"
+              first={towards(@data, Map.delete(@params, "after"))}
+              current={Map.take(@params, ~w(after))}
+              next={@data[:next] && %{"after" => @data.next}} />
           </SaladUI.Card.card>
 
           <RitmicaWeb.WorkplaceControls.dialog :if={(@params["detail"] || @params["new"] || @params["edit"]) && !@data[:period_errors] && (!@data[:catalog] || @data.branches != [])}
@@ -239,36 +239,38 @@
                 <.link :for={receipt <- item.sale_receipts} patch={path(org.id, :receipts, branch.id, %{"detail" => receipt.id})}
                   class="work-inline-link">{gettext("Чек №")}{receipt.id} {label(receipt.status)}</.link>
                 <SaladUI.Button.button type="button" phx-click="refresh" class="work-button work-outline">{gettext("Обновить состояние")}</SaladUI.Button.button>
-                <SaladUI.Card.card :for={entry <- item.entries} class="work-card admin-card admin-stack" role="article">
-                  <div class="finance-line">
-                    <.link navigate={"/admin/organizations/#{org.id}/visits/#{entry.share.booking_id}"} class="work-inline-link">{gettext("Визит №")}{entry.share.booking_id}</.link>
-                    <strong>{booking_price(entry.share.amount_minor, item.row.currency)}</strong>
-                  </div>
-                  <p :if={entry.decision} class="work-hint">
-                    {if entry.decision.status == :review, do: gettext("Решение о возврате ожидается"), else: gettext("Решение о возврате сохранено")}
-                    {booking_price(entry.decision.suggested_minor || 0, item.row.currency)}
-                  </p>
-                  <p :for={refund <- entry.refunds} class="finance-line">
-                    <span>{gettext("Возврат №")}{refund.id} {label(refund.status)}</span>
-                    <strong>{booking_price(refund.amount_minor, item.row.currency)}</strong>
-                  </p>
-                  <.link :for={receipt <- entry.receipts} patch={path(org.id, :receipts, branch.id, %{"detail" => receipt.id})}
-                    class="work-inline-link">{gettext("Чек №")}{receipt.id} {label(receipt.status)}</.link>
-                  <.live_component
-                    :if={org.role == :owner || org.refund_payments}
-                    module={RefundForm}
-                    id={"finance-refund-#{item.row.id}-#{entry.share.booking_id}-#{@key}"}
-                    actor={@actor}
-                    work_token={@work_token}
-                    org={org.id}
-                    branch={branch.id}
-                    attempt={item.row.id}
-                    booking={entry.share.booking_id}
-                    key={@key}
-                    refundable={entry.refundable_minor}
-                    currency={item.row.currency}
-                  />
-                </SaladUI.Card.card>
+                <RitmicaWeb.TableCollection.collection :let={page_rows} id="finance-payment-rows" rows={item.entries} orders={[]}>
+                  <SaladUI.Card.card :for={entry <- page_rows} class="work-card admin-card admin-stack" role="article">
+                    <div class="finance-line">
+                      <.link navigate={"/admin/organizations/#{org.id}/visits/#{entry.share.booking_id}"} class="work-inline-link">{gettext("Визит №")}{entry.share.booking_id}</.link>
+                      <strong>{booking_price(entry.share.amount_minor, item.row.currency)}</strong>
+                    </div>
+                    <p :if={entry.decision} class="work-hint">
+                      {if entry.decision.status == :review, do: gettext("Решение о возврате ожидается"), else: gettext("Решение о возврате сохранено")}
+                      {booking_price(entry.decision.suggested_minor || 0, item.row.currency)}
+                    </p>
+                    <p :for={refund <- entry.refunds} class="finance-line">
+                      <span>{gettext("Возврат №")}{refund.id} {label(refund.status)}</span>
+                      <strong>{booking_price(refund.amount_minor, item.row.currency)}</strong>
+                    </p>
+                    <.link :for={receipt <- entry.receipts} patch={path(org.id, :receipts, branch.id, %{"detail" => receipt.id})}
+                      class="work-inline-link">{gettext("Чек №")}{receipt.id} {label(receipt.status)}</.link>
+                    <.live_component
+                      :if={org.role == :owner || org.refund_payments}
+                      module={RefundForm}
+                      id={"finance-refund-#{item.row.id}-#{entry.share.booking_id}-#{@key}"}
+                      actor={@actor}
+                      work_token={@work_token}
+                      org={org.id}
+                      branch={branch.id}
+                      attempt={item.row.id}
+                      booking={entry.share.booking_id}
+                      key={@key}
+                      refundable={entry.refundable_minor}
+                      currency={item.row.currency}
+                    />
+                  </SaladUI.Card.card>
+                </RitmicaWeb.TableCollection.collection>
               </div>
 
               <div :if={section == :receipts && is_map(@data[:detail])} class="admin-stack">
@@ -334,16 +336,18 @@
                 <% item = @data.detail %>
                 <.benefit_summary item={item} />
                 <h3>{gettext("История")}</h3>
-                <ol class="work-history">
-                  <li :for={event <- Enum.reverse(item.entries)}>
-                    <time>{format_time(event.inserted_at, branch)}</time>
-                    <strong>{operation_name(event.operation)}</strong>
-                    <span>{if section == :passes, do: event.delta, else: signed_amount(event.delta_minor, item.certificate.currency)}</span>
-                    <% usage_branch = item.booking_branches[event.booking_id] %>
-                    <span :if={usage_branch}>{gettext("Филиал визита №")}{usage_branch}</span>
-                    <.link :if={usage_branch} navigate={"/admin/organizations/#{org.id}/visits/#{event.booking_id}"} class="work-inline-link">{gettext("Визит №")}{event.booking_id}</.link>
-                  </li>
-                </ol>
+                <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="finance-history-rows" rows={Enum.reverse(item.entries)} orders={[]}>
+                  <ol class="work-history">
+                    <li :for={event <- page_rows}>
+                      <time>{format_time(event.inserted_at, branch)}</time>
+                      <strong>{operation_name(event.operation)}</strong>
+                      <span>{if section == :passes, do: event.delta, else: signed_amount(event.delta_minor, item.certificate.currency)}</span>
+                      <% usage_branch = item.booking_branches[event.booking_id] %>
+                      <span :if={usage_branch}>{gettext("Филиал визита №")}{usage_branch}</span>
+                      <.link :if={usage_branch} navigate={"/admin/organizations/#{org.id}/visits/#{event.booking_id}"} class="work-inline-link">{gettext("Визит №")}{event.booking_id}</.link>
+                    </li>
+                  </ol>
+                </.live_component>
               </div>
             </div>
           </RitmicaWeb.WorkplaceControls.dialog>

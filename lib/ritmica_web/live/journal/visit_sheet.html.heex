@@ -156,36 +156,38 @@
       />
       <section :if={@tab == "history"} aria-label={gettext("История визита")}>
         <p :if={@history == []} class="work-empty work-card">{gettext("В истории пока нет событий.")}</p>
-        <ol :if={@history != []} class="work-history">
-          <li :for={event <- Enum.reverse(@history)}>
-            <time datetime={DateTime.to_iso8601(event.inserted_at)}>
-              {local(event.inserted_at, @visit.timezone, "%d.%m.%Y %H:%M")}
-            </time>
-            <strong>{event_label(event.kind)}</strong>
-            <span :if={event.actor_id} class="work-hint">
-              {event.actor_name || gettext("Сотрудник №%{event_actor_id}", event_actor_id: event.actor_id)}
-            </span>
-            <p :if={event.kind in [:comment_changed, :comment_undone]} class="work-history-change">
-              {event.change["current"] || gettext("Комментарий очищен")}
-            </p>
-            <p
-              :if={event.reason && event.kind in [:no_show, :cancelled, :attendance_corrected]}
-              class="work-history-change"
-            >
-              {event.reason}
-            </p>
-            <.link
-              :if={event.related_booking_id}
-              patch={if @drawer_base, do: RitmicaWeb.ScheduleDrawer.path(@drawer_base, :visit, event.related_booking_id),
-                else: visit_path(@organization.id, event.related_booking_id, @navigation.params)}
-              replace
-              data-visit-exit
-              class="work-inline-link"
-            >
-              {gettext("Связанный визит")}
-            </.link>
-          </li>
-        </ol>
+        <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="visit-history-rows" rows={Enum.reverse(@history)} orders={[]}>
+          <ol :if={@history != []} class="work-history">
+            <li :for={event <- page_rows}>
+              <time datetime={DateTime.to_iso8601(event.inserted_at)}>
+                {local(event.inserted_at, @visit.timezone, "%d.%m.%Y %H:%M")}
+              </time>
+              <strong>{event_label(event.kind)}</strong>
+              <span :if={event.actor_id} class="work-hint">
+                {event.actor_name || gettext("Сотрудник №%{event_actor_id}", event_actor_id: event.actor_id)}
+              </span>
+              <p :if={event.kind in [:comment_changed, :comment_undone]} class="work-history-change">
+                {event.change["current"] || gettext("Комментарий очищен")}
+              </p>
+              <p
+                :if={event.reason && event.kind in [:no_show, :cancelled, :attendance_corrected]}
+                class="work-history-change"
+              >
+                {event.reason}
+              </p>
+              <.link
+                :if={event.related_booking_id}
+                patch={if @drawer_base, do: RitmicaWeb.ScheduleDrawer.path(@drawer_base, :visit, event.related_booking_id),
+                  else: visit_path(@organization.id, event.related_booking_id, @navigation.params)}
+                replace
+                data-visit-exit
+                class="work-inline-link"
+              >
+                {gettext("Связанный визит")}
+              </.link>
+            </li>
+          </ol>
+        </.live_component>
       </section>
     </section>
     <section class="saved-visit-client saved-visit-section" aria-labelledby="saved-visit-client">

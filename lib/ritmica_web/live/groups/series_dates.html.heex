@@ -11,7 +11,7 @@
   <p :if={@dates == []} class="work-hint">{if @filter == "all", do: gettext("Занятий пока нет."), else: gettext("По этому фильтру занятий нет.")}</p>
   <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="series-date-rows" rows={@dates} sort_disclosure?={true}
     reveal_row={if @focus_session, do: &(&1.session.id == @focus_session)}
-    orders={[{"date", gettext("По дате"), &DateTime.to_unix(&1.session.starts_at)}, {"trainer", gettext("По тренеру"), &String.downcase(&1.trainer || "")}]}>
+    orders={[{"date", gettext("По дате"), &DateTime.to_unix(&1.session.starts_at)}, {"trainer", gettext("По исполнителю"), &String.downcase(&1.trainer || "")}]}>
     <ul class="schedule-dates-list" role="list">
       <li :for={row <- page_rows}>
         <.link id={"group-session-#{row.session.id}"} class="schedule-date-link"

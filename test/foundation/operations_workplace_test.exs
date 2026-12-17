@@ -255,25 +255,65 @@ defmodule Ritmica.OperationsWorkplaceTest do
     conn = staff_conn(local.owner, "registry-owner@example.test")
     {:ok, view, _} = live(conn, audit)
 
+    assert has_element?(view, ".audit-feed + .audit-paging #audit-pages nav")
+
+    assert [_] =
+             LazyHTML.from_fragment(render(view))
+             |> LazyHTML.query(".table-pagination")
+             |> Enum.to_list()
+
+    assert has_element?(view, "#audit-size input[checked][value='25']")
+
+    assert length(
+             LazyHTML.query(LazyHTML.from_fragment(render(view)), "[id^=operation-audit-]")
+             |> Enum.to_list()
+           ) == 25
+
+    render_click(element(view, "#audit-pages-nav-next"))
+    assert_patch(view)
+    assert has_element?(view, "#audit-pages [aria-current=page]", "2")
+    render_change(element(view, "#audit-size-form"), %{"size" => "100"})
+    resized = assert_patch(view)
+    assert resized =~ "action=registry.local"
+    refute resized =~ "before="
+    assert has_element?(view, "#audit-pages", "Страница 1 из 1")
+
+    assert length(
+             LazyHTML.query(LazyHTML.from_fragment(render(view)), "[id^=operation-audit-]")
+             |> Enum.to_list()
+           ) == 51
+
+    render_change(element(view, "#audit-size-form"), %{"size" => "50"})
+    assert_patch(view)
+
     assert length(
              LazyHTML.query(LazyHTML.from_fragment(render(view)), "[id^=operation-audit-]")
              |> Enum.to_list()
            ) == 50
 
-    render_click(element(view, "a", "Более ранние операции"))
+    assert has_element?(view, "#audit-pages .table-page-gap svg")
+    render_click(element(view, "#audit-pages-nav-next", "Далее"))
     audit_end = assert_patch(view)
-    assert has_element?(view, "[id^=operation-audit-]", "registry.local")
-    refute has_element?(view, "a", "Более ранние операции")
+    assert has_element?(view, "#audit-pages [aria-current=page]", "2")
+    render_click(element(view, "#audit-pages-nav-prev"))
+    assert_patch(view)
+    assert has_element?(view, "#audit-pages [aria-current=page]", "1")
+    refute has_element?(view, "#audit-pages .table-page-gap")
+    render_click(element(view, "#audit-pages-nav-page-2"))
+    assert_patch(view, audit_end)
+    assert has_element?(view, "[id^=operation-audit-]", "Без объекта")
+    refute has_element?(view, "[id^=operation-audit-]", "registry.local")
+    refute has_element?(view, "#audit-pages-nav-next", "Далее")
 
     render_click(element(view, ~s([role="group"][aria-label="Клиенты"] a), "Уведомления"))
     assert has_element?(view, ".admin-page-heading", "Уведомления")
     assert_patch(view, url.(:notifications, %{}))
     render_submit(element(view, "#delivery-filter"), %{"channel" => "email"})
     assert_patch(view, delivery)
-    render_click(element(view, "a", "Более ранние доставки"))
+    render_click(element(view, "#delivery-pages-nav-next", "Далее"))
     delivery_end = assert_patch(view)
     assert has_element?(view, "#delivery-#{oldest_delivery}")
-    refute has_element?(view, "a", "Более ранние доставки")
+    refute has_element?(view, "#delivery-pages-nav-next", "Далее")
 
     render_click(element(view, "#delivery-#{oldest_delivery} a"))
     detail = assert_patch(view)
@@ -285,11 +325,11 @@ defmodule Ritmica.OperationsWorkplaceTest do
     {:ok, view, _} = live(conn, audit_end)
     refute has_element?(view, "#branch-settings-tabs")
     assert has_element?(view, "main a", "Назад к настройкам")
-    assert has_element?(view, "#audit-filter input[name=action][value='registry.local']")
+    assert has_element?(view, "#audit-action [role=combobox]")
     render_click(element(view, "[id^=operation-audit-] a"))
     audit_detail = assert_patch(view)
     assert {:ok, direct, _} = live(conn, audit_detail)
-    assert has_element?(direct, "#audit-detail", "registry.local")
+    assert has_element?(direct, "#audit-detail", "Без объекта")
 
     render_patch(view, url.(:audit, %{"record" => "audit:#{invalid_audit.id}"}))
     assert has_element?(view, "#audit-detail", "Объект недоступен.")
@@ -366,8 +406,8 @@ defmodule Ritmica.OperationsWorkplaceTest do
              String.to_integer(operation)
 
     {:ok, _audit, html} = live(conn, OperationsLive.path(s.org.id, :audit, s.branch.id))
-    assert html =~ "Скачана выгрузка Excel"
-    assert html =~ "Запущен импорт Excel"
+    assert html =~ "Скачивание файла"
+    assert html =~ "Импорт Excel"
 
     other_branch = add_branch(s)
     other_path = OperationsLive.path(s.org.id, :clients, other_branch.id, %{"exchange" => "1"})
@@ -640,5 +680,62 @@ defmodule Ritmica.OperationsWorkplaceTest do
       ])
 
     assert render_upload(upload, "customers.xlsx") =~ "customers.xlsx"
+  end
+
+  test "audit selectors open named branch history and show saved changes" do
+    s = studio("named-audit")
+
+    {:ok, _} =
+      Ritmica.Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{name: "Восток"})
+
+    conn = staff_conn(s.owner, "named-audit@example.test")
+
+    {:ok, view, _} =
+      live(
+        conn,
+        RitmicaWeb.OperationsLive.path(s.org.id, :audit, s.branch.id, %{"all_dates" => "1"})
+      )
+
+    for id <- ~w(audit-actor audit-action audit-type audit-sort filter-branch) do
+      assert has_element?(view, "#audit-filter ##{id} [role=combobox]")
+    end
+
+    refute has_element?(view, "#audit-filter input[type=number]")
+
+    assert Enum.map(
+             LazyHTML.query(LazyHTML.from_fragment(render(view)), "#audit-action [role=option]"),
+             fn option -> option |> LazyHTML.text() |> String.trim() end
+           ) == ["Все действия", "Создал", "Изменил", "Удалил"]
+
+    render_change(element(view, "#audit-filter"), %{
+      "_target" => ["subject_type"],
+      "subject_type" => "branch",
+      "from" => "",
+      "to" => ""
+    })
+
+    assert_patch(view)
+    assert has_element?(view, "#audit-subject [role=option]", "Восток")
+
+    render_submit(element(view, "#audit-filter"), %{
+      "actor" => to_string(s.owner.id),
+      "action" => "update",
+      "subject_type" => "branch",
+      "subject" => to_string(s.branch.id),
+      "sort" => "oldest",
+      "from" => "",
+      "to" => ""
+    })
+
+    assert_patch(view)
+    assert has_element?(view, ".audit-list a", "Восток")
+    render_click(element(view, ".audit-list a"))
+    assert_patch(view)
+    refute has_element?(view, "#audit-detail", "Было")
+    assert has_element?(view, "#audit-detail", "Изменил")
+    assert has_element?(view, "#audit-detail .audit-changes", "Восток")
+    render_click(element(view, "#audit-detail a", "История объекта"))
+    assert assert_patch(view) =~ "subject_type=branch"
+    assert has_element?(view, "#audit-subject input[checked][value='#{s.branch.id}']")
   end
 end

@@ -584,7 +584,7 @@ defmodule Ritmica.WorkScheduleTest do
     |> form("#schedule-session-#{group.id}-trainer-form", %{"trainer" => to_string(substitute.id)})
     |> render_submit()
 
-    assert has_element?(replace, "#group-session-notice", "Тренер заменён.")
+    assert has_element?(replace, "#group-session-notice", "Исполнитель заменён.")
     assert fact_row(s, Session, id: group.id).performer_id == substitute.id
 
     substitute_cell = "#schedule-actual-#{substitute.id}-#{s.day}"

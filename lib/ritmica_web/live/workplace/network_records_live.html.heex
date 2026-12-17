@@ -96,16 +96,8 @@
               </tbody>
             </table>
           </div>
-          <nav :if={@result.total > 0} aria-label={gettext("Страницы результатов")} class="table-pagination">
-            <.link :if={@result.page > 1} id="network-register-prev" patch={result_path(assigns, @result.page - 1)} class="work-button work-outline">{gettext("Назад")}</.link>
-            <span :if={@result.pages == 1}>{gettext("Страница %{page} из %{pages}", page: 1, pages: 1)}</span>
-            <%= for n <- page_numbers(@result.page, @result.pages), @result.pages > 1 do %>
-              <span :if={n == :gap} aria-hidden="true">…</span>
-              <.link :if={n != :gap} patch={result_path(assigns, n)} class="table-page-number" aria-current={if n == @result.page, do: "page"}
-                aria-label={gettext("Страница %{n}", n: n)}>{n}</.link>
-            <% end %>
-            <.link :if={@result.page < @result.pages} id="network-register-next" patch={result_path(assigns, @result.page + 1)} class="work-button work-outline">{gettext("Далее")}</.link>
-          </nav>
+          <RitmicaWeb.Pagination.pages :if={@result.total > 0} id="network-register" page={@result.page}
+            pages={@result.pages} path={fn n -> result_path(assigns, n) end} show_single />
         </section>
       </main>
     </div>

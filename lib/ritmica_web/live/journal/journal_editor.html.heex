@@ -25,15 +25,17 @@
 
   <section :if={@mode == "note"} aria-label={gettext("Внутренние заметки")}>
     <p :if={@notes == []} class="work-hint">{gettext("Внутренних заметок пока нет.")}</p>
-    <ol :if={@notes != []} class="work-history">
-      <li :for={note <- @notes}>
-        <time datetime={DateTime.to_iso8601(note.inserted_at)}>
-          {format_local(note.inserted_at, @context.branch, "%d.%m.%Y %H:%M")}
-        </time>
-        <strong>{note.author || gettext("Сотрудник №%{note_author_id}", note_author_id: note.author_id)}</strong>
-        <p class="work-history-change">{note.body}</p>
-      </li>
-    </ol>
+    <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="journal-note-rows" rows={@notes} orders={[]}>
+      <ol :if={@notes != []} class="work-history">
+        <li :for={note <- page_rows}>
+          <time datetime={DateTime.to_iso8601(note.inserted_at)}>
+            {format_local(note.inserted_at, @context.branch, "%d.%m.%Y %H:%M")}
+          </time>
+          <strong>{note.author || gettext("Сотрудник №%{note_author_id}", note_author_id: note.author_id)}</strong>
+          <p class="work-history-change">{note.body}</p>
+        </li>
+      </ol>
+    </.live_component>
   </section>
 
   <div :if={@mode} class="work-stack">

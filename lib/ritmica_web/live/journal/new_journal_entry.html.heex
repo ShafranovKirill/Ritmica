@@ -96,13 +96,15 @@
             <.field type="select" label={gettext("Почта")} name="entry[mail_hours]" value={@form["mail_hours"]} options={hour_options()} />
             <.field type="select" label={gettext("Другие каналы")} name="entry[other_hours]" value={@form["other_hours"]} options={hour_options()} />
           </div>
-          <ol :if={@panel == "history"} class="work-history">
-            <li :for={event <- Enum.reverse(@history)}><strong>{event.actor_name || gettext("Система")} {history_label(event.kind)}</strong>
-              <time>{format_local(event.inserted_at,@context.branch,"%d.%m.%Y %H:%M")}</time>
-              <span :for={item <- history_snapshot(event,@context.visit)} :if={item}>{item}</span>
-              <span :if={reason = history_reason(event)}>{reason}</span><span :if={value = history_value(event)}>{value}</span>
-            </li>
-          </ol>
+          <.live_component :if={@panel == "history"} :let={page_rows} module={RitmicaWeb.TableCollection} id="appointment-history-rows" rows={Enum.reverse(@history)} orders={[]}>
+            <ol :if={@panel == "history"} class="work-history">
+              <li :for={event <- page_rows}><strong>{event.actor_name || gettext("Система")} {history_label(event.kind)}</strong>
+                <time>{format_local(event.inserted_at,@context.branch,"%d.%m.%Y %H:%M")}</time>
+                <span :for={item <- history_snapshot(event,@context.visit)} :if={item}>{item}</span>
+                <span :if={reason = history_reason(event)}>{reason}</span><span :if={value = history_value(event)}>{value}</span>
+              </li>
+            </ol>
+          </.live_component>
         </section>
         <section :if={@mode == "book"} class="appointment-column schedule-editor-panel" aria-label={gettext("Клиент")}>
           <div class="appointment-contact">

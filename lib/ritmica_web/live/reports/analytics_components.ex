@@ -303,24 +303,26 @@ defmodule RitmicaWeb.AnalyticsComponents do
       role="region"
       aria-label={gettext("Значения по интервалам")}
     >
-      <RitmicaWeb.DataTable.table id="report-series-values">
-        <SaladUI.Table.table_header>
-          <SaladUI.Table.table_row>
-            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Интервал")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head {%{scope: "col"}}>{Keyword.fetch!(trend_metrics(), @series)}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head :if={@series == :utilization} {%{scope: "col"}}>{gettext("Занято, мин")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head :if={@series == :utilization} {%{scope: "col"}}>{gettext("Рабочее время, мин")}</SaladUI.Table.table_head>
-          </SaladUI.Table.table_row>
-        </SaladUI.Table.table_header>
-        <SaladUI.Table.table_body>
-          <SaladUI.Table.table_row :for={row <- @points}>
-            <SaladUI.Table.table_head {%{scope: "row"}}>{period(row.first, row.last)}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_cell>{value(row, @series)}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell :if={@series == :utilization}>{row.occupied_minutes}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell :if={@series == :utilization}>{row.scheduled_minutes}</SaladUI.Table.table_cell>
-          </SaladUI.Table.table_row>
-        </SaladUI.Table.table_body>
-      </RitmicaWeb.DataTable.table>
+      <RitmicaWeb.TableCollection.collection :let={page_rows} id="report-intervals" rows={@points} orders={[]}>
+        <RitmicaWeb.DataTable.table id="report-series-values">
+          <SaladUI.Table.table_header>
+            <SaladUI.Table.table_row>
+              <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Интервал")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head {%{scope: "col"}}>{Keyword.fetch!(trend_metrics(), @series)}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head :if={@series == :utilization} {%{scope: "col"}}>{gettext("Занято, мин")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head :if={@series == :utilization} {%{scope: "col"}}>{gettext("Рабочее время, мин")}</SaladUI.Table.table_head>
+            </SaladUI.Table.table_row>
+          </SaladUI.Table.table_header>
+          <SaladUI.Table.table_body>
+            <SaladUI.Table.table_row :for={row <- page_rows}>
+              <SaladUI.Table.table_head {%{scope: "row"}}>{period(row.first, row.last)}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_cell>{value(row, @series)}</SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell :if={@series == :utilization}>{row.occupied_minutes}</SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell :if={@series == :utilization}>{row.scheduled_minutes}</SaladUI.Table.table_cell>
+            </SaladUI.Table.table_row>
+          </SaladUI.Table.table_body>
+        </RitmicaWeb.DataTable.table>
+      </RitmicaWeb.TableCollection.collection>
     </div>
     """
   end
@@ -710,23 +712,14 @@ defmodule RitmicaWeb.AnalyticsComponents do
 
   defp next_page(assigns) do
     ~H"""
-    <.link
-      :if={@next}
-      patch={link(@data, @params, pagination(@params, @next))}
-      class="work-inline-link"
-    >
-      {gettext("Следующие 25")}
-    </.link>
+    <.live_component module={RitmicaWeb.Pagination} id="analytics-pages"
+      first={link(@data, @params, Map.take(@params, ~w(course trainer status source)))}
+      current={Map.take(@params, ~w(cursor))} next={pagination(@next)} />
     """
   end
 
-  defp pagination(params, {at, id}),
-    do:
-      Map.put(
-        Map.take(params, ~w(course trainer status source)),
-        "cursor",
-        "#{DateTime.to_iso8601(at)},#{id}"
-      )
+  defp pagination(nil), do: nil
+  defp pagination({at, id}), do: %{"cursor" => "#{DateTime.to_iso8601(at)},#{id}"}
 
   defp branch(data, id), do: Enum.find(data.branches, &(&1.id == id))
 

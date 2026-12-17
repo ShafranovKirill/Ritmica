@@ -63,9 +63,11 @@
           scope={if @network, do: :network, else: @branch.id} archived={!!@profile.dismissed_at} />
         <SaladUI.Card.card :if={@tab == "services"} class="staff-profile-card work-card">
           <p :if={@content == []} class="work-hint">{gettext("Услуги не назначены")}</p>
-          <ul :if={@content != []} class="staff-profile-rows">
-            <li :for={row <- @content}><strong>{row.name}</strong><span>{row.branch} {row.duration} {gettext("мин")}</span><b>{AdminFields.booking_price(row.price_minor, row.currency)}</b></li>
-          </ul>
+          <.live_component :if={@content != []} :let={page_rows} module={RitmicaWeb.TableCollection} id="staff-service-rows" rows={@content} orders={[]}>
+            <ul :if={@content != []} class="staff-profile-rows">
+              <li :for={row <- page_rows}><strong>{row.name}</strong><span>{row.branch} {row.duration} {gettext("мин")}</span><b>{AdminFields.booking_price(row.price_minor, row.currency)}</b></li>
+            </ul>
+          </.live_component>
         </SaladUI.Card.card>
         <SaladUI.Card.card :if={@tab == "visits"} class="staff-profile-card work-card">
           <nav class="staff-profile-period work-segments" aria-label={gettext("Период")}>
@@ -75,10 +77,8 @@
           <ul :if={@content.rows != []} class="staff-profile-rows">
             <li :for={row <- @content.rows}><.link navigate={JournalPaths.visit_path(@org.id, row.id, %{})} class="work-inline-link">{JournalComponents.local(row.starts_at, row.zone, "%d.%m.%Y %H:%M")} {row.service}</.link><span>{row.branch}</span><span>{JournalComponents.status_label(JournalComponents.row_status(row))}</span></li>
           </ul>
-          <nav :if={@page > 1 || @content.more} class="staff-profile-pages" aria-label={gettext("Страницы")}>
-            <.link :if={@page > 1} patch={path(assigns, "visits", %{"period" => to_string(@period), "page" => @page - 1})} class="work-inline-link">{gettext("Назад")}</.link>
-            <.link :if={@content.more} patch={path(assigns, "visits", %{"period" => to_string(@period), "page" => @page + 1})} class="work-inline-link">{gettext("Далее")}</.link>
-          </nav>
+          <RitmicaWeb.Pagination.pages id="staff-visit-pages" page={@page} pages={if @content.more, do: @page+1, else: @page}
+            path={fn n -> path(assigns, "visits", %{"period" => to_string(@period), "page" => n}) end} more={@content.more} />
         </SaladUI.Card.card>
         <SaladUI.Card.card :if={@tab == "schedule"} class="staff-profile-card work-card">
           <ul class="staff-profile-rows"><li :for={branch <- @profile.branches}><.link navigate={"/admin/organizations/#{@org.id}/branches/#{branch.id}/work-schedule?staff=#{@profile.person.id}"} class="work-inline-link">{branch.name} {gettext("График работы")}</.link></li></ul>

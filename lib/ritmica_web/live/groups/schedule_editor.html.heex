@@ -2,8 +2,8 @@
   <p :if={!@catalog && @error} class="admin-error" role="alert">{@error}</p>
   <p :if={@catalog && @catalog.services == []} class="work-hint">
     {if @kind == :personal,
-      do: gettext("Назначьте персональную услугу тренеру в этом филиале, чтобы создать расписание."),
-      else: gettext("Назначьте групповую услугу тренеру в этом филиале, чтобы создать расписание.")}
+      do: gettext("Назначьте персональную услугу исполнителю в этом филиале, чтобы создать расписание."),
+      else: gettext("Назначьте групповую услугу исполнителю в этом филиале, чтобы создать расписание.")}
   </p>
   <form :if={@catalog && @catalog.services != []} id="group-series-form" phx-change="input" phx-submit="save" phx-target={@myself}
     data-admin-editor class="schedule-editor-form">

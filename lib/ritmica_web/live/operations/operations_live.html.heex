@@ -92,16 +92,10 @@
             </SaladUI.Table.table_body>
           </RitmicaWeb.DataTable.table>
         </SaladUI.Card.card>
-        <div :if={@client_filters["cursor"] || @data.page.next} class="admin-actions">
-          <.link :if={@client_filters["cursor"]}
-            patch={path(org.id, :clients, branch.id, Map.delete(@client_filters, "cursor"))}
-            class="work-button work-outline"
-          >{gettext("К началу")}</.link>
-          <.link :if={@data.page.next}
-            patch={path(org.id, :clients, branch.id, Map.put(@client_filters, "cursor", @data.page.next))}
-            class="work-button work-outline"
-          >{gettext("Далее")}</.link>
-        </div>
+        <.live_component module={RitmicaWeb.Pagination} id="customer-pages"
+          first={path(org.id, :clients, branch.id, Map.delete(@client_filters, "cursor"))}
+          current={Map.take(@client_filters, ~w(cursor))}
+          next={@data.page.next && %{"cursor" => @data.page.next}} />
       </section>
 
       <CustomerCard.customer_card

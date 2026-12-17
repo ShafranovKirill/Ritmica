@@ -48,12 +48,12 @@ defmodule Ritmica.BookingEditorTest do
              Repo.get!(Booking, id)
 
     event = Repo.one!(from(e in Event, where: e.booking_id == ^id and e.kind == :details_changed))
-    assert event.audit_changes["space_id"] == %{"before" => booked.space_id, "after" => room.id}
+    assert event.audit_changes["space_id"] == %{"after" => room.id}
 
     assert {:ok, detail} = Ritmica.Audit.detail(s.owner.id, s.org.id, "visit", event.id)
     assert detail.actor_id == s.owner.id
     assert detail.branch == s.branch.id
-    assert detail.space_names[booked.space_id] == "Основной зал"
+    refute Map.has_key?(detail.space_names, booked.space_id)
     assert detail.space_names[room.id] == "Second room"
 
     assert room_id == room.id
@@ -90,8 +90,9 @@ defmodule Ritmica.BookingEditorTest do
     assert {:ok, detail} = Ritmica.Audit.detail(s.owner.id, s.org.id, "visit", movement.id)
     assert detail.actor_id == s.owner.id
     assert detail.branch == s.branch.id
-    assert detail.changes["space_id"] == %{"before" => room.id, "after" => booked.space_id}
-    assert detail.space_names == %{room.id => "Second room", booked.space_id => "Основной зал"}
+    assert detail.changes["space_id"] == %{"after" => booked.space_id}
+    assert detail.space_names == %{booked.space_id => "Основной зал"}
+    assert detail.changes["starts_at"] == %{"after" => DateTime.to_iso8601(moved.starts_at)}
   end
 
   test "custom interval and technical break reserve capacity across staff and public paths", %{

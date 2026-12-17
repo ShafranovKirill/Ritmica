@@ -57,15 +57,14 @@
 .group-filter-panel { margin: auto; width: min(22rem, calc(100% - 1.5rem)); padding: 1rem; }
 #groups-screen .schedule-list { container: group-schedules / inline-size; }
 .group-schedule-table td small { display: block; }
-.group-list-row-actions { gap: .25rem; flex-wrap: wrap; }
+.group-list-row-actions { display: inline-grid; grid-template-columns: repeat(2, max-content); gap: .25rem; vertical-align: middle; }
 .group-list-row-actions .work-button { min-width: 2rem; min-height: 2rem; padding: 0; justify-content: center; }
 #groups-screen .group-schedule-table { min-width: 0; }
 #groups-screen .group-schedule-table :is(td, th) { padding: .95rem .8rem; vertical-align: middle; }
 #groups-screen .group-schedule-table td { font-size: .95rem; }
 #groups-screen .group-schedule-table thead th { overflow-wrap: normal; font-size: .86rem; }
 .group-schedule-table thead th:first-child { width: 28%; }
-.group-schedule-table thead th:last-child { width: 11.5rem; }
-.group-schedule-table .admin-actions { justify-content: flex-end; }
+.group-schedule-table thead th:last-child { width: 6.5rem; }
 #groups-screen .group-schedule-table :is(th,td):last-child { text-align: right; }
 .group-schedule-table .personal-schedule-range { color: inherit; font-size: inherit; }
 .group-schedule-table .schedule-list-title { font-size: 1rem; }

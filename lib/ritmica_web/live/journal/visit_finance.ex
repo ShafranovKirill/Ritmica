@@ -161,23 +161,25 @@ defmodule RitmicaWeb.VisitFinance do
           </.link>
           <SaladUI.Badge.badge class="work-badge">{FinanceLive.label(item.pass.status)}</SaladUI.Badge.badge>
         </div>
-        <div :for={entry <- if(item.money, do: item.entries, else: [])} class="admin-stack">
-          <div class="finance-line">
-            <.link navigate={FinanceLive.path(@org, :payments, item.booking.branch_id, %{"detail" => entry.payment.id, "op" => @key})} data-visit-exit
-              class="work-inline-link">{FinanceLive.kind(entry.payment.kind)} №{entry.payment.id}</.link>
-            <strong>{booking_price(entry.share.amount_minor, currency)}</strong>
+        <RitmicaWeb.TableCollection.collection :let={page_rows} id="visit-payment-rows" rows={if(item.money, do: item.entries, else: [])} orders={[]}>
+          <div :for={entry <- page_rows} class="admin-stack">
+            <div class="finance-line">
+              <.link navigate={FinanceLive.path(@org, :payments, item.booking.branch_id, %{"detail" => entry.payment.id, "op" => @key})} data-visit-exit
+                class="work-inline-link">{FinanceLive.kind(entry.payment.kind)} №{entry.payment.id}</.link>
+              <strong>{booking_price(entry.share.amount_minor, currency)}</strong>
+            </div>
+            <FinanceLive.checkout_link checkout={entry.checkout} />
+            <p :for={refund <- entry.refunds} class="work-hint">
+              {gettext("Возврат:")} {FinanceLive.label(refund.status)} {booking_price(refund.amount_minor, currency)}
+            </p>
+            <p :if={entry.decision && entry.decision.status == :review} class="work-hint">
+              {gettext("Ожидает решения. Предложено вернуть")} {booking_price(entry.decision.suggested_minor, currency)}
+            </p>
+            <.link :if={item.refunds && entry.refundable_minor > 0}
+              navigate={FinanceLive.path(@org, :payments, item.booking.branch_id, %{"detail" => entry.payment.id, "op" => @key})}
+              data-visit-exit class="work-button work-outline">{gettext("Оформить возврат")}</.link>
           </div>
-          <FinanceLive.checkout_link checkout={entry.checkout} />
-          <p :for={refund <- entry.refunds} class="work-hint">
-            {gettext("Возврат:")} {FinanceLive.label(refund.status)} {booking_price(refund.amount_minor, currency)}
-          </p>
-          <p :if={entry.decision && entry.decision.status == :review} class="work-hint">
-            {gettext("Ожидает решения. Предложено вернуть")} {booking_price(entry.decision.suggested_minor, currency)}
-          </p>
-          <.link :if={item.refunds && entry.refundable_minor > 0}
-            navigate={FinanceLive.path(@org, :payments, item.booking.branch_id, %{"detail" => entry.payment.id, "op" => @key})}
-            data-visit-exit class="work-button work-outline">{gettext("Оформить возврат")}</.link>
-        </div>
+        </RitmicaWeb.TableCollection.collection>
         <div :if={open_to_charge?(item)} class="finance-actions">
           <RitmicaWeb.Disclosure.section trigger_class="work-button work-outline">
             <:title>{gettext("Оплата на месте")}</:title>

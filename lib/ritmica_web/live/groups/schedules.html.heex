@@ -24,8 +24,8 @@
     <section id="group-schedule-filters" popover="auto" role="dialog" aria-label={gettext("Фильтры расписаний")}
       class="work-card group-filter-panel">
       <form phx-submit={JS.push("schedule-filter") |> JS.dispatch("click", to: "#group-filter-trigger") |> JS.focus(to: "#group-filter-trigger")} class="admin-stack">
-        <RitmicaWeb.FilterBar.select id="group-filter-trainer" name="trainer_id" label={gettext("Тренер")}
-          staff={@data.trainers} options={[{gettext("Все тренеры"), ""} | Enum.map(@data.trainers, &{&1.name, &1.id})]}
+        <RitmicaWeb.FilterBar.select id="group-filter-trainer" name="trainer_id" label={gettext("Исполнитель")}
+          staff={@data.trainers} options={[{gettext("Все исполнители"), ""} | Enum.map(@data.trainers, &{&1.name, &1.id})]}
           value={@filters[:trainer_id]} />
         <RitmicaWeb.FilterBar.select id="group-filter-space" name="space_id" label={gettext("Пространство")}
           options={[{gettext("Все пространства"), ""} | Enum.map(@data.spaces, &{&1.name, &1.id})]} value={@filters[:space_id]} />
@@ -51,7 +51,7 @@
         <SaladUI.Table.table_header>
           <SaladUI.Table.table_row>
             <SaladUI.Table.table_head>{gettext("Направление")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head>{gettext("Тренер")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head>{gettext("Исполнитель")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Пространство")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Период")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Дни недели")}</SaladUI.Table.table_head>
@@ -66,7 +66,7 @@
               <p :if={row.service != row.series.name} class="work-hint">{row.series.name}</p>
               <small class="work-hint">{row.category || gettext("Без категории")} · {gettext("Занятий: %{count}", count: row.count)}</small>
             </SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell title={Enum.join(row.trainers, ", ")} data-label={gettext("Тренер")}>{summarize(row.trainers)}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell title={Enum.join(row.trainers, ", ")} data-label={gettext("Исполнитель")}>{summarize(row.trainers)}</SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell title={Enum.join(row.rooms, ", ")} data-label={gettext("Пространство")}>{summarize(row.rooms)}</SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Период")}>
               <.schedule_period first={row.first} last={row.last} branch={@data.branch} />
@@ -76,7 +76,7 @@
               <small class="work-hint">{summarize(row.times)}</small>
             </SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Действия")}>
-              <div class="admin-actions group-list-row-actions">
+              <div class="group-list-row-actions">
                 <.link :if={@data.org.role == :owner} id={"group-history-#{row.series.id}"} navigate={schedule_history_path(@data, row.series.id)}
                   title={gettext("История расписания")} aria-label={gettext("История расписания")} class="work-button work-outline">
                   <RitmicaWeb.JournalComponents.journal_icon name="clock" />

@@ -12654,3 +12654,77 @@ msgstr ""
 
 msgid "Email"
 msgstr ""
+
+#: lib/ritmica_web/live/groups/date_editor.ex:142
+#, elixir-autogen, elixir-format
+msgid "Выберите назначенного исполнителя и укажите положительную вместимость."
+msgstr ""
+
+#: lib/ritmica_web/live/groups/date_editor.html.heex:7
+#, elixir-autogen, elixir-format
+msgid "Назначьте услугу исполнителю в этом филиале."
+msgstr ""
+
+#: lib/ritmica_web/live/groups/groups_live.ex:85
+#: lib/ritmica_web/live/groups/session_card.html.heex:95
+#: lib/ritmica_web/live/groups/trainer_replacement.html.heex:10
+#, elixir-autogen, elixir-format
+msgid "Заменить исполнителя"
+msgstr ""
+
+#: lib/ritmica_web/live/groups/schedule_editor.html.heex:5
+#, elixir-autogen, elixir-format
+msgid "Назначьте персональную услугу исполнителю в этом филиале, чтобы создать расписание."
+msgstr ""
+
+#: lib/ritmica_web/live/groups/schedule_editor.html.heex:6
+#, elixir-autogen, elixir-format
+msgid "Назначьте групповую услугу исполнителю в этом филиале, чтобы создать расписание."
+msgstr ""
+
+#: lib/ritmica_web/live/groups/schedules.html.heex:28
+#, elixir-autogen, elixir-format
+msgid "Все исполнители"
+msgstr ""
+
+#: lib/ritmica_web/live/groups/series_dates.html.heex:14
+#, elixir-autogen, elixir-format
+msgid "По исполнителю"
+msgstr ""
+
+#: lib/ritmica_web/live/groups/session_card.ex:447
+#, elixir-autogen, elixir-format
+msgid "Сохранить не удалось. Проверьте состав, доступность исполнителя и вместимость."
+msgstr ""
+
+#: lib/ritmica_web/live/groups/session_card.ex:473
+#: lib/ritmica_web/live/groups/trainer_replacement.ex:91
+#, elixir-autogen, elixir-format
+msgid "Исполнитель заменён."
+msgstr ""
+
+#: lib/ritmica_web/live/groups/session_card.ex:478
+#, elixir-autogen, elixir-format
+msgid "Не удалось заменить исполнителя. Проверьте его доступность на это время."
+msgstr ""
+
+#: lib/ritmica_web/live/groups/session_card.html.heex:93
+#: lib/ritmica_web/live/groups/trainer_replacement.html.heex:47
+#, elixir-autogen, elixir-format
+msgid "Новый исполнитель"
+msgstr ""
+
+#: lib/ritmica_web/live/groups/trainer_replacement.ex:59
+#, elixir-autogen, elixir-format
+msgid "Выберите предстоящее занятие и нового исполнителя."
+msgstr ""
+
+#: lib/ritmica_web/live/groups/trainer_replacement.html.heex:67
+#, elixir-autogen, elixir-format
+msgid "Новый исполнитель —"
+msgstr ""
+
+#: lib/ritmica_web/live/groups/workspace.ex:311
+#, elixir-autogen, elixir-format
+msgid "Исполнитель недоступен или дата уже есть в серии: "
+msgstr ""

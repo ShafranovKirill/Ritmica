@@ -100,13 +100,9 @@
           <p>{gettext("Объект недоступен.")}</p>
       <% end %>
     </SaladUI.Card.card>
-    <div :if={@params["before_delivery"] || @params["before_wait"] || @data.delivery_next} class="admin-actions">
-      <.link :if={@params["before_delivery"] || @params["before_wait"]}
-        patch={path(org.id, branch.id, Map.drop(@params, ~w(before_delivery before_wait record)))}
-        class="work-button work-outline">{gettext("К началу")}</.link>
-      <.link :if={@data.delivery_next}
-        patch={path(org.id, branch.id, @params |> Map.delete("record") |> Map.merge(@data.delivery_next))}
-        class="work-button work-outline">{gettext("Более ранние доставки")}</.link>
-    </div>
+    <.live_component module={RitmicaWeb.Pagination} id="delivery-pages"
+      first={path(org.id, branch.id, Map.drop(@params, ~w(before_delivery before_wait record)))}
+      current={Map.take(@params, ~w(before_delivery before_wait))}
+      next={@data.delivery_next} />
   </SaladUI.Card.card>
 </section>

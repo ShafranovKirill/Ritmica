@@ -67,7 +67,7 @@
         <SaladUI.Table.table_header>
           <SaladUI.Table.table_row>
             <SaladUI.Table.table_head>{gettext("Название")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head>{gettext("Тренер")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head>{gettext("Исполнитель")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Пространство")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Дата на неделе")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Всего дат")}</SaladUI.Table.table_head>
@@ -80,7 +80,7 @@
               <.link id={"group-series-open-#{row.series.id}"} class="schedule-list-title"
                 patch={GroupsLive.series_path(@data, row.series.id)}>{row.series.name}</.link>
             </SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell data-label={gettext("Тренер")}><RitmicaWeb.TableLinks.entity kind={:staff} org={@data.org} branch={@data.branch.id} id={row.session.performer_id} label={row.trainer} /></SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Исполнитель")}><RitmicaWeb.TableLinks.entity kind={:staff} org={@data.org} branch={@data.branch.id} id={row.session.performer_id} label={row.trainer} /></SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Пространство")}>{row.session.room}</SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Дата на неделе")}>
               {local(row.session.starts_at, @data.branch)}

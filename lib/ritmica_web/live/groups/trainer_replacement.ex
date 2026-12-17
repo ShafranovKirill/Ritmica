@@ -56,7 +56,7 @@ defmodule RitmicaWeb.GroupsLive.TrainerReplacement do
       _ ->
         assign(socket,
           replacement: nil,
-          notice: gettext("Выберите предстоящее занятие и нового тренера.")
+          notice: gettext("Выберите предстоящее занятие и нового исполнителя.")
         )
     end
   end
@@ -88,7 +88,7 @@ defmodule RitmicaWeb.GroupsLive.TrainerReplacement do
 
         assign(refresh_series_editor(socket),
           replacement: nil,
-          notice: gettext("Тренер заменён.")
+          notice: gettext("Исполнитель заменён.")
         )
 
       {:error, reason} ->
