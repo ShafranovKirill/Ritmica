@@ -76,6 +76,11 @@ jobs:
       - run: mix deps.get --check-locked
       - run: mix format --check-formatted
       - run: mix compile --warnings-as-errors
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.24.0'
+      - run: bash scripts/check_assets.sh
+      - run: bash scripts/test_registry_image.sh
       - name: Check browser scripts
         run: |
           node --check test/browser/workplace.mjs
@@ -129,14 +134,28 @@ jobs:
 
   image:
     name: Build release image
+    timeout-minutes: 30
+    outputs:
+      candidate: ${{ steps.save.outputs.candidate }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build the exact checkout
         run: docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$IMAGE:sha-$GITHUB_SHA" .
+      - name: Verify final release
+        id: smoke
+        run: |
+          candidate=$(docker image inspect --format '{{.Id}}' "$IMAGE:sha-$GITHUB_SHA")
+          bash scripts/check_release.sh "$candidate"
+          echo "candidate=$candidate" >> "$GITHUB_OUTPUT"
       - name: Save release candidate
+        id: save
         if: github.event_name == 'push'
-        run: docker save "$IMAGE:sha-$GITHUB_SHA" | gzip > image.tar.gz
+        run: |
+          test "$(docker image inspect --format '{{.Id}}' "$IMAGE:sha-$GITHUB_SHA")" = "${{ steps.smoke.outputs.candidate }}"
+          config=$(bash scripts/image_config_id.sh "${{ steps.smoke.outputs.candidate }}")
+          docker save "$IMAGE:sha-$GITHUB_SHA" | gzip > image.tar.gz
+          echo "candidate=$config" >> "$GITHUB_OUTPUT"
       - if: github.event_name == 'push'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -168,7 +187,7 @@ jobs:
   publish:
     name: Publish SHA image
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
-    needs: required
+    needs: [required, image]
     runs-on: ubuntu-24.04
     concurrency:
       group: ritmica-image-sha-${{ github.sha }}
@@ -186,6 +205,7 @@ jobs:
       - name: Push the tested image
         id: publish
         env:
+          CANDIDATE: ${{ needs.image.outputs.candidate }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/registry_image.sh publish
 

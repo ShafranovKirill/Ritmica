@@ -15,11 +15,24 @@ inspect_image() {
   fi
 }
 
+verify_candidate() {
+  local actual revision
+  revision=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$1")
+  actual=$(bash scripts/image_config_id.sh "$1")
+  actual="$actual $revision"
+  if [[ "$actual" != "$CANDIDATE $GITHUB_SHA" ]]; then
+    echo "Candidate mismatch for $1: expected $CANDIDATE $GITHUB_SHA, got $actual" >&2
+    exit 1
+  fi
+}
+
 publish() {
   local tag="$IMAGE:sha-$GITHUB_SHA" descriptor published_digest revision
+  [[ "$CANDIDATE" =~ ^sha256:[0-9a-f]{64}$ ]]
+  docker load -i image.tar.gz
+  verify_candidate "$tag"
   descriptor="$(inspect_image "$tag")"
   if [[ -z "$descriptor" ]]; then
-    docker load -i image.tar.gz
     docker push "$tag"
     descriptor="$(inspect_image "$tag")"
   fi
@@ -27,6 +40,10 @@ publish() {
   published_digest="$(sed -n '1p' <<< "$descriptor")"
   revision="$(sed -n '2p' <<< "$descriptor")"
   [[ "$published_digest" =~ ^sha256:[0-9a-f]{64}$ && "$revision" == "$GITHUB_SHA" ]]
+
+  # Resolve the immutable manifest, including when a previous run owns the tag.
+  docker pull "$IMAGE@$published_digest"
+  verify_candidate "$IMAGE@$published_digest"
 
   printf 'digest=%s\n' "$published_digest" >> "$GITHUB_OUTPUT"
   printf 'Source SHA %s\n\nImage %s@%s\n' "$GITHUB_SHA" "$IMAGE" "$published_digest" >> "$GITHUB_STEP_SUMMARY"
