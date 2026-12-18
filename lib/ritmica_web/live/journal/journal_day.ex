@@ -190,7 +190,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
 
       {:ok, forms} =
         if windows_mode,
-          do: Ritmica.Scheduling.window_forms(actor, org.id, branch.id),
+          do: Ritmica.Publication.Journal.window_forms(actor, org.id, branch.id),
           else: {:ok, []}
 
       manual =
@@ -276,7 +276,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
 
     with true <- not is_nil(service) or not is_nil(form),
          {:ok, slots} <-
-           Ritmica.Scheduling.window_slots(
+           Ritmica.Publication.Journal.window_slots(
              actor,
              org.id,
              branch.id,

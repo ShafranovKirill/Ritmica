@@ -502,17 +502,6 @@ Ritmica.Scheduling.SeriesCommands Ritmica.Identity.Membership ref 7 schema
 Ritmica.Scheduling.SeriesCommands Ritmica.Notes.Note __schema__/1 11 schema
 Ritmica.Scheduling.SeriesCommands Ritmica.Notes.Note ref 11 schema
 Ritmica.Scheduling.Visit Ritmica.Customers.Customer ref 11 schema
-Ritmica.Scheduling.Windows Ritmica.Publication.ConditionalPaths individual?/1 5 internal
-Ritmica.Scheduling.Windows Ritmica.Publication.ConditionalPaths ref 5 type-or-module
-Ritmica.Scheduling.Windows Ritmica.Publication.IndividualScenario allows?/2 5 internal
-Ritmica.Scheduling.Windows Ritmica.Publication.IndividualScenario ref 5 type-or-module
-Ritmica.Scheduling.Windows Ritmica.Publication.Page __schema__/1 5 schema
-Ritmica.Scheduling.Windows Ritmica.Publication.Page ref 5 schema
-Ritmica.Scheduling.Windows Ritmica.Publication.PublishedForm active/2 5 internal
-Ritmica.Scheduling.Windows Ritmica.Publication.PublishedForm branch?/2 5 internal
-Ritmica.Scheduling.Windows Ritmica.Publication.PublishedForm catalog/2 5 internal
-Ritmica.Scheduling.Windows Ritmica.Publication.PublishedForm ref 5 type-or-module
-Ritmica.Scheduling.Windows Ritmica.Publication.Version ref 5 schema
 Ritmica.Scheduling.WorkSchedule Ritmica.Customers.Phone normalize/1 11 internal
 Ritmica.Scheduling.WorkSchedule Ritmica.Customers.Phone ref 11 type-or-module
 Ritmica.Scheduling.WorkSchedule Ritmica.Identity.Membership ref 7 schema

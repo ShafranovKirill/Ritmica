@@ -66,6 +66,11 @@ defmodule BoundaryPolicy do
       source == "Publication" and target == "Visits" and b != "Ritmica.Scheduling.PublicSessions" ->
         false
 
+      b == "Ritmica.Scheduling.PublicSessions" and
+        op in ~w(explain_window/7 window_forms/4 window_slots/7) and
+          a != "Ritmica.Publication.Journal" ->
+        false
+
       b == "Ritmica.Scheduling.PublicSessions" and source not in ~w(Visits Publication) ->
         false
 

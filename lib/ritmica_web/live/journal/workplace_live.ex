@@ -249,7 +249,7 @@ defmodule RitmicaWeb.WorkplaceLive do
              NaiveDateTime.from_iso8601(if(byte_size(raw) == 16, do: raw <> ":00", else: raw)),
            {:ok, start} <- DateTime.from_naive(wall, a.branch.time_zone),
            {:ok, reason} <-
-             Ritmica.Scheduling.explain_window(
+             Ritmica.Publication.Journal.explain_window(
                a.actor,
                a.organization.id,
                a.branch.id,

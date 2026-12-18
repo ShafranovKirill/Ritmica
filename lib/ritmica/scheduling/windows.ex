@@ -400,25 +400,13 @@ defmodule Ritmica.Scheduling.Windows do
     end)
   end
 
-  def public_forms(actor, org, branch_id) do
+  def public_forms(actor, org, branch_id, list_forms) do
     Access.run(actor, org, :journal, fn member ->
       with {:ok, branch} <- Scope.branch(member, org, branch_id) do
         forms =
           if (branch.schedule_mode == :pro or can_edit?(member)) and
                Scope.allow_public(org) == :ok do
-            Repo.all(
-              from(p in Ritmica.Publication.Page,
-                join: v in Ritmica.Publication.Version,
-                on: p.version_id == v.id and p.id == v.form_id,
-                where: p.organization_id == ^org and is_nil(p.archived_at),
-                order_by: p.id,
-                select: {p.name, p.id, v.content}
-              )
-            )
-            |> Enum.filter(fn {_, _, content} ->
-              Ritmica.Publication.PublishedForm.branch?(content, branch_id)
-            end)
-            |> Enum.map(fn {name, id, _} -> {name, id} end)
+            list_forms.()
           else
             []
           end
@@ -453,24 +441,9 @@ defmodule Ritmica.Scheduling.Windows do
     end)
   end
 
-  defp published_offers(org, branch, form, offers) do
-    alias Ritmica.Publication.PublishedForm
-
-    with :ok <- Scope.allow_public(org),
-         {:ok, _, version} <- PublishedForm.active(org, {:branch, {:id, form}, branch}),
-         true <- Ritmica.Publication.ConditionalPaths.individual?(version.content),
-         {:ok, catalog} <-
-           PublishedForm.catalog(
-             Ritmica.Organizations.Directory.company!(org),
-             version.content
-           ) do
-      pairs =
-        for o <- catalog.offerings,
-            o.branch.id == branch and
-              Ritmica.Publication.IndividualScenario.allows?(version.content, o),
-            into: MapSet.new(),
-            do: {o.service.id, o.performer.id}
-
+  defp published_offers(org, _branch, selection, offers) do
+    with :ok <- Scope.allow_public(org) do
+      pairs = selection.(Ritmica.Organizations.Directory.company!(org))
       Enum.filter(offers, &MapSet.member?(pairs, {&1.service_id, &1.performer_id}))
     else
       _ -> []

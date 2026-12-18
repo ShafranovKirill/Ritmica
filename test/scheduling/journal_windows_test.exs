@@ -4,6 +4,39 @@ defmodule Ritmica.JournalWindowsTest do
   alias Ritmica.{Bookings, Scheduling}
   alias Ritmica.Scheduling.Windows
 
+  test "journal uses the active form only in the authorized company" do
+    alias Ritmica.Publication.Journal
+    s = studio("journal-public-form")
+    other = studio("journal-foreign-form")
+    person = performer(s)
+    shift(s, person)
+    public!(s)
+    actor = s.owner.id
+    org = s.org.id
+    branch = s.branch.id
+    start = moment(s, ~T[10:00:00])
+    assert {:ok, []} = Journal.window_forms(actor, org, branch)
+    assert {:ok, _} = Ritmica.Publication.save_draft(actor, org, %{"branch_ids" => [branch]})
+    assert {:ok, _} = Ritmica.TestFixtures.publish_site(s.operator, s.owner, s.org)
+    assert {:ok, [{_, form}]} = Journal.window_forms(actor, org, branch)
+    assert {:error, _} = Journal.window_forms(other.owner.id, org, branch)
+    dates = Date.range(s.day, s.day)
+
+    assert {:ok, slots} =
+             Journal.window_slots(actor, org, branch, s.service.id, [person.id], dates, form)
+
+    assert Enum.any?(slots, &(&1.starts_at == start))
+
+    assert {:ok, []} =
+             Journal.window_slots(actor, org, branch, s.service.id, [person.id], dates, -1)
+
+    assert {:ok, :unpublished} =
+             Journal.explain_window(actor, org, branch, person.id, s.service.id, start, -1)
+
+    assert {:ok, :available} =
+             Journal.explain_window(actor, org, branch, person.id, s.service.id, start, form)
+  end
+
   for storage <- [:legacy, :studio] do
     @storage storage
     test "exact window picks one start, survives replay, and disappears on removal in #{storage}" do

@@ -241,16 +241,6 @@ defmodule Ritmica.Scheduling do
     to: Ritmica.Scheduling.Windows,
     as: :following
 
-  defdelegate window_forms(actor, org, branch), to: Ritmica.Scheduling.Windows, as: :public_forms
-
-  defdelegate window_slots(actor, org, branch, service, people, dates, form),
-    to: Ritmica.Scheduling.Windows,
-    as: :slots
-
-  defdelegate explain_window(actor, org, branch, person, service, start, form),
-    to: Ritmica.Scheduling.Windows,
-    as: :explain
-
   defdelegate window_offers(actor, org, branch, person),
     to: Ritmica.Scheduling.Windows,
     as: :offers

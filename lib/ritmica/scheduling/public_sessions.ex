@@ -4,6 +4,18 @@ defmodule Ritmica.Scheduling.PublicSessions do
   alias Ritmica.{OrganizationStorage, Repo}
   alias Ritmica.Scheduling.{Calendar, Session}
 
+  defdelegate window_forms(actor, org, branch, list_forms),
+    to: Ritmica.Scheduling.Windows,
+    as: :public_forms
+
+  defdelegate window_slots(actor, org, branch, service, people, dates, form),
+    to: Ritmica.Scheduling.Windows,
+    as: :slots
+
+  defdelegate explain_window(actor, org, branch, person, service, start, form),
+    to: Ritmica.Scheduling.Windows,
+    as: :explain
+
   def selected_session(org, %{"session_id" => id}) do
     Repo.one(
       from(s in Session,
