@@ -1141,7 +1141,11 @@ defmodule Ritmica.WorkplaceAccessTest do
 
     assert {:ok, registry, _} = live(conn, "/operator?q=#{URI.encode_www_form("СТУДИЯ НА НЕВЕ")}")
     assert has_element?(registry, "#operator-organizations td", "Студия на Неве")
-    assert has_element?(registry, "#operator-organizations a", "Открыть")
+
+    assert has_element?(
+             registry,
+             "#operator-organizations a[aria-label='Настройки организации «Студия на Неве»']"
+           )
 
     assert {:ok, %{position: "Управляющая"}} =
              Ritmica.Organizations.get_onboarding_card(operator.id, org)

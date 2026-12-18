@@ -532,6 +532,15 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
 #operator-screen #operator-branches .table-entity-link {
   font-weight: 600;
 }
+#operator-organizations { --columns: 2; }
+#operator-organizations .operator-organization-mode { font-weight: 400; }
+#operator-organizations .organization-actions { width: 10rem; }
+#operator-organizations .organization-actions .admin-actions {
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: .45rem;
+}
 .operator-module-settings .admin-row { padding-block: .9rem; }
 .operator-module-toggle {
   width: 100%;
@@ -543,4 +552,10 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
   #operator-screen .admin-page-heading:has(.operator-organization-picker) .work-page-title { flex-basis: 100%; }
   #operator-screen .operator-organization-picker { max-width: none; }
   #operator-screen .operator-organization-picker .work-filter-select-trigger { min-height: 2.8rem; }
+}
+
+#connect-owner .operator-connect-short { display: none; }
+@media (max-width: 500px) {
+  #connect-owner .operator-connect-full { display: none; }
+  #connect-owner .operator-connect-short { display: inline; }
 }

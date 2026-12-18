@@ -17,7 +17,10 @@
           <.link id="new-party" patch={counterparties_path(@params, %{"new" => "1"})} aria-haspopup="dialog" class="work-button work-primary">{gettext("Создать контрагента")}</.link>
         </:action>
         <:action :if={@live_action == :organizations}>
-          <.link id="connect-owner" patch="/operator?owner_setup=1" aria-haspopup="dialog" class="work-button work-primary">{gettext("Подключить организацию")}</.link>
+          <.link id="connect-owner" patch="/operator?owner_setup=1" aria-haspopup="dialog" aria-label={gettext("Подключить организацию")} class="work-button work-primary">
+            <span class="operator-connect-full" aria-hidden="true">{gettext("Подключить организацию")}</span>
+            <span class="operator-connect-short" aria-hidden="true">{gettext("Подключить")}</span>
+          </.link>
         </:action>
         <:title_content :if={@live_action == :organization}>
           <RitmicaWeb.DataTable.action id="operator-organizations-back" navigate={registry_link("/operator", @params)}
@@ -184,23 +187,29 @@
           <SaladUI.Table.table_header>
             <SaladUI.Table.table_row>
               <SaladUI.Table.table_head>{gettext("Название")}</SaladUI.Table.table_head>
-              <SaladUI.Table.table_head>{gettext("Вид")}</SaladUI.Table.table_head>
-              <SaladUI.Table.table_head>{gettext("Действия")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head class="organization-actions">
+                <span class="work-sr-only">{gettext("Управление")}</span>
+              </SaladUI.Table.table_head>
             </SaladUI.Table.table_row>
           </SaladUI.Table.table_header>
           <SaladUI.Table.table_body>
             <SaladUI.Table.table_row :for={org <- @data.orgs} id={"org-#{org.id}"}>
               <SaladUI.Table.table_cell data-label={gettext("Название")}>
-                <.link navigate={with_query("/operator/organizations/#{org.id}", registry_context(@params))} class="table-entity-link">{org.name}</.link>
+                <div class="category-summary">
+                  <.link navigate={with_query("/operator/organizations/#{org.id}", registry_context(@params))} class="table-entity-link">{org.name}</.link>
+                  <span class="work-hint operator-organization-mode">{RitmicaWeb.OperatorBusinessProfile.mode_label(org.mode)}</span>
+                </div>
               </SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell data-label={gettext("Вид")}>{RitmicaWeb.OperatorBusinessProfile.mode_label(org.mode)}</SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell data-label={gettext("Действия")}>
+              <SaladUI.Table.table_cell class="organization-actions">
                 <div class="admin-actions">
-                  <.link navigate={with_query("/operator/organizations/#{org.id}", registry_context(@params))} class="work-button work-outline">{gettext("Открыть")}</.link>
                   <form action={"/operator/organizations/#{org.id}/enter"} method="post">
                     <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
                     <SaladUI.Button.button type="submit" class="work-button work-primary">{gettext("Войти")}</SaladUI.Button.button>
                   </form>
+                  <RitmicaWeb.DataTable.action id={"settings-organization-#{org.id}"} icon="settings"
+                    navigate={with_query("/operator/organizations/#{org.id}", registry_context(@params))}
+                    label={gettext("Настройки организации «%{name}»", name: org.name)}
+                    aria-label={gettext("Настройки организации «%{name}»", name: org.name)} />
                 </div>
               </SaladUI.Table.table_cell>
             </SaladUI.Table.table_row>

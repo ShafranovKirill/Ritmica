@@ -141,8 +141,23 @@ defmodule Ritmica.OperatorBusinessProfileTest do
       {:ok, overview, _} = live(conn, "/operator/organizations/#{org}")
       {:ok, registry, _} = live(conn, "/operator")
       label = if @mode == "master", do: "Мастер", else: "Организация"
-      assert has_element?(registry, "#org-#{org} td", label)
-      assert has_element?(registry, "#org-#{org} a", "Открыть")
+      assert has_element?(overview, "#organization-profile .work-hint", label)
+      assert has_element?(registry, "#org-#{org} a.table-entity-link", "Студия")
+
+      assert has_element?(
+               registry,
+               "#org-#{org} td:first-child .operator-organization-mode",
+               label
+             )
+
+      assert has_element?(
+               registry,
+               "#settings-organization-#{org}[aria-label='Настройки организации «Студия»'][title='Настройки организации «Студия»']"
+             )
+
+      refute has_element?(registry, "#org-#{org} td:nth-child(3)")
+      refute has_element?(registry, "#operator-organizations th", "Вид")
+      refute has_element?(registry, "#operator-organizations th", "Действия")
       assert has_element?(registry, "#org-#{org} button", "Войти")
 
       assert has_element?(
