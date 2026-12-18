@@ -76,7 +76,7 @@ defmodule Ritmica.Organizations.Onboarding do
       with {:ok, draft} <- lock_draft(actor, id),
            :ok <- editable(draft, revision),
            true <- step <= draft.step + 1 and valid_input?(attrs),
-           data = Ritmica.Customers.Phone.normalize_draft(Map.merge(draft.data, attrs)),
+           data = Ritmica.Phone.normalize_draft(Map.merge(draft.data, attrs)),
            :ok <- validate_steps(data, step - 1) do
         Repo.update(
           change(draft, data: data, step: step, revision: revision + 1, actor_id: actor),
@@ -100,7 +100,7 @@ defmodule Ritmica.Organizations.Onboarding do
       with {:ok, draft} <- lock_draft(actor, id),
            :ok <- editable(draft, revision),
            true <- min(draft.step, 3) == step and valid_input?(attrs),
-           data = Ritmica.Customers.Phone.normalize_draft(Map.merge(draft.data, attrs)),
+           data = Ritmica.Phone.normalize_draft(Map.merge(draft.data, attrs)),
            :ok <- validate_wizard(data, step, direction) do
         target = %{stay: step, back: max(1, step - 1), next: min(3, step + 1)}[direction]
         data = if target == 3, do: suggest_address(data), else: data
@@ -158,7 +158,7 @@ defmodule Ritmica.Organizations.Onboarding do
           replay_finish(draft, revision, key, attrs, password)
         else
           with :ok <- editable(draft, revision),
-               data = Ritmica.Customers.Phone.normalize_draft(Map.merge(draft.data, attrs)),
+               data = Ritmica.Phone.normalize_draft(Map.merge(draft.data, attrs)),
                data = suggest_address(data),
                :ok <- validate_steps(data, 3),
                {:ok, data, hash} <- creation_details(data, password, draft.mode) do
@@ -184,7 +184,7 @@ defmodule Ritmica.Organizations.Onboarding do
            else: {:error, :idempotency_conflict}
 
       hash when revision == draft.revision - 1 ->
-        data = Ritmica.Customers.Phone.normalize_draft(Map.merge(draft.data, attrs))
+        data = Ritmica.Phone.normalize_draft(Map.merge(draft.data, attrs))
 
         case creation_details(data, password, draft.mode) do
           {:ok, _, ^hash} -> {:ok, result(draft)}

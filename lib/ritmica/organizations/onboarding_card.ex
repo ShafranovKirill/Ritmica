@@ -28,7 +28,7 @@ defmodule Ritmica.Organizations.OnboardingCard do
     ])
     |> validate_required(:contact_name)
     |> validate_length(:contact_name, max: 160)
-    |> Ritmica.Customers.Phone.normalize_change()
+    |> Ritmica.Phone.normalize_change()
     |> validate_length(:email, max: 255)
     |> validate_format(:email, ~r/^[^\s@]+@[^\s@]+$/)
     |> validate_length(:internal_note, max: 5_000)

@@ -4,9 +4,22 @@ defmodule Ritmica.Customers do
   import Ecto.Query
 
   alias Ritmica.{Access, Audit, Blocks, OrganizationStorage, Repo}
-  alias Ritmica.Customers.{Consent, Customer, Phone}
+  alias Ritmica.Customers.{Consent, Customer}
+  alias Ritmica.Phone
   alias Ritmica.Identity.{Account, Membership}
   alias Ritmica.Organizations.Branch
+
+  def contact_changeset(attrs) do
+    Customer.changeset(%Customer{}, attrs, [:name, :phone, :contact_email])
+    |> validate_required([:phone])
+  end
+
+  def phone_criterion(query) do
+    case Phone.normalize(query) do
+      {:ok, phone} -> {:phone, phone}
+      _ -> {:phone_prefix, String.slice(query, 0, 64)}
+    end
+  end
 
   def create_guest(org, branch, attrs) do
     %Customer{organization_id: org, branch_id: branch}

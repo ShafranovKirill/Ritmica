@@ -361,7 +361,7 @@ defmodule Ritmica.Workplace do
     if String.contains?(value, "@") do
       EmailChallenges.normalize(value)
     else
-      case Ritmica.Customers.Phone.normalize(value) do
+      case Ritmica.Phone.normalize(value) do
         {:ok, number} -> {:ok, number}
         {:error, _} -> {:error, :invalid_email}
       end

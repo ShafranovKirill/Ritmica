@@ -1,7 +1,7 @@
 defmodule Ritmica.Customers.Customer do
   use Ecto.Schema
   import Ecto.Changeset
-  alias Ritmica.Customers.Phone
+  alias Ritmica.Phone
 
   schema "customers" do
     field(:organization_id, :id)

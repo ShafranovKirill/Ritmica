@@ -4,7 +4,6 @@ defmodule RitmicaWeb.CustomerPicker do
   use Gettext, backend: Ritmica.Gettext
 
   alias Ritmica.Customers
-  alias Ritmica.Customers.{Customer, Phone}
   alias RitmicaWeb.{AdminFields, JournalComponents}
 
   @fields ~w(first_name last_name phone email)
@@ -159,6 +158,10 @@ defmodule RitmicaWeb.CustomerPicker do
   def normalize(_), do: normalize(%{})
 
   def customer_attrs(values) do
+    with {:ok, attrs, _} <- customer_with_signature(values), do: {:ok, attrs}
+  end
+
+  def customer_with_signature(values) do
     values = Map.new(normalize(values), fn {field, value} -> {field, String.trim(value)} end)
 
     name =
@@ -166,14 +169,12 @@ defmodule RitmicaWeb.CustomerPicker do
 
     attrs = %{"name" => name, "phone" => values["phone"], "contact_email" => values["email"]}
 
-    changeset =
-      Customer.changeset(%Customer{}, attrs, [:name, :phone, :contact_email])
-      |> Ecto.Changeset.validate_required([:phone])
+    changeset = Customers.contact_changeset(attrs)
 
     errors = customer_errors(changeset)
 
     if changeset.valid? && values["first_name"] != "",
-      do: {:ok, attrs},
+      do: {:ok, attrs, {String.downcase(name), Ecto.Changeset.get_field(changeset, :phone)}},
       else:
         {:error,
          if(values["first_name"] == "",
@@ -215,10 +216,7 @@ defmodule RitmicaWeb.CustomerPicker do
   defp criteria(query) do
     cond do
       phone_query?(query) ->
-        case Phone.normalize(query) do
-          {:ok, phone} -> {:phone, phone}
-          _ -> {:phone_prefix, String.slice(query, 0, 64)}
-        end
+        Customers.phone_criterion(query)
 
       String.contains?(query, "@") ->
         {:email, query}

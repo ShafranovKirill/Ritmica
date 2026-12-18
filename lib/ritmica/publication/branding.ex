@@ -30,7 +30,7 @@ defmodule Ritmica.Publication.Branding do
   end
 
   def phone_href(value) do
-    case Ritmica.Customers.Phone.normalize(value) do
+    case Ritmica.Phone.normalize(value) do
       {:ok, number} -> "tel:" <> number
       {:error, _} -> nil
     end

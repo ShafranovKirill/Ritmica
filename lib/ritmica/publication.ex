@@ -295,7 +295,7 @@ defmodule Ritmica.Publication do
     with :ok <- online(organization),
          :ok <- expected(page, revision),
          {:ok, content} <- Draft.validate(content),
-         content = Map.update!(content, "theme", &Ritmica.Customers.Phone.normalize_draft/1),
+         content = Map.update!(content, "theme", &Ritmica.Phone.normalize_draft/1),
          :ok <- validate_branches(org, content),
          :ok <-
            Ritmica.Publication.Branding.validate(

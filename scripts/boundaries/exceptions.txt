@@ -95,8 +95,6 @@ Ritmica.Certificates Ritmica.Organizations.Branch __schema__/1 8 schema
 Ritmica.Certificates Ritmica.Organizations.Branch ref 8 schema
 Ritmica.Certificates Ritmica.Organizations.OwnerSetup managed?/1 8 schema
 Ritmica.Certificates Ritmica.Organizations.OwnerSetup ref 8 schema
-Ritmica.ClientLogin.Attempts Ritmica.Customers.Phone normalize/1 11 internal
-Ritmica.ClientLogin.Attempts Ritmica.Customers.Phone ref 11 type-or-module
 Ritmica.ClientLogin.Attempts Ritmica.Organizations.Organization ref 8 schema
 Ritmica.ClientLogin.Attempts Ritmica.Publication base_url/0 5 reverse
 Ritmica.ClientLogin.Attempts Ritmica.Publication ref 5 reverse
@@ -255,13 +253,7 @@ Ritmica.Organizations Ritmica.Identity.Membership ref 7 schema
 Ritmica.Organizations Ritmica.Payments.Attempt ref 9 schema
 Ritmica.Organizations Ritmica.Payments.Receipt ref 9 schema
 Ritmica.Organizations Ritmica.Payments.Refund ref 9 schema
-Ritmica.Organizations.Branch Ritmica.Customers.Phone normalize_change/1 11 internal
-Ritmica.Organizations.Branch Ritmica.Customers.Phone ref 11 type-or-module
 Ritmica.Organizations.Directory Ritmica.Identity.Membership ref 7 schema
-Ritmica.Organizations.Onboarding Ritmica.Customers.Phone normalize_draft/1 11 internal
-Ritmica.Organizations.Onboarding Ritmica.Customers.Phone ref 11 type-or-module
-Ritmica.Organizations.OnboardingCard Ritmica.Customers.Phone normalize_change/1 11 internal
-Ritmica.Organizations.OnboardingCard Ritmica.Customers.Phone ref 11 type-or-module
 Ritmica.Organizations.OwnerSetup Ritmica.Counterparties __schema__/1 11 reverse
 Ritmica.Organizations.OwnerSetup Ritmica.Counterparties assign_owner/3 11 reverse
 Ritmica.Organizations.OwnerSetup Ritmica.Counterparties ref 11 reverse
@@ -358,8 +350,6 @@ Ritmica.PublicBooking Ritmica.Scheduling.Journal ref 9 type-or-module
 Ritmica.PublicBooking Ritmica.Scheduling.Series ref 9 schema
 Ritmica.PublicBooking Ritmica.Scheduling.Session __schema__/1 9 schema
 Ritmica.PublicBooking Ritmica.Scheduling.Session ref 9 schema
-Ritmica.Publication Ritmica.Customers.Phone normalize_draft/1 11 internal
-Ritmica.Publication Ritmica.Customers.Phone ref 11 type-or-module
 Ritmica.Publication Ritmica.Organizations.Branch __schema__/1 8 schema
 Ritmica.Publication Ritmica.Organizations.Branch ref 8 schema
 Ritmica.Publication Ritmica.Organizations.Organization ref 8 schema
@@ -368,8 +358,6 @@ Ritmica.Publication.BookingReceipt Ritmica.Catalog.Service ref 8 schema
 Ritmica.Publication.BookingReceipt Ritmica.Organizations.Branch ref 8 schema
 Ritmica.Publication.BookingReceipt Ritmica.Scheduling.Booking __schema__/1 9 schema
 Ritmica.Publication.BookingReceipt Ritmica.Scheduling.Booking ref 9 schema
-Ritmica.Publication.Branding Ritmica.Customers.Phone normalize/1 11 internal
-Ritmica.Publication.Branding Ritmica.Customers.Phone ref 11 type-or-module
 Ritmica.Publication.Funnel Ritmica.Scheduling.Booking ref 9 schema
 Ritmica.Publication.Funnel Ritmica.Scheduling.Event ref 9 schema
 Ritmica.Publication.Media Ritmica.OrganizationCleanup ref 11 type-or-module
@@ -485,8 +473,6 @@ Ritmica.Scheduling.SeriesCommands Ritmica.Identity.Membership ref 7 schema
 Ritmica.Scheduling.SeriesCommands Ritmica.Notes.Note __schema__/1 11 schema
 Ritmica.Scheduling.SeriesCommands Ritmica.Notes.Note ref 11 schema
 Ritmica.Scheduling.Visit Ritmica.Customers.Customer ref 11 schema
-Ritmica.Scheduling.WorkSchedule Ritmica.Customers.Phone normalize/1 11 internal
-Ritmica.Scheduling.WorkSchedule Ritmica.Customers.Phone ref 11 type-or-module
 Ritmica.Scheduling.WorkSchedule Ritmica.Identity.Membership ref 7 schema
 Ritmica.Scheduling.WorkSchedule Ritmica.Workplace.Credential ref 7 schema
 Ritmica.ShiftCancellations.Preview Ritmica.Identity.Membership ref 7 schema
@@ -506,8 +492,6 @@ Ritmica.StaffDocument Ritmica.Mail.Crypto configured?/0 9 internal
 Ritmica.StaffDocument Ritmica.Mail.Crypto open/2 9 internal
 Ritmica.StaffDocument Ritmica.Mail.Crypto ref 9 type-or-module
 Ritmica.StaffDocument Ritmica.Mail.Crypto seal/2 9 internal
-Ritmica.StaffPersonnel Ritmica.Customers.Phone normalize_change/1 11 internal
-Ritmica.StaffPersonnel Ritmica.Customers.Phone ref 11 type-or-module
 Ritmica.StaffPersonnel Ritmica.Identity.Membership ref 7 schema
 Ritmica.StaffPersonnel Ritmica.Mail.Crypto configured?/0 9 internal
 Ritmica.StaffPersonnel Ritmica.Mail.Crypto ref 9 type-or-module
@@ -533,8 +517,6 @@ Ritmica.Waitlist Ritmica.Publication current/1 5 reverse
 Ritmica.Waitlist Ritmica.Publication permanent_url/1 5 reverse
 Ritmica.Waitlist Ritmica.Publication ref 5 reverse
 Ritmica.Workplace Ritmica.Channels.SMSAero ref 9 type-or-module
-Ritmica.Workplace Ritmica.Customers.Phone normalize/1 11 internal
-Ritmica.Workplace Ritmica.Customers.Phone ref 11 type-or-module
 Ritmica.Workplace Ritmica.Mail.Crypto configured?/0 9 internal
 Ritmica.Workplace Ritmica.Mail.Crypto digest/2 9 internal
 Ritmica.Workplace Ritmica.Mail.Crypto ref 9 type-or-module
@@ -543,10 +525,6 @@ Ritmica.Workplace Ritmica.Organizations ref 8 reverse
 Ritmica.Workplace Ritmica.Organizations.Organization ref 8 schema
 RitmicaWeb.AnalyticsComponents Ritmica.Reports.Analytics local_time/2 11 internal
 RitmicaWeb.AnalyticsComponents Ritmica.Reports.Analytics ref 11 type-or-module
-RitmicaWeb.CustomerPicker Ritmica.Customers.Customer changeset/3 11 schema
-RitmicaWeb.CustomerPicker Ritmica.Customers.Customer ref 11 schema
-RitmicaWeb.CustomerPicker Ritmica.Customers.Phone normalize/1 11 internal
-RitmicaWeb.CustomerPicker Ritmica.Customers.Phone ref 11 type-or-module
 RitmicaWeb.DashboardLayoutEditor Ritmica.Reports.BranchOverviewLayout default/0 11 schema
 RitmicaWeb.DashboardLayoutEditor Ritmica.Reports.BranchOverviewLayout ref 11 schema
 RitmicaWeb.DashboardLayoutEditor Ritmica.Reports.DashboardLayout catalog/1 11 schema
@@ -560,8 +538,6 @@ RitmicaWeb.FinanceLive Ritmica.Catalog.Service ref 8 schema
 RitmicaWeb.FormController Ritmica.Publication.PublishedForm catalog_detail/4 5 internal
 RitmicaWeb.FormController Ritmica.Publication.PublishedForm compact_catalog/1 5 internal
 RitmicaWeb.FormController Ritmica.Publication.PublishedForm ref 5 type-or-module
-RitmicaWeb.GroupsLive.ScheduleEditor Ritmica.Customers.Phone normalize/1 11 internal
-RitmicaWeb.GroupsLive.ScheduleEditor Ritmica.Customers.Phone ref 11 type-or-module
 RitmicaWeb.HealthController Ritmica readiness/0 11 internal
 RitmicaWeb.HealthController Ritmica ref 11 type-or-module
 RitmicaWeb.JournalEditor Ritmica.Spaces.Availability compatible/2 8 internal

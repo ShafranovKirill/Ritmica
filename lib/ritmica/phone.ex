@@ -1,4 +1,4 @@
-defmodule Ritmica.Customers.Phone do
+defmodule Ritmica.Phone do
   @moduledoc false
   import Ecto.Changeset
 

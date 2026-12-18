@@ -10,7 +10,6 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
   import RitmicaWeb.GroupsLive.Workspace, only: [creation: 4, error_text: 2, trainers: 2]
 
   alias Ritmica.{Customers, Organizations, Permissions, Workplace}
-  alias Ritmica.Customers.Phone
   alias RitmicaWeb.{CustomerPicker, GroupsLive}
   alias Ritmica.Organizations.BranchTime, as: Calendar
 
@@ -490,10 +489,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
   end
 
   defp new_customer_attrs(a) do
-    with {:ok, attrs} <- CustomerPicker.customer_attrs(a.new_customer),
-         {:ok, phone} <- Phone.normalize(attrs["phone"]) do
-      signature = {String.downcase(attrs["name"]), phone}
-
+    with {:ok, attrs, signature} <- CustomerPicker.customer_with_signature(a.new_customer) do
       if Enum.any?(a.new_customers, &(&1.signature == signature)),
         do: {:error, {:customer_fields, %{phone: gettext("Этот клиент уже в списке.")}}},
         else: {:ok, attrs, signature}

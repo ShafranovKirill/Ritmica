@@ -6,7 +6,7 @@ defmodule Ritmica.ClientLogin.Attempts do
   alias Ritmica.{Access, Audit, Identity, OrganizationStorage, Publication, Repo}
   alias Ritmica.Tokens
   alias Ritmica.ClientLogin.{Attempt, AttemptRoute, Credential, Flow, ProviderGateway}
-  alias Ritmica.Customers.Phone
+  alias Ritmica.Phone
   alias Ritmica.Identity.Account
   alias Ritmica.Organizations.Organization
 

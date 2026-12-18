@@ -47,6 +47,7 @@ Core Ritmica.OrganizationJobs - args/3,result/1,transaction/2
 Core Ritmica.OrganizationStorage - for_organization/2,legacy_routes?/0,lock_context/1,lock_route/2,prefix/1,run/2,scope/2,shared_prefix/0,studio?/1,studio_prefix/1
 Core Ritmica.OrganizationStorage.Context - -
 Core Ritmica.OrganizationVersions - files/1,history!/1
+Core Ritmica.Phone - normalize/1,normalize_change/1,normalize_draft/1
 Core Ritmica.PublicURL - base_url/0
 Core Ritmica.Repo - __adapter__/0,aggregate/2,aggregate/3,aggregate/4,all/1,all/2,all_by/2,all_by/3,check_revision/2,checked_out?/0,checkout/1,checkout/2,child_spec/1,config/0,default_options/1,delete!/1,delete!/2,delete/1,delete/2,delete_all/1,delete_all/2,disconnect_all/1,disconnect_all/2,exists?/1,exists?/2,explain/2,explain/3,get!/2,get!/3,get/2,get/3,get_by!/2,get_by!/3,get_by/2,get_by/3,get_dynamic_repo/0,in_transaction?/0,insert!/1,insert!/2,insert/1,insert/2,insert_all/2,insert_all/3,insert_or_update!/1,insert_or_update!/2,insert_or_update/1,insert_or_update/2,load/2,one!/1,one!/2,one/1,one/2,organization_id/0,organization_prefix/0,preload/2,preload/3,prepare_query/3,prepare_transaction/2,put_dynamic_repo/1,query!/1,query!/2,query!/3,query/1,query/2,query/3,query_many!/1,query_many!/2,query_many!/3,query_many/1,query_many/2,query_many/3,reload!/1,reload!/2,reload/1,reload/2,revision/1,rollback/1,start_link/0,start_link/1,stop/0,stop/1,stream/1,stream/2,studio_id/0,to_sql/2,to_sql/3,transact/1,transact/2,transaction/1,transaction/2,update!/1,update!/2,update/1,update/2,update_all/2,update_all/3,with_organization/2
 Core Ritmica.ReportMetrics - ratio/2,validate_period/2
@@ -59,10 +60,9 @@ Customers Inspect.Ritmica.Counterparties - -
 Customers Inspect.Ritmica.Customers.Customer - -
 Customers Inspect.Ritmica.Notes.Note - -
 Customers Ritmica.Counterparties counterparties assign_owner/3,create/2,directory/1,directory_page/2,directory_page/3,lookup/2,organization_options/1,requisites_complete?/1,revoke/3,update/3,profile_values/1
-Customers Ritmica.Customers - candidates/4,clear_category/2,consent_granted?/2,consent_page/4,create/4,create/5,create_for_entry/5,create_guest/3,create_own/4,customer_filter/3,customer_page/5,customer_page/6,get/3,get_own/3,list_consents/3,local_link/2,lock_contact/2,lock_contact/3,lock_marketing_contact/2,marketing_contacts/1,person_ids/2,record_consent/4,record_contact_consent/4,same_person?/3,scoped_customer/2,scoped_customer/3,scoped_customers/1,search/4,search/5,search/6,search/7,search_phone/3,service_consent?/3,store_public_consents/2,update/4,update/6,upsert_public_contact/4,visible_customer/2,with_entry_customer/6,with_marketing_consent/1,with_selection/5
+Customers Ritmica.Customers - candidates/4,clear_category/2,consent_granted?/2,consent_page/4,contact_changeset/1,create/4,create/5,create_for_entry/5,create_guest/3,create_own/4,customer_filter/3,customer_page/5,customer_page/6,get/3,get_own/3,list_consents/3,local_link/2,lock_contact/2,lock_contact/3,lock_marketing_contact/2,marketing_contacts/1,person_ids/2,phone_criterion/1,record_consent/4,record_contact_consent/4,same_person?/3,scoped_customer/2,scoped_customer/3,scoped_customers/1,search/4,search/5,search/6,search/7,search_phone/3,service_consent?/3,store_public_consents/2,update/4,update/6,upsert_public_contact/4,visible_customer/2,with_entry_customer/6,with_marketing_consent/1,with_selection/5
 Customers Ritmica.Customers.Consent customer_consents -
 Customers Ritmica.Customers.Customer customers -
-Customers Ritmica.Customers.Phone - -
 Customers Ritmica.HistoryAuthors - names/2
 Customers Ritmica.Notes - booking_notes/3,change/6,create/4,create_booking_note/5,create_customer_note/5,create_once/5,create_session_note/5,customer_notes/3,list/3,page/4,session_notes/3,target_fields/0
 Customers Ritmica.Notes.Note notes -

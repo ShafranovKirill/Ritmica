@@ -52,7 +52,7 @@ defmodule Ritmica.Organizations.Branch do
       :description,
       :opening_hours | fields
     ])
-    |> Ritmica.Customers.Phone.normalize_change()
+    |> Ritmica.Phone.normalize_change()
     |> Ritmica.Catalog.Gallery.prepare(:media)
     |> validate_length(:landmarks, max: 2000)
     |> validate_length(:directions, max: 4000)
