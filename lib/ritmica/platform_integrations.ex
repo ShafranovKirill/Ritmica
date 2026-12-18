@@ -2,7 +2,6 @@ defmodule Ritmica.PlatformIntegrations do
   use Ecto.Schema
   import Ecto.Query
   alias Ritmica.{Access, Audit, Repo}
-  alias Ritmica.Mail.Crypto
 
   @primary_key {:provider, :string, autogenerate: false}
   @schema_prefix "public"
@@ -51,10 +50,11 @@ defmodule Ritmica.PlatformIntegrations do
     Access.run_operator(actor, fn ->
       values = Map.take(params, credential_keys(provider))
 
-      with true <- Crypto.configured?(), :ok <- validate_credentials(values, provider) do
+      with true <- Ritmica.SecretDigest.configured?(),
+           :ok <- validate_credentials(values, provider) do
         lock_provider(provider)
         previous = Repo.get(__MODULE__, provider, log: false)
-        payload = Crypto.seal("platform:" <> provider, Jason.encode!(values))
+        payload = Ritmica.SealedPayload.seal("platform:" <> provider, Jason.encode!(values))
 
         row = %__MODULE__{
           provider: provider,
@@ -251,7 +251,7 @@ defmodule Ritmica.PlatformIntegrations do
   end
 
   defp decode_credentials(%__MODULE__{provider: provider, payload: payload}) do
-    with {:ok, json} <- Crypto.open("platform:" <> provider, payload),
+    with {:ok, json} <- Ritmica.SealedPayload.open("platform:" <> provider, payload),
          {:ok, values} when is_map(values) <- Jason.decode(json) do
       {:ok, values}
     else

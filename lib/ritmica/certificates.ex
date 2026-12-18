@@ -89,7 +89,7 @@ defmodule Ritmica.Certificates do
 
   defp notify_recipient(card) do
     if Ritmica.Organizations.OwnerSetup.managed?(card.organization_id) and
-         Ritmica.Mail.Crypto.configured?() do
+         Ritmica.SecretDigest.configured?() do
       case Ritmica.EmailContacts.for_booking(card) do
         %{address: address, version: version} ->
           subject = "Подарочный сертификат №#{card.id}"

@@ -26,7 +26,7 @@ defmodule Ritmica.Mail do
   import Ecto.Query
 
   alias Ritmica.{EmailChallenges, EmailIdentity, OrganizationJobs, Repo}
-  alias Ritmica.Mail.{Crypto, Postbox, SystemDelivery}
+  alias Ritmica.Mail.{Postbox, SystemDelivery}
 
   @max_attempts 4
   @claim_seconds 120
@@ -60,7 +60,7 @@ defmodule Ritmica.Mail do
   end
 
   def enqueue(purpose, operation_key, address, subject, text, html, opts \\ []) do
-    with true <- Crypto.configured?(),
+    with true <- Ritmica.SecretDigest.configured?(),
          {:ok, address, _} <- EmailChallenges.parse(address) do
       purpose = to_string(purpose)
       key = to_string(operation_key)
@@ -79,7 +79,7 @@ defmodule Ritmica.Mail do
                    system_key: key,
                    status: "pending",
                    due_at: now,
-                   email_payload: Crypto.seal(context, payload),
+                   email_payload: Ritmica.SealedPayload.seal(context, payload),
                    email_expires_at: expires_at,
                    email_guard: Keyword.get(opts, :guard),
                    email_recipient: mask(address),
@@ -194,7 +194,7 @@ defmodule Ritmica.Mail do
     with :gt <- DateTime.compare(delivery.email_expires_at, DateTime.utc_now()),
          true <- current?(delivery),
          {:ok, json} <-
-           Crypto.open(
+           Ritmica.SealedPayload.open(
              context(delivery.system_purpose, delivery.system_key),
              delivery.email_payload
            ),
@@ -358,13 +358,15 @@ defmodule Ritmica.Mail do
 
   defp signed_message_id(key) do
     signature =
-      Crypto.digest("email:message-id", key) |> binary_part(0, 16) |> Base.encode16(case: :lower)
+      Ritmica.SecretDigest.digest("email:message-id", key)
+      |> binary_part(0, 16)
+      |> Base.encode16(case: :lower)
 
     "<" <> key <> "." <> signature <> "@mail.ritmica.pro>"
   end
 
   def from_message_id(value) do
-    with true <- Crypto.configured?(),
+    with true <- Ritmica.SecretDigest.configured?(),
          [_, key] <-
            Regex.run(
              ~r/\A<((?:org-[0-9]{1,19}-)?[0-9]{1,19})\.[a-f0-9]{32}@mail\.ritmica\.pro>\z/,

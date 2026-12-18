@@ -2,7 +2,6 @@ defmodule Ritmica.Mail.Postbox do
   @moduledoc false
 
   alias Ritmica.{EmailChallenges, Mail}
-  alias Ritmica.Mail.Crypto
 
   @host ~c"postbox.cloud.yandex.net"
   @timeout 5_000
@@ -11,12 +10,12 @@ defmodule Ritmica.Mail.Postbox do
   def configuration do
     %{
       sender: @from,
-      configured: Crypto.configured?() and not is_nil(credentials())
+      configured: Ritmica.SecretDigest.configured?() and not is_nil(credentials())
     }
   end
 
   def deliver(%{address: address} = envelope) do
-    with true <- Crypto.configured?(),
+    with true <- Ritmica.SecretDigest.configured?(),
          {:ok, ^address, _} <- EmailChallenges.parse(address),
          {username, password} <- credentials() do
       connect(envelope, username, password)

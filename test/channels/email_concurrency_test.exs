@@ -8,7 +8,7 @@ defmodule Ritmica.EmailConcurrencyTest do
   alias Ritmica.Tokens
   alias Ritmica.ClientLogin.Flow
   alias Ritmica.EmailIdentity.EmailCredential
-  alias Ritmica.Mail.{Crypto, SystemDelivery}
+  alias Ritmica.Mail.SystemDelivery
 
   test "concurrent confirmations cannot attach one mailbox to two accounts" do
     suffix = Base.encode16(:crypto.strong_rand_bytes(5), case: :lower)
@@ -46,7 +46,10 @@ defmodule Ritmica.EmailConcurrencyTest do
               )
 
             delivery = Repo.get_by!(SystemDelivery, system_purpose: "challenge", system_key: id)
-            {:ok, encoded} = Crypto.open("mail:challenge:" <> id, delivery.email_payload)
+
+            {:ok, encoded} =
+              Ritmica.SealedPayload.open("mail:challenge:" <> id, delivery.email_payload)
+
             payload = Jason.decode!(encoded)
             [code] = Regex.run(~r/\b\d{6}\b/, payload["text"], capture: :first)
             %{token: token, id: id, code: code, account_id: claimant.id, delivery_id: delivery.id}
@@ -103,7 +106,10 @@ defmodule Ritmica.EmailConcurrencyTest do
           )
 
         delivery = Repo.get_by!(SystemDelivery, system_purpose: "challenge", system_key: id)
-        {:ok, encoded} = Crypto.open("mail:challenge:" <> id, delivery.email_payload)
+
+        {:ok, encoded} =
+          Ritmica.SealedPayload.open("mail:challenge:" <> id, delivery.email_payload)
+
         [code] = Regex.run(~r/\b\d{6}\b/, Jason.decode!(encoded)["text"], capture: :first)
 
         {operator.id, owner.id, org.id,

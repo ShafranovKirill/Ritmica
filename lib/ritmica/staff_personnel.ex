@@ -53,7 +53,7 @@ defmodule Ritmica.StaffPersonnel do
   end
 
   defp validate_document_storage(changeset) do
-    if Ritmica.Mail.Crypto.configured?() do
+    if Ritmica.SecretDigest.configured?() do
       changeset
     else
       Enum.reduce([:passport, :tax_id, :insurance_number], changeset, fn field, cs ->

@@ -3,7 +3,6 @@ defmodule Ritmica.Payments.YooKassa do
   @behaviour Ritmica.Payments.Provider
 
   alias Ritmica.Channels.HTTP
-  alias Ritmica.Mail.Crypto
 
   @url "https://api.yookassa.ru/v3/"
   @paths %{payment: "payments", refund: "refunds", receipt: "receipts"}
@@ -90,10 +89,10 @@ defmodule Ritmica.Payments.YooKassa do
     end
   end
 
-  def seal_key(store, key), do: Crypto.seal(key_context(store), key)
+  def seal_key(store, key), do: Ritmica.SealedPayload.seal(key_context(store), key)
 
   def secret(%{encrypted_key: encrypted} = store) when is_binary(encrypted) do
-    Crypto.open(key_context(store), encrypted)
+    Ritmica.SealedPayload.open(key_context(store), encrypted)
   end
 
   def secret(%{secret_ref: ref}) when is_binary(ref) do

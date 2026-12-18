@@ -6,7 +6,6 @@ defmodule Ritmica.EmailIdentity do
   alias Ritmica.{ClientLogin, EmailAudit, EmailChallenges, Identity, Mail, OrganizationJobs, Repo}
   alias Ritmica.ClientLogin.Credential
   alias Ritmica.Identity.{Account, Invitation}
-  alias Ritmica.Mail.Crypto
 
   defmodule EmailCredential do
     @moduledoc false
@@ -168,7 +167,7 @@ defmodule Ritmica.EmailIdentity do
   @doc false
   def invite(invitation, token, organization) do
     with %{address: email, version: version} <- address(invitation.account_id),
-         true <- Crypto.configured?(),
+         true <- Ritmica.SecretDigest.configured?(),
          url when is_binary(url) <- Application.get_env(:ritmica, :staff_invitation_url),
          %URI{scheme: "https", host: host} = uri when is_binary(host) <- URI.parse(url) do
       link = uri |> URI.append_query(URI.encode_query(%{token: token})) |> URI.to_string()
@@ -218,7 +217,7 @@ defmodule Ritmica.EmailIdentity do
   end
 
   defp issue(flow, "change_old", attrs, ip) do
-    with true <- Crypto.configured?(),
+    with true <- Ritmica.SecretDigest.configured?(),
          {:ok, _} <- lock_account(flow),
          %EmailCredential{} = credential <- credential_for(flow.account_id),
          {:ok, candidate, normalized} <- EmailChallenges.parse(attrs["email"]),
@@ -272,7 +271,8 @@ defmodule Ritmica.EmailIdentity do
 
   defp issue_new_address(flow, operation, ip) do
     with {:ok, encrypted} <- Base.decode64(operation.new_address),
-         {:ok, address} <- Crypto.open("email-change:" <> operation.operation, encrypted),
+         {:ok, address} <-
+           Ritmica.SealedPayload.open("email-change:" <> operation.operation, encrypted),
          {:ok, normalized} <- EmailChallenges.normalize(address) do
       occupied? = not is_nil(credential_for_address(normalized))
 
@@ -481,7 +481,7 @@ defmodule Ritmica.EmailIdentity do
         previous = Repo.get(Replacement, flow.id) || %Replacement{flow_id: flow.id}
         id = Ecto.UUID.generate()
         expires_at = DateTime.add(DateTime.utc_now(), 2 * @fresh_seconds)
-        encrypted = Crypto.seal("email-change:" <> id, address) |> Base.encode64()
+        encrypted = Ritmica.SealedPayload.seal("email-change:" <> id, address) |> Base.encode64()
 
         with {:ok, operation} <-
                Repo.insert_or_update(
@@ -507,7 +507,8 @@ defmodule Ritmica.EmailIdentity do
   end
 
   defp candidate_key(normalized) do
-    Crypto.digest("email-change:candidate", normalized) |> Base.encode16(case: :lower)
+    Ritmica.SecretDigest.digest("email-change:candidate", normalized)
+    |> Base.encode16(case: :lower)
   end
 
   defp active_change(flow) do

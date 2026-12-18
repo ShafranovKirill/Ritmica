@@ -6,7 +6,6 @@ defmodule Ritmica.Workplace do
 
   alias Ritmica.{Access, Audit, EmailChallenges, Mail, Repo}
   alias Ritmica.Identity.{Account, Invitation, Membership}
-  alias Ritmica.Mail.Crypto
 
   defmodule Credential do
     @moduledoc false
@@ -378,11 +377,11 @@ defmodule Ritmica.Workplace do
   def issue(_, _, _, _), do: {:error, :invalid_input}
 
   defp issue_for(address, purpose, browser, ip, actor) do
-    with true <- Crypto.configured?(),
+    with true <- Ritmica.SecretDigest.configured?(),
          {:ok, address} <- recovery_contact(address) do
-      address_key = Crypto.digest("workplace:address", address)
-      ip_key = Crypto.digest("workplace:ip", :erlang.term_to_binary(ip))
-      browser_key = Crypto.digest("workplace:browser", browser)
+      address_key = Ritmica.SecretDigest.digest("workplace:address", address)
+      ip_key = Ritmica.SecretDigest.digest("workplace:ip", :erlang.term_to_binary(ip))
+      browser_key = Ritmica.SecretDigest.digest("workplace:browser", browser)
 
       Repo.transact(fn ->
         for key <- Enum.sort([address_key, ip_key]) do
@@ -408,7 +407,7 @@ defmodule Ritmica.Workplace do
   def verify(purpose, browser, id, code)
       when purpose in @purposes and is_binary(browser) and byte_size(browser) == 43 and
              is_binary(code) and byte_size(code) == 6 do
-    if Crypto.configured?() do
+    if Ritmica.SecretDigest.configured?() do
       verify_challenge(purpose, browser, id, code)
     else
       {:error, :invalid_code}
@@ -420,7 +419,7 @@ defmodule Ritmica.Workplace do
   @doc false
   def issue_confirmation(actor, scope, browser, ip)
       when is_integer(actor) and is_binary(browser) and byte_size(browser) == 43 do
-    with true <- Crypto.configured?(),
+    with true <- Ritmica.SecretDigest.configured?(),
          %Credential{address: address} <- Repo.get(Credential, actor),
          true <- eligible?(actor, "staff") do
       purpose = Ritmica.Workplace.Confirmation.purpose(actor, scope)
@@ -436,7 +435,7 @@ defmodule Ritmica.Workplace do
   def confirm_code(actor, scope, browser, id, code)
       when is_integer(actor) and is_binary(browser) and byte_size(browser) == 43 and
              is_binary(code) and byte_size(code) == 6 do
-    if Crypto.configured?() do
+    if Ritmica.SecretDigest.configured?() do
       verify_challenge(Ritmica.Workplace.Confirmation.purpose(actor, scope), browser, id, code)
     else
       {:error, :invalid_code}
@@ -649,7 +648,7 @@ defmodule Ritmica.Workplace do
              address_key: address_key,
              ip_key: ip_key,
              browser_key: browser_key,
-             digest: Crypto.digest("workplace:code:" <> id, code),
+             digest: Ritmica.SecretDigest.digest("workplace:code:" <> id, code),
              purpose: purpose,
              expires_at: expires_at
            }),
@@ -695,7 +694,7 @@ defmodule Ritmica.Workplace do
 
   defp verify_challenge(purpose, browser, id, code, password \\ nil) do
     with {:ok, id} <- Ecto.UUID.cast(id) do
-      browser_key = Crypto.digest("workplace:browser", browser)
+      browser_key = Ritmica.SecretDigest.digest("workplace:browser", browser)
       now = DateTime.utc_now()
 
       Repo.transact(fn ->
@@ -736,13 +735,13 @@ defmodule Ritmica.Workplace do
   end
 
   defp check_code(challenge, code, now, password) do
-    digest = Crypto.digest("workplace:code:" <> challenge.id, code)
+    digest = Ritmica.SecretDigest.digest("workplace:code:" <> challenge.id, code)
 
     if (Plug.Crypto.secure_compare(challenge.digest, digest) and challenge.account_id) &&
          eligible?(challenge.account_id, challenge.purpose) do
       if password == :confirm_recovery do
         proof = random_token()
-        proof_digest = Crypto.digest("workplace:code:" <> challenge.id, proof)
+        proof_digest = Ritmica.SecretDigest.digest("workplace:code:" <> challenge.id, proof)
         with {:ok, _} <- Repo.update(change(challenge, digest: proof_digest)), do: {:ok, proof}
       else
         with {:ok, _} <- Repo.update(change(challenge, used_at: now)) do
@@ -757,7 +756,7 @@ defmodule Ritmica.Workplace do
                   provisioning_org_id:
                     if(
                       challenge.address_key ==
-                        Crypto.digest("workplace:address", credential.address),
+                        Ritmica.SecretDigest.digest("workplace:address", credential.address),
                       do: nil,
                       else: credential.provisioning_org_id
                     ),

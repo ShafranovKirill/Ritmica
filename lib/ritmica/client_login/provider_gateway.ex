@@ -11,7 +11,7 @@ defmodule Ritmica.ClientLogin.ProviderGateway do
   def configured?(_, "email") do
     case Application.get_env(:ritmica, :mail_adapter, Ritmica.Mail.Postbox) do
       Ritmica.Mail.Postbox -> Ritmica.Mail.Postbox.configuration().configured
-      _ -> Ritmica.Mail.Crypto.configured?()
+      _ -> Ritmica.SecretDigest.configured?()
     end
   end
 

@@ -43,7 +43,6 @@ defmodule Ritmica.EmailChallenges do
   alias Ritmica.EmailChallenges.{Attempt, Failure}
   alias Ritmica.ClientLogin.Attempt, as: ProviderAttempt
   alias Ritmica.ClientLogin.Flow
-  alias Ritmica.Mail.Crypto
 
   defmodule Budget do
     @moduledoc false
@@ -109,10 +108,10 @@ defmodule Ritmica.EmailChallenges do
 
   def issue(scope, purpose, address, ip, deliverable, context \\ %{})
       when is_map_key(@purpose_text, purpose) and is_boolean(deliverable) do
-    with true <- Crypto.configured?(),
+    with true <- Ritmica.SecretDigest.configured?(),
          {:ok, original, normalized} <- parse(address) do
-      address_key = Crypto.digest("email:address", normalized)
-      ip_key = Crypto.digest("email:ip", :erlang.term_to_binary(ip))
+      address_key = Ritmica.SecretDigest.digest("email:address", normalized)
+      ip_key = Ritmica.SecretDigest.digest("email:ip", :erlang.term_to_binary(ip))
 
       Repo.transact(fn ->
         lock_keys([
@@ -246,8 +245,8 @@ defmodule Ritmica.EmailChallenges do
              purpose: purpose,
              address_key: address_key,
              ip_key: ip_key,
-             address_payload: Crypto.seal("challenge:" <> id, address),
-             digest: Crypto.digest("code:" <> id, code),
+             address_payload: Ritmica.SealedPayload.seal("challenge:" <> id, address),
+             digest: Ritmica.SecretDigest.digest("code:" <> id, code),
              context: context,
              deliverable: deliverable,
              status: "pending",
@@ -278,7 +277,7 @@ defmodule Ritmica.EmailChallenges do
   end
 
   def verify(scope, purpose, id, code, callback) do
-    with true <- Crypto.configured?(),
+    with true <- Ritmica.SecretDigest.configured?(),
          {:ok, uuid} <- Ecto.UUID.cast(id) do
       Repo.transact(fn ->
         query =
@@ -325,7 +324,8 @@ defmodule Ritmica.EmailChallenges do
         invalid_code()
 
       attempt.deliverable and valid ->
-        with {:ok, original} <- Crypto.open("challenge:" <> attempt.id, attempt.address_payload),
+        with {:ok, original} <-
+               Ritmica.SealedPayload.open("challenge:" <> attempt.id, attempt.address_payload),
              {:ok, address} <- normalize(original),
              {:ok, result} <-
                callback.(%{
@@ -360,7 +360,10 @@ defmodule Ritmica.EmailChallenges do
 
   defp valid_code?(%{digest: digest} = attempt, code)
        when is_binary(digest) and is_binary(code) and byte_size(code) == 6 do
-    Plug.Crypto.secure_compare(attempt.digest, Crypto.digest("code:" <> attempt.id, code))
+    Plug.Crypto.secure_compare(
+      attempt.digest,
+      Ritmica.SecretDigest.digest("code:" <> attempt.id, code)
+    )
   end
 
   defp valid_code?(_, _), do: false

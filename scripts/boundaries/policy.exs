@@ -111,6 +111,14 @@ defmodule BoundaryPolicy do
           source not in ~w(Reports Visits) ->
         false
 
+      b == "Ritmica.SealedPayload" and
+          a not in ~w(Ritmica.Mail Ritmica.PlatformIntegrations Ritmica.StaffDocument Ritmica.EmailChallenges Ritmica.EmailIdentity Ritmica.Payments.YooKassa) ->
+        false
+
+      b == "Ritmica.SecretDigest" and op == "digest/2" and
+          a not in ~w(Ritmica.SealedPayload Ritmica.Mail Ritmica.EmailIdentity Ritmica.EmailChallenges Ritmica.Workplace) ->
+        false
+
       source == target ->
         true
 

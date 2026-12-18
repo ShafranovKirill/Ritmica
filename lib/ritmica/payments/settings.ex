@@ -77,7 +77,7 @@ defmodule Ritmica.Payments.Settings do
   end
 
   defp encryption_available do
-    if Ritmica.Mail.Crypto.configured?(), do: :ok, else: {:error, :provider_not_configured}
+    if Ritmica.SecretDigest.configured?(), do: :ok, else: {:error, :provider_not_configured}
   end
 
   def register_store(operator, org, attrs) do
