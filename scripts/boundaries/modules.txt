@@ -238,7 +238,7 @@ Organizations Ritmica.Catalog.Photo - valid_data_url?/1
 Organizations Ritmica.Organizations.Branch branches -
 Organizations Ritmica.Organizations.BranchTime - before?/2,boundary/3,boundary/4,bounds/2,branch_hours/2,fits?/3,local_date/2,local_times/3,occupied_span/3,utc/1
 Organizations Ritmica.Organizations.Creation - create/4,provision_empty/4
-Organizations Ritmica.Organizations.Directory - allow_public/1,any_branch?/1,block_keys/0,bookable_branches/0,branch!/1,branch/1,branch_directory/0,branch_with_creation_key/2,catalog_branches/1,change_branch/2,company!/1,company_directory/0,default_branch!/2,fingerprint/1,lock_default/1,managed?/1,new_branch/2,normalize_slug/1,public_organization/1,schedule_branch/5,with_schedule_mode/1
+Organizations Ritmica.Organizations.Directory - allow_public/1,any_branch?/1,block_keys/0,bookable_branches/0,branch!/1,branch/1,branch_directory/0,branch_with_creation_key/2,catalog_branches/1,change_branch/2,company!/1,company_directory/0,default_branch!/2,fingerprint/1,lock_default/1,managed?/1,new_branch/2,normalize_slug/1,public_organization/1,schedule_branch/5,with_schedule_mode/1,schedule_locations/1
 Organizations Ritmica.Organizations.Organization organizations -
 Organizations Ritmica.Organizations.Registry - branch_page/4,branches_for_operator/2,get_for_operator/2,list_for_operator/1,operator_page/3,operator_registry/2
 Organizations Ritmica.ReservationFacts - performer_visits/3,upcoming/4,used_elsewhere?/3
@@ -382,7 +382,8 @@ Visits Ritmica.Scheduling.Recurrence - -
 Visits Ritmica.Scheduling.Reschedule - -
 Visits Ritmica.Scheduling.SaveJournalEntry - -
 Visits Ritmica.Scheduling.SeriesPlan - apply_template/2,request_for_start/4,requests/3,selected_weekdays/2,space_field/2
-Visits Ritmica.Scheduling.ReportFacts - branch/2,branches/1,cohort/3,first_day/1,personal_intervals/4,personal_scope/2,visits/2,sessions/2,staff_visits/4,customer_history/1,group_vacancies/3,attended_during/3,attended_before?/2
+Visits Ritmica.Scheduling.AttendanceFacts - attendance/2,attended/3,completed_groups/4,course_names/1,courses/2,funnel_visits/2,group_capacity/3,group_changes/1,group_starts/3,marks/3,public_origins/1,recorded/3,replacement_sales/1,with_trainer/3
+Visits Ritmica.Scheduling.ReportFacts - branch/2,branches/1,cohort/3,first_day/1,personal_intervals/4,personal_scope/2,visits/2,sessions/2,staff_visits/4,customer_history/1,group_vacancies/3,attended_during/3,attended_before?/2,nightly_branch/2,nightly_ids/1
 Visits Ritmica.Scheduling.Series class_series -
 Visits Ritmica.Scheduling.SeriesCommands - -
 Visits Ritmica.Scheduling.SessionCommands - -

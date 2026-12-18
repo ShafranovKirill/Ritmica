@@ -1,12 +1,11 @@
 defmodule Ritmica.Reports.CardQuery do
   @moduledoc "Scoped rows and totals shared by report cards, drill-down and XLSX."
   import Ecto.Query
-  alias Ritmica.Scheduling.ReportFacts
+  alias Ritmica.Scheduling.{AttendanceFacts, ReportFacts}
   alias Ritmica.{Access, Blocks, CRM, Permissions, Repo, Reports}
   alias Ritmica.Catalog.Service
   alias Ritmica.Payments.Queries
   alias Ritmica.Reports.{Analytics, Catalog}
-  alias Ritmica.Scheduling.{Booking, Session}
 
   @financial [1, 2, 4, 5, 14, 15, 29, 37, 48, 50, 52, 54, 55, 57, 60, 63]
   @operations [
@@ -408,12 +407,7 @@ defmodule Ritmica.Reports.CardQuery do
       )
 
     groups =
-      from(s in Session,
-        where:
-          s.organization_id == ^b.organization_id and s.branch_id == ^b.id and
-            is_nil(s.cancelled_at) and s.starts_at >= ^left and s.starts_at < ^right,
-        select: {s.id, s.starts_at, s.performer_id}
-      )
+      AttendanceFacts.group_starts(b, left, right)
 
     for q <- [individual, groups],
         {id, at, p} <- Repo.all(services(q, f, b.organization_id)),
@@ -466,28 +460,11 @@ defmodule Ritmica.Reports.CardQuery do
       end)
 
     recorded =
-      from(v in Booking,
-        where:
-          v.organization_id == ^b.organization_id and v.branch_id == ^b.id and
-            v.inserted_at >= ^left and v.inserted_at < ^right and not is_nil(v.actor_id) and
-            not v.payment_hold,
-        select: {v.id, v.actor_id, v.inserted_at}
-      )
-      |> Repo.all()
+      AttendanceFacts.recorded(b, left, right)
       |> Enum.map(fn {id, actor, at} -> row(id, at, "#{actor}_booked", "bookings", 1) end)
 
     marks =
-      from(e in Ritmica.Scheduling.Event,
-        join: v in Booking,
-        on: v.organization_id == e.organization_id and v.id == e.booking_id,
-        where:
-          e.organization_id == ^b.organization_id and v.branch_id == ^b.id and
-            not is_nil(e.actor_id) and
-            e.kind in [:completed, :no_show, :attendance_changed, :attendance_corrected] and
-            e.inserted_at >= ^left and e.inserted_at < ^right,
-        select: {e.id, e.actor_id, e.inserted_at}
-      )
-      |> Repo.all()
+      AttendanceFacts.marks(b, left, right)
       |> Enum.map(fn {id, actor, at} -> row(id, at, "#{actor}_attendance", "events", 1) end)
 
     cohort = Reports.cohort(b, left, right)
@@ -498,12 +475,7 @@ defmodule Ritmica.Reports.CardQuery do
           actor = actors[item.id],
           do: %{item | series: "#{actor}_debt"}
 
-    history =
-      from(v in Reports.attended(Booking),
-        where:
-          v.organization_id == ^b.organization_id and v.branch_id == ^b.id and
-            v.starts_at <= ^DateTime.utc_now()
-      )
+    history = AttendanceFacts.attended(b.organization_id, [b.id], DateTime.utc_now())
 
     first =
       from(v in history,
@@ -613,31 +585,7 @@ defmodule Ritmica.Reports.CardQuery do
   defp facts(57, m, b, l, r, f), do: facts(4, m, b, l, r, f) ++ facts(2, m, b, l, r, f)
 
   defp facts(13, _, b, left, right, f) do
-    occupied =
-      from(v in Reports.counted(Booking),
-        where:
-          v.organization_id == ^b.organization_id and v.branch_id == ^b.id and
-            not is_nil(v.session_id) and v.status in [:confirmed, :completed, :no_show],
-        group_by: v.session_id,
-        select: %{id: v.session_id, seats: sum(v.seats)}
-      )
-
-    from(s in Session,
-      left_join: o in subquery(occupied),
-      on: o.id == s.id,
-      where:
-        s.series_id in subquery(
-          from(series in Ritmica.Scheduling.Series,
-            where: series.kind == :group,
-            select: series.id
-          )
-        ) and
-          s.organization_id == ^b.organization_id and s.branch_id == ^b.id and
-          is_nil(s.cancelled_at) and s.starts_at >= ^left and s.starts_at < ^right,
-      select:
-        {s.id, s.starts_at, type(coalesce(o.seats, 0), :integer),
-         coalesce(s.attendance_capacity, s.capacity)}
-    )
+    AttendanceFacts.group_capacity(b, left, right)
     |> services(f, b.organization_id)
     |> Repo.all()
     |> Enum.map(fn {id, at, seats, capacity} ->

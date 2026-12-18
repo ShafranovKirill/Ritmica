@@ -38,6 +38,8 @@ defmodule Ritmica.Organizations.Directory do
           map(o, [:id, :name, :slug, :mode, :role_policies, :catalog_public, :enabled_blocks])
       )
 
+  def schedule_locations(org), do: from(b in Branch, where: b.organization_id == ^org)
+
   def branch_directory,
     do: from(b in Branch, select: map(b, [:id, :name, :organization_id, :time_zone]))
 

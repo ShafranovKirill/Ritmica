@@ -94,7 +94,16 @@ defmodule BoundaryPolicy do
             false
         end
 
-      b == "Ritmica.Scheduling.ReportFacts" and source != "Reports" ->
+      b == "Ritmica.Organizations.Directory" and op == "schedule_locations/1" and
+          a != "Ritmica.Scheduling.ReportFacts" ->
+        false
+
+      b == "Ritmica.Scheduling.ReportFacts" and op in ~w(nightly_branch/2 nightly_ids/1) and
+          a != "Ritmica.Reports.Nightly" ->
+        false
+
+      b in ~w(Ritmica.Scheduling.ReportFacts Ritmica.Scheduling.AttendanceFacts) and
+          source not in ~w(Reports Visits) ->
         false
 
       source == target ->

@@ -5,20 +5,14 @@ defmodule Ritmica.Reports.GroupAttendance do
   alias Ritmica.{Repo, Reports}
   alias Ritmica.Catalog.Performer
   alias Ritmica.Reports.Analytics
-  alias Ritmica.Scheduling.{Booking, ReportFacts, Series}
+  alias Ritmica.Scheduling.AttendanceFacts
 
   def read(member, branches, days, filters) do
     org = member.organization_id
     now = DateTime.utc_now()
 
     completed =
-      from(s in ReportFacts.sessions(branches, days),
-        where:
-          s.series_id in subquery(
-            from(series in Series, where: series.kind == :group, select: series.id)
-          ) and
-            s.organization_id == ^org and is_nil(s.cancelled_at) and s.ends_at <= ^now
-      )
+      AttendanceFacts.completed_groups(branches, days, org, now)
 
     by_course = from(s in completed, distinct: true, select: s.series_id)
     by_trainer = from(s in completed, distinct: true, select: s.performer_id)
@@ -26,13 +20,7 @@ defmodule Ritmica.Reports.GroupAttendance do
 
     courses =
       if detail? do
-        Repo.all(
-          from(c in Series,
-            where: c.organization_id == ^org and c.id in subquery(by_course),
-            order_by: [c.name, c.id],
-            select: {c.name, c.id}
-          )
-        )
+        AttendanceFacts.courses(org, by_course)
       else
         []
       end
@@ -77,13 +65,7 @@ defmodule Ritmica.Reports.GroupAttendance do
   end
 
   defp attendance(query, org) do
-    session_ids = from(s in query, select: s.id)
-
-    from(b in Reports.attended(Booking),
-      where: b.organization_id == ^org and b.session_id in subquery(session_ids),
-      group_by: b.session_id,
-      select: %{session_id: b.session_id, visits: count()}
-    )
+    AttendanceFacts.attendance(query, org)
   end
 
   defp totals(sessions, org) do
@@ -114,7 +96,7 @@ defmodule Ritmica.Reports.GroupAttendance do
     rows =
       Repo.all(
         from(s in subquery(page),
-          join: c in Series,
+          join: c in subquery(AttendanceFacts.course_names(org)),
           on: c.id == s.series_id and c.organization_id == ^org,
           join: p in Performer,
           on: p.id == s.performer_id and p.organization_id == ^org,

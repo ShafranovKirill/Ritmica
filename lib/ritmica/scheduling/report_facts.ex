@@ -226,6 +226,24 @@ defmodule Ritmica.Scheduling.ReportFacts do
     )
   end
 
+  def nightly_ids(org) do
+    org |> nightly_branches() |> select([b], b.id) |> Repo.all()
+  end
+
+  def nightly_branch(org, id) do
+    org
+    |> nightly_branches()
+    |> where([b], b.id == ^id)
+    |> Scope.with_schedule_mode()
+    |> Repo.one()
+  end
+
+  defp nightly_branches(org) do
+    ^org = Repo.organization_id()
+
+    Ritmica.Organizations.Directory.schedule_locations(org)
+  end
+
   def first_day(b) do
     earliest =
       for schema <- [Booking, Session, Window],

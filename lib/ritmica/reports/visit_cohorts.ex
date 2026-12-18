@@ -4,7 +4,7 @@ defmodule Ritmica.Reports.VisitCohorts do
   alias Ritmica.{Repo, Reports}
   alias Ritmica.Catalog.Service
   alias Ritmica.LocalTime, as: Calendar
-  alias Ritmica.Scheduling.{Booking, Session}
+  alias Ritmica.Scheduling.AttendanceFacts
 
   @cards [16, 18, 20, 25, 27, 29, 34, 49, 50]
   def cards, do: @cards
@@ -108,16 +108,11 @@ defmodule Ritmica.Reports.VisitCohorts do
 
   @doc false
   def history(ids, finish) do
-    from(v in Reports.attended(Booking),
+    from([v, g] in AttendanceFacts.with_trainer(Repo.organization_id(), ids, finish),
       join: s in Service,
       on: s.organization_id == v.organization_id and s.id == v.service_id,
-      left_join: g in Session,
-      on: g.organization_id == v.organization_id and g.id == v.session_id,
       left_join: pass in Ritmica.Payments.Visit,
       on: pass.organization_id == v.organization_id and pass.booking_id == v.id,
-      where:
-        v.organization_id == ^Repo.organization_id() and v.branch_id in ^ids and
-          v.starts_at <= ^finish,
       join: person in Ritmica.Customers.Customer,
       on: person.id == v.customer_id and person.organization_id == v.organization_id,
       order_by: [person.person_id, v.starts_at, v.id],

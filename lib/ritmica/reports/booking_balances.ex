@@ -4,6 +4,7 @@ defmodule Ritmica.Reports.BookingBalances do
   alias Ritmica.{Repo, Reports}
   alias Ritmica.Payments.{Attempt, CertificateEntry, Share, Visit}
   alias Ritmica.Reports.CardQuery
+  alias Ritmica.Scheduling.AttendanceFacts
 
   def read(cohort, number, now) do
     ids = from(b in cohort, select: b.id)
@@ -114,39 +115,7 @@ defmodule Ritmica.Reports.BookingBalances do
   end
 
   defp group_changes(cohort) do
-    alias Ritmica.Scheduling.{Booking, Event, Session}
-
-    cancellations =
-      from(v in Reports.counted(cohort),
-        join: e in Event,
-        on:
-          e.organization_id == v.organization_id and e.booking_id == v.id and e.kind == :cancelled,
-        where: not is_nil(v.session_id) and v.status == :cancelled,
-        group_by: [v.organization_id, v.session_id],
-        select: %{
-          org: v.organization_id,
-          session: v.session_id,
-          first: min(e.inserted_at),
-          count: count(v.id, :distinct)
-        }
-      )
-
-    from(v in Reports.counted(Booking),
-      join: c in subquery(cancellations),
-      on: c.org == v.organization_id and c.session == v.session_id,
-      join: s in Session,
-      on: s.id == v.session_id and s.organization_id == v.organization_id,
-      where: is_nil(s.cancelled_at),
-      group_by: [s.id, s.starts_at, s.attendance_capacity, s.capacity, c.count, c.first],
-      select:
-        {s.id, s.starts_at, c.count,
-         filter(count(v.id), v.inserted_at > c.first and is_nil(v.rescheduled_from_id)),
-         type(
-           coalesce(filter(sum(v.seats), v.status in [:confirmed, :completed, :no_show]), 0),
-           :integer
-         ), coalesce(s.attendance_capacity, s.capacity)}
-    )
-    |> Repo.all()
+    AttendanceFacts.group_changes(cohort)
     |> Enum.flat_map(fn {id, at, cancelled, new, occupied, capacity} ->
       [
         CardQuery.row(id, at, "group_cancelled", "bookings", cancelled),
@@ -157,35 +126,10 @@ defmodule Ritmica.Reports.BookingBalances do
   end
 
   defp cancellation_losses(cohort) do
-    alias Ritmica.Scheduling.{Booking, Event}
     cancelled = from(v in Reports.counted(cohort), where: v.status == :cancelled)
     refunds = Ritmica.Reports.Finance.by_visit(cancelled, :booking)
 
-    changes =
-      from(e in Event,
-        where: e.kind == :cancelled,
-        group_by: [e.organization_id, e.booking_id],
-        select: %{id: e.booking_id, org: e.organization_id, time: max(e.inserted_at)}
-      )
-
-    rows =
-      Repo.all(
-        from(v in cancelled,
-          join: e in subquery(changes),
-          on: e.id == v.id and e.org == v.organization_id,
-          left_join: sale in Booking,
-          on:
-            is_nil(v.session_id) and sale.organization_id == v.organization_id and
-              sale.branch_id == v.branch_id and sale.performer_id == v.performer_id and
-              sale.id != v.id and is_nil(sale.session_id) and
-              sale.status in [:confirmed, :completed, :no_show] and not sale.payment_hold and
-              sale.inserted_at >= e.time and sale.starts_at < v.ends_at and
-              sale.ends_at > v.starts_at,
-          select:
-            {{v.id, v.starts_at, v.ends_at, v.session_id, v.price_minor, v.currency, e.time},
-             {sale.id, sale.starts_at, sale.ends_at}}
-        )
-      )
+    rows = AttendanceFacts.replacement_sales(cancelled)
 
     rows
     |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))

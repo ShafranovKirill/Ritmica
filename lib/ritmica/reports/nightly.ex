@@ -7,10 +7,9 @@ defmodule Ritmica.Reports.Nightly do
 
   import Ecto.Query
   alias Ritmica.{OrganizationStorage, Repo}
-  alias Ritmica.Organizations.Branch
   alias Ritmica.Reports.NightlyFacts
   alias Ritmica.LocalTime, as: Calendar
-  alias Ritmica.Scheduling.{ReportFacts, Scope}
+  alias Ritmica.Scheduling.ReportFacts
 
   @table "report_nightly_facts"
   @batch 100
@@ -33,12 +32,7 @@ defmodule Ritmica.Reports.Nightly do
           "report-nightly/#{org}/#{id}"
         ])
 
-        query =
-          Scope.with_schedule_mode(
-            from(b in Branch, where: b.organization_id == ^org and b.id == ^id)
-          )
-
-        case Repo.one(query) do
+        case ReportFacts.nightly_branch(org, id) do
           nil -> {:ok, :ok}
           b -> refresh(b, at)
         end
@@ -49,7 +43,7 @@ defmodule Ritmica.Reports.Nightly do
 
   def perform(%Oban.Job{args: %{"org" => org, "cutoff" => iso}}) do
     OrganizationStorage.run(org, fn ->
-      ids = Repo.all(from(b in Branch, where: b.organization_id == ^org, select: b.id))
+      ids = ReportFacts.nightly_ids(org)
       insert_jobs(Enum.map(ids, &%{org: org, branch: &1, cutoff: iso}))
       {:ok, :ok}
     end)

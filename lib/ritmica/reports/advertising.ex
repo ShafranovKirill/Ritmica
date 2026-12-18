@@ -1,12 +1,12 @@
 defmodule Ritmica.Reports.Advertising do
   @moduledoc false
   import Ecto.Query
-  alias Ritmica.{Access, Blocks, Repo, Reports}
+  alias Ritmica.{Access, Blocks, Repo}
   alias Ritmica.Analytics.{Attribution, Connection, Cost, Import}
   alias Ritmica.Payments.Queries
   alias Ritmica.Reports.CardQuery
   alias Ritmica.LocalTime, as: Calendar
-  alias Ritmica.Scheduling.Booking
+  alias Ritmica.Scheduling.AttendanceFacts
 
   def read(member, branches, days, n) do
     org = member.organization_id
@@ -172,11 +172,7 @@ defmodule Ritmica.Reports.Advertising do
     earliest = DateTime.new!(Date.add(days.first, -1), ~T[00:00:00], "Etc/UTC")
     latest = DateTime.new!(Date.add(days.last, 2), ~T[00:00:00], "Etc/UTC")
 
-    visits =
-      from(v in Reports.attended(Booking),
-        where:
-          v.organization_id == ^c.organization_id and v.branch_id in ^ids and v.starts_at <= ^now
-      )
+    visits = AttendanceFacts.attended(c.organization_id, ids, now)
 
     first =
       from(v in visits,
@@ -200,11 +196,11 @@ defmodule Ritmica.Reports.Advertising do
     marked =
       Repo.all(
         from(a in Attribution,
-          join: v in Booking,
+          join: v in subquery(AttendanceFacts.public_origins(c.organization_id)),
           on: v.id == a.booking_id and v.organization_id == a.organization_id,
           where:
             a.organization_id == ^c.organization_id and a.connection_id == ^c.id and
-              a.booking_id in ^bookings and v.source in [:customer, :guest],
+              a.booking_id in ^bookings,
           select: {a.booking_id, a.tags, a.yclid, a.campaign_ref}
         )
       )
@@ -350,16 +346,15 @@ defmodule Ritmica.Reports.Advertising do
     bookings =
       Repo.all(
         from(a in Attribution,
-          join: v in subquery(Reports.counted(Booking)),
+          join: v in subquery(AttendanceFacts.funnel_visits(c.organization_id, ids)),
           on: v.id == a.booking_id and v.organization_id == a.organization_id,
           join: person in Ritmica.Customers.Customer,
           on: person.id == v.customer_id and person.organization_id == v.organization_id,
-          join: root in Booking,
+          join: root in subquery(AttendanceFacts.public_origins(c.organization_id)),
           on: root.id == a.origin_booking_id and root.organization_id == a.organization_id,
           where:
             a.connection_id == ^c.id and a.organization_id == ^c.organization_id and
-              v.branch_id in ^ids and root.branch_id in ^ids and
-              root.source in [:guest, :customer],
+              v.branch_id in ^ids and root.branch_id in ^ids,
           select:
             {person.person_id, v.id, root.inserted_at, v.branch_id, root.branch_id, v.attendance,
              v.status, a.tags, a.yclid, a.campaign_ref}
