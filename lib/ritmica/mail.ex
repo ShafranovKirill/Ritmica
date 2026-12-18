@@ -25,7 +25,8 @@ defmodule Ritmica.Mail do
   @moduledoc "Encrypted system mail and transport for transactional email."
   import Ecto.Query
 
-  alias Ritmica.{EmailChallenges, EmailIdentity, OrganizationJobs, Repo}
+  alias Ritmica.{OrganizationJobs, Repo}
+  alias Ritmica.Mail.{Address, Guard, Recipient}
   alias Ritmica.Mail.{Postbox, SystemDelivery}
 
   @max_attempts 4
@@ -54,6 +55,13 @@ defmodule Ritmica.Mail do
     end)
   end
 
+  def configured? do
+    case Application.get_env(:ritmica, :mail_adapter, Postbox) do
+      Postbox -> Postbox.configuration().configured
+      _ -> Ritmica.SecretDigest.configured?()
+    end
+  end
+
   def deliver(id, address, subject, text, html) do
     adapter = Application.get_env(:ritmica, :mail_adapter, Postbox)
     adapter.deliver(%{id: id, address: address, subject: subject, text: text, html: html})
@@ -61,7 +69,7 @@ defmodule Ritmica.Mail do
 
   def enqueue(purpose, operation_key, address, subject, text, html, opts \\ []) do
     with true <- Ritmica.SecretDigest.configured?(),
-         {:ok, address, _} <- EmailChallenges.parse(address) do
+         {:ok, address, _} <- Address.parse(address) do
       purpose = to_string(purpose)
       key = to_string(operation_key)
       context = context(purpose, key)
@@ -215,7 +223,7 @@ defmodule Ritmica.Mail do
   end
 
   defp current?(%SystemDelivery{system_purpose: "challenge", system_key: id}),
-    do: EmailChallenges.current?(id)
+    do: Guard.current?(id)
 
   defp current?(%SystemDelivery{
          email_guard: %{
@@ -226,18 +234,18 @@ defmodule Ritmica.Mail do
        }) do
     match?(
       %{version: ^version},
-      Ritmica.EmailContacts.for_booking(%{organization_id: org, customer_id: customer})
+      Recipient.for_booking(%{organization_id: org, customer_id: customer})
     )
   end
 
   defp current?(%SystemDelivery{email_guard: %{"invitation_id" => _} = guard}),
-    do: EmailIdentity.invitation_current?(guard)
+    do: Guard.client_invitation_current?(guard)
 
   defp current?(%SystemDelivery{email_guard: %{"workplace_challenge_id" => id}}),
-    do: Ritmica.Workplace.challenge_current?(id)
+    do: Guard.challenge_current?(id)
 
   defp current?(%SystemDelivery{email_guard: %{"workplace_invitation_id" => id}}),
-    do: Ritmica.Workplace.invitation_current?(id)
+    do: Guard.invitation_current?(id)
 
   defp current?(_), do: true
 
@@ -351,46 +359,8 @@ defmodule Ritmica.Mail do
     end
   end
 
-  def message_id(id) when is_integer(id), do: signed_message_id(Integer.to_string(id))
-
-  def message_id({org, id}) when is_integer(org) and is_integer(id),
-    do: signed_message_id("org-#{org}-#{id}")
-
-  defp signed_message_id(key) do
-    signature =
-      Ritmica.SecretDigest.digest("email:message-id", key)
-      |> binary_part(0, 16)
-      |> Base.encode16(case: :lower)
-
-    "<" <> key <> "." <> signature <> "@mail.ritmica.pro>"
-  end
-
-  def from_message_id(value) do
-    with true <- Ritmica.SecretDigest.configured?(),
-         [_, key] <-
-           Regex.run(
-             ~r/\A<((?:org-[0-9]{1,19}-)?[0-9]{1,19})\.[a-f0-9]{32}@mail\.ritmica\.pro>\z/,
-             value
-           ),
-         true <- Plug.Crypto.secure_compare(signed_message_id(key), value) do
-      case String.split(key, "-") do
-        ["org", org, id] ->
-          with {:ok, org_id} <- message_id_integer(org),
-               {:ok, delivery_id} <- message_id_integer(id),
-               do: {:ok, {org_id, delivery_id}}
-
-        [id] ->
-          message_id_integer(id)
-      end
-    else
-      _ -> nil
-    end
-  end
-
-  defp message_id_integer(digits) do
-    id = String.to_integer(digits)
-    if id in 1..9_223_372_036_854_775_807, do: {:ok, id}
-  end
+  defdelegate message_id(id), to: Ritmica.Mail.MessageId
+  defdelegate from_message_id(value), to: Ritmica.Mail.MessageId
 
   def mask(address) do
     [_, domain] = String.split(address, "@", parts: 2)

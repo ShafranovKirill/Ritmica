@@ -4,7 +4,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
   use Phoenix.Component
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
-  alias Ritmica.{CRM, Customers, EmailContacts, Registries}
+  alias Ritmica.{CRM, Customers, Registries}
   alias RitmicaWeb.{AdminFields, GrowthNavigation, NetworkWorkspace, OperationsNavigation}
   alias RitmicaWeb.OperationsLive.CustomerEditor
 
@@ -130,7 +130,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
              else: {:ok, []}
            ) do
       email =
-        case contacts && EmailContacts.staff_status(actor, org.id, customer_id) do
+        case contacts && Customers.service_email_status(actor, org.id, customer_id) do
           {:ok, contact} -> contact
           _ -> nil
         end

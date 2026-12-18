@@ -61,8 +61,6 @@ Ritmica.Certificates Ritmica.Organizations.OwnerSetup ref 8 schema
 Ritmica.ClientLogin.Attempts Ritmica.Organizations.Organization ref 8 schema
 Ritmica.ClientLogin.Attempts Ritmica.Publication.PublishedForm ref 5 type-or-module
 Ritmica.ClientLogin.Attempts Ritmica.Publication.PublishedForm return_to/4 5 internal
-Ritmica.ClientLogin.ProviderGateway Ritmica.Mail.Postbox configuration/0 9 internal
-Ritmica.ClientLogin.ProviderGateway Ritmica.Mail.Postbox ref 9 type-or-module
 Ritmica.ClientLogin.Session Ritmica.Analytics pin_context/2 11 reverse
 Ritmica.ClientLogin.Session Ritmica.Analytics public_context/3 11 reverse
 Ritmica.ClientLogin.Session Ritmica.Analytics ref 11 reverse
@@ -97,10 +95,6 @@ Ritmica.Customers Ritmica.Scheduling.Scope ref 9 type-or-module
 Ritmica.DataExchange Ritmica.Scheduling.Journal ref 9 type-or-module
 Ritmica.DataExchange Ritmica.Scheduling.Journal scoped_bookings/1 9 internal
 Ritmica.DataExchange Ritmica.Spaces.Space ref 8 schema
-Ritmica.EmailContacts Ritmica.Customers ref 11 reverse
-Ritmica.EmailContacts Ritmica.Customers scoped_customer/2 11 reverse
-Ritmica.EmailContacts Ritmica.Customers.Customer __schema__/1 11 schema
-Ritmica.EmailContacts Ritmica.Customers.Customer ref 11 schema
 Ritmica.EmailIdentity Ritmica.Organizations.Branch __schema__/1 8 schema
 Ritmica.EmailIdentity Ritmica.Organizations.Branch ref 8 schema
 Ritmica.EmailIdentity Ritmica.Publication.PublishedForm ref 5 type-or-module
@@ -130,18 +124,6 @@ Ritmica.LoyaltyScope Ritmica.Catalog.Shared confirm/6 8 internal
 Ritmica.LoyaltyScope Ritmica.Catalog.Shared ref 8 type-or-module
 Ritmica.LoyaltyScope Ritmica.Organizations.Branch __schema__/1 8 schema
 Ritmica.LoyaltyScope Ritmica.Organizations.Branch ref 8 schema
-Ritmica.Mail Ritmica.EmailChallenges current?/1 7 reverse
-Ritmica.Mail Ritmica.EmailChallenges parse/1 7 reverse
-Ritmica.Mail Ritmica.EmailChallenges ref 7 reverse
-Ritmica.Mail Ritmica.EmailContacts for_booking/1 7 reverse
-Ritmica.Mail Ritmica.EmailContacts ref 7 reverse
-Ritmica.Mail Ritmica.EmailIdentity invitation_current?/1 7 reverse
-Ritmica.Mail Ritmica.EmailIdentity ref 7 reverse
-Ritmica.Mail Ritmica.Workplace challenge_current?/1 7 reverse
-Ritmica.Mail Ritmica.Workplace invitation_current?/1 7 reverse
-Ritmica.Mail Ritmica.Workplace ref 7 reverse
-Ritmica.Mail.Postbox Ritmica.EmailChallenges parse/1 7 reverse
-Ritmica.Mail.Postbox Ritmica.EmailChallenges ref 7 reverse
 Ritmica.NetworkRecords Ritmica.Customers.Customer ref 11 schema
 Ritmica.NetworkRecords Ritmica.DataExchange.Policy authorize_kind/2 11 internal
 Ritmica.NetworkRecords Ritmica.DataExchange.Policy ref 11 type-or-module
@@ -158,8 +140,6 @@ Ritmica.Notes Ritmica.Scheduling.Journal ref 9 type-or-module
 Ritmica.Notifications.DeliveryAttempt Ritmica.Customers consent_granted?/2 11 reverse
 Ritmica.Notifications.DeliveryAttempt Ritmica.Customers ref 11 reverse
 Ritmica.Notifications.DeliveryAttempt Ritmica.Customers.Customer ref 11 schema
-Ritmica.Notifications.DeliveryAttempt Ritmica.EmailContacts for_booking/1 7 reverse
-Ritmica.Notifications.DeliveryAttempt Ritmica.EmailContacts ref 7 reverse
 Ritmica.Notifications.DeliveryAttempt Ritmica.Organizations.Branch ref 8 schema
 Ritmica.Notifications.DeliveryAttempt Ritmica.Organizations.Organization ref 8 schema
 Ritmica.Notifications.DeliveryAttempt Ritmica.Payments.Attempt ref 9 schema
@@ -169,8 +149,6 @@ Ritmica.Notifications.DeliveryAttempt Ritmica.Payments.YooKassa ref 9 type-or-mo
 Ritmica.Notifications.DeliveryAttempt Ritmica.Scheduling.Booking __schema__/1 9 schema
 Ritmica.Notifications.DeliveryAttempt Ritmica.Scheduling.Booking ref 9 schema
 Ritmica.Notifications.DeliveryAttempt Ritmica.Scheduling.Event ref 9 schema
-Ritmica.Notifications.DeliveryIntent Ritmica.EmailContacts for_booking/1 7 reverse
-Ritmica.Notifications.DeliveryIntent Ritmica.EmailContacts ref 7 reverse
 Ritmica.Notifications.DeliveryIntent Ritmica.Scheduling.Booking ref 9 schema
 Ritmica.Notifications.DeliveryIntent Ritmica.Scheduling.Event ref 9 schema
 Ritmica.Notifications.DeliveryQueries Ritmica.Scheduling.Booking ref 9 schema

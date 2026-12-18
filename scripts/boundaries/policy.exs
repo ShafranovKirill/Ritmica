@@ -101,6 +101,10 @@ defmodule BoundaryPolicy do
     {target, exports} = Map.fetch!(policy.modules, b)
 
     cond do
+      b in ~w(Ritmica.Mail.Recipient Ritmica.Mail.Address) and source != "Delivery" and
+          a not in ~w(Ritmica.EmailContacts Ritmica.EmailChallenges) ->
+        false
+
       b == "Ritmica.Access.OperatorVisit" and
           a not in ~w(Ritmica.Workplace Ritmica.Access Ritmica.Audit Ritmica.Audit.Source) ->
         false
@@ -180,7 +184,7 @@ defmodule BoundaryPolicy do
         false
 
       b == "Ritmica.SecretDigest" and op == "digest/2" and
-          a not in ~w(Ritmica.SealedPayload Ritmica.Mail Ritmica.EmailIdentity Ritmica.EmailChallenges Ritmica.Workplace) ->
+          a not in ~w(Ritmica.SealedPayload Ritmica.Mail.MessageId Ritmica.EmailIdentity Ritmica.EmailChallenges Ritmica.Workplace) ->
         false
 
       b == "Ritmica.Catalog.PublicOffers" and a != "RitmicaWeb.FormController" ->

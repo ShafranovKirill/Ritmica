@@ -8,12 +8,7 @@ defmodule Ritmica.ClientLogin.ProviderGateway do
   def verify(provider, org, provider_data, proof),
     do: adapter().verify(provider, org, provider_data, proof)
 
-  def configured?(_, "email") do
-    case Application.get_env(:ritmica, :mail_adapter, Ritmica.Mail.Postbox) do
-      Ritmica.Mail.Postbox -> Ritmica.Mail.Postbox.configuration().configured
-      _ -> Ritmica.SecretDigest.configured?()
-    end
-  end
+  def configured?(_, "email"), do: Ritmica.Mail.configured?()
 
   def configured?(org, method) when method in ~w(sms call vk telegram) do
     case adapter() do

@@ -1,7 +1,7 @@
 defmodule Ritmica.Mail.Postbox do
   @moduledoc false
 
-  alias Ritmica.{EmailChallenges, Mail}
+  alias Ritmica.Mail.{Address, MessageId}
 
   @host ~c"postbox.cloud.yandex.net"
   @timeout 5_000
@@ -16,7 +16,7 @@ defmodule Ritmica.Mail.Postbox do
 
   def deliver(%{address: address} = envelope) do
     with true <- Ritmica.SecretDigest.configured?(),
-         {:ok, ^address, _} <- EmailChallenges.parse(address),
+         {:ok, ^address, _} <- Address.parse(address),
          {username, password} <- credentials() do
       connect(envelope, username, password)
     else
@@ -138,7 +138,7 @@ defmodule Ritmica.Mail.Postbox do
       ">\r\n",
       encoded_subject(envelope.subject),
       "Message-ID: ",
-      Mail.message_id(envelope.id),
+      MessageId.message_id(envelope.id),
       "\r\n",
       :io_lib.format("Date: ~s\r\n", [:httpd_util.rfc1123_date()]),
       "MIME-Version: 1.0\r\n",

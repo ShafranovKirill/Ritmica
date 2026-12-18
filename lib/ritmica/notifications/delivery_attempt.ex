@@ -3,7 +3,7 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
   import Ecto.Query
   import Ecto.Changeset
 
-  alias Ritmica.{Access, EmailContacts, OrganizationJobs, Repo}
+  alias Ritmica.{Access, OrganizationJobs, Repo}
   alias Ritmica.Customers.Customer
   alias Ritmica.Notifications.{Delivery, Rule}
   alias Ritmica.Organizations.Branch
@@ -141,7 +141,7 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
   defp save_recipient_hint(delivery, _, _), do: {:ok, delivery}
 
   defp prepare_email(delivery, rule, event, booking, branch) do
-    contact = EmailContacts.for_booking(booking)
+    contact = Ritmica.Mail.Recipient.for_booking(booking)
 
     cond do
       is_nil(contact) or contact.version != delivery.recipient_version ->
@@ -374,7 +374,7 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
        when kind in [:confirmed, :reminder] do
     consent =
       if channel == :email do
-        not is_nil(Ritmica.EmailContacts.for_booking(booking))
+        not is_nil(Ritmica.Mail.Recipient.for_booking(booking))
       else
         customer = %Ritmica.Customers.Customer{
           id: booking.customer_id,

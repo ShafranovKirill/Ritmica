@@ -2,7 +2,7 @@ defmodule Ritmica.Notifications.DeliveryIntent do
   @moduledoc false
   import Ecto.Query
 
-  alias Ritmica.{EmailContacts, OrganizationJobs, Repo}
+  alias Ritmica.{OrganizationJobs, Repo}
   alias Ritmica.Notifications.{Delivery, Rule, Worker}
   alias Ritmica.Scheduling.{Booking, Event}
 
@@ -120,7 +120,7 @@ defmodule Ritmica.Notifications.DeliveryIntent do
   defp enqueue(rule, event, target) do
     due_at = Rule.due_at(rule, target, event.inserted_at)
     enabled = Rule.enabled_for_visit?(rule, target)
-    recipient = if rule.channel == :email, do: EmailContacts.for_booking(target)
+    recipient = if rule.channel == :email, do: Ritmica.Mail.Recipient.for_booking(target)
 
     with {:ok, delivery} <-
            Repo.insert(%Delivery{

@@ -542,26 +542,6 @@ defmodule Ritmica.Workplace do
     end
   end
 
-  @doc false
-  def invitation_current?(id) do
-    now = DateTime.utc_now()
-
-    Repo.exists?(
-      from(i in Invitation,
-        where:
-          i.id == ^id and is_nil(i.revoked_at) and is_nil(i.accepted_at) and i.expires_at > ^now
-      )
-    )
-  end
-
-  def challenge_current?(id) do
-    now = DateTime.utc_now()
-
-    Repo.exists?(
-      from(c in Challenge, where: c.id == ^id and is_nil(c.used_at) and c.expires_at > ^now)
-    )
-  end
-
   defp issuance_budget(address_key, ip_key, now) do
     since = DateTime.add(now, -@challenge_seconds, :second)
     cooldown = DateTime.add(now, -60, :second)

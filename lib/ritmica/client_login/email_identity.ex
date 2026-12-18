@@ -5,7 +5,7 @@ defmodule Ritmica.EmailIdentity do
 
   alias Ritmica.{ClientLogin, EmailAudit, EmailChallenges, Identity, Mail, OrganizationJobs, Repo}
   alias Ritmica.ClientLogin.Credential
-  alias Ritmica.Identity.{Account, Invitation}
+  alias Ritmica.Identity.Account
 
   defmodule EmailCredential do
     @moduledoc false
@@ -148,21 +148,6 @@ defmodule Ritmica.EmailIdentity do
       end
     end)
   end
-
-  @doc false
-  def invitation_current?(%{"invitation_id" => id, "email_version" => version}) do
-    Repo.exists?(
-      from(i in Invitation,
-        join: e in EmailCredential,
-        on: i.account_id == e.account_id,
-        where:
-          i.id == ^id and is_nil(i.revoked_at) and is_nil(i.accepted_at) and
-            i.expires_at > ^DateTime.utc_now() and e.version == ^version and is_nil(e.revoked_at)
-      )
-    )
-  end
-
-  def invitation_current?(_), do: false
 
   @doc false
   def invite(invitation, token, organization) do

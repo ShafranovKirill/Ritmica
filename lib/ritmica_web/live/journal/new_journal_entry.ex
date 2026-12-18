@@ -609,7 +609,7 @@ defmodule RitmicaWeb.NewJournalEntry do
   end
 
   defp verified_email(ctx, id) do
-    case Ritmica.EmailContacts.staff_status(ctx.actor, ctx.organization.id, id) do
+    case Ritmica.Customers.service_email_status(ctx.actor, ctx.organization.id, id) do
       {:ok, %{address: email}} -> email
       _ -> nil
     end
@@ -628,7 +628,7 @@ defmodule RitmicaWeb.NewJournalEntry do
     email? =
       match?(
         {:ok, %{verified: true}},
-        Ritmica.EmailContacts.staff_status(ctx.actor, ctx.organization.id, id)
+        Ritmica.Customers.service_email_status(ctx.actor, ctx.organization.id, id)
       )
 
     email? || Customers.service_consent?(ctx.actor, ctx.organization.id, id)

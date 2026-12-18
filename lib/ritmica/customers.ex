@@ -603,6 +603,19 @@ defmodule Ritmica.Customers do
   end
 
   @doc false
+  def service_email_status(actor, org, id) do
+    Access.run(actor, org, :customers, fn member ->
+      with true <- Access.contacts?(member),
+           {:ok, _} <- scoped_customer(member, id) do
+        contact = Ritmica.EmailContacts.for_booking(%{customer_id: id, organization_id: org})
+        {:ok, contact && %{address: contact.address, verified: true}}
+      else
+        false -> {:error, :forbidden}
+        error -> error
+      end
+    end)
+  end
+
   def scoped_customer(membership, id, opts \\ [])
 
   def scoped_customer(membership, id, opts) when is_integer(id),

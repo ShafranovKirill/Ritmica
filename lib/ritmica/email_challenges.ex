@@ -73,38 +73,7 @@ defmodule Ritmica.EmailChallenges do
     with {:ok, _, normalized} <- parse(address), do: {:ok, normalized}
   end
 
-  def parse(address) when is_binary(address) and byte_size(address) <= 1024 do
-    if String.valid?(address) do
-      original = String.trim(address)
-
-      if byte_size(original) <= 254 and valid_address?(original) do
-        {:ok, original, String.downcase(original, :ascii)}
-      else
-        {:error, :invalid_email}
-      end
-    else
-      {:error, :invalid_email}
-    end
-  end
-
-  def parse(_), do: {:error, :invalid_email}
-
-  defp valid_address?(address) do
-    case String.split(address, "@") do
-      [local, domain] when byte_size(local) in 1..64 ->
-        Regex.match?(
-          ~r/\A[A-Za-z0-9!#$%&'*+\/=\?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+\/=\?^_`{|}~-]+)*\z/,
-          local
-        ) and
-          Regex.match?(
-            ~r/\A(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\z/,
-            domain
-          )
-
-      _ ->
-        false
-    end
-  end
+  defdelegate parse(address), to: Ritmica.Mail.Address
 
   def issue(scope, purpose, address, ip, deliverable, context \\ %{})
       when is_map_key(@purpose_text, purpose) and is_boolean(deliverable) do
@@ -399,16 +368,6 @@ defmodule Ritmica.EmailChallenges do
     )
 
     :ok
-  end
-
-  def current?(id) do
-    now = DateTime.utc_now()
-
-    Repo.exists?(
-      from(a in Attempt,
-        where: a.id == ^id and a.status == "pending" and a.deliverable and a.expires_at > ^now
-      )
-    )
   end
 
   def expire(org, id) do

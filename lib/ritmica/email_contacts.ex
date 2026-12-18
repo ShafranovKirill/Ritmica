@@ -35,8 +35,18 @@ defmodule Ritmica.EmailContacts do
 
   import Ecto.Query
 
-  alias Ritmica.{Access, ClientLogin, Customers, EmailAudit, EmailChallenges, EmailIdentity, Repo}
-  alias Ritmica.Customers.Customer
+  alias Ritmica.{ClientLogin, EmailAudit, EmailChallenges, EmailIdentity, Repo}
+
+  defmodule Customer do
+    @moduledoc "Lock the customer identity before changing service email preferences."
+    use Ecto.Schema
+
+    schema "customers" do
+      field(:organization_id, :id)
+      field(:account_id, :id)
+    end
+  end
+
   alias Ritmica.Identity.Account
   alias __MODULE__.{Draft, Preference}
 
@@ -51,7 +61,7 @@ defmodule Ritmica.EmailContacts do
           nil -> Repo.get(Draft, flow.id)
         end
 
-      current = resolve({preference, flow.account_id})
+      current = Ritmica.Mail.Recipient.resolve({preference, flow.account_id})
 
       {:ok,
        %{
@@ -217,51 +227,7 @@ defmodule Ritmica.EmailContacts do
     end
   end
 
-  def staff_status(actor, org, id) do
-    Access.run(actor, org, :customers, fn member ->
-      with true <- Access.contacts?(member),
-           {:ok, _} <- Customers.scoped_customer(member, id) do
-        contact = for_booking(%{customer_id: id, organization_id: org})
-        {:ok, contact && %{address: contact.address, verified: true}}
-      else
-        false -> {:error, :forbidden}
-        error -> error
-      end
-    end)
-  end
-
-  def for_booking(%{customer_id: customer, organization_id: org}) do
-    from(p in Preference,
-      join: c in Customer,
-      on: c.id == p.customer_id and c.organization_id == p.organization_id,
-      join: root in Customer,
-      on: root.id == c.person_id and root.organization_id == c.organization_id,
-      where: p.customer_id == ^customer and p.organization_id == ^org,
-      select: {p, root.account_id}
-    )
-    |> Repo.one()
-    |> resolve()
-  end
-
-  defp resolve({%{choice: "local", address: address, version: version}, _}),
-    do: %{address: address, version: version}
-
-  defp resolve({%{choice: "account", version: version}, account})
-       when is_integer(account) do
-    case EmailIdentity.address(account) do
-      %{address: address, version: account_version} ->
-        encoded =
-          :crypto.hash(:sha256, [version, account_version])
-          |> Base.encode16(case: :lower)
-
-        %{address: address, version: encoded}
-
-      _ ->
-        nil
-    end
-  end
-
-  defp resolve(_), do: nil
+  defdelegate for_booking(booking), to: Ritmica.Mail.Recipient
 
   defp with_email_flow(slug, token, callback) do
     ClientLogin.with_flow(slug, token, fn flow, _, _ ->
