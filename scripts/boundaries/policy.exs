@@ -111,6 +111,18 @@ defmodule BoundaryPolicy do
     {target, exports} = Map.fetch!(policy.modules, b)
 
     cond do
+      b == "Ritmica.Customers.Pricing" and
+          a not in ~w(Ritmica.CRM Ritmica.Scheduling.BookingAllocation) ->
+        false
+
+      b == "Ritmica.Catalog.SharingReview" and
+          a not in ~w(Ritmica.Catalog.Shared Ritmica.Payments.ProductChanges) ->
+        false
+
+      b == "Ritmica.Access.BranchTargets" and
+          a not in ~w(Ritmica.Catalog Ritmica.BenefitTypes Ritmica.Promotions) ->
+        false
+
       b == "Ritmica.Catalog.ScheduleStaff" and source != "Catalog" and
           a != "Ritmica.Scheduling.Scope" ->
         false
@@ -309,7 +321,8 @@ defmodule BoundaryPolicy do
       b == "Ritmica.Payments.Revenue" and source not in ~w(Growth Reports) ->
         false
 
-      b == "Ritmica.Catalog.ProductScope" and source != "Growth" ->
+      b == "Ritmica.Catalog.ProductScope" and
+          a not in ~w(Ritmica.Catalog Ritmica.LoyaltyScope Ritmica.Promotions Ritmica.Customers.Pricing) ->
         false
 
       b == "Ritmica.VisitFacts" and op == "campaign_visits/1" and
@@ -324,7 +337,7 @@ defmodule BoundaryPolicy do
           op not in ~w(ref counted/1 attended/1 scoped_bookings/1 campaign_visits/1) ->
         false
 
-      source == "Growth" and target == "Catalog" and b != "Ritmica.Catalog.ProductScope" ->
+      source == "Growth" and target == "Catalog" ->
         false
 
       b == "Ritmica.Customers" and op == "create_guest/3" and a != "Ritmica.Bookings" ->

@@ -7,25 +7,7 @@ defmodule Ritmica.BenefitTypes do
   alias Ritmica.{Access, Certificates, Customers, Passes, Payments, Repo}
   alias Ritmica.Command
 
-  defmodule Type do
-    @moduledoc false
-    use Ecto.Schema
-
-    schema "benefit_types" do
-      field(:owner_branch_id, :id)
-      field(:disabled_branch_ids, {:array, :id})
-      field(:branch_visible, :boolean, virtual: true, default: true)
-      field(:organization_id, :id)
-      field(:branch_ids, {:array, :id}, default: [])
-      field(:kind, Ecto.Enum, values: [:pass, :certificate])
-      field(:name, :string)
-      field(:price_minor, :integer)
-      field(:nominal_minor, :integer)
-      field(:currency, :string)
-      field(:terms, :map)
-      timestamps(type: :utc_datetime_usec)
-    end
-  end
+  alias Ritmica.BenefitTypes.Type
 
   def list(actor, org), do: list(actor, org, nil)
 
@@ -106,7 +88,7 @@ defmodule Ritmica.BenefitTypes do
 
   def save(actor, org, branch, key, attrs, terms, targets, id, revision) do
     run(actor, org, if(branch, do: :edit_branch, else: :shared_benefits), fn member ->
-      with {:ok, ids} <- Ritmica.Catalog.BranchScope.targets(member, branch, targets || []),
+      with {:ok, ids} <- Ritmica.Access.BranchTargets.targets(member, branch, targets || []),
            {:ok, record} <- editable(org, branch, id) do
         changeset =
           record
@@ -146,7 +128,8 @@ defmodule Ritmica.BenefitTypes do
             fn ->
               with :ok <- Repo.check_revision(if(id, do: record), revision),
                    {:ok, scoped} <-
-                     LoyaltyScope.prepare(
+                     Ritmica.Payments.ProductChanges.prepare(
+                       :benefit,
                        actor,
                        org,
                        branch,
@@ -156,7 +139,14 @@ defmodule Ritmica.BenefitTypes do
                      ),
                    {:ok, item} <- Repo.insert_or_update(scoped),
                    {:ok, _} <-
-                     LoyaltyScope.record(actor, org, branch, record, item),
+                     Ritmica.Payments.ProductChanges.record(
+                       :benefit,
+                       actor,
+                       org,
+                       branch,
+                       record,
+                       item
+                     ),
                    do: {:ok, [item.id]}
             end,
             &{:ok, &1}

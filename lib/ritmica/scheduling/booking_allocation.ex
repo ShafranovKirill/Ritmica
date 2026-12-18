@@ -411,7 +411,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
           {terms.offer.price_minor, nil}
 
         true ->
-          Ritmica.CRM.price(
+          Ritmica.Customers.Pricing.price(
             branch.organization_id,
             customer_id,
             terms.offer.service_id,

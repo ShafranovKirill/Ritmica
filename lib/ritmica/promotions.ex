@@ -2,9 +2,9 @@ defmodule Ritmica.Promotions do
   use Ecto.Schema
   import Ecto.Query
   import Ecto.Changeset
-  alias Ritmica.LoyaltyScope
+  alias Ritmica.Catalog.ProductScope
   alias Ritmica.{Access, Repo}
-  alias Ritmica.Catalog.BranchScope
+  alias Ritmica.Access.BranchTargets
 
   schema "promotions" do
     field(:organization_id, :id)
@@ -41,7 +41,7 @@ defmodule Ritmica.Promotions do
 
         if branch do
           with {:ok, _} <- Access.branch(member, branch),
-               do: {:ok, Repo.all(LoyaltyScope.directory(query, branch))}
+               do: {:ok, Repo.all(ProductScope.directory(query, branch))}
         else
           {:ok, Repo.all(where(query, [p], is_nil(p.owner_branch_id)))}
         end
@@ -56,7 +56,7 @@ defmodule Ritmica.Promotions do
       if(branch, do: :edit_branch, else: :shared_promotions),
       :crm,
       fn member ->
-        with {:ok, ids} <- BranchScope.targets(member, branch, targets),
+        with {:ok, ids} <- BranchTargets.targets(member, branch, targets),
              {:ok, current} <- current(org, branch, item),
              :ok <-
                Repo.check_revision(
@@ -65,7 +65,8 @@ defmodule Ritmica.Promotions do
                ),
              record = current || %__MODULE__{organization_id: org, owner_branch_id: branch},
              {:ok, scoped} <-
-               LoyaltyScope.prepare(
+               Ritmica.Payments.ProductChanges.prepare(
+                 :promotion,
                  actor,
                  org,
                  branch,
@@ -74,7 +75,15 @@ defmodule Ritmica.Promotions do
                  if(branch, do: [], else: ids)
                ),
              {:ok, saved} <- Repo.insert_or_update(scoped),
-             {:ok, _} <- LoyaltyScope.record(actor, org, branch, record, saved) do
+             {:ok, _} <-
+               Ritmica.Payments.ProductChanges.record(
+                 :promotion,
+                 actor,
+                 org,
+                 branch,
+                 record,
+                 saved
+               ) do
           {:ok, saved}
         end
       end,
@@ -89,15 +98,5 @@ defmodule Ritmica.Promotions do
       %{owner_branch_id: owner} = record when owner in [nil, branch] -> {:ok, record}
       _ -> {:error, :not_found}
     end
-  end
-
-  def best(org, branch) do
-    Repo.one(
-      from(p in LoyaltyScope.available(__MODULE__, branch),
-        where: p.organization_id == ^org and p.active,
-        order_by: [desc: p.percent, asc: p.id],
-        limit: 1
-      )
-    )
   end
 end

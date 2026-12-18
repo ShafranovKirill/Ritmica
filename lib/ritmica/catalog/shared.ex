@@ -21,48 +21,14 @@ defmodule Ritmica.Catalog.Shared do
       true ->
         with {:ok, _} <- Access.authorize(actor, org, :network_catalog),
              :ok <- dependencies(old, branch, shared, changes),
-             :ok <- confirm(old, org, branch, old.unified, shared, attrs) do
+             :ok <-
+               Ritmica.Catalog.SharingReview.confirm(old, org, branch, old.unified, shared, attrs) do
           {:ok,
            changes
            |> put_change(:owner_branch_id, if(!shared, do: branch))
            |> put_change(:unified, shared)
            |> put_change(:updated_at, DateTime.utc_now())}
         end
-    end
-  end
-
-  def confirm(%{id: nil}, _, _, _, _, _), do: :ok
-  def confirm(_, _, _, same, same, _), do: :ok
-
-  def confirm(old, org, branch, _previous, shared, attrs) do
-    others =
-      Repo.all(
-        from(b in subquery(Ritmica.Organizations.Directory.branch_directory()),
-          where: b.organization_id == ^org and b.id != ^branch,
-          order_by: b.id,
-          select: b.id
-        )
-      )
-
-    token =
-      :crypto.hash(
-        :sha256,
-        :erlang.term_to_binary(
-          {org, branch, old.__struct__, old.id, old.updated_at, shared, others}
-        )
-      )
-      |> Base.url_encode64()
-
-    case attrs["confirmation"] || attrs[:confirmation] do
-      ^token ->
-        :ok
-
-      nil ->
-        {:error,
-         {:scope_review, %{token: token, rows: [], count: length(others), shared: shared}}}
-
-      _ ->
-        {:error, :stale_editor}
     end
   end
 
@@ -81,7 +47,7 @@ defmodule Ritmica.Catalog.Shared do
     if Repo.exists?(from(o in Offering, where: o.service_id == ^id and o.branch_id != ^branch)) or
          Ritmica.ReservationFacts.used_elsewhere?(id, branch, now) or
          Repo.exists?(
-           from(t in Ritmica.BenefitTypes.Type,
+           from(t in Ritmica.Catalog.BenefitTerms,
              where:
                (is_nil(t.owner_branch_id) or t.owner_branch_id != ^branch) and
                  fragment(
@@ -118,7 +84,7 @@ defmodule Ritmica.Catalog.Shared do
       old.id && !old.unified &&
           Repo.exists?(
             from(link in "service_pass_types",
-              join: t in Ritmica.BenefitTypes.Type,
+              join: t in Ritmica.Catalog.BenefitTerms,
               on: t.id == link.benefit_type_id,
               where: link.service_id == ^old.id and not is_nil(t.owner_branch_id)
             )

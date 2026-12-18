@@ -3,6 +3,9 @@ defmodule Ritmica.Permissions do
 
   use Gettext, backend: Ritmica.Gettext
 
+  def staff_manager(%{role: role}) when role in [:owner, :admin], do: :ok
+  def staff_manager(_), do: {:error, :forbidden}
+
   @organization ~w(network_reports network_customers network_records shared_entities manage_branches edit_organization)a
   def organization_actions, do: @organization
 

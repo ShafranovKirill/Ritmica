@@ -24,7 +24,7 @@ Access Ritmica.Access - authorize/3,authorize/4,branch/2,branch/3,branches/1,bul
 Access Ritmica.Audit audit_events detail/4,history/4,history/5,history/6,list_for_organization/2,list_for_platform/1,overview/4,page_sizes/0,record/3,record/4,record/5,record/6,record/7,registry/5,schedule_history/5,transact_as/3,with_source/3
 Access Ritmica.Audit.Registry - -
 Access Ritmica.Blocks - enabled?/2,lock_organization/2,with_enabled/3
-Access Ritmica.Permissions - allowed?/3,apply_flags/2,available?/2,base_role/1,base_role/2,checked?/3,custom_key/1,custom_name/2,data_scope/2,default?/2,editable_roles/0,editable_roles/1,features/1,flags/1,groups/1,organization_actions/0,own_only?/1,profile/1,scope_actions/2,stored_profile/1,valid?/2
+Access Ritmica.Permissions - staff_manager/1,allowed?/3,apply_flags/2,available?/2,base_role/1,base_role/2,checked?/3,custom_key/1,custom_name/2,data_scope/2,default?/2,editable_roles/0,editable_roles/1,features/1,flags/1,groups/1,organization_actions/0,own_only?/1,profile/1,scope_actions/2,stored_profile/1,valid?/2
 Access Ritmica.WindowAccess - calculated?/1,can_edit?/1,can_open?/1,can_place_groups?/1
 Bootstrap Ritmica.Application - -
 Bootstrap Ritmica.Measurements - -
@@ -145,8 +145,8 @@ Growth Ritmica.Campaigns.Audience - -
 Growth Ritmica.Campaigns.Campaign campaigns -
 Growth Ritmica.Campaigns.Recipient campaign_recipients -
 Growth Ritmica.Campaigns.Worker - -
-Growth Ritmica.LoyaltyScope - available/2,check_pass/3,directory/2,prepare/6,record/5,benefit_visibility/5,promotion_visibility/5
-Growth Ritmica.Promotions promotions best/2,list/3,preview/2,save/6
+Money Ritmica.LoyaltyScope - benefit_visibility/5,promotion_visibility/5
+Money Ritmica.Promotions promotions list/3,preview/2,save/6
 Identity Inspect.Ritmica.ClientLogin.Attempt - -
 Identity Inspect.Ritmica.ClientLogin.AttemptRoute - -
 Identity Inspect.Ritmica.ClientLogin.Credential - -
@@ -753,3 +753,13 @@ Reports Ritmica.Reports.Directory.Service services -
 Reports Ritmica.Reports.Directory.Performer performers -
 Reports Ritmica.Reports.Directory.Organization organizations -
 Money Ritmica.Payroll.Performer performers -
+Access Ritmica.Access.BranchTargets - targets/3
+Catalog Ritmica.Catalog.SharingReview - confirm/6
+Catalog Ritmica.Catalog.BenefitTerms benefit_types -
+Money Ritmica.Payments.ProductChanges - -
+Money Ritmica.Payments.ProductChanges.Service services -
+Money Ritmica.Payments.ProductChanges.Branch branches -
+Customers Ritmica.Customers.Pricing - price/7
+Customers Ritmica.Customers.Pricing.Booking bookings -
+Customers Ritmica.Customers.Pricing.Promotion promotions -
+Customers Ritmica.Customers.Pricing.Discount customer_discounts -

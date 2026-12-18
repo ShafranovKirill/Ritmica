@@ -157,7 +157,7 @@ defmodule Ritmica.Catalog do
 
   def save_network_category(actor, org, item, attrs, targets, revision) do
     Access.run_locked(actor, org, :network_catalog, "FOR NO KEY UPDATE", fn member ->
-      with {:ok, ids} <- Ritmica.Catalog.BranchScope.targets(member, nil, targets),
+      with {:ok, ids} <- Ritmica.Access.BranchTargets.targets(member, nil, targets),
            {:ok, category} <-
              if(item,
                do: update_category(actor, org, item.id, attrs, revision),
@@ -570,7 +570,7 @@ defmodule Ritmica.Catalog do
         org = service.organization_id
 
         query =
-          from(t in Ritmica.BenefitTypes.Type,
+          from(t in Ritmica.Catalog.BenefitTerms,
             where: t.organization_id == ^org and t.kind == :pass and t.id in ^ids,
             select: t.id,
             lock: "FOR SHARE"

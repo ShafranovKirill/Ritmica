@@ -3,7 +3,7 @@ defmodule Ritmica.Scheduling.AttendanceSheet do
   import Ecto.Query
   import Ecto.Changeset, only: [change: 2]
 
-  alias Ritmica.{Access, Audit, CRM, Repo, Scheduling, ShiftCancellations}
+  alias Ritmica.{Access, Audit, Permissions, Repo, Scheduling, ShiftCancellations}
   alias Ritmica.Scheduling.{Booking, Event, Session}
 
   def close(actor, org, id) do
@@ -13,7 +13,7 @@ defmodule Ritmica.Scheduling.AttendanceSheet do
       :attendance,
       :group_classes,
       fn member ->
-        with :ok <- CRM.staff_manager(member),
+        with :ok <- Permissions.staff_manager(member),
              {:ok, _} <- Scheduling.note_target(member, :session, id),
              [session] <- Session.lock_many(org, [id]) do
           close_session(session, actor)
@@ -37,7 +37,7 @@ defmodule Ritmica.Scheduling.AttendanceSheet do
       fn member ->
         reason = String.trim(reason)
 
-        with :ok <- CRM.staff_manager(member),
+        with :ok <- Permissions.staff_manager(member),
              true <- reason != "",
              {:ok, _} <- Scheduling.note_target(member, :session, session_id),
              [%{cancelled_at: nil, attendance_closed_at: closed}] when not is_nil(closed) <-
