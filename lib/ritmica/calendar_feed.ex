@@ -3,7 +3,7 @@ defmodule Ritmica.CalendarFeed do
   import Ecto.Query
 
   alias Ritmica.{Access, Audit, OrganizationStorage, Publication, Repo}
-  alias Ritmica.Channels.Tokens
+  alias Ritmica.Tokens
   alias Ritmica.Scheduling.CalendarEvents
 
   defmodule Link do

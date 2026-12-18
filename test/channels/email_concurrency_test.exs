@@ -5,7 +5,7 @@ defmodule Ritmica.EmailConcurrencyTest do
 
   alias Ecto.Adapters.SQL.Sandbox
   alias Ritmica.{ClientLogin, EmailContacts, EmailIdentity, Organizations, Publication, Repo}
-  alias Ritmica.Channels.Tokens
+  alias Ritmica.Tokens
   alias Ritmica.ClientLogin.Flow
   alias Ritmica.EmailIdentity.EmailCredential
   alias Ritmica.Mail.{Crypto, SystemDelivery}

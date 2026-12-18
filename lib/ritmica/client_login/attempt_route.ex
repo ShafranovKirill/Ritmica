@@ -4,7 +4,7 @@ defmodule Ritmica.ClientLogin.AttemptRoute do
   import Ecto.Query
 
   alias Ritmica.{Access, Repo}
-  alias Ritmica.Channels.Tokens
+  alias Ritmica.Tokens
 
   @schema_prefix "platform"
   @primary_key {:state, :string, autogenerate: false, redact: true}

@@ -449,7 +449,7 @@ defmodule Ritmica.Workplace do
 
   def authenticate(token, purpose)
       when purpose in @purposes and is_binary(token) and byte_size(token) == 43 do
-    digest = session_digest(token)
+    digest = Ritmica.Tokens.hash(token)
 
     case Ritmica.Workplace.SessionQuery.active(digest, purpose) do
       %Session{operator_digest: parent, account_id: actor} = session when not is_nil(parent) ->
@@ -476,7 +476,7 @@ defmodule Ritmica.Workplace do
              visit = random_token(),
              {:ok, _} <-
                Repo.insert(%Session{
-                 digest: session_digest(visit),
+                 digest: Ritmica.Tokens.hash(visit),
                  operator_digest: parent.digest,
                  organization_id: org,
                  purpose: "staff",
@@ -527,7 +527,7 @@ defmodule Ritmica.Workplace do
   end
 
   def revoke(token) when is_binary(token) and byte_size(token) == 43 do
-    digest = session_digest(token)
+    digest = Ritmica.Tokens.hash(token)
 
     Repo.update_all(from(s in Session, where: s.digest == ^digest and is_nil(s.revoked_at)),
       set: [revoked_at: DateTime.utc_now()]
@@ -538,10 +538,12 @@ defmodule Ritmica.Workplace do
 
   def revoke(_), do: :ok
 
-  def session_topic(token), do: "workplace:session:" <> Base.url_encode64(session_digest(token))
+  def session_topic(token),
+    do: "workplace:session:" <> Base.url_encode64(Ritmica.Tokens.hash(token))
+
   def blocks_topic(org), do: "workplace:blocks:#{org}"
   def access_topic(actor), do: "workplace:access:#{actor}"
-  def random_token, do: Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
+  defdelegate random_token(), to: Ritmica.Tokens, as: :generate
 
   @doc false
   def invitation_recipient(invitation, token, organization) do
@@ -802,7 +804,7 @@ defmodule Ritmica.Workplace do
 
     with {:ok, session} <-
            Repo.insert(%Session{
-             digest: session_digest(token),
+             digest: Ritmica.Tokens.hash(token),
              account_id: challenge.account_id,
              purpose: challenge.purpose,
              expires_at: DateTime.add(now, @session_seconds, :second)
@@ -845,8 +847,6 @@ defmodule Ritmica.Workplace do
         )
       )
   end
-
-  defp session_digest(token), do: :crypto.hash(:sha256, token)
 
   defp random_code do
     <<value::32>> = :crypto.strong_rand_bytes(4)

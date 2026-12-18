@@ -1,7 +1,8 @@
 defmodule Ritmica.ClientLogin.Providers do
   @moduledoc "Server-side CallCheck, SMS Aero, VK ID OAuth and Telegram OIDC adapters."
 
-  alias Ritmica.Channels.{HTTP, SMSAero, Tokens}
+  alias Ritmica.Channels.{HTTP, SMSAero}
+  alias Ritmica.Tokens
   alias Ritmica.Publication
 
   @telegram "https://oauth.telegram.org"

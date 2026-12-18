@@ -4,7 +4,7 @@ defmodule Ritmica.ClientLogin.Session do
   import Ecto.Changeset
 
   alias Ritmica.{Access, Analytics, Repo}
-  alias Ritmica.Channels.Tokens
+  alias Ritmica.Tokens
   alias Ritmica.ClientLogin.{Attempt, Flow}
   alias Ritmica.Identity.Account
   alias Ritmica.Publication.PublishedForm

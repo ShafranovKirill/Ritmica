@@ -488,7 +488,8 @@ defmodule Ritmica.Identity do
   end
 
   def invitation_details(actor, token) when is_binary(token) and byte_size(token) == 43 do
-    with %Invitation{} = invitation <- Repo.get_by(Invitation, token_hash: hash(token)),
+    with %Invitation{} = invitation <-
+           Repo.get_by(Invitation, token_hash: Ritmica.Tokens.hash(token)),
          {:ok, state} <- invitation_state(actor, invitation),
          %Organization{} = org <- Repo.get(Organization, invitation.organization_id) do
       OrganizationStorage.run(org.id, fn ->
@@ -543,7 +544,10 @@ defmodule Ritmica.Identity do
 
   def accept_invitation(actor, token)
       when is_integer(actor) and is_binary(token) and byte_size(token) == 43 do
-    query = from(i in Invitation, where: i.token_hash == ^hash(token) and i.account_id == ^actor)
+    query =
+      from(i in Invitation,
+        where: i.token_hash == ^Ritmica.Tokens.hash(token) and i.account_id == ^actor
+      )
 
     case Repo.one(select(query, [i], i.organization_id)) do
       nil -> {:error, :invalid_invitation}
@@ -775,7 +779,7 @@ defmodule Ritmica.Identity do
 
   defp issue_invitation(actor, organization, account_id, role, branch_ids, opts) do
     organization_id = organization.id
-    token = :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false)
+    token = Ritmica.Tokens.generate()
 
     invite = %Invitation{
       organization_id: organization_id,
@@ -788,7 +792,7 @@ defmodule Ritmica.Identity do
       custom_role: Permissions.custom_key(role),
       role_profile: Permissions.stored_profile(role),
       view_contacts: Keyword.get(opts, :view_contacts, false) == true,
-      token_hash: hash(token),
+      token_hash: Ritmica.Tokens.hash(token),
       expires_at: DateTime.add(DateTime.utc_now(), @invitation_lifetime)
     }
 
@@ -884,6 +888,4 @@ defmodule Ritmica.Identity do
   defp in_organization(org, actor, callback) do
     OrganizationStorage.run(org, fn -> Audit.with_source(:account, actor, callback) end)
   end
-
-  defp hash(token), do: :crypto.hash(:sha256, token)
 end

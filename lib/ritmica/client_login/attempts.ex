@@ -4,7 +4,7 @@ defmodule Ritmica.ClientLogin.Attempts do
   import Ecto.Changeset
 
   alias Ritmica.{Access, Audit, Identity, OrganizationStorage, Publication, Repo}
-  alias Ritmica.Channels.Tokens
+  alias Ritmica.Tokens
   alias Ritmica.ClientLogin.{Attempt, AttemptRoute, Credential, Flow, ProviderGateway}
   alias Ritmica.Customers.Phone
   alias Ritmica.Identity.Account

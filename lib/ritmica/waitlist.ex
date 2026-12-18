@@ -6,7 +6,8 @@ defmodule Ritmica.Waitlist do
   alias Ritmica.{Access, Audit, Customers, Publication, Repo, Scheduling}
   alias Ritmica.Scheduling.Directory.{Performer, Service}
   alias Ritmica.Customers.Customer
-  alias Ritmica.Channels.{SMSAero, Tokens}
+  alias Ritmica.Channels.SMSAero
+  alias Ritmica.Tokens
   alias Ritmica.Scheduling.{Calendar, Offers, Scope}
   alias __MODULE__.SMSWorker
 

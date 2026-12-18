@@ -196,7 +196,7 @@ defmodule Ritmica.AdminAccessMatrixTest do
     assert %{"data" => %{"authenticated" => true}} =
              conn |> get("/public/#{s.org.slug}/form/login") |> json_response(200)
 
-    flow = Repo.get_by!(ClientLogin.Flow, token_hash: Ritmica.Channels.Tokens.hash(token))
+    flow = Repo.get_by!(ClientLogin.Flow, token_hash: Ritmica.Tokens.hash(token))
     {conn, flow.account_id}
   end
 

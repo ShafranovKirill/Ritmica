@@ -295,7 +295,7 @@ defmodule Ritmica.EmailIdentityTest do
     authenticated
   end
 
-  defp flow(token), do: Repo.get_by!(Flow, token_hash: Ritmica.Channels.Tokens.hash(token))
+  defp flow(token), do: Repo.get_by!(Flow, token_hash: Ritmica.Tokens.hash(token))
 
   defp publish!(s, extra \\ %{}) do
     public!(s)

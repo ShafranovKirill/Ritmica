@@ -1,4 +1,4 @@
-defmodule Ritmica.Channels.Tokens do
+defmodule Ritmica.Tokens do
   @moduledoc false
 
   def generate, do: Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
