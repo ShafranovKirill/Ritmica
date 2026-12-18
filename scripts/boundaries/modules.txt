@@ -4,6 +4,7 @@ Access Ritmica.Audit.Registry - -
 Access Ritmica.Blocks - enabled?/2,lock_organization/2,with_enabled/3
 Access Ritmica.Permissions - allowed?/3,apply_flags/2,available?/2,base_role/1,base_role/2,checked?/3,custom_key/1,custom_name/2,data_scope/2,default?/2,editable_roles/0,editable_roles/1,features/1,flags/1,groups/1,organization_actions/0,own_only?/1,profile/1,scope_actions/2,stored_profile/1,valid?/2
 Bootstrap Ritmica.Application - -
+Bootstrap Ritmica.Measurements - -
 Catalog Inspect.Ritmica.Media.Asset - -
 Catalog Inspect.Ritmica.StaffPersonnel - -
 Catalog Ritmica.Catalog - assign_performer/4,assigned?/4,assignments/3,benefit_service_options/2,booking_policy/2,booking_policy/3,booking_terms!/1,branch_categories/3,branch_categories/4,branch_performers/3,branch_performers/4,branch_service_definitions/3,branch_services/3,branch_services/4,checkout_services/2,create_category/3,create_performer/3,create_service/3,delete_category/5,delete_unused_category/1,group_capacities/2,inherit_branch/1,link_performer_account/4,list_categories/2,list_offerings/3,list_performers/2,list_performers/3,list_services/2,list_services/3,lock_performers/4,move_branch_category/5,network_terms/3,note_target/3,online_allowed?/1,performer_assignments/2,performer_photo/4,performer_profile/3,performer_thumbnail/4,preview_assignments/6,preview_catalog/1,public_catalog/1,put_offering/6,replace_assignments/7,save_branch_item/7,save_branch_offering/8,save_network_category/6,save_network_offering/7,save_service/7,schedule_offers/5,service_space_options/3,service_type?/2,session_defaults!/1,set_branch_visibility/6,setup_step/2,staff_photo_variant/5,sync_service_flag/4,update_category/4,update_category/5,update_performer/4,update_performer/5,update_service/4,update_service/5,visible_performers/1
@@ -41,6 +42,8 @@ Core Ritmica.Gettext - lgettext/4,lgettext/5,lngettext/6,lngettext/7,locale/0,se
 Core Ritmica.ListPage - number/1,read/2,read/3,size/0,sizes/0,split/1,split/2
 Core Ritmica.OrganizationJobs - args/3,result/1,transaction/2
 Core Ritmica.OrganizationStorage - for_organization/2,legacy_routes?/0,lock_context/1,lock_route/2,prefix/1,run/2,scope/2,shared_prefix/0,studio?/1,studio_prefix/1
+Core Ritmica.OrganizationStorage.Context - -
+Core Ritmica.StudioHistory - versions/0
 Core Ritmica.OrganizationVersions - files/1,history!/1
 Core Ritmica.PublicURL - base_url/0
 Core Ritmica.Repo - __adapter__/0,aggregate/2,aggregate/3,aggregate/4,all/1,all/2,all_by/2,all_by/3,check_revision/2,checked_out?/0,checkout/1,checkout/2,child_spec/1,config/0,default_options/1,delete!/1,delete!/2,delete/1,delete/2,delete_all/1,delete_all/2,disconnect_all/1,disconnect_all/2,exists?/1,exists?/2,explain/2,explain/3,get!/2,get!/3,get/2,get/3,get_by!/2,get_by!/3,get_by/2,get_by/3,get_dynamic_repo/0,in_transaction?/0,insert!/1,insert!/2,insert/1,insert/2,insert_all/2,insert_all/3,insert_or_update!/1,insert_or_update!/2,insert_or_update/1,insert_or_update/2,load/2,one!/1,one!/2,one/1,one/2,organization_id/0,organization_prefix/0,preload/2,preload/3,prepare_query/3,prepare_transaction/2,put_dynamic_repo/1,query!/1,query!/2,query!/3,query/1,query/2,query/3,query_many!/1,query_many!/2,query_many!/3,query_many/1,query_many/2,query_many/3,reload!/1,reload!/2,reload/1,reload/2,revision/1,rollback/1,start_link/0,start_link/1,stop/0,stop/1,stream/1,stream/2,studio_id/0,to_sql/2,to_sql/3,transact/1,transact/2,transaction/1,transaction/2,update!/1,update!/2,update/1,update/2,update_all/2,update_all/3,with_organization/2
@@ -236,10 +239,10 @@ Organizations Ritmica.Organizations.Directory - allow_public/1,any_branch?/1,blo
 Organizations Ritmica.Organizations.Organization organizations -
 Organizations Ritmica.Organizations.Registry - branch_page/4,branches_for_operator/2,get_for_operator/2,list_for_operator/1,operator_page/3,operator_registry/2
 Organizations Ritmica.ReservationFacts - performer_visits/3,upcoming/4,used_elsewhere?/3
-Organizations Ritmica.ReservationFacts.Booking - -
-Organizations Ritmica.ReservationFacts.BookingReservations - -
-Organizations Ritmica.ReservationFacts.Occupancy - -
-Organizations Ritmica.ReservationFacts.Session - -
+Organizations Ritmica.ReservationFacts.Booking bookings -
+Organizations Ritmica.ReservationFacts.BookingReservations booking_reservations -
+Organizations Ritmica.ReservationFacts.Occupancy performer_occupancies -
+Organizations Ritmica.ReservationFacts.Session class_sessions -
 Organizations Ritmica.SiteAddresses site_addresses branch_path/2,branch_path_changeset/1,branch_paths_for/1,branch_paths_for_editing/1,branch_url/2,change_subdomain/3,claim/4,delete_unpublished_branch_path/2,ensure_branch_path/3,error_message/1,known_branch_path?/2,list/2,lock_creation_hosts/2,locked_branch_path/2,owner_status/2,permanent/1,permanent_summary/3,probe_permanent/2,public_domain/0,ready_url/1,request_permanent_check/3,reserve_legacy_slug/1,reserve_permanent/3,resolve/1,resolve/2,resolve_branch_path/2,set_primary/3,set_primary/4,status_label/1,subdomain_host/1,suggest_subdomain/1,sync_public_branch_paths/2,update_branch_path/3,update_branch_path/4,validate_subdomain/1,verify/3
 Organizations Ritmica.SiteAddresses.DNSVerifier - -
 Organizations Ritmica.SiteAddresses.PermanentCheck - -
@@ -324,7 +327,7 @@ VisitData Inspect.Ritmica.Scheduling.Booking - -
 VisitData Inspect.Ritmica.Scheduling.Event - -
 VisitData Ritmica.Scheduling.Booking bookings -
 VisitData Ritmica.Scheduling.Calendar - -
-VisitData Ritmica.Scheduling.Directory.Space - -
+VisitData Ritmica.Scheduling.Directory.Space branch_spaces -
 VisitData Ritmica.Scheduling.Event booking_events -
 VisitData Ritmica.Scheduling.Occupancy performer_occupancies -
 VisitData Ritmica.Scheduling.OnlineHours online_booking_hours -
@@ -342,7 +345,7 @@ Visits Ritmica.NetworkRecords - export/4,export_limit/0,filter_keys/1,list/4,per
 Visits Ritmica.Payments.ShiftCancellation shift_cancellations -
 Visits Ritmica.Payments.ShiftItem shift_cancellation_items -
 Visits Ritmica.Payments.Worker - -
-Visits Ritmica.Registries - branch_ids/2,list/3,list/4
+Visits Ritmica.Registries - list/3,list/4
 Visits Ritmica.Registries.Growth - -
 Visits Ritmica.Registries.Operations - -
 Visits Ritmica.Scheduling - add_break/8,add_group_dates/5,add_sessions/4,add_workdays/7,apply_windows/6,apply_workday_plan/8,apply_workday_plans/8,availability/5,availability/6,book_participant/6,booking_due/3,booking_history/4,branch_day/5,cancel_break/6,cancel_participant/6,change_group_series/6,change_group_series/7,change_session/9,change_session_spaces/7,change_workdays/8,close_attendance/3,confirm_cancellation/6,confirm_group_copy/8,confirm_move/3,correct_attendance/7,create_group/6,create_series/5,create_work_schedule_session/6,customer_visits/4,delete_group/7,delete_rule/5,editor_history/4,explain_window/7,fits?/3,fits?/5,following_windows/4,free_windows/6,group_schedules/6,group_series/5,group_series_breaks/1,group_series_protection/3,group_series_revision/3,groups/6,invalidate_branch/1,journal/6,journal_performers/3,journal_performers/4,journal_services/3,journal_sessions/5,journal_sessions/6,link_group_breaks/5,list_rules/4,note_target/3,online_hours/3,participant_attendance/6,payment_filter_available?/2,planned_workday?/3,preview_availability/5,preview_cancellation/5,preview_existing_spaces/5,preview_group_copy/6,preview_group_spaces/7,preview_session/9,preview_windows/4,public_availability/4,public_availability/5,public_availability/6,public_organization/1,remove_window/5,replace_group_trainer/5,replace_trainer/5,reschedule_availability/6,save_group_schedule/3,save_rule/5,save_rule/6,save_work_entry/5,schedule_impact/5,schedule_trainers/4,session/4,session/5,session_time_available?/5,set_online_hours/6,set_online_hours/7,set_public_booking_mode/6,setup_step/2,space_calendar/5,upcoming_groups/5,valid_session_spec?/1,window_forms/3,window_offers/4,window_slots/7,windows/5,windows/6,work_schedule/3,work_schedule_contact_matches/4,work_schedule_facts/5
@@ -361,9 +364,9 @@ Visits Ritmica.Scheduling.BookingWeek - -
 Visits Ritmica.Scheduling.BranchDay - -
 Visits Ritmica.Scheduling.CalendarEvents - list/2
 Visits Ritmica.Scheduling.ConfirmMove - -
-Visits Ritmica.Scheduling.Directory.Category - -
-Visits Ritmica.Scheduling.Directory.Performer - -
-Visits Ritmica.Scheduling.Directory.Service - -
+Visits Ritmica.Scheduling.Directory.Category service_categories -
+Visits Ritmica.Scheduling.Directory.Performer performers -
+Visits Ritmica.Scheduling.Directory.Service services -
 Visits Ritmica.Scheduling.GroupScheduleCopy - -
 Visits Ritmica.Scheduling.Groups - -
 Visits Ritmica.Scheduling.Journal - -

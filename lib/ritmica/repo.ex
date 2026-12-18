@@ -18,7 +18,7 @@ defmodule Ritmica.Repo do
 
   @doc "Uses explicit Ecto prefixes during a transaction whose organization route is locked."
   def with_organization(context, callback) when is_function(callback, 0) do
-    prefix = Ritmica.OrganizationStorage.prefix(context)
+    prefix = Ritmica.OrganizationStorage.Context.prefix(context)
     previous = Process.get({__MODULE__, :organization_context})
 
     if not in_transaction?() or previous not in [nil, {context.organization_id, prefix}] do

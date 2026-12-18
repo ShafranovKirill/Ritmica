@@ -14,6 +14,7 @@
 | lib/ritmica_web, HEEx, assets, priv/static | [Веб](web.md) → [Окружение](environment.md) | Клавиатура и две ширины |
 | test, scripts/test_groups.exs, .github/workflows | [Тесты](testing.md) → [CI](../docs/ci.md) | Матрица групп |
 | config, Dockerfile, Mix release, scripts/demo.sh | [Окружение](environment.md) | Готовность нужной среды |
+| Приёмка релиза и возврат | [Границы](architecture.md) → [Схемы](data-and-migrations.md) → [Проверки](testing.md) → [Репетиция](../docs/ci.md#репетиция-возврата) | SHA, оба образа, чтение двух студий и готовность |
 
 Для кода заверши маршрут [проверками](testing.md). Для документации сверь ссылки и пройди изменённые маршруты по [примерам приёмки](../development/modularity/01-report.md).
 Дополнительные источники — [справочник ТЗ](../docs/README.md), [формы и диалоги](../rules/visual/forms.md), [ТЗ модульности](https://app.notion.com/p/43a31ec95e44815fbc7fd4529df7c0ae).

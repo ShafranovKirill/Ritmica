@@ -37,7 +37,7 @@ env_args=(--network "$net" -e PHX_HOST=example.test -e SECRET_KEY_BASE="$secret"
 evaluate() {
   echo "Checking $1: $2"
   timeout 180 docker run --name "$job" --rm "${env_args[@]}" -e DATABASE_URL="$base/$1" \
-    -e PHX_SERVER=false "$image" eval "$3" >"$tmp/job.log" 2>&1
+    -e PHX_SERVER=false "${4:-$image}" eval "$3" >"$tmp/job.log" 2>&1
 }
 
 evaluate ritmica_test 'previous platform schema' '
@@ -58,6 +58,22 @@ evaluate first_install 'empty database and two studios' "
   $(cat scripts/verify_first_install.exs)
   Ritmica.Release.migrate()
   [_, _] = Ritmica.Release.studio_migrations()"
+if [[ -n "${2:-}" ]]; then
+  evaluate first_install 'previous release reads upgraded studios' '
+    Application.load(:ritmica)
+    Application.put_env(:ritmica, Oban, Keyword.merge(Application.fetch_env!(:ritmica, Oban), queues: false, plugins: false))
+    {:ok, _} = Application.ensure_all_started(:ritmica)
+    :ok = Ritmica.readiness()
+    [_, _] = routes = Ritmica.Release.studio_migrations()
+    Enum.each(routes, fn [org, "studio", version, _, nil] ->
+      true = Ritmica.OrganizationMigrator.target() >= version
+      {:ok, "Main"} = Ritmica.OrganizationStorage.for_organization(org, fn context ->
+        prefix = Ritmica.OrganizationStorage.prefix(context)
+        [["Main"]] = Ritmica.Repo.query!("SELECT name FROM #{prefix}.branches WHERE id = 1").rows
+        {:ok, "Main"}
+      end)
+    end)' "$2"
+fi
 evaluate ritmica_test 'ImageMagick and libvips' '
   {:ok, _} = Application.ensure_all_started(:vix)
   {jpeg, 0} = System.cmd("convert", ["-size", "4x3", "xc:red", "jpeg:-"])

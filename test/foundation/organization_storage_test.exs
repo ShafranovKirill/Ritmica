@@ -121,14 +121,14 @@ defmodule Ritmica.OrganizationStorageTest do
 
                  assert_raise ArgumentError, fn ->
                    Repo.with_organization(
-                     %OrganizationStorage{organization_id: other, source: :legacy},
+                     %OrganizationStorage.Context{organization_id: other, source: :legacy},
                      fn -> flunk() end
                    )
                  end
 
                  assert_raise RuntimeError, fn ->
                    Repo.with_organization(
-                     %OrganizationStorage{organization_id: org, source: :legacy},
+                     %OrganizationStorage.Context{organization_id: org, source: :legacy},
                      fn -> raise "stop" end
                    )
                  end

@@ -5,6 +5,7 @@ defmodule Ritmica.Application do
   @impl true
   def start(_type, _args) do
     :ok = Ritmica.Media.Processor.configure()
+    :ok = Ritmica.Measurements.attach()
 
     Application.put_env(:ritmica, :signing_config, &RitmicaWeb.Endpoint.config/1)
     Application.put_env(:ritmica, :base_url, &RitmicaWeb.Endpoint.url/0)

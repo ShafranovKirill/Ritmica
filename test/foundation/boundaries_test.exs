@@ -46,6 +46,11 @@ defmodule Ritmica.BoundariesTest do
     end
   end
 
+  test "the registry must match compiled tables and callable exports" do
+    assert [] == BoundaryPolicy.contract(Ritmica.Audit, "audit_events", ["detail/4"])
+    assert [_, _] = BoundaryPolicy.contract(Ritmica.Audit, "wrong", ["detail/99"])
+  end
+
   test "facade and internal calls pass", %{policy: p, names: names} do
     assert [] ==
              BoundaryPolicy.check(p, names, [
@@ -70,5 +75,28 @@ defmodule Ritmica.BoundariesTest do
              BoundaryPolicy.check(p, names, [revision, put_elem(revision, 2, "one/1")])
 
     assert ["Unknown module:" <> _] = BoundaryPolicy.check(p, ["NewWorker" | names], [revision])
+  end
+end
+
+defmodule Ritmica.TableOwnersTest do
+  use Ritmica.DataCase, async: true
+
+  test "every platform and public table has exactly one known owner" do
+    owners = Map.keys(BoundaryPolicy.load().owners) ++ ["Oban", "Ecto"]
+
+    registered =
+      for line <- File.stream!("development/modularity/02/tables.txt") do
+        [owner, table] = String.split(line)
+        assert owner in owners
+        table
+      end
+
+    actual =
+      Repo.query!("""
+      SELECT schemaname || '.' || tablename FROM pg_tables
+      WHERE schemaname IN ('public', 'platform')
+      """).rows
+
+    assert Enum.sort(registered) == Enum.sort(List.flatten(actual))
   end
 end

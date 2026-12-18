@@ -3,18 +3,11 @@ defmodule Ritmica.OrganizationMigrator do
 
   alias Ritmica.{OrganizationStorage, Repo}
 
-  alias Ritmica.OrganizationVersions
-  @directory Path.expand("../../priv/repo/migrations", __DIR__)
-  @files OrganizationVersions.files(@directory)
-  for file <- @files, do: @external_resource(file)
-  @versions OrganizationVersions.history!(@files)
-
-  def __mix_recompile__?, do: OrganizationVersions.files(@directory) != @files
+  @versions Ritmica.StudioHistory.versions()
   @batch_size 10
   @error_limit 2
 
   def target, do: List.last(@versions)
-  def supported?(version), do: version in @versions
 
   @doc "Runs serially in bounded batches. Re-running reconciles every registered history."
   def run(opts \\ []) do

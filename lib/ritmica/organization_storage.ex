@@ -11,9 +11,8 @@ defmodule Ritmica.OrganizationStorage do
 
   alias Ritmica.Repo
 
-  @opaque t :: %__MODULE__{organization_id: pos_integer(), source: :legacy | :studio}
-  @enforce_keys [:organization_id, :source]
-  defstruct [:organization_id, :source]
+  alias Ritmica.OrganizationStorage.Context
+  @opaque t :: Context.t()
 
   @doc "Resolve the route inside the caller's transaction before taking any business locks."
   def lock_context(org) do
@@ -64,20 +63,11 @@ defmodule Ritmica.OrganizationStorage do
     end
   end
 
-  @doc "Returns the explicitly selected Ecto query/insert prefix."
-  def prefix(%__MODULE__{source: :legacy}), do: "public"
-
-  def prefix(%__MODULE__{source: :studio, organization_id: organization_id}),
-    do: studio_prefix(organization_id)
-
-  def studio_prefix(organization_id)
-      when is_integer(organization_id) and organization_id in 1..9_223_372_036_854_775_807,
-      do: "org_#{organization_id}"
-
-  def studio_prefix(_), do: raise(ArgumentError, "expected a positive organization ID")
+  defdelegate prefix(context), to: Context
+  defdelegate studio_prefix(organization_id), to: Context
 
   @doc "Scope a local query whose root has an organization_id column in both layouts."
-  def scope(%__MODULE__{} = context, query) do
+  def scope(%Context{} = context, query) do
     query
     |> Ecto.Query.put_query_prefix(prefix(context))
     |> where([root], root.organization_id == ^context.organization_id)
@@ -103,15 +93,15 @@ defmodule Ritmica.OrganizationStorage do
   def shared_prefix, do: "public"
 
   defp active_context(%{organization_id: organization_id, source: "legacy"}),
-    do: {:ok, %__MODULE__{organization_id: organization_id, source: :legacy}}
+    do: {:ok, %Context{organization_id: organization_id, source: :legacy}}
 
   defp active_context(%{
          organization_id: organization_id,
          source: "studio",
          schema_version: version
        }) do
-    if Ritmica.OrganizationMigrator.supported?(version),
-      do: {:ok, %__MODULE__{organization_id: organization_id, source: :studio}},
+    if Ritmica.StudioHistory.supported?(version),
+      do: {:ok, %Context{organization_id: organization_id, source: :studio}},
       else: {:error, :unsupported_organization_schema}
   end
 end

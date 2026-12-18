@@ -27,6 +27,27 @@ defmodule BoundaryPolicy do
     %{owners: owners, modules: modules, exceptions: MapSet.new(exceptions)}
   end
 
+  def contracts do
+    Enum.flat_map(rows("modules"), fn [_, name, table, exports] ->
+      contract(Module.safe_concat([name]), table, String.split(exports, ","))
+    end)
+  end
+
+  def contract(module, table, exports) do
+    callable =
+      for {name, arity} <- module.__info__(:functions) ++ module.__info__(:macros),
+          do: "#{name}/#{arity}"
+
+    source = if function_exported?(module, :__schema__, 1), do: module.__schema__(:source)
+    errors = for op <- exports -- ["-" | callable], do: "Missing export: #{inspect(module)}.#{op}"
+
+    if (source || "-") == table,
+      do: errors,
+      else: [
+        "Wrong table for #{inspect(module)}: expected #{table}, found #{inspect(source)}" | errors
+      ]
+  end
+
   defp rows(name) do
     Path.join(__DIR__, name <> ".txt") |> File.stream!() |> Enum.map(&String.split/1)
   end

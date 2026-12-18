@@ -232,11 +232,11 @@ defmodule Ritmica.Registries do
 
   defp query(member, kind, branch, status)
        when kind in [:deliveries, :audit, :exchange, :waitlist],
-       do: Operations.query(member, kind, branch, status)
+       do: Operations.query(member, kind, branch_ids(member, branch), status)
 
-  def branch_ids(member, nil), do: from(b in Access.branches(member), select: b.id)
+  defp branch_ids(member, nil), do: from(b in Access.branches(member), select: b.id)
 
-  def branch_ids(_, branch),
+  defp branch_ids(_, branch),
     do:
       from(b in subquery(Ritmica.Organizations.Directory.branch_directory()),
         where: b.id == ^branch,

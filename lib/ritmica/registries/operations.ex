@@ -3,14 +3,12 @@ defmodule Ritmica.Registries.Operations do
 
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, DataExchange, Registries}
+  alias Ritmica.{Access, Audit, DataExchange}
   alias Ritmica.Notifications.{Delivery, Rule}
   alias Ritmica.Scheduling.{Booking, Event}
   alias Ritmica.Waitlist.Entry
 
-  def query(member, :deliveries, branch, status) do
-    branches = Registries.branch_ids(member, branch)
-
+  def query(member, :deliveries, branches, status) do
     from(d in Delivery,
       join: r in Rule,
       on: d.rule_id == r.id,
@@ -45,9 +43,7 @@ defmodule Ritmica.Registries.Operations do
     )
   end
 
-  def query(member, :exchange, branch, status) do
-    branches = Registries.branch_ids(member, branch)
-
+  def query(member, :exchange, branches, status) do
     query =
       from(f in DataExchange,
         where:
@@ -60,9 +56,7 @@ defmodule Ritmica.Registries.Operations do
     if status, do: where(query, [f], f.operation == ^status), else: query
   end
 
-  def query(member, :waitlist, branch, status) do
-    branches = Registries.branch_ids(member, branch)
-
+  def query(member, :waitlist, branches, status) do
     query =
       from(e in Entry,
         where: e.organization_id == ^member.organization_id and e.branch_id in subquery(branches),

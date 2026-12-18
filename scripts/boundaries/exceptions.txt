@@ -272,8 +272,6 @@ Ritmica.Operations Ritmica.Payments.Attempt __schema__/1 9 schema
 Ritmica.Operations Ritmica.Payments.Attempt ref 9 schema
 Ritmica.Operations Ritmica.Payments.Receipt ref 9 schema
 Ritmica.Operations Ritmica.Payments.Refund ref 9 schema
-Ritmica.OrganizationStorage Ritmica.OrganizationMigrator ref 11 type-or-module
-Ritmica.OrganizationStorage Ritmica.OrganizationMigrator supported?/1 11 internal
 Ritmica.Organizations Ritmica.Identity.Account ref 7 schema
 Ritmica.Organizations Ritmica.Identity.Membership __schema__/1 7 schema
 Ritmica.Organizations Ritmica.Identity.Membership ref 7 schema
